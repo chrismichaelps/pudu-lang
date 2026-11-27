@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-11-27 — Preserve drop glue type identity
+
+- Keep distinct nominal module/type paths on distinct native drop glue functions; add interpreter/native conformance coverage for identities that collide under punctuation sanitization. refs #1028
+- Break the `MethodValue → Loan → Drop → Method` module cycle via `dropTarget` in `Lower.Drop`, take owned temporary locals once (`CoreTakeLocal`), drop parameters in reverse declaration order, capture owned operands before `CoreNeverType` stops in aggregates, and keep moved arguments in interpreter temporary drop scopes across depth-limit refusals. refs #1028
+
 ## 2026-11-26 — Buffer bounds and counted kernel corpus
 
 - Interpreter buffer bounds no longer overflow near the Int maximum (#1023); the counted-allocation run now loads library-importing programs and covers the flat table and the JSON/XML/CSV and binary codecs (#1022). Undisposed `Sync` cells are released at program exit (#1026); the counted run also counts `realloc`. The Records, tuples, sums and collections row is Implemented after an independent review.

@@ -145,3 +145,29 @@ release point remain the same.
 Resolved Grill Log: a transferred argument is moved into the argument area and
 its slot cleared; the call sets the transfer mask, in the call step on the heap
 path and before the direct call. [[NATIVE-OWNERSHIP]]
+
+## Internal reference release (#1028)
+
+`FrameRelease` uses the slot's typed cell member with the matching raw release
+helper, then clears the full cell. It does not call needs-drop glue. The
+instruction is emitted only after its value has been retained by a completed
+aggregate or call staging slot.
+
+Resolved Grill Log: make the raw release explicit in the frame stream; an
+unannotated C-side decrement would be invisible to slot traversal and could
+leave a stale owned cell in the unwind table.
+
+## Explicit call transfers (#1028)
+
+Each call block emits a static transfer descriptor array containing every
+owned `$taken` argument, including text, big integer, decimal, and aggregate
+carriers and argument positions beyond 31. The descriptor names the caller
+slot but does not clear it. Direct calls pass the array to `pudu_direct_<n>`;
+heap and closure calls place it on `pudu_step`. Closure descriptors use the
+closure-inclusive argument position, which the dispatcher adjusts when the
+callee has no environment. Call depth is checked before a direct call and
+frame admission clears sources only after the callee has accepted its frame.
+
+Resolved Grill Log: **Q:** Is a copied argument already transferred? **A:**
+No; the descriptor expresses the move, and frame entry is its commit point.
+This keeps caller cleanup correct when entry refuses or cannot allocate.

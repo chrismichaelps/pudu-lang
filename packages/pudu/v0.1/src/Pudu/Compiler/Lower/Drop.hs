@@ -10,6 +10,10 @@ module Pudu.Compiler.Lower.Drop
   , adoptLocals
   , adoptOwned
   , ownedLocals
+  , ownedResultLocal
+  , captureOwnedOperands
+  , constructWithOwnedOperands
+  , callWithOwnedOperands
   , dropValue
   , droppingBlock
   , closingScope
@@ -19,17 +23,20 @@ module Pudu.Compiler.Lower.Drop
   ) where
 
 import qualified Data.Map.Strict as Map
+import Data.List (mapAccumL)
 import Data.Maybe (fromMaybe)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Data.Char (isAlphaNum)
 import Pudu.Core
-import Pudu.Compiler.Lower.Method (invokeLent, unselected)
+import Pudu.Compiler.Lower.Generic (instantiationOf, specialize)
+import Pudu.Compiler.Lower.Signature (ensureSignature)
 import Pudu.Compiler.Lower.State
-  ( LowerContext (..), LowerState (..), LoopFrame (..), ModuleScope (..), bindLocal, startFunction )
-import Pudu.Compiler.Lower.Types (LowerTypes, ownerKeyOf, recordFields, sumVariants)
+  ( CoreSignature (..), Instance (..), LowerContext (..), LowerState (..), LoopFrame (..), ModuleScope (..)
+  , bindLocal, halt, inModule, startFunction, withTypeBindings )
+import Pudu.Compiler.Lower.Types (LowerTypes, ownerKeyOf, recordFields, sumVariants, typeBindings)
 import Pudu.Source (Span)
+import Pudu.Type.Value (Scheme (..))
 
 {-| Whether checking marked the binder or statement at this span as owning a
     value that needs drop. Spans restart in every module, so only the module
@@ -40,6 +47,117 @@ ownedAt state at = case Map.lookup (contextModule context) (contextModules conte
   Nothing -> False
  where
   context = lowerContext state
+
+{-| The owner local returned by a captured temporary expression. -}
+ownedResultLocal :: LowerState -> CoreExpression -> Maybe CoreLocal
+ownedResultLocal state value
+  | ownedAt state (coreExpressionSpan value)
+  , CoreBlockValue block <- coreExpressionShape value
+  , Just result <- coreBlockResult block
+  , CoreTakeLocal local <- coreExpressionShape result
+  , Set.member (coreLocalId local) (lowerOwned state) = Just local
+  | otherwise = Nothing
+
+{-| Evaluate operands into held locals only when at least one operand owns a
+    temporary. This leaves the common non-owning lowering path untouched. -}
+captureOwnedOperands
+  :: LowerState -> [CoreExpression]
+  -> (LowerState, [CoreStatement], [CoreExpression], [(Int, CoreLocal)])
+captureOwnedOperands state values
+  | null ownerPositions = (state, [], values, [])
+  | otherwise =
+      let (held, locals) = mapAccumL bind state values
+          declarations = zipWith declare locals values
+          capturedOwners =
+            [ (position, local, coreExpressionSpan source)
+            | (position, (source, local)) <- zip [0 ..] (zip values locals)
+            , Just _ <- [ownedResultLocal state source] ]
+          adopted = foldl' (\current (_, local, at) -> adoptOwned at local current) held capturedOwners
+       in (adopted, declarations, zipWith reading values locals, [(position, local) | (position, local, _) <- capturedOwners])
+ where
+  ownerPositions = [position | (position, value) <- zip [0 :: Int ..] values, Just _ <- [ownedResultLocal state value]]
+  bind current value = bindLocal current "" (coreExpressionType value)
+  declare local value = CoreStatement (coreExpressionSpan value) (CoreDeclare local value)
+  reading source local = CoreExpression (coreExpressionSpan source) (coreLocalType local) (CoreReadLocal local)
+
+releaseOwnedOperands :: Span -> [(Int, CoreLocal)] -> [CoreStatement]
+releaseOwnedOperands at = map $ \(_, local) -> CoreStatement at (CoreRelease local)
+
+{-| Construct a value while its captured operand owners remain live. The
+    source locals are emptied only after the result has been stored. -}
+constructWithOwnedOperands
+  :: LowerState -> Span -> [CoreExpression]
+  -> (LowerState -> [CoreExpression] -> (LowerState, Maybe (CoreExpression, CoreType)))
+  -> (LowerState, Maybe (CoreExpression, CoreType))
+constructWithOwnedOperands state at values build
+  | null owners = build state values
+  | otherwise = case outcome of
+      Nothing -> (after, Nothing)
+      Just (answer, CoreNeverType) ->
+        ( after
+        , Just ( CoreExpression at CoreNeverType
+            (CoreBlockValue (CoreBlock (declarations <> [CoreStatement at (CoreEvaluate answer)]) Nothing))
+          , CoreNeverType )
+        )
+      Just (answer, kind) ->
+        let (held, result) = bindLocal after "" kind
+            resultRead = CoreExpression at kind (CoreTakeLocal result)
+            body = CoreBlock (declarations
+              <> [CoreStatement at (CoreDeclare result answer)]
+              <> releaseOwnedOperands at owners) (Just resultRead)
+            value = CoreExpression at kind (CoreBlockValue body)
+         in (held, Just (value, kind))
+ where
+  (captured, declarations, capturedReads, owners) = captureOwnedOperands state values
+  (after, outcome) = build captured capturedReads
+
+{-| Project and stage every call operand before disarming its source owner.
+    The ordinary path stays allocation-free when no operand owns a value. -}
+callWithOwnedOperands
+  :: LowerState -> Span -> [CoreStatement] -> [(Int, CoreLocal)] -> [CoreExpression]
+  -> ([CoreExpression] -> (CoreExpression, CoreType))
+  -> (LowerState, CoreExpression, CoreType)
+callWithOwnedOperands state at prefix owners values invoke
+  | null owners =
+      let (answer, kind) = invoke values
+       in (state, answer, kind)
+  | otherwise = case stage state 0 [] [] [] values of
+      (after, staged, _, copiedOwners, Nothing) ->
+        let body = CoreBlock (prefix <> staged <> releaseOwnedOperands at copiedOwners) Nothing
+         in (after, CoreExpression at CoreNeverType (CoreBlockValue body), CoreNeverType)
+      (after, staged, arguments, copiedOwners, Just ()) ->
+        let (answer, kind) = invoke arguments
+            body = CoreBlock (prefix <> staged <> releaseOwnedOperands at copiedOwners) (Just answer)
+         in (after, CoreExpression at kind (CoreBlockValue body), kind)
+ where
+  ownerMap = Map.fromList owners
+  stage current _ statements arguments copied [] =
+    (current, reverse statements, reverse arguments, reverse copied, Just ())
+  stage current position statements arguments copied (value : rest)
+    | coreExpressionType value == CoreNeverType =
+        ( current
+        , reverse (CoreStatement (coreExpressionSpan value) (CoreEvaluate value) : statements)
+        , reverse arguments
+        , reverse copied
+        , Nothing
+        )
+    | Just owner <- Map.lookup position ownerMap
+    , CoreReadLocal readLocal <- coreExpressionShape value
+    , readLocal == owner
+    , coreExpressionType value == coreLocalType owner =
+        let argument = CoreExpression (coreExpressionSpan value) (coreLocalType owner) (CoreTakeLocal owner)
+         in stage current (position + 1) statements (argument : arguments) copied rest
+    | otherwise =
+        let (next, local) = bindLocal current "" (coreExpressionType value)
+            declaration = CoreStatement (coreExpressionSpan value) (CoreDeclare local value)
+            isOwner = Map.member position ownerMap
+            held = if isOwner then adoptOwned (coreExpressionSpan value) local next else next
+            argument = CoreExpression (coreExpressionSpan value) (coreLocalType local)
+              (if isOwner then CoreTakeLocal local else CoreReadLocal local)
+            copied' = case Map.lookup position ownerMap of
+              Just owner -> (position, owner) : copied
+              Nothing -> copied
+         in stage held (position + 1) (declaration : statements) (argument : arguments) copied' rest
 
 {-| The local just bound at this span owns its value when checking said so. -}
 adoptLocal :: Span -> CoreLocal -> LowerState -> LowerState
@@ -166,7 +284,7 @@ glueFor state at kind
           context = lowerContext built
        in (state{lowerContext = context{contextFunctions = function : contextFunctions context}}, Just key)
  where
-  key = "::drop::" <> Text.map (\character -> if isAlphaNum character then character else '_') (Text.pack (show kind))
+  key = "::drop::" <> Text.pack (show kind)
   reading local = CoreExpression at (coreLocalType local) (CoreReadLocal local)
 
 {-| The type's own `drop` with the value whole, then its parts in order. -}
@@ -178,12 +296,17 @@ glueBody state at self = (afterParts, own <> rest)
   types = contextTypes context
   reading local = CoreExpression at (coreLocalType local) (CoreReadLocal local)
   (afterOwn, own) = case ownerKeyOf kind >>= \owner -> Map.lookup (dropTraitName, owner, "drop") (contextTraitMethods context) of
-    Just instanceKey -> case invokeLent [0] state at instanceKey Nothing unselected [reading self] of
-      (called, Just (call, answered)) ->
-        let (bound, answer) = bindLocal called "" answered
+    Just instanceKey -> case dropTarget state at instanceKey kind of
+      (targeted, Just (target, signature)) ->
+        let queued = targeted{lowerContext = (lowerContext targeted){contextQueue = target : contextQueue (lowerContext targeted)}}
+            answered = CoreTupleType
+              (signatureResult signature
+                : [coreLocalType (coreParameterLocal parameter) | (index, parameter) <- zip [0 ..] (signatureParameters signature), index `elem` signatureLoaned signature])
+            call = CoreExpression at answered (CoreCall target [reading self])
+            (bound, answer) = bindLocal queued "" answered
             final = CoreExpression at kind (CoreTupleIndex 1 (reading answer))
          in (bound, [CoreStatement at (CoreDeclare answer call), CoreStatement at (CoreAssign self final)])
-      (called, Nothing) -> (called, [])
+      (targeted, Nothing) -> (targeted, [])
     Nothing -> (state, [])
   (afterParts, rest) = case kind of
     CoreTupleType members ->
@@ -206,3 +329,25 @@ glueBody state at self = (afterParts, own <> rest)
         body = CoreExpression at CoreUnitType (CoreBlockValue (CoreBlock statements Nothing))
         pattern = CoreVariantPattern (coreVariantName variant) (map CoreBindPattern locals)
      in (dropped, done <> [CoreArm at pattern Nothing body])
+
+{-| Resolve and specialize a type's `Drop.drop` instance for glue emission. -}
+dropTarget :: LowerState -> Span -> Text -> CoreType -> (LowerState, Maybe (Text, CoreSignature))
+dropTarget state at key kind = case Map.lookup key (contextInstances context) of
+  Nothing -> halt at "this drop method" state
+  Just found
+    | open found ->
+        let instantiated = instantiationOf (instanceScheme found) [kind]
+            fixed = if instanceSelfAtCall found then Map.insert "Self" kind (instanceBindings found) else instanceBindings found
+         in case instantiated >>= specialize state key (instanceModule found) (instanceFunction found) (instanceScheme found) fixed (instanceDerived found) of
+              Just (registered, copy, _) -> dropTarget registered at copy kind
+              Nothing -> halt at "a generic drop method without settled type arguments" state
+  Just found ->
+    let entered = withTypeBindings (instanceBindings found) (inModule (instanceModule found) state)
+        (admitted, signature) = ensureSignature key (instanceFunction found) entered
+        back = withTypeBindings (typeBindings (contextTypes context)) (inModule (contextModule context) admitted)
+     in (back, (,) key <$> signature)
+ where
+  context = lowerContext state
+  open found = instanceSelfAtCall found
+    || not (Map.null (instanceDerived found))
+    || any ((`Map.notMember` instanceBindings found) . fst) (schemeParams (instanceScheme found))

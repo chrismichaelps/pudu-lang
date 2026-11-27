@@ -41,6 +41,9 @@ import Pudu.Eval.Env
   , adopt
   , adoptNames
   , releaseTemporary
+  , registerOwnedValue
+  , transferTemporaryDrops
+  , withTemporaryDrops
   , updateExisting
   )
 import Pudu.Eval.Runtime (withRuntimeEnv)
@@ -302,16 +305,23 @@ evaluateHere (Located spanValue expression) = case expression of
   AwaitExpression target -> evaluate target >>= awaitTask spanValue
   TupleExpression members -> case members of
     [] -> pure UnitValue
-    _ -> TupleValue <$> mapM evaluate members
-  ArrayExpression members -> ArrayValue . Seq.fromList <$> mapM evaluate members
+    _ -> withTemporaryDrops $ do
+      values <- evaluateOwnedExpressions members
+      transferTemporaryDrops
+      pure (TupleValue values)
+  ArrayExpression members -> withTemporaryDrops $ do
+    values <- evaluateOwnedExpressions members
+    transferTemporaryDrops
+    pure (ArrayValue (Seq.fromList values))
   SetExpression members -> do
-    values <- mapM evaluate members
-    case filter (not . comparableValue) values of
-      offender : _ ->
-        abortAt (Just spanValue) "E7008"
-          ("a " <> valueKind offender <> " cannot be a set member")
-          (Just "use a value the language can order, such as text, a number, or a tuple of those")
-      [] -> pure (setFromMembers values)
+    withTemporaryDrops $ do
+      values <- evaluateOwnedExpressions members
+      case filter (not . comparableValue) values of
+        offender : _ ->
+          abortAt (Just spanValue) "E7008"
+            ("a " <> valueKind offender <> " cannot be a set member")
+            (Just "use a value the language can order, such as text, a number, or a tuple of those")
+        [] -> transferTemporaryDrops >> pure (setFromMembers values)
   UnsafeExpression _ body -> evaluateBlock body
   MacroCall _ _ ->
     abortAt (Just spanValue) "E7001" "macro call reached evaluation unexpanded" Nothing
@@ -341,8 +351,11 @@ evaluateHere (Located spanValue expression) = case expression of
     pure (FunctionValue (Closure lambdaName value Nothing Nothing (Just captured) [] Nothing))
   ScopeExpression body -> evaluateScope callNeeds spanValue body
   RecordExpression path fields -> do
-    values <- mapM (evaluateFieldInit spanValue) fields
-    declaredOrder (recordConstructor path (map (locatedValue . fieldInitName . locatedValue) fields) values)
+    withTemporaryDrops $ do
+      values <- mapM (evaluateFieldInit spanValue) fields
+      record <- declaredOrder (recordConstructor path (map (locatedValue . fieldInitName . locatedValue) fields) values)
+      transferTemporaryDrops
+      pure record
   {-| A record that is another record with some fields different.
 
       The base is evaluated first and its fields kept in the order it declared
@@ -356,16 +369,17 @@ evaluateHere (Located spanValue expression) = case expression of
       keep every earlier version, and everything those versions held, alive. -}
   RecordUpdateExpression path source fields -> do
     base <- evaluate source
-    written <- mapM (evaluateFieldInit spanValue) fields
-    case base of
-      RecordValue heldName held -> do
-        let updated = [(name, maybe value id (lookup name written)) | (name, value) <- held]
-        foldr (\(_, value) rest -> value `seq` rest) () updated
-          `seq` pure (RecordValue heldName updated)
-      _ ->
-        abortAt (Just spanValue) "E7001"
-          (lastPathSegment path <> " can only be updated from a record of the same type")
-          Nothing
+    withTemporaryDrops $ do
+      written <- mapM (evaluateFieldInit spanValue) fields
+      case base of
+        RecordValue heldName held -> do
+          let updated = [(name, maybe value id (lookup name written)) | (name, value) <- held]
+          foldr (\(_, value) rest -> value `seq` rest) () updated
+            `seq` transferTemporaryDrops >> pure (RecordValue heldName updated)
+        _ ->
+          abortAt (Just spanValue) "E7001"
+            (lastPathSegment path <> " can only be updated from a record of the same type")
+            Nothing
   BlockExpression block -> evaluateBlock block
   IfExpression condition thenBlock elseBranch -> do
     test <- evaluate condition
@@ -417,6 +431,7 @@ moveOut operand@(Located at held) = case held of
 evaluateFieldInit :: Span -> Located FieldInit -> Evaluator (Text, Value)
 evaluateFieldInit recordSpan (Located _ field) = do
   let name = locatedValue (fieldInitName field)
+      ownerSpan = maybe (locatedSpan (fieldInitName field)) locatedSpan (fieldInitValue field)
   value <- case fieldInitValue field of
     Just expression -> evaluate expression
     Nothing -> do
@@ -424,7 +439,17 @@ evaluateFieldInit recordSpan (Located _ field) = do
       case found of
         Just existing -> pure existing
         Nothing -> abortAt (Just recordSpan) "E7001" ("undefined name " <> name) Nothing
+  registerOwnedValue ownerSpan value
   pure (name, value)
+
+{-| Evaluate consumed aggregate members in source order, registering each
+    result before a later member can stop. -}
+evaluateOwnedExpressions :: [Located Expression] -> Evaluator [Value]
+evaluateOwnedExpressions [] = pure []
+evaluateOwnedExpressions (located : rest) = do
+  value <- evaluate located
+  registerOwnedValue (locatedSpan located) value
+  (value :) <$> evaluateOwnedExpressions rest
 
 evaluateArms :: Span -> Value -> [Located MatchArm] -> Evaluator Value
 evaluateArms spanValue subject arms = case arms of

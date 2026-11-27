@@ -168,3 +168,8 @@ when that scope ends.
 ## Referenced by
 
 [[src/Pudu/Type/_MOC]] · [[Type Drop]] · [[Type Ownership Flow]] · [[Type Ownership Pattern]] · [[Type Ownership Declaration]] · [[Type Check]] · [[Ownership Marks]]
+## Temporary operands (#1028)
+
+When a consumed operand needs drop, its expression span is marked as an owner until the enclosing construction or call commits. Tuple members, record fields, variant payloads, by-value receivers and call arguments are evaluated in source order. If a later operand stops, earlier owners remain available to scope cleanup. Successful construction transfers those owners into the result; a successful call transfers them to the callee.
+
+Resolved Grill Log: mark only consumed values that need drop. Reads retain E4005, borrowed values remain owned by their source, and a value is never transferred before all later operands and layout checks have succeeded.

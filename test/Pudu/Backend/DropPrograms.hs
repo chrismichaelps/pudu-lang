@@ -8,6 +8,7 @@ module Pudu.Backend.DropPrograms
 
 import Data.Text (Text)
 import qualified Data.Text as Text
+import Pudu.Comptime.Limits (callDepthLimit)
 
 {-| Programs that finish, with the trace both engines print. -}
 dropSuccessPrograms :: [(String, Text, Text)]
@@ -169,6 +170,18 @@ dropSuccessPrograms =
         , "}"
         ]
     , lines' [ "built", "drop mode", "drop mode", "drop full" ] )
+  , ( "direct and stored calls transfer every owned argument beyond thirty-two"
+    , program
+        [ "fn acceptAll(" <> Text.intercalate ", " (map resourceParameter [0 .. 39]) <> ") -> Int { 0 }"
+        , "fn main() -> Int {"
+        , "  let direct = acceptAll(" <> resourceArguments "direct" 40 <> ")"
+        , "  let selected = acceptAll"
+        , "  let indirect = selected(" <> resourceArguments "indirect" 40 <> ")"
+        , "  let _ = print(\"done\")"
+        , "  0"
+        , "}"
+        ]
+    , lines' (reverseResourceDrops "direct" 40 <> reverseResourceDrops "indirect" 40 <> ["done"]) )
   ]
 
 {-| Programs that stop: what each owns is dropped before the stop is reported,
@@ -187,7 +200,58 @@ dropStopPrograms =
         , "  deeper(Res{name: \"param\"})"
         , "}"
         ] )
+  , ( "a tuple stops after its first owned member was evaluated"
+    , program
+        [ "fn main() -> Int {"
+        , "  let value: (Res, Res) = (Res{name: \"tuple\"}, panic(\"tuple stop\"))"
+        , "  0"
+        , "}"
+        ] )
+  , ( "a record stops after its first owned field was evaluated"
+    , program
+        [ "type Pair = { first: Res, second: Res }"
+        , "fn main() -> Int {"
+        , "  let value: Pair = Pair{first: Res{name: \"record\"}, second: panic(\"record stop\")}"
+        , "  0"
+        , "}"
+        ] )
+  , ( "a sum stops after its first owned payload was evaluated"
+    , program
+        [ "type Choice = | Pair(Res, Res) | Empty"
+        , "fn main() -> Int {"
+        , "  let value: Choice = Pair(Res{name: \"sum\"}, panic(\"sum stop\"))"
+        , "  0"
+        , "}"
+        ] )
+  , ( "a stored call stops while evaluating its later resource argument"
+    , program
+        [ "fn fail() -> Res { panic(\"later argument stop\") }"
+        , "fn accept(first: Res, second: Res) -> Int { 0 }"
+        , "fn main() -> Int {"
+        , "  let selected = accept"
+        , "  selected(Res{name: \"earlier\"}, fail())"
+        , "}"
+        ] )
+  , ( "a depth refusal keeps the last moved resource available to unwind"
+    , program
+        [ "fn descend(value: Res, remaining: Int) -> Int {"
+        , "  if remaining == 0 { 0 } else { descend(value, remaining - 1) }"
+        , "}"
+        , "fn main() -> Int { descend(Res{name: \"depth\"}, " <> Text.pack (show (callDepthLimit + 8)) <> ") }"
+        ] )
   ]
+
+resourceParameter :: Int -> Text
+resourceParameter index = "r" <> Text.pack (show index) <> ": Res"
+
+resourceArguments :: Text -> Int -> Text
+resourceArguments label count = Text.intercalate ", "
+  [ "Res{name: \"" <> label <> Text.pack (show index) <> "\"}"
+  | index <- [0 .. count - 1] ]
+
+reverseResourceDrops :: Text -> Int -> [Text]
+reverseResourceDrops label count =
+  [ "drop " <> label <> Text.pack (show index) | index <- reverse [0 .. count - 1] ]
 
 {-| A module declaring the resource every program drops. -}
 program :: [Text] -> Text

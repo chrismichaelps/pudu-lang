@@ -13,6 +13,7 @@ import Pudu.Compiler.Lower.Arguments
   ( ArgumentSlot (..), argumentFailure, callWithRuntimeArguments, collectArguments, methodArgumentBlame, wrappedPosition )
 import Pudu.Compiler.Lower.Array (collect, literalElementCarrier, reboxArray, stopped, stops)
 import Pudu.Compiler.Lower.Control (popLoop, pushLoop)
+import Pudu.Compiler.Lower.Drop (constructWithOwnedOperands)
 import Pudu.Compiler.Lower.Dynamic (commonAggregateCarrier, projectRuntimeValue, runtimeCarriers, storageCarrier, widen)
 import Pudu.Compiler.Lower.Sum (constructVariant)
 import Pudu.Compiler.Lower.State (LowerContext (..), LowerState (..), bindLocal, halt, intType, refused)
@@ -88,18 +89,19 @@ lowerSetLiteral :: LowerExpression -> LowerState -> Span -> [Located Expression]
 lowerSetLiteral lower state at members = case typeForSpan (contextTypes (lowerContext state)) at of
   Just kind@(CoreSetType member) -> case collect lower state members of
     (after, Nothing) -> refused after
-    (after, Just written)
-      | any stops written -> (after, Just (stopped at written, CoreNeverType))
-      | let types = contextTypes (lowerContext after)
-            widened = map (widen types member) written
-            layouts = map coreExpressionType widened
-            stored = literalElementCarrier types member layouts
-            (ready, projected) = mapAccumL (\current -> projectRuntimeValue types current stored) after widened
-      , all nativeValueType layouts
-      , all ((== stored) . coreExpressionType) projected ->
-          built AtCall ready at (if stored == member then kind else CoreSetType stored) id "set member"
-            (CoreExpression at (CoreArrayType stored) (CoreArray projected))
-      | otherwise -> halt at "a set literal whose members have different types" after
+    (after, Just written) -> constructWithOwnedOperands after at written $ \current held ->
+      if any stops held
+        then (current, Just (stopped at held, CoreNeverType))
+        else
+          let types = contextTypes (lowerContext current)
+              widened = map (widen types member) held
+              layouts = map coreExpressionType widened
+              stored = literalElementCarrier types member layouts
+              (ready, projected) = mapAccumL (\ready' -> projectRuntimeValue types ready' stored) current widened
+           in if all nativeValueType layouts && all ((== stored) . coreExpressionType) projected
+                then built AtCall ready at (if stored == member then kind else CoreSetType stored) id "set member"
+                  (CoreExpression at (CoreArrayType stored) (CoreArray projected))
+                else halt at "a set literal whose members have different types" current
   _ -> halt at "a set without a native member type" state
 
 {-| `candidate in set`: the candidate is held before the set, the order the

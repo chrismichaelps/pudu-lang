@@ -75,3 +75,8 @@ dropped where the statement ends.
 Resolved Grill Log: the tuple and record path publishes the parts it binds;
 a wildcard publishes nothing, so it has no use for the root local that path
 builds.
+## Temporary tuple members (#1028)
+
+When a member owns a value needing drop, evaluate every member into a held local before constructing the tuple. Transfer the members only after the tuple exists. A later member that stops therefore leaves earlier values visible to the scope drop table.
+
+Resolved Grill Log: keep direct `CoreTuple` lowering when no member owns a temporary, so ordinary tuples add no ownership bookkeeping.

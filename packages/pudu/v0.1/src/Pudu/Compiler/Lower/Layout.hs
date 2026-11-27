@@ -56,6 +56,7 @@ statement :: CoreStatement -> [CoreType]
 statement (CoreStatement _ shape) = case shape of
   CoreDeclare local value -> coreLocalType local : expression value
   CoreAssign local value -> coreLocalType local : expression value
+  CoreRelease local -> [coreLocalType local]
   CoreEvaluate value -> expression value
   CoreIf condition yes no -> expression condition <> block yes <> foldMap expression no
   CoreReturn value -> foldMap expression value

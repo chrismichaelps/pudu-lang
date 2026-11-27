@@ -5,7 +5,7 @@ import Data.List (mapAccumL, transpose)
 import qualified Data.Set as Set
 import Pudu.Compiler.Lower.Control (expressionIsPrintValued)
 import Pudu.Compiler.Lower.Dynamic (joinRuntimeArms, mapRuntimeChoice, normalizeAggregateValue, projectRuntimeValue, runtimeCarriers, storageCarrier)
-import Pudu.Compiler.Lower.Drop (adoptLocal)
+import Pudu.Compiler.Lower.Drop (adoptLocal, constructWithOwnedOperands)
 import Pudu.Compiler.Lower.Place (declareLocal)
 import Pudu.Compiler.Lower.State (LowerContext (..), LowerState (..), bindLocal, halt, lookupLocal, refused)
 import Pudu.Compiler.Lower.Types (nativeValueType, ownerKeyOf, recordFields, sumVariants, typeForSpan)
@@ -27,13 +27,14 @@ lowerTuple lower state at = go state []
  where
   go current done [] =
     let members = reverse done
-        kinds = map coreExpressionType members
-     in if CoreNeverType `elem` kinds
-          then built current (effects members) CoreNeverType
-          else let kind = CoreTupleType kinds
-                in if nativeValueType kind
-                     then built current (CoreTuple members) kind
-                     else halt at ("tuples of type " <> coreTypeName kind) current
+     in constructWithOwnedOperands current at members $ \ready held ->
+          let kinds = map coreExpressionType held
+              kind = CoreTupleType kinds
+           in if CoreNeverType `elem` kinds
+                then built ready (effects held) CoreNeverType
+                else if nativeValueType kind
+                  then (ready, Just (CoreExpression at kind (CoreTuple held), kind))
+                  else halt at ("tuples of type " <> coreTypeName kind) ready
   go current done (member : rest) = case lower current member of
     (next, Nothing) -> refused next
     (next, Just (core, _))

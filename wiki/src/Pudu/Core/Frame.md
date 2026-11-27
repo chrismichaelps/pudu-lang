@@ -199,3 +199,24 @@ stop unwinds the frame.
 
 Resolved Grill Log: newest first matches the scope order the interpreter
 drops in, so both engines release the same values in the same order.
+
+## Internal reference release (#1028)
+
+`FrameRelease slot` decrements the slot's retained runtime reference and then
+zeros its cell. It preserves the user-level owner represented by the new
+aggregate or staged call operand. Slot traversal and compaction treat the
+release as a use and keep cleanup-table slots fixed.
+
+Resolved Grill Log: the operation is distinct from `FrameMove` and the
+needs-drop glue call. It is emitted only after another representation has
+retained the resource, so it cannot run a user destructor early.
+
+## Core raw release (#1028)
+
+`CoreRelease` releases one extra runtime reference after a completed result or
+call argument has acquired its own reference. It is not the language `drop`
+operation and never invokes a user-defined `Drop` implementation. Lowering
+preserves it as `FrameRelease` so slot liveness and reuse see the release.
+
+Resolved Grill Log: release only after the destination is established; a
+stopping operand leaves the owner intact for the ordinary unwind path.

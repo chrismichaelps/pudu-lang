@@ -102,6 +102,11 @@ A method of a dynamic value holds its receiver, then its arguments, in locals
 before matching on the type the receiver holds, as every other receiver call
 runs under [[Callee First Call Evaluation]].
 
+When any held operand owns a temporary, its dispatch local is adopted by the
+current scope. The selected arm stages and validates the actual call arguments
+before releasing those owners; an unmatched receiver or a failed projection
+leaves the values available to unwind cleanup.
+
 ## Referenced by
 
 [[Compiler Lower]] · [[Compiler Lower Body]] · [[Native Trait Methods]]
@@ -321,3 +326,8 @@ value it is given.
 Resolved Grill Log: the glue calls the implementation through the same
 dispatch the program uses, so a trait-qualified or inherited `drop` is
 reached the same way.
+## Owned method operands (#1028)
+
+A by-value receiver and its arguments remain owned while the receiver and arguments are evaluated and while the selected signature projects them. A direct method call transfers those owners at the call boundary; a dynamic method transfers only in the matched implementation arm. A failed selection leaves the source owners for cleanup.
+
+Resolved Grill Log: a lent receiver is not adopted by the call. Preserve receiver-first order and the existing loan writeback path.

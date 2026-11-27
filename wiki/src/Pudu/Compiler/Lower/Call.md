@@ -88,3 +88,8 @@ Resolved Grill Log: Direct output and output callable bodies use one conversion 
 ## Exact dynamic Int payloads
 
 Resolved Grill Log: Project checked dynamic arguments before specializing or invoking a named callable.
+## Owned direct-call arguments (#1028)
+
+For a call with temporary owners, capture arguments in written order, run all checked layout projections while their source owners remain live, then empty those source locals immediately before the direct call. A later operand or projection stop therefore leaves earlier arguments in the caller's drop table; a stopping callee owns and cleans the transferred parameters.
+
+Resolved Grill Log: the ordinary direct-call path remains unchanged when no argument needs drop.

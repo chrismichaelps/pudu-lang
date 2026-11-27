@@ -39,6 +39,11 @@ returning `?`. lowerLoanedCall lowers a call to a function with loans.
   tuple's first member. A loaned parameter a call left to its default is
   not written anywhere.
 - An argument that stops leaves the call unmade.
+- A consumed temporary moves into an adopted operand local. Projected call
+  arguments are staged and adopted before the source owner is released, so
+  failed validation and a stop in a later operand still clean every value.
+  Borrowed places remain outside this owner set and are written back only after
+  a completed call.
 
 ## Negative logic
 
@@ -147,3 +152,8 @@ Resolved Grill Log: a prepared place read can select a slice and
 therefore reserve native locals before collecting later arguments.
 
 Resolved Grill Log: a loan final that cannot project into its place's layout uses the range-key store when the place may be indexed by a range, and otherwise records the wider layout for replay.
+## Temporary owners in loaned calls (#1028)
+
+Ordinary consumed operands can own temporaries while later loaned operands are evaluated. Keep those owners through arity selection, held-layout projection and callable selection; transfer them only on the chosen call path, before invoking the callee. Lent places themselves remain borrowed and are written back by the existing settlement path.
+
+Resolved Grill Log: a failed arity, layout or callable check retains caller ownership; a stopping callee owns every transferred argument.

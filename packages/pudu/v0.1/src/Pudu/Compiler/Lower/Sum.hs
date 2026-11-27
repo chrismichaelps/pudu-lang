@@ -11,6 +11,7 @@ import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Compiler.Lower.Control (expressionIsPrintValued)
+import Pudu.Compiler.Lower.Drop (constructWithOwnedOperands)
 import Pudu.Compiler.Lower.State (CallableSource (..), CallableTemplate (..), LowerContext (..), LowerState (..), halt, refused, startFunction)
 import Pudu.Compiler.Lower.Types (nativeValueType, ownerKeyOf, sumVariants, typeForSpan)
 import Pudu.Core
@@ -85,10 +86,7 @@ lowerVariant lower state at name arguments = do
  where
   go kind current done [] =
     let members = reverse done
-     in if any ((== CoreNeverType) . coreExpressionType) members
-          then (current, Just (CoreExpression at CoreNeverType (CoreBlockValue (CoreBlock
-                 [CoreStatement (coreExpressionSpan member) (CoreEvaluate member) | member <- members] Nothing)), CoreNeverType))
-          else constructVariant current at kind name (zip labels members)
+     in constructVariant current at kind name (zip labels members)
   go kind current done (argument : rest) = case lower current argument of
     (next, Nothing) -> refused next
     (next, Just (core, _))
@@ -102,21 +100,27 @@ constructVariant :: LowerState -> Span -> CoreType -> Text -> [(Text, CoreExpres
 constructVariant state at declared name fields
   | Just variants <- sumVariants types declared
   , Just selected <- find ((== name) . coreVariantName) variants =
-      let adjust variant
-            | coreVariantName variant == name = map choose (coreVariantFields variant)
-            | otherwise = coreVariantFields variant
-          payload = concatMap adjust variants
-          actual = sumWithPayload types declared (map snd payload)
-          expected = adjust selected
-          project current (label, value) = case lookup label expected of
-            Just kind -> let (projected, converted) = projectRuntimeValue types current kind value
-                          in (projected, (label, converted))
-            Nothing -> (current, (label, value))
-          (ready, members) = mapAccumL project state fields
-       in if length expected == length members
-            && all (\(label, value) -> lookup label expected == Just (coreExpressionType value)) members
-            then (ready, Just (CoreExpression at actual (CoreConstruct name members), actual))
-            else halt at "a variant constructor with incompatible payload layouts" ready
+      constructWithOwnedOperands state at (map snd fields) $ \current held ->
+        if any ((== CoreNeverType) . coreExpressionType) held
+          then (current, Just (CoreExpression at CoreNeverType (CoreBlockValue (CoreBlock
+                 [CoreStatement (coreExpressionSpan member) (CoreEvaluate member) | member <- held] Nothing)), CoreNeverType))
+          else
+            let heldFields = zip (map fst fields) held
+                adjust variant
+                  | coreVariantName variant == name = map choose (coreVariantFields variant)
+                  | otherwise = coreVariantFields variant
+                payload = concatMap adjust variants
+                actual = sumWithPayload types declared (map snd payload)
+                expected = adjust selected
+                project current' (label, value) = case lookup label expected of
+                  Just kind -> let (projected, converted) = projectRuntimeValue types current' kind value
+                                in (projected, (label, converted))
+                  Nothing -> (current', (label, value))
+                (ready, members) = mapAccumL project current heldFields
+             in if length expected == length members
+                  && all (\(label, value) -> lookup label expected == Just (coreExpressionType value)) members
+                  then (ready, Just (CoreExpression at actual (CoreConstruct name members), actual))
+                  else halt at "a variant constructor with incompatible payload layouts" ready
   | otherwise = halt at "a constructor outside its native sum" state
  where
   types = contextTypes (lowerContext state)

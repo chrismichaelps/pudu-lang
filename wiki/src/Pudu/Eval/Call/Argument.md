@@ -51,3 +51,8 @@ No new capability, reference representation, arity rule or effect policy is adde
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[src/_MOC]] · [[Eval Call]]
+## Owned call operands (#1028)
+
+The call coordinator registers the evaluated receiver or argument when its source span is marked as a temporary owner. Place discovery and value evaluation remain single-pass; ownership is transferred only after all call operands have been collected.
+
+Resolved Grill Log: lent places do not become temporary owners. By-value operands that stop later in the call remain in the caller's cleanup scope.

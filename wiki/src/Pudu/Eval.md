@@ -130,7 +130,7 @@ Install declarations, evaluate module constants, then evaluate the named entry p
 
 ## Negative Logic (Prohibited Paths)
 
-- No type checking, coercion, or inference; no ownership, borrow, or drop behaviour; no scheduler or parallel execution; and no silent recovery from a runtime failure. Method dispatch follows the implementations already admitted by semantic checking, and effects use the explicit evaluator boundary described above.
+- No type checking, coercion, or inference; no borrow checking; no scheduler or parallel execution; and no silent recovery from a runtime failure. Ownership cleanup follows the checked drop spans on every scope exit. Method dispatch follows the implementations already admitted by semantic checking, and effects use the explicit evaluator boundary described above.
 
 ## Edge Cases
 
@@ -270,3 +270,8 @@ plain records keep declaration order (#519).
 `evaluate` installs drop support when any `Drop` implementation exists. Declarations, patterns, parameters and match bindings adopt the binders checking marked; a `::move` reads a local and clears its binding; an expression statement releases a marked temporary; `let _ = value` drops immediately. Scope frames run their drops on `Done`, `Unwound` and `Aborted`, newest first.
 
 Resolved Grill Log: every way a scope ends drops what it still owns; a moved binding is empty and is not dropped twice.
+## Temporary construction owners (#1028)
+
+Aggregate expressions register consumed, droppable children while evaluating their members in written order. Once construction succeeds, the resulting value owns the children. A stop during a later member leaves prior children in the temporary scope so normal drop cleanup runs before the diagnostic.
+
+Resolved Grill Log: do not detach a child while a later member can still stop; transfer only when the aggregate value exists.

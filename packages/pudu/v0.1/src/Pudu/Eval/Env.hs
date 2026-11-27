@@ -42,6 +42,10 @@ module Pudu.Eval.Env
   , dropping
   , ownsAt
   , registerOwned
+  , registerOwnedValue
+  , registerTemporaryValue
+  , withTemporaryDrops
+  , transferTemporaryDrops
   , ownedName
   , dropNow
   , adopt
@@ -168,6 +172,9 @@ data Env = Env
   , envDropValue :: !(Maybe (Value -> Evaluator ()))
   {-| What each open scope owns, innermost first, newest entry first. -}
   , envDropScopes :: ![IORef [Held]]
+  {-| Temporary operand scopes, innermost first. A call clears only its own
+      operands when it hands them to a validated callee. -}
+  , envTemporaryDrops :: ![IORef [Held]]
   }
 
 {-| An owned binding of a scope: a name read from the scope's frame when it
@@ -396,6 +403,7 @@ emptyEnv handles children sockets secured concurrent desktop audioStreams foreig
     , envCallbackStore = callbackStore
     , envDropValue = Nothing
     , envDropScopes = []
+    , envTemporaryDrops = []
     }
 
 bind :: Text -> Value -> Evaluator ()
@@ -685,6 +693,62 @@ registerOwned name = Evaluator $ \env -> case (envDropScopes env, envFrames env)
     HeldName found -> found == wanted
     HeldValue _ -> False
 
+{-| Keep an owned expression result in the innermost cleanup scope until a
+    containing value or a call takes ownership of it. -}
+registerOwnedValue :: Span -> Value -> Evaluator ()
+registerOwnedValue at value = do
+  active <- dropping
+  when active $ do
+    owns <- ownsAt at
+    when owns (registerTemporaryValue value)
+
+registerTemporaryValue :: Value -> Evaluator ()
+registerTemporaryValue value = do
+  active <- dropping
+  when active $ Evaluator $ \env -> case envTemporaryDrops env of
+    scope : _ -> do
+      modifyIORef' scope (HeldValue value :)
+      pure (Done () env)
+    [] -> pure (Done () env)
+
+{-| Run an expression with a cleanup scope for temporary owned operands. A
+    successful enclosing operation clears the scope at its ownership handoff;
+    every other exit drops the still-held operands in reverse evaluation order. -}
+withTemporaryDrops :: Evaluator a -> Evaluator a
+withTemporaryDrops (Evaluator action) = Evaluator $ \env -> case envDropValue env of
+  Nothing -> action env
+  Just release -> do
+    scope <- newIORef []
+    let entered = env
+          { envDropScopes = scope : envDropScopes env
+          , envTemporaryDrops = scope : envTemporaryDrops env
+          }
+        leave next = next
+          { envDropScopes = drop 1 (envDropScopes next)
+          , envTemporaryDrops = drop 1 (envTemporaryDrops next)
+          }
+    outcome <- action entered
+    case outcome of
+      Done value next -> do
+        cleaned <- dropScope release scope next False
+        pure $ case cleaned of
+          Right after -> Done value (leave after)
+          Left stop -> Aborted stop
+      Unwound transfer next -> do
+        cleaned <- dropScope release scope next False
+        pure $ case cleaned of
+          Right after -> Unwound transfer (leave after)
+          Left stop -> Aborted stop
+      Aborted stop -> do
+        cleaned <- dropScope release scope entered True
+        pure (Aborted (either id (const stop) cleaned))
+
+{-| Hand the innermost temporary values to the value or callable just made. -}
+transferTemporaryDrops :: Evaluator ()
+transferTemporaryDrops = Evaluator $ \env -> case envTemporaryDrops env of
+  scope : _ -> writeIORef scope [] >> pure (Done () env)
+  [] -> pure (Done () env)
+
 {-| Whether the nearest scope binding this name owns its value. -}
 ownedName :: Text -> Evaluator Bool
 ownedName name = Evaluator $ \env -> do
@@ -776,10 +840,10 @@ dropScope release scope env stopping = do
     [] -> pure (maybe (Right at) Left first)
     value : rest -> do
       let Evaluator run = release value
-      outcome <- run at
+      outcome <- run at{envDepth = 0}
       case outcome of
-        Done () next -> go rest next alreadyStopped first
-        Unwound _ next -> go rest next alreadyStopped first
+        Done () next -> go rest next{envDepth = envDepth at} alreadyStopped first
+        Unwound _ next -> go rest next{envDepth = envDepth at} alreadyStopped first
         Aborted stop
           | alreadyStopped -> pure (Left stop)
           | otherwise -> go rest at True (Just stop)

@@ -6,6 +6,7 @@ import Data.Text (Text)
 import Data.List (mapAccumL)
 import Pudu.Compiler.Lower.Control (expressionIsPrintValued)
 import Pudu.Compiler.Lower.Default (takesSuppliedCount, suppliedArguments)
+import Pudu.Compiler.Lower.Drop (callWithOwnedOperands, captureOwnedOperands)
 import Pudu.Compiler.Lower.Generic (admitCalleeGiven, runtimeCallSignature)
 import Pudu.Compiler.Lower.Loan (lowerLoanedCall)
 import Pudu.Compiler.Lower.Scalar (eagerType)
@@ -32,25 +33,30 @@ lowerFunctionCall lower state at key callee arguments = case lookup key (context
               lowerLoanedCall lower back at target found (takesSuppliedCount found) arguments
         (back, Just (target, found)) -> case collect back [] arguments of
           (final, Just given) ->
-            let expected = parameterKinds found <> repeat CoreNeverType
-                (ready, carried) = mapAccumL carry final (zip expected given)
-             in passing entry ready target found carried
+            if any ((== CoreNeverType) . coreExpressionType) given
+              then passing entry final target found given [] []
+              else
+                let (captured, prefix, held, owners) = captureOwnedOperands final given
+                 in passing entry captured target found held prefix owners
           (final, Nothing) -> refused final
  where
-  passing entry final target found cores
+  passing entry final target found cores prefix owners
     | any ((== CoreNeverType) . coreExpressionType) cores =
         typed final (CoreBlockValue (CoreBlock
           [CoreStatement (coreExpressionSpan argument) (CoreEvaluate argument) | argument <- cores] Nothing)) CoreNeverType
     | Just (copied, copy, signature) <- runtimeCallSignature entry final target found (map coreExpressionType cores) =
         let (projected, carried) = mapAccumL carry copied (zip (parameterKinds signature) cores)
-         in call projected copy signature carried
-    | otherwise = call final target found cores
-  call current target signature cores =
+         in call projected copy signature carried prefix owners
+    | otherwise = call final target found cores prefix owners
+  call current target signature cores prefix owners =
     let queued = queue target current
         passed
           | takesSuppliedCount signature = suppliedArguments at (parameterKinds signature) cores
           | otherwise = cores
-     in typed queued (CoreCall target passed) (eagerType (signatureResult signature) cores)
+        result = eagerType (signatureResult signature) cores
+        (ready, answer, kind) = callWithOwnedOperands queued at prefix owners passed $ \arguments' ->
+          (CoreExpression at result (CoreCall target arguments'), result)
+     in (ready, Just (answer, kind))
   carry current (expected, core) = projectRuntimeValue (contextTypes (lowerContext current)) current expected core
   parameterKinds = map (coreLocalType . coreParameterLocal) . signatureParameters
 

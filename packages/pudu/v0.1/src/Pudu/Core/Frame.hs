@@ -63,6 +63,8 @@ data FrameBlock = FrameBlock
 
 data FrameInstruction
   = FrameStore !FrameSlot !FrameValue
+  {-| Release an extra runtime reference and leave the slot empty. -}
+  | FrameRelease !FrameSlot
   | FramePrintLiteral !Span !Text
   | FramePrintSlot !Span !FrameSlot
   | FramePrintUnit !Span

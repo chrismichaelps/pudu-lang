@@ -162,9 +162,9 @@ expression mode located@(Located at value) = do
     TryExpression operand -> expression Consume operand
     AwaitExpression (Located _ (CallExpression callee arguments)) -> call callee arguments
     AwaitExpression operand -> expression Read operand
-    TupleExpression members -> mapM_ (expression Consume) members
-    ArrayExpression members -> mapM_ (expression Consume) members
-    SetExpression members -> mapM_ (expression Consume) members
+    TupleExpression members -> mapM_ consumeOwned members
+    ArrayExpression members -> mapM_ consumeOwned members
+    SetExpression members -> mapM_ consumeOwned members
     UnsafeExpression _ inner -> block mode inner
     MacroCall _ arguments -> mapM_ (expression Read) arguments
     ScopeExpression inner -> block mode inner
@@ -216,8 +216,20 @@ arm mode subjectType (Located _ value) = withScope $ do
 
 fieldInit :: Located FieldInit -> Walk ()
 fieldInit (Located _ field) = case fieldInitValue field of
-  Just value -> expression Consume value
-  Nothing -> useName Consume (locatedSpan (fieldInitName field)) (locatedValue (fieldInitName field))
+  Just value -> consumeOwned value
+  Nothing -> do
+    let name = fieldInitName field
+    useName Consume (locatedSpan name) (locatedValue name)
+    owning <- needs (locatedSpan name)
+    when owning (ownTemporary (locatedSpan name))
+
+{-| A consumed child that needs drop owns itself until its parent commits.
+    This keeps earlier operands live if a later sibling stops. -}
+consumeOwned :: Located Expression -> Walk ()
+consumeOwned located = do
+  expression Consume located
+  owning <- needs (locatedSpan located)
+  when owning (ownTemporary (locatedSpan located))
 
 {-| A use of a local that needs drop: reading it requires it is still there,
     and a consuming use moves it. A name with no local binder is a function, a
@@ -306,8 +318,8 @@ call callee arguments = case locatedValue callee of
     receivers <- factReceivers <$> facts
     local <- receiverIsLocalValue receiver
     case Map.lookup (locatedSpan receiver) receivers of
-      Just True -> genericReceiver receiver >> expression Consume receiver >> mapM_ (expression Consume) arguments
-      Just False -> genericReceiver receiver >> place receiver >> mapM_ (expression Consume) arguments
+      Just True -> genericReceiver receiver >> consumeOwned receiver >> mapM_ consumeOwned arguments
+      Just False -> genericReceiver receiver >> place receiver >> mapM_ consumeOwned arguments
       Nothing
         | not local -> mapM_ (expression Consume) arguments
         | otherwise -> do
@@ -320,8 +332,8 @@ call callee arguments = case locatedValue callee of
     found <- resolveBinder name
     if found == Nothing && Set.member name builtins
       then mapM_ builtinOperand arguments >> mapM_ (expression Read) arguments
-      else expression Read callee >> mapM_ (expression Consume) arguments
-  _ -> expression Read callee >> mapM_ (expression Consume) arguments
+      else expression Read callee >> mapM_ consumeOwned arguments
+  _ -> expression Read callee >> mapM_ consumeOwned arguments
 
 {-| A generic body neither tracks nor drops a value of a type parameter, so it
     may copy, lose or copy out through a borrow a value that needs drop. Every

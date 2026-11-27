@@ -211,3 +211,13 @@ argument; its slot is the moved temporary. [[NATIVE-OWNERSHIP]]
 - `CoreConstant` lowers to a branch on whether the constant is built: the hit path reads the kept value; the miss path builds the initializer, keeps it, then joins.
 
 Resolved Grill Log (#999): **Q:** Where is the build placed relative to the join? **A:** Only the miss path builds, so the initializer runs at most once per run and both paths join with the same value. _Rejected:_ building unconditionally before the branch.
+
+## Internal reference release (#1028)
+
+`CoreRelease local` lowers to `FrameRelease` on that local's typed slot. The
+statement has no value result and is ordered after the replacement value has
+been constructed or staged.
+
+Resolved Grill Log: retain ordinary Core declaration and move behavior;
+release-only must remain a separate instruction so it cannot run language
+drop glue.

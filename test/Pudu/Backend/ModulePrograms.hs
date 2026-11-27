@@ -192,6 +192,32 @@ modulePrograms =
         , "}"
         ]
     , "Point{label: \"here\"}\nPoint{x: 1, y: 2}\nSquare(3)\nCircle(1)\n0\n" )
+  , ( "distinct module and type paths keep distinct drop glue"
+    , [ ("M.pudu", Text.unlines
+          [ "module M"
+          , "export type A_B = { name: Str }"
+          , "impl Drop for A_B {"
+          , "  fn drop(self: &mut Self) -> () { let _ = print(\"drop left\") }"
+          , "}"
+          ])
+      , ("M_A.pudu", Text.unlines
+          [ "module M_A"
+          , "export type B = { name: Str }"
+          , "impl Drop for B {"
+          , "  fn drop(self: &mut Self) -> () { let _ = print(\"drop right\") }"
+          , "}"
+          ])
+      ]
+    , program
+        [ "import M as Left"
+        , "import M_A as Right"
+        , "fn main() -> Int {"
+        , "  let left = Left.A_B{name: \"left\"}"
+        , "  let right = Right.B{name: \"right\"}"
+        , "  0"
+        , "}"
+        ]
+    , "drop right\ndrop left\n" )
   , ( "an imported function's result is an entry result"
     , [geometry]
     , program

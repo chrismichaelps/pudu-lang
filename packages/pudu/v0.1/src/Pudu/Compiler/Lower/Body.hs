@@ -18,7 +18,8 @@ import Pudu.Compiler.Lower.Text (lowerSelectedMember, lowerTextMethod)
 import Pudu.Compiler.Lower.Method (lowerHeldMethod, lowerMethodCall, lowerOwnedMethod, lowerQualifiedMethod)
 import Pudu.Compiler.Lower.Call (lowerFunctionCall, lowerPrint, lowerRendered)
 import Pudu.Compiler.Lower.FunctionBody (lowerEntryBodyWith, lowerFunctionBodyWith)
-import Pudu.Compiler.Lower.Array (lowerArrayLiteral, lowerArrayMethod, takeReceiver)
+import Pudu.Compiler.Lower.Array (lowerArrayLiteral, lowerArrayMethod)
+import Pudu.Compiler.Lower.TailMove (takeReceiver)
 import Pudu.Compiler.Lower.Slice (lowerBracketIndex)
 import Pudu.Compiler.Lower.Markup (keepMarkup)
 import Pudu.Compiler.Lower.Convert (lowerCharFromCode, lowerConvertInteger, lowerFittingUnwrap)
@@ -28,7 +29,9 @@ import Pudu.Compiler.Lower.Bytes (lowerBytesOf)
 import Control.Applicative ((<|>))
 import Pudu.Compiler.Lower.Try (lowerTry, unwrapOrLeave)
 import Pudu.Compiler.Lower.Scope (leaving, leavingLoop, lowerScope, released)
-import Pudu.Compiler.Lower.Drop (adoptLocal, closingScope, dropValue, droppingAll, droppingLoop, ownedAt)
+import Pudu.Compiler.Lower.Drop
+  ( adoptLocal, adoptOwned, closingScope, dropValue, droppingAll, droppingLoop
+  , ownedAt )
 import Pudu.Ownership (moveOperator)
 import Pudu.Compiler.Lower.Decimal (decimalLiteral)
 import Pudu.Compiler.Lower.Dynamic (hasRuntimeChoice, mapRuntimeChoice, normalizeAggregateValue, projectRuntimeValue, runtimeCarriers, storageCarrier)
@@ -192,7 +195,7 @@ lowerStatement state (Located statementSpan statement) = case statement of
           , Nothing <- panicked
           , not (hasRuntimeChoice coreType)
           , let solved = typeForSpan (contextTypes (lowerContext state)) (locatedSpan value)
-          , solved == Nothing || (coreType /= CoreNeverType && solved /= Just coreType) ->
+          , coreType /= CoreNeverType && (solved == Nothing || solved /= Just coreType) ->
               halt declarationSpan "a binding without matching solved native type facts" after
           | nativeValueType coreType || coreType == CoreNeverType ->
               declareLocal binding after declarationSpan name coreValue
@@ -250,7 +253,7 @@ lowerStatement state (Located statementSpan statement) = case statement of
     _ -> case lowerExpression state locatedExpression of
       (after, Just (coreExpression, _))
         | ownedAt after (locatedSpan locatedExpression)
-        , (dropped, Just released') <- dropValue after statementSpan coreExpression -> (dropped, Just released')
+        , (dropped, Just released') <- releaseOwnedTemporary after statementSpan coreExpression -> (dropped, Just released')
       (after, Just (coreExpression, _)) ->
         ( after
         , Just
@@ -290,7 +293,7 @@ lowerStatement state (Located statementSpan statement) = case statement of
   LetPatternStatement _ (Located _ WildcardPattern) _ subject -> case lowerExpression state subject of
     (after, Just (value, _))
       | expressionIsPrintValued value -> halt statementSpan "a Result[(), Str] value" after
-      | otherwise -> case dropValue after statementSpan value of
+      | otherwise -> case releaseOwnedTemporary after statementSpan value of
           (dropped, Just released') | ownedAt after (locatedSpan subject) -> (dropped, Just released')
           _ -> (after, Just (CoreStatement statementSpan (CoreEvaluate value)))
     (after, Nothing) -> refused after
@@ -303,6 +306,9 @@ lowerStatement state (Located statementSpan statement) = case statement of
   adopted at name (after, lowered) = case lookupLocal after name of
     Just local | lowered /= Nothing -> (adoptLocal at local after, lowered)
     _ -> (after, lowered)
+
+releaseOwnedTemporary :: LowerState -> Span -> CoreExpression -> (LowerState, Maybe CoreStatement)
+releaseOwnedTemporary = dropValue
 
 {-| Assigning a local that owns a value needing drop drops the old value
     immediately before the store, with the new value already in hand. -}
@@ -422,7 +428,20 @@ lowerAwaited state at task
   kind = coreExpressionType task
 
 lowerExpression :: LowerState -> Located Expression -> (LowerState, Maybe (CoreExpression, CoreType))
-lowerExpression state (Located spanValue expression) = case expression of
+lowerExpression state located@(Located spanValue _) = case lowerExpressionRaw state located of
+  (after, Just (core, kind))
+    | ownedAt after spanValue
+    , kind /= CoreNeverType ->
+        let (bound, local) = bindLocal after "" kind
+            adopted = adoptOwned spanValue local bound
+            takeLocal = CoreExpression spanValue kind (CoreTakeLocal local)
+            body = CoreBlock [CoreStatement spanValue (CoreDeclare local core)] (Just takeLocal)
+            held = CoreExpression spanValue kind (CoreBlockValue body)
+         in (adopted, Just (held, kind))
+  result -> result
+
+lowerExpressionRaw :: LowerState -> Located Expression -> (LowerState, Maybe (CoreExpression, CoreType))
+lowerExpressionRaw state (Located spanValue expression) = case expression of
   LiteralExpression literal -> case literal of
     ResolvedInteger kind number
       | nativeIntegerKind kind

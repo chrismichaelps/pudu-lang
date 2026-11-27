@@ -300,3 +300,8 @@ Resolved Grill Log: identity comes from the declaration or native ABI, not a glo
 Before a closure body runs, `adoptParameters` adopts the parameters checking marked, so a parameter that owns a value needing drop is dropped when the call's scope ends. `callClosureLending` is exported for the drop runner.
 
 Resolved Grill Log: parameters are ordinary owned binders of the callee's frame; the caller's move facts decide whether the callee holds the only reference.
+## Owned operands (#1028)
+
+`evaluateCall` opens a temporary owner scope before preparing a by-value receiver and supplied arguments. Each marked operand is registered immediately after evaluation. Once the callable or constructor is selected and every argument has arrived, ownership transfers at the invocation boundary. An argument failure or a noncallable target leaves the temporary scope responsible for cleanup.
+
+Resolved Grill Log: do not transfer before operand evaluation or runtime callability checks. After transfer, the callee's parameter scope owns the values even if the body stops.

@@ -573,3 +573,14 @@ frames unwind.
 Resolved Grill Log: the module carries the drops because the frames are
 built from it; a frame cannot know what a local owns without the lowering
 that adopted it.
+
+## Internal reference release (#1028)
+
+`CoreRelease local` relinquishes an implementation reference after a
+replacement representation has retained the same value. It is not a language
+drop: it does not call the type's user-defined `drop` method or release its
+logical parts.
+
+Resolved Grill Log: use this only after the replacement is established. A
+semantic drop would run user code while the new representation still owns the
+resource; a raw release before retention could free it prematurely.

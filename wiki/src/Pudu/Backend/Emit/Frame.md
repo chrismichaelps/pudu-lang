@@ -100,6 +100,11 @@ the exports, and after the frame engine emits, for each direct function,
 C stack, where only owned slots of the cell array are zeroed; the frame header is set field by
 field in `pudu_stack_enter`, then `pudu_run_<n>`, `pudu_stack_leave`, then return the result. `argumentCount` now comes from [[Backend Frame Direct]].
 
+Direct entries also receive an explicit transfer-descriptor pointer and count.
+The typed fast path runs only when the count is zero. The stack-frame path
+validates and commits transfers through `pudu_stack_enter`, matching heap-frame
+entry and keeping caller ownership intact until admission.
+
 ## Referenced by
 
 [[src/_MOC]] · [[Native Frame Pressure Repair]]

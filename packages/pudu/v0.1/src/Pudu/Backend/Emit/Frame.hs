@@ -254,14 +254,14 @@ emitFrameUnit form version sources logical = do
     -- Owned slots start empty, as in a heap frame, so a failure before they
     -- are written releases nothing; unowned slots are the body's C locals.
     stackedCall typed identity function =
-      [ "static pudu_cell pudu_direct_" <> textOfInt identity <> "(const pudu_cell *arguments) {" ]
+      [ "static pudu_cell pudu_direct_" <> textOfInt identity <> "(const pudu_cell *arguments, const pudu_transfer_arg *transfers, size_t transfer_count) {" ]
       -- The typed form borrows its arguments, so a moved argument takes the frame path.
-      <> (if typed then ["  if (pudu_transfer == 0) {"] <> fastEntry identity function <> ["  }"] else [])
+      <> (if typed then ["  if (transfer_count == 0) {"] <> fastEntry identity function <> ["  }"] else [])
       <> [ "  pudu_frame pudu_on_stack;"
       , "  pudu_cell pudu_cells[" <> textOfInt (frameCells function) <> "];"
       , "  pudu_cell pudu_answer;" ]
       <> [ "  memset(&pudu_cells[" <> slotIndex slot <> "], 0, sizeof pudu_cells[0]);" | slot <- ownedSlots function ]
-      <> [ "  pudu_stack_enter(&pudu_on_stack, pudu_cells, " <> textOfInt identity <> ", arguments);"
+      <> [ "  pudu_stack_enter(&pudu_on_stack, pudu_cells, " <> textOfInt identity <> ", arguments, transfers, transfer_count, 0);"
       , "  pudu_answer = pudu_run_" <> textOfInt identity <> "(&pudu_on_stack);"
       , "  pudu_stack_leave(&pudu_on_stack);"
       , "  return pudu_answer;"

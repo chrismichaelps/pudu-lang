@@ -31,3 +31,12 @@ compacted.
 
 Resolved Grill Log: a drop table names slots by number, so a compacted frame
 would otherwise point the table at the wrong slot.
+
+## Internal reference release (#1028)
+
+`FrameRelease` counts as a slot use and cannot be elided. A slot participating
+in the unwind drop table remains fixed; other reusable slots can become
+available only after their last release instruction.
+
+Resolved Grill Log: raw release changes the cell's ownership state. Reusing
+its physical slot before that operation would release a later value instead.

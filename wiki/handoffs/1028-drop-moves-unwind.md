@@ -14,7 +14,7 @@ Architect → Backend Engineer → Test Engineer. Branch
 
 ## Next action
 
-Request the independent re-review of PR #1029 after the review fixes, then merge to dev.
+Run the remaining full CI shards and request independent re-review of PR #1029 with the results. Do not claim 100% emission until the full suite and review are complete.
 
 ## Delivered
 
@@ -47,7 +47,11 @@ twice: a dereference or a pattern over a borrow moved one out of its owner
 (E4012), and a trait default could stand for a type that needs drop, which is
 now refused at the implementation that inherits it. The same review found a
 false refusal: an awaited result that needs drop belongs to the scope that
-awaited it, and is dropped when that scope ends.
+awaited it, and is dropped when that scope ends. A follow-up identity audit
+found that punctuation sanitization could alias drop glue for nominal types
+`M.A_B` and `M_A.B`; the glue key now retains the exact structural type
+identity, and the multi-module conformance corpus covers distinct drop
+behavior for both types.
 
 ## Referenced by
 

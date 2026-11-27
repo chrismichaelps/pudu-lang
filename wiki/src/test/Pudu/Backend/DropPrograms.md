@@ -67,6 +67,16 @@ corpus makes must be released, so a drop that runs but leaks still fails.
 Values that need no drop are not in the corpus; they keep the reading
 semantics every program had.
 
+The expanded corpus also stops during tuple, record and sum construction,
+after a resource operand has run, and during a later argument passed through a
+stored callable. These cases pin the point at which temporary owners become
+the caller's cleanup responsibility. A depth-limit refusal while moving a
+resource through recursion checks that the last caller still owns it when the
+callee is refused. A 40-argument direct call and a 40-argument call through a
+stored function value cover transfer positions beyond the old fixed mask and
+the closure-call argument offset; the handwritten trace also checks that all
+40 parameters drop once in reverse order.
+
 ## Resolved Grill Log
 
 - **Q:** Why a handwritten trace for success programs? **A:** A differential
@@ -84,3 +94,8 @@ semantics every program had.
 ## Referenced by
 
 [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[Type Check Ownership Spec]] · [[Native Emission Coverage]]
+## Partial construction and call operands (#1028)
+
+Success and stop programs cover a droppable tuple member, record field, sum payload, direct argument and stored-callable argument followed by a stopping expression. Expected traces require every earlier value to drop once before the stop is reported. The same fixtures run in both evaluators and native emission, and successful cleanup remains counted for allocations.
+
+Resolved Grill Log: expected traces are written independently. Each case puts the stop after an observable earlier resource so dropping too early, too late, twice or not at all changes the trace.

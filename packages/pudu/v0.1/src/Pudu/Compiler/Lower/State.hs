@@ -285,7 +285,7 @@ startFunction state parameters resultType =
     , lowerMutableSites = Map.empty
     , lowerScopes =
         [ [ (coreLocalName local, local)
-          | parameter <- parameters
+          | parameter <- reverse parameters
           , let local = coreParameterLocal parameter
           ]
         ]

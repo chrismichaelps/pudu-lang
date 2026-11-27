@@ -15,7 +15,9 @@ import qualified Data.Text as Text
 import Pudu.Compiler.Lower.Arguments (methodArgumentBlame)
 import Pudu.Compiler.Lower.Control (expressionIsPrintValued, printValued)
 import Pudu.Compiler.Lower.Default (couldReturnLoanFinals, suppliedArguments, withCallableArity)
-import Pudu.Compiler.Lower.Drop (adoptLocals, adoptOwned, closingScope, ownedLocals)
+import Pudu.Compiler.Lower.Drop
+  ( adoptLocals, adoptOwned, callWithOwnedOperands, captureOwnedOperands
+  , closingScope, ownedLocals )
 import Pudu.Compiler.Lower.Dynamic (joinRuntimeArms, mapRuntimeChoice, preserveRuntimeResult, projectRuntimeValue, runtimeCarriers, runtimeResultType, settledMutableLayout)
 import Pudu.Compiler.Lower.Generic (admitCallee, runtimeCallSignature)
 import Pudu.Compiler.Lower.Intrinsic (specializeIntrinsicValue)
@@ -411,7 +413,18 @@ lowerValueCall lower block state at callee arguments
               (valueSignature at [] result []) defaulted indexed
         | otherwise -> case collect after [] arguments of
             (final, Nothing) -> refused final
-            (final, Just cores) -> invoke True final target kind cores
+            (final, Just cores)
+              | any stops cores -> invoke True final target kind cores []
+              | otherwise ->
+                  let (captured, prefix, held, owners) = captureOwnedOperands final cores
+                   in if null owners
+                        then invoke True captured target kind held []
+                        else
+                          let (withTarget, targetLocal) = bindLocal captured "" kind
+                              targetDeclaration = CoreStatement (locatedSpan callee) (CoreDeclare targetLocal target)
+                              targetRead = readLocal at targetLocal
+                              (invoked, result) = invoke True withTarget targetRead kind held owners
+                           in wrapCaptured invoked prefix targetDeclaration owners result
  where
   indexed = [(index, Argument, argument) | (index, argument) <- zip [0 ..] arguments]
   -- A value of a function with defaults was formed with the count of supplied
@@ -419,36 +432,43 @@ lowerValueCall lower block state at callee arguments
   defaulted = case typeFactAt (contextTypes (lowerContext state)) (locatedSpan callee) of
     Just (FunctionTypeRequiring _ inputs required _) -> requiredCount required < length inputs
     _ -> False
-  invoke adaptable final target kind cores
+  wrapCaptured final prefix targetDeclaration owners result = case result of
+    Just (answer, kind)
+      | not (null owners) ->
+          let body = CoreBlock (targetDeclaration : prefix) (Just answer)
+           in (final, Just (CoreExpression at kind (CoreBlockValue body), kind))
+    _ -> (final, result)
+  invoke adaptable final target kind cores owners
     | any stops cores = (final, Just (stopped (target : cores), CoreNeverType))
-    | Just selected <- mapRuntimeChoice final at CoreNeverType target (callHeld adaptable cores) =
+    | Just selected <- mapRuntimeChoice final at CoreNeverType target (callHeld adaptable cores owners) =
         fmap (fmap preserveSelected) selected
     | CoreFunctionType inputs result <- kind =
         withCallableArity (methodArgumentBlame final) at final defaulted target inputs result cores
-          (apply adaptable inputs result)
+          (apply adaptable inputs result owners)
     | uncallable kind =
         namedFailure final at (\names -> "cannot call a " <> mconcat (take 1 names)) (target : cores)
     | otherwise = halt at ("a call through a " <> coreTypeName kind <> " value") final
-  callHeld adaptable cores current held = fmap (fmap fst) (invoke adaptable current held (coreExpressionType held) cores)
+  callHeld adaptable cores owners current held =
+    fmap (fmap fst) (invoke adaptable current held (coreExpressionType held) cores owners)
   preserveSelected (value, _) =
     let checked = typeForSpan (contextTypes (lowerContext state)) at
         carried = maybe value (\expected -> preserveRuntimeResult expected value) checked
      in (carried, coreExpressionType carried)
-  apply adaptable inputs result final takesCount target cores =
+  apply adaptable inputs result owners final takesCount target cores =
     let carry current (expected, argument) = projectRuntimeValue (contextTypes (lowerContext current)) current expected argument
         (ready, projected) = mapAccumL carry final (zip inputs cores)
         operands = if takesCount then suppliedArguments at inputs projected else projected
      in if map coreExpressionType operands == inputs
-          then called ready target result operands
+          then called ready target result operands owners
           else if adaptable && all (nativeValueType . coreExpressionType) cores
-            then adapt ready target projected
+            then adapt ready target projected owners
             else halt at "a call through a function value with incompatible argument layouts" ready
-  adapt current target cores =
+  adapt current target cores owners =
     let (bound, retained) = mapAccumL hold current (target : cores)
         declarations = [CoreStatement at (CoreDeclare local value) | (local, value) <- zip retained (target : cores)]
      in case map (readLocal at) retained of
           reading : given -> case specializeCallable lower block (map coreExpressionType given) bound reading of
-            (ready, Just (selected, kind)) -> case invoke False ready selected kind given of
+            (ready, Just (selected, kind)) -> case invoke False ready selected kind given owners of
               (after, Just (called', result)) ->
                 (after, Just (CoreExpression at result (CoreBlockValue (CoreBlock declarations (Just called'))), result))
               (after, Nothing) -> refused after
@@ -460,7 +480,10 @@ lowerValueCall lower block state at callee arguments
     CoreSumType{} -> False
     CoreCallbackType{} -> False
     _ -> nativeValueType kind
-  called final target result cores = (final, Just (CoreExpression at result (CoreCallValue target cores), result))
+  called final target result cores owners =
+    let (ready, answer, kind) = callWithOwnedOperands final at [] owners cores $ \arguments' ->
+          (CoreExpression at result (CoreCallValue target arguments'), result)
+     in (ready, Just (answer, kind))
   stops core = coreExpressionType core == CoreNeverType
   stopped cores = CoreExpression at CoreNeverType (CoreBlockValue (CoreBlock
     [CoreStatement (coreExpressionSpan core) (CoreEvaluate core) | core <- cores] Nothing))

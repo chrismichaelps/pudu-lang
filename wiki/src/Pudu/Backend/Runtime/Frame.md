@@ -134,6 +134,32 @@ Resolved Grill Log: the fallible box allocator lets the JSON reader clean
 up partial values. The reporting wrapper preserves all other allocation
 callers' failure behavior.
 
+## Explicit call ownership transfer (#1028)
+
+`pudu_transfer_arg` pairs an argument position with its source slot in the
+active caller. `pudu_step` carries a pointer and count for that call edge; no
+global bit mask limits the number or kind of movable arguments. Entry validates
+the complete transfer list, target parameters, and source slots before moving
+anything. A heap frame is allocated and initialized first; an accepted frame
+retains borrowed owned parameters and adopts transferred ones, then clears the
+source cells. A direct stack frame applies the same order. Depth refusal,
+malformed descriptors, and allocation failure leave source cells available to
+the caller's unwind path. Closure dispatch applies its skipped environment
+offset when matching transfers.
+
+External entry points use an empty transfer list. Drop glue uses an external
+move descriptor and keeps the original frame cell live until its glue frame is
+successfully created. During a stop raised from drop glue, the active glue
+frame and suspended source-frame chain are both raw-released exactly once; the
+cleanup guard prevents recursive user drop calls.
+
+Resolved Grill Log: **Q:** Why not clear `$taken` in the generated caller
+before returning a call step? **A:** The call can still fail its depth check or
+frame allocation. Entry owns the commit point, so failures leave the caller's
+value visible to unwinding. _Rejected:_ a global transfer mask (32 positions,
+boxed carriers only) and early clearing, both of which lose ownership on valid
+failure paths.
+
 ## Named callable dispatch (#568)
 
 Resolved Grill Log: Add closure_call to pudu_step and environment to pudu_function. For a closure call only, skip scratch cell zero when the target has no environment. Check target and argument bounds before the offset; retain once-counted depth, invocation site, ownership and unwind paths.
@@ -185,9 +211,10 @@ and starts its depth from the depth the thread inherited. Resolved Grill Log:
 one dispatcher serves the main run and a started thread; thread state cannot be
 shared because two runs may execute at once.
 
-Resolved Grill Log: frame entry reads and clears the thread-local transfer mask
-and does not retain a transferred parameter; the dispatcher sets the mask from
-the call step before creating a heap frame. [[NATIVE-OWNERSHIP]]
+Resolved Grill Log: the call edge carries an explicit transfer list, and frame
+entry validates it and commits it after the frame is secured, so a refused or
+failed entry leaves the caller's slots whole; a transferred parameter is
+adopted without a retain. [[NATIVE-OWNERSHIP]]
 ## Dropping on a stop (#1028)
 
 `pudu_function` carries `drop_count` and `drops`. `pudu_drop_frames` walks

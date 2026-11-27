@@ -140,6 +140,8 @@ newtype CoreLoopId = CoreLoopId Int
 data CoreStatementShape
   = CoreDeclare !CoreLocal !CoreExpression
   | CoreAssign !CoreLocal !CoreExpression
+  {-| Release an implementation-held reference without running language drop glue. -}
+  | CoreRelease !CoreLocal
   | CoreEvaluate !CoreExpression
   | CoreIf !CoreExpression !CoreBlock !(Maybe CoreExpression)
   | CoreReturn !(Maybe CoreExpression)

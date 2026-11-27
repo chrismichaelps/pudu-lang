@@ -71,3 +71,10 @@ stop drops the newest binding first.
 
 Resolved Grill Log: the drop table is part of the frame, not of the program;
 a frame knows its own slots and the glue each one needs.
+
+When a `CoreTakeLocal` becomes a `$taken` slot used as an owned call argument,
+frame lowering adds that temporary to the caller's drop table with the source
+local's glue. A stop before callee frame admission therefore invokes user drop
+for the value still held by the temporary. Once entry accepts the transfer,
+the runtime empties that slot and the callee owns the reference. A take used by
+an owned receiver helper is not treated as a call transfer.

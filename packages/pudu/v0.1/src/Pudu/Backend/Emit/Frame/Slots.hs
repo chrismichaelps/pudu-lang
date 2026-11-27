@@ -92,6 +92,7 @@ observe seen (point, (block, operation)) = foldl' record seen (Map.keys counts)
       _ -> False
     emptied identity = case operation of
       FrameMove target source -> frameSlotId source == identity && frameSlotId target /= identity
+      FrameRelease source -> frameSlotId source == identity
       _ -> False
     record state identity = Map.alter (Just . update) identity state
       where

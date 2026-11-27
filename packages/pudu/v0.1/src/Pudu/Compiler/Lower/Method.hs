@@ -19,6 +19,7 @@ import Pudu.Compiler.Lower.State
   , bindLocal, halt, inModule, refused, withTypeBindings )
 import Pudu.Compiler.Lower.Generic (instantiationOf, matchType, runtimeCallSignature, specialize, unformed)
 import Pudu.Compiler.Lower.Dynamic (commonAggregateCarrier, hasRuntimeChoice, isDynamic, joinRuntimeArms, mapRuntimeChoice, pathText, preserveRuntimeResult, projectRuntimeValue, widen, writtenType)
+import Pudu.Compiler.Lower.Drop (callWithOwnedOperands, captureOwnedOperands, ownedResultLocal)
 import Pudu.Compiler.Lower.Loan (Callee (..), Operand (..), loanedType, lowerLoanedOperands)
 import Pudu.Compiler.Lower.MethodValue (boundMemberFact, declaredMemberType, lowerDynamicTextCall)
 import Pudu.Compiler.Lower.Place (HeldPlace (..), holdPlace, observeHeldLayout, readHeld, readHeldAtKeys, storeHeld, storeThroughRangeKey, withMemberReceiver)
@@ -255,6 +256,12 @@ dynamicCall lower state at kind receiver member checked arguments = case receivi
           (withReceiver, receiverLocal) = bindLocal pushed "" (coreExpressionType coreReceiver)
           cores = [core | (_, core, _) <- operands]
           (bound, temporaries) = foldl' hold (withReceiver, []) cores
+          sourceOwners =
+            [ (0, receiverLocal) | Nothing <- [receiverPlace], Just _ <- [ownedResultLocal final coreReceiver] ]
+            <> [ (position + 1, local)
+               | (position, ((_, core, place), local)) <- zip [0 ..] (zip operands temporaries)
+               , Nothing <- [place]
+               , Just _ <- [ownedResultLocal final core] ]
           declarations = receiverPrelude <> [CoreStatement (coreExpressionSpan coreReceiver) (CoreDeclare receiverLocal coreReceiver)]
             <> concat [prelude <> [CoreStatement (coreExpressionSpan core) (CoreDeclare local core)] | ((prelude, core, _), local) <- zip operands temporaries]
           scrutinee = CoreExpression (coreExpressionSpan coreReceiver) (coreLocalType receiverLocal) (CoreReadLocal receiverLocal)
@@ -267,7 +274,7 @@ dynamicCall lower state at kind receiver member checked arguments = case receivi
           close next = next{lowerScopes = drop 1 (lowerScopes next)}
        in if blockType declarations Nothing == CoreNeverType
           then stopped (close bound) declarations
-          else case foldl' (arm (map fst lent) passed) (bound, Just []) variants of
+          else case foldl' (arm sourceOwners (map fst lent) passed) (bound, Just []) variants of
             (done, Just arms@(first : _)) ->
               let firstKind = coreExpressionType (coreArmBody first)
                in if null lent
@@ -347,13 +354,15 @@ dynamicCall lower state at kind receiver member checked arguments = case receivi
     Just (FunctionTypeRequiring asynchronous inputs required result) ->
       Just (FunctionTypeRequiring asynchronous (unformed payload : inputs) required result)
     _ -> Nothing
-  arm _ _ (current, Nothing) _ = (current, Nothing)
-  arm lent passed (current, Just arms) variant = case coreVariantFields variant of
+  arm _ _ _ (current, Nothing) _ = (current, Nothing)
+  arm owners lent passed (current, Just arms) variant = case coreVariantFields variant of
     [(_, payload)] | Just key <- targetOf current payload ->
       let (withHeld, held) = bindLocal current "" payload
           reading = CoreExpression at payload (CoreReadLocal held)
           pattern' = CoreVariantPattern (coreVariantName variant) [CoreBindPattern held]
-       in case (if null lent then invoke else invokeLent lent) withHeld at key (heldBy payload) unselected (reading : passed) of
+       in case (if null lent
+          then invokeWithOwners owners
+          else invokeLentWithOwners lent owners) withHeld at key (heldBy payload) unselected (reading : passed) of
             (next, Just (call, CoreTupleType (result : payloadFinal : rest))) | 0 `elem` lent ->
               -- The final receiver goes back as the dynamic value, wrapped in
               -- this arm's variant, so every arm answers one tuple type.
@@ -410,7 +419,10 @@ publishDynamicFinals at state declarations subject lent checked arms
     positions, answering its result beside each final as a loaned body
     does. -}
 invokeLent :: [Int] -> LowerState -> Span -> Text -> Maybe Type -> Selected -> [CoreExpression] -> Lowered
-invokeLent lent state at key written selected given = case instanceTarget state at key instantiated (coreExpressionType <$> take 1 given) selected of
+invokeLent lent = invokeLentWithOwners lent []
+
+invokeLentWithOwners :: [Int] -> [(Int, CoreLocal)] -> LowerState -> Span -> Text -> Maybe Type -> Selected -> [CoreExpression] -> Lowered
+invokeLentWithOwners lent owners state at key written selected given = case instanceTarget state at key instantiated (coreExpressionType <$> take 1 given) selected of
   (back, Nothing) -> refused back
   (back, Just (target, signature@CoreSignature{signatureParameters = declaredParameters, signatureLoaned}))
     | Just failure <- callArityFailure (methodArgumentBlame back) at signature (length given) ->
@@ -433,9 +445,11 @@ invokeLent lent state at key written selected given = case instanceTarget state 
             operands = methodOperands at exact cores
             queued = projected{lowerContext = (lowerContext projected){contextQueue = name : contextQueue (lowerContext projected)}}
             answered = loanedType exact
+            (readyCall, answer, answerKind) = callWithOwnedOperands queued at [] owners operands $ \arguments' ->
+              (CoreExpression at answered (CoreCall name arguments'), answered)
          in if map coreExpressionType operands == expected
-              then (queued, Just (CoreExpression at answered (CoreCall name operands), answered))
-              else halt at "a dynamic loaned call with incompatible argument layouts" projected
+              then (readyCall, Just (answer, answerKind))
+              else halt at "a dynamic loaned call with incompatible argument layouts" readyCall
  where
   instantiated = written <|> (Map.lookup key (contextInstances (lowerContext state)) >>= \found ->
     instantiationOf (instanceScheme found) (map coreExpressionType given))
@@ -548,34 +562,55 @@ invoke state at _ _ _ given
   | any ((== CoreNeverType) . coreExpressionType) given =
       let prelude = [CoreStatement (coreExpressionSpan value) (CoreEvaluate value) | value <- given]
        in (state, Just (CoreExpression at CoreNeverType (CoreBlockValue (CoreBlock prelude Nothing)), CoreNeverType))
-invoke state at key written selected given = case instanceTarget state at key instantiated (coreExpressionType <$> take 1 given) selected of
-  (back, Nothing) -> refused back
-  (back, Just (target, signature@CoreSignature{signatureLoaned}))
-    | Just failure <- callArityFailure (methodArgumentBlame back) at signature (length given) ->
-        failedInvocation back at given failure
-    | position : _ <- signatureLoaned -> halt (loanSpan back target position) "a method with &mut parameters" back
-    | otherwise ->
-        let types = contextTypes (lowerContext back)
-            (projected, cores) = project types back signature given
-            selectedCopy = do
-              instance' <- Map.lookup target (contextInstances (lowerContext projected))
-              runtimeCallSignature (instanceModule instance', instanceFunction instance') projected target signature (map coreExpressionType cores)
-         in case selectedCopy of
-              Just (copy, name, exact) ->
-                let (ready, arguments) = project types copy exact cores
-                 in queue ready name exact arguments
-              Nothing -> queue projected target signature cores
+invoke state at key written selected given =
+  let (captured, prefix, held, owners) = captureOwnedOperands state given
+   in invokePrepared prefix owners captured at key written selected held
+
+{-| Dynamic method dispatch has already evaluated its receiver and operands
+    before selecting an implementation arm. -}
+invokeWithOwners :: [(Int, CoreLocal)] -> LowerState -> Span -> Text -> Maybe Type -> Selected -> [CoreExpression] -> Lowered
+invokeWithOwners owners state at key written selected given
+  | any ((== CoreNeverType) . coreExpressionType) given =
+      let prelude = [CoreStatement (coreExpressionSpan value) (CoreEvaluate value) | value <- given]
+       in (state, Just (CoreExpression at CoreNeverType (CoreBlockValue (CoreBlock prelude Nothing)), CoreNeverType))
+  | otherwise = invokePrepared [] owners state at key written selected given
+
+invokePrepared :: [CoreStatement] -> [(Int, CoreLocal)] -> LowerState -> Span -> Text -> Maybe Type -> Selected
+  -> [CoreExpression] -> Lowered
+invokePrepared ownerPrefix sourceOwners state at key written selected operands =
+  case instanceTarget state at key instantiated (coreExpressionType <$> take 1 operands) selected of
+    (back, Nothing) -> refused back
+    (back, Just (target, signature@CoreSignature{signatureLoaned}))
+      | Just failure <- callArityFailure (methodArgumentBlame back) at signature (length operands) ->
+          failureCall back ownerPrefix sourceOwners operands failure
+      | position : _ <- signatureLoaned -> halt (loanSpan back target position) "a method with &mut parameters" back
+      | otherwise ->
+          let types = contextTypes (lowerContext back)
+              (projected, cores) = project types back signature operands
+              selectedCopy = do
+                instance' <- Map.lookup target (contextInstances (lowerContext projected))
+                runtimeCallSignature (instanceModule instance', instanceFunction instance') projected target signature (map coreExpressionType cores)
+           in case selectedCopy of
+                Just (copy, name, exact) ->
+                  let (ready, arguments) = project types copy exact cores
+                   in queue ownerPrefix sourceOwners ready name exact arguments
+                Nothing -> queue ownerPrefix sourceOwners projected target signature cores
  where
+  instantiated = written <|> (Map.lookup key (contextInstances (lowerContext state)) >>= \found ->
+    instantiationOf (instanceScheme found) (map coreExpressionType operands))
   project types current signature cores = mapAccumL
     (\prior (expected, core) -> projectRuntimeValue types prior expected core)
     current (zip (map (coreLocalType . coreParameterLocal) (signatureParameters signature)) cores)
-  queue current target signature cores =
+  queue ownerPrefix' sourceOwners' current target signature cores =
     let queued = current{lowerContext = (lowerContext current){contextQueue = target : contextQueue (lowerContext current)}}
         result = eagerType (signatureResult signature) cores
-     in (queued, Just (CoreExpression at result (CoreCall target (methodOperands at signature cores)), result))
-  instantiated = written <|> (Map.lookup key (contextInstances (lowerContext state)) >>= \found ->
-    instantiationOf (instanceScheme found) (map coreExpressionType given))
-  -- A loan this call form cannot lend is refused where its `&mut` type is written.
+        (ready, answer, kind) = callWithOwnedOperands queued at ownerPrefix' sourceOwners' (methodOperands at signature cores) $ \arguments' ->
+          (CoreExpression at result (CoreCall target arguments'), result)
+     in (ready, Just (answer, kind))
+  failureCall current prefix owners' values failure
+    | null owners' = failedInvocation current at values failure
+    | otherwise =
+        (current, Just (CoreExpression at CoreNeverType (CoreBlockValue (CoreBlock prefix (Just failure))), CoreNeverType))
   loanSpan current target position = case Map.lookup target (contextInstances (lowerContext current)) of
     Just found | Located _ parameter : _ <- drop position (functionParameters (locatedValue (instanceFunction found)))
                , Just annotated <- parameterType parameter -> locatedSpan annotated

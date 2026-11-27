@@ -12,7 +12,7 @@ module Pudu.Compiler.Lower.Place
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import Pudu.Compiler.Lower.Arguments (ArgumentBlame (AtInvocation), argumentFailure, exactPosition)
-import Pudu.Compiler.Lower.Array (takeReceiver)
+import Pudu.Compiler.Lower.TailMove (takeReceiver)
 import Pudu.Compiler.Lower.Control (blockType, expressionIsPrintValued)
 import Pudu.Compiler.Lower.Dynamic (mapRuntimeChoice, missingRuntimeMember, preserveRuntimeResult, projectRuntimeValue, recordWithFields, runtimeCarriers, settledMutableLayout, storageCarrier)
 import Pudu.Compiler.Lower.Slice (lowerIndexOn)

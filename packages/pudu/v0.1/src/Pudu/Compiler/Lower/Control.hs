@@ -201,6 +201,7 @@ blockType statements result
       CoreDeclare _ expression -> coreExpressionType expression == CoreNeverType
       CoreAssign _ expression -> coreExpressionType expression == CoreNeverType
       CoreIf condition _ _ -> coreExpressionType condition == CoreNeverType
+      CoreRelease _ -> False
 
 printValued :: CoreBlock -> Bool
 printValued block

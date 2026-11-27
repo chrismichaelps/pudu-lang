@@ -28,15 +28,22 @@ local.
 
 ## Argument transfer
 
-A call argument produced by a move is transferred. The caller moves the cell
-into the outgoing argument area and clears its own slot. A thread-local transfer
-mask names the transferred argument positions; the callee's entry reads and
-clears it and skips the retain for those parameters, so the callee holds the
-only reference. The heap path carries the mask in the call step and the
-dispatcher sets it before creating the frame; the direct path sets it before
-the direct call. Every other entry sees an empty mask.
+A call argument produced by a move is transferred. The call edge carries an
+explicit transfer list: one `pudu_transfer_arg` per moved argument, naming the
+argument position and the caller slot the move came from, sorted by position.
+Frame entry validates the whole list — positions within the call and strictly
+increasing, every target parameter owned, every source an owned slot of the
+caller and named at most once — then retains the borrowed parameters, adopts
+the transferred ones without retaining, and clears the caller's source cells.
+The commit happens at entry, after the frame is secured: a depth refusal, a
+malformed descriptor or an allocation failure leaves the caller's slots whole
+for its own unwind path. The heap path carries the list in the call step; the
+direct path passes a static table emitted per block, and a call that moves
+nothing passes none. Any number of arguments may move.
 
-Only counted aggregates move: arrays, maps, sets, stores and records. A typed fast entry borrows its arguments, so a direct function enters its fast form only when no transfer is pending. The mask names the first 32 positions; a later moved argument is copied and retained.
+Only counted aggregates move: arrays, maps, sets, stores and records. A typed
+fast entry borrows its arguments, so a direct function enters its fast form
+only when no transfer is pending.
 
 ## Later steps
 

@@ -187,3 +187,8 @@ dev's `recordConstructor`; only the stored order changes (#519).
 A `Held` entry is either a name or a value. `installDrops` enables drop scopes; `scopedFrame` keeps frame cells while drops are active, records owned binders in the innermost scope, and drops them newest first on `Done`, `Unwound` and `Aborted`. `registerOwned` keeps a shadowed name's old value by value; `dropNow` releases a replaced or discarded value; `releaseTemporary` drops a marked statement value; `ownedName` answers whether the nearest binding owns its value.
 
 Resolved Grill Log: a scope owns bindings, not spellings; a stop during cleanup still runs the remaining drops, and a second stop ends cleanup with that stop reported.
+## Temporary owners (#1028)
+
+An operand scope can hold values before they have a binding. `registerOwnedValue` records a marked value in that scope; `transferTemporaryDrops` hands its values to a newly built aggregate or callee; `withTemporaryDrops` drops anything still held on normal exit, control unwind, or abort. Cleanup retains the established newest-first order and continues after a drop stops.
+
+Resolved Grill Log: nested operand scopes isolate their owners. A successful child construction transfers into its parent scope; a later sibling failure therefore drops each value once, in reverse evaluation order.

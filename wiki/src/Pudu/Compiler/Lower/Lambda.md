@@ -186,3 +186,8 @@ preserve places. The selected callable profile still decides which
 positions, if any, return finals.
 
 Resolved Grill Log: collection callback specialization prefers bound builtin traversals and otherwise adapts any matching stored callable to the held item layout, as indirect calls do.
+## Owned indirect-call arguments (#1028)
+
+Capture temporary owners while evaluating arguments to a stored callable. Retain them through callable and arity selection and argument projection. Only a selected, compatible invocation transfers the owners to the callable; the failing branch retains them for caller cleanup.
+
+Resolved Grill Log: dispatch still evaluates the callee before arguments and does not consume arguments on a noncallable or arity failure.
