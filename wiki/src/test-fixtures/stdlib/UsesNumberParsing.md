@@ -11,9 +11,9 @@ aliases: [Uses Number Parsing]
 ## Purpose
 
 End-to-end interpreter and native parity fixture for `Str.toIntRadix`, `Std.Bool.parse`/`parseOr`,
-`Std.Math.Float.parse`/`parseOr`, and `Std.Text` strict/width-checked parsing helpers
+`Std.Math.Float.parse`/`parseOr`, `Std.Text` strict/width-checked parsing helpers
 (`wholeOf`, `countOf`, `parseInt`, `parseIntRadix`, `parseFloat`, `parseDecimal`, `parseBool`,
-`parseInt8`..`parseUInt64`).
+`parseInt8`..`parseUInt64`), and `Std.Text.Parse` (`float`, `decimal`, `radix`).
 
 ## Resolved Grill Log
 
