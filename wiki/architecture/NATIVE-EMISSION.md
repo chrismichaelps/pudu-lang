@@ -31,6 +31,20 @@ programs and the measurements and parity cases required to close them.
 | Errors, references and resources | Implemented (#544, #553, #649, #651, #790, #794, #1028) | Shared borrows, dereference and `?` on Result and Option match the interpreter; assignment to fields, elements and paths of both follows the interpreter's order and root-span failures (#649); functions and methods with `&mut` parameters, `self: &mut Self` included, write each final back to the lent place on every return path, directly, through methods and through function values (#651, #790, #794); moves of values needing drop, user `drop`, part drops and every unwind path match the interpreter (#1028); E4010 and E4011 refuse an owning task not awaited where it is made and a type that needs drop standing for a type parameter at any instantiation, borrows included, and payload-free variants build; E4012 refuses a move out of a borrow, `Self` is a type parameter too, so a trait default over a droppable type is refused at the implementation, and an awaited result belongs to the scope that awaited it. Drop glue identities retain the complete canonical type structure, including module/type boundaries that share a flattened spelling. Every new droppable construct joins the two-engine drop corpus, which must keep covering normal exit, return, break, continue, `?`, nesting, moves, reinitialization, conditional moves, temporaries, matches, awaited results and stops |
 | Host services and concurrency | Implemented (#846, #1022) | Tasks, async lambdas, `.await`, `async with scope` joins, cells, locks, channels, threads, clocks, sleeping, arguments, environment, directories, standard-input lines, whole-file I/O, links, permissions, temporary files, atomic writes, open readers/writers, binary64 math, packed lanes and the broad-phase overlap kernel, stream sockets, child programs, gzip and bare-stream compression, time rendering and reading, stop signals and TLS connections through the system TLS library are native; foreign functions with fixed-width integer, float, Bool, text, lent byte and record crossings are typed native call sites ([[Native Foreign Call Sites]], #850, #851, #852); direct opaque handle calls preserve owned, counted and borrowed claims and runtime refusals ([[Native Foreign Handles Delivery]], #853); scalar, record, text and owned-handle foreign out-slots preserve declaration order and zero initialization ([[Native Foreign Slot Delivery]], #854); foreign functions an imported module declares are called through its qualifier or alias as bare calls are (#873); desktop windows and audio devices and streams run through the native host adapters, refusing settings before the platform as the interpreter does ([[Native Desktop Adapter Delivery]], #856; [[Native Audio Adapter Delivery]], #857); time readings beyond the integer carrier refuse alike in both engines. A two-engine audit program covers cells, counters updated from started tasks and a closed channel drained (#1022) |
 
+## Explicit refusal branches (#1028 audit)
+
+[[Native Refusal Audit]] compares every explicit refusal branch in the native
+compilation path with the rows above. The emitter's frame faults and the
+lowering's refusals are listed by site, counted, and classified into the
+area that owns them; the audit's check fails when a branch appears that the
+page does not record, when a site is left unclassified, or when a row names
+an area this ledger does not have.
+
+At the time of the audit every area's ordinary surface is admitted. The
+branches that remain are shape boundaries for shapes an area does not claim
+and internal invariants that keep the emitter honest. The unit area carries
+no refusal branch at all.
+
 ## Ownership and drop (#1028)
 
 The checker walks each body after types settle and rejects use after a move,
@@ -500,7 +514,7 @@ The emitter places continuation targets before condition setup and break targets
 
 ## Referenced by
 
-[[architecture/_MOC]] · [[Backend]] · [[Native C11 Backend Delivery]] · [[Pudu Native]]
+[[architecture/_MOC]] · [[Backend]] · [[Native C11 Backend Delivery]] · [[Pudu Native]] · [[Native Refusal Audit]]
 
 ## Unit-result conformance #490
 
