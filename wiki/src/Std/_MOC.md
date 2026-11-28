@@ -80,8 +80,10 @@ tags: [moc, module, stdlib]
 - [[Std Concurrent Coordinate]] — semaphores, latches, wait groups, and run-once values.
 - [[Std Concurrent Retry]] — retries with capped backoff and jitter.
 - [[Std Concurrent Scope]] — sibling tasks that succeed together, cancel together, and never outlive the call.
-- [[Std Channel]] — bounded typed queues with closure.
-- [[Std Sync]] — runtime mutexes and atomic cells.
+- [[Std Channel]] — bounded typed queues with closure, `OneShot`, `Watch`, and `selectTwoWithin`.
+- [[Std Sync]] — runtime mutexes, atomic cells, C11 lock-free `AtomicInt`/`AtomicBool`, and writer-preference `RwLock`.
+- [[Std Io Stream]] — composable `Reader`/`Writer` traits, bypass-copy `BufReader`/`BufWriter`, `LimitReader`, `TeeReader`, and bounded `copy`.
+- [[Std Concurrent Timer]] — cancellable sleep and drift-free monotonic `Ticker`.
 - [[Std Net]] — streaming-first TCP listeners and connections.
 - [[Std Tls]] — connections whose contents only the two ends can read.
 - [[Std Db Protocol]] — PostgreSQL v3 wire framing and fields.

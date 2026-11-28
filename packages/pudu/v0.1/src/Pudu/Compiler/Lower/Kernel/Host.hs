@@ -79,6 +79,19 @@ concurrentPrimitives =
   , ("channelFinish", Primitive [int] (outcome unit) [] (Outcome (host "channel_finish" 1)))
   , ("joinThread", Primitive [int] (outcome unit) [] (Outcome (host "thread_join" 1)))
   , ("forgetThread", Primitive [int] (outcome unit) [] (Outcome (host "thread_forget" 1)))
+  , ("atomicOpen", Primitive [int] int [] (Plain (host "atomic_open" 1)))
+  , ("atomicLoad", Primitive [int] (outcome int) [] (Outcome (host "atomic_load" 1)))
+  , ("atomicStore", Primitive [int, int] (outcome unit) [] (Outcome (host "atomic_store" 2)))
+  , ("atomicSwap", Primitive [int, int] (outcome int) [] (Outcome (host "atomic_swap" 2)))
+  , ("atomicFetchAdd", Primitive [int, int] (outcome int) [] (Outcome (host "atomic_fetch_add" 2)))
+  , ("atomicCompareExchange", Primitive [int, int, int] (outcome CoreBoolType) [] (Outcome (host "atomic_cas" 3)))
+  , ("atomicDispose", Primitive [int] (outcome unit) [] (Outcome (host "atomic_dispose" 1)))
+  , ("rwLockOpen", Primitive [] int [] (Plain (host "rwlock_open" 0)))
+  , ("rwLockReadAcquire", Primitive [int] (outcome unit) [] (Outcome (host "rwlock_read_acquire" 1)))
+  , ("rwLockReadRelease", Primitive [int] (outcome unit) [] (Outcome (host "rwlock_read_release" 1)))
+  , ("rwLockWriteAcquire", Primitive [int] (outcome unit) [] (Outcome (host "rwlock_write_acquire" 1)))
+  , ("rwLockWriteRelease", Primitive [int] (outcome unit) [] (Outcome (host "rwlock_write_release" 1)))
+  , ("rwLockDispose", Primitive [int] (outcome unit) [] (Outcome (host "rwlock_dispose" 1)))
   ]
 
 {-| A host kernel with one fixed integer after its operands. -}
