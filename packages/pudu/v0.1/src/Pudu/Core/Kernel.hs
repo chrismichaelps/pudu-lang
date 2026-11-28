@@ -67,6 +67,11 @@ data CoreKernelName
   | KernelOpen
   | KernelVerifyRsa
   | KernelVerifyEcdsa
+  | KernelX25519Public
+  | KernelX25519Shared
+  | KernelEd25519Public
+  | KernelEd25519Sign
+  | KernelEd25519Verify
   | KernelAudioToneFits
   | KernelAudioTone
   | KernelAudioRampFits

@@ -45,7 +45,7 @@ preludeValueNames =
   , "multiMapAdd", "multiMapContains"
   , "wordMapUnion", "wordMapIntersection", "wordMapDifference", "wordMapSymmetricDifference"
   , "wordMapIsSubsetOf", "wordMapIsDisjointFrom"
-  , "wordMapPopCount", "wordMapMembers", "sha256Of", "sha512Of", "sha3_256Of", "sha3_512Of", "blake2b256Of", "blake2b512Of", "checksumOf", "hmacSha512Of", "constantTimeEqual", "sealBytes", "openSealedBytes", "verifyRsaSha256", "verifyEcdsaSha256", "hmacSha256Of", "deriveKey", "hashOf"
+  , "wordMapPopCount", "wordMapMembers", "sha256Of", "sha512Of", "sha3_256Of", "sha3_512Of", "blake2b256Of", "blake2b512Of", "checksumOf", "hmacSha512Of", "constantTimeEqual", "sealBytes", "openSealedBytes", "verifyRsaSha256", "verifyEcdsaSha256", "x25519PublicKeyRaw", "x25519SharedSecretRaw", "ed25519PublicKeyRaw", "ed25519SignRaw", "ed25519VerifyRaw", "hmacSha256Of", "deriveKey", "hashOf"
   , "audioToneBytes", "audioRampBytes"
   , "bufferAlloc", "bufferReadU64", "bufferWriteU64", "bufferScanU64", "bufferCopy", "bufferSize"
   , "textByteAt", "textByteSize", "textByteSlice", "textByteFind", "textByteFindLast", "textScalarAt"

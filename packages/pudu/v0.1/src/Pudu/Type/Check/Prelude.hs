@@ -165,6 +165,16 @@ declareBuiltinConstructors = do
     (monotype (FunctionTypeValue False [bytesType, bytesType, bytesType, bytesType] boolType))
   bindName "verifyEcdsaSha256"
     (monotype (FunctionTypeValue False [bytesType, bytesType, bytesType, bytesType] boolType))
+  bindName "x25519PublicKeyRaw"
+    (monotype (FunctionTypeValue False [bytesType] bytesType))
+  bindName "x25519SharedSecretRaw"
+    (monotype (FunctionTypeValue False [bytesType, bytesType] bytesType))
+  bindName "ed25519PublicKeyRaw"
+    (monotype (FunctionTypeValue False [bytesType] bytesType))
+  bindName "ed25519SignRaw"
+    (monotype (FunctionTypeValue False [bytesType, bytesType] bytesType))
+  bindName "ed25519VerifyRaw"
+    (monotype (FunctionTypeValue False [bytesType, bytesType, bytesType] boolType))
   bindName "sealBytes"
     ( monotype
         ( FunctionTypeValue False
