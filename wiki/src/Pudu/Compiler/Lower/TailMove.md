@@ -12,7 +12,8 @@ aliases: [Compiler Lower Tail Move]
 The pass turns the final read of a counted local in a function's tail into a
 move. A value the function holds alone then reaches the next call or update
 with no extra reference. It runs on each lowered function before frame
-lowering.
+lowering. The module owns that pass only; the receiver move of a replaced
+binding belongs to [[Compiler Lower Array]].
 
 ## Contract
 
@@ -21,6 +22,8 @@ lowering.
   statements, tracking which locals are read later. A read of an array, map,
   set, store or record local that nothing later reads becomes a move.
 - Declarations and assignments end a local's life before their right side.
+- A release statement ends a local's life too: the local is read no later,
+  so nothing before it moves.
 - Any expression or statement shape the pass does not read precisely counts as
   reading every local, so no read before it moves.
 - Call arguments, record and collection operations, tuples, fields and nested

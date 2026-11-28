@@ -11,7 +11,7 @@ import Pudu.Core
   ( CoreFunction (..), CoreModule (..), CoreParameter (..), CoreType (..) )
 import Pudu.Core.Frame
   ( FrameBlock (..), FrameFault (..), FrameFunction (..), FrameInstruction (..), FrameLabel (..), FrameModule (..)
-  , FrameSlot (..), FrameSlotId (..), FrameTerminator (..), takenSlotName )
+  , FrameSlot (..), FrameTerminator (..), takenSlotName )
 
 lowerFrames :: CoreModule -> Either FrameFault FrameModule
 lowerFrames source = do

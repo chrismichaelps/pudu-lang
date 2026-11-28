@@ -5,11 +5,10 @@
     The tail block is read from its result backwards through its statements,
     with the locals read later carried along. A shape not read precisely
     counts as reading every local, so nothing before it moves. -}
-module Pudu.Compiler.Lower.TailMove (moveTailReads, takeReceiver) where
+module Pudu.Compiler.Lower.TailMove (moveTailReads) where
 
 import qualified Data.Set as Set
 import Pudu.Core
-import Pudu.IntegerLiteral (IntegerKind (ExactIntKind), integerKindFits, integerKindWidth)
 
 -- | The locals read after a point; Nothing when that is not known.
 type Later = Maybe (Set.Set Int)
@@ -96,65 +95,3 @@ movable kind = case kind of
   CoreStoreType{} -> True
   CoreRecordType{} -> True
   _ -> False
-
-{-| The receiver of the expression a replaced binding stores is read one last
-    time, so an in-place method or a call borrowing it receives the value by
-    move: `m = m.insert(...)`, `x = f(&x, ...)`. -}
-takeReceiver :: CoreLocal -> CoreExpression -> CoreExpression
-takeReceiver local expression = case coreExpressionShape expression of
-  CoreArrayMethod name receiver arguments
-    | name `elem` [ArrayPushValue, ArrayPopLast, ArrayInsertAt, ArrayRemoveAt, ArrayConcatWith, ArrayReplaceAt]
-    , CoreReadLocal read' <- coreExpressionShape receiver
-    , read' == local
-    , all independent arguments ->
-        expression{coreExpressionShape = CoreArrayMethod name receiver{coreExpressionShape = CoreTakeLocal local} arguments}
-  -- `m = m.insert(...)`: an update of a map or set held once rewrites its own tree.
-  CoreKeyedMethod name receiver arguments
-    | name `elem` [KeyedInsert, KeyedPut, KeyedRemove]
-    , CoreReadLocal read' <- coreExpressionShape receiver
-    , read' == local
-    , all independent arguments ->
-        expression{coreExpressionShape = CoreKeyedMethod name receiver{coreExpressionShape = CoreTakeLocal local} arguments}
-  -- `x = f(&x, ...)`: the call holds the binding's only use, so it receives the value by move.
-  CoreCall name arguments
-    | movable (coreLocalType local)
-    , [(before, borrowed, after)] <- [ (take index arguments, argument, drop (index + 1) arguments)
-                                     | (index, argument) <- zip [0 ..] arguments, readsLocal argument ]
-    , all independent (before <> after) ->
-        expression{coreExpressionShape = CoreCall name (before <> [borrowed{coreExpressionShape = CoreTakeLocal local}] <> after)}
-  _ -> expression
- where
-  readsLocal operand = case coreExpressionShape operand of
-    CoreReadLocal read' -> read' == local
-    _ -> False
-  independent operand = case coreExpressionShape operand of
-    CoreReadLocal other -> other /= local
-    CoreIntegerLiteral{} -> True
-    CoreFloatLiteral{} -> True
-    CoreDecimalLiteral{} -> True
-    CoreBoolLiteral{} -> True
-    CoreTextLiteral{} -> True
-    CoreBytesLiteral{} -> True
-    CoreCharLiteral{} -> True
-    CoreNot value -> independent value
-    CoreComplement value -> fixedScalar value && independent value
-    CoreBinary operation left right ->
-      fixedScalar left && fixedScalar right && total operation right
-        && independent left && independent right
-    _ -> False
-  fixedScalar operand = case coreExpressionType operand of
-    CoreBoolType -> True
-    CoreCharType -> True
-    CoreIntegerType kind -> kind /= ExactIntKind && maybe False (<= 64) (integerKindWidth kind)
-    _ -> False
-  total operation right = case operation of
-    CoreRemainder -> case coreExpressionShape right of
-      CoreIntegerLiteral kind divisor -> divisor /= 0 && integerKindFits kind divisor
-      _ -> False
-    _ -> operation `elem`
-      [ CoreBitAnd, CoreBitOr, CoreBitXor
-      , CoreWrapAdd, CoreWrapSubtract, CoreWrapMultiply
-      , CoreSaturateAdd, CoreSaturateSubtract, CoreSaturateMultiply
-      , CoreLess, CoreLessOrEqual, CoreGreater, CoreGreaterOrEqual, CoreEqual, CoreNotEqual
-      , CoreAnd, CoreOr
-      ]
