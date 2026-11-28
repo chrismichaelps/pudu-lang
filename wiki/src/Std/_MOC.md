@@ -12,7 +12,7 @@ tags: [moc, module, stdlib]
 - [[Std Db Admission]] — finite capacity wait below pool ownership.
 - [[Std Db Lifetime]] — pool connection age and idle limits, with a probe before reuse.
 
-- [[Std Num]] · [[Std Order]] — primitive numeric and ordering capabilities.
+- [[Std Num]] · [[Std Order]] · [[Std Bool]] — primitive numeric, ordering, and boolean capabilities.
 
 - [[Std App Reload]] — automatic watched application page refresh.
 
