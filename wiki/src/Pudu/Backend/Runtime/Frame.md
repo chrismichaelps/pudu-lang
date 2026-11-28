@@ -87,7 +87,9 @@ parameter copies, owned retains) and makes it active. `pudu_stack_leave(frame)` 
 parent and calls only `pudu_release_slots`, so the allocator is unreachable from a stack frame's
 own exit.
 `pudu_stack_enter` also clears the destination, the destination flag and the call site, so the
-header needs no zeroing.
+header needs no zeroing. A frame that retains no owned arguments marks the
+argument offset used, so a strict C build sees no warning for the path that
+does not read it.
 
 ## Resolved Grill Log for #876 — Native callback lowering
 
@@ -159,6 +161,23 @@ frame allocation. Entry owns the commit point, so failures leave the caller's
 value visible to unwinding. _Rejected:_ a global transfer mask (32 positions,
 boxed carriers only) and early clearing, both of which lose ownership on valid
 failure paths.
+
+## Callback argument width (#1028 audit)
+
+`pudu_run_callback` builds the callee's argument array: the closure
+environment first when the target has one, then the values the host passed.
+Thirty-two cells live on the C stack; a wider call allocates the array on the
+heap and releases it as soon as the callee's frame holds the arguments. The
+runtime refuses no argument count. The bridge's own width is a declaration
+limit, refused where the declaration is checked, not in the runtime.
+
+Resolved Grill Log: **Q:** Should the runtime keep a fixed argument array and
+refuse beyond it? **A:** No. A runtime refusal would abort a program the
+checker admitted, and the array's width is not the bridge's width. The stack
+array is a fast path, not a limit, and the heap array is released before the
+callee runs, so a failure inside the callback cannot leak it. _Rejected:_ a
+count-based refusal, a fixed 33-cell array, and a frame-owned argument array
+that would change the frame layout for every program.
 
 ## Named callable dispatch (#568)
 

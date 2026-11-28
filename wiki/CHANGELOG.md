@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-11-27 — Callback width
+
+- The native callback runtime refuses no argument count: thirty-two cells live on the C stack, a wider call allocates the array on the heap and releases it as soon as the callee's frame holds the arguments. A foreign callback at the bridge's declared width (the context and thirty-one values) is answered identically by the interpreter and the native build. refs #1028
+
 ## 2026-11-27 — Preserve drop glue type identity
 
 - Keep distinct nominal module/type paths on distinct native drop glue functions; add interpreter/native conformance coverage for identities that collide under punctuation sanitization. refs #1028

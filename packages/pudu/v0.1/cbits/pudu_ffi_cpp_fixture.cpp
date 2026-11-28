@@ -277,6 +277,23 @@ extern "C" std::int64_t pudu_ffi_each(std::int64_t count, std::int64_t (*visit)(
   return total;
 }
 
+/* Calls back once with the widest crossing the foreign bridge admits: the
+ * context and thirty-one values, which is a callback's whole declared
+ * width. */
+extern "C" std::int64_t pudu_ffi_wide(
+    std::int64_t (*visit)(void *, std::int64_t v0, std::int64_t v1, std::int64_t v2,
+                          std::int64_t v3, std::int64_t v4, std::int64_t v5, std::int64_t v6,
+                          std::int64_t v7, std::int64_t v8, std::int64_t v9, std::int64_t v10,
+                          std::int64_t v11, std::int64_t v12, std::int64_t v13, std::int64_t v14,
+                          std::int64_t v15, std::int64_t v16, std::int64_t v17, std::int64_t v18,
+                          std::int64_t v19, std::int64_t v20, std::int64_t v21, std::int64_t v22,
+                          std::int64_t v23, std::int64_t v24, std::int64_t v25, std::int64_t v26,
+                          std::int64_t v27, std::int64_t v28, std::int64_t v29, std::int64_t v30),
+    void *context) {
+  return visit(context, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+               22, 23, 24, 25, 26, 27, 28, 29, 30, 31);
+}
+
 /* A box a function may be handed or not: reading one that is absent answers
  * the fallback, as a library taking an optional object does. */
 namespace {

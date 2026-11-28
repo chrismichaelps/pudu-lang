@@ -257,6 +257,16 @@ which stop with the evaluator's located E7003 before any body effect.
 
 Use the existing linked-native conformance harness with explicit outputs for the #877 crossings so agreement alone cannot hide a shared error.
 
+## Callback width conformance (#1028 audit)
+
+The linked native conformance also carries a callback at the bridge's declared
+width: the context and thirty-one values, which the native runtime must admit
+and answer with the interpreter's value.
+
+Resolved Grill Log: the boundary is proved by a program the checker admits,
+not by a runtime refusal, so a runtime that refused an admitted width would
+fail here.
+
 ## Resolved Grill Log for Foundation conformance
 
 Run Objective-C Foundation conformance on macOS and record the platform skip elsewhere. Compare fixed output as well as interpreter/native diagnostics.

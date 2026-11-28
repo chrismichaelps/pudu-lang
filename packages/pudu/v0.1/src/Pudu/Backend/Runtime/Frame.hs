@@ -299,19 +299,31 @@ frameEngine owned threads stacked drops startupCells =
         , "  } else {" ] <> map ("  " <>) heapStartup <> ["  }"]
 
 {-| A callback's protected invocation has already suspended the parent frame.
-    Pass its closure environment ahead of the borrowed arguments when needed. -}
+    Pass its closure environment ahead of the borrowed arguments when needed.
+    The arguments are copied into the callee's frame, so a wide callback's
+    array is released as soon as that frame exists. -}
 frameCallbackEngine :: [Text]
 frameCallbackEngine =
   [ "PUDU_OPTIONAL static pudu_cell pudu_run_callback(pudu_box *closure, const pudu_cell *given,"
   , "                                                     size_t count, const pudu_site *site) {"
   , "  size_t function = (size_t)closure->fields[0].scalar;"
-  , "  pudu_cell arguments[33];"
-  , "  if (pudu_active_frame != NULL || count > 32 || function >= sizeof pudu_functions / sizeof pudu_functions[0])"
+  , "  pudu_cell fast[32];"
+  , "  pudu_cell *arguments = fast;"
+  , "  pudu_cell *wide = NULL;"
+  , "  size_t first;"
+  , "  if (pudu_active_frame != NULL || function >= sizeof pudu_functions / sizeof pudu_functions[0])"
   , "    pudu_invalid_frame();"
-  , "  size_t first = pudu_functions[function].environment ? 1 : 0;"
+  , "  first = pudu_functions[function].environment ? 1 : 0;"
+  , "  if (count > 32u - first) {"
+  , "    if (count > SIZE_MAX - first) pudu_memory_failure();"
+  , "    wide = calloc(first + count, sizeof(pudu_cell));"
+  , "    if (wide == NULL) pudu_memory_failure();"
+  , "    arguments = wide;"
+  , "  }"
   , "  if (first) arguments[0].box = closure;"
   , "  for (size_t i = 0; i < count; ++i) arguments[first + i] = given[i];"
   , "  pudu_active_frame = pudu_new_frame(function, arguments, first + count, NULL, 0, 0);"
+  , "  free(wide);"
   , "  pudu_active_frame->call_site = site;"
   , "  pudu_frame_depth = pudu_functions[function].counted ? 1 : 0;"
   , "  return pudu_run_active();"
@@ -343,7 +355,7 @@ stackFrames owned =
   , "  frame->stacked = 1;"
   , "  for (size_t i = 0; i < definition->parameter_count; ++i)"
   , "    frame->slots[definition->parameters[i]] = arguments[i];"
-  ] <> (if owned then retainArguments else []) <>
+  ] <> (if owned then retainArguments else ["  (void)offset;"]) <>
   [ "  pudu_commit_transfers(pudu_active_frame, transfers, transfer_count);" ] <>
   [ "  pudu_active_frame = frame;"
   , "}"
@@ -358,7 +370,7 @@ threadLocal :: Bool -> Text
 threadLocal threads = if threads then "_Thread_local " else ""
 
 {-| Retains each owned parameter except those the caller moved, which arrive
-    holding the only reference. Reads and clears the transfer mask. -}
+    holding the only reference. Reads the transfer list. -}
 retainArguments :: [Text]
 retainArguments =
   [ "  for (size_t i = 0; i < definition->owned_count; ++i) {"
