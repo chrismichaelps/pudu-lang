@@ -34,11 +34,12 @@ programs and the measurements and parity cases required to close them.
 ## Explicit refusal branches (#1028 audit)
 
 [[Native Refusal Audit]] compares every explicit refusal branch in the native
-compilation path with the rows above. The emitter's frame faults and the
-lowering's refusals are listed by site, counted, and classified into the
-area that owns them; the audit's check fails when a branch appears that the
-page does not record, when a site is left unclassified, or when a row names
-an area this ledger does not have.
+compilation path with the rows above. The emitter's frame faults, the frame
+lowering's own faults and the lowering's refusals are listed by site, counted,
+and classified into the area that owns them; the audit's check fails when a
+branch appears that the page does not record, when a site is left
+unclassified, when a row names an area this ledger does not have, or when the
+page's per-area family counts disagree with its own comparison table.
 
 At the time of the audit every area's ordinary surface is admitted. The
 branches that remain are shape boundaries for shapes an area does not claim

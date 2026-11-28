@@ -14,6 +14,8 @@ import { join, relative } from 'node:path';
 const EMITTER_DIRECTORIES = ['packages/pudu/v0.1/src/Pudu/Backend/Emit'];
 const LOWERING_DIRECTORIES = ['packages/pudu/v0.1/src/Pudu/Compiler/Lower'];
 const LOWERING_FILES = ['packages/pudu/v0.1/src/Pudu/Compiler/Lower.hs'];
+const FRAME_DIRECTORIES = ['packages/pudu/v0.1/src/Pudu/Compiler/Frame'];
+const FRAME_FILES = ['packages/pudu/v0.1/src/Pudu/Compiler/Frame.hs'];
 
 const PAGE = 'wiki/architecture/NATIVE-REFUSALS.md';
 const LEDGER_PAGE = 'wiki/architecture/NATIVE-EMISSION.md';
@@ -21,9 +23,12 @@ const INVENTORY_START = '<!-- native-refusals:inventory:start -->';
 const INVENTORY_END = '<!-- native-refusals:inventory:end -->';
 const COMPARISON_START = '<!-- native-refusals:comparison:start -->';
 const COMPARISON_END = '<!-- native-refusals:comparison:end -->';
+const FINDINGS_START = '<!-- native-refusals:findings:start -->';
+const FINDINGS_END = '<!-- native-refusals:findings:end -->';
 
 const INVENTORY_HEADER = ['Site', 'Kind', 'Branches', 'Message'];
 const COMPARISON_HEADER = ['Family', 'Site', 'Coverage ledger area', 'Boundary'];
+const FINDINGS_HEADER = ['Coverage area', 'Refusal families', 'Finding'];
 
 // A shared site carries a refusal for every area at once, so it names no
 // single area of the coverage ledger.
@@ -83,6 +88,18 @@ function firstLiteral(argumentsText) {
   return null;
 }
 
+// The message of a refusal written as a literal or as an interpolated
+// argument list: `refuse at "text"` and `refuse at ("text " <> name)` are
+// both refusals, and the second names its fixed part.
+function messageAt(text, index) {
+  let at = index;
+  while (at < text.length && /\s/.test(text[at])) at += 1;
+  const literal = literalAt(text, at);
+  if (literal !== null) return literal;
+  const argumentsText = argumentsAt(text, at);
+  return argumentsText === null ? null : firstLiteral(argumentsText);
+}
+
 function lineOf(text, index) {
   let line = 1;
   for (let at = 0; at < index; at += 1) if (text[at] === '\n') line += 1;
@@ -91,9 +108,45 @@ function lineOf(text, index) {
 
 function isImportLine(text, index) {
   const start = text.lastIndexOf('\n', index) + 1;
+  const line = text.slice(start, index);
+  if (/^\s*import\b/.test(line)) return true;
+  // A continued import list: walk back to the last line that starts at
+  // column zero and ask whether it opens an import.
+  let previousEnd = start - 2;
+  while (previousEnd >= 0) {
+    const previousStart = text.lastIndexOf('\n', previousEnd) + 1;
+    const previous = text.slice(previousStart, previousEnd + 1);
+    if (previous.length > 0 && !/^\s/.test(previous)) return /^\s*import\b/.test(previous);
+    previousEnd = previousStart - 2;
+  }
+  return false;
+}
+
+// The line a word stands on, without its newline.
+function lineAt(text, index) {
+  const start = text.lastIndexOf('\n', index) + 1;
   const end = text.indexOf('\n', index);
-  const line = text.slice(start, end < 0 ? text.length : end);
-  return /^\s*import\b/.test(line);
+  return text.slice(start, end < 0 ? text.length : end);
+}
+
+// The helper that reports a frame fault is declared once: its type signature
+// and its binding are not refusal branches, only its calls are.
+function isDefinitionLine(text, index) {
+  return /^\s*fault\s*(::|[A-Za-z_][A-Za-z0-9_']*(\s+[A-Za-z_][A-Za-z0-9_']*)*\s*=)/.test(lineAt(text, index));
+}
+
+// Every place a word stands on its own, so a name that ends in the marker is
+// not mistaken for it.
+function occurrences(text, word) {
+  const found = [];
+  let at = text.indexOf(word);
+  while (at >= 0) {
+    const before = at === 0 ? '' : text[at - 1];
+    const after = text[at + word.length] ?? '';
+    if (!/[A-Za-z0-9_']/.test(before) && !/[A-Za-z0-9_']/.test(after)) found.push(at);
+    at = text.indexOf(word, at + 1);
+  }
+  return found;
 }
 
 // The refusal branches in one source file. Each entry is a branch with the
@@ -102,39 +155,42 @@ export function scan(text, path, kind) {
   const branches = [];
   const take = (message, at) => {
     if (message === null) return;
-    branches.push({ path, kind, message, line: lineOf(text, at) });
+    branches.push({ path, kind, message: message.trimEnd(), line: lineOf(text, at) });
   };
 
-  if (kind === 'emitter') {
-    let at = text.indexOf('refused "');
-    while (at >= 0) {
-      take(literalAt(text, at + 'refused '.length), at);
-      at = text.indexOf('refused "', at + 1);
+  if (kind === 'emitter' || kind === 'frame') {
+    if (kind === 'emitter') {
+      for (const at of occurrences(text, 'refused')) {
+        take(literalAt(text, at + 'refused '.length), at);
+      }
     }
-    at = text.indexOf('Left (FrameFault');
-    while (at >= 0) {
-      const args = argumentsAt(text, at + 'Left '.length);
-      take(args === null ? null : firstLiteral(args), at);
-      at = text.indexOf('Left (FrameFault', at + 1);
+    for (const at of occurrences(text, 'Left (FrameFault')) {
+      take(messageAt(text, at + 'Left '.length), at);
+    }
+    if (kind === 'frame') {
+      // The frame lowering reports its own faults with `fault (Just at)
+      // "message"`, whose message sits beside the span rather than inside the
+      // call's first argument.
+      for (const at of occurrences(text, 'fault')) {
+        if (isImportLine(text, at) || isDefinitionLine(text, at)) continue;
+        // A name in an export or import list is not a call.
+        let after = at + 'fault'.length;
+        while (after < text.length && /\s/.test(text[after])) after += 1;
+        if (',)]'.includes(text[after] ?? '')) continue;
+        take(messageNear(text, at), at);
+      }
     }
     return branches;
   }
 
-  for (const marker of ['halt at "', 'refuse at "']) {
-    let at = text.indexOf(marker);
-    while (at >= 0) {
-      take(literalAt(text, at + marker.length - 1), at);
-      at = text.indexOf(marker, at + 1);
+  for (const marker of ['halt at', 'refuse at']) {
+    for (const at of occurrences(text, marker)) {
+      take(messageAt(text, at + marker.length), at);
     }
   }
-  let at = text.indexOf('nativeRefusal');
-  while (at >= 0) {
-    if (isImportLine(text, at)) {
-      at = text.indexOf('nativeRefusal', at + 1);
-      continue;
-    }
+  for (const at of occurrences(text, 'nativeRefusal')) {
+    if (isImportLine(text, at)) continue;
     take(messageNear(text, at), at);
-    at = text.indexOf('nativeRefusal', at + 1);
   }
   return branches;
 }
@@ -226,6 +282,33 @@ export function comparison(page) {
   return rows.map(cells => ({ family: cells[0], site: cells[1], area: cells[2], boundary: cells[3] }));
 }
 
+// The findings the page draws from the comparison: one row per ledger area,
+// with the number of refusal families that area carries.
+export function findings(page) {
+  const section = sectionBetween(page, FINDINGS_START, FINDINGS_END);
+  if (section === null) return null;
+  const rows = parseTable(section, FINDINGS_HEADER);
+  return rows.map(cells => ({ area: cells[0], families: cells[1], finding: cells[2] }));
+}
+
+// The areas a comparison row names, in the order the row names them.
+function areasOf(row) {
+  return row.area.split(';').map(area => area.trim()).filter(area => area.length > 0);
+}
+
+// How many refusal families each ledger area carries, counted from the
+// comparison table.
+export function familiesByArea(rows, areas) {
+  const counts = new Map(areas.map(area => [area, 0]));
+  for (const row of rows) {
+    for (const area of areasOf(row)) {
+      if (area === SHARED_AREA) continue;
+      if (counts.has(area)) counts.set(area, counts.get(area) + 1);
+    }
+  }
+  return counts;
+}
+
 export function audit(files, page, ledger) {
   const entries = inventory(files);
   const rendered = renderInventory(entries);
@@ -234,7 +317,7 @@ export function audit(files, page, ledger) {
 
   if (section === null) {
     problems.push('the page has no refusal inventory between the inventory markers');
-  } else if (!section.includes(rendered)) {
+  } else if (section.trim() !== rendered.trim()) {
     problems.push('the recorded inventory does not match the refusal branches in the sources');
   }
 
@@ -255,7 +338,7 @@ export function audit(files, page, ledger) {
 
   const areas = new Set(ledgerAreas(ledger));
   for (const row of rows) {
-    const named = row.area.split(';').map(area => area.trim()).filter(area => area.length > 0);
+    const named = areasOf(row);
     if (named.length === 0) problems.push('a refusal family names no coverage ledger area (' + row.site + ')');
     for (const area of named) {
       if (area !== SHARED_AREA && !areas.has(area)) {
@@ -264,6 +347,30 @@ export function audit(files, page, ledger) {
     }
     if (row.family.length === 0) problems.push('a refusal family has no name (' + row.site + ')');
     if (row.boundary.length === 0) problems.push('a refusal family has no boundary (' + row.site + ')');
+  }
+
+  // The findings table states how many refusal families each area carries;
+  // that count is read from the comparison table, so the two cannot drift.
+  const drawn = findings(page);
+  if (drawn === null) {
+    problems.push('the page has no findings table between the findings markers');
+  } else {
+    const counts = familiesByArea(rows, ledgerAreas(ledger));
+    for (const area of ledgerAreas(ledger)) {
+      const row = drawn.find(entry => entry.area === area);
+      if (!row) {
+        problems.push('a coverage area has no findings row: ' + area);
+        continue;
+      }
+      if (row.families !== String(counts.get(area) ?? 0)) {
+        problems.push('the findings row for ' + area + ' claims ' + row.families
+          + ' refusal families, the comparison table carries ' + (counts.get(area) ?? 0));
+      }
+      if (row.finding.length === 0) problems.push('a findings row has no finding (' + area + ')');
+    }
+    for (const row of drawn) {
+      if (!areas.has(row.area)) problems.push('a findings row names an unknown coverage area: ' + row.area);
+    }
   }
 
   return { entries, rows, problems };
@@ -296,10 +403,28 @@ export async function sources(root) {
   for (const directory of LOWERING_DIRECTORIES) {
     for (const file of await collect(root, directory)) lowering.push(Object.assign({}, file, { kind: 'lowering' }));
   }
-  for (const path of LOWERING_FILES) {
-    lowering.push({ path, kind: 'lowering', text: await readFile(new URL(path, root), 'utf8') });
+  lowering.push(...await readFiles(root, LOWERING_FILES, 'lowering'));
+  const frame = [];
+  for (const directory of FRAME_DIRECTORIES) {
+    for (const file of await collect(root, directory)) frame.push(Object.assign({}, file, { kind: 'frame' }));
   }
-  return [...emitter, ...lowering];
+  frame.push(...await readFiles(root, FRAME_FILES, 'frame'));
+  return [...emitter, ...lowering, ...frame];
+}
+
+// The named source files, read when they are there. A file that is not there
+// carries no branches; the page's inventory then disagrees with the scan, and
+// the check says so.
+async function readFiles(root, paths, kind) {
+  const files = [];
+  for (const path of paths) {
+    try {
+      files.push({ path, kind, text: await readFile(new URL(path, root), 'utf8') });
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+  return files;
 }
 
 async function main() {

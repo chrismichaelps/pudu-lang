@@ -41,6 +41,12 @@ branch of the direct cell entry in [[Backend Frame Program]].
   path carries that magnitude until a checked operation consumes it.
 - Values and operations outside the typed set keep their frame representation.
   Runtime helpers are emitted when a selected body or entry uses them.
+- A function with a drop table is not emitted in the fast form: the typed
+  bodies carry no counts, so a value that needs a drop cannot pass through
+  one.
+- A typed body does not call with a transferred argument: an owned value moved
+  into a call needs the frame path's transfer list, which the fast form has no
+  place for.
 - Each generated prototype carries an assembler label naming the Pudu
   function, its role and its index. Calls keep the indexed names.
 
@@ -71,6 +77,12 @@ typed calls. Integer projections keep the ordinary frame path because the
 aggregate can carry a deferred integer magnitude that needs range handling.
 
 Resolved Grill Log: a move between typed slots is a plain copy; typed slots carry no counts. [[NATIVE-OWNERSHIP]]
+
+Resolved Grill Log: a function that owns values needing a drop, or that
+transfers one into a call, leaves the fast set. The typed form carries no
+counts and no transfer list, so admitting either would drop a value twice or
+leave a moved argument shared. _Rejected:_ teaching the typed form about
+counts, which is the frame path's work.
 
 ## Referenced by
 

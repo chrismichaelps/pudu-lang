@@ -14,9 +14,30 @@ Architect → Backend Engineer → Test Engineer → Forensic Guardian. Branch
 
 ## Next action
 
-Push the branch to PR #1029 and record the independent Language Architect and
-Forensic Guardian reviews there. Do not claim 100% emission until both reviews
-are complete.
+Record the independent Language Architect and Forensic Guardian reviews on PR
+#1029, with the repairs this pass made after their findings, and merge only
+once both approve. The ledger's promotion and the README marker stand on
+those reviews.
+
+## Reviews
+
+- **Language Architect.** The semantic review of the ownership walk, the
+  interpreter's drop scopes, the native drop table and transfer list, the
+  dynamic dispatch copy and the callback width is pending a re-review after
+  the repairs below.
+- **Forensic Guardian.** The source/wiki-parity review found that the refusal
+  scanner matched only literal messages, so the interpolated lowering refusals
+  and the frame lowering's own faults were outside the inventory; that the
+  per-area family counts did not agree with the page's own comparison table;
+  that the audited surface stopped before the frame lowering; that the gate
+  accepted a stale inventory row; and that four mirrors did not describe the
+  code they mirror. Each is repaired: the scanner now reads a message written
+  as a literal or interpolated, audits the frame lowering beside the emitter
+  and the source lowering, compares the inventory by equality, checks the
+  per-area counts against the comparison table, and the four mirrors record
+  the fast-form exclusions, the release layout, the export call shape and the
+  two refusal gates. The audit now carries 283 branches in 268 kinds across 49
+  sites and 53 families.
 
 ## Delivered
 
@@ -82,6 +103,19 @@ behavior for both types.
   carries, and the dispatch match reads the trait's own variants.
   [[Compiler Lower Dynamic]] · [[Compiler Lower Method]] ·
   [[Compiler Lower Method Value]].
+
+## Validation
+
+- `bash test/gates.sh` — every gate passes, including the two refusal-audit
+  gates and the native parity gate over the corpus.
+- `node scripts/native-refusals.mjs --check` — every refusal is classified
+  (283 branches in 268 kinds across 49 sites, 53 families).
+- `node --test test/native-refusals.test.mjs` — the scanner's own branches,
+  drift, stale-row, count and command-line contracts pass.
+- `cabal build all --enable-optimization=2 --ghc-options='-Werror'` — builds
+  with no warnings.
+- The native build of the corpus agrees with the interpreter on standard
+  output and exit status.
 
 ## Follow-up after the merge
 
