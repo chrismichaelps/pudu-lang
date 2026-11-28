@@ -103,8 +103,19 @@ liftFunction lower block state at solved display lends supplied handed function 
                 -- it, so the task still drops it.
                 handedNames = Set.fromList
                   [ coreLocalName local | scope <- lowerScopes state, (_, local) <- scope, Set.member (coreLocalId local) handed ]
+                -- A closure's own parameter shadows an enclosing binding of the
+                -- same name, so that name is the parameter and not a capture.
+                -- Capturing it would put the enclosing copy beside the
+                -- parameter and the body would read the copy.
+                ownNames = Set.fromList
+                  [ locatedValue (parameterName (locatedValue parameter))
+                  | parameter <- functionParameters function
+                  ]
                 captured =
-                  [ local | name <- Set.toAscList (reachableNames function <> handedNames), Just local <- [lookupLocal state name] ]
+                  [ local
+                  | name <- Set.toAscList ((reachableNames function <> handedNames) Set.\\ ownNames)
+                  , Just local <- [lookupLocal state name]
+                  ]
                 env = CoreLocal 0 "" kind
                 parameters =
                   [ CoreParameter (CoreLocal index (locatedValue (parameterName parameter)) input) (locatedSpan (parameterName parameter))

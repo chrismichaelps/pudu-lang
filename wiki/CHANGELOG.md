@@ -5,6 +5,16 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-11-28 — A lambda's own parameter is not a capture
+
+- A lambda's parameter that carries the same name as an enclosing binding is
+  the parameter, not a capture of the enclosing copy. The native path captured
+  the enclosing name and bound it over the parameter, so the lambda answered
+  with the enclosing value — and refused outright when the two names had
+  different types. The whole-language program found it, and the closure
+  programs now carry the same spelling, another type, and a lambda written
+  inside a lambda. refs #1028
+
 ## 2026-11-28 — The refusal audit reads every refusal
 
 - The refusal scanner now finds a refusal whose message is interpolated as

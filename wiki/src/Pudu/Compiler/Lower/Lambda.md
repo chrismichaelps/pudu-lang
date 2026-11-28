@@ -28,13 +28,25 @@ Function values under [[Native Closures]].
 
 A lambda captures the enclosing locals among the names it mentions
 (`reachableNames`, the evaluator's own over-approximation), copied when the
-lambda is evaluated. The lifted body declares each capture as a local read from
+lambda is evaluated. A name one of the lambda's own parameters carries is that
+parameter's: the parameter shadows the enclosing binding of the same name, so
+the enclosing copy is not captured and the body reads the parameter it was
+given. The lifted body declares each capture as a local read from
 its closure, so the body reads the copy and never the enclosing variable. Its
 key is the key of the body it was written in plus its offset, so a lambda
 inside a specialized body is lowered once per copy. A key seen before keeps its
 first lowering. The parameters and result come from the lambda's checked
 function type. A lambda returning print's Result refuses, and so does an async
 lambda.
+
+Resolved Grill Log: a parameter that shadows an enclosing binding of the same
+name is the parameter, and the enclosing binding is not captured. _Rationale:_ a
+parameter is nearer than any enclosing name, so a capture of the same name
+would shadow the parameter in the lifted body and the lambda would read the
+enclosing copy — answering with the wrong value, and refusing outright when the
+two names have different types. _Rejected:_ capturing the enclosing name and
+letting the capture win, which answers a different program than the one
+written.
 
 ## Calls through values
 

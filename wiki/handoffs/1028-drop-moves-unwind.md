@@ -39,6 +39,19 @@ those reviews.
   two refusal gates. The audit now carries 283 branches in 268 kinds across 49
   sites and 53 families.
 
+## Found by the whole-language program
+
+A program that uses the whole language in one file found a native defect the
+corpus had not reached: a lambda's parameter that carries the same name as an
+enclosing binding was captured as the enclosing copy, and the capture was bound
+over the parameter. The lambda answered with the enclosing value — `11` where
+the interpreter answered `6` — and refused to compile when the two names had
+different types, because the comparison it held was between an `Int` and a
+`Str`. The lowering now keeps a parameter's name to the parameter, the
+closure programs carry the same spelling, another type and a lambda inside a
+lambda, and the whole-language program builds natively and answers exactly as
+the interpreter does.
+
 ## Delivered
 
 Checker: a whole-module ownership walk after types settle. A value needing drop
