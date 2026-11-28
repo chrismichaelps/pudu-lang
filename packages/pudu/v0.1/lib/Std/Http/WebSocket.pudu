@@ -1,5 +1,6 @@
 module Std.Http.WebSocket
 
+import Std.Buffer as Buffer
 import Std.Bytes as B
 import Std.Crypto as Crypto
 
@@ -116,19 +117,55 @@ export fn validateHandshake(
   acceptKey(key)
 }
 
-/// Apply RFC 6455 4-byte XOR masking/unmasking.
+/// Apply RFC 6455 4-byte XOR masking/unmasking using 64-bit SWAR over unboxed Buffer.
 export fn applyMask(payload: &Bytes, maskKey: &Bytes) -> Bytes {
-  if maskKey.length() != 4 || payload.isEmpty() { return *payload }
-  let raw = B.toArray(payload)
-  let key = B.toArray(maskKey)
-  var out: Array[UInt8] = []
+  let total = payload.length()
+  if maskKey.length() != 4 || total <= 0 { return *payload }
+  let k0 = match convertInteger[UInt32](byteInt(maskKey, 0)) {
+    case Some(v) => v
+    case None => 0u32
+  }
+  let k1 = match convertInteger[UInt32](byteInt(maskKey, 1)) {
+    case Some(v) => v
+    case None => 0u32
+  }
+  let k2 = match convertInteger[UInt32](byteInt(maskKey, 2)) {
+    case Some(v) => v
+    case None => 0u32
+  }
+  let k3 = match convertInteger[UInt32](byteInt(maskKey, 3)) {
+    case Some(v) => v
+    case None => 0u32
+  }
+  let mask32 = k0 | (k1 << 8) | (k2 << 16) | (k3 << 24)
+  let mask64Low = match convertInteger[UInt64](mask32) {
+    case Some(v) => v
+    case None => 0u64
+  }
+  let mask64 = mask64Low | (mask64Low << 32)
+  let srcBuf = Buffer.fromBytes(*payload)
+  var dstBuf = Buffer.alloc(total)
   var idx = 0
-  let total = raw.length()
+  while idx + 8 <= total {
+    if let Some(word) = Buffer.readU64(&srcBuf, idx) {
+      if let Some(updated) = Buffer.writeU64(&dstBuf, idx, word ^ mask64) { dstBuf = updated }
+    }
+    idx = idx + 8
+  }
+  while idx + 4 <= total {
+    if let Some(word) = Buffer.readU32(&srcBuf, idx) {
+      if let Some(updated) = Buffer.writeU32(&dstBuf, idx, word ^ mask32) { dstBuf = updated }
+    }
+    idx = idx + 4
+  }
+  let keyArr = B.toArray(maskKey)
   while idx < total {
-    out = out.push(raw[idx] ^ key[idx % 4])
+    let rawByte = u8Of(byteInt(payload, idx))
+    let unmaskedByte = rawByte ^ keyArr[idx % 4]
+    if let Some(updated) = Buffer.fill(&dstBuf, idx, 1, unmaskedByte) { dstBuf = updated }
     idx = idx + 1
   }
-  bytesOf(out)
+  Buffer.toBytes(&dstBuf)
 }
 
 /// Validate an RFC 6455 §7.4.1 wire close status code.
