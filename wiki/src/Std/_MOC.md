@@ -32,6 +32,10 @@ tags: [moc, module, stdlib]
 - [[Std Html Stream]] — prepared safe heads, typed progressive suspense output, deferred producers,
   and retained unchecked compatibility helpers.
 - [[Std Http Server Stream]] — chunked HTTP/1.1 transport over raw sockets with early flush.
+- [[Std Http WebSocket]] — hardened RFC 6455 handshake and framing codec with CSWSH, smuggling, and DoS defenses.
+- [[Std Http Sse]] — hardened WHATWG Server-Sent Events serializer and bounded parser.
+- [[Std Auth Jwt]] — hardened HS256 JWT signing and verification immune to `alg: none`, confusion, and timing attacks.
+- [[Std Trace]] — W3C Trace Context Level 1 (`traceparent`) parsing, formatting, and CSPRNG span generation.
 - [[Std Http Server Resilience]] — network-aware adaptive delivery, 2G/Save-Data profiles, and 14KB initcwnd budget.
 - [[Std Http Server Security]] — defense-in-depth security headers, CSP nonces, and constant-time token verification.
 - [[Std Html Media]] — network-adaptive responsive image and media delivery with low-bandwidth budgeting.

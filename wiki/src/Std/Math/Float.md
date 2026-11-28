@@ -38,7 +38,8 @@ domain contract is stated here; the runtime computes, this module decides what i
   exponent, or negative base with non-integral exponent; `Some(1.0)` for a zero exponent.
 
 ### Pure helpers
-- `abs`, `clamp`, `lerp`, `copysign`, `radians`, `degrees`, `isNan`, `isInfinite`, `isFinite`.
+- `abs`, `clamp`, `lerp`, `copysign`, `radians`, `degrees`, `isNan`, `isInfinite`, `isFinite`,
+  `approxEqual`, `log`, `sign`, `smoothstep`, `remap`.
 
 ## Algorithm and boundaries
 

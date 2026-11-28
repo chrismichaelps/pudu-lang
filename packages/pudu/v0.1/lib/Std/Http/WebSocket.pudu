@@ -1,0 +1,382 @@
+module Std.Http.WebSocket
+
+import Std.Bytes as B
+import Std.Crypto as Crypto
+
+/// RFC 6455 handshake GUID.
+const WS_GUID: Str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+/// Default maximum payload size (1 MiB) to defend against memory exhaustion.
+export const DEFAULT_MAX_PAYLOAD: Int = 1048576
+
+/// Default maximum fragments per message to defend against CVE-2026-48779 micro-fragment OOM.
+export const DEFAULT_MAX_FRAGMENTS: Int = 128
+
+/// WebSocket opcodes (RFC 6455 §5.2).
+export type Opcode
+  = Continuation
+  | Text
+  | Binary
+  | Close
+  | Ping
+  | Pong
+
+/// One decoded or encoded WebSocket frame.
+export type Frame = {
+  fin: Bool,
+  opcode: Opcode,
+  masked: Bool,
+  maskKey: Bytes,
+  payload: Bytes,
+}
+
+/// Typed WebSocket protocol and security errors.
+export type WsError
+  = InvalidHandshake(Str)
+  | UntrustedOrigin(Str)
+  | SmugglingRejected(Str)
+  | FrameTooLarge(Int)
+  | TooManyFragments(Int)
+  | ProtocolError(Str)
+  | IncompleteFrame
+
+/// Validate a 16-byte Base64 `Sec-WebSocket-Key` and compute `Sec-WebSocket-Accept`.
+export fn acceptKey(clientKey: Str) -> Result[Str, WsError] {
+  let trimmed = clientKey.trim()
+  match B.decodeBase64(trimmed) {
+    case Err(_) => Err(InvalidHandshake("Sec-WebSocket-Key is not valid Base64"))
+    case Ok(raw) => {
+      if raw.length() != 16 {
+        return Err(InvalidHandshake("Sec-WebSocket-Key must decode to exactly 16 bytes"))
+      }
+      let digest = Crypto.sha1(trimmed + WS_GUID)
+      let digestBytes = Crypto.legacyBytes(&digest)
+      var octets: Array[UInt8] = []
+      for b in digestBytes {
+        let byteVal = convertInteger[UInt8](b)
+        if let Some(u) = byteVal { octets = octets.push(u) }
+      }
+      Ok(B.encodeBase64(&bytesOf(octets)))
+    }
+  }
+}
+
+/// Validate an incoming HTTP WebSocket upgrade handshake against CSWSH
+/// (CVE-2026-22689), HTTP/WebSocket smuggling, and RFC 6455 §4.2.1.
+/// Returns the computed `Sec-WebSocket-Accept` header value on success.
+export fn validateHandshake(
+  headers: &Array[(Str, Str)],
+  allowedOrigins: &Array[Str],
+) -> Result[Str, WsError] {
+  var hasUpgrade = false
+  var hasConnection = false
+  var versionCount = 0
+  var version = ""
+  var keyCount = 0
+  var key = ""
+  var originCount = 0
+  var origin = ""
+  for header in headers {
+    let name = header[0].trim().toLower()
+    let val = header[1].trim()
+    if name == "transfer-encoding" {
+      return Err(SmugglingRejected("Transfer-Encoding is forbidden on WebSocket upgrade"))
+    }
+    if name == "content-length" && val != "0" {
+      return Err(SmugglingRejected("non-zero Content-Length is forbidden on WebSocket upgrade"))
+    }
+    if name == "upgrade" && val.toLower() == "websocket" {
+      hasUpgrade = true
+    } else if name == "connection" && hasHeaderToken(val, "upgrade") {
+      hasConnection = true
+    } else if name == "sec-websocket-version" {
+      versionCount = versionCount + 1
+      version = val
+    } else if name == "sec-websocket-key" {
+      keyCount = keyCount + 1
+      key = val
+    } else if name == "origin" {
+      originCount = originCount + 1
+      origin = val
+    }
+  }
+  if !hasUpgrade { return Err(InvalidHandshake("missing Upgrade: websocket")) }
+  if !hasConnection { return Err(InvalidHandshake("missing Connection: Upgrade")) }
+  if versionCount != 1 || version != "13" {
+    return Err(InvalidHandshake("Sec-WebSocket-Version must appear once and equal 13"))
+  }
+  if keyCount != 1 { return Err(SmugglingRejected("Sec-WebSocket-Key must appear exactly once")) }
+  if originCount == 0 { return Err(UntrustedOrigin("missing Origin header")) }
+  if originCount > 1 { return Err(SmugglingRejected("duplicate Origin headers are forbidden")) }
+  var originOk = false
+  for allowed in allowedOrigins {
+    if allowed == origin { originOk = true }
+  }
+  if !originOk { return Err(UntrustedOrigin("Origin is not in allowlist: " + origin)) }
+  acceptKey(key)
+}
+
+/// Apply RFC 6455 4-byte XOR masking/unmasking.
+export fn applyMask(payload: &Bytes, maskKey: &Bytes) -> Bytes {
+  if maskKey.length() != 4 || payload.isEmpty() { return *payload }
+  let raw = B.toArray(payload)
+  let key = B.toArray(maskKey)
+  var out: Array[UInt8] = []
+  var idx = 0
+  let total = raw.length()
+  while idx < total {
+    out = out.push(raw[idx] ^ key[idx % 4])
+    idx = idx + 1
+  }
+  bytesOf(out)
+}
+
+/// Validate an RFC 6455 §7.4.1 wire close status code.
+export fn isValidCloseCode(code: Int) -> Bool {
+  if code < 1000 || code >= 5000 { return false }
+  if code == 1004 || code == 1005 || code == 1006 || code == 1015 { return false }
+  if code >= 1016 && code < 3000 { return false }
+  true
+}
+
+/// Encode a WebSocket frame to wire bytes.
+export fn encodeFrame(frame: &Frame) -> Result[Bytes, WsError] {
+  let len = frame.payload.length()
+  if isControl(&frame.opcode) {
+    if !frame.fin { return Err(ProtocolError("control frames must not be fragmented")) }
+    if len > 125 { return Err(ProtocolError("control frame payload exceeds 125 bytes")) }
+    match frame.opcode {
+      case Close => {
+        if len == 1 { return Err(ProtocolError("close frame payload cannot be 1 byte")) }
+        if len >= 2 {
+          let code = (byteInt(&frame.payload, 0) << 8) | byteInt(&frame.payload, 1)
+          if !isValidCloseCode(code) { return Err(ProtocolError("invalid wire close code")) }
+          if len > 2 {
+            let reasonBytes = frame.payload.slice(2, len)
+            if let None = reasonBytes.toText() {
+              return Err(ProtocolError("close reason is not valid UTF-8"))
+            }
+          }
+        }
+      }
+      case _ => {}
+    }
+  }
+  if frame.masked && frame.maskKey.length() != 4 {
+    return Err(ProtocolError("masked frame requires a 4-byte mask key"))
+  }
+  let finBit = if frame.fin { 128 } else { 0 }
+  let b0 = finBit + opcodeCode(&frame.opcode)
+  let maskBit = if frame.masked { 128 } else { 0 }
+  var header: Array[UInt8] = [u8Of(b0)]
+  if len < 126 {
+    header = header.push(u8Of(maskBit + len))
+  } else if len <= 65535 {
+    header = header.push(u8Of(maskBit + 126))
+    header = header.push(u8Of((len >> 8) & 255))
+    header = header.push(u8Of(len & 255))
+  } else {
+    header = header.push(u8Of(maskBit + 127))
+    var shift = 56
+    while shift >= 0 {
+      header = header.push(u8Of((len >> shift) & 255))
+      shift = shift - 8
+    }
+  }
+  let body = if frame.masked { applyMask(&frame.payload, &frame.maskKey) } else { frame.payload }
+  if frame.masked {
+    Ok(B.join(&[bytesOf(header), frame.maskKey, body]))
+  } else {
+    Ok(B.join(&[bytesOf(header), body]))
+  }
+}
+
+/// Decode one WebSocket frame, returning `(frame, bytesConsumed)`.
+/// Enforces RSV=0, masking direction (`requireMask`), minimal length encoding,
+/// pre-allocation `maxPayloadBytes`, control-frame rules, close-code validity,
+/// and UTF-8 validity on complete Text frames.
+export fn decodeFrame(
+  raw: &Bytes,
+  requireMask: Bool,
+  maxPayloadBytes: Int,
+) -> Result[(Frame, Int), WsError] {
+  let cap = if maxPayloadBytes < 0 { 0 } else { maxPayloadBytes }
+  if raw.length() < 2 { return Err(IncompleteFrame) }
+  let b0 = byteInt(raw, 0)
+  let b1 = byteInt(raw, 1)
+  if (b0 & 112) != 0 { return Err(ProtocolError("non-zero RSV bits without negotiated extension")) }
+  let fin = (b0 & 128) != 0
+  let op = parseOpcode(b0 & 15) ?
+  let masked = (b1 & 128) != 0
+  if requireMask && !masked {
+    return Err(ProtocolError("client-to-server frame must be masked"))
+  }
+  if !requireMask && masked {
+    return Err(ProtocolError("server-to-client frame must not be masked"))
+  }
+  let len7 = b1 & 127
+  var pos = 2
+  var payloadLen = len7
+  if len7 == 126 {
+    if raw.length() < 4 { return Err(IncompleteFrame) }
+    payloadLen = (byteInt(raw, 2) << 8) | byteInt(raw, 3)
+    if payloadLen < 126 { return Err(ProtocolError("non-minimal 16-bit payload length")) }
+    pos = 4
+  } else if len7 == 127 {
+    if raw.length() < 10 { return Err(IncompleteFrame) }
+    if (byteInt(raw, 2) & 128) != 0 {
+      return Err(ProtocolError("64-bit payload length has MSB set"))
+    }
+    var acc = 0
+    var idx = 2
+    while idx < 10 {
+      acc = (acc << 8) | byteInt(raw, idx)
+      idx = idx + 1
+    }
+    if acc <= 65535 { return Err(ProtocolError("non-minimal 64-bit payload length")) }
+    payloadLen = acc
+    pos = 10
+  }
+  if isControl(&op) {
+    if !fin { return Err(ProtocolError("fragmented control frame")) }
+    if payloadLen > 125 { return Err(ProtocolError("control frame exceeds 125 bytes")) }
+  }
+  if payloadLen > cap { return Err(FrameTooLarge(payloadLen)) }
+  let maskLen = if masked { 4 } else { 0 }
+  let needed = pos + maskLen + payloadLen
+  if raw.length() < needed { return Err(IncompleteFrame) }
+  let maskKey = if masked { raw.slice(pos, pos + 4) } else { B.empty() }
+  let bodyStart = pos + maskLen
+  let rawPayload = raw.slice(bodyStart, bodyStart + payloadLen)
+  let payload = if masked { applyMask(&rawPayload, &maskKey) } else { rawPayload }
+  match op {
+    case Text => {
+      if fin {
+        if let None = payload.toText() {
+          return Err(ProtocolError("text frame payload is not valid UTF-8"))
+        }
+      }
+    }
+    case Close => {
+      if payloadLen == 1 { return Err(ProtocolError("close frame payload cannot be 1 byte")) }
+      if payloadLen >= 2 {
+        let code = (byteInt(&payload, 0) << 8) | byteInt(&payload, 1)
+        if !isValidCloseCode(code) { return Err(ProtocolError("invalid wire close code")) }
+        if payloadLen > 2 {
+          let reasonBytes = payload.slice(2, payloadLen)
+          if let None = reasonBytes.toText() {
+            return Err(ProtocolError("close reason is not valid UTF-8"))
+          }
+        }
+      }
+    }
+    case _ => {}
+  }
+  Ok((Frame{fin: fin, opcode: op, masked: masked, maskKey: maskKey, payload: payload}, needed))
+}
+
+/// Reassemble fragmented data frames with strict fragment-count and byte-size
+/// caps to prevent CVE-2026-48779 micro-fragment memory exhaustion.
+export fn reassemble(
+  frames: &Array[Frame],
+  maxMessageBytes: Int,
+  maxFragments: Int,
+) -> Result[(Opcode, Bytes), WsError] {
+  if frames.isEmpty() { return Err(ProtocolError("empty fragment list")) }
+  if frames.length() > maxFragments { return Err(TooManyFragments(frames.length())) }
+  let first = frames[0]
+  match first.opcode {
+    case Text => {}
+    case Binary => {}
+    case _ => { return Err(ProtocolError("first fragment must be Text or Binary")) }
+  }
+  var chunks: Array[Bytes] = []
+  var total = 0
+  var idx = 0
+  let count = frames.length()
+  while idx < count {
+    let f = frames[idx]
+    if idx > 0 {
+      match f.opcode {
+        case Continuation => {}
+        case _ => { return Err(ProtocolError("subsequent fragment must be Continuation")) }
+      }
+    }
+    if idx < count - 1 && f.fin {
+      return Err(ProtocolError("FIN set before final fragment"))
+    }
+    if idx == count - 1 && !f.fin {
+      return Err(ProtocolError("final fragment missing FIN"))
+    }
+    total = total + f.payload.length()
+    if total > maxMessageBytes { return Err(FrameTooLarge(total)) }
+    chunks = chunks.push(f.payload)
+    idx = idx + 1
+  }
+  let combined = B.join(&chunks)
+  match first.opcode {
+    case Text => {
+      if let None = combined.toText() {
+        return Err(ProtocolError("reassembled text message is not valid UTF-8"))
+      }
+    }
+    case _ => {}
+  }
+  Ok((first.opcode, combined))
+}
+
+fn hasHeaderToken(value: Str, expectedLower: Str) -> Bool {
+  for part in value.split(",") {
+    if part.trim().toLower() == expectedLower { return true }
+  }
+  false
+}
+
+fn isControl(op: &Opcode) -> Bool {
+  match *op {
+    case Close => true
+    case Ping => true
+    case Pong => true
+    case _ => false
+  }
+}
+
+fn opcodeCode(op: &Opcode) -> Int {
+  match *op {
+    case Continuation => 0
+    case Text => 1
+    case Binary => 2
+    case Close => 8
+    case Ping => 9
+    case Pong => 10
+  }
+}
+
+fn parseOpcode(code: Int) -> Result[Opcode, WsError] {
+  match code {
+    case 0 => Ok(Continuation)
+    case 1 => Ok(Text)
+    case 2 => Ok(Binary)
+    case 8 => Ok(Close)
+    case 9 => Ok(Ping)
+    case 10 => Ok(Pong)
+    case _ => Err(ProtocolError("unknown opcode"))
+  }
+}
+
+fn byteInt(bs: &Bytes, index: Int) -> Int {
+  match bs.at(index) {
+    case Some(b) => match convertInteger[Int](b) {
+      case Some(n) => n
+      case None => 0
+    }
+    case None => 0
+  }
+}
+
+fn u8Of(n: Int) -> UInt8 {
+  match convertInteger[UInt8](n & 255) {
+    case Some(b) => b
+    case None => 0u8
+  }
+}

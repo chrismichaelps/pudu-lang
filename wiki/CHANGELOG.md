@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-11-28 — Hardened WebSocket, SSE, JWT, Trace Context, Random floats, Math helpers, and Barrier
+
+- Added `Std.Http.WebSocket` (RFC 6455 handshake + frame codec hardened against CSWSH, smuggling, micro-fragment OOM, and length bypasses), `Std.Http.Sse` (WHATWG SSE hardened against CRLF/NUL splitting and unbounded line/event DoS), `Std.Auth.Jwt` (HS256 strictly whitelisted, constant-time HMAC, claim validation), and `Std.Trace` (W3C `traceparent`).
+- Added `Std.Random` floating-point draws (`float`, `floatBetween`, Box-Muller `normal`), `Std.Math.Float` (`approxEqual`, `log`, `sign`, `smoothstep`, `remap`), and reusable `Barrier` in `Std.Concurrent.Coordinate`.
+  [[Std Http WebSocket]] · [[Std Http Sse]] · [[Std Auth Jwt]] · [[Std Trace]] · [[Uses Web Security Math]]
+
 ## 2026-11-26 — Buffer bounds and counted kernel corpus
 
 - Interpreter buffer bounds no longer overflow near the Int maximum (#1023); the counted-allocation run now loads library-importing programs and covers the flat table and the JSON/XML/CSV and binary codecs (#1022). Undisposed `Sync` cells are released at program exit (#1026); the counted run also counts `realloc`. The Records, tuples, sums and collections row is Implemented after an independent review.

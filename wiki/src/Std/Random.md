@@ -11,8 +11,9 @@ aliases: [Std Random]
 ## Purpose
 Provide reproducible pseudo-random generators and a separate operating-system entropy boundary.
 ## Interface
-Exports explicit-state deterministic generation for simulation and tests, plus `secureBytes(count)`
-for non-deterministic security material.
+Exports explicit-state deterministic generation for simulation and tests — including integers,
+booleans, shuffles, uniform floats (`float`, `floatBetween`), and Box-Muller standard-normal samples
+(`normal`) — plus `secureBytes(count)` for non-deterministic security material.
 ## Governance and algorithm
 Deterministic functions accept and return `Generator`; they never imply secrecy. `secureBytes`
 returns `Result[Bytes, Str]`, rejects negative or excessive requests before allocation, and delegates
