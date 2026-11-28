@@ -331,3 +331,26 @@ reached the same way.
 A by-value receiver and its arguments remain owned while the receiver and arguments are evaluated and while the selected signature projects them. A direct method call transfers those owners at the call boundary; a dynamic method transfers only in the matched implementation arm. A failed selection leaves the source owners for cleanup.
 
 Resolved Grill Log: a lent receiver is not adopted by the call. Preserve receiver-first order and the existing loan writeback path.
+
+## A runtime copy of a dynamic receiver (#1028 audit)
+
+A call whose argument carries a runtime layout the declared parameter does not
+get a native copy of the callee whose parameters carry the argument's own
+type. For a `dynamic Trait` parameter, that copy holds a concrete value while
+the body's checked facts still name the trait's sum. The receiver is therefore
+put back in its variant before the dispatch match, so the match has a subject
+of the trait's own sum and the frame lowering finds the layout it needs.
+
+A mutable receiver holds a choice of the concrete types assigned to it, so the
+same copy reads a choice where the facts name the trait's sum. Each
+alternative of that choice is the variant of the type it carries, and the
+dispatch match reads those variants.
+
+Resolved Grill Log: the copy exists to carry the argument's layout, not to
+change what the body means. The body's facts still name the dynamic type, so
+the receiver is widened into the variant the trait's sum gives it. Reading the
+copy's concrete type instead would make the body's dispatch depend on which
+copy the caller reached, and a variant pattern would be matched against a
+value that has no variants. A choice names its alternatives by position, so
+the variants are found through the payload each alternative carries rather
+than through the trait's own tags.

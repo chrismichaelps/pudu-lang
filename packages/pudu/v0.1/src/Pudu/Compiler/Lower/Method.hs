@@ -18,7 +18,7 @@ import Pudu.Compiler.Lower.State
   ( CoreSignature (..), Head (..), Instance (..), LowerContext (..), LowerState (..), ModuleScope (..)
   , bindLocal, halt, inModule, refused, withTypeBindings )
 import Pudu.Compiler.Lower.Generic (instantiationOf, matchType, runtimeCallSignature, specialize, unformed)
-import Pudu.Compiler.Lower.Dynamic (commonAggregateCarrier, hasRuntimeChoice, isDynamic, joinRuntimeArms, mapRuntimeChoice, pathText, preserveRuntimeResult, projectRuntimeValue, widen, writtenType)
+import Pudu.Compiler.Lower.Dynamic (commonAggregateCarrier, dynamicSubject, hasRuntimeChoice, isDynamic, joinRuntimeArms, mapRuntimeChoice, pathText, preserveRuntimeResult, projectRuntimeValue, widen, writtenType)
 import Pudu.Compiler.Lower.Drop (callWithOwnedOperands, captureOwnedOperands, ownedResultLocal)
 import Pudu.Compiler.Lower.Loan (Callee (..), Operand (..), loanedType, lowerLoanedOperands)
 import Pudu.Compiler.Lower.MethodValue (boundMemberFact, declaredMemberType, lowerDynamicTextCall)
@@ -252,19 +252,25 @@ dynamicCall lower state at kind receiver member checked arguments = case receivi
   (after, Just (receiverPrelude, coreReceiver, receiverPlace)) -> case operandsOf after [] (zip [0 ..] arguments) of
     (final, Nothing) -> refused final
     (final, Just operands) ->
-      let pushed = final{lowerScopes = [] : lowerScopes final}
-          (withReceiver, receiverLocal) = bindLocal pushed "" (coreExpressionType coreReceiver)
+      let -- A runtime copy of the function may hold a concrete argument where
+          -- the body's facts still name the dynamic type, and a mutable
+          -- receiver may hold a choice of concrete types. The dispatch match
+          -- reads the trait's sum, so the receiver is put back in its variant
+          -- first.
+          (dispatched, heldReceiver) = dynamicSubject (contextTypes (lowerContext final)) final at kind coreReceiver
+          pushed = dispatched{lowerScopes = [] : lowerScopes dispatched}
+          (withReceiver, receiverLocal) = bindLocal pushed "" (coreExpressionType heldReceiver)
           cores = [core | (_, core, _) <- operands]
           (bound, temporaries) = foldl' hold (withReceiver, []) cores
           sourceOwners =
-            [ (0, receiverLocal) | Nothing <- [receiverPlace], Just _ <- [ownedResultLocal final coreReceiver] ]
+            [ (0, receiverLocal) | Nothing <- [receiverPlace], Just _ <- [ownedResultLocal dispatched coreReceiver] ]
             <> [ (position + 1, local)
                | (position, ((_, core, place), local)) <- zip [0 ..] (zip operands temporaries)
                , Nothing <- [place]
-               , Just _ <- [ownedResultLocal final core] ]
-          declarations = receiverPrelude <> [CoreStatement (coreExpressionSpan coreReceiver) (CoreDeclare receiverLocal coreReceiver)]
+               , Just _ <- [ownedResultLocal dispatched core] ]
+          declarations = receiverPrelude <> [CoreStatement (coreExpressionSpan heldReceiver) (CoreDeclare receiverLocal heldReceiver)]
             <> concat [prelude <> [CoreStatement (coreExpressionSpan core) (CoreDeclare local core)] | ((prelude, core, _), local) <- zip operands temporaries]
-          scrutinee = CoreExpression (coreExpressionSpan coreReceiver) (coreLocalType receiverLocal) (CoreReadLocal receiverLocal)
+          scrutinee = CoreExpression (coreExpressionSpan heldReceiver) (coreLocalType receiverLocal) (CoreReadLocal receiverLocal)
           passed = [CoreExpression (coreExpressionSpan core) (coreLocalType local) (CoreReadLocal local) | (local, core) <- zip temporaries cores]
           -- Parameter positions lent through a place, the receiver at zero
           -- when its method takes `&mut self`; a receiver that is no place is

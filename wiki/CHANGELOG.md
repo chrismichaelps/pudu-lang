@@ -5,6 +5,24 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-11-28 — A dispatch subject in a runtime choice
+
+- A mutable receiver holds a choice of the concrete types assigned to it, so a
+  native copy of a `dynamic Trait` body reads a choice where the facts name
+  the trait's sum. Each alternative of that choice is the variant of the type
+  it carries, so the dispatch match reads the trait's own variants and the
+  native build answers the stored dynamic callable the interpreter does
+  instead of refusing a variant pattern on a value without variants. refs #1028
+
+## 2026-11-27 — Dynamic dispatch in a runtime copy
+
+- A call that gives a `dynamic Trait` parameter a value with another runtime
+  layout gets a native copy of the callee; the copy holds the concrete value
+  while the body's facts still name the trait's sum. The receiver is put back
+  in its variant before the dispatch match, so the native build answers the
+  dynamic call the interpreter does instead of refusing a variant pattern on a
+  value without variants. refs #1028
+
 ## 2026-11-27 — Refusal audit
 
 - [[Native Refusal Audit]] compares every explicit refusal branch in the native compilation path with the coverage ledger: the inventory is generated from the sources, every site names the ledger area that owns it, and a gate fails when a branch appears that the page does not record. refs #1028
