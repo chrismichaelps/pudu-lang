@@ -109,6 +109,8 @@ tags: [moc, module]
 
 - [[Compiler Benchmark]] · [[Benchmark Guide]] — reproducible cold/warm compiler latency.
 
+- [[Runtime Benchmark]] · [[Runtime Benchmark Entry]] · [[Runtime Benchmark Tests]] — evaluator and native executable runtimes, measured in separate scopes.
+
 - [[Derive Benchmark]] · [[src/bench/derive/DerivedJson]] · [[src/bench/derive/HandwrittenJson]] — derived against hand-written JSON encoding.
 
 - [[Dependency Layer Report]] · [[Dependency Layer Model]] · [[Dependency Layer View]] · [[Dependency Layer Tests]] — offline source layers, import cycles and exclusive measured resource attribution.

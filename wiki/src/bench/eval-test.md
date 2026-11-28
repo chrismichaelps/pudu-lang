@@ -29,9 +29,11 @@ binary path must preserve arguments and return the same report.
 
 Refusal tests cover nonzero status, successful wrong output, missing output,
 unexpected diagnostics, missing RTS data, a failed native build, a build that
-writes no executable, wrong or nonzero native execution, invalid
-modes/benchmark names, zero samples and duplicate flags. No failure may emit a
-completed JSON result.
+writes no executable, wrong or nonzero native execution, unknown and duplicate
+mode names, unknown benchmark names, zero samples and duplicate flags. No
+failure may emit a completed JSON result. A human-report case asserts that the
+native row carries its build time beside the samples and that an evaluator row,
+which has no build, carries a dash in that column.
 Expected stdout includes its final newline, preventing trimming from concealing
 an output regression. Tests use independent numeric RTS assertions rather than
 snapshots of the implementation.
@@ -47,6 +49,11 @@ snapshots of the implementation.
 - **Q:** Build a real native fixture in the focused test? **A:** No; a fake
   compiler writes an executable that proves the build-once, runtime-only
   contract. _Rationale:_ the real optimized measurement is separate evidence.
+- **Q:** Leave the human report without the build time? **A:** No; the build
+  belongs beside the samples it explains, and a mode with no build says so.
+  _Rationale:_ a reader comparing rows must not have to reach for the JSON to
+  learn what a native row cost to produce. _Rejected:_ a build time known only
+  in the machine-readable report.
 
 ## Referenced by
 

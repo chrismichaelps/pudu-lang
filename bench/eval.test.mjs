@@ -150,13 +150,27 @@ for (const [name, options, diagnostic] of [
   assert.ok(result.stderr.includes(diagnostic), result.stderr);
 });
 
-for (const args of [["--samples", "0"], ["--modes", "native,tree,native"], ["--benchmarks", "Unknown"], ["--json"], ["--timeout-ms", "0"]]) {
+for (const args of [["--samples", "0"], ["--modes", "native,tree,native"], ["--modes", "tree,bogus"], ["--benchmarks", "Unknown"], ["--json"], ["--timeout-ms", "0"]]) {
   test(`refuses invalid options ${args.join(" ")}`, (t) => {
     const result = invoke(fake(t), args);
     assert.equal(result.status, 1);
     assert.equal(result.stdout, "");
   });
 }
+
+test("the human report prints the native build beside the samples", (t) => {
+  const binary = fake(t);
+  const result = spawnSync(process.execPath, [harness, binary, "--samples", "1", "--benchmarks", "MultiMap", "--modes", "native,tree"], {
+    encoding: "utf8", timeout: 120000, env: { ...process.env, PUDU_CACHE: "/ambient/cache", GHCRTS: "-N31" },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const lines = result.stdout.trim().split("\n");
+  assert.ok(lines.some((line) => line.includes("build ms")), result.stdout);
+  const native = lines.find((line) => line.startsWith("MultiMap") && line.includes("native"));
+  const tree = lines.find((line) => line.startsWith("MultiMap") && line.includes("tree"));
+  assert.match(native, /native\s+\d+\.\d{3}\s+\d+\.\d{3}\s+\d+\.\d{3}/);
+  assert.match(tree, /tree\s+-\s+\d+\.\d{3}\s+\d+\.\d{3}/);
+});
 
 test("statistics and even medians use independent numerical expectations", () => {
   assert.deepEqual(rtsStatistics(stats), { allocatedBytes: 1234567, residencyBytes: 42123, rtsCpuMs: 125, rtsElapsedMs: 250 });

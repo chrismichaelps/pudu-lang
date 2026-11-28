@@ -168,9 +168,15 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     if (process.argv.includes("--json")) console.log(JSON.stringify(report, null, 2));
     else {
       console.log("Cache off; all durations in milliseconds");
-      console.log("tree and compiled measure process startup + checking + runtime; native measures a built executable's runtime");
-      console.log("benchmark  mode         min ms   median ms");
-      for (const row of report.cases) console.log(`${row.name.padEnd(10)} ${row.mode.padEnd(10)} ${row.minimumMs.toFixed(3).padStart(10)} ${row.medianMs.toFixed(3).padStart(11)}`);
+      const scopes = [];
+      if (report.metadata.modes.some((mode) => mode !== "native")) scopes.push("tree and compiled measure process startup + checking + runtime");
+      if (report.metadata.modes.includes("native")) scopes.push("native measures a built executable's runtime");
+      console.log(scopes.join("; "));
+      console.log("benchmark  mode         build ms   min ms   median ms");
+      for (const row of report.cases) {
+        const build = row.mode === "native" ? row.buildMs.toFixed(3) : "-";
+        console.log(`${row.name.padEnd(10)} ${row.mode.padEnd(10)} ${build.padStart(10)} ${row.minimumMs.toFixed(3).padStart(10)} ${row.medianMs.toFixed(3).padStart(11)}`);
+      }
     }
   } catch (error) {
     console.error(`runtime benchmark failed: ${error.message}`);

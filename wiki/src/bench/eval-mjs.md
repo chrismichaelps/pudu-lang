@@ -45,6 +45,11 @@ failed native build, a build that writes no executable, a native exit, signal or
 output difference also fail without a report. Store every sample with minimum
 and median; tree and compiled rows are labelled startup plus checking plus
 runtime, native rows runtime only.
+
+The human report names the scopes of the modes that were asked for, and prints
+the build time in its own column beside the samples: a native row carries the
+milliseconds its build took, and an evaluator row, which has no build, carries
+a dash there. The JSON report carries the same build time with the samples.
 JSON records timestamp, binary SHA256/bytes/path/version, per-fixture SHA256/path,
 absolute library, Node, host OS/architecture/CPU/count and available GHC/Cabal
 versions. These host tool versions alone do not prove the binary's build flags.
@@ -75,6 +80,16 @@ median average. Human output names milliseconds, min and median explicitly.
 - **Q:** Rebuild the native executable for every sample? **A:** No; build once
   per fixture and report build time beside the samples. _Rationale:_ compilation
   is not runtime. _Rejected:_ charging every run with its build.
+- **Q:** Report the build time only in the machine-readable report? **A:** No;
+  the human report prints it in its own column beside the samples, with a dash
+  where a mode has no build. _Rationale:_ a reader comparing the rows must not
+  need the JSON to learn what a native row cost to produce. _Rejected:_ a build
+  time known only in JSON.
+- **Q:** Compare a native row with an evaluator row as one number? **A:** No;
+  the scopes are named on every row and the summary states that the two
+  measure different spans of work. _Rationale:_ the native row omits checking
+  and compiler startup, so a ratio between the rows would not be a ratio
+  between two engines. _Rejected:_ a single combined figure.
 
 ## Referenced by
 
