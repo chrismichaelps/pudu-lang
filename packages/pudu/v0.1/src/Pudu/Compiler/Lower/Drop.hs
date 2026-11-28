@@ -59,26 +59,41 @@ ownedResultLocal state value
   | otherwise = Nothing
 
 {-| Evaluate operands into held locals only when at least one operand owns a
-    temporary. This leaves the common non-owning lowering path untouched. -}
+    temporary. Owned temporary expressions already bound and adopted their
+    holding local in the scope before later operands were lowered; unwrapping
+    them keeps that local live across later operands so early exits (`?`,
+    `return`, `break`, `continue`) in a later operand drop earlier owned
+    operands in LIFO order. -}
 captureOwnedOperands
   :: LowerState -> [CoreExpression]
   -> (LowerState, [CoreStatement], [CoreExpression], [(Int, CoreLocal)])
 captureOwnedOperands state values
   | null ownerPositions = (state, [], values, [])
   | otherwise =
-      let (held, locals) = mapAccumL bind state values
-          declarations = zipWith declare locals values
-          capturedOwners =
-            [ (position, local, coreExpressionSpan source)
-            | (position, (source, local)) <- zip [0 ..] (zip values locals)
-            , Just _ <- [ownedResultLocal state source] ]
-          adopted = foldl' (\current (_, local, at) -> adoptOwned at local current) held capturedOwners
-       in (adopted, declarations, zipWith reading values locals, [(position, local) | (position, local, _) <- capturedOwners])
+      let (held, entries) = mapAccumL capture state (zip [0 :: Int ..] values)
+          declarations = concat [statements | (statements, _, _) <- entries]
+          reads' = [operand | (_, operand, _) <- entries]
+          owners = [(position, local) | (_, _, Just (position, local)) <- entries]
+       in (held, declarations, reads', owners)
  where
   ownerPositions = [position | (position, value) <- zip [0 :: Int ..] values, Just _ <- [ownedResultLocal state value]]
-  bind current value = bindLocal current "" (coreExpressionType value)
-  declare local value = CoreStatement (coreExpressionSpan value) (CoreDeclare local value)
-  reading source local = CoreExpression (coreExpressionSpan source) (coreLocalType local) (CoreReadLocal local)
+  capture current (position, source) = case ownedResultLocal state source of
+    Just local
+      | CoreBlockValue block <- coreExpressionShape source ->
+          ( current
+          , ( coreBlockStatements block
+            , CoreExpression (coreExpressionSpan source) (coreLocalType local) (CoreReadLocal local)
+            , Just (position, local)
+            )
+          )
+    _ ->
+      let (next, local) = bindLocal current "" (coreExpressionType source)
+       in ( next
+          , ( [CoreStatement (coreExpressionSpan source) (CoreDeclare local source)]
+            , CoreExpression (coreExpressionSpan source) (coreLocalType local) (CoreReadLocal local)
+            , Nothing
+            )
+          )
 
 releaseOwnedOperands :: Span -> [(Int, CoreLocal)] -> [CoreStatement]
 releaseOwnedOperands at = map $ \(_, local) -> CoreStatement at (CoreRelease local)

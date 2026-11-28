@@ -182,6 +182,37 @@ dropSuccessPrograms =
         , "}"
         ]
     , lines' (reverseResourceDrops "direct" 40 <> reverseResourceDrops "indirect" 40 <> ["done"]) )
+  , ( "an early exit in a later operand drops earlier owned operands in LIFO order"
+    , program
+        [ "type PairRec = { first: Res, second: Res }"
+        , "type PairSum = Pair(Res, Res) | Empty"
+        , "fn takeTwo(a: Res, b: Res) -> Int { 0 }"
+        , "fn failRec() -> Result[PairRec, Str] {"
+        , "  let bad: Result[Res, Str] = Err(\"rec\")"
+        , "  Ok(PairRec{first: Res{name: \"rec1\"}, second: bad ?})"
+        , "}"
+        , "fn failTuple() -> Result[(Res, Res), Str] {"
+        , "  let bad: Result[Res, Str] = Err(\"tup\")"
+        , "  Ok((Res{name: \"tup1\"}, bad ?))"
+        , "}"
+        , "fn failSum() -> Result[PairSum, Str] {"
+        , "  let bad: Result[Res, Str] = Err(\"sum\")"
+        , "  Ok(Pair(Res{name: \"sum1\"}, bad ?))"
+        , "}"
+        , "fn failCall() -> Result[Int, Str] {"
+        , "  let bad: Result[Res, Str] = Err(\"call\")"
+        , "  Ok(takeTwo(Res{name: \"call1\"}, bad ?))"
+        , "}"
+        , "fn main() -> Int {"
+        , "  let _ = failRec()"
+        , "  let _ = failTuple()"
+        , "  let _ = failSum()"
+        , "  let _ = failCall()"
+        , "  let _ = print(\"done\")"
+        , "  0"
+        , "}"
+        ]
+    , lines' ["drop rec1", "drop tup1", "drop sum1", "drop call1", "done"] )
   ]
 
 {-| Programs that stop: what each owns is dropped before the stop is reported,

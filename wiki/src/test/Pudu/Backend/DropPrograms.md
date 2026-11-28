@@ -45,6 +45,9 @@ its name, and a `main` that exercises the ways ownership ends:
 - variants without a payload, bare (`Empty`) and qualified (`Mode.On`), built
   as values of sums that need drop. The program prints `built`, then `drop
   mode` twice, then `drop full`.
+- an early exit (`?` or `break`) in a later operand of a record, tuple, sum, or
+  call after an earlier owned operand was evaluated. Each earlier owned operand
+  must drop in LIFO order before the early exit leaves.
 
 The expected trace is written by hand. It fixes the order: newest declaration
 first within a scope, user `drop` before parts, parts in declaration order,

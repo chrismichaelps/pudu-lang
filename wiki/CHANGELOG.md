@@ -5,6 +5,16 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-11-28 — Early exits in later operands drop earlier owned temporaries
+
+- `captureOwnedOperands` now unwraps owned temporary `CoreBlockValue`s and keeps
+  their already-adopted owner local live across subsequent operands instead of
+  emptying it into a fresh local via `CoreTakeLocal`. Previously, an early exit
+  (`?`, `return`, `break`, or `continue`) in a later operand of a record, tuple,
+  sum, or call dropped the emptied temporary local instead of the live value,
+  silently skipping the drop. Added two-engine regression coverage in
+  [[Backend Drop Programs]]. [[Compiler Lower Drop]] refs #1028
+
 ## 2026-11-28 — A lambda's own parameter is not a capture
 
 - A lambda's parameter that carries the same name as an enclosing binding is

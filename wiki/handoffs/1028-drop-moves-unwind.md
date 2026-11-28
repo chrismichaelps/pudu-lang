@@ -41,16 +41,27 @@ those reviews.
 
 ## Found by the whole-language program
 
-A program that uses the whole language in one file found a native defect the
-corpus had not reached: a lambda's parameter that carries the same name as an
-enclosing binding was captured as the enclosing copy, and the capture was bound
-over the parameter. The lambda answered with the enclosing value — `11` where
-the interpreter answered `6` — and refused to compile when the two names had
-different types, because the comparison it held was between an `Int` and a
-`Str`. The lowering now keeps a parameter's name to the parameter, the
-closure programs carry the same spelling, another type and a lambda inside a
-lambda, and the whole-language program builds natively and answers exactly as
-the interpreter does.
+A program that uses the whole language in one file found two native defects the
+corpus had not reached:
+
+1. A lambda's parameter that carries the same name as an enclosing binding was
+   captured as the enclosing copy, and the capture was bound over the parameter.
+   The lambda answered with the enclosing value — `11` where the interpreter
+   answered `6` — and refused to compile when the two names had different types,
+   because the comparison it held was between an `Int` and a `Str`. The lowering
+   now keeps a parameter's name to the parameter, the closure programs carry the
+   same spelling, another type and a lambda inside a lambda, and the
+   whole-language program builds natively and answers exactly as the interpreter
+   does.
+2. When an earlier operand of a record, tuple, sum, or call evaluated an owned
+   temporary and a later operand exited early via `?`, `return`, `break`, or
+   `continue`, `captureOwnedOperands` had already emptied the temporary's
+   adopted local via `CoreTakeLocal` into a fresh local that the early exit's
+   `droppingAll`/`droppingLoop` did not see, silently skipping the earlier
+   operand's drop. `captureOwnedOperands` now unwraps owned temporary
+   `CoreBlockValue`s and keeps their already-adopted local live across later
+   operands, and [[Backend Drop Programs]] covers `?` unwinds across records,
+   tuples, sums, and calls.
 
 ## Delivered
 

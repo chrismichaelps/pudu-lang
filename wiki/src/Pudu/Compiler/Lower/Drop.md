@@ -40,6 +40,17 @@ parameter list's binders. A named function's parameters and a closure's are
 both adopted this way; [[Compiler Lower Function Body]] and [[Compiler Lower
 Lambda]] each close the scope that holds them.
 
+`captureOwnedOperands` evaluates operand lists into held locals when at least
+one operand is an owned temporary. Because [[Compiler Lower Function Body]]
+already bound and adopted each owned temporary's local before later operands
+were lowered, `captureOwnedOperands` unwraps the temporary's `CoreBlockValue`
+and keeps that existing local live (rather than moving it out into a fresh
+local via `CoreTakeLocal`), so early exits (`?`, `return`, `break`, `continue`)
+or stops in any later operand drop earlier owned operands in LIFO order before
+unwinding; once construction or call staging completes, `CoreRelease` /
+`CoreTakeLocal` disarms the owner local so the enclosing scope does not
+double-drop it.
+
 `dropValue` asks `glueFor` for the type and, when there is one, emits
 `CoreEvaluate (CoreCall glue [value])`. `droppingBlock` drops the innermost
 scope; `droppingAll` drops every open scope, parameters included;
