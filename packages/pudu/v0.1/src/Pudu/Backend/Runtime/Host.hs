@@ -4,6 +4,7 @@
 module Pudu.Backend.Runtime.Host (hostRuntimeParts) where
 
 import Data.Text (Text)
+import Pudu.Backend.Runtime.Host.Atomic (hostAtomicParts)
 import Pudu.Backend.Runtime.Host.Audio (hostAudioParts)
 import Pudu.Backend.Runtime.Host.Callback (hostCallbackParts)
 import Pudu.Backend.Runtime.Host.Child (hostChildParts)
@@ -28,6 +29,6 @@ import Pudu.Backend.Runtime.Host.TimeParse (hostTimeParseParts)
 import Pudu.Backend.Runtime.Host.Tls (hostTlsParts)
 
 hostRuntimeParts :: [(Text, [Text], [Text])]
-hostRuntimeParts = hostStateParts <> hostMathParts <> hostProcessParts <> hostConcurrentParts <> hostCallbackParts
+hostRuntimeParts = hostStateParts <> hostMathParts <> hostProcessParts <> hostConcurrentParts <> hostAtomicParts <> hostCallbackParts
   <> hostInputParts <> hostFileParts <> hostHandleParts <> hostScopeParts <> hostLaneParts <> hostRasterParts <> hostSignalParts <> hostForeignParts <> hostNetParts <> hostNetExtraParts <> hostTlsParts <> hostCompressParts
   <> hostChildParts <> hostTimeParts <> hostTimeParseParts <> hostDesktopParts <> hostAudioParts

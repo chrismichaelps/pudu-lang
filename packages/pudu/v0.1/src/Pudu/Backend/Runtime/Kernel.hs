@@ -13,6 +13,7 @@ import Pudu.Backend.Runtime.Kernel.Bytes (bytesKernelParts)
 import Pudu.Backend.Runtime.Kernel.Checksum (checksumKernelParts)
 import Pudu.Backend.Runtime.Kernel.Column (columnKernelParts)
 import Pudu.Backend.Runtime.Kernel.Csv (csvKernelParts)
+import Pudu.Backend.Runtime.Kernel.Curve25519 (curve25519KernelParts)
 import Pudu.Backend.Runtime.Kernel.Html (htmlKernelParts)
 import Pudu.Backend.Runtime.Kernel.Http (httpKernelParts)
 import Pudu.Backend.Runtime.Kernel.Url (urlKernelParts)
@@ -32,7 +33,7 @@ import Pudu.Backend.Runtime.Host (hostRuntimeParts)
 families :: [(Text, [Text], [Text])]
 families = bytesKernelParts <> bufferKernelParts <> columnKernelParts <> sortKernelParts <> swissKernelParts
   <> sha2KernelParts <> sha3KernelParts <> blake2KernelParts <> macKernelParts <> checksumKernelParts
-  <> sealKernelParts <> naturalKernelParts <> verifyKernelParts <> audioKernelParts
+  <> sealKernelParts <> naturalKernelParts <> verifyKernelParts <> curve25519KernelParts <> audioKernelParts
   <> jsonKernelParts <> htmlKernelParts <> httpKernelParts <> urlKernelParts <> xmlKernelParts <> csvKernelParts <> hostRuntimeParts <> binaryKernelParts
 
 kernelRuntimeParts :: [(Text, [Text])]

@@ -79,6 +79,10 @@ lowerMemberOn lower fallback state at callee written arguments initiallySelected
         (\ready receiver' _ -> built ready (CoreBytesMethod BytesFromText receiver' []) CoreBytesType)
     | member == "toDecimal" = call [] current held
         (\ready receiver' _ -> lowerTextToDecimal ready at receiver')
+    | member == "toIntRadix" = call [intType] current held
+        (\ready receiver' operands -> case operands of
+          [radixArg] -> parsedRadix ready receiver' radixArg
+          _ -> refused ready)
     | member == "toText" = displayWith "display expects one value" current held
     | Just parser <- lookup member parsers = call [] current held
         (\ready receiver' _ -> parsed ready receiver' parser)
@@ -127,6 +131,22 @@ lowerMemberOn lower fallback state at callee written arguments initiallySelected
           none = expression (CoreConstruct "None" []) kind
           choice = expression (CoreIfValue (expression (CoreTextMethod test text' []) CoreBoolType) (CoreBlock [] (Just some)) none) kind
        in built withHeld (CoreBlockValue (CoreBlock [CoreStatement at (CoreDeclare held coreReceiver)] (Just choice))) kind
+
+  parsedRadix current coreReceiver radixArg =
+      let kind = CoreSumType "Option" [intType]
+          (withHeld, held) = bindLocal current "" CoreTextType
+          (withRadix, radixLocal) = bindLocal withHeld "" intType
+          expression shape' kind' = CoreExpression at kind' shape'
+          text' = expression (CoreReadLocal held) CoreTextType
+          radix' = expression (CoreReadLocal radixLocal) intType
+          clamped = if coreExpressionType radixArg == intType then radixArg else clampedPosition at radixArg
+          some = expression (CoreConstruct "Some" [("0", expression (CoreTextMethod TextIntRadixOf text' [radix']) intType)]) kind
+          none = expression (CoreConstruct "None" []) kind
+          choice = expression (CoreIfValue (expression (CoreTextMethod TextParsesIntRadix text' [radix']) CoreBoolType) (CoreBlock [] (Just some)) none) kind
+       in built withRadix (CoreBlockValue (CoreBlock
+            [ CoreStatement at (CoreDeclare held coreReceiver)
+            , CoreStatement at (CoreDeclare radixLocal clamped)
+            ] (Just choice))) kind
 
 parsers :: [(Text, (CoreTextMethodName, CoreTextMethodName, CoreType))]
 parsers =

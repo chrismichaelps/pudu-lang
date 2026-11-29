@@ -165,6 +165,16 @@ declareBuiltinConstructors = do
     (monotype (FunctionTypeValue False [bytesType, bytesType, bytesType, bytesType] boolType))
   bindName "verifyEcdsaSha256"
     (monotype (FunctionTypeValue False [bytesType, bytesType, bytesType, bytesType] boolType))
+  bindName "x25519PublicKeyRaw"
+    (monotype (FunctionTypeValue False [bytesType] bytesType))
+  bindName "x25519SharedSecretRaw"
+    (monotype (FunctionTypeValue False [bytesType, bytesType] bytesType))
+  bindName "ed25519PublicKeyRaw"
+    (monotype (FunctionTypeValue False [bytesType] bytesType))
+  bindName "ed25519SignRaw"
+    (monotype (FunctionTypeValue False [bytesType, bytesType] bytesType))
+  bindName "ed25519VerifyRaw"
+    (monotype (FunctionTypeValue False [bytesType, bytesType, bytesType] boolType))
   bindName "sealBytes"
     ( monotype
         ( FunctionTypeValue False
@@ -519,6 +529,19 @@ effectSignatures =
   , ("mutexDispose", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("mutexClose", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("forgetThread", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("atomicOpen", monotype (FunctionTypeValue False [integerType] integerType))
+  , ("atomicLoad", monotype (FunctionTypeValue False [integerType] (resultOf integerType)))
+  , ("atomicStore", monotype (FunctionTypeValue False [integerType, integerType] (resultOf unitTypeValue)))
+  , ("atomicSwap", monotype (FunctionTypeValue False [integerType, integerType] (resultOf integerType)))
+  , ("atomicFetchAdd", monotype (FunctionTypeValue False [integerType, integerType] (resultOf integerType)))
+  , ("atomicCompareExchange", monotype (FunctionTypeValue False [integerType, integerType, integerType] (resultOf boolType)))
+  , ("atomicDispose", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("rwLockOpen", monotype (FunctionTypeValue False [] integerType))
+  , ("rwLockReadAcquire", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("rwLockReadRelease", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("rwLockWriteAcquire", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("rwLockWriteRelease", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("rwLockDispose", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("cellGet", polytype [("T", 0)] [] (FunctionTypeValue False [integerType] (resultOf (RigidType "T"))))
   , ("cellSwap", polytype [("T", 0)] [] (FunctionTypeValue False [integerType, RigidType "T"] (resultOf (RigidType "T"))))
   , ("secureRandomBytes", monotype (FunctionTypeValue False [integerType] (resultOf bytesType)))

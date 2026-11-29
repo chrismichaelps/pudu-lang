@@ -261,12 +261,15 @@ export type PublicKey
   = RsaKey(Str, Bytes, Bytes)
 /// ECDSA on P-256 over SHA-256 — `ES256`.
   | EcdsaKey(Str, Bytes, Bytes)
+/// Ed25519 over SHA-512 — `EdDSA`.
+  | Ed25519Key(Str, Bytes)
 
 /// The identifier a provider gave this key.
 export fn keyId(key: &PublicKey) -> Str {
   match *key {
     case RsaKey(id, _, _) => id
     case EcdsaKey(id, _, _) => id
+    case Ed25519Key(id, _) => id
   }
 }
 
@@ -275,6 +278,7 @@ export fn keyAlgorithm(key: &PublicKey) -> Str {
   match *key {
     case RsaKey(_, _, _) => "RS256"
     case EcdsaKey(_, _, _) => "ES256"
+    case Ed25519Key(_, _) => "EdDSA"
   }
 }
 
@@ -316,6 +320,7 @@ export fn decodeWithKey(
     case RsaKey(_, modulus, exponent) =>
     verifyRsaSha256(modulus, exponent, signingInput, signature)
     case EcdsaKey(_, x, y) => verifyEcdsaSha256(x, y, signingInput, signature)
+    case Ed25519Key(_, pubKey) => Crypto.ed25519Verify(&pubKey, &signingInput, &signature)
   }
   if !genuine {
     return Err(InvalidSignature)

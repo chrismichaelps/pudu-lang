@@ -76,6 +76,19 @@ import Pudu.Eval.Concurrent
   , mutexUnlock
   , mutexDispose
   , mutexClose
+  , atomicNew
+  , atomicLoad
+  , atomicStore
+  , atomicSwap
+  , atomicFetchAdd
+  , atomicCompareExchange
+  , atomicDispose
+  , rwLockNew
+  , rwLockReadAcquire
+  , rwLockReadRelease
+  , rwLockWriteAcquire
+  , rwLockWriteRelease
+  , rwLockDispose
   , sleepFor
   , threadJoin
   , threadForget
@@ -256,6 +269,19 @@ effectBuiltins =
   , MutexDisposeBuiltin
   , MutexCloseBuiltin
   , ForgetThreadBuiltin
+  , AtomicOpenBuiltin
+  , AtomicLoadBuiltin
+  , AtomicStoreBuiltin
+  , AtomicSwapBuiltin
+  , AtomicFetchAddBuiltin
+  , AtomicCompareExchangeBuiltin
+  , AtomicDisposeBuiltin
+  , RwLockOpenBuiltin
+  , RwLockReadAcquireBuiltin
+  , RwLockReadReleaseBuiltin
+  , RwLockWriteAcquireBuiltin
+  , RwLockWriteReleaseBuiltin
+  , RwLockDisposeBuiltin
   , SecureBytesBuiltin
   , DesktopOpenBuiltin
   , DesktopPresentBuiltin
@@ -481,6 +507,30 @@ callEffect spanValue builtin arguments = do
       (MutexDisposeBuiltin, [IntValue _ token]) -> effectUnit (mutexDispose concurrent (fromInteger token))
       (MutexCloseBuiltin, [IntValue _ token]) -> effectUnit (mutexClose concurrent token)
       (ForgetThreadBuiltin, [IntValue _ token]) -> effectUnit (threadForget concurrent (fromInteger token))
+      (AtomicOpenBuiltin, [IntValue _ initial]) -> intOf . fromIntegral <$> lift refusal (atomicNew concurrent initial)
+      (AtomicLoadBuiltin, [IntValue _ token]) ->
+        resultOf . fmap intOf <$> lift refusal (atomicLoad concurrent (fromInteger token))
+      (AtomicStoreBuiltin, [IntValue _ token, IntValue _ value]) ->
+        effectUnit (atomicStore concurrent (fromInteger token) value)
+      (AtomicSwapBuiltin, [IntValue _ token, IntValue _ value]) ->
+        resultOf . fmap intOf <$> lift refusal (atomicSwap concurrent (fromInteger token) value)
+      (AtomicFetchAddBuiltin, [IntValue _ token, IntValue _ delta]) ->
+        resultOf . fmap intOf <$> lift refusal (atomicFetchAdd concurrent (fromInteger token) delta)
+      (AtomicCompareExchangeBuiltin, [IntValue _ token, IntValue _ expected, IntValue _ desired]) ->
+        resultOf . fmap BoolValue <$> lift refusal (atomicCompareExchange concurrent (fromInteger token) expected desired)
+      (AtomicDisposeBuiltin, [IntValue _ token]) ->
+        effectUnit (atomicDispose concurrent (fromInteger token))
+      (RwLockOpenBuiltin, []) -> intOf . fromIntegral <$> lift refusal (rwLockNew concurrent)
+      (RwLockReadAcquireBuiltin, [IntValue _ token]) ->
+        effectUnit (rwLockReadAcquire concurrent (fromInteger token))
+      (RwLockReadReleaseBuiltin, [IntValue _ token]) ->
+        effectUnit (rwLockReadRelease concurrent (fromInteger token))
+      (RwLockWriteAcquireBuiltin, [IntValue _ token]) ->
+        effectUnit (rwLockWriteAcquire concurrent (fromInteger token))
+      (RwLockWriteReleaseBuiltin, [IntValue _ token]) ->
+        effectUnit (rwLockWriteRelease concurrent (fromInteger token))
+      (RwLockDisposeBuiltin, [IntValue _ token]) ->
+        effectUnit (rwLockDispose concurrent (fromInteger token))
       (SecureBytesBuiltin, [IntValue _ count]) ->
         resultOf . fmap BytesValue <$> lift refusal (secureBytes count)
       (DesktopOpenBuiltin, [StrValue title, IntValue _ width, IntValue _ height, BoolValue resizable]) -> do
