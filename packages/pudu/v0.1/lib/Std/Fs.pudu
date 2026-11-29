@@ -325,6 +325,56 @@ export fn resolveInside(base: Str, path: Str) -> Result[Str, FsError] {
   if Path.isInside(realBase, realTarget) { Ok(realTarget) } else { Err(OutsideBase(path)) }
 }
 
+/// One filesystem entry produced by `walkDir`.
+export type WalkEntry = { path: Str, depth: Int, isDirectory: Bool }
+
+/// Recursively walk `root` using an explicit iterative stack (no call-stack
+/// overflow on deep trees), canonical visited-set cycle detection (safe against
+/// symlink loops), deterministic sorted sibling order, and an optional
+/// `maxDepth` bound (`maxDepth < 0` means unlimited).
+export fn walkDir(root: Str, maxDepth: Int) -> Result[Array[WalkEntry], FsError] {
+  let rootMeta = metadata(root) ?
+  if !rootMeta.isDirectory {
+    return Ok([WalkEntry{path: root, depth: 0, isDirectory: false}])
+  }
+  var visited: Set[Str] = #{}
+  if let Ok(realRoot) = canonical(root) {
+    visited = visited.insert(realRoot)
+  }
+  var results: Array[WalkEntry] = []
+  var stack: Array[(Str, Int)] = [(root, 0)]
+  while !stack.isEmpty() {
+    let topIndex = stack.length() - 1
+    let current = stack[topIndex]
+    stack = stack.slice(0, topIndex)
+    let dirPath = current[0]
+    let depth = current[1]
+    if maxDepth >= 0 && depth >= maxDepth { continue }
+    let names = refused(listDirectory(dirPath), dirPath) ?
+    let sorted = names.sortBy(|a: Str, b: Str| a < b)
+    var subdirs: Array[(Str, Int)] = []
+    for name in sorted {
+      let childPath = Path.join(dirPath, name)
+      let childMeta = metadata(childPath) ?
+      results = results.push(WalkEntry{path: childPath, depth: depth + 1, isDirectory: childMeta.isDirectory})
+      if childMeta.isDirectory {
+        if let Ok(realChild) = canonical(childPath) {
+          if !(realChild in visited) {
+            visited = visited.insert(realChild)
+            subdirs = subdirs.push((childPath, depth + 1))
+          }
+        }
+      }
+    }
+    var idx = subdirs.length() - 1
+    while idx >= 0 {
+      stack = stack.push(subdirs[idx])
+      idx = idx - 1
+    }
+  }
+  Ok(results)
+}
+
 fn refused[T](outcome: Result[T, Str], path: Str) -> Result[T, FsError] {
   match outcome {
     case Ok(value) => Ok(value)

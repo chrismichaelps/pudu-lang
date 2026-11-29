@@ -262,3 +262,16 @@ export fn remap(x: Float, inMin: Float, inMax: Float, outMin: Float, outMax: Flo
   let t = (x - inMin) / (inMax - inMin)
   outMin + t * (outMax - outMin)
 }
+
+/// Strictly parses a finite binary64 value from text, with no surrounding whitespace.
+export fn parse(text: Str) -> Option[Float] {
+  text.toFloat()
+}
+
+/// Strictly parses a finite binary64 value, returning `fallback` when parsing fails.
+export fn parseOr(text: Str, fallback: Float) -> Float {
+  match text.toFloat() {
+    case Some(value) => value
+    case None => fallback
+  }
+}

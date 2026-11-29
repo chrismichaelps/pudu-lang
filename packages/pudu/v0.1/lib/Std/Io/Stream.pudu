@@ -1,0 +1,258 @@
+module Std.Io.Stream
+
+import Std.Bytes as B
+
+/// Default chunk size for streaming copies (64 KiB).
+export const DEFAULT_CHUNK_SIZE: Int = 65536
+
+/// A source of bytes. Returning empty `Bytes` indicates end-of-stream (EOF).
+export trait Reader {
+  fn read(self: &mut Self, maxBytes: Int) -> Result[Bytes, Str]
+}
+
+/// A sink of bytes with explicit flushing.
+export trait Writer {
+  fn write(self: &mut Self, data: &Bytes) -> Result[Int, Str]
+  fn flush(self: &mut Self) -> Result[(), Str]
+}
+
+/// An in-memory byte reader using zero-copy `Bytes.slice` views.
+export type MemoryReader = { source: Bytes, mut offset: Int }
+
+/// Create a reader over in-memory bytes.
+export fn memoryReader(source: Bytes) -> MemoryReader {
+  MemoryReader{source: source, offset: 0}
+}
+
+/// Remaining unread bytes in a `MemoryReader`.
+export fn memoryRemaining(reader: &MemoryReader) -> Int {
+  reader.source.length() - reader.offset
+}
+
+impl Reader for MemoryReader {
+  fn read(self: &mut Self, maxBytes: Int) -> Result[Bytes, Str] {
+    if maxBytes <= 0 { return Ok(B.empty()) }
+    let total = self.source.length()
+    if self.offset >= total { return Ok(B.empty()) }
+    let remaining = total - self.offset
+    let takeCount = if maxBytes < remaining { maxBytes } else { remaining }
+    let chunk = self.source.slice(self.offset, self.offset + takeCount)
+    self.offset = self.offset + takeCount
+    Ok(chunk)
+  }
+}
+
+/// An in-memory byte writer that gathers chunks and concatenates once on `intoBytes`.
+export type MemoryWriter = { mut chunks: Array[Bytes], mut totalBytes: Int }
+
+/// Create an empty in-memory byte writer.
+export fn memoryWriter() -> MemoryWriter {
+  MemoryWriter{chunks: [], totalBytes: 0}
+}
+
+/// Materialize all written bytes in a single concatenation pass.
+export fn intoBytes(writer: &MemoryWriter) -> Bytes {
+  B.join(&writer.chunks)
+}
+
+/// Total number of bytes written so far.
+export fn writtenBytes(writer: &MemoryWriter) -> Int {
+  writer.totalBytes
+}
+
+impl Writer for MemoryWriter {
+  fn write(self: &mut Self, data: &Bytes) -> Result[Int, Str] {
+    let n = data.length()
+    if n > 0 {
+      self.chunks = self.chunks.push(*data)
+      self.totalBytes = self.totalBytes + n
+    }
+    Ok(n)
+  }
+
+  fn flush(self: &mut Self) -> Result[(), Str] {
+    Ok(())
+  }
+}
+
+/// A buffered reader with bypass-copy optimization: requests of at least
+/// `capacity` bytes when the internal buffer is empty read directly from the
+/// underlying reader without an intermediate copy.
+export type BufReader[R] = {
+  mut inner: R,
+  capacity: Int,
+  mut buf: Bytes,
+  mut pos: Int,
+}
+
+/// Wrap `inner` in a buffered reader with the given buffer capacity (minimum 64 bytes).
+export fn bufReader[R: Reader](inner: R, capacity: Int) -> BufReader[R] {
+  let cap = if capacity < 64 { 64 } else { capacity }
+  BufReader{inner: inner, capacity: cap, buf: B.empty(), pos: 0}
+}
+
+impl [R: Reader] Reader for BufReader[R] {
+  fn read(self: &mut Self, maxBytes: Int) -> Result[Bytes, Str] {
+    if maxBytes <= 0 { return Ok(B.empty()) }
+    let buffered = self.buf.length() - self.pos
+    if buffered > 0 {
+      let takeCount = if maxBytes < buffered { maxBytes } else { buffered }
+      let out = self.buf.slice(self.pos, self.pos + takeCount)
+      self.pos = self.pos + takeCount
+      if self.pos >= self.buf.length() {
+        self.buf = B.empty()
+        self.pos = 0
+      }
+      return Ok(out)
+    }
+    // Bypass internal buffer when caller asks for >= capacity bytes.
+    if maxBytes >= self.capacity {
+      return self.inner.read(maxBytes)
+    }
+    let filled = self.inner.read(self.capacity) ?
+    if filled.isEmpty() { return Ok(B.empty()) }
+    let takeCount = if maxBytes < filled.length() { maxBytes } else { filled.length() }
+    let out = filled.slice(0, takeCount)
+    if takeCount < filled.length() {
+      self.buf = filled
+      self.pos = takeCount
+    }
+    Ok(out)
+  }
+}
+
+/// A buffered writer with bypass-copy optimization: batches small writes into
+/// chunks until `capacity` is reached, and writes directly when a single write
+/// is at least `capacity` bytes and the buffer is empty.
+export type BufWriter[W] = {
+  mut inner: W,
+  capacity: Int,
+  mut pending: Array[Bytes],
+  mut pendingBytes: Int,
+}
+
+/// Wrap `inner` in a buffered writer with the given buffer capacity (minimum 64 bytes).
+export fn bufWriter[W: Writer](inner: W, capacity: Int) -> BufWriter[W] {
+  let cap = if capacity < 64 { 64 } else { capacity }
+  BufWriter{inner: inner, capacity: cap, pending: [], pendingBytes: 0}
+}
+
+/// Access the underlying writer after flushing.
+export fn intoInnerWriter[W: Writer](writer: &mut BufWriter[W]) -> Result[W, Str] {
+  writer.flush() ?
+  Ok(writer.inner)
+}
+
+impl [W: Writer] Writer for BufWriter[W] {
+  fn write(self: &mut Self, data: &Bytes) -> Result[Int, Str] {
+    let n = data.length()
+    if n == 0 { return Ok(0) }
+    if self.pendingBytes == 0 && n >= self.capacity {
+      return self.inner.write(data)
+    }
+    if self.pendingBytes + n >= self.capacity {
+      self.flush() ?
+      if n >= self.capacity {
+        return self.inner.write(data)
+      }
+    }
+    self.pending = self.pending.push(*data)
+    self.pendingBytes = self.pendingBytes + n
+    Ok(n)
+  }
+
+  fn flush(self: &mut Self) -> Result[(), Str] {
+    if self.pendingBytes > 0 {
+      let combined = B.join(&self.pending)
+      self.pending = []
+      self.pendingBytes = 0
+      let _ = self.inner.write(&combined) ?
+    }
+    self.inner.flush()
+  }
+}
+
+/// A reader that stops after at most `remaining` bytes (DoS-safe stream budget).
+export type LimitReader[R] = { mut inner: R, mut remaining: Int }
+
+/// Wrap `inner` to yield at most `limit` bytes.
+export fn limitReader[R: Reader](inner: R, limit: Int) -> LimitReader[R] {
+  let cap = if limit < 0 { 0 } else { limit }
+  LimitReader{inner: inner, remaining: cap}
+}
+
+impl [R: Reader] Reader for LimitReader[R] {
+  fn read(self: &mut Self, maxBytes: Int) -> Result[Bytes, Str] {
+    if maxBytes <= 0 || self.remaining <= 0 { return Ok(B.empty()) }
+    let ask = if maxBytes < self.remaining { maxBytes } else { self.remaining }
+    let chunk = self.inner.read(ask) ?
+    self.remaining = self.remaining - chunk.length()
+    Ok(chunk)
+  }
+}
+
+/// A reader that mirrors every read chunk into a `Writer` in a single pass.
+export type TeeReader[R, W] = { mut inner: R, mut tap: W }
+
+/// Wrap `inner` so every byte read is also written to `tap`.
+export fn teeReader[R: Reader, W: Writer](inner: R, tap: W) -> TeeReader[R, W] {
+  TeeReader{inner: inner, tap: tap}
+}
+
+impl [R: Reader, W: Writer] Reader for TeeReader[R, W] {
+  fn read(self: &mut Self, maxBytes: Int) -> Result[Bytes, Str] {
+    let chunk = self.inner.read(maxBytes) ?
+    if !chunk.isEmpty() {
+      let _ = self.tap.write(&chunk) ?
+    }
+    Ok(chunk)
+  }
+}
+
+/// Copy all bytes from `src` to `dst` in bounded 64 KiB chunks, returning total bytes copied.
+export fn copy[R: Reader, W: Writer](src: &mut R, dst: &mut W) -> Result[Int, Str] {
+  copyChunked(src, dst, DEFAULT_CHUNK_SIZE)
+}
+
+/// Copy all bytes from `src` to `dst` using chunks of `chunkSize` bytes.
+export fn copyChunked[R: Reader, W: Writer](src: &mut R, dst: &mut W, chunkSize: Int) -> Result[Int, Str] {
+  let step = if chunkSize <= 0 { DEFAULT_CHUNK_SIZE } else { chunkSize }
+  var total = 0
+  loop {
+    let chunk = src.read(step) ?
+    if chunk.isEmpty() { break }
+    let _ = dst.write(&chunk) ?
+    total = total + chunk.length()
+  }
+  dst.flush() ?
+  Ok(total)
+}
+
+/// Copy at most `limit` bytes from `src` to `dst`.
+export fn copyN[R: Reader, W: Writer](src: &mut R, dst: &mut W, limit: Int) -> Result[Int, Str] {
+  if limit <= 0 { return Ok(0) }
+  var remaining = limit
+  var total = 0
+  while remaining > 0 {
+    let ask = if remaining < DEFAULT_CHUNK_SIZE { remaining } else { DEFAULT_CHUNK_SIZE }
+    let chunk = src.read(ask) ?
+    if chunk.isEmpty() { break }
+    let _ = dst.write(&chunk) ?
+    let n = chunk.length()
+    total = total + n
+    remaining = remaining - n
+  }
+  dst.flush() ?
+  Ok(total)
+}
+
+/// Read all remaining bytes from `src` into a single `Bytes` value.
+export fn readAll[R: Reader](src: &mut R) -> Result[Bytes, Str] {
+  var chunks: Array[Bytes] = []
+  loop {
+    let chunk = src.read(DEFAULT_CHUNK_SIZE) ?
+    if chunk.isEmpty() { break }
+    chunks = chunks.push(chunk)
+  }
+  Ok(B.join(&chunks))
+}

@@ -41,6 +41,10 @@ domain contract is stated here; the runtime computes, this module decides what i
 - `abs`, `clamp`, `lerp`, `copysign`, `radians`, `degrees`, `isNan`, `isInfinite`, `isFinite`,
   `approxEqual`, `log`, `sign`, `smoothstep`, `remap`.
 
+### Parsing
+- `parse(text: Str) -> Option[Float]`: parses a strict finite binary64 spelling via `text.toFloat()`.
+- `parseOr(text: Str, fallback: Float) -> Float`: parses `text`, returning `fallback` when absent.
+
 ## Algorithm and boundaries
 
 Each kernel-backed function is one guard (where a domain applies) and one prelude kernel call.
