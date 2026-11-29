@@ -1,0 +1,67 @@
+module Std.Mobile.Essentials
+
+/// Sandboxed application directories reported by the mobile host.
+export type Dirs = { documents: Str, caches: Str, temp: Str }
+
+/// Device locale, region, currency, timezone, and 24-hour clock preference.
+export type LocaleInfo = { language: Str, region: Str, currency: Str, timeZone: Str, uses24Hour: Bool }
+
+/// Live platform accessibility state.
+export type A11yInfo = { reduceMotion: Bool, boldText: Bool, screenReader: Bool, fontScalePermille: Int32 }
+
+export const KB_DEFAULT: UInt32 = 0u32
+export const KB_EMAIL: UInt32 = 1u32
+export const KB_NUMBER: UInt32 = 2u32
+export const KB_PHONE: UInt32 = 3u32
+export const KB_URL: UInt32 = 4u32
+export const KB_DECIMAL: UInt32 = 5u32
+
+export const RET_DEFAULT: UInt32 = 0u32
+export const RET_DONE: UInt32 = 1u32
+export const RET_NEXT: UInt32 = 2u32
+export const RET_SEARCH: UInt32 = 3u32
+export const RET_SEND: UInt32 = 4u32
+export const RET_GO: UInt32 = 5u32
+
+export const CAP_NONE: UInt32 = 0u32
+export const CAP_WORDS: UInt32 = 1u32
+export const CAP_SENTENCES: UInt32 = 2u32
+export const CAP_ALL: UInt32 = 3u32
+
+export const PREF_GET: UInt32 = 0u32
+export const PREF_SET: UInt32 = 1u32
+export const PREF_REMOVE: UInt32 = 2u32
+
+/// Parses a tab-delimited `DIRS` payload into `Dirs`.
+export fn parseDirs(payload: Str) -> Option[Dirs] {
+  let parts = payload.split("\t")
+  if parts.length() < 3 {
+    return None
+  }
+  Some(Dirs{documents: parts[0], caches: parts[1], temp: parts[2]})
+}
+
+/// Parses a tab-delimited `LOCALIZED` payload into `LocaleInfo`.
+export fn parseLocale(payload: Str) -> Option[LocaleInfo] {
+  let parts = payload.split("\t")
+  if parts.length() < 5 {
+    return None
+  }
+  Some(LocaleInfo {
+      language: parts[0],
+      region: parts[1],
+      currency: parts[2],
+      timeZone: parts[3],
+      uses24Hour: parts[4] == "1"
+    })
+}
+
+/// Decodes accessibility flags and font scale permille into `A11yInfo`.
+export fn decodeA11y(flags: UInt32, fontScalePermille: Int32) -> A11yInfo {
+  A11yInfo {
+    reduceMotion: (flags & 1u32) != 0u32,
+    boldText: (flags & 2u32) != 0u32,
+    screenReader: (flags & 4u32) != 0u32,
+    fontScalePermille: fontScalePermille
+  }
+}

@@ -1,0 +1,84 @@
+module UsesMobileEssentials
+
+import Std.Mobile.Essentials as Essentials
+import Std.Mobile.Events as Events
+import Std.Mobile.Stream as Stream
+import Std.Mobile.View as View
+
+fn main() -> Int {
+  // 1. Stream encoders for all 6 platform essentials.
+  let d = Stream.dirs([], 1u32)
+  if d.length() != 8 || d[0] != 129u8 {
+    return 1
+  }
+  let l = Stream.locale([], 2u32)
+  if l.length() != 8 || l[0] != 130u8 {
+    return 2
+  }
+  let f = Stream.font([], 0u32, 18000u32, "Inter")
+  if f.length() != 21 || f[0] != 131u8 {
+    return 3
+  }
+  let p = Stream.pref([], 3u32, Essentials.PREF_SET, "theme", "dark")
+  if p.length() != 29 || p[0] != 132u8 {
+    return 4
+  }
+  let inp = Stream.inputMode([], 0u32, Essentials.KB_EMAIL, Essentials.RET_DONE, true, Essentials.CAP_NONE)
+  if inp.length() != 24 || inp[0] != 133u8 {
+    return 5
+  }
+  let ann = Stream.announce([], "Saved")
+  if ann.length() != 13 || ann[0] != 134u8 {
+    return 6
+  }
+  let aq = Stream.a11yQuery([], 4u32)
+  if aq.length() != 8 || aq[0] != 135u8 {
+    return 7
+  }
+
+  // 2. Event decoders and typed parsers.
+  let rawDirs = (61u64 << 32) | 1u64
+  if !Events.carriesText(rawDirs) {
+    return 8
+  }
+  match Events.event(rawDirs, "/app/Docs\t/app/Caches\t/tmp") {
+    case View.Dirs(tag, payload) if tag == 1u32 => {
+      match Essentials.parseDirs(payload) {
+        case Some(info) if info.documents == "/app/Docs" && info.caches == "/app/Caches" && info.temp == "/tmp" => ()
+        case _ => { return 9 }
+      }
+    }
+    case _ => { return 10 }
+  }
+
+  let rawLoc = (62u64 << 32) | 2u64
+  match Events.event(rawLoc, "en_US\tUS\tUSD\tAmerica/New_York\t1") {
+    case View.Localized(tag, payload) if tag == 2u32 => {
+      match Essentials.parseLocale(payload) {
+        case Some(info) if info.language == "en_US" && info.currency == "USD" && info.uses24Hour => ()
+        case _ => { return 11 }
+      }
+    }
+    case _ => { return 12 }
+  }
+
+  let rawPref = (63u64 << 32) | 3u64
+  match Events.event(rawPref, "dark") {
+    case View.PrefValue(tag, val) if tag == 3u32 && val == "dark" => ()
+    case _ => { return 13 }
+  }
+
+  let rawA11y = (64u64 << 32) | 4u64
+  match Events.eventWithWords(rawA11y, "", 5u32, [1200i32]) {
+    case View.A11yState(tag, flags, scale) if tag == 4u32 => {
+      let info = Essentials.decodeA11y(flags, scale)
+      if !info.reduceMotion || info.boldText || !info.screenReader || info.fontScalePermille != 1200i32 {
+        return 14
+      }
+    }
+    case _ => { return 15 }
+  }
+
+  print("ESSENTIALS_OK")
+  0
+}

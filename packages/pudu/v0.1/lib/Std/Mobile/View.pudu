@@ -85,6 +85,10 @@ export type Event
   | Opened(UInt32, Bool)
   | Shared(UInt32, Bool)
   | Pasted(UInt32, Str)
+  | Dirs(UInt32, Str)
+  | Localized(UInt32, Str)
+  | PrefValue(UInt32, Str)
+  | A11yState(UInt32, UInt32, Int32)
   | Stopped
 
 /// A node the platform shows: its id, the view it shows, and the nodes of

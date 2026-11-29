@@ -201,6 +201,47 @@ static void pudu_do_columns(JNIEnv *env, pudu_reader *reader) {
 static void pudu_do_append(JNIEnv *env, pudu_reader *reader) { pudu_place(env, reader, 0); }
 static void pudu_do_insert(JNIEnv *env, pudu_reader *reader) { pudu_place(env, reader, 1); }
 
+static void pudu_do_dirs(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "dirs", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_locale(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "locale", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_font(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  jfloat sizeSp = (jfloat)pudu_word(reader) / 1000.0f;
+  jstring pathOrName = pudu_text(env, reader);
+  if (pudu_node_kind(node)->style == NULL) pudu_stream_defect("applied a font to a node that shows no text:", node);
+  pudu_bridge(env, "font", "(Landroid/view/View;FLjava/lang/String;)V", pudu_nodes[node], sizeSp, pathOrName);
+}
+
+static void pudu_do_pref(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), op = pudu_word(reader);
+  jstring key = pudu_text(env, reader), val = pudu_text(env, reader);
+  if (op > 2) pudu_stream_defect("used unknown preference operation", op);
+  pudu_bridge(env, "pref", "(IILjava/lang/String;Ljava/lang/String;)V", (jint)tag, (jint)op, key, val);
+}
+
+static void pudu_do_input_mode(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), kb = pudu_word(reader), ret = pudu_word(reader);
+  uint32_t secure = pudu_word(reader), autocap = pudu_word(reader);
+  if (kb > 5) pudu_stream_defect("used unknown keyboard kind", kb);
+  if (ret > 5) pudu_stream_defect("used unknown return key kind", ret);
+  if (secure > 1) pudu_stream_defect("set secure input flag to", secure);
+  if (autocap > 3) pudu_stream_defect("used unknown autocapitalization mode", autocap);
+  pudu_bridge(env, "inputMode", "(Landroid/view/View;IIZI)V", pudu_nodes[node], (jint)kb, (jint)ret, (jboolean)(secure != 0), (jint)autocap);
+}
+
+static void pudu_do_announce(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "announce", "(Ljava/lang/String;)V", pudu_text(env, reader));
+}
+
+static void pudu_do_a11y_query(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "a11yQuery", "(I)V", (jint)pudu_word(reader));
+}
+
 static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu_reader *) = {
   [PUDU_UI_CREATE] = pudu_do_create, [PUDU_UI_TEXT] = pudu_do_text, [PUDU_UI_APPEND] = pudu_do_append,
   [PUDU_UI_ROOT] = pudu_do_root, [PUDU_UI_TAG] = pudu_do_tag, [PUDU_UI_RESET] = pudu_do_reset,
@@ -215,7 +256,9 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_REFRESH] = pudu_do_refresh, [PUDU_UI_FETCH] = pudu_do_fetch, [PUDU_UI_CANCEL] = pudu_do_cancel,
   [PUDU_UI_WAKE] = pudu_do_wake, [PUDU_UI_BOUNDS] = pudu_do_bounds, [PUDU_UI_SOURCE] = pudu_do_source,
   [PUDU_UI_OPEN] = pudu_do_open, [PUDU_UI_SHARE] = pudu_do_share, [PUDU_UI_COPY] = pudu_do_copy, [PUDU_UI_PASTE] = pudu_do_paste,
-  [PUDU_UI_STATUS] = pudu_do_status,
+  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_DIRS] = pudu_do_dirs, [PUDU_UI_LOCALE] = pudu_do_locale,
+  [PUDU_UI_FONT] = pudu_do_font, [PUDU_UI_PREF] = pudu_do_pref, [PUDU_UI_INPUT_MODE] = pudu_do_input_mode,
+  [PUDU_UI_ANNOUNCE] = pudu_do_announce, [PUDU_UI_A11Y_QUERY] = pudu_do_a11y_query,
   [PUDU_UI_OPTIONS] = pudu_do_options, [PUDU_UI_COUNT] = pudu_do_count, [PUDU_UI_MOMENT] = pudu_do_moment,
 };
 
