@@ -1,6 +1,7 @@
 module Std.Web.Style
 
 import Std.Html as Html
+import Std.Option as Option
 import Std.Set as Set
 
 /// Typed CSS length or intrinsic sizing value.
@@ -301,54 +302,36 @@ export fn decl(property: Str, value: Str) -> Decl { Decl{property: property, val
 /// Defines a CSS custom property token (`--name: value`).
 export fn token(name: Str, value: Color) -> Decl { Decl{property: "--" + name, value: value.raw} }
 
-/// Declares supported color schemes (`color-scheme`).
-export fn colorScheme(scheme: ColorScheme) -> Decl {
-  let v = match scheme {
-    case SchemeLight => "light"
-    case SchemeDark => "dark"
-    case LightDark => "light dark"
-  }
-  Decl{property: "color-scheme", value: v}
+const SCHEME_NAMES: Map[Str, Str] = mapOf([("SchemeLight", "light"), ("SchemeDark", "dark"), ("LightDark", "light dark")])
+const DISPLAY_NAMES: Map[Str, Str] = mapOf([("Flex", "flex"), ("InlineFlex", "inline-flex"), ("Grid", "grid"), ("InlineGrid", "inline-grid"), ("Block", "block"), ("InlineBlock", "inline-block"), ("Contents", "contents"), ("DisplayNone", "none")])
+const FLEX_DIR_NAMES: Map[Str, Str] = mapOf([("Row", "row"), ("Column", "column"), ("RowReverse", "row-reverse"), ("ColumnReverse", "column-reverse")])
+const FLEX_WRAP_NAMES: Map[Str, Str] = mapOf([("NoWrap", "nowrap"), ("Wrap", "wrap"), ("WrapReverse", "wrap-reverse")])
+const ALIGN_NAMES: Map[Str, Str] = mapOf([("AlignStart", "start"), ("AlignCenter", "center"), ("AlignEnd", "end"), ("AlignStretch", "stretch"), ("AlignBaseline", "baseline"), ("SafeCenter", "safe center")])
+const JUSTIFY_NAMES: Map[Str, Str] = mapOf([("JustifyStart", "start"), ("JustifyCenter", "center"), ("JustifyEnd", "end"), ("SpaceBetween", "space-between"), ("SpaceAround", "space-around"), ("SpaceEvenly", "space-evenly")])
+const OVERFLOW_NAMES: Map[Str, Str] = mapOf([("OverflowAuto", "auto"), ("OverflowClip", "clip"), ("OverflowHidden", "hidden"), ("OverflowVisible", "visible")])
+const CONTAINER_NAMES: Map[Str, Str] = mapOf([("InlineSize", "inline-size"), ("BothSize", "size"), ("ContainerNormal", "normal")])
+const CORNER_NAMES: Map[Str, Str] = mapOf([("CornerRound", "round"), ("Squircle", "squircle")])
+const GUTTER_NAMES: Map[Str, Str] = mapOf([("GutterAuto", "auto"), ("Stable", "stable")])
+const OVERSCROLL_NAMES: Map[Str, Str] = mapOf([("OverscrollAuto", "auto"), ("Contain", "contain"), ("OverscrollNone", "none"), ("Chain", "chain")])
+
+fn kindDecl(property: Str, table: &Map[Str, Str], key: Str, fallback: Str) -> Decl {
+  Decl{property: property, value: Option.unwrapOr(table.get(key), fallback)}
 }
+
+/// Declares supported color schemes (`color-scheme`).
+export fn colorScheme(scheme: ColorScheme) -> Decl { kindDecl("color-scheme", &SCHEME_NAMES, show(scheme), "light dark") }
 
 /// Sets native form-control `accent-color`.
 export fn accentColor(c: Color) -> Decl { Decl{property: "accent-color", value: c.raw} }
 
 /// Sets `display` layout mode.
-export fn displayMode(mode: DisplayMode) -> Decl {
-  let v = match mode {
-    case Flex => "flex"
-    case InlineFlex => "inline-flex"
-    case Grid => "grid"
-    case InlineGrid => "inline-grid"
-    case Block => "block"
-    case InlineBlock => "inline-block"
-    case Contents => "contents"
-    case DisplayNone => "none"
-  }
-  Decl{property: "display", value: v}
-}
+export fn displayMode(mode: DisplayMode) -> Decl { kindDecl("display", &DISPLAY_NAMES, show(mode), "block") }
 
 /// Sets `flex-direction`.
-export fn flexDirection(dir: FlexDirection) -> Decl {
-  let v = match dir {
-    case Row => "row"
-    case Column => "column"
-    case RowReverse => "row-reverse"
-    case ColumnReverse => "column-reverse"
-  }
-  Decl{property: "flex-direction", value: v}
-}
+export fn flexDirection(dir: FlexDirection) -> Decl { kindDecl("flex-direction", &FLEX_DIR_NAMES, show(dir), "row") }
 
 /// Sets `flex-wrap`.
-export fn flexWrap(mode: FlexWrap) -> Decl {
-  let v = match mode {
-    case NoWrap => "nowrap"
-    case Wrap => "wrap"
-    case WrapReverse => "wrap-reverse"
-  }
-  Decl{property: "flex-wrap", value: v}
-}
+export fn flexWrap(mode: FlexWrap) -> Decl { kindDecl("flex-wrap", &FLEX_WRAP_NAMES, show(mode), "nowrap") }
 
 /// Progressive-enhancement `flex-wrap: wrap` paired with `flex-wrap: balance`.
 export fn flexWrapBalance() -> Array[Decl] {
@@ -375,30 +358,10 @@ export fn gridTemplateRowsSubgrid(fallback: Str) -> Array[Decl] {
 export fn gap(size: Length) -> Decl { Decl{property: "gap", value: size.raw} }
 
 /// Sets `align-items`.
-export fn alignItems(align: Align) -> Decl {
-  let v = match align {
-    case AlignStart => "start"
-    case AlignCenter => "center"
-    case AlignEnd => "end"
-    case AlignStretch => "stretch"
-    case AlignBaseline => "baseline"
-    case SafeCenter => "safe center"
-  }
-  Decl{property: "align-items", value: v}
-}
+export fn alignItems(align: Align) -> Decl { kindDecl("align-items", &ALIGN_NAMES, show(align), "stretch") }
 
 /// Sets `justify-content`.
-export fn justifyContent(j: Justify) -> Decl {
-  let v = match j {
-    case JustifyStart => "start"
-    case JustifyCenter => "center"
-    case JustifyEnd => "end"
-    case SpaceBetween => "space-between"
-    case SpaceAround => "space-around"
-    case SpaceEvenly => "space-evenly"
-  }
-  Decl{property: "justify-content", value: v}
-}
+export fn justifyContent(j: Justify) -> Decl { kindDecl("justify-content", &JUSTIFY_NAMES, show(j), "start") }
 
 /// Sets `place-items` shorthand across both axes.
 export fn placeItems(align: Align) -> Decl { Decl{property: "place-items", value: alignItems(align).value} }
@@ -459,13 +422,7 @@ export fn borderInlineEnd(width: Length, c: Color) -> Decl {
 export fn borderRadius(radius: Length) -> Decl { Decl{property: "border-radius", value: radius.raw} }
 
 /// Sets progressive-enhancement `corner-shape`.
-export fn cornerShape(shape: CornerShape) -> Decl {
-  let v = match shape {
-    case CornerRound => "round"
-    case Squircle => "squircle"
-  }
-  Decl{property: "corner-shape", value: v}
-}
+export fn cornerShape(shape: CornerShape) -> Decl { kindDecl("corner-shape", &CORNER_NAMES, show(shape), "round") }
 
 /// Sets `font-size`.
 export fn fontSize(size: Length) -> Decl { Decl{property: "font-size", value: size.raw} }
@@ -480,44 +437,18 @@ export fn fontFamily(stack: Str) -> Decl { Decl{property: "font-family", value: 
 export fn lineHeight(ratio: Float64) -> Decl { Decl{property: "line-height", value: "{ratio}"} }
 
 /// Sets `overflow` behavior.
-export fn overflow(mode: Overflow) -> Decl {
-  let v = match mode {
-    case OverflowAuto => "auto"
-    case OverflowClip => "clip"
-    case OverflowHidden => "hidden"
-    case OverflowVisible => "visible"
-  }
-  Decl{property: "overflow", value: v}
-}
+export fn overflow(mode: Overflow) -> Decl { kindDecl("overflow", &OVERFLOW_NAMES, show(mode), "auto") }
 
 /// Sets `scrollbar-gutter` to reserve scrollbar space without layout shift.
-export fn scrollbarGutter(mode: ScrollbarGutter) -> Decl {
-  let v = match mode {
-    case GutterAuto => "auto"
-    case Stable => "stable"
-  }
-  Decl{property: "scrollbar-gutter", value: v}
-}
+export fn scrollbarGutter(mode: ScrollbarGutter) -> Decl { kindDecl("scrollbar-gutter", &GUTTER_NAMES, show(mode), "auto") }
 
 /// Sets `overscroll-behavior` to control scroll chaining.
-export fn overscrollBehavior(mode: Overscroll) -> Decl {
-  let v = match mode {
-    case OverscrollAuto => "auto"
-    case Contain => "contain"
-    case OverscrollNone => "none"
-    case Chain => "chain"
-  }
-  Decl{property: "overscroll-behavior", value: v}
-}
+export fn overscrollBehavior(mode: Overscroll) -> Decl { kindDecl("overscroll-behavior", &OVERSCROLL_NAMES, show(mode), "auto") }
 
 /// Establishes a named CSS containment context (`container: name / type`).
 export fn container(name: Str, axis: ContainerType) -> Decl {
-  let v = match axis {
-    case InlineSize => "inline-size"
-    case BothSize => "size"
-    case ContainerNormal => "normal"
-  }
-  Decl{property: "container", value: name + " / " + v}
+  let kind = Option.unwrapOr(CONTAINER_NAMES.get(show(axis)), "inline-size")
+  Decl{property: "container", value: name + " / " + kind}
 }
 
 /// Sets `aspect-ratio` (`w / h`) to reserve layout space before media loads.
@@ -699,35 +630,48 @@ export fn styleElement(s: &Sheet) -> Html.Html {
   Html.element("style", &[], &[Html.trusted(safe)])
 }
 
+type PropFactory = fn(&Props) -> Option[Decl]
+
+fn optDecl[T](value: Option[T], make: fn(T) -> Decl) -> Option[Decl] {
+  let v = value ?
+  Some(make(v))
+}
+
+const PROP_FACTORIES: Array[PropFactory] = [
+  |p: &Props| optDecl(p.display, displayMode),
+  |p: &Props| optDecl(p.flexDirection, flexDirection),
+  |p: &Props| optDecl(p.flexWrap, flexWrap),
+  |p: &Props| optDecl(p.alignItems, alignItems),
+  |p: &Props| optDecl(p.justifyContent, justifyContent),
+  |p: &Props| optDecl(p.gap, gap),
+  |p: &Props| optDecl(p.inlineSize, inlineSize),
+  |p: &Props| optDecl(p.blockSize, blockSize),
+  |p: &Props| optDecl(p.minInlineSize, minInlineSize),
+  |p: &Props| optDecl(p.maxBlockSize, maxBlockSize),
+  |p: &Props| optDecl(p.padding, padding),
+  |p: &Props| optDecl(p.paddingBlock, paddingBlock),
+  |p: &Props| optDecl(p.paddingInline, paddingInline),
+  |p: &Props| optDecl(p.marginBlock, marginBlock),
+  |p: &Props| optDecl(p.marginInline, marginInline),
+  |p: &Props| optDecl(p.background, background),
+  |p: &Props| optDecl(p.color, color),
+  |p: &Props| optDecl(p.borderRadius, borderRadius),
+  |p: &Props| optDecl(p.cornerShape, cornerShape),
+  |p: &Props| optDecl(p.fontSize, fontSize),
+  |p: &Props| optDecl(p.fontWeight, fontWeight),
+  |p: &Props| optDecl(p.lineHeight, lineHeight),
+  |p: &Props| optDecl(p.overflow, overflow),
+  |p: &Props| optDecl(p.scrollbarGutter, scrollbarGutter),
+  |p: &Props| optDecl(p.overscrollBehavior, overscrollBehavior),
+  |p: &Props| optDecl(p.opacity, |v: Float64| decl("opacity", "{v}")),
+  |p: &Props| optDecl(p.cursor, cursor)
+]
+
 fn propsToDecls(p: &Props) -> Array[Decl] {
   var d: Array[Decl] = []
-  if let Some(v) = p.display { d = d.push(displayMode(v)) }
-  if let Some(v) = p.flexDirection { d = d.push(flexDirection(v)) }
-  if let Some(v) = p.flexWrap { d = d.push(flexWrap(v)) }
-  if let Some(v) = p.alignItems { d = d.push(alignItems(v)) }
-  if let Some(v) = p.justifyContent { d = d.push(justifyContent(v)) }
-  if let Some(v) = p.gap { d = d.push(gap(v)) }
-  if let Some(v) = p.inlineSize { d = d.push(inlineSize(v)) }
-  if let Some(v) = p.blockSize { d = d.push(blockSize(v)) }
-  if let Some(v) = p.minInlineSize { d = d.push(minInlineSize(v)) }
-  if let Some(v) = p.maxBlockSize { d = d.push(maxBlockSize(v)) }
-  if let Some(v) = p.padding { d = d.push(padding(v)) }
-  if let Some(v) = p.paddingBlock { d = d.push(paddingBlock(v)) }
-  if let Some(v) = p.paddingInline { d = d.push(paddingInline(v)) }
-  if let Some(v) = p.marginBlock { d = d.push(marginBlock(v)) }
-  if let Some(v) = p.marginInline { d = d.push(marginInline(v)) }
-  if let Some(v) = p.background { d = d.push(background(v)) }
-  if let Some(v) = p.color { d = d.push(color(v)) }
-  if let Some(v) = p.borderRadius { d = d.push(borderRadius(v)) }
-  if let Some(v) = p.cornerShape { d = d.push(cornerShape(v)) }
-  if let Some(v) = p.fontSize { d = d.push(fontSize(v)) }
-  if let Some(v) = p.fontWeight { d = d.push(fontWeight(v)) }
-  if let Some(v) = p.lineHeight { d = d.push(lineHeight(v)) }
-  if let Some(v) = p.overflow { d = d.push(overflow(v)) }
-  if let Some(v) = p.scrollbarGutter { d = d.push(scrollbarGutter(v)) }
-  if let Some(v) = p.overscrollBehavior { d = d.push(overscrollBehavior(v)) }
-  if let Some(v) = p.opacity { d = d.push(decl("opacity", "{v}")) }
-  if let Some(v) = p.cursor { d = d.push(cursor(v)) }
+  for build in PROP_FACTORIES {
+    if let Some(item) = build(p) { d = d.push(item) }
+  }
   d
 }
 

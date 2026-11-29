@@ -24,6 +24,7 @@ Exports:
 ## Algorithm and invariants
 
 - Single-pass O(n) linear chunk-buffer emitter (`Array[Str]` accumulated once and joined once at the root) avoiding quadratic recursive string concatenation on large multi-thousand-rule stylesheets.
+- Table-driven kind factories: `Props` projection iterates a `const PROP_FACTORIES: Array[PropFactory]` table (eliminating long `if let` ladders), and keyword sum-type rendering dispatches via `const` `Map[Str, Str]` lookup tables rather than repetitive `match` arms.
 - `mergeSheets` and `renderDedup` use an O(1)-lookup `Set[Str]` to deduplicate identical statements across hundreds of components while preserving first-declaration cascade order; `compactDecls` uses a `Map[Str, Int]` to drop superseded properties in O(k) while preserving progressive-enhancement fallback pairs (`flex-wrap`, `grid-template-rows`, `grid-template-columns`).
 - Encourages logical properties (`inline-size`, `block-size`, `padding-block`, `padding-inline`, `margin-inline-start`), cascade layers (`@layer`), forgiving selectors (`:where()`, `:is()`, `:not()`), container queries (`@container`), and `light-dark()` / `oklch()` theming.
 - `styleElement(&sheet)` emits a `<style>` `Std.Html.Html` node while neutralizing any `</style` sequence inside rendered text so stylesheet output cannot break out of a `<style>` element.

@@ -1,6 +1,20 @@
 module Std.Web.Style.Extended
 
+import Std.Option as Option
 import Std.Web.Style as S
+
+const POS_NAMES: Map[Str, Str] = mapOf([("PosStatic", "static"), ("PosRelative", "relative"), ("PosAbsolute", "absolute"), ("PosFixed", "fixed"), ("PosSticky", "sticky")])
+const TEXT_ALIGN_NAMES: Map[Str, Str] = mapOf([("TextStart", "start"), ("TextEnd", "end"), ("TextCenter", "center")])
+const TEXT_WRAP_NAMES: Map[Str, Str] = mapOf([("TextWrapNormal", "wrap"), ("TextNoWrap", "nowrap"), ("TextBalance", "balance"), ("TextPretty", "pretty")])
+const OVERFLOW_WRAP_NAMES: Map[Str, Str] = mapOf([("WrapNormal", "normal"), ("BreakWord", "break-word"), ("Anywhere", "anywhere")])
+const WS_NAMES: Map[Str, Str] = mapOf([("WsNormal", "normal"), ("WsNoWrap", "nowrap"), ("WsPre", "pre"), ("WsPreWrap", "pre-wrap")])
+const CONTAIN_NAMES: Map[Str, Str] = mapOf([("ContainLayout", "layout"), ("ContainStyle", "style"), ("ContainPaint", "paint"), ("ContainContent", "content"), ("ContainStrict", "strict"), ("LayoutStylePaint", "layout style paint")])
+const BLEND_NAMES: Map[Str, Str] = mapOf([("BlendNormal", "normal"), ("Multiply", "multiply"), ("Screen", "screen"), ("Overlay", "overlay"), ("SoftLight", "soft-light"), ("Darken", "darken"), ("Lighten", "lighten")])
+const SPACE_NAMES: Map[Str, Str] = mapOf([("InOklab", "in oklab"), ("InOklch", "in oklch")])
+
+fn kindDecl(property: Str, table: &Map[Str, Str], key: Str, fallback: Str) -> S.Decl {
+  S.decl(property, Option.unwrapOr(table.get(key), fallback))
+}
 
 /// Typed CSS `position` scheme.
 export type Position = PosStatic | PosRelative | PosAbsolute | PosFixed | PosSticky
@@ -27,16 +41,7 @@ export type BlendMode = BlendNormal | Multiply | Screen | Overlay | SoftLight | 
 export type ColorSpace = InOklab | InOklch
 
 /// Sets `position`.
-export fn position(mode: Position) -> S.Decl {
-  let v = match mode {
-    case PosStatic => "static"
-    case PosRelative => "relative"
-    case PosAbsolute => "absolute"
-    case PosFixed => "fixed"
-    case PosSticky => "sticky"
-  }
-  S.decl("position", v)
-}
+export fn position(mode: Position) -> S.Decl { kindDecl("position", &POS_NAMES, show(mode), "static") }
 
 /// Sets `inset` across all four edges.
 export fn inset(value: S.Length) -> S.Decl { S.decl("inset", value.raw) }
@@ -112,35 +117,13 @@ export fn reducedMotion(body: Array[S.Statement]) -> S.Statement {
 }
 
 /// Sets logical `text-align`.
-export fn textAlign(align: TextAlign) -> S.Decl {
-  let v = match align {
-    case TextStart => "start"
-    case TextEnd => "end"
-    case TextCenter => "center"
-  }
-  S.decl("text-align", v)
-}
+export fn textAlign(align: TextAlign) -> S.Decl { kindDecl("text-align", &TEXT_ALIGN_NAMES, show(align), "start") }
 
 /// Sets `text-wrap` (`balance` for headlines, `pretty` for paragraphs).
-export fn textWrap(mode: TextWrap) -> S.Decl {
-  let v = match mode {
-    case TextWrapNormal => "wrap"
-    case TextNoWrap => "nowrap"
-    case TextBalance => "balance"
-    case TextPretty => "pretty"
-  }
-  S.decl("text-wrap", v)
-}
+export fn textWrap(mode: TextWrap) -> S.Decl { kindDecl("text-wrap", &TEXT_WRAP_NAMES, show(mode), "wrap") }
 
 /// Sets `overflow-wrap` to prevent long URLs from overflowing containers.
-export fn overflowWrap(mode: OverflowWrap) -> S.Decl {
-  let v = match mode {
-    case WrapNormal => "normal"
-    case BreakWord => "break-word"
-    case Anywhere => "anywhere"
-  }
-  S.decl("overflow-wrap", v)
-}
+export fn overflowWrap(mode: OverflowWrap) -> S.Decl { kindDecl("overflow-wrap", &OVERFLOW_WRAP_NAMES, show(mode), "normal") }
 
 /// Enables automatic language-aware hyphenation (`hyphens: auto`).
 export fn hyphensAuto() -> S.Decl { S.decl("hyphens", "auto") }
@@ -152,15 +135,7 @@ export fn letterSpacing(value: S.Length) -> S.Decl { S.decl("letter-spacing", va
 export fn fontVariantNumericTabular() -> S.Decl { S.decl("font-variant-numeric", "tabular-nums") }
 
 /// Sets `white-space`.
-export fn whiteSpace(mode: WhiteSpace) -> S.Decl {
-  let v = match mode {
-    case WsNormal => "normal"
-    case WsNoWrap => "nowrap"
-    case WsPre => "pre"
-    case WsPreWrap => "pre-wrap"
-  }
-  S.decl("white-space", v)
-}
+export fn whiteSpace(mode: WhiteSpace) -> S.Decl { kindDecl("white-space", &WS_NAMES, show(mode), "normal") }
 
 /// Emits the complete multi-line clamping triad (`-webkit-line-clamp` + unprefixed `line-clamp` + `overflow: clip`).
 export fn lineClamp(lines: Int) -> Array[S.Decl] {
@@ -185,10 +160,7 @@ export fn colorMixOklch(first: S.Color, firstPct: Int, second: S.Color) -> S.Col
 
 /// Constructs a perceptual `linear-gradient(dir in <space>, stops...)`.
 export fn linearGradient(direction: Str, space: ColorSpace, stops: Array[S.Color]) -> S.Color {
-  let sp = match space {
-    case InOklab => "in oklab"
-    case InOklch => "in oklch"
-  }
+  let sp = Option.unwrapOr(SPACE_NAMES.get(show(space)), "in oklab")
   let list = stops.map(|c: S.Color| c.raw).join(", ")
   S.Color{raw: "linear-gradient(" + direction + " " + sp + ", " + list + ")"}
 }
@@ -203,18 +175,7 @@ export fn filter(spec: Str) -> S.Decl { S.decl("filter", spec) }
 export fn backdropFilter(spec: Str) -> S.Decl { S.decl("backdrop-filter", spec) }
 
 /// Sets `mix-blend-mode`.
-export fn mixBlendMode(mode: BlendMode) -> S.Decl {
-  let v = match mode {
-    case BlendNormal => "normal"
-    case Multiply => "multiply"
-    case Screen => "screen"
-    case Overlay => "overlay"
-    case SoftLight => "soft-light"
-    case Darken => "darken"
-    case Lighten => "lighten"
-  }
-  S.decl("mix-blend-mode", v)
-}
+export fn mixBlendMode(mode: BlendMode) -> S.Decl { kindDecl("mix-blend-mode", &BLEND_NAMES, show(mode), "normal") }
 
 /// Creates a local stacking context (`isolation: isolate`) to bound blend modes.
 export fn isolationIsolate() -> S.Decl { S.decl("isolation", "isolate") }
@@ -246,17 +207,7 @@ export fn containIntrinsicBlockSize(estimate: S.Length) -> S.Decl {
 }
 
 /// Applies CSS containment (`contain`) to isolate complex widgets from page-wide reflows.
-export fn contain(mode: ContainMode) -> S.Decl {
-  let v = match mode {
-    case ContainLayout => "layout"
-    case ContainStyle => "style"
-    case ContainPaint => "paint"
-    case ContainContent => "content"
-    case ContainStrict => "strict"
-    case LayoutStylePaint => "layout style paint"
-  }
-  S.decl("contain", v)
-}
+export fn contain(mode: ContainMode) -> S.Decl { kindDecl("contain", &CONTAIN_NAMES, show(mode), "layout") }
 
 /// Sets named `grid-area`.
 export fn gridArea(name: Str) -> S.Decl { S.decl("grid-area", name) }
