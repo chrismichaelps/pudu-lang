@@ -27,6 +27,11 @@ result is either void, or a scalar paired with a checked fallback value.
   position in the trampoline. In a foreign function, validate each context
   reference against a unique callback argument in the same signature. Both
   positions count toward the ABI's parameter limit.
+- **Q:** Where is a callback's width refused? **A:** At the declaration, which
+  admits at most the bridge's parameter count. The native runtime that calls
+  back admits any width the declaration allows and refuses no count of its
+  own, so a runtime refusal cannot contradict an admitted declaration.
+  [[Backend Frame Runtime]] · [[Native Refusal Audit]]
 - **Q:** How are literal widths handled? **A:** Read the literal using the
   existing compiler decoders, require a matching explicit suffix, and check
   the declared integer width or float representation. Preserve the float

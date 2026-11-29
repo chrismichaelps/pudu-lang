@@ -1,7 +1,7 @@
 {-| @Test.Backend.ForeignPrograms — foreign calls through typed native call
     sites against the interpreter's bridge: libc values and handles,
     with loader, crossing and ownership refusals. -}
-module Pudu.Backend.ForeignPrograms (callbackCaller, optionalHandleLibrary, optionalHandlePrograms, foreignCallbackPrograms, foreignCrossingLibrary, foreignCrossingPrograms, objectiveCPrograms, objectiveCRefusalPrograms, foreignSuccessPrograms, foreignRefusalPrograms, foreignModulePrograms) where
+module Pudu.Backend.ForeignPrograms (callbackCaller, wideCallbackCaller, optionalHandleLibrary, optionalHandlePrograms, foreignCallbackPrograms, wideCallbackPrograms, foreignCrossingLibrary, foreignCrossingPrograms, objectiveCPrograms, objectiveCRefusalPrograms, foreignSuccessPrograms, foreignRefusalPrograms, foreignModulePrograms) where
 
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -237,6 +237,40 @@ callbackCaller = Text.unlines
   , "  return total;"
   , "}" ]
 
+{-| A library function that calls back once with the widest crossing the
+    foreign bridge admits: the context and thirty-one values, which is a
+    callback's whole declared width. The test executable defines it for the
+    interpreter; a native build carries it. -}
+wideCallbackCaller :: Text
+wideCallbackCaller = Text.unlines
+  [ "int64_t pudu_ffi_wide(int64_t (*visit)(void *" <> wideNativeParameters <> "), void *context);"
+  , "int64_t pudu_ffi_wide(int64_t (*visit)(void *" <> wideNativeParameters <> "), void *context) {"
+  , "  return visit(context" <> wideNativeArguments <> ");"
+  , "}" ]
+ where
+  wideNativeParameters = Text.concat [", int64_t v" <> Text.pack (show index) | index <- [0 .. 30 :: Int]]
+  wideNativeArguments = Text.concat [", " <> Text.pack (show (index + 1)) | index <- [0 .. 30 :: Int]]
+
+{-| A callback at the bridge's declared width: its context and thirty-one
+    values, answered by a closure that captures what it adds. -}
+wideCallbackProgram :: Text
+wideCallbackProgram = program $
+  [ "foreign \"c\" {"
+  , "  callback Wide(context, " <> wideValues <> ") -> Int64 else 0i64"
+  , "  fn wide symbol \"pudu_ffi_wide\" (visit: Wide, context visit) -> Int64"
+  , "}"
+  , "fn main() -> Int {"
+  , "  let base = 1i64"
+  , "  unsafe(foreign) {"
+  , "    let token = Wide(fn(" <> wideValues <> ") -> Int64 { " <> wideSum <> "base })"
+  , "    print(display(wide(token)))"
+  , "  }"
+  , "  0"
+  , "}" ]
+ where
+  wideValues = Text.intercalate ", " ["v" <> Text.pack (show index) <> ": Int64" | index <- [0 .. 30 :: Int]]
+  wideSum = Text.concat [Text.pack ("v" <> show index <> " + ") | index <- [0 .. 30 :: Int]]
+
 callbackBindings :: [Text]
 callbackBindings =
   [ "foreign \"c\" {"
@@ -320,6 +354,13 @@ foreignCallbackPrograms =
       , "  0"
       , "}" ])
   ]
+
+{-| A callback at the bridge's declared width, with the answer it must give:
+    the host passes the context and the values one through thirty-one, the
+    closure adds them and the value it captured. -}
+wideCallbackPrograms :: [(String, Text, Text)]
+wideCallbackPrograms =
+  [ ("a callback at the bridge's declared width answers every value", wideCallbackProgram, "497\n") ]
 
 {-| A library whose functions take a handle that may be absent: it reads a
     box's value, or answers the fallback when it is handed none. The test

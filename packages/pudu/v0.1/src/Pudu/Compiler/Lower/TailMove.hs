@@ -30,6 +30,8 @@ statement :: Later -> CoreStatement -> (CoreStatement, Later)
 statement later current@(CoreStatement at shape) = case shape of
   CoreDeclare local value -> bound CoreDeclare local value
   CoreAssign local value -> bound CoreAssign local value
+  CoreRelease local ->
+    (current, Set.insert (coreLocalId local) <$> later)
   CoreEvaluate value -> let (moved, earlier) = expression later value in (CoreStatement at (CoreEvaluate moved), earlier)
   _ -> (current, Nothing)
  where

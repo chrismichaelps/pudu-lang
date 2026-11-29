@@ -110,3 +110,12 @@ members and exercises more than 32 scalar leaves.
 ## Resolved Grill Log for C11 FFI conformance
 
 Export C ABI fixtures for typed arrays, retained callback pointers, shared callback contexts and owned result buffers. Verify that the owned buffer release runs exactly once.
+
+## Callback fixtures (#1028 audit)
+
+`pudu_ffi_each` calls a callback once per index with the context it was
+handed, and `pudu_ffi_wide` calls it once with the context and thirty-one
+values, which is a foreign callback's whole declared width: the declaration
+limit counts the context, so thirty-two written parameters are admitted.
+The wide fixture is the boundary a native runtime's argument fast path must
+hold, and the native build carries the same surface as C.

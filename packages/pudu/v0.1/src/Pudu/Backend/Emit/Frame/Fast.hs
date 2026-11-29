@@ -10,7 +10,7 @@ import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Pudu.Backend.Emit.Cell (cellName)
+import Pudu.Backend.Emit.Cell (cellName, ownedType)
 import Pudu.Backend.Emit.State (EmitState (..), callDepthSite, divideByZeroSite, line, operatorFailureSite, overflowSite, profileLabel, shiftSites, textOfInt)
 import Pudu.Backend.Emit.Support (integerKindText)
 import Pudu.Comptime.Limits (callDepthLimit)
@@ -18,7 +18,7 @@ import Pudu.Core (CoreBinaryOperator (..), CoreType (..))
 import Pudu.Core.Frame
   ( FrameBlock (..), FrameFault (..), FrameFunction (..), FrameInstruction (..), FrameLabel (..), FrameModule (..)
   , FrameSlot (..), FrameSlotId (..), FrameTerminator (..), FrameUnaryOperator (..), FrameValue (..), FrameValueShape (..)
-  , coreScalarOperator )
+  , coreScalarOperator, takenSlotName )
 import Pudu.Diagnostic.Arithmetic (CheckedOperation (..))
 import Pudu.FloatLiteral (FloatWidth (..))
 import Pudu.IntegerLiteral (IntegerKind (..), integerKindBounds, integerKindFits)
@@ -68,6 +68,7 @@ fastFunctions direct source = Set.intersection called (settle (Set.fromList (Map
     , Set.member (frameFunctionName function) direct
     , all (typedSlot . frameSlotType) (frameFunctionSlots function <> frameFunctionParameters function)
     , carried (frameFunctionResult function) || frameFunctionResult function == CoreUnitType
+    , null (frameFunctionDrops function)
     , all simple (frameFunctionBlocks function) ]
   simple block = all instruction (frameBlockInstructions block) && terminatorShape (frameBlockTerminator block)
   instruction operation = case operation of
@@ -79,7 +80,7 @@ fastFunctions direct source = Set.intersection called (settle (Set.fromList (Map
     FrameJump _ _ -> True
     FrameBranch {} -> True
     FrameReturn _ _ -> True
-    FrameCall {} -> True
+    FrameCall _ _ arguments _ _ -> not (any transferred arguments)
     FrameOperatorFailure _ _ -> True
     _ -> False
   -- A function stays fast only while every function it calls does.
@@ -89,6 +90,7 @@ fastFunctions direct source = Set.intersection called (settle (Set.fromList (Map
   called = Set.fromList (concatMap calls (frameModuleFunctions source))
   calls function =
     [callee | block <- frameFunctionBlocks function, FrameCall _ callee _ _ _ <- [frameBlockTerminator block]]
+  transferred slot = frameSlotName slot == takenSlotName && ownedType (frameSlotType slot)
 
 valueShape :: FrameValue -> Bool
 valueShape value = case frameValueShape value of

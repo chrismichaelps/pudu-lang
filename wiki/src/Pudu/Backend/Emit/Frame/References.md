@@ -43,3 +43,12 @@ Resolved Grill Log: The closure-target test refers to its closure slot. Linked b
 - The traversal rewrites the keep slot of `FrameConstantKeep` during physical slot compaction. The constant name refers to no frame slot.
 
 Resolved Grill Log (#999): **Q:** Does a constant name need slot rewriting? **A:** No; only the slot that receives the built value is a frame reference. _Rejected:_ rewriting names, which are independent of allocation.
+
+## Internal reference release (#1028)
+
+`FrameRelease` carries one slot reference. Rewrite it with the other
+instructions and retain it in the reference set so compacted frames release
+the intended cell.
+
+Resolved Grill Log: release is a use of the old slot, not a definition of a
+new one; compaction must keep it live through the release point.

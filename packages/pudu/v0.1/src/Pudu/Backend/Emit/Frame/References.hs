@@ -9,6 +9,7 @@ instructionSlots :: Applicative f => (FrameSlot -> f FrameSlot) -> FrameInstruct
 instructionSlots slot operation = case operation of
   FrameStore target value -> FrameStore <$> slot target <*> valueSlots slot value
   FrameMove target source -> FrameMove <$> slot target <*> slot source
+  FrameRelease source -> FrameRelease <$> slot source
   FramePrintSlot at source -> FramePrintSlot at <$> slot source
   FramePrintLiteral{} -> pure operation
   FramePrintUnit{} -> pure operation

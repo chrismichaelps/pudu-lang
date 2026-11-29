@@ -3,7 +3,7 @@
     widens into its variant where a dynamic one is expected, and a method
     call selects the held type's implementation. -}
 module Pudu.Compiler.Lower.Dynamic
-  ( dynamicSums, isDynamic, widen, widenBlock, widenTo, writtenType, pathText
+  ( dynamicSums, isDynamic, widen, widenBlock, widenTo, dynamicSubject, writtenType, pathText
   , joinRuntimeArms, mapRuntimeChoice, runtimeCarriers, runtimeResultType
   , preserveRuntimeResult, projectRuntimeValue, hasRuntimeChoice
   , missingRuntimeMember, invalidRuntimeIndex
@@ -149,6 +149,30 @@ widen types expected core
 {-| The same, with the type the value then has. -}
 widenTo :: LowerTypes -> CoreType -> (CoreExpression, CoreType) -> (CoreExpression, CoreType)
 widenTo types expected (core, _) = let widened = widen types expected core in (widened, coreExpressionType widened)
+
+{-| The subject a dispatch match reads. A concrete receiver widens into the
+    variant the trait's sum gives it. A receiver the runtime holds in a
+    choice of concrete types answers each alternative as the variant of the
+    type it carries, so the match still reads the trait's own sum. -}
+dynamicSubject :: LowerTypes -> LowerState -> Span -> CoreType -> CoreExpression -> (LowerState, CoreExpression)
+dynamicSubject types state at expected core
+  | isDynamic expected
+  , Just _ <- runtimeChoiceAlternatives (coreExpressionType core)
+  , Just variants <- sumVariants types expected =
+      case mapRuntimeChoice state at expected core (choose variants) of
+        Just (after, Just (mapped, kind)) | kind == expected -> (after, mapped)
+        _ -> (state, core)
+  | otherwise = (state, widen types expected core)
+ where
+  choose variants current reading =
+    case [variant | variant <- variants, carries (coreExpressionType reading) variant] of
+      variant : _ ->
+        let name = coreVariantName variant
+         in (current, Just (CoreExpression at expected (CoreConstruct name [("0", reading)])))
+      [] -> (current, Nothing)
+  carries carrier variant = case coreVariantFields variant of
+    [(_, payload)] -> payload == carrier
+    _ -> False
 
 {-| A block whose result widens. -}
 widenBlock :: LowerTypes -> CoreType -> CoreBlock -> CoreBlock

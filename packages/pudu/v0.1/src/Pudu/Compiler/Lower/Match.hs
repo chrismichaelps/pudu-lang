@@ -8,6 +8,7 @@ import qualified Data.Map.Strict as Map
 import Data.List (find, mapAccumL)
 import Data.List.NonEmpty (NonEmpty (..))
 import Pudu.Compiler.Lower.Control (ConditionUse (MatchGuard), expressionIsPrintValued, joinBranchValues, lowerCondition)
+import Pudu.Compiler.Lower.Drop (adoptLocal, closingScope, dropValue, ownedAt)
 import Pudu.Compiler.Lower.Place (declareLocal)
 import Pudu.Compiler.Lower.State (LowerContext (..), LowerState (..), bindLocal, halt, refused)
 import Pudu.Compiler.Lower.Types (ownerKeyOf, recordFields, sumVariants, typeForSpan, writtenLabel)
@@ -74,17 +75,38 @@ lowerMatch lower discarded state at subject arms = case lowerMatchSubject lower 
                 (afterGuard, Just (Just coreGuard))
                   | coreExpressionType coreGuard == CoreNeverType ->
                       go (close afterGuard) subjectKind (CoreArm armSpan corePattern Nothing coreGuard : done) rest
-                (afterGuard, Just coreGuard) -> case lower afterGuard body of
-                  (afterBody, Nothing) -> refused (close afterBody)
-                  (afterBody, Just (coreBody, bodyKind))
-                    | discarded ->
-                        let dropped = CoreExpression (locatedSpan body) (if bodyKind == CoreNeverType then CoreNeverType else CoreUnitType)
-                              (CoreBlockValue (CoreBlock [CoreStatement (locatedSpan body) (CoreEvaluate coreBody)] Nothing))
-                         in go (close afterBody) subjectKind (CoreArm armSpan corePattern coreGuard dropped : done) rest
-                    | expressionIsPrintValued coreBody -> halt (locatedSpan body) "a match arm returning Result[(), Str]" (close afterBody)
-                    | otherwise -> go (close afterBody) subjectKind (CoreArm armSpan corePattern coreGuard coreBody : done) rest
+                (afterGuard, Just coreGuard) ->
+                  let (armPattern', armStart, unmatchedDrop) = case corePattern of
+                        CoreWildcardPattern | ownedAt prior (locatedSpan subject) ->
+                          let (withUnmatched, unmatched) = bindLocal afterGuard "" subjectKind
+                              (afterDrop, droppedStmt) = dropValue withUnmatched armSpan
+                                (CoreExpression armSpan subjectKind (CoreTakeLocal unmatched))
+                           in (CoreBindPattern unmatched, afterDrop, droppedStmt)
+                        _ -> (corePattern, afterGuard, Nothing)
+                   in case closeArm (lower armStart body) of
+                    (afterBody, Nothing) -> refused (close afterBody)
+                    (afterBody, Just (coreBody, bodyKind))
+                      | discarded ->
+                          let statements = maybe [] (: []) unmatchedDrop <> [CoreStatement (locatedSpan body) (CoreEvaluate coreBody)]
+                              dropped = CoreExpression (locatedSpan body) (if bodyKind == CoreNeverType then CoreNeverType else CoreUnitType)
+                                (CoreBlockValue (CoreBlock statements Nothing))
+                           in go (close afterBody) subjectKind (CoreArm armSpan armPattern' coreGuard dropped : done) rest
+                      | expressionIsPrintValued coreBody -> halt (locatedSpan body) "a match arm returning Result[(), Str]" (close afterBody)
+                      | otherwise ->
+                          let finalBody = case unmatchedDrop of
+                                Nothing -> coreBody
+                                Just stmt -> CoreExpression (locatedSpan body) bodyKind (CoreBlockValue (CoreBlock [stmt] (Just coreBody)))
+                           in go (close afterBody) subjectKind (CoreArm armSpan armPattern' coreGuard finalBody : done) rest
       guardOf current test =
         fmap (fmap fst) (lowerCondition MatchGuard (locatedSpan test) lower current test)
+      -- What the arm's bindings own is dropped when the arm's body is done.
+      closeArm lowered = case lowered of
+        (afterBody, Just (coreBody, bodyKind)) ->
+          let (closedState, closed) = closingScope (coreExpressionSpan coreBody) afterBody (CoreBlock [] (Just coreBody))
+           in case closed of
+                CoreBlock [] (Just same) -> (closedState, Just (same, bodyKind))
+                _ -> (closedState, Just (CoreExpression (coreExpressionSpan coreBody) bodyKind (CoreBlockValue closed), bodyKind))
+        other -> other
 
 {-| Only a successful arm publishes locals into the enclosing block. -}
 lowerLetElse :: LowerExpression -> LowerState -> Span -> Located Pattern -> Located Expression -> Located Block
@@ -96,7 +118,7 @@ lowerLetElse lower state at pattern' subject fallback = case lowerMatchSubject l
     | expressionIsPrintValued core -> halt (locatedSpan subject) "matching a Result[(), Str] value" after
     | otherwise -> case lower after (Located (locatedSpan fallback) (BlockExpression fallback)) of
         (ready, Just (otherwise', CoreNeverType)) ->
-          lowerEscaping lower ready at Immutable pattern' core (const otherwise')
+          lowerEscaping lower ready at Immutable pattern' core (ownedAt ready (locatedSpan subject)) (const otherwise')
         (ready, Just _) -> halt (locatedSpan fallback) "a let else fallback that does not diverge" ready
         (ready, Nothing) -> refused ready
 
@@ -107,7 +129,7 @@ lowerLetSequence lower state at binding pattern' subject = case lowerMatchSubjec
   (after, Just (core, CoreNeverType)) -> (after, Just [CoreStatement at (CoreEvaluate core)])
   (after, Just (core, _))
     | expressionIsPrintValued core -> halt (locatedSpan subject) "matching a Result[(), Str] value" after
-    | otherwise -> lowerEscaping lower after at binding pattern' core failure
+    | otherwise -> lowerEscaping lower after at binding pattern' core False failure
  where
   failure value =
     let here = CoreExpression (locatedSpan pattern')
@@ -119,16 +141,21 @@ lowerLetSequence lower state at binding pattern' subject = case lowerMatchSubjec
      in here CoreNeverType (CoreFailText "E7013" (Just "check the number of elements the pattern names against the value") message Nothing)
 
 lowerEscaping :: LowerExpression -> LowerState -> Span -> BindingKind -> Located Pattern -> CoreExpression
-  -> (CoreExpression -> CoreExpression) -> (LowerState, Maybe [CoreStatement])
-lowerEscaping lower state at binding written subject failure =
+  -> Bool -> (CoreExpression -> CoreExpression) -> (LowerState, Maybe [CoreStatement])
+lowerEscaping lower state at binding written subject dropUnmatched failure =
   case lowerPattern lower state subjectKind Map.empty written of
     (after, Nothing) -> refused after
     (after, Just (matched, captures)) ->
-      let (ready, failedSubject) = bindLocal after "" subjectKind
-          held = CoreExpression at subjectKind (CoreReadLocal failedSubject)
+      let (withFailed, failedSubject) = bindLocal after "" subjectKind
+          (ready, fallbackBody) = if dropUnmatched
+            then case dropValue withFailed at (CoreExpression at subjectKind (CoreTakeLocal failedSubject)) of
+              (dropped, Just stmt) ->
+                (dropped, CoreExpression at CoreNeverType (CoreBlockValue (CoreBlock [stmt] (Just (failure (CoreExpression at subjectKind (CoreReadLocal failedSubject)))))))
+              (dropped, Nothing) -> (dropped, failure (CoreExpression at subjectKind (CoreReadLocal failedSubject)))
+            else (withFailed, failure (CoreExpression at subjectKind (CoreReadLocal failedSubject)))
           unit = CoreExpression at CoreUnitType (CoreBlockValue (CoreBlock [] Nothing))
           success = [CoreArm at matched Nothing unit | not (impossiblePattern matched)]
-          fallback = CoreArm at (CoreBindPattern failedSubject) Nothing (failure held)
+          fallback = CoreArm at (CoreBindPattern failedSubject) Nothing fallbackBody
           result = if null success then CoreNeverType else CoreUnitType
           value = CoreExpression at result (CoreMatch subject (success <> [fallback]))
           check = CoreStatement at (CoreEvaluate value)
@@ -177,13 +204,13 @@ lowerPattern :: LowerExpression -> LowerState -> CoreType -> Map Text CoreLocal 
   -> (LowerState, Maybe (CorePattern, Map Text CoreLocal))
 lowerPattern lower state kind bound (Located at shape) = case shape of
   WildcardPattern -> done state CoreWildcardPattern bound
-  BindingPattern (Located _ name) -> case Map.lookup name bound of
+  BindingPattern (Located nameSpan name) -> case Map.lookup name bound of
     Just local
       | coreLocalType local == kind -> done state (CoreBindPattern local) bound
       | otherwise -> halt at "a pattern binding with incompatible native carriers" state
     Nothing ->
       let (after, local) = bindLocal state name kind
-       in done after (CoreBindPattern local) (Map.insert name local bound)
+       in done (adoptLocal nameSpan local after) (CoreBindPattern local) (Map.insert name local bound)
   _ | Just variants <- runtimeChoiceAlternatives kind ->
         narrowed variants
     | isDynamic kind ->

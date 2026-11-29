@@ -97,6 +97,10 @@ run 'binary derives preserve typed round trips and refusals' \
 run 'explicit traits preserve their provider result schemes' \
   node test/trait-provider.mjs "$PUDU"
 run 'every diagnostic code means one thing' node test/diagnostic-codes.mjs
+run 'every native refusal branch is classified against the coverage ledger' \
+  node scripts/native-refusals.mjs --check
+run 'the refusal scanner reads branches, drift and CLI behavior' \
+  node --test test/native-refusals.test.mjs
 run 'desktop configure refuses each invalid setting by name' \
   bash -c 'node test/desktop-configure.mjs "$PUDU"'
 run 'capsule support preserves floor policy, state and typed errors' \

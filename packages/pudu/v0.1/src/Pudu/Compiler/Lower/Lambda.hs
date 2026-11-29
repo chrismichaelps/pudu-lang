@@ -15,6 +15,9 @@ import qualified Data.Text as Text
 import Pudu.Compiler.Lower.Arguments (methodArgumentBlame)
 import Pudu.Compiler.Lower.Control (expressionIsPrintValued, printValued)
 import Pudu.Compiler.Lower.Default (couldReturnLoanFinals, suppliedArguments, withCallableArity)
+import Pudu.Compiler.Lower.Drop
+  ( adoptLocals, adoptOwned, callWithOwnedOperands, captureOwnedOperands
+  , closingScope, ownedLocals )
 import Pudu.Compiler.Lower.Dynamic (joinRuntimeArms, mapRuntimeChoice, preserveRuntimeResult, projectRuntimeValue, runtimeCarriers, runtimeResultType, settledMutableLayout)
 import Pudu.Compiler.Lower.Generic (admitCallee, runtimeCallSignature)
 import Pudu.Compiler.Lower.Intrinsic (specializeIntrinsicValue)
@@ -46,16 +49,17 @@ lowerLambda lower block = lowerLambdaWithInputs lower block []
 
 lowerLambdaWithInputs :: LowerExpression -> LowerBlock -> [CoreType] -> LowerState -> Span -> Function -> Lowered
 lowerLambdaWithInputs lower block supplied state at function = case typeForSpan (contextTypes (lowerContext state)) at of
-  Just kind -> liftFunction lower block state at kind "<fn>" True supplied function
+  Just kind -> liftFunction lower block state at kind "<fn>" True supplied Set.empty function
   Nothing -> halt at "a lambda without a native function type" state
 
 {-| The task an async body is until it is awaited: a function of nothing
     over the names the body mentions, lifted beside the body it was written
-    in and shown under the task's name. -}
-lowerTask :: LowerExpression -> LowerBlock -> LowerState -> Text -> CoreType -> Function -> Lowered
-lowerTask lower block state name kind function = case functionBody function of
+    in and shown under the task's name. The async function's owned parameters
+    (by local id) pass to the task, which drops them when its body ends. -}
+lowerTask :: LowerExpression -> LowerBlock -> LowerState -> Text -> CoreType -> Set.Set Int -> Function -> Lowered
+lowerTask lower block state name kind handed function = case functionBody function of
   Just (Located at _) ->
-    case liftFunction lower block state at kind ("<task " <> name <> ">") False [] function{functionAsync = False, functionParameters = []} of
+    case liftFunction lower block state at kind ("<task " <> name <> ">") False [] handed function{functionAsync = False, functionParameters = []} of
       (after, Just (task, made)) ->
         let key = taskResultKey (lowerCurrentKey state) at
             (offered, held) = adopted after at key task
@@ -64,9 +68,10 @@ lowerTask lower block state name kind function = case functionBody function of
   Nothing -> halt (locatedSpan (functionName function)) "a function without a body" state
 
 {-| A function lifted at a known type. A written lambda may lend `&mut`
-    parameters; a task has none. -}
-liftFunction :: LowerExpression -> LowerBlock -> LowerState -> Span -> CoreType -> Text -> Bool -> [CoreType] -> Function -> Lowered
-liftFunction lower block state at solved display lends supplied function = case solved of
+    parameters; a task has none. Captures of the locals in @handed@ are owned
+    by the lifted body. -}
+liftFunction :: LowerExpression -> LowerBlock -> LowerState -> Span -> CoreType -> Text -> Bool -> [CoreType] -> Set.Set Int -> Function -> Lowered
+liftFunction lower block state at solved display lends supplied handed function = case solved of
       CoreFunctionType checkedInputs checkedResult
         | length checkedInputs == length (functionParameters function) ->
             let loaned = if lends then maybe [] loanedInputs (typeFactAt (contextTypes (lowerContext state)) at) else []
@@ -94,8 +99,23 @@ liftFunction lower block state at solved display lends supplied function = case 
                   | null loaned = ownResult
                   | otherwise = CoreTupleType (ownResult : [input | (index, input) <- zip [0 ..] inputs, index `elem` loaned])
                 kind = CoreFunctionType inputs result
+                -- A handed parameter is captured even when the body never names
+                -- it, so the task still drops it.
+                handedNames = Set.fromList
+                  [ coreLocalName local | scope <- lowerScopes state, (_, local) <- scope, Set.member (coreLocalId local) handed ]
+                -- A closure's own parameter shadows an enclosing binding of the
+                -- same name, so that name is the parameter and not a capture.
+                -- Capturing it would put the enclosing copy beside the
+                -- parameter and the body would read the copy.
+                ownNames = Set.fromList
+                  [ locatedValue (parameterName (locatedValue parameter))
+                  | parameter <- functionParameters function
+                  ]
                 captured =
-                  [ local | name <- Set.toAscList (reachableNames function), Just local <- [lookupLocal state name] ]
+                  [ local
+                  | name <- Set.toAscList ((reachableNames function <> handedNames) Set.\\ ownNames)
+                  , Just local <- [lookupLocal state name]
+                  ]
                 env = CoreLocal 0 "" kind
                 parameters =
                   [ CoreParameter (CoreLocal index (locatedValue (parameterName parameter)) input) (locatedSpan (parameterName parameter))
@@ -106,24 +126,43 @@ liftFunction lower block state at solved display lends supplied function = case 
                   {contextActiveCallables = Set.insert key (contextActiveCallables (lowerContext state))}
                 entered = (startFunction state{lowerContext = activeContext} (CoreParameter env at : parameters) (Just ownResult))
                   {lowerCurrentKey = key, lowerDeclaredResult = Nothing, lowerFlexibleResult = flexible}
-                (withCaptures, prologue) = foldl' capture (entered, []) (zip [0 ..] captured)
+                -- A parameter that owns a value needing drop is dropped when the
+                -- closure's body ends, as it is for a named function. An async
+                -- lambda's body ends as soon as its task is made, so its task
+                -- owns them instead.
+                bound = zip (map (locatedSpan . parameterName . locatedValue) (functionParameters function))
+                  (map coreParameterLocal parameters)
+                owning
+                  | functionAsync function = entered
+                  | otherwise = adoptLocals bound entered
+                (withCaptures, prologue) = foldl' capture (owning, []) (zip [0 ..] captured)
                 capture (current, done) (index, local) =
                   let (next, inner) = bindLocal current (coreLocalName local) (coreLocalType local)
+                      held
+                        | Set.member (coreLocalId local) handed = adoptOwned at inner next
+                        | otherwise = next
                       read' = CoreExpression at kind (CoreReadLocal env)
-                   in (next, done <> [CoreStatement at (CoreDeclare inner (CoreExpression at (coreLocalType local) (CoreCapture index read')))])
+                   in (held, done <> [CoreStatement at (CoreDeclare inner (CoreExpression at (coreLocalType local) (CoreCapture index read')))])
                 (afterLowering, loweredBody) = lowered (withLoanedParameters loaned parameters withCaptures)
-                (afterProjection, projected) = case loweredBody of
+                -- The body closed the scope it opened; the scope left is the
+                -- closure's own, holding its parameters, so it closes here.
+                (afterClosing, closedBody) = case loweredBody of
+                  Just coreBlock ->
+                    let (ready, closed) = closingScope at afterLowering coreBlock
+                     in (ready, Just closed)
+                  Nothing -> (afterLowering, Nothing)
+                (afterProjection, projected) = case closedBody of
                   Just coreBlock@CoreBlock{coreBlockResult = Just answer}
                     | flexible ->
-                        let (ready, carried) = projectRuntimeValue (contextTypes (lowerContext afterLowering)) afterLowering ownResult answer
+                        let (ready, carried) = projectRuntimeValue (contextTypes (lowerContext afterClosing)) afterClosing ownResult answer
                          in (ready, Just (coreBlock{coreBlockResult = Just carried}))
-                  _ -> (afterLowering, loweredBody)
+                  _ -> (afterClosing, closedBody)
                 (afterBody, body) = case projected of
                   Just coreBlock | not (null loaned) -> Just <$> closeLoaned afterProjection at coreBlock
                   _ -> (afterProjection, projected)
                 lowered current = case functionBody function of
                   -- An async lambda's body is the task it answers.
-                  Just _ | functionAsync function -> case lowerTask lower block current "<fn>" result function of
+                  Just _ | functionAsync function -> case lowerTask lower block current "<fn>" result (ownedLocals entered bound) function of
                     (next, Just (core, _)) -> (next, Just (CoreBlock [] (Just core)))
                     (next, Nothing) -> (next, Nothing)
                   Just (Located _ (BlockBody written)) ->
@@ -333,8 +372,8 @@ specializeTarget lower block supplied state at key template held = case callable
           { lowerScopes = [[(coreLocalName local, local) | local <- captures]]
           , lowerCurrentKey = parent
           , lowerContext = context{contextTypes = withShapesFrom (contextTypes context) types, contextModule = owner} }
-        (withOriginal, _) = liftFunction lower block lexical written solved "<fn>" True originalInputs function
-        (after, selected) = liftFunction lower block withOriginal written solved "<fn>" True supplied function
+        (withOriginal, _) = liftFunction lower block lexical written solved "<fn>" True originalInputs Set.empty function
+        (after, selected) = liftFunction lower block withOriginal written solved "<fn>" True supplied Set.empty function
         restored = state{lowerContext = (lowerContext after){contextTypes = contextTypes context, contextModule = contextModule context}}
      in case selected of
           Just (value@CoreExpression{coreExpressionShape = CoreClosure copy _}, _) ->
@@ -385,7 +424,18 @@ lowerValueCall lower block state at callee arguments
               (valueSignature at [] result []) defaulted indexed
         | otherwise -> case collect after [] arguments of
             (final, Nothing) -> refused final
-            (final, Just cores) -> invoke True final target kind cores
+            (final, Just cores)
+              | any stops cores -> invoke True final target kind cores []
+              | otherwise ->
+                  let (captured, prefix, held, owners) = captureOwnedOperands final cores
+                   in if null owners
+                        then invoke True captured target kind held []
+                        else
+                          let (withTarget, targetLocal) = bindLocal captured "" kind
+                              targetDeclaration = CoreStatement (locatedSpan callee) (CoreDeclare targetLocal target)
+                              targetRead = readLocal at targetLocal
+                              (invoked, result) = invoke True withTarget targetRead kind held owners
+                           in wrapCaptured invoked prefix targetDeclaration owners result
  where
   indexed = [(index, Argument, argument) | (index, argument) <- zip [0 ..] arguments]
   -- A value of a function with defaults was formed with the count of supplied
@@ -393,36 +443,43 @@ lowerValueCall lower block state at callee arguments
   defaulted = case typeFactAt (contextTypes (lowerContext state)) (locatedSpan callee) of
     Just (FunctionTypeRequiring _ inputs required _) -> requiredCount required < length inputs
     _ -> False
-  invoke adaptable final target kind cores
+  wrapCaptured final prefix targetDeclaration owners result = case result of
+    Just (answer, kind)
+      | not (null owners) ->
+          let body = CoreBlock (targetDeclaration : prefix) (Just answer)
+           in (final, Just (CoreExpression at kind (CoreBlockValue body), kind))
+    _ -> (final, result)
+  invoke adaptable final target kind cores owners
     | any stops cores = (final, Just (stopped (target : cores), CoreNeverType))
-    | Just selected <- mapRuntimeChoice final at CoreNeverType target (callHeld adaptable cores) =
+    | Just selected <- mapRuntimeChoice final at CoreNeverType target (callHeld adaptable cores owners) =
         fmap (fmap preserveSelected) selected
     | CoreFunctionType inputs result <- kind =
         withCallableArity (methodArgumentBlame final) at final defaulted target inputs result cores
-          (apply adaptable inputs result)
+          (apply adaptable inputs result owners)
     | uncallable kind =
         namedFailure final at (\names -> "cannot call a " <> mconcat (take 1 names)) (target : cores)
     | otherwise = halt at ("a call through a " <> coreTypeName kind <> " value") final
-  callHeld adaptable cores current held = fmap (fmap fst) (invoke adaptable current held (coreExpressionType held) cores)
+  callHeld adaptable cores owners current held =
+    fmap (fmap fst) (invoke adaptable current held (coreExpressionType held) cores owners)
   preserveSelected (value, _) =
     let checked = typeForSpan (contextTypes (lowerContext state)) at
         carried = maybe value (\expected -> preserveRuntimeResult expected value) checked
      in (carried, coreExpressionType carried)
-  apply adaptable inputs result final takesCount target cores =
+  apply adaptable inputs result owners final takesCount target cores =
     let carry current (expected, argument) = projectRuntimeValue (contextTypes (lowerContext current)) current expected argument
         (ready, projected) = mapAccumL carry final (zip inputs cores)
         operands = if takesCount then suppliedArguments at inputs projected else projected
      in if map coreExpressionType operands == inputs
-          then called ready target result operands
+          then called ready target result operands owners
           else if adaptable && all (nativeValueType . coreExpressionType) cores
-            then adapt ready target projected
+            then adapt ready target projected owners
             else halt at "a call through a function value with incompatible argument layouts" ready
-  adapt current target cores =
+  adapt current target cores owners =
     let (bound, retained) = mapAccumL hold current (target : cores)
         declarations = [CoreStatement at (CoreDeclare local value) | (local, value) <- zip retained (target : cores)]
      in case map (readLocal at) retained of
           reading : given -> case specializeCallable lower block (map coreExpressionType given) bound reading of
-            (ready, Just (selected, kind)) -> case invoke False ready selected kind given of
+            (ready, Just (selected, kind)) -> case invoke False ready selected kind given owners of
               (after, Just (called', result)) ->
                 (after, Just (CoreExpression at result (CoreBlockValue (CoreBlock declarations (Just called'))), result))
               (after, Nothing) -> refused after
@@ -434,7 +491,10 @@ lowerValueCall lower block state at callee arguments
     CoreSumType{} -> False
     CoreCallbackType{} -> False
     _ -> nativeValueType kind
-  called final target result cores = (final, Just (CoreExpression at result (CoreCallValue target cores), result))
+  called final target result cores owners =
+    let (ready, answer, kind) = callWithOwnedOperands final at [] owners cores $ \arguments' ->
+          (CoreExpression at result (CoreCallValue target arguments'), result)
+     in (ready, Just (answer, kind))
   stops core = coreExpressionType core == CoreNeverType
   stopped cores = CoreExpression at CoreNeverType (CoreBlockValue (CoreBlock
     [CoreStatement (coreExpressionSpan core) (CoreEvaluate core) | core <- cores] Nothing))

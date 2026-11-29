@@ -16,6 +16,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import Pudu.Compiler.Lower.Arguments (argumentFailure, argumentFailureWith, methodArgumentBlame)
 import Pudu.Compiler.Lower.Control (blockType, expressionIsPrintValued)
+import Pudu.Compiler.Lower.Drop (adoptOwned, callWithOwnedOperands, ownedResultLocal)
 import Pudu.Compiler.Lower.Default (callArityFailure, suppliedArguments, withLoanedCallableArity)
 import Pudu.Compiler.Lower.Dynamic (mapRuntimeChoice, preserveRuntimeResult, projectRuntimeValue, widen)
 import Pudu.Compiler.Lower.Generic (runtimeCallSignature)
@@ -118,12 +119,17 @@ lowerLoanedOperands lower state at callee signature defaulted operands = case ca
     (after, Nothing) -> refused after
     (after, Just (target, _)) -> throughValue (locatedSpan written) specialize after target
   Retained target specialize -> throughValue (coreExpressionSpan target) specialize state target
-  Direct target -> go (direct target) state [] [] operands
+  Direct target -> go (direct target) state [] [] [] operands
   DirectMember target receiver place ->
-    let (ready, local) = bindLocal state "" (coreExpressionType receiver)
+    let (bound, local) = bindLocal state "" (coreExpressionType receiver)
         declaration = CoreStatement (coreExpressionSpan receiver) (CoreDeclare local receiver)
-     in go (direct target) ready [declaration] [(local, place, 0)] operands
-  ForeignCrossing target -> go (\current held -> made current defaulted held (values held) signature (CoreForeignCall target)) state [] [] operands
+        owned = case ownedResultLocal state receiver of
+          Just _ -> True
+          Nothing -> False
+        ready = if owned then adoptOwned (coreExpressionSpan receiver) local bound else bound
+        owners = [(0, local) | owned]
+     in go (direct target) ready [declaration] [(local, place, 0)] owners operands
+  ForeignCrossing target -> go (\current held owners -> made current defaulted held owners (values held) signature (CoreForeignCall target)) state [] [] [] operands
  where
   types = contextTypes . lowerContext
   loaned = signatureLoaned signature
@@ -139,13 +145,13 @@ lowerLoanedOperands lower state at callee signature defaulted operands = case ca
     | otherwise =
         let (bound, local) = bindLocal current "" kind
             declaration = CoreStatement targetAt (CoreDeclare local target)
-            call ready held = indirect specialize ready held (reading targetAt local)
-         in go call bound [declaration] [] operands
+            call ready held owners = indirect specialize ready held owners (reading targetAt local)
+         in go call bound [declaration] [] [] operands
    where
     kind = coreExpressionType target
 
-  go prepareCall current statements held [] = finish prepareCall current statements (reverse held)
-  go prepareCall current statements held ((index, operand, argument) : rest) = case argumentOf current index operand argument of
+  go prepareCall current statements held owners [] = finish prepareCall current statements (reverse held) owners
+  go prepareCall current statements held owners ((index, operand, argument) : rest) = case argumentOf current index operand argument of
     (after, Nothing) -> refused after
     (after, Just (declarations, value, kept))
       | expressionIsPrintValued value -> halt (locatedSpan argument) "a Result[(), Str] call argument" after
@@ -157,9 +163,15 @@ lowerLoanedOperands lower state at callee signature defaulted operands = case ca
               (bound, local) = bindLocal after "" (coreExpressionType passed)
               declared = declarations <> [CoreStatement span' (CoreDeclare local passed)]
               prelude = statements <> declared
+              sourceOwners = case ownedResultLocal after value of
+                Just _ -> owners <> [(index, local)]
+                Nothing -> owners
+              adopted = case ownedResultLocal after value of
+                Just _ -> adoptOwned span' local bound
+                Nothing -> bound
            in if blockType declared Nothing == CoreNeverType
-                then stopped bound prelude
-                else go prepareCall bound prelude ((local, kept, index) : held) rest
+                then stopped adopted prelude
+                else go prepareCall adopted prelude ((local, kept, index) : held) sourceOwners rest
 
   -- A lent receiver fails at the key that chose it, as reading that element
   -- as a value does; a lent argument fails at its root, as a store does.
@@ -180,9 +192,9 @@ lowerLoanedOperands lower state at callee signature defaulted operands = case ca
       Just (after, Just (declarations, found)) ->
         fmap (fmap (\(value, _) -> (declarations, value, Just found))) (reading' after found)
 
-  finish prepareCall current statements held
+  finish prepareCall current statements held owners
     | blockType statements Nothing == CoreNeverType = stopped current statements
-    | otherwise = case prepareCall current (sortOn (\(_, _, index) -> index) held) of
+    | otherwise = case prepareCall current (sortOn (\(_, _, index) -> index) held) owners of
         (ready, Just (call, kind)) ->
           (ready, Just (CoreExpression at kind (CoreBlockValue (CoreBlock statements (Just call))), kind))
         (ready, Nothing) -> refused ready
@@ -190,10 +202,10 @@ lowerLoanedOperands lower state at callee signature defaulted operands = case ca
   stopped current statements =
     (current, Just (CoreExpression at CoreNeverType (CoreBlockValue (CoreBlock statements Nothing)), CoreNeverType))
 
-  direct _ current held
+  direct _ current held _
     | Just failure <- callArityFailure (methodArgumentBlame current) at signature (length held) =
         (current, Just (failure, CoreNeverType))
-  direct target current held =
+  direct target current held owners =
     let context = lowerContext current
         entry = case Map.lookup target (contextInstances context) of
           Just found -> Just (instanceModule found, instanceFunction found)
@@ -202,30 +214,30 @@ lowerLoanedOperands lower state at callee signature defaulted operands = case ca
           declared <- entry
           runtimeCallSignature declared current target signature [coreLocalType local | (local, _, _) <- held]
         (ready, name, exact) = maybe (current, target, signature) id selected
-     in made (queued name ready) defaulted held (values held) exact (CoreCall name)
+     in made (queued name ready) defaulted held owners (values held) exact (CoreCall name)
 
-  indirect specialize current held target
+  indirect specialize current held owners target
     | Just selected <- mapRuntimeChoice current at CoreNeverType target
-        (\ready value -> fmap (fmap fst) (indirect specialize ready held value)) = fmap (fmap preserve) selected
+        (\ready value -> fmap (fmap fst) (indirect specialize ready held owners value)) = fmap (fmap preserve) selected
     | CoreFunctionType inputs _ <- coreExpressionType target
     , all nativeValueType layouts
     , any (not . fits) (zip inputs held) =
         case specialize layouts current target of
-          (ready, Just (value, _)) -> invoke ready held value
+          (ready, Just (value, _)) -> invoke ready held owners value
           (ready, Nothing) -> refused ready
-    | otherwise = invoke current held target
+    | otherwise = invoke current held owners target
    where
     layouts = [coreLocalType local | (local, _, _) <- held]
     fits (expected, (local, _, _)) =
       let (_, value) = projectRuntimeValue (types current) current expected (reading at local)
        in coreExpressionType value == expected
 
-  invoke current held target
+  invoke current held owners target
     | Just selected <- mapRuntimeChoice current at CoreNeverType target
-        (\ready value -> fmap (fmap fst) (invoke ready held value)) = fmap (fmap preserve) selected
+        (\ready value -> fmap (fmap fst) (invoke ready held owners value)) = fmap (fmap preserve) selected
     | CoreFunctionType inputs packed <- coreExpressionType target =
         withLoanedCallableArity (methodArgumentBlame current) at current defaulted loaned
-          target inputs (signatureResult signature) (values held) (selectedCall held inputs packed)
+          target inputs (signatureResult signature) (values held) (selectedCall held owners inputs packed)
     | uncallable (coreExpressionType target) =
         let kind = CoreExpression at CoreTextType (CoreRuntimeKind target)
             prefix = CoreExpression at CoreTextType (CoreTextLiteral "cannot call a ")
@@ -239,13 +251,13 @@ lowerLoanedOperands lower state at callee signature defaulted operands = case ca
     CoreCallbackType{} -> False
     _ -> nativeValueType kind
 
-  selectedCall held inputs packed current takesCount selectedLoans target given
+  selectedCall held owners inputs packed current takesCount selectedLoans target given
     | null selectedLoans =
-        made current takesCount held given (valueSignature at inputs packed []) (CoreCallValue target)
+        made current takesCount held owners given (valueSignature at inputs packed []) (CoreCallValue target)
     | CoreTupleType (result : _) <- packed
     , let exact = valueSignature at inputs result selectedLoans
     , loanedType exact == packed =
-        made current takesCount held given exact (CoreCallValue target)
+        made current takesCount held owners given exact (CoreCallValue target)
     | otherwise =
         let failure = argumentFailure (methodArgumentBlame current) at "E7001"
               "cannot call a function value with these arguments"
@@ -256,7 +268,7 @@ lowerLoanedOperands lower state at callee signature defaulted operands = case ca
      in (carried, coreExpressionType carried)
   values held = [reading at local | (local, _, _) <- held]
 
-  made current takesCount held operands' exact call =
+  made current takesCount held owners operands' exact call =
     let wanted = parameterTypes exact
         readOperand prior ((_, _, index), value) = case lookup index (zip [0 ..] wanted) of
           Just expected -> projectRuntimeValue (types prior) prior expected value
@@ -264,9 +276,11 @@ lowerLoanedOperands lower state at callee signature defaulted operands = case ca
         (ready, given) = mapAccumL readOperand current (zip held operands')
         passed = if takesCount then suppliedArguments at wanted given else given
         payload = loanedType exact
-        (bound, answer) = bindLocal ready "" payload
+        (calledState, callValue, callKind) = callWithOwnedOperands ready at [] owners passed $ \arguments' ->
+          (CoreExpression at payload (call arguments'), payload)
+        (bound, answer) = bindLocal calledState "" payload
         answered = reading at answer
-        called = CoreStatement at (CoreDeclare answer (CoreExpression at payload (call passed)))
+        called = CoreStatement at (CoreDeclare answer callValue)
         finals = [(found, position, coreLocalType local)
           | (_, Just found, index) <- held, Just position <- [elemIndex index (signatureLoaned exact)]
           , local <- take 1 (drop position (loanedLocals exact))]
@@ -287,6 +301,8 @@ lowerLoanedOperands lower state at callee signature defaulted operands = case ca
           _ -> []
      in if map coreExpressionType passed /= wanted
           then halt at "a loaned call with incompatible argument layouts" ready
+          else if callKind == CoreNeverType
+            then (calledState, Just (callValue, CoreNeverType))
           else case sequence stores of
             Nothing -> halt at "a loaned call with incompatible writeback layouts" final
             Just writes ->

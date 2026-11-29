@@ -94,6 +94,7 @@ Pudu is a statically typed native systems language for developers who need predi
 - [[Native Word128 Kernel Contract]] · [[Native Wide Value Contract]] — exact portable carriers.
 - [[Native Word128 Kernel Contract]] — portable raw unsigned arithmetic.
 - [[Native Emission Coverage]] — implemented native surfaces and remaining completion obligations.
+- [[Native Refusal Audit]] — every explicit native refusal branch compared with the coverage ledger.
 
 - [[Exact Native Integer Carriers]] — preserve accepted deferred magnitudes without lossy C narrowing (#498).
 

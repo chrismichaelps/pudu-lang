@@ -56,3 +56,8 @@ owner, label and arity. Generate a capture-free callable that uses
 the same payload construction as a direct call. Rebuild the callable
 from its original sum layout when a stored call supplies other native
 parameter layouts. [[Core Closure Identities]] · [[Compiler Lower Lambda]]
+## Partial variant construction (#1028)
+
+Variant payloads use the same temporary-owner boundary as records. Evaluate all payloads in source order, perform checked projections while their source owners remain live, then build the selected payload and transfer its owners. A later payload failure drops every earlier payload once.
+
+Resolved Grill Log: the native result layout may widen the declared sum, but that layout choice does not advance ownership transfer ahead of construction.
