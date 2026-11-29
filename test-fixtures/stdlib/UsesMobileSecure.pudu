@@ -38,29 +38,29 @@ export fn main() -> Int {
   // Events 72 (KeychainValue), 73 (PowerState), 74 (MediaPicked).
   let kcKind = 72u64 << 32
   if Events.carriesText(kcKind) && Events.carriesDetail(kcKind)
-      && Events.eventWithWords(kcKind | 1u64, "s3cr3t", 1u32, []) == View.KeychainValue(1u32, "s3cr3t", true) {
+    && Events.eventWithWords(kcKind | 1u64, "s3cr3t", 1u32, []) == View.KeychainValue(1u32, "s3cr3t", true) {
     held = held + 1
   }
   if Events.eventWithWords(kcKind | 1u64, "", 0u32, []) == View.KeychainValue(1u32, "", false)
-      && Events.eventWithWords(kcKind | 1u64, "", 9u32, []) == View.Stopped {
+    && Events.eventWithWords(kcKind | 1u64, "", 9u32, []) == View.Stopped {
     held = held + 1
   }
 
   let pwKind = 73u64 << 32
   let flags = 1u32 | 2u32 | (Secure.THERMAL_SERIOUS << 2)
   if Events.carriesDetail(pwKind) && Events.carriesWords(pwKind)
-      && Events.eventWithWords(pwKind | 4u64, "", flags, [84i32]) == View.PowerState(4u32, 84i32, flags) {
+    && Events.eventWithWords(pwKind | 4u64, "", flags, [84i32]) == View.PowerState(4u32, 84i32, flags) {
     held = held + 1
   }
   let info = Secure.decodePower(84i32, flags)
   if info.percent == 84i32 && info.charging && info.lowPower && info.thermal == Secure.THERMAL_SERIOUS
-      && Secure.THERMAL_NOMINAL == 0u32 && Secure.THERMAL_FAIR == 1u32 && Secure.THERMAL_CRITICAL == 3u32 {
+    && Secure.THERMAL_NOMINAL == 0u32 && Secure.THERMAL_FAIR == 1u32 && Secure.THERMAL_CRITICAL == 3u32 {
     held = held + 1
   }
 
   let mpKind = 74u64 << 32
   if Events.carriesText(mpKind) && Events.carriesDetail(mpKind)
-      && Events.eventWithWords(mpKind | 5u64, "asset://1", 1u32, []) == View.MediaPicked(5u32, "asset://1", true) {
+    && Events.eventWithWords(mpKind | 5u64, "asset://1", 1u32, []) == View.MediaPicked(5u32, "asset://1", true) {
     held = held + 1
   }
 
