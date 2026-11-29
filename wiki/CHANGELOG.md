@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-11-29 — Five-minute timeout for cold clang smoke-shim and simctl create calls
+
+- Passed `appBuildTimeout` (300s) to cold `xcrun clang` / `--show-sdk-path`
+  invocations and `simulatorTimeout` (300s) to `simctl create` in
+  `test/ios-simulator.mjs` to eliminate `ETIMEDOUT after 120000 ms` flakes on
+  cold macOS runners. [[iOS Simulator Run]] refs #1073
+
 ## 2026-11-29 — 3-shard parallel iOS Simulator CI with overlapped cold boots and -O1 compiler
 
 - Sharded `.github/workflows/ios-simulator.yml` across 3 parallel runners
