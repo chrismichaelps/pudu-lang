@@ -5,6 +5,16 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-11-29 — Programmatic FOCUS (126) and SCROLL_TO (127) on iOS and Android
+
+- Added `FOCUS` (126) for programmatic keyboard focus/blur (`becomeFirstResponder`/
+  `resignFirstResponder` on iOS; `requestFocus`/`InputMethodManager` on Android)
+  and `SCROLL_TO` (127) for smooth scrolling to a milli-point Y offset on
+  `SCROLL` or 0-based item index on `LIST`.
+- Added `Std.Mobile.Stream.focus`, `Std.Mobile.Stream.scrollTo`, and
+  `test-fixtures/stdlib/UsesMobileFocusScroll.pudu`.
+  [[Std Mobile Stream]] · [[iOS Host Adapter]] · [[UsesMobileFocusScroll Fixture]] refs #1059
+
 ## 2026-11-28 — Cached iOS host object and parallel iOS simulator suite
 
 - `Pudu.Backend.Toolchain.App` now compiles the embedded Objective-C iOS host (`pudu_ios_host.m`) into a content-addressed cached object (`pudu_ios_host.o`) via `Pudu.Backend.Toolchain.Cache`, eliminating redundant UIKit/Foundation header recompilation on every `pudu build --app`.

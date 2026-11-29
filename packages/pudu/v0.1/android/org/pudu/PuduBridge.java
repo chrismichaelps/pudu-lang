@@ -3,6 +3,8 @@ package org.pudu;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.UiModeManager;
+import android.content.Context;
+import android.view.inputmethod.InputMethodManager;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -88,6 +90,32 @@ public final class PuduBridge {
   }
 
   static void tag(View view, int tag) { view.setTag(tag); }
+
+  static void focus(View view, boolean on) {
+    InputMethodManager imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+    if (on) {
+      view.requestFocus();
+      if (imm != null) imm.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT);
+    } else {
+      view.clearFocus();
+      if (imm != null) imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
+    }
+  }
+
+  static void scrollTo(View view, boolean isList, int target, boolean animated) {
+    if (isList && view instanceof GridView) {
+      GridView grid = (GridView) view;
+      int idx = Math.max(0, target);
+      if (animated) grid.smoothScrollToPosition(idx);
+      else grid.setSelection(idx);
+    } else if (view instanceof ScrollView) {
+      ScrollView scroll = (ScrollView) view;
+      float density = view.getResources().getDisplayMetrics().density;
+      int y = Math.round((target / 1000.0f) * density);
+      if (animated) scroll.smoothScrollTo(0, y);
+      else scroll.scrollTo(0, y);
+    }
+  }
 
   static int tagOf(View view) {
     Object tag = view.getTag();

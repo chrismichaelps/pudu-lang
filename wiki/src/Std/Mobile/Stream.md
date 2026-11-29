@@ -67,7 +67,9 @@ Exports:
 - COPY (48): the text. Writer `copy(out, clipped)`.
 - PASTE (49): tag. Writer `paste(out, tag)`.
 - STATUS (50): style code (0 automatic, 1 light text, 2 dark text), then the hidden flag (0 or 1). Writer `status(out, code, hidden)`.
-- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- FOCUS (126): node and focused flag (`1` focus, `0` blur). Writer `focus(out, node, focused)`.
+- SCROLL_TO (127): scroll or list node, target Y offset in milli-points (for `SCROLL`) or 0-based item index (for `LIST`), and animated flag (`0` or `1`). Writer `scrollTo(out, node, target, animated)`.
+- The instruction bound is now 128 (reserving 51–125 for other mobile capabilities).
 
 ## Invariants
 

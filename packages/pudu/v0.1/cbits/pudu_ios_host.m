@@ -294,6 +294,38 @@ static void pudu_do_animate(pudu_reader *reader) {
   pudu_motion_mark(group, pudu_word(reader) != 0);
 }
 
+static void pudu_do_focus(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t on = pudu_word(reader);
+  if (on > 1) pudu_stream_defect("set focus flag to", on);
+  UIView *control = pudu_control_of(node);
+  if (on != 0) [control becomeFirstResponder];
+  else [control resignFirstResponder];
+}
+
+static void pudu_do_scroll_to(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t target = pudu_word(reader);
+  uint32_t animated = pudu_word(reader);
+  if (!pudu_node_scrolls(node)) pudu_stream_defect("scrolled a node that does not scroll:", node);
+  if (animated > 1) pudu_stream_defect("set scroll animated flag to", animated);
+  uint32_t kind = pudu_kinds[node].unsignedIntValue;
+  if (kind == PUDU_UI_LIST) {
+    PuduList *list = (PuduList *)pudu_nodes[node];
+    if (list.total > 0) {
+      uint32_t idx = target >= list.total ? list.total - 1 : target;
+      [list scrollToItemAtIndexPath:[NSIndexPath indexPathForItem:idx inSection:0]
+                   atScrollPosition:UICollectionViewScrollPositionTop
+                           animated:animated != 0];
+    }
+  } else {
+    UIScrollView *scroll = (UIScrollView *)pudu_nodes[node];
+    CGFloat maxY = MAX(0.0, scroll.contentSize.height - scroll.bounds.size.height);
+    CGFloat y = MIN((CGFloat)target / 1000.0, maxY);
+    [scroll setContentOffset:CGPointMake(scroll.contentOffset.x, y) animated:animated != 0];
+  }
+}
+
 /* NAVIGATE: read and checked whole, then shown over the screen in place of a ROOT. */
 static void pudu_do_navigate(pudu_reader *reader) {
   NSDictionary *desired = pudu_navigation_read(reader);
@@ -317,7 +349,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_WAKE] = pudu_do_wake, [PUDU_UI_BOUNDS] = pudu_do_bounds, [PUDU_UI_OPTIONS] = pudu_do_options,
   [PUDU_UI_COUNT] = pudu_do_count, [PUDU_UI_MOMENT] = pudu_do_moment, [PUDU_UI_SOURCE] = pudu_do_source,
   [PUDU_UI_OPEN] = pudu_do_open, [PUDU_UI_SHARE] = pudu_do_share, [PUDU_UI_COPY] = pudu_do_copy, [PUDU_UI_PASTE] = pudu_do_paste,
-  [PUDU_UI_STATUS] = pudu_do_status,
+  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_FOCUS] = pudu_do_focus, [PUDU_UI_SCROLL_TO] = pudu_do_scroll_to,
 };
 
 /* Applies one commit: every instruction in order, in one call. */
