@@ -30,9 +30,13 @@ concurrency:
 jobs:
   native-ffi:
     runs-on: macos-26
-    # The simulator step boots an iPhone and an iPad and runs the full device
-    # matrix; on a contended hosted runner a single first frame can take 14 s.
-    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    # Three parallel shards overlap simulator cold boot with parallel app
+    # builds; 45 minutes leaves wide headroom for cold hosted runners.
+    timeout-minutes: 45
     # The C compiler's wait defaults to 120 s, which a contended hosted runner
     # exceeded while compiling the app for the simulator. The limit bounds a
     # hung compiler, not a correct translation.
@@ -48,6 +52,7 @@ jobs:
           ghc-version: 9.14.1
           cabal-version: 3.16.1.0
       - name: Measure UIKit coverage against the runner's SDK
+        if: matrix.shard == 1
         run: |
           node --test test/uikit-coverage.test.mjs
           node scripts/uikit-coverage.mjs --check
@@ -63,10 +68,10 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: dist-newstyle
-          key: ios-dist-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
+          key: ios-dist-O1-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
-            ios-dist-${{ runner.os }}-${{ github.ref }}-
-            ios-dist-${{ runner.os }}-refs/heads/dev-
+            ios-dist-O1-${{ runner.os }}-${{ github.ref }}-
+            ios-dist-O1-${{ runner.os }}-refs/heads/dev-
       - uses: actions/cache@v4
         with:
           path: ~/.cache/pudu
@@ -75,6 +80,6 @@ jobs:
             ios-pudu-cache-${{ runner.os }}-
       - run: cabal update
       - name: Build Pudu
-        run: cabal build exe:pudu --ghc-options=-Werror
-      - name: Run native foreign calls in an iOS app
-        run: node test/ios-simulator.mjs "$(cabal list-bin exe:pudu --ghc-options=-Werror)" --require-simulator
+        run: cabal build exe:pudu -O1 --ghc-options=-Werror
+      - name: Run native foreign calls in an iOS app (shard ${{ matrix.shard }}/3)
+        run: node test/ios-simulator.mjs "$(cabal list-bin exe:pudu -O1 --ghc-options=-Werror)" --require-simulator --shard=${{ matrix.shard }}/3
