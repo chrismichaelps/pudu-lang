@@ -73,6 +73,15 @@ after an unconditional transfer.
   checked at its use, because a module value that needs drop is refused at its
   declaration (E4004). A member of a type or module qualifier (`Mode.On`) is a
   constructor or declaration, not a field move.
+- Default parameter expressions are walked in `Consume` mode in scope of prior
+  parameters before binding the parameter name, so ownership violations inside
+  defaults are refused and owned locals/temporaries receive `::move` / `::owned`.
+- Qualified calls (`Mod.f(...)`, `Type.method(...)`, `Sum.Variant(...)`) walk
+  their arguments with `consumeOwned`, matching direct calls so earlier owned
+  temporaries are dropped if a later argument exits early.
+- Refutable pattern subjects (`let ... else`, `if let`, `while let`) whose
+  settled type needs drop record `::owned` at the subject span, so both engines
+  drop an unmatched value before running the fallback / `else` / loop exit.
 
 ## Diagnostics
 

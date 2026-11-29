@@ -177,7 +177,7 @@ evaluateStatement (Located _ statement) = case statement of
     value <- evaluate subject
     case matchPattern pattern' value of
       Just bindings -> mapM_ (uncurry bind) bindings >> adoptNames (patternBindings pattern')
-      Nothing -> evaluateBlock fallback >> pure ()
+      Nothing -> releaseTemporary (locatedSpan subject) value >> evaluateBlock fallback >> pure ()
   {-| A destructuring binding has no fallback, because the parser admitted only
       a pattern that tests nothing a binding could not answer. What is left is a
       sequence's length, and a sequence of the wrong length is reported here —
@@ -397,9 +397,11 @@ evaluateHere (Located spanValue expression) = case expression of
       Just bindings -> withFrame bindings $ adoptNames (patternBindings pattern') >> case elseBranch of
         Nothing -> evaluateBlock thenBlock >> pure UnitValue
         Just _ -> evaluateBlock thenBlock
-      Nothing -> case elseBranch of
-        Nothing -> pure UnitValue
-        Just branch -> evaluate branch
+      Nothing -> do
+        releaseTemporary (locatedSpan subject) value
+        case elseBranch of
+          Nothing -> pure UnitValue
+          Just branch -> evaluate branch
   MatchExpression scrutinee arms -> do
     subject <- evaluate scrutinee
     evaluateArms spanValue subject arms

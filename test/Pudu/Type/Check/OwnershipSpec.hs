@@ -175,6 +175,20 @@ testContracts = do
     , "impl Drop for Res {", "  fn drop(self: &Self) -> () { }", "}" ]
     "fn drop" "E4008" "Drop declares exactly fn drop(self: &mut Self) -> ()"
     "write the member as fn drop(self: &mut Self) -> () { ... }"
+  defaultMove <- contract
+    [ "module M"
+    , "type Res = { name: Str }"
+    , "impl Drop for Res { fn drop(self: &mut Self) -> () { } }"
+    , "fn take(r: Res) -> Int { 0 }"
+    , "fn withDefault(x: Int = {"
+    , "  let r = Res{name: \"a\"}"
+    , "  let _ = take(r)"
+    , "  let _ = r.name"
+    , "  0"
+    , "}) -> Int { x }"
+    ]
+    "r.name" "E4001" "use of moved value r"
+    "a value that needs drop has one owner; borrow it with & to use it without moving it"
   pure $ conjoin
     [ counterexample "a use after a move points at the use" afterMove
     , counterexample "a maybe-moved use names the uncertainty" maybeMoved
@@ -192,6 +206,7 @@ testContracts = do
     , counterexample "a pattern over a borrow names the binding" borrowedMatch
     , counterexample "a wrong Drop member names the member" wrongMember
     , counterexample "a wrong self names the member" wrongSelf
+    , counterexample "a use after move inside a default parameter is refused" defaultMove
     ]
 
 contractMain :: [Text] -> Text -> Text -> Text -> Text -> IO Property

@@ -67,10 +67,14 @@ checkBody :: Function -> Walk ()
 checkBody function = case functionBody function of
   Nothing -> pure ()
   Just (Located _ body) -> withFreshFlow $ withScope $ do
-    mapM_ (bindBinder . parameterName . locatedValue) (functionParameters function)
+    mapM_ checkParameter (functionParameters function)
     case body of
       BlockBody located -> block Consume located
       ExpressionBody located -> expression Consume located
+ where
+  checkParameter (Located _ parameter) = do
+    mapM_ (expression Consume) (parameterDefault parameter)
+    bindBinder (parameterName parameter)
 
 needs :: Span -> Walk Bool
 needs at = do
@@ -97,7 +101,7 @@ statement (Located _ value) = case value of
   BreakStatement label operand -> mapM_ (expression Consume) operand >> breakTo (fmap locatedValue label)
   ContinueStatement label -> continueTo (fmap locatedValue label)
   LetElseStatement pattern subject fallback -> do
-    subjectType <- consumeSubject subject
+    subjectType <- consumeRefutableSubject subject
     patternOver subjectType pattern
     branches [block Read fallback, pure ()]
     mapM_ bindBinder (patternBindings pattern)
@@ -133,6 +137,13 @@ consumeSubject :: Located Expression -> Walk (Maybe Type)
 consumeSubject subject = do
   expression Consume subject
   typeAt (locatedSpan subject)
+
+consumeRefutableSubject :: Located Expression -> Walk (Maybe Type)
+consumeRefutableSubject subject = do
+  subjectType <- consumeSubject subject
+  owning <- needs (locatedSpan subject)
+  when owning (ownTemporary (locatedSpan subject))
+  pure subjectType
 
 expression :: Mode -> Located Expression -> Walk ()
 expression mode located@(Located at value) = do
@@ -183,7 +194,7 @@ expression mode located@(Located at value) = do
       expression Read condition
       branches [block mode consequent, mapM_ (expression mode) alternative]
     IfLetExpression pattern subject consequent alternative -> do
-      subjectType <- consumeSubject subject
+      subjectType <- consumeRefutableSubject subject
       patternOver subjectType pattern
       branches
         [ withScope (mapM_ bindBinder (patternBindings pattern) >> block mode consequent)
@@ -196,7 +207,7 @@ expression mode located@(Located at value) = do
       loopWith (fmap locatedValue label) Conditional (expression Read condition >> block Read body)
     WhileLetExpression label pattern subject body ->
       loopWith (fmap locatedValue label) Conditional $ do
-        subjectType <- consumeSubject subject
+        subjectType <- consumeRefutableSubject subject
         patternOver subjectType pattern
         withScope (mapM_ bindBinder (patternBindings pattern) >> block Read body)
     LoopExpression label body -> loopWith (fmap locatedValue label) Unconditional (block Read body)
@@ -321,7 +332,7 @@ call callee arguments = case locatedValue callee of
       Just True -> genericReceiver receiver >> consumeOwned receiver >> mapM_ consumeOwned arguments
       Just False -> genericReceiver receiver >> place receiver >> mapM_ consumeOwned arguments
       Nothing
-        | not local -> mapM_ (expression Consume) arguments
+        | not local -> mapM_ consumeOwned arguments
         | otherwise -> do
             builtinOperand receiver
             mapM_ builtinOperand arguments

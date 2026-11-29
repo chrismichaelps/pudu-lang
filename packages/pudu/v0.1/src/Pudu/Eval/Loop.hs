@@ -29,6 +29,7 @@ import Pudu.Eval.Env
   , catchUnwind
   , expectBool
   , lookupName
+  , releaseTemporary
   , unwind
   , Unwind (..)
   , withFrame
@@ -112,7 +113,7 @@ evaluateWhileLet needs spanValue label pattern' subject body = loop (0 :: Int)
       else do
         value <- loopEvaluate needs subject
         case matchPattern pattern' value of
-          Nothing -> pure UnitValue
+          Nothing -> releaseTemporary (locatedSpan subject) value >> pure UnitValue
           Just bindings -> do
             outcome <- withFrame bindings (adoptNames (patternBindings pattern') >> catchUnwind (loopBlock needs body))
             case transferFor label outcome of

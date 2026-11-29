@@ -57,6 +57,9 @@ receiverOwners  :: Value -> Evaluator [Text]
   size needs more steps than any constant could allow.
 - A break or a continue belongs to this loop when it named this loop's label,
   and is passed outward otherwise.
+- When `while let` evaluates a subject that does not match its pattern,
+  `releaseTemporary` drops the unmatched value if ownership checking marked
+  the subject span as owning.
 
 ### Linkage
 

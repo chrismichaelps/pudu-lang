@@ -21,10 +21,15 @@ those reviews.
 
 ## Reviews
 
-- **Language Architect.** The semantic review of the ownership walk, the
-  interpreter's drop scopes, the native drop table and transfer list, the
-  dynamic dispatch copy and the callback width is pending a re-review after
-  the repairs below.
+- **Language Architect.** The independent semantic review identified three
+  blocking findings: (1) unmatched owned subjects in `if let`, `let ... else`,
+  and `while let` were not dropped on the non-matching branch; (2) default
+  parameter expressions (`parameterDefault`) bypassed ownership checking and
+  `::move`/`::owned` marking; and (3) qualified calls omitted `consumeOwned` on
+  their arguments, leaking earlier owned temporaries on early exit. All three
+  are repaired across `Type/Ownership.hs`, `Eval.hs`, `Eval/Loop.hs`, and
+  `Compiler/Lower/Match.hs` with two-engine drop/leak regression coverage in
+  `DropPrograms.hs` and diagnostic coverage in `OwnershipSpec.hs`.
 - **Forensic Guardian.** The source/wiki-parity review found that the refusal
   scanner matched only literal messages, so the interpolated lowering refusals
   and the frame lowering's own faults were outside the inventory; that the

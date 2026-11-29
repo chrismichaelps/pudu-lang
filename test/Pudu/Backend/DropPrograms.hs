@@ -203,16 +203,66 @@ dropSuccessPrograms =
         , "  let bad: Result[Res, Str] = Err(\"call\")"
         , "  Ok(takeTwo(Res{name: \"call1\"}, bad ?))"
         , "}"
+        , "fn failQualified() -> Result[PairSum, Str] {"
+        , "  let bad: Result[Res, Str] = Err(\"qual\")"
+        , "  Ok(PairSum.Pair(Res{name: \"qual1\"}, bad ?))"
+        , "}"
         , "fn main() -> Int {"
         , "  let _ = failRec()"
         , "  let _ = failTuple()"
         , "  let _ = failSum()"
         , "  let _ = failCall()"
+        , "  let _ = failQualified()"
         , "  let _ = print(\"done\")"
         , "  0"
         , "}"
         ]
-    , lines' ["drop rec1", "drop tup1", "drop sum1", "drop call1", "done"] )
+    , lines' ["drop rec1", "drop tup1", "drop sum1", "drop call1", "drop qual1", "done"] )
+  , ( "unmatched refutable patterns drop owned payloads in if let, let else, and while let"
+    , program
+        [ "fn checkLetElse() -> Int {"
+        , "  let value: Result[Int, Res] = Err(Res{name: \"letelse\"})"
+        , "  let Ok(n) = value else {"
+        , "    let _ = print(\"else\")"
+        , "    return 0"
+        , "  }"
+        , "  n"
+        , "}"
+        , "fn main() -> Int {"
+        , "  let opt: Option[Res] = Some(Res{name: \"iflet\"})"
+        , "  if let None = opt {"
+        , "    let _ = print(\"none\")"
+        , "  } else {"
+        , "    let _ = print(\"not none\")"
+        , "  }"
+        , "  let _ = checkLetElse()"
+        , "  var count = 0"
+        , "  while let Ok(n) = (if count == 0 {"
+        , "    count = 1"
+        , "    Ok(1)"
+        , "  } else {"
+        , "    Err(Res{name: \"whilelet\"})"
+        , "  }) {"
+        , "    let _ = print(display(n))"
+        , "  }"
+        , "  let _ = print(\"done\")"
+        , "  0"
+        , "}"
+        ]
+    , lines' ["drop iflet", "not none", "drop letelse", "else", "1", "drop whilelet", "done"] )
+  , ( "default parameter expressions drop their owned locals and temporaries"
+    , program
+        [ "fn withDefault(x: Int = {"
+        , "  let r = Res{name: \"def\"}"
+        , "  7"
+        , "}) -> Int { x }"
+        , "fn main() -> Int {"
+        , "  let _ = print(display(withDefault()))"
+        , "  let _ = print(\"done\")"
+        , "  0"
+        , "}"
+        ]
+    , lines' ["drop def", "7", "done"] )
   ]
 
 {-| Programs that stop: what each owns is dropped before the stop is reported,
