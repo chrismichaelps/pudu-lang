@@ -72,49 +72,67 @@ export fn runWith[S](
   }
 }
 
-/// Fluent view constructors and modifiers over `Std.Mobile.View`.
+/// Text label view.
 export fn label(text: Str) -> View.View { View.Label(text) }
 
+/// Interactive button view carrying an event tag.
 export fn button(title: Str, tag: UInt32) -> View.View { View.Button(title, tag) }
 
+/// Vertical column container view.
 export fn column(children: Array[View.View]) -> View.View { View.Column(children) }
 
+/// Horizontal row container view.
 export fn row(children: Array[View.View]) -> View.View { View.Row(children) }
 
+/// Single-line text input field view.
 export fn field(placeholder: Str, value: Str, tag: UInt32) -> View.View { View.Field(placeholder, value, tag) }
 
+/// Boolean toggle switch view.
 export fn toggle(title: Str, on: Bool, tag: UInt32) -> View.View { View.Toggle(title, on, tag) }
 
+/// Vertically scrollable container view.
 export fn scroll(inner: View.View) -> View.View { View.Scroll(inner) }
 
+/// Accessible name wrapper adding no layout node.
 export fn named(name: Str, inner: View.View) -> View.View { View.Named(name, inner) }
 
+/// Text style wrapper adding no layout node.
 export fn styled(style: Theme.TextStyle, inner: View.View) -> View.View { View.Styled(style, inner) }
 
+/// Color role wrapper adding no layout node.
 export fn painted(role: Theme.Role, inner: View.View) -> View.View { View.Painted(role, inner) }
 
+/// Surface material wrapper behind `inner`.
 export fn surfaced(material: Theme.Material, inner: View.View) -> View.View { View.Surfaced(material, inner) }
 
+/// Animated transition wrapper around `inner`.
 export fn animated(inner: View.View) -> View.View { View.Animated(inner) }
 
+/// Pull-to-refresh wrapper around a scrollable view.
 export fn refreshing(tag: UInt32, active: Bool, inner: View.View) -> View.View { View.Refreshing(tag, active, inner) }
 
+/// Memoized subtree keyed by `key`.
 export fn memo(key: Str, build: fn() -> View.View) -> View.View { View.Memo(key, build) }
 
+/// Platform system symbol view.
 export fn symbol(name: Str) -> View.View { View.Control(Controls.Symbol(name)) }
 
+/// Bounded numeric slider control view.
 export fn slider(low: Int32, high: Int32, step: Int32, value: Int32, tag: UInt32) -> View.View {
   View.Control(Controls.Slider(Controls.Bounds{low: low, high: high, step: step}, value, tag))
 }
 
+/// Bounded numeric stepper control view.
 export fn stepper(low: Int32, high: Int32, step: Int32, value: Int32, tag: UInt32) -> View.View {
   View.Control(Controls.Stepper(Controls.Bounds{low: low, high: high, step: step}, value, tag))
 }
 
+/// Segmented control view selecting one index from `labels`.
 export fn segments(labels: Array[Str], selected: UInt32, tag: UInt32) -> View.View {
   View.Control(Controls.Segments(labels, selected, tag))
 }
 
+/// Bundled or remote image control view.
 export fn image(source: Controls.ImageSource, scaling: Controls.Scaling, tag: UInt32) -> View.View {
   View.Control(Controls.Image(source, scaling, tag))
 }
