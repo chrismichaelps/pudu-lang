@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-11-28 — Fast native number parsing and stdlib parsers
+
+- Added `Str.toIntRadix(radix)` (bases 2–36) in both the interpreter and native C11 backend, optimized `pudu_text_int_read` with SWAR 8-digit chunking and division-free `cutoff`/`cutlim` overflow checks, and optimized `pudu_text_float_read` with Clinger's exact binary64 fast path and a stack-buffered `strtod` fallback.
+- Added `Std.Bool.parse`/`parseOr`, `Std.Math.Float.parse`/`parseOr`, `Std.Text.parseInt`/`parseIntRadix`/`parseFloat`/`parseDecimal`/`parseBool` and width-checked `parseInt8`..`parseUInt64`, `Std.Text.Parse.radix`/`float`/`decimal`, and delegated `Std.Text.wholeOf`/`countOf` to `Str.toInt` (fixing `INT64_MIN`).
+  [[Eval Builtin TextNumber]] · [[Native Text Number]] · [[Std Text]] · [[Std Text Parse]] · [[Std Bool]] · [[Std Math Float]]
+
 ## 2026-11-26 — Buffer bounds and counted kernel corpus
 
 - Interpreter buffer bounds no longer overflow near the Int maximum (#1023); the counted-allocation run now loads library-importing programs and covers the flat table and the JSON/XML/CSV and binary codecs (#1022). Undisposed `Sync` cells are released at program exit (#1026); the counted run also counts `realloc`. The Records, tuples, sums and collections row is Implemented after an independent review.

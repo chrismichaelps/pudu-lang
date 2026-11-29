@@ -247,6 +247,7 @@ stringMethods =
   , ("lines", StringLines)
   , ("reverse", StringReverse)
   , ("toInt", StringToInt)
+  , ("toIntRadix", StringToIntRadix)
   , ("toFloat", StringToFloat)
   , ("toDecimal", StringToDecimal)
   ]
