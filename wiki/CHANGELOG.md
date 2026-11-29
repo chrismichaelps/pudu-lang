@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-11-28 — Cached iOS host object and parallel iOS simulator suite
+
+- `Pudu.Backend.Toolchain.App` now compiles the embedded Objective-C iOS host (`pudu_ios_host.m`) into a content-addressed cached object (`pudu_ios_host.o`) via `Pudu.Backend.Toolchain.Cache`, eliminating redundant UIKit/Foundation header recompilation on every `pudu build --app`.
+- `test/ios-simulator.mjs` now builds example and refusal `.app` bundles in parallel, reuses built `.app` bundles across iPhone, iPad, and fallback-iOS simulator runs, and retries `refusedApp` when `simctl launch --console-pty` drops stderr; `.github/workflows/ios-simulator.yml` caches `~/.cache/pudu`.
+
 ## 2026-11-28 — Unmatched refutable patterns, default parameters, and qualified call operands drop owned values
 
 - Unmatched owned subjects in `if let`, `let ... else`, and `while let` now drop

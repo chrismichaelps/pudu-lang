@@ -33,6 +33,7 @@ import Pudu.Backend.Ledger (Finding, appleLedger, ledgerDeployment, renderReleas
 import Pudu.Backend.Target (AppleSdk (..), NativeTarget (..), TargetPlatform (..))
 import Pudu.Backend.Toolchain.Android (androidTools, compileApk)
 import Pudu.Backend.Toolchain.Assets (assetFiles, stageAssets)
+import Pudu.Backend.Toolchain.Cache (nativeKey, restoreNative, storeNative)
 import Pudu.Backend.Toolchain.HostSources (iosHostSources)
 import Pudu.Backend.Toolchain.Library (LibraryProducts (..), LibraryRequest (..), appleTools, compileLibrary, invoke)
 import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), problemText, timeoutSeconds, tryIO)
@@ -109,7 +110,7 @@ buildBundle request sdk = do
   name = Text.unpack (appName request)
   assemble seconds root clang codesign directory = do
     let library = directory </> "libprogram.a"
-        host = directory </> "pudu_ios_host.m"
+        hostObject = directory </> "pudu_ios_host.o"
         bundle = directory </> (name <> ".app")
     built <- compileLibrary LibraryRequest
       { librarySource = appSource request
@@ -122,29 +123,59 @@ buildBundle request sdk = do
       Right products -> assetsOf request >>= either (pure . Left) (\files -> do
         prepared <- tryIO (do
           createDirectory bundle
-          mapM_ (\(file, source) -> ByteString.writeFile (directory </> file) (ByteString.pack source)) iosHostSources
           ByteString.writeFile (bundle </> "Info.plist") (Encoding.encodeUtf8 (infoPlist (appName request) (appIdentifier request)))
           mapM_ (\assets -> stageAssets assets files (bundle </> "assets")) (appAssets request))
         case prepared of
           Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
           Right () -> do
-            linked <- invoke clang
-              (["-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-fobjc-arc", "-O2", "-I", directory, host, library]
-                <> map Text.unpack (libraryLinks products)
-                <> concat [["-framework", framework] | framework <- hostFrameworks]
-                <> ["-o", bundle </> name])
-              seconds
-            signed <- either (pure . Left) (\warnings -> fmap (const warnings) <$> invoke codesign ["--force", "--sign", "-", bundle] seconds) linked
-            case signed of
+            hostBuilt <- compileIosHostObject clang root sdk directory hostObject seconds
+            case hostBuilt of
               Left failure -> pure (Left failure)
-              Right warnings -> do
-                published <- tryIO (publish bundle output)
-                pure $ case published of
-                  Left problem
-                    | isAlreadyExistsError problem -> Left (ToolchainPublishFailed ("application output already exists: " <> Text.pack output))
-                    | otherwise -> Left (ToolchainPublishFailed (problemText problem))
-                  Right () ->
-                    Right (Text.strip (Text.unlines (filter (not . Text.null) [libraryWarnings products, warnings])), libraryFindings products))
+              Right hostWarnings -> do
+                linked <- invoke clang
+                  (["-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-fobjc-arc", "-O2", hostObject, library]
+                    <> map Text.unpack (libraryLinks products)
+                    <> concat [["-framework", framework] | framework <- hostFrameworks]
+                    <> ["-o", bundle </> name])
+                  seconds
+                signed <- either (pure . Left) (\warnings -> fmap (const warnings) <$> invoke codesign ["--force", "--sign", "-", bundle] seconds) linked
+                case signed of
+                  Left failure -> pure (Left failure)
+                  Right warnings -> do
+                    published <- tryIO (publish bundle output)
+                    pure $ case published of
+                      Left problem
+                        | isAlreadyExistsError problem -> Left (ToolchainPublishFailed ("application output already exists: " <> Text.pack output))
+                        | otherwise -> Left (ToolchainPublishFailed (problemText problem))
+                      Right () ->
+                        Right (Text.strip (Text.unlines (filter (not . Text.null) [libraryWarnings products, hostWarnings, warnings])), libraryFindings products))
+
+{-| Compiles the embedded Objective-C iOS host once per compiler/SDK/target
+    combination and reuses the cached `.o` across every subsequent app build. -}
+compileIosHostObject :: FilePath -> FilePath -> AppleSdk -> FilePath -> FilePath -> Int -> IO (Either ToolchainFailure Text)
+compileIosHostObject clang root sdk directory hostObject seconds = do
+  let compileArgs = ["-c", "-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-fobjc-arc", "-O2"]
+      hostSource = Text.intercalate "\0" [Text.pack file <> "\n" <> Text.pack src | (file, src) <- iosHostSources]
+  key <- nativeKey clang ("ios-host-obj" : compileArgs) hostSource
+  cached <- maybe (pure Nothing) (`restoreNative` hostObject) key
+  case cached of
+    Just warnings -> pure (Right warnings)
+    Nothing -> do
+      let hostDir = directory </> "ios-host-src"
+          hostFile = hostDir </> "pudu_ios_host.m"
+      staged <- tryIO $ do
+        createDirectory hostDir
+        mapM_ (\(file, src) -> ByteString.writeFile (hostDir </> file) (ByteString.pack src)) iosHostSources
+        ByteString.writeFile (hostDir </> "pudu_program.h") "int pudu_program_run(int argc, char **argv);\n"
+      case staged of
+        Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
+        Right () -> do
+          compiled <- invoke clang (compileArgs <> ["-I", hostDir, hostFile, "-o", hostObject]) seconds
+          case compiled of
+            Left failure -> pure (Left failure)
+            Right warnings -> do
+              maybe (pure ()) (\k -> storeNative k hostObject warnings) key
+              pure (Right warnings)
 
 {-| The program's assets, checked; none when it has no asset directory. -}
 assetsOf :: AppRequest -> IO (Either ToolchainFailure [FilePath])
