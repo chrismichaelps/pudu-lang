@@ -67,7 +67,9 @@ Exports:
 - COPY (48): the text. Writer `copy(out, clipped)`.
 - PASTE (49): tag. Writer `paste(out, tag)`.
 - STATUS (50): style code (0 automatic, 1 light text, 2 dark text), then the hidden flag (0 or 1). Writer `status(out, code, hidden)`.
-- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- TRANSFORM (121): node, then five signed milli-unit words (`translateX`, `translateY`, `scaleX`, `scaleY`, `rotationDeg`). Writer `transform(out, node, txMilli, tyMilli, sxMilli, syMilli, rotDegMilli)`.
+- OPACITY (122): node, then opacity in permille (`0..1000`). Writer `opacity(out, node, permille)`.
+- The instruction bound is now 123 (reserving 51–120 for other mobile capabilities).
 
 ## Invariants
 

@@ -5,6 +5,18 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-11-29 — GPU-composited OPACITY and TRANSFORM instructions + Std.Mobile.Spring physics
+
+- Added zero-layout GPU layer mutation instructions `TRANSFORM` (121: signed
+  milli-unit `translateX`, `translateY`, `scaleX`, `scaleY`, `rotationDeg`) and
+  `OPACITY` (122: `0..1000` permille) on iOS (`UIView.transform` /
+  `UIView.alpha`) and Android (`PuduBridge.transform` / `View.setAlpha`).
+- Added pure Pudu `Std.Mobile.Spring` damped harmonic spring physics solver
+  (120 Hz sub-stepped semi-implicit Euler, interruptible `retarget`, `snappy`/
+  `bouncy`/`gentle`/`stiff` presets, and `milli`/`permille` fixed-point helpers)
+  plus `Std.Mobile.Stream.transform` and `Std.Mobile.Stream.opacity`.
+  [[Std Mobile Spring]] · [[Std Mobile Stream]] · [[iOS Host Adapter]] refs #1051
+
 ## 2026-11-28 — Cached iOS host object and parallel iOS simulator suite
 
 - `Pudu.Backend.Toolchain.App` now compiles the embedded Objective-C iOS host (`pudu_ios_host.m`) into a content-addressed cached object (`pudu_ios_host.o`) via `Pudu.Backend.Toolchain.Cache`, eliminating redundant UIKit/Foundation header recompilation on every `pudu build --app`.
