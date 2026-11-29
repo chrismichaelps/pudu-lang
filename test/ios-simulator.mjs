@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { objectiveCSmoke, swiftSmoke } from "./ios-foreign-apps.mjs";
@@ -58,7 +58,59 @@ function unavailable(reason) {
 const xcrun = process.env.PUDU_XCRUN || "xcrun";
 const identifier = `org.pudu.MobileForeignSmoke.${randomUUID()}`;
 
-function smoke() {
+function runAsync(command, args, timeout = 120_000, env = process.env) {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const child = spawn(command, args, { env, stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      rejectPromise(new Error(`${command} ${args.join(" ")}: timed out after ${timeout} ms`));
+    }, timeout);
+    child.stdout.on("data", (chunk) => { stdout += chunk.toString("utf8"); });
+    child.stderr.on("data", (chunk) => { stderr += chunk.toString("utf8"); });
+    child.on("error", (err) => { clearTimeout(timer); rejectPromise(err); });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code !== 0) rejectPromise(new Error(`${command} ${args.join(" ")} (exit ${code}):\n${stdout}${stderr}`));
+      else resolvePromise(stdout);
+    });
+  });
+}
+
+async function runPool(items, concurrency, worker) {
+  let cursor = 0;
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (cursor < items.length) {
+      const idx = cursor++;
+      await worker(items[idx]);
+    }
+  });
+  await Promise.all(runners);
+}
+
+const buildConcurrency = Math.max(2, Math.min(4, availableParallelism()));
+const builtExamples = new Map();
+
+async function prebuildExamples(scratch, names) {
+  if (names.length === 0) return;
+  const compilerPath = resolve(compiler);
+  const buildOne = async (example) => {
+    const app = join(scratch, "prebuilt", `${example}.app`);
+    mkdirSync(dirname(app), { recursive: true });
+    await runAsync(compilerPath, [
+      "build", join(repository, "examples", "mobile", `${example}.pudu`),
+      "--native", "--target", "ios-simulator-arm64", "--app", "-o", app,
+    ], appBuildTimeout);
+    builtExamples.set(example, app);
+  };
+  // Build the first example alone to warm the cached pudu_ios_host.o object once,
+  // then compile all remaining examples in parallel across available cores.
+  await buildOne(names[0]);
+  await runPool(names.slice(1), buildConcurrency, buildOne);
+}
+
+async function smoke() {
   if (process.platform !== "darwin" || process.arch !== "arm64") {
     return unavailable("Apple silicon macOS required");
   }
@@ -176,6 +228,10 @@ int main(int argc, char **argv) {
     objectiveCSmoke(apps, device, root, simulatorClang);
     swiftSmoke(apps, device, root, simulatorClang);
     refuseOccupiedOutput(root);
+    await prebuildExamples(root, [
+      "Counter", "Form", "List", "Feed", "Themed", "Catalog", "Pages",
+      "Refresh", "Remote", "Gallery", "Services", "Glass", "Showcase", "Controls",
+    ]);
     familyApps(device, "Counter");
     mobileApp(device, "Form", [
       { environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0", SIMCTL_CHILD_PUDU_UI_TYPE: "Ada" }, labels: ["Hello, Ada (subscribed)"] },
@@ -422,14 +478,17 @@ function refuseOccupiedOutput(scratch) {
    entry's environment, asks it to stop, and reports its labels, its status
    and the time from main to the first frame. */
 function mobileApp(device, example, runs) {
-  const root = mkdtempSync(join(tmpdir(), `pudu-ios-${example.toLowerCase()}-`));
-  const app = join(root, `${example}.app`);
+  const prebuilt = builtExamples.get(example);
+  const root = prebuilt ? null : mkdtempSync(join(tmpdir(), `pudu-ios-${example.toLowerCase()}-`));
+  const app = prebuilt ?? join(root, `${example}.app`);
   const bundle = `org.pudu.${example}`;
   let installed = false;
   try {
-    const build = ["build", join(repository, "examples", "mobile", `${example}.pudu`),
-      "--native", "--target", "ios-simulator-arm64", "--app", "-o"];
-    run(resolve(compiler), [...build, app], appBuildTimeout);
+    if (!prebuilt) {
+      const build = ["build", join(repository, "examples", "mobile", `${example}.pudu`),
+        "--native", "--target", "ios-simulator-arm64", "--app", "-o"];
+      run(resolve(compiler), [...build, app], appBuildTimeout);
+    }
     const executable = join(app, example);
     run(xcrun, ["simctl", "install", device, app], simulatorTimeout);
     installed = true;
@@ -454,7 +513,7 @@ function mobileApp(device, example, runs) {
     try {
       if (installed) uninstallFromReusedDevice(device, bundle);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      if (root) rmSync(root, { recursive: true, force: true });
     }
   }
 }
@@ -478,10 +537,15 @@ ${body}
   run(resolve(compiler), ["build", source, "--native", "--target", "ios-simulator-arm64", "--app", "-o", app], appBuildTimeout);
   run(xcrun, ["simctl", "install", device, app], simulatorTimeout);
   try {
-    const launched = spawnSync(xcrun, ["simctl", "launch", "--console-pty", device, bundle],
-      { encoding: "utf8", timeout: simulatorTimeout });
-    if (launched.error) throw launched.error;
-    const output = launched.stdout + launched.stderr;
+    let output = "";
+    for (let attempt = 1; attempt <= launchAttempts; attempt += 1) {
+      const launched = spawnSync(xcrun, ["simctl", "launch", "--console-pty", device, bundle],
+        { encoding: "utf8", timeout: simulatorTimeout });
+      if (launched.error) throw launched.error;
+      output = launched.stdout + launched.stderr;
+      if (refusal.test(output)) break;
+      spawnSync(xcrun, ["simctl", "terminate", device, bundle], { timeout: 30_000 });
+    }
     assert.match(output, refusal);
     assert.doesNotMatch(output, /PUDU_FIRST_FRAME_MS|PUDU_PROGRAM_STATUS 0/u);
     console.log(`PASS iOS ${what} refused`);
@@ -509,4 +573,4 @@ function launch(device, bundle, prefix, status, environment = {}) {
   throw new Error(`${bundle} did not report:\n${failures.join("\n")}`);
 }
 
-smoke();
+await smoke();

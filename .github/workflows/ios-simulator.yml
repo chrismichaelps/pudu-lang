@@ -67,6 +67,12 @@ jobs:
           restore-keys: |
             ios-dist-${{ runner.os }}-${{ github.ref }}-
             ios-dist-${{ runner.os }}-refs/heads/dev-
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pudu
+          key: ios-pudu-cache-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            ios-pudu-cache-${{ runner.os }}-
       - run: cabal update
       - name: Build Pudu
         run: cabal build exe:pudu --ghc-options=-Werror

@@ -43,10 +43,13 @@ bundleIdentifier :: Text -> Text
 - In a temporary directory beside the output:
   1. The program's static library and header are built with `compileLibrary`, using
      `appExports` as the exported prototypes.
-  2. The embedded iOS host source is written beside them.
-  3. The SDK's own clang compiles and links the host into `<Name>.app/<Name>` with
-     `-fobjc-arc`, the simulator target triple, the system root, the library, the
-     libraries the program declares, and `-framework UIKit -framework Foundation -framework QuartzCore`.
+  2. The embedded iOS host (`pudu_ios_host.m` + headers) is compiled once into an
+     app-independent object file `pudu_ios_host.o` and cached via
+     [[Backend Toolchain Cache]] keyed by compiler version, SDK root, target triple,
+     and embedded host sources.
+  3. The SDK's own clang links the cached `pudu_ios_host.o` and `libprogram.a` into
+     `<Name>.app/<Name>` with `-fobjc-arc`, the simulator target triple, the system
+     root, the libraries the program declares, and `-framework UIKit -framework Foundation -framework CoreGraphics -framework QuartzCore -framework ImageIO`.
   4. `Info.plist` is written from `infoPlist appName appIdentifier`.
   5. The bundle is signed ad hoc with `codesign --force --sign -`.
 - `infoPlist` writes the bundle identifier, the executable name, the application name,
