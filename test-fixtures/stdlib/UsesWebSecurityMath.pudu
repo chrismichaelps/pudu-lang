@@ -1,0 +1,502 @@
+module UsesWebSecurityMath
+
+import Std.Auth.Jwt as Jwt
+import Std.Bytes as B
+import Std.Channel as Ch
+import Std.Concurrent as Conc
+import Std.Concurrent.Coordinate as Coord
+import Std.Crypto as Crypto
+import Std.Http.Sse as Sse
+import Std.Http.WebSocket as Ws
+import Std.Math.Float as F
+import Std.Random as Rnd
+import Std.Trace as Trace
+
+fn signRawJwt(headerJson: Str, payloadJson: Str, secret: &Bytes) -> Str {
+  let h64 = B.encodeBase64Url(&B.fromText(headerJson))
+  let p64 = B.encodeBase64Url(&B.fromText(payloadJson))
+  let sig = Crypto.hmacSha256(secret, &B.fromText(h64 + "." + p64))
+  h64 + "." + p64 + "." + B.encodeBase64Url(&sig)
+}
+
+fn testWebSocket() -> Bool {
+  // RFC 6455 §1.3 official test vector
+  let rfcAccept = match Ws.acceptKey("dGhlIHNhbXBsZSBub25jZQ==") {
+    case Ok(a) => a == "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+    case Err(_) => false
+  }
+  let badKeyLen = match Ws.acceptKey("YWJj") {
+    case Err(Ws.InvalidHandshake(_)) => true
+    case _ => false
+  }
+  // Handshake: valid multi-token Connection header
+  let validHeaders = [
+    ("Upgrade", "websocket"),
+    ("Connection", "keep-alive, Upgrade"),
+    ("Sec-WebSocket-Version", "13"),
+    ("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ=="),
+    ("Origin", "https://app.example.com"),
+  ]
+  let hsOk = match Ws.validateHandshake(&validHeaders, &["https://app.example.com"]) {
+    case Ok(a) => a == "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+    case Err(_) => false
+  }
+  // Fake Connection substring ("notupgrade") rejected
+  let fakeConnHeaders = [
+    ("Upgrade", "websocket"),
+    ("Connection", "notupgrade"),
+    ("Sec-WebSocket-Version", "13"),
+    ("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ=="),
+    ("Origin", "https://app.example.com"),
+  ]
+  let fakeConnBlocked = match Ws.validateHandshake(&fakeConnHeaders, &["https://app.example.com"]) {
+    case Err(Ws.InvalidHandshake(_)) => true
+    case _ => false
+  }
+  // CSWSH defense (CVE-2026-22689): untrusted origin & missing origin rejected
+  let hsBadOrigin = match Ws.validateHandshake(&validHeaders, &["https://other.example.com"]) {
+    case Err(Ws.UntrustedOrigin(_)) => true
+    case _ => false
+  }
+  // Smuggling defenses: Transfer-Encoding, non-zero Content-Length, duplicate Origin
+  let hsSmuggleTe = match Ws.validateHandshake(&validHeaders.push(("Transfer-Encoding", "chunked")), &["https://app.example.com"]) {
+    case Err(Ws.SmugglingRejected(_)) => true
+    case _ => false
+  }
+  let hsSmuggleCl = match Ws.validateHandshake(&validHeaders.push(("Content-Length", "42")), &["https://app.example.com"]) {
+    case Err(Ws.SmugglingRejected(_)) => true
+    case _ => false
+  }
+  let hsDupOrigin = match Ws.validateHandshake(&validHeaders.push(("Origin", "https://evil.example")), &["https://app.example.com"]) {
+    case Err(Ws.SmugglingRejected(_)) => true
+    case _ => false
+  }
+  // Masked client frame + medium 16-bit length (200 bytes) + unmasked refusal + cap
+  let mask = bytesOf([0x37u8, 0xfau8, 0x21u8, 0x3du8])
+  let medPayload = B.fromText("a".repeat(200))
+  let medFrame = Ws.Frame{fin: true, opcode: Ws.Text, masked: true, maskKey: mask, payload: medPayload}
+  let medWire = match Ws.encodeFrame(&medFrame) {
+    case Ok(w) => w
+    case Err(_) => B.empty()
+  }
+  let medDecodedOk = match Ws.decodeFrame(&medWire, true, 1024) {
+    case Ok(pair) => pair[0].payload.length() == 200 && pair[1] == medWire.length()
+    case Err(_) => false
+  }
+  let tooBigBlocked = match Ws.decodeFrame(&medWire, true, 100) {
+    case Err(Ws.FrameTooLarge(200)) => true
+    case _ => false
+  }
+  // Masked server frame rejected when requireMask=false; unmasked client frame rejected when requireMask=true
+  let maskedServerBlocked = match Ws.decodeFrame(&medWire, false, 1024) {
+    case Err(Ws.ProtocolError(_)) => true
+    case _ => false
+  }
+  let unmaskedWire = match Ws.encodeFrame(&Ws.Frame{fin: true, opcode: Ws.Text, masked: false, maskKey: B.empty(), payload: B.fromText("hi")}) {
+    case Ok(w) => w
+    case Err(_) => B.empty()
+  }
+  let unmaskedClientBlocked = match Ws.decodeFrame(&unmaskedWire, true, 1024) {
+    case Err(Ws.ProtocolError(_)) => true
+    case _ => false
+  }
+  // CVE-2026-54490: non-minimal 16-bit length (126 with len=5) & 64-bit MSB=1 & non-minimal 64-bit
+  let nonMin16 = bytesOf([0x81u8, 126u8, 0u8, 5u8, 0x68u8, 0x65u8, 0x6cu8, 0x6cu8, 0x6fu8])
+  let nonMin16Blocked = match Ws.decodeFrame(&nonMin16, false, 1024) {
+    case Err(Ws.ProtocolError(_)) => true
+    case _ => false
+  }
+  let msb64 = bytesOf([0x82u8, 127u8, 0x80u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 1u8, 0u8])
+  let msb64Blocked = match Ws.decodeFrame(&msb64, false, 1024) {
+    case Err(Ws.ProtocolError(_)) => true
+    case _ => false
+  }
+  let nonMin64 = bytesOf([0x82u8, 127u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 200u8])
+  let nonMin64Blocked = match Ws.decodeFrame(&nonMin64, false, 1024) {
+    case Err(Ws.ProtocolError(_)) => true
+    case _ => false
+  }
+  // RSV1 bit set & unknown opcode 0x3 & incomplete frame
+  let rsvBlocked = match Ws.decodeFrame(&bytesOf([0xc1u8, 0u8]), false, 1024) {
+    case Err(Ws.ProtocolError(_)) => true
+    case _ => false
+  }
+  let unknownOpBlocked = match Ws.decodeFrame(&bytesOf([0x83u8, 0u8]), false, 1024) {
+    case Err(Ws.ProtocolError(_)) => true
+    case _ => false
+  }
+  let incompleteBlocked = match Ws.decodeFrame(&bytesOf([0x81u8, 5u8, 0x68u8]), false, 1024) {
+    case Err(Ws.IncompleteFrame) => true
+    case _ => false
+  }
+  // Control frame rules: fragmented Ping & >125-byte Ping
+  let fragPingBlocked = match Ws.encodeFrame(&Ws.Frame{fin: false, opcode: Ws.Ping, masked: false, maskKey: B.empty(), payload: B.empty()}) {
+    case Err(Ws.ProtocolError(_)) => true
+    case _ => false
+  }
+  let bigPingBlocked = match Ws.encodeFrame(&Ws.Frame{fin: true, opcode: Ws.Ping, masked: false, maskKey: B.empty(), payload: B.fromText("x".repeat(126))}) {
+    case Err(Ws.ProtocolError(_)) => true
+    case _ => false
+  }
+  // Close frame rules (Autobahn): 1-byte payload, reserved codes (1005/1006/1015/2999/5000), valid 1000+reason, invalid UTF-8 reason
+  let close1ByteBlocked = match Ws.decodeFrame(&bytesOf([0x88u8, 1u8, 0x03u8]), false, 1024) {
+    case Err(Ws.ProtocolError(_)) => true
+    case _ => false
+  }
+  let reservedCodesOk = !Ws.isValidCloseCode(999)
+    && Ws.isValidCloseCode(1000)
+    && !Ws.isValidCloseCode(1004)
+    && !Ws.isValidCloseCode(1005)
+    && !Ws.isValidCloseCode(1006)
+    && !Ws.isValidCloseCode(1015)
+    && !Ws.isValidCloseCode(2999)
+    && Ws.isValidCloseCode(3000)
+    && !Ws.isValidCloseCode(5000)
+  let badCloseCodeBlocked = match Ws.encodeFrame(&Ws.Frame{fin: true, opcode: Ws.Close, masked: false, maskKey: B.empty(), payload: bytesOf([0x03u8, 0xedu8])}) {
+    case Err(Ws.ProtocolError(_)) => true
+    case _ => false
+  }
+  let validCloseWire = match Ws.encodeFrame(&Ws.Frame{fin: true, opcode: Ws.Close, masked: false, maskKey: B.empty(), payload: bytesOf([0x03u8, 0xe8u8, 0x6fu8, 0x6bu8])}) {
+    case Ok(w) => w
+    case Err(_) => B.empty()
+  }
+  let validCloseOk = match Ws.decodeFrame(&validCloseWire, false, 1024) {
+    case Ok(_) => true
+    case Err(_) => false
+  }
+  let badCloseUtf8 = match Ws.decodeFrame(&bytesOf([0x88u8, 3u8, 0x03u8, 0xe8u8, 0xffu8]), false, 1024) {
+    case Err(Ws.ProtocolError(_)) => true
+    case _ => false
+  }
+  // Autobahn 6.x: multi-byte UTF-8 emoji split across 2 frames + invalid UTF-8 rejected
+  let f1Wire = match Ws.encodeFrame(&Ws.Frame{fin: false, opcode: Ws.Text, masked: false, maskKey: B.empty(), payload: bytesOf([0xf0u8, 0x9fu8])}) {
+    case Ok(w) => w
+    case Err(_) => B.empty()
+  }
+  let f2Wire = match Ws.encodeFrame(&Ws.Frame{fin: true, opcode: Ws.Continuation, masked: false, maskKey: B.empty(), payload: bytesOf([0x9au8, 0x80u8])}) {
+    case Ok(w) => w
+    case Err(_) => B.empty()
+  }
+  let splitUtf8Ok = match Ws.decodeFrame(&f1Wire, false, 1024) {
+    case Ok(d1) => match Ws.decodeFrame(&f2Wire, false, 1024) {
+      case Ok(d2) => match Ws.reassemble(&[d1[0], d2[0]], 1024, 16) {
+        case Ok(msg) => msg[1].length() == 4 && msg[1].toText() == Some("🚀")
+        case Err(_) => false
+      }
+      case Err(_) => false
+    }
+    case Err(_) => false
+  }
+  let badUtf8TextBlocked = match Ws.decodeFrame(&bytesOf([0x81u8, 2u8, 0xc0u8, 0xafu8]), false, 1024) {
+    case Err(Ws.ProtocolError(_)) => true
+    case _ => false
+  }
+  // CVE-2026-48779 micro-fragment OOM cap + maxMessageBytes cap
+  let microFrames = [
+    Ws.Frame{fin: false, opcode: Ws.Binary, masked: false, maskKey: B.empty(), payload: bytesOf([1u8])},
+    Ws.Frame{fin: false, opcode: Ws.Continuation, masked: false, maskKey: B.empty(), payload: bytesOf([2u8])},
+    Ws.Frame{fin: true, opcode: Ws.Continuation, masked: false, maskKey: B.empty(), payload: bytesOf([3u8])},
+  ]
+  let tooManyFragsBlocked = match Ws.reassemble(&microFrames, 1024, 2) {
+    case Err(Ws.TooManyFragments(3)) => true
+    case _ => false
+  }
+  let msgCapBlocked = match Ws.reassemble(&microFrames, 2, 10) {
+    case Err(Ws.FrameTooLarge(3)) => true
+    case _ => false
+  }
+  rfcAccept && badKeyLen && hsOk && fakeConnBlocked && hsBadOrigin
+    && hsSmuggleTe && hsSmuggleCl && hsDupOrigin
+    && medDecodedOk && tooBigBlocked && maskedServerBlocked && unmaskedClientBlocked
+    && nonMin16Blocked && msb64Blocked && nonMin64Blocked
+    && rsvBlocked && unknownOpBlocked && incompleteBlocked
+    && fragPingBlocked && bigPingBlocked
+    && close1ByteBlocked && reservedCodesOk && badCloseCodeBlocked && validCloseOk && badCloseUtf8
+    && splitUtf8Ok && badUtf8TextBlocked
+    && tooManyFragsBlocked && msgCapBlocked
+}
+
+fn testSse() -> Bool {
+  // Multi-line data + BOM + comment + Last-Event-ID persistence + NUL id ignored + strict retry
+  let ev1 = Sse.Event{id: Some("42"), event: Some("msg"), data: "line1\nline2", retry: Some(3000)}
+  let formatted = match Sse.formatEvent(&ev1) {
+    case Ok(s) => s
+    case Err(_) => ""
+  }
+  let comment = match Sse.formatComment("heartbeat") {
+    case Ok(s) => s
+    case Err(_) => ""
+  }
+  // Stream with BOM, event 1, heartbeat, event 2 (inherits id "42", ignores NUL id and "+100" retry), trailing incomplete event
+  let stream = "\u{FEFF}" + formatted + comment
+    + "id: bad\0id\nretry: +100\ndata: second\n\ndata: trailing_unterminated"
+  let streamOk = match Sse.parseStream(stream, &Sse.defaultLimits()) {
+    case Ok(list) => list.length() == 2
+      && list[0].id == Some("42")
+      && list[0].event == Some("msg")
+      && list[0].data == "line1\nline2"
+      && list[0].retry == Some(3000)
+      && list[1].id == Some("42")
+      && list[1].event == None
+      && list[1].data == "second"
+      && list[1].retry == None
+    case Err(_) => false
+  }
+  // CRLF / NUL injection & negative retry refused
+  let crlfIdBlocked = match Sse.formatEvent(&Sse.Event{id: Some("1\nevent: forged"), event: None, data: "x", retry: None}) {
+    case Err(Sse.InvalidField(_)) => true
+    case _ => false
+  }
+  let nulEvBlocked = match Sse.formatEvent(&Sse.Event{id: None, event: Some("a\0b"), data: "x", retry: None}) {
+    case Err(Sse.InvalidField(_)) => true
+    case _ => false
+  }
+  let negRetryBlocked = match Sse.formatEvent(&Sse.Event{id: None, event: None, data: "x", retry: Some(-1)}) {
+    case Err(Sse.InvalidField(_)) => true
+    case _ => false
+  }
+  let badCommentBlocked = match Sse.formatComment("ok\ndata: forged") {
+    case Err(Sse.InvalidField(_)) => true
+    case _ => false
+  }
+  // CVE-2026-109924: LineTooLong, EventTooLarge, TooManyEvents
+  let lineCap = match Sse.parseStream("data: toolongline\n\n", &Sse.Limits{maxLineBytes: 5, maxEventBytes: 100, maxEvents: 10}) {
+    case Err(Sse.LineTooLong(_)) => true
+    case _ => false
+  }
+  let eventCap = match Sse.parseStream("data: 12345\ndata: 67890\n\n", &Sse.Limits{maxLineBytes: 50, maxEventBytes: 15, maxEvents: 10}) {
+    case Err(Sse.EventTooLarge(_)) => true
+    case _ => false
+  }
+  let countCap = match Sse.parseStream("data: a\n\ndata: b\n\n", &Sse.Limits{maxLineBytes: 50, maxEventBytes: 100, maxEvents: 1}) {
+    case Err(Sse.TooManyEvents(2)) => true
+    case _ => false
+  }
+  streamOk && crlfIdBlocked && nulEvBlocked && negRetryBlocked && badCommentBlocked
+    && lineCap && eventCap && countCap
+}
+
+fn testJwt() -> Bool {
+  let secret = B.fromText("super-secret-32-byte-key-for-hs256!")
+  let claims = Jwt.Claims {
+    sub: Some("user-1"),
+    iss: Some("pudu"),
+    aud: Some("api"),
+    exp: Some(2000),
+    nbf: Some(1000),
+    iat: Some(1000),
+    jti: Some("jti-1"),
+  }
+  let emptySecretSign = match Jwt.signHs256(&claims, &B.empty()) {
+    case Err(Jwt.WeakSecret(_)) => true
+    case _ => false
+  }
+  let tok = match Jwt.signHs256(&claims, &secret) {
+    case Ok(t) => t
+    case Err(_) => ""
+  }
+  let opts = Jwt.VerifyOptions {
+    nowSeconds: 1500,
+    leewaySeconds: 0,
+    expectedIssuer: Some("pudu"),
+    expectedAudience: Some("api"),
+    requireExp: true,
+  }
+  let validOk = match Jwt.verifyHs256(tok, &secret, &opts) {
+    case Ok(c) => c.sub == Some("user-1") && c.jti == Some("jti-1") && c.iat == Some(1000)
+    case Err(_) => false
+  }
+  // alg: none & RS256 confusion attacks
+  let forgedNone = signRawJwt("\{\"alg\":\"none\",\"typ\":\"JWT\"\}", "\{\"sub\":\"admin\",\"exp\":2000\}", &secret)
+  let noneBlocked = match Jwt.verifyHs256(forgedNone, &secret, &opts) {
+    case Err(Jwt.InvalidAlgorithm(_)) => true
+    case _ => false
+  }
+  let forgedRs256 = signRawJwt("\{\"alg\":\"RS256\",\"typ\":\"JWT\"\}", "\{\"sub\":\"admin\",\"exp\":2000\}", &secret)
+  let rs256Blocked = match Jwt.verifyHs256(forgedRs256, &secret, &opts) {
+    case Err(Jwt.InvalidAlgorithm(_)) => true
+    case _ => false
+  }
+  // RFC 8725: crit extension & b64:false & wrong claim type (nbf as string)
+  let critTok = signRawJwt("\{\"alg\":\"HS256\",\"crit\":[\"exp\"]\}", "\{\"sub\":\"u\",\"exp\":2000\}", &secret)
+  let critBlocked = match Jwt.verifyHs256(critTok, &secret, &opts) {
+    case Err(Jwt.MalformedToken(_)) => true
+    case _ => false
+  }
+  let b64FalseTok = signRawJwt("\{\"alg\":\"HS256\",\"b64\":false\}", "\{\"sub\":\"u\",\"exp\":2000\}", &secret)
+  let b64FalseBlocked = match Jwt.verifyHs256(b64FalseTok, &secret, &opts) {
+    case Err(Jwt.MalformedToken(_)) => true
+    case _ => false
+  }
+  let badNbfTypeTok = signRawJwt("\{\"alg\":\"HS256\"\}", "\{\"sub\":\"u\",\"exp\":2000,\"nbf\":\"9999999999\"\}", &secret)
+  let badNbfBlocked = match Jwt.verifyHs256(badNbfTypeTok, &secret, &Jwt.defaultVerifyOptions(1500)) {
+    case Err(Jwt.MalformedToken(_)) => true
+    case _ => false
+  }
+  // Duplicate JSON key in payload (RFC 8725 parser differential defense)
+  let dupKeyTok = signRawJwt("\{\"alg\":\"HS256\"\}", "\{\"sub\":\"user\",\"sub\":\"admin\",\"exp\":2000\}", &secret)
+  let dupKeyBlocked = match Jwt.verifyHs256(dupKeyTok, &secret, &Jwt.defaultVerifyOptions(1500)) {
+    case Err(Jwt.MalformedToken(_)) => true
+    case _ => false
+  }
+  // Non-canonical Base64URL: padding '=' refused & whitespace refused
+  let paddedBlocked = match Jwt.verifyHs256(tok + "=", &secret, &opts) {
+    case Err(Jwt.MalformedToken(_)) => true
+    case _ => false
+  }
+  let wsBlocked = match Jwt.verifyHs256(" " + tok, &secret, &opts) {
+    case Err(Jwt.MalformedToken(_)) => true
+    case _ => false
+  }
+  // Wrong secret, expired, not-yet-valid, leeway, issuer mismatch, audience mismatch
+  let wrongSecret = match Jwt.verifyHs256(tok, &B.fromText("wrong-secret"), &opts) {
+    case Err(Jwt.InvalidSignature) => true
+    case _ => false
+  }
+  let expiredBlocked = match Jwt.verifyHs256(tok, &secret, &Jwt.defaultVerifyOptions(2001)) {
+    case Err(Jwt.TokenExpired(2000)) => true
+    case _ => false
+  }
+  let leewayAllowed = match Jwt.verifyHs256(tok, &secret, &Jwt.VerifyOptions{nowSeconds: 2005, leewaySeconds: 10, expectedIssuer: Some("pudu"), expectedAudience: Some("api"), requireExp: true}) {
+    case Ok(_) => true
+    case Err(_) => false
+  }
+  let nbfBlocked = match Jwt.verifyHs256(tok, &secret, &Jwt.defaultVerifyOptions(999)) {
+    case Err(Jwt.TokenNotYetValid(1000)) => true
+    case _ => false
+  }
+  let issBlocked = match Jwt.verifyHs256(tok, &secret, &Jwt.VerifyOptions{nowSeconds: 1500, leewaySeconds: 0, expectedIssuer: Some("other"), expectedAudience: Some("api"), requireExp: true}) {
+    case Err(Jwt.ClaimMismatch(_)) => true
+    case _ => false
+  }
+  let audBlocked = match Jwt.verifyHs256(tok, &secret, &Jwt.VerifyOptions{nowSeconds: 1500, leewaySeconds: 0, expectedIssuer: Some("pudu"), expectedAudience: Some("other"), requireExp: true}) {
+    case Err(Jwt.ClaimMismatch(_)) => true
+    case _ => false
+  }
+  let noExpTok = signRawJwt("\{\"alg\":\"HS256\"\}", "\{\"sub\":\"u\"\}", &secret)
+  let missingExpBlocked = match Jwt.verifyHs256(noExpTok, &secret, &Jwt.defaultVerifyOptions(1500)) {
+    case Err(Jwt.ClaimMismatch(_)) => true
+    case _ => false
+  }
+  emptySecretSign && validOk && noneBlocked && rs256Blocked
+    && critBlocked && b64FalseBlocked && badNbfBlocked && dupKeyBlocked
+    && paddedBlocked && wsBlocked && wrongSecret
+    && expiredBlocked && leewayAllowed && nbfBlocked
+    && issBlocked && audBlocked && missingExpBlocked
+}
+
+fn testTrace() -> Bool {
+  let validTp = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+  let tpRoundtrip = match Trace.parseTraceparent(validTp) {
+    case Ok(ctx) => ctx.sampled && Trace.formatTraceparent(&ctx) == validTp
+    case Err(_) => false
+  }
+  let futureVerOk = match Trace.parseTraceparent("01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00-extra") {
+    case Ok(ctx) => !ctx.sampled && ctx.version == "01"
+    case Err(_) => false
+  }
+  let zeroTid = match Trace.parseTraceparent("00-00000000000000000000000000000000-00f067aa0ba902b7-01") {
+    case Err(Trace.InvalidZeroId(_)) => true
+    case _ => false
+  }
+  let zeroSid = match Trace.parseTraceparent("00-4bf92f3577b34da6a3ce929d0e0e4736-0000000000000000-01") {
+    case Err(Trace.InvalidZeroId(_)) => true
+    case _ => false
+  }
+  let ffRejected = match Trace.parseTraceparent("ff-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01") {
+    case Err(Trace.UnsupportedVersion(_)) => true
+    case _ => false
+  }
+  let upperRejected = match Trace.parseTraceparent("00-4BF92F3577B34DA6A3CE929D0E0E4736-00f067aa0ba902b7-01") {
+    case Err(Trace.Malformed(_)) => true
+    case _ => false
+  }
+  let crlfRejected = match Trace.parseTraceparent(validTp + "\r\n") {
+    case Err(Trace.Malformed(_)) => true
+    case _ => false
+  }
+  let childOk = match Trace.newTrace(true) {
+    case Ok(root) => match Trace.childSpan(&root) {
+      case Ok(child) => child.traceId == root.traceId && child.spanId != root.spanId && child.sampled
+      case Err(_) => false
+    }
+    case Err(_) => false
+  }
+  tpRoundtrip && futureVerOk && zeroTid && zeroSid && ffRejected && upperRejected && crlfRejected && childOk
+}
+
+fn testMathRandomBarrier() -> Bool {
+  let g0 = Rnd.fromSeed(12345u64)
+  let r1 = Rnd.float(&g0)
+  let r2 = Rnd.floatBetween(&r1[0], 10.0, 20.0)
+  let r2Inv = Rnd.floatBetween(&r2[0], 20.0, 10.0)
+  let r3 = Rnd.normal(&r2Inv[0], 0.0, 1.0)
+  let rngOk = r1[1] >= 0.0 && r1[1] < 1.0 && r2[1] >= 10.0 && r2[1] < 20.0 && r2Inv[1] == 20.0 && F.isFinite(r3[1])
+  let mathOk = F.approxEqual(0.1 + 0.2, 0.3, 1.0e-12)
+    && F.sign(-5.0) == -1.0 && F.sign(0.0) == 0.0 && F.sign(5.0) == 1.0
+    && F.approxEqual(F.smoothstep(0.0, 1.0, 0.5), 0.5, 1.0e-12)
+    && F.approxEqual(F.remap(5.0, 0.0, 10.0, 100.0, 200.0), 150.0, 1.0e-12)
+  let logOk = match F.log(10.0, 1000.0) {
+    case Some(v) => F.approxEqual(v, 3.0, 1.0e-12) && F.log(1.0, 10.0) == None && F.log(10.0, 0.0) == None
+    case None => false
+  }
+  // Multi-threaded 3-party cyclic barrier across 2 consecutive rounds
+  let bar = Coord.barrier(3)
+  let results = Ch.channel(8)
+  let b1 = bar
+  let rCh1 = results
+  let t1 = Conc.start(fn() -> () {
+      let w1 = match Coord.waitBarrier(&b1) {
+        case Ok(true) => 1
+        case _ => 0
+      }
+      let w2 = match Coord.waitBarrier(&b1) {
+        case Ok(true) => 10
+        case _ => 0
+      }
+      let _ = Ch.send(&rCh1, w1 + w2)
+    })
+  let b2 = bar
+  let rCh2 = results
+  let t2 = Conc.start(fn() -> () {
+      let w1 = match Coord.waitBarrier(&b2) {
+        case Ok(true) => 1
+        case _ => 0
+      }
+      let w2 = match Coord.waitBarrier(&b2) {
+        case Ok(true) => 10
+        case _ => 0
+      }
+      let _ = Ch.send(&rCh2, w1 + w2)
+    })
+  let m1 = match Coord.waitBarrier(&bar) {
+    case Ok(true) => 1
+    case _ => 0
+  }
+  let m2 = match Coord.waitBarrier(&bar) {
+    case Ok(true) => 10
+    case _ => 0
+  }
+  if let Ok(task1) = t1 { let _ = Conc.join(&task1) }
+  if let Ok(task2) = t2 { let _ = Conc.join(&task2) }
+  let s1 = match Ch.receive(&results) {
+    case Ok(Some(n)) => n
+    case _ => -100
+  }
+  let s2 = match Ch.receive(&results) {
+    case Ok(Some(n)) => n
+    case _ => -100
+  }
+  // Exactly 1 leader in round 1 (+1) and 1 leader in round 2 (+10) => sum == 11
+  let barOk = (m1 + m2 + s1 + s2) == 11 && bar.parties == 3
+  rngOk && mathOk && logOk && barOk
+}
+
+fn main() -> Int {
+  print("ws:" + display(testWebSocket()))
+  print("sse:" + display(testSse()))
+  print("jwt:" + display(testJwt()))
+  print("trace:" + display(testTrace()))
+  print("math_rnd_barrier:" + display(testMathRandomBarrier()))
+  0
+}
