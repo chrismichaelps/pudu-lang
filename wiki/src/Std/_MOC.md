@@ -273,3 +273,8 @@ STARTTLS use [[Std Tls]]. [[Std Compress Gzip]] delegates to [[Eval Compress]] a
 - [[Std Mobile Resource]] — pure table of keyed network requests, retries and the commands for the host.
 - [[Std Mobile Memo]] — keyed constructor of memoized subtrees for the view stream, with a `@static_function` render type.
 - [[Std Mobile Control]] — value controls (slider through color well) as built and changed instruction words, with normalization (#934).
+
+## Typed Web Styling & Client Scripting (#1075)
+
+- [[Std Web Style]] — typed, autocomplete-first CSS stylesheet DSL with cascade layers, logical properties, container queries, `@scope`, and `light-dark()` theming.
+- [[Std Web Script]] — typed, autocomplete-first client-side DOM behavior and script compiler with automatic escaping, `replaceChildren()`, `CustomEvent`, and CSP-nonce script emission.

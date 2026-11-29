@@ -97,6 +97,7 @@ data-files:         lib/Std/*.pudu
                     lib/Std/Db/*.pudu
                     lib/Std/Db/Query/*.pudu
                     lib/Std/Html/*.pudu
+                    lib/Std/Web/*.pudu
                     lib/Std/Http/*.pudu
                     lib/Std/Http/Server/*.pudu
                     lib/Std/Mail/*.pudu

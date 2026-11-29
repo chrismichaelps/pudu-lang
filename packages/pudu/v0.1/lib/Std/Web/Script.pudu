@@ -1,0 +1,286 @@
+module Std.Web.Script
+
+import Std.Html as Html
+
+/// Typed client-side JavaScript expression AST.
+export type Expr
+  = Ident(Str)
+  | LitStr(Str)
+  | LitInt(Int)
+  | LitBool(Bool)
+  | NullLit
+  | ArrayLit(Array[Expr])
+  | Prop(Expr, Str)
+  | Call(Expr, Array[Expr])
+  | Method(Expr, Str, Array[Expr])
+  | BinOp(Str, Expr, Expr)
+  | UnaryNot(Expr)
+  | Ternary(Expr, Expr, Expr)
+  | NewExpr(Str, Array[Expr])
+  | ObjLit(Array[(Str, Expr)])
+
+/// Typed client-side JavaScript statement AST.
+export type Stmt
+  = ConstDecl(Str, Expr)
+  | LetDecl(Str, Expr)
+  | Assign(Expr, Expr)
+  | ExprStmt(Expr)
+  | IfStmt(Expr, Array[Stmt], Array[Stmt])
+  | ReturnStmt(Option[Expr])
+  | ForEachAll(Str, Str, Array[Stmt])
+  | OnEvent(Expr, Str, Str, Array[Stmt])
+  | OnDelegated(Expr, Str, Str, Str, Array[Stmt])
+
+/// Complete typed client script program ready to render or embed in HTML.
+export type Program = { body: Array[Stmt], wrapped: Bool }
+
+/// Escapes a string into a safe JavaScript double-quoted literal that cannot break out of `<script>`.
+fn escapeJs(text: Str) -> Str {
+  text
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+    .replace("\n", "\\n")
+    .replace("\r", "\\r")
+    .replace("\t", "\\t")
+    .replace("</", "<\\/")
+}
+
+/// Identifier reference (`root`, `event`, `document`).
+export fn ident(name: Str) -> Expr { Ident(name) }
+
+/// Safe JavaScript string literal with automatic quote, newline, and `</script>` escaping.
+export fn litStr(value: Str) -> Expr { LitStr(value) }
+
+/// Integer literal.
+export fn litInt(value: Int) -> Expr { LitInt(value) }
+
+/// Boolean literal (`true` or `false`).
+export fn litBool(value: Bool) -> Expr { LitBool(value) }
+
+/// `null` literal.
+export fn nullExpr() -> Expr { NullLit }
+
+/// Array literal (`[a, b]`).
+export fn arrayExpr(items: Array[Expr]) -> Expr { ArrayLit(items) }
+
+/// Property access (`target.name`).
+export fn prop(target: Expr, name: Str) -> Expr { Prop(target, name) }
+
+/// Function invocation (`callee(args...)`).
+export fn call(callee: Expr, args: Array[Expr]) -> Expr { Call(callee, args) }
+
+/// Method invocation (`target.name(args...)`).
+export fn method(target: Expr, name: Str, args: Array[Expr]) -> Expr { Method(target, name, args) }
+
+/// Binary operator expression (`left op right`).
+export fn binOp(op: Str, left: Expr, right: Expr) -> Expr { BinOp(op, left, right) }
+
+/// Logical negation (`!expr`).
+export fn notExpr(inner: Expr) -> Expr { UnaryNot(inner) }
+
+/// Conditional expression (`cond ? whenTrue : whenFalse`).
+export fn ternary(cond: Expr, whenTrue: Expr, whenFalse: Expr) -> Expr { Ternary(cond, whenTrue, whenFalse) }
+
+/// `target.querySelector(selector)`.
+export fn query(target: Expr, selector: Str) -> Expr { Method(target, "querySelector", [LitStr(selector)]) }
+
+/// `target.querySelectorAll(selector)`.
+export fn queryAll(target: Expr, selector: Str) -> Expr { Method(target, "querySelectorAll", [LitStr(selector)]) }
+
+/// `target.closest(selector)`.
+export fn closest(target: Expr, selector: Str) -> Expr { Method(target, "closest", [LitStr(selector)]) }
+
+/// `target.getAttribute(name)`.
+export fn getAttr(target: Expr, name: Str) -> Expr { Method(target, "getAttribute", [LitStr(name)]) }
+
+/// `target.hasAttribute(name)`.
+export fn hasAttr(target: Expr, name: Str) -> Expr { Method(target, "hasAttribute", [LitStr(name)]) }
+
+/// `target.value`.
+export fn getValue(target: Expr) -> Expr { Prop(target, "value") }
+
+/// `document.createElement(tag)`.
+export fn createEl(tag: Str) -> Expr { Method(Ident("document"), "createElement", [LitStr(tag)]) }
+
+/// Modern deep clone (`structuredClone(value)`).
+export fn structuredCloneExpr(value: Expr) -> Expr { Call(Ident("structuredClone"), [value]) }
+
+/// Modern declarative timeout signal (`AbortSignal.timeout(ms)`).
+export fn abortTimeout(ms: Int) -> Expr { Method(Ident("AbortSignal"), "timeout", [LitInt(ms)]) }
+
+/// Modern query-string parser (`new URLSearchParams(source)`).
+export fn urlSearchParams(source: Expr) -> Expr { NewExpr("URLSearchParams", [source]) }
+
+/// Modern `new CustomEvent(type, { detail, bubbles, cancelable, composed })`.
+export fn newCustomEvent(eventType: Str, detail: Expr, bubbles: Bool, composed: Bool) -> Expr {
+  NewExpr("CustomEvent", [
+    LitStr(eventType),
+    ObjLit([
+      ("detail", detail),
+      ("bubbles", LitBool(bubbles)),
+      ("cancelable", LitBool(true)),
+      ("composed", LitBool(composed))
+    ])
+  ])
+}
+
+/// Immutable local binding (`const name = value;`).
+export fn constDecl(name: Str, value: Expr) -> Stmt { ConstDecl(name, value) }
+
+/// Mutable local binding (`let name = value;`).
+export fn letDecl(name: Str, value: Expr) -> Stmt { LetDecl(name, value) }
+
+/// Assignment statement (`target = value;`).
+export fn assign(target: Expr, value: Expr) -> Stmt { Assign(target, value) }
+
+/// Expression statement (`expr;`).
+export fn exprStmt(expr: Expr) -> Stmt { ExprStmt(expr) }
+
+/// Conditional `if (cond) { body }`.
+export fn ifStmt(cond: Expr, body: Array[Stmt]) -> Stmt { IfStmt(cond, body, []) }
+
+/// Conditional `if (cond) { thenBody } else { elseBody }`.
+export fn ifElse(cond: Expr, thenBody: Array[Stmt], elseBody: Array[Stmt]) -> Stmt {
+  IfStmt(cond, thenBody, elseBody)
+}
+
+/// Return statement (`return;` or `return value;`).
+export fn returnStmt(value: Option[Expr]) -> Stmt { ReturnStmt(value) }
+
+/// Iterates over every element matching `selector` in `document`, binding each as `itemName`.
+export fn forEachAll(selector: Str, itemName: Str, body: Array[Stmt]) -> Stmt {
+  ForEachAll(selector, itemName, body)
+}
+
+/// Attaches a typed event listener (`target.addEventListener(eventType, (eventName) => { ... })`).
+export fn on(target: Expr, eventType: Str, eventName: Str, body: Array[Stmt]) -> Stmt {
+  OnEvent(target, eventType, eventName, body)
+}
+
+/// Attaches a delegated event listener matching `selector` via `event.target.closest(selector)`.
+export fn onDelegated(target: Expr, eventType: Str, selector: Str, matchName: Str, body: Array[Stmt]) -> Stmt {
+  OnDelegated(target, eventType, selector, matchName, body)
+}
+
+/// Sets an HTML attribute (`target.setAttribute(name, value)`).
+export fn setAttr(target: Expr, name: Str, value: Expr) -> Stmt {
+  ExprStmt(Method(target, "setAttribute", [LitStr(name), value]))
+}
+
+/// Removes an HTML attribute (`target.removeAttribute(name)`).
+export fn removeAttr(target: Expr, name: Str) -> Stmt {
+  ExprStmt(Method(target, "removeAttribute", [LitStr(name)]))
+}
+
+/// Toggles a `"true"` / `"false"` boolean attribute on `target`.
+export fn toggleBoolAttr(target: Expr, name: Str) -> Stmt {
+  let nextVal = Ternary(
+    BinOp("!==", Method(target, "getAttribute", [LitStr(name)]), LitStr("true")),
+    LitStr("true"),
+    LitStr("false")
+  )
+  setAttr(target, name, nextVal)
+}
+
+/// Sets `target.textContent = value` safely without invoking the HTML parser.
+export fn setText(target: Expr, value: Expr) -> Stmt { Assign(Prop(target, "textContent"), value) }
+
+/// Sets `target.value = value`.
+export fn setValue(target: Expr, value: Expr) -> Stmt { Assign(Prop(target, "value"), value) }
+
+/// Atomically clears or replaces all children using `target.replaceChildren(...)` (Trusted Types safe).
+export fn replaceChildren(target: Expr, nodes: Array[Expr]) -> Stmt {
+  ExprStmt(Method(target, "replaceChildren", nodes))
+}
+
+/// Appends a child node (`target.appendChild(child)`).
+export fn appendChild(target: Expr, childNode: Expr) -> Stmt {
+  ExprStmt(Method(target, "appendChild", [childNode]))
+}
+
+/// Dispatches a `CustomEvent` on `target` with explicit `bubbles` and `composed` flags.
+export fn dispatchCustomEvent(target: Expr, eventType: Str, detail: Expr, bubbles: Bool, composed: Bool) -> Stmt {
+  ExprStmt(Method(target, "dispatchEvent", [newCustomEvent(eventType, detail, bubbles, composed)]))
+}
+
+/// Writes `textExpr` to `navigator.clipboard.writeText(...)` when available.
+export fn copyToClipboard(textExpr: Expr) -> Stmt {
+  let hasClip = BinOp("&&", Prop(Ident("navigator"), "clipboard"), Prop(Prop(Ident("navigator"), "clipboard"), "writeText"))
+  IfStmt(hasClip, [ExprStmt(Method(Prop(Ident("navigator"), "clipboard"), "writeText", [textExpr]))], [])
+}
+
+/// Calls `event.preventDefault()`.
+export fn preventDefault(eventName: Str) -> Stmt {
+  ExprStmt(Method(Ident(eventName), "preventDefault", []))
+}
+
+/// Constructs a script program without an outer IIFE wrapper.
+export fn program(body: Array[Stmt]) -> Program { Program{body: body, wrapped: false} }
+
+/// Constructs a script program isolated inside an IIFE (`(() => { ... })();`).
+export fn iife(body: Array[Stmt]) -> Program { Program{body: body, wrapped: true} }
+
+fn renderExpr(expr: &Expr) -> Str {
+  match *expr {
+    case Ident(name) => name
+    case LitStr(text) => "\"" + escapeJs(text) + "\""
+    case LitInt(n) => "{n}"
+    case LitBool(b) => if b { "true" } else { "false" }
+    case NullLit => "null"
+    case ArrayLit(items) => "[" + items.map(|e: Expr| renderExpr(&e)).join(",") + "]"
+    case Prop(t, name) => renderExpr(&t) + "." + name
+    case Call(callee, args) => renderExpr(&callee) + "(" + args.map(|a: Expr| renderExpr(&a)).join(",") + ")"
+    case Method(t, name, args) => renderExpr(&t) + "." + name + "(" + args.map(|a: Expr| renderExpr(&a)).join(",") + ")"
+    case BinOp(op, l, r) => "(" + renderExpr(&l) + " " + op + " " + renderExpr(&r) + ")"
+    case UnaryNot(inner) => "!(" + renderExpr(&inner) + ")"
+    case Ternary(c, t, f) => "(" + renderExpr(&c) + " ? " + renderExpr(&t) + " : " + renderExpr(&f) + ")"
+    case NewExpr(cls, args) => "new " + cls + "(" + args.map(|a: Expr| renderExpr(&a)).join(",") + ")"
+    case ObjLit(fields) => "\{" + fields.map(|kv: (Str, Expr)| kv[0] + ":" + renderExpr(&kv[1])).join(",") + "\}"
+  }
+}
+
+fn renderStmts(stmts: &Array[Stmt]) -> Str {
+  stmts.map(|s: Stmt| renderStmt(&s)).join("")
+}
+
+fn renderStmt(stmt: &Stmt) -> Str {
+  match *stmt {
+    case ConstDecl(name, val) => "const " + name + "=" + renderExpr(&val) + ";"
+    case LetDecl(name, val) => "let " + name + "=" + renderExpr(&val) + ";"
+    case Assign(t, val) => renderExpr(&t) + "=" + renderExpr(&val) + ";"
+    case ExprStmt(e) => renderExpr(&e) + ";"
+    case IfStmt(cond, thenB, elseB) => {
+      let head = "if(" + renderExpr(&cond) + ")\{" + renderStmts(&thenB) + "\}"
+      if elseB.isEmpty() { head } else { head + "else\{" + renderStmts(&elseB) + "\}" }
+    }
+    case ReturnStmt(opt) => match opt {
+      case Some(v) => "return " + renderExpr(&v) + ";"
+      case None => "return;"
+    }
+    case ForEachAll(sel, item, body) =>
+      "document.querySelectorAll(\"" + escapeJs(sel) + "\").forEach((" + item + ")=>\{" + renderStmts(&body) + "\});"
+    case OnEvent(t, evType, evName, body) =>
+      renderExpr(&t) + ".addEventListener(\"" + escapeJs(evType) + "\",(" + evName + ")=>\{" + renderStmts(&body) + "\});"
+    case OnDelegated(t, evType, sel, matchName, body) =>
+      renderExpr(&t) + ".addEventListener(\"" + escapeJs(evType) + "\",(ev)=>\{"
+        + "const " + matchName + "=ev.target&&ev.target.closest?ev.target.closest(\"" + escapeJs(sel) + "\"):null;"
+        + "if(!" + matchName + ")return;" + renderStmts(&body) + "\});"
+  }
+}
+
+/// Renders a typed `Program` into compact, syntactically valid ES2023+ JavaScript.
+export fn render(prog: &Program) -> Str {
+  let inner = renderStmts(&prog.body)
+  if prog.wrapped { "(()=>\{" + inner + "\})();" } else { inner }
+}
+
+/// Emits a CSP-nonce-protected `<script>` HTML element containing the rendered program.
+export fn scriptElement(prog: &Program, nonce: Str) -> Html.Html {
+  let attrs = if nonce.isEmpty() { [] } else { [("nonce", nonce)] }
+  Html.element("script", &attrs, &[Html.trusted(render(prog))])
+}
+
+/// Emits an external ES module `<script type="module" src="...">` element for larger client runtimes.
+export fn externalModule(src: Str) -> Html.Html {
+  Html.element("script", &[("type", "module"), ("src", src)], &[])
+}

@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-11-29 — Typed Std.Web.Style and Std.Web.Script modules (#1075)
+
+- Added `Std.Web.Style` (`packages/pudu/v0.1/lib/Std/Web/Style.pudu`) providing a strongly typed, LSP-autocompletable stylesheet DSL covering cascade layers (`@layer`), logical properties, flexbox/grid/subgrid, container queries (`@container`), `@scope`, `color-scheme`, `light-dark()`, `oklch()`, and safe `<style>` emission.
+- Added `Std.Web.Script` (`packages/pudu/v0.1/lib/Std/Web/Script.pudu`) providing a strongly typed, LSP-autocompletable client behavior and DOM script compiler with automatic JS/HTML breakout escaping, `replaceChildren()`, `new CustomEvent()`, `AbortSignal.timeout()`, `structuredClone()`, `URLSearchParams`, CSP-nonce `<script>` emission, and `<script type="module">` external module links.
+- Added `test-fixtures/stdlib/UsesWebStyleScript.pudu` covering every public export. [[Std Web Style]] · [[Std Web Script]] refs #1075
+
 ## 2026-11-29 — 3-shard parallel iOS Simulator CI with overlapped cold boots and -O1 compiler
 
 - Sharded `.github/workflows/ios-simulator.yml` across 3 parallel runners

@@ -1,0 +1,157 @@
+module UsesWebStyleScript
+
+import Std.Html as Html
+import Std.Web.Script as Js
+import Std.Web.Style as S
+
+fn check(ok: Bool, msg: Str) -> () {
+  if !ok {
+    let _ = print("FAIL: " + msg)
+    let _ = 1 / 0
+  }
+}
+
+fn main() -> Int {
+  // 1. Exercise every Std.Web.Style constructor & modern CSS feature
+  let balanced = S.flexWrapBalance()
+  let subgridRows = S.gridTemplateRowsSubgrid("auto 1fr")
+  let sheet = S.sheet([
+    S.layerOrder(["reset", "base", "theme", "components"]),
+    S.inLayer("theme", [
+      S.rule(S.root(), [
+        S.colorScheme(S.LightDark),
+        S.token("surface", S.lightDark(S.hex("#ffffff"), S.hex("#0d1117"))),
+        S.token("accent", S.oklch(0.55, 0.22, 260.0)),
+        S.accentColor(S.tokenRef("accent")),
+        S.decl("color-interpolation", "oklch")
+      ])
+    ]),
+    S.inLayer("components", [
+      S.rule(S.attrIs("data-slot", "card"), [
+        S.displayMode(S.Grid),
+        S.flexDirection(S.Column),
+        S.flexWrap(S.Wrap),
+        balanced[0],
+        balanced[1],
+        S.flex(1, 1, S.px(240)),
+        S.gridTemplateColumns("repeat(auto-fit, " + S.minmaxLen(S.px(200), S.fr(1.0)).raw + ")"),
+        S.gridTemplateRows("auto 1fr"),
+        subgridRows[0],
+        subgridRows[1],
+        S.gap(S.rem(1.0)),
+        S.alignItems(S.SafeCenter),
+        S.justifyContent(S.SpaceBetween),
+        S.placeItems(S.AlignCenter),
+        S.placeContent(S.JustifyCenter),
+        S.inlineSize(S.fitContent()),
+        S.blockSize(S.autoSize()),
+        S.minInlineSize(S.zero()),
+        S.maxBlockSize(S.dvh(90.0)),
+        S.padding(S.em(1.0)),
+        S.paddingBlock(S.pct(2.0)),
+        S.paddingInline(S.cqi(4.0)),
+        S.marginBlock(S.cqb(2.0)),
+        S.marginInline(S.dvw(1.0)),
+        S.marginInlineStartAuto(),
+        S.background(S.tokenRef("surface")),
+        S.color(S.currentColor()),
+        S.border(S.px(1), S.transparent()),
+        S.borderBlockEnd(S.px(1), S.namedColor("silver")),
+        S.borderInlineEnd(S.px(1), S.namedColor("silver")),
+        S.borderRadius(S.px(14)),
+        S.cornerShape(S.Squircle),
+        S.fontSize(S.clampLen(S.rem(1.0), S.cqi(4.0), S.rem(2.0))),
+        S.fontWeight(600),
+        S.fontFamily("system-ui, sans-serif"),
+        S.lineHeight(1.5),
+        S.overflow(S.OverflowAuto),
+        S.scrollbarGutter(S.Stable),
+        S.overscrollBehavior(S.Contain),
+        S.container("card", S.InlineSize),
+        S.aspectRatio(16, 9),
+        S.transition("opacity 150ms"),
+        S.cursor("pointer")
+      ]),
+      S.rule(S.hoverNotDisabled(S.focusVisible(S.attr("data-btn"))), [S.inlineSize(S.minContent()), S.blockSize(S.maxContent())]),
+      S.rule(S.disabledSel(S.descendant(S.cls("wrap"), S.child(S.el("div"), S.sel("button")))), [S.inlineSize(S.dvb(10.0)), S.blockSize(S.dvi(10.0)), S.padding(S.rawLen("calc(1rem + 2px)"))]),
+      S.rule(S.whereSel([S.isSel([S.hasSel(S.el("label"), S.pseudo(S.el("input"), ":checked"))]), S.notSel(S.el("li"), S.pseudo(S.el("li"), ":last-child"))]), [S.displayMode(S.Flex)]),
+      S.media("prefers-reduced-motion: reduce", [S.rule(S.el("div"), [S.transition("none")])]),
+      S.containerQuery("card", "inline-size > 400px", [S.rule(S.cls("body"), [S.displayMode(S.Flex)])]),
+      S.atScope(S.cls("card"), Some(S.cls("content")), [S.rule(S.el("p"), [S.color(S.tokenRef("accent"))])]),
+      S.supports("corner-shape: squircle", [S.rule(S.cls("pill"), [S.cornerShape(S.Squircle)])]),
+      S.keyframes("fade", [("from", [S.decl("opacity", "0")]), ("to", [S.decl("opacity", "1")])])
+    ])
+  ])
+
+  let css = S.render(&sheet)
+  check(css.contains("@layer reset, base, theme, components;"), "emits upfront layer order")
+  check(css.contains("color-scheme:light dark"), "emits color-scheme")
+  check(css.contains("light-dark(#ffffff, #0d1117)"), "emits light-dark()")
+  check(css.contains("oklch(0.55 0.22 260"), "emits oklch()")
+  check(css.contains("corner-shape:squircle"), "emits squircle")
+  check(css.contains("scrollbar-gutter:stable"), "emits scrollbar-gutter")
+  check(css.contains("overscroll-behavior:contain"), "emits overscroll-behavior")
+  check(css.contains("@container card (inline-size > 400px)"), "emits container query")
+  check(css.contains("@scope (.card) to (.content)"), "emits @scope")
+  check(css.contains(":hover:not(:disabled)"), "emits hoverNotDisabled")
+
+  let styleTag = Html.render(&S.styleElement(&S.sheet([S.rule(S.el("div"), [S.decl("content", "\"</style>\"")])])))
+  check(!styleTag.contains("\"</style>\""), "neutralizes </style breakout")
+
+  // 2. Exercise every Std.Web.Script constructor & modern Web API
+  let prog = Js.iife([
+    Js.forEachAll("[data-player]", "root", [
+      Js.constDecl("list", Js.query(Js.ident("root"), "[data-list]")),
+      Js.constDecl("all", Js.queryAll(Js.ident("root"), "button")),
+      Js.letDecl("count", Js.litInt(0)),
+      Js.assign(Js.ident("count"), Js.binOp("+", Js.ident("count"), Js.litInt(1))),
+      Js.onDelegated(Js.ident("root"), "click", "[data-toggle]", "btn", [
+        Js.toggleBoolAttr(Js.ident("btn"), "data-checked"),
+        Js.setAttr(Js.ident("root"), "data-last", Js.getAttr(Js.ident("btn"), "data-tag")),
+        Js.removeAttr(Js.ident("btn"), "data-pending"),
+        Js.ifElse(
+          Js.notExpr(Js.hasAttr(Js.ident("btn"), "disabled")),
+          [
+            Js.setText(Js.ident("list"), Js.litStr("safe </script> text")),
+            Js.replaceChildren(Js.ident("list"), [Js.createEl("span")]),
+            Js.appendChild(Js.ident("list"), Js.createEl("div")),
+            Js.dispatchCustomEvent(Js.ident("root"), "pudu:toggle", Js.structuredCloneExpr(Js.arrayExpr([Js.litBool(true), Js.nullExpr()])), true, true),
+            Js.copyToClipboard(Js.ternary(Js.litBool(true), Js.litStr("copied"), Js.litStr("")))
+          ],
+          [Js.returnStmt(None)]
+        )
+      ]),
+      Js.on(Js.ident("root"), "input", "ev", [
+        Js.preventDefault("ev"),
+        Js.constDecl("val", Js.getValue(Js.prop(Js.ident("ev"), "target"))),
+        Js.setValue(Js.prop(Js.ident("ev"), "target"), Js.ident("val")),
+        Js.constDecl("sig", Js.abortTimeout(5000)),
+        Js.constDecl("qs", Js.urlSearchParams(Js.litStr("?a=1"))),
+        Js.constDecl("hit", Js.closest(Js.prop(Js.ident("ev"), "target"), "[data-player]")),
+        Js.ifStmt(Js.ident("hit"), [Js.exprStmt(Js.call(Js.ident("void"), [Js.method(Js.ident("qs"), "get", [Js.litStr("a")])]))])
+      ])
+    ])
+  ])
+
+  let js = Js.render(&prog)
+  check(js.startsWith("(()=>\{"), "iife wraps program")
+  check(js.contains(".replaceChildren("), "uses replaceChildren instead of innerHTML")
+  check(js.contains("new CustomEvent(\"pudu:toggle\""), "uses CustomEvent")
+  check(js.contains("AbortSignal.timeout(5000)"), "uses AbortSignal.timeout")
+  check(js.contains("structuredClone("), "uses structuredClone")
+  check(js.contains("new URLSearchParams("), "uses URLSearchParams")
+  check(!js.contains("</script>"), "escapes </script> breakout")
+
+  let bare = Js.render(&Js.program([Js.constDecl("ev", Js.newCustomEvent("x", Js.litInt(1), true, false))]))
+  check(bare.contains("new CustomEvent(\"x\""), "bare program renders")
+
+  let scriptTag = Html.render(&Js.scriptElement(&prog, "nonce-123"))
+  check(scriptTag.contains("nonce=\"nonce-123\""), "emits nonce-protected script tag")
+
+  let extTag = Html.render(&Js.externalModule("/assets/player.js"))
+  check(extTag.contains("type=\"module\"") && extTag.contains("src=\"/assets/player.js\""), "emits external ES module tag")
+
+  let _ = print(js)
+  let _ = print("WEB_STYLE_SCRIPT_OK")
+  0
+}
