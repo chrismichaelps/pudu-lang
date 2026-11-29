@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-11-28 — Production core stdlib: C11 atomics, RwLock, buffered streams, walkDir, Timer, and channel patterns
+
+- Added C11 `<stdatomic.h>` lock-free `AtomicInt`/`AtomicBool` and writer-preference `RwLock` in both interpreter and native C11 runtime (`Pudu.Backend.Runtime.Host.Atomic` + `Std.Sync`).
+- Added `Std.Io.Stream` (`Reader`/`Writer` traits, `MemoryReader`/`MemoryWriter`, bypass-copy `BufReader`/`BufWriter`, `LimitReader`, `TeeReader`, bounded `copy`/`copyN`/`readAll`).
+- Added iterative, symlink-cycle-safe `Std.Fs.walkDir`, drift-free monotonic `Std.Concurrent.Timer` (`Ticker`, `sleepCancelable`), and `Std.Channel` `OneShot`, `Watch`, and `selectTwoWithin`.
+  [[Backend Runtime Host Atomic]] · [[Std Io Stream]] · [[Std Concurrent Timer]] · [[Uses Production Core]]
+
 ## 2026-11-28 — Fast native number parsing and stdlib parsers
 
 - Added `Str.toIntRadix(radix)` (bases 2–36) in both the interpreter and native C11 backend, optimized `pudu_text_int_read` with SWAR 8-digit chunking and division-free `cutoff`/`cutlim` overflow checks, and optimized `pudu_text_float_read` with Clinger's exact binary64 fast path and a stack-buffered `strtod` fallback.
