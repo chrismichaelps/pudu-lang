@@ -17,6 +17,17 @@ tags: [changelog]
   plus `Std.Mobile.Stream.transform` and `Std.Mobile.Stream.opacity`.
   [[Std Mobile Spring]] · [[Std Mobile Stream]] · [[iOS Host Adapter]] refs #1051
 
+## 2026-11-29 — 3-shard parallel iOS Simulator CI with overlapped cold boots and -O1 compiler
+
+- Sharded `.github/workflows/ios-simulator.yml` across 3 parallel runners
+  (`shard: [1, 2, 3]`) and switched the CI compiler build to `-O1` (cached in
+  `ios-dist-O1-*`) so every `pudu build` executes 3–4x faster.
+- Updated `test/ios-simulator.mjs` to accept `--shard=1/3|2/3|3/3`, overlap
+  private iPhone/iPad simulator cold boots (`simctl bootstatus -b`) with
+  parallel `.app` and `refusedApp` prebuilds (`runPool`), and skip booting an
+  unused iPhone simulator on the iPad/fallback shard.
+  [[iOS Simulator CI]] · [[iOS Simulator Run]] refs #1047
+
 ## 2026-11-28 — Cached iOS host object and parallel iOS simulator suite
 
 - `Pudu.Backend.Toolchain.App` now compiles the embedded Objective-C iOS host (`pudu_ios_host.m`) into a content-addressed cached object (`pudu_ios_host.o`) via `Pudu.Backend.Toolchain.Cache`, eliminating redundant UIKit/Foundation header recompilation on every `pudu build --app`.
