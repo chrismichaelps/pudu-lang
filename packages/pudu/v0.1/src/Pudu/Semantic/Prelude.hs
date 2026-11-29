@@ -93,6 +93,8 @@ effectValueNames =
   , "mutexOpen", "mutexAcquire", "mutexAcquireWithin", "mutexRelease"
   , "cellOpen", "cellGet", "cellSwap"
   , "cellDispose", "mutexDispose", "mutexClose", "forgetThread"
+  , "atomicOpen", "atomicLoad", "atomicStore", "atomicSwap", "atomicFetchAdd", "atomicCompareExchange", "atomicDispose"
+  , "rwLockOpen", "rwLockReadAcquire", "rwLockReadRelease", "rwLockWriteAcquire", "rwLockWriteRelease", "rwLockDispose"
   , "secureRandomBytes"
   , "desktopOpen", "desktopPresent", "desktopPump", "desktopInputs", "desktopConfigure", "desktopClipboardRead", "desktopClipboardWrite", "desktopAccessibility", "desktopAccessibilityReport", "desktopMenu", "desktopMenuReport", "desktopClose", "audioDevicePlay"
   , "audioStreamOpen", "audioStreamWrite", "audioStreamPause", "audioStreamResume"

@@ -4,6 +4,7 @@ import Std.Bytes as ByteSeq
 import Std.Option as Option
 import Std.Random as Random
 import Std.Set as Set
+import Std.Trace as CoreTrace
 
 /// One piece of work, and this service's step in it.
 ///
@@ -99,29 +100,13 @@ export fn continuing(carried: Option[Str], recordedWhenNew: Bool) -> Trace {
 
 /// The trace a header names, or nothing when it names none.
 export fn parse(header: Str) -> Option[Trace] {
-  let parts = header.trim().split("-")
-  if parts.length() != 4 {
-    None
-  } else {
-    if parts[0] != VERSION {
-      None
+  match CoreTrace.parseTraceparent(header.trim()) {
+    case Ok(ctx) => if ctx.version == VERSION {
+      Some(Trace{work: ctx.traceId, step: ctx.spanId, recorded: ctx.sampled})
     } else {
-      let work = parts[1].toLower()
-      let step = parts[2].toLower()
-      if !isHex(work, WORK_DIGITS) || !isHex(step, STEP_DIGITS) {
-        None
-      } else {
-        if work == ABSENT_WORK || step == ABSENT_STEP {
-          None
-        } else {
-          if !isHex(parts[3].toLower(), 2) {
-            None
-          } else {
-            Some(Trace{work: work, step: step, recorded: recordedIn(parts[3])})
-          }
-        }
-      }
+      None
     }
+    case Err(_) => None
   }
 }
 

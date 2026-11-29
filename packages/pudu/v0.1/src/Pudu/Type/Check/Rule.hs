@@ -380,7 +380,7 @@ builtinMethodNames =
   , "slice", "trim", "toUpper", "toLower", "replace", "repeat", "split", "chars"
   , "lines", "reverse", "get", "push", "pop", "insert", "remove", "concat"
   , "map", "filter", "reduce", "sortBy", "at", "toArray", "toText", "toBytes", "join"
-  , "toInt", "toFloat", "toDecimal"
+  , "toInt", "toIntRadix", "toFloat", "toDecimal"
   ]
 
 {-| The key the enclosing function's return type is filed under.
@@ -934,6 +934,7 @@ stringMethodType spanValue member = case member of
   "toBytes" -> pure (FunctionTypeValue False [] bytesType)
   "reverse" -> pure (FunctionTypeValue False [] stringType)
   "toInt" -> pure (FunctionTypeValue False [] (NominalType "Option" [integerType]))
+  "toIntRadix" -> pure (FunctionTypeValue False [integerType] (NominalType "Option" [integerType]))
   "toFloat" -> pure (FunctionTypeValue False [] (NominalType "Option" [floatType]))
   "toDecimal" -> pure (FunctionTypeValue False [] (NominalType "Option" [decimalType]))
   _ -> do

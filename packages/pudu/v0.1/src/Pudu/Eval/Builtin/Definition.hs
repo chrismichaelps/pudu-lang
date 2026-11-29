@@ -237,6 +237,19 @@ data Builtin
   | CellDisposeBuiltin
   | MutexDisposeBuiltin
   | ForgetThreadBuiltin
+  | AtomicOpenBuiltin
+  | AtomicLoadBuiltin
+  | AtomicStoreBuiltin
+  | AtomicSwapBuiltin
+  | AtomicFetchAddBuiltin
+  | AtomicCompareExchangeBuiltin
+  | AtomicDisposeBuiltin
+  | RwLockOpenBuiltin
+  | RwLockReadAcquireBuiltin
+  | RwLockReadReleaseBuiltin
+  | RwLockWriteAcquireBuiltin
+  | RwLockWriteReleaseBuiltin
+  | RwLockDisposeBuiltin
   | ChannelPullWithinBuiltin
   | MutexAcquireWithinBuiltin
   | MutexCloseBuiltin
@@ -349,6 +362,19 @@ builtinName value = case value of
   MutexDisposeBuiltin -> "mutexDispose"
   MutexCloseBuiltin -> "mutexClose"
   ForgetThreadBuiltin -> "forgetThread"
+  AtomicOpenBuiltin -> "atomicOpen"
+  AtomicLoadBuiltin -> "atomicLoad"
+  AtomicStoreBuiltin -> "atomicStore"
+  AtomicSwapBuiltin -> "atomicSwap"
+  AtomicFetchAddBuiltin -> "atomicFetchAdd"
+  AtomicCompareExchangeBuiltin -> "atomicCompareExchange"
+  AtomicDisposeBuiltin -> "atomicDispose"
+  RwLockOpenBuiltin -> "rwLockOpen"
+  RwLockReadAcquireBuiltin -> "rwLockReadAcquire"
+  RwLockReadReleaseBuiltin -> "rwLockReadRelease"
+  RwLockWriteAcquireBuiltin -> "rwLockWriteAcquire"
+  RwLockWriteReleaseBuiltin -> "rwLockWriteRelease"
+  RwLockDisposeBuiltin -> "rwLockDispose"
   SecureBytesBuiltin -> "secureRandomBytes"
   DesktopOpenBuiltin -> "desktopOpen"
   DesktopPresentBuiltin -> "desktopPresent"
