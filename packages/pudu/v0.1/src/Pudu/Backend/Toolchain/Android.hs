@@ -33,6 +33,7 @@ import Pudu.Backend.Emit.Entry (embeddedHeader, embeddedHeaderName)
 import Pudu.Backend.Runtime.Host.Compress (compressLibraryMarker)
 import Pudu.Backend.Toolchain (compilerFlags)
 import Pudu.Backend.Toolchain.Assets (stageAssets)
+import Pudu.Backend.Toolchain.Cache (nativeKey, restoreNative, storeNative)
 import Pudu.Backend.Toolchain.HostSources (androidHostSources, androidJavaSources, androidManifest)
 import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), problemText, runTool, timeoutSeconds, tryIO)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, findExecutable, getHomeDirectory, listDirectory, removeDirectoryRecursive, renameFile)
@@ -170,33 +171,98 @@ compileApk tools source exports label output assets = case toolSdk tools of
       Left failure -> pure (Left failure)
       Right (links, libraryWarnings) -> do
         createDirectoryIfMissing True nativeDir
-        createDirectoryIfMissing True (javaDir </> "org" </> "pudu")
-        createDirectoryIfMissing True classes
-        mapM_ (\(file, text) -> Char8.writeFile (directory </> file) (Char8.pack text)) androidHostSources
-        mapM_ (\(file, text) -> Char8.writeFile (javaDir </> "org" </> "pudu" </> file) (Char8.pack text)) androidJavaSources
         ByteString.writeFile manifest (Encoding.encodeUtf8 (packageManifest testing label))
         mapM_ (\(from, files) -> stageAssets from files staging) assets
-        let javaFiles = [javaDir </> "org" </> "pudu" </> file | (file, _) <- androidJavaSources]
-        ran <- step
-          [ (toolClang tools, ["-std=c11", "-O2", "-fPIC", "-shared", "-I", directory, directory </> "pudu_android_host.c", library]
-              <> map Text.unpack links <> ["-llog", "-landroid", "-o", shared])
-          , (javac, ["-source", "11", "-target", "11", "-nowarn", "-cp", androidJar, "-d", classes] <> javaFiles)
-          -- Every class javac wrote, nested and synthetic ones included, goes to d8 as one jar.
-          , (jar, ["cf", classesJar, "-C", classes, "."])
-          , (toolsDir </> "d8", ["--min-api", show minimumApi, "--lib", androidJar, "--output", directory, classesJar])
-          , (toolsDir </> "aapt2", ["link", "-o", base, "-I", androidJar, "--manifest", manifest, "--min-sdk-version", show minimumApi]
-              <> packageLinkFlags testing <> concat [["-A", staging] | not (null carried)])
-          , (jar, ["uf", base, "-C", directory, "classes.dex"])
-          , (jar, ["u0f", base, "-C", directory, "lib"])
-          , (toolsDir </> "zipalign", ["-P", "16", "-f", "4", base, aligned])
-          , (keytool, ["-genkeypair", "-keystore", keystore, "-storepass", "pudu-build", "-keypass", "pudu-build", "-alias", "pudu",
-                       "-dname", "CN=Pudu", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000"])
-          , (toolsDir </> "apksigner", ["sign", "--ks", keystore, "--ks-pass", "pass:pudu-build", "--out", signed, aligned]) ]
-        case ran of
+        let hostObject = directory </> "pudu_android_host.o"
+            dexFile = directory </> "classes.dex"
+        hostBuilt <- compileAndroidHostObject tools directory hostObject seconds
+        dexBuilt <- either (pure . Left) (\w -> fmap (joinWarnings w) <$> compileAndroidDex javac jar androidJar toolsDir javaDir classes classesJar directory dexFile seconds) hostBuilt
+        keyBuilt <- either (pure . Left) (\w -> fmap (joinWarnings w) <$> ensureAndroidKeystore keytool keystore seconds) dexBuilt
+        case keyBuilt of
           Left failure -> pure (Left failure)
-          Right warnings -> do
-            renameFile signed output
-            pure (Right (Text.strip (Text.unlines (filter (not . Text.null) [libraryWarnings, warnings]))))
+          Right cachedWarnings -> do
+            ran <- step
+              [ (toolClang tools, ["-std=c11", "-O2", "-fPIC", "-shared", hostObject, library]
+                  <> map Text.unpack links <> ["-llog", "-landroid", "-o", shared])
+              , (toolsDir </> "aapt2", ["link", "-o", base, "-I", androidJar, "--manifest", manifest, "--min-sdk-version", show minimumApi]
+                  <> packageLinkFlags testing <> concat [["-A", staging] | not (null carried)])
+              , (jar, ["uf", base, "-C", directory, "classes.dex"])
+              , (jar, ["u0f", base, "-C", directory, "lib"])
+              , (toolsDir </> "zipalign", ["-P", "16", "-f", "4", base, aligned])
+              , (toolsDir </> "apksigner", ["sign", "--ks", keystore, "--ks-pass", "pass:pudu-build", "--out", signed, aligned]) ]
+            case ran of
+              Left failure -> pure (Left failure)
+              Right warnings -> do
+                renameFile signed output
+                pure (Right (Text.strip (Text.unlines (filter (not . Text.null) [libraryWarnings, cachedWarnings, warnings]))))
+
+joinWarnings :: Text -> Text -> Text
+joinWarnings a b = Text.strip (Text.unlines (filter (not . Text.null) [a, b]))
+
+{-| Compiles the embedded Android C JNI host once per NDK clang/ABI and reuses
+    the cached `.o` across every APK build. -}
+compileAndroidHostObject :: AndroidTools -> FilePath -> FilePath -> Int -> IO (Either ToolchainFailure Text)
+compileAndroidHostObject tools directory hostObject seconds = do
+  let compileArgs = ["-std=c11", "-O2", "-fPIC", "-c"]
+      hostSource = Text.intercalate "\0" [Text.pack file <> "\n" <> Text.pack src | (file, src) <- androidHostSources]
+  key <- nativeKey (toolClang tools) ("android-host-obj" : toolAbi tools : compileArgs) hostSource
+  cached <- maybe (pure Nothing) (`restoreNative` hostObject) key
+  case cached of
+    Just warnings -> pure (Right warnings)
+    Nothing -> do
+      let hostDir = directory </> "android-host-src"
+      createDirectoryIfMissing True hostDir
+      mapM_ (\(file, text) -> Char8.writeFile (hostDir </> file) (Char8.pack text)) androidHostSources
+      ByteString.writeFile (hostDir </> "pudu_program.h") "int pudu_program_run(int argc, char **argv);\n"
+      compiled <- invoke (toolClang tools) (compileArgs <> ["-I", hostDir, hostDir </> "pudu_android_host.c", "-o", hostObject]) seconds
+      case compiled of
+        Left failure -> pure (Left failure)
+        Right warnings -> do
+          maybe (pure ()) (\k -> storeNative k hostObject warnings) key
+          pure (Right warnings)
+
+{-| Compiles and dexes the embedded `org.pudu.*` Java host classes once per
+    JDK/SDK/build-tools combination and reuses the cached `classes.dex`. -}
+compileAndroidDex :: FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> Int -> IO (Either ToolchainFailure Text)
+compileAndroidDex javac jar androidJar toolsDir javaDir classes classesJar directory dexFile seconds = do
+  let javaSource = Text.intercalate "\0" [Text.pack file <> "\n" <> Text.pack src | (file, src) <- androidJavaSources]
+  key <- nativeKey javac ["android-host-dex", androidJar, toolsDir, show minimumApi] javaSource
+  cached <- maybe (pure Nothing) (`restoreNative` dexFile) key
+  case cached of
+    Just warnings -> pure (Right warnings)
+    Nothing -> do
+      createDirectoryIfMissing True (javaDir </> "org" </> "pudu")
+      createDirectoryIfMissing True classes
+      mapM_ (\(file, text) -> Char8.writeFile (javaDir </> "org" </> "pudu" </> file) (Char8.pack text)) androidJavaSources
+      let javaFiles = [javaDir </> "org" </> "pudu" </> file | (file, _) <- androidJavaSources]
+      built <- chain seconds
+        [ (javac, ["-source", "11", "-target", "11", "-nowarn", "-cp", androidJar, "-d", classes] <> javaFiles)
+        , (jar, ["cf", classesJar, "-C", classes, "."])
+        , (toolsDir </> "d8", ["--min-api", show minimumApi, "--lib", androidJar, "--output", directory, classesJar]) ]
+      case built of
+        Left failure -> pure (Left failure)
+        Right warnings -> do
+          maybe (pure ()) (\k -> storeNative k dexFile warnings) key
+          pure (Right warnings)
+
+{-| Generates the debug signing keystore once and reuses it across rebuilds,
+    avoiding RSA 2048 keygen latency and enabling in-place `adb install -r`. -}
+ensureAndroidKeystore :: FilePath -> FilePath -> Int -> IO (Either ToolchainFailure Text)
+ensureAndroidKeystore keytool keystore seconds = do
+  key <- nativeKey keytool ["android-debug-keystore", "pudu-build", "RSA-2048"] "CN=Pudu"
+  cached <- maybe (pure Nothing) (`restoreNative` keystore) key
+  case cached of
+    Just warnings -> pure (Right warnings)
+    Nothing -> do
+      created <- invoke keytool
+        ["-genkeypair", "-keystore", keystore, "-storepass", "pudu-build", "-keypass", "pudu-build", "-alias", "pudu",
+         "-dname", "CN=Pudu", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000"]
+        seconds
+      case created of
+        Left failure -> pure (Left failure)
+        Right warnings -> do
+          maybe (pure ()) (\k -> storeNative k keystore warnings) key
+          pure (Right warnings)
 
 {-| Set to a non-empty value while building, it makes the package a test build. -}
 testBuildVariable :: String

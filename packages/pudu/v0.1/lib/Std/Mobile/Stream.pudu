@@ -1,7 +1,5 @@
 module Std.Mobile.Stream
 
-import Std.ByteOrder {writeU32LE}
-
 /// The kind a CREATE names for a label.
 export const LABEL: UInt32 = 1u32
 
@@ -312,21 +310,15 @@ export fn root(out: Array[UInt8], node: UInt32) -> Array[UInt8] { words(out, [RO
 // UTF-8 bytes.
 fn texted(out: Array[UInt8], code: UInt32, node: UInt32, value: Str) -> Array[UInt8] {
   let raw = value.toBytes().toArray()
-  var bytes = words(out, [code, node, count(raw.length())])
-  for octet in raw {
-    bytes = bytes.push(octet)
-  }
-  bytes
+  let bytes = words(out, [code, node, count(raw.length())])
+  bytes.concat(raw)
 }
 
 // A length-prefixed UTF-8 field inside an instruction.
 fn field(out: Array[UInt8], content: Str) -> Array[UInt8] {
   let raw = content.toBytes().toArray()
-  var bytes = words(out, [count(raw.length())])
-  for octet in raw {
-    bytes = bytes.push(octet)
-  }
-  bytes
+  let bytes = words(out, [count(raw.length())])
+  bytes.concat(raw)
 }
 
 // A count of choices, then each choice's role and label.
@@ -338,15 +330,24 @@ fn chosen(out: Array[UInt8], choices: &Array[(UInt32, Str)]) -> Array[UInt8] {
   bytes
 }
 
-// Little-endian words appended to the stream.
+// Little-endian words appended directly without per-word intermediate arrays.
 fn words(out: Array[UInt8], values: Array[UInt32]) -> Array[UInt8] {
   var bytes = out
   for value in values {
-    for octet in writeU32LE(value) {
-      bytes = bytes.push(octet)
-    }
+    bytes = bytes
+      .push(lowByte(value))
+      .push(lowByte(value >> 8))
+      .push(lowByte(value >> 16))
+      .push(lowByte(value >> 24))
   }
   bytes
+}
+
+fn lowByte(word: UInt32) -> UInt8 {
+  match convertInteger[UInt8](word & 255u32) {
+    case Some(b) => b
+    case None => 0u8
+  }
 }
 
 /// The word holding `value`'s two's complement bits.
