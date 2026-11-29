@@ -1,6 +1,7 @@
 module Std.Web.Script
 
 import Std.Html as Html
+import Std.Set as Set
 
 /// Typed client-side JavaScript expression AST.
 export type Expr
@@ -36,15 +37,38 @@ export type Stmt
 /// Complete typed client script program ready to render or embed in HTML.
 export type Program = { body: Array[Stmt], wrapped: Bool }
 
-/// Escapes a string into a safe JavaScript double-quoted literal that cannot break out of `<script>`.
+/// Escapes a string in a single O(n) pass with a zero-allocation fast path when no character needs escaping.
 fn escapeJs(text: Str) -> Str {
-  text
-    .replace("\\", "\\\\")
-    .replace("\"", "\\\"")
-    .replace("\n", "\\n")
-    .replace("\r", "\\r")
-    .replace("\t", "\\t")
-    .replace("</", "<\\/")
+  let chars = text.chars()
+  var needs = false
+  var i = 0
+  while i < chars.length() {
+    let c = chars[i]
+    if c == '\\' || c == '"' || c == '\n' || c == '\r' || c == '\t' || (c == '<' && i + 1 < chars.length() && chars[i + 1] == '/') {
+      needs = true
+      break
+    }
+    i = i + 1
+  }
+  if !needs { return text }
+  var out: Array[Str] = []
+  var j = 0
+  while j < chars.length() {
+    let c = chars[j]
+    if c == '\\' { out = out.push("\\\\") }
+    else if c == '"' { out = out.push("\\\"") }
+    else if c == '\n' { out = out.push("\\n") }
+    else if c == '\r' { out = out.push("\\r") }
+    else if c == '\t' { out = out.push("\\t") }
+    else if c == '<' && j + 1 < chars.length() && chars[j + 1] == '/' {
+      out = out.push("<\\/")
+      j = j + 1
+    } else {
+      out = out.push(c.toText())
+    }
+    j = j + 1
+  }
+  out.join("")
 }
 
 /// Identifier reference (`root`, `event`, `document`).
@@ -222,28 +246,48 @@ export fn program(body: Array[Stmt]) -> Program { Program{body: body, wrapped: f
 /// Constructs a script program isolated inside an IIFE (`(() => { ... })();`).
 export fn iife(body: Array[Stmt]) -> Program { Program{body: body, wrapped: true} }
 
-fn renderExpr(expr: &Expr) -> Str {
+fn emitExprList(out: Array[Str], items: &Array[Expr]) -> Array[Str] {
+  var buf = out
+  var i = 0
+  while i < items.length() {
+    if i > 0 { buf = buf.push(",") }
+    buf = emitExpr(buf, &items[i])
+    i = i + 1
+  }
+  buf
+}
+
+fn emitExpr(out: Array[Str], expr: &Expr) -> Array[Str] {
   match *expr {
-    case Ident(name) => name
-    case LitStr(text) => "\"" + escapeJs(text) + "\""
-    case LitInt(n) => "{n}"
-    case LitBool(b) => if b { "true" } else { "false" }
-    case NullLit => "null"
-    case ArrayLit(items) => "[" + items.map(|e: Expr| renderExpr(&e)).join(",") + "]"
-    case Prop(t, name) => renderExpr(&t) + "." + name
-    case Call(callee, args) => renderExpr(&callee) + "(" + args.map(|a: Expr| renderExpr(&a)).join(",") + ")"
-    case Method(t, name, args) => renderExpr(&t) + "." + name + "(" + args.map(|a: Expr| renderExpr(&a)).join(",") + ")"
-    case BinOp(op, l, r) => "(" + renderExpr(&l) + " " + op + " " + renderExpr(&r) + ")"
-    case UnaryNot(inner) => "!(" + renderExpr(&inner) + ")"
-    case Ternary(c, t, f) => "(" + renderExpr(&c) + " ? " + renderExpr(&t) + " : " + renderExpr(&f) + ")"
-    case NewExpr(cls, args) => "new " + cls + "(" + args.map(|a: Expr| renderExpr(&a)).join(",") + ")"
-    case ObjLit(fields) => "\{" + fields.map(|kv: (Str, Expr)| kv[0] + ":" + renderExpr(&kv[1])).join(",") + "\}"
-    case RawExpr(code) => code
+    case Ident(name) => out.push(name)
+    case LitStr(text) => out.push("\"").push(escapeJs(text)).push("\"")
+    case LitInt(n) => out.push("{n}")
+    case LitBool(b) => out.push(if b { "true" } else { "false" })
+    case NullLit => out.push("null")
+    case ArrayLit(items) => emitExprList(out.push("["), &items).push("]")
+    case Prop(t, name) => emitExpr(out, &t).push(".").push(name)
+    case Call(callee, args) => emitExprList(emitExpr(out, &callee).push("("), &args).push(")")
+    case Method(t, name, args) => emitExprList(emitExpr(out, &t).push(".").push(name).push("("), &args).push(")")
+    case BinOp(op, l, r) => emitExpr(emitExpr(out.push("("), &l).push(" ").push(op).push(" "), &r).push(")")
+    case UnaryNot(inner) => emitExpr(out.push("!("), &inner).push(")")
+    case Ternary(c, t, f) => emitExpr(emitExpr(emitExpr(out.push("("), &c).push(" ? "), &t).push(" : "), &f).push(")")
+    case NewExpr(cls, args) => emitExprList(out.push("new ").push(cls).push("("), &args).push(")")
+    case ObjLit(fields) => {
+      var buf = out.push("\{")
+      var i = 0
+      while i < fields.length() {
+        if i > 0 { buf = buf.push(",") }
+        buf = emitExpr(buf.push(fields[i][0]).push(":"), &fields[i][1])
+        i = i + 1
+      }
+      buf.push("\}")
+    }
+    case RawExpr(code) => out.push(code)
   }
 }
 
-/// Renders a single typed `Expr` into JavaScript text.
-export fn renderExprStr(expr: &Expr) -> Str { renderExpr(expr) }
+/// Renders a single typed `Expr` into JavaScript text in O(n).
+export fn renderExprStr(expr: &Expr) -> Str { emitExpr([], expr).join("") }
 
 /// Escape hatch constructing a raw JavaScript expression node for higher-level builders.
 export fn rawExpr(code: Str) -> Expr { RawExpr(code) }
@@ -251,43 +295,75 @@ export fn rawExpr(code: Str) -> Expr { RawExpr(code) }
 /// Escape hatch constructing a raw JavaScript statement node for higher-level builders.
 export fn rawStmt(code: Str) -> Stmt { RawStmt(code) }
 
-/// Renders a single typed `Stmt` into JavaScript text.
-export fn renderStmtStr(stmt: &Stmt) -> Str { renderStmt(stmt) }
+/// Renders a single typed `Stmt` into JavaScript text in O(n).
+export fn renderStmtStr(stmt: &Stmt) -> Str { emitStmt([], stmt).join("") }
 
-fn renderStmts(stmts: &Array[Stmt]) -> Str {
-  stmts.map(|s: Stmt| renderStmt(&s)).join("")
+fn emitStmts(out: Array[Str], stmts: &Array[Stmt]) -> Array[Str] {
+  var buf = out
+  var i = 0
+  while i < stmts.length() {
+    buf = emitStmt(buf, &stmts[i])
+    i = i + 1
+  }
+  buf
 }
 
-fn renderStmt(stmt: &Stmt) -> Str {
+fn emitStmt(out: Array[Str], stmt: &Stmt) -> Array[Str] {
   match *stmt {
-    case ConstDecl(name, val) => "const " + name + "=" + renderExpr(&val) + ";"
-    case LetDecl(name, val) => "let " + name + "=" + renderExpr(&val) + ";"
-    case Assign(t, val) => renderExpr(&t) + "=" + renderExpr(&val) + ";"
-    case ExprStmt(e) => renderExpr(&e) + ";"
+    case ConstDecl(name, val) => emitExpr(out.push("const ").push(name).push("="), &val).push(";")
+    case LetDecl(name, val) => emitExpr(out.push("let ").push(name).push("="), &val).push(";")
+    case Assign(t, val) => emitExpr(emitExpr(out, &t).push("="), &val).push(";")
+    case ExprStmt(e) => emitExpr(out, &e).push(";")
     case IfStmt(cond, thenB, elseB) => {
-      let head = "if(" + renderExpr(&cond) + ")\{" + renderStmts(&thenB) + "\}"
-      if elseB.isEmpty() { head } else { head + "else\{" + renderStmts(&elseB) + "\}" }
+      let buf = emitStmts(emitExpr(out.push("if("), &cond).push(")\{"), &thenB).push("\}")
+      if elseB.isEmpty() { buf } else { emitStmts(buf.push("else\{"), &elseB).push("\}") }
     }
     case ReturnStmt(opt) => match opt {
-      case Some(v) => "return " + renderExpr(&v) + ";"
-      case None => "return;"
+      case Some(v) => emitExpr(out.push("return "), &v).push(";")
+      case None => out.push("return;")
     }
     case ForEachAll(sel, item, body) =>
-      "document.querySelectorAll(\"" + escapeJs(sel) + "\").forEach((" + item + ")=>\{" + renderStmts(&body) + "\});"
+      emitStmts(out.push("document.querySelectorAll(\"").push(escapeJs(sel)).push("\").forEach((").push(item).push(")=>\{"), &body).push("\});")
     case OnEvent(t, evType, evName, body) =>
-      renderExpr(&t) + ".addEventListener(\"" + escapeJs(evType) + "\",(" + evName + ")=>\{" + renderStmts(&body) + "\});"
+      emitStmts(emitExpr(out, &t).push(".addEventListener(\"").push(escapeJs(evType)).push("\",(").push(evName).push(")=>\{"), &body).push("\});")
     case OnDelegated(t, evType, sel, matchName, body) =>
-      renderExpr(&t) + ".addEventListener(\"" + escapeJs(evType) + "\",(ev)=>\{"
-        + "const " + matchName + "=ev.target&&ev.target.closest?ev.target.closest(\"" + escapeJs(sel) + "\"):null;"
-        + "if(!" + matchName + ")return;" + renderStmts(&body) + "\});"
-    case RawStmt(code) => code
+      emitStmts(
+        emitExpr(out, &t)
+          .push(".addEventListener(\"")
+          .push(escapeJs(evType))
+          .push("\",(ev)=>\{const ")
+          .push(matchName)
+          .push("=ev.target&&ev.target.closest?ev.target.closest(\"")
+          .push(escapeJs(sel))
+          .push("\"):null;if(!")
+          .push(matchName)
+          .push(")return;"),
+        &body
+      ).push("\});")
+    case RawStmt(code) => out.push(code)
   }
 }
 
-/// Renders a typed `Program` into compact, syntactically valid ES2023+ JavaScript.
+/// Merges multiple component scripts into one IIFE in O(n) while deduplicating identical statements via a hash set.
+export fn mergePrograms(programs: &Array[Program]) -> Program {
+  var seen: Set[Str] = setOf([])
+  var merged: Array[Stmt] = []
+  for p in programs {
+    for stmt in p.body {
+      let key = emitStmt([], &stmt).join("")
+      if !seen.contains(key) {
+        seen = seen.insert(key)
+        merged = merged.push(stmt)
+      }
+    }
+  }
+  Program{body: merged, wrapped: true}
+}
+
+/// Renders a typed `Program` in a single O(n) linear pass into compact ES2023+ JavaScript.
 export fn render(prog: &Program) -> Str {
-  let inner = renderStmts(&prog.body)
-  if prog.wrapped { "(()=>\{" + inner + "\})();" } else { inner }
+  let buf = if prog.wrapped { emitStmts(["(()=>\{"], &prog.body).push("\})();") } else { emitStmts([], &prog.body) }
+  buf.join("")
 }
 
 /// Emits a CSP-nonce-protected `<script>` HTML element containing the rendered program.

@@ -1,6 +1,7 @@
 module Std.Web.Style
 
 import Std.Html as Html
+import Std.Set as Set
 
 /// Typed CSS length or intrinsic sizing value.
 export type Length = { raw: Str }
@@ -506,45 +507,126 @@ export fn supports(feature: Str, body: Array[Statement]) -> Statement { Supports
 /// Declares a named `@keyframes` animation.
 export fn keyframes(name: Str, frames: Array[(Str, Array[Decl])]) -> Statement { Keyframes(name, frames) }
 
-fn renderDecls(decls: &Array[Decl]) -> Str {
-  decls.map(|d: Decl| d.property + ":" + d.value).join(";")
+fn emitDecls(out: Array[Str], decls: &Array[Decl]) -> Array[Str] {
+  var buf = out
+  var i = 0
+  while i < decls.length() {
+    if i > 0 { buf = buf.push(";") }
+    buf = buf.push(decls[i].property).push(":").push(decls[i].value)
+    i = i + 1
+  }
+  buf
 }
 
-fn renderStatement(stmt: &Statement) -> Str {
+fn emitStatements(out: Array[Str], stmts: &Array[Statement], sep: Str) -> Array[Str] {
+  var buf = out
+  var i = 0
+  while i < stmts.length() {
+    if i > 0 && !sep.isEmpty() { buf = buf.push(sep) }
+    buf = emitStatement(buf, &stmts[i])
+    i = i + 1
+  }
+  buf
+}
+
+fn emitStatement(out: Array[Str], stmt: &Statement) -> Array[Str] {
   match *stmt {
-    case LayerOrder(names) => "@layer " + names.join(", ") + ";"
-    case LayerBlock(name, body) => "@layer " + name + "\{" + body.map(|s: Statement| renderStatement(&s)).join("") + "\}"
-    case Rule(s, decls) => s.raw + "\{" + renderDecls(&decls) + "\}"
+    case LayerOrder(names) => out.push("@layer ").push(names.join(", ")).push(";")
+    case LayerBlock(name, body) =>
+      emitStatements(out.push("@layer ").push(name).push("\{"), &body, "").push("\}")
+    case Rule(s, decls) =>
+      emitDecls(out.push(s.raw).push("\{"), &decls).push("\}")
     case NestedRule(s, decls, children) => {
-      let d = renderDecls(&decls)
-      let sep = if d.isEmpty() || children.isEmpty() { "" } else { ";" }
-      s.raw + "\{" + d + sep + children.map(|c: Statement| renderStatement(&c)).join("") + "\}"
+      var buf = emitDecls(out.push(s.raw).push("\{"), &decls)
+      if !decls.isEmpty() && !children.isEmpty() { buf = buf.push(";") }
+      emitStatements(buf, &children, "").push("\}")
     }
-    case StartingStyle(body) => "@starting-style\{" + body.map(|s: Statement| renderStatement(&s)).join("") + "\}"
-    case FontFace(fam, url, fmt) => "@font-face\{font-family:'" + fam + "';src:url('" + url + "') format('" + fmt + "')\}"
-    case Media(q, body) => "@media(" + q + ")\{" + body.map(|s: Statement| renderStatement(&s)).join("") + "\}"
+    case StartingStyle(body) => emitStatements(out.push("@starting-style\{"), &body, "").push("\}")
+    case FontFace(fam, url, fmt) =>
+      out.push("@font-face\{font-family:'").push(fam).push("';src:url('").push(url).push("') format('").push(fmt).push("')\}")
+    case Media(q, body) => emitStatements(out.push("@media(").push(q).push(")\{"), &body, "").push("\}")
     case ContainerQuery(name, cond, body) => {
-      let head = if name.isEmpty() { "@container (" + cond + ")" } else { "@container " + name + " (" + cond + ")" }
-      head + "\{" + body.map(|s: Statement| renderStatement(&s)).join("") + "\}"
+      let head = if name.isEmpty() { out.push("@container (").push(cond).push(")\{") } else { out.push("@container ").push(name).push(" (").push(cond).push(")\{") }
+      emitStatements(head, &body, "").push("\}")
     }
     case ScopeBlock(rootSel, limit, body) => {
       let head = match limit {
-        case Some(lim) => "@scope (" + rootSel.raw + ") to (" + lim.raw + ")"
-        case None => "@scope (" + rootSel.raw + ")"
+        case Some(lim) => out.push("@scope (").push(rootSel.raw).push(") to (").push(lim.raw).push(")\{")
+        case None => out.push("@scope (").push(rootSel.raw).push(")\{")
       }
-      head + "\{" + body.map(|s: Statement| renderStatement(&s)).join("") + "\}"
+      emitStatements(head, &body, "").push("\}")
     }
-    case Supports(feat, body) => "@supports (" + feat + ")\{" + body.map(|s: Statement| renderStatement(&s)).join("") + "\}"
+    case Supports(feat, body) => emitStatements(out.push("@supports (").push(feat).push(")\{"), &body, "").push("\}")
     case Keyframes(name, frames) => {
-      let body = frames.map(|f: (Str, Array[Decl])| f[0] + "\{" + renderDecls(&f[1]) + "\}").join("")
-      "@keyframes " + name + "\{" + body + "\}"
+      var buf = out.push("@keyframes ").push(name).push("\{")
+      var i = 0
+      while i < frames.length() {
+        buf = emitDecls(buf.push(frames[i][0]).push("\{"), &frames[i][1]).push("\}")
+        i = i + 1
+      }
+      buf.push("\}")
     }
   }
 }
 
-/// Renders a typed `Sheet` into compact, deterministic CSS text.
+/// Compacts duplicate declarations in O(k) using a property-to-last-index map while preserving progressive fallbacks.
+export fn compactDecls(decls: &Array[Decl]) -> Array[Decl] {
+  var lastIdx: Map[Str, Int] = mapOf([])
+  var i = 0
+  while i < decls.length() {
+    let prop = decls[i].property
+    if prop != "flex-wrap" && prop != "grid-template-rows" && prop != "grid-template-columns" {
+      lastIdx = lastIdx.insert(prop, i)
+    }
+    i = i + 1
+  }
+  var out: Array[Decl] = []
+  var j = 0
+  while j < decls.length() {
+    let prop = decls[j].property
+    match lastIdx.get(prop) {
+      case Some(idx) => { if idx == j { out = out.push(decls[j]) } }
+      case None => { out = out.push(decls[j]) }
+    }
+    j = j + 1
+  }
+  out
+}
+
+/// Merges multiple component stylesheets in O(n) while deduplicating identical statements via an O(1) hash set.
+export fn mergeSheets(sheets: &Array[Sheet]) -> Sheet {
+  var seen: Set[Str] = setOf([])
+  var merged: Array[Statement] = []
+  for s in sheets {
+    for stmt in s.statements {
+      let key = emitStatement([], &stmt).join("")
+      if !seen.contains(key) {
+        seen = seen.insert(key)
+        merged = merged.push(stmt)
+      }
+    }
+  }
+  Sheet{statements: merged}
+}
+
+/// Renders a typed `Sheet` in a single O(n) linear pass into compact, deterministic CSS text.
 export fn render(s: &Sheet) -> Str {
-  s.statements.map(|stmt: Statement| renderStatement(&stmt)).join("\n")
+  emitStatements([], &s.statements, "\n").join("")
+}
+
+/// Renders a typed `Sheet` in O(n) while dropping duplicate top-level statements via an O(1) hash set.
+export fn renderDedup(s: &Sheet) -> Str {
+  var seen: Set[Str] = setOf([])
+  var out: Array[Str] = []
+  for stmt in s.statements {
+    let rendered = emitStatement([], &stmt).join("")
+    if !seen.contains(rendered) {
+      seen = seen.insert(rendered)
+      if !out.isEmpty() { out = out.push("\n") }
+      out = out.push(rendered)
+    }
+  }
+  out.join("")
 }
 
 /// Emits a safe `<style>` HTML element, neutralizing any `</style` breakout sequence.

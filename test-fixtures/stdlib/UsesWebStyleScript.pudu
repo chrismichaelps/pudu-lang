@@ -3,8 +3,8 @@ module UsesWebStyleScript
 import Std.Html as Html
 import Std.Web.Script as Js
 import Std.Web.Script.Runtime as Rt
-import Std.Web.Style as S
 import Std.Web.Style.Extended as Ex
+import Std.Web.Style as S
 
 fn check(ok: Bool, msg: Str) -> () {
   if !ok {
@@ -19,138 +19,138 @@ fn main() -> Int {
   let subgridRows = S.gridTemplateRowsSubgrid("auto 1fr")
   let clamped = Ex.lineClamp(3)
   let sheet = S.sheet([
-    S.layerOrder(["reset", "base", "theme", "components"]),
-    S.fontFace("Modern Sans", "/fonts/modern-sans.woff2", "woff2"),
-    S.inLayer("theme", [
-      S.rule(S.root(), [
-        S.colorScheme(S.LightDark),
-        S.token("surface", S.lightDark(S.hex("#ffffff"), S.hex("#0d1117"))),
-        S.token("accent", S.oklch(0.55, 0.22, 260.0)),
-        S.token("mix-neutral", Ex.colorMixOklab(S.hex("#ffffff"), 80, S.hex("#000000"))),
-        S.token("mix-vivid", Ex.colorMixOklch(S.hex("#007aff"), 50, S.hex("#34c759"))),
-        S.token("grad", Ex.linearGradient("to bottom", Ex.InOklab, [S.hex("#ffffff"), S.hex("#eef2ff")])),
-        S.accentColor(S.tokenRef("accent")),
-        Ex.scrollbarColor(S.hex("#6b6b6b"), S.hex("#eeeeee")),
-        Ex.scrollbarWidthThin(),
-        S.decl("color-interpolation", "oklch")
-      ])
-    ]),
-    S.inLayer("components", [
-      S.rule(S.attrIs("data-slot", "card"), [
-        Ex.boxSizingBorderBox(),
-        S.displayMode(S.Grid),
-        S.flexDirection(S.Column),
-        S.flexWrap(S.Wrap),
-        balanced[0],
-        balanced[1],
-        S.flex(1, 1, S.px(240)),
-        S.gridTemplateColumns("repeat(auto-fit, " + S.minmaxLen(S.px(200), S.fr(1.0)).raw + ")"),
-        S.gridTemplateRows("auto 1fr"),
-        subgridRows[0],
-        subgridRows[1],
-        Ex.gridArea("main"),
-        Ex.gridColumn("span 2"),
-        Ex.gridRow("1 / 3"),
-        S.gap(S.rem(1.0)),
-        S.alignItems(S.SafeCenter),
-        S.justifyContent(S.SpaceBetween),
-        S.placeItems(S.AlignCenter),
-        S.placeContent(S.JustifyCenter),
-        S.inlineSize(S.fitContent()),
-        S.blockSize(S.autoSize()),
-        S.minInlineSize(S.zero()),
-        Ex.minBlockSize(S.lh(2.0)),
-        Ex.maxInlineSize(S.ch(60)),
-        S.maxBlockSize(S.dvh(90.0)),
-        S.padding(S.em(1.0)),
-        S.paddingBlock(S.pct(2.0)),
-        S.paddingInline(S.cqi(4.0)),
-        S.marginBlock(S.cqb(2.0)),
-        S.marginInline(S.dvw(1.0)),
-        S.marginInlineStartAuto(),
-        S.background(S.tokenRef("surface")),
-        S.color(S.currentColor()),
-        S.border(S.px(1), S.transparent()),
-        S.borderBlockEnd(S.px(1), S.namedColor("silver")),
-        S.borderInlineEnd(S.px(1), S.namedColor("silver")),
-        S.borderRadius(S.px(14)),
-        S.cornerShape(S.Squircle),
-        S.fontSize(S.clampLen(S.rem(1.0), S.cqi(4.0), S.rem(2.0))),
-        S.fontWeight(600),
-        S.fontFamily("system-ui, sans-serif"),
-        S.lineHeight(1.5),
-        Ex.textAlign(Ex.TextStart),
-        Ex.textWrap(Ex.TextBalance),
-        Ex.overflowWrap(Ex.BreakWord),
-        Ex.hyphensAuto(),
-        Ex.letterSpacing(S.em(0.02)),
-        Ex.fontVariantNumericTabular(),
-        Ex.whiteSpace(Ex.WsNormal),
-        S.overflow(S.OverflowAuto),
-        S.scrollbarGutter(S.Stable),
-        S.overscrollBehavior(S.Contain),
-        S.container("card", S.InlineSize),
-        S.aspectRatio(16, 9),
-        S.transition("opacity 150ms, display 150ms, overlay 150ms"),
-        Ex.transitionBehaviorAllowDiscrete(),
-        S.cursor("pointer"),
-        Ex.contentVisibilityAuto(),
-        Ex.containIntrinsicBlockSize(S.lh(12.0)),
-        Ex.contain(Ex.LayoutStylePaint)
-      ]),
-      S.rule(Ex.popoverOpen(S.attr("popover")), [
-        Ex.position(Ex.PosFixed),
-        Ex.inset(S.zero()),
-        Ex.insetBlockStart(S.px(8)),
-        Ex.insetBlockEnd(S.px(8)),
-        Ex.insetInlineStart(S.px(8)),
-        Ex.insetInlineEnd(S.px(8)),
-        Ex.zIndex(10),
-        Ex.anchorName("trigger"),
-        Ex.positionAnchor("trigger"),
-        Ex.positionArea("block-end span-inline-end"),
-        Ex.positionTryFallbacks("flip-block, flip-inline"),
-        Ex.opacity(1.0),
-        Ex.transform("translateZ(0)"),
-        Ex.translate(S.zero(), S.px(4)),
-        Ex.scale(1.0),
-        Ex.rotateDeg(0.0),
-        Ex.animation("fade 200ms ease-out"),
-        Ex.animationTimelineScroll(),
-        Ex.animationTimelineView(),
-        Ex.viewTransitionName("popover-card"),
-        Ex.willChange("transform"),
-        Ex.boxShadow("0 12px 32px rgba(0,0,0,.15)"),
-        Ex.filter("drop-shadow(0 2px 4px rgba(0,0,0,.1))"),
-        Ex.backdropFilter("blur(12px)"),
-        Ex.mixBlendMode(Ex.SoftLight),
-        Ex.isolationIsolate(),
-        Ex.clipPath("inset(0 round 12px)"),
-        Ex.maskImage("linear-gradient(to bottom, black 80%, transparent)"),
-        Ex.outline(S.px(2), S.tokenRef("accent")),
-        Ex.outlineOffset(S.px(2)),
-        Ex.userSelect("none"),
-        Ex.pointerEvents("auto")
-      ]),
-      S.rule(S.cls("clamp3"), clamped),
-      S.nestedRule(Ex.host(), [S.displayMode(S.Block)], [
-        S.startingStyle([S.rule(S.sel("&"), [Ex.opacity(0.0)])]),
-        Ex.optInMotion([S.rule(S.cls("spin"), [Ex.animation("fade 1s linear infinite")])]),
-        Ex.reducedMotion([S.rule(S.cls("spin"), [S.transition("none")])])
-      ]),
-      S.rule(Ex.hostIs(S.attr("disabled")), [Ex.opacity(0.5)]),
-      S.rule(Ex.slotted(S.el("span")), [S.inlineSize(S.svw(50.0)), S.blockSize(S.svh(10.0))]),
-      S.rule(Ex.part(S.el("pudu-card"), "header"), [S.padding(S.px(8))]),
-      S.rule(S.hoverNotDisabled(S.focusVisible(S.attr("data-btn"))), [S.inlineSize(S.minContent()), S.blockSize(S.maxContent())]),
-      S.rule(S.disabledSel(S.descendant(S.cls("wrap"), S.child(S.el("div"), S.sel("button")))), [S.inlineSize(S.dvb(10.0)), S.blockSize(S.dvi(10.0)), S.padding(S.rawLen("calc(1rem + 2px)"))]),
-      S.rule(S.whereSel([S.isSel([S.hasSel(S.el("label"), S.pseudo(S.el("input"), ":checked"))]), S.notSel(S.el("li"), S.pseudo(S.el("li"), ":last-child"))]), [S.displayMode(S.Flex)]),
-      S.media("prefers-reduced-motion: reduce", [S.rule(S.el("div"), [S.transition("none")])]),
-      S.containerQuery("card", "inline-size > 400px", [S.rule(S.cls("body"), [S.displayMode(S.Flex)])]),
-      S.atScope(S.cls("card"), Some(S.cls("content")), [S.rule(S.el("p"), [S.color(S.tokenRef("accent"))])]),
-      S.supports("corner-shape: squircle", [S.rule(S.cls("pill"), [S.cornerShape(S.Squircle)])]),
-      S.keyframes("fade", [("from", [S.decl("opacity", "0")]), ("to", [S.decl("opacity", "1")])])
+      S.layerOrder(["reset", "base", "theme", "components"]),
+      S.fontFace("Modern Sans", "/fonts/modern-sans.woff2", "woff2"),
+      S.inLayer("theme", [
+          S.rule(S.root(), [
+              S.colorScheme(S.LightDark),
+              S.token("surface", S.lightDark(S.hex("#ffffff"), S.hex("#0d1117"))),
+              S.token("accent", S.oklch(0.55, 0.22, 260.0)),
+              S.token("mix-neutral", Ex.colorMixOklab(S.hex("#ffffff"), 80, S.hex("#000000"))),
+              S.token("mix-vivid", Ex.colorMixOklch(S.hex("#007aff"), 50, S.hex("#34c759"))),
+              S.token("grad", Ex.linearGradient("to bottom", Ex.InOklab, [S.hex("#ffffff"), S.hex("#eef2ff")])),
+              S.accentColor(S.tokenRef("accent")),
+              Ex.scrollbarColor(S.hex("#6b6b6b"), S.hex("#eeeeee")),
+              Ex.scrollbarWidthThin(),
+              S.decl("color-interpolation", "oklch")
+            ])
+        ]),
+      S.inLayer("components", [
+          S.rule(S.attrIs("data-slot", "card"), [
+              Ex.boxSizingBorderBox(),
+              S.displayMode(S.Grid),
+              S.flexDirection(S.Column),
+              S.flexWrap(S.Wrap),
+              balanced[0],
+              balanced[1],
+              S.flex(1, 1, S.px(240)),
+              S.gridTemplateColumns("repeat(auto-fit, " + S.minmaxLen(S.px(200), S.fr(1.0)).raw + ")"),
+              S.gridTemplateRows("auto 1fr"),
+              subgridRows[0],
+              subgridRows[1],
+              Ex.gridArea("main"),
+              Ex.gridColumn("span 2"),
+              Ex.gridRow("1 / 3"),
+              S.gap(S.rem(1.0)),
+              S.alignItems(S.SafeCenter),
+              S.justifyContent(S.SpaceBetween),
+              S.placeItems(S.AlignCenter),
+              S.placeContent(S.JustifyCenter),
+              S.inlineSize(S.fitContent()),
+              S.blockSize(S.autoSize()),
+              S.minInlineSize(S.zero()),
+              Ex.minBlockSize(S.lh(2.0)),
+              Ex.maxInlineSize(S.ch(60)),
+              S.maxBlockSize(S.dvh(90.0)),
+              S.padding(S.em(1.0)),
+              S.paddingBlock(S.pct(2.0)),
+              S.paddingInline(S.cqi(4.0)),
+              S.marginBlock(S.cqb(2.0)),
+              S.marginInline(S.dvw(1.0)),
+              S.marginInlineStartAuto(),
+              S.background(S.tokenRef("surface")),
+              S.color(S.currentColor()),
+              S.border(S.px(1), S.transparent()),
+              S.borderBlockEnd(S.px(1), S.namedColor("silver")),
+              S.borderInlineEnd(S.px(1), S.namedColor("silver")),
+              S.borderRadius(S.px(14)),
+              S.cornerShape(S.Squircle),
+              S.fontSize(S.clampLen(S.rem(1.0), S.cqi(4.0), S.rem(2.0))),
+              S.fontWeight(600),
+              S.fontFamily("system-ui, sans-serif"),
+              S.lineHeight(1.5),
+              Ex.textAlign(Ex.TextStart),
+              Ex.textWrap(Ex.TextBalance),
+              Ex.overflowWrap(Ex.BreakWord),
+              Ex.hyphensAuto(),
+              Ex.letterSpacing(S.em(0.02)),
+              Ex.fontVariantNumericTabular(),
+              Ex.whiteSpace(Ex.WsNormal),
+              S.overflow(S.OverflowAuto),
+              S.scrollbarGutter(S.Stable),
+              S.overscrollBehavior(S.Contain),
+              S.container("card", S.InlineSize),
+              S.aspectRatio(16, 9),
+              S.transition("opacity 150ms, display 150ms, overlay 150ms"),
+              Ex.transitionBehaviorAllowDiscrete(),
+              S.cursor("pointer"),
+              Ex.contentVisibilityAuto(),
+              Ex.containIntrinsicBlockSize(S.lh(12.0)),
+              Ex.contain(Ex.LayoutStylePaint)
+            ]),
+          S.rule(Ex.popoverOpen(S.attr("popover")), [
+              Ex.position(Ex.PosFixed),
+              Ex.inset(S.zero()),
+              Ex.insetBlockStart(S.px(8)),
+              Ex.insetBlockEnd(S.px(8)),
+              Ex.insetInlineStart(S.px(8)),
+              Ex.insetInlineEnd(S.px(8)),
+              Ex.zIndex(10),
+              Ex.anchorName("trigger"),
+              Ex.positionAnchor("trigger"),
+              Ex.positionArea("block-end span-inline-end"),
+              Ex.positionTryFallbacks("flip-block, flip-inline"),
+              Ex.opacity(1.0),
+              Ex.transform("translateZ(0)"),
+              Ex.translate(S.zero(), S.px(4)),
+              Ex.scale(1.0),
+              Ex.rotateDeg(0.0),
+              Ex.animation("fade 200ms ease-out"),
+              Ex.animationTimelineScroll(),
+              Ex.animationTimelineView(),
+              Ex.viewTransitionName("popover-card"),
+              Ex.willChange("transform"),
+              Ex.boxShadow("0 12px 32px rgba(0,0,0,.15)"),
+              Ex.filter("drop-shadow(0 2px 4px rgba(0,0,0,.1))"),
+              Ex.backdropFilter("blur(12px)"),
+              Ex.mixBlendMode(Ex.SoftLight),
+              Ex.isolationIsolate(),
+              Ex.clipPath("inset(0 round 12px)"),
+              Ex.maskImage("linear-gradient(to bottom, black 80%, transparent)"),
+              Ex.outline(S.px(2), S.tokenRef("accent")),
+              Ex.outlineOffset(S.px(2)),
+              Ex.userSelect("none"),
+              Ex.pointerEvents("auto")
+            ]),
+          S.rule(S.cls("clamp3"), clamped),
+          S.nestedRule(Ex.host(), [S.displayMode(S.Block)], [
+              S.startingStyle([S.rule(S.sel("&"), [Ex.opacity(0.0)])]),
+              Ex.optInMotion([S.rule(S.cls("spin"), [Ex.animation("fade 1s linear infinite")])]),
+              Ex.reducedMotion([S.rule(S.cls("spin"), [S.transition("none")])])
+            ]),
+          S.rule(Ex.hostIs(S.attr("disabled")), [Ex.opacity(0.5)]),
+          S.rule(Ex.slotted(S.el("span")), [S.inlineSize(S.svw(50.0)), S.blockSize(S.svh(10.0))]),
+          S.rule(Ex.part(S.el("pudu-card"), "header"), [S.padding(S.px(8))]),
+          S.rule(S.hoverNotDisabled(S.focusVisible(S.attr("data-btn"))), [S.inlineSize(S.minContent()), S.blockSize(S.maxContent())]),
+          S.rule(S.disabledSel(S.descendant(S.cls("wrap"), S.child(S.el("div"), S.sel("button")))), [S.inlineSize(S.dvb(10.0)), S.blockSize(S.dvi(10.0)), S.padding(S.rawLen("calc(1rem + 2px)"))]),
+          S.rule(S.whereSel([S.isSel([S.hasSel(S.el("label"), S.pseudo(S.el("input"), ":checked"))]), S.notSel(S.el("li"), S.pseudo(S.el("li"), ":last-child"))]), [S.displayMode(S.Flex)]),
+          S.media("prefers-reduced-motion: reduce", [S.rule(S.el("div"), [S.transition("none")])]),
+          S.containerQuery("card", "inline-size > 400px", [S.rule(S.cls("body"), [S.displayMode(S.Flex)])]),
+          S.atScope(S.cls("card"), Some(S.cls("content")), [S.rule(S.el("p"), [S.color(S.tokenRef("accent"))])]),
+          S.supports("corner-shape: squircle", [S.rule(S.cls("pill"), [S.cornerShape(S.Squircle)])]),
+          S.keyframes("fade", [("from", [S.decl("opacity", "0")]), ("to", [S.decl("opacity", "1")])])
+        ])
     ])
-  ])
 
   let css = S.render(&sheet)
   check(css.contains("@layer reset, base, theme, components;"), "emits upfront layer order")
@@ -168,91 +168,91 @@ fn main() -> Int {
 
   // 2. Complete Std.Web.Script + Std.Web.Script.Runtime coverage
   let prog = Js.iife([
-    Rt.trustedTypesTinyfill(),
-    Rt.createTrustedPolicy("pol", "pudu-safe", Rt.arrowFn(["s"], [Js.returnStmt(Some(Js.ident("s")))])),
-    Rt.defineCustomElement("pudu-badge", "PuduBadge", [Rt.consoleLog([Js.litStr("mounted")])], [Rt.consoleWarn([Js.litStr("unmounted")])]),
-    Rt.fnDecl("helper", ["x"], [Js.returnStmt(Some(Js.ident("x")))]),
-    Rt.asyncFnDecl("load", ["url", "userSig"], [
-      Js.constDecl("sig", Rt.abortSignalAny([Js.ident("userSig"), Js.abortTimeout(5000)])),
-      Js.constDecl("gate", Rt.promiseWithResolvers()),
-      Js.constDecl("mod", Rt.awaitExpr(Rt.dynamicImport("./lazy.js"))),
-      Js.exprStmt(Rt.awaitExpr(Rt.yieldToMain())),
-      Rt.tryCatchFinally(
-        [
-          Js.constDecl("res", Rt.awaitExpr(Rt.fetchExpr(Js.ident("url"), Some(Js.rawExpr("\{signal:sig\}"))))),
-          Js.constDecl("raw", Rt.textDecode(Rt.textEncode(Js.litStr("utf8")))),
-          Js.constDecl("parsed", Rt.jsonParse(Rt.jsonStringify(Js.ident("raw")))),
-          Js.returnStmt(Some(Js.ident("parsed")))
-        ],
-        "err",
-        [Rt.consoleError([Js.ident("err")]), Rt.throwError(Js.litStr("load failed"), Some(Js.ident("err")))],
-        [Js.exprStmt(Js.ident("gate"))]
-      )
-    ]),
-    Js.constDecl("mqDark", Rt.matchMediaDark()),
-    Rt.onColorSchemeChange("mq", [Js.constDecl("dark", Js.prop(Js.ident("mq"), "matches"))]),
-    Js.letDecl("savedTheme", Js.litStr("light")),
-    Rt.storageGet("savedTheme", "theme", Js.litStr("light")),
-    Rt.storageSet("theme", Js.ident("savedTheme")),
-    Rt.storageRemove("theme"),
-    Js.constDecl("tId", Rt.setTimer(100, [Rt.consoleLog([Js.litStr("tick")])])),
-    Rt.clearTimer(Js.ident("tId")),
-    Js.constDecl("arr", Js.arrayExpr([Js.litInt(3), Js.litInt(1), Js.litInt(2)])),
-    Js.constDecl("s1", Rt.toSorted(Js.ident("arr"), Rt.arrowFn(["a", "b"], [Js.returnStmt(Some(Js.binOp("-", Js.ident("a"), Js.ident("b"))))]))),
-    Js.constDecl("s2", Rt.toReversed(Js.ident("s1"))),
-    Js.constDecl("s3", Rt.toSpliced(Js.ident("s2"), Js.litInt(0), Js.litInt(1), [Js.litInt(9)])),
-    Js.constDecl("s4", Rt.arrayWith(Js.ident("s3"), Js.litInt(0), Js.litInt(7))),
-    Js.constDecl("f1", Rt.findLast(Js.ident("s4"), Rt.arrowFn(["x"], [Js.returnStmt(Some(Js.binOp(">", Js.ident("x"), Js.litInt(1))))]))),
-    Js.constDecl("f2", Rt.findLastIndex(Js.ident("s4"), Rt.arrowFn(["x"], [Js.returnStmt(Some(Js.binOp(">", Js.ident("x"), Js.litInt(1))))]))),
-    Js.constDecl("g1", Rt.objectGroupBy(Js.ident("s4"), Rt.arrowFn(["x"], [Js.returnStmt(Some(Js.litStr("k")))]))),
-    Js.constDecl("g2", Rt.mapGroupBy(Js.ident("s4"), Rt.arrowFn(["x"], [Js.returnStmt(Some(Js.ident("x")))]))),
-    Js.constDecl("hasK", Rt.objectHasOwn(Js.ident("g1"), Js.litStr("k"))),
-    Js.constDecl("asyncCb", Rt.asyncArrowFn(["x"], [Js.returnStmt(Some(Js.ident("x")))])),
-    Rt.whileStmt(Js.litBool(false), [Js.returnStmt(None)]),
-    Rt.forOf("item", Js.ident("s4"), [Rt.consoleLog([Js.ident("item")])]),
-    Js.forEachAll("[data-player]", "root", [
-      Js.constDecl("list", Js.query(Js.ident("root"), "[data-list]")),
-      Js.constDecl("all", Js.queryAll(Js.ident("root"), "button")),
-      Js.constDecl("dlg", Js.query(Js.ident("root"), "dialog")),
-      Rt.showModal(Js.ident("dlg")),
-      Rt.closeDialog(Js.ident("dlg")),
-      Rt.togglePopover(Js.ident("list")),
-      Rt.setStyleProp(Js.ident("root"), "--accent", Js.litStr("#007aff")),
-      Rt.removeStyleProp(Js.ident("root"), "--accent"),
-      Js.constDecl("inlineAccent", Rt.getStyleProp(Js.ident("root"), "--accent")),
-      Js.constDecl("compAccent", Rt.getComputedStyleProp(Js.ident("root"), "--accent")),
-      Rt.classAdd(Js.ident("root"), "active"),
-      Rt.classRemove(Js.ident("root"), "loading"),
-      Rt.classToggle(Js.ident("root"), "open"),
-      Js.constDecl("isOpen", Rt.classContains(Js.ident("root"), "open")),
-      Js.letDecl("count", Js.litInt(0)),
-      Js.assign(Js.ident("count"), Js.binOp("+", Js.ident("count"), Js.litInt(1))),
-      Js.onDelegated(Js.ident("root"), "click", "[data-toggle]", "btn", [
-        Js.toggleBoolAttr(Js.ident("btn"), "data-checked"),
-        Js.setAttr(Js.ident("root"), "data-last", Js.getAttr(Js.ident("btn"), "data-tag")),
-        Js.removeAttr(Js.ident("btn"), "data-pending"),
-        Js.ifElse(
-          Js.notExpr(Js.hasAttr(Js.ident("btn"), "disabled")),
-          [
-            Js.setText(Js.ident("list"), Js.litStr("safe </script> text")),
-            Js.replaceChildren(Js.ident("list"), [Js.createEl("span")]),
-            Js.appendChild(Js.ident("list"), Js.createEl("div")),
-            Js.dispatchCustomEvent(Js.ident("root"), "pudu:toggle", Js.structuredCloneExpr(Js.arrayExpr([Js.litBool(true), Js.nullExpr()])), true, true),
-            Js.copyToClipboard(Js.ternary(Js.litBool(true), Js.litStr("copied"), Js.litStr("")))
-          ],
-          [Js.returnStmt(None)]
-        )
-      ]),
-      Js.on(Js.ident("root"), "input", "ev", [
-        Js.preventDefault("ev"),
-        Js.constDecl("val", Js.getValue(Js.prop(Js.ident("ev"), "target"))),
-        Js.setValue(Js.prop(Js.ident("ev"), "target"), Js.ident("val")),
-        Js.constDecl("qs", Js.urlSearchParams(Js.litStr("?a=1"))),
-        Js.constDecl("hit", Js.closest(Js.prop(Js.ident("ev"), "target"), "[data-player]")),
-        Js.ifStmt(Js.ident("hit"), [Js.exprStmt(Js.call(Js.ident("void"), [Js.method(Js.ident("qs"), "get", [Js.litStr("a")])]))])
-      ])
+      Rt.trustedTypesTinyfill(),
+      Rt.createTrustedPolicy("pol", "pudu-safe", Rt.arrowFn(["s"], [Js.returnStmt(Some(Js.ident("s")))])),
+      Rt.defineCustomElement("pudu-badge", "PuduBadge", [Rt.consoleLog([Js.litStr("mounted")])], [Rt.consoleWarn([Js.litStr("unmounted")])]),
+      Rt.fnDecl("helper", ["x"], [Js.returnStmt(Some(Js.ident("x")))]),
+      Rt.asyncFnDecl("load", ["url", "userSig"], [
+          Js.constDecl("sig", Rt.abortSignalAny([Js.ident("userSig"), Js.abortTimeout(5000)])),
+          Js.constDecl("gate", Rt.promiseWithResolvers()),
+          Js.constDecl("mod", Rt.awaitExpr(Rt.dynamicImport("./lazy.js"))),
+          Js.exprStmt(Rt.awaitExpr(Rt.yieldToMain())),
+          Rt.tryCatchFinally(
+            [
+              Js.constDecl("res", Rt.awaitExpr(Rt.fetchExpr(Js.ident("url"), Some(Js.rawExpr("\{signal:sig\}"))))),
+              Js.constDecl("raw", Rt.textDecode(Rt.textEncode(Js.litStr("utf8")))),
+              Js.constDecl("parsed", Rt.jsonParse(Rt.jsonStringify(Js.ident("raw")))),
+              Js.returnStmt(Some(Js.ident("parsed")))
+            ],
+            "err",
+            [Rt.consoleError([Js.ident("err")]), Rt.throwError(Js.litStr("load failed"), Some(Js.ident("err")))],
+            [Js.exprStmt(Js.ident("gate"))]
+          )
+        ]),
+      Js.constDecl("mqDark", Rt.matchMediaDark()),
+      Rt.onColorSchemeChange("mq", [Js.constDecl("dark", Js.prop(Js.ident("mq"), "matches"))]),
+      Js.letDecl("savedTheme", Js.litStr("light")),
+      Rt.storageGet("savedTheme", "theme", Js.litStr("light")),
+      Rt.storageSet("theme", Js.ident("savedTheme")),
+      Rt.storageRemove("theme"),
+      Js.constDecl("tId", Rt.setTimer(100, [Rt.consoleLog([Js.litStr("tick")])])),
+      Rt.clearTimer(Js.ident("tId")),
+      Js.constDecl("arr", Js.arrayExpr([Js.litInt(3), Js.litInt(1), Js.litInt(2)])),
+      Js.constDecl("s1", Rt.toSorted(Js.ident("arr"), Rt.arrowFn(["a", "b"], [Js.returnStmt(Some(Js.binOp("-", Js.ident("a"), Js.ident("b"))))]))),
+      Js.constDecl("s2", Rt.toReversed(Js.ident("s1"))),
+      Js.constDecl("s3", Rt.toSpliced(Js.ident("s2"), Js.litInt(0), Js.litInt(1), [Js.litInt(9)])),
+      Js.constDecl("s4", Rt.arrayWith(Js.ident("s3"), Js.litInt(0), Js.litInt(7))),
+      Js.constDecl("f1", Rt.findLast(Js.ident("s4"), Rt.arrowFn(["x"], [Js.returnStmt(Some(Js.binOp(">", Js.ident("x"), Js.litInt(1))))]))),
+      Js.constDecl("f2", Rt.findLastIndex(Js.ident("s4"), Rt.arrowFn(["x"], [Js.returnStmt(Some(Js.binOp(">", Js.ident("x"), Js.litInt(1))))]))),
+      Js.constDecl("g1", Rt.objectGroupBy(Js.ident("s4"), Rt.arrowFn(["x"], [Js.returnStmt(Some(Js.litStr("k")))]))),
+      Js.constDecl("g2", Rt.mapGroupBy(Js.ident("s4"), Rt.arrowFn(["x"], [Js.returnStmt(Some(Js.ident("x")))]))),
+      Js.constDecl("hasK", Rt.objectHasOwn(Js.ident("g1"), Js.litStr("k"))),
+      Js.constDecl("asyncCb", Rt.asyncArrowFn(["x"], [Js.returnStmt(Some(Js.ident("x")))])),
+      Rt.whileStmt(Js.litBool(false), [Js.returnStmt(None)]),
+      Rt.forOf("item", Js.ident("s4"), [Rt.consoleLog([Js.ident("item")])]),
+      Js.forEachAll("[data-player]", "root", [
+          Js.constDecl("list", Js.query(Js.ident("root"), "[data-list]")),
+          Js.constDecl("all", Js.queryAll(Js.ident("root"), "button")),
+          Js.constDecl("dlg", Js.query(Js.ident("root"), "dialog")),
+          Rt.showModal(Js.ident("dlg")),
+          Rt.closeDialog(Js.ident("dlg")),
+          Rt.togglePopover(Js.ident("list")),
+          Rt.setStyleProp(Js.ident("root"), "--accent", Js.litStr("#007aff")),
+          Rt.removeStyleProp(Js.ident("root"), "--accent"),
+          Js.constDecl("inlineAccent", Rt.getStyleProp(Js.ident("root"), "--accent")),
+          Js.constDecl("compAccent", Rt.getComputedStyleProp(Js.ident("root"), "--accent")),
+          Rt.classAdd(Js.ident("root"), "active"),
+          Rt.classRemove(Js.ident("root"), "loading"),
+          Rt.classToggle(Js.ident("root"), "open"),
+          Js.constDecl("isOpen", Rt.classContains(Js.ident("root"), "open")),
+          Js.letDecl("count", Js.litInt(0)),
+          Js.assign(Js.ident("count"), Js.binOp("+", Js.ident("count"), Js.litInt(1))),
+          Js.onDelegated(Js.ident("root"), "click", "[data-toggle]", "btn", [
+              Js.toggleBoolAttr(Js.ident("btn"), "data-checked"),
+              Js.setAttr(Js.ident("root"), "data-last", Js.getAttr(Js.ident("btn"), "data-tag")),
+              Js.removeAttr(Js.ident("btn"), "data-pending"),
+              Js.ifElse(
+                Js.notExpr(Js.hasAttr(Js.ident("btn"), "disabled")),
+                [
+                  Js.setText(Js.ident("list"), Js.litStr("safe </script> text")),
+                  Js.replaceChildren(Js.ident("list"), [Js.createEl("span")]),
+                  Js.appendChild(Js.ident("list"), Js.createEl("div")),
+                  Js.dispatchCustomEvent(Js.ident("root"), "pudu:toggle", Js.structuredCloneExpr(Js.arrayExpr([Js.litBool(true), Js.nullExpr()])), true, true),
+                  Js.copyToClipboard(Js.ternary(Js.litBool(true), Js.litStr("copied"), Js.litStr("")))
+                ],
+                [Js.returnStmt(None)]
+              )
+            ]),
+          Js.on(Js.ident("root"), "input", "ev", [
+              Js.preventDefault("ev"),
+              Js.constDecl("val", Js.getValue(Js.prop(Js.ident("ev"), "target"))),
+              Js.setValue(Js.prop(Js.ident("ev"), "target"), Js.ident("val")),
+              Js.constDecl("qs", Js.urlSearchParams(Js.litStr("?a=1"))),
+              Js.constDecl("hit", Js.closest(Js.prop(Js.ident("ev"), "target"), "[data-player]")),
+              Js.ifStmt(Js.ident("hit"), [Js.exprStmt(Js.call(Js.ident("void"), [Js.method(Js.ident("qs"), "get", [Js.litStr("a")])]))])
+            ])
+        ])
     ])
-  ])
 
   let js = Js.render(&prog)
   check(js.startsWith("(()=>\{"), "iife wraps program")
@@ -279,6 +279,33 @@ fn main() -> Int {
 
   let extTag = Html.render(&Js.externalModule("/assets/player.js"))
   check(extTag.contains("type=\"module\"") && extTag.contains("src=\"/assets/player.js\""), "emits external ES module tag")
+
+  // 3. Large-scale O(n) linear emission, compaction, and hash-set deduplication check
+  let compacted = S.compactDecls(&[
+    S.padding(S.px(8)),
+    S.padding(S.px(16)),
+    S.flexWrap(S.Wrap),
+    S.decl("flex-wrap", "balance")
+  ])
+  check(compacted.length() == 3 && compacted[0].value == "16px", "compactDecls keeps last override and preserves flex-wrap fallback")
+
+  var manySheets: Array[S.Sheet] = []
+  var idx = 0
+  while idx < 250 {
+    let shared = S.rule(S.cls("shared"), [S.displayMode(S.Flex)])
+    let unique = S.rule(S.cls("item-{idx}"), [S.padding(S.px(idx))])
+    manySheets = manySheets.push(S.sheet([shared, unique]))
+    idx = idx + 1
+  }
+  let mergedSheet = S.mergeSheets(&manySheets)
+  check(mergedSheet.statements.length() == 251, "mergeSheets deduplicates 250 shared rules into 1 + 250 unique")
+  let dedupCss = S.renderDedup(&S.sheet([S.rule(S.cls("dup"), [S.gap(S.px(4))]), S.rule(S.cls("dup"), [S.gap(S.px(4))])]))
+  check(dedupCss == ".dup\{gap:4px\}", "renderDedup drops duplicate top-level rules")
+
+  let p1 = Js.program([Rt.trustedTypesTinyfill(), Js.constDecl("a", Js.litInt(1))])
+  let p2 = Js.program([Rt.trustedTypesTinyfill(), Js.constDecl("b", Js.litInt(2))])
+  let mergedProg = Js.mergePrograms(&[p1, p2])
+  check(mergedProg.body.length() == 3, "mergePrograms deduplicates shared top-level statements")
 
   let _ = print(js)
   let _ = print("WEB_STYLE_SCRIPT_OK")

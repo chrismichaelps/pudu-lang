@@ -19,11 +19,12 @@ Exports:
 - Color constructors: `hex`, `oklch`, `lightDark`, `tokenRef`, `currentColor`, `transparent`, `namedColor`.
 - Selector builders: `root`, `el`, `cls`, `attr`, `attrIs`, `sel`, `descendant`, `child`, `whereSel`, `isSel`, `hasSel`, `notSel`, `hoverNotDisabled`, `focusVisible`, `disabledSel`, `pseudo`.
 - Declaration builders: `decl`, `token`, `colorScheme`, `accentColor`, `displayMode`, `flexDirection`, `flexWrap`, `flexWrapBalance`, `flex`, `gridTemplateColumns`, `gridTemplateRows`, `gridTemplateRowsSubgrid`, `gap`, `alignItems`, `justifyContent`, `placeItems`, `placeContent`, `inlineSize`, `blockSize`, `minInlineSize`, `maxBlockSize`, `padding`, `paddingBlock`, `paddingInline`, `marginBlock`, `marginInline`, `marginInlineStartAuto`, `background`, `color`, `border`, `borderBlockEnd`, `borderInlineEnd`, `borderRadius`, `cornerShape`, `fontSize`, `fontWeight`, `fontFamily`, `lineHeight`, `overflow`, `scrollbarGutter`, `overscrollBehavior`, `container`, `aspectRatio`, `transition`, `cursor`.
-- Statement & rendering builders: `sheet`, `layerOrder`, `inLayer`, `rule`, `media`, `containerQuery`, `atScope`, `supports`, `keyframes`, `render`, `styleElement`.
+- Statement & rendering builders: `sheet`, `layerOrder`, `inLayer`, `rule`, `nestedRule`, `startingStyle`, `fontFace`, `media`, `containerQuery`, `atScope`, `supports`, `keyframes`, `compactDecls`, `mergeSheets`, `render`, `renderDedup`, `styleElement`.
 
 ## Algorithm and invariants
 
-- Pure data AST rendered deterministically to compact, valid CSS via `render(&sheet)`.
+- Single-pass O(n) linear chunk-buffer emitter (`Array[Str]` accumulated once and joined once at the root) avoiding quadratic recursive string concatenation on large multi-thousand-rule stylesheets.
+- `mergeSheets` and `renderDedup` use an O(1)-lookup `Set[Str]` to deduplicate identical statements across hundreds of components while preserving first-declaration cascade order; `compactDecls` uses a `Map[Str, Int]` to drop superseded properties in O(k) while preserving progressive-enhancement fallback pairs (`flex-wrap`, `grid-template-rows`, `grid-template-columns`).
 - Encourages logical properties (`inline-size`, `block-size`, `padding-block`, `padding-inline`, `margin-inline-start`), cascade layers (`@layer`), forgiving selectors (`:where()`, `:is()`, `:not()`), container queries (`@container`), and `light-dark()` / `oklch()` theming.
 - `styleElement(&sheet)` emits a `<style>` `Std.Html.Html` node while neutralizing any `</style` sequence inside rendered text so stylesheet output cannot break out of a `<style>` element.
 

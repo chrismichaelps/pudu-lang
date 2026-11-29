@@ -17,9 +17,12 @@ Exports:
 - AST types: `Expr`, `Stmt`, `Program`.
 - Expression builders: `ident`, `litStr`, `litInt`, `litBool`, `nullExpr`, `arrayExpr`, `prop`, `call`, `method`, `binOp`, `notExpr`, `ternary`, `query`, `queryAll`, `closest`, `getAttr`, `hasAttr`, `getValue`, `createEl`, `structuredCloneExpr`, `abortTimeout`, `urlSearchParams`, `newCustomEvent`.
 - Statement builders: `constDecl`, `letDecl`, `assign`, `exprStmt`, `ifStmt`, `ifElse`, `returnStmt`, `forEachAll`, `on`, `onDelegated`, `setAttr`, `removeAttr`, `toggleBoolAttr`, `setText`, `setValue`, `replaceChildren`, `appendChild`, `dispatchCustomEvent`, `copyToClipboard`, `preventDefault`.
-- Program & emission builders: `program`, `iife`, `render`, `scriptElement`, `externalModule`.
+- Program & emission builders: `program`, `iife`, `mergePrograms`, `render`, `renderExprStr`, `renderStmtStr`, `rawExpr`, `rawStmt`, `scriptElement`, `externalModule`.
 
 ## Algorithm and invariants
+
+- Single-pass O(n) linear chunk-buffer AST emitter (`Array[Str]` joined once at the root) and single-pass `escapeJs` with a zero-allocation fast path when no character requires escaping.
+- `mergePrograms` combines multiple component behavior scripts into one IIFE in O(n) while deduplicating shared top-level statements via an O(1) `Set[Str]`.
 
 - `litStr(text)` escapes backslashes, quotes, control characters, and `</` (`<\/`) so rendered JavaScript literals are syntactically valid and cannot break out of an inline `<script>` tag.
 - `replaceChildren(target, nodes)` emits `target.replaceChildren(...)` instead of `innerHTML = ''`, keeping generated scripts compatible with Trusted Types and avoiding HTML parser overhead.
