@@ -294,6 +294,40 @@ static void pudu_do_animate(pudu_reader *reader) {
   pudu_motion_mark(group, pudu_word(reader) != 0);
 }
 
+/* BOX: native card/pill/surface styling via CALayer continuous squircles,
+   borders, drop shadow, and stack layoutMargins. */
+static void pudu_do_box(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t bgRgba = pudu_word(reader);
+  CGFloat radius = (CGFloat)pudu_word(reader) / 1000.0;
+  CGFloat borderWidth = (CGFloat)pudu_word(reader) / 1000.0;
+  uint32_t borderRgba = pudu_word(reader);
+  CGFloat padH = (CGFloat)pudu_word(reader) / 1000.0;
+  CGFloat padV = (CGFloat)pudu_word(reader) / 1000.0;
+  CGFloat elevation = (CGFloat)pudu_word(reader) / 1000.0;
+  UIView *view = pudu_nodes[node];
+  view.backgroundColor = bgRgba != 0 ? pudu_packed_color(bgRgba) : UIColor.clearColor;
+  view.layer.cornerRadius = radius;
+  view.layer.cornerCurve = kCACornerCurveContinuous;
+  view.layer.borderWidth = borderWidth;
+  view.layer.borderColor = borderWidth > 0.0 ? pudu_packed_color(borderRgba).CGColor : NULL;
+  if (elevation > 0.0) {
+    view.layer.masksToBounds = NO;
+    view.layer.shadowColor = UIColor.blackColor.CGColor;
+    view.layer.shadowOpacity = 0.16f;
+    view.layer.shadowRadius = elevation;
+    view.layer.shadowOffset = CGSizeMake(0.0, elevation * 0.5);
+  } else {
+    view.layer.shadowOpacity = 0.0f;
+    view.layer.masksToBounds = radius > 0.0;
+  }
+  if (pudu_node_kind(node)->children != NULL && (padH > 0.0 || padV > 0.0)) {
+    UIStackView *stack = pudu_node_kind(node)->children(view);
+    stack.layoutMarginsRelativeArrangement = YES;
+    stack.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(padV, padH, padV, padH);
+  }
+}
+
 /* NAVIGATE: read and checked whole, then shown over the screen in place of a ROOT. */
 static void pudu_do_navigate(pudu_reader *reader) {
   NSDictionary *desired = pudu_navigation_read(reader);
@@ -317,7 +351,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_WAKE] = pudu_do_wake, [PUDU_UI_BOUNDS] = pudu_do_bounds, [PUDU_UI_OPTIONS] = pudu_do_options,
   [PUDU_UI_COUNT] = pudu_do_count, [PUDU_UI_MOMENT] = pudu_do_moment, [PUDU_UI_SOURCE] = pudu_do_source,
   [PUDU_UI_OPEN] = pudu_do_open, [PUDU_UI_SHARE] = pudu_do_share, [PUDU_UI_COPY] = pudu_do_copy, [PUDU_UI_PASTE] = pudu_do_paste,
-  [PUDU_UI_STATUS] = pudu_do_status,
+  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_BOX] = pudu_do_box,
 };
 
 /* Applies one commit: every instruction in order, in one call. */

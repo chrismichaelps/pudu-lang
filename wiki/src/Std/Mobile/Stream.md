@@ -67,7 +67,8 @@ Exports:
 - COPY (48): the text. Writer `copy(out, clipped)`.
 - PASTE (49): tag. Writer `paste(out, tag)`.
 - STATUS (50): style code (0 automatic, 1 light text, 2 dark text), then the hidden flag (0 or 1). Writer `status(out, code, hidden)`.
-- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- BOX (123): node, packed background RGBA (`0` leaves background clear), corner radius in milli-points, border width in milli-points, packed border RGBA, horizontal padding in milli-points, vertical padding in milli-points, and elevation in milli-points. Writer `box(out, node, bgRgba, cornerRadiusMilli, borderWidthMilli, borderRgba, padHMilli, padVMilli, elevationMilli)`.
+- The instruction bound is now 124 (reserving 51–122 for other mobile capabilities).
 
 ## Invariants
 

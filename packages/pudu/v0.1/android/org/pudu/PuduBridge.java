@@ -89,6 +89,22 @@ public final class PuduBridge {
 
   static void tag(View view, int tag) { view.setTag(tag); }
 
+  /** Native card/pill/surface styling: rounded background, stroke, padding, and Material elevation. */
+  static void box(View view, int bgArgb, float radiusDp, float borderDp, int borderArgb, float padHDp, float padVDp, float elevationDp) {
+    float density = view.getResources().getDisplayMetrics().density;
+    GradientDrawable bg = new GradientDrawable();
+    bg.setColor(bgArgb);
+    if (radiusDp > 0.0f) bg.setCornerRadius(radiusDp * density);
+    if (borderDp > 0.0f) bg.setStroke(Math.max(1, Math.round(borderDp * density)), borderArgb);
+    view.setBackground(bg);
+    if (padHDp > 0.0f || padVDp > 0.0f) {
+      int ph = Math.round(padHDp * density);
+      int pv = Math.round(padVDp * density);
+      view.setPadding(ph, pv, ph, pv);
+    }
+    view.setElevation(elevationDp * density);
+  }
+
   static int tagOf(View view) {
     Object tag = view.getTag();
     return tag instanceof Integer ? (Integer) tag : 0;
