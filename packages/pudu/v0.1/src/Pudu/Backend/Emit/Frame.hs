@@ -10,6 +10,7 @@ import Pudu.Backend.Emit.Foreign (foreignNeeds, foreignWrappers, foreignsOf, par
 import Pudu.Backend.Emit.Foreign.Callback (callbackArgumentTypes, callbackNeeds, callbackSignaturesOf, callbackUnregisterResults)
 import Pudu.Backend.Emit.Foreign.Delegate (delegateDefinitions, delegatesOf)
 import Pudu.Backend.Emit.Aggregate (aggregateSection, aggregateTypes, cellName, ownedKinds, ownedType, released, retained, aggregateHelper, aggregateNeed)
+import Pudu.Backend.Emit.Cell (callbackTokenText)
 import Pudu.Backend.Emit.Entry (EmittedUnit (..), EntryForm (..), entrySection)
 import Pudu.Backend.Emit.Export (ExportSection (..), exportSection)
 import Pudu.Backend.Emit.Frame.Body (emitFrameBodies)
@@ -17,7 +18,7 @@ import Pudu.Backend.Emit.Frame.Slots (compactFrameSlots)
 import Pudu.Backend.Emit.Frame.Fast (emitFastFunctions, fastEntry, fastFunctions)
 import Pudu.Backend.Emit.Frame.Direct (argumentCount, directFunctions, enteredDirect, frameCells)
 import Pudu.Backend.Emit.Support (integerHelper, isBigInteger, isWideInteger)
-import Pudu.Backend.Emit.State (EmitState (..), cString, cStringBytes, emptyEmitState, renderByteData, renderSites, textOfInt)
+import Pudu.Backend.Emit.State (EmitState (..), emptyEmitState, renderByteData, renderConstantCells, renderSites, textOfInt)
 import Pudu.Backend.Runtime (RuntimePart (..), runtimeParts)
 import Pudu.Backend.Runtime.Frame (frameCallbackEngine, frameTypes, frameEngine)
 import Pudu.Backend.Runtime.Host.Callback (callbackRuntime)
@@ -34,8 +35,8 @@ import qualified Data.Map.Strict as Map
 import Data.List (nub)
 import Pudu.Core (closureIsBuiltin, CoreCallbackSignature (..), CoreForeign (..), closureHasEnvironment, closureMethod, CoreLayout (..), CoreType (..), CoreVariant (..))
 import Pudu.Core.Frame
-  ( FrameFault (..), FrameFunction (..), FrameLabel (..)
-  , FrameModule (..), FrameSlot (..), FrameSlotId (..) )
+  ( FrameBlock (..), FrameFault (..), FrameFunction (..), FrameLabel (..)
+  , FrameModule (..), FrameSlot (..), FrameSlotId (..), FrameTerminator (..) )
 import Pudu.Source (Source)
 
 emitFrameProgram :: Text -> [Source] -> FrameModule -> Either FrameFault Text
@@ -97,9 +98,9 @@ emitFrameUnit form version sources logical = do
       , "  pudu_text_release(pudu_shown);"
       , "  return pudu_report_status;" ]
     -- A token is shown as the callback declaration it registers with.
-    CoreCallbackType _ name -> Right
+    CoreCallbackType owner _ -> Right
       [ "  (void)pudu_run_frames(" <> textOfInt entryId <> ");"
-      , "  return pudu_output_report(pudu_text_literal(" <> cString name <> ", " <> textOfInt (cStringBytes name) <> "));" ]
+      , "  return pudu_output_report(" <> callbackTokenText owner <> ");" ]
     CoreUnitType -> Right ["  (void)pudu_run_frames(" <> textOfInt entryId <> ");", "  return 0;"]
     CoreNeverType -> Right ["  (void)pudu_run_frames(" <> textOfInt entryId <> ");", "  return 0;"]
   let direct = directFunctions source
@@ -179,8 +180,8 @@ emitFrameUnit form version sources logical = do
   pure $ EmittedUnit
     { emittedSource = Text.unlines (header <> runtime <> frameTypes wide big decimal text boxes (Set.member "host_thread_spawn" selected)
     <> concat [lines' <> [""] | (name, lines') <- arrayRuntimeParts <> textPieceRuntimeParts <> treeRuntimeParts <> rangeRuntimeParts <> bytesRuntimeParts <> hashRuntimeParts <> kernelRuntimeParts, Set.member name selected]
-    <> renderSites (reverse (emitSites emitted)) <> renderByteData (reverse (emitByteData emitted)) <> aggregates <> ownership <> callbackSection <> foreignWrappers (frameModuleLayouts source) (foreignsOf source) signatures unregistered <> delegateDefinitions (delegatesOf source) <> reverse (emitOutput emitted)
-    <> metadata <> frameEngine owned (Set.member "host_thread_spawn" selected) (not (Set.null stacked))
+    <> renderSites (reverse (emitSites emitted)) <> renderByteData (reverse (emitByteData emitted)) <> renderConstantCells (reverse (emitConstants emitted)) <> aggregates <> ownership <> constantRelease (reverse (emitConstants emitted)) <> callbackSection <> foreignWrappers (frameModuleLayouts source) (foreignsOf source) signatures unregistered <> delegateDefinitions (delegatesOf source) <> reverse (emitOutput emitted)
+    <> metadata <> frameEngine owned (Set.member "host_thread_spawn" selected) (not (Set.null stacked)) dropping (startupCells entry)
     <> (if callbacks then frameCallbackEngine else [])
     <> concat [stackedCall (Set.member (frameFunctionName function) fast) identity function | (identity, function) <- indexed, Set.member (frameFunctionName function) stacked]
     -- Only a program that reads its arguments keeps them.
@@ -193,6 +194,14 @@ emitFrameUnit form version sources logical = do
     }
   where
     source = compactFrameSlots logical
+    startupCells function
+      | cells <= 32, all (returnsLocally . frameBlockTerminator) (frameFunctionBlocks function) = Just cells
+      | otherwise = Nothing
+      where cells = frameCells function
+    returnsLocally ending = case ending of
+      FrameCall{} -> False
+      FrameCallValue{} -> False
+      _ -> True
     -- Keep the owned entry value alive until reporting finishes.
     shownBox kind =
       [ "  pudu_box *pudu_entry = pudu_run_frames(" <> textOfInt entryId' <> ").box;"
@@ -215,7 +224,13 @@ emitFrameUnit form version sources logical = do
         [] -> []
         slots -> ["static const pudu_owned pudu_owned_" <> textOfInt identity <> "[] = {"
           <> Text.intercalate ", " ["{" <> slotIndex slot <> ", " <> kindOf (frameSlotType slot) <> "}" | slot <- slots] <> "};"])
+      <> (case frameFunctionDrops function of
+        [] -> []
+        held -> ["static const pudu_drop pudu_drops_" <> textOfInt identity <> "[] = {"
+          <> Text.intercalate ", " ["{" <> slotIndex slot <> ", " <> textOfInt (functionIndex glue) <> "}" | (slot, glue) <- held] <> "};"])
     ownedSlots function = [slot | slot <- frameFunctionSlots function, ownedType (frameSlotType slot)]
+    dropping = any (not . null . frameFunctionDrops) (frameModuleFunctions source)
+    functionIndex name = maybe 0 id (lookup name [(frameFunctionName function, identity) | (identity, function) <- zip [0 :: Int ..] (frameModuleFunctions source)])
     kindOf kind = maybe "0" textOfInt (lookup kind (ownedKinds (aggregateTypes source)))
     definition (identity, function) =
       "  {" <> textOfInt (length (frameFunctionSlots function)) <> ", "
@@ -227,7 +242,9 @@ emitFrameUnit form version sources logical = do
         <> (if null (ownedSlots function) then "NULL" else "pudu_owned_" <> textOfInt identity)
         <> ", " <> kindOf (frameFunctionResult function) <> ", "
         <> (if maybe False closureHasEnvironment info then "1" else "0") <> ", "
-        <> (if lent then "0" else "1") <> ", " <> (if lent then "1" else "0") <> "},"
+        <> (if lent then "0" else "1") <> ", " <> (if lent then "1" else "0") <> ", "
+        <> textOfInt (length (frameFunctionDrops function)) <> ", "
+        <> (if null (frameFunctionDrops function) then "NULL" else "pudu_drops_" <> textOfInt identity) <> "},"
       where
         info = Map.lookup (frameFunctionName function) (frameModuleClosures source)
         -- A builtin or a method taken as a value: its depth belongs to the
@@ -237,13 +254,14 @@ emitFrameUnit form version sources logical = do
     -- Owned slots start empty, as in a heap frame, so a failure before they
     -- are written releases nothing; unowned slots are the body's C locals.
     stackedCall typed identity function =
-      [ "static pudu_cell pudu_direct_" <> textOfInt identity <> "(const pudu_cell *arguments) {" ]
-      <> (if typed then fastEntry identity function else [])
+      [ "static pudu_cell pudu_direct_" <> textOfInt identity <> "(const pudu_cell *arguments, const pudu_transfer_arg *transfers, size_t transfer_count) {" ]
+      -- The typed form borrows its arguments, so a moved argument takes the frame path.
+      <> (if typed then ["  if (transfer_count == 0) {"] <> fastEntry identity function <> ["  }"] else [])
       <> [ "  pudu_frame pudu_on_stack;"
       , "  pudu_cell pudu_cells[" <> textOfInt (frameCells function) <> "];"
       , "  pudu_cell pudu_answer;" ]
       <> [ "  memset(&pudu_cells[" <> slotIndex slot <> "], 0, sizeof pudu_cells[0]);" | slot <- ownedSlots function ]
-      <> [ "  pudu_stack_enter(&pudu_on_stack, pudu_cells, " <> textOfInt identity <> ", arguments);"
+      <> [ "  pudu_stack_enter(&pudu_on_stack, pudu_cells, " <> textOfInt identity <> ", arguments, transfers, transfer_count, 0);"
       , "  pudu_answer = pudu_run_" <> textOfInt identity <> "(&pudu_on_stack);"
       , "  pudu_stack_leave(&pudu_on_stack);"
       , "  return pudu_answer;"
@@ -265,6 +283,7 @@ frameUsesBig source = any usesBig (frameModuleFunctions source)
   usesBig function = any (mentions (frameModuleLayouts source) bigType) (frameFunctionResult function
     : map frameSlotType (frameFunctionParameters function <> frameFunctionSlots function))
   bigType (CoreIntegerType kind) = isBigInteger kind
+  bigType CoreRangeType = True
   bigType _ = False
 
 frameUsesDecimal :: FrameModule -> Bool
@@ -317,3 +336,13 @@ ownershipSwitch text big decimal kinds =
   present (CoreIntegerType integer) = big && isBigInteger integer
   present CoreDecimalType = decimal
   present _ = True
+
+{-| Releases each kept constant that was built; registered at its first keep
+    so a kept value is not mistaken for one the program lost. -}
+constantRelease :: [(Text, CoreType)] -> [Text]
+constantRelease [] = []
+constantRelease cells =
+  ["static void pudu_constants_release(void) {"]
+    <> [ "  if (pudu_constants_ready[" <> textOfInt index <> "]) { " <> released kind ("pudu_constants[" <> textOfInt index <> "]." <> cellName kind) <> " pudu_constants_ready[" <> textOfInt index <> "] = 0; }"
+       | (index, (_, kind)) <- zip [0 :: Int ..] cells ]
+    <> ["}", ""]

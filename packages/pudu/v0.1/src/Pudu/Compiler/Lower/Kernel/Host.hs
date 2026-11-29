@@ -79,6 +79,19 @@ concurrentPrimitives =
   , ("channelFinish", Primitive [int] (outcome unit) [] (Outcome (host "channel_finish" 1)))
   , ("joinThread", Primitive [int] (outcome unit) [] (Outcome (host "thread_join" 1)))
   , ("forgetThread", Primitive [int] (outcome unit) [] (Outcome (host "thread_forget" 1)))
+  , ("atomicOpen", Primitive [int] int [] (Plain (host "atomic_open" 1)))
+  , ("atomicLoad", Primitive [int] (outcome int) [] (Outcome (host "atomic_load" 1)))
+  , ("atomicStore", Primitive [int, int] (outcome unit) [] (Outcome (host "atomic_store" 2)))
+  , ("atomicSwap", Primitive [int, int] (outcome int) [] (Outcome (host "atomic_swap" 2)))
+  , ("atomicFetchAdd", Primitive [int, int] (outcome int) [] (Outcome (host "atomic_fetch_add" 2)))
+  , ("atomicCompareExchange", Primitive [int, int, int] (outcome CoreBoolType) [] (Outcome (host "atomic_cas" 3)))
+  , ("atomicDispose", Primitive [int] (outcome unit) [] (Outcome (host "atomic_dispose" 1)))
+  , ("rwLockOpen", Primitive [] int [] (Plain (host "rwlock_open" 0)))
+  , ("rwLockReadAcquire", Primitive [int] (outcome unit) [] (Outcome (host "rwlock_read_acquire" 1)))
+  , ("rwLockReadRelease", Primitive [int] (outcome unit) [] (Outcome (host "rwlock_read_release" 1)))
+  , ("rwLockWriteAcquire", Primitive [int] (outcome unit) [] (Outcome (host "rwlock_write_acquire" 1)))
+  , ("rwLockWriteRelease", Primitive [int] (outcome unit) [] (Outcome (host "rwlock_write_release" 1)))
+  , ("rwLockDispose", Primitive [int] (outcome unit) [] (Outcome (host "rwlock_dispose" 1)))
   ]
 
 {-| A host kernel with one fixed integer after its operands. -}
@@ -130,6 +143,14 @@ netPrimitives =
   , ("socketFinish", Primitive [int] (outcome unit) [] (Outcome (host "socket_finish" 1)))
   , ("socketPeer", Primitive [int] (outcome text) [] (Outcome (host "socket_peer" 1)))
   , ("socketPort", Primitive [int] (outcome int) [] (Outcome (host "socket_port" 1)))
+  , ("udpBind", Primitive [text, int] (outcome int) [] (Outcome (host "udp_bind" 2)))
+  , ("udpSendTo", Primitive [int, text, int, bytes] (outcome int) [] (Outcome (host "udp_send_to" 4)))
+  , ("udpRecvFromWithin", Primitive [int, int, int] (outcome bytes) [] (Outcome (host "udp_recv_from_within" 3)))
+  , ("unixListen", Primitive [text, int] (outcome int) [] (Outcome (host "unix_listen" 2)))
+  , ("unixConnect", Primitive [text] (outcome int) [] (Outcome (host "unix_connect" 1)))
+  , ("netResolve", Primitive [text] (outcome text) [] (Outcome (host "net_resolve" 1)))
+  , ("socketSetNoDelay", Primitive [int, CoreBoolType] (outcome unit) [] (Outcome (host "socket_set_nodelay" 2)))
+  , ("socketSetKeepAlive", Primitive [int, CoreBoolType] (outcome unit) [] (Outcome (host "socket_set_keepalive" 2)))
   ]
 
 tlsPrimitives :: [(Text, Primitive)]

@@ -73,3 +73,41 @@ native scalar.
 ## Referenced by
 
 [[Compiler Lower Body]] · [[src/Pudu/Compiler/_MOC]] · [[Pudu Cabal Manifest]]
+
+## Runtime carriers at the body boundary (#956)
+
+Resolved Grill Log: project a tail into the current signature and
+publish any further carrier discovered for an internal body. A
+different carrier is admitted only while the worklist settles the
+compatible caller and callee layout.
+
+## Native task result layouts (#956)
+
+Resolved Grill Log: Return the settled task closure from internal async functions. Keep the declared signature at fixed boundaries.
+
+Resolved Grill Log: async entry reporting reads the selected Result
+layout, including when the failure payload uses an alternate native
+carrier. It keeps the entry's status convention.
+
+## Dynamic defaults
+
+Resolved Grill Log: project a selected default into the checked
+dynamic parameter layout before the entry binds it.
+
+## Owned parameters and the closed body (#1028)
+
+A function's parameters are adopted before its body is lowered, so a
+parameter that owns a value needing drop is dropped when the function's scope
+ends. The body is then closed through `closingScope`, which keeps the body's
+result, drops what the scope owns, and leaves a body that never returned
+alone.
+
+Resolved Grill Log: parameters are ordinary owned binders of the callee; the
+caller's move facts decide whether the callee holds the only reference.
+
+## Async parameter ownership (#1028)
+
+A named async function passes the ownership set of its parameters, from
+`ownedLocals`, to `lowerTask`, so its task drops them when the body ends. The
+async entry passes the empty set: its parameters are defaults bound before the
+task and are captured into it. The named-function path reads its parameter locals through one `parameterLocals` binding, shared by the async and ordinary branches.

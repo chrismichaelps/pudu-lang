@@ -12,7 +12,7 @@ tags: [moc, module, stdlib]
 - [[Std Db Admission]] — finite capacity wait below pool ownership.
 - [[Std Db Lifetime]] — pool connection age and idle limits, with a probe before reuse.
 
-- [[Std Num]] · [[Std Order]] — primitive numeric and ordering capabilities.
+- [[Std Num]] · [[Std Order]] · [[Std Bool]] — primitive numeric, ordering, and boolean capabilities.
 
 - [[Std App Reload]] — automatic watched application page refresh.
 
@@ -32,6 +32,10 @@ tags: [moc, module, stdlib]
 - [[Std Html Stream]] — prepared safe heads, typed progressive suspense output, deferred producers,
   and retained unchecked compatibility helpers.
 - [[Std Http Server Stream]] — chunked HTTP/1.1 transport over raw sockets with early flush.
+- [[Std Http WebSocket]] — hardened RFC 6455 handshake and framing codec with CSWSH, smuggling, and DoS defenses.
+- [[Std Http Sse]] — hardened WHATWG Server-Sent Events serializer and bounded parser.
+- [[Std Auth Jwt]] — hardened HS256 JWT signing and verification immune to `alg: none`, confusion, and timing attacks.
+- [[Std Trace]] — W3C Trace Context Level 1 (`traceparent`) parsing, formatting, and CSPRNG span generation.
 - [[Std Http Server Resilience]] — network-aware adaptive delivery, 2G/Save-Data profiles, and 14KB initcwnd budget.
 - [[Std Http Server Security]] — defense-in-depth security headers, CSP nonces, and constant-time token verification.
 - [[Std Html Media]] — network-adaptive responsive image and media delivery with low-bandwidth budgeting.
@@ -80,8 +84,10 @@ tags: [moc, module, stdlib]
 - [[Std Concurrent Coordinate]] — semaphores, latches, wait groups, and run-once values.
 - [[Std Concurrent Retry]] — retries with capped backoff and jitter.
 - [[Std Concurrent Scope]] — sibling tasks that succeed together, cancel together, and never outlive the call.
-- [[Std Channel]] — bounded typed queues with closure.
-- [[Std Sync]] — runtime mutexes and atomic cells.
+- [[Std Channel]] — bounded typed queues with closure, `OneShot`, `Watch`, and `selectTwoWithin`.
+- [[Std Sync]] — runtime mutexes, atomic cells, C11 lock-free `AtomicInt`/`AtomicBool`, and writer-preference `RwLock`.
+- [[Std Io Stream]] — composable `Reader`/`Writer` traits, bypass-copy `BufReader`/`BufWriter`, `LimitReader`, `TeeReader`, and bounded `copy`.
+- [[Std Concurrent Timer]] — cancellable sleep and drift-free monotonic `Ticker`.
 - [[Std Net]] — streaming-first TCP listeners and connections.
 - [[Std Tls]] — connections whose contents only the two ends can read.
 - [[Std Db Protocol]] — PostgreSQL v3 wire framing and fields.
@@ -97,6 +103,7 @@ tags: [moc, module, stdlib]
 - [[Std App]] — the program as a value: what starts it, and what stops it.
 - [[Std Html]] — a page as a value, with typed eager or deferred conditional construction.
 - [[Std Html Bounded]] — iterative HTML rendering that stops at an exact UTF-8 output budget.
+- [[Std Html Memo]] — rendered fragments kept by key in a shared cache, built and rendered once.
 - [[Std Validate]] — saying what is wrong with everything that is wrong, once.
 - [[Std Ui Live]] — a screen held on the server, sending what changed.
 - [[Std Ui Theme]] — color roles, spacing, type scale, light and dark, and contrast audits.

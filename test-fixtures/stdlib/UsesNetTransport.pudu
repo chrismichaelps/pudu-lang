@@ -1,0 +1,145 @@
+module UsesNetTransport
+
+import Std.Bytes as B
+import Std.Fs as Fs
+import Std.Net as Net
+import Std.Net.Transport as Transport
+import Std.Time as Time
+
+fn testUdp() -> Bool {
+  let s1 = match Transport.bindUdp("127.0.0.1", 0) {
+    case Ok(s) => s
+    case Err(_) => { return false }
+  }
+  let s2 = match Transport.bindUdp("127.0.0.1", 0) {
+    case Ok(s) => s
+    case Err(_) => {
+      let _ = Transport.closeUdp(&s1)
+      return false
+    }
+  }
+  let port1 = match Transport.udpPortOf(&s1) {
+    case Ok(p) => p
+    case Err(_) => 0
+  }
+  let sent = match Transport.sendTo(&s2, "127.0.0.1", port1, &B.fromText("ping-udp")) {
+    case Ok(n) => n
+    case Err(_) => -1
+  }
+  let gotOk = match Transport.recvFromWithin(&s1, 1024, 2000) {
+    case Ok(d) => d.payload.toText() == Some("ping-udp") && d.peer.startsWith("127.0.0.1:")
+    case Err(_) => false
+  }
+  // Timeout check on empty UDP socket
+  let timeoutOk = match Transport.recvFromWithin(&s1, 1024, 25) {
+    case Err(Net.NetOperationTimedOut) => true
+    case _ => false
+  }
+  let _ = Transport.closeUdp(&s1)
+  let _ = Transport.closeUdp(&s2)
+  port1 > 0 && sent == 8 && gotOk && timeoutOk
+}
+
+fn testUnixAndOptions() -> Bool {
+  let sockPath = "/tmp/pudu_unix_test_" + display(Time.monotonicNanos()) + ".sock"
+  let listener = match Transport.listenUnix(sockPath) {
+    case Ok(l) => l
+    case Err(_) => { return false }
+  }
+  let client = match Transport.connectUnix(sockPath) {
+    case Ok(c) => c
+    case Err(_) => {
+      let _ = Net.closeListener(&listener)
+      let _ = Fs.removeTree(sockPath)
+      return false
+    }
+  }
+  let serverConn = match Net.accept(&listener) {
+    case Ok(c) => c
+    case Err(_) => {
+      let _ = Net.close(&client)
+      let _ = Net.closeListener(&listener)
+      let _ = Fs.removeTree(sockPath)
+      return false
+    }
+  }
+  let sendOk = match Net.sendText(&client, "hello-uds") {
+    case Ok(_) => true
+    case Err(_) => false
+  }
+  let recvOk = match Net.receiveWithin(&serverConn, 64, 2000) {
+    case Ok(Some(bs)) => bs.toText() == Some("hello-uds")
+    case _ => false
+  }
+  let _ = Net.close(&client)
+  let _ = Net.close(&serverConn)
+  let _ = Net.closeListener(&listener)
+  let _ = Fs.removeTree(sockPath)
+  // TCP socket options (setNoDelay + setKeepAlive) on loopback
+  let tcpListener = match Net.listenLocal(0) {
+    case Ok(l) => l
+    case Err(_) => { return false }
+  }
+  let tcpPort = match Net.portOf(&tcpListener) {
+    case Ok(p) => p
+    case Err(_) => 0
+  }
+  let tcpClient = match Net.connectWithin("127.0.0.1", tcpPort, 2000) {
+    case Ok(c) => c
+    case Err(_) => {
+      let _ = Net.closeListener(&tcpListener)
+      return false
+    }
+  }
+  let nodelayOk = match Transport.setNoDelay(&tcpClient, true) {
+    case Ok(_) => true
+    case Err(_) => false
+  }
+  let keepaliveOk = match Transport.setKeepAlive(&tcpClient, true) {
+    case Ok(_) => true
+    case Err(_) => false
+  }
+  let _ = Net.close(&tcpClient)
+  let _ = Net.closeListener(&tcpListener)
+  sendOk && recvOk && nodelayOk && keepaliveOk
+}
+
+fn testDnsAndSsrf() -> Bool {
+  let resolvedOk = match Transport.resolveHost("localhost") {
+    case Ok(ips) => ips.length() >= 1
+    case Err(_) => false
+  }
+  // SSRF IP classification checks
+  let ipChecks = !Transport.isPublicIp("127.0.0.1")
+    && !Transport.isPublicIp("10.0.0.1")
+    && !Transport.isPublicIp("172.16.5.1")
+    && !Transport.isPublicIp("192.168.1.1")
+    && !Transport.isPublicIp("169.254.169.254")
+    && !Transport.isPublicIp("100.64.0.1")
+    && !Transport.isPublicIp("0.0.0.0")
+    && !Transport.isPublicIp("224.0.0.1")
+    && !Transport.isPublicIp("::1")
+    && !Transport.isPublicIp("fe80::1")
+    && !Transport.isPublicIp("fc00::1")
+    && !Transport.isPublicIp("::ffff:127.0.0.1")
+    && !Transport.isPublicIp("::ffff:169.254.169.254")
+    && Transport.isPublicIp("93.184.216.34")
+    && Transport.isPublicIp("2606:2800:220:1:248:1893:25c8:1946")
+  // connectSafe MUST block localhost / loopback / cloud metadata before connecting
+  let ssrfLocalBlocked = match Transport.connectSafe("localhost", 80, 1000) {
+    case Err(Net.Refused(_)) => true
+    case _ => false
+  }
+  let ssrfMetadataBlocked = match Transport.connectSafe("169.254.169.254", 80, 1000) {
+    case Err(Net.Refused(_)) => true
+    case _ => false
+  }
+  resolvedOk && ipChecks && ssrfLocalBlocked && ssrfMetadataBlocked
+}
+
+fn main() -> Int {
+  print("udp:" + display(testUdp()))
+  print("unix_opts:" + display(testUnixAndOptions()))
+  print("dns_ssrf:" + display(testDnsAndSsrf()))
+  0
+}

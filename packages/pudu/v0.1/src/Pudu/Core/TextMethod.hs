@@ -31,6 +31,8 @@ data CoreTextMethodName
       can build the Option itself. -}
   | TextParsesInt
   | TextIntOf
+  | TextParsesIntRadix
+  | TextIntRadixOf
   | TextParsesFloat
   | TextFloatOf
   {-| Reads require the byte guards emitted by primitive lowering. -}

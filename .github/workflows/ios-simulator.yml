@@ -40,6 +40,8 @@ jobs:
     # them boots the iPad matrix. Apps are built in parallel and cached by
     # content, so an unchanged example is not rebuilt.
     timeout-minutes: 60
+    env:
+      PUDU_CC_TIMEOUT: 600
     strategy:
       fail-fast: false
       matrix:

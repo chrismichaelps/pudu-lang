@@ -132,6 +132,46 @@ modulePrograms =
         , "}"
         ]
     , "12\n10\nPoint{x: 4, y: 7}\nPoint{x: 2, y: 4}\n<tag>\n" )
+  , ( "retained constructors preserve variant identity and call through values"
+    , [ ("Packets.pudu", Text.unlines
+          ["module Packets", "export type Packet = Start(Int) | Stop(Int)"]) ]
+    , program
+        [ "import Packets as A"
+        , "import Packets as B"
+        , "fn apply(make: fn(Int) -> A.Packet, value: Int) -> A.Packet { make(value) }"
+        , "fn main() -> Int {"
+        , "  let start: fn(Int) -> A.Packet = A.Start"
+        , "  let again: fn(Int) -> B.Packet = B.Start"
+        , "  let stop: fn(Int) -> A.Packet = A.Stop"
+        , "  print(show(start))"
+        , "  print(display(start == again))"
+        , "  print(display(start == stop))"
+        , "  print(display((start, 0) < (stop, 0)))"
+        , "  print(show(apply(start, 7)))"
+        , "  print(show(stop(8)))"
+        , "  0"
+        , "}"
+        ]
+    , "Start\ntrue\nfalse\ntrue\nStart(7)\nStop(8)\n" )
+  , ( "an exported sum alias uses the declaring module's constructors"
+    , [ ("A.pudu", Text.unlines ["module A", "/// A sum.", "export type T = X | Y(Int)"])
+      , ("B.pudu", Text.unlines ["module B", "import A", "/// A type alias.", "export type T = A.T"])
+      ]
+    , program
+        [ "import A"
+        , "import B as Bridge"
+        , "fn pick(t: Bridge.T) -> Int {"
+        , "  match t {"
+        , "    case A.X => 1"
+        , "    case A.Y(n) => n"
+        , "  }"
+        , "}"
+        , "fn main() -> Int {"
+        , "  print(display(pick(A.Y(4)) + pick(A.X)))"
+        , "  0"
+        , "}"
+        ]
+    , "5\n" )
   , ( "a type named in two modules stays two types"
     , [geometry]
     , program
@@ -152,6 +192,32 @@ modulePrograms =
         , "}"
         ]
     , "Point{label: \"here\"}\nPoint{x: 1, y: 2}\nSquare(3)\nCircle(1)\n0\n" )
+  , ( "distinct module and type paths keep distinct drop glue"
+    , [ ("M.pudu", Text.unlines
+          [ "module M"
+          , "export type A_B = { name: Str }"
+          , "impl Drop for A_B {"
+          , "  fn drop(self: &mut Self) -> () { let _ = print(\"drop left\") }"
+          , "}"
+          ])
+      , ("M_A.pudu", Text.unlines
+          [ "module M_A"
+          , "export type B = { name: Str }"
+          , "impl Drop for B {"
+          , "  fn drop(self: &mut Self) -> () { let _ = print(\"drop right\") }"
+          , "}"
+          ])
+      ]
+    , program
+        [ "import M as Left"
+        , "import M_A as Right"
+        , "fn main() -> Int {"
+        , "  let left = Left.A_B{name: \"left\"}"
+        , "  let right = Right.B{name: \"right\"}"
+        , "  0"
+        , "}"
+        ]
+    , "drop right\ndrop left\n" )
   , ( "an imported function's result is an entry result"
     , [geometry]
     , program
@@ -186,6 +252,28 @@ constantPrograms =
       , "  print(display(STEP(41)) + \" \" + display(TABLE[0](5)) + \" \" + display(TABLE[1](5)) + \" \" + display(STEP(STEP(0))))"
       , "  0", "}" ]
     , "42 10 4 2\n")
+  , ("a kept aggregate constant is the same value at every read, and updates copy it", program
+      [ "type Point = { x: Int, y: Int }"
+      , "const SQUARES: Array[Int] = [1, 4, 9]"
+      , "const NAMES: Map[Str, Int] = mapOf([(\"a\", 1), (\"b\", 2)])"
+      , "const MARKS: Set[Str] = setOf([\"!\", \"#\"])"
+      , "const ORIGIN: Point = Point{x: 1, y: 2}"
+      , "const PAIR: (Str, Array[Int]) = (\"p\", [7])"
+      , "fn grown(round: Int) -> Array[Int] { SQUARES.push(round) }"
+      , "fn main() -> Int {"
+      , "  var total = 0"
+      , "  for round in 0..3 {"
+      , "    var local = SQUARES"
+      , "    local = local.push(round)"
+      , "    let names = NAMES.insert(\"c\", round)"
+      , "    let marks = MARKS.insert(\"x\")"
+      , "    let moved = Point{x: ORIGIN.x + round, y: ORIGIN.y}"
+      , "    total = total + local.length() + names.size() + marks.size() + moved.x + grown(round).length()"
+      , "    print(show(local) + \" \" + show(SQUARES) + \" \" + show(names) + \" \" + show(NAMES) + \" \" + show(marks) + \" \" + show(MARKS) + \" \" + show(ORIGIN) + \" \" + show(PAIR))"
+      , "  }"
+      , "  print(display(total) + \" \" + display(MARKS.contains(\"#\")) + \" \" + display(MARKS.contains(\"x\")))"
+      , "  0", "}" ]
+    , "[1, 4, 9, 0] [1, 4, 9] {\"a\": 1, \"b\": 2, \"c\": 0} {\"a\": 1, \"b\": 2} #{\"!\", \"#\", \"x\"} #{\"!\", \"#\"} Point{x: 1, y: 2} (\"p\", [7])\n[1, 4, 9, 1] [1, 4, 9] {\"a\": 1, \"b\": 2, \"c\": 1} {\"a\": 1, \"b\": 2} #{\"!\", \"#\", \"x\"} #{\"!\", \"#\"} Point{x: 1, y: 2} (\"p\", [7])\n[1, 4, 9, 2] [1, 4, 9] {\"a\": 1, \"b\": 2, \"c\": 2} {\"a\": 1, \"b\": 2} #{\"!\", \"#\", \"x\"} #{\"!\", \"#\"} Point{x: 1, y: 2} (\"p\", [7])\n48 true false\n")
   , ("folded constants read inside interpolation holes", program
       [ "comptime fn powerOfTwo(n: Int) -> Int { if n == 0 { 1 } else { 2 * powerOfTwo(n - 1) } }"
       , "type Point = { x: Int, y: Int }"

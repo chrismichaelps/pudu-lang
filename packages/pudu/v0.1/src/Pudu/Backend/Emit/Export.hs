@@ -153,9 +153,9 @@ wrapper layouts direct ((identity, function), returned) = do
         | otherwise = "pudu_arguments"
       called
         | Set.member (frameFunctionName function) direct =
-            [ "  pudu_result = pudu_direct_" <> textOfInt identity <> "(" <> arguments <> ");" ]
+            [ "  pudu_result = pudu_direct_" <> textOfInt identity <> "(" <> arguments <> ", NULL, 0);" ]
         | otherwise =
-            [ "  pudu_active_frame = pudu_new_frame(" <> textOfInt identity <> ", " <> arguments <> ", " <> textOfInt count <> ");"
+            [ "  pudu_active_frame = pudu_new_frame(" <> textOfInt identity <> ", " <> arguments <> ", " <> textOfInt count <> ", NULL, 0, 0);"
             , "  pudu_result = pudu_run_active();" ]
       -- The callee's frame took its own reference to each owned argument.
       releasedArguments = [ "  " <> released kind (cell kind index) | (index, kind) <- parameters, owned kind ]

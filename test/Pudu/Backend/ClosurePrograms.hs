@@ -97,6 +97,30 @@ closureSuccessPrograms =
       , "  print(display(leaveArgument()))"
       , "  0", "}" ]
     , "callee stops\n7\ncallee held\nargument stops\n9\n")
+  , ("a lambda's own parameter shadows an enclosing name of the same spelling", program
+      [ "fn main() -> Int {"
+      , "  let value = 10"
+      , "  let lifted = fn(value: Int) -> Int { value + 1 }"
+      , "  print(display(lifted(5)))"
+      , "  print(display(value))"
+      , "  return 0", "}" ]
+    , "6\n10\n")
+  , ("a lambda's parameter of another type shadows the enclosing name", program
+      [ "fn main() -> Int {"
+      , "  let (left, right) = (9, \"ten\")"
+      , "  let ordered = [3, 1, 2].sortBy(|left: Int, right: Int| left < right)"
+      , "  print(display(ordered))"
+      , "  print(display(left) + \" \" + display(right))"
+      , "  return 0", "}" ]
+    , "[1, 2, 3]\n9 ten\n")
+  , ("a lambda inside a lambda reads each parameter of its own", program
+      [ "fn main() -> Int {"
+      , "  let value = 100"
+      , "  let outer = fn(value: Int) -> fn(Int) -> Int { fn(inner: Int) -> Int => value + inner }"
+      , "  print(display(outer(1)(2)))"
+      , "  print(display(value))"
+      , "  return 0", "}" ]
+    , "3\n100\n")
   ]
 
 {-| Failures inside a lambda report at the lambda's own source. -}

@@ -15,13 +15,17 @@ transforms and folds, comparison, and whole-number and count readers.
 Exports finding and stripping, `take`/`drop` and their end forms, `padLeft`/`padRight`/`center`,
 splitting and words, `uncons`/`unsnoc`/`at`/`head`/`last`, character maps, filters, folds, scans, and
 groups, `commonPrefix`, `breakOn`/`breakOnEnd`, `zipChars`, `unfold`, `compare`/`before`, title case,
-line and word joining, and `wholeOf`/`countOf`.
+line and word joining, and number readers: `wholeOf`, `countOf`, `parseInt`, `parseIntRadix`,
+`parseFloat`, `parseDecimal`, `parseBool`, and width-checked integer parsers (`parseInt8`,
+`parseInt16`, `parseInt32`, `parseInt64`, `parseUInt8`, `parseUInt16`, `parseUInt32`, `parseUInt64`).
 ## Governance and algorithm
 Every function answers for every input rather than stopping the program: a position outside the text
 is `None`, a slice clamps, and padding with an empty filler returns the text unchanged, since no
-number of empty copies can reach a width. `wholeOf` and `countOf` answer `None` for digits that spell
-more than an `Int` holds, checking before each multiplication: text arriving from outside a program
-must not be able to stop it with one oversized number, and `Std.Json` reads its whole numbers here.
+number of empty copies can reach a width. `wholeOf` trims and delegates to `Str.toInt` (fixing
+`INT64_MIN` and avoiding per-character slices), while `countOf` trims, refuses signs, and delegates
+to `Str.toInt`. `parseInt`, `parseIntRadix`, `parseFloat`, `parseDecimal`, `parseBool`, and the
+width-checked integer parsers are strict (no surrounding whitespace) and return `Option`, matching
+`Str.toInt` / `Str.toFloat` / `Str.toDecimal`. `Std.Json` reads its whole numbers through `wholeOf`.
 `trimStart` and `trimEnd` each find their run of space, tab, carriage return, and newline with one
 native span search rather than a predicate called per character.
 

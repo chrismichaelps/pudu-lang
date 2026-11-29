@@ -67,6 +67,653 @@ tags: [changelog]
 
 - Declared, build-checked permissions (#976): PERMISSIONS 51, PERMISSION 52 and SETTINGS 53 on the iOS and Android hosts, PERMISSIONED 28 event, `[app.permissions]` in the manifest, E6014, E6015, E6016 and W6017 for declarations checked against requests.
   [[Std Mobile Permission]] · [[Pudu Backend Permissions]] · [[pudu-ios-permission]] · [[PuduPermission]] · [[Std Mobile Stream]] · [[Std Mobile Events]] · [[Std Mobile View]] · [[Compiler Manifest]] · [[Permissions Example]] · [[Uses Mobile Permission]] · [[Permissions Spec]] · [[Native Permissions]] · [[NATIVE-MOBILE]]
+## 2026-11-28 — Unmatched refutable patterns, default parameters, and qualified call operands drop owned values
+
+- Unmatched owned subjects in `if let`, `let ... else`, and `while let` now drop
+  their payloads before the `else`, fallback, or loop exit runs in both the
+  interpreter and native backend; default parameter expressions are walked by
+  ownership checking so violations are refused and owned locals/temporaries are
+  marked; and qualified calls mark their arguments with `consumeOwned` so early
+  exits in later arguments drop earlier owned temporaries.
+  [[Type Ownership]] · [[Compiler Lower Match]] · [[Eval Loop]] ·
+  [[Backend Drop Programs]] refs #1028
+
+## 2026-11-28 — Early exits in later operands drop earlier owned temporaries
+
+- `captureOwnedOperands` now unwraps owned temporary `CoreBlockValue`s and keeps
+  their already-adopted owner local live across subsequent operands instead of
+  emptying it into a fresh local via `CoreTakeLocal`. Previously, an early exit
+  (`?`, `return`, `break`, or `continue`) in a later operand of a record, tuple,
+  sum, or call dropped the emptied temporary local instead of the live value,
+  silently skipping the drop. Added two-engine regression coverage in
+  [[Backend Drop Programs]]. [[Compiler Lower Drop]] refs #1028
+
+## 2026-11-28 — A lambda's own parameter is not a capture
+
+- A lambda's parameter that carries the same name as an enclosing binding is
+  the parameter, not a capture of the enclosing copy. The native path captured
+  the enclosing name and bound it over the parameter, so the lambda answered
+  with the enclosing value — and refused outright when the two names had
+  different types. The whole-language program found it, and the closure
+  programs now carry the same spelling, another type, and a lambda written
+  inside a lambda. refs #1028
+
+## 2026-11-28 — The refusal audit reads every refusal
+
+- The refusal scanner now finds a refusal whose message is interpolated as
+  well as one written as a literal, and audits the frame lowering beside the
+  emitter and the source lowering, so the native path's own refusals are all
+  in the inventory. The check compares the inventory by equality and reads the
+  per-area family counts from the comparison table, so a stale row or a
+  drifting count fails the gate. The audit carries 283 branches in 268 kinds
+  across 49 sites and 53 families. refs #1028
+
+## 2026-11-28 — A dispatch subject in a runtime choice
+
+- A mutable receiver holds a choice of the concrete types assigned to it, so a
+  native copy of a `dynamic Trait` body reads a choice where the facts name
+  the trait's sum. Each alternative of that choice is the variant of the type
+  it carries, so the dispatch match reads the trait's own variants and the
+  native build answers the stored dynamic callable the interpreter does
+  instead of refusing a variant pattern on a value without variants. refs #1028
+
+## 2026-11-27 — Dynamic dispatch in a runtime copy
+
+- A call that gives a `dynamic Trait` parameter a value with another runtime
+  layout gets a native copy of the callee; the copy holds the concrete value
+  while the body's facts still name the trait's sum. The receiver is put back
+  in its variant before the dispatch match, so the native build answers the
+  dynamic call the interpreter does instead of refusing a variant pattern on a
+  value without variants. refs #1028
+
+## 2026-11-27 — Refusal audit
+
+- [[Native Refusal Audit]] compares every explicit refusal branch in the native compilation path with the coverage ledger: the inventory is generated from the sources, every site names the ledger area that owns it, and a gate fails when a branch appears that the page does not record. refs #1028
+
+## 2026-11-27 — Ownership documents
+
+- The ownership documents describe the transfer list rather than the removed 32-position transfer mask. refs #1028
+
+## 2026-11-27 — Callback width
+
+- The native callback runtime refuses no argument count: thirty-two cells live on the C stack, a wider call allocates the array on the heap and releases it as soon as the callee's frame holds the arguments. A foreign callback at the bridge's declared width (the context and thirty-one values) is answered identically by the interpreter and the native build. refs #1028
+
+## 2026-11-27 — Preserve drop glue type identity
+
+- Keep distinct nominal module/type paths on distinct native drop glue functions; add interpreter/native conformance coverage for identities that collide under punctuation sanitization. refs #1028
+- Break the `MethodValue → Loan → Drop → Method` module cycle via `dropTarget` in `Lower.Drop`, take owned temporary locals once (`CoreTakeLocal`), drop parameters in reverse declaration order, capture owned operands before `CoreNeverType` stops in aggregates, and keep moved arguments in interpreter temporary drop scopes across depth-limit refusals. refs #1028
+
+## 2026-11-28 — UDP, Unix Domain Sockets, DNS, and SSRF-Pinned Connect
+
+- Added `Std.Net.Transport` backed by `Pudu.Backend.Runtime.Host.NetExtra` and `Pudu.Eval.Socket`: UDP datagrams (`bindUdp`, `sendTo`, `recvFromWithin`), owner-restricted (`0600`) Unix domain sockets (`listenUnix`, `connectUnix`), explicit DNS resolution (`resolveHost`), TCP socket options (`setNoDelay`, `setKeepAlive`), and DNS-rebinding-immune SSRF-safe connect (`isPublicIp`, `connectSafe`).
+
+## 2026-11-28 — Asymmetric Cryptography (HKDF, X25519, Ed25519, EdDSA JWT)
+
+- Added zero-dependency constant-time C11 + `crypton` interpreter kernels for RFC 7748 X25519 (rejecting all-zero small-order shared secrets) and RFC 8032 Ed25519 (enforcing canonical `S < L`, `y < p`, and small-order key rejection), RFC 5869 HKDF-SHA256 in `Std.Crypto`, and `Ed25519Key` (`EdDSA`) in `Std.App.Jwt`.
+
+## 2026-11-28 — Hardened WebSocket, SSE, JWT, Trace Context, Random floats, Math helpers, and Barrier
+
+- Added `Std.Http.WebSocket` (RFC 6455 handshake + frame codec hardened against CSWSH, smuggling, micro-fragment OOM, and length bypasses), `Std.Http.Sse` (WHATWG SSE hardened against CRLF/NUL splitting and unbounded line/event DoS), `Std.Auth.Jwt` (HS256 strictly whitelisted, constant-time HMAC, claim validation), and `Std.Trace` (W3C `traceparent`).
+- Added `Std.Random` floating-point draws (`float`, `floatBetween`, Box-Muller `normal`), `Std.Math.Float` (`approxEqual`, `log`, `sign`, `smoothstep`, `remap`), and reusable `Barrier` in `Std.Concurrent.Coordinate`.
+  [[Std Http WebSocket]] · [[Std Http Sse]] · [[Std Auth Jwt]] · [[Std Trace]] · [[Uses Web Security Math]]
+
+## 2026-11-28 — Production core stdlib: C11 atomics, RwLock, buffered streams, walkDir, Timer, and channel patterns
+
+- Added C11 `<stdatomic.h>` lock-free `AtomicInt`/`AtomicBool` and writer-preference `RwLock` in both interpreter and native C11 runtime (`Pudu.Backend.Runtime.Host.Atomic` + `Std.Sync`).
+- Added `Std.Io.Stream` (`Reader`/`Writer` traits, `MemoryReader`/`MemoryWriter`, bypass-copy `BufReader`/`BufWriter`, `LimitReader`, `TeeReader`, bounded `copy`/`copyN`/`readAll`).
+- Added iterative, symlink-cycle-safe `Std.Fs.walkDir`, drift-free monotonic `Std.Concurrent.Timer` (`Ticker`, `sleepCancelable`), and `Std.Channel` `OneShot`, `Watch`, and `selectTwoWithin`.
+  [[Backend Runtime Host Atomic]] · [[Std Io Stream]] · [[Std Concurrent Timer]] · [[Uses Production Core]]
+
+## 2026-11-28 — Fast native number parsing and stdlib parsers
+
+- Added `Str.toIntRadix(radix)` (bases 2–36) in both the interpreter and native C11 backend, optimized `pudu_text_int_read` with SWAR 8-digit chunking and division-free `cutoff`/`cutlim` overflow checks, and optimized `pudu_text_float_read` with Clinger's exact binary64 fast path and a stack-buffered `strtod` fallback.
+- Added `Std.Bool.parse`/`parseOr`, `Std.Math.Float.parse`/`parseOr`, `Std.Text.parseInt`/`parseIntRadix`/`parseFloat`/`parseDecimal`/`parseBool` and width-checked `parseInt8`..`parseUInt64`, `Std.Text.Parse.radix`/`float`/`decimal`, and delegated `Std.Text.wholeOf`/`countOf` to `Str.toInt` (fixing `INT64_MIN`).
+  [[Eval Builtin TextNumber]] · [[Native Text Number]] · [[Std Text]] · [[Std Text Parse]] · [[Std Bool]] · [[Std Math Float]]
+
+## 2026-11-26 — Buffer bounds and counted kernel corpus
+
+- Interpreter buffer bounds no longer overflow near the Int maximum (#1023); the counted-allocation run now loads library-importing programs and covers the flat table and the JSON/XML/CSV and binary codecs (#1022). Undisposed `Sync` cells are released at program exit (#1026); the counted run also counts `realloc`. The Records, tuples, sums and collections row is Implemented after an independent review.
+- Independent review of the kernel promotion recorded on the PR; the native-kernels handoff is closed. refs #1022
+
+## 2026-11-26 — User drop and moves on every exit path
+
+- Checker ownership walk, interpreter drop scopes, and native drop glue/drop tables; two-engine traces cover normal exit, return, break, continue, `?`, matches, replacement and stops. refs #1028
+- Async functions and async lambdas hand owned parameters to their task, which drops them when it ends. refs #1028
+- Owning tasks are awaited where they are made (E4010); a value that needs drop is not used where a type parameter stands (E4011); payload-free variants of sums that need drop build. refs #1028
+- E4011 is decided at every instantiation of a generic value, so function values, qualified calls, method type parameters and borrows cannot carry a value that needs drop into a generic body; an async method taking self by value is covered by E4010. refs #1028
+- `Self` is a type parameter like any other: a trait default inherited by an implementation whose target needs drop is refused at that implementation, and a dereference or a pattern over a borrow cannot move a value that needs drop out of it (E4012). refs #1028
+- An awaited result that needs drop belongs to the scope that awaited it, and is dropped when that scope ends. refs #1028
+
+## 2026-11-25 — In-place map and set updates
+
+- Map and set insert, put and remove on a value held once rewrite its own tree; the Maps benchmark went from 0.21 s to 0.09 s natively. refs #1019
+
+## 2026-11-25 — Server rendering without repeated work
+
+- Word-at-a-time escaping, kept closed markup, identity-kept rendered text, and a header-pair kernel. refs #1021
+
+## 2026-11-25 — Ledger audit probes
+
+- Two-engine programs for each Partial ledger claim; qualified calls through another module's callable constant compile natively. refs #1022 refs #1020
+- Native comparisons between a sequence's array held as a runtime choice and an empty array literal compare their elements, as the interpreter does. refs #1024
+
+## 2026-11-25 — Borrowed local operands
+
+- Native operations that only read an operand read a local in its own slot instead of a retained copy. refs #1008
+## 2026-11-25 — Kept HTML fragments
+
+- `Std.Html.Memo` keeps rendered fragments by key in a shared cache, so page chrome that is the same on every request is built and rendered once; a page with a 24-link footer renders 9× faster natively. refs #1013
+## 2026-11-25 — Parallel C units
+
+- Large native programs compile as concurrent C units linked with ThinLTO; the website's native build went from about 92–104 s to about 50 s with identical pages. refs #1003
+## 2026-11-25 — URL component kernel
+
+- `Std.Url.encodeComponent` percent-encodes through the `urlEncodeComponent` kernel in one pass and returns unchanged text without allocating; a million encodes went from 1.83 s to 0.06 s natively. refs #1007
+## 2026-11-25 — Void base element
+
+- Native HTML rendering treats `base` as a void element, as the interpreter does; a new parity program covers every void element, lists and a wide set of attributes. refs #1014
+
+## 2026-11-25 — ASCII text case
+
+- Native `toUpper` / `toLower` map ASCII text through a 128-entry table and return unchanged ASCII text without allocating; a loop of ASCII case calls went from 1.58 s to 0.19 s. refs #1001
+## 2026-11-25 — Always-fitting conversions
+
+- Native `convertInteger` into a kind that holds every value of the operand's kind widens directly, and `Option.unwrapOr` over such a conversion builds no option and makes no call. refs #1004
+
+## 2026-11-25 — Kept native constants
+
+- Build boxed folded constants once per run and keep them in a shared cell,
+  so every read of one constant is the same value and is not rebuilt.
+  [[Compiler Lower Constant]] · [[Compiler Frame Body]] · [[Backend Emit State]] refs #999
+- Cut a typical browser request-head parse from 21.6 µs to 8.8 µs natively, as
+  `isToken`, `parseRequestLine` and `Std.Http.methodFrom` no longer rebuild their tables.
+  [[Backend Emit Frame Value]] refs #999
+- Add a parity test that a kept aggregate constant is the same at every read and that updates copy it. refs #999
+## 2026-11-25 — Native HTML rendering
+
+- Render a page in one native pass with escaping fused into the copy.
+  [[Native HTML Kernel]] · [[Eval Html Render]]
+- Std.Html render and document call the htmlRender kernel; the RenderBench workload (2000 medium + 100 heavy pages) dropped from 28.4 s to 0.07 s natively, with output identical to the interpreter.
+- The HTML kernel writes into the text it returns and sizes its buffer from the last render on the thread; RenderBench 0.07 s → 0.05 s.
+
+## 2026-11-24 — Native ownership
+
+- Run the property suite on every core with a content-addressed compile cache.
+  [[Test Parallel Runner]] · [[Test Compile Cache]]
+- Record the caller move and argument transfer design.
+  [[NATIVE-OWNERSHIP]]
+- Move the final read of a counted local in a function's tail.
+  [[Compiler Lower Tail Move]]
+- Add to a MultiMap held once in place.
+  [[Backend Emit Multi Map]] · [[Compiler Lower Multi Map]]
+## 2026-11-24 — Native dispatch and lowering parity
+
+- Keep checked trait members with their trait on held receivers.
+  [[Compiler Lower Method]] · [[Compiler Lower Body]] · [[Compiler Lower Text]]
+- Lower each sortBy comparison site with its own locals.
+  [[Compiler Lower Sort]] · [[Compiler Lower Array Loop]]
+- Declare range method operands once around both materializers.
+  [[Compiler Lower Range]]
+- Widen a reduction accumulator to a later callback result.
+  [[Compiler Lower Array Loop]]
+- Adapt ordinary stored callbacks to held traversal items.
+  [[Compiler Lower Lambda]]
+- Stop range-keyed loan writeback from widening slots.
+  [[Compiler Lower Place]] · [[Compiler Lower Loan]]
+- Restrict held-receiver test programs to forms evaluation accepts.
+  [[Backend Rendering Callable Programs]]
+- Fold store keys into one signed word.
+  [[Compiler Lower Keyed]]
+- Name array storage by capacity so release never misses a heap buffer.
+  [[Backend Runtime Array]]
+- Repair test programs that checking or parsing rejects.
+  [[Backend Rendering Callable Programs]]
+
+## 2026-11-24 — Held builtin member values (#956)
+
+- Bind a builtin method to the selected receiver and apply its own callable
+  layout and argument-count diagnostic at the saved invocation.
+  [[Compiler Lower Method Value]] · [[Compiler Lower Default]]
+- Keep open traversal captures and specialize their invocation from the
+  retained callback or seed, including when they serve as traversal callbacks.
+  [[Compiler Lower Lambda]] · [[Compiler Lower Array Loop]]
+- Compare bound builtin methods by family, member, and receiver value
+  across capture layouts. [[Compiler Lower Method Value]] ·
+  [[Native Aggregate Emission]]
+- Preserve a retained traversal callback's actual result layout.
+  [[Compiler Lower Method Value]]
+- Specialize a concretely typed bound traversal used as a callback.
+  [[Compiler Lower Lambda]] · [[Compiler Lower Array Loop]]
+
+## 2026-11-24 — Native emission performance
+
+- Use fixed frame storage for small non-suspending entries. Reuse storage
+  for decimal digit pairs and adjacent text views.
+  [[Backend Frame Runtime]] · [[Native Text Runtime]]
+- Pass eligible records and tuples as borrowed pointers through typed calls.
+  [[Backend Typed Integer Calls]]
+- Find MultiMap groups and occurrence counts once per update.
+  [[Compiler Lower Multi Map]]
+- Track reported native runtime costs and record the baseline, semantic
+  guarantees, and regression evidence needed for each fix.
+  [[Native Emission Performance]]
+- Reuse unique array receivers with total scalar operands, allocate small
+  arrays in one block, and recycle storage for small sequential heap calls.
+  [[Native Arrays]] · [[Backend Frame Runtime]]
+- Skip redundant receiver retains for local array indexing, admit floating
+  signatures to typed calls, and build JSON values during validation.
+  [[Compiler Frame Body]] · [[Backend Typed Integer Calls]] · [[Native JSON Kernels]]
+- Bind payloads directly when a freshly constructed scalar variant has a
+  known matching arm. [[Compiler Frame Match]]
+- Emit local frame branches and reuse exclusively owned ordered tree nodes.
+  [[Backend Frame Bodies]] · [[Native Persistent Trees]]
+- Keep small host registries inline and index only the current live token
+  range. [[Native Host State]]
+- Keep zero-byte and one-byte copies in immutable text storage, and select
+  elementwise lane operations before entering their loops.
+  [[Native Text Runtime]] · [[Native Host Lanes]]
+- Use typed arithmetic for signed 8-, 16-, and 32-bit direct calls.
+  [[Backend Typed Integer Calls]]
+- Dispatch distinct variant arms by numeric tag and keep ordinary guard and
+  payload-failure behavior. [[Compiler Frame Match]]
+
+## 2026-11-23 — Held member reads (#956)
+
+- Read the selected record or named variant field and preserve
+  declared methods and missing-member diagnostics.
+  [[Compiler Lower Record]]
+
+## 2026-11-23 — Held record updates (#956)
+
+- Evaluate record-update fields before validating the held base.
+  Preserve the held record owner and existing fields.
+  [[Compiler Lower Record]]
+
+## 2026-11-23 — Concrete held aggregate construction (#956)
+
+- Preserve concrete field, element and key layouts during record
+  and collection construction. [[Compiler Lower Record]] ·
+  [[Compiler Lower Array]] · [[Compiler Lower Keyed]]
+
+## 2026-11-23 — Native layout warning cleanup (#956)
+
+- Disambiguate projection and output states in loan publication and
+  async entry reporting. [[Compiler Lower Method]] ·
+  [[Compiler Lower Function Body]]
+
+## 2026-11-23 — Concrete held writes (#956)
+
+- Discover writable layouts required by concrete replacements
+  through local, field and indexed places. [[Compiler Lower Place]]
+
+## 2026-11-23 — Concrete held call arguments (#956)
+
+- Specialize named and retained callables for a concrete held
+  argument layout. [[Compiler Lower Generic]] · [[Compiler Lower Lambda]]
+
+## 2026-11-23 — Retained positional constructors (#956)
+
+- Emit stored positional constructors with variant identity and
+  native call bodies. [[Compiler Lower Sum]] · [[Core Closure Identities]]
+
+## 2026-11-23 — Concrete held sum payloads (#956)
+
+- Preserve the layout of a concrete held value in a positional or
+  named sum field. [[Compiler Lower Sum]]
+
+## 2026-11-23 — Native callable compilation (#956)
+
+- Read the specialized signature in a lent call and remove redundant
+  callable lowering bindings. [[Compiler Lower Method]] ·
+  [[Compiler Lower Lambda]]
+
+## 2026-11-23 — Held branch results (#956)
+
+- Join the actual returned layouts of if and match arms and project
+  only the value from the selected arm. [[Compiler Lower Control]]
+
+## 2026-11-23 — Held break values (#956)
+
+- Settle value-producing loop destinations from their reachable break
+  layouts, including labelled exits. [[Compiler Lower Control]]
+
+## 2026-11-23 — Held runtime conditions (#956)
+
+- Validate held Bool operands in branches, loops and short-circuit
+  operators. Evaluate a non-Bool match guard before falling through.
+  [[Compiler Lower Control]] · [[Compiler Lower Match]]
+
+## 2026-11-23 — Native warning cleanup (#956)
+
+- Disambiguate locally scoped operator diagnostics and method providers.
+  [[Compiler Lower Scalar]] · [[Compiler Lower Method Value]]
+
+## 2026-11-23 — Mutable destructuring slots (#956)
+
+- Keep tuple, record and sequence bindings writable across held
+  layout changes. [[Compiler Lower Place]] · [[Compiler Lower Tuple]] ·
+  [[Compiler Lower Match]]
+
+## 2026-11-23 — Structural patterns on held payloads (#956)
+
+- Match anonymous record fields on named sum payloads and preserve
+  the layouts of successful captures. [[Compiler Lower Match]]
+
+## 2026-11-23 — Canonical pattern owners (#956)
+
+- Require the checked declaration identity for constructors and named
+  record patterns, including held values from another module.
+  [[Compiler Lower Match]]
+
+## 2026-11-23 — Held sequence state and results (#956)
+
+- Preserve changes to cursor layout between calls and check the held
+  advance result before binding a loop item. [[Compiler Lower For]] ·
+  [[Backend For Programs]]
+
+## 2026-11-23 — Native lowering compilation (#956)
+
+- Correct the held equality guard and disambiguate local names in
+  destructuring and text position conversion. [[Compiler Lower Scalar]] ·
+  [[Compiler Lower Tuple]] · [[Compiler Lower Text]]
+
+## 2026-11-23 — Held iteration sources (#956)
+
+- Select iteration from the retained source and skip impossible
+  binders. Report noniterable values at the loop after evaluating the
+  source. [[Compiler Lower For]] · [[Compiler Lower Match]]
+
+## 2026-11-23 — Type-only module qualifiers (#993)
+
+- Report missing constructor exports through modules that publish only
+  types. Keep alias types usable with their original constructors.
+  [[Type Check Rule]] · [[Type Check Pattern]] · [[Program Graph Spec]]
+
+## 2026-11-23 — Nested alternative binding layouts (#956)
+
+- Project private captures into shared slots after structural success.
+  Guards, bodies and enclosing statements read those slots.
+  [[Compiler Lower Match]] · [[Compiler Frame Match]]
+
+## 2026-11-23 — Escaping refutable bindings (#956)
+
+- Project bindings from successful held alternatives into enclosing
+  slots. Keep the fallback in the original scope. [[Compiler Lower Match]]
+
+## 2026-11-23 — Held shapes in refutable patterns (#956)
+
+- Select each held match subject before testing arms and guards.
+  Report the actual subject kind when a sequence binding fails.
+  [[Compiler Lower Match]]
+
+## 2026-11-23 — Held destructuring subjects (#956)
+
+- Match tuple and record bindings against the retained subject.
+  Publish binding layouts after success and report E7013 at the
+  original pattern. [[Compiler Lower Tuple]]
+
+## 2026-11-23 — Runtime receivers in tuple-checked reads (#956)
+
+- Dispatch tuple-checked indexing on the held receiver. Keep
+  direct literal slot reads on tuples and runtime bounds diagnostics
+  for shorter held tuples. [[Compiler Lower Slice]]
+
+## 2026-11-23 — Held range keys in bracket reads (#956)
+
+- Select indexing or slicing from the retained key for ordinary
+  reads, receiver preparation, and mutable arguments.
+  [[Compiler Lower Slice]] · [[Compiler Lower Place]]
+
+## 2026-11-23 — Exact writable array indices (#956)
+
+- Retain exact integer keys through indexed assignment and loans.
+  Keep bounds and wrong-kind diagnostics at the read or store.
+  [[Compiler Lower Place]]
+
+## 2026-11-23 — Mutable receivers through builtin dispatch (#956)
+
+- Retain receiver places across text and collection member selection.
+  The selected nominal method can publish its final through the
+  original place. [[Compiler Lower Place]] · [[Compiler Lower Text]]
+
+## 2026-11-23 — Mutable declared receiver selection (#956)
+
+- Select the held declaration before preparing argument loans.
+  Retain indexed receiver places for ordered writeback.
+  [[Compiler Lower Method]] · [[Compiler Lower Loan]]
+
+## 2026-11-23 — Mutable finals through ordinary callable types (#956)
+
+- Preserve places for held callables with mutable parameters.
+  Collection callbacks return the ordinary result and release their
+  finals. [[Compiler Lower Lambda]] · [[Compiler Lower Loan]] ·
+  [[Compiler Lower Array Loop]]
+
+## 2026-11-23 — Selected indirect mutable arguments (#956)
+
+- Retain argument places in order and use the selected callable's
+  defaults and exclusive positions when publishing finals.
+  [[Compiler Lower Loan]] · [[Compiler Lower Default]]
+
+## 2026-11-23 — Selected indirect callable arity (#956)
+
+- Use the retained callable's argument profile for ordinary indirect
+  calls and collection traversal. Preserve the named arity diagnostic
+  after supplied effects. [[Compiler Lower Default]] · [[Compiler Lower Lambda]]
+
+## 2026-11-23 — Declared method argument counts (#956)
+
+- Forward written argument counts through direct and stored methods.
+  Keep default evaluation and missing parameter diagnostics in
+  declaration order. [[Compiler Lower Default]] · [[Compiler Lower Method Value]]
+
+## 2026-11-23 — Held declared method values (#956)
+
+- Capture the selected receiver and retain its bound signature or field
+  value across later reads. [[Compiler Lower Method Value]]
+
+## 2026-11-23 — Held declared method calls (#956)
+
+- Select the held ordinary method before arguments and preserve its
+  result layout. [[Compiler Lower Method]] · [[Compiler Lower Body]]
+
+## 2026-11-23 — Traversal callback defaults (#956)
+
+- Pass the selected callback's supplied count and retain parameter
+  diagnostics. [[Compiler Lower Array Loop]] · [[Compiler Lower Default]]
+
+## 2026-11-23 — Traversal callback validation (#956)
+
+- Preserve callback invocation failures and predicate result handling
+  in array and range traversal. [[Compiler Lower Array Loop]]
+
+## 2026-11-23 — Held collection arguments and strides (#956)
+
+- Validate selected collection arguments at runtime. Preserve exact
+  positive range strides and their result count. [[Compiler Lower Arguments]] ·
+  [[Native Range Runtime]]
+
+## 2026-11-23 — Held native collection members (#956)
+
+- Select array, keyed and range methods on the retained receiver
+  before evaluating their arguments. [[Compiler Lower Body]]
+
+## 2026-11-23 — Exact dynamic Int payloads (#956)
+
+- Retain exact Int payloads through trait dispatch, bound methods and
+  mutable receiver finals. [[Compiler Lower Dynamic]] · [[Compiler Lower Method]]
+
+## 2026-11-23 — Exact native Int identity (#956)
+
+- Preserve Int runtime identity for wider range members across
+  frames, arithmetic and conversions. [[Compiler Lower Scalar]]
+
+## 2026-11-23 — Exact stored range bounds (#956)
+
+- Store original endpoint values, compute finite extents and sums
+  exactly, and stream range loops. [[Native Range Runtime]] · [[Compiler Lower For]]
+
+## 2026-11-23 — Exact native slice bounds (#956)
+
+- Check written endpoints at their original width and share the slice
+  bounds logic with stored keys. Preserve endpoint validation order.
+  [[Compiler Lower Slice]]
+
+## 2026-11-23 — Wider native integer positions (#956)
+
+- Preserve held integer counts and positions for text, bytes, and
+  scalar indexing. Check exact view bounds and group shape before
+  narrowing. [[Compiler Lower Arguments]] · [[Compiler Lower Bytes]]
+
+## 2026-11-23 — Selected native arguments (#956)
+
+- Select held method and text-view operands and preserve invocation
+  diagnostics. Validate selected byte-construction elements in order.
+  [[Compiler Lower Arguments]] · [[Compiler Lower Bytes]]
+
+## 2026-11-23 — Selected text and byte receivers (#956)
+
+- Dispatch methods, bound member reads and indexing on the held
+  receiver layout. Preserve failure spans and operand ordering.
+  [[Compiler Lower Text]] · [[Compiler Lower Slice]]
+
+## 2026-11-23 — Stored mutable parameter layouts (#956)
+
+- Settle later writes in lifted and bound callable parameters while
+  preserving their captured environments. [[Compiler Lower Loan]]
+
+## 2026-11-23 — Mutable slot layout discovery (#956)
+
+- Settle mutable storage from later writes, including nested updates
+  and writeback through named loans. [[Compiler Lower Place]]
+
+## 2026-11-23 — Native mutable loan layouts (#956)
+
+- Select exact layouts for native mutable call arguments and publish
+  their finals through the original places. [[Compiler Lower Loan]]
+
+## 2026-11-23 — Native task result layouts (#956)
+
+- Settle native layouts for internal async bodies and their task
+  closures. Preserve selected failures across awaits and joins.
+  [[Compiler Lower Lambda]] · [[Compiler Lower Scope]]
+
+## 2026-11-23 — Native keyed collection layouts (#956)
+
+- Preserve runtime key and value layouts in maps, sets and indexed
+  stores, including lookup, updates and traversal. [[Compiler Lower Keyed]]
+
+## 2026-11-23 — Native sum payload layouts (#956)
+
+- Preserve runtime alternatives in positional and named sum
+  constructors, payload patterns, and early failure propagation.
+  [[Compiler Lower Sum]] · [[Compiler Lower Try]]
+
+## 2026-11-23 — Native tuple and record layouts (#956)
+
+- Preserve runtime alternatives in tuple members and nominal record
+  fields. Project branch results into a shared layout and keep retained
+  fields through updates. [[Compiler Lower Record]] · [[Compiler Lower Tuple]]
+
+## 2026-11-22 — Stored method and builtin layouts (#956)
+
+- Retain receiver captures when a stored synchronous method needs
+  different native inputs. Render, write and report panic using the
+  actual input layout of a stored builtin. [[Compiler Lower Method Value]]
+
+## 2026-11-22 — Stored native callbacks (#956)
+
+- Reuse captured values when a stored callback needs a different native
+  input layout. Indirect calls and array traversal select the specialized
+  body and preserve its result. [[Compiler Lower Lambda]]
+
+## 2026-11-22 — Native array callbacks (#956)
+
+- Specialize named and inline callbacks for runtime element layouts.
+  Preserve actual mapped results and the accumulator layout in array
+  and range reductions. [[Compiler Lower Array]] · [[Compiler Lower Lambda]]
+
+## 2026-11-22 — Array runtime element carriers (#956)
+
+- Preserve selected callable layouts during array construction, retrieval,
+  copying, updates, slicing and iteration. A bound retrieval keeps its
+  captured array layout. [[Compiler Lower Array]]
+
+## 2026-11-22 — Internal runtime call carriers (#956)
+
+- Use concrete argument carriers for internal direct-call copies and
+  settle their return carriers before emission. Retain returned callables
+  through declared function signatures. [[Compiler Lower]]
+
+## 2026-11-22 — Stored runtime callables (#956)
+
+- Preserve the actual closure and result carrier across local storage.
+  Invoking a stored dynamic text method selects its typed callable;
+  rendering and operators consume the held result. [[Compiler Lower Lambda]]
+
+## 2026-11-22 — Dynamic runtime result consumers (#956)
+
+- Render selected dynamic text results in direct output and rendering
+  calls. Preserve the runtime failure of calling a numeric field and
+  report the held value's kind in dynamic diagnostics.
+  [[Native Operator Parity Delivery]]
+
+## 2026-11-22 — Dynamic text member selection (#956)
+
+- Select universal text calls and stored text methods on their held
+  receivers. Preserve callable fields, custom rendering and mutable
+  receiver writeback. [[Compiler Lower Method Value]]
+
+## 2026-11-22 — Dynamic cross-layout comparisons (#956)
+
+- Compare dynamic values through their respective payload layouts.
+  Preserve nominal identities, variant shape and field order, along with
+  nested array and keyed collection comparison. [[Backend Cross Comparison]]
+
+## 2026-11-22 — Proven generic dynamic payloads (#956)
+
+- Form dynamic variants from proven widenings in checked modules and
+  reachable generic copies. Dispatch and nominal narrowing can reach
+  multiple payload layouts of one owner. [[Native Type Abstractions]]
+
+## 2026-11-22 — Dynamic dispatch identity and transfers (#956)
+
+- Preserve full trait and payload owner identities through dynamic
+  dispatch. A transfer during argument evaluation leaves the call and
+  loan writeback unexecuted. [[Native Operator Parity Delivery]]
+
+## 2026-11-22 — Dynamic control-flow carriers (#956)
+
+- Widen breaks to their loop's checked result and use checked aggregate
+  carriers in conditional and match joins. Dynamic record and sum
+  patterns narrow by canonical owner before matching their payloads.
+  [[Native Operator Parity Delivery]] · [[Native Type Abstractions]]
+
+## 2026-11-22 — Dynamic collection and assignment carriers (#956)
+
+- Widen concrete replacements in record updates and nested assignments.
+  Arrays, sets, maps and stores accept implementing arguments in dynamic
+  slots. Calls with mutable loans widen ordinary arguments independently,
+  and dynamic methods forward named loans and write back their final values.
+  [[Native Operator Parity Delivery]] · [[Backend Abstraction Programs]]
+
+## 2026-11-22 — Native aggregate shape order (#956)
+
+- Dynamic aggregate comparisons follow the held value's shape. Concrete
+  sums order positional and named variants by shape before comparing names.
+  [[Native Aggregate Emission]] · [[Native Operator Parity Delivery]]
+
+## 2026-11-22 — Native operator and array parity (#956)
+
+- Checked unary operations preserve runtime refusals for additional represented
+  values. Typed array joins preserve empty results and invalid-member
+  diagnostics in direct and bound calls. Dynamic operators select their held
+  carriers and preserve display, show, and the resulting implementation, and callback tokens render and compare through their
+  ordinary cell and entry paths. Stored foreign functions share the direct
+  crossing, callback constructors report their declaration, and dynamic
+  numeric keys compare the values they hold. The differential cases cover
+  nested comparability and slice bounds.
+  [[Native Operator Parity Delivery]] · [[Native Emission Coverage]]
 
 ## 2026-11-19 — Native open, share, clipboard and status bar (#974)
 

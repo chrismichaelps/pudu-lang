@@ -190,12 +190,14 @@ library
     Pudu.Cache.Location
     Pudu.Backend.Emit
     Pudu.Backend.Emit.Aggregate
+    Pudu.Backend.Emit.CrossComparison
     Pudu.Backend.Emit.Cell
     Pudu.Backend.Emit.Entry
     Pudu.Backend.Emit.Export
     Pudu.Backend.Emit.Export.Crossing
     Pudu.Backend.Emit.Array
     Pudu.Backend.Emit.Keyed
+    Pudu.Backend.Emit.MultiMap
     Pudu.Backend.Emit.Kernel
     Pudu.Backend.Emit.Range
     Pudu.Backend.Emit.Bytes
@@ -222,7 +224,10 @@ library
     Pudu.Backend.Runtime.Kernel.Checksum
     Pudu.Backend.Runtime.Kernel.Column
     Pudu.Backend.Runtime.Kernel.Csv
+    Pudu.Backend.Runtime.Kernel.Html
+    Pudu.Backend.Runtime.Kernel.Http
     Pudu.Backend.Runtime.Kernel.Json
+    Pudu.Backend.Runtime.Kernel.Url
     Pudu.Backend.Runtime.Kernel.Mac
     Pudu.Backend.Runtime.Kernel.Natural
     Pudu.Backend.Runtime.Kernel.Seal
@@ -230,9 +235,11 @@ library
     Pudu.Backend.Runtime.Kernel.Sha3
     Pudu.Backend.Runtime.Kernel.Sort
     Pudu.Backend.Runtime.Kernel.Swiss
+    Pudu.Backend.Runtime.Kernel.Curve25519
     Pudu.Backend.Runtime.Kernel.Verify
     Pudu.Backend.Runtime.Kernel.Xml
     Pudu.Backend.Runtime.Host
+    Pudu.Backend.Runtime.Host.Atomic
     Pudu.Backend.Runtime.Host.Audio
     Pudu.Backend.Runtime.Host.Callback
     Pudu.Backend.Runtime.Host.Child
@@ -247,6 +254,7 @@ library
     Pudu.Backend.Runtime.Host.Raster
     Pudu.Backend.Runtime.Host.Math
     Pudu.Backend.Runtime.Host.Net
+    Pudu.Backend.Runtime.Host.NetExtra
     Pudu.Backend.Runtime.Host.Process
     Pudu.Backend.Runtime.Host.Scope
     Pudu.Backend.Runtime.Host.Signal
@@ -297,6 +305,7 @@ library
     Pudu.Backend.Permissions
     Pudu.Backend.Identity
     Pudu.Backend.Toolchain.Process
+    Pudu.Backend.Toolchain.Split
     Pudu.Compiler
     Pudu.Compiler.Constants
     Pudu.Compiler.Cache
@@ -330,13 +339,17 @@ library
     Pudu.Compiler.Lower.Place
     Pudu.Compiler.Lower.Stop
     Pudu.Compiler.Lower.Call
+    Pudu.Compiler.Lower.Arguments
     Pudu.Compiler.Lower.Array
+    Pudu.Compiler.Lower.ArrayLoop
     Pudu.Compiler.Lower.Sort
+    Pudu.Compiler.Lower.TailMove
     Pudu.Compiler.Lower.Slice
     Pudu.Compiler.Lower.Convert
     Pudu.Compiler.Lower.Decimal
     Pudu.Compiler.Lower.Dynamic
     Pudu.Compiler.Lower.Default
+    Pudu.Compiler.Lower.Drop
     Pudu.Compiler.Lower.Keyed
     Pudu.Compiler.Lower.WordMap
     Pudu.Compiler.Lower.Store
@@ -350,6 +363,7 @@ library
     Pudu.Compiler.Lower.Primitive
     Pudu.Compiler.Lower.MultiMap
     Pudu.Compiler.Lower.Loan
+    Pudu.Compiler.Lower.Markup
     Pudu.Compiler.Lower.Range
     Pudu.Compiler.Lower.Bytes
     Pudu.Compiler.Lower.Control
@@ -393,7 +407,10 @@ library
     Pudu.Eval.Call
     Pudu.Eval.Capture
     Pudu.Eval.Csv
+    Pudu.Eval.HtmlRender
+    Pudu.Eval.HttpHeaders
     Pudu.Eval.Json
+    Pudu.Eval.UrlEncode
     Pudu.Eval.Binary
     Pudu.Eval.Xml
     Pudu.Eval.Call.Argument
@@ -414,6 +431,7 @@ library
     Pudu.Eval.DeclaredOwner
     Pudu.Eval.Install
     Pudu.Eval.Env
+    Pudu.Eval.Drop
     Pudu.Eval.Frozen
     Pudu.Eval.Foreign
     Pudu.Eval.Foreign.Argument
@@ -594,6 +612,12 @@ library
     Pudu.Type.Formation.Order
     Pudu.Type.Formation.Shell
     Pudu.Type.Marker
+    Pudu.Type.Drop
+    Pudu.Ownership
+    Pudu.Type.Ownership
+    Pudu.Type.Ownership.Declaration
+    Pudu.Type.Ownership.Flow
+    Pudu.Type.Ownership.Pattern
     Pudu.Type.Implementation
     Pudu.Type.Proof
     Pudu.Type.Proof.Match

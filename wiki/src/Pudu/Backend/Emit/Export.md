@@ -48,6 +48,10 @@ frame functions; the fourth is the module's export keys from [[Core Frame IR]].
   costs the admission checks and one C call. Any other export pushes its frame with
   `pudu_new_frame` and runs it with `pudu_run_active`, under the same cleanup and blame
   hooks.
+- Both call shapes pass no transfer list and no drop table: an export's own
+  wrapper owns the argument cells it converted and releases them itself, so no
+  argument is moved into the callee and the callee's own drop table is the one
+  that runs.
 - `pudu_export_enter` admits the call only after `pudu_program_run` has
   returned, only on the thread that ran it, and never while Pudu is already
   running a call. A violation writes one line naming the export to standard

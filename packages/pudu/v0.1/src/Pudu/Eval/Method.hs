@@ -228,6 +228,7 @@ data StringMethod
   | StringLines
   | StringReverse
   | StringToInt
+  | StringToIntRadix
   | StringToFloat
   | StringToDecimal
   deriving stock (Eq, Show)
@@ -285,6 +286,7 @@ stringMethodName method = case method of
   StringLines -> "lines"
   StringReverse -> "reverse"
   StringToInt -> "toInt"
+  StringToIntRadix -> "toIntRadix"
   StringToFloat -> "toFloat"
   StringToDecimal -> "toDecimal"
 

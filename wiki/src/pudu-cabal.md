@@ -820,3 +820,17 @@ The extra-source-files list adds `cbits/pudu_ios_location.h` ([[pudu-ios-locatio
 ## Service sources (#989)
 
 The package lists the new service sources with the existing host sources: `pudu_ios_media.h`, `pudu_android_services.h`, and the Java sources `PuduNotify.java` and `PuduMedia.java`, with the other service sources of [[Native Toolchain Host Sources]].
+## Cross-layout comparison helpers (#956)
+
+Resolved Grill Log: register the native comparison emitter with the library
+so packaged builds include the same dependency closure.
+
+## Selected invocation arguments (#956)
+
+Resolved Grill Log: register [[Compiler Lower Arguments]] as an internal compiler module.
+
+## Traversal callback lowering
+
+Resolved Grill Log: register [[Compiler Lower Array Loop]] as an
+internal compiler module. Its boundary is the held receiver and
+the evaluated traversal operands.

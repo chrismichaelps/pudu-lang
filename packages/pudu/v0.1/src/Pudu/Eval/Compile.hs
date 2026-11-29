@@ -26,7 +26,10 @@ import Pudu.Eval.Env
   , readSlot
   , writeSlot
   , tally
+  , registerOwnedValue
+  , transferTemporaryDrops
   , unwind
+  , withTemporaryDrops
   , withFrame
   , withNewFrame
   )
@@ -194,14 +197,24 @@ compileExpression walker located@(Located spanValue expression) = case expressio
   TupleExpression [] -> pure (pure UnitValue)
   TupleExpression members -> do
     codes <- mapM (compileExpression walker) members
-    pure (TupleValue <$> sequence codes)
+    pure $ withTemporaryDrops $ do
+      values <- evaluateOwnedCodes (zip members codes)
+      transferTemporaryDrops
+      pure (TupleValue values)
   ArrayExpression members -> do
     codes <- mapM (compileExpression walker) members
-    pure (ArrayValue . Seq.fromList <$> sequence codes)
+    pure $ withTemporaryDrops $ do
+      values <- evaluateOwnedCodes (zip members codes)
+      transferTemporaryDrops
+      pure (ArrayValue (Seq.fromList values))
   RecordExpression path fields -> do
     codes <- mapM (compileFieldInit walker spanValue) fields
     let build = recordConstructor path (map (locatedValue . fieldInitName . locatedValue) fields)
-    pure (sequence codes >>= declaredOrder . build)
+    pure $ withTemporaryDrops $ do
+      values <- sequence codes
+      record <- declaredOrder (build values)
+      transferTemporaryDrops
+      pure record
   MatchExpression scrutinee arms -> do
     subject <- compileExpression walker scrutinee
     compiled <- mapM (compileArm walker) arms
@@ -221,13 +234,15 @@ compileExpression walker located@(Located spanValue expression) = case expressio
                 codes <- mapM (compileExpression walker) arguments
                 general <- compileCallKnown walker spanValue callee arguments (zip arguments codes)
                 let invoke = maybe (\callSpan values -> callClosure (walkCallNeeds walker) closure values callSpan) id (multiMapWrapper closure)
-                pure $ do
+                pure $ withTemporaryDrops $ do
                   local <- lookupLocal first
                   case local of
                     Just _ -> general
                     Nothing -> do
-                      values <- sequence codes
-                      invoke (Just spanValue) values
+                      values <- evaluateOwnedCodes (zip arguments codes)
+                      result <- invoke (Just spanValue) values
+                      transferTemporaryDrops
+                      pure result
           _ -> compileCall walker spanValue callee arguments
   CallExpression callee arguments -> compileCall walker spanValue callee arguments
   _ -> pure (walkExpression walker located)
@@ -304,15 +319,28 @@ argumentParts argument@(Located _ expression) = case expression of
 compileFieldInit :: Walker -> Span -> Located FieldInit -> Evaluator (Evaluator (Text, Value))
 compileFieldInit walker recordSpan (Located _ field) = do
   let name = locatedValue (fieldInitName field)
+      ownerSpan = maybe (locatedSpan (fieldInitName field)) locatedSpan (fieldInitValue field)
   case fieldInitValue field of
     Just expression -> do
       code <- compileExpression walker expression
-      pure ((,) name <$> code)
+      pure $ do
+        value <- code
+        registerOwnedValue ownerSpan value
+        pure (name, value)
     Nothing -> pure $ do
       found <- lookupName name
       case found of
-        Just existing -> pure (name, existing)
+        Just existing -> registerOwnedValue ownerSpan existing >> pure (name, existing)
         Nothing -> abortAt (Just recordSpan) "E7001" ("undefined name " <> name) Nothing
+
+{-| Run already compiled aggregate operands in source order, registering each
+    consumed result before evaluating the next one. -}
+evaluateOwnedCodes :: [(Located Expression, Code)] -> Evaluator [Value]
+evaluateOwnedCodes [] = pure []
+evaluateOwnedCodes ((located, code) : rest) = do
+  value <- code
+  registerOwnedValue (locatedSpan located) value
+  (value :) <$> evaluateOwnedCodes rest
 
 {-| An arm's pattern with its guard and body compiled. -}
 data Arm = Arm !(Located Pattern) !(Maybe Code) !Code

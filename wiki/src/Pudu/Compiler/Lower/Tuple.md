@@ -9,11 +9,11 @@ aliases: [Compiler Lower Tuple]
 
 ## Purpose and interface
 
-Export lowerTuple, lowerTupleIndex and lowerTuplePattern.
+Export lowerTuple and lowerTuplePattern.
 
 - A tuple literal lowers its members left to right. A Never member stops
   there: the tuple becomes the earlier members' effects and is Never.
-- `t[i]` needs the literal in-range position the checker already requires.
+- `t[i]` uses [[Compiler Lower Slice]] for its checked literal position.
 - `let (a, (b, _)) = subject` runs the subject once into a hidden `$pattern`
   local, then declares each name from its position. Tuple patterns of names,
   wildcards and tuples cannot fail on a tuple; any other pattern refuses.
@@ -41,3 +41,42 @@ Pattern update only: `CoreRecordType` has an argument list; behavior is unchange
 `let {at: {x}, n: (_, last)} = subject` binds through field reads; `{x}` is
 `{x: x}`. Named record patterns are refutable in `let`, so the checker never
 hands them here.
+
+## Runtime layouts in products (#956)
+
+Resolved Grill Log: Keep actual tuple member layouts through binding and indexing. A checked annotation still supplies the source type. A boxed tuple is indexed by selecting its held layout first.
+
+## Tuple-checked bracket reads
+
+Resolved Grill Log: [[Compiler Lower Slice]] owns indexing, including
+the literal slot fast path for tuples. A tuple-checked receiver can
+hold a different indexable value. A shorter held tuple uses the
+runtime bounds diagnostic.
+
+## Selected destructuring subjects
+
+Resolved Grill Log: evaluate the subject once, test each held shape,
+and publish bindings only after the entire pattern succeeds. Join
+different successful layouts by binding position. Report E7013 at
+the whole pattern using the original subject's runtime kind.
+
+## Mutable destructuring
+
+Resolved Grill Log. Publish each successful capture through
+[[Compiler Lower Place]] using the original binding kind. Each
+mutable name has its own layout requirements, including later loans.
+## Owned pattern binders (#1028)
+
+A destructuring binder adopts its local, so a part that owns a value needing
+drop is dropped when the `let`'s scope ends. A wildcard keeps nothing: the
+discard is lowered in [[Compiler Lower Body]] instead, where the value can be
+dropped where the statement ends.
+
+Resolved Grill Log: the tuple and record path publishes the parts it binds;
+a wildcard publishes nothing, so it has no use for the root local that path
+builds.
+## Temporary tuple members (#1028)
+
+When a member owns a value needing drop, evaluate every member into a held local before constructing the tuple. Transfer the members only after the tuple exists. A later member that stops therefore leaves earlier values visible to the scope drop table.
+
+Resolved Grill Log: keep direct `CoreTuple` lowering when no member owns a temporary, so ordinary tuples add no ownership bookkeeping.

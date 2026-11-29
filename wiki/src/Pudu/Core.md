@@ -284,6 +284,10 @@ Resolved Grill Log: `CoreArrayPattern` holds front patterns, an optional rest
 optional fourth operand, help text computed at run time, which replaces the
 written help; a slice failure needs it to name the length.
 
+Resolved Grill Log: a projected pattern tests its inner pattern
+first, then copies successful captures into shared binding locals.
+Guards and bodies consume these locals after the projection.
+
 ## Str methods with collection results (#559)
 
 `TextSplit`, `TextLines` and `TextChars` answer arrays. `TextParsesInt`,
@@ -526,3 +530,60 @@ Distinguish a C symbol call from an Objective-C send without exposing the receiv
 ## Derived Data (#976)
 
 The core IR types derive `Data`, so one generic traversal can find every expression in a module. [[Pudu Backend Permissions]] uses it to list the permission kinds a program constructs. Spans are opaque to the traversal, as the span type of the source model describes.
+## Runtime kind labels (#956)
+
+Resolved Grill Log: share the static label for a represented value across
+lowering and emission. A sum or callable still gets its active runtime
+label from its payload or closure.
+
+## Runtime result alternatives (#956)
+
+Resolved Grill Log: the backend can carry a finite set of concrete runtime
+layouts for one checked expression. A reserved sum key identifies these
+alternatives through the existing ownership path. Each tag names one
+concrete carrier, and no source declaration introduces this layout.
+
+## Stored callable dispatch (#956)
+
+Resolved Grill Log: A closure-target test compares the held body identity for native dispatch. It does not use the language equality relation or inspect captures.
+
+## Runtime layouts in products (#956)
+
+Resolved Grill Log: A record carrier retains its canonical owner and declared arguments. A reserved layout suffix records physical field types when a field has runtime alternatives. Diagnostic names omit the suffix.
+
+## Runtime layouts in sum payloads (#956)
+
+Resolved Grill Log: A sum keeps its canonical owner and declared type arguments. A reserved carrier suffix records the physical payload layouts in declaration order.
+
+## Exact range reads
+
+Resolved Grill Log: distinguish exact endpoint access from presence.
+Length and sum keep their checked Int result and overflow diagnostics.
+
+Resolved Grill Log: `KeyedMultiMapAdd` is the keyed operation adding a value under a key of a MultiMap record; its receiver is the record.
+## Kept constants (#999)
+
+- `CoreConstant name initial` wraps a folded constant whose type is boxed (array, map, set, store, tuple, record, sum). `name` is `<owner module>.<constant> : <type>`; `initial` is the already folded expression, built on the first read and kept for the rest of the run.
+
+Resolved Grill Log (#999): **Q:** Why a named node instead of re-inlining the folded value at each read? **A:** A name keys one run-wide kept value, so every read of a boxed constant is the same value and is not rebuilt. _Rejected:_ projecting the initializer at each read, which rebuilt aggregates per read.
+## Owned locals (#1028)
+
+`CoreModule` gains `coreModuleDrops`: each function's locals that own a value
+needing drop, by local id in the order they were bound, with the glue
+function that drops each. A runtime stop drops those still held before the
+frames unwind.
+
+Resolved Grill Log: the module carries the drops because the frames are
+built from it; a frame cannot know what a local owns without the lowering
+that adopted it.
+
+## Internal reference release (#1028)
+
+`CoreRelease local` relinquishes an implementation reference after a
+replacement representation has retained the same value. It is not a language
+drop: it does not call the type's user-defined `drop` method or release its
+logical parts.
+
+Resolved Grill Log: use this only after the replacement is established. A
+semantic drop would run user code while the new representation still owns the
+resource; a raw release before retention could free it prematurely.
