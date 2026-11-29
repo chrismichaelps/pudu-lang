@@ -5,6 +5,21 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-11-29 — Layered C11 node arena, O(1) event ring, and frame-cycle mobile hosts
+
+- Replaced `NSMutableArray`/`NSNumber` node tables and per-event `NSArray`
+  boxing in the iOS host with a flat contiguous C11 `pudu_node_slot` arena
+  (`CFTypeRef` bridged without retain/release on reads) and an O(1) C ring
+  buffer (`pudu_event_slot`), wrapped `pudu_ui_apply` in a single disabled-action
+  `CATransaction`, added FNV-1a text hash dedup + `UIFont` style caching,
+  switched startup from `performSelector:afterDelay:0` to immediate
+  `CFRunLoopPerformBlock` + `CFRunLoopWakeUp`, and added split `PUDU_PERF`
+  telemetry (`uikit_boot_ms`, `pudu_init_ms`, `apply_ms`, `nodes`).
+- Replaced per-commit `malloc`/`free` in the Android host with a persistent
+  grow-only commit buffer, batched JNI local frames 16 instructions per
+  `PushLocalFrame`, and added `CLOCK_MONOTONIC` `PUDU_PERF` telemetry.
+  [[iOS Host Adapter]] · [[pudu_ios_nodes.h]] · [[iOS Host Events]] refs #1045
+
 ## 2026-11-28 — Unmatched refutable patterns, default parameters, and qualified call operands drop owned values
 
 - Unmatched owned subjects in `if let`, `let ... else`, and `while let` now drop

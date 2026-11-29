@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 #include "pudu_program.h"
 #include "pudu_android_events.h"
@@ -219,7 +220,8 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_OPTIONS] = pudu_do_options, [PUDU_UI_COUNT] = pudu_do_count, [PUDU_UI_MOMENT] = pudu_do_moment,
 };
 
-/* A commit waiting for the main thread, and whether it has been shown. */
+/* A commit waiting for the main thread, backed by a reusable grow-only buffer
+   (zero malloc/free per frame). */
 typedef struct {
   uint8_t *bytes;
   uint64_t length;
@@ -228,39 +230,71 @@ typedef struct {
 
 static pthread_mutex_t pudu_commit_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t pudu_commit_shown = PTHREAD_COND_INITIALIZER;
+static uint8_t *pudu_commit_buf;
+static uint64_t pudu_commit_cap;
+static int pudu_android_first_frame_logged;
 
-/* Applies one commit from the program thread: posted to the main thread,
-   and the program waits until every instruction in it is shown. */
+static double pudu_monotonic_ms(void) {
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1000000.0;
+}
+
+/* Applies one commit from the program thread: copied into the persistent
+   buffer, posted to the main thread, and awaited until shown. */
 void pudu_ui_apply(const void *stream, uint64_t length) {
-  pudu_commit commit = { malloc(length == 0 ? 1 : length), length, 0 };
+  uint64_t need = length == 0 ? 1 : length;
+  if (need > pudu_commit_cap) {
+    uint64_t next = pudu_commit_cap < 4096 ? 4096 : pudu_commit_cap;
+    while (next < need) next *= 2;
+    uint8_t *grown = (uint8_t *)realloc(pudu_commit_buf, (size_t)next);
+    if (grown == NULL) abort();
+    pudu_commit_buf = grown;
+    pudu_commit_cap = next;
+  }
+  memcpy(pudu_commit_buf, stream, (size_t)length);
+  pudu_commit commit = { pudu_commit_buf, length, 0 };
   JNIEnv *env = pudu_env();
-  if (commit.bytes == NULL) abort();
-  memcpy(commit.bytes, stream, length);
   pudu_bridge(env, "post", "(J)V", (jlong)(intptr_t)&commit);
   pthread_mutex_lock(&pudu_commit_lock);
   while (!commit.shown) pthread_cond_wait(&pudu_commit_shown, &pudu_commit_lock);
   pthread_mutex_unlock(&pudu_commit_lock);
-  free(commit.bytes);
 }
 
-/* PuduBridge.applyCommit, on the main thread: every instruction in order,
-   each in its own local reference frame, then the stale list windows. */
+/* PuduBridge.applyCommit, on the main thread: instructions batched 16 per
+   JNI local reference frame, then stale list windows and first-frame telemetry. */
 JNIEXPORT void JNICALL Java_org_pudu_PuduBridge_applyCommit(JNIEnv *env, jclass type, jlong handle) {
+  double apply_start_ms = pudu_monotonic_ms();
   pudu_commit *commit = (pudu_commit *)(intptr_t)handle;
   pudu_reader reader = { commit->bytes, commit->length, 0 };
+  uint32_t batch = 0;
   (void)type;
+  if ((*env)->PushLocalFrame(env, 128) != 0) pudu_host_defect("no room for local references");
   while (reader.at < reader.length) {
     uint32_t code = pudu_word(&reader);
     if (code >= PUDU_UI_INSTRUCTIONS || pudu_instruction_table[code] == NULL) pudu_stream_defect("used unknown instruction", code);
-    if ((*env)->PushLocalFrame(env, 64) != 0) pudu_host_defect("no room for local references");
     pudu_instruction_table[code](env, &reader);
-    (*env)->PopLocalFrame(env, NULL);
+    if (++batch == 16) {
+      (*env)->PopLocalFrame(env, NULL);
+      if ((*env)->PushLocalFrame(env, 128) != 0) pudu_host_defect("no room for local references");
+      batch = 0;
+    }
   }
+  (*env)->PopLocalFrame(env, NULL);
   for (uint32_t node = 0; node < pudu_node_room; node++) {
     if (pudu_stores[node] != NULL) pudu_rows_reload(env, pudu_nodes[node], pudu_stores[node]);
   }
   if (pudu_motion_pending) pudu_motion_runs += 1;
   pudu_motion_pending = 0;
+  if (!pudu_android_first_frame_logged) {
+    uint32_t live = 0;
+    for (uint32_t node = 0; node < pudu_node_room; node++) {
+      if (pudu_nodes[node] != NULL) live++;
+    }
+    pudu_android_first_frame_logged = 1;
+    printf("PUDU_PERF apply_ms=%.3f nodes=%u\n", pudu_monotonic_ms() - apply_start_ms, live);
+    fflush(stdout);
+  }
   pthread_mutex_lock(&pudu_commit_lock);
   commit->shown = 1;
   pthread_cond_broadcast(&pudu_commit_shown);

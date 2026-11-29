@@ -85,7 +85,7 @@ static const pudu_kind *pudu_kind_of(uint32_t kind) {
   return &pudu_kind_table[kind];
 }
 
-static const pudu_kind *pudu_node_kind(uint32_t node) { return &pudu_kind_table[pudu_kinds[node].unsignedIntValue]; }
+static inline const pudu_kind *pudu_node_kind(uint32_t node) { return &pudu_kind_table[pudu_arena[node].kind]; }
 
 /* VALUE: a number for a kind that holds one; a choosing kind's index must
    name one of its labels. */
@@ -93,9 +93,10 @@ static void pudu_do_value(pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
   uint32_t word = pudu_word(reader);
   const pudu_kind *kind = pudu_node_kind(node);
+  UIView *view = pudu_node_view(node);
   if (kind->number == NULL) pudu_stream_defect("set a value on a node that holds none:", node);
-  if (kind->choices != NULL && word >= kind->choices(pudu_nodes[node])) pudu_stream_defect("selected past the last option of node", node);
-  kind->number(pudu_nodes[node], word);
+  if (kind->choices != NULL && word >= kind->choices(view)) pudu_stream_defect("selected past the last option of node", node);
+  kind->number(view, word);
 }
 
 /* BOUNDS: low, high and step as signed words. */
@@ -104,7 +105,7 @@ static void pudu_do_bounds(pudu_reader *reader) {
   int32_t low = (int32_t)pudu_word(reader), high = (int32_t)pudu_word(reader), step = (int32_t)pudu_word(reader);
   if (pudu_node_kind(node)->bounds == NULL) pudu_stream_defect("bounded a node that takes no bounds:", node);
   if (high < low || step < 1) pudu_stream_defect("set an inverted range or a step below one on node", node);
-  pudu_node_kind(node)->bounds(pudu_nodes[node], low, high, step);
+  pudu_node_kind(node)->bounds(pudu_node_view(node), low, high, step);
 }
 
 /* OPTIONS: a count, then each label. */
@@ -115,14 +116,14 @@ static void pudu_do_options(pudu_reader *reader) {
   if (pudu_node_kind(node)->options == NULL) pudu_stream_defect("gave options to a node that takes none:", node);
   if (count == 0) pudu_stream_defect("gave no options to node", node);
   for (uint32_t i = 0; i < count; i++) [labels addObject:pudu_text(reader)];
-  pudu_node_kind(node)->options(pudu_nodes[node], labels);
+  pudu_node_kind(node)->options(pudu_node_view(node), labels);
 }
 
 static void pudu_do_count(pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
   uint32_t total = pudu_word(reader);
-  if (pudu_kinds[node].unsignedIntValue != PUDU_UI_PAGES) pudu_stream_defect("counted pages on a node that is not a page indicator:", node);
-  pudu_pages_count(pudu_nodes[node], total);
+  if (pudu_arena[node].kind != PUDU_UI_PAGES) pudu_stream_defect("counted pages on a node that is not a page indicator:", node);
+  pudu_pages_count(pudu_node_view(node), total);
 }
 
 /* MOMENT: the mode, then the seconds as the high and low words. */
@@ -131,9 +132,9 @@ static void pudu_do_moment(pudu_reader *reader) {
   uint32_t mode = pudu_word(reader);
   int64_t high = (int32_t)pudu_word(reader);
   int64_t seconds = (int64_t)((uint64_t)high << 32 | pudu_word(reader));
-  if (pudu_kinds[node].unsignedIntValue != PUDU_UI_DATE) pudu_stream_defect("set a moment on a node that is not a date picker:", node);
+  if (pudu_arena[node].kind != PUDU_UI_DATE) pudu_stream_defect("set a moment on a node that is not a date picker:", node);
   if (mode >= PUDU_MOMENTS) pudu_stream_defect("used unknown date mode", mode);
-  pudu_date_moment(pudu_nodes[node], mode, seconds);
+  pudu_date_moment(pudu_node_view(node), mode, seconds);
 }
 
 /* SOURCE: the origin (0 an asset, 1 a URL), the scaling, then the name or URL. */
@@ -142,10 +143,10 @@ static void pudu_do_source(pudu_reader *reader) {
   uint32_t origin = pudu_word(reader);
   uint32_t scaling = pudu_word(reader);
   NSString *location = pudu_text(reader);
-  if (pudu_kinds[node].unsignedIntValue != PUDU_UI_IMAGE) pudu_stream_defect("set a source on a node that is not an image:", node);
+  if (pudu_arena[node].kind != PUDU_UI_IMAGE) pudu_stream_defect("set a source on a node that is not an image:", node);
   if (origin >= PUDU_IMAGE_ORIGINS) pudu_stream_defect("used unknown image origin", origin);
   if (scaling >= PUDU_IMAGE_SCALINGS) pudu_stream_defect("used unknown image scaling", scaling);
-  pudu_image_source(pudu_nodes[node], origin, scaling, location);
+  pudu_image_source(pudu_node_view(node), origin, scaling, location);
 }
 
 /* Drives every value control once, then calls `done`. */

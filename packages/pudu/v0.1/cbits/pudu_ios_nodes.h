@@ -1,12 +1,17 @@
 #ifndef PUDU_IOS_NODES_H
 #define PUDU_IOS_NODES_H
 
-/* The view stream's codes and the host's node table. Instruction codes and
-   control kinds match Std.Mobile.Stream; a node id indexes the table, and a
-   removed node's slot holds NSNull until a CREATE reuses it. */
+/* The view stream's codes and the host's flat C node arena (Layer 1).
+   Instruction codes and control kinds match Std.Mobile.Stream. Every live
+   node occupies a contiguous C struct slot indexed by node id, holding a
+   retained CFTypeRef (bridged without ARC retain/release on read), unboxed
+   kind/paint/style/flags, and an FNV-1a text hash for O(1) no-op dedup. */
 #import <UIKit/UIKit.h>
 #include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
 #include "pudu_ios_stream.h"
+#include "pudu_ios_theme.h"
 
 enum { PUDU_UI_CREATE = 1, PUDU_UI_TEXT = 2, PUDU_UI_APPEND = 3, PUDU_UI_ROOT = 4, PUDU_UI_TAG = 5, PUDU_UI_RESET = 6,
        PUDU_UI_STATE = 7, PUDU_UI_HINT = 8, PUDU_UI_NAME = 9, PUDU_UI_INSERT = 10, PUDU_UI_REMOVE = 11, PUDU_UI_MOVE = 12,
@@ -23,20 +28,143 @@ enum { PUDU_UI_LABEL = 1, PUDU_UI_BUTTON = 2, PUDU_UI_COLUMN = 3, PUDU_UI_ROW = 
        PUDU_UI_TEXT_AREA = 17, PUDU_UI_SEARCH = 18, PUDU_UI_SYMBOL = 19, PUDU_UI_PAGES = 20, PUDU_UI_WELL = 21,
        PUDU_UI_IMAGE = 22, PUDU_UI_KINDS = 23 };
 
-static NSMutableArray *pudu_nodes;
-static NSMutableArray<NSNumber *> *pudu_kinds;
+enum {
+  PUDU_SLOT_HAS_TEXT = 1u << 0,
+  PUDU_SLOT_HAS_STATE = 1u << 1,
+};
+
+typedef struct {
+  CFTypeRef view;
+  uint32_t kind;
+  uint32_t paint;
+  uint32_t style_code;
+  uint32_t state_val;
+  uint32_t flags;
+  uint32_t text_len;
+  uint64_t text_hash;
+} pudu_node_slot;
+
+static pudu_node_slot *pudu_arena;
+static uint32_t pudu_arena_cap;
+static uint32_t pudu_arena_high;
+static uint32_t pudu_arena_live;
+
+/* 64-bit FNV-1a hash for O(1) text deduplication before NSString allocation. */
+static inline uint64_t pudu_fnv1a(const uint8_t *bytes, uint32_t count) {
+  uint64_t hash = 14695981039346656037ULL;
+  for (uint32_t i = 0; i < count; i++) {
+    hash ^= (uint64_t)bytes[i];
+    hash *= 1099511628211ULL;
+  }
+  return hash;
+}
+
+static void pudu_arena_ensure(uint32_t node) {
+  if (node < pudu_arena_cap) return;
+  uint32_t next = pudu_arena_cap < 64 ? 64 : pudu_arena_cap;
+  while (next <= node) next *= 2;
+  pudu_node_slot *grown = (pudu_node_slot *)realloc(pudu_arena, (size_t)next * sizeof(pudu_node_slot));
+  if (grown == NULL) abort();
+  for (uint32_t i = pudu_arena_cap; i < next; i++) {
+    grown[i].view = NULL;
+    grown[i].kind = 0;
+    grown[i].paint = PUDU_ROLE_DEFAULT;
+    grown[i].style_code = 0;
+    grown[i].state_val = 0;
+    grown[i].flags = 0;
+    grown[i].text_len = 0;
+    grown[i].text_hash = 0;
+  }
+  pudu_arena = grown;
+  pudu_arena_cap = next;
+}
+
+static inline void pudu_arena_set(uint32_t node, UIView *view, uint32_t kind) {
+  pudu_arena_ensure(node);
+  pudu_node_slot *slot = &pudu_arena[node];
+  if (slot->view != NULL) {
+    CFRelease(slot->view);
+  } else {
+    pudu_arena_live++;
+  }
+  slot->view = CFBridgingRetain(view);
+  slot->kind = kind;
+  slot->paint = PUDU_ROLE_DEFAULT;
+  slot->style_code = 0;
+  slot->state_val = 0;
+  slot->flags = 0;
+  slot->text_len = 0;
+  slot->text_hash = 0;
+  if (node + 1 > pudu_arena_high) pudu_arena_high = node + 1;
+}
+
+static inline void pudu_arena_clear(uint32_t node) {
+  if (node >= pudu_arena_cap) return;
+  pudu_node_slot *slot = &pudu_arena[node];
+  if (slot->view != NULL) {
+    CFRelease(slot->view);
+    slot->view = NULL;
+    if (pudu_arena_live > 0) pudu_arena_live--;
+  }
+  slot->kind = 0;
+  slot->paint = PUDU_ROLE_DEFAULT;
+  slot->style_code = 0;
+  slot->state_val = 0;
+  slot->flags = 0;
+  slot->text_len = 0;
+  slot->text_hash = 0;
+}
+
+static void pudu_arena_reset(void) {
+  for (uint32_t i = 0; i < pudu_arena_high; i++) {
+    if (pudu_arena[i].view != NULL) {
+      CFRelease(pudu_arena[i].view);
+      pudu_arena[i].view = NULL;
+    }
+    pudu_arena[i].kind = 0;
+    pudu_arena[i].paint = PUDU_ROLE_DEFAULT;
+    pudu_arena[i].style_code = 0;
+    pudu_arena[i].state_val = 0;
+    pudu_arena[i].flags = 0;
+    pudu_arena[i].text_len = 0;
+    pudu_arena[i].text_hash = 0;
+  }
+  pudu_arena_high = 0;
+  pudu_arena_live = 0;
+}
+
+static inline UIView *pudu_node_view(uint32_t node) {
+  return (__bridge UIView *)pudu_arena[node].view;
+}
 
 /* The node id an instruction names, refused before the node exists. */
-static uint32_t pudu_node_id(pudu_reader *reader) {
+static inline uint32_t pudu_node_id(pudu_reader *reader) {
   uint32_t node = pudu_word(reader);
-  if (node >= pudu_nodes.count || pudu_nodes[node] == [NSNull null]) pudu_stream_defect("named node before creating it:", node);
+  if (node >= pudu_arena_high || pudu_arena[node].view == NULL) pudu_stream_defect("named node before creating it:", node);
   return node;
 }
 
 /* Whether a node scrolls by itself, and so fills the area it is placed in. */
-static BOOL pudu_node_scrolls(uint32_t node) {
-  uint32_t kind = pudu_kinds[node].unsignedIntValue;
+static inline BOOL pudu_node_scrolls(uint32_t node) {
+  uint32_t kind = pudu_arena[node].kind;
   return kind == PUDU_UI_SCROLL || kind == PUDU_UI_LIST;
+}
+
+/* On-demand snapshots used only by self-tests, never on the render hot path. */
+static NSArray *pudu_nodes_snapshot(void) {
+  NSMutableArray *out = [NSMutableArray arrayWithCapacity:pudu_arena_high];
+  for (uint32_t i = 0; i < pudu_arena_high; i++) {
+    [out addObject:pudu_arena[i].view != NULL ? (__bridge UIView *)pudu_arena[i].view : (id)[NSNull null]];
+  }
+  return out;
+}
+
+static NSArray<NSNumber *> *pudu_kinds_snapshot(void) {
+  NSMutableArray<NSNumber *> *out = [NSMutableArray arrayWithCapacity:pudu_arena_high];
+  for (uint32_t i = 0; i < pudu_arena_high; i++) {
+    [out addObject:@(pudu_arena[i].kind)];
+  }
+  return out;
 }
 
 #endif

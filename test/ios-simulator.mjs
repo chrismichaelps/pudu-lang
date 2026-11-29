@@ -445,8 +445,10 @@ function mobileApp(device, example, runs) {
       }
       const firstFrame = lines.find((line) => line.startsWith("PUDU_FIRST_FRAME_MS "));
       assert.ok(firstFrame, `${example} reported no first frame:\n${lines.join("\n")}`);
+      const perf = lines.find((line) => line.startsWith("PUDU_PERF "));
+      assert.ok(perf, `${example} reported no split perf line:\n${lines.join("\n")}`);
       console.log(`PASS iOS ${example}: ${labels.join(", ")}, first frame ${firstFrame.split(" ")[1]} ms from main, `
-        + `executable ${statSync(executable).size} bytes`);
+        + `${perf.slice("PUDU_PERF ".length)}, executable ${statSync(executable).size} bytes`);
     }
   } finally {
     try {
