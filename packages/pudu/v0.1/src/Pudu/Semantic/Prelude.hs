@@ -85,6 +85,7 @@ effectValueNames =
   , "tcpListen", "tcpAccept", "tcpConnect", "tcpConnectWithin"
   , "socketSend", "socketSendWithin", "socketReceive", "socketReceiveWithin"
   , "socketClose", "socketPeer", "socketPort", "socketFinish"
+  , "udpBind", "udpSendTo", "udpRecvFromWithin", "unixListen", "unixConnect", "netResolve", "socketSetNoDelay", "socketSetKeepAlive"
   , "gzipCompress", "gzipDecompress", "deflateRaw", "inflateRaw", "tlsUpgradeWithin", "tlsConnect", "tlsConnectWithin", "tlsSend", "tlsSendWithin"
   , "tlsReceive", "tlsReceiveWithin", "tlsClose", "tlsCloseWithin", "tlsPeer"
   , "spawnThread", "attemptAction", "joinThread", "sleepMillis"
