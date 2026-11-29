@@ -5,6 +5,16 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-11-29 — Native LAYOUT instruction (width, height, spacing, alignment, distribution, visibility)
+
+- Added fixed-point `LAYOUT` (124) view-stream instruction for deterministic
+  native sizing, stack gap spacing, alignment, distribution, and visibility on
+  iOS (in-place AutoLayout width/height constraints + `UIStackView` spacing/
+  alignment/distribution + `view.hidden`) and Android (`LayoutParams` +
+  `LinearLayout` divider/gravity + `View.GONE`).
+- Added `Std.Mobile.Stream.layout` and `test-fixtures/stdlib/UsesMobileLayout.pudu`.
+  [[Std Mobile Stream]] · [[iOS Host Adapter]] · [[UsesMobileLayout Fixture]] refs #1055
+
 ## 2026-11-28 — Cached iOS host object and parallel iOS simulator suite
 
 - `Pudu.Backend.Toolchain.App` now compiles the embedded Objective-C iOS host (`pudu_ios_host.m`) into a content-addressed cached object (`pudu_ios_host.o`) via `Pudu.Backend.Toolchain.Cache`, eliminating redundant UIKit/Foundation header recompilation on every `pudu build --app`.

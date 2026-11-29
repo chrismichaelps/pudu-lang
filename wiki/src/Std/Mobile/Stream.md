@@ -67,7 +67,8 @@ Exports:
 - COPY (48): the text. Writer `copy(out, clipped)`.
 - PASTE (49): tag. Writer `paste(out, tag)`.
 - STATUS (50): style code (0 automatic, 1 light text, 2 dark text), then the hidden flag (0 or 1). Writer `status(out, code, hidden)`.
-- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- LAYOUT (124): node, width in milli-points (`0` = auto), height in milli-points (`0` = auto), stack spacing in milli-points, alignment code (`0` default, `1` leading, `2` center, `3` trailing, `4` fill), distribution code (`0` fill, `1` fillEqually, `2` equalSpacing), and hidden flag (`0` visible, `1` hidden/gone). Writer `layout(out, node, widthMilli, heightMilli, spacingMilli, alignCode, distributionCode, hidden)`.
+- The instruction bound is now 125 (reserving 51–123 for other mobile capabilities).
 
 ## Invariants
 
