@@ -330,6 +330,8 @@ frameValue state value = case frameValueShape value of
       TextChars -> simple "text_chars"
       TextParsesInt -> simple "text_parses_int"
       TextIntOf -> simple "text_int_of"
+      TextParsesIntRadix -> simple "text_parses_int_radix"
+      TextIntRadixOf -> simple "text_int_radix_of"
       TextParsesFloat -> simple "text_parses_float"
       TextFloatOf -> simple "text_float_of"
       _ -> refused "a text method without a native helper"

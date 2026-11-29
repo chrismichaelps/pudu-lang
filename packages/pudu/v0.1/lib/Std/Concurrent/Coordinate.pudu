@@ -211,6 +211,60 @@ export fn peek[T](source: &Once[T]) -> Option[T] {
   }
 }
 
+/// A reusable phase-generational barrier synchronizing `parties` threads.
+/// The last thread to arrive releases the current generation and returns `true` (leader);
+/// all other threads return `false`.
+export type Barrier = {
+  parties: Int,
+  guard: Sync.Mutex,
+  arrived: Sync.Cell[Int],
+  generation: Sync.Cell[Int],
+  gate: Sync.Cell[Channel.Channel[()]],
+}
+
+/// Create a reusable barrier for `parties` threads (clamped to at least 1).
+export fn barrier(parties: Int) -> Barrier {
+  let needed = if parties < 1 { 1 } else { parties }
+  Barrier {
+    parties: needed,
+    guard: Sync.mutex(),
+    arrived: Sync.cell(0),
+    generation: Sync.cell(0),
+    gate: Sync.cell(Channel.channel(1)),
+  }
+}
+
+/// Wait until all `parties` threads reach the barrier.
+/// Returns `Ok(true)` for the single leader thread that tripped the barrier, `Ok(false)` for others.
+export fn waitBarrier(target: &Barrier) -> Result[Bool, CoordinateError] {
+  if target.parties <= 1 { return Ok(true) }
+  let decision = Sync.withLock(&target.guard, fn() -> Result[(Bool, Channel.Channel[()]), CoordinateError] {
+      let cur = synced(Sync.get(&target.arrived)) ?
+      let curGate = synced(Sync.get(&target.gate)) ?
+      if cur + 1 >= target.parties {
+        synced(Sync.set(&target.arrived, 0)) ?
+        let gen = synced(Sync.get(&target.generation)) ?
+        synced(Sync.set(&target.generation, gen + 1)) ?
+        synced(Sync.set(&target.gate, Channel.channel(1))) ?
+        Ok((true, curGate))
+      } else {
+        synced(Sync.set(&target.arrived, cur + 1)) ?
+        Ok((false, curGate))
+      }
+    })
+  let pair = synced(decision) ? ?
+  if pair[0] {
+    channelled(Channel.close(&pair[1])) ?
+    Ok(true)
+  } else {
+    match Channel.receive(&pair[1]) {
+      case Ok(_) => Ok(false)
+      case Err(Channel.Closed) => Ok(false)
+      case Err(problem) => Err(Other(show(problem)))
+    }
+  }
+}
+
 /// A sentence saying what went wrong.
 export fn explain(problem: &CoordinateError) -> Str {
   match problem {

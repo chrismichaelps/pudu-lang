@@ -211,9 +211,11 @@ library
     Pudu.Backend.Runtime.Kernel.Sha3
     Pudu.Backend.Runtime.Kernel.Sort
     Pudu.Backend.Runtime.Kernel.Swiss
+    Pudu.Backend.Runtime.Kernel.Curve25519
     Pudu.Backend.Runtime.Kernel.Verify
     Pudu.Backend.Runtime.Kernel.Xml
     Pudu.Backend.Runtime.Host
+    Pudu.Backend.Runtime.Host.Atomic
     Pudu.Backend.Runtime.Host.Audio
     Pudu.Backend.Runtime.Host.Callback
     Pudu.Backend.Runtime.Host.Child
@@ -228,6 +230,7 @@ library
     Pudu.Backend.Runtime.Host.Raster
     Pudu.Backend.Runtime.Host.Math
     Pudu.Backend.Runtime.Host.Net
+    Pudu.Backend.Runtime.Host.NetExtra
     Pudu.Backend.Runtime.Host.Process
     Pudu.Backend.Runtime.Host.Scope
     Pudu.Backend.Runtime.Host.Signal

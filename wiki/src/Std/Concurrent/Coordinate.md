@@ -13,12 +13,13 @@ aliases: [Std Concurrent Coordinate]
 
 ## Purpose and interface
 
-Semaphores, latches, wait groups, and run-once values.
+Semaphores, latches, wait groups, reusable cyclic barriers, and run-once values.
 
 - `type CoordinateError = Closed | Overreleased | Finished | Failed(ConcurrentError) | Other(Str)`.
 - `semaphore(permits)`, `acquire`, `release`, `available`, `withPermit(semaphore, action)`.
 - `latch(count)`, `countDown`, `isOpen`, `waitLatch`, `waitLatchWithin(latch, millis) -> Result[Bool, CoordinateError]`.
 - `waitGroup()`, `add(group, count)`, `done(group)`, `waitGroupDone(group)`.
+- `barrier(parties)`, `waitBarrier(barrier) -> Result[Bool, CoordinateError]`.
 - `once[T]()`, `resolve(once, init: fn() -> T) -> Result[T, CoordinateError]`, `peek(once) -> Option[T]`.
 - `explain(problem) -> Str`.
 

@@ -1,0 +1,22 @@
+module UsesNumberParsing
+
+import Std.Bool as B
+import Std.Math.Float as F
+import Std.Text.Parse as P
+import Std.Text as T
+
+fn main() -> Int {
+  print(show(B.parse("true")) + " " + show(B.parse("false")) + " " + show(B.parse("TRUE")) + " " + display(B.parseOr("bad", true)))
+  print(show(F.parse("3.14")) + " " + show(F.parse("bad")) + " " + display(F.parseOr("bad", 1.5)))
+  print(show(T.wholeOf("  -9223372036854775808  ")) + " " + show(T.countOf(" 42 ")) + " " + show(T.countOf("-1")))
+  print(show(T.parseInt("12345678")) + " " + show(T.parseIntRadix("1a", 16)) + " " + show(T.parseFloat("0.125")))
+  print(show(T.parseBool("false")) + " " + show(T.parseDecimal("12.50")))
+  print(show(T.parseInt8("-128")) + " " + show(T.parseInt8("128")) + " " + show(T.parseInt16("-32768")) + " " + show(T.parseInt16("32768")))
+  print(show(T.parseInt32("-2147483648")) + " " + show(T.parseInt64("-9223372036854775808")))
+  print(show(T.parseUInt8("255")) + " " + show(T.parseUInt8("-1")) + " " + show(T.parseUInt16("65535")) + " " + show(T.parseUInt32("4294967295")) + " " + show(T.parseUInt32("4294967296")))
+  print(show(T.parseUInt64("18446744073709551615")) + " " + show(T.parseUInt64("18446744073709551616")) + " " + show(T.parseUInt64("-1")))
+  print(show(P.run(P.radix(16), "ff")) + " " + show(P.run(P.signed(P.radix(2)), "-101010")))
+  print(show(P.run(P.float(), "-2.25e2")) + " " + show(P.partial(P.float(), "1.5each")))
+  print(show(P.run(P.decimal(), "12.50")))
+  0
+}
