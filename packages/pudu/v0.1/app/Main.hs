@@ -5,6 +5,7 @@ import Control.Monad (filterM, forM_, unless, when)
 import Control.Exception (IOException, bracket, try)
 import System.IO.Temp (withSystemTempDirectory)
 import Data.List (intercalate, isSuffixOf, sort, sortOn)
+import Control.Applicative ((<|>))
 import Data.Maybe (fromMaybe)
 import GHC.Conc (getNumCapabilities, getNumProcessors, setNumCapabilities)
 import Pudu.Eval.Confinement (confine)
@@ -69,6 +70,7 @@ import Pudu.Backend.Toolchain
   , compileNative
   )
 import Pudu.Compiler.Lower (LowerResult (..), lowerLibrary, lowerProgram, programNativeModules)
+import Pudu.Compiler.Manifest (AppConfig (..), Manifest (..), defaultAppConfig, findManifestRoot, readManifest)
 import qualified Pudu.Diagnostic.Native as Native
 import Pudu.Frontend.Syntax (moduleSpan)
 import Pudu.Compiler.Program
@@ -817,17 +819,22 @@ buildNativeProgram style path target requested = do
               [] | app -> do
                 let name = Text.pack (defaultTargetName path)
                 assets <- assetDirectory path
+                mRoot <- findManifestRoot (takeDirectory path)
+                manifest <- maybe (pure Nothing) (fmap Just . readManifest) mRoot
+                let rawCfg = maybe defaultAppConfig manifestApp manifest
+                    cfg = rawCfg{appConfigVersion = appConfigVersion rawCfg <|> (manifest >>= manifestVersion)}
+                    ident = fromMaybe (bundleIdentifier name) (appConfigIdentifier cfg)
                 compiled <- compileApp AppRequest
                   { appSource = emittedSource unit, appOutput = target, appTarget = chosen
-                  , appExports = emittedExports unit, appName = name, appIdentifier = bundleIdentifier name
-                  , appAssets = assets }
+                  , appExports = emittedExports unit, appName = name, appIdentifier = ident
+                  , appAssets = assets, appConfig = cfg }
                 case compiled of
                   Left failure -> toolchainFailed style program (moduleSpan parsed) failure
                   Right (warnings, findings) -> do
                     unless (Text.null warnings) $
                       TextIO.putStrLn warnings
                     mapM_ (TextIO.putStrLn . Native.ledgerWarning) findings
-                    TextIO.putStrLn (Text.pack target <> ": an application for " <> nativeTargetName chosen <> ", identified as " <> bundleIdentifier name)
+                    TextIO.putStrLn (Text.pack target <> ": an application for " <> nativeTargetName chosen <> ", identified as " <> ident)
               [] -> do
                 compiled <- compileLibrary LibraryRequest{librarySource = emittedSource unit, libraryOutput = target, libraryTarget = chosen, libraryExports = emittedExports unit}
                 case compiled of

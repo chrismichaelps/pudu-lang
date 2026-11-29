@@ -50,7 +50,7 @@ bundleIdentifier :: Text -> Text
   3. The SDK's own clang links the cached `pudu_ios_host.o` and `libprogram.a` into
      `<Name>.app/<Name>` with `-fobjc-arc`, the simulator target triple, the system
      root, the libraries the program declares, and `-framework UIKit -framework Foundation -framework CoreGraphics -framework QuartzCore -framework ImageIO`.
-  4. `Info.plist` is written from `infoPlist appName appIdentifier`.
+  4. `Info.plist` is written from `infoPlistWithConfig appName appIdentifier appConfig` (falling back to defaults when `[app]` is absent), and Apple's `PrivacyInfo.xcprivacy` is written into the bundle with required API reason declarations.
   5. The bundle is signed ad hoc with `codesign --force --sign -`.
 - `infoPlist` writes the bundle identifier, the executable name, the application name,
   package type `APPL`, version `1` and short version `1.0`, minimum system from [[Backend Ledger]] (`15.0` today), the

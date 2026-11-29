@@ -29,7 +29,10 @@ compileAndroidLibrary :: AndroidTools -> Text -> [Text] -> FilePath
   -> IO (Either ToolchainFailure ([Text], Text))
 compileApk :: AndroidTools -> Text -> [Text] -> Text -> FilePath
   -> IO (Either ToolchainFailure Text)
+compileApkWithConfig :: AndroidTools -> Text -> [Text] -> Text -> AppConfig -> FilePath
+  -> Maybe (FilePath, [FilePath]) -> IO (Either ToolchainFailure Text)
 packageManifest :: Bool -> Text -> Text
+packageManifestWithConfig :: Bool -> Text -> AppConfig -> Text
 packageLinkFlags :: Bool -> [String]
 ```
 

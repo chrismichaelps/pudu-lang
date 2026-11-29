@@ -14,8 +14,10 @@ module Pudu.Backend.Toolchain.Android
   , androidTools
   , compileAndroidLibrary
   , compileApk
+  , compileApkWithConfig
   , packageLinkFlags
   , packageManifest
+  , packageManifestWithConfig
   ) where
 
 import Control.Exception (finally, mask)
@@ -24,7 +26,7 @@ import qualified Data.ByteString as ByteString
 import qualified Data.ByteString.Char8 as Char8
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.List (sortOn)
-import Data.Maybe (catMaybes, listToMaybe)
+import Data.Maybe (catMaybes, fromMaybe, listToMaybe)
 import Data.Ord (Down (..))
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -35,6 +37,7 @@ import Pudu.Backend.Toolchain (compilerFlags)
 import Pudu.Backend.Toolchain.Assets (stageAssets)
 import Pudu.Backend.Toolchain.HostSources (androidHostSources, androidJavaSources, androidManifest)
 import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), problemText, runTool, timeoutSeconds, tryIO)
+import Pudu.Compiler.Manifest (AppConfig (..), defaultAppConfig)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, findExecutable, getHomeDirectory, listDirectory, removeDirectoryRecursive, renameFile)
 import System.Environment (lookupEnv)
 import System.FilePath (takeDirectory, takeFileName, (</>))
@@ -132,7 +135,11 @@ compileAndroidLibrary tools source exports output = staged output $ \directory -
     whole signed with a key made for this build. `assets` is the asset
     directory and its checked files, packaged for the asset manager. -}
 compileApk :: AndroidTools -> Text -> [Text] -> Text -> FilePath -> Maybe (FilePath, [FilePath]) -> IO (Either ToolchainFailure Text)
-compileApk tools source exports label output assets = case toolSdk tools of
+compileApk tools source exports label output assets =
+  compileApkWithConfig tools source exports label defaultAppConfig output assets
+
+compileApkWithConfig :: AndroidTools -> Text -> [Text] -> Text -> AppConfig -> FilePath -> Maybe (FilePath, [FilePath]) -> IO (Either ToolchainFailure Text)
+compileApkWithConfig tools source exports label cfg output assets = case toolSdk tools of
   Nothing -> pure (Left (ToolchainSdkMissing "android" "an Android SDK"))
   Just sdk -> do
     testing <- maybe False (not . null) <$> lookupEnv testBuildVariable
@@ -174,7 +181,7 @@ compileApk tools source exports label output assets = case toolSdk tools of
         createDirectoryIfMissing True classes
         mapM_ (\(file, text) -> Char8.writeFile (directory </> file) (Char8.pack text)) androidHostSources
         mapM_ (\(file, text) -> Char8.writeFile (javaDir </> "org" </> "pudu" </> file) (Char8.pack text)) androidJavaSources
-        ByteString.writeFile manifest (Encoding.encodeUtf8 (packageManifest testing label))
+        ByteString.writeFile manifest (Encoding.encodeUtf8 (packageManifestWithConfig testing label cfg))
         mapM_ (\(from, files) -> stageAssets from files staging) assets
         let javaFiles = [javaDir </> "org" </> "pudu" </> file | (file, _) <- androidJavaSources]
         ran <- step
@@ -210,11 +217,53 @@ packageLinkFlags testing = ["--debug-mode" | testing]
 {-| The manifest for a program's label. A test build also carries the marker
     the activity requires before it reads self-test extras. -}
 packageManifest :: Bool -> Text -> Text
-packageManifest testing label
-  | testing = Text.replace "  </application>" (selfTestMarker <> "\n  </application>") named
-  | otherwise = named
+packageManifest testing label = packageManifestWithConfig testing label defaultAppConfig
+
+packageManifestWithConfig :: Bool -> Text -> AppConfig -> Text
+packageManifestWithConfig testing label cfg = withTestMarker
  where
-  named = Text.replace "PUDU_PACKAGE" (packageName label) (Text.replace "PUDU_LABEL" (escaped label) (Text.pack androidManifest))
+  pkg = fromMaybe ("org.pudu." <> packageName label) (appConfigIdentifier cfg)
+  shown = fromMaybe label (appConfigDisplayName cfg)
+  verName = fromMaybe "1.0" (appConfigVersion cfg)
+  verCode = fromMaybe "1" (appConfigBuild cfg)
+  base =
+    Text.replace "org.pudu.PUDU_PACKAGE" (escaped pkg)
+      . Text.replace "PUDU_LABEL" (escaped shown)
+      . Text.replace "android:versionCode=\"1\"" ("android:versionCode=\"" <> escaped verCode <> "\"")
+      . Text.replace "android:versionName=\"1.0\"" ("android:versionName=\"" <> escaped verName <> "\"")
+      $ Text.pack androidManifest
+  permXml = Text.unlines
+    [ "  <uses-permission android:name=\"" <> androidPerm <> "\" />"
+    | (p, androidPerm) <-
+        [ ("camera", "android.permission.CAMERA")
+        , ("location", "android.permission.ACCESS_FINE_LOCATION")
+        , ("biometrics", "android.permission.USE_BIOMETRIC")
+        , ("notifications", "android.permission.POST_NOTIFICATIONS")
+        , ("photos", "android.permission.READ_MEDIA_IMAGES")
+        , ("microphone", "android.permission.RECORD_AUDIO")
+        ]
+    , p `elem` appConfigPermissions cfg
+    ]
+  withPerms = if Text.null permXml then base else Text.replace "  <application" (permXml <> "  <application") base
+  withOrient = case appConfigOrientation cfg of
+    Just "portrait" -> Text.replace "android:exported=\"true\"" "android:exported=\"true\"\n        android:screenOrientation=\"portrait\"" withPerms
+    Just "landscape" -> Text.replace "android:exported=\"true\"" "android:exported=\"true\"\n        android:screenOrientation=\"landscape\"" withPerms
+    _ -> withPerms
+  withScheme = case appConfigScheme cfg of
+    Nothing -> withOrient
+    Just s ->
+      let filterXml = Text.unlines
+            [ "      <intent-filter>"
+            , "        <action android:name=\"android.intent.action.VIEW\" />"
+            , "        <category android:name=\"android.intent.category.DEFAULT\" />"
+            , "        <category android:name=\"android.intent.category.BROWSABLE\" />"
+            , "        <data android:scheme=\"" <> escaped s <> "\" />"
+            , "      </intent-filter>"
+            ]
+       in Text.replace "    </activity>" (filterXml <> "    </activity>") withOrient
+  withTestMarker
+    | testing = Text.replace "  </application>" (selfTestMarker <> "\n  </application>") withScheme
+    | otherwise = withScheme
 
 selfTestMarker :: Text
 selfTestMarker = "    <meta-data android:name=\"org.pudu.selftest\" android:value=\"true\" />"

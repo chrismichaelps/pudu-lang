@@ -26,10 +26,12 @@ snapshot whose dependencies and language diagnostics agree about the exact bytes
 
 ```haskell
 data Manifest
+data AppConfig
 data Dependency
 data ManifestSnapshot
 data ManifestMetrics
 
+defaultAppConfig :: AppConfig
 readManifestSnapshot :: FilePath -> IO ManifestSnapshot
 manifestSnapshotSearchRoots :: ManifestSnapshot -> [FilePath]
 manifestSnapshotDiagnostics :: ManifestSnapshot -> [Diagnostic]

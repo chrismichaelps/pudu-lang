@@ -13,12 +13,15 @@ module Pudu.Backend.Toolchain.App
   , bundleIdentifier
   , compileApp
   , infoPlist
+  , infoPlistWithConfig
+  , privacyManifest
   ) where
 
 import Control.Exception (finally, mask)
 import Control.Monad (void)
 import qualified Data.ByteString.Char8 as ByteString
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
@@ -31,7 +34,8 @@ import GHC.IO.Encoding (getFileSystemEncoding)
 #endif
 import Pudu.Backend.Ledger (Finding, appleLedger, ledgerDeployment, renderRelease)
 import Pudu.Backend.Target (AppleSdk (..), NativeTarget (..), TargetPlatform (..))
-import Pudu.Backend.Toolchain.Android (androidTools, compileApk)
+import Pudu.Backend.Toolchain.Android (androidTools, compileApkWithConfig)
+import Pudu.Compiler.Manifest (AppConfig (..), defaultAppConfig)
 import Pudu.Backend.Toolchain.Assets (assetFiles, stageAssets)
 import Pudu.Backend.Toolchain.Cache (nativeKey, restoreNative, storeNative)
 import Pudu.Backend.Toolchain.HostSources (iosHostSources)
@@ -51,6 +55,8 @@ data AppRequest = AppRequest
   , appIdentifier :: !Text
   , appAssets :: !(Maybe FilePath)
   -- ^ The program's asset directory, packaged under the same relative names.
+  , appConfig :: !AppConfig
+  -- ^ Declarative application metadata from `pudu.toml` `[app]`.
   }
   deriving stock (Eq, Show)
 
@@ -85,7 +91,7 @@ compileApp request = case nativeTargetPlatform (appTarget request) of
         case listed of
           Left failure -> pure (Left failure)
           Right files ->
-            fmap (, []) <$> compileApk found (appSource request) (appExports request) (appName request) (appOutput request)
+            fmap (, []) <$> compileApkWithConfig found (appSource request) (appExports request) (appName request) (appConfig request) (appOutput request)
               ((, files) <$> appAssets request)
   _ -> pure (Left (ToolchainTargetUnbuilt (nativeTargetName (appTarget request) <> " applications, which need a signing identity,")))
 
@@ -123,7 +129,8 @@ buildBundle request sdk = do
       Right products -> assetsOf request >>= either (pure . Left) (\files -> do
         prepared <- tryIO (do
           createDirectory bundle
-          ByteString.writeFile (bundle </> "Info.plist") (Encoding.encodeUtf8 (infoPlist (appName request) (appIdentifier request)))
+          ByteString.writeFile (bundle </> "Info.plist") (Encoding.encodeUtf8 (infoPlistWithConfig (appName request) (appIdentifier request) (appConfig request)))
+          ByteString.writeFile (bundle </> "PrivacyInfo.xcprivacy") (Encoding.encodeUtf8 privacyManifest)
           mapM_ (\assets -> stageAssets assets files (bundle </> "assets")) (appAssets request))
         case prepared of
           Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
@@ -215,24 +222,55 @@ bundleIdentifier name = identifierPrefix <> Text.map kept name
 {-| The property list of a simulator application named `name` with
     `identifier`, its text escaped for XML. -}
 infoPlist :: Text -> Text -> Text
-infoPlist name identifier = Text.unlines
+infoPlist name identifier = infoPlistWithConfig name identifier defaultAppConfig
+
+{-| The property list of an application incorporating declarative `[app]`
+    settings from `pudu.toml`: display name, version, build number, URL scheme,
+    orientations, and permission usage descriptions. -}
+infoPlistWithConfig :: Text -> Text -> AppConfig -> Text
+infoPlistWithConfig name identifier cfg = Text.unlines $
   [ "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
   , "<plist version=\"1.0\"><dict>"
-  , entry "CFBundleIdentifier" identifier
+  , entry "CFBundleIdentifier" (fromMaybe identifier (appConfigIdentifier cfg))
   , entry "CFBundleExecutable" name
   , entry "CFBundleName" name
+  , entry "CFBundleDisplayName" (fromMaybe name (appConfigDisplayName cfg))
   , entry "CFBundlePackageType" "APPL"
-  , entry "CFBundleVersion" "1"
-  , entry "CFBundleShortVersionString" "1.0"
+  , entry "CFBundleVersion" (fromMaybe "1" (appConfigBuild cfg))
+  , entry "CFBundleShortVersionString" (fromMaybe "1.0" (appConfigVersion cfg))
   , entry "MinimumOSVersion" minimumSystem
   , "<key>CFBundleSupportedPlatforms</key><array><string>iPhoneSimulator</string></array>"
   , "<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>"
   , "<key>UILaunchScreen</key><dict/>"
   , "<key>CADisableMinimumFrameDurationOnPhone</key><true/>"
-  , "</dict></plist>"
   ]
+  <> urlSchemeEntries (appConfigScheme cfg)
+  <> orientationEntries (appConfigOrientation cfg)
+  <> usageEntries (appConfigPermissions cfg) (appConfigUsageDescriptions cfg)
+  <> ["</dict></plist>"]
  where
   entry key value = "<key>" <> key <> "</key><string>" <> escaped value <> "</string>"
+  urlSchemeEntries Nothing = []
+  urlSchemeEntries (Just s) =
+    [ "<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>"
+        <> escaped s <> "</string></array></dict></array>"
+    ]
+  orientationEntries orient = case orient of
+    Just "portrait" -> ["<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>"]
+    Just "landscape" -> ["<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>"]
+    Just "all" -> ["<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string><string>UIInterfaceOrientationPortraitUpsideDown</string></array>"]
+    _ -> []
+  usageEntries perms custom =
+    [ entry plistKey (fromMaybe fallback (lookup usageKey custom))
+    | (perm, usageKey, plistKey, fallback) <-
+        [ ("camera", "camera-usage", "NSCameraUsageDescription", "This app uses the camera.")
+        , ("location", "location-usage", "NSLocationWhenInUseUsageDescription", "This app uses your location.")
+        , ("biometrics", "biometrics-usage", "NSFaceIDUsageDescription", "This app uses biometrics to authenticate you.")
+        , ("photos", "photos-usage", "NSPhotoLibraryUsageDescription", "This app accesses your photo library.")
+        , ("microphone", "microphone-usage", "NSMicrophoneUsageDescription", "This app uses the microphone.")
+        ]
+    , perm `elem` perms || any ((== usageKey) . fst) custom
+    ]
   escaped = Text.concatMap $ \c -> case c of
     '&' -> "&amp;"
     '<' -> "&lt;"
@@ -240,3 +278,18 @@ infoPlist name identifier = Text.unlines
     '"' -> "&quot;"
     '\'' -> "&apos;"
     _ -> Text.singleton c
+
+{-| Apple privacy manifest declaring required-reason APIs used by the iOS host. -}
+privacyManifest :: Text
+privacyManifest = Text.unlines
+  [ "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+  , "<plist version=\"1.0\"><dict>"
+  , "<key>NSPrivacyTracking</key><false/>"
+  , "<key>NSPrivacyTrackingDomains</key><array/>"
+  , "<key>NSPrivacyCollectedDataTypes</key><array/>"
+  , "<key>NSPrivacyAccessedAPITypes</key><array>"
+  , "<dict><key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryUserDefaults</string><key>NSPrivacyAccessedAPITypeReasons</key><array><string>CA92.1</string></array></dict>"
+  , "<dict><key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryFileTimestamp</string><key>NSPrivacyAccessedAPITypeReasons</key><array><string>C617.1</string></array></dict>"
+  , "<dict><key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategorySystemBootTime</string><key>NSPrivacyAccessedAPITypeReasons</key><array><string>35F9.1</string></array></dict>"
+  , "</array></dict></plist>"
+  ]
