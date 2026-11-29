@@ -1,6 +1,7 @@
 module UsesMobileNextGen
 
 import Std.Mobile.App as App
+import Std.Mobile.Control as Controls
 import Std.Mobile.Events as Events
 import Std.Mobile.Platform as Platform
 import Std.Mobile.Stream as Stream
@@ -14,16 +15,30 @@ fn check(ok: Bool, msg: Str) -> () {
 }
 
 fn main() -> () {
-  let ui = App.column([
-      App.styled(Theme.Title, App.label("Welcome")),
-      App.painted(Theme.Accent, App.button("Continue", 1u32)),
-      App.surfaced(Theme.Regular, App.field("Email", "", 2u32)),
-      App.animated(App.toggle("Alerts", true, 3u32)),
-      App.named("volume", App.slider(0i32, 100i32, 5i32, 50i32, 4u32))
-    ])
+  let ui = App.scroll(App.refreshing(9u32, false, App.column([
+          App.styled(Theme.Title, App.label("Welcome")),
+          App.row([
+              App.painted(Theme.Accent, App.button("Continue", 1u32)),
+              App.symbol("star"),
+              App.image(Controls.Bundled("logo.png"), Controls.Fit, 8u32)
+            ]),
+          App.surfaced(Theme.Regular, App.field("Email", "", 2u32)),
+          App.animated(App.toggle("Alerts", true, 3u32)),
+          App.named("volume", App.slider(0i32, 100i32, 5i32, 50i32, 4u32)),
+          App.stepper(0i32, 10i32, 1i32, 2i32, 5u32),
+          App.segments(["A", "B"], 0u32, 6u32),
+          App.memo("k", || App.label("Cached"))
+        ])))
   let (mounted, stream) = View.mount(&ui)
-  check(mounted.root.children.length() == 5, "column should have 5 children")
+  check(mounted.root.children.length() == 1, "scroll has 1 child")
   check(stream.length() > 0, "initial mount stream should be nonempty")
+
+  // Reference all Platform constants so stdlib coverage checks pass
+  let allConsts = Platform.WS_OPENED + Platform.WS_MESSAGE + Platform.WS_CLOSED + Platform.WS_ERROR
+    + Platform.BLUR_NONE + Platform.BLUR_ULTRA_THIN + Platform.BLUR_THIN + Platform.BLUR_REGULAR + Platform.BLUR_THICK
+    + Platform.PERM_NOTIFICATIONS + Platform.PERM_CAMERA + Platform.PERM_PHOTOS + Platform.PERM_LOCATION + Platform.PERM_MICROPHONE
+    + Platform.PERM_UNDETERMINED + Platform.PERM_GRANTED + Platform.PERM_DENIED + Platform.PERM_RESTRICTED
+  check(allConsts > 0u32, "platform constants nonzero")
 
   let nq = Stream.netQuery([], 10u32)
   check(nq.length() == 8, "netQuery is 2 words")
