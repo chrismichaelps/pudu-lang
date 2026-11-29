@@ -83,6 +83,11 @@ and output instead of allowing a second, incompatible lint-only code vocabulary.
 checking process-umask creation modes, existing-file modes, private scratch files, symlink
 replacement, failure output, and temporary-file cleanup on POSIX systems.
 
+The refusal audit runs as two gates: one checks that every explicit refusal branch in the
+native compilation path is classified against the coverage ledger, and one checks the
+scanner's own behavior — the branches it finds, the drift it reports and its command-line
+contract. [[Native Refusal Audit]] · [[Native Refusal Scanner]] · [[Native Refusal Tests]]
+
 ## Parallel suite shards (#907)
 
 The clean optimized build gate also builds the test suite, because `cabal.project` enables tests. The suite then runs as the built binary, once per shard, all shards at the same time: shard k of n runs with `PUDU_TEST_SHARD=k/n`, the selector CI uses, so every property runs in exactly one shard. n is `PUDU_GATE_SHARDS` when set, otherwise the number of online processors. Each shard writes its own log in a temporary directory; the gate fails when any shard fails and prints the failing shard's log path. The clean build is unchanged. Measured before this change: the single-process suite took 1,367 s of a 1,871 s gate run.

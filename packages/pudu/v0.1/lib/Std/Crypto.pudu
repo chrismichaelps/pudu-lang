@@ -504,3 +504,78 @@ export fn seal(key: &Bytes, nonce: &Bytes, message: &Bytes, associated: &Bytes) 
 export fn open(key: &Bytes, nonce: &Bytes, sealed: &Bytes, associated: &Bytes) -> Option[Bytes] {
   openSealedBytes(*key, *nonce, *sealed, *associated)
 }
+
+/// RFC 5869 HKDF-Extract using HMAC-SHA256.
+/// When `salt` is empty, a 32-byte zero salt is used per RFC 5869 §2.2.
+export fn hkdfExtract(salt: &Bytes, ikm: &Bytes) -> Bytes {
+  let effectiveSalt = if salt.length() == 0 {
+    bytesOf([
+        0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+        0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+        0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+        0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8,
+      ])
+  } else {
+    *salt
+  }
+  hmacSha256(&effectiveSalt, ikm)
+}
+
+/// RFC 5869 HKDF-Expand using HMAC-SHA256.
+/// Returns `None` when `length` is negative, exceeds `255 * 32` (8160 bytes), or `prk` is empty.
+export fn hkdfExpand(prk: &Bytes, info: &Bytes, length: Int) -> Option[Bytes] {
+  if length < 0 || length > 8160 || prk.length() == 0 { return None }
+  if length == 0 { return Some(bytesOf([])) }
+  let blocks = (length + 31) / 32
+  var prev = bytesOf([])
+  var out = bytesOf([])
+  var counter = 1
+  while counter <= blocks {
+    let ctrByte = match convertInteger[UInt8](counter) {
+      case Some(b) => bytesOf([b])
+      case None => bytesOf([0u8])
+    }
+    let input = prev.concat(*info).concat(ctrByte)
+    prev = hmacSha256(prk, &input)
+    out = out.concat(prev)
+    counter = counter + 1
+  }
+  Some(out.slice(0, length))
+}
+
+/// One-shot RFC 5869 HKDF-SHA256 (`Extract` followed by `Expand`).
+export fn hkdfSha256(salt: &Bytes, ikm: &Bytes, info: &Bytes, length: Int) -> Option[Bytes] {
+  let prk = hkdfExtract(salt, ikm)
+  hkdfExpand(&prk, info, length)
+}
+
+/// Derive a 32-byte RFC 7748 X25519 public key from a 32-byte secret key.
+export fn x25519PublicKey(secret: &Bytes) -> Option[Bytes] {
+  let raw = x25519PublicKeyRaw(*secret)
+  if raw.length() == 32 { Some(raw) } else { None }
+}
+
+/// Compute a 32-byte RFC 7748 X25519 shared secret.
+/// Rejects wrong key lengths and all-zero outputs from small-order peer public keys (RFC 7748 §6.1).
+export fn x25519SharedSecret(secret: &Bytes, peerPublic: &Bytes) -> Option[Bytes] {
+  let raw = x25519SharedSecretRaw(*secret, *peerPublic)
+  if raw.length() == 32 { Some(raw) } else { None }
+}
+
+/// Derive a 32-byte RFC 8032 Ed25519 public key from a 32-byte secret seed.
+export fn ed25519PublicKey(seed: &Bytes) -> Option[Bytes] {
+  let raw = ed25519PublicKeyRaw(*seed)
+  if raw.length() == 32 { Some(raw) } else { None }
+}
+
+/// Produce a deterministic 64-byte RFC 8032 Ed25519 signature over `message`.
+export fn ed25519Sign(seed: &Bytes, message: &Bytes) -> Option[Bytes] {
+  let raw = ed25519SignRaw(*seed, *message)
+  if raw.length() == 64 { Some(raw) } else { None }
+}
+
+/// Verify an RFC 8032 Ed25519 signature with strict canonical `S < L`, canonical `y < p`,
+/// and small-order public key rejection.
+export fn ed25519Verify(publicKey: &Bytes, message: &Bytes, signature: &Bytes) -> Bool {
+  ed25519VerifyRaw(*publicKey, *message, *signature)
+}

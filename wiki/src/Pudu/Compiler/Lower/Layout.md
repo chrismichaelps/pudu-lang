@@ -92,3 +92,20 @@ Keep callback registration, handler record and trampoline types available for em
 ## Resolved Grill Log for Objective-C delegates
 
 A delegate construction contributes the value types of every method's group member signature, so the layouts those methods cross are emitted even when no foreign function names that member.
+
+## Owned releases (#1028)
+
+A release statement contributes the released local's own type. The local holds
+the value whose carrier is released, so its layout must be among the layouts
+the frame emits.
+
+Resolved Grill Log: the release's type is the local's type, not the type of
+the carrier the release names. _Rejected:_ dropping the release from the
+layout walk, which would leave a released aggregate without a layout.
+
+## Stored callable dispatch (#956)
+
+Resolved Grill Log: The closure-target test contributes the type and nested layouts of its closure operand.
+
+Resolved Grill Log: pattern projections contribute their destination
+slot types and every layout used by the copied expressions.

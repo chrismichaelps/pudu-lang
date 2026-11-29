@@ -30,6 +30,7 @@ aliases: [Program Compiler Module Map]
   orchestration.
 - [[Compiler Lower]] — checked tree to [[Core IR]], with typed `E6001` refusals for everything the
   native subset does not carry.
+- [[Compiler Lower Drop]] — owned locals, scope-end drops and one glue per needs-drop type (#1028).
 - [[Compiler Lower Function Body]] — entry and named-function boundaries, with body callbacks (#846).
 - [[Compiler Lower Body]] — the block, statement, expression, and call-site traversal the reachability
   driver drives; state and signature admission have separate modules.
@@ -53,6 +54,8 @@ Dependency direction: Library → Program. Only [[Compiler Program]] reads files
 - [[Compiler Lower For]] — `for` over ranges and sequences (#554).
 - [[Compiler Lower Lambda]] — lambdas and function values (#555).
 - [[Compiler Lower Array]] · [[Compiler Lower Call]] — arrays and direct calls (#556).
+- [[Compiler Lower Array Loop]] — collection traversal, callback validation and selected predicate results.
+- [[Compiler Lower Arguments]] — evaluated operand selection for native calls (#956).
 - [[Compiler Lower Sort]] · [[Compiler Lower Slice]] — sortBy and slicing by a range (#558).
 - [[Compiler Lower Convert]] — convertInteger (#560).
 - [[Compiler Lower Keyed]] — maps and sets (#561).
@@ -92,3 +95,5 @@ Dependency direction: Library → Program. Only [[Compiler Program]] reads files
 - [[Program View Spec]] — public view compatibility and boundary evidence.
 
 - [[Program Attribute Spec]] — declared attribute uses and their refusals, one exact-code property (#965).
+
+- [[Compiler Lower Markup]] — kept closed `Std.Html` calls, built once per run.

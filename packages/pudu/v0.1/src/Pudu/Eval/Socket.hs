@@ -16,18 +16,30 @@ module Pudu.Eval.Socket
   , sendOnWithin
   , shutdownWriteAt
   , takeSocket
+  , udpBindOn
+  , udpSendToOn
+  , udpRecvFromWithinOn
+  , unixListenOn
+  , unixConnectTo
+  , resolveHostAddresses
+  , setNoDelayAt
+  , setKeepAliveAt
   ) where
 
 import Control.Exception (IOException, SomeException, bracketOnError, try)
 import qualified Data.ByteString as ByteString
+import qualified Data.ByteString.Char8 as Char8
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.IntMap.Strict (IntMap)
 import qualified Data.IntMap.Strict as IntMap
+import Data.List (nub)
+import Data.Maybe (mapMaybe)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Network.Socket as Net
 import qualified Network.Socket.ByteString as NetBytes
 import Pudu.Eval.Io (IoOutcome (..), trySynchronous)
+import qualified System.Directory as Directory
 import qualified System.Timeout as Timeout
 
 {-| Every endpoint one evaluation has open. The store is shared by captured
@@ -292,3 +304,109 @@ invalidateSocket store token = do
 takeSocket :: SocketStore -> Int -> IO (Maybe Net.Socket)
 takeSocket store token = atomicModifyIORef' (socketTable store) $ \table ->
   (IntMap.delete token table, IntMap.lookup token table)
+
+{-| Bind a UDP datagram socket on host:port. -}
+udpBindOn :: SocketStore -> Text -> Int -> IO (IoOutcome Int)
+udpBindOn store host port
+  | port < 0 || port > 65535 = pure (IoFailed "UDP port out of range")
+  | otherwise = do
+      let hints = Net.defaultHints {Net.addrSocketType = Net.Datagram, Net.addrFlags = [Net.AI_PASSIVE]}
+          wanted = if Text.null host then Nothing else Just (Text.unpack host)
+      found <- trySynchronous (Net.getAddrInfo (Just hints) wanted (Just (show port)))
+      case found of
+        Left err -> pure (IoFailed (Text.pack (show err)))
+        Right [] -> pure (IoFailed ("no address for " <> host))
+        Right (addr : _) -> do
+          attempted <- trySynchronous $ bracketOnError (Net.openSocket addr) Net.close $ \sock -> do
+            Net.setSocketOption sock Net.ReuseAddr 1
+            Net.bind sock (Net.addrAddress addr)
+            pure sock
+          case attempted of
+            Left err -> pure (IoFailed (Text.pack (show err)))
+            Right sock -> IoDone <$> remember store sock
+
+{-| Send a UDP datagram to host:port. -}
+udpSendToOn :: SocketStore -> Int -> Text -> Int -> ByteString.ByteString -> IO (IoOutcome Int)
+udpSendToOn store token host port payload
+  | port < 0 || port > 65535 = pure (IoFailed "UDP port out of range")
+  | otherwise = withSocket store token $ \sock -> do
+      let hints = Net.defaultHints {Net.addrSocketType = Net.Datagram}
+      found <- trySynchronous (Net.getAddrInfo (Just hints) (Just (Text.unpack host)) (Just (show port)))
+      case found of
+        Left err -> pure (IoFailed (Text.pack (show err)))
+        Right [] -> pure (IoFailed ("no address for " <> host))
+        Right (addr : _) -> do
+          sent <- trySynchronous (NetBytes.sendTo sock payload (Net.addrAddress addr))
+          pure $ case sent of
+            Left err -> IoFailed (Text.pack (show err))
+            Right n -> IoDone n
+
+{-| Receive a UDP datagram with timeout, returning "<peer>\n<payload>" bytes. -}
+udpRecvFromWithinOn :: SocketStore -> Int -> Int -> Integer -> IO (IoOutcome ByteString.ByteString)
+udpRecvFromWithinOn store token maxBytes millis = withSocket store token $ \sock -> do
+  let cap = max 1 (min 65535 maxBytes)
+  attempted <- attemptWithin millis (NetBytes.recvFrom sock cap)
+  pure $ case attempted of
+    Left err -> IoFailed (Text.pack (show err))
+    Right Nothing -> IoFailed timeoutMessage
+    Right (Just (datagram, peerAddr)) ->
+      let prefix = Char8.pack (show peerAddr <> "\n")
+       in IoDone (prefix <> datagram)
+
+{-| Bind and listen on a Unix domain stream socket (restricted to owner 0600). -}
+unixListenOn :: SocketStore -> Text -> Int -> IO (IoOutcome Int)
+unixListenOn store path backlog
+  | Text.null path || Text.length path >= 100 || Text.any (== '\0') path =
+      pure (IoFailed "Unix socket path length invalid")
+  | otherwise = do
+      let cpath = Text.unpack path
+      attempted <- trySynchronous $ bracketOnError (Net.socket Net.AF_UNIX Net.Stream Net.defaultProtocol) Net.close $ \sock -> do
+        Net.bind sock (Net.SockAddrUnix cpath)
+        Directory.setPermissions cpath (Directory.emptyPermissions {Directory.readable = True, Directory.writable = True})
+        Net.listen sock (max 1 backlog)
+        pure sock
+      case attempted of
+        Left err -> pure (IoFailed (Text.pack (show err)))
+        Right sock -> IoDone <$> remember store sock
+
+{-| Connect to a Unix domain stream socket. -}
+unixConnectTo :: SocketStore -> Text -> IO (IoOutcome Int)
+unixConnectTo store path
+  | Text.null path || Text.length path >= 100 || Text.any (== '\0') path =
+      pure (IoFailed "Unix socket path length invalid")
+  | otherwise = do
+      attempted <- trySynchronous $ bracketOnError (Net.socket Net.AF_UNIX Net.Stream Net.defaultProtocol) Net.close $ \sock -> do
+        Net.connect sock (Net.SockAddrUnix (Text.unpack path))
+        pure sock
+      case attempted of
+        Left err -> pure (IoFailed (Text.pack (show err)))
+        Right sock -> IoDone <$> remember store sock
+
+{-| Resolve a hostname to newline-separated deduplicated numeric IP addresses. -}
+resolveHostAddresses :: Text -> IO (IoOutcome Text)
+resolveHostAddresses host = do
+  let hints = Net.defaultHints {Net.addrSocketType = Net.Stream}
+  found <- trySynchronous (Net.getAddrInfo (Just hints) (Just (Text.unpack host)) Nothing)
+  case found of
+    Left err -> pure (IoFailed (Text.pack (show err)))
+    Right [] -> pure (IoFailed ("no address for " <> host))
+    Right addrs -> do
+      names <- mapM (\a -> fst <$> Net.getNameInfo [Net.NI_NUMERICHOST] True False (Net.addrAddress a)) addrs
+      let ips = nub (map Text.pack (mapMaybe id names))
+      pure $ if null ips then IoFailed "no address resolved" else IoDone (Text.intercalate "\n" ips)
+
+{-| Set TCP_NODELAY on a socket. -}
+setNoDelayAt :: SocketStore -> Int -> Bool -> IO (IoOutcome ())
+setNoDelayAt store token enabled = withSocket store token $ \sock -> do
+  attempted <- trySynchronous (Net.setSocketOption sock Net.NoDelay (if enabled then 1 else 0))
+  pure $ case attempted of
+    Left err -> IoFailed (Text.pack (show err))
+    Right () -> IoDone ()
+
+{-| Set SO_KEEPALIVE on a socket. -}
+setKeepAliveAt :: SocketStore -> Int -> Bool -> IO (IoOutcome ())
+setKeepAliveAt store token enabled = withSocket store token $ \sock -> do
+  attempted <- trySynchronous (Net.setSocketOption sock Net.KeepAlive (if enabled then 1 else 0))
+  pure $ case attempted of
+    Left err -> IoFailed (Text.pack (show err))
+    Right () -> IoDone ()

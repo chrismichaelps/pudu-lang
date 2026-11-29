@@ -1,7 +1,7 @@
 {-| @Test.Backend.ForeignPrograms — foreign calls through typed native call
     sites against the interpreter's bridge: libc values and handles,
     with loader, crossing and ownership refusals. -}
-module Pudu.Backend.ForeignPrograms (callbackCaller, optionalHandleLibrary, optionalHandlePrograms, foreignCallbackPrograms, foreignCrossingLibrary, foreignCrossingPrograms, objectiveCPrograms, objectiveCRefusalPrograms, foreignSuccessPrograms, foreignRefusalPrograms, foreignModulePrograms) where
+module Pudu.Backend.ForeignPrograms (callbackCaller, wideCallbackCaller, optionalHandleLibrary, optionalHandlePrograms, foreignCallbackPrograms, wideCallbackPrograms, foreignCrossingLibrary, foreignCrossingPrograms, objectiveCPrograms, objectiveCRefusalPrograms, foreignSuccessPrograms, foreignRefusalPrograms, foreignModulePrograms) where
 
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -23,6 +23,17 @@ foreignSuccessPrograms =
       , "  }"
       , "  0"
       , "}" ])
+  , ("stored foreign functions retain their crossing identity and can be passed", program
+      [ "foreign \"c\" { fn magnitude symbol \"abs\" (value: Int32) -> Int32 }"
+      , "fn apply(callable: unsafe(foreign) fn(Int32) -> Int32, value: Int32) -> Int32 {"
+      , "  unsafe(foreign) { callable(value) }"
+      , "}"
+      , "fn main() -> Int {"
+      , "  let callable = magnitude"
+      , "  print(show(callable))"
+      , "  print(display(callable == magnitude))"
+      , "  print(display(apply(callable, -3i32)))"
+      , "  0", "}" ])
   , ("text and lent bytes cross to the C library and text comes back", program
       [ "foreign \"c\" {"
       , "  fn strlen(text: Str) -> Int64"
@@ -87,7 +98,14 @@ foreignSuccessPrograms =
 
 foreignRefusalPrograms :: [(String, Text)]
 foreignRefusalPrograms =
-  [ ("text holding a nought stops before the call", program
+  [ ("a stored foreign function blames the indirect call site", program
+      [ "foreign \"c\" { fn missing symbol \"pudu_nonexistent_value_symbol\" () -> Int32 }"
+      , "fn main() -> Int {"
+      , "  let callable = missing"
+      , "  print(\"before\")"
+      , "  unsafe(foreign) { print(display(callable())) }"
+      , "  0", "}" ])
+  , ("text holding a nought stops before the call", program
       [ "foreign \"c\" {"
       , "  fn strlen(text: Str) -> Int64"
       , "}"
@@ -189,12 +207,14 @@ foreignModulePrograms =
         , "fn main() -> Int {"
         , "  unsafe(foreign) {"
         , "    print(display(Clib.labs(-9000000000i64)) + \" \" + display(C.strlen(\"pudu\")))"
+        , "    let length = C.strlen"
+        , "    print(display(length(\"pudu\")))"
         , "    let held = C.strdup(\"native\")"
         , "    print(display(Clib.strlen_of(held)))"
         , "    Clib.free(held)"
         , "  }"
         , "  0", "}" ]
-    , "9000000000 4\n6\n" ) ]
+    , "9000000000 4\n4\n6\n" ) ]
 
 handleProgram :: [Text] -> [Text] -> Text
 handleProgram bindings body = program $
@@ -216,6 +236,40 @@ callbackCaller = Text.unlines
   , "  for (int64_t index = 0; index < count; ++index) total += visit(context, index);"
   , "  return total;"
   , "}" ]
+
+{-| A library function that calls back once with the widest crossing the
+    foreign bridge admits: the context and thirty-one values, which is a
+    callback's whole declared width. The test executable defines it for the
+    interpreter; a native build carries it. -}
+wideCallbackCaller :: Text
+wideCallbackCaller = Text.unlines
+  [ "int64_t pudu_ffi_wide(int64_t (*visit)(void *" <> wideNativeParameters <> "), void *context);"
+  , "int64_t pudu_ffi_wide(int64_t (*visit)(void *" <> wideNativeParameters <> "), void *context) {"
+  , "  return visit(context" <> wideNativeArguments <> ");"
+  , "}" ]
+ where
+  wideNativeParameters = Text.concat [", int64_t v" <> Text.pack (show index) | index <- [0 .. 30 :: Int]]
+  wideNativeArguments = Text.concat [", " <> Text.pack (show (index + 1)) | index <- [0 .. 30 :: Int]]
+
+{-| A callback at the bridge's declared width: its context and thirty-one
+    values, answered by a closure that captures what it adds. -}
+wideCallbackProgram :: Text
+wideCallbackProgram = program $
+  [ "foreign \"c\" {"
+  , "  callback Wide(context, " <> wideValues <> ") -> Int64 else 0i64"
+  , "  fn wide symbol \"pudu_ffi_wide\" (visit: Wide, context visit) -> Int64"
+  , "}"
+  , "fn main() -> Int {"
+  , "  let base = 1i64"
+  , "  unsafe(foreign) {"
+  , "    let token = Wide(fn(" <> wideValues <> ") -> Int64 { " <> wideSum <> "base })"
+  , "    print(display(wide(token)))"
+  , "  }"
+  , "  0"
+  , "}" ]
+ where
+  wideValues = Text.intercalate ", " ["v" <> Text.pack (show index) <> ": Int64" | index <- [0 .. 30 :: Int]]
+  wideSum = Text.concat [Text.pack ("v" <> show index <> " + ") | index <- [0 .. 30 :: Int]]
 
 callbackBindings :: [Text]
 callbackBindings =
@@ -257,6 +311,39 @@ foreignCallbackPrograms =
       , "  }"
       , "  0"
       , "}" ])
+  , ("callback tokens render directly and in aggregates and compare by registration", program $ callbackBindings <>
+      [ "fn identity(index: Int64) -> Int64 { index }"
+      , "fn main() -> Int {"
+      , "  let first = Visit(identity)"
+      , "  let second = Visit(identity)"
+      , "  let same = first"
+      , "  print(display(first))"
+      , "  print(show((first,)))"
+      , "  print(show((first == same, first != second)))"
+      , "  print(show((second, 0) < (first, 1)))"
+      , "  print(display(setOf([first, second]).size()))"
+      , "  0"
+      , "}" ])
+  , ("a stored callback constructor renders and registers with its declared identity", program $ callbackBindings <>
+      [ "fn identity(index: Int64) -> Int64 { index }"
+      , "fn main() -> Int {"
+      , "  let register = Visit"
+      , "  print(show(register))"
+      , "  print(display(register == Visit))"
+      , "  let token = register(identity)"
+      , "  print(show(token))"
+      , "  0", "}" ])
+  , ("a callback token can be returned from the entry", program $ callbackBindings <>
+      [ "fn identity(index: Int64) -> Int64 { index }"
+      , "fn main() -> Visit { Visit(identity) }" ])
+  , ("a callback token names its declaration in a unary refusal", program $ callbackBindings <>
+      [ "fn identity(index: Int64) -> Int64 { index }"
+      , "fn main() -> Int {"
+      , "  let token = Visit(identity)"
+      , "  let invalid = ~{ print(\"registered\")\n token }"
+      , "  print(show(invalid))"
+      , "  0"
+      , "}" ])
   , ("a callback's failure fails the foreign call at the callback", program $ callbackBindings <>
       [ "fn broken(index: Int64) -> Int64 { 10i64 / (index - 2i64) }"
       , "fn main() -> Int {"
@@ -267,6 +354,13 @@ foreignCallbackPrograms =
       , "  0"
       , "}" ])
   ]
+
+{-| A callback at the bridge's declared width, with the answer it must give:
+    the host passes the context and the values one through thirty-one, the
+    closure adds them and the value it captured. -}
+wideCallbackPrograms :: [(String, Text, Text)]
+wideCallbackPrograms =
+  [ ("a callback at the bridge's declared width answers every value", wideCallbackProgram, "497\n") ]
 
 {-| A library whose functions take a handle that may be absent: it reads a
     box's value, or answers the fallback when it is handed none. The test
@@ -371,6 +465,16 @@ foreignCrossingPrograms =
       , "  print(show(items))"
       , "  0"
       , "}" ], "false\ntrue\ntrue\n[11, 2]\n")
+  , ("a stored foreign function writes a mutable run back through its caller", program
+      [ "foreign \"c\" {"
+      , "  fn mutate symbol \"pudu_ffi_mutate_run\" (data: &mut Array[Int32], count: Int64 elements of data) -> Bool"
+      , "}"
+      , "fn main() -> Int {"
+      , "  let change = mutate"
+      , "  var items = [1i32, 2i32]"
+      , "  unsafe(foreign) { print(display(change(&mut items, 1i64))) }"
+      , "  print(show(items))"
+      , "  0", "}" ], "true\n[11, 2]\n")
   , ("returned runs are copied and released before publication", program
       [ "foreign \"c\" {"
       , "  type Storage"

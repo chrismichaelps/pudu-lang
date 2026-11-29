@@ -9,6 +9,7 @@ instructionSlots :: Applicative f => (FrameSlot -> f FrameSlot) -> FrameInstruct
 instructionSlots slot operation = case operation of
   FrameStore target value -> FrameStore <$> slot target <*> valueSlots slot value
   FrameMove target source -> FrameMove <$> slot target <*> slot source
+  FrameRelease source -> FrameRelease <$> slot source
   FramePrintSlot at source -> FramePrintSlot at <$> slot source
   FramePrintLiteral{} -> pure operation
   FramePrintUnit{} -> pure operation
@@ -17,6 +18,7 @@ terminatorSlots :: Applicative f => (FrameSlot -> f FrameSlot) -> FrameTerminato
 terminatorSlots slot terminator = case terminator of
   FrameJump{} -> pure terminator
   FrameBranch at condition yes no -> (\value -> FrameBranch at value yes no) <$> slot condition
+  FrameSwitchVariant at subject cases fallback -> (\value -> FrameSwitchVariant at value cases fallback) <$> slot subject
   FrameCall at name arguments destination next ->
     (\args result -> FrameCall at name args result next) <$> traverse slot arguments <*> traverse slot destination
   FrameCallValue at callee arguments destination next ->
@@ -66,9 +68,13 @@ valueSlots slot value = (\shape -> value{frameValueShape = shape}) <$> case fram
   FrameZero -> pure FrameZero
   FrameClosure name captures -> FrameClosure name <$> traverse slot captures
   FrameCapture index source -> FrameCapture index <$> slot source
+  FrameClosureIs target source -> FrameClosureIs target <$> slot source
   FrameArray items -> FrameArray <$> traverse slot items
   FrameArrayMethod method receiver arguments -> FrameArrayMethod method <$> slot receiver <*> traverse slot arguments
   FrameIndex source index -> FrameIndex <$> slot source <*> slot index
   FrameRead source -> FrameRead <$> slot source
+  FrameConstantReady name kind -> pure (FrameConstantReady name kind)
+  FrameConstantRead name -> pure (FrameConstantRead name)
+  FrameConstantKeep name source -> FrameConstantKeep name <$> slot source
   FrameUnary operator source -> FrameUnary operator <$> slot source
   FrameBinary operator left right -> FrameBinary operator <$> slot left <*> slot right

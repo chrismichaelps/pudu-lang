@@ -16,7 +16,10 @@ functions and composed; closures in records and tuples and named functions as
 values, with their `<fn name>` rendering; equality by written place; lambdas
 inside a generic body, nested lambdas and recursion through a passed function;
 the callee value running before arguments, including an argument that
-reassigns the callee's variable. The refusals are tuple ordering over held
+reassigns the callee's variable. A lambda's own parameter shadows an enclosing
+binding of the same name, so the lambda reads the parameter it was given: with
+the same spelling and type, with another type, and through a lambda written
+inside a lambda. The refusals are tuple ordering over held
 functions (an E7001 after both operands ran, while an absent function still
 orders) and an overflow inside a lambda body.
 

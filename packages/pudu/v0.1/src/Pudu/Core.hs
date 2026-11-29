@@ -31,7 +31,10 @@ module Pudu.Core
   , CoreForeign (..), CoreClaim (..)
   , CoreCallbackOperation (..), CoreDelegate (..), CoreCallbackSignature (..), CoreCallbackFallback (..), CoreCallbackSlot (..)
   , CoreType (..)
-  , coreTypeName, displayName, suppliedCountName
+  , coreTypeName, coreStaticRuntimeKind, displayName, suppliedCountName
+  , runtimeChoiceKey, runtimeChoiceAlternatives
+  , recordCarrier, recordCarrierParts
+  , sumCarrier, sumCarrierParts
   ) where
 
 import Data.Data (Data)
@@ -65,6 +68,10 @@ data CoreModule = CoreModule
   {-| Keys of the root module's exported functions a library build lowered,
       in declaration order; empty for an executable. -}
   , coreModuleExports :: ![Text]
+  {-| Each function's locals that own a value needing drop, by local id in
+      the order they were bound, with the glue function that drops each. A
+      runtime stop drops those still held before frames unwind. -}
+  , coreModuleDrops :: !(Map Text [(Int, Text)])
   }
   deriving stock (Data, Eq, Show)
 
@@ -134,6 +141,8 @@ newtype CoreLoopId = CoreLoopId Int
 data CoreStatementShape
   = CoreDeclare !CoreLocal !CoreExpression
   | CoreAssign !CoreLocal !CoreExpression
+  {-| Release an implementation-held reference without running language drop glue. -}
+  | CoreRelease !CoreLocal
   | CoreEvaluate !CoreExpression
   | CoreIf !CoreExpression !CoreBlock !(Maybe CoreExpression)
   | CoreReturn !(Maybe CoreExpression)
@@ -223,6 +232,7 @@ data CoreExpressionShape
   | CoreClosure !Text ![CoreExpression]
   {-| Capture number i of the closure the operand reads. -}
   | CoreCapture !Int !CoreExpression
+  | CoreClosureIs !Text !CoreExpression
   {-| A call through a function value: the callee runs, then the arguments. -}
   | CoreCallValue !CoreExpression ![CoreExpression]
   {-| Members in source order, which is the order they run. -}
@@ -255,6 +265,10 @@ data CoreExpressionShape
   {-| Operands finish in order before E7001; this expression never returns. -}
   | CoreOperatorFailure !Text ![CoreExpression]
   | CoreBlockValue !CoreBlock
+  {-| A module constant's folded value, built the first time it is read and
+      kept for the rest of the run. The text names the constant and its type;
+      every read of one name is the same value. -}
+  | CoreConstant !Text !CoreExpression
   | CoreIfValue !CoreExpression !CoreBlock !CoreExpression
   | CoreWhileValue !CoreLoopId !CoreExpression !CoreBlock
   | CoreLoopValue !CoreLoopId !CoreBlock
@@ -280,21 +294,20 @@ data CoreArrayMethodName
   | ArrayReversed
   deriving stock (Data, Eq, Show)
 
-{-| What the runtime does for ranges. `RangeValuesFor` lists the values and,
-    on a range missing an end, fails naming the method it serves;
-    `RangeIterated` lists them for `for`, which fails with E7001 instead. -}
+{-| Range queries and materializers. `RangeValuesFor` names its method
+    when a missing endpoint prevents materialization. -}
 data CoreRangeMethodName
   = RangeLengthOf
   | RangeIsEmptyOf
   | RangeContainsValue
   | RangeHasStart
-  | RangeStartOf
+  | RangeStartExact
   | RangeHasEnd
-  | RangeEndOf
+  | RangeEndExact
   | RangeIsInclusiveOf
   | RangeIsBoundedOf
+  | RangeMembersFitInt
   | RangeValuesFor !Text
-  | RangeIterated
   | RangeReversedOf
   | RangeStepBy
   | RangeSumOf
@@ -458,6 +471,30 @@ data CoreType
   | CoreCallbackType !Text !Text
   deriving stock (Data, Eq, Ord, Show)
 
+runtimeChoiceKey :: Text
+runtimeChoiceKey = "_runtime_choice"
+
+runtimeChoiceAlternatives :: CoreType -> Maybe [(Text, CoreType)]
+runtimeChoiceAlternatives (CoreSumType key members)
+  | key == runtimeChoiceKey = Just (zip (map (Text.pack . show) [0 :: Int ..]) members)
+runtimeChoiceAlternatives _ = Nothing
+
+recordCarrier :: Text -> [CoreType] -> [CoreType] -> CoreType
+recordCarrier owner arguments fields =
+  CoreRecordType owner (CoreSumType "_runtime_record_fields" fields : arguments)
+
+recordCarrierParts :: [CoreType] -> ([CoreType], Maybe [CoreType])
+recordCarrierParts (CoreSumType "_runtime_record_fields" fields : arguments) = (arguments, Just fields)
+recordCarrierParts arguments = (arguments, Nothing)
+
+sumCarrier :: Text -> [CoreType] -> [CoreType] -> CoreType
+sumCarrier owner arguments payload =
+  CoreSumType owner (CoreSumType "_runtime_sum_payload" payload : arguments)
+
+sumCarrierParts :: [CoreType] -> ([CoreType], Maybe [CoreType])
+sumCarrierParts (CoreSumType "_runtime_sum_payload" payload : arguments) = (arguments, Just payload)
+sumCarrierParts arguments = (arguments, Nothing)
+
 coreTypeName :: CoreType -> Text
 coreTypeName coreType = case coreType of
   CoreIntegerType kind -> integerKindName kind
@@ -466,10 +503,12 @@ coreTypeName coreType = case coreType of
   CoreTextType -> "Str"
   CoreCharType -> "Char"
   CoreTupleType members -> "(" <> Text.intercalate ", " (map coreTypeName members) <> ")"
-  CoreRecordType name [] -> displayName name
-  CoreRecordType name arguments -> displayName name <> "[" <> Text.intercalate ", " (map coreTypeName arguments) <> "]"
-  CoreSumType name [] -> displayName name
-  CoreSumType name arguments -> displayName name <> "[" <> Text.intercalate ", " (map coreTypeName arguments) <> "]"
+  CoreRecordType name native -> case fst (recordCarrierParts native) of
+    [] -> displayName name
+    arguments -> displayName name <> "[" <> Text.intercalate ", " (map coreTypeName arguments) <> "]"
+  CoreSumType name native -> case fst (sumCarrierParts native) of
+    [] -> displayName name
+    arguments -> displayName name <> "[" <> Text.intercalate ", " (map coreTypeName arguments) <> "]"
   CoreArrayType element -> "Array[" <> coreTypeName element <> "]"
   CoreMapType key value -> "Map[" <> coreTypeName key <> ", " <> coreTypeName value <> "]"
   CoreSetType member -> "Set[" <> coreTypeName member <> "]"
@@ -482,6 +521,27 @@ coreTypeName coreType = case coreType of
   CoreNeverType -> "Never"
   CoreHandleType _ name -> name
   CoreCallbackType _ name -> name
+
+{-| The diagnostic label for a value whose shape is fixed by its carrier. -}
+coreStaticRuntimeKind :: CoreType -> Text
+coreStaticRuntimeKind CoreUnitType = "unit"
+coreStaticRuntimeKind CoreBoolType = "bool"
+coreStaticRuntimeKind (CoreFloatType _) = "float"
+coreStaticRuntimeKind CoreTextType = "string"
+coreStaticRuntimeKind CoreCharType = "char"
+coreStaticRuntimeKind (CoreTupleType _) = "tuple"
+coreStaticRuntimeKind (CoreRecordType name _) = displayName name
+coreStaticRuntimeKind (CoreArrayType _) = "array"
+coreStaticRuntimeKind (CoreMapType _ _) = "map"
+coreStaticRuntimeKind (CoreSetType _) = "set"
+coreStaticRuntimeKind (CoreStoreType _) = "store"
+coreStaticRuntimeKind CoreRangeType = "range"
+coreStaticRuntimeKind CoreBytesType = "bytes"
+coreStaticRuntimeKind CoreDecimalType = "decimal"
+coreStaticRuntimeKind (CoreHandleType _ name) = name
+coreStaticRuntimeKind (CoreCallbackType owner _) = owner
+coreStaticRuntimeKind (CoreFunctionType _ _) = "function"
+coreStaticRuntimeKind kind = coreTypeName kind
 
 {-| A record or sum as a program writes it: the last segment of its canonical
     key (`Main.Point` is `Point`), which is how the evaluator renders it. -}
@@ -530,6 +590,7 @@ data CorePattern
   | CoreRecordPattern ![CorePattern]
   | CoreVariantPattern !Text ![CorePattern]
   | CoreAlternativePattern ![CorePattern]
+  | CoreProjectPattern !CorePattern ![(CoreLocal, CoreExpression)]
   {-| `[a, ..rest, z]`: items read from the front, then the rest (absent,
       skipped, or bound to a local), then items read from the back. -}
   | CoreArrayPattern ![CorePattern] !(Maybe (Maybe CoreLocal)) ![CorePattern]

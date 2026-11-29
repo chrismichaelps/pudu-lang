@@ -23,3 +23,20 @@ Rewrite all parameters, instructions, terminators and physical descriptors.
 ## Referenced by
 
 [[Backend Frame Program]] · [[Native Frame Slot Reuse]]
+## Drop slots keep their place (#1028)
+
+A slot a stop may drop is fixed for the whole frame, like a parameter or a
+terminator slot, and it is renamed with the other slots when the frame is
+compacted.
+
+Resolved Grill Log: a drop table names slots by number, so a compacted frame
+would otherwise point the table at the wrong slot.
+
+## Internal reference release (#1028)
+
+`FrameRelease` counts as a slot use and cannot be elided. A slot participating
+in the unwind drop table remains fixed; other reusable slots can become
+available only after their last release instruction.
+
+Resolved Grill Log: raw release changes the cell's ownership state. Reusing
+its physical slot before that operation would release a later value instead.
