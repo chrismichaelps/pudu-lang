@@ -376,3 +376,49 @@ export fn scriptElement(prog: &Program, nonce: Str) -> Html.Html {
 export fn externalModule(src: Str) -> Html.Html {
   Html.element("script", &[("type", "module"), ("src", src)], &[])
 }
+
+fn refExpr(targetRef: Str) -> Expr {
+  if targetRef == "root" { Ident("root") }
+  else if targetRef == "target" { Ident("target") }
+  else { Method(Ident("root"), "querySelector", [LitStr(targetRef)]) }
+}
+
+/// Flat component behavior wiring: binds flat event handlers onto every element matching `rootSelector`.
+export fn wire(rootSelector: Str, handlers: Array[Stmt]) -> Program {
+  iife([ForEachAll(rootSelector, "root", handlers)])
+}
+
+/// Flat delegated `click` handler matching `selector` inside `root` (bound as `target`).
+export fn onClick(selector: Str, steps: Array[Stmt]) -> Stmt {
+  OnDelegated(Ident("root"), "click", selector, "target", steps)
+}
+
+/// Flat delegated `input` handler matching `selector` inside `root` (bound as `target`).
+export fn onInput(selector: Str, steps: Array[Stmt]) -> Stmt {
+  OnDelegated(Ident("root"), "input", selector, "target", steps)
+}
+
+/// Flat delegated `change` handler matching `selector` inside `root` (bound as `target`).
+export fn onChange(selector: Str, steps: Array[Stmt]) -> Stmt {
+  OnDelegated(Ident("root"), "change", selector, "target", steps)
+}
+
+/// Flat step: toggles a `"true"`/`"false"` attribute on `"root"`, `"target"`, or a child selector.
+export fn toggleFlag(targetRef: Str, attrName: Str) -> Stmt { toggleBoolAttr(refExpr(targetRef), attrName) }
+
+/// Flat step: sets a string attribute on `"root"`, `"target"`, or a child selector.
+export fn setFlag(targetRef: Str, attrName: Str, value: Str) -> Stmt { setAttr(refExpr(targetRef), attrName, LitStr(value)) }
+
+/// Flat step: sets `textContent` on `"root"`, `"target"`, or a child selector.
+export fn putText(targetRef: Str, text: Str) -> Stmt { setText(refExpr(targetRef), LitStr(text)) }
+
+/// Flat step: copies `target.value` into `targetRef.textContent`.
+export fn syncInputText(targetRef: Str) -> Stmt { setText(refExpr(targetRef), Prop(Ident("target"), "value")) }
+
+/// Flat step: clears children atomically via `replaceChildren()`.
+export fn clearEl(targetRef: Str) -> Stmt { replaceChildren(refExpr(targetRef), []) }
+
+/// Flat step: dispatches a bubbling, shadow-piercing `CustomEvent` from `root`.
+export fn emitEvent(eventName: Str, detail: Str) -> Stmt {
+  dispatchCustomEvent(Ident("root"), eventName, LitStr(detail), true, true)
+}

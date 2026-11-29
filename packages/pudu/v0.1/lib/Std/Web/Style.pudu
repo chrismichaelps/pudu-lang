@@ -65,6 +65,70 @@ export type Statement
 /// Complete typed stylesheet ready to render to CSS or a `<style>` element.
 export type Sheet = { statements: Array[Statement] }
 
+/// Flat, record-based style properties modeled on `StyleSheet.create` for 1-level LSP field autocompletion.
+export type Props = {
+  display: Option[DisplayMode],
+  flexDirection: Option[FlexDirection],
+  flexWrap: Option[FlexWrap],
+  alignItems: Option[Align],
+  justifyContent: Option[Justify],
+  gap: Option[Length],
+  inlineSize: Option[Length],
+  blockSize: Option[Length],
+  minInlineSize: Option[Length],
+  maxBlockSize: Option[Length],
+  padding: Option[Length],
+  paddingBlock: Option[Length],
+  paddingInline: Option[Length],
+  marginBlock: Option[Length],
+  marginInline: Option[Length],
+  background: Option[Color],
+  color: Option[Color],
+  borderRadius: Option[Length],
+  cornerShape: Option[CornerShape],
+  fontSize: Option[Length],
+  fontWeight: Option[Int],
+  lineHeight: Option[Float64],
+  overflow: Option[Overflow],
+  scrollbarGutter: Option[ScrollbarGutter],
+  overscrollBehavior: Option[Overscroll],
+  opacity: Option[Float64],
+  cursor: Option[Str]
+}
+
+/// Empty `Props` baseline for flat record spread (`S.Props { ..S.empty(), padding: Some(S.px(16)) }`).
+export fn empty() -> Props {
+  Props {
+    display: None,
+    flexDirection: None,
+    flexWrap: None,
+    alignItems: None,
+    justifyContent: None,
+    gap: None,
+    inlineSize: None,
+    blockSize: None,
+    minInlineSize: None,
+    maxBlockSize: None,
+    padding: None,
+    paddingBlock: None,
+    paddingInline: None,
+    marginBlock: None,
+    marginInline: None,
+    background: None,
+    color: None,
+    borderRadius: None,
+    cornerShape: None,
+    fontSize: None,
+    fontWeight: None,
+    lineHeight: None,
+    overflow: None,
+    scrollbarGutter: None,
+    overscrollBehavior: None,
+    opacity: None,
+    cursor: None
+  }
+}
+
 /// Pixel length (`16px`).
 export fn px(n: Int) -> Length { Length{raw: "{n}px"} }
 
@@ -633,4 +697,45 @@ export fn renderDedup(s: &Sheet) -> Str {
 export fn styleElement(s: &Sheet) -> Html.Html {
   let safe = render(s).replace("</style", "<\\/style").replace("</STYLE", "<\\/STYLE")
   Html.element("style", &[], &[Html.trusted(safe)])
+}
+
+fn propsToDecls(p: &Props) -> Array[Decl] {
+  var d: Array[Decl] = []
+  if let Some(v) = p.display { d = d.push(displayMode(v)) }
+  if let Some(v) = p.flexDirection { d = d.push(flexDirection(v)) }
+  if let Some(v) = p.flexWrap { d = d.push(flexWrap(v)) }
+  if let Some(v) = p.alignItems { d = d.push(alignItems(v)) }
+  if let Some(v) = p.justifyContent { d = d.push(justifyContent(v)) }
+  if let Some(v) = p.gap { d = d.push(gap(v)) }
+  if let Some(v) = p.inlineSize { d = d.push(inlineSize(v)) }
+  if let Some(v) = p.blockSize { d = d.push(blockSize(v)) }
+  if let Some(v) = p.minInlineSize { d = d.push(minInlineSize(v)) }
+  if let Some(v) = p.maxBlockSize { d = d.push(maxBlockSize(v)) }
+  if let Some(v) = p.padding { d = d.push(padding(v)) }
+  if let Some(v) = p.paddingBlock { d = d.push(paddingBlock(v)) }
+  if let Some(v) = p.paddingInline { d = d.push(paddingInline(v)) }
+  if let Some(v) = p.marginBlock { d = d.push(marginBlock(v)) }
+  if let Some(v) = p.marginInline { d = d.push(marginInline(v)) }
+  if let Some(v) = p.background { d = d.push(background(v)) }
+  if let Some(v) = p.color { d = d.push(color(v)) }
+  if let Some(v) = p.borderRadius { d = d.push(borderRadius(v)) }
+  if let Some(v) = p.cornerShape { d = d.push(cornerShape(v)) }
+  if let Some(v) = p.fontSize { d = d.push(fontSize(v)) }
+  if let Some(v) = p.fontWeight { d = d.push(fontWeight(v)) }
+  if let Some(v) = p.lineHeight { d = d.push(lineHeight(v)) }
+  if let Some(v) = p.overflow { d = d.push(overflow(v)) }
+  if let Some(v) = p.scrollbarGutter { d = d.push(scrollbarGutter(v)) }
+  if let Some(v) = p.overscrollBehavior { d = d.push(overscrollBehavior(v)) }
+  if let Some(v) = p.opacity { d = d.push(decl("opacity", "{v}")) }
+  if let Some(v) = p.cursor { d = d.push(cursor(v)) }
+  d
+}
+
+/// Creates a `Sheet` from flat `(selector, Props)` pairs, matching `StyleSheet.create` ergonomics with full LSP field completion.
+export fn create(entries: Array[(Str, Props)]) -> Sheet {
+  var stmts: Array[Statement] = []
+  for entry in entries {
+    stmts = stmts.push(Rule(Selector{raw: entry[0]}, propsToDecls(&entry[1])))
+  }
+  Sheet{statements: stmts}
 }

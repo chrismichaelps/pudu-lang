@@ -19,7 +19,7 @@ Exports:
 - Color constructors: `hex`, `oklch`, `lightDark`, `tokenRef`, `currentColor`, `transparent`, `namedColor`.
 - Selector builders: `root`, `el`, `cls`, `attr`, `attrIs`, `sel`, `descendant`, `child`, `whereSel`, `isSel`, `hasSel`, `notSel`, `hoverNotDisabled`, `focusVisible`, `disabledSel`, `pseudo`.
 - Declaration builders: `decl`, `token`, `colorScheme`, `accentColor`, `displayMode`, `flexDirection`, `flexWrap`, `flexWrapBalance`, `flex`, `gridTemplateColumns`, `gridTemplateRows`, `gridTemplateRowsSubgrid`, `gap`, `alignItems`, `justifyContent`, `placeItems`, `placeContent`, `inlineSize`, `blockSize`, `minInlineSize`, `maxBlockSize`, `padding`, `paddingBlock`, `paddingInline`, `marginBlock`, `marginInline`, `marginInlineStartAuto`, `background`, `color`, `border`, `borderBlockEnd`, `borderInlineEnd`, `borderRadius`, `cornerShape`, `fontSize`, `fontWeight`, `fontFamily`, `lineHeight`, `overflow`, `scrollbarGutter`, `overscrollBehavior`, `container`, `aspectRatio`, `transition`, `cursor`.
-- Statement & rendering builders: `sheet`, `layerOrder`, `inLayer`, `rule`, `nestedRule`, `startingStyle`, `fontFace`, `media`, `containerQuery`, `atScope`, `supports`, `keyframes`, `compactDecls`, `mergeSheets`, `render`, `renderDedup`, `styleElement`.
+- Statement & rendering builders: `Props`, `empty`, `create`, `sheet`, `layerOrder`, `inLayer`, `rule`, `nestedRule`, `startingStyle`, `fontFace`, `media`, `containerQuery`, `atScope`, `supports`, `keyframes`, `compactDecls`, `mergeSheets`, `render`, `renderDedup`, `styleElement`.
 
 ## Algorithm and invariants
 

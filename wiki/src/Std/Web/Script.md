@@ -17,7 +17,7 @@ Exports:
 - AST types: `Expr`, `Stmt`, `Program`.
 - Expression builders: `ident`, `litStr`, `litInt`, `litBool`, `nullExpr`, `arrayExpr`, `prop`, `call`, `method`, `binOp`, `notExpr`, `ternary`, `query`, `queryAll`, `closest`, `getAttr`, `hasAttr`, `getValue`, `createEl`, `structuredCloneExpr`, `abortTimeout`, `urlSearchParams`, `newCustomEvent`.
 - Statement builders: `constDecl`, `letDecl`, `assign`, `exprStmt`, `ifStmt`, `ifElse`, `returnStmt`, `forEachAll`, `on`, `onDelegated`, `setAttr`, `removeAttr`, `toggleBoolAttr`, `setText`, `setValue`, `replaceChildren`, `appendChild`, `dispatchCustomEvent`, `copyToClipboard`, `preventDefault`.
-- Program & emission builders: `program`, `iife`, `mergePrograms`, `render`, `renderExprStr`, `renderStmtStr`, `rawExpr`, `rawStmt`, `scriptElement`, `externalModule`.
+- Program & emission builders: `wire`, `onClick`, `onInput`, `onChange`, `toggleFlag`, `setFlag`, `putText`, `syncInputText`, `clearEl`, `emitEvent`, `program`, `iife`, `mergePrograms`, `render`, `renderExprStr`, `renderStmtStr`, `rawExpr`, `rawStmt`, `scriptElement`, `externalModule`.
 
 ## Algorithm and invariants
 
