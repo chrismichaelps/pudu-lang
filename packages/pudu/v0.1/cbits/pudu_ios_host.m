@@ -294,6 +294,18 @@ static void pudu_do_animate(pudu_reader *reader) {
   pudu_motion_mark(group, pudu_word(reader) != 0);
 }
 
+static void pudu_do_draw(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t count = pudu_word(reader);
+  if (pudu_kinds[node].unsignedIntValue != PUDU_UI_CANVAS) pudu_stream_defect("drew on a node that is not a canvas:", node);
+  if (reader->at + (uint64_t)count * 4 > reader->length) pudu_stream_defect("ended inside canvas draw list of words", count);
+  uint32_t *ops = count > 0 ? (uint32_t *)malloc((size_t)count * sizeof(uint32_t)) : NULL;
+  if (count > 0 && ops == NULL) abort();
+  for (uint32_t i = 0; i < count; i++) ops[i] = pudu_word(reader);
+  [(PuduCanvasView *)pudu_nodes[node] setOps:ops count:count];
+  free(ops);
+}
+
 /* NAVIGATE: read and checked whole, then shown over the screen in place of a ROOT. */
 static void pudu_do_navigate(pudu_reader *reader) {
   NSDictionary *desired = pudu_navigation_read(reader);
@@ -317,7 +329,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_WAKE] = pudu_do_wake, [PUDU_UI_BOUNDS] = pudu_do_bounds, [PUDU_UI_OPTIONS] = pudu_do_options,
   [PUDU_UI_COUNT] = pudu_do_count, [PUDU_UI_MOMENT] = pudu_do_moment, [PUDU_UI_SOURCE] = pudu_do_source,
   [PUDU_UI_OPEN] = pudu_do_open, [PUDU_UI_SHARE] = pudu_do_share, [PUDU_UI_COPY] = pudu_do_copy, [PUDU_UI_PASTE] = pudu_do_paste,
-  [PUDU_UI_STATUS] = pudu_do_status,
+  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_DRAW] = pudu_do_draw,
 };
 
 /* Applies one commit: every instruction in order, in one call. */

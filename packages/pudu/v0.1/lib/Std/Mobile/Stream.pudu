@@ -68,6 +68,9 @@ export const WELL: UInt32 = 21u32
 /// The kind a CREATE names for an image.
 export const IMAGE: UInt32 = 22u32
 
+/// The kind a CREATE names for a native 2D GPU vector canvas.
+export const CANVAS: UInt32 = 30u32
+
 /// Instruction codes of the view stream; each is followed by its words.
 const CREATE: UInt32 = 1u32
 const TEXT: UInt32 = 2u32
@@ -111,6 +114,7 @@ const SHARE: UInt32 = 47u32
 const COPY: UInt32 = 48u32
 const PASTE: UInt32 = 49u32
 const STATUS: UInt32 = 50u32
+const DRAW: UInt32 = 125u32
 
 /// Creates node `node` as a control of `kind`.
 export fn create(out: Array[UInt8], node: UInt32, kind: UInt32) -> Array[UInt8] { words(out, [CREATE, node, kind]) }
@@ -244,6 +248,12 @@ export fn paste(out: Array[UInt8], reported: UInt32) -> Array[UInt8] { words(out
 /// Sets the status bar's style code and whether it is hidden.
 export fn status(out: Array[UInt8], code: UInt32, hidden: Bool) -> Array[UInt8] {
   words(out, [STATUS, code, if hidden { 1u32 } else { 0u32 }])
+}
+
+/// Replaces the 2D vector display list of a `CANVAS` node and requests a
+/// single GPU redraw. Build `ops` with `Std.Mobile.Canvas`.
+export fn draw(out: Array[UInt8], node: UInt32, ops: &Array[UInt32]) -> Array[UInt8] {
+  words(words(out, [DRAW, node, count(ops.length())]), *ops)
 }
 
 /// Plays a haptic.

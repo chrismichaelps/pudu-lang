@@ -67,7 +67,8 @@ Exports:
 - COPY (48): the text. Writer `copy(out, clipped)`.
 - PASTE (49): tag. Writer `paste(out, tag)`.
 - STATUS (50): style code (0 automatic, 1 light text, 2 dark text), then the hidden flag (0 or 1). Writer `status(out, code, hidden)`.
-- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- CANVAS (kind 30) and DRAW (125): node, word count, then the flat `uint32_t` display list from [[Std Mobile Canvas]]. Writer `draw(out, node, ops)`.
+- The instruction bound is now 126 (reserving 51–124 for other mobile capabilities).
 
 ## Invariants
 

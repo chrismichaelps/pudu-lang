@@ -201,6 +201,22 @@ static void pudu_do_columns(JNIEnv *env, pudu_reader *reader) {
 static void pudu_do_append(JNIEnv *env, pudu_reader *reader) { pudu_place(env, reader, 0); }
 static void pudu_do_insert(JNIEnv *env, pudu_reader *reader) { pudu_place(env, reader, 1); }
 
+static void pudu_do_draw(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), count = pudu_word(reader);
+  if (pudu_kinds[node] != PUDU_UI_CANVAS) pudu_stream_defect("drew on a node that is not a canvas:", node);
+  if (reader->at + (uint64_t)count * 4 > reader->length) pudu_stream_defect("ended inside canvas draw list of words", count);
+  jintArray ops = (*env)->NewIntArray(env, (jsize)count);
+  if (ops == NULL) abort();
+  if (count > 0) {
+    jint *buf = (jint *)malloc((size_t)count * sizeof(jint));
+    if (buf == NULL) abort();
+    for (uint32_t i = 0; i < count; i++) buf[i] = (jint)pudu_word(reader);
+    (*env)->SetIntArrayRegion(env, ops, 0, (jsize)count, buf);
+    free(buf);
+  }
+  pudu_bridge(env, "draw", "(Landroid/view/View;[I)V", pudu_nodes[node], ops);
+}
+
 static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu_reader *) = {
   [PUDU_UI_CREATE] = pudu_do_create, [PUDU_UI_TEXT] = pudu_do_text, [PUDU_UI_APPEND] = pudu_do_append,
   [PUDU_UI_ROOT] = pudu_do_root, [PUDU_UI_TAG] = pudu_do_tag, [PUDU_UI_RESET] = pudu_do_reset,
@@ -215,7 +231,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_REFRESH] = pudu_do_refresh, [PUDU_UI_FETCH] = pudu_do_fetch, [PUDU_UI_CANCEL] = pudu_do_cancel,
   [PUDU_UI_WAKE] = pudu_do_wake, [PUDU_UI_BOUNDS] = pudu_do_bounds, [PUDU_UI_SOURCE] = pudu_do_source,
   [PUDU_UI_OPEN] = pudu_do_open, [PUDU_UI_SHARE] = pudu_do_share, [PUDU_UI_COPY] = pudu_do_copy, [PUDU_UI_PASTE] = pudu_do_paste,
-  [PUDU_UI_STATUS] = pudu_do_status,
+  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_DRAW] = pudu_do_draw,
   [PUDU_UI_OPTIONS] = pudu_do_options, [PUDU_UI_COUNT] = pudu_do_count, [PUDU_UI_MOMENT] = pudu_do_moment,
 };
 
