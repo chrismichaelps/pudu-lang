@@ -154,7 +154,7 @@ ${body}
 }
 
 function startPrivateDevice(label, deviceTypeId, runtimeId) {
-  const udid = run(xcrun, ["simctl", "create", label, deviceTypeId, runtimeId]).trim();
+  const udid = run(xcrun, ["simctl", "create", label, deviceTypeId, runtimeId], simulatorTimeout).trim();
   const ready = runAsync(xcrun, ["simctl", "bootstatus", udid, "-b"], bootTimeout).then(() => udid);
   return { udid, ready };
 }
@@ -302,7 +302,7 @@ async function smoke() {
       const framework = join(app, "Frameworks", "PuduSmokeShim.framework");
       const frameworkInstallName = "@rpath/PuduSmokeShim.framework/PuduSmokeShim";
       writeFileSync(shimSource, "#include <stdint.h>\nint32_t pudu_smoke_add(int32_t a, int32_t b) { return a + b; }\n");
-      run(xcrun, ["--sdk", "macosx", "clang", "-dynamiclib", shimSource, "-o", hostShim]);
+      run(xcrun, ["--sdk", "macosx", "clang", "-dynamiclib", shimSource, "-o", hostShim], appBuildTimeout);
       const program = `module Main
 
 foreign "c" {
@@ -355,11 +355,11 @@ int main(int argc, char **argv) {
 <key>UIDeviceFamily</key><array><integer>1</integer></array>
 </dict></plist>
 `);
-      const sdk = run(xcrun, ["--sdk", "iphonesimulator", "--show-sdk-path"]).trim();
+      const sdk = run(xcrun, ["--sdk", "iphonesimulator", "--show-sdk-path"], appBuildTimeout).trim();
       const simulatorClang = ["--sdk", "iphonesimulator", "clang", "-target",
         "arm64-apple-ios15.0-simulator", "-isysroot", sdk, "-Wall", "-Wextra", "-Werror"];
       run(xcrun, [...simulatorClang, "-dynamiclib", "-install_name", frameworkInstallName,
-        shimSource, "-o", join(framework, "PuduSmokeShim")]);
+        shimSource, "-o", join(framework, "PuduSmokeShim")], appBuildTimeout);
       writeFileSync(join(framework, "Info.plist"), `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>${identifier}.shim</string>
@@ -372,7 +372,7 @@ int main(int argc, char **argv) {
 `);
       run("codesign", ["--force", "--sign", "-", framework]);
       run(xcrun, [...simulatorClang, "-Wl,-rpath,@executable_path/Frameworks",
-        host, library, "-framework", "Foundation", "-o", join(app, "PuduSmoke")]);
+        host, library, "-framework", "Foundation", "-o", join(app, "PuduSmoke")], appBuildTimeout);
       run("codesign", ["--force", "--sign", "-", app]);
       refuseOccupiedOutput(root);
       await Promise.all([phoneReady, buildPhoneShard()]);
