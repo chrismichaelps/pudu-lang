@@ -18,6 +18,7 @@ export type Expr
   | Ternary(Expr, Expr, Expr)
   | NewExpr(Str, Array[Expr])
   | ObjLit(Array[(Str, Expr)])
+  | RawExpr(Str)
 
 /// Typed client-side JavaScript statement AST.
 export type Stmt
@@ -30,6 +31,7 @@ export type Stmt
   | ForEachAll(Str, Str, Array[Stmt])
   | OnEvent(Expr, Str, Str, Array[Stmt])
   | OnDelegated(Expr, Str, Str, Str, Array[Stmt])
+  | RawStmt(Str)
 
 /// Complete typed client script program ready to render or embed in HTML.
 export type Program = { body: Array[Stmt], wrapped: Bool }
@@ -236,8 +238,21 @@ fn renderExpr(expr: &Expr) -> Str {
     case Ternary(c, t, f) => "(" + renderExpr(&c) + " ? " + renderExpr(&t) + " : " + renderExpr(&f) + ")"
     case NewExpr(cls, args) => "new " + cls + "(" + args.map(|a: Expr| renderExpr(&a)).join(",") + ")"
     case ObjLit(fields) => "\{" + fields.map(|kv: (Str, Expr)| kv[0] + ":" + renderExpr(&kv[1])).join(",") + "\}"
+    case RawExpr(code) => code
   }
 }
+
+/// Renders a single typed `Expr` into JavaScript text.
+export fn renderExprStr(expr: &Expr) -> Str { renderExpr(expr) }
+
+/// Escape hatch constructing a raw JavaScript expression node for higher-level builders.
+export fn rawExpr(code: Str) -> Expr { RawExpr(code) }
+
+/// Escape hatch constructing a raw JavaScript statement node for higher-level builders.
+export fn rawStmt(code: Str) -> Stmt { RawStmt(code) }
+
+/// Renders a single typed `Stmt` into JavaScript text.
+export fn renderStmtStr(stmt: &Stmt) -> Str { renderStmt(stmt) }
 
 fn renderStmts(stmts: &Array[Stmt]) -> Str {
   stmts.map(|s: Stmt| renderStmt(&s)).join("")
@@ -265,6 +280,7 @@ fn renderStmt(stmt: &Stmt) -> Str {
       renderExpr(&t) + ".addEventListener(\"" + escapeJs(evType) + "\",(ev)=>\{"
         + "const " + matchName + "=ev.target&&ev.target.closest?ev.target.closest(\"" + escapeJs(sel) + "\"):null;"
         + "if(!" + matchName + ")return;" + renderStmts(&body) + "\});"
+    case RawStmt(code) => code
   }
 }
 

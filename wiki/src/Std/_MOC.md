@@ -277,4 +277,6 @@ STARTTLS use [[Std Tls]]. [[Std Compress Gzip]] delegates to [[Eval Compress]] a
 ## Typed Web Styling & Client Scripting (#1075)
 
 - [[Std Web Style]] — typed, autocomplete-first CSS stylesheet DSL with cascade layers, logical properties, container queries, `@scope`, and `light-dark()` theming.
+- [[Std Web Style Extended]] — extended CSS APIs: anchor positioning, `@starting-style`, scroll-driven animations, `color-mix(in oklab)`, `line-clamp`, `content-visibility`, and shadow-boundary selectors.
 - [[Std Web Script]] — typed, autocomplete-first client-side DOM behavior and script compiler with automatic escaping, `replaceChildren()`, `CustomEvent`, and CSP-nonce script emission.
+- [[Std Web Script Runtime]] — extended ES2023+ and Web Platform builders: async/await, `try/catch`, `scheduler.yield()`, `Promise.withResolvers()`, `AbortSignal.any()`, `TextEncoder`/`TextDecoder`, `Trusted Types`, and Web Components / Declarative Shadow DOM.

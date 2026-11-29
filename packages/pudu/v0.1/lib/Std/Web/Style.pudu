@@ -52,6 +52,9 @@ export type Statement
   = LayerOrder(Array[Str])
   | LayerBlock(Str, Array[Statement])
   | Rule(Selector, Array[Decl])
+  | NestedRule(Selector, Array[Decl], Array[Statement])
+  | StartingStyle(Array[Statement])
+  | FontFace(Str, Str, Str)
   | Media(Str, Array[Statement])
   | ContainerQuery(Str, Str, Array[Statement])
   | ScopeBlock(Selector, Option[Selector], Array[Statement])
@@ -93,6 +96,18 @@ export fn dvb(n: Float64) -> Length { Length{raw: "{n}dvb"} }
 
 /// Logical dynamic viewport inline size (`100dvi`).
 export fn dvi(n: Float64) -> Length { Length{raw: "{n}dvi"} }
+
+/// Character-width unit (`60ch`, ideal for capping readable prose width).
+export fn ch(n: Int) -> Length { Length{raw: "{n}ch"} }
+
+/// Line-height unit (`1.5lh`, ideal for `contain-intrinsic-block-size`).
+export fn lh(n: Float64) -> Length { Length{raw: "{n}lh"} }
+
+/// Small viewport width (`100svw`).
+export fn svw(n: Float64) -> Length { Length{raw: "{n}svw"} }
+
+/// Small viewport height (`100svh`).
+export fn svh(n: Float64) -> Length { Length{raw: "{n}svh"} }
 
 /// Unitless zero length (`0`).
 export fn zero() -> Length { Length{raw: "0"} }
@@ -461,6 +476,17 @@ export fn inLayer(name: Str, body: Array[Statement]) -> Statement { LayerBlock(n
 /// Declares a selector rule with typed declarations.
 export fn rule(selector: Selector, decls: Array[Decl]) -> Statement { Rule(selector, decls) }
 
+/// Declares a CSS-nested rule containing both declarations and nested child statements.
+export fn nestedRule(selector: Selector, decls: Array[Decl], children: Array[Statement]) -> Statement {
+  NestedRule(selector, decls, children)
+}
+
+/// Declares a `@starting-style { ... }` block for native discrete entry animations.
+export fn startingStyle(body: Array[Statement]) -> Statement { StartingStyle(body) }
+
+/// Declares an `@font-face` rule for a self-hosted font (`woff2`, etc.).
+export fn fontFace(family: Str, url: Str, format: Str) -> Statement { FontFace(family, url, format) }
+
 /// Wraps statements inside an `@media (...)` query.
 export fn media(query: Str, body: Array[Statement]) -> Statement { Media(query, body) }
 
@@ -489,6 +515,13 @@ fn renderStatement(stmt: &Statement) -> Str {
     case LayerOrder(names) => "@layer " + names.join(", ") + ";"
     case LayerBlock(name, body) => "@layer " + name + "\{" + body.map(|s: Statement| renderStatement(&s)).join("") + "\}"
     case Rule(s, decls) => s.raw + "\{" + renderDecls(&decls) + "\}"
+    case NestedRule(s, decls, children) => {
+      let d = renderDecls(&decls)
+      let sep = if d.isEmpty() || children.isEmpty() { "" } else { ";" }
+      s.raw + "\{" + d + sep + children.map(|c: Statement| renderStatement(&c)).join("") + "\}"
+    }
+    case StartingStyle(body) => "@starting-style\{" + body.map(|s: Statement| renderStatement(&s)).join("") + "\}"
+    case FontFace(fam, url, fmt) => "@font-face\{font-family:'" + fam + "';src:url('" + url + "') format('" + fmt + "')\}"
     case Media(q, body) => "@media(" + q + ")\{" + body.map(|s: Statement| renderStatement(&s)).join("") + "\}"
     case ContainerQuery(name, cond, body) => {
       let head = if name.isEmpty() { "@container (" + cond + ")" } else { "@container " + name + " (" + cond + ")" }
