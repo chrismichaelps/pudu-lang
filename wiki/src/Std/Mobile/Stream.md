@@ -67,7 +67,8 @@ Exports:
 - COPY (48): the text. Writer `copy(out, clipped)`.
 - PASTE (49): tag. Writer `paste(out, tag)`.
 - STATUS (50): style code (0 automatic, 1 light text, 2 dark text), then the hidden flag (0 or 1). Writer `status(out, code, hidden)`.
-- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- TOAST (128): tone (`0` info, `1` success, `2` warning, `3` error), duration in milliseconds (`0` for default 2500 ms), and length-prefixed UTF-8 message. Writer `toast(out, tone, durationMs, message)`.
+- The instruction bound is now 129 (reserving 51–127 for other mobile capabilities).
 
 ## Invariants
 
