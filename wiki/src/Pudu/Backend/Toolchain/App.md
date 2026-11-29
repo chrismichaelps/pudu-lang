@@ -49,7 +49,7 @@ bundleIdentifier :: Text -> Text
      and embedded host sources.
   3. The SDK's own clang links the cached `pudu_ios_host.o` and `libprogram.a` into
      `<Name>.app/<Name>` with `-fobjc-arc`, the simulator target triple, the system
-     root, the libraries the program declares, and `-framework UIKit -framework Foundation -framework CoreGraphics -framework QuartzCore -framework ImageIO`.
+     root, the libraries the program declares, and `-framework UIKit -framework Foundation -framework CoreGraphics -framework QuartzCore -framework ImageIO -framework Network -framework LocalAuthentication -framework UserNotifications`.
   4. `Info.plist` is written from `infoPlist appName appIdentifier`.
   5. The bundle is signed ad hoc with `codesign --force --sign -`.
 - `infoPlist` writes the bundle identifier, the executable name, the application name,

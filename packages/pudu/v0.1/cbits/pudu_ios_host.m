@@ -29,6 +29,7 @@
 #include "pudu_ios_refresh.h"
 #include "pudu_ios_fetch.h"
 #include "pudu_ios_system.h"
+#include "pudu_ios_platform.h"
 #include "pudu_ios_capability_test.h"
 
 /* Each node's color role from COLOR, or PUDU_ROLE_DEFAULT. */
@@ -317,7 +318,10 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_WAKE] = pudu_do_wake, [PUDU_UI_BOUNDS] = pudu_do_bounds, [PUDU_UI_OPTIONS] = pudu_do_options,
   [PUDU_UI_COUNT] = pudu_do_count, [PUDU_UI_MOMENT] = pudu_do_moment, [PUDU_UI_SOURCE] = pudu_do_source,
   [PUDU_UI_OPEN] = pudu_do_open, [PUDU_UI_SHARE] = pudu_do_share, [PUDU_UI_COPY] = pudu_do_copy, [PUDU_UI_PASTE] = pudu_do_paste,
-  [PUDU_UI_STATUS] = pudu_do_status,
+  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_NET_QUERY] = pudu_do_net_query, [PUDU_UI_WS_OPEN] = pudu_do_ws_open,
+  [PUDU_UI_WS_SEND] = pudu_do_ws_send, [PUDU_UI_WS_CLOSE] = pudu_do_ws_close, [PUDU_UI_BIOMETRIC] = pudu_do_biometric,
+  [PUDU_UI_NOTIFY] = pudu_do_notify, [PUDU_UI_SCREEN_CFG] = pudu_do_screen_cfg, [PUDU_UI_BLUR] = pudu_do_blur,
+  [PUDU_UI_PERM_QUERY] = pudu_do_perm_query,
 };
 
 /* Applies one commit: every instruction in order, in one call. */
@@ -367,6 +371,7 @@ static void pudu_report(UIView *view) {
   pudu_alert_presenter = controller;
   pudu_observe_lifecycle();
   pudu_observe_memory();
+  pudu_observe_keyboard();
   pudu_target = [PuduTarget new];
   self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   self.window.rootViewController = controller;
@@ -376,6 +381,12 @@ static void pudu_report(UIView *view) {
      main queue does not drain while one of its blocks is running. */
   [self performSelector:@selector(run) withObject:nil afterDelay:0];
   if (getenv("PUDU_UI_SELFTEST") != NULL) [self performSelector:@selector(selfTest) withObject:nil afterDelay:0.5];
+  return YES;
+}
+- (BOOL)application:(UIApplication *)application openURL:(NSURL *)url options:(NSDictionary<UIApplicationOpenURLOptionsKey, id> *)options {
+  (void)application;
+  (void)options;
+  if (url != nil) pudu_queue(PUDU_UI_URL_OPENED, 0, url.absoluteString, 0);
   return YES;
 }
 - (void)run {

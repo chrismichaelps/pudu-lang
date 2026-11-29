@@ -1,0 +1,48 @@
+module Std.Mobile.Platform
+
+/// Software keyboard frame transition reported by the host.
+export type KeyboardInfo = { heightMilli: Int32, durationMs: Int32, visible: Bool }
+
+/// Device network reachability state reported by the host.
+export type NetInfo = { online: Bool, wifi: Bool, cellular: Bool, constrained: Bool }
+
+/// WebSocket event kind constants carried in `View.WsEvent`.
+export const WS_OPENED: UInt32 = 0u32
+export const WS_MESSAGE: UInt32 = 1u32
+export const WS_CLOSED: UInt32 = 2u32
+export const WS_ERROR: UInt32 = 3u32
+
+/// Native blur / vibrancy styles for `Stream.blur`.
+export const BLUR_NONE: UInt32 = 0u32
+export const BLUR_ULTRA_THIN: UInt32 = 1u32
+export const BLUR_THIN: UInt32 = 2u32
+export const BLUR_REGULAR: UInt32 = 3u32
+export const BLUR_THICK: UInt32 = 4u32
+
+/// Permission categories for `Stream.permQuery`.
+export const PERM_NOTIFICATIONS: UInt32 = 0u32
+export const PERM_CAMERA: UInt32 = 1u32
+export const PERM_PHOTOS: UInt32 = 2u32
+export const PERM_LOCATION: UInt32 = 3u32
+export const PERM_MICROPHONE: UInt32 = 4u32
+
+/// Permission status values carried in `View.PermState`.
+export const PERM_UNDETERMINED: UInt32 = 0u32
+export const PERM_GRANTED: UInt32 = 1u32
+export const PERM_DENIED: UInt32 = 2u32
+export const PERM_RESTRICTED: UInt32 = 3u32
+
+/// Decodes keyboard height (milli-points) and animation duration (ms) into `KeyboardInfo`.
+export fn decodeKeyboard(heightMilli: Int32, durationMs: Int32) -> KeyboardInfo {
+  KeyboardInfo{heightMilli: heightMilli, durationMs: durationMs, visible: heightMilli > 0i32}
+}
+
+/// Decodes network reachability bitmask flags into `NetInfo`.
+export fn decodeNet(flags: UInt32) -> NetInfo {
+  NetInfo {
+    online: (flags & 1u32) != 0u32,
+    wifi: (flags & 2u32) != 0u32,
+    cellular: (flags & 4u32) != 0u32,
+    constrained: (flags & 8u32) != 0u32
+  }
+}

@@ -111,6 +111,15 @@ const SHARE: UInt32 = 47u32
 const COPY: UInt32 = 48u32
 const PASTE: UInt32 = 49u32
 const STATUS: UInt32 = 50u32
+const NET_QUERY: UInt32 = 136u32
+const WS_OPEN: UInt32 = 137u32
+const WS_SEND: UInt32 = 138u32
+const WS_CLOSE: UInt32 = 139u32
+const BIOMETRIC: UInt32 = 140u32
+const NOTIFY: UInt32 = 141u32
+const SCREEN_CFG: UInt32 = 142u32
+const BLUR: UInt32 = 143u32
+const PERM_QUERY: UInt32 = 144u32
 
 /// Creates node `node` as a control of `kind`.
 export fn create(out: Array[UInt8], node: UInt32, kind: UInt32) -> Array[UInt8] { words(out, [CREATE, node, kind]) }
@@ -245,6 +254,37 @@ export fn paste(out: Array[UInt8], reported: UInt32) -> Array[UInt8] { words(out
 export fn status(out: Array[UInt8], code: UInt32, hidden: Bool) -> Array[UInt8] {
   words(out, [STATUS, code, if hidden { 1u32 } else { 0u32 }])
 }
+
+/// Queries current network reachability (online, wifi, cellular, constrained).
+export fn netQuery(out: Array[UInt8], request: UInt32) -> Array[UInt8] { words(out, [NET_QUERY, request]) }
+
+/// Opens a native WebSocket connection to `url`, reporting events under `request`.
+export fn wsOpen(out: Array[UInt8], request: UInt32, url: Str) -> Array[UInt8] { field(words(out, [WS_OPEN, request]), url) }
+
+/// Sends a text message over an open WebSocket identified by `request`.
+export fn wsSend(out: Array[UInt8], request: UInt32, message: Str) -> Array[UInt8] { field(words(out, [WS_SEND, request]), message) }
+
+/// Closes an open WebSocket identified by `request` with close status `code`.
+export fn wsClose(out: Array[UInt8], request: UInt32, code: UInt32) -> Array[UInt8] { words(out, [WS_CLOSE, request, code]) }
+
+/// Requests biometric authentication with a user-visible `reason`.
+export fn biometric(out: Array[UInt8], request: UInt32, reason: Str) -> Array[UInt8] { field(words(out, [BIOMETRIC, request]), reason) }
+
+/// Schedules a local notification with `title`, `body`, and delay in seconds.
+export fn notify(out: Array[UInt8], request: UInt32, delaySeconds: UInt32, title: Str, body: Str) -> Array[UInt8] {
+  field(field(words(out, [NOTIFY, request, delaySeconds]), title), body)
+}
+
+/// Configures screen keep-awake and brightness (`brightnessMilli` in 0..1000, or negative to leave unchanged).
+export fn screenCfg(out: Array[UInt8], keepAwake: Bool, brightnessMilli: Int32) -> Array[UInt8] {
+  words(out, [SCREEN_CFG, if keepAwake { 1u32 } else { 0u32 }, signedWord(brightnessMilli)])
+}
+
+/// Applies native blur/vibrancy (`blurStyle` in `Platform.BLUR_*`) to `node`.
+export fn blur(out: Array[UInt8], node: UInt32, blurStyle: UInt32) -> Array[UInt8] { words(out, [BLUR, node, blurStyle]) }
+
+/// Queries current permission status for `kind` (`Platform.PERM_*`).
+export fn permQuery(out: Array[UInt8], request: UInt32, kind: UInt32) -> Array[UInt8] { words(out, [PERM_QUERY, request, kind]) }
 
 /// Plays a haptic.
 export fn haptic(out: Array[UInt8], code: UInt32) -> Array[UInt8] { words(out, [HAPTIC, code]) }

@@ -16,7 +16,10 @@ static const uint64_t PUDU_UI_TAPPED = 1, PUDU_UI_STOPPED = 2, PUDU_UI_CHANGED =
                       PUDU_UI_DISMISSED = 15, PUDU_UI_REFRESHED = 16, PUDU_UI_INSETS = 17,
                       PUDU_UI_FETCHED = 18, PUDU_UI_WOKE = 19, PUDU_UI_MEMORY = 20, PUDU_UI_VALUED = 21,
                       PUDU_UI_COLORED = 22, PUDU_UI_DATED = 23, PUDU_UI_IMAGED = 24,
-                      PUDU_UI_OPENED = 25, PUDU_UI_SHARED = 26, PUDU_UI_PASTED = 27;
+                      PUDU_UI_OPENED = 25, PUDU_UI_SHARED = 26, PUDU_UI_PASTED = 27,
+                      PUDU_UI_KEYBOARD = 65, PUDU_UI_NET_STATE = 66, PUDU_UI_WS_EVENT = 67,
+                      PUDU_UI_BIOMETRIC_RESULT = 68, PUDU_UI_NOTIFY_RESULT = 69, PUDU_UI_URL_OPENED = 70,
+                      PUDU_UI_PERM_STATE = 71;
 
 /* Run at the start of each wait, once the program has handled the event it
    was last handed; NULL until a capability needs it. */

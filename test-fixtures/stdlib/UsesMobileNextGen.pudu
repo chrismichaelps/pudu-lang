@@ -1,0 +1,108 @@
+module UsesMobileNextGen
+
+import Std.Mobile.App as App
+import Std.Mobile.Events as Events
+import Std.Mobile.Platform as Platform
+import Std.Mobile.Stream as Stream
+import Std.Mobile.Theme as Theme
+import Std.Mobile.View as View
+
+fn check(ok: Bool, msg: Str) -> () {
+  if !ok {
+    panic(msg)
+  }
+}
+
+fn main() -> () {
+  let ui = App.column([
+      App.styled(Theme.Title, App.label("Welcome")),
+      App.painted(Theme.Accent, App.button("Continue", 1u32)),
+      App.surfaced(Theme.Regular, App.field("Email", "", 2u32)),
+      App.animated(App.toggle("Alerts", true, 3u32)),
+      App.named("volume", App.slider(0i32, 100i32, 5i32, 50i32, 4u32))
+    ])
+  let (mounted, stream) = View.mount(&ui)
+  check(mounted.root.children.length() == 5, "column should have 5 children")
+  check(stream.length() > 0, "initial mount stream should be nonempty")
+
+  let nq = Stream.netQuery([], 10u32)
+  check(nq.length() == 8, "netQuery is 2 words")
+
+  let wo = Stream.wsOpen([], 11u32, "wss://example.com/live")
+  check(wo.length() > 12, "wsOpen has header + url")
+
+  let ws = Stream.wsSend([], 11u32, "hello")
+  check(ws.length() > 12, "wsSend has header + message")
+
+  let wc = Stream.wsClose([], 11u32, 1000u32)
+  check(wc.length() == 12, "wsClose is 3 words")
+
+  let bio = Stream.biometric([], 12u32, "Unlock vault")
+  check(bio.length() > 12, "biometric has header + reason")
+
+  let ntf = Stream.notify([], 13u32, 5u32, "Reminder", "Check tasks")
+  check(ntf.length() > 16, "notify has header + title + body")
+
+  let scr = Stream.screenCfg([], true, 750i32)
+  check(scr.length() == 12, "screenCfg is 3 words")
+
+  let blr = Stream.blur([], 0u32, Platform.BLUR_REGULAR)
+  check(blr.length() == 12, "blur is 3 words")
+
+  let pq = Stream.permQuery([], 14u32, Platform.PERM_NOTIFICATIONS)
+  check(pq.length() == 12, "permQuery is 3 words")
+
+  let kbRaw = 65u64 << 32
+  check(Events.carriesWords(kbRaw), "KEYBOARD carries words")
+  match Events.eventWithWords(kbRaw, "", 0u32, [336000i32, 250i32]) {
+    case View.Keyboard(h, d) => {
+      let info = Platform.decodeKeyboard(h, d)
+      check(info.visible && info.heightMilli == 336000i32 && info.durationMs == 250i32, "keyboard decoded")
+    }
+    case _ => check(false, "expected Keyboard event")
+  }
+
+  let netRaw = (66u64 << 32) | 10u64
+  check(Events.carriesDetail(netRaw), "NET_STATE carries detail")
+  match Events.eventWithWords(netRaw, "", 3u32, []) {
+    case View.NetState(tag, flags) if tag == 10u32 => {
+      let net = Platform.decodeNet(flags)
+      check(net.online && net.wifi && !net.cellular && !net.constrained, "net decoded")
+    }
+    case _ => check(false, "expected NetState event")
+  }
+
+  let wsRaw = (67u64 << 32) | 11u64
+  check(Events.carriesText(wsRaw) && Events.carriesDetail(wsRaw), "WS_EVENT carries text + detail")
+  match Events.eventWithWords(wsRaw, "pong", Platform.WS_MESSAGE, []) {
+    case View.WsEvent(tag, kind, msg) if tag == 11u32 && kind == Platform.WS_MESSAGE && msg == "pong" => ()
+    case _ => check(false, "expected WsEvent")
+  }
+
+  let bioRaw = (68u64 << 32) | 12u64
+  match Events.eventWithWords(bioRaw, "", 1u32, []) {
+    case View.BiometricResult(tag, ok, _) if tag == 12u32 && ok => ()
+    case _ => check(false, "expected BiometricResult")
+  }
+
+  let ntfRaw = (69u64 << 32) | 13u64
+  match Events.eventWithWords(ntfRaw, "", 1u32, []) {
+    case View.NotifyResult(tag, ok, _) if tag == 13u32 && ok => ()
+    case _ => check(false, "expected NotifyResult")
+  }
+
+  let urlRaw = 70u64 << 32
+  check(Events.carriesText(urlRaw), "URL_OPENED carries text")
+  match Events.eventWithWords(urlRaw, "pudu://profile/42", 0u32, []) {
+    case View.UrlOpened(url) if url == "pudu://profile/42" => ()
+    case _ => check(false, "expected UrlOpened")
+  }
+
+  let permRaw = (71u64 << 32) | 14u64
+  match Events.eventWithWords(permRaw, "", Platform.PERM_GRANTED, []) {
+    case View.PermState(tag, status) if tag == 14u32 && status == Platform.PERM_GRANTED => ()
+    case _ => check(false, "expected PermState")
+  }
+
+  let _ = print("NEXTGEN_OK")
+}
