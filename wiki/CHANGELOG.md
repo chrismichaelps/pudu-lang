@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-11-28 — UDP, Unix Domain Sockets, DNS, and SSRF-Pinned Connect
+
+- Added `Std.Net.Transport` backed by `Pudu.Backend.Runtime.Host.NetExtra` and `Pudu.Eval.Socket`: UDP datagrams (`bindUdp`, `sendTo`, `recvFromWithin`), owner-restricted (`0600`) Unix domain sockets (`listenUnix`, `connectUnix`), explicit DNS resolution (`resolveHost`), TCP socket options (`setNoDelay`, `setKeepAlive`), and DNS-rebinding-immune SSRF-safe connect (`isPublicIp`, `connectSafe`).
+
 ## 2026-11-28 — Asymmetric Cryptography (HKDF, X25519, Ed25519, EdDSA JWT)
 
 - Added zero-dependency constant-time C11 + `crypton` interpreter kernels for RFC 7748 X25519 (rejecting all-zero small-order shared secrets) and RFC 8032 Ed25519 (enforcing canonical `S < L`, `y < p`, and small-order key rejection), RFC 5869 HKDF-SHA256 in `Std.Crypto`, and `Ed25519Key` (`EdDSA`) in `Std.App.Jwt`.

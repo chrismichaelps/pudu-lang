@@ -78,6 +78,14 @@ data Builtin
   | SocketPeerBuiltin
   | SocketPortBuiltin
   | SocketFinishBuiltin
+  | UdpBindBuiltin
+  | UdpSendToBuiltin
+  | UdpRecvFromWithinBuiltin
+  | UnixListenBuiltin
+  | UnixConnectBuiltin
+  | NetResolveBuiltin
+  | SocketSetNoDelayBuiltin
+  | SocketSetKeepAliveBuiltin
   | TlsConnectBuiltin
   | GzipCompressBuiltin
   | GzipDecompressBuiltin
@@ -329,6 +337,14 @@ builtinName value = case value of
   SocketPeerBuiltin -> "socketPeer"
   SocketPortBuiltin -> "socketPort"
   SocketFinishBuiltin -> "socketFinish"
+  UdpBindBuiltin -> "udpBind"
+  UdpSendToBuiltin -> "udpSendTo"
+  UdpRecvFromWithinBuiltin -> "udpRecvFromWithin"
+  UnixListenBuiltin -> "unixListen"
+  UnixConnectBuiltin -> "unixConnect"
+  NetResolveBuiltin -> "netResolve"
+  SocketSetNoDelayBuiltin -> "socketSetNoDelay"
+  SocketSetKeepAliveBuiltin -> "socketSetKeepAlive"
   TlsConnectBuiltin -> "tlsConnect"
   GzipCompressBuiltin -> "gzipCompress"
   GzipDecompressBuiltin -> "gzipDecompress"

@@ -143,6 +143,14 @@ netPrimitives =
   , ("socketFinish", Primitive [int] (outcome unit) [] (Outcome (host "socket_finish" 1)))
   , ("socketPeer", Primitive [int] (outcome text) [] (Outcome (host "socket_peer" 1)))
   , ("socketPort", Primitive [int] (outcome int) [] (Outcome (host "socket_port" 1)))
+  , ("udpBind", Primitive [text, int] (outcome int) [] (Outcome (host "udp_bind" 2)))
+  , ("udpSendTo", Primitive [int, text, int, bytes] (outcome int) [] (Outcome (host "udp_send_to" 4)))
+  , ("udpRecvFromWithin", Primitive [int, int, int] (outcome bytes) [] (Outcome (host "udp_recv_from_within" 3)))
+  , ("unixListen", Primitive [text, int] (outcome int) [] (Outcome (host "unix_listen" 2)))
+  , ("unixConnect", Primitive [text] (outcome int) [] (Outcome (host "unix_connect" 1)))
+  , ("netResolve", Primitive [text] (outcome text) [] (Outcome (host "net_resolve" 1)))
+  , ("socketSetNoDelay", Primitive [int, CoreBoolType] (outcome unit) [] (Outcome (host "socket_set_nodelay" 2)))
+  , ("socketSetKeepAlive", Primitive [int, CoreBoolType] (outcome unit) [] (Outcome (host "socket_set_keepalive" 2)))
   ]
 
 tlsPrimitives :: [(Text, Primitive)]
