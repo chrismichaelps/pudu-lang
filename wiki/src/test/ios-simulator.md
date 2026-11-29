@@ -77,7 +77,7 @@ while installing or first launching the app on a newly booted simulator, under
 the two-minute default every tool call shared. Install and launch now wait up
 to five minutes, a timeout names the command that expired, and a launch that
 timed out or reported no `PUDU_SMOKE` line is terminated and tried once more.
-The first simulator query, listing runtimes, gets the same five-minute allowance as installing and launching, because a cold simulator service on a hosted runner can take minutes to answer it (#909).
+The first simulator query, listing runtimes, gets the same five-minute allowance as installing and launching, because a cold simulator service on a hosted runner can take minutes to answer it (#909). Cold `simctl create` and `xcrun clang` smoke-shim/app invocations also use `simulatorTimeout` / `appBuildTimeout` (five minutes) so cold Xcode SDK initialization never trips the two-minute default (#1073).
 
 Resolved Grill Log:
 - A device the script creates waits up to ten minutes for its first boot; a second family booting beside the phone is slower than the five-minute install and launch limit allows.

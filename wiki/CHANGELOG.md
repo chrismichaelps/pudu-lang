@@ -11,6 +11,13 @@ tags: [changelog]
 - Added `Std.Web.Script` and `Std.Web.Script.Runtime` (`packages/pudu/v0.1/lib/Std/Web/Script.pudu`, `Script/Runtime.pudu`) providing a complete, strongly typed, LSP-autocompletable client behavior and ES2023+ Web Platform compiler with automatic JS/HTML breakout escaping, `replaceChildren()`, `new CustomEvent()`, `AbortSignal.timeout()`/`any()`, `Promise.withResolvers()`, `Object.groupBy()`/`Map.groupBy()`, `toSorted()`/`toReversed()`/`toSpliced()`/`with()`, `TextEncoder`/`TextDecoder`, `scheduler.yield()`, `Trusted Types`, Custom Elements / Declarative Shadow DOM, CSP-nonce `<script>` emission, and `<script type="module">` external module links.
 - Added `test-fixtures/stdlib/UsesWebStyleScript.pudu` covering every public export across all four modules. [[Std Web Style]] · [[Std Web Style Extended]] · [[Std Web Script]] · [[Std Web Script Runtime]] refs #1075
 
+## 2026-11-29 — Five-minute timeout for cold clang smoke-shim and simctl create calls
+
+- Passed `appBuildTimeout` (300s) to cold `xcrun clang` / `--show-sdk-path`
+  invocations and `simulatorTimeout` (300s) to `simctl create` in
+  `test/ios-simulator.mjs` to eliminate `ETIMEDOUT after 120000 ms` flakes on
+  cold macOS runners. [[iOS Simulator Run]] refs #1073
+
 ## 2026-11-29 — 3-shard parallel iOS Simulator CI with overlapped cold boots and -O1 compiler
 
 - Sharded `.github/workflows/ios-simulator.yml` across 3 parallel runners
