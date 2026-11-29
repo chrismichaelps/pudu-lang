@@ -22,10 +22,11 @@ that can be named, passed, and reused.
 
 ## Interface
 
-25 exports: the `Align` and `Spec` types, `spec` and its builders (`width`, `filledWith`, `aligned`,
+25+ exports: the `Align` and `Spec` types, `spec` and its builders (`width`, `filledWith`, `aligned`,
 `leftAligned`, `rightAligned`, `centred`, `withSign`, `grouped`), readers (`widthOf`, `fillOf`,
 `alignOf`), shaping (`text`, `int`, `zeroPadded`, `hex`, `octal`, `binary`, `radix`, `fixed`,
-`list`), and `truncated` and `columns`.
+`list`), `truncated` and `columns`, plus string formatting (`sprint`, `sprintln`, `sprintSep`,
+`sprintValues`, `sprintf` supporting `%[flags][width][.precision]<verb>` across `%s`/`%v`/`%q`/`%d`/`%x`/`%X`/`%o`/`%b`/`%f`, `%0`..`%9`, `%%`, and escaped braces, and `kv`).
 
 ### Governance
 

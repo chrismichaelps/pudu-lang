@@ -267,3 +267,268 @@ export fn columns(rows: &Array[Array[Str]], separator: Str) -> Array[Str] {
   }
   out
 }
+
+/// Formats pieces joined by a single space.
+export fn sprint(pieces: &Array[Str]) -> Str { Text.join(pieces, " ") }
+
+/// Formats pieces joined by a single space followed by a newline.
+export fn sprintln(pieces: &Array[Str]) -> Str { Text.join(pieces, " ") + "\n" }
+
+/// Formats pieces joined by `separator`.
+export fn sprintSep(pieces: &Array[Str], separator: Str) -> Str { Text.join(pieces, separator) }
+
+/// Renders every value in `values` via `show` and joins them with a space.
+export fn sprintValues[T](values: &Array[T]) -> Str {
+  Text.join(&List.map(values, fn(item: T) -> Str => show(item)), " ")
+}
+
+/// Formats structured `key=value` pairs separated by spaces.
+export fn kv(pairs: &Array[(Str, Str)]) -> Str {
+  var parts: Array[Str] = []
+  for pair in pairs {
+    parts = parts.push(pair[0] + "=" + pair[1])
+  }
+  Text.join(&parts, " ")
+}
+
+/// Formats `template` with `args`, supporting format specifiers
+/// `%[flags][width][.precision]<verb>` (`%s`, `%v`, `%q`, `%d`, `%x`, `%X`,
+/// `%o`, `%b`, `%f`, flags `-`/`+`/`0`), indexed `%0`..`%9`, escaped `%%`, and
+/// escaped brace placeholders (`\{\}`, `\{0\}`, `\{\{`, `\}\}`).
+export fn sprintf(template: Str, args: &Array[Str]) -> Str {
+  let n = template.length()
+  var out = ""
+  var i = 0
+  var nextArg = 0
+  while i < n {
+    let ch = template.charAt(i)
+    if ch == '{' {
+      if i + 1 < n && template.charAt(i + 1) == '{' {
+        out = out + "\{"
+        i = i + 2
+      } else if i + 1 < n && template.charAt(i + 1) == '}' {
+        if nextArg < args.length() {
+          out = out + args[nextArg]
+          nextArg = nextArg + 1
+        } else {
+          out = out + "\{\}"
+        }
+        i = i + 2
+      } else {
+        var j = i + 1
+        var idx = 0
+        var digits = 0
+        var valid = true
+        while j < n && template.charAt(j) != '}' && valid {
+          let d = digitValue(template.charAt(j))
+          if d >= 0 {
+            idx = idx * 10 + d
+            digits = digits + 1
+            j = j + 1
+          } else {
+            valid = false
+          }
+        }
+        if valid && digits > 0 && j < n && template.charAt(j) == '}' {
+          if idx < args.length() {
+            out = out + args[idx]
+          }
+          i = j + 1
+        } else {
+          out = out + "\{"
+          i = i + 1
+        }
+      }
+    } else if ch == '}' && i + 1 < n && template.charAt(i + 1) == '}' {
+      out = out + "\}"
+      i = i + 2
+    } else if ch == '%' && i + 1 < n {
+      let peek = template.charAt(i + 1)
+      if peek == '%' {
+        out = out + "%"
+        i = i + 2
+      } else {
+        let (piece, consumed, usedArg) = formatPercent(template, i, args, nextArg)
+        out = out + piece
+        i = i + consumed
+        if usedArg {
+          nextArg = nextArg + 1
+        }
+      }
+    } else {
+      out = out + ch.toText()
+      i = i + 1
+    }
+  }
+  out
+}
+
+fn formatPercent(template: Str, start: Int, args: &Array[Str], nextArg: Int) -> (Str, Int, Bool) {
+  let n = template.length()
+  let first = template.charAt(start + 1)
+  let firstDigit = digitValue(first)
+  if firstDigit >= 0 {
+    let after = start + 2
+    let isIndexed = after >= n || (digitValue(template.charAt(after)) < 0 && template.charAt(after) != '.' && !isFormatVerb(template.charAt(after)))
+    if isIndexed {
+      let textVal = if firstDigit < args.length() { args[firstDigit] } else { "%" + first.toText() }
+      return (textVal, 2, false)
+    }
+  }
+  var pos = start + 1
+  var leftAlign = false
+  var plusSign = false
+  var zeroPad = false
+  var readingFlags = true
+  while pos < n && readingFlags {
+    let f = template.charAt(pos)
+    if f == '-' {
+      leftAlign = true
+      pos = pos + 1
+    } else if f == '+' {
+      plusSign = true
+      pos = pos + 1
+    } else if f == '0' {
+      zeroPad = true
+      pos = pos + 1
+    } else {
+      readingFlags = false
+    }
+  }
+  if leftAlign {
+    zeroPad = false
+  }
+  var widthVal = 0
+  while pos < n && digitValue(template.charAt(pos)) >= 0 {
+    widthVal = widthVal * 10 + digitValue(template.charAt(pos))
+    pos = pos + 1
+  }
+  var hasPrec = false
+  var precVal = 0
+  if pos < n && template.charAt(pos) == '.' {
+    hasPrec = true
+    pos = pos + 1
+    while pos < n && digitValue(template.charAt(pos)) >= 0 {
+      precVal = precVal * 10 + digitValue(template.charAt(pos))
+      pos = pos + 1
+    }
+  }
+  if pos >= n || !isFormatVerb(template.charAt(pos)) {
+    return ("%", 1, false)
+  }
+  let verb = template.charAt(pos)
+  let consumed = pos - start + 1
+  if nextArg >= args.length() {
+    return (template.drop(start).take(consumed), consumed, false)
+  }
+  let raw = args[nextArg]
+  let formatted = applyVerb(verb, raw, leftAlign, plusSign, zeroPad, widthVal, hasPrec, precVal)
+  (formatted, consumed, true)
+}
+
+fn isFormatVerb(ch: Char) -> Bool {
+  ch == 's' || ch == 'v' || ch == 'q' || ch == 'd' || ch == 'x' || ch == 'X' || ch == 'o' || ch == 'b' || ch == 'f'
+}
+
+fn applyVerb(verb: Char, raw: Str, leftAlign: Bool, plusSign: Bool, zeroPad: Bool, widthVal: Int, hasPrec: Bool, precVal: Int) -> Str {
+  let shape = spec().width(widthVal).aligned(if leftAlign { Left } else { Right }).withSign(plusSign)
+  if verb == 's' || verb == 'v' {
+    let body = if hasPrec && raw.length() > precVal { raw.take(precVal) } else { raw }
+    text(&shape, body)
+  } else if verb == 'q' {
+    text(&shape, quoteStr(raw))
+  } else if verb == 'd' {
+    match parseDecimalInt(raw) {
+      case Some(num) => if zeroPad { zeroPadded(&shape, num) } else { int(&shape, num) }
+      case None => text(&shape, raw)
+    }
+  } else if verb == 'x' || verb == 'X' || verb == 'o' || verb == 'b' {
+    let base = if verb == 'o' { 8 } else if verb == 'b' { 2 } else { 16 }
+    match parseDecimalInt(raw) {
+      case Some(num) => {
+        let rendered = inBase(num, base)
+        let cased = if verb == 'X' { rendered.toUpper() } else { rendered }
+        if zeroPad { padZeroSigned(cased, widthVal) } else { text(&shape, cased) }
+      }
+      case None => text(&shape, raw)
+    }
+  } else {
+    let places = if hasPrec { precVal } else { 6 }
+    match Decimal.parse(raw) {
+      case Some(dec) => {
+        let rounded = show(Decimal.round(dec, places, Decimal.HalfUp))
+        let signed = if plusSign && !rounded.startsWith("-") { "+" + rounded } else { rounded }
+        if zeroPad { padZeroSigned(signed, widthVal) } else { text(&shape, signed) }
+      }
+      case None => text(&shape, raw)
+    }
+  }
+}
+
+fn padZeroSigned(rendered: Str, widthVal: Int) -> Str {
+  let short = widthVal - rendered.length()
+  if short <= 0 { rendered } else if rendered.startsWith("-") || rendered.startsWith("+") {
+    rendered.take(1) + "0".repeat(short) + rendered.drop(1)
+  } else {
+    "0".repeat(short) + rendered
+  }
+}
+
+fn parseDecimalInt(raw: Str) -> Option[Int] {
+  let s = raw.trim()
+  let n = s.length()
+  if n == 0 {
+    return None
+  }
+  var i = 0
+  var neg = false
+  if s.charAt(0) == '-' {
+    neg = true
+    i = 1
+  } else if s.charAt(0) == '+' {
+    i = 1
+  }
+  if i >= n {
+    return None
+  }
+  var acc = 0
+  while i < n {
+    let d = digitValue(s.charAt(i))
+    if d < 0 {
+      return None
+    }
+    acc = acc * 10 + d
+    i = i + 1
+  }
+  Some(if neg { 0 - acc } else { acc })
+}
+
+fn quoteStr(raw: Str) -> Str {
+  var out = "\""
+  var i = 0
+  while i < raw.length() {
+    let ch = raw.charAt(i)
+    if ch == '"' { out = out + "\\\"" }
+      else if ch == '\\' { out = out + "\\\\" }
+      else if ch == '\n' { out = out + "\\n" }
+      else if ch == '\r' { out = out + "\\r" }
+      else if ch == '\t' { out = out + "\\t" }
+      else { out = out + ch.toText() }
+    i = i + 1
+  }
+  out + "\""
+}
+
+fn digitValue(ch: Char) -> Int {
+  if ch == '0' { 0 }
+    else if ch == '1' { 1 }
+    else if ch == '2' { 2 }
+    else if ch == '3' { 3 }
+    else if ch == '4' { 4 }
+    else if ch == '5' { 5 }
+    else if ch == '6' { 6 }
+    else if ch == '7' { 7 }
+    else if ch == '8' { 8 }
+    else if ch == '9' { 9 }
+    else { -1 }
+}

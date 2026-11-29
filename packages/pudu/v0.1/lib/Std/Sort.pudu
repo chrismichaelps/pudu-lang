@@ -1,0 +1,282 @@
+module Std.Sort
+
+import Std.List as List
+import Std.Order {Ord}
+
+// Small-subarray cutoff where insertion sort outperforms quicksort partitioning.
+const INSERTION_CUTOFF: Int = 16
+
+/// Sorts `items` in ascending order using 3-way Dutch National Flag introsort
+/// (median-of-3 quicksort with insertion-sort cutoff and heapsort fallback,
+/// guaranteeing O(n log n) worst-case time and O(n) on duplicate-heavy inputs).
+export fn qsort[T: Ord](items: &Array[T]) -> Array[T] {
+  qsortBy(items, fn(a: T, b: T) -> Int => if a < b { -1 } else if a > b { 1 } else { 0 })
+}
+
+/// Sorts `items` in descending order using 3-way introsort.
+export fn qsortDesc[T: Ord](items: &Array[T]) -> Array[T] {
+  qsortBy(items, fn(a: T, b: T) -> Int => if a > b { -1 } else if a < b { 1 } else { 0 })
+}
+
+/// Sorts `items` using a 3-way comparator (`< 0` if `a < b`, `0` if equal,
+/// `> 0` if `a > b`) via 3-way introsort.
+export fn qsortBy[T](items: &Array[T], cmp: fn(T, T) -> Int) -> Array[T] {
+  let n = items.length()
+  if n <= 1 {
+    return *items
+  }
+  let arr = *items
+  introsort(arr, 0, n - 1, maxDepth(n), cmp)
+}
+
+/// Sorts `items` in ascending order of the key projected by `key`.
+export fn qsortOn[T, K: Ord](items: &Array[T], key: fn(T) -> K) -> Array[T] {
+  qsortBy(items, fn(a: T, b: T) -> Int => {
+      let ka = key(a)
+      let kb = key(b)
+      if ka < kb { -1 } else if ka > kb { 1 } else { 0 }
+    })
+}
+
+/// Whether `items` is sorted in non-decreasing order.
+export fn isSorted[T: Ord](items: &Array[T]) -> Bool {
+  isSortedBy(items, fn(a: T, b: T) -> Int => if a < b { -1 } else if a > b { 1 } else { 0 })
+}
+
+/// Whether `items` is sorted according to 3-way comparator `cmp`.
+export fn isSortedBy[T](items: &Array[T], cmp: fn(T, T) -> Int) -> Bool {
+  var i = 1
+  while i < items.length() {
+    if cmp(items[i - 1], items[i]) > 0 {
+      return false
+    }
+    i = i + 1
+  }
+  true
+}
+
+/// Returns the `k`-th smallest element (0-based) in O(n) average time using
+/// 3-way Quickselect, or `None` when `k` is out of bounds.
+export fn nthElement[T: Ord](items: &Array[T], k: Int) -> Option[T] {
+  let n = items.length()
+  if k < 0 || k >= n {
+    return None
+  }
+  let cmp = fn(a: T, b: T) -> Int => if a < b { -1 } else if a > b { 1 } else { 0 }
+  var arr = *items
+  var lo = 0
+  var hi = n - 1
+  while lo <= hi {
+    if hi - lo <= INSERTION_CUTOFF {
+      arr = insertionSortRange(arr, lo, hi, cmp)
+      return Some(arr[k])
+    }
+    let mid = lo + (hi - lo) / 2
+    arr = medianOfThree(arr, lo, mid, hi, cmp)
+    let pivot = arr[lo]
+    var lt = lo
+    var i = lo + 1
+    var gt = hi
+    while i <= gt {
+      let c = cmp(arr[i], pivot)
+      if c < 0 {
+        arr = swap(arr, lt, i)
+        lt = lt + 1
+        i = i + 1
+      } else if c > 0 {
+        arr = swap(arr, i, gt)
+        gt = gt - 1
+      } else {
+        i = i + 1
+      }
+    }
+    if k < lt {
+      hi = lt - 1
+    } else if k > gt {
+      lo = gt + 1
+    } else {
+      return Some(arr[k])
+    }
+  }
+  Some(arr[k])
+}
+
+/// Partitions `items` into `(matching, rest)`, preserving relative order.
+export fn partition[T](items: &Array[T], pred: fn(T) -> Bool) -> (Array[T], Array[T]) {
+  var yes: Array[T] = []
+  var no: Array[T] = []
+  for item in items {
+    if pred(item) {
+      yes = yes.push(item)
+    } else {
+      no = no.push(item)
+    }
+  }
+  (yes, no)
+}
+
+/// Removes consecutive equal elements from a sorted array.
+export fn dedupSorted[T: Ord](items: &Array[T]) -> Array[T] {
+  let n = items.length()
+  if n <= 1 {
+    return *items
+  }
+  var out: Array[T] = [items[0]]
+  var i = 1
+  while i < n {
+    if items[i] != items[i - 1] {
+      out = out.push(items[i])
+    }
+    i = i + 1
+  }
+  out
+}
+
+fn maxDepth(n: Int) -> Int {
+  var x = n
+  var depth = 0
+  while x > 1 {
+    x = x / 2
+    depth = depth + 1
+  }
+  depth * 2
+}
+
+fn swap[T](arr: Array[T], i: Int, j: Int) -> Array[T] {
+  if i == j {
+    return arr
+  }
+  let tmp = arr[i]
+  let a1 = List.set(&arr, i, arr[j])
+  List.set(&a1, j, tmp)
+}
+
+fn medianOfThree[T](arr: Array[T], lo: Int, mid: Int, hi: Int, cmp: fn(T, T) -> Int) -> Array[T] {
+  var a = arr
+  if cmp(a[mid], a[lo]) < 0 {
+    a = swap(a, lo, mid)
+  }
+  if cmp(a[hi], a[lo]) < 0 {
+    a = swap(a, lo, hi)
+  }
+  if cmp(a[hi], a[mid]) < 0 {
+    a = swap(a, mid, hi)
+  }
+  // Place median pivot at `lo`.
+  swap(a, lo, mid)
+}
+
+fn insertionSortRange[T](arr: Array[T], lo: Int, hi: Int, cmp: fn(T, T) -> Int) -> Array[T] {
+  var a = arr
+  var i = lo + 1
+  while i <= hi {
+    let key = a[i]
+    var j = i - 1
+    var shifting = true
+    while shifting && j >= lo {
+      if cmp(a[j], key) > 0 {
+        a = List.set(&a, j + 1, a[j])
+        j = j - 1
+      } else {
+        shifting = false
+      }
+    }
+    a = List.set(&a, j + 1, key)
+    i = i + 1
+  }
+  a
+}
+
+fn siftDown[T](arr: Array[T], base: Int, count: Int, start: Int, cmp: fn(T, T) -> Int) -> Array[T] {
+  var a = arr
+  var root = start
+  var running = true
+  while running {
+    let left = root * 2 + 1
+    if left >= count {
+      running = false
+    } else {
+      var largest = root
+      if cmp(a[base + largest], a[base + left]) < 0 {
+        largest = left
+      }
+      let right = left + 1
+      if right < count && cmp(a[base + largest], a[base + right]) < 0 {
+        largest = right
+      }
+      if largest == root {
+        running = false
+      } else {
+        a = swap(a, base + root, base + largest)
+        root = largest
+      }
+    }
+  }
+  a
+}
+
+fn heapSortRange[T](arr: Array[T], lo: Int, hi: Int, cmp: fn(T, T) -> Int) -> Array[T] {
+  let count = hi - lo + 1
+  var a = arr
+  var start = count / 2 - 1
+  while start >= 0 {
+    a = siftDown(a, lo, count, start, cmp)
+    start = start - 1
+  }
+  var end = count - 1
+  while end > 0 {
+    a = swap(a, lo, lo + end)
+    a = siftDown(a, lo, end, 0, cmp)
+    end = end - 1
+  }
+  a
+}
+
+fn introsort[T](arr: Array[T], lo: Int, hi: Int, depth: Int, cmp: fn(T, T) -> Int) -> Array[T] {
+  var a = arr
+  var low = lo
+  var high = hi
+  var limit = depth
+  while high - low > INSERTION_CUTOFF {
+    if limit <= 0 {
+      return heapSortRange(a, low, high, cmp)
+    }
+    limit = limit - 1
+    let mid = low + (high - low) / 2
+    a = medianOfThree(a, low, mid, high, cmp)
+    let pivot = a[low]
+    var lt = low
+    var i = low + 1
+    var gt = high
+    while i <= gt {
+      let c = cmp(a[i], pivot)
+      if c < 0 {
+        a = swap(a, lt, i)
+        lt = lt + 1
+        i = i + 1
+      } else if c > 0 {
+        a = swap(a, i, gt)
+        gt = gt - 1
+      } else {
+        i = i + 1
+      }
+    }
+    // Recurse on the smaller partition and tail-iterate on the larger one.
+    if lt - low < high - gt {
+      if low < lt - 1 {
+        a = introsort(a, low, lt - 1, limit, cmp)
+      }
+      low = gt + 1
+    } else {
+      if gt + 1 < high {
+        a = introsort(a, gt + 1, high, limit, cmp)
+      }
+      high = lt - 1
+    }
+  }
+  if low < high {
+    insertionSortRange(a, low, high, cmp)
+  } else {
+    a
+  }
+}
