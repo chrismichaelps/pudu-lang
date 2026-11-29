@@ -31,13 +31,14 @@ import GHC.IO.Encoding (getFileSystemEncoding)
 #endif
 import Pudu.Backend.Ledger (Finding, appleLedger, ledgerDeployment, renderRelease)
 import Pudu.Backend.Target (AppleSdk (..), NativeTarget (..), TargetPlatform (..))
-import Pudu.Backend.Toolchain.Android (androidTools, compileApk)
+import Pudu.Backend.Toolchain.Android (androidTools, compileApkWithRelease)
 import Pudu.Backend.Toolchain.Assets (assetFiles, stageAssets)
 import Pudu.Backend.Toolchain.Cache (nativeKey, restoreNative, storeNative)
 import Pudu.Backend.Toolchain.HostSources (iosHostSources)
 import Pudu.Backend.Toolchain.Library (LibraryProducts (..), LibraryRequest (..), appleTools, compileLibrary, invoke)
 import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), problemText, timeoutSeconds, tryIO)
-import System.Directory (createDirectory, findExecutable, removeDirectoryRecursive)
+import Pudu.Backend.Toolchain.Release (ReleaseConfig (..), entitlementsPlist, iosIconPlistEntries, iosSigningOptions, stageIosIcon)
+import System.Directory (copyFile, createDirectory, doesFileExist, findExecutable, removeDirectoryRecursive)
 import System.FilePath (takeDirectory, takeFileName, (</>))
 import System.IO.Error (isAlreadyExistsError)
 import System.IO.Temp (createTempDirectory)
@@ -51,6 +52,8 @@ data AppRequest = AppRequest
   , appIdentifier :: !Text
   , appAssets :: !(Maybe FilePath)
   -- ^ The program's asset directory, packaged under the same relative names.
+  , appRelease :: !ReleaseConfig
+  -- ^ Store-release metadata: app icon and Apple entitlements.
   }
   deriving stock (Eq, Show)
 
@@ -85,7 +88,7 @@ compileApp request = case nativeTargetPlatform (appTarget request) of
         case listed of
           Left failure -> pure (Left failure)
           Right files ->
-            fmap (, []) <$> compileApk found (appSource request) (appExports request) (appName request) (appOutput request)
+            fmap (, []) <$> compileApkWithRelease found (appSource request) (appExports request) (appName request) (appRelease request) (appOutput request)
               ((, files) <$> appAssets request)
   _ -> pure (Left (ToolchainTargetUnbuilt (nativeTargetName (appTarget request) <> " applications, which need a signing identity,")))
 
@@ -123,7 +126,13 @@ buildBundle request sdk = do
       Right products -> assetsOf request >>= either (pure . Left) (\files -> do
         prepared <- tryIO (do
           createDirectory bundle
-          ByteString.writeFile (bundle </> "Info.plist") (Encoding.encodeUtf8 (infoPlist (appName request) (appIdentifier request)))
+          let rel = appRelease request
+          hasIcon <- case releaseIcon rel of
+            Nothing -> pure False
+            Just iconPath -> do
+              ok <- doesFileExist iconPath
+              if ok then stageIosIcon iconPath bundle >> pure True else pure False
+          ByteString.writeFile (bundle </> "Info.plist") (Encoding.encodeUtf8 (infoPlistWithIcon (appName request) (appIdentifier request) hasIcon))
           mapM_ (\assets -> stageAssets assets files (bundle </> "assets")) (appAssets request))
         case prepared of
           Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
@@ -138,7 +147,19 @@ buildBundle request sdk = do
                     <> concat [["-framework", framework] | framework <- hostFrameworks]
                     <> ["-o", bundle </> name])
                   seconds
-                signed <- either (pure . Left) (\warnings -> fmap (const warnings) <$> invoke codesign ["--force", "--sign", "-", bundle] seconds) linked
+                (signIdentity, maybeProfile) <- iosSigningOptions
+                let entPath = directory </> "app.entitlements"
+                entArgs <- case entitlementsPlist (appRelease request) of
+                  Nothing -> pure []
+                  Just xml -> do
+                    ByteString.writeFile entPath (Encoding.encodeUtf8 xml)
+                    pure ["--entitlements", entPath]
+                case maybeProfile of
+                  Just profPath -> do
+                    ok <- doesFileExist profPath
+                    if ok then copyFile profPath (bundle </> "embedded.mobileprovision") else pure ()
+                  Nothing -> pure ()
+                signed <- either (pure . Left) (\warnings -> fmap (const warnings) <$> invoke codesign (["--force", "--sign", signIdentity] <> entArgs <> [bundle]) seconds) linked
                 case signed of
                   Left failure -> pure (Left failure)
                   Right warnings -> do
@@ -215,7 +236,10 @@ bundleIdentifier name = identifierPrefix <> Text.map kept name
 {-| The property list of a simulator application named `name` with
     `identifier`, its text escaped for XML. -}
 infoPlist :: Text -> Text -> Text
-infoPlist name identifier = Text.unlines
+infoPlist name identifier = infoPlistWithIcon name identifier False
+
+infoPlistWithIcon :: Text -> Text -> Bool -> Text
+infoPlistWithIcon name identifier hasIcon = Text.unlines $
   [ "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
   , "<plist version=\"1.0\"><dict>"
   , entry "CFBundleIdentifier" identifier
@@ -229,8 +253,7 @@ infoPlist name identifier = Text.unlines
   , "<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>"
   , "<key>UILaunchScreen</key><dict/>"
   , "<key>CADisableMinimumFrameDurationOnPhone</key><true/>"
-  , "</dict></plist>"
-  ]
+  ] <> iosIconPlistEntries hasIcon <> ["</dict></plist>"]
  where
   entry key value = "<key>" <> key <> "</key><string>" <> escaped value <> "</string>"
   escaped = Text.concatMap $ \c -> case c of

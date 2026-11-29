@@ -14,6 +14,7 @@ module Pudu.Backend.Toolchain.Android
   , androidTools
   , compileAndroidLibrary
   , compileApk
+  , compileApkWithRelease
   , packageLinkFlags
   , packageManifest
   ) where
@@ -35,6 +36,7 @@ import Pudu.Backend.Toolchain (compilerFlags)
 import Pudu.Backend.Toolchain.Assets (stageAssets)
 import Pudu.Backend.Toolchain.HostSources (androidHostSources, androidJavaSources, androidManifest)
 import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), problemText, runTool, timeoutSeconds, tryIO)
+import Pudu.Backend.Toolchain.Release (ReleaseConfig (..), androidKeystoreOptions, defaultReleaseConfig, stageAndroidIcon)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, findExecutable, getHomeDirectory, listDirectory, removeDirectoryRecursive, renameFile)
 import System.Environment (lookupEnv)
 import System.FilePath (takeDirectory, takeFileName, (</>))
@@ -132,7 +134,11 @@ compileAndroidLibrary tools source exports output = staged output $ \directory -
     whole signed with a key made for this build. `assets` is the asset
     directory and its checked files, packaged for the asset manager. -}
 compileApk :: AndroidTools -> Text -> [Text] -> Text -> FilePath -> Maybe (FilePath, [FilePath]) -> IO (Either ToolchainFailure Text)
-compileApk tools source exports label output assets = case toolSdk tools of
+compileApk tools source exports label output assets =
+  compileApkWithRelease tools source exports label defaultReleaseConfig output assets
+
+compileApkWithRelease :: AndroidTools -> Text -> [Text] -> Text -> ReleaseConfig -> FilePath -> Maybe (FilePath, [FilePath]) -> IO (Either ToolchainFailure Text)
+compileApkWithRelease tools source exports label release output assets = case toolSdk tools of
   Nothing -> pure (Left (ToolchainSdkMissing "android" "an Android SDK"))
   Just sdk -> do
     testing <- maybe False (not . null) <$> lookupEnv testBuildVariable
@@ -174,24 +180,43 @@ compileApk tools source exports label output assets = case toolSdk tools of
         createDirectoryIfMissing True classes
         mapM_ (\(file, text) -> Char8.writeFile (directory </> file) (Char8.pack text)) androidHostSources
         mapM_ (\(file, text) -> Char8.writeFile (javaDir </> "org" </> "pudu" </> file) (Char8.pack text)) androidJavaSources
-        ByteString.writeFile manifest (Encoding.encodeUtf8 (packageManifest testing label))
+        hasIcon <- case releaseIcon release of
+          Nothing -> pure False
+          Just iconPath -> do
+            ok <- doesFileExist iconPath
+            if ok then void (stageAndroidIcon iconPath directory) >> pure True else pure False
+        let rawManifest = packageManifest testing label
+            finalManifest = if hasIcon
+              then Text.replace "android:hasCode=\"true\"" "android:hasCode=\"true\" android:icon=\"@mipmap/ic_launcher\"" rawManifest
+              else rawManifest
+            resZip = directory </> "res.zip"
+        ByteString.writeFile manifest (Encoding.encodeUtf8 finalManifest)
         mapM_ (\(from, files) -> stageAssets from files staging) assets
         let javaFiles = [javaDir </> "org" </> "pudu" </> file | (file, _) <- androidJavaSources]
-        ran <- step
+        customStore <- androidKeystoreOptions
+        let compileResSteps =
+              [ (toolsDir </> "aapt2", ["compile", "--dir", directory </> "res", "-o", resZip]) | hasIcon ]
+            signSteps = case customStore of
+              Just (ksPath, ksAlias, ksPass) ->
+                [ (toolsDir </> "apksigner", ["sign", "--ks", ksPath, "--ks-key-alias", ksAlias, "--ks-pass", "pass:" <> ksPass, "--out", signed, aligned]) ]
+              Nothing ->
+                [ (keytool, ["-genkeypair", "-keystore", keystore, "-storepass", "pudu-build", "-keypass", "pudu-build", "-alias", "pudu",
+                             "-dname", "CN=Pudu", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000"])
+                , (toolsDir </> "apksigner", ["sign", "--ks", keystore, "--ks-pass", "pass:pudu-build", "--out", signed, aligned]) ]
+        ran <- step $
           [ (toolClang tools, ["-std=c11", "-O2", "-fPIC", "-shared", "-I", directory, directory </> "pudu_android_host.c", library]
               <> map Text.unpack links <> ["-llog", "-landroid", "-o", shared])
           , (javac, ["-source", "11", "-target", "11", "-nowarn", "-cp", androidJar, "-d", classes] <> javaFiles)
           -- Every class javac wrote, nested and synthetic ones included, goes to d8 as one jar.
           , (jar, ["cf", classesJar, "-C", classes, "."])
           , (toolsDir </> "d8", ["--min-api", show minimumApi, "--lib", androidJar, "--output", directory, classesJar])
-          , (toolsDir </> "aapt2", ["link", "-o", base, "-I", androidJar, "--manifest", manifest, "--min-sdk-version", show minimumApi]
-              <> packageLinkFlags testing <> concat [["-A", staging] | not (null carried)])
+          ] <> compileResSteps <>
+          [ (toolsDir </> "aapt2", ["link", "-o", base, "-I", androidJar, "--manifest", manifest, "--min-sdk-version", show minimumApi]
+              <> [resZip | hasIcon] <> packageLinkFlags testing <> concat [["-A", staging] | not (null carried)])
           , (jar, ["uf", base, "-C", directory, "classes.dex"])
           , (jar, ["u0f", base, "-C", directory, "lib"])
           , (toolsDir </> "zipalign", ["-P", "16", "-f", "4", base, aligned])
-          , (keytool, ["-genkeypair", "-keystore", keystore, "-storepass", "pudu-build", "-keypass", "pudu-build", "-alias", "pudu",
-                       "-dname", "CN=Pudu", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000"])
-          , (toolsDir </> "apksigner", ["sign", "--ks", keystore, "--ks-pass", "pass:pudu-build", "--out", signed, aligned]) ]
+          ] <> signSteps
         case ran of
           Left failure -> pure (Left failure)
           Right warnings -> do

@@ -63,6 +63,8 @@ import Pudu.Cli.Doctor (runDoctor)
 import Pudu.Backend.Toolchain.App (AppRequest (..), bundleIdentifier, compileApp)
 import Pudu.Backend.Toolchain.Assets (assetDirectory)
 import Pudu.Backend.Toolchain.Library (LibraryProducts (..), LibraryRequest (..), compileLibrary)
+import Pudu.Backend.Toolchain.Release (ReleaseConfig (..), defaultReleaseConfig)
+import Pudu.Compiler.Manifest (Manifest (..), findManifestRoot, readManifest)
 import Pudu.Backend.Toolchain
   ( ToolchainFailure (..)
   , ToolchainRequest (..)
@@ -817,10 +819,30 @@ buildNativeProgram style path target requested = do
               [] | app -> do
                 let name = Text.pack (defaultTargetName path)
                 assets <- assetDirectory path
+                mRoot <- findManifestRoot (takeDirectory path)
+                releaseCfg <- case mRoot of
+                  Nothing -> pure defaultReleaseConfig
+                  Just root -> do
+                    manifest <- readManifest root
+                    let kvs = manifestAppEntries manifest
+                        icon = fmap (\p -> root </> Text.unpack p) (lookup "icon" kvs)
+                        domains = case lookup "associated-domains" kvs of
+                          Just raw -> case Text.stripPrefix "[" (Text.strip raw) >>= Text.stripSuffix "]" of
+                            Just inner -> filter (not . Text.null) (map (Text.dropWhile (== '"') . Text.dropWhileEnd (== '"') . Text.strip) (Text.splitOn "," inner))
+                            Nothing -> []
+                          Nothing -> []
+                        pushEnv = lookup "push-environment" kvs
+                        appleSign = lookup "sign-in-with-apple" kvs == Just "true"
+                    pure ReleaseConfig
+                      { releaseIcon = icon
+                      , releaseAssociatedDomains = domains
+                      , releasePushEnv = pushEnv
+                      , releaseSignInWithApple = appleSign
+                      }
                 compiled <- compileApp AppRequest
                   { appSource = emittedSource unit, appOutput = target, appTarget = chosen
                   , appExports = emittedExports unit, appName = name, appIdentifier = bundleIdentifier name
-                  , appAssets = assets }
+                  , appAssets = assets, appRelease = releaseCfg }
                 case compiled of
                   Left failure -> toolchainFailed style program (moduleSpan parsed) failure
                   Right (warnings, findings) -> do

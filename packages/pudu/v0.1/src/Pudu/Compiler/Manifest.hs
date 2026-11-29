@@ -85,6 +85,8 @@ data Manifest = Manifest
   , manifestKeywords :: ![Text]
   , manifestInstall :: ![(Text, Text)]
   -- ^ The keys of the `[install]` table, such as `registry` and `min-release-age`.
+  , manifestAppEntries :: ![(Text, Text)]
+  -- ^ Raw key/value pairs under `[app]` for mobile packaging and release metadata.
   }
   deriving stock (Eq, Show)
 
@@ -115,7 +117,7 @@ data ManifestSnapshot = ManifestSnapshot
   ![FilePath]
 
 emptyManifest :: Manifest
-emptyManifest = Manifest Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing [] []
+emptyManifest = Manifest Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing [] [] []
 
 {-| Read `pudu.toml` from a project root, answering an empty manifest when
     there is none.
@@ -345,6 +347,7 @@ parseManifest contents = go (zip [1 ..] (Text.lines contents)) "" emptyManifest
                                   : manifestDependencies manifest
                             }
                 | section == "install" -> go rest section manifest{manifestInstall = manifestInstall manifest <> [(unquote rawKey, unquote value)]}
+                | section == "app" -> go rest section manifest{manifestAppEntries = manifestAppEntries manifest <> [(unquote rawKey, unquote value)]}
                 | otherwise -> go rest section manifest
   packageField key value manifest = case key of
     "name" -> manifest{manifestName = Just (unquote value)}
