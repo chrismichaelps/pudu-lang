@@ -13,8 +13,9 @@ Lowering selects an operation. Emission chooses its implementation.
 ## Resolved Grill Log
 
 Extract the existing operation tags to keep Core focused on checked IR nodes.
-Preserve every constructor and the guard/read split for conversions and byte
-access. The enum holds no C representation or runtime state.
+Preserve every constructor and the guard/read split for conversions (`toInt`,
+`toIntRadix`, `toFloat`) and byte access. The enum holds no C representation
+or runtime state.
 
 ## Referenced by
 

@@ -13,6 +13,7 @@
     would be both slow and wrong in its last bit. -}
 module Pudu.Eval.Builtin.TextNumber
   ( readWhole
+  , readWholeRadix
   , readFloat
   , readDecimal
   ) where
@@ -36,6 +37,35 @@ readWhole text = do
        in if value < toInteger (minBound :: Int64) || value > toInteger (maxBound :: Int64)
             then Nothing
             else Just value
+
+{-| An optional sign and one or more ASCII digits in @radix@ (`2..36`), fitting
+    a platform `Int`. Radices outside `2..36` answer `Nothing`. -}
+readWholeRadix :: Integer -> Text -> Maybe Integer
+readWholeRadix radix text
+  | radix < 2 || radix > 36 = Nothing
+  | otherwise = do
+      (negative, digits) <- signed text
+      if Text.null digits
+        then Nothing
+        else do
+          magnitude <- Text.foldl' step (Just 0) digits
+          let value = if negative then negate magnitude else magnitude
+          if value < toInteger (minBound :: Int64) || value > toInteger (maxBound :: Int64)
+            then Nothing
+            else Just value
+ where
+  limit = toInteger (maxBound :: Int64) + 1
+  step Nothing _ = Nothing
+  step (Just total) c = case radixDigit c of
+    Just digit | digit < radix ->
+      let next = total * radix + digit
+       in if next > limit then Nothing else Just next
+    _ -> Nothing
+  radixDigit c
+    | c >= '0' && c <= '9' = Just (toInteger (fromEnum c - fromEnum '0'))
+    | c >= 'a' && c <= 'z' = Just (toInteger (fromEnum c - fromEnum 'a' + 10))
+    | c >= 'A' && c <= 'Z' = Just (toInteger (fromEnum c - fromEnum 'A' + 10))
+    | otherwise = Nothing
 
 {-| An optional sign, digits with an optional point (digits on at least one
     side of it), and an optional exponent, answered only when the result is
