@@ -144,4 +144,21 @@ static void pudu_do_moment(JNIEnv *env, pudu_reader *reader) {
   pudu_date_moment(env, pudu_nodes[node], mode, seconds);
 }
 
+static void pudu_do_keychain(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), op = pudu_word(reader);
+  jstring service = pudu_text(env, reader), account = pudu_text(env, reader), secret = pudu_text(env, reader);
+  pudu_bridge(env, "keychain", "(IILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+              (jint)tag, (jint)op, service, account, secret);
+}
+
+static void pudu_do_power_query(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  pudu_bridge(env, "powerQuery", "(I)V", (jint)tag);
+}
+
+static void pudu_do_media_pick(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), kind = pudu_word(reader);
+  pudu_bridge(env, "mediaPick", "(II)V", (jint)tag, (jint)kind);
+}
+
 #endif
