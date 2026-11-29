@@ -211,6 +211,7 @@ library
     Pudu.Backend.Runtime.Kernel.Sha3
     Pudu.Backend.Runtime.Kernel.Sort
     Pudu.Backend.Runtime.Kernel.Swiss
+    Pudu.Backend.Runtime.Kernel.Curve25519
     Pudu.Backend.Runtime.Kernel.Verify
     Pudu.Backend.Runtime.Kernel.Xml
     Pudu.Backend.Runtime.Host

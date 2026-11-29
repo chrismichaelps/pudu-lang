@@ -48,6 +48,11 @@ data Builtin
   | InflateBuiltin
   | VerifyRsaBuiltin
   | VerifyEcdsaBuiltin
+  | X25519PublicBuiltin
+  | X25519SharedBuiltin
+  | Ed25519PublicBuiltin
+  | Ed25519SignBuiltin
+  | Ed25519VerifyBuiltin
   | SealBuiltin
   | OpenSealedBuiltin
   | SignalWatchStopBuiltin
@@ -294,6 +299,11 @@ builtinName value = case value of
   InflateBuiltin -> "inflateRaw"
   VerifyRsaBuiltin -> "verifyRsaSha256"
   VerifyEcdsaBuiltin -> "verifyEcdsaSha256"
+  X25519PublicBuiltin -> "x25519PublicKeyRaw"
+  X25519SharedBuiltin -> "x25519SharedSecretRaw"
+  Ed25519PublicBuiltin -> "ed25519PublicKeyRaw"
+  Ed25519SignBuiltin -> "ed25519SignRaw"
+  Ed25519VerifyBuiltin -> "ed25519VerifyRaw"
   SealBuiltin -> "sealBytes"
   OpenSealedBuiltin -> "openSealedBytes"
   SignalWatchStopBuiltin -> "signalWatchStop"
