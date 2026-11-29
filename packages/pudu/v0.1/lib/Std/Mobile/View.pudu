@@ -85,6 +85,7 @@ export type Event
   | Opened(UInt32, Bool)
   | Shared(UInt32, Bool)
   | Pasted(UInt32, Str)
+  | Tick(UInt32, Int64)
   | Stopped
 
 /// A node the platform shows: its id, the view it shows, and the nodes of

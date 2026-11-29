@@ -67,7 +67,8 @@ Exports:
 - COPY (48): the text. Writer `copy(out, clipped)`.
 - PASTE (49): tag. Writer `paste(out, tag)`.
 - STATUS (50): style code (0 automatic, 1 light text, 2 dark text), then the hidden flag (0 or 1). Writer `status(out, code, hidden)`.
-- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- FRAME (120): active flag (0 or 1) and preferred refresh rate in Hz (0 for platform maximum / ProMotion 120 Hz, up to 240). Writer `frame(out, active, preferredHz)`.
+- The instruction bound is now 121 (reserving 51–119 for other mobile capabilities).
 
 ## Invariants
 
