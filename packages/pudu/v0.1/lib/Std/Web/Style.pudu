@@ -528,9 +528,9 @@ fn emitStatement(out: Array[Str], stmt: &Statement) -> Array[Str] {
   match *stmt {
     case LayerOrder(names) => out.push("@layer ").push(names.join(", ")).push(";")
     case LayerBlock(name, body) =>
-      emitStatements(out.push("@layer ").push(name).push("\{"), &body, "").push("\}")
+    emitStatements(out.push("@layer ").push(name).push("\{"), &body, "").push("\}")
     case Rule(s, decls) =>
-      emitDecls(out.push(s.raw).push("\{"), &decls).push("\}")
+    emitDecls(out.push(s.raw).push("\{"), &decls).push("\}")
     case NestedRule(s, decls, children) => {
       var buf = emitDecls(out.push(s.raw).push("\{"), &decls)
       if !decls.isEmpty() && !children.isEmpty() { buf = buf.push(";") }
@@ -538,7 +538,7 @@ fn emitStatement(out: Array[Str], stmt: &Statement) -> Array[Str] {
     }
     case StartingStyle(body) => emitStatements(out.push("@starting-style\{"), &body, "").push("\}")
     case FontFace(fam, url, fmt) =>
-      out.push("@font-face\{font-family:'").push(fam).push("';src:url('").push(url).push("') format('").push(fmt).push("')\}")
+    out.push("@font-face\{font-family:'").push(fam).push("';src:url('").push(url).push("') format('").push(fmt).push("')\}")
     case Media(q, body) => emitStatements(out.push("@media(").push(q).push(")\{"), &body, "").push("\}")
     case ContainerQuery(name, cond, body) => {
       let head = if name.isEmpty() { out.push("@container (").push(cond).push(")\{") } else { out.push("@container ").push(name).push(" (").push(cond).push(")\{") }

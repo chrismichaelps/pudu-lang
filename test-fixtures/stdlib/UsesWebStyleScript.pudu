@@ -282,11 +282,11 @@ fn main() -> Int {
 
   // 3. Large-scale O(n) linear emission, compaction, and hash-set deduplication check
   let compacted = S.compactDecls(&[
-    S.padding(S.px(8)),
-    S.padding(S.px(16)),
-    S.flexWrap(S.Wrap),
-    S.decl("flex-wrap", "balance")
-  ])
+      S.padding(S.px(8)),
+      S.padding(S.px(16)),
+      S.flexWrap(S.Wrap),
+      S.decl("flex-wrap", "balance")
+    ])
   check(compacted.length() == 3 && compacted[0].value == "16px", "compactDecls keeps last override and preserves flex-wrap fallback")
 
   var manySheets: Array[S.Sheet] = []
@@ -309,48 +309,161 @@ fn main() -> Int {
 
   // 4. Flat React-Native-style `S.create` (typed record fields!) & flat `Js.wire` (zero deep nesting!)
   let flatStyles = S.create([
-    (".card", S.Props {
-      ..S.empty(),
-      display: Some(S.Flex),
-      flexDirection: Some(S.Column),
-      gap: Some(S.rem(1.0)),
-      padding: Some(S.px(24)),
-      background: Some(S.tokenRef("surface")),
-      borderRadius: Some(S.px(14)),
-      cornerShape: Some(S.Squircle),
-      overflow: Some(S.OverflowAuto),
-      scrollbarGutter: Some(S.Stable),
-      overscrollBehavior: Some(S.Contain),
-    }),
-    (".title", S.Props {
-      ..S.empty(),
-      color: Some(S.hex("#20232a")),
-      fontSize: Some(S.rem(1.8)),
-      fontWeight: Some(700),
-      lineHeight: Some(1.3),
-      opacity: Some(1.0),
-      cursor: Some("default"),
-    }),
-  ])
+      (".card", S.Props {
+          ..S.empty(),
+          display: Some(S.Flex),
+          flexDirection: Some(S.Column),
+          gap: Some(S.rem(1.0)),
+          padding: Some(S.px(24)),
+          background: Some(S.tokenRef("surface")),
+          borderRadius: Some(S.px(14)),
+          cornerShape: Some(S.Squircle),
+          overflow: Some(S.OverflowAuto),
+          scrollbarGutter: Some(S.Stable),
+          overscrollBehavior: Some(S.Contain),
+        }),
+      (".title", S.Props {
+          ..S.empty(),
+          color: Some(S.hex("#20232a")),
+          fontSize: Some(S.rem(1.8)),
+          fontWeight: Some(700),
+          lineHeight: Some(1.3),
+          opacity: Some(1.0),
+          cursor: Some("default"),
+        }),
+    ])
   let flatCss = S.render(&flatStyles)
   check(flatCss.contains(".card\{display:flex;"), "flat S.create renders CSS")
   check(flatCss.contains("corner-shape:squircle") && flatCss.contains("font-weight:700"), "flat S.create emits typed fields")
 
   let flatScript = Js.wire("[data-player]", [
-    Js.onClick("[data-toggle]", [
-      Js.toggleFlag("target", "data-checked"),
-      Js.setFlag("root", "data-state", "active"),
-      Js.putText("[data-status]", "Saved"),
-      Js.clearEl("[data-list]"),
-      Js.emitEvent("pudu:saved", "ok"),
-    ]),
-    Js.onInput("[data-search]", [
-      Js.syncInputText("[data-preview]"),
-    ]),
-    Js.onChange("[data-select]", [
-      Js.emitEvent("pudu:changed", "select"),
-    ]),
-  ])
+      Js.onClick("[data-toggle]", [
+          Js.toggleFlag("target", "data-checked"),
+          Js.setFlag("root", "data-state", "active"),
+          Js.putText("[data-status]", "Saved"),
+          Js.clearEl("[data-list]"),
+          Js.emitEvent("pudu:saved", "ok"),
+        ]),
+      Js.onInput("[data-search]", [
+          Js.syncInputText("[data-preview]"),
+        ]),
+      Js.onChange("[data-select]", [
+          Js.emitEvent("pudu:changed", "select"),
+        ]),
+    ])
+  let flatJs = Js.render(&flatScript)
+  check(flatJs.contains(".replaceChildren()") && flatJs.contains("new CustomEvent(\"pudu:saved\""), "flat Js.wire renders valid modern JS")
+
+  // 4. Flat, developer-friendly Style & Script builders (zero deep nesting!)
+  let flatCard = SFlat.style(".card")
+    .flexCol()
+    .gap(S.rem(1.0))
+    .padXY(S.px(20), S.px(16))
+    .bg(S.tokenRef("surface"))
+    .fg(S.currentColor())
+  let flatCard2 = flatCard
+    .radius(S.px(14))
+    .squircle()
+    .border(S.px(1), S.namedColor("silver"))
+    .scrollable()
+    .virtualized(S.lh(10.0))
+  let flatBtn = SFlat.style("[data-btn]")
+    .hover()
+    .focusVisible()
+    .flexRow()
+    .pad(S.px(10))
+    .font(S.rem(0.9), 600)
+    .textBalance()
+  let flatDisabled = SFlat.style("[data-btn]")
+    .disabled()
+    .when("[data-muted]")
+    .display(S.InlineFlex)
+    .size(S.px(120), S.px(40))
+    .withDecl(Ex.opacity(0.5))
+  let flatSheet = SFlat.create()
+    .layers(["reset", "theme", "components"])
+    .tokens(":root", [("surface", S.lightDark(S.hex("#fff"), S.hex("#0d1117")))])
+    .add(&flatCard2)
+    .inLayer("components", [flatBtn, flatDisabled])
+    .onContainer("card", "inline-size > 400px", [flatCard])
+  let flatCss = flatSheet.render()
+  check(flatCss.contains("@layer reset, theme, components;") && flatCss.contains("corner-shape:squircle"), "flat StyleSheet renders")
+  let flatStyleHtml = Html.render(&flatSheet.toStyleTag())
+  check(flatStyleHtml.startsWith("<style>"), "flat StyleSheet emits <style>")
+  // 4. Flat React-Native-style `S.create` (typed record fields!) & flat `Js.wire` (zero deep nesting!)
+  let flatStyles = S.create([
+      (".card", S.Props {
+          ..S.empty(),
+          display: Some(S.Flex),
+          flexDirection: Some(S.Column),
+          gap: Some(S.rem(1.0)),
+          padding: Some(S.px(24)),
+          background: Some(S.tokenRef("surface")),
+          borderRadius: Some(S.px(14)),
+          cornerShape: Some(S.Squircle),
+          overflow: Some(S.OverflowAuto),
+          scrollbarGutter: Some(S.Stable),
+          overscrollBehavior: Some(S.Contain),
+        }),
+      (".title", S.Props {
+          ..S.empty(),
+          color: Some(S.hex("#20232a")),
+          fontSize: Some(S.rem(1.8)),
+          fontWeight: Some(700),
+          lineHeight: Some(1.3),
+          opacity: Some(1.0),
+          cursor: Some("default"),
+        }),
+    ])
+  let flatCss = S.render(&flatStyles)
+  check(flatCss.contains(".card\{display:flex;"), "flat S.create renders CSS")
+  check(flatCss.contains("corner-shape:squircle") && flatCss.contains("font-weight:700"), "flat S.create emits typed fields")
+
+  let clickActs = JsFlat.actions()
+    .toggleAttr("target", "data-checked")
+    .setAttr("root", "data-state", "active")
+    .removeAttr("root", "data-loading")
+    .copyAttr("target", "data-tag", "root", "data-last")
+    .setText("[data-status]", "Saved")
+    .clear("[data-list]")
+  let uiActs = JsFlat.actions()
+    .addClass("root", "ready")
+    .removeClass("root", "idle")
+    .toggleClass("root", "dark")
+    .setStyleVar("root", "--accent", "#007aff")
+    .openModal("dialog")
+    .closeModal("dialog")
+  let extraActs = JsFlat.actions()
+    .togglePopover("[popover]")
+    .emit("pudu:saved", "ok")
+    .copyText("copied")
+    .saveStorage("theme", "dark")
+    .syncText("[data-preview]")
+  let flatBeh = JsFlat.behavior("[data-player]")
+    .withTrustedTypes()
+    .onClick("[data-toggle]", &clickActs)
+    .onClick("[data-ui]", &uiActs)
+    .onInput("[data-search]", &extraActs)
+    .onChange("[data-select]", &extraActs)
+  let flatJs = flatBeh.render()
+  check(flatJs.contains(".replaceChildren()") && flatJs.contains("new CustomEvent(\"pudu:saved\""), "flat Behavior renders valid modern JS")
+  let flatScriptHtml = Html.render(&flatBeh.toScriptTag("n-flat"))
+  check(flatScriptHtml.contains("nonce=\"n-flat\""), "flat Behavior emits nonce <script>")
+  let flatScript = Js.wire("[data-player]", [
+      Js.onClick("[data-toggle]", [
+          Js.toggleFlag("target", "data-checked"),
+          Js.setFlag("root", "data-state", "active"),
+          Js.putText("[data-status]", "Saved"),
+          Js.clearEl("[data-list]"),
+          Js.emitEvent("pudu:saved", "ok"),
+        ]),
+      Js.onInput("[data-search]", [
+          Js.syncInputText("[data-preview]"),
+        ]),
+      Js.onChange("[data-select]", [
+          Js.emitEvent("pudu:changed", "select"),
+        ]),
+    ])
   let flatJs = Js.render(&flatScript)
   check(flatJs.contains(".replaceChildren()") && flatJs.contains("new CustomEvent(\"pudu:saved\""), "flat Js.wire renders valid modern JS")
 

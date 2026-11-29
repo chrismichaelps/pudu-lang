@@ -56,11 +56,11 @@ fn escapeJs(text: Str) -> Str {
   while j < chars.length() {
     let c = chars[j]
     if c == '\\' { out = out.push("\\\\") }
-    else if c == '"' { out = out.push("\\\"") }
-    else if c == '\n' { out = out.push("\\n") }
-    else if c == '\r' { out = out.push("\\r") }
-    else if c == '\t' { out = out.push("\\t") }
-    else if c == '<' && j + 1 < chars.length() && chars[j + 1] == '/' {
+      else if c == '"' { out = out.push("\\\"") }
+      else if c == '\n' { out = out.push("\\n") }
+      else if c == '\r' { out = out.push("\\r") }
+      else if c == '\t' { out = out.push("\\t") }
+      else if c == '<' && j + 1 < chars.length() && chars[j + 1] == '/' {
       out = out.push("<\\/")
       j = j + 1
     } else {
@@ -140,14 +140,14 @@ export fn urlSearchParams(source: Expr) -> Expr { NewExpr("URLSearchParams", [so
 /// Modern `new CustomEvent(type, { detail, bubbles, cancelable, composed })`.
 export fn newCustomEvent(eventType: Str, detail: Expr, bubbles: Bool, composed: Bool) -> Expr {
   NewExpr("CustomEvent", [
-    LitStr(eventType),
-    ObjLit([
-      ("detail", detail),
-      ("bubbles", LitBool(bubbles)),
-      ("cancelable", LitBool(true)),
-      ("composed", LitBool(composed))
+      LitStr(eventType),
+      ObjLit([
+          ("detail", detail),
+          ("bubbles", LitBool(bubbles)),
+          ("cancelable", LitBool(true)),
+          ("composed", LitBool(composed))
+        ])
     ])
-  ])
 }
 
 /// Immutable local binding (`const name = value;`).
@@ -323,23 +323,23 @@ fn emitStmt(out: Array[Str], stmt: &Stmt) -> Array[Str] {
       case None => out.push("return;")
     }
     case ForEachAll(sel, item, body) =>
-      emitStmts(out.push("document.querySelectorAll(\"").push(escapeJs(sel)).push("\").forEach((").push(item).push(")=>\{"), &body).push("\});")
+    emitStmts(out.push("document.querySelectorAll(\"").push(escapeJs(sel)).push("\").forEach((").push(item).push(")=>\{"), &body).push("\});")
     case OnEvent(t, evType, evName, body) =>
-      emitStmts(emitExpr(out, &t).push(".addEventListener(\"").push(escapeJs(evType)).push("\",(").push(evName).push(")=>\{"), &body).push("\});")
+    emitStmts(emitExpr(out, &t).push(".addEventListener(\"").push(escapeJs(evType)).push("\",(").push(evName).push(")=>\{"), &body).push("\});")
     case OnDelegated(t, evType, sel, matchName, body) =>
-      emitStmts(
-        emitExpr(out, &t)
-          .push(".addEventListener(\"")
-          .push(escapeJs(evType))
-          .push("\",(ev)=>\{const ")
-          .push(matchName)
-          .push("=ev.target&&ev.target.closest?ev.target.closest(\"")
-          .push(escapeJs(sel))
-          .push("\"):null;if(!")
-          .push(matchName)
-          .push(")return;"),
+    emitStmts(
+      emitExpr(out, &t)
+        .push(".addEventListener(\"")
+        .push(escapeJs(evType))
+        .push("\",(ev)=>\{const ")
+        .push(matchName)
+        .push("=ev.target&&ev.target.closest?ev.target.closest(\"")
+        .push(escapeJs(sel))
+        .push("\"):null;if(!")
+        .push(matchName)
+        .push(")return;"),
         &body
-      ).push("\});")
+    ).push("\});")
     case RawStmt(code) => out.push(code)
   }
 }
@@ -379,8 +379,8 @@ export fn externalModule(src: Str) -> Html.Html {
 
 fn refExpr(targetRef: Str) -> Expr {
   if targetRef == "root" { Ident("root") }
-  else if targetRef == "target" { Ident("target") }
-  else { Method(Ident("root"), "querySelector", [LitStr(targetRef)]) }
+    else if targetRef == "target" { Ident("target") }
+    else { Method(Ident("root"), "querySelector", [LitStr(targetRef)]) }
 }
 
 /// Flat component behavior wiring: binds flat event handlers onto every element matching `rootSelector`.
