@@ -19,6 +19,7 @@ Private motion implementation of the iOS host, included once by [[iOS Host Adapt
 - At the end of every commit the host applies one animation to the surface, if an animated group changed in that commit. The animation is a spring over 0.35 seconds with damping 0.85, and it begins from the current state.
 - With Reduce Motion on, the same layout change is applied at once, without animation.
 - Each run of the animation is counted, so the self-test can report that an animated commit ran.
+- FRAME (120) starts or stops a hardware-paced `CADisplayLink` attached to `NSRunLoop.mainRunLoop` in `NSRunLoopCommonModes` (configuring `preferredFrameRateRange` for ProMotion 120 Hz on iOS 15+). Each display refresh coalesces any unread `PUDU_UI_TICK` (60) and queues the latest `(dtMicros, timestampMs)` so continuous animations never build a frame backlog.
 
 ## Invariants
 

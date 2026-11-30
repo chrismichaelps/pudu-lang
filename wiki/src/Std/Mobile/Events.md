@@ -54,6 +54,7 @@ Dispatch is three constant tables:
 - OPENED (25): the tag is the open request; the detail word is 1 when the platform opened the URL and 0 when it did not. Decodes to `Opened(tag, opened)` through `flagged`.
 - SHARED (26): the tag is the share request; the detail word is 1 when the person shared or, on Android, when the chooser opened, and 0 when the sheet closed without a share. Decodes to `Shared(tag, shared)` through `flagged`.
 - PASTED (27): the tag is the paste request and its text is the clipboard's text, empty when there was none. PASTED is listed in `EVENTS`, so its text is fetched and it decodes to `Pasted(tag, text)`.
+- TICK (60): hardware display-link frame tick (iOS `CADisplayLink` / Android `Choreographer`). Carries elapsed frame delta `dtMicros` in the detail word and monotonic `timestampMs` as two signed/unsigned 32-bit words (high, low). Decodes to `Tick(dtMicros, timestampMs)` through `MEASURED`.
 - Any other detail word for OPENED or SHARED reads as `Stopped`.
 
 ## Invariants

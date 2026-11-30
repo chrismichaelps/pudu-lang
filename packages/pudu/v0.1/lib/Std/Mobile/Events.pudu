@@ -32,6 +32,7 @@ const PASTED: UInt64 = 27u64
 const KEYCHAIN_VALUE: UInt64 = 72u64
 const POWER_STATE: UInt64 = 73u64
 const MEDIA_PICKED: UInt64 = 74u64
+const TICK: UInt64 = 60u64
 
 /// Each event kind's constructor, given the tag and the text the host holds.
 const EVENTS: Map[UInt64, fn(UInt32, Str) -> View.Event] = mapOf([
@@ -68,7 +69,8 @@ const MEASURED: Map[UInt64, fn(UInt32, UInt32, Array[Int32]) -> Option[View.Even
     (RESIZED, |_reported: UInt32, _bit: UInt32, values: Array[Int32]| resized(Scene.sized(&values))),
     (INSETS, |_reported: UInt32, _bit: UInt32, values: Array[Int32]| inset(Scene.insets(&values))),
     (DATED, |reported: UInt32, _bit: UInt32, values: Array[Int32]| dated(reported, &values)),
-    (POWER_STATE, |reported: UInt32, flags: UInt32, values: Array[Int32]| powerState(reported, flags, &values))
+    (POWER_STATE, |reported: UInt32, flags: UInt32, values: Array[Int32]| powerState(reported, flags, &values)),
+    (TICK, |_reported: UInt32, dtMicros: UInt32, values: Array[Int32]| ticked(dtMicros, &values))
   ])
 
 /// Whether a host event's kind carries text the host holds for it.
@@ -183,6 +185,16 @@ fn dated(reported: UInt32, values: &Array[Int32]) -> Option[View.Event] {
   let raw = convertInteger[Int64](values[1]) ?
   let low = if raw < 0i64 { raw + 4294967296i64 } else { raw }
   Some(View.Dated(reported, high * 4294967296i64 + low))
+}
+
+fn ticked(dtMicros: UInt32, values: &Array[Int32]) -> Option[View.Event] {
+  if values.length() != 2 {
+    return None
+  }
+  let high = convertInteger[Int64](values[0]) ?
+  let raw = convertInteger[Int64](values[1]) ?
+  let low = if raw < 0i64 { raw + 4294967296i64 } else { raw }
+  Some(View.Tick(dtMicros, high * 4294967296i64 + low))
 }
 
 fn inset(found: Option[Scene.Insets]) -> Option[View.Event] {

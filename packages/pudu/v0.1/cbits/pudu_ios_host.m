@@ -313,6 +313,14 @@ static void pudu_do_animate(pudu_reader *reader) {
   pudu_motion_mark(group, pudu_word(reader) != 0);
 }
 
+static void pudu_do_frame(pudu_reader *reader) {
+  uint32_t active = pudu_word(reader);
+  uint32_t preferredHz = pudu_word(reader);
+  if (active > 1) pudu_stream_defect("set frame pacing active flag to", active);
+  if (preferredHz > 240) pudu_stream_defect("set frame pacing refresh rate to", preferredHz);
+  pudu_frame_set(active != 0, preferredHz);
+}
+
 /* NAVIGATE: read and checked whole, then shown over the screen in place of a ROOT. */
 static void pudu_do_navigate(pudu_reader *reader) {
   NSDictionary *desired = pudu_navigation_read(reader);
@@ -336,7 +344,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_WAKE] = pudu_do_wake, [PUDU_UI_BOUNDS] = pudu_do_bounds, [PUDU_UI_OPTIONS] = pudu_do_options,
   [PUDU_UI_COUNT] = pudu_do_count, [PUDU_UI_MOMENT] = pudu_do_moment, [PUDU_UI_SOURCE] = pudu_do_source,
   [PUDU_UI_OPEN] = pudu_do_open, [PUDU_UI_SHARE] = pudu_do_share, [PUDU_UI_COPY] = pudu_do_copy, [PUDU_UI_PASTE] = pudu_do_paste,
-  [PUDU_UI_STATUS] = pudu_do_status,
+  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_FRAME] = pudu_do_frame,
   [PUDU_UI_KEYCHAIN] = pudu_do_keychain, [PUDU_UI_POWER_QUERY] = pudu_do_power_query, [PUDU_UI_MEDIA_PICK] = pudu_do_media_pick,
 };
 

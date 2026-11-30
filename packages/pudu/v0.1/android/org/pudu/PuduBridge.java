@@ -10,6 +10,7 @@ import android.animation.LayoutTransition;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
@@ -44,6 +45,37 @@ public final class PuduBridge {
   static int taps;
   static String typed;
   static boolean controls, capabilities;
+  static boolean frameActive;
+  static long lastFrameNanos;
+  static final Choreographer.FrameCallback frameCallback = new Choreographer.FrameCallback() {
+    @Override
+    public void doFrame(long frameTimeNanos) {
+      if (!frameActive) return;
+      long dtRaw = lastFrameNanos > 0L ? (frameTimeNanos - lastFrameNanos) / 1000L : 16667L;
+      lastFrameNanos = frameTimeNanos;
+      int dtMicros = dtRaw < 1L ? 1 : (dtRaw > 1000000L ? 1000000 : (int) dtRaw);
+      long tsMs = frameTimeNanos / 1000000L;
+      int high = (int) (tsMs >> 32);
+      int low = (int) (tsMs & 0xffffffffL);
+      event(60, 0, "", dtMicros, new int[] { high, low });
+      Choreographer.getInstance().postFrameCallback(this);
+    }
+  };
+
+  /** Starts or stops hardware Choreographer frame ticks on the main thread. */
+  static void frame(boolean active, int preferredHz) {
+    if (!active) {
+      frameActive = false;
+      lastFrameNanos = 0L;
+      Choreographer.getInstance().removeFrameCallback(frameCallback);
+      return;
+    }
+    if (!frameActive) {
+      frameActive = true;
+      lastFrameNanos = 0L;
+      Choreographer.getInstance().postFrameCallback(frameCallback);
+    }
+  }
 
   static native void start(Activity activity, ViewGroup root, float density, boolean night, boolean testing);
   static native void event(int kind, int tag, String text, int detail, int[] words);
