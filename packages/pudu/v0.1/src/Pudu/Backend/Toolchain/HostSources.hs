@@ -98,11 +98,10 @@ androidHostSources = $(do
 {-| The Java side of the Android host, by file name under `org/pudu`. -}
 androidJavaSources :: [(FilePath, String)]
 androidJavaSources = $(do
-  let files = [ "PuduActivity.java", "PuduBridge.java", "PuduListener.java", "PuduList.java", "PuduMenus.java"
-              , "PuduAccess.java", "PuduGestures.java", "PuduMoment.java", "PuduPages.java", "PuduWell.java", "PuduTests.java"
-              "PuduNavigator.java", "PuduRefresh.java", "PuduFetch.java", "PuduImage.java", "PuduSystem.java", "PuduSecure.java", "PuduEssentials.java", "PuduPlatform.java", "PuduPermission.java", "PuduTabs.java", "PuduStore.java" ]
-              , "PuduNavigator.java", "PuduRefresh.java", "PuduFetch.java", "PuduImage.java", "PuduSystem.java", "PuduPermission.java", "PuduTabs.java", "PuduStore.java"
-              , "PuduDevice.java", "PuduLocation.java"
+  let files = [ "PuduActivity.java", "PuduBridge.java", "PuduListener.java", "PuduList.java", "PuduMenus.java", "PuduAccess.java"
+              , "PuduGestures.java", "PuduMoment.java", "PuduPages.java", "PuduWell.java", "PuduTests.java", "PuduNavigator.java"
+              , "PuduRefresh.java", "PuduFetch.java", "PuduImage.java", "PuduSystem.java", "PuduSecure.java", "PuduEssentials.java"
+              , "PuduPlatform.java", "PuduPermission.java", "PuduTabs.java", "PuduStore.java", "PuduDevice.java", "PuduLocation.java"
               , "PuduNotify.java", "PuduAlarm.java", "PuduAuth.java", "PuduMedia.java", "PuduWeb.java", "PuduPick.java"
               , "PuduCompose.java", "PuduFiles.java" ]
   paths <- traverse (makeRelativeToProject . (("android" </> "org" </> "pudu") </>)) files
