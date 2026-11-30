@@ -1,12 +1,11 @@
-/* The iOS host of a Pudu Native application: it starts the program once
-   UIKit has launched, applies each commit's view stream to platform controls,
-   and hands events back through a blocking wait that runs the main loop.
-   Nothing here calls into Pudu; Pudu calls the functions below.
-
-   Kinds and instructions dispatch through constant tables: a control kind
-   names the factory that makes its control and the setters it accepts; an
-   instruction code names its handler. */
+/* The iOS host of a Pudu Native application: layered C11 arena + frame-cycle
+   commit engine. It starts the program on the first main run-loop turn after
+   UIKit launch, applies each commit's view stream inside a coalesced
+   CATransaction against a flat contiguous C node arena (zero NSNumber boxing),
+   and hands events back through an O(1) C ring buffer.
+   Nothing here calls into Pudu; Pudu calls the functions below. */
 #import <UIKit/UIKit.h>
+#import <QuartzCore/QuartzCore.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,20 +31,28 @@
 #include "pudu_ios_secure.h"
 #include "pudu_ios_capability_test.h"
 
-/* Each node's color role from COLOR, or PUDU_ROLE_DEFAULT. */
-static NSMutableArray<NSNumber *> *pudu_paints;
 static UIView *pudu_surface;
 static UIView *pudu_shown_root;
 static UILayoutGuide *pudu_available;
+static UIFont *pudu_cached_fonts[PUDU_STYLES];
 static double pudu_main_started_ms;
+static double pudu_did_finish_ms;
+static double pudu_program_started_ms;
 static double pudu_first_frame_ms = -1;
+static uint32_t pudu_steady_commits;
+static double pudu_steady_sum_ms;
+static double pudu_steady_max_ms;
+
+static void pudu_invalidate_fonts(void) {
+  for (uint32_t i = 0; i < PUDU_STYLES; i++) pudu_cached_fonts[i] = nil;
+}
 
 /* Paints a node with its COLOR role, or with Ink when its kind is inked. */
 static void pudu_paint(uint32_t node) {
   const pudu_kind *kind = pudu_node_kind(node);
-  uint32_t role = pudu_paints[node].unsignedIntValue;
+  uint32_t role = pudu_arena[node].paint;
   if (kind->paint == NULL || (role == PUDU_ROLE_DEFAULT && !kind->inked)) return;
-  kind->paint(pudu_nodes[node], pudu_roles[role == PUDU_ROLE_DEFAULT ? PUDU_ROLE_INK : role]);
+  kind->paint(pudu_node_view(node), pudu_roles[role == PUDU_ROLE_DEFAULT ? PUDU_ROLE_INK : role]);
 }
 
 /* Instruction handlers, one per code. */
@@ -53,48 +60,57 @@ static void pudu_do_create(pudu_reader *reader) {
   uint32_t node = pudu_word(reader);
   uint32_t kind = pudu_word(reader);
   const pudu_kind *made = pudu_kind_of(kind);
-  while (pudu_nodes.count <= node) {
-    [pudu_nodes addObject:[NSNull null]];
-    [pudu_kinds addObject:@0];
-    [pudu_paints addObject:@(PUDU_ROLE_DEFAULT)];
-  }
-  pudu_nodes[node] = made->make();
-  pudu_kinds[node] = @(kind);
-  pudu_paints[node] = @(PUDU_ROLE_DEFAULT);
+  pudu_arena_set(node, made->make(), kind);
   pudu_paint(node);
 }
 
 static void pudu_do_text(pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
-  NSString *text = pudu_text(reader);
-  if (pudu_node_kind(node)->text == NULL) pudu_stream_defect("set text on a node that shows none:", node);
-  pudu_node_kind(node)->text(pudu_nodes[node], text);
+  pudu_node_slot *slot = &pudu_arena[node];
+  const pudu_kind *kind = &pudu_kind_table[slot->kind];
+  if (kind->text == NULL) pudu_stream_defect("set text on a node that shows none:", node);
+  uint32_t count = pudu_word(reader);
+  if (reader->at + count > reader->length) pudu_stream_defect("ended inside text of length", count);
+  const uint8_t *raw = reader->bytes + reader->at;
+  reader->at += count;
+  BOOL editable = slot->kind == PUDU_UI_FIELD || slot->kind == PUDU_UI_TEXT_AREA || slot->kind == PUDU_UI_SEARCH;
+  if (!editable) {
+    uint64_t hash = pudu_fnv1a(raw, count);
+    if ((slot->flags & PUDU_SLOT_HAS_TEXT) && slot->text_len == count && slot->text_hash == hash) return;
+    slot->text_len = count;
+    slot->text_hash = hash;
+    slot->flags |= PUDU_SLOT_HAS_TEXT;
+  }
+  NSString *text = [[NSString alloc] initWithBytes:raw length:count encoding:NSUTF8StringEncoding];
+  kind->text(pudu_node_view(node), text);
 }
 
 static void pudu_do_hint(pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
   NSString *hint = pudu_text(reader);
   if (pudu_node_kind(node)->hint == NULL) pudu_stream_defect("set a hint on a node that takes none:", node);
-  pudu_node_kind(node)->hint(pudu_nodes[node], hint);
+  pudu_node_kind(node)->hint(pudu_node_view(node), hint);
 }
 
 static void pudu_do_state(pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
   uint32_t state = pudu_word(reader);
-  if (pudu_node_kind(node)->state == NULL) pudu_stream_defect("set state on a node that has none:", node);
-  pudu_node_kind(node)->state(pudu_nodes[node], state);
+  const pudu_kind *kind = pudu_node_kind(node);
+  if (kind->state == NULL) pudu_stream_defect("set state on a node that has none:", node);
+  kind->state(pudu_node_view(node), state);
 }
 
 static void pudu_do_name(pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
-  pudu_node_kind(node)->control(pudu_nodes[node]).accessibilityLabel = pudu_text(reader);
+  pudu_node_kind(node)->control(pudu_node_view(node)).accessibilityLabel = pudu_text(reader);
 }
 
 static void pudu_do_tag(pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
   NSInteger tag = (NSInteger)pudu_word(reader);
-  ((UIView *)pudu_nodes[node]).tag = tag;
-  pudu_node_kind(node)->control(pudu_nodes[node]).tag = tag;
+  UIView *view = pudu_node_view(node);
+  view.tag = tag;
+  pudu_node_kind(node)->control(view).tag = tag;
 }
 
 /* The group a placement names, refused when its node holds nothing. */
@@ -102,12 +118,12 @@ static UIStackView *pudu_group(pudu_reader *reader) {
   uint32_t parent = pudu_node_id(reader);
   const pudu_kind *kind = pudu_node_kind(parent);
   if (kind->children == NULL) pudu_stream_defect("placed a child in a node that holds nothing:", parent);
-  return kind->children(pudu_nodes[parent]);
+  return kind->children(pudu_node_view(parent));
 }
 
 static void pudu_do_append(pudu_reader *reader) {
   UIStackView *group = pudu_group(reader);
-  [group addArrangedSubview:pudu_nodes[pudu_node_id(reader)]];
+  [group addArrangedSubview:pudu_node_view(pudu_node_id(reader))];
   pudu_motion_touch(group);
 }
 
@@ -115,7 +131,7 @@ static void pudu_do_append(pudu_reader *reader) {
    the group's end. */
 static void pudu_place(pudu_reader *reader) {
   UIStackView *group = pudu_group(reader);
-  UIView *child = pudu_nodes[pudu_node_id(reader)];
+  UIView *child = pudu_node_view(pudu_node_id(reader));
   uint32_t index = pudu_word(reader);
   if (index > group.arrangedSubviews.count) pudu_stream_defect("placed a child past the end of its group at", index);
   /* An arranged child already in the group moves to the index. */
@@ -128,35 +144,31 @@ static void pudu_place(pudu_reader *reader) {
 static void pudu_do_remove(pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
   uint32_t count = pudu_word(reader);
-  pudu_motion_touch([(UIView *)pudu_nodes[node] superview]);
-  pudu_list_forget(pudu_nodes[node]);
-  [(UIView *)pudu_nodes[node] removeFromSuperview];
+  UIView *view = pudu_node_view(node);
+  pudu_motion_touch(view.superview);
+  pudu_list_forget(view);
+  [view removeFromSuperview];
   for (uint32_t i = 0; i < count; i++) {
     uint32_t gone = pudu_node_id(reader);
-    pudu_nodes[gone] = [NSNull null];
-    pudu_kinds[gone] = @0;
-    pudu_paints[gone] = @(PUDU_ROLE_DEFAULT);
+    pudu_arena_clear(gone);
   }
 }
 
 static void pudu_do_root(pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
-  UIView *root = pudu_nodes[node];
+  UIView *root = pudu_node_view(node);
   [pudu_shown_root removeFromSuperview];
   pudu_shown_root = root;
   root.translatesAutoresizingMaskIntoConstraints = NO;
   [pudu_surface addSubview:root];
-  uint32_t kind = pudu_kinds[node].unsignedIntValue;
-  pudu_place_root(root, pudu_available, kind == PUDU_UI_SCROLL || kind == PUDU_UI_LIST);
+  pudu_place_root(root, pudu_available, pudu_node_scrolls(node));
 }
 
 static void pudu_do_reset(pudu_reader *reader) {
   (void)reader;
   [pudu_shown_root removeFromSuperview];
   pudu_shown_root = nil;
-  [pudu_nodes removeAllObjects];
-  [pudu_kinds removeAllObjects];
-  [pudu_paints removeAllObjects];
+  pudu_arena_reset();
 }
 
 /* Replaces every role's tone, then repaints the surface, the tint and every
@@ -173,8 +185,8 @@ static void pudu_do_theme(pudu_reader *reader) {
   }
   pudu_surface.backgroundColor = pudu_roles[PUDU_ROLE_SURFACE];
   pudu_surface.window.tintColor = pudu_roles[PUDU_ROLE_ACCENT];
-  for (NSUInteger node = 0; node < pudu_nodes.count; node++) {
-    if (pudu_nodes[node] != [NSNull null]) pudu_paint((uint32_t)node);
+  for (uint32_t node = 0; node < pudu_arena_high; node++) {
+    if (pudu_arena[node].view != NULL) pudu_paint(node);
   }
 }
 
@@ -186,10 +198,15 @@ static void pudu_do_appearance(pudu_reader *reader) {
 
 static void pudu_do_style(pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
-  UIFontTextStyle style = pudu_text_style(pudu_word(reader));
+  uint32_t code = pudu_word(reader);
+  UIFontTextStyle style = pudu_text_style(code);
   if (style == nil) pudu_stream_defect("used unknown text style on node", node);
-  if (pudu_node_kind(node)->style == NULL) pudu_stream_defect("styled a node that shows no text:", node);
-  pudu_node_kind(node)->style(pudu_nodes[node], [UIFont preferredFontForTextStyle:style]);
+  const pudu_kind *kind = pudu_node_kind(node);
+  if (kind->style == NULL) pudu_stream_defect("styled a node that shows no text:", node);
+  if (pudu_arena[node].style_code == code) return;
+  pudu_arena[node].style_code = code;
+  if (pudu_cached_fonts[code] == nil) pudu_cached_fonts[code] = [UIFont preferredFontForTextStyle:style];
+  kind->style(pudu_node_view(node), pudu_cached_fonts[code]);
 }
 
 static void pudu_do_color(pudu_reader *reader) {
@@ -197,15 +214,16 @@ static void pudu_do_color(pudu_reader *reader) {
   uint32_t role = pudu_word(reader);
   if (role >= PUDU_ROLES) pudu_stream_defect("used unknown color role", role);
   if (pudu_node_kind(node)->paint == NULL) pudu_stream_defect("colored a node that shows no text:", node);
-  pudu_paints[node] = @(role);
+  if (pudu_arena[node].paint == role) return;
+  pudu_arena[node].paint = role;
   pudu_paint(node);
 }
 
 /* The list a RANGE or COLUMNS names, refused for any other kind. */
 static UIView *pudu_list_node(pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
-  if (pudu_kinds[node].unsignedIntValue != PUDU_UI_LIST) pudu_stream_defect("shaped a node that is not a list:", node);
-  return pudu_nodes[node];
+  if (pudu_arena[node].kind != PUDU_UI_LIST) pudu_stream_defect("shaped a node that is not a list:", node);
+  return pudu_node_view(node);
 }
 
 /* RANGE: total, then first. Arguments are read in stream order. */
@@ -225,14 +243,14 @@ static void pudu_do_columns(pudu_reader *reader) {
 static void pudu_do_material(pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
   uint32_t code = pudu_word(reader);
-  if (pudu_kinds[node].unsignedIntValue != PUDU_UI_MATERIAL) pudu_stream_defect("set a material on a node that is not one:", node);
-  if (!pudu_material_set(pudu_nodes[node], code)) pudu_stream_defect("used unknown material", code);
+  if (pudu_arena[node].kind != PUDU_UI_MATERIAL) pudu_stream_defect("set a material on a node that is not one:", node);
+  if (!pudu_material_set(pudu_node_view(node), code)) pudu_stream_defect("used unknown material", code);
 }
 
 /* A text field inside an instruction, read where it stands. */
 static NSArray<NSArray *> *pudu_choices(pudu_reader *reader) {
   uint32_t count = pudu_word(reader);
-  NSMutableArray<NSArray *> *choices = [NSMutableArray new];
+  NSMutableArray<NSArray *> *choices = [NSMutableArray arrayWithCapacity:count];
   for (uint32_t i = 0; i < count; i++) {
     uint32_t role = pudu_word(reader);
     [choices addObject:@[ @(role), pudu_text(reader) ]];
@@ -240,7 +258,7 @@ static NSArray<NSArray *> *pudu_choices(pudu_reader *reader) {
   return choices;
 }
 
-static UIView *pudu_control_of(uint32_t node) { return pudu_node_kind(node)->control(pudu_nodes[node]); }
+static inline UIView *pudu_control_of(uint32_t node) { return pudu_node_kind(node)->control(pudu_node_view(node)); }
 
 static void pudu_do_gestures(pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
@@ -322,30 +340,48 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_KEYCHAIN] = pudu_do_keychain, [PUDU_UI_POWER_QUERY] = pudu_do_power_query, [PUDU_UI_MEDIA_PICK] = pudu_do_media_pick,
 };
 
-/* Applies one commit: every instruction in order, in one call. */
+/* Applies one commit: every instruction in order inside one CATransaction. */
 void pudu_ui_apply(const void *stream, uint64_t length) {
+  double apply_start_ms = CACurrentMediaTime() * 1000.0;
   pudu_reader reader = { stream, length, 0 };
+  [CATransaction begin];
+  [CATransaction setDisableActions:YES];
   while (reader.at < reader.length) {
     uint32_t code = pudu_word(&reader);
     if (code >= PUDU_UI_INSTRUCTIONS || pudu_instruction_table[code] == NULL) pudu_stream_defect("used unknown instruction", code);
     pudu_instruction_table[code](&reader);
   }
   pudu_list_reload();
+  [CATransaction commit];
   pudu_motion_commit(pudu_surface);
+  double decode_end_ms = CACurrentMediaTime() * 1000.0;
   if (pudu_first_frame_ms < 0) {
     [pudu_surface layoutIfNeeded];
-    pudu_first_frame_ms = (CACurrentMediaTime() * 1000.0) - pudu_main_started_ms;
+    double now_ms = CACurrentMediaTime() * 1000.0;
+    pudu_first_frame_ms = now_ms - pudu_main_started_ms;
     printf("PUDU_FIRST_FRAME_MS %.1f\n", pudu_first_frame_ms);
+    printf("PUDU_PERF uikit_boot_ms=%.2f pudu_code_ms=%.3f first_decode_ms=%.3f first_layout_ms=%.3f nodes=%u\n",
+           pudu_did_finish_ms - pudu_main_started_ms, apply_start_ms - pudu_program_started_ms,
+           decode_end_ms - apply_start_ms, now_ms - decode_end_ms, pudu_arena_live);
     fflush(stdout);
+  } else {
+    double dt = decode_end_ms - apply_start_ms;
+    pudu_steady_commits++;
+    pudu_steady_sum_ms += dt;
+    if (dt > pudu_steady_max_ms) pudu_steady_max_ms = dt;
   }
 }
 
 /* Prints what each shown node reports, in the order the screen shows them. */
 static void pudu_report(UIView *view) {
-  NSUInteger node = view == nil ? NSNotFound : [pudu_nodes indexOfObjectIdenticalTo:view];
-  const pudu_kind *kind;
-  if (node == NSNotFound) return;
-  kind = pudu_node_kind((uint32_t)node);
+  if (view == nil) return;
+  CFTypeRef target = (__bridge CFTypeRef)view;
+  uint32_t node = UINT32_MAX;
+  for (uint32_t i = 0; i < pudu_arena_high; i++) {
+    if (pudu_arena[i].view == target) { node = i; break; }
+  }
+  if (node == UINT32_MAX) return;
+  const pudu_kind *kind = pudu_node_kind(node);
   if (kind->shown != NULL) printf("PUDU_LABEL %s\n", kind->shown(view).UTF8String);
   if (kind->children != NULL) {
     for (UIView *child in kind->children(view).arrangedSubviews) pudu_report(child);
@@ -359,13 +395,16 @@ static void pudu_report(UIView *view) {
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
   (void)application;
   (void)options;
+  pudu_did_finish_ms = CACurrentMediaTime() * 1000.0;
   UIViewController *controller = [PuduRootController new];
   controller.view.backgroundColor = UIColor.systemBackgroundColor;
   pudu_surface = controller.view;
-  pudu_nodes = [NSMutableArray new];
-  pudu_kinds = [NSMutableArray new];
-  pudu_paints = [NSMutableArray new];
+  pudu_arena_reset();
   pudu_theme_reset();
+  pudu_invalidate_fonts();
+  [NSNotificationCenter.defaultCenter addObserverForName:UIContentSizeCategoryDidChangeNotification
+                                                  object:nil queue:nil
+                                              usingBlock:^(NSNotification *note) { (void)note; pudu_invalidate_fonts(); }];
   pudu_alert_presenter = controller;
   pudu_observe_lifecycle();
   pudu_observe_memory();
@@ -374,18 +413,24 @@ static void pudu_report(UIView *view) {
   self.window.rootViewController = controller;
   [self.window makeKeyAndVisible];
   pudu_available = pudu_available_area(pudu_surface);
-  /* A run-loop timer, not the main queue: Pudu's wait runs the loop, and the
-     main queue does not drain while one of its blocks is running. */
-  [self performSelector:@selector(run) withObject:nil afterDelay:0];
+  /* Immediate run-loop block (no afterDelay:0 timer stall, and not the main
+     dispatch queue because Pudu's wait pumps CFRunLoop directly). */
+  CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{ [self run]; });
+  CFRunLoopWakeUp(CFRunLoopGetMain());
   if (getenv("PUDU_UI_SELFTEST") != NULL) [self performSelector:@selector(selfTest) withObject:nil afterDelay:0.5];
   return YES;
 }
 - (void)run {
+  pudu_program_started_ms = CACurrentMediaTime() * 1000.0;
   int status = pudu_program_run(0, NULL);
+  if (pudu_steady_commits > 0) {
+    printf("PUDU_STEADY_PERF commits=%u avg_ms=%.3f max_ms=%.3f\n",
+           pudu_steady_commits, pudu_steady_sum_ms / (double)pudu_steady_commits, pudu_steady_max_ms);
+  }
   printf("PUDU_PROGRAM_STATUS %d\n", status);
   if (getenv("PUDU_UI_SELFTEST") != NULL) {
     pudu_report(pudu_navigator != nil ? pudu_navigation_top() : pudu_shown_root);
-    if (getenv("PUDU_UI_CAPABILITY_TEST") != NULL) pudu_report_capabilities(pudu_nodes);
+    if (getenv("PUDU_UI_CAPABILITY_TEST") != NULL) pudu_report_capabilities(pudu_nodes_snapshot());
     fflush(stdout);
     exit(status);
   }
@@ -395,7 +440,7 @@ static void pudu_report(UIView *view) {
    the program to stop, exactly as a user's input would arrive. */
 - (void)selfTest {
   if (getenv("PUDU_UI_CAPABILITY_TEST") != NULL) {
-    pudu_test_capabilities(pudu_nodes, ^{ pudu_queue(PUDU_UI_STOPPED, 0, nil, 0); });
+    pudu_test_capabilities(pudu_nodes_snapshot(), ^{ pudu_queue(PUDU_UI_STOPPED, 0, nil, 0); });
     return;
   }
   if (getenv("PUDU_UI_SYSTEM_TEST") != NULL) {
@@ -403,11 +448,11 @@ static void pudu_report(UIView *view) {
     return;
   }
   if (getenv("PUDU_UI_IMAGE_TEST") != NULL) {
-    pudu_test_images([pudu_nodes copy], ^{ pudu_queue(PUDU_UI_STOPPED, 0, nil, 0); });
+    pudu_test_images(pudu_nodes_snapshot(), ^{ pudu_queue(PUDU_UI_STOPPED, 0, nil, 0); });
     return;
   }
   if (getenv("PUDU_UI_CONTROLS_TEST") != NULL) {
-    pudu_test_controls([pudu_nodes copy], [pudu_kinds copy], ^{ pudu_queue(PUDU_UI_STOPPED, 0, nil, 0); });
+    pudu_test_controls(pudu_nodes_snapshot(), pudu_kinds_snapshot(), ^{ pudu_queue(PUDU_UI_STOPPED, 0, nil, 0); });
     return;
   }
   if (getenv("PUDU_UI_NAVIGATION_TEST") != NULL) {
@@ -423,25 +468,25 @@ static void pudu_report(UIView *view) {
     return;
   }
   if (getenv("PUDU_UI_MATERIAL_TEST") != NULL) {
-    pudu_test_material(pudu_nodes, ^{ pudu_queue(PUDU_UI_STOPPED, 0, nil, 0); });
+    pudu_test_material(pudu_nodes_snapshot(), ^{ pudu_queue(PUDU_UI_STOPPED, 0, nil, 0); });
     return;
   }
   if (getenv("PUDU_UI_LIST_TEST") != NULL) {
-    pudu_test_list(pudu_nodes, ^{ pudu_queue(PUDU_UI_STOPPED, 0, nil, 0); });
+    pudu_test_list(pudu_nodes_snapshot(), ^{ pudu_queue(PUDU_UI_STOPPED, 0, nil, 0); });
     return;
   }
   if (getenv("PUDU_UI_THEME_TEST") != NULL) {
-    pudu_test_theme(pudu_surface, pudu_nodes, ^{ pudu_queue(PUDU_UI_STOPPED, 0, nil, 0); });
+    pudu_test_theme(pudu_surface, pudu_nodes_snapshot(), ^{ pudu_queue(PUDU_UI_STOPPED, 0, nil, 0); });
     return;
   }
   if (getenv("PUDU_UI_KEYBOARD_TEST") != NULL) {
-    pudu_test_keyboard(pudu_surface, pudu_shown_root, pudu_nodes, ^{ pudu_queue(PUDU_UI_STOPPED, 0, nil, 0); });
+    pudu_test_keyboard(pudu_surface, pudu_shown_root, pudu_nodes_snapshot(), ^{ pudu_queue(PUDU_UI_STOPPED, 0, nil, 0); });
     return;
   }
   int taps = atoi(getenv("PUDU_UI_SELFTEST"));
   const char *typed = getenv("PUDU_UI_TYPE");
-  NSArray *nodes = [pudu_nodes copy];
-  NSArray<NSNumber *> *kinds = [pudu_kinds copy];
+  NSArray *nodes = pudu_nodes_snapshot();
+  NSArray<NSNumber *> *kinds = pudu_kinds_snapshot();
   for (NSUInteger node = 0; typed != NULL && node < nodes.count; node++) {
     const pudu_kind *kind = &pudu_kind_table[kinds[node].unsignedIntValue];
     if (kind->fill != NULL) kind->fill(nodes[node], @(typed));

@@ -49,13 +49,7 @@ static int32_t pudu_retry_after(NSHTTPURLResponse *response) {
 
 /* Drops an answer for `generation` that is queued but not yet read. */
 static void pudu_fetch_unqueue(uint32_t generation) {
-  uint64_t event = (PUDU_UI_FETCHED << 32) | generation;
-  NSIndexSet *stale = [pudu_events indexesOfObjectsPassingTest:^BOOL(NSArray *queued, NSUInteger index, BOOL *stop) {
-    (void)index;
-    (void)stop;
-    return [queued[0] unsignedLongLongValue] == event;
-  }];
-  [pudu_events removeObjectsAtIndexes:stale];
+  pudu_unqueue_exact((PUDU_UI_FETCHED << 32) | generation);
 }
 
 /* FETCH: the generation, method, URL, header count, each header's name and

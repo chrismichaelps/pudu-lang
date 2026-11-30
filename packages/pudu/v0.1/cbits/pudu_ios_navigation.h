@@ -194,7 +194,7 @@ static PuduNavigator *pudu_navigator;
 static UIView *pudu_navigation_body(pudu_reader *reader, BOOL *fills) {
   uint32_t node = pudu_node_id(reader);
   *fills = pudu_node_scrolls(node);
-  return pudu_nodes[node];
+  return pudu_node_view(node);
 }
 
 /* Reads a NAVIGATE whole and refuses repeated ids before anything changes. */
@@ -283,7 +283,7 @@ static void pudu_test_navigation(void (^done)(void)) {
       done();
       return;
     }
-    if (navigator == nil || stack.transitionCoordinator != nil || navigator.presenting || navigator.pending != nil || pudu_events.count > 0) return;
+    if (navigator == nil || stack.transitionCoordinator != nil || navigator.presenting || navigator.pending != nil || pudu_events_pending()) return;
     UIView *home = stack.viewControllers.firstObject.view;
     UIView *top = pudu_navigation_top();
     PuduPage *sheet = navigator.sheet;
