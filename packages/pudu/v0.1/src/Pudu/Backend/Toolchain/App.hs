@@ -153,7 +153,7 @@ buildBundle request sdk = do
         case prepared of
           Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
           Right () -> do
-            hostBuilt <- compileIosHostObject clang root sdk directory hostObject seconds
+            hostBuilt <- compileIosHostObject clang root sdk (map Text.unpack (appleFlags (appPermissions request))) directory hostObject seconds
             -- The simulator reads an application's entitlements from its
             -- executable, as XML and as DER; derq writes the DER form.
             encoded <- either (pure . Left) (\w -> fmap (const w) <$> invoke "/usr/bin/derq"
@@ -164,7 +164,6 @@ buildBundle request sdk = do
                 linked <- invoke clang
                   (["-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-fobjc-arc", "-O2", hostObject, library]
                     <> map Text.unpack (libraryLinks products)
-                    <> map Text.unpack (appleFlags (appPermissions request))
                     <> concat [["-framework", framework] | framework <- hostFrameworks <> map Text.unpack (appleFrameworks (appPermissions request))]
                     <> concat [["-Xlinker", flag] | flag <- ["-sectcreate", "__TEXT", "__entitlements", directory </> "entitlements.xcent"]]
                     <> concat [["-Xlinker", flag] | flag <- ["-sectcreate", "__TEXT", "__ents_der", directory </> "entitlements.der"]]
@@ -194,11 +193,13 @@ buildBundle request sdk = do
                       Right () ->
                         Right (Text.strip (Text.unlines (filter (not . Text.null) [libraryWarnings products, hostWarnings, warnings])), libraryFindings products))
 
-{-| Compiles the embedded Objective-C iOS host once per compiler/SDK/target
-    combination and reuses the cached `.o` across every subsequent app build. -}
-compileIosHostObject :: FilePath -> FilePath -> AppleSdk -> FilePath -> FilePath -> Int -> IO (Either ToolchainFailure Text)
-compileIosHostObject clang root sdk directory hostObject seconds = do
-  let compileArgs = ["-c", "-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-fobjc-arc", "-O2"]
+{-| Compiles the embedded Objective-C iOS host once per compiler, SDK, target
+    and set of permission `defines`, which switch on each declared
+    permission's host code, and reuses the cached `.o` across every
+    subsequent app build with the same set. -}
+compileIosHostObject :: FilePath -> FilePath -> AppleSdk -> [String] -> FilePath -> FilePath -> Int -> IO (Either ToolchainFailure Text)
+compileIosHostObject clang root sdk defines directory hostObject seconds = do
+  let compileArgs = ["-c", "-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-fobjc-arc", "-O2"] <> defines
       hostSource = Text.intercalate "\0" [Text.pack file <> "\n" <> Text.pack src | (file, src) <- iosHostSources]
   key <- nativeKey clang ("ios-host-obj" : compileArgs) hostSource
   cached <- maybe (pure Nothing) (`restoreNative` hostObject) key
