@@ -13,7 +13,7 @@ module Pudu.Backend.Toolchain.App
   , bundleIdentifier
   , compileApp
   , infoPlist
-  , infoPlistWithConfig
+  , infoPlistWith
   , privacyManifest
   ) where
 
@@ -34,16 +34,17 @@ import GHC.IO.Encoding (getFileSystemEncoding)
 #endif
 import Pudu.Backend.Ledger (Finding, appleLedger, ledgerDeployment, renderRelease)
 import Pudu.Backend.Target (AppleSdk (..), NativeTarget (..), TargetPlatform (..))
-import Pudu.Backend.Toolchain.Android (androidTools, compileApkWithConfig)
-import Pudu.Compiler.Manifest (AppConfig (..), defaultAppConfig)
+import Pudu.Backend.Toolchain.Android (androidTools, compileApkWith)
 import Pudu.Backend.Toolchain.Assets (assetFiles, stageAssets)
 import Pudu.Backend.Toolchain.Cache (nativeKey, restoreNative, storeNative)
 import Pudu.Backend.Toolchain.HostSources (iosHostSources)
 import Pudu.Backend.Toolchain.Library (LibraryProducts (..), LibraryRequest (..), appleTools, compileLibrary, invoke)
 import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), problemText, timeoutSeconds, tryIO)
-import System.Directory (createDirectory, findExecutable, removeDirectoryRecursive)
+import Pudu.Backend.Toolchain.Release (ReleaseConfig (..), entitlementsPlist, iosIconPlistEntries, iosSigningOptions, stageIosIcon)
+import System.Directory (copyFile, createDirectory, doesFileExist, findExecutable, removeDirectoryRecursive)
 import System.FilePath (takeDirectory, takeFileName, (</>))
 import System.IO.Error (isAlreadyExistsError)
+import Pudu.Compiler.Manifest (AppConfig (..), defaultAppConfig)
 import System.IO.Temp (createTempDirectory)
 
 data AppRequest = AppRequest
@@ -57,6 +58,8 @@ data AppRequest = AppRequest
   -- ^ The program's asset directory, packaged under the same relative names.
   , appConfig :: !AppConfig
   -- ^ Declarative application metadata from `pudu.toml` `[app]`.
+  , appRelease :: !ReleaseConfig
+  -- ^ Store-release metadata: app icon and Apple entitlements.
   }
   deriving stock (Eq, Show)
 
@@ -74,7 +77,9 @@ identifierPrefix = "org.pudu."
 
 {-| The frameworks the iOS host links. -}
 hostFrameworks :: [String]
-hostFrameworks = ["UIKit", "Foundation", "CoreGraphics", "QuartzCore", "ImageIO", "Security", "Photos", "PhotosUI", "UniformTypeIdentifiers"]
+hostFrameworks =
+  [ "UIKit", "Foundation", "CoreGraphics", "QuartzCore", "ImageIO", "CoreText", "Security", "Photos", "PhotosUI"
+  , "UniformTypeIdentifiers", "Network", "LocalAuthentication", "UserNotifications" ]
 
 {-| The application at the output path, answering the tools' warnings and the
     platform ledger's findings that let the build proceed. A device
@@ -91,7 +96,7 @@ compileApp request = case nativeTargetPlatform (appTarget request) of
         case listed of
           Left failure -> pure (Left failure)
           Right files ->
-            fmap (, []) <$> compileApkWithConfig found (appSource request) (appExports request) (appName request) (appConfig request) (appOutput request)
+            fmap (, []) <$> compileApkWith found (appSource request) (appExports request) (appName request) (appConfig request) (appRelease request) (appOutput request)
               ((, files) <$> appAssets request)
   _ -> pure (Left (ToolchainTargetUnbuilt (nativeTargetName (appTarget request) <> " applications, which need a signing identity,")))
 
@@ -129,7 +134,12 @@ buildBundle request sdk = do
       Right products -> assetsOf request >>= either (pure . Left) (\files -> do
         prepared <- tryIO (do
           createDirectory bundle
-          ByteString.writeFile (bundle </> "Info.plist") (Encoding.encodeUtf8 (infoPlistWithConfig (appName request) (appIdentifier request) (appConfig request)))
+          hasIcon <- case releaseIcon (appRelease request) of
+            Nothing -> pure False
+            Just iconPath -> do
+              present <- doesFileExist iconPath
+              if present then stageIosIcon iconPath bundle >> pure True else pure False
+          ByteString.writeFile (bundle </> "Info.plist") (Encoding.encodeUtf8 (infoPlistWith (appName request) (appIdentifier request) (appConfig request) hasIcon))
           ByteString.writeFile (bundle </> "PrivacyInfo.xcprivacy") (Encoding.encodeUtf8 privacyManifest)
           mapM_ (\assets -> stageAssets assets files (bundle </> "assets")) (appAssets request))
         case prepared of
@@ -145,7 +155,19 @@ buildBundle request sdk = do
                     <> concat [["-framework", framework] | framework <- hostFrameworks]
                     <> ["-o", bundle </> name])
                   seconds
-                signed <- either (pure . Left) (\warnings -> fmap (const warnings) <$> invoke codesign ["--force", "--sign", "-", bundle] seconds) linked
+                (signIdentity, maybeProfile) <- iosSigningOptions
+                let entPath = directory </> "app.entitlements"
+                entArgs <- case entitlementsPlist (appRelease request) of
+                  Nothing -> pure []
+                  Just xml -> do
+                    ByteString.writeFile entPath (Encoding.encodeUtf8 xml)
+                    pure ["--entitlements", entPath]
+                case maybeProfile of
+                  Just profPath -> do
+                    ok <- doesFileExist profPath
+                    if ok then copyFile profPath (bundle </> "embedded.mobileprovision") else pure ()
+                  Nothing -> pure ()
+                signed <- either (pure . Left) (\warnings -> fmap (const warnings) <$> invoke codesign (["--force", "--sign", signIdentity] <> entArgs <> [bundle]) seconds) linked
                 case signed of
                   Left failure -> pure (Left failure)
                   Right warnings -> do
@@ -222,13 +244,14 @@ bundleIdentifier name = identifierPrefix <> Text.map kept name
 {-| The property list of a simulator application named `name` with
     `identifier`, its text escaped for XML. -}
 infoPlist :: Text -> Text -> Text
-infoPlist name identifier = infoPlistWithConfig name identifier defaultAppConfig
+infoPlist name identifier = infoPlistWith name identifier defaultAppConfig False
 
 {-| The property list of an application incorporating declarative `[app]`
-    settings from `pudu.toml`: display name, version, build number, URL scheme,
-    orientations, and permission usage descriptions. -}
-infoPlistWithConfig :: Text -> Text -> AppConfig -> Text
-infoPlistWithConfig name identifier cfg = Text.unlines $
+    settings from `pudu.toml` (display name, version, build number, URL scheme,
+    orientations, and permission usage descriptions) and, when `hasIcon`, the
+    staged application icon. -}
+infoPlistWith :: Text -> Text -> AppConfig -> Bool -> Text
+infoPlistWith name identifier cfg hasIcon = Text.unlines $
   [ "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
   , "<plist version=\"1.0\"><dict>"
   , entry "CFBundleIdentifier" (fromMaybe identifier (appConfigIdentifier cfg))
@@ -247,6 +270,7 @@ infoPlistWithConfig name identifier cfg = Text.unlines $
   <> urlSchemeEntries (appConfigScheme cfg)
   <> orientationEntries (appConfigOrientation cfg)
   <> usageEntries (appConfigPermissions cfg) (appConfigUsageDescriptions cfg)
+  <> iosIconPlistEntries hasIcon
   <> ["</dict></plist>"]
  where
   entry key value = "<key>" <> key <> "</key><string>" <> escaped value <> "</string>"

@@ -64,6 +64,7 @@ import Pudu.Cli.Doctor (runDoctor)
 import Pudu.Backend.Toolchain.App (AppRequest (..), bundleIdentifier, compileApp)
 import Pudu.Backend.Toolchain.Assets (assetDirectory)
 import Pudu.Backend.Toolchain.Library (LibraryProducts (..), LibraryRequest (..), compileLibrary)
+import Pudu.Backend.Toolchain.Release (ReleaseConfig (..), defaultReleaseConfig)
 import Pudu.Backend.Toolchain
   ( ToolchainFailure (..)
   , ToolchainRequest (..)
@@ -824,10 +825,13 @@ buildNativeProgram style path target requested = do
                 let rawCfg = maybe defaultAppConfig manifestApp manifest
                     cfg = rawCfg{appConfigVersion = appConfigVersion rawCfg <|> (manifest >>= manifestVersion)}
                     ident = fromMaybe (bundleIdentifier name) (appConfigIdentifier cfg)
+                let releaseCfg = case (mRoot, manifest) of
+                      (Just root, Just declared) -> releaseConfigOf root (manifestAppEntries declared)
+                      _ -> defaultReleaseConfig
                 compiled <- compileApp AppRequest
                   { appSource = emittedSource unit, appOutput = target, appTarget = chosen
                   , appExports = emittedExports unit, appName = name, appIdentifier = ident
-                  , appAssets = assets, appConfig = cfg }
+                  , appAssets = assets, appConfig = cfg, appRelease = releaseCfg }
                 case compiled of
                   Left failure -> toolchainFailed style program (moduleSpan parsed) failure
                   Right (warnings, findings) -> do
@@ -1443,3 +1447,18 @@ apiPaths paths = do
             ]
       TextIO.putStrLn ("{\"version\":\"" <> versionText <> "\",\"exports\":["
         <> Text.intercalate "," (entries <> strategies) <> "]}")
+
+{-| Store-release settings read from the raw `[app]` entries of the manifest
+    at `root`: the icon path (relative to the project), associated domains,
+    push environment, and Sign in with Apple. -}
+releaseConfigOf :: FilePath -> [(Text, Text)] -> ReleaseConfig
+releaseConfigOf root kvs = ReleaseConfig
+  { releaseIcon = fmap (\p -> root </> Text.unpack p) (lookup "icon" kvs)
+  , releaseAssociatedDomains = case lookup "associated-domains" kvs of
+      Just raw -> case Text.stripPrefix "[" (Text.strip raw) >>= Text.stripSuffix "]" of
+        Just inner -> filter (not . Text.null) (map (Text.dropWhile (== '"') . Text.dropWhileEnd (== '"') . Text.strip) (Text.splitOn "," inner))
+        Nothing -> []
+      Nothing -> []
+  , releasePushEnv = lookup "push-environment" kvs
+  , releaseSignInWithApple = lookup "sign-in-with-apple" kvs == Just "true"
+  }

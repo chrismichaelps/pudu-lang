@@ -104,6 +104,8 @@ data Manifest = Manifest
   -- ^ The keys of the `[install]` table, such as `registry` and `min-release-age`.
   , manifestApp :: !AppConfig
   -- ^ Mobile application metadata declared under `[app]`.
+  , manifestAppEntries :: ![(Text, Text)]
+  -- ^ Raw key/value pairs under `[app]` for mobile packaging and release metadata.
   }
   deriving stock (Eq, Show)
 
@@ -134,7 +136,7 @@ data ManifestSnapshot = ManifestSnapshot
   ![FilePath]
 
 emptyManifest :: Manifest
-emptyManifest = Manifest Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing [] [] defaultAppConfig
+emptyManifest = Manifest Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing [] [] defaultAppConfig []
 
 {-| Read `pudu.toml` from a project root, answering an empty manifest when
     there is none.
@@ -364,7 +366,11 @@ parseManifest contents = go (zip [1 ..] (Text.lines contents)) "" emptyManifest
                                   : manifestDependencies manifest
                             }
                 | section == "install" -> go rest section manifest{manifestInstall = manifestInstall manifest <> [(unquote rawKey, unquote value)]}
-                | section == "app" -> go rest section manifest{manifestApp = appField (unquote rawKey) value (manifestApp manifest)}
+                | section == "app" ->
+                    go rest section manifest
+                      { manifestApp = appField (unquote rawKey) value (manifestApp manifest)
+                      , manifestAppEntries = manifestAppEntries manifest <> [(unquote rawKey, unquote value)]
+                      }
                 | otherwise -> go rest section manifest
   appField key value cfg = case key of
     "display-name" -> cfg{appConfigDisplayName = Just (unquote value)}
