@@ -56,6 +56,8 @@ bundleIdentifier :: Text -> Text
   4. `Info.plist` is written from `infoPlist appName appIdentifier`.
   4. `Info.plist` is written from `infoPlistWithConfig appName appIdentifier appConfig` (falling back to defaults when `[app]` is absent), and Apple's `PrivacyInfo.xcprivacy` is written into the bundle with required API reason declarations.
   5. The bundle is signed ad hoc with `codesign --force --sign -`.
+  5. The bundle is signed ad hoc with `codesign --force --sign -`.
+  5. The bundle is signed with `codesign` (using `PUDU_IOS_SIGN_IDENTITY`, defaulting to ad-hoc `-`, with `--entitlements` when entitlements are declared and `embedded.mobileprovision` when `PUDU_IOS_PROVISIONING_PROFILE` is set). When `releaseIcon` is provided, `AppIcon60x60@2x.png` / `@3x.png` and `CFBundleIcons` are bundled.
 - `infoPlist` writes the bundle identifier, the executable name, the application name,
   package type `APPL`, version `1` and short version `1.0`, minimum system from [[Backend Ledger]] (`15.0` today), the
   `iPhoneSimulator` platform, the iPhone and iPad device families, and an empty launch

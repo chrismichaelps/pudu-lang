@@ -283,6 +283,7 @@ library
     Pudu.Backend.Toolchain.Probe
     Pudu.Backend.Toolchain.Android
     Pudu.Backend.Toolchain.App
+    Pudu.Backend.Toolchain.Release
     Pudu.Backend.Toolchain.Assets
     Pudu.Backend.Toolchain.Process
     Pudu.Backend.Toolchain.Split

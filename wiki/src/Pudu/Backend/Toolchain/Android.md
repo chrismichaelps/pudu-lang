@@ -85,6 +85,24 @@ Links: [[Native Android Activity]] · [[Backend Toolchain App]] · [[Backend Too
      [[Backend Toolchain Cache]] (eliminating per-build keygen latency and enabling
      in-place `adb install -r` upgrades).
   7. `apksigner sign` writes the signed package.
+  1. The clang shared library `libpudu_app.so` is linked from the host source, the
+     static library and `-llog -landroid`.
+  2. `javac` compiles the bridge classes against `android.jar` for Java 11.
+  3. `d8` dexes the classes at minimum API 24.
+  4. `aapt2 link` builds the base package from the manifest against `android.jar`.
+  5. `jar` adds `classes.dex` and stores the `lib` directory uncompressed.
+  6. `zipalign -P 16 -f 4` aligns the package.
+  7. `keytool` makes a fresh RSA 2048 key for the build in a new keystore.
+  8. `apksigner sign` writes the signed package.
+  1. The clang shared library `libpudu_app.so` is linked from the host source, the
+     static library and `-llog -landroid`.
+  2. `javac` compiles the bridge classes against `android.jar` for Java 11.
+  3. `d8` dexes the classes at minimum API 24.
+  4. `aapt2 link` builds the base package from the manifest against `android.jar`.
+  5. `jar` adds `classes.dex` and stores the `lib` directory uncompressed.
+  6. `zipalign -P 16 -f 4` aligns the package.
+  7. `keytool` makes a fresh RSA 2048 key in a new keystore unless `PUDU_ANDROID_KEYSTORE` / `PUDU_ANDROID_KEY_ALIAS` / `PUDU_ANDROID_KEY_PASS` supply a release keystore. When `releaseIcon` is provided, `res/mipmap-xxxhdpi/ic_launcher.png` is compiled with `aapt2 compile` and referenced via `android:icon="@mipmap/ic_launcher"`.
+  8. `apksigner sign` writes the signed package.
 - The package is published by renaming the signed file onto the output. Every
   staging directory is removed on every path.
 - The manifest label is escaped for XML. The package segment is derived from the
