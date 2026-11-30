@@ -69,6 +69,10 @@ Exports:
 - STATUS (50): style code (0 automatic, 1 light text, 2 dark text), then the hidden flag (0 or 1). Writer `status(out, code, hidden)`.
 - FRAME (120): active flag (0 or 1) and preferred refresh rate in Hz (0 for platform maximum / ProMotion 120 Hz, up to 240). Writer `frame(out, active, preferredHz)`.
 - The instruction bound is now 121 (reserving 51–119 for other mobile capabilities).
+- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- TRANSFORM (121): node, then five signed milli-unit words (`translateX`, `translateY`, `scaleX`, `scaleY`, `rotationDeg`). Writer `transform(out, node, txMilli, tyMilli, sxMilli, syMilli, rotDegMilli)`.
+- OPACITY (122): node, then opacity in permille (`0..1000`). Writer `opacity(out, node, permille)`.
+- The instruction bound is now 123 (reserving 51–120 for other mobile capabilities).
 
 ## Invariants
 

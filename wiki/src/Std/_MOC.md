@@ -274,3 +274,4 @@ STARTTLS use [[Std Tls]]. [[Std Compress Gzip]] delegates to [[Eval Compress]] a
 - [[Std Mobile Memo]] — keyed constructor of memoized subtrees for the view stream, with a `@static_function` render type.
 - [[Std Mobile Control]] — value controls (slider through color well) as built and changed instruction words, with normalization (#934).
 - [[Std Mobile Secure]] — hardware-backed encrypted Keychain/KeyStore, battery/thermal telemetry, and privacy-preserving media picker (#1077).
+- [[Std Mobile Spring]] — pure damped harmonic spring physics solver for 120 Hz GPU-composited animations (#1051).

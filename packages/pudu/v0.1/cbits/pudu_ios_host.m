@@ -321,6 +321,28 @@ static void pudu_do_frame(pudu_reader *reader) {
   pudu_frame_set(active != 0, preferredHz);
 }
 
+/* TRANSFORM: GPU-composited layer matrix (milli-points, milli-scale, milli-degrees). */
+static void pudu_do_transform(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  CGFloat tx = (CGFloat)(int32_t)pudu_word(reader) / 1000.0;
+  CGFloat ty = (CGFloat)(int32_t)pudu_word(reader) / 1000.0;
+  CGFloat sx = (CGFloat)(int32_t)pudu_word(reader) / 1000.0;
+  CGFloat sy = (CGFloat)(int32_t)pudu_word(reader) / 1000.0;
+  CGFloat rotRad = ((CGFloat)(int32_t)pudu_word(reader) / 1000.0) * (M_PI / 180.0);
+  CGAffineTransform m = CGAffineTransformMakeTranslation(tx, ty);
+  if (rotRad != 0.0) m = CGAffineTransformRotate(m, rotRad);
+  if (sx != 1.0 || sy != 1.0) m = CGAffineTransformScale(m, sx, sy);
+  ((UIView *)pudu_nodes[node]).transform = m;
+}
+
+/* OPACITY: GPU-composited layer alpha in permille (0..1000). */
+static void pudu_do_opacity(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t permille = pudu_word(reader);
+  if (permille > 1000) pudu_stream_defect("set opacity above 1000 permille:", permille);
+  ((UIView *)pudu_nodes[node]).alpha = (CGFloat)permille / 1000.0;
+}
+
 /* NAVIGATE: read and checked whole, then shown over the screen in place of a ROOT. */
 static void pudu_do_navigate(pudu_reader *reader) {
   NSDictionary *desired = pudu_navigation_read(reader);
@@ -346,6 +368,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_OPEN] = pudu_do_open, [PUDU_UI_SHARE] = pudu_do_share, [PUDU_UI_COPY] = pudu_do_copy, [PUDU_UI_PASTE] = pudu_do_paste,
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_FRAME] = pudu_do_frame,
   [PUDU_UI_KEYCHAIN] = pudu_do_keychain, [PUDU_UI_POWER_QUERY] = pudu_do_power_query, [PUDU_UI_MEDIA_PICK] = pudu_do_media_pick,
+  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_TRANSFORM] = pudu_do_transform, [PUDU_UI_OPACITY] = pudu_do_opacity,
 };
 
 /* Applies one commit: every instruction in order inside one CATransaction. */

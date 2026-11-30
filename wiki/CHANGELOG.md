@@ -33,6 +33,18 @@ tags: [changelog]
   `PushLocalFrame`, and added `CLOCK_MONOTONIC` `PUDU_PERF` telemetry.
   [[iOS Host Adapter]] · [[pudu_ios_nodes.h]] · [[iOS Host Events]] refs #1045
 
+## 2026-11-29 — GPU-composited OPACITY and TRANSFORM instructions + Std.Mobile.Spring physics
+
+- Added zero-layout GPU layer mutation instructions `TRANSFORM` (121: signed
+  milli-unit `translateX`, `translateY`, `scaleX`, `scaleY`, `rotationDeg`) and
+  `OPACITY` (122: `0..1000` permille) on iOS (`UIView.transform` /
+  `UIView.alpha`) and Android (`PuduBridge.transform` / `View.setAlpha`).
+- Added pure Pudu `Std.Mobile.Spring` damped harmonic spring physics solver
+  (120 Hz sub-stepped semi-implicit Euler, interruptible `retarget`, `snappy`/
+  `bouncy`/`gentle`/`stiff` presets, and `milli`/`permille` fixed-point helpers)
+  plus `Std.Mobile.Stream.transform` and `Std.Mobile.Stream.opacity`.
+  [[Std Mobile Spring]] · [[Std Mobile Stream]] · [[iOS Host Adapter]] refs #1051
+
 ## 2026-11-29 — 3-shard parallel iOS Simulator CI with overlapped cold boots and -O1 compiler
 
 - Sharded `.github/workflows/ios-simulator.yml` across 3 parallel runners

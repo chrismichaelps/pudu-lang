@@ -113,6 +113,8 @@ const KEYCHAIN: UInt32 = 145u32
 const POWER_QUERY: UInt32 = 146u32
 const MEDIA_PICK: UInt32 = 147u32
 const FRAME: UInt32 = 120u32
+const TRANSFORM: UInt32 = 121u32
+const OPACITY: UInt32 = 122u32
 
 /// Creates node `node` as a control of `kind`.
 export fn create(out: Array[UInt8], node: UInt32, kind: UInt32) -> Array[UInt8] { words(out, [CREATE, node, kind]) }
@@ -252,6 +254,37 @@ export fn status(out: Array[UInt8], code: UInt32, hidden: Bool) -> Array[UInt8] 
 /// Choreographer on Android). Pass `preferredHz = 0u32` for platform maximum.
 export fn frame(out: Array[UInt8], active: Bool, preferredHz: UInt32) -> Array[UInt8] {
   words(out, [FRAME, if active { 1u32 } else { 0u32 }, preferredHz])
+}
+
+/// Applies a GPU-composited layer transform to `node` without triggering
+/// layout: translation in milli-points, scale in milli-units (1000 = 1.0),
+/// and clockwise rotation in milli-degrees.
+export fn transform(
+  out: Array[UInt8],
+  node: UInt32,
+  txMilli: Int32,
+  tyMilli: Int32,
+  sxMilli: Int32,
+  syMilli: Int32,
+  rotDegMilli: Int32
+) -> Array[UInt8] {
+  words(
+    out,
+    [
+      TRANSFORM,
+      node,
+      signedWord(txMilli),
+      signedWord(tyMilli),
+      signedWord(sxMilli),
+      signedWord(syMilli),
+      signedWord(rotDegMilli)
+    ]
+  )
+}
+
+/// Sets `node`'s GPU-composited layer opacity in permille (`0u32`..`1000u32`).
+export fn opacity(out: Array[UInt8], node: UInt32, permille: UInt32) -> Array[UInt8] {
+  words(out, [OPACITY, node, permille])
 }
 
 /// Plays a haptic.

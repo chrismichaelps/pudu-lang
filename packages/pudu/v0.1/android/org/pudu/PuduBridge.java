@@ -121,6 +121,19 @@ public final class PuduBridge {
 
   static void tag(View view, int tag) { view.setTag(tag); }
 
+  /** GPU RenderNode transform without triggering measure/layout. */
+  static void transform(View view, float txDp, float tyDp, float sx, float sy, float rotDeg) {
+    float density = view.getResources().getDisplayMetrics().density;
+    view.setTranslationX(txDp * density);
+    view.setTranslationY(tyDp * density);
+    view.setScaleX(sx);
+    view.setScaleY(sy);
+    view.setRotation(rotDeg);
+  }
+
+  /** GPU RenderNode alpha without triggering measure/layout. */
+  static void opacity(View view, float alpha) { view.setAlpha(alpha); }
+
   static int tagOf(View view) {
     Object tag = view.getTag();
     return tag instanceof Integer ? (Integer) tag : 0;

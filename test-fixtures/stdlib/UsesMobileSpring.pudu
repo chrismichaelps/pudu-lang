@@ -1,0 +1,54 @@
+module UsesMobileSpring
+
+import Std.Mobile.Spring as Spring
+import Std.Mobile.Stream as Stream
+
+fn main() -> Int {
+  let cfg = Spring.snappy()
+  var s = Spring.retarget(&Spring.at(0.0), 100.0)
+  var frames = 0
+  while !Spring.settled(&s, &cfg) && frames < 240 {
+    s = Spring.step(&s, &cfg, 1.0 / 120.0)
+    frames = frames + 1
+  }
+  if !Spring.settled(&s, &cfg) {
+    return 1
+  }
+  if Spring.milli(s.value) != 100000i32 {
+    return 2
+  }
+  // Mid-flight interruptible retarget preserves live velocity.
+  let b = Spring.bouncy()
+  let moving = Spring.step(&Spring.retarget(&Spring.at(0.0), 100.0), &b, 1.0 / 60.0)
+  if moving.velocity <= 0.0 {
+    return 3
+  }
+  let redirected = Spring.retarget(&moving, 20.0)
+  if redirected.velocity != moving.velocity {
+    return 4
+  }
+  if Spring.milli(-12.5) != -12500i32 {
+    return 5
+  }
+  if Spring.permille(0.5) != 500u32 || Spring.permille(1.5) != 1000u32 || Spring.permille(-0.2) != 0u32 {
+    return 6
+  }
+  let bytes = Stream.opacity(
+    Stream.transform(
+      [],
+      0u32,
+      Spring.milli(10.0),
+      Spring.milli(-5.0),
+      Spring.milli(1.25),
+      Spring.milli(1.25),
+      Spring.milli(45.0)
+    ),
+    0u32,
+    Spring.permille(0.75)
+  )
+  if bytes.length() != 40 {
+    return 7
+  }
+  print("SPRING_OK frames=" + display(frames) + " bytes=" + display(bytes.length()))
+  0
+}
