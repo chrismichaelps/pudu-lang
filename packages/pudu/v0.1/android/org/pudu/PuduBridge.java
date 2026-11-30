@@ -150,6 +150,31 @@ public final class PuduBridge {
     view.setElevation(elevationDp * density);
   }
 
+  /** Native sizing, LinearLayout gap spacing/gravity, and visibility. */
+  static void layout(View view, float widthDp, float heightDp, float spacingDp, int align, int dist, boolean hidden) {
+    float density = view.getResources().getDisplayMetrics().density;
+    view.setVisibility(hidden ? View.GONE : View.VISIBLE);
+    ViewGroup.LayoutParams params = view.getLayoutParams();
+    if (params == null) {
+      params = new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+    if (widthDp > 0.0f) params.width = Math.round(widthDp * density);
+    if (heightDp > 0.0f) params.height = Math.round(heightDp * density);
+    view.setLayoutParams(params);
+    if (view instanceof LinearLayout) {
+      LinearLayout stack = (LinearLayout) view;
+      int gap = Math.round(spacingDp * density);
+      GradientDrawable divider = new GradientDrawable();
+      divider.setSize(gap, gap);
+      divider.setColor(0);
+      stack.setDividerDrawable(divider);
+      stack.setShowDividers(gap > 0 ? LinearLayout.SHOW_DIVIDER_MIDDLE : LinearLayout.SHOW_DIVIDER_NONE);
+      if (align == 1) stack.setGravity(Gravity.START | Gravity.TOP);
+      else if (align == 2) stack.setGravity(Gravity.CENTER);
+      else if (align == 3) stack.setGravity(Gravity.END | Gravity.BOTTOM);
+    }
+  }
+
   static int tagOf(View view) {
     Object tag = view.getTag();
     return tag instanceof Integer ? (Integer) tag : 0;

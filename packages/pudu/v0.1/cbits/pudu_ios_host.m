@@ -377,6 +377,55 @@ static void pudu_do_box(pudu_reader *reader) {
   }
 }
 
+static const char pudu_width_constraint_key = 0;
+static const char pudu_height_constraint_key = 0;
+
+static void pudu_apply_dim(UIView *view, NSLayoutDimension *anchor, const void *key, CGFloat pts) {
+  NSLayoutConstraint *existing = objc_getAssociatedObject(view, key);
+  if (pts <= 0.0) {
+    existing.active = NO;
+    objc_setAssociatedObject(view, key, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return;
+  }
+  if (existing != nil) {
+    existing.constant = pts;
+    existing.active = YES;
+  } else {
+    NSLayoutConstraint *made = [anchor constraintEqualToConstant:pts];
+    made.active = YES;
+    objc_setAssociatedObject(view, key, made, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  }
+}
+
+/* LAYOUT: deterministic sizing, stack spacing/alignment/distribution, and visibility. */
+static void pudu_do_layout(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  CGFloat width = (CGFloat)pudu_word(reader) / 1000.0;
+  CGFloat height = (CGFloat)pudu_word(reader) / 1000.0;
+  CGFloat spacing = (CGFloat)pudu_word(reader) / 1000.0;
+  uint32_t align = pudu_word(reader);
+  uint32_t dist = pudu_word(reader);
+  uint32_t hidden = pudu_word(reader);
+  if (align > 4) pudu_stream_defect("used unknown layout alignment code", align);
+  if (dist > 2) pudu_stream_defect("used unknown layout distribution code", dist);
+  if (hidden > 1) pudu_stream_defect("set layout hidden flag to", hidden);
+  UIView *view = pudu_nodes[node];
+  view.hidden = hidden != 0;
+  pudu_apply_dim(view, view.widthAnchor, &pudu_width_constraint_key, width);
+  pudu_apply_dim(view, view.heightAnchor, &pudu_height_constraint_key, height);
+  if (pudu_node_kind(node)->children != NULL) {
+    UIStackView *stack = pudu_node_kind(node)->children(view);
+    stack.spacing = spacing;
+    if (align == 1) stack.alignment = UIStackViewAlignmentLeading;
+    else if (align == 2) stack.alignment = UIStackViewAlignmentCenter;
+    else if (align == 3) stack.alignment = UIStackViewAlignmentTrailing;
+    else if (align == 4) stack.alignment = UIStackViewAlignmentFill;
+    if (dist == 0) stack.distribution = UIStackViewDistributionFill;
+    else if (dist == 1) stack.distribution = UIStackViewDistributionFillEqually;
+    else if (dist == 2) stack.distribution = UIStackViewDistributionEqualSpacing;
+  }
+}
+
 /* NAVIGATE: read and checked whole, then shown over the screen in place of a ROOT. */
 static void pudu_do_navigate(pudu_reader *reader) {
   NSDictionary *desired = pudu_navigation_read(reader);
@@ -404,6 +453,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_KEYCHAIN] = pudu_do_keychain, [PUDU_UI_POWER_QUERY] = pudu_do_power_query, [PUDU_UI_MEDIA_PICK] = pudu_do_media_pick,
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_TRANSFORM] = pudu_do_transform, [PUDU_UI_OPACITY] = pudu_do_opacity,
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_BOX] = pudu_do_box,
+  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_LAYOUT] = pudu_do_layout,
 };
 
 /* Applies one commit: every instruction in order inside one CATransaction. */

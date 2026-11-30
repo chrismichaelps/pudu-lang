@@ -76,6 +76,9 @@ Exports:
 - The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
 - BOX (123): node, packed background RGBA (`0` leaves background clear), corner radius in milli-points, border width in milli-points, packed border RGBA, horizontal padding in milli-points, vertical padding in milli-points, and elevation in milli-points. Writer `box(out, node, bgRgba, cornerRadiusMilli, borderWidthMilli, borderRgba, padHMilli, padVMilli, elevationMilli)`.
 - The instruction bound is now 124 (reserving 51–122 for other mobile capabilities).
+- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- LAYOUT (124): node, width in milli-points (`0` = auto), height in milli-points (`0` = auto), stack spacing in milli-points, alignment code (`0` default, `1` leading, `2` center, `3` trailing, `4` fill), distribution code (`0` fill, `1` fillEqually, `2` equalSpacing), and hidden flag (`0` visible, `1` hidden/gone). Writer `layout(out, node, widthMilli, heightMilli, spacingMilli, alignCode, distributionCode, hidden)`.
+- The instruction bound is now 125 (reserving 51–123 for other mobile capabilities).
 
 ## Invariants
 

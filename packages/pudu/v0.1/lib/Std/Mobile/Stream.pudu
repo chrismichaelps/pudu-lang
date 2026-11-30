@@ -116,6 +116,7 @@ const FRAME: UInt32 = 120u32
 const TRANSFORM: UInt32 = 121u32
 const OPACITY: UInt32 = 122u32
 const BOX: UInt32 = 123u32
+const LAYOUT: UInt32 = 124u32
 
 /// Creates node `node` as a control of `kind`.
 export fn create(out: Array[UInt8], node: UInt32, kind: UInt32) -> Array[UInt8] { words(out, [CREATE, node, kind]) }
@@ -305,6 +306,35 @@ export fn box(
   words(
     out,
     [BOX, node, bgRgba, cornerRadiusMilli, borderWidthMilli, borderRgba, padHMilli, padVMilli, elevationMilli]
+  )
+}
+
+/// Applies deterministic native layout sizing (`0u32` = auto), stack spacing
+/// (milli-points), alignment (`0` default, `1` leading, `2` center, `3` trailing,
+/// `4` fill), distribution (`0` fill, `1` fillEqually, `2` equalSpacing), and
+/// visibility (`hidden`) to `node`.
+export fn layout(
+  out: Array[UInt8],
+  node: UInt32,
+  widthMilli: UInt32,
+  heightMilli: UInt32,
+  spacingMilli: UInt32,
+  alignCode: UInt32,
+  distributionCode: UInt32,
+  hidden: Bool
+) -> Array[UInt8] {
+  words(
+    out,
+    [
+      LAYOUT,
+      node,
+      widthMilli,
+      heightMilli,
+      spacingMilli,
+      alignCode,
+      distributionCode,
+      if hidden { 1u32 } else { 0u32 }
+    ]
   )
 }
 
