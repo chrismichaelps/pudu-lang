@@ -77,6 +77,12 @@ tags: [changelog]
 - Linked `-framework Network`, `-framework LocalAuthentication`, and `-framework UserNotifications` in `Pudu.Backend.Toolchain.App`.
   [[Std Mobile App]] · [[Std Mobile Platform]] · [[iOS Host Platform]] · [[Android Host Platform]] · [[UsesMobileNextGen]] refs #1067
 
+## 2026-11-29 — Declarative [app] manifest config for Info.plist, PrivacyInfo.xcprivacy, and AndroidManifest.xml
+
+- Added `AppConfig` and `[app]` section parsing to `Pudu.Compiler.Manifest` (`display-name`, `identifier`, `version`, `build`, `scheme`, `orientation`, `permissions`, and usage descriptions).
+- Wired `[app]` configuration from `pudu.toml` into `Pudu.Backend.Toolchain.App` (`infoPlistWithConfig`, `privacyManifest` generating `PrivacyInfo.xcprivacy`) and `Pudu.Backend.Toolchain.Android` (`packageManifestWithConfig`, `compileApkWithConfig`), plus `app/Main.hs`.
+  [[Compiler Manifest]] · [[Backend Toolchain App]] · [[Backend Toolchain Android]] refs #1069
+
 ## 2026-11-29 — 3-shard parallel iOS Simulator CI with overlapped cold boots and -O1 compiler
 
 - Sharded `.github/workflows/ios-simulator.yml` across 3 parallel runners
