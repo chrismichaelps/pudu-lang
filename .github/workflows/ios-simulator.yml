@@ -5,6 +5,9 @@ on:
       - 'packages/pudu/**'
       - 'cabal.project*'
       - 'test/ios-simulator.mjs'
+      - 'test/ios-app-builds.mjs'
+      - 'test/ios-foreign-apps.mjs'
+      - 'examples/mobile/**'
       - 'scripts/uikit-coverage.mjs'
       - 'test/uikit-coverage.test.mjs'
       - 'wiki/architecture/NATIVE-IOS-UI.md'
@@ -15,6 +18,9 @@ on:
       - 'packages/pudu/**'
       - 'cabal.project*'
       - 'test/ios-simulator.mjs'
+      - 'test/ios-app-builds.mjs'
+      - 'test/ios-foreign-apps.mjs'
+      - 'examples/mobile/**'
       - 'scripts/uikit-coverage.mjs'
       - 'test/uikit-coverage.test.mjs'
       - 'wiki/architecture/NATIVE-IOS-UI.md'
@@ -42,6 +48,10 @@ jobs:
     # hung compiler, not a correct translation.
     env:
       PUDU_CC_TIMEOUT: 600
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

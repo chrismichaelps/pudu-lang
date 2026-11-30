@@ -20,7 +20,9 @@ Exports:
 - `type Stats = { compared: Int, rendered: Int, reused: Int }`: counters of one reconcile. `compared` counts every node reconciled, including the nodes inside a memo whose key changed, `rendered` counts memo renders, and `reused` counts memos whose key was unchanged.
 - `measured(mounted: &Mounted, next: &View) -> (Mounted, Bytes, Stats)`: the same result as `update`, with the counters of that reconcile. `update` is `measured` with the stats dropped.
 - `type Window = { tag: UInt32, total: UInt32, first: UInt32, columns: UInt32, rows: Array[(Str, View)] }`: `rows` are the keyed views of items `first`, `first + 1`, and so on, the window the program currently supplies.
-- `type Event = Tapped(UInt32) | Changed(UInt32, Str) | Toggled(UInt32, Bool) | Stopped | Reached(UInt32, UInt32) | Gestured(UInt32, Gesture.Gesture) | Chose(UInt32, UInt32) | Resized(Scene.Size) | Lifecycle(Scene.Phase) | Picked(UInt32, UInt32) | Popped(UInt32, UInt32) | Dismissed(UInt32) | Refreshed(UInt32) | SafeArea(Scene.Insets) | Fetched(UInt32, Int, Str, Int) | Woke | MemoryLow | Valued(UInt32, Int32) | Colored(UInt32, UInt32) | Dated(UInt32, Int64) | Imaged(UInt32, Bool) | Opened(UInt32, Bool) | Shared(UInt32, Bool) | Pasted(UInt32, Str) | Selected(UInt32) | Permissioned(Permission.Kind, Permission.State) | Linked(Str) | Stored(UInt32, Option[Str]) | Stopped`: a summary of the events. Each carries a tag, a request generation, or a value, and some carry a status, text or a value of a control. The payload of each variant is described in [[Std Mobile Events]], which decodes the host's reports into these variants. `Control` wraps one value control of [[Std Mobile Control]], imported under the alias `Controls`; programs write `View.Control(Control.Slider(...))` with their own alias for that module.
+- `type Event = Tapped(UInt32) | Changed(UInt32, Str) | Toggled(UInt32, Bool) | Stopped | Reached(UInt32, UInt32) | Gestured(UInt32, Gesture.Gesture) | Chose(UInt32, UInt32) | Resized(Scene.Size) | Lifecycle(Scene.Phase) | Picked(UInt32, UInt32) | Popped(UInt32, UInt32) | Dismissed(UInt32) | Refreshed(UInt32) | SafeArea(Scene.Insets) | Fetched(UInt32, Int, Str, Int) | Woke | MemoryLow | Valued(UInt32, Int32) | Colored(UInt32, UInt32) | Dated(UInt32, Int64) | Imaged(UInt32, Bool) | Opened(UInt32, Bool) | Shared(UInt32, Bool) | Pasted(UInt32, Str) | Selected(UInt32) | Permissioned(Permission.Kind, Permission.State) | Linked(Str) | Stored(UInt32, Option[Str]) | Stopped | Described(UInt32, Device.Facts) | Networked(Device.Link) | Located(UInt32, Option[Location.Position])`: input, a change of scene or navigation, or the answer to a request. Each carries a tag, a request generation, or a value, and some carry a status, text or a value of a control. The payload of each variant is described in [[Std Mobile Events]], which decodes the host's reports into these variants. `Control` wraps one value control of [[Std Mobile Control]], imported under the alias `Controls`; programs write `View.Control(Control.Slider(...))` with their own alias for that module.
+
+The module imports [[Std Mobile Device]] for the `Facts` and `Link` types that `Described` and `Networked` carry, and [[Std Mobile Location]] for the `Position` that `Located` carries.
 - `type Shown = { id: UInt32, view: View, children: Array[Shown] }`: one node of the mounted tree, with the view it displays.
 - `type Mounted = { root: Shown, next: UInt32, free: Array[UInt32] }`: the screen. `next` is the next fresh id; `free` holds recycled ids.
 - `mount(view: &View) -> (Mounted, Bytes)`: builds the view with fresh ids and shows its root.
@@ -28,7 +30,7 @@ Exports:
 - `body(out: Array[UInt8], next: UInt32, free: Array[UInt32], view: &View) -> (Mounted, Array[UInt8])`: builds `view` with ids handed out from `next` and `free`, appends the words that build it to `out`, and answers the mounted tree with the extended stream. Nothing is shown as the screen's root; a navigation page shows the body instead.
 - `rebody(out: Array[UInt8], mounted: &Mounted, next: &View) -> (Mounted, Array[UInt8])`: appends the words that turn `mounted` into `next` to `out`. A root that changed kind or tag is built anew and the old subtree removed; no ROOT is written, so the caller reads the new root id from the result.
 - `unmount(out: Array[UInt8], mounted: &Mounted) -> (Array[UInt32], Array[UInt8])`: appends the REMOVE that detaches the whole tree, and answers the free ids with every id of the tree added, and the extended stream.
-- `windowStart(visible: UInt32, total: UInt32, size: UInt32) -> UInt32`: the `first` of a window of `size` items that places `visible` a quarter of the window from its start, clamped so the window never runs past `total`. Examples: (0, 100, 20) is 0; (50, 100, 20) is 45; (95, 100, 20) is 80; (3, 10, 20) is 0. A window should hold at least twice the items one screen shows; a smaller window moves at its edges more often.
+- `windowStart` moved to [[Std Mobile Paging]] (#989); this module no longer exports it.
 
 ## Images (#973)
 
@@ -110,6 +112,22 @@ Depends on [[Std Mobile Stream]] for the instruction words, on [[Std Mobile Even
 - **Q:** Who owns the refreshing state? **A:** The program; a pull only reports, and the indicator follows the program's value.
 - **Q:** Why is equal-key reuse decided on the key text, not on the rendered trees? **A:** The key is the whole input of a top-level render, so an equal key means an equal subtree; comparing rendered trees is the cost that [[Native Render Skipping]] removes. _Rejected:_ rendering the new key and comparing it with the old tree on every reconcile.
 
-## Referenced by
+## Services (#989)
 
+The `Event` type gains seven constructors: `Notified(UInt32)`, `Authenticated(UInt32, Bool)`, `Browsed(UInt32)`, `Spoke(UInt32, Bool)`, `Powered(UInt32, Device.Power)`, `Sensed(Device.Motion)` and `ImagePicked(UInt32, Option[Str])`. Their decoders are in [[Std Mobile Events]]. The window helper `windowStart` is in [[Std Mobile Paging]]: the reconciler does not use it, and moving it keeps this module under the 500-line limit.
+
+## Web, video and audio (#990)
+
+The `Event` type gains three constructors: `Loaded(UInt32, Bool)`, `Ended(UInt32)` and `Backed`. Their decoders are in [[Std Mobile Events]].
+
+## Pickers and system touches (#991)
+
+- `ContactPicked(UInt32, Option[Pick.Contact])` and `Filed(UInt32, Option[Str])` decode CONTACT_PICKED and FILED. See [[Std Mobile Pick]].
+
+## System sheets (#994)
+
+- `Completed(UInt32, Bool)` decodes COMPLETED 47 for the calendar, mail and message sheets, and answers every system sheet whose outcome is finished or not. See [[Std Mobile Compose]]. The View type doc comment is condensed; the type is at its line limit.
+
+## Referenced by
+ · [[Viewer Example]]
 [[src/Std/_MOC]] · [[Std Mobile Host]] · [[Std Mobile Events]] · [[Std Mobile Navigation]] · [[Std Mobile Stream]] · [[Std Mobile Theme]] · [[Native First Light Delivery]] · [[Native Controls Delivery]] · [[Native Keyed Lists Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Refresh Delivery]] · [[Std Mobile Memo]] · [[Native Render Skipping]] · [[Uses Mobile Memo]] · [[Std Mobile Control]]

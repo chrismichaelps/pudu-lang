@@ -31,6 +31,12 @@ testDataEvaluation = do
   mobilePermission <- runEntry "test-fixtures/stdlib/UsesMobilePermission.pudu"
   mobileTabs <- runEntry "test-fixtures/stdlib/UsesMobileTabs.pudu"
   mobileStorage <- runEntry "test-fixtures/stdlib/UsesMobileStorage.pudu"
+  mobileDevice <- runEntry "test-fixtures/stdlib/UsesMobileDevice.pudu"
+  mobileLocation <- runEntry "test-fixtures/stdlib/UsesMobileLocation.pudu"
+  mobileServices <- runEntry "test-fixtures/stdlib/UsesMobileServices.pudu"
+  mobileWeb <- runEntry "test-fixtures/stdlib/UsesMobileWeb.pudu"
+  mobilePick <- runEntry "test-fixtures/stdlib/UsesMobilePick.pudu"
+  mobileCompose <- runEntry "test-fixtures/stdlib/UsesMobileCompose.pudu"
   numParse <- runEntry "test-fixtures/stdlib/UsesNumParse.pudu"
   mobileResources <- runEntry "test-fixtures/stdlib/UsesMobileResource.pudu"
   memoLambda <- codes "test-fixtures/stdlib/MemoRenderLambda.pudu"
@@ -216,6 +222,18 @@ testDataEvaluation = do
         (mobileTabs === Just "10")
     , counterexample "native storage writes its words and reads present and absent values"
         (mobileStorage === Just "6")
+    , counterexample "native device requests write their words and read facts and links"
+        (mobileDevice === Just "10")
+    , counterexample "native location writes its words and reads present and absent positions"
+        (mobileLocation === Just "9")
+    , counterexample "native services write their words and read every answer"
+        (mobileServices === Just "18")
+    , counterexample "native pages, video and sounds write their words and read their answers"
+        (mobileWeb === Just "10")
+    , counterexample "native pickers write their words and read contacts and files"
+        (mobilePick === Just "8")
+    , counterexample "native system sheets write their words and read whether they completed"
+        (mobileCompose === Just "7")
     , counterexample "integers parse exactly across the Int range in every radix"
         (numParse === Just "11")
     , counterexample "native secure storage, power telemetry, and media picker write their words and read their answers"

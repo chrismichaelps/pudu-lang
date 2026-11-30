@@ -565,6 +565,39 @@ public final class PuduBridge {
   static void storeRead(int tag, int place, String key) { PuduStore.read(tag, place, key); }
   static void storeWrite(int place, String key, String value) { PuduStore.write(place, key, value); }
   static void storeRemove(int place, String key) { PuduStore.remove(place, key); }
+  static void device(int tag) { PuduDevice.describe(tag); }
+  static void network(boolean watching) { PuduDevice.network(watching); }
+  static void awake(boolean on) { PuduDevice.awake(on); }
+  static void locate(int tag, int accuracy) { PuduLocation.locate(tag, accuracy); }
+  static void track(boolean on, int accuracy, int distance) { PuduLocation.track(on, accuracy, distance); }
+  static void notify(int id, long delay, String title, String body) { PuduNotify.schedule(id, delay, title, body); }
+  static void unnotify(int id) { PuduNotify.cancel(id); }
+  static void authenticate(int tag, String reason) { PuduAuth.authenticate(tag, reason); }
+  static void browse(int tag, String url) { PuduMedia.browse(tag, url); }
+  static void speak(int tag, int rate, String language, String text) { PuduMedia.speak(tag, rate, language, text); }
+  static void hush() { PuduMedia.hush(); }
+  static void battery(int tag) { PuduDevice.battery(tag); }
+  static void brightness(int percent) { PuduDevice.brightness(percent); }
+  static void orientation(int code) { PuduDevice.orientation(code); }
+  static void sense(boolean on, int interval) { PuduDevice.sense(on, interval); }
+  static void pickImage(int tag) { PuduMedia.pickImage(tag); }
+  static android.webkit.WebView web() { return PuduWeb.makeWeb(); }
+  static android.widget.VideoView video() { return PuduWeb.makeVideo(); }
+  static void load(android.webkit.WebView view, String url) { PuduWeb.load(view, url); }
+  static void media(android.widget.VideoView view, boolean playing, boolean looping, String source) { PuduWeb.media(view, playing, looping, source); }
+  static void audio(int tag, boolean playing, boolean looping, String source) { PuduWeb.audio(tag, playing, looping, source); }
+  static void keyboard() { PuduWeb.keyboard(); }
+  static void back(boolean on) { PuduWeb.back(on); }
+  static void pickContact(int tag) { PuduPick.contact(tag); }
+  static void pickDocument(int tag, String types) { PuduPick.document(tag, types); }
+  static void takePhoto(int tag) { PuduPick.photo(tag); }
+  static void record(int tag, boolean on) { PuduPick.record(tag, on); }
+  static void secure(boolean on) { PuduPick.secure(on); }
+  static void toast(String text) { PuduPick.toast(text); }
+  static void shareFile(int tag, String path) { PuduCompose.shareFile(tag, path); }
+  static void addEvent(int tag, long start, long end, String title, String location) { PuduCompose.addEvent(tag, start, end, title, location); }
+  static void composeMail(int tag, String to, String subject, String body) { PuduCompose.mail(tag, to, subject, body); }
+  static void composeMessage(int tag, String to, String body) { PuduCompose.message(tag, to, body); }
   static void tabs(int[] ids, String[] names, int[] counts, int[] routes, View[] bodies, boolean[] fills, String[] titles, int selected,
       boolean hasSheet, int sheet, View sheetBody, boolean sheetFills) {
     PuduTabs.show(ids, names, counts, routes, bodies, fills, titles, selected, hasSheet, sheet, sheetBody, sheetFills);

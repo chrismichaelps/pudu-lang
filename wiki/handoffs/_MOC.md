@@ -5,6 +5,7 @@ tags: [moc, handoff]
 
 # Handoff Map
 
+- [[983-device]] — device facts, network reachability and keep-awake (#983).
 - [[Drop Moves Unwind Delivery]] — user `drop`, moves and cleanup on every exit path (#1028).
 - [[Native Ownership Delivery]] — caller move and argument transfer for native ownership (#995).
 - [[Native Operator Parity Delivery]] — join carriers, unary refusals and nested comparison evidence (#956).
@@ -448,3 +449,8 @@ tags: [moc, handoff]
 - [[Native Tabs]] — native tab bars: TABS, SELECTED and the per-tab stacks (#977).
 - [[Native App Identity]] — application identity from the manifest and incoming links: LINKED (#978).
 - [[Native Storage]] — persistent and secure storage and public integer parsing (#980).
+- [[986-location]] — device location, one-shot and tracked fixes (#986).
+- [[989-services]] — notifications, authentication, browser, speech, image picking, battery, brightness, orientation and motion (#989).
+- [[990-web]] — web pages, video, audio, keyboard dismissal and the back gesture (#990).
+- [[991-pick]] — contact and document pickers, camera, audio recording, badge, secure screen and toasts (#991).
+- [[994-compose]] — share files, review prompt, calendar events, mail and messages (#994).

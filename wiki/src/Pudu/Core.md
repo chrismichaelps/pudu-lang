@@ -531,6 +531,8 @@ Distinguish a C symbol call from an Objective-C send without exposing the receiv
 
 The core IR types derive `Data`, so one generic traversal can find every expression in a module. [[Pudu Backend Permissions]] uses it to list the permission kinds a program constructs. Spans are opaque to the traversal, as the span type of the source model describes.
 
+=========
+
 ## Runtime kind labels (#956)
 
 Resolved Grill Log: share the static label for a represented value across

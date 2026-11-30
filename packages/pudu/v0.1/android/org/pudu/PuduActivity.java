@@ -54,6 +54,7 @@ public final class PuduActivity extends Activity {
     super.onNewIntent(intent);
     PuduPlatform.handleIntent(intent);
     linked(getIntent());
+    PuduNotify.opened(getIntent());
   }
 
   /** A package built with PUDU_ANDROID_TEST_BUILD: debuggable and carrying
@@ -121,7 +122,7 @@ public final class PuduActivity extends Activity {
   /** System back pops the navigation before it leaves the activity; on API 33
    *  and later the navigator registers its own callback instead. */
   @Override public void onBackPressed() {
-    if (!PuduTabs.back() && !PuduNavigator.back()) super.onBackPressed();
+    if (!PuduWeb.backPressed() && !PuduTabs.back() && !PuduNavigator.back()) super.onBackPressed();
   }
 
   /** The platform is short of memory: the program drops what nothing shows. */
@@ -144,6 +145,7 @@ public final class PuduActivity extends Activity {
     super.onNewIntent(intent);
     setIntent(intent);
     linked(intent);
+    PuduNotify.opened(intent);
   }
 
   private static void linked(Intent intent) {
@@ -167,7 +169,16 @@ public final class PuduActivity extends Activity {
     super.onResume();
     PuduPermission.foreground = true;
     PuduPermission.resumed();
+    PuduMedia.resumed();
     PuduBridge.event(LIFECYCLE, 0, null, ACTIVE, null);
+  }
+
+  /** A result from an activity a request started: confirming the device owner, or picking an image. */
+  @Override protected void onActivityResult(int code, int result, Intent data) {
+    super.onActivityResult(code, result, data);
+    PuduAuth.result(code, result == RESULT_OK);
+    PuduMedia.result(code, result == RESULT_OK, data);
+    PuduPick.result(code, result == RESULT_OK, data);
   }
 
   @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
