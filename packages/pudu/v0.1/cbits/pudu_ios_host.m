@@ -426,6 +426,18 @@ static void pudu_do_layout(pudu_reader *reader) {
   }
 }
 
+static void pudu_do_draw(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t count = pudu_word(reader);
+  if (pudu_kinds[node].unsignedIntValue != PUDU_UI_CANVAS) pudu_stream_defect("drew on a node that is not a canvas:", node);
+  if (reader->at + (uint64_t)count * 4 > reader->length) pudu_stream_defect("ended inside canvas draw list of words", count);
+  uint32_t *ops = count > 0 ? (uint32_t *)malloc((size_t)count * sizeof(uint32_t)) : NULL;
+  if (count > 0 && ops == NULL) abort();
+  for (uint32_t i = 0; i < count; i++) ops[i] = pudu_word(reader);
+  [(PuduCanvasView *)pudu_nodes[node] setOps:ops count:count];
+  free(ops);
+}
+
 /* NAVIGATE: read and checked whole, then shown over the screen in place of a ROOT. */
 static void pudu_do_navigate(pudu_reader *reader) {
   NSDictionary *desired = pudu_navigation_read(reader);
@@ -454,6 +466,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_TRANSFORM] = pudu_do_transform, [PUDU_UI_OPACITY] = pudu_do_opacity,
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_BOX] = pudu_do_box,
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_LAYOUT] = pudu_do_layout,
+  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_DRAW] = pudu_do_draw,
 };
 
 /* Applies one commit: every instruction in order inside one CATransaction. */

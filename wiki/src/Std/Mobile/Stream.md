@@ -79,6 +79,9 @@ Exports:
 - The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
 - LAYOUT (124): node, width in milli-points (`0` = auto), height in milli-points (`0` = auto), stack spacing in milli-points, alignment code (`0` default, `1` leading, `2` center, `3` trailing, `4` fill), distribution code (`0` fill, `1` fillEqually, `2` equalSpacing), and hidden flag (`0` visible, `1` hidden/gone). Writer `layout(out, node, widthMilli, heightMilli, spacingMilli, alignCode, distributionCode, hidden)`.
 - The instruction bound is now 125 (reserving 51–123 for other mobile capabilities).
+- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- CANVAS (kind 30) and DRAW (125): node, word count, then the flat `uint32_t` display list from [[Std Mobile Canvas]]. Writer `draw(out, node, ops)`.
+- The instruction bound is now 126 (reserving 51–124 for other mobile capabilities).
 
 ## Invariants
 

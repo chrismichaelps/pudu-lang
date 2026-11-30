@@ -275,3 +275,4 @@ STARTTLS use [[Std Tls]]. [[Std Compress Gzip]] delegates to [[Eval Compress]] a
 - [[Std Mobile Control]] — value controls (slider through color well) as built and changed instruction words, with normalization (#934).
 - [[Std Mobile Secure]] — hardware-backed encrypted Keychain/KeyStore, battery/thermal telemetry, and privacy-preserving media picker (#1077).
 - [[Std Mobile Spring]] — pure damped harmonic spring physics solver for 120 Hz GPU-composited animations (#1051).
+- [[Std Mobile Canvas]] — pure fixed-point 2D vector display-list builder for native GPU Canvas surfaces (#1057).

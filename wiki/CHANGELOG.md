@@ -91,6 +91,17 @@ tags: [changelog]
 - Added `Std.Mobile.Stream.layout` and `test-fixtures/stdlib/UsesMobileLayout.pudu`.
   [[Std Mobile Stream]] · [[iOS Host Adapter]] · [[UsesMobileLayout Fixture]] refs #1055
 
+## 2026-11-29 — Zero-overhead native 2D GPU Canvas (CANVAS kind 30 + DRAW 125)
+
+- Added native 2D vector drawing surface `CANVAS` (kind 30) and atomic
+  display-list instruction `DRAW` (125: `CLEAR`, `RECT`, `RRECT`, `CIRCLE`,
+  `LINE`, `ARC` in fixed-point milli-points and packed RGBA) backed by
+  CoreGraphics/Metal (`PuduCanvasView`) on iOS and Hardware `Canvas`/Skia on
+  Android with zero third-party dependencies.
+- Added `Std.Mobile.Canvas`, `Std.Mobile.Stream.CANVAS`, `Std.Mobile.Stream.draw`,
+  and `test-fixtures/stdlib/UsesMobileCanvas.pudu`.
+  [[Std Mobile Canvas]] · [[Std Mobile Stream]] · [[UsesMobileCanvas Fixture]] refs #1057
+
 ## 2026-11-28 — Cached iOS host object and parallel iOS simulator suite
 
 - `Pudu.Backend.Toolchain.App` now compiles the embedded Objective-C iOS host (`pudu_ios_host.m`) into a content-addressed cached object (`pudu_ios_host.o`) via `Pudu.Backend.Toolchain.Cache`, eliminating redundant UIKit/Foundation header recompilation on every `pudu build --app`.

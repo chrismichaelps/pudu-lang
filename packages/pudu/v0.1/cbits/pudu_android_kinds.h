@@ -24,12 +24,13 @@ enum { PUDU_UI_CREATE = 1, PUDU_UI_TEXT = 2, PUDU_UI_APPEND = 3, PUDU_UI_ROOT = 
        PUDU_UI_FRAME = 120,
        PUDU_UI_TRANSFORM = 121, PUDU_UI_OPACITY = 122,
        PUDU_UI_BOX = 123,
-       PUDU_UI_LAYOUT = 124, PUDU_UI_INSTRUCTIONS = 148 };
+       PUDU_UI_LAYOUT = 124,
+       PUDU_UI_DRAW = 125, PUDU_UI_INSTRUCTIONS = 148 };
 enum { PUDU_UI_LABEL = 1, PUDU_UI_BUTTON = 2, PUDU_UI_COLUMN = 3, PUDU_UI_ROW = 4, PUDU_UI_FIELD = 5, PUDU_UI_TOGGLE = 6,
        PUDU_UI_SCROLL = 7, PUDU_UI_LIST = 8, PUDU_UI_MATERIAL = 9, PUDU_UI_PROGRESS = 10, PUDU_UI_ACTIVITY = 11,
        PUDU_UI_SLIDER = 12, PUDU_UI_STEPPER = 13, PUDU_UI_SEGMENTS = 14, PUDU_UI_WHEEL = 15, PUDU_UI_DATE = 16,
        PUDU_UI_TEXT_AREA = 17, PUDU_UI_SEARCH = 18, PUDU_UI_SYMBOL = 19, PUDU_UI_PAGES = 20, PUDU_UI_WELL = 21,
-       PUDU_UI_IMAGE = 22, PUDU_UI_KINDS = 23 };
+       PUDU_UI_IMAGE = 22, PUDU_UI_CANVAS = 30, PUDU_UI_KINDS = 31 };
 
 typedef struct {
   jobject (*make)(JNIEnv *);
@@ -58,6 +59,7 @@ typedef struct {
 
 static jobject pudu_no_list(JNIEnv *env) { (void)env; return NULL; }
 static jobject pudu_make_image(JNIEnv *env) { return pudu_bridge_object(env, "image", "()Landroid/widget/ImageView;"); }
+static jobject pudu_make_canvas(JNIEnv *env) { return pudu_bridge_object(env, "canvas", "()Landroid/view/View;"); }
 static void pudu_text_area_drive(JNIEnv *env, jobject view) {
   jstring notes = (*env)->NewStringUTF(env, "Notes");
   pudu_field_fill(env, view, notes);
@@ -100,6 +102,7 @@ static const pudu_kind pudu_kind_table[PUDU_UI_KINDS] = {
   [PUDU_UI_PAGES] = { .make = pudu_make_pages, .number = pudu_pages_number, .drive = pudu_pages_drive },
   [PUDU_UI_WELL] = { .make = pudu_make_well, .number = pudu_well_number, .drive = pudu_well_drive },
   [PUDU_UI_IMAGE] = { .make = pudu_make_image },
+  [PUDU_UI_CANVAS] = { .make = pudu_make_canvas },
 };
 
 #endif

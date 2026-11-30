@@ -3,6 +3,9 @@ package org.pudu;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.UiModeManager;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -173,6 +176,69 @@ public final class PuduBridge {
       else if (align == 2) stack.setGravity(Gravity.CENTER);
       else if (align == 3) stack.setGravity(Gravity.END | Gravity.BOTTOM);
     }
+  }
+
+  static final class PuduCanvasView extends View {
+    private int[] ops;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF scratch = new RectF();
+    PuduCanvasView(Activity ctx) { super(ctx); paint.setStrokeCap(Paint.Cap.ROUND); }
+    void setOps(int[] next) { ops = next; invalidate(); }
+    private static int argb(int rgba) { return (rgba & 0xFF00FF00) | ((rgba & 0xFF) << 16) | ((rgba >>> 16) & 0xFF); }
+    @Override
+    protected void onDraw(Canvas canvas) {
+      if (ops == null) return;
+      float d = getResources().getDisplayMetrics().density / 1000.0f;
+      int i = 0;
+      while (i < ops.length) {
+        int op = ops[i++];
+        if (op == 1 && i + 1 <= ops.length) {
+          paint.setStyle(Paint.Style.FILL);
+          paint.setColor(argb(ops[i++]));
+          canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
+        } else if (op == 2 && i + 5 <= ops.length) {
+          paint.setStyle(Paint.Style.FILL);
+          paint.setColor(argb(ops[i]));
+          float x = ops[i + 1] * d, y = ops[i + 2] * d;
+          canvas.drawRect(x, y, x + ops[i + 3] * d, y + ops[i + 4] * d, paint);
+          i += 5;
+        } else if (op == 3 && i + 6 <= ops.length) {
+          paint.setStyle(Paint.Style.FILL);
+          paint.setColor(argb(ops[i]));
+          float x = ops[i + 1] * d, y = ops[i + 2] * d, r = ops[i + 5] * d;
+          scratch.set(x, y, x + ops[i + 3] * d, y + ops[i + 4] * d);
+          canvas.drawRoundRect(scratch, r, r, paint);
+          i += 6;
+        } else if (op == 4 && i + 4 <= ops.length) {
+          paint.setStyle(Paint.Style.FILL);
+          paint.setColor(argb(ops[i]));
+          canvas.drawCircle(ops[i + 1] * d, ops[i + 2] * d, ops[i + 3] * d, paint);
+          i += 4;
+        } else if (op == 5 && i + 6 <= ops.length) {
+          paint.setStyle(Paint.Style.STROKE);
+          paint.setColor(argb(ops[i]));
+          paint.setStrokeWidth(ops[i + 5] * d);
+          canvas.drawLine(ops[i + 1] * d, ops[i + 2] * d, ops[i + 3] * d, ops[i + 4] * d, paint);
+          i += 6;
+        } else if (op == 6 && i + 7 <= ops.length) {
+          paint.setStyle(Paint.Style.STROKE);
+          paint.setColor(argb(ops[i]));
+          paint.setStrokeWidth(ops[i + 6] * d);
+          float cx = ops[i + 1] * d, cy = ops[i + 2] * d, rad = ops[i + 3] * d;
+          scratch.set(cx - rad, cy - rad, cx + rad, cy + rad);
+          canvas.drawArc(scratch, ops[i + 4] / 1000.0f, ops[i + 5] / 1000.0f, false, paint);
+          i += 7;
+        } else {
+          break;
+        }
+      }
+    }
+  }
+
+  static View canvas() { return new PuduCanvasView(activity); }
+
+  static void draw(View view, int[] ops) {
+    if (view instanceof PuduCanvasView) ((PuduCanvasView) view).setOps(ops);
   }
 
   static int tagOf(View view) {

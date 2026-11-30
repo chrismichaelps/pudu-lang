@@ -66,6 +66,9 @@ export const WELL: UInt32 = 21u32
 /// The kind a CREATE names for an image.
 export const IMAGE: UInt32 = 22u32
 
+/// The kind a CREATE names for a native 2D GPU vector canvas.
+export const CANVAS: UInt32 = 30u32
+
 /// Instruction codes of the view stream; each is followed by its words.
 const CREATE: UInt32 = 1u32
 const TEXT: UInt32 = 2u32
@@ -117,6 +120,7 @@ const TRANSFORM: UInt32 = 121u32
 const OPACITY: UInt32 = 122u32
 const BOX: UInt32 = 123u32
 const LAYOUT: UInt32 = 124u32
+const DRAW: UInt32 = 125u32
 
 /// Creates node `node` as a control of `kind`.
 export fn create(out: Array[UInt8], node: UInt32, kind: UInt32) -> Array[UInt8] { words(out, [CREATE, node, kind]) }
@@ -336,6 +340,12 @@ export fn layout(
       if hidden { 1u32 } else { 0u32 }
     ]
   )
+}
+
+/// Replaces the 2D vector display list of a `CANVAS` node and requests a
+/// single GPU redraw. Build `ops` with `Std.Mobile.Canvas`.
+export fn draw(out: Array[UInt8], node: UInt32, ops: &Array[UInt32]) -> Array[UInt8] {
+  words(words(out, [DRAW, node, count(ops.length())]), *ops)
 }
 
 /// Plays a haptic.
