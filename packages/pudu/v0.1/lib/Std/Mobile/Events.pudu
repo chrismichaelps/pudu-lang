@@ -103,7 +103,7 @@ export fn carriesText(raw: UInt64) -> Bool {
 export fn carriesDetail(raw: UInt64) -> Bool {
   let k = raw >> 32
   DETAILED.containsKey(k) || MEASURED.containsKey(k) || k == FETCHED || k == KEYCHAIN_VALUE || k == MEDIA_PICKED
-  DETAILED.containsKey(k) || MEASURED.containsKey(k) || k == FETCHED || k == WS_EVENT || k == BIOMETRIC_RESULT || k == NOTIFY_RESULT
+    || k == WS_EVENT || k == BIOMETRIC_RESULT || k == NOTIFY_RESULT
 }
 
 /// Whether a host event's kind carries signed words the host holds for it.
