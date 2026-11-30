@@ -71,6 +71,16 @@ tags: [changelog]
   `Std.Mobile.View.Event.Tick(UInt32, Int64)`, and `Std.Mobile.Events` decoding.
   [[iOS Host Motion]] · [[Std Mobile Stream]] · [[Std Mobile Events]] refs #1049
 
+## 2026-11-29 — Native BOX surface styling (background, squircle radius, border, padding, elevation)
+
+- Added fixed-point `BOX` (123) view-stream instruction for native card, pill,
+  and container surface styling on iOS (`CALayer` continuous squircle
+  `cornerCurve`, border, drop shadow, and `UIStackView` `layoutMargins`) and
+  Android (`GradientDrawable`, `View.setPadding`, and Material 3
+  `View.setElevation`).
+- Added `Std.Mobile.Stream.box` and `test-fixtures/stdlib/UsesMobileBox.pudu`.
+  [[Std Mobile Stream]] · [[iOS Host Adapter]] · [[UsesMobileBox Fixture]] refs #1053
+
 ## 2026-11-28 — Cached iOS host object and parallel iOS simulator suite
 
 - `Pudu.Backend.Toolchain.App` now compiles the embedded Objective-C iOS host (`pudu_ios_host.m`) into a content-addressed cached object (`pudu_ios_host.o`) via `Pudu.Backend.Toolchain.Cache`, eliminating redundant UIKit/Foundation header recompilation on every `pudu build --app`.

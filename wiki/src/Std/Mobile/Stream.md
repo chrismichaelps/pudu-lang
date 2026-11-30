@@ -73,6 +73,9 @@ Exports:
 - TRANSFORM (121): node, then five signed milli-unit words (`translateX`, `translateY`, `scaleX`, `scaleY`, `rotationDeg`). Writer `transform(out, node, txMilli, tyMilli, sxMilli, syMilli, rotDegMilli)`.
 - OPACITY (122): node, then opacity in permille (`0..1000`). Writer `opacity(out, node, permille)`.
 - The instruction bound is now 123 (reserving 51–120 for other mobile capabilities).
+- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- BOX (123): node, packed background RGBA (`0` leaves background clear), corner radius in milli-points, border width in milli-points, packed border RGBA, horizontal padding in milli-points, vertical padding in milli-points, and elevation in milli-points. Writer `box(out, node, bgRgba, cornerRadiusMilli, borderWidthMilli, borderRgba, padHMilli, padVMilli, elevationMilli)`.
+- The instruction bound is now 124 (reserving 51–122 for other mobile capabilities).
 
 ## Invariants
 

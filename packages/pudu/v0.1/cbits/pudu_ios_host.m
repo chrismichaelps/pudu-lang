@@ -343,6 +343,40 @@ static void pudu_do_opacity(pudu_reader *reader) {
   ((UIView *)pudu_nodes[node]).alpha = (CGFloat)permille / 1000.0;
 }
 
+/* BOX: native card/pill/surface styling via CALayer continuous squircles,
+   borders, drop shadow, and stack layoutMargins. */
+static void pudu_do_box(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t bgRgba = pudu_word(reader);
+  CGFloat radius = (CGFloat)pudu_word(reader) / 1000.0;
+  CGFloat borderWidth = (CGFloat)pudu_word(reader) / 1000.0;
+  uint32_t borderRgba = pudu_word(reader);
+  CGFloat padH = (CGFloat)pudu_word(reader) / 1000.0;
+  CGFloat padV = (CGFloat)pudu_word(reader) / 1000.0;
+  CGFloat elevation = (CGFloat)pudu_word(reader) / 1000.0;
+  UIView *view = pudu_nodes[node];
+  view.backgroundColor = bgRgba != 0 ? pudu_packed_color(bgRgba) : UIColor.clearColor;
+  view.layer.cornerRadius = radius;
+  view.layer.cornerCurve = kCACornerCurveContinuous;
+  view.layer.borderWidth = borderWidth;
+  view.layer.borderColor = borderWidth > 0.0 ? pudu_packed_color(borderRgba).CGColor : NULL;
+  if (elevation > 0.0) {
+    view.layer.masksToBounds = NO;
+    view.layer.shadowColor = UIColor.blackColor.CGColor;
+    view.layer.shadowOpacity = 0.16f;
+    view.layer.shadowRadius = elevation;
+    view.layer.shadowOffset = CGSizeMake(0.0, elevation * 0.5);
+  } else {
+    view.layer.shadowOpacity = 0.0f;
+    view.layer.masksToBounds = radius > 0.0;
+  }
+  if (pudu_node_kind(node)->children != NULL && (padH > 0.0 || padV > 0.0)) {
+    UIStackView *stack = pudu_node_kind(node)->children(view);
+    stack.layoutMarginsRelativeArrangement = YES;
+    stack.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(padV, padH, padV, padH);
+  }
+}
+
 /* NAVIGATE: read and checked whole, then shown over the screen in place of a ROOT. */
 static void pudu_do_navigate(pudu_reader *reader) {
   NSDictionary *desired = pudu_navigation_read(reader);
@@ -369,6 +403,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_FRAME] = pudu_do_frame,
   [PUDU_UI_KEYCHAIN] = pudu_do_keychain, [PUDU_UI_POWER_QUERY] = pudu_do_power_query, [PUDU_UI_MEDIA_PICK] = pudu_do_media_pick,
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_TRANSFORM] = pudu_do_transform, [PUDU_UI_OPACITY] = pudu_do_opacity,
+  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_BOX] = pudu_do_box,
 };
 
 /* Applies one commit: every instruction in order inside one CATransaction. */
