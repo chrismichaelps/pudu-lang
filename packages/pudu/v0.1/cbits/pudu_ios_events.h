@@ -19,7 +19,8 @@ static const uint64_t PUDU_UI_TAPPED = 1, PUDU_UI_STOPPED = 2, PUDU_UI_CHANGED =
                       PUDU_UI_COLORED = 22, PUDU_UI_DATED = 23, PUDU_UI_IMAGED = 24,
                       PUDU_UI_OPENED = 25, PUDU_UI_SHARED = 26, PUDU_UI_PASTED = 27,
                       PUDU_UI_KEYCHAIN_VALUE = 72, PUDU_UI_POWER_STATE = 73, PUDU_UI_MEDIA_PICKED = 74,
-                      PUDU_UI_OPENED = 25, PUDU_UI_SHARED = 26, PUDU_UI_PASTED = 27, PUDU_UI_TICK = 60;
+                      PUDU_UI_OPENED = 25, PUDU_UI_SHARED = 26, PUDU_UI_PASTED = 27, PUDU_UI_TICK = 60,
+                      PUDU_UI_DIRS_EVENT = 61, PUDU_UI_LOCALIZED = 62, PUDU_UI_PREF_VALUE = 63, PUDU_UI_A11Y_STATE = 64;
 
 /* Run at the start of each wait, once the program has handled the event it
    was last handed; NULL until a capability needs it. */

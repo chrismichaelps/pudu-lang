@@ -55,6 +55,10 @@ Dispatch is three constant tables:
 - SHARED (26): the tag is the share request; the detail word is 1 when the person shared or, on Android, when the chooser opened, and 0 when the sheet closed without a share. Decodes to `Shared(tag, shared)` through `flagged`.
 - PASTED (27): the tag is the paste request and its text is the clipboard's text, empty when there was none. PASTED is listed in `EVENTS`, so its text is fetched and it decodes to `Pasted(tag, text)`.
 - TICK (60): hardware display-link frame tick (iOS `CADisplayLink` / Android `Choreographer`). Carries elapsed frame delta `dtMicros` in the detail word and monotonic `timestampMs` as two signed/unsigned 32-bit words (high, low). Decodes to `Tick(dtMicros, timestampMs)` through `MEASURED`.
+- DIRS (61): sandboxed directories payload (`documents\tcaches\ttemp`) decoded to `Dirs(tag, payload)`.
+- LOCALIZED (62): regional/locale payload (`language\tregion\tcurrency\ttimeZone\t24h`) decoded to `Localized(tag, payload)`.
+- PREF_VALUE (63): fast preference value text decoded to `PrefValue(tag, value)`.
+- A11Y_STATE (64): accessibility bitmask in detail word (`1` reduceMotion, `2` boldText, `4` screenReader) and font scale permille in `words[0]`, decoded to `A11yState(tag, flags, fontScalePermille)`.
 - Any other detail word for OPENED or SHARED reads as `Stopped`.
 
 ## Invariants

@@ -89,6 +89,15 @@ Exports:
 - The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
 - TOAST (128): tone (`0` info, `1` success, `2` warning, `3` error), duration in milliseconds (`0` for default 2500 ms), and length-prefixed UTF-8 message. Writer `toast(out, tone, durationMs, message)`.
 - The instruction bound is now 129 (reserving 51–127 for other mobile capabilities).
+- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- DIRS (129): tag; host answers with sandboxed `documents\tcaches\ttemp` via `DIRS` (61). Writer `dirs(out, tag)`.
+- LOCALE (130): tag; host answers with `language\tregion\tcurrency\ttimeZone\t24h` via `LOCALIZED` (62). Writer `locale(out, tag)`.
+- FONT (131): node, point size in milli-points, and font path or family text. Writer `font(out, node, sizeMilli, pathOrName)`.
+- PREF (132): tag, op (`0` get, `1` set, `2` remove), key text, and value text. Writer `pref(out, tag, op, key, value)`.
+- INPUT_MODE (133): node, keyboard kind (`0..5`), return key (`0..5`), secure flag (`0..1`), autocapitalization (`0..3`). Writer `inputMode(out, node, keyboardKind, returnKey, secure, autocap)`.
+- ANNOUNCE (134): announcement text for screen readers. Writer `announce(out, message)`.
+- A11Y_QUERY (135): tag; host answers with accessibility flags and font scale permille via `A11Y_STATE` (64). Writer `a11yQuery(out, tag)`.
+- The instruction bound is now 136 (reserving 51–128 for other mobile capabilities).
 
 ## Invariants
 

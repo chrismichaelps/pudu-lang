@@ -29,6 +29,7 @@
 #include "pudu_ios_fetch.h"
 #include "pudu_ios_system.h"
 #include "pudu_ios_secure.h"
+#include "pudu_ios_essentials.h"
 #include "pudu_ios_capability_test.h"
 
 static UIView *pudu_surface;
@@ -548,6 +549,9 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_DRAW] = pudu_do_draw,
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_FOCUS] = pudu_do_focus, [PUDU_UI_SCROLL_TO] = pudu_do_scroll_to,
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_TOAST] = pudu_do_toast,
+  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_DIRS] = pudu_do_dirs, [PUDU_UI_LOCALE] = pudu_do_locale,
+  [PUDU_UI_FONT] = pudu_do_font, [PUDU_UI_PREF] = pudu_do_pref, [PUDU_UI_INPUT_MODE] = pudu_do_input_mode,
+  [PUDU_UI_ANNOUNCE] = pudu_do_announce, [PUDU_UI_A11Y_QUERY] = pudu_do_a11y_query,
 };
 
 /* Applies one commit: every instruction in order inside one CATransaction. */

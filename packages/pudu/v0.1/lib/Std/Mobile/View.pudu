@@ -89,6 +89,10 @@ export type Event
   | PowerState(UInt32, Int32, UInt32)
   | MediaPicked(UInt32, Str, Bool)
   | Tick(UInt32, Int64)
+  | Dirs(UInt32, Str)
+  | Localized(UInt32, Str)
+  | PrefValue(UInt32, Str)
+  | A11yState(UInt32, UInt32, Int32)
   | Stopped
 
 /// A node the platform shows: its id, the view it shows, and the nodes of

@@ -303,6 +303,14 @@ public final class PuduBridge {
     }, ms);
   }
 
+  static void dirs(int tag) { PuduEssentials.dirs(tag); }
+  static void locale(int tag) { PuduEssentials.locale(tag); }
+  static void font(View view, float sizeSp, String pathOrName) { PuduEssentials.font(view, sizeSp, pathOrName); }
+  static void pref(int tag, int op, String key, String val) { PuduEssentials.pref(tag, op, key, val); }
+  static void inputMode(View view, int kb, int ret, boolean secure, int autocap) { PuduEssentials.inputMode(view, kb, ret, secure, autocap); }
+  static void announce(String message) { PuduEssentials.announce(message); }
+  static void a11yQuery(int tag) { PuduEssentials.a11yQuery(tag); }
+
   static int tagOf(View view) {
     Object tag = view.getTag();
     return tag instanceof Integer ? (Integer) tag : 0;

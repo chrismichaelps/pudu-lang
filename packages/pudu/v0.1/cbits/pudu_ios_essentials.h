@@ -1,0 +1,137 @@
+#ifndef PUDU_IOS_ESSENTIALS_H
+#define PUDU_IOS_ESSENTIALS_H
+
+/* Platform essentials for the iOS host:
+   129 DIRS       -> sandboxed Documents / Caches / Temp paths (event 61)
+   130 LOCALE     -> language, region, currency, timezone, 24h clock (event 62)
+   131 FONT       -> custom runtime font registration & application (CoreText)
+   132 PREF       -> fast NSUserDefaults get/set/remove (event 63)
+   133 INPUT_MODE -> keyboardType, returnKeyType, secureTextEntry, autocap
+   134 ANNOUNCE   -> VoiceOver live announcement
+   135 A11Y_QUERY -> reduceMotion, boldText, voiceOver, fontScale (event 64) */
+#import <UIKit/UIKit.h>
+#import <CoreText/CoreText.h>
+#include <math.h>
+#include <stdint.h>
+#include "pudu_ios_events.h"
+#include "pudu_ios_kinds.h"
+#include "pudu_ios_nodes.h"
+#include "pudu_ios_stream.h"
+
+static void pudu_do_dirs(pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject ?: @"";
+  NSString *caches = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject ?: @"";
+  NSString *tmp = NSTemporaryDirectory() ?: @"";
+  NSString *payload = [NSString stringWithFormat:@"%@\t%@\t%@", docs, caches, tmp];
+  pudu_queue(PUDU_UI_DIRS_EVENT, (NSInteger)tag, payload, 0);
+}
+
+static void pudu_do_locale(pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  NSLocale *loc = NSLocale.currentLocale;
+  NSString *lang = loc.localeIdentifier ?: @"en_US";
+  NSString *region = [loc objectForKey:NSLocaleCountryCode] ?: @"";
+  NSString *currency = [loc objectForKey:NSLocaleCurrencyCode] ?: @"";
+  NSString *tz = NSTimeZone.localTimeZone.name ?: @"UTC";
+  NSString *fmt = [NSDateFormatter dateFormatFromTemplate:@"j" options:0 locale:loc] ?: @"";
+  BOOL is24 = [fmt rangeOfString:@"a"].location == NSNotFound;
+  NSString *payload = [NSString stringWithFormat:@"%@\t%@\t%@\t%@\t%d", lang, region, currency, tz, is24 ? 1 : 0];
+  pudu_queue(PUDU_UI_LOCALIZED, (NSInteger)tag, payload, 0);
+}
+
+static void pudu_do_font(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  CGFloat size = (CGFloat)pudu_word(reader) / 1000.0;
+  NSString *pathOrName = pudu_text(reader);
+  const pudu_kind *kind = pudu_node_kind(node);
+  if (kind->style == NULL) pudu_stream_defect("applied a font to a node that shows no text:", node);
+  CGFloat pts = size > 0.0 ? size : 17.0;
+  UIFont *font = nil;
+  if ([pathOrName hasPrefix:@"/"] || [pathOrName hasSuffix:@".ttf"] || [pathOrName hasSuffix:@".otf"]) {
+    NSURL *url = [NSURL fileURLWithPath:pathOrName];
+    CTFontManagerRegisterFontsForURL((__bridge CFURLRef)url, kCTFontManagerScopeProcess, NULL);
+    NSArray *descs = CFBridgingRelease(CTFontManagerCreateFontDescriptorsFromURL((__bridge CFURLRef)url));
+    if (descs.count > 0) {
+      font = [UIFont fontWithDescriptor:(UIFontDescriptor *)descs.firstObject size:pts];
+    }
+  }
+  if (font == nil && pathOrName.length > 0) font = [UIFont fontWithName:pathOrName size:pts];
+  if (font == nil) font = [UIFont systemFontOfSize:pts];
+  kind->style(pudu_nodes[node], font);
+}
+
+static void pudu_do_pref(pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  uint32_t op = pudu_word(reader);
+  NSString *key = pudu_text(reader);
+  NSString *val = pudu_text(reader);
+  if (op > 2) pudu_stream_defect("used unknown preference operation", op);
+  NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+  if (op == 0) {
+    NSString *found = [defaults stringForKey:key] ?: @"";
+    pudu_queue(PUDU_UI_PREF_VALUE, (NSInteger)tag, found, found.length > 0 ? 1u : 0u);
+  } else if (op == 1) {
+    [defaults setObject:val forKey:key];
+  } else {
+    [defaults removeObjectForKey:key];
+  }
+}
+
+static void pudu_do_input_mode(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t kb = pudu_word(reader);
+  uint32_t ret = pudu_word(reader);
+  uint32_t secure = pudu_word(reader);
+  uint32_t autocap = pudu_word(reader);
+  if (kb > 5) pudu_stream_defect("used unknown keyboard kind", kb);
+  if (ret > 5) pudu_stream_defect("used unknown return key kind", ret);
+  if (secure > 1) pudu_stream_defect("set secure input flag to", secure);
+  if (autocap > 3) pudu_stream_defect("used unknown autocapitalization mode", autocap);
+  static const UIKeyboardType kbMap[6] = {
+    UIKeyboardTypeDefault, UIKeyboardTypeEmailAddress, UIKeyboardTypeNumberPad,
+    UIKeyboardTypePhonePad, UIKeyboardTypeURL, UIKeyboardTypeDecimalPad,
+  };
+  static const UIReturnKeyType retMap[6] = {
+    UIReturnKeyDefault, UIReturnKeyDone, UIReturnKeyNext,
+    UIReturnKeySearch, UIReturnKeySend, UIReturnKeyGo,
+  };
+  static const UITextAutocapitalizationType capMap[4] = {
+    UITextAutocapitalizationTypeNone, UITextAutocapitalizationTypeWords,
+    UITextAutocapitalizationTypeSentences, UITextAutocapitalizationTypeAllCharacters,
+  };
+  UIView *view = pudu_nodes[node];
+  if ([view isKindOfClass:UITextField.class]) {
+    UITextField *field = (UITextField *)view;
+    field.keyboardType = kbMap[kb];
+    field.returnKeyType = retMap[ret];
+    field.secureTextEntry = secure != 0;
+    field.autocapitalizationType = capMap[autocap];
+  } else if ([view isKindOfClass:UITextView.class]) {
+    UITextView *area = (UITextView *)view;
+    area.keyboardType = kbMap[kb];
+    area.returnKeyType = retMap[ret];
+    area.secureTextEntry = secure != 0;
+    area.autocapitalizationType = capMap[autocap];
+  } else {
+    pudu_stream_defect("set input mode on a node that is not text input:", node);
+  }
+}
+
+static void pudu_do_announce(pudu_reader *reader) {
+  NSString *message = pudu_text(reader);
+  if (message.length > 0) UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, message);
+}
+
+static void pudu_do_a11y_query(pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  uint32_t flags = 0;
+  if (UIAccessibilityIsReduceMotionEnabled()) flags |= 1u;
+  if (UIAccessibilityIsBoldTextEnabled()) flags |= 2u;
+  if (UIAccessibilityIsVoiceOverRunning()) flags |= 4u;
+  CGFloat bodyPt = [UIFont preferredFontForTextStyle:UIFontTextStyleBody].pointSize;
+  int32_t scalePermille = (int32_t)lround((bodyPt / 17.0) * 1000.0);
+  pudu_queue_words(PUDU_UI_A11Y_STATE, (NSInteger)tag, nil, flags, @[ @(scalePermille) ]);
+}
+
+#endif

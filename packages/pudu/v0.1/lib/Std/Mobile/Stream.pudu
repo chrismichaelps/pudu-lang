@@ -124,6 +124,13 @@ const DRAW: UInt32 = 125u32
 const FOCUS: UInt32 = 126u32
 const SCROLL_TO: UInt32 = 127u32
 const TOAST: UInt32 = 128u32
+const DIRS: UInt32 = 129u32
+const LOCALE: UInt32 = 130u32
+const FONT: UInt32 = 131u32
+const PREF: UInt32 = 132u32
+const INPUT_MODE: UInt32 = 133u32
+const ANNOUNCE: UInt32 = 134u32
+const A11Y_QUERY: UInt32 = 135u32
 
 /// Creates node `node` as a control of `kind`.
 export fn create(out: Array[UInt8], node: UInt32, kind: UInt32) -> Array[UInt8] { words(out, [CREATE, node, kind]) }
@@ -366,6 +373,48 @@ export fn scrollTo(out: Array[UInt8], node: UInt32, target: UInt32, animated: Bo
 /// `2` warning, `3` error; `durationMs`: `0` for default 2500 ms).
 export fn toast(out: Array[UInt8], tone: UInt32, durationMs: UInt32, message: Str) -> Array[UInt8] {
   field(words(out, [TOAST, tone, durationMs]), message)
+}
+
+/// Queries the app's sandboxed Documents, Caches, and Temp directories.
+export fn dirs(out: Array[UInt8], request: UInt32) -> Array[UInt8] {
+  words(out, [DIRS, request])
+}
+
+/// Queries the device's current language, region, currency, timezone, and 24-hour clock flag.
+export fn locale(out: Array[UInt8], request: UInt32) -> Array[UInt8] {
+  words(out, [LOCALE, request])
+}
+
+/// Loads and applies a custom font (file path or family name) at `sizeMilli` milli-points.
+export fn font(out: Array[UInt8], node: UInt32, sizeMilli: UInt32, pathOrName: Str) -> Array[UInt8] {
+  field(words(out, [FONT, node, sizeMilli]), pathOrName)
+}
+
+/// Reads (`op = 0`), writes (`op = 1`), or removes (`op = 2`) a fast app preference.
+export fn pref(out: Array[UInt8], request: UInt32, op: UInt32, key: Str, value: Str) -> Array[UInt8] {
+  field(field(words(out, [PREF, request, op]), key), value)
+}
+
+/// Configures keyboard type, return key, secure password masking, and autocapitalization.
+export fn inputMode(
+  out: Array[UInt8],
+  node: UInt32,
+  keyboardKind: UInt32,
+  returnKey: UInt32,
+  secure: Bool,
+  autocap: UInt32
+) -> Array[UInt8] {
+  words(out, [INPUT_MODE, node, keyboardKind, returnKey, if secure { 1u32 } else { 0u32 }, autocap])
+}
+
+/// Posts a live screen-reader accessibility announcement.
+export fn announce(out: Array[UInt8], message: Str) -> Array[UInt8] {
+  field(words(out, [ANNOUNCE]), message)
+}
+
+/// Queries live accessibility settings (reduce motion, bold text, screen reader, font scale).
+export fn a11yQuery(out: Array[UInt8], request: UInt32) -> Array[UInt8] {
+  words(out, [A11Y_QUERY, request])
 }
 
 /// Plays a haptic.
