@@ -7,9 +7,16 @@
 // /photo.png answers a PNG; /slow.png answers the same PNG after 1.5 seconds,
 // so an image retargeted before then must never show it.
 import { createServer } from "node:http";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
 const [record] = process.argv.slice(2);
+
+/* The counts written whole: the test reads the record while requests arrive,
+   and a rename never shows it a file still being written. */
+function save() {
+  writeFileSync(`${record}.next`, JSON.stringify(counts));
+  renameSync(`${record}.next`, record);
+}
 const counts = { port: 0, profile: 0, limited: 0, revalidated: 0, photo: 0, slow: 0 };
 const photo = readFileSync(new URL("../website/public/assets/pudu-lang-icon-96.png", import.meta.url));
 
@@ -47,10 +54,10 @@ const server = createServer((request, response) => {
     response.writeHead(404);
     response.end();
   }
-  writeFileSync(record, JSON.stringify(counts));
+  save();
 });
 
 server.listen(0, "127.0.0.1", () => {
   counts.port = server.address().port;
-  writeFileSync(record, JSON.stringify(counts));
+  save();
 });
