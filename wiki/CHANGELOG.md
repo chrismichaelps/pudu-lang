@@ -45,6 +45,17 @@ tags: [changelog]
   plus `Std.Mobile.Stream.transform` and `Std.Mobile.Stream.opacity`.
   [[Std Mobile Spring]] · [[Std Mobile Stream]] · [[iOS Host Adapter]] refs #1051
 
+## 2026-11-29 — Native TOAST (128) floating overlay on iOS & Android and CI push/PR deduplication
+
+- Added native floating toast/banner overlay instruction `TOAST` (128: tone
+  `Info`/`Success`/`Warning`/`Error`, duration in ms, message) rendered with a
+  frosted squircle pill and spring animation on iOS and a native rounded overlay
+  pill on Android, exposed via `Std.Mobile.Stream.toast`.
+- Unified `.github/workflows/ios-simulator.yml` concurrency group to
+  `ios-simulator-${{ github.head_ref || github.ref_name }}` so `pull_request`
+  runs automatically cancel duplicate `push` runs on the same branch.
+  [[Std Mobile Stream]] · [[iOS Simulator CI]] · [[UsesMobileToast Fixture]] refs #1063
+
 ## 2026-11-29 — 3-shard parallel iOS Simulator CI with overlapped cold boots and -O1 compiler
 
 - Sharded `.github/workflows/ios-simulator.yml` across 3 parallel runners

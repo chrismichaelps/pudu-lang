@@ -269,6 +269,40 @@ public final class PuduBridge {
     }
   }
 
+  static View activeToast;
+
+  /** Floating rounded pill overlay auto-dismissing after durationMs. */
+  static void toast(int tone, int durationMs, String message) {
+    if (surface == null) return;
+    if (activeToast != null) {
+      surface.removeView(activeToast);
+      activeToast = null;
+    }
+    int ms = durationMs == 0 ? 2500 : Math.max(200, Math.min(10000, durationMs));
+    float density = activity.getResources().getDisplayMetrics().density;
+    TextView pill = new TextView(activity);
+    pill.setText(message);
+    pill.setTextColor(0xFFFFFFFF);
+    int ph = Math.round(16 * density), pv = Math.round(10 * density);
+    pill.setPadding(ph, pv, ph, pv);
+    GradientDrawable bg = new GradientDrawable();
+    int bgColor = tone == 1 ? 0xE62E7D32 : tone == 2 ? 0xE6EF6C00 : tone == 3 ? 0xE6C62828 : 0xE6222222;
+    bg.setColor(bgColor);
+    bg.setCornerRadius(18 * density);
+    pill.setBackground(bg);
+    pill.setElevation(6 * density);
+    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+      ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+      Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+    lp.bottomMargin = Math.round(24 * density);
+    surface.addView(pill, lp);
+    activeToast = pill;
+    main.postDelayed(() -> {
+      if (activeToast == pill) activeToast = null;
+      surface.removeView(pill);
+    }, ms);
+  }
+
   static int tagOf(View view) {
     Object tag = view.getTag();
     return tag instanceof Integer ? (Integer) tag : 0;

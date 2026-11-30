@@ -470,6 +470,53 @@ static void pudu_do_scroll_to(pudu_reader *reader) {
   }
 }
 
+static UIView *pudu_active_toast;
+
+static void pudu_do_toast(pudu_reader *reader) {
+  uint32_t tone = pudu_word(reader);
+  uint32_t durationMs = pudu_word(reader);
+  NSString *message = pudu_text(reader);
+  if (tone > 3) pudu_stream_defect("used unknown toast tone", tone);
+  uint32_t ms = durationMs == 0 ? 2500u : (durationMs < 200u ? 200u : (durationMs > 10000u ? 10000u : durationMs));
+  [pudu_active_toast removeFromSuperview];
+  UIVisualEffectView *pill = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThinMaterial]];
+  pill.translatesAutoresizingMaskIntoConstraints = NO;
+  pill.layer.cornerRadius = 18.0;
+  pill.layer.cornerCurve = kCACornerCurveContinuous;
+  pill.clipsToBounds = YES;
+  pill.alpha = 0.0;
+  UIColor *tint = tone == 1 ? UIColor.systemGreenColor
+                : tone == 2 ? UIColor.systemOrangeColor
+                : tone == 3 ? UIColor.systemRedColor
+                            : UIColor.labelColor;
+  UILabel *label = [UILabel new];
+  label.translatesAutoresizingMaskIntoConstraints = NO;
+  label.text = message;
+  label.textColor = tint;
+  label.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
+  label.numberOfLines = 2;
+  label.textAlignment = NSTextAlignmentCenter;
+  [pill.contentView addSubview:label];
+  [NSLayoutConstraint activateConstraints:@[
+    [label.topAnchor constraintEqualToAnchor:pill.contentView.topAnchor constant:10],
+    [label.bottomAnchor constraintEqualToAnchor:pill.contentView.bottomAnchor constant:-10],
+    [label.leadingAnchor constraintEqualToAnchor:pill.contentView.leadingAnchor constant:16],
+    [label.trailingAnchor constraintEqualToAnchor:pill.contentView.trailingAnchor constant:-16],
+  ]];
+  [pudu_surface addSubview:pill];
+  [NSLayoutConstraint activateConstraints:@[
+    [pill.centerXAnchor constraintEqualToAnchor:pudu_surface.safeAreaLayoutGuide.centerXAnchor],
+    [pill.bottomAnchor constraintEqualToAnchor:pudu_surface.safeAreaLayoutGuide.bottomAnchor constant:-16],
+    [pill.widthAnchor constraintLessThanOrEqualToAnchor:pudu_surface.safeAreaLayoutGuide.widthAnchor constant:-32],
+  ]];
+  pudu_active_toast = pill;
+  [UIView animateWithDuration:0.22 animations:^{ pill.alpha = 1.0; }];
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)ms * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+    if (pudu_active_toast == pill) pudu_active_toast = nil;
+    [UIView animateWithDuration:0.22 animations:^{ pill.alpha = 0.0; } completion:^(BOOL done) { (void)done; [pill removeFromSuperview]; }];
+  });
+}
+
 /* NAVIGATE: read and checked whole, then shown over the screen in place of a ROOT. */
 static void pudu_do_navigate(pudu_reader *reader) {
   NSDictionary *desired = pudu_navigation_read(reader);
@@ -500,6 +547,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_LAYOUT] = pudu_do_layout,
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_DRAW] = pudu_do_draw,
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_FOCUS] = pudu_do_focus, [PUDU_UI_SCROLL_TO] = pudu_do_scroll_to,
+  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_TOAST] = pudu_do_toast,
 };
 
 /* Applies one commit: every instruction in order inside one CATransaction. */

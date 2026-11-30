@@ -123,6 +123,7 @@ const LAYOUT: UInt32 = 124u32
 const DRAW: UInt32 = 125u32
 const FOCUS: UInt32 = 126u32
 const SCROLL_TO: UInt32 = 127u32
+const TOAST: UInt32 = 128u32
 
 /// Creates node `node` as a control of `kind`.
 export fn create(out: Array[UInt8], node: UInt32, kind: UInt32) -> Array[UInt8] { words(out, [CREATE, node, kind]) }
@@ -359,6 +360,12 @@ export fn focus(out: Array[UInt8], node: UInt32, focused: Bool) -> Array[UInt8] 
 /// node to 0-based item index `target`.
 export fn scrollTo(out: Array[UInt8], node: UInt32, target: UInt32, animated: Bool) -> Array[UInt8] {
   words(out, [SCROLL_TO, node, target, if animated { 1u32 } else { 0u32 }])
+}
+
+/// Shows a floating native toast/banner overlay (`tone`: `0` info, `1` success,
+/// `2` warning, `3` error; `durationMs`: `0` for default 2500 ms).
+export fn toast(out: Array[UInt8], tone: UInt32, durationMs: UInt32, message: Str) -> Array[UInt8] {
+  field(words(out, [TOAST, tone, durationMs]), message)
 }
 
 /// Plays a haptic.

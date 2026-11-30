@@ -86,6 +86,9 @@ Exports:
 - FOCUS (126): node and focused flag (`1` focus, `0` blur). Writer `focus(out, node, focused)`.
 - SCROLL_TO (127): scroll or list node, target Y offset in milli-points (for `SCROLL`) or 0-based item index (for `LIST`), and animated flag (`0` or `1`). Writer `scrollTo(out, node, target, animated)`.
 - The instruction bound is now 128 (reserving 51–125 for other mobile capabilities).
+- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- TOAST (128): tone (`0` info, `1` success, `2` warning, `3` error), duration in milliseconds (`0` for default 2500 ms), and length-prefixed UTF-8 message. Writer `toast(out, tone, durationMs, message)`.
+- The instruction bound is now 129 (reserving 51–127 for other mobile capabilities).
 
 ## Invariants
 

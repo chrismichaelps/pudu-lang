@@ -285,6 +285,13 @@ static void pudu_do_scroll_to(JNIEnv *env, pudu_reader *reader) {
               (jboolean)(kind == PUDU_UI_LIST), (jint)target, (jboolean)(animated != 0));
 }
 
+static void pudu_do_toast(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tone = pudu_word(reader), durationMs = pudu_word(reader);
+  jstring message = pudu_text(env, reader);
+  if (tone > 3) pudu_stream_defect("used unknown toast tone", tone);
+  pudu_bridge(env, "toast", "(IILjava/lang/String;)V", (jint)tone, (jint)durationMs, message);
+}
+
 static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu_reader *) = {
   [PUDU_UI_CREATE] = pudu_do_create, [PUDU_UI_TEXT] = pudu_do_text, [PUDU_UI_APPEND] = pudu_do_append,
   [PUDU_UI_ROOT] = pudu_do_root, [PUDU_UI_TAG] = pudu_do_tag, [PUDU_UI_RESET] = pudu_do_reset,
@@ -299,7 +306,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_REFRESH] = pudu_do_refresh, [PUDU_UI_FETCH] = pudu_do_fetch, [PUDU_UI_CANCEL] = pudu_do_cancel,
   [PUDU_UI_WAKE] = pudu_do_wake, [PUDU_UI_BOUNDS] = pudu_do_bounds, [PUDU_UI_SOURCE] = pudu_do_source,
   [PUDU_UI_OPEN] = pudu_do_open, [PUDU_UI_SHARE] = pudu_do_share, [PUDU_UI_COPY] = pudu_do_copy, [PUDU_UI_PASTE] = pudu_do_paste,
-  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_FRAME] = pudu_do_frame, [PUDU_UI_TRANSFORM] = pudu_do_transform, [PUDU_UI_OPACITY] = pudu_do_opacity, [PUDU_UI_BOX] = pudu_do_box, [PUDU_UI_LAYOUT] = pudu_do_layout, [PUDU_UI_DRAW] = pudu_do_draw, [PUDU_UI_FOCUS] = pudu_do_focus, [PUDU_UI_SCROLL_TO] = pudu_do_scroll_to
+  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_FRAME] = pudu_do_frame, [PUDU_UI_TRANSFORM] = pudu_do_transform, [PUDU_UI_OPACITY] = pudu_do_opacity, [PUDU_UI_BOX] = pudu_do_box, [PUDU_UI_LAYOUT] = pudu_do_layout, [PUDU_UI_DRAW] = pudu_do_draw, [PUDU_UI_FOCUS] = pudu_do_focus, [PUDU_UI_SCROLL_TO] = pudu_do_scroll_to, [PUDU_UI_TOAST] = pudu_do_toast
   [PUDU_UI_OPTIONS] = pudu_do_options, [PUDU_UI_COUNT] = pudu_do_count, [PUDU_UI_MOMENT] = pudu_do_moment,
   [PUDU_UI_KEYCHAIN] = pudu_do_keychain, [PUDU_UI_POWER_QUERY] = pudu_do_power_query, [PUDU_UI_MEDIA_PICK] = pudu_do_media_pick,
 };
