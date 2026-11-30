@@ -6,7 +6,7 @@ import qualified Data.Text as Text
 import Pudu.Backend.Identity (Identity (..), IdentityProblem (..), defaultIdentity, settleIdentity)
 import Pudu.Backend.Toolchain.Android (packageManifest)
 import Pudu.Backend.Toolchain.App (infoPlist)
-import Pudu.Compiler.Manifest (manifestApp, parseManifest)
+import Pudu.Compiler.Manifest (manifestAppLines, parseManifest)
 import Test.QuickCheck (Property, conjoin, counterexample, once, (===))
 
 identityProperties :: [(String, IO Property)]
@@ -17,7 +17,7 @@ identityProperties =
   ]
 
 declared :: Identity
-declared = case settleIdentity (defaultIdentity "Links" "org.pudu.Links") (manifestApp (parseManifest table)) of
+declared = case settleIdentity (defaultIdentity "Links" "org.pudu.Links") (manifestAppLines (parseManifest table)) of
   Right identity -> identity
   Left problems -> error (show problems)
  where
