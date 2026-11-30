@@ -29,6 +29,7 @@
 #include "pudu_ios_refresh.h"
 #include "pudu_ios_fetch.h"
 #include "pudu_ios_system.h"
+#include "pudu_ios_secure.h"
 #include "pudu_ios_capability_test.h"
 
 /* Each node's color role from COLOR, or PUDU_ROLE_DEFAULT. */
@@ -318,6 +319,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_COUNT] = pudu_do_count, [PUDU_UI_MOMENT] = pudu_do_moment, [PUDU_UI_SOURCE] = pudu_do_source,
   [PUDU_UI_OPEN] = pudu_do_open, [PUDU_UI_SHARE] = pudu_do_share, [PUDU_UI_COPY] = pudu_do_copy, [PUDU_UI_PASTE] = pudu_do_paste,
   [PUDU_UI_STATUS] = pudu_do_status,
+  [PUDU_UI_KEYCHAIN] = pudu_do_keychain, [PUDU_UI_POWER_QUERY] = pudu_do_power_query, [PUDU_UI_MEDIA_PICK] = pudu_do_media_pick,
 };
 
 /* Applies one commit: every instruction in order, in one call. */

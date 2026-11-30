@@ -320,6 +320,11 @@ public final class PuduBridge {
   static void copy(String text) { PuduSystem.copy(text); }
   static void paste(int tag) { PuduSystem.paste(tag); }
   static void status(int style, boolean hidden) { PuduSystem.status(style, hidden); }
+  static void keychain(int tag, int op, String service, String account, String secret) {
+    PuduSecure.keychain(tag, op, service, account, secret);
+  }
+  static void powerQuery(int tag) { PuduSecure.powerQuery(tag); }
+  static void mediaPick(int tag, int kind) { PuduSecure.mediaPick(tag, kind); }
   static void source(android.widget.ImageView view, int origin, int scaling, String location) {
     PuduImage.source(view, origin, scaling, location);
   }

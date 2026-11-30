@@ -1,0 +1,68 @@
+module UsesMobileSecure
+
+import Std.ByteOrder {readU32LE}
+import Std.Mobile.Events as Events
+import Std.Mobile.Secure as Secure
+import Std.Mobile.View as View
+
+fn wordsAt(bytes: &Array[UInt8], offset: Int, count: Int) -> Array[UInt32] {
+  var found = []
+  for index in 0..count {
+    match readU32LE(bytes, offset + index * 4) {
+      case Some(word) => { found = found.push(word) }
+      case None => { return [] }
+    }
+  }
+  found
+}
+
+export fn main() -> Int {
+  var held = 0
+
+  // KEYCHAIN (145): tag, op, service, account, secret.
+  let got = Secure.keychainGet(1u32, "app", "tok").toArray()
+  if wordsAt(&got, 0, 4) == [145u32, 1u32, Secure.KEYCHAIN_GET, 3u32] { held = held + 1 }
+  let saved = Secure.keychainSet(2u32, "app", "tok", "s3cr3t").toArray()
+  if wordsAt(&saved, 0, 4) == [145u32, 2u32, Secure.KEYCHAIN_SET, 3u32] { held = held + 1 }
+  let deleted = Secure.keychainDelete(3u32, "app", "tok").toArray()
+  if wordsAt(&deleted, 0, 4) == [145u32, 3u32, Secure.KEYCHAIN_DELETE, 3u32] { held = held + 1 }
+
+  // POWER_QUERY (146): tag only.
+  if wordsAt(&Secure.queryPower(4u32).toArray(), 0, 2) == [146u32, 4u32] { held = held + 1 }
+
+  // MEDIA_PICK (147): tag, media kind.
+  if wordsAt(&Secure.pickMedia(5u32, Secure.MEDIA_IMAGE).toArray(), 0, 3) == [147u32, 5u32, 0u32] { held = held + 1 }
+  if wordsAt(&Secure.pickMedia(6u32, Secure.MEDIA_VIDEO).toArray(), 0, 3) == [147u32, 6u32, 1u32] { held = held + 1 }
+  if wordsAt(&Secure.pickMedia(7u32, Secure.MEDIA_DOCUMENT).toArray(), 0, 3) == [147u32, 7u32, 2u32] { held = held + 1 }
+
+  // Events 72 (KeychainValue), 73 (PowerState), 74 (MediaPicked).
+  let kcKind = 72u64 << 32
+  if Events.carriesText(kcKind) && Events.carriesDetail(kcKind)
+    && Events.eventWithWords(kcKind | 1u64, "s3cr3t", 1u32, []) == View.KeychainValue(1u32, "s3cr3t", true) {
+    held = held + 1
+  }
+  if Events.eventWithWords(kcKind | 1u64, "", 0u32, []) == View.KeychainValue(1u32, "", false)
+    && Events.eventWithWords(kcKind | 1u64, "", 9u32, []) == View.Stopped {
+    held = held + 1
+  }
+
+  let pwKind = 73u64 << 32
+  let flags = 1u32 | 2u32 | (Secure.THERMAL_SERIOUS << 2)
+  if Events.carriesDetail(pwKind) && Events.carriesWords(pwKind)
+    && Events.eventWithWords(pwKind | 4u64, "", flags, [84i32]) == View.PowerState(4u32, 84i32, flags) {
+    held = held + 1
+  }
+  let info = Secure.decodePower(84i32, flags)
+  if info.percent == 84i32 && info.charging && info.lowPower && info.thermal == Secure.THERMAL_SERIOUS
+    && Secure.THERMAL_NOMINAL == 0u32 && Secure.THERMAL_FAIR == 1u32 && Secure.THERMAL_CRITICAL == 3u32 {
+    held = held + 1
+  }
+
+  let mpKind = 74u64 << 32
+  if Events.carriesText(mpKind) && Events.carriesDetail(mpKind)
+    && Events.eventWithWords(mpKind | 5u64, "asset://1", 1u32, []) == View.MediaPicked(5u32, "asset://1", true) {
+    held = held + 1
+  }
+
+  held
+}

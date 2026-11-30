@@ -85,6 +85,9 @@ export type Event
   | Opened(UInt32, Bool)
   | Shared(UInt32, Bool)
   | Pasted(UInt32, Str)
+  | KeychainValue(UInt32, Str, Bool)
+  | PowerState(UInt32, Int32, UInt32)
+  | MediaPicked(UInt32, Str, Bool)
   | Stopped
 
 /// A node the platform shows: its id, the view it shows, and the nodes of

@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-11-29 — Native iOS/Android Keychain/KeyStore, Power/Thermal telemetry, and Media Picker (#1077)
+
+- Added `Std.Mobile.Secure` (`packages/pudu/v0.1/lib/Std/Mobile/Secure.pudu`), stream encoders `keychain` (145), `powerQuery` (146), and `mediaPick` (147), and event decoders `KeychainValue` (72), `PowerState` (73), and `MediaPicked` (74).
+- Added native iOS implementation (`cbits/pudu_ios_secure.h`) using Apple `Security.framework` Keychain, `UIDevice`/`NSProcessInfo` battery & thermal state, and `PHPickerViewController`/`UIDocumentPickerViewController`, linking `Security`, `Photos`, `PhotosUI`, and `UniformTypeIdentifiers` in `Pudu.Backend.Toolchain.App`.
+- Added native Android implementation (`android/org/pudu/PuduSecure.java` + JNI dispatch) using `AndroidKeyStore` AES-256-GCM, `BatteryManager`/`PowerManager`, and `ACTION_OPEN_DOCUMENT`. [[Std Mobile Secure]] · [[pudu_ios_secure.h]] · [[PuduSecure]] refs #1077
+
 ## 2026-11-29 — Five-minute timeout for cold clang smoke-shim and simctl create calls
 
 - Passed `appBuildTimeout` (300s) to cold `xcrun clang` / `--show-sdk-path`
