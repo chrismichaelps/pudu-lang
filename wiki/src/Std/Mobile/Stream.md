@@ -82,6 +82,10 @@ Exports:
 - The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
 - CANVAS (kind 30) and DRAW (125): node, word count, then the flat `uint32_t` display list from [[Std Mobile Canvas]]. Writer `draw(out, node, ops)`.
 - The instruction bound is now 126 (reserving 51–124 for other mobile capabilities).
+- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- FOCUS (126): node and focused flag (`1` focus, `0` blur). Writer `focus(out, node, focused)`.
+- SCROLL_TO (127): scroll or list node, target Y offset in milli-points (for `SCROLL`) or 0-based item index (for `LIST`), and animated flag (`0` or `1`). Writer `scrollTo(out, node, target, animated)`.
+- The instruction bound is now 128 (reserving 51–125 for other mobile capabilities).
 
 ## Invariants
 

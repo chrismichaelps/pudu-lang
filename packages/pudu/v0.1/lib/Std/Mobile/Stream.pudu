@@ -121,6 +121,8 @@ const OPACITY: UInt32 = 122u32
 const BOX: UInt32 = 123u32
 const LAYOUT: UInt32 = 124u32
 const DRAW: UInt32 = 125u32
+const FOCUS: UInt32 = 126u32
+const SCROLL_TO: UInt32 = 127u32
 
 /// Creates node `node` as a control of `kind`.
 export fn create(out: Array[UInt8], node: UInt32, kind: UInt32) -> Array[UInt8] { words(out, [CREATE, node, kind]) }
@@ -346,6 +348,17 @@ export fn layout(
 /// single GPU redraw. Build `ops` with `Std.Mobile.Canvas`.
 export fn draw(out: Array[UInt8], node: UInt32, ops: &Array[UInt32]) -> Array[UInt8] {
   words(words(out, [DRAW, node, count(ops.length())]), *ops)
+}
+
+/// Focuses (`true`) or blurs (`false`) a focusable control such as a text field.
+export fn focus(out: Array[UInt8], node: UInt32, focused: Bool) -> Array[UInt8] {
+  words(out, [FOCUS, node, if focused { 1u32 } else { 0u32 }])
+}
+
+/// Scrolls a `SCROLL` node to `target` (Y offset in milli-points) or a `LIST`
+/// node to 0-based item index `target`.
+export fn scrollTo(out: Array[UInt8], node: UInt32, target: UInt32, animated: Bool) -> Array[UInt8] {
+  words(out, [SCROLL_TO, node, target, if animated { 1u32 } else { 0u32 }])
 }
 
 /// Plays a haptic.

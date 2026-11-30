@@ -270,6 +270,21 @@ static void pudu_do_draw(JNIEnv *env, pudu_reader *reader) {
   pudu_bridge(env, "draw", "(Landroid/view/View;[I)V", pudu_nodes[node], ops);
 }
 
+static void pudu_do_focus(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), on = pudu_word(reader);
+  if (on > 1) pudu_stream_defect("set focus flag to", on);
+  pudu_bridge(env, "focus", "(Landroid/view/View;Z)V", pudu_nodes[node], (jboolean)(on != 0));
+}
+
+static void pudu_do_scroll_to(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), target = pudu_word(reader), animated = pudu_word(reader);
+  uint32_t kind = pudu_kinds[node];
+  if (kind != PUDU_UI_SCROLL && kind != PUDU_UI_LIST) pudu_stream_defect("scrolled a node that does not scroll:", node);
+  if (animated > 1) pudu_stream_defect("set scroll animated flag to", animated);
+  pudu_bridge(env, "scrollTo", "(Landroid/view/View;ZIZ)V", pudu_nodes[node],
+              (jboolean)(kind == PUDU_UI_LIST), (jint)target, (jboolean)(animated != 0));
+}
+
 static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu_reader *) = {
   [PUDU_UI_CREATE] = pudu_do_create, [PUDU_UI_TEXT] = pudu_do_text, [PUDU_UI_APPEND] = pudu_do_append,
   [PUDU_UI_ROOT] = pudu_do_root, [PUDU_UI_TAG] = pudu_do_tag, [PUDU_UI_RESET] = pudu_do_reset,
@@ -284,7 +299,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_REFRESH] = pudu_do_refresh, [PUDU_UI_FETCH] = pudu_do_fetch, [PUDU_UI_CANCEL] = pudu_do_cancel,
   [PUDU_UI_WAKE] = pudu_do_wake, [PUDU_UI_BOUNDS] = pudu_do_bounds, [PUDU_UI_SOURCE] = pudu_do_source,
   [PUDU_UI_OPEN] = pudu_do_open, [PUDU_UI_SHARE] = pudu_do_share, [PUDU_UI_COPY] = pudu_do_copy, [PUDU_UI_PASTE] = pudu_do_paste,
-  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_FRAME] = pudu_do_frame, [PUDU_UI_TRANSFORM] = pudu_do_transform, [PUDU_UI_OPACITY] = pudu_do_opacity, [PUDU_UI_BOX] = pudu_do_box, [PUDU_UI_LAYOUT] = pudu_do_layout, [PUDU_UI_DRAW] = pudu_do_draw
+  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_FRAME] = pudu_do_frame, [PUDU_UI_TRANSFORM] = pudu_do_transform, [PUDU_UI_OPACITY] = pudu_do_opacity, [PUDU_UI_BOX] = pudu_do_box, [PUDU_UI_LAYOUT] = pudu_do_layout, [PUDU_UI_DRAW] = pudu_do_draw, [PUDU_UI_FOCUS] = pudu_do_focus, [PUDU_UI_SCROLL_TO] = pudu_do_scroll_to
   [PUDU_UI_OPTIONS] = pudu_do_options, [PUDU_UI_COUNT] = pudu_do_count, [PUDU_UI_MOMENT] = pudu_do_moment,
   [PUDU_UI_KEYCHAIN] = pudu_do_keychain, [PUDU_UI_POWER_QUERY] = pudu_do_power_query, [PUDU_UI_MEDIA_PICK] = pudu_do_media_pick,
 };
