@@ -23,7 +23,9 @@ static const uint64_t PUDU_UI_TAPPED = 1, PUDU_UI_STOPPED = 2, PUDU_UI_CHANGED =
                       PUDU_UI_DIRS_EVENT = 61, PUDU_UI_LOCALIZED = 62, PUDU_UI_PREF_VALUE = 63, PUDU_UI_A11Y_STATE = 64,
                       PUDU_UI_KEYBOARD = 65, PUDU_UI_NET_STATE = 66, PUDU_UI_WS_EVENT = 67,
                       PUDU_UI_BIOMETRIC_RESULT = 68, PUDU_UI_NOTIFY_RESULT = 69, PUDU_UI_URL_OPENED = 70,
-                      PUDU_UI_PERM_STATE = 71;
+                      PUDU_UI_PERM_STATE = 71,
+                      PUDU_UI_PERMISSIONED = 28, PUDU_UI_SELECTED = 29, PUDU_UI_LINKED = 30,
+                      PUDU_UI_STORED = 31;
 
 /* Run at the start of each wait, once the program has handled the event it
    was last handed; NULL until a capability needs it. */

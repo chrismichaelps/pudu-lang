@@ -5,7 +5,6 @@ import Control.Monad (filterM, forM_, unless, when)
 import Control.Exception (IOException, bracket, try)
 import System.IO.Temp (withSystemTempDirectory)
 import Data.List (intercalate, isSuffixOf, sort, sortOn)
-import Control.Applicative ((<|>))
 import Data.Maybe (fromMaybe)
 import GHC.Conc (getNumCapabilities, getNumProcessors, setNumCapabilities)
 import Pudu.Eval.Confinement (confine)
@@ -63,6 +62,8 @@ import Pudu.Backend.Target (NativeTarget (..), TargetRefusal (..), nativeTargetN
 import Pudu.Cli.Doctor (runDoctor)
 import Pudu.Backend.Toolchain.App (AppRequest (..), bundleIdentifier, compileApp)
 import Pudu.Backend.Toolchain.Assets (assetDirectory)
+import Pudu.Backend.Permissions (PermissionProblem (..), requestedKinds, settlePermissions)
+import Pudu.Backend.Identity (Identity (..), IdentityProblem (..), defaultIdentity, settleIdentity)
 import Pudu.Backend.Toolchain.Library (LibraryProducts (..), LibraryRequest (..), compileLibrary)
 import Pudu.Backend.Toolchain.Release (ReleaseConfig (..), defaultReleaseConfig)
 import Pudu.Backend.Toolchain
@@ -71,7 +72,7 @@ import Pudu.Backend.Toolchain
   , compileNative
   )
 import Pudu.Compiler.Lower (LowerResult (..), lowerLibrary, lowerProgram, programNativeModules)
-import Pudu.Compiler.Manifest (AppConfig (..), Manifest (..), defaultAppConfig, findManifestRoot, readManifest)
+import Pudu.Compiler.Manifest (Manifest (..), emptyManifest, findManifestRoot, manifestAppEntries, readManifest)
 import qualified Pudu.Diagnostic.Native as Native
 import Pudu.Frontend.Syntax (moduleSpan)
 import Pudu.Compiler.Program
@@ -821,24 +822,32 @@ buildNativeProgram style path target requested = do
                 let name = Text.pack (defaultTargetName path)
                 assets <- assetDirectory path
                 mRoot <- findManifestRoot (takeDirectory path)
-                manifest <- maybe (pure Nothing) (fmap Just . readManifest) mRoot
-                let rawCfg = maybe defaultAppConfig manifestApp manifest
-                    cfg = rawCfg{appConfigVersion = appConfigVersion rawCfg <|> (manifest >>= manifestVersion)}
-                    ident = fromMaybe (bundleIdentifier name) (appConfigIdentifier cfg)
-                let releaseCfg = case (mRoot, manifest) of
-                      (Just root, Just declared) -> releaseConfigOf root (manifestAppEntries declared)
-                      _ -> defaultReleaseConfig
+                manifest <- maybe (pure emptyManifest) readManifest mRoot
+                let (problems, permissions, unused) = settlePermissions (manifestPermissions manifest) (requestedKinds core)
+                    at = moduleSpan parsed
+                    fallback = defaultIdentity name (bundleIdentifier name)
+                    declaredVersion = [("version", version, 0) | Just version <- [manifestVersion manifest], not (any (\(key, _, _) -> key == "version") (manifestAppLines manifest))]
+                    identified = settleIdentity fallback (declaredVersion <> manifestAppLines manifest)
+                    identityProblems = either id (const []) identified
+                    identity = either (const fallback) id identified
+                    releaseCfg = maybe defaultReleaseConfig (\root -> releaseConfigOf root (manifestAppEntries manifest)) mRoot
+                unless (null problems && null identityProblems) $ do
+                  TextIO.putStrLn (renderProgramDiagnostics style program
+                    (map (permissionDiagnostic at) problems <> [Native.identityRefused at key line reason | IdentityProblem key line reason <- identityProblems]))
+                  exitFailure
+                mapM_ (TextIO.putStrLn . Native.permissionUnused) unused
                 compiled <- compileApp AppRequest
                   { appSource = emittedSource unit, appOutput = target, appTarget = chosen
-                  , appExports = emittedExports unit, appName = name, appIdentifier = ident
-                  , appAssets = assets, appConfig = cfg, appRelease = releaseCfg }
+                  , appExports = emittedExports unit, appName = name, appAssets = assets
+                  , appConfig = manifestApp manifest, appRelease = releaseCfg
+                  , appIdentity = identity, appPermissions = permissions }
                 case compiled of
                   Left failure -> toolchainFailed style program (moduleSpan parsed) failure
                   Right (warnings, findings) -> do
                     unless (Text.null warnings) $
                       TextIO.putStrLn warnings
                     mapM_ (TextIO.putStrLn . Native.ledgerWarning) findings
-                    TextIO.putStrLn (Text.pack target <> ": an application for " <> nativeTargetName chosen <> ", identified as " <> ident)
+                    TextIO.putStrLn (Text.pack target <> ": an application for " <> nativeTargetName chosen <> ", identified as " <> identityIdentifier identity)
               [] -> do
                 compiled <- compileLibrary LibraryRequest{librarySource = emittedSource unit, libraryOutput = target, libraryTarget = chosen, libraryExports = emittedExports unit}
                 case compiled of
@@ -875,6 +884,13 @@ toolchainDiagnostic spanValue failure = case failure of
     Native.targetRefusal spanValue target "a native build" "its shared-library output is designed but not built yet"
   ToolchainOutsideLedger target finding -> Native.ledgerRefusal spanValue target finding
   ToolchainAssetRefused reason -> Native.assetRefused spanValue reason
+
+{-| A manifest permission problem as a diagnostic at the root module. -}
+permissionDiagnostic :: Span -> PermissionProblem -> Diagnostic
+permissionDiagnostic spanValue problem = case problem of
+  Undeclared key -> Native.permissionUndeclared spanValue key
+  Unknown key line -> Native.permissionUnknown spanValue key line
+  ReasonMissing key line -> Native.permissionReasonMissing spanValue key line
 
 buildProgram :: RenderStyle -> FilePath -> FilePath -> Maybe FilePath -> IO ()
 buildProgram style path target runtime = do

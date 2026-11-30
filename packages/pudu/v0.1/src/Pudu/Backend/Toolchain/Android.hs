@@ -17,7 +17,7 @@ module Pudu.Backend.Toolchain.Android
   , compileApkWith
   , packageLinkFlags
   , packageManifest
-  , packageManifestWithConfig
+  , packageManifestWith
   ) where
 
 import Control.Exception (finally, mask)
@@ -34,6 +34,7 @@ import qualified Data.Text.Encoding as Encoding
 import Pudu.Backend.Emit.Entry (embeddedHeader, embeddedHeaderName)
 import Pudu.Backend.Runtime.Host.Compress (compressLibraryMarker)
 import Pudu.Backend.Toolchain (compilerFlags)
+import Pudu.Backend.Identity (Identity (..), defaultIdentity)
 import Pudu.Backend.Toolchain.Assets (stageAssets)
 import Pudu.Backend.Toolchain.Cache (nativeKey, restoreNative, storeNative)
 import Pudu.Backend.Toolchain.HostSources (androidHostSources, androidJavaSources, androidManifest)
@@ -137,14 +138,15 @@ compileAndroidLibrary tools source exports output = staged output $ \directory -
     whole signed with a key made for this build. `assets` is the asset
     directory and its checked files, packaged for the asset manager. -}
 compileApk :: AndroidTools -> Text -> [Text] -> Text -> FilePath -> Maybe (FilePath, [FilePath]) -> IO (Either ToolchainFailure Text)
-compileApk tools source exports label = compileApkWith tools source exports label defaultAppConfig defaultReleaseConfig
+compileApk tools source exports label = compileApkWith tools source exports label (defaultIdentity label ("org.pudu." <> packageName label)) [] defaultAppConfig defaultReleaseConfig
 
-{-| `compileApk` with the project's `[app]` metadata written into the
-    manifest and its release settings applied: a launcher icon compiled into
-    the package's resources when one is declared, and the store keystore
-    named by the environment used for signing in place of the build key. -}
-compileApkWith :: AndroidTools -> Text -> [Text] -> Text -> AppConfig -> ReleaseConfig -> FilePath -> Maybe (FilePath, [FilePath]) -> IO (Either ToolchainFailure Text)
-compileApkWith tools source exports label cfg release output assets = case toolSdk tools of
+{-| `compileApk` with the application's `identity`, the manifest entries of its
+    declared `permissions`, its `[app]` packaging settings, and its release
+    settings: a launcher icon compiled into the package's resources when one
+    is declared, and the store keystore named by the environment used for
+    signing in place of the build key. -}
+compileApkWith :: AndroidTools -> Text -> [Text] -> Text -> Identity -> [Text] -> AppConfig -> ReleaseConfig -> FilePath -> Maybe (FilePath, [FilePath]) -> IO (Either ToolchainFailure Text)
+compileApkWith tools source exports label identity permissions cfg release output assets = case toolSdk tools of
   Nothing -> pure (Left (ToolchainSdkMissing "android" "an Android SDK"))
   Just sdk -> do
     testing <- maybe False (not . null) <$> lookupEnv testBuildVariable
@@ -188,7 +190,7 @@ compileApkWith tools source exports label cfg release output assets = case toolS
           Just iconPath -> do
             present <- doesFileExist iconPath
             if present then void (stageAndroidIcon iconPath directory) >> pure True else pure False
-        let declared = packageManifestWithConfig testing label cfg
+        let declared = packageManifestWith testing label identity permissions cfg
             withIcon = if hasIcon
               then Text.replace "android:hasCode=\"true\"" "android:hasCode=\"true\" android:icon=\"@mipmap/ic_launcher\"" declared
               else declared
@@ -302,27 +304,25 @@ testBuildVariable = "PUDU_ANDROID_TEST_BUILD"
 packageLinkFlags :: Bool -> [String]
 packageLinkFlags testing = ["--debug-mode" | testing]
 
-{-| The manifest for a program's label. A test build also carries the marker
-    the activity requires before it reads self-test extras. -}
-packageManifest :: Bool -> Text -> Text
-packageManifest testing label = packageManifestWithConfig testing label defaultAppConfig
+{-| The manifest for a program named `label` with its `identity` and the
+    entries of its declared `permissions`, over the default packaging settings. -}
+packageManifest :: Bool -> Text -> Identity -> [Text] -> Text
+packageManifest testing label identity permissions = packageManifestWith testing label identity permissions defaultAppConfig
 
-packageManifestWithConfig :: Bool -> Text -> AppConfig -> Text
-packageManifestWithConfig testing label cfg = withTestMarker
+{-| The manifest for a program named `label` with its `identity`, the entries
+    of its declared `permissions`, and its `[app]` packaging settings. The
+    package is the declared identifier, or one derived from the label; each
+    scheme the application opens is a VIEW filter; a permission the `[app]`
+    table lists without a manifest entry is added. A test build also carries
+    the marker the activity requires before it reads self-test extras. -}
+packageManifestWith :: Bool -> Text -> Identity -> [Text] -> AppConfig -> Text
+packageManifestWith testing label identity permissions cfg
+  | testing = Text.replace "  </application>" (selfTestMarker <> "\n  </application>") oriented
+  | otherwise = oriented
  where
-  pkg = fromMaybe ("org.pudu." <> packageName label) (appConfigIdentifier cfg)
-  shown = fromMaybe label (appConfigDisplayName cfg)
-  verName = fromMaybe "1.0" (appConfigVersion cfg)
-  verCode = fromMaybe "1" (appConfigBuild cfg)
-  base =
-    Text.replace "org.pudu.PUDU_PACKAGE" (escaped pkg)
-      . Text.replace "PUDU_LABEL" (escaped shown)
-      . Text.replace "android:versionCode=\"1\"" ("android:versionCode=\"" <> escaped verCode <> "\"")
-      . Text.replace "android:versionName=\"1.0\"" ("android:versionName=\"" <> escaped verName <> "\"")
-      $ Text.pack androidManifest
-  permXml = Text.unlines
+  listed =
     [ "  <uses-permission android:name=\"" <> androidPerm <> "\" />"
-    | (p, androidPerm) <-
+    | (key, androidPerm) <-
         [ ("camera", "android.permission.CAMERA")
         , ("location", "android.permission.ACCESS_FINE_LOCATION")
         , ("biometrics", "android.permission.USE_BIOMETRIC")
@@ -330,28 +330,33 @@ packageManifestWithConfig testing label cfg = withTestMarker
         , ("photos", "android.permission.READ_MEDIA_IMAGES")
         , ("microphone", "android.permission.RECORD_AUDIO")
         ]
-    , p `elem` appConfigPermissions cfg
+    , key `elem` appConfigPermissions cfg
+    , not (any (Text.isInfixOf androidPerm) permissions)
     ]
-  withPerms = if Text.null permXml then base else Text.replace "  <application" (permXml <> "  <application") base
-  withOrient = case appConfigOrientation cfg of
-    Just "portrait" -> Text.replace "android:exported=\"true\"" "android:exported=\"true\"\n        android:screenOrientation=\"portrait\"" withPerms
-    Just "landscape" -> Text.replace "android:exported=\"true\"" "android:exported=\"true\"\n        android:screenOrientation=\"landscape\"" withPerms
-    _ -> withPerms
-  withScheme = case appConfigScheme cfg of
-    Nothing -> withOrient
-    Just s ->
-      let filterXml = Text.unlines
-            [ "      <intent-filter>"
-            , "        <action android:name=\"android.intent.action.VIEW\" />"
-            , "        <category android:name=\"android.intent.category.DEFAULT\" />"
-            , "        <category android:name=\"android.intent.category.BROWSABLE\" />"
-            , "        <data android:scheme=\"" <> escaped s <> "\" />"
-            , "      </intent-filter>"
-            ]
-       in Text.replace "    </activity>" (filterXml <> "    </activity>") withOrient
-  withTestMarker
-    | testing = Text.replace "  </application>" (selfTestMarker <> "\n  </application>") withScheme
-    | otherwise = withScheme
+  oriented = case appConfigOrientation cfg of
+    Just "portrait" -> Text.replace "android:exported=\"true\"" "android:exported=\"true\"\n        android:screenOrientation=\"portrait\"" named
+    Just "landscape" -> Text.replace "android:exported=\"true\"" "android:exported=\"true\"\n        android:screenOrientation=\"landscape\"" named
+    _ -> named
+  package
+    | identityDeclared identity = Text.replace "-" "_" (identityIdentifier identity)
+    | otherwise = "org.pudu." <> packageName label
+  -- Applied from the last pair to the first, so the name, the only free text,
+  -- is placed after every other placeholder is gone and cannot be mistaken for one.
+  named = foldr (uncurry Text.replace) (Text.pack androidManifest)
+    [ ("PUDU_LABEL", escaped (identityName identity))
+    , ("PUDU_VERSION", escaped (identityVersion identity))
+    , ("PUDU_BUILD", Text.pack (show (identityBuild identity)))
+    , ("PUDU_PACKAGE", package)
+    , ("PUDU_LINKS", Text.concat (map linkFilter (identitySchemes identity)))
+    , ("  <application", Text.concat [entry <> "\n" | entry <- permissions <> listed] <> "  <application")
+    ]
+  linkFilter scheme = Text.unlines
+    [ "      <intent-filter>"
+    , "        <action android:name=\"android.intent.action.VIEW\" />"
+    , "        <category android:name=\"android.intent.category.DEFAULT\" />"
+    , "        <category android:name=\"android.intent.category.BROWSABLE\" />"
+    , "        <data android:scheme=\"" <> escaped scheme <> "\" />"
+    , "      </intent-filter>" ]
 
 selfTestMarker :: Text
 selfTestMarker = "    <meta-data android:name=\"org.pudu.selftest\" android:value=\"true\" />"

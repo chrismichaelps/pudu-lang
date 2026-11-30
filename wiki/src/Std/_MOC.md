@@ -270,6 +270,8 @@ STARTTLS use [[Std Tls]]. [[Std Compress Gzip]] delegates to [[Eval Compress]] a
 - [[Std Mobile Access]] — accessibility traits as a mask, with hints and values (#930).
 - [[Std Mobile Feedback]] — alerts, action sheets and haptics as commands with a reported choice (#930).
 - [[Std Mobile System]] — open, share, clipboard and status bar as commands with reported answers (#974).
+- [[Std Mobile Storage]] — plain and secure key-value storage as commands with a reported read (#980).
+- [[Std Num]] — `parseInt` and `parseIntIn`, the public integer parser shared by the standard library (#980).
 - [[Std Mobile Events]] — host event decoding behind the mobile wait.
 - [[Std Mobile Navigation]] — native page stack and page sheet model.
 - [[Std Mobile Resource]] — pure table of keyed network requests, retries and the commands for the host.
@@ -279,3 +281,4 @@ STARTTLS use [[Std Tls]]. [[Std Compress Gzip]] delegates to [[Eval Compress]] a
 - [[Std Mobile Spring]] — pure damped harmonic spring physics solver for 120 Hz GPU-composited animations (#1051).
 - [[Std Mobile Canvas]] — pure fixed-point 2D vector display-list builder for native GPU Canvas surfaces (#1057).
 - [[Std Mobile Essentials]] — typed helpers for sandboxed dirs, locale, custom fonts, fast prefs, keyboard input modes, and accessibility announcements/queries (#1065).
+- [[Std Mobile Permission]] — closed permission kinds and states, and the request commits for them (#976).
