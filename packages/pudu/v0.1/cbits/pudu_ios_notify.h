@@ -59,8 +59,8 @@ static void pudu_notify_launch(void) {
   UNUserNotificationCenter.currentNotificationCenter.delegate = pudu_notifications;
 }
 
-/* NOTIFY: the id, the delay in seconds, the title, then the body. */
-static void pudu_do_notify(pudu_reader *reader) {
+/* SCHEDULE_NOTE: the id, the delay in seconds, the title, then the body. */
+static void pudu_do_schedule_note(pudu_reader *reader) {
   uint32_t id = pudu_word(reader), delay = pudu_word(reader);
   NSString *title = pudu_text(reader), *body = pudu_text(reader);
   UNMutableNotificationContent *content = [UNMutableNotificationContent new];
@@ -83,7 +83,7 @@ static void pudu_do_unnotify(pudu_reader *reader) {
 
 static void pudu_notify_launch(void) {}
 
-static void pudu_do_notify(pudu_reader *reader) {
+static void pudu_do_schedule_note(pudu_reader *reader) {
   (void)pudu_word(reader);
   (void)pudu_word(reader);
   (void)pudu_text(reader);

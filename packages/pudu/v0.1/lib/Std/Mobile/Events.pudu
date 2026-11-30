@@ -136,16 +136,15 @@ export fn carriesText(raw: UInt64) -> Bool {
   let k = raw >> 32
   k == CHANGED || k == FETCHED || k == PASTED || k == KEYCHAIN_VALUE || k == MEDIA_PICKED || k == DIRS_EVENT
     || k == LOCALIZED || k == PREF_VALUE || k == WS_EVENT || k == BIOMETRIC_RESULT || k == NOTIFY_RESULT || k == URL_OPENED
+    || k == LINKED || k == STORED || k == DESCRIBED || k == IMAGE_PICKED || k == CONTACT_PICKED || k == FILED
 }
-export fn carriesText(raw: UInt64) -> Bool { raw >> 32 == CHANGED || raw >> 32 == FETCHED || raw >> 32 == PASTED || raw >> 32 == LINKED || raw >> 32 == STORED || raw >> 32 == DESCRIBED || raw >> 32 == IMAGE_PICKED || raw >> 32 == CONTACT_PICKED || raw >> 32 == FILED }
 
 /// Whether a host event's kind carries a detail word the host holds for it.
 export fn carriesDetail(raw: UInt64) -> Bool {
   let k = raw >> 32
   DETAILED.containsKey(k) || MEASURED.containsKey(k) || k == FETCHED || k == KEYCHAIN_VALUE || k == MEDIA_PICKED
-    || k == WS_EVENT || k == BIOMETRIC_RESULT || k == NOTIFY_RESULT
-  DETAILED.containsKey(raw >> 32) || MEASURED.containsKey(raw >> 32) || raw >> 32 == FETCHED || raw >> 32 == STORED || raw >> 32 == DESCRIBED || raw >> 32 == IMAGE_PICKED || raw >> 32 == CONTACT_PICKED
-    || raw >> 32 == FILED
+    || k == WS_EVENT || k == BIOMETRIC_RESULT || k == NOTIFY_RESULT || k == STORED || k == DESCRIBED
+    || k == IMAGE_PICKED || k == CONTACT_PICKED || k == FILED
 }
 
 /// Whether a host event's kind carries signed words the host holds for it.

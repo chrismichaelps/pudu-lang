@@ -50,13 +50,6 @@ public final class PuduActivity extends Activity {
     PuduPlatform.handleIntent(getIntent());
   }
 
-  @Override protected void onNewIntent(Intent intent) {
-    super.onNewIntent(intent);
-    PuduPlatform.handleIntent(intent);
-    linked(getIntent());
-    PuduNotify.opened(getIntent());
-  }
-
   /** A package built with PUDU_ANDROID_TEST_BUILD: debuggable and carrying
    *  the org.pudu.selftest marker in its manifest. */
   private boolean testBuild() {
@@ -144,6 +137,7 @@ public final class PuduActivity extends Activity {
   @Override protected void onNewIntent(Intent intent) {
     super.onNewIntent(intent);
     setIntent(intent);
+    PuduPlatform.handleIntent(intent);
     linked(intent);
     PuduNotify.opened(intent);
   }

@@ -173,7 +173,7 @@ static void pudu_do_secure(pudu_reader *reader) {
 }
 
 /* TOAST: the text, shown near the bottom for two seconds, then faded out. */
-static void pudu_do_toast(pudu_reader *reader) {
+static void pudu_do_brief_toast(pudu_reader *reader) {
   NSString *text = pudu_text(reader);
   UIView *root = pudu_alert_presenter.view;
   UILabel *label = [UILabel new];

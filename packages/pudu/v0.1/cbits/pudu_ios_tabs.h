@@ -271,7 +271,7 @@ static void pudu_test_tabs(void (^done)(void)) {
       done();
       return;
     }
-    if (tabs == nil || first.transitionCoordinator != nil || tabs.presenting || tabs.pending != nil || pudu_events.count > 0) return;
+    if (tabs == nil || first.transitionCoordinator != nil || tabs.presenting || tabs.pending != nil || pudu_ring_count > 0) return;
     UIView *home = first.viewControllers.firstObject.view;
     PuduPage *sheet = tabs.sheet;
     BOOL sheetShown = sheet != nil && sheet.presentingViewController != nil && !sheet.isBeingPresented;

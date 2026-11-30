@@ -12,7 +12,7 @@
 #include "pudu_android_nodes.h"
 
 /* NOTIFY: the id, the delay in seconds, the title, then the body. */
-static void pudu_do_notify(JNIEnv *env, pudu_reader *reader) {
+static void pudu_do_schedule_note(JNIEnv *env, pudu_reader *reader) {
   uint32_t id = pudu_word(reader), delay = pudu_word(reader);
   jstring title = pudu_text(env, reader), body = pudu_text(env, reader);
   pudu_bridge(env, "notify", "(IJLjava/lang/String;Ljava/lang/String;)V", (jint)id, (jlong)delay, title, body);
@@ -98,7 +98,7 @@ static void pudu_do_audio(JNIEnv *env, pudu_reader *reader) {
 }
 
 /* KEYBOARD: no words. */
-static void pudu_do_keyboard(JNIEnv *env, pudu_reader *reader) {
+static void pudu_do_dismiss_keyboard(JNIEnv *env, pudu_reader *reader) {
   (void)reader;
   pudu_bridge(env, "keyboard", "()V");
 }
@@ -140,7 +140,7 @@ static void pudu_do_secure(JNIEnv *env, pudu_reader *reader) {
   pudu_bridge(env, "secure", "(Z)V", (jboolean)(on == 1));
 }
 
-static void pudu_do_toast(JNIEnv *env, pudu_reader *reader) { pudu_bridge(env, "toast", "(Ljava/lang/String;)V", pudu_text(env, reader)); }
+static void pudu_do_brief_toast(JNIEnv *env, pudu_reader *reader) { pudu_bridge(env, "toast", "(Ljava/lang/String;)V", pudu_text(env, reader)); }
 
 /* Unix seconds from a high signed word and a low word. */
 static jlong pudu_seconds(pudu_reader *reader) {
