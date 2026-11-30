@@ -199,6 +199,62 @@ static void pudu_do_columns(JNIEnv *env, pudu_reader *reader) {
 }
 
 
+static void pudu_do_net_query(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "netQuery", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_ws_open(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring url = pudu_text(env, reader);
+  pudu_bridge(env, "wsOpen", "(ILjava/lang/String;)V", (jint)tag, url);
+}
+
+static void pudu_do_ws_send(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring msg = pudu_text(env, reader);
+  pudu_bridge(env, "wsSend", "(ILjava/lang/String;)V", (jint)tag, msg);
+}
+
+static void pudu_do_ws_close(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  uint32_t code = pudu_word(reader);
+  pudu_bridge(env, "wsClose", "(II)V", (jint)tag, (jint)code);
+}
+
+static void pudu_do_biometric(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring reason = pudu_text(env, reader);
+  pudu_bridge(env, "biometric", "(ILjava/lang/String;)V", (jint)tag, reason);
+}
+
+static void pudu_do_notify(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  uint32_t delay = pudu_word(reader);
+  jstring title = pudu_text(env, reader);
+  jstring body = pudu_text(env, reader);
+  pudu_bridge(env, "notifyLocal", "(IILjava/lang/String;Ljava/lang/String;)V", (jint)tag, (jint)delay, title, body);
+}
+
+static void pudu_do_screen_cfg(JNIEnv *env, pudu_reader *reader) {
+  uint32_t awake = pudu_word(reader);
+  int32_t bright = (int32_t)pudu_word(reader);
+  pudu_bridge(env, "screenCfg", "(ZI)V", (jboolean)(awake != 0), (jint)bright);
+}
+
+static void pudu_do_blur(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t style = pudu_word(reader);
+  if (style > 4) pudu_stream_defect("used unknown blur style", style);
+  pudu_bridge(env, "blur", "(Landroid/view/View;I)V", pudu_nodes[node], (jint)style);
+}
+
+static void pudu_do_perm_query(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  uint32_t kind = pudu_word(reader);
+  if (kind > 4) pudu_stream_defect("used unknown permission kind", kind);
+  pudu_bridge(env, "permQuery", "(II)V", (jint)tag, (jint)kind);
+}
+
 static void pudu_do_append(JNIEnv *env, pudu_reader *reader) { pudu_place(env, reader, 0); }
 static void pudu_do_insert(JNIEnv *env, pudu_reader *reader) { pudu_place(env, reader, 1); }
 
@@ -351,6 +407,9 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_DIRS] = pudu_do_dirs, [PUDU_UI_LOCALE] = pudu_do_locale,
   [PUDU_UI_FONT] = pudu_do_font, [PUDU_UI_PREF] = pudu_do_pref, [PUDU_UI_INPUT_MODE] = pudu_do_input_mode,
   [PUDU_UI_ANNOUNCE] = pudu_do_announce, [PUDU_UI_A11Y_QUERY] = pudu_do_a11y_query,
+  [PUDU_UI_NET_QUERY] = pudu_do_net_query, [PUDU_UI_WS_OPEN] = pudu_do_ws_open, [PUDU_UI_WS_SEND] = pudu_do_ws_send,
+  [PUDU_UI_WS_CLOSE] = pudu_do_ws_close, [PUDU_UI_BIOMETRIC] = pudu_do_biometric, [PUDU_UI_NOTIFY] = pudu_do_notify,
+  [PUDU_UI_SCREEN_CFG] = pudu_do_screen_cfg, [PUDU_UI_BLUR] = pudu_do_blur, [PUDU_UI_PERM_QUERY] = pudu_do_perm_query,
   [PUDU_UI_OPTIONS] = pudu_do_options, [PUDU_UI_COUNT] = pudu_do_count, [PUDU_UI_MOMENT] = pudu_do_moment,
   [PUDU_UI_KEYCHAIN] = pudu_do_keychain, [PUDU_UI_POWER_QUERY] = pudu_do_power_query, [PUDU_UI_MEDIA_PICK] = pudu_do_media_pick,
 };

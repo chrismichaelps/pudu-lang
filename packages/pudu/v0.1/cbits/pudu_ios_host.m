@@ -30,6 +30,7 @@
 #include "pudu_ios_system.h"
 #include "pudu_ios_secure.h"
 #include "pudu_ios_essentials.h"
+#include "pudu_ios_platform.h"
 #include "pudu_ios_capability_test.h"
 
 static UIView *pudu_surface;
@@ -552,6 +553,10 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_DIRS] = pudu_do_dirs, [PUDU_UI_LOCALE] = pudu_do_locale,
   [PUDU_UI_FONT] = pudu_do_font, [PUDU_UI_PREF] = pudu_do_pref, [PUDU_UI_INPUT_MODE] = pudu_do_input_mode,
   [PUDU_UI_ANNOUNCE] = pudu_do_announce, [PUDU_UI_A11Y_QUERY] = pudu_do_a11y_query,
+  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_NET_QUERY] = pudu_do_net_query, [PUDU_UI_WS_OPEN] = pudu_do_ws_open,
+  [PUDU_UI_WS_SEND] = pudu_do_ws_send, [PUDU_UI_WS_CLOSE] = pudu_do_ws_close, [PUDU_UI_BIOMETRIC] = pudu_do_biometric,
+  [PUDU_UI_NOTIFY] = pudu_do_notify, [PUDU_UI_SCREEN_CFG] = pudu_do_screen_cfg, [PUDU_UI_BLUR] = pudu_do_blur,
+  [PUDU_UI_PERM_QUERY] = pudu_do_perm_query,
 };
 
 /* Applies one commit: every instruction in order inside one CATransaction. */
@@ -622,6 +627,7 @@ static void pudu_report(UIView *view) {
   pudu_alert_presenter = controller;
   pudu_observe_lifecycle();
   pudu_observe_memory();
+  pudu_observe_keyboard();
   pudu_target = [PuduTarget new];
   self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   self.window.rootViewController = controller;
@@ -632,6 +638,12 @@ static void pudu_report(UIView *view) {
   CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{ [self run]; });
   CFRunLoopWakeUp(CFRunLoopGetMain());
   if (getenv("PUDU_UI_SELFTEST") != NULL) [self performSelector:@selector(selfTest) withObject:nil afterDelay:0.5];
+  return YES;
+}
+- (BOOL)application:(UIApplication *)application openURL:(NSURL *)url options:(NSDictionary<UIApplicationOpenURLOptionsKey, id> *)options {
+  (void)application;
+  (void)options;
+  if (url != nil) pudu_queue(PUDU_UI_URL_OPENED, 0, url.absoluteString, 0);
   return YES;
 }
 - (void)run {

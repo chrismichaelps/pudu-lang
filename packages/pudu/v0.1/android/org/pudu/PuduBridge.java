@@ -547,6 +547,17 @@ public final class PuduBridge {
   }
   static void powerQuery(int tag) { PuduSecure.powerQuery(tag); }
   static void mediaPick(int tag, int kind) { PuduSecure.mediaPick(tag, kind); }
+  static void netQuery(int tag) { PuduPlatform.netQuery(tag); }
+  static void wsOpen(int tag, String url) { PuduPlatform.wsOpen(tag, url); }
+  static void wsSend(int tag, String msg) { PuduPlatform.wsSend(tag, msg); }
+  static void wsClose(int tag, int code) { PuduPlatform.wsClose(tag, code); }
+  static void biometric(int tag, String reason) { PuduPlatform.biometric(tag, reason); }
+  static void notifyLocal(int tag, int delaySeconds, String title, String body) {
+    PuduPlatform.notifyLocal(tag, delaySeconds, title, body);
+  }
+  static void screenCfg(boolean keepAwake, int brightnessMilli) { PuduPlatform.screenCfg(keepAwake, brightnessMilli); }
+  static void blur(View view, int style) { PuduPlatform.blur(view, style); }
+  static void permQuery(int tag, int kind) { PuduPlatform.permQuery(tag, kind); }
   static void source(android.widget.ImageView view, int origin, int scaling, String location) {
     PuduImage.source(view, origin, scaling, location);
   }

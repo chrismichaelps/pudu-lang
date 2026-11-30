@@ -37,6 +37,13 @@ const DIRS_EVENT: UInt64 = 61u64
 const LOCALIZED: UInt64 = 62u64
 const PREF_VALUE: UInt64 = 63u64
 const A11Y_STATE: UInt64 = 64u64
+const KEYBOARD: UInt64 = 65u64
+const NET_STATE: UInt64 = 66u64
+const WS_EVENT: UInt64 = 67u64
+const BIOMETRIC_RESULT: UInt64 = 68u64
+const NOTIFY_RESULT: UInt64 = 69u64
+const URL_OPENED: UInt64 = 70u64
+const PERM_STATE: UInt64 = 71u64
 
 /// Each event kind's constructor, given the tag and the text the host holds.
 const EVENTS: Map[UInt64, fn(UInt32, Str) -> View.Event] = mapOf([
@@ -51,7 +58,8 @@ const EVENTS: Map[UInt64, fn(UInt32, Str) -> View.Event] = mapOf([
     (PASTED, |tag: UInt32, text: Str| View.Pasted(tag, text)),
     (DIRS_EVENT, |tag: UInt32, text: Str| View.Dirs(tag, text)),
     (LOCALIZED, |tag: UInt32, text: Str| View.Localized(tag, text)),
-    (PREF_VALUE, |tag: UInt32, text: Str| View.PrefValue(tag, text))
+    (PREF_VALUE, |tag: UInt32, text: Str| View.PrefValue(tag, text)),
+    (URL_OPENED, |_tag: UInt32, text: Str| View.UrlOpened(text))
   ])
 
 /// Each detailed event kind's constructor, given the tag and the detail word.
@@ -66,7 +74,9 @@ const DETAILED: Map[UInt64, fn(UInt32, UInt32) -> Option[View.Event]] = mapOf([
     (COLORED, |reported: UInt32, rgba: UInt32| Some(View.Colored(reported, rgba))),
     (IMAGED, |reported: UInt32, loaded: UInt32| flagged(loaded, |done: Bool| View.Imaged(reported, done))),
     (OPENED, |reported: UInt32, opened: UInt32| flagged(opened, |done: Bool| View.Opened(reported, done))),
-    (SHARED, |reported: UInt32, shared: UInt32| flagged(shared, |done: Bool| View.Shared(reported, done)))
+    (SHARED, |reported: UInt32, shared: UInt32| flagged(shared, |done: Bool| View.Shared(reported, done))),
+    (NET_STATE, |reported: UInt32, flags: UInt32| Some(View.NetState(reported, flags))),
+    (PERM_STATE, |reported: UInt32, status: UInt32| Some(View.PermState(reported, status)))
   ])
 
 /// Each measured event kind's constructor, given the tag, the detail word and
@@ -78,7 +88,8 @@ const MEASURED: Map[UInt64, fn(UInt32, UInt32, Array[Int32]) -> Option[View.Even
     (DATED, |reported: UInt32, _bit: UInt32, values: Array[Int32]| dated(reported, &values)),
     (POWER_STATE, |reported: UInt32, flags: UInt32, values: Array[Int32]| powerState(reported, flags, &values)),
     (TICK, |_reported: UInt32, dtMicros: UInt32, values: Array[Int32]| ticked(dtMicros, &values)),
-    (A11Y_STATE, |reported: UInt32, flags: UInt32, values: Array[Int32]| a11yState(reported, flags, &values))
+    (A11Y_STATE, |reported: UInt32, flags: UInt32, values: Array[Int32]| a11yState(reported, flags, &values)),
+    (KEYBOARD, |_reported: UInt32, _bit: UInt32, values: Array[Int32]| keyboarded(&values))
   ])
 
 /// Whether a host event's kind carries text the host holds for it.
@@ -87,11 +98,13 @@ export fn carriesText(raw: UInt64) -> Bool {
   k == CHANGED || k == FETCHED || k == PASTED || k == KEYCHAIN_VALUE || k == MEDIA_PICKED
 }
   k == CHANGED || k == FETCHED || k == PASTED || k == DIRS_EVENT || k == LOCALIZED || k == PREF_VALUE
+  k == CHANGED || k == FETCHED || k == PASTED || k == WS_EVENT || k == BIOMETRIC_RESULT || k == NOTIFY_RESULT || k == URL_OPENED
 
 /// Whether a host event's kind carries a detail word the host holds for it.
 export fn carriesDetail(raw: UInt64) -> Bool {
   let k = raw >> 32
   DETAILED.containsKey(k) || MEASURED.containsKey(k) || k == FETCHED || k == KEYCHAIN_VALUE || k == MEDIA_PICKED
+  DETAILED.containsKey(k) || MEASURED.containsKey(k) || k == FETCHED || k == WS_EVENT || k == BIOMETRIC_RESULT || k == NOTIFY_RESULT
 }
 
 /// Whether a host event's kind carries signed words the host holds for it.
@@ -114,12 +127,16 @@ export fn eventWithDetail(raw: UInt64, text: Str, detail: UInt32) -> View.Event 
 /// decode through `MEASURED`, detailed kinds through `DETAILED`, every other
 /// kind through `event`. Words the host never writes read as `Stopped`.
 export fn eventWithWords(raw: UInt64, text: Str, detail: UInt32, values: Array[Int32]) -> View.Event {
+  let k = raw >> 32
   match convertInteger[UInt32](raw & 0xffffffffu64) {
-    case Some(reported) if raw >> 32 == FETCHED => fetched(reported, detail, text, &values)
+    case Some(reported) if k == FETCHED => fetched(reported, detail, text, &values)
+    case Some(reported) if k == WS_EVENT => View.WsEvent(reported, detail, text)
+    case Some(reported) if k == BIOMETRIC_RESULT => View.BiometricResult(reported, detail == 1u32, text)
+    case Some(reported) if k == NOTIFY_RESULT => View.NotifyResult(reported, detail == 1u32, text)
     case Some(reported) if raw >> 32 == KEYCHAIN_VALUE => orStopped(flagged(detail, |ok: Bool| View.KeychainValue(reported, text, ok)))
     case Some(reported) if raw >> 32 == MEDIA_PICKED => orStopped(flagged(detail, |ok: Bool| View.MediaPicked(reported, text, ok)))
     case Some(reported) => {
-      match (MEASURED.get(raw >> 32), DETAILED.get(raw >> 32)) {
+      match (MEASURED.get(k), DETAILED.get(k)) {
         case (Some(made), _) => orStopped(made(reported, detail, values))
         case (_, Some(made)) => orStopped(made(reported, detail))
         case _ => event(raw, text)
@@ -228,4 +245,11 @@ fn a11yState(reported: UInt32, flags: UInt32, values: &Array[Int32]) -> Option[V
     return None
   }
   Some(View.A11yState(reported, flags, values[0]))
+}
+
+fn keyboarded(values: &Array[Int32]) -> Option[View.Event] {
+  if values.length() < 2 {
+    return None
+  }
+  Some(View.Keyboard(values[0], values[1]))
 }

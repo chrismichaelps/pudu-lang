@@ -101,6 +101,8 @@ tags: [moc, module, stdlib]
 - [[Std Db Session]] — becoming a connection, and one message across it at a time.
 - [[Std Db]] — queries, rows, transactions, and pools over a session.
 - [[Std App]] — the program as a value: what starts it, and what stops it.
+- [[Std Mobile App]] — declarative mobile MVU application loop and fluent view builders.
+- [[Std Mobile Platform]] — typed codecs and constants for keyboard, network reachability, WebSockets, biometrics, local notifications, screen wake-lock, blur, deep links, and permissions.
 - [[Std Html]] — a page as a value, with typed eager or deferred conditional construction.
 - [[Std Html Bounded]] — iterative HTML rendering that stops at an exact UTF-8 output budget.
 - [[Std Html Memo]] — rendered fragments kept by key in a shared cache, built and rendered once.

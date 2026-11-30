@@ -93,6 +93,13 @@ export type Event
   | Localized(UInt32, Str)
   | PrefValue(UInt32, Str)
   | A11yState(UInt32, UInt32, Int32)
+  | Keyboard(Int32, Int32)
+  | NetState(UInt32, UInt32)
+  | WsEvent(UInt32, UInt32, Str)
+  | BiometricResult(UInt32, Bool, Str)
+  | NotifyResult(UInt32, Bool, Str)
+  | UrlOpened(Str)
+  | PermState(UInt32, UInt32)
   | Stopped
 
 /// A node the platform shows: its id, the view it shows, and the nodes of

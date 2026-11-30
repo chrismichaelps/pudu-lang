@@ -70,6 +70,13 @@ tags: [changelog]
   and `test-fixtures/stdlib/UsesMobileEssentials.pudu`.
   [[Std Mobile Essentials]] · [[iOS Host Essentials]] · [[Android Host Essentials]] · [[UsesMobileEssentials Fixture]] refs #1065
 
+## 2026-11-29 — Next-gen declarative mobile App DX and iOS/Android platform services (#1067)
+
+- Added `Std.Mobile.App` declarative MVU runtime (`run`, `runWith`) and fluent view builders over `Std.Mobile.View` and `Std.Mobile.Host`.
+- Added `Std.Mobile.Platform`, `pudu_ios_platform.h`, and `PuduPlatform.java` implementing keyboard frame events (`65`), network reachability (`136` → `66`), native WebSockets (`137..139` → `67`), biometric authentication (`140` → `68`), local notifications (`141` → `69`), screen wake-lock & brightness (`142`), native blur/vibrancy (`143`), deep-link URL events (`70`), and unified permissions query (`144` → `71`).
+- Linked `-framework Network`, `-framework LocalAuthentication`, and `-framework UserNotifications` in `Pudu.Backend.Toolchain.App`.
+  [[Std Mobile App]] · [[Std Mobile Platform]] · [[iOS Host Platform]] · [[Android Host Platform]] · [[UsesMobileNextGen]] refs #1067
+
 ## 2026-11-29 — 3-shard parallel iOS Simulator CI with overlapped cold boots and -O1 compiler
 
 - Sharded `.github/workflows/ios-simulator.yml` across 3 parallel runners

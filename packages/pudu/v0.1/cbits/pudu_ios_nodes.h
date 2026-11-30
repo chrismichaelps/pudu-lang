@@ -31,7 +31,9 @@ enum { PUDU_UI_CREATE = 1, PUDU_UI_TEXT = 2, PUDU_UI_APPEND = 3, PUDU_UI_ROOT = 
        PUDU_UI_FOCUS = 126, PUDU_UI_SCROLL_TO = 127,
        PUDU_UI_TOAST = 128,
        PUDU_UI_DIRS = 129, PUDU_UI_LOCALE = 130, PUDU_UI_FONT = 131, PUDU_UI_PREF = 132,
-       PUDU_UI_INPUT_MODE = 133, PUDU_UI_ANNOUNCE = 134, PUDU_UI_A11Y_QUERY = 135, PUDU_UI_INSTRUCTIONS = 148 };
+       PUDU_UI_INPUT_MODE = 133, PUDU_UI_ANNOUNCE = 134, PUDU_UI_A11Y_QUERY = 135,
+       PUDU_UI_NET_QUERY = 136, PUDU_UI_WS_OPEN = 137, PUDU_UI_WS_SEND = 138, PUDU_UI_WS_CLOSE = 139, PUDU_UI_BIOMETRIC = 140,
+       PUDU_UI_NOTIFY = 141, PUDU_UI_SCREEN_CFG = 142, PUDU_UI_BLUR = 143, PUDU_UI_PERM_QUERY = 144, PUDU_UI_INSTRUCTIONS = 148 };
 enum { PUDU_UI_LABEL = 1, PUDU_UI_BUTTON = 2, PUDU_UI_COLUMN = 3, PUDU_UI_ROW = 4, PUDU_UI_FIELD = 5, PUDU_UI_TOGGLE = 6,
        PUDU_UI_SCROLL = 7, PUDU_UI_LIST = 8, PUDU_UI_MATERIAL = 9, PUDU_UI_PROGRESS = 10, PUDU_UI_ACTIVITY = 11,
        PUDU_UI_SLIDER = 12, PUDU_UI_STEPPER = 13, PUDU_UI_SEGMENTS = 14, PUDU_UI_WHEEL = 15, PUDU_UI_DATE = 16,
@@ -151,6 +153,8 @@ static inline UIView *pudu_node_view(uint32_t node) {
 static inline uint32_t pudu_node_id(pudu_reader *reader) {
   uint32_t node = pudu_word(reader);
   if (node >= pudu_arena_high || pudu_arena[node].view == NULL) pudu_stream_defect("named node before creating it:", node);
+  if (node >= pudu_nodes.count || pudu_nodes[node] == [NSNull null])
+    pudu_stream_defect("named node before creating it:", node);
   return node;
 }
 
