@@ -184,7 +184,7 @@ static void pudu_do_blur(pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
   uint32_t style = pudu_word(reader);
   if (style > 4) pudu_stream_defect("used unknown blur style", style);
-  UIView *view = pudu_nodes[node];
+  UIView *view = pudu_node_view(node);
   UIView *existing = [view viewWithTag:90143];
   [existing removeFromSuperview];
   if (style == 0) return;

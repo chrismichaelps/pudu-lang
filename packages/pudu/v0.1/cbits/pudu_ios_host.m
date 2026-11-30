@@ -334,7 +334,7 @@ static void pudu_do_transform(pudu_reader *reader) {
   CGAffineTransform m = CGAffineTransformMakeTranslation(tx, ty);
   if (rotRad != 0.0) m = CGAffineTransformRotate(m, rotRad);
   if (sx != 1.0 || sy != 1.0) m = CGAffineTransformScale(m, sx, sy);
-  ((UIView *)pudu_nodes[node]).transform = m;
+  ((UIView *)pudu_node_view(node)).transform = m;
 }
 
 /* OPACITY: GPU-composited layer alpha in permille (0..1000). */
@@ -342,7 +342,7 @@ static void pudu_do_opacity(pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
   uint32_t permille = pudu_word(reader);
   if (permille > 1000) pudu_stream_defect("set opacity above 1000 permille:", permille);
-  ((UIView *)pudu_nodes[node]).alpha = (CGFloat)permille / 1000.0;
+  ((UIView *)pudu_node_view(node)).alpha = (CGFloat)permille / 1000.0;
 }
 
 /* BOX: native card/pill/surface styling via CALayer continuous squircles,
@@ -356,7 +356,7 @@ static void pudu_do_box(pudu_reader *reader) {
   CGFloat padH = (CGFloat)pudu_word(reader) / 1000.0;
   CGFloat padV = (CGFloat)pudu_word(reader) / 1000.0;
   CGFloat elevation = (CGFloat)pudu_word(reader) / 1000.0;
-  UIView *view = pudu_nodes[node];
+  UIView *view = pudu_node_view(node);
   view.backgroundColor = bgRgba != 0 ? pudu_packed_color(bgRgba) : UIColor.clearColor;
   view.layer.cornerRadius = radius;
   view.layer.cornerCurve = kCACornerCurveContinuous;
@@ -411,7 +411,7 @@ static void pudu_do_layout(pudu_reader *reader) {
   if (align > 4) pudu_stream_defect("used unknown layout alignment code", align);
   if (dist > 2) pudu_stream_defect("used unknown layout distribution code", dist);
   if (hidden > 1) pudu_stream_defect("set layout hidden flag to", hidden);
-  UIView *view = pudu_nodes[node];
+  UIView *view = pudu_node_view(node);
   view.hidden = hidden != 0;
   pudu_apply_dim(view, view.widthAnchor, &pudu_width_constraint_key, width);
   pudu_apply_dim(view, view.heightAnchor, &pudu_height_constraint_key, height);
@@ -431,12 +431,12 @@ static void pudu_do_layout(pudu_reader *reader) {
 static void pudu_do_draw(pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
   uint32_t count = pudu_word(reader);
-  if (pudu_kinds[node].unsignedIntValue != PUDU_UI_CANVAS) pudu_stream_defect("drew on a node that is not a canvas:", node);
+  if (pudu_arena[node].kind != PUDU_UI_CANVAS) pudu_stream_defect("drew on a node that is not a canvas:", node);
   if (reader->at + (uint64_t)count * 4 > reader->length) pudu_stream_defect("ended inside canvas draw list of words", count);
   uint32_t *ops = count > 0 ? (uint32_t *)malloc((size_t)count * sizeof(uint32_t)) : NULL;
   if (count > 0 && ops == NULL) abort();
   for (uint32_t i = 0; i < count; i++) ops[i] = pudu_word(reader);
-  [(PuduCanvasView *)pudu_nodes[node] setOps:ops count:count];
+  [(PuduCanvasView *)pudu_node_view(node) setOps:ops count:count];
   free(ops);
 }
 
@@ -455,9 +455,9 @@ static void pudu_do_scroll_to(pudu_reader *reader) {
   uint32_t animated = pudu_word(reader);
   if (!pudu_node_scrolls(node)) pudu_stream_defect("scrolled a node that does not scroll:", node);
   if (animated > 1) pudu_stream_defect("set scroll animated flag to", animated);
-  uint32_t kind = pudu_kinds[node].unsignedIntValue;
+  uint32_t kind = pudu_arena[node].kind;
   if (kind == PUDU_UI_LIST) {
-    PuduList *list = (PuduList *)pudu_nodes[node];
+    PuduList *list = (PuduList *)pudu_node_view(node);
     if (list.total > 0) {
       uint32_t idx = target >= list.total ? list.total - 1 : target;
       [list scrollToItemAtIndexPath:[NSIndexPath indexPathForItem:idx inSection:0]
@@ -465,7 +465,7 @@ static void pudu_do_scroll_to(pudu_reader *reader) {
                            animated:animated != 0];
     }
   } else {
-    UIScrollView *scroll = (UIScrollView *)pudu_nodes[node];
+    UIScrollView *scroll = (UIScrollView *)pudu_node_view(node);
     CGFloat maxY = MAX(0.0, scroll.contentSize.height - scroll.bounds.size.height);
     CGFloat y = MIN((CGFloat)target / 1000.0, maxY);
     [scroll setContentOffset:CGPointMake(scroll.contentOffset.x, y) animated:animated != 0];
@@ -544,16 +544,16 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_OPEN] = pudu_do_open, [PUDU_UI_SHARE] = pudu_do_share, [PUDU_UI_COPY] = pudu_do_copy, [PUDU_UI_PASTE] = pudu_do_paste,
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_FRAME] = pudu_do_frame,
   [PUDU_UI_KEYCHAIN] = pudu_do_keychain, [PUDU_UI_POWER_QUERY] = pudu_do_power_query, [PUDU_UI_MEDIA_PICK] = pudu_do_media_pick,
-  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_TRANSFORM] = pudu_do_transform, [PUDU_UI_OPACITY] = pudu_do_opacity,
-  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_BOX] = pudu_do_box,
-  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_LAYOUT] = pudu_do_layout,
-  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_DRAW] = pudu_do_draw,
-  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_FOCUS] = pudu_do_focus, [PUDU_UI_SCROLL_TO] = pudu_do_scroll_to,
-  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_TOAST] = pudu_do_toast,
-  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_DIRS] = pudu_do_dirs, [PUDU_UI_LOCALE] = pudu_do_locale,
+  [PUDU_UI_TRANSFORM] = pudu_do_transform, [PUDU_UI_OPACITY] = pudu_do_opacity,
+  [PUDU_UI_BOX] = pudu_do_box,
+  [PUDU_UI_LAYOUT] = pudu_do_layout,
+  [PUDU_UI_DRAW] = pudu_do_draw,
+  [PUDU_UI_FOCUS] = pudu_do_focus, [PUDU_UI_SCROLL_TO] = pudu_do_scroll_to,
+  [PUDU_UI_TOAST] = pudu_do_toast,
+  [PUDU_UI_DIRS] = pudu_do_dirs, [PUDU_UI_LOCALE] = pudu_do_locale,
   [PUDU_UI_FONT] = pudu_do_font, [PUDU_UI_PREF] = pudu_do_pref, [PUDU_UI_INPUT_MODE] = pudu_do_input_mode,
   [PUDU_UI_ANNOUNCE] = pudu_do_announce, [PUDU_UI_A11Y_QUERY] = pudu_do_a11y_query,
-  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_NET_QUERY] = pudu_do_net_query, [PUDU_UI_WS_OPEN] = pudu_do_ws_open,
+  [PUDU_UI_NET_QUERY] = pudu_do_net_query, [PUDU_UI_WS_OPEN] = pudu_do_ws_open,
   [PUDU_UI_WS_SEND] = pudu_do_ws_send, [PUDU_UI_WS_CLOSE] = pudu_do_ws_close, [PUDU_UI_BIOMETRIC] = pudu_do_biometric,
   [PUDU_UI_NOTIFY] = pudu_do_notify, [PUDU_UI_SCREEN_CFG] = pudu_do_screen_cfg, [PUDU_UI_BLUR] = pudu_do_blur,
   [PUDU_UI_PERM_QUERY] = pudu_do_perm_query,

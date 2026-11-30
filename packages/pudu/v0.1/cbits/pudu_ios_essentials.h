@@ -58,7 +58,7 @@ static void pudu_do_font(pudu_reader *reader) {
   }
   if (font == nil && pathOrName.length > 0) font = [UIFont fontWithName:pathOrName size:pts];
   if (font == nil) font = [UIFont systemFontOfSize:pts];
-  kind->style(pudu_nodes[node], font);
+  kind->style(pudu_node_view(node), font);
 }
 
 static void pudu_do_pref(pudu_reader *reader) {
@@ -100,7 +100,7 @@ static void pudu_do_input_mode(pudu_reader *reader) {
     UITextAutocapitalizationTypeNone, UITextAutocapitalizationTypeWords,
     UITextAutocapitalizationTypeSentences, UITextAutocapitalizationTypeAllCharacters,
   };
-  UIView *view = pudu_nodes[node];
+  UIView *view = pudu_node_view(node);
   if ([view isKindOfClass:UITextField.class]) {
     UITextField *field = (UITextField *)view;
     field.keyboardType = kbMap[kb];

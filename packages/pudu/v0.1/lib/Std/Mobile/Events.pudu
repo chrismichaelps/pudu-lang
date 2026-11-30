@@ -95,10 +95,9 @@ const MEASURED: Map[UInt64, fn(UInt32, UInt32, Array[Int32]) -> Option[View.Even
 /// Whether a host event's kind carries text the host holds for it.
 export fn carriesText(raw: UInt64) -> Bool {
   let k = raw >> 32
-  k == CHANGED || k == FETCHED || k == PASTED || k == KEYCHAIN_VALUE || k == MEDIA_PICKED
+  k == CHANGED || k == FETCHED || k == PASTED || k == KEYCHAIN_VALUE || k == MEDIA_PICKED || k == DIRS_EVENT
+    || k == LOCALIZED || k == PREF_VALUE || k == WS_EVENT || k == BIOMETRIC_RESULT || k == NOTIFY_RESULT || k == URL_OPENED
 }
-  k == CHANGED || k == FETCHED || k == PASTED || k == DIRS_EVENT || k == LOCALIZED || k == PREF_VALUE
-  k == CHANGED || k == FETCHED || k == PASTED || k == WS_EVENT || k == BIOMETRIC_RESULT || k == NOTIFY_RESULT || k == URL_OPENED
 
 /// Whether a host event's kind carries a detail word the host holds for it.
 export fn carriesDetail(raw: UInt64) -> Bool {

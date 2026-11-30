@@ -153,8 +153,6 @@ static inline UIView *pudu_node_view(uint32_t node) {
 static inline uint32_t pudu_node_id(pudu_reader *reader) {
   uint32_t node = pudu_word(reader);
   if (node >= pudu_arena_high || pudu_arena[node].view == NULL) pudu_stream_defect("named node before creating it:", node);
-  if (node >= pudu_nodes.count || pudu_nodes[node] == [NSNull null])
-    pudu_stream_defect("named node before creating it:", node);
   return node;
 }
 
