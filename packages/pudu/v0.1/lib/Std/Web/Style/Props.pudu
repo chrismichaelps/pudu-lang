@@ -1,0 +1,99 @@
+module Std.Web.Style.Props
+
+import Std.Web.Style as S
+
+/// One flat record of the common properties, each optional, so a rule reads
+/// as a single record literal with every field completed by the editor.
+export type Props = {
+  display: Option[S.DisplayMode],
+  flexDirection: Option[S.FlexDirection],
+  flexWrap: Option[S.FlexWrap],
+  alignItems: Option[S.Align],
+  justifyContent: Option[S.Justify],
+  gap: Option[S.Length],
+  inlineSize: Option[S.Length],
+  blockSize: Option[S.Length],
+  minInlineSize: Option[S.Length],
+  maxBlockSize: Option[S.Length],
+  padding: Option[S.Length],
+  paddingBlock: Option[S.Length],
+  paddingInline: Option[S.Length],
+  marginBlock: Option[S.Length],
+  marginInline: Option[S.Length],
+  background: Option[S.Color],
+  color: Option[S.Color],
+  borderRadius: Option[S.Length],
+  cornerShape: Option[S.CornerShape],
+  fontSize: Option[S.Length],
+  fontWeight: Option[Int],
+  lineHeight: Option[Float64],
+  overflow: Option[S.Overflow],
+  scrollbarGutter: Option[S.ScrollbarGutter],
+  overscrollBehavior: Option[S.Overscroll],
+  opacity: Option[Float64],
+  cursor: Option[Str]
+}
+
+/// Every field unset, the base to spread from (`Props{..empty(), padding: Some(S.px(16))}`).
+export fn empty() -> Props {
+  Props {
+    display: None, flexDirection: None, flexWrap: None, alignItems: None, justifyContent: None, gap: None, inlineSize: None,
+    blockSize: None, minInlineSize: None, maxBlockSize: None, padding: None, paddingBlock: None, paddingInline: None,
+    marginBlock: None, marginInline: None, background: None, color: None, borderRadius: None, cornerShape: None,
+    fontSize: None, fontWeight: None, lineHeight: None, overflow: None, scrollbarGutter: None, overscrollBehavior: None,
+    opacity: None, cursor: None
+  }
+}
+
+/// Reads one field and builds its declaration when the field is set.
+type Field = fn(&Props) -> Option[S.Decl]
+
+fn set[T](value: Option[T], make: fn(T) -> S.Decl) -> Option[S.Decl] {
+  let v = value ?
+  Some(make(v))
+}
+
+/// One factory per field, in declaration order.
+const FIELDS: Array[Field] = [
+  |p: &Props| set(p.display, S.displayMode),
+  |p: &Props| set(p.flexDirection, S.flexDirection),
+  |p: &Props| set(p.flexWrap, S.flexWrap),
+  |p: &Props| set(p.alignItems, S.alignItems),
+  |p: &Props| set(p.justifyContent, S.justifyContent),
+  |p: &Props| set(p.gap, S.gap),
+  |p: &Props| set(p.inlineSize, S.inlineSize),
+  |p: &Props| set(p.blockSize, S.blockSize),
+  |p: &Props| set(p.minInlineSize, S.minInlineSize),
+  |p: &Props| set(p.maxBlockSize, S.maxBlockSize),
+  |p: &Props| set(p.padding, S.padding),
+  |p: &Props| set(p.paddingBlock, S.paddingBlock),
+  |p: &Props| set(p.paddingInline, S.paddingInline),
+  |p: &Props| set(p.marginBlock, S.marginBlock),
+  |p: &Props| set(p.marginInline, S.marginInline),
+  |p: &Props| set(p.background, S.background),
+  |p: &Props| set(p.color, S.color),
+  |p: &Props| set(p.borderRadius, S.borderRadius),
+  |p: &Props| set(p.cornerShape, S.cornerShape),
+  |p: &Props| set(p.fontSize, S.fontSize),
+  |p: &Props| set(p.fontWeight, S.fontWeight),
+  |p: &Props| set(p.lineHeight, S.lineHeight),
+  |p: &Props| set(p.overflow, S.overflow),
+  |p: &Props| set(p.scrollbarGutter, S.scrollbarGutter),
+  |p: &Props| set(p.overscrollBehavior, S.overscrollBehavior),
+  |p: &Props| set(p.opacity, |v: Float64| S.decl("opacity", "{v}")),
+  |p: &Props| set(p.cursor, S.cursor)
+]
+
+/// The declarations of every set field.
+export fn decls(p: &Props) -> Array[S.Decl] {
+  var out: Array[S.Decl] = []
+  for field in FIELDS {
+    if let Some(d) = field(p) { out = out.push(d) }
+  }
+  out
+}
+
+/// A sheet of one rule per `(selector, props)` pair.
+export fn create(entries: Array[(Str, Props)]) -> S.Sheet {
+  S.Sheet{statements: entries.map(|entry: (Str, Props)| S.rule(S.Selector{raw: entry[0]}, decls(&entry[1])))}
+}

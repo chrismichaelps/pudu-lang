@@ -1,0 +1,59 @@
+module Std.Web.Style.Select
+
+import Std.Web.Style as S
+
+fn joined(items: &Array[S.Selector]) -> Str { items.map(|s: S.Selector| s.raw).join(", ") }
+
+/// `:root`, where page-wide tokens and `color-scheme` live.
+export fn root() -> S.Selector { S.Selector{raw: ":root"} }
+
+/// Element type selector (`button`, `dialog`, `nav`).
+export fn el(tag: Str) -> S.Selector { S.Selector{raw: tag} }
+
+/// Class selector (`.card`).
+export fn cls(name: Str) -> S.Selector { S.Selector{raw: "." + name} }
+
+/// Attribute presence selector (`[popover]`).
+export fn attr(name: Str) -> S.Selector { S.Selector{raw: "[" + name + "]"} }
+
+/// Attribute value selector (`[data-slot="button"]`); the value is quoted and escaped.
+export fn attrIs(name: Str, value: Str) -> S.Selector { S.Selector{raw: "[" + name + "=" + S.quoted(value) + "]"} }
+
+/// Selector text as written, for anything the helpers do not build.
+export fn sel(raw: Str) -> S.Selector { S.Selector{raw: raw} }
+
+/// Descendant combinator (`parent child`).
+export fn descendant(parent: S.Selector, inner: S.Selector) -> S.Selector { S.Selector{raw: parent.raw + " " + inner.raw} }
+
+/// Child combinator (`parent > child`).
+export fn child(parent: S.Selector, inner: S.Selector) -> S.Selector { S.Selector{raw: parent.raw + " > " + inner.raw} }
+
+/// Forgiving `:where(...)` list with zero specificity, for defaults that are easy to override.
+export fn whereSel(items: Array[S.Selector]) -> S.Selector { S.Selector{raw: ":where(" + joined(&items) + ")"} }
+
+/// Forgiving `:is(...)` list, taking the specificity of its most specific item.
+export fn isSel(items: Array[S.Selector]) -> S.Selector { S.Selector{raw: ":is(" + joined(&items) + ")"} }
+
+/// `base:has(inner)`: style a parent by what it contains. Do not nest `:has()`
+/// or put a pseudo-element inside it.
+export fn hasSel(base: S.Selector, inner: S.Selector) -> S.Selector { S.Selector{raw: base.raw + ":has(" + inner.raw + ")"} }
+
+/// `base:not(excluded)`, excluding states instead of overriding them.
+export fn notSel(base: S.Selector, excluded: S.Selector) -> S.Selector { S.Selector{raw: base.raw + ":not(" + excluded.raw + ")"} }
+
+/// Hover that leaves disabled controls alone (`:hover:not(:disabled)`).
+export fn hoverNotDisabled(base: S.Selector) -> S.Selector { S.Selector{raw: base.raw + ":hover:not(:disabled)"} }
+
+/// Keyboard focus indicator (`:focus-visible`).
+export fn focusVisible(base: S.Selector) -> S.Selector { S.Selector{raw: base.raw + ":focus-visible"} }
+
+/// Disabled by attribute or by ARIA (`:is(:disabled, [aria-disabled="true"])`).
+export fn disabledSel(base: S.Selector) -> S.Selector { S.Selector{raw: base.raw + ":is(:disabled, [aria-disabled=\"true\"])"} }
+
+/// Appends a pseudo-class or pseudo-element written as it stands.
+export fn pseudo(base: S.Selector, suffix: Str) -> S.Selector { S.Selector{raw: base.raw + suffix} }
+
+/// `:nth-child(An+B of selector)`, counting only siblings that match `of`.
+export fn nthChildOf(base: S.Selector, step: Str, of: S.Selector) -> S.Selector {
+  S.Selector{raw: base.raw + ":nth-child(" + step + " of " + of.raw + ")"}
+}
