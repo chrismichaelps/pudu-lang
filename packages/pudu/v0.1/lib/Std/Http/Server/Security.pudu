@@ -3,6 +3,7 @@ module Std.Http.Server.Security
 import Std.Crypto as Crypto
 import Std.Option as Option
 import Std.Random as Random
+import Std.Text as Text
 
 /// Generates a hexadecimal nonce for per-request CSP inline script/style authorization.
 ///
@@ -66,19 +67,46 @@ export fn strictSecurityHeaders(nonce: Str) -> Array[(Str, Str)] {
 }
 
 /// Validates that mutation requests originate from the expected host.
+///
+/// The `Origin` header is judged when present, otherwise `Referer`. Either must
+/// name exactly `expectedHost` (with its port, when it has one) as the URL's
+/// authority; a host that merely contains it, or a URL without a scheme, is
+/// refused.
 export fn verifyOrigin(
   origin: Option[Str],
   referer: Option[Str],
   expectedHost: Str
 ) -> Bool {
   if let Some(url) = origin {
-    url.contains(expectedHost)
+    sameAuthority(url, expectedHost)
   } else {
     if let Some(url) = referer {
-      url.contains(expectedHost)
+      sameAuthority(url, expectedHost)
     } else {
       false
     }
+  }
+}
+
+/// Whether a URL's authority is exactly the expected host, ignoring case.
+fn sameAuthority(url: Str, expectedHost: Str) -> Bool {
+  if let Some(authority) = authorityOf(url) {
+    authority.toLower() == expectedHost.toLower()
+  } else {
+    false
+  }
+}
+
+/// The host and optional port between `scheme://` and the first `/`, `?` or
+/// `#`; none when the URL has no scheme or an empty authority.
+fn authorityOf(url: Str) -> Option[Str] {
+  let marker = url.indexOf("://")
+  if marker <= 0 {
+    None
+  } else {
+    let rest = url.slice(marker + 3, url.length())
+    let authority = Text.takeWhile(rest, fn(c: Char) -> Bool => c != '/' && c != '?' && c != '#')
+    if authority.length() == 0 { None } else { Some(authority) }
   }
 }
 

@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-01 — Exact authority in Std.Http.Server.Security.verifyOrigin
+
+- Std.Http.Server.Security.verifyOrigin compares the origin's authority exactly instead of searching for the host (#1090).
+
 ## 2026-12-01 — Named accessibility actions
 
 - `View.Acting(tag, names, view)` gives a control named actions VoiceOver and TalkBack offer; running one reports `View.Acted(tag, index)` (instruction 148, event 75) on iOS and Android.
