@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-01 — API lifecycle design proposed (#1084)
+
+- Proposed lifecycle metadata through declared attributes (`@since`, `@unstable`, `@stabilized`, `@deprecated`, `@use_instead`), target versions from `package.language`, a removal ledger, schema-2 `pudu api --json` and `pudu api check`; status proposed pending approval. [[API-LIFECYCLE]] · [[ADR-0032-api-lifecycle]] refs #1084
+
 ## 2026-12-01 — Native array updates release taken receivers (#1082)
 
 - Array updates whose receiver was moved out of its binding now release that slot right after the helper returns. Before, a body with more than one update site kept every later update's array held twice, so each update copied the whole array and update loops such as `sortBy` grew with the square of the input; 512,000 integers now sort natively in 0.65 s. [[Native Frame Body Tests]] · [[Backend Frame Bodies]] refs #1082
