@@ -108,3 +108,7 @@ DEPTH 0.40 (MEDIUM). One placement rule, and renderings that all feed it.
 ## Referenced by
 
 [[src/Std/_MOC]] · [[architecture/STDLIB]] · [[Std Out]]
+
+## Resolved Grill Log: one-pass `sprintf` (#1061)
+
+- **Q:** How does `sprintf` pick the behaviour for a verb? **A:** From a const table keyed by the verb character, holding the prebuilt formatter for each kind; the format string is walked once and the output built in that single pass, with the same output as the earlier verb-by-verb rewrite. Kinds dispatch through the table, never through a chain of comparisons.

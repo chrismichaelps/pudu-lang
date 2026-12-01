@@ -1,6 +1,7 @@
 module UsesStdSortAndPrint
 
 import Std.Fmt as Fmt
+import Std.List as List
 import Std.Out as Out
 import Std.Sort as Sort
 
@@ -65,7 +66,7 @@ fn main() -> Int {
     case None => ()
     case _ => { return 12 }
   }
-  let (evens, odds) = Sort.partition(&[1, 2, 3, 4, 5, 6], fn(x: Int) -> Bool => x % 2 == 0)
+  let (evens, odds) = List.partition(&[1, 2, 3, 4, 5, 6], fn(x: Int) -> Bool => x % 2 == 0)
   if evens.length() != 3 || odds.length() != 3 || evens[0] != 2 || odds[0] != 1 {
     return 13
   }

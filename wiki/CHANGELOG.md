@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-01 — Std.Sort on stable sortBy; one-pass sprintf (#1061)
+
+- `Std.Sort` exports (`qsort`, `qsortDesc`, `qsortBy`, `qsortOn`, `nthElement`) now run on the array method `sortBy`, so they are stable. An in-place 3-way introsort builtin was measured and dropped: 0.92 s against 0.65 s for `sortBy` on 512,000 integers natively. [[Std Sort]]
+- `Std.Fmt.sprintf` picks each verb's formatter from a const table and builds its output in one pass; output unchanged. [[Std Fmt]]
+- `UsesStdSortAndPrint` uses `List.partition`, where `partition` lives. refs #1061
+
 ## 2026-11-29 — Add Std.Sort (3-way introsort qsort) and extend Std.Fmt / Std.Out print & sprint suite
 
 - Added `Std.Sort` with production 3-way Dutch National Flag introsort (`qsort`,

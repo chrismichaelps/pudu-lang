@@ -1,7 +1,10 @@
 module Std.Fmt
 
+import Std.Char as Char
 import Std.Decimal as Decimal
 import Std.List as List
+import Std.Option as Option
+import Std.Set as Set
 import Std.Text as Text
 
 /// Where the content sits when it is narrower than the width asked for.
@@ -284,189 +287,95 @@ export fn sprintValues[T](values: &Array[T]) -> Str {
 
 /// Formats structured `key=value` pairs separated by spaces.
 export fn kv(pairs: &Array[(Str, Str)]) -> Str {
-  var parts: Array[Str] = []
-  for pair in pairs {
-    parts = parts.push(pair[0] + "=" + pair[1])
-  }
-  Text.join(&parts, " ")
+  Text.join(&pairs.map(|pair: (Str, Str)| pair[0] + "=" + pair[1]), " ")
 }
 
-/// Formats `template` with `args`, supporting format specifiers
-/// `%[flags][width][.precision]<verb>` (`%s`, `%v`, `%q`, `%d`, `%x`, `%X`,
-/// `%o`, `%b`, `%f`, flags `-`/`+`/`0`), indexed `%0`..`%9`, escaped `%%`, and
-/// escaped brace placeholders (`\{\}`, `\{0\}`, `\{\{`, `\}\}`).
-export fn sprintf(template: Str, args: &Array[Str]) -> Str {
-  let n = template.length()
-  var out = ""
-  var i = 0
-  var nextArg = 0
-  while i < n {
-    let ch = template.charAt(i)
-    if ch == '{' {
-      if i + 1 < n && template.charAt(i + 1) == '{' {
-        out = out + "\{"
-        i = i + 2
-      } else if i + 1 < n && template.charAt(i + 1) == '}' {
-        if nextArg < args.length() {
-          out = out + args[nextArg]
-          nextArg = nextArg + 1
-        } else {
-          out = out + "\{\}"
-        }
-        i = i + 2
-      } else {
-        var j = i + 1
-        var idx = 0
-        var digits = 0
-        var valid = true
-        while j < n && template.charAt(j) != '}' && valid {
-          let d = digitValue(template.charAt(j))
-          if d >= 0 {
-            idx = idx * 10 + d
-            digits = digits + 1
-            j = j + 1
-          } else {
-            valid = false
-          }
-        }
-        if valid && digits > 0 && j < n && template.charAt(j) == '}' {
-          if idx < args.length() {
-            out = out + args[idx]
-          }
-          i = j + 1
-        } else {
-          out = out + "\{"
-          i = i + 1
-        }
-      }
-    } else if ch == '}' && i + 1 < n && template.charAt(i + 1) == '}' {
-      out = out + "\}"
-      i = i + 2
-    } else if ch == '%' && i + 1 < n {
-      let peek = template.charAt(i + 1)
-      if peek == '%' {
-        out = out + "%"
-        i = i + 2
-      } else {
-        let (piece, consumed, usedArg) = formatPercent(template, i, args, nextArg)
-        out = out + piece
-        i = i + consumed
-        if usedArg {
-          nextArg = nextArg + 1
-        }
-      }
-    } else {
-      out = out + ch.toText()
-      i = i + 1
-    }
-  }
-  out
+/// What one `%` directive asked for: flags, width and precision.
+type Directive = { leftAlign: Bool, plusSign: Bool, zeroPad: Bool, width: Int, precision: Option[Int] }
+
+/// Each format verb's formatter, given the directive and the argument text.
+const VERBS: Map[Char, fn(&Directive, Str) -> Str] = mapOf([
+    ('s', textVerb), ('v', textVerb), ('q', quotedVerb), ('d', decimalVerb), ('x', hexVerb), ('X', upperHexVerb),
+    ('o', octalVerb), ('b', binaryVerb), ('f', fixedVerb)
+  ])
+
+/// Characters `%q` writes as escapes.
+const QUOTE_ESCAPES: Map[Char, Str] = mapOf([('"', "\\\""), ('\\', "\\\\"), ('\n', "\\n"), ('\r', "\\r"), ('\t', "\\t")])
+
+/// The flag characters a directive may open with.
+const FLAGS: Set[Char] = setOf(['-', '+', '0'])
+
+fn shapeOf(d: &Directive) -> Spec {
+  spec().width(d.width).aligned(if d.leftAlign { Left } else { Right }).withSign(d.plusSign)
 }
 
-fn formatPercent(template: Str, start: Int, args: &Array[Str], nextArg: Int) -> (Str, Int, Bool) {
-  let n = template.length()
-  let first = template.charAt(start + 1)
-  let firstDigit = digitValue(first)
-  if firstDigit >= 0 {
-    let after = start + 2
-    let isIndexed = after >= n || (digitValue(template.charAt(after)) < 0 && template.charAt(after) != '.' && !isFormatVerb(template.charAt(after)))
-    if isIndexed {
-      let textVal = if firstDigit < args.length() { args[firstDigit] } else { "%" + first.toText() }
-      return (textVal, 2, false)
-    }
+fn textVerb(d: &Directive, raw: Str) -> Str {
+  let body = match d.precision {
+    case Some(p) => if raw.length() > p { raw.take(p) } else { raw }
+    case None => raw
   }
-  var pos = start + 1
-  var leftAlign = false
-  var plusSign = false
-  var zeroPad = false
-  var readingFlags = true
-  while pos < n && readingFlags {
-    let f = template.charAt(pos)
-    if f == '-' {
-      leftAlign = true
-      pos = pos + 1
-    } else if f == '+' {
-      plusSign = true
-      pos = pos + 1
-    } else if f == '0' {
-      zeroPad = true
-      pos = pos + 1
-    } else {
-      readingFlags = false
-    }
-  }
-  if leftAlign {
-    zeroPad = false
-  }
-  var widthVal = 0
-  while pos < n && digitValue(template.charAt(pos)) >= 0 {
-    widthVal = widthVal * 10 + digitValue(template.charAt(pos))
-    pos = pos + 1
-  }
-  var hasPrec = false
-  var precVal = 0
-  if pos < n && template.charAt(pos) == '.' {
-    hasPrec = true
-    pos = pos + 1
-    while pos < n && digitValue(template.charAt(pos)) >= 0 {
-      precVal = precVal * 10 + digitValue(template.charAt(pos))
-      pos = pos + 1
-    }
-  }
-  if pos >= n || !isFormatVerb(template.charAt(pos)) {
-    return ("%", 1, false)
-  }
-  let verb = template.charAt(pos)
-  let consumed = pos - start + 1
-  if nextArg >= args.length() {
-    return (template.drop(start).take(consumed), consumed, false)
-  }
-  let raw = args[nextArg]
-  let formatted = applyVerb(verb, raw, leftAlign, plusSign, zeroPad, widthVal, hasPrec, precVal)
-  (formatted, consumed, true)
+  text(&shapeOf(d), body)
 }
 
-fn isFormatVerb(ch: Char) -> Bool {
-  ch == 's' || ch == 'v' || ch == 'q' || ch == 'd' || ch == 'x' || ch == 'X' || ch == 'o' || ch == 'b' || ch == 'f'
+fn quotedVerb(d: &Directive, raw: Str) -> Str {
+  var out: Array[Str] = ["\""]
+  for c in raw.chars() {
+    out = match QUOTE_ESCAPES.get(c) {
+      case Some(escaped) => out.push(escaped)
+      case None => out.push(c.toText())
+    }
+  }
+  text(&shapeOf(d), out.push("\"").join(""))
 }
 
-fn applyVerb(verb: Char, raw: Str, leftAlign: Bool, plusSign: Bool, zeroPad: Bool, widthVal: Int, hasPrec: Bool, precVal: Int) -> Str {
-  let shape = spec().width(widthVal).aligned(if leftAlign { Left } else { Right }).withSign(plusSign)
-  if verb == 's' || verb == 'v' {
-    let body = if hasPrec && raw.length() > precVal { raw.take(precVal) } else { raw }
-    text(&shape, body)
-  } else if verb == 'q' {
-    text(&shape, quoteStr(raw))
-  } else if verb == 'd' {
-    match parseDecimalInt(raw) {
-      case Some(num) => if zeroPad { zeroPadded(&shape, num) } else { int(&shape, num) }
-      case None => text(&shape, raw)
-    }
-  } else if verb == 'x' || verb == 'X' || verb == 'o' || verb == 'b' {
-    let base = if verb == 'o' { 8 } else if verb == 'b' { 2 } else { 16 }
-    match parseDecimalInt(raw) {
-      case Some(num) => {
-        let rendered = inBase(num, base)
-        let cased = if verb == 'X' { rendered.toUpper() } else { rendered }
-        if zeroPad { padZeroSigned(cased, widthVal) } else { text(&shape, cased) }
-      }
-      case None => text(&shape, raw)
-    }
-  } else {
-    let places = if hasPrec { precVal } else { 6 }
-    match Decimal.parse(raw) {
-      case Some(dec) => {
-        let rounded = show(Decimal.round(dec, places, Decimal.HalfUp))
-        let signed = if plusSign && !rounded.startsWith("-") { "+" + rounded } else { rounded }
-        if zeroPad { padZeroSigned(signed, widthVal) } else { text(&shape, signed) }
-      }
-      case None => text(&shape, raw)
-    }
+/// The argument as a whole number, accepting a leading `+`.
+fn wholeOf(raw: Str) -> Option[Int] {
+  let trimmed = raw.trim()
+  if trimmed.startsWith("+") { trimmed.drop(1).toInt() } else { trimmed.toInt() }
+}
+
+fn decimalVerb(d: &Directive, raw: Str) -> Str {
+  match wholeOf(raw) {
+    case Some(num) => if d.zeroPad { zeroPadded(&shapeOf(d), num) } else { int(&shapeOf(d), num) }
+    case None => text(&shapeOf(d), raw)
   }
 }
 
-fn padZeroSigned(rendered: Str, widthVal: Int) -> Str {
-  let short = widthVal - rendered.length()
+fn radixVerb(d: &Directive, raw: Str, base: Int, upper: Bool) -> Str {
+  match wholeOf(raw) {
+    case Some(num) => {
+      let rendered = if upper { inBase(num, base).toUpper() } else { inBase(num, base) }
+      if d.zeroPad { padZeroSigned(rendered, d.width) } else { text(&shapeOf(d), rendered) }
+    }
+    case None => text(&shapeOf(d), raw)
+  }
+}
+
+fn hexVerb(d: &Directive, raw: Str) -> Str { radixVerb(d, raw, 16, false) }
+
+fn upperHexVerb(d: &Directive, raw: Str) -> Str { radixVerb(d, raw, 16, true) }
+
+fn octalVerb(d: &Directive, raw: Str) -> Str { radixVerb(d, raw, 8, false) }
+
+fn binaryVerb(d: &Directive, raw: Str) -> Str { radixVerb(d, raw, 2, false) }
+
+fn fixedVerb(d: &Directive, raw: Str) -> Str {
+  let places = match d.precision {
+    case Some(p) => p
+    case None => 6
+  }
+  match Decimal.parse(raw) {
+    case Some(dec) => {
+      let rounded = show(Decimal.round(dec, places, Decimal.HalfUp))
+      let signed = if d.plusSign && !rounded.startsWith("-") { "+" + rounded } else { rounded }
+      if d.zeroPad { padZeroSigned(signed, d.width) } else { text(&shapeOf(d), signed) }
+    }
+    case None => text(&shapeOf(d), raw)
+  }
+}
+
+fn padZeroSigned(rendered: Str, width: Int) -> Str {
+  let short = width - rendered.length()
   if short <= 0 { rendered } else if rendered.startsWith("-") || rendered.startsWith("+") {
     rendered.take(1) + "0".repeat(short) + rendered.drop(1)
   } else {
@@ -474,61 +383,115 @@ fn padZeroSigned(rendered: Str, widthVal: Int) -> Str {
   }
 }
 
-fn parseDecimalInt(raw: Str) -> Option[Int] {
-  let s = raw.trim()
-  let n = s.length()
-  if n == 0 {
-    return None
+/// The value of a decimal digit, or -1 for any other character.
+fn digitOf(c: Char) -> Int { if Char.isDigit(c) { Char.ord(c) - Char.ord('0') } else { -1 } }
+
+/// A run of decimal digits starting at `from`: its value and where it ends.
+fn digitsAt(chars: &Array[Char], from: Int) -> (Int, Int) {
+  var value = 0
+  var at = from
+  while at < chars.length() && digitOf(chars[at]) >= 0 {
+    value = value * 10 + digitOf(chars[at])
+    at = at + 1
   }
-  var i = 0
-  var neg = false
-  if s.charAt(0) == '-' {
-    neg = true
-    i = 1
-  } else if s.charAt(0) == '+' {
-    i = 1
-  }
-  if i >= n {
-    return None
-  }
-  var acc = 0
-  while i < n {
-    let d = digitValue(s.charAt(i))
-    if d < 0 {
-      return None
+  (value, at)
+}
+
+/// One `%` directive starting at `start`: the text it produces, how many
+/// characters it spans, and whether it used the next argument. An unknown
+/// directive stays as written.
+fn directiveAt(chars: &Array[Char], start: Int, args: &Array[Str], nextArg: Int) -> (Str, Int, Bool) {
+  let n = chars.length()
+  let first = chars[start + 1]
+  if digitOf(first) >= 0 {
+    let after = start + 2
+    let indexed = after >= n || (digitOf(chars[after]) < 0 && chars[after] != '.' && Option.isNone(&VERBS.get(chars[after])))
+    if indexed {
+      let index = digitOf(first)
+      return (if index < args.length() { args[index] } else { "%" + first.toText() }, 2, false)
     }
-    acc = acc * 10 + d
-    i = i + 1
   }
-  Some(if neg { 0 - acc } else { acc })
+  var at = start + 1
+  var leftAlign = false
+  var plusSign = false
+  var zeroPad = false
+  while at < n && FLAGS.contains(chars[at]) {
+    if chars[at] == '-' { leftAlign = true }
+    if chars[at] == '+' { plusSign = true }
+    if chars[at] == '0' { zeroPad = true }
+    at = at + 1
+  }
+  let (width, afterWidth) = digitsAt(chars, at)
+  var precision: Option[Int] = None
+  var end = afterWidth
+  if end < n && chars[end] == '.' {
+    let (places, afterPlaces) = digitsAt(chars, end + 1)
+    precision = Some(places)
+    end = afterPlaces
+  }
+  if end >= n { return ("%", 1, false) }
+  match VERBS.get(chars[end]) {
+    case None => ("%", 1, false)
+    case Some(format) => {
+      let consumed = end - start + 1
+      if nextArg >= args.length() {
+        return (chars.slice(start, end + 1).map(|c: Char| c.toText()).join(""), consumed, false)
+      }
+      let d = Directive{leftAlign: leftAlign, plusSign: plusSign, zeroPad: zeroPad && !leftAlign, width: width, precision: precision}
+      (format(&d, args[nextArg]), consumed, true)
+    }
+  }
 }
 
-fn quoteStr(raw: Str) -> Str {
-  var out = "\""
+/// A `{}` or `{n}` placeholder starting at `start`: the text and the position after it.
+fn braceAt(chars: &Array[Char], start: Int, args: &Array[Str], nextArg: Int) -> (Str, Int, Bool) {
+  let n = chars.length()
+  if start + 1 < n && chars[start + 1] == '{' { return ("\{", start + 2, false) }
+  if start + 1 < n && chars[start + 1] == '}' {
+    return (if nextArg < args.length() { args[nextArg] } else { "\{\}" }, start + 2, nextArg < args.length())
+  }
+  let (index, end) = digitsAt(chars, start + 1)
+  if end > start + 1 && end < n && chars[end] == '}' {
+    return (if index < args.length() { args[index] } else { "" }, end + 1, false)
+  }
+  ("\{", start + 1, false)
+}
+
+/// Formats `template` with `args`, supporting format specifiers
+/// `%[flags][width][.precision]<verb>` (`%s`, `%v`, `%q`, `%d`, `%x`, `%X`,
+/// `%o`, `%b`, `%f`, flags `-`/`+`/`0`), indexed `%0`..`%9`, escaped `%%`, and
+/// brace placeholders (`\{\}`, `\{0\}`, `\{\{`, `\}\}`).
+///
+/// The template is read once into characters and the result gathered in one
+/// buffer joined at the end.
+export fn sprintf(template: Str, args: &Array[Str]) -> Str {
+  let chars = template.chars()
+  let n = chars.length()
+  var out: Array[Str] = []
   var i = 0
-  while i < raw.length() {
-    let ch = raw.charAt(i)
-    if ch == '"' { out = out + "\\\"" }
-      else if ch == '\\' { out = out + "\\\\" }
-      else if ch == '\n' { out = out + "\\n" }
-      else if ch == '\r' { out = out + "\\r" }
-      else if ch == '\t' { out = out + "\\t" }
-      else { out = out + ch.toText() }
-    i = i + 1
+  var nextArg = 0
+  while i < n {
+    let ch = chars[i]
+    if ch == '{' {
+      let (piece, after, used) = braceAt(&chars, i, args, nextArg)
+      out = out.push(piece)
+      i = after
+      if used { nextArg = nextArg + 1 }
+    } else if ch == '}' && i + 1 < n && chars[i + 1] == '}' {
+      out = out.push("\}")
+      i = i + 2
+    } else if ch == '%' && i + 1 < n && chars[i + 1] == '%' {
+      out = out.push("%")
+      i = i + 2
+    } else if ch == '%' && i + 1 < n {
+      let (piece, consumed, used) = directiveAt(&chars, i, args, nextArg)
+      out = out.push(piece)
+      i = i + consumed
+      if used { nextArg = nextArg + 1 }
+    } else {
+      out = out.push(ch.toText())
+      i = i + 1
+    }
   }
-  out + "\""
-}
-
-fn digitValue(ch: Char) -> Int {
-  if ch == '0' { 0 }
-    else if ch == '1' { 1 }
-    else if ch == '2' { 2 }
-    else if ch == '3' { 3 }
-    else if ch == '4' { 4 }
-    else if ch == '5' { 5 }
-    else if ch == '6' { 6 }
-    else if ch == '7' { 7 }
-    else if ch == '8' { 8 }
-    else if ch == '9' { 9 }
-    else { -1 }
+  out.join("")
 }

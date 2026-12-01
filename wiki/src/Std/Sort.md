@@ -13,32 +13,34 @@ aliases: [Std Sort]
 
 ## Purpose and interface
 
-Production-grade general-purpose sorting and selection in the standard library, centred on **`qsort`** (3-way Dutch National Flag **introsort**: Quicksort with median-of-3 pivot selection, 3-way partitioning for duplicate-heavy inputs, Insertion Sort for small subarrays <= 16, and Heapsort fallback when recursion depth exceeds $2 \lfloor \log_2 n \rfloor$).
+Sorting and selection over arrays, built on the array method `sortBy`: a stable merge of ascending runs. Equal items keep their arrival order, and every input sorts in time proportional to its length times its logarithm.
 
 Exports:
-- `qsort[T: Ord](items: &Array[T]) -> Array[T]`: ascending introsort ($O(n \log n)$ worst-case, $O(n)$ on all-equal arrays).
-- `qsortDesc[T: Ord](items: &Array[T]) -> Array[T]`: descending introsort.
-- `qsortBy[T](items: &Array[T], cmp: fn(T, T) -> Int) -> Array[T]`: introsort using a C-style 3-way comparator (`< 0`, `0`, `> 0`).
-- `qsortOn[T, K: Ord](items: &Array[T], key: fn(T) -> K) -> Array[T]`: introsort ordered by a projected key.
-- `isSorted[T: Ord](items: &Array[T]) -> Bool` / `isSortedBy[T](items: &Array[T], cmp: fn(T, T) -> Int) -> Bool`: $O(n)$ sortedness checks.
-- `nthElement[T: Ord](items: &Array[T], k: Int) -> Option[T]`: $O(n)$ average 3-way Quickselect for the `k`-th smallest element (0-based).
-- `partition[T](items: &Array[T], pred: fn(T) -> Bool) -> (Array[T], Array[T])`: partitions into `(matching, rest)` preserving relative order.
-- `dedupSorted[T: Eq](items: &Array[T]) -> Array[T]`: removes consecutive equal elements from a sorted array.
+- `qsort[T: Ord](items: &Array[T]) -> Array[T]`: ascending order.
+- `qsortDesc[T: Ord](items: &Array[T]) -> Array[T]`: descending order; equal items keep their arrival order.
+- `qsortBy[T](items: &Array[T], cmp: fn(T, T) -> Int) -> Array[T]`: ordered by a three-way comparator (negative, zero, positive).
+- `qsortOn[T, K: Ord](items: &Array[T], key: fn(T) -> K) -> Array[T]`: ascending order of a projected key.
+- `isSorted[T: Ord](items: &Array[T]) -> Bool` / `isSortedBy[T](items: &Array[T], cmp: fn(T, T) -> Int) -> Bool`: one pass over adjacent pairs.
+- `nthElement[T: Ord](items: &Array[T], k: Int) -> Option[T]`: the `k`-th smallest item (0-based), read from a sorted copy.
+- `dedupSorted[T: Ord](items: &Array[T]) -> Array[T]`: each run of equal items in a sorted array kept once.
+
+`partition` lives in `Std.List`.
 
 ## Invariants
 
-- Pure: never mutates the caller's `&Array[T]`; works on an owned copy and returns the sorted `Array[T]`.
-- Worst-case $O(n \log n)$ time even on adversarial inputs (already sorted, reverse sorted, organ-pipe, all-equal).
+- Pure: never mutates the caller's `&Array[T]`; returns a new array.
+- Stable: items that compare level keep their relative order, in every export.
 - `nthElement` returns `None` when `k < 0` or `k >= items.length()`.
 
 ## Negative Logic
 
-- No quadratic pivot traps: median-of-3 + 3-way partitioning + heapsort depth guard eliminate $O(n^2)$ blowups.
-- No panics on empty or 1-element arrays.
+- No input forces quadratic work; there is no pivot to choose badly.
+- Empty and one-item arrays return at once.
 
 ## Resolved Grill Log
 
-- **Q:** Why 3-way introsort instead of textbook 2-way quicksort? **A:** Textbook quicksort degrades to $O(n^2)$ on sorted, reverse-sorted, or all-duplicate arrays. 3-way Dutch National Flag partitioning makes duplicate-heavy inputs linear $O(n)$, Insertion Sort speeds up small partitions (<= 16), and Heapsort fallback guarantees strict $O(n \log n)$ worst-case complexity matching C++ `std::sort` and Rust `sort_unstable`.
+- **Q:** Why build on `sortBy` rather than a dedicated in-place quicksort builtin? **A:** A 3-way introsort builtin (`qsortBy`) was built and measured on both backends. Once native array updates stopped copying (#1082), it sorted 512,000 integers in 0.92 s against 0.65 s for `sortBy`: a quicksort makes more comparator calls than a run merge, and a comparator call is the dominant cost. `sortBy` is faster, stable, and already a builtin, so the module adds no new built-in method; the built-in surface stays minimal.
+- **Q:** Why keep the `qsort` names? **A:** They are the module's published interface; the names say "sort", the documentation says how.
 
 ## Referenced by
 
