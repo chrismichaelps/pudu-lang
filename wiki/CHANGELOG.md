@@ -32,6 +32,10 @@ tags: [changelog]
 - `Frontend.Syntax.Walk` is the shared expression walk for lint and lifecycle uses. [[Syntax Walk]]
 - Std and Ark uses newer than package.language's lower bound are E3113 (#1084).
 
+## 2026-12-01 — Exact authority in Std.Http.Server.Security.verifyOrigin
+
+- Std.Http.Server.Security.verifyOrigin compares the origin's authority exactly instead of searching for the host (#1090).
+
 ## 2026-12-01 — Named accessibility actions
 
 - Attributes on every declaration kind and module headers; E1064 decided in the checker by the attribute's declaring module (#1084).
