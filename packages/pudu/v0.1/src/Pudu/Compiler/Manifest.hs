@@ -22,6 +22,8 @@ module Pudu.Compiler.Manifest
   , defaultAppConfig
   , Dependency (..)
   , DependencySource (..)
+  , emptyManifest
+  , manifestAppEntries
   , parseManifest
   , manifestSnapshotPackageRoots
   , manifestSnapshotRoot
@@ -104,8 +106,11 @@ data Manifest = Manifest
   -- ^ The keys of the `[install]` table, such as `registry` and `min-release-age`.
   , manifestApp :: !AppConfig
   -- ^ Mobile application metadata declared under `[app]`.
-  , manifestAppEntries :: ![(Text, Text)]
-  -- ^ Raw key/value pairs under `[app]` for mobile packaging and release metadata.
+  , manifestAppLines :: ![(Text, Text, Int)]
+  -- ^ The `[app]` table: each key, its value as written, and its line.
+  , manifestPermissions :: ![(Text, Text, Int)]
+  -- ^ The `[app.permissions]` table: each permission key, the reason the
+  -- person reads, and its line, in written order.
   }
   deriving stock (Eq, Show)
 
@@ -136,7 +141,11 @@ data ManifestSnapshot = ManifestSnapshot
   ![FilePath]
 
 emptyManifest :: Manifest
-emptyManifest = Manifest Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing [] [] defaultAppConfig []
+emptyManifest = Manifest Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing [] [] defaultAppConfig [] []
+
+{-| The `[app]` table's keys with their values unquoted, in written order. -}
+manifestAppEntries :: Manifest -> [(Text, Text)]
+manifestAppEntries manifest = [(key, unquote value) | (key, value, _line) <- manifestAppLines manifest]
 
 {-| Read `pudu.toml` from a project root, answering an empty manifest when
     there is none.
@@ -369,8 +378,10 @@ parseManifest contents = go (zip [1 ..] (Text.lines contents)) "" emptyManifest
                 | section == "app" ->
                     go rest section manifest
                       { manifestApp = appField (unquote rawKey) value (manifestApp manifest)
-                      , manifestAppEntries = manifestAppEntries manifest <> [(unquote rawKey, unquote value)]
+                      , manifestAppLines = manifestAppLines manifest <> [(unquote rawKey, value, number)]
                       }
+                | section == "app.permissions" ->
+                    go rest section manifest{manifestPermissions = manifestPermissions manifest <> [(unquote rawKey, unquote value, number)]}
                 | otherwise -> go rest section manifest
   appField key value cfg = case key of
     "display-name" -> cfg{appConfigDisplayName = Just (unquote value)}
