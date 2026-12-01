@@ -5,6 +5,7 @@ import Control.Monad (filterM, forM_, unless, when)
 import Control.Exception (IOException, bracket, try)
 import System.IO.Temp (withSystemTempDirectory)
 import Data.List (intercalate, isSuffixOf, sort, sortOn)
+import Control.Applicative ((<|>))
 import Data.Maybe (fromMaybe)
 import GHC.Conc (getNumCapabilities, getNumProcessors, setNumCapabilities)
 import Pudu.Eval.Confinement (confine)
@@ -63,12 +64,14 @@ import Pudu.Cli.Doctor (runDoctor)
 import Pudu.Backend.Toolchain.App (AppRequest (..), bundleIdentifier, compileApp)
 import Pudu.Backend.Toolchain.Assets (assetDirectory)
 import Pudu.Backend.Toolchain.Library (LibraryProducts (..), LibraryRequest (..), compileLibrary)
+import Pudu.Backend.Toolchain.Release (ReleaseConfig (..), defaultReleaseConfig)
 import Pudu.Backend.Toolchain
   ( ToolchainFailure (..)
   , ToolchainRequest (..)
   , compileNative
   )
 import Pudu.Compiler.Lower (LowerResult (..), lowerLibrary, lowerProgram, programNativeModules)
+import Pudu.Compiler.Manifest (AppConfig (..), Manifest (..), defaultAppConfig, findManifestRoot, readManifest)
 import qualified Pudu.Diagnostic.Native as Native
 import Pudu.Frontend.Syntax (moduleSpan)
 import Pudu.Compiler.Program
@@ -817,17 +820,25 @@ buildNativeProgram style path target requested = do
               [] | app -> do
                 let name = Text.pack (defaultTargetName path)
                 assets <- assetDirectory path
+                mRoot <- findManifestRoot (takeDirectory path)
+                manifest <- maybe (pure Nothing) (fmap Just . readManifest) mRoot
+                let rawCfg = maybe defaultAppConfig manifestApp manifest
+                    cfg = rawCfg{appConfigVersion = appConfigVersion rawCfg <|> (manifest >>= manifestVersion)}
+                    ident = fromMaybe (bundleIdentifier name) (appConfigIdentifier cfg)
+                let releaseCfg = case (mRoot, manifest) of
+                      (Just root, Just declared) -> releaseConfigOf root (manifestAppEntries declared)
+                      _ -> defaultReleaseConfig
                 compiled <- compileApp AppRequest
                   { appSource = emittedSource unit, appOutput = target, appTarget = chosen
-                  , appExports = emittedExports unit, appName = name, appIdentifier = bundleIdentifier name
-                  , appAssets = assets }
+                  , appExports = emittedExports unit, appName = name, appIdentifier = ident
+                  , appAssets = assets, appConfig = cfg, appRelease = releaseCfg }
                 case compiled of
                   Left failure -> toolchainFailed style program (moduleSpan parsed) failure
                   Right (warnings, findings) -> do
                     unless (Text.null warnings) $
                       TextIO.putStrLn warnings
                     mapM_ (TextIO.putStrLn . Native.ledgerWarning) findings
-                    TextIO.putStrLn (Text.pack target <> ": an application for " <> nativeTargetName chosen <> ", identified as " <> bundleIdentifier name)
+                    TextIO.putStrLn (Text.pack target <> ": an application for " <> nativeTargetName chosen <> ", identified as " <> ident)
               [] -> do
                 compiled <- compileLibrary LibraryRequest{librarySource = emittedSource unit, libraryOutput = target, libraryTarget = chosen, libraryExports = emittedExports unit}
                 case compiled of
@@ -1436,3 +1447,18 @@ apiPaths paths = do
             ]
       TextIO.putStrLn ("{\"version\":\"" <> versionText <> "\",\"exports\":["
         <> Text.intercalate "," (entries <> strategies) <> "]}")
+
+{-| Store-release settings read from the raw `[app]` entries of the manifest
+    at `root`: the icon path (relative to the project), associated domains,
+    push environment, and Sign in with Apple. -}
+releaseConfigOf :: FilePath -> [(Text, Text)] -> ReleaseConfig
+releaseConfigOf root kvs = ReleaseConfig
+  { releaseIcon = fmap (\p -> root </> Text.unpack p) (lookup "icon" kvs)
+  , releaseAssociatedDomains = case lookup "associated-domains" kvs of
+      Just raw -> case Text.stripPrefix "[" (Text.strip raw) >>= Text.stripSuffix "]" of
+        Just inner -> filter (not . Text.null) (map (Text.dropWhile (== '"') . Text.dropWhileEnd (== '"') . Text.strip) (Text.splitOn "," inner))
+        Nothing -> []
+      Nothing -> []
+  , releasePushEnv = lookup "push-environment" kvs
+  , releaseSignInWithApple = lookup "sign-in-with-apple" kvs == Just "true"
+  }

@@ -14,8 +14,7 @@ aliases: [iOS Simulator Run]
 `ios-simulator-arm64`, links it into a minimal application and compares what
 the application prints on a booted simulator with `pudu run`.
 
-Use `--require-simulator` to make an unavailable simulator a failure.
-[[iOS Simulator CI]] uses this mode.
+Use `--require-simulator` to make an unavailable simulator a failure, and optional `--shard=N/3` (`1/3`, `2/3`, or `3/3`) to run one shard of the suite in parallel CI. Each shard overlaps private simulator creation and cold boot (`simctl bootstatus -b`) with parallel `.app` and `refusedApp` prebuilding (`runPool`). [[iOS Simulator CI]] uses both flags.
 
 ## Algorithm and invariants
 
@@ -78,7 +77,7 @@ while installing or first launching the app on a newly booted simulator, under
 the two-minute default every tool call shared. Install and launch now wait up
 to five minutes, a timeout names the command that expired, and a launch that
 timed out or reported no `PUDU_SMOKE` line is terminated and tried once more.
-The first simulator query, listing runtimes, gets the same five-minute allowance as installing and launching, because a cold simulator service on a hosted runner can take minutes to answer it (#909).
+The first simulator query, listing runtimes, gets the same five-minute allowance as installing and launching, because a cold simulator service on a hosted runner can take minutes to answer it (#909). Cold `simctl create` and `xcrun clang` smoke-shim/app invocations also use `simulatorTimeout` / `appBuildTimeout` (five minutes) so cold Xcode SDK initialization never trips the two-minute default (#1073).
 
 Resolved Grill Log:
 - A device the script creates waits up to ten minutes for its first boot; a second family booting beside the phone is slower than the five-minute install and launch limit allows.

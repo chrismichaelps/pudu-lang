@@ -1,0 +1,31 @@
+---
+type: module
+path: "@root/packages/pudu/v0.1/android/org/pudu/PuduEssentials.java"
+fidelity: Active
+domain: "[[Pudu Native]]"
+subsystem: "[[Native Mobile Targets]]"
+tags: [module, host, android, native, java]
+aliases: [Android Host Essentials]
+---
+
+# Android Host Essentials
+
+## Purpose and interface
+
+Java bridge helper staged beside [[PuduBridge]] realizing the six platform
+essential instructions on Android:
+
+- `dirs(tag)`: reports `getFilesDir()`, `getCacheDir()`, and `java.io.tmpdir` via event 61 (`DIRS`).
+- `locale(tag)`: reports `Locale.getDefault()`, currency code, `TimeZone.getDefault()`, and `DateFormat.is24HourFormat()` via event 62 (`LOCALIZED`).
+- `font(view, path, sizeSp)`: loads a custom `Typeface` from file/asset and applies it to a `TextView`.
+- `pref(tag, op, key, value)`: reads/writes/removes fast preferences in `SharedPreferences` (`pudu_prefs`), reporting reads via event 63 (`PREF_VALUE`).
+- `inputMode(view, keyboardKind, returnKey, secure, autocap)`: sets `InputType`, `EditorInfo.IME_ACTION_*`, and password transformation on `EditText`.
+- `announce(message)` & `a11yQuery(tag)`: calls `announceForAccessibility` and reports reduced-motion, bold-text, touch-exploration, and `fontScale` via event 64 (`A11Y_STATE`).
+
+## Resolved Grill Log
+
+- **Q:** Why a separate helper class instead of expanding `PuduBridge.java`? **A:** Keeps `PuduBridge.java` compact and isolates system-service imports (`SharedPreferences`, `AccessibilityManager`, `Currency`).
+
+## Referenced by
+
+[[Std Mobile Essentials]] · [[Native Toolchain Host Sources]]

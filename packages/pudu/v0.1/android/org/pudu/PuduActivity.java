@@ -46,6 +46,13 @@ public final class PuduActivity extends Activity {
     surface.setOnApplyWindowInsetsListener((view, insets) -> inset(view, insets));
     PuduBridge.start(this, surface, getResources().getDisplayMetrics().density, night(getResources().getConfiguration()),
         PuduBridge.testing);
+    PuduPlatform.observeKeyboard(this, surface);
+    PuduPlatform.handleIntent(getIntent());
+  }
+
+  @Override protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    PuduPlatform.handleIntent(intent);
   }
 
   /** A package built with PUDU_ANDROID_TEST_BUILD: debuggable and carrying

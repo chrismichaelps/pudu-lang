@@ -33,11 +33,7 @@ static NSHashTable<PuduRefresh *> *pudu_pulled;
 @end
 
 static BOOL pudu_refresh_pending(uint32_t reported) {
-  uint64_t event = (PUDU_UI_REFRESHED << 32) | reported;
-  for (NSArray *queued in pudu_events) {
-    if ([queued[0] unsignedLongLongValue] == event) return YES;
-  }
-  return NO;
+  return pudu_event_pending((PUDU_UI_REFRESHED << 32) | reported);
 }
 
 /* Run before each wait: ends every pull whose report the program has read
@@ -79,7 +75,7 @@ static void pudu_do_refresh(pudu_reader *reader) {
   uint32_t on = pudu_word(reader);
   if (!pudu_node_scrolls(node)) pudu_stream_defect("refreshed a node that does not scroll:", node);
   if (on > 1) pudu_stream_defect("set refreshing to", on);
-  pudu_refresh_set(pudu_nodes[node], reported, on == 1);
+  pudu_refresh_set((UIScrollView *)pudu_node_view(node), reported, on == 1);
 }
 
 /* Starts a pull as the user's gesture would. */
@@ -131,7 +127,7 @@ static void pudu_test_refresh(UIView *surface, void (^done)(void)) {
       done();
       return;
     }
-    if (control == nil || pudu_events.count > 0) return;
+    if (control == nil || pudu_events_pending()) return;
     if (step == 0 && pudu_refresh_shows(surface, @"Insets: ") && !pudu_refresh_shows(surface, @"Insets: none")) {
       puts("PUDU_REFRESH insets reported");
       pudu_refresh_pull(control);
