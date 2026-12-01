@@ -65,3 +65,7 @@ A second rule closes the remaining path: while a region is active, only region o
 ## Exact next action
 
 On approval: phase 1 — the region allocator and the count mark behind a setting, with the full suite green with the setting off and on for programs that never escape.
+
+## Referenced by
+
+[[architecture/_MOC]]
