@@ -42,6 +42,7 @@ frameEmitProperties =
   , ("native word-map frame helpers reject mismatched carriers", testWordMapSlots)
   , ("native text-view methods reject mismatched carriers", testTextViewSlots)
   , ("frame body emission suspends nested calls without C recursion", testCalls)
+  , ("frame body emission releases a moved-out array receiver after each update", testTakenReceivers)
   , ("frame body emission compiles native corpora as strict C11", testBodies)
   , ("embedded native entry returns status, flushes, and runs once per process", once <$> testEmbeddedEntry)
   ]
@@ -245,6 +246,36 @@ testCalls = do
       other -> counterexample (show other) (False === True)
     _ -> counterexample (show (compileDiagnostics checked)) (False === True)
 
+{-| Every update whose receiver was moved out of its binding is followed by
+    the release of that slot, so the next update finds a single owner. -}
+testTakenReceivers :: IO Property
+testTakenReceivers = do
+  source <- newSource (SourceName "Main.pudu") $ Text.unlines
+    [ "module Main", "fn main() -> Int {"
+    , "  var a: Array[Int] = []", "  var i = 0"
+    , "  while i < 4 {", "    a = a.push(i)", "    i = i + 1", "  }"
+    , "  a[0] = a[1] + 1", "  a[2] = a[3] + 1", "  a = a.push(9)"
+    , "  a[0]", "}" ]
+  checked <- runCompile source
+  pure $ case (hasErrors (compileDiagnostics checked), compileModule checked) of
+    (False, Just parsed) -> case lowerModule "main" (nativeTypes (compileTypes checked) (compileSchemes checked)) parsed of
+      Lowered core -> case lowerFrames core >>= emitFrameBodies Set.empty (emptyEmitState [source]) of
+        Right (emitted, _) ->
+          let output = reverse (emitOutput emitted)
+              updates = [ (call, next)
+                        | (call, next) <- zip output (drop 1 output)
+                        , any (`Text.isInfixOf` call) ["pudu_next = pudu_agg_replace_", "pudu_next = pudu_agg_push_"] ]
+              releases (call, next) = case Text.breakOn "(" (snd (Text.breakOn "pudu_agg_" call)) of
+                (_, arguments) ->
+                  let receiver = Text.takeWhile (/= ',') (Text.drop 1 arguments)
+                   in Text.isInfixOf ("_drop_A_Int_E(" <> receiver <> ");") next
+                        && Text.isSuffixOf (receiver <> " = NULL;") next
+           in conjoin
+                [ counterexample (show updates) (length updates === 4)
+                , counterexample (show updates) (all releases updates) ]
+        Left failure -> counterexample (show failure) (False === True)
+      other -> counterexample (show other) (False === True)
+    _ -> counterexample (show (compileDiagnostics checked)) (False === True)
 
 {-| Valid descriptors select exactly one root; malformed carriers never reach C. -}
 testTextViewSlots :: IO Property

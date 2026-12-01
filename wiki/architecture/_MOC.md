@@ -60,6 +60,7 @@ Pudu is a statically typed native systems language for developers who need predi
 - [[architecture/PERFORMANCE|Performance Constitution]] — compiler throughput, low-level IR, optimization barriers, and benchmarks.
 - [[Native Emission Performance]] — reported runtime costs, native baselines, and parity checks.
 - [[architecture/PACKAGES|Package System]] — manifests, lockfiles, resolution, cache security, and registry protocol.
+- [[architecture/API-LIFECYCLE|API Lifecycle]] — lifecycle attributes, target-version availability, the removal ledger and compatibility checking (proposed, #1084).
 - [[architecture/WEBSITE|Pudu Website Architecture]] — generated API data, Pudu SSR, static canonical pages, dynamic search, SEO, and the Vercel boundary.
 - [[architecture/DEPLOYMENT-TARGETS|Deployment Targets]] — how a bundle's linking decides where it runs, the musl runtime, building for a platform from a machine that is not it, and what a bundle needs once it starts.
 
