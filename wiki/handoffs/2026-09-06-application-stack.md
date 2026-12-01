@@ -94,7 +94,7 @@ Implemented enterprise streaming SSR application framework:
 - `Std.Http.Server.Resilience`: Network profile inspection (`Save-Data`, `ECT: 2g/3g`), 1-RTT 14KB `initcwnd` budget enforcement, and SWR caching headers.
 - `Std.Http.Server.Security`: Strict security headers, CSP nonces, origin validation, and constant-time token comparison.
 - `Std.Ui.Island`: `<pudu-island>` container elements, server action forms with CSRF, and ultra-lightweight client micro-runtime (< 1.5 KB).
-- Added `EnterpriseSsr.pudu` reference example and `UsesEnterpriseSsr.pudu` integration test suite registered in `RuntimeSpec.hs`.
+- Added `EnterpriseSsr.pudu` reference example and `UsesEnterpriseSsr.pudu` integration test suite registered in `RuntimeSpec.hs`. The example lints clean under `pudu lint`.
 Exact next action: Implement rate limiting and conditional 304 Not Modified responses with ETags.
 
 ## Server rate limiting and conditional ETag responses

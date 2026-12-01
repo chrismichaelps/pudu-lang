@@ -15,7 +15,7 @@ aliases: [Pudu Lint Config]
 
 Parse and apply the closed lint-policy vocabulary. `projectAllowances` reads the nearest
 `pudu.toml`; `sourceAllowances` reads standalone Pudu line-comment directives; `warningCode`
-validates codes against the set of warning rules implemented by this compiler; and `suppressed`
+validates codes against `knownWarningCodes`, the registry of warning rules implemented by this compiler (now including `W7102` and `W7103`); and `suppressed`
 answers whether one diagnostic is exempt at its exact source line.
 
 The project form is `[lint] allow = ["W2001", ...]`. Source forms are
@@ -38,8 +38,12 @@ finding.
   table before Pudu code can run. _Accepted:_ the same bounded manifest subset policy used by
   [[Compiler Manifest]].
 
+- **Q:** Admit the security codes `W7102` and `W7103` in lint policy? **A:** Yes. _Rationale:_ a
+  project may need to allow a known fixture or a deliberate wide grant. Each code is registered
+  here, so an exception is checked against the same closed list as every other code.
+
 - **Q:** Admit `W3004` in lint policy? **A:** Yes. _Rationale:_ every checker warning is a known code
   a project may allow or deny.
 ## Referenced by
 
-[[Pudu CLI Lint]] · [[Pudu CLI Lint Spec]] · [[Pudu Lint]]
+[[Pudu CLI Lint]] · [[Pudu CLI Lint Spec]] · [[Pudu Lint]] · [[Pudu Lint Constants]]

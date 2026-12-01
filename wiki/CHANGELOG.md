@@ -7,6 +7,8 @@ tags: [changelog]
 
 ## 2026-12-01 — Named accessibility actions
 
+- `pudu lint` warns on secrets written in source (W7102) and on unsafe without a capability list (W7103); project security audit skill (#1089); the server example draws its CSRF token at run time.
+
 - `View.Acting(tag, names, view)` gives a control named actions VoiceOver and TalkBack offer; running one reports `View.Acted(tag, index)` (instruction 148, event 75) on iOS and Android.
 
 ## 2026-12-01 — One incoming-link event, universal links and App Links (#978)

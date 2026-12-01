@@ -21,6 +21,8 @@ tags: [moc, module]
 - [[Pudu CLI Lint]] — project discovery, suppression, output, atomic safe fixes, and lint status.
 - [[Pudu Lint]] — typed linear analysis and source-verified safe edits.
 - [[Pudu Lint Config]] — closed project and source suppression policy.
+- [[Pudu Lint Security]] — syntax-only secret-literal and blanket-unsafe concerns (`W7102`, `W7103`).
+- [[Pudu Lint Constants]] — lint codes, secret word tables and the literal length floor.
 - [[Cache Persist]] — the compact binary form stored products are written in, with deferred parts.
 - [[Source]] — immutable source identity, cached scalar length, positions, and spans.
 - [[Diagnostic Model]] — phase-independent structured diagnostics, deterministic ordering, and error gating.

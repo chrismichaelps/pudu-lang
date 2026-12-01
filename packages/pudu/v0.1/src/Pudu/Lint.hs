@@ -51,6 +51,8 @@ import Pudu.Source
   , spanStart
   , unOffset
   )
+import Pudu.Lint.Constants (redundantBooleanComparison)
+import Pudu.Lint.Security (Concern (..), declarationConcern, expressionConcern, functionConcern)
 import Pudu.Type (TypeInfo, typeAt)
 import Pudu.Type.Value (boolType)
 
@@ -95,17 +97,30 @@ lintModule source types parsed =
   walk pending found visited = case pending of
     [] -> (found, visited)
     work : remaining -> case work of
-      DeclarationWork (Located _ declaration) ->
-        walk (declarationWork declaration <> remaining) found visited
-      FunctionWork function -> walk (functionWork function <> remaining) found visited
+      DeclarationWork located@(Located _ declaration) ->
+        walk (declarationWork declaration <> remaining) (concerned found (declarationConcern located)) visited
+      FunctionWork function ->
+        walk (functionWork function <> remaining) (concerned found (functionConcern function)) visited
       StatementWork (Located _ statement) ->
         walk (statementWork statement <> remaining) found visited
       BlockWork (Located _ block) -> walk (blockWork block <> remaining) found visited
       ExpressionWork located@(Located _ expression) ->
         walk
           (expressionWork expression <> remaining)
-          (maybe found (: found) (lintExpression source types located))
+          (concerned (maybe found (: found) (lintExpression source types located)) (expressionConcern located))
           (visited + 1)
+  concerned found concern = maybe found (: found) (concern >>= findingOf)
+
+{-| Lint finding for a concern; no fix. -}
+findingOf :: Concern -> Maybe LintFinding
+findingOf concern = do
+  code <- mkDiagnosticCode (concernCode concern)
+  base <- diagnostic code Warning (concernSpan concern) (concernMessage concern)
+  pure LintFinding
+    { lintDiagnostic = withHelp (concernHelp concern) base
+    , lintRuleName = concernRule concern
+    , lintFix = Nothing
+    }
 
 findingKey :: LintFinding -> (Int, Int, DiagnosticCode)
 findingKey finding =
@@ -215,7 +230,7 @@ lintExpression source types (Located whole expression) = do
     then Nothing
     else do
       replacement <- verifiedReplacement source whole operand literal operator
-      code <- mkDiagnosticCode "W7101"
+      code <- mkDiagnosticCode redundantBooleanComparison
       base <- diagnostic code Warning whole "comparison with a Boolean literal is redundant"
       pure
         LintFinding
