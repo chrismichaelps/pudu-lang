@@ -19,6 +19,8 @@ import Std.Mobile.Theme as Theme
 /// pull reports and whether the program is refreshing. `Memo` renders only
 /// when built or when its key changes (Std.Mobile.Memo builds it). `Control`
 /// is a value control, which Std.Mobile.Control writes and updates.
+/// `Acting` gives the control it wraps named actions a screen reader offers;
+/// running one reports `Acted` with the tag and the action's index.
 export type View
   = Label(Str)
   | Button(Str, UInt32)
@@ -38,6 +40,7 @@ export type View
   | Recognizing(UInt32, Array[Gesture.Kind], View)
   | Accessible(Access.Access, View)
   | Menu(UInt32, Array[Feedback.Choice], View)
+  | Acting(UInt32, Array[Str], View)
   | Animated(View)
   | Refreshing(UInt32, Bool, View)
   | Memo(Str, fn() -> View)
@@ -60,6 +63,7 @@ export type Event
   | Resized(Scene.Size)
   | Lifecycle(Scene.Phase)
   | Picked(UInt32, UInt32)
+  | Acted(UInt32, UInt32)
   | Popped(UInt32, UInt32)
   | Dismissed(UInt32)
   | Refreshed(UInt32)
@@ -87,7 +91,6 @@ export type Event
   | WsEvent(UInt32, UInt32, Str)
   | BiometricResult(UInt32, Bool, Str)
   | NotifyResult(UInt32, Bool, Str)
-  | UrlOpened(Str)
   | PermState(UInt32, UInt32)
   | Permissioned(Permission.Kind, Permission.State)
   | Selected(UInt32)
@@ -220,6 +223,7 @@ fn built(work: Work, view: &View) -> (Work, Shown) {
     case Accessible(access, inner) => marked(work, view, &inner, |out: Array[UInt8], node: UInt32| described(out, node, &access))
     case Menu(tag, choices, inner) =>
     marked(work, view, &inner, |out: Array[UInt8], node: UInt32| Stream.menu(out, node, tag, &Feedback.choices(&choices)))
+    case Acting(tag, names, inner) => marked(work, view, &inner, |out: Array[UInt8], node: UInt32| Stream.actions(out, node, tag, &names))
     case Animated(inner) => marked(work, view, &inner, |out: Array[UInt8], node: UInt32| Stream.animate(out, node, true))
     case Refreshing(tag, on, inner) => marked(work, view, &inner, |out: Array[UInt8], node: UInt32| Stream.refresh(out, node, tag, on))
     case Memo(key, render) => {
@@ -313,6 +317,8 @@ fn reconciled(given: Work, shown: &Shown, next: &View) -> Outcome {
       let same = beforeTag == afterTag && Feedback.choices(&beforeChoices) == Feedback.choices(&afterChoices)
       rewrapped(work, shown, &beforeInner, &afterInner, next, same, |out: Array[UInt8]| Stream.menu(out, id, afterTag, &Feedback.choices(&afterChoices)))
     }
+    case (Acting(beforeTag, beforeNames, beforeInner), Acting(afterTag, afterNames, afterInner)) =>
+    rewrapped(work, shown, &beforeInner, &afterInner, next, beforeTag == afterTag && beforeNames == afterNames, |out: Array[UInt8]| Stream.actions(out, id, afterTag, &afterNames))
     case (Animated(beforeInner), Animated(afterInner)) =>
     rewrapped(work, shown, &beforeInner, &afterInner, next, true, |out: Array[UInt8]| out)
     case (Refreshing(beforeTag, beforeOn, beforeInner), Refreshing(afterTag, afterOn, afterInner)) =>

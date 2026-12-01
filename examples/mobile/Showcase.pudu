@@ -12,6 +12,7 @@ const GESTURES: UInt32 = 1u32
 const MENU: UInt32 = 2u32
 const ADD: UInt32 = 3u32
 const WELCOME: UInt32 = 4u32
+const ACTIONS: UInt32 = 5u32
 
 /// Labels of the welcome alert's and the menu's choices, by index.
 const WELCOME_CHOICES: Array[Str] = ["Later", "Start"]
@@ -74,7 +75,11 @@ fn view(model: &Model) -> View.View {
   View.Column([
       View.Accessible(
         Access.Access{traits: [Access.Header], hint: "Shows recognized gestures", value: last},
-        View.Recognizing(GESTURES, [Gesture.LongPress, Gesture.Pan, Gesture.Pinch, Gesture.Rotation, Gesture.Swipe], View.Label("Gestures: " + joined(&model.gestures, ", ")))
+        View.Acting(
+          ACTIONS,
+          ["Clear gestures"],
+          View.Recognizing(GESTURES, [Gesture.LongPress, Gesture.Pan, Gesture.Pinch, Gesture.Rotation, Gesture.Swipe], View.Label("Gestures: " + joined(&model.gestures, ", ")))
+        )
       ),
       View.Label("Size: {model.size}"),
       View.Label("Phases: " + joined(&model.phases, " ")),
@@ -96,6 +101,7 @@ fn update(model: &Model, event: &View.Event) -> Model {
     case View.Gestured(tag, gesture) if tag == GESTURES => Model {..*model, gestures: model.gestures.push(described(&gesture)) }
     case View.Chose(tag, index) if tag == WELCOME => Model {..*model, chosen: choice(&WELCOME_CHOICES, index), progress: 500u32 }
     case View.Picked(tag, index) if tag == MENU => Model {..*model, picked: choice(&MENU_CHOICES, index) }
+    case View.Acted(tag, _) if tag == ACTIONS => Model {..*model, gestures: [] }
     case View.Resized(size) => Model{..*model, size: named(CLASSES.get(size.horizontal)) + " " + named(CLASSES.get(size.vertical))}
     case View.Lifecycle(phase) => Model{..*model, phases: model.phases.push(named(LIFECYCLE.get(phase)))}
     case View.Tapped(tag) if tag == ADD => Model {..*model, rows: model.rows + 1 }

@@ -82,7 +82,6 @@ data AppConfig = AppConfig
   , appConfigIdentifier :: !(Maybe Text)
   , appConfigVersion :: !(Maybe Text)
   , appConfigBuild :: !(Maybe Text)
-  , appConfigScheme :: !(Maybe Text)
   , appConfigOrientation :: !(Maybe Text)
   , appConfigPermissions :: ![Text]
   , appConfigUsageDescriptions :: ![(Text, Text)]
@@ -90,7 +89,7 @@ data AppConfig = AppConfig
   deriving stock (Eq, Show)
 
 defaultAppConfig :: AppConfig
-defaultAppConfig = AppConfig Nothing Nothing Nothing Nothing Nothing Nothing [] []
+defaultAppConfig = AppConfig Nothing Nothing Nothing Nothing Nothing [] []
 
 data Manifest = Manifest
   { manifestName :: !(Maybe Text)
@@ -388,7 +387,6 @@ parseManifest contents = go (zip [1 ..] (Text.lines contents)) "" emptyManifest
     "identifier" -> cfg{appConfigIdentifier = Just (unquote value)}
     "version" -> cfg{appConfigVersion = Just (unquote value)}
     "build" -> cfg{appConfigBuild = Just (unquote value)}
-    "scheme" -> cfg{appConfigScheme = Just (unquote value)}
     "orientation" -> cfg{appConfigOrientation = Just (unquote value)}
     "permissions" -> cfg{appConfigPermissions = stringList value}
     k | Text.isSuffixOf "-usage" k -> cfg{appConfigUsageDescriptions = appConfigUsageDescriptions cfg <> [(k, unquote value)]}

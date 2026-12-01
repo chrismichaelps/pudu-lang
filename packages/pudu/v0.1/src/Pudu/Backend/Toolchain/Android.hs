@@ -12,6 +12,7 @@ module Pudu.Backend.Toolchain.Android
   ( AndroidTools (..)
   , androidAbi
   , androidTools
+  , appLinkFilters
   , compileAndroidLibrary
   , compileApk
   , compileApkWith
@@ -190,7 +191,7 @@ compileApkWith tools source exports label identity permissions cfg release outpu
           Just iconPath -> do
             present <- doesFileExist iconPath
             if present then void (stageAndroidIcon iconPath directory) >> pure True else pure False
-        let declared = packageManifestWith testing label identity permissions cfg
+        let declared = appLinkFilters (releaseAssociatedDomains release) (packageManifestWith testing label identity permissions cfg)
             withIcon = if hasIcon
               then Text.replace "android:hasCode=\"true\"" "android:hasCode=\"true\" android:icon=\"@mipmap/ic_launcher\"" declared
               else declared
@@ -356,6 +357,24 @@ packageManifestWith testing label identity permissions cfg
     , "        <category android:name=\"android.intent.category.DEFAULT\" />"
     , "        <category android:name=\"android.intent.category.BROWSABLE\" />"
     , "        <data android:scheme=\"" <> escaped scheme <> "\" />"
+    , "      </intent-filter>" ]
+
+{-| The manifest with one verified https filter per `applinks:` host among
+    the associated `domains`, so a tapped link to that site opens the
+    application without a chooser. Other associated services describe no link. -}
+appLinkFilters :: [Text] -> Text -> Text
+appLinkFilters domains manifest = case hosts of
+  [] -> manifest
+  _ -> Text.replace "    </activity>" (Text.concat (map filterFor hosts) <> "    </activity>") manifest
+ where
+  hosts = [Text.takeWhile (/= '?') host | domain <- domains, Just host <- [Text.stripPrefix "applinks:" (Text.strip domain)], not (Text.null host)]
+  filterFor host = Text.unlines
+    [ "      <intent-filter android:autoVerify=\"true\">"
+    , "        <action android:name=\"android.intent.action.VIEW\" />"
+    , "        <category android:name=\"android.intent.category.DEFAULT\" />"
+    , "        <category android:name=\"android.intent.category.BROWSABLE\" />"
+    , "        <data android:scheme=\"https\" />"
+    , "        <data android:host=\"" <> escaped host <> "\" />"
     , "      </intent-filter>" ]
 
 selfTestMarker :: Text

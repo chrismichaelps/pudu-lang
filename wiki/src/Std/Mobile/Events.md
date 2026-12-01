@@ -133,3 +133,15 @@ Malformed POWERED and SENSED shapes decode to Stopped.
 ## Referenced by
  · [[Viewer Example]] · [[PuduWeb]]
 [[src/Std/_MOC]] · [[Std Mobile View]] · [[Std Mobile Host]] · [[Std Mobile Navigation]] · [[pudu_ios_navigation.h]] · [[pudu_ios_refresh.h]] · [[Std Mobile Control]] · [[pudu-ios-values]]
+
+## Incoming links (#978)
+
+The incoming-link event is LINKED (30). Its text is the URL, and it decodes to `Linked(url)`. No decoder remains for the retired URL_OPENED report, and kind 70 is not decoded. The same kind carries a custom-scheme link, the link that launched the application, and an iOS universal link.
+
+Resolved Grill Log: one kind for every incoming link keeps the decoder to one entry, and the program's handler to one match arm.
+
+## Named accessibility actions
+
+- ACTED (75): the tag is the program's tag from `View.Acting`, and the detail word is the index of the action the person ran. ACTED is listed in `DETAILED`, so its detail word is fetched first. Decodes to `Acted(tag, index)`.
+- `carriesDetail` is true for kind 75 through `DETAILED`. `carriesText` and `carriesWords` are unchanged for it.
+- Kind 75 is separate from the menu pick, which is `Chose` (kind 10), so a menu and an action never decode to the same event.

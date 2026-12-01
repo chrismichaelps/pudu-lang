@@ -6,7 +6,6 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
-import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Rect;
 import android.graphics.RenderEffect;
@@ -14,7 +13,6 @@ import android.graphics.Shader;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
-import android.net.Uri;
 import android.os.Build;
 import android.view.View;
 import android.view.WindowManager;
@@ -38,7 +36,6 @@ final class PuduPlatform {
   static final int WS_EVENT = 67;
   static final int BIOMETRIC_RESULT = 68;
   static final int NOTIFY_RESULT = 69;
-  static final int URL_OPENED = 70;
   static final int PERM_STATE = 71;
 
   private static final Map<Integer, WsConn> sockets = new ConcurrentHashMap<>();
@@ -64,14 +61,6 @@ final class PuduPlatform {
         PuduBridge.event(KEYBOARD, 0, null, 0, new int[] { hMilli, 200 });
       }
     });
-  }
-
-  static void handleIntent(Intent intent) {
-    if (intent == null) return;
-    Uri data = intent.getData();
-    if (data != null) {
-      PuduBridge.event(URL_OPENED, 0, data.toString(), 0, null);
-    }
   }
 
   static void netQuery(int tag) {

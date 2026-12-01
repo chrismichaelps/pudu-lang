@@ -30,6 +30,7 @@ tags: [moc, module, foreign, ffi]
 - [[pudu-ios-pick]] — iOS pickers, recording, badge, toast and the secure screen setting (#991).
 - [[pudu-ios-compose]] — iOS share sheet, review request, calendar editor, mail and message composers (#994).
 - [[pudu-android-services]] — Android handlers for the eleven service requests, forwarding through PuduBridge (#989).
+- [[pudu-android-capabilities]] — Android capability handlers: materials, gestures, alerts, values, haptics, accessibility, menus, motion, bounds, options, moments and the keychain, each handed to Java as typed values.
 - [[pudu-ios-tabs]] — UIKit tab bar: a stack per tab, bar items, tab picks, the sheet and self-test (#977).
 - [[pudu-ios-values]] — UIKit value controls, their BOUNDS, OPTIONS, COUNT and MOMENT handlers, and their self-test (#934).
 - [[Pudu SQLite Bridge]] — on-demand SQLite loading, statement ownership, and exact byte transport.

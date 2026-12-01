@@ -57,14 +57,16 @@ static void pudu_test_capabilities(NSArray *nodes, void (^done)(void)) {
   done();
 }
 
-/* After the program ends: the first control with an accessibility hint, and
-   whether an animated group animated. */
+/* After the program ends: the first control with an accessibility hint and
+   its named actions, and whether an animated group animated. */
 static void pudu_report_capabilities(NSArray *nodes) {
   for (NSObject *node in nodes) {
     if ([node isKindOfClass:UIView.class] && ((UIView *)node).accessibilityHint.length > 0) {
       UIView *view = (UIView *)node;
-      printf("PUDU_ACCESS header=%s hint=%s value=%s\n", (view.accessibilityTraits & UIAccessibilityTraitHeader) ? "yes" : "no",
-             view.accessibilityHint.UTF8String, view.accessibilityValue.UTF8String);
+      NSArray<NSString *> *names = [view.accessibilityCustomActions valueForKey:@"name"];
+      printf("PUDU_ACCESS header=%s hint=%s value=%s actions=%s\n", (view.accessibilityTraits & UIAccessibilityTraitHeader) ? "yes" : "no",
+             view.accessibilityHint.UTF8String, view.accessibilityValue.UTF8String,
+             names.count > 0 ? [names componentsJoinedByString:@","].UTF8String : "none");
       break;
     }
   }

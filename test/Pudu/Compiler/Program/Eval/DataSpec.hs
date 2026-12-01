@@ -259,7 +259,7 @@ testDataEvaluation = do
     , counterexample "the native material stream surfaces a child behind a system material"
         (mobileMaterials === Just "5")
     , counterexample "the native capability stream carries gestures, feedback, access, menus, motion and scene events"
-        (mobileCapabilities === Just "16")
+        (mobileCapabilities === Just "19")
     , counterexample "Android call arguments encode as the JNI runtime reads them"
         (androidArguments === Just "5")
     , counterexample "flat hash table with control metadata evaluates"

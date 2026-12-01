@@ -155,6 +155,7 @@ aliases: [Backend Module Map]
 - [[Backend Toolchain Android]] — NDK library builds and application packages, staged and published by rename.
 - [[Backend Toolchain Assets]] — application assets: listing, name and link checks, staging (#973).
 - [[Native Android Activity]] — the single launcher activity, lifecycle and size reporting, self-test gate.
+- [[PuduAccess]] — Android accessibility delegate: traits, hint, value and named actions reported as Acted.
 
 - [[Backend Frame Slots]] · [[Backend Frame Slot References]] — physical slot reuse for generated C11.
 - [[Pudu Backend Permissions]] — declared permissions settled against requested kinds, and per-kind platform declarations (#976).

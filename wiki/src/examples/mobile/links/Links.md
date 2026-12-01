@@ -67,3 +67,9 @@ Depends on [[Std Mobile View]], [[Std Mobile Host]] and [[Std Mobile Events]] th
 ## Referenced by
 
 [[src/_MOC]] · [[Pudu Backend Identity]] · [[Identity Spec]] · [[Native App Identity]] · [[NATIVE-MOBILE]]
+
+## Launching and running links (#978)
+
+The example sees the link that launched it on both platforms. On iOS the URL from the launch options is the first LINKED event. On Android the cold-launch VIEW intent is read in `onCreate`, and a warm one in `onNewIntent`. Each produces the same `Linked(url)` event, so the label is rebuilt the same way whichever path the link took. Universal links on iOS and App Links on Android reach the program through the same event as custom-scheme links.
+
+Resolved Grill Log: a cold-launch link must reach the program as the same event as a warm one, so the example keeps one handler and no launch-specific code.

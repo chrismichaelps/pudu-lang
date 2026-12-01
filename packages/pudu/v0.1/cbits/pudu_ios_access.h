@@ -4,7 +4,8 @@
 /* Accessibility beyond names, and context menus. TRAITS bits follow
    Std.Mobile.Access in the platform's own order; the two traits introduced
    in iOS 17 apply only on iOS 17 or later. A context menu reports PICKED
-   with its tag and the chosen item's index. */
+   with its tag and the chosen item's index; a named action a screen reader
+   runs reports ACTED with its tag and the action's index. */
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 #include <stdint.h>
@@ -76,6 +77,20 @@ static void pudu_menu_attach(UIView *control, NSInteger tag, NSArray<NSArray *> 
   }
   menu.tag = tag;
   menu.choices = choices;
+}
+
+/* Replaces a control's named accessibility actions; an empty list removes them. */
+static void pudu_actions_attach(UIView *control, NSInteger tag, NSArray<NSString *> *names) {
+  NSMutableArray<UIAccessibilityCustomAction *> *actions = [NSMutableArray arrayWithCapacity:names.count];
+  for (NSUInteger index = 0; index < names.count; index++) {
+    [actions addObject:[[UIAccessibilityCustomAction alloc] initWithName:names[index]
+                                                           actionHandler:^BOOL(UIAccessibilityCustomAction *taken) {
+      (void)taken;
+      pudu_queue(PUDU_UI_ACTED, tag, nil, (uint32_t)index);
+      return YES;
+    }]];
+  }
+  control.accessibilityCustomActions = actions.count > 0 ? actions : nil;
 }
 
 /* The menu a control carries, for a self-test to pick from. */

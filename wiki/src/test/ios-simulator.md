@@ -289,3 +289,13 @@ The Toolbox example, `examples/mobile/toolbox/Toolbox.pudu` ([[Toolbox Example]]
 The layout line `PUDU_SERVICES authenticated yes powered yes spoke yes` reports that an answer was queued for each request, whatever its value. The layout filter includes `SERVICES`.
 
 Refusals: a stream whose BRIGHTNESS word is 101 is refused with `pudu: a view stream set brightness to 101`, and an ORIENTATION code of 3 with `pudu: a view stream locked unknown orientation 3`.
+
+## Incoming links run (#978)
+
+The Links app, `examples/mobile/links/Links.pudu` ([[Links Example]]), also runs with `PUDU_UI_LINK_TEST` set to an https universal link. The URL is delivered through the application delegate's `continueUserActivity` path as a constructed web-browsing NSUserActivity, and the label must show that URL. The custom-scheme run is unchanged: it opens the URL through the system and the label shows it.
+
+Resolved Grill Log: a universal link arrives through a user activity and never through openURL, so the run covers the user-activity path that the associated-domains entitlement depends on.
+
+## Named accessibility actions
+
+The Showcase check expects `actions=Clear gestures` on the `PUDU_ACCESS` line, the names the gesture label offers. See [[Native Showcase Example]] and [[iOS Host Capability Test]].

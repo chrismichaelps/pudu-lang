@@ -5,6 +5,16 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-01 — Named accessibility actions
+
+- `View.Acting(tag, names, view)` gives a control named actions VoiceOver and TalkBack offer; running one reports `View.Acted(tag, index)` (instruction 148, event 75) on iOS and Android.
+
+## 2026-12-01 — One incoming-link event, universal links and App Links (#978)
+
+- Every incoming link reaches the program as `View.Linked`: custom schemes, the launching link and iOS universal links on iOS; cold and warm VIEW intents on Android. The duplicate `View.UrlOpened` and host event 70 are retired.
+- `[app] associated-domains` `applinks:` hosts become auto-verified https intent filters on Android.
+- Removed the unread `appConfigScheme` manifest field. refs #978
+
 ## 2026-11-30 — Location permission header split and decided-kind reporting
 
 - Split the Location and Location Always permission kinds out of `cbits/pudu_ios_permission.h` into `cbits/pudu_ios_permission_location.h`, included after the shared kind and state codes and before the table of kinds. The location manager, its delegate and the settle and request loops now live there.

@@ -47,7 +47,7 @@ public final class PuduActivity extends Activity {
     PuduBridge.start(this, surface, getResources().getDisplayMetrics().density, night(getResources().getConfiguration()),
         PuduBridge.testing);
     PuduPlatform.observeKeyboard(this, surface);
-    PuduPlatform.handleIntent(getIntent());
+    linked(getIntent());
   }
 
   /** A package built with PUDU_ANDROID_TEST_BUILD: debuggable and carrying
@@ -137,7 +137,6 @@ public final class PuduActivity extends Activity {
   @Override protected void onNewIntent(Intent intent) {
     super.onNewIntent(intent);
     setIntent(intent);
-    PuduPlatform.handleIntent(intent);
     linked(intent);
     PuduNotify.opened(intent);
   }

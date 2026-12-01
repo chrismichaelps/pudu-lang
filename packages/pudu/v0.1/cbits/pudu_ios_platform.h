@@ -11,8 +11,7 @@
    141 NOTIFY           -> UNUserNotificationCenter local notification (event 69)
    142 SCREEN_CFG       -> idleTimerDisabled + UIScreen.brightness
    143 BLUR             -> UIVisualEffectView blur/vibrancy
-   144 PERM_QUERY       -> unified permissions status (event 71)
-   70  URL_OPENED       <- application:openURL:options: */
+   144 PERM_QUERY       -> unified permissions status (event 71) */
 #import <UIKit/UIKit.h>
 #import <LocalAuthentication/LocalAuthentication.h>
 #import <Network/Network.h>

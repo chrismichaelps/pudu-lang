@@ -10,7 +10,7 @@ aliases: [Uses Mobile Capabilities]
 
 ## Purpose and interface
 
-Stdlib fixture for the capability additions of [[Std Mobile View]]: the instructions of [[Std Mobile Stream]] that carry them, and the event decoding of [[Std Mobile Host]]'s words. Its entry drives `mount` and `update` through the checks below and answers the number of checks that held. It answers 16, asserted by the data spec.
+Stdlib fixture for the capability additions of [[Std Mobile View]]: the instructions of [[Std Mobile Stream]] that carry them, and the event decoding of [[Std Mobile Host]]'s words. Its entry drives `mount` and `update` through the checks below and answers the number of checks that held. It answers 19, asserted by the data spec.
 
 The fixture checks:
 1. The stream words of every new instruction: GESTURES, ALERT, VALUE, HAPTIC, TRAITS, ACCESS_HINT, ACCESS_VALUE, MENU and ANIMATE.
@@ -45,3 +45,10 @@ Depends on [[Std Mobile View]], [[Std Mobile Stream]], [[Std Mobile Gesture]], [
 ## Referenced by
 
 [[Native iOS Capabilities Delivery]]
+
+## Named accessibility actions
+
+The fixture adds three checks, so it answers 19:
+1. Build bytes: an `Acting` control writes ACTIONS (148), then the node, the tag, the count of names, and each name as a length-prefixed text.
+2. Update: an unchanged tag and unchanged names write no bytes; a changed name list writes one ACTIONS for the node.
+3. Decoding: kind 75 decodes to `Acted(tag, index)`.

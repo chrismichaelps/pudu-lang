@@ -25,17 +25,16 @@ data AndroidTools = AndroidTools
 
 androidAbi :: Text -> Maybe (String, String)
 androidTools :: Text -> Bool -> IO (Either ToolchainFailure AndroidTools)
+appLinkFilters :: [Text] -> Text -> Text
 compileAndroidLibrary :: AndroidTools -> Text -> [Text] -> FilePath
   -> IO (Either ToolchainFailure ([Text], Text))
 compileApk :: AndroidTools -> Text -> [Text] -> Text -> FilePath
-  -> IO (Either ToolchainFailure Text)
-compileApkWithConfig :: AndroidTools -> Text -> [Text] -> Text -> AppConfig -> FilePath
   -> Maybe (FilePath, [FilePath]) -> IO (Either ToolchainFailure Text)
-packageManifest :: Bool -> Text -> Text
-packageManifestWithConfig :: Bool -> Text -> AppConfig -> Text
-packageManifest :: Bool -> Text -> Text
-packageManifest :: Bool -> Text -> Identity -> [Text] -> Text
+compileApkWith :: AndroidTools -> Text -> [Text] -> Text -> Identity -> [Text] -> AppConfig -> ReleaseConfig -> FilePath
+  -> Maybe (FilePath, [FilePath]) -> IO (Either ToolchainFailure Text)
 packageLinkFlags :: Bool -> [String]
+packageManifest :: Bool -> Text -> Identity -> [Text] -> Text
+packageManifestWith :: Bool -> Text -> Identity -> [Text] -> AppConfig -> Text
 ```
 
 ## Test builds (#951)
@@ -143,3 +142,9 @@ activity that the package launches is described in [[Native Android Activity]].
 ## Permission entries (#976)
 
 The `uses-permission` entries of the declared kinds are inserted before `<application>` in the package manifest. A permission an older API level needs only is bounded with `android:maxSdkVersion`, so storage and Bluetooth access the newer levels replace are not requested there. The entries come from [[Pudu Backend Permissions]].
+
+## App Links filters (#978)
+
+Each `applinks:<host>` entry of `[app] associated-domains` in `pudu.toml` becomes an `<intent-filter android:autoVerify="true">` in the package manifest. The filter has the actions VIEW, the categories DEFAULT and BROWSABLE, `<data android:scheme="https" />` and `<data android:host="<host>" />`. A `?mode=` suffix on the entry is dropped before the host is written. Other associated-domain services, such as `webcredentials` and `activitycontinuation`, produce no Android filter. The filters are built by `appLinkFilters` and applied by `compileApkWith` from the release configuration's associated domains.
+
+Resolved Grill Log: autoVerify lets Android open the application for a verified https link without showing a chooser. Only `applinks` entries describe links, so the other services are not turned into filters.
