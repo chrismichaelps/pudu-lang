@@ -66,12 +66,8 @@ export fn strictSecurityHeaders(nonce: Str) -> Array[(Str, Str)] {
   ]
 }
 
-/// Validates that mutation requests originate from the expected host.
-///
-/// The `Origin` header is judged when present, otherwise `Referer`. Either must
-/// name exactly `expectedHost` (with its port, when it has one) as the URL's
-/// authority; a host that merely contains it, or a URL without a scheme, is
-/// refused.
+/// Whether `Origin`, or `Referer` when `Origin` is absent, has `expectedHost`
+/// as its exact authority (host and optional port), ignoring case.
 export fn verifyOrigin(
   origin: Option[Str],
   referer: Option[Str],
@@ -88,7 +84,7 @@ export fn verifyOrigin(
   }
 }
 
-/// Whether a URL's authority is exactly the expected host, ignoring case.
+/// Whether a URL's authority equals `expectedHost`, ignoring case.
 fn sameAuthority(url: Str, expectedHost: Str) -> Bool {
   if let Some(authority) = authorityOf(url) {
     authority.toLower() == expectedHost.toLower()
@@ -97,8 +93,8 @@ fn sameAuthority(url: Str, expectedHost: Str) -> Bool {
   }
 }
 
-/// The host and optional port between `scheme://` and the first `/`, `?` or
-/// `#`; none when the URL has no scheme or an empty authority.
+/// Host and optional port between `scheme://` and the first `/`, `?` or `#`;
+/// none without a scheme or with an empty authority.
 fn authorityOf(url: Str) -> Option[Str] {
   let marker = url.indexOf("://")
   if marker <= 0 {
