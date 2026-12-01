@@ -428,7 +428,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_SHARE_FILE] = pudu_do_share_file, [PUDU_UI_REVIEW] = pudu_do_review, [PUDU_UI_ADD_EVENT] = pudu_do_add_event,
   [PUDU_UI_COMPOSE_MAIL] = pudu_do_compose_mail, [PUDU_UI_COMPOSE_MESSAGE] = pudu_do_compose_message,
   [PUDU_UI_OPTIONS] = pudu_do_options, [PUDU_UI_COUNT] = pudu_do_count, [PUDU_UI_MOMENT] = pudu_do_moment,
-  [PUDU_UI_KEYCHAIN] = pudu_do_keychain, [PUDU_UI_POWER_QUERY] = pudu_do_power_query, [PUDU_UI_MEDIA_PICK] = pudu_do_media_pick,
+  [PUDU_UI_KEYCHAIN] = pudu_do_keychain, [PUDU_UI_POWER_QUERY] = pudu_do_power_query, [PUDU_UI_MEDIA_PICK] = pudu_do_media_pick, [PUDU_UI_ACTIONS] = pudu_do_actions,
 };
 
 /* A commit waiting for the main thread, backed by a reusable grow-only buffer

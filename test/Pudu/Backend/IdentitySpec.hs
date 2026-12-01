@@ -4,7 +4,7 @@ module Pudu.Backend.IdentitySpec (identityProperties) where
 
 import qualified Data.Text as Text
 import Pudu.Backend.Identity (Identity (..), IdentityProblem (..), defaultIdentity, settleIdentity)
-import Pudu.Backend.Toolchain.Android (packageManifest)
+import Pudu.Backend.Toolchain.Android (appLinkFilters, packageManifest)
 import Pudu.Backend.Toolchain.App (infoPlist)
 import Pudu.Compiler.Manifest (manifestAppLines, parseManifest)
 import Test.QuickCheck (Property, conjoin, counterexample, once, (===))
@@ -14,6 +14,7 @@ identityProperties =
   [ ("the manifest's [app] table settles over the defaults", pure (once settled))
   , ("identifiers, versions, builds and schemes a store would refuse are refused", pure (once refused))
   , ("the property list and package manifest carry the identity and the schemes", pure (once written))
+  , ("associated applinks hosts become verified https filters and nothing else does", pure (once appLinks))
   ]
 
 declared :: Identity
@@ -53,4 +54,20 @@ written =
             [ "package=\"dev.pudu.my_links\"", "android:versionCode=\"42\"", "android:versionName=\"2.3.1\""
             , "android:label=\"Pudu Links\"", "<data android:scheme=\"pudulinks\" />", "android:launchMode=\"singleTask\"" ])
         , counterexample (Text.unpack plain) ("package=\"org.pudu.counter\"" `Text.isInfixOf` plain && not ("PUDU_" `Text.isInfixOf` plain))
+        ]
+
+appLinks :: Property
+appLinks =
+  let manifest = packageManifest False "Links" declared []
+      linked = appLinkFilters ["applinks:links.example.com", "webcredentials:links.example.com", "applinks:*.pudu.dev?mode=developer"] manifest
+      count needle text = length (Text.breakOnAll needle text)
+   in conjoin
+        [ appLinkFilters [] manifest === manifest
+        , appLinkFilters ["webcredentials:links.example.com"] manifest === manifest
+        , counterexample (Text.unpack linked) (count "android:autoVerify=\"true\"" linked === 2)
+        , counterexample (Text.unpack linked) (all (`Text.isInfixOf` linked)
+            [ "<data android:host=\"links.example.com\" />", "<data android:host=\"*.pudu.dev\" />"
+            , "<data android:scheme=\"https\" />", "<data android:scheme=\"pudulinks\" />" ])
+        , counterexample (Text.unpack linked) (count "</activity>" linked === 1)
+        , counterexample (Text.unpack linked) (not ("mode=developer" `Text.isInfixOf` linked))
         ]

@@ -29,7 +29,7 @@ Private accessibility and context-menu implementation of the iOS host, included 
 ## Negative Logic
 
 - No trait is inferred. The header applies the mask as given and never adds a trait the program did not send.
-- No announcement. Live announcements and custom actions are not part of this header.
+- No announcement. Live announcements are not part of this header.
 - Refusal: a trait mask with a bit at or above 19 ends the process with a message naming the defect. A menu item with a role of 3 or more ends it the same way.
 - No hint or value is validated for length; the text is applied as written.
 
@@ -45,3 +45,13 @@ Depends on UIKit for the traits and the context-menu interaction, and on the Obj
 ## Referenced by
 
 [[src/cbits/_MOC]] · [[iOS Host Adapter]] · [[Std Mobile Access]] · [[Std Mobile Feedback]] · [[Native iOS Capabilities Delivery]]
+
+## Named accessibility actions
+
+- ACTIONS (148) sets the control's custom accessibility actions through `pudu_actions_attach`: one UIAccessibilityCustomAction per name, titled with the name, in the order given.
+- The handler of each action queues ACTED (75) with the control's tag and the action's index, through the event queue of [[iOS Host Events]]. A menu pick queues PICKED, so the two never share a kind.
+- An empty list removes the custom actions from the control.
+
+Resolved Grill Log:
+- **Q:** Why a wrapper rather than new fields on `Access`? **A:** A wrapper keeps every existing `Access{...}` literal valid and reads like `Menu`. _Rejected:_ new fields on `Access`.
+- **Q:** Why a dedicated ACTED kind rather than reusing the menu's pick? **A:** A dedicated kind keeps actions apart from menu picks, so a program cannot confuse the two.

@@ -319,6 +319,15 @@ static void pudu_do_menu(pudu_reader *reader) {
   pudu_menu_attach(pudu_control_of(node), tag, choices);
 }
 
+static void pudu_do_actions(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t tag = pudu_word(reader);
+  uint32_t count = pudu_word(reader);
+  NSMutableArray<NSString *> *names = [NSMutableArray arrayWithCapacity:count];
+  for (uint32_t i = 0; i < count; i++) [names addObject:pudu_text(reader)];
+  pudu_actions_attach(pudu_control_of(node), tag, names);
+}
+
 static void pudu_do_animate(pudu_reader *reader) {
   UIStackView *group = pudu_group(reader);
   pudu_motion_mark(group, pudu_word(reader) != 0);
@@ -561,7 +570,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_COUNT] = pudu_do_count, [PUDU_UI_MOMENT] = pudu_do_moment, [PUDU_UI_SOURCE] = pudu_do_source,
   [PUDU_UI_OPEN] = pudu_do_open, [PUDU_UI_SHARE] = pudu_do_share, [PUDU_UI_COPY] = pudu_do_copy, [PUDU_UI_PASTE] = pudu_do_paste,
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_FRAME] = pudu_do_frame,
-  [PUDU_UI_KEYCHAIN] = pudu_do_keychain, [PUDU_UI_POWER_QUERY] = pudu_do_power_query, [PUDU_UI_MEDIA_PICK] = pudu_do_media_pick,
+  [PUDU_UI_KEYCHAIN] = pudu_do_keychain, [PUDU_UI_POWER_QUERY] = pudu_do_power_query, [PUDU_UI_MEDIA_PICK] = pudu_do_media_pick, [PUDU_UI_ACTIONS] = pudu_do_actions,
   [PUDU_UI_TRANSFORM] = pudu_do_transform, [PUDU_UI_OPACITY] = pudu_do_opacity,
   [PUDU_UI_BOX] = pudu_do_box,
   [PUDU_UI_LAYOUT] = pudu_do_layout,
@@ -708,15 +717,22 @@ static const pudu_self_test pudu_self_tests[] = {
   if (launched != nil) pudu_queue(PUDU_UI_LINKED, 0, launched.absoluteString, 0);
   return YES;
 }
-/* A link opened while the application runs. */
-/* A link in one of the application's schemes: reported as LINKED and as
-   URL_OPENED, the two events programs read incoming links through. */
+/* A link in one of the application's schemes, opened while it runs. */
 - (BOOL)application:(UIApplication *)application openURL:(NSURL *)url options:(NSDictionary<UIApplicationOpenURLOptionsKey, id> *)options {
   (void)application;
   (void)options;
   if (url == nil) return NO;
   pudu_queue(PUDU_UI_LINKED, 0, url.absoluteString, 0);
-  pudu_queue(PUDU_UI_URL_OPENED, 0, url.absoluteString, 0);
+  return YES;
+}
+/* A universal link: a web page under one of the associated domains, handed
+   over as a browsing activity rather than through openURL. */
+- (BOOL)application:(UIApplication *)application continueUserActivity:(NSUserActivity *)activity
+    restorationHandler:(void (^)(NSArray<id<UIUserActivityRestoring>> *))restorationHandler {
+  (void)application;
+  (void)restorationHandler;
+  if (![activity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb] || activity.webpageURL == nil) return NO;
+  pudu_queue(PUDU_UI_LINKED, 0, activity.webpageURL.absoluteString, 0);
   return YES;
 }
 - (void)run {

@@ -110,3 +110,14 @@ Dispatch rows for SHARE_FILE through COMPOSE_MESSAGE (86 to 90) route to [[pudu-
 ## Referenced by
 
 [[Native Mobile Targets]] · [[Std Mobile Host]] · [[iOS Simulator Run]] · [[Backend Toolchain App]] · [[Native First Light Delivery]] · [[Native Controls Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Capabilities Delivery]] · [[Native iOS Refresh Delivery]]
+
+## Incoming links (#978)
+
+This file queues exactly one LINKED (30) for each incoming link: the URL in the launch options when the application was opened by a link, each `application:openURL:options:` call for a scheme the application declares, and each universal link delivered through `application:continueUserActivity:restorationHandler:` with a web-browsing activity, read from its `webpageURL`. URL_OPENED is no longer queued by this file. The self-test `PUDU_UI_LINK_TEST` with an https URL delivers that URL through the same user-activity path, using a constructed web-browsing NSUserActivity. With a custom-scheme URL it opens the URL through [[pudu-ios-system]] as before.
+
+Resolved Grill Log: one event per link keeps a program's handling in one place. Universal links arrive through user activities, not through openURL, so the associated-domains entitlement alone delivered nothing.
+
+## Named accessibility actions
+
+- ACTIONS (148) dispatches to `pudu_do_actions` in the host, which calls `pudu_actions_attach` in [[iOS Host Access]] for the control of the node. It is one row of the instruction table, beside the other accessibility instructions.
+- Self-test `PUDU_UI_CAPABILITY_TEST` prints the names of the control's actions on its `PUDU_ACCESS` line; see [[iOS Host Capability Test]].

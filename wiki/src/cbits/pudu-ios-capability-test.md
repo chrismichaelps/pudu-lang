@@ -25,7 +25,7 @@ The test runs in one fixed order, through the same paths real input takes:
 It then queues a stop event through the done block the host passes in.
 
 After the program returns, the host prints:
-- `PUDU_ACCESS header=yes|no hint=... value=...` for the first control with an accessibility hint, with its header trait and its hint and value.
+- `PUDU_ACCESS header=yes|no hint=... value=... actions=...` for the first control with an accessibility hint, with its header trait, its hint and value, and the names of its custom actions joined by commas, or `none`.
 - `PUDU_MOTION animated` when an animated group ran at least once.
 
 The haptic line `PUDU_HAPTIC` is printed by [[iOS Host Feedback]] only when `PUDU_UI_SELFTEST` is also set.
@@ -53,3 +53,8 @@ Depends on UIKit and the Objective-C runtime, and on the headers [[iOS Host Acce
 ## Referenced by
 
 [[src/cbits/_MOC]] · [[iOS Host Adapter]] · [[Native Showcase Example]] · [[Native iOS Capabilities Delivery]]
+
+## Named accessibility actions
+
+- The first control with a hint is the gesture label of [[Native Showcase Example]], which offers `Clear gestures`, so its report line ends `actions=Clear gestures`.
+- The self-test does not run that action; it only reports the names the control offers.

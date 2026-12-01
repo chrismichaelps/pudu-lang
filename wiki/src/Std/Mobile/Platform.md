@@ -21,7 +21,6 @@ Typed data structures, constants, and decoders for the mobile platform services 
 - Local notifications (`NOTIFY = 141` → event `69`)
 - Screen wake-lock & brightness (`SCREEN_CFG = 142`)
 - Native blur / vibrancy (`BLUR = 143`, `BLUR_NONE..BLUR_THICK`)
-- Deep link / universal link events (`URL_OPENED = 70`)
 - Unified permissions status query (`PERM_QUERY = 144` → event `71`, `PERM_NOTIFICATIONS..PERM_MICROPHONE`, `PERM_UNDETERMINED..PERM_RESTRICTED`)
 
 ## Algorithm and invariants

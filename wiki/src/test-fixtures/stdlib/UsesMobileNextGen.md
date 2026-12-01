@@ -19,7 +19,7 @@ Two-engine parity fixture verifying `Std.Mobile.App` fluent view builders, `Std.
 
 - Builds a composite view using `App.column`, `App.label`, `App.button`, `App.field`, `App.named`, `App.styled`, `App.painted`, `App.surfaced`, `App.animated`, and mounts it with `View.mount`.
 - Encodes all 9 new stream commands (`netQuery`, `wsOpen`, `wsSend`, `wsClose`, `biometric`, `notify`, `screenCfg`, `blur`, `permQuery`) and verifies byte lengths and opcodes.
-- Decodes all 7 new events (`Keyboard`, `NetState`, `WsEvent`, `BiometricResult`, `NotifyResult`, `UrlOpened`, `PermState`) and verifies every field.
+- Decodes all 6 new events (`Keyboard`, `NetState`, `WsEvent`, `BiometricResult`, `NotifyResult`, `PermState`) and verifies every field.
 - Prints `NEXTGEN_OK` on success.
 
 ## Resolved Grill Log
@@ -29,3 +29,9 @@ Two-engine parity fixture verifying `Std.Mobile.App` fluent view builders, `Std.
 ## Referenced by
 
 [[Std Mobile App]] · [[Std Mobile Platform]]
+
+## Incoming links (#978)
+
+The URL check of this fixture decodes kind 30 into `Linked(url)`. The `UrlOpened` decoder named above is no longer part of the fixture, since kind 70 is retired.
+
+Resolved Grill Log: the check pins the single incoming-link kind, so a link that reached the program under a second kind would fail the fixture.

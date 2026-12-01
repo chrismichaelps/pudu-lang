@@ -458,9 +458,14 @@ int main(int argc, char **argv) {
         { environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0" }, labels: ["Launches: 1", "Token: s3cret", "Temporary: none"] },
         { environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0" }, labels: ["Launches: 2", "Token: s3cret", "Temporary: none"] },
       ]);
+      // A universal link arrives as a browsing activity and reads the same way.
       mobileApp(device, "Links", [{
         environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0", SIMCTL_CHILD_PUDU_UI_LINK_TEST: "pudulinks://hello?from=test" },
         labels: ["Link: pudulinks://hello?from=test"],
+        layout: ["PUDU_SYSTEM link opened"],
+      }, {
+        environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0", SIMCTL_CHILD_PUDU_UI_LINK_TEST: "https://links.example.com/item/7" },
+        labels: ["Link: https://links.example.com/item/7"],
         layout: ["PUDU_SYSTEM link opened"],
       }], "links", "dev.pudu.links");
       mobileApp(device, "Tabs", [{
@@ -556,7 +561,7 @@ int main(int argc, char **argv) {
         layout: [
           "PUDU_ALERT Welcome",
           "PUDU_HAPTIC 5",
-          "PUDU_ACCESS header=yes hint=Shows recognized gestures value=swipe right",
+          "PUDU_ACCESS header=yes hint=Shows recognized gestures value=swipe right actions=Clear gestures",
           "PUDU_MOTION animated",
         ],
       }]);

@@ -611,6 +611,7 @@ public final class PuduBridge {
   static void traits(View view, int mask) { PuduAccess.of(view).traits(mask); }
   static void accessHint(View view, String hint) { PuduAccess.of(view).hint(hint); }
   static void accessValue(View view, String value) { PuduAccess.of(view).value(value); }
+  static void actions(View view, int tag, String[] names) { PuduAccess.of(view).actions(tag, names); }
 
   static void menu(View view, int tag, int[] roles, String[] labels) { PuduMenus.attach(view, tag, roles, labels); }
 

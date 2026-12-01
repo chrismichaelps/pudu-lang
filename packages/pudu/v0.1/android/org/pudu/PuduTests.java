@@ -46,7 +46,8 @@ final class PuduTests {
       if (held instanceof PuduAccess && !((PuduAccess) held).hint.isEmpty()) {
         PuduAccess access = (PuduAccess) held;
         boolean header = Build.VERSION.SDK_INT >= 28 ? view.isAccessibilityHeading() : (access.mask & PuduAccess.HEADER) != 0;
-        System.out.println("PUDU_ACCESS header=" + (header ? "yes" : "no") + " hint=" + access.hint + " value=" + access.value);
+        System.out.println("PUDU_ACCESS header=" + (header ? "yes" : "no") + " hint=" + access.hint + " value=" + access.value
+            + " actions=" + (access.actionNames.length > 0 ? String.join(",", access.actionNames) : "none"));
         break;
       }
     }

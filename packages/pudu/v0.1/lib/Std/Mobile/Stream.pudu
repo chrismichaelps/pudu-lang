@@ -121,6 +121,7 @@ const STATUS: UInt32 = 50u32
 const KEYCHAIN: UInt32 = 145u32
 const POWER_QUERY: UInt32 = 146u32
 const MEDIA_PICK: UInt32 = 147u32
+const ACTIONS: UInt32 = 148u32
 const FRAME: UInt32 = 120u32
 const TRANSFORM: UInt32 = 121u32
 const OPACITY: UInt32 = 122u32
@@ -504,6 +505,16 @@ export fn accessValue(out: Array[UInt8], node: UInt32, current: Str) -> Array[UI
 /// and label.
 export fn menu(out: Array[UInt8], node: UInt32, reported: UInt32, choices: &Array[(UInt32, Str)]) -> Array[UInt8] {
   chosen(words(out, [MENU, node, reported]), choices)
+}
+
+/// Gives a control the named actions a screen reader offers on it, in order;
+/// running one reports ACTED with `reported` and the action's index.
+export fn actions(out: Array[UInt8], node: UInt32, reported: UInt32, names: &Array[Str]) -> Array[UInt8] {
+  var bytes = words(out, [ACTIONS, node, reported, count(names.length())])
+  for action in *names {
+    bytes = field(bytes, action)
+  }
+  bytes
 }
 
 /// Makes a group's placements animate, or stop animating.

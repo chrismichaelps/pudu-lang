@@ -1,6 +1,7 @@
 package org.pudu;
 
 import android.os.Build;
+import android.os.Bundle;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 
@@ -8,16 +9,22 @@ import android.view.accessibility.AccessibilityNodeInfo;
  *  value, given to the platform's accessibility services through a
  *  delegate. Trait bits follow the iOS order; each maps to the closest role,
  *  state or action the platform has, and a trait the platform has no form
- *  for is kept for the report and otherwise ignored. */
+ *  for is kept for the report and otherwise ignored. Named actions a screen
+ *  reader offers report ACTED with their tag and the action's index. */
 final class PuduAccess extends View.AccessibilityDelegate {
   static final int BUTTON = 1, LINK = 1 << 1, HEADER = 1 << 2, SEARCH = 1 << 3, IMAGE = 1 << 4, SELECTED = 1 << 5,
       KEY = 1 << 7, STATIC_TEXT = 1 << 8, NOT_ENABLED = 1 << 10, UPDATES = 1 << 11, ADJUSTABLE = 1 << 13,
       PAGE_TURN = 1 << 15, TAB_BAR = 1 << 16, TOGGLE = 1 << 17;
   static final int R_ACCESS = 0x7f0f0003;
+  static final int ACTED = 75;
+  /** The first id of the named actions: past every id the platform's own actions use. */
+  static final int FIRST_ACTION = 0x7f0f1000;
 
   final View view;
   int mask;
   String hint = "", value = "";
+  int actionTag;
+  String[] actionNames = new String[0];
 
   private PuduAccess(View view) { this.view = view; }
 
@@ -49,6 +56,11 @@ final class PuduAccess extends View.AccessibilityDelegate {
     if (Build.VERSION.SDK_INT >= 30) view.setStateDescription(text);
   }
 
+  void actions(int tag, String[] names) {
+    actionTag = tag;
+    actionNames = names;
+  }
+
   /** The role a screen reader announces for the traits. */
   private String role() {
     if ((mask & (BUTTON | KEY)) != 0) return "android.widget.Button";
@@ -74,5 +86,17 @@ final class PuduAccess extends View.AccessibilityDelegate {
       info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
     }
     if ((mask & PAGE_TURN) != 0) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_DOWN);
+    for (int index = 0; index < actionNames.length; index++) {
+      info.addAction(new AccessibilityNodeInfo.AccessibilityAction(FIRST_ACTION + index, actionNames[index]));
+    }
+  }
+
+  @Override public boolean performAccessibilityAction(View host, int action, Bundle arguments) {
+    int index = action - FIRST_ACTION;
+    if (index >= 0 && index < actionNames.length) {
+      PuduBridge.event(ACTED, actionTag, null, index, null);
+      return true;
+    }
+    return super.performAccessibilityAction(host, action, arguments);
   }
 }

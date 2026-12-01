@@ -22,8 +22,6 @@ Header-only Objective-C module included by `pudu_ios_host.m` implementing the `#
 - Screen wake-lock & brightness (`idleTimerDisabled`, `UIScreen.mainScreen.brightness`) for `SCREEN_CFG` (`142`)
 - Native blur/vibrancy (`UIVisualEffectView`) for `BLUR` (`143`)
 - Unified permissions status (`PERM_QUERY = 144` → `PUDU_UI_PERM_STATE = 71`)
-- Deep link forwarding (`URL_OPENED = 70`)
-
 ## Algorithm and invariants
 
 - All UIKit and event-queue callbacks dispatch safely onto the main thread (`dispatch_async(dispatch_get_main_queue(), ...)`).
@@ -37,3 +35,9 @@ Header-only Objective-C module included by `pudu_ios_host.m` implementing the `#
 ## Referenced by
 
 [[iOS Host Adapter]] · [[Std Mobile Platform]] · [[Backend Toolchain App]]
+
+## Incoming links (#978)
+
+The deep link forwarding listed above (`URL_OPENED = 70`) is retired. Kind 70 is no longer sent, and kind 70 is not reused. Incoming links are queued as LINKED (30) by [[iOS Host Adapter]], which covers custom schemes, the launching link and universal links.
+
+Resolved Grill Log: a single incoming-link event lets the platform layer stay out of link handling, so the program sees the same event whichever path delivered the link.

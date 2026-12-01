@@ -131,3 +131,28 @@ The `Event` type gains three constructors: `Loaded(UInt32, Bool)`, `Ended(UInt32
 ## Referenced by
  · [[Viewer Example]]
 [[src/Std/_MOC]] · [[Std Mobile Host]] · [[Std Mobile Events]] · [[Std Mobile Navigation]] · [[Std Mobile Stream]] · [[Std Mobile Theme]] · [[Native First Light Delivery]] · [[Native Controls Delivery]] · [[Native Keyed Lists Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Refresh Delivery]] · [[Std Mobile Memo]] · [[Native Render Skipping]] · [[Uses Mobile Memo]] · [[Std Mobile Control]]
+
+## Incoming links (#978)
+
+The `UrlOpened` constructor is removed from `Event`. `Linked(Str)` is the incoming-link event: it carries the URL of every link that reaches the application, on iOS and on Android, whether the link launched the application or arrived while it ran. A program that handled `UrlOpened` handles `Linked` instead.
+
+Resolved Grill Log: a cold-launch link and a warm link reach the program as the same event, so one handler serves both.
+
+## Named accessibility actions
+
+- `Acting(UInt32, Array[Str], View)` wraps a view the way `Menu` does. The first word is the tag the program's events report, the array holds the names of the actions a screen reader offers on the control, and the last word is the wrapped view. It adds no node.
+- Running action `i` reports `Acted(UInt32, UInt32)`: the tag and the index of the action in the array. Kind 75 of [[Std Mobile Events]] decodes to it.
+
+Invariants:
+- `Acting` writes ACTIONS (148) for the wrapped control after the inner control is built. An update writes nothing when the tag and the names are both unchanged; a change of either writes one ACTIONS for the node.
+- A wrapper of the same kind on both sides reconciles its inner view, as `Menu` does. A different wrapper kind replaces the node.
+- The names are written in the order given, and the index in `Acted` is the position in that array.
+
+Negative Logic:
+- No action is run here. The platform reports the choice and the program owns the effect.
+- No node is added and no id is allocated for an action.
+
+Resolved Grill Log:
+- **Q:** Why a wrapper rather than new fields on `Access`? **A:** A wrapper keeps every existing `Access{...}` literal valid and reads like `Menu`. _Rejected:_ new fields on `Access`, which would change every literal that builds one.
+- **Q:** Why a dedicated ACTED kind rather than reusing the menu's pick? **A:** A dedicated kind keeps actions apart from menu picks, so a program cannot confuse the two.
+- **Q:** Why do Android's custom action ids start past every id the platform's own actions use? **A:** The platform's own actions keep their ids, so a custom action can never be mistaken for one of them when a performed action is routed.

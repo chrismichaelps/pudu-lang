@@ -5,6 +5,16 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-01 — Named accessibility actions
+
+- `View.Acting(tag, names, view)` gives a control named actions VoiceOver and TalkBack offer; running one reports `View.Acted(tag, index)` (instruction 148, event 75) on iOS and Android.
+
+## 2026-12-01 — One incoming-link event, universal links and App Links (#978)
+
+- Every incoming link reaches the program as `View.Linked`: custom schemes, the launching link and iOS universal links on iOS; cold and warm VIEW intents on Android. The duplicate `View.UrlOpened` and host event 70 are retired.
+- `[app] associated-domains` `applinks:` hosts become auto-verified https intent filters on Android.
+- Removed the unread `appConfigScheme` manifest field. refs #978
+
 ## 2026-12-01 — Std.Sort on stable sortBy; one-pass sprintf (#1061)
 
 - `Std.Sort` exports (`qsort`, `qsortDesc`, `qsortBy`, `qsortOn`, `nthElement`) now run on the array method `sortBy`, so they are stable. An in-place 3-way introsort builtin was measured and dropped: 0.92 s against 0.65 s for `sortBy` on 512,000 integers natively. [[Std Sort]]

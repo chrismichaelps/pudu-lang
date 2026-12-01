@@ -73,3 +73,9 @@ COMPLETED (47) is queued by [[pudu-ios-compose]] through [[iOS Host Events]]. SH
 ## Referenced by
 
 [[src/cbits/_MOC]] · [[iOS Host Adapter]] · [[iOS Host List]] · [[Native iOS Recycling Delivery]] · [[iOS Host Refresh]]
+
+## Incoming links (#978)
+
+Kind 70 (URL_OPENED) is retired and is not reused. Every incoming link, whether it arrives at launch, while the application runs, or as a universal link, is queued as LINKED (30) with its URL as the text. The host queues no second event for the same link.
+
+Resolved Grill Log: a program that reads one event for a link handles it in one place. A second kind for the same link would make the program handle it twice, depending on how the application was reached.

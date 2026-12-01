@@ -201,3 +201,8 @@ Depends on no other module. Consumers: [[Std Mobile View]], which calls these fu
 ## Referenced by
  · [[Viewer Example]] · [[pudu-ios-web]] · [[PuduWeb]]
 [[src/Std/_MOC]] · [[Std Mobile View]] · [[Std Mobile Theme]] · [[Std Mobile Control]] · [[Native Keyed Lists Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Refresh Delivery]] · [[Std Mobile Request]]
+
+## Named accessibility actions
+
+- ACTIONS (148): the node, the tag its events report, the count of names, then each name as a length-prefixed UTF-8 field. Writer `actions(out, node, reported, names)`. Each name is its byte length as one word, then those bytes.
+- The instruction bound is now 149, so 148 is the last code. Both hosts moved their instruction-count sentinel from 148 to 149.

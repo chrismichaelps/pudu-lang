@@ -106,11 +106,11 @@ fn main() -> () {
     case _ => check(false, "expected NotifyResult")
   }
 
-  let urlRaw = 70u64 << 32
-  check(Events.carriesText(urlRaw), "URL_OPENED carries text")
+  let urlRaw = 30u64 << 32
+  check(Events.carriesText(urlRaw), "LINKED carries text")
   match Events.eventWithWords(urlRaw, "pudu://profile/42", 0u32, []) {
-    case View.UrlOpened(url) if url == "pudu://profile/42" => ()
-    case _ => check(false, "expected UrlOpened")
+    case View.Linked(url) if url == "pudu://profile/42" => ()
+    case _ => check(false, "expected Linked")
   }
 
   let permRaw = (71u64 << 32) | 14u64
