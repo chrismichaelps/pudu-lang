@@ -8,6 +8,7 @@ import Control.Exception (IOException, bracketOnError, try)
 import Control.Monad (foldM)
 import Data.List (sort, sortOn)
 import qualified Data.Map.Strict as Map
+import Pudu.Lifecycle.Constants (deprecatedUse, sinceMissing, unstableUse)
 import Data.Maybe (mapMaybe)
 import Data.Set (Set)
 import qualified Data.Set as Set
@@ -286,9 +287,9 @@ compilerRules = Map.fromList
   , ("W3002", "discarded-persistent-result")
   , ("W3003", "manual-failure-propagation")
   , ("W3004", "discarded-value")
-  , ("W3005", "deprecated-use")
-  , ("W3006", "unstable-use")
-  , ("W3007", "missing-since")
+  , (deprecatedUse, "deprecated-use")
+  , (unstableUse, "unstable-use")
+  , (sinceMissing, "missing-since")
   , ("W5001", "unreachable-case")
   , ("W7027", "resource-cleanup-failure")
   ]

@@ -112,7 +112,7 @@ completionDeprecatedTag = 1
 
 {-| Editor protocol diagnostic tags per diagnostic code; 2 marks deprecated use. -}
 diagnosticTags :: Map Text [Int]
-diagnosticTags = Map.fromList [("W3005", [2])]
+diagnosticTags = Map.fromList [(deprecatedUse, [2])]
 
 {-| Exported declaration without an effective `since`, when the manifest requires one. -}
 sinceMissing :: Text
