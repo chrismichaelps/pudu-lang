@@ -113,89 +113,7 @@ static void pudu_photos_add_status(pudu_answer answer) {
 static void pudu_photos_add_request(pudu_answer answer) { pudu_photo_request(PHAccessLevelAddOnly, answer); }
 #endif
 
-#if PUDU_PERMISSION_LOCATION || PUDU_PERMISSION_LOCATION_ALWAYS
-/* The location manager's delegate answers the request waiting on it. An
-   upgrade to always that the person declines changes nothing, so it also
-   ends when the application becomes active again after the prompt. */
-@interface PuduLocation : NSObject <CLLocationManagerDelegate>
-@property (strong, nonatomic) CLLocationManager *manager;
-@property (copy, nonatomic) void (^waiting)(void);
-@end
-@implementation PuduLocation
-- (void)locationManagerDidChangeAuthorization:(CLLocationManager *)manager {
-  (void)manager;
-  void (^waiting)(void) = self.waiting;
-  self.waiting = nil;
-  if (waiting != nil) waiting();
-}
-@end
-static PuduLocation *pudu_location;
-/* Whether always was asked for once; iOS never asks again after that. */
-static NSString *const pudu_always_asked = @"org.pudu.permission.always-asked";
-
-static CLLocationManager *pudu_location_manager(void) {
-  if (pudu_location == nil) {
-    pudu_location = [PuduLocation new];
-    pudu_location.manager = [CLLocationManager new];
-    pudu_location.manager.delegate = pudu_location;
-  }
-  return pudu_location.manager;
-}
-static uint32_t pudu_location_state(BOOL always) {
-  CLLocationManager *manager = pudu_location_manager();
-  CLAuthorizationStatus raw = manager.authorizationStatus;
-  if (raw == kCLAuthorizationStatusNotDetermined) return PUDU_NOT_ASKED;
-  if (raw == kCLAuthorizationStatusRestricted) return PUDU_UNAVAILABLE;
-  if (raw == kCLAuthorizationStatusDenied) return PUDU_BLOCKED;
-  if (always && raw == kCLAuthorizationStatusAuthorizedWhenInUse) {
-    return [NSUserDefaults.standardUserDefaults boolForKey:pudu_always_asked] ? PUDU_BLOCKED : PUDU_DENIED;
-  }
-  return manager.accuracyAuthorization == CLAccuracyAuthorizationReducedAccuracy ? PUDU_LIMITED : PUDU_GRANTED;
-}
-#endif
-#if PUDU_PERMISSION_LOCATION
-static void pudu_location_status(pudu_answer answer) { answer(pudu_location_state(NO)); }
-static void pudu_location_request(pudu_answer answer) {
-  if (pudu_location_state(NO) != PUDU_NOT_ASKED) {
-    answer(pudu_location_state(NO));
-    return;
-  }
-  pudu_location.waiting = ^{ answer(pudu_location_state(NO)); };
-  [pudu_location_manager() requestWhenInUseAuthorization];
-}
-#endif
-#if PUDU_PERMISSION_LOCATION_ALWAYS
-static void pudu_location_always_status(pudu_answer answer) { answer(pudu_location_state(YES)); }
-/* Always is asked in two steps: while using first, then the upgrade. */
-static void pudu_location_always_request(pudu_answer answer) {
-  CLLocationManager *manager = pudu_location_manager();
-  uint32_t state = pudu_location_state(YES);
-  if (state != PUDU_NOT_ASKED && state != PUDU_DENIED) {
-    answer(state);
-    return;
-  }
-  if (manager.authorizationStatus == kCLAuthorizationStatusNotDetermined) {
-    pudu_location.waiting = ^{ pudu_location_always_request(answer); };
-    [manager requestWhenInUseAuthorization];
-    return;
-  }
-  [NSUserDefaults.standardUserDefaults setBool:YES forKey:pudu_always_asked];
-  __block id observer = nil;
-  void (^finish)(void) = ^{
-    if (observer != nil) [NSNotificationCenter.defaultCenter removeObserver:observer];
-    observer = nil;
-    pudu_location.waiting = nil;
-    answer(pudu_location_state(YES));
-  };
-  pudu_location.waiting = finish;
-  observer = [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil
-                                                              queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-    (void)note;
-    if (pudu_location.waiting == finish) finish();
-  }];
-  [manager requestAlwaysAuthorization];
-}
-#endif
+#include "pudu_ios_permission_location.h"
 
 #if PUDU_PERMISSION_NOTIFICATIONS
 static uint32_t pudu_notification_state(UNAuthorizationStatus raw) {
@@ -417,12 +335,20 @@ static void pudu_do_permissions(pudu_reader *reader) {
   }
 }
 
-/* PERMISSION: one kind, asked in its turn. */
+/* PERMISSION: one kind. A kind already decided reports at once, whatever the
+   application's state, since nothing is shown; an undecided one waits its
+   turn to be asked while the application is active. */
 static void pudu_do_permission(pudu_reader *reader) {
   uint32_t kind = pudu_permission_kind(reader);
   pudu_permission_observe();
-  [pudu_permission_waiting addObject:@(kind)];
-  pudu_permission_next();
+  pudu_permissions[kind].status(^(uint32_t state) {
+    if (state != PUDU_NOT_ASKED) {
+      pudu_permission_report(kind, state);
+      return;
+    }
+    [pudu_permission_waiting addObject:@(kind)];
+    pudu_permission_next();
+  });
 }
 
 /* SETTINGS: the application's page in Settings. */

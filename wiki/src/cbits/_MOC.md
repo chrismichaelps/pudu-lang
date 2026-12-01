@@ -66,3 +66,4 @@ tags: [moc, module, foreign, ffi]
 ## Referenced by
 
 [[src/_MOC]] · [[Foreign Call]] · [[ADR-0018 Calling a Library Written Elsewhere]]- [[pudu-ios-permission]] — iOS permission state mapping, requests, settings and foreground re-checks (#976).
+- [[pudu-ios-permission-location]] — Location and Location Always permission kinds: the location manager, settle rules and request loops, split from the permission header.
