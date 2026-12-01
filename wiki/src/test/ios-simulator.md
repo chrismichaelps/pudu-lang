@@ -43,6 +43,10 @@ Use `--require-simulator` to make an unavailable simulator a failure, and option
   the example names, `foreign`, `refusals` and `matrix`; the three CI shards together cover
   every part. `wanted(part)` combines the shard with `PUDU_IOS_ONLY`, and a part outside both is
   printed as `SKIP iOS <part>`.
+- Shard 2 runs the Toolbox example last, after Showcase. The Toolbox run leaves a notification
+  prompt on the device that outlives the app, even after uninstall, and the simulator cannot pre-grant
+  notifications. Every application launched after it on the same device stays inactive, so Where's
+  location request is never asked and Showcase never reports. Shard 3 starts its own devices and is unaffected.
 - The script creates its own iPhone device, boots it, installs, launches with
   `--console-pty` capturing standard output, and deletes the device afterwards
   on every path. An explicit `PUDU_IOS_SIMULATOR_UDID` instead uses an already
@@ -100,6 +104,10 @@ Use `--require-simulator` to make an unavailable simulator a failure, and option
   would otherwise keep the suite waiting past its own timeout; a killed step
   fails with its timeout named, which is what the log should show.
   _Rejected:_ SIGTERM alone.
+- **Q:** Why does Toolbox run last in shard 2? **A:** Its notification prompt outlives the app on the
+  device, so any later application on that device stays inactive and never reports. Last in the shard
+  confines the effect. _Rejected:_ pre-granting notifications, which the simulator does not support; a
+  separate device per app, which costs a boot per app.
 
 ## Cold simulator timing (#899)
 

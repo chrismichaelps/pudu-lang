@@ -497,14 +497,6 @@ int main(int argc, char **argv) {
         environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0" },
         labels: ["Contact: none", "Document: none", "Photo: none", "Note: none"],
       }], "pick");
-      // The battery, authentication and speech each answer once; the simulator
-      // has no passcode, so the person cannot be confirmed, and no accelerometer.
-      mobileApp(device, "Toolbox", [{
-        environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0", SIMCTL_CHILD_PUDU_UI_SERVICES_TEST: "1" },
-        labels: [/^Battery: (unknown|unplugged|charging|full|\d+% \w+)$/u, "Authenticated: false", /^Spoke: (true|false)$/u, "Motion: none",
-          "Photo: none", "Reminders tapped: 0"],
-        layout: ["PUDU_SERVICES authenticated yes powered yes spoke yes"],
-      }], "toolbox");
       // An empty page loads and answers once; the chime and the clip are not
       // bundled, so the chime ends at once and the clip stays blank.
       mobileApp(device, "Viewer", [{
@@ -568,6 +560,17 @@ int main(int argc, char **argv) {
           "PUDU_MOTION animated",
         ],
       }]);
+      // The battery, authentication and speech each answer once; the simulator
+      // has no passcode, so the person cannot be confirmed, and no accelerometer.
+      // Toolbox runs last on the device: the simulator cannot grant
+      // notifications ahead of time, and the prompt it raises outlives the
+      // app, leaving every application launched after it inactive.
+      mobileApp(device, "Toolbox", [{
+        environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0", SIMCTL_CHILD_PUDU_UI_SERVICES_TEST: "1" },
+        labels: [/^Battery: (unknown|unplugged|charging|full|\d+% \w+)$/u, "Authenticated: false", /^Spoke: (true|false)$/u, "Motion: none",
+          "Photo: none", "Reminders tapped: 0"],
+        layout: ["PUDU_SERVICES authenticated yes powered yes spoke yes"],
+      }], "toolbox");
     }
 
     if (wantShard(3)) {
