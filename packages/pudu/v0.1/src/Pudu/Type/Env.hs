@@ -136,6 +136,7 @@ import Pudu.Diagnostic
   , withHelp
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
+import Pudu.Frontend.Syntax.Name (ModuleName)
 import Pudu.Frontend.Syntax.Tree (AttributeParameter, Capability (..))
 import Pudu.Source (Span)
 import Pudu.IntegerLiteral (fitsIntegerType)
@@ -185,6 +186,9 @@ data DeclaredTypes = DeclaredTypes
   {-| Every attribute this module and the modules it loads declare, with the
       literal kind of each argument. A name absent here is no attribute at all. -}
   , declaredAttributes :: !(Map Text [AttributeParameter])
+  {-| The module that declares each attribute, which decides where it may be
+      written: lifecycle attributes annotate every declaration kind. -}
+  , declaredAttributeOwners :: !(Map Text ModuleName)
   }
   deriving stock (Eq, Show)
 
@@ -212,6 +216,7 @@ emptyDeclared =
     , declaredQualifiers = Set.empty
     , declaredStaticFunctions = Set.empty
     , declaredAttributes = Map.empty
+    , declaredAttributeOwners = Map.empty
     }
 
 {-| Constructor identity follows aliases; ordinary bindings clear it on shadowing. -}

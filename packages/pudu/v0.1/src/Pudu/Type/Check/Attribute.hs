@@ -1,10 +1,13 @@
 {-| @Type.Check.Attribute — every `@name` names a declared attribute.
 
     An attribute is inert data a derive reads by name, so a misspelled one
-    would change nothing and say nothing. Each attribute written on a type,
-    field or variant must name a declaration the program loads, with arguments
-    of the declared kinds; and a derive may only read names that are declared,
-    so a misspelled read is caught where it is written too. -}
+    would change nothing and say nothing. Each attribute written must name a
+    declaration the program loads, with arguments of the declared kinds; and a
+    derive may only read names that are declared, so a misspelled read is
+    caught where it is written too. Types, fields and variants take any
+    declared attribute. Functions, traits, implementations and their members,
+    macros, foreign libraries and module headers take the lifecycle
+    attributes `Std.Lifecycle` declares, since nothing reads any other there. -}
 module Pudu.Type.Check.Attribute
   ( checkAttributes
   , checkAttributeRead
@@ -25,20 +28,29 @@ import Pudu.Frontend.Syntax.Tree
   , Declaration (..)
   , Expression (..)
   , FieldDeclaration (..)
+  , Foreign (..)
+  , Function (..)
+  , Impl (..)
+  , Macro (..)
+  , Trait (..)
   , Literal (..)
   , TypeDeclarationValue (..)
   , TypeDefinition (..)
   , Variant (..)
   , VariantPayload (..)
   )
+import Pudu.Lifecycle.Constants (attributeNotAdmitted, isLifecycleOwner)
 import Pudu.Source (Span)
 import Pudu.Type.Env (Checker, DeclaredTypes (..), inDeriveChecking, lookupRecordedExpression, report)
 import Pudu.Type.Unify (zonk)
 import Pudu.Type.Value (NominalId, Type (..), canonicalNominal)
 
-{-| Checks every attribute written on the module's types, fields and variants. -}
-checkAttributes :: DeclaredTypes -> [Located Declaration] -> Checker ()
-checkAttributes declared = mapM_ declaration
+{-| Checks every attribute written in the module: on its header, its
+    declarations, and the members, fields and variants they hold. -}
+checkAttributes :: DeclaredTypes -> [Located Attribute] -> [Located Declaration] -> Checker ()
+checkAttributes declared header declarations = do
+  mapM_ (lifecycleOnly declared) header
+  mapM_ declaration declarations
  where
   declaration (Located _ value) = case value of
     TypeDeclaration typeValue -> do
@@ -47,7 +59,17 @@ checkAttributes declared = mapM_ declaration
         RecordDefinition fields -> mapM_ field fields
         SumDefinition variants -> mapM_ variant variants
         _ -> pure ()
+    FunctionDeclaration function -> functionAttributesOf function
+    TraitDeclaration trait -> do
+      mapM_ (lifecycleOnly declared) (traitAttributes trait)
+      mapM_ (functionAttributesOf . locatedValue) (traitMembers trait)
+    ImplDeclaration impl -> do
+      mapM_ (lifecycleOnly declared) (implAttributes impl)
+      mapM_ (functionAttributesOf . locatedValue) (implFunctions impl)
+    MacroDeclaration macro -> mapM_ (lifecycleOnly declared) (macroAttributes macro)
+    ForeignDeclaration library -> mapM_ (lifecycleOnly declared) (foreignAttributes library)
     _ -> pure ()
+  functionAttributesOf function = mapM_ (lifecycleOnly declared) (functionAttributes function)
   field (Located _ value) = mapM_ (written declared) (fieldAttributes value)
   variant (Located _ value) = do
     mapM_ (written declared) (variantAttributes value)
@@ -91,6 +113,16 @@ written declared (Located at attribute) = do
                   (Just ("write " <> usage name kinds))
             | (kind, Located literalAt literal) <- zip kinds arguments
             ]
+
+-- One attribute on a declaration kind only lifecycle attributes annotate.
+lifecycleOnly :: DeclaredTypes -> Located Attribute -> Checker ()
+lifecycleOnly declared located@(Located at attribute) = do
+  let name = locatedValue (attributeName attribute)
+  written declared located
+  when (Map.member name (declaredAttributes declared)
+        && not (isLifecycleOwner (Map.lookup name (declaredAttributeOwners declared)))) $
+    report attributeNotAdmitted at ("@" <> name <> " annotates types, fields and variants only")
+      (Just "functions, traits, implementations, macros, foreign libraries and modules take the lifecycle attributes since, unstable, stabilized, deprecated and use_instead")
 
 unknown :: DeclaredTypes -> Span -> Text -> Checker ()
 unknown declared at name =

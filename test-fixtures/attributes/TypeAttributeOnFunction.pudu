@@ -1,0 +1,6 @@
+module TypeAttributeOnFunction
+
+import Std.Json as Json
+
+@json("name")
+export fn main() -> Int { 0 }

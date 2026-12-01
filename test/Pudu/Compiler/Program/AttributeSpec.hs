@@ -20,6 +20,11 @@ testDeclaredAttributes = do
   conflicting <- codes "test-fixtures/attributes/conflict/Main.pudu"
   undeclaredRead <- codes "test-fixtures/attributes/UndeclaredRead.pudu"
   unsupported <- codes "test-fixtures/attributes/UnsupportedKind.pudu"
+  lifecycle <- codes "test-fixtures/attributes/LifecycleDeclarations.pudu"
+  typeOnFunction <- codes "test-fixtures/attributes/TypeAttributeOnFunction.pudu"
+  redeclared <- codes "test-fixtures/attributes/RedeclaredLifecycle.pudu"
+  onConstant <- codes "test-fixtures/attributes/AttributeOnConstant.pudu"
+  afterExport <- codes "test-fixtures/attributes/AttributeAfterExport.pudu"
   pure $ conjoin
     [ counterexample "declared attributes with arguments of their kinds are accepted" (accepted === [])
     , counterexample "an attribute nothing declares is refused" (unknown === ["E3104"])
@@ -27,4 +32,9 @@ testDeclaredAttributes = do
     , counterexample "a second meaning for one attribute is refused" (conflicting === ["E3106"])
     , counterexample "a derive reading an undeclared attribute is refused" (undeclaredRead === ["E3104"])
     , counterexample "a parameter kind that is no literal is refused" (unsupported === ["E1069"])
+    , counterexample "lifecycle attributes annotate modules, functions, traits, members and implementations" (lifecycle === [])
+    , counterexample "a type's attribute on a function is refused" (typeOnFunction === ["E1064"])
+    , counterexample "a lifecycle name declared outside Std.Lifecycle is refused" (redeclared === ["E3106"])
+    , counterexample "a constant takes no attributes yet" (onConstant === ["E1064"])
+    , counterexample "attributes written after export are refused" (afterExport === ["E1064"])
     ]

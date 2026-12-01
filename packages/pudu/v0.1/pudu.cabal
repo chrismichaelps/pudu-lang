@@ -193,6 +193,7 @@ library
     Pudu.Cli.Lint
     Pudu.Lint
     Pudu.Lint.Config
+    Pudu.Lifecycle.Constants
     Pudu.Version
     Pudu.Version.Digest
     Pudu.Bundle

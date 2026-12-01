@@ -66,7 +66,7 @@ instantiateAggregateIn reflected (Located at template) target trait writtenTarge
         (Map.singleton (locatedValue (deriveParameter template)) writtenTarget) Map.empty Nothing
   methods <- mapM (locatedFunction 0 context) (deriveFunctions template)
   parameters <- mapM (typeParameter 0 context{substitutions = Map.empty}) (typeTypeParams target)
-  pure (Impl parameters trait writtenTarget [] methods)
+  pure (Impl parameters trait writtenTarget [] methods [])
 
 locatedFunction :: Int -> Context -> Located Function -> Residual (Located Function)
 locatedFunction depth context (Located at value) =

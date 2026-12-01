@@ -211,7 +211,7 @@ testDeriveFixtures = do
     , counterexample "body mistake once" (mistake === ["E3001"])
     , counterexample "loop mistake once" (loopMistake === ["E3001"])
     , counterexample "ordinary loop refused" (ordinary === ["E3090"])
-    , counterexample "each clause mistake once" (badClauses === ["E1064", "E1066", "E1065", "E1067", "E1068"])
+    , counterexample "each clause mistake once" (badClauses === ["E1066", "E1065", "E1067", "E1068"])
     , counterexample "unknown names resolve nowhere" (unknown === ["E2011", "E2011", "E2011"])
     , counterexample "sums check clean" (sums === [])
     , counterexample "scalar alias refused" (scalar === ["E3091"])

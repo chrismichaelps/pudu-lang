@@ -1,0 +1,5 @@
+module AttributeAfterExport
+
+import Std.Lifecycle as Lifecycle
+
+export @since("0.1.4") fn main() -> Int { 0 }
