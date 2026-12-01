@@ -1,0 +1,225 @@
+module Std.Web.Script.Text
+
+import Std.Char as Char
+import Std.Option as Option
+import Std.Set as Set
+
+/// Words that cannot name a binding in strict code, which every module and
+/// every emitted script runs as.
+const RESERVED: Set[Str] = setOf([
+    "await", "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete", "do", "else",
+    "enum", "export", "extends", "false", "finally", "for", "function", "if", "implements", "import", "in",
+    "instanceof", "interface", "let", "new", "null", "package", "private", "protected", "public", "return", "static",
+    "super", "switch", "this", "throw", "true", "try", "typeof", "var", "void", "while", "with", "yield"
+  ])
+
+/// The binary operators a `BinOp` may name.
+const OPERATORS: Set[Str] = setOf([
+    "+", "-", "*", "/", "%", "**", "==", "!=", "===", "!==", "<", "<=", ">", ">=", "&&", "||", "??", "&", "|", "^",
+    "<<", ">>", ">>>", "in", "instanceof"
+  ])
+
+/// Prefix operators a `Unary` may name; the word operators take a space.
+const UNARY: Set[Str] = setOf(["-", "+", "!", "~", "typeof", "void", "delete"])
+
+/// Operators an `Update` may name.
+const UPDATES: Set[Str] = setOf(["++", "--"])
+
+/// Assignment operators an `AssignTo` may name.
+const ASSIGNMENTS: Set[Str] = setOf([
+    "=", "+=", "-=", "*=", "/=", "%=", "**=", "<<=", ">>=", ">>>=", "&=", "|=", "^=", "&&=", "||=", "??="
+  ])
+
+/// Flags a regular expression literal may carry, each at most once.
+const REGEX_FLAGS: Set[Char] = setOf(['d', 'g', 'i', 'm', 's', 'u', 'v', 'y'])
+
+/// Characters a template literal chunk escapes; `$` is escaped only before `{`.
+const TEMPLATE_ESCAPES: Map[Char, Str] = mapOf([('\\', "\\\\"), ('`', "\\`"), ('<', "\\x3C"), ('\r', "\\r")])
+
+/// Characters written as a two-character escape inside a double-quoted string.
+/// `<` is always escaped, so no literal can spell `</script` or `<!--` and end
+/// or comment out the element that holds it.
+const SHORT_ESCAPES: Map[Char, Str] = mapOf([
+    ('\\', "\\\\"), ('"', "\\\""), ('\n', "\\n"), ('\r', "\\r"), ('\t', "\\t"), ('<', "\\x3C")
+  ])
+
+/// Hexadecimal digits by value.
+const HEX: Array[Char] = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f']
+
+/// Line and paragraph separators, which older engines read as line ends.
+const LINE_SEPARATOR: Int = 8232
+const PARAGRAPH_SEPARATOR: Int = 8233
+
+fn identStart(c: Char) -> Bool { Char.isLetter(c) || c == '_' || c == '$' }
+
+fn identPart(c: Char) -> Bool { identStart(c) || Char.isDigit(c) }
+
+/// Whether `name` can follow a dot: a letter, `_` or `$`, then those or digits.
+/// Reserved words qualify; property names may use them.
+export fn isIdentifierName(name: Str) -> Bool {
+  let chars = name.chars()
+  if chars.isEmpty() || !identStart(chars[0]) { return false }
+  var i = 1
+  while i < chars.length() {
+    if !identPart(chars[i]) { return false }
+    i = i + 1
+  }
+  true
+}
+
+/// Whether `name` can be declared: an identifier name that is not reserved.
+export fn isBindingName(name: Str) -> Bool { isIdentifierName(name) && !RESERVED.contains(name) }
+
+/// `name` when it can be declared; a program that declares anything else is a
+/// defect in the program that built it.
+export fn binding(name: Str, role: Str) -> Str {
+  if isBindingName(name) { name } else { panic("Std.Web.Script: {role} is not a declarable name: {name}") }
+}
+
+/// `name` when it is an identifier name, for references such as `document` or `this`.
+export fn reference(name: Str) -> Str {
+  if isIdentifierName(name) { name } else { panic("Std.Web.Script: not an identifier: {name}") }
+}
+
+/// A dotted constructor path such as `Intl.NumberFormat`, each part an identifier name.
+export fn dotted(path: Str) -> Str {
+  for part in path.split(".") {
+    if !isIdentifierName(part) { panic("Std.Web.Script: not a dotted name: {path}") }
+  }
+  path
+}
+
+/// `op` when it is a known binary operator.
+export fn operator(op: Str) -> Str {
+  if OPERATORS.contains(op) { op } else { panic("Std.Web.Script: unknown operator: {op}") }
+}
+
+fn unicodeEscape(code: Int) -> Str {
+  let digits = [HEX[(code / 4096) % 16], HEX[(code / 256) % 16], HEX[(code / 16) % 16], HEX[code % 16]]
+  "\\u" + digits.map(|d: Char| d.toText()).join("")
+}
+
+fn escapeOf(c: Char) -> Option[Str] {
+  match SHORT_ESCAPES.get(c) {
+    case Some(short) => Some(short)
+    case None => {
+      let code = Char.ord(c)
+      if code < 32 || code == LINE_SEPARATOR || code == PARAGRAPH_SEPARATOR { Some(unicodeEscape(code)) } else { None }
+    }
+  }
+}
+
+/// `text` as a double-quoted literal. Text with nothing to escape is wrapped
+/// as it stands; otherwise one pass writes each character or its escape.
+export fn quote(text: Str) -> Str {
+  let chars = text.chars()
+  var first = 0
+  while first < chars.length() && Option.isNone(&escapeOf(chars[first])) { first = first + 1 }
+  if first == chars.length() { return "\"" + text + "\"" }
+  var out: Array[Str] = ["\""]
+  var i = 0
+  while i < chars.length() {
+    out = match escapeOf(chars[i]) {
+      case Some(escaped) => out.push(escaped)
+      case None => out.push(chars[i].toText())
+    }
+    i = i + 1
+  }
+  out.push("\"").join("")
+}
+
+/// A property or object key: bare when it is an identifier name, quoted otherwise.
+export fn key(name: Str) -> Str { if isIdentifierName(name) { name } else { quote(name) } }
+
+/// `code` when it cannot end or comment out a `<script>` element; raw code
+/// that spells either is a defect in the program that built it.
+export fn guarded(code: Str) -> Str {
+  let lower = code.toLower()
+  if lower.contains("</script") || lower.contains("<!--") {
+    panic("Std.Web.Script: raw code would end the script element early")
+  }
+  code
+}
+
+/// Whether `name` is a private class member name (`#count`).
+export fn isPrivateName(name: Str) -> Bool { name.startsWith("#") && isIdentifierName(name.drop(1)) }
+
+/// A class member name: bare when it is an identifier or private name, quoted otherwise.
+export fn memberKey(name: Str) -> Str { if isPrivateName(name) { name } else { key(name) } }
+
+/// `op` when it is a known prefix operator, followed by a space when it is a word.
+export fn unary(op: Str) -> Str {
+  if !UNARY.contains(op) { panic("Std.Web.Script: unknown prefix operator: {op}") }
+  if isIdentifierName(op) { op + " " } else { op }
+}
+
+/// `op` when it is `++` or `--`.
+export fn update(op: Str) -> Str {
+  if UPDATES.contains(op) { op } else { panic("Std.Web.Script: unknown update operator: {op}") }
+}
+
+/// `op` when it is a known assignment operator.
+export fn assignment(op: Str) -> Str {
+  if ASSIGNMENTS.contains(op) { op } else { panic("Std.Web.Script: unknown assignment operator: {op}") }
+}
+
+/// The digits of a BigInt literal, which must be decimal digits.
+export fn bigInt(digits: Str) -> Str {
+  let chars = digits.chars()
+  if chars.isEmpty() { panic("Std.Web.Script: a BigInt literal needs digits") }
+  for c in chars {
+    if !Char.isDigit(c) { panic("Std.Web.Script: not a BigInt literal: {digits}") }
+  }
+  digits + "n"
+}
+
+/// One chunk of a template literal, escaped so it cannot end the literal,
+/// open a substitution, or spell `</script`.
+export fn templateChunk(text: Str) -> Str {
+  let chars = text.chars()
+  var out: Array[Str] = []
+  var i = 0
+  while i < chars.length() {
+    let c = chars[i]
+    out = match TEMPLATE_ESCAPES.get(c) {
+      case Some(escaped) => out.push(escaped)
+      case None => if c == '$' && i + 1 < chars.length() && chars[i + 1] == '{' { out.push("\\$") } else { out.push(c.toText()) }
+    }
+    i = i + 1
+  }
+  out.join("")
+}
+
+/// A regular expression literal (`/pattern/flags`). Flags must be known and
+/// unrepeated; a raw line end is refused; an unescaped `/` outside a character
+/// class is escaped, and every `<` is written `\x3C`, which matches the same
+/// character and cannot end a script element.
+export fn regex(pattern: Str, flags: Str) -> Str {
+  var seen: Set[Char] = setOf([])
+  for f in flags.chars() {
+    if !REGEX_FLAGS.contains(f) || seen.contains(f) { panic("Std.Web.Script: bad regular expression flags: {flags}") }
+    seen = seen.insert(f)
+  }
+  if pattern.isEmpty() { return "/(?:)/" + flags }
+  let chars = pattern.chars()
+  var out: Array[Str] = ["/"]
+  var inClass = false
+  var i = 0
+  while i < chars.length() {
+    let c = chars[i]
+    let code = Char.ord(c)
+    if c == '\n' || c == '\r' || code == LINE_SEPARATOR || code == PARAGRAPH_SEPARATOR {
+      panic("Std.Web.Script: a regular expression cannot hold a raw line end")
+    }
+    if c == '\\' && i + 1 < chars.length() {
+      out = if chars[i + 1] == '<' { out.push("\\x3C") } else { out.push("\\").push(chars[i + 1].toText()) }
+      i = i + 2
+    } else {
+      if c == '[' { inClass = true }
+      if c == ']' { inClass = false }
+      out = if c == '<' { out.push("\\x3C") } else if c == '/' && !inClass { out.push("\\/") } else { out.push(c.toText()) }
+      i = i + 1
+    }
+  }
+  out.push("/").push(flags).join("")
+}

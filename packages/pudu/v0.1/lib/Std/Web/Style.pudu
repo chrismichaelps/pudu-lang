@@ -1,0 +1,484 @@
+module Std.Web.Style
+
+import Std.Html as Html
+
+/// Typed CSS length or intrinsic sizing value.
+export type Length = { raw: Str }
+
+/// Typed CSS color value: hex, oklch, light-dark, mixes and custom properties.
+export type Color = { raw: Str }
+
+/// Typed CSS selector; Std.Web.Style.Select builds them.
+export type Selector = { raw: Str }
+
+/// One CSS property declaration (`property: value`).
+export type Decl = { property: Str, value: Str }
+
+/// Typed `display` layout mode.
+export type DisplayMode = Flex | InlineFlex | Grid | InlineGrid | Block | InlineBlock | Contents | DisplayNone
+
+/// Typed `flex-direction` axis.
+export type FlexDirection = Row | Column | RowReverse | ColumnReverse
+
+/// Typed `flex-wrap` wrapping behavior.
+export type FlexWrap = NoWrap | Wrap | WrapReverse
+
+/// Typed cross-axis / item alignment.
+export type Align = AlignStart | AlignCenter | AlignEnd | AlignStretch | AlignBaseline | SafeCenter
+
+/// Typed main-axis / content distribution.
+export type Justify = JustifyStart | JustifyCenter | JustifyEnd | SpaceBetween | SpaceAround | SpaceEvenly
+
+/// Typed overflow behavior (`auto` or `clip` over `scroll`/`hidden`).
+export type Overflow = OverflowAuto | OverflowClip | OverflowHidden | OverflowVisible
+
+/// Typed container query containment axis.
+export type ContainerType = InlineSize | BothSize | ContainerNormal
+
+/// Typed `color-scheme` declaration for native browser UI theming.
+export type ColorScheme = SchemeLight | SchemeDark | LightDark
+
+/// Typed progressive-enhancement `corner-shape` curve.
+export type CornerShape = CornerRound | Squircle
+
+/// Typed `scrollbar-gutter` layout stability mode.
+export type ScrollbarGutter = GutterAuto | Stable
+
+/// Typed `overscroll-behavior` scroll-chaining control.
+export type Overscroll = OverscrollAuto | Contain | OverscrollNone | Chain
+
+/// One top-level or nested stylesheet statement.
+export type Statement
+  = LayerOrder(Array[Str])
+  | LayerBlock(Str, Array[Statement])
+  | Rule(Selector, Array[Decl])
+  | NestedRule(Selector, Array[Decl], Array[Statement])
+  | StartingStyle(Array[Statement])
+  | FontFace(Str, Str, Str)
+  | Media(Str, Array[Statement])
+  | ContainerQuery(Str, Str, Array[Statement])
+  | ScopeBlock(Selector, Option[Selector], Array[Statement])
+  | Supports(Str, Array[Statement])
+  | Keyframes(Str, Array[(Str, Array[Decl])])
+  | PropertyRule(Str, Str, Bool, Str)
+  | ViewTransitionRule(Str)
+
+/// Complete typed stylesheet ready to render to CSS or a `<style>` element.
+export type Sheet = { statements: Array[Statement] }
+
+/// Characters escaped inside a quoted CSS string; `\a ` is CSS's escape for a
+/// line feed. `styleElement` keeps `</` from closing the element.
+const STRING_ESCAPES: Map[Char, Str] = mapOf([('\\', "\\\\"), ('"', "\\\""), ('\n', "\\a "), ('\r', "\\d ")])
+
+/// `text` as a double-quoted CSS string.
+export fn quoted(text: Str) -> Str {
+  var out: Array[Str] = ["\""]
+  for c in text.chars() {
+    out = match STRING_ESCAPES.get(c) {
+      case Some(escaped) => out.push(escaped)
+      case None => out.push(c.toText())
+    }
+  }
+  out.push("\"").join("")
+}
+
+/// Pixel length (`16px`).
+export fn px(n: Int) -> Length { Length{raw: "{n}px"} }
+
+/// Root em length (`1.5rem`).
+export fn rem(n: Float64) -> Length { Length{raw: "{n}rem"} }
+
+/// Font-relative em length (`1.2em`).
+export fn em(n: Float64) -> Length { Length{raw: "{n}em"} }
+
+/// Percentage length (`100%`).
+export fn pct(n: Float64) -> Length { Length{raw: "{n}%"} }
+
+/// Flexible grid track fraction (`1fr`).
+export fn fr(n: Float64) -> Length { Length{raw: "{n}fr"} }
+
+/// Container-query inline unit (`4cqi`).
+export fn cqi(n: Float64) -> Length { Length{raw: "{n}cqi"} }
+
+/// Container-query block unit (`10cqb`).
+export fn cqb(n: Float64) -> Length { Length{raw: "{n}cqb"} }
+
+/// Dynamic viewport height (`100dvh`).
+export fn dvh(n: Float64) -> Length { Length{raw: "{n}dvh"} }
+
+/// Dynamic viewport width (`100dvw`).
+export fn dvw(n: Float64) -> Length { Length{raw: "{n}dvw"} }
+
+/// Dynamic viewport block size (`100dvb`).
+export fn dvb(n: Float64) -> Length { Length{raw: "{n}dvb"} }
+
+/// Dynamic viewport inline size (`100dvi`).
+export fn dvi(n: Float64) -> Length { Length{raw: "{n}dvi"} }
+
+/// Character-width unit (`60ch`), for capping readable prose width.
+export fn ch(n: Int) -> Length { Length{raw: "{n}ch"} }
+
+/// Line-height unit (`1.5lh`).
+export fn lh(n: Float64) -> Length { Length{raw: "{n}lh"} }
+
+/// Small viewport width (`100svw`).
+export fn svw(n: Float64) -> Length { Length{raw: "{n}svw"} }
+
+/// Small viewport height (`100svh`).
+export fn svh(n: Float64) -> Length { Length{raw: "{n}svh"} }
+
+/// Unitless zero length (`0`).
+export fn zero() -> Length { Length{raw: "0"} }
+
+/// Intrinsic `auto` length.
+export fn autoSize() -> Length { Length{raw: "auto"} }
+
+/// Intrinsic `min-content` length.
+export fn minContent() -> Length { Length{raw: "min-content"} }
+
+/// Intrinsic `max-content` length.
+export fn maxContent() -> Length { Length{raw: "max-content"} }
+
+/// Intrinsic `fit-content` length.
+export fn fitContent() -> Length { Length{raw: "fit-content"} }
+
+/// Fluid `clamp(min, preferred, max)` length.
+export fn clampLen(low: Length, preferred: Length, high: Length) -> Length { Length{raw: "clamp({low.raw}, {preferred.raw}, {high.raw})"} }
+
+/// Grid track `minmax(min, max)` sizing.
+export fn minmaxLen(low: Length, high: Length) -> Length { Length{raw: "minmax({low.raw}, {high.raw})"} }
+
+/// A length written as it stands, such as `calc(...)`.
+export fn rawLen(expr: Str) -> Length { Length{raw: expr} }
+
+/// Hex color literal (`#007aff`).
+export fn hex(code: Str) -> Color { Color{raw: code} }
+
+/// Perceptually uniform `oklch(l c h)` color.
+export fn oklch(lightness: Float64, chroma: Float64, hue: Float64) -> Color { Color{raw: "oklch({lightness} {chroma} {hue})"} }
+
+/// `light-dark(light, dark)`, resolved against `color-scheme`.
+export fn lightDark(light: Color, dark: Color) -> Color { Color{raw: "light-dark({light.raw}, {dark.raw})"} }
+
+/// A custom property token (`var(--name)`).
+export fn tokenRef(name: Str) -> Color { Color{raw: "var(--{name})"} }
+
+/// Inherited `currentColor` keyword.
+export fn currentColor() -> Color { Color{raw: "currentColor"} }
+
+/// `transparent` keyword.
+export fn transparent() -> Color { Color{raw: "transparent"} }
+
+/// Named color or system color keyword (`white`, `canvas`).
+export fn namedColor(name: Str) -> Color { Color{raw: name} }
+
+/// A declaration written as it stands.
+export fn decl(property: Str, value: Str) -> Decl { Decl{property: property, value: value} }
+
+/// Defines a custom property token (`--name: value`).
+export fn token(name: Str, value: Color) -> Decl { Decl{property: "--" + name, value: value.raw} }
+
+/// Each kind's declaration, built once: a lookup returns it ready to emit.
+const SCHEME_DECLS: Map[ColorScheme, Decl] = mapOf([
+    (SchemeLight, Decl{property: "color-scheme", value: "light"}), (SchemeDark, Decl{property: "color-scheme", value: "dark"}),
+    (LightDark, Decl{property: "color-scheme", value: "light dark"})
+  ])
+const DISPLAY_DECLS: Map[DisplayMode, Decl] = mapOf([
+    (Flex, Decl{property: "display", value: "flex"}), (InlineFlex, Decl{property: "display", value: "inline-flex"}),
+    (Grid, Decl{property: "display", value: "grid"}), (InlineGrid, Decl{property: "display", value: "inline-grid"}),
+    (Block, Decl{property: "display", value: "block"}), (InlineBlock, Decl{property: "display", value: "inline-block"}),
+    (Contents, Decl{property: "display", value: "contents"}), (DisplayNone, Decl{property: "display", value: "none"})
+  ])
+const FLEX_DIRECTION_DECLS: Map[FlexDirection, Decl] = mapOf([
+    (Row, Decl{property: "flex-direction", value: "row"}), (Column, Decl{property: "flex-direction", value: "column"}),
+    (RowReverse, Decl{property: "flex-direction", value: "row-reverse"}),
+    (ColumnReverse, Decl{property: "flex-direction", value: "column-reverse"})
+  ])
+const FLEX_WRAP_DECLS: Map[FlexWrap, Decl] = mapOf([
+    (NoWrap, Decl{property: "flex-wrap", value: "nowrap"}), (Wrap, Decl{property: "flex-wrap", value: "wrap"}),
+    (WrapReverse, Decl{property: "flex-wrap", value: "wrap-reverse"})
+  ])
+const ALIGN_VALUES: Map[Align, Str] = mapOf([
+    (AlignStart, "start"), (AlignCenter, "center"), (AlignEnd, "end"), (AlignStretch, "stretch"), (AlignBaseline, "baseline"),
+    (SafeCenter, "safe center")
+  ])
+const JUSTIFY_VALUES: Map[Justify, Str] = mapOf([
+    (JustifyStart, "start"), (JustifyCenter, "center"), (JustifyEnd, "end"), (SpaceBetween, "space-between"),
+    (SpaceAround, "space-around"), (SpaceEvenly, "space-evenly")
+  ])
+const OVERFLOW_DECLS: Map[Overflow, Decl] = mapOf([
+    (OverflowAuto, Decl{property: "overflow", value: "auto"}), (OverflowClip, Decl{property: "overflow", value: "clip"}),
+    (OverflowHidden, Decl{property: "overflow", value: "hidden"}), (OverflowVisible, Decl{property: "overflow", value: "visible"})
+  ])
+const CONTAINER_VALUES: Map[ContainerType, Str] = mapOf([(InlineSize, "inline-size"), (BothSize, "size"), (ContainerNormal, "normal")])
+const CORNER_DECLS: Map[CornerShape, Decl] = mapOf([
+    (CornerRound, Decl{property: "corner-shape", value: "round"}), (Squircle, Decl{property: "corner-shape", value: "squircle"})
+  ])
+const GUTTER_DECLS: Map[ScrollbarGutter, Decl] = mapOf([
+    (GutterAuto, Decl{property: "scrollbar-gutter", value: "auto"}), (Stable, Decl{property: "scrollbar-gutter", value: "stable"})
+  ])
+const OVERSCROLL_DECLS: Map[Overscroll, Decl] = mapOf([
+    (OverscrollAuto, Decl{property: "overscroll-behavior", value: "auto"}),
+    (Contain, Decl{property: "overscroll-behavior", value: "contain"}),
+    (OverscrollNone, Decl{property: "overscroll-behavior", value: "none"}), (Chain, Decl{property: "overscroll-behavior", value: "chain"})
+  ])
+
+/// The entry a kind table holds. Every table covers its whole type, so a miss
+/// is a defect in this module.
+export fn listed[K, V](table: &Map[K, V], kind: K, what: Str) -> V {
+  match table.get(kind) {
+    case Some(found) => found
+    case None => panic("Std.Web.Style: the {what} table is missing a kind")
+  }
+}
+
+/// Declares supported color schemes (`color-scheme`).
+export fn colorScheme(scheme: ColorScheme) -> Decl { listed(&SCHEME_DECLS, scheme, "color-scheme") }
+
+/// Sets native form-control `accent-color`.
+export fn accentColor(c: Color) -> Decl { Decl{property: "accent-color", value: c.raw} }
+
+/// Sets `display` layout mode.
+export fn displayMode(mode: DisplayMode) -> Decl { listed(&DISPLAY_DECLS, mode, "display") }
+
+/// Sets `flex-direction`.
+export fn flexDirection(dir: FlexDirection) -> Decl { listed(&FLEX_DIRECTION_DECLS, dir, "flex-direction") }
+
+/// Sets `flex-wrap`.
+export fn flexWrap(mode: FlexWrap) -> Decl { listed(&FLEX_WRAP_DECLS, mode, "flex-wrap") }
+
+/// `flex-wrap: wrap` followed by `flex-wrap: balance`, which browsers without it skip.
+export fn flexWrapBalance() -> Array[Decl] { [Decl{property: "flex-wrap", value: "wrap"}, Decl{property: "flex-wrap", value: "balance"}] }
+
+/// Sets `flex` shorthand (`<grow> <shrink> <basis>`).
+export fn flex(grow: Int, shrink: Int, basis: Length) -> Decl { Decl{property: "flex", value: "{grow} {shrink} {basis.raw}"} }
+
+/// Sets `grid-template-columns`.
+export fn gridTemplateColumns(tracks: Str) -> Decl { Decl{property: "grid-template-columns", value: tracks} }
+
+/// Sets `grid-template-rows`.
+export fn gridTemplateRows(tracks: Str) -> Decl { Decl{property: "grid-template-rows", value: tracks} }
+
+/// A `grid-template-rows` fallback followed by `subgrid`.
+export fn gridTemplateRowsSubgrid(fallback: Str) -> Array[Decl] {
+  [Decl{property: "grid-template-rows", value: fallback}, Decl{property: "grid-template-rows", value: "subgrid"}]
+}
+
+/// Sets `gap` between flex or grid items.
+export fn gap(size: Length) -> Decl { Decl{property: "gap", value: size.raw} }
+
+/// Sets `align-items`.
+export fn alignItems(align: Align) -> Decl { Decl{property: "align-items", value: listed(&ALIGN_VALUES, align, "align")} }
+
+/// Sets `justify-content`.
+export fn justifyContent(j: Justify) -> Decl { Decl{property: "justify-content", value: listed(&JUSTIFY_VALUES, j, "justify")} }
+
+/// Sets `place-items` across both axes.
+export fn placeItems(align: Align) -> Decl { Decl{property: "place-items", value: listed(&ALIGN_VALUES, align, "align")} }
+
+/// Sets `place-content` across both axes.
+export fn placeContent(j: Justify) -> Decl { Decl{property: "place-content", value: listed(&JUSTIFY_VALUES, j, "justify")} }
+
+/// Sets logical `inline-size`.
+export fn inlineSize(size: Length) -> Decl { Decl{property: "inline-size", value: size.raw} }
+
+/// Sets logical `block-size`.
+export fn blockSize(size: Length) -> Decl { Decl{property: "block-size", value: size.raw} }
+
+/// Sets logical `min-inline-size` (`zero()` on flex items stops overflow).
+export fn minInlineSize(size: Length) -> Decl { Decl{property: "min-inline-size", value: size.raw} }
+
+/// Sets logical `max-block-size`.
+export fn maxBlockSize(size: Length) -> Decl { Decl{property: "max-block-size", value: size.raw} }
+
+/// Sets uniform `padding`.
+export fn padding(size: Length) -> Decl { Decl{property: "padding", value: size.raw} }
+
+/// Sets logical `padding-block`.
+export fn paddingBlock(size: Length) -> Decl { Decl{property: "padding-block", value: size.raw} }
+
+/// Sets logical `padding-inline`.
+export fn paddingInline(size: Length) -> Decl { Decl{property: "padding-inline", value: size.raw} }
+
+/// Sets logical `margin-block`.
+export fn marginBlock(size: Length) -> Decl { Decl{property: "margin-block", value: size.raw} }
+
+/// Sets logical `margin-inline`.
+export fn marginInline(size: Length) -> Decl { Decl{property: "margin-inline", value: size.raw} }
+
+/// Pushes an item to the end of the main axis (`margin-inline-start: auto`).
+export fn marginInlineStartAuto() -> Decl { Decl{property: "margin-inline-start", value: "auto"} }
+
+/// Sets `background`.
+export fn background(c: Color) -> Decl { Decl{property: "background", value: c.raw} }
+
+/// Sets foreground `color`.
+export fn color(c: Color) -> Decl { Decl{property: "color", value: c.raw} }
+
+/// Sets `border` shorthand (`width solid color`).
+export fn border(width: Length, c: Color) -> Decl { Decl{property: "border", value: "{width.raw} solid {c.raw}"} }
+
+/// Sets logical `border-block-end`.
+export fn borderBlockEnd(width: Length, c: Color) -> Decl { Decl{property: "border-block-end", value: "{width.raw} solid {c.raw}"} }
+
+/// Sets logical `border-inline-end`.
+export fn borderInlineEnd(width: Length, c: Color) -> Decl { Decl{property: "border-inline-end", value: "{width.raw} solid {c.raw}"} }
+
+/// Sets `border-radius`.
+export fn borderRadius(radius: Length) -> Decl { Decl{property: "border-radius", value: radius.raw} }
+
+/// Sets progressive-enhancement `corner-shape`.
+export fn cornerShape(shape: CornerShape) -> Decl { listed(&CORNER_DECLS, shape, "corner-shape") }
+
+/// Sets `font-size`.
+export fn fontSize(size: Length) -> Decl { Decl{property: "font-size", value: size.raw} }
+
+/// Sets numeric `font-weight`.
+export fn fontWeight(weight: Int) -> Decl { Decl{property: "font-weight", value: "{weight}"} }
+
+/// Sets `font-family`.
+export fn fontFamily(stack: Str) -> Decl { Decl{property: "font-family", value: stack} }
+
+/// Sets unitless `line-height`.
+export fn lineHeight(ratio: Float64) -> Decl { Decl{property: "line-height", value: "{ratio}"} }
+
+/// Sets `overflow` behavior.
+export fn overflow(mode: Overflow) -> Decl { listed(&OVERFLOW_DECLS, mode, "overflow") }
+
+/// Sets `scrollbar-gutter`, reserving scrollbar space without layout shift.
+export fn scrollbarGutter(mode: ScrollbarGutter) -> Decl { listed(&GUTTER_DECLS, mode, "scrollbar-gutter") }
+
+/// Sets `overscroll-behavior` to control scroll chaining.
+export fn overscrollBehavior(mode: Overscroll) -> Decl { listed(&OVERSCROLL_DECLS, mode, "overscroll-behavior") }
+
+/// Establishes a named containment context (`container: name / type`).
+export fn container(name: Str, axis: ContainerType) -> Decl {
+  Decl{property: "container", value: name + " / " + listed(&CONTAINER_VALUES, axis, "container")}
+}
+
+/// Sets `aspect-ratio` (`w / h`), reserving space before media loads.
+export fn aspectRatio(w: Int, h: Int) -> Decl { Decl{property: "aspect-ratio", value: "{w} / {h}"} }
+
+/// Sets `transition`.
+export fn transition(spec: Str) -> Decl { Decl{property: "transition", value: spec} }
+
+/// Sets `cursor`.
+export fn cursor(kind: Str) -> Decl { Decl{property: "cursor", value: kind} }
+
+/// Constructs a typed stylesheet from ordered statements.
+export fn sheet(statements: Array[Statement]) -> Sheet { Sheet{statements: statements} }
+
+/// Declares cascade layer order up front (`@layer a, b, c;`).
+export fn layerOrder(names: Array[Str]) -> Statement { LayerOrder(names) }
+
+/// Wraps statements in a named `@layer`.
+export fn inLayer(name: Str, body: Array[Statement]) -> Statement { LayerBlock(name, body) }
+
+/// A selector rule with typed declarations.
+export fn rule(selector: Selector, decls: Array[Decl]) -> Statement { Rule(selector, decls) }
+
+/// A nested rule holding declarations and child statements.
+export fn nestedRule(selector: Selector, decls: Array[Decl], children: Array[Statement]) -> Statement { NestedRule(selector, decls, children) }
+
+/// `@starting-style { ... }`, the first frame of an entry transition.
+export fn startingStyle(body: Array[Statement]) -> Statement { StartingStyle(body) }
+
+/// `@font-face` for a self-hosted font; family and URL are quoted and escaped.
+export fn fontFace(family: Str, url: Str, format: Str) -> Statement { FontFace(family, url, format) }
+
+/// Wraps statements in `@media (...)`; `query` is a media condition.
+export fn media(query: Str, body: Array[Statement]) -> Statement { Media(query, body) }
+
+/// Wraps statements in `@container name (...)`; an empty name queries the nearest container.
+export fn containerQuery(name: Str, condition: Str, body: Array[Statement]) -> Statement { ContainerQuery(name, condition, body) }
+
+/// Wraps statements in `@scope (root) [to (limit)]`.
+export fn atScope(rootSel: Selector, limit: Option[Selector], body: Array[Statement]) -> Statement { ScopeBlock(rootSel, limit, body) }
+
+/// Wraps statements in `@supports (...)`.
+export fn supports(feature: Str, body: Array[Statement]) -> Statement { Supports(feature, body) }
+
+/// A named `@keyframes` animation.
+export fn keyframes(name: Str, frames: Array[(Str, Array[Decl])]) -> Statement { Keyframes(name, frames) }
+
+/// Registers a typed custom property (`@property --name`), which makes it
+/// animatable and gives it an initial value. `syntax` is a type such as `<length>`.
+export fn registerProperty(name: Str, syntax: Str, inherits: Bool, initial: Str) -> Statement { PropertyRule(name, syntax, inherits, initial) }
+
+/// Opts same-origin page navigations into view transitions (`@view-transition { navigation: auto }`).
+export fn viewTransitionNavigation() -> Statement { ViewTransitionRule("auto") }
+
+fn emitDecls(out: Array[Str], decls: &Array[Decl]) -> Array[Str] {
+  var buf = out
+  var i = 0
+  while i < decls.length() {
+    if i > 0 { buf = buf.push(";") }
+    buf = buf.push(decls[i].property).push(":").push(decls[i].value)
+    i = i + 1
+  }
+  buf
+}
+
+fn emitStatements(out: Array[Str], stmts: &Array[Statement], sep: Str) -> Array[Str] {
+  var buf = out
+  var i = 0
+  while i < stmts.length() {
+    if i > 0 && !sep.isEmpty() { buf = buf.push(sep) }
+    buf = emitStatement(buf, &stmts[i])
+    i = i + 1
+  }
+  buf
+}
+
+fn emitBlock(out: Array[Str], body: &Array[Statement]) -> Array[Str] { emitStatements(out.push("\{"), body, "").push("\}") }
+
+fn emitStatement(out: Array[Str], stmt: &Statement) -> Array[Str] {
+  match *stmt {
+    case LayerOrder(names) => out.push("@layer ").push(names.join(", ")).push(";")
+    case LayerBlock(name, body) => emitBlock(out.push("@layer ").push(name), &body)
+    case Rule(s, decls) => emitDecls(out.push(s.raw).push("\{"), &decls).push("\}")
+    case NestedRule(s, decls, children) => {
+      var buf = emitDecls(out.push(s.raw).push("\{"), &decls)
+      if !decls.isEmpty() && !children.isEmpty() { buf = buf.push(";") }
+      emitStatements(buf, &children, "").push("\}")
+    }
+    case StartingStyle(body) => emitBlock(out.push("@starting-style"), &body)
+    case FontFace(fam, url, fmt) =>
+    out.push("@font-face\{font-family:").push(quoted(fam)).push(";src:url(").push(quoted(url)).push(") format(").push(quoted(fmt)).push(")\}")
+    case Media(q, body) => emitBlock(out.push("@media(").push(q).push(")"), &body)
+    case ContainerQuery(name, cond, body) => {
+      let head = if name.isEmpty() { out.push("@container (") } else { out.push("@container ").push(name).push(" (") }
+      emitBlock(head.push(cond).push(")"), &body)
+    }
+    case ScopeBlock(rootSel, limit, body) => {
+      let head = out.push("@scope (").push(rootSel.raw).push(")")
+      let bounded = match limit {
+        case Some(lim) => head.push(" to (").push(lim.raw).push(")")
+        case None => head
+      }
+      emitBlock(bounded, &body)
+    }
+    case Supports(feat, body) => emitBlock(out.push("@supports (").push(feat).push(")"), &body)
+    case Keyframes(name, frames) => {
+      var buf = out.push("@keyframes ").push(name).push("\{")
+      for frame in frames { buf = emitDecls(buf.push(frame[0]).push("\{"), &frame[1]).push("\}") }
+      buf.push("\}")
+    }
+    case PropertyRule(name, syntax, inherits, initial) =>
+    out.push("@property --").push(name).push("\{syntax:").push(quoted(syntax)).push(";inherits:").push(if inherits { "true" } else { "false" }).push(";initial-value:").push(initial).push("\}")
+    case ViewTransitionRule(navigation) => out.push("@view-transition\{navigation:").push(navigation).push("\}")
+  }
+}
+
+/// Renders one statement to CSS text.
+export fn renderStatement(stmt: &Statement) -> Str { emitStatement([], stmt).join("") }
+
+/// Renders a sheet to compact, deterministic CSS text, one top-level statement per line.
+export fn render(s: &Sheet) -> Str { emitStatements([], &s.statements, "\n").join("") }
+
+/// A `<style>` element holding the sheet. Every `</` is written `<\/`, which
+/// CSS reads the same inside strings and which no end tag can match in any
+/// letter case, so text in a value cannot close the element.
+export fn styleElement(s: &Sheet) -> Html.Html {
+  Html.element("style", &[], &[Html.trusted(render(s).replace("</", "<\\/"))])
+}

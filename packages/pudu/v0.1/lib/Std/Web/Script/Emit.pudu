@@ -1,0 +1,390 @@
+module Std.Web.Script.Emit
+
+import Std.List as List
+import Std.Web.Script.Text as Text
+import Std.Web.Script.Tree as T
+
+/// The keyword each declaration kind writes.
+const DECL_WORDS: Map[T.DeclKind, Str] = mapOf([(T.Const, "const "), (T.Let, "let "), (T.Var, "var ")])
+
+/// What each function kind writes before its name or parameters.
+const FN_WORDS: Map[T.FnKind, Str] = mapOf([
+    (T.PlainFn, "function"), (T.AsyncFn, "async function"), (T.GeneratorFn, "function*"), (T.AsyncGeneratorFn, "async function*")
+  ])
+
+/// What each method kind writes before its name.
+const METHOD_WORDS: Map[T.MethodKind, Str] = mapOf([
+    (T.PlainMethod, ""), (T.AsyncMethod, "async "), (T.GeneratorMethod, "*"), (T.AsyncGeneratorMethod, "async *"),
+    (T.Getter, "get "), (T.Setter, "set ")
+  ])
+
+/// What each binding loop writes before and between its binding and its subject.
+const LOOP_WORDS: Map[T.LoopKind, (Str, Str)] = mapOf([(T.OfValues, ("for(", " of ")), (T.InKeys, ("for(", " in ")), (T.AwaitOf, ("for await(", " of "))])
+
+/// Statements that would read as a block, a declaration, or a labelled
+/// statement at the start of an expression statement.
+const STATEMENT_STARTS: Array[Str] = ["\{", "function", "async function", "class", "let["]
+
+fn listed[K, V](table: &Map[K, V], kind: K) -> V {
+  match table.get(kind) {
+    case Some(found) => found
+    case None => panic("Std.Web.Script: a kind table is missing an entry")
+  }
+}
+
+fn emitList(out: Array[Str], items: &Array[T.Expr]) -> Array[Str] {
+  var buf = out
+  var i = 0
+  while i < items.length() {
+    if i > 0 { buf = buf.push(",") }
+    buf = emitExpr(buf, &items[i])
+    i = i + 1
+  }
+  buf
+}
+
+fn emitPattern(out: Array[Str], pattern: &T.Pattern) -> Array[Str] {
+  match *pattern {
+    case T.Bind(name) => out.push(Text.binding(name, "binding"))
+    case T.Hole => out
+    case T.RestOf(inner) => emitPattern(out.push("..."), &inner)
+    case T.WithDefault(inner, value) => emitExpr(emitPattern(out, &inner).push("="), &value)
+    case T.ArrayPattern(items) => {
+      var buf = out.push("[")
+      var i = 0
+      while i < items.length() {
+        if i > 0 { buf = buf.push(",") }
+        buf = emitPattern(buf, &items[i])
+        i = i + 1
+      }
+      buf.push("]")
+    }
+    case T.ObjectPattern(fields, rest) => {
+      var buf = out.push("\{")
+      var i = 0
+      while i < fields.length() {
+        if i > 0 { buf = buf.push(",") }
+        buf = emitPattern(buf.push(Text.key(fields[i][0])).push(":"), &fields[i][1])
+        i = i + 1
+      }
+      let closed = match rest {
+        case Some(name) => (if fields.isEmpty() { buf } else { buf.push(",") }).push("...").push(Text.binding(name, "rest binding"))
+        case None => buf
+      }
+      closed.push("\}")
+    }
+  }
+}
+
+fn emitParams(out: Array[Str], params: &Array[T.Pattern]) -> Array[Str] {
+  var buf = out.push("(")
+  var i = 0
+  while i < params.length() {
+    if i > 0 { buf = buf.push(",") }
+    buf = emitPattern(buf, &params[i])
+    i = i + 1
+  }
+  buf.push(")")
+}
+
+fn emitMember(out: Array[Str], name: Str, optional: Bool) -> Array[Str] {
+  let dot = if optional { "?." } else { "." }
+  if Text.isIdentifierName(name) || Text.isPrivateName(name) { out.push(dot).push(name) }
+    else if optional { out.push("?.[").push(Text.quote(name)).push("]") }
+    else { out.push("[").push(Text.quote(name)).push("]") }
+}
+
+fn emitTemplate(out: Array[Str], chunks: &Array[Str], values: &Array[T.Expr]) -> Array[Str] {
+  if chunks.length() != values.length() + 1 { panic("Std.Web.Script: a template needs one more chunk than values") }
+  var buf = out.push("`").push(Text.templateChunk(chunks[0]))
+  var i = 0
+  while i < values.length() {
+    buf = emitExpr(buf.push("$\{"), &values[i]).push("\}").push(Text.templateChunk(chunks[i + 1]))
+    i = i + 1
+  }
+  buf.push("`")
+}
+
+fn emitMethodHead(out: Array[Str], kind: T.MethodKind, name: Str, params: &Array[T.Pattern]) -> Array[Str] {
+  emitParams(out.push(listed(&METHOD_WORDS, kind)).push(Text.memberKey(name)), params)
+}
+
+fn emitClass(out: Array[Str], name: Option[Str], parent: &Option[T.Expr], members: &Array[T.ClassMember]) -> Array[Str] {
+  let named = match name {
+    case Some(n) => out.push("class ").push(Text.binding(n, "class"))
+    case None => out.push("class")
+  }
+  let extended = match *parent {
+    case Some(p) => emitExpr(named.push(" extends "), &p)
+    case None => named
+  }
+  var buf = extended.push("\{")
+  for m in members {
+    buf = match m {
+      case T.ClassField(field, value, isStatic) => {
+        let head = (if isStatic { buf.push("static ") } else { buf }).push(Text.memberKey(field))
+        match value {
+          case Some(v) => emitExpr(head.push("="), &v).push(";")
+          case None => head.push(";")
+        }
+      }
+      case T.ClassMethod(kind, method, params, body, isStatic) =>
+      emitBody(emitMethodHead(if isStatic { buf.push("static ") } else { buf }, kind, method, &params), &body)
+      case T.StaticBlock(body) => emitBody(buf.push("static"), &body)
+    }
+  }
+  buf.push("\}")
+}
+
+fn emitObj(out: Array[Str], members: &Array[T.Member]) -> Array[Str] {
+  var buf = out.push("\{")
+  var i = 0
+  while i < members.length() {
+    if i > 0 { buf = buf.push(",") }
+    buf = match members[i] {
+      case T.Field(name, value) => emitExpr(buf.push(Text.key(name)).push(":"), &value)
+      case T.Computed(keyExpr, value) => emitExpr(emitExpr(buf.push("["), &keyExpr).push("]:"), &value)
+      case T.Shorthand(name) => buf.push(Text.binding(name, "shorthand property"))
+      case T.SpreadIn(value) => emitExpr(buf.push("..."), &value)
+      case T.MethodIn(kind, name, params, body) => emitBody(emitMethodHead(buf, kind, name, &params), &body)
+    }
+    i = i + 1
+  }
+  buf.push("\}")
+}
+
+fn emitExpr(out: Array[Str], expr: &T.Expr) -> Array[Str] {
+  match *expr {
+    case T.Ident(name) => out.push(Text.reference(name))
+    case T.LitStr(text) => out.push(Text.quote(text))
+    case T.LitInt(n) => if n < 0 { out.push("({n})") } else { out.push("{n}") }
+    case T.LitFloat(x) => if x < 0.0 { out.push("({x})") } else { out.push("{x}") }
+    case T.LitBigInt(digits) => out.push(Text.bigInt(digits))
+    case T.LitBool(b) => out.push(if b { "true" } else { "false" })
+    case T.NullLit => out.push("null")
+    case T.Template(chunks, values) => emitTemplate(out, &chunks, &values)
+    case T.Tagged(tag, chunks, values) => emitTemplate(emitExpr(out, &tag), &chunks, &values)
+    case T.Regex(pattern, flags) => out.push(Text.regex(pattern, flags))
+    case T.ArrayLit(items) => emitList(out.push("["), &items).push("]")
+    case T.Spread(inner) => emitExpr(out.push("..."), &inner)
+    case T.ObjLit(fields) => {
+      let members = fields.map(|f: (Str, T.Expr)| T.Field(f[0], f[1]))
+      emitObj(out, &members)
+    }
+    case T.Obj(members) => emitObj(out, &members)
+    case T.Prop(t, name) => emitMember(emitExpr(out, &t), name, false)
+    case T.OptProp(t, name) => emitMember(emitExpr(out, &t), name, true)
+    case T.Index(t, k) => emitExpr(emitExpr(out, &t).push("["), &k).push("]")
+    case T.OptIndex(t, k) => emitExpr(emitExpr(out, &t).push("?.["), &k).push("]")
+    case T.Call(callee, args) => emitList(emitExpr(out, &callee).push("("), &args).push(")")
+    case T.OptCall(callee, args) => emitList(emitExpr(out, &callee).push("?.("), &args).push(")")
+    case T.Method(t, name, args) => emitList(emitMember(emitExpr(out, &t), name, false).push("("), &args).push(")")
+    case T.NewExpr(cls, args) => emitList(out.push("new ").push(Text.dotted(cls)).push("("), &args).push(")")
+    case T.New(callee, args) => emitList(emitExpr(out.push("new ("), &callee).push(")("), &args).push(")")
+    case T.BinOp(op, l, r) => emitExpr(emitExpr(out.push("("), &l).push(" ").push(Text.operator(op)).push(" "), &r).push(")")
+    case T.Unary(op, inner) => emitExpr(out.push("(").push(Text.unary(op)), &inner).push(")")
+    case T.UnaryNot(inner) => emitExpr(out.push("!("), &inner).push(")")
+    case T.Update(op, inner, prefix) =>
+    if prefix { emitExpr(out.push("(").push(Text.update(op)), &inner).push(")") }
+      else { emitExpr(out.push("("), &inner).push(Text.update(op)).push(")") }
+    case T.AssignTo(op, target, value) => emitExpr(emitExpr(out.push("("), &target).push(Text.assignment(op)), &value).push(")")
+    case T.Ternary(c, t, f) => emitExpr(emitExpr(emitExpr(out.push("("), &c).push(" ? "), &t).push(" : "), &f).push(")")
+    case T.Sequence(items) => emitList(out.push("("), &items).push(")")
+    case T.Arrow(params, body, isAsync) => {
+      let head = emitParams(if isAsync { out.push("(async ") } else { out.push("(") }, &params).push("=>")
+      match body {
+        case T.Braced(stmts) => emitBody(head, &stmts).push(")")
+        case T.Concise(value) => emitExpr(head.push("("), &value).push("))")
+      }
+    }
+    case T.FnExpr(name, params, body, kind) => {
+      let head = out.push("(").push(listed(&FN_WORDS, kind))
+      let named = match name {
+        case Some(n) => head.push(" ").push(Text.binding(n, "function"))
+        case None => head
+      }
+      emitBody(emitParams(named, &params), &body).push(")")
+    }
+    case T.ClassExpr(name, parent, members) => emitClass(out.push("("), name, &parent, &members).push(")")
+    case T.Await(inner) => emitExpr(out.push("(await "), &inner).push(")")
+    case T.Yield(value, delegate) => {
+      let head = out.push(if delegate { "(yield* " } else { "(yield " })
+      match value {
+        case Some(v) => emitExpr(head, &v).push(")")
+        case None => head.push(")")
+      }
+    }
+    case T.RawExpr(code) => out.push(code)
+  }
+}
+
+fn emitStmts(out: Array[Str], stmts: &Array[T.Stmt]) -> Array[Str] {
+  var buf = out
+  for stmt in stmts { buf = emitStmt(buf, &stmt) }
+  buf
+}
+
+fn emitBody(out: Array[Str], body: &Array[T.Stmt]) -> Array[Str] { emitStmts(out.push("\{"), body).push("\}") }
+
+/// The listener options object, left out when every option is the default.
+fn emitOptions(out: Array[Str], options: &T.Listen) -> Array[Str] {
+  var fields: Array[(Str, T.Expr)] = []
+  if options.passive { fields = fields.push(("passive", T.LitBool(true))) }
+  if options.once { fields = fields.push(("once", T.LitBool(true))) }
+  if options.capture { fields = fields.push(("capture", T.LitBool(true))) }
+  if let Some(signal) = options.signal { fields = fields.push(("signal", signal)) }
+  if fields.isEmpty() { return out }
+  let object = T.ObjLit(fields)
+  emitExpr(out.push(","), &object)
+}
+
+fn emitListener(out: Array[Str], target: &T.Expr, eventType: Str, eventName: Str) -> Array[Str] {
+  emitExpr(out, target).push(".addEventListener(").push(Text.quote(eventType)).push(",(").push(Text.binding(eventName, "event name")).push(")=>\{")
+}
+
+/// An expression statement, parenthesized when its text would otherwise read
+/// as a block, a declaration or a class.
+fn emitExprStmt(out: Array[Str], e: &T.Expr) -> Array[Str] {
+  let text = emitExpr([], e).join("")
+  let ambiguous = List.any(&STATEMENT_STARTS, |start: Str| text.startsWith(start))
+  if ambiguous { out.push("(").push(text).push(");") } else { out.push(text).push(";") }
+}
+
+fn emitNames(out: Array[Str], names: &Array[(Str, Str)]) -> Array[Str] {
+  let parts = names.map(|n: (Str, Str)| if n[0] == n[1] { Text.key(n[0]) } else { Text.key(n[0]) + " as " + Text.key(n[1]) })
+  out.push("\{").push(parts.join(",")).push("\}")
+}
+
+fn emitImport(out: Array[Str], spec: &T.ImportSpec) -> Array[Str] {
+  var parts: Array[Str] = []
+  if let Some(d) = spec.defaultName { parts = parts.push(Text.binding(d, "import")) }
+  if let Some(ns) = spec.namespace { parts = parts.push("* as " + Text.binding(ns, "import")) }
+  if !spec.names.isEmpty() { parts = parts.push(emitNames([], &spec.names).join("")) }
+  let head = if parts.isEmpty() { out.push("import ") } else { out.push("import ").push(parts.join(",")).push(" from ") }
+  head.push(Text.quote(spec.from)).push(";")
+}
+
+fn emitStmt(out: Array[Str], stmt: &T.Stmt) -> Array[Str] {
+  match *stmt {
+    case T.Decl(kind, pattern, value) => {
+      let head = emitPattern(out.push(listed(&DECL_WORDS, kind)), &pattern)
+      match value {
+        case Some(v) => emitExpr(head.push("="), &v).push(";")
+        case None => head.push(";")
+      }
+    }
+    case T.Assign(t, val) => emitExpr(emitExpr(out, &t).push("="), &val).push(";")
+    case T.ExprStmt(e) => emitExprStmt(out, &e)
+    case T.Block(body) => emitBody(out, &body)
+    case T.IfStmt(cond, thenB, elseB) => {
+      let buf = emitBody(emitExpr(out.push("if("), &cond).push(")"), &thenB)
+      if elseB.isEmpty() { buf } else { emitBody(buf.push("else"), &elseB) }
+    }
+    case T.ReturnStmt(opt) => match opt {
+      case Some(v) => emitExpr(out.push("return "), &v).push(";")
+      case None => out.push("return;")
+    }
+    case T.WhileLoop(cond, body) => emitBody(emitExpr(out.push("while("), &cond).push(")"), &body)
+    case T.DoWhile(body, cond) => emitExpr(emitBody(out.push("do"), &body).push("while("), &cond).push(");")
+    case T.ForLoop(init, test, step, body) => {
+      let started = match init {
+        case Some(T.Decl(kind, pattern, value)) => {
+          let head = emitPattern(out.push("for(").push(listed(&DECL_WORDS, kind)), &pattern)
+          match value {
+            case Some(v) => emitExpr(head.push("="), &v)
+            case None => head
+          }
+        }
+        case Some(T.ExprStmt(e)) => emitExpr(out.push("for("), &e)
+        case Some(_) => panic("Std.Web.Script: a for loop starts with a declaration or an expression")
+        case None => out.push("for(")
+      }
+      let tested = match test {
+        case Some(t) => emitExpr(started.push(";"), &t)
+        case None => started.push(";")
+      }
+      let stepped = match step {
+        case Some(s) => emitExpr(tested.push(";"), &s)
+        case None => tested.push(";")
+      }
+      emitBody(stepped.push(")"), &body)
+    }
+    case T.ForEach(iteration, kind, pattern, subject, body) => {
+      let (open, between) = listed(&LOOP_WORDS, iteration)
+      emitBody(emitExpr(emitPattern(out.push(open).push(listed(&DECL_WORDS, kind)), &pattern).push(between), &subject).push(")"), &body)
+    }
+    case T.Switch(subject, cases) => {
+      var buf = emitExpr(out.push("switch("), &subject).push(")\{")
+      for c in cases {
+        buf = match c.test {
+          case Some(t) => emitStmts(emitExpr(buf.push("case "), &t).push(":"), &c.body)
+          case None => emitStmts(buf.push("default:"), &c.body)
+        }
+      }
+      buf.push("\}")
+    }
+    case T.Break(label) => match label {
+      case Some(l) => out.push("break ").push(Text.binding(l, "label")).push(";")
+      case None => out.push("break;")
+    }
+    case T.Continue(label) => match label {
+      case Some(l) => out.push("continue ").push(Text.binding(l, "label")).push(";")
+      case None => out.push("continue;")
+    }
+    case T.Labeled(label, inner) => emitStmt(out.push(Text.binding(label, "label")).push(":"), &inner)
+    case T.TryStmt(body, errName, onError, always) => {
+      let tried = emitBody(out.push("try"), &body)
+      // A try needs a catch or a finally, so an empty catch is left out only beside a finally.
+      let caught = if errName.isEmpty() && onError.isEmpty() && !always.isEmpty() { tried }
+        else if errName.isEmpty() { emitBody(tried.push("catch"), &onError) }
+        else { emitBody(tried.push("catch(").push(Text.binding(errName, "error name")).push(")"), &onError) }
+      if always.isEmpty() { caught } else { emitBody(caught.push("finally"), &always) }
+    }
+    case T.ThrowStmt(value) => emitExpr(out.push("throw "), &value).push(";")
+    case T.FnDecl(name, params, body, kind) =>
+    emitBody(emitParams(out.push(listed(&FN_WORDS, kind)).push(" ").push(Text.binding(name, "function")), &params), &body)
+    case T.ClassDecl(name, parent, members) => emitClass(out, Some(name), &parent, &members)
+    case T.Import(spec) => emitImport(out, &spec)
+    case T.ExportDecl(inner) => emitStmt(out.push("export "), &inner)
+    case T.ExportNames(names, from) => {
+      let listedNames = emitNames(out.push("export "), &names)
+      match from {
+        case Some(f) => listedNames.push(" from ").push(Text.quote(f)).push(";")
+        case None => listedNames.push(";")
+      }
+    }
+    case T.ExportDefault(value) => emitExpr(out.push("export default "), &value).push(";")
+    case T.ExportAll(alias, from) => {
+      let head = match alias {
+        case Some(a) => out.push("export * as ").push(Text.key(a))
+        case None => out.push("export *")
+      }
+      head.push(" from ").push(Text.quote(from)).push(";")
+    }
+    case T.ForEachAll(sel, item, body) =>
+    emitStmts(out.push("document.querySelectorAll(").push(Text.quote(sel)).push(").forEach((").push(Text.binding(item, "loop item")).push(")=>\{"), &body).push("\});")
+    case T.OnEvent(t, evType, evName, options, body) => emitOptions(emitStmts(emitListener(out, &t, evType, evName), &body).push("\}"), &options).push(");")
+    case T.OnDelegated(t, evType, sel, matchName, options, body) => {
+      // The match must lie inside the element the listener is on: `closest`
+      // climbs past it, and an ancestor that matches is not this component's.
+      let m = Text.binding(matchName, "match name")
+      let head = emitListener(out, &t, evType, "ev")
+        .push("const ").push(m).push("=ev.target instanceof Element?ev.target.closest(").push(Text.quote(sel)).push("):null;")
+        .push("if(!").push(m).push("||!ev.currentTarget.contains(").push(m).push("))return;")
+      emitOptions(emitStmts(head, &body).push("\}"), &options).push(");")
+    }
+    case T.RawStmt(code) => out.push(code)
+  }
+}
+
+/// One expression as JavaScript text.
+export fn expression(expr: &T.Expr) -> Str { emitExpr([], expr).join("") }
+
+/// One statement as JavaScript text.
+export fn statement(stmt: &T.Stmt) -> Str { emitStmt([], stmt).join("") }
+
+/// A program as compact JavaScript text; a wrapped program runs in its own function scope.
+export fn program(prog: &T.Program) -> Str {
+  let buf = if prog.wrapped { emitStmts(["(()=>\{"], &prog.body).push("\})();") } else { emitStmts([], &prog.body) }
+  buf.join("")
+}

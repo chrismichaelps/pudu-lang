@@ -279,3 +279,19 @@ STARTTLS use [[Std Tls]]. [[Std Compress Gzip]] delegates to [[Eval Compress]] a
 - [[Std Mobile Spring]] — pure damped harmonic spring physics solver for 120 Hz GPU-composited animations (#1051).
 - [[Std Mobile Canvas]] — pure fixed-point 2D vector display-list builder for native GPU Canvas surfaces (#1057).
 - [[Std Mobile Essentials]] — typed helpers for sandboxed dirs, locale, custom fonts, fast prefs, keyboard input modes, and accessibility announcements/queries (#1065).
+
+## Typed Web Styling & Client Scripting (#1075)
+
+- [[Std Web Style]] — typed, autocomplete-first CSS stylesheet DSL with cascade layers, logical properties, container queries, `@scope`, and `light-dark()` theming.
+- [[Std Web Style Extended]] — extended CSS APIs: anchor positioning, `@starting-style`, scroll-driven animations, `color-mix(in oklab)`, `line-clamp`, `content-visibility`, and shadow-boundary selectors.
+- [[Std Web Script]] — typed, autocomplete-first client-side DOM behavior and script compiler with automatic escaping, `replaceChildren()`, `CustomEvent`, and CSP-nonce script emission.
+- [[Std Web Script Runtime]] — extended ES2023+ and Web Platform builders: async/await, `try/catch`, `scheduler.yield()`, `Promise.withResolvers()`, `AbortSignal.any()`, `TextEncoder`/`TextDecoder`, `Trusted Types`, and Web Components / Declarative Shadow DOM.
+- [[Std Web Script Text]] — lexical checks and literal encoding for emitted JavaScript: quoted literals, reserved-word-aware binding names, and breakout guarding.
+- [[Std Web Script Tree]] — the typed JavaScript syntax tree: expressions, statements, patterns, classes, modules.
+- [[Std Web Script Emit]] — renders the tree to compact JavaScript, parenthesizing operators and dispatching kinds through const tables.
+- [[Std Web Script Page]] — external scripts with loading modes and integrity, import maps, module preloads, and escaped JSON data blocks.
+- [[UsesWebScriptPort]] — port fixture rebuilding a real component library page script with the typed tree, checked for identical DOM effects.
+- [[Std Web Style Property]] — every CSS property name as a sum type, for completion from `Property.` onward.
+- [[Std Web Style Select]] — selector builders: attribute values quoted and escaped, `:where`, `:is`, `:has`, `:not`, and focus and disabled states.
+- [[Std Web Style Merge]] — stylesheet deduplication that keeps the last copy of a repeated statement and preserves fallback declarations.
+- [[Std Web Style Props]] — flat optional-field record of common properties, rendered in a fixed field order.
