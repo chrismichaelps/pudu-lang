@@ -1,0 +1,127 @@
+module Std.Web.Script.Tree
+
+/// How a declaration binds: block-scoped and fixed, block-scoped, or function-scoped.
+export type DeclKind = Const | Let | Var
+
+/// What a function is: plain, async, a generator, or an async generator.
+export type FnKind = PlainFn | AsyncFn | GeneratorFn | AsyncGeneratorFn
+
+/// What a method in a class or object literal is.
+export type MethodKind = PlainMethod | AsyncMethod | GeneratorMethod | AsyncGeneratorMethod | Getter | Setter
+
+/// Which iteration a `for` with a binding runs: values, keys, or awaited values.
+export type LoopKind = OfValues | InKeys | AwaitOf
+
+/// A binding target: a name, or an array or object taken apart.
+export type Pattern
+  = Bind(Str)
+  | ArrayPattern(Array[Pattern])
+  | ObjectPattern(Array[(Str, Pattern)], Option[Str])
+  | WithDefault(Pattern, Expr)
+  | RestOf(Pattern)
+  | Hole
+
+/// One member of an object literal.
+export type Member
+  = Field(Str, Expr)
+  | Computed(Expr, Expr)
+  | Shorthand(Str)
+  | SpreadIn(Expr)
+  | MethodIn(MethodKind, Str, Array[Pattern], Array[Stmt])
+
+/// One member of a class body. Names may be private (`#count`).
+export type ClassMember
+  = ClassField(Str, Option[Expr], Bool)
+  | ClassMethod(MethodKind, Str, Array[Pattern], Array[Stmt], Bool)
+  | StaticBlock(Array[Stmt])
+
+/// An arrow body: a block, or one expression whose value is returned.
+export type ArrowBody = Braced(Array[Stmt]) | Concise(Expr)
+
+/// Client-side JavaScript expressions. Every operator expression is written
+/// inside parentheses, so precedence never depends on where it is placed.
+export type Expr
+  = Ident(Str)
+  | LitStr(Str)
+  | LitInt(Int)
+  | LitFloat(Float64)
+  | LitBigInt(Str)
+  | LitBool(Bool)
+  | NullLit
+  | Template(Array[Str], Array[Expr])
+  | Tagged(Expr, Array[Str], Array[Expr])
+  | Regex(Str, Str)
+  | ArrayLit(Array[Expr])
+  | Spread(Expr)
+  | ObjLit(Array[(Str, Expr)])
+  | Obj(Array[Member])
+  | Prop(Expr, Str)
+  | OptProp(Expr, Str)
+  | Index(Expr, Expr)
+  | OptIndex(Expr, Expr)
+  | Call(Expr, Array[Expr])
+  | OptCall(Expr, Array[Expr])
+  | Method(Expr, Str, Array[Expr])
+  | NewExpr(Str, Array[Expr])
+  | New(Expr, Array[Expr])
+  | BinOp(Str, Expr, Expr)
+  | Unary(Str, Expr)
+  | UnaryNot(Expr)
+  | Update(Str, Expr, Bool)
+  | AssignTo(Str, Expr, Expr)
+  | Ternary(Expr, Expr, Expr)
+  | Sequence(Array[Expr])
+  | Arrow(Array[Pattern], ArrowBody, Bool)
+  | FnExpr(Option[Str], Array[Pattern], Array[Stmt], FnKind)
+  | ClassExpr(Option[Str], Option[Expr], Array[ClassMember])
+  | Await(Expr)
+  | Yield(Option[Expr], Bool)
+  | RawExpr(Str)
+
+/// How a listener is attached. `signal` removes it when its controller aborts.
+export type Listen = { passive: Bool, once: Bool, capture: Bool, signal: Option[Expr] }
+
+/// One `case` of a `switch`; `None` is `default`.
+export type Case = { test: Option[Expr], body: Array[Stmt] }
+
+/// What a module imports from `from`. With every part empty it runs the
+/// module only for its effects.
+export type ImportSpec = { from: Str, defaultName: Option[Str], namespace: Option[Str], names: Array[(Str, Str)] }
+
+/// Client-side JavaScript statements.
+export type Stmt
+  = Decl(DeclKind, Pattern, Option[Expr])
+  | Assign(Expr, Expr)
+  | ExprStmt(Expr)
+  | Block(Array[Stmt])
+  | IfStmt(Expr, Array[Stmt], Array[Stmt])
+  | ReturnStmt(Option[Expr])
+  | WhileLoop(Expr, Array[Stmt])
+  | DoWhile(Array[Stmt], Expr)
+  | ForLoop(Option[Stmt], Option[Expr], Option[Expr], Array[Stmt])
+  | ForEach(LoopKind, DeclKind, Pattern, Expr, Array[Stmt])
+  | Switch(Expr, Array[Case])
+  | Break(Option[Str])
+  | Continue(Option[Str])
+  | Labeled(Str, Stmt)
+  | TryStmt(Array[Stmt], Str, Array[Stmt], Array[Stmt])
+  | ThrowStmt(Expr)
+  | FnDecl(Str, Array[Pattern], Array[Stmt], FnKind)
+  | ClassDecl(Str, Option[Expr], Array[ClassMember])
+  | Import(ImportSpec)
+  | ExportDecl(Stmt)
+  | ExportNames(Array[(Str, Str)], Option[Str])
+  | ExportDefault(Expr)
+  | ExportAll(Option[Str], Str)
+  | ForEachAll(Str, Str, Array[Stmt])
+  | OnEvent(Expr, Str, Str, Listen, Array[Stmt])
+  | OnDelegated(Expr, Str, Str, Str, Listen, Array[Stmt])
+  | RawStmt(Str)
+
+/// A complete program. A module may import and export at its top level and
+/// is loaded with `type="module"`; a wrapped program runs inside its own
+/// function scope.
+export type Program = { body: Array[Stmt], wrapped: Bool, isModule: Bool }
+
+/// Listener defaults: active, repeating, bubbling phase, never removed.
+export fn listen() -> Listen { Listen{passive: false, once: false, capture: false, signal: None} }
