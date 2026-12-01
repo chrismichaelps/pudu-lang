@@ -445,6 +445,101 @@ int main(int argc, char **argv) {
         labels: ["Pasted: from Pudu", "Opened: false", "Shared: false"],
         layout: ["PUDU_SYSTEM share shown", "PUDU_SYSTEM status light shown"],
       }]);
+      // A granted camera, a refused microphone and contacts never asked report
+      // as Granted, Blocked and NotAsked; requesting the granted camera answers
+      // at once, without a prompt.
+      // The person picks the second tab and back, pushes and pops inside the
+      // first, and dismisses a sheet; each is reported once.
+      // The manifest's identity reaches the bundle, and a link in the
+      // application's own scheme comes back to it as Linked.
+      // Plain and secure values persist from one launch to the next, and a
+      // removed key reads as absent.
+      mobileApp(device, "Vault", [
+        { environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0" }, labels: ["Launches: 1", "Token: s3cret", "Temporary: none"] },
+        { environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0" }, labels: ["Launches: 2", "Token: s3cret", "Temporary: none"] },
+      ]);
+      mobileApp(device, "Links", [{
+        environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0", SIMCTL_CHILD_PUDU_UI_LINK_TEST: "pudulinks://hello?from=test" },
+        labels: ["Link: pudulinks://hello?from=test"],
+        layout: ["PUDU_SYSTEM link opened"],
+      }], "links", "dev.pudu.links");
+      mobileApp(device, "Tabs", [{
+        environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0", SIMCTL_CHILD_PUDU_UI_TABS_TEST: "1" },
+        labels: ["Selected: 1", "Pops: 1", "Dismissals: 1"],
+        layout: ["PUDU_TABS picked", "PUDU_TABS pushed", "PUDU_TABS popped once", "PUDU_TABS sheet dismissed once"],
+      }]);
+      refusedApp(device, root, "a selected tab that is not shown",
+        "import Std.Mobile.Host as Host\nimport Std.Mobile.Stream as Stream", `  let body = Stream.create([], 0u32, Stream.LABEL)
+    Host.apply(bytesOf(Stream.tabs(body, &[(1u32, "A", "house", [(10u32, 0u32, "A")])], 2u32, None)))`,
+        /pudu: a view stream selected a tab that is not shown: 2/u);
+      mobileApp(device, "Permissions", [{
+        environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0", SIMCTL_CHILD_PUDU_UI_PERMISSION_TEST: "1" },
+        privacy: [["grant", "camera"], ["revoke", "microphone"], ["reset", "contacts"]],
+        labels: ["Camera: Granted", "Microphone: Blocked", "Contacts: NotAsked"],
+        layout: ["PUDU_PERMISSION 0 1", "PUDU_PERMISSION 1 5", "PUDU_PERMISSION 7 0"],
+      }], "permissions");
+      // The device describes itself as iOS at the default text scale, reports
+      // a link the simulator reaches the network through, and keeps the screen
+      // awake while in front.
+      mobileApp(device, "About", [{
+        environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0", SIMCTL_CHILD_PUDU_UI_DEVICE_TEST: "1" },
+        labels: ["Platform: ios", /^Version: \d+(\.\d+)*$/u, /^Model: \S+$/u, /^Locale: [A-Za-z]{2,3}(-\w+)*$/u, /^Zone: \S+$/u,
+          "Scale: 100", "Online: true", /^Link: (Wifi|Cellular|Wired)$/u],
+        layout: ["PUDU_DEVICE awake yes"],
+      }]);
+      // At rest, before any sheet opens, every answer reads as none.
+      mobileApp(device, "Outbox", [{
+        environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0" },
+        labels: ["Event: none", "Mail: none", "Message: none"],
+      }]);
+      // At rest, before any picker opens, every answer reads as none.
+      mobileApp(device, "Picker", [{
+        environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0" },
+        labels: ["Contact: none", "Document: none", "Photo: none", "Note: none"],
+      }], "pick");
+      // An empty page loads and answers once; the chime and the clip are not
+      // bundled, so the chime ends at once and the clip stays blank.
+      mobileApp(device, "Viewer", [{
+        environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0", SIMCTL_CHILD_PUDU_UI_WEB_TEST: "1" },
+        labels: ["Loaded: true", "Backs: 0", /^Sounds ended: [01]$/u],
+        layout: ["PUDU_WEB loaded yes"],
+      }]);
+      // With location allowed and set, one position arrives and shows in
+      // ten-millionths of a degree; with it revoked, the position answers as none.
+      mobileApp(device, "Where", [
+        {
+          environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0", SIMCTL_CHILD_PUDU_UI_LOCATION_TEST: "1" },
+          privacy: [["grant", "location"]],
+          location: "18.4655,-66.1057",
+          labels: ["Permission: Granted", "Latitude: 184655000", "Longitude: -661057000", /^Fixes: [1-9]\d*$/u],
+          layout: ["PUDU_LOCATION answered yes"],
+        },
+        {
+          environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0", SIMCTL_CHILD_PUDU_UI_LOCATION_TEST: "1" },
+          privacy: [["revoke", "location"]],
+          labels: ["Permission: Blocked", "Latitude: none", "Fixes: 0"],
+          layout: ["PUDU_LOCATION answered yes"],
+        },
+      ], "where");
+      refusedApp(device, root, "brightness above 100",
+        "import Std.Mobile.Host as Host\nimport Std.Mobile.Request as Request", `  Host.apply(bytesOf(Request.brightness([], 101u32)))`,
+        /pudu: a view stream set brightness to 101/u);
+      refusedApp(device, root, "load on a label",
+        "import Std.Mobile.Host as Host\nimport Std.Mobile.Stream as Stream", `  let label = Stream.create([], 0u32, Stream.LABEL)
+    Host.apply(bytesOf(Stream.load(label, 0u32, "about:blank")))`,
+        /pudu: a view stream loaded a page into a node that is not a web view: 0/u);
+      refusedApp(device, root, "network watching word 2",
+        "import Std.Mobile.Host as Host\nimport Std.Mobile.Stream as Stream", `  Host.apply(bytesOf(Stream.network([], 2u32)))`,
+        /pudu: a view stream set network watching to 2/u);
+      refusedApp(device, root, "recording word 2",
+        "import Std.Mobile.Host as Host\nimport Std.Mobile.Request as Request", `  Host.apply(bytesOf(Request.record([], 1u32, 2u32)))`,
+        /pudu: a view stream set recording to 2/u);
+      refusedApp(device, root, "unknown location accuracy",
+        "import Std.Mobile.Host as Host\nimport Std.Mobile.Stream as Stream", `  Host.apply(bytesOf(Stream.locate([], 1u32, 7u32)))`,
+        /pudu: a view stream used unknown location accuracy 7/u);
+      refusedApp(device, root, "unknown orientation",
+        "import Std.Mobile.Host as Host\nimport Std.Mobile.Request as Request", `  Host.apply(bytesOf(Request.orientation([], 3u32)))`,
+        /pudu: a view stream locked unknown orientation 3/u);
       for (const spec of shard2Refused.slice(1)) refusedApp(device, root, spec.what, spec.imports, spec.body, spec.refusal);
       mobileApp(device, "Glass", [glassRun("glass")]);
       mobileApp(device, "Showcase", [{
@@ -465,6 +560,17 @@ int main(int argc, char **argv) {
           "PUDU_MOTION animated",
         ],
       }]);
+      // The battery, authentication and speech each answer once; the simulator
+      // has no passcode, so the person cannot be confirmed, and no accelerometer.
+      // Toolbox runs last on the device: the simulator cannot grant
+      // notifications ahead of time, and the prompt it raises outlives the
+      // app, leaving every application launched after it inactive.
+      mobileApp(device, "Toolbox", [{
+        environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0", SIMCTL_CHILD_PUDU_UI_SERVICES_TEST: "1" },
+        labels: [/^Battery: (unknown|unplugged|charging|full|\d+% \w+)$/u, "Authenticated: false", /^Spoke: (true|false)$/u, "Motion: none",
+          "Photo: none", "Reminders tapped: 0"],
+        layout: ["PUDU_SERVICES authenticated yes powered yes spoke yes"],
+      }], "toolbox");
     }
 
     if (wantShard(3)) {
@@ -593,29 +699,35 @@ function refuseOccupiedOutput(scratch) {
    adapter and run once per entry of `runs`: the host feeds it input from the
    entry's environment, asks it to stop, and reports its labels, its status
    and the time from main to the first frame. */
-function mobileApp(device, example, runs) {
-  const prebuilt = builtExamples.get(example);
+function mobileApp(device, example, runs, directory = "", bundle = `org.pudu.${example}`) {
+  const prebuilt = directory === "" ? builtExamples.get(example) : undefined;
   const root = prebuilt ? null : mkdtempSync(join(tmpdir(), `pudu-ios-${example.toLowerCase()}-`));
   const app = prebuilt ?? join(root, `${example}.app`);
-  const bundle = `org.pudu.${example}`;
   let installed = false;
   try {
     if (!prebuilt) {
-      const build = ["build", join(repository, "examples", "mobile", `${example}.pudu`),
+      const build = ["build", join(repository, "examples", "mobile", directory, `${example}.pudu`),
         "--native", "--target", "ios-simulator-arm64", "--app", "-o"];
       run(resolve(compiler), [...build, app], appBuildTimeout);
     }
     const executable = join(app, example);
     run(xcrun, ["simctl", "install", device, app], simulatorTimeout);
     installed = true;
-    for (const { environment, labels, layout } of runs) {
+    for (const { environment, labels, layout, privacy = [], location } of runs) {
+      // Each entry presets one service's answer, as the person's earlier choice would.
+      for (const [action, service] of privacy) run(xcrun, ["simctl", "privacy", device, action, service, bundle], simulatorTimeout);
+      // A simulated position, as the device would report it.
+      if (location) run(xcrun, ["simctl", "location", device, "set", location], simulatorTimeout);
       const lines = launch(device, bundle, "PUDU_", "PUDU_PROGRAM_STATUS", environment);
-      // The host reports labels in the order the screen shows them.
-      assert.deepEqual(lines.filter((line) => line.startsWith("PUDU_LABEL ")), labels.map((label) => `PUDU_LABEL ${label}`),
+      // The host reports labels in the order the screen shows them; a pattern
+      // stands for a label whose text depends on the machine.
+      const shown = lines.filter((line) => line.startsWith("PUDU_LABEL ")).map((line) => line.slice("PUDU_LABEL ".length));
+      assert.ok(shown.length === labels.length
+        && labels.every((label, index) => (label instanceof RegExp ? label.test(shown[index]) : label === shown[index])),
         `${example} did not show ${labels.join(", ")}:\n${lines.join("\n")}`);
       assert.ok(lines.includes("PUDU_PROGRAM_STATUS 0"), `${example} did not finish:\n${lines.join("\n")}`);
       if (layout) {
-        assert.deepEqual(lines.filter((line) => /^PUDU_(VIEWPORT|KEYBOARD|THEME|LIST|MATERIAL|ALERT|HAPTIC|ACCESS|MOTION|NAV|REFRESH|FETCH|IMAGE|SYSTEM) /.test(line)), layout,
+        assert.deepEqual(lines.filter((line) => /^PUDU_(VIEWPORT|KEYBOARD|THEME|LIST|MATERIAL|ALERT|HAPTIC|ACCESS|MOTION|NAV|REFRESH|FETCH|IMAGE|SYSTEM|PERMISSION|TABS|DEVICE|LOCATION|SERVICES|WEB) /.test(line)), layout,
           `${example} did not report the expected layout and theme:\n${lines.join("\n")}`);
       }
       const firstFrame = lines.find((line) => line.startsWith("PUDU_FIRST_FRAME_MS "));

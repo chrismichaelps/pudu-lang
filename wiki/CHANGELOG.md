@@ -9,6 +9,14 @@ tags: [changelog]
 
 - Array updates whose receiver was moved out of its binding now release that slot right after the helper returns. Before, a body with more than one update site kept every later update's array held twice, so each update copied the whole array and update loops such as `sortBy` grew with the square of the input; 512,000 integers now sort natively in 0.65 s. [[Native Frame Body Tests]] · [[Backend Frame Bodies]] refs #1082
 
+## 2026-11-30 — Location permission header split and decided-kind reporting
+
+- Split the Location and Location Always permission kinds out of `cbits/pudu_ios_permission.h` into `cbits/pudu_ios_permission_location.h`, included after the shared kind and state codes and before the table of kinds. The location manager, its delegate and the settle and request loops now live there.
+- A decided kind (granted, denied, blocked, limited, unavailable) reports PERMISSIONED at once, whatever the application state. Only an undecided kind waits to be asked while active.
+- A fresh location manager's status is trusted only after its first authorization report, or 0.5 s after creation. A waiting location request is answered by the delegate or by the status leaving not-determined (checked every 100 ms for 10 s), whichever comes first.
+- [[pudu-ios-permission-location]] · [[pudu-ios-permission]] · [[Native Toolchain Host Sources]]
+- Moved the Toolbox run to the end of shard 2 in `test/ios-simulator.mjs`, after Showcase. Its notification prompt outlives the app and left every later application on the same device inactive, so Where's location request was never asked and Showcase never reported. [[iOS Simulator Run]]
+
 ## 2026-11-29 — Typed Std.Web.Style and Std.Web.Script modules (#1075)
 
 - Added `Std.Web.Style` and `Std.Web.Style.Extended` (`packages/pudu/v0.1/lib/Std/Web/Style.pudu`, `Style/Extended.pudu`) providing a complete, strongly typed, LSP-autocompletable stylesheet DSL covering cascade layers (`@layer`), logical properties, flexbox/grid/subgrid, container queries (`@container`), `@scope`, `@starting-style`, `@font-face`, CSS nesting, anchor positioning, scroll-driven animations, `color-scheme`, `light-dark()`, `oklch()`, `color-mix(in oklab)`, `line-clamp`, `content-visibility: auto`, shadow-boundary selectors, and breakout-safe `<style>` emission.
@@ -311,15 +319,19 @@ tags: [changelog]
 ## 2026-11-25 — Borrowed local operands
 
 - Native operations that only read an operand read a local in its own slot instead of a retained copy. refs #1008
+
 ## 2026-11-25 — Kept HTML fragments
 
 - `Std.Html.Memo` keeps rendered fragments by key in a shared cache, so page chrome that is the same on every request is built and rendered once; a page with a 24-link footer renders 9× faster natively. refs #1013
+
 ## 2026-11-25 — Parallel C units
 
 - Large native programs compile as concurrent C units linked with ThinLTO; the website's native build went from about 92–104 s to about 50 s with identical pages. refs #1003
+
 ## 2026-11-25 — URL component kernel
 
 - `Std.Url.encodeComponent` percent-encodes through the `urlEncodeComponent` kernel in one pass and returns unchanged text without allocating; a million encodes went from 1.83 s to 0.06 s natively. refs #1007
+
 ## 2026-11-25 — Void base element
 
 - Native HTML rendering treats `base` as a void element, as the interpreter does; a new parity program covers every void element, lists and a wide set of attributes. refs #1014
@@ -327,6 +339,7 @@ tags: [changelog]
 ## 2026-11-25 — ASCII text case
 
 - Native `toUpper` / `toLower` map ASCII text through a 128-entry table and return unchanged ASCII text without allocating; a loop of ASCII case calls went from 1.58 s to 0.19 s. refs #1001
+
 ## 2026-11-25 — Always-fitting conversions
 
 - Native `convertInteger` into a kind that holds every value of the operand's kind widens directly, and `Option.unwrapOr` over such a conversion builds no option and makes no call. refs #1004
@@ -340,6 +353,7 @@ tags: [changelog]
   `isToken`, `parseRequestLine` and `Std.Http.methodFrom` no longer rebuild their tables.
   [[Backend Emit Frame Value]] refs #999
 - Add a parity test that a kept aggregate constant is the same at every read and that updates copy it. refs #999
+
 ## 2026-11-25 — Native HTML rendering
 
 - Render a page in one native pass with escaping fused into the copy.
@@ -357,6 +371,7 @@ tags: [changelog]
   [[Compiler Lower Tail Move]]
 - Add to a MultiMap held once in place.
   [[Backend Emit Multi Map]] · [[Compiler Lower Multi Map]]
+
 ## 2026-11-24 — Native dispatch and lowering parity
 
 - Keep checked trait members with their trait on held receivers.
@@ -899,6 +914,7 @@ tags: [changelog]
 - The native coverage page records a whole-corpus comparison of native
   executables against the interpreter.
   [[Native Emission Coverage]]
+
 ## 2026-11-17 — Element reads through a receiver fail at their key (#958)
 
 - An element or slice read through a method receiver reports at its key in the interpreter, as a value read and native code do (refs #958). Receivers fail at the key or range that chose them in both engines, `&mut self` included; lent `&mut` arguments and stores fail at the root name.
@@ -1111,6 +1127,7 @@ tags: [changelog]
 - [[iOS Simulator CI]] runs on `macos-26` so the runner's Xcode meets the build preflight.
 
 - [[iOS Simulator Run]] checks bundle publication once with a minimal program and gives new simulator devices ten minutes for first boot. It removes temporary apps with the private simulator at the end of the run. Complete native app builds get a separate five-minute budget.
+
 ## 2026-11-15 — Native physical frame storage (#821)
 
 - [[Backend Frame Slots]] reuses storage for disjoint value lifetimes in generated C11. Owned candidates must be explicitly emptied before reuse. The signed Int8 matrix uses 4,561 slots instead of 6,394 and retains identical output.
@@ -1440,6 +1457,7 @@ tags: [changelog]
 - The integer operator matrix is eight test properties, the output suite treats a closed channel as its readiness mask (#818 records the Linux wait), and the wide-operation matrix runs outside the `setjmp` frame so GCC builds it.
 
 ## 2026-11-04 — Native members through a type parameter (#819)
+
 ## 2026-10-21 — Implementations inherit the defaults of traits they import (#530)
 
 - [[Type Check Method]] gives an inherited default its trait member's declared scheme, substituted at the implementation, so an imported default keeps the trait module's names; [[Type Check]] hands local implementations every imported trait and declares trait members first.
@@ -1459,6 +1477,7 @@ tags: [changelog]
 - [[Pudu Continuous Verification]] gives the expanded full suite a finite
   45-minute budget; this is not itself evidence of a passing run.
 - [[Native Linux Output Gate Delivery]] records local proof and Linux follow-up.
+
 ## 2026-11-04 — Native sparse word-map algebra (#810)
 
 - [[Compiler Lower Word Map]] admits direct/callable algebra with exact
@@ -1468,6 +1487,7 @@ tags: [changelog]
   results linearly; [[Backend Word Map Programs]] checks masks, key identity,
   persistent inputs, transfers, diagnostics and counted ownership.
 - [[Native Word Map Algebra Delivery]] records validation and remaining scope.
+
 ## 2026-11-04 — Native frozen collections and ranges (#808)
 
 - [[Compiler Lower Constant]] projects already-folded arrays, maps, sets
@@ -1477,6 +1497,7 @@ tags: [changelog]
   imported canonical owners and runtime refusal provenance; [[Native Solved
   Types Tests]] rejects malformed products without initializer fallback.
 - [[Native Frozen Collection Delivery]] records validation and remaining scope.
+
 ## 2026-11-04 — Native Decimal callable values (#806)
 
 - [[Compiler Lower Intrinsic]] admits the seven Decimal prelude values with
@@ -1494,22 +1515,26 @@ tags: [changelog]
 
 - [[Backend Wide Integer Values]] preserves actual signs and selectable helpers.
 - [[Native Wide Value Tests]] checks independent answers and minimal C11 selections.
+
 ## 2026-10-27 — Portable native word kernel (#501)
 
 - [[Backend Word128 Kernel]] supplies portable raw arithmetic and selectable dependencies.
 - [[Native Word128 Tests]] executes independent Integer answers without admitting new source types.
+
 ## 2026-10-27 — Native diagnostic contract partition (#486)
 
 Register the existing native failure vocabulary independently of runtime and
 CLI integration. Code, span, help and caller details are covered by value and
 rendering checks. Native execution and the remaining partitions stay open.
 [[Native Diagnostic Contracts Delivery]].
+
 ## 2026-10-27 — Native Core contracts review partition (#486)
 
 Register the existing native Core data model independently of the accumulated
 implementation stack. Canonical identity remains separate from source-facing
 type rendering. This partition adds no native CLI or execution path; lowering,
 runtime, emitter and toolchain delivery remain open. [[Native Core Contracts Delivery]].
+
 ## 2026-11-04 — Native Decimal (#802)
 
 - Programs holding Decimal build natively: exact arithmetic and comparison across scales, division that is exact or fails with the interpreter's E7004 and E7010, the seven rounding modes, parsing, conversion to Float64 and Int, and every `Std.Decimal` primitive. See [[Native Decimal]].
@@ -2058,6 +2083,7 @@ See [[Native Refutable Binding Delivery]].
 - 2026-10-30: Preserve checked generic-bound trait providers in executable method symbols (#743), including retained methods and cached execution.
 
 - 2026-10-29: Explicit trait calls (#742) select canonical per-provider implementation schemes, preserving distinct return types independently of declaration order.
+
 ## 2026-10-29 — Glyph text and visible UI labels (#756)
 
 - [[Ark Text]] draws the [[Std Ui Text]] face from a compile-time glyph atlas, every glyph of a
@@ -2077,6 +2103,7 @@ See [[Native Refutable Binding Delivery]].
 - [[Derive Record Residualizer]] keeps an `attributeOr` fallback the attribute replaces only when
   it can have effects, so `-1.0` and other literal, name or operator fallbacks no longer report
   W3004 at every deriving type; [[Attribute Fallback Fixture]] pins it.
+
 ## 2026-10-29 — Asset streaming (#748)
 
 - [[Ark Asset Server]] splits loading into `prepare` (read and import over an immutable
@@ -2126,6 +2153,7 @@ See [[Native Refutable Binding Delivery]].
 - [[Eval Desktop]] validates `desktopConfigure` settings by name before the adapter.
 - [[Desktop Window Test]], [[Desktop Configure Gate]] and [[Desktop Configure Fixture]] cover
   records, refusals, limits and density; live transitions run with `PUDU_LIVE_DESKTOP=1`.
+
 ## 2026-10-29 — Parallel system schedule (#725)
 
 - [[Ark Schedule]] packs systems with declared reads and writes into conflict-free stages and
@@ -2141,6 +2169,7 @@ See [[Native Refutable Binding Delivery]].
   work 2.1x faster with unchanged serial time and lower peak memory.
 - [[Lane Collection Gate]] counts collections on [[Lane Collection Fixture]];
   [[Lane Parallel Benchmark]] records the throughput; [[Lane Collection Delivery]] has evidence.
+
 ## 2026-10-29 — Native presentation orientation (#724)
 
 [[Pudu Desktop Adapter]] preserves top-to-bottom surface rows in the default native view.
@@ -2167,60 +2196,72 @@ See [[Native Refutable Binding Delivery]].
 [[Ark Capsule Support]] classifies floor slope and capsule witnesses, settles descending states
 and preserves rising/lost-support transitions plus typed query failures. [[Ark Ground Gate]]
 checks executable behavior and shipping. Full movement, gravity and stepping remain open.
+
 ## Query-driven swept movement (#720)
 
 Add [[Ark Swept Motion]] with checked callback contacts, preserved typed query errors,
 bounded face/crease contact clipping, full-call response and unapplied residual/time on exhaustion.
 [[Ark Motion Fixture]] and [[Ark Motion Gate]] cover numeric and control-flow refusals.
 Walking/falling, support queries and native engine throughput remain open.
+
 ## 2026-10-28 — Finite capsule-box casts (#716)
 
 - [[Ark Segment Box Distance]] supplies bounded analytic closest witnesses.
 - [[Ark Capsule Box Cast]] advances translated capsules with explicit overlap, range and
   convergence failures. [[Ark Cast Gate]] and [[Ark Cast Fixture]] verify geometry and shipping.
 - [[Ark Cast Delivery]] records source study, the compiler prerequisite, validation and pending review.
+
 ## 2026-10-28 — Checked capsule movement (#714)
 
 - [[Ark Character Movement]] adds continuous convex-boundary sweeps, capsule support, corner sliding,
   bounded residual reporting and final grounding. [[Ark Character Fixture]] covers numeric refusal,
   high-speed stopping and corner regressions; [[Ark Character Gate]] checks diagnostics and shipping.
 - [[Ark Character Delivery]] records scoped ownership, validation and pending independent review.
+
 ## 2026-10-28 — Visible qualified constructors (#717)
 
 - [[Type Check Expression]] and [[Type Check Call]] share complete constructor-path admission
   through [[Type Check Pattern]], preserving nominal types, visibility and lexical heads.
 - [[Qualified Variant Gate]] covers real imported/local constructors, positioned refusals and
   runtime parity. [[Qualified Constructor Delivery]] records the engine prerequisite.
+
 ## 2026-10-28 — W3003 respects result position (#700)
 
 - [[Check Propagation]] counts a value-form failure arm as propagation only when the match
   stands in result position; a match bound with `let` keeps its `None` and is no longer told to
   use `?`, which would have returned early.
+
 ## 2026-10-28 — Strided byte groups (#699)
 
 - [[Eval Bytes]] and [[Std Bytes]] add `strided(offset, width, stride)`, copying a fixed-width
   group from every stride in one native pass; packed RGBA becomes RGB without a per-pixel loop.
+
 ## 2026-10-27 — Optimized runtime refresh (#686)
 
 - [[Refresh Pudu Installation]] explicitly selects optimization level 2 for build and install.
 - [[Refresh Installation Test]] exercises successful verification, identical and conflicting PATH
   copies, and failure propagation without compiling or installing a real compiler.
+
 ## 2026-10-27 — `?` on Option inside unannotated lambdas (#678)
 
 - [[Type Check Rule]] takes an unsolved result's carrier from an operand already typed `Option`;
   [[Lambda Option Try Delivery]] records evidence.
+
 ## 2026-10-27 — Game input records from the desktop adapter (#673)
 
 - [[pudu-desktop-adapter]] reports key down/up by physical code, pointer hover and every mouse
   button; [[Game Input Delivery]] records evidence.
+
 ## 2026-10-27 — Nanosecond monotonic clock (#670)
 
 - `clockNanos` and [[Std Time]] `monotonicNanos` measure intervals below a millisecond;
   [[Monotonic Nanosecond Delivery]] records evidence.
+
 ## 2026-10-27 — Complete flat-list source-span assertions (#662)
 
 - [[Expression Recovery Spec]] now verifies all three aggregate forms and both comma variants
   with the same order and span assertions. The parser MOC lists both new test mirrors.
+
 ## 2026-10-28 — Per-pixel shading in the raster kernel (#712)
 
 - [[Runtime Shade]] and [[Runtime Raster]] light every pixel from interpolated normals and
@@ -2419,6 +2460,7 @@ Walking/falling, support queries and native engine throughput remain open.
 
 - `clockNanos` and [[Std Time]] `monotonicNanos` measure intervals below a millisecond;
   [[Monotonic Nanosecond Delivery]] records evidence.
+
 ## 2026-10-29 — Lane work overlaps across threads (#726)
 
 - [[Pudu Cabal]] links a 32 MB large-object allocation limit, so lane kernel buffers share
@@ -2472,6 +2514,7 @@ Walking/falling, support queries and native engine throughput remain open.
   modules with installed packages and excluding package-owned shipped declarations.
 - [[Lsp Module Catalog Spec]] proves the old library omission and shared-policy agreement;
   [[Library Catalog Delivery]] records focused validation and independent review.
+
 ## 2026-10-27 — Enforced Ark dependency layers (#658)
 
 - [[Ark Dependency Layers]] classifies all fifteen engine roots and permits acyclic same-root
@@ -2493,17 +2536,20 @@ Walking/falling, support queries and native engine throughput remain open.
   composition with strict descent across roots and no shared-library reverse imports.
 - [[Ark Layer Gate]] and [[Ark Layer Tests]] enforce the catalog in CI and local gate registration;
   [[Ark Layer Delivery]] records focused checks and independent architecture/parity review.
+
 ## 2026-10-27 — Integrated Ark foundation (#652)
 
 - [[Ark Engine]] defines dependency layers and the outstanding engine/native-execution ledger.
 - [[Ark Math]] adds provisional binary64 Vec3 arithmetic and scaled checked length/normalization.
 - [[Compiler Library]], [[Pudu Cabal Manifest]] and [[Package Binary]] include Ark in shipped libraries.
 - [[Ark Math Gate]] checks numerical extremes and precision refusal; [[Ark Foundation Delivery]] records validation and review status.
+
 ## 2026-10-21 — Generic trait defaults take the implementation's arguments (#528)
 
 - [[Type Check Method]] forms an inherited default in the trait's terms and substitutes `Self` and the trait's parameters with what the implementation gives them, so `b.twice()` on `impl Holds[Int]` is `(Int, Int)` rather than `(T, T)`.
 - [[Type Check Inherit]] renames a default's own parameters apart from the implementation's, so `map[B]` on an `impl [S, A, B, Q] ... for Mapped[Q, A, B]` keeps two distinct `B`s.
 - The trait table carries whole `Trait` declarations through [[Type Check]], [[Type Check Install]], [[Type Check Derive]] and the interface graph.
+
 ## 2026-10-21 — Declared types named like built-ins keep their methods apart (#529)
 
 - [[Eval Operator Access]] keys a declared `Array`, `Range`, `Str` and the other built-in value names as `@Name`, and [[Eval Install]] binds such a module's implementations there, so `[1, 2, 3].length()` stays the built-in length beside a declared `Array`.
@@ -3692,6 +3738,7 @@ Walking/falling, support queries and native engine throughput remain open.
   [[Std Ui Keymap]].
 - [[architecture/NATIVE-UI]] gains a desktop concept-coverage table naming every remaining gap, and
   the UI pages describe the reference framework in neutral terms.
+
 ## 2026-09-24 — Events, an outbox, calendar jobs, and a router-checked API description (#323)
 
 - [[Std App Events]] publishes in order to topic patterns and holds an outbox that is drained after
@@ -3709,6 +3756,7 @@ Walking/falling, support queries and native engine throughput remain open.
   reused for another body, and releases a key after a 5xx.
 - [[architecture/WEB]] gains an API-contracts table and the joints through which every application
   module enters `Std.App`.
+
 ## 2026-09-24 — Schedules, statistics, environment files, and terminal styling (#321)
 
 - [[Std Cron]] parses five-field schedules and macros and answers whether a minute fires and the
