@@ -171,3 +171,9 @@ frame admission clears sources only after the callee has accepted its frame.
 Resolved Grill Log: **Q:** Is a copied argument already transferred? **A:**
 No; the descriptor expresses the move, and frame entry is its commit point.
 This keeps caller cleanup correct when entry refuses or cannot allocate.
+
+## Taken receivers (#1082)
+
+A `FrameStore` whose value is an array update (`push`, `pop`, `insert`, `remove`, `concat`, `replace`) on a receiver moved out of its binding (a `$taken` slot of the stored type) is followed by `drop(slot); slot = NULL;`. The update helpers borrow their receiver and, on a single owner, return the same box retained, so a taken slot left holding it makes the next update at another site see two owners and copy the whole array.
+
+Resolved Grill Log: release in the emitter, at the one place every array update is stored, rather than in each lowering that takes a receiver; the slot is dead after the call because a take is its only definition and the update its only use. Copying helpers are unaffected: releasing the old box there only frees it sooner. Evidence: `frame body emission releases a moved-out array receiver after each update` and the native array program `several update sites in one body keep earlier copies intact`. [[Native Frame Body Tests]] refs #1082

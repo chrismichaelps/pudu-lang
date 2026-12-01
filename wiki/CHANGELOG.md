@@ -27,6 +27,10 @@ tags: [changelog]
   interpreter and native C11 backend.
   [[Std Sort]] · [[Std Fmt]] · [[Std Out]] · [[UsesStdSortAndPrint Fixture]] refs #1061
 
+## 2026-12-01 — Native array updates release taken receivers (#1082)
+
+- Array updates whose receiver was moved out of its binding now release that slot right after the helper returns. Before, a body with more than one update site kept every later update's array held twice, so each update copied the whole array and update loops such as `sortBy` grew with the square of the input; 512,000 integers now sort natively in 0.65 s. [[Native Frame Body Tests]] · [[Backend Frame Bodies]] refs #1082
+
 ## 2026-11-30 — Location permission header split and decided-kind reporting
 
 - Split the Location and Location Always permission kinds out of `cbits/pudu_ios_permission.h` into `cbits/pudu_ios_permission_location.h`, included after the shared kind and state codes and before the table of kinds. The location manager, its delegate and the settle and request loops now live there.
