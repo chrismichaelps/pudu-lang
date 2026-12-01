@@ -18,6 +18,7 @@ Exports:
 - Expression builders: `undefinedExpr`, `template`, `tagged`, `regex`, `spread`, `objLit`, `obj`, `optProp`, `index`, `optIndex`, `optCall`, `newOf`, `litFloat`, `litBigInt`, `unary`, `notExpr`, `update`, `assignOp`, `sequence`, `arrowOf`, `asyncArrow`, `fnExpr`, `classExpr`, `awaitExpr`, `yieldExpr`, `bind`, `ident`, `litStr`, `litInt`, `litBool`, `nullExpr`, `arrayExpr`, `prop`, `call`, `method`, `binOp`, `notExpr`, `ternary`, `query`, `queryAll`, `closest`, `getAttr`, `hasAttr`, `getValue`, `createEl`, `structuredCloneExpr`, `abortTimeout`, `urlSearchParams`, `newCustomEvent`.
 - Statement builders: `declare`, `block`, `forLoop`, `forOfLoop`, `forEach`, `switchOn`, `breakStmt`, `continueStmt`, `labeled`, `tryStmt`, `throwStmt`, `fnDecl`, `asyncFnDecl`, `function`, `classDecl`, `importFrom`, `exportDecl`, `exportDefault`, `listenWith`, `constDecl`, `letDecl`, `assign`, `exprStmt`, `ifStmt`, `ifElse`, `returnStmt`, `forEachAll`, `on`, `onDelegated`, `setAttr`, `removeAttr`, `toggleBoolAttr`, `setText`, `setValue`, `replaceChildren`, `appendChild`, `dispatchCustomEvent`, `copyToClipboard`, `preventDefault`.
 - Program & emission builders: `program`, `iife`, `moduleProgram`, `whileLoop`, `doWhile`, `ifElse`, `wire`, `onClick`, `onInput`, `onChange`, `toggleFlag`, `setFlag`, `putText`, `syncInputText`, `clearEl`, `emitEvent`, `program`, `iife`, `mergePrograms`, `render`, `renderExprStr`, `renderStmtStr`, `rawExpr`, `rawStmt`, `scriptElement`, `externalModule`.
+- Flat dotted-path builders: `path(dotted)` reads a dotted member path left to right (`"event.target.value"`); `callAt(dotted, args)` calls the method at the end of a path, and a one-part path calls that function; `run(dotted, args)` is the same call as a statement; `setAt(dotted, value)` assigns to a path. Short literals: `str`, `num`, `bool`. Control and functions: `when(cond, body)` for `if`, `func(params, body)` for an anonymous `function`, `varDecl(name, value)` for `var`. One-level operators: `eq`, `ne`, `lt`, `gt`, `and`, `or`.
 
 ## Algorithm and invariants
 
@@ -64,6 +65,8 @@ Depends on `Std.Html`, `Std.Set`, and the `Tree`, `Emit`, `Text` and `Page` laye
 
 - **Q:** Why use `replaceChildren()` instead of `innerHTML = ''` in the typed DOM helpers?
   **A:** `replaceChildren()` atomically updates children in a single `MutationObserver` record, avoids invoking the HTML parser, and works cleanly under Trusted Types CSP policies. _Rejected:_ `innerHTML` string mutation.
+- **Q:** Why dotted paths and one-level functions instead of a method chain or nested calls?
+  **A:** Member paths read as the developer writes them in JavaScript, so `"event.target.value"` is one argument rather than a chain of property calls. Every argument stays one level deep, and larger behavior is built from small named functions that return flat step lists. The port fixture shows the style. _Rejected:_ a method chain, which nests every step inside the previous one, in favour of plain functions.
 
 ## Referenced by
 

@@ -20,6 +20,7 @@ The fixture imports `Std.Web.Script` as `Js` and `Std.Web.Script.Tree` as `T`. I
 2. `mode` reads the parent document's `data-theme`, falls back to `prefers-color-scheme`, and sets `data-mode` on the frame's root.
 3. `check` panics with a `FAIL:` message on a mismatch, so a changed fragment stops the run rather than passing silently.
 4. Port equivalence: the rendered output was run side by side with the original script against the same recording DOM stub. Both produced identical effects in all 12 scenarios, and the emitted JavaScript parses.
+5. Flat style: the port is written with one named function per branch (confirmation, suggestion, prompt, postBubble, saveButton, onSubmit, onFilter, onColumns, mode). Each function returns a flat step list built from the dotted-path builders, so no branch nests inside another. The port still produced identical effects to the original in all 12 scenarios.
 
 ## Resolved Grill Log
 
