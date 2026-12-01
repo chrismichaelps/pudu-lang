@@ -17,10 +17,11 @@ import Pudu.Backend.Emit.Frame.Value (cellMember, frameValue, slotText)
 import Pudu.Backend.Emit.State
   ( EmitState (..), callDepthSite, cString, cStringBytes, line, operatorFailureSite, profileLabel, textFailureSite, textOfInt )
 import Pudu.Backend.Emit.Support (integerHelper, isBigInteger, zeroValue)
-import Pudu.Core (CoreType (..))
+import Pudu.Core (CoreArrayMethodName (..), CoreType (..))
 import Pudu.Core.Frame
   ( FrameBlock (..), FrameFault (..), FrameFunction (..), FrameInstruction (..)
-  , FrameLabel (..), FrameModule (..), FrameSlot (..), FrameSlotId (..), FrameTerminator (..), takenSlotName )
+  , FrameLabel (..), FrameModule (..), FrameSlot (..), FrameSlotId (..), FrameTerminator (..)
+  , FrameValue (..), FrameValueShape (..), takenSlotName )
 
 -- | How a body continues: suspending to the dispatcher, or running to its
 -- return as a direct function.
@@ -152,6 +153,21 @@ transferOperands ending = case ending of
       , ownedType (frameSlotType slot)
       ]
 
+{-| The receiver of an array update when it was moved out of its binding
+    for this call alone. -}
+takenReceiver :: FrameValue -> Maybe FrameSlot
+takenReceiver value = case frameValueShape value of
+  FrameArrayMethod name receiver _
+    | name `elem` updatingMethods
+    , frameSlotName receiver == takenSlotName
+    , ownedType (frameSlotType receiver)
+    , frameSlotType receiver == frameValueType value -> Just receiver
+  _ -> Nothing
+
+{-| Array methods whose result is the receiver with one change. -}
+updatingMethods :: [CoreArrayMethodName]
+updatingMethods = [ArrayPushValue, ArrayPopLast, ArrayInsertAt, ArrayRemoveAt, ArrayConcatWith, ArrayReplaceAt]
+
 transferName :: Int -> FrameLabel -> Text
 transferName identity (FrameLabel label) = "pudu_transfers_" <> textOfInt identity <> "_" <> textOfInt label
 
@@ -171,12 +187,17 @@ instruction (state, needs) operation = case operation of
       then pure (line after ("      pudu_text_slot_store(&" <> destination <> ", " <> expression <> ");"),
         Set.insert "text_slot_store" required)
       else do
+        emptied <- traverse slotText (takenReceiver value)
         let stored
               | ownedType kind =
                   "      { " <> cType kind <> " pudu_next = " <> expression <> "; " <> released kind destination
                     <> " " <> destination <> " = pudu_next; }"
               | otherwise = "      " <> destination <> " = " <> expression <> ";"
-        pure (line after stored, required)
+            -- The update helpers borrow their receiver; a moved-out receiver
+            -- is dead after the call, so its reference goes before the next
+            -- update tests the box for a single owner.
+            emptiedLine place = "      " <> released kind place <> " " <> place <> " = NULL;"
+        pure (foldl line after (stored : maybe [] (pure . emptiedLine) emptied), required)
   FrameMove target source -> do
     destination <- slotText target
     origin <- slotText source

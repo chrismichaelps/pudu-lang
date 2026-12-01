@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-01 — Native array updates release taken receivers (#1082)
+
+- Array updates whose receiver was moved out of its binding now release that slot right after the helper returns. Before, a body with more than one update site kept every later update's array held twice, so each update copied the whole array and update loops such as `sortBy` grew with the square of the input; 512,000 integers now sort natively in 0.65 s. [[Native Frame Body Tests]] · [[Backend Frame Bodies]] refs #1082
+
 ## 2026-11-29 — Typed Std.Web.Style and Std.Web.Script modules (#1075)
 
 - Added `Std.Web.Style` and `Std.Web.Style.Extended` (`packages/pudu/v0.1/lib/Std/Web/Style.pudu`, `Style/Extended.pudu`) providing a complete, strongly typed, LSP-autocompletable stylesheet DSL covering cascade layers (`@layer`), logical properties, flexbox/grid/subgrid, container queries (`@container`), `@scope`, `@starting-style`, `@font-face`, CSS nesting, anchor positioning, scroll-driven animations, `color-scheme`, `light-dark()`, `oklch()`, `color-mix(in oklab)`, `line-clamp`, `content-visibility: auto`, shadow-boundary selectors, and breakout-safe `<style>` emission.

@@ -45,3 +45,10 @@ compare the full streams and status to catch misplaced
 method-value blame and accidental evaluation loss.
 
 Resolved Grill Log. sortBy with an annotated tuple comparison asks the comparison at every merge step.
+
+## Several update sites in one body (#1082)
+
+Program "several update sites in one body keep earlier copies intact": a body
+with more than one array update site keeps each earlier copy intact after the
+later updates, because every taken receiver is released right after its update.
+[[Backend Frame Bodies]] refs #1082
