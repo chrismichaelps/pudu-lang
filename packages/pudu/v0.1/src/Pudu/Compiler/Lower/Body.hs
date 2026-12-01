@@ -181,7 +181,7 @@ lowerBindingValue state written = case lowerExpression state written of
 
 lowerStatement :: LowerState -> Located Statement -> (LowerState, Maybe CoreStatement)
 lowerStatement state (Located statementSpan statement) = case statement of
-  DeclarationStatement (Located declarationSpan (BindingDeclaration _ binding (Located nameSpan name) annotation value))
+  DeclarationStatement (Located declarationSpan (BindingDeclaration _ binding (Located nameSpan name) annotation value _))
     -> adopted nameSpan name $ let panicked = annotatedPanic state annotation value in case maybe (lowerBindingValue state value) id panicked of
         (after, Just (coreValue, coreType))
           | expressionIsPrintValued coreValue -> halt declarationSpan "binding a Result[(), Str] value" after

@@ -17,17 +17,25 @@ aliases: [Lifecycle Constants]
 
 ## Purpose
 
-Own the lifecycle attribute vocabulary for the [[architecture/API-LIFECYCLE]] feature. The module names the one module that declares lifecycle attributes (`Std.Lifecycle`), the five reserved attribute names, the owner test, and the two diagnostic codes that guard admission and redeclaration. Checker and formation read these values; none of them is spelled inline elsewhere.
+Own the lifecycle attribute vocabulary for the [[architecture/API-LIFECYCLE]] feature. The module names the one module that declares lifecycle attributes (`Std.Lifecycle`), the five reserved attribute names, the owner test, and the argument kinds of each attribute, the diagnostic codes that guard admission and redeclaration, the codes E3107 to E3111 that collection raises, and the use warnings W3005 and W3006 that [[Lifecycle Use]] raises.and the codes E3107 to E3111 that collection raises. Checker and formation read these values; none of them is spelled inline elsewhere.
 
 ## Interface
 
 | Export | Kind | Meaning |
 |---|---|---|
 | `lifecycleModule` | `ModuleName` | `Std.Lifecycle`, the only owner of lifecycle meaning |
-| `lifecycleAttributes` | `Set Text` | `since`, `unstable`, `stabilized`, `deprecated`, `use_instead` |
+| `lifecycleSchemas` | `Map Text [AttributeParameter]` | argument kinds of the five attributes: `since`, `unstable`, `stabilized` take one `Str`; `deprecated` takes two; `use_instead` takes one. Every module starts with these declared, so no program imports `Std.Lifecycle` to write them |
+| `lifecycleAttributes` | `Set Text` | key set of `lifecycleSchemas`: `since`, `unstable`, `stabilized`, `deprecated`, `use_instead` |
 | `isLifecycleOwner` | `Maybe ModuleName -> Bool` | True when an attribute's declaring module is `Std.Lifecycle` |
 | `attributeNotAdmitted` | `Text` | `E1064`, an attribute on a declaration kind that does not admit it |
 | `attributeRedeclared` | `Text` | `E3106`, a conflicting redeclaration or a lifecycle name declared outside `Std.Lifecycle` |
+| `lifecycleVersion` | `Text` | `E3107`, a version argument that is not `MAJOR.MINOR.PATCH` |
+| `lifecycleOrder` | `Text` | `E3108`, versions out of order on one declaration or under its parent |
+| `lifecycleConflict` | `Text` | `E3109`, contradicting or repeated lifecycle attributes |
+| `lifecycleOnPrivate` | `Text` | `E3110`, lifecycle on a declaration outside the exported API, or more than `@since` on an implementation |
+| `lifecycleReplacement` | `Text` | `E3111`, a `@use_instead` path that names no current exported declaration |
+| `deprecatedUse` | `Text` | `W3005`, a use of a deprecated declaration from another package |
+| `unstableUse` | `Text` | `W3006`, a use of an unstable declaration whose feature the package does not accept |
 
 ## Invariants
 
@@ -62,4 +70,5 @@ Shallow: five values and one equality test. Lookups against the set are the only
 
 ## Referenced by
 
-[[architecture/API-LIFECYCLE]] · [[Type Check Attribute]] · [[Type Formation]] · [[Type Env]] · [[grammar/pudu]]
+[[architecture/API-LIFECYCLE]] · [[Type Check Attribute]] · [[Type Formation]] · [[Type Env]] · [[grammar/pudu]] · [[Lifecycle Value]] · [[Lifecycle Collect]]
+ · [[Lifecycle Use]]

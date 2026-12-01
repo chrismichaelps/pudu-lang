@@ -275,16 +275,22 @@ compilerFinding value = LintFinding
   }
 
 compilerRule :: Text -> Text
-compilerRule code = case code of
-  "W2001" -> "shadowed-binding"
-  "W2002" -> "shadowed-label"
-  "W3001" -> "unused-unsafe-capability"
-  "W3002" -> "discarded-persistent-result"
-  "W3003" -> "manual-failure-propagation"
-  "W3004" -> "discarded-value"
-  "W5001" -> "unreachable-case"
-  "W7027" -> "resource-cleanup-failure"
-  _ -> "compiler-" <> Text.toLower code
+compilerRule code = Map.findWithDefault ("compiler-" <> Text.toLower code) code compilerRules
+
+{-| The rule name each compiler warning is reported under. -}
+compilerRules :: Map.Map Text Text
+compilerRules = Map.fromList
+  [ ("W2001", "shadowed-binding")
+  , ("W2002", "shadowed-label")
+  , ("W3001", "unused-unsafe-capability")
+  , ("W3002", "discarded-persistent-result")
+  , ("W3003", "manual-failure-propagation")
+  , ("W3004", "discarded-value")
+  , ("W3005", "deprecated-use")
+  , ("W3006", "unstable-use")
+  , ("W5001", "unreachable-case")
+  , ("W7027", "resource-cleanup-failure")
+  ]
 
 normalizeReports :: [Reported] -> [Reported]
 normalizeReports = choose Set.empty . sortOn reportKey

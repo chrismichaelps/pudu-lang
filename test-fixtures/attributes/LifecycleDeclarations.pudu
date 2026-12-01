@@ -26,7 +26,6 @@ impl Shape for Square {
 export fn squareArea(side: Int) -> Int { side * side }
 
 @since("0.1.4")
-@unstable("measuring")
 export fn measure(square: Square) -> Int { square.area() }
 
 export fn main() -> Int { measure(Square{side: 2}) - squareArea(2) }

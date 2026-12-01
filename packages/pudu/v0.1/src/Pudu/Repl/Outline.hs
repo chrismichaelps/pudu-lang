@@ -59,7 +59,7 @@ outlineStatement (Located _ statement) = case statement of
 
 outlineDeclaration :: Located Declaration -> Text
 outlineDeclaration (Located _ declaration) = case declaration of
-  BindingDeclaration _ _ name _ value ->
+  BindingDeclaration _ _ name _ value _ ->
     "bind " <> locatedValue name <> " = " <> outlineExpression value
   FunctionDeclaration value -> "fn " <> locatedValue (functionName value)
   TypeDeclaration value -> "type " <> locatedValue (typeName value)

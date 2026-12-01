@@ -49,6 +49,8 @@ over it; after persistence the command recompiles and reports the remaining find
 error, configuration error, or unsuppressed finding makes the command unsuccessful. A completely
 fixed run succeeds.
 
+Compiler warnings are named by `compilerRules`, a const table from warning code to rule name. `W3005` is `deprecated-use` and `W3006` is `unstable-use`; both come from [[Lifecycle Use]]. A code missing from the table falls back to `compiler-` followed by its lowercase spelling.
+
 ## Grill Log
 
 - **Q:** Lint transitive dependencies every time one root is named? **A:** No. _Rationale:_ project

@@ -37,7 +37,7 @@ import Pudu.Semantic
 import Pudu.Doc (DocIndex, buildIndex)
 import Pudu.Type (DeclaredShapes, ModuleTypes (..), TypeInfo, checkTypesDetailed)
 import Pudu.Type.Value (NominalId, Scheme, Type)
-import Pudu.Type.Interface.Graph (InterfaceGraph, emptyInterfaceGraph, importsFor)
+import Pudu.Type.Interface.Graph (ImportTypes (..), InterfaceGraph, emptyInterfaceGraph, importsFor)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import Pudu.Source (Source, Span)
@@ -92,11 +92,13 @@ data CompileContext = CompileContext
   {-| The program's interfaces, prepared once for every module to check against. -}
   , contextTypes :: !InterfaceGraph
   , contextStrictImports :: !Bool
+  {-| The unstable features the package's manifest accepts. -}
+  , contextFeatures :: !(Set.Set Text)
   }
   deriving stock (Eq, Show)
 
 emptyCompileContext :: CompileContext
-emptyCompileContext = CompileContext emptyExportIndex emptyInterfaceGraph False
+emptyCompileContext = CompileContext emptyExportIndex emptyInterfaceGraph False Set.empty
 
 {-| Preserve tooling syntax while the graph's earliest failed phase gates execution. -}
 rejectFrontend :: FrontendResult -> [Diagnostic] -> CompileResult
@@ -233,7 +235,7 @@ foldConstants foldedDependencies integerKinds dependencies parsed
     has no type, and reporting one would explain the same defect twice. -}
 typedResult :: CompileContext -> Resolution -> Module -> (Maybe ModuleTypes, [Diagnostic])
 typedResult context resolution parsed =
-  let imported = importsFor (contextTypes context) parsed
+  let imported = (importsFor (contextTypes context) parsed){importedFeatures = contextFeatures context}
       (checked, diagnostics) = checkTypesDetailed imported (writableReferences resolution) parsed
    in (Just checked, diagnostics)
 

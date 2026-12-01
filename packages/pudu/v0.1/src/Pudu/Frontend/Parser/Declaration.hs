@@ -147,8 +147,7 @@ parseTopDeclaration _ = do
 {-| Attributes are written before `export` and are kept on the declaration they
     annotate. Which attribute a declaration kind admits is a checking question,
     answered once every attribute's declaring module is known; the grammar only
-    refuses kinds that carry none: constants, derives and attribute
-    declarations. -}
+    refuses kinds that carry none: derives and attribute declarations. -}
 admitAttributes :: Bool -> [Located Attribute] -> Located Declaration -> Parser (Located Declaration)
 admitAttributes misplaced attributes located@(Located at declaration) =
   case attributes of
@@ -162,7 +161,7 @@ admitAttributes misplaced attributes located@(Located at declaration) =
           Just annotated -> pure (Located at annotated)
           Nothing -> do
             emitParseError "E1064" (locatedSpan first) "this declaration takes no attributes"
-              (Just "attributes annotate types, functions, traits, implementations, macros, foreign libraries and modules")
+              (Just "attributes annotate types, constants, functions, traits, implementations, macros, foreign libraries and modules")
             pure located
 
 {-| The declaration with its attributes in place, for each kind that keeps them. -}
@@ -174,6 +173,8 @@ attached attributes declaration = case declaration of
   ImplDeclaration value -> Just (ImplDeclaration value{implAttributes = attributes})
   MacroDeclaration value -> Just (MacroDeclaration value{macroAttributes = attributes})
   ForeignDeclaration value -> Just (ForeignDeclaration value{foreignAttributes = attributes})
+  BindingDeclaration visibility kind name written value _ ->
+    Just (BindingDeclaration visibility kind name written value attributes)
   _ -> Nothing
 
 {-| [[Parser Binding]] owns the single rejection diagnostic for a module `let`

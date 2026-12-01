@@ -116,6 +116,7 @@ data Declaration
       !(Located Text)
       !(Maybe (Located TypeSyntax))
       !(Located Expression)
+      ![Located Attribute]
   | FunctionDeclaration !Function
   | TypeDeclaration !TypeDeclarationValue
   | TraitDeclaration !Trait

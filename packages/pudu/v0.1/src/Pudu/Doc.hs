@@ -159,7 +159,7 @@ buildIndexFrom tokens settled moduleValue =
     )
 
   entry lowerBound (Located declarationSpan declaration) = case declaration of
-    BindingDeclaration _ _ name _ _ ->
+    BindingDeclaration _ _ name _ _ _ ->
       [make lowerBound (locatedValue name) DocConstant declarationSpan (locatedValue name)]
     FunctionDeclaration value ->
       [ make

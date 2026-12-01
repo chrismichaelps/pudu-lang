@@ -151,6 +151,10 @@ DEPTH 0.32 (SHALLOW by current scope). This is intentional temporary orchestrati
 `CompileResult` carries `compileShapes`, the checked module's import-aware
 record and sum shapes, or nothing when checking did not run.
 
+## Accepted features (#1084)
+
+`contextFeatures` holds the unstable features the program's package accepts. [[Compiler Program]] reads them once per program and passes them in; `compileFrontendWith` copies them into each module's `ImportTypes`. A context built with `emptyCompileContext` accepts none.
+
 ## Referenced by
 
 `rejectFrontend` retains parsed syntax/tokens and phase diagnostics while

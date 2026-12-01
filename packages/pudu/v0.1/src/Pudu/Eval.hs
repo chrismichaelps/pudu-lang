@@ -156,7 +156,7 @@ evaluateBlockInFrame (Located _ block) = do
 
 evaluateStatement :: Located Statement -> Evaluator ()
 evaluateStatement (Located _ statement) = case statement of
-  DeclarationStatement (Located _ (BindingDeclaration _ _ name _ value)) -> do
+  DeclarationStatement (Located _ (BindingDeclaration _ _ name _ value _)) -> do
     evaluated <- evaluate value
     bind (locatedValue name) evaluated
     adopt name

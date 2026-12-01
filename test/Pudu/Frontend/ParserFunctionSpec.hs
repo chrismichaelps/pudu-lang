@@ -200,7 +200,7 @@ bodyShape (Located _ body) = case body of
 
 statementShape :: Located Statement -> Text
 statementShape (Located _ statement) = case statement of
-  DeclarationStatement (Located _ (BindingDeclaration _ _ name _ value)) ->
+  DeclarationStatement (Located _ (BindingDeclaration _ _ name _ value _)) ->
     "let " <> locatedValue name <> "=" <> expressionShape value
   DeclarationStatement _ -> "declaration"
   ExpressionStatement expression -> expressionShape expression

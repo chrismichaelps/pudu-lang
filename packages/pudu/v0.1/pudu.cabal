@@ -193,7 +193,11 @@ library
     Pudu.Cli.Lint
     Pudu.Lint
     Pudu.Lint.Config
+    Pudu.Lifecycle.Collect
     Pudu.Lifecycle.Constants
+    Pudu.Lifecycle.Features
+    Pudu.Lifecycle.Use
+    Pudu.Lifecycle.Value
     Pudu.Version
     Pudu.Version.Digest
     Pudu.Bundle
@@ -531,6 +535,7 @@ library
     Pudu.Frontend.Syntax.Print
     Pudu.Frontend.Syntax.Provenance
     Pudu.Frontend.Syntax.Tree
+    Pudu.Frontend.Syntax.Walk
     Pudu.Frontend.Token
     Pudu.DecimalLiteral
     Pudu.FloatLiteral

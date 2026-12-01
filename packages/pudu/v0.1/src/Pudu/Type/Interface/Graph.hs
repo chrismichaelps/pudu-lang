@@ -245,6 +245,7 @@ importsFor graph consumer =
     , importedModules = Set.fromList [interfaceModule found | (_, found) <- reached]
     , importedGraph = graph
     , importedConsumer = Just owner
+    , importedFeatures = Set.empty
     }
  where
   owner = locatedValue (moduleName consumer)
@@ -272,12 +273,15 @@ data ImportTypes = ImportTypes
   , importedModules :: !(Set ModuleName)
   , importedGraph :: !InterfaceGraph
   , importedConsumer :: !(Maybe ModuleName)
+  {-| The unstable features the consumer's package accepts in its manifest;
+      a use behind any other feature is warned. -}
+  , importedFeatures :: !(Set Text)
   }
   deriving stock (Eq, Show)
 
 emptyImportTypes :: ImportTypes
 emptyImportTypes =
-  ImportTypes [] Map.empty Map.empty Set.empty Set.empty Set.empty emptyInterfaceGraph Nothing
+  ImportTypes [] Map.empty Map.empty Set.empty Set.empty Set.empty emptyInterfaceGraph Nothing Set.empty
 
 data ImportPiece = ImportPiece
   { pieceNames :: !(Map Text NominalId)

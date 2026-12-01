@@ -137,6 +137,7 @@ import Pudu.Diagnostic
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName)
+import Pudu.Lifecycle.Constants (lifecycleModule, lifecycleSchemas)
 import Pudu.Frontend.Syntax.Tree (AttributeParameter, Capability (..))
 import Pudu.Source (Span)
 import Pudu.IntegerLiteral (fitsIntegerType)
@@ -215,8 +216,8 @@ emptyDeclared =
     , declaredTraitNames = Set.empty
     , declaredQualifiers = Set.empty
     , declaredStaticFunctions = Set.empty
-    , declaredAttributes = Map.empty
-    , declaredAttributeOwners = Map.empty
+    , declaredAttributes = lifecycleSchemas
+    , declaredAttributeOwners = Map.map (const lifecycleModule) lifecycleSchemas
     }
 
 {-| Constructor identity follows aliases; ordinary bindings clear it on shadowing. -}

@@ -224,7 +224,7 @@ declarationContext :: Int -> [TypeParameter] -> Located Declaration -> Maybe Com
 declarationContext offset parameters located@(Located _ declaration)
   | not (within offset located) = Nothing
   | otherwise = case declaration of
-      BindingDeclaration _ _ _ annotation value ->
+      BindingDeclaration _ _ _ annotation value _ ->
         firstOf [annotation >>= typeContext offset parameters, expressionContext offset parameters value]
       FunctionDeclaration function -> functionContext offset parameters function
       TypeDeclaration value -> typeDeclarationContext offset parameters value

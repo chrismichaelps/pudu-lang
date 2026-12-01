@@ -45,7 +45,7 @@ declaredValues :: [Located Declaration] -> Set Text
 declaredValues declarations = Set.fromList $ concat
   [ case value of
       FunctionDeclaration function -> [locatedValue (functionName function)]
-      BindingDeclaration _ _ name _ _ -> [locatedValue name]
+      BindingDeclaration _ _ name _ _ _ -> [locatedValue name]
       _ -> []
   | Located _ value <- declarations
   ]
@@ -55,7 +55,7 @@ declaration (Located _ value) = case value of
   FunctionDeclaration function -> checkBody function
   ImplDeclaration implementation -> mapM_ (checkBody . locatedValue) (implFunctions implementation)
   TraitDeclaration trait -> mapM_ (checkBody . locatedValue) (traitMembers trait)
-  BindingDeclaration _ _ _ _ initializer -> do
+  BindingDeclaration _ _ _ _ initializer _ -> do
     owning <- needs (locatedSpan initializer)
     when owning $ refuse "E4004" (locatedSpan initializer)
       "a module value cannot hold a value that needs drop"
@@ -88,7 +88,7 @@ block mode (Located _ value) = withScope $ do
 
 statement :: Located Statement -> Walk ()
 statement (Located _ value) = case value of
-  DeclarationStatement (Located _ (BindingDeclaration _ _ name _ initializer)) -> do
+  DeclarationStatement (Located _ (BindingDeclaration _ _ name _ initializer _)) -> do
     expression Consume initializer
     bindBinder name
   DeclarationStatement (Located _ (FunctionDeclaration function)) -> withClosure (checkBody function)

@@ -1,0 +1,12 @@
+module Main
+
+import Shapes
+import Shapes {area}
+
+/// A deprecated use inside a deprecated declaration is not warned.
+@deprecated("0.1.4", "kept for old callers")
+export fn legacy() -> Int { Shapes.square() }
+
+export fn sized(shape: Shapes.Circle) -> Int { shape.radius }
+
+export fn main() -> Int { Shapes.square() + Shapes.circle(1) + area(2) + Shapes.SIDE }

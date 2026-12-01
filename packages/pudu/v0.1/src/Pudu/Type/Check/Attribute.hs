@@ -5,7 +5,7 @@
     declaration the program loads, with arguments of the declared kinds; and a
     derive may only read names that are declared, so a misspelled read is
     caught where it is written too. Types, fields and variants take any
-    declared attribute. Functions, traits, implementations and their members,
+    declared attribute. Constants, functions, traits, implementations and their members,
     macros, foreign libraries and module headers take the lifecycle
     attributes `Std.Lifecycle` declares, since nothing reads any other there. -}
 module Pudu.Type.Check.Attribute
@@ -68,6 +68,7 @@ checkAttributes declared header declarations = do
       mapM_ (functionAttributesOf . locatedValue) (implFunctions impl)
     MacroDeclaration macro -> mapM_ (lifecycleOnly declared) (macroAttributes macro)
     ForeignDeclaration library -> mapM_ (lifecycleOnly declared) (foreignAttributes library)
+    BindingDeclaration _ _ _ _ _ attributes -> mapM_ (lifecycleOnly declared) attributes
     _ -> pure ()
   functionAttributesOf function = mapM_ (lifecycleOnly declared) (functionAttributes function)
   field (Located _ value) = mapM_ (written declared) (fieldAttributes value)
@@ -122,7 +123,7 @@ lifecycleOnly declared located@(Located at attribute) = do
   when (Map.member name (declaredAttributes declared)
         && not (isLifecycleOwner (Map.lookup name (declaredAttributeOwners declared)))) $
     report attributeNotAdmitted at ("@" <> name <> " annotates types, fields and variants only")
-      (Just "functions, traits, implementations, macros, foreign libraries and modules take the lifecycle attributes since, unstable, stabilized, deprecated and use_instead")
+      (Just "constants, functions, traits, implementations, macros, foreign libraries and modules take the lifecycle attributes since, unstable, stabilized, deprecated and use_instead")
 
 unknown :: DeclaredTypes -> Span -> Text -> Checker ()
 unknown declared at name =

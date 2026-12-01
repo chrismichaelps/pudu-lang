@@ -5,10 +5,17 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-01 — Deprecated and unstable uses warn (W3005, W3006); packages accept unstable features in [unstable] features (#1084)
+
+- Imported items, qualified values and qualified types that name a deprecated declaration raise W3005; ones unstable behind a feature the package does not accept raise W3006. At most one warning per use. [[Lifecycle Use]]
+- `[unstable] features = [...]` in `pudu.toml` names the features a package accepts; read once per program. [[Lifecycle Features]]
+- `Frontend.Syntax.Walk` is the shared expression walk for lint and lifecycle uses. [[Syntax Walk]]
+
 ## 2026-12-01 — Named accessibility actions
 
 - Attributes on every declaration kind and module headers; E1064 decided in the checker by the attribute's declaring module (#1084).
 - `View.Acting(tag, names, view)` gives a control named actions VoiceOver and TalkBack offer; running one reports `View.Acted(tag, index)` (instruction 148, event 75) on iOS and Android.
+- Lifecycle collection: inheritance from module header to members, E3107–E3111; lifecycle attributes declared in every module (#1084).
 
 ## 2026-12-01 — One incoming-link event, universal links and App Links (#978)
 

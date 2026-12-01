@@ -148,11 +148,11 @@ statement :: Int -> Context -> Located Statement -> Residual (Located Statement,
 statement depth context (Located at value) = do
   withinDepth depth at
   (next, after) <- case value of
-    DeclarationStatement (Located declarationAt (BindingDeclaration visibility kind name written initial)) -> do
+    DeclarationStatement (Located declarationAt (BindingDeclaration visibility kind name written initial declared)) -> do
       initialized <- expression (depth + 1) context initial
       annotated <- mapM (syntax depth context) written
       renamed <- retag name
-      declaration <- generated declarationAt (BindingDeclaration visibility kind renamed annotated initialized)
+      declaration <- generated declarationAt (BindingDeclaration visibility kind renamed annotated initialized declared)
       pure (DeclarationStatement declaration, shadow [locatedValue name] context)
     DeclarationStatement (Located declarationAt (FunctionDeclaration held)) -> do
       held' <- function (depth + 1) context held

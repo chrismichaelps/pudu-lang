@@ -24,6 +24,7 @@ testDeclaredAttributes = do
   typeOnFunction <- codes "test-fixtures/attributes/TypeAttributeOnFunction.pudu"
   redeclared <- codes "test-fixtures/attributes/RedeclaredLifecycle.pudu"
   onConstant <- codes "test-fixtures/attributes/AttributeOnConstant.pudu"
+  typeOnConstant <- codes "test-fixtures/attributes/TypeAttributeOnConstant.pudu"
   afterExport <- codes "test-fixtures/attributes/AttributeAfterExport.pudu"
   pure $ conjoin
     [ counterexample "declared attributes with arguments of their kinds are accepted" (accepted === [])
@@ -35,6 +36,7 @@ testDeclaredAttributes = do
     , counterexample "lifecycle attributes annotate modules, functions, traits, members and implementations" (lifecycle === [])
     , counterexample "a type's attribute on a function is refused" (typeOnFunction === ["E1064"])
     , counterexample "a lifecycle name declared outside Std.Lifecycle is refused" (redeclared === ["E3106"])
-    , counterexample "a constant takes no attributes yet" (onConstant === ["E1064"])
+    , counterexample "a constant takes lifecycle attributes" (onConstant === [])
+    , counterexample "a type's attribute on a constant is refused" (typeOnConstant === ["E1064"])
     , counterexample "attributes written after export are refused" (afterExport === ["E1064"])
     ]

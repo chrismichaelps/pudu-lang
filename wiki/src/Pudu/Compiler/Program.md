@@ -193,6 +193,10 @@ stayed unchanged; no timestamps, direct-callee guess or global state.
 - A project manifest later supplies the source root and additional package roots without changing graph or interface semantics.
 - Incremental builds may cache frontend/interface fingerprints behind the same deterministic result.
 
+## Accepted features (#1084)
+
+The accepted unstable features are read once per program, after the root is parsed, by `acceptedFeaturesFor` from [[Lifecycle Features]]. The root's source path selects the manifest above it. The set is then carried in the compile context, so no module of the program reads the manifest again and every module is judged against one set.
+
 ## Referenced by
 
 [[src/Pudu/Compiler/_MOC]] · [[Compiler Pipeline]] · [[Pudu CLI]] · [[Repl Session]] · [[Type Interface]] · [[Semantic Interface]] · [[Type Interface Graph]] · [[Compiler Cache]]

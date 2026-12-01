@@ -29,6 +29,13 @@ This page designs the lifecycle metadata: declared attributes in source, the tar
 9. Lifecycle is collected once, in formation, beside `declaredAttributes` (`src/Pudu/Type/Env.hs:187`), and stored sparsely in module interfaces. Use sites are designed to pay one `Map` lookup, and only against modules whose active table is non-empty for the target, which is expected to be the common case of none.
 10. Backfill comes from the four real tags v0.1.0 to v0.1.3, using each tag's own `pudu api --json`. Everything added since is `@since("0.1.4")`. `Std.Mobile.*` and `Ark.*` start `@unstable` at module level.
 
+## Implementation status
+
+- Phase 1, done: attribute admission on every declaration kind, including constants and module headers. E1064 is decided in the checker by the attribute's declaring module.
+- Phase 2, done: `Std.Lifecycle` schemas always declared in every module, lifecycle collection with inheritance from module header to members, and diagnostics E3107 to E3111.
+- Phase 3, done: W3005 (deprecated use) and W3006 (unstable use) through [[Lifecycle Use]]; `[unstable] features = [...]` read from `pudu.toml` by [[Lifecycle Features]]; a post-pass over imported items, qualified values and qualified types. Method, field and pattern uses are not yet covered.
+- Phases 4 to 9, pending.- Phases 3 to 9, pending.
+
 ## B. What exists today, and what is missing
 
 ### Already present
