@@ -17,10 +17,10 @@ The shared vocabulary of the iOS host: the instruction codes and control kinds o
 Entry points and state:
 - `PUDU_UI_*` instruction codes, `CREATE` (1) through `WAKE` (40), with the network codes `FETCH` (38), `CANCEL` (39) and `WAKE` (40) handled by [[pudu_ios_fetch.h]]. `PUDU_UI_INSTRUCTIONS` is 41, the bound of the instruction table.
 - `PUDU_UI_*` control kinds, `LABEL` (1) through `ACTIVITY` (11). `PUDU_UI_KINDS` is 12, the bound of the kind table. Kind 0 is unused.
-- `pudu_nodes`: the node table, an array indexed by node id. A slot holds the platform view of a live node, or `NSNull` for a removed node that CREATE may reuse.
-- `pudu_kinds`: the kind of each slot, parallel to `pudu_nodes`, boxed as `NSNumber`.
-- `pudu_node_id(reader)`: reads one node id from the stream and returns it only when that node exists.
-- `pudu_node_scrolls(node)`: whether the node is a scroll viewport or a list, the two kinds that fill the area they are placed in.
+- `pudu_arena`: flat contiguous C array of `pudu_node_slot` structs (`__strong UIView *view`, `uint32_t kind`, `uint32_t paint`, `uint32_t flags`, `uint64_t text_hash`, `uint32_t text_len`, `uint32_t style_code`) indexed directly by node id, with zero `NSNumber` boxing or `NSMutableArray` overhead. A removed or empty slot has `view == nil`.
+- `pudu_node_id(reader)`: reads one node id from the stream and returns it only when that node exists (`node < pudu_arena_cap && pudu_arena[node].view != nil`).
+- `pudu_node_view(node)` / `pudu_node_scrolls(node)`: O(1) direct C struct accessors for a live node's view and scroll status.
+- `pudu_nodes_snapshot()` / `pudu_kinds_snapshot()`: on-demand `NSArray` views used only by self-test helpers, never on the render hot path.
 
 ## Behavior
 

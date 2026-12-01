@@ -101,6 +101,8 @@ tags: [moc, module, stdlib]
 - [[Std Db Session]] — becoming a connection, and one message across it at a time.
 - [[Std Db]] — queries, rows, transactions, and pools over a session.
 - [[Std App]] — the program as a value: what starts it, and what stops it.
+- [[Std Mobile App]] — declarative mobile MVU application loop and fluent view builders.
+- [[Std Mobile Platform]] — typed codecs and constants for keyboard, network reachability, WebSockets, biometrics, local notifications, screen wake-lock, blur, deep links, and permissions.
 - [[Std Html]] — a page as a value, with typed eager or deferred conditional construction.
 - [[Std Html Bounded]] — iterative HTML rendering that stops at an exact UTF-8 output budget.
 - [[Std Html Memo]] — rendered fragments kept by key in a shared cache, built and rendered once.
@@ -273,6 +275,10 @@ STARTTLS use [[Std Tls]]. [[Std Compress Gzip]] delegates to [[Eval Compress]] a
 - [[Std Mobile Resource]] — pure table of keyed network requests, retries and the commands for the host.
 - [[Std Mobile Memo]] — keyed constructor of memoized subtrees for the view stream, with a `@static_function` render type.
 - [[Std Mobile Control]] — value controls (slider through color well) as built and changed instruction words, with normalization (#934).
+- [[Std Mobile Secure]] — hardware-backed encrypted Keychain/KeyStore, battery/thermal telemetry, and privacy-preserving media picker (#1077).
+- [[Std Mobile Spring]] — pure damped harmonic spring physics solver for 120 Hz GPU-composited animations (#1051).
+- [[Std Mobile Canvas]] — pure fixed-point 2D vector display-list builder for native GPU Canvas surfaces (#1057).
+- [[Std Mobile Essentials]] — typed helpers for sandboxed dirs, locale, custom fonts, fast prefs, keyboard input modes, and accessibility announcements/queries (#1065).
 
 ## Typed Web Styling & Client Scripting (#1075)
 

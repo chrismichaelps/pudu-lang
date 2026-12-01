@@ -12,6 +12,8 @@ const simulatorTimeout = 300_000;
 // A first boot of a device created here; a second family boots beside the phone and takes several minutes.
 const bootTimeout = 600_000;
 const appBuildTimeout = 300_000;
+// The first build of a run compiles the iOS host with an empty object cache.
+const coldBuildTimeout = 900_000;
 const launchAttempts = 2;
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -114,18 +116,19 @@ async function prebuildExamples(scratch, names) {
   const todo = names.filter((name) => !builtExamples.has(name));
   if (todo.length === 0) return;
   const compilerPath = resolve(compiler);
-  const buildOne = async (example) => {
+  const buildOne = async (example, timeout = appBuildTimeout) => {
     const app = join(scratch, "prebuilt", `${example}.app`);
     mkdirSync(dirname(app), { recursive: true });
     await runAsync(compilerPath, [
       "build", join(repository, "examples", "mobile", `${example}.pudu`),
       "--native", "--target", "ios-simulator-arm64", "--app", "-o", app,
-    ], appBuildTimeout);
+    ], timeout);
     builtExamples.set(example, app);
   };
   // Build the first example alone to warm the cached pudu_ios_host.o object once,
-  // then compile all remaining examples in parallel across available cores.
-  await buildOne(todo[0]);
+  // then compile all remaining examples in parallel across available cores. The
+  // warming build compiles the whole host cold, beside a simulator's cold boot.
+  await buildOne(todo[0], coldBuildTimeout);
   await runPool(todo.slice(1), buildConcurrency, buildOne);
 }
 
@@ -617,8 +620,10 @@ function mobileApp(device, example, runs) {
       }
       const firstFrame = lines.find((line) => line.startsWith("PUDU_FIRST_FRAME_MS "));
       assert.ok(firstFrame, `${example} reported no first frame:\n${lines.join("\n")}`);
+      const perf = lines.find((line) => line.startsWith("PUDU_PERF "));
+      assert.ok(perf, `${example} reported no split perf line:\n${lines.join("\n")}`);
       console.log(`PASS iOS ${example}: ${labels.join(", ")}, first frame ${firstFrame.split(" ")[1]} ms from main, `
-        + `executable ${statSync(executable).size} bytes`);
+        + `${perf.slice("PUDU_PERF ".length)}, executable ${statSync(executable).size} bytes`);
     }
   } finally {
     try {
