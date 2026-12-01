@@ -15,6 +15,7 @@ Extended modern CSS declarations and selectors complementing `[[Std Web Style]]`
 ## Algorithm and invariants
 
 - Composes cleanly with `Std.Web.Style.Decl`, `Length`, `Color`, `Selector`, and `Statement`.
+- Kind tables are enum-keyed prebuilt `S.Decl` tables read through `S.listed`, the same pattern as `[[Std Web Style]]`. Selector helpers build `S.Selector` records directly, using `[[Std Web Style Select]]` where a builder exists.
 - `colorMixOklab` defaults to Cartesian `in oklab` to avoid low-chroma `oklch` powerless hue-angle tint shifts on neutrals.
 - `lineClamp(lines)` emits the full `-webkit-line-clamp` + `display: -webkit-box` + `-webkit-box-orient: vertical` + unprefixed `line-clamp` + `overflow: clip` triad.
 - `popoverOpen` uses `:where(:popover-open, .\:popover-open)` for forgiving fallback parsing.
@@ -28,6 +29,9 @@ Depends on `Std.Web.Style`. Consumed by Pudu web apps, component systems, and `[
 - **Q:** Why split extended CSS APIs (anchor positioning, motion, typography, containment, shadow selectors) into `Std.Web.Style.Extended` instead of putting all 150+ functions in one file?
   **A:** Keeps both `Std/Web/Style.pudu` and `Std/Web/Style/Extended.pudu` well under the 500-line module limit while preserving full Pudu LSP autocompletion and clean import granularity. _Rejected:_ a monolithic 1,000-line style module.
 
+- **Q:** Why build kind lookups from enum-keyed tables instead of keyword strings?
+  **A:** The same reason as the core module: an enum key is checked by the type checker and a missing entry panics. _Rejected:_ string-keyed lookups built with `show()`.
+
 ## Referenced by
 
-[[Std/_MOC]] · [[Std Web Style]] · [[UsesWebStyleScript]]
+[[Std/_MOC]] · [[Std Web Style]] · [[Std Web Style Select]] · [[UsesWebStyleScript]]

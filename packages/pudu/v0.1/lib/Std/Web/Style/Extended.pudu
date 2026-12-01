@@ -1,20 +1,6 @@
 module Std.Web.Style.Extended
 
-import Std.Option as Option
 import Std.Web.Style as S
-
-const POS_NAMES: Map[Str, Str] = mapOf([("PosStatic", "static"), ("PosRelative", "relative"), ("PosAbsolute", "absolute"), ("PosFixed", "fixed"), ("PosSticky", "sticky")])
-const TEXT_ALIGN_NAMES: Map[Str, Str] = mapOf([("TextStart", "start"), ("TextEnd", "end"), ("TextCenter", "center")])
-const TEXT_WRAP_NAMES: Map[Str, Str] = mapOf([("TextWrapNormal", "wrap"), ("TextNoWrap", "nowrap"), ("TextBalance", "balance"), ("TextPretty", "pretty")])
-const OVERFLOW_WRAP_NAMES: Map[Str, Str] = mapOf([("WrapNormal", "normal"), ("BreakWord", "break-word"), ("Anywhere", "anywhere")])
-const WS_NAMES: Map[Str, Str] = mapOf([("WsNormal", "normal"), ("WsNoWrap", "nowrap"), ("WsPre", "pre"), ("WsPreWrap", "pre-wrap")])
-const CONTAIN_NAMES: Map[Str, Str] = mapOf([("ContainLayout", "layout"), ("ContainStyle", "style"), ("ContainPaint", "paint"), ("ContainContent", "content"), ("ContainStrict", "strict"), ("LayoutStylePaint", "layout style paint")])
-const BLEND_NAMES: Map[Str, Str] = mapOf([("BlendNormal", "normal"), ("Multiply", "multiply"), ("Screen", "screen"), ("Overlay", "overlay"), ("SoftLight", "soft-light"), ("Darken", "darken"), ("Lighten", "lighten")])
-const SPACE_NAMES: Map[Str, Str] = mapOf([("InOklab", "in oklab"), ("InOklch", "in oklch")])
-
-fn kindDecl(property: Str, table: &Map[Str, Str], key: Str, fallback: Str) -> S.Decl {
-  S.decl(property, Option.unwrapOr(table.get(key), fallback))
-}
 
 /// Typed CSS `position` scheme.
 export type Position = PosStatic | PosRelative | PosAbsolute | PosFixed | PosSticky
@@ -40,8 +26,57 @@ export type BlendMode = BlendNormal | Multiply | Screen | Overlay | SoftLight | 
 /// Typed perceptual gradient interpolation space (`oklab` default for neutrals, `oklch` for saturated hues).
 export type ColorSpace = InOklab | InOklch
 
+/// Each kind's declaration, built once: a lookup returns it ready to emit.
+const POS_DECLS: Map[Position, S.Decl] = mapOf([
+    (PosStatic, S.Decl{property: "position", value: "static"}),
+    (PosRelative, S.Decl{property: "position", value: "relative"}),
+    (PosAbsolute, S.Decl{property: "position", value: "absolute"}),
+    (PosFixed, S.Decl{property: "position", value: "fixed"}),
+    (PosSticky, S.Decl{property: "position", value: "sticky"})
+  ])
+const TEXT_ALIGN_DECLS: Map[TextAlign, S.Decl] = mapOf([
+    (TextStart, S.Decl{property: "text-align", value: "start"}),
+    (TextEnd, S.Decl{property: "text-align", value: "end"}),
+    (TextCenter, S.Decl{property: "text-align", value: "center"})
+  ])
+const TEXT_WRAP_DECLS: Map[TextWrap, S.Decl] = mapOf([
+    (TextWrapNormal, S.Decl{property: "text-wrap", value: "wrap"}),
+    (TextNoWrap, S.Decl{property: "text-wrap", value: "nowrap"}),
+    (TextBalance, S.Decl{property: "text-wrap", value: "balance"}),
+    (TextPretty, S.Decl{property: "text-wrap", value: "pretty"})
+  ])
+const OVERFLOW_WRAP_DECLS: Map[OverflowWrap, S.Decl] = mapOf([
+    (WrapNormal, S.Decl{property: "overflow-wrap", value: "normal"}),
+    (BreakWord, S.Decl{property: "overflow-wrap", value: "break-word"}),
+    (Anywhere, S.Decl{property: "overflow-wrap", value: "anywhere"})
+  ])
+const WS_DECLS: Map[WhiteSpace, S.Decl] = mapOf([
+    (WsNormal, S.Decl{property: "white-space", value: "normal"}),
+    (WsNoWrap, S.Decl{property: "white-space", value: "nowrap"}),
+    (WsPre, S.Decl{property: "white-space", value: "pre"}),
+    (WsPreWrap, S.Decl{property: "white-space", value: "pre-wrap"})
+  ])
+const CONTAIN_DECLS: Map[ContainMode, S.Decl] = mapOf([
+    (ContainLayout, S.Decl{property: "contain", value: "layout"}),
+    (ContainStyle, S.Decl{property: "contain", value: "style"}),
+    (ContainPaint, S.Decl{property: "contain", value: "paint"}),
+    (ContainContent, S.Decl{property: "contain", value: "content"}),
+    (ContainStrict, S.Decl{property: "contain", value: "strict"}),
+    (LayoutStylePaint, S.Decl{property: "contain", value: "layout style paint"})
+  ])
+const BLEND_DECLS: Map[BlendMode, S.Decl] = mapOf([
+    (BlendNormal, S.Decl{property: "mix-blend-mode", value: "normal"}),
+    (Multiply, S.Decl{property: "mix-blend-mode", value: "multiply"}),
+    (Screen, S.Decl{property: "mix-blend-mode", value: "screen"}),
+    (Overlay, S.Decl{property: "mix-blend-mode", value: "overlay"}),
+    (SoftLight, S.Decl{property: "mix-blend-mode", value: "soft-light"}),
+    (Darken, S.Decl{property: "mix-blend-mode", value: "darken"}),
+    (Lighten, S.Decl{property: "mix-blend-mode", value: "lighten"})
+  ])
+const SPACE_VALUES: Map[ColorSpace, Str] = mapOf([(InOklab, "in oklab"), (InOklch, "in oklch")])
+
 /// Sets `position`.
-export fn position(mode: Position) -> S.Decl { kindDecl("position", &POS_NAMES, show(mode), "static") }
+export fn position(mode: Position) -> S.Decl { S.listed(&POS_DECLS, mode, "pos") }
 
 /// Sets `inset` across all four edges.
 export fn inset(value: S.Length) -> S.Decl { S.decl("inset", value.raw) }
@@ -117,13 +152,13 @@ export fn reducedMotion(body: Array[S.Statement]) -> S.Statement {
 }
 
 /// Sets logical `text-align`.
-export fn textAlign(align: TextAlign) -> S.Decl { kindDecl("text-align", &TEXT_ALIGN_NAMES, show(align), "start") }
+export fn textAlign(align: TextAlign) -> S.Decl { S.listed(&TEXT_ALIGN_DECLS, align, "text-align") }
 
 /// Sets `text-wrap` (`balance` for headlines, `pretty` for paragraphs).
-export fn textWrap(mode: TextWrap) -> S.Decl { kindDecl("text-wrap", &TEXT_WRAP_NAMES, show(mode), "wrap") }
+export fn textWrap(mode: TextWrap) -> S.Decl { S.listed(&TEXT_WRAP_DECLS, mode, "text-wrap") }
 
 /// Sets `overflow-wrap` to prevent long URLs from overflowing containers.
-export fn overflowWrap(mode: OverflowWrap) -> S.Decl { kindDecl("overflow-wrap", &OVERFLOW_WRAP_NAMES, show(mode), "normal") }
+export fn overflowWrap(mode: OverflowWrap) -> S.Decl { S.listed(&OVERFLOW_WRAP_DECLS, mode, "overflow-wrap") }
 
 /// Enables automatic language-aware hyphenation (`hyphens: auto`).
 export fn hyphensAuto() -> S.Decl { S.decl("hyphens", "auto") }
@@ -135,7 +170,7 @@ export fn letterSpacing(value: S.Length) -> S.Decl { S.decl("letter-spacing", va
 export fn fontVariantNumericTabular() -> S.Decl { S.decl("font-variant-numeric", "tabular-nums") }
 
 /// Sets `white-space`.
-export fn whiteSpace(mode: WhiteSpace) -> S.Decl { kindDecl("white-space", &WS_NAMES, show(mode), "normal") }
+export fn whiteSpace(mode: WhiteSpace) -> S.Decl { S.listed(&WS_DECLS, mode, "ws") }
 
 /// Emits the complete multi-line clamping triad (`-webkit-line-clamp` + unprefixed `line-clamp` + `overflow: clip`).
 export fn lineClamp(lines: Int) -> Array[S.Decl] {
@@ -160,7 +195,7 @@ export fn colorMixOklch(first: S.Color, firstPct: Int, second: S.Color) -> S.Col
 
 /// Constructs a perceptual `linear-gradient(dir in <space>, stops...)`.
 export fn linearGradient(direction: Str, space: ColorSpace, stops: Array[S.Color]) -> S.Color {
-  let sp = Option.unwrapOr(SPACE_NAMES.get(show(space)), "in oklab")
+  let sp = S.listed(&SPACE_VALUES, space, "color space")
   let list = stops.map(|c: S.Color| c.raw).join(", ")
   S.Color{raw: "linear-gradient(" + direction + " " + sp + ", " + list + ")"}
 }
@@ -175,7 +210,7 @@ export fn filter(spec: Str) -> S.Decl { S.decl("filter", spec) }
 export fn backdropFilter(spec: Str) -> S.Decl { S.decl("backdrop-filter", spec) }
 
 /// Sets `mix-blend-mode`.
-export fn mixBlendMode(mode: BlendMode) -> S.Decl { kindDecl("mix-blend-mode", &BLEND_NAMES, show(mode), "normal") }
+export fn mixBlendMode(mode: BlendMode) -> S.Decl { S.listed(&BLEND_DECLS, mode, "blend") }
 
 /// Creates a local stacking context (`isolation: isolate`) to bound blend modes.
 export fn isolationIsolate() -> S.Decl { S.decl("isolation", "isolate") }
@@ -207,7 +242,7 @@ export fn containIntrinsicBlockSize(estimate: S.Length) -> S.Decl {
 }
 
 /// Applies CSS containment (`contain`) to isolate complex widgets from page-wide reflows.
-export fn contain(mode: ContainMode) -> S.Decl { kindDecl("contain", &CONTAIN_NAMES, show(mode), "layout") }
+export fn contain(mode: ContainMode) -> S.Decl { S.listed(&CONTAIN_DECLS, mode, "contain") }
 
 /// Sets named `grid-area`.
 export fn gridArea(name: Str) -> S.Decl { S.decl("grid-area", name) }
@@ -236,18 +271,18 @@ export fn scrollbarColor(thumb: S.Color, track: S.Color) -> S.Decl {
 export fn scrollbarWidthThin() -> S.Decl { S.decl("scrollbar-width", "thin") }
 
 /// Shadow DOM `:host` selector.
-export fn host() -> S.Selector { S.sel(":host") }
+export fn host() -> S.Selector { S.Selector{raw: ":host"} }
 
 /// Shadow DOM `:host(selector)` conditional host selector.
-export fn hostIs(inner: S.Selector) -> S.Selector { S.sel(":host(" + inner.raw + ")") }
+export fn hostIs(inner: S.Selector) -> S.Selector { S.Selector{raw: ":host(" + inner.raw + ")"} }
 
 /// Shadow DOM `::slotted(selector)` projected light-DOM selector.
-export fn slotted(inner: S.Selector) -> S.Selector { S.sel("::slotted(" + inner.raw + ")") }
+export fn slotted(inner: S.Selector) -> S.Selector { S.Selector{raw: "::slotted(" + inner.raw + ")"} }
 
 /// Shadow DOM `::part(name)` exposed part selector.
-export fn part(base: S.Selector, name: Str) -> S.Selector { S.sel(base.raw + "::part(" + name + ")") }
+export fn part(base: S.Selector, name: Str) -> S.Selector { S.Selector{raw: base.raw + "::part(" + name + ")"} }
 
 /// Forgiving `:where(:popover-open, .\:popover-open)` selector for native and polyfilled popovers.
 export fn popoverOpen(base: S.Selector) -> S.Selector {
-  S.sel(base.raw + ":where(:popover-open, .\\:popover-open)")
+  S.Selector{raw: base.raw + ":where(:popover-open, .\\:popover-open)"}
 }

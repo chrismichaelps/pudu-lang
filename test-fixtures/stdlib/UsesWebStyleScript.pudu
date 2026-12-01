@@ -2,9 +2,16 @@ module UsesWebStyleScript
 
 import Std.Html as Html
 import Std.Web.Script as Js
+import Std.Web.Script.Page as Pg
 import Std.Web.Script.Runtime as Rt
+import Std.Web.Script.Text as Text
+import Std.Web.Script.Tree as T
 import Std.Web.Style.Extended as Ex
+import Std.Web.Style.Merge as M
+import Std.Web.Style.Property as Property
+import Std.Web.Style.Props as P
 import Std.Web.Style as S
+import Std.Web.Style.Select as Sel
 
 fn check(ok: Bool, msg: Str) -> () {
   if !ok {
@@ -22,7 +29,7 @@ fn main() -> Int {
       S.layerOrder(["reset", "base", "theme", "components"]),
       S.fontFace("Modern Sans", "/fonts/modern-sans.woff2", "woff2"),
       S.inLayer("theme", [
-          S.rule(S.root(), [
+          S.rule(Sel.root(), [
               S.colorScheme(S.LightDark),
               S.token("surface", S.lightDark(S.hex("#ffffff"), S.hex("#0d1117"))),
               S.token("accent", S.oklch(0.55, 0.22, 260.0)),
@@ -36,7 +43,7 @@ fn main() -> Int {
             ])
         ]),
       S.inLayer("components", [
-          S.rule(S.attrIs("data-slot", "card"), [
+          S.rule(Sel.attrIs("data-slot", "card"), [
               Ex.boxSizingBorderBox(),
               S.displayMode(S.Grid),
               S.flexDirection(S.Column),
@@ -98,7 +105,7 @@ fn main() -> Int {
               Ex.containIntrinsicBlockSize(S.lh(12.0)),
               Ex.contain(Ex.LayoutStylePaint)
             ]),
-          S.rule(Ex.popoverOpen(S.attr("popover")), [
+          S.rule(Ex.popoverOpen(Sel.attr("popover")), [
               Ex.position(Ex.PosFixed),
               Ex.inset(S.zero()),
               Ex.insetBlockStart(S.px(8)),
@@ -132,29 +139,29 @@ fn main() -> Int {
               Ex.userSelect("none"),
               Ex.pointerEvents("auto")
             ]),
-          S.rule(S.cls("clamp3"), clamped),
+          S.rule(Sel.cls("clamp3"), clamped),
           S.nestedRule(Ex.host(), [S.displayMode(S.Block)], [
-              S.startingStyle([S.rule(S.sel("&"), [Ex.opacity(0.0)])]),
-              Ex.optInMotion([S.rule(S.cls("spin"), [Ex.animation("fade 1s linear infinite")])]),
-              Ex.reducedMotion([S.rule(S.cls("spin"), [S.transition("none")])])
+              S.startingStyle([S.rule(Sel.sel("&"), [Ex.opacity(0.0)])]),
+              Ex.optInMotion([S.rule(Sel.cls("spin"), [Ex.animation("fade 1s linear infinite")])]),
+              Ex.reducedMotion([S.rule(Sel.cls("spin"), [S.transition("none")])])
             ]),
-          S.rule(Ex.hostIs(S.attr("disabled")), [Ex.opacity(0.5)]),
-          S.rule(Ex.slotted(S.el("span")), [S.inlineSize(S.svw(50.0)), S.blockSize(S.svh(10.0))]),
-          S.rule(Ex.part(S.el("pudu-card"), "header"), [S.padding(S.px(8))]),
-          S.rule(S.hoverNotDisabled(S.focusVisible(S.attr("data-btn"))), [S.inlineSize(S.minContent()), S.blockSize(S.maxContent())]),
-          S.rule(S.disabledSel(S.descendant(S.cls("wrap"), S.child(S.el("div"), S.sel("button")))), [S.inlineSize(S.dvb(10.0)), S.blockSize(S.dvi(10.0)), S.padding(S.rawLen("calc(1rem + 2px)"))]),
-          S.rule(S.whereSel([S.isSel([S.hasSel(S.el("label"), S.pseudo(S.el("input"), ":checked"))]), S.notSel(S.el("li"), S.pseudo(S.el("li"), ":last-child"))]), [S.displayMode(S.Flex)]),
-          S.media("prefers-reduced-motion: reduce", [S.rule(S.el("div"), [S.transition("none")])]),
-          S.containerQuery("card", "inline-size > 400px", [S.rule(S.cls("body"), [S.displayMode(S.Flex)])]),
-          S.atScope(S.cls("card"), Some(S.cls("content")), [S.rule(S.el("p"), [S.color(S.tokenRef("accent"))])]),
-          S.supports("corner-shape: squircle", [S.rule(S.cls("pill"), [S.cornerShape(S.Squircle)])]),
+          S.rule(Ex.hostIs(Sel.attr("disabled")), [Ex.opacity(0.5)]),
+          S.rule(Ex.slotted(Sel.el("span")), [S.inlineSize(S.svw(50.0)), S.blockSize(S.svh(10.0))]),
+          S.rule(Ex.part(Sel.el("pudu-card"), "header"), [S.padding(S.px(8))]),
+          S.rule(Sel.hoverNotDisabled(Sel.focusVisible(Sel.attr("data-btn"))), [S.inlineSize(S.minContent()), S.blockSize(S.maxContent())]),
+          S.rule(Sel.disabledSel(Sel.descendant(Sel.cls("wrap"), Sel.child(Sel.el("div"), Sel.sel("button")))), [S.inlineSize(S.dvb(10.0)), S.blockSize(S.dvi(10.0)), S.padding(S.rawLen("calc(1rem + 2px)"))]),
+          S.rule(Sel.whereSel([Sel.isSel([Sel.hasSel(Sel.el("label"), Sel.pseudo(Sel.el("input"), ":checked"))]), Sel.notSel(Sel.el("li"), Sel.pseudo(Sel.el("li"), ":last-child"))]), [S.displayMode(S.Flex)]),
+          S.media("prefers-reduced-motion: reduce", [S.rule(Sel.el("div"), [S.transition("none")])]),
+          S.containerQuery("card", "inline-size > 400px", [S.rule(Sel.cls("body"), [S.displayMode(S.Flex)])]),
+          S.atScope(Sel.cls("card"), Some(Sel.cls("content")), [S.rule(Sel.el("p"), [S.color(S.tokenRef("accent"))])]),
+          S.supports("corner-shape: squircle", [S.rule(Sel.cls("pill"), [S.cornerShape(S.Squircle)])]),
           S.keyframes("fade", [("from", [S.decl("opacity", "0")]), ("to", [S.decl("opacity", "1")])])
         ])
     ])
 
   let css = S.render(&sheet)
   check(css.contains("@layer reset, base, theme, components;"), "emits upfront layer order")
-  check(css.contains("@font-face\{font-family:'Modern Sans'"), "emits @font-face")
+  check(css.contains("@font-face\{font-family:\"Modern Sans\";src:url(\"/fonts/modern-sans.woff2\") format(\"woff2\")\}"), "emits @font-face with quoted, escaped strings")
   check(css.contains("color-mix(in oklab,"), "emits oklab color-mix")
   check(css.contains("transition-behavior:allow-discrete"), "emits allow-discrete")
   check(css.contains("@starting-style\{"), "emits @starting-style")
@@ -163,14 +170,14 @@ fn main() -> Int {
   check(css.contains("anchor-name:--trigger"), "emits anchor positioning")
   check(css.contains(":where(:popover-open, .\\:popover-open)"), "emits forgiving popover selector")
 
-  let styleTag = Html.render(&S.styleElement(&S.sheet([S.rule(S.el("div"), [S.decl("content", "\"</style>\"")])])))
+  let styleTag = Html.render(&S.styleElement(&S.sheet([S.rule(Sel.el("div"), [S.decl("content", "\"</style>\"")])])))
   check(!styleTag.contains("\"</style>\""), "neutralizes </style breakout")
 
   // 2. Complete Std.Web.Script + Std.Web.Script.Runtime coverage
   let prog = Js.iife([
       Rt.trustedTypesTinyfill(),
       Rt.createTrustedPolicy("pol", "pudu-safe", Rt.arrowFn(["s"], [Js.returnStmt(Some(Js.ident("s")))])),
-      Rt.defineCustomElement("pudu-badge", "PuduBadge", [Rt.consoleLog([Js.litStr("mounted")])], [Rt.consoleWarn([Js.litStr("unmounted")])]),
+      Rt.defineCustomElement("pudu-badge", "PuduBadge", true, [Rt.consoleLog([Js.litStr("mounted")])], [Rt.consoleWarn([Js.litStr("unmounted")])]),
       Rt.fnDecl("helper", ["x"], [Js.returnStmt(Some(Js.ident("x")))]),
       Rt.asyncFnDecl("load", ["url", "userSig"], [
           Js.constDecl("sig", Rt.abortSignalAny([Js.ident("userSig"), Js.abortTimeout(5000)])),
@@ -280,37 +287,60 @@ fn main() -> Int {
   let extTag = Html.render(&Js.externalModule("/assets/player.js"))
   check(extTag.contains("type=\"module\"") && extTag.contains("src=\"/assets/player.js\""), "emits external ES module tag")
 
-  // 3. Large-scale O(n) linear emission, compaction, and hash-set deduplication check
-  let compacted = S.compactDecls(&[
+  // 3. Escaping, names and listener options
+  let styleCase = Html.render(&S.styleElement(&S.sheet([S.rule(Sel.el("div"), [S.decl("content", "\"</STYLE></Style>\"")])])))
+  check(styleCase == "<style>div\{content:\"<\\/STYLE><\\/Style>\"\}</style>", "styleElement neutralizes </style in every letter case")
+  check(Sel.attrIs("data-x", "a\"]b").raw == "[data-x=\"a\\\"]b\"]", "attrIs quotes and escapes its value")
+  check(Text.quote("<!-- \"x\"\n") == "\"\\x3C!-- \\\"x\\\"\\n\"", "string literals escape every <, quotes and line ends")
+  check(Js.renderExprStr(&Js.prop(Js.ident("o"), "data-x")) == "o[\"data-x\"]", "a property name that is not an identifier is quoted")
+  check(Js.renderExprStr(&Js.method(Js.litInt(-1), "toString", [])) == "(-1).toString()", "a negative literal is parenthesized")
+  check(js.contains("ev.target instanceof Element?ev.target.closest(\"[data-toggle]\"):null;if(!btn||!ev.currentTarget.contains(btn))return;"), "a delegated listener only matches inside its own element")
+  check(js.contains("if(!this.shadowRoot)this.attachShadow(\{mode:\"open\"\});") && js.contains("this.#listening?.abort();"), "custom elements keep a declarative shadow root and drop listeners on disconnect")
+  let passive = Js.renderStmtStr(&Js.onWith(Js.ident("root"), "touchstart", "ev", Js.listenWith(true, false, false, Some(Js.ident("signal"))), []))
+  check(passive == "root.addEventListener(\"touchstart\",(ev)=>\{\},\{passive:true,signal:signal\});", "onWith writes only the options that differ from the defaults")
+  check(Js.renderStmtStr(&Rt.viewTransition([Js.exprStmt(Js.ident("swap"))])) == "if(document.startViewTransition)\{document.startViewTransition((()=>\{swap;\}));\}else\{swap;\}", "viewTransition updates directly where the API is missing")
+  check(Js.renderExprStr(&Rt.prefersReducedMotion()) == "window.matchMedia(\"(prefers-reduced-motion: reduce)\").matches", "reads the reduced-motion preference")
+  check(Js.renderExprStr(&Rt.animationsSettled(Js.ident("el"))) == "Promise.all(el.getAnimations().map(((a)=>\{return a.finished;\})))", "waits on running animations, not on end events")
+  let modern = S.render(&S.sheet([S.registerProperty("angle", "<angle>", false, "0deg"), S.viewTransitionNavigation()]))
+  check(modern == "@property --angle\{syntax:\"<angle>\";inherits:false;initial-value:0deg\}\n@view-transition\{navigation:auto\}", "registers a typed custom property and cross-document view transitions")
+
+  // 4. Merging keeps the cascade order and every fallback
+  let compacted = M.compactDecls(&[
       S.padding(S.px(8)),
-      S.padding(S.px(16)),
+      S.padding(S.px(8)),
+      S.decl("height", "100vh"),
+      S.decl("height", "100dvh"),
       S.flexWrap(S.Wrap),
       S.decl("flex-wrap", "balance")
     ])
-  check(compacted.length() == 3 && compacted[0].value == "16px", "compactDecls keeps last override and preserves flex-wrap fallback")
+  check(compacted.length() == 5 && compacted[1].value == "100vh" && compacted[2].value == "100dvh", "compactDecls drops exact repeats and keeps every fallback")
 
   var manySheets: Array[S.Sheet] = []
   var idx = 0
   while idx < 250 {
-    let shared = S.rule(S.cls("shared"), [S.displayMode(S.Flex)])
-    let unique = S.rule(S.cls("item-{idx}"), [S.padding(S.px(idx))])
+    let shared = S.rule(Sel.cls("shared"), [S.displayMode(S.Flex)])
+    let unique = S.rule(Sel.cls("item-{idx}"), [S.padding(S.px(idx))])
     manySheets = manySheets.push(S.sheet([shared, unique]))
     idx = idx + 1
   }
-  let mergedSheet = S.mergeSheets(&manySheets)
-  check(mergedSheet.statements.length() == 251, "mergeSheets deduplicates 250 shared rules into 1 + 250 unique")
-  let dedupCss = S.renderDedup(&S.sheet([S.rule(S.cls("dup"), [S.gap(S.px(4))]), S.rule(S.cls("dup"), [S.gap(S.px(4))])]))
-  check(dedupCss == ".dup\{gap:4px\}", "renderDedup drops duplicate top-level rules")
+  let mergedSheet = M.mergeSheets(&manySheets)
+  check(mergedSheet.statements.length() == 251, "mergeSheets keeps one shared rule and every unique rule")
+  check(S.renderStatement(&mergedSheet.statements[249]) == ".shared\{display:flex\}", "mergeSheets keeps the last copy of a repeated rule")
+  let red = S.rule(Sel.cls("x"), [S.color(S.namedColor("red"))])
+  let blue = S.rule(Sel.cls("x"), [S.color(S.namedColor("blue"))])
+  check(M.renderDedup(&S.sheet([red, blue, red])) == ".x\{color:blue\}\n.x\{color:red\}", "renderDedup keeps the cascade winner")
+  check(M.renderDedup(&S.sheet([S.rule(Sel.cls("dup"), [S.gap(S.px(4))]), S.rule(Sel.cls("dup"), [S.gap(S.px(4))])])) == ".dup\{gap:4px\}", "renderDedup drops a repeated rule")
 
-  let p1 = Js.program([Rt.trustedTypesTinyfill(), Js.constDecl("a", Js.litInt(1))])
-  let p2 = Js.program([Rt.trustedTypesTinyfill(), Js.constDecl("b", Js.litInt(2))])
-  let mergedProg = Js.mergePrograms(&[p1, p2])
-  check(mergedProg.body.length() == 3, "mergePrograms deduplicates shared top-level statements")
+  let p1 = Js.program([Js.constDecl("root", Js.litInt(1))])
+  let p2 = Js.program([Js.constDecl("root", Js.litInt(2))])
+  let mergedProg = Js.mergePrograms(&[p1, p2, p1])
+  check(mergedProg.body.length() == 2, "mergePrograms includes an identical program once")
+  check(Js.render(&mergedProg) == "(()=>\{\{const root=1;\}\{const root=2;\}\})();", "mergePrograms gives each program its own block scope")
 
-  // 4. Flat React-Native-style `S.create` (typed record fields!) & flat `Js.wire` (zero deep nesting!)
-  let flatStyles = S.create([
-      (".card", S.Props {
-          ..S.empty(),
+  // 5. Flat record styles and flat behavior wiring
+  let flatStyles = P.create([
+      (".card", P.Props {
+          ..P.empty(),
           display: Some(S.Flex),
           flexDirection: Some(S.Column),
           gap: Some(S.rem(1.0)),
@@ -322,8 +352,8 @@ fn main() -> Int {
           scrollbarGutter: Some(S.Stable),
           overscrollBehavior: Some(S.Contain),
         }),
-      (".title", S.Props {
-          ..S.empty(),
+      (".title", P.Props {
+          ..P.empty(),
           color: Some(S.hex("#20232a")),
           fontSize: Some(S.rem(1.8)),
           fontWeight: Some(700),
@@ -333,8 +363,9 @@ fn main() -> Int {
         }),
     ])
   let flatCss = S.render(&flatStyles)
-  check(flatCss.contains(".card\{display:flex;"), "flat S.create renders CSS")
-  check(flatCss.contains("corner-shape:squircle") && flatCss.contains("font-weight:700"), "flat S.create emits typed fields")
+  check(flatCss.contains(".card\{display:flex;"), "flat record styles render CSS")
+  check(flatCss.contains("corner-shape:squircle") && flatCss.contains("font-weight:700"), "flat record styles emit typed fields")
+  check(Html.render(&S.styleElement(&flatStyles)).startsWith("<style>"), "flat record styles fill a <style> element")
 
   let flatScript = Js.wire("[data-player]", [
       Js.onClick("[data-toggle]", [
@@ -344,130 +375,93 @@ fn main() -> Int {
           Js.clearEl("[data-list]"),
           Js.emitEvent("pudu:saved", "ok"),
         ]),
-      Js.onInput("[data-search]", [
-          Js.syncInputText("[data-preview]"),
-        ]),
-      Js.onChange("[data-select]", [
-          Js.emitEvent("pudu:changed", "select"),
-        ]),
+      Js.onInput("[data-search]", [Js.syncInputText("[data-preview]")]),
+      Js.onChange("[data-select]", [Js.emitEvent("pudu:changed", "select")]),
     ])
   let flatJs = Js.render(&flatScript)
-  check(flatJs.contains(".replaceChildren()") && flatJs.contains("new CustomEvent(\"pudu:saved\""), "flat Js.wire renders valid modern JS")
+  check(flatJs.contains(".replaceChildren()") && flatJs.contains("new CustomEvent(\"pudu:saved\""), "flat wiring renders modern JS")
+  check(Html.render(&Js.scriptElement(&flatScript, "n-flat")).contains("nonce=\"n-flat\""), "flat wiring fills a nonce <script>")
 
-  // 4. Flat, developer-friendly Style & Script builders (zero deep nesting!)
-  let flatCard = SFlat.style(".card")
-    .flexCol()
-    .gap(S.rem(1.0))
-    .padXY(S.px(20), S.px(16))
-    .bg(S.tokenRef("surface"))
-    .fg(S.currentColor())
-  let flatCard2 = flatCard
-    .radius(S.px(14))
-    .squircle()
-    .border(S.px(1), S.namedColor("silver"))
-    .scrollable()
-    .virtualized(S.lh(10.0))
-  let flatBtn = SFlat.style("[data-btn]")
-    .hover()
-    .focusVisible()
-    .flexRow()
-    .pad(S.px(10))
-    .font(S.rem(0.9), 600)
-    .textBalance()
-  let flatDisabled = SFlat.style("[data-btn]")
-    .disabled()
-    .when("[data-muted]")
-    .display(S.InlineFlex)
-    .size(S.px(120), S.px(40))
-    .withDecl(Ex.opacity(0.5))
-  let flatSheet = SFlat.create()
-    .layers(["reset", "theme", "components"])
-    .tokens(":root", [("surface", S.lightDark(S.hex("#fff"), S.hex("#0d1117")))])
-    .add(&flatCard2)
-    .inLayer("components", [flatBtn, flatDisabled])
-    .onContainer("card", "inline-size > 400px", [flatCard])
-  let flatCss = flatSheet.render()
-  check(flatCss.contains("@layer reset, theme, components;") && flatCss.contains("corner-shape:squircle"), "flat StyleSheet renders")
-  let flatStyleHtml = Html.render(&flatSheet.toStyleTag())
-  check(flatStyleHtml.startsWith("<style>"), "flat StyleSheet emits <style>")
-  // 4. Flat React-Native-style `S.create` (typed record fields!) & flat `Js.wire` (zero deep nesting!)
-  let flatStyles = S.create([
-      (".card", S.Props {
-          ..S.empty(),
-          display: Some(S.Flex),
-          flexDirection: Some(S.Column),
-          gap: Some(S.rem(1.0)),
-          padding: Some(S.px(24)),
-          background: Some(S.tokenRef("surface")),
-          borderRadius: Some(S.px(14)),
-          cornerShape: Some(S.Squircle),
-          overflow: Some(S.OverflowAuto),
-          scrollbarGutter: Some(S.Stable),
-          overscrollBehavior: Some(S.Contain),
-        }),
-      (".title", S.Props {
-          ..S.empty(),
-          color: Some(S.hex("#20232a")),
-          fontSize: Some(S.rem(1.8)),
-          fontWeight: Some(700),
-          lineHeight: Some(1.3),
-          opacity: Some(1.0),
-          cursor: Some("default"),
-        }),
+  // 6. Every node kind, so any script a project writes can be expressed
+  let x = Js.ident("x")
+  let coverage = Js.program([
+      Js.declare(T.Var, Js.bind("legacy"), None),
+      Js.declare(T.Const, T.ObjectPattern([("a", Js.bind("first")), ("b", T.WithDefault(Js.bind("second"), Js.litInt(2)))], Some("others")), Some(Js.ident("source"))),
+      Js.declare(T.Let, T.ArrayPattern([Js.bind("head"), T.Hole, T.RestOf(Js.bind("tail"))]), Some(Js.ident("list"))),
+      Js.letDecl("x", Js.litFloat(1.5)),
+      Js.exprStmt(Js.assignOp("+=", x, Js.litInt(2))),
+      Js.exprStmt(Js.assignOp("??=", Js.ident("legacy"), Js.litBigInt("9007199254740993"))),
+      Js.exprStmt(Js.update("++", x, false)),
+      Js.exprStmt(Js.update("--", x, true)),
+      Js.constDecl("kind", Js.unary("typeof", x)),
+      Js.constDecl("neg", Js.unary("-", Js.litFloat(-2.5))),
+      Js.constDecl("deep", Js.optCall(Js.optProp(Js.optIndex(Js.ident("config"), Js.litStr("a-b")), "load"), [Js.spread(Js.arrayExpr([Js.litInt(1)]))])),
+      Js.constDecl("text", Js.template(["Hello, ", "! `quoted` $\{not\} </script>"], [Js.ident("name")])),
+      Js.constDecl("raw", Js.tagged(Js.prop(Js.ident("String"), "raw"), ["a\\b"], [])),
+      Js.constDecl("pattern", Js.regex("^</?[a-z]+/x$", "giu")),
+      Js.constDecl("bag", Js.obj([T.Field("plain", Js.litInt(1)), T.Computed(Js.ident("kind"), Js.litInt(2)), T.Shorthand("x"), T.SpreadIn(Js.ident("source")), T.MethodIn(T.Getter, "size", [], [Js.returnStmt(Some(Js.litInt(3)))])])),
+      Js.constDecl("pair", Js.sequence([Js.litInt(1), Js.litInt(2)])),
+      Js.constDecl("double", Js.arrowOf([Js.bind("n")], Js.binOp("*", Js.ident("n"), Js.litInt(2)))),
+      Js.constDecl("asObject", Js.arrowOf([], Js.objLit([("ok", Js.litBool(true))]))),
+      Js.constDecl("gen", Js.fnExpr(None, [], [Js.exprStmt(Js.yieldExpr(Some(Js.litInt(1)), false)), Js.exprStmt(Js.yieldExpr(Some(Js.arrayExpr([])), true))], T.GeneratorFn)),
+      Js.classDecl("Counter", Some(Js.ident("EventTarget")), [
+          T.ClassField("#count", Some(Js.litInt(0)), false),
+          T.ClassField("instances", Some(Js.litInt(0)), true),
+          T.StaticBlock([Js.exprStmt(Js.update("++", Js.prop(Js.ident("Counter"), "instances"), false))]),
+          T.ClassMethod(T.PlainMethod, "increment", [T.WithDefault(Js.bind("by"), Js.litInt(1))], [Js.exprStmt(Js.assignOp("+=", Js.prop(Js.ident("this"), "#count"), Js.ident("by")))], false),
+          T.ClassMethod(T.Getter, "value", [], [Js.returnStmt(Some(Js.prop(Js.ident("this"), "#count")))], false),
+          T.ClassMethod(T.AsyncGeneratorMethod, "ticks", [], [Js.exprStmt(Js.yieldExpr(Some(Js.awaitExpr(Js.ident("delay"))), false))], false)
+        ]),
+      Js.function("walk", [Js.bind("node"), T.RestOf(Js.bind("rest"))], [Js.returnStmt(Some(Js.newOf(Js.call(Js.ident("factory"), []), [Js.ident("node")])))], T.AsyncFn),
+      Js.forLoop(Some(Js.letDecl("i", Js.litInt(0))), Some(Js.binOp("<", Js.ident("i"), Js.litInt(3))), Some(Js.update("++", Js.ident("i"), false)), [Js.continueStmt(None)]),
+      Js.forEach(T.InKeys, T.Const, Js.bind("key"), Js.ident("bag"), [Js.breakStmt(None)]),
+      Js.labeled("outer", Js.forEach(T.OfValues, T.Const, T.ArrayPattern([Js.bind("k"), Js.bind("v")]), Js.method(Js.ident("Object"), "entries", [Js.ident("bag")]), [Js.breakStmt(Some("outer"))])),
+      Js.doWhile([Js.exprStmt(Js.update("--", x, false))], Js.binOp(">", x, Js.litInt(0))),
+      Js.switchOn(x, [T.Case{test: Some(Js.litInt(1)), body: [Js.breakStmt(None)]}, T.Case{test: None, body: [Js.throwStmt(Js.newExpr("RangeError", [Js.litStr("x")]))]}]),
+      Js.exprStmt(Js.objLit([("statementStart", Js.litBool(true))])),
+      Js.exprStmt(Js.fnExpr(Some("iife"), [], [], T.PlainFn)),
+      Js.tryStmt([Js.exprStmt(Js.call(Js.ident("risky"), []))], "", [], []),
+      Js.exprStmt(Js.undefinedExpr())
     ])
-  let flatCss = S.render(&flatStyles)
-  check(flatCss.contains(".card\{display:flex;"), "flat S.create renders CSS")
-  check(flatCss.contains("corner-shape:squircle") && flatCss.contains("font-weight:700"), "flat S.create emits typed fields")
+  let coverageJs = Js.render(&coverage)
+  check(coverageJs.contains("const \{a:first,b:second=2,...others\}=source;"), "object patterns with defaults and a rest")
+  check(coverageJs.contains("let [head,,...tail]=list;"), "array patterns with holes and a rest")
+  check(coverageJs.contains("config?.[\"a-b\"]?.load?.(...[1])"), "optional chaining and spread")
+  check(coverageJs.contains("`Hello, $\{name\}! \\`quoted\\` \\$\{not\} \\x3C/script>`"), "template chunks escape backticks, substitutions and </script")
+  check(coverageJs.contains("/^\\x3C\\/?[a-z]+\\/x$/giu"), "regex escapes / and < and keeps its flags")
+  check(coverageJs.contains("9007199254740993n"), "BigInt literal")
+  check(coverageJs.contains("#count=0;static instances=0;static\{"), "private and static class fields with a static block")
+  check(coverageJs.contains("(\{statementStart:true\});"), "an object at statement start is parenthesized")
+  check(coverageJs.contains("try\{risky();\}catch\{\}"), "an empty catch stays when there is no finally")
+  let mod = Js.moduleProgram([
+      Js.importFrom(T.ImportSpec{from: "./ui.js", defaultName: Some("ui"), namespace: None, names: [("render", "render"), ("mount", "attach")]}),
+      Js.importFrom(T.ImportSpec{from: "./side-effect.js", defaultName: None, namespace: None, names: []}),
+      Js.exportDecl(Js.constDecl("ready", Js.awaitExpr(Js.call(Js.ident("attach"), [])))),
+      Js.exportDefault(Js.ident("ui"))
+    ])
+  let modJs = Js.render(&mod)
+  check(modJs == "import ui,\{render,mount as attach\} from \"./ui.js\";import \"./side-effect.js\";export const ready=(await attach());export default ui;", "module imports and exports")
+  check(Html.render(&Js.scriptElement(&mod, "")).startsWith("<script type=\"module\">"), "a module program loads as a module")
+  let cdn = Pg.Source{..Pg.source("https://cdn.example/lib.js"), integrity: Some("sha384-abc"), crossOrigin: Some("anonymous")}
+  check(Html.render(&Pg.classicScript(&cdn, Pg.Deferred)) == "<script src=\"https://cdn.example/lib.js\" integrity=\"sha384-abc\" crossorigin=\"anonymous\" defer=\"\"></script>", "classic script with integrity and defer")
+  check(Html.render(&Pg.moduleScript(&Pg.source("/app.js"))).contains("type=\"module\" src=\"/app.js\""), "external module script")
+  check(Html.render(&Pg.importMap([("lit", "/vendor/lit.js")], "")).contains("\{\"imports\":\{\"lit\":\"/vendor/lit.js\"\}\}"), "import map")
+  check(Html.render(&Pg.modulePreload("/app.js")) == "<link rel=\"modulepreload\" href=\"/app.js\" />", "module preload")
+  check(Html.render(&Pg.jsonData("state", "\{\"html\":\"</script><!--&\"\}")).contains("\\u003c/script\\u003e\\u003c!--\\u0026"), "a JSON data block cannot leave its element")
 
-  let clickActs = JsFlat.actions()
-    .toggleAttr("target", "data-checked")
-    .setAttr("root", "data-state", "active")
-    .removeAttr("root", "data-loading")
-    .copyAttr("target", "data-tag", "root", "data-last")
-    .setText("[data-status]", "Saved")
-    .clear("[data-list]")
-  let uiActs = JsFlat.actions()
-    .addClass("root", "ready")
-    .removeClass("root", "idle")
-    .toggleClass("root", "dark")
-    .setStyleVar("root", "--accent", "#007aff")
-    .openModal("dialog")
-    .closeModal("dialog")
-  let extraActs = JsFlat.actions()
-    .togglePopover("[popover]")
-    .emit("pudu:saved", "ok")
-    .copyText("copied")
-    .saveStorage("theme", "dark")
-    .syncText("[data-preview]")
-  let flatBeh = JsFlat.behavior("[data-player]")
-    .withTrustedTypes()
-    .onClick("[data-toggle]", &clickActs)
-    .onClick("[data-ui]", &uiActs)
-    .onInput("[data-search]", &extraActs)
-    .onChange("[data-select]", &extraActs)
-  let flatJs = flatBeh.render()
-  check(flatJs.contains(".replaceChildren()") && flatJs.contains("new CustomEvent(\"pudu:saved\""), "flat Behavior renders valid modern JS")
-  let flatScriptHtml = Html.render(&flatBeh.toScriptTag("n-flat"))
-  check(flatScriptHtml.contains("nonce=\"n-flat\""), "flat Behavior emits nonce <script>")
-  let flatScript = Js.wire("[data-player]", [
-      Js.onClick("[data-toggle]", [
-          Js.toggleFlag("target", "data-checked"),
-          Js.setFlag("root", "data-state", "active"),
-          Js.putText("[data-status]", "Saved"),
-          Js.clearEl("[data-list]"),
-          Js.emitEvent("pudu:saved", "ok"),
-        ]),
-      Js.onInput("[data-search]", [
-          Js.syncInputText("[data-preview]"),
-        ]),
-      Js.onChange("[data-select]", [
-          Js.emitEvent("pudu:changed", "select"),
-        ]),
-    ])
-  let flatJs = Js.render(&flatScript)
-  check(flatJs.contains(".replaceChildren()") && flatJs.contains("new CustomEvent(\"pudu:saved\""), "flat Js.wire renders valid modern JS")
+  // 7. Every CSS property by name, completed by the editor after `Property.`
+  let typed = S.render(&S.sheet([S.rule(Sel.cls("t"), [
+            Property.color(Property.BackgroundColor, S.hex("#fff")),
+            Property.length(Property.ScrollPaddingBlockStart, S.px(8)),
+            Property.set(Property.WebkitTapHighlightColor, "transparent"),
+            Property.token(Property.AccentColor, "brand"),
+            Property.set(Property.ZIndex, "2")
+          ])]))
+  check(typed == ".t\{background-color:#fff;scroll-padding-block-start:8px;-webkit-tap-highlight-color:transparent;accent-color:var(--brand);z-index:2\}", "every property writes its own name")
 
   let _ = print(js)
+  let _ = print(coverageJs)
+  let _ = print(modJs)
   let _ = print(flatJs)
   let _ = print("WEB_STYLE_SCRIPT_OK")
   0
