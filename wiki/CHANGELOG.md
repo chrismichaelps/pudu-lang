@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-01 — Request regions proposal (#1018)
+
+- Proposed request regions: each HTTP request allocates from a region released in one step when its response is sent, with an escape rule that evacuates region values at every point that keeps them past the request, an evidence plan (forced-mode suite, poisoning, measurement), four phases, status proposed pending Architect approval. [[Request Regions]] refs #1018
+
 ## 2026-11-29 — Native iOS/Android Keychain/KeyStore, Power/Thermal telemetry, and Media Picker (#1077)
 
 - Added `Std.Mobile.Secure` (`packages/pudu/v0.1/lib/Std/Mobile/Secure.pudu`), stream encoders `keychain` (145), `powerQuery` (146), and `mediaPick` (147), and event decoders `KeychainValue` (72), `PowerState` (73), and `MediaPicked` (74).
