@@ -37,7 +37,11 @@ This page designs the lifecycle metadata: declared attributes in source, the tar
 - Phase 4, done for Std and Ark: a use of a declaration whose `since` is newer than the lower bound of `package.language` is E3113, raised before W3006 and W3005. Dependency requirement bounds are pending.
 - Phase 5, done: E3114 for an unresolved name that a ledger lists as removed, through [[Lifecycle Ledger]]. Both the library ledger (`packages/pudu/v0.1/lib/lifecycle.json`) and the package ledger are read. The `pudu api removed` command and moving the repo-root `api-lifecycle.json` into `lib/` remain pending with phase 9.
 - Phase 6, done: `pudu api --json` emits schema 2 with documentation shape, lifecycle and members through [[Cli Api]]. Member declaration order and index are pending.
-- Phases 7 to 9, pending.
+- Phase 7, done: lifecycle in `pudu doc --json` ([[Doc Json]]) and in the HTML badges ([[Doc Site]]); a hover lifecycle line and completion tags with `sortText` ([[Lsp Feature]]); the deprecated diagnostic tag on W3005 ([[Lsp Diagnostics]]). Shared field encoding is [[Lifecycle Json]]; the escaper is [[Json Escape]].
+- Within D.11, still pending: search filters `stability:` and `since:` in the documentation search; hiding completions unavailable for the target; the "Replace with" code action on W3005. The target and the code action each need manifest settings in the language server.
+- Phase 8, done for `since`: the backfill of [[scripts/lifecycle-backfill]] changed 337 files (565 lines), dating 5859 exports from the release tags with the next release `0.1.4`. The CI gate [[test/api-since]] keeps every Std and Ark non-derive export dated. W3007 (missing `since`) is raised for packages that set `[api] since = "required"`. Pending within phase 8: module-level `@unstable("mobile")` and `@unstable("ark")` (owner decision 4), because a module-level `@unstable` adds W3006 to every program that imports those modules without accepting the feature.
+- Phase 5b, pending: implementation `since` at method resolution and at bound discharge (`src/Pudu/Type/Check/Bound.hs`).
+- Phase 9, done for export-level rules: `pudu api check --baseline <index.json> <files>` ([[Cli Api]], [[Lifecycle Compat]]) classifies added, removed, signature, newly deprecated, stabilized and since changes, and refuses a rewritten `since` with E3112 ([[Lifecycle Constants]]). Pending rule rows: member add, remove and reorder; trait members with and without defaults; impl add and remove; const value and const type; derive-read attribute changes (encoding-visible, requires `--accept encoding`); the ledger window for removals. The repo-root `api-lifecycle.json` and `scripts/api-lifecycle.py` remain until `pudu api check` replaces the CI step.
 
 ## B. What exists today, and what is missing
 
@@ -551,7 +555,7 @@ Rules that apply to every phase:
 
 Each question below has a recommended answer. The owner confirms or overrides each before the phase it blocks.
 
-1. **Name of the next release for backfilled and unreleased APIs.** Recommend `0.1.4` if the next tag is a patch, otherwise `0.2.0`. Decide before phase 8, because history cannot be changed afterwards.
+1. **Name of the next release for backfilled and unreleased APIs.** Recommend `0.1.4` if the next tag is a patch, otherwise `0.2.0`. Decide before phase 8, because history cannot be changed afterwards. Recorded: `0.1.4`, the recommended answer, on the basis that the next tag is a patch (see [[scripts/lifecycle-backfill]]).
 2. **Unstable use without opt-in: warning or error?** Recommend a warning (W3006) now, with `pudu release` refusing packages that use unstable features without listing them. An error would break every current `Std.Mobile` app on upgrade.
 3. **Deprecation window.** The current policy is removal in the very next release after `deprecatedIn`. Recommend at least one minor release for stable APIs and none for unstable ones.
 4. **Is Ark unstable as a whole?** Recommend yes, `@unstable("ark")` at module level, with per-module stabilization as layers firm up (`wiki/architecture/ARK.md:13`).

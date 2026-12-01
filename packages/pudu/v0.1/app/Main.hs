@@ -59,7 +59,7 @@ import Pudu.Cli.Memory (withMemoryFailure)
 import Pudu.Compiler.Cache (ProductCache, collectedEntries, openCollectingCache, openProductCache)
 import Pudu.Backend.Emit (EmittedUnit (..), EntryForm (..), emitUnit)
 import Pudu.Backend.Target (NativeTarget (..), TargetRefusal (..), nativeTargetNamed, nativeTargetNames, targetRefusals)
-import Pudu.Cli.Api (apiIndex)
+import Pudu.Cli.Api (apiCheck, apiIndex)
 import Pudu.Cli.Doctor (runDoctor)
 import Pudu.Backend.Toolchain.App (AppRequest (..), bundleIdentifier, compileApp)
 import Pudu.Backend.Toolchain.Assets (assetDirectory)
@@ -477,6 +477,7 @@ runCommand = do
     ("fmt" : "--stdout" : paths) -> formatPaths ToStdout paths
     ("fmt" : paths) -> formatPaths InPlace paths
     ("api" : "--json" : paths) -> apiPaths paths
+    ("api" : "check" : "--baseline" : baseline : paths) -> apiCheckPaths baseline paths
     ("doc" : "--json" : paths) -> documentPaths JsonOutput paths
     ("doc" : "--html" : paths) -> documentPaths HtmlOutput paths
     ("doc" : paths) -> documentPaths TextOutput paths
@@ -1434,6 +1435,18 @@ usage =
 versionLine :: Text
 versionLine = "pudu " <> versionText
 
+
+apiCheckPaths :: FilePath -> [FilePath] -> IO ()
+apiCheckPaths _ [] = hPutStrLn stderr "pudu api check: no files given" >> exitFailure
+apiCheckPaths baseline paths = do
+  programs <- mapM compileProgram paths
+  if any (hasErrors . programDiagnostics) programs
+    then hPutStrLn stderr "pudu api check: compilation failed" >> exitFailure
+    else do
+      written <- TextIO.readFile baseline
+      case apiCheck written (apiIndex versionText programs) of
+        Left problem -> hPutStrLn stderr ("pudu api check: " <> Text.unpack problem) >> exitFailure
+        Right (report, failing) -> TextIO.putStr report >> when failing exitFailure
 
 apiPaths :: [FilePath] -> IO ()
 apiPaths [] = hPutStrLn stderr "pudu api --json: no files given" >> exitFailure

@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Http.Server.Stream
 
 import Std.Bytes as ByteSeq
@@ -78,6 +79,7 @@ export fn streamChunks(
 
 /// Sends SSE response headers (`Content-Type: text/event-stream`, `Cache-Control: no-cache`,
 /// `X-Accel-Buffering: no`) with chunked transfer encoding.
+@since("0.1.4")
 export fn sendSseHead(
   connection: &Net.Connection,
   extraHeaders: &Array[(Str, Str)],
@@ -93,6 +95,7 @@ export fn sendSseHead(
 }
 
 /// Formats and streams one validated `Std.Http.Sse.Event` chunk over the connection.
+@since("0.1.4")
 export fn sendSseEvent(
   connection: &Net.Connection,
   event: &Sse.Event,
@@ -105,6 +108,7 @@ export fn sendSseEvent(
 }
 
 /// Formats and streams one validated SSE heartbeat comment over the connection.
+@since("0.1.4")
 export fn sendSseComment(
   connection: &Net.Connection,
   comment: Str,

@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.FlatMap
 
 /// A high-performance flat hash table specialized for 64-bit unsigned keys.

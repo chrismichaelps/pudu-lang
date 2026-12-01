@@ -1,3 +1,4 @@
+@since("0.1.4")
 module Ark.Editor.Inspect
 
 import Std.Math.Float as Float

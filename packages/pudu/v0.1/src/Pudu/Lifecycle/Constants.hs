@@ -17,6 +17,10 @@ module Pudu.Lifecycle.Constants
   , languagePackages
   , removedName
   , unresolvedCodes
+  , sinceMissing
+  , sinceContradicted
+  , completionDeprecatedTag
+  , diagnosticTags
   ) where
 
 import Data.List.NonEmpty (NonEmpty (..))
@@ -101,3 +105,19 @@ removedName = "E3114"
 {-| Unresolved-name codes checked against the removal ledger. -}
 unresolvedCodes :: Set Text
 unresolvedCodes = Set.fromList ["E2010", "E2011", "E2013", "E3033"]
+
+{-| Editor protocol completion tag for a deprecated item. -}
+completionDeprecatedTag :: Double
+completionDeprecatedTag = 1
+
+{-| Editor protocol diagnostic tags per diagnostic code; 2 marks deprecated use. -}
+diagnosticTags :: Map Text [Int]
+diagnosticTags = Map.fromList [("W3005", [2])]
+
+{-| Exported declaration without an effective `since`, when the manifest requires one. -}
+sinceMissing :: Text
+sinceMissing = "W3007"
+
+{-| A `since` that differs from the baseline index. -}
+sinceContradicted :: Text
+sinceContradicted = "E3112"

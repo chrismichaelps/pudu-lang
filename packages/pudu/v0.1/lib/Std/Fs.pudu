@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Fs
 
 import Std.Bytes as Bytes
@@ -326,12 +327,14 @@ export fn resolveInside(base: Str, path: Str) -> Result[Str, FsError] {
 }
 
 /// One filesystem entry produced by `walkDir`.
+@since("0.1.4")
 export type WalkEntry = { path: Str, depth: Int, isDirectory: Bool }
 
 /// Recursively walk `root` using an explicit iterative stack (no call-stack
 /// overflow on deep trees), canonical visited-set cycle detection (safe against
 /// symlink loops), deterministic sorted sibling order, and an optional
 /// `maxDepth` bound (`maxDepth < 0` means unlimited).
+@since("0.1.4")
 export fn walkDir(root: Str, maxDepth: Int) -> Result[Array[WalkEntry], FsError] {
   let rootMeta = metadata(root) ?
   if !rootMeta.isDirectory {

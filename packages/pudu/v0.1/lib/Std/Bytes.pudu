@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Bytes
 
 import Std.Option as Option
@@ -332,6 +333,7 @@ export fn reverse(source: &Bytes) -> Bytes { source.reverse() }
 /// ```
 /// Bytes.strided(&Bytes.fromArray(&[1u8, 2u8, 9u8, 3u8, 4u8, 9u8]), 0, 2, 3)  // Some of [1, 2, 3, 4]
 /// ```
+@since("0.1.4")
 export fn strided(source: &Bytes, offset: Int, width: Int, stride: Int) -> Option[Bytes] {
   source.strided(offset, width, stride)
 }

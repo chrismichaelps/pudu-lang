@@ -1,6 +1,7 @@
 {-| @Cli.Api — schema-2 exported API index -}
 module Pudu.Cli.Api
   ( apiIndex
+  , apiCheck
   ) where
 
 import qualified Data.Map.Strict as Map
@@ -11,12 +12,14 @@ import Pudu.Compiler (CompileResult (..))
 import Pudu.Compiler.Program (ProgramResult (..), programDocs, rootCompileResult)
 import Pudu.Doc (DeriveDoc (..), DocEntry (..), DocKind (..), indexEntries)
 import Pudu.Doc.Json (encodeEntry, escapeJson)
+import Pudu.Lifecycle.Json (jsonObject, jsonText, lifecycleFields)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (moduleNameText)
 import Pudu.Frontend.Syntax.Tree (Module (..))
 import Pudu.Lifecycle.Collect (lifecycleTable)
+import Pudu.Lifecycle.Compat (Change (..), Finding (..), compareIndexes, verdict)
+import qualified Pudu.Lsp.Json as Json
 import Pudu.Lifecycle.Value
-import Pudu.Package.Version (renderVersion)
 import Pudu.Semantic (Resolution (..), Symbol (..))
 
 {-| Index of the exports of each program root, with documentation shape and
@@ -51,9 +54,9 @@ exportsOf program = case (programRoot program, rootCompileResult program) of
 
 export :: Text -> Text -> Maybe DocEntry -> Map.Map LifecycleKey Lifecycle -> Text
 export owner name shape table =
-  object
-    ( [ ("module", quoted owner)
-      , ("name", quoted name)
+  jsonObject
+    ( [ ("module", jsonText owner)
+      , ("name", jsonText name)
       ]
         <> maybe [] (\entry -> [("shape", encodeEntry entry)]) shape
         <> lifecycleFields (fromMaybe unannotated (Map.lookup (TopKey name) table))
@@ -62,31 +65,33 @@ export owner name shape table =
 
 members :: Text -> Map.Map LifecycleKey Lifecycle -> [Text]
 members owner table =
-  [ object (("name", quoted member) : lifecycleFields lifecycle)
+  [ jsonObject (("name", jsonText member) : lifecycleFields lifecycle)
   | (MemberKey parent member, lifecycle) <- Map.toList table
   , parent == owner
   ]
 
-lifecycleFields :: Lifecycle -> [(Text, Text)]
-lifecycleFields lifecycle =
-  maybe [] (\since -> [("since", quoted (renderVersion since))]) (lifecycleSince lifecycle)
-    <> [("stability", stability (lifecycleStability lifecycle))]
-    <> maybe [] (\deprecation -> [("deprecated", deprecated deprecation)]) (lifecycleDeprecation lifecycle)
- where
-  stability state = case state of
-    Stable -> object [("state", quoted "stable")]
-    Unstable feature -> object [("state", quoted "unstable"), ("feature", quoted feature)]
-    Stabilized since -> object [("state", quoted "stabilized"), ("since", quoted (renderVersion since))]
-  deprecated deprecation =
-    object
-      ( [ ("since", quoted (renderVersion (deprecatedIn deprecation)))
-        , ("note", quoted (deprecationNote deprecation))
-        ]
-          <> maybe [] (\path -> [("useInstead", quoted path)]) (lifecycleUseInstead lifecycle)
-      )
+{-| Findings of the current index against a baseline index, one per line, and
+    whether the verdict fails: breaking, or a rewritten `since`. -}
+apiCheck :: Text -> Text -> Either Text (Text, Bool)
+apiCheck baseline current = case (Json.parse baseline, Json.parse current) of
+  (Just old, Just new) ->
+    let findings = compareIndexes old new
+        line finding = changeName (findingChange finding) <> "\t" <> findingPath finding <> "\t" <> findingMessage finding
+        result = verdict findings
+     in Right
+          ( Text.unlines (map line findings <> ["verdict\t" <> changeName result])
+          , result >= Breaking
+          )
+  (Nothing, _) -> Left "the baseline is not a JSON document"
+  (_, Nothing) -> Left "the current index is not a JSON document"
 
-object :: [(Text, Text)] -> Text
-object fields = "{" <> Text.intercalate "," [quoted key <> ":" <> value | (key, value) <- fields] <> "}"
+changeName :: Change -> Text
+changeName change = Map.findWithDefault "patch" change changeNames
 
-quoted :: Text -> Text
-quoted value = "\"" <> escapeJson value <> "\""
+changeNames :: Map.Map Change Text
+changeNames = Map.fromList
+  [ (Patch, "patch")
+  , (Minor, "minor")
+  , (Breaking, "breaking")
+  , (SinceRewritten, "since-rewritten")
+  ]

@@ -24,6 +24,7 @@ import Pudu.Frontend.Syntax.Tree
   , Declaration (..)
   , FieldDeclaration (..)
   , Foreign (..)
+  , ForeignFunction (..)
   , Function (..)
   , Impl (..)
   , Literal (..)
@@ -115,7 +116,11 @@ shapeOf home (Located _ declaration) = case declaration of
     [top (traitVisibility value) (locatedValue (traitName value)) (traitAttributes value) (functions (traitMembers value)) False]
   MacroDeclaration value -> [top (macroVisibility value) (locatedValue (macroName value)) (macroAttributes value) [] False]
   ForeignDeclaration value ->
-    [top (foreignVisibility value) (locatedValue (foreignLibrary value)) (foreignAttributes value) [] False]
+    top (foreignVisibility value) (locatedValue (foreignLibrary value)) (foreignAttributes value) [] False
+      : [ top (foreignVisibility value) name [] [] False
+        | name <- map (locatedValue . foreignName . locatedValue) (foreignFunctions value)
+            <> map locatedValue (foreignTypes value)
+        ]
   ImplDeclaration value ->
     let trait = printType home (implTrait value)
         target = printType home (implTarget value)

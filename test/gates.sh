@@ -164,6 +164,10 @@ run 'derive documentation and public API boundaries' \
   bash -c 'node test/derive-index.mjs "$PUDU"'
 run 'schema-2 API index carries lifecycle' \
   bash -c 'node test/api-lifecycle.mjs "$PUDU"'
+run 'every Std and Ark export carries since' \
+  bash -c 'node test/api-since.mjs "$PUDU"'
+run 'api check classifies changes against a baseline' \
+  bash -c 'node test/api-check.mjs "$PUDU"'
 
 if [ "$failed" -ne 0 ]; then
   printf '\nat least one gate failed\n'

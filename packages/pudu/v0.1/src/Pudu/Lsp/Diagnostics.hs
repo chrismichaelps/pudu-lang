@@ -30,6 +30,7 @@ import Pudu.Diagnostic
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName, moduleNameText)
 import Pudu.Frontend.Syntax.Tree (Import (..), Module (..))
+import Pudu.Lifecycle.Constants (diagnosticTags)
 import Pudu.Lsp.Feature (rangeOfOffsets)
 import Pudu.Lsp.Json (Json (..))
 import Pudu.Lsp.Protocol (fileUri, rangeJson)
@@ -138,6 +139,9 @@ entryFor uri content own elsewhere value
             , ("message", JsonText (messageText prefix unplaced))
             ]
               <> [("relatedInformation", JsonArray placed) | not (null placed)]
+              <> [ ("tags", JsonArray (map (JsonNumber . fromIntegral) tags))
+                 | Just tags <- [Map.lookup (diagnosticCodeText (diagnosticCode value)) diagnosticTags]
+                 ]
           )
   messageText prefix unplaced =
     Text.intercalate "\n" $

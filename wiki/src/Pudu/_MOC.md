@@ -49,7 +49,10 @@ tags: [moc, module]
 - [[Pudu Version]] — Cabal-derived version reporting, language constraints, and semver checking.
 - [[Cli RuntimePack]] — the release's musl runtime, fetched, verified, and kept for `pudu build --target`.
 - [[Cli ReleaseCatalogue]] — the API reference `pudu release` attaches to a GitHub release as `pudu-api.json`.
-- [[Cli Api]] — the schema-2 exported API index behind `pudu api --json`, with shape, lifecycle and members.
+- [[Cli Api]] — the schema-2 exported API index behind `pudu api --json`, and the report of `pudu api check`.
+- [[Lifecycle Compat]] — classifies differences between two schema-2 indexes as patch, minor, breaking or since-rewritten.
+- [[Lifecycle Json]] — the lifecycle fields and summary shared by `pudu api --json`, `pudu doc --json` and hover.
+- [[Json Escape]] — the JSON string escaper, at the bottom of the JSON layers.
 - [[Version Digest]] — the compile-time digest of the compiler's own sources.
 - [[Pudu Bundle]] — self-contained executable packaging, module serialization, and temporary isolation.
 - [[src/Pudu/Foreign/_MOC|Foreign modules]] — reaching a library written elsewhere: what may cross, and how a call is carried.

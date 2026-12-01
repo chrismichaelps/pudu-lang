@@ -1,3 +1,4 @@
+@since("0.1.4")
 module Std.Mobile.Navigation
 
 import Std.Mobile.Stream as Stream

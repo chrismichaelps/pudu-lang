@@ -1,3 +1,4 @@
+@since("0.1.4")
 module Std.Mobile.Events
 
 import Std.Mobile.Device as Device

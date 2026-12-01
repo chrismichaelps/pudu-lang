@@ -1,3 +1,4 @@
+@since("0.1.4")
 module Ark.World.Events
 
 /// Events of the previous and current frame, with the id of the oldest one kept.

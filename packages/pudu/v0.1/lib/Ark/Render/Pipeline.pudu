@@ -1,3 +1,4 @@
+@since("0.1.4")
 module Ark.Render.Pipeline
 
 import Std.Lanes as Lanes

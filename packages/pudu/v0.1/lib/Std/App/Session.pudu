@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.App.Session
 
 /// A store of sessions is a value, so where it is kept decides who shares it.

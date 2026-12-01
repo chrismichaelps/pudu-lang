@@ -1,3 +1,4 @@
+@since("0.1.4")
 module Ark.Core.Profile
 
 import Std.Time as Time

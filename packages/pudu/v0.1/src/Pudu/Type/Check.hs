@@ -72,7 +72,7 @@ import Pudu.Type.Check.Safety
 import Pudu.Type.Check.Coherence (checkCoherence)
 import Pudu.Type.Check.Attribute (checkAttributes)
 import Pudu.Lifecycle.Collect (Exports, collectWith, exportedNames)
-import Pudu.Lifecycle.Use (Judgement (..), judgeUses)
+import Pudu.Lifecycle.Use (Judgement (..), judgeUses, missingSince)
 import Pudu.Frontend.Syntax.Name (ModuleName, moduleNameText)
 import Pudu.Type.Interface (interfaceDeclarations, interfaceExportedValues, interfaceLifecycle, interfaceModule)
 import Pudu.Type.Check.Bound (checkDeclarationBounds)
@@ -235,7 +235,8 @@ checkUnit scope imported moduleValue = do
   mapM_ (\judged -> (if judgementFatal judged then report else warn) (judgementCode judged) (judgementSpan judged) (judgementMessage judged) (Just (judgementHelp judged)))
     (judgeUses home (importedLifecycle imported)
       (Map.fromList [(moduleNameText (interfaceModule interface), interfaceLifecycle interface) | interface <- importedInterfaces imported])
-      own (moduleImports moduleValue) (moduleDeclarations moduleValue))
+      own (moduleImports moduleValue) (moduleDeclarations moduleValue)
+      <> missingSince (importedLifecycle imported) own (moduleDeclarations moduleValue))
   {-| A function literal's unwritten parameter types are settled once the
       declaration holding it is, so they are judged declaration by declaration. -}
   mapM_

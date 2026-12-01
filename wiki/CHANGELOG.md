@@ -5,6 +5,18 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-01 — pudu api check classifies API changes (#1084)
+
+- pudu api check --baseline classifies export changes as patch, minor or breaking and refuses a rewritten since (E3112) (#1084). [[Lifecycle Compat]] [[Cli Api]] [[Lifecycle Constants]] [[test/api-check]]
+
+## 2026-12-01 — Std and Ark carry @since from the release tags; missing-since check (#1084)
+
+- Std and Ark carry `@since` from the release tags; W3007 missing-since for packages that require it; CI gate keeps every export dated (#1084). [[scripts/lifecycle-backfill]] [[test/api-since]] [[Lifecycle Settings]] [[Lifecycle Use]]
+
+## 2026-12-01 — Lifecycle in documentation, hover, completion and diagnostics (#1084)
+
+- Lifecycle appears in pudu doc JSON and HTML badges, hover, completion tags and the deprecated diagnostic tag (#1084). [[Lifecycle Json]] [[Doc Site]] [[Lsp Feature]] [[Lsp Diagnostics]]
+
 ## 2026-12-01 — `pudu api --json` emits schema 2 (#1084)
 
 - `pudu api --json` emits schema 2 with documentation shape and lifecycle (#1084). Each export keeps `module` and `name`, and adds `shape`, `since`, `stability`, `deprecated` and `members`; derive strategies follow as documentation entries. [[Cli Api]]

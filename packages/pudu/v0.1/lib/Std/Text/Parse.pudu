@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Text.Parse
 
 import Std.Num {Integer}
@@ -723,6 +724,7 @@ const RADIX_UPPER: Str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 /// A whole number in `base` (`2..36`), case-insensitive, fitting an `Int`.
 /// Compose with `signed(radix(base))` when a leading sign is expected.
+@since("0.1.4")
 export fn radix(base: Int) -> Parser[Int] {
   if base < 2 || base > 36 {
     fail("a radix between 2 and 36")
@@ -787,6 +789,7 @@ fn scanNumberSpan(source: Str) -> Int {
 
 /// A finite binary64 floating-point number (optional sign, digits with optional
 /// point, and optional `e`/`E` exponent), converted through `Str.toFloat`.
+@since("0.1.4")
 export fn float() -> Parser[Float] {
   fn(input: Input) -> Step[Float] => {
     let consumed = scanNumberSpan(input.rest)
@@ -803,6 +806,7 @@ export fn float() -> Parser[Float] {
 
 /// An exact decimal number (optional sign, digits with optional point, and
 /// optional `e`/`E` exponent), converted through `Str.toDecimal`.
+@since("0.1.4")
 export fn decimal() -> Parser[Decimal] {
   fn(input: Input) -> Step[Decimal] => {
     let consumed = scanNumberSpan(input.rest)

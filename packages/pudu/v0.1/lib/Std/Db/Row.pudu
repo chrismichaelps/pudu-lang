@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Db.Row
 
 import Std.Db.Driver as Driver
@@ -140,6 +141,7 @@ export fn optional[T](result: &Driver.Rows, mapper: Mapper[T]) -> Result[Option[
 
 /// A type one named column of a row reads as, through the strict readers
 /// above: a null is refused unless the type is an `Option`.
+@since("0.1.3")
 export trait Column {
   /// The named column of a row read as this type.
   fn fromColumn(rows: &Driver.Rows, row: Int, name: Str) -> Result[Self, RowError]
@@ -197,6 +199,7 @@ impl [A: Column] Column for Option[A] {
 /// type User = { id: Int64, @column("display_name") name: Str } derives Row
 /// User.fromRow(&rows, 0)
 /// ```
+@since("0.1.3")
 export trait Row {
   /// The row at a position read as this type.
   fn fromRow(rows: &Driver.Rows, row: Int) -> Result[Self, RowError]

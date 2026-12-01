@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Db.Sqlite
 
 import Std.Bytes as ByteSeq
@@ -9,6 +10,7 @@ import Std.Sync as Sync
 import Std.Text as Text
 
 /// Default finite wait for admission to the local Database client.
+@since("0.1.4")
 export const DEFAULT_WAIT_MILLISECONDS: Int = 10000
 
 /// How long a statement waits for another connection's lock on the same file
@@ -18,20 +20,25 @@ export const DEFAULT_WAIT_MILLISECONDS: Int = 10000
 /// transaction. Without a busy wait, SQLite refuses every other writer at that
 /// moment at once, so two processes sharing one file fail whichever request
 /// lands second. Waiting a bounded time for the lock is what lets them share.
+@since("0.1.4")
 export const DEFAULT_BUSY_MILLISECONDS: Int = 5000
 
 /// How many prepared statements a connection keeps by default.
+@since("0.1.4")
 export const DEFAULT_STATEMENT_CACHE: Int = 64
 
 /// How a transaction takes the database's lock: when it first reads or
 /// writes, at once for writing, or at once for everything.
+@since("0.1.4")
 export type Begin = Deferred | Immediate | Exclusive
 
 /// How the database journals its writes: as the file already says, or with a
 /// write-ahead log, which lets readers proceed while one connection writes.
+@since("0.1.4")
 export type Journal = KeepJournal | WriteAheadLog
 
 /// Everything a connection is opened with.
+@since("0.1.4")
 export type Options = {
   readOnly: Bool,
   create: Bool,
@@ -45,12 +52,14 @@ export type Options = {
 }
 
 /// Where one blob lives: its table, its column and its row.
+@since("0.1.4")
 export type Locator = { table: Str, column: Str, row: Int }
 
 /// A connection with every capability SQLite has beyond the driver's own:
 /// the driver client, interrupting a running statement, the library's
 /// version, the connection's change count, online backup and restore, named
 /// parameters, expanded SQL, and reading and writing part of a blob.
+@since("0.1.4")
 export type Database = {
   client: Driver.Client,
   interrupt: fn() -> (),
@@ -67,6 +76,7 @@ export type Database = {
 
 /// A writable file, created when missing, journaled as it already is, with
 /// deferred transactions, the default waits and a statement cache.
+@since("0.1.4")
 export fn options() -> Options {
   Options {
     readOnly: false, create: true, uri: false, journal: KeepJournal, begin: Deferred,
@@ -79,6 +89,7 @@ export fn options() -> Options {
 export fn driver() -> Driver.Driver { driverWithWait(DEFAULT_WAIT_MILLISECONDS) }
 
 /// Override client admission; invalid waits are refused before opening.
+@since("0.1.4")
 export fn driverWithWait(millis: Int) -> Driver.Driver {
   Driver.Driver{name: "sqlite", engine: Driver.Sqlite, schemes: ["sqlite"], placeholders: Driver.QuestionMark,
     capabilities: Driver.plainCapabilities(), open: fn(uri: Str, capacity: Int) -> Result[Driver.Client, Driver.Error] { connectWithWait(uri, capacity, millis) } }
@@ -90,6 +101,7 @@ export fn connect(uri: Str, capacity: Int) -> Result[Driver.Client, Driver.Error
 }
 
 /// Bound client admission, retaining ownership through complete transaction settlement.
+@since("0.1.4")
 export fn connectWithWait(uri: Str, capacity: Int, millis: Int) -> Result[Driver.Client, Driver.Error] {
   if capacity < 1 { return Err(Native.problem("configuration", "connection capacity must be positive")) }
   Result.map(open(uri, &Options{..options(), admissionMillis: millis}), fn(database: Database) -> Driver.Client { database.client })
@@ -97,6 +109,7 @@ export fn connectWithWait(uri: Str, capacity: Int, millis: Int) -> Result[Driver
 
 /// Open a connection with these options. The URI is `sqlite:` followed by a
 /// filename or `:memory:`, or by a `file:` URI when the options allow one.
+@since("0.1.4")
 export fn open(uri: Str, chosen: &Options) -> Result[Database, Driver.Error] {
   let path = pathOf(uri, chosen) ?
   if chosen.admissionMillis < 0 || chosen.admissionMillis > Sync.MAX_WAIT_MILLISECONDS {
@@ -267,6 +280,7 @@ fn recoverTransaction(session: &Native.Session, current: &Sync.Cell[Option[Nativ
 /// Run an action inside a savepoint of a transaction: its work is kept when
 /// it succeeds and undone when it fails, leaving the transaction around it
 /// open either way. Savepoints nest.
+@since("0.1.4")
 export fn savepoint[T](held: &Driver.Tx, name: Str, action: fn() -> Result[T, Driver.Error]) -> Result[T, Driver.Error] {
   if !identifier(name) { return Err(Native.problem("statement", "a savepoint name is a letter or underscore followed by letters, digits or underscores")) }
   let _opened = Driver.run(held, "SAVEPOINT " + name) ?
@@ -297,6 +311,7 @@ fn identifier(name: Str) -> Bool {
 
 /// How many rows a write changed, read from its command. Zero for a
 /// statement that only read.
+@since("0.1.4")
 export fn affected(rows: &Driver.Rows) -> Int {
   let pieces = rows.command.split(" ")
   if pieces.length() < 3 { 0 } else { Option.unwrapOr(Text.countOf(pieces[2]), 0) }
@@ -304,6 +319,7 @@ export fn affected(rows: &Driver.Rows) -> Int {
 
 /// The connection's last inserted rowid after a write, as SQLite keeps it:
 /// the rowid of the most recent successful insert on this connection.
+@since("0.1.4")
 export fn lastInsertRowid(rows: &Driver.Rows) -> Option[Int] {
   let pieces = rows.command.split(" ")
   if pieces.length() < 3 { None } else { Text.countOf(pieces[1]) }

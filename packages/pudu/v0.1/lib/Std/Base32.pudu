@@ -1,3 +1,4 @@
+@since("0.1.2")
 module Std.Base32
 
 /// Why text does not spell bytes in base32.

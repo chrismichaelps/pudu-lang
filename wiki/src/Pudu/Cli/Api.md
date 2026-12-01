@@ -24,6 +24,18 @@ Render the exported API of the program roots as one JSON document, the output of
 | Export | Kind | Meaning |
 |---|---|---|
 | `apiIndex` | `Text -> [ProgramResult] -> Text` | the version and the programs, rendered as one schema-2 document on one line |
+| `apiCheck` | `Text -> Text -> Either Text (Text, Bool)` | the baseline text and the current text, as the findings report and whether the verdict fails |
+
+## Compatibility output
+
+`apiCheck` backs `pudu api check --baseline <index.json> <files>`. It parses both documents, compares them with [[Lifecycle Compat]], and returns the report and a failure flag. The report is one line per finding, in path order, then one verdict line. Each finding line is three tab-separated fields:
+
+```
+<class>	<Module.name>	<message>
+verdict	<class>
+```
+
+`<class>` is one of `patch`, `minor`, `breaking` or `since-rewritten`. The verdict is the highest class present, and `patch` when there are no findings. The flag is true when the verdict is `breaking` or `since-rewritten`, and the command then exits with a failure status. A baseline or current text that is not JSON yields `Left` with `the baseline is not a JSON document` or `the current index is not a JSON document`, and the command reports that and fails before any finding is written.
 
 ## Document shape
 
@@ -47,7 +59,7 @@ After the exports, the derive strategies of the program that are exported are ap
 
 ## Invariants
 
-- The output is a single line of JSON. Every string is escaped by `escapeJson`, and every version is rendered by `renderVersion`.
+- The output is a single line of JSON. Every string is written by `jsonText` ([[Lifecycle Json]]), which escapes it through [[Json Escape]], and every version is rendered by `renderVersion`. The module no longer keeps its own object, lifecycle or string helpers.
 - The exports of a program are exactly the symbols of the resolution of its root. A program whose root is absent, or whose compile result is missing, contributes nothing.
 - An export without a lifecycle entry is reported as unannotated: stable, with no `since` and no `deprecated`. The table key is the top-level name.
 - `members` comes from the table entries keyed by the owner's name. The list is in the table's key order, which is name order within one owner.
@@ -80,7 +92,7 @@ After the exports, the derive strategies of the program that are exported are ap
 
 ## Depth
 
-Medium: one pure rendering pass over the resolution, the documentation index and the lifecycle table. The encoding helpers are shared with [[Doc Json]], so the shape bytes match `pudu doc --json` for the same declaration.
+Medium: one pure rendering pass over the resolution, the documentation index and the lifecycle table. The shape is encoded by [[Doc Json]] and the lifecycle fields by [[Lifecycle Json]], so the bytes match `pudu doc --json` for the same declaration.
 
 ## Known gap
 
@@ -93,4 +105,4 @@ Members are listed in name order, not declaration order, and carry no index. Dec
 
 ## Referenced by
 
-[[Pudu CLI]] · [[Cli ReleaseCatalogue]] · [[architecture/API-LIFECYCLE]] · [[Doc Json]] · [[Lifecycle Collect]] · [[Lifecycle Value]] · [[test/api-lifecycle]] · [[test/derive-index]] · [[src/Pudu/_MOC]]
+[[Pudu CLI]] · [[Cli ReleaseCatalogue]] · [[architecture/API-LIFECYCLE]] · [[Doc Json]] · [[Lifecycle Json]] · [[Lifecycle Collect]] · [[Lifecycle Value]] · [[test/api-lifecycle]] · [[test/derive-index]] · [[Lifecycle Compat]] · [[test/api-check]] · [[src/Pudu/_MOC]]

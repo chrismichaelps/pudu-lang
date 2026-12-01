@@ -59,6 +59,8 @@ across repeated calls.
 one per call.
 Native executables agree with the interpreter across the corpus — [[Native Parity Gate]] (#956).
 Schema-2 API index carries lifecycle — [[test/api-lifecycle]] checks shape, stability, `since`, `deprecated` and member lifecycle on the lifecycle fixture.
+Every Std and Ark export carries since — [[test/api-since]] lists each non-derive export of both library roots that has no effective `since`, and fails on any.
+`pudu api check` classifies changes against a baseline — [[test/api-check]] runs `api check --baseline` over the compat fixture and requires the exact findings and a failing verdict.
 
 ## Governance and algorithm
 

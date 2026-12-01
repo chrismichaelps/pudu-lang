@@ -194,8 +194,11 @@ library
     Pudu.Cli.Lint
     Pudu.Lint
     Pudu.Lint.Config
+    Pudu.Json.Escape
     Pudu.Lifecycle.Collect
+    Pudu.Lifecycle.Compat
     Pudu.Lifecycle.Constants
+    Pudu.Lifecycle.Json
     Pudu.Lifecycle.Ledger
     Pudu.Lifecycle.Settings
     Pudu.Lifecycle.Use

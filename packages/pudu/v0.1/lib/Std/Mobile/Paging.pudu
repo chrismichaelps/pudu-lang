@@ -1,3 +1,4 @@
+@since("0.1.4")
 module Std.Mobile.Paging
 
 /// The first item of a window of `size` items that places `visible` a

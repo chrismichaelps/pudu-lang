@@ -44,6 +44,8 @@ import Pudu.Frontend.Syntax.Tree
   , attributeSignature
   )
 import Pudu.Frontend.Token (Token (..), Trivia (..), TriviaKind (DocComment, Whitespace))
+import Pudu.Lifecycle.Collect (lifecycleTable)
+import Pudu.Lifecycle.Value (Lifecycle, LifecycleKey (..), unannotated)
 import Pudu.Source (spanEnd, spanStart, unOffset)
 import Pudu.Type (ModuleTypes (..), Scheme)
 
@@ -95,6 +97,8 @@ data DocEntry = DocEntry
   , docSignature :: !(Maybe Signature)
   , docComment :: ![Text]
   , docSpan :: !(Int, Int)
+  {-| Effective lifecycle of the documented name. -}
+  , docLifecycle :: !Lifecycle
   }
   deriving stock (Eq, Show)
 
@@ -136,6 +140,13 @@ buildIndexFrom tokens settled moduleValue =
     )
 
   owner = moduleNameText (locatedValue (moduleName moduleValue))
+
+  lifecycles = lifecycleTable (locatedValue (moduleName moduleValue)) (moduleAttributes moduleValue) (moduleDeclarations moduleValue)
+
+  lifecycleKey kind name = case kind of
+    DocTraitMethod holder -> MemberKey holder name
+    DocMethod holder -> MemberKey holder name
+    _ -> TopKey name
   schemes = Map.fromList settled
   docs = docComments tokens
   traitDocs = Map.fromList (concatMap declarationTraitDocs (moduleDeclarations moduleValue))
@@ -274,6 +285,7 @@ buildIndexFrom tokens settled moduleValue =
           [] -> inherited
           direct -> direct
       , docSpan = (unOffset (spanStart spanValue), unOffset (spanEnd spanValue))
+      , docLifecycle = Map.findWithDefault unannotated (lifecycleKey kind name) lifecycles
       }
 
   inheritedComment holder name =

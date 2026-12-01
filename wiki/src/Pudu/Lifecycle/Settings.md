@@ -17,21 +17,22 @@ aliases: [Lifecycle Settings]
 
 ## Purpose
 
-Read what a package's `pudu.toml` says about lifecycle. Two facts are read: the unstable features the package accepts (`[unstable] features = [...]`), and the release the package claims to support, which is the lower bound of `[package] language`. [[Lifecycle Use]] judges uses against both. This module reads the manifest; it does not judge anything.
+Read what a package's `pudu.toml` says about lifecycle. Three facts are read: the unstable features the package accepts (`[unstable] features = [...]`), the release the package claims to support, which is the lower bound of `[package] language`, and whether the package requires `@since` on every export (`[api] since = "required"`). [[Lifecycle Use]] judges uses against the first two and raises the missing-`since` warning from the third. This module reads the manifest; it does not judge anything.
 
 ## Interface
 
 | Export | Kind | Meaning |
 |---|---|---|
-| `LifecycleSettings` | record `{settingsFeatures :: Set Text, settingsTarget :: Maybe Version}` | the features accepted and the release targeted by one program |
-| `noSettings` | `LifecycleSettings` | no feature accepted and no target; no availability check runs |
+| `LifecycleSettings` | record `{settingsFeatures :: Set Text, settingsTarget :: Maybe Version, settingsRequireSince :: Bool}` | the features accepted, the release targeted, and whether `@since` is required, for one program |
+| `noSettings` | `LifecycleSettings` | no feature accepted, no target, and `@since` not required; no availability check runs and no missing-`since` warning is raised |
 | `lifecycleSettings` | `Text -> LifecycleSettings` | the settings read from the text of a manifest |
 | `lifecycleSettingsFor` | `FilePath -> IO LifecycleSettings` | the settings of the manifest above a program's root file; `noSettings` when there is none |
 
 ## Invariants
 
 - `settingsTarget` is `Nothing` unless `package.language` has a clause that yields a release. A missing or unreadable bound disables the availability check; it never guesses.
-- Only the `features` key inside the `[unstable]` table is read. Only the `language` key inside the `[package]` table is read. The same keys under other tables are ignored.
+- Only the `features` key inside the `[unstable]` table is read. Only the `language` key inside the `[package]` table is read. Only the `since` key inside the `[api]` table is read. The same keys under other tables are ignored.
+- `settingsRequireSince` is True only when the `[api]` table has a `since` value whose unquoted text is exactly `required`. Any other value, or no value, leaves it False.
 - Only the first `language` value is used. Only the first accepted clause of that value is used.
 - Comments are removed from each line before parsing. A `#` inside a quoted name is not a supported input.
 - Feature entries are quoted names only. Empty names and unquoted items are dropped.
@@ -48,7 +49,7 @@ Read what a package's `pudu.toml` says about lifecycle. Two facts are read: the 
 
 1. `lifecycleSettingsFor` finds the manifest root above the directory of the root file. No root gives `noSettings`.
 2. The root's `pudu.toml` is read as text and passed to `lifecycleSettings`.
-3. `lifecycleSettings` collects the values of `features` under `[unstable]` and the first value of `language` under `[package]`. Quoted items of `features` become the set.
+3. `lifecycleSettings` collects the values of `features` under `[unstable]`, the first value of `language` under `[package]`, and the value of `since` under `[api]`. Quoted items of `features` become the set. The `since` value sets `settingsRequireSince` when it is `"required"`.
 4. The target is the lower bound of the `language` value. The value is split on spaces into clauses. The first clause whose operator is empty, `=`, `==`, `>=` or `>` gives the release. Other operators (`<`, `<=`, `!=`, `^`, `~`) are skipped.
 5. A release is one to four dot-separated numerals. Missing minor and patch read as zero. A fourth component is read and dropped, since a release is `MAJOR.MINOR.PATCH`. A clause with a non-numeral, or more than four components, gives no release.
 

@@ -217,6 +217,7 @@ test-suite pudu-test
     Pudu.Eval.MutexSpec
     Pudu.Eval.TextViewSpec
     Pudu.DocSpec
+    Pudu.Doc.LifecycleSpec
     Pudu.Repl.AnswerSpec
     Pudu.Repl.SessionSpec
     Pudu.Repl.Session.Common

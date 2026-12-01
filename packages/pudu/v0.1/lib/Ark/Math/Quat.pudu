@@ -1,3 +1,4 @@
+@since("0.1.4")
 module Ark.Math.Quat
 
 import Std.Math.Float as Float

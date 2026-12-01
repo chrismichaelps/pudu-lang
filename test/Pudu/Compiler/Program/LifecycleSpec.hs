@@ -20,6 +20,7 @@ testLifecycleDeclarations = do
   accepted <- codes "test-fixtures/lifecycle/accepted/Main.pudu"
   target <- codes "test-fixtures/lifecycle/target/Main.pudu"
   removed <- codes "test-fixtures/lifecycle/removed/Main.pudu"
+  required <- codes "test-fixtures/lifecycle/required/Main.pudu"
   pure $ conjoin
     [ counterexample "inheritance through header, declarations and members is accepted" (inherited === [])
     , counterexample "a version that is no release is E3107" (badVersion === ["E3107"])
@@ -38,4 +39,6 @@ testLifecycleDeclarations = do
         (target === ["E3113"])
     , counterexample "a name the package ledger lists as removed is E3114; an unknown name keeps its code"
         (removed === ["E3114", "E3033"])
+    , counterexample "an export without since is W3007 when the manifest requires since"
+        (required === ["W3007", "W3007"])
     ]

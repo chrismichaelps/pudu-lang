@@ -1,3 +1,4 @@
+@since("0.1.4")
 module Ark.Platform.Input
 
 /// A raw input event; key codes are W3C KeyboardEvent.code names such as `KeyW`.

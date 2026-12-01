@@ -17,7 +17,7 @@ aliases: [Lifecycle Constants]
 
 ## Purpose
 
-Own the lifecycle attribute vocabulary for the [[architecture/API-LIFECYCLE]] feature. The module names the one module that declares lifecycle attributes (`Std.Lifecycle`), the five reserved attribute names, the owner test, and the argument kinds of each attribute, the diagnostic codes that guard admission and redeclaration, the codes E3107 to E3111 that collection raises, and the use diagnostics E3113, W3005 and W3006 that [[Lifecycle Use]] raises. Checker and formation read these values; none of them is spelled inline elsewhere.
+Own the lifecycle attribute vocabulary for the [[architecture/API-LIFECYCLE]] feature. The module names the one module that declares lifecycle attributes (`Std.Lifecycle`), the five reserved attribute names, the owner test, and the argument kinds of each attribute, the diagnostic codes that guard admission and redeclaration, the codes E3107 to E3111 that collection raises, the code E3112 that `pudu api check` raises for a rewritten `since`, and the use diagnostics E3113, W3005 and W3006 that [[Lifecycle Use]] raises. Checker and formation read these values; none of them is spelled inline elsewhere.
 
 ## Interface
 
@@ -38,14 +38,20 @@ Own the lifecycle attribute vocabulary for the [[architecture/API-LIFECYCLE]] fe
 | `deprecatedUse` | `Text` | `W3005`, a use of a deprecated declaration from another package |
 | `unstableUse` | `Text` | `W3006`, a use of an unstable declaration whose feature the package does not accept |
 | `languagePackages` | `Set Text` | `{Std, Ark}`, the packages that ship with the compiler and are judged against the target |
+| `sinceContradicted` | `Text` | `E3112`, a `since` that contradicts the baseline index; raised only by `pudu api check` through [[Lifecycle Compat]] |
 | `removedName` | `Text` | `E3114`, an unresolved name that a removal ledger lists; raised by [[Lifecycle Ledger]] |
 | `unresolvedCodes` | `Set Text` | `{E2010, E2011, E2013, E3033}`, the unresolved-name codes that [[Lifecycle Ledger]] checks against a ledger |
+| `completionDeprecatedTag` | `Double` | `1`, the editor protocol's completion tag for a deprecated item, read by [[Lsp Feature]] |
+| `diagnosticTags` | `Map Text [Int]` | editor protocol diagnostic tags per code: `{W3005: [2]}`, where `2` is the protocol's deprecated tag. Read by [[Lsp Diagnostics]] |
+| `sinceMissing` | `Text` | `W3007`, an exported declaration without an effective `since` in a package that sets `[api] since = "required"`; raised by [[Lifecycle Use]] |
 
 ## Invariants
 
 - `lifecycleAttributes` is the only list of reserved lifecycle names. A name in this set may be declared only by `lifecycleModule`.
 - Owner identity is the declaring module, not the attribute's spelling or the module that uses it.
 - The two codes are constants, so tests and the diagnostic catalogue refer to one spelling.
+- The protocol tag values are numbers the editor protocol defines. A code appears in `diagnosticTags`
+  only when it has a protocol meaning, so a tag is never added to a diagnostic by default.
 
 ## Negative Logic (Prohibited Paths)
 

@@ -1,3 +1,4 @@
+@since("0.1.4")
 module Std.Auth.Jwt
 
 import Std.Bytes as B

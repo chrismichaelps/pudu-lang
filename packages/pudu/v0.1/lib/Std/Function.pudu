@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Function
 
 /// The value itself. Useful wherever a transformation is required and none is

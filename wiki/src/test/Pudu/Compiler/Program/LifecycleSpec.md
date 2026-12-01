@@ -13,7 +13,7 @@ Export `testLifecycleDeclarations`, one IO property that checks the lifecycle ru
 
 ## Algorithm and invariants
 
-Compile eleven fixtures with the shared complete-program runner [[Program Test Common]] and compare each fixture's exact diagnostic code list:
+Compile twelve fixtures with the shared complete-program runner [[Program Test Common]] and compare each fixture's exact diagnostic code list:
 
 | Fixture | Expected codes | Refusal |
 |---|---|---|
@@ -28,6 +28,7 @@ Compile eleven fixtures with the shared complete-program runner [[Program Test C
 | `accepted/Main.pudu` (with `pudu.toml` accepting `"shapes"`) | none | an unstable use behind an accepted feature is not warned |
 | `removed/Main.pudu` (package `removed` at 0.3.0; its `lifecycle.json` ledger lists `Shapes.square` as removed in 0.3.0) | E3114, E3033 | a listed removed name is E3114 with its release and replacement; `Shapes.missing`, which no ledger lists, keeps E3033 |
 | `target/Main.pudu` (`pudu.toml` language `">=0.1.2 <0.2.0"`; local `Std.Probe` with `@since("0.1.0")` and `@since("0.1.4")` exports) | E3113 | a `Std` declaration newer than the lower bound of `package.language` is E3113 once; the older one is not judged |
+| `required/Main.pudu` (`pudu.toml` with `[api] since = "required"`; one dated export, one export without `@since`, and one undated export of `main`; a private function) | W3007 ×2 | each exported declaration without an effective `since` is W3007 once; the dated export and the private function are not judged |
 
 Each fixture must produce exactly its listed codes, so a missing or extra diagnostic fails the property. The fixtures are compiled from source, so the attribute schemas come from `lifecycleSchemas` in [[Lifecycle Constants]] and need no import of `Std.Lifecycle`.
 

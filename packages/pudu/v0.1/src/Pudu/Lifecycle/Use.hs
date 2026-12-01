@@ -3,6 +3,7 @@ module Pudu.Lifecycle.Use
   ( Loaded
   , Judgement (..)
   , judgeUses
+  , missingSince
   ) where
 
 import Data.List.NonEmpty (NonEmpty (..))
@@ -21,6 +22,9 @@ import Pudu.Frontend.Syntax.Tree
   , FieldDeclaration (..)
   , Function (..)
   , Import (..)
+  , Macro (..)
+  , Trait (..)
+  , Visibility (..)
   , Parameter (..)
   , TypeDeclarationValue (..)
   , TypeDefinition (..)
@@ -29,7 +33,7 @@ import Pudu.Frontend.Syntax.Tree
   , VariantPayload (..)
   )
 import Pudu.Frontend.Syntax.Walk (declarationExpressions)
-import Pudu.Lifecycle.Constants (deprecatedUse, languagePackages, targetUnavailable, unstableUse)
+import Pudu.Lifecycle.Constants (deprecatedUse, languagePackages, sinceMissing, targetUnavailable, unstableUse)
 import Pudu.Lifecycle.Settings (LifecycleSettings (..))
 import Pudu.Lifecycle.Value
 import Pudu.Package.Version (renderVersion)
@@ -152,3 +156,26 @@ declarationTypes declaration = case declaration of
     UnitPayload -> []
     TuplePayload members -> members
     RecordPayload fields -> map (fieldType . locatedValue) fields
+
+{-| W3007 for each exported top-level declaration without an effective `since`,
+    when the manifest requires one. -}
+missingSince :: LifecycleSettings -> Map LifecycleKey Lifecycle -> [Located Declaration] -> [Judgement]
+missingSince settings own declarations
+  | not (settingsRequireSince settings) = []
+  | otherwise =
+      [ Judgement False sinceMissing at (name <> " is exported without @since")
+          "write @since(\"MAJOR.MINOR.PATCH\") on the declaration or the module header"
+      | Located _ declaration <- declarations
+      , Just (Located at name) <- [exportedName declaration]
+      , maybe True (null . lifecycleSince) (Map.lookup (TopKey name) own)
+      ]
+
+-- Name of an exported function, type, constant, trait or macro.
+exportedName :: Declaration -> Maybe (Located Text)
+exportedName declaration = case declaration of
+  BindingDeclaration Exported _ name _ _ _ -> Just name
+  FunctionDeclaration value | functionVisibility value == Exported -> Just (functionName value)
+  TypeDeclaration value | typeVisibility value == Exported -> Just (typeName value)
+  TraitDeclaration value | traitVisibility value == Exported -> Just (traitName value)
+  MacroDeclaration value | macroVisibility value == Exported -> Just (macroName value)
+  _ -> Nothing

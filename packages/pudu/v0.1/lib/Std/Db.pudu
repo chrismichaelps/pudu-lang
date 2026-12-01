@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Db
 
 import Std.Bytes as ByteSeq
@@ -438,6 +439,7 @@ export fn pool(settings: &Session.Config, size: Int) -> Result[Pool, Session.DbE
 }
 
 /// A pool whose connections live by the given policy.
+@since("0.1.4")
 export fn poolWith(settings: &Session.Config, size: Int, policy: &Lifetime.Policy) -> Result[Pool, Session.DbError] {
   if size < 1 { return Err(Other("a database pool must contain at least one connection")) }
   let ready: Channel.Channel[Option[Session.Connection]] = Channel.channel(size)
@@ -477,6 +479,7 @@ export fn poolWith(settings: &Session.Config, size: Int, policy: &Lifetime.Polic
 }
 
 /// The default time waiting for pool capacity; admitted work has its own lifetime.
+@since("0.1.4")
 export const DEFAULT_POOL_WAIT_MILLISECONDS: Int = Admission.DEFAULT_WAIT_MILLISECONDS
 
 /// Take a connection, hand it to an action, and put it back however the action
@@ -501,6 +504,7 @@ export fn withConnection[T](
 
 /// Wait at most the given milliseconds for capacity; zero probes without waiting.
 /// Expiry invokes no action or reopening and leaves every pool slot untouched.
+@since("0.1.4")
 export fn withConnectionWithin[T](
   target: &Pool,
   waitMillis: Int,

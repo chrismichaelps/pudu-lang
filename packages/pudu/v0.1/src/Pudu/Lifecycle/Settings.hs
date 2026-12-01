@@ -20,12 +20,14 @@ data LifecycleSettings = LifecycleSettings
   { settingsFeatures :: !(Set Text)
   {-| Lower bound of `package.language`; none disables E3113. -}
   , settingsTarget :: !(Maybe Version)
+  {-| `[api] since = "required"`: W3007 for exports without an effective `since`. -}
+  , settingsRequireSince :: !Bool
   }
   deriving stock (Eq, Show)
 
 {-| Settings of a program without a manifest. -}
 noSettings :: LifecycleSettings
-noSettings = LifecycleSettings Set.empty Nothing
+noSettings = LifecycleSettings Set.empty Nothing False
 
 {-| Settings of the manifest above a root file. -}
 lifecycleSettingsFor :: FilePath -> IO LifecycleSettings
@@ -40,6 +42,7 @@ lifecycleSettings contents =
   LifecycleSettings
     { settingsFeatures = Set.fromList (concatMap names (valuesOf "unstable" "features"))
     , settingsTarget = listToMaybe (valuesOf "package" "language") >>= lowerBound . unquoted
+    , settingsRequireSince = map unquoted (valuesOf "api" "since") == ["required"]
     }
  where
   valuesOf wanted key = go "" (Text.lines contents)

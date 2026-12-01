@@ -288,6 +288,7 @@ compilerRules = Map.fromList
   , ("W3004", "discarded-value")
   , ("W3005", "deprecated-use")
   , ("W3006", "unstable-use")
+  , ("W3007", "missing-since")
   , ("W5001", "unreachable-case")
   , ("W7027", "resource-cleanup-failure")
   ]

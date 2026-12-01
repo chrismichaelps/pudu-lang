@@ -42,6 +42,7 @@ Read the lifecycle attributes of one module and return the effective lifecycle o
 - Does not resolve imports or read interfaces itself. The `Exports` argument carries the exported names of this module and every loaded interface, built by [[Type Check]] (`lifecycleExports`). E3111 checks only that a target is exported there; the target's deprecation or instability is read from its own module's lifecycle, so an imported target's status is not judged here.
 - Does not admit or reject attributes by declaration kind. That is decided before collection, through the owner test in [[Lifecycle Constants]]; collection assumes the attribute is admitted.
 - Does not store values for unannotated declarations.
+- Foreign libraries contribute their functions and types as top-level entries. Each foreign function and each foreign type is a top-level shape with the library's visibility and no attributes of its own, so it inherits the module header value and is listed by `exportedNames` when the library is exported. The library's own name keeps the attributes written on the foreign block. This lets [[Lifecycle Use]] and the missing-`since` check (W3007) see a foreign declaration the same way as a Pudu one.
 
 ## Algorithm
 

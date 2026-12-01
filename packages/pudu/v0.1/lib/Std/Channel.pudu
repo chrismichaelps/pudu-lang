@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Channel
 
 import Std.Result as Result
@@ -9,6 +10,7 @@ export type ChannelError
   | Other(Str)
 
 /// A bounded receive distinguishes expiry from closed-empty and optional payloads.
+@since("0.1.4")
 export type Receive[T] = Received(T) | Finished | TimedOut
 
 /// A queue with a bound, carrying values of one type between threads.
@@ -52,6 +54,7 @@ export fn receive[T](source: &Channel[T]) -> Result[Option[T], ChannelError] {
 }
 
 /// Wait for the given milliseconds; zero probes immediately and negative waits are refused.
+@since("0.1.4")
 export fn receiveWithin[T](source: &Channel[T], waitMillis: Int) -> Result[Receive[T], ChannelError] {
   Result.map(Result.mapErr(channelPullWithin(source.token, waitMillis), causeOf),
     fn(value: Option[Option[T]]) -> Receive[T] {
@@ -107,23 +110,28 @@ export fn drain[T](source: &Channel[T]) -> Result[Array[T], ChannelError] {
 }
 
 /// A single-use request/response channel holding at most one value.
+@since("0.1.4")
 export type OneShot[T] = { inner: Channel[T] }
 
 /// Create a single-use channel.
+@since("0.1.4")
 export fn oneShot[T]() -> OneShot[T] { OneShot{inner: channel(1)} }
 
 /// Send the single value and immediately close the channel.
+@since("0.1.4")
 export fn sendOnce[T](target: &OneShot[T], value: T) -> Result[(), ChannelError] {
   send(&target.inner, value) ?
   close(&target.inner)
 }
 
 /// Receive the single value, or `None` if closed without sending.
+@since("0.1.4")
 export fn receiveOnce[T](source: &OneShot[T]) -> Result[Option[T], ChannelError] {
   receive(&source.inner)
 }
 
 /// Receive the single value within `millis` milliseconds.
+@since("0.1.4")
 export fn receiveOnceWithin[T](source: &OneShot[T], millis: Int) -> Result[Receive[T], ChannelError] {
   receiveWithin(&source.inner, millis)
 }
@@ -131,17 +139,20 @@ export fn receiveOnceWithin[T](source: &OneShot[T], millis: Int) -> Result[Recei
 /// A reactive latest-value channel with a lock-free monotonic version counter
 /// (like `tokio::sync::watch`): readers observe the newest state without
 /// unbounded queue growth.
+@since("0.1.4")
 export type Watch[T] = {
   versionToken: Int,
   holderToken: Int,
 }
 
 /// Create a watch channel initialized with `initial` at version 0.
+@since("0.1.4")
 export fn watch[T](initial: T) -> Watch[T] {
   Watch{versionToken: atomicOpen(0), holderToken: cellOpen(initial)}
 }
 
 /// Publish a new value and atomically bump the version counter, returning the new version.
+@since("0.1.4")
 export fn watchUpdate[T](target: &Watch[T], value: T) -> Result[Int, ChannelError] {
   let _ = Result.mapErr(cellSwap(target.holderToken, value), causeOf) ?
   let prev = Result.mapErr(atomicFetchAdd(target.versionToken, 1), causeOf) ?
@@ -149,6 +160,7 @@ export fn watchUpdate[T](target: &Watch[T], value: T) -> Result[Int, ChannelErro
 }
 
 /// Read the latest `(version, value)` pair.
+@since("0.1.4")
 export fn watchLatest[T](source: &Watch[T]) -> Result[(Int, T), ChannelError] {
   let ver = Result.mapErr(atomicLoad(source.versionToken), causeOf) ?
   let val = Result.mapErr(cellGet(source.holderToken), causeOf) ?
@@ -156,11 +168,13 @@ export fn watchLatest[T](source: &Watch[T]) -> Result[(Int, T), ChannelError] {
 }
 
 /// Current monotonic version number without copying the held value.
+@since("0.1.4")
 export fn watchVersion[T](source: &Watch[T]) -> Result[Int, ChannelError] {
   Result.mapErr(atomicLoad(source.versionToken), causeOf)
 }
 
 /// Which channel answered in `selectTwoWithin`.
+@since("0.1.4")
 export type SelectTwo[A, B]
   = First(Receive[A])
   | Second(Receive[B])
@@ -168,6 +182,7 @@ export type SelectTwo[A, B]
 
 /// Multiplex two channels with a zero-sleep fast probe followed by adaptive
 /// backoff (`1ms -> 2ms -> 4ms -> 8ms`) until either answers or `millis` elapses.
+@since("0.1.4")
 export fn selectTwoWithin[A, B](
   first: &Channel[A],
   second: &Channel[B],

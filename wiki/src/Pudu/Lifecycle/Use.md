@@ -19,6 +19,8 @@ aliases: [Lifecycle Use]
 
 Judge each use of a loaded module's declaration against that declaration's lifecycle. A use is an imported item, a qualified value written `Module.name` (as a name path or as a member of a module name), or a qualified type in a signature, annotation, field or payload. The module returns a [[Lifecycle Constants]] judgement per use. A `Std` or `Ark` declaration whose `since` is newer than the release the manifest targets is fatal (E3113). Otherwise the module returns warnings: W3006 when the declaration is unstable behind a feature the package does not accept, and W3005 when it is deprecated. The checker reports a fatal judgement as an error and any other as a warning, after the module's own lifecycle is collected by [[Lifecycle Collect]].
 
+A separate check, `missingSince`, raises W3007 (missing `since`) for each exported top-level declaration of the module that has no effective `since`, when the manifest sets `[api] since = "required"`. It reads the module's own lifecycle table, so a `since` inherited from the module header counts as present. It is not a use judgement and is not part of `judgeUses`.
+
 ## Interface
 
 | Export | Kind | Meaning |
@@ -26,6 +28,7 @@ Judge each use of a loaded module's declaration against that declaration's lifec
 | `Loaded` | `type Loaded = Map Text (Map LifecycleKey Lifecycle)` | lifecycle table of every loaded module, keyed by module name |
 | `Judgement` | record `{judgementFatal, judgementCode, judgementSpan, judgementMessage, judgementHelp}` | one diagnostic to raise: whether it is an error, its code, location, message and help |
 | `judgeUses` | `ModuleName -> LifecycleSettings -> Loaded -> Map LifecycleKey Lifecycle -> [Located Import] -> [Located Declaration] -> [Judgement]` | the judgements the module's uses earn, given the settings its package declares |
+| `missingSince` | `LifecycleSettings -> Map LifecycleKey Lifecycle -> [Located Declaration] -> [Judgement]` | one non-fatal W3007 per exported top-level declaration without an effective `since`; empty unless the settings require `since` |
 
 The arguments of `judgeUses`, in order: the module's own name, its manifest settings from [[Lifecycle Settings]], the loaded lifecycle tables, the module's own collected lifecycle, its imports, its declarations.
 
@@ -43,6 +46,7 @@ The arguments of `judgeUses`, in order: the module's own name, its manifest sett
 - Does not collect or validate lifecycle attributes. Malformed or misplaced attributes are E3107 to E3111 in [[Lifecycle Collect]].
 - Does not judge uses inside the declaring package. Those are exempt before any table lookup.
 - Does not warn about method, field or pattern uses. Those are not in the syntax this pass reads; [[architecture/API-LIFECYCLE]] lists them as pending.
+- `missingSince` does not judge `Std` or `Ark` specially and does not read the manifest. It raises W3007 only when the settings it is given require `since`, and it counts only the exported kinds that [[Lifecycle Collect]] names: function, type, constant, trait and macro. Impl blocks, private declarations and members are not judged.
 - Does not read manifests itself. The settings are an argument, read once per program by [[Lifecycle Settings]].
 
 ## Algorithm

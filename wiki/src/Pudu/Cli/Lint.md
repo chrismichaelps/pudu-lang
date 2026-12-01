@@ -49,7 +49,7 @@ over it; after persistence the command recompiles and reports the remaining find
 error, configuration error, or unsuppressed finding makes the command unsuccessful. A completely
 fixed run succeeds.
 
-Compiler warnings are named by `compilerRules`, a const table from warning code to rule name. `W3005` is `deprecated-use` and `W3006` is `unstable-use`; both come from [[Lifecycle Use]]. A code missing from the table falls back to `compiler-` followed by its lowercase spelling.
+Compiler warnings are named by `compilerRules`, a const table from warning code to rule name. `W3005` is `deprecated-use`, `W3006` is `unstable-use` and `W3007` is `missing-since`; all three come from [[Lifecycle Use]]. A `W3007` finding is raised only in a package whose `pudu.toml` sets `[api] since = "required"`, and its allowance is set like any other warning in `[lint] allow`. A code missing from the table falls back to `compiler-` followed by its lowercase spelling.
 
 ## Grill Log
 

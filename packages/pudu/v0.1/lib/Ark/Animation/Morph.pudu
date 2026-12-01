@@ -1,3 +1,4 @@
+@since("0.1.4")
 module Ark.Animation.Morph
 
 import Std.Lanes as L

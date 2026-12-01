@@ -1,3 +1,4 @@
+@since("0.1.2")
 module Std.Ui.Menu
 
 import Std.Ui.Controls as Controls
