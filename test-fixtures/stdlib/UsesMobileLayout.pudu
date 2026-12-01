@@ -1,0 +1,20 @@
+module UsesMobileLayout
+
+import Std.Mobile.Stream as Stream
+
+fn main() -> Int {
+  // 200pt x 48pt button/card, 12pt spacing, center-aligned, fill-equally, visible.
+  let out = Stream.layout([], 0u32, 200000u32, 48000u32, 12000u32, 2u32, 1u32, false)
+  if out.length() != 32 {
+    return 1
+  }
+  if out[0] != 124u8 || out[1] != 0u8 || out[2] != 0u8 || out[3] != 0u8 {
+    return 2
+  }
+  let hidden = Stream.layout([], 1u32, 0u32, 0u32, 0u32, 0u32, 0u32, true)
+  if hidden.length() != 32 || hidden[28] != 1u8 {
+    return 3
+  }
+  print("LAYOUT_OK bytes=" + display(out.length()))
+  0
+}

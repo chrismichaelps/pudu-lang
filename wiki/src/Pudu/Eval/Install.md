@@ -90,6 +90,8 @@ against it, then evaluate each constant in declaration order.
   the exported symbol from the Pudu name.
 - **Q:** Store impl parameters separately? **A:** No; the function's parameter list is what selection binds against.
 
+Resolved Grill Log: `UrlEncodeBuiltin` (issue #1007) is installed under `urlEncodeComponent` with the other pure builtins, and kernel names still derive from the owning identity list.
+
 ## Binary64 kernels
 
 Installation binds every kernel in `floatKernels` under its `floatKernelName`, beside the
@@ -344,3 +346,9 @@ Retain the derived selector and native class alias alongside the checked foreign
 `installDelegate` installs a delegate's members through `qualifyCallbackSignature` and `qualifiedGroupMembers`, the helpers group callbacks already use, so callback members get one qualification path.
 
 Resolved Grill Log: `htmlRender` is bound to [[Eval Html Render]].
+
+## httpHeaderPairs binding (#1021)
+
+Installs `httpHeaderPairs` as `HttpHeadersBuiltin`, beside `urlEncodeComponent`, so the builtin is also a value that can be passed as a callable.
+
+Resolved Grill Log: the binding is made with the other builtins, so a callable reference and a direct call reach the same function.

@@ -6,8 +6,10 @@ aliases: [Backend Module Map]
 
 # Backend Module Map
 
-- [[Native Binary Kernels]] · [[Backend Kernel Programs]] — C11 encoding and decoding for `Std.Binary` (#935).
+- [[Native Binary Kernels]] · [[Backend Kernel Programs]] · [[Backend Kernel Counted Programs]] — C11 encoding and decoding for `Std.Binary` (#935).
 - [[Native HTML Kernel]] — one-pass C11 page rendering into one buffer, with an explicit stack of child-list frames.
+- [[Native URL Kernel]] — one-pass percent-encoding into one buffer, returning the input unchanged when no byte needs escaping.
+- [[Native HTTP Header Kernel]] — one-pass header pair splitting into one array; an empty answer hands a head the Pudu reader must read back to that reader.
 
 - [[Backend Emit Entry]] · [[Backend Native Target]] · [[Backend Toolchain Library]] · [[Backend Toolchain Process]] · [[Backend Native Target Tests]] · [[iOS Simulator Run]] · [[iOS Foreign Apps Test]] · [[Swift Entry Points Test]] · [[Swift Counter Fixture]] — embedded mobile builds (#878) and Swift entry points (#881).
 
@@ -37,6 +39,8 @@ aliases: [Backend Module Map]
   exit-status clamping.
 
 - [[Backend Toolchain Cache]] — compiled native executables reused by content; a miss stores through a rename, at most 256 entries.
+- [[Backend Toolchain Release]] — app icons, Apple entitlements, iOS distribution signing/provisioning, and Android release keystore helpers.
+- [[Toolchain Split]] — divides one generated C unit into a shared header, a data unit and concurrent function units (#1003).
 
 - [[Backend Toolchain]] — discovery, invocation, bounded capture, timeout, and
   atomic publication of the native [[Compilation Artifact]]; the only place a
@@ -49,6 +53,7 @@ aliases: [Backend Module Map]
 
 - [[Backend Emit Tests]] · [[Backend Native Tests]] — the two specs that hold
   lowering, emission, and native execution to their documented promises.
+- [[Backend Drop Programs]] — two-engine drop traces and stops (#1028).
 - [[Backend Method Programs]] — native method dispatch and order (#551).
 - [[Backend Generic Programs]] — native generics (#552).
 - [[Backend Try Programs]] — native `?` (#553).

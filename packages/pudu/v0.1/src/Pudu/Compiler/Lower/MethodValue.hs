@@ -18,7 +18,7 @@ import Pudu.Compiler.Lower.State
   ( CallableSource (..), CallableTemplate (..), Instance (..), LowerContext (..), LowerState (..), MutableSite (MutableParameterSite, MutableReceiverSite)
   , bindLocal, bindMutable, halt, intType, lookupLocal, refuse, refused, startFunction )
 import Pudu.Compiler.Lower.Control (blockType)
-import Pudu.Compiler.Lower.Dynamic (hasRuntimeChoice, joinRuntimeArms, mapRuntimeChoice, missingRuntimeMember, preserveRuntimeResult, projectRuntimeValue, runtimeCarriers, runtimeResultType, settledMutableLayout)
+import Pudu.Compiler.Lower.Dynamic (dynamicSubject, hasRuntimeChoice, joinRuntimeArms, mapRuntimeChoice, missingRuntimeMember, preserveRuntimeResult, projectRuntimeValue, runtimeCarriers, runtimeResultType, settledMutableLayout)
 import Pudu.Compiler.Lower.Generic (matchType)
 import Pudu.Compiler.Lower.Loan (closeLoaned, withLoanedParameters)
 import Pudu.Compiler.Lower.Place (holdPlace, readHeldAtKeys, storeHeld)
@@ -180,7 +180,14 @@ lowerDynamicText lower state at receiver kind result direct build =
       (after, Just (prelude, core, place))
         | coreExpressionType core == CoreNeverType || blockType prelude Nothing == CoreNeverType ->
             answer after CoreNeverType (CoreBlockValue (CoreBlock prelude (Just core)))
-        | otherwise -> emit after prelude core place [] variants
+        | otherwise ->
+            -- A runtime copy of the function may hold a concrete argument where
+            -- the body's facts still name the dynamic type, and a mutable
+            -- receiver may hold a choice of concrete types. The dispatch match
+            -- reads the trait's sum, so the receiver is put back in its
+            -- variant first.
+            let (ready, subject) = dynamicSubject (contextTypes (lowerContext after)) after at kind core
+             in emit ready prelude subject place [] variants
  where
   heldAt = at{spanStart = offset, spanEnd = offset}
   offset = fromMaybe zeroOffset (offsetFromInt maxBound)

@@ -12,6 +12,7 @@ tags: [moc, module]
 - [[Eval Function Closure Tests]] — receiver, generic, qualified, and missing Decimal dispatch checks.
 
 - [[Eval Runtime]] — scoped resource ownership shared by evaluation modes.
+- [[Eval Drop]] — user `drop` before parts, once per owned value (#1028).
 - [[Eval Context]] — serialized accepted-state retention across evaluator actions.
 
 - [[Eval Foreign Result]] — exact non-owning result conversion and shape failures.
@@ -98,3 +99,5 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 
 - [[Runtime Witness Selection Delivery]] · [[Runtime Implementation Head]] · [[Eval Type Witness]] — structural implementation parameter binding (#735).
 - [[Eval Declared Owner]] — method keys that keep a declared type named like a built-in apart from it (#529).
+
+- [[Eval Http Headers]] — evaluator `httpHeaderPairs`, returning an empty array for a head the Pudu reader must read.

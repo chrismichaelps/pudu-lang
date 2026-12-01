@@ -1,0 +1,121 @@
+module UsesCryptoAsymmetric
+
+import Std.App.Jwt as AppJwt
+import Std.Bytes as B
+import Std.Crypto as Crypto
+
+fn hex(s: Str) -> Bytes {
+  match B.decodeHex(s) {
+    case Ok(bs) => bs
+    case Err(_) => B.empty()
+  }
+}
+
+fn testHkdf() -> Bool {
+  // RFC 5869 Test Case 1
+  let ikm = hex("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b")
+  let salt = hex("000102030405060708090a0b0c")
+  let info = hex("f0f1f2f3f4f5f6f7f8f9")
+  let prk = Crypto.hkdfExtract(&salt, &ikm)
+  let prkOk = B.encodeHex(&prk) == "077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5"
+  let okmOk = match Crypto.hkdfSha256(&salt, &ikm, &info, 42) {
+    case Some(okm) => B.encodeHex(&okm) == "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865"
+    case None => false
+  }
+  let tooLongRejected = Crypto.hkdfExpand(&prk, &info, 8161) == None
+  let negRejected = Crypto.hkdfExpand(&prk, &info, -1) == None
+  prkOk && okmOk && tooLongRejected && negRejected
+}
+
+fn testX25519() -> Bool {
+  // RFC 7748 §6.1 official Diffie-Hellman test vector
+  let aliceSk = hex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a")
+  let bobSk = hex("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb")
+  let alicePk = match Crypto.x25519PublicKey(&aliceSk) {
+    case Some(pk) => pk
+    case None => B.empty()
+  }
+  let bobPk = match Crypto.x25519PublicKey(&bobSk) {
+    case Some(pk) => pk
+    case None => B.empty()
+  }
+  let pkOk = B.encodeHex(&alicePk) == "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a"
+    && B.encodeHex(&bobPk) == "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f"
+  let shared1 = Crypto.x25519SharedSecret(&aliceSk, &bobPk)
+  let shared2 = Crypto.x25519SharedSecret(&bobSk, &alicePk)
+  let expected = "4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742"
+  let sharedOk = match shared1 {
+    case Some(s1) => match shared2 {
+      case Some(s2) => B.encodeHex(&s1) == expected && B.encodeHex(&s2) == expected
+      case None => false
+    }
+    case None => false
+  }
+  // RFC 7748 §6.1: small-order peer keys produce all-zero shared secret and MUST be rejected
+  let zeroKey = hex("0000000000000000000000000000000000000000000000000000000000000000")
+  let order8Key = hex("e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800")
+  let zeroRejected = Crypto.x25519SharedSecret(&aliceSk, &zeroKey) == None
+  let order8Rejected = Crypto.x25519SharedSecret(&aliceSk, &order8Key) == None
+  let badLenRejected = Crypto.x25519PublicKey(&hex("0102")) == None
+  pkOk && sharedOk && zeroRejected && order8Rejected && badLenRejected
+}
+
+fn testEd25519AndJwt() -> Bool {
+  // RFC 8032 §7.1 Test Vector 1 (empty message)
+  let seed = hex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
+  let pk = match Crypto.ed25519PublicKey(&seed) {
+    case Some(k) => k
+    case None => B.empty()
+  }
+  let pkOk = B.encodeHex(&pk) == "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+  let sig = match Crypto.ed25519Sign(&seed, &B.empty()) {
+    case Some(s) => s
+    case None => B.empty()
+  }
+  let sigOk = B.encodeHex(&sig) == "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"
+  let verifyOk = Crypto.ed25519Verify(&pk, &B.empty(), &sig)
+  let tamperRejected = !Crypto.ed25519Verify(&pk, &B.fromText("x"), &sig)
+  // Malleability check: S' = S + L (S >= L) MUST be rejected
+  // Here sig[63] = 0x0b; adding L (top byte 0x10) gives top byte >= 0x1b > 0x10 => S >= L
+  let rPart = sig.slice(0, 32)
+  let badS = hex("ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff10")
+  let malleableSig = rPart.concat(badS)
+  let malleabilityBlocked = !Crypto.ed25519Verify(&pk, &B.empty(), &malleableSig)
+  // Small-order public key (identity 0100..00) & non-canonical y >= p MUST be rejected
+  let idPub = hex("0100000000000000000000000000000000000000000000000000000000000000")
+  let nonCanonPub = hex("edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f")
+  let smallOrderBlocked = !Crypto.ed25519Verify(&idPub, &B.empty(), &sig)
+  let nonCanonBlocked = !Crypto.ed25519Verify(&nonCanonPub, &B.empty(), &sig)
+  // EdDSA JWT via Std.App.Jwt.decodeWithKey
+  let h64 = B.encodeBase64Url(&B.fromText("\{\"alg\":\"EdDSA\",\"typ\":\"JWT\",\"kid\":\"ed-1\"\}"))
+  let p64 = B.encodeBase64Url(&B.fromText("\{\"sub\":\"alice\",\"iss\":\"idp\",\"exp\":5000\}"))
+  let signingInput = B.fromText(h64 + "." + p64)
+  let jwtSig = match Crypto.ed25519Sign(&seed, &signingInput) {
+    case Some(s) => s
+    case None => B.empty()
+  }
+  let jwt = h64 + "." + p64 + "." + B.encodeBase64Url(&jwtSig)
+  let edKey = AppJwt.Ed25519Key("ed-1", pk)
+  let rule = AppJwt.validation().requireIssuer("idp")
+  let jwtOk = match AppJwt.decodeWithKey(jwt, &edKey, &rule, 1000) {
+    case Ok(c) => c.subject == Some("alice") && AppJwt.keyAlgorithm(&edKey) == "EdDSA"
+    case Err(_) => false
+  }
+  // Algorithm confusion: HS256 header with Ed25519Key MUST fail
+  let confusedH64 = B.encodeBase64Url(&B.fromText("\{\"alg\":\"HS256\",\"kid\":\"ed-1\"\}"))
+  let confusedJwt = confusedH64 + "." + p64 + "." + B.encodeBase64Url(&jwtSig)
+  let confusionBlocked = match AppJwt.decodeWithKey(confusedJwt, &edKey, &rule, 1000) {
+    case Err(AppJwt.UnsupportedAlgorithm) => true
+    case _ => false
+  }
+  pkOk && sigOk && verifyOk && tamperRejected
+    && malleabilityBlocked && smallOrderBlocked && nonCanonBlocked
+    && jwtOk && confusionBlocked
+}
+
+fn main() -> Int {
+  print("hkdf:" + display(testHkdf()))
+  print("x25519:" + display(testX25519()))
+  print("ed25519_jwt:" + display(testEd25519AndJwt()))
+  0
+}

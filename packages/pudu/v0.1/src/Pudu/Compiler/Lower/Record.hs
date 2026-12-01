@@ -6,6 +6,7 @@ import Data.List (mapAccumL)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import Pudu.Compiler.Lower.Control (expressionIsPrintValued)
+import Pudu.Compiler.Lower.Drop (constructWithOwnedOperands)
 import Pudu.Compiler.Lower.MethodValue (lowerHeldMethodValue)
 import Pudu.Compiler.Lower.State (LowerContext (..), LowerState (..), bindLocal, halt, refused)
 import Pudu.Compiler.Lower.Sum (constructVariant)
@@ -32,18 +33,21 @@ lowerRecord lower state at name fields = case typeForSpan types at of
   types = contextTypes (lowerContext state)
   built kind shape = case lowerFields lower state fields of
     (after, Just given)
-      | any ((== CoreNeverType) . coreExpressionType . snd) given -> (after, Just (stopped at (map snd given), CoreNeverType))
       | CoreSumType{} <- kind -> constructVariant after at kind name given
-      | otherwise ->
-          let fallback = declared kind
-              adjusted = case kind of
-                CoreRecordType{} -> carryFields types fallback given
-                _ -> fallback
-              actual = recordWithFields types kind (map snd adjusted)
-              (ready, projected) = projectFields types after adjusted given
-           in if fieldsMatch adjusted projected
-                then (ready, Just (CoreExpression at actual (shape projected), actual))
-                else halt at "a record constructor with incompatible field layouts" ready
+      | otherwise -> constructWithOwnedOperands after at (map snd given) $ \current held ->
+          if any ((== CoreNeverType) . coreExpressionType) held
+            then (current, Just (stopped at held, CoreNeverType))
+            else
+              let heldFields = zip (map fst given) held
+                  fallback = declared kind
+                  adjusted = case kind of
+                    CoreRecordType{} -> carryFields types fallback heldFields
+                    _ -> fallback
+                  actual = recordWithFields types kind (map snd adjusted)
+                  (ready, projected) = projectFields types current adjusted heldFields
+               in if fieldsMatch adjusted projected
+                    then (ready, Just (CoreExpression at actual (shape projected), actual))
+                    else halt at "a record constructor with incompatible field layouts" ready
     (after, Nothing) -> refused after
   declared kind = case kind of
     CoreRecordType _ _ -> maybe [] id (recordFields types kind)
@@ -57,21 +61,24 @@ lowerRecordUpdate lower state at name source fields = case lower state source of
   (after, Just (base, CoreNeverType)) -> (after, Just (base, CoreNeverType))
   (after, Just (base, _)) -> case lowerFields lower after fields of
     (final, Nothing) -> refused final
-    (final, Just written)
-      | any ((== CoreNeverType) . coreExpressionType) (base : map snd written) ->
-          (final, Just (stopped at (base : map snd written), CoreNeverType))
-      | otherwise ->
-          let (withBase, saved) = bindLocal final "" (coreExpressionType base)
-              (withFields, retained) = mapAccumL hold withBase written
-              declarations = declare saved base : [declare local value | (_, local, value) <- retained]
-              replacements = [(label, reading local) | (label, local, _) <- retained]
-           in case update replacements withFields (reading saved) of
-                (ready, Just value) ->
-                  let checked = typeForSpan (contextTypes (lowerContext ready)) at
-                      carried = maybe value (`preserveRuntimeResult` value) checked
-                      kind = coreExpressionType carried
-                   in (ready, Just (CoreExpression at kind (CoreBlockValue (CoreBlock declarations (Just carried))), kind))
-                (ready, Nothing) -> refused ready
+    (final, Just written) -> constructWithOwnedOperands final at (base : map snd written) $ \current held ->
+        if any ((== CoreNeverType) . coreExpressionType) held
+          then (current, Just (stopped at held, CoreNeverType))
+          else case held of
+          heldBase : fields' ->
+            let heldFields = zip (map fst written) fields'
+                (withBase, saved) = bindLocal current "" (coreExpressionType heldBase)
+                (withFields, retained) = mapAccumL hold withBase heldFields
+                declarations = declare saved heldBase : [declare local value | (_, local, value) <- retained]
+                replacements = [(label, reading local) | (label, local, _) <- retained]
+             in case update replacements withFields (reading saved) of
+                  (ready, Just value) ->
+                    let checked = typeForSpan (contextTypes (lowerContext ready)) at
+                        carried = maybe value (`preserveRuntimeResult` value) checked
+                        kind = coreExpressionType carried
+                     in (ready, Just (CoreExpression at kind (CoreBlockValue (CoreBlock declarations (Just carried))), kind))
+                  (ready, Nothing) -> refused ready
+          [] -> refused current
  where
   hold current (label, value) =
     let (ready, local) = bindLocal current "" (coreExpressionType value)

@@ -102,6 +102,11 @@ A method of a dynamic value holds its receiver, then its arguments, in locals
 before matching on the type the receiver holds, as every other receiver call
 runs under [[Callee First Call Evaluation]].
 
+When any held operand owns a temporary, its dispatch local is adopted by the
+current scope. The selected arm stages and validates the actual call arguments
+before releasing those owners; an unmatched receiver or a failed projection
+leaves the values available to unwind cleanup.
+
 ## Referenced by
 
 [[Compiler Lower]] · [[Compiler Lower Body]] · [[Native Trait Methods]]
@@ -312,3 +317,40 @@ Resolved Grill Log: a prepared place read can allocate native locals
 for held slice bounds before dispatching a dynamic member.
 
 Resolved Grill Log: a checked trait member stays with its trait. Declared method lookup on a held receiver whose type lacks that trait's implementation finds no member, and the call reports the missing member with the written, trait-qualified name, as evaluation does.
+## Drop glue calls (#1028)
+
+`invokeLent` and `unselected` are exported so the drop glue can call a
+type's own `drop` with the value whole, as a lent call that borrows the
+value it is given.
+
+Resolved Grill Log: the glue calls the implementation through the same
+dispatch the program uses, so a trait-qualified or inherited `drop` is
+reached the same way.
+## Owned method operands (#1028)
+
+A by-value receiver and its arguments remain owned while the receiver and arguments are evaluated and while the selected signature projects them. A direct method call transfers those owners at the call boundary; a dynamic method transfers only in the matched implementation arm. A failed selection leaves the source owners for cleanup.
+
+Resolved Grill Log: a lent receiver is not adopted by the call. Preserve receiver-first order and the existing loan writeback path.
+
+## A runtime copy of a dynamic receiver (#1028 audit)
+
+A call whose argument carries a runtime layout the declared parameter does not
+get a native copy of the callee whose parameters carry the argument's own
+type. For a `dynamic Trait` parameter, that copy holds a concrete value while
+the body's checked facts still name the trait's sum. The receiver is therefore
+put back in its variant before the dispatch match, so the match has a subject
+of the trait's own sum and the frame lowering finds the layout it needs.
+
+A mutable receiver holds a choice of the concrete types assigned to it, so the
+same copy reads a choice where the facts name the trait's sum. Each
+alternative of that choice is the variant of the type it carries, and the
+dispatch match reads those variants.
+
+Resolved Grill Log: the copy exists to carry the argument's layout, not to
+change what the body means. The body's facts still name the dynamic type, so
+the receiver is widened into the variant the trait's sum gives it. Reading the
+copy's concrete type instead would make the body's dispatch depend on which
+copy the caller reached, and a variant pattern would be matched against a
+value that has no variants. A choice names its alternatives by position, so
+the variants are found through the payload each alternative carries rather
+than through the trait's own tags.

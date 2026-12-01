@@ -1,0 +1,104 @@
+module Std.Mobile.Canvas
+
+import Std.Mobile.Stream as Stream
+
+const OP_CLEAR: UInt32 = 1u32
+const OP_RECT: UInt32 = 2u32
+const OP_RRECT: UInt32 = 3u32
+const OP_CIRCLE: UInt32 = 4u32
+const OP_LINE: UInt32 = 5u32
+const OP_ARC: UInt32 = 6u32
+
+/// Fills the entire canvas with packed RGBA color `rgba`.
+export fn clear(ops: Array[UInt32], rgba: UInt32) -> Array[UInt32] {
+  append(ops, [OP_CLEAR, rgba])
+}
+
+/// Draws a filled rectangle in milli-points.
+export fn rect(
+  ops: Array[UInt32],
+  rgba: UInt32,
+  xMilli: Int32,
+  yMilli: Int32,
+  wMilli: UInt32,
+  hMilli: UInt32
+) -> Array[UInt32] {
+  append(ops, [OP_RECT, rgba, Stream.signedWord(xMilli), Stream.signedWord(yMilli), wMilli, hMilli])
+}
+
+/// Draws a filled rounded rectangle in milli-points.
+export fn roundedRect(
+  ops: Array[UInt32],
+  rgba: UInt32,
+  xMilli: Int32,
+  yMilli: Int32,
+  wMilli: UInt32,
+  hMilli: UInt32,
+  radiusMilli: UInt32
+) -> Array[UInt32] {
+  append(ops, [OP_RRECT, rgba, Stream.signedWord(xMilli), Stream.signedWord(yMilli), wMilli, hMilli, radiusMilli])
+}
+
+/// Draws a filled circle centered at `(cxMilli, cyMilli)` with `radiusMilli`.
+export fn circle(ops: Array[UInt32], rgba: UInt32, cxMilli: Int32, cyMilli: Int32, radiusMilli: UInt32) -> Array[UInt32] {
+  append(ops, [OP_CIRCLE, rgba, Stream.signedWord(cxMilli), Stream.signedWord(cyMilli), radiusMilli])
+}
+
+/// Draws an anti-aliased round-cap line segment in milli-points.
+export fn line(
+  ops: Array[UInt32],
+  rgba: UInt32,
+  x1Milli: Int32,
+  y1Milli: Int32,
+  x2Milli: Int32,
+  y2Milli: Int32,
+  strokeWidthMilli: UInt32
+) -> Array[UInt32] {
+  append(
+    ops,
+    [
+      OP_LINE,
+      rgba,
+      Stream.signedWord(x1Milli),
+      Stream.signedWord(y1Milli),
+      Stream.signedWord(x2Milli),
+      Stream.signedWord(y2Milli),
+      strokeWidthMilli
+    ]
+  )
+}
+
+/// Draws an anti-aliased round-cap circular arc (e.g. progress ring or gauge)
+/// with angles in milli-degrees.
+export fn arc(
+  ops: Array[UInt32],
+  rgba: UInt32,
+  cxMilli: Int32,
+  cyMilli: Int32,
+  radiusMilli: UInt32,
+  startDegMilli: Int32,
+  sweepDegMilli: Int32,
+  strokeWidthMilli: UInt32
+) -> Array[UInt32] {
+  append(
+    ops,
+    [
+      OP_ARC,
+      rgba,
+      Stream.signedWord(cxMilli),
+      Stream.signedWord(cyMilli),
+      radiusMilli,
+      Stream.signedWord(startDegMilli),
+      Stream.signedWord(sweepDegMilli),
+      strokeWidthMilli
+    ]
+  )
+}
+
+fn append(ops: Array[UInt32], added: Array[UInt32]) -> Array[UInt32] {
+  var out = ops
+  for word in added {
+    out = out.push(word)
+  }
+  out
+}

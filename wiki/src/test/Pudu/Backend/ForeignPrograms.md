@@ -84,6 +84,25 @@ operator refusal.
 
 Each use follows normal callback registration.
 
+## A callback at the bridge's declared width (#1028 audit)
+
+`wideCallbackCaller` carries a C function that calls back once with the
+context and thirty-one values, which is a foreign callback's whole declared
+width: the declaration limit counts the context, so thirty-two written
+parameters are admitted and thirty-three are not. The program registers a
+closure that captures a value, so the native runtime passes the closure
+environment beside the crossing values and its argument array is exactly as
+wide as the fast path allows.
+
+The answer is written down, not only compared: the host passes the values one
+through thirty-one, the closure adds them and the value it captured, so the
+expected output is `497`.
+
+Resolved Grill Log: the boundary is proved by a program the checker admits,
+not by a runtime refusal. The native build and the interpreter must answer the
+same value, so a runtime that refused a width the checker allows would fail
+here.
+
 ## First-class foreign crossings (#956)
 
 Exercise stored, passed and qualified foreign functions, failure provenance

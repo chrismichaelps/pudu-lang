@@ -85,6 +85,7 @@ Dispatch on the built-in tag and the argument shapes, answering with a value or 
   here because effects have no static vocabulary to check against.
 - **Q:** Why decompose `Eval.Builtin` into child layers (`Array`, `String`, `Collection`, `Numeric`)? **A:** To scale the runtime architecture into bounded child modules strictly under 200 lines each, isolating distinct method families and scalar conversion logic while preserving the single re-exporting coordinator for zero API regression. _Rationale:_ callers retain complete source compatibility through `Pudu.Eval.Builtin`.
 
+Resolved Grill Log: `urlEncodeComponent` (issue #1007) dispatches to `callUrlEncode` and counts as a hashing builtin, so constants may fold through it.
 
 ## Binary64 kernels
 
@@ -254,3 +255,9 @@ return an exact UInt8 and keep naming, typing, installation and pure dispatch
 synchronized. Existing text primitives and packed identities are unchanged.
 
 Resolved Grill Log: `htmlRender` dispatches to [[Eval Html Render]] and is pure, so constants fold through it.
+
+## httpHeaderPairs dispatch (#1021)
+
+`HttpHeadersBuiltin` dispatches to `callHttpHeaders` in [[Eval Http Headers]]. The builtin is pure and counts with the other pure builtins for constant folding.
+
+Resolved Grill Log: pure like `urlEncodeComponent`, so constants may fold through it.

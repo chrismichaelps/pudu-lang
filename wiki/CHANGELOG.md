@@ -5,6 +5,308 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-11-29 — Native iOS/Android Keychain/KeyStore, Power/Thermal telemetry, and Media Picker (#1077)
+
+- Added `Std.Mobile.Secure` (`packages/pudu/v0.1/lib/Std/Mobile/Secure.pudu`), stream encoders `keychain` (145), `powerQuery` (146), and `mediaPick` (147), and event decoders `KeychainValue` (72), `PowerState` (73), and `MediaPicked` (74).
+- Added native iOS implementation (`cbits/pudu_ios_secure.h`) using Apple `Security.framework` Keychain, `UIDevice`/`NSProcessInfo` battery & thermal state, and `PHPickerViewController`/`UIDocumentPickerViewController`, linking `Security`, `Photos`, `PhotosUI`, and `UniformTypeIdentifiers` in `Pudu.Backend.Toolchain.App`.
+- Added native Android implementation (`android/org/pudu/PuduSecure.java` + JNI dispatch) using `AndroidKeyStore` AES-256-GCM, `BatteryManager`/`PowerManager`, and `ACTION_OPEN_DOCUMENT`. [[Std Mobile Secure]] · [[pudu_ios_secure.h]] · [[PuduSecure]] refs #1077
+
+## 2026-11-29 — Five-minute timeout for cold clang smoke-shim and simctl create calls
+
+- Passed `appBuildTimeout` (300s) to cold `xcrun clang` / `--show-sdk-path`
+  invocations and `simulatorTimeout` (300s) to `simctl create` in
+  `test/ios-simulator.mjs` to eliminate `ETIMEDOUT after 120000 ms` flakes on
+  cold macOS runners. [[iOS Simulator Run]] refs #1073
+
+## 2026-11-29 — Layered C11 node arena, O(1) event ring, and frame-cycle mobile hosts
+
+- Replaced `NSMutableArray`/`NSNumber` node tables and per-event `NSArray`
+  boxing in the iOS host with a flat contiguous C11 `pudu_node_slot` arena
+  (`CFTypeRef` bridged without retain/release on reads) and an O(1) C ring
+  buffer (`pudu_event_slot`), wrapped `pudu_ui_apply` in a single disabled-action
+  `CATransaction`, added FNV-1a text hash dedup + `UIFont` style caching,
+  switched startup from `performSelector:afterDelay:0` to immediate
+  `CFRunLoopPerformBlock` + `CFRunLoopWakeUp`, and added split `PUDU_PERF`
+  telemetry (`uikit_boot_ms`, `pudu_init_ms`, `apply_ms`, `nodes`).
+- Replaced per-commit `malloc`/`free` in the Android host with a persistent
+  grow-only commit buffer, batched JNI local frames 16 instructions per
+  `PushLocalFrame`, and added `CLOCK_MONOTONIC` `PUDU_PERF` telemetry.
+  [[iOS Host Adapter]] · [[pudu_ios_nodes.h]] · [[iOS Host Events]] refs #1045
+
+## 2026-11-29 — GPU-composited OPACITY and TRANSFORM instructions + Std.Mobile.Spring physics
+
+- Added zero-layout GPU layer mutation instructions `TRANSFORM` (121: signed
+  milli-unit `translateX`, `translateY`, `scaleX`, `scaleY`, `rotationDeg`) and
+  `OPACITY` (122: `0..1000` permille) on iOS (`UIView.transform` /
+  `UIView.alpha`) and Android (`PuduBridge.transform` / `View.setAlpha`).
+- Added pure Pudu `Std.Mobile.Spring` damped harmonic spring physics solver
+  (120 Hz sub-stepped semi-implicit Euler, interruptible `retarget`, `snappy`/
+  `bouncy`/`gentle`/`stiff` presets, and `milli`/`permille` fixed-point helpers)
+  plus `Std.Mobile.Stream.transform` and `Std.Mobile.Stream.opacity`.
+  [[Std Mobile Spring]] · [[Std Mobile Stream]] · [[iOS Host Adapter]] refs #1051
+
+## 2026-11-29 — Native TOAST (128) floating overlay on iOS & Android and CI push/PR deduplication
+
+- Added native floating toast/banner overlay instruction `TOAST` (128: tone
+  `Info`/`Success`/`Warning`/`Error`, duration in ms, message) rendered with a
+  frosted squircle pill and spring animation on iOS and a native rounded overlay
+  pill on Android, exposed via `Std.Mobile.Stream.toast`.
+- Unified `.github/workflows/ios-simulator.yml` concurrency group to
+  `ios-simulator-${{ github.head_ref || github.ref_name }}` so `pull_request`
+  runs automatically cancel duplicate `push` runs on the same branch.
+  [[Std Mobile Stream]] · [[iOS Simulator CI]] · [[UsesMobileToast Fixture]] refs #1063
+
+## 2026-11-29 — Pudu Native platform essentials (sandbox dirs, locale, custom fonts, fast prefs, keyboard input modes, accessibility announcements)
+
+- Added six production mobile platform essentials across iOS, Android, and
+  `Std.Mobile`:
+  - Sandboxed app directories (`DIRS` 129 -> `61`: Documents, Caches, Temp)
+  - Localization & regional info (`LOCALE` 130 -> `62`: language, region, currency, timezone, 24-hour clock)
+  - Custom runtime font loading (`FONT` 131: CoreText on iOS, `Typeface` on Android)
+  - Fast key-value preferences (`PREF` 132 -> `63`: `NSUserDefaults` on iOS, `SharedPreferences` on Android)
+  - Keyboard & input modes (`INPUT_MODE` 133: email/number/phone/url/decimal keyboards, return key, secure password masking, autocapitalization)
+  - Accessibility announcements & live state query (`ANNOUNCE` 134, `A11Y_QUERY` 135 -> `64`: VoiceOver/TalkBack announcements + reduceMotion, boldText, screenReader, fontScale)
+- Added `Std.Mobile.Essentials`, `pudu_ios_essentials.h`, `PuduEssentials.java`,
+  and `test-fixtures/stdlib/UsesMobileEssentials.pudu`.
+  [[Std Mobile Essentials]] · [[iOS Host Essentials]] · [[Android Host Essentials]] · [[UsesMobileEssentials Fixture]] refs #1065
+
+## 2026-11-29 — Next-gen declarative mobile App DX and iOS/Android platform services (#1067)
+
+- Added `Std.Mobile.App` declarative MVU runtime (`run`, `runWith`) and fluent view builders over `Std.Mobile.View` and `Std.Mobile.Host`.
+- Added `Std.Mobile.Platform`, `pudu_ios_platform.h`, and `PuduPlatform.java` implementing keyboard frame events (`65`), network reachability (`136` → `66`), native WebSockets (`137..139` → `67`), biometric authentication (`140` → `68`), local notifications (`141` → `69`), screen wake-lock & brightness (`142`), native blur/vibrancy (`143`), deep-link URL events (`70`), and unified permissions query (`144` → `71`).
+- Linked `-framework Network`, `-framework LocalAuthentication`, and `-framework UserNotifications` in `Pudu.Backend.Toolchain.App`.
+  [[Std Mobile App]] · [[Std Mobile Platform]] · [[iOS Host Platform]] · [[Android Host Platform]] · [[UsesMobileNextGen]] refs #1067
+
+## 2026-11-29 — Declarative [app] manifest config for Info.plist, PrivacyInfo.xcprivacy, and AndroidManifest.xml
+
+- Added `AppConfig` and `[app]` section parsing to `Pudu.Compiler.Manifest` (`display-name`, `identifier`, `version`, `build`, `scheme`, `orientation`, `permissions`, and usage descriptions).
+- Wired `[app]` configuration from `pudu.toml` into `Pudu.Backend.Toolchain.App` (`infoPlistWithConfig`, `privacyManifest` generating `PrivacyInfo.xcprivacy`) and `Pudu.Backend.Toolchain.Android` (`packageManifestWithConfig`, `compileApkWithConfig`), plus `app/Main.hs`.
+  [[Compiler Manifest]] · [[Backend Toolchain App]] · [[Backend Toolchain Android]] refs #1069
+
+## 2026-11-29 — Store release packaging: App icons, iOS entitlements & signing, and Android release keystores
+
+- Added `Pudu.Backend.Toolchain.Release` with `ReleaseConfig`, Apple `.entitlements` generation (`aps-environment`, `associated-domains`, `sign-in-with-apple`), iOS `AppIcon` staging + `CFBundleIcons` + `PUDU_IOS_SIGN_IDENTITY` / `PUDU_IOS_PROVISIONING_PROFILE` signing, and Android `mipmap-xxxhdpi/ic_launcher.png` + `PUDU_ANDROID_KEYSTORE` release signing.
+- Parsed `icon`, `associated-domains`, `push-environment`, and `sign-in-with-apple` under `[app]` in `Pudu.Compiler.Manifest` and wired them through `app/Main.hs`, `App.hs`, and `Android.hs`.
+  [[Backend Toolchain Release]] · [[Backend Toolchain App]] · [[Backend Toolchain Android]] refs #1071
+
+## 2026-11-29 — 3-shard parallel iOS Simulator CI with overlapped cold boots and -O1 compiler
+
+- Sharded `.github/workflows/ios-simulator.yml` across 3 parallel runners
+  (`shard: [1, 2, 3]`) and switched the CI compiler build to `-O1` (cached in
+  `ios-dist-O1-*`) so every `pudu build` executes 3–4x faster.
+- Updated `test/ios-simulator.mjs` to accept `--shard=1/3|2/3|3/3`, overlap
+  private iPhone/iPad simulator cold boots (`simctl bootstatus -b`) with
+  parallel `.app` and `refusedApp` prebuilds (`runPool`), and skip booting an
+  unused iPhone simulator on the iPad/fallback shard.
+  [[iOS Simulator CI]] · [[iOS Simulator Run]] refs #1047
+
+## 2026-11-28 — Cached Android host artifacts and allocation-free Mobile.Stream encoding
+
+- `Pudu.Backend.Toolchain.Android` now caches the compiled NDK C JNI host object (`pudu_android_host.o`), dexed `org.pudu.*` Java host (`classes.dex`), and RSA-2048 debug signing keystore (`build.jks`) via `Pudu.Backend.Toolchain.Cache`, eliminating redundant NDK/JVM/keytool work on APK rebuilds and enabling in-place `adb install -r` upgrades.
+- `Std.Mobile.Stream` eliminates per-word intermediate 4-byte array allocations in `words` and uses bulk `concat` in `texted`/`field` for lower-allocation 120 Hz frame encoding.
+
+## 2026-11-29 — 120 Hz ProMotion CADisplayLink and Android Choreographer vsync frame ticks
+
+- Added hardware-paced display-link frame ticks (`FRAME` instruction 120,
+  `TICK` event 60) on iOS via `CADisplayLink` with ProMotion
+  `CAFrameRateRange` (coalescing unread ticks so animations never backlog) and
+  on Android via `Choreographer.FrameCallback` in `PuduBridge.java`.
+- Added `Std.Mobile.Stream.frame(out, active, preferredHz)`,
+  `Std.Mobile.View.Event.Tick(UInt32, Int64)`, and `Std.Mobile.Events` decoding.
+  [[iOS Host Motion]] · [[Std Mobile Stream]] · [[Std Mobile Events]] refs #1049
+
+## 2026-11-29 — Native BOX surface styling (background, squircle radius, border, padding, elevation)
+
+- Added fixed-point `BOX` (123) view-stream instruction for native card, pill,
+  and container surface styling on iOS (`CALayer` continuous squircle
+  `cornerCurve`, border, drop shadow, and `UIStackView` `layoutMargins`) and
+  Android (`GradientDrawable`, `View.setPadding`, and Material 3
+  `View.setElevation`).
+- Added `Std.Mobile.Stream.box` and `test-fixtures/stdlib/UsesMobileBox.pudu`.
+  [[Std Mobile Stream]] · [[iOS Host Adapter]] · [[UsesMobileBox Fixture]] refs #1053
+
+## 2026-11-29 — Native LAYOUT instruction (width, height, spacing, alignment, distribution, visibility)
+
+- Added fixed-point `LAYOUT` (124) view-stream instruction for deterministic
+  native sizing, stack gap spacing, alignment, distribution, and visibility on
+  iOS (in-place AutoLayout width/height constraints + `UIStackView` spacing/
+  alignment/distribution + `view.hidden`) and Android (`LayoutParams` +
+  `LinearLayout` divider/gravity + `View.GONE`).
+- Added `Std.Mobile.Stream.layout` and `test-fixtures/stdlib/UsesMobileLayout.pudu`.
+  [[Std Mobile Stream]] · [[iOS Host Adapter]] · [[UsesMobileLayout Fixture]] refs #1055
+
+## 2026-11-29 — Zero-overhead native 2D GPU Canvas (CANVAS kind 30 + DRAW 125)
+
+- Added native 2D vector drawing surface `CANVAS` (kind 30) and atomic
+  display-list instruction `DRAW` (125: `CLEAR`, `RECT`, `RRECT`, `CIRCLE`,
+  `LINE`, `ARC` in fixed-point milli-points and packed RGBA) backed by
+  CoreGraphics/Metal (`PuduCanvasView`) on iOS and Hardware `Canvas`/Skia on
+  Android with zero third-party dependencies.
+- Added `Std.Mobile.Canvas`, `Std.Mobile.Stream.CANVAS`, `Std.Mobile.Stream.draw`,
+  and `test-fixtures/stdlib/UsesMobileCanvas.pudu`.
+  [[Std Mobile Canvas]] · [[Std Mobile Stream]] · [[UsesMobileCanvas Fixture]] refs #1057
+
+## 2026-11-29 — Programmatic FOCUS (126) and SCROLL_TO (127) on iOS and Android
+
+- Added `FOCUS` (126) for programmatic keyboard focus/blur (`becomeFirstResponder`/
+  `resignFirstResponder` on iOS; `requestFocus`/`InputMethodManager` on Android)
+  and `SCROLL_TO` (127) for smooth scrolling to a milli-point Y offset on
+  `SCROLL` or 0-based item index on `LIST`.
+- Added `Std.Mobile.Stream.focus`, `Std.Mobile.Stream.scrollTo`, and
+  `test-fixtures/stdlib/UsesMobileFocusScroll.pudu`.
+  [[Std Mobile Stream]] · [[iOS Host Adapter]] · [[UsesMobileFocusScroll Fixture]] refs #1059
+
+## 2026-11-28 — Cached iOS host object and parallel iOS simulator suite
+
+- `Pudu.Backend.Toolchain.App` now compiles the embedded Objective-C iOS host (`pudu_ios_host.m`) into a content-addressed cached object (`pudu_ios_host.o`) via `Pudu.Backend.Toolchain.Cache`, eliminating redundant UIKit/Foundation header recompilation on every `pudu build --app`.
+- `test/ios-simulator.mjs` now builds example and refusal `.app` bundles in parallel, reuses built `.app` bundles across iPhone, iPad, and fallback-iOS simulator runs, and retries `refusedApp` when `simctl launch --console-pty` drops stderr; `.github/workflows/ios-simulator.yml` caches `~/.cache/pudu`.
+
+## 2026-11-28 — Unmatched refutable patterns, default parameters, and qualified call operands drop owned values
+
+- Unmatched owned subjects in `if let`, `let ... else`, and `while let` now drop
+  their payloads before the `else`, fallback, or loop exit runs in both the
+  interpreter and native backend; default parameter expressions are walked by
+  ownership checking so violations are refused and owned locals/temporaries are
+  marked; and qualified calls mark their arguments with `consumeOwned` so early
+  exits in later arguments drop earlier owned temporaries.
+  [[Type Ownership]] · [[Compiler Lower Match]] · [[Eval Loop]] ·
+  [[Backend Drop Programs]] refs #1028
+
+## 2026-11-28 — Early exits in later operands drop earlier owned temporaries
+
+- `captureOwnedOperands` now unwraps owned temporary `CoreBlockValue`s and keeps
+  their already-adopted owner local live across subsequent operands instead of
+  emptying it into a fresh local via `CoreTakeLocal`. Previously, an early exit
+  (`?`, `return`, `break`, or `continue`) in a later operand of a record, tuple,
+  sum, or call dropped the emptied temporary local instead of the live value,
+  silently skipping the drop. Added two-engine regression coverage in
+  [[Backend Drop Programs]]. [[Compiler Lower Drop]] refs #1028
+
+## 2026-11-28 — A lambda's own parameter is not a capture
+
+- A lambda's parameter that carries the same name as an enclosing binding is
+  the parameter, not a capture of the enclosing copy. The native path captured
+  the enclosing name and bound it over the parameter, so the lambda answered
+  with the enclosing value — and refused outright when the two names had
+  different types. The whole-language program found it, and the closure
+  programs now carry the same spelling, another type, and a lambda written
+  inside a lambda. refs #1028
+
+## 2026-11-28 — The refusal audit reads every refusal
+
+- The refusal scanner now finds a refusal whose message is interpolated as
+  well as one written as a literal, and audits the frame lowering beside the
+  emitter and the source lowering, so the native path's own refusals are all
+  in the inventory. The check compares the inventory by equality and reads the
+  per-area family counts from the comparison table, so a stale row or a
+  drifting count fails the gate. The audit carries 283 branches in 268 kinds
+  across 49 sites and 53 families. refs #1028
+
+## 2026-11-28 — A dispatch subject in a runtime choice
+
+- A mutable receiver holds a choice of the concrete types assigned to it, so a
+  native copy of a `dynamic Trait` body reads a choice where the facts name
+  the trait's sum. Each alternative of that choice is the variant of the type
+  it carries, so the dispatch match reads the trait's own variants and the
+  native build answers the stored dynamic callable the interpreter does
+  instead of refusing a variant pattern on a value without variants. refs #1028
+
+## 2026-11-27 — Dynamic dispatch in a runtime copy
+
+- A call that gives a `dynamic Trait` parameter a value with another runtime
+  layout gets a native copy of the callee; the copy holds the concrete value
+  while the body's facts still name the trait's sum. The receiver is put back
+  in its variant before the dispatch match, so the native build answers the
+  dynamic call the interpreter does instead of refusing a variant pattern on a
+  value without variants. refs #1028
+
+## 2026-11-27 — Refusal audit
+
+- [[Native Refusal Audit]] compares every explicit refusal branch in the native compilation path with the coverage ledger: the inventory is generated from the sources, every site names the ledger area that owns it, and a gate fails when a branch appears that the page does not record. refs #1028
+
+## 2026-11-27 — Ownership documents
+
+- The ownership documents describe the transfer list rather than the removed 32-position transfer mask. refs #1028
+
+## 2026-11-27 — Callback width
+
+- The native callback runtime refuses no argument count: thirty-two cells live on the C stack, a wider call allocates the array on the heap and releases it as soon as the callee's frame holds the arguments. A foreign callback at the bridge's declared width (the context and thirty-one values) is answered identically by the interpreter and the native build. refs #1028
+
+## 2026-11-27 — Preserve drop glue type identity
+
+- Keep distinct nominal module/type paths on distinct native drop glue functions; add interpreter/native conformance coverage for identities that collide under punctuation sanitization. refs #1028
+- Break the `MethodValue → Loan → Drop → Method` module cycle via `dropTarget` in `Lower.Drop`, take owned temporary locals once (`CoreTakeLocal`), drop parameters in reverse declaration order, capture owned operands before `CoreNeverType` stops in aggregates, and keep moved arguments in interpreter temporary drop scopes across depth-limit refusals. refs #1028
+
+## 2026-11-28 — UDP, Unix Domain Sockets, DNS, and SSRF-Pinned Connect
+
+- Added `Std.Net.Transport` backed by `Pudu.Backend.Runtime.Host.NetExtra` and `Pudu.Eval.Socket`: UDP datagrams (`bindUdp`, `sendTo`, `recvFromWithin`), owner-restricted (`0600`) Unix domain sockets (`listenUnix`, `connectUnix`), explicit DNS resolution (`resolveHost`), TCP socket options (`setNoDelay`, `setKeepAlive`), and DNS-rebinding-immune SSRF-safe connect (`isPublicIp`, `connectSafe`).
+
+## 2026-11-28 — Asymmetric Cryptography (HKDF, X25519, Ed25519, EdDSA JWT)
+
+- Added zero-dependency constant-time C11 + `crypton` interpreter kernels for RFC 7748 X25519 (rejecting all-zero small-order shared secrets) and RFC 8032 Ed25519 (enforcing canonical `S < L`, `y < p`, and small-order key rejection), RFC 5869 HKDF-SHA256 in `Std.Crypto`, and `Ed25519Key` (`EdDSA`) in `Std.App.Jwt`.
+
+## 2026-11-28 — Hardened WebSocket, SSE, JWT, Trace Context, Random floats, Math helpers, and Barrier
+
+- Added `Std.Http.WebSocket` (RFC 6455 handshake + frame codec hardened against CSWSH, smuggling, micro-fragment OOM, and length bypasses), `Std.Http.Sse` (WHATWG SSE hardened against CRLF/NUL splitting and unbounded line/event DoS), `Std.Auth.Jwt` (HS256 strictly whitelisted, constant-time HMAC, claim validation), and `Std.Trace` (W3C `traceparent`).
+- Added `Std.Random` floating-point draws (`float`, `floatBetween`, Box-Muller `normal`), `Std.Math.Float` (`approxEqual`, `log`, `sign`, `smoothstep`, `remap`), and reusable `Barrier` in `Std.Concurrent.Coordinate`.
+  [[Std Http WebSocket]] · [[Std Http Sse]] · [[Std Auth Jwt]] · [[Std Trace]] · [[Uses Web Security Math]]
+
+## 2026-11-28 — Production core stdlib: C11 atomics, RwLock, buffered streams, walkDir, Timer, and channel patterns
+
+- Added C11 `<stdatomic.h>` lock-free `AtomicInt`/`AtomicBool` and writer-preference `RwLock` in both interpreter and native C11 runtime (`Pudu.Backend.Runtime.Host.Atomic` + `Std.Sync`).
+- Added `Std.Io.Stream` (`Reader`/`Writer` traits, `MemoryReader`/`MemoryWriter`, bypass-copy `BufReader`/`BufWriter`, `LimitReader`, `TeeReader`, bounded `copy`/`copyN`/`readAll`).
+- Added iterative, symlink-cycle-safe `Std.Fs.walkDir`, drift-free monotonic `Std.Concurrent.Timer` (`Ticker`, `sleepCancelable`), and `Std.Channel` `OneShot`, `Watch`, and `selectTwoWithin`.
+  [[Backend Runtime Host Atomic]] · [[Std Io Stream]] · [[Std Concurrent Timer]] · [[Uses Production Core]]
+
+## 2026-11-28 — Fast native number parsing and stdlib parsers
+
+- Added `Str.toIntRadix(radix)` (bases 2–36) in both the interpreter and native C11 backend, optimized `pudu_text_int_read` with SWAR 8-digit chunking and division-free `cutoff`/`cutlim` overflow checks, and optimized `pudu_text_float_read` with Clinger's exact binary64 fast path and a stack-buffered `strtod` fallback.
+- Added `Std.Bool.parse`/`parseOr`, `Std.Math.Float.parse`/`parseOr`, `Std.Text.parseInt`/`parseIntRadix`/`parseFloat`/`parseDecimal`/`parseBool` and width-checked `parseInt8`..`parseUInt64`, `Std.Text.Parse.radix`/`float`/`decimal`, and delegated `Std.Text.wholeOf`/`countOf` to `Str.toInt` (fixing `INT64_MIN`).
+  [[Eval Builtin TextNumber]] · [[Native Text Number]] · [[Std Text]] · [[Std Text Parse]] · [[Std Bool]] · [[Std Math Float]]
+
+## 2026-11-26 — Buffer bounds and counted kernel corpus
+
+- Interpreter buffer bounds no longer overflow near the Int maximum (#1023); the counted-allocation run now loads library-importing programs and covers the flat table and the JSON/XML/CSV and binary codecs (#1022). Undisposed `Sync` cells are released at program exit (#1026); the counted run also counts `realloc`. The Records, tuples, sums and collections row is Implemented after an independent review.
+- Independent review of the kernel promotion recorded on the PR; the native-kernels handoff is closed. refs #1022
+
+## 2026-11-26 — User drop and moves on every exit path
+
+- Checker ownership walk, interpreter drop scopes, and native drop glue/drop tables; two-engine traces cover normal exit, return, break, continue, `?`, matches, replacement and stops. refs #1028
+- Async functions and async lambdas hand owned parameters to their task, which drops them when it ends. refs #1028
+- Owning tasks are awaited where they are made (E4010); a value that needs drop is not used where a type parameter stands (E4011); payload-free variants of sums that need drop build. refs #1028
+- E4011 is decided at every instantiation of a generic value, so function values, qualified calls, method type parameters and borrows cannot carry a value that needs drop into a generic body; an async method taking self by value is covered by E4010. refs #1028
+- `Self` is a type parameter like any other: a trait default inherited by an implementation whose target needs drop is refused at that implementation, and a dereference or a pattern over a borrow cannot move a value that needs drop out of it (E4012). refs #1028
+- An awaited result that needs drop belongs to the scope that awaited it, and is dropped when that scope ends. refs #1028
+
+## 2026-11-25 — In-place map and set updates
+
+- Map and set insert, put and remove on a value held once rewrite its own tree; the Maps benchmark went from 0.21 s to 0.09 s natively. refs #1019
+
+## 2026-11-25 — Server rendering without repeated work
+
+- Word-at-a-time escaping, kept closed markup, identity-kept rendered text, and a header-pair kernel. refs #1021
+
+## 2026-11-25 — Ledger audit probes
+
+- Two-engine programs for each Partial ledger claim; qualified calls through another module's callable constant compile natively. refs #1022 refs #1020
+- Native comparisons between a sequence's array held as a runtime choice and an empty array literal compare their elements, as the interpreter does. refs #1024
+
+## 2026-11-25 — Borrowed local operands
+
+- Native operations that only read an operand read a local in its own slot instead of a retained copy. refs #1008
+## 2026-11-25 — Kept HTML fragments
+
+- `Std.Html.Memo` keeps rendered fragments by key in a shared cache, so page chrome that is the same on every request is built and rendered once; a page with a 24-link footer renders 9× faster natively. refs #1013
+## 2026-11-25 — Parallel C units
+
+- Large native programs compile as concurrent C units linked with ThinLTO; the website's native build went from about 92–104 s to about 50 s with identical pages. refs #1003
+## 2026-11-25 — URL component kernel
+
+- `Std.Url.encodeComponent` percent-encodes through the `urlEncodeComponent` kernel in one pass and returns unchanged text without allocating; a million encodes went from 1.83 s to 0.06 s natively. refs #1007
+## 2026-11-25 — Void base element
+
+- Native HTML rendering treats `base` as a void element, as the interpreter does; a new parity program covers every void element, lists and a wide set of attributes. refs #1014
+
 ## 2026-11-25 — ASCII text case
 
 - Native `toUpper` / `toLower` map ASCII text through a 128-entry table and return unchanged ASCII text without allocating; a loop of ASCII case calls went from 1.58 s to 0.19 s. refs #1001

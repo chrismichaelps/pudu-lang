@@ -81,6 +81,19 @@ keptWhenConfined builtin = case builtin of
   MutexDisposeBuiltin -> True
   MutexCloseBuiltin -> True
   ForgetThreadBuiltin -> True
+  AtomicOpenBuiltin -> True
+  AtomicLoadBuiltin -> True
+  AtomicStoreBuiltin -> True
+  AtomicSwapBuiltin -> True
+  AtomicFetchAddBuiltin -> True
+  AtomicCompareExchangeBuiltin -> True
+  AtomicDisposeBuiltin -> True
+  RwLockOpenBuiltin -> True
+  RwLockReadAcquireBuiltin -> True
+  RwLockReadReleaseBuiltin -> True
+  RwLockWriteAcquireBuiltin -> True
+  RwLockWriteReleaseBuiltin -> True
+  RwLockDisposeBuiltin -> True
   _ -> False
 
 {-| Stop the program at `spanValue` when this process is confined and the

@@ -85,6 +85,21 @@ export type Event
   | Opened(UInt32, Bool)
   | Shared(UInt32, Bool)
   | Pasted(UInt32, Str)
+  | KeychainValue(UInt32, Str, Bool)
+  | PowerState(UInt32, Int32, UInt32)
+  | MediaPicked(UInt32, Str, Bool)
+  | Tick(UInt32, Int64)
+  | Dirs(UInt32, Str)
+  | Localized(UInt32, Str)
+  | PrefValue(UInt32, Str)
+  | A11yState(UInt32, UInt32, Int32)
+  | Keyboard(Int32, Int32)
+  | NetState(UInt32, UInt32)
+  | WsEvent(UInt32, UInt32, Str)
+  | BiometricResult(UInt32, Bool, Str)
+  | NotifyResult(UInt32, Bool, Str)
+  | UrlOpened(Str)
+  | PermState(UInt32, UInt32)
   | Stopped
 
 /// A node the platform shows: its id, the view it shows, and the nodes of

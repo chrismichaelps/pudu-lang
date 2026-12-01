@@ -28,13 +28,25 @@ Function values under [[Native Closures]].
 
 A lambda captures the enclosing locals among the names it mentions
 (`reachableNames`, the evaluator's own over-approximation), copied when the
-lambda is evaluated. The lifted body declares each capture as a local read from
+lambda is evaluated. A name one of the lambda's own parameters carries is that
+parameter's: the parameter shadows the enclosing binding of the same name, so
+the enclosing copy is not captured and the body reads the parameter it was
+given. The lifted body declares each capture as a local read from
 its closure, so the body reads the copy and never the enclosing variable. Its
 key is the key of the body it was written in plus its offset, so a lambda
 inside a specialized body is lowered once per copy. A key seen before keeps its
 first lowering. The parameters and result come from the lambda's checked
 function type. A lambda returning print's Result refuses, and so does an async
 lambda.
+
+Resolved Grill Log: a parameter that shadows an enclosing binding of the same
+name is the parameter, and the enclosing binding is not captured. _Rationale:_ a
+parameter is nearer than any enclosing name, so a capture of the same name
+would shadow the parameter in the lifted body and the lambda would read the
+enclosing copy — answering with the wrong value, and refusing outright when the
+two names have different types. _Rejected:_ capturing the enclosing name and
+letting the capture win, which answers a different program than the one
+written.
 
 ## Calls through values
 
@@ -44,6 +56,12 @@ arguments use the checked closure input types for dynamic widening before
 the call is emitted, including calls with a hidden default argument count.
 
 ## Resolved Grill Log
+
+- **Q:** Who owns an async function's parameters natively? **A:** Its task. The
+  outer call only makes the task, and an async lambda's body ends when the task
+  is made, so dropping there would run before the body. _Rationale:_ the task
+  is the only place that runs after the body. Rejected: dropping at the outer
+  function's end.
 
 - **Q:** Copy or reference captures? **A:** Copy, as the evaluator's snapshot
   does; reassigning a captured `var` later changes nothing the lambda sees.
@@ -91,6 +109,18 @@ to [[Compiler Lower Loan]] with the callee as `Through`. A lambda with
 typed at its declared result, and closes its trailing result over the
 finals.
 
+## Owned closure parameters (#1028)
+
+A closure's parameters are adopted before its body is lowered, so a
+parameter that owns a value needing drop is dropped when the closure's scope
+ends. The body closes the scope it opened; the scope left is the closure's
+own, holding its parameters, so it closes with the body.
+
+Resolved Grill Log: a closure's parameters are ordinary owned binders of the
+closure, as a named function's are of the function. The closure owns the
+value it was handed and drops it when the closure ends; the caller's move
+facts decide whether the closure holds the only reference.
+
 ## Tasks and async lambdas (#846)
 
 An async body lifts as a task: a function of nothing over the names it
@@ -100,6 +130,13 @@ inside an `async with scope` offers it to the innermost scope and the scope's
 joiner, which runs it and stashes a failure for the scope's function. Resolved
 Grill Log: one lifted function serves a written lambda and its async form; a
 task lends no `&mut` parameters and runs only when awaited or joined.
+
+`lowerTask` and `liftFunction` take the set of handed parameter ids, the
+parameters of an async function that its task owns. A captured handed local is
+adopted by the lifted body through `adoptOwned`, and a handed parameter is
+captured even when the body never names it. An async lambda does not adopt its
+own parameters: its body ends as soon as the task is made, so the task takes
+them instead.
 
 ## Calls through runtime callable alternatives (#956)
 
@@ -161,3 +198,8 @@ preserve places. The selected callable profile still decides which
 positions, if any, return finals.
 
 Resolved Grill Log: collection callback specialization prefers bound builtin traversals and otherwise adapts any matching stored callable to the held item layout, as indirect calls do.
+## Owned indirect-call arguments (#1028)
+
+Capture temporary owners while evaluating arguments to a stored callable. Retain them through callable and arity selection and argument projection. Only a selected, compatible invocation transfers the owners to the callable; the failing branch retains them for caller cleanup.
+
+Resolved Grill Log: dispatch still evaluates the callee before arguments and does not consume arguments on a noncallable or arity failure.

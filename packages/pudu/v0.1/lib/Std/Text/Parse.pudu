@@ -718,6 +718,105 @@ export fn hexadecimal() -> Parser[Int] {
     })
 }
 
+const RADIX_LOWER: Str = "0123456789abcdefghijklmnopqrstuvwxyz"
+const RADIX_UPPER: Str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+/// A whole number in `base` (`2..36`), case-insensitive, fitting an `Int`.
+/// Compose with `signed(radix(base))` when a leading sign is expected.
+export fn radix(base: Int) -> Parser[Int] {
+  if base < 2 || base > 36 {
+    fail("a radix between 2 and 36")
+  } else {
+    let alphabet = if base <= 10 {
+      RADIX_LOWER.take(base)
+    } else {
+      RADIX_LOWER.take(base) + RADIX_UPPER.slice(10, base)
+    }
+    let expected = "a base-" + display(base) + " integer"
+    fn(input: Input) -> Step[Int] => {
+      let matched = input.rest.spanOf(alphabet)
+      if matched == 0 {
+        Err(Problem{position: input.position, expected: expected})
+      } else {
+        match input.rest.take(matched).toIntRadix(base) {
+          case Some(value) => Ok((value, Input{rest: input.rest.drop(matched), position: input.position + matched}))
+          case None => Err(Problem{position: input.position, expected: expected + " an Int holds"})
+        }
+      }
+    }
+  }
+}
+
+/// Scans a signed decimal/floating-point token span without over-consuming a
+/// trailing `e`/`E` that is not followed by exponent digits.
+fn scanNumberSpan(source: Str) -> Int {
+  var consumed = 0
+  var cur = source
+  if cur.startsWith("-") || cur.startsWith("+") {
+    consumed = consumed + 1
+    cur = cur.drop(1)
+  }
+  let wholeCount = cur.spanOf("0123456789")
+  consumed = consumed + wholeCount
+  cur = cur.drop(wholeCount)
+  var fracCount = 0
+  if cur.startsWith(".") {
+    let afterDot = cur.drop(1)
+    let digits = afterDot.spanOf("0123456789")
+    if wholeCount > 0 || digits > 0 {
+      fracCount = digits
+      consumed = consumed + 1 + digits
+      cur = afterDot.drop(digits)
+    }
+  }
+  if wholeCount == 0 && fracCount == 0 { return 0 }
+  if cur.startsWith("e") || cur.startsWith("E") {
+    var expCur = cur.drop(1)
+    var expLead = 1
+    if expCur.startsWith("-") || expCur.startsWith("+") {
+      expCur = expCur.drop(1)
+      expLead = 2
+    }
+    let expDigits = expCur.spanOf("0123456789")
+    if expDigits > 0 {
+      consumed = consumed + expLead + expDigits
+    }
+  }
+  consumed
+}
+
+/// A finite binary64 floating-point number (optional sign, digits with optional
+/// point, and optional `e`/`E` exponent), converted through `Str.toFloat`.
+export fn float() -> Parser[Float] {
+  fn(input: Input) -> Step[Float] => {
+    let consumed = scanNumberSpan(input.rest)
+    if consumed == 0 {
+      Err(Problem{position: input.position, expected: "a finite floating-point number"})
+    } else {
+      match input.rest.take(consumed).toFloat() {
+        case Some(value) => Ok((value, Input{rest: input.rest.drop(consumed), position: input.position + consumed}))
+        case None => Err(Problem{position: input.position, expected: "a finite floating-point number"})
+      }
+    }
+  }
+}
+
+/// An exact decimal number (optional sign, digits with optional point, and
+/// optional `e`/`E` exponent), converted through `Str.toDecimal`.
+export fn decimal() -> Parser[Decimal] {
+  fn(input: Input) -> Step[Decimal] => {
+    let consumed = scanNumberSpan(input.rest)
+    if consumed == 0 {
+      Err(Problem{position: input.position, expected: "a decimal number"})
+    } else {
+      match input.rest.take(consumed).toDecimal() {
+        case Some(value) => Ok((value, Input{rest: input.rest.drop(consumed), position: input.position + consumed}))
+        case None => Err(Problem{position: input.position, expected: "a decimal number"})
+      }
+    }
+  }
+}
+
 /// Where a position falls in the source, counted from one as a reader counts.
 ///
 /// A problem carries only how many characters were consumed, because counting

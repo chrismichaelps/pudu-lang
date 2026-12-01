@@ -54,6 +54,8 @@ effectSignatures           :: [(Text, Scheme)]
   existing source must retain its original effect ABI; separately named `Within` effects carry the
   new argument. _Rejected:_ an arity-breaking replacement.
 
+Resolved Grill Log: the checker binds `urlEncodeComponent` (issue #1007) as a function from Str to Str with no effect.
+
 ## Cryptographic primitive signatures
 
 SHA3-256/512 and BLAKE2b-256/512 each have `fn(Bytes) -> Bytes`; HMAC-SHA512 has
@@ -318,3 +320,9 @@ synchronized. Existing text primitives and packed identities are unchanged.
 Declare mutexClose(Int) -> Result[(), Str] alongside synchronization effects. Resolved Grill Log: preserve existing schemes; the closed signature table has a bounded exception at 514 lines with no lifecycle logic.
 
 Resolved Grill Log: `htmlRender` takes a reference to a `Std.Html.Html` page and a Bool, and answers Str.
+
+## httpHeaderPairs signature (#1021)
+
+The prelude binds `httpHeaderPairs` as a function from `Str` to an array of `(Str, Str)`, matching the lowering and evaluator entries.
+
+Resolved Grill Log: the checked signature and the runtime answer agree, so a misuse is a checker diagnostic and never a runtime refusal.

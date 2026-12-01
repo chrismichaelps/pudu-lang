@@ -175,7 +175,9 @@ option kind = CoreSumType "Option" [kind]
 
 fixedPrimitives :: [(Text, Primitive)]
 fixedPrimitives =
-  [ ("bufferAlloc", Primitive [intType] bytes [Guard (Below 0 0) "E7004" "buffer allocation size cannot be negative"] (whole KernelBufferAlloc 1))
+  [ ("urlEncodeComponent", Primitive [CoreTextType] CoreTextType [] (whole KernelUrlEncode 1))
+  , ("httpHeaderPairs", Primitive [CoreTextType] (CoreArrayType (CoreTupleType [CoreTextType, CoreTextType])) [] (whole KernelHttpHeaders 1))
+  , ("bufferAlloc", Primitive [intType] bytes [Guard (Below 0 0) "E7004" "buffer allocation size cannot be negative"] (whole KernelBufferAlloc 1))
   , ("bufferSize", Primitive [bytes] intType [] ByteLength)
   , ("bufferReadU64", reading u64 KernelBufferReadU64 8)
   , ("bufferReadI64", reading (CoreIntegerType (SignedKind 64)) KernelBufferReadI64 8)
@@ -236,6 +238,11 @@ fixedPrimitives =
       (whole KernelDeriveKey 4))
   , ("verifyRsaSha256", plain [bytes, bytes, bytes, bytes] CoreBoolType KernelVerifyRsa)
   , ("verifyEcdsaSha256", plain [bytes, bytes, bytes, bytes] CoreBoolType KernelVerifyEcdsa)
+  , ("x25519PublicKeyRaw", plain [bytes] bytes KernelX25519Public)
+  , ("x25519SharedSecretRaw", plain [bytes, bytes] bytes KernelX25519Shared)
+  , ("ed25519PublicKeyRaw", plain [bytes] bytes KernelEd25519Public)
+  , ("ed25519SignRaw", plain [bytes, bytes] bytes KernelEd25519Sign)
+  , ("ed25519VerifyRaw", plain [bytes, bytes, bytes] CoreBoolType KernelEd25519Verify)
   , ("sealBytes", Primitive [bytes, bytes, bytes, bytes] (option bytes) []
       (Optional (Call KernelSealFits [] [0, 1]) (Call KernelSeal [] [0 .. 3])))
   , ("openSealedBytes", Primitive [bytes, bytes, bytes, bytes] (option bytes) []

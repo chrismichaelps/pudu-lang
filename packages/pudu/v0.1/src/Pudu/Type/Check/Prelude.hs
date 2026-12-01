@@ -165,6 +165,16 @@ declareBuiltinConstructors = do
     (monotype (FunctionTypeValue False [bytesType, bytesType, bytesType, bytesType] boolType))
   bindName "verifyEcdsaSha256"
     (monotype (FunctionTypeValue False [bytesType, bytesType, bytesType, bytesType] boolType))
+  bindName "x25519PublicKeyRaw"
+    (monotype (FunctionTypeValue False [bytesType] bytesType))
+  bindName "x25519SharedSecretRaw"
+    (monotype (FunctionTypeValue False [bytesType, bytesType] bytesType))
+  bindName "ed25519PublicKeyRaw"
+    (monotype (FunctionTypeValue False [bytesType] bytesType))
+  bindName "ed25519SignRaw"
+    (monotype (FunctionTypeValue False [bytesType, bytesType] bytesType))
+  bindName "ed25519VerifyRaw"
+    (monotype (FunctionTypeValue False [bytesType, bytesType, bytesType] boolType))
   bindName "sealBytes"
     ( monotype
         ( FunctionTypeValue False
@@ -360,6 +370,11 @@ declareBuiltinConstructors = do
             (NominalType "Str" [])
         )
     )
+  {-| A URL component percent-encoded; see `Pudu.Eval.UrlEncode`. -}
+  bindName "urlEncodeComponent" (monotype (FunctionTypeValue False [NominalType "Str" []] (NominalType "Str" [])))
+  {-| A request head's header pairs, or none for the caller to read; see
+      `Pudu.Eval.HttpHeaders`. -}
+  bindName "httpHeaderPairs" (monotype (FunctionTypeValue False [NominalType "Str" []] (NominalType "Array" [TupleTypeValue [NominalType "Str" [], NominalType "Str" []]])))
   {-| A `Std.Binary` node tree as bytes; see `Pudu.Eval.Binary`. -}
   bindName "binaryEncode"
     (monotype (FunctionTypeValue False [ReferenceTypeValue False (NominalType stdBinaryNodeId [])] (NominalType "Bytes" [])))
@@ -473,6 +488,14 @@ effectSignatures =
   , ("socketFinish", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("socketPeer", monotype (FunctionTypeValue False [integerType] (resultOf stringType)))
   , ("socketPort", monotype (FunctionTypeValue False [integerType] (resultOf integerType)))
+  , ("udpBind", monotype (FunctionTypeValue False [stringType, integerType] (resultOf integerType)))
+  , ("udpSendTo", monotype (FunctionTypeValue False [integerType, stringType, integerType, bytesType] (resultOf integerType)))
+  , ("udpRecvFromWithin", monotype (FunctionTypeValue False [integerType, integerType, integerType] (resultOf bytesType)))
+  , ("unixListen", monotype (FunctionTypeValue False [stringType, integerType] (resultOf integerType)))
+  , ("unixConnect", monotype (FunctionTypeValue False [stringType] (resultOf integerType)))
+  , ("netResolve", monotype (FunctionTypeValue False [stringType] (resultOf stringType)))
+  , ("socketSetNoDelay", monotype (FunctionTypeValue False [integerType, boolType] (resultOf unitTypeValue)))
+  , ("socketSetKeepAlive", monotype (FunctionTypeValue False [integerType, boolType] (resultOf unitTypeValue)))
   , ("tlsConnect", monotype (FunctionTypeValue False [stringType, integerType] (resultOf integerType)))
   , ("gzipCompress", monotype (FunctionTypeValue False [bytesType, integerType, integerType] (resultOf bytesType)))
   , ("deflateRaw", monotype (FunctionTypeValue False [bytesType, integerType, integerType] (resultOf bytesType)))
@@ -506,6 +529,19 @@ effectSignatures =
   , ("mutexDispose", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("mutexClose", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("forgetThread", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("atomicOpen", monotype (FunctionTypeValue False [integerType] integerType))
+  , ("atomicLoad", monotype (FunctionTypeValue False [integerType] (resultOf integerType)))
+  , ("atomicStore", monotype (FunctionTypeValue False [integerType, integerType] (resultOf unitTypeValue)))
+  , ("atomicSwap", monotype (FunctionTypeValue False [integerType, integerType] (resultOf integerType)))
+  , ("atomicFetchAdd", monotype (FunctionTypeValue False [integerType, integerType] (resultOf integerType)))
+  , ("atomicCompareExchange", monotype (FunctionTypeValue False [integerType, integerType, integerType] (resultOf boolType)))
+  , ("atomicDispose", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("rwLockOpen", monotype (FunctionTypeValue False [] integerType))
+  , ("rwLockReadAcquire", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("rwLockReadRelease", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("rwLockWriteAcquire", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("rwLockWriteRelease", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("rwLockDispose", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("cellGet", polytype [("T", 0)] [] (FunctionTypeValue False [integerType] (resultOf (RigidType "T"))))
   , ("cellSwap", polytype [("T", 0)] [] (FunctionTypeValue False [integerType, RigidType "T"] (resultOf (RigidType "T"))))
   , ("secureRandomBytes", monotype (FunctionTypeValue False [integerType] (resultOf bytesType)))

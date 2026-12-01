@@ -93,3 +93,9 @@ and set algebra check the argument family after evaluation and then
 settle a shared collection layout.
 
 Resolved Grill Log: a store folds every key into one signed word before lookup, insertion and removal, an Int already beyond that word included, so its keys always read back within Int as evaluation keeps them.
+
+## Temporary set members (#1028)
+
+Set members are held in source order through carrier selection and orderability checks. A completed set takes their owners; a rejected member leaves all earlier values registered for cleanup.
+
+Resolved Grill Log: finish every member check and projection before transferring ownership into the set value.

@@ -42,6 +42,9 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     cbits/pudu_ios_values.h
                     cbits/pudu_ios_image.h
                     cbits/pudu_ios_system.h
+                    cbits/pudu_ios_secure.h
+                    cbits/pudu_ios_essentials.h
+                    cbits/pudu_ios_platform.h
                     cbits/pudu_ios_capability_test.h
                     cbits/pudu_android_host.c
                     cbits/pudu_android_capabilities.h
@@ -72,6 +75,9 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     android/org/pudu/PuduFetch.java
                     android/org/pudu/PuduImage.java
                     android/org/pudu/PuduSystem.java
+                    android/org/pudu/PuduSecure.java
+                    android/org/pudu/PuduEssentials.java
+                    android/org/pudu/PuduPlatform.java
                     cbits/pudu_audio.c
                     cbits/pudu_audio_stream.c
                     cbits/pudu_audio.h
@@ -201,7 +207,9 @@ library
     Pudu.Backend.Runtime.Kernel.Column
     Pudu.Backend.Runtime.Kernel.Csv
     Pudu.Backend.Runtime.Kernel.Html
+    Pudu.Backend.Runtime.Kernel.Http
     Pudu.Backend.Runtime.Kernel.Json
+    Pudu.Backend.Runtime.Kernel.Url
     Pudu.Backend.Runtime.Kernel.Mac
     Pudu.Backend.Runtime.Kernel.Natural
     Pudu.Backend.Runtime.Kernel.Seal
@@ -209,9 +217,11 @@ library
     Pudu.Backend.Runtime.Kernel.Sha3
     Pudu.Backend.Runtime.Kernel.Sort
     Pudu.Backend.Runtime.Kernel.Swiss
+    Pudu.Backend.Runtime.Kernel.Curve25519
     Pudu.Backend.Runtime.Kernel.Verify
     Pudu.Backend.Runtime.Kernel.Xml
     Pudu.Backend.Runtime.Host
+    Pudu.Backend.Runtime.Host.Atomic
     Pudu.Backend.Runtime.Host.Audio
     Pudu.Backend.Runtime.Host.Callback
     Pudu.Backend.Runtime.Host.Child
@@ -226,6 +236,7 @@ library
     Pudu.Backend.Runtime.Host.Raster
     Pudu.Backend.Runtime.Host.Math
     Pudu.Backend.Runtime.Host.Net
+    Pudu.Backend.Runtime.Host.NetExtra
     Pudu.Backend.Runtime.Host.Process
     Pudu.Backend.Runtime.Host.Scope
     Pudu.Backend.Runtime.Host.Signal
@@ -272,8 +283,10 @@ library
     Pudu.Backend.Toolchain.Probe
     Pudu.Backend.Toolchain.Android
     Pudu.Backend.Toolchain.App
+    Pudu.Backend.Toolchain.Release
     Pudu.Backend.Toolchain.Assets
     Pudu.Backend.Toolchain.Process
+    Pudu.Backend.Toolchain.Split
     Pudu.Compiler
     Pudu.Compiler.Constants
     Pudu.Compiler.Cache
@@ -317,6 +330,7 @@ library
     Pudu.Compiler.Lower.Decimal
     Pudu.Compiler.Lower.Dynamic
     Pudu.Compiler.Lower.Default
+    Pudu.Compiler.Lower.Drop
     Pudu.Compiler.Lower.Keyed
     Pudu.Compiler.Lower.WordMap
     Pudu.Compiler.Lower.Store
@@ -330,6 +344,7 @@ library
     Pudu.Compiler.Lower.Primitive
     Pudu.Compiler.Lower.MultiMap
     Pudu.Compiler.Lower.Loan
+    Pudu.Compiler.Lower.Markup
     Pudu.Compiler.Lower.Range
     Pudu.Compiler.Lower.Bytes
     Pudu.Compiler.Lower.Control
@@ -374,7 +389,9 @@ library
     Pudu.Eval.Capture
     Pudu.Eval.Csv
     Pudu.Eval.HtmlRender
+    Pudu.Eval.HttpHeaders
     Pudu.Eval.Json
+    Pudu.Eval.UrlEncode
     Pudu.Eval.Binary
     Pudu.Eval.Xml
     Pudu.Eval.Call.Argument
@@ -395,6 +412,7 @@ library
     Pudu.Eval.DeclaredOwner
     Pudu.Eval.Install
     Pudu.Eval.Env
+    Pudu.Eval.Drop
     Pudu.Eval.Frozen
     Pudu.Eval.Foreign
     Pudu.Eval.Foreign.Argument
@@ -575,6 +593,12 @@ library
     Pudu.Type.Formation.Order
     Pudu.Type.Formation.Shell
     Pudu.Type.Marker
+    Pudu.Type.Drop
+    Pudu.Ownership
+    Pudu.Type.Ownership
+    Pudu.Type.Ownership.Declaration
+    Pudu.Type.Ownership.Flow
+    Pudu.Type.Ownership.Pattern
     Pudu.Type.Implementation
     Pudu.Type.Proof
     Pudu.Type.Proof.Match

@@ -21,6 +21,7 @@ tags: [moc, module]
 - [[Core Frame IR]] · [[Compiler Frame Lowering]] · [[Compiler Frame State]] · [[Compiler Frame Body]] · [[Native Frame Lowering Tests]] — pure native continuation lowering (#499).
 
 - [[Repository README]] · [[Native Progress Generator]] · [[Native Progress Tests]] · [[Native Progress Workflow]] — auditable C11 completion publishing.
+- [[Native Refusal Scanner]] · [[Native Refusal Tests]] · [[Native Refusal Audit]] — every native refusal branch classified against the coverage ledger.
 - [[UIKit Coverage Inventory]] · [[UIKit Coverage Tests]] — measured platform class and trait coverage of the iOS host.
 - [[src/Ark/_MOC|Ark Modules]] — engine library and focused conformance gates.
 
@@ -156,6 +157,8 @@ tags: [moc, module]
 - [[Eval Csv]] — native separated-record scan behind `Std.Csv`.
 - [[Eval Json]] — native JSON decoder and encoder behind `Std.Json`.
 - [[Eval Html Render]] — native page rendering behind `Std.Html.render` and `document`.
+- [[Eval Url Encode]] — percent-encoding behind `Std.Url.encodeComponent` through the `urlEncodeComponent` builtin.
+- [[Eval Http Headers]] — the evaluator side of `httpHeaderPairs`, with the same empty-array refusal as [[Native HTTP Header Kernel]].
 - [[Eval Xml]] — native XML reader behind `Std.Xml`.
 - [[Runtime Column Kernels]] — vectorized columnar database storage layouts.
 - [[Eval Column]] — evaluator adapters for vectorized columnar operations.

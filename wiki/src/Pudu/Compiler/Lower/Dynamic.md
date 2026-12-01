@@ -7,8 +7,8 @@ aliases: [Compiler Lower Dynamic]
 ---
 # Compiler Lower Dynamic
 
-Export dynamicSums, isDynamic, widen, widenBlock, widenTo, writtenType and
-pathText. `dynamicSums` gives every trait a sum over its implementing types:
+Export dynamicSums, isDynamic, widen, widenBlock, widenTo, dynamicSubject,
+writtenType and pathText. `dynamicSums` gives every trait a sum over its implementing types:
 one variant per concrete payload, holding that value. The sum is filed under the trait's own
 identity inside a `dynamic` module no program can declare, which is what
 [[Compiler Lower Types]] forms a `dynamic Trait` to.
@@ -19,6 +19,11 @@ one of the implementing types. A literal whose members are expected dynamic
 (an array, tuple, record, variant, block, `if` or `match`) is built again
 with each member widened, to any depth. `widenBlock` widens a block's
 result and `widenTo` answers the widened value beside its type.
+
+`dynamicSubject` answers the subject a dispatch match reads. A concrete
+receiver widens into its variant. A receiver the runtime holds in a choice of
+concrete types answers each alternative as the variant of the type it
+carries, so the match reads the trait's own sum.
 
 `writtenType` forms a written type with the given names rigid; resolution
 has already made every path canonical. [[Compiler Lower Method]] reads
@@ -116,3 +121,14 @@ Resolved Grill Log: Oversized Int values widen by their retained layout. When a 
 ## Held collection member selection
 
 Resolved Grill Log: A missing member evaluates the held receiver once before reporting its runtime owner or shape.
+
+## The subject a dispatch match reads (#1028 audit)
+
+Resolved Grill Log: a dispatch match reads the trait's sum, so its subject is
+that sum. A concrete receiver widens into the variant the sum gives it. A
+receiver the runtime holds in a choice of concrete types names its
+alternatives by position rather than by the trait's tags, so each alternative
+becomes the variant of the type it carries. Reading the choice's own
+alternatives would match a trait's variant pattern against a value that has
+no such variant. A carrier the trait's sum does not name has no variant to
+become, so the receiver is left as it was.

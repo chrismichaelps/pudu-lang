@@ -124,3 +124,8 @@ diagnostic.
 Resolved Grill Log: keep the call machinery's span-keyed table and compile each
 part once per body. Rejected: a whole-body compilation memo keyed by source
 span, which would reuse code for distinct generated syntax that shares a span.
+## Construction operand cleanup (#1028)
+
+Tuple, record and collection code registers each marked child in a temporary owner scope while evaluating left to right. A completed value takes ownership of its children; an aborted initializer leaves them for reverse-order cleanup. Direct named calls retain the same owner scope as calls routed through the general coordinator.
+
+Resolved Grill Log: register a value only after its child code succeeds, and transfer only after the complete value has been constructed.
