@@ -1,0 +1,96 @@
+---
+type: module
+path: "@root/packages/pudu/v0.1/src/Pudu/Cli/Api.hs"
+fidelity: Active
+domain: "[[Pudu Program]]"
+subsystem: "[[Tooling]]"
+grammar: "[[grammar/haskell]]"
+depth_score: 0.5
+depth_status: MEDIUM
+coupling: 1.5
+interface_stability: 0.8
+tags: [module, cli, api, lifecycle]
+aliases: [Cli Api, API Index]
+---
+
+# Cli Api
+
+## Purpose
+
+Render the exported API of the program roots as one JSON document, the output of `pudu api --json`. Schema 2 adds, to each export, its documentation shape and its effective lifecycle, and it lists the members of each exported type with their own lifecycle. Schema 1 readers keep working because `version`, `module` and `name` keep their places. [[architecture/API-LIFECYCLE]] defines the lifecycle fields; [[Lifecycle Value]] holds the values and [[Lifecycle Collect]] builds the table this module reads. The command entry point is `apiPaths` in [[Pudu CLI]], which compiles the files and calls `apiIndex` only when no program has errors.
+
+## Interface
+
+| Export | Kind | Meaning |
+|---|---|---|
+| `apiIndex` | `Text -> [ProgramResult] -> Text` | the version and the programs, rendered as one schema-2 document on one line |
+
+## Document shape
+
+```
+{"schema":2,"version":"<version>","exports":[<export>, ...]}
+```
+
+Each export of a program root is an object with these fields, in this order:
+
+| Field | Present | Content |
+|---|---|---|
+| `module` | always | the owning module's name |
+| `name` | always | the exported symbol's name |
+| `shape` | when the documentation index has an entry with the same module and name | that documentation entry, encoded by [[Doc Json]] |
+| `since` | when declared | the release that introduced the declaration |
+| `stability` | always | `{"state":"stable"}`, `{"state":"unstable","feature":...}` or `{"state":"stabilized","since":...}` |
+| `deprecated` | when declared | `since` and `note` always; `useInstead` only when `@use_instead` is declared |
+| `members` | always, possibly empty | one object per lifecycle entry of the owner, each with `name`, `since` (when declared), `stability` and `deprecated` (when declared) |
+
+After the exports, the derive strategies of the program that are exported are appended. Each is the documentation entry of its strategy, with top-level `kind` `"derive"`.
+
+## Invariants
+
+- The output is a single line of JSON. Every string is escaped by `escapeJson`, and every version is rendered by `renderVersion`.
+- The exports of a program are exactly the symbols of the resolution of its root. A program whose root is absent, or whose compile result is missing, contributes nothing.
+- An export without a lifecycle entry is reported as unannotated: stable, with no `since` and no `deprecated`. The table key is the top-level name.
+- `members` comes from the table entries keyed by the owner's name. The list is in the table's key order, which is name order within one owner.
+- An export that has no documentation entry carries no `shape` field. It is never given an empty or invented shape.
+- Derive strategies carry the documentation entry shape of `doc --json`. They have no `stability` and no `members`, so a reader must branch on `kind` before reading lifecycle fields.
+
+## Negative Logic (Prohibited Paths)
+
+- Does not read `lifecycle.json` and does not consult the removal ledger. Removed names are not listed.
+- Does not infer `since` from release tags. A declaration without `@since` has no `since` field.
+- Does not emit tombstones or entries for declarations the resolution does not export.
+- Does not run the compiler. It receives finished programs, and `apiPaths` refuses to call it when any program has errors.
+- Does not emit a `kind` field on ordinary exports, because the kind is carried by `shape`.
+
+## Algorithm
+
+1. For each program, read its root module name. A program without a root or without a compile result yields no exports.
+2. Index the documentation entries of the program whose module is the owner, keyed by name.
+3. Build the lifecycle table of the root module from its header attributes, its attributes and its declarations.
+4. For each resolved export symbol, emit the export: its module and name, the shape when the index has one, the top-level lifecycle, and the members of the table that belong to the export's name.
+5. Append the exported derive strategies of the owner's documentation entries.
+6. Join all programs' entries with commas inside the `exports` array, and prefix the schema and version.
+
+## Edge Cases
+
+- A type's members appear under the export of that type only. A member of a type that is not exported is not listed.
+- A value export and a type export that share a name both receive the same members, because the table key is the name. The member list then repeats for both.
+- A stabilized lifecycle is rendered with the stabilizing release under `stability.since`, which is separate from the top-level `since`.
+- Members have no `shape` and no declaration index.
+
+## Depth
+
+Medium: one pure rendering pass over the resolution, the documentation index and the lifecycle table. The encoding helpers are shared with [[Doc Json]], so the shape bytes match `pudu doc --json` for the same declaration.
+
+## Known gap
+
+Members are listed in name order, not declaration order, and carry no index. Declaration order and an index are the pending part of API-LIFECYCLE phase 6. Readers that depend on field or variant order must use `pudu doc --json`, which keeps source order.
+
+## Grill Log
+
+- **Q:** Why does the export reuse the documentation entry as its `shape` rather than encode a new signature description? **A:** The documentation index already computes each signature, its comment and its span. A second encoder would describe the same declaration twice and the two could drift. Reusing the entry means one description of a signature exists, and a consumer of `doc --json` reads the same bytes here.
+- **Q:** Why do `module` and `name` stay top-level rather than move under `shape`? **A:** Existing readers address an export by module and name: `scripts/api-lifecycle.py`, and the website normalizer, which keeps only module and name from this output. Moving them would break those readers for no gain, so the schema number, not the layout, marks the change.
+
+## Referenced by
+
+[[Pudu CLI]] · [[Cli ReleaseCatalogue]] · [[architecture/API-LIFECYCLE]] · [[Doc Json]] · [[Lifecycle Collect]] · [[Lifecycle Value]] · [[test/api-lifecycle]] · [[test/derive-index]] · [[src/Pudu/_MOC]]

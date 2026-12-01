@@ -1,0 +1,5 @@
+module Main
+
+import Std.Probe as Probe
+
+export fn main() -> Int { Probe.old() + Probe.fresh() }

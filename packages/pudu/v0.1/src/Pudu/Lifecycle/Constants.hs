@@ -1,5 +1,4 @@
-{-| @Lifecycle.Constants — the module that owns lifecycle attributes, their
-    names, and the diagnostic codes that guard them. -}
+{-| @Lifecycle.Constants — lifecycle names, schemas and diagnostic codes -}
 module Pudu.Lifecycle.Constants
   ( lifecycleModule
   , lifecycleAttributes
@@ -14,21 +13,26 @@ module Pudu.Lifecycle.Constants
   , lifecycleSchemas
   , deprecatedUse
   , unstableUse
+  , targetUnavailable
+  , languagePackages
+  , removedName
+  , unresolvedCodes
   ) where
 
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Data.Set (Set)
+import qualified Data.Set as Set
 import Data.Text (Text)
 import Pudu.Frontend.Syntax.Name (ModuleName (..))
 import Pudu.Frontend.Syntax.Tree (AttributeParameter (..))
 
-{-| The module whose attribute declarations carry lifecycle meaning. -}
+{-| Owner of the lifecycle attributes. -}
 lifecycleModule :: ModuleName
 lifecycleModule = ModuleName ("Std" :| ["Lifecycle"])
 
-{-| The attribute names `Std.Lifecycle` declares; no other module may declare them. -}
+{-| Lifecycle attribute names. -}
 lifecycleAttributes :: Set Text
 lifecycleAttributes = Map.keysSet lifecycleSchemas
 
@@ -40,13 +44,11 @@ isLifecycleOwner owner = owner == Just lifecycleModule
 attributeNotAdmitted :: Text
 attributeNotAdmitted = "E1064"
 
-{-| An attribute declared twice with different meanings, or a lifecycle name
-    declared outside `Std.Lifecycle`. -}
+{-| Conflicting attribute declaration, or a lifecycle name declared outside `Std.Lifecycle`. -}
 attributeRedeclared :: Text
 attributeRedeclared = "E3106"
 
-{-| The argument kinds of each lifecycle attribute. Every module starts with
-    these declared, so no program imports `Std.Lifecycle` to write them. -}
+{-| Argument kinds per lifecycle attribute; declared in every module. -}
 lifecycleSchemas :: Map Text [AttributeParameter]
 lifecycleSchemas = Map.fromList
   [ ("since", [TextParameter])
@@ -68,8 +70,7 @@ lifecycleOrder = "E3108"
 lifecycleConflict :: Text
 lifecycleConflict = "E3109"
 
-{-| Lifecycle on a declaration outside the exported API, or more than
-    `@since` on an implementation. -}
+{-| Lifecycle on a private declaration, or more than `@since` on an impl. -}
 lifecycleOnPrivate :: Text
 lifecycleOnPrivate = "E3110"
 
@@ -77,10 +78,26 @@ lifecycleOnPrivate = "E3110"
 lifecycleReplacement :: Text
 lifecycleReplacement = "E3111"
 
-{-| A use of a deprecated declaration from another package. -}
+{-| Use of a deprecated declaration from another package. -}
 deprecatedUse :: Text
 deprecatedUse = "W3005"
 
-{-| A use of an unstable declaration whose feature the package does not accept. -}
+{-| Use of an unstable declaration behind a feature the package does not accept. -}
 unstableUse :: Text
 unstableUse = "W3006"
+
+{-| Use of a declaration newer than the lower bound of `package.language`. -}
+targetUnavailable :: Text
+targetUnavailable = "E3113"
+
+{-| Module roots versioned with the compiler. -}
+languagePackages :: Set Text
+languagePackages = Set.fromList ["Std", "Ark"]
+
+{-| Unresolved name listed in a removal ledger. -}
+removedName :: Text
+removedName = "E3114"
+
+{-| Unresolved-name codes checked against the removal ledger. -}
+unresolvedCodes :: Set Text
+unresolvedCodes = Set.fromList ["E2010", "E2011", "E2013", "E3033"]

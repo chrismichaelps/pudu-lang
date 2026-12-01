@@ -1,6 +1,4 @@
-{-| @Program.Syntax.Walk — every expression a declaration holds, in source
-    order, found with an explicit work stack so deep nesting costs no
-    recursion depth. -}
+{-| @Program.Syntax.Walk — expressions of a declaration, explicit work stack -}
 module Pudu.Frontend.Syntax.Walk
   ( declarationExpressions
   ) where
@@ -31,7 +29,7 @@ data Work
   | BlockWork !(Located Block)
   | ExpressionWork !(Located Expression)
 
-{-| Each expression the declaration holds, outermost first. -}
+{-| Expressions of a declaration, outermost first. -}
 declarationExpressions :: Located Declaration -> [Located Expression]
 declarationExpressions declaration = walk [DeclarationWork declaration]
  where
@@ -51,9 +49,7 @@ declarationWork declaration = case declaration of
   TypeDeclaration {} -> []
   TraitDeclaration trait -> map (FunctionWork . locatedValue) (traitMembers trait)
   ImplDeclaration implementation -> map (FunctionWork . locatedValue) (implFunctions implementation)
-  {-| Derive members walk like ordinary members: the loop unrolls them, so a
-      finding inside one is a finding in every instantiation. A request
-      carries no functions. -}
+  {-| Derive members are walked as functions; a derive request holds none. -}
   DeriveDeclaration value -> map (FunctionWork . locatedValue) (deriveFunctions value)
   DeriveImplDeclaration _ -> []
   MacroDeclaration macroValue -> [ExpressionWork (macroBody macroValue)]

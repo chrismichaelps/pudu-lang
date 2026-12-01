@@ -58,6 +58,7 @@ across repeated calls.
 [[Lane Collection Gate]] checks that lane kernel buffers share collections rather than forcing
 one per call.
 Native executables agree with the interpreter across the corpus — [[Native Parity Gate]] (#956).
+Schema-2 API index carries lifecycle — [[test/api-lifecycle]] checks shape, stability, `since`, `deprecated` and member lifecycle on the lifecycle fixture.
 
 ## Governance and algorithm
 

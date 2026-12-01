@@ -1,11 +1,4 @@
-{-| @Lifecycle.Use — judges each use of a loaded module's declaration against
-    that declaration's lifecycle.
-
-    A use is an imported item, a qualified value `Module.name`, or a qualified
-    type in a signature, annotation or field. Uses inside the declaring package
-    are exempt; a use inside a declaration that is itself deprecated, or
-    unstable behind the same feature, is exempt from that warning. At most one
-    warning is raised per use. -}
+{-| @Lifecycle.Use — use-site lifecycle diagnostics: E3113, W3006, W3005 -}
 module Pudu.Lifecycle.Use
   ( Loaded
   , Judgement (..)
@@ -17,7 +10,6 @@ import qualified Data.List.NonEmpty as NonEmpty
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, mapMaybe)
-import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -37,7 +29,8 @@ import Pudu.Frontend.Syntax.Tree
   , VariantPayload (..)
   )
 import Pudu.Frontend.Syntax.Walk (declarationExpressions)
-import Pudu.Lifecycle.Constants (deprecatedUse, unstableUse)
+import Pudu.Lifecycle.Constants (deprecatedUse, languagePackages, targetUnavailable, unstableUse)
+import Pudu.Lifecycle.Settings (LifecycleSettings (..))
 import Pudu.Lifecycle.Value
 import Pudu.Package.Version (renderVersion)
 import Pudu.Source (Span)
@@ -45,17 +38,17 @@ import Pudu.Source (Span)
 {-| Every loaded module's lifecycle table, keyed by module name. -}
 type Loaded = Map Text (Map LifecycleKey Lifecycle)
 
-{-| One warning to raise: its code, where, the message and the help. -}
+{-| One use-site diagnostic. -}
 data Judgement = Judgement
-  { judgementCode :: !Text
+  { judgementFatal :: !Bool
+  , judgementCode :: !Text
   , judgementSpan :: !Span
   , judgementMessage :: !Text
   , judgementHelp :: !Text
   }
   deriving stock (Eq, Show)
 
-{-| One reference to a loaded declaration, and the lifecycle of the
-    declaration that holds it. -}
+{-| A reference to a loaded declaration and the lifecycle of its enclosing declaration. -}
 data Use = Use
   { useSpan :: !Span
   , useOwner :: !Text
@@ -63,9 +56,9 @@ data Use = Use
   , useWithin :: !Lifecycle
   }
 
-{-| The warnings a module's uses earn, given the features its package accepts. -}
-judgeUses :: ModuleName -> Set Text -> Loaded -> Map LifecycleKey Lifecycle -> [Located Import] -> [Located Declaration] -> [Judgement]
-judgeUses home accepted loaded own imports declarations =
+{-| Diagnostics for a module's uses; at most one per use, in the order E3113, W3006, W3005. -}
+judgeUses :: ModuleName -> LifecycleSettings -> Loaded -> Map LifecycleKey Lifecycle -> [Located Import] -> [Located Declaration] -> [Judgement]
+judgeUses home settings loaded own imports declarations =
   mapMaybe judge (itemUses <> concatMap declarationUses declarations)
  where
   qualifiers = Map.fromList (concatMap qualifierOf imports)
@@ -107,16 +100,25 @@ judgeUses home accepted loaded own imports declarations =
         table <- Map.lookup (useOwner use) loaded
         found <- Map.lookup (TopKey (useName use)) table
         let path = useOwner use <> "." <> useName use
-        case (lifecycleStability found, lifecycleDeprecation found) of
-          (Unstable feature, _)
-            | not (Set.member feature accepted) && not (withinFeature feature (useWithin use)) ->
-                Just (Judgement unstableUse (useSpan use) (path <> " is unstable (feature \"" <> feature <> "\")")
+        case (unavailable (useOwner use) found, lifecycleStability found, lifecycleDeprecation found) of
+          (Just (since, target), _, _) ->
+            Just (Judgement True targetUnavailable (useSpan use)
+              (path <> " is not available in " <> renderVersion target)
+              (path <> " is exported since " <> renderVersion since <> "; raise package.language to \">="
+                <> renderVersion since <> "\", or avoid " <> path))
+          (_, Unstable feature, _)
+            | not (Set.member feature (settingsFeatures settings)) && not (withinFeature feature (useWithin use)) ->
+                Just (Judgement False unstableUse (useSpan use) (path <> " is unstable (feature \"" <> feature <> "\")")
                   ("add \"" <> feature <> "\" to [unstable] features in pudu.toml to accept changes to it"))
-          (_, Just deprecation)
+          (_, _, Just deprecation)
             | not (deprecated (useWithin use)) ->
-                Just (Judgement deprecatedUse (useSpan use) (path <> " is deprecated since " <> renderVersion (deprecatedIn deprecation))
+                Just (Judgement False deprecatedUse (useSpan use) (path <> " is deprecated since " <> renderVersion (deprecatedIn deprecation))
                   (deprecationNote deprecation <> maybe "" ("; use " <>) (lifecycleUseInstead found)))
           _ -> Nothing
+  unavailable owner found = case (settingsTarget settings, lifecycleSince found) of
+    (Just target, Just since)
+      | since > target, Set.member (Text.takeWhile (/= '.') owner) languagePackages -> Just (since, target)
+    _ -> Nothing
   samePackage owner = Text.takeWhile (/= '.') owner == Text.takeWhile (/= '.') (moduleNameText home)
   withinFeature feature within = lifecycleStability within == Unstable feature
   deprecated within = maybe False (const True) (lifecycleDeprecation within)
@@ -124,7 +126,7 @@ judgeUses home accepted loaded own imports declarations =
 moduleNameSegments' :: ModuleName -> NonEmpty Text
 moduleNameSegments' (ModuleName segments) = segments
 
--- The name a top-level declaration's lifecycle is keyed by.
+-- Lifecycle key name of a top-level declaration.
 topName :: Declaration -> Maybe Text
 topName declaration = case declaration of
   BindingDeclaration _ _ (Located _ name) _ _ _ -> Just name
@@ -132,7 +134,7 @@ topName declaration = case declaration of
   TypeDeclaration value -> Just (locatedValue (typeName value))
   _ -> Nothing
 
--- The types a declaration's signature, annotation or fields write.
+-- Types written in a declaration's signature, annotation or fields.
 declarationTypes :: Declaration -> [Located TypeSyntax]
 declarationTypes declaration = case declaration of
   BindingDeclaration _ _ _ annotation _ _ -> maybe [] pure annotation

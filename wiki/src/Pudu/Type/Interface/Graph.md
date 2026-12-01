@@ -127,9 +127,9 @@ Index callback token names in the declaring module's local identities.
 The shared installation pass publishes the qualified registration value
 through the existing interface value path.
 
-## Accepted features (#1084)
+## Lifecycle settings (#1084)
 
-`ImportTypes.importedFeatures` carries the unstable features the consumer's package accepts, read by [[Lifecycle Features]]. `importsFor` leaves it empty; [[Compiler]] fills it from `contextFeatures` for each module, so the set is the same for every module of one program.
+`ImportTypes.importedLifecycle :: LifecycleSettings` carries the unstable features the consumer's package accepts and the release it targets, read by [[Lifecycle Settings]]. `importsFor` leaves it as `noSettings`; [[Compiler]] fills it from `contextLifecycle` for each module, so the settings are the same for every module of one program.
 
 ## Referenced by
 

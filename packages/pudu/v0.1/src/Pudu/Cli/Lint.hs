@@ -277,7 +277,7 @@ compilerFinding value = LintFinding
 compilerRule :: Text -> Text
 compilerRule code = Map.findWithDefault ("compiler-" <> Text.toLower code) code compilerRules
 
-{-| The rule name each compiler warning is reported under. -}
+{-| Rule name per compiler warning code. -}
 compilerRules :: Map.Map Text Text
 compilerRules = Map.fromList
   [ ("W2001", "shadowed-binding")

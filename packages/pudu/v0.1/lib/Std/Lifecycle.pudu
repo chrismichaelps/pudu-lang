@@ -1,19 +1,16 @@
 module Std.Lifecycle
 
-/// The first release of the owning package that exports the declaration it
-/// annotates, as `MAJOR.MINOR.PATCH`. Written once and never changed.
+/// First release of the owning package that exports the declaration, as `MAJOR.MINOR.PATCH`.
 export attribute since(Str)
 
-/// Exported outside the compatibility promise, behind the named feature a
-/// package accepts in its manifest.
+/// Feature name of a declaration outside the compatibility promise.
 export attribute unstable(Str)
 
-/// The release from which a formerly unstable declaration is stable; its
-/// `since` stays the release that first exported it.
+/// Release from which a formerly unstable declaration is stable.
 export attribute stabilized(Str)
 
-/// The release that deprecated the declaration, and why.
+/// Deprecating release and note.
 export attribute deprecated(Str, Str)
 
-/// The exported path that replaces a deprecated declaration.
+/// Exported path that replaces a deprecated declaration.
 export attribute use_instead(Str)

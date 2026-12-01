@@ -33,8 +33,11 @@ This page designs the lifecycle metadata: declared attributes in source, the tar
 
 - Phase 1, done: attribute admission on every declaration kind, including constants and module headers. E1064 is decided in the checker by the attribute's declaring module.
 - Phase 2, done: `Std.Lifecycle` schemas always declared in every module, lifecycle collection with inheritance from module header to members, and diagnostics E3107 to E3111.
-- Phase 3, done: W3005 (deprecated use) and W3006 (unstable use) through [[Lifecycle Use]]; `[unstable] features = [...]` read from `pudu.toml` by [[Lifecycle Features]]; a post-pass over imported items, qualified values and qualified types. Method, field and pattern uses are not yet covered.
-- Phases 4 to 9, pending.- Phases 3 to 9, pending.
+- Phase 3, done: W3005 (deprecated use) and W3006 (unstable use) through [[Lifecycle Use]]; `[unstable] features = [...]` read from `pudu.toml` by [[Lifecycle Settings]]; a post-pass over imported items, qualified values and qualified types. Method, field and pattern uses are not yet covered.
+- Phase 4, done for Std and Ark: a use of a declaration whose `since` is newer than the lower bound of `package.language` is E3113, raised before W3006 and W3005. Dependency requirement bounds are pending.
+- Phase 5, done: E3114 for an unresolved name that a ledger lists as removed, through [[Lifecycle Ledger]]. Both the library ledger (`packages/pudu/v0.1/lib/lifecycle.json`) and the package ledger are read. The `pudu api removed` command and moving the repo-root `api-lifecycle.json` into `lib/` remain pending with phase 9.
+- Phase 6, done: `pudu api --json` emits schema 2 with documentation shape, lifecycle and members through [[Cli Api]]. Member declaration order and index are pending.
+- Phases 7 to 9, pending.
 
 ## B. What exists today, and what is missing
 
@@ -408,7 +411,7 @@ Unknown keys are E2090. A feature name no loaded module declares is a `pudu lint
 | `pudu check` / `run` / `build` / `test` | Availability, deprecation and unstable checks (warnings do not fail) |
 | `pudu lint [--allow CODE]` | Same, failing on warnings (deny mode); W3007 |
 | `pudu lint --fix` | Applies `@use_instead` replacements only when the replacement is a plain path substitution (explicit request; `pudu fmt` never does) |
-| `pudu api --json <files>` | Schema-2 metadata export (D.9) |
+| `pudu api --json <files>` | Schema-2 metadata export (D.9); implemented by [[Cli Api]] |
 | `pudu api check --baseline <index.json> <files>` | Compatibility verdict (D.10) |
 | `pudu api removed <Module> <name> --in <version>` | Appends a ledger entry, replacing `api-lifecycle.py schedule` |
 

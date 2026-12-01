@@ -53,8 +53,7 @@ data TypeInterface = TypeInterface
   , interfaceIdentities :: ![(Text, NominalId)]
   , interfaceExportedIdentities :: ![(Text, NominalId, Bool)]
   , interfaceExportedValues :: ![Text]
-  {-| The effective lifecycle of what the module declares, sparse: a use in
-      another module is judged against it. -}
+  {-| Sparse lifecycle table of the module's declarations. -}
   , interfaceLifecycle :: !(Map LifecycleKey Lifecycle)
   }
   deriving stock (Eq, Show)

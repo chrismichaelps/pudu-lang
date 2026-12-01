@@ -169,6 +169,7 @@ library
   autogen-modules:   Paths_pudu
   other-modules:     Paths_pudu
   exposed-modules:
+    Pudu.Cli.Api
     Pudu.Cli.Init
     Pudu.Cli.Package
     Pudu.Cli.Progress
@@ -195,7 +196,8 @@ library
     Pudu.Lint.Config
     Pudu.Lifecycle.Collect
     Pudu.Lifecycle.Constants
-    Pudu.Lifecycle.Features
+    Pudu.Lifecycle.Ledger
+    Pudu.Lifecycle.Settings
     Pudu.Lifecycle.Use
     Pudu.Lifecycle.Value
     Pudu.Version

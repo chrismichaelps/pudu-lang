@@ -191,8 +191,7 @@ checkDeriveDefinitionTypes imported writable moduleValue =
   producedTypes (runChecker
     (setWritableNames writable >> checkUnit (DeriveDefinitions Set.empty) imported moduleValue))
 
-{-| The exported names a `@use_instead` path may reach: this module's and
-    every loaded interface's. -}
+{-| Exported names of this module and every loaded interface. -}
 lifecycleExports :: ModuleName -> ImportTypes -> [Located Declaration] -> Exports
 lifecycleExports home imported declarations = Map.fromList
   ( (moduleNameText home, exportedNames home declarations)
@@ -233,8 +232,8 @@ checkUnit scope imported moduleValue = do
   let home = locatedValue (moduleName moduleValue)
   own <- collectWith report home (lifecycleExports home imported (moduleDeclarations moduleValue))
     (moduleAttributes moduleValue) (moduleDeclarations moduleValue)
-  mapM_ (\judged -> warn (judgementCode judged) (judgementSpan judged) (judgementMessage judged) (Just (judgementHelp judged)))
-    (judgeUses home (importedFeatures imported)
+  mapM_ (\judged -> (if judgementFatal judged then report else warn) (judgementCode judged) (judgementSpan judged) (judgementMessage judged) (Just (judgementHelp judged)))
+    (judgeUses home (importedLifecycle imported)
       (Map.fromList [(moduleNameText (interfaceModule interface), interfaceLifecycle interface) | interface <- importedInterfaces imported])
       own (moduleImports moduleValue) (moduleDeclarations moduleValue))
   {-| A function literal's unwritten parameter types are settled once the

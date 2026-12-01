@@ -1,5 +1,4 @@
-{-| @Lifecycle.Value — what a declaration's lifecycle attributes say, and how a
-    member's lifecycle follows from its parent's. -}
+{-| @Lifecycle.Value — lifecycle record, keys and inheritance -}
 module Pudu.Lifecycle.Value
   ( Stability (..)
   , Deprecation (..)
@@ -13,15 +12,14 @@ module Pudu.Lifecycle.Value
 import Data.Text (Text)
 import Pudu.Package.Version (Version)
 
-{-| Stable is the absence of `@unstable`; a stabilized declaration keeps the
-    release from which its compatibility promise holds. -}
+{-| Stability state; `Stable` when no `@unstable` is written. -}
 data Stability
   = Stable
   | Unstable !Text
   | Stabilized !Version
   deriving stock (Eq, Show)
 
-{-| The release that deprecated a declaration, and why. -}
+{-| Deprecating release and note. -}
 data Deprecation = Deprecation
   { deprecatedIn :: !Version
   , deprecationNote :: !Text
@@ -37,26 +35,22 @@ data Lifecycle = Lifecycle
   }
   deriving stock (Eq, Show)
 
-{-| Names a lifecycle entry within its module: a top-level declaration, a
-    member of one (field, variant, trait member, impl method), or an impl by
-    the trait and target it joins. -}
+{-| Entry key within a module: top-level name, member of a declaration, or impl by trait and target. -}
 data LifecycleKey
   = TopKey !Text
   | MemberKey !Text !Text
   | ImplKey !Text !Text
   deriving stock (Eq, Ord, Show)
 
-{-| A declaration with no lifecycle attribute of its own or inherited. -}
+{-| Lifecycle with no attribute written or inherited. -}
 unannotated :: Lifecycle
 unannotated = Lifecycle Nothing Stable Nothing Nothing
 
 isUnannotated :: Lifecycle -> Bool
 isUnannotated = (== unannotated)
 
-{-| A member's effective lifecycle under its parent's: `since` and
-    instability carry down when the member writes none, the earliest
-    deprecation wins, and a replacement path stays with the declaration that
-    names it. -}
+{-| Member lifecycle under a parent: inherits `since` and instability when unwritten;
+    earliest deprecation; replacement path not inherited. -}
 inherit :: Lifecycle -> Lifecycle -> Lifecycle
 inherit parent own = Lifecycle
   { lifecycleSince = maybe (lifecycleSince parent) Just (lifecycleSince own)

@@ -348,8 +348,8 @@ collectDeclaredFrom initial owner declarations = do
 
 {-| Adds one attribute declaration. A second declaration of the same name must
     take the same argument kinds; otherwise `@name` would mean two things, and
-    the later one is refused where it is written. The lifecycle names belong
-    to `Std.Lifecycle` alone, so no other module can give them a meaning. -}
+    the later one is refused where it is written. E3106 for a lifecycle name
+    declared outside `Std.Lifecycle`. -}
 declareAttribute :: ModuleName -> DeclaredTypes -> Located Declaration -> Checker DeclaredTypes
 declareAttribute owner declared (Located _ declaration) = case declaration of
   AttributeDeclaration value -> do

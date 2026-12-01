@@ -67,7 +67,7 @@ data LintResult = LintResult
   }
   deriving stock (Eq, Show)
 
-{-| Analyze every expression once, in the order [[Syntax Walk]] finds them. -}
+{-| Findings for every expression of a module, via [[Syntax Walk]]. -}
 lintModule :: Source -> TypeInfo -> Module -> LintResult
 lintModule source types parsed =
   let expressions = concatMap declarationExpressions (moduleDeclarations parsed)

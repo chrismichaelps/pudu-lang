@@ -5,11 +5,20 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-01 — `pudu api --json` emits schema 2 (#1084)
+
+- `pudu api --json` emits schema 2 with documentation shape and lifecycle (#1084). Each export keeps `module` and `name`, and adds `shape`, `since`, `stability`, `deprecated` and `members`; derive strategies follow as documentation entries. [[Cli Api]]
+
+## 2026-12-01 — Removed names are E3114 (#1084)
+
+- Names a ledger lists as removed are E3114 with the release and replacement (#1084). [[Lifecycle Ledger]]
+
 ## 2026-12-01 — Deprecated and unstable uses warn (W3005, W3006); packages accept unstable features in [unstable] features (#1084)
 
 - Imported items, qualified values and qualified types that name a deprecated declaration raise W3005; ones unstable behind a feature the package does not accept raise W3006. At most one warning per use. [[Lifecycle Use]]
-- `[unstable] features = [...]` in `pudu.toml` names the features a package accepts; read once per program. [[Lifecycle Features]]
+- `[unstable] features = [...]` in `pudu.toml` names the features a package accepts; read once per program. [[Lifecycle Settings]]
 - `Frontend.Syntax.Walk` is the shared expression walk for lint and lifecycle uses. [[Syntax Walk]]
+- Std and Ark uses newer than package.language's lower bound are E3113 (#1084).
 
 ## 2026-12-01 — Named accessibility actions
 

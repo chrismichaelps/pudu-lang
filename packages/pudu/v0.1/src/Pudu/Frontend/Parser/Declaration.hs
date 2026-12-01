@@ -144,10 +144,8 @@ parseTopDeclaration _ = do
     _ -> unexpectedModuleToken
   admitAttributes (not (null trailing)) attributes declaration
 
-{-| Attributes are written before `export` and are kept on the declaration they
-    annotate. Which attribute a declaration kind admits is a checking question,
-    answered once every attribute's declaring module is known; the grammar only
-    refuses kinds that carry none: derives and attribute declarations. -}
+{-| Attaches attributes written before `export`; E1064 for derives and
+    attribute declarations. Per-kind admission is checked by [[Type Check Attribute]]. -}
 admitAttributes :: Bool -> [Located Attribute] -> Located Declaration -> Parser (Located Declaration)
 admitAttributes misplaced attributes located@(Located at declaration) =
   case attributes of
@@ -164,7 +162,7 @@ admitAttributes misplaced attributes located@(Located at declaration) =
               (Just "attributes annotate types, constants, functions, traits, implementations, macros, foreign libraries and modules")
             pure located
 
-{-| The declaration with its attributes in place, for each kind that keeps them. -}
+{-| Declaration with its attributes, for kinds that hold them. -}
 attached :: [Located Attribute] -> Declaration -> Maybe Declaration
 attached attributes declaration = case declaration of
   TypeDeclaration _ -> Just declaration

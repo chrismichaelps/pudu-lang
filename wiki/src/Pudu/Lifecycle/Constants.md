@@ -17,7 +17,7 @@ aliases: [Lifecycle Constants]
 
 ## Purpose
 
-Own the lifecycle attribute vocabulary for the [[architecture/API-LIFECYCLE]] feature. The module names the one module that declares lifecycle attributes (`Std.Lifecycle`), the five reserved attribute names, the owner test, and the argument kinds of each attribute, the diagnostic codes that guard admission and redeclaration, the codes E3107 to E3111 that collection raises, and the use warnings W3005 and W3006 that [[Lifecycle Use]] raises.and the codes E3107 to E3111 that collection raises. Checker and formation read these values; none of them is spelled inline elsewhere.
+Own the lifecycle attribute vocabulary for the [[architecture/API-LIFECYCLE]] feature. The module names the one module that declares lifecycle attributes (`Std.Lifecycle`), the five reserved attribute names, the owner test, and the argument kinds of each attribute, the diagnostic codes that guard admission and redeclaration, the codes E3107 to E3111 that collection raises, and the use diagnostics E3113, W3005 and W3006 that [[Lifecycle Use]] raises. Checker and formation read these values; none of them is spelled inline elsewhere.
 
 ## Interface
 
@@ -34,8 +34,12 @@ Own the lifecycle attribute vocabulary for the [[architecture/API-LIFECYCLE]] fe
 | `lifecycleConflict` | `Text` | `E3109`, contradicting or repeated lifecycle attributes |
 | `lifecycleOnPrivate` | `Text` | `E3110`, lifecycle on a declaration outside the exported API, or more than `@since` on an implementation |
 | `lifecycleReplacement` | `Text` | `E3111`, a `@use_instead` path that names no current exported declaration |
+| `targetUnavailable` | `Text` | `E3113`, a use of a `Std` or `Ark` declaration whose `since` is newer than the lower bound of `package.language` |
 | `deprecatedUse` | `Text` | `W3005`, a use of a deprecated declaration from another package |
 | `unstableUse` | `Text` | `W3006`, a use of an unstable declaration whose feature the package does not accept |
+| `languagePackages` | `Set Text` | `{Std, Ark}`, the packages that ship with the compiler and are judged against the target |
+| `removedName` | `Text` | `E3114`, an unresolved name that a removal ledger lists; raised by [[Lifecycle Ledger]] |
+| `unresolvedCodes` | `Set Text` | `{E2010, E2011, E2013, E3033}`, the unresolved-name codes that [[Lifecycle Ledger]] checks against a ledger |
 
 ## Invariants
 
@@ -71,4 +75,4 @@ Shallow: five values and one equality test. Lookups against the set are the only
 ## Referenced by
 
 [[architecture/API-LIFECYCLE]] · [[Type Check Attribute]] · [[Type Formation]] · [[Type Env]] · [[grammar/pudu]] · [[Lifecycle Value]] · [[Lifecycle Collect]]
- · [[Lifecycle Use]]
+ · [[Lifecycle Use]] · [[Lifecycle Settings]] · [[Lifecycle Ledger]]

@@ -74,8 +74,7 @@ data Module = Module
   , moduleName :: !(Located ModuleName)
   , moduleImports :: ![Located Import]
   , moduleDeclarations :: ![Located Declaration]
-  {-| Attributes written before `module`; they describe every declaration
-      the module exports. -}
+  {-| Attributes written before `module`. -}
   , moduleAttributes :: ![Located Attribute]
   }
   deriving stock (Eq, Show, Generic)

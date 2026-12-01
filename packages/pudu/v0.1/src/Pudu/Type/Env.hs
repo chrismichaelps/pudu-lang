@@ -187,8 +187,7 @@ data DeclaredTypes = DeclaredTypes
   {-| Every attribute this module and the modules it loads declare, with the
       literal kind of each argument. A name absent here is no attribute at all. -}
   , declaredAttributes :: !(Map Text [AttributeParameter])
-  {-| The module that declares each attribute, which decides where it may be
-      written: lifecycle attributes annotate every declaration kind. -}
+  {-| Declaring module per attribute name. -}
   , declaredAttributeOwners :: !(Map Text ModuleName)
   }
   deriving stock (Eq, Show)

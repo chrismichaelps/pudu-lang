@@ -1,13 +1,8 @@
-{-| @Type.Check.Attribute — every `@name` names a declared attribute.
+{-| @Type.Check.Attribute — declared attributes and per-kind admission
 
-    An attribute is inert data a derive reads by name, so a misspelled one
-    would change nothing and say nothing. Each attribute written must name a
-    declaration the program loads, with arguments of the declared kinds; and a
-    derive may only read names that are declared, so a misspelled read is
-    caught where it is written too. Types, fields and variants take any
-    declared attribute. Constants, functions, traits, implementations and their members,
-    macros, foreign libraries and module headers take the lifecycle
-    attributes `Std.Lifecycle` declares, since nothing reads any other there. -}
+    E3104 unknown attribute, E3105 argument kinds, E1064 placement. Types,
+    fields and variants admit any declared attribute; every other kind and
+    the module header admit only `Std.Lifecycle` attributes. -}
 module Pudu.Type.Check.Attribute
   ( checkAttributes
   , checkAttributeRead
@@ -45,8 +40,7 @@ import Pudu.Type.Env (Checker, DeclaredTypes (..), inDeriveChecking, lookupRecor
 import Pudu.Type.Unify (zonk)
 import Pudu.Type.Value (NominalId, Type (..), canonicalNominal)
 
-{-| Checks every attribute written in the module: on its header, its
-    declarations, and the members, fields and variants they hold. -}
+{-| Checks attributes on the module header, declarations, members, fields and variants. -}
 checkAttributes :: DeclaredTypes -> [Located Attribute] -> [Located Declaration] -> Checker ()
 checkAttributes declared header declarations = do
   mapM_ (lifecycleOnly declared) header
@@ -115,7 +109,7 @@ written declared (Located at attribute) = do
             | (kind, Located literalAt literal) <- zip kinds arguments
             ]
 
--- One attribute on a declaration kind only lifecycle attributes annotate.
+-- E1064 unless the attribute is owned by `Std.Lifecycle`.
 lifecycleOnly :: DeclaredTypes -> Located Attribute -> Checker ()
 lifecycleOnly declared located@(Located at attribute) = do
   let name = locatedValue (attributeName attribute)

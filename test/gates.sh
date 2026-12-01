@@ -162,6 +162,8 @@ run 'the documentation site keeps its contract' \
 
 run 'derive documentation and public API boundaries' \
   bash -c 'node test/derive-index.mjs "$PUDU"'
+run 'schema-2 API index carries lifecycle' \
+  bash -c 'node test/api-lifecycle.mjs "$PUDU"'
 
 if [ "$failed" -ne 0 ]; then
   printf '\nat least one gate failed\n'

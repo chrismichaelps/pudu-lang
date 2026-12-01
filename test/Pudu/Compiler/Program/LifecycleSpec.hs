@@ -1,9 +1,4 @@
-{-| @Test.Compiler.Program.LifecycleSpec — lifecycle attributes describe the
-    exported API consistently.
-
-    Each fixture breaks one declaration rule, so every code is shown where it
-    is raised and nowhere else; the accepted fixtures cover inheritance from
-    the module header through declarations to members. -}
+{-| @Test.Compiler.Program.LifecycleSpec — lifecycle declaration and use diagnostics -}
 module Pudu.Compiler.Program.LifecycleSpec
   ( testLifecycleDeclarations
   ) where
@@ -11,9 +6,7 @@ module Pudu.Compiler.Program.LifecycleSpec
 import Pudu.Compiler.Program.Common (codes)
 import Test.QuickCheck (Property, conjoin, counterexample, (===))
 
-{-| Inherited lifecycle and local or imported replacements are accepted; each
-    of E3107 to E3111 is raised by its own fixture; uses of another package's
-    deprecated or unstable declarations warn unless exempt or accepted. -}
+{-| One fixture per lifecycle code; accepted fixtures check clean. -}
 testLifecycleDeclarations :: IO Property
 testLifecycleDeclarations = do
   inherited <- codes "test-fixtures/lifecycle/Inherited.pudu"
@@ -25,6 +18,8 @@ testLifecycleDeclarations = do
   imported <- codes "test-fixtures/lifecycle/ImportedReplacement.pudu"
   uses <- codes "test-fixtures/lifecycle/use/Main.pudu"
   accepted <- codes "test-fixtures/lifecycle/accepted/Main.pudu"
+  target <- codes "test-fixtures/lifecycle/target/Main.pudu"
+  removed <- codes "test-fixtures/lifecycle/removed/Main.pudu"
   pure $ conjoin
     [ counterexample "inheritance through header, declarations and members is accepted" (inherited === [])
     , counterexample "a version that is no release is E3107" (badVersion === ["E3107"])
@@ -39,4 +34,8 @@ testLifecycleDeclarations = do
     , counterexample "unstable and deprecated uses from another package warn once each, outside deprecated callers"
         (uses === ["W3006", "W3005", "W3006", "W3005"])
     , counterexample "a feature the manifest accepts is not warned" (accepted === [])
+    , counterexample "a language-package declaration newer than package.language's lower bound is E3113"
+        (target === ["E3113"])
+    , counterexample "a name the package ledger lists as removed is E3114; an unknown name keeps its code"
+        (removed === ["E3114", "E3033"])
     ]

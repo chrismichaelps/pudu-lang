@@ -1,9 +1,4 @@
-{-| @Lifecycle.Collect — reads the lifecycle attributes of one module and
-    folds them from the module header through declarations to members.
-
-    The result is sparse: only declarations that carry or inherit lifecycle
-    appear. Every rule a declaration alone can break is reported here
-    (E3107–E3111); use sites are judged elsewhere. -}
+{-| @Lifecycle.Collect — module lifecycle table and rules E3107–E3111 -}
 module Pudu.Lifecycle.Collect
   ( Exports
   , Say
@@ -51,11 +46,10 @@ import Pudu.Lifecycle.Value
 import Pudu.Package.Version (Version, parseVersion, renderVersion)
 import Pudu.Source (Span)
 
-{-| The exported top-level names of every module a replacement path may name,
-    keyed by module name. -}
+{-| Exported top-level names per module name. -}
 type Exports = Map Text (Set Text)
 
-{-| The lifecycle attributes written on one declaration or member, read. -}
+{-| Lifecycle attributes read from one declaration or member. -}
 data Written = Written
   { writtenLifecycle :: !Lifecycle
   , writtenReplacement :: !(Maybe (Located Text))
@@ -63,7 +57,7 @@ data Written = Written
   , writtenNames :: !(Set Text)
   }
 
-{-| One entry of the module, before replacement paths are checked. -}
+{-| One table entry with its written replacement path. -}
 data Entry = Entry
   { entryKey :: !LifecycleKey
   , entryPath :: !Text
@@ -71,8 +65,7 @@ data Entry = Entry
   , entryReplacement :: !(Maybe (Located Text))
   }
 
-{-| How one declaration kind exposes its lifecycle: its visibility, its key,
-    the attributes written on it, and its members with theirs. -}
+{-| Visibility, key, attributes and members of one declaration. -}
 data Shape = Shape
   { shapeVisibility :: !Visibility
   , shapeKey :: !LifecycleKey
@@ -82,12 +75,10 @@ data Shape = Shape
   , shapeSinceOnly :: !Bool
   }
 
-{-| How a rule is reported: the checker's `report` while checking the module
-    that writes the attributes, nothing when reading a loaded module's. -}
+{-| Diagnostic sink: code, span, message, help. -}
 type Say m = Text -> Span -> Text -> Maybe Text -> m ()
 
-{-| The effective lifecycle a module's own declarations carry, read without
-    judging them: that module's checking already did. -}
+{-| Lifecycle table of a module, without diagnostics. -}
 lifecycleTable :: ModuleName -> [Located Attribute] -> [Located Declaration] -> Map LifecycleKey Lifecycle
 lifecycleTable home header declarations =
   runIdentity (collectWith (\_ _ _ _ -> pure ()) home Map.empty header declarations)
@@ -102,7 +93,7 @@ collectWith say home exports header declarations = do
   mapM_ (replacement say (moduleNameText home) exports byPath) entries
   pure table
 
-{-| The top-level names a module exports, as a replacement path may name them. -}
+{-| Exported top-level names of a module. -}
 exportedNames :: ModuleName -> [Located Declaration] -> Set Text
 exportedNames home declarations = Set.fromList
   [ shapeName shape
@@ -111,7 +102,7 @@ exportedNames home declarations = Set.fromList
   , TopKey _ <- [shapeKey shape]
   ]
 
--- Each declaration kind's shape; kinds that carry no lifecycle have none.
+-- Shape of a declaration; none for kinds without lifecycle.
 shapeOf :: ModuleName -> Located Declaration -> [Shape]
 shapeOf home (Located _ declaration) = case declaration of
   BindingDeclaration visibility _ (Located _ name) _ _ attributes -> [top visibility name attributes [] False]
@@ -141,7 +132,7 @@ shapeOf home (Located _ declaration) = case declaration of
     _ -> []
   field (Located _ value) = (locatedValue (fieldName value), fieldAttributes value)
 
--- One declaration and its members, each folded under its parent.
+-- Entries of one declaration and its members.
 shaped :: Monad m => Say m -> Lifecycle -> Shape -> m [Entry]
 shaped say headerLifecycle shape = do
   own <- written say (shapeAttributes shape)
@@ -161,7 +152,7 @@ shaped say headerLifecycle shape = do
     ImplKey trait target -> MemberKey (trait <> " for " <> target) name
     MemberKey owner _ -> MemberKey owner name
 
--- The effective lifecycle under a parent, refusing what inheritance forbids.
+-- Effective lifecycle under a parent; E3108, E3109 on inheritance conflicts.
 underParent :: Monad m => Say m -> Lifecycle -> Written -> m Lifecycle
 underParent say parent own = do
   let here = writtenLifecycle own
@@ -197,7 +188,7 @@ refuseBeyondSince say own = case (writtenFirst own, Set.toList (Set.delete "sinc
       (Just "an implementation takes @since only; mark the trait or the type instead")
   _ -> pure ()
 
--- A replacement path must name another exported, current declaration.
+-- E3111 for a replacement path that names no exported, current declaration.
 replacement :: Monad m => Say m -> Text -> Exports -> Map Text Lifecycle -> Entry -> m ()
 replacement say home exports byPath entry = case entryReplacement entry of
   Nothing -> pure ()
@@ -218,7 +209,7 @@ replacement say home exports byPath entry = case entryReplacement entry of
               (Just "name a stable, current replacement")
           _ -> pure ()
  where
-  -- A replacement may share the replaced declaration's feature, never add one.
+  -- Unstable target under a feature the replaced declaration does not hold.
   lessStable target = case (lifecycleStability target, lifecycleStability (entryLifecycle entry)) of
     (Unstable wanted, Unstable held) -> wanted /= held
     (Unstable _, _) -> True
@@ -227,7 +218,7 @@ replacement say home exports byPath entry = case entryReplacement entry of
 lifecycleOf :: [Located Attribute] -> [Located Attribute]
 lifecycleOf = filter (\(Located _ attribute) -> Set.member (locatedValue (attributeName attribute)) lifecycleAttributes)
 
--- Reads every lifecycle attribute of one declaration, then its own rules.
+-- Lifecycle attributes of one declaration, with E3107–E3109 on its own.
 written :: Monad m => Say m -> [Located Attribute] -> m Written
 written say attributes = do
   read' <- foldM step (Written unannotated Nothing Nothing Set.empty) (lifecycleOf attributes)
@@ -266,9 +257,7 @@ ownRules say own = case writtenFirst own of
           (Just "a declaration stabilizes in a release after the one that introduced it")
       _ -> pure ()
 
-{-| Each lifecycle attribute's reader, keyed by its name. Arity and literal
-    kinds were checked with the attribute's declaration, so a reader only
-    parses what the arguments mean. -}
+{-| Reader per lifecycle attribute name. Argument kinds are checked by E3105. -}
 readers :: Monad m => Map Text (Say m -> Span -> [Located Literal] -> Written -> m Written)
 readers = Map.fromList
   [ ("since", versioned (\version lifecycle -> lifecycle{lifecycleSince = Just version}))

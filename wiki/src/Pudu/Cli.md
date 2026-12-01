@@ -328,3 +328,7 @@ reported as `E6006` and retains its contents.
 `pudu build --native --target <ios target>` lowers through `lowerLibrary`, so
 the root module's exported functions become C functions declared in
 `pudu_program.h`.
+
+## Machine-readable API index (#1084)
+
+`apiPaths` backs `pudu api --json`. It refuses with no output when any compiled program has errors, and otherwise writes the document from `apiIndex` in [[Cli Api]]: schema 2, with each export's documentation shape, stability, `since`, `deprecated` and members. `version`, `module` and `name` keep their schema-1 meaning.
