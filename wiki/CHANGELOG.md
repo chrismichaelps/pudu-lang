@@ -18,6 +18,77 @@ tags: [changelog]
   `test/ios-simulator.mjs` to eliminate `ETIMEDOUT after 120000 ms` flakes on
   cold macOS runners. [[iOS Simulator Run]] refs #1073
 
+## 2026-11-29 — Layered C11 node arena, O(1) event ring, and frame-cycle mobile hosts
+
+- Replaced `NSMutableArray`/`NSNumber` node tables and per-event `NSArray`
+  boxing in the iOS host with a flat contiguous C11 `pudu_node_slot` arena
+  (`CFTypeRef` bridged without retain/release on reads) and an O(1) C ring
+  buffer (`pudu_event_slot`), wrapped `pudu_ui_apply` in a single disabled-action
+  `CATransaction`, added FNV-1a text hash dedup + `UIFont` style caching,
+  switched startup from `performSelector:afterDelay:0` to immediate
+  `CFRunLoopPerformBlock` + `CFRunLoopWakeUp`, and added split `PUDU_PERF`
+  telemetry (`uikit_boot_ms`, `pudu_init_ms`, `apply_ms`, `nodes`).
+- Replaced per-commit `malloc`/`free` in the Android host with a persistent
+  grow-only commit buffer, batched JNI local frames 16 instructions per
+  `PushLocalFrame`, and added `CLOCK_MONOTONIC` `PUDU_PERF` telemetry.
+  [[iOS Host Adapter]] · [[pudu_ios_nodes.h]] · [[iOS Host Events]] refs #1045
+
+## 2026-11-29 — GPU-composited OPACITY and TRANSFORM instructions + Std.Mobile.Spring physics
+
+- Added zero-layout GPU layer mutation instructions `TRANSFORM` (121: signed
+  milli-unit `translateX`, `translateY`, `scaleX`, `scaleY`, `rotationDeg`) and
+  `OPACITY` (122: `0..1000` permille) on iOS (`UIView.transform` /
+  `UIView.alpha`) and Android (`PuduBridge.transform` / `View.setAlpha`).
+- Added pure Pudu `Std.Mobile.Spring` damped harmonic spring physics solver
+  (120 Hz sub-stepped semi-implicit Euler, interruptible `retarget`, `snappy`/
+  `bouncy`/`gentle`/`stiff` presets, and `milli`/`permille` fixed-point helpers)
+  plus `Std.Mobile.Stream.transform` and `Std.Mobile.Stream.opacity`.
+  [[Std Mobile Spring]] · [[Std Mobile Stream]] · [[iOS Host Adapter]] refs #1051
+
+## 2026-11-29 — Native TOAST (128) floating overlay on iOS & Android and CI push/PR deduplication
+
+- Added native floating toast/banner overlay instruction `TOAST` (128: tone
+  `Info`/`Success`/`Warning`/`Error`, duration in ms, message) rendered with a
+  frosted squircle pill and spring animation on iOS and a native rounded overlay
+  pill on Android, exposed via `Std.Mobile.Stream.toast`.
+- Unified `.github/workflows/ios-simulator.yml` concurrency group to
+  `ios-simulator-${{ github.head_ref || github.ref_name }}` so `pull_request`
+  runs automatically cancel duplicate `push` runs on the same branch.
+  [[Std Mobile Stream]] · [[iOS Simulator CI]] · [[UsesMobileToast Fixture]] refs #1063
+
+## 2026-11-29 — Pudu Native platform essentials (sandbox dirs, locale, custom fonts, fast prefs, keyboard input modes, accessibility announcements)
+
+- Added six production mobile platform essentials across iOS, Android, and
+  `Std.Mobile`:
+  - Sandboxed app directories (`DIRS` 129 -> `61`: Documents, Caches, Temp)
+  - Localization & regional info (`LOCALE` 130 -> `62`: language, region, currency, timezone, 24-hour clock)
+  - Custom runtime font loading (`FONT` 131: CoreText on iOS, `Typeface` on Android)
+  - Fast key-value preferences (`PREF` 132 -> `63`: `NSUserDefaults` on iOS, `SharedPreferences` on Android)
+  - Keyboard & input modes (`INPUT_MODE` 133: email/number/phone/url/decimal keyboards, return key, secure password masking, autocapitalization)
+  - Accessibility announcements & live state query (`ANNOUNCE` 134, `A11Y_QUERY` 135 -> `64`: VoiceOver/TalkBack announcements + reduceMotion, boldText, screenReader, fontScale)
+- Added `Std.Mobile.Essentials`, `pudu_ios_essentials.h`, `PuduEssentials.java`,
+  and `test-fixtures/stdlib/UsesMobileEssentials.pudu`.
+  [[Std Mobile Essentials]] · [[iOS Host Essentials]] · [[Android Host Essentials]] · [[UsesMobileEssentials Fixture]] refs #1065
+
+## 2026-11-29 — Next-gen declarative mobile App DX and iOS/Android platform services (#1067)
+
+- Added `Std.Mobile.App` declarative MVU runtime (`run`, `runWith`) and fluent view builders over `Std.Mobile.View` and `Std.Mobile.Host`.
+- Added `Std.Mobile.Platform`, `pudu_ios_platform.h`, and `PuduPlatform.java` implementing keyboard frame events (`65`), network reachability (`136` → `66`), native WebSockets (`137..139` → `67`), biometric authentication (`140` → `68`), local notifications (`141` → `69`), screen wake-lock & brightness (`142`), native blur/vibrancy (`143`), deep-link URL events (`70`), and unified permissions query (`144` → `71`).
+- Linked `-framework Network`, `-framework LocalAuthentication`, and `-framework UserNotifications` in `Pudu.Backend.Toolchain.App`.
+  [[Std Mobile App]] · [[Std Mobile Platform]] · [[iOS Host Platform]] · [[Android Host Platform]] · [[UsesMobileNextGen]] refs #1067
+
+## 2026-11-29 — Declarative [app] manifest config for Info.plist, PrivacyInfo.xcprivacy, and AndroidManifest.xml
+
+- Added `AppConfig` and `[app]` section parsing to `Pudu.Compiler.Manifest` (`display-name`, `identifier`, `version`, `build`, `scheme`, `orientation`, `permissions`, and usage descriptions).
+- Wired `[app]` configuration from `pudu.toml` into `Pudu.Backend.Toolchain.App` (`infoPlistWithConfig`, `privacyManifest` generating `PrivacyInfo.xcprivacy`) and `Pudu.Backend.Toolchain.Android` (`packageManifestWithConfig`, `compileApkWithConfig`), plus `app/Main.hs`.
+  [[Compiler Manifest]] · [[Backend Toolchain App]] · [[Backend Toolchain Android]] refs #1069
+
+## 2026-11-29 — Store release packaging: App icons, iOS entitlements & signing, and Android release keystores
+
+- Added `Pudu.Backend.Toolchain.Release` with `ReleaseConfig`, Apple `.entitlements` generation (`aps-environment`, `associated-domains`, `sign-in-with-apple`), iOS `AppIcon` staging + `CFBundleIcons` + `PUDU_IOS_SIGN_IDENTITY` / `PUDU_IOS_PROVISIONING_PROFILE` signing, and Android `mipmap-xxxhdpi/ic_launcher.png` + `PUDU_ANDROID_KEYSTORE` release signing.
+- Parsed `icon`, `associated-domains`, `push-environment`, and `sign-in-with-apple` under `[app]` in `Pudu.Compiler.Manifest` and wired them through `app/Main.hs`, `App.hs`, and `Android.hs`.
+  [[Backend Toolchain Release]] · [[Backend Toolchain App]] · [[Backend Toolchain Android]] refs #1071
+
 ## 2026-11-29 — 3-shard parallel iOS Simulator CI with overlapped cold boots and -O1 compiler
 
 - Sharded `.github/workflows/ios-simulator.yml` across 3 parallel runners
@@ -28,6 +99,62 @@ tags: [changelog]
   parallel `.app` and `refusedApp` prebuilds (`runPool`), and skip booting an
   unused iPhone simulator on the iPad/fallback shard.
   [[iOS Simulator CI]] · [[iOS Simulator Run]] refs #1047
+
+## 2026-11-28 — Cached Android host artifacts and allocation-free Mobile.Stream encoding
+
+- `Pudu.Backend.Toolchain.Android` now caches the compiled NDK C JNI host object (`pudu_android_host.o`), dexed `org.pudu.*` Java host (`classes.dex`), and RSA-2048 debug signing keystore (`build.jks`) via `Pudu.Backend.Toolchain.Cache`, eliminating redundant NDK/JVM/keytool work on APK rebuilds and enabling in-place `adb install -r` upgrades.
+- `Std.Mobile.Stream` eliminates per-word intermediate 4-byte array allocations in `words` and uses bulk `concat` in `texted`/`field` for lower-allocation 120 Hz frame encoding.
+
+## 2026-11-29 — 120 Hz ProMotion CADisplayLink and Android Choreographer vsync frame ticks
+
+- Added hardware-paced display-link frame ticks (`FRAME` instruction 120,
+  `TICK` event 60) on iOS via `CADisplayLink` with ProMotion
+  `CAFrameRateRange` (coalescing unread ticks so animations never backlog) and
+  on Android via `Choreographer.FrameCallback` in `PuduBridge.java`.
+- Added `Std.Mobile.Stream.frame(out, active, preferredHz)`,
+  `Std.Mobile.View.Event.Tick(UInt32, Int64)`, and `Std.Mobile.Events` decoding.
+  [[iOS Host Motion]] · [[Std Mobile Stream]] · [[Std Mobile Events]] refs #1049
+
+## 2026-11-29 — Native BOX surface styling (background, squircle radius, border, padding, elevation)
+
+- Added fixed-point `BOX` (123) view-stream instruction for native card, pill,
+  and container surface styling on iOS (`CALayer` continuous squircle
+  `cornerCurve`, border, drop shadow, and `UIStackView` `layoutMargins`) and
+  Android (`GradientDrawable`, `View.setPadding`, and Material 3
+  `View.setElevation`).
+- Added `Std.Mobile.Stream.box` and `test-fixtures/stdlib/UsesMobileBox.pudu`.
+  [[Std Mobile Stream]] · [[iOS Host Adapter]] · [[UsesMobileBox Fixture]] refs #1053
+
+## 2026-11-29 — Native LAYOUT instruction (width, height, spacing, alignment, distribution, visibility)
+
+- Added fixed-point `LAYOUT` (124) view-stream instruction for deterministic
+  native sizing, stack gap spacing, alignment, distribution, and visibility on
+  iOS (in-place AutoLayout width/height constraints + `UIStackView` spacing/
+  alignment/distribution + `view.hidden`) and Android (`LayoutParams` +
+  `LinearLayout` divider/gravity + `View.GONE`).
+- Added `Std.Mobile.Stream.layout` and `test-fixtures/stdlib/UsesMobileLayout.pudu`.
+  [[Std Mobile Stream]] · [[iOS Host Adapter]] · [[UsesMobileLayout Fixture]] refs #1055
+
+## 2026-11-29 — Zero-overhead native 2D GPU Canvas (CANVAS kind 30 + DRAW 125)
+
+- Added native 2D vector drawing surface `CANVAS` (kind 30) and atomic
+  display-list instruction `DRAW` (125: `CLEAR`, `RECT`, `RRECT`, `CIRCLE`,
+  `LINE`, `ARC` in fixed-point milli-points and packed RGBA) backed by
+  CoreGraphics/Metal (`PuduCanvasView`) on iOS and Hardware `Canvas`/Skia on
+  Android with zero third-party dependencies.
+- Added `Std.Mobile.Canvas`, `Std.Mobile.Stream.CANVAS`, `Std.Mobile.Stream.draw`,
+  and `test-fixtures/stdlib/UsesMobileCanvas.pudu`.
+  [[Std Mobile Canvas]] · [[Std Mobile Stream]] · [[UsesMobileCanvas Fixture]] refs #1057
+
+## 2026-11-29 — Programmatic FOCUS (126) and SCROLL_TO (127) on iOS and Android
+
+- Added `FOCUS` (126) for programmatic keyboard focus/blur (`becomeFirstResponder`/
+  `resignFirstResponder` on iOS; `requestFocus`/`InputMethodManager` on Android)
+  and `SCROLL_TO` (127) for smooth scrolling to a milli-point Y offset on
+  `SCROLL` or 0-based item index on `LIST`.
+- Added `Std.Mobile.Stream.focus`, `Std.Mobile.Stream.scrollTo`, and
+  `test-fixtures/stdlib/UsesMobileFocusScroll.pudu`.
+  [[Std Mobile Stream]] · [[iOS Host Adapter]] · [[UsesMobileFocusScroll Fixture]] refs #1059
 
 ## 2026-11-28 — Cached iOS host object and parallel iOS simulator suite
 

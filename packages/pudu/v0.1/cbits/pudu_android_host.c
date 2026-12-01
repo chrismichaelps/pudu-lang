@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 #include "pudu_program.h"
 #include "pudu_android_events.h"
@@ -198,8 +199,195 @@ static void pudu_do_columns(JNIEnv *env, pudu_reader *reader) {
 }
 
 
+static void pudu_do_net_query(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "netQuery", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_ws_open(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring url = pudu_text(env, reader);
+  pudu_bridge(env, "wsOpen", "(ILjava/lang/String;)V", (jint)tag, url);
+}
+
+static void pudu_do_ws_send(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring msg = pudu_text(env, reader);
+  pudu_bridge(env, "wsSend", "(ILjava/lang/String;)V", (jint)tag, msg);
+}
+
+static void pudu_do_ws_close(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  uint32_t code = pudu_word(reader);
+  pudu_bridge(env, "wsClose", "(II)V", (jint)tag, (jint)code);
+}
+
+static void pudu_do_biometric(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring reason = pudu_text(env, reader);
+  pudu_bridge(env, "biometric", "(ILjava/lang/String;)V", (jint)tag, reason);
+}
+
+static void pudu_do_notify(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  uint32_t delay = pudu_word(reader);
+  jstring title = pudu_text(env, reader);
+  jstring body = pudu_text(env, reader);
+  pudu_bridge(env, "notifyLocal", "(IILjava/lang/String;Ljava/lang/String;)V", (jint)tag, (jint)delay, title, body);
+}
+
+static void pudu_do_screen_cfg(JNIEnv *env, pudu_reader *reader) {
+  uint32_t awake = pudu_word(reader);
+  int32_t bright = (int32_t)pudu_word(reader);
+  pudu_bridge(env, "screenCfg", "(ZI)V", (jboolean)(awake != 0), (jint)bright);
+}
+
+static void pudu_do_blur(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t style = pudu_word(reader);
+  if (style > 4) pudu_stream_defect("used unknown blur style", style);
+  pudu_bridge(env, "blur", "(Landroid/view/View;I)V", pudu_nodes[node], (jint)style);
+}
+
+static void pudu_do_perm_query(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  uint32_t kind = pudu_word(reader);
+  if (kind > 4) pudu_stream_defect("used unknown permission kind", kind);
+  pudu_bridge(env, "permQuery", "(II)V", (jint)tag, (jint)kind);
+}
+
 static void pudu_do_append(JNIEnv *env, pudu_reader *reader) { pudu_place(env, reader, 0); }
 static void pudu_do_insert(JNIEnv *env, pudu_reader *reader) { pudu_place(env, reader, 1); }
+
+static void pudu_do_frame(JNIEnv *env, pudu_reader *reader) {
+  uint32_t active = pudu_word(reader), preferredHz = pudu_word(reader);
+  if (active > 1) pudu_stream_defect("set frame pacing active flag to", active);
+  if (preferredHz > 240) pudu_stream_defect("set frame pacing refresh rate to", preferredHz);
+  if (!active) pudu_unqueue(PUDU_UI_TICK);
+  pudu_bridge(env, "frame", "(ZI)V", (jboolean)(active != 0), (jint)preferredHz);
+}
+
+static void pudu_do_transform(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  jfloat tx = (jfloat)(int32_t)pudu_word(reader) / 1000.0f;
+  jfloat ty = (jfloat)(int32_t)pudu_word(reader) / 1000.0f;
+  jfloat sx = (jfloat)(int32_t)pudu_word(reader) / 1000.0f;
+  jfloat sy = (jfloat)(int32_t)pudu_word(reader) / 1000.0f;
+  jfloat rot = (jfloat)(int32_t)pudu_word(reader) / 1000.0f;
+  pudu_bridge(env, "transform", "(Landroid/view/View;FFFFF)V", pudu_nodes[node], tx, ty, sx, sy, rot);
+}
+
+static void pudu_do_opacity(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), permille = pudu_word(reader);
+  if (permille > 1000) pudu_stream_defect("set opacity above 1000 permille:", permille);
+  pudu_bridge(env, "opacity", "(Landroid/view/View;F)V", pudu_nodes[node], (jfloat)permille / 1000.0f);
+}
+
+static jint pudu_rgba_to_argb(uint32_t rgba) {
+  return (jint)((rgba & 0xFF00FF00u) | ((rgba & 0xFFu) << 16) | ((rgba >> 16) & 0xFFu));
+}
+
+static void pudu_do_box(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  jint bgArgb = pudu_rgba_to_argb(pudu_word(reader));
+  jfloat radius = (jfloat)pudu_word(reader) / 1000.0f;
+  jfloat border = (jfloat)pudu_word(reader) / 1000.0f;
+  jint borderArgb = pudu_rgba_to_argb(pudu_word(reader));
+  jfloat padH = (jfloat)pudu_word(reader) / 1000.0f;
+  jfloat padV = (jfloat)pudu_word(reader) / 1000.0f;
+  jfloat elevation = (jfloat)pudu_word(reader) / 1000.0f;
+  pudu_bridge(env, "box", "(Landroid/view/View;IFFIFFF)V", pudu_nodes[node], bgArgb, radius, border, borderArgb, padH, padV, elevation);
+}
+
+static void pudu_do_layout(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  jfloat width = (jfloat)pudu_word(reader) / 1000.0f;
+  jfloat height = (jfloat)pudu_word(reader) / 1000.0f;
+  jfloat spacing = (jfloat)pudu_word(reader) / 1000.0f;
+  uint32_t align = pudu_word(reader), dist = pudu_word(reader), hidden = pudu_word(reader);
+  if (align > 4) pudu_stream_defect("used unknown layout alignment code", align);
+  if (dist > 2) pudu_stream_defect("used unknown layout distribution code", dist);
+  if (hidden > 1) pudu_stream_defect("set layout hidden flag to", hidden);
+  pudu_bridge(env, "layout", "(Landroid/view/View;FFFIIZ)V", pudu_nodes[node], width, height, spacing, (jint)align, (jint)dist, (jboolean)(hidden != 0));
+}
+
+static void pudu_do_draw(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), count = pudu_word(reader);
+  if (pudu_kinds[node] != PUDU_UI_CANVAS) pudu_stream_defect("drew on a node that is not a canvas:", node);
+  if (reader->at + (uint64_t)count * 4 > reader->length) pudu_stream_defect("ended inside canvas draw list of words", count);
+  jintArray ops = (*env)->NewIntArray(env, (jsize)count);
+  if (ops == NULL) abort();
+  if (count > 0) {
+    jint *buf = (jint *)malloc((size_t)count * sizeof(jint));
+    if (buf == NULL) abort();
+    for (uint32_t i = 0; i < count; i++) buf[i] = (jint)pudu_word(reader);
+    (*env)->SetIntArrayRegion(env, ops, 0, (jsize)count, buf);
+    free(buf);
+  }
+  pudu_bridge(env, "draw", "(Landroid/view/View;[I)V", pudu_nodes[node], ops);
+}
+
+static void pudu_do_focus(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), on = pudu_word(reader);
+  if (on > 1) pudu_stream_defect("set focus flag to", on);
+  pudu_bridge(env, "focus", "(Landroid/view/View;Z)V", pudu_nodes[node], (jboolean)(on != 0));
+}
+
+static void pudu_do_scroll_to(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), target = pudu_word(reader), animated = pudu_word(reader);
+  uint32_t kind = pudu_kinds[node];
+  if (kind != PUDU_UI_SCROLL && kind != PUDU_UI_LIST) pudu_stream_defect("scrolled a node that does not scroll:", node);
+  if (animated > 1) pudu_stream_defect("set scroll animated flag to", animated);
+  pudu_bridge(env, "scrollTo", "(Landroid/view/View;ZIZ)V", pudu_nodes[node],
+              (jboolean)(kind == PUDU_UI_LIST), (jint)target, (jboolean)(animated != 0));
+}
+
+static void pudu_do_toast(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tone = pudu_word(reader), durationMs = pudu_word(reader);
+  jstring message = pudu_text(env, reader);
+  if (tone > 3) pudu_stream_defect("used unknown toast tone", tone);
+  pudu_bridge(env, "toast", "(IILjava/lang/String;)V", (jint)tone, (jint)durationMs, message);
+}
+
+static void pudu_do_dirs(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "dirs", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_locale(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "locale", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_font(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  jfloat sizeSp = (jfloat)pudu_word(reader) / 1000.0f;
+  jstring pathOrName = pudu_text(env, reader);
+  if (pudu_node_kind(node)->style == NULL) pudu_stream_defect("applied a font to a node that shows no text:", node);
+  pudu_bridge(env, "font", "(Landroid/view/View;FLjava/lang/String;)V", pudu_nodes[node], sizeSp, pathOrName);
+}
+
+static void pudu_do_pref(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), op = pudu_word(reader);
+  jstring key = pudu_text(env, reader), val = pudu_text(env, reader);
+  if (op > 2) pudu_stream_defect("used unknown preference operation", op);
+  pudu_bridge(env, "pref", "(IILjava/lang/String;Ljava/lang/String;)V", (jint)tag, (jint)op, key, val);
+}
+
+static void pudu_do_input_mode(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), kb = pudu_word(reader), ret = pudu_word(reader);
+  uint32_t secure = pudu_word(reader), autocap = pudu_word(reader);
+  if (kb > 5) pudu_stream_defect("used unknown keyboard kind", kb);
+  if (ret > 5) pudu_stream_defect("used unknown return key kind", ret);
+  if (secure > 1) pudu_stream_defect("set secure input flag to", secure);
+  if (autocap > 3) pudu_stream_defect("used unknown autocapitalization mode", autocap);
+  pudu_bridge(env, "inputMode", "(Landroid/view/View;IIZI)V", pudu_nodes[node], (jint)kb, (jint)ret, (jboolean)(secure != 0), (jint)autocap);
+}
+
+static void pudu_do_announce(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "announce", "(Ljava/lang/String;)V", pudu_text(env, reader));
+}
+
+static void pudu_do_a11y_query(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "a11yQuery", "(I)V", (jint)pudu_word(reader));
+}
 
 static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu_reader *) = {
   [PUDU_UI_CREATE] = pudu_do_create, [PUDU_UI_TEXT] = pudu_do_text, [PUDU_UI_APPEND] = pudu_do_append,
@@ -215,12 +403,19 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_REFRESH] = pudu_do_refresh, [PUDU_UI_FETCH] = pudu_do_fetch, [PUDU_UI_CANCEL] = pudu_do_cancel,
   [PUDU_UI_WAKE] = pudu_do_wake, [PUDU_UI_BOUNDS] = pudu_do_bounds, [PUDU_UI_SOURCE] = pudu_do_source,
   [PUDU_UI_OPEN] = pudu_do_open, [PUDU_UI_SHARE] = pudu_do_share, [PUDU_UI_COPY] = pudu_do_copy, [PUDU_UI_PASTE] = pudu_do_paste,
-  [PUDU_UI_STATUS] = pudu_do_status,
+  [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_FRAME] = pudu_do_frame, [PUDU_UI_TRANSFORM] = pudu_do_transform, [PUDU_UI_OPACITY] = pudu_do_opacity, [PUDU_UI_BOX] = pudu_do_box, [PUDU_UI_LAYOUT] = pudu_do_layout, [PUDU_UI_DRAW] = pudu_do_draw, [PUDU_UI_FOCUS] = pudu_do_focus, [PUDU_UI_SCROLL_TO] = pudu_do_scroll_to, [PUDU_UI_TOAST] = pudu_do_toast,
+  [PUDU_UI_DIRS] = pudu_do_dirs, [PUDU_UI_LOCALE] = pudu_do_locale,
+  [PUDU_UI_FONT] = pudu_do_font, [PUDU_UI_PREF] = pudu_do_pref, [PUDU_UI_INPUT_MODE] = pudu_do_input_mode,
+  [PUDU_UI_ANNOUNCE] = pudu_do_announce, [PUDU_UI_A11Y_QUERY] = pudu_do_a11y_query,
+  [PUDU_UI_NET_QUERY] = pudu_do_net_query, [PUDU_UI_WS_OPEN] = pudu_do_ws_open, [PUDU_UI_WS_SEND] = pudu_do_ws_send,
+  [PUDU_UI_WS_CLOSE] = pudu_do_ws_close, [PUDU_UI_BIOMETRIC] = pudu_do_biometric, [PUDU_UI_NOTIFY] = pudu_do_notify,
+  [PUDU_UI_SCREEN_CFG] = pudu_do_screen_cfg, [PUDU_UI_BLUR] = pudu_do_blur, [PUDU_UI_PERM_QUERY] = pudu_do_perm_query,
   [PUDU_UI_OPTIONS] = pudu_do_options, [PUDU_UI_COUNT] = pudu_do_count, [PUDU_UI_MOMENT] = pudu_do_moment,
   [PUDU_UI_KEYCHAIN] = pudu_do_keychain, [PUDU_UI_POWER_QUERY] = pudu_do_power_query, [PUDU_UI_MEDIA_PICK] = pudu_do_media_pick,
 };
 
-/* A commit waiting for the main thread, and whether it has been shown. */
+/* A commit waiting for the main thread, backed by a reusable grow-only buffer
+   (zero malloc/free per frame). */
 typedef struct {
   uint8_t *bytes;
   uint64_t length;
@@ -229,39 +424,71 @@ typedef struct {
 
 static pthread_mutex_t pudu_commit_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t pudu_commit_shown = PTHREAD_COND_INITIALIZER;
+static uint8_t *pudu_commit_buf;
+static uint64_t pudu_commit_cap;
+static int pudu_android_first_frame_logged;
 
-/* Applies one commit from the program thread: posted to the main thread,
-   and the program waits until every instruction in it is shown. */
+static double pudu_monotonic_ms(void) {
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1000000.0;
+}
+
+/* Applies one commit from the program thread: copied into the persistent
+   buffer, posted to the main thread, and awaited until shown. */
 void pudu_ui_apply(const void *stream, uint64_t length) {
-  pudu_commit commit = { malloc(length == 0 ? 1 : length), length, 0 };
+  uint64_t need = length == 0 ? 1 : length;
+  if (need > pudu_commit_cap) {
+    uint64_t next = pudu_commit_cap < 4096 ? 4096 : pudu_commit_cap;
+    while (next < need) next *= 2;
+    uint8_t *grown = (uint8_t *)realloc(pudu_commit_buf, (size_t)next);
+    if (grown == NULL) abort();
+    pudu_commit_buf = grown;
+    pudu_commit_cap = next;
+  }
+  memcpy(pudu_commit_buf, stream, (size_t)length);
+  pudu_commit commit = { pudu_commit_buf, length, 0 };
   JNIEnv *env = pudu_env();
-  if (commit.bytes == NULL) abort();
-  memcpy(commit.bytes, stream, length);
   pudu_bridge(env, "post", "(J)V", (jlong)(intptr_t)&commit);
   pthread_mutex_lock(&pudu_commit_lock);
   while (!commit.shown) pthread_cond_wait(&pudu_commit_shown, &pudu_commit_lock);
   pthread_mutex_unlock(&pudu_commit_lock);
-  free(commit.bytes);
 }
 
-/* PuduBridge.applyCommit, on the main thread: every instruction in order,
-   each in its own local reference frame, then the stale list windows. */
+/* PuduBridge.applyCommit, on the main thread: instructions batched 16 per
+   JNI local reference frame, then stale list windows and first-frame telemetry. */
 JNIEXPORT void JNICALL Java_org_pudu_PuduBridge_applyCommit(JNIEnv *env, jclass type, jlong handle) {
+  double apply_start_ms = pudu_monotonic_ms();
   pudu_commit *commit = (pudu_commit *)(intptr_t)handle;
   pudu_reader reader = { commit->bytes, commit->length, 0 };
+  uint32_t batch = 0;
   (void)type;
+  if ((*env)->PushLocalFrame(env, 128) != 0) pudu_host_defect("no room for local references");
   while (reader.at < reader.length) {
     uint32_t code = pudu_word(&reader);
     if (code >= PUDU_UI_INSTRUCTIONS || pudu_instruction_table[code] == NULL) pudu_stream_defect("used unknown instruction", code);
-    if ((*env)->PushLocalFrame(env, 64) != 0) pudu_host_defect("no room for local references");
     pudu_instruction_table[code](env, &reader);
-    (*env)->PopLocalFrame(env, NULL);
+    if (++batch == 16) {
+      (*env)->PopLocalFrame(env, NULL);
+      if ((*env)->PushLocalFrame(env, 128) != 0) pudu_host_defect("no room for local references");
+      batch = 0;
+    }
   }
+  (*env)->PopLocalFrame(env, NULL);
   for (uint32_t node = 0; node < pudu_node_room; node++) {
     if (pudu_stores[node] != NULL) pudu_rows_reload(env, pudu_nodes[node], pudu_stores[node]);
   }
   if (pudu_motion_pending) pudu_motion_runs += 1;
   pudu_motion_pending = 0;
+  if (!pudu_android_first_frame_logged) {
+    uint32_t live = 0;
+    for (uint32_t node = 0; node < pudu_node_room; node++) {
+      if (pudu_nodes[node] != NULL) live++;
+    }
+    pudu_android_first_frame_logged = 1;
+    printf("PUDU_PERF apply_ms=%.3f nodes=%u\n", pudu_monotonic_ms() - apply_start_ms, live);
+    fflush(stdout);
+  }
   pthread_mutex_lock(&pudu_commit_lock);
   commit->shown = 1;
   pthread_cond_broadcast(&pudu_commit_shown);

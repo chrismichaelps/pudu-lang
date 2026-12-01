@@ -1,0 +1,76 @@
+module Std.Mobile.Platform
+
+/// Software keyboard frame transition reported by the host.
+export type KeyboardInfo = { heightMilli: Int32, durationMs: Int32, visible: Bool }
+
+/// Device network reachability state reported by the host.
+export type NetInfo = { online: Bool, wifi: Bool, cellular: Bool, constrained: Bool }
+
+/// WebSocket event kind indicating the connection opened.
+export const WS_OPENED: UInt32 = 0u32
+
+/// WebSocket event kind indicating a text message arrived.
+export const WS_MESSAGE: UInt32 = 1u32
+
+/// WebSocket event kind indicating the connection closed.
+export const WS_CLOSED: UInt32 = 2u32
+
+/// WebSocket event kind indicating a transport or protocol error.
+export const WS_ERROR: UInt32 = 3u32
+
+/// Blur style removing any native blur effect.
+export const BLUR_NONE: UInt32 = 0u32
+
+/// Ultra-thin translucent blur material.
+export const BLUR_ULTRA_THIN: UInt32 = 1u32
+
+/// Thin translucent blur material.
+export const BLUR_THIN: UInt32 = 2u32
+
+/// Regular translucent blur material.
+export const BLUR_REGULAR: UInt32 = 3u32
+
+/// Thick opaque blur material.
+export const BLUR_THICK: UInt32 = 4u32
+
+/// Permission category for local and push notifications.
+export const PERM_NOTIFICATIONS: UInt32 = 0u32
+
+/// Permission category for camera capture.
+export const PERM_CAMERA: UInt32 = 1u32
+
+/// Permission category for photo library access.
+export const PERM_PHOTOS: UInt32 = 2u32
+
+/// Permission category for device location.
+export const PERM_LOCATION: UInt32 = 3u32
+
+/// Permission category for microphone recording.
+export const PERM_MICROPHONE: UInt32 = 4u32
+
+/// Permission status when the user has not been prompted yet.
+export const PERM_UNDETERMINED: UInt32 = 0u32
+
+/// Permission status when access has been granted.
+export const PERM_GRANTED: UInt32 = 1u32
+
+/// Permission status when access has been denied.
+export const PERM_DENIED: UInt32 = 2u32
+
+/// Permission status when access is restricted by device policy.
+export const PERM_RESTRICTED: UInt32 = 3u32
+
+/// Decodes keyboard height (milli-points) and animation duration (ms) into `KeyboardInfo`.
+export fn decodeKeyboard(heightMilli: Int32, durationMs: Int32) -> KeyboardInfo {
+  KeyboardInfo{heightMilli: heightMilli, durationMs: durationMs, visible: heightMilli > 0i32}
+}
+
+/// Decodes network reachability bitmask flags into `NetInfo`.
+export fn decodeNet(flags: UInt32) -> NetInfo {
+  NetInfo {
+    online: (flags & 1u32) != 0u32,
+    wifi: (flags & 2u32) != 0u32,
+    cellular: (flags & 4u32) != 0u32,
+    constrained: (flags & 8u32) != 0u32
+  }
+}

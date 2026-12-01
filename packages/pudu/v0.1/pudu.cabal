@@ -43,6 +43,8 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     cbits/pudu_ios_image.h
                     cbits/pudu_ios_system.h
                     cbits/pudu_ios_secure.h
+                    cbits/pudu_ios_essentials.h
+                    cbits/pudu_ios_platform.h
                     cbits/pudu_ios_capability_test.h
                     cbits/pudu_android_host.c
                     cbits/pudu_android_capabilities.h
@@ -74,6 +76,8 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     android/org/pudu/PuduImage.java
                     android/org/pudu/PuduSystem.java
                     android/org/pudu/PuduSecure.java
+                    android/org/pudu/PuduEssentials.java
+                    android/org/pudu/PuduPlatform.java
                     cbits/pudu_audio.c
                     cbits/pudu_audio_stream.c
                     cbits/pudu_audio.h
@@ -279,6 +283,7 @@ library
     Pudu.Backend.Toolchain.Probe
     Pudu.Backend.Toolchain.Android
     Pudu.Backend.Toolchain.App
+    Pudu.Backend.Toolchain.Release
     Pudu.Backend.Toolchain.Assets
     Pudu.Backend.Toolchain.Process
     Pudu.Backend.Toolchain.Split

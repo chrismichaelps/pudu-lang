@@ -117,4 +117,92 @@ static void pudu_toggle_fill(UIView *view, NSString *text) {
 static void pudu_button_press(UIView *view) { [(UIButton *)view sendActionsForControlEvents:UIControlEventTouchUpInside]; }
 static NSString *pudu_label_shown(UIView *view) { return ((UILabel *)view).text; }
 
+/* Native 2D vector drawing surface backed by CoreGraphics/Metal (0 KB deps). */
+@interface PuduCanvasView : UIView {
+  uint32_t *_ops;
+  uint32_t _count;
+}
+- (void)setOps:(const uint32_t *)ops count:(uint32_t)count;
+@end
+@implementation PuduCanvasView
+- (void)dealloc { free(_ops); }
+- (void)setOps:(const uint32_t *)ops count:(uint32_t)count {
+  free(_ops);
+  _ops = NULL;
+  _count = 0;
+  if (count > 0) {
+    _ops = (uint32_t *)malloc((size_t)count * sizeof(uint32_t));
+    if (_ops == NULL) abort();
+    memcpy(_ops, ops, (size_t)count * sizeof(uint32_t));
+    _count = count;
+  }
+  [self setNeedsDisplay];
+}
+static inline void pudu_cg_color(CGContextRef ctx, uint32_t rgba, BOOL fill) {
+  CGFloat r = (rgba & 0xff) / 255.0, g = ((rgba >> 8) & 0xff) / 255.0;
+  CGFloat b = ((rgba >> 16) & 0xff) / 255.0, a = ((rgba >> 24) & 0xff) / 255.0;
+  if (fill) CGContextSetRGBFillColor(ctx, r, g, b, a);
+  else CGContextSetRGBStrokeColor(ctx, r, g, b, a);
+}
+- (void)drawRect:(CGRect)rect {
+  (void)rect;
+  CGContextRef ctx = UIGraphicsGetCurrentContext();
+  if (ctx == NULL || _ops == NULL) return;
+  uint32_t i = 0;
+  while (i < _count) {
+    uint32_t op = _ops[i++];
+    if (op == 1 && i + 1 <= _count) {
+      pudu_cg_color(ctx, _ops[i++], YES);
+      CGContextFillRect(ctx, self.bounds);
+    } else if (op == 2 && i + 5 <= _count) {
+      pudu_cg_color(ctx, _ops[i], YES);
+      CGRect r = CGRectMake((int32_t)_ops[i + 1] / 1000.0, (int32_t)_ops[i + 2] / 1000.0,
+                            _ops[i + 3] / 1000.0, _ops[i + 4] / 1000.0);
+      CGContextFillRect(ctx, r);
+      i += 5;
+    } else if (op == 3 && i + 6 <= _count) {
+      pudu_cg_color(ctx, _ops[i], YES);
+      CGRect r = CGRectMake((int32_t)_ops[i + 1] / 1000.0, (int32_t)_ops[i + 2] / 1000.0,
+                            _ops[i + 3] / 1000.0, _ops[i + 4] / 1000.0);
+      UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:r cornerRadius:_ops[i + 5] / 1000.0];
+      CGContextAddPath(ctx, p.CGPath);
+      CGContextFillPath(ctx);
+      i += 6;
+    } else if (op == 4 && i + 4 <= _count) {
+      pudu_cg_color(ctx, _ops[i], YES);
+      CGFloat cx = (int32_t)_ops[i + 1] / 1000.0, cy = (int32_t)_ops[i + 2] / 1000.0, rad = _ops[i + 3] / 1000.0;
+      CGContextFillEllipseInRect(ctx, CGRectMake(cx - rad, cy - rad, rad * 2.0, rad * 2.0));
+      i += 4;
+    } else if (op == 5 && i + 6 <= _count) {
+      pudu_cg_color(ctx, _ops[i], NO);
+      CGContextSetLineWidth(ctx, _ops[i + 5] / 1000.0);
+      CGContextSetLineCap(ctx, kCGLineCapRound);
+      CGContextMoveToPoint(ctx, (int32_t)_ops[i + 1] / 1000.0, (int32_t)_ops[i + 2] / 1000.0);
+      CGContextAddLineToPoint(ctx, (int32_t)_ops[i + 3] / 1000.0, (int32_t)_ops[i + 4] / 1000.0);
+      CGContextStrokePath(ctx);
+      i += 6;
+    } else if (op == 6 && i + 7 <= _count) {
+      pudu_cg_color(ctx, _ops[i], NO);
+      CGFloat cx = (int32_t)_ops[i + 1] / 1000.0, cy = (int32_t)_ops[i + 2] / 1000.0, rad = _ops[i + 3] / 1000.0;
+      CGFloat start = ((int32_t)_ops[i + 4] / 1000.0) * (M_PI / 180.0);
+      CGFloat sweep = ((int32_t)_ops[i + 5] / 1000.0) * (M_PI / 180.0);
+      CGContextSetLineWidth(ctx, _ops[i + 6] / 1000.0);
+      CGContextSetLineCap(ctx, kCGLineCapRound);
+      CGContextAddArc(ctx, cx, cy, rad, start, start + sweep, sweep < 0.0 ? 1 : 0);
+      CGContextStrokePath(ctx);
+      i += 7;
+    } else {
+      break;
+    }
+  }
+}
+@end
+
+static UIView *pudu_make_canvas(void) {
+  PuduCanvasView *view = [[PuduCanvasView alloc] initWithFrame:CGRectZero];
+  view.backgroundColor = UIColor.clearColor;
+  view.opaque = NO;
+  return view;
+}
+
 #endif

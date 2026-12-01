@@ -67,7 +67,37 @@ Exports:
 - COPY (48): the text. Writer `copy(out, clipped)`.
 - PASTE (49): tag. Writer `paste(out, tag)`.
 - STATUS (50): style code (0 automatic, 1 light text, 2 dark text), then the hidden flag (0 or 1). Writer `status(out, code, hidden)`.
+- FRAME (120): active flag (0 or 1) and preferred refresh rate in Hz (0 for platform maximum / ProMotion 120 Hz, up to 240). Writer `frame(out, active, preferredHz)`.
+- The instruction bound is now 121 (reserving 51–119 for other mobile capabilities).
 - The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- TRANSFORM (121): node, then five signed milli-unit words (`translateX`, `translateY`, `scaleX`, `scaleY`, `rotationDeg`). Writer `transform(out, node, txMilli, tyMilli, sxMilli, syMilli, rotDegMilli)`.
+- OPACITY (122): node, then opacity in permille (`0..1000`). Writer `opacity(out, node, permille)`.
+- The instruction bound is now 123 (reserving 51–120 for other mobile capabilities).
+- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- BOX (123): node, packed background RGBA (`0` leaves background clear), corner radius in milli-points, border width in milli-points, packed border RGBA, horizontal padding in milli-points, vertical padding in milli-points, and elevation in milli-points. Writer `box(out, node, bgRgba, cornerRadiusMilli, borderWidthMilli, borderRgba, padHMilli, padVMilli, elevationMilli)`.
+- The instruction bound is now 124 (reserving 51–122 for other mobile capabilities).
+- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- LAYOUT (124): node, width in milli-points (`0` = auto), height in milli-points (`0` = auto), stack spacing in milli-points, alignment code (`0` default, `1` leading, `2` center, `3` trailing, `4` fill), distribution code (`0` fill, `1` fillEqually, `2` equalSpacing), and hidden flag (`0` visible, `1` hidden/gone). Writer `layout(out, node, widthMilli, heightMilli, spacingMilli, alignCode, distributionCode, hidden)`.
+- The instruction bound is now 125 (reserving 51–123 for other mobile capabilities).
+- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- CANVAS (kind 30) and DRAW (125): node, word count, then the flat `uint32_t` display list from [[Std Mobile Canvas]]. Writer `draw(out, node, ops)`.
+- The instruction bound is now 126 (reserving 51–124 for other mobile capabilities).
+- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- FOCUS (126): node and focused flag (`1` focus, `0` blur). Writer `focus(out, node, focused)`.
+- SCROLL_TO (127): scroll or list node, target Y offset in milli-points (for `SCROLL`) or 0-based item index (for `LIST`), and animated flag (`0` or `1`). Writer `scrollTo(out, node, target, animated)`.
+- The instruction bound is now 128 (reserving 51–125 for other mobile capabilities).
+- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- TOAST (128): tone (`0` info, `1` success, `2` warning, `3` error), duration in milliseconds (`0` for default 2500 ms), and length-prefixed UTF-8 message. Writer `toast(out, tone, durationMs, message)`.
+- The instruction bound is now 129 (reserving 51–127 for other mobile capabilities).
+- The instruction bound is now 51. Codes 46 to 50 are OPEN, SHARE, COPY, PASTE and STATUS.
+- DIRS (129): tag; host answers with sandboxed `documents\tcaches\ttemp` via `DIRS` (61). Writer `dirs(out, tag)`.
+- LOCALE (130): tag; host answers with `language\tregion\tcurrency\ttimeZone\t24h` via `LOCALIZED` (62). Writer `locale(out, tag)`.
+- FONT (131): node, point size in milli-points, and font path or family text. Writer `font(out, node, sizeMilli, pathOrName)`.
+- PREF (132): tag, op (`0` get, `1` set, `2` remove), key text, and value text. Writer `pref(out, tag, op, key, value)`.
+- INPUT_MODE (133): node, keyboard kind (`0..5`), return key (`0..5`), secure flag (`0..1`), autocapitalization (`0..3`). Writer `inputMode(out, node, keyboardKind, returnKey, secure, autocap)`.
+- ANNOUNCE (134): announcement text for screen readers. Writer `announce(out, message)`.
+- A11Y_QUERY (135): tag; host answers with accessibility flags and font scale permille via `A11Y_STATE` (64). Writer `a11yQuery(out, tag)`.
+- The instruction bound is now 136 (reserving 51–128 for other mobile capabilities).
 
 ## Invariants
 
