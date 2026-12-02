@@ -31,12 +31,12 @@ tags: [moc, module, foreign, ffi]
 - [[Desktop Presentation Test]] · [[Desktop Presentation Gate]] — native presentation orientation regression.
 
 
-- [[Pudu Webview macOS Window]] — window controls, state and permitted drag regions.
+- [[Pudu Webview macOS Window]] · [[Pudu Webview macOS OS]] — window controls, state, vibrancy, tray, shortcuts, notifications, clipboard, power, displays and permitted drag regions.
 
-- [[Pudu Webview GTK Host]] · [[Pudu Webview GTK Context]] · [[Pudu Webview GTK View]] · [[Pudu Webview GTK Window]] · [[Pudu Webview GTK Interaction]] — native state, controls and authenticated interaction.
+- [[Pudu Webview GTK Host]] · [[Pudu Webview GTK Context]] · [[Pudu Webview GTK View]] · [[Pudu Webview GTK Window]] · [[Pudu Webview GTK Interaction]] · [[Pudu Webview GTK OS]] — native state, controls, OS integration and authenticated interaction.
 
 - [[Pudu Webview Windows Window]] — retained native geometry and size constraints.
-- [[Pudu Webview Windows Control]] — window chrome, state, fullscreen and state events.
+- [[Pudu Webview Windows Control]] · [[Pudu Webview Windows OS]] — window chrome, state, fullscreen, vibrancy, tray, shortcuts, notifications, clipboard, power, displays and state events.
 - [[Pudu Webview Windows Profile]] — verified named-store folders and private per-view profiles; [[Webview Storage Harness]] checks actual persistence.
 - [[Pudu Webview Windows Environment]] · [[Pudu Webview Windows Request]] — environment creation,
   scheme/profile configuration and request/navigation policy.

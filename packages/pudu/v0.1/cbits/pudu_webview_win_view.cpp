@@ -300,8 +300,17 @@ static int32_t pudu_operate(PuduView *view, const std::vector<std::string> &fiel
     if (settings != nullptr) {
       settings->Release();
     }
-  } else if (verb == "devtools-open") {
+  } else if (verb == "devtools-open" || verb == "devtools-toggle") {
+    if (!view->devtools) {
+      return pudu_refuse(PUDU_WEBVIEW_UNSUPPORTED, "developer tools are disabled for this view");
+    }
     view->web->OpenDevToolsWindow();
+    pudu_event({"devtools", std::to_string(view->id), "open"});
+  } else if (verb == "devtools-state") {
+    if (!view->devtools) {
+      return pudu_refuse(PUDU_WEBVIEW_UNSUPPORTED, "developer tools are disabled for this view");
+    }
+    pudu_event({"devtools", std::to_string(view->id), "closed"});
   } else if (verb == "devtools-close") {
     return pudu_refuse(PUDU_WEBVIEW_UNSUPPORTED, "the inspector window is closed by the person on this platform");
   } else if (verb == "show" || verb == "hide") {

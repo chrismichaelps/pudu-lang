@@ -693,3 +693,7 @@ Register Pudu.Backend.Emit.Frame.TextView with the existing library dependencies
 ## Indexed stores (#840)
 
 Register Pudu.Compiler.Lower.Store, Pudu.Compiler.Lower.MultiMap and Pudu.Backend.Runtime.Hash. Resolved Grill Log: no new dependency.
+
+## Desktop OS integration units (#833)
+
+Register `cbits/pudu_webview_macos_os.m` under `os(osx)`, `cbits/pudu_webview_gtk_os.c` under `flag(webkitgtk)`, and `cbits/pudu_webview_win_os.cpp` under `os(windows) && flag(webview2)`. Resolved Grill Log: each platform OS unit reuses existing platform frameworks (`Cocoa`, `UserNotifications`, `WebKitGTK`/`GTK3`, `Win32`/`DWM`/`Shell32`) and adds no new Haskell package dependency.

@@ -11,7 +11,27 @@
   const ORIGIN = location.protocol + '//' + location.host;
   const listeners = new Map();
   const channels = new Map();
+  const ipcListeners = new Set();
+  const ipcRecords = [];
+  const IPC_HISTORY_LIMIT = 200;
   let nextChannel = 1;
+
+  function byteLength(payload) {
+    if (payload == null) return 0;
+    if (typeof payload === 'string') return payload.length;
+    if (payload instanceof ArrayBuffer) return payload.byteLength;
+    if (ArrayBuffer.isView(payload)) return payload.byteLength;
+    return 0;
+  }
+
+  function recordIpc(entry) {
+    if (!config.dev && ipcListeners.size === 0) return;
+    ipcRecords.push(entry);
+    if (ipcRecords.length > IPC_HISTORY_LIMIT) ipcRecords.shift();
+    for (const handler of Array.from(ipcListeners)) {
+      try { handler(entry); } catch (problem) { console.error(problem); }
+    }
+  }
 
   class PuduError extends Error {
     constructor(envelope) {
@@ -51,19 +71,32 @@
   }
 
   async function invoke(command, args, options) {
+    const started = Date.now();
     const [body, type] = encode(args);
+    const reqBytes = byteLength(body);
     const headers = { 'Content-Type': type, 'Pudu-Invoke-Key': config.key, 'Pudu-Origin': ORIGIN };
     if (options && options.channel) headers['Pudu-Channel'] = String(options.channel.id);
     let response;
     try {
       response = await fetch(IPC + encodeURIComponent(command), { method: 'POST', body, headers });
     } catch (cause) {
-      throw new PuduError({ kind: 'transport', message: String(cause), command });
+      const err = new PuduError({ kind: 'transport', message: String(cause), command });
+      recordIpc({ command, ok: false, errorKind: err.kind, durationMs: Date.now() - started, requestBytes: reqBytes, responseBytes: 0, timestamp: started });
+      throw err;
     }
-    if (!response.ok) throw await failure(response, command);
+    if (!response.ok) {
+      const err = await failure(response, command);
+      recordIpc({ command, ok: false, errorKind: err.kind, durationMs: Date.now() - started, requestBytes: reqBytes, responseBytes: 0, timestamp: started });
+      throw err;
+    }
     const kind = response.headers.get('Content-Type') || '';
-    if (kind.startsWith('application/octet-stream')) return response.arrayBuffer();
+    if (kind.startsWith('application/octet-stream')) {
+      const buf = await response.arrayBuffer();
+      recordIpc({ command, ok: true, errorKind: null, durationMs: Date.now() - started, requestBytes: reqBytes, responseBytes: byteLength(buf), timestamp: started });
+      return buf;
+    }
     const text = await response.text();
+    recordIpc({ command, ok: true, errorKind: null, durationMs: Date.now() - started, requestBytes: reqBytes, responseBytes: text.length, timestamp: started });
     return text.length === 0 ? null : JSON.parse(text);
   }
 
@@ -167,7 +200,21 @@
     setTitleBar: (style) => control('titlebar', style),
     requestAttention: (critical) => control('attention', Boolean(critical)),
     setBadge: (label) => control('badge', label == null ? '' : label),
+    setVibrancy: (material) => control('vibrancy', material),
     state: () => control('state'),
+  });
+
+  const devtoolsApi = Object.freeze({
+    open: () => invoke('pudu:devtools', { action: 'open' }),
+    close: () => invoke('pudu:devtools', { action: 'close' }),
+    toggle: () => invoke('pudu:devtools', { action: 'toggle' }),
+    state: () => invoke('pudu:devtools', { action: 'state' }),
+    ipcHistory: () => ipcRecords.slice(),
+    clearIpcHistory: () => { ipcRecords.length = 0; },
+    onIpc: (handler) => {
+      ipcListeners.add(handler);
+      return () => ipcListeners.delete(handler);
+    },
   });
 
   function report(level, message, source, line, column, stack) {
@@ -211,6 +258,18 @@
     });
   }
 
+  const osCall = (kind, extra = {}) => invoke('pudu:os', { kind, ...extra });
+  const osApi = Object.freeze({
+    notify: (id, title, body = '', subtitle = '', sound = true) => osCall('notify', { id, title, body, subtitle, sound }),
+    readClipboard: (id) => osCall('clipboard-read', { id }),
+    writeClipboard: (text) => osCall('clipboard-write', { text }),
+    writeClipboardHtml: (html, text = '') => osCall('clipboard-write-html', { html, text }),
+    clearClipboard: () => osCall('clipboard-clear'),
+    listDisplays: (id) => osCall('displays', { id }),
+    watchPower: (enable = true) => osCall('power-watch', { enable }),
+    openExternal: (url) => osCall('open-external', { url }),
+  });
+
   Object.defineProperty(window, '__pudu', {
     value: Object.freeze({
       invoke,
@@ -221,6 +280,8 @@
       PuduError,
       label: config.label,
       window: windowApi,
+      devtools: devtoolsApi,
+      os: osApi,
       __event: deliverEvent,
       __channel: deliverChannel,
       __close: closeChannel,

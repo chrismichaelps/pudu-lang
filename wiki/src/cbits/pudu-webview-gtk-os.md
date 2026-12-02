@@ -1,0 +1,30 @@
+---
+type: module
+path: "@root/packages/pudu/v0.1/cbits/pudu_webview_gtk_os.c"
+fidelity: Active
+grammar: "[[grammar/c11]]"
+aliases: [Pudu Webview GTK OS]
+---
+# Pudu Webview GTK OS
+
+## Purpose and interface
+
+Linux GTK3 OS integration unit for the `pudu_webview.h` record channel:
+- Clipboard (`system clipboard-read|clipboard-write|clipboard-write-html|clipboard-clear`) backed by `gtk_clipboard_get(GDK_SELECTION_CLIPBOARD)`.
+- Multi-monitor screen queries (`system displays <ticket>`) backed by `gdk_display_get_default` and `gdk_display_get_monitor` (geometry, workarea, scale factor, refresh rate, primary flag).
+- Native notifications (`system notify <ticket> <title> <body> <subtitle> <sound>`) dispatched non-blockingly via `g_spawn_async` (`notify-send`).
+- Power watch (`system power-watch 0|1`) accepted cleanly as a stateful toggle.
+- Window vibrancy (`window <id> vibrancy <kind>`) enables RGBA visual transparency for `sidebar`/`hud`/`popover`/`sheet`/`under-window`, clears it on `none`, and returns `PUDU_WEBVIEW_UNSUPPORTED` for Windows-only materials (`mica`, `acrylic`, `tabbed`).
+- Tray and global shortcuts validate record framing and return `PUDU_WEBVIEW_UNSUPPORTED` cleanly where no desktop-environment tray/grab daemon is linked.
+
+Exports (declared in `pudu_webview_gtk.h`):
+- `int32_t pudu_gtk_os_command(pudu_field *fields, int count);`
+- `int32_t pudu_gtk_window_vibrancy(PuduWindow *owner, const char *kind);`
+
+## Resolved Grill Log
+
+- **Q:** Why keep GTK OS integrations in a separate C unit? **A:** Matches the macOS (`pudu_webview_macos_os.m`) and Windows (`pudu_webview_win_os.cpp`) decomposition and keeps every translation unit well under 500 lines.
+
+## Dependencies and consumers
+
+[[Pudu Webview GTK Adapter]] · [[Pudu Webview GTK Header]] · [[Std Desktop System]] · [[Std Desktop Window]] · [[src/_MOC]]

@@ -63,8 +63,43 @@ export interface PuduWindow {
   setTitleBar(style: 'visible' | 'transparent' | 'overlay'): Promise<null>;
   requestAttention(critical?: boolean): Promise<null>;
   setBadge(label: string | null): Promise<null>;
+  setVibrancy(material: 'none' | 'sidebar' | 'hud' | 'popover' | 'sheet' | 'under-window' | 'mica' | 'acrylic' | 'tabbed'): Promise<null>;
   /** The last observed backend snapshot; also requests a native state refresh. */
   state(): Promise<PuduWindowState>;
+}
+
+/** One recorded IPC call captured by the DevTools IPC Inspector. */
+export interface PuduIpcRecord {
+  readonly command: string;
+  readonly ok: boolean;
+  readonly errorKind: PuduErrorKind | null;
+  readonly durationMs: number;
+  readonly requestBytes: number;
+  readonly responseBytes: number;
+  readonly timestamp: number;
+}
+
+/** Programmatic DevTools controls and live IPC Inspector. */
+export interface PuduDevtools {
+  open(): Promise<{ action: string }>;
+  close(): Promise<{ action: string }>;
+  toggle(): Promise<{ action: string }>;
+  state(): Promise<{ action: string }>;
+  ipcHistory(): PuduIpcRecord[];
+  clearIpcHistory(): void;
+  onIpc(handler: (record: PuduIpcRecord) => void): () => void;
+}
+
+/** Capability-gated OS integration controls (`pudu:os`). */
+export interface PuduOs {
+  notify(id: string, title: string, body?: string, subtitle?: string, sound?: boolean): Promise<{ ok: boolean }>;
+  readClipboard(id: string): Promise<{ ok: boolean }>;
+  writeClipboard(text: string): Promise<{ ok: boolean }>;
+  writeClipboardHtml(html: string, text?: string): Promise<{ ok: boolean }>;
+  clearClipboard(): Promise<{ ok: boolean }>;
+  listDisplays(id: string): Promise<{ ok: boolean }>;
+  watchPower(enable?: boolean): Promise<{ ok: boolean }>;
+  openExternal(url: string): Promise<{ ok: boolean }>;
 }
 
 /** A file drop onto the page, as `pudu:drop` events carry. */
@@ -86,6 +121,10 @@ export interface PuduBridge {
   readonly label: string;
   /** The window this page runs in. */
   readonly window: PuduWindow;
+  /** Programmatic DevTools and live IPC Inspector. */
+  readonly devtools: PuduDevtools;
+  /** Capability-gated OS integration API (notifications, clipboard, displays, power, external URLs). */
+  readonly os: PuduOs;
 }
 
 declare global {

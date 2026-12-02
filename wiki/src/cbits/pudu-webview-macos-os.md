@@ -16,6 +16,7 @@ macOS native OS integration unit for the `pudu_webview.h` record channel:
 - Multi-monitor screen queries (`system displays <ticket>`) backed by `NSScreen.screens` (frame, visibleFrame, backingScaleFactor, maximumFramesPerSecond, primary).
 - Power & sleep monitoring (`system power-watch 0|1`) backed by `NSWorkspace.sharedWorkspace.notificationCenter` (`NSWorkspaceWillSleepNotification`, `NSWorkspaceDidWakeNotification`, `NSWorkspaceScreensDidSleepNotification`, `NSWorkspaceScreensDidWakeNotification`).
 - Native notifications (`system notify <ticket> <title> <body> <subtitle> <sound>`) dispatched via AppleScript/NSUserNotificationCenter bridge without requiring a signed bundle identifier in dev mode.
+- Deep links (`deep-link <url>`): registers an `NSAppleEventManager` handler for `kInternetEventClass`/`kAEGetURL` on initialization so custom URL scheme launches emit `["deep-link", url]` into the host event queue.
 
 Exports to `pudu_webview_macos.m` (declared in `pudu_webview_macos.h`):
 - `int32_t pudu_macos_tray_command(PuduWebHost *host, NSArray<NSString *> *fields);`

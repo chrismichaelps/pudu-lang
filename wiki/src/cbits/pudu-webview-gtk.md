@@ -31,7 +31,9 @@ agent, transparency, per-label website data, and script evaluation.
   loads only after every filter is attached, and a filter that fails leaves the view empty, as on
   macOS.
 
-- `app` and `surface` records go to [[Pudu Webview GTK Native]].
+- `app` and `surface` records go to [[Pudu Webview GTK Native]]; `tray`, `shortcut`,
+  `notification`, `clipboard`, `power`, and `display` records go to [[Pudu Webview GTK OS]] via its
+  kind-to-factory dispatch table.
 
 ## Grill Log
 

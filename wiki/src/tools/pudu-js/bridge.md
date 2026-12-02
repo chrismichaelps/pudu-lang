@@ -34,3 +34,5 @@ action; the adapter checks application-granted authority and the main-frame orig
 Resolved Grill Log: when the authenticated native handler exists, drag messages carry the invoke key and captured origin inside the bridge closure. The key is never exposed on the public bridge. The legacy frame-aware native handler remains supported.
 
 Resolved Grill Log: native interaction is asynchronous; the adapter owns authority and physical-press validation.
+
+Resolved Grill Log: `window.setVibrancy` routes through `pudu:window` (`vibrancy`), `window.__pudu.devtools` exposes `open`, `close`, `toggle`, `state`, `ipcHistory`, `clearIpcHistory`, and `onIpc` with a bounded 200-entry IPC telemetry ring buffer active in development mode, and `window.__pudu.os` exposes capability-gated `notify`, `writeClipboard`, `writeClipboardHtml`, `clearClipboard`, `readClipboard`, `listDisplays`, `watchPower`, and `openExternal` via `pudu:os`. `pudu:devtools` accepts `{ action: 'open' | 'close' | 'toggle' | 'state' }` and defaults to `'toggle'` when no action is given.

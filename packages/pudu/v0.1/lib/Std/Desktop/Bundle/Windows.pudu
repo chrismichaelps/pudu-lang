@@ -43,6 +43,17 @@ fn under(variable: Str, rest: Str) -> Str { "\"" + variable + "\\" + literal(res
 export fn nsisScript(config: &Config.Config, executable: Str, program: Str, assets: Str, installer: Str) -> Str {
   let exe = Config.packageName(config) + ".exe"
   let uninstall = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" + config.identifier
+  var schemeInstall: Array[Str] = []
+  var schemeUninstall: Array[Str] = []
+  for scheme in config.schemes {
+    let key = "Software\\Classes\\" + scheme
+    schemeInstall = schemeInstall.concat([
+        "  WriteRegStr HKCU " + quoted(key) + " \"\" " + quoted("URL:" + config.name + " Protocol"),
+        "  WriteRegStr HKCU " + quoted(key) + " \"URL Protocol\" \"\"",
+        "  WriteRegStr HKCU " + quoted(key + "\\shell\\open\\command") + " \"\" \"$\\\"$INSTDIR\\" + literal(exe) + "$\\\" $\\\"%1$\\\"\""
+      ])
+    schemeUninstall = schemeUninstall.push("  DeleteRegKey HKCU " + quoted(key))
+  }
   [
     "Unicode true",
     "!include \"MUI2.nsh\"",
@@ -82,7 +93,8 @@ export fn nsisScript(config: &Config.Config, executable: Str, program: Str, asse
     "  WriteRegStr HKCU " + quoted(uninstall) + " \"InstallLocation\" \"$INSTDIR\"",
     "  WriteRegStr HKCU " + quoted(uninstall) + " \"UninstallString\" \"$\\\"$INSTDIR\\uninstall.exe$\\\"\"",
     "  WriteRegDWORD HKCU " + quoted(uninstall) + " \"NoModify\" 1",
-    "  WriteRegDWORD HKCU " + quoted(uninstall) + " \"NoRepair\" 1",
+    "  WriteRegDWORD HKCU " + quoted(uninstall) + " \"NoRepair\" 1"
+  ].concat(schemeInstall).concat([
     "SectionEnd",
     "Section \"Uninstall\"",
     "  Delete " + under("$INSTDIR", exe),
@@ -91,10 +103,11 @@ export fn nsisScript(config: &Config.Config, executable: Str, program: Str, asse
     "  Delete \"$INSTDIR\\uninstall.exe\"",
     "  RMDir \"$INSTDIR\"",
     "  Delete " + under("$SMPROGRAMS", config.name + ".lnk"),
-    "  DeleteRegKey HKCU " + quoted(uninstall),
+    "  DeleteRegKey HKCU " + quoted(uninstall)
+  ]).concat(schemeUninstall).concat([
     "SectionEnd",
     ""
-  ].join("\n")
+  ]).join("\n")
 }
 
 /// The WiX source for an installer of `executable` and `assets`.
@@ -172,7 +185,7 @@ export fn nsis(config: &Config.Config, inputs: &Config.Inputs, out: Str) -> Resu
   let installer = Path.join(out, "{config.name}-{config.version}-setup.exe")
   let script = Path.join(out, ".pudu-windows/installer.nsi")
   Config.writeFile(script, &nsisScript(config, executable, program, assets, installer).toBytes()) ?
-  Config.tool("NSIS", "makensis", &["-V2", script]) ?
+  Config.tool("NSIS", "makensis", &["-NOCD", "-V2", script]) ?
   signed(config, installer, "NSIS") ?
   Ok(installer)
 }

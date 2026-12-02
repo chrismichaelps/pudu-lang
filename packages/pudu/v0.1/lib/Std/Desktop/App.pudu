@@ -7,6 +7,7 @@ import Std.Desktop.Ipc as Ipc
 import Std.Desktop.Plugin as Plugin
 import Std.Desktop.Protocol as Protocol
 import Std.Desktop.Reload as Reload
+import Std.Desktop.System as System
 import Std.Desktop.Webview as Webview
 import Std.Desktop.Window as Window
 import Std.Env as Env
@@ -51,7 +52,10 @@ export type App = {
   openDevtools: Bool,
   rememberWindows: Bool,
   openExternal: Bool,
+  quitOnLastWindowClosed: Bool,
+  startup: Array[Array[Str]],
   listeners: Array[Listener],
+  onEvent: Option[fn(&Session, &Webview.Event) -> Array[Array[Str]]],
   tick: Option[fn(&Session) -> Array[Array[Str]]]
 }
 
@@ -73,7 +77,8 @@ type Loop = {
   labels: Array[(Int, Str)],
   chrome: Chrome.Tracked,
   stamps: Map[Str, Int],
-  scanned: Int
+  scanned: Int,
+  quit: Bool
 }
 
 /// What a reserved command answers: its response, commands to send, and a window it asks to close.
@@ -82,12 +87,24 @@ type Reserved = { response: Webview.Response, commands: Array[Array[Str]], closi
 /// Answers a reserved command after its invoke key and origin were accepted.
 type ReservedHandler = fn(&App, &Loop, &Live, &Webview.Pending, &Bytes) -> Reserved
 
+/// One devtools action factory, taking the target view id.
+type DevtoolsFactory = fn(Int) -> Array[Str]
+
+/// DevTools actions by kind.
+const DEVTOOLS_ACTIONS: Map[Str, DevtoolsFactory] = mapOf([
+    ("open", Webview.openDevtools),
+    ("close", fn(view: Int) -> Array[Str] { ["view", "{view}", "devtools-close"] }),
+    ("state", Window.queryDevtools),
+    ("toggle", Window.toggleDevtools),
+  ])
+
 /// The commands the framework answers itself, by name.
 const RESERVED_HANDLERS: Map[Str, ReservedHandler] = mapOf([
     ("pudu:emit", fn(app: &App, state: &Loop, live: &Live, request: &Webview.Pending, body: &Bytes) -> Reserved { plain(emitted(app, live, request, body)) }),
     ("pudu:console", fn(app: &App, state: &Loop, live: &Live, request: &Webview.Pending, body: &Bytes) -> Reserved { plain(consoleReported(app, live, request, body)) }),
     ("pudu:window", windowCalled),
     ("pudu:devtools", devtoolsCalled),
+    ("pudu:os", osCalled),
   ])
 
 /// How often, in milliseconds, development mode rescans the frontend.
@@ -123,7 +140,10 @@ export fn newApp(name: Str, commands: &Ipc.Registry, grants: &Capability.Grants)
     openDevtools: true,
     rememberWindows: false,
     openExternal: true,
+    quitOnLastWindowClosed: true,
+    startup: [],
     listeners: [],
+    onEvent: None,
     tick: None
   }
 }
@@ -258,7 +278,8 @@ fn opened(app: &App, dev: Bool) -> Result[Loop, AppError] {
   if dev && app.openDevtools {
     for (view, _) in views { optional(Webview.openDevtools(view)) ? }
   }
-  Ok(Loop{open: open, views: views, labels: labels, chrome: Chrome.tracked(), stamps: mapOf([]), scanned: 0})
+  if !app.startup.isEmpty() { send(&app.startup) ? }
+  Ok(Loop{open: open, views: views, labels: labels, chrome: Chrome.tracked(), stamps: mapOf([]), scanned: 0, quit: false})
 }
 
 fn emitted(app: &App, live: &Live, request: &Webview.Pending, body: &Bytes) -> Webview.Response {
@@ -332,8 +353,51 @@ fn windowCalled(app: &App, state: &Loop, live: &Live, request: &Webview.Pending,
 }
 
 fn devtoolsCalled(app: &App, state: &Loop, live: &Live, request: &Webview.Pending, body: &Bytes) -> Reserved {
-  if !isDev() { return plain(Ipc.failure("pudu:devtools", Capability.originOf(request.page), &Ipc.denied("the inspector shortcut works in development"))) }
-  Reserved{response: Protocol.json(200, &Json.Null), commands: [Window.toggleDevtools(request.view)], closing: None}
+  if !isDev() && !app.devtools {
+    return plain(Ipc.failure("pudu:devtools", Capability.originOf(request.page), &Ipc.denied("developer tools are disabled for this application")))
+  }
+  let action = match body.toText() {
+    case Some(text) if !text.isEmpty() => match Json.decode(text) {
+      case Ok(parsed) => match Json.field(&parsed, "action") {
+        case Some(Json.Text(kind)) => kind
+        case _ => "toggle"
+      }
+      case Err(_) => "toggle"
+    }
+    case _ => "toggle"
+  }
+  let factory = match DEVTOOLS_ACTIONS.get(action) {
+    case Some(found) => found
+    case None => Window.toggleDevtools
+  }
+  Reserved{response: Protocol.json(200, &Json.object(&[("action", Json.Text(action))])), commands: [factory(request.view)], closing: None}
+}
+
+fn osCalled(app: &App, state: &Loop, live: &Live, request: &Webview.Pending, body: &Bytes) -> Reserved {
+  let origin = Capability.originOf(request.page)
+  let parsed = match body.toText() {
+    case Some(text) => match Json.decode(text) {
+      case Ok(found) => found
+      case Err(_) => { return plain(Ipc.failure("pudu:os", origin, &Ipc.failed("os action body must be JSON"))) }
+    }
+    case None => { return plain(Ipc.failure("pudu:os", origin, &Ipc.failed("os action body must be UTF-8"))) }
+  }
+  let kind = match Json.field(&parsed, "kind") {
+    case Some(Json.Text(found)) => found
+    case _ => { return plain(Ipc.failure("pudu:os", origin, &Ipc.failed("os action requires kind"))) }
+  }
+  let grant = match System.requiredGrant(kind) {
+    case Some(found) => found
+    case None => { return plain(Ipc.failure("pudu:os", origin, &Ipc.failed("unknown os action {kind}"))) }
+  }
+  if Capability.decide(&app.grants, live.label, origin, grant) != Capability.Unrestricted {
+    return plain(Ipc.failure("pudu:os", origin, &Ipc.denied("capability {grant} is not granted to view {live.label}")))
+  }
+  match System.actionCommand(kind, &parsed) {
+    case Ok(Some(command)) => Reserved{response: Protocol.json(200, &Json.object(&[("ok", Json.Boolean(true))])), commands: [command], closing: None}
+    case Ok(None) => plain(Protocol.json(200, &Json.object(&[("ok", Json.Boolean(true))])))
+    case Err(why) => plain(Ipc.failure("pudu:os", origin, &Ipc.failed(why)))
+  }
 }
 
 fn answer(app: &App, state: &Loop, live: &Live, request: &Webview.Pending) -> Reserved {
@@ -394,46 +458,77 @@ fn closed(app: &App, state: Loop, window: Int) -> Result[Loop, AppError] {
   Ok(Loop{..state, open: state.open.remove(window), views: views})
 }
 
-fn openOutside(url: Str) -> () {
-  if !(url.startsWith("https://") || url.startsWith("http://")) { return () }
-  for opener in ["open", "xdg-open"] {
-    if Process.isAvailable(opener) {
-      let _ = Process.run(opener, &[url])
-      return ()
+fn sendLoop(commands: &Array[Array[Str]], state: Loop) -> Result[Loop, AppError] {
+  var next = state
+  var batch: Array[Array[Str]] = []
+  for command in *commands {
+    if command.length() == 2 && command[0] == "app" && command[1] == "quit" {
+      next = Loop{..next, quit: true}
+    } else {
+      batch = batch.push(command)
     }
   }
+  if !batch.isEmpty() { send(&batch) ? }
+  Ok(next)
 }
 
-fn handled(app: &App, before: Loop, event: &Webview.Event) -> Result[Loop, AppError] {
+fn broadcastOsEvent(state: &Loop, name: Str, payload: &Json.Json) -> Result[(), AppError] {
+  let ids: Array[Int] = state.views.keys()
+  send(&Ipc.emit(&ids, name, payload))
+}
+
+fn handled(app: &App, before: Loop, event: &Webview.Event, dev: Bool) -> Result[Loop, AppError] {
   let (chrome, commands) = Chrome.observe(&before.chrome, event, &holders(&before))
   send(&commands) ?
-  let state = Loop{..before, chrome: chrome}
-  match *event {
-    case Webview.Request(pending) => responded(app, state, &pending)
-    case Webview.CloseRequested(id) => closed(app, state, id)
+  var state = Loop{..before, chrome: chrome}
+  state = match *event {
+    case Webview.Request(pending) => responded(app, state, &pending) ?
+    case Webview.CloseRequested(id) => closed(app, state, id) ?
     case Webview.Navigated(id, url) => {
       send(&Plugin.navigated(&app.plugins, id, url)) ?
-      Ok(state)
+      state
     }
     case Webview.NavigationBlocked(_, url) => {
-      if app.openExternal { openOutside(url) }
-      Ok(state)
+      if app.openExternal { let _ = System.openExternal(url) }
+      state
     }
     case Webview.NewWindowBlocked(_, url) => {
-      if app.openExternal { openOutside(url) }
-      Ok(state)
+      if app.openExternal { let _ = System.openExternal(url) }
+      state
     }
     case Webview.Crashed(id) => {
       send(&[Webview.reload(id)]) ?
-      Ok(state)
+      state
     }
-    case Webview.Refused(_, why) => Err(Platform(why))
+    case Webview.Refused(_, why) => { return Err(Platform(why)) }
     case Webview.Evaluated(_, _, Err(why)) => {
-      if isDev() { let _ = printError("[script] {why}") }
-      Ok(state)
+      if dev { let _ = printError("[script] {why}") }
+      state
     }
-    case _ => Ok(state)
+    case Webview.ClipboardRead(ticket, text) => {
+      broadcastOsEvent(&state, "pudu:clipboard", &Json.object(&[("id", Json.Text(ticket)), ("text", Json.Text(text))])) ?
+      state
+    }
+    case Webview.DisplaysListed(ticket, payload) => {
+      broadcastOsEvent(&state, "pudu:displays", &Json.object(&[("id", Json.Text(ticket)), ("raw", Json.Text(payload))])) ?
+      state
+    }
+    case Webview.PowerChanged(kind) => {
+      broadcastOsEvent(&state, "pudu:power", &Json.object(&[("state", Json.Text(kind))])) ?
+      state
+    }
+    case Webview.DeepLinkOpened(url) => {
+      broadcastOsEvent(&state, "pudu:deep-link", &Json.object(&[("url", Json.Text(url))])) ?
+      state
+    }
+    case _ => state
   }
+  if let Some(callback) = app.onEvent {
+    let session = Session{dev: dev, windows: state.open.toArray(), views: state.views.keys(), now: Env.elapsedMilliseconds()}
+    let follow = callback(&session, event)
+    state = sendLoop(&follow, state) ?
+  }
+  Ok(state)
 }
 
 fn writeTypes(app: &App, path: Str) -> Result[(), AppError] {
@@ -457,7 +552,7 @@ export fn run(app: &App) -> Result[(), AppError] {
   if dev {
     if let Some(root) = app.frontend { state = Loop{..state, stamps: Reload.snapshot(root), scanned: Env.elapsedMilliseconds()} }
   }
-  while !state.open.isEmpty() {
+  while !state.quit && (!state.open.isEmpty() || !app.quitOnLastWindowClosed) {
     match Webview.pump(PUMP_MILLISECONDS) {
       case Ok(_) => ()
       case Err(problem) => { return Err(Platform(problem)) }
@@ -466,7 +561,7 @@ export fn run(app: &App) -> Result[(), AppError] {
       case Ok(found) => found
       case Err(problem) => { return Err(Platform(problem)) }
     }
-    for event in events { state = handled(app, state, &event) ? }
+    for event in events { state = handled(app, state, &event, dev) ? }
     let now = Env.elapsedMilliseconds()
     let ids: Array[Int] = state.views.keys()
     if dev && now - state.scanned >= SCAN_INTERVAL {
@@ -478,7 +573,8 @@ export fn run(app: &App) -> Result[(), AppError] {
     }
     if let Some(tick) = app.tick {
       let windows: Array[Int] = state.open.toArray()
-      send(&tick(&Session{dev: dev, windows: windows, views: ids, now: now})) ?
+      let produced = tick(&Session{dev: dev, windows: windows, views: ids, now: now})
+      state = sendLoop(&produced, state) ?
     }
   }
   Ok(())

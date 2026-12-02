@@ -25,8 +25,10 @@ sections; `parse` and `load` read it; `packageName` derives the lower-case packa
   letters, digits and hyphens), and `app.version` (semantic version). Everything else has a default:
   entry `src/Main.pudu`, frontend `frontend`, output `dist`, targets for the building platform,
   macOS 12.0, Linux section `utils`.
-- An unknown target name or update channel is refused when the file is read, not when a format runs,
-  so a typo cannot silently skip a package.
+- `app.schemes` (optional array of lowercase ASCII URL scheme names, e.g. `["myapp"]`) registers
+  custom deep-link protocols across macOS (`Info.plist`), Linux (`.desktop`), and Windows (NSIS).
+- An unknown target name, invalid scheme name, or unknown update channel is refused when the file is
+  read, not when a format runs, so a typo cannot silently skip a package or emit a malformed handler.
 - Signing settings are only names and paths; secrets never live in the file. The updater's secret key
   comes from `PUDU_DESKTOP_SIGNING_KEY` at bundle time.
 

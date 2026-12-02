@@ -573,6 +573,7 @@ library
                     cbits/pudu_webview_win_policy.cpp
                     cbits/pudu_webview_policy_json.cpp
                     cbits/pudu_webview_win_native.cpp
+                    cbits/pudu_webview_win_os.cpp
     cxx-options:    -std=c++17 -fms-extensions
     build-depends:  system-cxx-std-lib ==1.0
     extra-libraries: ole32 user32 shlwapi comdlg32 crypt32 gdi32 uuid
@@ -585,6 +586,7 @@ library
                     cbits/pudu_webview_gtk_window.c
                     cbits/pudu_webview_gtk_interaction.c
                     cbits/pudu_webview_gtk_native.c
+                    cbits/pudu_webview_gtk_os.c
     pkgconfig-depends: webkit2gtk-4.1 >= 2.40, gtk+-3.0
     cpp-options:    -DPUDU_NATIVE_WEBVIEW
 

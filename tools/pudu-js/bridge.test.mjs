@@ -209,3 +209,58 @@ test('native authority messages retain the private key and fixed document origin
   assert.deepEqual(JSON.parse(posted[0]), { action: 'drag', key: 'private-key', origin: 'pudu://app' });
   assert.equal('key' in bridge, false);
 });
+
+test('window vibrancy and programmatic devtools controls route through reserved IPC', async () => {
+  const { bridge, sent } = page({ key: 'k', label: 'main', dev: true }, () => reply(200, '{"action":"open"}'));
+  await bridge.window.setVibrancy('sidebar');
+  await bridge.devtools.open();
+  await bridge.devtools.close();
+  await bridge.devtools.state();
+  assert.equal(sent[0].init.body, '{"action":"vibrancy","values":["sidebar"]}');
+  assert.equal(sent[1].url, 'pudu://app/.pudu/ipc/pudu%3Adevtools');
+  assert.equal(sent[1].init.body, '{"action":"open"}');
+  assert.equal(sent[2].init.body, '{"action":"close"}');
+  assert.equal(sent[3].init.body, '{"action":"state"}');
+  assert.equal(Object.isFrozen(bridge.devtools), true);
+});
+
+test('devtools IPC inspector records telemetry and notifies listeners', async () => {
+  const { bridge } = page({ key: 'k', label: 'main', dev: true }, () => reply(200, '{"ok":true}'));
+  const observed = [];
+  const stop = bridge.devtools.onIpc((rec) => observed.push(rec));
+  await bridge.invoke('notes:list', { page: 1 });
+  stop();
+  const history = bridge.devtools.ipcHistory();
+  assert.equal(history.length, 1);
+  assert.equal(history[0].command, 'notes:list');
+  assert.equal(history[0].ok, true);
+  assert.equal(history[0].errorKind, null);
+  assert.equal(history[0].requestBytes > 0, true);
+  assert.equal(history[0].responseBytes > 0, true);
+  assert.equal(observed.length, 1);
+  bridge.devtools.clearIpcHistory();
+  assert.equal(bridge.devtools.ipcHistory().length, 0);
+});
+
+test('os api invokes pudu:os with capability-gated payloads', async () => {
+  const sent = [];
+  const { bridge } = page({ key: 'k', label: 'main', dev: false }, (url, init) => {
+    sent.push({ url, init });
+    return reply(200, '{"ok":true}');
+  });
+  await bridge.os.notify('n1', 'Hello', 'World', 'Sub', true);
+  await bridge.os.writeClipboard('copied');
+  await bridge.os.readClipboard('c1');
+  await bridge.os.listDisplays('d1');
+  await bridge.os.watchPower(true);
+  await bridge.os.openExternal('https://pudu.dev');
+  assert.equal(sent.length, 6);
+  assert.equal(sent[0].url, 'pudu://app/.pudu/ipc/pudu%3Aos');
+  assert.equal(sent[0].init.body, '{"kind":"notify","id":"n1","title":"Hello","body":"World","subtitle":"Sub","sound":true}');
+  assert.equal(sent[1].init.body, '{"kind":"clipboard-write","text":"copied"}');
+  assert.equal(sent[2].init.body, '{"kind":"clipboard-read","id":"c1"}');
+  assert.equal(sent[3].init.body, '{"kind":"displays","id":"d1"}');
+  assert.equal(sent[4].init.body, '{"kind":"power-watch","enable":true}');
+  assert.equal(sent[5].init.body, '{"kind":"open-external","url":"https://pudu.dev"}');
+  assert.equal(Object.isFrozen(bridge.os), true);
+});

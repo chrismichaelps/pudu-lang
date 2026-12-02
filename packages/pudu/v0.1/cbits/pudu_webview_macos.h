@@ -93,6 +93,7 @@ int32_t pudu_webview_view_extra(PuduWebHost *host, PuduWebView *view, NSString *
 int32_t pudu_webview_native_command(PuduWebHost *host, pudu_field *fields, int count);
 
 /* Applies one OS-integration record ("tray", "shortcut", or "system") and window vibrancy. */
+void pudu_webview_os_init(PuduWebHost *host);
 int32_t pudu_webview_os_command(PuduWebHost *host, pudu_field *fields, int count);
 int32_t pudu_webview_window_vibrancy(PuduWebHost *host, PuduWebWindow *owner, NSString *kind);
 

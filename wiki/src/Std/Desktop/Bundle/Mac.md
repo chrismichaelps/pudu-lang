@@ -21,8 +21,9 @@ notarizes it when configured; `dmg` writes a compressed disk image holding the a
 ## Semantics
 
 - The property list declares the name, display name, identifier, version (short and build),
-  executable, package type `APPL`, icon, minimum system, high-resolution capability, category and
-  copyright; every value is XML-escaped.
+  executable, package type `APPL`, icon, minimum system, high-resolution capability, category,
+  copyright, and optional `CFBundleURLTypes` when `config.schemes` is non-empty; every value is
+  XML-escaped.
 - An `.icns` icon is copied; a PNG is converted with `sips` and `iconutil` into the sizes the system
   asks for; no icon writes none.
 - With `signingIdentity`, `codesign` signs with the hardened runtime and a secure timestamp, and the

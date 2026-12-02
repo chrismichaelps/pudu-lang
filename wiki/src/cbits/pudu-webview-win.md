@@ -83,5 +83,7 @@ Gone. A request whose response cannot be built is still completed and released.
 
 Resolved Grill Log: a window verb the adapter does not own goes to [[Pudu Webview Windows Control]]
 instead of refusing, and `fullscreen` covers the monitor there rather than maximizing. The window
-procedure forwards visibility, DPI, theme and background-erase messages to the same unit, which
-records `window-state`, `scale` and `theme` and releases the window's background brush on close.
+procedure forwards visibility, DPI, theme, tray, shortcut, power, and background-erase messages to
+[[Pudu Webview Windows Control]] and [[Pudu Webview Windows OS]], which dispatch `tray`,
+`shortcut`, `notification`, `clipboard`, `power`, and `display` records through a kind-to-factory
+table.

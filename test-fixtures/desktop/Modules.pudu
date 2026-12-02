@@ -387,6 +387,13 @@ fn osIntegration(tally: Tally) -> Tally {
     Webview.DisplaysListed("d1", "row"),
     Webview.DeepLinkOpened("pudu://open/doc/42")
   ])
+  t = check(t, "os requiredGrant maps notify", System.requiredGrant("notify") == Some("os:notify"))
+  t = check(t, "os requiredGrant maps open-external", System.requiredGrant("open-external") == Some("os:open-external"))
+  t = check(t, "os requiredGrant rejects unknown", System.requiredGrant("nope") == None)
+  let clipCmd = System.actionCommand("clipboard-write", &Json.object(&[("text", Json.Text("hi"))]))
+  t = check(t, "os actionCommand clipboard-write", clipCmd == Ok(Some(["system", "clipboard-write", "hi"])))
+  let badUrl = System.actionCommand("open-external", &Json.object(&[("url", Json.Text("javascript:alert(1)"))]))
+  t = check(t, "os actionCommand blocks non-http url", match badUrl { case Err(_) => true case _ => false })
   t
 }
 

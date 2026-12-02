@@ -168,6 +168,8 @@ PuduView *pudu_view_named(int64_t id);
 PuduViewRef pudu_view_reference(PuduView *view);
 PuduView *pudu_view_named(const PuduViewRef &reference);
 void pudu_close_view(PuduView *view);
+int32_t pudu_win_os_command(const std::vector<std::string> &fields);
+int32_t pudu_win_window_vibrancy(PuduWindow *owner, const std::string &kind);
 PuduOwnedHandler<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler> pudu_controller_callback(PuduViewRef reference);
 PuduOwnedHandler<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler> pudu_environment_callback(PuduViewRef reference, HWND hwnd);
 std::string pudu_take(LPWSTR text);

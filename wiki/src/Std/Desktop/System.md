@@ -25,6 +25,9 @@ Exports:
 - `watchPower(enabled: Bool) -> Array[Str]`
 - `queryDisplays(ticket: Str) -> Array[Str]`
 - `parseDisplays(payload: Str) -> Array[Display]`
+- `openExternal(url: Str) -> Bool` — opens `http://` or `https://` URLs in the system default browser on macOS (`open`), Linux (`xdg-open`), and Windows (`cmd /c start`).
+- `requiredGrant(kind: Str) -> Option[Str]` — maps each frontend `pudu:os` action kind to its required capability grant (`os:notify`, `os:clipboard-read`, `os:clipboard-write`, `os:displays`, `os:power`, `os:open-external`) via a const map.
+- `actionCommand(kind: Str, args: &Json.Json) -> Result[Option[Array[Str]], Str]` — builds the native record (or executes `openExternal`) through a const `OS_ACTION_FACTORIES` table with zero string `if/else if` chains.
 
 ## Invariants and failures
 

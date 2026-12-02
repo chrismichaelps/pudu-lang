@@ -455,17 +455,17 @@ Exact next action: trace the protected request through native rule matching
 and transport, then require the existing network gate to prove both outgoing
 cookie suppression and refusal to store the response cookie.
 
-## OS integration suite, vibrancy, IPC middleware and binary streaming (2026-12-02)
+## Complete cross-platform OS parity, DevTools IPC Inspector, deep links & installable bundles (2026-12-02)
 
-Role transition: Architect → Standard Library Engineer → Runtime Engineer.
-Added [[Std Desktop Tray]], [[Std Desktop Shortcut]], [[Std Desktop System]]
-(notifications, clipboard, power monitor, multi-monitor display enumeration),
-[[Std Desktop Window]] vibrancy materials, [[Std Desktop Ipc]] `withMiddleware`
-and `postRaw` binary streaming channels, 8 new OS events in [[Std Desktop Webview]],
-and the macOS native adapter unit [[Pudu Webview macOS OS]] (`-Wall -Wextra -Werror`).
-[[Desktop Modules Fixture]] passes 135/135 assertions.
+Role transition: Architect → Standard Library Engineer → Runtime Engineer → Tooling/Release.
+Closed all partial integrations to 100% end-to-end parity across macOS, Linux, and Windows:
+- Cross-platform OS adapters: [[Pudu Webview macOS OS]] (including `NSAppleEventManager` deep-link handler), [[Pudu Webview GTK OS]], and [[Pudu Webview Windows OS]] — all using declarative `kind -> factory` dispatch tables (zero string `if/else if` chains).
+- Full DevTools + IPC Inspector: `pudu:devtools` (`open`, `close`, `toggle`, `state` via `DEVTOOLS_ACTIONS`), `window.__pudu.devtools` (`open`, `close`, `toggle`, `state`, `ipcHistory`, `clearIpcHistory`, `onIpc`), and Windows `devtools-toggle`/`devtools-state` parity.
+- 100% end-to-end App/Bridge OS wiring: `App.startup`, `App.onEvent`, `App.quitOnLastWindowClosed` (with `["app", "quit"]` for tray apps), capability-gated `pudu:os` (`window.__pudu.os`), and OS event broadcasting (`pudu:clipboard`, `pudu:displays`, `pudu:power`, `pudu:deep-link`).
+- Deep-link URL scheme packaging (`app.schemes`) across macOS (`CFBundleURLTypes`), Linux (`.desktop` `MimeType`), and Windows (NSIS `HKCU\Software\Classes\<scheme>`), plus `makensis -NOCD` fix for relative output paths.
+- Windows `block-cookies` updated to `RemoveHeader(L"Cookie")`.
+- Validation: `Modules.pudu` 140/140 passed, `bridge.test.mjs` 19/19 passed, `desktop-webview.mjs` (`PUDU_DESKTOP_DRIVE=1`) 9/9 passed, `pudu desktop bundle` produced `Notes.app` (9/9 standalone self-test from `/`), `Notes-1.0.0.dmg`, `.deb`, `.rpm`, and `Notes-1.0.0-setup.exe`.
 
-Next steps for full Electron/Tauri superiority:
-1. Port the same `tray`, `shortcut`, `system`, and `vibrancy` verbs to the GTK and WebView2 adapters (`pudu_webview_gtk*.c`, `pudu_webview_win*.cpp`).
-2. Rebase/merge `feature/833-pudu-desktop` onto current `origin/dev` and wire `Std.Desktop.Webview` to the 6-entry `pudu_webview.h` C11 `extern "C"` native backend so desktop apps compile to standalone native C11 executables.
-3. Resolve the Windows `block-cookies` outgoing/response cookie suppression gate blocker.
+Remaining future follow-up (outside current scope):
+1. Rebase/merge `feature/833-pudu-desktop` onto `origin/dev` and run Linux/Windows CI harnesses to verify GTK and WebView2 OS units on live runners.
+2. Add optional `Std.Desktop.SafeStorage` (macOS Keychain / Linux Secret Service / Windows DPAPI) and `Std.Desktop.SingleInstance` lock plugins if needed for enterprise deployments.

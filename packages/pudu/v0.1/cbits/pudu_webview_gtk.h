@@ -89,5 +89,7 @@ void pudu_view_interaction(PuduView *view);
 void pudu_view_closed(PuduView *view);
 int32_t pudu_view_authority(PuduView *view, pudu_field *fields, int count);
 int32_t pudu_view_extra(PuduView *view, pudu_field *fields, int count);
+int32_t pudu_gtk_os_command(pudu_field *fields, int count);
+int32_t pudu_gtk_window_vibrancy(PuduWindow *owner, const char *kind);
 
 #endif

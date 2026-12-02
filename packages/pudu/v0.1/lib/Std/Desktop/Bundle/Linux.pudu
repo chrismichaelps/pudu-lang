@@ -33,7 +33,7 @@ export fn debArch(arch: Str) -> Str {
 /// The launcher entry for the application.
 export fn desktopEntry(config: &Config.Config) -> Str {
   let name = Config.packageName(config)
-  [
+  var lines = [
     "[Desktop Entry]",
     "Type=Application",
     "Name=" + config.name,
@@ -41,9 +41,13 @@ export fn desktopEntry(config: &Config.Config) -> Str {
     "Exec=" + name + " %U",
     "Icon=" + name,
     "Categories=" + config.category + ";",
-    "Terminal=false",
-    ""
-  ].join("\n")
+    "Terminal=false"
+  ]
+  if !config.schemes.isEmpty() {
+    let mimes = config.schemes.map(fn(s: Str) -> Str { "x-scheme-handler/" + s + ";" }).join("")
+    lines = lines.push("MimeType=" + mimes)
+  }
+  lines.push("").join("\n")
 }
 
 fn file(path: Str, mode: Int, data: Bytes) -> Installed { Installed{path: path, mode: mode, data: data, link: None, directory: false} }

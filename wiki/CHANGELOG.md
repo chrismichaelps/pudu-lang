@@ -13,8 +13,11 @@ tags: [changelog]
 - [[Std Desktop Window]] adds `Vibrancy` backdrop materials (`Sidebar`, `Hud`, `Popover`, `Sheet`, `UnderWindow`, `Mica`, `Acrylic`, `Tabbed`) and the capability-gated `"vibrancy"` frontend action.
 - [[Std Desktop Ipc]] adds `withMiddleware` command interceptors (`Next`, `Middleware`) and `postRaw` binary streaming channel frames (`Uint8Array`).
 - [[Std Desktop Webview]] decodes `TrayClicked`, `TrayMenuChosen`, `ShortcutPressed`, `NotificationClicked`, `ClipboardRead`, `PowerChanged`, `DisplaysListed`, and `DeepLinkOpened`.
-- [[Pudu Webview macOS OS]] implements tray (`NSStatusItem`), global shortcuts (`NSEvent`), clipboard (`NSPasteboard`), displays (`NSScreen`), power monitoring (`NSWorkspace`), notifications, and window vibrancy (`NSVisualEffectView`) on macOS, compiling with `-Wall -Wextra -Werror`.
-- [[Desktop Modules Fixture]] passes 135/135 assertions covering all new modules and events.
+- [[Pudu Webview macOS OS]], [[Pudu Webview GTK OS]], and [[Pudu Webview Windows OS]] implement tray, global shortcuts, clipboard, displays, power monitoring, notifications, deep links (`NSAppleEventManager` on macOS), and window vibrancy (`NSVisualEffectView`, GTK RGBA/CSS, Win11 DWM Mica/Acrylic/Tabbed) across all three platforms via declarative kind-to-factory dispatch tables (zero string `if/else if` chains).
+- [[Std Desktop App]], [[Std Desktop System]], and [[Pudu JS Bridge]] wire 100% end-to-end OS/DevTools integration: `App.startup`, `App.onEvent`, `App.quitOnLastWindowClosed`, `pudu:devtools` (`open`, `close`, `toggle`, `state`) + 200-entry DevTools IPC Inspector (`ipcHistory`, `clearIpcHistory`, `onIpc`), and capability-gated `pudu:os` (`window.__pudu.os`: `notify`, `readClipboard`, `writeClipboard`, `writeClipboardHtml`, `clearClipboard`, `listDisplays`, `watchPower`, `openExternal`).
+- [[Std Desktop Bundle Config]], [[Std Desktop Bundle Mac]], [[Std Desktop Bundle Linux]], and [[Std Desktop Bundle Windows]] add `app.schemes` deep-link registration (`CFBundleURLTypes`, `.desktop` `MimeType`, NSIS `HKCU\Software\Classes\<scheme>`) and fix NSIS relative output paths (`makensis -NOCD`).
+- [[Pudu Webview Windows View]] adds `devtools-toggle`/`devtools-state` parity and [[Pudu Webview Windows Request]] uses `RemoveHeader(L"Cookie")` for `block-cookies`.
+- [[Desktop Modules Fixture]] passes 140/140 assertions, `bridge.test.mjs` passes 19/19 tests, `desktop-webview.mjs` passes 9/9 gates with `PUDU_DESKTOP_DRIVE=1`, and `pudu desktop bundle` produces verified installable `Notes.app` (9/9 standalone self-test from `/`), `Notes-1.0.0.dmg`, `.deb`, `.rpm`, and Windows NSIS `Notes-1.0.0-setup.exe`.
 
 ## 2026-11-11 — Desktop build and storage verification (#833)
 

@@ -321,6 +321,12 @@ extern "C" int32_t pudu_webview_send(const uint8_t *records, size_t length) {
         texts.push_back(pudu_text(fields[i]));
       }
       status = pudu_native_command(texts);
+    } else if (pudu_field_is(fields[0], "tray") || pudu_field_is(fields[0], "shortcut") || pudu_field_is(fields[0], "system")) {
+      std::vector<std::string> texts;
+      for (int i = 0; i < count; i++) {
+        texts.push_back(pudu_text(fields[i]));
+      }
+      status = pudu_win_os_command(texts);
     } else {
       status = pudu_refuse(PUDU_WEBVIEW_MALFORMED, "a record names neither a window nor a view");
     }

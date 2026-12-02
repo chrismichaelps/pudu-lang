@@ -20,8 +20,9 @@ version installers require; `upgradeCode` derives a stable GUID; `signed` applie
 ## Semantics
 
 - Both installers install per user under `%LOCALAPPDATA%\Programs\<Name>` without elevation, place
-  the executable and `app.tar.gz` side by side, add a Start-menu shortcut, and register an uninstall
-  entry under the application identifier.
+  the executable and `app.tar.gz` side by side, add a Start-menu shortcut, register an uninstall
+  entry under the application identifier, and (in NSIS) register `HKCU\Software\Classes\<scheme>`
+  URL protocol handlers for any configured `config.schemes` (removed on uninstall).
 - The NSIS installer checks the registry for the WebView2 runtime and tells the person how to get it
   when it is absent; its uninstaller removes exactly what was installed.
 - `numericVersion` keeps the semantic version's major, minor and patch and appends `0`; prerelease
@@ -31,11 +32,18 @@ version installers require; `upgradeCode` derives a stable GUID; `signed` applie
 - Signing uses `signtool` when installed and `osslsigncode` otherwise, with SHA-256 digests and an
   RFC 3161 timestamp; the certificate password comes from `PUDU_DESKTOP_CERTIFICATE_PASSWORD`.
 
+- `nsis` invokes `makensis -NOCD -V2 <script>` so both relative and absolute output directories
+  resolve staged inputs and the installer output path consistently from the caller's working
+  directory.
+
 ## Grill Log
 
 - **Q:** Why per-user installs? **A:** They need no administrator approval and let the updater
   replace files in place; a machine-wide install is a separate decision an application can make by
   editing the generated source.
+- **Q:** Why pass `-NOCD` to `makensis`? **A:** Without `-NOCD`, `makensis` changes directory to
+  `.pudu-windows/` before evaluating `File` and `OutFile`, which breaks relative output paths such
+  as `dist/windows`. `-NOCD` keeps relative and absolute paths consistent.
 
 ## Dependencies and consumers
 

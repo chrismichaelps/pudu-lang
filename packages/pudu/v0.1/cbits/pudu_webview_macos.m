@@ -122,8 +122,8 @@ static void pudu_install_menu(NSApplication *application) {
     return;
   }
   NSString *name = [[NSProcessInfo processInfo] processName];
+  pudu_webview_os_init([PuduWebHost shared]);
   NSMenu *bar = [[NSMenu alloc] init];
-
   NSMenu *appMenu = [[NSMenu alloc] initWithTitle:name];
   pudu_quit_target = [[PuduQuitTarget alloc] init];
   NSMenuItem *quit = pudu_menu_item([@"Quit " stringByAppendingString:name], @selector(quit:), @"q");

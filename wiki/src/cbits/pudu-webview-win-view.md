@@ -36,8 +36,9 @@ controller registration, deferred startup, script readiness and live view operat
 - Callbacks require the captured lifetime identity as well as the numeric id; closed or replaced views cannot receive late events.
 - Scripts limited to the main frame are wrapped to run only in the top window; scripts for the end
   of parsing wait for `DOMContentLoaded`.
-- `devtools-open` opens the inspector window; `devtools-close` answers `-7`, since the platform
-  offers no call to close it.
+- `devtools-open` and `devtools-toggle` open the inspector window (when `view->devtools` is
+  enabled) and emit `["devtools", id, "open"]`; `devtools-state` emits the current tracked state;
+  `devtools-close` answers `-7`, since WebView2 offers no API to close an opened inspector window.
 
 ## Grill Log
 

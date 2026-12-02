@@ -77,7 +77,7 @@ static bool pudu_answer_locally(PuduView *view, const std::wstring &uri, ICoreWe
       } else if (rule.action == "block-cookies") {
         ICoreWebView2HttpRequestHeaders *headers = nullptr;
         if (SUCCEEDED(request->get_Headers(&headers)) && headers != nullptr) {
-          HRESULT changed = headers->SetHeader(L"Cookie", L"");
+          HRESULT changed = headers->RemoveHeader(L"Cookie");
           headers->Release();
           if (FAILED(changed)) return pudu_policy_blocked(view, args, L"Cookie policy failed");
         } else return pudu_policy_blocked(view, args, L"Cookie headers unavailable");

@@ -33,17 +33,30 @@ answers every request, and returns when the last window closes.
   the canonical JSON pair `[app.name, view.label]`, and the bridge as its first script. `name` is
   the stable logical storage namespace: changing it creates fresh storage; the same name and label
   intentionally reuse storage under the same launcher. Legacy label-only stores are bypassed.
-- Requests: the reserved commands `pudu:emit`, `pudu:console`, `pudu:window` and `pudu:devtools` are answered through a const
-  factory table after the invoke key is checked; other `/.pudu/ipc/` calls go to [[Std Desktop Ipc]]
-  `dispatch`; everything else is an asset from [[Std Desktop Protocol]]. A frontend event `name`
-  reaches listeners only when a capability grants the command `event:<name>` to the view.
+- Requests: the reserved commands `pudu:emit`, `pudu:console`, `pudu:window`, `pudu:devtools`, and
+  `pudu:os` are answered through a const factory table after the invoke key is checked; other
+  `/.pudu/ipc/` calls go to [[Std Desktop Ipc]] `dispatch`; everything else is an asset from
+  [[Std Desktop Protocol]]. A frontend event `name` reaches listeners only when a capability grants
+  the command `event:<name>` to the view; `pudu:os` actions require their corresponding `os:*` grant
+  from [[Std Desktop System]].
+- Lifecycle and OS events: `App.startup` commands are sent immediately after initial windows open;
+  `App.onEvent` receives every platform event (including `TrayClicked`, `TrayMenuChosen`,
+  `ShortcutPressed`, `NotificationClicked`, `ClipboardRead`, `PowerChanged`, `DisplaysListed`,
+  `DeepLinkOpened`, `MenuChosen`, `DialogAnswered`, `FileDropped`) and returns follow-up commands.
+  Setting `quitOnLastWindowClosed: false` keeps tray/background apps running after all windows close
+  until an `["app", "quit"]` command is returned. `ClipboardRead`, `DisplaysListed`, `PowerChanged`,
+  and `DeepLinkOpened` are also emitted to views as `pudu:clipboard`, `pudu:displays`, `pudu:power`,
+  and `pudu:deep-link` frontend events.
 - A request the page stopped waiting for is dropped silently; any other respond failure ends `run`.
 - A close request closes that window; `run` returns `Ok` when none remain. A crashed view is
   reloaded. A blocked navigation to `http` or `https` opens in the system browser when
   `openExternal` is set.
 
 - `devtools` explicitly enables release inspection; `openDevtools` controls automatic opening in
-  development. `rememberWindows` persists known placements. `ViewPlan.fileDrop` intercepts file drops.
+  development. Programmatic `pudu:devtools` actions (`open`, `close`, `toggle`, `state`) dispatch
+  through the `DEVTOOLS_ACTIONS` `Map[Str, DevtoolsFactory]` table and succeed whenever `isDev()`
+  or `app.devtools` is enabled. `rememberWindows` persists known placements. `ViewPlan.fileDrop`
+  intercepts file drops.
 - `Chrome.observe` updates state and emits per-window notifications before handling each event.
   Both platform close requests and frontend close actions use the same persistence and teardown.
 

@@ -36,6 +36,7 @@ export type Config = {
   homepage: Str,
   license: Str,
   icon: Option[Str],
+  schemes: Array[Str],
   entry: Str,
   frontend: Str,
   out: Str,
@@ -148,6 +149,16 @@ export fn defaultTargets() -> Array[Str] {
   if directoryExists("/System/Library") { ["app", "dmg"] } else { ["deb", "rpm", "appimage"] }
 }
 
+fn validScheme(scheme: Str) -> Bool {
+  if scheme.isEmpty() { return false }
+  let first = scheme.take(1)
+  if !"abcdefghijklmnopqrstuvwxyz".contains(first) { return false }
+  for ch in scheme.chars() {
+    if !"abcdefghijklmnopqrstuvwxyz0123456789+-.".contains(ch.toText()) { return false }
+  }
+  true
+}
+
 /// A configuration from a parsed document.
 export fn parse(document: &Toml.Toml) -> Result[Config, ConfigError] {
   let name = required(document, "app.name") ?
@@ -157,6 +168,10 @@ export fn parse(document: &Toml.Toml) -> Result[Config, ConfigError] {
   match Semver.parse(version) {
     case Ok(_) => ()
     case Err(problem) => { return Err(Invalid("app.version", Semver.explain(&problem))) }
+  }
+  let schemes = texts(document, "app.schemes", []) ?
+  for scheme in schemes {
+    if !validScheme(scheme) { return Err(Invalid("app.schemes", "{scheme} must be a lowercase URL scheme such as myapp")) }
   }
   let targets = texts(document, "bundle.targets", defaultTargets()) ?
   for target in targets {
@@ -175,6 +190,7 @@ export fn parse(document: &Toml.Toml) -> Result[Config, ConfigError] {
       homepage: textOr(document, "app.homepage", "") ?,
       license: textOr(document, "app.license", "Proprietary") ?,
       icon: optionalText(document, "app.icon") ?,
+      schemes: schemes,
       entry: textOr(document, "build.entry", "src/Main.pudu") ?,
       frontend: textOr(document, "build.frontend", "frontend") ?,
       out: textOr(document, "build.out", "dist") ?,

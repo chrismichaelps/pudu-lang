@@ -40,6 +40,9 @@ verb it does not own to `pudu_window_extra` and forwards state, DPI, theme and e
   and always on `state`, which also records `moved`, `resized` and `theme`.
 - `titlebar transparent` and `badge` refuse `Unsupported`: Win32 offers neither without an
   application-supplied overlay icon or a custom-drawn frame.
+- `vibrancy` delegates to `pudu_win_apply_vibrancy` in [[Pudu Webview Windows OS]], applying Windows
+  11 `DWMWA_SYSTEMBACKDROP_TYPE` (`mica`, `acrylic`, `tabbed`, `none`) via runtime `DwmSetWindowAttribute`
+  lookup and answering `Unsupported` when unavailable.
 
 ## Grill Log
 

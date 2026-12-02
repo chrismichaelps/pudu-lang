@@ -40,3 +40,5 @@ Resolved Grill Log: native titlebar buttons follow the same close/minimize/maxim
 Resolved Grill Log: window size/placement events use GTK client dimensions, including an installed native menu bar. Fill views use the remaining fixed-container allocation. Remembering the smaller view allocation would shrink a window by the menu height on each restart.
 
 Resolved Grill Log: overlay titlebar controls belong to the view container below any native menu bar; they must not cover the menu itself. Native geometry checks compare actual allocated menu, view and overlay positions.
+
+Resolved Grill Log: `vibrancy` delegates to `pudu_gtk_apply_vibrancy` in [[Pudu Webview GTK OS]], toggling RGBA visual alpha and reusable translucent CSS styling when the compositor supports it.

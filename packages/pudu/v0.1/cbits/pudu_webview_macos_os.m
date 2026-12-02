@@ -47,6 +47,26 @@
 - (void)screensWake:(NSNotification *)note { (void)note; [[PuduWebHost shared] event:@[ @"power", @"unlock" ]]; }
 @end
 
+typedef int32_t (*PuduOsHandler)(PuduWebHost *host, pudu_field *fields, int count);
+typedef int32_t (*PuduTrayVerbHandler)(PuduWebHost *host, NSString *trayId, PuduTrayEntry *entry, pudu_field *fields, int count);
+
+typedef struct {
+  const char *kind;
+  int expectedCount;
+  PuduOsHandler handler;
+} PuduOsFactory;
+
+typedef struct {
+  const char *kind;
+  int expectedCount;
+  PuduTrayVerbHandler handler;
+} PuduTrayFactory;
+
+typedef struct {
+  const char *kind;
+  NSVisualEffectMaterial material;
+} PuduVibrancyEntry;
+
 static NSMutableDictionary<NSString *, PuduTrayEntry *> *pudu_trays;
 static NSMutableSet<NSString *> *pudu_shortcuts;
 static id pudu_global_shortcut_monitor;
@@ -61,19 +81,12 @@ static int32_t pudu_os_refuse(PuduWebHost *host, int32_t status, NSString *reaso
 
 static NSString *pudu_event_chord(NSEvent *event) {
   NSString *chars = event.charactersIgnoringModifiers.lowercaseString;
-  if (chars.length == 0) {
-    return nil;
-  }
+  if (chars.length == 0) return nil;
   NSString *key = chars;
-  if ([chars isEqualToString:@" "]) {
-    key = @"space";
-  } else if (event.keyCode == 36) {
-    key = @"enter";
-  } else if (event.keyCode == 53) {
-    key = @"escape";
-  } else if (event.keyCode == 48) {
-    key = @"tab";
-  }
+  if (event.keyCode == 49) key = @"space";
+  else if (event.keyCode == 36) key = @"enter";
+  else if (event.keyCode == 53) key = @"escape";
+  else if (event.keyCode == 48) key = @"tab";
   NSEventModifierFlags flags = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
   NSMutableArray<NSString *> *parts = [NSMutableArray array];
   if (flags & NSEventModifierFlagCommand) [parts addObject:@"cmd"];
@@ -157,13 +170,55 @@ static void pudu_apply_tray_icon(NSStatusItem *item, NSString *b64) {
   }
 }
 
+/* Tray verb factories. */
+static int32_t pudu_tray_title(PuduWebHost *host, NSString *trayId, PuduTrayEntry *entry, pudu_field *fields, int count) {
+  (void)host; (void)trayId; (void)count;
+  entry.item.button.title = pudu_field_string(fields[3]);
+  return PUDU_WEBVIEW_DONE;
+}
+
+static int32_t pudu_tray_tooltip(PuduWebHost *host, NSString *trayId, PuduTrayEntry *entry, pudu_field *fields, int count) {
+  (void)host; (void)trayId; (void)count;
+  entry.item.button.toolTip = pudu_field_string(fields[3]);
+  return PUDU_WEBVIEW_DONE;
+}
+
+static int32_t pudu_tray_icon(PuduWebHost *host, NSString *trayId, PuduTrayEntry *entry, pudu_field *fields, int count) {
+  (void)host; (void)trayId; (void)count;
+  pudu_apply_tray_icon(entry.item, pudu_field_string(fields[3]));
+  return PUDU_WEBVIEW_DONE;
+}
+
+static int32_t pudu_tray_menu(PuduWebHost *host, NSString *trayId, PuduTrayEntry *entry, pudu_field *fields, int count) {
+  (void)trayId; (void)count;
+  int32_t menuStatus = PUDU_WEBVIEW_DONE;
+  NSMenu *menu = pudu_build_tray_menu(host, entry.target, pudu_field_string(fields[3]), &menuStatus);
+  if (menuStatus != PUDU_WEBVIEW_DONE) return menuStatus;
+  entry.item.menu = menu;
+  return PUDU_WEBVIEW_DONE;
+}
+
+static int32_t pudu_tray_destroy(PuduWebHost *host, NSString *trayId, PuduTrayEntry *entry, pudu_field *fields, int count) {
+  (void)host; (void)fields; (void)count;
+  [[NSStatusBar systemStatusBar] removeStatusItem:entry.item];
+  [pudu_trays removeObjectForKey:trayId];
+  return PUDU_WEBVIEW_DONE;
+}
+
+static const PuduTrayFactory PUDU_TRAY_FACTORIES[] = {
+  { "title", 4, pudu_tray_title },
+  { "tooltip", 4, pudu_tray_tooltip },
+  { "icon", 4, pudu_tray_icon },
+  { "menu", 4, pudu_tray_menu },
+  { "destroy", 3, pudu_tray_destroy },
+};
+
 static int32_t pudu_tray_command(PuduWebHost *host, pudu_field *fields, int count) {
   if (count < 3) return pudu_os_refuse(host, PUDU_WEBVIEW_MALFORMED, @"a tray record is too short");
   if (pudu_trays == nil) pudu_trays = [NSMutableDictionary dictionary];
   NSString *trayId = pudu_field_string(fields[1]);
-  NSString *verb = pudu_field_string(fields[2]);
   if (trayId.length == 0) return pudu_os_refuse(host, PUDU_WEBVIEW_MALFORMED, @"tray id is empty");
-  if ([verb isEqualToString:@"create"] && count == 7) {
+  if (pudu_field_is(fields[2], "create") && count == 7) {
     PuduTrayEntry *existing = pudu_trays[trayId];
     if (existing != nil) {
       [[NSStatusBar systemStatusBar] removeStatusItem:existing.item];
@@ -193,129 +248,212 @@ static int32_t pudu_tray_command(PuduWebHost *host, pudu_field *fields, int coun
   }
   PuduTrayEntry *entry = pudu_trays[trayId];
   if (entry == nil) return pudu_os_refuse(host, PUDU_WEBVIEW_UNKNOWN, @"unknown tray id");
-  if ([verb isEqualToString:@"title"] && count == 4) {
-    entry.item.button.title = pudu_field_string(fields[3]);
-  } else if ([verb isEqualToString:@"tooltip"] && count == 4) {
-    entry.item.button.toolTip = pudu_field_string(fields[3]);
-  } else if ([verb isEqualToString:@"icon"] && count == 4) {
-    pudu_apply_tray_icon(entry.item, pudu_field_string(fields[3]));
-  } else if ([verb isEqualToString:@"menu"] && count == 4) {
-    int32_t menuStatus = PUDU_WEBVIEW_DONE;
-    NSMenu *menu = pudu_build_tray_menu(host, entry.target, pudu_field_string(fields[3]), &menuStatus);
-    if (menuStatus != PUDU_WEBVIEW_DONE) return menuStatus;
-    entry.item.menu = menu;
-  } else if ([verb isEqualToString:@"destroy"] && count == 3) {
-    [[NSStatusBar systemStatusBar] removeStatusItem:entry.item];
-    [pudu_trays removeObjectForKey:trayId];
-  } else {
-    return pudu_os_refuse(host, PUDU_WEBVIEW_MALFORMED, @"unknown tray command");
+  for (size_t i = 0; i < sizeof(PUDU_TRAY_FACTORIES) / sizeof(PUDU_TRAY_FACTORIES[0]); ++i) {
+    if (pudu_field_is(fields[2], PUDU_TRAY_FACTORIES[i].kind) && count == PUDU_TRAY_FACTORIES[i].expectedCount) {
+      return PUDU_TRAY_FACTORIES[i].handler(host, trayId, entry, fields, count);
+    }
   }
+  return pudu_os_refuse(host, PUDU_WEBVIEW_MALFORMED, @"unknown tray command");
+}
+
+/* Shortcut verb factories. */
+static int32_t pudu_shortcut_register(PuduWebHost *host, pudu_field *fields, int count) {
+  (void)host; (void)count;
+  [pudu_shortcuts addObject:pudu_field_string(fields[2])];
+  pudu_ensure_shortcut_monitors();
   return PUDU_WEBVIEW_DONE;
 }
+
+static int32_t pudu_shortcut_unregister(PuduWebHost *host, pudu_field *fields, int count) {
+  (void)host; (void)count;
+  [pudu_shortcuts removeObject:pudu_field_string(fields[2])];
+  return PUDU_WEBVIEW_DONE;
+}
+
+static int32_t pudu_shortcut_clear(PuduWebHost *host, pudu_field *fields, int count) {
+  (void)host; (void)fields; (void)count;
+  [pudu_shortcuts removeAllObjects];
+  return PUDU_WEBVIEW_DONE;
+}
+
+static const PuduOsFactory PUDU_SHORTCUT_FACTORIES[] = {
+  { "register", 3, pudu_shortcut_register },
+  { "unregister", 3, pudu_shortcut_unregister },
+  { "clear", 2, pudu_shortcut_clear },
+};
 
 static int32_t pudu_shortcut_command(PuduWebHost *host, pudu_field *fields, int count) {
   if (count < 2) return pudu_os_refuse(host, PUDU_WEBVIEW_MALFORMED, @"a shortcut record is too short");
   if (pudu_shortcuts == nil) pudu_shortcuts = [NSMutableSet set];
-  NSString *verb = pudu_field_string(fields[1]);
-  if ([verb isEqualToString:@"register"] && count == 3) {
-    [pudu_shortcuts addObject:pudu_field_string(fields[2])];
-    pudu_ensure_shortcut_monitors();
-  } else if ([verb isEqualToString:@"unregister"] && count == 3) {
-    [pudu_shortcuts removeObject:pudu_field_string(fields[2])];
-  } else if ([verb isEqualToString:@"clear"] && count == 2) {
-    [pudu_shortcuts removeAllObjects];
-  } else {
-    return pudu_os_refuse(host, PUDU_WEBVIEW_MALFORMED, @"unknown shortcut command");
+  for (size_t i = 0; i < sizeof(PUDU_SHORTCUT_FACTORIES) / sizeof(PUDU_SHORTCUT_FACTORIES[0]); ++i) {
+    if (pudu_field_is(fields[1], PUDU_SHORTCUT_FACTORIES[i].kind) && count == PUDU_SHORTCUT_FACTORIES[i].expectedCount) {
+      return PUDU_SHORTCUT_FACTORIES[i].handler(host, fields, count);
+    }
+  }
+  return pudu_os_refuse(host, PUDU_WEBVIEW_MALFORMED, @"unknown shortcut command");
+}
+
+/* System verb factories. */
+static int32_t pudu_sys_clip_read(PuduWebHost *host, pudu_field *fields, int count) {
+  (void)count;
+  NSString *ticket = pudu_field_string(fields[2]);
+  NSString *text = [[NSPasteboard generalPasteboard] stringForType:NSPasteboardTypeString] ?: @"";
+  [host event:@[ @"clipboard", ticket, text ]];
+  return PUDU_WEBVIEW_DONE;
+}
+
+static int32_t pudu_sys_clip_write(PuduWebHost *host, pudu_field *fields, int count) {
+  (void)host; (void)count;
+  NSPasteboard *pb = [NSPasteboard generalPasteboard];
+  [pb clearContents];
+  [pb setString:pudu_field_string(fields[2]) forType:NSPasteboardTypeString];
+  return PUDU_WEBVIEW_DONE;
+}
+
+static int32_t pudu_sys_clip_write_html(PuduWebHost *host, pudu_field *fields, int count) {
+  (void)host; (void)count;
+  NSPasteboard *pb = [NSPasteboard generalPasteboard];
+  [pb clearContents];
+  [pb setString:pudu_field_string(fields[2]) forType:NSPasteboardTypeHTML];
+  [pb setString:pudu_field_string(fields[3]) forType:NSPasteboardTypeString];
+  return PUDU_WEBVIEW_DONE;
+}
+
+static int32_t pudu_sys_clip_clear(PuduWebHost *host, pudu_field *fields, int count) {
+  (void)host; (void)fields; (void)count;
+  [[NSPasteboard generalPasteboard] clearContents];
+  return PUDU_WEBVIEW_DONE;
+}
+
+static int32_t pudu_sys_displays(PuduWebHost *host, pudu_field *fields, int count) {
+  (void)count;
+  NSString *ticket = pudu_field_string(fields[2]);
+  NSArray<NSScreen *> *screens = [NSScreen screens];
+  NSMutableArray<NSString *> *rows = [NSMutableArray array];
+  NSUInteger index = 0;
+  for (NSScreen *screen in screens) {
+    NSRect f = screen.frame;
+    NSRect v = screen.visibleFrame;
+    NSInteger scale = (NSInteger)llround(screen.backingScaleFactor * 1000.0);
+    NSInteger hz = 60;
+    if (@available(macOS 12.0, *)) hz = screen.maximumFramesPerSecond;
+    NSString *name = @"Display";
+    if (@available(macOS 10.15, *)) name = screen.localizedName ?: @"Display";
+    NSString *row = [NSString stringWithFormat:@"%lu\t%@\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%d",
+                     (unsigned long)index, name,
+                     (long)f.origin.x, (long)f.origin.y, (long)f.size.width, (long)f.size.height,
+                     (long)v.origin.x, (long)v.origin.y, (long)v.size.width, (long)v.size.height,
+                     (long)scale, (long)hz, index == 0 ? 1 : 0];
+    [rows addObject:row];
+    index += 1;
+  }
+  [host event:@[ @"displays", ticket, [rows componentsJoinedByString:@"\n"] ]];
+  return PUDU_WEBVIEW_DONE;
+}
+
+static int32_t pudu_sys_power_watch(PuduWebHost *host, pudu_field *fields, int count) {
+  (void)host; (void)count;
+  BOOL enable = pudu_field_is(fields[2], "1");
+  NSNotificationCenter *nc = [[NSWorkspace sharedWorkspace] notificationCenter];
+  if (enable && !pudu_power_watching) {
+    if (pudu_power_observer == nil) pudu_power_observer = [[PuduPowerObserver alloc] init];
+    [nc addObserver:pudu_power_observer selector:@selector(willSleep:) name:NSWorkspaceWillSleepNotification object:nil];
+    [nc addObserver:pudu_power_observer selector:@selector(didWake:) name:NSWorkspaceDidWakeNotification object:nil];
+    [nc addObserver:pudu_power_observer selector:@selector(screensSleep:) name:NSWorkspaceScreensDidSleepNotification object:nil];
+    [nc addObserver:pudu_power_observer selector:@selector(screensWake:) name:NSWorkspaceScreensDidWakeNotification object:nil];
+    pudu_power_watching = YES;
+  } else if (!enable && pudu_power_watching) {
+    [nc removeObserver:pudu_power_observer];
+    pudu_power_watching = NO;
   }
   return PUDU_WEBVIEW_DONE;
 }
+
+static int32_t pudu_sys_notify(PuduWebHost *host, pudu_field *fields, int count) {
+  (void)host; (void)count;
+  NSString *title = [pudu_field_string(fields[3]) stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
+  NSString *body = [pudu_field_string(fields[4]) stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
+  NSString *subtitle = [pudu_field_string(fields[5]) stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
+  BOOL sound = pudu_field_is(fields[6], "1");
+  NSString *script = [NSString stringWithFormat:@"display notification \"%@\" with title \"%@\" subtitle \"%@\"%@",
+                      body, title, subtitle, sound ? @" sound name \"default\"" : @""];
+  NSTask *task = [[NSTask alloc] init];
+  task.launchPath = @"/usr/bin/osascript";
+  task.arguments = @[ @"-e", script ];
+  @try { [task launch]; } @catch (NSException *ignored) { (void)ignored; }
+  return PUDU_WEBVIEW_DONE;
+}
+
+static const PuduOsFactory PUDU_SYSTEM_FACTORIES[] = {
+  { "clipboard-read", 3, pudu_sys_clip_read },
+  { "clipboard-write", 3, pudu_sys_clip_write },
+  { "clipboard-write-html", 4, pudu_sys_clip_write_html },
+  { "clipboard-clear", 2, pudu_sys_clip_clear },
+  { "displays", 3, pudu_sys_displays },
+  { "power-watch", 3, pudu_sys_power_watch },
+  { "notify", 7, pudu_sys_notify },
+};
 
 static int32_t pudu_system_command(PuduWebHost *host, pudu_field *fields, int count) {
   if (count < 2) return pudu_os_refuse(host, PUDU_WEBVIEW_MALFORMED, @"a system record is too short");
-  NSString *verb = pudu_field_string(fields[1]);
-  if ([verb isEqualToString:@"clipboard-read"] && count == 3) {
-    NSString *ticket = pudu_field_string(fields[2]);
-    NSString *text = [[NSPasteboard generalPasteboard] stringForType:NSPasteboardTypeString] ?: @"";
-    [host event:@[ @"clipboard", ticket, text ]];
-  } else if ([verb isEqualToString:@"clipboard-write"] && count == 3) {
-    NSPasteboard *pb = [NSPasteboard generalPasteboard];
-    [pb clearContents];
-    [pb setString:pudu_field_string(fields[2]) forType:NSPasteboardTypeString];
-  } else if ([verb isEqualToString:@"clipboard-write-html"] && count == 4) {
-    NSPasteboard *pb = [NSPasteboard generalPasteboard];
-    [pb clearContents];
-    [pb setString:pudu_field_string(fields[2]) forType:NSPasteboardTypeHTML];
-    [pb setString:pudu_field_string(fields[3]) forType:NSPasteboardTypeString];
-  } else if ([verb isEqualToString:@"clipboard-clear"] && count == 2) {
-    [[NSPasteboard generalPasteboard] clearContents];
-  } else if ([verb isEqualToString:@"displays"] && count == 3) {
-    NSString *ticket = pudu_field_string(fields[2]);
-    NSArray<NSScreen *> *screens = [NSScreen screens];
-    NSMutableArray<NSString *> *rows = [NSMutableArray array];
-    NSUInteger index = 0;
-    for (NSScreen *screen in screens) {
-      NSRect f = screen.frame;
-      NSRect v = screen.visibleFrame;
-      NSInteger scale = (NSInteger)llround(screen.backingScaleFactor * 1000.0);
-      NSInteger hz = 60;
-      if (@available(macOS 12.0, *)) {
-        hz = screen.maximumFramesPerSecond;
-      }
-      NSString *name = @"Display";
-      if (@available(macOS 10.15, *)) {
-        name = screen.localizedName ?: @"Display";
-      }
-      NSString *row = [NSString stringWithFormat:@"%lu\t%@\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%d",
-                       (unsigned long)index, name,
-                       (long)f.origin.x, (long)f.origin.y, (long)f.size.width, (long)f.size.height,
-                       (long)v.origin.x, (long)v.origin.y, (long)v.size.width, (long)v.size.height,
-                       (long)scale, (long)hz, index == 0 ? 1 : 0];
-      [rows addObject:row];
-      index += 1;
+  for (size_t i = 0; i < sizeof(PUDU_SYSTEM_FACTORIES) / sizeof(PUDU_SYSTEM_FACTORIES[0]); ++i) {
+    if (pudu_field_is(fields[1], PUDU_SYSTEM_FACTORIES[i].kind) && count == PUDU_SYSTEM_FACTORIES[i].expectedCount) {
+      return PUDU_SYSTEM_FACTORIES[i].handler(host, fields, count);
     }
-    [host event:@[ @"displays", ticket, [rows componentsJoinedByString:@"\n"] ]];
-  } else if ([verb isEqualToString:@"power-watch"] && count == 3) {
-    BOOL enable = pudu_field_is(fields[2], "1");
-    NSNotificationCenter *nc = [[NSWorkspace sharedWorkspace] notificationCenter];
-    if (enable && !pudu_power_watching) {
-      if (pudu_power_observer == nil) pudu_power_observer = [[PuduPowerObserver alloc] init];
-      [nc addObserver:pudu_power_observer selector:@selector(willSleep:) name:NSWorkspaceWillSleepNotification object:nil];
-      [nc addObserver:pudu_power_observer selector:@selector(didWake:) name:NSWorkspaceDidWakeNotification object:nil];
-      [nc addObserver:pudu_power_observer selector:@selector(screensSleep:) name:NSWorkspaceScreensDidSleepNotification object:nil];
-      [nc addObserver:pudu_power_observer selector:@selector(screensWake:) name:NSWorkspaceScreensDidWakeNotification object:nil];
-      pudu_power_watching = YES;
-    } else if (!enable && pudu_power_watching) {
-      [nc removeObserver:pudu_power_observer];
-      pudu_power_watching = NO;
-    }
-  } else if ([verb isEqualToString:@"notify"] && count == 7) {
-    /* Delivered non-blockingly; works in unsigned dev binaries without bundle id. */
-    NSString *title = [pudu_field_string(fields[3]) stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
-    NSString *body = [pudu_field_string(fields[4]) stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
-    NSString *subtitle = [pudu_field_string(fields[5]) stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
-    BOOL sound = pudu_field_is(fields[6], "1");
-    NSString *script = [NSString stringWithFormat:@"display notification \"%@\" with title \"%@\" subtitle \"%@\"%@",
-                        body, title, subtitle, sound ? @" sound name \"default\"" : @""];
-    NSTask *task = [[NSTask alloc] init];
-    task.launchPath = @"/usr/bin/osascript";
-    task.arguments = @[ @"-e", script ];
-    @try {
-      [task launch];
-    } @catch (NSException *ignored) {
-      (void)ignored;
-    }
-  } else {
-    return pudu_os_refuse(host, PUDU_WEBVIEW_MALFORMED, @"unknown system command");
   }
-  return PUDU_WEBVIEW_DONE;
+  return pudu_os_refuse(host, PUDU_WEBVIEW_MALFORMED, @"unknown system command");
+}
+
+static const PuduOsFactory PUDU_OS_FACTORIES[] = {
+  { "tray", 0, pudu_tray_command },
+  { "shortcut", 0, pudu_shortcut_command },
+  { "system", 0, pudu_system_command },
+};
+
+@interface PuduDeepLinkObserver : NSObject
+@property(nonatomic, weak) PuduWebHost *host;
+- (void)handleGetURL:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)reply;
+@end
+
+@implementation PuduDeepLinkObserver
+- (void)handleGetURL:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)reply {
+  (void)reply;
+  NSString *url = [[event paramDescriptorForKeyword:keyDirectObject] stringValue];
+  if (url != nil && url.length > 0) {
+    [self.host event:@[ @"deep-link", url ]];
+  }
+}
+@end
+
+static PuduDeepLinkObserver *pudu_deep_link_observer;
+
+void pudu_webview_os_init(PuduWebHost *host) {
+  if (pudu_deep_link_observer != nil) return;
+  pudu_deep_link_observer = [[PuduDeepLinkObserver alloc] init];
+  pudu_deep_link_observer.host = host;
+  [[NSAppleEventManager sharedAppleEventManager] setEventHandler:pudu_deep_link_observer
+                                                     andSelector:@selector(handleGetURL:withReplyEvent:)
+                                                   forEventClass:kInternetEventClass
+                                                      andEventID:kAEGetURL];
 }
 
 int32_t pudu_webview_os_command(PuduWebHost *host, pudu_field *fields, int count) {
-  if (pudu_field_is(fields[0], "tray")) return pudu_tray_command(host, fields, count);
-  if (pudu_field_is(fields[0], "shortcut")) return pudu_shortcut_command(host, fields, count);
-  if (pudu_field_is(fields[0], "system")) return pudu_system_command(host, fields, count);
+  pudu_webview_os_init(host);
+  for (size_t i = 0; i < sizeof(PUDU_OS_FACTORIES) / sizeof(PUDU_OS_FACTORIES[0]); ++i) {
+    if (pudu_field_is(fields[0], PUDU_OS_FACTORIES[i].kind)) {
+      return PUDU_OS_FACTORIES[i].handler(host, fields, count);
+    }
+  }
   return pudu_os_refuse(host, PUDU_WEBVIEW_MALFORMED, @"unknown os record");
 }
+
+static const PuduVibrancyEntry PUDU_VIBRANCY_TABLE[] = {
+  { "sidebar", NSVisualEffectMaterialSidebar },
+  { "hud", NSVisualEffectMaterialHUDWindow },
+  { "popover", NSVisualEffectMaterialPopover },
+  { "sheet", NSVisualEffectMaterialSheet },
+  { "under-window", NSVisualEffectMaterialUnderWindowBackground },
+};
 
 int32_t pudu_webview_window_vibrancy(PuduWebHost *host, PuduWebWindow *owner, NSString *kind) {
   NSView *content = owner.window.contentView;
@@ -330,18 +468,17 @@ int32_t pudu_webview_window_vibrancy(PuduWebHost *host, PuduWebWindow *owner, NS
     [existing removeFromSuperview];
     return PUDU_WEBVIEW_DONE;
   }
-  NSVisualEffectMaterial material;
-  if ([kind isEqualToString:@"sidebar"]) {
-    material = NSVisualEffectMaterialSidebar;
-  } else if ([kind isEqualToString:@"hud"]) {
-    material = NSVisualEffectMaterialHUDWindow;
-  } else if ([kind isEqualToString:@"popover"]) {
-    material = NSVisualEffectMaterialPopover;
-  } else if ([kind isEqualToString:@"sheet"]) {
-    material = NSVisualEffectMaterialSheet;
-  } else if ([kind isEqualToString:@"under-window"]) {
-    material = NSVisualEffectMaterialUnderWindowBackground;
-  } else {
+  BOOL found = NO;
+  NSVisualEffectMaterial material = NSVisualEffectMaterialSidebar;
+  const char *raw = kind.UTF8String;
+  for (size_t i = 0; i < sizeof(PUDU_VIBRANCY_TABLE) / sizeof(PUDU_VIBRANCY_TABLE[0]); ++i) {
+    if (raw != NULL && strcmp(raw, PUDU_VIBRANCY_TABLE[i].kind) == 0) {
+      material = PUDU_VIBRANCY_TABLE[i].material;
+      found = YES;
+      break;
+    }
+  }
+  if (!found) {
     return pudu_os_refuse(host, PUDU_WEBVIEW_UNSUPPORTED, @"vibrancy material is not supported on macOS");
   }
   if (existing == nil) {

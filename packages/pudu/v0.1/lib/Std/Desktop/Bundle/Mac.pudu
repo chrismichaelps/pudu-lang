@@ -38,6 +38,13 @@ export fn infoPlist(config: &Config.Config, executable: Str) -> Str {
   body = body + entry("LSApplicationCategoryType", "public.app-category." + config.category.toLower())
   body = body + entry("NSHumanReadableCopyright", config.copyright)
   body = body + "  <key>NSHighResolutionCapable</key>\n  <true/>\n"
+  if !config.schemes.isEmpty() {
+    var schemesXml = ""
+    for scheme in config.schemes {
+      schemesXml = schemesXml + "        <string>" + Config.xmlEscaped(scheme) + "</string>\n"
+    }
+    body = body + "  <key>CFBundleURLTypes</key>\n  <array>\n    <dict>\n      <key>CFBundleURLName</key>\n      <string>" + Config.xmlEscaped(config.identifier) + "</string>\n      <key>CFBundleURLSchemes</key>\n      <array>\n" + schemesXml + "      </array>\n    </dict>\n  </array>\n"
+  }
   "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n" + body + "</dict>\n</plist>\n"
 }
 
