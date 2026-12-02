@@ -54,6 +54,11 @@ Range shapes contribute their operands' locals.
 
 Byte operations contribute their operands' locals.
 
+## Resolved Grill Log for #876 — Native callback lowering
+
+Reach record layouts through callback signatures even when the handler or
+foreign function is the only user. The callback context has no value layout.
+
 ## Referenced by
 
 [[Compiler Lower]] · [[Core IR]] · [[src/_MOC]]
@@ -73,3 +78,34 @@ Resolved Grill Log: Collect CoreRuntimeKind operands exactly as the prior varian
 ## Indexed stores (#840)
 
 A store closes over its held type. Resolved Grill Log: the key is always Int and needs no layout.
+
+## Foreign calls (#853)
+
+Resolved Grill Log: visit foreign call operands just as ordinary call
+operands. A folded record literal used only as a foreign argument still
+needs its nominal layout for frame lowering and C packing.
+
+## Resolved Grill Log for native callback groups
+
+Keep callback registration, handler record and trampoline types available for emission.
+
+## Resolved Grill Log for Objective-C delegates
+
+A delegate construction contributes the value types of every method's group member signature, so the layouts those methods cross are emitted even when no foreign function names that member.
+
+## Owned releases (#1028)
+
+A release statement contributes the released local's own type. The local holds
+the value whose carrier is released, so its layout must be among the layouts
+the frame emits.
+
+Resolved Grill Log: the release's type is the local's type, not the type of
+the carrier the release names. _Rejected:_ dropping the release from the
+layout walk, which would leave a released aggregate without a layout.
+
+## Stored callable dispatch (#956)
+
+Resolved Grill Log: The closure-target test contributes the type and nested layouts of its closure operand.
+
+Resolved Grill Log: pattern projections contribute their destination
+slot types and every layout used by the copied expressions.

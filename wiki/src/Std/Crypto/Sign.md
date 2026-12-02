@@ -35,7 +35,7 @@ public key; `encodeSecret`/`decodeSecret`, `encodePublic`/`decodePublic` and
 
 ## Dependencies and consumers
 
-Uses the prelude `ed25519*` builtins ([[Eval Sign]]), `secureRandomBytes`, `sha256Of` and
+Uses the Ed25519 wrappers of [[Std Crypto]] (`ed25519PublicKey`, `ed25519Sign`, `ed25519Verify`), which return `Option` over the `*Raw` builtins, `secureRandomBytes`, `sha256Of` and
 [[Std Bytes]]. Consumed by [[Std Desktop Update]] and [[Std Desktop Cli]].
 
 ## Referenced by

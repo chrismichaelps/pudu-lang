@@ -8,6 +8,13 @@ aliases: [Pudu Cabal Manifest]
 
 # Pudu Cabal Manifest
 
+Register [[Backend Frame Slots]] and [[Backend Frame Slot References]].
+Resolved Grill Log: allocation and rewriting use the same exhaustive traversal.
+
+Register [[Native Binary Kernels]] with the existing runtime families.
+Resolved Grill Log: the generated codec uses the existing C11 runtime and
+requires no additional package or link dependency.
+
 Register Pudu.Core.Keyed and Pudu.Compiler.Lower.WordMap (#810), with existing
 dependencies. Resolved Grill Log: domain tags remain backend-independent and
 lowering stays compiler-owned; no new runtime linkage or package dependency.
@@ -20,6 +27,8 @@ and frontend modules.
 Register [[Compiler Product Publication]] as the bounded cache-admission and
 product-lifetime boundary. Resolved Grill Log: preserve compiler phases and
 cache identity; full analysis remains available independently of executable reuse.
+
+Register [[Native Host Input]] alongside the other host families. Resolved Grill Log: standard-input lowering and whole-file decoding use the existing host boundary with no new package dependency.
 
 ## Purpose and interface
 
@@ -40,6 +49,9 @@ Machine]]; [[Ark Animation Gate]] checks the archive.
 
 Distribute `lib/Ark/Physics/*.pudu` with the root physics facade. Resolved Grill Log: the
 source archive must retain contact, step and query modules; checkout-only success is insufficient.
+
+`lib/Std/Mobile/*.pudu` ships the native mobile view, stream and host modules (#914); an installed
+compiler without it could not resolve `Std.Mobile`.
 
 Distribute `lib/Ark/*.pudu` and `lib/Ark/Math/*.pudu` beside Std in the existing library data
 root. [[Ark Math]] and [[Ark Matrix]] are language-distribution data, with no separate package
@@ -135,6 +147,10 @@ links, which made a clean `cabal install exe:pudu` fail even though in-tree buil
   and the command dispatcher retains another responsibility. _Accepted:_ one focused library module
   consumed by the thin CLI and its tests.
 
+## iOS host and application modules (#916)
+
+`cbits/pudu_ios_host.m` joins the extra source files. It is embedded by [[Native Toolchain Host Sources]] and is not a C source of the compiler. [[Backend Toolchain App]] joins the exposed modules. Resolved Grill Log: the host is a data input to application builds, so it needs no compiler linkage.
+
 ## Method lowering (#551)
 
 Resolved Grill Log: register [[Compiler Lower Method]] with existing
@@ -196,7 +212,24 @@ macOS compiles the WebKit adapter ([[Pudu Webview macOS Adapter]], [[Pudu Webvie
 `webkitgtk` flag, off by default, compiles [[Pudu Webview GTK Adapter]] on Linux against
 `webkit2gtk-4.1` and `gtk+-3.0` and defines the same symbol; without it Linux answers
 `unsupported`. The manual `webview2` flag compiles [[Pudu Webview Windows Adapter]] on Windows
-with the SDK headers supplied through `--extra-include-dirs`. `Pudu.Eval.Webview` and `Pudu.Eval.Sign` join the library.
+with the SDK headers supplied through `--extra-include-dirs`. `Pudu.Eval.Webview` joins the library; Ed25519 signing uses the shared `Std.Crypto` builtins.
+## Resolved Grill Log for #877 — Native loan wrapper
+
+Register [[Backend Emit Foreign Loan]] in the library module inventory so
+compiler and CLI builds use the same C wrapper renderer. [[Foreign Extent]]
+provides the common checked extent representation.
+
+## Resolved Grill Log for #877 — Run marshalling
+
+Register [[Foreign Run Storage]] with the interpreter library so the installed compiler uses the same C layout bridge as the test executable.
+
+## Pickers and system touches (#991)
+
+The iOS pick source `cbits/pudu_ios_pick.h` and the Android source `PuduPick.java` are listed with the host sources. The frameworks ContactsUI, Contacts and UniformTypeIdentifiers are linked always.
+
+## System sheets (#994)
+
+The iOS sheet source `cbits/pudu_ios_compose.h` and the Android sources `PuduCompose.java` and `PuduFiles.java` are listed with the host sources. The frameworks StoreKit, EventKit, EventKitUI and MessageUI are linked always.
 
 ## Referenced by
 
@@ -701,3 +734,146 @@ Register `cbits/pudu_webview_macos_os.m` under `os(osx)`, `cbits/pudu_webview_gt
 ## CLI Banner (#833)
 
 Register [[Pudu CLI Banner]] (`Pudu.Cli.Banner`) in the library `exposed-modules` list using existing `text` dependency; no new package dependency.
+## Host services and type abstractions (#846)
+
+Register Pudu.Backend.Runtime.Host and its Concurrent, File, Handle, Lanes,
+Math, Process, Scope and State parts in exposed-modules, after the kernel
+families. Register Pudu.Compiler.Lower.Dynamic, Concurrent, Scope,
+FunctionBody and the Kernel Host, Lanes and Shape parts beside their existing
+families.
+
+Resolved Grill Log: the host runtime is one more self-contained family after
+the codecs; the compiler modules stay compiler-owned. Generated programs link
+`-lm` and `-pthread` through [[Native Toolchain]]; the Haskell package gains no
+dependency.
+
+## Native host sources (#856)
+
+Register [[Native Toolchain Host Sources]], keep its embedded inputs in the source distribution, and use the existing temporary directory package for private staging.
+
+## Native desktop (#856)
+
+Resolved Grill Log: Register [[Native Host Desktop]] alongside the native host runtime.
+
+## Native audio (#857)
+
+Resolved Grill Log: Register [[Native Host Audio]] and ship the embedded AudioToolbox sources in the source distribution.
+
+## Foreign handles (#853)
+
+Register [[Backend Emit Foreign Handle]] and [[Core Text Operations]] using existing dependencies.
+
+## Shared native runner (#878)
+
+Register [[Backend Toolchain Process]] with the existing toolchain
+dependencies. Resolved Grill Log: the process runner needs no new package.
+
+## Embedded native entry (#878)
+
+Register [[Backend Emit Entry]] with existing dependencies. Resolved Grill
+Log: the emitter uses the existing text and containers packages.
+
+## Native target policy (#878)
+
+Register [[Backend Native Target]]. Resolved Grill Log: the policy needs
+only the existing text and containers dependencies.
+
+## Apple SDK archive builder (#878)
+
+Register [[Backend Toolchain Library]]. Resolved Grill Log: staging and
+invocation use existing toolchain dependencies.
+
+## Export emission (#899)
+
+Register [[Backend Emit Export]] with existing dependencies.
+
+## iOS layout header (#919)
+
+Resolved Grill Log: include `cbits/pudu_ios_layout.h` in the source distribution because the host embedding reads it at compiler build time. See [[iOS Host Layout]].
+
+`cbits/pudu_ios_theme.h` is added to `extra-source-files` beside `cbits/pudu_ios_layout.h`, for the same reason: the host embedding reads it at compiler build time. See [[iOS Host Theme]].
+
+`cbits/pudu_ios_events.h`, `cbits/pudu_ios_controls.h` and `cbits/pudu_ios_list.h` are added to `extra-source-files` beside the layout and theme headers, for the same reason: the host embedding reads them at compiler build time. See [[iOS Host Events]], [[iOS Host Controls]] and [[iOS Host List]].
+
+`cbits/pudu_ios_material.h` is added to `extra-source-files` in the same list, for the same reason. See [[iOS Host Material]].
+
+## iOS capability headers (#930)
+
+The six capability headers `cbits/pudu_ios_gesture.h`, `cbits/pudu_ios_feedback.h`, `cbits/pudu_ios_access.h`, `cbits/pudu_ios_scene.h`, `cbits/pudu_ios_motion.h` and `cbits/pudu_ios_capability_test.h` join the iOS host sources. They are data inputs embedded by [[Native Toolchain Host Sources]] and staged beside the host translation unit, so they need no Cabal component of their own. The four `lib/Std/Mobile/*.pudu` modules [[Std Mobile Gesture]], [[Std Mobile Scene]], [[Std Mobile Access]] and [[Std Mobile Feedback]] ship with the other mobile modules.
+
+The node header `cbits/pudu_ios_nodes.h` ([[pudu_ios_nodes.h]]) is listed in `extra-source-files` after the motion header and before the navigation header, for the same reason: the host embedding reads it at compiler build time. It is staged between `pudu_ios_motion.h` and `pudu_ios_navigation.h`.
+
+The navigation header `cbits/pudu_ios_navigation.h` ([[pudu_ios_navigation.h]]) is listed in `extra-source-files` beside the other iOS headers, for the same reason: the host embedding reads it at compiler build time. It is staged between `pudu_ios_nodes.h` and `pudu_ios_refresh.h`.
+
+The refresh header `cbits/pudu_ios_refresh.h` ([[pudu_ios_refresh.h]]) is listed in `extra-source-files` after the navigation header, for the same reason. It is staged between `pudu_ios_navigation.h` and `pudu_ios_capability_test.h`.
+
+The network header `cbits/pudu_ios_fetch.h` ([[pudu_ios_fetch.h]]) is listed in `extra-source-files` after the refresh header, for the same reason. It is staged between `pudu_ios_refresh.h` and `pudu_ios_capability_test.h`.
+
+The reader header cbits/pudu_ios_stream.h ([[iOS Host Stream]]) joins the staged iOS host headers with the six capability headers.
+
+## Mobile TLS verification (#935)
+
+Register [[Native Mobile TLS Trust]] with existing dependencies.
+
+## Checked foreign callbacks (#876)
+
+Register [[Foreign Callback Signature]] alongside [[Foreign Crossing]].
+Resolved Grill Log: declaration validation uses the existing source, text,
+containers, and literal decoders.
+
+## Foreign callback store (#876)
+
+Register [[Foreign Callback Store]]. Resolved Grill Log: reuse the existing
+STM and containers packages for per-run ownership.
+
+## Interpreter callback values (#876)
+
+Register [[Eval Foreign Callback]] against the existing evaluator and callback
+store. Resolved Grill Log: no added package dependency.
+
+## libffi callback adapter (#876)
+
+Compile [[Pudu FFI Callback Bridge]], ship [[Pudu Private FFI ABI]], and
+register [[Foreign Callback Native Adapter]].
+Resolved Grill Log: use the same installed libffi library as outbound calls.
+
+## C11 callbacks (#876)
+
+Register [[Native Host Callbacks]]. Resolved Grill Log: reuse the native
+runtime's pthread gate, frame ABI and diagnostic boundary.
+
+## Resolved Grill Log for the portable loader
+
+Package the portable loader header so source distributions can compile the bridge and embed the native loader.
+
+## Physical slot allocation (#821)
+
+Register [[Backend Frame Slots]] and [[Backend Frame Slot References]] with
+existing dependencies. Resolved Grill Log: keep traversal and allocation
+separate while sharing one exhaustive reference projection.
+
+## Device facts (#983)
+
+The extra-source-files list adds `cbits/pudu_ios_device.h` ([[pudu-ios-device]]) and `android/org/pudu/PuduDevice.java` ([[PuduDevice]]), so source distributions carry both. Resolved Grill Log: no added package dependency; the Network framework is a system framework.
+
+## Location (#986)
+
+The extra-source-files list adds `cbits/pudu_ios_location.h` ([[pudu-ios-location]]) and `android/org/pudu/PuduLocation.java` ([[PuduLocation]]), so source distributions carry both. Resolved Grill Log: no added package dependency; CoreLocation is a system framework, linked only when a location permission kind is declared.
+
+## Service sources (#989)
+
+The package lists the new service sources with the existing host sources: `pudu_ios_media.h`, `pudu_android_services.h`, and the Java sources `PuduNotify.java` and `PuduMedia.java`, with the other service sources of [[Native Toolchain Host Sources]].
+## Cross-layout comparison helpers (#956)
+
+Resolved Grill Log: register the native comparison emitter with the library
+so packaged builds include the same dependency closure.
+
+## Selected invocation arguments (#956)
+
+Resolved Grill Log: register [[Compiler Lower Arguments]] as an internal compiler module.
+
+## Traversal callback lowering
+
+Resolved Grill Log: register [[Compiler Lower Array Loop]] as an
+internal compiler module. Its boundary is the held receiver and
+the evaluated traversal operands.

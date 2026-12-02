@@ -82,6 +82,20 @@ import Pudu.Eval.Concurrent
   , mutexNew
   , mutexUnlock
   , mutexDispose
+  , mutexClose
+  , atomicNew
+  , atomicLoad
+  , atomicStore
+  , atomicSwap
+  , atomicFetchAdd
+  , atomicCompareExchange
+  , atomicDispose
+  , rwLockNew
+  , rwLockReadAcquire
+  , rwLockReadRelease
+  , rwLockWriteAcquire
+  , rwLockWriteRelease
+  , rwLockDispose
   , sleepFor
   , threadJoin
   , threadForget
@@ -108,9 +122,17 @@ import Pudu.Eval.Socket
   , peerOf
   , receiveFrom
   , receiveFromWithin
+  , resolveHostAddresses
   , sendOn
   , sendOnWithin
+  , setKeepAliveAt
+  , setNoDelayAt
   , shutdownWriteAt
+  , udpBindOn
+  , udpRecvFromWithinOn
+  , udpSendToOn
+  , unixConnectTo
+  , unixListenOn
   )
 import Pudu.Eval.Confinement (guardConfined, keptWhenConfined)
 import Pudu.Eval.Io
@@ -215,6 +237,14 @@ effectBuiltins =
   , SocketPeerBuiltin
   , SocketPortBuiltin
   , SocketFinishBuiltin
+  , UdpBindBuiltin
+  , UdpSendToBuiltin
+  , UdpRecvFromWithinBuiltin
+  , UnixListenBuiltin
+  , UnixConnectBuiltin
+  , NetResolveBuiltin
+  , SocketSetNoDelayBuiltin
+  , SocketSetKeepAliveBuiltin
   , TlsConnectBuiltin
   , GzipCompressBuiltin
   , GzipDecompressBuiltin
@@ -228,6 +258,7 @@ effectBuiltins =
   , TlsCloseWithinBuiltin
   , TlsPeerBuiltin
   , SpawnThreadBuiltin
+  , AttemptActionBuiltin
   , JoinThreadBuiltin
   , SleepBuiltin
   , ChannelOpenBuiltin
@@ -245,7 +276,21 @@ effectBuiltins =
   , CellSwapBuiltin
   , CellDisposeBuiltin
   , MutexDisposeBuiltin
+  , MutexCloseBuiltin
   , ForgetThreadBuiltin
+  , AtomicOpenBuiltin
+  , AtomicLoadBuiltin
+  , AtomicStoreBuiltin
+  , AtomicSwapBuiltin
+  , AtomicFetchAddBuiltin
+  , AtomicCompareExchangeBuiltin
+  , AtomicDisposeBuiltin
+  , RwLockOpenBuiltin
+  , RwLockReadAcquireBuiltin
+  , RwLockReadReleaseBuiltin
+  , RwLockWriteAcquireBuiltin
+  , RwLockWriteReleaseBuiltin
+  , RwLockDisposeBuiltin
   , SecureBytesBuiltin
   , DesktopOpenBuiltin
   , DesktopPresentBuiltin
@@ -379,6 +424,22 @@ callEffect spanValue builtin arguments = do
         effectUnit (shutdownWriteAt sockets (fromInteger token))
       (SocketPeerBuiltin, [IntValue _ token]) ->
         resultOf . fmap StrValue <$> lift refusal (peerOf sockets (fromInteger token))
+      (UdpBindBuiltin, [StrValue host, IntValue _ port]) ->
+        resultOf . fmap (intOf . fromIntegral) <$> lift refusal (udpBindOn sockets host (fromInteger port))
+      (UdpSendToBuiltin, [IntValue _ token, StrValue host, IntValue _ port, BytesValue payload]) ->
+        resultOf . fmap (intOf . fromIntegral) <$> lift refusal (udpSendToOn sockets (fromInteger token) host (fromInteger port) payload)
+      (UdpRecvFromWithinBuiltin, [IntValue _ token, IntValue _ maxBytes, IntValue _ timeout]) ->
+        resultOf . fmap BytesValue <$> lift refusal (udpRecvFromWithinOn sockets (fromInteger token) (fromInteger maxBytes) timeout)
+      (UnixListenBuiltin, [StrValue path, IntValue _ backlog]) ->
+        resultOf . fmap (intOf . fromIntegral) <$> lift refusal (unixListenOn sockets path (fromInteger backlog))
+      (UnixConnectBuiltin, [StrValue path]) ->
+        resultOf . fmap (intOf . fromIntegral) <$> lift refusal (unixConnectTo sockets path)
+      (NetResolveBuiltin, [StrValue host]) ->
+        resultOf . fmap StrValue <$> lift refusal (resolveHostAddresses host)
+      (SocketSetNoDelayBuiltin, [IntValue _ token, BoolValue enabled]) ->
+        effectUnit (setNoDelayAt sockets (fromInteger token) enabled)
+      (SocketSetKeepAliveBuiltin, [IntValue _ token, BoolValue enabled]) ->
+        effectUnit (setKeepAliveAt sockets (fromInteger token) enabled)
       {-| A secured connection is named by a token like a plain one, and the
           verification that makes it secure happens once, when it opens. There
           is no operation here that can turn it off. -}
@@ -458,7 +519,32 @@ callEffect spanValue builtin arguments = do
         resultOf <$> lift refusal (cellSwap concurrent (fromInteger token) value)
       (CellDisposeBuiltin, [IntValue _ token]) -> effectUnit (cellDispose concurrent (fromInteger token))
       (MutexDisposeBuiltin, [IntValue _ token]) -> effectUnit (mutexDispose concurrent (fromInteger token))
+      (MutexCloseBuiltin, [IntValue _ token]) -> effectUnit (mutexClose concurrent token)
       (ForgetThreadBuiltin, [IntValue _ token]) -> effectUnit (threadForget concurrent (fromInteger token))
+      (AtomicOpenBuiltin, [IntValue _ initial]) -> intOf . fromIntegral <$> lift refusal (atomicNew concurrent initial)
+      (AtomicLoadBuiltin, [IntValue _ token]) ->
+        resultOf . fmap intOf <$> lift refusal (atomicLoad concurrent (fromInteger token))
+      (AtomicStoreBuiltin, [IntValue _ token, IntValue _ value]) ->
+        effectUnit (atomicStore concurrent (fromInteger token) value)
+      (AtomicSwapBuiltin, [IntValue _ token, IntValue _ value]) ->
+        resultOf . fmap intOf <$> lift refusal (atomicSwap concurrent (fromInteger token) value)
+      (AtomicFetchAddBuiltin, [IntValue _ token, IntValue _ delta]) ->
+        resultOf . fmap intOf <$> lift refusal (atomicFetchAdd concurrent (fromInteger token) delta)
+      (AtomicCompareExchangeBuiltin, [IntValue _ token, IntValue _ expected, IntValue _ desired]) ->
+        resultOf . fmap BoolValue <$> lift refusal (atomicCompareExchange concurrent (fromInteger token) expected desired)
+      (AtomicDisposeBuiltin, [IntValue _ token]) ->
+        effectUnit (atomicDispose concurrent (fromInteger token))
+      (RwLockOpenBuiltin, []) -> intOf . fromIntegral <$> lift refusal (rwLockNew concurrent)
+      (RwLockReadAcquireBuiltin, [IntValue _ token]) ->
+        effectUnit (rwLockReadAcquire concurrent (fromInteger token))
+      (RwLockReadReleaseBuiltin, [IntValue _ token]) ->
+        effectUnit (rwLockReadRelease concurrent (fromInteger token))
+      (RwLockWriteAcquireBuiltin, [IntValue _ token]) ->
+        effectUnit (rwLockWriteAcquire concurrent (fromInteger token))
+      (RwLockWriteReleaseBuiltin, [IntValue _ token]) ->
+        effectUnit (rwLockWriteRelease concurrent (fromInteger token))
+      (RwLockDisposeBuiltin, [IntValue _ token]) ->
+        effectUnit (rwLockDispose concurrent (fromInteger token))
       (SecureBytesBuiltin, [IntValue _ count]) ->
         resultOf . fmap BytesValue <$> lift refusal (secureBytes count)
       (DesktopOpenBuiltin, [StrValue title, IntValue _ width, IntValue _ height, BoolValue resizable]) -> do

@@ -15,7 +15,7 @@ aliases: [Compiler Lower State]
 
 Own program context, per-function scopes, local numbering and accumulated typed refusals.
 
-Exports: `LowerContext(..), LowerState(..), LoopFrame(..), CoreSignature(..), emptyContext, startFunction, refuse, refused, halt, lookupLocal, bindLocal, intType`.
+Exports: `CoreSignature(..), Head(..), Instance(..), LowerContext(..), LowerState(..), LoopFrame(..), ModuleScope(..), emptyContext, startFunction, refuse, refused, halt, lookupLocal, bindLocal, intType, resolveFunction, lookupConstant, lookupInitializer, inModule, withTypeBindings, isModuleQualifier`.
 
 ## Algorithm and invariants
 
@@ -34,7 +34,9 @@ one source-spanned native diagnostic; `halt` adds it and returns no subtree,
 while `refused` returns no subtree without adding a duplicate diagnostic.
 
 ```haskell
-emptyContext :: Text -> Text -> Map Text ModuleScope -> [(Text, (Text, Located Function))] -> LowerContext
+emptyContext :: Text -> Text -> Map Text ModuleScope -> [(Text, (Text, Located Function))]
+  -> Map Text Instance -> Map (Text, Text) Text -> Map (Text, Text, Text) Text
+  -> Map (Text, Text) Head -> LowerContext
 startFunction :: LowerState -> [CoreParameter] -> Maybe CoreType -> LowerState
 halt :: Span -> Text -> LowerState -> (LowerState, Maybe a)
 ```
@@ -77,6 +79,31 @@ result from its signature.
 
 Resolved Grill Log: `lowerCurrentKey` names the body being lowered, and
 `contextClosures` records every closure made so far.
+
+## Foreign declarations (#850)
+
+`ModuleScope` records each foreign function a module declares as a `ForeignTarget` (library, version, symbol). `lookupForeign` reaches one by a bare name, the module's own or a selectively imported one, unless a local shadows it.
+
+## Resolved Grill Log for #876 — Native callback lowering
+
+Callback registrations follow module and selective imports and respect local
+shadowing. Foreign targets keep their checked function/context pairs.
+
+## Resolved Grill Log for #877 — Native loan lowering
+
+A foreign target retains loan modes at native positions, before contexts and output slots are removed.
+
+## Resolved Grill Log for #877 — Checked foreign bounds
+
+Foreign target bounds refer to native positions, as do callback contexts and output slots.
+
+## Resolved Grill Log for #877 — Returned run ABI
+
+Foreign targets retain the checked length-slot index and opaque identity for a returned allocation.
+
+## Resolved Grill Log for #877 — Native nullable loans
+
+Retain nullable native positions so lowering can map direct call arguments after removing output and context slots.
 
 ## Referenced by
 
@@ -127,3 +154,107 @@ Resolved Grill Log (#824): `instanceDerived` maps the default body's rigid names
 to types in the implementation scheme's namespace. It also carries renamed own
 method parameters and concrete trait arguments, so no same-spelling binding
 overrides an implementation parameter before specialization.
+
+## Host scopes, type arguments and initializers (#846)
+
+Resolved Grill Log: `lowerOpenScopes` records each open `async with scope` by
+the loops around it, so a transfer joins exactly the scopes it crosses;
+`lowerTypeArguments` carries the written type arguments of the call whose
+callee is being admitted. `ModuleScope` also keeps `scopeInitializers`, so
+[[Compiler Lower Constant]] can compile a constant folding left no product in
+its declaring module; `lookupInitializer` names that module and expression.
+`emptyContext` receives implementation `heads` for settling bound-only
+parameters.
+
+## Foreign handles (#853)
+
+ForeignTarget carries ownership mode and release-call status alongside library and symbol metadata.
+
+## Scalar output slots (#854)
+
+Resolved Grill Log: Retain the written output positions in the foreign target.
+
+## Owned output slots (#854)
+
+Resolved Grill Log: Retain each slot destructor beside its checked ABI position.
+
+## Qualified foreign targets (#873)
+
+`lookupQualifiedForeign` answers the foreign target a `Qualifier.name`
+reaches through the current module's qualifiers, unless a local shadows
+the qualifier. Resolved Grill Log: reuse `scopeQualifiers`, as
+`resolveFunction` does for qualified functions.
+
+## Resolved Grill Log for retained split callbacks
+
+Carry callback capability for every call declared in a block that splits
+registration from its trampoline. A later call without token parameters may
+invoke a retained callback, so it needs the same outbound failure scope and
+must allow the handler to acquire the gate.
+
+## Resolved Grill Log for native callback groups
+
+Resolve callback group constructors through ordinary native name visibility and shadowing.
+
+## Resolved Grill Log for Objective-C dispatch
+
+Preserve the resolved Objective-C method on a foreign target.
+
+## Resolved Grill Log for Objective-C delegates
+
+`scopeDelegates` records the delegate declarations visible in the current scope so that `lookupDelegate` can answer them during lowering.
+
+## Loop expectation and observation (#956)
+
+Resolved Grill Log: the optional checked carrier guides value projection
+at a break. The observed break type continues to record which result can
+leave the loop. The two fields remain separate for divergent operands and
+for synthetic loops without a checked carrier.
+
+Resolved Grill Log. Each frame tracks the set of observed emitted
+break carriers. [[Compiler Lower Control]] combines mixed exits
+before emitting the loop's destination slot. Observations stay local
+to the frame and exclude diverging operands.
+
+## Sanctioned runtime results for internal calls (#956)
+
+Resolved Grill Log. Retained constructor templates preserve the
+canonical owner, label and checked result for later specialization.
+
+Resolved Grill Log: keep the current pass's observations separate from
+the prior pass's settled carriers. A body can publish explicit result
+carriers while a replay is pending. Entry, lifted bodies and external
+signatures retain their established ABI.
+
+## Stored callable dispatch (#956)
+
+Resolved Grill Log: The worklist retains the source and capture types for synchronous callable bodies. Call sites can request a copy without re-evaluating the source closure.
+
+## Runtime layouts in stored methods and builtins (#956)
+
+Resolved Grill Log: Method and intrinsic templates retain their checked signature and the information to regenerate a body. A method also retains its lexical facts and capture layout.
+
+## Native task result layouts (#956)
+
+Resolved Grill Log: The worklist records task failure carriers by their declared failure type and replays scopes when a carrier becomes reachable.
+
+## Mutable slot layout discovery (#956)
+
+Resolved Grill Log: Identify a mutable declaration by its body key and source span. Temporary slot numbers may change when lowering replays.
+
+## Stored mutable parameter layouts (#956)
+
+Resolved Grill Log: A mutable parameter is identified by the native body key and its parameter position. A generated wrapper can share this identity across member reads.
+## Ownership state (#1028)
+
+`ModuleScope` gains `scopeOwned`, the spans of the binders and statements
+whose value needs drop. `LowerContext` gains `contextDrops`, the glue
+functions made so far, and `contextOwnedLocals`, each function's owned locals
+with the glue that drops them. `LowerState` gains `lowerOwned`, the owned
+locals of the function being lowered, and `LoopFrame` gains `loopScopeDepth`,
+how many scopes were open around a loop, so a transfer to it drops what the
+scopes inside own. Starting a function clears `lowerOwned`.
+
+Resolved Grill Log: the scope depth is recorded with the loop rather than
+counted again at the transfer, so a nested loop drops exactly the scopes it
+opened.

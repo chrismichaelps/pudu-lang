@@ -21,6 +21,7 @@ module Pudu.Eval.Builtin
   , effectBuiltins
   , isDecimalBuiltin
   , isHashingBuiltin
+  , prepareStringMethodFast
   ) where
 
 import qualified Data.Text as Text
@@ -29,6 +30,10 @@ import qualified Pudu.Eval.AudioKernel as AudioKernel
 import qualified Pudu.Eval.Buffer as Buffer
 import qualified Pudu.Eval.Column as Column
 import qualified Pudu.Eval.Csv as Csv
+import qualified Pudu.Eval.Binary as Binary
+import Pudu.Eval.HtmlRender (callHtmlRender)
+import Pudu.Eval.HttpHeaders (callHttpHeaders)
+import Pudu.Eval.UrlEncode (callUrlEncode)
 import qualified Pudu.Eval.Json as Json
 import Pudu.Eval.MultiMap (callMultiMapAdd, callMultiMapContains)
 import qualified Pudu.Eval.Xml as Xml
@@ -51,13 +56,20 @@ import Pudu.Eval.Builtin.Numeric
   , callFloatKernel
   , isDecimalBuiltin
   )
-import Pudu.Eval.Builtin.String (callStringMethod, callStringMethodFast)
+import Pudu.Eval.Builtin.String (callStringMethod, callStringMethodFast, prepareStringMethodFast)
 import Pudu.Eval.Effect (callEffect, effectBuiltins)
 import Pudu.Eval.Env (Evaluator (..), abortAt)
 import qualified Data.ByteString as ByteString
 import Pudu.Eval.Aead (openBytes, sealBytes)
-import Pudu.Eval.Verify (verifyEcdsaP256Sha256, verifyRsaSha256)
-import Pudu.Eval.Sign (ed25519PublicOf, ed25519Sign, ed25519Verify)
+import Pudu.Eval.Verify
+  ( ed25519PublicKey
+  , ed25519Sign
+  , ed25519Verify
+  , verifyEcdsaP256Sha256
+  , verifyRsaSha256
+  , x25519PublicKey
+  , x25519SharedSecret
+  )
 import Pudu.Eval.Checksum (checksumKindOf, checksumUpdate)
 import Data.Word (Word64)
 import Pudu.IntegerLiteral (IntegerKind (UnsignedKind))
@@ -170,11 +182,16 @@ callHashing spanValue builtin arguments = case (builtin, arguments) of
     pure (BoolValue (verifyRsaSha256 modulus power message signature))
   (VerifyEcdsaBuiltin, [BytesValue x, BytesValue y, BytesValue message, BytesValue signature]) ->
     pure (BoolValue (verifyEcdsaP256Sha256 x y message signature))
-  (Ed25519PublicBuiltin, [BytesValue seed]) -> pure (optionalBytes (ed25519PublicOf seed))
+  (X25519PublicBuiltin, [BytesValue secret]) ->
+    pure (BytesValue (x25519PublicKey secret))
+  (X25519SharedBuiltin, [BytesValue secret, BytesValue peer]) ->
+    pure (BytesValue (x25519SharedSecret secret peer))
+  (Ed25519PublicBuiltin, [BytesValue seed]) ->
+    pure (BytesValue (ed25519PublicKey seed))
   (Ed25519SignBuiltin, [BytesValue seed, BytesValue message]) ->
-    pure (optionalBytes (ed25519Sign seed message))
-  (Ed25519VerifyBuiltin, [BytesValue public, BytesValue message, BytesValue signature]) ->
-    pure (BoolValue (ed25519Verify public message signature))
+    pure (BytesValue (ed25519Sign seed message))
+  (Ed25519VerifyBuiltin, [BytesValue pub, BytesValue message, BytesValue signature]) ->
+    pure (BoolValue (ed25519Verify pub message signature))
   (SealBuiltin, [BytesValue key, BytesValue nonce, BytesValue message, BytesValue associated]) ->
     pure (optionalBytes (sealBytes key nonce message associated))
   (OpenSealedBuiltin, [BytesValue key, BytesValue nonce, BytesValue sealed, BytesValue associated]) ->
@@ -273,6 +290,11 @@ callHashing spanValue builtin arguments = case (builtin, arguments) of
   (CsvRecordsBuiltin, values) -> Csv.callCsvRecords spanValue values
   (JsonDecodeBuiltin, values) -> Json.callJsonDecode spanValue values
   (JsonEncodeBuiltin, values) -> Json.callJsonEncode spanValue values
+  (HtmlRenderBuiltin, values) -> callHtmlRender spanValue values
+  (HttpHeadersBuiltin, values) -> callHttpHeaders spanValue values
+  (UrlEncodeBuiltin, values) -> callUrlEncode spanValue values
+  (BinaryEncodeBuiltin, values) -> Binary.callBinaryEncode spanValue values
+  (BinaryDecodeBuiltin, values) -> Binary.callBinaryDecode spanValue values
   (XmlDecodeBuiltin, values) -> Xml.callXmlDecode spanValue values
   _ ->
     abortAt (Just spanValue) "E7012"
@@ -297,6 +319,8 @@ isHashingBuiltin builtin = case builtin of
   ConstantTimeEqualBuiltin -> True
   VerifyRsaBuiltin -> True
   VerifyEcdsaBuiltin -> True
+  X25519PublicBuiltin -> True
+  X25519SharedBuiltin -> True
   Ed25519PublicBuiltin -> True
   Ed25519SignBuiltin -> True
   Ed25519VerifyBuiltin -> True
@@ -369,5 +393,10 @@ isHashingBuiltin builtin = case builtin of
   CsvRecordsBuiltin -> True
   JsonDecodeBuiltin -> True
   JsonEncodeBuiltin -> True
+  HtmlRenderBuiltin -> True
+  HttpHeadersBuiltin -> True
+  UrlEncodeBuiltin -> True
+  BinaryEncodeBuiltin -> True
+  BinaryDecodeBuiltin -> True
   XmlDecodeBuiltin -> True
   _ -> False

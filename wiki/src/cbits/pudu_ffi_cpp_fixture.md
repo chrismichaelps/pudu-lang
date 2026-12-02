@@ -98,3 +98,24 @@ extern "C" int32_t pudu_ffi_cpp_write_sum(int32_t left, int32_t right, int32_t *
 ## Referenced by
 
 [[src/cbits/_MOC]] · [[ADR-0018 Calling a Library Written Elsewhere]]
+
+## Padded records (#863)
+
+Resolved Grill Log: a nested double and byte yields trailing padding in the
+inner C++ struct. A trailing byte in the outer struct detects flattened
+layouts. Provide one round-trip function and one slot writer. An array of
+those shapes models the same layout as a record of consecutively declared
+members and exercises more than 32 scalar leaves.
+
+## Resolved Grill Log for C11 FFI conformance
+
+Export C ABI fixtures for typed arrays, retained callback pointers, shared callback contexts and owned result buffers. Verify that the owned buffer release runs exactly once.
+
+## Callback fixtures (#1028 audit)
+
+`pudu_ffi_each` calls a callback once per index with the context it was
+handed, and `pudu_ffi_wide` calls it once with the context and thirty-one
+values, which is a foreign callback's whole declared width: the declaration
+limit counts the context, so thirty-two written parameters are admitted.
+The wide fixture is the boundary a native runtime's argument fast path must
+hold, and the native build carries the same surface as C.

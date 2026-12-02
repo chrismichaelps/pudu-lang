@@ -1,7 +1,6 @@
 ---
 type: architecture
-semantic_version: "1.0.1-draft"
-semantic_version: "2.0.0-draft"
+semantic_version: "2.0.1-draft"
 status: NORMATIVE_DRAFT
 tags: [architecture, semantics]
 aliases: [Semantic System, Pudu Semantics]
@@ -74,6 +73,9 @@ Supporting judgements:
   before typing, and a non-variant member through a type reports `E3034` during typing.
 - A module qualifier names a namespace and has no runtime value. Bare value use reports E2010; selected exported values and ordinary lexical shadows retain their value identity.
 - Imports never re-export implicitly.
+- A module can export a type alias. Qualified constructor lookup still requires
+  a constructor export from the named module. A missing export reports
+  `E3033`, including when the module exports only types.
 - Ambiguous unqualified references are errors with related spans for every candidate.
 - Trait method lookup considers inherent methods first, then in-scope traits; multiple applicable trait methods require qualification.
 - Cyclic module imports are allowed only for declaration signatures. Module-scope values are compile-time constants, so initialization cycles and module-load execution do not exist.
@@ -211,8 +213,8 @@ drop p:                     Available → Moved
 - The compiler continues to enforce syntax, types, scope, safe-value ownership, and control-flow cleanup within unsafe blocks.
 - Safe callers cannot be required to uphold undocumented invariants. A safe wrapper validates inputs or encodes the invariant in its types.
 - Foreign integer sizes, calling convention, struct layout, exception behavior, allocation ownership, thread safety, and nullability are explicit in foreign declarations.
-- Foreign integers preserve their declared signedness over the complete supported width, including the upper half of `UInt64`. `Str` crosses as UTF-8 independent of process locale; invalid returned bytes are a typed runtime refusal. `()` is result-only, foreign functions have at most 32 arguments, and flat records have at most 32 scalar or text fields. Opaque handles remain top-level so their liveness lease and owned-result release cannot be bypassed. Every restriction is checked at the declaration.
-- A foreign block may declare opaque nominal handle types. An owned handle result names one same-block release function taking exactly that handle and returning unit; null results, use after release, and repeated release are runtime refusals before another foreign call begins.
+- Foreign integers preserve their declared signedness over the complete supported width, including the upper half of `UInt64`. `Str` crosses as UTF-8 independent of process locale; invalid returned bytes are a typed runtime refusal. `()` is result-only, foreign functions have at most 32 arguments, and each record has at most 32 immediate scalar, text, or nested record fields. Opaque handles remain top-level so their liveness lease and owned-result release cannot be bypassed. Every restriction is checked at the declaration.
+- A foreign block may declare opaque nominal handle types. An owned or counted handle result names one same-block release function taking exactly that handle and returning unit or a fixed-width integer status. Implicit release discards the status. Borrowed results carry no release obligation. Null results, use after release, and repeated release are runtime refusals. A foreign parameter may be `Option` of a declared handle type: `None` crosses as a null pointer, and `Some` crosses as a handle that must be live, as a bare handle must (#935).
 - [[ADR-0019-getting-a-value-back-out-of-a-library]] defines implemented output slots. The Pudu
   result is a tuple of native result followed by slots; scalar and record slots assert total
   initialization, while null text and owned-handle pointers become `None`. Duplicate produced
@@ -224,6 +226,16 @@ drop p:                     Available → Moved
   admission reject a stale generation after address reuse. Dispatch through ownership settlement
   masks asynchronous cancellation. Destructor failures are retained as `W7027` or related information
   on an existing boundary error, and closing stores defer busy-resource cleanup to the final lease.
+- [[Foreign Callbacks and Thread Affinity|ADR-0028]] defines callbacks, accepted and not yet
+  implemented. A callback crosses as a function pointer plus a context key. `Name(f)` registers a
+  synchronous, non-failing function value as an owned token. `unregister()` refuses new invocations
+  and waits for in-flight ones, except inside its own invocation, where it returns at once. A
+  callback runs on the invoking thread; a foreign thread attaches for one invocation and inherits no
+  capability. A failure stops at the trampoline, the library receives the declared `else` value, and
+  the registration retains the failure. A nested failure fails the enclosing foreign call after
+  settlement; a detached failure is answered by `unregister()`. Invocations after unregister or
+  teardown run no Pudu code. Native foreign dispatch yields the run gate, with counted handle
+  leases.
 - C++ crosses only through an exported `extern "C"` surface. Mangled names, object layout, templates, and exceptions do not cross the boundary.
 - Undefined behavior is confined to violated unsafe contracts; safe Pudu code must not cause undefined behavior through any input.
 
@@ -267,6 +279,14 @@ These obligations require executable property/conformance tests now and mechaniz
 - [[CHANGELOG]] provides the chronological index; this page's `## Revision Ledger` records normative semantic revisions.
 
 ## Revision Ledger
+
+- **2.0.1-draft design · 2026-11-13:** Accepted the callback and thread-affinity design without
+  admitting it: callback types, registration tokens, invoking-thread execution, per-invocation
+  attach, trampoline failure boundaries, and native gate yield during dispatch. No accepted program
+  changes until #876 lands, which moves the version to 2.1.0-draft. See
+  [[Foreign Callbacks and Thread Affinity]].
+
+- **2.0.1-draft clarification · 2026-11-05:** Retain the existing callee-first call rule, including once-held runtime receivers before supplied arguments. Current engine repair remains pending; defaults, invocation depth and loan writeback retain their existing boundaries. See [[Callee First Call Evaluation]].
 
 - **1.0.1-draft · 2026-10-17:** Clarified the existing unit result of an if without else across inference, contextual checking, tree and compiled evaluation, boxed loop regions, derive residualization, constant folding, and native lowering. This corrects implementation paths that leaked a non-unit branch result; conforming unit behavior and with-else values are unchanged. See [[ADR-0025-if-without-else-unit-results]].
 
@@ -324,6 +344,6 @@ These obligations require executable property/conformance tests now and mechaniz
 
 ## Referenced by
 
-[[architecture/_MOC]] · [[architecture/OVERVIEW]] · [[Engineering Delivery]] · [[Performance Constitution]] · [[grammar/pudu]] · [[Pudu Type]] · [[Ownership]] · [[Core IR]] · [[Semantics]] · [[ADR-0001-language-purpose-and-v1-scope]] · [[ADR-0002-compiler-pipeline]] · [[ADR-0003-ownership-and-resource-safety]] · [[ADR-0005-performance-and-low-level-optimization]] · [[CHANGELOG]] · [[ADR-0025-if-without-else-unit-results]] · [[2026-08-21-frontend-foundation]]
+[[architecture/_MOC]] · [[architecture/OVERVIEW]] · [[Engineering Delivery]] · [[Performance Constitution]] · [[grammar/pudu]] · [[Pudu Type]] · [[Ownership]] · [[Core IR]] · [[Semantics]] · [[ADR-0001-language-purpose-and-v1-scope]] · [[ADR-0002-compiler-pipeline]] · [[ADR-0003-ownership-and-resource-safety]] · [[ADR-0005-performance-and-low-level-optimization]] · [[CHANGELOG]] · [[ADR-0025-if-without-else-unit-results]] · [[Foreign Callbacks and Thread Affinity]] · [[2026-08-21-frontend-foundation]]
 
 Qualified expression paths honor a nearer local value before imported exports or nominal/trait member selection. Explicit type-owner positions retain independent type lookup. [[Qualified Shadow Delivery]] repairs #471 without introducing block-local import syntax.

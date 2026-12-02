@@ -111,6 +111,7 @@ Register Pudu.Backend.ConvertPrograms ([[Backend Convert Programs]]).
 ## Keyed corpus (#561)
 
 Register Pudu.Backend.KeyedPrograms ([[Backend Keyed Programs]]).
+Register Pudu.Backend.LedgerAuditPrograms ([[Backend Ledger Audit Programs]]).
 
 ## Shape corpus (#563)
 
@@ -405,3 +406,25 @@ Register Pudu.Backend.TextViewPrograms with the existing test dependencies so fo
 ## Indexed stores (#840)
 
 Register Pudu.Backend.StorePrograms. Resolved Grill Log: existing harnesses run it.
+
+## Host services and type abstractions (#846)
+
+Register [[Backend Host Programs]] and [[Backend Abstraction Programs]] in the
+test suite's other-modules. Resolved Grill Log: the existing native
+conformance, counted-allocation and leak harnesses execute both corpora; no
+separate runner or new dependency is introduced.
+
+## Native mobile targets (#878)
+
+Register [[Backend Native Target Tests]] in the test suite's other-modules. No
+dependency is added.
+
+## Platform ledger (#926)
+
+The test suite now depends on `time` for the ledger's day arithmetic and lists
+Pudu.Backend.LedgerSpec ([[Backend Ledger Spec]]) in other-modules. Resolved Grill Log: the
+ledger properties run in the complete suite with the existing dependency set plus `time`.
+
+## Counted kernel programs
+
+Register Pudu.Backend.KernelCountedPrograms after Pudu.Backend.KernelPrograms in other-modules ([[Backend Kernel Counted Programs]]); no new dependency.

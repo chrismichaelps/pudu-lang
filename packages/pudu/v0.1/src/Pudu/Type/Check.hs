@@ -35,9 +35,12 @@ import Pudu.Source (Span)
 import Pudu.Type.Env
   ( Checker
   , CheckerProducts (..)
+  , recordMoves
+  , warn
   , DeclaredTypes (..)
   , bindName
   , bindConstructorName
+  , aliasName
   , finalizeIntegerLiterals
   , inTypeScope
   , enterUnsafe
@@ -67,6 +70,11 @@ import Pudu.Type.Check.Safety
   ( requireComptimePurity
   )
 import Pudu.Type.Check.Coherence (checkCoherence)
+import Pudu.Type.Check.Attribute (checkAttributes)
+import Pudu.Lifecycle.Collect (Exports, collectWith, exportedNames)
+import Pudu.Lifecycle.Use (Judgement (..), judgeUses, missingSince)
+import Pudu.Frontend.Syntax.Name (ModuleName, moduleNameText)
+import Pudu.Type.Interface (interfaceDeclarations, interfaceExportedValues, interfaceLifecycle, interfaceModule)
 import Pudu.Type.Check.Bound (checkDeclarationBounds)
 import Pudu.Type.Check.Derive (checkDeriveContracts)
 import Pudu.Type.Check.Collection (requireConcreteSetLiteral)
@@ -112,6 +120,7 @@ import Pudu.Type.Value
   , OwnerSelection
   , NominalId (..)
   , Required (..)
+  , nominalKey
   , Scheme (..)
   , monotype
   , polytype
@@ -122,6 +131,7 @@ import Pudu.Type.Interface.Graph (ImportTypes (..), consumerDefaults, consumerTr
 import Pudu.Foreign.Crossing (RecordLayouts, recordLayouts)
 import Pudu.Type.Check.Foreign (checkForeign, declareForeign)
 import Pudu.Type.Check.Import (collectImportedDeclared, declareImportedTypes)
+import Pudu.Type.Ownership (checkOwnership)
 
 {-| Check one module. Signatures are collected before any body is checked, so a
     function may call one declared later without a forward declaration. -}
@@ -132,7 +142,7 @@ checkModule = checkModuleWith emptyImportTypes
     already knows; see [[Check Place]]. -}
 checkModuleWith :: ImportTypes -> Set Span -> Module -> ([(Span, Type)], [Diagnostic])
 checkModuleWith imported writable moduleValue =
-  let (types, schemes, kinds, _, _, _, _, diagnostics) = checkModuleDetailed imported writable moduleValue
+  let (types, schemes, kinds, _, _, _, _, _, _, diagnostics) = checkModuleDetailed imported writable moduleValue
    in schemes `seq` kinds `seq` (types, diagnostics)
 
 {-| Everything one check produced: the type of each expression, the scheme the
@@ -145,7 +155,7 @@ checkModuleDetailed
   :: ImportTypes
   -> Set Span
   -> Module
-  -> ([(Span, Type)], [(Text, Scheme)], [(Span, Text)], [(NominalId, Text, Scheme, Span)], [(Span, [Type])], [(Span, OwnerSelection)], [(Span, ProviderSelection)], [Diagnostic])
+  -> ([(Span, Type)], [(Text, Scheme)], [(Span, Text)], [(NominalId, Text, Scheme, Span)], [(Span, [Type])], [(Span, OwnerSelection)], [(Span, ProviderSelection)], [(Span, NominalId, Type)], (Set Span, Set Span), [Diagnostic])
 checkModuleDetailed imported writable moduleValue =
   let products = runChecker (setWritableNames writable >> checkUnit WholeModule imported moduleValue)
    in ( producedTypes products
@@ -155,6 +165,8 @@ checkModuleDetailed imported writable moduleValue =
       , producedSelections products
       , producedOwners products
       , producedProviders products
+      , producedDynamicWidenings products
+      , (producedMoves products, producedOwned products)
       , producedDiagnostics products
       )
 
@@ -178,6 +190,17 @@ checkDeriveDefinitionTypes :: ImportTypes -> Set Span -> Module -> [(Span, Type)
 checkDeriveDefinitionTypes imported writable moduleValue =
   producedTypes (runChecker
     (setWritableNames writable >> checkUnit (DeriveDefinitions Set.empty) imported moduleValue))
+
+{-| Exported names of this module and every loaded interface. -}
+lifecycleExports :: ModuleName -> ImportTypes -> [Located Declaration] -> Exports
+lifecycleExports home imported declarations = Map.fromList
+  ( (moduleNameText home, exportedNames home declarations)
+  : [ (moduleNameText owner, exportedNames owner (interfaceDeclarations interface)
+        <> Set.fromList (interfaceExportedValues interface))
+    | interface <- importedInterfaces imported
+    , let owner = interfaceModule interface
+    ]
+  )
 
 checkUnit :: CheckingScope -> ImportTypes -> Module -> Checker ()
 checkUnit scope imported moduleValue = do
@@ -205,6 +228,15 @@ checkUnit scope imported moduleValue = do
   mapM_ (declareSignature declared layouts traits defaults) (traitsFirst (moduleDeclarations moduleValue))
   when (scope == WholeModule) (checkCoherence (moduleDeclarations moduleValue))
   checkDeriveContracts declared imported moduleValue
+  checkAttributes declared (moduleAttributes moduleValue) (moduleDeclarations moduleValue)
+  let home = locatedValue (moduleName moduleValue)
+  own <- collectWith report home (lifecycleExports home imported (moduleDeclarations moduleValue))
+    (moduleAttributes moduleValue) (moduleDeclarations moduleValue)
+  mapM_ (\judged -> (if judgementFatal judged then report else warn) (judgementCode judged) (judgementSpan judged) (judgementMessage judged) (Just (judgementHelp judged)))
+    (judgeUses home (importedLifecycle imported)
+      (Map.fromList [(moduleNameText (interfaceModule interface), interfaceLifecycle interface) | interface <- importedInterfaces imported])
+      own (moduleImports moduleValue) (moduleDeclarations moduleValue)
+      <> missingSince (importedLifecycle imported) own (moduleDeclarations moduleValue))
   {-| A function literal's unwritten parameter types are settled once the
       declaration holding it is, so they are judged declaration by declaration. -}
   mapM_
@@ -214,6 +246,7 @@ checkUnit scope imported moduleValue = do
     (selectedDeclarations (moduleDeclarations moduleValue))
   finalizeIntegerLiterals
   dischargeObligations
+  when (scope == WholeModule) (checkOwnership moduleValue >>= recordMoves)
  where
   selectedDeclarations values = case scope of
     WholeModule -> values
@@ -221,7 +254,7 @@ checkUnit scope imported moduleValue = do
       [value | value@(Located _ (DeriveDeclaration _)) <- values]
   inferenceNeeded inferred (Located _ declaration) = case declaration of
     FunctionDeclaration value -> Set.member (locatedSpan (functionName value)) inferred
-    BindingDeclaration _ _ name _ _ -> Set.member (locatedSpan name) inferred
+    BindingDeclaration _ _ name _ _ _ -> Set.member (locatedSpan name) inferred
     _ -> False
 
 traitsFirst :: [Located Declaration] -> [Located Declaration]
@@ -241,7 +274,7 @@ declareSignature
   -> Located Declaration
   -> Checker ()
 declareSignature declared layouts traits defaults (Located _ declaration) = case declaration of
-  BindingDeclaration _ _ name annotation _ -> do
+  BindingDeclaration _ _ name annotation _ _ -> do
     formed <- formOptionalType declared [] annotation
     bindName (locatedValue name) (monotype formed)
   FunctionDeclaration value -> declareFunction declared value
@@ -290,6 +323,8 @@ declareConstructors declared value = case locatedValue (Tree.typeDefinition valu
           | null payload = polytype rigid [] ownerType
           | otherwise = polytype rigid [] (FunctionTypeValue False payload ownerType)
     bindConstructorName owner name scheme
+    -- The canonical key is what `Shape.Circle` is looked up by.
+    aliasName name (nominalKey owner <> "." <> name)
 
 variantPayload :: DeclaredTypes -> [(Text, Int)] -> Tree.Variant -> Checker [Type]
 variantPayload declared rigid variant = case Tree.variantPayload variant of
@@ -300,7 +335,7 @@ variantPayload declared rigid variant = case Tree.variantPayload variant of
 
 checkDeclaration :: DeclaredTypes -> RecordLayouts -> Located Declaration -> Checker ()
 checkDeclaration declared layouts (Located _ declaration) = case declaration of
-  BindingDeclaration visibility _ name annotation value -> do
+  BindingDeclaration visibility _ name annotation value _ -> do
     when (visibility == Exported && annotation == Nothing) $
       report "E3010" (locatedSpan name)
         ("exported binding " <> locatedValue name <> " needs a type annotation")

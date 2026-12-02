@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Decimal
 
 /// How to decide a digit that does not fit.

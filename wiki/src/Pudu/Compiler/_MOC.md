@@ -7,6 +7,10 @@ aliases: [Program Compiler Module Map]
 # Program Compiler Module Map
 
 - [[Compiler Lower Store]] · [[Compiler Lower Multi Map]] — indexed stores, hashing and MultiMap primitives, direct and as values (#840).
+- [[Compiler Lower Concurrent]] · [[Compiler Lower Scope]] — host concurrency and task-scope joins (#846).
+- [[Compiler Lower Dynamic]] — dynamic trait sums and widening (#846).
+- [[Compiler Lower Kernel Host]] · [[Compiler Lower Kernel Lanes]] · [[Compiler Lower Kernel Shape]] — host, lane and shape primitives (#846).
+- [[Compiler Lower Foreign]] — calls to foreign declarations through typed native call sites (#850).
 - [[Compiler Lower Word Map]] — checked direct/value sparse-word algebra (#810).
 
 - [[Compiler Frame Lowering]] · [[Compiler Frame State]] · [[Compiler Frame Body]] — structured Core to explicit continuations for #499.
@@ -26,12 +30,15 @@ aliases: [Program Compiler Module Map]
   orchestration.
 - [[Compiler Lower]] — checked tree to [[Core IR]], with typed `E6001` refusals for everything the
   native subset does not carry.
+- [[Compiler Lower Drop]] — owned locals, scope-end drops and one glue per needs-drop type (#1028).
+- [[Compiler Lower Function Body]] — entry and named-function boundaries, with body callbacks (#846).
 - [[Compiler Lower Body]] — the block, statement, expression, and call-site traversal the reachability
   driver drives; state and signature admission have separate modules.
 - [[Compiler Library]] — where a module is looked for, and how `Std` resolves from the distribution.
 - [[Compiler Literals]] — integer literals resolved to their kind and value once, after checking.
 - [[Compiler Literals Spec]] — resolved and preserved literal regressions.
 - [[Compiler Cache]] — compiled products kept across runs under content and interface keys.
+- [[Cache Location]] — cache root, compiler identity and hex digests shared by the product and native caches.
 - [[Compiler Manifest]] — one-read project snapshots, ordered dependency roots, version diagnostics,
   and setup-operation evidence.
 - [[Standard Library Program Spec]] — loaded-standard-library discovery and qualified-member diagnostic regressions.
@@ -47,6 +54,8 @@ Dependency direction: Library → Program. Only [[Compiler Program]] reads files
 - [[Compiler Lower For]] — `for` over ranges and sequences (#554).
 - [[Compiler Lower Lambda]] — lambdas and function values (#555).
 - [[Compiler Lower Array]] · [[Compiler Lower Call]] — arrays and direct calls (#556).
+- [[Compiler Lower Array Loop]] — collection traversal, callback validation and selected predicate results.
+- [[Compiler Lower Arguments]] — evaluated operand selection for native calls (#956).
 - [[Compiler Lower Sort]] · [[Compiler Lower Slice]] — sortBy and slicing by a range (#558).
 - [[Compiler Lower Convert]] — convertInteger (#560).
 - [[Compiler Lower Keyed]] — maps and sets (#561).
@@ -84,3 +93,7 @@ Dependency direction: Library → Program. Only [[Compiler Program]] reads files
 - [[Bound Receiver Evidence Delivery]] — complete selected bound and receiver facts for #735.
 
 - [[Program View Spec]] — public view compatibility and boundary evidence.
+
+- [[Program Attribute Spec]] — declared attribute uses and their refusals, one exact-code property (#965).
+
+- [[Compiler Lower Markup]] — kept closed `Std.Html` calls, built once per run.

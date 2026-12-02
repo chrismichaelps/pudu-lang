@@ -1,0 +1,45 @@
+@since("0.1.4")
+module Std.Web.Style.Merge
+
+import Std.Web.Style as S
+
+/// Keeps the last of each run of equal keys, in order. Later CSS wins the
+/// cascade, so the last copy is the one whose position matters; dropping an
+/// earlier copy leaves the outcome unchanged.
+fn lastOfEach[T](items: &Array[T], keys: &Array[Str]) -> Array[T] {
+  var last: Map[Str, Int] = mapOf([])
+  var i = 0
+  while i < keys.length() {
+    last = last.insert(keys[i], i)
+    i = i + 1
+  }
+  var out: Array[T] = []
+  var j = 0
+  while j < items.length() {
+    if last.get(keys[j]) == Some(j) { out = out.push(items[j]) }
+    j = j + 1
+  }
+  out
+}
+
+/// Drops declarations repeated with the same property and value. A property
+/// repeated with a different value is a fallback (`100vh` then `100dvh`) and stays.
+export fn compactDecls(decls: &Array[S.Decl]) -> Array[S.Decl] {
+  let keys = decls.map(|d: S.Decl| d.property + ":" + d.value)
+  lastOfEach(decls, &keys)
+}
+
+/// Joins component sheets, keeping only the last copy of a statement that
+/// renders identically to another.
+export fn mergeSheets(sheets: &Array[S.Sheet]) -> S.Sheet {
+  var all: Array[S.Statement] = []
+  for s in sheets { all = all.concat(s.statements) }
+  let keys = all.map(|stmt: S.Statement| S.renderStatement(&stmt))
+  S.Sheet{statements: lastOfEach(&all, &keys)}
+}
+
+/// Renders a sheet, keeping only the last copy of a repeated top-level statement.
+export fn renderDedup(s: &S.Sheet) -> Str {
+  let keys = s.statements.map(|stmt: S.Statement| S.renderStatement(&stmt))
+  lastOfEach(&keys, &keys).join("\n")
+}

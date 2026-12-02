@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Adler32
 
 const MOD_ADLER: UInt32 = 65521u32

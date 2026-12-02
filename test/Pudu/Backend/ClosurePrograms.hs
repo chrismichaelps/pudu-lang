@@ -40,6 +40,14 @@ closureSuccessPrograms =
       , "  print(show(named) + \" \" + show(pair[1]) + \" \" + display(double))"
       , "  return 0", "}" ]
     , "6\n42 12\n<fn double> <fn <fn>> <fn double>\n")
+  , ("a sum holding a function compares before the function type is seen", program
+      [ "type Rule =", "  | Plain(Int)", "  | Judged(Str, fn(Int) -> Bool)"
+      , "fn same(a: Rule, b: Rule) -> Bool { a == b }"
+      , "fn main() -> Int {"
+      , "  let a = Judged(\"big\", |x| x > 1)"
+      , "  print(display(same(a, a)) + \" \" + display(same(a, Plain(1))) + \" \" + display(same(a, Judged(\"big\", |x| x > 1))))"
+      , "  return 0", "}" ]
+    , "true false false\n")
   , ("function values are equal when written in the same place", program
       [ "fn double(n: Int) -> Int { n * 2 }"
       , "fn make(by: Int) -> fn(Int) -> Int { |n| n + by }"
@@ -62,15 +70,57 @@ closureSuccessPrograms =
       , "  print(display(outer(3)(4)))"
       , "  return 0", "}" ]
     , "(10, 20) (\"aa\", \"bb\")\n32\n304\n")
-  , ("arguments run before the callee value", program
+  , ("the callee value is retained before arguments", program
       [ "fn tag(label: Str, value: Int) -> Int {", "  print(label)", "  value", "}"
       , "fn pick(label: Str) -> fn(Int) -> Int {", "  print(label)", "  |n| n + 1", "}"
       , "fn main() -> Int {"
       , "  print(display(pick(\"callee\")(tag(\"argument\", 1))))"
       , "  var f = |n: Int| n * 2"
       , "  print(display(f({ f = |n: Int| n * 3", "    5 })))"
+      , "  print(display(f(5)))"
       , "  return 0", "}" ]
-    , "argument\ncallee\n2\n15\n")
+    , "callee\nargument\n2\n10\n15\n")
+  , ("a transfer skips the remaining parts of a value call", program
+      [ "fn tag(label: Str, value: Int) -> Int {", "  print(label)", "  value", "}"
+      , "fn leave(stop: Bool) -> Int {"
+      , "  (if stop { print(\"callee stops\")"
+      , "    return 7 } else { |value: Int| value })(tag(\"skipped argument\", 1))"
+      , "}"
+      , "fn prepare() -> fn(Int, Int) -> Int {", "  print(\"callee held\")"
+      , "  |a, b| tag(\"skipped invocation\", a + b)", "}"
+      , "fn leaveArgument() -> Int {"
+      , "  prepare()({ print(\"argument stops\")"
+      , "    return 9 }, tag(\"skipped argument\", 1))"
+      , "}"
+      , "fn main() -> Int {"
+      , "  print(display(leave(true)))"
+      , "  print(display(leaveArgument()))"
+      , "  0", "}" ]
+    , "callee stops\n7\ncallee held\nargument stops\n9\n")
+  , ("a lambda's own parameter shadows an enclosing name of the same spelling", program
+      [ "fn main() -> Int {"
+      , "  let value = 10"
+      , "  let lifted = fn(value: Int) -> Int { value + 1 }"
+      , "  print(display(lifted(5)))"
+      , "  print(display(value))"
+      , "  return 0", "}" ]
+    , "6\n10\n")
+  , ("a lambda's parameter of another type shadows the enclosing name", program
+      [ "fn main() -> Int {"
+      , "  let (left, right) = (9, \"ten\")"
+      , "  let ordered = [3, 1, 2].sortBy(|left: Int, right: Int| left < right)"
+      , "  print(display(ordered))"
+      , "  print(display(left) + \" \" + display(right))"
+      , "  return 0", "}" ]
+    , "[1, 2, 3]\n9 ten\n")
+  , ("a lambda inside a lambda reads each parameter of its own", program
+      [ "fn main() -> Int {"
+      , "  let value = 100"
+      , "  let outer = fn(value: Int) -> fn(Int) -> Int { fn(inner: Int) -> Int => value + inner }"
+      , "  print(display(outer(1)(2)))"
+      , "  print(display(value))"
+      , "  return 0", "}" ]
+    , "3\n100\n")
   ]
 
 {-| Failures inside a lambda report at the lambda's own source. -}

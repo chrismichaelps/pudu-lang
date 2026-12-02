@@ -6,7 +6,19 @@ import qualified Data.Text as Text
 
 bytesSuccessPrograms :: [(String, Text, Text)]
 bytesSuccessPrograms =
-  [ ("every byte method, valid and invalid UTF-8, range slices, ordering and keys", program
+  [ ("strided gathers groups and refuses a malformed shape", program
+      [ "fn shown(value: Option[Bytes]) -> Str {"
+      , "  match value {", "    case Some(bytes) => show(bytes.toArray())", "    case None => \"none\"", "  }", "}"
+      , "fn main() -> Int {"
+      , "  let pixels = bytesOf([1u8, 2u8, 3u8, 4u8, 5u8, 6u8, 7u8, 8u8, 9u8, 10u8])"
+      , "  print(shown(pixels.strided(0, 3, 4)) + \" \" + shown(pixels.strided(1, 2, 3)) + \" \" + shown(pixels.strided(0, 0, 1)))"
+      , "  print(shown(pixels.strided(9, 1, 1)) + \" \" + shown(pixels.strided(10, 1, 1)) + \" \" + shown(pixels.strided(99, 2, 5)))"
+      , "  print(shown(pixels.strided(-1, 1, 1)) + \" \" + shown(pixels.strided(0, -1, 1)) + \" \" + shown(pixels.strided(0, 1, 0)) + \" \" + shown(pixels.strided(0, 3, 2)))"
+      , "  print(shown(pixels.strided(2, 5, 100)) + \" \" + shown(pixels.strided(0, 1, 9223372036854775807)) + \" \" + shown(bytesOf([]).strided(0, 1, 1)))"
+      , "  print(show(pixels.strided(0, 2, 2) == Some(pixels)))"
+      , "  return 0", "}" ]
+    , "[1, 2, 3, 5, 6, 7, 9, 10] [2, 3, 5, 6, 8, 9] []\n[10] [] []\nnone none none none\n[3, 4, 5, 6, 7] [1] []\ntrue\n")
+  , ("every byte method, valid and invalid UTF-8, range slices, ordering and keys", program
       [ "fn text(raw: Array[UInt8]) -> Str {", "  match bytesOf(raw).toText() {", "    case Some(t) => \"Some(\" + t + \")\""
       , "    case None => \"None\"", "  }", "}"
       , "", "fn main() -> Int {", "  let hi = \"héllo\".toBytes()"
@@ -49,7 +61,7 @@ bytesSuccessPrograms =
       , "  value = bytesOf([1u8])"
       , "  print(show(captured()) + \" \" + show(keep(&value)))"
       , "  return 0", "}" ]
-    , "from\nto\nreceiver\n0x6263\nconcat-argument\nconcat-receiver\n0x6162636461626364\nat-index\nat-receiver\nSome(99)\n0x00ff 0x01\n")
+    , "receiver\nfrom\nto\n0x6263\nconcat-receiver\nconcat-argument\n0x6162636461626364\nat-receiver\nat-index\nSome(99)\n0x00ff 0x01\n")
   , ("folded bytes retain arbitrary data inside aggregates", program
       [ "type Packet = { payload: Bytes }"
       , "const RAW = bytesOf([0u8, 128u8, 255u8])"
@@ -61,6 +73,20 @@ bytesSuccessPrograms =
       , "  print(display(RAW == PACKET.payload) + \" \" + show(RAW.drop(1)))"
       , "  return 0", "}" ]
     , "0x0080ff None 0x\nPacket{payload: 0x0080ff} (0x0080ff, 0xc3a9)\ntrue 0x80ff\n")
+  , ("a large folded constant and escape-sensitive bytes are one literal each", program
+      [ "const BIG: Bytes = cycled(60000)"
+      , "const EDGES: Bytes = bytesOf([0u8, 34u8, 63u8, 92u8, 48u8, 0u8, 55u8, 127u8, 128u8, 255u8])"
+      , "comptime fn cycled(count: Int) -> Bytes {"
+      , "  var out: Array[UInt8] = []", "  var next = 0u8", "  var index = 0"
+      , "  while index < count {", "    out = out.push(next)"
+      , "    next = if next == 255u8 { 0u8 } else { next + 1u8 }", "    index = index + 1", "  }"
+      , "  bytesOf(out)", "}"
+      , "fn main() -> Int {"
+      , "  print(display(BIG.length()) + \" \" + show(BIG.take(3)) + \" \" + show(BIG.drop(59997)) + \" \" + show(BIG.at(511)))"
+      , "  print(show(EDGES) + \" \" + display(EDGES.length()) + \" \" + display(BIG.slice(256, 260) == BIG.take(4)))"
+      , "  print(display(BIG == BIG) + \" \" + show(BIG.slice(254, 258)))"
+      , "  0", "}" ]
+    , "60000 0x000102 0x5d5e5f Some(255)\n0x00223f5c3000377f80ff 10 true\ntrue 0xfeff0001\n")
   , ("UTF-8 scalar boundaries and malformed continuations", program
       [ "fn isText(bytes: Bytes) -> Bool {"
       , "  match bytes.toText() {", "    case Some(_) => true", "    case None => false", "  }", "}"

@@ -9,6 +9,9 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Doc (DeriveDoc (..), DocEntry (..), DocIndex (..), DocKind (..), deriveShapeLabel, entrySignature, kindLabel)
 import Pudu.Type.Value (capabilityName)
+import Pudu.Json.Escape (escapeJson)
+import Pudu.Lifecycle.Json (jsonObject, lifecycleFields)
+import Pudu.Lifecycle.Value (isUnannotated)
 import Pudu.Doc.Signature
   ( SigType (..)
   , Signature (..)
@@ -47,7 +50,8 @@ encodeEntry value =
         , ("shape", string (deriveShapeLabel (docDeriveShape metadata)))
         , ("exported", boolean (docDeriveExported metadata))
         ])]
-      _ -> [])
+      _ -> []
+    <> [("lifecycle", jsonObject (lifecycleFields (docLifecycle value))) | not (isUnannotated (docLifecycle value))])
 
 encodeSignature :: Signature -> Text
 encodeSignature signature =
@@ -107,31 +111,3 @@ number = Text.pack . show
 
 boolean :: Bool -> Text
 boolean value = if value then "true" else "false"
-
-{-| Escape what JSON requires and what a control scalar would otherwise break.
-
-    Scalars below U+0020 are escaped numerically rather than dropped: an index
-    is generated from source a reader wrote, and silently losing a scalar would
-    make the output disagree with the file it describes. -}
-escapeJson :: Text -> Text
-escapeJson = Text.concatMap escape
- where
-  escape scalar = case scalar of
-    '"' -> "\\\""
-    '\\' -> "\\\\"
-    '\n' -> "\\n"
-    '\r' -> "\\r"
-    '\t' -> "\\t"
-    _
-      | scalar < ' ' -> "\\u" <> Text.justifyRight 4 '0' (Text.pack (hex (fromEnum scalar)))
-      | otherwise -> Text.singleton scalar
-
-  hex value
-    | value == 0 = "0"
-    | otherwise = go value ""
-   where
-    go remaining accumulated
-      | remaining == 0 = accumulated
-      | otherwise =
-          go (remaining `div` 16) (digits !! (remaining `mod` 16) : accumulated)
-    digits = "0123456789abcdef"

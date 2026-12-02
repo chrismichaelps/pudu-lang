@@ -54,6 +54,8 @@ effectSignatures           :: [(Text, Scheme)]
   existing source must retain its original effect ABI; separately named `Within` effects carry the
   new argument. _Rejected:_ an arity-breaking replacement.
 
+Resolved Grill Log: the checker binds `urlEncodeComponent` (issue #1007) as a function from Str to Str with no effect.
+
 ## Cryptographic primitive signatures
 
 SHA3-256/512 and BLAKE2b-256/512 each have `fn(Bytes) -> Bytes`; HMAC-SHA512 has
@@ -186,6 +188,7 @@ Wires type schemes for all 12 primitives into `preludeTypes`:
   ([[Eval Json]])
 - `jsonEncode: fn(&Std.Json.Json, Bool) -> Str`, the native encoder behind [[Std Json]]'s `encode`
   and `encodePretty`
+- `binaryEncode: fn(&Std.Binary.Node) -> Bytes` and `binaryDecode: fn(Bytes) -> Result[Std.Binary.Node, Str]`, the node codec in [[Eval Binary]]
 - `xmlDecode: fn(Str) -> Option[Std.Xml.Tag]`, the native reader [[Std Xml]] tries first
   ([[Eval Xml]])
 
@@ -298,7 +301,7 @@ Resolved Grill Log: use explicit primitives rather than recognizing a library fu
 by name. Preserve persistence, key representatives, duplicate counts, checked Int
 overflow, and E7008 for unorderable keys or values. Do not scan complete maps on every add.
 
-mutexAcquireWithin(Int, Int) -> Result[Bool, Str] is a monomorphic signature. Resolved Grill Log (#476): the boolean distinguishes admission from expiry without altering existing effects. This closed signature table has a bounded size exception at 513 lines; no checking or lifecycle policy enters it.
+mutexAcquireWithin(Int, Int) -> Result[Bool, Str] is a monomorphic signature. Resolved Grill Log (#476): the boolean distinguishes admission from expiry without altering existing effects. This closed signature table has a bounded size exception at 556 lines; no checking or lifecycle policy enters it.
 
 ## Constructor binding identity (#774)
 
@@ -318,3 +321,15 @@ shape/arity retains E7001/E7003 at the call span.
 Resolved Grill Log: scalar boundaries constrain text slices, not byte reads;
 return an exact UInt8 and keep naming, typing, installation and pure dispatch
 synchronized. Existing text primitives and packed identities are unchanged.
+
+## Joined scope retirement (#480)
+
+Declare mutexClose(Int) -> Result[(), Str] alongside synchronization effects. Resolved Grill Log: preserve existing schemes; the closed signature table has a bounded exception at 514 lines with no lifecycle logic.
+
+Resolved Grill Log: `htmlRender` takes a reference to a `Std.Html.Html` page and a Bool, and answers Str.
+
+## httpHeaderPairs signature (#1021)
+
+The prelude binds `httpHeaderPairs` as a function from `Str` to an array of `(Str, Str)`, matching the lowering and evaluator entries.
+
+Resolved Grill Log: the checked signature and the runtime answer agree, so a misuse is a checker diagnostic and never a runtime refusal.

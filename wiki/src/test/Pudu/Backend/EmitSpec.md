@@ -39,7 +39,7 @@ code — [[Backend Native Tests]] owns execution.
   the entry are carried — a declaration the entry cannot reach does not block
   the build and does not refuse, because the interpreter never runs it; each
   unsupported construct (a module without `main`, sets, ownership-bearing break values,
-  floats, `Str` locals, mutable borrows, matches, calls to the entry, parameters of unsupported types, default parameter values, unresolved inferred
+  floats, `Str` locals, mutable borrows, matches, parameters of unsupported types, default parameter values, unresolved inferred
   results, expression-bodied non-entry functions, and trailing or explicitly
   returned print results) lowers to a refusal whose
   code is `E6001` and whose span is the construct's own.
@@ -75,6 +75,8 @@ Uses [[Compiler Lower]], [[Compiler Lower Body]], [[Backend Emit]],
 [[Compiler Pipeline]] and the shared test coordinator.
 
 ## Resolved Grill Log
+
+- Standard-input lowering now executes in [[Backend Native Tests]]. Remove its stale refusal expectation and retain the exact span checks for unsupported device calls.
 
 - **Q:** How can a wholly divergent entry be tested safely? **A:** Compile and lower both trailing-loop and returned-loop forms, assert the entry is carried, and never run them. Their body-derived ABI has no observable successful result.
 - **Q:** How is milestone #488 protected against C evaluation-order drift? **A:** Pure checks assert reachable function signatures and refusal spans; execution checks compare nested calls, mutable operand snapshots, short-circuit effects, recursion, and depth-bound diagnostics against the interpreter.
@@ -288,3 +290,14 @@ Decimal now has a native form; the refusal and reachability cases name Buckets i
 ## Indexed stores (#840)
 
 Buckets now has a native form; the refusal and reachability cases name `Task[Int, Never]` instead, which still has none. A Task-valued binding refuses at the async function it calls, and the case pins that position. Resolved Grill Log: each changed expectation was inspected; none was refreshed from output alone.
+
+## Host services and tasks (#846)
+
+Task parameters, `environment()`, async calls and `temporaryPath()` now lower,
+so their refusal cases are gone. The trimmed corpus keeps a call to the entry,
+`readLine` and a module without `main`, and pins each refusal to
+the construct's own span. Resolved Grill Log: remove only the expectations the
+new native forms satisfy; inspect every retained marker against the source.
+
+Desktop open now lowers through the host adapter. Its failures are checked as
+runtime outcomes in [[Backend Host Programs]].

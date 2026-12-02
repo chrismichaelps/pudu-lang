@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Html
 
 import Std.Option as Option
@@ -109,6 +110,7 @@ export fn when(condition: Bool, view: Html) -> Html {
 }
 
 /// Build one view only when its condition holds.
+@since("0.1.1")
 export fn whenBuilt(condition: Bool, builder: fn() -> Html) -> Html {
   if condition { builder() } else { Fragment([]) }
 }
@@ -287,6 +289,7 @@ export fn isHandler(name: Str) -> Bool { name.trim().toLower().startsWith("on") 
 /// letters, digits, and `NAME_PUNCTUATION` could end the tag or start another
 /// attribute. The renderers leave such an attribute out and write such an
 /// element's children without its tags.
+@since("0.1.3")
 export fn isName(name: Str) -> Bool {
   if name.isEmpty() || !isAsciiLetter(name.charAt(0)) { return false }
   for character in name.chars() {
@@ -354,12 +357,13 @@ export fn explainUnsafe(problem: &Unsafe) -> Str {
 /// The only thing here that produces text. It reads nothing outside the value
 /// it was given, so two renders of equal views are equal and a page can be
 /// compared in a test rather than matched against a pattern.
-export fn render(view: &Html) -> Str { renderChunks(view).join("") }
+export fn render(view: &Html) -> Str { htmlRender(view, false) }
 
 /// Buffered output fragments, in document order, without joining child subtrees.
 export fn renderChunks(view: &Html) -> Array[Str] { appendRendered(view, []) }
 
 /// Whether an element has no closing tag and cannot render children.
+@since("0.1.1")
 export fn isVoidElement(name: Str) -> Bool { VOID_ELEMENTS.contains(name) }
 
 /// A suspended parent cursor, with an optional closing tag to write on return.
@@ -434,7 +438,7 @@ fn appendRendered(view: &Html, pieces: Array[Str]) -> Array[Str] {
 }
 
 /// A whole document, with the declaration that says which one it is.
-export fn document(view: &Html) -> Str { appendRendered(view, ["<!DOCTYPE html>\n"]).join("") }
+export fn document(view: &Html) -> Str { htmlRender(view, true) }
 
 /// Text with the characters that would otherwise start markup written as
 /// themselves.
@@ -442,6 +446,7 @@ export fn document(view: &Html) -> Str { appendRendered(view, ["<!DOCTYPE html>\
 export fn escape(content: Str) -> Str { content.escapeHtml() }
 
 /// Escapes one text scalar using the renderer's exact HTML spellings.
+@since("0.1.1")
 export fn escapeScalar(value: Char) -> Str {
   match value {
     case '&' => "&amp;"

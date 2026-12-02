@@ -40,6 +40,26 @@ locale or formatting for floats (the #509 formatter writes the bytes). No
 interning or sharing that could make two values alias mutable state; text is
 never mutated after it is filled.
 
+## Resolved Grill Log for #935
+
+The allocator bounds the complete C object, including its owner header,
+by `PTRDIFF_MAX`. Text operations still report their own length refusal
+before allocation when their language-level limit is exceeded.
+
+Resolved Grill Log: the fallible allocation helper returns a null owner on
+failure so the JSON reader can release partial values before reporting a
+host failure. Other callers use the reporting wrapper.
+
+Resolved Grill Log: copying zero or one byte can use stable immutable
+storage. All 256 single-byte values are available, including zero and bytes
+that belong to byte sequences. Writable allocation and longer copies keep
+their original ownership contract.
+
+Resolved Grill Log: two decimal digits can use a compact immutable table.
+Copies and concatenations share it, including retained slices of the result.
+Concatenating consecutive views of the same heap owner retains that owner
+once and extends the view. Empty views keep no reference to their source.
+
 ## Grill Log
 
 - **Q:** Why does `pudu_fail_text` copy the message? **A:** Frame cleanup runs before printing and may release the text the message came from (#525).
@@ -81,3 +101,14 @@ Resolved Grill Log: the copy keeps the static site table read-only.
 An empty message skips the copy and reports with no payload.
 Resolved Grill Log: GCC 15 warned about the uninitialized one-byte copy once
 the empty text was folded; there is nothing to keep alive. (#633)
+
+## Owned text slot helpers (#821)
+
+TEXT slot stores and moves have separate runtime roots. The store accepts an
+already-evaluated owned text, releases the previous owner and transfers the
+new reference into the slot. The move snapshots the source, empties it and
+uses the same store. A self-move preserves the reference.
+
+Resolved Grill Log: the stored expression is a C function argument. It
+completes before the helper can release the destination, including when it
+reads the destination. Computing a slot address has no side effect.

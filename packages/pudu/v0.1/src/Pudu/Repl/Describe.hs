@@ -38,6 +38,7 @@ import Pudu.Frontend.Syntax.Tree
   , Variant (..)
   , VariantPayload (..)
   , Visibility (Exported)
+  , attributeSignature
   )
 
 {-| Describe a name the way a reader asks about it: what it is, how it is
@@ -58,7 +59,7 @@ describeName moduleValue name =
 
 describeDeclaration :: Text -> Located Declaration -> [Text]
 describeDeclaration name (Located _ declaration) = case declaration of
-  BindingDeclaration visibility _ boundName annotation _
+  BindingDeclaration visibility _ boundName annotation _ _
     | locatedValue boundName == name ->
         [ exportPrefix visibility <> "const " <> name
             <> maybe Text.empty (\syntax -> ": " <> renderType syntax) annotation
@@ -309,7 +310,7 @@ declarationSummary moduleValue =
     _ -> False
 
   summarise declaration = case declaration of
-    BindingDeclaration _ kind name _ _ -> bindingWord kind <> " " <> locatedValue name
+    BindingDeclaration _ kind name _ _ _ -> bindingWord kind <> " " <> locatedValue name
     FunctionDeclaration value -> "fn " <> locatedValue (functionName value)
     TypeDeclaration value -> "type " <> locatedValue (typeName value)
     TraitDeclaration value -> "trait " <> locatedValue (traitName value)
@@ -325,6 +326,7 @@ declarationSummary moduleValue =
     ForeignDeclaration value ->
       "foreign " <> Text.pack (show (locatedValue (foreignLibrary value)))
     InvalidDeclaration -> "<invalid declaration>"
+    AttributeDeclaration value -> attributeSignature value
 
   bindingWord kind = case kind of
     Immutable -> "let"

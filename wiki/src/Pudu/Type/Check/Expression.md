@@ -24,6 +24,8 @@ an abstract assumption merely because no concrete request exists yet.
 
 Decide what an expression's type is.
 
+After a general call's type is known, `checkStaticArguments` from [[Type Check Static]] runs over its arguments. It refuses, with `E3103`, any argument of a `@static_function` constructor that is not a module-level function's name.
+
 In derive checking, a call whose callee is a field callback is checked by `checkBuildCall`. A generated multi-segment name naming a canonical variant is typed as that variant's constructor even when the defining module does not import its owner.
 
 ## Interface
@@ -118,6 +120,10 @@ through the record.
   that can be checked via parameterised runners without cyclic dependencies.
 - **Q:** Require the defining module to import every target? **A:** No; generated constructions name owners canonically.
 
+## Resolved Grill Log for #877 — Direct nullable loans
+
+Permit a nullable foreign signature in direct callee position. Reuse the ordinary reference type for present arguments, and contextualize a bare None only at the declared positions.
+
 ## Referenced by
 
 [[src/Pudu/Type/_MOC]] · [[Type Check]]
@@ -182,3 +188,16 @@ uses the same helper for called, retained and explicitly applied members.
 Resolved Grill Log: T.member must not fall through as ErrorType or flatten to
 an unbound T.member value key. Self specializes from the bound's receiver;
 method-local parameters remain real parameters and publish ordinary selections.
+
+## Written type-argument facts (#846)
+
+`TypeApplication` records the formed written arguments as a tuple at
+`typeArgumentsKey spanValue` after checking them, before the target is
+selected. Lowering reads that fact so a callee can bind a parameter its own
+signature never mentions. Resolved Grill Log: the written list is a fact of
+the application, not of the selected scheme; an empty key keeps it out of
+source-position lookups and leaves every existing selection unchanged.
+
+## Resolved Grill Log for a group constructor
+
+Check a group argument as a nominal record and project the required handler types in declaration order. Retain the actual record type for lowering.

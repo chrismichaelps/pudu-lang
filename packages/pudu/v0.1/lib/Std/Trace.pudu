@@ -1,0 +1,99 @@
+@since("0.1.4")
+module Std.Trace
+
+import Std.Bytes as B
+import Std.Random as Random
+
+const HEX_LOWER: Str = "0123456789abcdef"
+
+/// W3C Trace Context Level 1 (`traceparent`).
+export type Context = {
+  version: Str,
+  traceId: Str,
+  spanId: Str,
+  sampled: Bool,
+}
+
+/// Typed W3C Trace Context errors.
+export type TraceError
+  = Malformed(Str)
+  | UnsupportedVersion(Str)
+  | InvalidZeroId(Str)
+  | RandomFailed(Str)
+
+/// Strictly parse a W3C `traceparent` header (`00-<32hex>-<16hex>-<2hex>`).
+/// Rejects version `ff`, uppercase/non-hex characters, all-zero IDs, and control chars.
+export fn parseTraceparent(header: Str) -> Result[Context, TraceError] {
+  if header.contains("\r") || header.contains("\n") || header.contains("\0") {
+    return Err(Malformed("traceparent contains forbidden control characters"))
+  }
+  let parts = header.split("-")
+  if parts.length() < 4 { return Err(Malformed("expected version-traceId-spanId-flags")) }
+  let ver = parts[0]
+  let tid = parts[1]
+  let sid = parts[2]
+  let flags = parts[3]
+  if !isLowerHex(ver, 2) { return Err(Malformed("version must be 2 lowercase hex digits")) }
+  if ver == "ff" { return Err(UnsupportedVersion("version ff is forbidden")) }
+  if ver == "00" && parts.length() != 4 {
+    return Err(Malformed("version 00 must have exactly 4 hyphen-separated parts"))
+  }
+  if !isLowerHex(tid, 32) { return Err(Malformed("traceId must be 32 lowercase hex digits")) }
+  if !isLowerHex(sid, 16) { return Err(Malformed("spanId must be 16 lowercase hex digits")) }
+  if !isLowerHex(flags, 2) { return Err(Malformed("flags must be 2 lowercase hex digits")) }
+  if isAllZeros(tid) { return Err(InvalidZeroId("traceId must not be all zeros")) }
+  if isAllZeros(sid) { return Err(InvalidZeroId("spanId must not be all zeros")) }
+  let lowNibble = HEX_LOWER.indexOf(flags.slice(1, 2))
+  let sampled = (lowNibble & 1) != 0
+  Ok(Context{version: ver, traceId: tid, spanId: sid, sampled: sampled})
+}
+
+/// Format a W3C `traceparent` header value.
+export fn formatTraceparent(ctx: &Context) -> Str {
+  let flagText = if ctx.sampled { "01" } else { "00" }
+  ctx.version + "-" + ctx.traceId + "-" + ctx.spanId + "-" + flagText
+}
+
+/// Generate a fresh root W3C trace context using OS CSPRNG bytes.
+export fn newTrace(sampled: Bool) -> Result[Context, TraceError] {
+  let tid = randomHexId(16) ?
+  let sid = randomHexId(8) ?
+  Ok(Context{version: "00", traceId: tid, spanId: sid, sampled: sampled})
+}
+
+/// Derive a child span context preserving `traceId` and `sampled` with a fresh `spanId`.
+export fn childSpan(parent: &Context) -> Result[Context, TraceError] {
+  let sid = randomHexId(8) ?
+  Ok(Context{version: "00", traceId: parent.traceId, spanId: sid, sampled: parent.sampled})
+}
+
+fn randomHexId(byteCount: Int) -> Result[Str, TraceError] {
+  match Random.secureBytes(byteCount) {
+    case Err(msg) => Err(RandomFailed(msg))
+    case Ok(raw) => {
+      let hex = bytesToLowerHex(&raw)
+      if isAllZeros(hex) { Err(InvalidZeroId("CSPRNG returned all zeros")) } else { Ok(hex) }
+    }
+  }
+}
+
+fn bytesToLowerHex(raw: &Bytes) -> Str {
+  var parts: Array[Str] = []
+  for b in B.toArray(raw) {
+    let n = match convertInteger[Int](b) {
+      case Some(v) => v
+      case None => 0
+    }
+    parts = parts.push(HEX_LOWER.slice(n / 16, n / 16 + 1))
+    parts = parts.push(HEX_LOWER.slice(n % 16, n % 16 + 1))
+  }
+  parts.join("")
+}
+
+fn isLowerHex(text: Str, expectedLen: Int) -> Bool {
+  text.length() == expectedLen && text.spanOf(HEX_LOWER) == expectedLen
+}
+
+fn isAllZeros(text: Str) -> Bool {
+  text.spanOf("0") == text.length()
+}

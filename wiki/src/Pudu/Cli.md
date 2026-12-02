@@ -304,3 +304,43 @@ Resolved Grill Log: consume canonical settled checker facts; preserve structural
 Build one program source index and pass it to snapshot-aware rendering; use the same index for primary lookup. Keep non-source project diagnostics unchanged. The existing large entry point receives only this bounded presentation change.
 
 Resolved Grill Log: source identity admits coordinates; names alone do not. See [[Diagnostic Source Delivery]].
+
+## Native mobile targets (#878)
+
+`pudu build <file> --native --target <name>` builds a static library and
+`pudu_program.h` for a mobile target ([[Native Mobile Targets]]); `-o` names
+the library, default `lib<stem>.a`. `--target`'s value is resolved after
+parsing: with `--native` against [[Backend Native Target]]'s names, without it
+against the runtime packs, each listing its own names when unknown. `--native`
+with `--runtime` stays refused. The unit is emitted with the embedded entry;
+`E6008` refusals from `targetRefusals` stop before any tool runs; toolchain
+outcomes render through the same mapping, `ToolchainSdkMissing` as `E6007` and
+`ToolchainTargetUnbuilt` as `E6008`. A success names the library, the header and
+any library the host must link.
+
+### Resolved Grill Log
+
+- **Q:** Why share `--target` between packs and native targets? **A:** Both
+  name where the artifact runs; `--native` already says which kind of artifact.
+  _Rejected:_ a second `--platform` flag.
+
+## Simulator application (#916)
+
+`pudu build <file> --native --target ios-simulator-arm64 --app [-o Name.app]` writes a
+signed simulator application named after the program (`<Name>.app`, identifier
+`org.pudu.<Name>`) through [[Backend Toolchain App]]. `--app` without `--native`, with the
+device target, or with no target is refused with a message saying why. `--app` given
+twice is refused. The application output path must be vacant. An occupied path is
+reported as `E6006` and retains its contents.
+
+## Library exports (#899)
+
+`pudu build --native --target <ios target>` lowers through `lowerLibrary`, so
+the root module's exported functions become C functions declared in
+`pudu_program.h`.
+
+## Machine-readable API index (#1084)
+
+`apiPaths` backs `pudu api --json`. It refuses with no output when any compiled program has errors, and otherwise writes the document from `apiIndex` in [[Cli Api]]: schema 2, with each export's documentation shape, stability, `since`, `deprecated` and members. `version`, `module` and `name` keep their schema-1 meaning.
+
+`apiCheckPaths` backs `pudu api check --baseline <index.json> <files>`, routed from `main` next to the plain `api --json` route. It refuses with `no files given` when no path follows the baseline, and with `compilation failed` when any compiled program has errors. Otherwise it reads the baseline file, runs `apiCheck` of [[Cli Api]] against `apiIndex` of the current programs, writes the report to standard output, and exits with a failure status when the flag is set (verdict breaking or since-rewritten). A baseline that is not JSON is reported on standard error with the `pudu api check:` prefix and exits with a failure status. The classification itself is in [[Lifecycle Compat]].

@@ -19,6 +19,33 @@ The table is total over CoreKernelName, so a new kernel cannot be emitted
 without a runtime function. Operand and result carriers are those the frame
 already holds; nothing is converted here.
 
+Resolved Grill Log: `pudu_url_encode` (issue #1007) is emitted for `KernelUrlEncode` in the total kernel table, so the builtin cannot be emitted without its runtime function.
+
+## Binary codec (#935)
+
+The binary reader takes type-specific tree operations and a map constructor
+for `Map[Str, Node]`. Variant indexes arrive from lowering. The writer reads
+the checked boxes through their existing C cell carriers.
+
 ## Referenced by
 
 [[Backend Frame Values]] · [[Native Builtin Kernels]]
+
+## Host kernels (#846)
+
+`KernelHost host` emits `pudu_host_<host>`, `KernelHostState` emits
+`pudu_host_state` and `KernelHostMessage` emits `pudu_host_message`. A kernel
+that releases a held operand (`cell_open`, `cell_swap`, `channel_push`,
+`thread_spawn`, `scope_adopt`, `scope_stash`) also names the drop helper of
+that operand's type; one that answers held data (`cell_get`, `channel_pull`,
+`channel_pull_within`, `scope_stashed`) names the drop helper of its value.
+Resolved Grill Log: the box is released as its own type through the standard
+drop helper, so the host never guesses a carrier.
+
+Resolved Grill Log: `KernelHtmlRender` calls `pudu_html_render` from [[Native HTML Kernel]].
+
+## Header and render arguments (#1021)
+
+`frameKernel` passes the drop helper of the page's own type to `pudu_html_render`, after its constants. For `KernelHttpHeaders` it passes the pair maker of the result's element type to `pudu_http_header_pairs`, so the kernel builds each pair with the program's own constructor.
+
+Resolved Grill Log: the kernel never constructs a pair layout itself; the maker is always the one emitted for the program's tuple type.

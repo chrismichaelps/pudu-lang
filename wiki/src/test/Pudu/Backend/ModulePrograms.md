@@ -7,6 +7,10 @@ aliases: [Backend Module Programs]
 ---
 # Backend Module Programs
 
+Resolved Grill Log. Retain a positional constructor through two import
+spellings, compare it, render its bare tag, order it within a tuple,
+and call it after passing it through a function.
+
 Word-map algebra (#810): register successes and refusals from [[Backend Word Map Programs]] in the ordinary module corpora. Resolved Grill Log: focused
 groups supplement these complete gates rather than replacing existing cases.
 ## Complete carried frozen data (#808)
@@ -31,8 +35,14 @@ Export modulePrograms and moduleRefusalPrograms, run by [[Backend Native Tests]]
 Calls through a selective import, an alias and a module that itself imports
 another; a library's private helper; recursion inside a library; a record and
 a sum declared in another module, including as an entry result; a record and a
-sum declared in two modules under one name. Refusal: an overflow inside an
-imported function, reported at that module's source.
+sum declared in two modules under one name; and droppable types whose distinct
+module/type segment boundaries would collide if flattened (`M.A_B` and
+`M_A.B`). Refusal: an overflow inside an imported function, reported at that
+module's source.
+
+Resolved Grill Log: this case gives both types the same record layout and
+different `drop` behavior, so it detects a glue-key alias through observable
+cleanup order rather than merely comparing generated names.
 
 ## Method corpus (#551)
 
@@ -88,6 +98,8 @@ Includes [[Backend Range Programs]] in both lists.
 ## Bytes (#565)
 
 Includes [[Backend Bytes Programs]] in both lists.
+
+A function constant and an array of them are called through their values (#846).
 
 ## Referenced by
 
@@ -147,3 +159,16 @@ source span and output ordering in both evaluator modes and native execution.
 ## Indexed stores (#840)
 
 The complete module corpus includes the store success, module and refusal programs. Resolved Grill Log: both evaluator modes see them.
+
+Resolved Grill Log (#873): `modulePrograms` includes the qualified foreign
+calls of [[Backend Foreign Programs]].
+
+## Sum type aliases across modules (#993)
+
+Use an imported type alias in a function signature and reach its
+constructors through their declaring module in expressions and patterns.
+The explicit output is 5.
+
+Resolved Grill Log. Exercise construction, matching, and the alias's
+canonical type through the existing whole-program conformance harness.
+[[Program Graph Spec]]

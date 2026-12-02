@@ -14,6 +14,8 @@
 set -u
 
 failed=0
+# A gate's own output is discarded; fd 3 is how one points at its log.
+exec 3>&1
 
 run() {
   local name="$1"
@@ -41,8 +43,30 @@ done < <(find dist-newstyle/build -mindepth 3 -maxdepth 3 -type d \
   \( -name 'pudu-[0-9]*' -o -name 'pudu-tests-[0-9]*' \) 2>/dev/null)
 run 'no warnings, optimized' \
   cabal build all --enable-optimization=2 --ghc-options='-Werror'
-run 'full suite, optimized' \
-  cabal test all --enable-optimization=2 --ghc-options='-Werror' --test-show-details=direct
+
+# The build above also built the suite, since cabal.project enables tests. Its
+# properties are independent and mostly wait on the C compiler, so the binary
+# runs once per shard, all at once, with the selector CI uses: every property
+# lands in exactly one shard.
+SUITE=$(cabal list-bin pudu-tests:test:pudu-test --enable-optimization=2)
+SHARDS=${PUDU_GATE_SHARDS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
+SHARD_LOGS=$(mktemp -d "${TMPDIR:-/tmp}/pudu-gates.XXXXXX")
+suite_shards() {
+  local index status=0
+  local -a pids=()
+  for ((index = 0; index < SHARDS; index++)); do
+    PUDU_TEST_SHARD="$index/$SHARDS" "$SUITE" >"$SHARD_LOGS/shard-$index.log" 2>&1 &
+    pids+=("$!")
+  done
+  for index in "${!pids[@]}"; do
+    if ! wait "${pids[$index]}"; then
+      status=1
+      printf '        shard %d/%d failed: %s\n' "$index" "$SHARDS" "$SHARD_LOGS/shard-$index.log" >&3
+    fi
+  done
+  return "$status"
+}
+run "full suite, optimized, in $SHARDS shards" suite_shards
 
 # `cabal list-bin` answers for the configuration it is asked about, not the one
 # that was built. Asked plainly it names the unoptimized path: right after the
@@ -53,6 +77,7 @@ run 'full suite, optimized' \
 # child shell see the same answer.
 export PUDU
 PUDU=$(cabal list-bin pudu --enable-optimization=2)
+run 'Swift entry points answer natively as interpreted' node test/swift-entry-points.mjs "$PUDU"
 run 'generic methods preserve checked trait providers' node test/bound-provider.mjs "$PUDU"
 run 'same-named records retain canonical runtime owners' node test/canonical-owners.mjs "$PUDU"
 run 'positional sums retain canonical runtime owners' node test/sum-owners.mjs "$PUDU"
@@ -67,9 +92,15 @@ run 'Ark capsules sweep, slide and classify support' \
   node test/ark-character.mjs "$PUDU"
 run 'qualified constructors preserve types, visibility and runtime values' \
   node test/qualified-variants.mjs "$PUDU"
+run 'binary derives preserve typed round trips and refusals' \
+  node test/binary.mjs "$PUDU"
 run 'explicit traits preserve their provider result schemes' \
   node test/trait-provider.mjs "$PUDU"
 run 'every diagnostic code means one thing' node test/diagnostic-codes.mjs
+run 'every native refusal branch is classified against the coverage ledger' \
+  node scripts/native-refusals.mjs --check
+run 'the refusal scanner reads branches, drift and CLI behavior' \
+  node --test test/native-refusals.test.mjs
 run 'desktop configure refuses each invalid setting by name' \
   bash -c 'node test/desktop-configure.mjs "$PUDU"'
 run 'desktop applications: modules, bridge, updates and packages' \
@@ -106,6 +137,8 @@ run 'only a compiler change at a new version releases' python3 test/release-plan
 run 'compiler archives retain notices and strip policy' python3 test/package-binary.test.py
 run 'the fixtures still reach as much of the library' \
   bash -c 'node test/api-coverage.mjs "$PUDU"'
+run 'native executables agree with the interpreter across the corpus' \
+  bash -c 'node test/native-parity.mjs "$PUDU"'
 run 'a streaming reader holds as much at ten times the input' \
   bash -c 'python3 test/residency.py "$PUDU"'
 run 'bounded concurrency helpers release what they create' \
@@ -131,6 +164,12 @@ run 'the documentation site keeps its contract' \
 
 run 'derive documentation and public API boundaries' \
   bash -c 'node test/derive-index.mjs "$PUDU"'
+run 'schema-2 API index carries lifecycle' \
+  bash -c 'node test/api-lifecycle.mjs "$PUDU"'
+run 'every Std and Ark export carries since' \
+  bash -c 'node test/api-since.mjs "$PUDU"'
+run 'api check classifies changes against a baseline' \
+  bash -c 'node test/api-check.mjs "$PUDU"'
 
 if [ "$failed" -ne 0 ]; then
   printf '\nat least one gate failed\n'

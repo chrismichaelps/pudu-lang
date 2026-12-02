@@ -109,7 +109,7 @@ block home depth value = case (inlineStatements (blockStatements value), blockRe
 statement :: Home -> Int -> Statement -> Text
 statement home depth value = case value of
   DeclarationStatement (Located _ declaration) -> case declaration of
-    BindingDeclaration _ kind name written initial ->
+    BindingDeclaration _ kind name written initial _ ->
       binding kind <> " " <> locatedValue name <> maybe "" ((": " <>) . typeText home) written
         <> " = " <> expression home depth initial
     FunctionDeclaration held -> function home held

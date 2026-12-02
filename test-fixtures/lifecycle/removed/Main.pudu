@@ -1,0 +1,5 @@
+module Main
+
+import Shapes
+
+export fn main() -> Int { Shapes.square() + Shapes.missing() + Shapes.area(2) }

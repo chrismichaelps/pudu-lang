@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Math
 
 import Std.Num {Add, Div, Mul, One, Rem, Sub, Zero, small, two}

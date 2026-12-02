@@ -11,6 +11,13 @@ aliases: [Backend Runtime, Native Runtime]
 
 # Backend Runtime
 
+## Foreign handle teardown (#853)
+
+Revision 22 adds a process cleanup hook that runs after frame cleanup and after
+a worker has had the opportunity to trap its own diagnostic. Controlled fatal
+reports run it before writing stderr. The normal entry drains the same store
+before reporting the result. See [[Native Host Foreign]].
+
 ## Frame ownership (#499)
 
 Revision 5 adds a cleanup hook before fail and memory_failure parts. Both source
@@ -189,6 +196,10 @@ bytes as before for every existing failure.
 
 [[Native Text Number]]'s parts join the runtime list after text case mapping.
 
+## Resolved Grill Log for #877 — Post-call settlement
+
+The thread-local report capture hook runs before unwind. A foreign loan arms it only after native code returns. Replaying the owned report re-enters ordinary callback, thread, or process failure handling.
+
 ## Referenced by
 
 [[src/Pudu/Backend/_MOC]] · [[src/Pudu/_MOC]] · [[Backend Emit]] ·
@@ -355,3 +366,30 @@ Resolved Grill Log: the reference is the interpreter on the platform the
 program runs on. Linux CI run 41917512128 measured it as `Exited 1` against
 native `-13` for `err-pipe`; macOS measures `-13` for both. The revision is 20
 because emitted programs behave differently on Linux.
+
+## Host services (#846, revision 21)
+
+The prelude asks for the POSIX declarations Linux hides by default
+(`_DEFAULT_SOURCE`, `_POSIX_C_SOURCE 200809L`) only where the translation
+unit has not already chosen them, so a harness or embedder that defines either
+before its own headers is not overridden; the host parts follow the codec
+families ([[Native Host Runtime]]). `pudu_trap_hook` runs before blame and cleanup: a started
+thread installs it so a failure unwinds that thread and is stashed for the
+scope rather than ending the process. The revision is 21 because emitted
+programs gain host behavior and the thread hook.
+
+## Derive notes (#959)
+
+`pudu_site` has a trailing field `notes`, the baked note lines of a span generated from a derive (see [[Backend Emit State]]). `pudu_render_report` prints it after the excerpt and before a dynamic note and the help line.
+
+## Bounded frame storage reuse (revision 24)
+
+Resolved Grill Log: [[Backend Frame Runtime]] may reuse released storage for
+small sequential calls. The runtime revision advances so reused artifacts
+pick up the generated allocator change.
+
+## Fixed startup frames and compact text paths (revision 25)
+
+Resolved Grill Log: generated entries can use proven fixed frame storage.
+Short decimal text and coalesced views keep their existing byte and
+ownership contracts. The runtime revision advances with the emission.

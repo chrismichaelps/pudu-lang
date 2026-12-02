@@ -36,11 +36,19 @@ limit, larger host stack, permanent refusal or interpreted fallback repairs
 - **Q:** Can a later argument re-read an earlier mutable operand? **A:** No; local reads produce snapshots before subsequent effects.
 - **Q:** What does a Never path return? **A:** No payload and no continuation; subsequent instructions are not emitted.
 - **Q:** Does pure control lowering choose memory-exhaustion behavior? **A:** No; that runtime boundary is resolved separately before allocator implementation.
+- **Q:** Why borrow at the operation instead of eliminating copies afterwards? **A:** The copy exists only because lowering asked for a fresh slot; an operation that never keeps its operand can read the local's own slot, and the ordering rule makes that sound without an analysis pass. A builder loop of five attribute sets per node went from 0.77 s to 0.71 s.
 
 ## Dependencies and consumers
 
 [[Pudu Core]] · [[Core Frame IR]] · [[Compiler Frame Lowering]] ·
 [[Compiler Frame State]] · [[Compiler Frame Body]] · [[Native Execution Frames]]
+
+## Borrowed operands (#1008)
+
+- `lowerBorrowed`: an operand an operation only reads, such as a field or tuple read, a conversion, a unary operator, or a rendered value, is a local read in its own slot, with no copy to retain and release. Any other operand, and a unit-typed local, lowers as before.
+- `lowerOperandsBorrowing`: binary operators (other than the short-circuit ones) and a text method's receiver and arguments read a local operand in place only when every operand after it is a literal or a local read, so nothing evaluated later can assign it first. This is the rule array indexing already follows.
+- Calls keep copying, since a call argument held in a `$taken` slot is transferred to the callee.
+
 
 ## Grill Log
 
@@ -73,7 +81,7 @@ The conversion shapes lower their operand, then become one frame value.
 
 ## Maps and sets (#561)
 
-Keyed operations lower their arguments before their receiver, as array
+Keyed operations lower their receiver before arguments, as array
 methods do; a map or set result gets a slot like any box.
 
 ## Char from a code (#562)
@@ -83,11 +91,24 @@ methods do; a map or set result gets a slot like any box.
 ## Range values (#564)
 
 A range value lowers its present ends in order; range operations lower their
-arguments before their receiver.
+receiver before arguments.
 
 ## Bytes (#565)
 
-Byte operations lower their arguments before their receiver.
+Byte operations lower their receiver before arguments.
+
+## Foreign calls (#850)
+
+`CoreForeignCall` lowers its arguments to slots in order, then to `FrameForeign`; a stopped argument stops the call.
+
+## Resolved Grill Log for #876 — Native callback lowering
+
+Lower a callback operation after its operand. Allocate a callback token
+result slot without borrowing a foreign-handle cell.
+
+## Resolved Grill Log for #877 — Post-call settlement
+
+Compile settlement as an ordinary unit frame store with effects, so it executes after the writeback statements.
 
 ## Referenced by
 
@@ -108,7 +129,7 @@ literal and scalar-display fusions and otherwise prints a text slot.
 
 ## Text methods (#516)
 
-`CoreTextMethod` lowers its arguments left to right, then its receiver, then
+`CoreTextMethod` lowers its receiver and then its arguments left to right, then
 saves one `FrameTextMethod` value.
 
 ## Char values (#518)
@@ -155,3 +176,48 @@ Decimal literals and methods lower to their frame values; a Decimal result gets 
 ## Indexed stores (#840)
 
 A store result takes a fresh result slot. Resolved Grill Log: same rule as every boxed collection.
+
+## Foreign handles (#853)
+
+Foreign calls retain the whole checked crossing and claim metadata through frame lowering, and handle results occupy owned slots.
+
+## Byte literals (#887)
+
+`CoreBytesLiteral` lowers to a single `FrameBytesLiteral` value.
+
+## Stored callable dispatch (#956)
+
+Resolved Grill Log: Lower the closure operand before testing its target. A stopping operand transfers before the test.
+
+## Runtime layouts in products (#956)
+
+Resolved Grill Log: A record update may construct a widened layout. Fields copied from the base keep their types. Replacements must match the target field carrier.
+
+## Runtime layouts in sum payloads (#956)
+
+Resolved Grill Log: Validate each selected variant payload against its physical layout before emitting its slots.
+
+## Local array indexing
+
+Resolved Grill Log: An integer literal or local integer read cannot modify
+the array owner. Read a local array's frame slot directly for that index.
+An effectful index keeps the ordinary receiver snapshot. The lookup still
+owns any returned element and uses the same bounds and diagnostic path.
+
+Resolved Grill Log: a call argument lowered from a local move is a transferred
+argument; its slot is the moved temporary. [[NATIVE-OWNERSHIP]]
+## Kept constants (#999)
+
+- `CoreConstant` lowers to a branch on whether the constant is built: the hit path reads the kept value; the miss path builds the initializer, keeps it, then joins.
+
+Resolved Grill Log (#999): **Q:** Where is the build placed relative to the join? **A:** Only the miss path builds, so the initializer runs at most once per run and both paths join with the same value. _Rejected:_ building unconditionally before the branch.
+
+## Internal reference release (#1028)
+
+`CoreRelease local` lowers to `FrameRelease` on that local's typed slot. The
+statement has no value result and is ordered after the replacement value has
+been constructed or staged.
+
+Resolved Grill Log: retain ordinary Core declaration and move behavior;
+release-only must remain a separate instruction so it cannot run language
+drop glue.

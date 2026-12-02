@@ -64,7 +64,7 @@ try {
   assert.ok(strategies(docs, "Std.Show").length > 0);
   const api = successful("api", path).exports;
   assert.deepEqual(api.filter(entry => entry.kind === "derive"), headers.filter(entry => entry.derive.exported));
-  assert.deepEqual(api.filter(entry => entry.kind !== "derive"), [
+  assert.deepEqual(api.filter(entry => entry.kind !== "derive").map(({module, name}) => ({module, name})), [
     {module: "Probe", name: "Named"}, {module: "Probe", name: "Typed"}, {module: "Probe", name: "ordinary"},
   ]);
   assert.ok(api.every(entry => entry.module === "Probe"));

@@ -67,6 +67,8 @@ builtinName :: Builtin -> Text
   [[Eval Value]] remains the compatibility boundary, while this module is an internal depth split.
   _Rejected:_ rewriting every evaluator import for a no-semantics refactor.
 
+Resolved Grill Log: `UrlEncodeBuiltin` (issue #1007) appends the name `urlEncodeComponent` at the end, preserving existing packed tag identities.
+
 ## Cryptographic builtin vocabulary
 
 The closed vocabulary adds `Sha3_256Builtin`, `Sha3_512Builtin`, `Blake2b256Builtin`,
@@ -157,6 +159,7 @@ Registers `BufferAllocBuiltin`, `BufferReadU64Builtin`, `BufferWriteU64Builtin`,
 `SwissTableSizeBuiltin` in the closed builtin enumeration. `CsvRecordsBuiltin` names `csvRecords`,
 the native record scan in [[Eval Csv]], `JsonDecodeBuiltin` names `jsonDecode`, the native
 decoder, and `JsonEncodeBuiltin` names `jsonEncode`, the native encoder, both in [[Eval Json]].
+`BinaryEncodeBuiltin` and `BinaryDecodeBuiltin` name `binaryEncode` and `binaryDecode`, in [[Eval Binary]].
 `XmlDecodeBuiltin` names `xmlDecode`, the native reader in [[Eval Xml]].
 
 Resolved Grill Log: Register explicit enum tags for low-level memory buffers and flat hash tables
@@ -235,3 +238,15 @@ shape/arity retains E7001/E7003 at the call span.
 Resolved Grill Log: scalar boundaries constrain text slices, not byte reads;
 return an exact UInt8 and keep naming, typing, installation and pure dispatch
 synchronized. Existing text primitives and packed identities are unchanged.
+
+## Joined scope retirement (#480)
+
+Append MutexCloseBuiltin after all existing tags with the single source name mutexClose. Resolved Grill Log: preserve packed tag identities and keep lifecycle execution in the concurrency coordinator.
+
+Resolved Grill Log: `HtmlRenderBuiltin` is named `htmlRender`.
+
+## httpHeaderPairs constructor (#1021)
+
+`HttpHeadersBuiltin` is a builtin constructor, and its name `httpHeaderPairs` is in the name table beside `UrlEncodeBuiltin`.
+
+Resolved Grill Log: the constructor and its name are added together, so the name table stays total.

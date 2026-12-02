@@ -12,6 +12,9 @@ CoreKeyedMethodName is owned by [[Core Keyed Operations]] and reexported here
 imports and constructors while keeping this module below 500 lines; word-map
 tags require exact UInt64 payloads and retain the existing frame/cell ABI.
 
+CoreBytesMethodName is owned by [[Core Byte Operations]] and reexported here
+unchanged, keeping this module below 500 lines (#846).
+
 The typed, source-located data contract for native lowering and emission.
 This partition registers the model only; it adds no native command or execution
 path. It projects the existing completion branch's declarations unchanged.
@@ -39,6 +42,40 @@ in the data and participates in equality. Type arguments retain their order.
 - CorePrint is effect-only legacy IR; source output Results cannot escape as unit.
 - Explicit callable flags are independent; do not infer policy from names/captures.
 - This is a review partition of #486, not a native coverage or readiness claim.
+
+## Foreign calls (#850)
+
+`CoreForeignCall` carries a `CoreForeign` (library, version, symbol, parameter and result crossing types) and its arguments in order. Resolved Grill Log: the call carries its whole declaration so frames and emission need no module table ([[Native Foreign Call Sites]]).
+
+## Default argument count
+
+suppliedCountName identifies the internal argument-count slot. The spelling cannot collide with an ordinary source parameter.
+
+## Resolved Grill Log for #876 — Native callback lowering
+
+A callback token is a distinct nominal native scalar. Core callback operations
+carry the checked declaration or use the token for unregister. Foreign calls
+retain both ABI positions and the trampoline's typed fallback.
+
+## Resolved Grill Log for #877 — Native loan lowering
+
+Record loan modes by Pudu input position alongside the native call shape. The source result excludes the mutable loan finals; the internal call result carries them in input order.
+
+## Resolved Grill Log for #877 — Post-call settlement
+
+CoreForeignSettle delivers a pending native report after the copy-out stores, with no new source-visible value.
+
+## Resolved Grill Log for #877 — Checked foreign bounds
+
+Carry bounds over Pudu input positions in the lowered foreign-call shape, independent of native output and context positions.
+
+## Resolved Grill Log for #877 — Returned run ABI
+
+A returned run records the compact length-slot index and opaque storage identity. Its language result stays an array or optional array.
+
+## Resolved Grill Log for #877 — Native nullable loans
+
+Record statically absent loans by caller position. Keep their ABI position and pointer type, while excluding them from copy-out.
 
 ## Referenced by
 
@@ -236,8 +273,8 @@ was written.
 
 ## Arrays (#556)
 
-Resolved Grill Log: `CoreArrayType`, `CoreArray`, `CoreArrayMethod` (arguments
-before the receiver), `CoreIndex` (its span is the index's) and
+Resolved Grill Log: `CoreArrayType`, `CoreArray`, `CoreArrayMethod` (receiver before
+arguments), `CoreIndex` (its span is the index's) and
 `CoreTakeLocal`, a last read that leaves the local empty.
 
 ## Sequence patterns and computed help (#558)
@@ -246,6 +283,10 @@ Resolved Grill Log: `CoreArrayPattern` holds front patterns, an optional rest
 (skipped or bound to a local) and back patterns. `CoreFailText` takes an
 optional fourth operand, help text computed at run time, which replaces the
 written help; a slice failure needs it to name the length.
+
+Resolved Grill Log: a projected pattern tests its inner pattern
+first, then copies successful captures into shared binding locals.
+Guards and bodies consume these locals after the projection.
 
 ## Str methods with collection results (#559)
 
@@ -346,8 +387,8 @@ separate concatenation and comparison constructors.
 ## Text methods (#516)
 
 `CoreTextMethod !CoreTextMethodName !CoreExpression ![CoreExpression]` carries
-the receiver and its arguments. Arguments are evaluated before the receiver,
-matching `evaluateCall` (#514). The name type is closed: only the methods
+the receiver and its arguments. The receiver runs first under
+[[Callee First Call Evaluation]]. The name type is closed: only the methods
 native implements exist.
 
 ## Trim and case mapping (#517)
@@ -423,3 +464,129 @@ Add TextByteSize, TextByteIndexValid, TextByteRead, TextByteSliceValid, TextByte
 ## Indexed stores (#840)
 
 CoreStoreType held is `Buckets[held]`: an Int-keyed store on the map's tree carrier, named `Buckets[...]` by coreTypeName. Resolved Grill Log: a distinct type, not Map[Int, held], because rendering, runtime kind and methods differ. The export list and header were tightened to keep the module under its line limit.
+
+## Foreign handles (#853)
+
+CoreForeign carries checked transfer and release metadata. CoreHandleType keeps nominal identity and the source-facing name. [[Core Text Operations]] owns the unchanged text-method enum.
+
+## Scalar output slots (#854)
+
+Resolved Grill Log: Keep output positions on the checked foreign call. The tuple result contains the ABI result and the written scalar types.
+
+## Owned output slots (#854)
+
+Resolved Grill Log: Carry resolved destructor metadata for each handle output slot.
+
+## Byte literals (#887)
+
+`CoreBytesLiteral` carries a byte sequence known before the program runs, of
+type `CoreBytesType`. A folded `Bytes` constant becomes one such literal
+rather than `bytesOf` over an array of per-byte integer literals.
+
+Resolved Grill Log: **Q:** Keep projecting folded bytes through an array
+literal? **A:** No. _Rationale:_ every byte became its own expression, frame
+slot and statement, so an 18,432-byte constant produced an 18,474-line
+function the C compiler could not finish. _Rejected:_ chunked array literals,
+which still grow code with the data.
+
+## Module exports (#899)
+
+`coreModuleExports` lists the keys of the root module's exported functions a
+library build lowered, in declaration order; an executable build leaves it
+empty. Resolved Grill Log: exports are module facts, not a backend guess, so
+emission never re-reads syntax.
+
+### Split callback placement Grill Log resolved
+
+Callback slots retain the checked placement through native emission.
+
+## Resolved Grill Log for callback byte runs
+
+Preserve the native index of each byte run and length in the trampoline signature.
+
+## Resolved Grill Log for retained split callbacks
+
+Carry callback capability for every call declared in a block that splits
+registration from its trampoline. A later call without token parameters may
+invoke a retained callback, so it needs the same outbound failure scope and
+must allow the handler to acquire the gate.
+
+## Resolved Grill Log for callback group slots
+
+A callback signature can carry the projection field and ordinal used to select a group handler.
+
+## Resolved Grill Log for native callback groups
+
+Register a checked record with its projected field offsets in group order.
+
+## Resolved Grill Log for Objective-C dispatch
+
+Distinguish a C symbol call from an Objective-C send without exposing the receiver or selector as extra Pudu parameters.
+
+## Resolved Grill Log for Objective-C delegates
+
+`CoreDelegateNew` constructs an owned delegate handle from a group token. `CoreDelegate` records a checked declaration: the class symbol, the group, and each member signature in core types, so emitters derive method encodings from the checked types.
+
+## Derived Data (#976)
+
+The core IR types derive `Data`, so one generic traversal can find every expression in a module. [[Pudu Backend Permissions]] uses it to list the permission kinds a program constructs. Spans are opaque to the traversal, as the span type of the source model describes.
+
+=========
+
+## Runtime kind labels (#956)
+
+Resolved Grill Log: share the static label for a represented value across
+lowering and emission. A sum or callable still gets its active runtime
+label from its payload or closure.
+
+## Runtime result alternatives (#956)
+
+Resolved Grill Log: the backend can carry a finite set of concrete runtime
+layouts for one checked expression. A reserved sum key identifies these
+alternatives through the existing ownership path. Each tag names one
+concrete carrier, and no source declaration introduces this layout.
+
+## Stored callable dispatch (#956)
+
+Resolved Grill Log: A closure-target test compares the held body identity for native dispatch. It does not use the language equality relation or inspect captures.
+
+## Runtime layouts in products (#956)
+
+Resolved Grill Log: A record carrier retains its canonical owner and declared arguments. A reserved layout suffix records physical field types when a field has runtime alternatives. Diagnostic names omit the suffix.
+
+## Runtime layouts in sum payloads (#956)
+
+Resolved Grill Log: A sum keeps its canonical owner and declared type arguments. A reserved carrier suffix records the physical payload layouts in declaration order.
+
+## Exact range reads
+
+Resolved Grill Log: distinguish exact endpoint access from presence.
+Length and sum keep their checked Int result and overflow diagnostics.
+
+Resolved Grill Log: `KeyedMultiMapAdd` is the keyed operation adding a value under a key of a MultiMap record; its receiver is the record.
+## Kept constants (#999)
+
+- `CoreConstant name initial` wraps a folded constant whose type is boxed (array, map, set, store, tuple, record, sum). `name` is `<owner module>.<constant> : <type>`; `initial` is the already folded expression, built on the first read and kept for the rest of the run.
+
+Resolved Grill Log (#999): **Q:** Why a named node instead of re-inlining the folded value at each read? **A:** A name keys one run-wide kept value, so every read of a boxed constant is the same value and is not rebuilt. _Rejected:_ projecting the initializer at each read, which rebuilt aggregates per read.
+## Owned locals (#1028)
+
+`CoreModule` gains `coreModuleDrops`: each function's locals that own a value
+needing drop, by local id in the order they were bound, with the glue
+function that drops each. A runtime stop drops those still held before the
+frames unwind.
+
+Resolved Grill Log: the module carries the drops because the frames are
+built from it; a frame cannot know what a local owns without the lowering
+that adopted it.
+
+## Internal reference release (#1028)
+
+`CoreRelease local` relinquishes an implementation reference after a
+replacement representation has retained the same value. It is not a language
+drop: it does not call the type's user-defined `drop` method or release its
+logical parts.
+
+Resolved Grill Log: use this only after the replacement is established. A
+semantic drop would run user code while the new representation still owns the
+resource; a raw release before retention could free it prematurely.

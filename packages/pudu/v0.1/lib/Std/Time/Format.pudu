@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Time.Format
 
 import Std.Option as Option

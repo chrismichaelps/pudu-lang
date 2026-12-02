@@ -32,6 +32,8 @@ statement, control-flow arm, aggregate member, and expression child is scheduled
 source therefore creates linear work and parser-bounded nesting cannot consume the host call stack.
 Compiler warnings are adapted by [[Pudu CLI Lint]] rather than recomputed here.
 
+The walk itself is [[Syntax Walk]], the single definition of "every expression a declaration holds". Lifecycle use judgement reads the same list, so a form the lint pass visits is also one the deprecated-use and unstable-use warnings see.
+
 Safe edits are sorted by outer source range, overlapping edits are not combined, and application
 runs from the end of the text toward the start so earlier offsets remain stable. A fix never changes
 files itself. The CLI owns atomic persistence and recompiles after a change.
@@ -48,6 +50,10 @@ files itself. The CLI owns atomic persistence and recompiles after a change.
   edits supplied by future rules are reduced to a compatible batch.
 - Derive members lint like ordinary members: the loop unrolls them, so a finding inside one is a
   finding in every instantiation. A compile-time loop lints its source and its body like a `for` loop.
+
+## Declared attributes
+
+Lint ignores attribute declarations. They bind no value and live in their own namespace, so no unused-binding or shadowing rule applies to them.
 
 ## Grill Log
 

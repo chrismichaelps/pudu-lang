@@ -180,3 +180,15 @@ See [[Bound Receiver Evidence Delivery]].
 The module keeps `moduleShapes` beside dev's owner and provider selections.
 A sum's record variant fields are read by `(owner, label)`, the key dev
 stores them under.
+
+## Dynamic widening products (#956)
+
+Resolved Grill Log: preserve each successful dynamic widening's span,
+canonical trait and solved payload in the checked module. The span remains
+available to select facts belonging to a later specialized body.
+
+## Ownership products (#1028)
+
+`ModuleTypes` gains `moduleMoves :: Set Span`; `moduleIntegerKinds` also marks each owning binder with `::owned`. `checkTypesDetailed` consumes the checker's `(moves, owned)` pair and publishes both with the other settled facts. Tooling and both engines read the same product.
+
+Resolved Grill Log: ownership facts travel with the existing per-span fact channel, so a cached module and a fresh one answer alike. No second product shape.

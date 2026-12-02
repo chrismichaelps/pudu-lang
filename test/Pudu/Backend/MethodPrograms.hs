@@ -33,6 +33,35 @@ methodSuccessPrograms =
       , "  print(s.name())", "  print(s.greet(\"x\"))", "  print(Square(2).greet(\"y\"))"
       , "  return 0", "}" ]
     , "point 1\nhi you from point 1\ncircle 3\nshape greets x\nshape greets y\n")
+  , ("methods with written defaults admit all checked arguments", program
+      [ "type Marker = { base: Int }"
+      , "trait Count { fn count(self: &Self, amount: Int = 2) -> Int }"
+      , "impl Count for Marker {"
+      , "  fn count(self: &Self, amount: Int = 2) -> Int { self.base + amount }"
+      , "}"
+      , "fn main() -> Int {"
+      , "  print(show(Marker{base: 5}.count(4)))"
+      , "  0"
+      , "}"
+      ]
+    , "9\n")
+  , ("declared calls with defaults pass every written argument directly and as a value", program
+      [ "type Marker = { base: Int }"
+      , "fn next(value: Int) -> Int { print(\"default\")\n value + 1 }"
+      , "trait Count { fn count(self: &Self, first: Int, second: Int = next(first)) -> Int }"
+      , "impl Count for Marker {"
+      , "  fn count(self: &Self, first: Int, second: Int = next(first)) -> Int { self.base + first + second }"
+      , "}"
+      , "fn main() -> Int {"
+      , "  let item = Marker{base: 5}"
+      , "  print(show(item.count(2, 4)))"
+      , "  print(show(Marker.count(&item, 2, 5)))"
+      , "  let stored = item.count"
+      , "  print(show(stored(3, 1)))"
+      , "  0"
+      , "}"
+      ]
+    , "11\n12\n9\n")
   , ("qualified calls select by type and by trait", program $ named <>
       [ "trait Origin { fn origin() -> Self }"
       , "impl Origin for Point { fn origin() -> Point { Point{x: 0, y: 0} } }"
@@ -42,7 +71,7 @@ methodSuccessPrograms =
       , "  print(Point.origin().name())", "  print(show(Point.origin()))"
       , "  return 0", "}" ]
     , "point 5\npoint 5\nshape greets q\npoint 0\nPoint{x: 0, y: 0}\n")
-  , ("arguments run before the receiver and may change it", program $ named <>
+  , ("the receiver is retained before an argument rebinds it", program $ named <>
       [ "fn tag(label: Str) -> Str {", "  print(label)", "  label", "}"
       , "fn make(x: Int) -> Point {", "  print(\"receiver\")", "  Point{x: x, y: 0}", "}"
       , "fn main() -> Int {"
@@ -50,12 +79,12 @@ methodSuccessPrograms =
       , "  var p = Point{x: 1, y: 1}"
       , "  print(p.greet({ p = Point{x: 9, y: 9}", "    \"z\" }))"
       , "  return 0", "}" ]
-    , "arg\nreceiver\nhi arg from point 4\nhi z from point 9\n")
-  , ("an argument that returns stops the call before the receiver", program $ named <>
-      [ "fn make() -> Point {", "  print(\"never\")", "  Point{x: 0, y: 0}", "}"
+    , "receiver\narg\nhi arg from point 4\nhi z from point 1\n")
+  , ("an argument that returns runs after the receiver", program $ named <>
+      [ "fn make() -> Point {", "  print(\"held\")", "  Point{x: 0, y: 0}", "}"
       , "fn early() -> Str {", "  make().greet({ return \"early\" })", "}"
       , "fn main() -> Int {", "  print(early())", "  return 0", "}" ]
-    , "early\n")
+    , "held\nearly\n")
   , ("builtin types take implementations and every value answers toText", program
       [ "trait Describe { fn describe(self: &Self) -> Str }"
       , "impl Describe for Int { fn describe(self: &Self) -> Str { \"int \" + display(*self) } }"

@@ -90,6 +90,8 @@ against it, then evaluate each constant in declaration order.
   the exported symbol from the Pudu name.
 - **Q:** Store impl parameters separately? **A:** No; the function's parameter list is what selection binds against.
 
+Resolved Grill Log: `UrlEncodeBuiltin` (issue #1007) is installed under `urlEncodeComponent` with the other pure builtins, and kernel names still derive from the owning identity list.
+
 ## Binary64 kernels
 
 Installation binds every kernel in `floatKernels` under its `floatKernelName`, beside the
@@ -98,9 +100,36 @@ decimal primitives. Grill Log — **Q:** list kernel names here? **A:** No; they
 
 Lane kernels bind the same way from `laneKernels` under `laneKernelName`.
 
-## Signatures (#833)
+## Resolved Grill Log for #876 — Interpreter callback values
 
-Binds `ed25519PublicOf`, `ed25519SignWith` and `ed25519Verify` to their pure builtins.
+Install the callback registration value and unregistration member under
+the declaring name. A foreign function binding records checked native
+callback and context positions and the complete trampoline signature.
+Record arguments use the declaring module's canonical runtime owner.
+
+## Resolved Grill Log for #877 — Foreign loan settlement
+
+Resolve a parameter's loan mode from its reference type and qualify the pointee crossing with the same record owner as by-value arguments.
+
+## Resolved Grill Log for #877 — Checked foreign bounds
+
+Install length relations from the same signature resolver used by declaration checking. Keep the relations in signature order.
+
+## Resolved Grill Log for #877 — Interpreter array crossings
+
+Install checked array-loan element crossings under the same qualified record owner used by other crossings.
+
+## Resolved Grill Log for #877 — Optional handles
+
+Install nullable handle inputs and results with the existing handle carrier and a separate optionality flag.
+
+## Resolved Grill Log for #877 — Returned run settlement
+
+Use the returned run contract to install the ABI result as an opaque temporary transfer. Qualify the array element layout as for an input run.
+
+## Resolved Grill Log for #877 — Nullable loans
+
+Preserve nullable reference positions separately from optional opaque handle inputs. Install only reference positions with an admissible pointee.
 
 ## Referenced by
 
@@ -184,7 +213,7 @@ Binds the 12 primitive names in the initial evaluation environment:
 `bufferAlloc`, `bufferReadU64`, `bufferWriteU64`, `bufferScanU64`, `bufferCopy`, `bufferSize`,
 `swissTableEmpty`, `swissTableLookup`, `swissTableInsert`, `swissTableDelete`, `swissTableEntries`,
 and `swissTableSize`. Each name maps to its corresponding `Builtin` constructor. `csvRecords` binds
-`CsvRecordsBuiltin`, `jsonDecode` binds `JsonDecodeBuiltin`, `jsonEncode` binds `JsonEncodeBuiltin`, and
+`CsvRecordsBuiltin`, `jsonDecode` binds `JsonDecodeBuiltin`, `jsonEncode` binds `JsonEncodeBuiltin`, `binaryEncode` and `binaryDecode` bind their [[Eval Binary]] builtins, and
 `xmlDecode` binds `XmlDecodeBuiltin` the same way.
 
 Resolved Grill Log: Install all 12 primitives as first-class builtin values available at top-level scope without dynamic handle allocation.
@@ -299,3 +328,27 @@ shape/arity retains E7001/E7003 at the call span.
 Resolved Grill Log: scalar boundaries constrain text slices, not byte reads;
 return an exact UInt8 and keep naming, typing, installation and pure dispatch
 synchronized. Existing text primitives and packed identities are unchanged.
+
+## Resolved Grill Log for callback group slots
+
+Install native callback slots from the shared checked signature and group placement.
+
+## Resolved Grill Log for interpreter callback groups
+
+Install qualified callback member signatures once at binding installation.
+
+## Resolved Grill Log for interpreted Objective-C dispatch
+
+Retain the derived selector and native class alias alongside the checked foreign binding.
+
+## Resolved Grill Log for Objective-C delegates
+
+`installDelegate` installs a delegate's members through `qualifyCallbackSignature` and `qualifiedGroupMembers`, the helpers group callbacks already use, so callback members get one qualification path.
+
+Resolved Grill Log: `htmlRender` is bound to [[Eval Html Render]].
+
+## httpHeaderPairs binding (#1021)
+
+Installs `httpHeaderPairs` as `HttpHeadersBuiltin`, beside `urlEncodeComponent`, so the builtin is also a value that can be passed as a callable.
+
+Resolved Grill Log: the binding is made with the other builtins, so a callable reference and a direct call reach the same function.

@@ -1,49 +1,44 @@
-{-# LANGUAGE CPP #-}
-
-{-| @Pudu.Backend.Toolchain — the one place the compiler starts another
-    process.
+{-| @Pudu.Backend.Toolchain — the host executable path of the native
+    toolchain.
 
     It finds a C11 compiler, invokes it on generated source with a fixed flag
-    policy, drains its output under a fixed bound, waits a bounded time, and
-    publishes the resulting executable with a same-filesystem rename. Every
-    failure mode is a value the caller translates into an `E600x` diagnostic;
-    nothing here throws for an expected condition.
+    policy through the shared bounded runner, and publishes the resulting
+    executable with a same-filesystem rename. Every failure mode is a value the
+    caller translates into an `E600x` diagnostic; nothing here throws for an
+    expected condition.
 -}
 module Pudu.Backend.Toolchain
   ( ToolchainFailure (..)
   , ToolchainRequest (..)
   , compileNative
+  , compilerFlags
   ) where
 
-import Control.Concurrent (ThreadId, forkIOWithUnmask, killThread, newEmptyMVar, putMVar)
-import Control.Concurrent.MVar (MVar, modifyMVar_, newMVar, readMVar)
-import Control.Exception (IOException, SomeException, displayException, finally, mask, onException, try)
+import Control.Concurrent (forkFinally)
+import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
+import Control.Exception (finally, mask)
 import Control.Monad (void)
-import Data.ByteString (ByteString)
 import qualified Data.ByteString as ByteString
+import Data.List (isPrefixOf)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
-import Data.Text.Encoding.Error (lenientDecode)
-import System.Directory (findExecutable, removeFile, renameFile)
+import Pudu.Backend.Runtime.Host.Compress (compressLibraryMarker)
+import Pudu.Backend.Runtime.Host.Foreign (foreignLoaderMarker)
+import Pudu.Backend.Runtime.Host.Tls (tlsLibraryMarker)
+import Pudu.Backend.Toolchain.Cache (nativeKey, restoreNative, storeNative)
+import Pudu.Backend.Toolchain.HostSources (withHostSourceArguments)
+import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), cleanup, problemText, runTool, timeoutSeconds, tryIO)
+import Pudu.Backend.Toolchain.Split (SplitUnits (..), splitUnits)
+import GHC.Conc (getNumProcessors)
+import System.Directory (createDirectory, findExecutable, removeDirectoryRecursive, renameFile)
 import System.Environment (lookupEnv)
 import System.Exit (ExitCode (..))
-import System.FilePath (takeDirectory, takeFileName)
-import System.IO (Handle, hClose, openTempFile)
-import System.Process
-  ( CreateProcess (..)
-  , StdStream (..)
-  , createProcess
-  , proc
-  , getPid
-  , terminateProcess
-  , waitForProcess
-  )
-#if defined(PUDU_POSIX_SIGNALS)
-import System.Posix.Signals (sigKILL, signalProcessGroup)
-#endif
-import System.Timeout (timeout)
+import System.FilePath (takeDirectory, takeFileName, (</>))
 import Text.Read (readMaybe)
+import System.IO (hClose, openTempFile)
+import System.Info (os)
+import System.Process (readProcessWithExitCode)
 
 {-| @Backend.Toolchain.Request — the generated translation unit and where the
     executable must end up. -}
@@ -51,16 +46,6 @@ data ToolchainRequest = ToolchainRequest
   { toolchainSource :: !Text
   , toolchainOutput :: !FilePath
   }
-  deriving stock (Eq, Show)
-
-{-| @Backend.Toolchain.Failure — every way invoking the toolchain can fail,
-    kept as data so the caller owns the message vocabulary. -}
-data ToolchainFailure
-  = ToolchainNotFound !Text
-  | ToolchainInvocation !Text
-  | ToolchainTimedOut !Int
-  | ToolchainRejected !Text
-  | ToolchainPublishFailed !Text
   deriving stock (Eq, Show)
 
 {-| Compile the generated C and publish the executable atomically. On success
@@ -72,12 +57,18 @@ compileNative request = do
   compiler <- discoverCompiler
   case compiler of
     Left failure -> pure (Left failure)
-    Right executable -> withTemporary executable
+    Right executable -> do
+      libraries <- sourceLibraries (toolchainSource request)
+      key <- nativeKey executable (compilerFlags <> linkerFlags <> libraries) (toolchainSource request)
+      restored <- maybe (pure Nothing) (`restoreNative` output) key
+      case restored of
+        Just warnings -> pure (Right warnings)
+        Nothing -> withTemporary executable libraries key
 
  where
   output = toolchainOutput request
 
-  withTemporary executable = mask $ \restore -> do
+  withTemporary executable libraries key = mask $ \restore -> do
     created <- tryIO (openTempFile (takeDirectory output) (takeFileName output <> ".pudu-tmp.c"))
     case created of
       Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
@@ -85,10 +76,11 @@ compileNative request = do
         let executablePath = sourcePath <> ".out"
         outcome <-
           restore (do
-             compiled <- runCompile executable sourcePath sourceHandle executablePath
+             compiled <- runCompile executable libraries sourcePath sourceHandle executablePath
              case compiled of
                Left failure -> pure (Left failure)
                Right captured -> do
+                 mapM_ (\found -> storeNative found executablePath captured) key
                  published <- tryIO (renameFile executablePath output)
                  pure $ case published of
                    Left problem -> Left (ToolchainPublishFailed (problemText problem))
@@ -97,7 +89,7 @@ compileNative request = do
             `finally` (void (tryIO (hClose sourceHandle)) >> cleanup [sourcePath, executablePath])
         pure outcome
 
-  runCompile executable sourcePath sourceHandle executablePath = do
+  runCompile executable libraries sourcePath sourceHandle executablePath = do
     written <- tryIO (do
       ByteString.hPut sourceHandle (Encoding.encodeUtf8 (toolchainSource request))
       hClose sourceHandle)
@@ -105,64 +97,84 @@ compileNative request = do
       Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
       Right () -> do
         seconds <- timeoutSeconds
-        invoked <- tryIO (runCompiler executable sourcePath executablePath seconds)
+        plan <- unitPlan executable (toolchainSource request)
+        invoked <- tryIO $ withHostSourceArguments (toolchainSource request) $ \hostArguments -> case plan of
+          Just (count, optimizing) | null hostArguments ->
+            compileUnits executable libraries seconds count optimizing sourcePath executablePath
+          _ -> runTool executable (compilerFlags <> ["-o", executablePath, sourcePath] <> linkerFlags <> libraries <> hostArguments) seconds
         pure $ case invoked of
           Left problem -> Left (ToolchainInvocation (problemText problem))
           Right result -> result
 
--- Acquisition is masked until every process and pipe has a cleanup owner.
-runCompiler :: FilePath -> FilePath -> FilePath -> Int -> IO (Either ToolchainFailure Text)
-runCompiler executable sourcePath executablePath seconds = mask $ \restore -> do
-  capture <- newMVar emptyCapture
-  (_, maybeOut, maybeErr, processHandle) <-
-    createProcess (proc executable (compilerFlags <> ["-o", executablePath, sourcePath]))
-      { std_in = NoStream
-      , std_out = CreatePipe
-      , std_err = CreatePipe
-      , create_group = True
-      }
-  -- Keep the identity before waitForProcess reaps the group leader.
-  processId <- getPid processHandle
-  let stopProcess = do
-#if defined(PUDU_POSIX_SIGNALS)
-        case processId of
-          Just pid -> void (tryIO (signalProcessGroup sigKILL pid))
-          Nothing -> void (tryIO (terminateProcess processHandle))
-#else
-        let _ = processId
-        void (tryIO (terminateProcess processHandle))
-#endif
-        boundedCleanup (void (tryIO (waitForProcess processHandle)))
-      closePipes = mapM_ (boundedCleanup . void . tryIO . hClose) (presentHandles maybeOut maybeErr)
-  (case (maybeOut, maybeErr) of
-    (Just outHandle, Just errHandle) -> do
-      outDrain <- forkDrain capture DrainStdout outHandle
-      errDrain <- forkDrain capture DrainStderr errHandle
-        `onException` stopDrain outDrain
-      let stop = stopProcess >> stopDrain outDrain >> stopDrain errDrain
-          waitComplete = do
-            exitCode <- waitForProcess processHandle
-            outResult <- waitDrain outDrain
-            errResult <- waitDrain errDrain
-            pure (exitCode, outResult, errResult)
-      waited <- restore (timeout (seconds * 1000000) waitComplete) `onException` stop
-      case waited of
-        Nothing -> stop >> pure (Left (ToolchainTimedOut seconds))
-        Just (_, Left problem, _) -> stopProcess >> pure (Left (ToolchainInvocation (Text.pack (displayException problem))))
-        Just (_, _, Left problem) -> stopProcess >> pure (Left (ToolchainInvocation (Text.pack (displayException problem))))
-        Just (ExitSuccess, Right (), Right ()) -> Right <$> renderedCapture capture
-        Just (ExitFailure _, Right (), Right ()) -> Left . ToolchainRejected <$> renderedCapture capture
-    _ -> stopProcess >> pure (Left (ToolchainInvocation "the compiler's pipes could not be created")))
-      `onException` stopProcess
-      `finally` closePipes
+  -- The units compile at the same time beside the source, then link; the
+  -- compilers' output is returned in unit order.
+  compileUnits executable libraries seconds count optimizing sourcePath executablePath = do
+    let directory = sourcePath <> ".units"
+        units = splitUnits count (toolchainSource request)
+        sources = ("unit_data.c", splitData units) : zip ["unit_" <> show index <> ".c" | index <- [0 :: Int ..]] (splitFunctions units)
+        objects = [directory </> name <> ".o" | (name, _) <- sources]
+        -- A library's header search flags reach every unit; its link flags
+        -- reach only the link.
+        searched = [flag | flag <- libraries, any (`isPrefixOf` flag) ["-I", "-D", "-isystem"]]
+    (do
+       createDirectory directory
+       ByteString.writeFile (directory </> "unit.h") (Encoding.encodeUtf8 (splitHeader units))
+       mapM_ (\(name, text) -> ByteString.writeFile (directory </> name) (Encoding.encodeUtf8 text)) sources
+       compiled <- concurrently
+         [ either (Left . ToolchainInvocation . problemText) id <$> tryIO
+             (runTool executable (compilerFlags <> optimizing <> searched <> ["-c", directory </> name, "-o", object]) seconds)
+         | ((name, _), object) <- zip sources objects ]
+       case sequence compiled of
+         Left failure -> pure (Left failure)
+         Right outputs -> do
+           linked <- runTool executable (["-O2"] <> optimizing <> ["-o", executablePath] <> objects <> linkerFlags <> libraries) seconds
+           pure (fmap (Text.concat outputs <>) linked))
+      `finally` void (tryIO (removeDirectoryRecursive directory))
 
-presentHandles :: Maybe Handle -> Maybe Handle -> [Handle]
-presentHandles out err = [handle | Just handle <- [out, err]]
+{-| How many units a source compiles as, and the flags that let the link
+    optimize across them; nothing for one unit. `PUDU_C_UNITS` sets the count
+    for any source; otherwise a source past `splitThreshold` bytes splits one
+    unit per processor when the compiler is one whose link optimizes across
+    units, and a smaller source stays whole, where a split costs more than it
+    saves. -}
+unitPlan :: FilePath -> Text -> IO (Maybe (Int, [String]))
+unitPlan executable source = do
+  configured <- lookupEnv "PUDU_C_UNITS"
+  -- A program that looks its own symbols up as it runs keeps one unit: the
+  -- link would drop a function only such a lookup reaches.
+  case configured >>= readMaybe of
+    _ | foreignLoaderMarker `Text.isInfixOf` source -> pure Nothing
+    Just count | count > 1 -> (\across -> Just (count, ["-flto=thin" | across])) <$> linkOptimizes executable
+    Just _ -> pure Nothing
+    Nothing
+      | os == "mingw32" || Text.length source < splitThreshold -> pure Nothing
+      | otherwise -> do
+          across <- linkOptimizes executable
+          processors <- getNumProcessors
+          pure (if across && processors > 1 then Just (min 8 processors, ["-flto=thin"]) else Nothing)
 
--- Cleanup must remain bounded even when a descendant retains a pipe or the
--- host cannot promptly reap a killed process.
-boundedCleanup :: IO () -> IO ()
-boundedCleanup action = void (timeout 1000000 action)
+{-| The source size, in characters, past which a compile splits. -}
+splitThreshold :: Int
+splitThreshold = 4000000
+
+{-| Whether the compiler reports itself as clang, whose link optimizes across
+    units with `-flto=thin`. -}
+linkOptimizes :: FilePath -> IO Bool
+linkOptimizes executable = do
+  described <- tryIO (runTool executable ["--version"] 5)
+  pure $ case described of
+    Right (Right banner) -> "clang" `Text.isInfixOf` Text.toLower banner
+    _ -> False
+
+{-| Every compile at once, each answer in its place; a compile that stops
+    with an exception answers it as a failed invocation. -}
+concurrently :: [IO (Either ToolchainFailure Text)] -> IO [Either ToolchainFailure Text]
+concurrently actions = do
+  slots <- mapM (\action -> do
+    slot <- newEmptyMVar
+    _ <- forkFinally action (putMVar slot . either (Left . ToolchainInvocation . Text.pack . show) id)
+    pure slot) actions
+  mapM takeMVar slots
 
 {-| `PUDU_CC` used as given when set, otherwise `cc` found on `PATH`. -}
 discoverCompiler :: IO (Either ToolchainFailure FilePath)
@@ -176,91 +188,33 @@ discoverCompiler = do
         Just path -> Right path
         Nothing -> Left (ToolchainNotFound "cc")
 
+{-| The fixed flag policy every native compile uses, mobile targets included. -}
 compilerFlags :: [String]
 compilerFlags = ["-std=c11", "-O2", "-Wall", "-Wextra"]
 
-{-| @Backend.Toolchain.Capture — the bounded head of what the compiler wrote,
-    with both streams counted against one combined budget. -}
-data Capture = Capture
-  { captureStdout :: ![ByteString]
-  , captureStderr :: ![ByteString]
-  , captureBytes :: !Int
-  , captureTruncated :: !Bool
-  }
+{-| After the source, where a linker that reads left to right needs them: the
+    math library and the thread library the host parts call. -}
+linkerFlags :: [String]
+linkerFlags
+  | os == "mingw32" = []
+  | otherwise = ["-lm", "-pthread"]
 
-emptyCapture :: Capture
-emptyCapture = Capture{captureStdout = [], captureStderr = [], captureBytes = 0, captureTruncated = False}
+{-| The system libraries a program's own C asks for, each named by the line
+    that includes its header. A program that never includes one links none.
+    The TLS library's flags are the ones the machine's own package
+    description gives, since its headers sit outside the default search path
+    on some systems; a machine without that description gets the plain names. -}
+sourceLibraries :: Text -> IO [String]
+sourceLibraries source = do
+  secured <- if tlsLibraryMarker `Text.isInfixOf` source then tlsLibraryFlags else pure []
+  pure (["-lz" | compressLibraryMarker `Text.isInfixOf` source] <> secured
+    -- A foreign block naming the C library reaches the program's own
+    -- symbols; Linux exports them only when asked.
+    <> concat [["-ldl", "-rdynamic"] | os == "linux", foreignLoaderMarker `Text.isInfixOf` source])
 
-captureLimit :: Int
-captureLimit = 64 * 1024
-
-data DrainStream = DrainStdout | DrainStderr
-
-data Drain = Drain !ThreadId !(MVar (Either SomeException ()))
-
-forkDrain :: MVar Capture -> DrainStream -> Handle -> IO Drain
-forkDrain capture stream handle = do
-  done <- newEmptyMVar
-  thread <- forkIOWithUnmask $ \unmask -> do
-    result <- try (unmask (drainLoop capture stream handle))
-    putMVar done result
-  pure (Drain thread done)
-
-stopDrain :: Drain -> IO ()
-stopDrain (Drain thread done) = boundedCleanup (killThread thread >> void (readMVar done))
-
-drainLoop :: MVar Capture -> DrainStream -> Handle -> IO ()
-drainLoop capture stream handle = do
-  chunk <- ByteString.hGetSome handle 8192
-  if ByteString.null chunk
-    then hClose handle
-    else do
-      modifyMVar_ capture (pure . accumulate stream chunk)
-      drainLoop capture stream handle
-
-accumulate :: DrainStream -> ByteString -> Capture -> Capture
-accumulate stream chunk captured
-  | captureBytes captured >= captureLimit = captured{captureTruncated = True}
-  | otherwise =
-      let room = captureLimit - captureBytes captured
-          kept = ByteString.take room chunk
-          truncated = ByteString.length chunk > room
-          stored = case stream of
-            DrainStdout -> captured{captureStdout = kept : captureStdout captured}
-            DrainStderr -> captured{captureStderr = kept : captureStderr captured}
-       in stored
-            { captureBytes = captureBytes captured + ByteString.length kept
-            , captureTruncated = captureTruncated captured || truncated
-            }
-
-waitDrain :: Drain -> IO (Either SomeException ())
-waitDrain (Drain _ done) = readMVar done
-
-renderedCapture :: MVar Capture -> IO Text
-renderedCapture capture = do
-  captured <- readMVar capture
-  pure (Text.stripEnd (decode (captureStdout captured) <> decode (captureStderr captured) <> note captured))
- where
-  decode = Encoding.decodeUtf8With lenientDecode . ByteString.concat . reverse
-  note captured
-    | captureTruncated captured = "\n[compiler output truncated]"
-    | otherwise = Text.empty
-
-timeoutSeconds :: IO Int
-timeoutSeconds = do
-  configured <- lookupEnv "PUDU_CC_TIMEOUT"
-  pure $ case configured >>= readMaybe of
-    Just seconds | seconds > 0 -> min seconds (maxBound `div` 1000000)
-    _ -> defaultTimeoutSeconds
-
-defaultTimeoutSeconds :: Int
-defaultTimeoutSeconds = 120
-
-cleanup :: [FilePath] -> IO ()
-cleanup paths = mapM_ (\path -> void (tryIO (removeFile path))) paths
-
-tryIO :: IO a -> IO (Either IOException a)
-tryIO = try
-
-problemText :: IOException -> Text
-problemText = Text.pack . show
+tlsLibraryFlags :: IO [String]
+tlsLibraryFlags = do
+  described <- tryIO (readProcessWithExitCode "pkg-config" ["--cflags", "--libs", "openssl"] "")
+  pure $ case described of
+    Right (ExitSuccess, flags, _) | not (null (words flags)) -> words flags
+    _ -> ["-lssl", "-lcrypto"]

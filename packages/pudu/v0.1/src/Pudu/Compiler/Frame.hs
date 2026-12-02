@@ -2,14 +2,16 @@
 module Pudu.Compiler.Frame (lowerFrames) where
 
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
+import Data.List (sortOn)
 import Pudu.Compiler.Frame.Body (lowerBlock)
 import Pudu.Compiler.Frame.State
   ( Build, BuildState (..), Flow (..), bindLocal, finish, initialState, runBuild )
 import Pudu.Core
   ( CoreFunction (..), CoreModule (..), CoreParameter (..), CoreType (..) )
 import Pudu.Core.Frame
-  ( FrameBlock (..), FrameFault (..), FrameFunction (..), FrameLabel (..), FrameModule (..)
-  , FrameSlot, FrameTerminator (..) )
+  ( FrameBlock (..), FrameFault (..), FrameFunction (..), FrameInstruction (..), FrameLabel (..), FrameModule (..)
+  , FrameSlot (..), FrameTerminator (..), takenSlotName )
 
 lowerFrames :: CoreModule -> Either FrameFault FrameModule
 lowerFrames source = do
@@ -21,7 +23,7 @@ lowerFrames source = do
       then Left (FrameFault Nothing "missing Core entry function")
       else do
         lowered <- traverse (lowerFunction table) functions
-        pure (FrameModule (coreModuleName source) (coreModuleEntry source) lowered (coreModuleLayouts source) (coreModuleClosures source))
+        pure (FrameModule (coreModuleName source) (coreModuleEntry source) lowered (coreModuleLayouts source) (coreModuleClosures source) (coreModuleExports source))
   where
     lowerFunction table function = do
       (parameters, state) <- runBuild (body function) (initialState table (coreModuleLayouts source))
@@ -32,6 +34,7 @@ lowerFrames source = do
               targets terminator = case terminator of
                 FrameJump _ target -> [target]
                 FrameBranch _ _ yes no -> [yes, no]
+                FrameSwitchVariant _ _ cases fallback -> fallback : map snd cases
                 FrameCall _ _ _ _ resume -> [resume]
                 FrameCallValue _ _ _ _ resume -> [resume]
                 FrameReturn _ _ -> []
@@ -47,8 +50,39 @@ lowerFrames source = do
               , frameFunctionSlots = Map.elems (buildSlots state)
               , frameFunctionEntry = FrameLabel 0
               , frameFunctionBlocks = Map.elems blocks
+              , frameFunctionDrops = dropTable function state (Map.elems blocks)
               }
             else Left (FrameFault Nothing "a frame transfer without a closed destination")
+
+    dropTable function state blocks = movedDrops <> localDrops
+      where
+        localDrops = reverse
+          [ (slot, glue)
+          | (local, glue) <- Map.findWithDefault [] (coreFunctionName function) (coreModuleDrops source)
+          , Just slot <- [Map.lookup local (buildLocals state)] ]
+        sourceLocals = Map.fromList
+          [ (frameSlotId slot, local)
+          | (local, slot) <- Map.toList (buildLocals state) ]
+        glueByLocal = Map.fromList (Map.findWithDefault [] (coreFunctionName function) (coreModuleDrops source))
+        transferred = Set.fromList
+          [ frameSlotId slot
+          | block <- blocks
+          , slot <- case frameBlockTerminator block of
+              FrameCall _ _ arguments _ _ -> arguments
+              FrameCallValue _ _ arguments _ _ -> arguments
+              _ -> []
+          , frameSlotName slot == takenSlotName ]
+        takeMoves =
+          [ (target, sourceSlot)
+          | block <- blocks
+          , FrameMove target sourceSlot <- frameBlockInstructions block
+          , frameSlotName target == takenSlotName
+          , Set.member (frameSlotId target) transferred ]
+        movedDrops = reverse (sortOn (frameSlotId . fst)
+          [ (target, glue)
+          | (target, sourceSlot) <- takeMoves
+          , Just local <- [Map.lookup (frameSlotId sourceSlot) sourceLocals]
+          , Just glue <- [Map.lookup local glueByLocal] ])
 
 body :: CoreFunction -> Build [FrameSlot]
 body function = do

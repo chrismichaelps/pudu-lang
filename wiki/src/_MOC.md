@@ -5,18 +5,24 @@ tags: [moc, module]
 
 # Module Map
 
+- [[Foreign Slot Tests]] · [[Foreign Program Tests]] · [[Uses Foreign Nested]]
+
 - [[Native Unsigned Programs]] — unsigned full-range mathematical and diagnostic conformance (#500).
 
 - [[Native Signed Programs]] — fixed signed-width mathematical and diagnostic conformance (#497).
 
 - [[Host Failure Vocabulary]] · [[CLI Memory Failure]] · [[CLI Memory Tests]] — shared catchable host-exhaustion presentation without swallowing cancellation (#499).
 - [[Backend Frame Program]] · [[Backend Frame Runtime]] · [[Native Frame Runtime Tests]] — production frame ownership, dispatcher and controlled failure checks (#499).
+- [[Backend Typed Integer Calls]] — typed C entries for suitable direct callees.
+- [[Backend Frame Direct]] — direct-call set for frames on the C stack (#904).
 
 - [[Backend Frame Values]] · [[Backend Frame Bodies]] · [[Native Frame Body Tests]] — constant-arity generated C step bodies and strict corpus compilation (#499).
 
 - [[Core Frame IR]] · [[Compiler Frame Lowering]] · [[Compiler Frame State]] · [[Compiler Frame Body]] · [[Native Frame Lowering Tests]] — pure native continuation lowering (#499).
 
 - [[Repository README]] · [[Native Progress Generator]] · [[Native Progress Tests]] · [[Native Progress Workflow]] — auditable C11 completion publishing.
+- [[Native Refusal Scanner]] · [[Native Refusal Tests]] · [[Native Refusal Audit]] — every native refusal branch classified against the coverage ledger.
+- [[UIKit Coverage Inventory]] · [[UIKit Coverage Tests]] — measured platform class and trait coverage of the iOS host.
 - [[src/Ark/_MOC|Ark Modules]] — engine library and focused conformance gates.
 
 - [[Ark Layer Gate]] · [[Ark Layer Model]] · [[Ark Layer Tests]] — explicit engine import contracts.
@@ -25,6 +31,7 @@ tags: [moc, module]
 - [[Website Linux Workflow]] · [[Hackage Transport Test]] — configured HTTPS index transport.
 - [[Qualified Variant Gate]] — typed constructor paths and runtime regression coverage.
 - [[Refresh Pudu Installation]] · [[Refresh Installation Test]] — optimized installation and exact executable verification.
+- [[test/api-check]] · [[test/api-since]] · [[scripts/lifecycle-backfill]] — API compatibility classification gate, the undated-export gate, and the release-tag `since` backfill (#1084).
 
 
 
@@ -89,6 +96,7 @@ tags: [moc, module]
   - [[Derive Library Spec]] — every shipped derive, field callbacks, static selection and the expansion snapshot in both evaluators.
   - [[Derive Field Callbacks]] · [[Derive Residual Context]] — build/collect unrolling and shared residual state.
   - [[Derive Expansion Output]] · [[Syntax Printer]] · [[Statement Inlining]] — `pudu expand` text.
+  - Attribute fixtures: [[src/test-fixtures/attributes/UnknownAttribute]] · [[src/test-fixtures/attributes/WrongAttributeArgument]] · [[src/test-fixtures/attributes/conflict/Main]] · [[src/test-fixtures/attributes/conflict/Tags]] · [[src/test-fixtures/attributes/UndeclaredRead]] · [[src/test-fixtures/attributes/UnsupportedKind]] · [[src/test-fixtures/attributes/DeclaredAttribute]].
   - Fixtures: [[src/test-fixtures/derive/StdOrder]] · [[src/test-fixtures/derive/StdShow]] · [[src/test-fixtures/derive/StdJson]] · [[src/test-fixtures/derive/StdRow]] · [[src/test-fixtures/derive/Builders]] · [[src/test-fixtures/derive/StaticSelection]] · [[src/test-fixtures/derive/StaticMember]] · [[src/test-fixtures/derive/BuildEscape]] · [[src/test-fixtures/derive/UnmetStdField]] · [[src/test-fixtures/derive/Expand]].
   - [[Derive Capture Inference]] — resolved private contract dependency closure.
   without leftover declaration parameters or source-string generation.
@@ -140,6 +148,7 @@ tags: [moc, module]
 - [[Runtime Raster]] · [[Raster Fixture]] — native triangle rasterization for the software render device.
 - [[Lanes Gate]] · [[Lanes Fixture]] · [[Lanes Benchmark]] — lane conformance and measurement.
 - [[Lane Collection Gate]] · [[Lane Collection Fixture]] · [[Lane Parallel Benchmark]] — lane buffers share collections so threads overlap.
+- [[Native Call Benchmark]] · [[Native Call Floor]] — 20,000,000 scalar calls measured against the same loop in hand-written C.
 - [[Float Kernel Identity]] — names and shapes of the binary64 kernels, read by checker and runtime.
 - [[Eval Word Map]] — checked UInt64 map payload reductions for STD.
 - [[Runtime Buffer Kernels]] — unboxed contiguous byte buffer operations.
@@ -148,6 +157,9 @@ tags: [moc, module]
 - [[Eval SwissTable]] — evaluator adapters for flat map builtins.
 - [[Eval Csv]] — native separated-record scan behind `Std.Csv`.
 - [[Eval Json]] — native JSON decoder and encoder behind `Std.Json`.
+- [[Eval Html Render]] — native page rendering behind `Std.Html.render` and `document`.
+- [[Eval Url Encode]] — percent-encoding behind `Std.Url.encodeComponent` through the `urlEncodeComponent` builtin.
+- [[Eval Http Headers]] — the evaluator side of `httpHeaderPairs`, with the same empty-array refusal as [[Native HTTP Header Kernel]].
 - [[Eval Xml]] — native XML reader behind `Std.Xml`.
 - [[Runtime Column Kernels]] — vectorized columnar database storage layouts.
 - [[Eval Column]] — evaluator adapters for vectorized columnar operations.
@@ -208,6 +220,8 @@ tags: [moc, module]
 
 - [[HTTP Benchmark Service]] — real three-route service with an explicit connection budget.
 
+- [[iOS Simulator CI]] — arm64 simulator FFI conformance.
+- [[iOS App Builds]] — prebuilt, content-cached app builds for the simulator suite.
 - [[Desktop Presentation Test]] · [[Desktop Presentation Gate]] · [[Desktop Presentation CI]] — native row/channel conformance.
 - [[Desktop Window Test]] · [[Desktop Configure Gate]] · [[Desktop Configure Fixture]] — window records, density, limits and full screen.
 - [[Desktop Webview Gate]] · [[Desktop Window Loop Fixture]] · [[Desktop Application Isolation Fixture]] · [[Desktop Modules Fixture]] · [[Desktop Updates Fixture]] · [[Desktop Packages Fixture]] — desktop modules, updates over HTTP, and packages checked by their own tools.
@@ -257,6 +271,10 @@ tags: [moc, module]
 - [[Compiler Lower Signature]]
 - [[Backend Function Programs]]
 - [[Backend Toolchain Tests]]
+- [[Backend Export Tests]] — exported functions called from a C host (#899).
+- [[Native App Tests]] — application identifiers and property lists for `pudu build --app`.
+- [[Native Direct Call Tests]] — direct-call selection, output, failure location and export entry (#904).
+- [[Backend Export Crossing]] — export shapes for text, records and `Result` (#906).
 - [[Diagnostic Evaluation]]
 
 - [[Compiler Lower Control]] — resolved scalar loop targets, transfers and divergence (#489).
@@ -310,6 +328,8 @@ tags: [moc, module]
 
 - [[Compiler Lower Intrinsic]] · [[Backend Output Callable Programs]] — first-class output builtins (#569).
 - [[Eval Binary]] · [[Binary Codec Properties]] — native binary wire contract and validation.
+
+- [[Std Binary]] · [[Binary Facade Smoke]] · [[Binary Facade Gate]] — shipped binary serialization facade.
 - [[Bound Provider Gate]] — generic trait provider execution and cache parity.
 - [[Trait Provider Gate]] — explicit trait signatures, execution and located refusals.
 
@@ -349,3 +369,72 @@ tags: [moc, module]
 - [[Webview Windows Storage Probe]] — native private-mode observation and prior-profile forensic replay.
 
 - [[Backend Text View Programs]] — native UTF-8 byte-boundary and lifetime evidence.
+- [[Database Scope Retirement Fixture]] — exact outcomes and per-scope registry lifetime.
+
+## Native mobile (#909)
+
+- [[iOS Host Adapter]] — Objective-C host of a Pudu Native application on iOS.
+- [[Backend Toolchain App]] — simulator application bundle, Info.plist and ad-hoc signing (#916).
+- [[Native Counter Example]] — Phase 1 counter built only from Pudu.
+- [[Native List Example]] — keyed list with insertion and reorder, built only from Pudu (#914).
+- [[Uses Mobile View]] — stdlib fixture for the counter view stream.
+- [[Native First Light Delivery]] — phase 1 of Pudu Native (#909).
+- [[Std Mobile Events]] — host event decoding behind the mobile wait.
+- [[Std Mobile Navigation]] — native page stack and page sheet model.
+- [[pudu_ios_nodes.h]] — instruction codes, control kinds and the host's node table, shared by the capability headers.
+- [[pudu_ios_navigation.h]] — UIKit navigation host and page sheet presentation.
+- [[Native Pages Example]] — navigation stack and page sheet, built only from Pudu.
+- [[Uses Mobile Navigation]] — stdlib fixture for the navigation stream, pops and dismissals.
+- [[Uses Mobile Tabs]] — stdlib fixture for the tab bar stream, picks, pops, sheets and removals (#977).
+- [[Tabs Example]] — two tabs with a pushed page and a sheet on the simulator (#977).
+- [[Native Refresh Example]] — pull to refresh and safe-area insets, built only from Pudu.
+- [[Native Remote Example]] — two keyed network resources, one request, rate-limited retry, built only from Pudu.
+- [[Test Fetch Server]] — local server and request counts for the Remote simulator run.
+- [[Uses Mobile Resource]] — stdlib fixture for the request table, retries, failures and keeping (12 checks).
+- [[pudu_ios_fetch.h]] — URL session host: FETCH, CANCEL, WAKE, FETCHED, WOKE and MEMORY.
+- [[pudu_ios_refresh.h]] — UIKit refresh control: pulls reported and the indicator driven by the program's state.
+- [[Uses Mobile Refresh]] — stdlib fixture for the refresh stream and the insets event.
+- [[Uses Mobile Image]] — stdlib fixture for images: asset and remote sources, scaling, IMAGED decode (#973).
+- [[Gallery Example]] — bundled, served, missing and moved images on the iOS simulator (#973).
+- [[Uses Mobile System]] — stdlib fixture for system requests: open, share, clipboard, status bar and their answers (#974).
+- [[Services Example]] — copy and paste, an unhandled URL, a share and the light status bar on the simulator (#974).
+- [[Uses Mobile Storage]] — stdlib fixture for storage requests and the STORED answer (#980).
+- [[Uses Num Parse]] — stdlib fixture for `parseInt` and `parseIntIn` (#980).
+- [[Vault Example]] — launch count in plain storage, a secure token and a removed key on the simulator (#980).
+- [[PuduStore]] — Android SharedPreferences and Keystore-encrypted storage (#980).
+- [[Uses Mobile Device]] — stdlib fixture for device facts, reachability and keep-awake requests and answers (#983).
+- [[About Example]] — device facts, network link and keep-awake on the simulator and Android (#983).
+- [[PuduDevice]] — Android device facts, network reachability and keep-awake (#983).
+- [[Uses Mobile Location]] — stdlib fixture for location requests and LOCATED answers (#986).
+- [[Where Example]] — device position from one-shot and tracked fixes on the simulator and Android (#986).
+- [[PuduLocation]] — Android device location, one-shot and tracked fixes (#986).
+- [[Uses Mobile Services]] — stdlib fixture for the notification, authentication, browser, speech, picker, battery, brightness, orientation and motion requests and answers (#989).
+- [[Toolbox Example]] — services toolbox: reminder, battery, authentication, speech, brightness, orientation and motion (#989).
+- [[PuduNotify]] — Android local notifications, scheduled by an alarm and reported on tap (#989).
+- [[PuduAlarm]] — Android receiver that posts a scheduled notification (#989).
+- [[PuduAuth]] — Android device-owner confirmation by biometric prompt or credential prompt (#989).
+- [[PuduMedia]] — Android in-app browser, speech and image picking (#989).
+- [[Uses Mobile Web]] — stdlib fixture for the web, video, audio, keyboard and back requests and their answers (#990).
+- [[Viewer Example]] — web page, looping video, sound, keyboard and back on the simulator and device (#990).
+- [[PuduBridge]] — Android JNI bridge; `follow` forwards FOLLOW 149 to PuduSystem (#1094).
+- [[PuduWeb]] — Android web pages, video, audio, keyboard dismissal and back (#990).
+- [[Std Mobile Pick]] — contact, document and photo pickers, recording, badge, secure screen and toasts (#991).
+- [[pudu-ios-pick]] — iOS pickers, recording, badge, toast and the secure screen setting (#991).
+- [[PuduPick]] — Android pickers, recording, secure screen and toasts (#991).
+- [[Uses Mobile Pick]] — stdlib fixture for the picker, recording, badge, secure screen and toast requests (#991).
+- [[Picker Example]] — pickers, recording, badge and toast on the simulator and device (#991).
+- [[Std Mobile Compose]] — system sheets: share, review prompt, calendar event, mail and messages (#994).
+- [[pudu-ios-compose]] — iOS system sheets, with the StoreKit, EventKit and MessageUI handlers (#994).
+- [[PuduCompose]] — Android system sheets: share, calendar insert, mailto and smsto intents (#994).
+- [[PuduFiles]] — read-only provider sharing cache files with other applications (#994).
+- [[Uses Mobile Compose]] — stdlib fixture for the system sheet requests and COMPLETED answers (#994).
+- [[Outbox Example]] — share, review prompt, calendar, mail and message sheets on the simulator and device (#994).
+- [[Pudu Backend Toolchain Assets]] — application asset listing, refused names and links, staging (#973).
+- [[Uses Mobile Controls]] — stdlib fixture for the value controls: build and change words, normalization and value events (#934).
+- [[Pudu Compiler Program Eval Data Spec]] — data evaluation spec, including the mobile fixture counts.
+- [[Uses Mobile Memo]] — stdlib fixture for memoized subtrees, render counters and site keys.
+- [[Memo Render Lambda]] · [[Memo Render Local]] — refusal fixtures: a memo render that is a lambda or a local binding is E3103.
+- [[Native Render Skipping]] — cost model and three-part plan for skipping unchanged native rendering.
+- [[Permissions Spec]] · [[Uses Mobile Permission]] · [[Permissions Example]] — permission properties, stdlib fixture and example (#976).
+- [[Pudu Backend Identity]] · [[Identity Spec]] — application identity from the `[app]` table and its platform declarations (#978).
+- [[Links Example]] — incoming links: the LINKED event and the simulator link self-test (#978).

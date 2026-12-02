@@ -101,6 +101,24 @@ bytesRuntimeParts =
       , "  return pudu_bytes_wrap(turned);"
       , "}"
       ])
+  , ("bytes_strided",
+      [ "/* The group shape is checked before the call: 0 <= width <= stride, stride >= 1. */"
+      , "static pudu_box *pudu_bytes_strided(pudu_box *box, pudu_int offset, pudu_int width, pudu_int stride) {"
+      , "  pudu_text bytes = box->fields[0].text;"
+      , "  size_t start = pudu_bytes_clamp(offset, bytes.length), extent = bytes.length - start;"
+      , "  size_t step = extent == 0 ? 1 : pudu_bytes_clamp(stride, extent);"
+      , "  size_t taken = pudu_bytes_clamp(width, step);"
+      , "  size_t total = extent / step * taken + (extent % step < taken ? extent % step : taken);"
+      , "  unsigned char *out;"
+      , "  pudu_text made = pudu_text_allocate(total, &out);"
+      , "  for (size_t from = start, written = 0; written < total; from += step) {"
+      , "    size_t count = total - written < taken ? total - written : taken;"
+      , "    memcpy(out + written, bytes.bytes + from, count);"
+      , "    written += count;"
+      , "  }"
+      , "  return pudu_bytes_wrap(made);"
+      , "}"
+      ])
   , ("bytes_to_array",
       [ "static pudu_box *pudu_bytes_to_array(pudu_box *box) {"
       , "  pudu_text bytes = box->fields[0].text;"
@@ -111,12 +129,11 @@ bytesRuntimeParts =
       , "  return array;"
       , "}"
       ])
-  , ("bytes_is_text",
+  , ("utf8_valid",
       [ "/* Well-formed UTF-8: shortest forms only, no surrogates, nothing past"
       , "   U+10FFFF, nothing cut short. */"
-      , "static int pudu_bytes_is_text(pudu_box *box) {"
-      , "  const unsigned char *b = box->fields[0].text.bytes;"
-      , "  size_t length = box->fields[0].text.length, i = 0;"
+      , "static int pudu_utf8_valid(const unsigned char *b, size_t length) {"
+      , "  size_t i = 0;"
       , "  while (i < length) {"
       , "    unsigned char lead = b[i];"
       , "    size_t width;"
@@ -138,6 +155,11 @@ bytesRuntimeParts =
       , "    i += width;"
       , "  }"
       , "  return 1;"
+      , "}"
+      ])
+  , ("bytes_is_text",
+      [ "static int pudu_bytes_is_text(pudu_box *box) {"
+      , "  return pudu_utf8_valid(box->fields[0].text.bytes, box->fields[0].text.length);"
       , "}"
       ])
   , ("bytes_as_text",
@@ -179,8 +201,10 @@ bytesRuntimeDependencies name = maybe [] id (lookup name
   , ("bytes_starts_with", ["text"])
   , ("bytes_ends_with", ["text"])
   , ("bytes_reverse", ["bytes_wrap", "text_allocate"])
+  , ("bytes_strided", ["bytes_wrap", "bytes_clamp", "text_allocate"])
   , ("bytes_to_array", ["array", "make"])
-  , ("bytes_is_text", ["text"])
+  , ("utf8_valid", [])
+  , ("bytes_is_text", ["text", "utf8_valid"])
   , ("bytes_as_text", ["text_retain"])
   , ("bytes_show", ["text_allocate", "memory_failure"])
   ])

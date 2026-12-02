@@ -12,7 +12,10 @@ copyright:          (c) 2026 Chris M. Perez Santiago
 homepage:           https://github.com/chrismichaelps/pudu-lang
 bug-reports:        https://github.com/chrismichaelps/pudu-lang/issues
 build-type:         Simple
-extra-source-files: cbits/pudu_desktop.h
+extra-source-files: cbits/pudu_ffi_internal.h
+                    cbits/pudu_ffi_callback_adapter.h
+                    cbits/pudu_loader.h
+                    cbits/pudu_desktop.h
                     cbits/pudu_webview.h
                     cbits/pudu_webview_records.h
                     cbits/pudu_webview_macos.h
@@ -21,6 +24,94 @@ extra-source-files: cbits/pudu_desktop.h
                     cbits/pudu_webview_win_sdk.h
                     cbits/pudu_webview_policy_json.h
                     cbits/pudu_desktop_host.h
+                    cbits/pudu_desktop.m
+                    cbits/pudu_desktop_access.m
+                    cbits/pudu_desktop_menu.m
+                    cbits/pudu_desktop_window.m
+                    cbits/pudu_ios_host.m
+                    cbits/pudu_ios_layout.h
+                    cbits/pudu_ios_theme.h
+                    cbits/pudu_ios_events.h
+                    cbits/pudu_ios_list.h
+                    cbits/pudu_ios_controls.h
+                    cbits/pudu_ios_material.h
+                    cbits/pudu_ios_stream.h
+                    cbits/pudu_ios_gesture.h
+                    cbits/pudu_ios_feedback.h
+                    cbits/pudu_ios_access.h
+                    cbits/pudu_ios_scene.h
+                    cbits/pudu_ios_motion.h
+                    cbits/pudu_ios_nodes.h
+                    cbits/pudu_ios_navigation.h
+                    cbits/pudu_ios_tabs.h
+                    cbits/pudu_ios_refresh.h
+                    cbits/pudu_ios_fetch.h
+                    cbits/pudu_ios_kinds.h
+                    cbits/pudu_ios_values.h
+                    cbits/pudu_ios_image.h
+                    cbits/pudu_ios_system.h
+                    cbits/pudu_ios_secure.h
+                    cbits/pudu_ios_essentials.h
+                    cbits/pudu_ios_platform.h
+                    cbits/pudu_ios_permission.h
+                    cbits/pudu_ios_permission_location.h
+                    cbits/pudu_ios_storage.h
+                    cbits/pudu_ios_device.h
+                    cbits/pudu_ios_location.h
+                    cbits/pudu_ios_notify.h
+                    cbits/pudu_ios_media.h
+                    cbits/pudu_ios_web.h
+                    cbits/pudu_ios_pick.h
+                    cbits/pudu_ios_compose.h
+                    cbits/pudu_android_services.h
+                    cbits/pudu_ios_capability_test.h
+                    cbits/pudu_android_host.c
+                    cbits/pudu_android_capabilities.h
+                    cbits/pudu_android_routes.h
+                    cbits/pudu_android_controls.h
+                    cbits/pudu_android_events.h
+                    cbits/pudu_android_java.h
+                    cbits/pudu_android_jni.h
+                    cbits/pudu_android_kinds.h
+                    cbits/pudu_android_list.h
+                    cbits/pudu_android_nodes.h
+                    cbits/pudu_android_theme.h
+                    cbits/pudu_android_values.h
+                    android/AndroidManifest.xml
+                    android/org/pudu/PuduAccess.java
+                    android/org/pudu/PuduActivity.java
+                    android/org/pudu/PuduBridge.java
+                    android/org/pudu/PuduGestures.java
+                    android/org/pudu/PuduList.java
+                    android/org/pudu/PuduListener.java
+                    android/org/pudu/PuduMenus.java
+                    android/org/pudu/PuduMoment.java
+                    android/org/pudu/PuduPages.java
+                    android/org/pudu/PuduTests.java
+                    android/org/pudu/PuduWell.java
+                    android/org/pudu/PuduNavigator.java
+                    android/org/pudu/PuduRefresh.java
+                    android/org/pudu/PuduFetch.java
+                    android/org/pudu/PuduImage.java
+                    android/org/pudu/PuduSystem.java
+                    android/org/pudu/PuduSecure.java
+                    android/org/pudu/PuduEssentials.java
+                    android/org/pudu/PuduPlatform.java
+                    android/org/pudu/PuduPermission.java
+                    android/org/pudu/PuduTabs.java
+                    android/org/pudu/PuduStore.java
+                    android/org/pudu/PuduDevice.java
+                    android/org/pudu/PuduLocation.java
+                    android/org/pudu/PuduNotify.java
+                    android/org/pudu/PuduAlarm.java
+                    android/org/pudu/PuduAuth.java
+                    android/org/pudu/PuduMedia.java
+                    android/org/pudu/PuduWeb.java
+                    android/org/pudu/PuduPick.java
+                    android/org/pudu/PuduCompose.java
+                    android/org/pudu/PuduFiles.java
+                    cbits/pudu_audio.c
+                    cbits/pudu_audio_stream.c
                     cbits/pudu_audio.h
                     cbits/pudu_audio_stream.h
 data-files:         lib/Std/*.pudu
@@ -44,6 +135,9 @@ data-files:         lib/Std/*.pudu
                     lib/Std/Db/*.pudu
                     lib/Std/Db/Query/*.pudu
                     lib/Std/Html/*.pudu
+                    lib/Std/Web/*.pudu
+                    lib/Std/Web/Style/*.pudu
+                    lib/Std/Web/Script/*.pudu
                     lib/Std/Http/*.pudu
                     lib/Std/Http/Server/*.pudu
                     lib/Std/Mail/*.pudu
@@ -58,6 +152,7 @@ data-files:         lib/Std/*.pudu
                     lib/Std/Time/Format/*.pudu
                     lib/Std/Toml/*.pudu
                     lib/Std/Ui/*.pudu
+                    lib/Std/Mobile/*.pudu
 
 source-repository head
   type:             git
@@ -92,6 +187,7 @@ library
   other-modules:     Paths_pudu
   exposed-modules:
     Pudu.Cli.Banner
+    Pudu.Cli.Api
     Pudu.Cli.Init
     Pudu.Cli.Package
     Pudu.Cli.Progress
@@ -112,22 +208,44 @@ library
     Pudu.Package.Solve
     Pudu.Package.Version
     Pudu.Cli.Terminate
+    Pudu.Cli.Doctor
     Pudu.Cli.Lint
     Pudu.Lint
     Pudu.Lint.Config
+    Pudu.Json.Escape
+    Pudu.Lifecycle.Collect
+    Pudu.Lifecycle.Compat
+    Pudu.Lifecycle.Constants
+    Pudu.Lifecycle.Json
+    Pudu.Lifecycle.Ledger
+    Pudu.Lifecycle.Settings
+    Pudu.Lifecycle.Use
+    Pudu.Lifecycle.Value
     Pudu.Version
     Pudu.Version.Digest
     Pudu.Bundle
     Pudu.Cache.Persist
+    Pudu.Cache.Location
     Pudu.Backend.Emit
     Pudu.Backend.Emit.Aggregate
+    Pudu.Backend.Emit.CrossComparison
     Pudu.Backend.Emit.Cell
+    Pudu.Backend.Emit.Entry
+    Pudu.Backend.Emit.Export
+    Pudu.Backend.Emit.Export.Crossing
     Pudu.Backend.Emit.Array
     Pudu.Backend.Emit.Keyed
+    Pudu.Backend.Emit.MultiMap
     Pudu.Backend.Emit.Kernel
     Pudu.Backend.Emit.Range
     Pudu.Backend.Emit.Bytes
+    Pudu.Backend.Emit.Foreign
+    Pudu.Backend.Emit.Foreign.Callback
+    Pudu.Backend.Emit.Foreign.Delegate
+    Pudu.Backend.Emit.Foreign.Loan
+    Pudu.Backend.Emit.ForeignAbi
     Pudu.Backend.Emit.Frame
+    Pudu.Backend.Emit.Handle
     Pudu.Backend.Emit.State
     Pudu.Backend.Emit.Support
     Pudu.Backend.Runtime
@@ -139,11 +257,15 @@ library
     Pudu.Backend.Runtime.Kernel.Audio
     Pudu.Backend.Runtime.Kernel.Blake2
     Pudu.Backend.Runtime.Kernel.Buffer
+    Pudu.Backend.Runtime.Kernel.Binary
     Pudu.Backend.Runtime.Kernel.Bytes
     Pudu.Backend.Runtime.Kernel.Checksum
     Pudu.Backend.Runtime.Kernel.Column
     Pudu.Backend.Runtime.Kernel.Csv
+    Pudu.Backend.Runtime.Kernel.Html
+    Pudu.Backend.Runtime.Kernel.Http
     Pudu.Backend.Runtime.Kernel.Json
+    Pudu.Backend.Runtime.Kernel.Url
     Pudu.Backend.Runtime.Kernel.Mac
     Pudu.Backend.Runtime.Kernel.Natural
     Pudu.Backend.Runtime.Kernel.Seal
@@ -151,8 +273,34 @@ library
     Pudu.Backend.Runtime.Kernel.Sha3
     Pudu.Backend.Runtime.Kernel.Sort
     Pudu.Backend.Runtime.Kernel.Swiss
+    Pudu.Backend.Runtime.Kernel.Curve25519
     Pudu.Backend.Runtime.Kernel.Verify
     Pudu.Backend.Runtime.Kernel.Xml
+    Pudu.Backend.Runtime.Host
+    Pudu.Backend.Runtime.Host.Atomic
+    Pudu.Backend.Runtime.Host.Audio
+    Pudu.Backend.Runtime.Host.Callback
+    Pudu.Backend.Runtime.Host.Child
+    Pudu.Backend.Runtime.Host.Compress
+    Pudu.Backend.Runtime.Host.Concurrent
+    Pudu.Backend.Runtime.Host.Desktop
+    Pudu.Backend.Runtime.Host.File
+    Pudu.Backend.Runtime.Host.Handle
+    Pudu.Backend.Runtime.Host.Input
+    Pudu.Backend.Runtime.Host.Foreign
+    Pudu.Backend.Runtime.Host.Lanes
+    Pudu.Backend.Runtime.Host.Raster
+    Pudu.Backend.Runtime.Host.Math
+    Pudu.Backend.Runtime.Host.Net
+    Pudu.Backend.Runtime.Host.NetExtra
+    Pudu.Backend.Runtime.Host.Process
+    Pudu.Backend.Runtime.Host.Scope
+    Pudu.Backend.Runtime.Host.Signal
+    Pudu.Backend.Runtime.Host.State
+    Pudu.Backend.Runtime.Host.Time
+    Pudu.Backend.Runtime.Host.TimeParse
+    Pudu.Backend.Runtime.Host.Tls
+    Pudu.Backend.Runtime.Host.TlsTrust
     Pudu.Backend.Runtime.Range
     Pudu.Backend.Runtime.Process
     Pudu.Backend.Runtime.Output
@@ -182,7 +330,21 @@ library
     Pudu.Backend.Runtime.Text.Number
     Pudu.Backend.Runtime.Text.Pieces
     Pudu.Backend.Runtime.Text.Methods
+    Pudu.Backend.Ledger
+    Pudu.Backend.Target
     Pudu.Backend.Toolchain
+    Pudu.Backend.Toolchain.HostSources
+    Pudu.Backend.Toolchain.Cache
+    Pudu.Backend.Toolchain.Library
+    Pudu.Backend.Toolchain.Probe
+    Pudu.Backend.Toolchain.Android
+    Pudu.Backend.Toolchain.App
+    Pudu.Backend.Toolchain.Release
+    Pudu.Backend.Toolchain.Assets
+    Pudu.Backend.Permissions
+    Pudu.Backend.Identity
+    Pudu.Backend.Toolchain.Process
+    Pudu.Backend.Toolchain.Split
     Pudu.Compiler
     Pudu.Compiler.Constants
     Pudu.Compiler.Cache
@@ -197,10 +359,16 @@ library
     Pudu.Backend.Emit.Frame.TextView
     Pudu.Backend.Emit.Frame.Value
     Pudu.Backend.Emit.Frame.Body
+    Pudu.Backend.Emit.Frame.Direct
+    Pudu.Backend.Emit.Frame.Fast
+    Pudu.Backend.Emit.Frame.References
+    Pudu.Backend.Emit.Frame.Slots
     Pudu.Compiler.Lower.Body
+    Pudu.Compiler.Lower.FunctionBody
     Pudu.Compiler.Lower.Constant
     Pudu.Compiler.Lower.Reference
     Pudu.Compiler.Lower.Method
+    Pudu.Compiler.Lower.Foreign
     Pudu.Compiler.Lower.Generic
     Pudu.Compiler.Lower.Try
     Pudu.Compiler.Lower.For
@@ -210,20 +378,31 @@ library
     Pudu.Compiler.Lower.Place
     Pudu.Compiler.Lower.Stop
     Pudu.Compiler.Lower.Call
+    Pudu.Compiler.Lower.Arguments
     Pudu.Compiler.Lower.Array
+    Pudu.Compiler.Lower.ArrayLoop
     Pudu.Compiler.Lower.Sort
+    Pudu.Compiler.Lower.TailMove
     Pudu.Compiler.Lower.Slice
     Pudu.Compiler.Lower.Convert
     Pudu.Compiler.Lower.Decimal
+    Pudu.Compiler.Lower.Dynamic
     Pudu.Compiler.Lower.Default
+    Pudu.Compiler.Lower.Drop
     Pudu.Compiler.Lower.Keyed
     Pudu.Compiler.Lower.WordMap
     Pudu.Compiler.Lower.Store
     Pudu.Compiler.Lower.Swiss
     Pudu.Compiler.Lower.Kernel
+    Pudu.Compiler.Lower.Kernel.Host
+    Pudu.Compiler.Lower.Kernel.Lanes
+    Pudu.Compiler.Lower.Kernel.Shape
+    Pudu.Compiler.Lower.Concurrent
+    Pudu.Compiler.Lower.Scope
     Pudu.Compiler.Lower.Primitive
     Pudu.Compiler.Lower.MultiMap
     Pudu.Compiler.Lower.Loan
+    Pudu.Compiler.Lower.Markup
     Pudu.Compiler.Lower.Range
     Pudu.Compiler.Lower.Bytes
     Pudu.Compiler.Lower.Control
@@ -241,7 +420,10 @@ library
     Pudu.Compiler.Program
     Pudu.Compiler.Product
     Pudu.Core
+    Pudu.Core.Bytes
+    Pudu.Core.Closure
     Pudu.Core.Keyed
+    Pudu.Core.TextMethod
     Pudu.Core.Kernel
     Pudu.Core.Frame
     Pudu.Diagnostic
@@ -264,7 +446,10 @@ library
     Pudu.Eval.Call
     Pudu.Eval.Capture
     Pudu.Eval.Csv
+    Pudu.Eval.HtmlRender
+    Pudu.Eval.HttpHeaders
     Pudu.Eval.Json
+    Pudu.Eval.UrlEncode
     Pudu.Eval.Binary
     Pudu.Eval.Xml
     Pudu.Eval.Call.Argument
@@ -280,17 +465,18 @@ library
     Pudu.Eval.Aead
     Pudu.Eval.Child
     Pudu.Eval.Verify
-    Pudu.Eval.Sign
     Pudu.Eval.Webview
     Pudu.Eval.Signal
     Pudu.Eval.Entropy
     Pudu.Eval.DeclaredOwner
     Pudu.Eval.Install
     Pudu.Eval.Env
+    Pudu.Eval.Drop
     Pudu.Eval.Frozen
     Pudu.Eval.Foreign
     Pudu.Eval.Foreign.Argument
     Pudu.Eval.Foreign.Binding
+    Pudu.Eval.Foreign.Callback
     Pudu.Eval.Foreign.Resource
     Pudu.Eval.Foreign.Result
     Pudu.Eval.Method
@@ -342,8 +528,13 @@ library
     Pudu.Frontend.Parser.Declaration.Block
     Pudu.Frontend.Parser.Declaration.Derive
     Pudu.Foreign.Call
+    Pudu.Foreign.Callback
+    Pudu.Foreign.Callback.Native
+    Pudu.Foreign.CallbackStore
     Pudu.Foreign.Call.Library
+    Pudu.Foreign.Call.Run
     Pudu.Foreign.Crossing
+    Pudu.Foreign.Extent
     Pudu.Foreign.Ownership
     Pudu.Frontend.Parser.Declaration.Foreign
     Pudu.Frontend.Parser.Declaration.Function
@@ -368,6 +559,7 @@ library
     Pudu.Frontend.Syntax.Print
     Pudu.Frontend.Syntax.Provenance
     Pudu.Frontend.Syntax.Tree
+    Pudu.Frontend.Syntax.Walk
     Pudu.Frontend.Token
     Pudu.DecimalLiteral
     Pudu.FloatLiteral
@@ -436,6 +628,8 @@ library
     Pudu.Type.Check.Derive
     Pudu.Type.Check.Iteration
     Pudu.Type.Check.Safety
+    Pudu.Type.Check.Static
+    Pudu.Type.Check.Attribute
     Pudu.Type.Check.Inherit
     Pudu.Type.Check.Method
     Pudu.Type.Check.Method.Binding
@@ -459,6 +653,12 @@ library
     Pudu.Type.Formation.Order
     Pudu.Type.Formation.Shell
     Pudu.Type.Marker
+    Pudu.Type.Drop
+    Pudu.Ownership
+    Pudu.Type.Ownership
+    Pudu.Type.Ownership.Declaration
+    Pudu.Type.Ownership.Flow
+    Pudu.Type.Ownership.Pattern
     Pudu.Type.Implementation
     Pudu.Type.Proof
     Pudu.Type.Proof.Match
@@ -521,11 +721,14 @@ library
     Pudu.Eval.Column
 
   c-sources:        cbits/pudu_ffi.c
+                   cbits/pudu_ffi_callback.c
+                   cbits/pudu_ffi_objc.c
                    cbits/pudu_sqlite.c
   extra-libraries:  ffi
   build-depends:
     base >=4.20 && <4.23,
     template-haskell >=2.22 && <2.25,
+    temporary >=1.3 && <1.4,
     bytestring >=0.11 && <0.13,
     containers >=0.6 && <0.9,
     directory >=1.3 && <1.4,

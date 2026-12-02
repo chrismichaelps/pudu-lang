@@ -15,9 +15,9 @@ records and sums, a default calling the implementation's override,
 type-qualified, trait-qualified and static members, implementations on `Int`
 and `Str` beside Str's built-in methods, `toText()` on every kind of value
 with a type's own `toText` winning, and recursion and `Self` results. Order
-cases check that arguments print before the receiver, that an argument
-reassigning the receiver's variable is seen, and that a returning argument
-stops the call before the receiver runs. The refusals are runtime failures
+cases check receiver effects before supplied arguments, the retained receiver
+after its binding changes, and a transfer after receiver effects that skips
+invocation. The refusals are runtime failures
 inside a method and inside an inherited default, which must report at their
 own source.
 
@@ -48,3 +48,14 @@ Callable regressions pass ordinary and defaulted functions through a generic
 identity function, invoke a default's function-valued trait argument, and
 check explicit answers. This prevents concrete signature freezing from
 turning a function carrier's display text into a nominal type.
+
+The default-argument regression invokes a method with a written default
+and supplies the full checked arity. Its native result is 9.
+
+Resolved Grill Log: compare calls with full and omitted arguments.
+An omitted argument can use the value of an earlier supplied argument,
+and an explicit value suppresses evaluation of that default.
+Capture the same method and omit its default through the stored
+value to exercise the wrapper's supplied count.
+
+Resolved Grill Log. Method calls supply every written argument, directly and through a stored method value, because checking requires full method arity.

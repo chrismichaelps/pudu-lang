@@ -1,6 +1,7 @@
 module Std.Crypto.Sign
 
 import Std.Bytes as Bytes
+import Std.Crypto as Crypto
 import Std.Hex as Hex
 
 /// An Ed25519 key: the 32-byte secret seed and the public key it signs for.
@@ -17,7 +18,7 @@ export const SIGNATURE_HEADER: Str = "pudu-signature v1"
 
 /// The key pair a 32-byte seed makes.
 export fn fromSeed(seed: &Bytes) -> Result[KeyPair, SignError] {
-  match ed25519PublicOf(*seed) {
+  match Crypto.ed25519PublicKey(seed) {
     case Some(public) => Ok(KeyPair{secret: *seed, public: public})
     case None => Err(BadSeed)
   }
@@ -33,7 +34,7 @@ export fn generate() -> Result[KeyPair, SignError] {
 
 /// The 64-byte signature of `message`.
 export fn sign(pair: &KeyPair, message: &Bytes) -> Bytes {
-  match ed25519SignWith(pair.secret, *message) {
+  match Crypto.ed25519Sign(&pair.secret, message) {
     case Some(signature) => signature
     case None => bytesOf([])
   }
@@ -41,7 +42,7 @@ export fn sign(pair: &KeyPair, message: &Bytes) -> Bytes {
 
 /// Whether `signature` is `public`'s signature of `message`.
 export fn verify(public: &Bytes, message: &Bytes, signature: &Bytes) -> Bool {
-  ed25519Verify(*public, *message, *signature)
+  Crypto.ed25519Verify(public, message, signature)
 }
 
 /// A short name for a public key: the first eight bytes of its SHA-256, in hexadecimal.

@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Html.Ssr
 
 import Std.Bytes as ByteSeq
@@ -8,6 +9,7 @@ import Std.Html as Html
 /// Part of a page: either fixed markup or a named hole.
 export type Piece = Fixed(Html.Html) | Slot(Str)
 /// A typed reusable HTML tree whose dynamic positions are complete child fragments.
+@since("0.1.1")
 export type Shell
   = ShellFixed(Html.Html)
   | ShellSlot(Str)
@@ -22,14 +24,19 @@ export type RenderError = MissingSlot(Str) | InvalidLimit(Int) | TooLarge(Int)
 /// A rendered page and its length in bytes.
 export type Rendered = { body: Str, byteLength: Int }
 /// A reusable SSR plan retaining encoded static bytes and exact lengths.
+@since("0.1.1")
 export type EncodedPlan = { bytes: Buffer.CompactBytePlan }
 /// Encoded response parts and their exact combined byte length.
+@since("0.1.1")
 export type EncodedSegments = { parts: Array[Bytes], byteLength: Int }
 /// One contiguous encoded response and its exact byte length.
+@since("0.1.1")
 export type EncodedResponse = { body: Bytes, byteLength: Int }
 /// A fallible request-local producer for one complete typed slot value.
+@since("0.1.1")
 export type Producer = fn() -> Result[Html.Html, Str]
 /// Pull state for bounded incremental encoded output.
+@since("0.1.1")
 export type IncrementalCursor = {
   plan: Buffer.CompactBytePlan,
   producers: Map[Str, Producer],
@@ -40,10 +47,12 @@ export type IncrementalCursor = {
   cancelled: Bool
 }
 /// One bounded output chunk or completion of an incremental plan.
+@since("0.1.1")
 export type IncrementalStep
   = IncrementalOutput(Bytes, IncrementalCursor)
   | IncrementalFinished
 /// Why incremental encoded output stopped.
+@since("0.1.1")
 export type IncrementalError
   = MissingProducer(Str)
   | ProducerFailed(Str, Str)
@@ -65,6 +74,7 @@ export fn prepare(pieces: &Array[Piece]) -> Plan {
 }
 
 /// Render and join each adjacent static run once without crossing a slot.
+@since("0.1.1")
 export fn prepareCompact(pieces: &Array[Piece]) -> Plan {
   var parts: Array[Prepared] = []
   var pending: Array[Str] = []
@@ -90,6 +100,7 @@ fn flushStatic(parts: Array[Prepared], pending: Array[Str]) -> Array[Prepared] {
 }
 
 /// Render and encode static sections once without retaining request values.
+@since("0.1.1")
 export fn prepareBytes(pieces: &Array[Piece]) -> EncodedPlan {
   var rawParts: Array[Buffer.RawChunk] = []
   var pending: Array[Str] = []
@@ -123,6 +134,7 @@ type ShellWriting
   | CloseShell(Str, Array[Shell], Int)
 
 /// Compile a typed nested shell without placing request values in the reusable plan.
+@since("0.1.1")
 export fn prepareShell(shell: &Shell) -> Plan {
   var parts: Array[Prepared] = []
   var current: Array[Shell] = [*shell]
@@ -238,6 +250,7 @@ fn encodeValues(
 }
 
 /// Render each used slot once and retain segmented encoded output with its exact length.
+@since("0.1.1")
 export fn byteSegments(
   plan: &EncodedPlan,
   values: &Map[Str, Html.Html]
@@ -248,6 +261,7 @@ export fn byteSegments(
 }
 
 /// Render encoded output into one exact-size checked byte buffer.
+@since("0.1.1")
 export fn finishBytes(
   plan: &EncodedPlan,
   values: &Map[Str, Html.Html]
@@ -258,6 +272,7 @@ export fn finishBytes(
 }
 
 /// Begins bounded pull delivery without invoking a dynamic producer.
+@since("0.1.1")
 export fn beginIncremental(
   plan: &EncodedPlan,
   producers: &Map[Str, Producer],
@@ -276,6 +291,7 @@ export fn beginIncremental(
 }
 
 /// Emits at most one bounded chunk, stopping before an unrequested producer.
+@since("0.1.1")
 export fn flushIncremental(
   cursor: &IncrementalCursor
 ) -> Result[IncrementalStep, IncrementalError] {
@@ -373,6 +389,7 @@ export fn flushIncremental(
 }
 
 /// Prevents every later producer and output step.
+@since("0.1.1")
 export fn cancelIncremental(cursor: &IncrementalCursor) -> IncrementalCursor {
   IncrementalCursor {
     plan: cursor.plan,
@@ -386,6 +403,7 @@ export fn cancelIncremental(cursor: &IncrementalCursor) -> IncrementalCursor {
 }
 
 /// Drains the remaining cursor into bounded chunks without joining them.
+@since("0.1.1")
 export fn finishIncremental(
   cursor: &IncrementalCursor
 ) -> Result[Array[Bytes], IncrementalError] {

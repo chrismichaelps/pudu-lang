@@ -157,3 +157,20 @@ table with the variant owners.
 Root, dependency, folding and interactive module installation supply the defining module path to the named loader. Folded records keep the same owner as runtime records.
 
 Resolved Grill Log: identity comes from the checked declaration, never import order or a basename guess. Preserve observable labels, lexical shadowing, field effects and failure provenance; no runtime filesystem lookup. See [[Canonical Runtime Owner Delivery]].
+
+## Entry call site (#871)
+
+The entry is called with no arguments at the entry function's name. A
+parameter without a default then stops with the ordinary E7003 missing
+argument diagnostic located there; defaults are evaluated as at any call.
+
+Resolved Grill Log: **Q:** Refuse entry parameters in checking? **A:** No;
+checking accepts them and tooling analyses such modules, so the run reports
+the call it makes. _Rejected:_ an unlocated abort, which had no diagnostic to
+render and ended the process with an internal error.
+
+## Drop installation (#1028)
+
+Module installation installs the drop runner when any `Drop` implementation is present, so a program without `Drop` pays nothing for drop scopes. The entry and every installed body share the same `Drop.<owner>.drop` lookup.
+
+Resolved Grill Log: drop support is a property of the program, not of a call site; a cached module and a fresh one install the same runner.

@@ -1,12 +1,84 @@
 {-| @Test.Backend.KernelPrograms — pure builtin kernels: buffers, columns, sort indices, the flat table and the codecs; success programs carry interpreter output checked against stdlib references. -}
-module Pudu.Backend.KernelPrograms (kernelSuccessPrograms, kernelRefusalPrograms) where
+module Pudu.Backend.KernelPrograms (kernelSuccessPrograms, kernelLibraryPrograms, kernelRefusalPrograms) where
 
 import Data.Text (Text)
 import qualified Data.Text as Text
+import Pudu.Backend.KernelCountedPrograms (codecProgram, flatTableProgram)
 
 kernelSuccessPrograms :: [(String, Text, Text)]
 kernelSuccessPrograms =
-  [ ( "byte helpers, buffers and writes match the interpreter, refusals included"
+  [ ( "the raster kernels fill, cull, interpolate, sample and shade as the interpreter does"
+      , program
+        [ "fn lanes(values: Array[Float64]) -> Bytes { lanesFromArray(values) }",
+        "",
+        "fn shown(result: Option[(Bytes, Bytes)]) -> Str {",
+        "  match result {",
+        "    case Some((color, depth)) => show(color) + \" \" + show(lanesToArray(depth))",
+        "    case None => \"None\"",
+        "  }",
+        "}",
+        "",
+        "fn depthOf(pixels: Int) -> Bytes {",
+        "  match lanesFill(pixels, 1.0) { case Some(d) => d case None => lanes([]) }",
+        "}",
+        "",
+        "fn colorOf(pixels: Int) -> Bytes {",
+        "  match rasterFill(pixels, 0.0, 0.0, 0.0, 1.0) { case Some(c) => c case None => bytesOf([]) }",
+        "}",
+        "",
+        "fn main() -> Int {",
+        "  print(show(rasterFill(2, 0.5, -1.0, 2.0, 0.0 / 0.0)) + \" \" + show(rasterFill(0, 1.0, 1.0, 1.0, 1.0)) + \" \" + show(rasterFill(-1, 1.0, 1.0, 1.0, 1.0)) + \" \" + show(rasterFill(1, 0.001960784313725, 0.5 / 255.0, 1.5 / 255.0, 0.998)))",
+        "  let color = colorOf(16)",
+        "  let depth = depthOf(16)",
+        "  let xs = lanes([0.0, 4.0, 0.0, 4.0, 4.0, 0.0])",
+        "  let ys = lanes([0.0, 0.0, 4.0, 0.0, 4.0, 4.0])",
+        "  let zs = lanes([0.5, 0.5, 0.5, 0.25, 0.75, 0.9])",
+        "  let rs = lanes([1.0, 0.0, 0.0, 0.2, 0.4, 0.6])",
+        "  let gs = lanes([0.0, 1.0, 0.0, 0.3, 0.3, 0.3])",
+        "  let bs = lanes([0.0, 0.0, 1.0, 0.9, 0.1, 0.5])",
+        "  print(shown(rasterTriangles(color, depth, 4, 0, xs, ys, zs, rs, gs, bs)))",
+        "  print(shown(rasterTriangles(color, depth, 4, 1, xs, ys, zs, rs, gs, bs)))",
+        "  let ws = lanes([1.0, 2.0, 4.0, 0.5, 3.0, 1.5])",
+        "  print(shown(rasterPerspectiveTriangles(color, depth, 4, 0, xs, ys, zs, rs, gs, bs, ws)))",
+        "  print(shown(rasterPerspectiveTriangles(color, depth, 4, 0, xs, ys, zs, rs, gs, bs, lanes([1.0, 2.0, 0.0, 1.0, 1.0, 1.0]))))",
+        "  print(shown(rasterTriangles(color, depth, 3, 0, xs, ys, zs, rs, gs, bs)) + \" \" + shown(rasterTriangles(color, depth, 4, 2, xs, ys, zs, rs, gs, bs)) + \" \" + shown(rasterTriangles(color, depth, 4, 0, xs, lanes([0.0]), zs, rs, gs, bs)) + \" \" + shown(rasterTriangles(bytesOf([1u8]), depth, 4, 0, xs, ys, zs, rs, gs, bs)))",
+        "  let texels = bytesOf([255u8, 0u8, 0u8, 255u8, 0u8, 255u8, 0u8, 255u8, 0u8, 0u8, 255u8, 100u8, 255u8, 255u8, 255u8, 0u8])",
+        "  let us = lanes([0.0, 1.0, 0.0, 1.0, 1.0, 0.0])",
+        "  let vs = lanes([0.0, 0.0, 1.0, 0.0, 1.0, 1.0])",
+        "  print(shown(rasterTexturedTriangles(color, depth, 4, 0, xs, ys, zs, rs, gs, bs, ws, us, vs, texels, 2, 0, 0)))",
+        "  print(shown(rasterTexturedTriangles(color, depth, 4, 0, xs, ys, zs, rs, gs, bs, ws, us, vs, texels, 2, 1, 1)))",
+        "  print(shown(rasterTexturedTriangles(color, depth, 4, 0, xs, ys, zs, rs, gs, bs, ws, us, vs, texels, 3, 0, 0)) + \" \" + shown(rasterTexturedTriangles(color, depth, 4, 0, xs, ys, zs, rs, gs, bs, ws, us, vs, texels, 2, 2, 0)))",
+        "  let nx = lanes([0.0, 0.3, -0.2, 0.0, 0.1, 0.0])",
+        "  let ny = lanes([0.0, 0.1, 0.4, 1.0, 0.2, 0.0])",
+        "  let nz = lanes([1.0, 0.9, 0.8, 0.5, -1.0, 1.0])",
+        "  let px = lanes([0.0, 1.0, 0.0, 1.0, 1.0, 0.0])",
+        "  let py = lanes([0.0, 0.0, 1.0, 0.0, 1.0, 1.0])",
+        "  let pz = lanes([0.0, 0.0, 0.0, 0.5, 0.5, 0.5])",
+        "  let uniform = lanes([0.5, 0.5, 3.0, 0.3, 0.8, 0.5, 1.0, 0.95, 0.9, 0.15, 32.0, 0.6, 0.04, 0.6, 0.7, 0.9, 0.2, 0.35, 0.8, 0.995])",
+        "  print(shown(rasterShadedTriangles(color, depth, 4, 0, xs, ys, zs, rs, gs, bs, ws, nx, ny, nz, px, py, pz, uniform)))",
+        "  print(shown(rasterShadedTriangles(color, depth, 4, 0, xs, ys, zs, rs, gs, bs, ws, nx, ny, nz, px, py, pz, lanes([1.0]))))",
+        "  0",
+        "}" ]
+      , "Some(0x8000ff008000ff00) Some(0x) None Some(0x000002fe)\n0xbf2020ff806020ff409f20ff404cd9ff802060ff406060ff594cbfff4c4ca6ff40209fff734ca6ff664c8cff594c73ff8c4c8cff804c73ff734c59ff664c40ff [0.5, 0.5, 0.5, 0.33125, 0.5, 0.5, 0.49375, 0.45625, 0.5, 0.65625, 0.61875, 0.58125, 0.81875, 0.78125, 0.74375, 0.70625]\n0x000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]\n0xe31309ffb1430bff6b860dff384de1ffc21824ff785a2dff444cd4ff3c4dd4ff882255ff574dc1ff4e4cbeff444cbbff7a4d9eff714c96ff664d8cff574c80ff [0.5, 0.5, 0.5, 0.33125, 0.5, 0.5, 0.49375, 0.45625, 0.5, 0.65625, 0.61875, 0.58125, 0.81875, 0.78125, 0.74375, 0.70625]\nNone\nNone None None None\n0xe30000ffb10000ff008600ff004d00ffc20000ff780000ff004c00ff004d00ff880000ff004d00ff004c00ff004c00ff000000ff000000ff000000ff000000ff [0.5, 0.5, 0.5, 0.33125, 0.5, 0.5, 0.49375, 0.45625, 0.5, 0.65625, 0.61875, 0.58125, 1.0, 1.0, 1.0, 1.0]\n0xe30000ffae0100ff304a00ff004d00ffc20000ff5f1300ff004c00ff004d00ff7e0006ff123b04ff004c00ff004c00ff000000ff000000ff000000ff000000ff [0.5, 0.5, 0.5, 0.33125, 0.5, 0.5, 0.49375, 0.45625, 0.5, 0.65625, 0.61875, 0.58125, 1.0, 1.0, 1.0, 1.0]\nNone None\n0x88120fff723011ff4e6014ff384ddaff7b1620ff58452bff4b53d5ff3b4cccff612044ff7e73deff5151beff414cb4ff9672b1ffb796d3ff644e8fff464f69ff [0.5, 0.5, 0.5, 0.33125, 0.5, 0.5, 0.49375, 0.45625, 0.5, 0.65625, 0.61875, 0.58125, 0.81875, 0.78125, 0.74375, 0.70625]\nNone\n" )
+  , ( "the broad phase answers touching pairs in order and refuses malformed bounds"
+      , program
+        [ "fn main() -> Int {"
+        , "  let minX = lanesFromArray([0.0, 2.0, 1.0, 5.0, -0.0, 0.0])"
+        , "  let maxX = lanesFromArray([1.0, 3.0, 2.0, 6.0, 0.0, 9.0])"
+        , "  let low = lanesFromArray([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])"
+        , "  let high = lanesFromArray([1.0, 1.0, 1.0, 1.0, 1.0, 1.0])"
+        , "  let minZ = lanesFromArray([0.0, 0.0, 0.0, 0.0, 0.0, 5.0])"
+        , "  let maxZ = lanesFromArray([1.0, 1.0, 1.0, 1.0, 1.0, 6.0])"
+        , "  print(show(lanesOverlapPairs(minX, maxX, low, high, minZ, maxZ)))"
+        , "  print(show(lanesOverlapPairs(lanesFromArray([0.0 / 0.0, 2.0, 1.0, 5.0, 0.0, 0.0]), maxX, low, high, minZ, maxZ)))"
+        , "  print(show(lanesOverlapPairs(lanesFromArray([0.0]), maxX, low, high, minZ, maxZ)))"
+        , "  print(show(lanesOverlapPairs(lanesFromArray([2.0, 2.0, 1.0, 5.0, 0.0, 0.0]), maxX, low, high, minZ, maxZ)))"
+        , "  let none = lanesFromArray([])"
+        , "  print(show(lanesOverlapPairs(none, none, none, none, none, none)))"
+        , "  0"
+        , "}" ]
+      , "Some([0, 2, 0, 4, 1, 2])\nNone\nNone\nNone\nSome([])\n" )
+  , ( "byte helpers, buffers and writes match the interpreter, refusals included"
       , program
         [ "fn main() -> Int {"
         , "  let b = bufferAlloc(24)"
@@ -26,6 +98,7 @@ kernelSuccessPrograms =
         , "  print(show(bufferCompare(w3, 0, w3, 8, 8)) + show(bufferCompare(w3, 8, w3, 0, 8)) + show(bufferCompare(w3, 0, w3, 0, 24)) + show(bufferCompare(w3, 0, b, 20, 8)) + show(bufferCompare(w3, 0, b, 0, 0)))"
         , "  print(show(bufferCopy(w3, 0, b, 4, 8)) + show(bufferCopy(w3, 0, b, 20, 8)) + show(bufferCopy(w3, 20, b, 0, 8)))"
         , "  print(show(bufferScanU64(w3, 0, 3, 18446744073709551614u64)) + show(bufferScanU64(w3, 0, 3, 18446744073709551615u64)) + show(bufferScanU64(w3, 0, 4, 1u64)) + show(bufferScanU64(w3, 8, 2, 18446744073709551614u64)) + show(bufferScanU64(w3, 0, 3, 7u64)))"
+        , "  print(show(bufferReadU64(w3, 9223372036854775804)) + show(bufferWriteU32(b, 9223372036854775806, 1u32)) + show(bufferFill(b, 8, 9223372036854775807, 1u8)) + show(bufferCompare(w3, 9223372036854775807, b, 0, 8)) + show(bufferCopy(w3, 0, b, 9223372036854775807, 8)) + show(bufferScanU64(w3, 8, 2305843009213693952, 1u64)))"
         , "  let alloc = bufferAlloc"
         , "  let rd = bufferReadU64"
         , "  let sz: fn(Bytes) -> Int = bufferSize"
@@ -33,7 +106,7 @@ kernelSuccessPrograms =
         , "  0"
         , "}"
         ]
-      , "0x000000000000000000000000000000000000000000000000 24 0x\n0xffffffffffffffff000000000000000000000000000000000xfffffffffffffffffeffffffffffffff00000000000000000xfffffffffffffffffeffffffffffffff00286bee000000000xfffffffffffffffffeffffffffffffff000000000000f83f0x000000000000000000000000000000000000000000000000\nSome(18446744073709551615)Some(-2)Some(4000000000)Some(1.5)\nNoneNoneSome(0)NoneNoneNone\nSome(0x0000ababab00000000000000000000000000000000000000)NoneSome(0x000000000000000000000000000000000000000000000000)None\nSome(1)Some(-1)Some(0)NoneSome(0)\nSome(0x00000000ffffffffffffffff000000000000000000000000)NoneNone\nSome(1)Some(0)NoneSome(0)None\n<builtin bufferAlloc>0x0000Some(18446744073709551615)24<builtin bufferReadU64>\n" )
+      , "0x000000000000000000000000000000000000000000000000 24 0x\n0xffffffffffffffff000000000000000000000000000000000xfffffffffffffffffeffffffffffffff00000000000000000xfffffffffffffffffeffffffffffffff00286bee000000000xfffffffffffffffffeffffffffffffff000000000000f83f0x000000000000000000000000000000000000000000000000\nSome(18446744073709551615)Some(-2)Some(4000000000)Some(1.5)\nNoneNoneSome(0)NoneNoneNone\nSome(0x0000ababab00000000000000000000000000000000000000)NoneSome(0x000000000000000000000000000000000000000000000000)None\nSome(1)Some(-1)Some(0)NoneSome(0)\nSome(0x00000000ffffffffffffffff000000000000000000000000)NoneNone\nSome(1)Some(0)NoneSome(0)None\nNoneNoneNoneNoneNoneNone\n<builtin bufferAlloc>0x0000Some(18446744073709551615)24<builtin bufferReadU64>\n" )
   , ( "column kernels over unsigned and float rows, NaN and signed zero included"
       , program
         [ "fn put(buffer: Bytes, row: Int, value: UInt64) -> Bytes {"
@@ -131,107 +204,191 @@ kernelSuccessPrograms =
 program :: [Text] -> Text
 program body = Text.unlines (["module Main", ""] <> body)
 
+{-| Programs that import the standard library; the counted run loads them through the program loader. -}
+kernelLibraryPrograms :: [(String, Text, Text)]
+kernelLibraryPrograms =
+  [ ( "an empty array compares with an array whose element a generic solved"
+      , program
+        [ "import Std.Iter as Iter"
+        , "import Std.Iter.Views as Views"
+        , "fn main() -> Int {"
+        , "  let joined = Views.join(Iter.items([Iter.empty[Int]()])).toArray()"
+        , "  print(display(joined == []) + \" \" + display([] == joined) + \" \" + display(joined != []))"
+        , "  0"
+        , "}" ]
+      , "true true false\n" )
+  , ( "binary kernels preserve wire bytes, recursive values and corrupt input"
+      , program
+        [ "import Std.Binary as Binary"
+        , "fn main() -> Int {"
+        , "  let encode = binaryEncode"
+        , "  let decode = binaryDecode"
+        , "  let nums = Binary.Reals(lanesFromArray([1.5, -0.0]))"
+        , "  let members = Binary.Items([Binary.Absent, Binary.Present(Binary.Flag(true)), Binary.Text(\"é\\0\"), Binary.Raw(bytesOf([255u8])), nums, Binary.Real(-1.25), Binary.Whole(-9223372036854775808)])"
+        , "  let ordered = Binary.Fields([(\"z\", members), (\"a\", Binary.Fields([(\"z\", Binary.Whole(7))]))])"
+        , "  let keyed = Binary.Record(mapOf([(\"a\", Binary.Record(mapOf([(\"z\", Binary.Whole(7))]))), (\"z\", members)]))"
+        , "  let picked = Binary.Picked(\"C\", mapOf([(\"x\", keyed)]))"
+        , "  let choice = Binary.Choice(\"C\", [(\"x\", keyed)])"
+        , "  print(show(encode(&Binary.Whole(-7))))"
+        , "  print(show(decode(encode(&ordered)) == Ok(keyed)))"
+        , "  print(show(binaryDecode(binaryEncode(&choice)) == Ok(picked)))"
+        , "  print(show(binaryEncode(&picked) == encode(&choice)))"
+        , "  print(show(decode(bytesOf([]))))"
+        , "  print(show(decode(bytesOf([0u8, 0u8, 0u8, 0u8, 7u8, 0u8]))))"
+        , "  print(show(decode(bytesOf([0u8, 0u8, 0u8, 0u8, 3u8, 1u8, 0u8, 0u8, 0u8, 255u8]))))"
+        , "  print(show(decode(bytesOf([0u8, 0u8, 0u8, 0u8, 5u8, 255u8, 255u8, 255u8, 255u8]))))"
+        , "  0"
+        , "}" ]
+      , "0x0000000000f9ffffffffffffff\ntrue\ntrue\ntrue\nErr(\"the bytes end inside a node\")\nErr(\"1 bytes follow the root node\")\nErr(\"text that is not UTF-8\")\nErr(\"the bytes end inside a node\")\n" )
+  , ("always-fitting conversions widen directly, and unwrapOr over one keeps its order", program
+      [ "import Std.Option as Option"
+      , "import Std.Option {unwrapOr}"
+      , "fn noisy(label: Str, value: Int) -> Int {", "  print(label)", "  value", "}"
+      , "fn byte(value: Int) -> UInt8 { Option.unwrapOr(convertInteger[UInt8](value), 0u8) }"
+      , "fn main() -> Int {"
+      , "  let octets = bytesOf([0u8, 7u8, 255u8]).toArray()"
+      , "  var total = 0"
+      , "  for octet in octets { total = total + Option.unwrapOr(convertInteger[Int](octet), noisy(\"fallback\", 99)) }"
+      , "  print(display(total))"
+      , "  let wide: UInt64 = unwrapOr(convertInteger[UInt64](4294967295u32), 1u64)"
+      , "  let signed: Int64 = Option.unwrapOr(convertInteger[Int64](-128i8), 0i64)"
+      , "  let big: BigInt = Option.unwrapOr(convertInteger[BigInt](9223372036854775807), 0)"
+      , "  print(display(wide) + \" \" + display(signed) + \" \" + display(big))"
+      , "  print(show(convertInteger[Int16](200u8)) + \" \" + show(convertInteger[UInt8](-1i8)) + \" \" + show(convertInteger[Int8](200u8)))"
+      , "  print(display(byte(300)) + \" \" + display(byte(42)) + \" \" + display(Option.unwrapOr(convertInteger[UInt8](-5), 9u8)))"
+      , "  0", "}" ]
+    , "fallback\nfallback\nfallback\n262\n4294967295 -128 9223372036854775807\nSome(200) None None\n0 42 9\n")
+  , ("kept HTML fragments render once, match a direct render, and stop keeping when full", program
+      [ "import Std.Html as Html"
+      , "import Std.Html.Memo as Memo"
+      , "fn footer(label: Str) -> Html.Html {"
+      , "  print(\"built \" + label)"
+      , "  Html.element(\"footer\", &[(\"class\", \"site & co\")], &[Html.text(\"<\" + label + \">\")])"
+      , "}"
+      , "fn main() -> Int {"
+      , "  let memo = Memo.cache(2)"
+      , "  let direct = Html.render(&footer(\"a\"))"
+      , "  let first = Html.render(&Memo.fragment(&memo, \"a\", fn() -> Html.Html { footer(\"a\") }))"
+      , "  let second = Html.render(&Memo.fragment(&memo, \"a\", fn() -> Html.Html { footer(\"a\") }))"
+      , "  print(display(first == direct) + \" \" + display(second == direct) + \" \" + display(Memo.size(&memo)))"
+      , "  let b = Memo.kept(&memo, \"b\", fn() -> Str { \"bee\" })"
+      , "  let c = Memo.kept(&memo, \"c\", fn() -> Str { \"sea\" })"
+      , "  let c2 = Memo.kept(&memo, \"c\", fn() -> Str { \"sea again\" })"
+      , "  print(b + \" \" + c + \" \" + c2 + \" \" + display(Memo.size(&memo)))"
+      , "  print(Html.document(&Html.element(\"body\", &[], &[Memo.fragment(&memo, \"a\", fn() -> Html.Html { footer(\"never\") })])))"
+      , "  0", "}" ]
+    , "built a\nbuilt a\ntrue true 1\nbee sea sea again 2\n<!DOCTYPE html>\n<body><footer class=\"site &amp; co\">&lt;a&gt;</footer></body>\n")
+  , ("URL components percent-encode in one pass, unchanged text included", program
+      [ "import Std.Url as Url"
+      , "fn main() -> Int {"
+      , "  let samples = [\"Std.Http\", \"\", \"a b&c=d/e?f#g\", \"~tilde_ok-1.2\", \"caf\233\&\", \"\128512\&!\", \"100%\", \"+plus+\"]"
+      , "  for sample in samples { print(\"[\" + Url.encodeComponent(sample) + \"]\") }"
+      , "  let encode = urlEncodeComponent"
+      , "  print(encode(\"x y\") + \" \" + display(encode(\"same\") == \"same\"))"
+      , "  print(Url.renderQuery(&[(\"q\", \"pudu lang\"), (\"page\", \"2&3\")]))"
+      , "  0", "}" ]
+    , "[Std.Http]\n[]\n[a%20b%26c%3Dd%2Fe%3Ff%23g]\n[~tilde_ok-1.2]\n[caf%C3%A9]\n[%F0%9F%98%80%21]\n[100%25]\n[%2Bplus%2B]\nx%20y true\nq=pudu%20lang&page=2%263\n")
+  , ("HTML lists, every void element and a wide set of attributes render as the interpreter and the library writer do", program
+      [ "import Std.Html as H"
+      , "import Std.Html {Html, Element, Text, Fragment, Trusted}"
+      , "import Std.Html.Build as B"
+      , "import Std.Html.Build {Building}"
+      , ""
+      , "fn both(page: &Html) -> Str {"
+      , "  let fast = H.render(page)"
+      , "  let written = H.renderChunks(page).join(\"\")"
+      , "  if fast == written { fast } else { \"MISMATCH \" + fast + \" != \" + written }"
+      , "}"
+      , ""
+      , "fn main() -> Int {"
+      , "  let global = [(\"id\", \"main\"), (\"class\", \"a b\"), (\"style\", \"color: red; font: \\\"x\\\"\"), (\"title\", \"T <&> 'q' \\\"dq\\\"\"), (\"lang\", \"es\"), (\"dir\", \"rtl\"),"
+      , "    (\"hidden\", \"hidden\"), (\"tabindex\", \"-1\"), (\"accesskey\", \"k\"), (\"contenteditable\", \"true\"), (\"draggable\", \"false\"), (\"spellcheck\", \"true\"),"
+      , "    (\"translate\", \"no\"), (\"role\", \"navigation\"), (\"aria-label\", \"Main \\u{e9}\"), (\"aria-hidden\", \"true\"), (\"data-id\", \"42\"), (\"data-x.y:z_1\", \"\"),"
+      , "    (\"onclick\", \"alert(1)\"), (\"onLoad\", \"x\"), (\"ONMOUSEOVER\", \"y\"), (\"oNfocus\", \"z\"), (\"on\", \"kept?\"), (\"one\", \"kept\"), (\"1bad\", \"z\"), (\"bad name\", \"z\"), (\"\", \"z\"), (\"ka\\u{e9}\", \"z\")]"
+      , "  print(both(&Element(\"div\", global, [Text(\"body\")])))"
+      , "  let form = [(\"action\", \"/send?a=1&b=2\"), (\"method\", \"post\"), (\"enctype\", \"multipart/form-data\"), (\"target\", \"_blank\"), (\"autocomplete\", \"off\"), (\"novalidate\", \"novalidate\")]"
+      , "  let field = [(\"type\", \"email\"), (\"name\", \"who\"), (\"value\", \"a\\\"b<c>\"), (\"placeholder\", \"you@example.test\"), (\"required\", \"required\"), (\"disabled\", \"\"),"
+      , "    (\"readonly\", \"readonly\"), (\"maxlength\", \"80\"), (\"minlength\", \"3\"), (\"min\", \"1\"), (\"max\", \"9\"), (\"step\", \"0.5\"), (\"pattern\", \"[a-z]+@.*\"), (\"autofocus\", \"autofocus\"),"
+      , "    (\"multiple\", \"multiple\"), (\"checked\", \"checked\"), (\"list\", \"suggestions\"), (\"size\", \"20\"), (\"form\", \"f1\"), (\"inputmode\", \"email\")]"
+      , "  print(both(&Element(\"form\", form, [Element(\"label\", [(\"for\", \"who\")], [Text(\"Email\")]), Element(\"input\", field, [Text(\"dropped child\")]),"
+      , "    Element(\"select\", [(\"name\", \"pick\"), (\"multiple\", \"multiple\")], [Element(\"option\", [(\"value\", \"1\"), (\"selected\", \"selected\")], [Text(\"One\")]), Element(\"option\", [(\"value\", \"2\")], [Text(\"Two & more\")])]),"
+      , "    Element(\"textarea\", [(\"rows\", \"3\"), (\"cols\", \"40\"), (\"wrap\", \"soft\")], [Text(\"line <1>\\nline 2\")]), Element(\"button\", [(\"type\", \"submit\"), (\"formaction\", \"/alt\")], [Text(\"Go\")])])))"
+      , "  let media = [(\"src\", \"/i.png\"), (\"alt\", \"A \\\"quoted\\\" alt\"), (\"width\", \"34\"), (\"height\", \"33\"), (\"srcset\", \"/i.png 1x, /i2.png 2x\"), (\"sizes\", \"(max-width: 600px) 100vw\"),"
+      , "    (\"loading\", \"lazy\"), (\"decoding\", \"async\"), (\"crossorigin\", \"anonymous\"), (\"referrerpolicy\", \"no-referrer\"), (\"usemap\", \"#m\")]"
+      , "  print(both(&Fragment([Element(\"img\", media, []), Element(\"a\", [(\"href\", \"https://example.test/?q=a b&r=<x>\"), (\"rel\", \"noopener noreferrer\"), (\"download\", \"f.txt\"), (\"hreflang\", \"en\"), (\"target\", \"_self\")], [Text(\"link\")]),"
+      , "    Element(\"link\", [(\"rel\", \"stylesheet\"), (\"href\", \"/s.css\"), (\"media\", \"screen\"), (\"integrity\", \"sha384-abc+/=\"), (\"crossorigin\", \"\")], []),"
+      , "    Element(\"video\", [(\"controls\", \"controls\"), (\"autoplay\", \"\"), (\"muted\", \"muted\"), (\"loop\", \"loop\"), (\"poster\", \"/p.jpg\"), (\"preload\", \"none\")], [Element(\"source\", [(\"src\", \"/v.mp4\"), (\"type\", \"video/mp4\")], []), Element(\"track\", [(\"kind\", \"captions\"), (\"src\", \"/c.vtt\"), (\"srclang\", \"en\"), (\"default\", \"default\")], [])])])))"
+      , "  print(both(&Element(\"table\", [(\"class\", \"grid\")], [Element(\"tr\", [], [Element(\"th\", [(\"scope\", \"col\"), (\"abbr\", \"N\")], [Text(\"Name\")]), Element(\"th\", [(\"colspan\", \"2\")], [Text(\"Span\")])]),"
+      , "    Element(\"tr\", [], [Element(\"td\", [(\"rowspan\", \"2\"), (\"headers\", \"h1 h2\")], [Text(\"a\")]), Element(\"td\", [], [Text(\"b\")]), Element(\"td\", [], [Text(\"c\")])])])))"
+      , "  let voids = [\"area\", \"base\", \"br\", \"col\", \"embed\", \"hr\", \"img\", \"input\", \"link\", \"meta\", \"source\", \"track\", \"wbr\", \"BR\", \"Img\", \"div\"]"
+      , "  var vparts: Array[Html] = []"
+      , "  for name in voids { vparts = vparts.push(Element(name, [(\"data-v\", name)], [Text(\"x\")])) }"
+      , "  print(both(&Fragment(vparts)))"
+      , "  print(both(&H.list(false, &[(\"class\", \"plain\")], &[Text(\"one\"), Text(\"two & <three>\"), Fragment([])])))"
+      , "  print(both(&H.list(true, &[(\"start\", \"3\"), (\"reversed\", \"reversed\"), (\"type\", \"i\")], &[Text(\"a\"), H.list(false, &[], &[Text(\"nested <1>\"), H.list(true, &[], &[Text(\"deep\")])]), Trusted(\"<b>raw</b>\")])))"
+      , "  print(both(&Element(\"ul\", [], [])))"
+      , "  print(both(&Element(\"dl\", [], [Element(\"dt\", [], [Text(\"term\")]), Element(\"dd\", [], [Text(\"definition\")])])))"
+      , "  let built = B.ul().class(\"nav\").role(\"list\").holding(["
+      , "      B.li().holding([B.a().at(\"href\", \"/docs\").class(\"active\").label(\"Docs \\u{e9}\").says(\"Docs\")]),"
+      , "      B.li().holding([B.a().at(\"href\", \"/x?a=1&b=<2>\").data(\"track\", \"nav\").says(\"X & Y\")]),"
+      , "      B.li().holding([B.input().kind(\"checkbox\").checked().required().disabled().at(\"name\", \"c\").at(\"onclick\", \"evil()\")]),"
+      , "      B.li().class(\"last\").class(\"extra\").at(\"id\", \"first\").at(\"id\", \"replaced\").says(\"last\")])"
+      , "  print(both(&built.html()))"
+      , "  print(H.document(&Element(\"html\", [(\"lang\", \"en\")], [Element(\"head\", [], [Element(\"meta\", [(\"charset\", \"utf-8\")], []), Element(\"title\", [], [Text(\"T&T\")])]), Element(\"body\", [], [built.html()])])))"
+      , "  0"
+      , "}" ]
+    , "<div id=\"main\" class=\"a b\" style=\"color: red; font: &quot;x&quot;\" title=\"T &lt;&amp;&gt; &#39;q&#39; &quot;dq&quot;\" lang=\"es\" dir=\"rtl\" hidden=\"hidden\" tabindex=\"-1\" accesskey=\"k\" contenteditable=\"true\" draggable=\"false\" spellcheck=\"true\" translate=\"no\" role=\"navigation\" aria-label=\"Main \233\&\" aria-hidden=\"true\" data-id=\"42\" data-x.y:z_1=\"\">body</div>\n<form action=\"/send?a=1&amp;b=2\" method=\"post\" enctype=\"multipart/form-data\" target=\"_blank\" autocomplete=\"off\" novalidate=\"novalidate\"><label for=\"who\">Email</label><input type=\"email\" name=\"who\" value=\"a&quot;b&lt;c&gt;\" placeholder=\"you@example.test\" required=\"required\" disabled=\"\" readonly=\"readonly\" maxlength=\"80\" minlength=\"3\" min=\"1\" max=\"9\" step=\"0.5\" pattern=\"[a-z]+@.*\" autofocus=\"autofocus\" multiple=\"multiple\" checked=\"checked\" list=\"suggestions\" size=\"20\" form=\"f1\" inputmode=\"email\" /><select name=\"pick\" multiple=\"multiple\"><option value=\"1\" selected=\"selected\">One</option><option value=\"2\">Two &amp; more</option></select><textarea rows=\"3\" cols=\"40\" wrap=\"soft\">line &lt;1&gt;\nline 2</textarea><button type=\"submit\" formaction=\"/alt\">Go</button></form>\n<img src=\"/i.png\" alt=\"A &quot;quoted&quot; alt\" width=\"34\" height=\"33\" srcset=\"/i.png 1x, /i2.png 2x\" sizes=\"(max-width: 600px) 100vw\" loading=\"lazy\" decoding=\"async\" crossorigin=\"anonymous\" referrerpolicy=\"no-referrer\" usemap=\"#m\" /><a href=\"https://example.test/?q=a b&amp;r=&lt;x&gt;\" rel=\"noopener noreferrer\" download=\"f.txt\" hreflang=\"en\" target=\"_self\">link</a><link rel=\"stylesheet\" href=\"/s.css\" media=\"screen\" integrity=\"sha384-abc+/=\" crossorigin=\"\" /><video controls=\"controls\" autoplay=\"\" muted=\"muted\" loop=\"loop\" poster=\"/p.jpg\" preload=\"none\"><source src=\"/v.mp4\" type=\"video/mp4\" /><track kind=\"captions\" src=\"/c.vtt\" srclang=\"en\" default=\"default\" /></video>\n<table class=\"grid\"><tr><th scope=\"col\" abbr=\"N\">Name</th><th colspan=\"2\">Span</th></tr><tr><td rowspan=\"2\" headers=\"h1 h2\">a</td><td>b</td><td>c</td></tr></table>\n<area data-v=\"area\" /><base data-v=\"base\" /><br data-v=\"br\" /><col data-v=\"col\" /><embed data-v=\"embed\" /><hr data-v=\"hr\" /><img data-v=\"img\" /><input data-v=\"input\" /><link data-v=\"link\" /><meta data-v=\"meta\" /><source data-v=\"source\" /><track data-v=\"track\" /><wbr data-v=\"wbr\" /><BR data-v=\"BR\">x</BR><Img data-v=\"Img\">x</Img><div data-v=\"div\">x</div>\n<ul class=\"plain\"><li>one</li><li>two &amp; &lt;three&gt;</li><li></li></ul>\n<ol start=\"3\" reversed=\"reversed\" type=\"i\"><li>a</li><li><ul><li>nested &lt;1&gt;</li><li><ol><li>deep</li></ol></li></ul></li><li><b>raw</b></li></ol>\n<ul></ul>\n<dl><dt>term</dt><dd>definition</dd></dl>\n<ul class=\"nav\" role=\"list\"><li><a href=\"/docs\" class=\"active\" aria-label=\"Docs \233\&\">Docs</a></li><li><a href=\"/x?a=1&amp;b=&lt;2&gt;\" data-track=\"nav\">X &amp; Y</a></li><li><input type=\"checkbox\" checked=\"checked\" required=\"required\" disabled=\"disabled\" name=\"c\" /></li><li class=\"last extra\" id=\"replaced\">last</li></ul>\n<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\" /><title>T&amp;T</title></head><body><ul class=\"nav\" role=\"list\"><li><a href=\"/docs\" class=\"active\" aria-label=\"Docs \233\&\">Docs</a></li><li><a href=\"/x?a=1&amp;b=&lt;2&gt;\" data-track=\"nav\">X &amp; Y</a></li><li><input type=\"checkbox\" checked=\"checked\" required=\"required\" disabled=\"disabled\" name=\"c\" /></li><li class=\"last extra\" id=\"replaced\">last</li></ul></body></html>\n")
+  ]
+
 {-| Refusals keep their codes, messages and spans through every kernel family. -}
 kernelRefusalPrograms :: [(String, Text)]
 kernelRefusalPrograms =
-  [ ( "flat table primitives, degenerate tables and a negative capacity"
+  [ ( "binary writer refuses duplicate fields through a builtin value"
       , program
-        [ "import Std.FlatMap as Flat"
-        , "import Std.FlatMap {FlatMap}"
-        , ""
-        , "fn key(index: Int) -> UInt64 {"
-        , "  match convertInteger[UInt64](index) { case Some(word) => word"
-        , "    case None => 0u64 }"
-        , "}"
+        [ "import Std.Binary as Binary"
+        , "fn main() -> Int {"
+        , "  let encode = binaryEncode"
+        , "  print(show(encode(&Binary.Fields([(\"x\", Binary.Absent), (\"x\", Binary.Absent)]))))"
+        , "  0"
+        , "}" ] )
+  , ( "flat table primitives, degenerate tables and a negative capacity"
+      , flatTableProgram
+        [ "  let bad: FlatMap[Str] = swissTableEmpty(0 - 1)"
+        , "  print(show(bad))" ] )
+  , ( "HTML pages render and document as the interpreter does: escaping, refused names, handlers, void elements and deep nesting"
+      , program
+        [ "import Std.Html as H"
+        , "import Std.Html {Html, Element, Text, Fragment, Trusted}"
         , ""
         , "fn main() -> Int {"
-        , "  var table: FlatMap[Str] = swissTableEmpty(3)"
-        , "  print(show(table) + display(swissTableSize(&table)) + show(swissTableLookup(&table, 4u64)) + show(swissTableEntries(&table)))"
-        , "  for index in 0..40 { table = swissTableInsert(&table, key(index * 7919), \"v\" + display(index)) }"
-        , "  print(display(table.capacity) + \" \" + display(swissTableSize(&table)) + show(swissTableLookup(&table, 7919u64)) + show(swissTableLookup(&table, 5u64)))"
-        , "  let before = table"
-        , "  table = swissTableInsert(&table, 7919u64, \"again\")"
-        , "  for index in 0..20 { table = swissTableDelete(&table, key(index * 2 * 7919)) }"
-        , "  table = swissTableDelete(&table, 99u64)"
-        , "  print(display(swissTableSize(&table)) + show(swissTableLookup(&table, 7919u64)) + show(swissTableLookup(&table, 0u64)) + show(swissTableLookup(&before, 0u64)) + display(swissTableSize(&before)))"
-        , "  for index in 0..10 { table = swissTableInsert(&table, key(index * 2 * 7919), \"back\") }"
-        , "  print(show(swissTableEntries(&table)))"
-        , "  print(show(table))"
-        , "  let made = Flat.empty[Int](100)"
-        , "  let filled = Flat.insert(&made, 18446744073709551615u64, 5)"
-        , "  print(display(made.capacity) + show(Flat.get(&filled, 18446744073709551615u64)) + display(Flat.containsKey(&filled, 1u64)) + display(Flat.size(&filled)) + show(Flat.entries(&filled)) + display(Flat.isEmpty(&made)) + show(Flat.remove(&filled, 18446744073709551615u64)))"
-        , "  let odd: FlatMap[Int] = FlatMap{capacity: 0, count: 0, ctrl: bucketsOf(), slots: bucketsOf()}"
-        , "  let grown = swissTableInsert(&odd, 3u64, 4)"
-        , "  print(show(grown) + show(swissTableLookup(&grown, 3u64)) + show(swissTableDelete(&grown, 3u64)))"
-        , "  let small: FlatMap[Int] = FlatMap{capacity: 3, count: 0, ctrl: bucketsOf(), slots: bucketsOf()}"
-        , "  let three = swissTableInsert(&swissTableInsert(&small, 1u64, 1), 2u64, 2)"
-        , "  print(show(three) + show(swissTableLookup(&three, 2u64)) + show(swissTableLookup(&three, 1u64)))"
-        , "  let insert: fn(&FlatMap[Str], UInt64, Str) -> FlatMap[Str] = swissTableInsert"
-        , "  let size: fn(&FlatMap[Str]) -> Int = swissTableSize"
-        , "  let find: fn(&FlatMap[Str], UInt64) -> Option[Str] = swissTableLookup"
-        , "  let fresh: fn(Int) -> FlatMap[Str] = swissTableEmpty"
-        , "  let one = insert(&fresh(1), 9u64, \"nine\")"
-        , "  print(show(insert) + display(size(&one)) + show(find(&one, 9u64)) + show(find(&one, 8u64)))"
-        , "  let bad: FlatMap[Str] = swissTableEmpty(0 - 1)"
-        , "  print(show(bad))"
+        , "  let attributes = [(\"class\", \"a&b<c>\\\"d'e\"), (\"onClick\", \"x\"), (\"ONLOAD\", \"y\"), (\"data-x.y:z_1\", \"\"), (\"1bad\", \"z\"), (\"bad name\", \"z\"), (\"\", \"z\"), (\"\233\&t\233\&\", \"z\"), (\"o\", \"kept\")]"
+        , "  let pages = ["
+        , "    Text(\"plain & <tag> \\\"quoted\\\" 'single' \233\&\128512\&\"),"
+        , "    Trusted(\"<b>raw & kept</b>\"),"
+        , "    Fragment([]),"
+        , "    Fragment([Text(\"a\"), Fragment([Text(\"<b>\")]), Trusted(\"&amp;\")]),"
+        , "    Element(\"div\", attributes, [Text(\"x\"), Element(\"br\", [], [Text(\"dropped\")]), Element(\"IMG\", [(\"src\", \"a\")], [])]),"
+        , "    Element(\"bad tag\", [(\"id\", \"gone\")], [Element(\"p\", [], [Text(\"kept\")])]),"
+        , "    Element(\"\", [], [Text(\"bare\")]),"
+        , "    Element(\"x-y\", [], []),"
+        , "    H.div(&[H.classes(&[\"one\", \"two\"]), H.flag(\"hidden\")], &[H.each(&[1, 2, 3], fn(n: Int) -> Html { H.span(&[], &[H.text(display(n))]) })]),"
+        , "  ]"
+        , "  for page in pages {"
+        , "    print(H.render(&page))"
+        , "    print(H.document(&page))"
+        , "    print(display(htmlRender(&page, false) == H.renderChunks(&page).join(\"\")))"
+        , "  }"
+        , "  var deep = Text(\"core\")"
+        , "  for index in 0..20000 { deep = if index % 2 == 0 { Element(\"i\", [], [deep]) } else { Fragment([deep, Text(\"&\")]) } }"
+        , "  let written = H.render(&deep)"
+        , "  print(display(written.length()) + \" \" + written.slice(0, 40) + \" \" + written.slice(written.length() - 40, written.length()))"
+        , "  let render = htmlRender"
+        , "  print(render(&Element(\"p\", [], [Text(\"via value\")]), true))"
         , "  0"
-        , "}"
-        ] )
+        , "}" ] )
   , ( "JSON, XML and CSV codecs over accepted and refused inputs, depth bounds included"
-      , program
-        [ "import Std.Json as J"
-        , "import Std.Json {Json, Null, Boolean, Number, Fractional, Text, List, Object}"
-        , "import Std.Xml as Xml"
-        , "import Std.Csv as Csv"
-        , ""
-        , "fn main() -> Int {"
-        , "  let texts = [ \"null\", \" true \", \"false\", \"0\", \"-0\", \"-12\", \"9223372036854775807\", \"9223372036854775808\", \"-9223372036854775808\", \"1.5\", \"-2e10\", \"1E+2\", \"01\", \"1.\", \".5\", \"1e\", \"-\", \"\\\"\\\"\", \"\\\"a\\\\n\\\\t\\\\\\\"\\\\\\\\\\\\/\\\\b\\\\f\\\\r\\\"\", \"\\\"\\\\u00e9\\\\u4e2d\\\\ud83d\\\\ude00\\\\u0000x\\\"\", \"\\\"\\\\ud83d\\\"\", \"\\\"\\\\udc00\\\"\", \"\\\"\\\\ud83dx\\\"\", \"\\\"\\\\u12g4\\\"\", \"\\\"bad\\\\q\\\"\", \"\\\"open\", \"\\\"h\233\&llo \9731\& \128512\&\\\"\", \"[]\", \"[ ]\", \"[1, 2 ,3]\", \"[1,]\", \"[,1]\", \"[1 2]\", \"\\{\\}\", \"\\{ \\}\", \"\\{\\\"a\\\":1,\\\"b\\\":[true,null,\\{\\\"c\\\":\\\"d\\\"\\}],\\\"a\\\":2\\}\", \"\\{\\\"a\\\" 1\\}\", \"\\{a:1\\}\", \"\\{\\\"a\\\":1,\\}\", \"[[[[[[[[[[1]]]]]]]]]]\", \"tru\", \"nulll\", \"1 2\", \"\", \"  \", \"[\\\"x\\\"]  \\n\\t\", \"\\\"tab\\there\\\"\", \"\\{\\\"k\\\":-0.0e-0\\}\" ]"
-        , "  for text in texts {"
-        , "    let decoded = jsonDecode(text)"
-        , "    match decoded {"
-        , "      case Some(value) => print(show(value) + \" | \" + jsonEncode(&value, false) + \" | \" + jsonEncode(&value, true))"
-        , "      case None => print(\"none: \" + show(J.decode(text)))"
-        , "    }"
-        , "  }"
-        , "  var deep = \"\""
-        , "  for index in 0..512 { deep = deep + \"[\" }"
-        , "  var close = \"\""
-        , "  for index in 0..512 { close = close + \"]\" }"
-        , "  print(display(match jsonDecode(deep + close) { case Some(_) => 1"
-        , "    case None => 0 }) + display(match jsonDecode(\"[\" + deep + close + \"]\") { case Some(_) => 1"
-        , "    case None => 0 }))"
-        , "  let built = Json.Object([(\"ctl\", Json.Text(\"\\u{1}\\u{1f}\\u{7f}\\\"\\\\/\")), (\"n\", Json.Number(-9223372036854775807 - 1)), (\"f\", Json.Fractional(\"1.50\")), (\"l\", Json.List([Json.Null, Json.Boolean(false), Json.List([]), Json.Object([])]))])"
-        , "  print(jsonEncode(&built, false))"
-        , "  print(jsonEncode(&built, true))"
-        , "  print(J.encode(&built) + show(J.decode(J.encodePretty(&built)) == Ok(built)))"
-        , "  let documents = [ \"<a/>\", \"<a></a>\", \"  <?xml version=\\\"1.0\\\"?>\\n<!-- note --><root a=\\\"1\\\" b='two &amp; &lt;3&gt; &quot;q&quot; &apos;s&apos; &#65;&#x42;&#x1F600;&#xD800;&#99999999;&unknown;&#;&#x; &toolongentityname; & alone'>text <b>bold</b><!-- c --><![CDATA[raw <&> ]]><?pi x?> tail&amp;\\n <c d=\\\"\\\"/> \\u{a0}\\u{3000} </root> trailing\", \"<a b=\\\"1\\\" b=\\\"2\\\"/>\", \"<a b=1/>\", \"<a b/>\", \"<a\", \"<a>\", \"<a></b>\", \"<a><b></a></b>\", \"<!DOCTYPE x><a/>\", \"<?xml?\", \"<!-- x\", \"\", \"   \", \"text\", \"<a>&#x110000;&#12;&#0;</a>\", \"<ns:tag xmlns:ns=\\\"u\\\"><ns:child/></ns:tag>\", \"<a>\\n  <b/>\\n</a  >\", \"<a x = 'y' ></a>\", \"< a/>\", \"<a/ >\", \"<\233\& \252\&=\\\"\241\&\\\">\223\&</\233\&>\", \"<a><![CDATA[x]]</a>\", \"<a><?pi</a>\", \"<a><!-- x</a>\", \"<a>]]></a>\" ]"
-        , "  for document in documents {"
-        , "    match xmlDecode(document) {"
-        , "      case Some(tag) => print(show(tag))"
-        , "      case None => print(\"none: \" + show(Xml.decode(document)))"
-        , "    }"
-        , "  }"
-        , "  var nest = \"\""
-        , "  var unnest = \"\""
-        , "  for index in 0..512 { nest = nest + \"<n>\""
-        , "    unnest = unnest + \"</n>\" }"
-        , "  print(display(match xmlDecode(nest + unnest) { case Some(_) => 1"
-        , "    case None => 0 }) + display(match xmlDecode(\"<n>\" + nest + unnest + \"</n>\") { case Some(_) => 1"
-        , "    case None => 0 }))"
-        , "  let sheets = [ \"a,b,c\\n1,2,3\\n\", \"a,b\\r\\n\\\"q,1\\\",\\\"he said \\\"\\\"hi\\\"\\\"\\\"\\r\\nlast,row\", \"\", \"\\n\\n\", \"no newline\", \"x,\\\"open\\n\", \"x,\\\"q\\\"\", \"\233\&,\9731\&\\n\128512\&,\\n\", \"a\\r,b\\r\\n\", \"\\\"a\\\"b\\\"c\\\",d\\n\", \"a,b\\n\\\"\" ]"
-        , "  for sheet in sheets {"
-        , "    print(show(csvRecords(sheet.toBytes(), \",\")) + show(csvRecords(sheet.toBytes(), \";\")))"
-        , "  }"
-        , "  print(show(csvRecords(bytesOf([97u8, 255u8, 10u8]), \",\")) + show(csvRecords(bytesOf([97u8, 10u8, 255u8]), \",\")) + show(csvRecords(bytesOf([97u8, 10u8, 255u8, 44u8]), \",\")) + show(csvRecords(bytesOf([195u8, 10u8]), \",\")))"
-        , "  let decode = jsonDecode"
-        , "  let encode = jsonEncode"
-        , "  let xml = xmlDecode"
-        , "  let csv = csvRecords"
-        , "  print(show(decode) + show(decode(\"[1]\")) + encode(&Json.Null, true) + show(xml(\"<q/>\")) + show(csv(\"a\\n\".toBytes(), \",\")) + show(encode))"
-        , "  print(show(csvRecords(\"a\\n\".toBytes(), \"\\\"\")))"
-        , "  0"
-        , "}"
-        ] )
+      , codecProgram
+        [ "  print(show(csvRecords(\"a\\n\".toBytes(), \"\\\"\")))" ] )
   , ( "a negative buffer size refuses at the call"
       , program
         [ "fn main() -> Int {"

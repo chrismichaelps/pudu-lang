@@ -29,9 +29,12 @@ and scopes; no narrowing at transfers, calls or stored values.
 ## Purpose and interface
 
 Lower the reachable function bodies selected by [[Compiler Lower]]. Exports
-`lowerEntryBody` and `lowerFunctionBody`, both returning accumulated state and
-an optional Core function. [[Compiler Lower State]] owns scopes, local numbering
-and program context; [[Compiler Lower Signature]] owns signature validation.
+`lowerEntryBody`, `lowerFunctionBody` and `lowerExpression`. The two body
+boundaries delegate to [[Compiler Lower Function Body]], supplying the block
+and expression callbacks; this module keeps the mutually recursive block,
+statement, expression and call traversal. [[Compiler Lower State]] owns scopes,
+local numbering and program context; [[Compiler Lower Signature]] owns
+signature validation.
 
 ```haskell
 lowerEntryBody :: Located Function -> LowerState -> (LowerState, Maybe CoreFunction)
@@ -89,6 +92,10 @@ inference, semantic rechecking and C emission are outside this module.
 
 Requires [[Compiler Lower Control]], [[Compiler Lower State]], [[Compiler Lower Signature]], [[Frontend Syntax]],
 [[Pudu Core]], and [[Integer Literal]]. Consumed by [[Compiler Lower]].
+
+## Always-fitting conversions (#1004)
+
+- A call that resolves to `Std.Option.unwrapOr` first offers itself to `lowerFittingUnwrap`; only a call it declines goes through the ordinary function call path.
 
 ## Grill Log
 
@@ -184,6 +191,25 @@ methods on a range.
 
 `bytesOf`, when the name is the prelude's, and byte methods go to
 [[Compiler Lower Bytes]]; an entry may return Bytes.
+
+## Calls through constants (#846)
+
+A call whose callee names a module constant, bare or qualified, is a call
+through a value: the constant is read as [[Compiler Lower Constant]] reads it
+(its folded value or its written initializer) and called with the arguments.
+
+Resolved Grill Log: route through `lowerValueCall` rather than a constant-only
+call path, so ordering, defaults and loans match every other value call.
+
+## Tuple and callable values
+
+Lower a single-member tuple through the ordinary tuple constructor. Resolve a dotted name as a constant, function value, or variant using the checked module scope. Apply recorded type arguments before lowering a named value.
+
+## Resolved Grill Log for #876 — Native callback lowering
+
+Recognize direct, imported and retained callback registration and unregister
+operations in the ordinary expression traversal. Evaluate the receiver or
+handler once, before dispatch.
 
 ## Referenced by
 
@@ -460,3 +486,187 @@ After nearer name/function/variant resolution, delegate the six text-view primit
 ## Indexed stores (#840)
 
 Dispatch `bucketsOf`, `hashOf`, `mixHash`, `multiMapAdd` and `multiMapContains` to [[Compiler Lower Store]] after the word-map primitives. Result admission uses treeType. Resolved Grill Log: local and module functions of the same name still win, as for every prelude name.
+
+## Host services, tasks and dynamic values (#846)
+
+An async function answers the task of its body: its Core body is the lifted
+task, and nothing runs until an await. An async entry is awaited immediately,
+with a Result unwrapped into the entry's own answer and a failure printed or
+turned into the exit status. `async with scope` delegates to [[Compiler Lower
+Scope]], and every `return`, failure, `break` and `continue` joins the scopes
+it leaves.
+
+Values widen to a `dynamic` expectation at every place a literal or operand is
+built: bindings, assignments, call arguments, array items, record fields, sum
+payloads and `match` arms. A static member on a written type such as
+`Option[Str].decode(json)` goes to [[Compiler Lower Method]] as an owned
+method. A `let` whose pattern tests a sequence length, at any depth, goes to
+[[Compiler Lower Match]]'s `lowerLetSequence` and stops with E7013 when the
+length differs. Constants dispatch through [[Compiler Lower Constant]], whose
+callback lets an unrepresented initializer lower where it is read.
+
+## Function-boundary split (#846)
+
+The entry and named-function shaping now live in [[Compiler Lower Function
+Body]]; this module passes `lowerExpression` and `lowerBlock` to it and keeps
+the single block/expression traversal. Resolved Grill Log: the traversal and
+the function boundary are separate responsibilities, so the split removes
+dispatch growth from this module instead of adding another concern. The module
+stays under the 500-line target. Written type-argument facts moved to
+[[Compiler Lower Generic]] with `writtenTypeArguments`.
+
+## Qualified foreign calls (#873)
+
+A call `Qualifier.f(...)` whose qualifier is a module tries the module's
+foreign declarations right after its functions. Resolved Grill Log: the
+order matches the evaluator's qualified lookup; a local qualifier still
+reaches method and field lowering.
+
+## Diverging pattern bindings (#935)
+
+A tuple, record, or sequence binding whose subject transfers control stops
+block lowering at that subject. It introduces no bindings or projections.
+
+## Foreign callable lookup (#956)
+
+After closer names and declared functions, a bare or qualified foreign
+declaration can be read through [[Compiler Lower Foreign]] as a value.
+
+### Resolved Grill Log
+
+The existing qualifier and local lookup rules apply to a callable read.
+
+## Checked aggregate branch joins (#956)
+
+Resolved Grill Log: when branch carriers differ, try the checked result
+carrier for both. A tuple, array or variant can widen dynamic members in
+place. Individual branch results and Never retain their original effects
+and transfers.
+
+## Local bindings with runtime alternatives (#956)
+
+Resolved Grill Log: a checked annotation remains the source contract.
+A local initialized from a runtime selection holds its concrete native
+alternatives. Subsequent reads and writes use that local carrier.
+
+## Explicit runtime return carriers (#956)
+
+Resolved Grill Log: internal synchronous bodies report the carrier their
+explicit returns produced. A replay projects it to the settled native
+signature. Return still preserves scope joins and unreachable operands.
+
+## Compound local carriers (#956)
+
+Resolved Grill Log: an annotation may retain native alternatives nested
+inside its initializer's carrier. The local and reads agree on the layout.
+
+Resolved Grill Log: ordinary assignments use the same projection as
+held-place assignments. Both statement and tail-position forms store
+through the local's established carrier.
+
+## Array callback inputs (#956)
+
+Resolved Grill Log: array lowering can request an expected native
+parameter layout while checking's facts continue to govern source name
+resolution and annotations. Ordinary expression lowering remains the
+entry for receivers and arguments with unchanged layouts.
+
+## Stored callable dispatch (#956)
+
+Resolved Grill Log: Indirect calls and array callbacks share callable adaptation. Written and stored callbacks keep their source name resolution.
+
+Resolved Grill Log: supply the bound traversal specializer to collection
+dispatch along with the source callback lowerer. A saved callback uses the
+retained operands rather than re-lowering their source expressions.
+
+## Runtime layouts in products (#956)
+
+Resolved Grill Log: An if joining different product carriers gives both branches a shared native product layout. Branch effects and transfers still run only on their original paths.
+
+## Runtime layouts in sum payloads (#956)
+
+Resolved Grill Log: Conditionals treat sums with the same declared type as aggregates and join their physical payload layouts.
+
+## Native task result layouts (#956)
+
+Resolved Grill Log: Await selects the held task and its result layout, then propagates a Result failure through the same continuation as try.
+
+## Mutable slot layout discovery (#956)
+
+Resolved Grill Log: Initialize a mutable binding with the settled layout required by its writes. The initializer still runs once at the declaration.
+
+Resolved Grill Log. Concrete held replacements and runtime alternatives
+both contribute when they cannot project to the current slot.
+
+Resolved Grill Log. Pass the written binding kind into both
+destructuring paths. [[Compiler Lower Place]] owns local publication.
+
+## Held runtime conditions
+
+Resolved Grill Log. Pass the written record name into native update
+lowering so a held non-record reports the source diagnostic.
+
+Resolved Grill Log. A checked positional constructor reference
+uses [[Compiler Lower Sum]] for its callable or nullary value form.
+
+Resolved Grill Log. Statement and value conditions share
+[[Compiler Lower Control]]'s held-value validation. If a condition
+transfers, its branches are unreachable.
+
+Resolved Grill Log. If results use [[Compiler Lower Control]]'s
+branch layout join. Project the selected arm after its effects and
+leave the other arm unevaluated.
+
+## Selected receiver layouts (#956)
+
+Resolved Grill Log: Pass the callee span separately from the invocation span on text and byte method calls.
+
+## Exact dynamic Int payloads
+
+Resolved Grill Log: An annotated binding projects selected payloads into the declared dynamic layout. The stored value retains its exact payload.
+
+## Held collection member selection
+
+Resolved Grill Log: Choose collection builtins from the held receiver family. The checked element or key layout still guides typed arguments when the actual receiver belongs to that same family.
+
+## Held declared method receivers
+
+Resolved Grill Log: Selected declared receivers can resolve builtins, record fields or another declared method from the held layout without replaying the source receiver.
+
+Resolved Grill Log: a declared call's held receiver can carry its
+original place into the selected method. A field read or collection
+builtin consumes only the value.
+
+Resolved Grill Log: builtin-first and declared-first lookup both
+deliver the original receiver place to a selected nominal method.
+
+Resolved Grill Log: [[Compiler Lower Slice]] selects a bracket
+operation after the receiver and key run. Both scalar and range
+checking use that entry.
+
+Resolved Grill Log: tuple-checked reads use the same bracket entry
+and retain the direct slot operation for held tuples.
+
+Resolved Grill Log: sequence and let-else binding declarations
+enter the enclosing block together, and an impossible binding
+stops lowering subsequent statements.
+
+Resolved Grill Log: a held member call passes the written member name to member dispatch. A trait-qualified member names neither a record field nor a builtin collection method, so only declared lookup can answer it.
+
+## Markup and module constants (#1021, #1020)
+
+Named, module-qualified and method call sites route through `keepMarkup` in [[Compiler Lower Markup]] (#1021), which keeps a closed markup call. A qualified call through another module's callable constant, such as `Geo.DOUBLE(21)`, is a value call (#1020) and compiles natively instead of stopping.
+
+Resolved Grill Log: `keepMarkup` only wraps a call that resolution has already produced, so the order of local, constant and function lookup is unchanged.
+## Owned values and drops (#1028)
+
+A statement whose value checking marked as owned is dropped where the
+statement ends. `let _ = value` is a discard: the value is dropped where the
+statement ends rather than bound, and it is lowered apart from the tuple and
+record path, which would keep the subject in a root local a wildcard has no
+use for. An assignment over an owned local drops the old value before the
+store, with the new value already in hand. `return`, `break`, `continue` and
+`?` drop every open scope before they leave.
+
+Resolved Grill Log: a wildcard keeps nothing, so the statement owns the
+value; the tuple path publishes a root local for a pattern that binds no name.
