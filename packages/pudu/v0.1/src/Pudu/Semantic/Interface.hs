@@ -111,7 +111,7 @@ moduleExports moduleValue =
 
 declarationExports :: ModuleName -> Located Declaration -> [((Namespace, Text), ExportedName)]
 declarationExports owner (Located _ declaration) = case declaration of
-  BindingDeclaration Exported _ name _ _ -> one ValueSpace name
+  BindingDeclaration Exported _ name _ _ _ -> one ValueSpace name
   FunctionDeclaration value
     | functionVisibility value == Exported -> one ValueSpace (functionName value)
   TypeDeclaration value

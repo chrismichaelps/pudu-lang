@@ -314,6 +314,7 @@ parseLambda recovery blockParser = do
               , functionReturn = returnType
               , functionConstraints = constraints
               , functionBody = body
+              , functionAttributes = []
               }
         )
     )
@@ -396,6 +397,7 @@ parseShortLambda asynchronous recovery blockParser = do
               , functionReturn = returnType
               , functionConstraints = constraints
               , functionBody = Just (Located (locatedSpan body) (ExpressionBody body))
+              , functionAttributes = []
               }
         )
     )

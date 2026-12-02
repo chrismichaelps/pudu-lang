@@ -18,10 +18,14 @@ module Pudu.Lsp.Feature
 
 import Data.Char (isAlphaNum)
 import Data.List (sortOn)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Doc (DocEntry (..), DocIndex (..), DocKind (..), deriveSignature, entrySignature)
 import Pudu.Doc.Signature (Signature (..), renderSignature)
+import Pudu.Lifecycle.Constants (completionDeprecatedTag)
+import Pudu.Lifecycle.Json (lifecycleSummary)
+import Pudu.Lifecycle.Value (Lifecycle (..))
 import Pudu.Lsp.Json (Json (..))
 import Pudu.Lsp.Protocol (Position (..), Range (..), rangeJson)
 import Pudu.Semantic.Resolve (Resolution (..))
@@ -158,7 +162,7 @@ wordSpanAt content offset
     it. -}
 hoverContents :: DocEntry -> Text
 hoverContents entry =
-  Text.intercalate "\n\n" ([signatureBlock] <> documentation <> [origin])
+  Text.intercalate "\n\n" ([signatureBlock] <> lifecycleLine <> documentation <> [origin])
  where
   signatureBlock =
     "```pudu\n" <> (case docKind entry of
@@ -181,6 +185,7 @@ hoverContents entry =
   documentation =
     [Text.intercalate "\n" (docComment entry) | not (null (docComment entry))]
   origin = "*" <> kindText (docKind entry) <> " in `" <> docModule entry <> "`*"
+  lifecycleLine = [summary | let summary = lifecycleSummary (docLifecycle entry), not (Text.null summary)]
 
 kindText :: DocKind -> Text
 kindText kind = case kind of
@@ -262,6 +267,8 @@ completionItem entry =
       [ ("label", JsonText (docName entry))
       , ("kind", JsonNumber (fromIntegral (completionKind (docKind entry))))
       , ("detail", JsonText (detailOf entry))
+      , ("tags", JsonArray [JsonNumber completionDeprecatedTag | isDeprecated])
+      , ("sortText", JsonText (if isDeprecated then "~" <> docName entry else docName entry))
       , ( "documentation"
         , JsonObject
             [ ("kind", JsonText "markdown")
@@ -269,6 +276,8 @@ completionItem entry =
             ]
         )
       ]
+ where
+  isDeprecated = isJust (lifecycleDeprecation (docLifecycle entry))
 
 completionKind :: DocKind -> Int
 completionKind kind = case kind of

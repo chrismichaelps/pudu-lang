@@ -1,3 +1,4 @@
+@since("0.1.4")
 module Std.Web.Script.Tree
 
 /// How a declaration binds: block-scoped and fixed, block-scoped, or function-scoped.

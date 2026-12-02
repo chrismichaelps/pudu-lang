@@ -13,7 +13,7 @@ build ([[website Service LiveFiles]]).
 
 `releaseCatalogue executable root` runs the given `pudu` over the project's Pudu sources outside
 `test/` and `tests/` (dot paths and the top-level `deps/` are already absent from the tree
-`treeFiles` lists): `doc --json` for what is documented, `api --json` for what is exported.
+`treeFiles` lists): `doc --json` for what is documented, `api --json` for what is exported (schema 2, [[Cli Api]]; only `module` and `name` are read).
 `normalizeCatalogue` keeps the documented declarations that are exported, once per module, kind,
 name, and signature, sorted, under schema 1 and the compiler's language version: the document the
 website's build writes for a package.

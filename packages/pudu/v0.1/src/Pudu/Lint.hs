@@ -10,7 +10,7 @@ module Pudu.Lint
   ) where
 
 import Data.List (sortOn)
-import Data.Maybe (mapMaybe, maybeToList)
+import Data.Maybe (mapMaybe)
 import Data.Ord (Down (..))
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -24,25 +24,9 @@ import Pudu.Diagnostic
   , mkDiagnosticCode
   , withHelp
   )
-import Pudu.Frontend.Syntax.Located (Located (..), locatedSpan, locatedValue)
-import Pudu.Frontend.Syntax.Tree
-  ( Block (..)
-  , ComptimeFor (..)
-  , Declaration (..)
-  , Derive (..)
-  , Expression (..)
-  , FieldInit (..)
-  , Function (..)
-  , FunctionBody (..)
-  , Impl (..)
-  , Literal (..)
-  , Macro (..)
-  , MatchArm (..)
-  , Module (..)
-  , Parameter (..)
-  , Statement (..)
-  , Trait (..)
-  )
+import Pudu.Frontend.Syntax.Located (Located (..), locatedSpan)
+import Pudu.Frontend.Syntax.Tree (Expression (..), Literal (..), Module (..))
+import Pudu.Frontend.Syntax.Walk (declarationExpressions)
 import Pudu.Source
   ( Source
   , Span
@@ -83,29 +67,14 @@ data LintResult = LintResult
   }
   deriving stock (Eq, Show)
 
-{-| Analyze every expression once with an explicit work stack. -}
+{-| Findings for every expression of a module, via [[Syntax Walk]]. -}
 lintModule :: Source -> TypeInfo -> Module -> LintResult
 lintModule source types parsed =
-  let (found, visited) = walk (map DeclarationWork (moduleDeclarations parsed)) [] 0
+  let expressions = concatMap declarationExpressions (moduleDeclarations parsed)
    in LintResult
-        { lintFindings = sortOn findingKey found
-        , lintStats = LintStats visited
+        { lintFindings = sortOn findingKey (mapMaybe (lintExpression source types) expressions)
+        , lintStats = LintStats (length expressions)
         }
- where
-  walk pending found visited = case pending of
-    [] -> (found, visited)
-    work : remaining -> case work of
-      DeclarationWork (Located _ declaration) ->
-        walk (declarationWork declaration <> remaining) found visited
-      FunctionWork function -> walk (functionWork function <> remaining) found visited
-      StatementWork (Located _ statement) ->
-        walk (statementWork statement <> remaining) found visited
-      BlockWork (Located _ block) -> walk (blockWork block <> remaining) found visited
-      ExpressionWork located@(Located _ expression) ->
-        walk
-          (expressionWork expression <> remaining)
-          (maybe found (: found) (lintExpression source types located))
-          (visited + 1)
 
 findingKey :: LintFinding -> (Int, Int, DiagnosticCode)
 findingKey finding =
@@ -114,98 +83,6 @@ findingKey finding =
       , unOffset (spanEnd (diagnosticSpan value))
       , diagnosticCode value
       )
-
-data Work
-  = DeclarationWork !(Located Declaration)
-  | FunctionWork !Function
-  | StatementWork !(Located Statement)
-  | BlockWork !(Located Block)
-  | ExpressionWork !(Located Expression)
-
-declarationWork :: Declaration -> [Work]
-declarationWork declaration = case declaration of
-  BindingDeclaration _ _ _ _ value -> [ExpressionWork value]
-  FunctionDeclaration function -> [FunctionWork function]
-  TypeDeclaration {} -> []
-  TraitDeclaration trait -> map (FunctionWork . locatedValue) (traitMembers trait)
-  ImplDeclaration implementation -> map (FunctionWork . locatedValue) (implFunctions implementation)
-  {-| Derive members lint like ordinary members: the loop unrolls them, so a
-      finding inside one is a finding in every instantiation. A request
-      carries no functions. -}
-  DeriveDeclaration value -> map (FunctionWork . locatedValue) (deriveFunctions value)
-  DeriveImplDeclaration _ -> []
-  MacroDeclaration macroValue -> [ExpressionWork (macroBody macroValue)]
-  ForeignDeclaration {} -> []
-  InvalidDeclaration -> []
-  AttributeDeclaration {} -> []
-
-functionWork :: Function -> [Work]
-functionWork function =
-  mapMaybe (fmap ExpressionWork . parameterDefault . locatedValue) (functionParameters function)
-    <> maybeToList (bodyWork <$> functionBody function)
- where
-  bodyWork (Located _ body) = case body of
-    BlockBody block -> BlockWork block
-    ExpressionBody expression -> ExpressionWork expression
-
-blockWork :: Block -> [Work]
-blockWork block =
-  map StatementWork (blockStatements block)
-    <> maybeToList (ExpressionWork <$> blockResult block)
-
-statementWork :: Statement -> [Work]
-statementWork statement = case statement of
-  DeclarationStatement declaration -> [DeclarationWork declaration]
-  ExpressionStatement expression -> [ExpressionWork expression]
-  ReturnStatement expression -> maybeToList (ExpressionWork <$> expression)
-  BreakStatement _ expression -> maybeToList (ExpressionWork <$> expression)
-  ContinueStatement {} -> []
-  LetElseStatement _ expression fallback -> [ExpressionWork expression, BlockWork fallback]
-  LetPatternStatement _ _ _ expression -> [ExpressionWork expression]
-  InvalidStatement -> []
-
-expressionWork :: Expression -> [Work]
-expressionWork expression = case expression of
-  LiteralExpression {} -> []
-  NameExpression {} -> []
-  UnaryExpression _ operand -> [ExpressionWork operand]
-  BinaryExpression left _ right -> [ExpressionWork left, ExpressionWork right]
-  CallExpression callee arguments -> ExpressionWork callee : map ExpressionWork arguments
-  MemberExpression receiver _ -> [ExpressionWork receiver]
-  IndexExpression receiver index -> [ExpressionWork receiver, ExpressionWork index]
-  RangeExpression lower _ upper -> map ExpressionWork (maybeToList lower <> maybeToList upper)
-  TryExpression operand -> [ExpressionWork operand]
-  AwaitExpression operand -> [ExpressionWork operand]
-  TupleExpression members -> map ExpressionWork members
-  ArrayExpression members -> map ExpressionWork members
-  SetExpression members -> map ExpressionWork members
-  UnsafeExpression _ body -> [BlockWork body]
-  MacroCall _ arguments -> map ExpressionWork arguments
-  ScopeExpression body -> [BlockWork body]
-  LambdaExpression function -> [FunctionWork function]
-  TypeApplication operand _ -> [ExpressionWork operand]
-  RecordExpression _ fields -> fieldWork fields
-  RecordUpdateExpression _ original fields -> ExpressionWork original : fieldWork fields
-  BlockExpression block -> [BlockWork block]
-  IfExpression condition yes no ->
-    [ExpressionWork condition, BlockWork yes] <> maybeToList (ExpressionWork <$> no)
-  IfLetExpression _ value yes no ->
-    [ExpressionWork value, BlockWork yes] <> maybeToList (ExpressionWork <$> no)
-  MatchExpression value arms -> ExpressionWork value : concatMap armWork arms
-  WhileExpression _ condition body -> [ExpressionWork condition, BlockWork body]
-  WhileLetExpression _ _ value body -> [ExpressionWork value, BlockWork body]
-  LoopExpression _ body -> [BlockWork body]
-  ForExpression _ _ values body -> [ExpressionWork values, BlockWork body]
-  ComptimeForExpression loop ->
-    [ExpressionWork (comptimeForSource loop), BlockWork (comptimeForBody loop)]
-  InvalidExpression -> []
-
-fieldWork :: [Located FieldInit] -> [Work]
-fieldWork = mapMaybe (fmap ExpressionWork . fieldInitValue . locatedValue)
-
-armWork :: Located MatchArm -> [Work]
-armWork (Located _ arm) =
-  maybeToList (ExpressionWork <$> armGuard arm) <> [ExpressionWork (armBody arm)]
 
 {-| Publish a fix only after type and exact source spelling agree. -}
 lintExpression :: Source -> TypeInfo -> Located Expression -> Maybe LintFinding

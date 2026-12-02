@@ -1,0 +1,29 @@
+@since("0.1.0")
+@unstable("shapes")
+module Inherited
+
+/// A record whose second field arrived in a later release.
+@since("0.1.2")
+export type Box = {
+  width: Int,
+  @since("0.1.4") height: Int,
+}
+
+/// A sum with a variant deprecated before the type is.
+export type Tone =
+  | Light
+  | @deprecated("0.1.3", "every tone is Light or Dark") Dim
+  | Dark
+
+@since("0.1.2")
+@deprecated("0.1.4", "area is width times height")
+@use_instead("Inherited.area")
+export fn surface(box: Box) -> Int { box.width * box.height }
+
+@since("0.1.4")
+export fn area(box: Box) -> Int { box.width * box.height }
+
+@since("0.1.1")
+export const SIDES: Int = 4
+
+export fn main() -> Int { area(Box{width: 2, height: 3}) - surface(Box{width: 2, height: 3}) }

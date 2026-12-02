@@ -282,7 +282,7 @@ foldModuleWith foldedDependencies integerKinds dependencies moduleValue = do
  where
   constants = Set.fromList
     [ locatedValue name
-    | Located _ (BindingDeclaration _ _ name _ _) <- moduleDeclarations moduleValue
+    | Located _ (BindingDeclaration _ _ name _ _ _) <- moduleDeclarations moduleValue
     ]
 
 foldedFor :: Map.Map Text (Map.Map Text Frozen) -> Text -> Map.Map Text Value

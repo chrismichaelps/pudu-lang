@@ -1,3 +1,4 @@
+@since("0.1.4")
 module Std.Db.Lifetime
 
 import Std.Db.Session as Session

@@ -302,10 +302,10 @@ lowerRooted library entryName programModules@(rootModule : _)
             , scopeOwned = nativeModuleOwned native
             , scopeConstants = Map.fromList
                 [ (locatedValue name, Map.lookup (locatedValue name) (nativeModuleConstants native))
-                | Located _ (BindingDeclaration _ _ name _ _) <- moduleDeclarations (nativeModuleSyntax native) ]
+                | Located _ (BindingDeclaration _ _ name _ _ _) <- moduleDeclarations (nativeModuleSyntax native) ]
             , scopeInitializers = Map.fromList
                 [ (locatedValue name, initial)
-                | Located _ (BindingDeclaration _ _ name _ initial) <- moduleDeclarations (nativeModuleSyntax native) ]
+                | Located _ (BindingDeclaration _ _ name _ initial _) <- moduleDeclarations (nativeModuleSyntax native) ]
             , scopeSelected = Map.fromList
                 [ (locatedValue item, moduleNameText (locatedValue (importModule value)))
                 | Located _ value <- moduleImports (nativeModuleSyntax native)

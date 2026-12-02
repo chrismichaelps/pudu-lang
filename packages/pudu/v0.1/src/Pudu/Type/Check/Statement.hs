@@ -121,7 +121,7 @@ checkStatements needs declared rigid block =
 
 checkStatement :: StatementNeeds -> DeclaredTypes -> [(Text, Int)] -> Bool -> Located Statement -> Checker ()
 checkStatement needs declared rigid beforeNegation (Located spanValue statement) = case statement of
-  DeclarationStatement (Located _ (BindingDeclaration _ _ name annotation value)) -> do
+  DeclarationStatement (Located _ (BindingDeclaration _ _ name annotation value _)) -> do
     expected <- formOptionalType declared rigid annotation
     actual <- case annotation of
       Just _ -> checkAgainst needs declared rigid expected value

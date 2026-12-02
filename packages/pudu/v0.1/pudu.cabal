@@ -169,6 +169,7 @@ library
   autogen-modules:   Paths_pudu
   other-modules:     Paths_pudu
   exposed-modules:
+    Pudu.Cli.Api
     Pudu.Cli.Init
     Pudu.Cli.Package
     Pudu.Cli.Progress
@@ -193,6 +194,15 @@ library
     Pudu.Cli.Lint
     Pudu.Lint
     Pudu.Lint.Config
+    Pudu.Json.Escape
+    Pudu.Lifecycle.Collect
+    Pudu.Lifecycle.Compat
+    Pudu.Lifecycle.Constants
+    Pudu.Lifecycle.Json
+    Pudu.Lifecycle.Ledger
+    Pudu.Lifecycle.Settings
+    Pudu.Lifecycle.Use
+    Pudu.Lifecycle.Value
     Pudu.Version
     Pudu.Version.Digest
     Pudu.Bundle
@@ -530,6 +540,7 @@ library
     Pudu.Frontend.Syntax.Print
     Pudu.Frontend.Syntax.Provenance
     Pudu.Frontend.Syntax.Tree
+    Pudu.Frontend.Syntax.Walk
     Pudu.Frontend.Token
     Pudu.DecimalLiteral
     Pudu.FloatLiteral

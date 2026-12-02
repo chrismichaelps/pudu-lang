@@ -22,6 +22,8 @@ The screen shows one button for each request and a label for each answer, in ord
 
 The program uses [[Std Mobile Pick]] for the pickers and recording, [[Std Mobile System]] for the badge, the secure screen and the toast, [[Std Mobile View]] for the tree and events, and [[Std Mobile Host]] for the apply and wait calls.
 
+The manifest accepts the `mobile` feature through `[unstable] features = ["mobile"]`, so the program's use of `Std.Mobile.*` modules raises no W3006.
+
 ## Simulator expectations
 
 The iOS suite runs the program with no self-test interaction, and checks its labels at rest: each label reads its empty form, `none` or `0`. The suite also expects a refusal: RECORD sent with the word 2 is refused with the stream defect `set recording to`.

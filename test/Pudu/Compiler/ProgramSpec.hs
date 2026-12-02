@@ -4,6 +4,7 @@ module Pudu.Compiler.ProgramSpec
   ) where
 
 import Pudu.Compiler.Program.AttributeSpec (testDeclaredAttributes)
+import Pudu.Compiler.Program.LifecycleSpec (testLifecycleDeclarations)
 import Pudu.Compiler.Program.EvalSpec (programEvaluationProperties, testLinkedNames)
 import Pudu.Compiler.Program.ForeignSpec
   ( testForeignHandles
@@ -90,5 +91,6 @@ programProperties = reflectionProgramProperties <> viewProperties <>
   , ("foreign ownership serializes release and call use", testForeignOwnershipStore)
   , ("foreign teardown ends even while a native call is inside", testForeignTeardownEnds)
   , ("every attribute names a declaration of its kinds", testDeclaredAttributes)
+  , ("lifecycle attributes describe the exported api consistently", testLifecycleDeclarations)
   ]
   <> programEvaluationProperties

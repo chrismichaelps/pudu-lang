@@ -30,6 +30,8 @@ schemes = ["pudulinks"]
 
 The identifier is declared, so the Android package is `dev.pudu.links` and the iOS bundle identifier is the same string. The scheme is the only URL scheme the bundle and the Android activity open.
 
+The manifest accepts the `mobile` feature through `[unstable] features = ["mobile"]`, so the program's use of `Std.Mobile.*` modules raises no W3006.
+
 ## Simulator expectations
 
 The iOS simulator run is scripted by the harness of `test/ios-simulator.mjs`. The harness's `mobileApp` takes a bundle identifier as its fifth argument, so an example that declares its own identifier is installed and launched under it. The entry for this example is:

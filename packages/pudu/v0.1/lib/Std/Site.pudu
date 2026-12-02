@@ -1,3 +1,4 @@
+@since("0.1.2")
 module Std.Site
 
 import Std.Concurrent as Concurrent

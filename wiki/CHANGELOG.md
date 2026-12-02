@@ -11,13 +11,50 @@ tags: [changelog]
 - The iOS host opens the URL with universal links only; the Android host starts a non-browser intent on API 30 and later, and compares the resolved handler with the default browser below API 30. [[pudu-ios-system]] [[PuduSystem]]
 - The instruction bound is 150 on both hosts. The fixture [[Uses Mobile System]] and the data spec expect 13 held checks. [[Uses Mobile System]]
 
+## 2026-12-01 — Module-level unstable lifecycle for Std.Mobile and Ark (#1084)
+
+- All 31 `Std.Mobile.*` modules carry `@unstable("mobile")` and all 55 `Ark.*` modules carry `@unstable("ark")`. A package outside Std or Ark gets W3006 unless its `pudu.toml` sets `[unstable] features`; uses inside Std or Ark are exempt, and the shipped library raises no W3006 on itself. [[Lifecycle Use]] [[Lifecycle Settings]]
+- The five mobile examples (links, permissions, pick, toolbox, where) accept `[unstable] features = ["mobile"]` in their manifests. [[Pudu Compiler Program Eval Data Spec]]
+- Memo render refusal tests in the data spec expect `W3006` before `E3103`, since the fixtures do not accept the feature. Qualified variant constructors such as `View.Label` are not yet judged by the use pass.
+- `test-fixtures/ark/pudu.toml` contains only `[unstable] features = ["ark"]`, so every Ark fixture accepts the "ark" feature. `pudu lint` fails on any warning, and the Ark CI gates (`test/ark-ground.mjs`, `test/ark-motion.mjs`) lint those fixtures, which raised W3006 after the module-level `@unstable("ark")` headers. A manifest without `[dependencies]` adds no search roots, so module resolution for those fixtures is unchanged.
+- `bench/pudu.toml` contains only `[unstable] features = ["ark", "mobile"]`. The Ark gates `test/ark-ground.mjs` and `test/ark-motion.mjs` lint `bench/GroundBench.pudu` and `bench/MotionBench.pudu` together with their modules, and lint fails on W3006; the manifest adds no search roots.
+
+## 2026-12-01 — pudu api check classifies API changes (#1084)
+
+- pudu api check --baseline classifies export changes as patch, minor or breaking and refuses a rewritten since (E3112) (#1084). [[Lifecycle Compat]] [[Cli Api]] [[Lifecycle Constants]] [[test/api-check]]
+
+## 2026-12-01 — Std and Ark carry @since from the release tags; missing-since check (#1084)
+
+- Std and Ark carry `@since` from the release tags; W3007 missing-since for packages that require it; CI gate keeps every export dated (#1084). [[scripts/lifecycle-backfill]] [[test/api-since]] [[Lifecycle Settings]] [[Lifecycle Use]]
+
+## 2026-12-01 — Lifecycle in documentation, hover, completion and diagnostics (#1084)
+
+- Lifecycle appears in pudu doc JSON and HTML badges, hover, completion tags and the deprecated diagnostic tag (#1084). [[Lifecycle Json]] [[Doc Site]] [[Lsp Feature]] [[Lsp Diagnostics]]
+
+## 2026-12-01 — `pudu api --json` emits schema 2 (#1084)
+
+- `pudu api --json` emits schema 2 with documentation shape and lifecycle (#1084). Each export keeps `module` and `name`, and adds `shape`, `since`, `stability`, `deprecated` and `members`; derive strategies follow as documentation entries. [[Cli Api]]
+
+## 2026-12-01 — Removed names are E3114 (#1084)
+
+- Names a ledger lists as removed are E3114 with the release and replacement (#1084). [[Lifecycle Ledger]]
+
+## 2026-12-01 — Deprecated and unstable uses warn (W3005, W3006); packages accept unstable features in [unstable] features (#1084)
+
+- Imported items, qualified values and qualified types that name a deprecated declaration raise W3005; ones unstable behind a feature the package does not accept raise W3006. At most one warning per use. [[Lifecycle Use]]
+- `[unstable] features = [...]` in `pudu.toml` names the features a package accepts; read once per program. [[Lifecycle Settings]]
+- `Frontend.Syntax.Walk` is the shared expression walk for lint and lifecycle uses. [[Syntax Walk]]
+- Std and Ark uses newer than package.language's lower bound are E3113 (#1084).
+
 ## 2026-12-01 — Exact authority in Std.Http.Server.Security.verifyOrigin
 
 - Std.Http.Server.Security.verifyOrigin compares the origin's authority exactly instead of searching for the host (#1090).
 
 ## 2026-12-01 — Named accessibility actions
 
+- Attributes on every declaration kind and module headers; E1064 decided in the checker by the attribute's declaring module (#1084).
 - `View.Acting(tag, names, view)` gives a control named actions VoiceOver and TalkBack offer; running one reports `View.Acted(tag, index)` (instruction 148, event 75) on iOS and Android.
+- Lifecycle collection: inheritance from module header to members, E3107–E3111; lifecycle attributes declared in every module (#1084).
 
 ## 2026-12-01 — One incoming-link event, universal links and App Links (#978)
 

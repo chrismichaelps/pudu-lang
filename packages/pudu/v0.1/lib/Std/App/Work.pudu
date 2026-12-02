@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.App.Work
 
 /// A schedule is a value, so where it is kept decides who runs its jobs.

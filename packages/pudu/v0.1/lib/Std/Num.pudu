@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Num
 
 /// A type with an additive identity.
@@ -396,6 +397,7 @@ impl Integer for BigInt {
 /// Num.parseInt("42")    // Some(42)
 /// Num.parseInt("-7")    // Some(-7)
 /// Num.parseInt("4 2")   // None
+@since("0.1.4")
 export fn parseInt(text: Str) -> Option[Int] { parseIntIn(text, 10) }
 
 /// The `Int` that `text` spells in `radix`, from 2 to 36: an optional `+` or
@@ -406,6 +408,7 @@ export fn parseInt(text: Str) -> Option[Int] { parseIntIn(text, 10) }
 /// Num.parseIntIn("ff", 16)    // Some(255)
 /// Num.parseIntIn("-101", 2)   // Some(-5)
 /// Num.parseIntIn("8", 8)      // None
+@since("0.1.4")
 export fn parseIntIn(text: Str, radix: Int) -> Option[Int] {
   if radix < 2 || radix > 36 {
     return None

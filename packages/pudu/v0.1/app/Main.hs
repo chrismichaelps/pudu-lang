@@ -59,6 +59,7 @@ import Pudu.Cli.Memory (withMemoryFailure)
 import Pudu.Compiler.Cache (ProductCache, collectedEntries, openCollectingCache, openProductCache)
 import Pudu.Backend.Emit (EmittedUnit (..), EntryForm (..), emitUnit)
 import Pudu.Backend.Target (NativeTarget (..), TargetRefusal (..), nativeTargetNamed, nativeTargetNames, targetRefusals)
+import Pudu.Cli.Api (apiCheck, apiIndex)
 import Pudu.Cli.Doctor (runDoctor)
 import Pudu.Backend.Toolchain.App (AppRequest (..), bundleIdentifier, compileApp)
 import Pudu.Backend.Toolchain.Assets (assetDirectory)
@@ -90,13 +91,11 @@ import Pudu.Eval (EvalOutcome (..))
 import Pudu.Eval.Program (evaluateProgramEntryFolded, evaluateProgramTalliedFolded)
 import Pudu.Eval.Render (renderValue)
 import Pudu.Eval.Value (Value (..))
-import Pudu.Doc (DeriveDoc (..), DocEntry (..), DocIndex, DocKind (..), indexEntries, renderEntryLines)
+import Pudu.Doc (DocIndex, indexEntries, renderEntryLines)
 import Pudu.Derive.Expand (expansionText)
 import Pudu.Format (FormatResult (..), formatSource)
 import Pudu.Lsp.Server (runServer)
-import Pudu.Doc.Json (encodeEntry, encodeIndex, escapeJson)
-import Pudu.Semantic (Resolution (..), Symbol (..))
-import Pudu.Frontend.Syntax.Name (moduleNameText)
+import Pudu.Doc.Json (encodeIndex)
 import Pudu.Doc.Search (Match (..), searchText)
 import Pudu.Doc.Site (renderSite)
 import Pudu.Diagnostic (Diagnostic, diagnosticCode, diagnosticCodeText, diagnosticMessage, diagnosticSpan, hasErrors)
@@ -478,6 +477,7 @@ runCommand = do
     ("fmt" : "--stdout" : paths) -> formatPaths ToStdout paths
     ("fmt" : paths) -> formatPaths InPlace paths
     ("api" : "--json" : paths) -> apiPaths paths
+    ("api" : "check" : "--baseline" : baseline : paths) -> apiCheckPaths baseline paths
     ("doc" : "--json" : paths) -> documentPaths JsonOutput paths
     ("doc" : "--html" : paths) -> documentPaths HtmlOutput paths
     ("doc" : paths) -> documentPaths TextOutput paths
@@ -1436,33 +1436,25 @@ versionLine :: Text
 versionLine = "pudu " <> versionText
 
 
+apiCheckPaths :: FilePath -> [FilePath] -> IO ()
+apiCheckPaths _ [] = hPutStrLn stderr "pudu api check: no files given" >> exitFailure
+apiCheckPaths baseline paths = do
+  programs <- mapM compileProgram paths
+  if any (hasErrors . programDiagnostics) programs
+    then hPutStrLn stderr "pudu api check: compilation failed" >> exitFailure
+    else do
+      written <- TextIO.readFile baseline
+      case apiCheck written (apiIndex versionText programs) of
+        Left problem -> hPutStrLn stderr ("pudu api check: " <> Text.unpack problem) >> exitFailure
+        Right (report, failing) -> TextIO.putStr report >> when failing exitFailure
+
 apiPaths :: [FilePath] -> IO ()
 apiPaths [] = hPutStrLn stderr "pudu api --json: no files given" >> exitFailure
 apiPaths paths = do
   programs <- mapM compileProgram paths
   if any (hasErrors . programDiagnostics) programs
     then hPutStrLn stderr "pudu api: compilation failed; no API index emitted" >> exitFailure
-    else do
-      let entries =
-            [ "{\"module\":\"" <> escapeJson (moduleNameText name)
-                <> "\",\"name\":\"" <> escapeJson (symbolName symbol) <> "\"}"
-            | program <- programs
-            , Just name <- [programRoot program]
-            , Just compiled <- [rootCompileResult program]
-            , Just resolution <- [compileResolution compiled]
-            , symbol <- resolutionExports resolution
-            ]
-          strategies =
-            [ encodeEntry entry
-            | program <- programs
-            , Just name <- [programRoot program]
-            , entry <- indexEntries (programDocs program)
-            , docModule entry == moduleNameText name
-            , DocDerive metadata <- [docKind entry]
-            , docDeriveExported metadata
-            ]
-      TextIO.putStrLn ("{\"version\":\"" <> versionText <> "\",\"exports\":["
-        <> Text.intercalate "," (entries <> strategies) <> "]}")
+    else TextIO.putStrLn (apiIndex versionText programs)
 
 {-| Store-release settings read from the raw `[app]` entries of the manifest
     at `root`: the icon path (relative to the project), associated domains,

@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Text
 
 /// Whether text contains only whitespace, or nothing at all.
@@ -1139,65 +1140,78 @@ export fn countOf(value: Str) -> Option[Int] {
 }
 
 /// Strictly parses a base-10 platform `Int` with no surrounding whitespace.
+@since("0.1.4")
 export fn parseInt(value: Str) -> Option[Int] { value.toInt() }
 
 /// Strictly parses a signed platform `Int` in `radix` (2..36), case-insensitive.
+@since("0.1.4")
 export fn parseIntRadix(value: Str, radix: Int) -> Option[Int] { value.toIntRadix(radix) }
 
 /// Strictly parses a finite `Float` with no surrounding whitespace.
+@since("0.1.4")
 export fn parseFloat(value: Str) -> Option[Float] { value.toFloat() }
 
 /// Strictly parses an exact `Decimal` with no surrounding whitespace or underscores.
+@since("0.1.4")
 export fn parseDecimal(value: Str) -> Option[Decimal] { value.toDecimal() }
 
 /// Strictly parses `"true"` or `"false"` with no surrounding whitespace.
+@since("0.1.4")
 export fn parseBool(value: Str) -> Option[Bool] {
   if value == "true" { Some(true) } else if value == "false" { Some(false) } else { None }
 }
 
 /// Strictly parses a signed 8-bit integer (`-128..127`).
+@since("0.1.4")
 export fn parseInt8(value: Str) -> Option[Int8] {
   let n = value.toInt() ?
   convertInteger[Int8](n)
 }
 
 /// Strictly parses a signed 16-bit integer (`-32768..32767`).
+@since("0.1.4")
 export fn parseInt16(value: Str) -> Option[Int16] {
   let n = value.toInt() ?
   convertInteger[Int16](n)
 }
 
 /// Strictly parses a signed 32-bit integer (`-2147483648..2147483647`).
+@since("0.1.4")
 export fn parseInt32(value: Str) -> Option[Int32] {
   let n = value.toInt() ?
   convertInteger[Int32](n)
 }
 
 /// Strictly parses a signed 64-bit integer.
+@since("0.1.4")
 export fn parseInt64(value: Str) -> Option[Int64] {
   let n = value.toInt() ?
   convertInteger[Int64](n)
 }
 
 /// Strictly parses an unsigned 8-bit integer (`0..255`).
+@since("0.1.4")
 export fn parseUInt8(value: Str) -> Option[UInt8] {
   let n = value.toInt() ?
   convertInteger[UInt8](n)
 }
 
 /// Strictly parses an unsigned 16-bit integer (`0..65535`).
+@since("0.1.4")
 export fn parseUInt16(value: Str) -> Option[UInt16] {
   let n = value.toInt() ?
   convertInteger[UInt16](n)
 }
 
 /// Strictly parses an unsigned 32-bit integer (`0..4294967295`).
+@since("0.1.4")
 export fn parseUInt32(value: Str) -> Option[UInt32] {
   let n = value.toInt() ?
   convertInteger[UInt32](n)
 }
 
 /// Strictly parses an unsigned 64-bit integer (`0..18446744073709551615`).
+@since("0.1.4")
 export fn parseUInt64(value: Str) -> Option[UInt64] {
   if value.isEmpty() || value.startsWith("-") { return None }
   let body = if value.startsWith("+") { value.drop(1) } else { value }

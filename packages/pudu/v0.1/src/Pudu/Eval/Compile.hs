@@ -456,7 +456,7 @@ compileBlock walker (Located _ block) = do
 
 compileStatement :: Walker -> Located Statement -> Evaluator (Evaluator ())
 compileStatement walker located@(Located _ statement) = case statement of
-  DeclarationStatement (Located _ (BindingDeclaration _ _ name _ value)) -> do
+  DeclarationStatement (Located _ (BindingDeclaration _ _ name _ value _)) -> do
     code <- compileExpression walker value
     pure $ case slotOf walker (locatedValue name) of
       Just position -> code >>= writeSlot position

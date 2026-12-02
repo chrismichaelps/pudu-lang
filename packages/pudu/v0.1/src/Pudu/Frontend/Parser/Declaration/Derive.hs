@@ -367,7 +367,7 @@ parseDeriveDefinition start visibility = do
   _ <- expectSymbol ":" "before the derive shape"
   shape <- parseDeriveShape
   _ <- expectSymbol "{" "to open the derive body"
-  functions <- parseMembers True []
+  functions <- parseMembers parseAttributes True []
   closing <- expectSymbol "}" "to close the derive body"
   pure
     ( Located (mergedOrLeft start (tokenSpan closing))

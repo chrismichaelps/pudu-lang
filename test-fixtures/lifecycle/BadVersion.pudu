@@ -1,0 +1,4 @@
+module BadVersion
+
+@since("next")
+export fn main() -> Int { 0 }

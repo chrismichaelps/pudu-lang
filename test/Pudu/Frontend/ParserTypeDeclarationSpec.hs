@@ -4,6 +4,7 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Diagnostic (Diagnostic, diagnosticCode, diagnosticCodeText)
 import Pudu.Frontend.Lexer (LexResult (..), lexSource)
+import Pudu.Frontend.Parser.Declaration.Derive (parseAttributes)
 import Pudu.Frontend.Parser.Declaration.Trait (parseImpl, parseTrait)
 import Pudu.Frontend.Parser.Declaration.Type (parseTypeDeclaration)
 import Pudu.Frontend.Parser.State (Parser, peekKind, runParser)
@@ -127,10 +128,10 @@ parseType :: Text -> IO Parsed
 parseType = parseWith (parseTypeDeclaration [] Private)
 
 parseTraitInput :: Text -> IO Parsed
-parseTraitInput = parseWith (parseTrait Private)
+parseTraitInput = parseWith (parseTrait parseAttributes Private)
 
 parseImplInput :: Text -> IO Parsed
-parseImplInput = parseWith parseImpl
+parseImplInput = parseWith (parseImpl parseAttributes)
 
 parseWith :: Parser (Located Declaration) -> Text -> IO Parsed
 parseWith action input = do

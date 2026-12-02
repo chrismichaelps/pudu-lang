@@ -29,6 +29,20 @@ This page designs the lifecycle metadata: declared attributes in source, the tar
 9. Lifecycle is collected once, in formation, beside `declaredAttributes` (`src/Pudu/Type/Env.hs:187`), and stored sparsely in module interfaces. Use sites are designed to pay one `Map` lookup, and only against modules whose active table is non-empty for the target, which is expected to be the common case of none.
 10. Backfill comes from the four real tags v0.1.0 to v0.1.3, using each tag's own `pudu api --json`. Everything added since is `@since("0.1.4")`. `Std.Mobile.*` and `Ark.*` start `@unstable` at module level.
 
+## Implementation status
+
+- Phase 1, done: attribute admission on every declaration kind, including constants and module headers. E1064 is decided in the checker by the attribute's declaring module.
+- Phase 2, done: `Std.Lifecycle` schemas always declared in every module, lifecycle collection with inheritance from module header to members, and diagnostics E3107 to E3111.
+- Phase 3, done: W3005 (deprecated use) and W3006 (unstable use) through [[Lifecycle Use]]; `[unstable] features = [...]` read from `pudu.toml` by [[Lifecycle Settings]]; a post-pass over imported items, qualified values and qualified types. Qualified variant constructors such as `View.Label` are not judged, because the use pass looks up top-level names only. Method, field and pattern uses are not yet covered.
+- Phase 4, done for Std and Ark: a use of a declaration whose `since` is newer than the lower bound of `package.language` is E3113, raised before W3006 and W3005. Dependency requirement bounds are pending.
+- Phase 5, done: E3114 for an unresolved name that a ledger lists as removed, through [[Lifecycle Ledger]]. Both the library ledger (`packages/pudu/v0.1/lib/lifecycle.json`) and the package ledger are read. The `pudu api removed` command and moving the repo-root `api-lifecycle.json` into `lib/` remain pending with phase 9.
+- Phase 6, done: `pudu api --json` emits schema 2 with documentation shape, lifecycle and members through [[Cli Api]]. Member declaration order and index are pending.
+- Phase 7, done: lifecycle in `pudu doc --json` ([[Doc Json]]) and in the HTML badges ([[Doc Site]]); a hover lifecycle line and completion tags with `sortText` ([[Lsp Feature]]); the deprecated diagnostic tag on W3005 ([[Lsp Diagnostics]]). Shared field encoding is [[Lifecycle Json]]; the escaper is [[Json Escape]].
+- Within D.11, still pending: search filters `stability:` and `since:` in the documentation search; hiding completions unavailable for the target; the "Replace with" code action on W3005. The target and the code action each need manifest settings in the language server.
+- Phase 8, done for `since` and module-level `@unstable`: the backfill of [[scripts/lifecycle-backfill]] changed 337 files (565 lines), dating 5859 exports from the release tags with the next release `0.1.4`. The CI gate [[test/api-since]] keeps every Std and Ark non-derive export dated. W3007 (missing `since`) is raised for packages that set `[api] since = "required"`. All 31 `Std.Mobile.*` modules carry `@unstable("mobile")` and all 55 `Ark.*` modules carry `@unstable("ark")` in their headers. The header lifecycle applies to every declaration in the module, so a package outside Std or Ark gets W3006 unless its `pudu.toml` sets `[unstable] features = ["mobile"]` (or `"ark"`). Uses inside Std or inside Ark are same-package and exempt. No Ark module imports Std.Mobile, so the shipped library raises no W3006 on itself. The Ark fixtures accept the feature through `test-fixtures/ark/pudu.toml` because the Ark gates lint them. The benchmark gates lint `bench/GroundBench.pudu` and `bench/MotionBench.pudu` the same way, so `bench/pudu.toml` sets `[unstable] features = ["ark", "mobile"]`; it adds no search roots.
+- Phase 5b, pending: implementation `since` at method resolution and at bound discharge (`src/Pudu/Type/Check/Bound.hs`).
+- Phase 9, done for export-level rules: `pudu api check --baseline <index.json> <files>` ([[Cli Api]], [[Lifecycle Compat]]) classifies added, removed, signature, newly deprecated, stabilized and since changes, and refuses a rewritten `since` with E3112 ([[Lifecycle Constants]]). Pending rule rows: member add, remove and reorder; trait members with and without defaults; impl add and remove; const value and const type; derive-read attribute changes (encoding-visible, requires `--accept encoding`); the ledger window for removals. The repo-root `api-lifecycle.json` and `scripts/api-lifecycle.py` remain until `pudu api check` replaces the CI step.
+
 ## B. What exists today, and what is missing
 
 ### Already present
@@ -401,7 +415,7 @@ Unknown keys are E2090. A feature name no loaded module declares is a `pudu lint
 | `pudu check` / `run` / `build` / `test` | Availability, deprecation and unstable checks (warnings do not fail) |
 | `pudu lint [--allow CODE]` | Same, failing on warnings (deny mode); W3007 |
 | `pudu lint --fix` | Applies `@use_instead` replacements only when the replacement is a plain path substitution (explicit request; `pudu fmt` never does) |
-| `pudu api --json <files>` | Schema-2 metadata export (D.9) |
+| `pudu api --json <files>` | Schema-2 metadata export (D.9); implemented by [[Cli Api]] |
 | `pudu api check --baseline <index.json> <files>` | Compatibility verdict (D.10) |
 | `pudu api removed <Module> <name> --in <version>` | Appends a ledger entry, replacing `api-lifecycle.py schedule` |
 
@@ -541,7 +555,7 @@ Rules that apply to every phase:
 
 Each question below has a recommended answer. The owner confirms or overrides each before the phase it blocks.
 
-1. **Name of the next release for backfilled and unreleased APIs.** Recommend `0.1.4` if the next tag is a patch, otherwise `0.2.0`. Decide before phase 8, because history cannot be changed afterwards.
+1. **Name of the next release for backfilled and unreleased APIs.** Recommend `0.1.4` if the next tag is a patch, otherwise `0.2.0`. Decide before phase 8, because history cannot be changed afterwards. Recorded: `0.1.4`, the recommended answer, on the basis that the next tag is a patch (see [[scripts/lifecycle-backfill]]).
 2. **Unstable use without opt-in: warning or error?** Recommend a warning (W3006) now, with `pudu release` refusing packages that use unstable features without listing them. An error would break every current `Std.Mobile` app on upgrade.
 3. **Deprecation window.** The current policy is removal in the very next release after `deprecatedIn`. Recommend at least one minor release for stable APIs and none for unstable ones.
 4. **Is Ark unstable as a whole?** Recommend yes, `@unstable("ark")` at module level, with per-module stabilization as layers firm up (`wiki/architecture/ARK.md:13`).

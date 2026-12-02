@@ -85,6 +85,7 @@ parseForeign visibility = do
               , foreignCallbackGroups = groups
               , foreignDelegates = delegates
               , foreignFunctions = functions
+              , foreignAttributes = []
               }
         )
     )
