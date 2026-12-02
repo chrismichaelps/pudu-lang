@@ -1,6 +1,7 @@
 #include "pudu_webview_win.h"
 
-#include <shellapi.h>
+#include <cstring>
+#include <map>
 #include <sstream>
 #include <unordered_map>
 
@@ -218,7 +219,7 @@ int32_t pudu_win_window_vibrancy(PuduWindow *owner, const std::string &kind) {
   HMODULE dwm = LoadLibraryW(L"dwmapi.dll");
   if (dwm == nullptr) return pudu_refuse(PUDU_WEBVIEW_UNSUPPORTED, "dwmapi.dll is unavailable");
   using DwmSetAttr = HRESULT(WINAPI *)(HWND, DWORD, LPCVOID, DWORD);
-  auto fn = reinterpret_cast<DwmSetAttr>(GetProcAddress(dwm, "DwmSetWindowAttribute"));
+  auto fn = reinterpret_cast<DwmSetAttr>(reinterpret_cast<void *>(GetProcAddress(dwm, "DwmSetWindowAttribute")));
   HRESULT hr = fn != nullptr ? fn(owner->hwnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &backdrop, sizeof backdrop) : E_NOTIMPL;
   FreeLibrary(dwm);
   if (FAILED(hr)) return pudu_refuse(PUDU_WEBVIEW_UNSUPPORTED, "system backdrop requires Windows 11 22H2+");

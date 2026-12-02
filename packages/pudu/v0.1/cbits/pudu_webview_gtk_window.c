@@ -206,7 +206,7 @@ int32_t pudu_window_extra(PuduWindow *owner, pudu_field *fields, int count) {
   } else if (pudu_field_is(verb, "badge") && count == 4) {
     return pudu_refuse(PUDU_WEBVIEW_UNSUPPORTED, "application badges require a desktop-specific integration");
   } else if (pudu_field_is(verb, "vibrancy") && count == 4) {
-    g_autofree char *kind = g_strndup((const char *)fields[3].bytes, fields[3].length);
+    g_autofree char *kind = g_strndup((const char *)fields[3].data, fields[3].length);
     return pudu_gtk_window_vibrancy(owner, kind);
   } else if (pudu_field_is(verb, "state") && count == 3) {
     int x, y, width, height;

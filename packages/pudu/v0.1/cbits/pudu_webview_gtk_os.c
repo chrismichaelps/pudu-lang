@@ -13,7 +13,7 @@ typedef struct {
 static gboolean pudu_gtk_power_watching = FALSE;
 
 static char *pudu_gtk_field_dup(pudu_field field) {
-  return g_strndup((const char *)field.bytes, field.length);
+  return g_strndup((const char *)field.data, field.length);
 }
 
 static int32_t pudu_gtk_clip_read(pudu_field *fields, int count) {
@@ -29,14 +29,14 @@ static int32_t pudu_gtk_clip_read(pudu_field *fields, int count) {
 static int32_t pudu_gtk_clip_write(pudu_field *fields, int count) {
   (void)count;
   GtkClipboard *cb = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
-  gtk_clipboard_set_text(cb, (const char *)fields[2].bytes, (gint)fields[2].length);
+  gtk_clipboard_set_text(cb, (const char *)fields[2].data, (gint)fields[2].length);
   return PUDU_WEBVIEW_DONE;
 }
 
 static int32_t pudu_gtk_clip_write_html(pudu_field *fields, int count) {
   (void)count;
   GtkClipboard *cb = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
-  gtk_clipboard_set_text(cb, (const char *)fields[3].bytes, (gint)fields[3].length);
+  gtk_clipboard_set_text(cb, (const char *)fields[3].data, (gint)fields[3].length);
   return PUDU_WEBVIEW_DONE;
 }
 
