@@ -10,7 +10,7 @@ import GHC.Conc (getNumCapabilities, getNumProcessors, setNumCapabilities)
 import Pudu.Eval.Confinement (confine)
 import qualified Pudu.Cli.RuntimePack as Pack
 import Pudu.Version (identityText, versionText)
-import Pudu.Cli.Banner (renderHelp)
+import Pudu.Cli.Banner (printHelp)
 import Pudu.Cli.Init (createProjectWith, renderInitError)
 import Pudu.Cli.Package (packageCommands, runPackageCommand)
 import Pudu.Cli.Publish (publishCommands, runPublishCommand)
@@ -1286,11 +1286,20 @@ usage = do
   terminal <- hIsTerminalDevice stdout
   noColor <- lookupEnv "NO_COLOR"
   forceColor <- lookupEnv "PUDU_COLOR"
+  ciEnv <- lookupEnv "CI"
+  noAnim <- lookupEnv "PUDU_NO_ANIM"
+  forceAnim <- lookupEnv "PUDU_ANIMATE"
   let useColor =
         case noColor of
           Just _ -> False
           Nothing -> terminal || forceColor == Just "1"
-  mapM_ TextIO.putStrLn (renderHelp useColor versionText)
+      animate =
+        case (noColor, noAnim, forceAnim) of
+          (Just _, _, _) -> False
+          (_, Just _, _) -> False
+          (_, _, Just "1") -> True
+          _ -> terminal && ciEnv == Nothing
+  printHelp useColor animate versionText
 
 versionLine :: Text
 versionLine = "pudu " <> versionText

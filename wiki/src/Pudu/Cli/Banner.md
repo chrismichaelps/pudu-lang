@@ -19,12 +19,14 @@ escapes sampled directly from `website/public/assets/pudu-lang-full-logo.png`:
 
 Exports:
 - `renderLogo :: Bool -> [Text]` — renders the 7-row half-block pixelated `"P"` mark (TrueColor ANSI when `True`, plain Unicode blocks when `False`).
-- `renderHelp :: Bool -> Text -> [Text]` — renders the full CLI header (pixelated `"P"` side-by-side with title, version, and quickstart) plus grouped, color-highlighted command sections (`Run & Build`, `Desktop`, `Packages & Release`, `Tools & Docs`).
+- `renderHelp :: Bool -> Text -> [Text]` — renders the static CLI header (pixelated `"P"` side-by-side with title, version, and quickstart) plus grouped command sections.
+- `printHelp :: Bool -> Bool -> Text -> IO ()` — renders the CLI help screen; when both color and animation are enabled (interactive TTY without `NO_COLOR`, `CI`, or `PUDU_NO_ANIM`), plays a fast ~210 ms in-place diagonal pixel-sweep reveal of the `"P"` mark using `\ESC[?25l` / `\ESC[7A` / `\ESC[?25h` (cursor restored via `bracket_`) before printing the command sections.
 
 ## Invariants and negative logic
 
-- Pure `Data.Text` rendering with zero `IO` side effects; TTY / `NO_COLOR` / `PUDU_COLOR` detection stays in `app/Main.hs`.
+- Pure frame generation (`renderLogo`, `renderHelp`, `renderHeaderFrame`) stays separate from `IO` playback (`printHelp`).
 - When color is disabled (`False`), emits zero ANSI escape sequences so piped output and scripts remain clean.
+- Animation never runs when stdout is non-TTY, `NO_COLOR` is set, `CI` is set, or `PUDU_NO_ANIM=1` is set; `bracket_` guarantees the terminal cursor is always restored even on interruption.
 - Does not change `pudu --version` single-line output.
 
 ## Resolved Grill Log
