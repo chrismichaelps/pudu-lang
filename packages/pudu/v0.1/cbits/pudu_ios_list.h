@@ -83,7 +83,17 @@ static UICollectionViewLayout *pudu_grid_layout(uint32_t columns) {
   NSCollectionLayoutItem *item = [NSCollectionLayoutItem itemWithLayoutSize:size];
   NSCollectionLayoutSize *across = [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1]
                                                                   heightDimension:[NSCollectionLayoutDimension estimatedDimension:44]];
-  NSCollectionLayoutGroup *row = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:across subitem:item count:columns == 0 ? 1 : columns];
+  NSInteger count = columns == 0 ? 1 : columns;
+  NSCollectionLayoutGroup *row;
+  if (@available(iOS 16.0, *)) {
+    row = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:across repeatingSubitem:item count:count];
+  } else {
+    /* The only form on iOS 15, the minimum; deprecated from iOS 16. */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    row = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:across subitem:item count:count];
+#pragma clang diagnostic pop
+  }
   return [[UICollectionViewCompositionalLayout alloc] initWithSection:[NSCollectionLayoutSection sectionWithGroup:row]];
 }
 

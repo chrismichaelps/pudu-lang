@@ -13,8 +13,8 @@ aliases: [Uses Mobile Tabs]
 Stdlib fixture for the tab bar: its stream in [[Std Mobile Stream]] and [[Std Mobile Navigation]], and its reports in [[Std Mobile Events]]. Its entry `main` builds two tabs, Home and Settings, and checks the TABS words, the change detection of `updateTabs` and `observeTabs`, and the decoding of SELECTED. It answers the number of checks that held. The data spec `test/Pudu/Compiler/Program/Eval/DataSpec.hs` asserts that count, which is `10`.
 
 Checks, one per `if` of `main`:
-1. TABS with one tab, one page and no sheet writes 47 bytes: the code 54, the count 1, the tab's id, title, symbol and page count, the page's route id, body node and title, then the selection 1 and the sheet flag 0.
-2. TABS with the same tab and a sheet of id 30 and body node 5 writes 55 bytes, and the sheet flag, id and body node follow the selection.
+1. TABS with one tab, one page and no sheet writes 47 bytes: the code 54, the count 1, the tab's id, title, symbol and page count, the page's route id, body node and title, then the selection 1 and the sheet marker 0.
+2. TABS with the same tab and a sheet of id 30, body node 5 and style `Navigation.PageSheet` writes 55 bytes, and the style code, id and body node follow the selection.
 3. An unchanged bar, passed to `updateTabs` against the bar it mounted, writes nothing.
 4. A pick of tab 2 reported as `Selected(2)` and observed by `observeTabs` writes nothing on the next update for the same bar, because the platform already shows that selection.
 5. A bar that selects tab 2 without an observed pick writes a stream, and an observed pick of an unknown tab 9 is ignored, so the next update for tab 2 writes a stream.
@@ -23,8 +23,9 @@ Checks, one per `if` of `main`:
 8. An observed dismissal of sheet 30 ends only the sheet's body. The next update writes a stream whose first word is 11.
 9. Removing tab 2 from the bar resends the bar, and the stream is non-empty.
 10. SELECTED with tab id 2 as its tag decodes to `Selected(2)`.
+11. `presentingCode` of FullScreen is 2 and of HalfSheet is 4.
 
-Each check adds one to the count; a failing check leaves the count short of `10`.
+Each check adds one to the count; a failing check leaves the count short of `11`.
 
 ## Invariants
 

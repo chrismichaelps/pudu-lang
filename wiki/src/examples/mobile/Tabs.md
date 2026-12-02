@@ -11,7 +11,7 @@ aliases: [Tabs Example]
 
 ## Purpose and interface
 
-A program with two tabs on a phone screen. The Home tab shows three counters, an Open button that pushes a Detail page inside the tab, and a Show sheet button that presents one page sheet over the bar. The Settings tab shows a single label. Labels report each answer, so a simulator or device run reads the same results the host reports.
+A program with two tabs on a phone screen. The Home tab shows three counters, an Open button that pushes a Detail page inside the tab, and a Show sheet button that presents one page sheet (`style: Navigation.PageSheet`) over the bar. The Settings tab shows a single label. Labels report each answer, so a simulator or device run reads the same results the host reports.
 
 The labels on the Home tab, in order:
 - `Selected: 1`: the selected tab's id. The program sets it to 1 at start and to the id of each tab the person picks.
