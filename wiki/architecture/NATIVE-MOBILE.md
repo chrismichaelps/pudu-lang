@@ -158,6 +158,7 @@ One stream carries each commit. It is a sequence of little-endian 32-bit words, 
 | 46 | OPEN | tag, then the URL as length-prefixed text |
 | 149 | FOLLOW | tag, then the URL as length-prefixed text; answered by OPENED (25) |
 | 150 | KEEP | text as length-prefixed UTF-8; reports nothing; returned later as RESTORED (76) |
+| 151 | IMMERSIVE | flag, 1 to hide the system bars and 0 to restore them; any other word is a stream defect; reports nothing |
 | 47 | SHARE | tag, then the text as length-prefixed text |
 | 48 | COPY | the text as length-prefixed text |
 | 49 | PASTE | tag |
@@ -388,3 +389,12 @@ The text belongs in saved state, not in storage. [[Std Mobile Storage]] outlives
 - **Q:** Why not reuse Storage.write? **A:** Storage outlives a person quitting; restoration must not, so a fresh start stays fresh. The platform paths keep that distinction.
 - **Q:** Why a text and not structured state? **A:** The program owns its encoding; the host only carries bytes it never reads, as for links and pastes.
 - **Q:** Deliver RESTORED before or after the first render? **A:** It is queued at launch like LINKED; the program reads it with its first events and redraws.
+
+## Immersive mode (#1102)
+
+A program turns the system bars off for a full-surface view with IMMERSIVE (151), a flag that is 1 to hide them and 0 to restore them. On iOS the root controller hides the status bar and the home indicator and defers every screen edge to the program, so an edge swipe reaches the program first and a second swipe still reaches the system ([[pudu-ios-scene]], [[pudu-ios-system]]). On Android API 30 and later the host hides the bars through the window's `WindowInsetsController`, with transient bars revealed by a swipe; below API 30 it sets the immersive sticky, fullscreen and hide-navigation flags ([[PuduSystem]]). Turning it off restores the platform's bars and the status bar style the program chose with STATUS (50). The program side is [[Std Mobile System]]. Neither path has run on a device or simulator yet; the next action is in [[1102-immersive]].
+
+### Resolved Grill Log (#1102)
+
+- **Q:** Fold this into STATUS? **A:** No; STATUS styles the status bar and is shipped; immersive also covers the home indicator, navigation bar and edge gestures, and leaving it restores the STATUS choice.
+- **Q:** Defer every edge? **A:** Yes while immersive; a game owns the whole surface, and the system still answers a second swipe.

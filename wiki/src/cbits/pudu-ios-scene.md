@@ -20,6 +20,7 @@ Private scene implementation of the iOS host, included once by [[iOS Host Adapte
 - INSETS carries four words, the top, left, bottom and right safe-area insets, rounded to whole points. The root controller reports them once its view is laid out and whenever they change, as RESIZED does.
 - LIFECYCLE is observed for four application notifications: became active (1), will resign active (2, inactive), entered background (3) and will enter foreground (4). Each queues a LIFECYCLE event with its code as the detail word, in the order the platform posts them.
 - STATUS (50) sets the status bar style and hidden state of the root controller. The root controller does not defer the style to a child, so the scene keeps one setting. The handler is in [[pudu-ios-system]].
+- Immersive mode (#1102) is held by the static `pudu_immersive` declared in this header. `prefersStatusBarHidden` answers `pudu_status_hidden || pudu_immersive`, `prefersHomeIndicatorAutoHidden` answers `pudu_immersive`, and `preferredScreenEdgesDeferringSystemGestures` answers all edges while immersive and none otherwise. A program that is not immersive keeps the platform's edge gestures.
 
 ## Invariants
 

@@ -12,7 +12,7 @@ aliases: [Android Host Routes, pudu_android_routes.h]
 
 ## Purpose and interface
 
-Private route implementation of the Android host, included once by the Android host translation unit `pudu_android_host.c`. It realizes twelve instructions of [[Std Mobile Stream]]: NAVIGATE (36), REFRESH (37), FETCH (38), CANCEL (39), WAKE (40), DEVICE (58), NETWORK (59), AWAKE (60), LOCATE (61), TRACK (62), FOLLOW (149) and KEEP (150). The numbering is the one shared with the iOS host ([[NATIVE-MOBILE]]). The Java side does the platform work on the main thread: [[PuduNavigator]] for the page stack and page sheet, [[PuduRefresh]] for pull to refresh, [[PuduFetch]] for requests and the wake timer, and [[PuduLocation]] for position fixes (#986).
+Private route implementation of the Android host, included once by the Android host translation unit `pudu_android_host.c`. It realizes thirteen instructions of [[Std Mobile Stream]]: NAVIGATE (36), REFRESH (37), FETCH (38), CANCEL (39), WAKE (40), DEVICE (58), NETWORK (59), AWAKE (60), LOCATE (61), TRACK (62), FOLLOW (149), KEEP (150) and IMMERSIVE (151). The numbering is the one shared with the iOS host ([[NATIVE-MOBILE]]). The Java side does the platform work on the main thread: [[PuduNavigator]] for the page stack and page sheet, [[PuduRefresh]] for pull to refresh, [[PuduFetch]] for requests and the wake timer, and [[PuduLocation]] for position fixes (#986).
 
 The header provides:
 - `pudu_do_navigate`: reads a presentation, checks it whole, then sends it to `PuduBridge.navigate`.
@@ -24,6 +24,7 @@ The header provides:
 - `pudu_do_device`, `pudu_do_network` and `pudu_do_awake`: check the request word, then send the request to `PuduDevice` through `PuduBridge` (#983).
 - `pudu_do_follow`: reads the tag and the URL text, then passes both to `PuduBridge.follow`. The answer is reported by the Java side as OPENED (25).
 - `pudu_do_keep`: reads the text and passes it to `PuduBridge.keep`, which holds it for restoration (#1098).
+- `pudu_do_immersive`: reads the flag, refuses a word above 1, and passes the flag to `PuduBridge.immersive` (#1102).
 - `pudu_do_locate` and `pudu_do_track`: check the accuracy code and the tracking flag, then send the request to `PuduLocation` through `PuduBridge` (#986).
 - `pudu_node_scrolls`: true for scroll and list kinds. Its kinds come from [[pudu_android_kinds.h]].
 

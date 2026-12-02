@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-02 — Immersive mode for mobile programs (#1102)
+
+- `Std.Mobile.Stream.immersive` and `Std.Mobile.System.immersive` ask the host to hide the system bars and keep edge gestures for the program, or to restore them with the program's own status bar choice; IMMERSIVE (151) carries one word, 1 or 0, and the instruction bound is 152 on both hosts. [[Std Mobile System]] [[Std Mobile Stream]]
+- The iOS root controller hides the status bar and the home indicator and defers every edge while immersive, through `pudu_immersive` in [[pudu-ios-scene]] and `pudu_do_immersive` in [[pudu-ios-system]]. [[pudu-ios-nodes]] [[pudu-ios-host]]
+- The Android host hides the bars through `WindowInsetsController` on API 30 and later and through the immersive system UI flags below it; [[PuduBridge]] forwards to [[PuduSystem]]. [[pudu-android-routes]] [[pudu-android-kinds]] The fixture [[Uses Mobile System]] adds one check and the data spec expects 16. [[Pudu Compiler Program Eval Data Spec]]
+
 ## 2026-12-02 — Restore mobile program state (#1098)
 
 - `Std.Mobile.Stream.keep` and `Std.Mobile.System.keep` ask the host to keep a text (KEEP 150) that the program wants back if the system ends it in the background; the host keeps only the latest text, in memory, and the instruction bound is 151 on both hosts. [[Std Mobile System]] [[Std Mobile Stream]] [[pudu-ios-system]] [[PuduSystem]]

@@ -27,6 +27,11 @@ export fn openInApp(tag: UInt32, url: Str) -> Bytes { bytesOf(Stream.follow([], 
 /// rather than data: Android saves it where the platform limits the size.
 export fn keep(kept: Str) -> Bytes { bytesOf(Stream.keep([], kept)) }
 
+/// A commit hiding the system bars and keeping edge swipes for the program,
+/// as a game or full-screen media wants, or restoring them. Leaving it
+/// restores the status bar the program last chose with `statusBar`.
+export fn immersive(on: Bool) -> Bytes { bytesOf(Stream.immersive([], on)) }
+
 /// A commit showing the platform share sheet for `text`. `Shared(tag, done)`
 /// arrives when the sheet closes, `done` when the person shared. A platform
 /// that cannot see the outcome reports true once the sheet opens.

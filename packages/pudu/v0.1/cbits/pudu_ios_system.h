@@ -77,6 +77,18 @@ static NSString *pudu_restored;
 
 static void pudu_do_keep(pudu_reader *reader) { pudu_kept = pudu_text(reader); }
 
+/* IMMERSIVE: 1 or 0. The root controller answers for the status bar, the home
+   indicator and the deferred edges, so it is asked to update all three. */
+static void pudu_do_immersive(pudu_reader *reader) {
+  uint32_t on = pudu_word(reader);
+  if (on > 1) pudu_stream_defect("set immersive to", on);
+  pudu_immersive = on == 1;
+  UIViewController *root = pudu_alert_presenter.view.window.rootViewController;
+  [root setNeedsStatusBarAppearanceUpdate];
+  [root setNeedsUpdateOfHomeIndicatorAutoHidden];
+  [root setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
+}
+
 static void pudu_do_copy(pudu_reader *reader) { UIPasteboard.generalPasteboard.string = pudu_text(reader); }
 
 static void pudu_do_paste(pudu_reader *reader) {

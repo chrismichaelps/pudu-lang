@@ -17,6 +17,7 @@ The Java side of the JNI bridge of the Android host. The C host calls its static
 final class PuduBridge
 static void follow(Activity activity, int tag, String url)
 static void keep(String text)
+static void immersive(Activity activity, boolean on)
 ```
 
 ## Behavior
@@ -45,6 +46,10 @@ Called by [[pudu-android-host]] and [[pudu-android-routes]] through JNI. Forward
 ## State restoration (#1098)
 
 - `keep(String text)` forwards to `PuduSystem.keep`, which holds the text. It is called from `pudu_do_keep` of [[pudu-android-routes]]. It reports nothing.
+
+## Immersive mode (#1102)
+
+- `immersive(boolean on)` forwards to `PuduSystem.immersive`, which hides or shows the system bars. It is called from `pudu_do_immersive` of [[pudu-android-routes]]. It reports nothing.
 
 ## Referenced by
 

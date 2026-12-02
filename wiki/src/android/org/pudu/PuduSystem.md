@@ -23,6 +23,7 @@ static void copy(Activity activity, String text)
 static void paste(Activity activity, int tag)
 static void status(Activity activity, int style, boolean hidden)
 static void keep(String text)
+static void immersive(Activity activity, boolean on)
 ```
 
 ## Behavior
@@ -67,6 +68,16 @@ Depends on `android.content.Intent`, `android.content.ClipboardManager`, `androi
 
 - `keep(String text)` holds the text in memory, replacing any earlier one. It reports nothing. [[PuduActivity]] reads it when the activity saves its state.
 - Called through [[PuduBridge]] from `pudu_do_keep` of [[pudu-android-routes]].
+
+## Immersive mode (#1102)
+
+- `immersive(on)` on API 30 and later hides or shows the system bars through the window's `WindowInsetsController`. Hiding hides the status bar and the navigation bar, and a swipe from an edge reveals the transient bars. Showing them again restores the status bar style the program last chose with STATUS.
+- Below API 30 the same request sets the immersive sticky, fullscreen and hide-navigation system UI flags; showing clears them and restores the STATUS choice.
+- The request is applied only on the main thread, where the window is. It reports nothing.
+
+### Resolved Grill Log (#1102)
+
+- **Q:** Fold this into STATUS? **A:** No; STATUS styles the status bar and is shipped; immersive also covers the navigation bar and edge gestures, and leaving it restores the STATUS choice.
 
 ## Referenced by
 
