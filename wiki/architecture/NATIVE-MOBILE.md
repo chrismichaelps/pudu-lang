@@ -157,6 +157,7 @@ One stream carries each commit. It is a sequence of little-endian 32-bit words, 
 | 45 | SOURCE | node, origin (0 asset name, 1 URL), scaling (0 fill, 1 fit, 2 stretch), then length-prefixed location text |
 | 46 | OPEN | tag, then the URL as length-prefixed text |
 | 149 | FOLLOW | tag, then the URL as length-prefixed text; answered by OPENED (25) |
+| 150 | KEEP | text as length-prefixed UTF-8; reports nothing; returned later as RESTORED (76) |
 | 47 | SHARE | tag, then the text as length-prefixed text |
 | 48 | COPY | the text as length-prefixed text |
 | 49 | PASTE | tag |
@@ -227,6 +228,7 @@ Events return through `pudu_ui_wait` as one 64-bit value: the kind in the high 3
 | 39 | powered | tag; detail is the charge state (0 unknown, 1 unplugged, 2 charging, 3 full), then the level word (-1 unknown) |
 | 40 | sensed | tag 0; three signed words, acceleration in milli-g on x, y and z |
 | 41 | image picked | tag; detail 1 with the path of a copy as text, 0 with empty text when cancelled |
+| 76 | restored | text: the kept text; no detail; queued once at launch, only after the system ended the application |
 
 Codes 10 to 12 only add instructions, so a stream of codes 1 to 9 means the same. The view module no longer writes RESET; the host keeps it so a stream from an earlier writer still means the same. Nodes carry stable ids handed out by the program and recycled after REMOVE (#914). Compiled views extend the stream further under ADR-0031 (compiled native execution).
 
@@ -374,3 +376,15 @@ Event: COMPLETED 47 ([[Std Mobile Events]]), decoded as `Completed` in [[Std Mob
 ## Device services (#989)
 
 Eleven requests (codes 63 to 73) and seven events (35 to 41) carry the notification, authentication, browser, speech, battery, screen, motion and photo picker services. The instruction bound is now 74. A notification is scheduled by a delay in seconds and replaced by its id; a tap reports NOTIFIED with that id, including the tap that launched the application. Authentication asks for device-owner confirmation, which accepts biometrics or the passcode, and answers once with AUTHENTICATED. The browser, speech and photo picker each answer once per tag. The picked image is a copy in the temporary directory, named by path. Brightness and orientation are standing settings that the platform restores when the application leaves the front. Motion reports acceleration in milli-g at the requested interval. Alarms on Android are inexact, and the iOS simulator has no passcode and no accelerometer. The program-facing modules are [[Std Mobile Notify]], [[Std Mobile Auth]], [[Std Mobile Media]], [[Std Mobile Device]] and [[Std Mobile Request]]; the window helper is [[Std Mobile Paging]]. The example is [[Toolbox Example]].
+
+## State restoration (#1098)
+
+A program keeps a text with KEEP (150). If the system ends the application while it is in the background, the platform saves the text with the application's state. When the person returns to the program, the host queues RESTORED (76) with the text, once, at launch. The host keeps only the latest text, in memory. The program owns the encoding of the text; the host carries bytes it never reads, as it does for links and pastes.
+
+The text belongs in saved state, not in storage. [[Std Mobile Storage]] outlives a person quitting, and a fresh start after a quit must stay fresh. The iOS host restores through the application delegate's state methods, which the system calls only after it ended the application and which it discards when the person force-quits ([[pudu-ios-host]]). The Android host saves the text in the activity's saved state under `pudu.kept`; the platform limits that state's size, so programs keep the text to a few kilobytes ([[PuduActivity]]). Neither path has run on a device or simulator yet; the next action is in [[Restore State]].
+
+### Resolved Grill Log (#1098)
+
+- **Q:** Why not reuse Storage.write? **A:** Storage outlives a person quitting; restoration must not, so a fresh start stays fresh. The platform paths keep that distinction.
+- **Q:** Why a text and not structured state? **A:** The program owns its encoding; the host only carries bytes it never reads, as for links and pastes.
+- **Q:** Deliver RESTORED before or after the first render? **A:** It is queued at launch like LINKED; the program reads it with its first events and redraws.

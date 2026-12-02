@@ -85,6 +85,18 @@ Hosts for the sheets: [[pudu-ios-compose]] and [[PuduCompose]].
 - `openInApp(tag, url)`: FOLLOW (149), written by `follow` of [[Std Mobile Stream]]. It differs from `open` in one respect: a URL that only a browser could open is answered `Opened(tag, false)`, so the program can fall back to its own in-app view.
 - The answer reuses OPENED (25). No new event exists for it.
 
+## State restoration (#1098)
+
+- `keep(text: Str) -> Bytes`: KEEP 150 with the text. A commit that holds the text for restoration if the system ends the program while it is in the background. A later `keep` replaces the text. It reports nothing. A restored text arrives as `Restored(text)` in [[Std Mobile View]].
+- Programs keep the text small: a few kilobytes of ids and positions, not data. Android saves the text in the activity's saved state, which the platform limits in size.
+- The text is not written to [[Std Mobile Storage]]. Storage outlives a person quitting the program, and restoration must not.
+
+## Resolved Grill Log (#1098)
+
+- **Q:** Why not reuse Storage.write? **A:** Storage outlives a person quitting; restoration must not, so a fresh start stays fresh. The platform paths keep that distinction.
+- **Q:** Why a text and not structured state? **A:** The program owns its encoding; the host only carries bytes it never reads, as for links and pastes.
+- **Q:** Deliver RESTORED before or after the first render? **A:** It is queued at launch like LINKED; the program reads it with its first events and redraws.
+
 ## Referenced by
  · [[Viewer Example]]
 [[src/Std/_MOC]] · [[Std Mobile View]] · [[Std Mobile Stream]] · [[Std Mobile Events]] · [[Std Mobile Feedback]] · [[NATIVE-MOBILE]]

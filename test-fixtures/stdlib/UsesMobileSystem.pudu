@@ -45,6 +45,11 @@ export fn main() -> Int {
   if Events.eventWithDetail((25u64 << 32) | 6u64, "", 0u32) == View.Opened(6u32, false) && Events.eventWithDetail((25u64 << 32) | 6u64, "", 2u32) == View.Stopped { held = held + 1 }
   if Events.eventWithDetail((26u64 << 32) | 4u64, "", 1u32) == View.Shared(4u32, true) && Events.eventWithDetail((26u64 << 32) | 4u64, "", 7u32) == View.Stopped { held = held + 1 }
 
+  // KEEP carries only the text; RESTORED hands it back as a text event.
+  let kept = System.keep("tab=2").toArray()
+  if kept.length() == 13 && wordsAt(&kept, 0, 2) == [150u32, 5u32] && kept[8] == 116u8 { held = held + 1 }
+  if Events.carriesText(76u64 << 32) && !Events.carriesDetail(76u64 << 32) && Events.event(76u64 << 32, "tab=2") == View.Restored("tab=2") { held = held + 1 }
+
   // LINKED carries the URL that opened the application.
   if Events.carriesText(30u64 << 32) && Events.event(30u64 << 32, "myapp://a?b=1") == View.Linked("myapp://a?b=1") { held = held + 1 }
 

@@ -116,3 +116,14 @@ Resolved Grill Log: a memory event is sent for every trim level from running low
 - `onActivityResult` routes each result by request code to [[PuduAuth]] and [[PuduMedia]].
 - A launch or new intent that carries `org.pudu.notified` is reported as NOTIFIED 35 for its id.
 - The activity tells [[PuduMedia]] when it resumes, so BROWSED 37 is reported after the browser returns.
+
+## State restoration (#1098)
+
+- `onSaveInstanceState` puts the text [[PuduSystem]] holds under `pudu.kept` when a text is kept. With no kept text it writes nothing under that key.
+- `onCreate`, given a saved bundle that holds `pudu.kept`, queues RESTORED (76) with that text. The manifest's `configChanges` lists the changes the activity handles itself, so rotation does not recreate the activity. A saved bundle therefore reaches `onCreate` only after the process was ended.
+
+## Resolved Grill Log (#1098)
+
+- **Q:** Why not reuse Storage.write? **A:** Storage outlives a person quitting; restoration must not, so a fresh start stays fresh. The platform paths keep that distinction.
+- **Q:** Why a text and not structured state? **A:** The program owns its encoding; the host only carries bytes it never reads, as for links and pastes.
+- **Q:** Deliver RESTORED before or after the first render? **A:** It is queued at launch like LINKED; the program reads it with its first events and redraws.

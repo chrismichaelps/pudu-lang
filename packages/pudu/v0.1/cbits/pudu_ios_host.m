@@ -568,7 +568,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_REFRESH] = pudu_do_refresh, [PUDU_UI_FETCH] = pudu_do_fetch, [PUDU_UI_CANCEL] = pudu_do_cancel,
   [PUDU_UI_WAKE] = pudu_do_wake, [PUDU_UI_BOUNDS] = pudu_do_bounds, [PUDU_UI_OPTIONS] = pudu_do_options,
   [PUDU_UI_COUNT] = pudu_do_count, [PUDU_UI_MOMENT] = pudu_do_moment, [PUDU_UI_SOURCE] = pudu_do_source,
-  [PUDU_UI_OPEN] = pudu_do_open, [PUDU_UI_FOLLOW] = pudu_do_follow, [PUDU_UI_SHARE] = pudu_do_share, [PUDU_UI_COPY] = pudu_do_copy, [PUDU_UI_PASTE] = pudu_do_paste,
+  [PUDU_UI_OPEN] = pudu_do_open, [PUDU_UI_FOLLOW] = pudu_do_follow, [PUDU_UI_KEEP] = pudu_do_keep, [PUDU_UI_SHARE] = pudu_do_share, [PUDU_UI_COPY] = pudu_do_copy, [PUDU_UI_PASTE] = pudu_do_paste,
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_FRAME] = pudu_do_frame,
   [PUDU_UI_KEYCHAIN] = pudu_do_keychain, [PUDU_UI_POWER_QUERY] = pudu_do_power_query, [PUDU_UI_MEDIA_PICK] = pudu_do_media_pick, [PUDU_UI_ACTIONS] = pudu_do_actions,
   [PUDU_UI_TRANSFORM] = pudu_do_transform, [PUDU_UI_OPACITY] = pudu_do_opacity,
@@ -715,7 +715,31 @@ static const pudu_self_test pudu_self_tests[] = {
   /* The link that launched the application, if one did, is its first report. */
   NSURL *launched = options[UIApplicationLaunchOptionsURLKey];
   if (launched != nil) pudu_queue(PUDU_UI_LINKED, 0, launched.absoluteString, 0);
+  if (pudu_restored != nil) pudu_queue(PUDU_UI_RESTORED, 0, pudu_restored, 0);
+  pudu_restored = nil;
   return YES;
+}
+/* The system saves restorable state when the application leaves the
+   foreground and offers it back only after it ended the application itself;
+   a person quitting discards it. */
+- (BOOL)application:(UIApplication *)application shouldSaveSecureApplicationState:(NSCoder *)coder {
+  (void)application;
+  (void)coder;
+  return YES;
+}
+- (BOOL)application:(UIApplication *)application shouldRestoreSecureApplicationState:(NSCoder *)coder {
+  (void)application;
+  (void)coder;
+  return YES;
+}
+- (void)application:(UIApplication *)application willEncodeRestorableStateWithCoder:(NSCoder *)coder {
+  (void)application;
+  if (pudu_kept != nil) [coder encodeObject:pudu_kept forKey:@"pudu.kept"];
+}
+/* Decoded before launch finishes; reported once the event queue is ready. */
+- (void)application:(UIApplication *)application didDecodeRestorableStateWithCoder:(NSCoder *)coder {
+  (void)application;
+  pudu_restored = [coder decodeObjectOfClass:NSString.class forKey:@"pudu.kept"];
 }
 /* A link in one of the application's schemes, opened while it runs. */
 - (BOOL)application:(UIApplication *)application openURL:(NSURL *)url options:(NSDictionary<UIApplicationOpenURLOptionsKey, id> *)options {

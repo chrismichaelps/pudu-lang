@@ -18,6 +18,7 @@ The Android host translation unit. It starts the program, applies the streams th
 
 - The instruction table is a dispatch table keyed by code, bounded by `PUDU_UI_INSTRUCTIONS` of [[pudu-android-kinds]].
 - The FOLLOW row (149) calls `pudu_do_follow` of [[pudu-android-routes]], which passes the tag and the URL to `PuduBridge.follow`. The answer is reported as OPENED (25) by the Java side.
+- The KEEP row (150) calls `pudu_do_keep` of [[pudu-android-routes]], which passes the text to `PuduBridge.keep`. The bound is `PUDU_UI_INSTRUCTIONS`, now 151.
 - A code outside the table is refused as an unknown instruction by the same path as the other instructions.
 
 ## Invariants

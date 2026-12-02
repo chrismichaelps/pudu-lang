@@ -43,7 +43,7 @@ on both displays), and Xcode 27.1 Device Hub simulation. Exact class names are t
 | Accessibility | VoiceOver; Dynamic Type; Reduce Motion; Increase Contrast; traits, labels, hints and values; keyboard focus; Switch Control | partial: accessible names, all 19 traits, hints, values and named custom actions (View.Acting, reported as Acted) reach the platform tree; announcements are covered by ANNOUNCE (#1065); Reduce Motion is honored by layout animation; rotors remain open |
 | Animation | Interactive transitions; shared-element transitions; fold-change layout animation; platform springs and curves; gesture-driven animation | partial: spring layout transitions for animated groups, honoring Reduce Motion; interactive, shared-element and gesture-driven transitions remain open |
 | Multitasking | Stage Manager, Split View, Slide Over and multiple windows; the Duo inner display | missing |
-| Platform conventions | System gestures; rotation and orientation lock; background and foreground transitions; state restoration | partial: background and foreground transitions reported to the program, and orientation lock (ORIENTATION 71); system gestures and state restoration remain open |
+| Platform conventions | System gestures; rotation and orientation lock; background and foreground transitions; state restoration | partial: background and foreground transitions reported to the program, orientation lock (ORIENTATION 71), and state restoration covered by text restoration through KEEP 150 and RESTORED 76 (#1098); system gestures remain open |
 
 ## ProMotion and frame pacing
 

@@ -21,6 +21,8 @@ import android.view.WindowInsetsController;
  *  shared; PASTED carries the clipboard's text, empty when it holds none. */
 final class PuduSystem {
   static final int OPENED = 25, SHARED = 26, PASTED = 27;
+  /** The latest KEEP text, saved with the activity's instance state. */
+  static String kept;
   /** Status bar styles: as the platform chooses, light text, dark text. */
   static final int AUTOMATIC = 0, LIGHT_TEXT = 1, DARK_TEXT = 2;
 

@@ -20,6 +20,7 @@ static void pudu_system_share(uint32_t tag, NSString *text)
 static void pudu_system_copy(NSString *text)
 static void pudu_system_paste(uint32_t tag)
 static void pudu_system_status(uint32_t style, uint32_t hidden)
+static void pudu_do_keep(NSString *text)
 static void pudu_ui_system_test(void)
 ```
 
@@ -68,3 +69,8 @@ Depends on UIKit (the activity controller, the pasteboard, the status bar and th
 ## Referenced by
 
 [[src/cbits/_MOC]] · [[iOS Host Adapter]] · [[pudu-ios-scene]] · [[pudu-ios-kinds]] · [[Std Mobile System]] · [[Std Mobile Stream]] · [[Std Mobile Events]] · [[Services Example]] · [[Uses Mobile System]] · [[NATIVE-MOBILE]]
+
+## State restoration (#1098)
+
+- KEEP 150 names the text. `pudu_do_keep` stores it in a static `NSString`, replacing any earlier one. It reports nothing.
+- The stored text lives in memory. It reaches the disk only through the saved state that the application delegate of [[pudu-ios-host]] writes.

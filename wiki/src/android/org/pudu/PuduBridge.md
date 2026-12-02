@@ -18,6 +18,7 @@ final class PuduBridge
 static void navigate(int[] ids, View[] bodies, boolean[] fills, String[] titles, int sheetStyle, int sheet, View sheetBody, boolean sheetFills)
 static void tabs(..., int selected, int sheetStyle, int sheet, View sheetBody, boolean sheetFills)
 static void follow(int tag, String url)
+static void keep(String text)
 ```
 
 `follow` takes no Activity parameter.
@@ -25,7 +26,7 @@ static void follow(int tag, String url)
 ## Behavior
 
 - `navigate` and `tabs` take the sheet style code of [[Std Mobile Navigation]]: 0 none, 1 page sheet, 2 full screen, 3 form sheet, 4 half sheet. The code replaces the former boolean, so the JNI argument changes from `Z` to `I`. The code is passed unchanged to the navigator or the tab bar, which size the dialog through `PuduNavigator.styled`.
-- `follow(int tag, String url)` forwards to `PuduSystem.follow`, which starts the URL only in an installed application that claims it and sends OPENED with the tag. It is called from `pudu_do_follow` of [[pudu-android-routes]].
+- `follow(int tag, String url)` forwards to `PuduSystem.follow`, which starts the URL only in an installed application that claims it and sends OPENED with the tag. A URL with no scheme or no claiming application is answered false by [[PuduSystem]]. It is called from `pudu_do_follow` of [[pudu-android-routes]].
 
 ## Invariants
 
@@ -46,6 +47,10 @@ Called by [[pudu-android-host]], [[pudu-android-routes]], [[pudu-android-service
 
 - **Q:** Why does the bridge pass a style code and not a dialog? **A:** The bridge stays a thin JNI surface. The style's geometry belongs to the navigator, so one `styled` method serves the stack and the tabs.
 - **Q:** Why does the bridge not check the URL? **A:** The check belongs with the platform lookup in [[PuduSystem]], which knows whether an application claims the URL. A check here would duplicate that lookup.
+
+## State restoration (#1098)
+
+- `keep(String text)` stores the kept text in `PuduSystem.kept`. It is called from `pudu_do_keep` of [[pudu-android-routes]]. It reports nothing.
 
 ## Referenced by
 

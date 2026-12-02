@@ -70,6 +70,13 @@ static void pudu_do_share(pudu_reader *reader) {
   [presenter presentViewController:sheet animated:YES completion:nil];
 }
 
+/* The latest KEEP text, saved with the application's restorable state, and
+   the text decoded at launch, reported once as RESTORED. */
+static NSString *pudu_kept;
+static NSString *pudu_restored;
+
+static void pudu_do_keep(pudu_reader *reader) { pudu_kept = pudu_text(reader); }
+
 static void pudu_do_copy(pudu_reader *reader) { UIPasteboard.generalPasteboard.string = pudu_text(reader); }
 
 static void pudu_do_paste(pudu_reader *reader) {

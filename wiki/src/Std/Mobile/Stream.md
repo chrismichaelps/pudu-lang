@@ -215,3 +215,9 @@ Depends on no other module. Consumers: [[Std Mobile View]], which calls these fu
 
 - ACTIONS (148): the node, the tag its events report, the count of names, then each name as a length-prefixed UTF-8 field. Writer `actions(out, node, reported, names)`. Each name is its byte length as one word, then those bytes.
 - The instruction bound is now 149, so 148 is the last code. Both hosts moved their instruction-count sentinel from 148 to 149.
+
+## State restoration (#1098)
+
+- KEEP (150): the text the program wants back if the system ends it while it is in the background. Writer `keep(out, text)` writes the code 150, then the text as a length-prefixed UTF-8 field. It reports nothing. The host keeps only the latest text, in memory; a later KEEP replaces it.
+- The instruction bound is now 151. Code 150 is the last code.
+- Programs keep a few kilobytes of ids and positions, not data. [[Std Mobile System]] states the limit.
