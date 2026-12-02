@@ -69,7 +69,7 @@ static void pudu_do_load(pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
   NSString *source = pudu_text(reader);
   if (pudu_arena[node].kind != PUDU_UI_WEB) pudu_stream_defect("loaded a page into a node that is not a web view:", node);
-  WKWebView *view = pudu_node_view(node);
+  WKWebView *view = (WKWebView *)pudu_node_view(node);
   NSURL *url = pudu_source_url(source);
   if (url.isFileURL) [view loadFileURL:url allowingReadAccessToURL:[NSURL fileURLWithPath:pudu_assets_root()]];
   else [view loadRequest:[NSURLRequest requestWithURL:url]];
@@ -111,7 +111,7 @@ static void pudu_do_media(pudu_reader *reader) {
   NSString *source = pudu_text(reader);
   if (pudu_arena[node].kind != PUDU_UI_VIDEO) pudu_stream_defect("set media on a node that is not a video:", node);
   if (playing > 1 || looping > 1) pudu_stream_defect("set a media flag to", playing > 1 ? playing : looping);
-  PuduVideo *view = pudu_node_view(node);
+  PuduVideo *view = (PuduVideo *)pudu_node_view(node);
   view.looping = looping == 1;
   if (![view.source isEqualToString:source]) {
     view.source = source;

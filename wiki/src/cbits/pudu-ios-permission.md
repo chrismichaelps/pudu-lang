@@ -43,6 +43,8 @@ Kind and state codes match [[Std Mobile Permission]]: kinds 0 to 10 in declarati
 
 Self-test: `PUDU_UI_PERMISSION_TEST` asks each declared kind once, waits for every state the platform reports, prints each as `PUDU_PERMISSION <kind> <state>` and stops.
 
+- `pudu_permission_plain` and `pudu_permission_main` are `static inline`. Only the permission kinds an application declares use them, so an application with none compiles them without an unused-function warning.
+
 ## Invariants
 
 - Each PERMISSION request reports exactly one PERMISSIONED for its kind, even when the state was already decided.
@@ -68,6 +70,7 @@ Depends on AVFoundation, Photos, CoreLocation, UserNotifications, Contacts, Even
 - **Q:** Why is always location two requests, and why is the ask remembered? **A:** The platform requires the while-using grant before it will offer always, so a single request cannot reach it. Before the first ask the upgrade reads Denied, because the person can still be asked. After it, the upgrade reads Blocked, because a second prompt would never appear. The platform does not report whether always was asked, so the host remembers it in user defaults.
 - **Q:** Why does Bluetooth and motion ask by starting a central manager or querying activity? **A:** Neither framework has a request function. Starting the manager or querying activity is the only call that makes the platform show its prompt, so the host uses it and reads the answer from the state.
 - **Q:** Why do decided kinds report at once instead of waiting for the active period? **A:** A decided kind needs no prompt, so holding its request gained nothing. When an earlier application's system prompt kept this one inactive, the held request never answered and the screen stayed at checking. Only an undecided kind waits for a prompt that can be shown. The location kinds' status and request code moved to [[pudu-ios-permission-location]] at the same time, so the location manager's settle rules are kept with its delegate.
+- **Q:** Why are the plain and main helpers `static inline`? **A:** Only the kinds an application declares call them. Without `static inline` an application with none would compile them unused and warn; `static inline` lets the compiler drop them silently.
 - **Q:** Why serialize requests and allow them only while active? **A:** The platform shows one prompt at a time, and a prompt shown in the background is dismissed without an answer. A queued request waits for the next active period, so the program receives an answer for each request.
 
 ## Referenced by

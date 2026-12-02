@@ -23,6 +23,8 @@ Web pages, video, audio, keyboard dismissal and the back gesture of the iOS host
 - BACK is read and ignored. iOS has no system back gesture outside navigation.
 - The self-test PUDU_UI_WEB_TEST waits up to 10 seconds until a LOADED has been queued, prints `PUDU_WEB loaded <yes|no>` and stops.
 
+- LOAD and MEDIA cast the node's view to WKWebView and PuduVideo only after checking the node's kind, in place of an implicit pointer conversion.
+
 ## Invariants
 
 - Each LOAD queues exactly one LOADED under its node's tag, on finish or on failure.
@@ -45,6 +47,7 @@ Depends on WebKit (WKWebView and its navigation delegate), AVFoundation (AVPlaye
 - **Q:** Why does LOADED also report failure? **A:** A program shows progress until the answer. A page that fails must still release the wait, with detail 0 so the program can show the failure.
 - **Q:** Why is there one AVPlayer per sound and per video? **A:** Each sound and each video has its own tag and its own end. A shared player would merge their ends and lose the tag that each ENDED carries.
 - **Q:** Why is BACK read and ignored here? **A:** iOS has no system back gesture outside navigation, so the word has nothing to replace. The program still receives the same stream on both hosts.
+- **Q:** Why cast explicitly after checking the kind? **A:** An implicit pointer conversion from the node's view warns under the current SDK. Checking the kind first makes each cast a stated fact about the node.
 - **Q:** Why does the self-test wait for a LOADED and not for a fixed delay? **A:** A fixed delay measures startup time, not the load. Waiting for the answer checks the path the program relies on.
 
 ## Referenced by
