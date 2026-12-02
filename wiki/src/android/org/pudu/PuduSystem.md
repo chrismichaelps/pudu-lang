@@ -22,6 +22,7 @@ static void share(Activity activity, int tag, String text)
 static void copy(Activity activity, String text)
 static void paste(Activity activity, int tag)
 static void status(Activity activity, int style, boolean hidden)
+static void keep(String text)
 ```
 
 ## Behavior
@@ -61,6 +62,11 @@ Depends on `android.content.Intent`, `android.content.ClipboardManager`, `androi
 
 - **Q:** A new event for the answer? **A:** No; OPENED already says whether an application opened the URL, and FOLLOW's false means exactly that none claimed it.
 - **Q:** Android before API 30 has no non-browser flag; refuse there? **A:** No; comparing the resolved handler with the default browser gives the same answer for the common case, and an ambiguous chooser is treated as claimed because the person still picks an application.
+
+## State restoration (#1098)
+
+- `keep(String text)` holds the text in memory, replacing any earlier one. It reports nothing. [[PuduActivity]] reads it when the activity saves its state.
+- Called through [[PuduBridge]] from `pudu_do_keep` of [[pudu-android-routes]].
 
 ## Referenced by
 

@@ -16,6 +16,7 @@ The Java side of the JNI bridge of the Android host. The C host calls its static
 ```java
 final class PuduBridge
 static void follow(Activity activity, int tag, String url)
+static void keep(String text)
 ```
 
 ## Behavior
@@ -40,6 +41,10 @@ Called by [[pudu-android-host]] and [[pudu-android-routes]] through JNI. Forward
 ## Resolved Grill Log
 
 - **Q:** Why does the bridge not check the URL? **A:** The check belongs with the platform lookup in [[PuduSystem]], which knows whether an application claims the URL. A check here would duplicate that lookup.
+
+## State restoration (#1098)
+
+- `keep(String text)` forwards to `PuduSystem.keep`, which holds the text. It is called from `pudu_do_keep` of [[pudu-android-routes]]. It reports nothing.
 
 ## Referenced by
 

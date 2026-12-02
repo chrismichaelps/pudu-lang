@@ -16,7 +16,7 @@ aliases: [Std Mobile Events]
 Pure decoder of host events. The host hands the program one 64-bit word per event: the kind in the high 32 bits and the tag in the low 32 bits. Some kinds also carry text, one detail word, or up to four signed words, which the host holds until the program fetches them. This module turns that word and those values into a [[Std Mobile View]] `Event`. It is used only by [[Std Mobile Host]], which performs the fetches.
 
 Exports:
-- `carriesText(raw: UInt64) -> Bool`: whether the event's text must be fetched before decoding. True for kinds 3, 18, 27, 30 and 31.
+- `carriesText(raw: UInt64) -> Bool`: whether the event's text must be fetched before decoding. True for kinds 3, 18, 27, 30, 31 and 76.
 - `carriesDetail(raw: UInt64) -> Bool`: whether the kind is listed in `DETAILED` or `MEASURED`, so the detail word must be fetched first.
 - `carriesWords(raw: UInt64) -> Bool`: whether the kind is listed in `MEASURED` or is FETCHED, so its signed words must be fetched first.
 - `signed(bits: UInt32) -> Int32`: the two's complement reading of a host word.
@@ -80,7 +80,7 @@ Dispatch is three constant tables:
 - Pure: the module declares no foreign function and performs no fetch. The host fetches text, detail and words, and passes them in.
 - Words the host never writes read as `Stopped`. A measured or detailed kind whose detail or words do not decode also reads as `Stopped`.
 - `event` never fails. An unknown kind ends the loop the same way `Stopped` does.
-- `carriesDetail` is true only for kinds in `DETAILED` and `MEASURED`, and for FETCHED, STORED and DESCRIBED. `carriesWords` is true only for kinds in `MEASURED` and for FETCHED. `carriesText` is true only for kinds 3, 18, 27, 30, 31 and 32.
+- `carriesDetail` is true only for kinds in `DETAILED` and `MEASURED`, and for FETCHED, STORED and DESCRIBED. `carriesWords` is true only for kinds in `MEASURED` and for FETCHED. `carriesText` is true only for kinds 3, 18, 27, 30, 31, 32 and 76.
 - A tap names only its tag. A toggle names its tag and new state. Only `Changed` carries text, and that text is never packed into the 64-bit value.
 - `signed` reads a word with its top bit set as negative.
 
@@ -145,3 +145,8 @@ Resolved Grill Log: one kind for every incoming link keeps the decoder to one en
 - ACTED (75): the tag is the program's tag from `View.Acting`, and the detail word is the index of the action the person ran. ACTED is listed in `DETAILED`, so its detail word is fetched first. Decodes to `Acted(tag, index)`.
 - `carriesDetail` is true for kind 75 through `DETAILED`. `carriesText` and `carriesWords` are unchanged for it.
 - Kind 75 is separate from the menu pick, which is `Chose` (kind 10), so a menu and an action never decode to the same event.
+
+## State restoration (#1098)
+
+- RESTORED (76): the text is the text the program kept with KEEP. The tag and detail are not used. It decodes to `Restored(text)`, the `View.Restored` event. The host queues it at most once, at launch, and only when the system ended the program and the person returned to it. It is never queued after the person quit the program, or on a first launch.
+- RESTORED is listed in `EVENTS` and carries text, so its text is fetched before decoding.

@@ -125,3 +125,19 @@ Resolved Grill Log: one event per link keeps a program's handling in one place. 
 
 - ACTIONS (148) dispatches to `pudu_do_actions` in the host, which calls `pudu_actions_attach` in [[iOS Host Access]] for the control of the node. It is one row of the instruction table, beside the other accessibility instructions.
 - Self-test `PUDU_UI_CAPABILITY_TEST` prints the names of the control's actions on its `PUDU_ACCESS` line; see [[iOS Host Capability Test]].
+
+## State restoration (#1098)
+
+The host uses the classic application delegate and no scene delegate. Four delegate methods carry the kept text:
+
+- `application:shouldSaveSecureApplicationState:` and `application:shouldRestoreSecureApplicationState:` both return YES.
+- `application:willEncodeRestorableStateWithCoder:` encodes the text KEEP stored, under the key `pudu.kept`. It encodes nothing when no text is kept.
+- `application:didDecodeRestorableStateWithCoder:` reads the key and queues RESTORED (76) with the decoded text.
+
+The system restores state only after it ended the application. It discards saved state when the person force-quits, so a program the person quit receives no RESTORED. KEEP (150) is one dispatch row, calling `pudu_do_keep` of [[pudu-ios-system]].
+
+## Resolved Grill Log (#1098)
+
+- **Q:** Why not reuse Storage.write? **A:** Storage outlives a person quitting; restoration must not, so a fresh start stays fresh. The platform paths keep that distinction.
+- **Q:** Why a text and not structured state? **A:** The program owns its encoding; the host only carries bytes it never reads, as for links and pastes.
+- **Q:** Deliver RESTORED before or after the first render? **A:** It is queued at launch like LINKED; the program reads it with its first events and redraws.

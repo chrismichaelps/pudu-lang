@@ -97,6 +97,7 @@ export type Event
   | Permissioned(Permission.Kind, Permission.State)
   | Selected(UInt32)
   | Linked(Str)
+  | Restored(Str)
   | Stored(UInt32, Option[Str])
   | Described(UInt32, Device.Facts)
   | Networked(Device.Link)

@@ -16,13 +16,15 @@ The kind and instruction code table of the Android host. It names the node kinds
 
 ```text
 PUDU_UI_FOLLOW = 149
-PUDU_UI_INSTRUCTIONS = 150
+PUDU_UI_KEEP = 150
+PUDU_UI_INSTRUCTIONS = 151
 ```
 
 ## Behavior
 
 - `PUDU_UI_FOLLOW` is 149, the code of FOLLOW: a URL opened only in an installed application (#1094).
 - `PUDU_UI_INSTRUCTIONS` is the bound of the instruction table. It is raised from 149 to 150 so that code 149 is inside the table.
+- `PUDU_UI_KEEP` is 150, the code of KEEP: the text the program keeps for restoration (#1098). `PUDU_UI_INSTRUCTIONS` is raised from 150 to 151 so that code 150 is inside the table.
 - The bound is the only sentinel: a code at or above it is refused as an unknown instruction by the dispatch of [[pudu-android-host]].
 
 ## Invariants
