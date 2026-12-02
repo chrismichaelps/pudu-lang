@@ -6,6 +6,7 @@ import Std.Desktop.Bridge as Bridge
 import Std.Desktop.Capability as Capability
 import Std.Desktop.Chrome as Chrome
 import Std.Desktop.Delta as Delta
+import Std.Desktop.Instance as Instance
 import Std.Desktop.Ipc as Ipc
 import Std.Desktop.Native as Native
 import Std.Desktop.Plugin as Plugin
@@ -16,6 +17,7 @@ import Std.Desktop.Shape as Shape
 import Std.Desktop.Shortcut as Shortcut
 import Std.Desktop.System as System
 import Std.Desktop.Tray as Tray
+import Std.Desktop.Vault as Vault
 import Std.Desktop.Webview as Webview
 import Std.Desktop.Window as Window
 import Std.Json as Json
@@ -394,6 +396,37 @@ fn osIntegration(tally: Tally) -> Tally {
   t = check(t, "os actionCommand clipboard-write", clipCmd == Ok(Some(["system", "clipboard-write", "hi"])))
   let badUrl = System.actionCommand("open-external", &Json.object(&[("url", Json.Text("javascript:alert(1)"))]))
   t = check(t, "os actionCommand blocks non-http url", match badUrl { case Err(_) => true case _ => false })
+
+  // Single-instance lock: acquire, reject duplicate, release, re-acquire
+  let lockName = "pudu-modules-test-instance-lock"
+  match Instance.acquire(lockName) {
+    case Ok(lock) => {
+      let dup = Instance.acquire(lockName)
+      t = check(t, "single-instance rejects duplicate", match dup { case Err(_) => true case Ok(_) => false })
+      Instance.release(&lock)
+      match Instance.acquire(lockName) {
+        case Ok(lock2) => {
+          t = check(t, "single-instance re-acquires after release", true)
+          Instance.release(&lock2)
+        }
+        case Err(_) => { t = check(t, "single-instance re-acquires after release", false) }
+      }
+    }
+    case Err(_) => { t = check(t, "single-instance acquires lock", false) }
+  }
+
+  // OS Keychain Vault: key validation + live store/read/delete when available
+  t = check(t, "vault rejects empty service", match Vault.store("", "acct", "s") { case Err(Vault.EmptyKey(_)) => true case _ => false })
+  t = check(t, "vault rejects newline account", match Vault.read("svc", "a\nb") { case Err(Vault.EmptyKey(_)) => true case _ => false })
+  if Vault.isAvailable() {
+    let svc = "dev.pudu.desktop.selftest"
+    let acct = "modules-keychain-check"
+    let stored = Vault.store(svc, acct, "pudu-secret-42")
+    let loaded = Vault.read(svc, acct)
+    let removed = Vault.delete(svc, acct)
+    let after = Vault.read(svc, acct)
+    t = check(t, "vault live round-trip store/read/delete", stored == Ok(()) && loaded == Ok("pudu-secret-42") && removed == Ok(()) && match after { case Err(Vault.NotFound(_)) => true case _ => false })
+  }
   t
 }
 

@@ -470,4 +470,8 @@ Closed all partial integrations to 100% end-to-end parity across macOS, Linux, a
 
 Remaining future follow-up (outside current scope):
 1. Rebase/merge `feature/833-pudu-desktop` onto `origin/dev` and run Linux/Windows CI harnesses to verify GTK and WebView2 OS units on live runners.
-2. Add optional `Std.Desktop.SafeStorage` (macOS Keychain / Linux Secret Service / Windows DPAPI) and `Std.Desktop.SingleInstance` lock plugins if needed for enterprise deployments.
+
+Delivered in final enterprise polish (2026-12-02):
+- [[Std Desktop Vault]]: OS-native encrypted credential storage (macOS Keychain, Linux `secret-tool`, Windows DPAPI) verified with live macOS Keychain store/read/delete round-trip.
+- [[Std Desktop Instance]]: atomic single-instance locking wired into [[Std Desktop App]] (`singleInstance: Bool`, `AlreadyRunning`), verified acquire/reject-duplicate/release/re-acquire.
+- [[Pudu CLI Banner]]: animated 7-row half-block pixelated Pudu `"P"` (`#6786FC` / `#BADDFC`) in `pudu --help` and interactive `puduci` REPL startup.

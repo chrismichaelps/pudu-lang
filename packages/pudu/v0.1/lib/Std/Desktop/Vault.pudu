@@ -1,0 +1,148 @@
+module Std.Desktop.Vault
+
+import Std.Env as Env
+import Std.Hex as Hex
+import Std.Io as Io
+import Std.Path as Path
+import Std.Process as Process
+
+/// Why a credential-store operation failed.
+export type VaultError
+  = EmptyKey(Str)
+  | Unavailable(Str)
+  | NotFound(Str)
+  | Failed(Str)
+
+fn validateKey(field: Str, value: Str) -> Result[(), VaultError] {
+  let trimmed = value.trim()
+  if trimmed.isEmpty() { return Err(EmptyKey("{field} must not be empty")) }
+  if value.contains("\n") || value.contains("\r") { return Err(EmptyKey("{field} must not contain line breaks")) }
+  Ok(())
+}
+
+fn hasMacKeychain() -> Bool { directoryExists("/System/Library") && Process.isAvailable("security") }
+
+fn hasLinuxSecretTool() -> Bool { Process.isAvailable("secret-tool") }
+
+fn hasWindowsDpapi() -> Bool { !directoryExists("/System/Library") && Process.isAvailable("powershell") }
+
+fn dpapiPath(service: Str, account: Str) -> Str {
+  let base = Env.variableOr("LOCALAPPDATA", Env.variableOr("TMPDIR", "/tmp"))
+  let digest = Hex.encode(&sha256Of((service + "\n" + account).toBytes()).take(16).toArray())
+  Path.join(Path.join(Path.join(base, "Pudu"), "Vault"), digest + ".bin")
+}
+
+/// Whether an OS-native encrypted credential store is available on this machine.
+export fn isAvailable() -> Bool {
+  hasMacKeychain() || hasLinuxSecretTool() || hasWindowsDpapi()
+}
+
+/// Stores or replaces `secret` under `(service, account)` in the OS credential store.
+export fn store(service: Str, account: Str, secret: Str) -> Result[(), VaultError] {
+  validateKey("service", service) ?
+  validateKey("account", account) ?
+  if hasMacKeychain() {
+    match Process.run("security", &["add-generic-password", "-U", "-s", service, "-a", account, "-w", secret]) {
+      case Ok(res) if res.status == 0 => { return Ok(()) }
+      case Ok(res) => { return Err(Failed(Process.describe(&res))) }
+      case Err(why) => { return Err(Failed(why)) }
+    }
+  }
+  if hasLinuxSecretTool() {
+    let plan = Process.launch("secret-tool", &["store", "--label=" + service + ":" + account, "service", service, "account", account])
+    match Process.runLaunch(&plan, secret) {
+      case Ok(res) if res.status == 0 => { return Ok(()) }
+      case Ok(res) => { return Err(Failed(Process.describe(&res))) }
+      case Err(why) => { return Err(Failed(why)) }
+    }
+  }
+  if hasWindowsDpapi() {
+    let target = dpapiPath(service, account)
+    let _ = Io.makeDirectory(Path.directoryOf(target))
+    let script = "Add-Type -AssemblyName System.Security; $s=[Console]::In.ReadToEnd(); $b=[System.Text.Encoding]::UTF8.GetBytes($s); $e=[System.Security.Cryptography.ProtectedData]::Protect($b,$null,[System.Security.Cryptography.DataProtectionScope]::CurrentUser); [System.IO.File]::WriteAllBytes($args[0],$e)"
+    let plan = Process.launch("powershell", &["-NoProfile", "-NonInteractive", "-Command", script, target])
+    match Process.runLaunch(&plan, secret) {
+      case Ok(res) if res.status == 0 => { return Ok(()) }
+      case Ok(res) => { return Err(Failed(Process.describe(&res))) }
+      case Err(why) => { return Err(Failed(why)) }
+    }
+  }
+  Err(Unavailable("no OS credential store is available (requires macOS Keychain, Linux secret-tool, or Windows DPAPI)"))
+}
+
+/// Reads the stored secret for `(service, account)` from the OS credential store.
+export fn read(service: Str, account: Str) -> Result[Str, VaultError] {
+  validateKey("service", service) ?
+  validateKey("account", account) ?
+  if hasMacKeychain() {
+    match Process.run("security", &["find-generic-password", "-s", service, "-a", account, "-w"]) {
+      case Ok(res) if res.status == 0 => {
+        let out = res.output
+        let cleaned = if out.endsWith("\n") { out.take(out.length() - 1) } else { out }
+        return Ok(cleaned)
+      }
+      case Ok(res) if res.status == 44 => { return Err(NotFound("{service}/{account}")) }
+      case Ok(res) => { return Err(Failed(Process.describe(&res))) }
+      case Err(why) => { return Err(Failed(why)) }
+    }
+  }
+  if hasLinuxSecretTool() {
+    match Process.run("secret-tool", &["lookup", "service", service, "account", account]) {
+      case Ok(res) if res.status == 0 => { return Ok(res.output) }
+      case Ok(res) if res.status == 1 => { return Err(NotFound("{service}/{account}")) }
+      case Ok(res) => { return Err(Failed(Process.describe(&res))) }
+      case Err(why) => { return Err(Failed(why)) }
+    }
+  }
+  if hasWindowsDpapi() {
+    let target = dpapiPath(service, account)
+    if !Io.exists(target) { return Err(NotFound("{service}/{account}")) }
+    let script = "Add-Type -AssemblyName System.Security; $e=[System.IO.File]::ReadAllBytes($args[0]); $b=[System.Security.Cryptography.ProtectedData]::Unprotect($e,$null,[System.Security.Cryptography.DataProtectionScope]::CurrentUser); [Console]::Out.Write([System.Text.Encoding]::UTF8.GetString($b))"
+    match Process.run("powershell", &["-NoProfile", "-NonInteractive", "-Command", script, target]) {
+      case Ok(res) if res.status == 0 => { return Ok(res.output) }
+      case Ok(res) => { return Err(Failed(Process.describe(&res))) }
+      case Err(why) => { return Err(Failed(why)) }
+    }
+  }
+  Err(Unavailable("no OS credential store is available"))
+}
+
+/// Removes the stored secret for `(service, account)` from the OS credential store.
+export fn delete(service: Str, account: Str) -> Result[(), VaultError] {
+  validateKey("service", service) ?
+  validateKey("account", account) ?
+  if hasMacKeychain() {
+    match Process.run("security", &["delete-generic-password", "-s", service, "-a", account]) {
+      case Ok(res) if res.status == 0 => { return Ok(()) }
+      case Ok(res) if res.status == 44 => { return Err(NotFound("{service}/{account}")) }
+      case Ok(res) => { return Err(Failed(Process.describe(&res))) }
+      case Err(why) => { return Err(Failed(why)) }
+    }
+  }
+  if hasLinuxSecretTool() {
+    match Process.run("secret-tool", &["clear", "service", service, "account", account]) {
+      case Ok(res) if res.status == 0 => { return Ok(()) }
+      case Ok(res) => { return Err(Failed(Process.describe(&res))) }
+      case Err(why) => { return Err(Failed(why)) }
+    }
+  }
+  if hasWindowsDpapi() {
+    let target = dpapiPath(service, account)
+    if !Io.exists(target) { return Err(NotFound("{service}/{account}")) }
+    match Io.remove(target) {
+      case Ok(_) => { return Ok(()) }
+      case Err(why) => { return Err(Failed(why)) }
+    }
+  }
+  Err(Unavailable("no OS credential store is available"))
+}
+
+/// A human-readable description of a vault failure.
+export fn explain(problem: &VaultError) -> Str {
+  match *problem {
+    case EmptyKey(why) => "invalid vault key: {why}"
+    case Unavailable(why) => why
+    case NotFound(key) => "no secret stored for {key}"
+    case Failed(why) => "vault operation failed: {why}"
+  }
+}

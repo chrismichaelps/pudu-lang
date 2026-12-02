@@ -3,6 +3,7 @@ module Std.Desktop.App
 import Std.Desktop.Bridge as Bridge
 import Std.Desktop.Capability as Capability
 import Std.Desktop.Chrome as Chrome
+import Std.Desktop.Instance as Instance
 import Std.Desktop.Ipc as Ipc
 import Std.Desktop.Plugin as Plugin
 import Std.Desktop.Protocol as Protocol
@@ -53,6 +54,7 @@ export type App = {
   rememberWindows: Bool,
   openExternal: Bool,
   quitOnLastWindowClosed: Bool,
+  singleInstance: Bool,
   startup: Array[Array[Str]],
   listeners: Array[Listener],
   onEvent: Option[fn(&Session, &Webview.Event) -> Array[Array[Str]]],
@@ -66,6 +68,7 @@ export type AppError
   | TypesUnwritable(Str)
   | NoWindows
   | KeyUnavailable(Str)
+  | AlreadyRunning(Str)
 
 /// One realized view: its window, label and invoke key.
 type Live = { window: Int, label: Str, key: Str }
@@ -141,6 +144,7 @@ export fn newApp(name: Str, commands: &Ipc.Registry, grants: &Capability.Grants)
     rememberWindows: false,
     openExternal: true,
     quitOnLastWindowClosed: true,
+    singleInstance: false,
     startup: [],
     listeners: [],
     onEvent: None,
@@ -541,6 +545,20 @@ fn writeTypes(app: &App, path: Str) -> Result[(), AppError] {
 /// Open the application's windows and serve them until the last one closes.
 export fn run(app: &App) -> Result[(), AppError] {
   if let Some(path) = Env.variable("PUDU_DESKTOP_TYPES") { return writeTypes(app, path) }
+  let heldLock = if app.singleInstance {
+    match Instance.acquire(app.name) {
+      case Ok(lock) => Some(lock)
+      case Err(why) => { return Err(AlreadyRunning(why)) }
+    }
+  } else {
+    None
+  }
+  let outcome = runLoop(app)
+  if let Some(lock) = heldLock { Instance.release(&lock) }
+  outcome
+}
+
+fn runLoop(app: &App) -> Result[(), AppError] {
   let dev = isDev()
   for held in app.plugins {
     match Plugin.check(&held, &app.pluginGrants) {
@@ -588,5 +606,6 @@ export fn explain(problem: &AppError) -> Str {
     case TypesUnwritable(why) => "the TypeScript module could not be written: {why}"
     case NoWindows => "the application declares no windows"
     case KeyUnavailable(why) => "no secure random source for invoke keys: {why}"
+    case AlreadyRunning(why) => why
   }
 }

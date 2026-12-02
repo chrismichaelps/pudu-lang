@@ -1,0 +1,35 @@
+module Std.Desktop.Instance
+
+import Std.Env as Env
+import Std.Fs as Fs
+import Std.Hex as Hex
+import Std.Path as Path
+import Std.Process as Process
+
+/// An active single-instance lock owned by this process.
+export type InstanceLock = { path: Str, name: Str }
+
+/// The deterministic lock directory path for `appName`.
+export fn lockPath(appName: Str) -> Str {
+  let root = Env.variableOr("TMPDIR", Env.variableOr("TEMP", "/tmp"))
+  let digest = Hex.encode(&sha256Of(appName.toBytes()).take(12).toArray())
+  Path.join(root, "pudu-instance-" + digest + ".lock")
+}
+
+/// Atomically acquires the single-instance lock for `appName`.
+export fn acquire(appName: Str) -> Result[InstanceLock, Str] {
+  let target = lockPath(appName)
+  let res = match Process.run("mkdir", &[target]) {
+    case Ok(found) => found
+    case Err(why) => { return Err("single-instance lock failed: {why}") }
+  }
+  if res.status != 0 {
+    return Err("{appName} is already running")
+  }
+  Ok(InstanceLock{path: target, name: appName})
+}
+
+/// Releases an acquired single-instance lock.
+export fn release(lock: &InstanceLock) -> () {
+  let _ = Fs.removeTree(lock.path)
+}
