@@ -11,6 +11,7 @@ tags: [changelog]
 - The five mobile examples (links, permissions, pick, toolbox, where) accept `[unstable] features = ["mobile"]` in their manifests. [[Pudu Compiler Program Eval Data Spec]]
 - Memo render refusal tests in the data spec expect `W3006` before `E3103`, since the fixtures do not accept the feature. Qualified variant constructors such as `View.Label` are not yet judged by the use pass.
 - `test-fixtures/ark/pudu.toml` contains only `[unstable] features = ["ark"]`, so every Ark fixture accepts the "ark" feature. `pudu lint` fails on any warning, and the Ark CI gates (`test/ark-ground.mjs`, `test/ark-motion.mjs`) lint those fixtures, which raised W3006 after the module-level `@unstable("ark")` headers. A manifest without `[dependencies]` adds no search roots, so module resolution for those fixtures is unchanged.
+- `bench/pudu.toml` contains only `[unstable] features = ["ark", "mobile"]`. The Ark gates `test/ark-ground.mjs` and `test/ark-motion.mjs` lint `bench/GroundBench.pudu` and `bench/MotionBench.pudu` together with their modules, and lint fails on W3006; the manifest adds no search roots.
 
 ## 2026-12-01 — pudu api check classifies API changes (#1084)
 
