@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-02 — Compile the iOS host without warnings (#1099)
+
+- The iOS host compiles without warnings at the iOS 15.0 minimum. Version-specific calls are fenced by availability; the deprecated calls iOS 15 still needs are silenced for that call only. [[pudu-ios-list]] [[pudu-ios-device]] [[pudu-ios-web]] [[pudu-ios-permission]]
+- `pudu_permission_plain` and `pudu_permission_main` are `static inline`, so an application with no declared permission kinds compiles them without warnings. [[pudu-ios-permission]]
+- `test/ios-host-warnings.mjs` compiles the host for the simulator and device SDKs with `-Wall -Wextra -Werror`; the iOS workflow runs it. Application builds do not use `-Werror`, so a newer SDK's deprecation cannot fail them. [[iOS Host Warnings Gate]]
+
 ## 2026-12-01 — Open links in an installed application (#1094)
 
 - `Std.Mobile.System.openInApp` and `Std.Mobile.Stream.follow` ask the platform to open a URL only in an installed application that claims it. FOLLOW (149) answers OPENED: `true` when an application opened the URL, `false` when none claims it or the URL has no scheme. [[Std Mobile System]]

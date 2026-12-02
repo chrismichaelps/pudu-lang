@@ -455,3 +455,4 @@ tags: [moc, handoff]
 - [[990-web]] — web pages, video, audio, keyboard dismissal and the back gesture (#990).
 - [[991-pick]] — contact and document pickers, camera, audio recording, badge, secure screen and toasts (#991).
 - [[994-compose]] — share files, review prompt, calendar events, mail and messages (#994).
+- [[Native iOS Warnings]] — iOS host compiles without warnings at iOS 15.0, gated by a -Werror compile (#1099).
