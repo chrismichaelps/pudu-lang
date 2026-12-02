@@ -39,6 +39,10 @@ Depends on the JNI bridge of [[PuduBridge]] and the event queue of the Android e
 
 - **Q:** Why raise the bound instead of reusing a free low code? **A:** Codes are never reused; the table bound follows the highest code. A reused code would give an old stream a new meaning on one host only.
 
+## #1108 — text input
+
+`INPUT_MODE` reads the correction flag and the limit. A flag above 1, or a limit past the signed 32-bit range, is a stream defect.
+
 ## Referenced by
 
 [[src/cbits/_MOC]] · [[pudu-android-kinds]] · [[pudu-android-routes]] · [[PuduBridge]] · [[NATIVE-MOBILE]]

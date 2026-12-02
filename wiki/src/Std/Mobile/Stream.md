@@ -95,7 +95,7 @@ Exports:
 - LOCALE (130): tag; host answers with `language\tregion\tcurrency\ttimeZone\t24h` via `LOCALIZED` (62). Writer `locale(out, tag)`.
 - FONT (131): node, point size in milli-points, and font path or family text. Writer `font(out, node, sizeMilli, pathOrName)`.
 - PREF (132): tag, op (`0` get, `1` set, `2` remove), key text, and value text. Writer `pref(out, tag, op, key, value)`.
-- INPUT_MODE (133): node, keyboard kind (`0..5`), return key (`0..5`), secure flag (`0..1`), autocapitalization (`0..3`). Writer `inputMode(out, node, keyboardKind, returnKey, secure, autocap)`.
+- INPUT_MODE (133): eight words in all, the code and seven operands: node, keyboard kind (`0..5`), return key (`0..5`), secure flag (`0..1`), autocapitalization (`0..3`), correction flag (`0..1`), and limit (`UInt32`, `0` for none in UTF-16 units). A correction flag above 1 and an unknown code are stream defects. Writer `inputMode(out, node, keyboardKind, returnKey, secure, autocap, correct: Bool, limit: UInt32)`. The values come from [[Std Mobile Input]].
 - ANNOUNCE (134): announcement text for screen readers. Writer `announce(out, message)`.
 - A11Y_QUERY (135): tag; host answers with accessibility flags and font scale permille via `A11Y_STATE` (64). Writer `a11yQuery(out, tag)`.
 - The instruction bound is now 136 (reserving 51–128 for other mobile capabilities).
@@ -209,7 +209,7 @@ Depends on no other module. Consumers: [[Std Mobile View]], which calls these fu
 
 ## Referenced by
  · [[Viewer Example]] · [[pudu-ios-web]] · [[PuduWeb]]
-[[src/Std/_MOC]] · [[Std Mobile View]] · [[Std Mobile Theme]] · [[Std Mobile Control]] · [[Native Keyed Lists Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Refresh Delivery]] · [[Std Mobile Request]]
+[[src/Std/_MOC]] · [[Std Mobile View]] · [[Std Mobile Theme]] · [[Std Mobile Control]] · [[Native Keyed Lists Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Refresh Delivery]] · [[Std Mobile Request]] · [[Std Mobile Input]]
 
 ## Named accessibility actions
 

@@ -104,6 +104,10 @@ the table entries that name these factories and handlers. Included by [[iOS Host
 - **Q:** Why does search share the field target? **A:** A search field reports text changes exactly as a text field
   does. One target keeps one report path.
 
+## #1108 — text input
+
+The text area applies the limit on each change through `pudu_limited`, so a pasted or typed overflow is cut at the same boundary as a field. Search fields report `Submitted` like fields do.
+
 ## Referenced by
 
 [[src/cbits/_MOC]] · [[iOS Host Adapter]] · [[pudu-ios-kinds]] · [[pudu_ios_controls.h]] · [[Std Mobile Control]] · [[Std Mobile Stream]] · [[Std Mobile Events]] · [[Native Value Controls Delivery]]

@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-02 — Typed text input and submit events (#1108)
+
+- [[Std Mobile Input]] gives fields, search fields and text areas typed keyboard, return key and capitalization kinds, masking, autocorrection and a length limit; [[Std Mobile View]] applies one through `Typed`.
+- The return key reports `Submitted` with the field's text on iOS and Android.
+- Hosts cut typed and pasted text to the limit at a whole character and leave input-method composition whole.
+- Applying an input mode to an Android text area keeps it multi-line.
+
 ## 2026-12-02 — iOS simulator workflow starts again (#1105)
 
 - The `native-ffi` job of `.github/workflows/ios-simulator.yml` declared `strategy` twice, so GitHub rejected the workflow at startup and no simulator job ran on `dev` or on feature branches. One `strategy` block remains, with the same three shards.

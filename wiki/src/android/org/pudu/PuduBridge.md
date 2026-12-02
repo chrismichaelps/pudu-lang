@@ -52,6 +52,10 @@ Called by [[pudu-android-host]], [[pudu-android-routes]], [[pudu-android-service
 
 - `keep(String text)` stores the kept text in `PuduSystem.kept`. It is called from `pudu_do_keep` of [[pudu-android-routes]]. It reports nothing.
 
+## #1108 — text input
+
+`inputMode` forwards the correction flag and the limit to [[PuduEssentials]].
+
 ## Referenced by
 
 [[src/_MOC]] · [[PuduNavigator]] · [[PuduTabs]] · [[PuduSystem]] · [[PuduLocation]] · [[PuduPick]] · [[pudu-android-host]] · [[pudu-android-routes]] · [[pudu-android-services]] · [[Std Mobile Stream]] · [[NATIVE-MOBILE]]
