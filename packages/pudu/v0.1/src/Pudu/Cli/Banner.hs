@@ -5,6 +5,7 @@ module Pudu.Cli.Banner
   ( renderLogo
   , renderHelp
   , printHelp
+  , printReplBanner
   ) where
 
 import Control.Concurrent (threadDelay)
@@ -229,3 +230,41 @@ printHelp useColor animate version
           ])
       mapM_ TextIO.putStrLn (commandSections True)
       hFlush stdout
+
+-- | Print the interactive REPL welcome banner with the animated pixelated "P" mark.
+printReplBanner :: Bool -> Bool -> Text -> IO ()
+printReplBanner useColor animate version =
+  let sideInfo =
+        [ paint useColor fgBoldWhite "puduci" <> " " <> paint useColor fgTop ("v" <> version)
+        , paint useColor fgDim "Pudu interactive session"
+        , paint useColor fgDim (Text.replicate 42 "─")
+        , paint useColor fgCmd ":?          " <> paint useColor fgDim "show commands"
+        , paint useColor fgCmd ":load <f>   " <> paint useColor fgDim "load a .pudu module"
+        , paint useColor fgCmd ":type <e>   " <> paint useColor fgDim "inspect expression type"
+        , paint useColor fgCmd ":quit       " <> paint useColor fgDim "exit puduci"
+        ]
+      frameLines w =
+        zipWith (\l r -> "  " <> l <> "   " <> r) (renderLogoFrame useColor w) sideInfo
+  in if not (useColor && animate)
+       then do
+         TextIO.putStrLn ""
+         mapM_ TextIO.putStrLn (frameLines 99)
+         TextIO.putStrLn ""
+       else do
+         let waves = [2, 6, 10, 14, 18, 22, 99]
+             drawFrame isFirst w = do
+               if isFirst
+                 then TextIO.putStrLn ""
+                 else TextIO.putStr "\ESC[7A\r"
+               mapM_ TextIO.putStrLn (frameLines w)
+               hFlush stdout
+         bracket_
+           (TextIO.putStr "\ESC[?25l" >> hFlush stdout)
+           (TextIO.putStr "\ESC[?25h" >> hFlush stdout)
+           (sequence_
+             [ do drawFrame (idx == (0 :: Int)) w
+                  if w < 99 then threadDelay 32000 else pure ()
+             | (idx, w) <- zip [0 ..] waves
+             ])
+         TextIO.putStrLn ""
+         hFlush stdout

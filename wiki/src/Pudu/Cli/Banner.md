@@ -21,6 +21,7 @@ Exports:
 - `renderLogo :: Bool -> [Text]` — renders the 7-row half-block pixelated `"P"` mark (TrueColor ANSI when `True`, plain Unicode blocks when `False`).
 - `renderHelp :: Bool -> Text -> [Text]` — renders the static CLI header (pixelated `"P"` side-by-side with title, version, and quickstart) plus grouped command sections.
 - `printHelp :: Bool -> Bool -> Text -> IO ()` — renders the CLI help screen; when both color and animation are enabled (interactive TTY without `NO_COLOR`, `CI`, or `PUDU_NO_ANIM`), plays a fast ~210 ms in-place diagonal pixel-sweep reveal of the `"P"` mark using `\ESC[?25l` / `\ESC[7A` / `\ESC[?25h` (cursor restored via `bracket_`) before printing the command sections.
+- `printReplBanner :: Bool -> Bool -> Text -> IO ()` — plays the same pixelated `"P"` brand header beside `puduci` interactive session tips (`:?`, `:load`, `:type`, `:quit`) when running interactively in a TTY.
 
 ## Invariants and negative logic
 
