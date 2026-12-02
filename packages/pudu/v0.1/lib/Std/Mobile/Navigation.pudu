@@ -10,8 +10,17 @@ import Std.Mobile.View as View
 /// can still arrive.
 export type Route = { id: UInt32, title: Str, body: View.View }
 
-/// A page sheet over the stack: its instance id and its body.
-export type Sheet = { id: UInt32, body: View.View }
+/// How a sheet covers what is under it: a page sheet, the whole screen with
+/// no swipe to dismiss, a form sheet sized for a form on a large screen, or
+/// a half-height sheet the person can drag to full height.
+export type Presenting = PageSheet | FullScreen | FormSheet | HalfSheet
+
+/// Style codes as NAVIGATE and TABS carry them; 0 means no sheet.
+const PRESENTING: Map[Presenting, UInt32] = mapOf([(PageSheet, 1u32), (FullScreen, 2u32), (FormSheet, 3u32), (HalfSheet, 4u32)])
+
+/// A sheet over the stack: its instance id, its body and how it is
+/// presented. Changing only the style presents the same body again.
+export type Sheet = { id: UInt32, body: View.View, style: Presenting }
 
 /// What the program presents: the root route, the routes pushed over it in
 /// order, and at most one sheet. Ids are unique within a presentation; the
@@ -22,8 +31,8 @@ export type Presentation = { root: Route, pushed: Array[Route], sheet: Option[Sh
 export type Page = { id: UInt32, title: Str, body: View.Shown }
 
 /// The navigation the platform shows: each page's route id, body node and
-/// title, root first, and the sheet's id and body node.
-export type Shown = { pages: Array[(UInt32, UInt32, Str)], sheet: Option[(UInt32, UInt32)] }
+/// title, root first, and the sheet's id, body node and style code.
+export type Shown = { pages: Array[(UInt32, UInt32, Str)], sheet: Option[(UInt32, UInt32, UInt32)] }
 
 /// The mounted pages and sheet, the ids handed out so far, and what the
 /// platform shows, including completed user pops and dismissals folded in by
@@ -43,7 +52,7 @@ export type Tabbed = { tabs: Array[Tab], selected: UInt32, sheet: Option[Sheet] 
 export type TabShown = { id: UInt32, title: Str, symbol: Str, pages: Array[(UInt32, UInt32, Str)] }
 
 /// The tabs the platform shows, the selected tab and the sheet.
-export type TabsShown = { tabs: Array[TabShown], selected: UInt32, sheet: Option[(UInt32, UInt32)] }
+export type TabsShown = { tabs: Array[TabShown], selected: UInt32, sheet: Option[(UInt32, UInt32, UInt32)] }
 
 /// The mounted tabs, each with its pages, the sheet, the ids handed out so
 /// far, and what the platform shows, with completed pops, tab picks and
@@ -68,7 +77,7 @@ export fn mount(presentation: &Presentation) -> (Mounted, Bytes) {
 export fn update(mounted: &Mounted, presentation: &Presentation) -> (Mounted, Bytes) {
   let (stacked, pages) = stack(Work{next: mounted.next, free: mounted.free, out: []}, &mounted.pages, &[presentation.root].concat(presentation.pushed))
   let (work, sheet) = sheeted(stacked, mounted.sheet, presentation.sheet)
-  let shown = Shown{pages: listed(&pages), sheet: sheetShown(sheet)}
+  let shown = Shown{pages: listed(&pages), sheet: sheetShown(sheet, &presentation.sheet)}
   let out = if shown == mounted.shown { work.out } else { Stream.navigate(work.out, &shown.pages, shown.sheet) }
   (Mounted{pages: pages, sheet: sheet, next: work.next, free: work.free, shown: shown}, bytesOf(out))
 }
@@ -126,7 +135,7 @@ export fn updateTabs(mounted: &TabsMounted, tabbed: &Tabbed) -> (TabsMounted, By
     shown = shown.push(TabShown{id: tab.id, title: tab.title, symbol: tab.symbol, pages: listed(&pages)})
   }
   let (covered, sheet) = sheeted(work, mounted.sheet, tabbed.sheet)
-  let bar = TabsShown{tabs: shown, selected: tabbed.selected, sheet: sheetShown(sheet)}
+  let bar = TabsShown{tabs: shown, selected: tabbed.selected, sheet: sheetShown(sheet, &tabbed.sheet)}
   let out = if bar == mounted.shown { covered.out } else { Stream.tabs(covered.out, &bar.tabs.map(|tab: TabShown| (tab.id, tab.title, tab.symbol, tab.pages)), bar.selected, bar.sheet) }
   (TabsMounted{stacks: stacks, sheet: sheet, next: covered.next, free: covered.free, shown: bar}, bytesOf(out))
 }
@@ -259,7 +268,17 @@ fn dropped(work: Work, body: &View.Shown) -> Work {
   Work{..work, free: free, out: out}
 }
 
-fn sheetShown(sheet: Option[Page]) -> Option[(UInt32, UInt32)] {
+// The mounted sheet's id and body node with the style the program asked for.
+fn sheetShown(sheet: Option[Page], wanted: &Option[Sheet]) -> Option[(UInt32, UInt32, UInt32)] {
   let page = sheet ?
-  Some((page.id, page.body.id))
+  let asked = (*wanted) ?
+  Some((page.id, page.body.id, presentingCode(asked.style)))
+}
+
+/// The stream code of a presentation style.
+export fn presentingCode(style: Presenting) -> UInt32 {
+  match PRESENTING.get(style) {
+    case Some(code) => code
+    case None => 1u32
+  }
 }

@@ -28,7 +28,7 @@ fn tabbed(model: &Model) -> Navigation.Tabbed {
       View.Button("Show sheet", SHOW_SHEET)
     ])
   let pushed = if model.opened { [Navigation.Route{id: DETAIL, title: "Detail", body: View.Label("Detail")}] } else { [] }
-  let sheet = if model.sheet { Some(Navigation.Sheet{id: SHEET, body: View.Button("Close", CLOSE)}) } else { None }
+  let sheet = if model.sheet { Some(Navigation.Sheet{id: SHEET, body: View.Button("Close", CLOSE), style: Navigation.PageSheet}) } else { None }
   Navigation.Tabbed {
     tabs: [
       Navigation.Tab{id: HOME, title: "Home", symbol: "house", root: Navigation.Route{id: HOME_ROOT, title: "Home", body: home}, pushed: pushed},

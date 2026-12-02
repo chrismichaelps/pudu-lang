@@ -455,3 +455,4 @@ tags: [moc, handoff]
 - [[990-web]] — web pages, video, audio, keyboard dismissal and the back gesture (#990).
 - [[991-pick]] — contact and document pickers, camera, audio recording, badge, secure screen and toasts (#991).
 - [[994-compose]] — share files, review prompt, calendar events, mail and messages (#994).
+- [[1096-modal-styles]] — modal presentation styles for mobile sheets: full screen, form sheet and half sheet (#1096).

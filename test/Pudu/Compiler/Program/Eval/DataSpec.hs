@@ -205,7 +205,7 @@ testDataEvaluation = do
     {-| Pushes, pops, sheets and their user reports: a pop the program applies
         must not resend the navigation, and one it refuses must. -}
     , counterexample "the native navigation stream pushes, pops and dismisses without echo"
-        (mobileNavigation === Just "19")
+        (mobileNavigation === Just "20")
     , counterexample "the native refresh stream follows the program's flag and reads pulls and insets"
         (mobileRefresh === Just "9")
     {-| Exact words per value control: the host never sees an inverted range,
@@ -219,7 +219,7 @@ testDataEvaluation = do
     , counterexample "native permissions write kind codes and read typed reports"
         (mobilePermission === Just "10")
     , counterexample "native tab bars reconcile per tab and fold picks, pops and dismissals"
-        (mobileTabs === Just "10")
+        (mobileTabs === Just "11")
     , counterexample "native storage writes its words and reads present and absent values"
         (mobileStorage === Just "6")
     , counterexample "native device requests write their words and read facts and links"

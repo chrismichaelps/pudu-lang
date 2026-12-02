@@ -40,6 +40,7 @@ final class PuduTabs {
   private static int selected;
   private static Dialog sheet;
   private static int sheetRoute;
+  private static int sheetStyle;
   private static View sheetBody;
   private static Object backCallback;
 
@@ -47,7 +48,7 @@ final class PuduTabs {
 
   /** Shows the tabs; the host has refused repeated ids and an unknown selection. */
   static void show(int[] ids, String[] names, int[] counts, int[] routes, View[] bodies, boolean[] fills, String[] titles, int chosen,
-      boolean hasSheet, int sheetId, View sheetView, boolean sheetFills) {
+      int style, int sheetId, View sheetView, boolean sheetFills) {
     install();
     tabIds = ids.clone();
     stacks = new Stack[ids.length];
@@ -67,10 +68,10 @@ final class PuduTabs {
       if (ids[tab] == chosen) selected = tab;
     }
     showTop();
-    if (!hasSheet) closeSheet();
-    else if (sheet == null || sheetRoute != sheetId || sheetBody != sheetView) {
+    if (style == PuduNavigator.SHEET_NONE) closeSheet();
+    else if (sheet == null || sheetRoute != sheetId || sheetBody != sheetView || sheetStyle != style) {
       closeSheet();
-      openSheet(sheetId, sheetView, sheetFills);
+      openSheet(sheetId, sheetView, sheetFills, style);
     }
     track();
   }
@@ -167,7 +168,7 @@ final class PuduTabs {
         : new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
   }
 
-  private static void openSheet(int route, View body, boolean fill) {
+  private static void openSheet(int route, View body, boolean fill, int style) {
     Dialog made = new Dialog(PuduBridge.activity);
     made.requestWindowFeature(Window.FEATURE_NO_TITLE);
     FrameLayout holder = new FrameLayout(PuduBridge.activity);
@@ -181,8 +182,10 @@ final class PuduTabs {
       track();
       PuduBridge.event(PuduNavigator.DISMISSED, route, null, 0, null);
     });
+    PuduNavigator.styled(made, style, fill);
     sheet = made;
     sheetRoute = route;
+    sheetStyle = style;
     sheetBody = body;
     made.show();
   }
