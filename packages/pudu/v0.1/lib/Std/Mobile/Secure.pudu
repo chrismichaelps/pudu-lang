@@ -1,4 +1,5 @@
 @since("0.1.4")
+@unstable("mobile")
 module Std.Mobile.Secure
 
 import Std.Mobile.Stream as Stream

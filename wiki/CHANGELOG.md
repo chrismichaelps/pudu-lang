@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-01 — Module-level unstable lifecycle for Std.Mobile and Ark (#1084)
+
+- All 31 `Std.Mobile.*` modules carry `@unstable("mobile")` and all 55 `Ark.*` modules carry `@unstable("ark")`. A package outside Std or Ark gets W3006 unless its `pudu.toml` sets `[unstable] features`; uses inside Std or Ark are exempt, and the shipped library raises no W3006 on itself. [[Lifecycle Use]] [[Lifecycle Settings]]
+- The five mobile examples (links, permissions, pick, toolbox, where) accept `[unstable] features = ["mobile"]` in their manifests. [[Pudu Compiler Program Eval Data Spec]]
+- Memo render refusal tests in the data spec expect `W3006` before `E3103`, since the fixtures do not accept the feature. Qualified variant constructors such as `View.Label` are not yet judged by the use pass.
+
 ## 2026-12-01 — pudu api check classifies API changes (#1084)
 
 - pudu api check --baseline classifies export changes as patch, minor or breaking and refuses a rewritten since (E3112) (#1084). [[Lifecycle Compat]] [[Cli Api]] [[Lifecycle Constants]] [[test/api-check]]

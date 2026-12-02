@@ -1,4 +1,5 @@
 @since("0.1.4")
+@unstable("mobile")
 module Std.Mobile.Access
 
 /// A role or state assistive technology announces for a control: every trait

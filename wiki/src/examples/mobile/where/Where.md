@@ -23,6 +23,8 @@ The program uses [[Std Mobile Location]] for the requests, [[Std Mobile Permissi
 
 The location permission is declared in the `pudu.toml` beside the program, under `[app.permissions]`, with a reason that states why the position is needed. The build requires that declaration because the program requests the location kind; without it the build fails.
 
+The manifest accepts the `mobile` feature through `[unstable] features = ["mobile"]`, so the program's use of `Std.Mobile.*` modules raises no W3006.
+
 ## Simulator expectations
 
 The iOS simulator run starts the application with `PUDU_UI_LOCATION_TEST=1` after a privacy grant for location and a `simctl location set 18.4655,-66.1057` command. It expects the labels `Permission: Granted`, `Latitude: 184655000` and `Longitude: -661057000`, a `Fixes:` label, and a `PUDU_LOCATION` line on standard output. A second run with location revoked expects `Permission: Blocked` and `Latitude: none`. A refused application with accuracy code 7 is reported by the host as `used unknown location accuracy 7`.

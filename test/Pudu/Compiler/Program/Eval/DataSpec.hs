@@ -243,11 +243,13 @@ testDataEvaluation = do
     , counterexample "memoized native rows skip unchanged subtrees with exact counts"
         (mobileMemo === Just "5")
     {-| A memo's render may read nothing but its key: a lambda or a local is
-        refused, through an import alias too, before anything runs. -}
+        refused, through an import alias too, before anything runs. Neither
+        fixture accepts the "mobile" feature, so each qualified use of a
+        Std.Mobile declaration also carries W3006. -}
     , counterexample "a memo render that is a lambda is refused"
-        (memoLambda === ["E3103"])
+        (memoLambda === ["W3006", "W3006", "E3103"])
     , counterexample "a memo render held by a local binding is refused through an alias"
-        (memoLocal === ["E3103"])
+        (memoLocal === ["W3006", "W3006", "W3006", "E3103"])
     {-| One request per key, none while fresh, cancellation when no longer
         described, jittered retries that honour Retry-After, and bounded keep. -}
     , counterexample "the resource table sends, shares, retries and cancels requests by key"
