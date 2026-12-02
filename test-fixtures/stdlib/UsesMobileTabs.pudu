@@ -23,7 +23,7 @@ fn route(id: UInt32, title: Str) -> Navigation.Route { Navigation.Route{id: id, 
 // Two tabs; the first may carry a pushed detail, the bar a sheet.
 fn bar(selected: UInt32, opened: Bool, sheet: Bool) -> Navigation.Tabbed {
   let pushed = if opened { [route(11u32, "Detail")] } else { [] }
-  let over = if sheet { Some(Navigation.Sheet{id: 30u32, body: View.Label("Sheet")}) } else { None }
+  let over = if sheet { Some(Navigation.Sheet{id: 30u32, body: View.Label("Sheet"), style: Navigation.PageSheet}) } else { None }
   Navigation.Tabbed {
     tabs: [
       Navigation.Tab{id: 1u32, title: "Home", symbol: "house", root: route(10u32, "Home"), pushed: pushed},
@@ -42,11 +42,13 @@ fn changed(mounted: &Navigation.TabsMounted, next: &Navigation.Tabbed) -> Array[
 export fn main() -> Int {
   var held = 0
 
-  // TABS: the count, each tab's id, title, symbol and pages, the selection, then the sheet flag.
+  // TABS: the count, each tab's id, title, symbol and pages, the selection, then the sheet's style code.
   let one = Stream.tabs([], &[(1u32, "A", "a", [(10u32, 0u32, "R")])], 1u32, None)
   if one.length() == 47 && wordsAt(&one, 0, 3) == [54u32, 1u32, 1u32] && wordsAt(&one, 22, 3) == [1u32, 10u32, 0u32] && wordsAt(&one, 39, 2) == [1u32, 0u32] { held = held + 1 }
-  let sheeted = Stream.tabs([], &[(1u32, "A", "a", [(10u32, 0u32, "R")])], 1u32, Some((30u32, 5u32)))
+  let sheeted = Stream.tabs([], &[(1u32, "A", "a", [(10u32, 0u32, "R")])], 1u32, Some((30u32, 5u32, 1u32)))
   if sheeted.length() == 55 && wordsAt(&sheeted, 43, 3) == [1u32, 30u32, 5u32] { held = held + 1 }
+  let half = Stream.tabs([], &[(1u32, "A", "a", [(10u32, 0u32, "R")])], 1u32, Some((30u32, 5u32, Navigation.presentingCode(Navigation.HalfSheet))))
+  if half.length() == 55 && wordsAt(&half, 43, 3) == [4u32, 30u32, 5u32] && Navigation.presentingCode(Navigation.FullScreen) == 2u32 { held = held + 1 }
 
   // An unchanged bar writes nothing; a selection the person made, once observed, writes nothing either.
   let (mounted, _) = Navigation.mountTabs(&bar(1u32, false, false))

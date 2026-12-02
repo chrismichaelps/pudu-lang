@@ -11,7 +11,7 @@ aliases: [Native Pages Example]
 
 ## Purpose and interface
 
-A program that exercises the native navigation stack and one page sheet on the iOS simulator. The root route, Library, shows two counters and two buttons: Open pushes a new item page, and Show sheet presents a page sheet. An item page is a scroll body of one label, an Open button and forty lines of text. The sheet holds a label and a Close button.
+A program that exercises the native navigation stack and one sheet, in either of two styles, on the iOS simulator. The root route, Library, shows two counters and two buttons: Open pushes a new item page, and Show sheet presents a page sheet (`style: Navigation.PageSheet`). A second button, Show half sheet (tag 4), presents the same sheet as `Navigation.HalfSheet`. The model keeps the sheet's id and style, so a shown sheet reports the style it was presented in. An item page is a scroll body of one label, an Open button and forty lines of text. The sheet holds a label and a Close button.
 
 The example uses [[Std Mobile Navigation]], [[Std Mobile View]] and [[Std Mobile Host]]. The model keeps the route ids on the stack, root first, the sheet's id, the next fresh id, and the counts of applied user pops and sheet dismissals.
 
@@ -35,13 +35,13 @@ The simulator run waits for the labels `Pops: 1` and `Dismissals: 1` and compare
 
 - The root route id is the constant `HOME`, and it is never reused. Pushed routes and sheets take fresh ids from the model.
 - A user pop changes the model only through `Navigation.kept`. A refused or stale pop leaves the stack as the program holds it.
-- The sheet appears in the model only when the program shows it, and is removed from the model on its Close button or on a matching dismissal.
+- The sheet appears in the model only when the program shows it, and is removed from the model on its Close button or on a matching dismissal. A dismissal counts only for the sheet still shown; a dismissal naming an earlier sheet changes nothing.
 
 ## Negative Logic
 
 - No animation or transition is written by the program. UIKit owns the timing of pushes, pops and sheet transitions.
 - No route is kept by the platform. A pop the program does not apply is resent as the full stack on the next update.
-- No tab bar, deep link or other modal style is shown. Those remain open in [[Pudu Native iOS UI]].
+- No tab bar, deep link or other sheet style is shown. Those remain open in [[Pudu Native iOS UI]].
 
 ## Dependencies and consumers
 
