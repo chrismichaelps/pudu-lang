@@ -127,7 +127,11 @@ static void pudu_do_orientation(pudu_reader *reader) {
     UIWindowSceneGeometryPreferencesIOS *preferences = [[UIWindowSceneGeometryPreferencesIOS alloc] initWithInterfaceOrientations:masks[code]];
     [root.view.window.windowScene requestGeometryUpdateWithPreferences:preferences errorHandler:nil];
   } else {
+    /* The only way on iOS 15, the minimum; deprecated from iOS 16. */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
     [UIViewController attemptRotationToDeviceOrientation];
+#pragma clang diagnostic pop
   }
 }
 

@@ -7,6 +7,7 @@ on:
       - 'test/ios-simulator.mjs'
       - 'test/ios-app-builds.mjs'
       - 'test/ios-foreign-apps.mjs'
+      - 'test/ios-host-warnings.mjs'
       - 'examples/mobile/**'
       - 'scripts/uikit-coverage.mjs'
       - 'test/uikit-coverage.test.mjs'
@@ -20,6 +21,7 @@ on:
       - 'test/ios-simulator.mjs'
       - 'test/ios-app-builds.mjs'
       - 'test/ios-foreign-apps.mjs'
+      - 'test/ios-host-warnings.mjs'
       - 'examples/mobile/**'
       - 'scripts/uikit-coverage.mjs'
       - 'test/uikit-coverage.test.mjs'
@@ -61,6 +63,9 @@ jobs:
         with:
           ghc-version: 9.14.1
           cabal-version: 3.16.1.0
+      - name: Compile the iOS host without warnings
+        if: matrix.shard == 1
+        run: node test/ios-host-warnings.mjs
       - name: Measure UIKit coverage against the runner's SDK
         if: matrix.shard == 1
         run: |
