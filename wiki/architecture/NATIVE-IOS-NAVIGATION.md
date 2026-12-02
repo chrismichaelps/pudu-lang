@@ -87,6 +87,12 @@ criteria in the ProMotion section of [[Pudu Native iOS UI]] once #919 lands.
 4. Capture transition timing on a physical ProMotion device and a 60 Hz
    device before claiming frame-pacing coverage.
 
+## Presentation styles (#1096)
+
+The sheet's marker word in NAVIGATE 36 and TABS 54 carries its presentation style: 0 for no sheet, 1 page sheet, 2 full screen, 3 form sheet and 4 half sheet. `pudu_sheet_styled` in [[pudu_ios_navigation.h]] maps each code through a const table to a UIKit presentation. Full screen and form sheet use the platform's own modal styles. The half sheet is a page sheet whose presentation controller has medium and large detents and a visible grabber. A word above 4 is refused as a stream defect before any controller changes.
+
+The present step re-presents the sheet when its id or its style changes. The body is kept while the id is unchanged, because a presented controller cannot be restyled in place. A full screen sheet has no swipe dismissal, so the program closes it; the other styles report DISMISSED when the person dismisses them. Popover is not part of this set: it needs an anchor view the model does not name.
+
 ## Resolved Grill Log
 
 - **Q:** Should UIKit be authoritative for route state? **A:** Pudu's model
@@ -95,6 +101,9 @@ criteria in the ProMotion section of [[Pudu Native iOS UI]] once #919 lands.
 - **Q:** Report a back event when the swipe begins? **A:** Wait for UIKit
   completion and compare the final stack. An aborted gesture cannot change
   the program's model.
+- **Q:** A new instruction for styled sheets? **A:** No; the sheet's marker word already exists and only 0 and 1 were legal, so raising its range keeps every shipped stream valid.
+- **Q:** Keep the body when only the style changes? **A:** The body is kept; the platform cannot restyle a presented controller, so the host presents the same body again.
+- **Q:** Popover? **A:** Left out; it needs an anchor view the model does not name, and phones adapt it to a sheet.
 - **Q:** Why identify both ends of a pop? **A:** UIKit may skip several routes
   in a back action. The reducer needs the surviving route and the previous top
   to reject stale completions without removing a newly pushed page.

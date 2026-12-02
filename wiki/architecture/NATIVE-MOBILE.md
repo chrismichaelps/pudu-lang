@@ -145,7 +145,7 @@ One stream carries each commit. It is a sequence of little-endian 32-bit words, 
 | 33 | ACCESS_VALUE | node, text |
 | 34 | MENU | node, tag, choice list |
 | 35 | ANIMATE | group, 0 or 1 |
-| 36 | NAVIGATE | route count, then per route an id, a body node and a title; a sheet flag, then the sheet's id and body node when the flag is 1 |
+| 36 | NAVIGATE | route count, then per route an id, a body node and a title; a sheet style code (0 none, 1 page sheet, 2 full screen, 3 form sheet, 4 half sheet), then the sheet's id and body node when the code is not 0 |
 | 37 | REFRESH | node, tag, 0 or 1 |
 | 38 | FETCH | generation, method text, URL text, header count, a name and value text per header, body text |
 | 39 | CANCEL | generation |
@@ -163,7 +163,7 @@ One stream carries each commit. It is a sequence of little-endian 32-bit words, 
 | 51 | PERMISSIONS | count, then each kind code; answers with no prompt |
 | 52 | PERMISSION | kind code; asks the person when not asked |
 | 53 | SETTINGS | none; opens the application's page in settings |
-| 54 | TABS | tab count; per tab its id, title, symbol and page count; per page its route id, body node and title; selected tab id; sheet flag, then the sheet's id and body node when the flag is 1 |
+| 54 | TABS | tab count; per tab its id, title, symbol and page count; per page its route id, body node and title; selected tab id; sheet style code (0 none, 1 to 4 as in NAVIGATE), then the sheet's id and body node when the code is not 0 |
 | 55 | STORE_READ | tag, place (0 plain, 1 secure), key text; answers STORED 31 |
 | 56 | STORE_WRITE | place, key text, value text; reports nothing |
 | 57 | STORE_REMOVE | place, key text; reports nothing |
@@ -314,7 +314,7 @@ Remote images are capped at 32 MB on both hosts; iOS stops the transfer while it
 
 ## Tabs (#977)
 
-TABS 54 shows a tab bar: one stack per tab, each tab's bar item title and system symbol, and at most one page sheet over the bar. A person's pick is reported as SELECTED 29 with the tab id; a pop inside a tab is reported as POPPED 14. TABS and NAVIGATE replace each other. The iOS host is [[pudu-ios-tabs]]. The Android host is [[PuduTabs]], fed by [[pudu-android-routes]], and shows titles only because Android has no system symbol set. The model is [[Std Mobile Navigation]]; the example is [[Tabs Example]].
+TABS 54 shows a tab bar: one stack per tab, each tab's bar item title and system symbol, and at most one sheet over the bar. The sheet's style code is the same in NAVIGATE 36 and TABS 54: 1 page sheet (the value 1 that earlier streams wrote still means a page sheet), 2 full screen, 3 form sheet and 4 half sheet. A code above 4 is a stream defect. The iOS and Android hosts map the codes to their presentations (#1096). A person's pick is reported as SELECTED 29 with the tab id; a pop inside a tab is reported as POPPED 14. TABS and NAVIGATE replace each other. The iOS host is [[pudu-ios-tabs]]. The Android host is [[PuduTabs]], fed by [[pudu-android-routes]], and shows titles only because Android has no system symbol set. The model is [[Std Mobile Navigation]]; the example is [[Tabs Example]].
 
 ## Application identity and links (#978)
 

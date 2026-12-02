@@ -521,10 +521,10 @@ public final class PuduBridge {
   }
 
   /* Navigation, pull to refresh, requests and wake; the host has checked each instruction. */
-  static void navigate(int[] ids, View[] bodies, boolean[] fills, String[] titles, boolean hasSheet, int sheet, View sheetBody,
+  static void navigate(int[] ids, View[] bodies, boolean[] fills, String[] titles, int sheetStyle, int sheet, View sheetBody,
       boolean sheetFills) {
     PuduTabs.close();
-    PuduNavigator.show(ids, bodies, fills, titles, hasSheet, sheet, sheetBody, sheetFills);
+    PuduNavigator.show(ids, bodies, fills, titles, sheetStyle, sheet, sheetBody, sheetFills);
   }
 
   /** The body on top of a navigation, or null when none is shown. */
@@ -599,8 +599,8 @@ public final class PuduBridge {
   static void composeMail(int tag, String to, String subject, String body) { PuduCompose.mail(tag, to, subject, body); }
   static void composeMessage(int tag, String to, String body) { PuduCompose.message(tag, to, body); }
   static void tabs(int[] ids, String[] names, int[] counts, int[] routes, View[] bodies, boolean[] fills, String[] titles, int selected,
-      boolean hasSheet, int sheet, View sheetBody, boolean sheetFills) {
-    PuduTabs.show(ids, names, counts, routes, bodies, fills, titles, selected, hasSheet, sheet, sheetBody, sheetFills);
+      int sheetStyle, int sheet, View sheetBody, boolean sheetFills) {
+    PuduTabs.show(ids, names, counts, routes, bodies, fills, titles, selected, sheetStyle, sheet, sheetBody, sheetFills);
   }
   static void source(android.widget.ImageView view, int origin, int scaling, String location) {
     PuduImage.source(view, origin, scaling, location);
