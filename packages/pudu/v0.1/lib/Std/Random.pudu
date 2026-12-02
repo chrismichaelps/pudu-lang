@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Random
 
 import Std.Num {Integer}
@@ -180,6 +181,7 @@ export fn identifier(source: &Generator, length: Int) -> (Generator, Str) {
 }
 
 /// Uniform IEEE-754 binary64 float in `[0.0, 1.0)` with full 53-bit mantissa precision.
+@since("0.1.4")
 export fn float(source: &Generator) -> (Generator, Float) {
   let stepped = next(source)
   let bits53 = stepped[1] >> 11
@@ -192,12 +194,14 @@ export fn float(source: &Generator) -> (Generator, Float) {
 }
 
 /// Uniform float in `[lower, upper)`. Returns `lower` when `upper <= lower`.
+@since("0.1.4")
 export fn floatBetween(source: &Generator, lower: Float, upper: Float) -> (Generator, Float) {
   let stepped = float(source)
   if upper <= lower { (stepped[0], lower) } else { (stepped[0], lower + stepped[1] * (upper - lower)) }
 }
 
 /// Gaussian (normal) draw with `mean` and `stdDev` using Box-Muller transform.
+@since("0.1.4")
 export fn normal(source: &Generator, mean: Float, stdDev: Float) -> (Generator, Float) {
   let s1 = float(source)
   let s2 = float(&s1[0])

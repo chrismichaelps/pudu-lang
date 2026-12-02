@@ -1,0 +1,31 @@
+@since("0.1.0")
+module LifecycleDeclarations
+
+import Std.Lifecycle as Lifecycle
+
+/// A trait whose second member arrived later than the trait.
+@since("0.1.0")
+export trait Shape {
+  fn area(self: Self) -> Int
+  @since("0.1.4")
+  fn sides(self: Self) -> Int { 0 }
+}
+
+type Square = { side: Int }
+
+@since("0.1.2")
+impl Shape for Square {
+  fn area(self: Self) -> Int { self.side * self.side }
+  @since("0.1.4")
+  fn sides(self: Self) -> Int { 4 }
+}
+
+@since("0.1.0")
+@deprecated("0.1.4", "areas are computed by Shape.area")
+@use_instead("LifecycleDeclarations.measure")
+export fn squareArea(side: Int) -> Int { side * side }
+
+@since("0.1.4")
+export fn measure(square: Square) -> Int { square.area() }
+
+export fn main() -> Int { measure(Square{side: 2}) - squareArea(2) }

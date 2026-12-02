@@ -211,7 +211,7 @@ visibilities (moduleValue, _) = case moduleValue of
 
 declarationVisibility :: Located Declaration -> Visibility
 declarationVisibility (Located _ declaration) = case declaration of
-  BindingDeclaration visibility _ _ _ _ -> visibility
+  BindingDeclaration visibility _ _ _ _ _ -> visibility
   FunctionDeclaration value -> functionVisibility value
   TypeDeclaration value -> typeVisibility value
   TraitDeclaration value -> traitVisibility value
@@ -235,7 +235,7 @@ importShape (Located _ value) =
 
 declarationShape :: Located Declaration -> Text
 declarationShape (Located _ declaration) = case declaration of
-  BindingDeclaration _ _ name _ _ -> "const " <> locatedValue name
+  BindingDeclaration _ _ name _ _ _ -> "const " <> locatedValue name
   FunctionDeclaration value -> "fn " <> locatedValue (functionName value)
   TypeDeclaration value -> "type " <> locatedValue (typeName value)
   TraitDeclaration value -> "trait " <> locatedValue (traitName value)

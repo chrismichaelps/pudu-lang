@@ -23,6 +23,8 @@ The program uses [[Std Mobile Notify]], [[Std Mobile Auth]], [[Std Mobile Media]
 
 The notifications permission is declared in the `pudu.toml` beside the program, under `[app.permissions]`, with a reason. The build requires the declaration because the program uses the notification module.
 
+The manifest accepts the `mobile` feature through `[unstable] features = ["mobile"]`, so the program's use of `Std.Mobile.*` modules raises no W3006.
+
 ## Simulator expectations
 
 The iOS suite runs the program with `PUDU_UI_SERVICES_TEST` set. The simulator has no passcode, so the label reads `Authenticated: false`. The self-test prints `PUDU_SERVICES authenticated powered spoke` with yes or no for each. The suite also expects the refusals of a brightness of 101 and an orientation code of 3, reported by the host as stream defects.

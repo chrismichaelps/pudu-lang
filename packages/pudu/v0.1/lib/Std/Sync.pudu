@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Sync
 
 import Std.Result as Result
@@ -8,9 +9,11 @@ export type SyncError
   | Other(Str)
 
 /// A completed action or an admission wait that expired without taking ownership.
+@since("0.1.4")
 export type LockAttempt[T] = Acquired(T) | LockExpired
 
 /// Largest accepted finite acquisition wait, in milliseconds.
+@since("0.1.4")
 export const MAX_WAIT_MILLISECONDS: Int = 3600000
 
 /// A lock, held by at most one thread at a time.
@@ -27,16 +30,19 @@ export type Cell[T] = { token: Int }
 export type Counter = { lock: Mutex, holder: Cell[Int] }
 
 /// Dispose an unowned lock; held locks remain usable and return a refusal.
+@since("0.1.4")
 export fn disposeMutex(target: &Mutex) -> Result[(), SyncError] {
   Result.mapErr(mutexDispose(target.token), causeOf)
 }
 
 /// Stop lock admission and join its owner before retirement; the owner cannot close itself.
+@since("0.1.4")
 export fn closeMutex(target: &Mutex) -> Result[(), SyncError] {
   Result.mapErr(mutexClose(target.token), causeOf)
 }
 
 /// Retire a shared cell and release its retained value.
+@since("0.1.4")
 export fn disposeCell[T](target: &Cell[T]) -> Result[(), SyncError] {
   Result.mapErr(cellDispose(target.token), causeOf)
 }
@@ -66,12 +72,14 @@ export fn withLock[T](target: &Mutex, action: fn() -> T) -> Result[T, SyncError]
 }
 
 /// Acquire within a finite wait; zero probes immediately and expiry owns nothing.
+@since("0.1.4")
 export fn lockWithin(target: &Mutex, millis: Int) -> Result[LockAttempt[()], SyncError] {
   let acquired = Result.mapErr(mutexAcquireWithin(target.token, millis), causeOf) ?
   Ok(if acquired { Acquired(()) } else { LockExpired })
 }
 
 /// Bound acquisition only; run no action on expiry and release after normal return.
+@since("0.1.4")
 export fn withLockWithin[T](target: &Mutex, millis: Int, action: fn() -> T) -> Result[LockAttempt[T], SyncError] {
   match lockWithin(target, millis) ? {
     case LockExpired => Ok(LockExpired)
@@ -128,65 +136,79 @@ export fn increment(target: &Counter, amount: Int) -> Result[Int, SyncError] {
 export fn count(target: &Counter) -> Result[Int, SyncError] { get(&target.holder) }
 
 /// A lock-free 64-bit signed atomic integer backed by C11 `<stdatomic.h>`.
+@since("0.1.4")
 export type AtomicInt = { token: Int }
 
 /// Create a lock-free atomic integer initialized to `initial`.
+@since("0.1.4")
 export fn atomicInt(initial: Int) -> AtomicInt { AtomicInt{token: atomicOpen(initial)} }
 
 /// Atomically load the current value (sequentially consistent).
+@since("0.1.4")
 export fn atomicIntLoad(target: &AtomicInt) -> Result[Int, SyncError] {
   Result.mapErr(atomicLoad(target.token), causeOf)
 }
 
 /// Atomically store a new value (sequentially consistent).
+@since("0.1.4")
 export fn atomicIntStore(target: &AtomicInt, value: Int) -> Result[(), SyncError] {
   Result.mapErr(atomicStore(target.token, value), causeOf)
 }
 
 /// Atomically replace the value and return the previous value.
+@since("0.1.4")
 export fn atomicIntSwap(target: &AtomicInt, value: Int) -> Result[Int, SyncError] {
   Result.mapErr(atomicSwap(target.token, value), causeOf)
 }
 
 /// Atomically add `delta` and return the previous value.
+@since("0.1.4")
 export fn atomicIntFetchAdd(target: &AtomicInt, delta: Int) -> Result[Int, SyncError] {
   Result.mapErr(atomicFetchAdd(target.token, delta), causeOf)
 }
 
 /// Atomically set to `desired` if currently equal to `expected`; returns `true` on success.
+@since("0.1.4")
 export fn atomicIntCompareAndSwap(target: &AtomicInt, expected: Int, desired: Int) -> Result[Bool, SyncError] {
   Result.mapErr(atomicCompareExchange(target.token, expected, desired), causeOf)
 }
 
 /// Release a lock-free atomic integer handle.
+@since("0.1.4")
 export fn disposeAtomicInt(target: &AtomicInt) -> Result[(), SyncError] {
   Result.mapErr(atomicDispose(target.token), causeOf)
 }
 
 /// A lock-free atomic boolean backed by C11 `<stdatomic.h>`.
+@since("0.1.4")
 export type AtomicBool = { token: Int }
 
 /// Create a lock-free atomic boolean initialized to `initial`.
+@since("0.1.4")
 export fn atomicBool(initial: Bool) -> AtomicBool {
   AtomicBool{token: atomicOpen(if initial { 1 } else { 0 })}
 }
 
 /// Atomically load the boolean value.
+@since("0.1.4")
 export fn atomicBoolLoad(target: &AtomicBool) -> Result[Bool, SyncError] {
   Result.map(Result.mapErr(atomicLoad(target.token), causeOf), fn(v: Int) -> Bool { v != 0 })
 }
 
 /// Atomically store a boolean value.
+@since("0.1.4")
 export fn atomicBoolStore(target: &AtomicBool, value: Bool) -> Result[(), SyncError] {
   Result.mapErr(atomicStore(target.token, if value { 1 } else { 0 }), causeOf)
 }
 
 /// Atomically swap a boolean value and return the previous value.
+@since("0.1.4")
 export fn atomicBoolSwap(target: &AtomicBool, value: Bool) -> Result[Bool, SyncError] {
   Result.map(Result.mapErr(atomicSwap(target.token, if value { 1 } else { 0 }), causeOf), fn(v: Int) -> Bool { v != 0 })
 }
 
 /// Atomically set to `desired` if currently `expected`; returns `true` on success.
+@since("0.1.4")
 export fn atomicBoolCompareAndSwap(target: &AtomicBool, expected: Bool, desired: Bool) -> Result[Bool, SyncError] {
   Result.mapErr(
     atomicCompareExchange(target.token, if expected { 1 } else { 0 }, if desired { 1 } else { 0 }),
@@ -195,37 +217,45 @@ export fn atomicBoolCompareAndSwap(target: &AtomicBool, expected: Bool, desired:
 }
 
 /// Release a lock-free atomic boolean handle.
+@since("0.1.4")
 export fn disposeAtomicBool(target: &AtomicBool) -> Result[(), SyncError] {
   Result.mapErr(atomicDispose(target.token), causeOf)
 }
 
 /// A writer-preference reader-writer lock allowing concurrent readers or one exclusive writer.
+@since("0.1.4")
 export type RwLock = { token: Int }
 
 /// Create a new reader-writer lock.
+@since("0.1.4")
 export fn rwLock() -> RwLock { RwLock{token: rwLockOpen()} }
 
 /// Acquire a shared read lock.
+@since("0.1.4")
 export fn readLock(target: &RwLock) -> Result[(), SyncError] {
   Result.mapErr(rwLockReadAcquire(target.token), causeOf)
 }
 
 /// Release a shared read lock.
+@since("0.1.4")
 export fn readUnlock(target: &RwLock) -> Result[(), SyncError] {
   Result.mapErr(rwLockReadRelease(target.token), causeOf)
 }
 
 /// Acquire an exclusive write lock (blocks new readers to prevent writer starvation).
+@since("0.1.4")
 export fn writeLock(target: &RwLock) -> Result[(), SyncError] {
   Result.mapErr(rwLockWriteAcquire(target.token), causeOf)
 }
 
 /// Release an exclusive write lock.
+@since("0.1.4")
 export fn writeUnlock(target: &RwLock) -> Result[(), SyncError] {
   Result.mapErr(rwLockWriteRelease(target.token), causeOf)
 }
 
 /// Run `action` while holding a shared read lock, always releasing it afterwards.
+@since("0.1.4")
 export fn withReadLock[T](target: &RwLock, action: fn() -> T) -> Result[T, SyncError] {
   readLock(target) ?
   let answer = action()
@@ -234,6 +264,7 @@ export fn withReadLock[T](target: &RwLock, action: fn() -> T) -> Result[T, SyncE
 }
 
 /// Run `action` while holding an exclusive write lock, always releasing it afterwards.
+@since("0.1.4")
 export fn withWriteLock[T](target: &RwLock, action: fn() -> T) -> Result[T, SyncError] {
   writeLock(target) ?
   let answer = action()
@@ -242,6 +273,7 @@ export fn withWriteLock[T](target: &RwLock, action: fn() -> T) -> Result[T, Sync
 }
 
 /// Dispose an unheld reader-writer lock.
+@since("0.1.4")
 export fn disposeRwLock(target: &RwLock) -> Result[(), SyncError] {
   Result.mapErr(rwLockDispose(target.token), causeOf)
 }

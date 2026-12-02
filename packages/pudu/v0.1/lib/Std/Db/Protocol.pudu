@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Db.Protocol
 
 import Std.Bytes as ByteSeq
@@ -166,6 +167,7 @@ export fn describeStatement(name: Str) -> Bytes {
 }
 
 /// Ask what shape a bound portal produces: its rows, or that it has none.
+@since("0.1.4")
 export fn describePortal(name: Str) -> Bytes {
   frame("D", &bytesOf([80u8]).concat(cString(name)))
 }
@@ -183,6 +185,7 @@ export fn sync() -> Bytes { frame("S", &ByteSeq.empty()) }
 
 /// Ask the server to send what it has so far, keeping the transaction and
 /// any open portal, where a Sync would end both.
+@since("0.1.4")
 export fn flush() -> Bytes { frame("H", &ByteSeq.empty()) }
 
 /// Say the connection is finished.

@@ -74,6 +74,8 @@ data Module = Module
   , moduleName :: !(Located ModuleName)
   , moduleImports :: ![Located Import]
   , moduleDeclarations :: ![Located Declaration]
+  {-| Attributes written before `module`. -}
+  , moduleAttributes :: ![Located Attribute]
   }
   deriving stock (Eq, Show, Generic)
 
@@ -113,6 +115,7 @@ data Declaration
       !(Located Text)
       !(Maybe (Located TypeSyntax))
       !(Located Expression)
+      ![Located Attribute]
   | FunctionDeclaration !Function
   | TypeDeclaration !TypeDeclarationValue
   | TraitDeclaration !Trait
@@ -185,6 +188,7 @@ data Function = Function
   , functionReturn :: !(Maybe (Located TypeSyntax))
   , functionConstraints :: ![Located Constraint]
   , functionBody :: !(Maybe (Located FunctionBody))
+  , functionAttributes :: ![Located Attribute]
   }
   deriving stock (Eq, Show, Generic)
 
@@ -274,6 +278,7 @@ data Trait = Trait
   , traitTypeParams :: ![Located TypeParam]
   , traitConstraints :: ![Located Constraint]
   , traitMembers :: ![Located Function]
+  , traitAttributes :: ![Located Attribute]
   }
   deriving stock (Eq, Show, Generic)
 
@@ -284,6 +289,7 @@ data Impl = Impl
   , implTarget :: !(Located TypeSyntax)
   , implConstraints :: ![Located Constraint]
   , implFunctions :: ![Located Function]
+  , implAttributes :: ![Located Attribute]
   }
   deriving stock (Eq, Show, Generic)
 
@@ -297,6 +303,7 @@ data Macro = Macro
   , macroName :: !(Located Text)
   , macroParameters :: ![Located MacroParam]
   , macroBody :: !(Located Expression)
+  , macroAttributes :: ![Located Attribute]
   }
   deriving stock (Eq, Show, Generic)
 
@@ -463,6 +470,7 @@ data Foreign = Foreign
   , foreignCallbackGroups :: ![Located ForeignCallbackGroup]
   , foreignDelegates :: ![Located ForeignDelegate]
   , foreignFunctions :: ![Located ForeignFunction]
+  , foreignAttributes :: ![Located Attribute]
   }
   deriving stock (Eq, Show, Generic)
 

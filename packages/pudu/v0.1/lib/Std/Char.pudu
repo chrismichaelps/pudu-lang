@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Char
 
 /// Whether a character is an ASCII decimal digit.

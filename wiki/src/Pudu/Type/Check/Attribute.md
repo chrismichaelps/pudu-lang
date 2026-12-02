@@ -30,6 +30,8 @@ Check declared attributes for [[Type Check]]. `checkAttributes` requires every a
 - Inside a derive definition, `has("name")` or `attributeOr("name", fallback)` on an undeclared name is `E3104` at the name.
 - Literal kinds are `Str`, `Int`, `Float` (an integer literal is accepted), `Decimal`, `Bool` and `Char`.
 
+Lifecycle attributes are the only attributes admitted on functions, traits, trait members, impls and their methods, macros, foreign libraries and module headers. Each such declaration accepts only attributes whose declaring module is `Std.Lifecycle`; any other attribute there is `E1064` "attribute not admitted here", reported by this checker. The reserved names and the owner test live in [[Lifecycle Constants]].
+
 ## Invariants
 
 - Declarations are program-wide: the map is the union over the loaded modules and the exported declarations of the program's interfaces.
@@ -61,4 +63,4 @@ Shallow: one lookup per use, one comparison per argument.
 
 ## Referenced by
 
-[[Type Check]] · [[Type Env]] · [[Type Formation]] · [[Derive Design]] · [[grammar/pudu]] · [[src/test-fixtures/attributes/UnknownAttribute]]
+[[Type Check]] · [[Type Env]] · [[Type Formation]] · [[Derive Design]] · [[Lifecycle Constants]] · [[grammar/pudu]] · [[src/test-fixtures/attributes/UnknownAttribute]]

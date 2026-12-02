@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Html.Buffer
 
 import Std.Buffer as Buffer
@@ -16,17 +17,20 @@ export type BytePlan = {
 }
 
 /// A compact template part with retained static length metadata.
+@since("0.1.1")
 export type PreparedChunk
   = StaticBlock(Bytes, Int)
   | DynamicBlock(Str)
 
 /// A byte plan whose adjacent static runs were joined during compilation.
+@since("0.1.1")
 export type CompactBytePlan = {
   parts: Array[PreparedChunk],
   totalStaticBytes: Int
 }
 
 /// A checked byte-plan assembly failure.
+@since("0.1.1")
 export type AssembleError
   = MissingSlot(Str)
   | InvalidStaticSize(Int, Int)
@@ -35,9 +39,11 @@ export type AssembleError
   | LengthMismatch(Int, Int)
 
 /// Why application-output coalescing could not begin.
+@since("0.1.1")
 export type CoalesceError = { maximum: Int }
 
 /// Validated byte parts and their exact combined length.
+@since("0.1.1")
 export type Segments = {
   parts: Array[Bytes],
   byteLength: Int
@@ -58,6 +64,7 @@ export fn compile(chunks: &Array[RawChunk]) -> BytePlan {
 }
 
 /// Joins adjacent static chunks once and preserves every dynamic boundary.
+@since("0.1.1")
 export fn compileCompact(chunks: &Array[RawChunk]) -> CompactBytePlan {
   var parts: Array[PreparedChunk] = []
   var pending: Array[Bytes] = []
@@ -138,6 +145,7 @@ export fn renderToBytes(plan: &BytePlan, values: &Map[Str, Bytes]) -> Bytes {
 }
 
 /// Assembles a compact plan using the static lengths retained at compilation.
+@since("0.1.1")
 export fn renderCompactToBytes(plan: &CompactBytePlan, values: &Map[Str, Bytes]) -> Bytes {
   var totalLength = plan.totalStaticBytes
   for part in plan.parts {
@@ -300,6 +308,7 @@ fn writeResolved(plan: Segments) -> Result[Bytes, AssembleError] {
 }
 
 /// Resolves a byte plan into validated segments without joining them.
+@since("0.1.1")
 export fn segmentsChecked(
   plan: &BytePlan,
   values: &Map[Str, Bytes]
@@ -308,6 +317,7 @@ export fn segmentsChecked(
 }
 
 /// Resolves a compact byte plan into validated segments without joining them.
+@since("0.1.1")
 export fn segmentsCompactChecked(
   plan: &CompactBytePlan,
   values: &Map[Str, Bytes]
@@ -316,6 +326,7 @@ export fn segmentsCompactChecked(
 }
 
 /// Assembles a byte plan while reporting missing slots and invalid public metadata.
+@since("0.1.1")
 export fn renderChecked(
   plan: &BytePlan,
   values: &Map[Str, Bytes]
@@ -325,6 +336,7 @@ export fn renderChecked(
 }
 
 /// Assembles a compact plan while validating every retained static length.
+@since("0.1.1")
 export fn renderCompactChecked(
   plan: &CompactBytePlan,
   values: &Map[Str, Bytes]
@@ -414,6 +426,7 @@ export fn coalesceToMss(chunks: &Array[Bytes], maxMss: Int) -> Array[Bytes] {
 /// Slices share storage with oversized inputs. Joining a batch copies only when
 /// the batch contains more than one piece. The bound describes the returned
 /// byte arrays, not packets or frames chosen by a transport.
+@since("0.1.1")
 export fn coalesceBounded(
   chunks: &Array[Bytes],
   maxBytes: Int

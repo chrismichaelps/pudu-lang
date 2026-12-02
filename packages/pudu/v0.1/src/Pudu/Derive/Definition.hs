@@ -74,6 +74,6 @@ definitionView unit = unit{moduleDeclarations = map project (moduleDeclarations 
     FunctionDeclaration value -> FunctionDeclaration (strip value)
     TraitDeclaration value -> TraitDeclaration value{traitMembers = map stripMember (traitMembers value)}
     ImplDeclaration value -> ImplDeclaration value{implFunctions = map stripMember (implFunctions value)}
-    BindingDeclaration visibility kind name written (Located valueAt _) ->
-      BindingDeclaration visibility kind name written (Located valueAt (TupleExpression []))
+    BindingDeclaration visibility kind name written (Located valueAt _) attributes ->
+      BindingDeclaration visibility kind name written (Located valueAt (TupleExpression [])) attributes
     other -> other

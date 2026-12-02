@@ -51,6 +51,7 @@ parseMacro visibility = do
               , macroName = name
               , macroParameters = parameters
               , macroBody = body
+              , macroAttributes = []
               }
         )
     )

@@ -7,12 +7,14 @@ module Pudu.Type.Interface
   , interfaceExportedIdentities
   , interfaceExportedValues
   , interfaceImports
+  , interfaceLifecycle
   , interfaceIdentities
   , interfaceModule
   , interfacePrivateDeclarations
   , interfaceSkeleton
   ) where
 
+import Data.Map.Strict (Map)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -38,6 +40,8 @@ import Pudu.Frontend.Syntax.Tree
   , foreignValueNames
   )
 import Pudu.Type.Value (NominalId, canonicalNominal)
+import Pudu.Lifecycle.Collect (lifecycleTable)
+import Pudu.Lifecycle.Value (Lifecycle, LifecycleKey)
 
 data TypeInterface = TypeInterface
   { interfaceModule :: !ModuleName
@@ -49,6 +53,8 @@ data TypeInterface = TypeInterface
   , interfaceIdentities :: ![(Text, NominalId)]
   , interfaceExportedIdentities :: ![(Text, NominalId, Bool)]
   , interfaceExportedValues :: ![Text]
+  {-| Sparse lifecycle table of the module's declarations. -}
+  , interfaceLifecycle :: !(Map LifecycleKey Lifecycle)
   }
   deriving stock (Eq, Show)
 
@@ -64,6 +70,7 @@ interfaceSkeleton value =
     , interfaceIdentities = [(name, identity) | (name, identity, _) <- identities]
     , interfaceExportedIdentities = identities
     , interfaceExportedValues = map fst bindings <> concatMap exportedValue declarations
+    , interfaceLifecycle = lifecycleTable owner (moduleAttributes value) (moduleDeclarations value)
     }
  where
   owner = locatedValue (moduleName value)
@@ -75,7 +82,7 @@ mapMaybeDeclaration :: [Located Declaration] -> [Located Declaration]
 mapMaybeDeclaration = foldr keep []
  where
   keep (Located spanValue declaration) rest = case declaration of
-    BindingDeclaration Exported _ _ _ _ -> rest
+    BindingDeclaration Exported _ _ _ _ _ -> rest
     FunctionDeclaration value
       | functionVisibility value == Exported && completeSignature value ->
           Located spanValue (FunctionDeclaration value{functionBody = Nothing}) : rest
@@ -128,7 +135,7 @@ defaultMembers owner declarations = Set.fromList
 exportedBindings :: [Located Declaration] -> [(Text, Located TypeSyntax)]
 exportedBindings declarations =
   [ (locatedValue name, annotation)
-  | Located _ (BindingDeclaration Exported _ name (Just annotation) _) <- declarations
+  | Located _ (BindingDeclaration Exported _ name (Just annotation) _ _) <- declarations
   ]
 
 exportedIdentity :: ModuleName -> Located Declaration -> [(Text, NominalId, Bool)]

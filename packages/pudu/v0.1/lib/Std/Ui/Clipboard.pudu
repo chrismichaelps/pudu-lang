@@ -1,3 +1,4 @@
+@since("0.1.2")
 module Std.Ui.Clipboard
 
 /// Why the clipboard could not be read or written.

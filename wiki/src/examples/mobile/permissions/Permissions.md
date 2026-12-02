@@ -22,6 +22,8 @@ Each label reads `checking` until the platform reports the kind, then the name o
 
 The manifest declares the three kinds, so the build passes. A program that also requested a kind not declared here would be refused at build time with E6014.
 
+The manifest accepts the `mobile` feature through `[unstable] features = ["mobile"]`, so the program's use of `Std.Mobile.*` modules raises no W3006.
+
 ## Simulator expectations
 
 The iOS simulator run is scripted by the harness of `test/ios-simulator.mjs`. The harness's `mobileApp` takes a directory argument, so it can build this example, and a privacy preset list, which it applies with `xcrun simctl privacy` before launch:

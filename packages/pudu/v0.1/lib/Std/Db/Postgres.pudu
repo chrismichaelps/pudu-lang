@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Db.Postgres
 
 import Std.Bytes as ByteSeq
@@ -23,6 +24,7 @@ const CAPABILITIES: Driver.Capabilities = Driver.Capabilities {
 }
 
 /// Prepare a connector with a stated capacity wait, validated before opening.
+@since("0.1.4")
 export fn driverWithWait(waitMillis: Int) -> Result[Driver.Driver, Driver.Error] {
   if !Admission.validWait(waitMillis) { return Err(invalidWait()) }
   let ordinary = driver()
@@ -37,6 +39,7 @@ export fn connect(uri: Str, size: Int) -> Result[Driver.Client, Driver.Error] {
 }
 
 /// Open a client with a finite capacity wait; the limit never interrupts admitted work.
+@since("0.1.4")
 export fn connectWithWait(uri: Str, size: Int, waitMillis: Int) -> Result[Driver.Client, Driver.Error] {
   if !Admission.validWait(waitMillis) { return Err(invalidWait()) }
   let pool = Result.mapErr(ConnectionString.pool(uri, size), adaptError) ?

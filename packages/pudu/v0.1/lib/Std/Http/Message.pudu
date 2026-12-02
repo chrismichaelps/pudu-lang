@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Http.Message
 
 import Std.Bytes as ByteSeq
@@ -75,6 +76,7 @@ export fn parseHead(head: Str) -> Result[Http.Request, MessageError] {
 /// The protocol version a request's head names on its request line. A head
 /// whose line does not parse reads as the current version; parsing the head
 /// is what reports it.
+@since("0.1.4")
 export fn requestVersion(head: Str) -> Http.Version {
   let lines = headLines(head)
   if lines.length() == 0 { return Http.Http11 }
@@ -187,6 +189,7 @@ export fn responseComplete(source: &Bytes, method: &Http.Method) -> Bool {
 
 /// Where a response's body ends, as its head says: at the head itself, after
 /// a declared length, at the terminating chunk, or when the connection closes.
+@since("0.1.1")
 export type Framing
   = HeadOnly
   | Length(Int)
@@ -195,6 +198,7 @@ export type Framing
 
 /// The framing of a response whose head (through the blank line) is given,
 /// or nothing when the head does not parse.
+@since("0.1.1")
 export fn framingOf(head: &Bytes, method: &Http.Method) -> Option[Framing] {
   let text = match ByteSeq.toText(head) {
     case Ok(held) => held

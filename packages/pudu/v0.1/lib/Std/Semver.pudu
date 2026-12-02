@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Semver
 
 /// A version, in the three numbers and two tails the scheme defines.

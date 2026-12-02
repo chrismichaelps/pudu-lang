@@ -31,6 +31,7 @@ tags: [moc, module]
 - [[Website Linux Workflow]] · [[Hackage Transport Test]] — configured HTTPS index transport.
 - [[Qualified Variant Gate]] — typed constructor paths and runtime regression coverage.
 - [[Refresh Pudu Installation]] · [[Refresh Installation Test]] — optimized installation and exact executable verification.
+- [[test/api-check]] · [[test/api-since]] · [[scripts/lifecycle-backfill]] — API compatibility classification gate, the undated-export gate, and the release-tag `since` backfill (#1084).
 
 
 

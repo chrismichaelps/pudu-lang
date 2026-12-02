@@ -1,3 +1,4 @@
+@since("0.1.4")
 module Std.App.Reload
 
 import Std.Bytes as ByteSeq

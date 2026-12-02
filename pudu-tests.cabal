@@ -43,6 +43,7 @@ test-suite pudu-test
     ghc-options:    -optl-Wl,--export-dynamic
   other-modules:
     Pudu.Compiler.Program.AttributeSpec
+    Pudu.Compiler.Program.LifecycleSpec
     Pudu.Cli.InitSpec
     Pudu.PackageSpec
     Pudu.Cli.LintSpec
@@ -216,6 +217,7 @@ test-suite pudu-test
     Pudu.Eval.MutexSpec
     Pudu.Eval.TextViewSpec
     Pudu.DocSpec
+    Pudu.Doc.LifecycleSpec
     Pudu.Repl.AnswerSpec
     Pudu.Repl.SessionSpec
     Pudu.Repl.Session.Common

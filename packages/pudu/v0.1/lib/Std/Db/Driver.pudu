@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Db.Driver
 
 import Std.Result as Result
@@ -50,11 +51,13 @@ export type Client = {
 
 /// The database engine a driver speaks to. An application's own driver names
 /// its engine as `Custom`.
+@since("0.1.4")
 export type Engine = Postgresql | Sqlite | Custom(Str)
 
 /// What an engine can do that code above the driver must know, stated by the
 /// driver rather than read from its name: code that branches on a capability
 /// works for an engine it has never heard of.
+@since("0.1.4")
 export type Capabilities = {
   /// The statement that takes a lock held until the transaction ends, by the
   /// key it guards, for an engine that has one. Migrations take it so two
@@ -73,6 +76,7 @@ export type Driver = {
 }
 
 /// An engine that states no capability beyond the driver contract.
+@since("0.1.4")
 export fn plainCapabilities() -> Capabilities { Capabilities{advisoryLock: None} }
 
 /// An error naming the driver, the kind of failure, and what happened.
@@ -128,6 +132,7 @@ export fn transaction(
 }
 
 /// Serialize commands and revoke the lent handle before transaction settlement.
+@since("0.1.4")
 export fn scoped(held: &Tx, action: fn(Tx) -> Result[Rows, Error]) -> Result[Rows, Error] {
   let original = *held
   let gate = Sync.mutex()

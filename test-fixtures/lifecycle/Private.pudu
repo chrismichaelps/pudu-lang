@@ -1,0 +1,15 @@
+module Private
+
+@since("0.1.4")
+fn hidden() -> Int { 0 }
+
+export trait Sized {
+  fn size(self: Self) -> Int
+}
+
+@deprecated("0.1.4", "sizes are measured elsewhere")
+impl Sized for Int {
+  fn size(self: Self) -> Int { self }
+}
+
+export fn main() -> Int { hidden() + 3.size() }

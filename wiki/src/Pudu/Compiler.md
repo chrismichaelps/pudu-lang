@@ -151,6 +151,10 @@ DEPTH 0.32 (SHALLOW by current scope). This is intentional temporary orchestrati
 `CompileResult` carries `compileShapes`, the checked module's import-aware
 record and sum shapes, or nothing when checking did not run.
 
+## Lifecycle settings (#1084)
+
+`contextLifecycle :: LifecycleSettings` holds the unstable features the program's package accepts and the release its `package.language` targets, as read by [[Lifecycle Settings]]. [[Compiler Program]] reads them once per program and passes them in; `compileFrontendWith` copies them into each module's `ImportTypes`. A context built with `emptyCompileContext` has `noSettings`: no feature accepted and no availability check.
+
 ## Referenced by
 
 `rejectFrontend` retains parsed syntax/tokens and phase diagnostics while

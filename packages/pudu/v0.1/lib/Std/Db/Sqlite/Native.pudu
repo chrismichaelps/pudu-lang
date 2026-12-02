@@ -1,3 +1,4 @@
+@since("0.1.4")
 module Std.Db.Sqlite.Native
 
 import Std.Bytes as ByteSeq

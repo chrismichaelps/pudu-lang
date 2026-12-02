@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Bool
 
 /// The opposite of a truth value.
@@ -30,11 +31,13 @@ export fn toInt(value: Bool) -> Int { if value { 1 } else { 0 } }
 export fn toText(value: Bool) -> Str { if value { "true" } else { "false" } }
 
 /// Parses `"true"` or `"false"` strictly, with no surrounding whitespace.
+@since("0.1.4")
 export fn parse(text: Str) -> Option[Bool] {
   if text == "true" { Some(true) } else if text == "false" { Some(false) } else { None }
 }
 
 /// Parses `"true"` or `"false"`, returning `fallback` when the text does not match.
+@since("0.1.4")
 export fn parseOr(text: Str, fallback: Bool) -> Bool {
   match parse(text) {
     case Some(value) => value
