@@ -156,6 +156,7 @@ One stream carries each commit. It is a sequence of little-endian 32-bit words, 
 | 44 | MOMENT | node, mode (0 day, 1 time, 2 day and time), seconds high word, seconds low word |
 | 45 | SOURCE | node, origin (0 asset name, 1 URL), scaling (0 fill, 1 fit, 2 stretch), then length-prefixed location text |
 | 46 | OPEN | tag, then the URL as length-prefixed text |
+| 149 | FOLLOW | tag, then the URL as length-prefixed text; answered by OPENED (25) |
 | 47 | SHARE | tag, then the text as length-prefixed text |
 | 48 | COPY | the text as length-prefixed text |
 | 49 | PASTE | tag |
@@ -306,7 +307,7 @@ An application's `assets` directory, beside its entry module, is packaged under 
 
 ## System requests (#974)
 
-OPEN 46, SHARE 47, COPY 48, PASTE 49 and STATUS 50 are requests with one reported answer each, except COPY and STATUS, which report nothing. Their answers are OPENED 25, SHARED 26 and PASTED 27. The iOS host presents the share sheet and reports its completion ([[pudu-ios-system]]). The Android host starts an `ACTION_SEND` chooser and reports SHARED once it is shown, because the chooser does not report the outcome ([[PuduSystem]]). Status bar style is applied by the scene on iOS ([[pudu-ios-scene]]) and through `WindowInsetsController` on Android.
+OPEN 46, SHARE 47, COPY 48, PASTE 49 and STATUS 50 are requests with one reported answer each, except COPY and STATUS, which report nothing. Their answers are OPENED 25, SHARED 26 and PASTED 27. The iOS host presents the share sheet and reports its completion ([[pudu-ios-system]]). The Android host starts an `ACTION_SEND` chooser and reports SHARED once it is shown, because the chooser does not report the outcome ([[PuduSystem]]). Status bar style is applied by the scene on iOS ([[pudu-ios-scene]]) and through `WindowInsetsController` on Android. FOLLOW 149 opens a URL only in an installed application that claims it and never in a browser; it answers OPENED (25), true when an application opened the URL and false when none claims it ([[pudu-ios-system]], [[PuduSystem]]).
 
 ## Remote bodies and timeouts (#974)
 

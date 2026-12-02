@@ -12,6 +12,12 @@ export type Bar = Automatic | LightText | DarkText
 /// app opened it and `Opened(tag, false)` when none could.
 export fn open(tag: UInt32, url: Str) -> Bytes { bytesOf(Stream.open([], tag, url)) }
 
+/// A commit handing `url` only to an installed application that claims it,
+/// such as a universal link, and never to a browser. `Opened(tag, true)`
+/// arrives when an application opened it and `Opened(tag, false)` when none
+/// claims it, so the program can show the page itself instead.
+export fn openInApp(tag: UInt32, url: Str) -> Bytes { bytesOf(Stream.follow([], tag, url)) }
+
 /// A commit showing the platform share sheet for `text`. `Shared(tag, done)`
 /// arrives when the sheet closes, `done` when the person shared. A platform
 /// that cannot see the outcome reports true once the sheet opens.

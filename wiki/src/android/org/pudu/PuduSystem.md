@@ -11,12 +11,13 @@ aliases: [PuduSystem, Native Android System]
 
 ## Purpose and interface
 
-System requests on the Android host: opening a URL, the share chooser, the clipboard and the status bar. The class is called from [[PuduBridge]] when an OPEN, SHARE, COPY, PASTE or STATUS instruction arrives, and its reports go through [[PuduBridge]] as OPENED (25), SHARED (26) and PASTED (27) of [[Std Mobile Events]]. It runs on the main thread, where the activity is.
+System requests on the Android host: opening a URL, opening a URL only in an installed application, the share chooser, the clipboard and the status bar. The class is called from [[PuduBridge]] when an OPEN, SHARE, COPY, PASTE or STATUS instruction arrives, and its reports go through [[PuduBridge]] as OPENED (25), SHARED (26) and PASTED (27) of [[Std Mobile Events]]. It runs on the main thread, where the activity is.
 
 ```java
 final class PuduSystem
 static final int OPENED = 25, SHARED = 26, PASTED = 27;
 static void open(Activity activity, int tag, String url)
+static void follow(Activity activity, int tag, String url)
 static void share(Activity activity, int tag, String text)
 static void copy(Activity activity, String text)
 static void paste(Activity activity, int tag)
@@ -26,6 +27,7 @@ static void status(Activity activity, int style, boolean hidden)
 ## Behavior
 
 - `open` builds an `Intent.ACTION_VIEW` on the URL and starts it. When no activity handles the intent, the start fails and OPENED is sent with 0. Otherwise OPENED is sent with 1.
+- `follow` never starts a browser. On API 30 and later it starts an `ACTION_VIEW` intent on the URL with `FLAG_ACTIVITY_REQUIRE_NON_BROWSER`; an `ActivityNotFoundException` sends OPENED with 0 and a started intent sends OPENED with 1. Below API 30 the flag does not exist, so `follow` resolves the intent's default activity and the default activity of a plain http browsing intent. When nothing resolves, or both resolve to the same package (the browser), OPENED is sent with 0. Otherwise the intent is started and OPENED is sent with 1.
 - `share` builds an `Intent.ACTION_SEND` of plain text and starts it through `Intent.createChooser`. SHARED is sent with 1 once the chooser is shown. The host cannot see which target the person chose or whether they finished, so the answer is not the outcome of the share.
 - `copy` places the text on the `ClipboardManager` as a plain text clip.
 - `paste` reads the primary clip and coerces its first item to text with `coerceToText`. When there is no clip the text is empty. PASTED is sent with the text.
@@ -35,6 +37,7 @@ static void status(Activity activity, int style, boolean hidden)
 ## Invariants
 
 - OPENED, SHARED and PASTED each carry the tag of the request they answer.
+- A FOLLOW answer is `true` only when an application other than the browser was started.
 - A status change is applied only from the main thread, where the window is.
 - The clipboard is written and read only when the program asks for it.
 
@@ -44,6 +47,7 @@ static void status(Activity activity, int style, boolean hidden)
 - No retry of a failed open. A missing handler is reported as 0.
 - No read of the clipboard except by PASTE.
 - No change to the navigation bar. Only the status bar is set.
+- No browser fallback. `follow` never starts a browser; below API 30 the browser is identified by comparing packages, not by a flag.
 
 ## Dependencies and consumers
 
@@ -54,6 +58,9 @@ Depends on `android.content.Intent`, `android.content.ClipboardManager`, `androi
 - **Q:** Why does Android's share answer differ from iOS? **A:** The chooser runs in another application and does not report the target or the outcome to the caller. The only fact the host has is that the chooser opened. The iOS controller reports completion, so the two answers are not the same measure, and the program is told this in [[Std Mobile System]].
 - **Q:** Why does automatic follow night mode? **A:** Automatic is the platform's own default. The host leaves the choice to the system so that the status bar matches the theme the person already has.
 - **Q:** Why two status bar paths? **A:** API 30 added the controller that hides and shows the status bar. Older versions need the visibility flags, so the host supports both rather than setting a minimum API for this feature.
+
+- **Q:** A new event for the answer? **A:** No; OPENED already says whether an application opened the URL, and FOLLOW's false means exactly that none claimed it.
+- **Q:** Android before API 30 has no non-browser flag; refuse there? **A:** No; comparing the resolved handler with the default browser gives the same answer for the common case, and an ambiguous chooser is treated as claimed because the person still picks an application.
 
 ## Referenced by
 

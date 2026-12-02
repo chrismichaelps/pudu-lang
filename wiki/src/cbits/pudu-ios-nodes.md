@@ -58,6 +58,10 @@ Instructions 79 to 85 (PICK_CONTACT through TOAST) dispatch to [[pudu-ios-pick]]
 
 Instructions 86 to 90 (SHARE_FILE through COMPOSE_MESSAGE) dispatch to [[pudu-ios-compose]]. The INSTRUCTIONS bound is 91.
 
+## Open in an installed application (#1094)
+
+PUDU_UI_FOLLOW (149) is dispatched to [[pudu-ios-system]]. The instruction bound is 150, so 149 is the last code of the table.
+
 ## Referenced by
 
 [[src/cbits/_MOC]] · [[iOS Host Adapter]] · [[iOS Host Stream]] · [[pudu_ios_navigation.h]] · [[pudu_ios_refresh.h]] · [[pudu_ios_fetch.h]] · [[Std Mobile Stream]] · [[Native iOS Navigation Delivery]] · [[Native iOS Refresh Delivery]]

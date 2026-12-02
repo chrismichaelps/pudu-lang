@@ -19,6 +19,7 @@ Exports:
 - `type Bar = Automatic | LightText | DarkText`: the status bar style. Codes 0, 1 and 2 in that order, read by `barCode`.
 - `barCode(bar: Bar) -> UInt32`: the code of a status bar style.
 - `open(tag: UInt32, url: Str) -> Bytes`: a commit that asks the platform to open a URL. The answer is `Opened(tag, Bool)`.
+- `openInApp(tag: UInt32, url: Str) -> Bytes`: a commit that asks the platform to open a URL only in an installed application that claims it, never in a browser. The answer is `Opened(tag, Bool)`: `true` when an application opened it, `false` when none claims it or the URL has no scheme.
 - `share(tag: UInt32, text: Str) -> Bytes`: a commit that shows the system share sheet with the text. The answer is `Shared(tag, Bool)`.
 - `copy(text: Str) -> Bytes`: a commit that places the text on the system clipboard. It reports nothing.
 - `paste(tag: UInt32) -> Bytes`: a commit that reads the system clipboard. The answer is `Pasted(tag, text)`.
@@ -61,6 +62,9 @@ Depends on [[Std Mobile Stream]] for the OPEN, SHARE, COPY, PASTE and STATUS ins
 - **Q:** Why does an unreadable URL answer false at once? **A:** The platform's opener would answer asynchronously with the same refusal. Answering at once keeps the program's pending request from waiting on a call that cannot succeed.
 - **Q:** Why is the status bar a commit and not part of a screen? **A:** The status bar belongs to the scene, not to any one screen. A setting carried by a screen would reset whenever the screen changed.
 
+- **Q:** A new event for the answer? **A:** No; OPENED already says whether an application opened the URL, and FOLLOW's false means exactly that none claimed it.
+- **Q:** Android before API 30 has no non-browser flag; refuse there? **A:** No; comparing the resolved handler with the default browser gives the same answer for the common case, and an ambiguous chooser is treated as claimed because the person still picks an application.
+
 ## Pickers and system touches (#991)
 
 - `badge(count: Int)`: BADGE 83. A negative count is written as 0, which clears the badge. Ignored on Android.
@@ -75,6 +79,11 @@ Hosts: [[pudu-ios-pick]] and [[PuduPick]].
 - `requestReview()`: REVIEW 87. Asks the platform to show its rating prompt. The platform may decline to show it and never reports; Android ignores it.
 
 Hosts for the sheets: [[pudu-ios-compose]] and [[PuduCompose]].
+
+## Open in an installed application (#1094)
+
+- `openInApp(tag, url)`: FOLLOW (149), written by `follow` of [[Std Mobile Stream]]. It differs from `open` in one respect: a URL that only a browser could open is answered `Opened(tag, false)`, so the program can fall back to its own in-app view.
+- The answer reuses OPENED (25). No new event exists for it.
 
 ## Referenced by
  · [[Viewer Example]]
