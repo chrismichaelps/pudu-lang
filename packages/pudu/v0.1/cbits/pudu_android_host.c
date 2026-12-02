@@ -375,11 +375,15 @@ static void pudu_do_pref(JNIEnv *env, pudu_reader *reader) {
 static void pudu_do_input_mode(JNIEnv *env, pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader), kb = pudu_word(reader), ret = pudu_word(reader);
   uint32_t secure = pudu_word(reader), autocap = pudu_word(reader);
+  uint32_t correct = pudu_word(reader), limit = pudu_word(reader);
   if (kb > 5) pudu_stream_defect("used unknown keyboard kind", kb);
   if (ret > 5) pudu_stream_defect("used unknown return key kind", ret);
   if (secure > 1) pudu_stream_defect("set secure input flag to", secure);
   if (autocap > 3) pudu_stream_defect("used unknown autocapitalization mode", autocap);
-  pudu_bridge(env, "inputMode", "(Landroid/view/View;IIZI)V", pudu_nodes[node], (jint)kb, (jint)ret, (jboolean)(secure != 0), (jint)autocap);
+  if (correct > 1) pudu_stream_defect("set autocorrection flag to", correct);
+  if (limit > INT32_MAX) pudu_stream_defect("set a length limit past the platform's range:", limit);
+  pudu_bridge(env, "inputMode", "(Landroid/view/View;IIZIZI)V", pudu_nodes[node], (jint)kb, (jint)ret,
+              (jboolean)(secure != 0), (jint)autocap, (jboolean)(correct != 0), (jint)limit);
 }
 
 static void pudu_do_announce(JNIEnv *env, pudu_reader *reader) {

@@ -307,7 +307,9 @@ public final class PuduBridge {
   static void locale(int tag) { PuduEssentials.locale(tag); }
   static void font(View view, float sizeSp, String pathOrName) { PuduEssentials.font(view, sizeSp, pathOrName); }
   static void pref(int tag, int op, String key, String val) { PuduEssentials.pref(tag, op, key, val); }
-  static void inputMode(View view, int kb, int ret, boolean secure, int autocap) { PuduEssentials.inputMode(view, kb, ret, secure, autocap); }
+  static void inputMode(View view, int kb, int ret, boolean secure, int autocap, boolean correct, int limit) {
+    PuduEssentials.inputMode(view, kb, ret, secure, autocap, correct, limit);
+  }
   static void announce(String message) { PuduEssentials.announce(message); }
   static void a11yQuery(int tag) { PuduEssentials.a11yQuery(tag); }
 
