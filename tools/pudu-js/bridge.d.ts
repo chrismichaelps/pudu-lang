@@ -79,8 +79,20 @@ export interface PuduIpcRecord {
   readonly timestamp: number;
 }
 
-/** Programmatic DevTools controls and live IPC Inspector. */
+/** One recorded fetch call captured by the DevTools Network Inspector. */
+export interface PuduNetworkRecord {
+  readonly url: string;
+  readonly method: string;
+  readonly status: number;
+  readonly ok: boolean;
+  readonly credentials: string;
+  readonly durationMs: number;
+  readonly timestamp: number;
+}
+
+/** Programmatic DevTools controls, live IPC Inspector, and Network Inspector. */
 export interface PuduDevtools {
+  readonly enabled: boolean;
   open(): Promise<{ action: string }>;
   close(): Promise<{ action: string }>;
   toggle(): Promise<{ action: string }>;
@@ -88,6 +100,9 @@ export interface PuduDevtools {
   ipcHistory(): PuduIpcRecord[];
   clearIpcHistory(): void;
   onIpc(handler: (record: PuduIpcRecord) => void): () => void;
+  networkHistory(): PuduNetworkRecord[];
+  clearNetworkHistory(): void;
+  onNetwork(handler: (record: PuduNetworkRecord) => void): () => void;
 }
 
 /** Capability-gated OS integration controls (`pudu:os`). */

@@ -36,6 +36,17 @@ export fn script(key: Str, label: Str, dev: Bool) -> Str {
   BRIDGE_LINES.join("\\n") + "(" + Json.encode(&config) + ");"
 }
 
+/// The bridge script for one view with explicit optional DevTools activation.
+export fn scriptWith(key: Str, label: Str, dev: Bool, devtools: Bool) -> Str {
+  let config = Json.object(&[
+    ("key", Json.Text(key)),
+    ("label", Json.Text(label)),
+    ("dev", Json.Boolean(dev)),
+    ("devtools", Json.Boolean(devtools))
+  ])
+  BRIDGE_LINES.join("\\n") + "(" + Json.encode(&config) + ");"
+}
+
 /// The TypeScript declarations of the bridge every generated module imports.
 export fn declarations() -> Str { DECLARATION_LINES.join("\\n") }
 `;

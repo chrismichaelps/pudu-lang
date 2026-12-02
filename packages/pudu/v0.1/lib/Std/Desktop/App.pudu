@@ -208,7 +208,7 @@ fn viewSpec(app: &App, plan: &ViewPlan, id: Int, window: Int, key: Str, dev: Boo
     ephemeral: plan.ephemeral,
     fileDrop: plan.fileDrop,
     allowNavigation: allowed,
-    scripts: [Webview.Script{source: Bridge.script(key, plan.label, dev), at: Webview.AtStart, allFrames: false}]
+    scripts: [Webview.Script{source: Bridge.scriptWith(key, plan.label, dev, dev || app.devtools), at: Webview.AtStart, allFrames: false}]
   }
   Plugin.apply(&spec, &app.plugins)
 }

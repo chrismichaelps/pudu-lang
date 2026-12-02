@@ -65,6 +65,7 @@ export fn combine(capabilities: &Array[Capability]) -> Result[Grants, Capability
 
 /// The origin of a page URL: scheme, host and any explicit port, or `null` when it has no host.
 export fn originOf(page: Str) -> Str {
+  if page == APP_ORIGIN || page.startsWith("pudu://app/") { return APP_ORIGIN }
   match Url.parse(page) {
     case Ok(url) => {
       let base = url.scheme.toLower() + "://" + url.host.toLower()
@@ -77,8 +78,21 @@ export fn originOf(page: Str) -> Str {
   }
 }
 
+fn patternMatches(pattern: Str, text: Str) -> Bool {
+  if pattern == text { return true }
+  if !pattern.contains("*") && !pattern.contains("?") && !pattern.contains("[") { return false }
+  Glob.matches(pattern, text)
+}
+
+fn patternMatchesAny(patterns: &Array[Str], text: Str) -> Bool {
+  for pattern in *patterns {
+    if patternMatches(pattern, text) { return true }
+  }
+  false
+}
+
 fn applies(held: &Capability, label: Str, origin: Str) -> Bool {
-  (held.views.contains("*") || held.views.contains(label)) && Glob.matchesAny(&held.origins, origin)
+  (held.views.contains("*") || held.views.contains(label)) && patternMatchesAny(&held.origins, origin)
 }
 
 /// Whether `command`, called from view `label` at `origin`, may run.
@@ -88,9 +102,9 @@ export fn decide(grants: &Grants, label: Str, origin: Str, command: Str) -> Deci
   var granted = false
   for held in grants.capabilities {
     if !applies(&held, label, origin) { continue }
-    if Glob.matchesAny(&held.deny, command) { return Refused("{held.identifier} denies {command}") }
+    if patternMatchesAny(&held.deny, command) { return Refused("{held.identifier} denies {command}") }
     for permission in held.allow {
-      if Glob.matches(permission.command, command) {
+      if patternMatches(permission.command, command) {
         granted = true
         match permission.limit {
           case Some(limit) => { limits = limits.push(limit) }

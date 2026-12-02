@@ -402,7 +402,7 @@ int32_t pudu_webview_pump(int32_t milliseconds) {
       }
       [NSApp sendEvent:event];
     }
-    [NSApp updateWindows];
+    if (pudu_events.length == 0) [NSApp updateWindows];
     return pudu_events.length > 0 ? PUDU_WEBVIEW_QUEUED : PUDU_WEBVIEW_DONE;
   }
 }

@@ -464,7 +464,9 @@ Closed all partial integrations to 100% end-to-end parity across macOS, Linux, a
 - 100% end-to-end App/Bridge OS wiring: `App.startup`, `App.onEvent`, `App.quitOnLastWindowClosed` (with `["app", "quit"]` for tray apps), capability-gated `pudu:os` (`window.__pudu.os`), and OS event broadcasting (`pudu:clipboard`, `pudu:displays`, `pudu:power`, `pudu:deep-link`).
 - Deep-link URL scheme packaging (`app.schemes`) across macOS (`CFBundleURLTypes`), Linux (`.desktop` `MimeType`), and Windows (NSIS `HKCU\Software\Classes\<scheme>`), plus `makensis -NOCD` fix for relative output paths.
 - Windows `block-cookies` updated to `RemoveHeader(L"Cookie")`.
-- Validation: `Modules.pudu` 140/140 passed, `bridge.test.mjs` 19/19 passed, `desktop-webview.mjs` (`PUDU_DESKTOP_DRIVE=1`) 9/9 passed, `pudu desktop bundle` produced `Notes.app` (9/9 standalone self-test from `/`), `Notes-1.0.0.dmg`, `.deb`, `.rpm`, and `Notes-1.0.0-setup.exe`.
+- Validation: `Modules.pudu` 140/140 passed, `bridge.test.mjs` 20/20 passed, `desktop-webview.mjs` (`PUDU_DESKTOP_DRIVE=1`) 9/9 passed, `pudu desktop bundle` produced `Notes.app` (9/9 standalone self-test from `/`), `Notes-1.0.0.dmg`, `.deb`, `.rpm`, and `Notes-1.0.0-setup.exe`.
+- Production developer E2E audit (live macOS WebView): 20/20 checks passed across 4 phases — optional `devtools: true` IPC & Network Inspectors (without `PUDU_DESKTOP_DEV=1`), `devtools: false` refusal + zero overhead, Bearer auth + `localStorage`/`sessionStorage` restart persistence, same-origin `HttpOnly; SameSite=Lax` cookie + `document.cookie` restart persistence, and OS clipboard/displays/vibrancy/external-URL sanitization.
+- Live IPC latency (50 iterations, unoptimized `-O0` host): JSON IPC `3.82 ms` avg (`p50 4 ms`, `p95 5 ms`), 1 KB binary IPC `2.40 ms` avg (`p50 2 ms`, `p95 3 ms`), asset fetch `2.60 ms` avg (`p50 3 ms`, `p95 3 ms`).
 
 Remaining future follow-up (outside current scope):
 1. Rebase/merge `feature/833-pudu-desktop` onto `origin/dev` and run Linux/Windows CI harnesses to verify GTK and WebView2 OS units on live runners.

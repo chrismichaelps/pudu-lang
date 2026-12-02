@@ -32,7 +32,7 @@ function page(config, answer, authorized = false) {
   };
   vm.createContext(context);
   vm.runInContext(`${source}(${JSON.stringify(config)});`, context);
-  return { bridge: window.__pudu, sent, reported, handlers, posted };
+  return { bridge: window.__pudu, window, sent, reported, handlers, posted };
 }
 
 function reply(status, body, type = 'application/json') {
@@ -263,4 +263,30 @@ test('os api invokes pudu:os with capability-gated payloads', async () => {
   assert.equal(sent[4].init.body, '{"kind":"power-watch","enable":true}');
   assert.equal(sent[5].init.body, '{"kind":"open-external","url":"https://pudu.dev"}');
   assert.equal(Object.isFrozen(bridge.os), true);
+});
+
+test('optional devtools activation records IPC and network telemetry without dev mode', async () => {
+  const { bridge, window: win } = page({ key: 'k', label: 'main', dev: false, devtools: true }, (url) => {
+    if (url.includes('/api/me')) return reply(200, '{"user":"chris"}');
+    return reply(200, '{"ok":true}');
+  });
+  assert.equal(bridge.devtools.enabled, true);
+  const netSeen = [];
+  const stop = bridge.devtools.onNetwork((rec) => netSeen.push(rec));
+  await bridge.invoke('ping', { n: 1 });
+  const res = await win.fetch('http://127.0.0.1:9999/api/me', { method: 'GET', credentials: 'include' });
+  assert.equal(res.status, 200);
+  stop();
+  assert.equal(bridge.devtools.ipcHistory().length, 1);
+  assert.equal(bridge.devtools.networkHistory().length, 1);
+  assert.equal(bridge.devtools.networkHistory()[0].url, 'http://127.0.0.1:9999/api/me');
+  assert.equal(bridge.devtools.networkHistory()[0].credentials, 'include');
+  assert.equal(netSeen.length, 1);
+  bridge.devtools.clearNetworkHistory();
+  assert.equal(bridge.devtools.networkHistory().length, 0);
+
+  const prod = page({ key: 'k', label: 'main', dev: false, devtools: false }, () => reply(200, '{}'));
+  assert.equal(prod.bridge.devtools.enabled, false);
+  await prod.bridge.invoke('ping', null);
+  assert.equal(prod.bridge.devtools.ipcHistory().length, 0);
 });

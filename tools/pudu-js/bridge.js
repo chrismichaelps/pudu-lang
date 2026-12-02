@@ -13,7 +13,13 @@
   const channels = new Map();
   const ipcListeners = new Set();
   const ipcRecords = [];
-  const IPC_HISTORY_LIMIT = 200;
+  const netListeners = new Set();
+  const netRecords = [];
+  const HISTORY_LIMIT = 200;
+  const devtoolsEnabled = Boolean(config.dev || config.devtools);
+  const nowMs = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
+  const roundMs = (value) => Math.round(value * 100) / 100;
+  const nativeFetch = typeof fetch === 'function' ? fetch.bind(window) : null;
   let nextChannel = 1;
 
   function byteLength(payload) {
@@ -25,10 +31,19 @@
   }
 
   function recordIpc(entry) {
-    if (!config.dev && ipcListeners.size === 0) return;
+    if (!devtoolsEnabled && ipcListeners.size === 0) return;
     ipcRecords.push(entry);
-    if (ipcRecords.length > IPC_HISTORY_LIMIT) ipcRecords.shift();
+    if (ipcRecords.length > HISTORY_LIMIT) ipcRecords.shift();
     for (const handler of Array.from(ipcListeners)) {
+      try { handler(entry); } catch (problem) { console.error(problem); }
+    }
+  }
+
+  function recordNet(entry) {
+    if (!devtoolsEnabled && netListeners.size === 0) return;
+    netRecords.push(entry);
+    if (netRecords.length > HISTORY_LIMIT) netRecords.shift();
+    for (const handler of Array.from(netListeners)) {
       try { handler(entry); } catch (problem) { console.error(problem); }
     }
   }
@@ -71,32 +86,33 @@
   }
 
   async function invoke(command, args, options) {
-    const started = Date.now();
+    const started = nowMs();
+    const stamp = Date.now();
     const [body, type] = encode(args);
     const reqBytes = byteLength(body);
     const headers = { 'Content-Type': type, 'Pudu-Invoke-Key': config.key, 'Pudu-Origin': ORIGIN };
     if (options && options.channel) headers['Pudu-Channel'] = String(options.channel.id);
     let response;
     try {
-      response = await fetch(IPC + encodeURIComponent(command), { method: 'POST', body, headers });
+      response = await (nativeFetch || fetch)(IPC + encodeURIComponent(command), { method: 'POST', body, headers });
     } catch (cause) {
       const err = new PuduError({ kind: 'transport', message: String(cause), command });
-      recordIpc({ command, ok: false, errorKind: err.kind, durationMs: Date.now() - started, requestBytes: reqBytes, responseBytes: 0, timestamp: started });
+      recordIpc({ command, ok: false, errorKind: err.kind, durationMs: roundMs(nowMs() - started), requestBytes: reqBytes, responseBytes: 0, timestamp: stamp });
       throw err;
     }
     if (!response.ok) {
       const err = await failure(response, command);
-      recordIpc({ command, ok: false, errorKind: err.kind, durationMs: Date.now() - started, requestBytes: reqBytes, responseBytes: 0, timestamp: started });
+      recordIpc({ command, ok: false, errorKind: err.kind, durationMs: roundMs(nowMs() - started), requestBytes: reqBytes, responseBytes: 0, timestamp: stamp });
       throw err;
     }
     const kind = response.headers.get('Content-Type') || '';
     if (kind.startsWith('application/octet-stream')) {
       const buf = await response.arrayBuffer();
-      recordIpc({ command, ok: true, errorKind: null, durationMs: Date.now() - started, requestBytes: reqBytes, responseBytes: byteLength(buf), timestamp: started });
+      recordIpc({ command, ok: true, errorKind: null, durationMs: roundMs(nowMs() - started), requestBytes: reqBytes, responseBytes: byteLength(buf), timestamp: stamp });
       return buf;
     }
     const text = await response.text();
-    recordIpc({ command, ok: true, errorKind: null, durationMs: Date.now() - started, requestBytes: reqBytes, responseBytes: text.length, timestamp: started });
+    recordIpc({ command, ok: true, errorKind: null, durationMs: roundMs(nowMs() - started), requestBytes: reqBytes, responseBytes: text.length, timestamp: stamp });
     return text.length === 0 ? null : JSON.parse(text);
   }
 
@@ -205,6 +221,7 @@
   });
 
   const devtoolsApi = Object.freeze({
+    enabled: devtoolsEnabled,
     open: () => invoke('pudu:devtools', { action: 'open' }),
     close: () => invoke('pudu:devtools', { action: 'close' }),
     toggle: () => invoke('pudu:devtools', { action: 'toggle' }),
@@ -214,6 +231,12 @@
     onIpc: (handler) => {
       ipcListeners.add(handler);
       return () => ipcListeners.delete(handler);
+    },
+    networkHistory: () => netRecords.slice(),
+    clearNetworkHistory: () => { netRecords.length = 0; },
+    onNetwork: (handler) => {
+      netListeners.add(handler);
+      return () => netListeners.delete(handler);
     },
   });
 
@@ -228,7 +251,7 @@
     }).catch(() => {});
   }
 
-  if (config.dev) {
+  if (devtoolsEnabled) {
     window.addEventListener(
       'keydown',
       (event) => {
@@ -242,6 +265,27 @@
       },
       true,
     );
+    if (nativeFetch) {
+      window.fetch = async function puduInspectedFetch(input, init) {
+        const url = typeof input === 'string' ? input : (input && input.url) || String(input);
+        if (url.startsWith(IPC)) return nativeFetch(input, init);
+        const method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+        const credentials = (init && init.credentials) || (input && input.credentials) || 'same-origin';
+        const started = nowMs();
+        const stamp = Date.now();
+        try {
+          const response = await nativeFetch(input, init);
+          recordNet({ url, method, status: response.status, ok: response.ok, credentials, durationMs: roundMs(nowMs() - started), timestamp: stamp });
+          return response;
+        } catch (cause) {
+          recordNet({ url, method, status: 0, ok: false, credentials, durationMs: roundMs(nowMs() - started), timestamp: stamp });
+          throw cause;
+        }
+      };
+    }
+  }
+
+  if (config.dev) {
     for (const level of ['error', 'warn']) {
       const original = console[level].bind(console);
       console[level] = (...parts) => {

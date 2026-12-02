@@ -32,8 +32,11 @@ argument. `parse` and `load` read capability files; `expand` substitutes `$NAME`
   and no limit denies it.
 - `combine` refuses two capabilities with the same identifier, so a file cannot silently replace
   another.
-- `originOf` lower-cases the scheme and host and keeps an explicit port; a URL with no host has the
-  origin `null`, which no default capability names.
+- `originOf` lower-cases the scheme and host and keeps an explicit port (with a fast path for the
+  default `pudu://app` origin); a URL with no host has the origin `null`, which no default
+  capability names.
+- Literal patterns without glob metacharacters (`*`, `?`, `[`) use an exact-equality fast path
+  before falling back to [[Std Glob]], preserving identical semantics on every IPC dispatch.
 
 ## Grill Log
 
