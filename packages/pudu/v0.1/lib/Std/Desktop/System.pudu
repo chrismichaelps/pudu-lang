@@ -1,0 +1,78 @@
+module Std.Desktop.System
+
+/// Physical and logical geometry of one connected monitor.
+export type Display = {
+  id: Str,
+  name: Str,
+  x: Int,
+  y: Int,
+  width: Int,
+  height: Int,
+  workX: Int,
+  workY: Int,
+  workWidth: Int,
+  workHeight: Int,
+  scaleMilli: Int,
+  refreshHz: Int,
+  primary: Bool
+}
+
+/// Posts a native OS notification; clicking it reports `Webview.NotificationClicked(ticket)`.
+export fn notify(ticket: Str, title: Str, body: Str, subtitle: Str, sound: Bool) -> Array[Str] {
+  ["system", "notify", ticket, title, body, subtitle, if sound { "1" } else { "0" }]
+}
+
+/// Reads plain text from the OS clipboard; answered by `Webview.ClipboardRead(ticket, text)`.
+export fn readClipboard(ticket: Str) -> Array[Str] { ["system", "clipboard-read", ticket] }
+
+/// Writes plain text to the OS clipboard.
+export fn writeClipboard(text: Str) -> Array[Str] { ["system", "clipboard-write", text] }
+
+/// Writes HTML with a plain-text fallback to the OS clipboard.
+export fn writeClipboardHtml(html: Str, fallback: Str) -> Array[Str] {
+  ["system", "clipboard-write-html", html, fallback]
+}
+
+/// Clears the OS clipboard.
+export fn clearClipboard() -> Array[Str] { ["system", "clipboard-clear"] }
+
+/// Enables or disables OS power/sleep/lock event reporting (`Webview.PowerChanged`).
+export fn watchPower(enabled: Bool) -> Array[Str] {
+  ["system", "power-watch", if enabled { "1" } else { "0" }]
+}
+
+/// Queries all connected displays; answered by `Webview.DisplaysListed(ticket, payload)`.
+export fn queryDisplays(ticket: Str) -> Array[Str] { ["system", "displays", ticket] }
+
+fn intOrZero(text: Str) -> Int {
+  match text.toInt() {
+    case Some(value) => value
+    case None => 0
+  }
+}
+
+/// Decodes the newline-separated, tab-delimited display rows reported by `DisplaysListed`.
+export fn parseDisplays(payload: Str) -> Array[Display] {
+  var out: Array[Display] = []
+  for line in payload.split("\n") {
+    if line.isEmpty() { continue }
+    let cols = line.split("\t")
+    if cols.length() < 13 { continue }
+    out = out.push(Display {
+      id: cols[0],
+      name: cols[1],
+      x: intOrZero(cols[2]),
+      y: intOrZero(cols[3]),
+      width: intOrZero(cols[4]),
+      height: intOrZero(cols[5]),
+      workX: intOrZero(cols[6]),
+      workY: intOrZero(cols[7]),
+      workWidth: intOrZero(cols[8]),
+      workHeight: intOrZero(cols[9]),
+      scaleMilli: intOrZero(cols[10]),
+      refreshHz: intOrZero(cols[11]),
+      primary: cols[12] == "1"
+    })
+  }
+  out
+}

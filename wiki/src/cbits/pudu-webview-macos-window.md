@@ -55,3 +55,5 @@ Resolved Grill Log: dragging requires the current event to be a left-button pres
 Resolved Grill Log: all inspector commands (open, close, toggle and state) are owned here, including developer-tools admission and explicit state events.
 
 Resolved Grill Log: this unit also owns window-action parsing and interactive view construction (message delegate, view id and drop configuration). The view unit retains realization and navigation ownership.
+
+Resolved Grill Log: the `vibrancy` window verb dispatches to `pudu_webview_window_vibrancy` in [[Pudu Webview macOS OS]].

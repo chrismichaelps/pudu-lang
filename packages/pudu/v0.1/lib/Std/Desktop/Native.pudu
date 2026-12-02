@@ -38,10 +38,16 @@ fn lines(entries: &Array[Entry], depth: Int, seen: Set[Str]) -> Result[(Array[St
   Ok((out, names))
 }
 
+/// Encodes menu entries depth-first into the adapter's tab-delimited line format.
+export fn encodeEntries(menus: &Array[Entry]) -> Result[Str, NativeError] {
+  let (written, _) = lines(menus, 0, setOf([])) ?
+  Ok(written.join("\n"))
+}
+
 /// The record installing an application menu bar; choosing an item reports `Chosen(name)`.
 export fn menuBar(menus: &Array[Entry]) -> Result[Array[Str], NativeError] {
-  let (written, _) = lines(menus, 0, setOf([])) ?
-  Ok(["app", "menu", written.join("\n")])
+  let encoded = encodeEntries(menus) ?
+  Ok(["app", "menu", encoded])
 }
 
 /// A dialog choosing existing files, or directories; answered as `DialogAnswered(ticket, paths)`.

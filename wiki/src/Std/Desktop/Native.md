@@ -41,3 +41,9 @@ Uses [[Std Desktop Webview]], [[Std Ui Canvas]] and [[Std Bytes]]. Consumed by a
 ## Referenced by
 
 [[src/Std/_MOC]] · [[architecture/DESKTOP-WEBVIEW]]
+
+## Shared menu encoding (#833)
+
+Exports `encodeEntries(menus: &Array[Entry]) -> Result[Str, NativeError]` so [[Std Desktop Tray]] reuses the exact same depth-first menu validator and wire format as `menuBar`.
+
+Resolved Grill Log: exporting `encodeEntries` avoids duplicating `Entry` validation and tab-delimited serialization across `Native` and `Tray`.

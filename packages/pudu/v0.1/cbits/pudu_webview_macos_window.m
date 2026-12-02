@@ -195,6 +195,8 @@ int32_t pudu_webview_window_extra(PuduWebHost *host, PuduWebWindow *owner, NSStr
     NSApp.dockTile.badgeLabel = label.length == 0 ? nil : label;
   } else if ([verb isEqualToString:@"content-protected"] && count == 4) {
     window.sharingType = value ? NSWindowSharingNone : NSWindowSharingReadOnly;
+  } else if ([verb isEqualToString:@"vibrancy"] && count == 4) {
+    return pudu_webview_window_vibrancy(host, owner, pudu_field_string(fields[3]));
   } else if ([verb isEqualToString:@"state"]) {
     NSRect frame = window.frame;
     NSSize size = window.contentView.bounds.size;

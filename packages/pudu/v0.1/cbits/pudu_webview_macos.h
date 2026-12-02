@@ -92,4 +92,8 @@ int32_t pudu_webview_view_extra(PuduWebHost *host, PuduWebView *view, NSString *
 /* Applies one native-component record (fields[0] is "app" or "surface"). */
 int32_t pudu_webview_native_command(PuduWebHost *host, pudu_field *fields, int count);
 
+/* Applies one OS-integration record ("tray", "shortcut", or "system") and window vibrancy. */
+int32_t pudu_webview_os_command(PuduWebHost *host, pudu_field *fields, int count);
+int32_t pudu_webview_window_vibrancy(PuduWebHost *host, PuduWebWindow *owner, NSString *kind);
+
 #endif

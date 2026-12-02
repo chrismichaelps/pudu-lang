@@ -102,6 +102,14 @@ export type Event
   | Dropped(Int, Int, Int, Array[Str])
   | DataCleared(Int)
   | DataClearFailed(Int, Str)
+  | TrayClicked(Str, Str)
+  | TrayMenuChosen(Str, Str)
+  | ShortcutPressed(Str)
+  | NotificationClicked(Str)
+  | ClipboardRead(Str, Str)
+  | PowerChanged(Str)
+  | DisplaysListed(Str, Str)
+  | DeepLinkOpened(Str)
   | Unknown(Str)
 
 /// A resizable window specification.
@@ -379,6 +387,14 @@ const EVENT_FACTORIES: Map[Str, (Int, EventFactory)] = mapOf([
     ("drop", (5, fn(fields: &Array[Str]) -> Option[Event] { Some(Dropped(number(fields[1]), number(fields[2]), number(fields[3]), dropPaths(fields[4]))) })),
     ("data-cleared", (2, fn(fields: &Array[Str]) -> Option[Event] { Some(DataCleared(number(fields[1]))) })),
     ("data-clear-failed", (3, fn(fields: &Array[Str]) -> Option[Event] { Some(DataClearFailed(number(fields[1]), fields[2])) })),
+    ("tray-click", (3, fn(fields: &Array[Str]) -> Option[Event] { Some(TrayClicked(fields[1], fields[2])) })),
+    ("tray-menu", (3, fn(fields: &Array[Str]) -> Option[Event] { Some(TrayMenuChosen(fields[1], fields[2])) })),
+    ("shortcut", (2, fn(fields: &Array[Str]) -> Option[Event] { Some(ShortcutPressed(fields[1])) })),
+    ("notify-click", (2, fn(fields: &Array[Str]) -> Option[Event] { Some(NotificationClicked(fields[1])) })),
+    ("clipboard", (3, fn(fields: &Array[Str]) -> Option[Event] { Some(ClipboardRead(fields[1], fields[2])) })),
+    ("power", (2, fn(fields: &Array[Str]) -> Option[Event] { Some(PowerChanged(fields[1])) })),
+    ("displays", (3, fn(fields: &Array[Str]) -> Option[Event] { Some(DisplaysListed(fields[1], fields[2])) })),
+    ("deep-link", (2, fn(fields: &Array[Str]) -> Option[Event] { Some(DeepLinkOpened(fields[1])) })),
   ])
 
 fn windowStateEvent(fields: &Array[Str]) -> Option[Event] {

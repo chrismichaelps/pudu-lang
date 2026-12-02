@@ -61,3 +61,11 @@ Uses [[Std Desktop Capability]], [[Std Desktop Protocol]], [[Std Desktop Shape]]
 ## Referenced by
 
 [[src/Std/_MOC]] · [[architecture/DESKTOP-WEBVIEW]]
+
+## Middleware and binary streaming channels (#833)
+
+- `type Next = fn(&Bytes, &Call) -> Result[Bytes, Failure]`
+- `type Middleware = fn(&Bytes, &Call, Next) -> Result[Bytes, Failure]`
+- `withMiddleware(registry: &Registry, middleware: Middleware) -> Registry`: wraps every command in `registry` with `middleware` (for auth, rate limiting, structured audit logging, or latency telemetry) while preserving wire shapes, names, and capability checks.
+- `postRaw(stream: &Stream[Bytes], payload: &Bytes) -> Array[Str]`: delivers raw binary bytes to a frontend `Channel` as a `Uint8Array` without JSON serialization.
+- Resolved Grill Log: wrapping commands at the `Registry` level preserves generated TypeScript types and zero-trust capability enforcement before any middleware executes.

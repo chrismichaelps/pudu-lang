@@ -5,6 +5,9 @@ import Std.Desktop.Webview as Webview
 /// How a window's title bar is drawn.
 export type TitleBar = Visible | Transparent | Overlay
 
+/// Native translucent backdrop material behind a window's content.
+export type Vibrancy = NoVibrancy | Sidebar | Hud | Popover | Sheet | UnderWindow | Mica | Acrylic | Tabbed
+
 /// Builds one action's record for a window from the frontend's values, or nothing when they do not fit.
 export type ActionFactory = fn(Int, &Array[Str]) -> Option[Array[Str]]
 
@@ -13,6 +16,9 @@ const FLAGS: Map[Str, Str] = mapOf([("true", "1"), ("1", "1"), ("false", "0"), (
 
 /// Title bar styles by name.
 const TITLE_BARS: Set[Str] = #{"visible", "transparent", "overlay"}
+
+/// Window vibrancy / backdrop materials by name.
+const VIBRANCIES: Set[Str] = #{"none", "sidebar", "hud", "popover", "sheet", "under-window", "mica", "acrylic", "tabbed"}
 
 /// Every action the frontend may ask of its window, each with the record it becomes.
 const ACTIONS: Map[Str, ActionFactory] = mapOf([
@@ -48,6 +54,9 @@ const ACTIONS: Map[Str, ActionFactory] = mapOf([
         Some(requestAttention(window, parsed[3] == "1"))
       }),
     ("badge", fn(window: Int, values: &Array[Str]) -> Option[Array[Str]] { if values.length() == 1 { Some(setBadge(window, values[0])) } else { None } }),
+    ("vibrancy", fn(window: Int, values: &Array[Str]) -> Option[Array[Str]] {
+        if values.length() == 1 && values[0] in VIBRANCIES { Some(["window", "{window}", "vibrancy", values[0]]) } else { None }
+      }),
   ])
 
 fn bare(window: Int, verb: Str, values: &Array[Str]) -> Option[Array[Str]] {
@@ -92,6 +101,22 @@ export fn actions() -> Array[Str] {
   var names: Array[Str] = []
   for (name, _) in ACTIONS { names = names.push(name) }
   names
+}
+
+/// Set a native translucent backdrop material (macOS vibrancy, Windows 11 Mica/Acrylic, Linux compositor blur).
+export fn setVibrancy(window: Int, vibrancy: Vibrancy) -> Array[Str] {
+  let kind = match vibrancy {
+    case NoVibrancy => "none"
+    case Sidebar => "sidebar"
+    case Hud => "hud"
+    case Popover => "popover"
+    case Sheet => "sheet"
+    case UnderWindow => "under-window"
+    case Mica => "mica"
+    case Acrylic => "acrylic"
+    case Tabbed => "tabbed"
+  }
+  ["window", "{window}", "vibrancy", kind]
 }
 
 /// Minimize a window to the dock or task bar.

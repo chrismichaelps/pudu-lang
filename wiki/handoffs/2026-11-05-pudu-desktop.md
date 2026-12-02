@@ -418,7 +418,7 @@ maximizing. [[Webview Windows Window Harness]] checks each record against the re
 Windows compiler is available on the macOS host that made this change, so the Windows build and
 harness run only on the `windows-latest` job; the macOS desktop checks pass unchanged.
 
-## Exact next action
+## Earlier storage test plan
 
 Role transition: Tooling/Release owns real Windows storage evidence. Extend
 [[Webview Drive Harness]] so the unnamed-isolation probe also runs on WebView2, add a two-run named
@@ -442,4 +442,30 @@ failed on a process with unreadable metadata. The harness now verifies exit usin
 obtained from the actual views, and the application build uses only imports available to its
 selected platform branch.
 
-Exact next action: verify the storage reopen and compiler application jobs on #837.
+The general CI workflow and two platform application/adapter gates passed.
+The live storage gate proved exit in both phases, named-store reopening, and
+private-profile reset. The subsequent network gate failed: its seeded cookie
+reached a protected endpoint despite the `block-cookies` rule. This is a
+release blocker. The enabled application build cleared the signal import and
+then stopped in the foreign-library loader, which requires a header absent
+on that target. The compiled application fixtures remain unverified there.
+Independent review of the build and storage follow-up found no blocking issues.
+
+Exact next action: trace the protected request through native rule matching
+and transport, then require the existing network gate to prove both outgoing
+cookie suppression and refusal to store the response cookie.
+
+## OS integration suite, vibrancy, IPC middleware and binary streaming (2026-12-02)
+
+Role transition: Architect → Standard Library Engineer → Runtime Engineer.
+Added [[Std Desktop Tray]], [[Std Desktop Shortcut]], [[Std Desktop System]]
+(notifications, clipboard, power monitor, multi-monitor display enumeration),
+[[Std Desktop Window]] vibrancy materials, [[Std Desktop Ipc]] `withMiddleware`
+and `postRaw` binary streaming channels, 8 new OS events in [[Std Desktop Webview]],
+and the macOS native adapter unit [[Pudu Webview macOS OS]] (`-Wall -Wextra -Werror`).
+[[Desktop Modules Fixture]] passes 135/135 assertions.
+
+Next steps for full Electron/Tauri superiority:
+1. Port the same `tray`, `shortcut`, `system`, and `vibrancy` verbs to the GTK and WebView2 adapters (`pudu_webview_gtk*.c`, `pudu_webview_win*.cpp`).
+2. Rebase/merge `feature/833-pudu-desktop` onto current `origin/dev` and wire `Std.Desktop.Webview` to the 6-entry `pudu_webview.h` C11 `extern "C"` native backend so desktop apps compile to standalone native C11 executables.
+3. Resolve the Windows `block-cookies` outgoing/response cookie suppression gate blocker.

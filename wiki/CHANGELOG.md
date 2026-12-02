@@ -5,6 +5,17 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-02 — Pudu Desktop OS integration suite, vibrancy, middleware and binary streaming (#833)
+
+- [[Std Desktop Tray]] adds system tray / menu-bar icon builders (`create`, `setTitle`, `setTooltip`, `setIcon`, `setMenu`, `destroy`) sharing [[Std Desktop Native]]'s validated `Entry` menu encoder (`encodeEntries`).
+- [[Std Desktop Shortcut]] adds validated, canonicalized global OS-wide keyboard shortcuts (`normalize`, `register`, `unregister`, `unregisterAll`).
+- [[Std Desktop System]] adds native notifications, clipboard (text and HTML), power/sleep monitoring, and multi-monitor display enumeration (`parseDisplays`).
+- [[Std Desktop Window]] adds `Vibrancy` backdrop materials (`Sidebar`, `Hud`, `Popover`, `Sheet`, `UnderWindow`, `Mica`, `Acrylic`, `Tabbed`) and the capability-gated `"vibrancy"` frontend action.
+- [[Std Desktop Ipc]] adds `withMiddleware` command interceptors (`Next`, `Middleware`) and `postRaw` binary streaming channel frames (`Uint8Array`).
+- [[Std Desktop Webview]] decodes `TrayClicked`, `TrayMenuChosen`, `ShortcutPressed`, `NotificationClicked`, `ClipboardRead`, `PowerChanged`, `DisplaysListed`, and `DeepLinkOpened`.
+- [[Pudu Webview macOS OS]] implements tray (`NSStatusItem`), global shortcuts (`NSEvent`), clipboard (`NSPasteboard`), displays (`NSScreen`), power monitoring (`NSWorkspace`), notifications, and window vibrancy (`NSVisualEffectView`) on macOS, compiling with `-Wall -Wextra -Werror`.
+- [[Desktop Modules Fixture]] passes 135/135 assertions covering all new modules and events.
+
 ## 2026-11-11 — Desktop build and storage verification (#833)
 
 - [[Eval Stop Requests]] keeps handler-only imports with the handler implementation.

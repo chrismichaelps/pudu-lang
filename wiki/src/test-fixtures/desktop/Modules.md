@@ -32,3 +32,5 @@ Resolved Grill Log: inspect the content-rule JSON delta that explicitly fixes ca
 
 Resolved Grill Log: assert both refusal words decode to their typed `Refused` errors and an unknown
 word still decodes as a Platform refusal.
+
+Resolved Grill Log: exercise [[Std Desktop Tray]], [[Std Desktop Shortcut]], [[Std Desktop System]] (notifications, clipboard, power monitoring, multi-monitor display parsing), [[Std Desktop Window]] vibrancy, [[Std Desktop Ipc]] `withMiddleware` and `postRaw`, and all 8 OS integration events (135/135 assertions).

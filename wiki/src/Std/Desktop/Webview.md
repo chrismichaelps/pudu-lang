@@ -61,3 +61,17 @@ Resolved Grill Log: a view whose native admission is refused after `realize` ret
 `Refused(view, Platform(reason))`. It is distinct from `Crashed`: a crashed view was admitted and
 may be reloaded, while a refused view was closed by the adapter and never ran. An unrecognized
 status word decodes as `Platform` so the refusal is never lost.
+
+## OS integration events (#833)
+
+Decodes the native OS integration events through the existing event factory table:
+- `TrayClicked(Str, Str)` (`tray-click <id> <button>`)
+- `TrayMenuChosen(Str, Str)` (`tray-menu <id> <item>`)
+- `ShortcutPressed(Str)` (`shortcut <chord>`)
+- `NotificationClicked(Str)` (`notify-click <ticket>`)
+- `ClipboardRead(Str, Str)` (`clipboard <ticket> <text>`)
+- `PowerChanged(Str)` (`power <state>`)
+- `DisplaysListed(Str, Str)` (`displays <ticket> <payload>`)
+- `DeepLinkOpened(Str)` (`deep-link <url>`)
+
+Resolved Grill Log: all OS integration events flow through the same six-entry `pudu_webview.h` record channel so both interpreter and C11 native binaries decode them identically without adding FFI entry points.

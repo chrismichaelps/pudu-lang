@@ -51,3 +51,5 @@ state probes include initial placement so persistence never invents an origin.
 Resolved Grill Log: explicit show/hide/focus commands emit window state even when no focus transition occurs.
 
 Resolved Grill Log: response header/body slices share the ABI rule: NULL only for zero length, otherwise Invalid.
+
+Resolved Grill Log: `tray`, `shortcut`, and `system` records dispatch to `pudu_webview_os_command` in [[Pudu Webview macOS OS]], keeping this unit at the 500-line limit.

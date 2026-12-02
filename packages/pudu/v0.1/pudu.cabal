@@ -554,6 +554,7 @@ library
                     cbits/pudu_webview_macos.m
                     cbits/pudu_webview_macos_view.m
                     cbits/pudu_webview_macos_window.m
+                    cbits/pudu_webview_macos_os.m
                     cbits/pudu_webview_macos_native.m
                     cbits/pudu_audio.c
                     cbits/pudu_audio_stream.c

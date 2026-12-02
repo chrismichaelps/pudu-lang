@@ -13,6 +13,9 @@ import Std.Desktop.Protocol as Protocol
 import Std.Desktop.Records as Records
 import Std.Desktop.Reload as Reload
 import Std.Desktop.Shape as Shape
+import Std.Desktop.Shortcut as Shortcut
+import Std.Desktop.System as System
+import Std.Desktop.Tray as Tray
 import Std.Desktop.Webview as Webview
 import Std.Desktop.Window as Window
 import Std.Json as Json
@@ -309,6 +312,84 @@ fn windows(tally: Tally) -> Tally {
   t
 }
 
+fn osIntegration(tally: Tally) -> Tally {
+  var t = tally
+  // Tray
+  let spec = Tray.TraySpec {
+    ..Tray.tray("main", "Pudu"),
+    tooltip: "Pudu Desktop",
+    icon: Some(bytesOf([137u8, 80u8, 78u8, 71u8])),
+    menu: [Native.Item("open", "cmd+o", "Open"), Native.Divider, Native.Item("quit", "cmd+q", "Quit")]
+  }
+  t = check(t, "tray create builds", match Tray.create(&spec) { case Ok(rec) => rec.length() == 7 && rec[0] == "tray" && rec[2] == "create" case Err(_) => false })
+  let dupTray = Tray.TraySpec{..Tray.tray("dup", "Pudu"), menu: [Native.Item("a", "", "A"), Native.Item("a", "", "A2")]}
+  t = check(t, "tray duplicate menu refused", Tray.create(&dupTray) == Err(Native.DuplicateItem("a")))
+  t = check(t, "tray title record", Tray.setTitle("main", "Ready") == ["tray", "main", "title", "Ready"])
+  t = check(t, "tray destroy record", Tray.destroy("main") == ["tray", "main", "destroy"])
+  // Shortcut
+  t = check(t, "shortcut normalizes order and aliases", Shortcut.normalize("Shift+Command+Option+K") == Ok("cmd+alt+shift+k"))
+  t = check(t, "shortcut register record", Shortcut.register("Super+Space") == Ok(["shortcut", "register", "cmd+space"]))
+  t = check(t, "shortcut empty refused", Shortcut.normalize("   ") == Err(Shortcut.EmptyChord))
+  t = check(t, "shortcut duplicate modifier refused", Shortcut.normalize("cmd+command+k") == Err(Shortcut.DuplicateModifier("cmd")))
+  t = check(t, "shortcut missing key refused", Shortcut.normalize("cmd+shift") == Err(Shortcut.MissingKey))
+  t = check(t, "shortcut multiple keys refused", Shortcut.normalize("cmd+a+b") == Err(Shortcut.MultipleKeys))
+  t = check(t, "shortcut clear record", Shortcut.unregisterAll() == ["shortcut", "clear"])
+  // System (notifications, clipboard, power, multi-monitor displays)
+  t = check(t, "notify record", System.notify("n1", "Build", "Done", "Pudu", true) == ["system", "notify", "n1", "Build", "Done", "Pudu", "1"])
+  t = check(t, "clipboard read record", System.readClipboard("c1") == ["system", "clipboard-read", "c1"])
+  t = check(t, "clipboard write html record", System.writeClipboardHtml("<b>hi</b>", "hi") == ["system", "clipboard-write-html", "<b>hi</b>", "hi"])
+  t = check(t, "power watch record", System.watchPower(true) == ["system", "power-watch", "1"])
+  let displays = System.parseDisplays("0\tBuilt-in\t0\t0\t1728\t1117\t0\t38\t1728\t1079\t2000\t120\t1\n1\tStudio\t1728\t0\t2560\t1440\t1728\t25\t2560\t1415\t2000\t60\t0")
+  t = check(t, "displays parsed count", displays.length() == 2)
+  t = check(t, "primary display parsed", displays[0].primary && displays[0].refreshHz == 120 && displays[0].scaleMilli == 2000)
+  t = check(t, "secondary display parsed", !displays[1].primary && displays[1].name == "Studio" && displays[1].width == 2560)
+  // Window vibrancy
+  t = check(t, "window vibrancy sidebar", Window.setVibrancy(4, Window.Sidebar) == ["window", "4", "vibrancy", "sidebar"])
+  t = check(t, "window vibrancy mica", Window.setVibrancy(4, Window.Mica) == ["window", "4", "vibrancy", "mica"])
+  t = check(t, "window vibrancy action valid", Window.action(4, "vibrancy", &["hud"]) == Ok(["window", "4", "vibrancy", "hud"]))
+  t = check(t, "window vibrancy action invalid refused", Window.action(4, "vibrancy", &["glass"]) == Err("vibrancy was given values it cannot use"))
+  // IPC middleware & raw binary stream
+  let echoCmd = Ipc.rawCommand("echo", fn(body: Bytes, call: &Ipc.Call) -> Result[Bytes, Ipc.Failure] { Ok(body) })
+  let baseReg = match Ipc.registry(&[echoCmd], &[]) {
+    case Ok(found) => found
+    case Err(_) => { return check(t, "middleware registry", false) }
+  }
+  let guardedReg = Ipc.withMiddleware(&baseReg, fn(body: &Bytes, call: &Ipc.Call, next: Ipc.Next) -> Result[Bytes, Ipc.Failure] {
+    if body.length() == 0 { return Err(Ipc.denied("empty body blocked by middleware")) }
+    next(body, call)
+  })
+  let grants = Capability.Grants{capabilities: [Capability.Capability{..Capability.capability("all"), allow: [Capability.permit("*")]}]}
+  let req = Webview.Pending{view: 1, id: 9, method: "POST", url: "pudu://app/.pudu/ipc/echo", headers: [("pudu-invoke-key", "k"), ("pudu-origin", "pudu://app")], bodyLength: 0, page: "pudu://app/index.html"}
+  let deniedResp = Ipc.dispatch(&guardedReg, &grants, "k", "main", &req, &bytesOf([]))
+  t = check(t, "middleware can deny calls", deniedResp.status == 403)
+  let okResp = Ipc.dispatch(&guardedReg, &grants, "k", "main", &req, &"ping".toBytes())
+  t = check(t, "middleware passes through valid calls", okResp.status == 200 && okResp.body == "ping".toBytes())
+  let rawFrame = Ipc.postRaw(&Ipc.Stream{view: 1, id: 7}, &bytesOf([1u8, 2u8, 3u8]))
+  t = check(t, "postRaw builds Uint8Array eval record", rawFrame.length() == 5 && rawFrame[2] == "eval" && rawFrame[4].contains("Uint8Array.from"))
+  // OS event decoding
+  let osEvents = Webview.decodeEvents(&[
+    ["tray-click", "main", "primary"],
+    ["tray-menu", "main", "quit"],
+    ["shortcut", "cmd+shift+k"],
+    ["notify-click", "n1"],
+    ["clipboard", "c1", "hello"],
+    ["power", "suspend"],
+    ["displays", "d1", "row"],
+    ["deep-link", "pudu://open/doc/42"]
+  ])
+  t = check(t, "all 8 OS events decoded", osEvents == [
+    Webview.TrayClicked("main", "primary"),
+    Webview.TrayMenuChosen("main", "quit"),
+    Webview.ShortcutPressed("cmd+shift+k"),
+    Webview.NotificationClicked("n1"),
+    Webview.ClipboardRead("c1", "hello"),
+    Webview.PowerChanged("suspend"),
+    Webview.DisplaysListed("d1", "row"),
+    Webview.DeepLinkOpened("pudu://open/doc/42")
+  ])
+  t
+}
+
 fn main() {
   var tally = Tally{passed: 0, failed: []}
   tally = records(tally)
@@ -320,6 +401,7 @@ fn main() {
   tally = native(tally)
   tally = updates(tally)
   tally = windows(tally)
+  tally = osIntegration(tally)
   for name in tally.failed { let _ = print("FAILED " + name) }
   let _ = print("desktop modules passed {tally.passed} failed {tally.failed.length()}")
 }

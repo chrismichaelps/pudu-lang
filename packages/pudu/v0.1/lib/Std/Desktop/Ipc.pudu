@@ -1,5 +1,6 @@
 module Std.Desktop.Ipc
 
+import Std.Bytes as Bytes
 import Std.Desktop.Bridge as Bridge
 import Std.Desktop.Capability as Capability
 import Std.Desktop.Protocol as Protocol
@@ -40,6 +41,12 @@ export type RegistryError = DuplicateName(Str) | EmptyName | ReservedName(Str)
 
 /// The frontend channel a streaming command posts messages of type `T` to, in order.
 export type Stream[T] = { view: Int, id: Int }
+
+/// The next handler in a command middleware chain.
+export type Next = fn(&Bytes, &Call) -> Result[Bytes, Failure]
+
+/// Wraps command execution for authentication, rate limiting, audit logging, or latency telemetry.
+export type Middleware = fn(&Bytes, &Call, Next) -> Result[Bytes, Failure]
 
 /// The prefix of names the framework itself answers.
 export const RESERVED_PREFIX: Str = "pudu:"
@@ -193,6 +200,16 @@ export fn registry(commands: &Array[Command], events: &Array[EventKind]) -> Resu
   Ok(Registry{commands: table, events: *events})
 }
 
+/// Wraps every command in `commands` with `middleware`, preserving wire shapes and capability enforcement.
+export fn withMiddleware(commands: &Registry, middleware: Middleware) -> Registry {
+  var wrapped: Map[Str, Command] = mapOf([])
+  for (name, held) in commands.commands {
+    let next = held.run
+    wrapped = wrapped.insert(name, Command{..held, run: fn(body: &Bytes, call: &Call) -> Result[Bytes, Failure] { middleware(body, call, next) }})
+  }
+  Registry{commands: wrapped, events: commands.events}
+}
+
 /// The wire name and status of each failure kind.
 fn kindWire(kind: &FailureKind) -> (Str, Int) {
   match *kind {
@@ -309,6 +326,13 @@ export fn emit[T: Encode](views: &Array[Int], name: Str, payload: &T) -> Array[A
 export fn post[T: Encode](stream: &Stream[T], message: &T) -> Result[(), Webview.WebviewError] {
   let source = "window.__pudu && window.__pudu.__channel({stream.id}, {Json.encode(&message.encode())}), void 0"
   Webview.send(&[Webview.evaluate(stream.view, "", source)])
+}
+
+/// Send one raw binary chunk on a stream; delivered to the frontend channel as a `Uint8Array`.
+export fn postRaw(stream: &Stream[Bytes], payload: &Bytes) -> Array[Str] {
+  let b64 = Bytes.encodeBase64(payload)
+  let source = "window.__pudu && window.__pudu.__channel({stream.id}, Uint8Array.from(atob({Json.encode(&Json.Text(b64))}), c => c.charCodeAt(0))), void 0"
+  Webview.evaluate(stream.view, "", source)
 }
 
 /// Close a stream; the frontend's `onclose` runs and later messages are dropped.

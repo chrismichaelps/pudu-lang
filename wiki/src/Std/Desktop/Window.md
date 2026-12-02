@@ -46,3 +46,10 @@ Uses [[Std Desktop Webview]]. Consumed by [[Std Desktop App]] and applications.
 Resolved Grill Log: close is included in the action catalogue, with no arguments.
 
 Resolved Grill Log: the print command builder is named `printPage`, avoiding ambiguity with the language output builtin.
+
+## Window vibrancy / backdrop material (#833)
+
+- `type Vibrancy = NoVibrancy | Sidebar | Hud | Popover | Sheet | UnderWindow | Mica | Acrylic | Tabbed`
+- `setVibrancy(window: Int, vibrancy: Vibrancy) -> Array[Str]` emits `["window", "<id>", "vibrancy", "<kind>"]`.
+- Frontend action `"vibrancy"` accepts `"none"`, `"sidebar"`, `"hud"`, `"popover"`, `"sheet"`, `"under-window"`, `"mica"`, `"acrylic"`, and `"tabbed"` (capability-gated via `window:vibrancy`).
+- Resolved Grill Log: unified material vocabulary across macOS (`NSVisualEffectView`), Windows 11 (`DWMWA_SYSTEMBACKDROP_TYPE`), and Linux compositors, returning `Unsupported` where a platform lacks a material rather than failing silently.
