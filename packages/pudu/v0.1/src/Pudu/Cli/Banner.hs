@@ -145,7 +145,7 @@ headerLinesFor useColor wave version =
         paint useColor fgBoldWhite "Pudu"
           <> " "
           <> paint useColor fgTop ("v" <> version)
-      tagline = paint useColor fgDim "Fast, safe, native & desktop programming language"
+      tagline = paint useColor fgDim "Fast, safe, expressive programming language"
       rule = paint useColor fgDim (Text.replicate 50 "─")
       quick1 = paint useColor fgCmd "pudu run <file>" <> paint useColor fgDim "          compile and run a program"
       quick2 = paint useColor fgCmd "pudu build <file> --native" <> paint useColor fgDim " compile to native C11 binary"
