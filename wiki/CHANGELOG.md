@@ -10,6 +10,7 @@ tags: [changelog]
 - All 31 `Std.Mobile.*` modules carry `@unstable("mobile")` and all 55 `Ark.*` modules carry `@unstable("ark")`. A package outside Std or Ark gets W3006 unless its `pudu.toml` sets `[unstable] features`; uses inside Std or Ark are exempt, and the shipped library raises no W3006 on itself. [[Lifecycle Use]] [[Lifecycle Settings]]
 - The five mobile examples (links, permissions, pick, toolbox, where) accept `[unstable] features = ["mobile"]` in their manifests. [[Pudu Compiler Program Eval Data Spec]]
 - Memo render refusal tests in the data spec expect `W3006` before `E3103`, since the fixtures do not accept the feature. Qualified variant constructors such as `View.Label` are not yet judged by the use pass.
+- `test-fixtures/ark/pudu.toml` contains only `[unstable] features = ["ark"]`, so every Ark fixture accepts the "ark" feature. `pudu lint` fails on any warning, and the Ark CI gates (`test/ark-ground.mjs`, `test/ark-motion.mjs`) lint those fixtures, which raised W3006 after the module-level `@unstable("ark")` headers. A manifest without `[dependencies]` adds no search roots, so module resolution for those fixtures is unchanged.
 
 ## 2026-12-01 — pudu api check classifies API changes (#1084)
 
