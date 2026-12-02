@@ -397,6 +397,7 @@ tags: [moc, module]
 - [[PuduMedia]] — Android in-app browser, speech and image picking (#989).
 - [[Uses Mobile Web]] — stdlib fixture for the web, video, audio, keyboard and back requests and their answers (#990).
 - [[Viewer Example]] — web page, looping video, sound, keyboard and back on the simulator and device (#990).
+- [[PuduBridge]] — Android JNI bridge; `follow` forwards FOLLOW 149 to PuduSystem (#1094).
 - [[PuduWeb]] — Android web pages, video, audio, keyboard dismissal and back (#990).
 - [[Std Mobile Pick]] — contact, document and photo pickers, recording, badge, secure screen and toasts (#991).
 - [[pudu-ios-pick]] — iOS pickers, recording, badge, toast and the secure screen setting (#991).

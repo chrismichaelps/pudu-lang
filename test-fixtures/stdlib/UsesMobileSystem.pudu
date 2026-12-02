@@ -23,6 +23,9 @@ export fn main() -> Int {
   // OPEN and SHARE carry the tag, then the URL or text, length-prefixed.
   let opened = System.open(3u32, "x:y").toArray()
   if opened.length() == 15 && wordsAt(&opened, 0, 3) == [46u32, 3u32, 3u32] && opened[12] == 120u8 { held = held + 1 }
+  // FOLLOW carries the same tag and URL shape as OPEN under its own code.
+  let followed = System.openInApp(6u32, "x:y").toArray()
+  if followed.length() == 15 && wordsAt(&followed, 0, 3) == [149u32, 6u32, 3u32] && followed[12] == 120u8 { held = held + 1 }
   let shared = System.share(4u32, "hi").toArray()
   if shared.length() == 14 && wordsAt(&shared, 0, 3) == [47u32, 4u32, 2u32] { held = held + 1 }
 
@@ -38,6 +41,8 @@ export fn main() -> Int {
   // OPENED and SHARED carry 1 or 0; any other word is never written.
   if Events.carriesDetail(25u64 << 32) && Events.eventWithDetail((25u64 << 32) | 3u64, "", 1u32) == View.Opened(3u32, true) { held = held + 1 }
   if Events.eventWithDetail((25u64 << 32) | 3u64, "", 0u32) == View.Opened(3u32, false) { held = held + 1 }
+  // FOLLOW is answered by OPENED under its own tag; false means no app claims the URL.
+  if Events.eventWithDetail((25u64 << 32) | 6u64, "", 0u32) == View.Opened(6u32, false) && Events.eventWithDetail((25u64 << 32) | 6u64, "", 2u32) == View.Stopped { held = held + 1 }
   if Events.eventWithDetail((26u64 << 32) | 4u64, "", 1u32) == View.Shared(4u32, true) && Events.eventWithDetail((26u64 << 32) | 4u64, "", 7u32) == View.Stopped { held = held + 1 }
 
   // LINKED carries the URL that opened the application.

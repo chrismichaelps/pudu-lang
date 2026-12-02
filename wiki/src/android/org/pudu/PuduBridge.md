@@ -11,32 +11,42 @@ aliases: [PuduBridge, Native Android Bridge]
 
 ## Purpose and interface
 
-The static entry point that the native C side of the Android host calls through JNI. It holds no state of its own. Each method forwards to the class that owns the platform object: [[PuduNavigator]] for the page stack, [[PuduTabs]] for the tab bar, [[PuduLocation]], [[PuduPick]], [[PuduNotify]] and the other service classes for their instructions. Calls arrive on the main thread, as the routes and services handlers are included in the host translation unit `pudu_android_host.c`.
+The Java side of the JNI bridge of the Android host. The C host calls its static methods by name; each method forwards to the class that owns the work: [[PuduSystem]] for system requests, [[PuduNavigator]] for the page stack, [[PuduTabs]] for the tab bar, [[PuduFetch]] for requests, and the other classes of this folder. The bridge holds no state. Platform work runs on the main thread.
 
-Navigation methods:
-- `navigate(...)`: takes the route arrays, the sheet and the fill flags of a checked NAVIGATE. The sheet's style is `int sheetStyle`, the style code of [[Std Mobile Navigation]]: 0 for no sheet, 1 page sheet, 2 full screen, 3 form sheet, 4 half sheet. It replaces the former boolean has-sheet argument, so the JNI signature changes that argument from `Z` to `I`.
-- `tabs(...)`: takes the tab arrays, the chosen tab, and the sheet with the same `int sheetStyle` argument.
-- `navigationTop()`: the body on top of the screen, the sheet's when one is shown.
-- `event(kind, tag, detail, destination, extra)`: queues a platform report for the program, such as POPPED, DISMISSED or SELECTED.
+```java
+final class PuduBridge
+static void navigate(int[] ids, View[] bodies, boolean[] fills, String[] titles, int sheetStyle, int sheet, View sheetBody, boolean sheetFills)
+static void tabs(..., int selected, int sheetStyle, int sheet, View sheetBody, boolean sheetFills)
+static void follow(int tag, String url)
+```
+
+`follow` takes no Activity parameter.
 
 ## Behavior
 
-- The bridge does no checking. The C side in [[pudu-android-routes]] refuses a malformed NAVIGATE or TABS before it calls in, so a style code above 4 never reaches `navigate` or `tabs`.
-- The style code is passed to the navigator or the tab bar unchanged. Each class maps it to a dialog geometry through `PuduNavigator.styled`.
+- `navigate` and `tabs` take the sheet style code of [[Std Mobile Navigation]]: 0 none, 1 page sheet, 2 full screen, 3 form sheet, 4 half sheet. The code replaces the former boolean, so the JNI argument changes from `Z` to `I`. The code is passed unchanged to the navigator or the tab bar, which size the dialog through `PuduNavigator.styled`.
+- `follow(int tag, String url)` forwards to `PuduSystem.follow`, which starts the URL only in an installed application that claims it and sends OPENED with the tag. It is called from `pudu_do_follow` of [[pudu-android-routes]].
+
+## Invariants
+
+- Every answer carries the tag the C host passed in.
+- Platform calls are made only on the main thread.
 
 ## Negative Logic
 
-- No state is kept here and no platform call is made directly, apart from forwarding.
-- No refusal of a style code. The C side is the only place a stream defect is reported.
+- No checking or refusal here. The C side in [[pudu-android-routes]] refuses a malformed NAVIGATE or TABS, and a style code above 4, before it calls in.
+- No browser fallback for FOLLOW. The bridge reaches the non-browser path only.
+- No decisions are taken here; the bridge only forwards.
 
 ## Dependencies and consumers
 
-Called by [[pudu-android-routes]] (NAVIGATE and TABS), [[pudu-android-services]] and the capability handlers of [[pudu-android-capabilities]]. Forwards to [[PuduNavigator]], [[PuduTabs]], [[PuduActivity]] and the service classes. The stream it serves is [[Std Mobile Stream]].
+Called by [[pudu-android-host]], [[pudu-android-routes]], [[pudu-android-services]] and [[pudu-android-capabilities]]. Forwards to [[PuduSystem]], [[PuduNavigator]], [[PuduTabs]], [[PuduFetch]], [[PuduActivity]] and the service classes. Program side: [[Std Mobile Stream]], [[Std Mobile System]].
 
 ## Resolved Grill Log
 
-- **Q:** Why does the bridge pass the style code and not a dialog? **A:** The bridge stays a thin JNI surface. The style's geometry belongs to the navigator, so one `styled` method serves the stack and the tabs.
+- **Q:** Why does the bridge pass a style code and not a dialog? **A:** The bridge stays a thin JNI surface. The style's geometry belongs to the navigator, so one `styled` method serves the stack and the tabs.
+- **Q:** Why does the bridge not check the URL? **A:** The check belongs with the platform lookup in [[PuduSystem]], which knows whether an application claims the URL. A check here would duplicate that lookup.
 
 ## Referenced by
 
-[[PuduNavigator]] · [[PuduTabs]] · [[PuduLocation]] · [[PuduPick]] · [[pudu-android-routes]] · [[pudu-android-services]] · [[Std Mobile Stream]] · [[NATIVE-MOBILE]]
+[[src/_MOC]] · [[PuduNavigator]] · [[PuduTabs]] · [[PuduSystem]] · [[PuduLocation]] · [[PuduPick]] · [[pudu-android-host]] · [[pudu-android-routes]] · [[pudu-android-services]] · [[Std Mobile Stream]] · [[NATIVE-MOBILE]]

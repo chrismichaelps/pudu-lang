@@ -214,6 +214,13 @@ static void pudu_do_open(JNIEnv *env, pudu_reader *reader) {
   pudu_bridge(env, "open", "(ILjava/lang/String;)V", (jint)tag, url);
 }
 
+/* FOLLOW: the tag, then the URL, opened only in an installed non-browser app. */
+static void pudu_do_follow(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring url = pudu_text(env, reader);
+  pudu_bridge(env, "follow", "(ILjava/lang/String;)V", (jint)tag, url);
+}
+
 static void pudu_do_share(JNIEnv *env, pudu_reader *reader) {
   uint32_t tag = pudu_word(reader);
   jstring text = pudu_text(env, reader);

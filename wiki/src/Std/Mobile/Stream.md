@@ -187,6 +187,8 @@ Depends on no other module. Consumers: [[Std Mobile View]], which calls these fu
 - **Q:** Why one kind per control rather than one control kind with a sub-tag? **A:** The host dispatches on kind through its table, so a kind per control keeps each setter and refusal in one table entry. _Rejected:_ a generic control kind with a second tag word, which would make the host decode a tag inside every create.
 - **Q:** Why one signed word for a number? **A:** The program's Int32 reaches the stream as written, and the host reads the same word. _Rejected:_ a second sign word.
 
+- **Q:** Why not a mode word on OPEN? **A:** OPEN's wire shape is shipped; a separate instruction keeps every existing stream valid.
+
 ## Services (#989)
 
 - `field(out, content: Str)` writes a length-prefixed UTF-8 text field and `words(out, values: Array[UInt32])` writes a run of little-endian words. Both are exported for [[Std Mobile Request]], which writes the device requests.
@@ -199,6 +201,11 @@ Depends on no other module. Consumers: [[Std Mobile View]], which calls these fu
 - LOAD 74 is written by `load` for a node and URL text. It is refused on a node that is not a web page: `loaded a page into a node that is not a web view:`.
 - MEDIA 75 is written by `media` for a node, playing (0 or 1), looping (0 or 1) and source text. It is refused on a node that is not a video: `set media on a node that is not a video:`. A flag above 1 is a defect: `set a media flag to`.
 - The instruction bound is now 79. Codes 74 to 78 are LOAD, MEDIA, AUDIO, KEYBOARD and BACK, and AUDIO, KEYBOARD and BACK belong to [[Std Mobile Request]].
+
+## Open in an installed application (#1094)
+
+- FOLLOW (149): `follow(out, reported: UInt32, url: Str)` writes the code 149, the reported tag and the URL as a length-prefixed text. The constant is `FOLLOW: UInt32 = 149u32`. The answer is OPENED (25), the event OPEN answers: `true` when an installed application opened the URL, `false` when no installed application claims it or the URL has no scheme.
+- The instruction bound is now 150. Code 149 is the last code.
 
 ## Referenced by
  · [[Viewer Example]] · [[pudu-ios-web]] · [[PuduWeb]]

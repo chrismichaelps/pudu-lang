@@ -12,7 +12,7 @@ aliases: [Android Host Routes, pudu_android_routes.h]
 
 ## Purpose and interface
 
-Private route implementation of the Android host, included once by the Android host translation unit `pudu_android_host.c`. It realizes ten instructions of [[Std Mobile Stream]]: NAVIGATE (36), REFRESH (37), FETCH (38), CANCEL (39), WAKE (40), DEVICE (58), NETWORK (59), AWAKE (60), LOCATE (61) and TRACK (62). The numbering is the one shared with the iOS host ([[NATIVE-MOBILE]]). The Java side does the platform work on the main thread: [[PuduNavigator]] for the page stack and page sheet, [[PuduRefresh]] for pull to refresh, [[PuduFetch]] for requests and the wake timer, and [[PuduLocation]] for position fixes (#986).
+Private route implementation of the Android host, included once by the Android host translation unit `pudu_android_host.c`. It realizes eleven instructions of [[Std Mobile Stream]]: NAVIGATE (36), REFRESH (37), FETCH (38), CANCEL (39), WAKE (40), DEVICE (58), NETWORK (59), AWAKE (60), LOCATE (61), TRACK (62) and FOLLOW (149). The numbering is the one shared with the iOS host ([[NATIVE-MOBILE]]). The Java side does the platform work on the main thread: [[PuduNavigator]] for the page stack and page sheet, [[PuduRefresh]] for pull to refresh, [[PuduFetch]] for requests and the wake timer, and [[PuduLocation]] for position fixes (#986).
 
 The header provides:
 - `pudu_do_navigate`: reads a presentation, checks it whole, then sends it to `PuduBridge.navigate`.
@@ -22,6 +22,7 @@ The header provides:
 - `pudu_do_cancel`: sends `PuduBridge.cancelFetch` and drops an unread FETCHED for that generation.
 - `pudu_do_wake`: sends `PuduBridge.wake` with a delay in milliseconds.
 - `pudu_do_device`, `pudu_do_network` and `pudu_do_awake`: check the request word, then send the request to `PuduDevice` through `PuduBridge` (#983).
+- `pudu_do_follow`: reads the tag and the URL text, then passes both to `PuduBridge.follow`. The answer is reported by the Java side as OPENED (25).
 - `pudu_do_locate` and `pudu_do_track`: check the accuracy code and the tracking flag, then send the request to `PuduLocation` through `PuduBridge` (#986).
 - `pudu_node_scrolls`: true for scroll and list kinds. Its kinds come from [[pudu_android_kinds.h]].
 
@@ -37,6 +38,7 @@ The enumeration `PUDU_FETCH_SENT`, `PUDU_FETCH_REPEATED` and `PUDU_FETCH_UNREADA
 - The settle hook runs on the program thread before each wait. It collects the tags of queued REFRESHED events with `pudu_queued_tags`, up to `PUDU_EVENT_SCAN` entries, and passes them as an int array. Java ends each unanswered pull whose tag is absent from that array.
 - FETCH reads the generation, the method, the URL, the header count, the header pairs and the body, in that order. Generation 0 is refused with `sent a request without a generation` followed by the value. The Java side answers `PUDU_FETCH_UNREADABLE` for a URL it cannot parse, refused with `sent a request to an unreadable URL, generation` followed by the generation. `PUDU_FETCH_REPEATED` for a generation already in flight is refused with `sent two requests under generation` followed by the generation. A JNI failure is checked by `pudu_checked` before either answer is read.
 - CANCEL passes the generation to Java and then drops any unread FETCHED with that tag. A generation that is unknown or already answered is ignored by Java, so a late cancel is harmless.
+- FOLLOW reads its tag and the URL text and passes both to `PuduBridge.follow`. Nothing is refused here: a URL with no scheme or no claiming application is answered OPENED with false by [[PuduSystem]].
 - WAKE passes the delay. Java replaces any earlier wake, so the last WAKE wins and one WOKE is posted.
 
 ## Invariants

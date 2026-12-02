@@ -5,6 +5,8 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.view.View;
@@ -36,6 +38,40 @@ final class PuduSystem {
       }
     }
     PuduBridge.event(OPENED, tag, null, opened ? 1 : 0, null);
+  }
+
+  /** Opens the URL only in an installed application other than a browser.
+   *  Before API 30 there is no such flag, so the default handler is compared
+   *  with the default browser; a chooser counts as claimed because the person
+   *  still picks an application. */
+  static void follow(int tag, String url) {
+    Uri parsed = Uri.parse(url);
+    boolean opened = false;
+    if (parsed.getScheme() != null) {
+      Intent view = new Intent(Intent.ACTION_VIEW, parsed).addCategory(Intent.CATEGORY_BROWSABLE);
+      try {
+        if (Build.VERSION.SDK_INT >= 30) {
+          PuduBridge.activity.startActivity(view.addFlags(Intent.FLAG_ACTIVITY_REQUIRE_NON_BROWSER));
+          opened = true;
+        } else if (claimed(view)) {
+          PuduBridge.activity.startActivity(view);
+          opened = true;
+        }
+      } catch (ActivityNotFoundException | SecurityException none) {
+        opened = false;
+      }
+    }
+    PuduBridge.event(OPENED, tag, null, opened ? 1 : 0, null);
+  }
+
+  private static boolean claimed(Intent view) {
+    PackageManager packages = PuduBridge.activity.getPackageManager();
+    ResolveInfo target = packages.resolveActivity(view, PackageManager.MATCH_DEFAULT_ONLY);
+    if (target == null || target.activityInfo == null) return false;
+    Intent browsing = new Intent(Intent.ACTION_VIEW, Uri.parse("http://")).addCategory(Intent.CATEGORY_BROWSABLE);
+    ResolveInfo browser = packages.resolveActivity(browsing, PackageManager.MATCH_DEFAULT_ONLY);
+    return browser == null || browser.activityInfo == null
+        || !browser.activityInfo.packageName.equals(target.activityInfo.packageName);
   }
 
   static void share(int tag, String text) {

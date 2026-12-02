@@ -124,6 +124,7 @@ const KEYCHAIN: UInt32 = 145u32
 const POWER_QUERY: UInt32 = 146u32
 const MEDIA_PICK: UInt32 = 147u32
 const ACTIONS: UInt32 = 148u32
+const FOLLOW: UInt32 = 149u32
 const FRAME: UInt32 = 120u32
 const TRANSFORM: UInt32 = 121u32
 const OPACITY: UInt32 = 122u32
@@ -283,6 +284,10 @@ export fn source(out: Array[UInt8], node: UInt32, origin: UInt32, scaling: UInt3
 
 /// Hands `url` to the platform; OPENED with `reported` answers whether an app opened it.
 export fn open(out: Array[UInt8], reported: UInt32, url: Str) -> Array[UInt8] { field(words(out, [OPEN, reported]), url) }
+
+/// Hands `url` only to an installed application that claims it, never a
+/// browser; OPENED with `reported` answers whether one opened it.
+export fn follow(out: Array[UInt8], reported: UInt32, url: Str) -> Array[UInt8] { field(words(out, [FOLLOW, reported]), url) }
 
 /// Shows the share sheet for `message`; SHARED with `reported` answers when it closes.
 export fn share(out: Array[UInt8], reported: UInt32, message: Str) -> Array[UInt8] { field(words(out, [SHARE, reported]), message) }

@@ -107,6 +107,10 @@ Includes `pudu_ios_pick.h` after the web header. Seven dispatch rows route PICK_
 
 Dispatch rows for SHARE_FILE through COMPOSE_MESSAGE (86 to 90) route to [[pudu-ios-compose]].
 
+## Open in an installed application (#1094)
+
+The dispatch row for FOLLOW (149) calls the handler of [[pudu-ios-system]], which answers OPENED through [[iOS Host Events]]. The instruction table bound is 150.
+
 ## Referenced by
 
 [[Native Mobile Targets]] · [[Std Mobile Host]] · [[iOS Simulator Run]] · [[Backend Toolchain App]] · [[Native First Light Delivery]] · [[Native Controls Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Capabilities Delivery]] · [[Native iOS Refresh Delivery]]
