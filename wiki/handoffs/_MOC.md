@@ -12,6 +12,7 @@ tags: [moc, handoff]
 - [[Native Images Delivery]] — native images and application assets (#973).
 - [[Native System Services]] — open, share, clipboard and status bar on both hosts (#974).
 - [[1094-open-links]] — open links in an installed application only, FOLLOW 149 (#1094).
+- [[1104-native-array-threading]] — arrays threaded through a call move on both sides (#1104).
 - [[Android Routes Delivery]] — Android navigation, refresh, requests, wake, memory and insets (#971).
 - [[Native Value Controls Delivery]] — ten native value controls, their instructions and events (#934).
 

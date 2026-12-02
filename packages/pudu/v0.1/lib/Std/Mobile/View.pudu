@@ -131,7 +131,7 @@ export type Stats = { compared: Int, rendered: Int, reused: Int }
 type Work = { next: UInt32, free: Array[UInt32], out: Array[UInt8], compared: Int, rendered: Int, reused: Int }
 
 // A node updated in place, or a node its parent must replace.
-type Outcome = Kept(Work, Shown) | Replaced
+type Outcome = Kept(Work, Shown) | Replaced(Work)
 
 /// The tree for `view`, and the stream that builds it and shows it.
 export fn mount(view: &View) -> (Mounted, Bytes) {
@@ -155,8 +155,8 @@ export fn rebody(out: Array[UInt8], mounted: &Mounted, next: &View) -> (Mounted,
   let start = started(out, mounted.next, mounted.free)
   match reconciled(start, &mounted.root, next) {
     case Kept(work, shown) => (Mounted{root: shown, next: work.next, free: work.free}, work.out)
-    case Replaced => {
-      let (made, shown) = built(start, next)
+    case Replaced(rest) => {
+      let (made, shown) = built(rest, next)
       let work = removed(made, &mounted.root)
       (Mounted{root: shown, next: work.next, free: work.free}, work.out)
     }
@@ -184,9 +184,11 @@ export fn measured(mounted: &Mounted, next: &View) -> (Mounted, Bytes, Stats) {
   let start = started([], mounted.next, mounted.free)
   match reconciled(start, &mounted.root, next) {
     case Kept(done, shown) => (Mounted{root: shown, next: done.next, free: done.free}, bytesOf(done.out), counted(&done))
-    case Replaced => {
-      let (made, shown) = built(start, next)
-      let replaced = removed(Work{..made, out: Stream.root(made.out, shown.id)}, &mounted.root)
+    case Replaced(rest) => {
+      let (made, shown) = built(rest, next)
+      let stream = made.out
+      let held = emptied(made)
+      let replaced = removed(written(held, Stream.root(stream, shown.id)), &mounted.root)
       (Mounted{root: shown, next: replaced.next, free: replaced.free}, bytesOf(replaced.out), counted(&replaced))
     }
   }
@@ -194,32 +196,91 @@ export fn measured(mounted: &Mounted, next: &View) -> (Mounted, Bytes, Stats) {
 
 // Builds `view` with fresh ids and answers the work and its shown node.
 fn built(work: Work, view: &View) -> (Work, Shown) {
-  let (taken, id) = allocated(work)
   match *view {
-    case Label(text) => (written(taken, Stream.text(Stream.create(taken.out, id, Stream.LABEL), id, text)), leaf(id, view))
+    case Label(text) => {
+      let (taken, id) = allocated(work)
+      let stream = taken.out
+      let held = emptied(taken)
+      let created = Stream.create(stream, id, Stream.LABEL)
+      let out = Stream.text(created, id, text)
+      (written(held, out), leaf(id, view))
+    }
     case Button(title, tag) => {
-      let out = Stream.text(Stream.tag(Stream.create(taken.out, id, Stream.BUTTON), id, tag), id, title)
-      (written(taken, out), leaf(id, view))
+      let (taken, id) = allocated(work)
+      let stream = taken.out
+      let held = emptied(taken)
+      let created = Stream.create(stream, id, Stream.BUTTON)
+      let tagged = Stream.tag(created, id, tag)
+      let out = Stream.text(tagged, id, title)
+      (written(held, out), leaf(id, view))
     }
     case Field(hint, text, tag) => {
-      let out = Stream.text(Stream.hint(Stream.tag(Stream.create(taken.out, id, Stream.FIELD), id, tag), id, hint), id, text)
-      (written(taken, out), leaf(id, view))
+      let (taken, id) = allocated(work)
+      let stream = taken.out
+      let held = emptied(taken)
+      let created = Stream.create(stream, id, Stream.FIELD)
+      let tagged = Stream.tag(created, id, tag)
+      let hinted = Stream.hint(tagged, id, hint)
+      let out = Stream.text(hinted, id, text)
+      (written(held, out), leaf(id, view))
     }
     case Toggle(title, on, tag) => {
-      let out = Stream.state(Stream.text(Stream.tag(Stream.create(taken.out, id, Stream.TOGGLE), id, tag), id, title), id, on)
-      (written(taken, out), leaf(id, view))
+      let (taken, id) = allocated(work)
+      let stream = taken.out
+      let held = emptied(taken)
+      let created = Stream.create(stream, id, Stream.TOGGLE)
+      let tagged = Stream.tag(created, id, tag)
+      let titled = Stream.text(tagged, id, title)
+      let out = Stream.state(titled, id, on)
+      (written(held, out), leaf(id, view))
     }
-    case Column(children) => grouped(written(taken, Stream.create(taken.out, id, Stream.COLUMN)), id, view, &children)
-    case Row(children) => grouped(written(taken, Stream.create(taken.out, id, Stream.ROW)), id, view, &children)
-    case Keyed(rows) => grouped(written(taken, Stream.create(taken.out, id, Stream.COLUMN)), id, view, &rows.map(|row: (Str, View)| row[1]))
-    case Scroll(child) => grouped(written(taken, Stream.create(taken.out, id, Stream.SCROLL)), id, view, &[child])
+    case Column(children) => {
+      let (taken, id) = allocated(work)
+      grouped(opened(taken, id, Stream.COLUMN), id, view, &children)
+    }
+    case Row(children) => {
+      let (taken, id) = allocated(work)
+      grouped(opened(taken, id, Stream.ROW), id, view, &children)
+    }
+    case Keyed(rows) => {
+      let (taken, id) = allocated(work)
+      grouped(opened(taken, id, Stream.COLUMN), id, view, &rows.map(|row: (Str, View)| row[1]))
+    }
+    case Scroll(child) => {
+      let (taken, id) = allocated(work)
+      grouped(opened(taken, id, Stream.SCROLL), id, view, &[child])
+    }
     case Surfaced(material, child) => {
-      let made = Stream.material(Stream.create(taken.out, id, Stream.MATERIAL), id, Theme.materialCode(material))
-      grouped(written(taken, made), id, view, &[child])
+      let (taken, id) = allocated(work)
+      let stream = taken.out
+      let held = emptied(taken)
+      let created = Stream.create(stream, id, Stream.MATERIAL)
+      let out = Stream.material(created, id, Theme.materialCode(material))
+      grouped(written(held, out), id, view, &[child])
     }
-    case Progress(permille) => (written(taken, Stream.progress(Stream.create(taken.out, id, Stream.PROGRESS), id, permille)), leaf(id, view))
-    case Activity(on) => (written(taken, Stream.state(Stream.create(taken.out, id, Stream.ACTIVITY), id, on)), leaf(id, view))
-    case Control(control) => (written(taken, Controls.built(taken.out, id, &control)), leaf(id, view))
+    case Progress(permille) => {
+      let (taken, id) = allocated(work)
+      let stream = taken.out
+      let held = emptied(taken)
+      let created = Stream.create(stream, id, Stream.PROGRESS)
+      let out = Stream.progress(created, id, permille)
+      (written(held, out), leaf(id, view))
+    }
+    case Activity(on) => {
+      let (taken, id) = allocated(work)
+      let stream = taken.out
+      let held = emptied(taken)
+      let created = Stream.create(stream, id, Stream.ACTIVITY)
+      let out = Stream.state(created, id, on)
+      (written(held, out), leaf(id, view))
+    }
+    case Control(control) => {
+      let (taken, id) = allocated(work)
+      let stream = taken.out
+      let held = emptied(taken)
+      let out = Controls.built(stream, id, &control)
+      (written(held, out), leaf(id, view))
+    }
     case Recognizing(tag, kinds, inner) =>
     marked(work, view, &inner, |out: Array[UInt8], node: UInt32| Stream.gestures(out, node, tag, Gesture.mask(&kinds)))
     case Accessible(access, inner) => marked(work, view, &inner, |out: Array[UInt8], node: UInt32| described(out, node, &access))
@@ -230,13 +291,19 @@ fn built(work: Work, view: &View) -> (Work, Shown) {
     case Refreshing(tag, on, inner) => marked(work, view, &inner, |out: Array[UInt8], node: UInt32| Stream.refresh(out, node, tag, on))
     case Memo(key, render) => {
       let inner = render()
-      let (made, shown) = built(Work{..work, rendered: work.rendered + 1}, &inner)
+      let rendered = work.rendered + 1
+      let (made, shown) = built(Work{..work, rendered: rendered}, &inner)
       (made, Shown{..shown, view: Memo(key, || inner)})
     }
     case Recycled(window) => {
-      let made = Stream.create(taken.out, id, Stream.LIST)
-      let shaped = Stream.range(Stream.columns(Stream.tag(made, id, window.tag), id, window.columns), id, window.total, window.first)
-      grouped(written(taken, shaped), id, view, &window.rows.map(|row: (Str, View)| row[1]))
+      let (taken, id) = allocated(work)
+      let stream = taken.out
+      let held = emptied(taken)
+      let created = Stream.create(stream, id, Stream.LIST)
+      let tagged = Stream.tag(created, id, window.tag)
+      let laid = Stream.columns(tagged, id, window.columns)
+      let shaped = Stream.range(laid, id, window.total, window.first)
+      grouped(written(held, shaped), id, view, &window.rows.map(|row: (Str, View)| row[1]))
     }
     case Named(label, inner) => marked(work, view, &inner, |out: Array[UInt8], node: UInt32| Stream.name(out, node, label))
     case Styled(style, inner) => marked(work, view, &inner, |out: Array[UInt8], node: UInt32| Stream.style(out, node, Theme.styleCode(style)))
@@ -247,7 +314,10 @@ fn built(work: Work, view: &View) -> (Work, Shown) {
 // A wrapper: its inner control built, then `mark` written for that control's id.
 fn marked(work: Work, view: &View, inner: &View, mark: fn(Array[UInt8], UInt32) -> Array[UInt8]) -> (Work, Shown) {
   let (made, shown) = built(work, inner)
-  (written(made, mark(made.out, shown.id)), Shown{..shown, view: *view})
+  let stream = made.out
+  let held = emptied(made)
+  let out = mark(stream, shown.id)
+  (written(held, out), Shown{..shown, view: *view})
 }
 
 // A group's children built and appended in order.
@@ -256,57 +326,97 @@ fn grouped(work: Work, id: UInt32, view: &View, children: &Array[View]) -> (Work
   var shown: Array[Shown] = []
   for child in *children {
     let (made, node) = built(out, &child)
-    out = written(made, Stream.append(made.out, id, node.id))
+    out = appended(made, id, node.id)
     shown = shown.push(node)
   }
   (out, Shown{id: id, view: *view, children: shown})
 }
 
+// `work` with `child` appended to `parent`'s children.
+fn appended(work: Work, parent: UInt32, child: UInt32) -> Work {
+  let stream = work.out
+  let held = emptied(work)
+  let out = Stream.append(stream, parent, child)
+  written(held, out)
+}
+
+// `work` with a container node of `kind` created as `id`.
+fn opened(work: Work, id: UInt32, kind: UInt32) -> Work {
+  let stream = work.out
+  let held = emptied(work)
+  let out = Stream.create(stream, id, kind)
+  written(held, out)
+}
+
 // `shown` updated toward `next`, or Replaced when its kind or tag changed.
 fn reconciled(given: Work, shown: &Shown, next: &View) -> Outcome {
   let id = shown.id
-  let work = Work{..given, compared: given.compared + 1}
+  let compared = given.compared + 1
+  let work = Work{..given, compared: compared}
   match (shown.view, *next) {
     // An unchanged key keeps the shown subtree and its cached view whole.
     case (Memo(beforeKey, cached), Memo(afterKey, render)) => {
       if beforeKey == afterKey {
-        Kept(Work{..work, reused: work.reused + 1}, *shown)
+        let reused = work.reused + 1
+        Kept(Work{..work, reused: reused}, *shown)
       } else {
         let inner = render()
-        match reconciled(Work{..work, rendered: work.rendered + 1}, &Shown{..*shown, view: cached()}, &inner) {
+        let rendered = work.rendered + 1
+        match reconciled(Work{..work, rendered: rendered}, &Shown{..*shown, view: cached()}, &inner) {
           case Kept(made, node) => Kept(made, Shown{..node, view: Memo(afterKey, || inner)})
-          case Replaced => Replaced
+          case Replaced(rest) => Replaced(rest)
         }
       }
     }
-    case (Label(before), Label(after)) => kept(work, retexted(work.out, id, before, after), shown, next)
-    case (Button(before, beforeTag), Button(after, afterTag)) if beforeTag == afterTag =>
-    kept(work, retexted(work.out, id, before, after), shown, next)
+    case (Label(before), Label(after)) => {
+      let stream = work.out
+      let held = emptied(work)
+      kept(held, retexted(stream, id, before, after), shown, next)
+    }
+    case (Button(before, beforeTag), Button(after, afterTag)) if beforeTag == afterTag => {
+      let stream = work.out
+      let held = emptied(work)
+      kept(held, retexted(stream, id, before, after), shown, next)
+    }
     case (Field(beforeHint, before, beforeTag), Field(afterHint, after, afterTag)) if beforeTag == afterTag => {
-      let hinted = if beforeHint == afterHint { work.out } else { Stream.hint(work.out, id, afterHint) }
-      kept(work, retexted(hinted, id, before, after), shown, next)
+      let stream = work.out
+      let held = emptied(work)
+      let hinted = if beforeHint == afterHint { stream } else { Stream.hint(stream, id, afterHint) }
+      kept(held, retexted(hinted, id, before, after), shown, next)
     }
     case (Toggle(before, beforeOn, beforeTag), Toggle(after, afterOn, afterTag)) if beforeTag == afterTag => {
-      let titled = retexted(work.out, id, before, after)
-      kept(work, if beforeOn == afterOn { titled } else { Stream.state(titled, id, afterOn) }, shown, next)
+      let stream = work.out
+      let held = emptied(work)
+      let titled = retexted(stream, id, before, after)
+      kept(held, if beforeOn == afterOn { titled } else { Stream.state(titled, id, afterOn) }, shown, next)
     }
     case (Column(before), Column(after)) => regrouped(positional(work, shown, &before, &after), shown, next)
     case (Row(before), Row(after)) => regrouped(positional(work, shown, &before, &after), shown, next)
     case (Keyed(before), Keyed(after)) => regrouped(keyed(work, shown, &before, &after), shown, next)
     case (Recycled(before), Recycled(after)) if before.tag == after.tag => {
       let (made, rows) = keyed(work, shown, &before.rows, &after.rows)
-      let laid = if before.columns == after.columns { made.out } else { Stream.columns(made.out, id, after.columns) }
+      let stream = made.out
+      let held = emptied(made)
+      let laid = if before.columns == after.columns { stream } else { Stream.columns(stream, id, after.columns) }
       let ranged = if before.total == after.total && before.first == after.first { laid } else { Stream.range(laid, id, after.total, after.first) }
-      regrouped((written(made, ranged), rows), shown, next)
+      regrouped((written(held, ranged), rows), shown, next)
     }
     case (Progress(before), Progress(after)) =>
-    kept(work, if before == after { work.out } else { Stream.progress(work.out, id, after) }, shown, next)
+    {
+      let stream = work.out
+      let held = emptied(work)
+      kept(held, if before == after { stream } else { Stream.progress(stream, id, after) }, shown, next)
+    }
     case (Activity(before), Activity(after)) =>
-    kept(work, if before == after { work.out } else { Stream.state(work.out, id, after) }, shown, next)
+    {
+      let stream = work.out
+      let held = emptied(work)
+      kept(held, if before == after { stream } else { Stream.state(stream, id, after) }, shown, next)
+    }
     case (Control(before), Control(after)) => {
       match Controls.changed(work.out, id, &before, &after) {
         case Some(out) => kept(work, out, shown, next)
-        case None => Replaced
+        case None => Replaced(work)
       }
     }
     case (Recognizing(beforeTag, beforeKinds, beforeInner), Recognizing(afterTag, afterKinds, afterInner)) => {
@@ -327,8 +437,10 @@ fn reconciled(given: Work, shown: &Shown, next: &View) -> Outcome {
     rewrapped(work, shown, &beforeInner, &afterInner, next, beforeTag == afterTag && beforeOn == afterOn, |out: Array[UInt8]| Stream.refresh(out, id, afterTag, afterOn))
     case (Surfaced(before, _), Surfaced(after, child)) => {
       let (made, node) = settled(work, id, &shown.children[0], &child, 0)
-      let out = if before == after { made.out } else { Stream.material(made.out, id, Theme.materialCode(after)) }
-      regrouped((written(made, out), [node]), shown, next)
+      let stream = made.out
+      let held = emptied(made)
+      let out = if before == after { stream } else { Stream.material(stream, id, Theme.materialCode(after)) }
+      regrouped((written(held, out), [node]), shown, next)
     }
     case (Scroll(_), Scroll(child)) => {
       let (made, node) = settled(work, id, &shown.children[0], &child, 0)
@@ -340,7 +452,7 @@ fn reconciled(given: Work, shown: &Shown, next: &View) -> Outcome {
     rewrapped(work, shown, &beforeInner, &afterInner, next, beforeStyle == afterStyle, |out: Array[UInt8]| Stream.style(out, id, Theme.styleCode(afterStyle)))
     case (Painted(beforeRole, beforeInner), Painted(afterRole, afterInner)) =>
     rewrapped(work, shown, &beforeInner, &afterInner, next, beforeRole == afterRole, |out: Array[UInt8]| Stream.color(out, id, Theme.roleCode(afterRole)))
-    case _ => Replaced
+    case _ => Replaced(work)
   }
 }
 
@@ -356,8 +468,16 @@ fn rewrapped(
   mark: fn(Array[UInt8]) -> Array[UInt8]
 ) -> Outcome {
   match reconciled(work, &Shown{..*shown, view: *before}, after) {
-    case Kept(made, inner) => Kept(written(made, if same { made.out } else { mark(made.out) }), Shown{..inner, view: *next})
-    case Replaced => Replaced
+    case Kept(made, inner) => {
+      if same {
+        Kept(made, Shown{..inner, view: *next})
+      } else {
+        let stream = made.out
+        let held = emptied(made)
+        Kept(written(held, mark(stream)), Shown{..inner, view: *next})
+      }
+    }
+    case Replaced(rest) => Replaced(rest)
   }
 }
 
@@ -374,7 +494,7 @@ fn positional(work: Work, parent: &Shown, before: &Array[View], after: &Array[Vi
   }
   for index in common..after.length() {
     let (made, node) = built(out, &after[index])
-    out = written(made, Stream.append(made.out, parent.id, node.id))
+    out = appended(made, parent.id, node.id)
     shown = shown.push(node)
   }
   for index in common..before.length() {
@@ -405,13 +525,21 @@ fn keyed(work: Work, parent: &Shown, before: &Array[(Str, View)], after: &Array[
     match at {
       case Some(from) if !seen.contains(key) => {
         let (made, node) = settled(out, parent.id, &current[from][1], &view, from)
-        out = if from == index { made } else { written(made, Stream.move(made.out, parent.id, node.id, word(index))) }
+        out = if from == index {
+          made
+        } else {
+          let stream = made.out
+          let held = emptied(made)
+          written(held, Stream.move(stream, parent.id, node.id, word(index)))
+        }
         current = current.remove(from).insert(index, (key, node))
         placed = placed.push(node)
       }
       case _ => {
         let (made, node) = built(out, &view)
-        out = written(made, Stream.insert(made.out, parent.id, node.id, word(index)))
+        let stream = made.out
+        let held = emptied(made)
+        out = written(held, Stream.insert(stream, parent.id, node.id, word(index)))
         current = current.insert(index, (key, node))
         placed = placed.push(node)
       }
@@ -430,9 +558,12 @@ fn keyed(work: Work, parent: &Shown, before: &Array[(Str, View)], after: &Array[
 fn settled(work: Work, parent: UInt32, child: &Shown, next: &View, index: Int) -> (Work, Shown) {
   match reconciled(work, child, next) {
     case Kept(made, node) => (made, node)
-    case Replaced => {
-      let (made, node) = built(work, next)
-      (removed(written(made, Stream.insert(made.out, parent, node.id, word(index))), child), node)
+    case Replaced(rest) => {
+      let (made, node) = built(rest, next)
+      let stream = made.out
+      let held = emptied(made)
+      let inserted = Stream.insert(stream, parent, node.id, word(index))
+      (removed(written(held, inserted), child), node)
     }
   }
 }
@@ -467,7 +598,10 @@ fn removed(work: Work, node: &Shown) -> Work {
   for id in ids {
     free = free.push(id)
   }
-  Work{..work, free: free, out: Stream.remove(work.out, node.id, &ids)}
+  let stream = work.out
+  let held = emptied(work)
+  let out = Stream.remove(stream, node.id, &ids)
+  Work{..held, free: free, out: out}
 }
 
 // Every id of a subtree, the root first.
@@ -505,6 +639,12 @@ fn retexted(out: Array[UInt8], id: UInt32, before: Str, after: Str) -> Array[UIn
 fn leaf(id: UInt32, view: &View) -> Shown { Shown{id: id, view: *view, children: []} }
 
 fn written(work: Work, out: Array[UInt8]) -> Work { Work{..work, out: out} }
+
+// `work` with an empty stream. A builder reads the stream off the record,
+// then continues with this one, so the stream has one owner while it is
+// written; the update sits in its own function so the old record is released
+// when it returns.
+fn emptied(work: Work) -> Work { Work{..work, out: []} }
 
 fn started(out: Array[UInt8], next: UInt32, free: Array[UInt32]) -> Work {
   Work{next: next, free: free, out: out, compared: 0, rendered: 0, reused: 0}

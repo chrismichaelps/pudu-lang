@@ -128,6 +128,27 @@ The `Event` type gains three constructors: `Loaded(UInt32, Bool)`, `Ended(UInt32
 
 - `Completed(UInt32, Bool)` decodes COMPLETED 47 for the calendar, mail and message sheets, and answers every system sheet whose outcome is finished or not. See [[Std Mobile Compose]]. The View type doc comment is condensed; the type is at its line limit.
 
+## One owner for the stream (#1104)
+
+The instruction stream travels in the `Work` record. While the record still held it, every read of `work.out` gave the stream a second owner, so each append copied the whole stream. A private helper `detached(work)` answers the record with an empty stream and the stream itself. Every writer calls it, appends into its own local stream, and puts the result back with `written`. The writers are: building each node in `built`, appending children in `grouped`, the reconciling updates (text, hint, state, progress, control, columns, material), the wrappers, and the child moves, inserts and removes. The record keeps its shape and every builder still returns its Work.
+
+Two further ownership boundaries keep `Work` single-owned through recursion:
+- `built` allocates an id only in the node-creating arms rather than before `match *view`, so wrapper arms (`Memo`, `Named`, `Styled`, `Painted`, `Recognizing`, `Accessible`, `Menu`, `Acting`, `Animated`, `Refreshing`) consume `work` directly and node-creating arms move `work` into `allocated(work)` without keeping a second `work` live across the match.
+- `Outcome` carries `Work` on both branches (`Kept(Work, Shown) | Replaced(Work)`), so `settled`, `rebody`, and `measured` move `work` into `reconciled` instead of holding a second copy alive across the recursive reconciliation in case of replacement.
+
+Invariants:
+- A writer holds the only reference to the stream between `detached` and `written`; no other path reads `work.out` during that span.
+- `written` is the only way a writer returns its stream to the record.
+- `reconciled` always consumes its `Work` and returns it in either `Kept` or `Replaced`.
+
+Negative Logic:
+- No stream is copied to hand it to a builder. The detached value moves, and the builder returns it inside its Work.
+- No wrapper arm in `built` allocates and discards a node id.
+
+Resolved Grill Log:
+- **Q:** Why not take the stream out of Work entirely? **A:** Every builder returns its Work; detaching where a builder writes keeps that shape and gives each write a single owner.
+- **Q:** Why carry `Work` in `Replaced(Work)`? **A:** Without returning `Work` on replacement, every caller of `reconciled` had to retain a backup copy of `Work` (and its stream) across the entire recursive reconciliation, forcing a copy on every update write.
+
 ## Referenced by
  · [[Viewer Example]]
 [[src/Std/_MOC]] · [[Std Mobile Host]] · [[Std Mobile Events]] · [[Std Mobile Navigation]] · [[Std Mobile Stream]] · [[Std Mobile Theme]] · [[Native First Light Delivery]] · [[Native Controls Delivery]] · [[Native Keyed Lists Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Refresh Delivery]] · [[Std Mobile Memo]] · [[Native Render Skipping]] · [[Uses Mobile Memo]] · [[Std Mobile Control]]

@@ -73,7 +73,7 @@ frameTypes wide big decimal text boxes threads =
     written; [[Native Aggregate Emission]] writes them. -}
 frameEngine :: Bool -> Bool -> Bool -> Bool -> Maybe Int -> [Text]
 frameEngine owned threads stacked drops startupCells =
-  [ "enum { PUDU_CACHED_FRAME_CELLS = 64 };"
+  [ "enum { PUDU_CACHED_FRAME_CELLS = 1024 };"
   , "static " <> local <> "pudu_frame *pudu_cached_frame = NULL;"
   , "static " <> local <> "size_t pudu_cached_cells = 0;"
   , "static void pudu_clear_frame_cache(void) {"
@@ -87,9 +87,10 @@ frameEngine owned threads stacked drops startupCells =
   , "static void pudu_release_slots(pudu_frame *frame) {"
   ] <> (if owned then
   [ "  const pudu_function *definition = &pudu_functions[frame->function];"
-  , "  for (size_t i = 0; i < definition->owned_count; ++i)"
-  , "    pudu_drop_cell(frame->slots[definition->owned[i].slot], definition->owned[i].kind);"
-  ] else
+  , "  for (size_t i = 0; i < definition->owned_count; ++i) {"
+  , "    pudu_cell cell = frame->slots[definition->owned[i].slot];"
+  , "    if (cell.box != NULL) pudu_drop_cell(cell, definition->owned[i].kind);"
+  , "  }" ] else
   [ "  (void)frame;" ]) <>
   [ "}"
   , "static void pudu_free_frame(pudu_frame *frame) {"
@@ -139,6 +140,7 @@ frameEngine owned threads stacked drops startupCells =
   , "}"
   , "static void pudu_validate_transfers(const pudu_function *definition, const pudu_transfer_arg *transfers,"
   , "                                     size_t transfer_count, size_t argument_count, size_t offset, pudu_frame *caller) {"
+  , "  if (transfer_count == 0) return;"
   , "  if (transfer_count != 0 && transfers == NULL) pudu_invalid_frame();"
   , "  if (offset > SIZE_MAX - argument_count) pudu_invalid_frame();"
   , "  for (size_t i = 0; i < transfer_count; ++i) {"
@@ -373,12 +375,17 @@ threadLocal threads = if threads then "_Thread_local " else ""
     holding the only reference. Reads the transfer list. -}
 retainArguments :: [Text]
 retainArguments =
-  [ "  for (size_t i = 0; i < definition->owned_count; ++i) {"
-  , "    size_t slot = definition->owned[i].slot;"
-  , "    int moved = 0;"
-  , "    for (size_t j = 0; j < definition->parameter_count; ++j)"
-  , "      if (definition->parameters[j] == slot && pudu_transfer_has_argument(transfers, transfer_count, j + offset)) moved = 1;"
-  , "    if (!moved) pudu_retain_cell(frame->slots[slot], definition->owned[i].kind);"
+  [ "  for (size_t j = 0; j < definition->parameter_count; ++j) {"
+  , "    if (!pudu_transfer_has_argument(transfers, transfer_count, j + offset)) {"
+  , "      size_t slot = definition->parameters[j];"
+  , "      size_t low = 0, high = definition->owned_count;"
+  , "      while (low < high) {"
+  , "        size_t middle = low + (high - low) / 2;"
+  , "        if (definition->owned[middle].slot < slot) low = middle + 1; else high = middle;"
+  , "      }"
+  , "      if (low < definition->owned_count && definition->owned[low].slot == slot)"
+  , "        pudu_retain_cell(frame->slots[slot], definition->owned[low].kind);"
+  , "    }"
   , "  }"
   ]
 
