@@ -10,7 +10,7 @@ aliases: [Uses Mobile Navigation]
 
 ## Purpose and interface
 
-Stdlib fixture for [[Std Mobile Navigation]]. Its entry drives `mount`, `update`, `observe` and `kept` through the checks below and answers the number of checks that held: 19. The data spec [[Pudu Compiler Program Eval Data Spec]] asserts that count. It also decodes the two new kinds through [[Std Mobile Events]].
+Stdlib fixture for [[Std Mobile Navigation]]. Its entry drives `mount`, `update`, `observe` and `kept` through the checks below and answers the number of checks that held: 20. The data spec [[Pudu Compiler Program Eval Data Spec]] asserts that count. It also decodes the two new kinds through [[Std Mobile Events]].
 
 Checks, each comparing an exact word sequence or byte length:
 - Mount: the root body is label node 0 with the text "a", then NAVIGATE with one route, id 1, body node 0 and the title "Home", and no sheet. The mounted stream is 53 bytes.
@@ -25,7 +25,8 @@ Checks, each comparing an exact word sequence or byte length:
 - `kept` answers None for a stale top, for a stack of one route, and for a destination not below the top.
 - A programmatic pop removes the page and sends NAVIGATE with the root alone: 44 bytes.
 - Another route at the same place ends the old page and reuses its freed id: 82 bytes, with the new route's id in the NAVIGATE.
-- A sheet: its body is built, then NAVIGATE ends with 1, the sheet's id 9 and its body node 1: 61 bytes.
+- A sheet: its body is built, then NAVIGATE ends with the style code 1 (page sheet), the sheet's id 9 and its body node 1: 61 bytes. The sheet is built with `style: Navigation.PageSheet`.
+- `presentingCode` of FullScreen is 2 and of HalfSheet is 4, one check.
 - A user dismissal the program applies removes the sheet's body with no NAVIGATE: 16 bytes.
 - A stale dismissal, for an id that is not the shown sheet, leaves the sheet shown and resends NAVIGATE: 44 bytes.
 - `Events.eventWithDetail` of kind 14 with tag 2 and detail 1 is `Popped(2, 1)`, and `carriesDetail` of kind 14 is true.

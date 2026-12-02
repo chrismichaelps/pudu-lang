@@ -16,7 +16,8 @@ Evaluation spec for collections, memory layout, flat maps, columnar vectors and 
 
 The mobile entries checked by this spec:
 - `test-fixtures/stdlib/UsesMobileView.pudu`: asserted to answer `30` ([[Uses Mobile View]]).
-- `test-fixtures/stdlib/UsesMobileNavigation.pudu`: asserted to answer `19` ([[Uses Mobile Navigation]]).
+- `test-fixtures/stdlib/UsesMobileNavigation.pudu`: asserted to answer `20`, the number of checks in the file ([[Uses Mobile Navigation]]).
+- `test-fixtures/stdlib/UsesMobileTabs.pudu`: asserted to answer `11`, the number of checks in the file ([[Uses Mobile Tabs]]).
 - `test-fixtures/stdlib/UsesMobileRefresh.pudu`: asserted to answer `9`, the number of checks in the file ([[Uses Mobile Refresh]]).
 - `test-fixtures/stdlib/UsesMobileResource.pudu`: asserted to answer `12`, the number of checks in the file ([[Uses Mobile Resource]]).
 - `test-fixtures/stdlib/UsesMobileMemo.pudu`: asserted to answer `5`, the number of checks in the file ([[Uses Mobile Memo]]).

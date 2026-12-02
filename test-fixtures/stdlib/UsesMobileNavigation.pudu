@@ -76,10 +76,15 @@ export fn main() -> Int {
   let (_, swapped) = Navigation.update(&pushed, &shown(home, [route(3u32, "B", "b")], None))
   if swapped.length() == 82 && wordsAt(&swapped.toArray(), 0, 7) == [11u32, 1u32, 1u32, 1u32, 1u32, 1u32, 1u32] && wordsAt(&swapped.toArray(), 65, 2) == [3u32, 1u32] { held = held + 1 }
 
-  // A sheet: its body built, then NAVIGATE ending in 1, its id and its body node.
-  let sheet = Some(Navigation.Sheet{id: 9u32, body: View.Label("s")})
+  // A sheet: its body built, then NAVIGATE ending in its style code 1, its id and its body node.
+  let sheet = Some(Navigation.Sheet{id: 9u32, body: View.Label("s"), style: Navigation.PageSheet})
   let (covered, presenting) = Navigation.update(&first, &shown(home, [], sheet))
   if presenting.length() == 61 && wordsAt(&presenting.toArray(), 49, 3) == [1u32, 9u32, 1u32] { held = held + 1 }
+
+  // Restyling the same sheet keeps its body and resends only NAVIGATE, now ending in 2.
+  let (_, restyled) = Navigation.update(&covered, &shown(home, [], Some(Navigation.Sheet{id: 9u32, body: View.Label("s"), style: Navigation.FullScreen})))
+  let resent = restyled.toArray()
+  if resent.length() > 12 && wordsAt(&resent, 0, 1) == [36u32] && wordsAt(&resent, resent.length() - 12, 3) == [2u32, 9u32, 1u32] && Navigation.presentingCode(Navigation.HalfSheet) == 4u32 { held = held + 1 }
 
   // A user dismissal the program applies removes the body without NAVIGATE; a stale one is ignored.
   let (_, closed) = Navigation.update(&Navigation.observe(covered, &View.Dismissed(9u32)), &shown(home, [], None))
