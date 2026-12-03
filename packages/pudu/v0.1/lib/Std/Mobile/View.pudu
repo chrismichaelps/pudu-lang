@@ -118,6 +118,11 @@ export type Event
   | SensorRead(UInt32, Int32, Int32, Int32)
   | Scanned(UInt32, Str)
   | PushToken(UInt32, Str)
+  | AppInfo(UInt32, Str)
+  | Screenshot
+  | CellularInfo(UInt32, UInt32, Str)
+  | AppleAuthed(UInt32, Bool, Str)
+  | SavedToLibrary(UInt32, Bool)
   | Stopped
 
 /// A node the platform shows: its id, the view it shows, and the nodes of

@@ -1,0 +1,51 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.AppleAuth
+
+import Std.Mobile.Stream as Stream
+
+/// Requested user profile scopes for Sign in with Apple.
+export type Scope = FullName | Email
+
+/// Decoded Sign in with Apple credential payload.
+export type Credential = {
+  userId: Str,
+  identityToken: Str,
+  authorizationCode: Str,
+  email: Str,
+  fullName: Str
+}
+
+const SCOPE_BIT: Map[Scope, UInt32] = mapOf([(FullName, 1u32), (Email, 2u32)])
+
+/// Combines `scopes` into the `APPLE_AUTH` bitmask.
+export fn scopesMask(scopes: &Array[Scope]) -> UInt32 {
+  var mask = 0u32
+  for item in *scopes {
+    match SCOPE_BIT.get(item) {
+      case Some(bit) => { mask = mask | bit }
+      case None => {}
+    }
+  }
+  mask
+}
+
+/// Launches native Sign in with Apple; delivers `View.AppleAuthed(reported, ok, payload)`.
+export fn signIn(reported: UInt32, scopes: &Array[Scope], nonce: Str) -> Bytes {
+  bytesOf(Stream.appleAuth([], reported, scopesMask(scopes), nonce))
+}
+
+/// Parses a successful `View.AppleAuthed` payload (`userId\tidentityToken\tauthCode\temail\tfullName`).
+export fn parse(ok: Bool, payload: Str) -> Option[Credential] {
+  if !ok { return None }
+  let parts = payload.split("\t")
+  if parts.length() < 5 { None } else {
+    Some(Credential {
+        userId: parts[0],
+        identityToken: parts[1],
+        authorizationCode: parts[2],
+        email: parts[3],
+        fullName: parts[4]
+      })
+  }
+}

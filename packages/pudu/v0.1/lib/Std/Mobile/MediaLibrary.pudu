@@ -1,0 +1,29 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.MediaLibrary
+
+import Std.Mobile.Stream as Stream
+
+/// Asset kind saved into the platform photo library.
+export type Kind = Image | Video
+
+const KIND_CODE: Map[Kind, UInt32] = mapOf([(Image, 1u32), (Video, 2u32)])
+
+/// Returns the wire code for `kind`.
+export fn kindCode(kind: Kind) -> UInt32 {
+  match KIND_CODE.get(kind) {
+    case Some(code) => code
+    case None => 1u32
+  }
+}
+
+/// Saves a local image or video file at `path` into the platform gallery (`View.SavedToLibrary`).
+export fn save(reported: UInt32, kind: Kind, path: Str) -> Bytes {
+  bytesOf(Stream.saveToLibrary([], reported, kindCode(kind), path))
+}
+
+/// Convenience helper to save a local image file to Photos / MediaStore.
+export fn saveImage(reported: UInt32, path: Str) -> Bytes { save(reported, Image, path) }
+
+/// Convenience helper to save a local video file to Photos / MediaStore.
+export fn saveVideo(reported: UInt32, path: Str) -> Bytes { save(reported, Video, path) }

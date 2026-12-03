@@ -30,7 +30,9 @@ static const uint64_t PUDU_UI_TAPPED = 1, PUDU_UI_STOPPED = 2, PUDU_UI_CHANGED =
                       PUDU_UI_BROWSED = 37, PUDU_UI_SPOKE = 38, PUDU_UI_POWERED = 39, PUDU_UI_SENSED = 40,
                       PUDU_UI_IMAGE_PICKED = 41, PUDU_UI_LOADED = 42, PUDU_UI_ENDED = 43, PUDU_UI_BACKED = 44,
                       PUDU_UI_CONTACT_PICKED = 45, PUDU_UI_FILED = 46, PUDU_UI_COMPLETED = 47,
-                      PUDU_UI_SENSOR_DATA = 78, PUDU_UI_SCANNED = 79, PUDU_UI_PUSH_TOKEN = 80;
+                      PUDU_UI_SENSOR_DATA = 78, PUDU_UI_SCANNED = 79, PUDU_UI_PUSH_TOKEN = 80,
+                      PUDU_UI_APP_INFO_EVENT = 81, PUDU_UI_SCREENSHOT = 82, PUDU_UI_CELLULAR_EVENT = 83,
+                      PUDU_UI_APPLE_AUTH_EVENT = 84, PUDU_UI_SAVED_TO_LIBRARY = 85;
 
 /* Run at the start of each wait, once the program has handled the event it
    was last handed; NULL until a capability needs it. */

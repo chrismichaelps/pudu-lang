@@ -463,6 +463,40 @@ static void pudu_do_media_volume(JNIEnv *env, pudu_reader *reader) {
   pudu_bridge(env, "mediaVolume", "(Landroid/view/View;I)V", pudu_nodes[node], (jint)permille);
 }
 
+static void pudu_do_app_info(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "appInfo", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_screen_capture(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "screenCapture", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_cellular(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "cellular", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_system_ui(JNIEnv *env, pudu_reader *reader) {
+  uint32_t rootBg = pudu_word(reader), navBar = pudu_word(reader), style = pudu_word(reader);
+  pudu_bridge(env, "systemUi", "(III)V", (jint)rootBg, (jint)navBar, (jint)style);
+}
+
+static void pudu_do_splash_hide(JNIEnv *env, pudu_reader *reader) {
+  uint32_t hide = pudu_word(reader), fadeMs = pudu_word(reader);
+  pudu_bridge(env, "splashHide", "(ZI)V", (jboolean)(hide != 0), (jint)fadeMs);
+}
+
+static void pudu_do_apple_auth(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), scopes = pudu_word(reader);
+  jstring nonce = pudu_text(env, reader);
+  pudu_bridge(env, "appleAuth", "(IILjava/lang/String;)V", (jint)tag, (jint)scopes, nonce);
+}
+
+static void pudu_do_save_to_library(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), kind = pudu_word(reader);
+  jstring path = pudu_text(env, reader);
+  pudu_bridge(env, "saveToLibrary", "(IILjava/lang/String;)V", (jint)tag, (jint)kind, path);
+}
+
 static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu_reader *) = {
   [PUDU_UI_CREATE] = pudu_do_create, [PUDU_UI_TEXT] = pudu_do_text, [PUDU_UI_APPEND] = pudu_do_append,
   [PUDU_UI_ROOT] = pudu_do_root, [PUDU_UI_TAG] = pudu_do_tag, [PUDU_UI_RESET] = pudu_do_reset,
@@ -497,6 +531,13 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_MAP_REGION] = pudu_do_map_region,
   [PUDU_UI_MEDIA_SEEK] = pudu_do_media_seek,
   [PUDU_UI_MEDIA_VOLUME] = pudu_do_media_volume,
+  [PUDU_UI_APP_INFO] = pudu_do_app_info,
+  [PUDU_UI_SCREEN_CAPTURE] = pudu_do_screen_capture,
+  [PUDU_UI_CELLULAR] = pudu_do_cellular,
+  [PUDU_UI_SYSTEM_UI] = pudu_do_system_ui,
+  [PUDU_UI_SPLASH_HIDE] = pudu_do_splash_hide,
+  [PUDU_UI_APPLE_AUTH] = pudu_do_apple_auth,
+  [PUDU_UI_SAVE_TO_LIBRARY] = pudu_do_save_to_library,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,

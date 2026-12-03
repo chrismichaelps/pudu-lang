@@ -140,6 +140,13 @@ const SCROLL_CONFIG: UInt32 = 161u32
 const MAP_REGION: UInt32 = 162u32
 const MEDIA_SEEK: UInt32 = 163u32
 const MEDIA_VOLUME: UInt32 = 164u32
+const APP_INFO: UInt32 = 165u32
+const SCREEN_CAPTURE: UInt32 = 166u32
+const CELLULAR: UInt32 = 167u32
+const SYSTEM_UI: UInt32 = 168u32
+const SPLASH_HIDE: UInt32 = 169u32
+const APPLE_AUTH: UInt32 = 170u32
+const SAVE_TO_LIBRARY: UInt32 = 171u32
 const FRAME: UInt32 = 120u32
 const TRANSFORM: UInt32 = 121u32
 const OPACITY: UInt32 = 122u32
@@ -402,6 +409,41 @@ export fn mediaSeek(out: Array[UInt8], node: UInt32, millis: UInt32) -> Array[UI
 /// Sets a media/video node's volume in permille (`0u32` muted .. `1000u32` full).
 export fn mediaVolume(out: Array[UInt8], node: UInt32, permille: UInt32) -> Array[UInt8] {
   words(out, [MEDIA_VOLUME, node, permille])
+}
+
+/// Queries native application metadata (`AppInfo(reported, bundleId\tversion\tbuild\tname)`).
+export fn appInfo(out: Array[UInt8], reported: UInt32) -> Array[UInt8] {
+  words(out, [APP_INFO, reported])
+}
+
+/// Configures screen-capture protection (`flags`: bit 0 preventCapture, bit 1 observeScreenshots).
+export fn screenCapture(out: Array[UInt8], flags: UInt32) -> Array[UInt8] {
+  words(out, [SCREEN_CAPTURE, flags])
+}
+
+/// Queries cellular radio generation and carrier metadata (`CellularInfo(reported, gen, carrier\tiso)`).
+export fn cellular(out: Array[UInt8], reported: UInt32) -> Array[UInt8] {
+  words(out, [CELLULAR, reported])
+}
+
+/// Configures root window background and system navigation bar color (`0xRRGGBBAA`, `barStyle`: 0 auto, 1 light, 2 dark).
+export fn systemUi(out: Array[UInt8], rootBgRgba: UInt32, navBarRgba: UInt32, barStyle: UInt32) -> Array[UInt8] {
+  words(out, [SYSTEM_UI, rootBgRgba, navBarRgba, barStyle])
+}
+
+/// Holds (`0u32`) or dismisses (`1u32`) the native launch splash overlay with optional fade duration in ms.
+export fn splashHide(out: Array[UInt8], hide: Bool, fadeMs: UInt32) -> Array[UInt8] {
+  words(out, [SPLASH_HIDE, if hide { 1u32 } else { 0u32 }, fadeMs])
+}
+
+/// Launches native Sign in with Apple (`scopesMask`: bit 0 fullName, bit 1 email); delivers `AppleAuthed`.
+export fn appleAuth(out: Array[UInt8], reported: UInt32, scopesMask: UInt32, nonce: Str) -> Array[UInt8] {
+  field(words(out, [APPLE_AUTH, reported, scopesMask]), nonce)
+}
+
+/// Saves a local image/video file at `path` into the platform Photos / MediaStore gallery (`SavedToLibrary`).
+export fn saveToLibrary(out: Array[UInt8], reported: UInt32, kind: UInt32, path: Str) -> Array[UInt8] {
+  field(words(out, [SAVE_TO_LIBRARY, reported, kind]), path)
 }
 
 /// Shows the share sheet for `message`; SHARED with `reported` answers when it closes.

@@ -627,6 +627,13 @@ public final class PuduBridge {
   }
   static void mediaSeek(View view, int millis) { PuduWeb.mediaSeek(view, millis); }
   static void mediaVolume(View view, int permille) { PuduWeb.mediaVolume(view, permille); }
+  static void appInfo(int tag) { PuduExtended.appInfo(tag); }
+  static void screenCapture(int flags) { PuduExtended.screenCapture(flags); }
+  static void cellular(int tag) { PuduExtended.cellular(tag); }
+  static void systemUi(int rootBgRgba, int navBarRgba, int barStyle) { PuduExtended.systemUi(rootBgRgba, navBarRgba, barStyle); }
+  static void splashHide(boolean hide, int fadeMs) { PuduExtended.splashHide(hide, fadeMs); }
+  static void appleAuth(int tag, int scopesMask, String nonce) { PuduExtended.appleAuth(tag, scopesMask, nonce); }
+  static void saveToLibrary(int tag, int kind, String path) { PuduExtended.saveToLibrary(tag, kind, path); }
 
   static void traits(View view, int mask) { PuduAccess.of(view).traits(mask); }
   static void accessHint(View view, String hint) { PuduAccess.of(view).hint(hint); }

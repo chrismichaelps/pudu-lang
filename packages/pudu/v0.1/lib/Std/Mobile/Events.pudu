@@ -74,6 +74,11 @@ const COMPLETED: UInt64 = 47u64
 const SENSOR_DATA: UInt64 = 78u64
 const SCANNED: UInt64 = 79u64
 const PUSH_TOKEN: UInt64 = 80u64
+const APP_INFO_EVENT: UInt64 = 81u64
+const SCREENSHOT_EVENT: UInt64 = 82u64
+const CELLULAR_EVENT: UInt64 = 83u64
+const APPLE_AUTH_EVENT: UInt64 = 84u64
+const SAVED_TO_LIBRARY: UInt64 = 85u64
 
 /// Each event kind's constructor, given the tag and the text the host holds.
 const EVENTS: Map[UInt64, fn(UInt32, Str) -> View.Event] = mapOf([
@@ -97,7 +102,9 @@ const EVENTS: Map[UInt64, fn(UInt32, Str) -> View.Event] = mapOf([
     (ENDED, |tag: UInt32, _text: Str| View.Ended(tag)),
     (BACKED, |_tag: UInt32, _text: Str| View.Backed),
     (SCANNED, |tag: UInt32, code: Str| View.Scanned(tag, code)),
-    (PUSH_TOKEN, |tag: UInt32, token: Str| View.PushToken(tag, token))
+    (PUSH_TOKEN, |tag: UInt32, token: Str| View.PushToken(tag, token)),
+    (APP_INFO_EVENT, |tag: UInt32, payload: Str| View.AppInfo(tag, payload)),
+    (SCREENSHOT_EVENT, |_tag: UInt32, _text: Str| View.Screenshot)
   ])
 
 /// Each detailed event kind's constructor, given the tag and the detail word.
@@ -121,7 +128,8 @@ const DETAILED: Map[UInt64, fn(UInt32, UInt32) -> Option[View.Event]] = mapOf([
     (AUTHENTICATED, |reported: UInt32, confirmed: UInt32| flagged(confirmed, |done: Bool| View.Authenticated(reported, done))),
     (SPOKE, |reported: UInt32, finished: UInt32| flagged(finished, |done: Bool| View.Spoke(reported, done))),
     (LOADED, |reported: UInt32, loaded: UInt32| flagged(loaded, |done: Bool| View.Loaded(reported, done))),
-    (COMPLETED, |reported: UInt32, finished: UInt32| flagged(finished, |done: Bool| View.Completed(reported, done)))
+    (COMPLETED, |reported: UInt32, finished: UInt32| flagged(finished, |done: Bool| View.Completed(reported, done))),
+    (SAVED_TO_LIBRARY, |reported: UInt32, ok: UInt32| flagged(ok, |done: Bool| View.SavedToLibrary(reported, done)))
   ])
 
 /// Each measured event kind's constructor, given the tag, the detail word and
@@ -147,7 +155,7 @@ export fn carriesText(raw: UInt64) -> Bool {
   k == CHANGED || k == FETCHED || k == PASTED || k == KEYCHAIN_VALUE || k == MEDIA_PICKED || k == DIRS_EVENT
     || k == LOCALIZED || k == PREF_VALUE || k == WS_EVENT || k == BIOMETRIC_RESULT || k == NOTIFY_RESULT
     || k == LINKED || k == RESTORED || k == STORED || k == DESCRIBED || k == IMAGE_PICKED || k == CONTACT_PICKED || k == FILED
-    || k == SCANNED || k == PUSH_TOKEN
+    || k == SCANNED || k == PUSH_TOKEN || k == APP_INFO_EVENT || k == CELLULAR_EVENT || k == APPLE_AUTH_EVENT
 }
 
 /// Whether a host event's kind carries a detail word the host holds for it.
@@ -155,7 +163,7 @@ export fn carriesDetail(raw: UInt64) -> Bool {
   let k = raw >> 32
   DETAILED.containsKey(k) || MEASURED.containsKey(k) || k == FETCHED || k == KEYCHAIN_VALUE || k == MEDIA_PICKED
     || k == WS_EVENT || k == BIOMETRIC_RESULT || k == NOTIFY_RESULT || k == STORED || k == DESCRIBED
-    || k == IMAGE_PICKED || k == CONTACT_PICKED || k == FILED
+    || k == IMAGE_PICKED || k == CONTACT_PICKED || k == FILED || k == CELLULAR_EVENT || k == APPLE_AUTH_EVENT
 }
 
 /// Whether a host event's kind carries signed words the host holds for it.
@@ -184,6 +192,8 @@ export fn eventWithWords(raw: UInt64, text: Str, detail: UInt32, values: Array[I
     case Some(reported) if k == WS_EVENT => View.WsEvent(reported, detail, text)
     case Some(reported) if k == BIOMETRIC_RESULT => View.BiometricResult(reported, detail == 1u32, text)
     case Some(reported) if k == NOTIFY_RESULT => View.NotifyResult(reported, detail == 1u32, text)
+    case Some(reported) if k == CELLULAR_EVENT => View.CellularInfo(reported, detail, text)
+    case Some(reported) if k == APPLE_AUTH_EVENT => View.AppleAuthed(reported, detail == 1u32, text)
     case Some(reported) if raw >> 32 == KEYCHAIN_VALUE => orStopped(flagged(detail, |ok: Bool| View.KeychainValue(reported, text, ok)))
     case Some(reported) if raw >> 32 == MEDIA_PICKED => orStopped(flagged(detail, |ok: Bool| View.MediaPicked(reported, text, ok)))
     case Some(reported) if raw >> 32 == STORED => stored(reported, detail, text)

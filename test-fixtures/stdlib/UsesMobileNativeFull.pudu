@@ -3,17 +3,25 @@
 module UsesMobileNativeFull
 
 import Std.Fs as Fs
+import Std.Mobile.AppleAuth as AppleAuth
+import Std.Mobile.Application as Application
 import Std.Mobile.AuthSession as AuthSession
+import Std.Mobile.Cellular as Cellular
+import Std.Mobile.Database as Database
 import Std.Mobile.Events as Events
 import Std.Mobile.FileSystem as FileSystem
 import Std.Mobile.Gradient as Gradient
 import Std.Mobile.Map as Map
 import Std.Mobile.Media as Media
+import Std.Mobile.MediaLibrary as MediaLibrary
 import Std.Mobile.Push as Push
 import Std.Mobile.Scan as Scan
+import Std.Mobile.ScreenCapture as ScreenCapture
 import Std.Mobile.Scroll as Scroll
 import Std.Mobile.Sensors as Sensors
+import Std.Mobile.Splash as Splash
 import Std.Mobile.Stream as Stream
+import Std.Mobile.SystemUi as SystemUi
 import Std.Mobile.View as View
 
 fn wordAt(bytes: &Array[UInt8], offset: Int) -> UInt32 {
@@ -159,6 +167,80 @@ export fn main() -> Int {
     case _ => {}
   }
 
-  // Expected: 20 checks
+  // 11. Application metadata (165 / 81)
+  let ai = Application.query(5u32).toArray()
+  if wordAt(&ai, 0) == 165u32 && wordAt(&ai, 4) == 5u32 { passed = passed + 1 }
+  match Events.eventWithWords((81u64 << 32) | 5u64, "com.pudu.app\t1.2.3\t42\tPudu", 0u32, []) {
+    case View.AppInfo(t, payload) => {
+      match Application.parse(payload) {
+        case Some(info) => if t == 5u32 && info.bundleId == "com.pudu.app" && Application.displayVersion(&info) == "1.2.3 (42)" { passed = passed + 1 }
+        case None => {}
+      }
+    }
+    case _ => {}
+  }
+
+  // 12. ScreenCapture policy (166 / 82)
+  let scp = ScreenCapture.prevent().toArray()
+  if wordAt(&scp, 0) == 166u32 && wordAt(&scp, 4) == 1u32 { passed = passed + 1 }
+  match Events.eventWithWords((82u64 << 32), "", 0u32, []) {
+    case View.Screenshot => { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 13. Cellular generation (167 / 83)
+  let cel = Cellular.query(6u32).toArray()
+  if wordAt(&cel, 0) == 167u32 && wordAt(&cel, 4) == 6u32 { passed = passed + 1 }
+  match Events.eventWithWords((83u64 << 32) | 6u64, "PuduTel\tus", 5u32, []) {
+    case View.CellularInfo(t, gen, payload) => {
+      let info = Cellular.parse(gen, payload)
+      match info.generation {
+        case Cellular.Gen5 => if t == 6u32 && info.carrier == "PuduTel" && info.isoCountry == "us" { passed = passed + 1 }
+        case _ => {}
+      }
+    }
+    case _ => {}
+  }
+
+  // 14. SystemUi (168) + Splash (169)
+  let sui = SystemUi.configure(4278190335u32, 255u32, SystemUi.Dark).toArray()
+  if wordAt(&sui, 0) == 168u32 && wordAt(&sui, 4) == 4278190335u32 && wordAt(&sui, 12) == 2u32 { passed = passed + 1 }
+  let sph = Splash.fadeOut(300u32).toArray()
+  if wordAt(&sph, 0) == 169u32 && wordAt(&sph, 4) == 1u32 && wordAt(&sph, 8) == 300u32 { passed = passed + 1 }
+
+  // 15. AppleAuth (170 / 84)
+  let aScopes: Array[AppleAuth.Scope] = [AppleAuth.FullName, AppleAuth.Email]
+  let aa = AppleAuth.signIn(7u32, &aScopes, "nonce-1").toArray()
+  if wordAt(&aa, 0) == 170u32 && wordAt(&aa, 4) == 7u32 && wordAt(&aa, 8) == 3u32 { passed = passed + 1 }
+  match Events.eventWithWords((84u64 << 32) | 7u64, "uid-1\tjwt-2\tcode-3\ta@b.c\tAda", 1u32, []) {
+    case View.AppleAuthed(t, ok, payload) => {
+      match AppleAuth.parse(ok, payload) {
+        case Some(cred) => if t == 7u32 && cred.userId == "uid-1" && cred.email == "a@b.c" { passed = passed + 1 }
+        case None => {}
+      }
+    }
+    case _ => {}
+  }
+
+  // 16. MediaLibrary save (171 / 85)
+  let ml = MediaLibrary.saveVideo(8u32, "/tmp/clip.mp4").toArray()
+  if wordAt(&ml, 0) == 171u32 && wordAt(&ml, 4) == 8u32 && wordAt(&ml, 8) == 2u32 { passed = passed + 1 }
+  match Events.eventWithWords((85u64 << 32) | 8u64, "", 1u32, []) {
+    case View.SavedToLibrary(t, ok) => if t == 8u32 && ok { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 17. Mobile Database sandboxed URI & WAL options
+  let dbDirs = FileSystem.Directories{documents: "/sandbox/docs", cache: "/sandbox/cache", temp: "/sandbox/tmp"}
+  match Database.uriIn(&dbDirs, FileSystem.Documents, "app.db") {
+    case Ok(uri) => if uri == "sqlite:/sandbox/docs/app.db" { passed = passed + 1 }
+    case Err(_) => {}
+  }
+  match Database.uriIn(&dbDirs, FileSystem.Documents, "../escape.db") {
+    case Err(Fs.OutsideBase(_)) => { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // Expected: 34 checks
   passed
 }
