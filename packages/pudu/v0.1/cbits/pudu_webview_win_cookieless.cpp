@@ -20,6 +20,12 @@ constexpr bool PUDU_DECOMPRESSES = true;
 constexpr bool PUDU_DECOMPRESSES = false;
 #endif
 
+/* The largest answer kept in memory; a longer one fails the exchange with 502. */
+constexpr size_t PUDU_COOKIELESS_BODY_LIMIT = 32u * 1024u * 1024u;
+/* Resolve, connect, send and receive limits for one exchange, in milliseconds. */
+constexpr int PUDU_COOKIELESS_RESOLVE_MS = 10000, PUDU_COOKIELESS_CONNECT_MS = 15000, PUDU_COOKIELESS_SEND_MS = 30000,
+              PUDU_COOKIELESS_RECEIVE_MS = 30000;
+
 struct PuduFetched {
   int64_t id = 0;
   bool ok = false;
@@ -42,7 +48,28 @@ bool pudu_dropped_header(const std::wstring &name) {
   return false;
 }
 
-/* The raw response headers without the status line and the dropped headers. */
+/* An HTTP header name: one or more token characters and nothing else, so no
+   padded or folded spelling can carry a dropped header past the comparison. */
+bool pudu_header_token(const std::wstring &name) {
+  if (name.empty()) return false;
+  for (wchar_t c : name) {
+    bool alnum = (c >= L'0' && c <= L'9') || (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z');
+    if (!alnum && wcschr(L"!#$%&'*+-.^_`|~", c) == nullptr) return false;
+  }
+  return true;
+}
+
+/* A header value with surrounding blanks removed; false when it holds a line break or NUL. */
+bool pudu_header_value(const std::wstring &raw, std::wstring &value) {
+  if (raw.find_first_of(L"\r\n", 0) != std::wstring::npos || raw.find(L'\0') != std::wstring::npos) return false;
+  size_t first = raw.find_first_not_of(L" \t");
+  size_t last = raw.find_last_not_of(L" \t");
+  value = first == std::wstring::npos ? std::wstring() : raw.substr(first, last - first + 1);
+  return true;
+}
+
+/* A header block rebuilt from validated name/value pairs: lines that fold onto
+   the previous one, malformed names and dropped headers never pass. */
 std::wstring pudu_kept_headers(const std::wstring &raw) {
   std::wstring kept;
   size_t start = raw.find(L"\r\n");
@@ -50,11 +77,14 @@ std::wstring pudu_kept_headers(const std::wstring &raw) {
     size_t from = start + 2;
     size_t end = raw.find(L"\r\n", from);
     std::wstring line = raw.substr(from, end == std::wstring::npos ? std::wstring::npos : end - from);
-    size_t colon = line.find(L':');
-    std::wstring name = colon == std::wstring::npos ? std::wstring() : line.substr(0, colon);
-    if (!name.empty() && !pudu_dropped_header(name) && !(PUDU_DECOMPRESSES && _wcsicmp(name.c_str(), L"content-encoding") == 0))
-      kept += line + L"\r\n";
     start = end;
+    if (line.empty() || line[0] == L' ' || line[0] == L'\t') continue;
+    size_t colon = line.find(L':');
+    if (colon == std::wstring::npos) continue;
+    std::wstring name = line.substr(0, colon), value;
+    if (!pudu_header_token(name) || !pudu_header_value(line.substr(colon + 1), value) || pudu_dropped_header(name)) continue;
+    if (PUDU_DECOMPRESSES && _wcsicmp(name.c_str(), L"content-encoding") == 0) continue;
+    kept += name + L": " + value + L"\r\n";
   }
   return kept;
 }
@@ -92,6 +122,8 @@ void pudu_send_cookieless(PuduFetched &fetched, const std::wstring &uri, const s
   if (request != nullptr) {
     DWORD disabled = WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_REDIRECTS;
     WinHttpSetOption(request, WINHTTP_OPTION_DISABLE_FEATURE, &disabled, sizeof disabled);
+    WinHttpSetTimeouts(request, PUDU_COOKIELESS_RESOLVE_MS, PUDU_COOKIELESS_CONNECT_MS, PUDU_COOKIELESS_SEND_MS,
+                       PUDU_COOKIELESS_RECEIVE_MS);
 #ifdef WINHTTP_OPTION_DECOMPRESSION
     DWORD decompression = WINHTTP_DECOMPRESSION_FLAG_ALL;
     WinHttpSetOption(request, WINHTTP_OPTION_DECOMPRESSION, &decompression, sizeof decompression);
@@ -112,6 +144,7 @@ void pudu_send_cookieless(PuduFetched &fetched, const std::wstring &uri, const s
       for (;;) {
         if (!WinHttpReadData(request, chunk, sizeof chunk, &read)) { complete = false; break; }
         if (read == 0) break;
+        if (fetched.body.size() + read > PUDU_COOKIELESS_BODY_LIMIT) { complete = false; break; }
         fetched.body.append(chunk, read);
       }
       fetched.ok = complete && status >= 100 && status <= 999;
@@ -173,8 +206,10 @@ bool pudu_fetch_cookieless(PuduView *view, ICoreWebView2WebResourceRequest *requ
     BOOL present = FALSE;
     while (SUCCEEDED(iterator->get_HasCurrentHeader(&present)) && present) {
       LPWSTR name = nullptr, value = nullptr;
-      if (SUCCEEDED(iterator->GetCurrentHeader(&name, &value)) && name != nullptr && !pudu_dropped_header(name))
-        headers += std::wstring(name) + L": " + (value == nullptr ? L"" : value) + L"\r\n";
+      std::wstring checked;
+      if (SUCCEEDED(iterator->GetCurrentHeader(&name, &value)) && name != nullptr && pudu_header_token(name) &&
+          !pudu_dropped_header(name) && pudu_header_value(value == nullptr ? L"" : value, checked))
+        headers += std::wstring(name) + L": " + checked + L"\r\n";
       CoTaskMemFree(name);
       CoTaskMemFree(value);
       BOOL more = FALSE;
