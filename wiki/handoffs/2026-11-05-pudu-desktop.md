@@ -489,4 +489,10 @@ Parity slices, in order:
 7. Device facts: locale, accessibility, directories.
 8. Share, location, media capture.
 
+Windows parity:
+
+- Done: Hello on every toolchain, URL opener, instance lock.
+- Next: WM_HOTKEY delivery for global shortcuts, deep-link delivery to a running instance, notifications, power events, HTML clipboard, tray, print/clear-data/drag, update swap of a running executable, a Windows release job.
+- Linux global shortcuts through the desktop portal (the GTK adapter refuses them today)
+
 Exact next action: replace the command-line credential store backends in Std.Desktop.Vault with native ones (Keychain services, libsecret, Windows Credential Manager).

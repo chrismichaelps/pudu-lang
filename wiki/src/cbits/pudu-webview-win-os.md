@@ -27,7 +27,26 @@ Exports (declared in `pudu_webview_win.h`):
 
 ## OS user verification (#833)
 
-When the Windows SDK user-consent verifier headers are present (`PUDU_WIN_HELLO`), `system verify <ticket> <reason>` calls the verifier's window interop (`RequestVerificationForWindowAsync`) for Windows Hello. The owner window is the application's first window, or the foreground window before one exists. A toolchain without those headers answers every verification `unavailable`. The completion handler runs on a thread-pool thread, so it does not record the event: it queues the ticket and outcome and posts a thread message to the host thread, and `pudu_settle_verified` records them there, since only that thread owns events. Results map through `PUDU_HELLO_OUTCOMES`: verified is `verified`; canceled and an async cancellation are `cancelled`; device not present, not configured for the user and disabled by policy are `unavailable`; any other result, a failed status, or a failed call is `failed`. Failure to obtain the verifier's activation factory is `unavailable`.
+`system verify <ticket> <reason>` runs Windows Hello through the user-consent verifier's window interop (`RequestVerificationForWindowAsync`). The interfaces are declared in this file, so no SDK WinRT headers are needed and the GHC/MinGW build has the same behaviour as any other toolchain. The interop needs Windows 11 (build 22000); on Windows 10 the activation fails and the answer is `unavailable`.
+
+The file loads `WindowsCreateString`, `WindowsDeleteString` and `RoGetActivationFactory` from `combase.dll` at run time, so the binary has no link dependency on WinRT. Interface ids: the interop's id comes from the Win32 metadata; the `IAsyncOperation` and completed-handler ids are derived from their WinRT parameterized signatures, and both match the published header. The owner window is the application's first window, or the foreground window before one exists.
+
+The completion handler is agile (`IAgileObject`), so the verifier may call it on a thread-pool thread. It does not record the event there: it queues the ticket and outcome and posts a thread message to the host thread, and `pudu_settle_verified` records them, since only that thread owns events.
+
+Results map through `PUDU_HELLO_OUTCOMES`:
+
+| Source | Outcome |
+| --- | --- |
+| Verifier result 0 (Verified) | `verified` |
+| Verifier result 6 (Canceled) and an async cancellation | `cancelled` |
+| Verifier results 1 (DeviceNotPresent), 2 (NotConfiguredForUser) and 3 (DisabledByPolicy) | `unavailable` |
+| Any other verifier result, a failed completion status, or a failed `GetResults` | `failed` |
+| A failed `put_Completed` after the request was accepted | `failed` |
+| No `combase` entry point, a failed string or activation step (including Windows 10), or a refused request | `unavailable` |
+
+Grill Log:
+
+- **Q:** Depend on the SDK's interop and WRL headers? **A:** No: the shipped compiler is built with a toolchain that lacks them, which would make every Windows verification unavailable. _Rejected:_ header-guarded code.
 
 ## Dependencies and consumers
 

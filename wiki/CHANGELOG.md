@@ -29,6 +29,9 @@ tags: [changelog]
 - [[Desktop Modules Fixture]] passes 140/140 assertions, `bridge.test.mjs` passes 19/19 tests, `desktop-webview.mjs` passes 9/9 gates with `PUDU_DESKTOP_DRIVE=1`, and `pudu desktop bundle` produces verified installable `Notes.app` (9/9 standalone self-test from `/`), `Notes-1.0.0.dmg`, `.deb`, `.rpm`, and Windows NSIS `Notes-1.0.0-setup.exe`.
 - Desktop modules, the bridge, the Windows bundle and the desktop fixture are formatted.
 - Linux verification checks a per-application polkit action packaged with `auth_self` defaults, so a cached or root authorization can no longer stand in for the person.
+- Windows opens external URLs through the URL protocol handler instead of a command shell, and every platform refuses URLs with characters outside RFC 3986.
+- Windows Hello verification no longer depends on SDK-only headers, so every Windows build can verify the person on Windows 11.
+- The single-instance lock is created atomically without a helper program, so it works on Windows.
 
 ## 2026-11-11 — Desktop build and storage verification (#833)
 

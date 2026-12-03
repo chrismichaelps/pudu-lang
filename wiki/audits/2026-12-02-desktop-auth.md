@@ -72,3 +72,13 @@ Source-first review against the OAuth 2.0 and OpenID Connect checklists, the loo
 | ID | Note | Principal |
 | --- | --- | --- |
 | H1 | Outcomes are broadcast to every view as `pudu:verified`, so a backend must gate secrets on its own ticket, not on the page's event | page code and every view that receives the broadcast |
+
+## Windows review
+
+Scope: the Windows OS unit [[Pudu Webview Windows OS]] (`packages/pudu/v0.1/cbits/pudu_webview_win_os.cpp`), [[Std Desktop System]] (`openExternal`), and [[Std Desktop Instance]] (`acquire`).
+
+| ID | Finding | Principal | Verdict | Severity | Fix | Evidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| W3 | openExternal on Windows ran `cmd /c start "" <url>`, so `&` in a URL ran a command | page with the os:open-external grant, or any caller passing a crafted URL | confirmed (code path) | high | URL protocol handler with no shell; URI-character allow-list on every platform | Modules fixture openable-url checks |
+| W4 | Windows Hello compiled only with SDK headers, so the shipped compiler always answered unavailable | — (availability) | confirmed (code path) | medium | self-declared interfaces with ids cross-checked against the metadata and derived signatures | win_os.cpp |
+| W5 | single-instance lock shelled out to mkdir, a shell builtin on Windows, so a desktop app could not start | — (availability) | confirmed (code path) | medium | createDirectoryExclusive | Modules fixture instance checks |

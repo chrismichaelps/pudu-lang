@@ -13,8 +13,10 @@ aliases: [Std Desktop Instance]
 ## Purpose and interface
 
 Single-instance application lock preventing duplicate launches of a desktop application. Uses an
-atomic directory lock (`mkdir`) under the user temporary directory keyed by the SHA-256 digest of
-the application name so arbitrary names map to safe, collision-free lock paths.
+atomic directory lock created by `createDirectoryExclusive` under the user temporary directory,
+keyed by the SHA-256 digest of the application name so arbitrary names map to safe, collision-free
+lock paths. The lock needs no helper program: creating the directory exclusively succeeds for one
+process on every platform.
 
 Exports:
 - `type InstanceLock = { path: Str, name: Str }`
@@ -24,13 +26,15 @@ Exports:
 
 ## Invariants and negative logic
 
-- `acquire` succeeds only when the atomic `mkdir` creates the lock directory; if another instance already holds it, `acquire` fails immediately without clobbering the existing lock.
+- `acquire` succeeds only when `createDirectoryExclusive` creates the lock directory; an existing directory means another instance holds the lock, and `acquire` fails with "already running" without clobbering it.
+- Any other creation failure is reported as a lock failure, not as a second instance.
 - `release` removes only the owned lock directory and is idempotent.
 
 ## Resolved Grill Log
 
 - **Q:** Why hash `appName` with SHA-256 for the lock path? **A:** Application names may contain spaces, punctuation, or slashes; hashing guarantees a deterministic, path-safe lock directory name on macOS, Linux, and Windows.
+- **Q:** Shell out to `mkdir`? **A:** No: on Windows `mkdir` is a shell builtin, so the lock always failed. _Rejected:_ mkdir process.
 
 ## Dependencies and consumers
 
-Uses [[Std Env]], [[Std Fs]], [[Std Hex]], [[Std Path]], and [[Std Process]]. Consumed by [[Std Desktop App]].
+Uses [[Std Env]], [[Std Fs]], [[Std Hex]], [[Std Io]], and [[Std Path]]. Consumed by [[Std Desktop App]].
