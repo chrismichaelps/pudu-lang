@@ -30,6 +30,13 @@ including the COM handler template, from [[Pudu Webview Windows Host]].
   global-memory stream: a deferred response is read after the handler returned, possibly from
   another thread, which a plain memory stream does not support.
 
+## OS user verification (#833)
+
+Each pass of the message pump drains cookieless requests and then `pudu_settle_verified`, which records
+the verifications that thread-pool completions queued, so a verification is recorded on the host thread
+before the pump returns events. A completion posts a thread message that ends the pump's wait, so a
+verification that finishes while the pump is idle is not delayed to the next pass.
+
 ## Grill Log
 
 - **Q:** Where do view lookup and released COM strings live after extraction? **A:** Shared private

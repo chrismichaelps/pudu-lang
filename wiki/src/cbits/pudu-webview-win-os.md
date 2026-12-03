@@ -25,6 +25,10 @@ Exports (declared in `pudu_webview_win.h`):
 
 - **Q:** Why dynamically load `DwmSetWindowAttribute` from `dwmapi.dll`? **A:** Avoids adding a mandatory `dwmapi` link dependency across MinGW/Wine toolchains and degrades cleanly to `PUDU_WEBVIEW_UNSUPPORTED` on pre-Windows-11 hosts.
 
+## OS user verification (#833)
+
+When the Windows SDK user-consent verifier headers are present (`PUDU_WIN_HELLO`), `system verify <ticket> <reason>` calls the verifier's window interop (`RequestVerificationForWindowAsync`) for Windows Hello. The owner window is the application's first window, or the foreground window before one exists. A toolchain without those headers answers every verification `unavailable`. The completion handler runs on a thread-pool thread, so it does not record the event: it queues the ticket and outcome and posts a thread message to the host thread, and `pudu_settle_verified` records them there, since only that thread owns events. Results map through `PUDU_HELLO_OUTCOMES`: verified is `verified`; canceled and an async cancellation are `cancelled`; device not present, not configured for the user and disabled by policy are `unavailable`; any other result, a failed status, or a failed call is `failed`. Failure to obtain the verifier's activation factory is `unavailable`.
+
 ## Dependencies and consumers
 
 [[Pudu Webview Windows Adapter]] · [[Pudu Webview Windows Control]] · [[Std Desktop Tray]] · [[Std Desktop Shortcut]] · [[Std Desktop System]] · [[Std Desktop Window]] · [[src/_MOC]]

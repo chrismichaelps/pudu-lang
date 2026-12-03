@@ -25,14 +25,18 @@ Exports:
 - `watchPower(enabled: Bool) -> Array[Str]`
 - `queryDisplays(ticket: Str) -> Array[Str]`
 - `parseDisplays(payload: Str) -> Array[Display]`
+- `verify(ticket: Str, reason: Str) -> Array[Str]` — asks the operating system to verify the person at the device (biometrics or the account password on macOS, Windows Hello on Windows, polkit on Linux), showing `reason`; answered by `Webview.Verified(ticket, outcome)`. Read with [[Std Desktop Auth]].
 - `openExternal(url: Str) -> Bool` — opens `http://` or `https://` URLs in the system default browser on macOS (`open`), Linux (`xdg-open`), and Windows (`cmd /c start`).
-- `requiredGrant(kind: Str) -> Option[Str]` — maps each frontend `pudu:os` action kind to its required capability grant (`os:notify`, `os:clipboard-read`, `os:clipboard-write`, `os:displays`, `os:power`, `os:open-external`) via a const map.
+- `requiredGrant(kind: Str) -> Option[Str]` — maps each frontend `pudu:os` action kind to its required capability grant (`os:notify`, `os:clipboard-read`, `os:clipboard-write`, `os:displays`, `os:power`, `os:open-external`, `os:verify`) via a const map.
+- `VERIFY_REASON_LIMIT: Int = 200` — the longest reason a verification may show.
+- `actionCommand` for `verify` refuses a missing, blank, or longer-than-200-character reason with `Err`; no native record is sent.
 - `actionCommand(kind: Str, args: &Json.Json) -> Result[Option[Array[Str]], Str]` — builds the native record (or executes `openExternal`) through a const `OS_ACTION_FACTORIES` table with zero string `if/else if` chains.
 
 ## Invariants and failures
 
 - Every asynchronous query carries a caller-chosen `ticket` string echoed back in `Webview.ClipboardRead(ticket, text)` or `Webview.DisplaysListed(ticket, payload)`.
 - `parseDisplays` decodes newline-separated, tab-delimited display rows (`id\tname\tx\ty\tw\th\twx\twy\tww\twh\tscaleMilli\trefreshHz\tprimary`) and skips malformed lines without panicking.
+- A verification's reason is non-blank and at most `VERIFY_REASON_LIMIT` characters; the verification itself is gated by the `os:verify` grant, which requires an Unrestricted decision.
 
 ## Negative Logic
 
@@ -44,4 +48,4 @@ Exports:
 
 ## Dependencies and consumers
 
-[[Std Desktop Webview]] · [[Pudu Webview macOS OS]] · [[src/_MOC]]
+[[Std Desktop Webview]] · [[Std Desktop Auth]] · [[Pudu Webview macOS OS]] · [[src/_MOC]]

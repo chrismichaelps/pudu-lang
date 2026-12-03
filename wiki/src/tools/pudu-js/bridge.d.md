@@ -17,6 +17,8 @@ its message type.
 
 [[Std Desktop Bridge]] · [[Std Desktop Ipc]]
 
+The `verify(id, reason)` declaration asks the operating system to verify the person; the answer arrives as a `pudu:verified` event `{ id, outcome }` where outcome is `verified`, `cancelled`, `unavailable` or `failed`. See [[Std Desktop Auth]].
+
 Resolved Grill Log: PuduWindow, PuduWindowState and PuduDrop describe the window controls and
 events, preserving the existing generic invoke/channel contract.
 

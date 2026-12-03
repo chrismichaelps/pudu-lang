@@ -42,3 +42,28 @@ Source-first review against the OAuth 2.0 and OpenID Connect checklists, the loo
 
 - F6 cross-user exposure needs a check on the target macOS version before the finding is closed for that case.
 - W1 and W2 are confirmed by code path; a live Windows run against a malicious response is still to be recorded.
+
+## OS user verification review
+
+### Scope
+
+- The `system verify` record and its page action in [[Std Desktop System]] (`packages/pudu/v0.1/lib/Std/Desktop/System.pudu`).
+- The native handlers: `pudu_sys_verify` in `pudu_webview_macos_os.m`, `pudu_gtk_verify` in `pudu_webview_gtk_os.c`, and `pudu_win_verify` with `pudu_settle_verified` in `pudu_webview_win_os.cpp`, pumped from `pudu_webview_win.cpp`.
+- The `Webview.Verified` decoding in [[Std Desktop Webview]] and the `pudu:verified` broadcast in [[Std Desktop App]].
+- The outcome decoding in [[Std Desktop Auth]].
+
+### Results
+
+| ID | Check | Verdict |
+| --- | --- | --- |
+| V1 | The action is gated by the `os:verify` capability, which requires an Unrestricted decision | no finding |
+| V2 | The reason is length-bounded (1 to 200 characters) and passed to the native prompt as a string; Linux passes only the process id to pkcheck, so the reason never reaches a shell or script | no finding |
+| V3 | Unknown outcome words decode to `Failed`, so an unrecognised host report never counts as a verification | no finding |
+| V4 | Completion on a thread-pool thread (Windows) and on the LocalAuthentication reply queue (macOS) is marshalled to the thread that owns the event buffer before it is recorded, on all three platforms | no finding |
+
+### Hardening notes
+
+| ID | Note | Principal |
+| --- | --- | --- |
+| H1 | Outcomes are broadcast to every view as `pudu:verified`, so a backend must gate secrets on its own ticket, not on the page's event | page code and every view that receives the broadcast |
+| H2 | polkit's exec action verifies an administrator, so on Linux a non-administrator cannot pass verification | Linux users without administrator rights |

@@ -73,5 +73,6 @@ Decodes the native OS integration events through the existing event factory tabl
 - `PowerChanged(Str)` (`power <state>`)
 - `DisplaysListed(Str, Str)` (`displays <ticket> <payload>`)
 - `DeepLinkOpened(Str)` (`deep-link <url>`)
+- `Verified(Str, Str)` (`verified <ticket> <outcome>`, three fields; the outcome word is read by [[Std Desktop Auth]])
 
 Resolved Grill Log: all OS integration events flow through the same six-entry `pudu_webview.h` record channel so both interpreter and C11 native binaries decode them identically without adding FFI entry points.

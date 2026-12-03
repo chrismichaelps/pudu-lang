@@ -480,7 +480,7 @@ Delivered in final enterprise polish (2026-12-02):
 
 Parity slices, in order:
 
-1. Authentication: OAuth and session done ([[Std Auth OAuth]], [[Std Desktop Session]]); OS user verification and native credential store next.
+1. Authentication: OAuth and session done ([[Std Auth OAuth]], [[Std Desktop Session]]); OS user verification done ([[Std Desktop Auth]]); native credential store next.
 2. Plain and secure preferences store.
 3. Network status, resource fetch layer, WebSocket.
 4. Scheduled notifications with cancel and actions.
@@ -489,4 +489,4 @@ Parity slices, in order:
 7. Device facts: locale, accessibility, directories.
 8. Share, location, media capture.
 
-Exact next action: implement OS user verification (Touch ID / account password on macOS, Windows Hello, polkit on Linux) behind Std.Desktop.Auth.
+Exact next action: replace the command-line credential store backends in Std.Desktop.Vault with native ones (Keychain services, libsecret, Windows Credential Manager).

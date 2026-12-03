@@ -25,6 +25,10 @@ Exports (declared in `pudu_webview_gtk.h`):
 
 - **Q:** Why keep GTK OS integrations in a separate C unit? **A:** Matches the macOS (`pudu_webview_macos_os.m`) and Windows (`pudu_webview_win_os.cpp`) decomposition and keeps every translation unit well under 500 lines.
 
+## OS user verification (#833)
+
+`system verify <ticket> <reason>` runs `pkcheck --action-id org.freedesktop.policykit.exec --process <pid> --allow-user-interaction` for this process, so the session's polkit authentication agent asks the person. The argument vector is fixed; the process id is the only variable value, so the reason never reaches a shell or a script. The agent shows the action's own message, so the reason is not displayed here. The child is spawned without blocking (`G_SPAWN_DO_NOT_REAP_CHILD`) and reaped by a child watch on the main loop, which owns the event buffer. Exit status 0 is `verified` and 3 is `cancelled`; any other status, or a process that did not exit normally, is `failed`. A spawn failure, such as no pkcheck on the path, records `unavailable`.
+
 ## Dependencies and consumers
 
 [[Pudu Webview GTK Adapter]] · [[Pudu Webview GTK Header]] · [[Std Desktop System]] · [[Std Desktop Window]] · [[src/_MOC]]

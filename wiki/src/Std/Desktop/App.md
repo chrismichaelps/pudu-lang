@@ -42,13 +42,15 @@ answers every request, and returns when the last window closes.
 - Lifecycle and OS events: `App.startup` commands are sent immediately after initial windows open;
   `App.onEvent` receives every platform event (including `TrayClicked`, `TrayMenuChosen`,
   `ShortcutPressed`, `NotificationClicked`, `ClipboardRead`, `PowerChanged`, `DisplaysListed`,
-  `DeepLinkOpened`, `MenuChosen`, `DialogAnswered`, `FileDropped`) and returns follow-up commands.
+  `DeepLinkOpened`, `Verified`, `MenuChosen`, `DialogAnswered`, `FileDropped`) and returns follow-up commands.
   Setting `quitOnLastWindowClosed: false` keeps tray/background apps running after all windows close
   until an `["app", "quit"]` command is returned. Setting `singleInstance: true` acquires an atomic
   [[Std Desktop Instance]] lock before opening windows (failing with `AlreadyRunning` if another
   instance is active) and releases it cleanly when `run` returns. `ClipboardRead`, `DisplaysListed`,
   `PowerChanged`, and `DeepLinkOpened` are also emitted to views as `pudu:clipboard`,
-  `pudu:displays`, `pudu:power`, and `pudu:deep-link` frontend events.
+  `pudu:displays`, `pudu:power`, and `pudu:deep-link` frontend events. A `Verified` event is
+  broadcast to every view as `pudu:verified` with `{id, outcome}`; the broadcast is informational, so
+  a backend gates secrets on the ticket it issued ([[Std Desktop Auth]]).
 - A request the page stopped waiting for is dropped silently; any other respond failure ends `run`.
 - A close request closes that window; `run` returns `Ok` when none remain. A crashed view is
   reloaded. A blocked navigation to `http` or `https` opens in the system browser when

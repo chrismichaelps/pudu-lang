@@ -254,6 +254,7 @@ tags: [moc, module, stdlib]
 - [[Std Desktop Protocol]] — the `pudu://app/` origin and asset archives.
 - [[Std Desktop Ipc]] · [[Std Desktop Shape]] · [[Std Desktop Bridge]] — typed commands, streams, events and generated TypeScript.
 - [[Std Desktop Session]] — system-browser sign-in on a loopback redirect, refresh tokens kept in the vault, renewal and revocation.
+- [[Std Desktop Auth]] — operating-system user verification (biometrics or account password, Windows Hello, polkit) answered as Verified, Cancelled, Unavailable or Failed.
 - [[Std Desktop Capability]] · [[Std Desktop Plugin]] — deny-by-default grants and permissioned plugins.
 - [[Std Desktop App]] — the run loop, development reload and reserved commands.
 - [[Std Desktop Native]] — menu bars, dialogs and native surfaces beside WebViews.

@@ -35,6 +35,10 @@ Exports to `pudu_webview_macos.m` (declared in `pudu_webview_macos.h`):
 
 - **Q:** Why keep OS integrations in their own `pudu_webview_macos_os.m` translation unit? **A:** `pudu_webview_macos.m` is already 498 lines (at the 500-line limit). Isolating tray, shortcuts, clipboard, displays, power, notifications, and vibrancy keeps every unit well under 500 lines with clear responsibility boundaries.
 
+## OS user verification (#833)
+
+`system verify <ticket> <reason>` evaluates the device-owner policy (`LAPolicyDeviceOwnerAuthentication`): biometrics, with the account password as the fallback. When `canEvaluatePolicy` fails, the record answers `verified <ticket> unavailable` at once and never prompts. LocalAuthentication replies on a queue of its own; the reply computes the outcome there and records the event on the main queue, where the event buffer is owned. A failed reply maps its `LAError` code through `PUDU_VERIFY_OUTCOMES`: user, system and app cancellation and the user choosing the fallback are `cancelled`; no passcode, no biometry, biometry not enrolled and not interactive are `unavailable`; any other code is `failed`. A blank reason is refused as malformed before any prompt.
+
 ## Dependencies and consumers
 
 [[Pudu Webview macOS Adapter]] · [[Pudu Webview macOS Header]] · [[Std Desktop Tray]] · [[Std Desktop Shortcut]] · [[Std Desktop System]] · [[Std Desktop Window]] · [[src/_MOC]]
