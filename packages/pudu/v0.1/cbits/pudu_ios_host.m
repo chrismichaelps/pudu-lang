@@ -48,6 +48,7 @@
 #include "pudu_ios_commerce.h"
 #include "pudu_ios_wave6.h"
 #include "pudu_ios_services.h"
+#include "pudu_ios_plugin.h"
 #include "pudu_ios_capability_test.h"
 
 static UIView *pudu_surface;
@@ -665,6 +666,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_REMINDERS_QUERY] = pudu_do_reminders_query,
   [PUDU_UI_REMINDERS_ADD] = pudu_do_reminders_add,
   [PUDU_UI_REMINDERS_COMPLETE] = pudu_do_reminders_complete,
+  [PUDU_UI_PLUGIN_CALL] = pudu_do_plugin_call,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,

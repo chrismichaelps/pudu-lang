@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-03 — Zero-compiler-touch Native Plugin System (`[native.ios]`, `[native.android]`, `Std.Mobile.Plugin`)
+
+- Added declarative native plugin packaging so third-party and app-local iOS/Android native packages can be declared in `pudu.toml` (`[native.ios]` `sources`, `frameworks`, `symbols`; `[native.android]` `c`, `java`, `symbols`) and automatically discovered recursively across the root project, path dependencies, and `deps/` locked packages (`Pudu.Compiler.Manifest.collectNativePlugins`) with path-traversal protection.
+- Added `Std.Mobile.Plugin` (`PLUGIN_CALL 209` / `PluginEvent 110`) with runtime registries on iOS (`cbits/pudu_ios_plugin.h`: `pudu_plugin_register`, `pudu_plugin_emit`, staged public `pudu_plugin.h`) and Android (`android/org/pudu/PuduPlugin.java`: `PuduPlugin.register`, `PuduPlugin.emit`, auto-generated `PuduPluginBootstrap` for `static {}` auto-registration).
+- Wired cached plugin `.o` compilation, custom iOS `-framework` linking, dead-strip symbol retention (`-Wl,-u,_<sym>` on iOS, `-Wl,-u,<sym>` on Android), and custom Java compilation + dexing into `Pudu.Backend.Toolchain.App`, `Pudu.Backend.Toolchain.Android`, and `app/Main.hs`.
+- Verified end-to-end: `pudu_ios_host.m` passes `-Wall -Wextra -Werror` (0 warnings), `cabal build exe:pudu --ghc-options=-Werror` passes (0 warnings), `UsesMobileNativeFull.pudu` passes **96/96**, and a standalone third-party native plugin package exercising both `foreign "c"` and `Std.Mobile.Plugin` builds cleanly on both iOS (`PluginDemo.app`, 4.3s) and Android (`PluginDemo.apk`, 6.8s) with all native symbols and Java classes verified in Mach-O, `libpudu_app.so`, and `classes.dex`.
+
 ## 2026-12-03 — Detailed Network, Background FileTransfer, and Reminders (opcodes 203–208, events 106–109)
 
 - Added `Std.Mobile.Network` (`NET_DETAILS 203` / `NetDetails 106` — transport, metered, VPN, airplane mode, IPv4), `Std.Mobile.FileTransfer` (`DOWNLOAD_FILE 204`, `UPLOAD_FILE 205` / `TransferProgress 107`, `TransferDone 108` — `NSURLSession` / `HttpURLConnection` streaming), and `Std.Mobile.Reminders` (`REMINDERS_QUERY 206`, `REMINDERS_ADD 207`, `REMINDERS_COMPLETE 208` / `RemindersList 109` — EventKit / Android reminders) across `pudu_ios_services.h` (0 warnings at `-Wall -Wextra -Werror`) and `PuduServices.java`. Total native surface: **209 opcodes (`0..208`), 110 events (`0..109`), 19 permissions (`0..18`)**.

@@ -47,6 +47,7 @@ import Std.Mobile.Haptics as Haptics
 import Std.Mobile.KeepAwake as KeepAwake
 import Std.Mobile.Localization as Localization
 import Std.Mobile.Network as Network
+import Std.Mobile.Plugin as Plugin
 import Std.Mobile.Reminders as Reminders
 import Std.Mobile.Style as Style
 import Std.Mobile.Theme as Theme
@@ -559,6 +560,14 @@ export fn main() -> Int {
   let ulDef = FileTransfer.upload(35u32, "https://api.pudu.org/up", "/tmp/b.bin", "").toArray()
   if wordAt(&ulDef, 0) == 205u32 && wordAt(&ulDef, 4) == 35u32 { passed = passed + 1 }
 
-  // Expected: 94 checks
+  // 32. Native Plugin Bus (209 / 110)
+  let pc = Plugin.call(36u32, "echo", "ping", "hi").toArray()
+  if wordAt(&pc, 0) == 209u32 && wordAt(&pc, 4) == 36u32 { passed = passed + 1 }
+  match Events.eventWithWords((110u64 << 32) | 36u64, "pong:hi", 1u32, []) {
+    case View.PluginEvent(t, ok, payload) => if t == 36u32 && ok && payload == "pong:hi" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // Expected: 96 checks
   passed
 }

@@ -184,6 +184,7 @@ const UPLOAD_FILE: UInt32 = 205u32
 const REMINDERS_QUERY: UInt32 = 206u32
 const REMINDERS_ADD: UInt32 = 207u32
 const REMINDERS_COMPLETE: UInt32 = 208u32
+const PLUGIN_CALL: UInt32 = 209u32
 const FRAME: UInt32 = 120u32
 const TRANSFORM: UInt32 = 121u32
 const OPACITY: UInt32 = 122u32
@@ -689,6 +690,11 @@ export fn remindersAdd(out: Array[UInt8], reported: UInt32, dueEpochSec: UInt32,
 /// Marks a reminder completed (`completed = true`) or incomplete (`View.Completed`).
 export fn remindersComplete(out: Array[UInt8], reported: UInt32, completed: Bool, reminderId: Str) -> Array[UInt8] {
   field(words(out, [REMINDERS_COMPLETE, reported, if completed { 1u32 } else { 0u32 }]), reminderId)
+}
+
+/// Invokes a registered native plugin handler (`View.PluginEvent(reported, ok, payload)`).
+export fn pluginCall(out: Array[UInt8], reported: UInt32, plugin: Str, method: Str, payload: Str) -> Array[UInt8] {
+  field(field(field(words(out, [PLUGIN_CALL, reported]), plugin), method), payload)
 }
 
 /// Shows the share sheet for `message`; SHARED with `reported` answers when it closes.

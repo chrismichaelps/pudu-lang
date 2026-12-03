@@ -1,0 +1,12 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Plugin
+
+import Std.Mobile.Stream as Stream
+
+/// Invokes a third-party or app-local native plugin registered on iOS
+/// (`pudu_plugin_register`) or Android (`PuduPlugin.register`).
+/// Delivers `View.PluginEvent(reported, ok, responsePayload)`.
+export fn call(reported: UInt32, plugin: Str, method: Str, payload: Str) -> Bytes {
+  bytesOf(Stream.pluginCall([], reported, plugin, method, payload))
+}

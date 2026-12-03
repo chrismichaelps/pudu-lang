@@ -16,6 +16,7 @@ module Pudu.Backend.Toolchain.Android
   , compileAndroidLibrary
   , compileApk
   , compileApkWith
+  , compileApkWithNative
   , packageLinkFlags
   , packageManifest
   , packageManifestWith
@@ -40,11 +41,11 @@ import Pudu.Backend.Toolchain.Assets (stageAssets)
 import Pudu.Backend.Toolchain.Cache (nativeKey, restoreNative, storeNative)
 import Pudu.Backend.Toolchain.HostSources (androidHostSources, androidJavaSources, androidManifest, sqliteSourceMarker, sqliteSources)
 import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), problemText, runTool, timeoutSeconds, tryIO)
-import Pudu.Compiler.Manifest (AppConfig (..), defaultAppConfig)
+import Pudu.Compiler.Manifest (AppConfig (..), NativePluginConfig (..), defaultAppConfig, emptyNativePluginConfig)
 import Pudu.Backend.Toolchain.Release (ReleaseConfig (..), androidKeystoreOptions, defaultReleaseConfig, stageAndroidIcon)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, findExecutable, getHomeDirectory, listDirectory, removeDirectoryRecursive, renameFile)
 import System.Environment (lookupEnv)
-import System.FilePath (takeDirectory, takeFileName, (</>))
+import System.FilePath (takeBaseName, takeDirectory, takeFileName, (</>))
 import System.Info (os)
 import System.IO.Temp (createTempDirectory)
 
@@ -213,7 +214,13 @@ compileApk tools source exports label = compileApkWith tools source exports labe
     is declared, and the store keystore named by the environment used for
     signing in place of the build key. -}
 compileApkWith :: AndroidTools -> Text -> [Text] -> Text -> Identity -> [Text] -> AppConfig -> ReleaseConfig -> FilePath -> Maybe (FilePath, [FilePath]) -> IO (Either ToolchainFailure Text)
-compileApkWith tools source exports label identity permissions cfg release output assets = case toolSdk tools of
+compileApkWith tools source exports label identity permissions cfg release =
+  compileApkWithNative tools source exports label identity permissions cfg release emptyNativePluginConfig
+
+{-| `compileApkWith` with third-party or app-local native C and Java plugins
+    declared under `[native.android]`. -}
+compileApkWithNative :: AndroidTools -> Text -> [Text] -> Text -> Identity -> [Text] -> AppConfig -> ReleaseConfig -> NativePluginConfig -> FilePath -> Maybe (FilePath, [FilePath]) -> IO (Either ToolchainFailure Text)
+compileApkWithNative tools source exports label identity permissions cfg release nativeCfg output assets = case toolSdk tools of
   Nothing -> pure (Left (ToolchainSdkMissing "android" "an Android SDK"))
   Just sdk -> do
     testing <- maybe False (not . null) <$> lookupEnv testBuildVariable
@@ -273,20 +280,23 @@ compileApkWith tools source exports label identity permissions cfg release outpu
               Just _ -> pure (Right warnings)
               Nothing -> fmap (joinWarnings warnings) <$> ensureAndroidKeystore keytool keystore seconds
         hostBuilt <- compileAndroidHostObject tools directory hostObject seconds
-        dexBuilt <- either (pure . Left) (\w -> fmap (joinWarnings w) <$> compileAndroidDex javac jar androidJar toolsDir javaDir classes classesJar directory dexFile seconds) hostBuilt
-        keyBuilt <- either (pure . Left) buildKey dexBuilt
+        pluginCBuilt <- either (pure . Left) (\w -> fmap (\(objs, pw) -> (objs, joinWarnings w pw)) <$> compileAndroidPluginObjects tools directory (nativeAndroidCSources nativeCfg) seconds) hostBuilt
+        dexBuilt <- either (pure . Left) (\(objs, w) -> fmap (\dw -> (objs, joinWarnings w dw)) <$> compileAndroidDex javac jar androidJar toolsDir javaDir classes classesJar directory dexFile (nativeAndroidJavaSources nativeCfg) seconds) pluginCBuilt
+        keyBuilt <- either (pure . Left) (\(objs, w) -> fmap (objs,) <$> buildKey w) dexBuilt
         case keyBuilt of
           Left failure -> pure (Left failure)
-          Right cachedWarnings -> do
+          Right (pluginObjects, cachedWarnings) -> do
             let sqliteRootArgs =
                   if sqliteSourceMarker `Text.isInfixOf` source
                     then ["-Wl,--whole-archive", library, "-Wl,--no-whole-archive"]
                     else [library]
+                symbolRootArgs = ["-Wl,-u," <> Text.unpack sym | sym <- nativeAndroidSymbols nativeCfg]
             ran <- step $
               [ (toolClang tools, ["-std=c11", "-Os", "-fPIC", "-shared", "-Wl,--gc-sections", "-Wl,--strip-debug"
                   , "-Wl,-u,pudu_ui_apply", "-Wl,-u,pudu_ui_wait", "-Wl,-u,pudu_ui_event_detail"
-                  , "-Wl,-u,pudu_ui_event_word_count", "-Wl,-u,pudu_ui_event_word", "-Wl,-u,pudu_ui_event_text"
-                  , hostObject] <> sqliteRootArgs
+                  , "-Wl,-u,pudu_ui_event_word_count", "-Wl,-u,pudu_ui_event_word", "-Wl,-u,pudu_ui_event_text"]
+                  <> symbolRootArgs
+                  <> [hostObject] <> pluginObjects <> sqliteRootArgs
                   <> map Text.unpack links <> ["-lm", "-llog", "-landroid", "-o", shared]) ]
               <> [ (toolsDir </> "aapt2", ["compile", "--dir", directory </> "res", "-o", resZip]) | hasIcon ]
               <> [ (toolsDir </> "aapt2", ["link", "-o", base, "-I", androidJar, "--manifest", manifest, "--min-sdk-version", show minimumApi]
@@ -326,29 +336,117 @@ compileAndroidHostObject tools directory hostObject seconds = do
           maybe (pure ()) (\k -> storeNative k hostObject warnings) key
           pure (Right warnings)
 
-{-| Compiles and dexes the embedded `org.pudu.*` Java host classes once per
-    JDK/SDK/build-tools combination and reuses the cached `classes.dex`. -}
-compileAndroidDex :: FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> Int -> IO (Either ToolchainFailure Text)
-compileAndroidDex javac jar androidJar toolsDir javaDir classes classesJar directory dexFile seconds = do
-  let javaSource = Text.intercalate "\0" [Text.pack file <> "\n" <> Text.pack src | (file, src) <- androidJavaSources]
-  key <- nativeKey javac ["android-host-dex", androidJar, toolsDir, show minimumApi] javaSource
-  cached <- maybe (pure Nothing) (`restoreNative` dexFile) key
-  case cached of
-    Just warnings -> pure (Right warnings)
-    Nothing -> do
-      createDirectoryIfMissing True (javaDir </> "org" </> "pudu")
-      createDirectoryIfMissing True classes
-      mapM_ (\(file, text) -> Char8.writeFile (javaDir </> "org" </> "pudu" </> file) (Char8.pack text)) androidJavaSources
-      let javaFiles = [javaDir </> "org" </> "pudu" </> file | (file, _) <- androidJavaSources]
-      built <- chain seconds
-        [ (javac, ["-source", "11", "-target", "11", "-nowarn", "-cp", androidJar, "-d", classes] <> javaFiles)
-        , (jar, ["cf", classesJar, "-C", classes, "."])
-        , (toolsDir </> "d8", ["--min-api", show minimumApi, "--lib", androidJar, "--output", directory, classesJar]) ]
-      case built of
-        Left failure -> pure (Left failure)
-        Right warnings -> do
-          maybe (pure ()) (\k -> storeNative k dexFile warnings) key
-          pure (Right warnings)
+{-| Compiles custom C sources declared under `[native.android].c` into cached
+    object files linked into `libpudu_app.so`. -}
+compileAndroidPluginObjects :: AndroidTools -> FilePath -> [FilePath] -> Int -> IO (Either ToolchainFailure ([FilePath], Text))
+compileAndroidPluginObjects tools directory sources seconds = go (zip [0 :: Int ..] sources) [] Text.empty
+ where
+  cFlags = ["-std=c11", "-Os", "-ffunction-sections", "-fdata-sections", "-fPIC", "-c"]
+  go [] acc warnings = pure (Right (reverse acc, warnings))
+  go ((idx, srcPath) : rest) acc warnings = do
+    present <- doesFileExist srcPath
+    if not present
+      then pure (Left (ToolchainPublishFailed ("missing Android native plugin C source: " <> Text.pack srcPath)))
+      else do
+        raw <- tryIO (ByteString.readFile srcPath)
+        case raw of
+          Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
+          Right bytes -> do
+            let objPath = directory </> ("pudu_android_plugin_" <> show idx <> ".o")
+                contentText = Encoding.decodeUtf8Lenient bytes
+            key <- nativeKey (toolClang tools) ("android-plugin-obj" : toolAbi tools : cFlags) (Text.pack srcPath <> "\0" <> contentText)
+            cached <- maybe (pure Nothing) (`restoreNative` objPath) key
+            case cached of
+              Just w -> go rest (objPath : acc) (joinWarnings warnings w)
+              Nothing -> do
+                compiled <- invoke (toolClang tools) (cFlags <> ["-I", takeDirectory srcPath, srcPath, "-o", objPath]) seconds
+                case compiled of
+                  Left failure -> pure (Left failure)
+                  Right w -> do
+                    maybe (pure ()) (\k -> storeNative k objPath w) key
+                    go rest (objPath : acc) (joinWarnings warnings w)
+
+{-| Compiles and dexes the embedded `org.pudu.*` Java host classes (plus any
+    custom plugin `.java` files declared under `[native.android].java`) once
+    per JDK/SDK/build-tools/source combination and reuses the cached `classes.dex`. -}
+compileAndroidDex :: FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> [FilePath] -> Int -> IO (Either ToolchainFailure Text)
+compileAndroidDex javac jar androidJar toolsDir javaDir classes classesJar directory dexFile customJava seconds = do
+  loadedCustom <- loadCustomJava customJava
+  case loadedCustom of
+    Left failure -> pure (Left failure)
+    Right pluginEntries -> do
+      let bootstrapClass = javaBootstrapSource [cls | (_, cls, _) <- pluginEntries]
+          hostPart = Text.intercalate "\0" [Text.pack file <> "\n" <> Text.pack src | (file, src) <- androidJavaSources]
+          customPart = Text.intercalate "\0" [Text.pack rel <> "\n" <> src | (rel, _, src) <- pluginEntries]
+          javaSource = if null pluginEntries then hostPart else hostPart <> "\0" <> customPart <> "\0" <> bootstrapClass
+      key <- nativeKey javac ["android-host-dex", androidJar, toolsDir, show minimumApi] javaSource
+      cached <- maybe (pure Nothing) (`restoreNative` dexFile) key
+      case cached of
+        Just warnings -> pure (Right warnings)
+        Nothing -> do
+          createDirectoryIfMissing True (javaDir </> "org" </> "pudu")
+          createDirectoryIfMissing True classes
+          mapM_ (\(file, text) -> Char8.writeFile (javaDir </> "org" </> "pudu" </> file) (Char8.pack text)) androidJavaSources
+          let hostFiles = [javaDir </> "org" </> "pudu" </> file | (file, _) <- androidJavaSources]
+          extraFiles <- if null pluginEntries
+            then pure []
+            else do
+              let bootstrapPath = javaDir </> "org" </> "pudu" </> "PuduPluginBootstrap.java"
+              ByteString.writeFile bootstrapPath (Encoding.encodeUtf8 bootstrapClass)
+              stagedJava <- traverse (\(rel, _, src) -> do
+                let dest = javaDir </> rel
+                createDirectoryIfMissing True (takeDirectory dest)
+                ByteString.writeFile dest (Encoding.encodeUtf8 src)
+                pure dest) pluginEntries
+              pure (bootstrapPath : stagedJava)
+          built <- chain seconds
+            [ (javac, ["-source", "11", "-target", "11", "-nowarn", "-cp", androidJar, "-d", classes] <> hostFiles <> extraFiles)
+            , (jar, ["cf", classesJar, "-C", classes, "."])
+            , (toolsDir </> "d8", ["--min-api", show minimumApi, "--lib", androidJar, "--output", directory, classesJar]) ]
+          case built of
+            Left failure -> pure (Left failure)
+            Right warnings -> do
+              maybe (pure ()) (\k -> storeNative k dexFile warnings) key
+              pure (Right warnings)
+ where
+  loadCustomJava [] = pure (Right [])
+  loadCustomJava (path : rest) = do
+    present <- doesFileExist path
+    if not present
+      then pure (Left (ToolchainPublishFailed ("missing Android native plugin Java source: " <> Text.pack path)))
+      else do
+        raw <- tryIO (ByteString.readFile path)
+        case raw of
+          Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
+          Right bytes -> do
+            let src = Encoding.decodeUtf8Lenient bytes
+                pkg = javaPackageOf src
+                stem = takeBaseName path
+                className = if Text.null pkg then Text.pack stem else pkg <> "." <> Text.pack stem
+                relDir = if Text.null pkg then "" else foldr (</>) "" (map Text.unpack (Text.splitOn "." pkg))
+                relPath = if null relDir then takeFileName path else relDir </> takeFileName path
+            fmap ((relPath, className, src) :) <$> loadCustomJava rest
+
+  javaPackageOf src =
+    case [Text.strip (Text.dropEnd 1 rest) | line <- Text.lines src
+          , let trimmed = Text.strip line
+          , Just rest <- [Text.stripPrefix "package " trimmed]
+          , Text.isSuffixOf ";" trimmed] of
+      pkg : _ -> pkg
+      [] -> Text.empty
+
+  javaBootstrapSource classNames = Text.unlines $
+    [ "package org.pudu;"
+    , "final class PuduPluginBootstrap {"
+    , "  static void init() {"
+    ]
+    <> ["    load(\"" <> cls <> "\");" | cls <- classNames]
+    <> [ "  }"
+       , "  private static void load(String name) {"
+       , "    try { Class.forName(name); } catch (Throwable ignored) {}"
+       , "  }"
+       , "}"
+       ]
 
 {-| Generates the debug signing keystore once and reuses it across rebuilds,
     avoiding RSA 2048 keygen latency and enabling in-place `adb install -r`. -}

@@ -83,7 +83,7 @@ import Pudu.Backend.Toolchain
   , compileNative
   )
 import Pudu.Compiler.Lower (LowerResult (..), lowerLibrary, lowerProgram, programNativeModules)
-import Pudu.Compiler.Manifest (Manifest (..), emptyManifest, findManifestRoot, manifestAppEntries, readManifest)
+import Pudu.Compiler.Manifest (Manifest (..), collectNativePlugins, emptyManifest, emptyNativePluginConfig, findManifestRoot, manifestAppEntries, readManifest)
 import qualified Pudu.Diagnostic.Native as Native
 import Pudu.Frontend.Syntax (moduleSpan)
 import Pudu.Compiler.Program
@@ -1180,6 +1180,7 @@ buildNativeProgram style path target emitCPath jsonOut requested = do
                         assets <- assetDirectory path
                         mRoot <- findManifestRoot (takeDirectory path)
                         manifest <- maybe (pure emptyManifest) readManifest mRoot
+                        nativePlugins <- maybe (pure emptyNativePluginConfig) collectNativePlugins mRoot
                         let (problems, permissions, unused) = settlePermissions (manifestPermissions manifest) (requestedKinds core)
                             at = moduleSpan parsed
                             fallback = defaultIdentity name (bundleIdentifier name)
@@ -1201,7 +1202,8 @@ buildNativeProgram style path target emitCPath jsonOut requested = do
                           { appSource = src, appOutput = target, appTarget = chosen
                           , appExports = emittedExports unit, appName = name, appAssets = assets
                           , appConfig = manifestApp manifest, appRelease = releaseCfg
-                          , appIdentity = identity, appPermissions = permissions }
+                          , appIdentity = identity, appPermissions = permissions
+                          , appNative = nativePlugins }
                         case compiled of
                           Left failure -> toolchainFailed style program (moduleSpan parsed) failure
                           Right (warnings, findings) -> do

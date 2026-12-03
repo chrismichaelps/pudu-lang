@@ -715,6 +715,7 @@ public final class PuduBridge {
   static void remindersQuery(int tag, boolean includeCompleted) { PuduServices.remindersQuery(activity, tag, includeCompleted); }
   static void remindersAdd(int tag, int dueSec, String title, String notes) { PuduServices.remindersAdd(activity, tag, dueSec, title, notes); }
   static void remindersComplete(int tag, boolean completed, String reminderId) { PuduServices.remindersComplete(activity, tag, completed, reminderId); }
+  static void pluginCall(int tag, String plugin, String method, String payload) { PuduPlugin.call(activity, tag, plugin, method, payload); }
 
   static ColorDrawable clear() { return new ColorDrawable(0); }
 }

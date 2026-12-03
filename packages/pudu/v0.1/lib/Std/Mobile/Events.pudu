@@ -103,6 +103,7 @@ const NET_DETAILS_EVENT: UInt64 = 106u64
 const TRANSFER_PROGRESS: UInt64 = 107u64
 const TRANSFER_DONE: UInt64 = 108u64
 const REMINDERS_LIST: UInt64 = 109u64
+const PLUGIN_EVENT: UInt64 = 110u64
 
 /// Each event kind's constructor, given the tag and the text the host holds.
 const EVENTS: Map[UInt64, fn(UInt32, Str) -> View.Event] = mapOf([
@@ -193,7 +194,7 @@ export fn carriesText(raw: UInt64) -> Bool {
     || k == QUICK_ACTION || k == SPEECH_RESULT || k == GEOFENCE_EVENT || k == BLE_DEVICE || k == NFC_READ
     || k == IAP_PRODUCTS || k == IAP_PURCHASED || k == AUDIO_RECORDED || k == DIAG_REPORT
     || k == CONTACTS_LIST || k == CALENDAR_EVENTS || k == LOCALE_INFO || k == FONT_LOADED
-    || k == NET_DETAILS_EVENT || k == TRANSFER_DONE || k == REMINDERS_LIST
+    || k == NET_DETAILS_EVENT || k == TRANSFER_DONE || k == REMINDERS_LIST || k == PLUGIN_EVENT
 }
 
 /// Whether a host event's kind carries a detail word the host holds for it.
@@ -206,7 +207,7 @@ export fn carriesDetail(raw: UInt64) -> Bool {
     || k == SPEECH_RESULT || k == GEOFENCE_EVENT || k == BLE_DEVICE || k == NFC_READ
     || k == IAP_PURCHASED || k == AUDIO_RECORDED || k == DIAG_REPORT
     || k == CONTACTS_LIST || k == CALENDAR_EVENTS || k == LOCALE_INFO || k == FONT_LOADED
-    || k == NET_DETAILS_EVENT || k == TRANSFER_DONE || k == REMINDERS_LIST
+    || k == NET_DETAILS_EVENT || k == TRANSFER_DONE || k == REMINDERS_LIST || k == PLUGIN_EVENT
 }
 
 /// Whether a host event's kind carries signed words the host holds for it.
@@ -252,6 +253,7 @@ export fn eventWithWords(raw: UInt64, text: Str, detail: UInt32, values: Array[I
     case Some(reported) if k == FONT_LOADED => View.FontLoaded(reported, detail == 1u32, text)
     case Some(reported) if k == NET_DETAILS_EVENT => View.NetDetails(reported, detail, text)
     case Some(reported) if k == TRANSFER_DONE => View.TransferDone(reported, detail == 1u32, text)
+    case Some(reported) if k == PLUGIN_EVENT => View.PluginEvent(reported, detail == 1u32, text)
     case Some(reported) if raw >> 32 == KEYCHAIN_VALUE => orStopped(flagged(detail, |ok: Bool| View.KeychainValue(reported, text, ok)))
     case Some(reported) if raw >> 32 == MEDIA_PICKED => orStopped(flagged(detail, |ok: Bool| View.MediaPicked(reported, text, ok)))
     case Some(reported) if raw >> 32 == STORED => stored(reported, detail, text)

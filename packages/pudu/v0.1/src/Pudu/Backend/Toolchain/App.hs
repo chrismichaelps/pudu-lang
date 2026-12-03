@@ -36,7 +36,7 @@ import GHC.IO.Encoding (getFileSystemEncoding)
 #endif
 import Pudu.Backend.Ledger (Finding, appleLedger, ledgerDeployment, renderRelease)
 import Pudu.Backend.Target (AppleSdk (..), NativeTarget (..), TargetPlatform (..))
-import Pudu.Backend.Toolchain.Android (androidTools, compileApkWith)
+import Pudu.Backend.Toolchain.Android (androidTools, compileApkWithNative)
 import Pudu.Backend.Identity (Identity (..))
 import Pudu.Backend.Permissions (Permission, androidEntries, appleFlags, appleFrameworks, appleUsageKeys)
 import Pudu.Backend.Toolchain.Assets (assetFiles, stageAssets)
@@ -48,7 +48,7 @@ import Pudu.Backend.Toolchain.Release (ReleaseConfig (..), entitlementsPlist, io
 import System.Directory (copyFile, createDirectory, doesFileExist, findExecutable, getFileSize, removeDirectoryRecursive)
 import System.FilePath (takeDirectory, takeFileName, (</>))
 import System.IO.Error (isAlreadyExistsError)
-import Pudu.Compiler.Manifest (AppConfig (..), defaultAppConfig)
+import Pudu.Compiler.Manifest (AppConfig (..), NativePluginConfig (..), defaultAppConfig)
 import System.IO.Temp (createTempDirectory)
 
 data AppRequest = AppRequest
@@ -67,6 +67,8 @@ data AppRequest = AppRequest
   -- ^ What the application is called, its identifier, version and build, and the schemes it opens.
   , appPermissions :: ![Permission]
   -- ^ The declared permissions, each written into the platform's declarations.
+  , appNative :: !NativePluginConfig
+  -- ^ Native plugin sources, frameworks, and exported C symbols from `pudu.toml`.
   }
   deriving stock (Eq, Show)
 
@@ -116,9 +118,9 @@ compileAppWith onPhase request = case nativeTargetPlatform (appTarget request) o
         case listed of
           Left failure -> onPhase (PhaseFail Nothing) >> pure (Left failure)
           Right files -> do
-            res <- fmap (, []) <$> compileApkWith found (appSource request) (appExports request) (appName request)
+            res <- fmap (, []) <$> compileApkWithNative found (appSource request) (appExports request) (appName request)
               (appIdentity request) (androidEntries (appPermissions request)) (appConfig request) (appRelease request)
-              (appOutput request) ((, files) <$> appAssets request)
+              (appNative request) (appOutput request) ((, files) <$> appAssets request)
             case res of
               Left _ -> onPhase (PhaseFail Nothing)
               Right _ -> onPhase (PhaseDone Nothing)
@@ -186,20 +188,27 @@ buildBundle onPhase request sdk = do
               onPhase (PhaseDone Nothing)
               onPhase (PhaseStart "Compile iOS host & link Mach-O")
               hostBuilt <- compileIosHostObject clang root sdk (map Text.unpack (appleFlags (appPermissions request))) directory hostObject seconds
+              pluginsBuilt <- either (pure . Left) (\w -> fmap (\(objs, pw) -> (objs, Text.strip (Text.unlines (filter (not . Text.null) [w, pw])))) <$> compileIosPluginObjects clang root sdk (nativeIosSources (appNative request)) directory seconds) hostBuilt
               -- The simulator reads an application's entitlements from its
               -- executable, as XML and as DER; derq writes the DER form.
-              encoded <- either (pure . Left) (\w -> fmap (const w) <$> invoke "/usr/bin/derq"
-                ["query", "-f", "xml", "-i", directory </> "entitlements.xcent", "-o", directory </> "entitlements.der", "--raw"] seconds) hostBuilt
+              encoded <- either (pure . Left) (\(objs, w) -> fmap (const (objs, w)) <$> invoke "/usr/bin/derq"
+                ["query", "-f", "xml", "-i", directory </> "entitlements.xcent", "-o", directory </> "entitlements.der", "--raw"] seconds) pluginsBuilt
               case encoded of
                 Left failure -> onPhase (PhaseFail Nothing) >> pure (Left failure)
-                Right hostWarnings -> do
+                Right (pluginObjects, hostWarnings) -> do
+                  let nativeCfg = appNative request
+                      pluginSymFlags =
+                        (if null pluginObjects then [] else ["-Wl,-u,_pudu_plugin_register", "-Wl,-u,_pudu_plugin_emit"])
+                        <> ["-Wl,-u,_" <> Text.unpack sym | sym <- nativeIosSymbols nativeCfg]
+                      extraFrameworks = map Text.unpack (nativeIosFrameworks nativeCfg)
                   linked <- invoke clang
                     (["-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-fobjc-arc", "-Os", "-Wl,-dead_strip", "-Wl,-dead_strip_dylibs", "-Wl,-S"
                       , "-Wl,-u,_pudu_ui_apply", "-Wl,-u,_pudu_ui_wait", "-Wl,-u,_pudu_ui_event_detail"
-                      , "-Wl,-u,_pudu_ui_event_word_count", "-Wl,-u,_pudu_ui_event_word", "-Wl,-u,_pudu_ui_event_text"
-                      , hostObject, library]
+                      , "-Wl,-u,_pudu_ui_event_word_count", "-Wl,-u,_pudu_ui_event_word", "-Wl,-u,_pudu_ui_event_text"]
+                      <> pluginSymFlags
+                      <> [hostObject] <> pluginObjects <> [library]
                       <> map Text.unpack (libraryLinks products)
-                      <> concat [["-framework", framework] | framework <- hostFrameworks <> map Text.unpack (appleFrameworks (appPermissions request))]
+                      <> concat [["-framework", framework] | framework <- hostFrameworks <> map Text.unpack (appleFrameworks (appPermissions request)) <> extraFrameworks]
                       <> concat [["-Xlinker", flag] | flag <- ["-sectcreate", "__TEXT", "__entitlements", directory </> "entitlements.xcent"]]
                       <> concat [["-Xlinker", flag] | flag <- ["-sectcreate", "__TEXT", "__ents_der", directory </> "entitlements.der"]]
                       <> ["-o", bundle </> name])
@@ -270,6 +279,63 @@ compileIosHostObject clang root sdk defines directory hostObject seconds = do
             Right warnings -> do
               maybe (pure ()) (\k -> storeNative k hostObject warnings) key
               pure (Right warnings)
+
+{-| Public header staged into the include path of third-party iOS native plugins. -}
+iosPluginHeader :: ByteString.ByteString
+iosPluginHeader = ByteString.unlines
+  [ "#ifndef PUDU_PLUGIN_H"
+  , "#define PUDU_PLUGIN_H"
+  , "#include <stdint.h>"
+  , "#ifdef __cplusplus"
+  , "extern \"C\" {"
+  , "#endif"
+  , "typedef void (*pudu_plugin_handler)(uint32_t tag, const char *method, const char *payload);"
+  , "void pudu_plugin_register(const char *name, pudu_plugin_handler handler);"
+  , "void pudu_plugin_emit(uint32_t tag, int ok, const char *payload);"
+  , "#ifdef __cplusplus"
+  , "}"
+  , "#endif"
+  , "#endif"
+  ]
+
+{-| Compiles custom ObjC/C sources declared under `[native.ios].sources` into
+    cached object files with `pudu_plugin.h` on the include path. -}
+compileIosPluginObjects :: FilePath -> FilePath -> AppleSdk -> [FilePath] -> FilePath -> Int -> IO (Either ToolchainFailure ([FilePath], Text))
+compileIosPluginObjects _ _ _ [] _ _ = pure (Right ([], Text.empty))
+compileIosPluginObjects clang root sdk sources directory seconds = do
+  let pluginIncDir = directory </> "plugin-include"
+      compileArgs = ["-c", "-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-fobjc-arc", "-Os", "-ffunction-sections", "-fdata-sections"]
+  staged <- tryIO $ do
+    createDirectory pluginIncDir
+    ByteString.writeFile (pluginIncDir </> "pudu_plugin.h") iosPluginHeader
+  case staged of
+    Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
+    Right () -> go pluginIncDir compileArgs (zip [0 :: Int ..] sources) [] Text.empty
+ where
+  go _ _ [] acc warnings = pure (Right (reverse acc, warnings))
+  go incDir args ((idx, srcPath) : rest) acc warnings = do
+    present <- doesFileExist srcPath
+    if not present
+      then pure (Left (ToolchainPublishFailed ("missing iOS native plugin source: " <> Text.pack srcPath)))
+      else do
+        raw <- tryIO (ByteString.readFile srcPath)
+        case raw of
+          Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
+          Right bytes -> do
+            let objPath = directory </> ("pudu_ios_plugin_" <> show idx <> ".o")
+                contentText = Encoding.decodeUtf8Lenient bytes
+            key <- nativeKey clang ("ios-plugin-obj" : args) (Text.pack srcPath <> "\0" <> contentText)
+            cached <- maybe (pure Nothing) (`restoreNative` objPath) key
+            case cached of
+              Just w -> go incDir args rest (objPath : acc) (joinW warnings w)
+              Nothing -> do
+                compiled <- invoke clang (args <> ["-I", incDir, "-I", takeDirectory srcPath, srcPath, "-o", objPath]) seconds
+                case compiled of
+                  Left failure -> pure (Left failure)
+                  Right w -> do
+                    maybe (pure ()) (\k -> storeNative k objPath w) key
+                    go incDir args rest (objPath : acc) (joinW warnings w)
+  joinW a b = Text.strip (Text.unlines (filter (not . Text.null) [a, b]))
 
 {-| The entitlements a simulator application carries, embedded in its
     executable as XML and as DER, as a device build carries them in its
