@@ -38,8 +38,9 @@ prompt. `Failed` is a verification that did not succeed.
 
 - The page-visible `pudu:verified` event is informational. A decision that protects a secret is taken in
   the Pudu backend from `Webview.Verified` for a ticket the backend issued, never from the page.
-- Linux does not display the reason: polkit shows its own action message, and the polkit exec action
-  verifies an administrator, so a non-administrator cannot pass verification there.
+- Linux does not display the reason: polkit shows its own action message. On Linux the packaged
+  per-application polkit action challenges the current user each time; unpackaged runs answer
+  unavailable.
 - No direct OS or FFI calls in this module; the request and the answer are records.
 
 ## Resolved Grill Log

@@ -24,10 +24,11 @@ Exports (declared in `pudu_webview_gtk.h`):
 ## Resolved Grill Log
 
 - **Q:** Why keep GTK OS integrations in a separate C unit? **A:** Matches the macOS (`pudu_webview_macos_os.m`) and Windows (`pudu_webview_win_os.cpp`) decomposition and keeps every translation unit well under 500 lines.
+- **Q:** Check the stock exec action? **A:** No: it is commonly `auth_admin_keep`, so a cached administrator authorization (or running as root) answers without challenging anyone. _Rejected:_ `org.freedesktop.policykit.exec`.
 
 ## OS user verification (#833)
 
-`system verify <ticket> <reason>` runs `pkcheck --action-id org.freedesktop.policykit.exec --process <pid> --allow-user-interaction` for this process, so the session's polkit authentication agent asks the person. The argument vector is fixed; the process id is the only variable value, so the reason never reaches a shell or a script. The agent shows the action's own message, so the reason is not displayed here. The child is spawned without blocking (`G_SPAWN_DO_NOT_REAP_CHILD`) and reaped by a child watch on the main loop, which owns the event buffer. Exit status 0 is `verified` and 3 is `cancelled`; any other status, or a process that did not exit normally, is `failed`. A spawn failure, such as no pkcheck on the path, records `unavailable`.
+`system verify <ticket> <reason>` runs `pkcheck --action-id org.pudu.app.<package>.verify --process <pid> --allow-user-interaction` for this process. `<package>` is the installed executable's name (the basename of `/proc/self/exe`), validated to `[a-z0-9-]`; the package installs that action with a policy of `auth_self` for active sessions only, so every request challenges the current user. The stock exec action is not checked (see the Grill Log). A root process, a missing or invalid action name, or a missing pkcheck answers `unavailable`, so no authorization can stand in for the person. The argument vector is fixed; the process id is the only variable value, so the reason never reaches a shell or a script. The agent shows the action's own message, so the reason is not displayed here. The child is spawned without blocking (`G_SPAWN_DO_NOT_REAP_CHILD`) and reaped by a child watch on the main loop, which owns the event buffer. Exit status 0 is `verified`, 3 is `cancelled`, 4 is `unavailable`; any other status, or a process that did not exit normally, is `failed`. A spawn failure records `unavailable`.
 
 ## Dependencies and consumers
 

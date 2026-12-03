@@ -61,9 +61,14 @@ Source-first review against the OAuth 2.0 and OpenID Connect checklists, the loo
 | V3 | Unknown outcome words decode to `Failed`, so an unrecognised host report never counts as a verification | no finding |
 | V4 | Completion on a thread-pool thread (Windows) and on the LocalAuthentication reply queue (macOS) is marshalled to the thread that owns the event buffer before it is recorded, on all three platforms | no finding |
 
+### Findings
+
+| ID | Finding | Principal | Verdict | Severity | Fix | Evidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| V5 | Linux verification used polkit's stock exec action, whose cached administrator authorization (or root) answered verified without a challenge | local session without the person present | confirmed (code path) | medium | per-application `auth_self` action packaged with the app; root and unpackaged runs answer unavailable | Packages fixture prints `challenges true`; deb/rpm listings contain the policy |
+
 ### Hardening notes
 
 | ID | Note | Principal |
 | --- | --- | --- |
 | H1 | Outcomes are broadcast to every view as `pudu:verified`, so a backend must gate secrets on its own ticket, not on the page's event | page code and every view that receives the broadcast |
-| H2 | polkit's exec action verifies an administrator, so on Linux a non-administrator cannot pass verification | Linux users without administrator rights |
