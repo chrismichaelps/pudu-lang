@@ -1,0 +1,43 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Map
+
+import Std.Mobile.Stream as Stream
+
+/// Geographic viewport in microdegrees (`1e-6` degrees).
+export type Region = {
+  latMicro: Int32,
+  lonMicro: Int32,
+  latDeltaMicro: Int32,
+  lonDeltaMicro: Int32,
+  showsUser: Bool
+}
+
+/// Converts milli-degrees (`1e-3` deg) to microdegrees (`1e-6` deg).
+export fn fromMilliDegrees(milliDeg: Int32) -> Int32 { milliDeg * 1000i32 }
+
+/// Constructs a square map region centered on `(latMicro, lonMicro)`.
+export fn centered(latMicro: Int32, lonMicro: Int32, spanMicro: Int32, showsUser: Bool) -> Region {
+  let span = if spanMicro <= 0i32 { 10000i32 } else { spanMicro }
+  Region {
+    latMicro: latMicro,
+    lonMicro: lonMicro,
+    latDeltaMicro: span,
+    lonDeltaMicro: span,
+    showsUser: showsUser
+  }
+}
+
+/// Applies `region` to `node` via `MAP_REGION`.
+export fn setRegion(out: Array[UInt8], node: UInt32, region: &Region) -> Array[UInt8] {
+  let flags = if region.showsUser { 1u32 } else { 0u32 }
+  Stream.mapRegion(
+    out,
+    node,
+    region.latMicro,
+    region.lonMicro,
+    region.latDeltaMicro,
+    region.lonDeltaMicro,
+    flags
+  )
+}

@@ -40,6 +40,8 @@
 #include "pudu_ios_media.h"
 #include "pudu_ios_pick.h"
 #include "pudu_ios_compose.h"
+#include "pudu_ios_scan.h"
+#include "pudu_ios_surface.h"
 #include "pudu_ios_capability_test.h"
 
 static UIView *pudu_surface;
@@ -605,6 +607,14 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_IMAGE_TINT] = pudu_do_image_tint,
   [PUDU_UI_VIBRATE] = pudu_do_vibrate,
   [PUDU_UI_PRINT_HTML] = pudu_do_print_html,
+  [PUDU_UI_SENSOR_WATCH] = pudu_do_sensor_watch,
+  [PUDU_UI_SCAN_CODE] = pudu_do_scan_code,
+  [PUDU_UI_REGISTER_PUSH] = pudu_do_register_push,
+  [PUDU_UI_GRADIENT] = pudu_do_gradient,
+  [PUDU_UI_SCROLL_CONFIG] = pudu_do_scroll_config,
+  [PUDU_UI_MAP_REGION] = pudu_do_map_region,
+  [PUDU_UI_MEDIA_SEEK] = pudu_do_media_seek,
+  [PUDU_UI_MEDIA_VOLUME] = pudu_do_media_volume,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,
@@ -779,6 +789,15 @@ static const pudu_self_test pudu_self_tests[] = {
   if (![activity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb] || activity.webpageURL == nil) return NO;
   pudu_queue(PUDU_UI_LINKED, 0, activity.webpageURL.absoluteString, 0);
   return YES;
+}
+- (void)application:(UIApplication *)application didRegisterForRemoteNotificationsWithDeviceToken:(NSData *)deviceToken {
+  (void)application;
+  pudu_push_did_register(deviceToken);
+}
+- (void)application:(UIApplication *)application didFailToRegisterForRemoteNotificationsWithError:(NSError *)error {
+  (void)application;
+  (void)error;
+  pudu_push_did_fail();
 }
 - (void)run {
   pudu_program_started_ms = CACurrentMediaTime() * 1000.0;

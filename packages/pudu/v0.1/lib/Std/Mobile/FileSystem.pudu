@@ -1,0 +1,84 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.FileSystem
+
+import Std.Fs as Fs
+import Std.Io as Io
+import Std.Mobile.Stream as Stream
+import Std.Path as Path
+
+/// Sandboxed application directory roots on iOS and Android.
+export type Root = Documents | Cache | Temp
+
+/// Sandboxed directory paths delivered by `View.Dirs`.
+export type Directories = { documents: Str, cache: Str, temp: Str }
+
+/// Requests the platform's sandboxed directory paths; delivers `View.Dirs(tag, payload)`.
+export fn query(tag: UInt32) -> Bytes { bytesOf(Stream.dirs([], tag)) }
+
+/// Parses the tab-separated `documents\tcache\ttemp` payload from `View.Dirs`.
+export fn parseDirs(payload: Str) -> Option[Directories] {
+  let parts = payload.split("\t")
+  if parts.length() < 3 { None } else {
+    Some(Directories{documents: parts[0], cache: parts[1], temp: parts[2]})
+  }
+}
+
+/// Returns the base path for `root`.
+export fn rootPath(dirs: &Directories, root: Root) -> Str {
+  match root {
+    case Documents => dirs.documents
+    case Cache => dirs.cache
+    case Temp => dirs.temp
+  }
+}
+
+fn isSafeRelative(relativePath: Str) -> Bool {
+  if relativePath.isEmpty() || relativePath.startsWith("/") || relativePath.startsWith("\\") { return false }
+  for seg in relativePath.split("/") {
+    if seg == ".." { return false }
+  }
+  for seg in relativePath.split("\\") {
+    if seg == ".." { return false }
+  }
+  true
+}
+
+/// Resolves `relativePath` strictly inside `root`, rejecting traversal outside the sandbox.
+export fn resolve(dirs: &Directories, root: Root, relativePath: Str) -> Result[Str, Fs.FsError] {
+  if !isSafeRelative(relativePath) {
+    Err(Fs.OutsideBase(relativePath))
+  } else {
+    let base = rootPath(dirs, root)
+    if base.isEmpty() { Err(Fs.OutsideBase(relativePath)) } else { Ok(Path.join(base, relativePath)) }
+  }
+}
+
+/// Atomically writes UTF-8 `contents` to `relativePath` inside `root`.
+export fn writeText(dirs: &Directories, root: Root, relativePath: Str, contents: Str) -> Result[(), Fs.FsError] {
+  let target = resolve(dirs, root, relativePath) ?
+  Fs.writeTextAtomically(target, contents)
+}
+
+/// Reads UTF-8 text from `relativePath` inside `root`.
+export fn readText(dirs: &Directories, root: Root, relativePath: Str) -> Result[Str, Fs.FsError] {
+  let target = resolve(dirs, root, relativePath) ?
+  match Io.read(target) {
+    case Ok(text) => Ok(text)
+    case Err(err) => Err(Fs.Failed(Io.classified(err, target)))
+  }
+}
+
+/// Returns `true` if `relativePath` exists inside `root`.
+export fn exists(dirs: &Directories, root: Root, relativePath: Str) -> Bool {
+  match resolve(dirs, root, relativePath) {
+    case Ok(target) => Io.exists(target)
+    case Err(_) => false
+  }
+}
+
+/// Deletes a file or directory tree at `relativePath` inside `root`.
+export fn delete(dirs: &Directories, root: Root, relativePath: Str) -> Result[(), Fs.FsError] {
+  let target = resolve(dirs, root, relativePath) ?
+  Fs.removeTree(target)
+}

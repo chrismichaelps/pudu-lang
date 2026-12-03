@@ -1,0 +1,164 @@
+// Verifies full iOS/Android mobile native modules: Sensors, Scan, Push, Gradient,
+// Scroll, Map, AuthSession, Media.seek/volume, FileSystem, and Events 78-80.
+module UsesMobileNativeFull
+
+import Std.Fs as Fs
+import Std.Mobile.AuthSession as AuthSession
+import Std.Mobile.Events as Events
+import Std.Mobile.FileSystem as FileSystem
+import Std.Mobile.Gradient as Gradient
+import Std.Mobile.Map as Map
+import Std.Mobile.Media as Media
+import Std.Mobile.Push as Push
+import Std.Mobile.Scan as Scan
+import Std.Mobile.Scroll as Scroll
+import Std.Mobile.Sensors as Sensors
+import Std.Mobile.Stream as Stream
+import Std.Mobile.View as View
+
+fn wordAt(bytes: &Array[UInt8], offset: Int) -> UInt32 {
+  let b0 = match convertInteger[UInt32](bytes[offset]) { case Some(v) => v case None => 0u32 }
+  let b1 = match convertInteger[UInt32](bytes[offset + 1]) { case Some(v) => v case None => 0u32 }
+  let b2 = match convertInteger[UInt32](bytes[offset + 2]) { case Some(v) => v case None => 0u32 }
+  let b3 = match convertInteger[UInt32](bytes[offset + 3]) { case Some(v) => v case None => 0u32 }
+  b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+}
+
+export fn main() -> Int {
+  var passed = 0
+
+  // 1. Sensors watch/stop wire encoding + clamping + decode
+  let sw = Sensors.watch([], Sensors.Gyroscope, 5u32)
+  if wordAt(&sw, 0) == 157u32 && wordAt(&sw, 4) == 1u32 && wordAt(&sw, 8) == 10u32 {
+    passed = passed + 1
+  }
+  let ss = Sensors.stop([], Sensors.Barometer)
+  if wordAt(&ss, 0) == 157u32 && wordAt(&ss, 4) == 3u32 && wordAt(&ss, 8) == 0u32 {
+    passed = passed + 1
+  }
+  match Sensors.decode(4u32, 1250i32, 940000i32, 0i32) {
+    case Some(r) => if r.x == 1250i32 && r.y == 940000i32 { passed = passed + 1 }
+    case None => {}
+  }
+
+  // 2. Scan bitmask factory + wire encoding
+  let fmts: Array[Scan.Format] = [Scan.Qr, Scan.Ean13, Scan.Code128]
+  if Scan.maskOf(&fmts) == 11u32 { passed = passed + 1 }
+  let emptyFmts: Array[Scan.Format] = []
+  if Scan.maskOf(&emptyFmts) == Scan.ALL_FORMATS { passed = passed + 1 }
+  let sc = Scan.scan([], 9u32, &fmts)
+  if wordAt(&sc, 0) == 158u32 && wordAt(&sc, 4) == 9u32 && wordAt(&sc, 8) == 11u32 {
+    passed = passed + 1
+  }
+
+  // 3. Push token registration wire encoding + helper
+  let pr = Push.register([], 42u32)
+  if wordAt(&pr, 0) == 159u32 && wordAt(&pr, 4) == 42u32 && Push.isRegistered("abc123") && !Push.isRegistered("") {
+    passed = passed + 1
+  }
+
+  // 4. Gradient preset factory + wire encoding
+  let gr = Gradient.apply([], 7u32, Gradient.Vertical, 4278190335u32, 65535u32)
+  if wordAt(&gr, 0) == 160u32 && wordAt(&gr, 4) == 7u32 && wordAt(&gr, 8) == 500u32 && wordAt(&gr, 12) == 0u32 && wordAt(&gr, 20) == 1000u32 {
+    passed = passed + 1
+  }
+
+  // 5. Scroll config bitmask + wire encoding
+  let carousel = Scroll.carousel()
+  let scfg = Scroll.apply([], 3u32, &carousel)
+  if wordAt(&scfg, 0) == 161u32 && wordAt(&scfg, 4) == 3u32 && wordAt(&scfg, 8) == 7u32 {
+    passed = passed + 1
+  }
+
+  // 6. Map region microdegrees + wire encoding
+  let reg = Map.centered(Map.fromMilliDegrees(37775i32), Map.fromMilliDegrees(-122419i32), 25000i32, true)
+  let mr = Map.setRegion([], 5u32, &reg)
+  if wordAt(&mr, 0) == 162u32 && wordAt(&mr, 4) == 5u32 && wordAt(&mr, 24) == 1u32 {
+    passed = passed + 1
+  }
+
+  // 7. Media seek + volume clamping + wire encoding
+  let sk = Media.seek(4u32, 15000u32).toArray()
+  if wordAt(&sk, 0) == 163u32 && wordAt(&sk, 4) == 4u32 && wordAt(&sk, 8) == 15000u32 {
+    passed = passed + 1
+  }
+  let vol = Media.volume(4u32, 1500u32).toArray()
+  if wordAt(&vol, 0) == 164u32 && wordAt(&vol, 4) == 4u32 && wordAt(&vol, 8) == 1000u32 {
+    passed = passed + 1
+  }
+
+  // 8. AuthSession RFC 7636 PKCE S256 test vector + URL builder + callback verification
+  // RFC 7636 Appendix B: verifier "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk" ->
+  // challenge "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+  let challenge = AuthSession.codeChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", AuthSession.S256)
+  if challenge == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM" {
+    passed = passed + 1
+  }
+  let authReq = AuthSession.Request {
+    authorizeEndpoint: "https://auth.example.com/authorize",
+    clientId: "pudu-app",
+    redirectUri: "myapp://callback",
+    scopes: "openid",
+    state: "xyz123",
+    codeVerifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    method: AuthSession.S256
+  }
+  let url = AuthSession.authorizeUrl(&authReq)
+  if url.indexOf("code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM") >= 0 && url.indexOf("code_challenge_method=S256") >= 0 {
+    passed = passed + 1
+  }
+  match AuthSession.parseCallback("xyz123", "myapp://callback?code=auth-42&state=xyz123") {
+    case AuthSession.Authorized(code, st) => if code == "auth-42" && st == "xyz123" { passed = passed + 1 }
+    case _ => {}
+  }
+  match AuthSession.parseCallback("xyz123", "myapp://callback?code=auth-42&state=wrong") {
+    case AuthSession.StateMismatch => { passed = passed + 1 }
+    case _ => {}
+  }
+  match AuthSession.parseCallback("xyz123", "myapp://callback?error=access_denied&error_description=cancelled") {
+    case AuthSession.Denied(e, d) => if e == "access_denied" && d == "cancelled" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 9. FileSystem dirs parsing, traversal rejection, and atomic round-trip
+  match Fs.withTemporaryDirectory("pudu-mfs-", fn(tmp: Str) -> Result[Bool, Fs.FsError] {
+      let payload = tmp + "\t" + tmp + "\t" + tmp
+      match FileSystem.parseDirs(payload) {
+        case None => Ok(false)
+        case Some(dirs) => {
+          let blocked = match FileSystem.resolve(&dirs, FileSystem.Documents, "../escape.txt") {
+            case Err(Fs.OutsideBase(_)) => true
+            case _ => false
+          }
+          FileSystem.writeText(&dirs, FileSystem.Documents, "hello.txt", "pudu-native") ?
+          let got = FileSystem.readText(&dirs, FileSystem.Documents, "hello.txt") ?
+          let ok = blocked && FileSystem.exists(&dirs, FileSystem.Documents, "hello.txt") && got == "pudu-native"
+          FileSystem.delete(&dirs, FileSystem.Documents, "hello.txt") ?
+          Ok(ok && !FileSystem.exists(&dirs, FileSystem.Documents, "hello.txt"))
+        }
+      }
+    }) {
+    case Ok(true) => { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 10. Events 78, 79, 80 wire decoding
+  let ev78 = Events.eventWithWords((78u64 << 32) | 2u64, "", 0u32, [100i32, -200i32, 300i32])
+  match ev78 {
+    case View.SensorRead(k, x, y, z) => if k == 2u32 && x == 100i32 && y == -200i32 && z == 300i32 { passed = passed + 1 }
+    case _ => {}
+  }
+  let ev79 = Events.eventWithWords((79u64 << 32) | 9u64, "https://pudu.dev/qr", 0u32, [])
+  match ev79 {
+    case View.Scanned(t, s) => if t == 9u32 && s == "https://pudu.dev/qr" { passed = passed + 1 }
+    case _ => {}
+  }
+  let ev80 = Events.eventWithWords((80u64 << 32) | 42u64, "deadbeef01", 0u32, [])
+  match ev80 {
+    case View.PushToken(t, tok) => if t == 42u32 && tok == "deadbeef01" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // Expected: 20 checks
+  passed
+}

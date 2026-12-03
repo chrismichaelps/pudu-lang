@@ -1,0 +1,47 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Scan
+
+import Std.Mobile.Stream as Stream
+
+/// Supported 1D and 2D barcode symbologies.
+export type Format = Qr | Ean13 | Ean8 | Code128 | Pdf417 | Aztec | DataMatrix
+
+const FORMAT_BIT: Map[Format, UInt32] = mapOf([
+    (Qr, 1u32),
+    (Ean13, 2u32),
+    (Ean8, 4u32),
+    (Code128, 8u32),
+    (Pdf417, 16u32),
+    (Aztec, 32u32),
+    (DataMatrix, 64u32)
+  ])
+
+/// Bitmask enabling all supported barcode formats.
+export const ALL_FORMATS: UInt32 = 127u32
+
+/// Returns the single-bit wire flag for `format`.
+export fn formatBit(format: Format) -> UInt32 {
+  match FORMAT_BIT.get(format) {
+    case Some(bit) => bit
+    case None => 0u32
+  }
+}
+
+/// Combines `formats` into a wire bitmask (`ALL_FORMATS` when empty).
+export fn maskOf(formats: &Array[Format]) -> UInt32 {
+  if formats.length() == 0 { return ALL_FORMATS }
+  var mask = 0u32
+  for fmt in *formats {
+    mask = mask | formatBit(fmt)
+  }
+  mask
+}
+
+/// Opens the native scanner for `formats`; delivers `View.Scanned(tag, payload)`.
+export fn scan(out: Array[UInt8], tag: UInt32, formats: &Array[Format]) -> Array[UInt8] {
+  Stream.scanCode(out, tag, maskOf(formats))
+}
+
+/// Opens the native scanner accepting all supported formats.
+export fn scanAll(out: Array[UInt8], tag: UInt32) -> Array[UInt8] { Stream.scanCode(out, tag, ALL_FORMATS) }

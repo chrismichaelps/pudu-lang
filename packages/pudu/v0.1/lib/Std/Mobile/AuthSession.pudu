@@ -1,0 +1,131 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.AuthSession
+
+import Std.Crypto as Crypto
+import Std.Mobile.Media as Media
+import Std.Mobile.Route as Route
+
+/// RFC 7636 PKCE code challenge transformation method.
+export type Method = S256 | Plain
+
+/// OAuth 2.0 + PKCE authorization request parameters.
+export type Request = {
+  authorizeEndpoint: Str,
+  clientId: Str,
+  redirectUri: Str,
+  scopes: Str,
+  state: Str,
+  codeVerifier: Str,
+  method: Method
+}
+
+/// Verified outcome of a redirect callback URL delivered via `View.Linked`.
+export type Callback = Authorized(Str, Str) | Denied(Str, Str) | StateMismatch
+
+const METHOD_NAME: Map[Method, Str] = mapOf([(S256, "S256"), (Plain, "plain")])
+
+const B64URL: Str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+
+/// Returns the wire name of `method` (`"S256"` or `"plain"`).
+export fn methodName(method: Method) -> Str {
+  match METHOD_NAME.get(method) {
+    case Some(name) => name
+    case None => "S256"
+  }
+}
+
+fn b64Char(idx: UInt32) -> Str {
+  let pos = match convertInteger[Int](idx) {
+    case Some(v) => v
+    case None => 0
+  }
+  B64URL.slice(pos, pos + 1)
+}
+
+fn digestBytes(digest: &Crypto.Digest) -> Array[UInt32] {
+  var out: Array[UInt32] = []
+  for w in digest.words {
+    out = out.push((w >> 24) & 255u32)
+    out = out.push((w >> 16) & 255u32)
+    out = out.push((w >> 8) & 255u32)
+    out = out.push(w & 255u32)
+  }
+  out
+}
+
+fn base64UrlNoPad(bytes: &Array[UInt32]) -> Str {
+  var out = ""
+  var i = 0
+  let n = bytes.length()
+  while i < n {
+    let b0 = bytes[i]
+    let has1 = i + 1 < n
+    let has2 = i + 2 < n
+    let b1 = if has1 { bytes[i + 1] } else { 0u32 }
+    let b2 = if has2 { bytes[i + 2] } else { 0u32 }
+    let triple = (b0 << 16) | (b1 << 8) | b2
+    out = out + b64Char((triple >> 18) & 63u32)
+    out = out + b64Char((triple >> 12) & 63u32)
+    if has1 { out = out + b64Char((triple >> 6) & 63u32) }
+    if has2 { out = out + b64Char(triple & 63u32) }
+    i = i + 3
+  }
+  out
+}
+
+/// Computes the PKCE `code_challenge` for `verifier` under `method`.
+export fn codeChallenge(verifier: Str, method: Method) -> Str {
+  match method {
+    case Plain => verifier
+    case S256 => {
+      let digest = Crypto.sha256(verifier)
+      let bytes = digestBytes(&digest)
+      base64UrlNoPad(&bytes)
+    }
+  }
+}
+
+/// Builds the full OAuth 2.0 + PKCE authorization URL.
+export fn authorizeUrl(req: &Request) -> Str {
+  let sep = if req.authorizeEndpoint.indexOf("?") >= 0 { "&" } else { "?" }
+  let challenge = codeChallenge(req.codeVerifier, req.method)
+  let base =
+  req.authorizeEndpoint + sep + "response_type=code&client_id=" + req.clientId + "&redirect_uri=" + req.redirectUri + "&state=" + req.state + "&code_challenge=" + challenge + "&code_challenge_method=" + methodName(req.method)
+  if req.scopes.isEmpty() { base } else { base + "&scope=" + req.scopes }
+}
+
+/// Opens the native authentication browser sheet for `req`; emits `View.Browsed(tag)` on close.
+export fn start(tag: UInt32, req: &Request) -> Bytes { Media.browse(tag, authorizeUrl(req)) }
+
+/// Parses and validates a redirect callback URL delivered via `View.Linked`.
+export fn parseCallback(expectedState: Str, callbackUrl: Str) -> Callback {
+  match Route.parseUrl(callbackUrl) {
+    case None => StateMismatch
+    case Some(parsed) => {
+      match parsed.query.get("error") {
+        case Some(err) => {
+          let desc = match parsed.query.get("error_description") {
+            case Some(d) => d
+            case None => ""
+          }
+          Denied(err, desc)
+        }
+        case None => {
+          let gotState = match parsed.query.get("state") {
+            case Some(s) => s
+            case None => ""
+          }
+          if gotState != expectedState {
+            StateMismatch
+          } else {
+            match parsed.query.get("code") {
+              case Some(code) => if code.isEmpty() { StateMismatch } else { Authorized(code, gotState) }
+              case None => StateMismatch
+            }
+          }
+        }
+      }
+    }
+  }
+}

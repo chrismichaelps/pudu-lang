@@ -183,6 +183,7 @@ public final class PuduActivity extends Activity {
     PuduAuth.result(code, result == RESULT_OK);
     PuduMedia.result(code, result == RESULT_OK, data);
     PuduPick.result(code, result == RESULT_OK, data);
+    PuduScan.onActivityResult(code, result, data);
   }
 
   @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {

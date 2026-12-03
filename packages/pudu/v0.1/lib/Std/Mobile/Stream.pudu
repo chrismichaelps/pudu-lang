@@ -132,6 +132,14 @@ const PREFETCH_IMAGE: UInt32 = 153u32
 const IMAGE_TINT: UInt32 = 154u32
 const VIBRATE: UInt32 = 155u32
 const PRINT_HTML: UInt32 = 156u32
+const SENSOR_WATCH: UInt32 = 157u32
+const SCAN_CODE: UInt32 = 158u32
+const REGISTER_PUSH: UInt32 = 159u32
+const GRADIENT: UInt32 = 160u32
+const SCROLL_CONFIG: UInt32 = 161u32
+const MAP_REGION: UInt32 = 162u32
+const MEDIA_SEEK: UInt32 = 163u32
+const MEDIA_VOLUME: UInt32 = 164u32
 const FRAME: UInt32 = 120u32
 const TRANSFORM: UInt32 = 121u32
 const OPACITY: UInt32 = 122u32
@@ -326,6 +334,74 @@ export fn vibrate(out: Array[UInt8], durationMs: UInt32) -> Array[UInt8] {
 /// Presents the platform print dialog for `html` under `jobName`.
 export fn printHtml(out: Array[UInt8], jobName: Str, html: Str) -> Array[UInt8] {
   field(field(words(out, [PRINT_HTML]), jobName), html)
+}
+
+/// Starts or stops hardware sensor streaming (`kind`: 1 gyro, 2 mag, 3 baro, 4 pedometer; `intervalMs == 0` stops).
+export fn sensorWatch(out: Array[UInt8], kind: UInt32, intervalMs: UInt32) -> Array[UInt8] {
+  words(out, [SENSOR_WATCH, kind, intervalMs])
+}
+
+/// Opens the native camera barcode/QR code scanner (`formatsMask` bitmask of accepted formats).
+export fn scanCode(out: Array[UInt8], reported: UInt32, formatsMask: UInt32) -> Array[UInt8] {
+  words(out, [SCAN_CODE, reported, formatsMask])
+}
+
+/// Requests remote push notification registration and delivers the device token as `PushToken(reported, token)`.
+export fn registerPush(out: Array[UInt8], reported: UInt32) -> Array[UInt8] {
+  words(out, [REGISTER_PUSH, reported])
+}
+
+/// Applies a GPU linear gradient layer to `node` (start/end coords in 0..1000 permille, packed 0xRRGGBBAA colors).
+export fn gradient(
+  out: Array[UInt8],
+  node: UInt32,
+  startX: UInt32,
+  startY: UInt32,
+  endX: UInt32,
+  endY: UInt32,
+  startRgba: UInt32,
+  endRgba: UInt32
+) -> Array[UInt8] {
+  words(out, [GRADIENT, node, startX, startY, endX, endY, startRgba, endRgba])
+}
+
+/// Configures a scroll container (`flags`: bit 0 paging, bit 1 hideIndicators, bit 2 noBounce).
+export fn scrollConfig(out: Array[UInt8], node: UInt32, flags: UInt32) -> Array[UInt8] {
+  words(out, [SCROLL_CONFIG, node, flags])
+}
+
+/// Sets a map view's visible coordinate region in microdegrees (`1e-6` deg) and display flags (bit 0 showsUser).
+export fn mapRegion(
+  out: Array[UInt8],
+  node: UInt32,
+  latMicro: Int32,
+  lonMicro: Int32,
+  latDeltaMicro: Int32,
+  lonDeltaMicro: Int32,
+  flags: UInt32
+) -> Array[UInt8] {
+  words(
+    out,
+    [
+      MAP_REGION,
+      node,
+      signedWord(latMicro),
+      signedWord(lonMicro),
+      signedWord(latDeltaMicro),
+      signedWord(lonDeltaMicro),
+      flags
+    ]
+  )
+}
+
+/// Seeks a media/video node to `millis` milliseconds.
+export fn mediaSeek(out: Array[UInt8], node: UInt32, millis: UInt32) -> Array[UInt8] {
+  words(out, [MEDIA_SEEK, node, millis])
+}
+
+/// Sets a media/video node's volume in permille (`0u32` muted .. `1000u32` full).
+export fn mediaVolume(out: Array[UInt8], node: UInt32, permille: UInt32) -> Array[UInt8] {
+  words(out, [MEDIA_VOLUME, node, permille])
 }
 
 /// Shows the share sheet for `message`; SHARED with `reported` answers when it closes.

@@ -393,7 +393,7 @@ static void pudu_do_a11y_query(JNIEnv *env, pudu_reader *reader) {
 static void pudu_do_hit_slop(JNIEnv *env, pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
   uint32_t top = pudu_word(reader), right = pudu_word(reader), bottom = pudu_word(reader), left = pudu_word(reader);
-  pudu_bridge(env, "hitSlop", "(Landroid/view/View;IIII)V", pudu_node_view(node), (jint)top, (jint)right, (jint)bottom, (jint)left);
+  pudu_bridge(env, "hitSlop", "(Landroid/view/View;IIII)V", pudu_nodes[node], (jint)top, (jint)right, (jint)bottom, (jint)left);
 }
 
 static void pudu_do_prefetch_image(JNIEnv *env, pudu_reader *reader) {
@@ -403,7 +403,7 @@ static void pudu_do_prefetch_image(JNIEnv *env, pudu_reader *reader) {
 static void pudu_do_image_tint(JNIEnv *env, pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader);
   uint32_t rgba = pudu_word(reader);
-  pudu_bridge(env, "imageTint", "(Landroid/view/View;I)V", pudu_node_view(node), (jint)rgba);
+  pudu_bridge(env, "imageTint", "(Landroid/view/View;I)V", pudu_nodes[node], (jint)rgba);
 }
 
 static void pudu_do_vibrate(JNIEnv *env, pudu_reader *reader) {
@@ -414,6 +414,53 @@ static void pudu_do_print_html(JNIEnv *env, pudu_reader *reader) {
   jstring jobName = pudu_text(env, reader);
   jstring html = pudu_text(env, reader);
   pudu_bridge(env, "printHtml", "(Ljava/lang/String;Ljava/lang/String;)V", jobName, html);
+}
+
+static void pudu_do_sensor_watch(JNIEnv *env, pudu_reader *reader) {
+  uint32_t kind = pudu_word(reader), intervalMs = pudu_word(reader);
+  if (kind < 1 || kind > 4) pudu_stream_defect("watched unknown sensor kind", kind);
+  pudu_bridge(env, "sensorWatch", "(II)V", (jint)kind, (jint)intervalMs);
+}
+
+static void pudu_do_scan_code(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), mask = pudu_word(reader);
+  pudu_bridge(env, "scanCode", "(II)V", (jint)tag, (jint)mask);
+}
+
+static void pudu_do_register_push(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "registerPush", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_gradient(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t sx = pudu_word(reader), sy = pudu_word(reader), ex = pudu_word(reader), ey = pudu_word(reader);
+  uint32_t startRgba = pudu_word(reader), endRgba = pudu_word(reader);
+  pudu_bridge(env, "gradient", "(Landroid/view/View;IIIIII)V", pudu_nodes[node],
+              (jint)sx, (jint)sy, (jint)ex, (jint)ey, (jint)startRgba, (jint)endRgba);
+}
+
+static void pudu_do_scroll_config(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), flags = pudu_word(reader);
+  pudu_bridge(env, "scrollConfig", "(Landroid/view/View;I)V", pudu_nodes[node], (jint)flags);
+}
+
+static void pudu_do_map_region(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  int32_t lat = (int32_t)pudu_word(reader), lon = (int32_t)pudu_word(reader);
+  int32_t dlat = (int32_t)pudu_word(reader), dlon = (int32_t)pudu_word(reader);
+  uint32_t flags = pudu_word(reader);
+  pudu_bridge(env, "mapRegion", "(Landroid/view/View;IIIII)V", pudu_nodes[node],
+              (jint)lat, (jint)lon, (jint)dlat, (jint)dlon, (jint)flags);
+}
+
+static void pudu_do_media_seek(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), millis = pudu_word(reader);
+  pudu_bridge(env, "mediaSeek", "(Landroid/view/View;I)V", pudu_nodes[node], (jint)millis);
+}
+
+static void pudu_do_media_volume(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), permille = pudu_word(reader);
+  pudu_bridge(env, "mediaVolume", "(Landroid/view/View;I)V", pudu_nodes[node], (jint)permille);
 }
 
 static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu_reader *) = {
@@ -442,6 +489,14 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_IMAGE_TINT] = pudu_do_image_tint,
   [PUDU_UI_VIBRATE] = pudu_do_vibrate,
   [PUDU_UI_PRINT_HTML] = pudu_do_print_html,
+  [PUDU_UI_SENSOR_WATCH] = pudu_do_sensor_watch,
+  [PUDU_UI_SCAN_CODE] = pudu_do_scan_code,
+  [PUDU_UI_REGISTER_PUSH] = pudu_do_register_push,
+  [PUDU_UI_GRADIENT] = pudu_do_gradient,
+  [PUDU_UI_SCROLL_CONFIG] = pudu_do_scroll_config,
+  [PUDU_UI_MAP_REGION] = pudu_do_map_region,
+  [PUDU_UI_MEDIA_SEEK] = pudu_do_media_seek,
+  [PUDU_UI_MEDIA_VOLUME] = pudu_do_media_volume,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,

@@ -71,6 +71,9 @@ const BACKED: UInt64 = 44u64
 const CONTACT_PICKED: UInt64 = 45u64
 const FILED: UInt64 = 46u64
 const COMPLETED: UInt64 = 47u64
+const SENSOR_DATA: UInt64 = 78u64
+const SCANNED: UInt64 = 79u64
+const PUSH_TOKEN: UInt64 = 80u64
 
 /// Each event kind's constructor, given the tag and the text the host holds.
 const EVENTS: Map[UInt64, fn(UInt32, Str) -> View.Event] = mapOf([
@@ -92,7 +95,9 @@ const EVENTS: Map[UInt64, fn(UInt32, Str) -> View.Event] = mapOf([
     (NOTIFIED, |id: UInt32, _text: Str| View.Notified(id)),
     (BROWSED, |tag: UInt32, _text: Str| View.Browsed(tag)),
     (ENDED, |tag: UInt32, _text: Str| View.Ended(tag)),
-    (BACKED, |_tag: UInt32, _text: Str| View.Backed)
+    (BACKED, |_tag: UInt32, _text: Str| View.Backed),
+    (SCANNED, |tag: UInt32, code: Str| View.Scanned(tag, code)),
+    (PUSH_TOKEN, |tag: UInt32, token: Str| View.PushToken(tag, token))
   ])
 
 /// Each detailed event kind's constructor, given the tag and the detail word.
@@ -132,7 +137,8 @@ const MEASURED: Map[UInt64, fn(UInt32, UInt32, Array[Int32]) -> Option[View.Even
     (KEYBOARD, |_reported: UInt32, _bit: UInt32, values: Array[Int32]| keyboarded(&values)),
     (LOCATED, |reported: UInt32, found: UInt32, values: Array[Int32]| located(reported, Location.position(found, &values))),
     (POWERED, |reported: UInt32, state: UInt32, values: Array[Int32]| powered(reported, Device.power(state, &values))),
-    (SENSED, |_reported: UInt32, _bit: UInt32, values: Array[Int32]| sensed(Device.motion(&values)))
+    (SENSED, |_reported: UInt32, _bit: UInt32, values: Array[Int32]| sensed(Device.motion(&values))),
+    (SENSOR_DATA, |_reported: UInt32, kind: UInt32, values: Array[Int32]| sensorData(kind, &values))
   ])
 
 /// Whether a host event's kind carries text the host holds for it.
@@ -141,6 +147,7 @@ export fn carriesText(raw: UInt64) -> Bool {
   k == CHANGED || k == FETCHED || k == PASTED || k == KEYCHAIN_VALUE || k == MEDIA_PICKED || k == DIRS_EVENT
     || k == LOCALIZED || k == PREF_VALUE || k == WS_EVENT || k == BIOMETRIC_RESULT || k == NOTIFY_RESULT
     || k == LINKED || k == RESTORED || k == STORED || k == DESCRIBED || k == IMAGE_PICKED || k == CONTACT_PICKED || k == FILED
+    || k == SCANNED || k == PUSH_TOKEN
 }
 
 /// Whether a host event's kind carries a detail word the host holds for it.
@@ -275,6 +282,11 @@ fn powered(reported: UInt32, found: Option[Device.Power]) -> Option[View.Event] 
 fn sensed(found: Option[Device.Motion]) -> Option[View.Event] {
   let motion = found ?
   Some(View.Sensed(motion))
+}
+
+fn sensorData(kind: UInt32, values: &Array[Int32]) -> Option[View.Event] {
+  if values.length() < 3 { return None }
+  Some(View.SensorRead(kind, values[0], values[1], values[2]))
 }
 
 // A picked image's copy when the detail word is 1, a cancellation when it is

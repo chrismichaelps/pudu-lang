@@ -115,6 +115,9 @@ export type Event
   | ContactPicked(UInt32, Option[Pick.Contact])
   | Filed(UInt32, Option[Str])
   | Completed(UInt32, Bool)
+  | SensorRead(UInt32, Int32, Int32, Int32)
+  | Scanned(UInt32, Str)
+  | PushToken(UInt32, Str)
   | Stopped
 
 /// A node the platform shows: its id, the view it shows, and the nodes of

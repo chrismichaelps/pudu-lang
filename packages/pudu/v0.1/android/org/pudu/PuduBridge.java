@@ -615,6 +615,18 @@ public final class PuduBridge {
   static void imageTint(View view, int rgba) { PuduImage.tint(view, rgba); }
   static void vibrate(int durationMs) { PuduSystem.vibrate(durationMs); }
   static void printHtml(String jobName, String html) { PuduSystem.printHtml(jobName, html); }
+  static void sensorWatch(int kind, int intervalMs) { PuduDevice.sensorWatch(kind, intervalMs); }
+  static void scanCode(int tag, int formatsMask) { PuduScan.scan(tag, formatsMask); }
+  static void registerPush(int tag) { PuduNotify.registerPush(tag); }
+  static void gradient(View view, int sx, int sy, int ex, int ey, int startRgba, int endRgba) {
+    PuduSurface.gradient(view, sx, sy, ex, ey, startRgba, endRgba);
+  }
+  static void scrollConfig(View view, int flags) { PuduSurface.scrollConfig(view, flags); }
+  static void mapRegion(View view, int latMicro, int lonMicro, int latDeltaMicro, int lonDeltaMicro, int flags) {
+    PuduSurface.mapRegion(view, latMicro, lonMicro, latDeltaMicro, lonDeltaMicro, flags);
+  }
+  static void mediaSeek(View view, int millis) { PuduWeb.mediaSeek(view, millis); }
+  static void mediaVolume(View view, int permille) { PuduWeb.mediaVolume(view, permille); }
 
   static void traits(View view, int mask) { PuduAccess.of(view).traits(mask); }
   static void accessHint(View view, String hint) { PuduAccess.of(view).hint(hint); }
