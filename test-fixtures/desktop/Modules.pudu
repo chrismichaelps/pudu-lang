@@ -7,8 +7,10 @@ import Std.Desktop.Bridge as Bridge
 import Std.Desktop.Capability as Capability
 import Std.Desktop.Chrome as Chrome
 import Std.Desktop.Delta as Delta
+import Std.Desktop.Device as Device
 import Std.Desktop.Instance as Instance
 import Std.Desktop.Ipc as Ipc
+import Std.Desktop.Lifecycle as Lifecycle
 import Std.Desktop.Native as Native
 import Std.Desktop.Plugin as Plugin
 import Std.Desktop.Protocol as Protocol
@@ -16,6 +18,7 @@ import Std.Desktop.Records as Records
 import Std.Desktop.Reload as Reload
 import Std.Desktop.Shape as Shape
 import Std.Desktop.Shortcut as Shortcut
+import Std.Desktop.Storage as Storage
 import Std.Desktop.System as System
 import Std.Desktop.Tray as Tray
 import Std.Desktop.Update as Update
@@ -478,6 +481,45 @@ fn osIntegration(tally: Tally) -> Tally {
   t = check(t, "windows deferred swap script builds with relaunch", okSwapValid)
   let badSwapCfg = Update.Config{..winCfg, root: "C:\\App&calc.exe"}
   t = check(t, "windows deferred swap refuses shell metacharacters", match Update.deferredSwapScript(&badSwapCfg, None) { case Err(Update.Install(_)) => true case _ => false })
+
+  // Desktop Device facts & standard directories
+  let devFacts = Device.facts("PuduNotes")
+  let pName = Device.platformName(devFacts.platform)
+  t = check(t, "device facts report platform, locale and directories", (pName == "macos" || pName == "linux" || pName == "windows") && !devFacts.locale.isEmpty() && !devFacts.directories.config.isEmpty() && devFacts.directories.config.contains("PuduNotes"))
+
+  // Desktop Storage: Plain JSON round-trip + Secure Vault round-trip + key validation
+  let tmpStorePath = devFacts.directories.temp + "/pudu-modules-storage-test.json"
+  let store = Storage.openAt("dev.pudu.desktop.selftest", tmpStorePath)
+  t = check(t, "storage rejects empty key", match Storage.write(&store, Storage.Plain, "", "x") { case Err(Storage.EmptyKey(_)) => true case _ => false })
+  let wPlain = Storage.write(&store, Storage.Plain, "theme", "dark")
+  let rPlain = Storage.read(&store, Storage.Plain, "theme")
+  let kPlain = Storage.keys(&store)
+  let dPlain = Storage.remove(&store, Storage.Plain, "theme")
+  let afterPlain = Storage.read(&store, Storage.Plain, "theme")
+  t = check(t, "storage plain write/read/keys/remove round-trip", wPlain == Ok(()) && rPlain == Ok(Some("dark")) && kPlain == Ok(["theme"]) && dPlain == Ok(()) && afterPlain == Ok(None))
+  if Vault.isAvailable() {
+    let wSec = Storage.write(&store, Storage.Secure, "storage-secure-key", "secret-val")
+    let rSec = Storage.read(&store, Storage.Secure, "storage-secure-key")
+    let dSec = Storage.remove(&store, Storage.Secure, "storage-secure-key")
+    let aSec = Storage.read(&store, Storage.Secure, "storage-secure-key")
+    t = check(t, "storage secure delegates to Vault", wSec == Ok(()) && rSec == Ok(Some("secret-val")) && dSec == Ok(()) && aSec == Ok(None))
+  }
+
+  // Desktop Lifecycle: phases, state restoration, scheduled notifications
+  t = check(t, "lifecycle phaseOf classifies power and focus events", Lifecycle.phaseOf(&Webview.PowerChanged("suspend")) == Some(Lifecycle.Suspended) && Lifecycle.phaseOf(&Webview.PowerChanged("resume")) == Some(Lifecycle.Foreground) && Lifecycle.phaseOf(&Webview.Focused(1, false)) == Some(Lifecycle.Background))
+  let saved = Lifecycle.saveState(&store, "\{\"route\":\"/inbox\"\}")
+  let restored = Lifecycle.restoreState(&store)
+  let cleared = Lifecycle.clearState(&store)
+  let afterClear = Lifecycle.restoreState(&store)
+  t = check(t, "lifecycle state save/restore/clear round-trip", saved == Ok(()) && restored == Ok(Some("\{\"route\":\"/inbox\"\}")) && cleared == Ok(()) && afterClear == Ok(None))
+  let _ = removeFile(tmpStorePath)
+  var sched = Lifecycle.emptyScheduler()
+  sched = Lifecycle.schedule(&sched, Lifecycle.Scheduled{id: "n1", title: "Ping", body: "Ready", subtitle: "", silent: false, deliverAtMs: 1000})
+  sched = Lifecycle.schedule(&sched, Lifecycle.Scheduled{id: "n2", title: "Later", body: "Wait", subtitle: "", silent: true, deliverAtMs: 5000})
+  sched = Lifecycle.cancel(&sched, "n2")
+  let (schedAfterEarly, earlyCmds) = Lifecycle.due(&sched, 500)
+  let (schedAfterDue, dueCmds) = Lifecycle.due(&schedAfterEarly, 1000)
+  t = check(t, "lifecycle scheduler fires due notifications and respects cancel", earlyCmds.isEmpty() && dueCmds.length() == 1 && dueCmds[0][0] == "system" && dueCmds[0][1] == "notify" && dueCmds[0][2] == "n1" && schedAfterDue.pending.isEmpty())
   t
 }
 
