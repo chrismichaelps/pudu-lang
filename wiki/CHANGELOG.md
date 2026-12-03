@@ -12,6 +12,7 @@ tags: [changelog]
 - [[Std Mobile Stream]] adds `hitSlop` (opcode 152) expanding a control's touch area on iOS (`UIView (PuduHitSlop)`) and Android (`TouchDelegate`).
 - [[Std Mobile Adaptive]] adds responsive `Compact`/`Regular`/`Expanded` size-class layout policy (`breakpoint`, `choose`, `columns`, `split`, `contentWidth`); [[Std Mobile Route]] adds typed deep-link and universal-link URL routing (`parseUrl`, `matchPattern`, `resolve`).
 - [[Std Mobile Feedback]] adds confirmation dialogs (`confirm`) and typed status banners (`banner`); [[Std Mobile Sections]] adds `prefetchRange` and `isNearEnd`; [[Std Mobile Spring]] adds `Curve` easing, `Extrapolate` interpolation, and inertial `stepDecay`; [[Std Mobile Theme]] adds `scaledFont`, `hairline`, and `pixelSnap`. Updated [[Pudu Native iOS UI]] ledger rows accordingly.
+- [[Std Mobile Image]] adds remote image cache prefetching (`prefetch`, `prefetchAll`, opcode 153) and sRGB image tinting (`tint`, `clearTint`, opcode 154) on iOS (`pudu_ios_image.h`) and Android (`PuduImage.java`); [[Std Mobile Feedback]] adds `vibrate` / `cancelVibration` (opcode 155); [[Std Mobile System]] adds native HTML printing (`printHtml`, opcode 156) via `UIPrintInteractionController` on iOS and `PrintManager` on Android.
 
 ## 2026-12-02 — iOS simulator workflow starts again (#1105)
 
