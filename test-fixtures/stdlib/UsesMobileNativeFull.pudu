@@ -19,6 +19,7 @@ import Std.Mobile.Intent as Intent
 import Std.Mobile.Map as Map
 import Std.Mobile.Media as Media
 import Std.Mobile.MediaLibrary as MediaLibrary
+import Std.Mobile.Permission as Permission
 import Std.Mobile.Push as Push
 import Std.Mobile.Scan as Scan
 import Std.Mobile.ScreenCapture as ScreenCapture
@@ -307,6 +308,28 @@ export fn main() -> Int {
     case _ => {}
   }
 
-  // Expected: 49 checks
+  // 22. Unified 19-kind Permissions API (requestMultiple, blocked/missing/allAllowed helpers)
+  if Permission.allKinds().length() == 19 && Permission.key(Permission.SpeechRecognition) == "speech-recognition" && Permission.key(Permission.Tracking) == "tracking" && Permission.key(Permission.Storage) == "storage" {
+    passed = passed + 1
+  }
+  let multi = Permission.requestMultiple(&[Permission.Camera, Permission.Location, Permission.Notifications]).toArray()
+  if multi.length() == 24 && wordAt(&multi, 0) == 52u32 && wordAt(&multi, 4) == 0u32 && wordAt(&multi, 8) == 52u32 && wordAt(&multi, 12) == 4u32 && wordAt(&multi, 16) == 52u32 && wordAt(&multi, 20) == 6u32 {
+    passed = passed + 1
+  }
+  let ptab = Permission.recorded(
+    Permission.recorded(
+      Permission.recorded(Permission.table(), Permission.Camera, Permission.Granted),
+      Permission.Location,
+      Permission.Blocked
+    ),
+    Permission.Notifications,
+    Permission.NotAsked
+  )
+  let reqs: Array[Permission.Kind] = [Permission.Camera, Permission.Location, Permission.Notifications]
+  if !Permission.allAllowed(&ptab, &reqs) && Permission.anyBlocked(&ptab, &reqs) && Permission.blocked(&ptab, &reqs).length() == 1 && Permission.missing(&ptab, &reqs).length() == 2 && Permission.isBlocked(Permission.Blocked) && Permission.canRequest(Permission.Denied) && Permission.isUnavailable(Permission.Unavailable) {
+    passed = passed + 1
+  }
+
+  // Expected: 52 checks
   passed
 }
