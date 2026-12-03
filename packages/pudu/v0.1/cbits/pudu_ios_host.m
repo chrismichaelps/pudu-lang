@@ -45,6 +45,7 @@
 #include "pudu_ios_extended.h"
 #include "pudu_ios_tools.h"
 #include "pudu_ios_hardware.h"
+#include "pudu_ios_commerce.h"
 #include "pudu_ios_capability_test.h"
 
 static UIView *pudu_surface;
@@ -640,6 +641,13 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_GEOFENCE] = pudu_do_geofence,
   [PUDU_UI_BLE_SCAN] = pudu_do_ble_scan,
   [PUDU_UI_NFC_SCAN] = pudu_do_nfc_scan,
+  [PUDU_UI_IAP_QUERY] = pudu_do_iap_query,
+  [PUDU_UI_IAP_PURCHASE] = pudu_do_iap_purchase,
+  [PUDU_UI_IAP_RESTORE] = pudu_do_iap_restore,
+  [PUDU_UI_AUDIO_SESSION] = pudu_do_audio_session,
+  [PUDU_UI_AUDIO_RECORD] = pudu_do_audio_record,
+  [PUDU_UI_DIAG_QUERY] = pudu_do_diag_query,
+  [PUDU_UI_LIVE_PROGRESS] = pudu_do_live_progress,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,

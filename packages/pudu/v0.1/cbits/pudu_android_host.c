@@ -582,6 +582,43 @@ static void pudu_do_nfc_scan(JNIEnv *env, pudu_reader *reader) {
   pudu_bridge(env, "nfcScan", "(ILjava/lang/String;)V", (jint)tag, prompt);
 }
 
+static void pudu_do_iap_query(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring ids = pudu_text(env, reader);
+  pudu_bridge(env, "iapQuery", "(ILjava/lang/String;)V", (jint)tag, ids);
+}
+
+static void pudu_do_iap_purchase(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring pid = pudu_text(env, reader);
+  pudu_bridge(env, "iapPurchase", "(ILjava/lang/String;)V", (jint)tag, pid);
+}
+
+static void pudu_do_iap_restore(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "iapRestore", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_audio_session(JNIEnv *env, pudu_reader *reader) {
+  uint32_t cat = pudu_word(reader), flags = pudu_word(reader);
+  pudu_bridge(env, "audioSession", "(II)V", (jint)cat, (jint)flags);
+}
+
+static void pudu_do_audio_record(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), active = pudu_word(reader), hz = pudu_word(reader);
+  pudu_bridge(env, "audioRecord", "(IZI)V", (jint)tag, (jboolean)(active != 0), (jint)hz);
+}
+
+static void pudu_do_diag_query(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "diagQuery", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_live_progress(JNIEnv *env, pudu_reader *reader) {
+  uint32_t id = pudu_word(reader), prog = pudu_word(reader), maxProg = pudu_word(reader);
+  jstring title = pudu_text(env, reader), body = pudu_text(env, reader);
+  pudu_bridge(env, "liveProgress", "(IIILjava/lang/String;Ljava/lang/String;)V",
+              (jint)id, (jint)prog, (jint)maxProg, title, body);
+}
+
 static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu_reader *) = {
   [PUDU_UI_CREATE] = pudu_do_create, [PUDU_UI_TEXT] = pudu_do_text, [PUDU_UI_APPEND] = pudu_do_append,
   [PUDU_UI_ROOT] = pudu_do_root, [PUDU_UI_TAG] = pudu_do_tag, [PUDU_UI_RESET] = pudu_do_reset,
@@ -638,6 +675,13 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_GEOFENCE] = pudu_do_geofence,
   [PUDU_UI_BLE_SCAN] = pudu_do_ble_scan,
   [PUDU_UI_NFC_SCAN] = pudu_do_nfc_scan,
+  [PUDU_UI_IAP_QUERY] = pudu_do_iap_query,
+  [PUDU_UI_IAP_PURCHASE] = pudu_do_iap_purchase,
+  [PUDU_UI_IAP_RESTORE] = pudu_do_iap_restore,
+  [PUDU_UI_AUDIO_SESSION] = pudu_do_audio_session,
+  [PUDU_UI_AUDIO_RECORD] = pudu_do_audio_record,
+  [PUDU_UI_DIAG_QUERY] = pudu_do_diag_query,
+  [PUDU_UI_LIVE_PROGRESS] = pudu_do_live_progress,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,

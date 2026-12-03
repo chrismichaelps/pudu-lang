@@ -1,0 +1,41 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Diagnostics
+
+import Std.Mobile.Stream as Stream
+
+/// Device thermal pressure level.
+export type Thermal = Nominal | Fair | Serious | Critical
+
+/// Decoded thermal and resource snapshot.
+export type Report = {
+  thermal: Thermal,
+  freeDiskMb: Str,
+  totalRamMb: Str
+}
+
+const CODE_THERMAL: Map[UInt32, Thermal] = mapOf([
+    (0u32, Nominal),
+    (1u32, Fair),
+    (2u32, Serious),
+    (3u32, Critical)
+  ])
+
+/// Queries native thermal, disk, and memory telemetry (`View.DiagReport`).
+export fn query(reported: UInt32) -> Bytes { bytesOf(Stream.diagQuery([], reported)) }
+
+/// Decodes a wire thermal code (`0..3`) into `Thermal`.
+export fn thermalOf(code: UInt32) -> Thermal {
+  match CODE_THERMAL.get(code) {
+    case Some(t) => t
+    case None => Nominal
+  }
+}
+
+/// Parses `View.DiagReport(reported, thermalCode, "freeDiskMb\ttotalRamMb")`.
+export fn parse(thermalCode: UInt32, payload: Str) -> Report {
+  let parts = payload.split("\t")
+  let disk = if parts.length() >= 1 { parts[0] } else { "0" }
+  let ram = if parts.length() >= 2 { parts[1] } else { "0" }
+  Report{thermal: thermalOf(thermalCode), freeDiskMb: disk, totalRamMb: ram}
+}

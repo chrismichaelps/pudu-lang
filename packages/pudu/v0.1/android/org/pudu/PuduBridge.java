@@ -653,6 +653,15 @@ public final class PuduBridge {
   }
   static void bleScan(boolean active, String serviceUuid) { PuduHardware.bleScan(active, serviceUuid); }
   static void nfcScan(int tag, String prompt) { PuduHardware.nfcScan(tag, prompt); }
+  static void iapQuery(int tag, String productIds) { PuduCommerce.iapQuery(tag, productIds); }
+  static void iapPurchase(int tag, String productId) { PuduCommerce.iapPurchase(tag, productId); }
+  static void iapRestore(int tag) { PuduCommerce.iapRestore(tag); }
+  static void audioSession(int categoryCode, int flags) { PuduCommerce.audioSession(categoryCode, flags); }
+  static void audioRecord(int tag, boolean active, int sampleRate) { PuduCommerce.audioRecord(tag, active, sampleRate); }
+  static void diagQuery(int tag) { PuduCommerce.diagQuery(tag); }
+  static void liveProgress(int id, int progress, int maxProgress, String title, String body) {
+    PuduCommerce.liveProgress(id, progress, maxProgress, title, body);
+  }
 
   static void traits(View view, int mask) { PuduAccess.of(view).traits(mask); }
   static void accessHint(View view, String hint) { PuduAccess.of(view).hint(hint); }

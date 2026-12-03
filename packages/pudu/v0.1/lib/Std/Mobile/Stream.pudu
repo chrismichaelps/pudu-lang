@@ -162,6 +162,13 @@ const SPEECH_LISTEN: UInt32 = 183u32
 const GEOFENCE: UInt32 = 184u32
 const BLE_SCAN: UInt32 = 185u32
 const NFC_SCAN: UInt32 = 186u32
+const IAP_QUERY: UInt32 = 187u32
+const IAP_PURCHASE: UInt32 = 188u32
+const IAP_RESTORE: UInt32 = 189u32
+const AUDIO_SESSION: UInt32 = 190u32
+const AUDIO_RECORD: UInt32 = 191u32
+const DIAG_QUERY: UInt32 = 192u32
+const LIVE_PROGRESS: UInt32 = 193u32
 const FRAME: UInt32 = 120u32
 const TRANSFORM: UInt32 = 121u32
 const OPACITY: UInt32 = 122u32
@@ -550,6 +557,48 @@ export fn bleScan(out: Array[UInt8], active: Bool, serviceUuid: Str) -> Array[UI
 /// Starts an NFC NDEF tag read session with optional `prompt` (`View.NfcRead`).
 export fn nfcScan(out: Array[UInt8], reported: UInt32, prompt: Str) -> Array[UInt8] {
   field(words(out, [NFC_SCAN, reported]), prompt)
+}
+
+/// Queries in-app purchase product metadata (`productIds` newline-separated; delivers `View.IapProducts`).
+export fn iapQuery(out: Array[UInt8], reported: UInt32, productIds: Str) -> Array[UInt8] {
+  field(words(out, [IAP_QUERY, reported]), productIds)
+}
+
+/// Launches the native purchase sheet for `productId` (`View.IapPurchased`).
+export fn iapPurchase(out: Array[UInt8], reported: UInt32, productId: Str) -> Array[UInt8] {
+  field(words(out, [IAP_PURCHASE, reported]), productId)
+}
+
+/// Restores completed non-consumable / subscription purchases (`View.IapPurchased`).
+export fn iapRestore(out: Array[UInt8], reported: UInt32) -> Array[UInt8] {
+  words(out, [IAP_RESTORE, reported])
+}
+
+/// Configures the native audio session (`categoryCode`: 0 ambient, 1 playback, 2 record, 3 playAndRecord; `flags`: b0 mix, b1 bluetooth).
+export fn audioSession(out: Array[UInt8], categoryCode: UInt32, flags: UInt32) -> Array[UInt8] {
+  words(out, [AUDIO_SESSION, categoryCode, flags])
+}
+
+/// Starts (`active = true`) or stops (`false`) AAC audio recording (`View.AudioRecorded`).
+export fn audioRecord(out: Array[UInt8], reported: UInt32, active: Bool, sampleRate: UInt32) -> Array[UInt8] {
+  words(out, [AUDIO_RECORD, reported, if active { 1u32 } else { 0u32 }, sampleRate])
+}
+
+/// Queries thermal state, free storage MB, and total RAM MB (`View.DiagReport`).
+export fn diagQuery(out: Array[UInt8], reported: UInt32) -> Array[UInt8] {
+  words(out, [DIAG_QUERY, reported])
+}
+
+/// Shows/updates (`max > 0`) or dismisses (`max == 0`) an ongoing live progress notification.
+export fn liveProgress(
+  out: Array[UInt8],
+  id: UInt32,
+  progress: UInt32,
+  maxProgress: UInt32,
+  title: Str,
+  body: Str
+) -> Array[UInt8] {
+  field(field(words(out, [LIVE_PROGRESS, id, progress, maxProgress]), title), body)
 }
 
 /// Shows the share sheet for `message`; SHARED with `reported` answers when it closes.

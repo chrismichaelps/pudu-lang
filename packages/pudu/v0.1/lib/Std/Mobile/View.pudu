@@ -135,6 +135,10 @@ export type Event
   | GeofenceEvent(UInt32, Str)
   | BleDevice(Int32, Str)
   | NfcRead(UInt32, Bool, Str)
+  | IapProducts(UInt32, Str)
+  | IapPurchased(UInt32, Bool, Str)
+  | AudioRecorded(UInt32, Bool, Str)
+  | DiagReport(UInt32, UInt32, Str)
   | Stopped
 
 /// A node the platform shows: its id, the view it shows, and the nodes of

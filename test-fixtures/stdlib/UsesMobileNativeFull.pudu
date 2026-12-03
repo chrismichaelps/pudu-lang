@@ -5,12 +5,14 @@ module UsesMobileNativeFull
 import Std.Fs as Fs
 import Std.Mobile.AppleAuth as AppleAuth
 import Std.Mobile.Application as Application
+import Std.Mobile.AudioRecorder as AudioRecorder
 import Std.Mobile.AuthSession as AuthSession
 import Std.Mobile.BackgroundTask as BackgroundTask
 import Std.Mobile.Bluetooth as Bluetooth
 import Std.Mobile.Cellular as Cellular
 import Std.Mobile.Clipboard as Clipboard
 import Std.Mobile.Database as Database
+import Std.Mobile.Diagnostics as Diagnostics
 import Std.Mobile.Events as Events
 import Std.Mobile.FileSystem as FileSystem
 import Std.Mobile.Geocoding as Geocoding
@@ -18,11 +20,13 @@ import Std.Mobile.Geofence as Geofence
 import Std.Mobile.Gradient as Gradient
 import Std.Mobile.ImageManipulator as ImageManipulator
 import Std.Mobile.Intent as Intent
+import Std.Mobile.LiveProgress as LiveProgress
 import Std.Mobile.Map as Map
 import Std.Mobile.Media as Media
 import Std.Mobile.MediaLibrary as MediaLibrary
 import Std.Mobile.Nfc as Nfc
 import Std.Mobile.Permission as Permission
+import Std.Mobile.Purchases as Purchases
 import Std.Mobile.Push as Push
 import Std.Mobile.QuickActions as QuickActions
 import Std.Mobile.Scan as Scan
@@ -389,6 +393,51 @@ export fn main() -> Int {
     case _ => {}
   }
 
-  // Expected: 63 checks
+  // 26. In-App Purchases (187..189 / 98..99)
+  let iapQ = Purchases.query(18u32, &["pro_monthly", "pro_yearly"]).toArray()
+  let iapP = Purchases.purchase(18u32, "pro_monthly").toArray()
+  let iapR = Purchases.restore(18u32).toArray()
+  if wordAt(&iapQ, 0) == 187u32 && wordAt(&iapP, 0) == 188u32 && wordAt(&iapR, 0) == 189u32 { passed = passed + 1 }
+  match Events.eventWithWords((98u64 << 32) | 18u64, "pro_monthly\tPro\t$9.99\tMonthly", 0u32, []) {
+    case View.IapProducts(t, cat) => {
+      let prods = Purchases.parseProducts(cat)
+      if t == 18u32 && prods.length() == 1 && prods[0].id == "pro_monthly" { passed = passed + 1 }
+    }
+    case _ => {}
+  }
+  match Events.eventWithWords((99u64 << 32) | 18u64, "pro_monthly", 1u32, []) {
+    case View.IapPurchased(t, ok, pid) => if t == 18u32 && ok && pid == "pro_monthly" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 27. AudioRecorder & AudioSession (190..191 / 100)
+  let asess = AudioRecorder.configureSession(&AudioRecorder.SessionConfig{category: AudioRecorder.PlayAndRecord, mixWithOthers: true, allowBluetooth: true}).toArray()
+  if wordAt(&asess, 0) == 190u32 && wordAt(&asess, 4) == 3u32 && wordAt(&asess, 8) == 3u32 { passed = passed + 1 }
+  let arec = AudioRecorder.start(19u32, 0u32).toArray()
+  let astop = AudioRecorder.stop(19u32).toArray()
+  if wordAt(&arec, 0) == 191u32 && wordAt(&arec, 8) == 1u32 && wordAt(&arec, 12) == 44100u32 && wordAt(&astop, 8) == 0u32 { passed = passed + 1 }
+  match Events.eventWithWords((100u64 << 32) | 19u64, "/tmp/rec.m4a", 1u32, []) {
+    case View.AudioRecorded(t, ok, p) => if t == 19u32 && ok && p == "/tmp/rec.m4a" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 28. Diagnostics (192 / 101) + LiveProgress (193)
+  let dq = Diagnostics.query(20u32).toArray()
+  if wordAt(&dq, 0) == 192u32 && wordAt(&dq, 4) == 20u32 { passed = passed + 1 }
+  match Events.eventWithWords((101u64 << 32) | 20u64, "24000\t8192", 2u32, []) {
+    case View.DiagReport(t, th, payload) => {
+      let rep = Diagnostics.parse(th, payload)
+      match rep.thermal {
+        case Diagnostics.Serious => if t == 20u32 && rep.freeDiskMb == "24000" && rep.totalRamMb == "8192" { passed = passed + 1 }
+        case _ => {}
+      }
+    }
+    case _ => {}
+  }
+  let lp = LiveProgress.update(1u32, 150u32, 100u32, "Sync", "Uploading").toArray()
+  let lpd = LiveProgress.dismiss(1u32).toArray()
+  if wordAt(&lp, 0) == 193u32 && wordAt(&lp, 8) == 100u32 && wordAt(&lp, 12) == 100u32 && wordAt(&lpd, 12) == 0u32 { passed = passed + 1 }
+
+  // Expected: 72 checks
   passed
 }
