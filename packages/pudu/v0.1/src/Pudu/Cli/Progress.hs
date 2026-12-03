@@ -19,6 +19,7 @@ module Pudu.Cli.Progress
   , painter
   , BuildPipeline
   , startBuildPipeline
+  , startBuildPipelineJson
   , startPipelineStep
   , finishPipelineStep
   , failPipelineStep
@@ -194,26 +195,43 @@ data ActiveStep = ActiveStep
   , activeTicker :: !(Maybe ThreadId)
   }
 
+data StageRecord = StageRecord
+  { stageName :: !Text
+  , stageSeconds :: !Double
+  , stageOk :: !Bool
+  , stageDetail :: !(Maybe Text)
+  }
+
 data BuildPipeline = BuildPipeline
   { pipelineStartedAt :: !UTCTime
   , pipelineTotal :: !Int
   , pipelineNextIndex :: !(MVar Int)
   , pipelineActive :: !(MVar (Maybe ActiveStep))
+  , pipelineStages :: !(MVar [StageRecord])
   , pipelineTerminal :: !Bool
+  , pipelineJson :: !Bool
   , pipelinePaint :: !Paint
   }
 
 startBuildPipeline :: Text -> Text -> Int -> IO BuildPipeline
-startBuildPipeline name target total = do
+startBuildPipeline name target total = startBuildPipelineMode False name target total
+
+startBuildPipelineJson :: Text -> Text -> Int -> IO BuildPipeline
+startBuildPipelineJson name target total = startBuildPipelineMode True name target total
+
+startBuildPipelineMode :: Bool -> Text -> Text -> Int -> IO BuildPipeline
+startBuildPipelineMode jsonMode name target total = do
   started <- getCurrentTime
   nextIdx <- newMVar 1
   active <- newMVar Nothing
+  stages <- newMVar []
   terminal <- hIsTerminalDevice stderr
   paint <- painterFor stderr
-  TextIO.hPutStrLn stderr
-    (paintStrong paint ("▸ Building " <> name) <> " " <> paintDim paint ("(" <> target <> ")"))
-  hFlush stderr
-  pure (BuildPipeline started total nextIdx active terminal paint)
+  when (not jsonMode) $ do
+    TextIO.hPutStrLn stderr
+      (paintStrong paint ("▸ Building " <> name) <> " " <> paintDim paint ("(" <> target <> ")"))
+    hFlush stderr
+  pure (BuildPipeline started total nextIdx active stages (terminal && not jsonMode) jsonMode paint)
 
 startPipelineStep :: BuildPipeline -> Text -> IO ()
 startPipelineStep pipeline label = do
@@ -222,22 +240,24 @@ startPipelineStep pipeline label = do
   modifyMVar_ (pipelineNextIndex pipeline) (pure . (+ 1))
   let prefix = "[" <> Text.pack (show idx) <> "/" <> Text.pack (show (pipelineTotal pipeline)) <> "] "
   ticker <-
-    if pipelineTerminal pipeline
-      then do
-        let tick n = do
-              t <- getCurrentTime
-              let line = "  " <> paintChanged (pipelinePaint pipeline) (spinner n)
-                    <> " " <> paintDim (pipelinePaint pipeline) prefix
-                    <> label <> "  " <> paintDim (pipelinePaint pipeline) (seconds t now)
-              TextIO.hPutStr stderr ("\r\ESC[K" <> line)
-              hFlush stderr
-              threadDelay 80000
-              tick (n + 1)
-        Just <$> forkIO (tick 0)
-      else do
-        TextIO.hPutStrLn stderr ("  " <> prefix <> label <> " ...")
-        hFlush stderr
-        pure Nothing
+    if pipelineJson pipeline
+      then pure Nothing
+      else if pipelineTerminal pipeline
+        then do
+          let tick n = do
+                t <- getCurrentTime
+                let line = "  " <> paintChanged (pipelinePaint pipeline) (spinner n)
+                      <> " " <> paintDim (pipelinePaint pipeline) prefix
+                      <> label <> "  " <> paintDim (pipelinePaint pipeline) (seconds t now)
+                TextIO.hPutStr stderr ("\r\ESC[K" <> line)
+                hFlush stderr
+                threadDelay 80000
+                tick (n + 1)
+          Just <$> forkIO (tick 0)
+        else do
+          TextIO.hPutStrLn stderr ("  " <> prefix <> label <> " ...")
+          hFlush stderr
+          pure Nothing
   modifyMVar_ (pipelineActive pipeline) (const (pure (Just (ActiveStep idx label now ticker))))
 
 finishPipelineStep :: BuildPipeline -> Maybe Text -> IO ()
@@ -255,15 +275,18 @@ settlePipelineStep pipeline ok detail = do
     Nothing -> pure ()
     Just step -> do
       mapM_ killThread (activeTicker step)
-      when (pipelineTerminal pipeline) $ do
-        TextIO.hPutStr stderr "\r\ESC[K"
-      let paint = pipelinePaint pipeline
-          glyph = if ok then paintAdded paint "✓" else paintRemoved paint "✗"
-          prefix = paintDim paint ("[" <> Text.pack (show (activeIndex step)) <> "/" <> Text.pack (show (pipelineTotal pipeline)) <> "] ")
-          extra = maybe "" (\d -> " " <> paintDim paint ("· " <> d)) detail
-          dur = paintDim paint (seconds now (activeStartedAt step))
-      TextIO.hPutStrLn stderr ("  " <> glyph <> " " <> prefix <> activeLabel step <> extra <> "  " <> dur)
-      hFlush stderr
+      let secs = elapsed now (activeStartedAt step)
+      modifyMVar_ (pipelineStages pipeline) (pure . (StageRecord (activeLabel step) secs ok detail :))
+      when (not (pipelineJson pipeline)) $ do
+        when (pipelineTerminal pipeline) $ do
+          TextIO.hPutStr stderr "\r\ESC[K"
+        let paint = pipelinePaint pipeline
+            glyph = if ok then paintAdded paint "✓" else paintRemoved paint "✗"
+            prefix = paintDim paint ("[" <> Text.pack (show (activeIndex step)) <> "/" <> Text.pack (show (pipelineTotal pipeline)) <> "] ")
+            extra = maybe "" (\d -> " " <> paintDim paint ("· " <> d)) detail
+            dur = paintDim paint (milliseconds secs)
+        TextIO.hPutStrLn stderr ("  " <> glyph <> " " <> prefix <> activeLabel step <> extra <> "  " <> dur)
+        hFlush stderr
 
 runPipelineStep :: BuildPipeline -> Text -> IO a -> IO a
 runPipelineStep pipeline label action = do
@@ -278,13 +301,29 @@ finishBuildPipeline pipeline summary = finishBuildPipelineWith pipeline summary 
 finishBuildPipelineWith :: BuildPipeline -> Text -> [(Text, Text)] -> IO ()
 finishBuildPipelineWith pipeline summary details = do
   now <- getCurrentTime
-  let paint = pipelinePaint pipeline
-  TextIO.hPutStrLn stderr
-    (paintAdded paint "✓" <> " " <> paintStrong paint summary <> " " <> paintDim paint ("(" <> seconds now (pipelineStartedAt pipeline) <> ")"))
-  mapM_ (\(label, value) ->
-    let pad = Text.replicate (max 1 (12 - Text.length label)) " "
-     in TextIO.hPutStrLn stderr ("  " <> paintDim paint label <> pad <> value)) details
-  hFlush stderr
+  let totalSec = elapsed now (pipelineStartedAt pipeline)
+  if pipelineJson pipeline
+    then do
+      stages <- reverse <$> readMVar (pipelineStages pipeline)
+      let esc t = "\"" <> Text.concatMap (\c -> case c of '"' -> "\\\""; '\\' -> "\\\\"; '\n' -> "\\n"; _ -> Text.singleton c) t <> "\""
+          round1 v = Text.pack (show (fromIntegral (round (v * 1000) :: Int) / 1000 :: Double))
+          stageJson s = "{\"name\":" <> esc (stageName s) <> ",\"ok\":" <> (if stageOk s then "true" else "false")
+            <> ",\"seconds\":" <> round1 (stageSeconds s)
+            <> maybe "" (\d -> ",\"detail\":" <> esc d) (stageDetail s) <> "}"
+          detailJson (k, v) = esc (Text.toLower k) <> ":" <> esc v
+          fields = ["\"status\":\"ok\"", "\"summary\":" <> esc summary, "\"elapsedSeconds\":" <> round1 totalSec]
+            <> map detailJson details
+            <> ["\"stages\":[" <> Text.intercalate "," (map stageJson stages) <> "]"]
+      TextIO.hPutStrLn stdout ("{" <> Text.intercalate "," fields <> "}")
+      hFlush stdout
+    else do
+      let paint = pipelinePaint pipeline
+      TextIO.hPutStrLn stderr
+        (paintAdded paint "✓" <> " " <> paintStrong paint summary <> " " <> paintDim paint ("(" <> milliseconds totalSec <> ")"))
+      mapM_ (\(label, value) ->
+        let pad = Text.replicate (max 1 (12 - Text.length label)) " "
+         in TextIO.hPutStrLn stderr ("  " <> paintDim paint label <> pad <> value)) details
+      hFlush stderr
 
 formatByteSize :: Integer -> Text
 formatByteSize bytes

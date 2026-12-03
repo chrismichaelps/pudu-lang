@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-03 — KeepAwake, Contacts/Calendar CRUD, Haptics, Localization, Dynamic Fonts, `--json` CLI pipeline, and live Android APK verification
+
+- Added native iOS & Android modules (opcodes 194–202, events 102–105): `Std.Mobile.KeepAwake` (`194`), `Std.Mobile.Contacts` (`195–197` / `102`), `Std.Mobile.Calendar` (`198–199` / `103`), `Std.Mobile.Haptics` (`200`), `Std.Mobile.Localization` (`201` / `104`), and `Std.Mobile.Font` (`202` / `105`) across `pudu_ios_wave6.h` (0 warnings at `-Wall -Wextra -Werror`) and `PuduWave6.java`. Extended `UsesMobileNativeFull.pudu` to **86/86 passing**.
+- Added `--json` structured pipeline output to `pudu build --native` and `pudu ios build` (`Pudu.Cli.Progress`, `Main.hs`).
+- Added content-hashed `program.o` caching and `PUDU_DEV_FAST=1` fast-dev compilation (`-O0` vs `-Os`) in `Pudu.Backend.Toolchain.Library` and `Pudu.Backend.Toolchain.Android`, cutting warm Android APK builds from `22.4s` to `8.8s`.
+- Fixed Android native app launch across three root causes: linked `-lm` and preserved `pudu_ui_*` roots (`-Wl,-u,pudu_ui_*`) in `Pudu.Backend.Toolchain.Android`, compiled cached `sqlite.o` for Android libraries, and added a `#if defined(__ANDROID__)` self-DSO `dlsym` fallback in `cbits/pudu_loader.h` for Android's isolated `RTLD_LOCAL` JNI linker namespace. Verified `Pulse.pudu` running live on Android 14 (`pudu-api34` emulator, `arm64-v8a`) with live `HTTP 200` feed sync.
+
 ## 2026-12-03 — Mobile Styles API (`Std.Mobile.Style`), Auto-Updates (`Std.Mobile.Updates`), `pudu ios init`/`doctor`, and Android bundle size optimizations
 
 - Added [[Std Mobile Style]] (`lib/Std/Mobile/Style.pudu`) providing composable `Style.Spec`, `Style.apply`, native glass/material cards (`card`, `glass`, `panel`), Dynamic Type helpers, SF Symbol `iconLabel`/`badge`/`metric` components, and `brandedTheme`.

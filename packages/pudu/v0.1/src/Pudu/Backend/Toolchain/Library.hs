@@ -87,7 +87,9 @@ compileApple request sdk = do
   name = nativeTargetName (libraryTarget request)
   output = libraryOutput request
   build tls seconds root clang archiver findings directory = do
-    let sourcePath = directory </> "program.c"
+    devFast <- (== Just "1") <$> lookupEnv "PUDU_DEV_FAST"
+    let optFlag = if devFast then "-O0" else "-Os"
+        sourcePath = directory </> "program.c"
         objectPath = directory </> "program.o"
         sqlitePath = directory </> "pudu_sqlite.c"
         sqliteObject = directory </> "sqlite.o"
@@ -95,7 +97,8 @@ compileApple request sdk = do
         archivePath = directory </> "program.a"
         tlsFlags = maybe [] (\(include, _) -> ["-DPUDU_TLS_APPLE_TRUST", "-I", include]) tls
         archives = maybe [] snd tls
-        targetFlags = ["-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-Os", "-ffunction-sections", "-fdata-sections"]
+        targetFlags = ["-target", Text.unpack (appleTriple sdk), "-isysroot", root, optFlag, "-ffunction-sections", "-fdata-sections"]
+        sqliteFlags = ["-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-Os", "-ffunction-sections", "-fdata-sections"]
         frameworks = if null archives then [] else ["-framework", "Security", "-framework", "CoreFoundation"]
         links = ["-lz" | compressLibraryMarker `Text.isInfixOf` librarySource request] <> frameworks
         objects = objectPath : [sqliteObject | needsSqlite]
@@ -119,12 +122,19 @@ compileApple request sdk = do
     case written of
       Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
       Right () -> do
-        compiled <- invoke clang
-          (compilerFlags <> tlsFlags <> targetFlags <> ["-c", sourcePath, "-o", objectPath])
-          seconds
+        let progFlags = compilerFlags <> tlsFlags <> targetFlags
+        progKey <- nativeKey clang ("apple-prog-obj" : progFlags) (librarySource request)
+        cachedProg <- maybe (pure Nothing) (`restoreNative` objectPath) progKey
+        compiled <- case cachedProg of
+          Just warnings -> pure (Right warnings)
+          Nothing -> do
+            res <- invoke clang (progFlags <> ["-c", sourcePath, "-o", objectPath]) seconds
+            case res of
+              Right w -> maybe (pure ()) (\k -> storeNative k objectPath w) progKey >> pure (Right w)
+              Left err -> pure (Left err)
         sqliteCompiled <- if not needsSqlite
           then pure compiled
-          else either (pure . Left) (\w -> fmap (w <>) <$> compileSqliteObject clang (compilerFlags <> targetFlags) directory sqlitePath sqliteObject seconds) compiled
+          else either (pure . Left) (\w -> fmap (w <>) <$> compileSqliteObject clang (compilerFlags <> sqliteFlags) directory sqlitePath sqliteObject seconds) compiled
         checked <- either (pure . Left) (\warnings -> fmap (warnings <>) <$> checkProvider) sqliteCompiled
         archived <- either (pure . Left) (\warnings -> fmap (warnings,) <$> invoke archiver (["-static"] <> archiveFlags <> ["-o", archivePath] <> objects <> archives) seconds) checked
         case archived of

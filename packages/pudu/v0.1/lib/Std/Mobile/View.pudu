@@ -139,6 +139,10 @@ export type Event
   | IapPurchased(UInt32, Bool, Str)
   | AudioRecorded(UInt32, Bool, Str)
   | DiagReport(UInt32, UInt32, Str)
+  | ContactsList(UInt32, Str)
+  | CalendarEvents(UInt32, Str)
+  | LocaleInfo(UInt32, UInt32, Str)
+  | FontLoaded(UInt32, Bool, Str)
   | Stopped
 
 /// A node the platform shows: its id, the view it shows, and the nodes of

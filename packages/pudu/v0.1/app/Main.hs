@@ -68,6 +68,7 @@ import Pudu.Cli.Progress
   , finishPipelineStep
   , formatByteSize
   , startBuildPipeline
+  , startBuildPipelineJson
   , startPipelineStep
   )
 import Pudu.Backend.Toolchain.App (AppRequest (..), BuildPhase (..), bundleIdentifier, compileAppWith)
@@ -615,9 +616,9 @@ runIosInit args = case parseInit Nothing Nothing Nothing args of
       | otherwise -> Left ("unexpected argument '" <> v <> "'")
 
 runIosAction :: RenderStyle -> Bool -> [String] -> IO ()
-runIosAction style launch rest = case parseIosArgs Nothing Nothing Nothing Nothing False rest of
+runIosAction style launch rest = case parseIosArgs Nothing Nothing Nothing Nothing False False rest of
   Left problem -> hPutStrLn stderr ("pudu ios: " <> problem) >> exitFailure
-  Right (mFile, mOut, mEmitC, mUdid, isRelease) -> do
+  Right (mFile, mOut, mEmitC, mUdid, isRelease, jsonOut) -> do
     entryPath <- case mFile of
       Just p -> pure p
       Nothing -> discoverIosEntry
@@ -632,6 +633,7 @@ runIosAction style launch rest = case parseIosArgs Nothing Nothing Nothing Nothi
           , buildNative = True
           , buildApp = True
           , buildEmitC = mEmitC
+          , buildJson = jsonOut
           }
     runBuild style req
     when launch $ do
@@ -652,17 +654,18 @@ runIosAction style launch rest = case parseIosArgs Nothing Nothing Nothing Nothi
         hPutStrLn stderr ("pudu ios run: failed to launch " <> bundleId)
         exitFailure
  where
-  parseIosArgs file out emitC udid rel arguments = case arguments of
-    [] -> Right (file, out, emitC, udid, rel)
-    ("-o" : value : more) -> parseIosArgs file (Just value) emitC udid rel more
-    ("--emit-c" : value : more) -> parseIosArgs file out (Just value) udid rel more
-    ("--udid" : value : more) -> parseIosArgs file out emitC (Just value) rel more
-    ("--release" : more) -> parseIosArgs file out emitC udid True more
-    ("--device" : more) -> parseIosArgs file out emitC udid True more
-    ("--simulator" : more) -> parseIosArgs file out emitC udid False more
+  parseIosArgs file out emitC udid rel js arguments = case arguments of
+    [] -> Right (file, out, emitC, udid, rel, js)
+    ("-o" : value : more) -> parseIosArgs file (Just value) emitC udid rel js more
+    ("--emit-c" : value : more) -> parseIosArgs file out (Just value) udid rel js more
+    ("--udid" : value : more) -> parseIosArgs file out emitC (Just value) rel js more
+    ("--release" : more) -> parseIosArgs file out emitC udid True js more
+    ("--device" : more) -> parseIosArgs file out emitC udid True js more
+    ("--simulator" : more) -> parseIosArgs file out emitC udid False js more
+    ("--json" : more) -> parseIosArgs file out emitC udid rel True more
     (value : more)
       | "-" `isPrefixOf` value -> Left ("unknown option '" <> value <> "'")
-      | file == Nothing -> parseIosArgs (Just value) out emitC udid rel more
+      | file == Nothing -> parseIosArgs (Just value) out emitC udid rel js more
       | otherwise -> Left ("more than one file given: '" <> value <> "'")
   runToolSync cmd cmdArgs = do
     (_, _, _, ph) <- createProcess (proc cmd cmdArgs)
@@ -860,6 +863,7 @@ data BuildRequest = BuildRequest
   , buildNative :: !Bool
   , buildApp :: !Bool
   , buildEmitC :: !(Maybe FilePath)
+  , buildJson :: !Bool
   }
 
 {-| `--app` asks for an application bundle rather than a library; it is read
@@ -870,8 +874,8 @@ buildArguments given = case length (filter (== "--app") given) of
   1 -> parsed True
   _ -> Left "--app given more than once"
  where
-  parsed app = (\request -> request{buildApp = app}) <$> go Nothing Nothing Nothing Nothing Nothing False (filter (/= "--app") given)
-  go path target runtime host emitC native arguments = case arguments of
+  parsed app = (\request -> request{buildApp = app}) <$> go Nothing Nothing Nothing Nothing Nothing False False (filter (/= "--app") given)
+  go path target runtime host emitC native js arguments = case arguments of
     [] -> case path of
       Nothing -> Left "no file given"
       Just found ->
@@ -884,42 +888,47 @@ buildArguments given = case length (filter (== "--app") given) of
             , buildNative = native
             , buildApp = False
             , buildEmitC = emitC
+            , buildJson = js
             }
     ("-o" : rest) -> case rest of
       (value : remaining)
         | not (isFlag value) ->
             if target == Nothing
-              then go path (Just value) runtime host emitC native remaining
+              then go path (Just value) runtime host emitC native js remaining
               else Left "-o given more than once"
       _ -> Left "-o needs a name to write to"
     ("--emit-c" : rest) -> case rest of
       (value : remaining)
         | not (isFlag value) ->
             if emitC == Nothing
-              then go path target runtime host (Just value) native remaining
+              then go path target runtime host (Just value) native js remaining
               else Left "--emit-c given more than once"
       _ -> Left "--emit-c needs a path to write the emitted C11 unit to"
     ("--runtime" : rest) -> case rest of
       (value : remaining)
         | not (isFlag value) ->
             if runtime == Nothing
-              then go path target (Just value) host emitC native remaining
+              then go path target (Just value) host emitC native js remaining
               else Left "--runtime given more than once"
       _ -> Left "--runtime needs the path of a runtime to attach the program to"
     ("--target" : rest) -> case rest of
       (value : remaining)
         | not (isFlag value) ->
             if host == Nothing
-              then go path target runtime (Just value) emitC native remaining
+              then go path target runtime (Just value) emitC native js remaining
               else Left "--target given more than once"
       _ -> Left "--target needs the name of the platform to build for"
     ("--native" : remaining) ->
       if native
         then Left "--native given more than once"
-        else go path target runtime host emitC True remaining
+        else go path target runtime host emitC True js remaining
+    ("--json" : remaining) ->
+      if js
+        then Left "--json given more than once"
+        else go path target runtime host emitC native True remaining
     (value : remaining)
       | isFlag value -> Left ("unknown option '" <> value <> "'")
-      | path == Nothing -> go (Just value) target runtime host emitC native remaining
+      | path == Nothing -> go (Just value) target runtime host emitC native js remaining
       | otherwise -> Left ("more than one file given: '" <> value <> "'")
 
   isFlag value = case value of
@@ -942,17 +951,17 @@ runBuild style request
   | buildNative request && namesRuntime =
       refusal "--native compiles the program itself, so --runtime has nothing to attach; give --native alone"
   | buildNative request = case buildTarget request of
-      Nothing -> buildNativeProgram style (buildPath request) target (buildEmitC request) Nothing
+      Nothing -> buildNativeProgram style (buildPath request) target (buildEmitC request) (buildJson request) Nothing
       Just value -> case nativeTargetNamed (Text.pack value) of
         Just platform
           | buildApp request ->
               buildNativeProgram style (buildPath request)
                 (maybe (defaultTargetName (buildPath request) <> appExtension value) id (buildOutput request))
-                (buildEmitC request) (Just (platform, True))
+                (buildEmitC request) (buildJson request) (Just (platform, True))
           | otherwise ->
               buildNativeProgram style (buildPath request)
                 (maybe ("lib" <> defaultTargetName (buildPath request) <> ".a") id (buildOutput request))
-                (buildEmitC request) (Just (platform, False))
+                (buildEmitC request) (buildJson request) (Just (platform, False))
         Nothing -> refusal ("--target with --native needs one of: " <> intercalate ", " (map Text.unpack nativeTargetNames))
   | otherwise = case (buildRuntime request, buildTarget request) of
       (Nothing, Nothing) -> buildProgram style (buildPath request) target Nothing
@@ -979,8 +988,8 @@ runBuild style request
     host, or into a static library a mobile target's application enters.
     Refusals and toolchain failures are rendered like every other diagnostic,
     so the output shape is the one a Pudu reader already knows. -}
-buildNativeProgram :: RenderStyle -> FilePath -> FilePath -> Maybe FilePath -> Maybe (NativeTarget, Bool) -> IO ()
-buildNativeProgram style path target emitCPath requested = do
+buildNativeProgram :: RenderStyle -> FilePath -> FilePath -> Maybe FilePath -> Bool -> Maybe (NativeTarget, Bool) -> IO ()
+buildNativeProgram style path target emitCPath jsonOut requested = do
   let programName = Text.pack (defaultTargetName path)
       targetLabel = maybe "native" (nativeTargetName . fst) requested
       totalSteps = case requested of
@@ -988,7 +997,7 @@ buildNativeProgram style path target emitCPath requested = do
           | "ios" `Text.isPrefixOf` nativeTargetName chosen -> 7
           | otherwise -> 4
         _ -> 4
-  pipeline <- startBuildPipeline programName targetLabel totalSteps
+  pipeline <- (if jsonOut then startBuildPipelineJson else startBuildPipeline) programName targetLabel totalSteps
   startPipelineStep pipeline "Parse & typecheck"
   program <- compileProgram path
   let diagnostics = programDiagnostics program
@@ -1096,7 +1105,8 @@ buildNativeProgram style path target emitCPath requested = do
                             unless (Text.null warnings) $
                               TextIO.putStrLn warnings
                             mapM_ (TextIO.putStrLn . Native.ledgerWarning) findings
-                            TextIO.putStrLn (Text.pack target <> ": an application for " <> nativeTargetName chosen <> ", identified as " <> identityIdentifier identity)
+                            unless jsonOut $
+                              TextIO.putStrLn (Text.pack target <> ": an application for " <> nativeTargetName chosen <> ", identified as " <> identityIdentifier identity)
                       [] -> do
                         startPipelineStep pipeline "Compile static library"
                         compiled <- compileLibrary LibraryRequest{librarySource = src, libraryOutput = target, libraryTarget = chosen, libraryExports = emittedExports unit}

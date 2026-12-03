@@ -619,6 +619,55 @@ static void pudu_do_live_progress(JNIEnv *env, pudu_reader *reader) {
               (jint)id, (jint)prog, (jint)maxProg, title, body);
 }
 
+static void pudu_do_keep_awake(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "keepAwake", "(Z)V", (jboolean)(pudu_word(reader) != 0));
+}
+
+static void pudu_do_contacts_query(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), limit = pudu_word(reader);
+  jstring q = pudu_text(env, reader);
+  pudu_bridge(env, "contactsQuery", "(IILjava/lang/String;)V", (jint)tag, (jint)limit, q);
+}
+
+static void pudu_do_contacts_add(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring given = pudu_text(env, reader), family = pudu_text(env, reader);
+  jstring phone = pudu_text(env, reader), email = pudu_text(env, reader);
+  pudu_bridge(env, "contactsAdd", "(ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+              (jint)tag, given, family, phone, email);
+}
+
+static void pudu_do_contacts_delete(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring cid = pudu_text(env, reader);
+  pudu_bridge(env, "contactsDelete", "(ILjava/lang/String;)V", (jint)tag, cid);
+}
+
+static void pudu_do_calendar_query(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), s = pudu_word(reader), e = pudu_word(reader);
+  pudu_bridge(env, "calendarQuery", "(III)V", (jint)tag, (jint)s, (jint)e);
+}
+
+static void pudu_do_calendar_delete(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring eid = pudu_text(env, reader);
+  pudu_bridge(env, "calendarDelete", "(ILjava/lang/String;)V", (jint)tag, eid);
+}
+
+static void pudu_do_haptic_play(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "hapticPlay", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_locale_query(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "localeQuery", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_font_load(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring family = pudu_text(env, reader), path = pudu_text(env, reader);
+  pudu_bridge(env, "fontLoad", "(ILjava/lang/String;Ljava/lang/String;)V", (jint)tag, family, path);
+}
+
 static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu_reader *) = {
   [PUDU_UI_CREATE] = pudu_do_create, [PUDU_UI_TEXT] = pudu_do_text, [PUDU_UI_APPEND] = pudu_do_append,
   [PUDU_UI_ROOT] = pudu_do_root, [PUDU_UI_TAG] = pudu_do_tag, [PUDU_UI_RESET] = pudu_do_reset,
@@ -682,6 +731,15 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_AUDIO_RECORD] = pudu_do_audio_record,
   [PUDU_UI_DIAG_QUERY] = pudu_do_diag_query,
   [PUDU_UI_LIVE_PROGRESS] = pudu_do_live_progress,
+  [PUDU_UI_KEEP_AWAKE] = pudu_do_keep_awake,
+  [PUDU_UI_CONTACTS_QUERY] = pudu_do_contacts_query,
+  [PUDU_UI_CONTACTS_ADD] = pudu_do_contacts_add,
+  [PUDU_UI_CONTACTS_DELETE] = pudu_do_contacts_delete,
+  [PUDU_UI_CALENDAR_QUERY] = pudu_do_calendar_query,
+  [PUDU_UI_CALENDAR_DELETE] = pudu_do_calendar_delete,
+  [PUDU_UI_HAPTIC_PLAY] = pudu_do_haptic_play,
+  [PUDU_UI_LOCALE_QUERY] = pudu_do_locale_query,
+  [PUDU_UI_FONT_LOAD] = pudu_do_font_load,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,

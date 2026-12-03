@@ -38,7 +38,7 @@ import Pudu.Backend.Toolchain (compilerFlags)
 import Pudu.Backend.Identity (Identity (..), defaultIdentity)
 import Pudu.Backend.Toolchain.Assets (stageAssets)
 import Pudu.Backend.Toolchain.Cache (nativeKey, restoreNative, storeNative)
-import Pudu.Backend.Toolchain.HostSources (androidHostSources, androidJavaSources, androidManifest)
+import Pudu.Backend.Toolchain.HostSources (androidHostSources, androidJavaSources, androidManifest, sqliteSourceMarker, sqliteSources)
 import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), problemText, runTool, timeoutSeconds, tryIO)
 import Pudu.Compiler.Manifest (AppConfig (..), defaultAppConfig)
 import Pudu.Backend.Toolchain.Release (ReleaseConfig (..), androidKeystoreOptions, defaultReleaseConfig, stageAndroidIcon)
@@ -117,14 +117,36 @@ androidTools name application = case androidAbi name of
 compileAndroidLibrary :: AndroidTools -> Text -> [Text] -> FilePath -> IO (Either ToolchainFailure ([Text], Text))
 compileAndroidLibrary tools source exports output = staged output $ \directory -> do
   seconds <- timeoutSeconds
-  let sourcePath = directory </> "program.c"
+  devFast <- (== Just "1") <$> lookupEnv "PUDU_DEV_FAST"
+  let optFlag = if devFast then "-O0" else "-Os"
+      sourcePath = directory </> "program.c"
       objectPath = directory </> "program.o"
+      sqlitePath = directory </> "pudu_sqlite.c"
+      sqliteObject = directory </> "sqlite.o"
+      needsSqlite = sqliteSourceMarker `Text.isInfixOf` source
       archivePath = directory </> "program.a"
       headerPath = directory </> embeddedHeaderName
       links = ["-lz" | compressLibraryMarker `Text.isInfixOf` source]
+      cFlags = compilerFlags <> [optFlag, "-ffunction-sections", "-fdata-sections", "-fPIC"]
+      sqliteFlags = compilerFlags <> ["-Os", "-ffunction-sections", "-fdata-sections", "-fPIC"]
+      objects = objectPath : [sqliteObject | needsSqlite]
   ByteString.writeFile sourcePath (Encoding.encodeUtf8 source)
-  compiled <- invoke (toolClang tools) (compilerFlags <> ["-Os", "-ffunction-sections", "-fdata-sections", "-fPIC", "-c", sourcePath, "-o", objectPath]) seconds
-  archived <- either (pure . Left) (\warnings -> fmap (const warnings) <$> invoke (toolArchiver tools) ["rcs", archivePath, objectPath] seconds) compiled
+  if needsSqlite
+    then mapM_ (\(f, c) -> Char8.writeFile (directory </> f) (Char8.pack c)) sqliteSources
+    else pure ()
+  progKey <- nativeKey (toolClang tools) ("android-prog-obj" : toolAbi tools : cFlags) source
+  cachedProg <- maybe (pure Nothing) (`restoreNative` objectPath) progKey
+  compiled <- case cachedProg of
+    Just warnings -> pure (Right warnings)
+    Nothing -> do
+      res <- invoke (toolClang tools) (cFlags <> ["-c", sourcePath, "-o", objectPath]) seconds
+      case res of
+        Right w -> maybe (pure ()) (\k -> storeNative k objectPath w) progKey >> pure (Right w)
+        Left err -> pure (Left err)
+  sqliteCompiled <- if not needsSqlite
+    then pure compiled
+    else either (pure . Left) (\w -> fmap (joinWarnings w) <$> compileAndroidSqliteObject tools sqliteFlags directory sqlitePath sqliteObject seconds) compiled
+  archived <- either (pure . Left) (\warnings -> fmap (const warnings) <$> invoke (toolArchiver tools) (["rcs", archivePath] <> objects) seconds) sqliteCompiled
   case archived of
     Left failure -> pure (Left failure)
     Right warnings -> do
@@ -132,6 +154,21 @@ compileAndroidLibrary tools source exports output = staged output $ \directory -
       renameFile archivePath output
       renameFile headerPath (takeDirectory output </> embeddedHeaderName)
       pure (Right (links, warnings))
+
+compileAndroidSqliteObject :: AndroidTools -> [String] -> FilePath -> FilePath -> FilePath -> Int -> IO (Either ToolchainFailure Text)
+compileAndroidSqliteObject tools flags directory sqlitePath sqliteObject seconds = do
+  let sourceKey = Text.intercalate "\0" [Text.pack f <> "\n" <> Text.pack c | (f, c) <- sqliteSources]
+  key <- nativeKey (toolClang tools) ("android-sqlite-obj" : toolAbi tools : flags) sourceKey
+  cached <- maybe (pure Nothing) (`restoreNative` sqliteObject) key
+  case cached of
+    Just warnings -> pure (Right warnings)
+    Nothing -> do
+      compiled <- invoke (toolClang tools) (flags <> ["-I", directory, "-c", sqlitePath, "-o", sqliteObject]) seconds
+      case compiled of
+        Left failure -> pure (Left failure)
+        Right warnings -> do
+          maybe (pure ()) (\k -> storeNative k sqliteObject warnings) key
+          pure (Right warnings)
 
 {-| An application package: the program linked with the host as the ABI's
     `libpudu_app.so`, the bridge classes dexed, the manifest linked against
@@ -213,8 +250,11 @@ compileApkWith tools source exports label identity permissions cfg release outpu
           Left failure -> pure (Left failure)
           Right cachedWarnings -> do
             ran <- step $
-              [ (toolClang tools, ["-std=c11", "-Os", "-fPIC", "-shared", "-Wl,--gc-sections", "-Wl,--strip-debug", hostObject, library]
-                  <> map Text.unpack links <> ["-llog", "-landroid", "-o", shared]) ]
+              [ (toolClang tools, ["-std=c11", "-Os", "-fPIC", "-shared", "-Wl,--gc-sections", "-Wl,--strip-debug"
+                  , "-Wl,-u,pudu_ui_apply", "-Wl,-u,pudu_ui_wait", "-Wl,-u,pudu_ui_event_detail"
+                  , "-Wl,-u,pudu_ui_event_word_count", "-Wl,-u,pudu_ui_event_word", "-Wl,-u,pudu_ui_event_text"
+                  , hostObject, library]
+                  <> map Text.unpack links <> ["-lm", "-llog", "-landroid", "-o", shared]) ]
               <> [ (toolsDir </> "aapt2", ["compile", "--dir", directory </> "res", "-o", resZip]) | hasIcon ]
               <> [ (toolsDir </> "aapt2", ["link", "-o", base, "-I", androidJar, "--manifest", manifest, "--min-sdk-version", show minimumApi]
                      <> [resZip | hasIcon] <> packageLinkFlags testing <> concat [["-A", staging] | not (null carried)])

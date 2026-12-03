@@ -700,5 +700,15 @@ public final class PuduBridge {
     surface.performHapticFeedback(effects[code]);
   }
 
+  static void keepAwake(boolean enabled) { PuduWave6.keepAwake(activity, enabled); }
+  static void contactsQuery(int tag, int limit, String query) { PuduWave6.contactsQuery(activity, tag, limit, query); }
+  static void contactsAdd(int tag, String given, String family, String phone, String email) { PuduWave6.contactsAdd(activity, tag, given, family, phone, email); }
+  static void contactsDelete(int tag, String contactId) { PuduWave6.contactsDelete(activity, tag, contactId); }
+  static void calendarQuery(int tag, int startSec, int endSec) { PuduWave6.calendarQuery(activity, tag, startSec, endSec); }
+  static void calendarDelete(int tag, String eventId) { PuduWave6.calendarDelete(activity, tag, eventId); }
+  static void hapticPlay(int kind) { PuduWave6.hapticPlay(activity, kind); }
+  static void localeQuery(int tag) { PuduWave6.localeQuery(activity, tag); }
+  static void fontLoad(int tag, String family, String path) { PuduWave6.fontLoad(activity, tag, family, path); }
+
   static ColorDrawable clear() { return new ColorDrawable(0); }
 }

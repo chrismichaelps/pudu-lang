@@ -39,6 +39,12 @@ import Std.Mobile.Stream as Stream
 import Std.Mobile.SystemUi as SystemUi
 import Std.Mobile.Torch as Torch
 import Std.Mobile.VideoThumbnail as VideoThumbnail
+import Std.Mobile.Calendar as Calendar
+import Std.Mobile.Contacts as Contacts
+import Std.Mobile.Font as Font
+import Std.Mobile.Haptics as Haptics
+import Std.Mobile.KeepAwake as KeepAwake
+import Std.Mobile.Localization as Localization
 import Std.Mobile.Style as Style
 import Std.Mobile.Theme as Theme
 import Std.Mobile.Updates as Updates
@@ -463,6 +469,54 @@ export fn main() -> Int {
     case _ => {}
   }
 
-  // Expected: 76 checks
+  // 30. KeepAwake (194), Contacts (195..197/102), Calendar (198..199/103), Haptics (200), Localization (201/104), Font (202/105)
+  let kaOn = KeepAwake.activate().toArray()
+  let kaOff = KeepAwake.deactivate().toArray()
+  if wordAt(&kaOn, 0) == 194u32 && wordAt(&kaOn, 4) == 1u32 && wordAt(&kaOff, 4) == 0u32 { passed = passed + 1 }
+
+  let cq2 = Contacts.query(22u32, 50u32, "Ada").toArray()
+  let ca = Contacts.add(23u32, "Ada", "Lovelace", "+1555", "ada@pudu.org").toArray()
+  let cd = Contacts.delete(24u32, "c-1").toArray()
+  if wordAt(&cq2, 0) == 195u32 && wordAt(&ca, 0) == 196u32 && wordAt(&cd, 0) == 197u32 { passed = passed + 1 }
+  match Events.eventWithWords((102u64 << 32) | 22u64, "c-1\tAda Lovelace\t+1555\tada@pudu.org", 0u32, []) {
+    case View.ContactsList(t, payload) => {
+      let list = Contacts.parseList(payload)
+      if t == 22u32 && list.length() == 1 && list[0].name == "Ada Lovelace" { passed = passed + 1 }
+    }
+    case _ => {}
+  }
+
+  let calQ = Calendar.query(25u32, 1000u32, 2000u32).toArray()
+  let calD = Calendar.delete(26u32, "e-1").toArray()
+  if wordAt(&calQ, 0) == 198u32 && wordAt(&calD, 0) == 199u32 { passed = passed + 1 }
+  match Events.eventWithWords((103u64 << 32) | 25u64, "e-1\tLaunch\t1000\t2000\tHQ", 0u32, []) {
+    case View.CalendarEvents(t, payload) => {
+      let evs = Calendar.parseEvents(payload)
+      if t == 25u32 && evs.length() == 1 && evs[0].title == "Launch" { passed = passed + 1 }
+    }
+    case _ => {}
+  }
+
+  let hp = Haptics.play(Haptics.NotifySuccess).toArray()
+  if wordAt(&hp, 0) == 200u32 && wordAt(&hp, 4) == 6u32 { passed = passed + 1 }
+
+  let lq = Localization.query(27u32).toArray()
+  if wordAt(&lq, 0) == 201u32 && wordAt(&lq, 4) == 27u32 { passed = passed + 1 }
+  match Events.eventWithWords((104u64 << 32) | 27u64, "es-PR\tPR\tUSD\tAmerica/Puerto_Rico", 3u32, []) {
+    case View.LocaleInfo(t, flags, payload) => {
+      let loc = Localization.parse(flags, payload)
+      if t == 27u32 && loc.regionCode == "PR" && loc.uses24Hour && loc.usesMetric && !loc.isRtl { passed = passed + 1 }
+    }
+    case _ => {}
+  }
+
+  let fl = Font.load(28u32, "Inter", "assets/Inter.ttf").toArray()
+  if wordAt(&fl, 0) == 202u32 && wordAt(&fl, 4) == 28u32 { passed = passed + 1 }
+  match Events.eventWithWords((105u64 << 32) | 28u64, "Inter", 1u32, []) {
+    case View.FontLoaded(t, ok, fam) => if t == 28u32 && ok && fam == "Inter" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // Expected: 86 checks
   passed
 }

@@ -169,6 +169,15 @@ const AUDIO_SESSION: UInt32 = 190u32
 const AUDIO_RECORD: UInt32 = 191u32
 const DIAG_QUERY: UInt32 = 192u32
 const LIVE_PROGRESS: UInt32 = 193u32
+const KEEP_AWAKE: UInt32 = 194u32
+const CONTACTS_QUERY: UInt32 = 195u32
+const CONTACTS_ADD: UInt32 = 196u32
+const CONTACTS_DELETE: UInt32 = 197u32
+const CALENDAR_QUERY: UInt32 = 198u32
+const CALENDAR_DELETE: UInt32 = 199u32
+const HAPTIC_PLAY: UInt32 = 200u32
+const LOCALE_QUERY: UInt32 = 201u32
+const FONT_LOAD: UInt32 = 202u32
 const FRAME: UInt32 = 120u32
 const TRANSFORM: UInt32 = 121u32
 const OPACITY: UInt32 = 122u32
@@ -601,6 +610,51 @@ export fn liveProgress(
   field(field(words(out, [LIVE_PROGRESS, id, current, maxProgress]), title), body)
 }
 
+/// Prevents (`enabled = true`) or restores (`false`) screen idle sleep.
+export fn keepAwake(out: Array[UInt8], enabled: Bool) -> Array[UInt8] {
+  words(out, [KEEP_AWAKE, if enabled { 1u32 } else { 0u32 }])
+}
+
+/// Queries device contacts matching optional `query` up to `limit` (`View.ContactsList`).
+export fn contactsQuery(out: Array[UInt8], reported: UInt32, limit: UInt32, query: Str) -> Array[UInt8] {
+  field(words(out, [CONTACTS_QUERY, reported, limit]), query)
+}
+
+/// Adds a new contact to the device address book (`View.Completed`).
+export fn contactsAdd(out: Array[UInt8], reported: UInt32, givenName: Str, familyName: Str, phone: Str, email: Str) -> Array[UInt8] {
+  field(field(field(field(words(out, [CONTACTS_ADD, reported]), givenName), familyName), phone), email)
+}
+
+/// Deletes a contact by native identifier (`View.Completed`).
+export fn contactsDelete(out: Array[UInt8], reported: UInt32, contactId: Str) -> Array[UInt8] {
+  field(words(out, [CONTACTS_DELETE, reported]), contactId)
+}
+
+/// Queries calendar events in `[startEpochSec, endEpochSec]` (`View.CalendarEvents`).
+export fn calendarQuery(out: Array[UInt8], reported: UInt32, startEpochSec: UInt32, endEpochSec: UInt32) -> Array[UInt8] {
+  words(out, [CALENDAR_QUERY, reported, startEpochSec, endEpochSec])
+}
+
+/// Deletes a calendar event by native identifier (`View.Completed`).
+export fn calendarDelete(out: Array[UInt8], reported: UInt32, eventId: Str) -> Array[UInt8] {
+  field(words(out, [CALENDAR_DELETE, reported]), eventId)
+}
+
+/// Plays a native haptic pattern (`kind`: 0 selection, 1..5 impact light/med/heavy/rigid/soft, 6..8 notify success/warn/error).
+export fn hapticPlay(out: Array[UInt8], kind: UInt32) -> Array[UInt8] {
+  words(out, [HAPTIC_PLAY, kind])
+}
+
+/// Queries full device locale metadata (`View.LocaleInfo`).
+export fn localeQuery(out: Array[UInt8], reported: UInt32) -> Array[UInt8] {
+  words(out, [LOCALE_QUERY, reported])
+}
+
+/// Registers a custom `.ttf`/`.otf` font file at runtime (`View.FontLoaded`).
+export fn fontLoad(out: Array[UInt8], reported: UInt32, family: Str, path: Str) -> Array[UInt8] {
+  field(field(words(out, [FONT_LOAD, reported]), family), path)
+}
+
 /// Shows the share sheet for `message`; SHARED with `reported` answers when it closes.
 export fn share(out: Array[UInt8], reported: UInt32, message: Str) -> Array[UInt8] { field(words(out, [SHARE, reported]), message) }
 
@@ -787,8 +841,8 @@ export fn notify(out: Array[UInt8], request: UInt32, delaySeconds: UInt32, title
 }
 
 /// Configures screen keep-awake and brightness (`brightnessMilli` in 0..1000, or negative to leave unchanged).
-export fn screenCfg(out: Array[UInt8], keepAwake: Bool, brightnessMilli: Int32) -> Array[UInt8] {
-  words(out, [SCREEN_CFG, if keepAwake { 1u32 } else { 0u32 }, signedWord(brightnessMilli)])
+export fn screenCfg(out: Array[UInt8], stayAwake: Bool, brightnessMilli: Int32) -> Array[UInt8] {
+  words(out, [SCREEN_CFG, if stayAwake { 1u32 } else { 0u32 }, signedWord(brightnessMilli)])
 }
 
 /// Applies native blur/vibrancy (`blurStyle` in `Platform.BLUR_*`) to `node`.
