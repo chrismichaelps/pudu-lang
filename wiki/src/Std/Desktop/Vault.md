@@ -16,7 +16,7 @@ OS-native encrypted secret storage for desktop applications (auth tokens, refres
 keys, and encryption keys) backed by the platform credential store with zero plaintext secrets on
 disk:
 
-- **macOS**: Keychain via `security` (`add-generic-password`, `find-generic-password`, `delete-generic-password`).
+- **macOS**: Keychain via `security` (`find-generic-password`, `delete-generic-password`). `store` sends `add-generic-password` to `security -i` on standard input, with service, account, and secret double quoted (quote and backslash escaped), so the secret never appears in the process argument list. A secret holding a line break is refused.
 - **Linux**: Freedesktop Secret Service via `secret-tool` (`store`, `lookup`, `clear`), passing the secret on stdin.
 - **Windows**: DPAPI `CurrentUser` encryption via `powershell` (`ProtectedData::Protect`/`Unprotect`) stored under `%LOCALAPPDATA%\Pudu\Vault`, passing the secret on stdin.
 
@@ -37,6 +37,7 @@ Exports:
 ## Resolved Grill Log
 
 - **Q:** Why keep Vault main-process-only instead of adding `window.__pudu.vault`? **A:** Keeping raw keychain read/write strictly in Pudu backend code prevents XSS or third-party scripts from exfiltrating stored credentials; apps that need auth state expose specific typed IPC commands.
+- **Q:** Pass the secret with `-w` on the command line? **A:** No. Another process can read argument lists while the command runs. _Rejected:_ argv secrets.
 
 ## Dependencies and consumers
 

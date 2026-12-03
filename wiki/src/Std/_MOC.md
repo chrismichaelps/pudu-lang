@@ -35,6 +35,7 @@ tags: [moc, module, stdlib]
 - [[Std Http WebSocket]] — hardened RFC 6455 handshake and framing codec with CSWSH, smuggling, and DoS defenses.
 - [[Std Http Sse]] — hardened WHATWG Server-Sent Events serializer and bounded parser.
 - [[Std Auth Jwt]] — hardened HS256 JWT signing and verification immune to `alg: none`, confusion, and timing attacks.
+- [[Std Auth OAuth]] — authorization-code client with S256 PKCE, constant-time state checks, refresh carry-over, offline grace and retry backoff.
 - [[Std Trace]] — W3C Trace Context Level 1 (`traceparent`) parsing, formatting, and CSPRNG span generation.
 - [[Std Http Server Resilience]] — network-aware adaptive delivery, 2G/Save-Data profiles, and 14KB initcwnd budget.
 - [[Std Http Server Security]] — defense-in-depth security headers, CSP nonces, and constant-time token verification.
@@ -252,6 +253,7 @@ tags: [moc, module, stdlib]
 - [[Std Desktop Webview]] · [[Std Desktop Records]] — windows, views, commands, events, requests.
 - [[Std Desktop Protocol]] — the `pudu://app/` origin and asset archives.
 - [[Std Desktop Ipc]] · [[Std Desktop Shape]] · [[Std Desktop Bridge]] — typed commands, streams, events and generated TypeScript.
+- [[Std Desktop Session]] — system-browser sign-in on a loopback redirect, refresh tokens kept in the vault, renewal and revocation.
 - [[Std Desktop Capability]] · [[Std Desktop Plugin]] — deny-by-default grants and permissioned plugins.
 - [[Std Desktop App]] — the run loop, development reload and reserved commands.
 - [[Std Desktop Native]] — menu bars, dialogs and native surfaces beside WebViews.

@@ -475,3 +475,18 @@ Delivered in final enterprise polish (2026-12-02):
 - [[Std Desktop Vault]]: OS-native encrypted credential storage (macOS Keychain, Linux `secret-tool`, Windows DPAPI) verified with live macOS Keychain store/read/delete round-trip.
 - [[Std Desktop Instance]]: atomic single-instance locking wired into [[Std Desktop App]] (`singleInstance: Bool`, `AlreadyRunning`), verified acquire/reject-duplicate/release/re-acquire.
 - [[Pudu CLI Banner]]: animated 7-row half-block pixelated Pudu `"P"` (`#6786FC` / `#BADDFC`) in `pudu --help` and interactive `puduci` REPL startup.
+
+## 2026-12-02 — desktop parity
+
+Parity slices, in order:
+
+1. Authentication: OAuth and session done ([[Std Auth OAuth]], [[Std Desktop Session]]); OS user verification and native credential store next.
+2. Plain and secure preferences store.
+3. Network status, resource fetch layer, WebSocket.
+4. Scheduled notifications with cancel and actions.
+5. Deep links on GTK and Windows.
+6. Lifecycle phases, memory pressure, keep-awake, state restore.
+7. Device facts: locale, accessibility, directories.
+8. Share, location, media capture.
+
+Exact next action: implement OS user verification (Touch ID / account password on macOS, Windows Hello, polkit on Linux) behind Std.Desktop.Auth.
