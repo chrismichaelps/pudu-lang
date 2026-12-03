@@ -413,12 +413,24 @@ fn osIntegration(tally: Tally) -> Tally {
   let badUrl = System.actionCommand("open-external", &Json.object(&[("url", Json.Text("javascript:alert(1)"))]))
   t = check(t, "os actionCommand blocks non-http url", match badUrl { case Err(_) => true case _ => false })
 
-  // Single-instance lock: acquire, reject duplicate, release, re-acquire
+  // Single-instance lock and deep-link forwarding: acquire, forward, drain, reject duplicate, release, re-acquire
+  t = check(t, "deep-link accepts valid custom scheme", Instance.isDeepLink("notes://open/42?tab=edit") && Instance.isDeepLink("my.app+1://callback"))
+  t = check(t, "deep-link rejects flags, paths and control chars", !Instance.isDeepLink("--dev") && !Instance.isDeepLink("/tmp/file") && !Instance.isDeepLink("notes://") && !Instance.isDeepLink("1bad://x") && !Instance.isDeepLink("notes://a\nb"))
+  let extracted = Instance.extractDeepLinks(&["--dev", "notes://one", "/path/to/file", "notes://two"])
+  t = check(t, "extractDeepLinks filters CLI args", extracted == ["notes://one", "notes://two"])
   let lockName = "pudu-modules-test-instance-lock"
+  t = check(t, "forward fails when no instance holds lock", match Instance.forward(lockName, "notes://cold") { case Err(_) => true case Ok(_) => false })
   match Instance.acquire(lockName) {
     case Ok(lock) => {
       let dup = Instance.acquire(lockName)
       t = check(t, "single-instance rejects duplicate", match dup { case Err(_) => true case Ok(_) => false })
+      let fwdBad = Instance.forward(lockName, "--not-a-link")
+      t = check(t, "forward refuses invalid deep link", match fwdBad { case Err(_) => true case Ok(_) => false })
+      let fwd1 = Instance.forward(lockName, "notes://open/first")
+      let fwd2 = Instance.forward(lockName, "notes://open/second")
+      let drained = Instance.drain(&lock)
+      let drainedAgain = Instance.drain(&lock)
+      t = check(t, "forward and drain deliver queued deep links once", fwd1 == Ok(()) && fwd2 == Ok(()) && drained.length() == 2 && drained.contains("notes://open/first") && drained.contains("notes://open/second") && drainedAgain.isEmpty())
       Instance.release(&lock)
       match Instance.acquire(lockName) {
         case Ok(lock2) => {

@@ -549,20 +549,24 @@ fn writeTypes(app: &App, path: Str) -> Result[(), AppError] {
 /// Open the application's windows and serve them until the last one closes.
 export fn run(app: &App) -> Result[(), AppError] {
   if let Some(path) = Env.variable("PUDU_DESKTOP_TYPES") { return writeTypes(app, path) }
+  let initialLinks = Instance.extractDeepLinks(&Env.all())
   let heldLock = if app.singleInstance {
     match Instance.acquire(app.name) {
       case Ok(lock) => Some(lock)
-      case Err(why) => { return Err(AlreadyRunning(why)) }
+      case Err(why) => {
+        for url in initialLinks { let _ = Instance.forward(app.name, url) }
+        return Err(AlreadyRunning(why))
+      }
     }
   } else {
     None
   }
-  let outcome = runLoop(app)
+  let outcome = runLoop(app, &heldLock, &initialLinks)
   if let Some(lock) = heldLock { Instance.release(&lock) }
   outcome
 }
 
-fn runLoop(app: &App) -> Result[(), AppError] {
+fn runLoop(app: &App, heldLock: &Option[Instance.InstanceLock], initialLinks: &Array[Str]) -> Result[(), AppError] {
   let dev = isDev()
   for held in app.plugins {
     match Plugin.check(&held, &app.pluginGrants) {
@@ -571,6 +575,7 @@ fn runLoop(app: &App) -> Result[(), AppError] {
     }
   }
   var state = opened(app, dev) ?
+  for url in *initialLinks { state = handled(app, state, &Webview.DeepLinkOpened(url), dev) ? }
   if dev {
     if let Some(root) = app.frontend { state = Loop{..state, stamps: Reload.snapshot(root), scanned: Env.elapsedMilliseconds()} }
   }
@@ -584,6 +589,9 @@ fn runLoop(app: &App) -> Result[(), AppError] {
       case Err(problem) => { return Err(Platform(problem)) }
     }
     for event in events { state = handled(app, state, &event, dev) ? }
+    if let Some(lock) = *heldLock {
+      for url in Instance.drain(&lock) { state = handled(app, state, &Webview.DeepLinkOpened(url), dev) ? }
+    }
     let now = Env.elapsedMilliseconds()
     let ids: Array[Int] = state.views.keys()
     if dev && now - state.scanned >= SCAN_INTERVAL {

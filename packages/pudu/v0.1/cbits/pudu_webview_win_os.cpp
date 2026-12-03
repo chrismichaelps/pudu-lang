@@ -18,6 +18,7 @@ struct PuduWinOsFactory {
 
 static bool pudu_win_power_watching = false;
 static std::map<std::string, int> pudu_win_hotkeys;
+static std::map<int, std::string> pudu_win_hotkey_chords;
 static int pudu_win_next_hotkey = 100;
 
 struct PuduMonitorCtx {
@@ -344,10 +345,17 @@ static int32_t pudu_win_shortcut_register(const std::vector<std::string> &fields
   UINT mods = 0, vk = 0;
   if (!pudu_parse_win_chord(fields[2], mods, vk))
     return pudu_refuse(PUDU_WEBVIEW_MALFORMED, "unsupported Windows shortcut chord");
+  auto existing = pudu_win_hotkeys.find(fields[2]);
+  if (existing != pudu_win_hotkeys.end()) {
+    UnregisterHotKey(nullptr, existing->second);
+    pudu_win_hotkey_chords.erase(existing->second);
+    pudu_win_hotkeys.erase(existing);
+  }
   int id = pudu_win_next_hotkey++;
   if (!RegisterHotKey(nullptr, id, mods, vk))
     return pudu_refuse(PUDU_WEBVIEW_PLATFORM, "RegisterHotKey refused the shortcut");
   pudu_win_hotkeys[fields[2]] = id;
+  pudu_win_hotkey_chords[id] = fields[2];
   return PUDU_WEBVIEW_DONE;
 }
 
@@ -355,6 +363,7 @@ static int32_t pudu_win_shortcut_unregister(const std::vector<std::string> &fiel
   auto it = pudu_win_hotkeys.find(fields[2]);
   if (it != pudu_win_hotkeys.end()) {
     UnregisterHotKey(nullptr, it->second);
+    pudu_win_hotkey_chords.erase(it->second);
     pudu_win_hotkeys.erase(it);
   }
   return PUDU_WEBVIEW_DONE;
@@ -363,7 +372,15 @@ static int32_t pudu_win_shortcut_unregister(const std::vector<std::string> &fiel
 static int32_t pudu_win_shortcut_clear(const std::vector<std::string> &) {
   for (const auto &entry : pudu_win_hotkeys) UnregisterHotKey(nullptr, entry.second);
   pudu_win_hotkeys.clear();
+  pudu_win_hotkey_chords.clear();
   return PUDU_WEBVIEW_DONE;
+}
+
+void pudu_win_hotkey_fired(int id) {
+  auto it = pudu_win_hotkey_chords.find(id);
+  if (it != pudu_win_hotkey_chords.end()) {
+    pudu_event({"shortcut", it->second});
+  }
 }
 
 static int32_t pudu_win_shortcut_command(const std::vector<std::string> &fields) {

@@ -205,6 +205,8 @@ bool pudu_fetch_cookieless(PuduView *view, ICoreWebView2WebResourceRequest *requ
 void pudu_settle_cookieless();
 /* Records every verification outcome a thread-pool thread finished; runs on the host thread. */
 void pudu_settle_verified();
+/* Records a pressed global hotkey by its Win32 registration id. */
+void pudu_win_hotkey_fired(int id);
 int32_t pudu_parse_rules(const std::string &json, std::vector<PuduRule> &rules, std::string &error);
 enum class PuduRuleMatch { NoMatch, Match, Exhausted };
 inline constexpr size_t PUDU_POLICY_WORK_LIMIT = 1048576;

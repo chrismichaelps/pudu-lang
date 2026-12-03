@@ -347,6 +347,10 @@ extern "C" int32_t pudu_webview_pump(int32_t milliseconds) {
   while (pudu_events.length == 0) {
     MSG message;
     while (pudu_events.length == 0 && PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+      if (message.message == WM_HOTKEY) {
+        pudu_win_hotkey_fired((int)message.wParam);
+        continue;
+      }
       if (pudu_native_translate(&message)) {
         continue;
       }
