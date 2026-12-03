@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-02 — Mobile sectioned lists, immediate touch press-in/out, and hit-slop
+
+- [[Std Mobile Sections]] adds sectioned virtualized lists over `View.Recycled` and [[Std Mobile Paging]] with `flatten`, `sectionHeaderIndex`, `flatIndexOf`, `stickyHeaderAt`, `visibleRange`, and multi-column `window`.
+- [[Std Mobile Gesture]] adds `Touch` (bit 32) and `Touched(Phase)` for immediate press-in (`Began`) and press-out (`Ended`/`Cancelled`) on both iOS (`pudu_ios_gesture.h`) and Android (`PuduGestures.java`).
+- [[Std Mobile Stream]] adds `hitSlop` (opcode 152) expanding a control's touch area on iOS (`UIView (PuduHitSlop)`) and Android (`TouchDelegate`).
+
 ## 2026-12-02 — iOS simulator workflow starts again (#1105)
 
 - The `native-ffi` job of `.github/workflows/ios-simulator.yml` declared `strategy` twice, so GitHub rejected the workflow at startup and no simulator job ran on `dev` or on feature branches. One `strategy` block remains, with the same three shards.
