@@ -79,6 +79,13 @@ const SCREENSHOT_EVENT: UInt64 = 82u64
 const CELLULAR_EVENT: UInt64 = 83u64
 const APPLE_AUTH_EVENT: UInt64 = 84u64
 const SAVED_TO_LIBRARY: UInt64 = 85u64
+const IMAGE_EDITED: UInt64 = 86u64
+const THUMBNAIL_READY: UInt64 = 87u64
+const HEADING_EVENT: UInt64 = 88u64
+const GEOCODED_EVENT: UInt64 = 89u64
+const BG_TASK_FIRED: UInt64 = 90u64
+const INTENT_RESULT: UInt64 = 91u64
+const CLIP_STATE: UInt64 = 92u64
 
 /// Each event kind's constructor, given the tag and the text the host holds.
 const EVENTS: Map[UInt64, fn(UInt32, Str) -> View.Event] = mapOf([
@@ -104,7 +111,8 @@ const EVENTS: Map[UInt64, fn(UInt32, Str) -> View.Event] = mapOf([
     (SCANNED, |tag: UInt32, code: Str| View.Scanned(tag, code)),
     (PUSH_TOKEN, |tag: UInt32, token: Str| View.PushToken(tag, token)),
     (APP_INFO_EVENT, |tag: UInt32, payload: Str| View.AppInfo(tag, payload)),
-    (SCREENSHOT_EVENT, |_tag: UInt32, _text: Str| View.Screenshot)
+    (SCREENSHOT_EVENT, |_tag: UInt32, _text: Str| View.Screenshot),
+    (BG_TASK_FIRED, |tag: UInt32, taskId: Str| View.BgTaskFired(tag, taskId))
   ])
 
 /// Each detailed event kind's constructor, given the tag and the detail word.
@@ -129,7 +137,8 @@ const DETAILED: Map[UInt64, fn(UInt32, UInt32) -> Option[View.Event]] = mapOf([
     (SPOKE, |reported: UInt32, finished: UInt32| flagged(finished, |done: Bool| View.Spoke(reported, done))),
     (LOADED, |reported: UInt32, loaded: UInt32| flagged(loaded, |done: Bool| View.Loaded(reported, done))),
     (COMPLETED, |reported: UInt32, finished: UInt32| flagged(finished, |done: Bool| View.Completed(reported, done))),
-    (SAVED_TO_LIBRARY, |reported: UInt32, ok: UInt32| flagged(ok, |done: Bool| View.SavedToLibrary(reported, done)))
+    (SAVED_TO_LIBRARY, |reported: UInt32, ok: UInt32| flagged(ok, |done: Bool| View.SavedToLibrary(reported, done))),
+    (INTENT_RESULT, |reported: UInt32, ok: UInt32| flagged(ok, |done: Bool| View.IntentResult(reported, done)))
   ])
 
 /// Each measured event kind's constructor, given the tag, the detail word and
@@ -146,7 +155,8 @@ const MEASURED: Map[UInt64, fn(UInt32, UInt32, Array[Int32]) -> Option[View.Even
     (LOCATED, |reported: UInt32, found: UInt32, values: Array[Int32]| located(reported, Location.position(found, &values))),
     (POWERED, |reported: UInt32, state: UInt32, values: Array[Int32]| powered(reported, Device.power(state, &values))),
     (SENSED, |_reported: UInt32, _bit: UInt32, values: Array[Int32]| sensed(Device.motion(&values))),
-    (SENSOR_DATA, |_reported: UInt32, kind: UInt32, values: Array[Int32]| sensorData(kind, &values))
+    (SENSOR_DATA, |_reported: UInt32, kind: UInt32, values: Array[Int32]| sensorData(kind, &values)),
+    (HEADING_EVENT, |_reported: UInt32, _bit: UInt32, values: Array[Int32]| headed(&values))
   ])
 
 /// Whether a host event's kind carries text the host holds for it.
@@ -156,6 +166,7 @@ export fn carriesText(raw: UInt64) -> Bool {
     || k == LOCALIZED || k == PREF_VALUE || k == WS_EVENT || k == BIOMETRIC_RESULT || k == NOTIFY_RESULT
     || k == LINKED || k == RESTORED || k == STORED || k == DESCRIBED || k == IMAGE_PICKED || k == CONTACT_PICKED || k == FILED
     || k == SCANNED || k == PUSH_TOKEN || k == APP_INFO_EVENT || k == CELLULAR_EVENT || k == APPLE_AUTH_EVENT
+    || k == IMAGE_EDITED || k == THUMBNAIL_READY || k == GEOCODED_EVENT || k == BG_TASK_FIRED || k == CLIP_STATE
 }
 
 /// Whether a host event's kind carries a detail word the host holds for it.
@@ -164,6 +175,7 @@ export fn carriesDetail(raw: UInt64) -> Bool {
   DETAILED.containsKey(k) || MEASURED.containsKey(k) || k == FETCHED || k == KEYCHAIN_VALUE || k == MEDIA_PICKED
     || k == WS_EVENT || k == BIOMETRIC_RESULT || k == NOTIFY_RESULT || k == STORED || k == DESCRIBED
     || k == IMAGE_PICKED || k == CONTACT_PICKED || k == FILED || k == CELLULAR_EVENT || k == APPLE_AUTH_EVENT
+    || k == IMAGE_EDITED || k == THUMBNAIL_READY || k == GEOCODED_EVENT || k == CLIP_STATE
 }
 
 /// Whether a host event's kind carries signed words the host holds for it.
@@ -194,6 +206,10 @@ export fn eventWithWords(raw: UInt64, text: Str, detail: UInt32, values: Array[I
     case Some(reported) if k == NOTIFY_RESULT => View.NotifyResult(reported, detail == 1u32, text)
     case Some(reported) if k == CELLULAR_EVENT => View.CellularInfo(reported, detail, text)
     case Some(reported) if k == APPLE_AUTH_EVENT => View.AppleAuthed(reported, detail == 1u32, text)
+    case Some(reported) if k == IMAGE_EDITED => View.ImageEdited(reported, detail == 1u32, text)
+    case Some(reported) if k == THUMBNAIL_READY => View.ThumbnailReady(reported, detail == 1u32, text)
+    case Some(reported) if k == GEOCODED_EVENT => View.Geocoded(reported, detail == 1u32, text)
+    case Some(reported) if k == CLIP_STATE => View.ClipState(reported, detail, text)
     case Some(reported) if raw >> 32 == KEYCHAIN_VALUE => orStopped(flagged(detail, |ok: Bool| View.KeychainValue(reported, text, ok)))
     case Some(reported) if raw >> 32 == MEDIA_PICKED => orStopped(flagged(detail, |ok: Bool| View.MediaPicked(reported, text, ok)))
     case Some(reported) if raw >> 32 == STORED => stored(reported, detail, text)
@@ -297,6 +313,11 @@ fn sensed(found: Option[Device.Motion]) -> Option[View.Event] {
 fn sensorData(kind: UInt32, values: &Array[Int32]) -> Option[View.Event] {
   if values.length() < 3 { return None }
   Some(View.SensorRead(kind, values[0], values[1], values[2]))
+}
+
+fn headed(values: &Array[Int32]) -> Option[View.Event] {
+  if values.length() < 3 { return None }
+  Some(View.Heading(values[0], values[1], values[2]))
 }
 
 // A picked image's copy when the detail word is 1, a cancellation when it is

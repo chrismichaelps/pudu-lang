@@ -123,6 +123,13 @@ export type Event
   | CellularInfo(UInt32, UInt32, Str)
   | AppleAuthed(UInt32, Bool, Str)
   | SavedToLibrary(UInt32, Bool)
+  | ImageEdited(UInt32, Bool, Str)
+  | ThumbnailReady(UInt32, Bool, Str)
+  | Heading(Int32, Int32, Int32)
+  | Geocoded(UInt32, Bool, Str)
+  | BgTaskFired(UInt32, Str)
+  | IntentResult(UInt32, Bool)
+  | ClipState(UInt32, UInt32, Str)
   | Stopped
 
 /// A node the platform shows: its id, the view it shows, and the nodes of

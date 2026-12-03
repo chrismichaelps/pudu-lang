@@ -634,6 +634,17 @@ public final class PuduBridge {
   static void splashHide(boolean hide, int fadeMs) { PuduExtended.splashHide(hide, fadeMs); }
   static void appleAuth(int tag, int scopesMask, String nonce) { PuduExtended.appleAuth(tag, scopesMask, nonce); }
   static void saveToLibrary(int tag, int kind, String path) { PuduExtended.saveToLibrary(tag, kind, path); }
+  static void imageEdit(int tag, int w, int h, int rot, int flags, int quality, String path) {
+    PuduTools.imageEdit(tag, w, h, rot, flags, quality, path);
+  }
+  static void videoThumb(int tag, int timeMs, int quality, String source) { PuduTools.videoThumb(tag, timeMs, quality, source); }
+  static void watchHeading(boolean active) { PuduTools.watchHeading(active); }
+  static void geocode(int tag, String address) { PuduTools.geocode(tag, address); }
+  static void reverseGeocode(int tag, int latMicro, int lonMicro) { PuduTools.reverseGeocode(tag, latMicro, lonMicro); }
+  static void bgTask(int tag, int minIntervalSec, int flags, String taskId) { PuduTools.bgTask(tag, minIntervalSec, flags, taskId); }
+  static void launchIntent(int tag, int targetCode, String action, String uri) { PuduTools.launchIntent(tag, targetCode, action, uri); }
+  static void clipQuery(int tag, boolean readImage) { PuduTools.clipQuery(tag, readImage); }
+  static void clipSetImage(String path) { PuduTools.clipSetImage(path); }
 
   static void traits(View view, int mask) { PuduAccess.of(view).traits(mask); }
   static void accessHint(View view, String hint) { PuduAccess.of(view).hint(hint); }

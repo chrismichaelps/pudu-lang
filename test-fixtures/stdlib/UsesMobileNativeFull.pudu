@@ -6,11 +6,16 @@ import Std.Fs as Fs
 import Std.Mobile.AppleAuth as AppleAuth
 import Std.Mobile.Application as Application
 import Std.Mobile.AuthSession as AuthSession
+import Std.Mobile.BackgroundTask as BackgroundTask
 import Std.Mobile.Cellular as Cellular
+import Std.Mobile.Clipboard as Clipboard
 import Std.Mobile.Database as Database
 import Std.Mobile.Events as Events
 import Std.Mobile.FileSystem as FileSystem
+import Std.Mobile.Geocoding as Geocoding
 import Std.Mobile.Gradient as Gradient
+import Std.Mobile.ImageManipulator as ImageManipulator
+import Std.Mobile.Intent as Intent
 import Std.Mobile.Map as Map
 import Std.Mobile.Media as Media
 import Std.Mobile.MediaLibrary as MediaLibrary
@@ -22,6 +27,7 @@ import Std.Mobile.Sensors as Sensors
 import Std.Mobile.Splash as Splash
 import Std.Mobile.Stream as Stream
 import Std.Mobile.SystemUi as SystemUi
+import Std.Mobile.VideoThumbnail as VideoThumbnail
 import Std.Mobile.View as View
 
 fn wordAt(bytes: &Array[UInt8], offset: Int) -> UInt32 {
@@ -241,6 +247,66 @@ export fn main() -> Int {
     case _ => {}
   }
 
-  // Expected: 34 checks
+  // 18. ImageManipulator (172 / 86) + VideoThumbnail (173 / 87)
+  let ie = ImageManipulator.resize(9u32, "/tmp/in.png", 640u32, 480u32, 90u32).toArray()
+  if wordAt(&ie, 0) == 172u32 && wordAt(&ie, 4) == 9u32 && wordAt(&ie, 8) == 640u32 && wordAt(&ie, 24) == 90u32 { passed = passed + 1 }
+  match Events.eventWithWords((86u64 << 32) | 9u64, "/tmp/out.jpg", 1u32, []) {
+    case View.ImageEdited(t, ok, p) => if t == 9u32 && ok && p == "/tmp/out.jpg" { passed = passed + 1 }
+    case _ => {}
+  }
+  let vt = VideoThumbnail.firstFrame(10u32, "/tmp/clip.mp4").toArray()
+  if wordAt(&vt, 0) == 173u32 && wordAt(&vt, 4) == 10u32 && wordAt(&vt, 8) == 0u32 && wordAt(&vt, 12) == 80u32 { passed = passed + 1 }
+  match Events.eventWithWords((87u64 << 32) | 10u64, "/tmp/thumb.jpg", 1u32, []) {
+    case View.ThumbnailReady(t, ok, p) => if t == 10u32 && ok && p == "/tmp/thumb.jpg" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 19. Geocoding & Compass Heading (174..176 / 88..89)
+  let wh = Geocoding.watchHeading(true).toArray()
+  if wordAt(&wh, 0) == 174u32 && wordAt(&wh, 4) == 1u32 { passed = passed + 1 }
+  let gc = Geocoding.geocode(11u32, "San Francisco").toArray()
+  if wordAt(&gc, 0) == 175u32 && wordAt(&gc, 4) == 11u32 { passed = passed + 1 }
+  let rgc = Geocoding.reverseGeocode(12u32, 37775000i32, -122419000i32).toArray()
+  if wordAt(&rgc, 0) == 176u32 && wordAt(&rgc, 4) == 12u32 { passed = passed + 1 }
+  match Events.eventWithWords((88u64 << 32), "", 0u32, [90000i32, 91500i32, 5000i32]) {
+    case View.Heading(mag, tru, acc) => {
+      let c = Geocoding.compassOf(mag, tru, acc)
+      if c.magneticMilli == 90000i32 && c.trueMilli == 91500i32 { passed = passed + 1 }
+    }
+    case _ => {}
+  }
+  match Events.eventWithWords((89u64 << 32) | 11u64, "37775000\t-122419000", 1u32, []) {
+    case View.Geocoded(t, ok, p) => if t == 11u32 && ok && p == "37775000\t-122419000" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 20. BackgroundTask (177 / 90)
+  let bgo = BackgroundTask.Options{minIntervalSec: 300u32, requiresNetwork: true, requiresCharging: false}
+  let bg = BackgroundTask.schedule(13u32, "com.pudu.sync", &bgo).toArray()
+  if wordAt(&bg, 0) == 177u32 && wordAt(&bg, 4) == 13u32 && wordAt(&bg, 8) == 900u32 && wordAt(&bg, 12) == 1u32 { passed = passed + 1 }
+  match Events.eventWithWords((90u64 << 32) | 13u64, "com.pudu.sync", 0u32, []) {
+    case View.BgTaskFired(t, id) => if t == 13u32 && id == "com.pudu.sync" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 21. Intent (178 / 91) + Rich Clipboard (179..180 / 92)
+  let it = Intent.openSettings(14u32, Intent.Notifications).toArray()
+  if wordAt(&it, 0) == 178u32 && wordAt(&it, 4) == 14u32 && wordAt(&it, 8) == 5u32 { passed = passed + 1 }
+  match Events.eventWithWords((91u64 << 32) | 14u64, "", 1u32, []) {
+    case View.IntentResult(t, ok) => if t == 14u32 && ok { passed = passed + 1 }
+    case _ => {}
+  }
+  let cq = Clipboard.readImage(15u32).toArray()
+  let cs = Clipboard.setImage("/tmp/pic.png").toArray()
+  if wordAt(&cq, 0) == 179u32 && wordAt(&cq, 8) == 1u32 && wordAt(&cs, 0) == 180u32 { passed = passed + 1 }
+  match Events.eventWithWords((92u64 << 32) | 15u64, "/tmp/clip.png", 5u32, []) {
+    case View.ClipState(t, flags, p) => {
+      let st = Clipboard.decode(flags, p)
+      if t == 15u32 && st.hasText && !st.hasUrl && st.hasImage && st.imagePath == "/tmp/clip.png" { passed = passed + 1 }
+    }
+    case _ => {}
+  }
+
+  // Expected: 49 checks
   passed
 }

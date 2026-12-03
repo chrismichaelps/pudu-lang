@@ -43,6 +43,7 @@
 #include "pudu_ios_scan.h"
 #include "pudu_ios_surface.h"
 #include "pudu_ios_extended.h"
+#include "pudu_ios_tools.h"
 #include "pudu_ios_capability_test.h"
 
 static UIView *pudu_surface;
@@ -623,6 +624,15 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_SPLASH_HIDE] = pudu_do_splash_hide,
   [PUDU_UI_APPLE_AUTH] = pudu_do_apple_auth,
   [PUDU_UI_SAVE_TO_LIBRARY] = pudu_do_save_to_library,
+  [PUDU_UI_IMAGE_EDIT] = pudu_do_image_edit,
+  [PUDU_UI_VIDEO_THUMB] = pudu_do_video_thumb,
+  [PUDU_UI_WATCH_HEADING] = pudu_do_watch_heading,
+  [PUDU_UI_GEOCODE] = pudu_do_geocode,
+  [PUDU_UI_REVERSE_GEOCODE] = pudu_do_reverse_geocode,
+  [PUDU_UI_BG_TASK] = pudu_do_bg_task,
+  [PUDU_UI_LAUNCH_INTENT] = pudu_do_launch_intent,
+  [PUDU_UI_CLIP_QUERY] = pudu_do_clip_query,
+  [PUDU_UI_CLIP_SET_IMAGE] = pudu_do_clip_set_image,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,

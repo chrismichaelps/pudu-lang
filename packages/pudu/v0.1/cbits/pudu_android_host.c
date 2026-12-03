@@ -497,6 +497,57 @@ static void pudu_do_save_to_library(JNIEnv *env, pudu_reader *reader) {
   pudu_bridge(env, "saveToLibrary", "(IILjava/lang/String;)V", (jint)tag, (jint)kind, path);
 }
 
+static void pudu_do_image_edit(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), w = pudu_word(reader), h = pudu_word(reader);
+  uint32_t rot = pudu_word(reader), flags = pudu_word(reader), quality = pudu_word(reader);
+  jstring path = pudu_text(env, reader);
+  pudu_bridge(env, "imageEdit", "(IIIIIILjava/lang/String;)V",
+              (jint)tag, (jint)w, (jint)h, (jint)rot, (jint)flags, (jint)quality, path);
+}
+
+static void pudu_do_video_thumb(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), timeMs = pudu_word(reader), quality = pudu_word(reader);
+  jstring src = pudu_text(env, reader);
+  pudu_bridge(env, "videoThumb", "(IIILjava/lang/String;)V", (jint)tag, (jint)timeMs, (jint)quality, src);
+}
+
+static void pudu_do_watch_heading(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "watchHeading", "(Z)V", (jboolean)(pudu_word(reader) != 0));
+}
+
+static void pudu_do_geocode(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring addr = pudu_text(env, reader);
+  pudu_bridge(env, "geocode", "(ILjava/lang/String;)V", (jint)tag, addr);
+}
+
+static void pudu_do_reverse_geocode(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  int32_t lat = (int32_t)pudu_word(reader), lon = (int32_t)pudu_word(reader);
+  pudu_bridge(env, "reverseGeocode", "(III)V", (jint)tag, (jint)lat, (jint)lon);
+}
+
+static void pudu_do_bg_task(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), interval = pudu_word(reader), flags = pudu_word(reader);
+  jstring taskId = pudu_text(env, reader);
+  pudu_bridge(env, "bgTask", "(IIILjava/lang/String;)V", (jint)tag, (jint)interval, (jint)flags, taskId);
+}
+
+static void pudu_do_launch_intent(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), target = pudu_word(reader);
+  jstring action = pudu_text(env, reader), uri = pudu_text(env, reader);
+  pudu_bridge(env, "launchIntent", "(IILjava/lang/String;Ljava/lang/String;)V", (jint)tag, (jint)target, action, uri);
+}
+
+static void pudu_do_clip_query(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), readImg = pudu_word(reader);
+  pudu_bridge(env, "clipQuery", "(IZ)V", (jint)tag, (jboolean)(readImg != 0));
+}
+
+static void pudu_do_clip_set_image(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "clipSetImage", "(Ljava/lang/String;)V", pudu_text(env, reader));
+}
+
 static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu_reader *) = {
   [PUDU_UI_CREATE] = pudu_do_create, [PUDU_UI_TEXT] = pudu_do_text, [PUDU_UI_APPEND] = pudu_do_append,
   [PUDU_UI_ROOT] = pudu_do_root, [PUDU_UI_TAG] = pudu_do_tag, [PUDU_UI_RESET] = pudu_do_reset,
@@ -538,6 +589,15 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_SPLASH_HIDE] = pudu_do_splash_hide,
   [PUDU_UI_APPLE_AUTH] = pudu_do_apple_auth,
   [PUDU_UI_SAVE_TO_LIBRARY] = pudu_do_save_to_library,
+  [PUDU_UI_IMAGE_EDIT] = pudu_do_image_edit,
+  [PUDU_UI_VIDEO_THUMB] = pudu_do_video_thumb,
+  [PUDU_UI_WATCH_HEADING] = pudu_do_watch_heading,
+  [PUDU_UI_GEOCODE] = pudu_do_geocode,
+  [PUDU_UI_REVERSE_GEOCODE] = pudu_do_reverse_geocode,
+  [PUDU_UI_BG_TASK] = pudu_do_bg_task,
+  [PUDU_UI_LAUNCH_INTENT] = pudu_do_launch_intent,
+  [PUDU_UI_CLIP_QUERY] = pudu_do_clip_query,
+  [PUDU_UI_CLIP_SET_IMAGE] = pudu_do_clip_set_image,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,

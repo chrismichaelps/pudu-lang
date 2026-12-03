@@ -4,7 +4,7 @@
 
 ## Purpose
 
-End-to-end verification fixture for the complete iOS/Android mobile native surface: `Sensors` (`157`/`78`), `Scan` (`158`/`79`), `Push` (`159`/`80`), `Gradient` (`160`), `Scroll` (`161`), `Map` (`162`), `Media.seek` (`163`) / `Media.volume` (`164`), `AuthSession` (RFC 7636 Appendix B S256 vector, URL builder, callback verification), `FileSystem` (atomic round-trip & traversal rejection), `Application` (`165`/`81`), `ScreenCapture` (`166`/`82`), `Cellular` (`167`/`83`), `SystemUi` (`168`), `Splash` (`169`), `AppleAuth` (`170`/`84`), `MediaLibrary` (`171`/`85`), and `Database` (sandboxed SQLite URI & traversal rejection). Returns `34` when every assertion passes.
+End-to-end verification fixture for the complete iOS/Android mobile native surface (opcodes `157`–`180`, events `78`–`92`): `Sensors`, `Scan`, `Push`, `Gradient`, `Scroll`, `Map`, `Media.seek`/`volume`, `AuthSession`, `FileSystem`, `Application`, `ScreenCapture`, `Cellular`, `SystemUi`, `Splash`, `AppleAuth`, `MediaLibrary`, `Database`, `ImageManipulator`, `VideoThumbnail`, `Geocoding`, `BackgroundTask`, `Intent`, and `Clipboard`. Returns `49` when every assertion passes.
 
 ## Grill Log
 

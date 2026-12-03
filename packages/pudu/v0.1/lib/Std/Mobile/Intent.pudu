@@ -1,0 +1,45 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Intent
+
+import Std.Mobile.Stream as Stream
+
+/// Standard platform settings screens reachable via `openSettings`.
+export type Target
+  = AppSettings
+  | Wifi
+  | Bluetooth
+  | Location
+  | Notifications
+  | Display
+  | Sound
+  | Accessibility
+
+const TARGET_CODE: Map[Target, UInt32] = mapOf([
+    (AppSettings, 1u32),
+    (Wifi, 2u32),
+    (Bluetooth, 3u32),
+    (Location, 4u32),
+    (Notifications, 5u32),
+    (Display, 6u32),
+    (Sound, 7u32),
+    (Accessibility, 8u32)
+  ])
+
+/// Returns the wire code for `target`.
+export fn targetCode(target: Target) -> UInt32 {
+  match TARGET_CODE.get(target) {
+    case Some(code) => code
+    case None => 1u32
+  }
+}
+
+/// Opens a native system settings screen (`View.IntentResult`).
+export fn openSettings(reported: UInt32, target: Target) -> Bytes {
+  bytesOf(Stream.launchIntent([], reported, targetCode(target), "", ""))
+}
+
+/// Launches a custom platform intent action and optional URI (`View.IntentResult`).
+export fn launch(reported: UInt32, action: Str, uri: Str) -> Bytes {
+  bytesOf(Stream.launchIntent([], reported, 0u32, action, uri))
+}

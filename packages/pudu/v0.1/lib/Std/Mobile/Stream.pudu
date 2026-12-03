@@ -147,6 +147,15 @@ const SYSTEM_UI: UInt32 = 168u32
 const SPLASH_HIDE: UInt32 = 169u32
 const APPLE_AUTH: UInt32 = 170u32
 const SAVE_TO_LIBRARY: UInt32 = 171u32
+const IMAGE_EDIT: UInt32 = 172u32
+const VIDEO_THUMB: UInt32 = 173u32
+const WATCH_HEADING: UInt32 = 174u32
+const GEOCODE: UInt32 = 175u32
+const REVERSE_GEOCODE: UInt32 = 176u32
+const BG_TASK: UInt32 = 177u32
+const LAUNCH_INTENT: UInt32 = 178u32
+const CLIP_QUERY: UInt32 = 179u32
+const CLIP_SET_IMAGE: UInt32 = 180u32
 const FRAME: UInt32 = 120u32
 const TRANSFORM: UInt32 = 121u32
 const OPACITY: UInt32 = 122u32
@@ -444,6 +453,60 @@ export fn appleAuth(out: Array[UInt8], reported: UInt32, scopesMask: UInt32, non
 /// Saves a local image/video file at `path` into the platform Photos / MediaStore gallery (`SavedToLibrary`).
 export fn saveToLibrary(out: Array[UInt8], reported: UInt32, kind: UInt32, path: Str) -> Array[UInt8] {
   field(words(out, [SAVE_TO_LIBRARY, reported, kind]), path)
+}
+
+/// Resizes/rotates/flips/compresses a local image file and writes output to temp (`ImageEdited`).
+export fn imageEdit(
+  out: Array[UInt8],
+  reported: UInt32,
+  width: UInt32,
+  height: UInt32,
+  rotateDeg: UInt32,
+  flags: UInt32,
+  quality: UInt32,
+  path: Str
+) -> Array[UInt8] {
+  field(words(out, [IMAGE_EDIT, reported, width, height, rotateDeg, flags, quality]), path)
+}
+
+/// Extracts a still JPEG frame from a video at `timeMs` (`ThumbnailReady`).
+export fn videoThumb(out: Array[UInt8], reported: UInt32, timeMs: UInt32, quality: UInt32, source: Str) -> Array[UInt8] {
+  field(words(out, [VIDEO_THUMB, reported, timeMs, quality]), source)
+}
+
+/// Starts (`true`) or stops (`false`) compass heading updates (`View.Heading`).
+export fn watchHeading(out: Array[UInt8], active: Bool) -> Array[UInt8] {
+  words(out, [WATCH_HEADING, if active { 1u32 } else { 0u32 }])
+}
+
+/// Forward-geocodes `address` into microdegrees (`View.Geocoded(reported, ok, "lat\tlon")`).
+export fn geocode(out: Array[UInt8], reported: UInt32, address: Str) -> Array[UInt8] {
+  field(words(out, [GEOCODE, reported]), address)
+}
+
+/// Reverse-geocodes `(latMicro, lonMicro)` into a formatted address (`View.Geocoded`).
+export fn reverseGeocode(out: Array[UInt8], reported: UInt32, latMicro: Int32, lonMicro: Int32) -> Array[UInt8] {
+  words(out, [REVERSE_GEOCODE, reported, signedWord(latMicro), signedWord(lonMicro)])
+}
+
+/// Schedules (`minIntervalSec > 0`) or cancels (`0u32`) a periodic background task (`View.BgTaskFired`).
+export fn bgTask(out: Array[UInt8], reported: UInt32, minIntervalSec: UInt32, flags: UInt32, taskId: Str) -> Array[UInt8] {
+  field(words(out, [BG_TASK, reported, minIntervalSec, flags]), taskId)
+}
+
+/// Launches a system settings screen or platform intent (`View.IntentResult`).
+export fn launchIntent(out: Array[UInt8], reported: UInt32, targetCode: UInt32, action: Str, uri: Str) -> Array[UInt8] {
+  field(field(words(out, [LAUNCH_INTENT, reported, targetCode]), action), uri)
+}
+
+/// Queries clipboard content types (`flags`: bit 0 text, bit 1 url, bit 2 image) and optional image path (`ClipState`).
+export fn clipQuery(out: Array[UInt8], reported: UInt32, readImage: Bool) -> Array[UInt8] {
+  words(out, [CLIP_QUERY, reported, if readImage { 1u32 } else { 0u32 }])
+}
+
+/// Copies a local image file at `path` onto the system clipboard.
+export fn clipSetImage(out: Array[UInt8], path: Str) -> Array[UInt8] {
+  field(words(out, [CLIP_SET_IMAGE]), path)
 }
 
 /// Shows the share sheet for `message`; SHARED with `reported` answers when it closes.
