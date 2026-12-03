@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-03 — C11 Emission, Simulator Build Speed (`x.x`s), and GitHub Actions CI Optimizations
+
+- Replaced the three closure hash-maps (`EVENTS`, `DETAILED`, `MEASURED`) in `Std.Mobile.Events` with flat integer dispatch functions (`decodeTextEvent`, `decodeDetailedEvent`, `decodeMeasuredEvent`), eliminating 129 generated C11 closure functions (~4,650 lines, -0.5 MB C11) and 71+ startup heap allocations across every mobile app.
+- Added `fuseTempMoves` peephole pass in `Pudu.Backend.Emit.Frame.Slots` before slot compaction to fuse adjacent single-use `FrameStore tmp val; FrameMove dst tmp` pairs into `FrameStore dst val`, removing redundant temp slots and `pudu_agg_drop(NULL)` / move sequences across all native targets (`CallBench` `575ms -> 278ms`, `PhysicsBench` `3.8s -> 3.6s`).
+- Defaulted `iphonesimulator` dev builds in `Pudu.Backend.Toolchain.Library` to `-O0` (keeping `-Os` for `iphoneos` / `--release` / `PUDU_OPTIMIZE=1`), cutting cold `Pulse.pudu` C11 compile time from `10.6s` to `2.3s` and warm iOS app rebuilds to **`6.2s`**.
+- Optimized GitHub Actions CI workflows: split `.github/workflows/ios-simulator.yml` into a single `build` job + 3 artifact-downloading `native-ffi` shards (eliminating 2× redundant macOS GHC/Cabal builds) and added `~/.cache/pudu` caching to `.github/workflows/ci.yml` `suite` shards.
+
 ## 2026-12-03 — Hardened `pudu plugin init`, unified `pudu init --mobile` / `--plugin`, and mobile init fixes
 
 - Hardened `pudu plugin init <name>` in `app/Main.hs`: added strict ASCII identifier validation (rejects path traversal and leading digits), added `[unstable] features = ["mobile"]` so `pudu check` passes with zero warnings out of the box, added custom view helpers (`createView`/`mountView`/`setViewProp`), generated runnable `test/<Mod>Test.pudu` (`Std.Test`), `.gitignore`, and `README.md`.

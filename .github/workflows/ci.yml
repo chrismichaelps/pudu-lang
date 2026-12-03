@@ -113,6 +113,13 @@ jobs:
         run: |
           tar -xf pudu-binaries.tar
           echo "PUDU=$PWD/built/pudu" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pudu
+          key: ci-pudu-cache-${{ runner.os }}-${{ matrix.shard }}-${{ github.sha }}
+          restore-keys: |
+            ci-pudu-cache-${{ runner.os }}-${{ matrix.shard }}-
+            ci-pudu-cache-${{ runner.os }}-
       # Each property belongs to the one shard its label hashes to, so the six
       # shards together run every property exactly once.
       - name: Run this shard of the full suite

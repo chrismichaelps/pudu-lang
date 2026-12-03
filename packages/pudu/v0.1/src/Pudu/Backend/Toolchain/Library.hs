@@ -88,7 +88,9 @@ compileApple request sdk = do
   output = libraryOutput request
   build tls seconds root clang archiver findings directory = do
     devFast <- (== Just "1") <$> lookupEnv "PUDU_DEV_FAST"
-    let optFlag = if devFast then "-O0" else "-Os"
+    optForce <- (== Just "1") <$> lookupEnv "PUDU_OPTIMIZE"
+    let isSimulator = appleSdkName sdk == "iphonesimulator"
+        optFlag = if devFast || (isSimulator && not optForce) then "-O0" else "-Os"
         sourcePath = directory </> "program.c"
         objectPath = directory </> "program.o"
         sqlitePath = directory </> "pudu_sqlite.c"
