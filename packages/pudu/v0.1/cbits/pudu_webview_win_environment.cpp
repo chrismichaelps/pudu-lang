@@ -129,7 +129,8 @@ static PuduCreateEnvironment pudu_loader() {
   if (create == nullptr) {
     HMODULE module = LoadLibraryW(L"WebView2Loader.dll");
     if (module != nullptr) {
-      create = reinterpret_cast<PuduCreateEnvironment>(GetProcAddress(module, "CreateCoreWebView2EnvironmentWithOptions"));
+      create = reinterpret_cast<PuduCreateEnvironment>(
+          reinterpret_cast<void *>(GetProcAddress(module, "CreateCoreWebView2EnvironmentWithOptions")));
     }
   }
   return create;
