@@ -42,7 +42,13 @@ export fn store(service: Str, account: Str, secret: Str) -> Result[(), VaultErro
   validateKey("service", service) ?
   validateKey("account", account) ?
   if hasMacKeychain() {
-    match Process.run("security", &["add-generic-password", "-U", "-s", service, "-a", account, "-w", secret]) {
+    // The secret travels on standard input to `security -i`, never in the
+    // argument list another process could read while the command runs.
+    if secret.contains("\n") || secret.contains("\r") {
+      return Err(Failed("a secret holding a line break cannot be stored in the keychain"))
+    }
+    let command = "add-generic-password -U -s " + quoted(service) + " -a " + quoted(account) + " -w " + quoted(secret) + "\n"
+    match Process.runLaunch(&Process.launch("security", &["-i"]), command) {
       case Ok(res) if res.status == 0 => { return Ok(()) }
       case Ok(res) => { return Err(Failed(Process.describe(&res))) }
       case Err(why) => { return Err(Failed(why)) }
@@ -146,3 +152,7 @@ export fn explain(problem: &VaultError) -> Str {
     case Failed(why) => "vault operation failed: {why}"
   }
 }
+
+// A word for the `security -i` command reader: double quoted, with the quote
+// and the backslash escaped so no value can end the word early.
+fn quoted(word: Str) -> Str { "\"" + word.replace("\\", "\\\\").replace("\"", "\\\"") + "\"" }

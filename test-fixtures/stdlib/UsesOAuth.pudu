@@ -1,0 +1,141 @@
+module UsesOAuth
+
+import Std.Auth.OAuth as OAuth
+import Std.Desktop.Session as Session
+import Std.Http as Http
+
+fn provider(authorize: Str, revoke: Option[Str]) -> OAuth.Provider {
+  OAuth.Provider {
+    authorize: authorize,
+    token: "https://id.example/token",
+    revoke: revoke,
+    clientId: "desk",
+    scopes: ["openid", "offline_access"]
+  }
+}
+
+fn attempt() -> OAuth.Attempt {
+  OAuth.Attempt{verifier: "v", challenge: "c", state: "s-123", redirect: "http://127.0.0.1:5000/callback"}
+}
+
+fn answer(code: Int, body: Str) -> Http.Response {
+  Http.Response{status: Http.Status{code: code, reason: ""}, headers: [], body: body, binaryBody: None}
+}
+
+fn granted(expiresAt: Int) -> OAuth.Tokens {
+  OAuth.Tokens{access: "a", refresh: Some("r"), idToken: None, granted: "", expiresAt: expiresAt}
+}
+
+fn isOffline(phase: &OAuth.Phase) -> Bool {
+  match *phase {
+    case OAuth.Offline(_) => true
+    case _ => false
+  }
+}
+
+fn isSignedOut(phase: &OAuth.Phase) -> Bool {
+  match *phase {
+    case OAuth.SignedOut => true
+    case _ => false
+  }
+}
+
+export fn main() -> Int {
+  var held = 0
+
+  // RFC 7636 appendix B: the S256 challenge of the specification's verifier.
+  if OAuth.challengeOf("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk") == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM" { held = held + 1 }
+
+  // A fresh attempt: a 43-character verifier, its own challenge, and a state no other attempt repeats.
+  match (OAuth.begin("http://127.0.0.1:1/callback"), OAuth.begin("http://127.0.0.1:1/callback")) {
+    case (Ok(first), Ok(second)) => {
+      if first.verifier.length() == 43 && first.challenge == OAuth.challengeOf(first.verifier) && first.state != second.state { held = held + 1 }
+    }
+    case _ => ()
+  }
+
+  // The authorization URL asks for a code with an S256 challenge, joining an existing query with &.
+  let url = OAuth.authorizeUrl(&provider("https://id.example/authorize", None), &attempt())
+  if url.startsWith("https://id.example/authorize?response_type=code&client_id=desk") && url.contains("code_challenge_method=S256") && url.contains("state=s-123") { held = held + 1 }
+  if OAuth.authorizeUrl(&provider("https://id.example/authorize?tenant=7", None), &attempt()).startsWith("https://id.example/authorize?tenant=7&response_type=code") { held = held + 1 }
+
+  // The redirect: a code with the matching state, a forged state, a refusal, and no code.
+  match OAuth.callback(&attempt(), "code=xyz&state=s-123") {
+    case Ok(code) if code == "xyz" => { held = held + 1 }
+    case _ => ()
+  }
+  match OAuth.callback(&attempt(), "code=xyz&state=forged") {
+    case Err(OAuth.StateMismatch) => { held = held + 1 }
+    case _ => ()
+  }
+  match OAuth.callback(&attempt(), "error=access_denied&error_description=no%20thanks&state=s-123") {
+    case Err(OAuth.Denied(reason, detail)) if reason == "access_denied" && detail == "no thanks" => { held = held + 1 }
+    case _ => ()
+  }
+  // A forged refusal without this attempt's state cannot end the sign-in.
+  match (OAuth.callback(&attempt(), "error=access_denied"), OAuth.callback(&attempt(), "error=access_denied&state=other")) {
+    case (Err(OAuth.StateMismatch), Err(OAuth.StateMismatch)) => { held = held + 1 }
+    case _ => ()
+  }
+  // Codes and tokens travel only over HTTPS, or plain HTTP to this machine.
+  match (OAuth.checked(&provider("http://id.example/authorize", None)), OAuth.checked(&provider("https://id.example/authorize", None))) {
+    case (Err(OAuth.Malformed(_)), Ok(_)) if OAuth.secureEndpoint("http://127.0.0.1:8080/token") && !OAuth.secureEndpoint("http://127.0.0.1.evil.example/token") => { held = held + 1 }
+    case _ => ()
+  }
+  match OAuth.callback(&attempt(), "state=s-123") {
+    case Err(OAuth.MissingCode) => { held = held + 1 }
+    case _ => ()
+  }
+
+  // The code exchange posts a form proving the verifier.
+  let exchange = OAuth.exchangeRequest(&provider("https://id.example/authorize", None), &attempt(), "xyz")
+  if exchange.method == Http.Post && exchange.target == "https://id.example/token" && exchange.body.contains("grant_type=authorization_code") && exchange.body.contains("code_verifier=v") && Http.header(&exchange.headers, "Content-Type") == Some("application/x-www-form-urlencoded") { held = held + 1 }
+
+  // Granted tokens: expiry from expires_in, a rotated refresh token, and a kept one when omitted.
+  match OAuth.tokens(&answer(200, "\{\"access_token\":\"at\",\"refresh_token\":\"rt2\",\"expires_in\":120,\"scope\":\"openid\"\}"), 1000, Some("rt1")) {
+    case Ok(found) if found.access == "at" && found.refresh == Some("rt2") && found.expiresAt == 121000 && found.granted == "openid" => { held = held + 1 }
+    case _ => ()
+  }
+  match OAuth.tokens(&answer(200, "\{\"access_token\":\"at\"\}"), 0, Some("rt1")) {
+    case Ok(found) if found.refresh == Some("rt1") && found.expiresAt == 3600000 => { held = held + 1 }
+    case _ => ()
+  }
+
+  // A refused grant and a body that is not JSON.
+  match OAuth.tokens(&answer(400, "\{\"error\":\"invalid_grant\",\"error_description\":\"revoked\"\}"), 0, None) {
+    case Err(OAuth.Rejected(400, reason, detail)) if reason == "invalid_grant" && detail == "revoked" => { held = held + 1 }
+    case _ => ()
+  }
+  match OAuth.tokens(&answer(200, "<html>"), 0, None) {
+    case Err(OAuth.Malformed(_)) => { held = held + 1 }
+    case _ => ()
+  }
+
+  // Renewal is due one minute before expiry.
+  if !OAuth.due(&granted(100000), 39999) && OAuth.due(&granted(100000), 40000) { held = held + 1 }
+
+  // An unreachable or failing server keeps the session offline; a refused refresh token signs out.
+  let kept = granted(100000)
+  if isOffline(&OAuth.settled(&kept, &Err(OAuth.Network("down")))) && isOffline(&OAuth.settled(&kept, &Err(OAuth.Rejected(503, "", "")))) { held = held + 1 }
+  if isSignedOut(&OAuth.settled(&kept, &Err(OAuth.Rejected(400, "invalid_grant", "")))) { held = held + 1 }
+
+  // Offline grace: the access token is usable until it expires, never after.
+  let offline = OAuth.Offline(granted(5000))
+  if OAuth.usable(&offline, 4999) == Some("a") && OAuth.usable(&offline, 5000) == None && OAuth.usable(&OAuth.SignedOut, 0) == None { held = held + 1 }
+
+  // Retries double from one second and stop growing at five minutes.
+  if OAuth.retryDelay(0) == 1000 && OAuth.retryDelay(3) == 8000 && OAuth.retryDelay(40) == 300000 { held = held + 1 }
+
+  // Bearer header, and revocation only where the provider offers it.
+  let authorized = OAuth.bearer(&Http.request(Http.Get, "https://api.example/me"), "at")
+  if Http.header(&authorized.headers, "Authorization") == Some("Bearer at") { held = held + 1 }
+  match (OAuth.revokeRequest(&provider("x", None), "t"), OAuth.revokeRequest(&provider("x", Some("https://id.example/revoke")), "t")) {
+    case (None, Some(request)) if request.body.contains("token=t") => { held = held + 1 }
+    case _ => ()
+  }
+
+  // The desktop loopback answers only its callback path and tells the person how it went.
+  if Session.callbackQuery("/callback?code=1&state=2") == Some("code=1&state=2") && Session.callbackQuery("/callback") == Some("") && Session.callbackQuery("/favicon.ico") == None && Session.callbackQuery("/callbackx") == None { held = held + 1 }
+  if Session.page(&Ok("x")).status.code == 200 && Session.page(&Err(OAuth.StateMismatch)).status.code == 400 { held = held + 1 }
+  held
+}
