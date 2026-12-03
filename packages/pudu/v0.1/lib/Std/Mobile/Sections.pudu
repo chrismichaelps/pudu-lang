@@ -100,6 +100,22 @@ export fn visibleRange(visible: UInt32, pageSize: UInt32, totalCount: UInt32) ->
   (start, end)
 }
 
+/// Half-open lookahead prefetch range `(start, end)` immediately following the visible range.
+export fn prefetchRange(visible: UInt32, pageSize: UInt32, lookahead: UInt32, totalCount: UInt32) -> (UInt32, UInt32) {
+  let (_, visEnd) = visibleRange(visible, pageSize, totalCount)
+  if visEnd >= totalCount || lookahead == 0u32 { return (visEnd, visEnd) }
+  let rawEnd = visEnd + lookahead
+  let end = if rawEnd > totalCount { totalCount } else { rawEnd }
+  (visEnd, end)
+}
+
+/// Whether the viewport is within `threshold` rows of the end of the list (infinite-scroll trigger).
+export fn isNearEnd(visible: UInt32, pageSize: UInt32, totalCount: UInt32, threshold: UInt32) -> Bool {
+  if totalCount == 0u32 { return false }
+  let (_, visEnd) = visibleRange(visible, pageSize, totalCount)
+  visEnd + threshold >= totalCount
+}
+
 /// Renders the current recycling window of `layout` as a `View.Recycled` list or grid.
 export fn window[T](
   layout: &Layout[T],

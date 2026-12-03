@@ -21,9 +21,13 @@ export type Alert = { tag: UInt32, style: Style, title: Str, message: Str, choic
 /// A tactile response.
 export type Haptic = Selection | Light | Medium | Heavy | Success | Warning | Failure
 
-/// Wire codes of roles, styles and haptics.
+/// Visual tone of a transient status banner / toast.
+export type BannerTone = Info | Positive | Caution | Error
+
+/// Wire codes of roles, styles, haptics and banner tones.
 const ROLES: Map[Role, UInt32] = mapOf([(Plain, 0u32), (Cancel, 1u32), (Destructive, 2u32)])
 const STYLES: Map[Style, UInt32] = mapOf([(Centered, 0u32), (Sheet, 1u32)])
+const BANNER_TONES: Map[BannerTone, UInt32] = mapOf([(Info, 0u32), (Positive, 1u32), (Caution, 2u32), (Error, 3u32)])
 const HAPTICS: Map[Haptic, UInt32] = mapOf([
     (Selection, 1u32),
     (Light, 2u32),
@@ -42,6 +46,23 @@ export fn alert(shown: &Alert) -> Bytes {
 
 /// A commit playing `haptic`.
 export fn haptic(played: Haptic) -> Bytes { bytesOf(Stream.haptic([], coded(HAPTICS.get(played)))) }
+
+/// A confirmation dialog preset with cancel (index 0) and confirm (index 1) choices.
+export fn confirm(tag: UInt32, title: Str, message: Str, confirmLabel: Str, cancelLabel: Str, destructive: Bool) -> Bytes {
+  let confirmRole = if destructive { Destructive } else { Plain }
+  alert(&Alert {
+      tag: tag,
+      style: Centered,
+      title: title,
+      message: message,
+      choices: [Choice{label: cancelLabel, role: Cancel}, Choice{label: confirmLabel, role: confirmRole}]
+    })
+}
+
+/// A transient status banner / toast shown for `durationMs` milliseconds.
+export fn banner(tone: BannerTone, durationMs: UInt32, message: Str) -> Bytes {
+  bytesOf(Stream.toast([], coded(BANNER_TONES.get(tone)), durationMs, message))
+}
 
 /// Choices as role codes and labels, the form ALERT and MENU carry.
 export fn choices(items: &Array[Choice]) -> Array[(UInt32, Str)] {

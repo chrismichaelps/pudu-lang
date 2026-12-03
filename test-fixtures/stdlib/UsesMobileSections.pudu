@@ -1,9 +1,15 @@
 module UsesMobileSections
 
 import Std.ByteOrder {readU32LE}
+import Std.Mobile.Adaptive as Adaptive
+import Std.Mobile.Feedback as Feedback
 import Std.Mobile.Gesture as Gesture
+import Std.Mobile.Route as Route
+import Std.Mobile.Scene as Scene
 import Std.Mobile.Sections as Sections
+import Std.Mobile.Spring as Spring
 import Std.Mobile.Stream as Stream
+import Std.Mobile.Theme as Theme
 import Std.Mobile.View as View
 
 fn words(bytes: &Array[UInt8]) -> Array[UInt32] {
@@ -61,6 +67,69 @@ export fn main() -> Int {
   // HitSlop stream instruction (opcode 152, 6 words)
   let slop = Stream.hitSlop([], 7u32, 8u32, 12u32, 8u32, 12u32)
   if words(&slop) == [152u32, 7u32, 8u32, 12u32, 8u32, 12u32] { passed = passed + 1 }
+
+  // Sections prefetch & infinite-scroll end detection
+  if Sections.prefetchRange(0u32, 4u32, 2u32, 7u32) == (4u32, 6u32) &&
+  Sections.isNearEnd(4u32, 2u32, 7u32, 2u32) &&
+  !Sections.isNearEnd(0u32, 2u32, 7u32, 2u32) {
+    passed = passed + 1
+  }
+
+  // Adaptive size-class layout policy
+  let phone = Scene.Size{width: 390i32, height: 844i32, horizontal: Scene.Compact, vertical: Scene.Regular}
+  let tablet = Scene.Size{width: 1024i32, height: 768i32, horizontal: Scene.Regular, vertical: Scene.Regular}
+  if Adaptive.breakpoint(&phone) == Adaptive.Compact &&
+  Adaptive.breakpoint(&tablet) == Adaptive.Expanded &&
+  Adaptive.columns(&phone, 1u32, 2u32, 3u32) == 1u32 &&
+  Adaptive.columns(&tablet, 1u32, 2u32, 3u32) == 3u32 &&
+  Adaptive.contentWidth(&tablet, 720i32) == 720i32 &&
+  Adaptive.contentWidth(&phone, 720i32) == 390i32 {
+    passed = passed + 1
+  }
+
+  // Deep-link and universal-link routing
+  let routes = [
+    Route.Route{name: "item", pattern: "/items/:id"},
+    Route.Route{name: "files", pattern: "/files/*path"},
+  ]
+  let m1 = Route.resolve(&routes, "notes://items/42?tab=edit#top")
+  let m2 = Route.resolve(&routes, "https://example.com/files/docs/readme.md")
+  let m1Ok = match m1 {
+    case Some(m) => m.name == "item" && m.params.get("id") == Some("42") && m.query.get("tab") == Some("edit")
+    case None => false
+  }
+  let m2Ok = match m2 {
+    case Some(m) => m.name == "files" && m.params.get("path") == Some("docs/readme.md")
+    case None => false
+  }
+  if m1Ok && m2Ok && Route.resolve(&routes, "notes://unknown/1") == None { passed = passed + 1 }
+
+  // Feedback confirmation dialog and status banner
+  let confirmBytes = Feedback.confirm(5u32, "Delete?", "Cannot undo.", "Delete", "Cancel", true).toArray()
+  let bannerBytes = Feedback.banner(Feedback.Positive, 2500u32, "Saved").toArray()
+  if !confirmBytes.isEmpty() && words(&bannerBytes).length() >= 3 && words(&bannerBytes)[0] == 128u32 && words(&bannerBytes)[1] == 1u32 && words(&bannerBytes)[2] == 2500u32 {
+    passed = passed + 1
+  }
+
+  // Spring easing, interpolation, and inertial decay
+  let clamped = Spring.interpolate(150.0, 0.0, 100.0, 0.0, 1.0, Spring.Clamp)
+  let extended = Spring.interpolate(150.0, 0.0, 100.0, 0.0, 1.0, Spring.Extend)
+  let decayed = Spring.stepDecay(&Spring.DecayState{value: 0.0, velocity: 1000.0}, 0.998, 0.016, 0.5)
+  if Spring.ease(Spring.Linear, 0.5) == 0.5 &&
+  Spring.ease(Spring.EaseIn, 0.5) == 0.125 &&
+  clamped == 1.0 &&
+  extended == 1.5 &&
+  decayed.value > 0.0 &&
+  decayed.velocity < 1000.0 {
+    passed = passed + 1
+  }
+
+  // Theme accessibility font scaling, hairline, and pixel snapping
+  if Theme.scaledFont(16.0, 1500, 12.0, 22.0) == 22.0 &&
+  Theme.hairline(2000) == 0.5 &&
+  Theme.pixelSnap(10.3, 2000) == 10.5 {
+    passed = passed + 1
+  }
 
   passed
 }
