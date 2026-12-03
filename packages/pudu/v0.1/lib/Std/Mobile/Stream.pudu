@@ -128,6 +128,10 @@ const FOLLOW: UInt32 = 149u32
 const KEEP: UInt32 = 150u32
 const IMMERSIVE: UInt32 = 151u32
 const HIT_SLOP: UInt32 = 152u32
+const PREFETCH_IMAGE: UInt32 = 153u32
+const IMAGE_TINT: UInt32 = 154u32
+const VIBRATE: UInt32 = 155u32
+const PRINT_HTML: UInt32 = 156u32
 const FRAME: UInt32 = 120u32
 const TRANSFORM: UInt32 = 121u32
 const OPACITY: UInt32 = 122u32
@@ -302,6 +306,26 @@ export fn immersive(out: Array[UInt8], on: Bool) -> Array[UInt8] { words(out, [I
 /// Expands a control's touch hit area outward by `(top, right, bottom, left)` points/dp.
 export fn hitSlop(out: Array[UInt8], node: UInt32, top: UInt32, right: UInt32, bottom: UInt32, left: UInt32) -> Array[UInt8] {
   words(out, [HIT_SLOP, node, top, right, bottom, left])
+}
+
+/// Prefetches a remote image URL into the host's bounded decoded image cache.
+export fn prefetchImage(out: Array[UInt8], url: Str) -> Array[UInt8] {
+  field(words(out, [PREFETCH_IMAGE]), url)
+}
+
+/// Applies a packed `0xRRGGBBAA` tint color to an image node, or `0u32` to clear tint.
+export fn imageTint(out: Array[UInt8], node: UInt32, rgba: UInt32) -> Array[UInt8] {
+  words(out, [IMAGE_TINT, node, rgba])
+}
+
+/// Triggers device vibration for `durationMs` milliseconds (`0u32` cancels vibration).
+export fn vibrate(out: Array[UInt8], durationMs: UInt32) -> Array[UInt8] {
+  words(out, [VIBRATE, durationMs])
+}
+
+/// Presents the platform print dialog for `html` under `jobName`.
+export fn printHtml(out: Array[UInt8], jobName: Str, html: Str) -> Array[UInt8] {
+  field(field(words(out, [PRINT_HTML]), jobName), html)
 }
 
 /// Shows the share sheet for `message`; SHARED with `reported` answers when it closes.

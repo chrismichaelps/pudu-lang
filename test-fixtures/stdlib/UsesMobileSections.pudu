@@ -4,11 +4,13 @@ import Std.ByteOrder {readU32LE}
 import Std.Mobile.Adaptive as Adaptive
 import Std.Mobile.Feedback as Feedback
 import Std.Mobile.Gesture as Gesture
+import Std.Mobile.Image as Image
 import Std.Mobile.Route as Route
 import Std.Mobile.Scene as Scene
 import Std.Mobile.Sections as Sections
 import Std.Mobile.Spring as Spring
 import Std.Mobile.Stream as Stream
+import Std.Mobile.System as System
 import Std.Mobile.Theme as Theme
 import Std.Mobile.View as View
 
@@ -128,6 +130,29 @@ export fn main() -> Int {
   if Theme.scaledFont(16.0, 1500, 12.0, 22.0) == 22.0 &&
   Theme.hairline(2000) == 0.5 &&
   Theme.pixelSnap(10.3, 2000) == 10.5 {
+    passed = passed + 1
+  }
+
+  // Image prefetch and tint commits (opcodes 153 and 154)
+  let pf = Image.prefetchAll(&["https://example.com/a.png", "https://example.com/b.png"]).toArray()
+  let tinted = Image.tint(4u32, &Theme.rgb(0x11u8, 0x22u8, 0x33u8)).toArray()
+  let untinted = Image.clearTint(4u32).toArray()
+  if !pf.isEmpty() && words(&pf)[0] == 153u32 &&
+  words(&tinted) == [154u32, 4u32, 0x112233ffu32] &&
+  words(&untinted) == [154u32, 4u32, 0u32] {
+    passed = passed + 1
+  }
+
+  // Device vibration and cancellation commits (opcode 155)
+  let vib = Feedback.vibrate(250u32).toArray()
+  let vibOff = Feedback.cancelVibration().toArray()
+  if words(&vib) == [155u32, 250u32] && words(&vibOff) == [155u32, 0u32] {
+    passed = passed + 1
+  }
+
+  // Native HTML printing commit (opcode 156)
+  let printed = System.printHtml("Invoice", "<h1>Total</h1>").toArray()
+  if !printed.isEmpty() && words(&printed)[0] == 156u32 {
     passed = passed + 1
   }
 

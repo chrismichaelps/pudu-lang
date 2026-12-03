@@ -2,6 +2,7 @@ package org.pudu;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.PorterDuff;
 import android.util.LruCache;
 import android.widget.ImageView;
 import java.io.ByteArrayOutputStream;
@@ -81,6 +82,39 @@ final class PuduImage {
 
   /** Empties the cache; the platform is short of memory. */
   static void trim() { cache.evictAll(); }
+
+  /** Prefetches a remote image URL into the bounded LRU cache on the worker pool. */
+  static void prefetch(final String location) {
+    if (location == null || location.isEmpty()) return;
+    android.util.DisplayMetrics metrics = PuduBridge.activity.getResources().getDisplayMetrics();
+    int longest = Math.max(metrics.widthPixels, metrics.heightPixels);
+    int bucket = 64;
+    while (bucket < longest) bucket *= 2;
+    final int targetPixels = bucket;
+    final String key = "1:" + location + "@" + targetPixels;
+    if (cache.get(key) != null) return;
+    if (workers == null) workers = Executors.newFixedThreadPool(WORKERS);
+    workers.submit(() -> {
+      Bitmap decoded = decode(1, location, targetPixels);
+      if (decoded != null) cache.put(key, decoded);
+    });
+  }
+
+  /** Applies an sRGB RGBA tint to an ImageView, or clears it when rgba == 0. */
+  static void tint(android.view.View view, int rgba) {
+    if (!(view instanceof ImageView)) return;
+    ImageView iv = (ImageView) view;
+    if (rgba == 0) {
+      iv.clearColorFilter();
+      return;
+    }
+    int r = (rgba >>> 24) & 0xff;
+    int g = (rgba >>> 16) & 0xff;
+    int b = (rgba >>> 8) & 0xff;
+    int a = rgba & 0xff;
+    int argb = (a << 24) | (r << 16) | (g << 8) | b;
+    iv.setColorFilter(argb, PorterDuff.Mode.SRC_IN);
+  }
 
   private static void land(ImageView view, String key, Bitmap bitmap) {
     Shown shown = shownBy.get(view);

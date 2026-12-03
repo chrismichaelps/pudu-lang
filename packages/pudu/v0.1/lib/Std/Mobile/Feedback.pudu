@@ -64,6 +64,16 @@ export fn banner(tone: BannerTone, durationMs: UInt32, message: Str) -> Bytes {
   bytesOf(Stream.toast([], coded(BANNER_TONES.get(tone)), durationMs, message))
 }
 
+/// Vibrates the device for `durationMs` milliseconds.
+export fn vibrate(durationMs: UInt32) -> Bytes {
+  bytesOf(Stream.vibrate([], durationMs))
+}
+
+/// Cancels any active device vibration.
+export fn cancelVibration() -> Bytes {
+  bytesOf(Stream.vibrate([], 0u32))
+}
+
 /// Choices as role codes and labels, the form ALERT and MENU carry.
 export fn choices(items: &Array[Choice]) -> Array[(UInt32, Str)] {
   items.map(|item: Choice| (coded(ROLES.get(item.role)), item.label))
