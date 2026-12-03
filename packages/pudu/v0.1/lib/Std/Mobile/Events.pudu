@@ -99,6 +99,10 @@ const CONTACTS_LIST: UInt64 = 102u64
 const CALENDAR_EVENTS: UInt64 = 103u64
 const LOCALE_INFO: UInt64 = 104u64
 const FONT_LOADED: UInt64 = 105u64
+const NET_DETAILS_EVENT: UInt64 = 106u64
+const TRANSFER_PROGRESS: UInt64 = 107u64
+const TRANSFER_DONE: UInt64 = 108u64
+const REMINDERS_LIST: UInt64 = 109u64
 
 /// Each event kind's constructor, given the tag and the text the host holds.
 const EVENTS: Map[UInt64, fn(UInt32, Str) -> View.Event] = mapOf([
@@ -129,7 +133,8 @@ const EVENTS: Map[UInt64, fn(UInt32, Str) -> View.Event] = mapOf([
     (QUICK_ACTION, |_tag: UInt32, actionId: Str| View.QuickAction(actionId)),
     (IAP_PRODUCTS, |tag: UInt32, catalog: Str| View.IapProducts(tag, catalog)),
     (CONTACTS_LIST, |tag: UInt32, payload: Str| View.ContactsList(tag, payload)),
-    (CALENDAR_EVENTS, |tag: UInt32, payload: Str| View.CalendarEvents(tag, payload))
+    (CALENDAR_EVENTS, |tag: UInt32, payload: Str| View.CalendarEvents(tag, payload)),
+    (REMINDERS_LIST, |tag: UInt32, payload: Str| View.RemindersList(tag, payload))
   ])
 
 /// Each detailed event kind's constructor, given the tag and the detail word.
@@ -155,7 +160,8 @@ const DETAILED: Map[UInt64, fn(UInt32, UInt32) -> Option[View.Event]] = mapOf([
     (LOADED, |reported: UInt32, loaded: UInt32| flagged(loaded, |done: Bool| View.Loaded(reported, done))),
     (COMPLETED, |reported: UInt32, finished: UInt32| flagged(finished, |done: Bool| View.Completed(reported, done))),
     (SAVED_TO_LIBRARY, |reported: UInt32, ok: UInt32| flagged(ok, |done: Bool| View.SavedToLibrary(reported, done))),
-    (INTENT_RESULT, |reported: UInt32, ok: UInt32| flagged(ok, |done: Bool| View.IntentResult(reported, done)))
+    (INTENT_RESULT, |reported: UInt32, ok: UInt32| flagged(ok, |done: Bool| View.IntentResult(reported, done))),
+    (TRANSFER_PROGRESS, |reported: UInt32, pct: UInt32| Some(View.TransferProgress(reported, pct)))
   ])
 
 /// Each measured event kind's constructor, given the tag, the detail word and
@@ -187,6 +193,7 @@ export fn carriesText(raw: UInt64) -> Bool {
     || k == QUICK_ACTION || k == SPEECH_RESULT || k == GEOFENCE_EVENT || k == BLE_DEVICE || k == NFC_READ
     || k == IAP_PRODUCTS || k == IAP_PURCHASED || k == AUDIO_RECORDED || k == DIAG_REPORT
     || k == CONTACTS_LIST || k == CALENDAR_EVENTS || k == LOCALE_INFO || k == FONT_LOADED
+    || k == NET_DETAILS_EVENT || k == TRANSFER_DONE || k == REMINDERS_LIST
 }
 
 /// Whether a host event's kind carries a detail word the host holds for it.
@@ -199,6 +206,7 @@ export fn carriesDetail(raw: UInt64) -> Bool {
     || k == SPEECH_RESULT || k == GEOFENCE_EVENT || k == BLE_DEVICE || k == NFC_READ
     || k == IAP_PURCHASED || k == AUDIO_RECORDED || k == DIAG_REPORT
     || k == CONTACTS_LIST || k == CALENDAR_EVENTS || k == LOCALE_INFO || k == FONT_LOADED
+    || k == NET_DETAILS_EVENT || k == TRANSFER_DONE || k == REMINDERS_LIST
 }
 
 /// Whether a host event's kind carries signed words the host holds for it.
@@ -242,6 +250,8 @@ export fn eventWithWords(raw: UInt64, text: Str, detail: UInt32, values: Array[I
     case Some(reported) if k == DIAG_REPORT => View.DiagReport(reported, detail, text)
     case Some(reported) if k == LOCALE_INFO => View.LocaleInfo(reported, detail, text)
     case Some(reported) if k == FONT_LOADED => View.FontLoaded(reported, detail == 1u32, text)
+    case Some(reported) if k == NET_DETAILS_EVENT => View.NetDetails(reported, detail, text)
+    case Some(reported) if k == TRANSFER_DONE => View.TransferDone(reported, detail == 1u32, text)
     case Some(reported) if raw >> 32 == KEYCHAIN_VALUE => orStopped(flagged(detail, |ok: Bool| View.KeychainValue(reported, text, ok)))
     case Some(reported) if raw >> 32 == MEDIA_PICKED => orStopped(flagged(detail, |ok: Bool| View.MediaPicked(reported, text, ok)))
     case Some(reported) if raw >> 32 == STORED => stored(reported, detail, text)

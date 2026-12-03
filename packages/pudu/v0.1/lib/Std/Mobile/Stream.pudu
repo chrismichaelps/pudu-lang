@@ -178,6 +178,12 @@ const CALENDAR_DELETE: UInt32 = 199u32
 const HAPTIC_PLAY: UInt32 = 200u32
 const LOCALE_QUERY: UInt32 = 201u32
 const FONT_LOAD: UInt32 = 202u32
+const NET_DETAILS: UInt32 = 203u32
+const DOWNLOAD_FILE: UInt32 = 204u32
+const UPLOAD_FILE: UInt32 = 205u32
+const REMINDERS_QUERY: UInt32 = 206u32
+const REMINDERS_ADD: UInt32 = 207u32
+const REMINDERS_COMPLETE: UInt32 = 208u32
 const FRAME: UInt32 = 120u32
 const TRANSFORM: UInt32 = 121u32
 const OPACITY: UInt32 = 122u32
@@ -653,6 +659,36 @@ export fn localeQuery(out: Array[UInt8], reported: UInt32) -> Array[UInt8] {
 /// Registers a custom `.ttf`/`.otf` font file at runtime (`View.FontLoaded`).
 export fn fontLoad(out: Array[UInt8], reported: UInt32, family: Str, path: Str) -> Array[UInt8] {
   field(field(words(out, [FONT_LOAD, reported]), family), path)
+}
+
+/// Queries detailed network state: transport, metered/VPN/airplane flags, and local IP (`View.NetDetails`).
+export fn netDetails(out: Array[UInt8], reported: UInt32) -> Array[UInt8] {
+  words(out, [NET_DETAILS, reported])
+}
+
+/// Downloads `url` to `destPath` on a background transfer session (`View.TransferProgress`, `View.TransferDone`).
+export fn downloadFile(out: Array[UInt8], reported: UInt32, url: Str, destPath: Str) -> Array[UInt8] {
+  field(field(words(out, [DOWNLOAD_FILE, reported]), url), destPath)
+}
+
+/// Uploads `srcPath` to `url` via HTTP `method` (`View.TransferProgress`, `View.TransferDone`).
+export fn uploadFile(out: Array[UInt8], reported: UInt32, url: Str, srcPath: Str, method: Str) -> Array[UInt8] {
+  field(field(field(words(out, [UPLOAD_FILE, reported]), url), srcPath), method)
+}
+
+/// Queries device reminders (`includeCompleted`: true to include completed items; `View.RemindersList`).
+export fn remindersQuery(out: Array[UInt8], reported: UInt32, includeCompleted: Bool) -> Array[UInt8] {
+  words(out, [REMINDERS_QUERY, reported, if includeCompleted { 1u32 } else { 0u32 }])
+}
+
+/// Creates a reminder with `title`, `notes`, and optional `dueEpochSec` (`0u32` = none; `View.Completed`).
+export fn remindersAdd(out: Array[UInt8], reported: UInt32, dueEpochSec: UInt32, title: Str, notes: Str) -> Array[UInt8] {
+  field(field(words(out, [REMINDERS_ADD, reported, dueEpochSec]), title), notes)
+}
+
+/// Marks a reminder completed (`completed = true`) or incomplete (`View.Completed`).
+export fn remindersComplete(out: Array[UInt8], reported: UInt32, completed: Bool, reminderId: Str) -> Array[UInt8] {
+  field(words(out, [REMINDERS_COMPLETE, reported, if completed { 1u32 } else { 0u32 }]), reminderId)
 }
 
 /// Shows the share sheet for `message`; SHARED with `reported` answers when it closes.

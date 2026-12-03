@@ -1,0 +1,18 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.FileTransfer
+
+import Std.Mobile.Stream as Stream
+
+/// Starts a background file download from `url` to `destPath`.
+/// Emits `View.TransferProgress(reported, percent)` and `View.TransferDone(reported, ok, pathOrError)`.
+export fn download(reported: UInt32, url: Str, destPath: Str) -> Bytes {
+  bytesOf(Stream.downloadFile([], reported, url, destPath))
+}
+
+/// Starts a background file upload of `srcPath` to `url` using HTTP `method` (default `"POST"`).
+/// Emits `View.TransferProgress(reported, percent)` and `View.TransferDone(reported, ok, statusOrError)`.
+export fn upload(reported: UInt32, url: Str, srcPath: Str, method: Str) -> Bytes {
+  let verb = if method == "" { "POST" } else { method }
+  bytesOf(Stream.uploadFile([], reported, url, srcPath, verb))
+}

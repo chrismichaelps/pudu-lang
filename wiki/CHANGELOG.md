@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-03 — Detailed Network, Background FileTransfer, and Reminders (opcodes 203–208, events 106–109)
+
+- Added `Std.Mobile.Network` (`NET_DETAILS 203` / `NetDetails 106` — transport, metered, VPN, airplane mode, IPv4), `Std.Mobile.FileTransfer` (`DOWNLOAD_FILE 204`, `UPLOAD_FILE 205` / `TransferProgress 107`, `TransferDone 108` — `NSURLSession` / `HttpURLConnection` streaming), and `Std.Mobile.Reminders` (`REMINDERS_QUERY 206`, `REMINDERS_ADD 207`, `REMINDERS_COMPLETE 208` / `RemindersList 109` — EventKit / Android reminders) across `pudu_ios_services.h` (0 warnings at `-Wall -Wextra -Werror`) and `PuduServices.java`. Total native surface: **209 opcodes (`0..208`), 110 events (`0..109`), 19 permissions (`0..18`)**.
+- Flattened nested `match` blocks in `Std.Mobile.Updates` using `?` + `writeStep`/`isOk` helpers and direct `==` checks in `UsesMobileNativeFull.pudu` (**94/94 passing**).
+
 ## 2026-12-03 — Native on-device Android WAL SQLite & `pudu android` developer CLI
 
 - Enabled native on-device WAL-mode SQLite on Android 7–15+ by falling back to statically linked `sqlite3` in `cbits/pudu_sqlite.c` (`#if defined(__ANDROID__)`) and compiling a cached `sqlite3_engine.o` (from `PUDU_ANDROID_SQLITE_C` or `~/.cache/pudu/sqlite3/sqlite3.c`) in `Pudu.Backend.Toolchain.Android`. Verified `Pulse.pudu` running live on Android 14 (`pudu-api34`) with `SQLite WAL: 2 local posts` + `HTTP 200` feed sync.

@@ -143,6 +143,10 @@ export type Event
   | CalendarEvents(UInt32, Str)
   | LocaleInfo(UInt32, UInt32, Str)
   | FontLoaded(UInt32, Bool, Str)
+  | NetDetails(UInt32, UInt32, Str)
+  | TransferProgress(UInt32, UInt32)
+  | TransferDone(UInt32, Bool, Str)
+  | RemindersList(UInt32, Str)
   | Stopped
 
 /// A node the platform shows: its id, the view it shows, and the nodes of

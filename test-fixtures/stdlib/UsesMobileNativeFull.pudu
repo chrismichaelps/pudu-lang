@@ -41,10 +41,13 @@ import Std.Mobile.Torch as Torch
 import Std.Mobile.VideoThumbnail as VideoThumbnail
 import Std.Mobile.Calendar as Calendar
 import Std.Mobile.Contacts as Contacts
+import Std.Mobile.FileTransfer as FileTransfer
 import Std.Mobile.Font as Font
 import Std.Mobile.Haptics as Haptics
 import Std.Mobile.KeepAwake as KeepAwake
 import Std.Mobile.Localization as Localization
+import Std.Mobile.Network as Network
+import Std.Mobile.Reminders as Reminders
 import Std.Mobile.Style as Style
 import Std.Mobile.Theme as Theme
 import Std.Mobile.Updates as Updates
@@ -517,6 +520,45 @@ export fn main() -> Int {
     case _ => {}
   }
 
-  // Expected: 86 checks
+  // 31. Network Details (203/106), FileTransfer (204..205/107..108), Reminders (206..208/109)
+  let nd = Network.query(29u32).toArray()
+  if wordAt(&nd, 0) == 203u32 && wordAt(&nd, 4) == 29u32 { passed = passed + 1 }
+  match Events.eventWithWords((106u64 << 32) | 29u64, "192.168.1.42", 41u32, []) {
+    case View.NetDetails(t, flags, ip) => {
+      let d = Network.parse(flags, ip)
+      if t == 29u32 && d.transport == Network.Wifi && d.isConnected && !d.isMetered && d.isVpn && d.ipAddress == "192.168.1.42" {
+        passed = passed + 1
+      }
+    }
+    case _ => {}
+  }
+
+  let dl = FileTransfer.download(30u32, "https://cdn.pudu.org/a.bin", "/tmp/a.bin").toArray()
+  let ul = FileTransfer.upload(31u32, "https://api.pudu.org/up", "/tmp/a.bin", "PUT").toArray()
+  if wordAt(&dl, 0) == 204u32 && wordAt(&ul, 0) == 205u32 { passed = passed + 1 }
+  match Events.eventWithWords((107u64 << 32) | 30u64, "", 75u32, []) {
+    case View.TransferProgress(t, pct) => if t == 30u32 && pct == 75u32 { passed = passed + 1 }
+    case _ => {}
+  }
+  match Events.eventWithWords((108u64 << 32) | 30u64, "/tmp/a.bin", 1u32, []) {
+    case View.TransferDone(t, ok, p) => if t == 30u32 && ok && p == "/tmp/a.bin" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  let rq = Reminders.query(32u32, true).toArray()
+  let ra = Reminders.add(33u32, "Ship Pudu", "iOS + Android", 1700000000u32).toArray()
+  let rc = Reminders.setCompleted(34u32, "r-1", true).toArray()
+  if wordAt(&rq, 0) == 206u32 && wordAt(&ra, 0) == 207u32 && wordAt(&rc, 0) == 208u32 { passed = passed + 1 }
+  match Events.eventWithWords((109u64 << 32) | 32u64, "r-1\tShip Pudu\tiOS + Android\t1\t1700000000", 0u32, []) {
+    case View.RemindersList(t, payload) => {
+      let items = Reminders.parseList(payload)
+      if t == 32u32 && items.length() == 1 && items[0].title == "Ship Pudu" && items[0].completed { passed = passed + 1 }
+    }
+    case _ => {}
+  }
+  let ulDef = FileTransfer.upload(35u32, "https://api.pudu.org/up", "/tmp/b.bin", "").toArray()
+  if wordAt(&ulDef, 0) == 205u32 && wordAt(&ulDef, 4) == 35u32 { passed = passed + 1 }
+
+  // Expected: 94 checks
   passed
 }

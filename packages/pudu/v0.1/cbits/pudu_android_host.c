@@ -668,6 +668,39 @@ static void pudu_do_font_load(JNIEnv *env, pudu_reader *reader) {
   pudu_bridge(env, "fontLoad", "(ILjava/lang/String;Ljava/lang/String;)V", (jint)tag, family, path);
 }
 
+static void pudu_do_net_details(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "netDetails", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_download_file(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring url = pudu_text(env, reader), dest = pudu_text(env, reader);
+  pudu_bridge(env, "downloadFile", "(ILjava/lang/String;Ljava/lang/String;)V", (jint)tag, url, dest);
+}
+
+static void pudu_do_upload_file(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring url = pudu_text(env, reader), src = pudu_text(env, reader), method = pudu_text(env, reader);
+  pudu_bridge(env, "uploadFile", "(ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", (jint)tag, url, src, method);
+}
+
+static void pudu_do_reminders_query(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), inc = pudu_word(reader);
+  pudu_bridge(env, "remindersQuery", "(IZ)V", (jint)tag, (jboolean)(inc != 0));
+}
+
+static void pudu_do_reminders_add(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), due = pudu_word(reader);
+  jstring title = pudu_text(env, reader), notes = pudu_text(env, reader);
+  pudu_bridge(env, "remindersAdd", "(IILjava/lang/String;Ljava/lang/String;)V", (jint)tag, (jint)due, title, notes);
+}
+
+static void pudu_do_reminders_complete(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), done = pudu_word(reader);
+  jstring rid = pudu_text(env, reader);
+  pudu_bridge(env, "remindersComplete", "(IZLjava/lang/String;)V", (jint)tag, (jboolean)(done != 0), rid);
+}
+
 static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu_reader *) = {
   [PUDU_UI_CREATE] = pudu_do_create, [PUDU_UI_TEXT] = pudu_do_text, [PUDU_UI_APPEND] = pudu_do_append,
   [PUDU_UI_ROOT] = pudu_do_root, [PUDU_UI_TAG] = pudu_do_tag, [PUDU_UI_RESET] = pudu_do_reset,
@@ -740,6 +773,12 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_HAPTIC_PLAY] = pudu_do_haptic_play,
   [PUDU_UI_LOCALE_QUERY] = pudu_do_locale_query,
   [PUDU_UI_FONT_LOAD] = pudu_do_font_load,
+  [PUDU_UI_NET_DETAILS] = pudu_do_net_details,
+  [PUDU_UI_DOWNLOAD_FILE] = pudu_do_download_file,
+  [PUDU_UI_UPLOAD_FILE] = pudu_do_upload_file,
+  [PUDU_UI_REMINDERS_QUERY] = pudu_do_reminders_query,
+  [PUDU_UI_REMINDERS_ADD] = pudu_do_reminders_add,
+  [PUDU_UI_REMINDERS_COMPLETE] = pudu_do_reminders_complete,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,

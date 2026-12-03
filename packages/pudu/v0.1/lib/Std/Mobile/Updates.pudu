@@ -109,19 +109,12 @@ export fn verifyDigest(payload: Str, expectedSha256: Str) -> Bool {
 /// sandboxed `Cache` directory, recording `release.version` as pending activation.
 export fn stageUpdate(dirs: &FileSystem.Directories, release: &Release, payload: Str) -> Result[Str, Str] {
   if !verifyDigest(payload, release.sha256) {
-    Err("SHA-256 checksum mismatch for update " + release.version)
-  } else {
-    let bundleName = "pudu_update_" + release.version + ".bundle"
-    match FileSystem.writeText(dirs, FileSystem.Cache, bundleName, payload) {
-      case Err(_) => Err("failed to write update bundle")
-      case Ok(_) => {
-        match FileSystem.writeText(dirs, FileSystem.Cache, PENDING_FILE, release.version) {
-          case Err(_) => Err("failed to record pending update version")
-          case Ok(_) => Ok(bundleName)
-        }
-      }
-    }
+    return Err("SHA-256 checksum mismatch for update " + release.version)
   }
+  let bundleName = "pudu_update_" + release.version + ".bundle"
+  writeStep(FileSystem.writeText(dirs, FileSystem.Cache, bundleName, payload), "failed to write update bundle") ?
+  writeStep(FileSystem.writeText(dirs, FileSystem.Cache, PENDING_FILE, release.version), "failed to record pending update version") ?
+  Ok(bundleName)
 }
 
 /// Returns the staged update version awaiting activation on next launch, if any.
@@ -135,10 +128,7 @@ export fn pendingVersion(dirs: &FileSystem.Directories) -> Option[Str] {
 /// Marks the currently running version as healthy and clears any pending marker.
 export fn markHealthy(dirs: &FileSystem.Directories, runningVersion: Str) -> Bool {
   let _ = FileSystem.delete(dirs, FileSystem.Cache, PENDING_FILE)
-  match FileSystem.writeText(dirs, FileSystem.Cache, ACTIVE_FILE, runningVersion) {
-    case Ok(_) => true
-    case Err(_) => false
-  }
+  isOk(FileSystem.writeText(dirs, FileSystem.Cache, ACTIVE_FILE, runningVersion))
 }
 
 /// Clears a pending update marker and removes its staged bundle to roll back safely.
@@ -147,11 +137,22 @@ export fn rollback(dirs: &FileSystem.Directories) -> Bool {
     case None => true
     case Some(ver) => {
       let _ = FileSystem.delete(dirs, FileSystem.Cache, "pudu_update_" + ver + ".bundle")
-      match FileSystem.delete(dirs, FileSystem.Cache, PENDING_FILE) {
-        case Ok(_) => true
-        case Err(_) => false
-      }
+      isOk(FileSystem.delete(dirs, FileSystem.Cache, PENDING_FILE))
     }
+  }
+}
+
+fn writeStep[T, E](res: Result[T, E], message: Str) -> Result[(), Str] {
+  match res {
+    case Ok(_) => Ok(())
+    case Err(_) => Err(message)
+  }
+}
+
+fn isOk[T, E](res: Result[T, E]) -> Bool {
+  match res {
+    case Ok(_) => true
+    case Err(_) => false
   }
 }
 

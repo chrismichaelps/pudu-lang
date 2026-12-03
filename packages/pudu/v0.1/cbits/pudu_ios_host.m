@@ -47,6 +47,7 @@
 #include "pudu_ios_hardware.h"
 #include "pudu_ios_commerce.h"
 #include "pudu_ios_wave6.h"
+#include "pudu_ios_services.h"
 #include "pudu_ios_capability_test.h"
 
 static UIView *pudu_surface;
@@ -658,6 +659,12 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_HAPTIC_PLAY] = pudu_do_haptic_play,
   [PUDU_UI_LOCALE_QUERY] = pudu_do_locale_query,
   [PUDU_UI_FONT_LOAD] = pudu_do_font_load,
+  [PUDU_UI_NET_DETAILS] = pudu_do_net_details,
+  [PUDU_UI_DOWNLOAD_FILE] = pudu_do_download_file,
+  [PUDU_UI_UPLOAD_FILE] = pudu_do_upload_file,
+  [PUDU_UI_REMINDERS_QUERY] = pudu_do_reminders_query,
+  [PUDU_UI_REMINDERS_ADD] = pudu_do_reminders_add,
+  [PUDU_UI_REMINDERS_COMPLETE] = pudu_do_reminders_complete,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,

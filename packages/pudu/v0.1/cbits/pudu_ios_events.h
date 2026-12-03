@@ -40,7 +40,9 @@ static const uint64_t PUDU_UI_TAPPED = 1, PUDU_UI_STOPPED = 2, PUDU_UI_CHANGED =
                       PUDU_UI_IAP_PRODUCTS = 98, PUDU_UI_IAP_PURCHASED = 99,
                       PUDU_UI_AUDIO_RECORDED = 100, PUDU_UI_DIAG_REPORT = 101,
                       PUDU_UI_CONTACTS_LIST = 102, PUDU_UI_CALENDAR_EVENTS = 103,
-                      PUDU_UI_LOCALE_INFO = 104, PUDU_UI_FONT_LOADED = 105;
+                      PUDU_UI_LOCALE_INFO = 104, PUDU_UI_FONT_LOADED = 105,
+                      PUDU_UI_NET_DETAILS_EVENT = 106, PUDU_UI_TRANSFER_PROGRESS = 107,
+                      PUDU_UI_TRANSFER_DONE = 108, PUDU_UI_REMINDERS_LIST = 109;
 
 /* Run at the start of each wait, once the program has handled the event it
    was last handed; NULL until a capability needs it. */

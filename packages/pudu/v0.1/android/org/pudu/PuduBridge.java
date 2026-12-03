@@ -709,6 +709,12 @@ public final class PuduBridge {
   static void hapticPlay(int kind) { PuduWave6.hapticPlay(activity, kind); }
   static void localeQuery(int tag) { PuduWave6.localeQuery(activity, tag); }
   static void fontLoad(int tag, String family, String path) { PuduWave6.fontLoad(activity, tag, family, path); }
+  static void netDetails(int tag) { PuduServices.netDetails(activity, tag); }
+  static void downloadFile(int tag, String url, String dest) { PuduServices.downloadFile(tag, url, dest); }
+  static void uploadFile(int tag, String url, String src, String method) { PuduServices.uploadFile(tag, url, src, method); }
+  static void remindersQuery(int tag, boolean includeCompleted) { PuduServices.remindersQuery(activity, tag, includeCompleted); }
+  static void remindersAdd(int tag, int dueSec, String title, String notes) { PuduServices.remindersAdd(activity, tag, dueSec, title, notes); }
+  static void remindersComplete(int tag, boolean completed, String reminderId) { PuduServices.remindersComplete(activity, tag, completed, reminderId); }
 
   static ColorDrawable clear() { return new ColorDrawable(0); }
 }
