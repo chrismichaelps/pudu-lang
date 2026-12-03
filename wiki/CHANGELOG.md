@@ -36,6 +36,7 @@ tags: [changelog]
 - Windows OS parity completed across [[Pudu Webview Windows OS]], [[Pudu Webview Windows Tray]], [[Pudu Webview Windows Control]], and [[Pudu Webview Windows View]]: `Shell_NotifyIconW` system tray and balloon notifications (`tray-click`, `tray-menu`, `notify-click`), `CF_HTML` clipboard writes, `WM_POWERBROADCAST` power events (`suspend`, `resume`, `battery`, `ac`), window `drag`, and view `print` / `clear-data`.
 - [[Pudu Native Vault]] and [[Eval Vault]] replace CLI shell-outs in [[Std Desktop Vault]] with in-process OS credential stores (macOS Security framework, Windows Credential Manager, Linux `dlopen` `libsecret-1.so.0`), keeping CLI backends as fallback when unavailable and supporting multi-line secrets verbatim.
 - [[Std Desktop Update]] adds deferred Windows `.exe` swap staging (`deferredSwapPath`, `hasDeferredSwap`, `deferredSwapScript`) when a running executable locks the installation root, and `.github/workflows/release.yml` adds the `windows-amd64` release archive job.
+- [[Std Desktop Device]], [[Std Desktop Storage]], and [[Std Desktop Lifecycle]] add cross-platform desktop parity for standard OS directories and device facts, unified plain/secure preferences (`Place` factory dispatch), lifecycle phases, state restoration, and scheduled local notifications.
 
 ## 2026-11-11 — Desktop build and storage verification (#833)
 

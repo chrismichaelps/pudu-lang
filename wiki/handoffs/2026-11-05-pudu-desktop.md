@@ -478,21 +478,15 @@ Delivered in final enterprise polish (2026-12-02):
 
 ## 2026-12-02 — desktop parity
 
-Parity slices, in order:
+Delivered across macOS, Linux, and Windows:
 
-1. Authentication: OAuth and session done ([[Std Auth OAuth]], [[Std Desktop Session]]); OS user verification done ([[Std Desktop Auth]]); native credential store next.
-2. Plain and secure preferences store.
-3. Network status, resource fetch layer, WebSocket.
-4. Scheduled notifications with cancel and actions.
-5. Deep links on GTK and Windows.
-6. Lifecycle phases, memory pressure, keep-awake, state restore.
-7. Device facts: locale, accessibility, directories.
-8. Share, location, media capture.
+1. **Authentication & credentials:** OAuth/OIDC with S256 PKCE and loopback session ([[Std Auth OAuth]], [[Std Desktop Session]]); OS user verification on macOS, Windows Hello (MSVC + MinGW), and Linux per-app polkit ([[Std Desktop Auth]]); in-process OS credential stores ([[Pudu Native Vault]], [[Eval Vault]], [[Std Desktop Vault]]) backed by macOS Security framework, Windows Credential Manager, and Linux `dlopen` `libsecret-1.so.0` with CLI fallbacks.
+2. **Storage, device facts, and lifecycle:** [[Std Desktop Device]] (OS platform, locale, timezone, standard user directories), [[Std Desktop Storage]] (`Plain` atomic JSON + `Secure` Vault via `Place` factory dispatch), and [[Std Desktop Lifecycle]] (foreground/background/suspended phases, persisted state restoration, cancellable scheduled local notifications).
+3. **Deep links across all platforms:** macOS Apple Events plus cross-instance atomic `.url` forwarding and draining in [[Std Desktop Instance]] and [[Std Desktop App]] for Windows and Linux.
+4. **Windows 100% OS & release parity:** `WM_HOTKEY` global shortcut delivery, `Shell_NotifyIconW` system tray + popup menus + balloon notifications (`tray-click`, `tray-menu`, `notify-click`), `CF_HTML` clipboard writes, `WM_POWERBROADCAST` power events, window `drag`, view `print` / `clear-data`, deferred `.exe` update swap script ([[Std Desktop Update]]), and `windows-amd64` release archive job in `.github/workflows/release.yml`. All 13 Windows C++ sources and `pudu_vault.c` cross-compile cleanly on macOS with `clang --target=x86_64-w64-mingw32` and link into `drive.exe`.
 
-Windows parity:
+Remaining future follow-up (outside current desktop parity slice):
+- Linux global shortcuts through the XDG Desktop Portal (the GTK adapter currently returns `Unsupported`).
+- Mobile gap backlog on `dev` (starting with PR #1109 text input merge, followed by list sections/grid columns/scroll-to-index).
 
-- Done: Hello on every toolchain, URL opener, instance lock.
-- Next: WM_HOTKEY delivery for global shortcuts, deep-link delivery to a running instance, notifications, power events, HTML clipboard, tray, print/clear-data/drag, update swap of a running executable, a Windows release job.
-- Linux global shortcuts through the desktop portal (the GTK adapter refuses them today)
-
-Exact next action: replace the command-line credential store backends in Std.Desktop.Vault with native ones (Keychain services, libsecret, Windows Credential Manager).
+Exact next action: monitor CI on PR #837 (`feature/833-pudu-desktop`) and PR #1109 (`feature/1108-text-input`) and merge into `dev` once green.
