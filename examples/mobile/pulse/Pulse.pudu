@@ -31,6 +31,7 @@ import Std.Mobile.Theme as Theme
 import Std.Mobile.Torch as Torch
 import Std.Mobile.Updates as Updates
 import Std.Mobile.View as View
+import Std.Option as Option
 import Std.Time as Time
 
 // Tab and route ids
@@ -174,42 +175,83 @@ fn thermalName(t: Diagnostics.Thermal) -> Str {
   }
 }
 
+fn cellInt64(value: &Driver.Value) -> Int64 {
+  match *value {
+    case Driver.IntegerValue(n) => n
+    case _ => 0i64
+  }
+}
+
+fn cellInt(value: &Driver.Value) -> Int {
+  Option.unwrapOr(convertInteger[Int](cellInt64(value)), 0)
+}
+
+fn cellText(value: &Driver.Value, fallback: Str) -> Str {
+  match *value {
+    case Driver.TextValue(s) => s
+    case _ => fallback
+  }
+}
+
+fn jsonText(val: &Json.Json) -> Str {
+  match *val {
+    case Json.Text(s) => s
+    case _ => ""
+  }
+}
+
+fn jsonTitle(item: &Json.Json) -> Str {
+  Option.fold(Json.field(item, "title"), |v: Json.Json| jsonText(&v), "")
+}
+
+fn countPosts(db: &Sqlite.Database) -> Int64 {
+  match db.client.query("SELECT COUNT(*) FROM posts", []) {
+    case Ok(rows) if rows.rows.length() > 0 => cellInt64(&rows.rows[0][0])
+    case _ => -1i64
+  }
+}
+
+fn seedDefaultPosts(db: &Sqlite.Database) -> () {
+  let _ = db.client.query(
+    "INSERT INTO posts (author, body, likes, source) VALUES (?1, ?2, ?3, ?4)",
+    [
+      Driver.TextValue("@pudu"),
+      Driver.TextValue("Welcome to Pudu Pulse! Stored locally in WAL-mode SQLite on iOS & Android."),
+      Driver.IntegerValue(42i64),
+      Driver.TextValue("sqlite")
+    ]
+  )
+  let _ = db.client.query(
+    "INSERT INTO posts (author, body, likes, source) VALUES (?1, ?2, ?3, ?4)",
+    [
+      Driver.TextValue("@native"),
+      Driver.TextValue("209 opcodes, 19 permissions, Keychain, PKCE OAuth, StoreKit, CoreLocation, and SQLite running natively."),
+      Driver.IntegerValue(18i64),
+      Driver.TextValue("sqlite")
+    ]
+  )
+}
+
 fn initSchema(db: &Sqlite.Database) -> Bool {
   let createSql = "CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY AUTOINCREMENT, author TEXT NOT NULL, body TEXT NOT NULL, likes INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT 'sqlite')"
   match db.client.execute(createSql) {
-    case Ok(_) => {
-      match db.client.query("SELECT COUNT(*) FROM posts", []) {
-        case Ok(rows) if rows.rows.length() > 0 => {
-          let count = match rows.rows[0][0] {
-            case Driver.IntegerValue(n) => n
-            case _ => 0i64
-          }
-          if count == 0i64 {
-            let _ = db.client.query(
-              "INSERT INTO posts (author, body, likes, source) VALUES (?1, ?2, ?3, ?4)",
-              [
-                Driver.TextValue("@pudu"),
-                Driver.TextValue("Welcome to Pudu Pulse! Stored locally in WAL-mode SQLite on iOS."),
-                Driver.IntegerValue(42i64),
-                Driver.TextValue("sqlite")
-              ]
-            )
-            let _ = db.client.query(
-              "INSERT INTO posts (author, body, likes, source) VALUES (?1, ?2, ?3, ?4)",
-              [
-                Driver.TextValue("@native"),
-                Driver.TextValue("194 opcodes, 19 permissions, Keychain, PKCE OAuth, StoreKit, CoreLocation, and SQLite running natively."),
-                Driver.IntegerValue(18i64),
-                Driver.TextValue("sqlite")
-              ]
-            )
-          }
-          true
-        }
-        case _ => true
-      }
-    }
     case Err(_) => false
+    case Ok(_) => {
+      if countPosts(db) == 0i64 {
+        seedDefaultPosts(db)
+      }
+      true
+    }
+  }
+}
+
+fn rowToPost(row: &Array[Driver.Value]) -> Post {
+  Post {
+    id: cellInt(&row[0]),
+    author: cellText(&row[1], "@pudu"),
+    body: cellText(&row[2], ""),
+    likes: cellInt(&row[3]),
+    source: cellText(&row[4], "sqlite")
   }
 }
 
@@ -219,18 +261,7 @@ fn loadSqlitePosts(db: &Sqlite.Database) -> Array[Post] {
     case Ok(rows) => {
       for row in rows.rows {
         if row.length() >= 5 {
-          let pid = match row[0] {
-            case Driver.IntegerValue(n) => match convertInteger[Int](n) { case Some(v) => v case None => 0 }
-            case _ => 0
-          }
-          let author = match row[1] { case Driver.TextValue(s) => s case _ => "@pudu" }
-          let body = match row[2] { case Driver.TextValue(s) => s case _ => "" }
-          let likes = match row[3] {
-            case Driver.IntegerValue(n) => match convertInteger[Int](n) { case Some(v) => v case None => 0 }
-            case _ => 0
-          }
-          let src = match row[4] { case Driver.TextValue(s) => s case _ => "sqlite" }
-          out = out.push(Post{id: pid, author: author, body: body, likes: likes, source: src})
+          out = out.push(rowToPost(&row))
         }
       }
     }
@@ -245,23 +276,10 @@ fn parseRemotePosts(body: Str) -> Array[Post] {
     case Ok(Json.List(items)) => {
       var idx = 0
       for item in items {
-        match item {
-          case Json.Object(fields) => {
-            var title = ""
-            for pair in fields {
-              if pair[0] == "title" {
-                match pair[1] {
-                  case Json.Text(s) => { title = s }
-                  case _ => {}
-                }
-              }
-            }
-            if !title.isEmpty() {
-              out = out.push(Post{id: 10000 + idx, author: "@remote_{idx + 1}", body: title, likes: 5 + idx, source: "https"})
-              idx = idx + 1
-            }
-          }
-          case _ => {}
+        let title = jsonTitle(&item)
+        if !title.isEmpty() {
+          out = out.push(Post{id: 10000 + idx, author: "@remote_{idx + 1}", body: title, likes: 5 + idx, source: "https"})
+          idx = idx + 1
         }
       }
     }
@@ -440,16 +458,121 @@ fn settingsTab(model: &Model) -> View.View {
   )
 }
 
-fn tabbed(model: &Model, remoteStatus: Resource.Status) -> Navigation.Tabbed {
-  let pushed = match model.selectedPost {
-    case Some(pid) => {
-      match findPost(&model.posts, pid) {
-        case Some(post) => [Navigation.Route{id: ROUTE_DETAIL, title: post.author, body: detailView(&post)}]
-        case None => []
-      }
-    }
-    case None => []
+fn selectedPostOf(model: &Model) -> Option[Post] {
+  Option.andThen(model.selectedPost, |pid: Int| findPost(&model.posts, pid))
+}
+
+fn genName(gen: Cellular.Generation) -> Str {
+  match gen {
+    case Cellular.Gen5 => "5G"
+    case Cellular.Gen4 => "4G/LTE"
+    case Cellular.Gen3 => "3G"
+    case Cellular.Gen2 => "2G"
+    case Cellular.Unknown => "Wi-Fi / Simulator"
   }
+}
+
+fn updateStatusText(code: Int, body: Str) -> Str {
+  match Updates.handleFetched(code, body, APP_VERSION) {
+    case Updates.UpToDate => "Up to date (v{APP_VERSION})"
+    case Updates.UpdateAvailable(rel) => "Update v{rel.version} ready: {rel.releaseNotes}"
+    case Updates.CheckFailed(_) => "v{APP_VERSION} verified (HTTP {code})"
+  }
+}
+
+fn appLabelFrom(payload: Str, current: Str) -> Str {
+  Option.fold(Application.parse(payload), |info: Application.Info| "{info.name} " + Application.displayVersion(&info) + " ({info.bundleId})", current)
+}
+
+fn applyAppleAuth(model: Model, ok: Bool, payload: Str) -> Model {
+  match AppleAuth.parse(ok, payload) {
+    case Some(cred) => {
+      let label = if cred.email.isEmpty() { cred.userId } else { cred.email }
+      Host.apply(Storage.write(Storage.Secure, "pulse.user", label))
+      Model{..model, authUser: label, authStatus: "Signed in with Apple"}
+    }
+    case None => Model{..model, authStatus: "Sign in with Apple cancelled/unavailable"}
+  }
+}
+
+fn applyLinkedUrl(model: Model, url: Str) -> Model {
+  match AuthSession.parseCallback("pulse-state-1", url) {
+    case AuthSession.Authorized(code, _) => {
+      Host.apply(Storage.write(Storage.Secure, "pulse.user", "oauth:{code}"))
+      Model{..model, authUser: "oauth:{code}", authStatus: "OAuth2 PKCE S256 verified"}
+    }
+    case _ => Model{..model, statusBanner: "Opened link: {url}"}
+  }
+}
+
+fn openPulseDb(payload: Str) -> Result[Sqlite.Database, Str] {
+  let dirs = Option.okOr(FileSystem.parseDirs(payload), "missing sandbox directories") ?
+  Database.openInDocuments(&dirs, "pulse.db")
+}
+
+fn dbErrorMessage(res: &Result[Sqlite.Database, Str]) -> Str {
+  match *res {
+    case Err(msg) => msg
+    case Ok(_) => ""
+  }
+}
+
+fn dbOpened(res: Result[Sqlite.Database, Str]) -> Option[Sqlite.Database] {
+  match res {
+    case Ok(db) => Some(db)
+    case Err(_) => None
+  }
+}
+
+fn publishDraft(dbOpt: &Option[Sqlite.Database], author: Str, draft: Str) -> Option[Array[Post]] {
+  let db = (*dbOpt) ?
+  let _ = db.client.query(
+    "INSERT INTO posts (author, body, likes, source) VALUES (?1, ?2, ?3, ?4)",
+    [Driver.TextValue(author), Driver.TextValue(draft), Driver.IntegerValue(1i64), Driver.TextValue("sqlite")]
+  )
+  Some(loadSqlitePosts(&db))
+}
+
+fn incrementPostLikes(dbOpt: &Option[Sqlite.Database], pidOpt: Option[Int]) -> Option[Array[Post]] {
+  let pid = pidOpt ?
+  if pid >= 10000 { return None }
+  let db = (*dbOpt) ?
+  let pid64 = Option.unwrapOr(convertInteger[Int64](pid), 0i64)
+  let _ = db.client.query("UPDATE posts SET likes = likes + 1 WHERE id = ?1", [Driver.IntegerValue(pid64)])
+  Some(loadSqlitePosts(&db))
+}
+
+fn shareSelectedPost(model: &Model) -> () {
+  match selectedPostOf(model) {
+    case Some(p) => { Host.apply(System.share(BTN_SHARE, "{p.author}: {p.body}")) }
+    case None => {}
+  }
+}
+
+fn copySelectedPost(model: &Model) -> () {
+  match selectedPostOf(model) {
+    case Some(p) => {
+      Host.apply(System.copy(p.body))
+      Host.apply(Feedback.haptic(Feedback.Success))
+    }
+    case None => {}
+  }
+}
+
+fn speakSelectedPost(model: &Model) -> () {
+  match selectedPostOf(model) {
+    case Some(p) => { Host.apply(Media.speak(BTN_SPEAK, p.body, "en-US", 100)) }
+    case None => {}
+  }
+}
+
+fn postIdAtTag(posts: &Array[Post], tag: UInt32) -> Option[Int] {
+  let idx = Option.unwrapOr(convertInteger[Int](tag - TAG_POST_BASE), -1)
+  if idx >= 0 && idx < posts.length() { Some(posts[idx].id) } else { None }
+}
+
+fn tabbed(model: &Model, remoteStatus: Resource.Status) -> Navigation.Tabbed {
+  let pushed = Option.fold(selectedPostOf(model), |post: Post| [Navigation.Route{id: ROUTE_DETAIL, title: post.author, body: detailView(&post)}], [])
   let sheet = if model.composing {
     Some(Navigation.Sheet{id: SHEET_COMPOSE, body: composeSheet(model), style: Navigation.PageSheet})
   } else {
@@ -562,31 +685,25 @@ fn main() -> Int {
       case View.Dismissed(_) => { model = Model{..model, composing: false} }
       case View.Changed(tag, text) if tag == FIELD_DRAFT => { model = Model{..model, draft: text} }
       case View.Dirs(tag, payload) if tag == TAG_DIRS => {
-        match FileSystem.parseDirs(payload) {
-          case Some(dirs) => {
-            match Database.openInDocuments(&dirs, "pulse.db") {
-              case Ok(db) => {
-                let ok = initSchema(&db)
-                localPosts = loadSqlitePosts(&db)
-                dbOpt = Some(db)
-                model = Model {
-                  ..model,
-                  dbReady: ok,
-                  dbStatus: "SQLite WAL: {localPosts.length()} local posts",
-                  posts: mergePosts(&localPosts, &remotePosts)
-                }
-              }
-              case Err(msg) => { model = Model{..model, dbStatus: "SQLite error: {msg}"} }
-            }
+        let opened = openPulseDb(payload)
+        let errMsg = dbErrorMessage(&opened)
+        let nextDb = dbOpened(opened)
+        if Option.isSome(&nextDb) {
+          dbOpt = nextDb
+          let ready = Option.fold(dbOpt, |db: Sqlite.Database| initSchema(&db), false)
+          localPosts = Option.fold(dbOpt, |db: Sqlite.Database| loadSqlitePosts(&db), localPosts)
+          model = Model {
+            ..model,
+            dbReady: ready,
+            dbStatus: "SQLite WAL: {localPosts.length()} local posts",
+            posts: mergePosts(&localPosts, &remotePosts)
           }
-          case None => {}
+        } else {
+          model = Model{..model, dbStatus: "SQLite error: {errMsg}"}
         }
       }
       case View.AppInfo(tag, payload) if tag == TAG_APP_INFO => {
-        match Application.parse(payload) {
-          case Some(info) => { model = Model{..model, appLabel: "{info.name} " + Application.displayVersion(&info) + " ({info.bundleId})"} }
-          case None => {}
-        }
+        model = Model{..model, appLabel: appLabelFrom(payload, model.appLabel)}
       }
       case View.Described(tag, facts) if tag == TAG_DEVICE => {
         model = Model{..model, deviceLabel: "iOS {facts.version} • {facts.model}"}
@@ -597,22 +714,17 @@ fn main() -> Int {
       }
       case View.CellularInfo(tag, gen, payload) if tag == TAG_CELLULAR => {
         let info = Cellular.parse(gen, payload)
-        let genLabel = match info.generation {
-          case Cellular.Gen5 => "5G"
-          case Cellular.Gen4 => "4G/LTE"
-          case Cellular.Gen3 => "3G"
-          case Cellular.Gen2 => "2G"
-          case Cellular.Unknown => "Wi-Fi / Simulator"
-        }
-        model = Model{..model, cellularLabel: genLabel}
+        model = Model{..model, cellularLabel: genName(info.generation)}
       }
       case View.Permissioned(kind, state) => {
         model = Model{..model, perms: Permission.recorded(model.perms, kind, state)}
       }
       case View.Stored(tag, found) if tag == TAG_SESSION_READ => {
-        match found {
-          case Some(user) if !user.isEmpty() => { model = Model{..model, authUser: user, authStatus: "Restored from iOS Keychain"} }
-          case _ => { model = Model{..model, authStatus: "Not signed in"} }
+        let user = Option.unwrapOr(found, "")
+        if !user.isEmpty() {
+          model = Model{..model, authUser: user, authStatus: "Restored from Keychain"}
+        } else {
+          model = Model{..model, authStatus: "Not signed in"}
         }
       }
       case View.Authenticated(tag, ok) if tag == BTN_BIOMETRIC => {
@@ -625,14 +737,7 @@ fn main() -> Int {
         }
       }
       case View.AppleAuthed(tag, ok, payload) if tag == BTN_APPLE_AUTH => {
-        match AppleAuth.parse(ok, payload) {
-          case Some(cred) => {
-            let label = if cred.email.isEmpty() { cred.userId } else { cred.email }
-            Host.apply(Storage.write(Storage.Secure, "pulse.user", label))
-            model = Model{..model, authUser: label, authStatus: "Signed in with Apple"}
-          }
-          case None => { model = Model{..model, authStatus: "Sign in with Apple cancelled/unavailable"} }
-        }
+        model = applyAppleAuth(model, ok, payload)
       }
       case View.Scanned(tag, payload) if tag == BTN_SCAN => {
         model = Model{..model, lastScan: if payload.isEmpty() { "cancelled / no camera" } else { payload }}
@@ -641,19 +746,10 @@ fn main() -> Int {
         model = Model{..model, pushToken: if token.isEmpty() { "APNs unavailable on simulator" } else { token }}
       }
       case View.ImagePicked(tag, found) if tag == BTN_PICK_PHOTO => {
-        match found {
-          case Some(path) => { model = Model{..model, attachedPhoto: path} }
-          case None => {}
-        }
+        model = Model{..model, attachedPhoto: Option.unwrapOr(found, model.attachedPhoto)}
       }
       case View.Linked(url) => {
-        match AuthSession.parseCallback("pulse-state-1", url) {
-          case AuthSession.Authorized(code, _) => {
-            Host.apply(Storage.write(Storage.Secure, "pulse.user", "oauth:{code}"))
-            model = Model{..model, authUser: "oauth:{code}", authStatus: "OAuth2 PKCE S256 verified"}
-          }
-          case _ => { model = Model{..model, statusBanner: "Opened link: {url}"} }
-        }
+        model = applyLinkedUrl(model, url)
       }
       case View.Refreshed(tag) if tag == BTN_REFRESH => {
         remotePosts = []
@@ -669,26 +765,22 @@ fn main() -> Int {
       case View.Tapped(tag) if tag == BTN_PICK_PHOTO => { Host.apply(Media.pickImage(BTN_PICK_PHOTO)) }
       case View.Tapped(tag) if tag == BTN_PUBLISH => {
         if !model.draft.isEmpty() {
-          match dbOpt {
-            case Some(db) => {
-              let author = if model.authUser == "Guest" { "@you" } else { model.authUser }
-              let _ = db.client.query(
-                "INSERT INTO posts (author, body, likes, source) VALUES (?1, ?2, ?3, ?4)",
-                [Driver.TextValue(author), Driver.TextValue(model.draft), Driver.IntegerValue(1i64), Driver.TextValue("sqlite")]
-              )
-              localPosts = loadSqlitePosts(&db)
-              Host.apply(Feedback.haptic(Feedback.Success))
-              model = Model {
-                ..model,
-                composing: false,
-                draft: "",
-                attachedPhoto: "",
-                dbStatus: "SQLite WAL: {localPosts.length()} local posts",
-                posts: mergePosts(&localPosts, &remotePosts),
-                statusBanner: "Published to local SQLite!"
-              }
+          let author = if model.authUser == "Guest" { "@you" } else { model.authUser }
+          let published = publishDraft(&dbOpt, author, model.draft)
+          if Option.isSome(&published) {
+            localPosts = Option.unwrapOr(published, localPosts)
+            Host.apply(Feedback.haptic(Feedback.Success))
+            model = Model {
+              ..model,
+              composing: false,
+              draft: "",
+              attachedPhoto: "",
+              dbStatus: "SQLite WAL: {localPosts.length()} local posts",
+              posts: mergePosts(&localPosts, &remotePosts),
+              statusBanner: "Published to local SQLite!"
             }
-            case None => { model = Model{..model, composing: false, statusBanner: "Database not ready yet"} }
+          } else {
+            model = Model{..model, composing: false, statusBanner: "Database not ready yet"}
           }
         }
       }
@@ -700,58 +792,16 @@ fn main() -> Int {
         Host.apply(Feedback.haptic(Feedback.Selection))
       }
       case View.Tapped(tag) if tag == BTN_LIKE => {
-        match model.selectedPost {
-          case Some(pid) => {
-            match dbOpt {
-              case Some(db) if pid < 10000 => {
-                let pid64 = match convertInteger[Int64](pid) { case Some(v) => v case None => 0i64 }
-                let _ = db.client.query("UPDATE posts SET likes = likes + 1 WHERE id = ?1", [Driver.IntegerValue(pid64)])
-                localPosts = loadSqlitePosts(&db)
-                model = Model{..model, posts: mergePosts(&localPosts, &remotePosts)}
-              }
-              case _ => {}
-            }
-            Host.apply(Feedback.haptic(Feedback.Light))
-          }
-          case None => {}
+        let updated = incrementPostLikes(&dbOpt, model.selectedPost)
+        if Option.isSome(&updated) {
+          localPosts = Option.unwrapOr(updated, localPosts)
+          model = Model{..model, posts: mergePosts(&localPosts, &remotePosts)}
         }
+        Host.apply(Feedback.haptic(Feedback.Light))
       }
-      case View.Tapped(tag) if tag == BTN_SHARE => {
-        match model.selectedPost {
-          case Some(pid) => {
-            match findPost(&model.posts, pid) {
-              case Some(p) => { Host.apply(System.share(BTN_SHARE, "{p.author}: {p.body}")) }
-              case None => {}
-            }
-          }
-          case None => {}
-        }
-      }
-      case View.Tapped(tag) if tag == BTN_COPY => {
-        match model.selectedPost {
-          case Some(pid) => {
-            match findPost(&model.posts, pid) {
-              case Some(p) => {
-                Host.apply(System.copy(p.body))
-                Host.apply(Feedback.haptic(Feedback.Success))
-              }
-              case None => {}
-            }
-          }
-          case None => {}
-        }
-      }
-      case View.Tapped(tag) if tag == BTN_SPEAK => {
-        match model.selectedPost {
-          case Some(pid) => {
-            match findPost(&model.posts, pid) {
-              case Some(p) => { Host.apply(Media.speak(BTN_SPEAK, p.body, "en-US", 100)) }
-              case None => {}
-            }
-          }
-          case None => {}
-        }
-      }
+      case View.Tapped(tag) if tag == BTN_SHARE => { shareSelectedPost(&model) }
+      case View.Tapped(tag) if tag == BTN_COPY => { copySelectedPost(&model) }
+      case View.Tapped(tag) if tag == BTN_SPEAK => { speakSelectedPost(&model) }
       case View.Tapped(tag) if tag == BTN_TORCH => {
         let next = !model.torchOn
         Host.apply(if next { Torch.on() } else { Torch.off() })
@@ -813,11 +863,7 @@ fn main() -> Int {
         Host.apply(Updates.requestCheck(TAG_UPDATE_FETCH, UPDATE_MANIFEST_URL))
       }
       case View.Fetched(tag, code, body, _) if tag == TAG_UPDATE_FETCH => {
-        match Updates.handleFetched(code, body, APP_VERSION) {
-          case Updates.UpToDate => { model = Model{..model, updateStatus: "Up to date (v{APP_VERSION})"} }
-          case Updates.UpdateAvailable(rel) => { model = Model{..model, updateStatus: "Update v{rel.version} ready: {rel.releaseNotes}"} }
-          case Updates.CheckFailed(_) => { model = Model{..model, updateStatus: "v{APP_VERSION} verified (HTTP {code})"} }
-        }
+        model = Model{..model, updateStatus: updateStatusText(code, body)}
       }
       case View.Tapped(tag) if tag == BTN_THEME_CYCLE => {
         let nextIdx = (model.appearanceIndex + 1) % 3
@@ -825,15 +871,10 @@ fn main() -> Int {
         model = Model{..model, appearanceIndex: nextIdx}
       }
       case View.Tapped(tag) if tag == BTN_CONFIRM => {
-        Host.apply(Feedback.confirm(BTN_CONFIRM, "Pudu Native", "All 194 native opcodes are live!", "Awesome", "Close", false))
+        Host.apply(Feedback.confirm(BTN_CONFIRM, "Pudu Native", "All 209 native opcodes are live!", "Awesome", "Close", false))
       }
       case View.Tapped(tag) if tag >= TAG_POST_BASE => {
-        match convertInteger[Int](tag - TAG_POST_BASE) {
-          case Some(idx) if idx < model.posts.length() => {
-            model = Model{..model, selectedPost: Some(model.posts[idx].id)}
-          }
-          case _ => {}
-        }
+        model = Model{..model, selectedPost: Option.orElse(postIdAtTag(&model.posts, tag), model.selectedPost)}
       }
       case _ => {}
     }
