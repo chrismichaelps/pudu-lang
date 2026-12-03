@@ -185,6 +185,8 @@ const REMINDERS_QUERY: UInt32 = 206u32
 const REMINDERS_ADD: UInt32 = 207u32
 const REMINDERS_COMPLETE: UInt32 = 208u32
 const PLUGIN_CALL: UInt32 = 209u32
+const CUSTOM_PROP: UInt32 = 210u32
+export const CUSTOM_VIEW: UInt32 = 25u32
 const FRAME: UInt32 = 120u32
 const TRANSFORM: UInt32 = 121u32
 const OPACITY: UInt32 = 122u32
@@ -695,6 +697,10 @@ export fn remindersComplete(out: Array[UInt8], reported: UInt32, completed: Bool
 /// Invokes a registered native plugin handler (`View.PluginEvent(reported, ok, payload)`).
 export fn pluginCall(out: Array[UInt8], reported: UInt32, plugin: Str, method: Str, payload: Str) -> Array[UInt8] {
   field(field(field(words(out, [PLUGIN_CALL, reported]), plugin), method), payload)
+}
+
+export fn customProp(out: Array[UInt8], node: UInt32, typeName: Str, key: Str, value: Str) -> Array[UInt8] {
+  field(field(field(words(out, [CUSTOM_PROP, node]), typeName), key), value)
 }
 
 /// Shows the share sheet for `message`; SHARED with `reported` answers when it closes.

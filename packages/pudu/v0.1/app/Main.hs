@@ -2,6 +2,7 @@
 module Main (main) where
 
 import Control.Monad (filterM, forM_, unless, when)
+import Data.Char (toLower, toUpper)
 import Control.Exception (IOException, bracket, evaluate, try)
 import System.IO.Temp (withSystemTempDirectory)
 import Data.List (intercalate, isPrefixOf, isSuffixOf, sort, sortOn)
@@ -83,7 +84,7 @@ import Pudu.Backend.Toolchain
   , compileNative
   )
 import Pudu.Compiler.Lower (LowerResult (..), lowerLibrary, lowerProgram, programNativeModules)
-import Pudu.Compiler.Manifest (Manifest (..), collectNativePlugins, emptyManifest, emptyNativePluginConfig, findManifestRoot, manifestAppEntries, readManifest)
+import Pudu.Compiler.Manifest (Manifest (..), NativePluginConfig (..), collectNativePluginsFor, emptyManifest, emptyNativePluginConfig, findManifestRoot, manifestAppEntries, readManifest)
 import qualified Pudu.Diagnostic.Native as Native
 import Pudu.Frontend.Syntax (moduleSpan)
 import Pudu.Compiler.Program
@@ -471,6 +472,7 @@ runCommand = do
       Right request -> runBuild style request
     ("ios" : rest) -> runIosCommand style rest
     ("android" : rest) -> runAndroidCommand style rest
+    ("plugin" : rest) -> runPluginCommand rest
     ("test" : paths) -> testPaths style paths
     {-| `search` names two commands. Source paths after the query select the
         declaration search; words alone search published packages. -}
@@ -1180,7 +1182,8 @@ buildNativeProgram style path target emitCPath jsonOut requested = do
                         assets <- assetDirectory path
                         mRoot <- findManifestRoot (takeDirectory path)
                         manifest <- maybe (pure emptyManifest) readManifest mRoot
-                        nativePlugins <- maybe (pure emptyNativePluginConfig) collectNativePlugins mRoot
+                        let reachableFiles = [Text.unpack (unSourceName (sourceName s)) | s <- programSources program]
+                        nativePlugins <- maybe (pure emptyNativePluginConfig) (`collectNativePluginsFor` reachableFiles) mRoot
                         let (problems, permissions, unused) = settlePermissions (manifestPermissions manifest) (requestedKinds core)
                             at = moduleSpan parsed
                             fallback = defaultIdentity name (bundleIdentifier name)
@@ -1210,6 +1213,7 @@ buildNativeProgram style path target emitCPath jsonOut requested = do
                             binSz <- try (getFileSize (target </> Text.unpack name)) :: IO (Either IOException Integer)
                             let binaryNote = either (const "built") (\b -> formatByteSize b <> " (-Os, dead-stripped, stripped)") binSz
                                 permsNote = if null permissions then "none" else Text.pack (show (length permissions)) <> " declared"
+                                pluginsNote = if null (nativePluginNames nativePlugins) then "none" else Text.intercalate ", " (nativePluginNames nativePlugins)
                             let isAndroid = "android" `Text.isPrefixOf` nativeTargetName chosen
                                 runHint = (if isAndroid then "pudu android run " else "pudu ios run ") <> Text.pack path
                                 summaryRows =
@@ -1217,6 +1221,7 @@ buildNativeProgram style path target emitCPath jsonOut requested = do
                                   , ("Target", nativeTargetName chosen)
                                   , ("Binary", binaryNote)
                                   , ("Permissions", permsNote)
+                                  , ("Plugins", pluginsNote)
                                   , ("Run", runHint)
                                   ]
                             finishBuildPipelineWith pipeline ("Built " <> Text.pack target) summaryRows
@@ -1813,6 +1818,7 @@ usage =
     , "                       'Array[a] -> a'"
     , "  pudu api --json <file>...  emit public API identities"
     , "  pudu version         print the version"
+    , "  pudu plugin init     scaffold a native iOS/Android plugin package"
     , "  pudu help            print this message"
     ]
 
@@ -1854,3 +1860,95 @@ releaseConfigOf root kvs = ReleaseConfig
   , releasePushEnv = lookup "push-environment" kvs
   , releaseSignInWithApple = lookup "sign-in-with-apple" kvs == Just "true"
   }
+
+{-| Scaffolds a standalone, zero-compiler-touch cross-platform native plugin
+    package (`pudu plugin init <name>`) with iOS ObjC, Android Java + C, and
+    Pudu wrapper modules. -}
+runPluginCommand :: [String] -> IO ()
+runPluginCommand ["init", rawName] = do
+  let slug = map (\c -> if c == ' ' || c == '_' then '-' else toLower c) rawName
+      cPrefix = map (\c -> if c == '-' || c == ' ' then '_' else toLower c) rawName
+      pascal = concatMap capitalize (words (map (\c -> if c == '-' || c == '_' then ' ' else c) rawName))
+      modName = if null pascal then "Plugin" else pascal
+      dir = slug
+  exists <- doesDirectoryExist dir
+  when exists $ do
+    hPutStrLn stderr ("pudu plugin init: directory already exists: " <> dir)
+    exitFailure
+  createDirectoryIfMissing True (dir </> "src")
+  createDirectoryIfMissing True (dir </> "ios")
+  createDirectoryIfMissing True (dir </> "android")
+  TextIO.writeFile (dir </> "pudu.toml") $ Text.unlines
+    [ "[package]"
+    , "name = \"" <> Text.pack slug <> "\""
+    , "version = \"0.1.0\""
+    , ""
+    , "[native.ios]"
+    , "sources = [\"ios/" <> Text.pack modName <> "Plugin.m\"]"
+    , "frameworks = []"
+    , "symbols = [\"pudu_" <> Text.pack cPrefix <> "_version\"]"
+    , ""
+    , "[native.android]"
+    , "c = [\"android/" <> Text.pack cPrefix <> "_native.c\"]"
+    , "java = [\"android/" <> Text.pack modName <> "Plugin.java\"]"
+    , "symbols = [\"pudu_" <> Text.pack cPrefix <> "_version\"]"
+    ]
+  TextIO.writeFile (dir </> "src" </> (modName <> ".pudu")) $ Text.unlines
+    [ "module " <> Text.pack modName
+    , ""
+    , "import Std.Mobile.Plugin as Plugin"
+    , ""
+    , "foreign \"c\" {"
+    , "  fn pudu_" <> Text.pack cPrefix <> "_version() -> Int64"
+    , "}"
+    , ""
+    , "export fn nativeVersion() -> Int64 {"
+    , "  unsafe { pudu_" <> Text.pack cPrefix <> "_version() }"
+    , "}"
+    , ""
+    , "export fn call(tag: UInt32, method: Str, payload: Str) -> Bytes {"
+    , "  Plugin.call(tag, \"" <> Text.pack slug <> "\", method, payload)"
+    , "}"
+    ]
+  TextIO.writeFile (dir </> "ios" </> (modName <> "Plugin.m")) $ Text.unlines
+    [ "#import <Foundation/Foundation.h>"
+    , "#include \"pudu_plugin.h\""
+    , ""
+    , "int64_t pudu_" <> Text.pack cPrefix <> "_version(void) { return 1; }"
+    , ""
+    , "static void handle_call(uint32_t tag, const char *method, const char *payload) {"
+    , "  NSString *reply = [NSString stringWithFormat:@\"ios:%s:%s\", method ?: \"\", payload ?: \"\"];"
+    , "  pudu_plugin_emit(tag, 1, reply.UTF8String);"
+    , "}"
+    , ""
+    , "__attribute__((constructor))"
+    , "static void register_plugin(void) {"
+    , "  pudu_plugin_register(\"" <> Text.pack slug <> "\", handle_call);"
+    , "}"
+    ]
+  TextIO.writeFile (dir </> "android" </> (cPrefix <> "_native.c")) $ Text.unlines
+    [ "#include <stdint.h>"
+    , ""
+    , "int64_t pudu_" <> Text.pack cPrefix <> "_version(void) { return 1; }"
+    ]
+  TextIO.writeFile (dir </> "android" </> (modName <> "Plugin.java")) $ Text.unlines
+    [ "package org.pudu.plugin." <> Text.pack cPrefix <> ";"
+    , ""
+    , "import org.pudu.PuduPlugin;"
+    , ""
+    , "public final class " <> Text.pack modName <> "Plugin {"
+    , "  static {"
+    , "    PuduPlugin.register(\"" <> Text.pack slug <> "\", (activity, tag, method, payload) -> {"
+    , "      PuduPlugin.emit(tag, true, \"android:\" + method + \":\" + payload);"
+    , "    });"
+    , "  }"
+    , "}"
+    ]
+  TextIO.putStrLn ("Created native plugin package at " <> Text.pack dir <> "/")
+  TextIO.putStrLn ("Add to your app's pudu.toml under [dependencies]: " <> Text.pack cPrefix <> " = \"../" <> Text.pack dir <> "/src\"")
+ where
+  capitalize [] = []
+  capitalize (c : cs) = toUpper c : cs
+runPluginCommand _ = do
+  hPutStrLn stderr "usage: pudu plugin init <name>"
+  exitFailure

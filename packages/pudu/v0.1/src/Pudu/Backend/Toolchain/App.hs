@@ -23,6 +23,7 @@ import Control.Exception (finally, mask)
 import Control.Monad (void)
 import qualified Data.ByteString.Char8 as ByteString
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
+import Data.List (isInfixOf, sort)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -45,8 +46,8 @@ import Pudu.Backend.Toolchain.HostSources (iosHostSources)
 import Pudu.Backend.Toolchain.Library (LibraryProducts (..), LibraryRequest (..), appleTools, compileLibrary, invoke)
 import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), problemText, timeoutSeconds, tryIO)
 import Pudu.Backend.Toolchain.Release (ReleaseConfig (..), entitlementsPlist, iosIconPlistEntries, iosSigningOptions, stageIosIcon)
-import System.Directory (copyFile, createDirectory, doesFileExist, findExecutable, getFileSize, removeDirectoryRecursive)
-import System.FilePath (takeDirectory, takeFileName, (</>))
+import System.Directory (copyFile, createDirectory, doesDirectoryExist, doesFileExist, findExecutable, getFileSize, listDirectory, removeDirectoryRecursive)
+import System.FilePath (takeBaseName, takeDirectory, takeExtension, takeFileName, (</>))
 import System.IO.Error (isAlreadyExistsError)
 import Pudu.Compiler.Manifest (AppConfig (..), NativePluginConfig (..), defaultAppConfig)
 import System.IO.Temp (createTempDirectory)
@@ -178,9 +179,15 @@ buildBundle onPhase request sdk = do
               Just iconPath -> do
                 present <- doesFileExist iconPath
                 if present then stageIosIcon iconPath bundle >> pure True else pure False
-            ByteString.writeFile (bundle </> "Info.plist") (Encoding.encodeUtf8 (infoPlistWith (appName request) (appIdentity request) (appleUsageKeys (appPermissions request)) (appConfig request) hasIcon))
+            plistExtras <- readXmlFragments (nativeIosPlistFragments (appNative request))
+            entExtras <- readXmlFragments (nativeIosEntitlementsFragments (appNative request))
+            let basePlist = infoPlistWith (appName request) (appIdentity request) (appleUsageKeys (appPermissions request)) (appConfig request) hasIcon
+                finalPlist = mergePlistFragments basePlist plistExtras
+                baseSimEnt = simulatedEntitlements (identityIdentifier (appIdentity request))
+                finalSimEnt = mergePlistFragments baseSimEnt entExtras
+            ByteString.writeFile (bundle </> "Info.plist") (Encoding.encodeUtf8 finalPlist)
             ByteString.writeFile (bundle </> "PrivacyInfo.xcprivacy") (Encoding.encodeUtf8 privacyManifest)
-            ByteString.writeFile (directory </> "entitlements.xcent") (Encoding.encodeUtf8 (simulatedEntitlements (identityIdentifier (appIdentity request))))
+            ByteString.writeFile (directory </> "entitlements.xcent") (Encoding.encodeUtf8 finalSimEnt)
             mapM_ (\assets -> stageAssets assets files (bundle </> "assets")) (appAssets request))
           case prepared of
             Left problem -> onPhase (PhaseFail Nothing) >> pure (Left (ToolchainPublishFailed (problemText problem)))
@@ -188,17 +195,22 @@ buildBundle onPhase request sdk = do
               onPhase (PhaseDone Nothing)
               onPhase (PhaseStart "Compile iOS host & link Mach-O")
               hostBuilt <- compileIosHostObject clang root sdk (map Text.unpack (appleFlags (appPermissions request))) directory hostObject seconds
-              pluginsBuilt <- either (pure . Left) (\w -> fmap (\(objs, pw) -> (objs, Text.strip (Text.unlines (filter (not . Text.null) [w, pw])))) <$> compileIosPluginObjects clang root sdk (nativeIosSources (appNative request)) directory seconds) hostBuilt
+              pluginsBuilt <- either (pure . Left) (\w -> fmap (\(objs, pw) -> (objs, Text.strip (Text.unlines (filter (not . Text.null) [w, pw])))) <$> compileIosPluginObjects clang root sdk (nativeIosSources (appNative request)) (nativeIosSwift (appNative request)) directory seconds) hostBuilt
+              xcResolved <- either (pure . Left) (\(objs, w) -> fmap (\xcFlags -> (objs, xcFlags, w)) <$> resolveIosXcframeworks sdk (nativeIosXcframeworks (appNative request)) (nativeIosLibs (appNative request))) pluginsBuilt
               -- The simulator reads an application's entitlements from its
               -- executable, as XML and as DER; derq writes the DER form.
-              encoded <- either (pure . Left) (\(objs, w) -> fmap (const (objs, w)) <$> invoke "/usr/bin/derq"
-                ["query", "-f", "xml", "-i", directory </> "entitlements.xcent", "-o", directory </> "entitlements.der", "--raw"] seconds) pluginsBuilt
+              encoded <- either (pure . Left) (\(objs, xcFlags, w) -> fmap (const (objs, xcFlags, w)) <$> invoke "/usr/bin/derq"
+                ["query", "-f", "xml", "-i", directory </> "entitlements.xcent", "-o", directory </> "entitlements.der", "--raw"] seconds) xcResolved
               case encoded of
                 Left failure -> onPhase (PhaseFail Nothing) >> pure (Left failure)
-                Right (pluginObjects, hostWarnings) -> do
+                Right (pluginObjects, xcLinkFlags, hostWarnings) -> do
                   let nativeCfg = appNative request
                       pluginSymFlags =
-                        (if null pluginObjects then [] else ["-Wl,-u,_pudu_plugin_register", "-Wl,-u,_pudu_plugin_emit"])
+                        (if null pluginObjects then [] else
+                          [ "-Wl,-u,_pudu_plugin_register", "-Wl,-u,_pudu_plugin_emit"
+                          , "-Wl,-u,_pudu_plugin_view_controller", "-Wl,-u,_pudu_plugin_on_open_url"
+                          , "-Wl,-u,_pudu_plugin_on_lifecycle", "-Wl,-u,_pudu_plugin_on_push_token"
+                          , "-Wl,-u,_pudu_plugin_register_view" ])
                         <> ["-Wl,-u,_" <> Text.unpack sym | sym <- nativeIosSymbols nativeCfg]
                       extraFrameworks = map Text.unpack (nativeIosFrameworks nativeCfg)
                   linked <- invoke clang
@@ -207,6 +219,7 @@ buildBundle onPhase request sdk = do
                       , "-Wl,-u,_pudu_ui_event_word_count", "-Wl,-u,_pudu_ui_event_word", "-Wl,-u,_pudu_ui_event_text"]
                       <> pluginSymFlags
                       <> [hostObject] <> pluginObjects <> [library]
+                      <> xcLinkFlags
                       <> map Text.unpack (libraryLinks products)
                       <> concat [["-framework", framework] | framework <- hostFrameworks <> map Text.unpack (appleFrameworks (appPermissions request)) <> extraFrameworks]
                       <> concat [["-Xlinker", flag] | flag <- ["-sectcreate", "__TEXT", "__entitlements", directory </> "entitlements.xcent"]]
@@ -280,29 +293,78 @@ compileIosHostObject clang root sdk defines directory hostObject seconds = do
               maybe (pure ()) (\k -> storeNative k hostObject warnings) key
               pure (Right warnings)
 
-{-| Public header staged into the include path of third-party iOS native plugins. -}
+{-| Public versioned header staged into the include path of third-party iOS
+    native plugins (`PUDU_PLUGIN_API_VERSION 1`). -}
 iosPluginHeader :: ByteString.ByteString
 iosPluginHeader = ByteString.unlines
   [ "#ifndef PUDU_PLUGIN_H"
   , "#define PUDU_PLUGIN_H"
   , "#include <stdint.h>"
+  , "#define PUDU_PLUGIN_API_VERSION 1"
   , "#ifdef __cplusplus"
   , "extern \"C\" {"
   , "#endif"
   , "typedef void (*pudu_plugin_handler)(uint32_t tag, const char *method, const char *payload);"
+  , "typedef int (*pudu_plugin_url_hook)(const char *url);"
+  , "typedef void (*pudu_plugin_lifecycle_hook)(int state);"
+  , "typedef void (*pudu_plugin_push_token_hook)(const uint8_t *bytes, uint32_t length);"
+  , "typedef void *(*pudu_view_make_fn)(const char *initial_props);"
+  , "typedef void (*pudu_view_update_fn)(void *view, const char *key, const char *value);"
+  , "typedef void (*pudu_view_destroy_fn)(void *view);"
   , "void pudu_plugin_register(const char *name, pudu_plugin_handler handler);"
   , "void pudu_plugin_emit(uint32_t tag, int ok, const char *payload);"
+  , "void *pudu_plugin_view_controller(void);"
+  , "void pudu_plugin_on_open_url(pudu_plugin_url_hook hook);"
+  , "void pudu_plugin_on_lifecycle(pudu_plugin_lifecycle_hook hook);"
+  , "void pudu_plugin_on_push_token(pudu_plugin_push_token_hook hook);"
+  , "void pudu_plugin_register_view(const char *type_name, pudu_view_make_fn make_fn, pudu_view_update_fn update_fn, pudu_view_destroy_fn destroy_fn);"
   , "#ifdef __cplusplus"
   , "}"
   , "#endif"
   , "#endif"
   ]
 
-{-| Compiles custom ObjC/C sources declared under `[native.ios].sources` into
-    cached object files with `pudu_plugin.h` on the include path. -}
-compileIosPluginObjects :: FilePath -> FilePath -> AppleSdk -> [FilePath] -> FilePath -> Int -> IO (Either ToolchainFailure ([FilePath], Text))
-compileIosPluginObjects _ _ _ [] _ _ = pure (Right ([], Text.empty))
-compileIosPluginObjects clang root sdk sources directory seconds = do
+{-| Reads and concatenates XML fragments declared by native plugins. -}
+readXmlFragments :: [FilePath] -> IO [Text]
+readXmlFragments [] = pure []
+readXmlFragments (p : ps) = do
+  present <- doesFileExist p
+  rest <- readXmlFragments ps
+  if not present
+    then pure rest
+    else do
+      bytes <- ByteString.readFile p
+      pure (Encoding.decodeUtf8Lenient bytes : rest)
+
+{-| Injects raw XML `<key>/<value>` fragments before `</dict>\n</plist>`. -}
+mergePlistFragments :: Text -> [Text] -> Text
+mergePlistFragments base [] = base
+mergePlistFragments base fragments =
+  let joined = Text.unlines (filter (not . Text.null) (map Text.strip fragments))
+   in case Text.breakOnEnd "</dict>" base of
+        (prefix, suffix) | not (Text.null prefix) ->
+          Text.dropEnd (Text.length "</dict>") prefix <> joined <> "\n</dict>" <> suffix
+        _ -> base
+
+{-| Hashes all `.h` header files in the same directory as a plugin source so
+    header edits automatically invalidate the cached `.o`. -}
+siblingHeadersFingerprint :: FilePath -> IO Text
+siblingHeadersFingerprint srcPath = do
+  let dir = takeDirectory srcPath
+  entries <- either (const []) id <$> tryIO (listDirectory dir)
+  let headers = sort [dir </> e | e <- entries, takeExtension e == ".h"]
+  parts <- traverse (\h -> do
+    raw <- tryIO (ByteString.readFile h)
+    pure $ case raw of
+      Left _ -> Text.empty
+      Right b -> Text.pack (takeFileName h) <> "\n" <> Encoding.decodeUtf8Lenient b) headers
+  pure (Text.intercalate "\0" parts)
+
+{-| Compiles custom ObjC/C (`[native.ios].sources`) and Swift (`[native.ios].swift`)
+    plugin files into cached `.o` files with `pudu_plugin.h` on the include path. -}
+compileIosPluginObjects :: FilePath -> FilePath -> AppleSdk -> [FilePath] -> [FilePath] -> FilePath -> Int -> IO (Either ToolchainFailure ([FilePath], Text))
+compileIosPluginObjects _ _ _ [] [] _ _ = pure (Right ([], Text.empty))
+compileIosPluginObjects clang root sdk sources swiftSources directory seconds = do
   let pluginIncDir = directory </> "plugin-include"
       compileArgs = ["-c", "-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-fobjc-arc", "-Os", "-ffunction-sections", "-fdata-sections"]
   staged <- tryIO $ do
@@ -310,10 +372,19 @@ compileIosPluginObjects clang root sdk sources directory seconds = do
     ByteString.writeFile (pluginIncDir </> "pudu_plugin.h") iosPluginHeader
   case staged of
     Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
-    Right () -> go pluginIncDir compileArgs (zip [0 :: Int ..] sources) [] Text.empty
+    Right () -> do
+      cRes <- goC pluginIncDir compileArgs (zip [0 :: Int ..] sources) [] Text.empty
+      case cRes of
+        Left err -> pure (Left err)
+        Right (cObjs, cWarn) ->
+          if null swiftSources
+            then pure (Right (cObjs, cWarn))
+            else do
+              sRes <- compileIosSwiftObjects root sdk pluginIncDir swiftSources directory seconds
+              pure (fmap (\(sObjs, sWarn) -> (cObjs <> sObjs, joinW cWarn sWarn)) sRes)
  where
-  go _ _ [] acc warnings = pure (Right (reverse acc, warnings))
-  go incDir args ((idx, srcPath) : rest) acc warnings = do
+  goC _ _ [] acc warnings = pure (Right (reverse acc, warnings))
+  goC incDir args ((idx, srcPath) : rest) acc warnings = do
     present <- doesFileExist srcPath
     if not present
       then pure (Left (ToolchainPublishFailed ("missing iOS native plugin source: " <> Text.pack srcPath)))
@@ -322,20 +393,95 @@ compileIosPluginObjects clang root sdk sources directory seconds = do
         case raw of
           Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
           Right bytes -> do
+            hdrFp <- siblingHeadersFingerprint srcPath
             let objPath = directory </> ("pudu_ios_plugin_" <> show idx <> ".o")
                 contentText = Encoding.decodeUtf8Lenient bytes
-            key <- nativeKey clang ("ios-plugin-obj" : args) (Text.pack srcPath <> "\0" <> contentText)
+            key <- nativeKey clang ("ios-plugin-obj" : args) (Text.pack srcPath <> "\0" <> contentText <> "\0" <> hdrFp)
             cached <- maybe (pure Nothing) (`restoreNative` objPath) key
             case cached of
-              Just w -> go incDir args rest (objPath : acc) (joinW warnings w)
+              Just w -> goC incDir args rest (objPath : acc) (joinW warnings w)
               Nothing -> do
                 compiled <- invoke clang (args <> ["-I", incDir, "-I", takeDirectory srcPath, srcPath, "-o", objPath]) seconds
                 case compiled of
                   Left failure -> pure (Left failure)
                   Right w -> do
                     maybe (pure ()) (\k -> storeNative k objPath w) key
-                    go incDir args rest (objPath : acc) (joinW warnings w)
+                    goC incDir args rest (objPath : acc) (joinW warnings w)
+
+  compileIosSwiftObjects sdkRoot targetSdk incDir swifts dir secs = do
+    swiftTool <- findExecutable "swiftc"
+    case swiftTool of
+      Nothing -> pure (Left (ToolchainSdkMissing (appleSdkName targetSdk) "swiftc"))
+      Just swiftc -> goS swiftc (zip [0 :: Int ..] swifts) [] Text.empty
+   where
+    sArgs = ["-c", "-Osize", "-parse-as-library", "-target", Text.unpack (appleTriple targetSdk), "-sdk", sdkRoot, "-import-objc-header", incDir </> "pudu_plugin.h"]
+    goS _ [] acc warnings = pure (Right (reverse acc, warnings))
+    goS swiftc ((idx, srcPath) : rest) acc warnings = do
+      present <- doesFileExist srcPath
+      if not present
+        then pure (Left (ToolchainPublishFailed ("missing iOS Swift plugin source: " <> Text.pack srcPath)))
+        else do
+          raw <- tryIO (ByteString.readFile srcPath)
+          case raw of
+            Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
+            Right bytes -> do
+              let objPath = dir </> ("pudu_ios_swift_" <> show idx <> ".o")
+                  contentText = Encoding.decodeUtf8Lenient bytes
+              key <- nativeKey swiftc ("ios-swift-obj" : sArgs) (Text.pack srcPath <> "\0" <> contentText)
+              cached <- maybe (pure Nothing) (`restoreNative` objPath) key
+              case cached of
+                Just w -> goS swiftc rest (objPath : acc) (joinW warnings w)
+                Nothing -> do
+                  compiled <- invoke swiftc (sArgs <> ["-module-name", "PuduPlugin" <> show idx, srcPath, "-o", objPath]) secs
+                  case compiled of
+                    Left failure -> pure (Left failure)
+                    Right w -> do
+                      maybe (pure ()) (\k -> storeNative k objPath w) key
+                      goS swiftc rest (objPath : acc) (joinW warnings w)
+
   joinW a b = Text.strip (Text.unlines (filter (not . Text.null) [a, b]))
+
+{-| Resolves prebuilt `.xcframework` slices matching the active Apple SDK/arch
+    and validates prebuilt `.a` static libraries. -}
+resolveIosXcframeworks :: AppleSdk -> [FilePath] -> [FilePath] -> IO (Either ToolchainFailure [String])
+resolveIosXcframeworks sdk xcframeworks staticLibs = do
+  xcFlags <- goXc xcframeworks []
+  case xcFlags of
+    Left err -> pure (Left err)
+    Right flags -> goLib staticLibs flags
+ where
+  wantSim = appleSdkName sdk == simulatorSdk
+  wantArch = if "x86_64" `Text.isInfixOf` appleTriple sdk then "x86_64" else "arm64"
+  matchesSlice name =
+    let isSimSlice = "simulator" `isInfixOf` name
+     in isSimSlice == wantSim && wantArch `isInfixOf` name
+
+  goXc [] acc = pure (Right acc)
+  goXc (xc : rest) acc = do
+    present <- doesDirectoryExist xc
+    if not present
+      then pure (Left (ToolchainPublishFailed ("missing iOS xcframework: " <> Text.pack xc)))
+      else do
+        entries <- sort <$> listDirectory xc
+        let candidates = filter matchesSlice entries
+        case candidates of
+          [] -> pure (Left (ToolchainPublishFailed ("no matching slice in xcframework: " <> Text.pack xc)))
+          slice : _ -> do
+            let sliceDir = xc </> slice
+            sliceEntries <- sort <$> listDirectory sliceDir
+            let fwDirs = [e | e <- sliceEntries, takeExtension e == ".framework"]
+                aFiles = [sliceDir </> e | e <- sliceEntries, takeExtension e == ".a"]
+                sliceFlags = case fwDirs of
+                  fw : _ -> ["-F", sliceDir, "-framework", takeBaseName fw]
+                  [] -> aFiles
+            goXc rest (acc <> sliceFlags)
+
+  goLib [] acc = pure (Right acc)
+  goLib (libPath : rest) acc = do
+    present <- doesFileExist libPath
+    if not present
+      then pure (Left (ToolchainPublishFailed ("missing iOS static library: " <> Text.pack libPath)))
+      else goLib rest (acc <> [libPath])
 
 {-| The entitlements a simulator application carries, embedded in its
     executable as XML and as DER, as a device build carries them in its

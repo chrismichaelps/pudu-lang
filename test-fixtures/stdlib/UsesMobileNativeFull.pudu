@@ -560,14 +560,19 @@ export fn main() -> Int {
   let ulDef = FileTransfer.upload(35u32, "https://api.pudu.org/up", "/tmp/b.bin", "").toArray()
   if wordAt(&ulDef, 0) == 205u32 && wordAt(&ulDef, 4) == 35u32 { passed = passed + 1 }
 
-  // 32. Native Plugin Bus (209 / 110)
+  // 32. Native Plugin Bus (209 / 110) & Custom Native Views (kind 25 / opcode 210)
   let pc = Plugin.call(36u32, "echo", "ping", "hi").toArray()
   if wordAt(&pc, 0) == 209u32 && wordAt(&pc, 4) == 36u32 { passed = passed + 1 }
   match Events.eventWithWords((110u64 << 32) | 36u64, "pong:hi", 1u32, []) {
     case View.PluginEvent(t, ok, payload) => if t == 36u32 && ok && payload == "pong:hi" { passed = passed + 1 }
     case _ => {}
   }
+  let cv = Plugin.createView(7u32).toArray()
+  let cm = Plugin.mountView(7u32, "chart", "line").toArray()
+  let cp = Plugin.setViewProp(7u32, "chart", "color", "#6366F1").toArray()
+  if wordAt(&cv, 0) == 1u32 && wordAt(&cv, 4) == 7u32 && wordAt(&cv, 8) == 25u32 { passed = passed + 1 }
+  if wordAt(&cm, 0) == 210u32 && wordAt(&cm, 4) == 7u32 && wordAt(&cp, 0) == 210u32 { passed = passed + 1 }
 
-  // Expected: 96 checks
+  // Expected: 98 checks
   passed
 }

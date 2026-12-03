@@ -62,13 +62,13 @@ enum { PUDU_UI_CREATE = 1, PUDU_UI_TEXT = 2, PUDU_UI_APPEND = 3, PUDU_UI_ROOT = 
        PUDU_UI_LOCALE_QUERY = 201, PUDU_UI_FONT_LOAD = 202,
        PUDU_UI_NET_DETAILS = 203, PUDU_UI_DOWNLOAD_FILE = 204, PUDU_UI_UPLOAD_FILE = 205,
        PUDU_UI_REMINDERS_QUERY = 206, PUDU_UI_REMINDERS_ADD = 207, PUDU_UI_REMINDERS_COMPLETE = 208,
-       PUDU_UI_PLUGIN_CALL = 209,
-       PUDU_UI_INSTRUCTIONS = 210 };
+       PUDU_UI_PLUGIN_CALL = 209, PUDU_UI_CUSTOM_PROP = 210,
+       PUDU_UI_INSTRUCTIONS = 211 };
 enum { PUDU_UI_LABEL = 1, PUDU_UI_BUTTON = 2, PUDU_UI_COLUMN = 3, PUDU_UI_ROW = 4, PUDU_UI_FIELD = 5, PUDU_UI_TOGGLE = 6,
        PUDU_UI_SCROLL = 7, PUDU_UI_LIST = 8, PUDU_UI_MATERIAL = 9, PUDU_UI_PROGRESS = 10, PUDU_UI_ACTIVITY = 11,
        PUDU_UI_SLIDER = 12, PUDU_UI_STEPPER = 13, PUDU_UI_SEGMENTS = 14, PUDU_UI_WHEEL = 15, PUDU_UI_DATE = 16,
        PUDU_UI_TEXT_AREA = 17, PUDU_UI_SEARCH = 18, PUDU_UI_SYMBOL = 19, PUDU_UI_PAGES = 20, PUDU_UI_WELL = 21,
-       PUDU_UI_IMAGE = 22, PUDU_UI_CANVAS = 30, PUDU_UI_WEB = 23, PUDU_UI_VIDEO = 24, PUDU_UI_KINDS = 31 };
+       PUDU_UI_IMAGE = 22, PUDU_UI_CANVAS = 30, PUDU_UI_WEB = 23, PUDU_UI_VIDEO = 24, PUDU_UI_CUSTOM = 25, PUDU_UI_KINDS = 31 };
 
 typedef struct {
   jobject (*make)(JNIEnv *);
@@ -100,6 +100,7 @@ static jobject pudu_make_image(JNIEnv *env) { return pudu_bridge_object(env, "im
 static jobject pudu_make_canvas(JNIEnv *env) { return pudu_bridge_object(env, "canvas", "()Landroid/view/View;"); }
 static jobject pudu_make_web(JNIEnv *env) { return pudu_bridge_object(env, "web", "()Landroid/webkit/WebView;"); }
 static jobject pudu_make_video(JNIEnv *env) { return pudu_bridge_object(env, "video", "()Landroid/widget/VideoView;"); }
+static jobject pudu_make_custom(JNIEnv *env) { return pudu_bridge_object(env, "customView", "()Landroid/view/View;"); }
 static void pudu_text_area_drive(JNIEnv *env, jobject view) {
   jstring notes = (*env)->NewStringUTF(env, "Notes");
   pudu_field_fill(env, view, notes);
@@ -145,6 +146,7 @@ static const pudu_kind pudu_kind_table[PUDU_UI_KINDS] = {
   [PUDU_UI_CANVAS] = { .make = pudu_make_canvas },
   [PUDU_UI_WEB] = { .make = pudu_make_web },
   [PUDU_UI_VIDEO] = { .make = pudu_make_video },
+  [PUDU_UI_CUSTOM] = { .make = pudu_make_custom },
 };
 
 #endif

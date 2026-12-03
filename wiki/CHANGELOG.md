@@ -5,6 +5,18 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-03 — Complete Agnostic Native Plugin Platform (API v1: Lifecycle Hooks, Custom Native Views, Prebuilt Artifacts, Manifest/Plist Merging, Reachable Pruning & Scaffolding)
+
+- Upgraded the iOS (`cbits/pudu_ios_plugin.h`, staged `pudu_plugin.h`) and Android (`android/org/pudu/PuduPlugin.java`, `PuduActivity.java`) native plugin runtime to versioned **API v1** with:
+  - Agnostic lifecycle & system hooks: `pudu_plugin_view_controller`, `pudu_plugin_on_open_url`, `pudu_plugin_on_lifecycle`, `pudu_plugin_on_push_token` (iOS); `PuduPlugin.onActivityResult`, `onPermissionResult`, `onNewIntent`, `onLifecycle` (Android).
+  - Agnostic **Custom Native UI Views** (`CUSTOM_VIEW = 25` / `CUSTOM_PROP = 210`): `pudu_plugin_register_view` (iOS), `PuduPlugin.registerView` (Android), and `Std.Mobile.Plugin.{createView, mountView, setViewProp}` with automatic teardown on removal.
+- Extended `[native.ios]` (`sources`, `swift`, `frameworks`, `xcframeworks`, `libs`, `symbols`, `plist`, `entitlements`) and `[native.android]` (`c`, `java`, `jars`, `aars`, `libs`, `symbols`, `permissions`, `manifest`) in `Pudu.Compiler.Manifest`, `Pudu.Backend.Toolchain.App`, and `Pudu.Backend.Toolchain.Android`:
+  - **Reachable-package pruning** (`collectNativePluginsFor`): only packages whose Pudu modules are in the compiled program's import graph are compiled and linked, preventing dead-dependency bloat.
+  - **Header-aware `.o` caching**: sibling `.h` files are hashed into plugin cache keys so header edits invalidate stale `.o` files automatically while unchanged plugins hit cache in 0ms.
+  - Prebuilt `.xcframework` slice selection, Swift (`swiftc -Osize`) compilation, `.aar` unpacking (`classes.jar` + `jni/<abi>/*.so`), `.jar` dexing, prebuilt `.so` staging, and generic `Info.plist` / entitlements / `AndroidManifest.xml` fragment merging.
+- Added `pudu plugin init <name>` scaffolding and transparent `Plugins` build summary reporting in `app/Main.hs`.
+- Verified end-to-end: `pudu_ios_host.m` passes `-Wall -Wextra -Werror` (0 warnings), `cabal build exe:pudu --ghc-options=-Werror` passes (0 warnings), `UsesMobileNativeFull.pudu` passes **98/98**, and full iOS (`4.2s`, `447.6 KB`) + Android (`6.0s`) integration builds confirmed plist/manifest merging, custom view + FFI symbol preservation, and unused-plugin pruning.
+
 ## 2026-12-03 — Zero-compiler-touch Native Plugin System (`[native.ios]`, `[native.android]`, `Std.Mobile.Plugin`)
 
 - Added declarative native plugin packaging so third-party and app-local iOS/Android native packages can be declared in `pudu.toml` (`[native.ios]` `sources`, `frameworks`, `symbols`; `[native.android]` `c`, `java`, `symbols`) and automatically discovered recursively across the root project, path dependencies, and `deps/` locked packages (`Pudu.Compiler.Manifest.collectNativePlugins`) with path-traversal protection.

@@ -708,6 +708,13 @@ static void pudu_do_plugin_call(JNIEnv *env, pudu_reader *reader) {
               (jint)tag, plugin, method, payload);
 }
 
+static void pudu_do_custom_prop(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  jstring typeName = pudu_text(env, reader), key = pudu_text(env, reader), value = pudu_text(env, reader);
+  pudu_bridge(env, "customProp", "(Landroid/view/View;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+              pudu_nodes[node], typeName, key, value);
+}
+
 static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu_reader *) = {
   [PUDU_UI_CREATE] = pudu_do_create, [PUDU_UI_TEXT] = pudu_do_text, [PUDU_UI_APPEND] = pudu_do_append,
   [PUDU_UI_ROOT] = pudu_do_root, [PUDU_UI_TAG] = pudu_do_tag, [PUDU_UI_RESET] = pudu_do_reset,
@@ -787,6 +794,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_REMINDERS_ADD] = pudu_do_reminders_add,
   [PUDU_UI_REMINDERS_COMPLETE] = pudu_do_reminders_complete,
   [PUDU_UI_PLUGIN_CALL] = pudu_do_plugin_call,
+  [PUDU_UI_CUSTOM_PROP] = pudu_do_custom_prop,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,

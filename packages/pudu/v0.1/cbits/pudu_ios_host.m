@@ -667,6 +667,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_REMINDERS_ADD] = pudu_do_reminders_add,
   [PUDU_UI_REMINDERS_COMPLETE] = pudu_do_reminders_complete,
   [PUDU_UI_PLUGIN_CALL] = pudu_do_plugin_call,
+  [PUDU_UI_CUSTOM_PROP] = pudu_do_custom_prop,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,
@@ -829,6 +830,7 @@ static const pudu_self_test pudu_self_tests[] = {
   (void)application;
   (void)options;
   if (url == nil) return NO;
+  pudu_plugin_dispatch_open_url(url.absoluteString);
   pudu_queue(PUDU_UI_LINKED, 0, url.absoluteString, 0);
   return YES;
 }
@@ -839,11 +841,13 @@ static const pudu_self_test pudu_self_tests[] = {
   (void)application;
   (void)restorationHandler;
   if (![activity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb] || activity.webpageURL == nil) return NO;
+  pudu_plugin_dispatch_open_url(activity.webpageURL.absoluteString);
   pudu_queue(PUDU_UI_LINKED, 0, activity.webpageURL.absoluteString, 0);
   return YES;
 }
 - (void)application:(UIApplication *)application didRegisterForRemoteNotificationsWithDeviceToken:(NSData *)deviceToken {
   (void)application;
+  pudu_plugin_dispatch_push_token(deviceToken);
   pudu_push_did_register(deviceToken);
 }
 - (void)application:(UIApplication *)application didFailToRegisterForRemoteNotificationsWithError:(NSError *)error {

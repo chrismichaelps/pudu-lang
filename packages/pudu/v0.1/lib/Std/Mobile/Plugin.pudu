@@ -10,3 +10,18 @@ import Std.Mobile.Stream as Stream
 export fn call(reported: UInt32, plugin: Str, method: Str, payload: Str) -> Bytes {
   bytesOf(Stream.pluginCall([], reported, plugin, method, payload))
 }
+
+/// Creates a host container node (`CUSTOM_VIEW = 25`) for a custom native view.
+export fn createView(node: UInt32) -> Bytes {
+  bytesOf(Stream.create([], node, Stream.CUSTOM_VIEW))
+}
+
+/// Mounts a registered custom native view (`typeName`) into `node` with `initialProps`.
+export fn mountView(node: UInt32, typeName: Str, initialProps: Str) -> Bytes {
+  bytesOf(Stream.customProp([], node, typeName, "__type__", initialProps))
+}
+
+/// Updates a property (`key` -> `value`) on a mounted custom native view (`typeName`) in `node`.
+export fn setViewProp(node: UInt32, typeName: Str, key: Str, value: Str) -> Bytes {
+  bytesOf(Stream.customProp([], node, typeName, key, value))
+}
