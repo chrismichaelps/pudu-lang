@@ -127,6 +127,7 @@ const ACTIONS: UInt32 = 148u32
 const FOLLOW: UInt32 = 149u32
 const KEEP: UInt32 = 150u32
 const IMMERSIVE: UInt32 = 151u32
+const HIT_SLOP: UInt32 = 152u32
 const FRAME: UInt32 = 120u32
 const TRANSFORM: UInt32 = 121u32
 const OPACITY: UInt32 = 122u32
@@ -297,6 +298,11 @@ export fn keep(out: Array[UInt8], kept: Str) -> Array[UInt8] { field(words(out, 
 
 /// Hides the system bars and keeps edge swipes for the program, or restores them.
 export fn immersive(out: Array[UInt8], on: Bool) -> Array[UInt8] { words(out, [IMMERSIVE, if on { 1u32 } else { 0u32 }]) }
+
+/// Expands a control's touch hit area outward by `(top, right, bottom, left)` points/dp.
+export fn hitSlop(out: Array[UInt8], node: UInt32, top: UInt32, right: UInt32, bottom: UInt32, left: UInt32) -> Array[UInt8] {
+  words(out, [HIT_SLOP, node, top, right, bottom, left])
+}
 
 /// Shows the share sheet for `message`; SHARED with `reported` answers when it closes.
 export fn share(out: Array[UInt8], reported: UInt32, message: Str) -> Array[UInt8] { field(words(out, [SHARE, reported]), message) }

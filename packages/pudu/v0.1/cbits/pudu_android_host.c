@@ -390,6 +390,12 @@ static void pudu_do_a11y_query(JNIEnv *env, pudu_reader *reader) {
   pudu_bridge(env, "a11yQuery", "(I)V", (jint)pudu_word(reader));
 }
 
+static void pudu_do_hit_slop(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t top = pudu_word(reader), right = pudu_word(reader), bottom = pudu_word(reader), left = pudu_word(reader);
+  pudu_bridge(env, "hitSlop", "(Landroid/view/View;IIII)V", pudu_node_view(node), (jint)top, (jint)right, (jint)bottom, (jint)left);
+}
+
 static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu_reader *) = {
   [PUDU_UI_CREATE] = pudu_do_create, [PUDU_UI_TEXT] = pudu_do_text, [PUDU_UI_APPEND] = pudu_do_append,
   [PUDU_UI_ROOT] = pudu_do_root, [PUDU_UI_TAG] = pudu_do_tag, [PUDU_UI_RESET] = pudu_do_reset,
@@ -411,6 +417,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_NET_QUERY] = pudu_do_net_query, [PUDU_UI_WS_OPEN] = pudu_do_ws_open, [PUDU_UI_WS_SEND] = pudu_do_ws_send,
   [PUDU_UI_WS_CLOSE] = pudu_do_ws_close, [PUDU_UI_BIOMETRIC] = pudu_do_biometric, [PUDU_UI_NOTIFY] = pudu_do_notify,
   [PUDU_UI_SCREEN_CFG] = pudu_do_screen_cfg, [PUDU_UI_BLUR] = pudu_do_blur, [PUDU_UI_PERM_QUERY] = pudu_do_perm_query,
+  [PUDU_UI_HIT_SLOP] = pudu_do_hit_slop,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,

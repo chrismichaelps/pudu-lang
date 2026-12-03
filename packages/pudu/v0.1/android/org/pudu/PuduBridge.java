@@ -610,6 +610,7 @@ public final class PuduBridge {
   }
 
   static void gestures(View view, int tag, int mask) { PuduGestures.attach(view, tag, mask); }
+  static void hitSlop(View view, int top, int right, int bottom, int left) { PuduGestures.hitSlop(view, top, right, bottom, left); }
 
   static void traits(View view, int mask) { PuduAccess.of(view).traits(mask); }
   static void accessHint(View view, String hint) { PuduAccess.of(view).hint(hint); }

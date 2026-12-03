@@ -26,6 +26,7 @@ final class PuduTests {
         gestures.fire(PuduGestures.PINCH, PuduGestures.CHANGED, 1500, 0);
         gestures.fire(PuduGestures.ROTATION, PuduGestures.CHANGED, 785, 0);
         gestures.fire(PuduGestures.SWIPE, 2, 0, 0);
+        gestures.fire(PuduGestures.TOUCH, PuduGestures.BEGAN, 0, 0);
       }
       PuduMenus.pick(view, 1);
     }

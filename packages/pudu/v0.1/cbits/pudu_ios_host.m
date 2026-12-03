@@ -279,6 +279,12 @@ static void pudu_do_gestures(pudu_reader *reader) {
   pudu_gestures_attach(pudu_control_of(node), tag, mask);
 }
 
+static void pudu_do_hit_slop(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t top = pudu_word(reader), right = pudu_word(reader), bottom = pudu_word(reader), left = pudu_word(reader);
+  pudu_hit_slop_set(pudu_node_view(node), top, right, bottom, left);
+}
+
 static void pudu_do_alert(pudu_reader *reader) {
   uint32_t tag = pudu_word(reader);
   uint32_t style = pudu_word(reader);
@@ -584,6 +590,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_WS_SEND] = pudu_do_ws_send, [PUDU_UI_WS_CLOSE] = pudu_do_ws_close, [PUDU_UI_BIOMETRIC] = pudu_do_biometric,
   [PUDU_UI_NOTIFY] = pudu_do_notify, [PUDU_UI_SCREEN_CFG] = pudu_do_screen_cfg, [PUDU_UI_BLUR] = pudu_do_blur,
   [PUDU_UI_PERM_QUERY] = pudu_do_perm_query,
+  [PUDU_UI_HIT_SLOP] = pudu_do_hit_slop,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,

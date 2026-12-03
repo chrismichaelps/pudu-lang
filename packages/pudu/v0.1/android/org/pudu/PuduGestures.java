@@ -1,9 +1,12 @@
 package org.pudu;
 
+import android.graphics.Rect;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
+import android.view.TouchDelegate;
 import android.view.View;
+import android.view.ViewParent;
 
 /** The gestures a Pudu control carries. Each reports GESTURED with the
  *  wrapper's tag, the gesture's bit as detail and its phase and values as
@@ -12,7 +15,7 @@ import android.view.View;
 final class PuduGestures extends GestureDetector.SimpleOnGestureListener
     implements View.OnTouchListener, ScaleGestureDetector.OnScaleGestureListener {
   static final int GESTURED = 9;
-  static final int PRESS = 1, PAN = 2, PINCH = 4, ROTATION = 8, SWIPE = 16;
+  static final int PRESS = 1, PAN = 2, PINCH = 4, ROTATION = 8, SWIPE = 16, TOUCH = 32;
   static final int BEGAN = 1, CHANGED = 2, ENDED = 3, CANCELLED = 4;
   static final int R_GESTURES = 0x7f0f0004;
 
@@ -39,6 +42,29 @@ final class PuduGestures extends GestureDetector.SimpleOnGestureListener
     if (mask != 0) view.setClickable(true);
   }
 
+  /** Expands `view`'s touch target inside its parent by `(top, right, bottom, left)` dp. */
+  static void hitSlop(final View view, final int topDp, final int rightDp, final int bottomDp, final int leftDp) {
+    final ViewParent parentObj = view.getParent();
+    if (!(parentObj instanceof View)) return;
+    final View parent = (View) parentObj;
+    parent.post(new Runnable() {
+      @Override public void run() {
+        if (topDp == 0 && rightDp == 0 && bottomDp == 0 && leftDp == 0) {
+          parent.setTouchDelegate(null);
+          return;
+        }
+        float density = PuduBridge.activity.getResources().getDisplayMetrics().density;
+        Rect bounds = new Rect();
+        view.getHitRect(bounds);
+        bounds.top -= Math.round(topDp * density);
+        bounds.right += Math.round(rightDp * density);
+        bounds.bottom += Math.round(bottomDp * density);
+        bounds.left -= Math.round(leftDp * density);
+        parent.setTouchDelegate(new TouchDelegate(bounds, view));
+      }
+    });
+  }
+
   static PuduGestures of(View view) { return (PuduGestures) view.getTag(R_GESTURES); }
 
   /** Reports a gesture the way a recognizer does. */
@@ -56,6 +82,7 @@ final class PuduGestures extends GestureDetector.SimpleOnGestureListener
     if (action == MotionEvent.ACTION_DOWN) {
       startX = event.getRawX();
       startY = event.getRawY();
+      fire(TOUCH, BEGAN, 0, 0);
     } else if (action == MotionEvent.ACTION_MOVE && event.getPointerCount() == 1 && !scaler.isInProgress()) {
       int dx = points(event.getRawX() - startX), dy = points(event.getRawY() - startY);
       fire(PAN, panning ? CHANGED : BEGAN, dx, dy);
@@ -64,6 +91,7 @@ final class PuduGestures extends GestureDetector.SimpleOnGestureListener
       int phase = action == MotionEvent.ACTION_UP ? ENDED : CANCELLED;
       if (panning) fire(PAN, phase, points(event.getRawX() - startX), points(event.getRawY() - startY));
       if (pressing) fire(PRESS, phase, 0, 0);
+      fire(TOUCH, phase, 0, 0);
       panning = false;
       pressing = false;
     }

@@ -1,0 +1,66 @@
+module UsesMobileSections
+
+import Std.ByteOrder {readU32LE}
+import Std.Mobile.Gesture as Gesture
+import Std.Mobile.Sections as Sections
+import Std.Mobile.Stream as Stream
+import Std.Mobile.View as View
+
+fn words(bytes: &Array[UInt8]) -> Array[UInt32] {
+  var out: Array[UInt32] = []
+  var at = 0
+  while at + 4 <= bytes.length() {
+    if let Some(w) = readU32LE(bytes, at) { out = out.push(w) }
+    at = at + 4
+  }
+  out
+}
+
+export fn main() -> Int {
+  var passed = 0
+
+  // Sectioned virtualized list: flatten, offsets, sticky header, visible range, grid window
+  let sections = [
+    Sections.Section{key: "a", title: "Alpha", items: ["one", "two"]},
+    Sections.Section{key: "b", title: "Beta", items: ["three", "four", "five"]},
+  ]
+  let layout = Sections.flatten(&sections)
+  if Sections.total(&layout) == 7u32 { passed = passed + 1 }
+  if Sections.sectionHeaderIndex(&layout, 0) == Some(0u32) && Sections.sectionHeaderIndex(&layout, 1) == Some(3u32) && Sections.sectionHeaderIndex(&layout, 2) == None {
+    passed = passed + 1
+  }
+  if Sections.flatIndexOf(&layout, 0, 1) == Some(2u32) && Sections.flatIndexOf(&layout, 1, 2) == Some(6u32) && Sections.flatIndexOf(&layout, 0, 2) == None {
+    passed = passed + 1
+  }
+  if Sections.stickyHeaderAt(&layout, 0u32) == Some(("a", "Alpha")) && Sections.stickyHeaderAt(&layout, 2u32) == Some(("a", "Alpha")) && Sections.stickyHeaderAt(&layout, 4u32) == Some(("b", "Beta")) {
+    passed = passed + 1
+  }
+  if Sections.visibleRange(5u32, 4u32, 7u32) == (5u32, 7u32) && Sections.visibleRange(0u32, 4u32, 0u32) == (0u32, 0u32) {
+    passed = passed + 1
+  }
+  let view = Sections.window(
+      &layout,
+    9u32,
+    0u32,
+    4u32,
+    2u32,
+    fn(_k: Str, title: Str) -> View.View { View.Label(title) },
+    fn(_s: Int, _i: Int, item: &Str) -> View.View { View.Label(*item) }
+  )
+  let (mounted, stream) = View.mount(&view)
+  if !stream.isEmpty() && mounted.root.children.length() == 4 { passed = passed + 1 }
+
+  // Touch press-in / press-out gesture mask and decoder
+  if Gesture.mask(&[Gesture.LongPress, Gesture.Touch]) == 33u32 { passed = passed + 1 }
+  if Gesture.decoded(32u32, &[1i32, 0i32, 0i32]) == Some(Gesture.Touched(Gesture.Began)) &&
+  Gesture.decoded(32u32, &[3i32, 0i32, 0i32]) == Some(Gesture.Touched(Gesture.Ended)) &&
+  Gesture.decoded(32u32, &[4i32, 0i32, 0i32]) == Some(Gesture.Touched(Gesture.Cancelled)) {
+    passed = passed + 1
+  }
+
+  // HitSlop stream instruction (opcode 152, 6 words)
+  let slop = Stream.hitSlop([], 7u32, 8u32, 12u32, 8u32, 12u32)
+  if words(&slop) == [152u32, 7u32, 8u32, 12u32, 8u32, 12u32] { passed = passed + 1 }
+
+  passed
+}
