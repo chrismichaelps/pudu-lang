@@ -357,9 +357,9 @@ fn osIntegration(tally: Tally) -> Tally {
     case Err(_) => { return check(t, "middleware registry", false) }
   }
   let guardedReg = Ipc.withMiddleware(&baseReg, fn(body: &Bytes, call: &Ipc.Call, next: Ipc.Next) -> Result[Bytes, Ipc.Failure] {
-    if body.length() == 0 { return Err(Ipc.denied("empty body blocked by middleware")) }
-    next(body, call)
-  })
+      if body.length() == 0 { return Err(Ipc.denied("empty body blocked by middleware")) }
+      next(body, call)
+    })
   let grants = Capability.Grants{capabilities: [Capability.Capability{..Capability.capability("all"), allow: [Capability.permit("*")]}]}
   let req = Webview.Pending{view: 1, id: 9, method: "POST", url: "pudu://app/.pudu/ipc/echo", headers: [("pudu-invoke-key", "k"), ("pudu-origin", "pudu://app")], bodyLength: 0, page: "pudu://app/index.html"}
   let deniedResp = Ipc.dispatch(&guardedReg, &grants, "k", "main", &req, &bytesOf([]))
@@ -370,25 +370,25 @@ fn osIntegration(tally: Tally) -> Tally {
   t = check(t, "postRaw builds Uint8Array eval record", rawFrame.length() == 5 && rawFrame[2] == "eval" && rawFrame[4].contains("Uint8Array.from"))
   // OS event decoding
   let osEvents = Webview.decodeEvents(&[
-    ["tray-click", "main", "primary"],
-    ["tray-menu", "main", "quit"],
-    ["shortcut", "cmd+shift+k"],
-    ["notify-click", "n1"],
-    ["clipboard", "c1", "hello"],
-    ["power", "suspend"],
-    ["displays", "d1", "row"],
-    ["deep-link", "pudu://open/doc/42"]
-  ])
+      ["tray-click", "main", "primary"],
+      ["tray-menu", "main", "quit"],
+      ["shortcut", "cmd+shift+k"],
+      ["notify-click", "n1"],
+      ["clipboard", "c1", "hello"],
+      ["power", "suspend"],
+      ["displays", "d1", "row"],
+      ["deep-link", "pudu://open/doc/42"]
+    ])
   t = check(t, "all 8 OS events decoded", osEvents == [
-    Webview.TrayClicked("main", "primary"),
-    Webview.TrayMenuChosen("main", "quit"),
-    Webview.ShortcutPressed("cmd+shift+k"),
-    Webview.NotificationClicked("n1"),
-    Webview.ClipboardRead("c1", "hello"),
-    Webview.PowerChanged("suspend"),
-    Webview.DisplaysListed("d1", "row"),
-    Webview.DeepLinkOpened("pudu://open/doc/42")
-  ])
+      Webview.TrayClicked("main", "primary"),
+      Webview.TrayMenuChosen("main", "quit"),
+      Webview.ShortcutPressed("cmd+shift+k"),
+      Webview.NotificationClicked("n1"),
+      Webview.ClipboardRead("c1", "hello"),
+      Webview.PowerChanged("suspend"),
+      Webview.DisplaysListed("d1", "row"),
+      Webview.DeepLinkOpened("pudu://open/doc/42")
+    ])
   t = check(t, "os requiredGrant maps notify", System.requiredGrant("notify") == Some("os:notify"))
   t = check(t, "os requiredGrant maps open-external", System.requiredGrant("open-external") == Some("os:open-external"))
   t = check(t, "os requiredGrant rejects unknown", System.requiredGrant("nope") == None)

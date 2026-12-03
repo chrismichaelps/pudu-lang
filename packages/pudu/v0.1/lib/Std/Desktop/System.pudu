@@ -62,20 +62,20 @@ export fn parseDisplays(payload: Str) -> Array[Display] {
     let cols = line.split("\t")
     if cols.length() < 13 { continue }
     out = out.push(Display {
-      id: cols[0],
-      name: cols[1],
-      x: intOrZero(cols[2]),
-      y: intOrZero(cols[3]),
-      width: intOrZero(cols[4]),
-      height: intOrZero(cols[5]),
-      workX: intOrZero(cols[6]),
-      workY: intOrZero(cols[7]),
-      workWidth: intOrZero(cols[8]),
-      workHeight: intOrZero(cols[9]),
-      scaleMilli: intOrZero(cols[10]),
-      refreshHz: intOrZero(cols[11]),
-      primary: cols[12] == "1"
-    })
+        id: cols[0],
+        name: cols[1],
+        x: intOrZero(cols[2]),
+        y: intOrZero(cols[3]),
+        width: intOrZero(cols[4]),
+        height: intOrZero(cols[5]),
+        workX: intOrZero(cols[6]),
+        workY: intOrZero(cols[7]),
+        workWidth: intOrZero(cols[8]),
+        workHeight: intOrZero(cols[9]),
+        scaleMilli: intOrZero(cols[10]),
+        refreshHz: intOrZero(cols[11]),
+        primary: cols[12] == "1"
+      })
   }
   out
 }
@@ -134,42 +134,42 @@ fn boolFieldOr(body: &Json.Json, key: Str, fallback: Bool) -> Bool {
 
 const OS_ACTION_FACTORIES: Map[Str, OsActionFactory] = mapOf([
     ("notify", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
-      let ticket = textField(body, "id") ?
-      let title = textField(body, "title") ?
-      let message = textFieldOr(body, "body", "")
-      let subtitle = textFieldOr(body, "subtitle", "")
-      let sound = boolFieldOr(body, "sound", true)
-      Ok(Some(notify(ticket, title, message, subtitle, sound)))
-    }),
+        let ticket = textField(body, "id") ?
+        let title = textField(body, "title") ?
+        let message = textFieldOr(body, "body", "")
+        let subtitle = textFieldOr(body, "subtitle", "")
+        let sound = boolFieldOr(body, "sound", true)
+        Ok(Some(notify(ticket, title, message, subtitle, sound)))
+      }),
     ("clipboard-read", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
-      let ticket = textField(body, "id") ?
-      Ok(Some(readClipboard(ticket)))
-    }),
+        let ticket = textField(body, "id") ?
+        Ok(Some(readClipboard(ticket)))
+      }),
     ("clipboard-write", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
-      let text = textField(body, "text") ?
-      Ok(Some(writeClipboard(text)))
-    }),
+        let text = textField(body, "text") ?
+        Ok(Some(writeClipboard(text)))
+      }),
     ("clipboard-write-html", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
-      let html = textField(body, "html") ?
-      let fallback = textFieldOr(body, "text", "")
-      Ok(Some(writeClipboardHtml(html, fallback)))
-    }),
+        let html = textField(body, "html") ?
+        let fallback = textFieldOr(body, "text", "")
+        Ok(Some(writeClipboardHtml(html, fallback)))
+      }),
     ("clipboard-clear", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
-      Ok(Some(clearClipboard()))
-    }),
+        Ok(Some(clearClipboard()))
+      }),
     ("displays", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
-      let ticket = textField(body, "id") ?
-      Ok(Some(queryDisplays(ticket)))
-    }),
+        let ticket = textField(body, "id") ?
+        Ok(Some(queryDisplays(ticket)))
+      }),
     ("power-watch", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
-      let enabled = boolFieldOr(body, "enable", true)
-      Ok(Some(watchPower(enabled)))
-    }),
+        let enabled = boolFieldOr(body, "enable", true)
+        Ok(Some(watchPower(enabled)))
+      }),
     ("open-external", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
-      let url = textField(body, "url") ?
-      if !openExternal(url) { return Err("refused external url: only http:// and https:// are allowed") }
-      Ok(None)
-    }),
+        let url = textField(body, "url") ?
+        if !openExternal(url) { return Err("refused external url: only http:// and https:// are allowed") }
+        Ok(None)
+      }),
   ])
 
 /// The capability grant required for a `pudu:os` action kind.

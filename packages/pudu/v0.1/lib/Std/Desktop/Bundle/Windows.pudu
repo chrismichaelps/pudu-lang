@@ -95,19 +95,19 @@ export fn nsisScript(config: &Config.Config, executable: Str, program: Str, asse
     "  WriteRegDWORD HKCU " + quoted(uninstall) + " \"NoModify\" 1",
     "  WriteRegDWORD HKCU " + quoted(uninstall) + " \"NoRepair\" 1"
   ].concat(schemeInstall).concat([
-    "SectionEnd",
-    "Section \"Uninstall\"",
-    "  Delete " + under("$INSTDIR", exe),
-    "  Delete " + under("$INSTDIR", exe + ".pudub"),
-    "  Delete \"$INSTDIR\\app.tar.gz\"",
-    "  Delete \"$INSTDIR\\uninstall.exe\"",
-    "  RMDir \"$INSTDIR\"",
-    "  Delete " + under("$SMPROGRAMS", config.name + ".lnk"),
-    "  DeleteRegKey HKCU " + quoted(uninstall)
-  ]).concat(schemeUninstall).concat([
-    "SectionEnd",
-    ""
-  ]).join("\n")
+      "SectionEnd",
+      "Section \"Uninstall\"",
+      "  Delete " + under("$INSTDIR", exe),
+      "  Delete " + under("$INSTDIR", exe + ".pudub"),
+      "  Delete \"$INSTDIR\\app.tar.gz\"",
+      "  Delete \"$INSTDIR\\uninstall.exe\"",
+      "  RMDir \"$INSTDIR\"",
+      "  Delete " + under("$SMPROGRAMS", config.name + ".lnk"),
+      "  DeleteRegKey HKCU " + quoted(uninstall)
+    ]).concat(schemeUninstall).concat([
+      "SectionEnd",
+      ""
+    ]).join("\n")
 }
 
 /// The WiX source for an installer of `executable` and `assets`.
