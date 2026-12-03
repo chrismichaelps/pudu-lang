@@ -16,9 +16,8 @@ OS-native encrypted secret storage for desktop applications (auth tokens, refres
 keys, and encryption keys) backed by the platform credential store with zero plaintext secrets on
 disk:
 
-- **macOS**: Keychain via `security` (`find-generic-password`, `delete-generic-password`). `store` sends `add-generic-password` to `security -i` on standard input, with service, account, and secret double quoted (quote and backslash escaped), so the secret never appears in the process argument list. A secret holding a line break is refused.
-- **Linux**: Freedesktop Secret Service via `secret-tool` (`store`, `lookup`, `clear`), passing the secret on stdin.
-- **Windows**: DPAPI `CurrentUser` encryption via `powershell` (`ProtectedData::Protect`/`Unprotect`) stored under `%LOCALAPPDATA%\Pudu\Vault`, passing the secret on stdin.
+- **Native in-process store ([[Pudu Native Vault]] via [[Eval Vault]])**: preferred on every platform when `vaultAvailable()` is true — macOS Security framework (`SecItemAdd`/`SecItemCopyMatching`/`SecItemUpdate`/`SecItemDelete`), Windows Credential Manager (`CredWriteW`/`CredReadW`/`CredDeleteW` via `advapi32`), and Linux `libsecret-1.so.0` loaded dynamically at runtime (`dlopen`). Secrets stay in process memory and arbitrary UTF-8 including newlines round-trips verbatim.
+- **CLI fallbacks** (used only when the in-process store is unavailable): macOS `security -i` (stdin), Linux `secret-tool` (stdin), and Windows PowerShell DPAPI under `%LOCALAPPDATA%\Pudu\Vault`.
 
 Exports:
 - `type VaultError = EmptyKey(Str) | Unavailable(Str) | NotFound(Str) | Failed(Str)`
@@ -41,4 +40,4 @@ Exports:
 
 ## Dependencies and consumers
 
-Uses [[Std Process]], [[Std Env]], [[Std Hex]], [[Std Path]], and [[Std Io]].
+Uses [[Eval Vault]], [[Std Process]], [[Std Env]], [[Std Hex]], [[Std Path]], and [[Std Io]].
