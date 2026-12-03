@@ -18,6 +18,7 @@ import Std.Desktop.Shape as Shape
 import Std.Desktop.Shortcut as Shortcut
 import Std.Desktop.System as System
 import Std.Desktop.Tray as Tray
+import Std.Desktop.Update as Update
 import Std.Desktop.Vault as Vault
 import Std.Desktop.Webview as Webview
 import Std.Desktop.Window as Window
@@ -457,6 +458,26 @@ fn osIntegration(tally: Tally) -> Tally {
     let after = Vault.read(svc, acct)
     t = check(t, "vault live round-trip store/update/read/delete with multiline secret", stored == Ok(()) && updated == Ok(()) && loaded == Ok(secret) && removed == Ok(()) && match after { case Err(Vault.NotFound(_)) => true case _ => false })
   }
+
+  // Windows deferred update swap script: safe paths succeed, shell metacharacters refused
+  let winCfg = Update.Config {
+    endpoints: [],
+    publicKeys: [],
+    track: Update.Stable,
+    current: "1.0.0",
+    target: "windows",
+    arch: "amd64",
+    root: "C:\\Program Files\\PuduNotes",
+    maxBytes: 1024
+  }
+  let okSwap = Update.deferredSwapScript(&winCfg, Some("C:\\Program Files\\PuduNotes\\Notes.exe"))
+  let okSwapValid = match okSwap {
+    case Ok(script) => script.contains("move \"%ROOT%\" \"%PREV%\"") && script.contains("start \"\" \"C:\\Program Files\\PuduNotes\\Notes.exe\"")
+    case Err(_) => false
+  }
+  t = check(t, "windows deferred swap script builds with relaunch", okSwapValid)
+  let badSwapCfg = Update.Config{..winCfg, root: "C:\\App&calc.exe"}
+  t = check(t, "windows deferred swap refuses shell metacharacters", match Update.deferredSwapScript(&badSwapCfg, None) { case Err(Update.Install(_)) => true case _ => false })
   t
 }
 

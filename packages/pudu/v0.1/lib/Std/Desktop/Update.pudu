@@ -314,6 +314,55 @@ fn clear(path: Str) -> Result[(), UpdateError] {
   Ok(())
 }
 
+/// Path of the deferred swap helper script written when Windows locks the running tree.
+export fn deferredSwapPath(config: &Config) -> Str { config.root + ".pudu-swap.cmd" }
+
+/// Whether a deferred Windows update swap script is pending beside the installation root.
+export fn hasDeferredSwap(config: &Config) -> Bool { Io.exists(deferredSwapPath(config)) }
+
+fn safeBatchPath(path: Str) -> Result[Str, UpdateError] {
+  if path.isEmpty() { return Err(Install("swap path must not be empty")) }
+  for ch in path.chars() {
+    if ch == '\r' || ch == '\n' || ch == '"' || ch == '%' || ch == '&' || ch == '|' || ch == '<' || ch == '>' {
+      return Err(Install("swap path contains unsafe shell character"))
+    }
+  }
+  Ok(path)
+}
+
+/// Builds a Windows batch helper that retries moving the locked installation tree after exit.
+export fn deferredSwapScript(config: &Config, relaunch: Option[Str]) -> Result[Str, UpdateError] {
+  let root = safeBatchPath(config.root) ?
+  let staging = safeBatchPath(config.root + ".pudu-new") ?
+  let previous = safeBatchPath(config.root + ".pudu-previous") ?
+  let relaunchLine = match relaunch {
+    case Some(exe) => "start \"\" \"" + (safeBatchPath(exe) ?) + "\"\r\n"
+    case None => ""
+  }
+  Ok(
+    "@echo off\r\n" +
+    "setlocal\r\n" +
+    "set \"ROOT=" + root + "\"\r\n" +
+    "set \"STAGING=" + staging + "\"\r\n" +
+    "set \"PREV=" + previous + "\"\r\n" +
+    "for /L %%i in (1,1,30) do (\r\n" +
+    "  if exist \"%PREV%\" rmdir /s /q \"%PREV%\" >nul 2>&1\r\n" +
+    "  move \"%ROOT%\" \"%PREV%\" >nul 2>&1\r\n" +
+    "  if not errorlevel 1 goto :swap\r\n" +
+    "  ping -n 2 127.0.0.1 >nul\r\n" +
+    ")\r\n" +
+    "exit /b 1\r\n" +
+    ":swap\r\n" +
+    "move \"%STAGING%\" \"%ROOT%\" >nul 2>&1\r\n" +
+    "if errorlevel 1 (\r\n" +
+    "  move \"%PREV%\" \"%ROOT%\" >nul 2>&1\r\n" +
+    "  exit /b 1\r\n" +
+    ")\r\n" +
+    relaunchLine +
+    "del \"%~f0\" >nul 2>&1\r\n"
+  )
+}
+
 /// Stage an archive beside the installation and swap it in, keeping the previous tree.
 export fn install(config: &Config, archive: &Bytes, version: Str) -> Result[(), UpdateError] {
   let staging = config.root + ".pudu-new"
@@ -321,13 +370,21 @@ export fn install(config: &Config, archive: &Bytes, version: Str) -> Result[(), 
   clear(staging) ?
   unpackInto(archive, staging) ?
   clear(previous) ?
-  fsStep(Fs.rename(config.root, previous), "keeping the previous version") ?
-  match Fs.rename(staging, config.root) {
-    case Ok(_) => ()
-    case Err(why) => {
-      let _ = Fs.rename(previous, config.root)
-      return Err(Install("swapping in {version}: {show(why)}"))
+  match Fs.rename(config.root, previous) {
+    case Ok(_) => {
+      match Fs.rename(staging, config.root) {
+        case Ok(_) => ()
+        case Err(why) => {
+          let _ = Fs.rename(previous, config.root)
+          return Err(Install("swapping in {version}: {show(why)}"))
+        }
+      }
     }
+    case Err(_) if config.target == "windows" => {
+      let script = deferredSwapScript(config, None) ?
+      failedWith(Io.write(deferredSwapPath(config), script), "writing deferred swap helper") ?
+    }
+    case Err(why) => { return Err(Install("keeping the previous version: {show(why)}")) }
   }
   failedWith(Io.write(config.root + ".pudu-pending", version + "\n0\n"), "recording the install") ?
   match Io.writeAllBytes(cachePath(config), archive) {
@@ -338,6 +395,8 @@ export fn install(config: &Config, archive: &Bytes, version: Str) -> Result[(), 
 
 /// Finish or undo an install at start: a second start without `confirm` restores the previous version.
 export fn startup(config: &Config) -> Result[Startup, UpdateError] {
+  let swap = deferredSwapPath(config)
+  if Io.exists(swap) { let _ = Io.remove(swap) }
   let marker = config.root + ".pudu-pending"
   if !Io.exists(marker) { return Ok(Clean) }
   let held = failedWith(Io.read(marker), "reading the install marker") ?.trim().lines()
@@ -360,6 +419,8 @@ export fn startup(config: &Config) -> Result[Startup, UpdateError] {
 
 /// Keep the running version: forget the previous tree and the pending marker.
 export fn confirm(config: &Config) -> Result[(), UpdateError] {
+  let swap = deferredSwapPath(config)
+  if Io.exists(swap) { let _ = Io.remove(swap) }
   let marker = config.root + ".pudu-pending"
   if Io.exists(marker) { failedWith(Io.remove(marker), "clearing the install marker") ? }
   clear(config.root + ".pudu-previous")
