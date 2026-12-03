@@ -470,6 +470,7 @@ runCommand = do
         exitFailure
       Right request -> runBuild style request
     ("ios" : rest) -> runIosCommand style rest
+    ("android" : rest) -> runAndroidCommand style rest
     ("test" : paths) -> testPaths style paths
     {-| `search` names two commands. Source paths after the query select the
         declaration search; words alone search published packages. -}
@@ -679,6 +680,119 @@ runIosAction style launch rest = case parseIosArgs Nothing Nothing Nothing Nothi
       _ | "App.pudu" `elem` puduFiles -> pure "App.pudu"
       _ -> do
         hPutStrLn stderr "pudu ios: pass the entry .pudu file (e.g. pudu ios build Pulse.pudu)"
+        exitFailure
+
+{-| Streamlined Android developer workflow:
+      pudu android init   [dir] [--name AppName] [--id com.example.app]
+      pudu android build  [entry.pudu] [-o Out.apk] [--x86_64] [--emit-c out.c] [--json]
+      pudu android run    [entry.pudu] [-o Out.apk] [--x86_64] [--serial <id>]
+      pudu android doctor -}
+runAndroidCommand :: RenderStyle -> [String] -> IO ()
+runAndroidCommand style args = case args of
+  ("init" : rest) -> runIosInit rest
+  ("doctor" : _) -> runAndroidDoctor
+  ("build" : rest) -> runAndroidAction style False rest
+  ("run" : rest) -> runAndroidAction style True rest
+  ("--help" : _) -> androidUsage
+  ("help" : _) -> androidUsage
+  [] -> androidUsage
+  (other : _) -> do
+    hPutStrLn stderr ("pudu android: unknown subcommand '" <> other <> "' (use 'init', 'build', 'run', or 'doctor')")
+    androidUsage
+    exitFailure
+
+androidUsage :: IO ()
+androidUsage =
+  mapM_ TextIO.putStrLn
+    [ "usage:"
+    , "  pudu android init [dir] [--name AppName] [--id com.example.app]"
+    , "      Scaffold a ready-to-build mobile project (pudu.toml + starter .pudu)"
+    , "  pudu android build [file.pudu] [-o Out.apk] [--x86_64] [--emit-c out.c] [--json]"
+    , "      Build a signed native Android APK (arm64-v8a by default; --x86_64 for x86_64)"
+    , "  pudu android run [file.pudu] [-o Out.apk] [--x86_64] [--serial <id>]"
+    , "      Build, install, and launch the Android APK on a connected device or emulator"
+    , "  pudu android doctor"
+    , "      Check ANDROID_HOME, NDK, adb, and connected Android devices/emulators"
+    ]
+
+runAndroidDoctor :: IO ()
+runAndroidDoctor = do
+  sdk <- lookupEnv "ANDROID_HOME"
+  ndk <- lookupEnv "ANDROID_NDK_HOME"
+  TextIO.putStrLn "pudu android doctor:"
+  TextIO.putStrLn ("  ANDROID_HOME      " <> maybe "(not set)" Text.pack sdk)
+  TextIO.putStrLn ("  ANDROID_NDK_HOME  " <> maybe "(auto-detected under SDK)" Text.pack ndk)
+  (_, _, _, ph) <- createProcess (proc "adb" ["devices", "-l"])
+  _ <- waitForProcess ph
+  pure ()
+
+runAndroidAction :: RenderStyle -> Bool -> [String] -> IO ()
+runAndroidAction style launch rest = case parseAndroidArgs Nothing Nothing Nothing Nothing False False rest of
+  Left problem -> hPutStrLn stderr ("pudu android: " <> problem) >> exitFailure
+  Right (mFile, mOut, mEmitC, mSerial, isX86, jsonOut) -> do
+    entryPath <- case mFile of
+      Just p -> pure p
+      Nothing -> discoverMobileEntry
+    let chosenTarget = if isX86 then "android-x86_64" else "android-arm64"
+        appNameText = Text.pack (defaultTargetName entryPath)
+        outPath = fromMaybe (defaultTargetName entryPath <> ".apk") mOut
+        req = BuildRequest
+          { buildPath = entryPath
+          , buildOutput = Just outPath
+          , buildRuntime = Nothing
+          , buildTarget = Just chosenTarget
+          , buildNative = True
+          , buildApp = True
+          , buildEmitC = mEmitC
+          , buildJson = jsonOut
+          }
+    runBuild style req
+    when launch $ do
+      mRoot <- findManifestRoot (takeDirectory entryPath)
+      manifest <- maybe (pure emptyManifest) readManifest mRoot
+      let fallback = defaultIdentity appNameText (bundleIdentifier appNameText)
+          identified = settleIdentity fallback (manifestAppLines manifest)
+          bundleId = Text.unpack (identityIdentifier (either (const fallback) id identified))
+          adbPrefix = maybe [] (\s -> ["-s", s]) mSerial
+      TextIO.hPutStrLn stderr ("▸ Installing " <> Text.pack outPath <> " on Android device...")
+      installCode <- runToolSync "adb" (adbPrefix <> ["install", "-r", outPath])
+      finalInstall <- if installCode == ExitSuccess
+        then pure ExitSuccess
+        else do
+          _ <- runToolSync "adb" (adbPrefix <> ["uninstall", bundleId])
+          runToolSync "adb" (adbPrefix <> ["install", outPath])
+      when (finalInstall /= ExitSuccess) $ do
+        hPutStrLn stderr "pudu android run: failed to install APK (is an emulator/device connected? Run: adb devices)"
+        exitFailure
+      TextIO.hPutStrLn stderr ("▸ Launching " <> Text.pack bundleId <> "/org.pudu.PuduActivity...")
+      launchCode <- runToolSync "adb" (adbPrefix <> ["shell", "am", "start", "-n", bundleId <> "/org.pudu.PuduActivity"])
+      when (launchCode /= ExitSuccess) $ do
+        hPutStrLn stderr ("pudu android run: failed to launch " <> bundleId)
+        exitFailure
+ where
+  parseAndroidArgs file out emitC serial x86 js arguments = case arguments of
+    [] -> Right (file, out, emitC, serial, x86, js)
+    ("-o" : value : more) -> parseAndroidArgs file (Just value) emitC serial x86 js more
+    ("--emit-c" : value : more) -> parseAndroidArgs file out (Just value) serial x86 js more
+    ("--serial" : value : more) -> parseAndroidArgs file out emitC (Just value) x86 js more
+    ("--x86_64" : more) -> parseAndroidArgs file out emitC serial True js more
+    ("--json" : more) -> parseAndroidArgs file out emitC serial x86 True more
+    (value : more)
+      | "-" `isPrefixOf` value -> Left ("unknown option '" <> value <> "'")
+      | file == Nothing -> parseAndroidArgs (Just value) out emitC serial x86 js more
+      | otherwise -> Left ("more than one file given: '" <> value <> "'")
+  runToolSync cmd cmdArgs = do
+    (_, _, _, ph) <- createProcess (proc cmd cmdArgs)
+    waitForProcess ph
+  discoverMobileEntry = do
+    entries <- listDirectory "."
+    let puduFiles = sort (filter (".pudu" `isSuffixOf`) entries)
+    case puduFiles of
+      [single] -> pure single
+      _ | "Main.pudu" `elem` puduFiles -> pure "Main.pudu"
+      _ | "App.pudu" `elem` puduFiles -> pure "App.pudu"
+      _ -> do
+        hPutStrLn stderr "pudu android: pass the entry .pudu file (e.g. pudu android run Pulse.pudu)"
         exitFailure
 
 listToPath :: [String] -> Maybe FilePath
@@ -1094,12 +1208,14 @@ buildNativeProgram style path target emitCPath jsonOut requested = do
                             binSz <- try (getFileSize (target </> Text.unpack name)) :: IO (Either IOException Integer)
                             let binaryNote = either (const "built") (\b -> formatByteSize b <> " (-Os, dead-stripped, stripped)") binSz
                                 permsNote = if null permissions then "none" else Text.pack (show (length permissions)) <> " declared"
+                            let isAndroid = "android" `Text.isPrefixOf` nativeTargetName chosen
+                                runHint = (if isAndroid then "pudu android run " else "pudu ios run ") <> Text.pack path
                                 summaryRows =
                                   [ ("App", name <> " (" <> identityIdentifier identity <> ")")
                                   , ("Target", nativeTargetName chosen)
                                   , ("Binary", binaryNote)
                                   , ("Permissions", permsNote)
-                                  , ("Run", "pudu ios run " <> Text.pack path)
+                                  , ("Run", runHint)
                                   ]
                             finishBuildPipelineWith pipeline ("Built " <> Text.pack target) summaryRows
                             unless (Text.null warnings) $
@@ -1669,6 +1785,8 @@ usage =
     , "                       reserved)"
     , "  pudu ios build [file] [-o Out.app] [--release]  build a native iOS app"
     , "  pudu ios run [file] [-o Out.app] [--udid id]    build, install & launch on iOS Simulator"
+    , "  pudu android build [file] [-o Out.apk]          build a signed native Android APK"
+    , "  pudu android run [file] [-o Out.apk]            build, install & launch on Android"
     , "  pudu test [path]...  discover and execute test fixtures"
     , "  pudu init [path] [--name @owner/repo] [--lib]  initialize an application or library"
     , "  pudu install [package]...  add dependencies, or install what pudu.toml"

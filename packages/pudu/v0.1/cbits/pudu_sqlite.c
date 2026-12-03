@@ -141,6 +141,12 @@ static int32_t open_with(const char *path, int32_t flags, struct database **out)
     db->library = pudu_loader_open(names[i], 1);
     if (db->library) break;
   }
+#if defined(__ANDROID__)
+  /* Android 7+ blocks dlopen of system libsqlite.so; fall back to statically linked sqlite3 in libpudu_app.so. */
+  if (!db->library) {
+    db->library = pudu_loader_open(NULL, 1);
+  }
+#endif
   if (!db->library) { free(db); return -1; }
   LOAD(open, "sqlite3_open_v2"); LOAD(close, "sqlite3_close_v2");
   LOAD(prepare, "sqlite3_prepare_v2"); LOAD(finalize, "sqlite3_finalize");

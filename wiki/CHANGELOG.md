@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-03 — Native on-device Android WAL SQLite & `pudu android` developer CLI
+
+- Enabled native on-device WAL-mode SQLite on Android 7–15+ by falling back to statically linked `sqlite3` in `cbits/pudu_sqlite.c` (`#if defined(__ANDROID__)`) and compiling a cached `sqlite3_engine.o` (from `PUDU_ANDROID_SQLITE_C` or `~/.cache/pudu/sqlite3/sqlite3.c`) in `Pudu.Backend.Toolchain.Android`. Verified `Pulse.pudu` running live on Android 14 (`pudu-api34`) with `SQLite WAL: 2 local posts` + `HTTP 200` feed sync.
+- Added streamlined `pudu android init`, `pudu android build`, `pudu android run`, and `pudu android doctor` commands in `app/Main.hs` (matching `pudu ios`), with automatic `adb install -r` signature-mismatch recovery and target-aware post-build `Run` hints.
+
 ## 2026-12-03 — KeepAwake, Contacts/Calendar CRUD, Haptics, Localization, Dynamic Fonts, `--json` CLI pipeline, and live Android APK verification
 
 - Added native iOS & Android modules (opcodes 194–202, events 102–105): `Std.Mobile.KeepAwake` (`194`), `Std.Mobile.Contacts` (`195–197` / `102`), `Std.Mobile.Calendar` (`198–199` / `103`), `Std.Mobile.Haptics` (`200`), `Std.Mobile.Localization` (`201` / `104`), and `Std.Mobile.Font` (`202` / `105`) across `pudu_ios_wave6.h` (0 warnings at `-Wall -Wextra -Werror`) and `PuduWave6.java`. Extended `UsesMobileNativeFull.pudu` to **86/86 passing**.

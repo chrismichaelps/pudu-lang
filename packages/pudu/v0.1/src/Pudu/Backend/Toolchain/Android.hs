@@ -123,13 +123,16 @@ compileAndroidLibrary tools source exports output = staged output $ \directory -
       objectPath = directory </> "program.o"
       sqlitePath = directory </> "pudu_sqlite.c"
       sqliteObject = directory </> "sqlite.o"
+      engineObject = directory </> "sqlite3_engine.o"
       needsSqlite = sqliteSourceMarker `Text.isInfixOf` source
       archivePath = directory </> "program.a"
       headerPath = directory </> embeddedHeaderName
       links = ["-lz" | compressLibraryMarker `Text.isInfixOf` source]
       cFlags = compilerFlags <> [optFlag, "-ffunction-sections", "-fdata-sections", "-fPIC"]
       sqliteFlags = compilerFlags <> ["-Os", "-ffunction-sections", "-fdata-sections", "-fPIC"]
-      objects = objectPath : [sqliteObject | needsSqlite]
+  sqliteAmalg <- if needsSqlite then findAndroidSqliteAmalgamation else pure Nothing
+  let hasEngine = maybe False (const True) sqliteAmalg
+      objects = objectPath : [sqliteObject | needsSqlite] <> [engineObject | hasEngine]
   ByteString.writeFile sourcePath (Encoding.encodeUtf8 source)
   if needsSqlite
     then mapM_ (\(f, c) -> Char8.writeFile (directory </> f) (Char8.pack c)) sqliteSources
@@ -146,7 +149,10 @@ compileAndroidLibrary tools source exports output = staged output $ \directory -
   sqliteCompiled <- if not needsSqlite
     then pure compiled
     else either (pure . Left) (\w -> fmap (joinWarnings w) <$> compileAndroidSqliteObject tools sqliteFlags directory sqlitePath sqliteObject seconds) compiled
-  archived <- either (pure . Left) (\warnings -> fmap (const warnings) <$> invoke (toolArchiver tools) (["rcs", archivePath] <> objects) seconds) sqliteCompiled
+  engineCompiled <- case (sqliteCompiled, sqliteAmalg) of
+    (Right w, Just amalgPath) -> fmap (joinWarnings w) <$> compileAndroidSqliteEngine tools amalgPath engineObject seconds
+    (other, _) -> pure other
+  archived <- either (pure . Left) (\warnings -> fmap (const warnings) <$> invoke (toolArchiver tools) (["rcs", archivePath] <> objects) seconds) engineCompiled
   case archived of
     Left failure -> pure (Left failure)
     Right warnings -> do
@@ -168,6 +174,29 @@ compileAndroidSqliteObject tools flags directory sqlitePath sqliteObject seconds
         Left failure -> pure (Left failure)
         Right warnings -> do
           maybe (pure ()) (\k -> storeNative k sqliteObject warnings) key
+          pure (Right warnings)
+
+findAndroidSqliteAmalgamation :: IO (Maybe FilePath)
+findAndroidSqliteAmalgamation = do
+  envPath <- lookupEnv "PUDU_ANDROID_SQLITE_C"
+  home <- getHomeDirectory
+  let candidates = catMaybes [envPath] <> [home </> ".cache" </> "pudu" </> "sqlite3" </> "sqlite3.c"]
+  found <- filterM doesFileExist (filter (not . null) candidates)
+  pure (listToMaybe found)
+
+compileAndroidSqliteEngine :: AndroidTools -> FilePath -> FilePath -> Int -> IO (Either ToolchainFailure Text)
+compileAndroidSqliteEngine tools amalgPath engineObject seconds = do
+  let flags = ["-Os", "-fPIC", "-DSQLITE_THREADSAFE=1", "-DSQLITE_ENABLE_FTS5", "-DSQLITE_ENABLE_JSON1", "-DSQLITE_OMIT_LOAD_EXTENSION", "-Wno-everything"]
+  key <- nativeKey (toolClang tools) ("android-sqlite3-engine" : toolAbi tools : flags) (Text.pack amalgPath)
+  cached <- maybe (pure Nothing) (`restoreNative` engineObject) key
+  case cached of
+    Just warnings -> pure (Right warnings)
+    Nothing -> do
+      compiled <- invoke (toolClang tools) (flags <> ["-c", amalgPath, "-o", engineObject]) seconds
+      case compiled of
+        Left failure -> pure (Left failure)
+        Right warnings -> do
+          maybe (pure ()) (\k -> storeNative k engineObject warnings) key
           pure (Right warnings)
 
 {-| An application package: the program linked with the host as the ABI's
@@ -249,11 +278,15 @@ compileApkWith tools source exports label identity permissions cfg release outpu
         case keyBuilt of
           Left failure -> pure (Left failure)
           Right cachedWarnings -> do
+            let sqliteRootArgs =
+                  if sqliteSourceMarker `Text.isInfixOf` source
+                    then ["-Wl,--whole-archive", library, "-Wl,--no-whole-archive"]
+                    else [library]
             ran <- step $
               [ (toolClang tools, ["-std=c11", "-Os", "-fPIC", "-shared", "-Wl,--gc-sections", "-Wl,--strip-debug"
                   , "-Wl,-u,pudu_ui_apply", "-Wl,-u,pudu_ui_wait", "-Wl,-u,pudu_ui_event_detail"
                   , "-Wl,-u,pudu_ui_event_word_count", "-Wl,-u,pudu_ui_event_word", "-Wl,-u,pudu_ui_event_text"
-                  , hostObject, library]
+                  , hostObject] <> sqliteRootArgs
                   <> map Text.unpack links <> ["-lm", "-llog", "-landroid", "-o", shared]) ]
               <> [ (toolsDir </> "aapt2", ["compile", "--dir", directory </> "res", "-o", resZip]) | hasIcon ]
               <> [ (toolsDir </> "aapt2", ["link", "-o", base, "-I", androidJar, "--manifest", manifest, "--min-sdk-version", show minimumApi]
