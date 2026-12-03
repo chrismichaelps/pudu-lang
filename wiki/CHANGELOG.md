@@ -10,6 +10,8 @@ tags: [changelog]
 - [[Std Mobile Sections]] adds sectioned virtualized lists over `View.Recycled` and [[Std Mobile Paging]] with `flatten`, `sectionHeaderIndex`, `flatIndexOf`, `stickyHeaderAt`, `visibleRange`, and multi-column `window`.
 - [[Std Mobile Gesture]] adds `Touch` (bit 32) and `Touched(Phase)` for immediate press-in (`Began`) and press-out (`Ended`/`Cancelled`) on both iOS (`pudu_ios_gesture.h`) and Android (`PuduGestures.java`).
 - [[Std Mobile Stream]] adds `hitSlop` (opcode 152) expanding a control's touch area on iOS (`UIView (PuduHitSlop)`) and Android (`TouchDelegate`).
+- [[Std Mobile Adaptive]] adds responsive `Compact`/`Regular`/`Expanded` size-class layout policy (`breakpoint`, `choose`, `columns`, `split`, `contentWidth`); [[Std Mobile Route]] adds typed deep-link and universal-link URL routing (`parseUrl`, `matchPattern`, `resolve`).
+- [[Std Mobile Feedback]] adds confirmation dialogs (`confirm`) and typed status banners (`banner`); [[Std Mobile Sections]] adds `prefetchRange` and `isNearEnd`; [[Std Mobile Spring]] adds `Curve` easing, `Extrapolate` interpolation, and inertial `stepDecay`; [[Std Mobile Theme]] adds `scaledFont`, `hairline`, and `pixelSnap`. Updated [[Pudu Native iOS UI]] ledger rows accordingly.
 
 ## 2026-12-02 — iOS simulator workflow starts again (#1105)
 
