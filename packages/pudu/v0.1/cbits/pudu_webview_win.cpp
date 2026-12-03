@@ -353,6 +353,7 @@ extern "C" int32_t pudu_webview_pump(int32_t milliseconds) {
       TranslateMessage(&message);
       DispatchMessageW(&message);
     }
+    pudu_settle_cookieless();
     ULONGLONG now = GetTickCount64();
     if (pudu_events.length > 0 || now >= deadline) {
       break;

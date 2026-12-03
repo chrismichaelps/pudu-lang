@@ -63,6 +63,7 @@ static bool pudu_answer_locally(PuduView *view, const std::wstring &uri, ICoreWe
       return pudu_policy_blocked(view, args, L"Policy metadata unavailable");
     }
     size_t remaining = PUDU_POLICY_WORK_LIMIT;
+    bool cookieless = false;
     for (const PuduRule &rule : view->rules) {
       PuduRuleMatch matched = pudu_rule_matches(rule, uri, context, page, remaining);
       if (matched == PuduRuleMatch::Exhausted) {
@@ -75,17 +76,15 @@ static bool pudu_answer_locally(PuduView *view, const std::wstring &uri, ICoreWe
       if (rule.action == "block") {
         return pudu_policy_blocked(view, args, L"Blocked");
       } else if (rule.action == "block-cookies") {
-        ICoreWebView2HttpRequestHeaders *headers = nullptr;
-        if (SUCCEEDED(request->get_Headers(&headers)) && headers != nullptr) {
-          HRESULT changed = headers->RemoveHeader(L"Cookie");
-          headers->Release();
-          if (FAILED(changed)) return pudu_policy_blocked(view, args, L"Cookie policy failed");
-        } else return pudu_policy_blocked(view, args, L"Cookie headers unavailable");
+        cookieless = true;
       } else if (rule.action == "make-https" && uri.rfind(L"http://", 0) == 0) {
         std::wstring upgraded = L"https://" + uri.substr(7);
         if (FAILED(request->put_Uri(upgraded.c_str())))
           return pudu_policy_blocked(view, args, L"Upgrade policy failed");
       }
+    }
+    if (cookieless && (uri.rfind(L"http://", 0) == 0 || uri.rfind(L"https://", 0) == 0)) {
+      return pudu_fetch_cookieless(view, request, args) || pudu_policy_blocked(view, args, L"Cookie policy failed");
     }
   }
   if (uri.rfind(PUDU_INLINE, 0) == 0) {
@@ -127,13 +126,15 @@ void pudu_finish_request(PuduPending &pending) {
 void pudu_abandon_requests(const std::shared_ptr<int> &lifetime) {
   std::vector<PuduPending> detached;
   auto &pending = pudu_host().pending;
-  for (auto entry = pending.begin(); entry != pending.end();) {
-    const std::weak_ptr<int> &owner = entry->second.lifetime;
-    if (!owner.owner_before(lifetime) && !lifetime.owner_before(owner)) {
-      detached.push_back(std::move(entry->second));
-      entry = pending.erase(entry);
-    } else {
-      ++entry;
+  for (auto *requests : {&pending, &pudu_host().fetching}) {
+    for (auto entry = requests->begin(); entry != requests->end();) {
+      const std::weak_ptr<int> &owner = entry->second.lifetime;
+      if (!owner.owner_before(lifetime) && !lifetime.owner_before(owner)) {
+        detached.push_back(std::move(entry->second));
+        entry = requests->erase(entry);
+      } else {
+        ++entry;
+      }
     }
   }
   for (PuduPending &request : detached) pudu_finish_request(request);

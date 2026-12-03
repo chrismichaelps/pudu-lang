@@ -157,6 +157,8 @@ struct PuduHost {
   std::map<int64_t, std::unique_ptr<PuduWindow>> windows;
   std::map<int64_t, std::unique_ptr<PuduView>> views;
   std::map<int64_t, PuduPending> pending;
+  /* Requests sent without cookies, awaiting their WinHTTP answer. */
+  std::map<int64_t, PuduPending> fetching;
   int64_t nextRequest = 1;
   std::string failure;
   DWORD thread = 0;
@@ -196,6 +198,11 @@ void pudu_realization_refused(PuduView *view, int32_t status, const std::string 
 void pudu_finish_request(PuduPending &pending);
 /* Detaches, then finishes, every pending request received under a lifetime. */
 void pudu_abandon_requests(const std::shared_ptr<int> &lifetime);
+/* Sends a block-cookies request through WinHTTP without cookies; false when it cannot be deferred. */
+bool pudu_fetch_cookieless(PuduView *view, ICoreWebView2WebResourceRequest *request,
+                           ICoreWebView2WebResourceRequestedEventArgs *args);
+/* Answers every cookieless request whose WinHTTP exchange has finished; runs on the UI thread. */
+void pudu_settle_cookieless();
 int32_t pudu_parse_rules(const std::string &json, std::vector<PuduRule> &rules, std::string &error);
 enum class PuduRuleMatch { NoMatch, Match, Exhausted };
 inline constexpr size_t PUDU_POLICY_WORK_LIMIT = 1048576;

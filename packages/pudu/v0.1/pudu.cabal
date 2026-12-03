@@ -778,9 +778,10 @@ library
                     cbits/pudu_webview_policy_json.cpp
                     cbits/pudu_webview_win_native.cpp
                     cbits/pudu_webview_win_os.cpp
+                    cbits/pudu_webview_win_cookieless.cpp
     cxx-options:    -std=c++17 -fms-extensions
     build-depends:  system-cxx-std-lib ==1.0
-    extra-libraries: ole32 user32 shlwapi comdlg32 crypt32 gdi32 uuid
+    extra-libraries: ole32 user32 shlwapi comdlg32 crypt32 gdi32 uuid winhttp
     cpp-options:    -DPUDU_NATIVE_WEBVIEW
   if os(linux) && flag(webkitgtk)
     c-sources:      cbits/pudu_webview_records.c
