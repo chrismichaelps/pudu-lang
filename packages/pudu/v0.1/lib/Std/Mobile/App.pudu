@@ -5,6 +5,7 @@ module Std.Mobile.App
 import Std.Bytes as Bytes
 import Std.Mobile.Control as Controls
 import Std.Mobile.Host as Host
+import Std.Mobile.Input as Input
 import Std.Mobile.Theme as Theme
 import Std.Mobile.View as View
 
@@ -100,6 +101,10 @@ export fn named(name: Str, inner: View.View) -> View.View { View.Named(name, inn
 
 /// Text style wrapper adding no layout node.
 export fn styled(style: Theme.TextStyle, inner: View.View) -> View.View { View.Styled(style, inner) }
+
+/// Text entry wrapper: keyboard, return key, masking, correction and limit
+/// for the field it wraps, adding no layout node.
+export fn typed(input: Input.Input, inner: View.View) -> View.View { View.Typed(input, inner) }
 
 /// Color role wrapper adding no layout node.
 export fn painted(role: Theme.Role, inner: View.View) -> View.View { View.Painted(role, inner) }

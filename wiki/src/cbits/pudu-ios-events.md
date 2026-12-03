@@ -70,6 +70,10 @@ CONTACT_PICKED (45) and FILED (46) are queued by [[pudu-ios-pick]] through [[iOS
 
 COMPLETED (47) is queued by [[pudu-ios-compose]] through [[iOS Host Events]]. SHARED (26) for the share sheet is queued by [[pudu-ios-system]].
 
+## #1108 — text input
+
+`PUDU_UI_SUBMITTED` is 77, the event kind that a field or search field reports when its return key is pressed. [[Std Mobile Events]] decodes it as `Submitted`, with the field's text.
+
 ## Referenced by
 
 [[src/cbits/_MOC]] · [[iOS Host Adapter]] · [[iOS Host List]] · [[Native iOS Recycling Delivery]] · [[iOS Host Refresh]]

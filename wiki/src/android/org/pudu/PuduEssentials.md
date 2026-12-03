@@ -26,6 +26,10 @@ essential instructions on Android:
 
 - **Q:** Why a separate helper class instead of expanding `PuduBridge.java`? **A:** Keeps `PuduBridge.java` compact and isolates system-service imports (`SharedPreferences`, `AccessibilityManager`, `Currency`).
 
+## #1108 — text input
+
+`inputMode` sets auto-correct or no-suggestions on text classes. It keeps the multi-line flag a text area already has, since applying a mode used to make a text area single-line. `limited` replaces only the length filter, so other filters on the field stay in place.
+
 ## Referenced by
 
 [[Std Mobile Essentials]] · [[Native Toolchain Host Sources]]

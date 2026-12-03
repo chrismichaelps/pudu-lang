@@ -26,6 +26,10 @@ platform essential instructions on iOS:
 
 - **Q:** Why a dedicated header? **A:** Keeps `pudu_ios_host.m` below the 500-line ceiling while grouping all six platform-essential handlers in one cohesive unit.
 
+## #1108 — text input
+
+`INPUT_MODE` reads the correction flag and the limit, which are the sixth and seventh operands. The flag sets autocorrection and spell checking, and a flag above 1 is a stream defect. The limit is stored on the view through `pudu_set_limit`.
+
 ## Referenced by
 
 [[iOS Host Adapter]] · [[Std Mobile Essentials]] · [[Native Toolchain Host Sources]]
