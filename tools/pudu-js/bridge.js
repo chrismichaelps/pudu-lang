@@ -306,6 +306,7 @@
   const osApi = Object.freeze({
     notify: (id, title, body = '', subtitle = '', sound = true) => osCall('notify', { id, title, body, subtitle, sound }),
     readClipboard: (id) => osCall('clipboard-read', { id }),
+    verify: (id, reason) => osCall('verify', { id, reason }),
     writeClipboard: (text) => osCall('clipboard-write', { text }),
     writeClipboardHtml: (html, text = '') => osCall('clipboard-write-html', { html, text }),
     clearClipboard: () => osCall('clipboard-clear'),

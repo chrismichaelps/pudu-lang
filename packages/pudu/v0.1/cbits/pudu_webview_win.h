@@ -203,6 +203,8 @@ bool pudu_fetch_cookieless(PuduView *view, ICoreWebView2WebResourceRequest *requ
                            ICoreWebView2WebResourceRequestedEventArgs *args);
 /* Answers every cookieless request whose WinHTTP exchange has finished; runs on the UI thread. */
 void pudu_settle_cookieless();
+/* Records every verification outcome a thread-pool thread finished; runs on the host thread. */
+void pudu_settle_verified();
 int32_t pudu_parse_rules(const std::string &json, std::vector<PuduRule> &rules, std::string &error);
 enum class PuduRuleMatch { NoMatch, Match, Exhausted };
 inline constexpr size_t PUDU_POLICY_WORK_LIMIT = 1048576;

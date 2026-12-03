@@ -1,6 +1,8 @@
 #include "pudu_webview_gtk.h"
 
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 typedef int32_t (*PuduGtkOsHandler)(pudu_field *fields, int count);
 
@@ -94,8 +96,59 @@ static int32_t pudu_gtk_notify(pudu_field *fields, int count) {
   return PUDU_WEBVIEW_DONE;
 }
 
+/* pkcheck exit statuses and the outcome word each means; any other status,
+   or a process that did not exit normally, is a failed verification. */
+typedef struct {
+  int status;
+  const char *outcome;
+} PuduGtkVerifyOutcome;
+
+static const PuduGtkVerifyOutcome PUDU_GTK_VERIFY_OUTCOMES[] = {
+  { 0, "verified" },
+  { 3, "cancelled" },
+};
+
+static void pudu_gtk_verified(GPid pid, gint wait_status, gpointer data) {
+  char *ticket = data;
+  const char *outcome = "failed";
+  if (WIFEXITED(wait_status)) {
+    int code = WEXITSTATUS(wait_status);
+    for (size_t i = 0; i < sizeof(PUDU_GTK_VERIFY_OUTCOMES) / sizeof(PUDU_GTK_VERIFY_OUTCOMES[0]); ++i) {
+      if (code == PUDU_GTK_VERIFY_OUTCOMES[i].status) outcome = PUDU_GTK_VERIFY_OUTCOMES[i].outcome;
+    }
+  }
+  const char *ev[] = {"verified", ticket, outcome};
+  pudu_event(ev, 3);
+  g_spawn_close_pid(pid);
+  g_free(ticket);
+}
+
+/* polkit asks the session's authentication agent to verify the person for
+   this process; the agent shows the action's own message, so the reason is
+   not displayed here. The answer arrives through a child watch on the main
+   loop, which owns the event buffer. Without pkcheck the outcome is
+   unavailable. */
+static int32_t pudu_gtk_verify(pudu_field *fields, int count) {
+  (void)count;
+  char *ticket = pudu_gtk_field_dup(fields[2]);
+  g_autofree char *process = g_strdup_printf("%d", (int)getpid());
+  char *argv[] = {"pkcheck", "--action-id", "org.freedesktop.policykit.exec", "--process", process,
+                  "--allow-user-interaction", NULL};
+  GPid pid = 0;
+  GSpawnFlags flags = G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL;
+  if (!g_spawn_async(NULL, argv, NULL, flags, NULL, NULL, &pid, NULL)) {
+    const char *ev[] = {"verified", ticket, "unavailable"};
+    pudu_event(ev, 3);
+    g_free(ticket);
+    return PUDU_WEBVIEW_DONE;
+  }
+  g_child_watch_add(pid, pudu_gtk_verified, ticket);
+  return PUDU_WEBVIEW_DONE;
+}
+
 static const PuduGtkOsFactory PUDU_GTK_SYSTEM_FACTORIES[] = {
   { "clipboard-read", 3, pudu_gtk_clip_read },
+  { "verify", 4, pudu_gtk_verify },
   { "clipboard-write", 3, pudu_gtk_clip_write },
   { "clipboard-write-html", 4, pudu_gtk_clip_write_html },
   { "clipboard-clear", 2, pudu_gtk_clip_clear },

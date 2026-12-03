@@ -2,8 +2,30 @@
 
 #include <cstring>
 #include <map>
+#include <mutex>
 #include <sstream>
 #include <unordered_map>
+#include <utility>
+
+/* Windows Hello is reached through the user-consent verifier's window
+   interop, whose headers ship with the Windows SDK; a toolchain without them
+   answers every verification as unavailable. */
+#if defined(__has_include)
+#if __has_include(<UserConsentVerifierInterop.h>) && __has_include(<windows.security.credentials.ui.h>) && \
+    __has_include(<wrl/event.h>)
+#define PUDU_WIN_HELLO 1
+#endif
+#endif
+
+#ifdef PUDU_WIN_HELLO
+#include <UserConsentVerifierInterop.h>
+#include <roapi.h>
+#include <windows.security.credentials.ui.h>
+#include <wrl/client.h>
+#include <wrl/event.h>
+#include <wrl/wrappers/corewrappers.h>
+#pragma comment(lib, "runtimeobject.lib")
+#endif
 
 using PuduWinOsHandler = int32_t (*)(const std::vector<std::string> &fields);
 
@@ -137,9 +159,106 @@ static int32_t pudu_win_power_watch(const std::vector<std::string> &fields) {
 
 static int32_t pudu_win_notify(const std::vector<std::string> &) { return PUDU_WEBVIEW_DONE; }
 
+/* Verification outcomes finish on a thread-pool thread; they wait here until
+   the host thread's pump records them, since only that thread owns events. */
+static std::mutex pudu_verified_lock;
+static std::vector<std::pair<std::string, std::string>> pudu_verified_ready;
+
+static void pudu_verified_later(const std::string &ticket, const char *outcome) {
+  {
+    std::lock_guard<std::mutex> guard(pudu_verified_lock);
+    pudu_verified_ready.emplace_back(ticket, outcome);
+  }
+  PostThreadMessageW(pudu_host().thread, WM_APP, 0, 0);
+}
+
+void pudu_settle_verified() {
+  std::vector<std::pair<std::string, std::string>> ready;
+  {
+    std::lock_guard<std::mutex> guard(pudu_verified_lock);
+    ready.swap(pudu_verified_ready);
+  }
+  for (const auto &entry : ready) pudu_event({"verified", entry.first, entry.second});
+}
+
+#ifdef PUDU_WIN_HELLO
+namespace {
+using ABI::Windows::Foundation::AsyncStatus;
+using ABI::Windows::Foundation::IAsyncOperation;
+using ABI::Windows::Foundation::IAsyncOperationCompletedHandler;
+using ABI::Windows::Security::Credentials::UI::UserConsentVerificationResult;
+
+/* Each verifier result and the outcome word it means. */
+struct PuduHelloOutcome {
+  UserConsentVerificationResult result;
+  const char *outcome;
+};
+
+const PuduHelloOutcome PUDU_HELLO_OUTCOMES[] = {
+  { UserConsentVerificationResult::UserConsentVerificationResult_Verified, "verified" },
+  { UserConsentVerificationResult::UserConsentVerificationResult_Canceled, "cancelled" },
+  { UserConsentVerificationResult::UserConsentVerificationResult_DeviceNotPresent, "unavailable" },
+  { UserConsentVerificationResult::UserConsentVerificationResult_NotConfiguredForUser, "unavailable" },
+  { UserConsentVerificationResult::UserConsentVerificationResult_DisabledByPolicy, "unavailable" },
+};
+
+const char *pudu_hello_outcome(UserConsentVerificationResult result) {
+  for (const auto &entry : PUDU_HELLO_OUTCOMES)
+    if (entry.result == result) return entry.outcome;
+  return "failed";
+}
+
+/* The prompt is owned by the application's first window, or the foreground window before one exists. */
+HWND pudu_hello_owner() {
+  for (const auto &entry : pudu_host().windows)
+    if (entry.second != nullptr && entry.second->hwnd != nullptr) return entry.second->hwnd;
+  return GetForegroundWindow();
+}
+}  // namespace
+#endif
+
+static int32_t pudu_win_verify(const std::vector<std::string> &fields) {
+  const std::string &ticket = fields[2];
+  if (fields[3].empty()) return pudu_refuse(PUDU_WEBVIEW_MALFORMED, "a verification needs a reason");
+#ifndef PUDU_WIN_HELLO
+  pudu_event({"verified", ticket, "unavailable"});
+  return PUDU_WEBVIEW_DONE;
+#else
+  using Microsoft::WRL::Callback;
+  using Microsoft::WRL::ComPtr;
+  using Microsoft::WRL::Wrappers::HStringReference;
+  ComPtr<IUserConsentVerifierInterop> interop;
+  HStringReference verifier(RuntimeClass_Windows_Security_Credentials_UI_UserConsentVerifier);
+  if (FAILED(RoGetActivationFactory(verifier.Get(), IID_PPV_ARGS(&interop))) || interop == nullptr) {
+    pudu_event({"verified", ticket, "unavailable"});
+    return PUDU_WEBVIEW_DONE;
+  }
+  std::wstring message = pudu_wide(fields[3]);
+  HStringReference reason(message.c_str());
+  ComPtr<IAsyncOperation<UserConsentVerificationResult>> operation;
+  if (FAILED(interop->RequestVerificationForWindowAsync(pudu_hello_owner(), reason.Get(), IID_PPV_ARGS(&operation))) ||
+      operation == nullptr) {
+    pudu_event({"verified", ticket, "failed"});
+    return PUDU_WEBVIEW_DONE;
+  }
+  auto completed = Callback<IAsyncOperationCompletedHandler<UserConsentVerificationResult>>(
+      [ticket](IAsyncOperation<UserConsentVerificationResult> *done, AsyncStatus status) -> HRESULT {
+        UserConsentVerificationResult result = UserConsentVerificationResult::UserConsentVerificationResult_Canceled;
+        const char *outcome = "failed";
+        if (status == AsyncStatus::Completed && SUCCEEDED(done->GetResults(&result))) outcome = pudu_hello_outcome(result);
+        else if (status == AsyncStatus::Canceled) outcome = "cancelled";
+        pudu_verified_later(ticket, outcome);
+        return S_OK;
+      });
+  if (FAILED(operation->put_Completed(completed.Get()))) pudu_event({"verified", ticket, "failed"});
+  return PUDU_WEBVIEW_DONE;
+#endif
+}
+
 static int32_t pudu_win_system_command(const std::vector<std::string> &fields) {
   static const PuduWinOsFactory table[] = {
     { "clipboard-read", 3, pudu_win_clip_read },
+    { "verify", 4, pudu_win_verify },
     { "clipboard-write", 3, pudu_win_clip_write },
     { "clipboard-write-html", 4, pudu_win_clip_write_html },
     { "clipboard-clear", 2, pudu_win_clip_clear },

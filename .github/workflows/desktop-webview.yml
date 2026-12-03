@@ -56,7 +56,7 @@ jobs:
             packages/pudu/v0.1/cbits/pudu_webview_macos_window.m \
             packages/pudu/v0.1/cbits/pudu_webview_macos_os.m \
             packages/pudu/v0.1/cbits/pudu_webview_macos_native.m \
-            test/native/WebviewDrive.c -framework AppKit -framework WebKit -o drive
+            test/native/WebviewDrive.c -framework AppKit -framework LocalAuthentication -framework WebKit -o drive
           ./drive
       - name: Verify native cookie and request policies
         run: |
@@ -67,7 +67,7 @@ jobs:
             packages/pudu/v0.1/cbits/pudu_webview_macos_window.m \
             packages/pudu/v0.1/cbits/pudu_webview_macos_os.m \
             packages/pudu/v0.1/cbits/pudu_webview_macos_native.m \
-            test/native/WebviewNetwork.c -framework AppKit -framework WebKit -o network
+            test/native/WebviewNetwork.c -framework AppKit -framework LocalAuthentication -framework WebKit -o network
           node test/desktop-policy-network.mjs ./network
       - name: Check bounded policy JSON
         run: |

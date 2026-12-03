@@ -107,6 +107,7 @@ export type Event
   | ShortcutPressed(Str)
   | NotificationClicked(Str)
   | ClipboardRead(Str, Str)
+  | Verified(Str, Str)
   | PowerChanged(Str)
   | DisplaysListed(Str, Str)
   | DeepLinkOpened(Str)
@@ -392,6 +393,7 @@ const EVENT_FACTORIES: Map[Str, (Int, EventFactory)] = mapOf([
     ("shortcut", (2, fn(fields: &Array[Str]) -> Option[Event] { Some(ShortcutPressed(fields[1])) })),
     ("notify-click", (2, fn(fields: &Array[Str]) -> Option[Event] { Some(NotificationClicked(fields[1])) })),
     ("clipboard", (3, fn(fields: &Array[Str]) -> Option[Event] { Some(ClipboardRead(fields[1], fields[2])) })),
+    ("verified", (3, fn(fields: &Array[Str]) -> Option[Event] { Some(Verified(fields[1], fields[2])) })),
     ("power", (2, fn(fields: &Array[Str]) -> Option[Event] { Some(PowerChanged(fields[1])) })),
     ("displays", (3, fn(fields: &Array[Str]) -> Option[Event] { Some(DisplaysListed(fields[1], fields[2])) })),
     ("deep-link", (2, fn(fields: &Array[Str]) -> Option[Event] { Some(DeepLinkOpened(fields[1])) })),

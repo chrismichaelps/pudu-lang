@@ -28,6 +28,12 @@ export fn notify(ticket: Str, title: Str, body: Str, subtitle: Str, sound: Bool)
 /// Reads plain text from the OS clipboard; answered by `Webview.ClipboardRead(ticket, text)`.
 export fn readClipboard(ticket: Str) -> Array[Str] { ["system", "clipboard-read", ticket] }
 
+/// Asks the operating system to verify the person at the device — biometrics
+/// or the account password on macOS, Windows Hello on Windows, polkit on Linux
+/// — showing `reason`; answered by `Webview.Verified(ticket, outcome)` with an
+/// outcome `Std.Desktop.Auth.outcomeOf` reads.
+export fn verify(ticket: Str, reason: Str) -> Array[Str] { ["system", "verify", ticket, reason] }
+
 /// Writes plain text to the OS clipboard.
 export fn writeClipboard(text: Str) -> Array[Str] { ["system", "clipboard-write", text] }
 
@@ -99,6 +105,9 @@ export fn openExternal(url: Str) -> Bool {
 /// One frontend `pudu:os` action factory, taking its JSON payload and returning an optional native record.
 type OsActionFactory = fn(&Json.Json) -> Result[Option[Array[Str]], Str]
 
+/// The longest reason a verification prompt shows.
+const VERIFY_REASON_LIMIT: Int = 200
+
 const OS_GRANTS: Map[Str, Str] = mapOf([
     ("notify", "os:notify"),
     ("clipboard-read", "os:clipboard-read"),
@@ -108,6 +117,7 @@ const OS_GRANTS: Map[Str, Str] = mapOf([
     ("displays", "os:displays"),
     ("power-watch", "os:power"),
     ("open-external", "os:open-external"),
+    ("verify", "os:verify"),
   ])
 
 fn textField(body: &Json.Json, key: Str) -> Result[Str, Str] {
@@ -144,6 +154,14 @@ const OS_ACTION_FACTORIES: Map[Str, OsActionFactory] = mapOf([
     ("clipboard-read", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
         let ticket = textField(body, "id") ?
         Ok(Some(readClipboard(ticket)))
+      }),
+    ("verify", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
+        let ticket = textField(body, "id") ?
+        let reason = textField(body, "reason") ?
+        if reason.trim().isEmpty() || reason.length() > VERIFY_REASON_LIMIT {
+          return Err("reason must be 1 to {VERIFY_REASON_LIMIT} characters")
+        }
+        Ok(Some(verify(ticket, reason)))
       }),
     ("clipboard-write", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
         let text = textField(body, "text") ?

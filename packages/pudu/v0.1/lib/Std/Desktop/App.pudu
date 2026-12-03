@@ -513,6 +513,10 @@ fn handled(app: &App, before: Loop, event: &Webview.Event, dev: Bool) -> Result[
       broadcastOsEvent(&state, "pudu:clipboard", &Json.object(&[("id", Json.Text(ticket)), ("text", Json.Text(text))])) ?
       state
     }
+    case Webview.Verified(ticket, outcome) => {
+      broadcastOsEvent(&state, "pudu:verified", &Json.object(&[("id", Json.Text(ticket)), ("outcome", Json.Text(outcome))])) ?
+      state
+    }
     case Webview.DisplaysListed(ticket, payload) => {
       broadcastOsEvent(&state, "pudu:displays", &Json.object(&[("id", Json.Text(ticket)), ("raw", Json.Text(payload))])) ?
       state

@@ -2,6 +2,7 @@ module Modules
 
 import Std.Bytes as Bytes
 import Std.Crypto.Sign as Sign
+import Std.Desktop.Auth as Auth
 import Std.Desktop.Bridge as Bridge
 import Std.Desktop.Capability as Capability
 import Std.Desktop.Chrome as Chrome
@@ -392,6 +393,18 @@ fn osIntegration(tally: Tally) -> Tally {
   t = check(t, "os requiredGrant maps notify", System.requiredGrant("notify") == Some("os:notify"))
   t = check(t, "os requiredGrant maps open-external", System.requiredGrant("open-external") == Some("os:open-external"))
   t = check(t, "os requiredGrant rejects unknown", System.requiredGrant("nope") == None)
+  // OS user verification: record, grant, page action, event and outcomes.
+  t = check(t, "verify record", Auth.request("v1", "Unlock vault") == ["system", "verify", "v1", "Unlock vault"])
+  t = check(t, "os requiredGrant maps verify", System.requiredGrant("verify") == Some("os:verify"))
+  let verifyCmd = System.actionCommand("verify", &Json.object(&[("id", Json.Text("v1")), ("reason", Json.Text("Unlock vault"))]))
+  t = check(t, "os actionCommand verify", verifyCmd == Ok(Some(["system", "verify", "v1", "Unlock vault"])))
+  let noReason = System.actionCommand("verify", &Json.object(&[("id", Json.Text("v1"))]))
+  let blankReason = System.actionCommand("verify", &Json.object(&[("id", Json.Text("v1")), ("reason", Json.Text("   "))]))
+  let longReason = System.actionCommand("verify", &Json.object(&[("id", Json.Text("v1")), ("reason", Json.Text("x".repeat(201)))]))
+  t = check(t, "verify refuses missing, blank and long reasons", noReason == Err("missing reason") && blankReason == Err("reason must be 1 to 200 characters") && longReason == Err("reason must be 1 to 200 characters"))
+  t = check(t, "verified event decoded", Webview.decodeEvents(&[["verified", "v1", "cancelled"]]) == [Webview.Verified("v1", "cancelled")])
+  t = check(t, "verify outcomes read", Auth.outcomeOf("verified") == Auth.Verified && Auth.outcomeOf("cancelled") == Auth.Cancelled && Auth.outcomeOf("unavailable") == Auth.Unavailable && Auth.outcomeOf("failed") == Auth.Failed)
+  t = check(t, "unknown verify word never passes", Auth.outcomeOf("ok") == Auth.Failed && !Auth.passed(Auth.outcomeOf("ok")) && Auth.passed(Auth.Verified))
   let clipCmd = System.actionCommand("clipboard-write", &Json.object(&[("text", Json.Text("hi"))]))
   t = check(t, "os actionCommand clipboard-write", clipCmd == Ok(Some(["system", "clipboard-write", "hi"])))
   let badUrl = System.actionCommand("open-external", &Json.object(&[("url", Json.Text("javascript:alert(1)"))]))

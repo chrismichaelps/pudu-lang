@@ -764,7 +764,7 @@ library
                     cbits/pudu_audio_stream.c
     cc-options:     -fobjc-arc
     cpp-options:    -DPUDU_DARWIN_DESKTOP -DPUDU_DARWIN_AUDIO -DPUDU_NATIVE_WEBVIEW
-    frameworks:     AppKit AudioToolbox CoreGraphics WebKit
+    frameworks:     AppKit AudioToolbox CoreGraphics LocalAuthentication WebKit
   if os(windows) && flag(webview2)
     c-sources:      cbits/pudu_webview_records.c
     cxx-sources:    cbits/pudu_webview_win.cpp

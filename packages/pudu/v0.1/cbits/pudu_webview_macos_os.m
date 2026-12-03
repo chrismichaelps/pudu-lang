@@ -1,4 +1,5 @@
 #import "pudu_webview_macos.h"
+#import <LocalAuthentication/LocalAuthentication.h>
 
 /* Target for tray button clicks and tray menu item selections. */
 @interface PuduTrayTarget : NSObject
@@ -384,8 +385,59 @@ static int32_t pudu_sys_notify(PuduWebHost *host, pudu_field *fields, int count)
   return PUDU_WEBVIEW_DONE;
 }
 
+/* Each LocalAuthentication error the device-owner policy can answer, and the
+   outcome word it means; any other error is a failed verification. */
+typedef struct {
+  LAError code;
+  const char *outcome;
+} PuduVerifyOutcome;
+
+static const PuduVerifyOutcome PUDU_VERIFY_OUTCOMES[] = {
+  { LAErrorUserCancel, "cancelled" },
+  { LAErrorSystemCancel, "cancelled" },
+  { LAErrorAppCancel, "cancelled" },
+  { LAErrorUserFallback, "cancelled" },
+  { LAErrorPasscodeNotSet, "unavailable" },
+  { LAErrorBiometryNotAvailable, "unavailable" },
+  { LAErrorBiometryNotEnrolled, "unavailable" },
+  { LAErrorNotInteractive, "unavailable" },
+};
+
+static NSString *pudu_verify_outcome(NSError *error) {
+  for (size_t i = 0; i < sizeof(PUDU_VERIFY_OUTCOMES) / sizeof(PUDU_VERIFY_OUTCOMES[0]); ++i) {
+    if (error.code == PUDU_VERIFY_OUTCOMES[i].code) return @(PUDU_VERIFY_OUTCOMES[i].outcome);
+  }
+  return @"failed";
+}
+
+/* The device-owner policy tries biometrics and falls back to the account
+   password. LocalAuthentication replies on a queue of its own; the outcome is
+   recorded on the main thread, where the event buffer is owned. */
+static int32_t pudu_sys_verify(PuduWebHost *host, pudu_field *fields, int count) {
+  (void)count;
+  NSString *ticket = pudu_field_string(fields[2]);
+  NSString *reason = pudu_field_string(fields[3]);
+  if (reason.length == 0) return pudu_os_refuse(host, PUDU_WEBVIEW_MALFORMED, @"a verification needs a reason");
+  LAContext *context = [LAContext new];
+  NSError *unable = nil;
+  if (![context canEvaluatePolicy:LAPolicyDeviceOwnerAuthentication error:&unable]) {
+    [host event:@[ @"verified", ticket, @"unavailable" ]];
+    return PUDU_WEBVIEW_DONE;
+  }
+  [context evaluatePolicy:LAPolicyDeviceOwnerAuthentication
+          localizedReason:reason
+                    reply:^(BOOL success, NSError *error) {
+                      NSString *outcome = success ? @"verified" : pudu_verify_outcome(error);
+                      dispatch_async(dispatch_get_main_queue(), ^{
+                        [host event:@[ @"verified", ticket, outcome ]];
+                      });
+                    }];
+  return PUDU_WEBVIEW_DONE;
+}
+
 static const PuduOsFactory PUDU_SYSTEM_FACTORIES[] = {
   { "clipboard-read", 3, pudu_sys_clip_read },
+  { "verify", 4, pudu_sys_verify },
   { "clipboard-write", 3, pudu_sys_clip_write },
   { "clipboard-write-html", 4, pudu_sys_clip_write_html },
   { "clipboard-clear", 2, pudu_sys_clip_clear },

@@ -109,6 +109,9 @@ export interface PuduDevtools {
 export interface PuduOs {
   notify(id: string, title: string, body?: string, subtitle?: string, sound?: boolean): Promise<{ ok: boolean }>;
   readClipboard(id: string): Promise<{ ok: boolean }>;
+  /** Asks the OS to verify the person; the answer arrives as a `pudu:verified` event `{ id, outcome }`
+   *  where outcome is `verified`, `cancelled`, `unavailable` or `failed`. */
+  verify(id: string, reason: string): Promise<{ ok: boolean }>;
   writeClipboard(text: string): Promise<{ ok: boolean }>;
   writeClipboardHtml(html: string, text?: string): Promise<{ ok: boolean }>;
   clearClipboard(): Promise<{ ok: boolean }>;
