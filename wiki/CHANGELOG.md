@@ -11,7 +11,8 @@ tags: [changelog]
 - Added [[Std Mobile Updates]] (`lib/Std/Mobile/Updates.pudu`) for iOS & Android auto-updates: SemVer manifest checking (`requestCheck`, `parseManifest`, `handleFetched`), constant-time SHA-256 verification (`verifyDigest`), atomic sandboxed staging & rollback (`stageUpdate`, `pendingVersion`, `markHealthy`, `rollback`), and App Store / Play Store deep-linking (`openStore`). Extended `UsesMobileNativeFull.pudu` to **76/76**.
 - Added `pudu ios init` (zero-boilerplate `pudu.toml` + starter `.pudu` scaffolding) and `pudu ios doctor` in `Main.hs`.
 - Added `-Os`, `-ffunction-sections`, `-fdata-sections`, `-Wl,--gc-sections`, and `-Wl,--strip-debug` to Android native builds in `Pudu.Backend.Toolchain.Android` so both iOS and Android apps benefit from dead-stripped small bundles.
-- Upgraded `examples/mobile/pulse/Pulse.pudu` with `Std.Mobile.Style` branded indigo theming, frosted glass cards, SF Symbol badges, segmented feed filter, slider/progress controls, and live `Std.Mobile.Updates` check — verified live on `iPhone 17 Pro` iOS Simulator (`20.3s` build, `2.1 MB` Mach-O).
+- Upgraded `examples/mobile/pulse/Pulse.pudu` with `Std.Mobile.Style` branded indigo theming, frosted glass cards, SF Symbol badges, segmented feed filter, slider/progress controls, live `Std.Mobile.Updates` check, `Std.Mobile.Splash.hide()`, and the official website Pudu `"P"` logo (`assets/icon.png`).
+- Automatically stage `LaunchIcon` (`@1x`/`@2x`/`@3x`) and `AppIcon76x76@2x~ipad.png` in `Pudu.Backend.Toolchain.Release` and configure `UILaunchScreen` (`UIImageName = LaunchIcon`) in `Pudu.Backend.Toolchain.App` whenever `[app].icon` is configured.
 
 ## 2026-12-03 — Live iOS CLI build pipeline, `pudu ios` developer commands, and 280x C11 emission speedup
 

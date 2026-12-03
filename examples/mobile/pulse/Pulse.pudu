@@ -23,6 +23,7 @@ import Std.Mobile.QuickActions as QuickActions
 import Std.Mobile.Resource as Resource
 import Std.Mobile.Scan as Scan
 import Std.Mobile.ScreenCapture as ScreenCapture
+import Std.Mobile.Splash as Splash
 import Std.Mobile.Storage as Storage
 import Std.Mobile.Style as Style
 import Std.Mobile.System as System
@@ -529,6 +530,7 @@ fn main() -> Int {
 
   Host.apply(Theme.stream(&pulseTheme(Theme.System)))
   Host.apply(built)
+  Host.apply(Splash.hide())
   Host.apply(Resource.written(&resCmds, startAt))
   Host.apply(FileSystem.query(TAG_DIRS))
   Host.apply(Application.query(TAG_APP_INFO))

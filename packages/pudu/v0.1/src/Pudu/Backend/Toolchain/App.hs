@@ -349,7 +349,9 @@ infoPlistWith name identity usage cfg hasIcon = Text.unlines $
   , entry "MinimumOSVersion" minimumSystem
   , "<key>CFBundleSupportedPlatforms</key><array><string>iPhoneSimulator</string></array>"
   , "<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>"
-  , "<key>UILaunchScreen</key><dict/>"
+  , if hasIcon
+      then "<key>UILaunchScreen</key><dict><key>UIImageName</key><string>LaunchIcon</string><key>UIImageRespectsSafeAreaInsets</key><true/></dict>"
+      else "<key>UILaunchScreen</key><dict/>"
   , "<key>CADisableMinimumFrameDurationOnPhone</key><true/>"
   ]
   <> [entry key reason | (key, reason) <- usage]
