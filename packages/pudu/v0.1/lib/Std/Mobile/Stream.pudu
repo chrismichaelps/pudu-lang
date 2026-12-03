@@ -483,8 +483,8 @@ export fn imageEdit(
 }
 
 /// Extracts a still JPEG frame from a video at `timeMs` (`ThumbnailReady`).
-export fn videoThumb(out: Array[UInt8], reported: UInt32, timeMs: UInt32, quality: UInt32, source: Str) -> Array[UInt8] {
-  field(words(out, [VIDEO_THUMB, reported, timeMs, quality]), source)
+export fn videoThumb(out: Array[UInt8], reported: UInt32, timeMs: UInt32, quality: UInt32, mediaSource: Str) -> Array[UInt8] {
+  field(words(out, [VIDEO_THUMB, reported, timeMs, quality]), mediaSource)
 }
 
 /// Starts (`true`) or stops (`false`) compass heading updates (`View.Heading`).
@@ -533,8 +533,8 @@ export fn quickActions(out: Array[UInt8], payload: Str) -> Array[UInt8] {
 }
 
 /// Starts (`active = true`) or stops (`false`) speech-to-text recognition (`View.SpeechResult`).
-export fn speechListen(out: Array[UInt8], reported: UInt32, active: Bool, locale: Str) -> Array[UInt8] {
-  field(words(out, [SPEECH_LISTEN, reported, if active { 1u32 } else { 0u32 }]), locale)
+export fn speechListen(out: Array[UInt8], reported: UInt32, active: Bool, langLocale: Str) -> Array[UInt8] {
+  field(words(out, [SPEECH_LISTEN, reported, if active { 1u32 } else { 0u32 }]), langLocale)
 }
 
 /// Adds (`radiusMeters > 0`) or removes (`0u32`) a circular geofence (`flags`: bit 0 enter, bit 1 exit).
@@ -593,12 +593,12 @@ export fn diagQuery(out: Array[UInt8], reported: UInt32) -> Array[UInt8] {
 export fn liveProgress(
   out: Array[UInt8],
   id: UInt32,
-  progress: UInt32,
+  current: UInt32,
   maxProgress: UInt32,
   title: Str,
   body: Str
 ) -> Array[UInt8] {
-  field(field(words(out, [LIVE_PROGRESS, id, progress, maxProgress]), title), body)
+  field(field(words(out, [LIVE_PROGRESS, id, current, maxProgress]), title), body)
 }
 
 /// Shows the share sheet for `message`; SHARED with `reported` answers when it closes.

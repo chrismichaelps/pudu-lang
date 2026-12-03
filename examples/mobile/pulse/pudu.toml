@@ -1,0 +1,16 @@
+[app]
+name = "Pudu Pulse"
+identifier = "org.pudu.pulse"
+version = "1.0.0"
+build = 1
+icon = "assets/icon.png"
+schemes = ["pudupulse"]
+
+[app.permissions]
+camera = "Scans QR codes and takes photos for your Pulse posts."
+location = "Tags your posts with your current city and compass heading."
+notifications = "Delivers live social updates and background sync progress."
+photos = "Attaches photos from your library to Pulse posts."
+
+[unstable]
+features = ["mobile"]
