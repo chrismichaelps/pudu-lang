@@ -2,6 +2,7 @@ module Packages
 
 import Std.Desktop.Bundle as Bundle
 import Std.Desktop.Bundle.Config as Config
+import Std.Desktop.Bundle.Linux as Linux
 import Std.Env as Env
 import Std.Toml.Read as TomlRead
 
@@ -17,6 +18,9 @@ fn main() -> Result[(), Str] {
     case Ok(found) => found
     case Err(why) => { return Err(Config.explain(&why)) }
   }
+  let policy = Linux.verifyPolicy(&config)
+  let challenges = policy.contains("<allow_active>auth_self</allow_active>") && !policy.contains("auth_admin") && !policy.contains("_keep")
+  let _ = print("verify action {Linux.verifyAction(&config)} challenges {challenges}")
   let inputs = Config.Inputs {
     runtime: "#!/bin/sh\necho runtime\n".toBytes(),
     program: "program".toBytes(),

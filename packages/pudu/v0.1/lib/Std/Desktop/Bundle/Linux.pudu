@@ -68,7 +68,10 @@ export fn layout(config: &Config.Config, inputs: &Config.Inputs) -> Array[Instal
     Installed{path: "/usr/bin/" + name, mode: 511, data: bytesOf([]), link: Some("../lib/" + name + "/" + name), directory: false},
     folder("/usr/share"),
     folder("/usr/share/applications"),
-    file("/usr/share/applications/" + name + ".desktop", 420, desktopEntry(config).toBytes())
+    file("/usr/share/applications/" + name + ".desktop", 420, desktopEntry(config).toBytes()),
+    folder("/usr/share/polkit-1"),
+    folder("/usr/share/polkit-1/actions"),
+    file("/usr/share/polkit-1/actions/" + verifyAction(config) + ".policy", 420, verifyPolicy(config).toBytes())
   ]
   if let Some(icon) = inputs.icon {
     if let Some(path) = inputs.iconPath {
@@ -84,6 +87,34 @@ export fn layout(config: &Config.Config, inputs: &Config.Inputs) -> Array[Instal
     }
   }
   entries
+}
+
+/// The polkit action `Std.Desktop.Auth` verification checks for this
+/// application. The GTK host derives the same id from the installed
+/// executable's name, which is the package name.
+export fn verifyAction(config: &Config.Config) -> Str { "org.pudu.app." + Config.packageName(config) + ".verify" }
+
+/// The polkit policy for `verifyAction`: only an active local session may ask,
+/// and every request challenges the current user (`auth_self`, never kept), so
+/// a cached or implicit authorization can never stand in for the person.
+export fn verifyPolicy(config: &Config.Config) -> Str {
+  let title = Config.xmlEscaped(config.name)
+  [
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
+    "<!DOCTYPE policyconfig PUBLIC \"-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN\" \"http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd\">",
+    "<policyconfig>",
+    "  <action id=\"" + verifyAction(config) + "\">",
+    "    <description>Confirm it is you</description>",
+    "    <message>" + title + " needs to confirm it is you</message>",
+    "    <defaults>",
+    "      <allow_any>no</allow_any>",
+    "      <allow_inactive>no</allow_inactive>",
+    "      <allow_active>auth_self</allow_active>",
+    "    </defaults>",
+    "  </action>",
+    "</policyconfig>",
+    ""
+  ].join("\n")
 }
 
 fn tarEntry(entry: &Installed, prefix: Str) -> Tar.TarEntry {

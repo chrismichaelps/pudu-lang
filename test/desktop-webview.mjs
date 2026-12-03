@@ -129,6 +129,7 @@ step('packages are accepted by their own tools', () => {
   const base = mkdtempSync(join(tmpdir(), 'pudu-packages-'));
   const { output } = run(pudu, ['run', 'test-fixtures/desktop/Packages.pudu'], { PROBE_DIR: base });
   assert.match(output, /refused app\.identifier must be reverse-DNS/, output);
+  assert.match(output, /verify action org\.pudu\.app\.notes-app\.verify challenges true/, output);
   const deb = output.match(/wrote deb (\S+)/);
   const rpm = output.match(/wrote rpm (\S+)/);
   assert.ok(deb && rpm, output);
@@ -138,6 +139,7 @@ step('packages are accepted by their own tools', () => {
     const contents = run('dpkg-deb', ['--contents', deb[1]]);
     assert.match(contents.output, /\.\/usr\/lib\/notes-app\/notes-app\.pudub/, contents.output);
     assert.match(contents.output, /\.\/usr\/bin\/notes-app -> \.\.\/lib\/notes-app\/notes-app/, contents.output);
+    assert.match(contents.output, /\.\/usr\/share\/polkit-1\/actions\/org\.pudu\.app\.notes-app\.verify\.policy/, contents.output);
   }
   if (works('rpm', ['--version'])) {
     const digests = run('rpm', ['-Kv', rpm[1]]);
@@ -145,6 +147,7 @@ step('packages are accepted by their own tools', () => {
     assert.match(digests.output, /Payload SHA256 digest: OK/, digests.output);
     const listing = run('rpm', ['-qlp', rpm[1]]);
     assert.match(listing.output, /\/usr\/lib\/notes-app\/notes-app\.pudub/, listing.output);
+    assert.match(listing.output, /\/usr\/share\/polkit-1\/actions\/org\.pudu\.app\.notes-app\.verify\.policy/, listing.output);
   }
   if (nsisCompiles()) {
     assert.match(output, /wrote nsis .+setup\.exe/, output);

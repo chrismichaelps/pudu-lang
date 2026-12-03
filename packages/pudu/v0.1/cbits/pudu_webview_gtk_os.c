@@ -106,7 +106,25 @@ typedef struct {
 static const PuduGtkVerifyOutcome PUDU_GTK_VERIFY_OUTCOMES[] = {
   { 0, "verified" },
   { 3, "cancelled" },
+  { 4, "unavailable" },
 };
+
+/* The application's own polkit action, `org.pudu.app.<package>.verify`, which
+   its package installs with `auth_self` defaults so every request challenges
+   the current user. The package name is the installed executable's name; a
+   name outside [a-z0-9-] yields no action. An action the system does not know
+   (a development run, an unpackaged binary) never authorizes, so the answer
+   is unavailable or failed, never verified. */
+static char *pudu_gtk_verify_action(void) {
+  g_autofree char *executable = g_file_read_link("/proc/self/exe", NULL);
+  if (executable == NULL) return NULL;
+  g_autofree char *name = g_path_get_basename(executable);
+  if (name[0] == '\0') return NULL;
+  for (const char *c = name; *c != '\0'; ++c) {
+    if (!((*c >= 'a' && *c <= 'z') || (*c >= '0' && *c <= '9') || *c == '-')) return NULL;
+  }
+  return g_strdup_printf("org.pudu.app.%s.verify", name);
+}
 
 static void pudu_gtk_verified(GPid pid, gint wait_status, gpointer data) {
   char *ticket = data;
@@ -126,14 +144,21 @@ static void pudu_gtk_verified(GPid pid, gint wait_status, gpointer data) {
 /* polkit asks the session's authentication agent to verify the person for
    this process; the agent shows the action's own message, so the reason is
    not displayed here. The answer arrives through a child watch on the main
-   loop, which owns the event buffer. Without pkcheck the outcome is
-   unavailable. */
+   loop, which owns the event buffer. Root is authorized without a challenge,
+   so a root process, a missing action or a missing pkcheck all answer
+   unavailable rather than letting an authorization stand for the person. */
 static int32_t pudu_gtk_verify(pudu_field *fields, int count) {
   (void)count;
   char *ticket = pudu_gtk_field_dup(fields[2]);
+  g_autofree char *action = pudu_gtk_verify_action();
+  if (geteuid() == 0 || action == NULL) {
+    const char *ev[] = {"verified", ticket, "unavailable"};
+    pudu_event(ev, 3);
+    g_free(ticket);
+    return PUDU_WEBVIEW_DONE;
+  }
   g_autofree char *process = g_strdup_printf("%d", (int)getpid());
-  char *argv[] = {"pkcheck", "--action-id", "org.freedesktop.policykit.exec", "--process", process,
-                  "--allow-user-interaction", NULL};
+  char *argv[] = {"pkcheck", "--action-id", action, "--process", process, "--allow-user-interaction", NULL};
   GPid pid = 0;
   GSpawnFlags flags = G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL;
   if (!g_spawn_async(NULL, argv, NULL, flags, NULL, NULL, &pid, NULL)) {
