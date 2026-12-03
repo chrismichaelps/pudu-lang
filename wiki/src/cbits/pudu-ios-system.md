@@ -21,6 +21,7 @@ static void pudu_system_copy(NSString *text)
 static void pudu_system_paste(uint32_t tag)
 static void pudu_system_status(uint32_t style, uint32_t hidden)
 static void pudu_do_keep(NSString *text)
+static void pudu_do_immersive(uint32_t on)
 static void pudu_ui_system_test(void)
 ```
 
@@ -32,6 +33,7 @@ static void pudu_ui_system_test(void)
 - PASTE 49 reads the general pasteboard's string. It reports PASTED with the string as text. When the pasteboard holds no string, the text is empty.
 - STATUS 50 takes a style code 0 to 2 and a hidden flag 0 or 1. The style is applied by the root controller of [[pudu-ios-scene]]; the hidden flag sets the controller's status bar hidden state and asks the system to update it.
 - FOLLOW 149 names the tag and the URL text. A URL without a scheme reports OPENED with 0 at once. Otherwise the URL is opened through the shared application's `openURL:options:completionHandler:` with `UIApplicationOpenURLOptionUniversalLinksOnly` set to YES. The completion reports OPENED with 1 when the system accepted it and 0 when no installed application claimed the URL. A web address is therefore never handed to the browser.
+- IMMERSIVE 151 names the flag, 1 or 0. `pudu_do_immersive` sets the immersive flag held by [[pudu-ios-scene]] and asks the root controller to update the status bar, the home indicator and the deferred edges. A word other than 0 or 1 is a stream defect. It reports nothing.
 - The refusals are reported as defects through the same path as the other instructions: a style code of 3 or more is refused with `used unknown status bar style`, and a hidden flag other than 0 or 1 with `set the status bar hidden to`.
 
 Self-test: `PUDU_UI_SYSTEM_TEST` presents the share sheet once and sets the status bar to light text, then prints `PUDU_SYSTEM share shown` and `PUDU_SYSTEM status light shown`. It does not wait for a person to choose a target.
@@ -61,6 +63,11 @@ Depends on UIKit (the activity controller, the pasteboard, the status bar and th
 - **Q:** Why does the status bar live in the root controller? **A:** The root controller does not defer the style to a child, so the scene keeps one setting and no child changes it behind the program.
 
 - **Q:** A new event for the answer? **A:** No; OPENED already says whether an application opened the URL, and FOLLOW's false means exactly that none claimed it.
+
+## Resolved Grill Log (#1102)
+
+- **Q:** Fold this into STATUS? **A:** No; STATUS styles the status bar and is shipped; immersive also covers the home indicator, navigation bar and edge gestures, and leaving it restores the STATUS choice.
+- **Q:** Defer every edge? **A:** Yes while immersive; a game owns the whole surface, and the system still answers a second swipe.
 
 ## Link self-test (#978)
 

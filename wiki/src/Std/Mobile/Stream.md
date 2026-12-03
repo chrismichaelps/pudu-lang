@@ -221,3 +221,8 @@ Depends on no other module. Consumers: [[Std Mobile View]], which calls these fu
 - KEEP (150): the text the program wants back if the system ends it while it is in the background. Writer `keep(out, text)` writes the code 150, then the text as a length-prefixed UTF-8 field. It reports nothing. The host keeps only the latest text, in memory; a later KEEP replaces it.
 - The instruction bound is now 151. Code 150 is the last code.
 - Programs keep a few kilobytes of ids and positions, not data. [[Std Mobile System]] states the limit.
+
+## Immersive mode (#1102)
+
+- IMMERSIVE (151): one flag word, 1 to hide the system bars and 0 to restore them. Writer `immersive(out, on: Bool)` writes the code 151, then the word 1 or 0. Any other word is a stream defect. The host keeps the mode until a later IMMERSIVE changes it.
+- The instruction bound is now 152. Code 151 is the last code.

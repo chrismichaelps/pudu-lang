@@ -19,6 +19,7 @@ static void navigate(int[] ids, View[] bodies, boolean[] fills, String[] titles,
 static void tabs(..., int selected, int sheetStyle, int sheet, View sheetBody, boolean sheetFills)
 static void follow(int tag, String url)
 static void keep(String text)
+static void immersive(Activity activity, boolean on)
 ```
 
 `follow` takes no Activity parameter.
@@ -51,6 +52,10 @@ Called by [[pudu-android-host]], [[pudu-android-routes]], [[pudu-android-service
 ## State restoration (#1098)
 
 - `keep(String text)` stores the kept text in `PuduSystem.kept`. It is called from `pudu_do_keep` of [[pudu-android-routes]]. It reports nothing.
+
+## Immersive mode (#1102)
+
+- `immersive(boolean on)` forwards to `PuduSystem.immersive`, which hides or shows the system bars. It is called from `pudu_do_immersive` of [[pudu-android-routes]]. It reports nothing.
 
 ## Referenced by
 
