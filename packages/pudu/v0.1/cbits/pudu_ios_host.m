@@ -44,6 +44,7 @@
 #include "pudu_ios_surface.h"
 #include "pudu_ios_extended.h"
 #include "pudu_ios_tools.h"
+#include "pudu_ios_hardware.h"
 #include "pudu_ios_capability_test.h"
 
 static UIView *pudu_surface;
@@ -633,6 +634,12 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_LAUNCH_INTENT] = pudu_do_launch_intent,
   [PUDU_UI_CLIP_QUERY] = pudu_do_clip_query,
   [PUDU_UI_CLIP_SET_IMAGE] = pudu_do_clip_set_image,
+  [PUDU_UI_TORCH] = pudu_do_torch,
+  [PUDU_UI_QUICK_ACTIONS] = pudu_do_quick_actions,
+  [PUDU_UI_SPEECH_LISTEN] = pudu_do_speech_listen,
+  [PUDU_UI_GEOFENCE] = pudu_do_geofence,
+  [PUDU_UI_BLE_SCAN] = pudu_do_ble_scan,
+  [PUDU_UI_NFC_SCAN] = pudu_do_nfc_scan,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,
@@ -816,6 +823,12 @@ static const pudu_self_test pudu_self_tests[] = {
   (void)application;
   (void)error;
   pudu_push_did_fail();
+}
+- (void)application:(UIApplication *)application performActionForShortcutItem:(UIApplicationShortcutItem *)shortcutItem
+  completionHandler:(void (^)(BOOL))completionHandler {
+  (void)application;
+  pudu_queue(PUDU_UI_QUICK_ACTION, 0, shortcutItem.type ?: @"", 0);
+  completionHandler(YES);
 }
 - (void)run {
   pudu_program_started_ms = CACurrentMediaTime() * 1000.0;

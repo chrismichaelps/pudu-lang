@@ -156,6 +156,12 @@ const BG_TASK: UInt32 = 177u32
 const LAUNCH_INTENT: UInt32 = 178u32
 const CLIP_QUERY: UInt32 = 179u32
 const CLIP_SET_IMAGE: UInt32 = 180u32
+const TORCH: UInt32 = 181u32
+const QUICK_ACTIONS: UInt32 = 182u32
+const SPEECH_LISTEN: UInt32 = 183u32
+const GEOFENCE: UInt32 = 184u32
+const BLE_SCAN: UInt32 = 185u32
+const NFC_SCAN: UInt32 = 186u32
 const FRAME: UInt32 = 120u32
 const TRANSFORM: UInt32 = 121u32
 const OPACITY: UInt32 = 122u32
@@ -507,6 +513,43 @@ export fn clipQuery(out: Array[UInt8], reported: UInt32, readImage: Bool) -> Arr
 /// Copies a local image file at `path` onto the system clipboard.
 export fn clipSetImage(out: Array[UInt8], path: Str) -> Array[UInt8] {
   field(words(out, [CLIP_SET_IMAGE]), path)
+}
+
+/// Sets camera LED torch state (`on`: 0/1, `levelPermille`: 0..1000).
+export fn torch(out: Array[UInt8], on: Bool, levelPermille: UInt32) -> Array[UInt8] {
+  words(out, [TORCH, if on { 1u32 } else { 0u32 }, levelPermille])
+}
+
+/// Replaces dynamic home-screen quick actions (`payload` lines of `id\ttitle\tsubtitle\ticon`).
+export fn quickActions(out: Array[UInt8], payload: Str) -> Array[UInt8] {
+  field(words(out, [QUICK_ACTIONS]), payload)
+}
+
+/// Starts (`active = true`) or stops (`false`) speech-to-text recognition (`View.SpeechResult`).
+export fn speechListen(out: Array[UInt8], reported: UInt32, active: Bool, locale: Str) -> Array[UInt8] {
+  field(words(out, [SPEECH_LISTEN, reported, if active { 1u32 } else { 0u32 }]), locale)
+}
+
+/// Adds (`radiusMeters > 0`) or removes (`0u32`) a circular geofence (`flags`: bit 0 enter, bit 1 exit).
+export fn geofence(
+  out: Array[UInt8],
+  latMicro: Int32,
+  lonMicro: Int32,
+  radiusMeters: UInt32,
+  flags: UInt32,
+  regionId: Str
+) -> Array[UInt8] {
+  field(words(out, [GEOFENCE, signedWord(latMicro), signedWord(lonMicro), radiusMeters, flags]), regionId)
+}
+
+/// Starts (`active = true`) or stops (`false`) BLE peripheral scanning (`View.BleDevice`).
+export fn bleScan(out: Array[UInt8], active: Bool, serviceUuid: Str) -> Array[UInt8] {
+  field(words(out, [BLE_SCAN, if active { 1u32 } else { 0u32 }]), serviceUuid)
+}
+
+/// Starts an NFC NDEF tag read session with optional `prompt` (`View.NfcRead`).
+export fn nfcScan(out: Array[UInt8], reported: UInt32, prompt: Str) -> Array[UInt8] {
+  field(words(out, [NFC_SCAN, reported]), prompt)
 }
 
 /// Shows the share sheet for `message`; SHARED with `reported` answers when it closes.

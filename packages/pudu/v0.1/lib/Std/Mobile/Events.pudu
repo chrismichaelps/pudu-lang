@@ -86,6 +86,11 @@ const GEOCODED_EVENT: UInt64 = 89u64
 const BG_TASK_FIRED: UInt64 = 90u64
 const INTENT_RESULT: UInt64 = 91u64
 const CLIP_STATE: UInt64 = 92u64
+const QUICK_ACTION: UInt64 = 93u64
+const SPEECH_RESULT: UInt64 = 94u64
+const GEOFENCE_EVENT: UInt64 = 95u64
+const BLE_DEVICE: UInt64 = 96u64
+const NFC_READ: UInt64 = 97u64
 
 /// Each event kind's constructor, given the tag and the text the host holds.
 const EVENTS: Map[UInt64, fn(UInt32, Str) -> View.Event] = mapOf([
@@ -112,7 +117,8 @@ const EVENTS: Map[UInt64, fn(UInt32, Str) -> View.Event] = mapOf([
     (PUSH_TOKEN, |tag: UInt32, token: Str| View.PushToken(tag, token)),
     (APP_INFO_EVENT, |tag: UInt32, payload: Str| View.AppInfo(tag, payload)),
     (SCREENSHOT_EVENT, |_tag: UInt32, _text: Str| View.Screenshot),
-    (BG_TASK_FIRED, |tag: UInt32, taskId: Str| View.BgTaskFired(tag, taskId))
+    (BG_TASK_FIRED, |tag: UInt32, taskId: Str| View.BgTaskFired(tag, taskId)),
+    (QUICK_ACTION, |_tag: UInt32, actionId: Str| View.QuickAction(actionId))
   ])
 
 /// Each detailed event kind's constructor, given the tag and the detail word.
@@ -167,6 +173,7 @@ export fn carriesText(raw: UInt64) -> Bool {
     || k == LINKED || k == RESTORED || k == STORED || k == DESCRIBED || k == IMAGE_PICKED || k == CONTACT_PICKED || k == FILED
     || k == SCANNED || k == PUSH_TOKEN || k == APP_INFO_EVENT || k == CELLULAR_EVENT || k == APPLE_AUTH_EVENT
     || k == IMAGE_EDITED || k == THUMBNAIL_READY || k == GEOCODED_EVENT || k == BG_TASK_FIRED || k == CLIP_STATE
+    || k == QUICK_ACTION || k == SPEECH_RESULT || k == GEOFENCE_EVENT || k == BLE_DEVICE || k == NFC_READ
 }
 
 /// Whether a host event's kind carries a detail word the host holds for it.
@@ -176,6 +183,7 @@ export fn carriesDetail(raw: UInt64) -> Bool {
     || k == WS_EVENT || k == BIOMETRIC_RESULT || k == NOTIFY_RESULT || k == STORED || k == DESCRIBED
     || k == IMAGE_PICKED || k == CONTACT_PICKED || k == FILED || k == CELLULAR_EVENT || k == APPLE_AUTH_EVENT
     || k == IMAGE_EDITED || k == THUMBNAIL_READY || k == GEOCODED_EVENT || k == CLIP_STATE
+    || k == SPEECH_RESULT || k == GEOFENCE_EVENT || k == BLE_DEVICE || k == NFC_READ
 }
 
 /// Whether a host event's kind carries signed words the host holds for it.
@@ -210,6 +218,10 @@ export fn eventWithWords(raw: UInt64, text: Str, detail: UInt32, values: Array[I
     case Some(reported) if k == THUMBNAIL_READY => View.ThumbnailReady(reported, detail == 1u32, text)
     case Some(reported) if k == GEOCODED_EVENT => View.Geocoded(reported, detail == 1u32, text)
     case Some(reported) if k == CLIP_STATE => View.ClipState(reported, detail, text)
+    case Some(reported) if k == SPEECH_RESULT => View.SpeechResult(reported, detail == 1u32, text)
+    case Some(_reported) if k == GEOFENCE_EVENT => View.GeofenceEvent(detail, text)
+    case Some(_reported) if k == BLE_DEVICE => View.BleDevice(signed(detail), text)
+    case Some(reported) if k == NFC_READ => View.NfcRead(reported, detail == 1u32, text)
     case Some(reported) if raw >> 32 == KEYCHAIN_VALUE => orStopped(flagged(detail, |ok: Bool| View.KeychainValue(reported, text, ok)))
     case Some(reported) if raw >> 32 == MEDIA_PICKED => orStopped(flagged(detail, |ok: Bool| View.MediaPicked(reported, text, ok)))
     case Some(reported) if raw >> 32 == STORED => stored(reported, detail, text)

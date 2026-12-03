@@ -1,0 +1,15 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.SpeechRecognition
+
+import Std.Mobile.Stream as Stream
+
+/// Starts live speech-to-text recognition for BCP-47 `locale` (or `""` for device locale).
+export fn start(reported: UInt32, locale: Str) -> Bytes {
+  bytesOf(Stream.speechListen([], reported, true, locale))
+}
+
+/// Stops active speech-to-text recognition.
+export fn stop(reported: UInt32) -> Bytes {
+  bytesOf(Stream.speechListen([], reported, false, ""))
+}

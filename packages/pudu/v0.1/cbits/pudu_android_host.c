@@ -548,6 +548,40 @@ static void pudu_do_clip_set_image(JNIEnv *env, pudu_reader *reader) {
   pudu_bridge(env, "clipSetImage", "(Ljava/lang/String;)V", pudu_text(env, reader));
 }
 
+static void pudu_do_torch(JNIEnv *env, pudu_reader *reader) {
+  uint32_t on = pudu_word(reader), level = pudu_word(reader);
+  pudu_bridge(env, "torch", "(ZI)V", (jboolean)(on != 0), (jint)level);
+}
+
+static void pudu_do_quick_actions(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "quickActions", "(Ljava/lang/String;)V", pudu_text(env, reader));
+}
+
+static void pudu_do_speech_listen(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), active = pudu_word(reader);
+  jstring loc = pudu_text(env, reader);
+  pudu_bridge(env, "speechListen", "(IZLjava/lang/String;)V", (jint)tag, (jboolean)(active != 0), loc);
+}
+
+static void pudu_do_geofence(JNIEnv *env, pudu_reader *reader) {
+  int32_t lat = (int32_t)pudu_word(reader), lon = (int32_t)pudu_word(reader);
+  uint32_t radius = pudu_word(reader), flags = pudu_word(reader);
+  jstring regionId = pudu_text(env, reader);
+  pudu_bridge(env, "geofence", "(IIIILjava/lang/String;)V", (jint)lat, (jint)lon, (jint)radius, (jint)flags, regionId);
+}
+
+static void pudu_do_ble_scan(JNIEnv *env, pudu_reader *reader) {
+  uint32_t active = pudu_word(reader);
+  jstring uuid = pudu_text(env, reader);
+  pudu_bridge(env, "bleScan", "(ZLjava/lang/String;)V", (jboolean)(active != 0), uuid);
+}
+
+static void pudu_do_nfc_scan(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring prompt = pudu_text(env, reader);
+  pudu_bridge(env, "nfcScan", "(ILjava/lang/String;)V", (jint)tag, prompt);
+}
+
 static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu_reader *) = {
   [PUDU_UI_CREATE] = pudu_do_create, [PUDU_UI_TEXT] = pudu_do_text, [PUDU_UI_APPEND] = pudu_do_append,
   [PUDU_UI_ROOT] = pudu_do_root, [PUDU_UI_TAG] = pudu_do_tag, [PUDU_UI_RESET] = pudu_do_reset,
@@ -598,6 +632,12 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_LAUNCH_INTENT] = pudu_do_launch_intent,
   [PUDU_UI_CLIP_QUERY] = pudu_do_clip_query,
   [PUDU_UI_CLIP_SET_IMAGE] = pudu_do_clip_set_image,
+  [PUDU_UI_TORCH] = pudu_do_torch,
+  [PUDU_UI_QUICK_ACTIONS] = pudu_do_quick_actions,
+  [PUDU_UI_SPEECH_LISTEN] = pudu_do_speech_listen,
+  [PUDU_UI_GEOFENCE] = pudu_do_geofence,
+  [PUDU_UI_BLE_SCAN] = pudu_do_ble_scan,
+  [PUDU_UI_NFC_SCAN] = pudu_do_nfc_scan,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,

@@ -1,0 +1,23 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Bluetooth
+
+import Std.Mobile.Stream as Stream
+
+/// Discovered BLE peripheral advertisement.
+export type Peripheral = { id: Str, name: Str, rssi: Int32 }
+
+/// Starts scanning for BLE peripherals (empty `serviceUuid` scans all services).
+export fn startScan(serviceUuid: Str) -> Bytes { bytesOf(Stream.bleScan([], true, serviceUuid)) }
+
+/// Stops active BLE peripheral scanning.
+export fn stopScan() -> Bytes { bytesOf(Stream.bleScan([], false, "")) }
+
+/// Parses `View.BleDevice(rssi, payload)` (`"id\tname"`) into `Peripheral`.
+export fn parse(rssi: Int32, payload: Str) -> Option[Peripheral] {
+  let parts = payload.split("\t")
+  if parts.length() < 1 || parts[0].isEmpty() { None } else {
+    let name = if parts.length() >= 2 { parts[1] } else { "" }
+    Some(Peripheral{id: parts[0], name: name, rssi: rssi})
+  }
+}

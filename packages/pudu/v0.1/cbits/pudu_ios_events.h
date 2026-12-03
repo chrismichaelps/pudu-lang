@@ -35,7 +35,8 @@ static const uint64_t PUDU_UI_TAPPED = 1, PUDU_UI_STOPPED = 2, PUDU_UI_CHANGED =
                       PUDU_UI_APPLE_AUTH_EVENT = 84, PUDU_UI_SAVED_TO_LIBRARY = 85,
                       PUDU_UI_IMAGE_EDITED = 86, PUDU_UI_THUMBNAIL_READY = 87, PUDU_UI_HEADING = 88,
                       PUDU_UI_GEOCODED = 89, PUDU_UI_BG_TASK_FIRED = 90, PUDU_UI_INTENT_RESULT = 91,
-                      PUDU_UI_CLIP_STATE = 92;
+                      PUDU_UI_CLIP_STATE = 92, PUDU_UI_QUICK_ACTION = 93, PUDU_UI_SPEECH_RESULT = 94,
+                      PUDU_UI_GEOFENCE_EVENT = 95, PUDU_UI_BLE_DEVICE = 96, PUDU_UI_NFC_READ = 97;
 
 /* Run at the start of each wait, once the program has handled the event it
    was last handed; NULL until a capability needs it. */

@@ -645,6 +645,14 @@ public final class PuduBridge {
   static void launchIntent(int tag, int targetCode, String action, String uri) { PuduTools.launchIntent(tag, targetCode, action, uri); }
   static void clipQuery(int tag, boolean readImage) { PuduTools.clipQuery(tag, readImage); }
   static void clipSetImage(String path) { PuduTools.clipSetImage(path); }
+  static void torch(boolean on, int levelPermille) { PuduHardware.torch(on, levelPermille); }
+  static void quickActions(String payload) { PuduHardware.quickActions(payload); }
+  static void speechListen(int tag, boolean active, String locale) { PuduHardware.speechListen(tag, active, locale); }
+  static void geofence(int latMicro, int lonMicro, int radiusMeters, int flags, String regionId) {
+    PuduHardware.geofence(latMicro, lonMicro, radiusMeters, flags, regionId);
+  }
+  static void bleScan(boolean active, String serviceUuid) { PuduHardware.bleScan(active, serviceUuid); }
+  static void nfcScan(int tag, String prompt) { PuduHardware.nfcScan(tag, prompt); }
 
   static void traits(View view, int mask) { PuduAccess.of(view).traits(mask); }
   static void accessHint(View view, String hint) { PuduAccess.of(view).hint(hint); }

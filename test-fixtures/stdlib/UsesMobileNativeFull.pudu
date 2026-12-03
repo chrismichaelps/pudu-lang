@@ -7,27 +7,33 @@ import Std.Mobile.AppleAuth as AppleAuth
 import Std.Mobile.Application as Application
 import Std.Mobile.AuthSession as AuthSession
 import Std.Mobile.BackgroundTask as BackgroundTask
+import Std.Mobile.Bluetooth as Bluetooth
 import Std.Mobile.Cellular as Cellular
 import Std.Mobile.Clipboard as Clipboard
 import Std.Mobile.Database as Database
 import Std.Mobile.Events as Events
 import Std.Mobile.FileSystem as FileSystem
 import Std.Mobile.Geocoding as Geocoding
+import Std.Mobile.Geofence as Geofence
 import Std.Mobile.Gradient as Gradient
 import Std.Mobile.ImageManipulator as ImageManipulator
 import Std.Mobile.Intent as Intent
 import Std.Mobile.Map as Map
 import Std.Mobile.Media as Media
 import Std.Mobile.MediaLibrary as MediaLibrary
+import Std.Mobile.Nfc as Nfc
 import Std.Mobile.Permission as Permission
 import Std.Mobile.Push as Push
+import Std.Mobile.QuickActions as QuickActions
 import Std.Mobile.Scan as Scan
 import Std.Mobile.ScreenCapture as ScreenCapture
 import Std.Mobile.Scroll as Scroll
 import Std.Mobile.Sensors as Sensors
+import Std.Mobile.SpeechRecognition as SpeechRecognition
 import Std.Mobile.Splash as Splash
 import Std.Mobile.Stream as Stream
 import Std.Mobile.SystemUi as SystemUi
+import Std.Mobile.Torch as Torch
 import Std.Mobile.VideoThumbnail as VideoThumbnail
 import Std.Mobile.View as View
 
@@ -330,6 +336,59 @@ export fn main() -> Int {
     passed = passed + 1
   }
 
-  // Expected: 52 checks
+  // 23. Torch (181) + QuickActions (182 / 93)
+  let ton = Torch.setLevel(1500u32).toArray()
+  let toff = Torch.off().toArray()
+  if wordAt(&ton, 0) == 181u32 && wordAt(&ton, 4) == 1u32 && wordAt(&ton, 8) == 1000u32 && wordAt(&toff, 4) == 0u32 { passed = passed + 1 }
+  let qas: Array[QuickActions.Action] = [
+    QuickActions.Action{id: "new", title: "New Note", subtitle: "Compose", icon: "plus"}
+  ]
+  let qa = QuickActions.set(&qas).toArray()
+  if wordAt(&qa, 0) == 182u32 && QuickActions.encode(&qas) == "new\tNew Note\tCompose\tplus" { passed = passed + 1 }
+  match Events.eventWithWords((93u64 << 32), "new", 0u32, []) {
+    case View.QuickAction(id) => if id == "new" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 24. SpeechRecognition (183 / 94) + Geofence (184 / 95)
+  let stt = SpeechRecognition.start(16u32, "en-US").toArray()
+  if wordAt(&stt, 0) == 183u32 && wordAt(&stt, 4) == 16u32 && wordAt(&stt, 8) == 1u32 { passed = passed + 1 }
+  match Events.eventWithWords((94u64 << 32) | 16u64, "hello pudu", 1u32, []) {
+    case View.SpeechResult(t, isFinal, txt) => if t == 16u32 && isFinal && txt == "hello pudu" { passed = passed + 1 }
+    case _ => {}
+  }
+  let gf = Geofence.add(&Geofence.Region{id: "hq", latMicro: 37775000i32, lonMicro: -122419000i32, radiusMeters: 10u32, notifyOnEnter: true, notifyOnExit: true}).toArray()
+  if wordAt(&gf, 0) == 184u32 && wordAt(&gf, 12) == 50u32 && wordAt(&gf, 16) == 3u32 { passed = passed + 1 }
+  match Events.eventWithWords((95u64 << 32), "hq", 1u32, []) {
+    case View.GeofenceEvent(tr, id) => {
+      match Geofence.transitionOf(tr) {
+        case Some(Geofence.Enter) => if id == "hq" { passed = passed + 1 }
+        case _ => {}
+      }
+    }
+    case _ => {}
+  }
+
+  // 25. Bluetooth BLE (185 / 96) + NFC NDEF (186 / 97)
+  let ble = Bluetooth.startScan("180D").toArray()
+  let bleStop = Bluetooth.stopScan().toArray()
+  if wordAt(&ble, 0) == 185u32 && wordAt(&ble, 4) == 1u32 && wordAt(&bleStop, 4) == 0u32 { passed = passed + 1 }
+  match Events.eventWithWords((96u64 << 32), "AA:BB:CC\tHeartRate", 4294967236u32, []) {
+    case View.BleDevice(rssi, payload) => {
+      match Bluetooth.parse(rssi, payload) {
+        case Some(p) => if p.id == "AA:BB:CC" && p.name == "HeartRate" && p.rssi == -60i32 { passed = passed + 1 }
+        case None => {}
+      }
+    }
+    case _ => {}
+  }
+  let nfc = Nfc.scan(17u32, "Hold near tag").toArray()
+  if wordAt(&nfc, 0) == 186u32 && wordAt(&nfc, 4) == 17u32 { passed = passed + 1 }
+  match Events.eventWithWords((97u64 << 32) | 17u64, "ndef:pudu", 1u32, []) {
+    case View.NfcRead(t, ok, payload) => if t == 17u32 && ok && payload == "ndef:pudu" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // Expected: 63 checks
   passed
 }

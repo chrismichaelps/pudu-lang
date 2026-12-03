@@ -130,6 +130,11 @@ export type Event
   | BgTaskFired(UInt32, Str)
   | IntentResult(UInt32, Bool)
   | ClipState(UInt32, UInt32, Str)
+  | QuickAction(Str)
+  | SpeechResult(UInt32, Bool, Str)
+  | GeofenceEvent(UInt32, Str)
+  | BleDevice(Int32, Str)
+  | NfcRead(UInt32, Bool, Str)
   | Stopped
 
 /// A node the platform shows: its id, the view it shows, and the nodes of
