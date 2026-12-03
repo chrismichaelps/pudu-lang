@@ -36,10 +36,13 @@ worker; `manifest` writes a manifest entry for the release tooling.
   back to the full artifact.
 - `install` unpacks into `<root>.pudu-new`, refusing entries that leave it, keeps the old tree as
   `<root>.pudu-previous`, swaps by rename, records `<root>.pudu-pending`, and caches the archive for
-  the next patch. A failed swap renames the previous tree back.
-- `startup` on a pending install: the first start counts the attempt; a second start without
-  `confirm` restores the previous tree and answers `RolledBack`. `confirm` removes the marker and the
-  previous tree.
+  the next patch. A failed swap renames the previous tree back. When `target == "windows"` and the
+  in-place rename fails because a running `.exe` locks `<root>`, `install` keeps the staged tree at
+  `<root>.pudu-new` and writes an injection-checked deferred swap helper (`deferredSwapScript`) to
+  `<root>.pudu-swap.cmd` that retries the swap after exit and deletes itself.
+- `startup` and `confirm` clean up any leftover `<root>.pudu-swap.cmd` helper. `startup` on a
+  pending install counts the first start and restores `<root>.pudu-previous` on a second unconfirmed
+  start (`RolledBack`). `confirm` removes the marker and the previous tree.
 
 ## Grill Log
 
