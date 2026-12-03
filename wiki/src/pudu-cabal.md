@@ -729,7 +729,7 @@ Register Pudu.Compiler.Lower.Store, Pudu.Compiler.Lower.MultiMap and Pudu.Backen
 
 ## Desktop OS integration units (#833)
 
-Register `cbits/pudu_webview_macos_os.m` under `os(osx)`, `cbits/pudu_webview_gtk_os.c` under `flag(webkitgtk)`, and `cbits/pudu_webview_win_os.cpp` under `os(windows) && flag(webview2)`. Resolved Grill Log: each platform OS unit reuses existing platform frameworks (`Cocoa`, `UserNotifications`, `WebKitGTK`/`GTK3`, `Win32`/`DWM`/`Shell32`) and adds no new Haskell package dependency.
+Register `cbits/pudu_webview_macos_os.m` under `os(osx)`, `cbits/pudu_webview_gtk_os.c` under `flag(webkitgtk)`, and `cbits/pudu_webview_win_os.cpp` under `os(windows) && flag(webview2)`. `cbits/pudu_webview_win_cookieless.cpp` is compiled under `os(windows) && flag(webview2)` as well, and `winhttp` joins the extra libraries for it ([[Pudu Webview Windows Cookieless]]). Resolved Grill Log: each platform OS unit reuses existing platform frameworks (`Cocoa`, `UserNotifications`, `WebKitGTK`/`GTK3`, `Win32`/`DWM`/`Shell32`) and adds no new Haskell package dependency.
 
 ## CLI Banner (#833)
 

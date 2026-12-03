@@ -60,6 +60,7 @@ tags: [moc, module, foreign, ffi]
 - [[Pudu Webview GTK Host]] · [[Pudu Webview GTK Context]] · [[Pudu Webview GTK View]] · [[Pudu Webview GTK Window]] · [[Pudu Webview GTK Interaction]] · [[Pudu Webview GTK OS]] — native state, controls, OS integration and authenticated interaction.
 - [[Pudu Webview Windows Window]] — retained native geometry and size constraints.
 - [[Pudu Webview Windows Control]] · [[Pudu Webview Windows OS]] — window chrome, state, fullscreen, vibrancy, tray, shortcuts, notifications, clipboard, power, displays and state events.
+- [[Pudu Webview Windows Cookieless]] — block-cookies requests sent through WinHTTP without cookies, with their Set-Cookie answers dropped and settled on the UI thread.
 - [[Pudu Webview Windows Profile]] — verified named-store folders and private per-view profiles; [[Webview Storage Harness]] checks actual persistence.
 - [[Pudu Webview Windows Environment]] · [[Pudu Webview Windows Request]] — environment creation,
   scheme/profile configuration and request/navigation policy.

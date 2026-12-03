@@ -44,7 +44,9 @@ Uses [[Pudu Webview Windows Host]] and [[Pudu Webview Records]]. Called by
 
 Resolved Grill Log: replace substring rule parsing with [[Pudu Webview Windows Policy]] and [[Pudu Webview Policy JSON]]. Resource callbacks collect ResourceContext and the main-page URL before matching. Preserve every declared trigger condition; failure must not widen policy.
 
-Resolved Grill Log: resource metadata includes its native context and current top-document source. Accepted top-level navigation updates a pending page URL; frame navigation never overwrites it. Upgrades mutate the native URI and fail closed on error; `block-cookies` calls `RemoveHeader(L"Cookie")` instead of setting an empty header value so no empty `Cookie:` header is emitted, checking the native HRESULT.
+Resolved Grill Log: resource metadata includes its native context and current top-document source. Accepted top-level navigation updates a pending page URL; frame navigation never overwrites it. Upgrades mutate the native URI and fail closed on error. `block-cookies` hands the request to [[Pudu Webview Windows Cookieless]] after the other rules ran, so make-https still upgrades it first.
+
+Resolved Grill Log (#833): Q: Remove the Cookie header in the request event? A: No. The header is attached later by the network stack, so removing it changed nothing, and the policy gate saw the cookie arrive. Rejected: header edits.
 
 Resolved Grill Log: protected native failures produce a checked blocked response. If even that response cannot be created/applied, close the controller and report a failed rule event; never silently resume the protected request. Inline HTML also requires checked stream/response construction.
 

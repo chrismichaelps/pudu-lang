@@ -20,8 +20,9 @@ tags: [changelog]
 - [[Std Desktop Vault]] adds OS-native encrypted secret storage (macOS Keychain, Linux `secret-tool`, Windows DPAPI) kept strictly in the Pudu backend.
 - [[Std Desktop Instance]] adds atomic single-instance locking wired directly into [[Std Desktop App]] (`App.singleInstance: Bool`, `AppError.AlreadyRunning`).
 - [[Std Desktop Bundle Config]], [[Std Desktop Bundle Mac]], [[Std Desktop Bundle Linux]], and [[Std Desktop Bundle Windows]] add `app.schemes` deep-link registration (`CFBundleURLTypes`, `.desktop` `MimeType`, NSIS `HKCU\Software\Classes\<scheme>`) and fix NSIS relative output paths (`makensis -NOCD`).
-- [[Pudu Webview Windows View]] adds `devtools-toggle`/`devtools-state` parity and [[Pudu Webview Windows Request]] uses `RemoveHeader(L"Cookie")` for `block-cookies`.
+- [[Pudu Webview Windows View]] adds `devtools-toggle`/`devtools-state` parity and block-cookies requests on Windows are sent through WinHTTP without cookies and their Set-Cookie answers are dropped ([[Pudu Webview Windows Cookieless]]), since WebView2 attaches cookies after the request event.
 - [[Desktop Modules Fixture]] passes 140/140 assertions, `bridge.test.mjs` passes 19/19 tests, `desktop-webview.mjs` passes 9/9 gates with `PUDU_DESKTOP_DRIVE=1`, and `pudu desktop bundle` produces verified installable `Notes.app` (9/9 standalone self-test from `/`), `Notes-1.0.0.dmg`, `.deb`, `.rpm`, and Windows NSIS `Notes-1.0.0-setup.exe`.
+- Desktop modules, the bridge, the Windows bundle and the desktop fixture are formatted.
 
 ## 2026-11-11 — Desktop build and storage verification (#833)
 
