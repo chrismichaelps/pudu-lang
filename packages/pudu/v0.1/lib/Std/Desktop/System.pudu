@@ -86,17 +86,33 @@ export fn parseDisplays(payload: Str) -> Array[Display] {
   out
 }
 
-/// Opens an `http://` or `https://` URL in the user's default browser across macOS, Linux and Windows.
-export fn openExternal(url: Str) -> Bool {
+/// The characters RFC 3986 allows in a URI; anything else (spaces, quotes,
+/// control characters, angle brackets) is refused rather than handed to an opener.
+const URL_CHARACTERS: Str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~:/?#[]@!$&'()*+,;=%"
+
+/// Whether `url` is an `http://` or `https://` URL made only of URI characters.
+export fn openableUrl(url: Str) -> Bool {
   if !(url.startsWith("https://") || url.startsWith("http://")) { return false }
+  for character in url.chars() {
+    if !URL_CHARACTERS.contains(character.toText()) { return false }
+  }
+  true
+}
+
+/// Opens an `http://` or `https://` URL in the user's default browser across
+/// macOS, Linux and Windows. Each opener receives the URL as one argument with
+/// no shell in between; on Windows that is the URL protocol handler, since a
+/// command shell would treat `&` in a query as a command separator.
+export fn openExternal(url: Str) -> Bool {
+  if !openableUrl(url) { return false }
   for opener in ["open", "xdg-open"] {
     if Process.isAvailable(opener) {
       let _ = Process.run(opener, &[url])
       return true
     }
   }
-  if Process.isAvailable("cmd") {
-    let _ = Process.run("cmd", &["/c", "start", "", url])
+  if Process.isAvailable("rundll32") {
+    let _ = Process.run("rundll32", &["url.dll,FileProtocolHandler", url])
     return true
   }
   false
@@ -185,7 +201,7 @@ const OS_ACTION_FACTORIES: Map[Str, OsActionFactory] = mapOf([
       }),
     ("open-external", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
         let url = textField(body, "url") ?
-        if !openExternal(url) { return Err("refused external url: only http:// and https:// are allowed") }
+        if !openExternal(url) { return Err("refused external url: only http:// and https:// URLs of URI characters are allowed") }
         Ok(None)
       }),
   ])

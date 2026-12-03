@@ -7,25 +7,6 @@
 #include <unordered_map>
 #include <utility>
 
-/* Windows Hello is reached through the user-consent verifier's window
-   interop, whose headers ship with the Windows SDK; a toolchain without them
-   answers every verification as unavailable. */
-#if defined(__has_include)
-#if __has_include(<UserConsentVerifierInterop.h>) && __has_include(<windows.security.credentials.ui.h>) && \
-    __has_include(<wrl/event.h>)
-#define PUDU_WIN_HELLO 1
-#endif
-#endif
-
-#ifdef PUDU_WIN_HELLO
-#include <UserConsentVerifierInterop.h>
-#include <roapi.h>
-#include <windows.security.credentials.ui.h>
-#include <wrl/client.h>
-#include <wrl/event.h>
-#include <wrl/wrappers/corewrappers.h>
-#pragma comment(lib, "runtimeobject.lib")
-#endif
 
 using PuduWinOsHandler = int32_t (*)(const std::vector<std::string> &fields);
 
@@ -181,32 +162,116 @@ void pudu_settle_verified() {
   for (const auto &entry : ready) pudu_event({"verified", entry.first, entry.second});
 }
 
-#ifdef PUDU_WIN_HELLO
+/* Windows Hello through the user-consent verifier's window interop. The
+   interfaces are declared here, so any toolchain builds it without the SDK's
+   WinRT headers; combase is loaded at run time. The interop needs Windows 11
+   (build 22000); where activation or the interface is missing the answer is
+   unavailable. Interface ids: the interop's from the Win32 metadata, the two
+   parameterized ids derived from their WinRT signatures. */
 namespace {
-using ABI::Windows::Foundation::AsyncStatus;
-using ABI::Windows::Foundation::IAsyncOperation;
-using ABI::Windows::Foundation::IAsyncOperationCompletedHandler;
-using ABI::Windows::Security::Credentials::UI::UserConsentVerificationResult;
+constexpr IID PUDU_IID_HELLO_INTEROP = {0x39e050c3, 0x4e74, 0x441a, {0x8d, 0xc0, 0xb8, 0x11, 0x04, 0xdf, 0x94, 0x9c}};
+constexpr IID PUDU_IID_HELLO_OPERATION = {0xfd596ffd, 0x2318, 0x558f, {0x9d, 0xbe, 0xd2, 0x1d, 0xf4, 0x37, 0x64, 0xa5}};
+constexpr IID PUDU_IID_HELLO_COMPLETED = {0x0cffc6c9, 0x4c2b, 0x5cd4, {0xb3, 0x8c, 0x7b, 0x8d, 0xf3, 0xff, 0x5a, 0xfb}};
+constexpr IID PUDU_IID_AGILE = {0x94ea2b94, 0xe9cc, 0x49e0, {0xc0, 0xff, 0xee, 0x64, 0xca, 0x8f, 0x5b, 0x90}};
+constexpr IID PUDU_IID_UNKNOWN = {0x00000000, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+constexpr int PUDU_ASYNC_COMPLETED = 1, PUDU_ASYNC_CANCELED = 2;
+
+using PuduHstring = void *;
+using PuduCreateString = HRESULT(WINAPI *)(const wchar_t *, UINT32, PuduHstring *);
+using PuduDeleteString = HRESULT(WINAPI *)(PuduHstring);
+using PuduActivationFactory = HRESULT(WINAPI *)(PuduHstring, REFIID, void **);
+
+struct PuduHelloInteropVtbl {
+  HRESULT(STDMETHODCALLTYPE *QueryInterface)(void *, REFIID, void **);
+  ULONG(STDMETHODCALLTYPE *AddRef)(void *);
+  ULONG(STDMETHODCALLTYPE *Release)(void *);
+  HRESULT(STDMETHODCALLTYPE *GetIids)(void *, ULONG *, IID **);
+  HRESULT(STDMETHODCALLTYPE *GetRuntimeClassName)(void *, PuduHstring *);
+  HRESULT(STDMETHODCALLTYPE *GetTrustLevel)(void *, int *);
+  HRESULT(STDMETHODCALLTYPE *RequestVerificationForWindowAsync)(void *, HWND, PuduHstring, REFIID, void **);
+};
+struct PuduHelloInterop { const PuduHelloInteropVtbl *vtbl; };
+
+struct PuduHelloOperationVtbl {
+  HRESULT(STDMETHODCALLTYPE *QueryInterface)(void *, REFIID, void **);
+  ULONG(STDMETHODCALLTYPE *AddRef)(void *);
+  ULONG(STDMETHODCALLTYPE *Release)(void *);
+  HRESULT(STDMETHODCALLTYPE *GetIids)(void *, ULONG *, IID **);
+  HRESULT(STDMETHODCALLTYPE *GetRuntimeClassName)(void *, PuduHstring *);
+  HRESULT(STDMETHODCALLTYPE *GetTrustLevel)(void *, int *);
+  HRESULT(STDMETHODCALLTYPE *put_Completed)(void *, void *);
+  HRESULT(STDMETHODCALLTYPE *get_Completed)(void *, void **);
+  HRESULT(STDMETHODCALLTYPE *GetResults)(void *, int *);
+};
+struct PuduHelloOperation { const PuduHelloOperationVtbl *vtbl; };
 
 /* Each verifier result and the outcome word it means. */
 struct PuduHelloOutcome {
-  UserConsentVerificationResult result;
+  int result;
   const char *outcome;
 };
-
 const PuduHelloOutcome PUDU_HELLO_OUTCOMES[] = {
-  { UserConsentVerificationResult::UserConsentVerificationResult_Verified, "verified" },
-  { UserConsentVerificationResult::UserConsentVerificationResult_Canceled, "cancelled" },
-  { UserConsentVerificationResult::UserConsentVerificationResult_DeviceNotPresent, "unavailable" },
-  { UserConsentVerificationResult::UserConsentVerificationResult_NotConfiguredForUser, "unavailable" },
-  { UserConsentVerificationResult::UserConsentVerificationResult_DisabledByPolicy, "unavailable" },
+  { 0, "verified" },     /* Verified */
+  { 1, "unavailable" },  /* DeviceNotPresent */
+  { 2, "unavailable" },  /* NotConfiguredForUser */
+  { 3, "unavailable" },  /* DisabledByPolicy */
+  { 6, "cancelled" },    /* Canceled */
 };
 
-const char *pudu_hello_outcome(UserConsentVerificationResult result) {
+const char *pudu_hello_outcome(int result) {
   for (const auto &entry : PUDU_HELLO_OUTCOMES)
     if (entry.result == result) return entry.outcome;
   return "failed";
 }
+
+/* The completion handler: agile, so the operation calls it on whichever
+   thread finishes instead of marshalling back to a UI thread. */
+struct PuduHelloHandler;
+struct PuduHelloHandlerVtbl {
+  HRESULT(STDMETHODCALLTYPE *QueryInterface)(PuduHelloHandler *, REFIID, void **);
+  ULONG(STDMETHODCALLTYPE *AddRef)(PuduHelloHandler *);
+  ULONG(STDMETHODCALLTYPE *Release)(PuduHelloHandler *);
+  HRESULT(STDMETHODCALLTYPE *Invoke)(PuduHelloHandler *, PuduHelloOperation *, int);
+};
+struct PuduHelloHandler {
+  const PuduHelloHandlerVtbl *vtbl;
+  LONG references;
+  std::string *ticket;
+};
+
+ULONG STDMETHODCALLTYPE pudu_hello_add_ref(PuduHelloHandler *self) { return (ULONG)InterlockedIncrement(&self->references); }
+
+ULONG STDMETHODCALLTYPE pudu_hello_release(PuduHelloHandler *self) {
+  LONG left = InterlockedDecrement(&self->references);
+  if (left == 0) {
+    delete self->ticket;
+    delete self;
+  }
+  return (ULONG)left;
+}
+
+HRESULT STDMETHODCALLTYPE pudu_hello_query(PuduHelloHandler *self, REFIID riid, void **out) {
+  if (IsEqualIID(riid, PUDU_IID_UNKNOWN) || IsEqualIID(riid, PUDU_IID_HELLO_COMPLETED) || IsEqualIID(riid, PUDU_IID_AGILE)) {
+    *out = self;
+    pudu_hello_add_ref(self);
+    return S_OK;
+  }
+  *out = nullptr;
+  return E_NOINTERFACE;
+}
+
+HRESULT STDMETHODCALLTYPE pudu_hello_invoke(PuduHelloHandler *self, PuduHelloOperation *operation, int status) {
+  const char *outcome = "failed";
+  int result = 0;
+  if (status == PUDU_ASYNC_COMPLETED && operation != nullptr && SUCCEEDED(operation->vtbl->GetResults(operation, &result)))
+    outcome = pudu_hello_outcome(result);
+  else if (status == PUDU_ASYNC_CANCELED)
+    outcome = "cancelled";
+  pudu_verified_later(*self->ticket, outcome);
+  return S_OK;
+}
+
+const PuduHelloHandlerVtbl PUDU_HELLO_HANDLER_VTBL = {pudu_hello_query, pudu_hello_add_ref, pudu_hello_release, pudu_hello_invoke};
 
 /* The prompt is owned by the application's first window, or the foreground window before one exists. */
 HWND pudu_hello_owner() {
@@ -214,45 +279,47 @@ HWND pudu_hello_owner() {
     if (entry.second != nullptr && entry.second->hwnd != nullptr) return entry.second->hwnd;
   return GetForegroundWindow();
 }
+
+/* Starts the verification; false when the verifier cannot be reached, which answers unavailable. */
+bool pudu_hello_request(const std::string &ticket, const std::string &reason) {
+  HMODULE combase = GetModuleHandleW(L"combase.dll");
+  if (combase == nullptr) combase = LoadLibraryW(L"combase.dll");
+  if (combase == nullptr) return false;
+  auto create = reinterpret_cast<PuduCreateString>(reinterpret_cast<void *>(GetProcAddress(combase, "WindowsCreateString")));
+  auto destroy = reinterpret_cast<PuduDeleteString>(reinterpret_cast<void *>(GetProcAddress(combase, "WindowsDeleteString")));
+  auto factory = reinterpret_cast<PuduActivationFactory>(reinterpret_cast<void *>(GetProcAddress(combase, "RoGetActivationFactory")));
+  if (create == nullptr || destroy == nullptr || factory == nullptr) return false;
+  static const wchar_t klass[] = L"Windows.Security.Credentials.UI.UserConsentVerifier";
+  PuduHstring name = nullptr;
+  if (FAILED(create(klass, (UINT32)(sizeof klass / sizeof klass[0] - 1), &name))) return false;
+  PuduHelloInterop *interop = nullptr;
+  HRESULT activated = factory(name, PUDU_IID_HELLO_INTEROP, reinterpret_cast<void **>(&interop));
+  destroy(name);
+  if (FAILED(activated) || interop == nullptr) return false;
+  std::wstring wide = pudu_wide(reason);
+  PuduHstring message = nullptr;
+  PuduHelloOperation *operation = nullptr;
+  HRESULT requested = E_FAIL;
+  if (SUCCEEDED(create(wide.c_str(), (UINT32)wide.size(), &message))) {
+    requested = interop->vtbl->RequestVerificationForWindowAsync(interop, pudu_hello_owner(), message, PUDU_IID_HELLO_OPERATION,
+                                                                 reinterpret_cast<void **>(&operation));
+    destroy(message);
+  }
+  interop->vtbl->Release(interop);
+  if (FAILED(requested) || operation == nullptr) return false;
+  auto *handler = new PuduHelloHandler{&PUDU_HELLO_HANDLER_VTBL, 1, new std::string(ticket)};
+  HRESULT attached = operation->vtbl->put_Completed(operation, handler);
+  pudu_hello_release(handler);
+  operation->vtbl->Release(operation);
+  if (FAILED(attached)) pudu_verified_later(ticket, "failed");
+  return true;
+}
 }  // namespace
-#endif
 
 static int32_t pudu_win_verify(const std::vector<std::string> &fields) {
-  const std::string &ticket = fields[2];
   if (fields[3].empty()) return pudu_refuse(PUDU_WEBVIEW_MALFORMED, "a verification needs a reason");
-#ifndef PUDU_WIN_HELLO
-  pudu_event({"verified", ticket, "unavailable"});
+  if (!pudu_hello_request(fields[2], fields[3])) pudu_event({"verified", fields[2], "unavailable"});
   return PUDU_WEBVIEW_DONE;
-#else
-  using Microsoft::WRL::Callback;
-  using Microsoft::WRL::ComPtr;
-  using Microsoft::WRL::Wrappers::HStringReference;
-  ComPtr<IUserConsentVerifierInterop> interop;
-  HStringReference verifier(RuntimeClass_Windows_Security_Credentials_UI_UserConsentVerifier);
-  if (FAILED(RoGetActivationFactory(verifier.Get(), IID_PPV_ARGS(&interop))) || interop == nullptr) {
-    pudu_event({"verified", ticket, "unavailable"});
-    return PUDU_WEBVIEW_DONE;
-  }
-  std::wstring message = pudu_wide(fields[3]);
-  HStringReference reason(message.c_str());
-  ComPtr<IAsyncOperation<UserConsentVerificationResult>> operation;
-  if (FAILED(interop->RequestVerificationForWindowAsync(pudu_hello_owner(), reason.Get(), IID_PPV_ARGS(&operation))) ||
-      operation == nullptr) {
-    pudu_event({"verified", ticket, "failed"});
-    return PUDU_WEBVIEW_DONE;
-  }
-  auto completed = Callback<IAsyncOperationCompletedHandler<UserConsentVerificationResult>>(
-      [ticket](IAsyncOperation<UserConsentVerificationResult> *done, AsyncStatus status) -> HRESULT {
-        UserConsentVerificationResult result = UserConsentVerificationResult::UserConsentVerificationResult_Canceled;
-        const char *outcome = "failed";
-        if (status == AsyncStatus::Completed && SUCCEEDED(done->GetResults(&result))) outcome = pudu_hello_outcome(result);
-        else if (status == AsyncStatus::Canceled) outcome = "cancelled";
-        pudu_verified_later(ticket, outcome);
-        return S_OK;
-      });
-  if (FAILED(operation->put_Completed(completed.Get()))) pudu_event({"verified", ticket, "failed"});
-  return PUDU_WEBVIEW_DONE;
-#endif
 }
 
 static int32_t pudu_win_system_command(const std::vector<std::string> &fields) {

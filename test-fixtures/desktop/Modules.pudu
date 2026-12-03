@@ -393,6 +393,9 @@ fn osIntegration(tally: Tally) -> Tally {
   t = check(t, "os requiredGrant maps notify", System.requiredGrant("notify") == Some("os:notify"))
   t = check(t, "os requiredGrant maps open-external", System.requiredGrant("open-external") == Some("os:open-external"))
   t = check(t, "os requiredGrant rejects unknown", System.requiredGrant("nope") == None)
+  // External URLs: only http(s) made of URI characters reach an opener, never through a shell.
+  t = check(t, "openable url accepts a query with &", System.openableUrl("https://ok.example/p?q=1&r=2"))
+  t = check(t, "openable url refuses spaces, quotes and other schemes", !System.openableUrl("https://a b") && !System.openableUrl("https://a\"b") && !System.openableUrl("javascript:alert(1)") && !System.openableUrl("https://a\nb"))
   // OS user verification: record, grant, page action, event and outcomes.
   t = check(t, "verify record", Auth.request("v1", "Unlock vault") == ["system", "verify", "v1", "Unlock vault"])
   t = check(t, "os requiredGrant maps verify", System.requiredGrant("verify") == Some("os:verify"))

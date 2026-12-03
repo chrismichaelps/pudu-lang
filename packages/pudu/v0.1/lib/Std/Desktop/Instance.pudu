@@ -3,8 +3,8 @@ module Std.Desktop.Instance
 import Std.Env as Env
 import Std.Fs as Fs
 import Std.Hex as Hex
+import Std.Io as Io
 import Std.Path as Path
-import Std.Process as Process
 
 /// An active single-instance lock owned by this process.
 export type InstanceLock = { path: Str, name: Str }
@@ -16,17 +16,16 @@ export fn lockPath(appName: Str) -> Str {
   Path.join(root, "pudu-instance-" + digest + ".lock")
 }
 
-/// Atomically acquires the single-instance lock for `appName`.
+/// Atomically acquires the single-instance lock for `appName`: creating the
+/// lock directory succeeds for exactly one process on every platform, with no
+/// helper program (on Windows `mkdir` is a shell builtin, not a program).
 export fn acquire(appName: Str) -> Result[InstanceLock, Str] {
   let target = lockPath(appName)
-  let res = match Process.run("mkdir", &[target]) {
-    case Ok(found) => found
-    case Err(why) => { return Err("single-instance lock failed: {why}") }
+  match createDirectoryExclusive(target) {
+    case Ok(_) => Ok(InstanceLock{path: target, name: appName})
+    case Err(_) if Io.exists(target) => Err("{appName} is already running")
+    case Err(why) => Err("single-instance lock failed: {why}")
   }
-  if res.status != 0 {
-    return Err("{appName} is already running")
-  }
-  Ok(InstanceLock{path: target, name: appName})
 }
 
 /// Releases an acquired single-instance lock.
