@@ -17,6 +17,15 @@ module Pudu.Cli.Progress
   , milliseconds
   , Paint (..)
   , painter
+  , BuildPipeline
+  , startBuildPipeline
+  , startPipelineStep
+  , finishPipelineStep
+  , failPipelineStep
+  , runPipelineStep
+  , finishBuildPipeline
+  , finishBuildPipelineWith
+  , formatByteSize
   ) where
 
 import Control.Concurrent (ThreadId, forkIO, killThread, threadDelay)
@@ -166,9 +175,122 @@ data Paint = Paint
   }
 
 painter :: IO Paint
-painter = do
-  terminal <- hIsTerminalDevice stdout
+painter = painterFor stdout
+
+painterFor :: Handle -> IO Paint
+painterFor handle = do
+  terminal <- hIsTerminalDevice handle
   noColor <- lookupEnv "NO_COLOR"
   let on = terminal && maybe True null noColor
       wrap code text = if on then "\ESC[" <> code <> "m" <> text <> "\ESC[0m" else text
   pure (Paint (wrap "32") (wrap "31") (wrap "33") (wrap "2") (wrap "1"))
+
+{-| Live build pipeline renderer on `stderr`. Each stage shows a spinner and
+    elapsed timer on a TTY, or flushed streaming lines when redirected. -}
+data ActiveStep = ActiveStep
+  { activeIndex :: !Int
+  , activeLabel :: !Text
+  , activeStartedAt :: !UTCTime
+  , activeTicker :: !(Maybe ThreadId)
+  }
+
+data BuildPipeline = BuildPipeline
+  { pipelineStartedAt :: !UTCTime
+  , pipelineTotal :: !Int
+  , pipelineNextIndex :: !(MVar Int)
+  , pipelineActive :: !(MVar (Maybe ActiveStep))
+  , pipelineTerminal :: !Bool
+  , pipelinePaint :: !Paint
+  }
+
+startBuildPipeline :: Text -> Text -> Int -> IO BuildPipeline
+startBuildPipeline name target total = do
+  started <- getCurrentTime
+  nextIdx <- newMVar 1
+  active <- newMVar Nothing
+  terminal <- hIsTerminalDevice stderr
+  paint <- painterFor stderr
+  TextIO.hPutStrLn stderr
+    (paintStrong paint ("▸ Building " <> name) <> " " <> paintDim paint ("(" <> target <> ")"))
+  hFlush stderr
+  pure (BuildPipeline started total nextIdx active terminal paint)
+
+startPipelineStep :: BuildPipeline -> Text -> IO ()
+startPipelineStep pipeline label = do
+  now <- getCurrentTime
+  idx <- withMVar (pipelineNextIndex pipeline) pure
+  modifyMVar_ (pipelineNextIndex pipeline) (pure . (+ 1))
+  let prefix = "[" <> Text.pack (show idx) <> "/" <> Text.pack (show (pipelineTotal pipeline)) <> "] "
+  ticker <-
+    if pipelineTerminal pipeline
+      then do
+        let tick n = do
+              t <- getCurrentTime
+              let line = "  " <> paintChanged (pipelinePaint pipeline) (spinner n)
+                    <> " " <> paintDim (pipelinePaint pipeline) prefix
+                    <> label <> "  " <> paintDim (pipelinePaint pipeline) (seconds t now)
+              TextIO.hPutStr stderr ("\r\ESC[K" <> line)
+              hFlush stderr
+              threadDelay 80000
+              tick (n + 1)
+        Just <$> forkIO (tick 0)
+      else do
+        TextIO.hPutStrLn stderr ("  " <> prefix <> label <> " ...")
+        hFlush stderr
+        pure Nothing
+  modifyMVar_ (pipelineActive pipeline) (const (pure (Just (ActiveStep idx label now ticker))))
+
+finishPipelineStep :: BuildPipeline -> Maybe Text -> IO ()
+finishPipelineStep pipeline detail = settlePipelineStep pipeline True detail
+
+failPipelineStep :: BuildPipeline -> Maybe Text -> IO ()
+failPipelineStep pipeline detail = settlePipelineStep pipeline False detail
+
+settlePipelineStep :: BuildPipeline -> Bool -> Maybe Text -> IO ()
+settlePipelineStep pipeline ok detail = do
+  now <- getCurrentTime
+  prev <- withMVar (pipelineActive pipeline) pure
+  modifyMVar_ (pipelineActive pipeline) (const (pure Nothing))
+  case prev of
+    Nothing -> pure ()
+    Just step -> do
+      mapM_ killThread (activeTicker step)
+      when (pipelineTerminal pipeline) $ do
+        TextIO.hPutStr stderr "\r\ESC[K"
+      let paint = pipelinePaint pipeline
+          glyph = if ok then paintAdded paint "✓" else paintRemoved paint "✗"
+          prefix = paintDim paint ("[" <> Text.pack (show (activeIndex step)) <> "/" <> Text.pack (show (pipelineTotal pipeline)) <> "] ")
+          extra = maybe "" (\d -> " " <> paintDim paint ("· " <> d)) detail
+          dur = paintDim paint (seconds now (activeStartedAt step))
+      TextIO.hPutStrLn stderr ("  " <> glyph <> " " <> prefix <> activeLabel step <> extra <> "  " <> dur)
+      hFlush stderr
+
+runPipelineStep :: BuildPipeline -> Text -> IO a -> IO a
+runPipelineStep pipeline label action = do
+  startPipelineStep pipeline label
+  result <- action
+  finishPipelineStep pipeline Nothing
+  pure result
+
+finishBuildPipeline :: BuildPipeline -> Text -> IO ()
+finishBuildPipeline pipeline summary = finishBuildPipelineWith pipeline summary []
+
+finishBuildPipelineWith :: BuildPipeline -> Text -> [(Text, Text)] -> IO ()
+finishBuildPipelineWith pipeline summary details = do
+  now <- getCurrentTime
+  let paint = pipelinePaint pipeline
+  TextIO.hPutStrLn stderr
+    (paintAdded paint "✓" <> " " <> paintStrong paint summary <> " " <> paintDim paint ("(" <> seconds now (pipelineStartedAt pipeline) <> ")"))
+  mapM_ (\(label, value) ->
+    let pad = Text.replicate (max 1 (12 - Text.length label)) " "
+     in TextIO.hPutStrLn stderr ("  " <> paintDim paint label <> pad <> value)) details
+  hFlush stderr
+
+formatByteSize :: Integer -> Text
+formatByteSize bytes
+  | bytes >= 1048576 =
+      Text.pack (show (fromIntegral (round (fromIntegral bytes / 104857.6 :: Double) :: Int) / 10 :: Double)) <> " MB"
+  | bytes >= 1024 =
+      Text.pack (show (fromIntegral (round (fromIntegral bytes / 102.4 :: Double) :: Int) / 10 :: Double)) <> " KB"
+  | otherwise =
+      Text.pack (show bytes) <> " B"

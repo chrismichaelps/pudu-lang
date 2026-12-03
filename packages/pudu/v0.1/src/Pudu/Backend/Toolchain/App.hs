@@ -10,8 +10,10 @@
 -}
 module Pudu.Backend.Toolchain.App
   ( AppRequest (..)
+  , BuildPhase (..)
   , bundleIdentifier
   , compileApp
+  , compileAppWith
   , infoPlist
   , infoPlistWith
   , privacyManifest
@@ -43,7 +45,7 @@ import Pudu.Backend.Toolchain.HostSources (iosHostSources)
 import Pudu.Backend.Toolchain.Library (LibraryProducts (..), LibraryRequest (..), appleTools, compileLibrary, invoke)
 import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), problemText, timeoutSeconds, tryIO)
 import Pudu.Backend.Toolchain.Release (ReleaseConfig (..), entitlementsPlist, iosIconPlistEntries, iosSigningOptions, stageIosIcon)
-import System.Directory (copyFile, createDirectory, doesFileExist, findExecutable, removeDirectoryRecursive)
+import System.Directory (copyFile, createDirectory, doesFileExist, findExecutable, getFileSize, removeDirectoryRecursive)
 import System.FilePath (takeDirectory, takeFileName, (</>))
 import System.IO.Error (isAlreadyExistsError)
 import Pudu.Compiler.Manifest (AppConfig (..), defaultAppConfig)
@@ -88,28 +90,43 @@ hostFrameworks =
   , "WebKit", "CoreMedia", "ContactsUI", "Contacts", "StoreKit", "EventKit", "EventKitUI", "MessageUI"
   , "MapKit", "AuthenticationServices", "CoreTelephony", "BackgroundTasks", "CoreLocation", "Speech", "CoreBluetooth", "AudioToolbox" ]
 
+{-| Live build stage events reported during application assembly. -}
+data BuildPhase
+  = PhaseStart !Text
+  | PhaseDone !(Maybe Text)
+  | PhaseFail !(Maybe Text)
+  deriving stock (Eq, Show)
+
 {-| The application at the output path, answering the tools' warnings and the
     platform ledger's findings that let the build proceed. A device
     application needs a signing identity and is not built yet. -}
 compileApp :: AppRequest -> IO (Either ToolchainFailure (Text, [Finding]))
-compileApp request = case nativeTargetPlatform (appTarget request) of
-  ApplePlatform sdk | appleSdkName sdk == simulatorSdk -> buildBundle request sdk
+compileApp = compileAppWith (const (pure ()))
+
+compileAppWith :: (BuildPhase -> IO ()) -> AppRequest -> IO (Either ToolchainFailure (Text, [Finding]))
+compileAppWith onPhase request = case nativeTargetPlatform (appTarget request) of
+  ApplePlatform sdk | appleSdkName sdk == simulatorSdk -> buildBundle onPhase request sdk
   AndroidPlatform -> do
+    onPhase (PhaseStart "Compile Android native APK")
     tools <- androidTools (nativeTargetName (appTarget request)) True
     case tools of
-      Left failure -> pure (Left failure)
+      Left failure -> onPhase (PhaseFail Nothing) >> pure (Left failure)
       Right found -> do
         listed <- assetsOf request
         case listed of
-          Left failure -> pure (Left failure)
-          Right files ->
-            fmap (, []) <$> compileApkWith found (appSource request) (appExports request) (appName request)
+          Left failure -> onPhase (PhaseFail Nothing) >> pure (Left failure)
+          Right files -> do
+            res <- fmap (, []) <$> compileApkWith found (appSource request) (appExports request) (appName request)
               (appIdentity request) (androidEntries (appPermissions request)) (appConfig request) (appRelease request)
               (appOutput request) ((, files) <$> appAssets request)
+            case res of
+              Left _ -> onPhase (PhaseFail Nothing)
+              Right _ -> onPhase (PhaseDone Nothing)
+            pure res
   _ -> pure (Left (ToolchainTargetUnbuilt (nativeTargetName (appTarget request) <> " applications, which need a signing identity,")))
 
-buildBundle :: AppRequest -> AppleSdk -> IO (Either ToolchainFailure (Text, [Finding]))
-buildBundle request sdk = do
+buildBundle :: (BuildPhase -> IO ()) -> AppRequest -> AppleSdk -> IO (Either ToolchainFailure (Text, [Finding]))
+buildBundle onPhase request sdk = do
   seconds <- timeoutSeconds
   tools <- appleTools target sdk seconds
   signer <- findExecutable "codesign"
@@ -127,10 +144,18 @@ buildBundle request sdk = do
   target = nativeTargetName (appTarget request)
   output = appOutput request
   name = Text.unpack (appName request)
+  fmtSize bytes
+    | bytes >= 1048576 =
+        Text.pack (show (fromIntegral (round (fromIntegral bytes / 104857.6 :: Double) :: Int) / 10 :: Double)) <> " MB"
+    | bytes >= 1024 =
+        Text.pack (show (fromIntegral (round (fromIntegral bytes / 102.4 :: Double) :: Int) / 10 :: Double)) <> " KB"
+    | otherwise = Text.pack (show bytes) <> " B"
+  fileSizeText path = either (const Nothing) (Just . fmtSize) <$> tryIO (getFileSize path)
   assemble seconds root clang codesign directory = do
     let library = directory </> "libprogram.a"
         hostObject = directory </> "pudu_ios_host.o"
         bundle = directory </> (name <> ".app")
+    onPhase (PhaseStart "Compile C11 & runtime -> libprogram.a")
     built <- compileLibrary LibraryRequest
       { librarySource = appSource request
       , libraryOutput = library
@@ -138,61 +163,84 @@ buildBundle request sdk = do
       , libraryExports = appExports request
       }
     case built of
-      Left failure -> pure (Left failure)
-      Right products -> assetsOf request >>= either (pure . Left) (\files -> do
-        prepared <- tryIO (do
-          createDirectory bundle
-          hasIcon <- case releaseIcon (appRelease request) of
-            Nothing -> pure False
-            Just iconPath -> do
-              present <- doesFileExist iconPath
-              if present then stageIosIcon iconPath bundle >> pure True else pure False
-          ByteString.writeFile (bundle </> "Info.plist") (Encoding.encodeUtf8 (infoPlistWith (appName request) (appIdentity request) (appleUsageKeys (appPermissions request)) (appConfig request) hasIcon))
-          ByteString.writeFile (bundle </> "PrivacyInfo.xcprivacy") (Encoding.encodeUtf8 privacyManifest)
-          ByteString.writeFile (directory </> "entitlements.xcent") (Encoding.encodeUtf8 (simulatedEntitlements (identityIdentifier (appIdentity request))))
-          mapM_ (\assets -> stageAssets assets files (bundle </> "assets")) (appAssets request))
-        case prepared of
-          Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
-          Right () -> do
-            hostBuilt <- compileIosHostObject clang root sdk (map Text.unpack (appleFlags (appPermissions request))) directory hostObject seconds
-            -- The simulator reads an application's entitlements from its
-            -- executable, as XML and as DER; derq writes the DER form.
-            encoded <- either (pure . Left) (\w -> fmap (const w) <$> invoke "/usr/bin/derq"
-              ["query", "-f", "xml", "-i", directory </> "entitlements.xcent", "-o", directory </> "entitlements.der", "--raw"] seconds) hostBuilt
-            case encoded of
-              Left failure -> pure (Left failure)
-              Right hostWarnings -> do
-                linked <- invoke clang
-                  (["-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-fobjc-arc", "-O2", hostObject, library]
-                    <> map Text.unpack (libraryLinks products)
-                    <> concat [["-framework", framework] | framework <- hostFrameworks <> map Text.unpack (appleFrameworks (appPermissions request))]
-                    <> concat [["-Xlinker", flag] | flag <- ["-sectcreate", "__TEXT", "__entitlements", directory </> "entitlements.xcent"]]
-                    <> concat [["-Xlinker", flag] | flag <- ["-sectcreate", "__TEXT", "__ents_der", directory </> "entitlements.der"]]
-                    <> ["-o", bundle </> name])
-                  seconds
-                (signIdentity, maybeProfile) <- iosSigningOptions
-                let entPath = directory </> "app.entitlements"
-                entArgs <- case entitlementsPlist (appRelease request) of
-                  Nothing -> pure []
-                  Just xml -> do
-                    ByteString.writeFile entPath (Encoding.encodeUtf8 xml)
-                    pure ["--entitlements", entPath]
-                case maybeProfile of
-                  Just profPath -> do
-                    ok <- doesFileExist profPath
-                    if ok then copyFile profPath (bundle </> "embedded.mobileprovision") else pure ()
-                  Nothing -> pure ()
-                signed <- either (pure . Left) (\warnings -> fmap (const warnings) <$> invoke codesign (["--force", "--sign", signIdentity] <> entArgs <> [bundle]) seconds) linked
-                case signed of
-                  Left failure -> pure (Left failure)
-                  Right warnings -> do
-                    published <- tryIO (publish bundle output)
-                    pure $ case published of
-                      Left problem
-                        | isAlreadyExistsError problem -> Left (ToolchainPublishFailed ("application output already exists: " <> Text.pack output))
-                        | otherwise -> Left (ToolchainPublishFailed (problemText problem))
-                      Right () ->
-                        Right (Text.strip (Text.unlines (filter (not . Text.null) [libraryWarnings products, hostWarnings, warnings])), libraryFindings products))
+      Left failure -> onPhase (PhaseFail Nothing) >> pure (Left failure)
+      Right products -> do
+        libSz <- fileSizeText library
+        onPhase (PhaseDone libSz)
+        assetsOf request >>= either (pure . Left) (\files -> do
+          onPhase (PhaseStart "Stage bundle, Info.plist & app icons")
+          prepared <- tryIO (do
+            createDirectory bundle
+            hasIcon <- case releaseIcon (appRelease request) of
+              Nothing -> pure False
+              Just iconPath -> do
+                present <- doesFileExist iconPath
+                if present then stageIosIcon iconPath bundle >> pure True else pure False
+            ByteString.writeFile (bundle </> "Info.plist") (Encoding.encodeUtf8 (infoPlistWith (appName request) (appIdentity request) (appleUsageKeys (appPermissions request)) (appConfig request) hasIcon))
+            ByteString.writeFile (bundle </> "PrivacyInfo.xcprivacy") (Encoding.encodeUtf8 privacyManifest)
+            ByteString.writeFile (directory </> "entitlements.xcent") (Encoding.encodeUtf8 (simulatedEntitlements (identityIdentifier (appIdentity request))))
+            mapM_ (\assets -> stageAssets assets files (bundle </> "assets")) (appAssets request))
+          case prepared of
+            Left problem -> onPhase (PhaseFail Nothing) >> pure (Left (ToolchainPublishFailed (problemText problem)))
+            Right () -> do
+              onPhase (PhaseDone Nothing)
+              onPhase (PhaseStart "Compile iOS host & link Mach-O")
+              hostBuilt <- compileIosHostObject clang root sdk (map Text.unpack (appleFlags (appPermissions request))) directory hostObject seconds
+              -- The simulator reads an application's entitlements from its
+              -- executable, as XML and as DER; derq writes the DER form.
+              encoded <- either (pure . Left) (\w -> fmap (const w) <$> invoke "/usr/bin/derq"
+                ["query", "-f", "xml", "-i", directory </> "entitlements.xcent", "-o", directory </> "entitlements.der", "--raw"] seconds) hostBuilt
+              case encoded of
+                Left failure -> onPhase (PhaseFail Nothing) >> pure (Left failure)
+                Right hostWarnings -> do
+                  linked <- invoke clang
+                    (["-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-fobjc-arc", "-Os", "-Wl,-dead_strip", "-Wl,-dead_strip_dylibs", "-Wl,-S"
+                      , "-Wl,-u,_pudu_ui_apply", "-Wl,-u,_pudu_ui_wait", "-Wl,-u,_pudu_ui_event_detail"
+                      , "-Wl,-u,_pudu_ui_event_word_count", "-Wl,-u,_pudu_ui_event_word", "-Wl,-u,_pudu_ui_event_text"
+                      , hostObject, library]
+                      <> map Text.unpack (libraryLinks products)
+                      <> concat [["-framework", framework] | framework <- hostFrameworks <> map Text.unpack (appleFrameworks (appPermissions request))]
+                      <> concat [["-Xlinker", flag] | flag <- ["-sectcreate", "__TEXT", "__entitlements", directory </> "entitlements.xcent"]]
+                      <> concat [["-Xlinker", flag] | flag <- ["-sectcreate", "__TEXT", "__ents_der", directory </> "entitlements.der"]]
+                      <> ["-o", bundle </> name])
+                    seconds
+                  case linked of
+                    Left failure -> onPhase (PhaseFail Nothing) >> pure (Left failure)
+                    Right linkWarnings -> do
+                      onPhase (PhaseDone Nothing)
+                      onPhase (PhaseStart "Strip, codesign & publish .app")
+                      (signIdentity, maybeProfile) <- iosSigningOptions
+                      let entPath = directory </> "app.entitlements"
+                      entArgs <- case entitlementsPlist (appRelease request) of
+                        Nothing -> pure []
+                        Just xml -> do
+                          ByteString.writeFile entPath (Encoding.encodeUtf8 xml)
+                          pure ["--entitlements", entPath]
+                      case maybeProfile of
+                        Just profPath -> do
+                          ok <- doesFileExist profPath
+                          if ok then copyFile profPath (bundle </> "embedded.mobileprovision") else pure ()
+                        Nothing -> pure ()
+                      stripTool <- findExecutable "strip"
+                      case stripTool of
+                        Just st -> void (tryIO (invoke st ["-x", bundle </> name] seconds))
+                        Nothing -> pure ()
+                      binSz <- fileSizeText (bundle </> name)
+                      signed <- fmap (const linkWarnings) <$> invoke codesign (["--force", "--sign", signIdentity] <> entArgs <> [bundle]) seconds
+                      case signed of
+                        Left failure -> onPhase (PhaseFail Nothing) >> pure (Left failure)
+                        Right warnings -> do
+                          published <- tryIO (publish bundle output)
+                          case published of
+                            Left problem -> do
+                              onPhase (PhaseFail Nothing)
+                              pure $ Left $
+                                if isAlreadyExistsError problem
+                                  then ToolchainPublishFailed ("application output already exists: " <> Text.pack output)
+                                  else ToolchainPublishFailed (problemText problem)
+                            Right () -> do
+                              onPhase (PhaseDone (fmap ("Mach-O " <>) binSz))
+                              pure (Right (Text.strip (Text.unlines (filter (not . Text.null) [libraryWarnings products, hostWarnings, warnings])), libraryFindings products)))
 
 {-| Compiles the embedded Objective-C iOS host once per compiler, SDK, target
     and set of permission `defines`, which switch on each declared
@@ -200,7 +248,7 @@ buildBundle request sdk = do
     subsequent app build with the same set. -}
 compileIosHostObject :: FilePath -> FilePath -> AppleSdk -> [String] -> FilePath -> FilePath -> Int -> IO (Either ToolchainFailure Text)
 compileIosHostObject clang root sdk defines directory hostObject seconds = do
-  let compileArgs = ["-c", "-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-fobjc-arc", "-O2"] <> defines
+  let compileArgs = ["-c", "-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-fobjc-arc", "-Os", "-ffunction-sections", "-fdata-sections"] <> defines
       hostSource = Text.intercalate "\0" [Text.pack file <> "\n" <> Text.pack src | (file, src) <- iosHostSources]
   key <- nativeKey clang ("ios-host-obj" : compileArgs) hostSource
   cached <- maybe (pure Nothing) (`restoreNative` hostObject) key

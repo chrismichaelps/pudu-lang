@@ -2,9 +2,9 @@
 module Main (main) where
 
 import Control.Monad (filterM, forM_, unless, when)
-import Control.Exception (IOException, bracket, try)
+import Control.Exception (IOException, bracket, evaluate, try)
 import System.IO.Temp (withSystemTempDirectory)
-import Data.List (intercalate, isSuffixOf, sort, sortOn)
+import Data.List (intercalate, isPrefixOf, isSuffixOf, sort, sortOn)
 import Data.Maybe (fromMaybe)
 import GHC.Conc (getNumCapabilities, getNumProcessors, setNumCapabilities)
 import Pudu.Eval.Confinement (confine)
@@ -61,7 +61,16 @@ import Pudu.Backend.Emit (EmittedUnit (..), EntryForm (..), emitUnit)
 import Pudu.Backend.Target (NativeTarget (..), TargetRefusal (..), nativeTargetNamed, nativeTargetNames, targetRefusals)
 import Pudu.Cli.Api (apiCheck, apiIndex)
 import Pudu.Cli.Doctor (runDoctor)
-import Pudu.Backend.Toolchain.App (AppRequest (..), bundleIdentifier, compileApp)
+import Pudu.Cli.Progress
+  ( failPipelineStep
+  , finishBuildPipeline
+  , finishBuildPipelineWith
+  , finishPipelineStep
+  , formatByteSize
+  , startBuildPipeline
+  , startPipelineStep
+  )
+import Pudu.Backend.Toolchain.App (AppRequest (..), BuildPhase (..), bundleIdentifier, compileAppWith)
 import Pudu.Backend.Toolchain.Assets (assetDirectory)
 import Pudu.Backend.Permissions (PermissionProblem (..), requestedKinds, settlePermissions)
 import Pudu.Backend.Identity (Identity (..), IdentityProblem (..), defaultIdentity, settleIdentity)
@@ -120,7 +129,7 @@ import System.Process
   )
 import Control.Concurrent (threadDelay)
 import Data.Time.Clock (UTCTime)
-import System.Exit (ExitCode (ExitFailure), exitFailure, exitSuccess, exitWith)
+import System.Exit (ExitCode (ExitFailure, ExitSuccess), exitFailure, exitSuccess, exitWith)
 import System.IO
   ( BufferMode (LineBuffering)
   , hIsTerminalDevice
@@ -459,6 +468,7 @@ runCommand = do
         hPutStrLn stderr ("pudu build: " <> problem)
         exitFailure
       Right request -> runBuild style request
+    ("ios" : rest) -> runIosCommand style rest
     ("test" : paths) -> testPaths style paths
     {-| `search` names two commands. Source paths after the query select the
         declaration search; words alone search published packages. -}
@@ -493,6 +503,95 @@ runCommand = do
       hPutStrLn stderr ("pudu: unknown command '" <> unknown <> "'")
       usage
       exitFailure
+
+{-| Streamlined iOS developer workflow:
+      pudu ios build [entry.pudu] [-o Out.app] [--release] [--emit-c out.c]
+      pudu ios run   [entry.pudu] [-o Out.app] [--udid <sim>] [--emit-c out.c] -}
+runIosCommand :: RenderStyle -> [String] -> IO ()
+runIosCommand style args = case args of
+  ("build" : rest) -> runIosAction style False rest
+  ("run" : rest) -> runIosAction style True rest
+  ("--help" : _) -> iosUsage
+  ("help" : _) -> iosUsage
+  [] -> iosUsage
+  (other : _) -> do
+    hPutStrLn stderr ("pudu ios: unknown subcommand '" <> other <> "' (use 'build' or 'run')")
+    iosUsage
+    exitFailure
+
+iosUsage :: IO ()
+iosUsage =
+  mapM_ TextIO.putStrLn
+    [ "usage:"
+    , "  pudu ios build [file.pudu] [-o Out.app] [--release] [--emit-c out.c]"
+    , "      Build a native iOS application (simulator by default; --release for ios-arm64 device)"
+    , "  pudu ios run [file.pudu] [-o Out.app] [--udid <device>] [--emit-c out.c]"
+    , "      Build, install, and launch the iOS application on a booted iOS Simulator"
+    ]
+
+runIosAction :: RenderStyle -> Bool -> [String] -> IO ()
+runIosAction style launch rest = case parseIosArgs Nothing Nothing Nothing Nothing False rest of
+  Left problem -> hPutStrLn stderr ("pudu ios: " <> problem) >> exitFailure
+  Right (mFile, mOut, mEmitC, mUdid, isRelease) -> do
+    entryPath <- case mFile of
+      Just p -> pure p
+      Nothing -> discoverIosEntry
+    let chosenTarget = if isRelease && not launch then "ios-arm64" else "ios-simulator-arm64"
+        appNameText = Text.pack (defaultTargetName entryPath)
+        outPath = fromMaybe (defaultTargetName entryPath <> ".app") mOut
+        req = BuildRequest
+          { buildPath = entryPath
+          , buildOutput = Just outPath
+          , buildRuntime = Nothing
+          , buildTarget = Just chosenTarget
+          , buildNative = True
+          , buildApp = True
+          , buildEmitC = mEmitC
+          }
+    runBuild style req
+    when launch $ do
+      mRoot <- findManifestRoot (takeDirectory entryPath)
+      manifest <- maybe (pure emptyManifest) readManifest mRoot
+      let fallback = defaultIdentity appNameText (bundleIdentifier appNameText)
+          identified = settleIdentity fallback (manifestAppLines manifest)
+          bundleId = Text.unpack (identityIdentifier (either (const fallback) id identified))
+          simTarget = fromMaybe "booted" mUdid
+      TextIO.hPutStrLn stderr ("▸ Installing " <> Text.pack outPath <> " on iOS Simulator (" <> Text.pack simTarget <> ")...")
+      installCode <- runToolSync "xcrun" ["simctl", "install", simTarget, outPath]
+      when (installCode /= ExitSuccess) $ do
+        hPutStrLn stderr "pudu ios run: failed to install app (is an iOS Simulator booted? Try: open -a Simulator)"
+        exitFailure
+      TextIO.hPutStrLn stderr ("▸ Launching " <> Text.pack bundleId <> "...")
+      launchCode <- runToolSync "xcrun" ["simctl", "launch", simTarget, bundleId]
+      when (launchCode /= ExitSuccess) $ do
+        hPutStrLn stderr ("pudu ios run: failed to launch " <> bundleId)
+        exitFailure
+ where
+  parseIosArgs file out emitC udid rel arguments = case arguments of
+    [] -> Right (file, out, emitC, udid, rel)
+    ("-o" : value : more) -> parseIosArgs file (Just value) emitC udid rel more
+    ("--emit-c" : value : more) -> parseIosArgs file out (Just value) udid rel more
+    ("--udid" : value : more) -> parseIosArgs file out emitC (Just value) rel more
+    ("--release" : more) -> parseIosArgs file out emitC udid True more
+    ("--device" : more) -> parseIosArgs file out emitC udid True more
+    ("--simulator" : more) -> parseIosArgs file out emitC udid False more
+    (value : more)
+      | "-" `isPrefixOf` value -> Left ("unknown option '" <> value <> "'")
+      | file == Nothing -> parseIosArgs (Just value) out emitC udid rel more
+      | otherwise -> Left ("more than one file given: '" <> value <> "'")
+  runToolSync cmd cmdArgs = do
+    (_, _, _, ph) <- createProcess (proc cmd cmdArgs)
+    waitForProcess ph
+  discoverIosEntry = do
+    entries <- listDirectory "."
+    let puduFiles = sort (filter (".pudu" `isSuffixOf`) entries)
+    case puduFiles of
+      [single] -> pure single
+      _ | "Main.pudu" `elem` puduFiles -> pure "Main.pudu"
+      _ | "App.pudu" `elem` puduFiles -> pure "App.pudu"
+      _ -> do
+        hPutStrLn stderr "pudu ios: pass the entry .pudu file (e.g. pudu ios build Pulse.pudu)"
+        exitFailure
 
 listToPath :: [String] -> Maybe FilePath
 listToPath values = case values of
@@ -675,6 +774,7 @@ data BuildRequest = BuildRequest
   , buildTarget :: !(Maybe String)
   , buildNative :: !Bool
   , buildApp :: !Bool
+  , buildEmitC :: !(Maybe FilePath)
   }
 
 {-| `--app` asks for an application bundle rather than a library; it is read
@@ -685,8 +785,8 @@ buildArguments given = case length (filter (== "--app") given) of
   1 -> parsed True
   _ -> Left "--app given more than once"
  where
-  parsed app = (\request -> request{buildApp = app}) <$> go Nothing Nothing Nothing Nothing False (filter (/= "--app") given)
-  go path target runtime host native arguments = case arguments of
+  parsed app = (\request -> request{buildApp = app}) <$> go Nothing Nothing Nothing Nothing Nothing False (filter (/= "--app") given)
+  go path target runtime host emitC native arguments = case arguments of
     [] -> case path of
       Nothing -> Left "no file given"
       Just found ->
@@ -698,35 +798,43 @@ buildArguments given = case length (filter (== "--app") given) of
             , buildTarget = host
             , buildNative = native
             , buildApp = False
+            , buildEmitC = emitC
             }
     ("-o" : rest) -> case rest of
       (value : remaining)
         | not (isFlag value) ->
             if target == Nothing
-              then go path (Just value) runtime host native remaining
+              then go path (Just value) runtime host emitC native remaining
               else Left "-o given more than once"
       _ -> Left "-o needs a name to write to"
+    ("--emit-c" : rest) -> case rest of
+      (value : remaining)
+        | not (isFlag value) ->
+            if emitC == Nothing
+              then go path target runtime host (Just value) native remaining
+              else Left "--emit-c given more than once"
+      _ -> Left "--emit-c needs a path to write the emitted C11 unit to"
     ("--runtime" : rest) -> case rest of
       (value : remaining)
         | not (isFlag value) ->
             if runtime == Nothing
-              then go path target (Just value) host native remaining
+              then go path target (Just value) host emitC native remaining
               else Left "--runtime given more than once"
       _ -> Left "--runtime needs the path of a runtime to attach the program to"
     ("--target" : rest) -> case rest of
       (value : remaining)
         | not (isFlag value) ->
             if host == Nothing
-              then go path target runtime (Just value) native remaining
+              then go path target runtime (Just value) emitC native remaining
               else Left "--target given more than once"
       _ -> Left "--target needs the name of the platform to build for"
     ("--native" : remaining) ->
       if native
         then Left "--native given more than once"
-        else go path target runtime host True remaining
+        else go path target runtime host emitC True remaining
     (value : remaining)
       | isFlag value -> Left ("unknown option '" <> value <> "'")
-      | path == Nothing -> go (Just value) target runtime host native remaining
+      | path == Nothing -> go (Just value) target runtime host emitC native remaining
       | otherwise -> Left ("more than one file given: '" <> value <> "'")
 
   isFlag value = case value of
@@ -739,6 +847,8 @@ buildArguments given = case length (filter (== "--app") given) of
     `--target` names a mobile platform; without it, a runtime pack. -}
 runBuild :: RenderStyle -> BuildRequest -> IO ()
 runBuild style request
+  | maybe False (const True) (buildEmitC request) && not (buildNative request) =
+      refusal "--emit-c writes the native C11 unit; give --native"
   | buildApp request && not (buildNative request) =
       refusal "--app builds a native application; give --native --target ios-simulator-arm64 --app"
   | buildApp request && not (maybe False appTarget (buildTarget request)) =
@@ -747,15 +857,17 @@ runBuild style request
   | buildNative request && namesRuntime =
       refusal "--native compiles the program itself, so --runtime has nothing to attach; give --native alone"
   | buildNative request = case buildTarget request of
-      Nothing -> buildNativeProgram style (buildPath request) target Nothing
+      Nothing -> buildNativeProgram style (buildPath request) target (buildEmitC request) Nothing
       Just value -> case nativeTargetNamed (Text.pack value) of
         Just platform
           | buildApp request ->
               buildNativeProgram style (buildPath request)
-                (maybe (defaultTargetName (buildPath request) <> appExtension value) id (buildOutput request)) (Just (platform, True))
+                (maybe (defaultTargetName (buildPath request) <> appExtension value) id (buildOutput request))
+                (buildEmitC request) (Just (platform, True))
           | otherwise ->
               buildNativeProgram style (buildPath request)
-                (maybe ("lib" <> defaultTargetName (buildPath request) <> ".a") id (buildOutput request)) (Just (platform, False))
+                (maybe ("lib" <> defaultTargetName (buildPath request) <> ".a") id (buildOutput request))
+                (buildEmitC request) (Just (platform, False))
         Nothing -> refusal ("--target with --native needs one of: " <> intercalate ", " (map Text.unpack nativeTargetNames))
   | otherwise = case (buildRuntime request, buildTarget request) of
       (Nothing, Nothing) -> buildProgram style (buildPath request) target Nothing
@@ -782,84 +894,139 @@ runBuild style request
     host, or into a static library a mobile target's application enters.
     Refusals and toolchain failures are rendered like every other diagnostic,
     so the output shape is the one a Pudu reader already knows. -}
-buildNativeProgram :: RenderStyle -> FilePath -> FilePath -> Maybe (NativeTarget, Bool) -> IO ()
-buildNativeProgram style path target requested = do
+buildNativeProgram :: RenderStyle -> FilePath -> FilePath -> Maybe FilePath -> Maybe (NativeTarget, Bool) -> IO ()
+buildNativeProgram style path target emitCPath requested = do
+  let programName = Text.pack (defaultTargetName path)
+      targetLabel = maybe "native" (nativeTargetName . fst) requested
+      totalSteps = case requested of
+        Just (chosen, True)
+          | "ios" `Text.isPrefixOf` nativeTargetName chosen -> 7
+          | otherwise -> 4
+        _ -> 4
+  pipeline <- startBuildPipeline programName targetLabel totalSteps
+  startPipelineStep pipeline "Parse & typecheck"
   program <- compileProgram path
   let diagnostics = programDiagnostics program
-  unless (null diagnostics) $
-    TextIO.putStrLn (renderProgramDiagnostics style program diagnostics)
   if hasErrors diagnostics
-    then exitFailure
-    else case rootCompileResult program >>= compileModule of
-      Nothing -> do
-        hPutStrLn stderr "pudu build: the program produced no module"
-        exitFailure
-      Just parsed -> case lowering entryPointName (maybe [] id (programNativeModules program)) of
-        LowerRefused refusals -> do
-          TextIO.putStrLn (renderProgramDiagnostics style program refusals)
+    then do
+      failPipelineStep pipeline Nothing
+      TextIO.putStrLn (renderProgramDiagnostics style program diagnostics)
+      exitFailure
+    else do
+      finishPipelineStep pipeline (Just (Text.pack (show (length (maybe [] id (programNativeModules program)))) <> " modules"))
+      unless (null diagnostics) $
+        TextIO.putStrLn (renderProgramDiagnostics style program diagnostics)
+      case rootCompileResult program >>= compileModule of
+        Nothing -> do
+          hPutStrLn stderr "pudu build: the program produced no module"
           exitFailure
-        Lowered core -> case lowerFrames core >>= emitUnit form versionText (programSources program) of
-          Left failure -> do
-            let at = maybe (moduleSpan parsed) id (frameFaultSpan failure)
-            TextIO.putStrLn (renderProgramDiagnostics style program [Native.nativeRefusal at (frameFaultMessage failure)])
-            exitFailure
-          Right unit -> case requested of
-            Nothing -> do
-              compiled <- compileNative ToolchainRequest{toolchainSource = emittedSource unit, toolchainOutput = target}
-              case compiled of
-                Left failure -> toolchainFailed style program (moduleSpan parsed) failure
-                Right warnings -> do
-                  unless (Text.null (Text.strip warnings)) $
-                    TextIO.putStrLn warnings
-                  TextIO.putStrLn (Text.pack target <> ": a native executable")
-            Just (chosen, app) -> case targetRefusals chosen (emittedParts unit) (emittedLibraries unit) of
-              refusals@(_ : _) -> do
-                let name = nativeTargetName chosen
-                TextIO.putStrLn (renderProgramDiagnostics style program
-                  [Native.targetRefusal (moduleSpan parsed) name (refusedConstruct refused) (refusedReason refused) | refused <- refusals])
-                exitFailure
-              [] | app -> do
-                let name = Text.pack (defaultTargetName path)
-                assets <- assetDirectory path
-                mRoot <- findManifestRoot (takeDirectory path)
-                manifest <- maybe (pure emptyManifest) readManifest mRoot
-                let (problems, permissions, unused) = settlePermissions (manifestPermissions manifest) (requestedKinds core)
-                    at = moduleSpan parsed
-                    fallback = defaultIdentity name (bundleIdentifier name)
-                    declaredVersion = [("version", version, 0) | Just version <- [manifestVersion manifest], not (any (\(key, _, _) -> key == "version") (manifestAppLines manifest))]
-                    identified = settleIdentity fallback (declaredVersion <> manifestAppLines manifest)
-                    identityProblems = either id (const []) identified
-                    identity = either (const fallback) id identified
-                    releaseCfg = maybe defaultReleaseConfig (\root -> releaseConfigOf root (manifestAppEntries manifest)) mRoot
-                unless (null problems && null identityProblems) $ do
-                  TextIO.putStrLn (renderProgramDiagnostics style program
-                    (map (permissionDiagnostic at) problems <> [Native.identityRefused at key line reason | IdentityProblem key line reason <- identityProblems]))
+        Just parsed -> do
+          startPipelineStep pipeline "Lower core & monomorphize"
+          lowered <- evaluate (lowering entryPointName (maybe [] id (programNativeModules program)))
+          case lowered of
+            LowerRefused refusals -> do
+              failPipelineStep pipeline Nothing
+              TextIO.putStrLn (renderProgramDiagnostics style program refusals)
+              exitFailure
+            Lowered core -> do
+              finishPipelineStep pipeline Nothing
+              startPipelineStep pipeline "Lower frames & emit C11"
+              emitted <- evaluate (lowerFrames core >>= emitUnit form versionText (programSources program))
+              case emitted of
+                Left failure -> do
+                  failPipelineStep pipeline Nothing
+                  let at = maybe (moduleSpan parsed) id (frameFaultSpan failure)
+                  TextIO.putStrLn (renderProgramDiagnostics style program [Native.nativeRefusal at (frameFaultMessage failure)])
                   exitFailure
-                mapM_ (TextIO.putStrLn . Native.permissionUnused) unused
-                compiled <- compileApp AppRequest
-                  { appSource = emittedSource unit, appOutput = target, appTarget = chosen
-                  , appExports = emittedExports unit, appName = name, appAssets = assets
-                  , appConfig = manifestApp manifest, appRelease = releaseCfg
-                  , appIdentity = identity, appPermissions = permissions }
-                case compiled of
-                  Left failure -> toolchainFailed style program (moduleSpan parsed) failure
-                  Right (warnings, findings) -> do
-                    unless (Text.null warnings) $
-                      TextIO.putStrLn warnings
-                    mapM_ (TextIO.putStrLn . Native.ledgerWarning) findings
-                    TextIO.putStrLn (Text.pack target <> ": an application for " <> nativeTargetName chosen <> ", identified as " <> identityIdentifier identity)
-              [] -> do
-                compiled <- compileLibrary LibraryRequest{librarySource = emittedSource unit, libraryOutput = target, libraryTarget = chosen, libraryExports = emittedExports unit}
-                case compiled of
-                  Left failure -> toolchainFailed style program (moduleSpan parsed) failure
-                  Right products -> do
-                    unless (Text.null (libraryWarnings products)) $
-                      TextIO.putStrLn (libraryWarnings products)
-                    mapM_ (TextIO.putStrLn . Native.ledgerWarning) (libraryFindings products)
-                    TextIO.putStrLn (Text.pack target <> ": a static library for " <> nativeTargetName chosen
-                      <> ", entered through pudu_program_run in " <> Text.pack (libraryHeader products))
-                    unless (null (libraryLinks products)) $
-                      TextIO.putStrLn ("link the host with: " <> Text.unwords (libraryLinks products))
+                Right unit -> do
+                  let src = emittedSource unit
+                      cBytes = toInteger (Text.length src)
+                      cLines = length (Text.lines src)
+                  _ <- evaluate cBytes
+                  case emitCPath of
+                    Nothing -> pure ()
+                    Just cPath -> TextIO.writeFile cPath src
+                  let emitNote = Text.pack (show cLines) <> " lines (" <> formatByteSize cBytes <> ")"
+                        <> maybe "" (\p -> " -> " <> Text.pack p) emitCPath
+                  finishPipelineStep pipeline (Just emitNote)
+                  case requested of
+                    Nothing -> do
+                      startPipelineStep pipeline "Compile native executable"
+                      compiled <- compileNative ToolchainRequest{toolchainSource = src, toolchainOutput = target}
+                      case compiled of
+                        Left failure -> failPipelineStep pipeline Nothing >> toolchainFailed style program (moduleSpan parsed) failure
+                        Right warnings -> do
+                          finishPipelineStep pipeline Nothing
+                          finishBuildPipeline pipeline ("Built " <> Text.pack target)
+                          unless (Text.null (Text.strip warnings)) $
+                            TextIO.putStrLn warnings
+                          TextIO.putStrLn (Text.pack target <> ": a native executable")
+                    Just (chosen, app) -> case targetRefusals chosen (emittedParts unit) (emittedLibraries unit) of
+                      refusals@(_ : _) -> do
+                        let name = nativeTargetName chosen
+                        TextIO.putStrLn (renderProgramDiagnostics style program
+                          [Native.targetRefusal (moduleSpan parsed) name (refusedConstruct refused) (refusedReason refused) | refused <- refusals])
+                        exitFailure
+                      [] | app -> do
+                        let name = programName
+                        assets <- assetDirectory path
+                        mRoot <- findManifestRoot (takeDirectory path)
+                        manifest <- maybe (pure emptyManifest) readManifest mRoot
+                        let (problems, permissions, unused) = settlePermissions (manifestPermissions manifest) (requestedKinds core)
+                            at = moduleSpan parsed
+                            fallback = defaultIdentity name (bundleIdentifier name)
+                            declaredVersion = [("version", version, 0) | Just version <- [manifestVersion manifest], not (any (\(key, _, _) -> key == "version") (manifestAppLines manifest))]
+                            identified = settleIdentity fallback (declaredVersion <> manifestAppLines manifest)
+                            identityProblems = either id (const []) identified
+                            identity = either (const fallback) id identified
+                            releaseCfg = maybe defaultReleaseConfig (\root -> releaseConfigOf root (manifestAppEntries manifest)) mRoot
+                        unless (null problems && null identityProblems) $ do
+                          TextIO.putStrLn (renderProgramDiagnostics style program
+                            (map (permissionDiagnostic at) problems <> [Native.identityRefused at key line reason | IdentityProblem key line reason <- identityProblems]))
+                          exitFailure
+                        mapM_ (TextIO.putStrLn . Native.permissionUnused) unused
+                        let onPhase phase = case phase of
+                              PhaseStart label -> startPipelineStep pipeline label
+                              PhaseDone detail -> finishPipelineStep pipeline detail
+                              PhaseFail detail -> failPipelineStep pipeline detail
+                        compiled <- compileAppWith onPhase AppRequest
+                          { appSource = src, appOutput = target, appTarget = chosen
+                          , appExports = emittedExports unit, appName = name, appAssets = assets
+                          , appConfig = manifestApp manifest, appRelease = releaseCfg
+                          , appIdentity = identity, appPermissions = permissions }
+                        case compiled of
+                          Left failure -> toolchainFailed style program (moduleSpan parsed) failure
+                          Right (warnings, findings) -> do
+                            binSz <- try (getFileSize (target </> Text.unpack name)) :: IO (Either IOException Integer)
+                            let binaryNote = either (const "built") (\b -> formatByteSize b <> " (-Os, dead-stripped, stripped)") binSz
+                                permsNote = if null permissions then "none" else Text.pack (show (length permissions)) <> " declared"
+                                summaryRows =
+                                  [ ("App", name <> " (" <> identityIdentifier identity <> ")")
+                                  , ("Target", nativeTargetName chosen)
+                                  , ("Binary", binaryNote)
+                                  , ("Permissions", permsNote)
+                                  , ("Run", "pudu ios run " <> Text.pack path)
+                                  ]
+                            finishBuildPipelineWith pipeline ("Built " <> Text.pack target) summaryRows
+                            unless (Text.null warnings) $
+                              TextIO.putStrLn warnings
+                            mapM_ (TextIO.putStrLn . Native.ledgerWarning) findings
+                            TextIO.putStrLn (Text.pack target <> ": an application for " <> nativeTargetName chosen <> ", identified as " <> identityIdentifier identity)
+                      [] -> do
+                        startPipelineStep pipeline "Compile static library"
+                        compiled <- compileLibrary LibraryRequest{librarySource = src, libraryOutput = target, libraryTarget = chosen, libraryExports = emittedExports unit}
+                        case compiled of
+                          Left failure -> failPipelineStep pipeline Nothing >> toolchainFailed style program (moduleSpan parsed) failure
+                          Right products -> do
+                            finishPipelineStep pipeline Nothing
+                            finishBuildPipeline pipeline ("Built " <> Text.pack target)
+                            unless (Text.null (libraryWarnings products)) $
+                              TextIO.putStrLn (libraryWarnings products)
+                            mapM_ (TextIO.putStrLn . Native.ledgerWarning) (libraryFindings products)
+                            TextIO.putStrLn (Text.pack target <> ": a static library for " <> nativeTargetName chosen
+                              <> ", entered through pudu_program_run in " <> Text.pack (libraryHeader products))
+                            unless (null (libraryLinks products)) $
+                              TextIO.putStrLn ("link the host with: " <> Text.unwords (libraryLinks products))
  where
   platform = fst <$> requested
   form = maybe ExecutableEntry (const EmbeddedEntry) platform
@@ -1405,6 +1572,8 @@ usage =
     , "                       ios-simulator-arm64, entered by a host application;"
     , "                       needs Xcode (android-arm64 and android-x86_64 are"
     , "                       reserved)"
+    , "  pudu ios build [file] [-o Out.app] [--release]  build a native iOS app"
+    , "  pudu ios run [file] [-o Out.app] [--udid id]    build, install & launch on iOS Simulator"
     , "  pudu test [path]...  discover and execute test fixtures"
     , "  pudu init [path] [--name @owner/repo] [--lib]  initialize an application or library"
     , "  pudu install [package]...  add dependencies, or install what pudu.toml"

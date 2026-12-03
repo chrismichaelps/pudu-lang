@@ -66,17 +66,18 @@ emitFunction callees (state, needs) (identity, function)
       let header =
             [ "static pudu_cell pudu_run_" <> number <> "(pudu_frame *frame) {"
             , "  (void)frame;" ]
-          before = length (emitOutput state)
-          opened = line state ("  goto " <> localLabel entry <> ";")
+          priorOutput = emitOutput state
+          opened = line state{emitOutput = []} ("  goto " <> localLabel entry <> ";")
       (emitted, selected) <- foldM (emitBlock Running) (opened, needs) blocks
       -- Unowned slots live in C locals: nothing outside this body reads them,
-      -- since unwinding releases only owned slots. Only the slots the body
-      -- mentions are declared, and the rewrite touches only its own lines.
-      let fresh = length (emitOutput emitted) - before
-          added = reverse (take fresh (emitOutput emitted))
-          used = [slot | slot <- locals, any (Text.isInfixOf (slotPlace slot)) added]
-          body = header <> concatMap localSlot used <> map (localize used) added
-          after = emitted{emitOutput = reverse body <> drop fresh (emitOutput emitted)}
+      -- since unwinding releases only owned slots. Single-pass rewrite collects
+      -- the referenced local slots while substituting `frame->slots[N]`.
+      let added = reverse (emitOutput emitted)
+          localMap = Map.fromList [(slotIndex slot, localName slot) | slot <- locals]
+          (usedSet, rewritten) = rewriteLocals localMap added
+          used = [slot | slot <- locals, Set.member (slotIndex slot) usedSet]
+          body = header <> concatMap localSlot used <> rewritten
+          after = emitted{emitOutput = reverse body <> priorOutput}
       -- The table keeps a body for calls through a value; it forwards here.
       pure (linesInto after
         [ "}"
@@ -117,10 +118,31 @@ emitFunction callees (state, needs) (identity, function)
     -- A parameter arrives in its frame slot; any other local starts zeroed.
     localSlot slot
       | Set.member (slotIndex slot) parameters = ["  pudu_cell " <> localName slot <> " = " <> slotPlace slot <> ";"]
-      | otherwise = ["  pudu_cell " <> localName slot <> ";", "  memset(&" <> localName slot <> ", 0, sizeof " <> localName slot <> ");"]
+      | otherwise = ["  pudu_cell " <> localName slot <> " = {0};"]
     localName slot = "pudu_s" <> slotIndex slot
     slotPlace slot = "frame->slots[" <> slotIndex slot <> "]"
-    localize used text = foldl' (\current slot -> Text.replace (slotPlace slot) (localName slot) current) text used
+    rewriteLocals localMap = go Set.empty []
+      where
+        go seen acc [] = (seen, reverse acc)
+        go seen acc (txt : rest) =
+          let (seen', txt') = rewriteLine localMap seen txt
+           in go seen' (txt' : acc) rest
+    rewriteLine localMap seen0 txt0 = go seen0 [] txt0
+      where
+        needle = "frame->slots["
+        needleLen = Text.length needle
+        go seen parts rest = case Text.breakOn needle rest of
+          (before, after)
+            | Text.null after -> (seen, Text.concat (reverse (before : parts)))
+            | otherwise ->
+                let body = Text.drop needleLen after
+                    (digits, tailPart) = Text.span (\c -> c >= '0' && c <= '9') body
+                 in case Text.uncons tailPart of
+                      Just (']', remaining)
+                        | Just replacement <- Map.lookup digits localMap ->
+                            go (Set.insert digits seen) (replacement : before : parts) remaining
+                      _ ->
+                        go seen (needle : before : parts) body
     emitBlock mode current block = do
       let (before, selected) = current
           target = frameBlockLabel block

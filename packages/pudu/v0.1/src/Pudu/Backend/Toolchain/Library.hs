@@ -31,6 +31,7 @@ import Pudu.Backend.Runtime.Host.Foreign (foreignLoaderMarker)
 import Pudu.Backend.Ledger (Finding, Purpose (..), appleLedger, assess, isRefusal)
 import Pudu.Backend.Target (AppleSdk (..), NativeTarget (..), TargetPlatform (..))
 import Pudu.Backend.Toolchain (compilerFlags)
+import Pudu.Backend.Toolchain.Cache (nativeKey, restoreNative, storeNative)
 import Pudu.Backend.Toolchain.HostSources (sqliteSourceMarker, sqliteSources)
 import Pudu.Backend.Toolchain.Probe (appleInstalled, findXcrun)
 import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), problemText, runTool, runToolOutput, timeoutSeconds, tryIO)
@@ -94,7 +95,7 @@ compileApple request sdk = do
         archivePath = directory </> "program.a"
         tlsFlags = maybe [] (\(include, _) -> ["-DPUDU_TLS_APPLE_TRUST", "-I", include]) tls
         archives = maybe [] snd tls
-        targetFlags = ["-target", Text.unpack (appleTriple sdk), "-isysroot", root]
+        targetFlags = ["-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-Os", "-ffunction-sections", "-fdata-sections"]
         frameworks = if null archives then [] else ["-framework", "Security", "-framework", "CoreFoundation"]
         links = ["-lz" | compressLibraryMarker `Text.isInfixOf` librarySource request] <> frameworks
         objects = objectPath : [sqliteObject | needsSqlite]
@@ -123,8 +124,7 @@ compileApple request sdk = do
           seconds
         sqliteCompiled <- if not needsSqlite
           then pure compiled
-          else either (pure . Left) (\w -> fmap (w <>) <$> invoke clang
-            (compilerFlags <> targetFlags <> ["-I", directory, "-c", sqlitePath, "-o", sqliteObject]) seconds) compiled
+          else either (pure . Left) (\w -> fmap (w <>) <$> compileSqliteObject clang (compilerFlags <> targetFlags) directory sqlitePath sqliteObject seconds) compiled
         checked <- either (pure . Left) (\warnings -> fmap (warnings <>) <$> checkProvider) sqliteCompiled
         archived <- either (pure . Left) (\warnings -> fmap (warnings,) <$> invoke archiver (["-static"] <> archiveFlags <> ["-o", archivePath] <> objects <> archives) seconds) checked
         case archived of
@@ -132,6 +132,23 @@ compileApple request sdk = do
           Right (compilerOutput, archiverOutput) ->
             publishLibrary request archivePath directory links (libraryExports request)
               [compilerOutput, archiverOutput] findings
+
+{-| Compile the amalgamated SQLite object once per compiler, target flags, and
+    bundled source content, reusing the cached `.o` across subsequent builds. -}
+compileSqliteObject :: FilePath -> [String] -> FilePath -> FilePath -> FilePath -> Int -> IO (Either ToolchainFailure Text)
+compileSqliteObject clang flags directory sqlitePath sqliteObject seconds = do
+  let sourceKey = Text.intercalate "\0" [Text.pack f <> "\n" <> Text.pack c | (f, c) <- sqliteSources]
+  key <- nativeKey clang ("sqlite-obj" : flags) sourceKey
+  cached <- maybe (pure Nothing) (`restoreNative` sqliteObject) key
+  case cached of
+    Just warnings -> pure (Right warnings)
+    Nothing -> do
+      compiled <- invoke clang (flags <> ["-I", directory, "-c", sqlitePath, "-o", sqliteObject]) seconds
+      case compiled of
+        Left failure -> pure (Left failure)
+        Right warnings -> do
+          maybe (pure ()) (\k -> storeNative k sqliteObject warnings) key
+          pure (Right warnings)
 
 withLibraryStaging :: FilePath -> (FilePath -> IO (Either ToolchainFailure LibraryProducts)) -> IO (Either ToolchainFailure LibraryProducts)
 withLibraryStaging output build = mask $ \restore -> do

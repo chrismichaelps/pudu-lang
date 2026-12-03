@@ -5,6 +5,14 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-03 — Live iOS CLI build pipeline, `pudu ios` developer commands, and 280x C11 emission speedup
+
+- Added real-time 7-stage native build pipeline output (`Pudu.Cli.Progress`, `Pudu.Backend.Toolchain.App`, `Main.hs`) with per-stage timing, TTY Braille spinners / flushed CI lines, post-build summary card, and `--emit-c <path>` to inspect the emitted C11 translation unit.
+- Added streamlined `pudu ios build` and `pudu ios run` commands for single-command iOS Simulator building, installing, and launching (`--release`/`--device` for device target).
+- Eliminated five $O(N^2)$ bottlenecks in C11 frame emission (`Pudu.Backend.Emit.Frame`, `Pudu.Backend.Emit.Aggregate`, `Pudu.Backend.Emit.Frame.Body`), cutting `Pulse.pudu` C11 emission from `449.0s` to `1.5s` (280x faster) and full iOS app build time from `467.2s` to `17–20s`.
+- Optimized native iOS compilation and linking (`-Os`, `-ffunction-sections`, `-fdata-sections`, `-Wl,-dead_strip`, `-Wl,-dead_strip_dylibs`, `-Wl,-S`, `strip -x`, explicit `-Wl,-u,_pudu_ui_*` roots for `dlsym` host entrypoints, C11 `= {0}` zero-init for local slots, and cached `sqlite.o` builds), shrinking `PuduPulse.app/Pulse` from `2.7 MB` to `2.0 MB` (-26%) and `__TEXT.__text` from `1.71 MB` to `1.32 MB` (-23%).
+- Enabled multi-line word wrapping (`numberOfLines = 0`, `NSLineBreakByWordWrapping`) on iOS `UILabel` controls in `cbits/pudu_ios_controls.h`.
+
 ## 2026-12-02 — Mobile sectioned lists, immediate touch press-in/out, and hit-slop
 
 - [[Std Mobile Sections]] adds sectioned virtualized lists over `View.Recycled` and [[Std Mobile Paging]] with `flatten`, `sectionHeaderIndex`, `flatIndexOf`, `stickyHeaderAt`, `visibleRange`, and multi-column `window`.
