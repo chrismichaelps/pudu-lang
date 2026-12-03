@@ -32,6 +32,7 @@ tags: [changelog]
 - Windows opens external URLs through the URL protocol handler instead of a command shell, and every platform refuses URLs with characters outside RFC 3986.
 - Windows Hello verification no longer depends on SDK-only headers, so every Windows build can verify the person on Windows 11.
 - The single-instance lock is created atomically without a helper program, so it works on Windows.
+- Windows global shortcuts now deliver `WM_HOTKEY` presses through `pudu_win_hotkey_fired` in the message pump, and [[Std Desktop Instance]] / [[Std Desktop App]] forward and drain deep-link URLs across single-instance launches on Windows and Linux.
 
 ## 2026-11-11 — Desktop build and storage verification (#833)
 

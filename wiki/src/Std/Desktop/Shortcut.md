@@ -11,7 +11,7 @@ aliases: [Std Desktop Shortcut]
 
 Validated global OS-wide keyboard shortcut registration for macOS, Linux and
 Windows, encoded over the `pudu_webview.h` record channel. The module provides
-system-wide chord registration, unregistration and a clear-all operation. macOS delivers pressed chords; Windows registers them but does not yet deliver the press; the Linux adapter refuses every shortcut record as unsupported because global shortcuts need the desktop portal, which it does not use yet.
+system-wide chord registration, unregistration and a clear-all operation. macOS and Windows deliver pressed chords (macOS via event monitors, Windows via `RegisterHotKey` and `WM_HOTKEY` in the message pump); the Linux adapter refuses every shortcut record as unsupported because global shortcuts need the desktop portal, which it does not use yet.
 
 Exports:
 - `type ShortcutError = EmptyChord | UnknownModifier(Str) | DuplicateModifier(Str) | MissingKey | MultipleKeys`

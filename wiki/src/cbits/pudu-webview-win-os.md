@@ -12,7 +12,7 @@ aliases: [Pudu Webview Windows OS]
 Windows Win32/WebView2 OS integration unit for the `pudu_webview.h` record channel:
 - Clipboard (`system clipboard-read|clipboard-write|clipboard-write-html|clipboard-clear`) backed by Win32 `OpenClipboard` / `GetClipboardData(CF_UNICODETEXT)` / `SetClipboardData`.
 - Multi-monitor screen queries (`system displays <ticket>`) backed by `EnumDisplayMonitors`, `GetMonitorInfoW`, and `EnumDisplaySettingsW` (geometry, workarea, refresh rate, primary flag).
-- Global shortcuts (`shortcut register|unregister|clear`) backed by `RegisterHotKey` / `UnregisterHotKey` with canonical `cmd+ctrl+alt+shift+<key>` modifier mapping.
+- Global shortcuts (`shortcut register|unregister|clear`) backed by `RegisterHotKey` / `UnregisterHotKey` with canonical `cmd+ctrl+alt+shift+<key>` modifier mapping, reverse id-to-chord tracking, and `WM_HOTKEY` delivery through `pudu_win_hotkey_fired` from the host message pump.
 - System tray (`tray <id> create|title|tooltip|icon|menu|destroy`) backed by `Shell_NotifyIconW`.
 - Power watch (`system power-watch 0|1`) stateful toggle integrated with `WM_POWERBROADCAST`.
 - Window vibrancy (`window <id> vibrancy <kind>`) backed by dynamically loaded `DwmSetWindowAttribute` (`DWMWA_SYSTEMBACKDROP_TYPE = 38`) supporting Windows 11 `mica` (2), `acrylic` (3), `tabbed` (4), and `none` (1), returning `PUDU_WEBVIEW_UNSUPPORTED` on older Windows builds or macOS-only materials.
@@ -20,6 +20,7 @@ Windows Win32/WebView2 OS integration unit for the `pudu_webview.h` record chann
 Exports (declared in `pudu_webview_win.h`):
 - `int32_t pudu_win_os_command(const std::vector<std::string> &fields);`
 - `int32_t pudu_win_window_vibrancy(PuduWindow *owner, const std::string &kind);`
+- `void pudu_win_hotkey_fired(int id);`
 
 ## Resolved Grill Log
 

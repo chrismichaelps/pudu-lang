@@ -45,8 +45,10 @@ answers every request, and returns when the last window closes.
   `DeepLinkOpened`, `Verified`, `MenuChosen`, `DialogAnswered`, `FileDropped`) and returns follow-up commands.
   Setting `quitOnLastWindowClosed: false` keeps tray/background apps running after all windows close
   until an `["app", "quit"]` command is returned. Setting `singleInstance: true` acquires an atomic
-  [[Std Desktop Instance]] lock before opening windows (failing with `AlreadyRunning` if another
-  instance is active) and releases it cleanly when `run` returns. `ClipboardRead`, `DisplaysListed`,
+  [[Std Desktop Instance]] lock before opening windows (forwarding any CLI deep-link URLs to the
+  active instance before failing with `AlreadyRunning`) and releases it cleanly when `run` returns.
+  Initial CLI deep links and forwarded links drained from the instance lock are delivered through
+  the same `Webview.DeepLinkOpened` path as macOS Apple Events. `ClipboardRead`, `DisplaysListed`,
   `PowerChanged`, and `DeepLinkOpened` are also emitted to views as `pudu:clipboard`,
   `pudu:displays`, `pudu:power`, and `pudu:deep-link` frontend events. A `Verified` event is
   broadcast to every view as `pudu:verified` with `{id, outcome}`; the broadcast is informational, so
