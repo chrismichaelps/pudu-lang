@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-03 — Hardened `pudu plugin init`, unified `pudu init --mobile` / `--plugin`, and mobile init fixes
+
+- Hardened `pudu plugin init <name>` in `app/Main.hs`: added strict ASCII identifier validation (rejects path traversal and leading digits), added `[unstable] features = ["mobile"]` so `pudu check` passes with zero warnings out of the box, added custom view helpers (`createView`/`mountView`/`setViewProp`), generated runnable `test/<Mod>Test.pudu` (`Std.Test`), `.gitignore`, and `README.md`.
+- Fixed bugs in `pudu ios init` / `pudu android init` (`runMobileInit`): generates canonical `src/Main.pudu` with `module Main` (fixing invalid hyphenated module names like `module demo-ios`), sanitizes Android/iOS bundle identifiers (`org.pudu.demomobile`), fixes `[app.permissions]` section name, adds `.gitignore` + `README.md`, and updates `discoverIosEntry` / `discoverMobileEntry` to auto-discover `src/Main.pudu` for zero-argument `pudu ios build` / `pudu android build`.
+- Extended `pudu init` with `--mobile` and `--plugin` modes alongside `--lib`, and added mobile artifact ignores (`*.app/`, `*.apk`, `*.ipa`, `*.aab`) to `Pudu.Cli.Init.gitignoreTemplate`.
+- Verified all 5 modes end-to-end in a fresh temp directory: invalid name rejection, `pudu plugin init` (`pudu check` 0 warnings + `pudu test` 2/2), `pudu init --plugin` (`pudu test` 2/2), `pudu init --mobile` (`pudu check` 0 warnings + zero-arg `pudu ios build` + zero-arg `pudu android build`), and `pudu init` (`pudu test` 2/2).
+
 ## 2026-12-03 — Complete Agnostic Native Plugin Platform (API v1: Lifecycle Hooks, Custom Native Views, Prebuilt Artifacts, Manifest/Plist Merging, Reachable Pruning & Scaffolding)
 
 - Upgraded the iOS (`cbits/pudu_ios_plugin.h`, staged `pudu_plugin.h`) and Android (`android/org/pudu/PuduPlugin.java`, `PuduActivity.java`) native plugin runtime to versioned **API v1** with:

@@ -2,10 +2,10 @@
 module Main (main) where
 
 import Control.Monad (filterM, forM_, unless, when)
-import Data.Char (toLower, toUpper)
+import Data.Char (isAlpha, isAlphaNum, isAscii, toLower, toUpper)
 import Control.Exception (IOException, bracket, evaluate, try)
 import System.IO.Temp (withSystemTempDirectory)
-import Data.List (intercalate, isPrefixOf, isSuffixOf, sort, sortOn)
+import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, sort, sortOn)
 import Data.Maybe (fromMaybe)
 import GHC.Conc (getNumCapabilities, getNumProcessors, setNumCapabilities)
 import Pudu.Eval.Confinement (confine)
@@ -485,7 +485,13 @@ runCommand = do
     (command : rest) | command `elem` publishCommands -> runPublishCommand command rest
     ("init" : initArgs) -> case initArguments initArgs of
       Left message -> hPutStrLn stderr message >> exitFailure
-      Right (target, identity, library) -> initProject target identity library
+      Right (target, identity, mode) -> case mode of
+        InitApp -> initProject target identity False
+        InitLib -> initProject target identity True
+        InitMobile -> runMobileInit "mobile" (maybe [] (\t -> [t]) target <> maybe [] (\n -> ["--name", Text.unpack n]) identity)
+        InitPlugin -> case target of
+          Just name -> runPluginCommand ["init", name]
+          Nothing -> hPutStrLn stderr "pudu init --plugin: provide a plugin name (e.g. pudu init --plugin my-plugin)" >> exitFailure
     ("lsp" : _) -> runServer
     ("fmt" : "--check" : paths) -> formatPaths CheckOnly paths
     ("fmt" : "--stdout" : paths) -> formatPaths ToStdout paths
@@ -513,7 +519,7 @@ runCommand = do
       pudu ios run   [entry.pudu] [-o Out.app] [--udid <sim>] [--emit-c out.c] -}
 runIosCommand :: RenderStyle -> [String] -> IO ()
 runIosCommand style args = case args of
-  ("init" : rest) -> runIosInit rest
+  ("init" : rest) -> runMobileInit "ios" rest
   ("doctor" : _) -> runDoctor ["--native"]
   ("build" : rest) -> runIosAction style False rest
   ("run" : rest) -> runIosAction style True rest
@@ -539,41 +545,51 @@ iosUsage =
     , "      Check Xcode, iOS Simulator SDK, and native toolchain readiness"
     ]
 
-runIosInit :: [String] -> IO ()
-runIosInit args = case parseInit Nothing Nothing Nothing args of
-  Left problem -> hPutStrLn stderr ("pudu ios init: " <> problem) >> exitFailure
+runMobileInit :: String -> [String] -> IO ()
+runMobileInit platformHint args = case parseInit Nothing Nothing Nothing args of
+  Left problem -> hPutStrLn stderr ("pudu " <> platformHint <> " init: " <> problem) >> exitFailure
   Right (mDir, mName, mId) -> do
     let dir = fromMaybe "." mDir
-        appName = fromMaybe (if dir == "." then "MyApp" else takeFileName dir) mName
-        appId = fromMaybe (Text.unpack (bundleIdentifier (Text.pack appName))) mId
+        rawName = fromMaybe (if dir == "." then "MyApp" else takeFileName dir) mName
+        appName = concatMap capitalizeWord (words (map (\c -> if c == '-' || c == '_' then ' ' else c) rawName))
+        displayName = if null appName then "MyApp" else appName
+        idSeg = map toLower (filter (\c -> isAscii c && isAlphaNum c) rawName)
+        safeIdSeg = if null idSeg then "myapp" else idSeg
+        appId = fromMaybe ("org.pudu." <> safeIdSeg) mId
         tomlPath = dir </> "pudu.toml"
-        entryPath = dir </> (appName <> ".pudu")
-    createDirectoryIfMissing True dir
+        srcDir = dir </> "src"
+        entryPath = srcDir </> "Main.pudu"
+        gitignorePath = dir </> ".gitignore"
+        readmePath = dir </> "README.md"
+    createDirectoryIfMissing True srcDir
     tomlExists <- doesFileExist tomlPath
     entryExists <- doesFileExist entryPath
+    gitignoreExists <- doesFileExist gitignorePath
+    readmeExists <- doesFileExist readmePath
     unless tomlExists $
       TextIO.writeFile tomlPath $ Text.unlines
         [ "[package]"
-        , "name = \"" <> Text.pack appName <> "\""
+        , "name = \"" <> Text.pack (map (\c -> if c == ' ' || c == '_' then '-' else toLower c) rawName) <> "\""
         , "version = \"1.0.0\""
+        , "source = \"src\""
         , ""
         , "[unstable]"
         , "features = [\"mobile\"]"
         , ""
         , "[app]"
-        , "name = \"" <> Text.pack appName <> "\""
+        , "name = \"" <> Text.pack displayName <> "\""
         , "identifier = \"" <> Text.pack appId <> "\""
         , "version = \"1.0.0\""
         , "build = 1"
         , "# icon = \"assets/icon.png\""
         , ""
-        , "[permissions]"
+        , "[app.permissions]"
         , "# camera = \"Used to capture photos\""
         , "# location = \"Used to show nearby places\""
         ]
     unless entryExists $
       TextIO.writeFile entryPath $ Text.unlines
-        [ "module " <> Text.pack appName
+        [ "module Main"
         , ""
         , "import Std.Mobile.Host as Host"
         , "import Std.Mobile.Style as Style"
@@ -584,10 +600,10 @@ runIosInit args = case parseInit Nothing Nothing Nothing args of
         , "  let theme = Style.brandedTheme(Theme.rgb(88u8, 86u8, 214u8), Theme.rgb(125u8, 122u8, 255u8), Theme.System)"
         , "  Host.apply(Theme.stream(&theme))"
         , "  let root = View.Scroll(View.Column(["
-        , "    Style.largeTitle(\"" <> Text.pack appName <> "\"),"
+        , "    Style.largeTitle(\"" <> Text.pack displayName <> "\"),"
         , "    Style.card(View.Column(["
-        , "      Style.iconLabel(\"sparkles\", \"Built with Pudu Native iOS\", Theme.Accent),"
-        , "      Style.body(\"Edit " <> Text.pack appName <> ".pudu and run: pudu ios run\")"
+        , "      Style.iconLabel(\"sparkles\", \"Built with Pudu Native\", Theme.Accent),"
+        , "      Style.body(\"Edit src/Main.pudu and run: pudu ios run or pudu android run\")"
         , "    ]))"
         , "  ]))"
         , "  let (mounted, stream) = View.mount(&root)"
@@ -603,12 +619,41 @@ runIosInit args = case parseInit Nothing Nothing Nothing args of
         , "  0"
         , "}"
         ]
-    TextIO.putStrLn ("Initialized iOS project in " <> Text.pack dir)
+    unless gitignoreExists $
+      TextIO.writeFile gitignorePath $ Text.unlines
+        [ ".pudu/"
+        , "deps/"
+        , "*.o"
+        , "*.app/"
+        , "*.apk"
+        , "*.ipa"
+        , "*.aab"
+        , ""
+        , ".DS_Store"
+        ]
+    unless readmeExists $
+      TextIO.writeFile readmePath $ Text.unlines
+        [ "# " <> Text.pack displayName
+        , ""
+        , "Cross-platform native iOS & Android app built with Pudu."
+        , ""
+        , "```bash"
+        , "pudu check src/Main.pudu"
+        , "pudu ios run src/Main.pudu"
+        , "pudu android run src/Main.pudu"
+        , "```"
+        ]
+    let nextCmd = case platformHint of
+          "android" -> "pudu android run " <> Text.pack entryPath
+          _ -> "pudu ios run " <> Text.pack entryPath
+    TextIO.putStrLn ("Initialized mobile project in " <> Text.pack dir)
     TextIO.putStrLn ("  Manifest    " <> Text.pack tomlPath)
     TextIO.putStrLn ("  Entry       " <> Text.pack entryPath)
     TextIO.putStrLn ("  Bundle ID   " <> Text.pack appId)
-    TextIO.putStrLn ("  Next        pudu ios run " <> Text.pack entryPath)
+    TextIO.putStrLn ("  Next        " <> nextCmd)
  where
+  capitalizeWord [] = []
+  capitalizeWord (c : cs) = toUpper c : cs
   parseInit dir name bid rest = case rest of
     [] -> Right (dir, name, bid)
     ("--name" : v : more) -> parseInit dir (Just v) bid more
@@ -674,15 +719,19 @@ runIosAction style launch rest = case parseIosArgs Nothing Nothing Nothing Nothi
     (_, _, _, ph) <- createProcess (proc cmd cmdArgs)
     waitForProcess ph
   discoverIosEntry = do
-    entries <- listDirectory "."
-    let puduFiles = sort (filter (".pudu" `isSuffixOf`) entries)
-    case puduFiles of
-      [single] -> pure single
-      _ | "Main.pudu" `elem` puduFiles -> pure "Main.pudu"
-      _ | "App.pudu" `elem` puduFiles -> pure "App.pudu"
-      _ -> do
-        hPutStrLn stderr "pudu ios: pass the entry .pudu file (e.g. pudu ios build Pulse.pudu)"
-        exitFailure
+    hasSrcMain <- doesFileExist ("src" </> "Main.pudu")
+    if hasSrcMain
+      then pure ("src" </> "Main.pudu")
+      else do
+        entries <- listDirectory "."
+        let puduFiles = sort (filter (".pudu" `isSuffixOf`) entries)
+        case puduFiles of
+          [single] -> pure single
+          _ | "Main.pudu" `elem` puduFiles -> pure "Main.pudu"
+          _ | "App.pudu" `elem` puduFiles -> pure "App.pudu"
+          _ -> do
+            hPutStrLn stderr "pudu ios: pass the entry .pudu file (e.g. pudu ios build src/Main.pudu)"
+            exitFailure
 
 {-| Streamlined Android developer workflow:
       pudu android init   [dir] [--name AppName] [--id com.example.app]
@@ -691,7 +740,7 @@ runIosAction style launch rest = case parseIosArgs Nothing Nothing Nothing Nothi
       pudu android doctor -}
 runAndroidCommand :: RenderStyle -> [String] -> IO ()
 runAndroidCommand style args = case args of
-  ("init" : rest) -> runIosInit rest
+  ("init" : rest) -> runMobileInit "android" rest
   ("doctor" : _) -> runAndroidDoctor
   ("build" : rest) -> runAndroidAction style False rest
   ("run" : rest) -> runAndroidAction style True rest
@@ -787,15 +836,19 @@ runAndroidAction style launch rest = case parseAndroidArgs Nothing Nothing Nothi
     (_, _, _, ph) <- createProcess (proc cmd cmdArgs)
     waitForProcess ph
   discoverMobileEntry = do
-    entries <- listDirectory "."
-    let puduFiles = sort (filter (".pudu" `isSuffixOf`) entries)
-    case puduFiles of
-      [single] -> pure single
-      _ | "Main.pudu" `elem` puduFiles -> pure "Main.pudu"
-      _ | "App.pudu" `elem` puduFiles -> pure "App.pudu"
-      _ -> do
-        hPutStrLn stderr "pudu android: pass the entry .pudu file (e.g. pudu android run Pulse.pudu)"
-        exitFailure
+    hasSrcMain <- doesFileExist ("src" </> "Main.pudu")
+    if hasSrcMain
+      then pure ("src" </> "Main.pudu")
+      else do
+        entries <- listDirectory "."
+        let puduFiles = sort (filter (".pudu" `isSuffixOf`) entries)
+        case puduFiles of
+          [single] -> pure single
+          _ | "Main.pudu" `elem` puduFiles -> pure "Main.pudu"
+          _ | "App.pudu" `elem` puduFiles -> pure "App.pudu"
+          _ -> do
+            hPutStrLn stderr "pudu android: pass the entry .pudu file (e.g. pudu android run src/Main.pudu)"
+            exitFailure
 
 listToPath :: [String] -> Maybe FilePath
 listToPath values = case values of
@@ -1700,15 +1753,20 @@ testSummaryLine passed total assertions =
       <> show assertions <> " assertions held"
     )
 
-initArguments :: [String] -> Either String (Maybe FilePath, Maybe Text.Text, Bool)
-initArguments = go Nothing Nothing False
+data InitMode = InitApp | InitLib | InitMobile | InitPlugin
+  deriving stock (Eq)
+
+initArguments :: [String] -> Either String (Maybe FilePath, Maybe Text.Text, InitMode)
+initArguments = go Nothing Nothing InitApp
  where
-  invalid = Left "usage: pudu init [directory] [--name @owner/repo] [--lib]"
-  go target identity library arguments = case arguments of
-    [] -> Right (target, identity, library)
-    "--lib" : rest | not library -> go target identity True rest
-    "--name" : name : rest | identity == Nothing -> go target (Just (Text.pack name)) library rest
-    path : rest | take 2 path /= "--" && target == Nothing -> go (Just path) identity library rest
+  invalid = Left "usage: pudu init [directory] [--name @owner/repo] [--lib | --mobile | --plugin]"
+  go target identity mode arguments = case arguments of
+    [] -> Right (target, identity, mode)
+    "--lib" : rest | mode == InitApp -> go target identity InitLib rest
+    "--mobile" : rest | mode == InitApp -> go target identity InitMobile rest
+    "--plugin" : rest | mode == InitApp -> go target identity InitPlugin rest
+    "--name" : name : rest | identity == Nothing -> go target (Just (Text.pack name)) mode rest
+    path : rest | take 2 path /= "--" && target == Nothing -> go (Just path) identity mode rest
     _ -> invalid
 
 initProject :: Maybe FilePath -> Maybe Text.Text -> Bool -> IO ()
@@ -1866,8 +1924,18 @@ releaseConfigOf root kvs = ReleaseConfig
     Pudu wrapper modules. -}
 runPluginCommand :: [String] -> IO ()
 runPluginCommand ["init", rawName] = do
-  let slug = map (\c -> if c == ' ' || c == '_' then '-' else toLower c) rawName
-      cPrefix = map (\c -> if c == '-' || c == ' ' then '_' else toLower c) rawName
+  let validName =
+        not (null rawName)
+          && not (".." `isInfixOf` rawName)
+          && all (\c -> isAscii c && (isAlphaNum c || c == '-' || c == '_')) rawName
+          && case rawName of
+               c : _ -> isAscii c && isAlpha c
+               [] -> False
+  unless validName $ do
+    hPutStrLn stderr ("pudu plugin init: invalid plugin name '" <> rawName <> "' (must start with an ASCII letter and contain only letters, digits, '-', or '_')")
+    exitFailure
+  let slug = map (\c -> if c == '_' then '-' else toLower c) rawName
+      cPrefix = map (\c -> if c == '-' then '_' else toLower c) rawName
       pascal = concatMap capitalize (words (map (\c -> if c == '-' || c == '_' then ' ' else c) rawName))
       modName = if null pascal then "Plugin" else pascal
       dir = slug
@@ -1878,20 +1946,35 @@ runPluginCommand ["init", rawName] = do
   createDirectoryIfMissing True (dir </> "src")
   createDirectoryIfMissing True (dir </> "ios")
   createDirectoryIfMissing True (dir </> "android")
+  createDirectoryIfMissing True (dir </> "test")
   TextIO.writeFile (dir </> "pudu.toml") $ Text.unlines
     [ "[package]"
     , "name = \"" <> Text.pack slug <> "\""
     , "version = \"0.1.0\""
+    , "source = \"src\""
+    , ""
+    , "[unstable]"
+    , "features = [\"mobile\"]"
     , ""
     , "[native.ios]"
     , "sources = [\"ios/" <> Text.pack modName <> "Plugin.m\"]"
     , "frameworks = []"
     , "symbols = [\"pudu_" <> Text.pack cPrefix <> "_version\"]"
+    , "# swift = []"
+    , "# xcframeworks = []"
+    , "# libs = []"
+    , "# plist = []"
+    , "# entitlements = []"
     , ""
     , "[native.android]"
     , "c = [\"android/" <> Text.pack cPrefix <> "_native.c\"]"
     , "java = [\"android/" <> Text.pack modName <> "Plugin.java\"]"
     , "symbols = [\"pudu_" <> Text.pack cPrefix <> "_version\"]"
+    , "# jars = []"
+    , "# aars = []"
+    , "# libs = []"
+    , "# permissions = []"
+    , "# manifest = []"
     ]
   TextIO.writeFile (dir </> "src" </> (modName <> ".pudu")) $ Text.unlines
     [ "module " <> Text.pack modName
@@ -1909,12 +1992,24 @@ runPluginCommand ["init", rawName] = do
     , "export fn call(tag: UInt32, method: Str, payload: Str) -> Bytes {"
     , "  Plugin.call(tag, \"" <> Text.pack slug <> "\", method, payload)"
     , "}"
+    , ""
+    , "export fn createView(node: UInt32) -> Bytes {"
+    , "  Plugin.createView(node)"
+    , "}"
+    , ""
+    , "export fn mountView(node: UInt32, initialProps: Str) -> Bytes {"
+    , "  Plugin.mountView(node, \"" <> Text.pack slug <> "-view\", initialProps)"
+    , "}"
+    , ""
+    , "export fn setViewProp(node: UInt32, key: Str, value: Str) -> Bytes {"
+    , "  Plugin.setViewProp(node, \"" <> Text.pack slug <> "-view\", key, value)"
+    , "}"
     ]
   TextIO.writeFile (dir </> "ios" </> (modName <> "Plugin.m")) $ Text.unlines
     [ "#import <Foundation/Foundation.h>"
     , "#include \"pudu_plugin.h\""
     , ""
-    , "int64_t pudu_" <> Text.pack cPrefix <> "_version(void) { return 1; }"
+    , "int64_t pudu_" <> Text.pack cPrefix <> "_version(void) { return PUDU_PLUGIN_API_VERSION; }"
     , ""
     , "static void handle_call(uint32_t tag, const char *method, const char *payload) {"
     , "  NSString *reply = [NSString stringWithFormat:@\"ios:%s:%s\", method ?: \"\", payload ?: \"\"];"
@@ -1944,8 +2039,58 @@ runPluginCommand ["init", rawName] = do
     , "  }"
     , "}"
     ]
+  TextIO.writeFile (dir </> "test" </> (modName <> "Test.pudu")) $ Text.unlines
+    [ "module " <> Text.pack modName <> "Test"
+    , ""
+    , "import Std.Test as Test"
+    , "import " <> Text.pack modName <> " as " <> Text.pack modName
+    , ""
+    , "fn main() -> Int {"
+    , "  let callBytes = " <> Text.pack modName <> ".call(1u32, \"ping\", \"ok\").toArray()"
+    , "  let viewBytes = " <> Text.pack modName <> ".createView(1u32).toArray()"
+    , "  let checks = Test.suite(\"" <> Text.pack slug <> "\", &["
+    , "    Test.that(\"call emits non-empty stream\", callBytes.length() > 0),"
+    , "    Test.equals(\"createView emits 12 bytes\", &viewBytes.length(), &12)"
+    , "  ])"
+    , "  Test.report(&Test.run(&checks))"
+    , "}"
+    ]
+  TextIO.writeFile (dir </> ".gitignore") $ Text.unlines
+    [ ".pudu/"
+    , "deps/"
+    , "*.o"
+    , "*.app/"
+    , "*.apk"
+    , ".DS_Store"
+    ]
+  TextIO.writeFile (dir </> "README.md") $ Text.unlines
+    [ "# " <> Text.pack slug
+    , ""
+    , "Cross-platform Pudu Native plugin (iOS + Android)."
+    , ""
+    , "## Usage"
+    , ""
+    , "Add to your app's `pudu.toml`:"
+    , ""
+    , "```toml"
+    , "[dependencies]"
+    , Text.pack cPrefix <> " = \"../" <> Text.pack dir <> "/src\""
+    , "```"
+    , ""
+    , "Verify:"
+    , ""
+    , "```bash"
+    , "pudu check src/" <> Text.pack modName <> ".pudu"
+    , "pudu test"
+    , "```"
+    ]
   TextIO.putStrLn ("Created native plugin package at " <> Text.pack dir <> "/")
-  TextIO.putStrLn ("Add to your app's pudu.toml under [dependencies]: " <> Text.pack cPrefix <> " = \"../" <> Text.pack dir <> "/src\"")
+  TextIO.putStrLn ("  Manifest    " <> Text.pack (dir </> "pudu.toml"))
+  TextIO.putStrLn ("  Module      " <> Text.pack (dir </> "src" </> (modName <> ".pudu")))
+  TextIO.putStrLn ("  iOS         " <> Text.pack (dir </> "ios" </> (modName <> "Plugin.m")))
+  TextIO.putStrLn ("  Android     " <> Text.pack (dir </> "android" </> (modName <> "Plugin.java")))
+  TextIO.putStrLn ("  Test        " <> Text.pack (dir </> "test" </> (modName <> "Test.pudu")))
+  TextIO.putStrLn ("  Next        cd " <> Text.pack dir <> " && pudu test")
  where
   capitalize [] = []
   capitalize (c : cs) = toUpper c : cs
