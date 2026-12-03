@@ -50,6 +50,9 @@ export fn main() -> Int {
   if kept.length() == 13 && wordsAt(&kept, 0, 2) == [150u32, 5u32] && kept[8] == 116u8 { held = held + 1 }
   if Events.carriesText(76u64 << 32) && !Events.carriesDetail(76u64 << 32) && Events.event(76u64 << 32, "tab=2") == View.Restored("tab=2") { held = held + 1 }
 
+  // IMMERSIVE carries 1 to hide the system bars and 0 to restore them.
+  if wordsAt(&System.immersive(true).toArray(), 0, 2) == [151u32, 1u32] && wordsAt(&System.immersive(false).toArray(), 0, 2) == [151u32, 0u32] { held = held + 1 }
+
   // LINKED carries the URL that opened the application.
   if Events.carriesText(30u64 << 32) && Events.event(30u64 << 32, "myapp://a?b=1") == View.Linked("myapp://a?b=1") { held = held + 1 }
 

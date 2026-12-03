@@ -141,3 +141,7 @@ The system restores state only after it ended the application. It discards saved
 - **Q:** Why not reuse Storage.write? **A:** Storage outlives a person quitting; restoration must not, so a fresh start stays fresh. The platform paths keep that distinction.
 - **Q:** Why a text and not structured state? **A:** The program owns its encoding; the host only carries bytes it never reads, as for links and pastes.
 - **Q:** Deliver RESTORED before or after the first render? **A:** It is queued at launch like LINKED; the program reads it with its first events and redraws.
+
+## Immersive mode (#1102)
+
+- IMMERSIVE (151) dispatches to `pudu_do_immersive` of [[pudu-ios-system]], which sets the flag held by [[pudu-ios-scene]] and asks the root controller to update the status bar, the home indicator and the deferred edges. The instruction bound is now 152. Code 151 is the last code.

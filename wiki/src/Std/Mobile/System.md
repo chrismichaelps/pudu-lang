@@ -97,6 +97,15 @@ Hosts for the sheets: [[pudu-ios-compose]] and [[PuduCompose]].
 - **Q:** Why a text and not structured state? **A:** The program owns its encoding; the host only carries bytes it never reads, as for links and pastes.
 - **Q:** Deliver RESTORED before or after the first render? **A:** It is queued at launch like LINKED; the program reads it with its first events and redraws.
 
+## Immersive mode (#1102)
+
+- `immersive(on: Bool) -> Bytes`: IMMERSIVE 151 with the flag. With `on` true the platform hides the system bars (the status bar, the home indicator and the navigation bar) and keeps edge gestures for the program: on iOS every edge is deferred, and on Android the transient bars return on a swipe. With `on` false the platform's bars come back and the status bar is the one the program last set with `statusBar` (STATUS 50). It reports nothing. It is a standing setting, like `keep` and `statusBar`.
+
+### Resolved Grill Log (#1102)
+
+- **Q:** Fold this into STATUS? **A:** No; STATUS styles the status bar and is shipped; immersive also covers the home indicator, navigation bar and edge gestures, and leaving it restores the STATUS choice.
+- **Q:** Defer every edge? **A:** Yes while immersive; a game owns the whole surface, and the system still answers a second swipe.
+
 ## Referenced by
  · [[Viewer Example]]
 [[src/Std/_MOC]] · [[Std Mobile View]] · [[Std Mobile Stream]] · [[Std Mobile Events]] · [[Std Mobile Feedback]] · [[NATIVE-MOBILE]]
