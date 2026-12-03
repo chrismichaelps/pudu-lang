@@ -207,6 +207,12 @@ void pudu_settle_cookieless();
 void pudu_settle_verified();
 /* Records a pressed global hotkey by its Win32 registration id. */
 void pudu_win_hotkey_fired(int id);
+/* Records power state changes from WM_POWERBROADCAST when power-watch is active. */
+void pudu_win_power_event(WPARAM wparam);
+/* Applies one Windows tray record (fields[0] is "tray"). */
+int32_t pudu_win_tray_command(const std::vector<std::string> &fields);
+/* Shows a Windows notification-area balloon for a system notify record. */
+int32_t pudu_win_tray_notify(const std::vector<std::string> &fields);
 int32_t pudu_parse_rules(const std::string &json, std::vector<PuduRule> &rules, std::string &error);
 enum class PuduRuleMatch { NoMatch, Match, Exhausted };
 inline constexpr size_t PUDU_POLICY_WORK_LIMIT = 1048576;

@@ -317,6 +317,32 @@ static int32_t pudu_operate(PuduView *view, const std::vector<std::string> &fiel
     view->controller->put_IsVisible(verb == "show");
   } else if (verb == "focus") {
     view->controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+  } else if (verb == "print" && count == 3) {
+    view->web->ExecuteScript(L"window.print()", nullptr);
+  } else if (verb == "clear-data" && count == 3) {
+    std::string label = pudu_label(view);
+    PuduViewRef reference = pudu_view_reference(view);
+    ICoreWebView2_13 *web13 = nullptr;
+    ICoreWebView2Profile *profile = nullptr;
+    ICoreWebView2Profile2 *profile2 = nullptr;
+    if (SUCCEEDED(view->web->QueryInterface(pudu_uuid<ICoreWebView2_13>(), reinterpret_cast<void **>(&web13))) &&
+        web13 != nullptr && SUCCEEDED(web13->get_Profile(&profile)) && profile != nullptr &&
+        SUCCEEDED(profile->QueryInterface(pudu_uuid<ICoreWebView2Profile2>(), reinterpret_cast<void **>(&profile2))) &&
+        profile2 != nullptr) {
+      HRESULT hr = profile2->ClearBrowsingDataAll(
+          pudu_handler<ICoreWebView2ClearBrowsingDataCompletedHandler, HRESULT>([reference, label](HRESULT result) {
+            if (pudu_view_named(reference) == nullptr) return S_OK;
+            if (SUCCEEDED(result)) pudu_event({"data-cleared", label});
+            else pudu_event({"data-clear-failed", label, "browsing data could not be cleared"});
+            return S_OK;
+          }));
+      if (FAILED(hr)) pudu_event({"data-clear-failed", label, "browsing data clear was refused"});
+    } else {
+      pudu_event({"data-clear-failed", label, "browsing data clearing requires a newer WebView2 runtime"});
+    }
+    if (profile2 != nullptr) profile2->Release();
+    if (profile != nullptr) profile->Release();
+    if (web13 != nullptr) web13->Release();
   } else {
     return pudu_refuse(PUDU_WEBVIEW_MALFORMED, "unknown view command " + verb);
   }

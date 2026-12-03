@@ -177,6 +177,9 @@ static LRESULT CALLBACK pudu_window_proc(HWND hwnd, UINT message, WPARAM wparam,
         pudu_event({"focused", id, LOWORD(wparam) == WA_INACTIVE ? "0" : "1"});
         pudu_window_report(owner, false);
         break;
+      case WM_POWERBROADCAST:
+        pudu_win_power_event(wparam);
+        break;
       default:
         break;
     }

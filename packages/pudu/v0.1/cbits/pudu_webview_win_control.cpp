@@ -167,6 +167,10 @@ int32_t pudu_window_extra(PuduWindow *owner, const std::vector<std::string> &fie
     return pudu_refuse(PUDU_WEBVIEW_UNSUPPORTED, "taskbar badges need an overlay icon the program has not supplied");
   } else if (verb == "vibrancy" && count == 4) {
     return pudu_win_window_vibrancy(owner, fields[3]);
+  } else if (verb == "drag" && count == 3) {
+    ReleaseCapture();
+    SendMessageW(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
+    return PUDU_WEBVIEW_DONE;
   } else if (verb == "state" && count == 3) {
     std::string id = std::to_string(owner->id);
     RECT client;

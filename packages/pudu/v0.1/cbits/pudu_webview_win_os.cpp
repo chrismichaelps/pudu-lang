@@ -94,29 +94,57 @@ static int32_t pudu_win_clip_read(const std::vector<std::string> &fields) {
   return PUDU_WEBVIEW_DONE;
 }
 
+static void pudu_clip_put(UINT format, const void *data, size_t bytes) {
+  HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+  if (mem == nullptr) return;
+  void *dst = GlobalLock(mem);
+  if (dst != nullptr) {
+    memcpy(dst, data, bytes);
+    GlobalUnlock(mem);
+    SetClipboardData(format, mem);
+  } else {
+    GlobalFree(mem);
+  }
+}
+
 static int32_t pudu_win_clip_write_text(const std::string &text) {
   std::wstring wide = pudu_wide(text);
   if (OpenClipboard(nullptr)) {
     EmptyClipboard();
-    size_t bytes = (wide.size() + 1) * sizeof(wchar_t);
-    HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
-    if (mem != nullptr) {
-      void *dst = GlobalLock(mem);
-      if (dst != nullptr) {
-        memcpy(dst, wide.c_str(), bytes);
-        GlobalUnlock(mem);
-        SetClipboardData(CF_UNICODETEXT, mem);
-      } else {
-        GlobalFree(mem);
-      }
-    }
+    pudu_clip_put(CF_UNICODETEXT, wide.c_str(), (wide.size() + 1) * sizeof(wchar_t));
     CloseClipboard();
   }
   return PUDU_WEBVIEW_DONE;
 }
 
+static std::string pudu_format_cf_html(const std::string &fragment) {
+  static const char prefix[] = "<html>\r\n<body>\r\n<!--StartFragment-->";
+  static const char suffix[] = "<!--EndFragment-->\r\n</body>\r\n</html>";
+  const size_t startHtml = 97;
+  const size_t startFrag = startHtml + sizeof(prefix) - 1;
+  const size_t endFrag = startFrag + fragment.size();
+  const size_t endHtml = endFrag + sizeof(suffix) - 1;
+  char header[128];
+  snprintf(header, sizeof header,
+           "Version:0.9\r\nStartHTML:%010zu\r\nEndHTML:%010zu\r\nStartFragment:%010zu\r\nEndFragment:%010zu\r\n",
+           startHtml, endHtml, startFrag, endFrag);
+  return std::string(header) + prefix + fragment + suffix;
+}
+
 static int32_t pudu_win_clip_write(const std::vector<std::string> &fields) { return pudu_win_clip_write_text(fields[2]); }
-static int32_t pudu_win_clip_write_html(const std::vector<std::string> &fields) { return pudu_win_clip_write_text(fields[3]); }
+
+static int32_t pudu_win_clip_write_html(const std::vector<std::string> &fields) {
+  std::string cfHtml = pudu_format_cf_html(fields[2]);
+  std::wstring wide = pudu_wide(fields[3]);
+  UINT htmlFmt = RegisterClipboardFormatW(L"HTML Format");
+  if (OpenClipboard(nullptr)) {
+    EmptyClipboard();
+    if (htmlFmt != 0) pudu_clip_put(htmlFmt, cfHtml.c_str(), cfHtml.size() + 1);
+    pudu_clip_put(CF_UNICODETEXT, wide.c_str(), (wide.size() + 1) * sizeof(wchar_t));
+    CloseClipboard();
+  }
+  return PUDU_WEBVIEW_DONE;
+}
 
 static int32_t pudu_win_clip_clear(const std::vector<std::string> &) {
   if (OpenClipboard(nullptr)) {
@@ -135,11 +163,36 @@ static int32_t pudu_win_displays(const std::vector<std::string> &fields) {
 
 static int32_t pudu_win_power_watch(const std::vector<std::string> &fields) {
   pudu_win_power_watching = fields[2] == "1";
-  (void)pudu_win_power_watching;
   return PUDU_WEBVIEW_DONE;
 }
 
-static int32_t pudu_win_notify(const std::vector<std::string> &) { return PUDU_WEBVIEW_DONE; }
+void pudu_win_power_event(WPARAM wparam) {
+  if (!pudu_win_power_watching) return;
+  struct PuduPowerKind {
+    WPARAM event;
+    const char *state;
+  };
+  static const PuduPowerKind table[] = {
+    { PBT_APMSUSPEND, "suspend" },
+    { PBT_APMRESUMEAUTOMATIC, "resume" },
+    { PBT_APMRESUMESUSPEND, "resume" },
+  };
+  for (const auto &entry : table) {
+    if (wparam == entry.event) {
+      pudu_event({"power", entry.state});
+      return;
+    }
+  }
+  if (wparam == PBT_APMPOWERSTATUSCHANGE) {
+    SYSTEM_POWER_STATUS status = {};
+    if (GetSystemPowerStatus(&status)) {
+      if (status.ACLineStatus == 0) pudu_event({"power", "battery"});
+      else if (status.ACLineStatus == 1) pudu_event({"power", "ac"});
+    }
+  }
+}
+
+static int32_t pudu_win_notify(const std::vector<std::string> &fields) { return pudu_win_tray_notify(fields); }
 
 /* Verification outcomes finish on a thread-pool thread; they wait here until
    the host thread's pump records them, since only that thread owns events. */
@@ -396,15 +449,11 @@ static int32_t pudu_win_shortcut_command(const std::vector<std::string> &fields)
   return pudu_refuse(PUDU_WEBVIEW_MALFORMED, "unknown shortcut command");
 }
 
-static int32_t pudu_win_tray_unsupported(const std::vector<std::string> &) {
-  return pudu_refuse(PUDU_WEBVIEW_UNSUPPORTED, "tray icons require a registered notification window on Windows");
-}
-
 int32_t pudu_win_os_command(const std::vector<std::string> &fields) {
   static const PuduWinOsFactory table[] = {
     { "system", 0, pudu_win_system_command },
     { "shortcut", 0, pudu_win_shortcut_command },
-    { "tray", 0, pudu_win_tray_unsupported },
+    { "tray", 0, pudu_win_tray_command },
   };
   for (const auto &entry : table) {
     if (fields[0] == entry.kind) return entry.handler(fields);
