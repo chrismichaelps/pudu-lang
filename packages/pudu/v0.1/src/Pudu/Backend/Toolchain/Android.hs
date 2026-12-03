@@ -123,7 +123,7 @@ compileAndroidLibrary tools source exports output = staged output $ \directory -
       headerPath = directory </> embeddedHeaderName
       links = ["-lz" | compressLibraryMarker `Text.isInfixOf` source]
   ByteString.writeFile sourcePath (Encoding.encodeUtf8 source)
-  compiled <- invoke (toolClang tools) (compilerFlags <> ["-fPIC", "-c", sourcePath, "-o", objectPath]) seconds
+  compiled <- invoke (toolClang tools) (compilerFlags <> ["-Os", "-ffunction-sections", "-fdata-sections", "-fPIC", "-c", sourcePath, "-o", objectPath]) seconds
   archived <- either (pure . Left) (\warnings -> fmap (const warnings) <$> invoke (toolArchiver tools) ["rcs", archivePath, objectPath] seconds) compiled
   case archived of
     Left failure -> pure (Left failure)
@@ -213,7 +213,7 @@ compileApkWith tools source exports label identity permissions cfg release outpu
           Left failure -> pure (Left failure)
           Right cachedWarnings -> do
             ran <- step $
-              [ (toolClang tools, ["-std=c11", "-O2", "-fPIC", "-shared", hostObject, library]
+              [ (toolClang tools, ["-std=c11", "-Os", "-fPIC", "-shared", "-Wl,--gc-sections", "-Wl,--strip-debug", hostObject, library]
                   <> map Text.unpack links <> ["-llog", "-landroid", "-o", shared]) ]
               <> [ (toolsDir </> "aapt2", ["compile", "--dir", directory </> "res", "-o", resZip]) | hasIcon ]
               <> [ (toolsDir </> "aapt2", ["link", "-o", base, "-I", androidJar, "--manifest", manifest, "--min-sdk-version", show minimumApi]
@@ -235,7 +235,7 @@ joinWarnings a b = Text.strip (Text.unlines (filter (not . Text.null) [a, b]))
     the cached `.o` across every APK build. -}
 compileAndroidHostObject :: AndroidTools -> FilePath -> FilePath -> Int -> IO (Either ToolchainFailure Text)
 compileAndroidHostObject tools directory hostObject seconds = do
-  let compileArgs = ["-std=c11", "-O2", "-fPIC", "-c"]
+  let compileArgs = ["-std=c11", "-Os", "-ffunction-sections", "-fdata-sections", "-fPIC", "-c"]
       hostSource = Text.intercalate "\0" [Text.pack file <> "\n" <> Text.pack src | (file, src) <- androidHostSources]
   key <- nativeKey (toolClang tools) ("android-host-obj" : toolAbi tools : compileArgs) hostSource
   cached <- maybe (pure Nothing) (`restoreNative` hostObject) key

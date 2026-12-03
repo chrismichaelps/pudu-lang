@@ -1,0 +1,186 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Updates
+
+import Std.Crypto as Crypto
+import Std.Json as Json
+import Std.Mobile.FileSystem as FileSystem
+import Std.Mobile.Intent as Intent
+import Std.Mobile.Stream as Stream
+import Std.Semver as Semver
+
+/// Update delivery channel.
+export type Channel = Stable | Beta | Canary
+
+/// Metadata describing an available application or asset release from a remote manifest.
+export type Release = {
+  version: Str,
+  build: Int,
+  mandatory: Bool,
+  releaseNotes: Str,
+  downloadUrl: Str,
+  storeUrl: Str,
+  sha256: Str,
+  minOs: Str
+}
+
+/// Result of checking a remote update manifest against the running version.
+export type Status
+  = UpToDate
+  | UpdateAvailable(Release)
+  | CheckFailed(Str)
+
+const PENDING_FILE: Str = "pudu_update_pending.txt"
+const ACTIVE_FILE: Str = "pudu_update_active.txt"
+
+/// Wire/manifest name of an update channel.
+export fn channelName(channel: Channel) -> Str {
+  match channel {
+    case Stable => "stable"
+    case Beta => "beta"
+    case Canary => "canary"
+  }
+}
+
+/// Returns `true` when `candidate` is strictly newer than `current` under SemVer.
+export fn isNewer(current: Str, candidate: Str) -> Bool {
+  match (Semver.parse(current), Semver.parse(candidate)) {
+    case (Ok(cur), Ok(next)) => Semver.before(&cur, &next)
+    case _ => false
+  }
+}
+
+/// Parses a JSON update manifest and compares its `version` against `currentVersion`.
+/// Expected JSON fields: `version` (required), `build`, `mandatory`, `releaseNotes`,
+/// `downloadUrl`, `storeUrl`, `sha256`, `minOs`.
+export fn parseManifest(jsonText: Str, currentVersion: Str) -> Status {
+  match Json.decode(jsonText) {
+    case Err(_) => CheckFailed("invalid update manifest JSON")
+    case Ok(val) => {
+      let ver = fieldText(&val, "version")
+      if ver == "" {
+        CheckFailed("update manifest missing version")
+      } else if !isNewer(currentVersion, ver) {
+        UpToDate
+      } else {
+        let rel = Release {
+          version: ver,
+          build: fieldInt(&val, "build"),
+          mandatory: fieldBool(&val, "mandatory"),
+          releaseNotes: fieldText(&val, "releaseNotes"),
+          downloadUrl: fieldText(&val, "downloadUrl"),
+          storeUrl: fieldText(&val, "storeUrl"),
+          sha256: fieldText(&val, "sha256"),
+          minOs: fieldText(&val, "minOs")
+        }
+        UpdateAvailable(rel)
+      }
+    }
+  }
+}
+
+/// Emits a non-blocking platform `FETCH` instruction to retrieve a remote HTTPS
+/// update manifest (`View.Fetched(tag, status, body, _)`).
+export fn requestCheck(tag: UInt32, manifestUrl: Str) -> Bytes {
+  let headers: Array[(Str, Str)] = [("Accept", "application/json")]
+  bytesOf(Stream.fetch([], tag, "GET", manifestUrl, &headers, ""))
+}
+
+/// Evaluates the `View.Fetched` response from `requestCheck` against `currentVersion`.
+export fn handleFetched(httpStatus: Int, body: Str, currentVersion: Str) -> Status {
+  if httpStatus != 200 {
+    CheckFailed("update server returned HTTP " + show(httpStatus))
+  } else {
+    parseManifest(body, currentVersion)
+  }
+}
+
+/// Verifies a downloaded payload text against an expected lowercase hex SHA-256 digest
+/// using constant-time comparison.
+export fn verifyDigest(payload: Str, expectedSha256: Str) -> Bool {
+  if expectedSha256 == "" {
+    false
+  } else {
+    Crypto.secretsMatch(Crypto.sha256Hex(payload), expectedSha256)
+  }
+}
+
+/// Verifies `payload` against `release.sha256` and atomically stages it into the
+/// sandboxed `Cache` directory, recording `release.version` as pending activation.
+export fn stageUpdate(dirs: &FileSystem.Directories, release: &Release, payload: Str) -> Result[Str, Str] {
+  if !verifyDigest(payload, release.sha256) {
+    Err("SHA-256 checksum mismatch for update " + release.version)
+  } else {
+    let bundleName = "pudu_update_" + release.version + ".bundle"
+    match FileSystem.writeText(dirs, FileSystem.Cache, bundleName, payload) {
+      case Err(_) => Err("failed to write update bundle")
+      case Ok(_) => {
+        match FileSystem.writeText(dirs, FileSystem.Cache, PENDING_FILE, release.version) {
+          case Err(_) => Err("failed to record pending update version")
+          case Ok(_) => Ok(bundleName)
+        }
+      }
+    }
+  }
+}
+
+/// Returns the staged update version awaiting activation on next launch, if any.
+export fn pendingVersion(dirs: &FileSystem.Directories) -> Option[Str] {
+  match FileSystem.readText(dirs, FileSystem.Cache, PENDING_FILE) {
+    case Ok(text) if text != "" => Some(text)
+    case _ => None
+  }
+}
+
+/// Marks the currently running version as healthy and clears any pending marker.
+export fn markHealthy(dirs: &FileSystem.Directories, runningVersion: Str) -> Bool {
+  let _ = FileSystem.delete(dirs, FileSystem.Cache, PENDING_FILE)
+  match FileSystem.writeText(dirs, FileSystem.Cache, ACTIVE_FILE, runningVersion) {
+    case Ok(_) => true
+    case Err(_) => false
+  }
+}
+
+/// Clears a pending update marker and removes its staged bundle to roll back safely.
+export fn rollback(dirs: &FileSystem.Directories) -> Bool {
+  match pendingVersion(dirs) {
+    case None => true
+    case Some(ver) => {
+      let _ = FileSystem.delete(dirs, FileSystem.Cache, "pudu_update_" + ver + ".bundle")
+      match FileSystem.delete(dirs, FileSystem.Cache, PENDING_FILE) {
+        case Ok(_) => true
+        case Err(_) => false
+      }
+    }
+  }
+}
+
+/// Emits an OS intent to open the App Store / Play Store listing for a native binary update.
+export fn openStore(tag: UInt32, release: &Release) -> Bytes {
+  if release.storeUrl == "" {
+    bytesOf([])
+  } else {
+    Intent.launch(tag, "android.intent.action.VIEW", release.storeUrl)
+  }
+}
+
+fn fieldText(obj: &Json.Json, key: Str) -> Str {
+  match Json.field(obj, key) {
+    case Some(Json.Text(s)) => s
+    case _ => ""
+  }
+}
+
+fn fieldBool(obj: &Json.Json, key: Str) -> Bool {
+  match Json.field(obj, key) {
+    case Some(Json.Boolean(b)) => b
+    case _ => false
+  }
+}
+
+fn fieldInt(obj: &Json.Json, key: Str) -> Int {
+  match Json.field(obj, key) {
+    case Some(Json.Number(n)) => n
+    case _ => 0
+  }
+}

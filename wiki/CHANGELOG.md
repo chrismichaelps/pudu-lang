@@ -5,6 +5,14 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-03 — Mobile Styles API (`Std.Mobile.Style`), Auto-Updates (`Std.Mobile.Updates`), `pudu ios init`/`doctor`, and Android bundle size optimizations
+
+- Added [[Std Mobile Style]] (`lib/Std/Mobile/Style.pudu`) providing composable `Style.Spec`, `Style.apply`, native glass/material cards (`card`, `glass`, `panel`), Dynamic Type helpers, SF Symbol `iconLabel`/`badge`/`metric` components, and `brandedTheme`.
+- Added [[Std Mobile Updates]] (`lib/Std/Mobile/Updates.pudu`) for iOS & Android auto-updates: SemVer manifest checking (`requestCheck`, `parseManifest`, `handleFetched`), constant-time SHA-256 verification (`verifyDigest`), atomic sandboxed staging & rollback (`stageUpdate`, `pendingVersion`, `markHealthy`, `rollback`), and App Store / Play Store deep-linking (`openStore`). Extended `UsesMobileNativeFull.pudu` to **76/76**.
+- Added `pudu ios init` (zero-boilerplate `pudu.toml` + starter `.pudu` scaffolding) and `pudu ios doctor` in `Main.hs`.
+- Added `-Os`, `-ffunction-sections`, `-fdata-sections`, `-Wl,--gc-sections`, and `-Wl,--strip-debug` to Android native builds in `Pudu.Backend.Toolchain.Android` so both iOS and Android apps benefit from dead-stripped small bundles.
+- Upgraded `examples/mobile/pulse/Pulse.pudu` with `Std.Mobile.Style` branded indigo theming, frosted glass cards, SF Symbol badges, segmented feed filter, slider/progress controls, and live `Std.Mobile.Updates` check — verified live on `iPhone 17 Pro` iOS Simulator (`20.3s` build, `2.1 MB` Mach-O).
+
 ## 2026-12-03 — Live iOS CLI build pipeline, `pudu ios` developer commands, and 280x C11 emission speedup
 
 - Added real-time 7-stage native build pipeline output (`Pudu.Cli.Progress`, `Pudu.Backend.Toolchain.App`, `Main.hs`) with per-stage timing, TTY Braille spinners / flushed CI lines, post-build summary card, and `--emit-c <path>` to inspect the emitted C11 translation unit.

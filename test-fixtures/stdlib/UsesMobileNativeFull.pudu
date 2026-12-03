@@ -39,6 +39,9 @@ import Std.Mobile.Stream as Stream
 import Std.Mobile.SystemUi as SystemUi
 import Std.Mobile.Torch as Torch
 import Std.Mobile.VideoThumbnail as VideoThumbnail
+import Std.Mobile.Style as Style
+import Std.Mobile.Theme as Theme
+import Std.Mobile.Updates as Updates
 import Std.Mobile.View as View
 
 fn wordAt(bytes: &Array[UInt8], offset: Int) -> UInt32 {
@@ -438,6 +441,28 @@ export fn main() -> Int {
   let lpd = LiveProgress.dismiss(1u32).toArray()
   if wordAt(&lp, 0) == 193u32 && wordAt(&lp, 8) == 100u32 && wordAt(&lp, 12) == 100u32 && wordAt(&lpd, 12) == 0u32 { passed = passed + 1 }
 
-  // Expected: 72 checks
+  // 29. Mobile Style API + Auto-Updates (Updates)
+  let spec = Style.Spec{textStyle: Some(Theme.Headline), role: Some(Theme.Accent), material: Some(Theme.Thin), animated: true}
+  let styledView = Style.apply(&spec, View.Label("Hello"))
+  let (_, styledStream) = View.mount(&styledView)
+  if styledStream.length() > 0 { passed = passed + 1 }
+
+  let manifestJson = "\{\"version\":\"1.2.0\",\"build\":42,\"mandatory\":true,\"releaseNotes\":\"Faster sync\",\"downloadUrl\":\"https://cdn.pudu.org/1.2.0.bundle\",\"storeUrl\":\"https://apps.apple.com/app/id123\",\"sha256\":\"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\",\"minOs\":\"15.0\"\}"
+  match Updates.parseManifest(manifestJson, "1.0.0") {
+    case Updates.UpdateAvailable(rel) => {
+      if rel.version == "1.2.0" && rel.build == 42 && rel.mandatory && Updates.verifyDigest("hello", rel.sha256) && !Updates.verifyDigest("tampered", rel.sha256) {
+        passed = passed + 1
+      }
+      let storeStream = Updates.openStore(21u32, &rel).toArray()
+      if wordAt(&storeStream, 0) == 178u32 && wordAt(&storeStream, 4) == 21u32 { passed = passed + 1 }
+    }
+    case _ => {}
+  }
+  match Updates.parseManifest(manifestJson, "1.2.0") {
+    case Updates.UpToDate => { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // Expected: 76 checks
   passed
 }

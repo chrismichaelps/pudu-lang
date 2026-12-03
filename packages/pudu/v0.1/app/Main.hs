@@ -509,13 +509,15 @@ runCommand = do
       pudu ios run   [entry.pudu] [-o Out.app] [--udid <sim>] [--emit-c out.c] -}
 runIosCommand :: RenderStyle -> [String] -> IO ()
 runIosCommand style args = case args of
+  ("init" : rest) -> runIosInit rest
+  ("doctor" : _) -> runDoctor ["--native"]
   ("build" : rest) -> runIosAction style False rest
   ("run" : rest) -> runIosAction style True rest
   ("--help" : _) -> iosUsage
   ("help" : _) -> iosUsage
   [] -> iosUsage
   (other : _) -> do
-    hPutStrLn stderr ("pudu ios: unknown subcommand '" <> other <> "' (use 'build' or 'run')")
+    hPutStrLn stderr ("pudu ios: unknown subcommand '" <> other <> "' (use 'init', 'build', 'run', or 'doctor')")
     iosUsage
     exitFailure
 
@@ -523,11 +525,94 @@ iosUsage :: IO ()
 iosUsage =
   mapM_ TextIO.putStrLn
     [ "usage:"
+    , "  pudu ios init [dir] [--name AppName] [--id com.example.app]"
+    , "      Scaffold a ready-to-build iOS project (pudu.toml + starter App.pudu)"
     , "  pudu ios build [file.pudu] [-o Out.app] [--release] [--emit-c out.c]"
     , "      Build a native iOS application (simulator by default; --release for ios-arm64 device)"
     , "  pudu ios run [file.pudu] [-o Out.app] [--udid <device>] [--emit-c out.c]"
     , "      Build, install, and launch the iOS application on a booted iOS Simulator"
+    , "  pudu ios doctor"
+    , "      Check Xcode, iOS Simulator SDK, and native toolchain readiness"
     ]
+
+runIosInit :: [String] -> IO ()
+runIosInit args = case parseInit Nothing Nothing Nothing args of
+  Left problem -> hPutStrLn stderr ("pudu ios init: " <> problem) >> exitFailure
+  Right (mDir, mName, mId) -> do
+    let dir = fromMaybe "." mDir
+        appName = fromMaybe (if dir == "." then "MyApp" else takeFileName dir) mName
+        appId = fromMaybe (Text.unpack (bundleIdentifier (Text.pack appName))) mId
+        tomlPath = dir </> "pudu.toml"
+        entryPath = dir </> (appName <> ".pudu")
+    createDirectoryIfMissing True dir
+    tomlExists <- doesFileExist tomlPath
+    entryExists <- doesFileExist entryPath
+    unless tomlExists $
+      TextIO.writeFile tomlPath $ Text.unlines
+        [ "[package]"
+        , "name = \"" <> Text.pack appName <> "\""
+        , "version = \"1.0.0\""
+        , ""
+        , "[unstable]"
+        , "features = [\"mobile\"]"
+        , ""
+        , "[app]"
+        , "name = \"" <> Text.pack appName <> "\""
+        , "identifier = \"" <> Text.pack appId <> "\""
+        , "version = \"1.0.0\""
+        , "build = 1"
+        , "# icon = \"assets/icon.png\""
+        , ""
+        , "[permissions]"
+        , "# camera = \"Used to capture photos\""
+        , "# location = \"Used to show nearby places\""
+        ]
+    unless entryExists $
+      TextIO.writeFile entryPath $ Text.unlines
+        [ "module " <> Text.pack appName
+        , ""
+        , "import Std.Mobile.Host as Host"
+        , "import Std.Mobile.Style as Style"
+        , "import Std.Mobile.Theme as Theme"
+        , "import Std.Mobile.View as View"
+        , ""
+        , "fn main() -> Int {"
+        , "  let theme = Style.brandedTheme(Theme.rgb(88u8, 86u8, 214u8), Theme.rgb(125u8, 122u8, 255u8), Theme.System)"
+        , "  Host.apply(Theme.stream(&theme))"
+        , "  let root = View.Scroll(View.Column(["
+        , "    Style.largeTitle(\"" <> Text.pack appName <> "\"),"
+        , "    Style.card(View.Column(["
+        , "      Style.iconLabel(\"sparkles\", \"Built with Pudu Native iOS\", Theme.Accent),"
+        , "      Style.body(\"Edit " <> Text.pack appName <> ".pudu and run: pudu ios run\")"
+        , "    ]))"
+        , "  ]))"
+        , "  let (mounted, stream) = View.mount(&root)"
+        , "  Host.apply(stream)"
+        , "  var running = true"
+        , "  while running {"
+        , "    match Host.wait() {"
+        , "      case View.Stopped => { running = false }"
+        , "      case _ => {}"
+        , "    }"
+        , "  }"
+        , "  let _ = mounted"
+        , "  0"
+        , "}"
+        ]
+    TextIO.putStrLn ("Initialized iOS project in " <> Text.pack dir)
+    TextIO.putStrLn ("  Manifest    " <> Text.pack tomlPath)
+    TextIO.putStrLn ("  Entry       " <> Text.pack entryPath)
+    TextIO.putStrLn ("  Bundle ID   " <> Text.pack appId)
+    TextIO.putStrLn ("  Next        pudu ios run " <> Text.pack entryPath)
+ where
+  parseInit dir name bid rest = case rest of
+    [] -> Right (dir, name, bid)
+    ("--name" : v : more) -> parseInit dir (Just v) bid more
+    ("--id" : v : more) -> parseInit dir name (Just v) more
+    (v : more)
+      | "-" `isPrefixOf` v -> Left ("unknown option '" <> v <> "'")
+      | dir == Nothing -> parseInit (Just v) name bid more
+      | otherwise -> Left ("unexpected argument '" <> v <> "'")
 
 runIosAction :: RenderStyle -> Bool -> [String] -> IO ()
 runIosAction style launch rest = case parseIosArgs Nothing Nothing Nothing Nothing False rest of
