@@ -131,6 +131,10 @@ data Builtin
   | WebviewEventsBuiltin
   | WebviewBodyBuiltin
   | WebviewRespondBuiltin
+  | VaultAvailableBuiltin
+  | VaultStoreBuiltin
+  | VaultReadBuiltin
+  | VaultDeleteBuiltin
   | AudioDevicePlayBuiltin
   | AudioStreamOpenBuiltin
   | AudioStreamWriteBuiltin
@@ -416,6 +420,10 @@ builtinName value = case value of
   WebviewEventsBuiltin -> "webviewEvents"
   WebviewBodyBuiltin -> "webviewBody"
   WebviewRespondBuiltin -> "webviewRespond"
+  VaultAvailableBuiltin -> "vaultAvailable"
+  VaultStoreBuiltin -> "vaultStore"
+  VaultReadBuiltin -> "vaultRead"
+  VaultDeleteBuiltin -> "vaultDelete"
   AudioDevicePlayBuiltin -> "audioDevicePlay"
   AudioStreamOpenBuiltin -> "audioStreamOpen"
   AudioStreamWriteBuiltin -> "audioStreamWrite"

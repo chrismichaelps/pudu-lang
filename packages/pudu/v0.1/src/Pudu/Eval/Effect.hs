@@ -57,6 +57,12 @@ import Pudu.Eval.Webview
   , sendWebview
   , webviewRequestBody
   )
+import Pudu.Eval.Vault
+  ( vaultAvailable
+  , vaultDelete
+  , vaultRead
+  , vaultStore
+  )
 import Pudu.Eval.Handle
   ( closeHandleAt
   , flushHandleAt
@@ -309,6 +315,10 @@ effectBuiltins =
   , WebviewEventsBuiltin
   , WebviewBodyBuiltin
   , WebviewRespondBuiltin
+  , VaultAvailableBuiltin
+  , VaultStoreBuiltin
+  , VaultReadBuiltin
+  , VaultDeleteBuiltin
   , AudioDevicePlayBuiltin
   , AudioStreamOpenBuiltin
   , AudioStreamWriteBuiltin
@@ -598,6 +608,14 @@ callEffect spanValue builtin arguments = do
         resultOf . fmap BytesValue <$> lift refusal (webviewRequestBody (fromInteger request))
       (WebviewRespondBuiltin, [IntValue _ request, IntValue _ status, StrValue headers, BytesValue body]) ->
         effectUnit (respondWebview (fromInteger request) (fromInteger status) headers body)
+      (VaultAvailableBuiltin, []) ->
+        resultOf . fmap BoolValue <$> lift refusal vaultAvailable
+      (VaultStoreBuiltin, [StrValue service, StrValue account, StrValue secret]) ->
+        effectUnit (vaultStore service account secret)
+      (VaultReadBuiltin, [StrValue service, StrValue account]) ->
+        resultOf . fmap StrValue <$> lift refusal (vaultRead service account)
+      (VaultDeleteBuiltin, [StrValue service, StrValue account]) ->
+        effectUnit (vaultDelete service account)
       ( AudioDevicePlayBuiltin
         , [ IntValue _ sampleRate
           , IntValue _ channels

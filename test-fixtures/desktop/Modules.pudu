@@ -449,11 +449,13 @@ fn osIntegration(tally: Tally) -> Tally {
   if Vault.isAvailable() {
     let svc = "dev.pudu.desktop.selftest"
     let acct = "modules-keychain-check"
-    let stored = Vault.store(svc, acct, "pudu-secret-42")
+    let secret = "pudu-secret-42\nline-two-\"quoted\""
+    let stored = Vault.store(svc, acct, secret)
+    let updated = Vault.store(svc, acct, secret)
     let loaded = Vault.read(svc, acct)
     let removed = Vault.delete(svc, acct)
     let after = Vault.read(svc, acct)
-    t = check(t, "vault live round-trip store/read/delete", stored == Ok(()) && loaded == Ok("pudu-secret-42") && removed == Ok(()) && match after { case Err(Vault.NotFound(_)) => true case _ => false })
+    t = check(t, "vault live round-trip store/update/read/delete with multiline secret", stored == Ok(()) && updated == Ok(()) && loaded == Ok(secret) && removed == Ok(()) && match after { case Err(Vault.NotFound(_)) => true case _ => false })
   }
   t
 }

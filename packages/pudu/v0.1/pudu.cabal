@@ -17,6 +17,7 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     cbits/pudu_loader.h
                     cbits/pudu_desktop.h
                     cbits/pudu_webview.h
+                    cbits/pudu_vault.h
                     cbits/pudu_webview_records.h
                     cbits/pudu_webview_macos.h
                     cbits/pudu_webview_gtk.h
@@ -465,6 +466,7 @@ library
     Pudu.Eval.Aead
     Pudu.Eval.Child
     Pudu.Eval.Verify
+    Pudu.Eval.Vault
     Pudu.Eval.Webview
     Pudu.Eval.Signal
     Pudu.Eval.Entropy
@@ -746,6 +748,7 @@ library
     process >=1.6 && <1.7,
     text >=2.1 && <2.2,
     time >=1.12 && <1.15
+  c-sources:        cbits/pudu_vault.c
   if !os(windows)
     build-depends:  unix >=2.8 && <2.9
     cpp-options:    -DPUDU_POSIX_SIGNALS
@@ -764,7 +767,11 @@ library
                     cbits/pudu_audio_stream.c
     cc-options:     -fobjc-arc
     cpp-options:    -DPUDU_DARWIN_DESKTOP -DPUDU_DARWIN_AUDIO -DPUDU_NATIVE_WEBVIEW
-    frameworks:     AppKit AudioToolbox CoreGraphics LocalAuthentication WebKit
+    frameworks:     AppKit AudioToolbox CoreGraphics LocalAuthentication Security WebKit
+  if os(windows)
+    extra-libraries: advapi32
+  if os(linux)
+    extra-libraries: dl
   if os(windows) && flag(webview2)
     c-sources:      cbits/pudu_webview_records.c
     cxx-sources:    cbits/pudu_webview_win.cpp

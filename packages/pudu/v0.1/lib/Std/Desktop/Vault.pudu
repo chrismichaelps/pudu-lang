@@ -32,15 +32,34 @@ fn dpapiPath(service: Str, account: Str) -> Str {
   Path.join(Path.join(Path.join(base, "Pudu"), "Vault"), digest + ".bin")
 }
 
+fn hasNativeVault() -> Bool {
+  match vaultAvailable() {
+    case Ok(ready) => ready
+    case Err(_) => false
+  }
+}
+
+fn classifyNativeError(key: Str, raw: Str) -> VaultError {
+  if raw.startsWith("not-found:") { return NotFound(key) }
+  if raw.startsWith("unavailable:") { return Unavailable(raw) }
+  Failed(raw)
+}
+
 /// Whether an OS-native encrypted credential store is available on this machine.
 export fn isAvailable() -> Bool {
-  hasMacKeychain() || hasLinuxSecretTool() || hasWindowsDpapi()
+  hasNativeVault() || hasMacKeychain() || hasLinuxSecretTool() || hasWindowsDpapi()
 }
 
 /// Stores or replaces `secret` under `(service, account)` in the OS credential store.
 export fn store(service: Str, account: Str, secret: Str) -> Result[(), VaultError] {
   validateKey("service", service) ?
   validateKey("account", account) ?
+  if hasNativeVault() {
+    match vaultStore(service, account, secret) {
+      case Ok(_) => { return Ok(()) }
+      case Err(why) => { return Err(classifyNativeError("{service}/{account}", why)) }
+    }
+  }
   if hasMacKeychain() {
     // The secret travels on standard input to `security -i`, never in the
     // argument list another process could read while the command runs.
@@ -80,6 +99,12 @@ export fn store(service: Str, account: Str, secret: Str) -> Result[(), VaultErro
 export fn read(service: Str, account: Str) -> Result[Str, VaultError] {
   validateKey("service", service) ?
   validateKey("account", account) ?
+  if hasNativeVault() {
+    match vaultRead(service, account) {
+      case Ok(found) => { return Ok(found) }
+      case Err(why) => { return Err(classifyNativeError("{service}/{account}", why)) }
+    }
+  }
   if hasMacKeychain() {
     match Process.run("security", &["find-generic-password", "-s", service, "-a", account, "-w"]) {
       case Ok(res) if res.status == 0 => {
@@ -117,6 +142,12 @@ export fn read(service: Str, account: Str) -> Result[Str, VaultError] {
 export fn delete(service: Str, account: Str) -> Result[(), VaultError] {
   validateKey("service", service) ?
   validateKey("account", account) ?
+  if hasNativeVault() {
+    match vaultDelete(service, account) {
+      case Ok(_) => { return Ok(()) }
+      case Err(why) => { return Err(classifyNativeError("{service}/{account}", why)) }
+    }
+  }
   if hasMacKeychain() {
     match Process.run("security", &["delete-generic-password", "-s", service, "-a", account]) {
       case Ok(res) if res.status == 0 => { return Ok(()) }

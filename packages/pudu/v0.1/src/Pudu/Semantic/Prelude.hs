@@ -97,7 +97,7 @@ effectValueNames =
   , "atomicOpen", "atomicLoad", "atomicStore", "atomicSwap", "atomicFetchAdd", "atomicCompareExchange", "atomicDispose"
   , "rwLockOpen", "rwLockReadAcquire", "rwLockReadRelease", "rwLockWriteAcquire", "rwLockWriteRelease", "rwLockDispose"
   , "secureRandomBytes"
-  , "desktopOpen", "desktopPresent", "desktopPump", "desktopInputs", "desktopConfigure", "desktopClipboardRead", "desktopClipboardWrite", "desktopAccessibility", "desktopAccessibilityReport", "desktopMenu", "desktopMenuReport", "desktopClose", "webviewSend", "webviewPump", "webviewEvents", "webviewBody", "webviewRespond", "audioDevicePlay"
+  , "desktopOpen", "desktopPresent", "desktopPump", "desktopInputs", "desktopConfigure", "desktopClipboardRead", "desktopClipboardWrite", "desktopAccessibility", "desktopAccessibilityReport", "desktopMenu", "desktopMenuReport", "desktopClose", "webviewSend", "webviewPump", "webviewEvents", "webviewBody", "webviewRespond", "vaultAvailable", "vaultStore", "vaultRead", "vaultDelete", "audioDevicePlay"
   , "audioStreamOpen", "audioStreamWrite", "audioStreamPause", "audioStreamResume"
   , "audioStreamVolume", "audioStreamSnapshot", "audioStreamClose"
   , "arguments", "environment", "temporaryPath", "userHome"
