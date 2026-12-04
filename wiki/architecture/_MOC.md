@@ -50,6 +50,7 @@ Pudu is a statically typed native systems language for developers who need predi
 - [[architecture/STDLIB|Standard Library Design]] — the `Std` namespace, the shipped modules, the import DX, and what production-ready is required to mean.
 - [[architecture/RELEASE-READINESS|First Release Readiness]] — evidence-based v1 blockers, completed rows, and work order.
 - [[architecture/NATIVE-UI|Native Application UI]] — Pudu-native software rendering, audio, video, and explicit platform boundaries.
+- [[architecture/DESKTOP-WEBVIEW|Pudu Desktop]] — WebView applications: record-channel adapters, typed IPC, capabilities, plugins, packaging and signed updates.
 - [[Pudu Native]] — mobile feasibility against the C11 toolchain, the platform-control adapter boundary, threading, hot reload, update limits, and FUI-on-native mapping.
 - [[Pudu Native iOS UI]] — the normative iOS feature target for iPhone, iPad and iPhone Duo, with the current gaps.
 - [[Native Render Skipping]] — cost model of the view stream, memoized subtrees, and runtime-owned resources.

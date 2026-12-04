@@ -91,6 +91,12 @@ Resolved Grill Log: `urlEncodeComponent` (issue #1007) dispatches to `callUrlEnc
 
 Re-exports `callFloatKernel` from [[Eval Builtin Numeric]] for [[Eval Call]]. No logic here.
 
+## Ed25519 (#833)
+
+`ed25519PublicKeyRaw` and `ed25519SignRaw` answer `Option[Bytes]` (none for a seed that is not 32
+bytes) and `ed25519VerifyRaw` a `Bool`. These are the Ed25519 builtins, wrapped by `Std.Crypto`; all three are pure and foldable like the
+module's other hashing builtins.
+
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Evaluator]] · [[Semantic Prelude]]

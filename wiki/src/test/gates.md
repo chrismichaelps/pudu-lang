@@ -122,6 +122,11 @@ including externally observable filesystem modes that portable permission boolea
 - **Q:** Why keep the clean build? **A:** It is what proves the gate compiled the tree it reports
   on; sharding only removes waiting, not checking. _Rejected:_ an incremental build in the gate.
 
+## Desktop applications (#833)
+
+[[Desktop Webview Gate]] checks the desktop modules, the bridge, generated TypeScript, signed
+updates over HTTP and packages, and drives a live WebView on macOS when `PUDU_DESKTOP_DRIVE=1`.
+
 ## Referenced by
 
 [[architecture/DELIVERY]] · [[Diagnostic Code Gate]] · [[Generated Project Gate]] · [[Streaming Residency Gate]] · [[Atomic Permission Gate]] · [[Pudu CLI]]

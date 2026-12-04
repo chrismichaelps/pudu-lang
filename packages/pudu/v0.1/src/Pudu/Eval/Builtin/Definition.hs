@@ -126,6 +126,15 @@ data Builtin
   | DesktopMenuBuiltin
   | DesktopMenuReportBuiltin
   | DesktopCloseBuiltin
+  | WebviewSendBuiltin
+  | WebviewPumpBuiltin
+  | WebviewEventsBuiltin
+  | WebviewBodyBuiltin
+  | WebviewRespondBuiltin
+  | VaultAvailableBuiltin
+  | VaultStoreBuiltin
+  | VaultReadBuiltin
+  | VaultDeleteBuiltin
   | AudioDevicePlayBuiltin
   | AudioStreamOpenBuiltin
   | AudioStreamWriteBuiltin
@@ -166,6 +175,8 @@ data Builtin
   | CreateSymbolicLinkBuiltin
   | CanonicalPathBuiltin
   | FileSizeBuiltin
+  | ModifiedTimeBuiltin
+  | ExecutablePathBuiltin
   | DirectoryExistsBuiltin
   | HomeDirectoryBuiltin
   | PathSeparatorsBuiltin
@@ -404,6 +415,15 @@ builtinName value = case value of
   DesktopMenuBuiltin -> "desktopMenu"
   DesktopMenuReportBuiltin -> "desktopMenuReport"
   DesktopCloseBuiltin -> "desktopClose"
+  WebviewSendBuiltin -> "webviewSend"
+  WebviewPumpBuiltin -> "webviewPump"
+  WebviewEventsBuiltin -> "webviewEvents"
+  WebviewBodyBuiltin -> "webviewBody"
+  WebviewRespondBuiltin -> "webviewRespond"
+  VaultAvailableBuiltin -> "vaultAvailable"
+  VaultStoreBuiltin -> "vaultStore"
+  VaultReadBuiltin -> "vaultRead"
+  VaultDeleteBuiltin -> "vaultDelete"
   AudioDevicePlayBuiltin -> "audioDevicePlay"
   AudioStreamOpenBuiltin -> "audioStreamOpen"
   AudioStreamWriteBuiltin -> "audioStreamWrite"
@@ -444,6 +464,8 @@ builtinName value = case value of
   CreateSymbolicLinkBuiltin -> "createSymbolicLink"
   CanonicalPathBuiltin -> "canonicalPath"
   FileSizeBuiltin -> "fileSize"
+  ModifiedTimeBuiltin -> "modifiedTime"
+  ExecutablePathBuiltin -> "executablePath"
   DirectoryExistsBuiltin -> "directoryExists"
   HomeDirectoryBuiltin -> "userHome"
   PathSeparatorsBuiltin -> "pathSeparators"
