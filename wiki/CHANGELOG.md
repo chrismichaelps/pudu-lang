@@ -5,6 +5,7 @@ tags: [changelog]
 
 # Changelog
 
+<<<<<<< HEAD
 ## 2026-11-28 — The native measurement, pinned and attributed
 
 - The runtime benchmark measured the same fixtures, library and protocol at three pinned revisions, five samples each, cache off: MultiMap native 3005/3042 ms before the ownership work, 3013/3042 ms at the ownership commit, and 533/540 ms after the in-place rewrite that the ownership work made possible; Maps 218/221 ms, 218/223 ms and 92/94 ms; Records 48/51 ms, 45/48 ms and 41/44 ms. The ownership work did not itself move these workloads, and the earlier attribution of that gain to it is corrected here. The native rows time an executable's own runtime and the evaluator rows time the whole `pudu run` process, so they are separate measurements and not a ratio between two engines. refs #995
@@ -13,6 +14,15 @@ tags: [changelog]
 ## 2026-11-26 — Native ownership measurement
 
 - The runtime benchmark can build and time a native executable beside both evaluators; MultiMap measured 542 ms natively against 699 ms tree and 702 ms compiled (five samples, optimized binary), after 3446 ms before the ownership work. The 2026-11-28 entry above pins those revisions and corrects the attribution. refs #995
+=======
+## 2026-10-20 — An entry that takes parameters is a diagnostic (#524)
+
+- `pudu run` and `pudu test` no longer die with an uncaught exception when `main` declares parameters; the refusal is E7003 at the entry's name, and `pudu test` carries on with the remaining fixtures. [[Eval Entry Arity Tests]].
+
+## 2026-10-27 — Defaults read their own module (#639)
+
+A default parameter value is evaluated in the declaring function's environment. Before, a default naming its own module's constant failed when called from another module, or silently read the caller's constant of the same name. See [[Program Evaluation Tests]].
+>>>>>>> origin/dev
 
 ## 2026-12-02 — Native array threading moves instead of copying (#1104)
 
