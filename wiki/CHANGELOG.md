@@ -5,18 +5,16 @@ tags: [changelog]
 
 # Changelog
 
-<<<<<<< HEAD
 ## 2026-10-21 — Indexing with any number of indices (#534)
 
 - [[grammar/pudu]]: `a[i, j, ...]` is one indexing with any number of indices, distinct from `a[i][j]`; built-in types take one (`E3094`).
 - [[Std Index]] adds `Index` and `IndexMut`; [[Type Check Subscript]] types `[]` through them with tuple or array keys (`E3095`–`E3097`), and [[Compiler Literals]] rewrites it into calls that keep the order target, indices, value.
 - [[Std Span]] and [[Std MdSpan]] implement `Index`; the collections guide documents the feature.
 
-=======
+
 ## 2026-10-20 — An entry that takes parameters is a diagnostic (#524)
 
 - `pudu run` and `pudu test` no longer die with an uncaught exception when `main` declares parameters; the refusal is E7003 at the entry's name, and `pudu test` carries on with the remaining fixtures. [[Eval Entry Arity Tests]].
->>>>>>> origin/dev
 
 ## 2026-10-27 — Defaults read their own module (#639)
 
