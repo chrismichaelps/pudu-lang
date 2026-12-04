@@ -195,6 +195,50 @@ static void pudu_image_source(UIView *node, uint32_t origin, uint32_t scaling, N
   [view.task resume];
 }
 
+/* Prefetches a remote image URL off the main thread straight into `pudu_image_cache`. */
+static void pudu_image_prefetch(NSString *location) {
+  pudu_image_start();
+  NSURL *url = [NSURL URLWithString:location];
+  if (url == nil || !([url.scheme isEqualToString:@"https"] || [url.scheme isEqualToString:@"http"])) return;
+  CGFloat scale = UIScreen.mainScreen.scale;
+  CGFloat longest = MAX(UIScreen.mainScreen.bounds.size.width, UIScreen.mainScreen.bounds.size.height);
+  NSUInteger wanted = (NSUInteger)ceil(longest * scale), pixels = 64;
+  while (pixels < wanted) pixels *= 2;
+  NSString *key = [NSString stringWithFormat:@"1:%@@%zu", location, pixels];
+  if ([pudu_image_cache objectForKey:key] != nil) return;
+  PuduImageLoad *load = [PuduImageLoad new];
+  load.finished = ^(NSData *bytes) {
+    if (bytes == nil) return;
+    dispatch_async(pudu_image_queue, ^{
+      UIImage *image = pudu_image_decode(CGImageSourceCreateWithData((__bridge CFDataRef)bytes, NULL), pixels);
+      if (image != nil) {
+        NSUInteger cost = (NSUInteger)(image.size.width * image.size.height * image.scale * image.scale * 4);
+        [pudu_image_cache setObject:image forKey:key cost:cost];
+      }
+    });
+  };
+  NSURLSessionDataTask *task = [pudu_image_session dataTaskWithURL:url];
+  task.delegate = load;
+  [task resume];
+}
+
+/* Applies an sRGB RGBA tint to an image view, or clears the tint when rgba == 0. */
+static void pudu_image_tint(UIView *view, uint32_t rgba) {
+  if (![view isKindOfClass:UIImageView.class]) return;
+  UIImageView *iv = (UIImageView *)view;
+  if (rgba == 0) {
+    iv.tintColor = nil;
+    if (iv.image != nil) iv.image = [iv.image imageWithRenderingMode:UIImageRenderingModeAutomatic];
+    return;
+  }
+  CGFloat r = (CGFloat)((rgba >> 24) & 0xffu) / 255.0;
+  CGFloat g = (CGFloat)((rgba >> 16) & 0xffu) / 255.0;
+  CGFloat b = (CGFloat)((rgba >> 8) & 0xffu) / 255.0;
+  CGFloat a = (CGFloat)(rgba & 0xffu) / 255.0;
+  iv.tintColor = [UIColor colorWithRed:r green:g blue:b alpha:a];
+  if (iv.image != nil) iv.image = [iv.image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+}
+
 /* The image self-test: waits until every image has reported, then prints each
    one's tag, whether it shows an image and its pixel size, in tag order. */
 static void pudu_test_images(NSArray *nodes, void (^done)(void)) {

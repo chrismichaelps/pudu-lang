@@ -1,0 +1,30 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.BackgroundTask
+
+import Std.Mobile.Stream as Stream
+
+/// Constraints for a periodic background refresh task.
+export type Options = {
+  minIntervalSec: UInt32,
+  requiresNetwork: Bool,
+  requiresCharging: Bool
+}
+
+/// Encodes constraint flags (`bit 0 = requiresNetwork`, `bit 1 = requiresCharging`).
+export fn flagsOf(opts: &Options) -> UInt32 {
+  let b0 = if opts.requiresNetwork { 1u32 } else { 0u32 }
+  let b1 = if opts.requiresCharging { 2u32 } else { 0u32 }
+  b0 | b1
+}
+
+/// Schedules periodic background execution for `taskId` (clamped to >= 900 s).
+export fn schedule(reported: UInt32, taskId: Str, opts: &Options) -> Bytes {
+  let interval = if opts.minIntervalSec < 900u32 { 900u32 } else { opts.minIntervalSec }
+  bytesOf(Stream.bgTask([], reported, interval, flagsOf(opts), taskId))
+}
+
+/// Cancels a previously scheduled background task by `taskId`.
+export fn cancel(reported: UInt32, taskId: Str) -> Bytes {
+  bytesOf(Stream.bgTask([], reported, 0u32, 0u32, taskId))
+}

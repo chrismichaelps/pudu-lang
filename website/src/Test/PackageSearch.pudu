@@ -56,9 +56,9 @@ export fn main() -> Int {
   let browsing = names(&PackageSearch.declarations(&packages, "", "@alice/json-kit"))
   let suggested = PackageSearch.suggest(&packages, "item", "")
   let library = [
-    Domain.Entry{name: "length", kind: "fn", moduleName: "Std.Str", signature: "Str -> Int", documentation: []},
-    Domain.Entry{name: "parse", kind: "fn", moduleName: "Std.Json", signature: "Str -> Result[Json, JsonError]", documentation: []},
-    Domain.Entry{name: "show", kind: "fn", moduleName: "Std.Show", signature: "Int -> Str", documentation: []}
+    Domain.Entry{name: "length", kind: "fn", moduleName: "Std.Str", signature: "Str -> Int", documentation: [], since: "", stability: ""},
+    Domain.Entry{name: "parse", kind: "fn", moduleName: "Std.Json", signature: "Str -> Result[Json, JsonError]", documentation: [], since: "", stability: ""},
+    Domain.Entry{name: "show", kind: "fn", moduleName: "Std.Show", signature: "Int -> Str", documentation: [], since: "", stability: ""}
   ]
   let libraryShape = PackageSearch.library(&library, "Str -> Int")
   let libraryReply = Suggest.reply(&packages, &library, "parse", "")

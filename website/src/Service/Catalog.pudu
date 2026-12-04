@@ -126,7 +126,9 @@ export fn readSearchIndex(source: Str) -> Result[Catalog, SiteError.SiteError] {
         name: nameField[0],
         kind: kindField[0],
         signature: signatureField[0],
-        documentation: documentation
+        documentation: documentation,
+        since: "",
+        stability: ""
       })
     index = index + 1
   }
@@ -153,12 +155,16 @@ fn readEntry(value: &Json.Json) -> Option[Domain.Entry] {
     case Some(held) => textList(&held)
     case None => []
   }
+  let since = Option.unwrapOr(textField(value, "since"), "")
+  let stability = Option.unwrapOr(textField(value, "stability"), "")
   Some(Domain.Entry {
       name: name,
       kind: kind,
       moduleName: moduleName,
       signature: signature,
-      documentation: documentation
+      documentation: documentation,
+      since: since,
+      stability: stability
     })
 }
 

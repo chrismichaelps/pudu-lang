@@ -23,7 +23,8 @@ final class PuduPermission {
   static final int PERMISSIONED = 28;
   /** Kind codes; they match Std.Mobile.Permission. */
   static final int CAMERA = 0, MICROPHONE = 1, PHOTOS = 2, PHOTOS_ADD = 3, LOCATION = 4, LOCATION_ALWAYS = 5, NOTIFICATIONS = 6,
-      CONTACTS = 7, CALENDAR = 8, BLUETOOTH = 9, MOTION = 10, KINDS = 11;
+      CONTACTS = 7, CALENDAR = 8, BLUETOOTH = 9, MOTION = 10, REMINDERS = 11, SPEECH_RECOGNITION = 12,
+      TRACKING = 13, MEDIA_LIBRARY = 14, FACE_ID = 15, PHONE = 16, SMS = 17, STORAGE = 18, KINDS = 19;
   /** State codes; they match Std.Mobile.Permission. */
   static final int NOT_ASKED = 0, GRANTED = 1, LIMITED = 2, PROVISIONAL = 3, DENIED = 4, BLOCKED = 5, UNAVAILABLE = 6;
   /** The request code the activity's result carries. */
@@ -62,6 +63,16 @@ final class PuduPermission {
       case CALENDAR: return new String[] {"android.permission.READ_CALENDAR", "android.permission.WRITE_CALENDAR"};
       case BLUETOOTH: return api >= 31 ? new String[] {"android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN"} : new String[0];
       case MOTION: return api >= 29 ? new String[] {"android.permission.ACTIVITY_RECOGNITION"} : new String[0];
+      case REMINDERS: return new String[0];
+      case SPEECH_RECOGNITION: return new String[] {"android.permission.RECORD_AUDIO"};
+      case TRACKING: return new String[0];
+      case MEDIA_LIBRARY: return api >= 33 ? new String[] {"android.permission.READ_MEDIA_AUDIO"} : new String[] {"android.permission.READ_EXTERNAL_STORAGE"};
+      case FACE_ID: return new String[0];
+      case PHONE: return new String[] {"android.permission.CALL_PHONE", "android.permission.READ_PHONE_STATE"};
+      case SMS: return new String[] {"android.permission.SEND_SMS", "android.permission.READ_SMS"};
+      case STORAGE:
+        if (api >= 33) return new String[] {"android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_AUDIO"};
+        return new String[] {"android.permission.READ_EXTERNAL_STORAGE"};
       default: return new String[0];
     }
   }
@@ -79,6 +90,12 @@ final class PuduPermission {
     if (kind == NOTIFICATIONS && Build.VERSION.SDK_INT < 33) {
       NotificationManager manager = (NotificationManager) PuduBridge.activity.getSystemService(Context.NOTIFICATION_SERVICE);
       return manager.areNotificationsEnabled() ? GRANTED : BLOCKED;
+    }
+    if (kind == FACE_ID) {
+      PackageManager pm = PuduBridge.activity.getPackageManager();
+      boolean hasBio = pm.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
+          || (Build.VERSION.SDK_INT >= 29 && pm.hasSystemFeature(PackageManager.FEATURE_FACE));
+      return hasBio ? GRANTED : UNAVAILABLE;
     }
     String[] permissions = needed(kind);
     if (permissions.length == 0) return GRANTED;

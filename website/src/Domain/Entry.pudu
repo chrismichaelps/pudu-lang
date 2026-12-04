@@ -5,7 +5,9 @@ export type Entry = {
   kind: Str,
   moduleName: Str,
   signature: Str,
-  documentation: Array[Str]
+  documentation: Array[Str],
+  since: Str,
+  stability: Str
 }
 
 export type Hit = { entry: Entry, score: Int }

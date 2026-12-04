@@ -1,0 +1,33 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.SystemUi
+
+import Std.Mobile.Stream as Stream
+
+/// Icon contrast style for the system navigation bar.
+export type BarStyle = Auto | Light | Dark
+
+const BAR_STYLE_CODE: Map[BarStyle, UInt32] = mapOf([
+    (Auto, 0u32),
+    (Light, 1u32),
+    (Dark, 2u32)
+  ])
+
+/// Returns the wire code for `style`.
+export fn styleCode(style: BarStyle) -> UInt32 {
+  match BAR_STYLE_CODE.get(style) {
+    case Some(code) => code
+    case None => 0u32
+  }
+}
+
+/// Sets root window background and system navigation bar colors (`0xRRGGBBAA`, `0u32` leaves unchanged).
+export fn configure(rootBgRgba: UInt32, navBarRgba: UInt32, barStyle: BarStyle) -> Bytes {
+  bytesOf(Stream.systemUi([], rootBgRgba, navBarRgba, styleCode(barStyle)))
+}
+
+/// Sets only the native root window background color (`0xRRGGBBAA`).
+export fn setRootBackground(rgba: UInt32) -> Bytes { configure(rgba, 0u32, Auto) }
+
+/// Sets only the Android system navigation bar color and icon contrast.
+export fn setNavigationBar(rgba: UInt32, barStyle: BarStyle) -> Bytes { configure(0u32, rgba, barStyle) }

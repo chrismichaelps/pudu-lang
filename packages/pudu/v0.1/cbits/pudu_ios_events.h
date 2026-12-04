@@ -29,7 +29,21 @@ static const uint64_t PUDU_UI_TAPPED = 1, PUDU_UI_STOPPED = 2, PUDU_UI_CHANGED =
                       PUDU_UI_LOCATED = 34, PUDU_UI_NOTIFIED = 35, PUDU_UI_AUTHENTICATED = 36,
                       PUDU_UI_BROWSED = 37, PUDU_UI_SPOKE = 38, PUDU_UI_POWERED = 39, PUDU_UI_SENSED = 40,
                       PUDU_UI_IMAGE_PICKED = 41, PUDU_UI_LOADED = 42, PUDU_UI_ENDED = 43, PUDU_UI_BACKED = 44,
-                      PUDU_UI_CONTACT_PICKED = 45, PUDU_UI_FILED = 46, PUDU_UI_COMPLETED = 47;
+                      PUDU_UI_CONTACT_PICKED = 45, PUDU_UI_FILED = 46, PUDU_UI_COMPLETED = 47,
+                      PUDU_UI_SENSOR_DATA = 78, PUDU_UI_SCANNED = 79, PUDU_UI_PUSH_TOKEN = 80,
+                      PUDU_UI_APP_INFO_EVENT = 81, PUDU_UI_SCREENSHOT = 82, PUDU_UI_CELLULAR_EVENT = 83,
+                      PUDU_UI_APPLE_AUTH_EVENT = 84, PUDU_UI_SAVED_TO_LIBRARY = 85,
+                      PUDU_UI_IMAGE_EDITED = 86, PUDU_UI_THUMBNAIL_READY = 87, PUDU_UI_HEADING = 88,
+                      PUDU_UI_GEOCODED = 89, PUDU_UI_BG_TASK_FIRED = 90, PUDU_UI_INTENT_RESULT = 91,
+                      PUDU_UI_CLIP_STATE = 92, PUDU_UI_QUICK_ACTION = 93, PUDU_UI_SPEECH_RESULT = 94,
+                      PUDU_UI_GEOFENCE_EVENT = 95, PUDU_UI_BLE_DEVICE = 96, PUDU_UI_NFC_READ = 97,
+                      PUDU_UI_IAP_PRODUCTS = 98, PUDU_UI_IAP_PURCHASED = 99,
+                      PUDU_UI_AUDIO_RECORDED = 100, PUDU_UI_DIAG_REPORT = 101,
+                      PUDU_UI_CONTACTS_LIST = 102, PUDU_UI_CALENDAR_EVENTS = 103,
+                      PUDU_UI_LOCALE_INFO = 104, PUDU_UI_FONT_LOADED = 105,
+                      PUDU_UI_NET_DETAILS_EVENT = 106, PUDU_UI_TRANSFER_PROGRESS = 107,
+                      PUDU_UI_TRANSFER_DONE = 108, PUDU_UI_REMINDERS_LIST = 109,
+                      PUDU_UI_PLUGIN_EVENT = 110;
 
 /* Run at the start of each wait, once the program has handled the event it
    was last handed; NULL until a capability needs it. */

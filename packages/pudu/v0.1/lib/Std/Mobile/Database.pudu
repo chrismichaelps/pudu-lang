@@ -1,0 +1,58 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Database
+
+import Std.Db.Sqlite as Sqlite
+import Std.Fs as Fs
+import Std.Mobile.FileSystem as FileSystem
+
+/// Default mobile SQLite connection options (WAL journaling, read/write, create if absent).
+export fn defaultOptions() -> Sqlite.Options {
+  Sqlite.Options {
+    readOnly: false,
+    create: true,
+    uri: false,
+    journal: Sqlite.WriteAheadLog,
+    begin: Sqlite.Deferred,
+    busyMillis: Sqlite.DEFAULT_BUSY_MILLISECONDS,
+    admissionMillis: Sqlite.DEFAULT_WAIT_MILLISECONDS,
+    statementCache: Sqlite.DEFAULT_STATEMENT_CACHE
+  }
+}
+
+/// Resolves a sandboxed `sqlite:` connection URI inside `root`.
+export fn uriIn(dirs: &FileSystem.Directories, root: FileSystem.Root, name: Str) -> Result[Str, Fs.FsError] {
+  let path = FileSystem.resolve(dirs, root, name) ?
+  Ok("sqlite:" + path)
+}
+
+/// Opens a WAL-mode SQLite database named `name` inside `root`.
+export fn openIn(dirs: &FileSystem.Directories, root: FileSystem.Root, name: Str) -> Result[Sqlite.Database, Str] {
+  match uriIn(dirs, root, name) {
+    case Err(_) => Err("database path escapes mobile sandbox")
+    case Ok(uri) => {
+      let opts = defaultOptions()
+      match Sqlite.open(uri, &opts) {
+        case Ok(db) => Ok(db)
+        case Err(err) => Err(err.message)
+      }
+    }
+  }
+}
+
+/// Convenience helper to open a persistent database in the mobile `Documents` directory.
+export fn openInDocuments(dirs: &FileSystem.Directories, name: Str) -> Result[Sqlite.Database, Str] {
+  openIn(dirs, FileSystem.Documents, name)
+}
+
+/// Returns `true` if database file `name` exists inside `root`.
+export fn exists(dirs: &FileSystem.Directories, root: FileSystem.Root, name: Str) -> Bool {
+  FileSystem.exists(dirs, root, name)
+}
+
+/// Deletes a database file and any SQLite `-wal` / `-shm` sidecar files inside `root`.
+export fn remove(dirs: &FileSystem.Directories, root: FileSystem.Root, name: Str) -> Result[(), Fs.FsError] {
+  let _ = FileSystem.delete(dirs, root, name + "-wal")
+  let _ = FileSystem.delete(dirs, root, name + "-shm")
+  FileSystem.delete(dirs, root, name)
+}

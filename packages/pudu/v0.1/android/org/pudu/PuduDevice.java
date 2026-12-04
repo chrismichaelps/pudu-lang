@@ -25,7 +25,11 @@ import java.util.TimeZone;
  *  Callbacks arrive on the connectivity thread and are posted to the main
  *  thread, where every event of the host is sent. */
 final class PuduDevice {
-  static final int DESCRIBED = 32, NETWORKED = 33, POWERED = 39, SENSED = 40;
+  static final int DESCRIBED = 32, NETWORKED = 33, POWERED = 39, SENSED = 40, SENSOR_DATA = 78;
+  private static final int[] SENSOR_TYPES = {
+    0, Sensor.TYPE_GYROSCOPE, Sensor.TYPE_MAGNETIC_FIELD, Sensor.TYPE_PRESSURE, Sensor.TYPE_STEP_COUNTER
+  };
+  private static final SensorEventListener[] sensorListeners = new SensorEventListener[5];
   /** Charge codes as POWERED carries them. */
   static final int CHARGE_UNKNOWN = 0, UNPLUGGED = 1, CHARGING = 2, FULL = 3;
   static final int OFFLINE = 0, WIFI = 1, CELLULAR = 2, WIRED = 3, UNKNOWN = -1;
@@ -140,5 +144,40 @@ final class PuduDevice {
       public void onAccuracyChanged(Sensor sensor, int accuracy) {}
     };
     manager.registerListener(sensing, accelerometer, Math.max(interval, 10) * 1000);
+  }
+
+  /** SENSOR_WATCH: kind (1 gyro, 2 mag, 3 baro, 4 pedometer), intervalMs (0 stops). */
+  static void sensorWatch(int kind, int intervalMs) {
+    if (kind < 1 || kind >= SENSOR_TYPES.length) return;
+    SensorManager manager = (SensorManager) PuduBridge.activity.getSystemService(Context.SENSOR_SERVICE);
+    if (manager == null) return;
+    if (sensorListeners[kind] != null) {
+      manager.unregisterListener(sensorListeners[kind]);
+      sensorListeners[kind] = null;
+    }
+    if (intervalMs == 0) return;
+    Sensor sensor = manager.getDefaultSensor(SENSOR_TYPES[kind]);
+    if (sensor == null) return;
+    SensorEventListener listener = new SensorEventListener() {
+      @Override
+      public void onSensorChanged(SensorEvent event) {
+        int x = 0, y = 0, z = 0;
+        if (kind == 1 || kind == 2) {
+          x = Math.round(event.values[0] * 1000f);
+          y = event.values.length > 1 ? Math.round(event.values[1] * 1000f) : 0;
+          z = event.values.length > 2 ? Math.round(event.values[2] * 1000f) : 0;
+        } else if (kind == 3) {
+          x = Math.round(event.values[0] * 100f);
+        } else if (kind == 4) {
+          x = Math.round(event.values[0]);
+        }
+        PuduBridge.event(SENSOR_DATA, kind, null, 0, new int[] { x, y, z });
+      }
+
+      @Override
+      public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+    };
+    sensorListeners[kind] = listener;
+    manager.registerListener(listener, sensor, Math.max(intervalMs, 10) * 1000);
   }
 }

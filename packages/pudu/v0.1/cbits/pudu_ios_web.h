@@ -121,6 +121,23 @@ static void pudu_do_media(pudu_reader *reader) {
   else [view.player pause];
 }
 
+/* MEDIA_SEEK: node, millis. */
+static void pudu_do_media_seek(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), millis = pudu_word(reader);
+  if (pudu_arena[node].kind != PUDU_UI_VIDEO) pudu_stream_defect("sought a node that is not a video:", node);
+  PuduVideo *view = (PuduVideo *)pudu_node_view(node);
+  [view.player seekToTime:CMTimeMake((int64_t)millis, 1000)];
+}
+
+/* MEDIA_VOLUME: node, permille (0..1000). */
+static void pudu_do_media_volume(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), permille = pudu_word(reader);
+  if (pudu_arena[node].kind != PUDU_UI_VIDEO) pudu_stream_defect("set volume on a node that is not a video:", node);
+  PuduVideo *view = (PuduVideo *)pudu_node_view(node);
+  float level = (float)MIN(permille, 1000u) / 1000.0f;
+  view.player.volume = level;
+}
+
 /* Sounds by tag, and whether each loops. */
 static NSMutableDictionary<NSNumber *, AVPlayer *> *pudu_sounds;
 static NSMutableSet<NSNumber *> *pudu_looping_sounds;

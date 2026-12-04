@@ -43,15 +43,15 @@ type Layouts = Map CoreType CoreLayout
     types make "members first" impossible in general, so every helper is
     declared before any is defined. -}
 aggregateTypes :: FrameModule -> [CoreType]
-aggregateTypes source = reverse (foldl collect [] slotTypes)
+aggregateTypes source = reverse (snd (foldl' collect (Set.empty, []) slotTypes))
  where
   layouts = frameModuleLayouts source
   slotTypes = concat
     [ frameFunctionResult function : map frameSlotType (frameFunctionParameters function <> frameFunctionSlots function)
     | function <- frameModuleFunctions source ]
-  collect found kind
-    | kind `elem` found || not (isAggregate kind) = found
-    | otherwise = foldl collect (kind : found) (aggregateMembers layouts kind)
+  collect acc@(seen, found) kind
+    | Set.member kind seen || not (isAggregate kind) = acc
+    | otherwise = foldl' collect (Set.insert kind seen, kind : found) (aggregateMembers layouts kind)
 
 {-| Everything a value of the type can hold, every variant's payload for a sum. -}
 aggregateMembers :: Layouts -> CoreType -> [CoreType]
@@ -84,7 +84,8 @@ aggregateSection identities layouts tuples needs = (concat prototypes <> concat 
   close found =
     let next = Set.union found (Set.fromList (concat [helperNeeds name | name <- Set.toList found]))
      in if next == found then found else close next
-  helperNeeds name = filter ("agg_" `Text.isPrefixOf`) (maybe [] fst (lookup name catalogue))
+  catalogueMap = Map.fromList catalogue
+  helperNeeds name = filter ("agg_" `Text.isPrefixOf`) (maybe [] fst (Map.lookup name catalogueMap))
   selected = [(name, body) | (name, (_, body)) <- catalogue, Set.member name wanted]
   -- Every column-zero `static ... {` line is a signature, and a body may hold
   -- several; declaring them all first lets any helper call any other.

@@ -6,6 +6,7 @@
    status bar. Each request that has an outcome reports it once: OPENED
    whether an app opened the URL, SHARED whether the person shared, PASTED the
    clipboard's text. */
+#import <AudioToolbox/AudioToolbox.h>
 #import <UIKit/UIKit.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -105,6 +106,26 @@ static void pudu_do_status(pudu_reader *reader) {
   pudu_status_style = styles[style];
   pudu_status_hidden = hidden == 1;
   [pudu_alert_presenter setNeedsStatusBarAppearanceUpdate];
+}
+
+/* VIBRATE: duration in milliseconds (0 cancels; iOS triggers standard system vibrate for > 0). */
+static void pudu_do_vibrate(pudu_reader *reader) {
+  uint32_t durationMs = pudu_word(reader);
+  if (durationMs > 0) AudioServicesPlaySystemSound(kSystemSoundID_Vibrate);
+}
+
+/* PRINT_HTML: job name and HTML markup presented through UIPrintInteractionController. */
+static void pudu_do_print_html(pudu_reader *reader) {
+  NSString *jobName = pudu_text(reader);
+  NSString *html = pudu_text(reader);
+  if (!UIPrintInteractionController.isPrintingAvailable) return;
+  UIPrintInteractionController *printer = UIPrintInteractionController.sharedPrintController;
+  UIPrintInfo *info = [UIPrintInfo printInfo];
+  info.outputType = UIPrintInfoOutputGeneral;
+  info.jobName = jobName.length > 0 ? jobName : @"Document";
+  printer.printInfo = info;
+  printer.printFormatter = [[UIMarkupTextPrintFormatter alloc] initWithMarkupText:html];
+  [printer presentAnimated:YES completionHandler:nil];
 }
 
 /* The system self-test: once the share sheet is up it reports it, closes it

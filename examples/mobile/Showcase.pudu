@@ -55,6 +55,7 @@ fn described(gesture: &Gesture.Gesture) -> Str {
     case Gesture.Pinched(phase, scale) => "pinch " + named(PHASES.get(phase)) + " {scale}"
     case Gesture.Rotated(phase, angle) => "rotation " + named(PHASES.get(phase)) + " {angle}"
     case Gesture.Swiped(direction) => "swipe " + named(DIRECTIONS.get(direction))
+    case Gesture.Touched(phase) => "touch " + named(PHASES.get(phase))
   }
 }
 

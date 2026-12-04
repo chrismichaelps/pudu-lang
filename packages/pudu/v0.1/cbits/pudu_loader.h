@@ -139,7 +139,23 @@ PUDU_LOADER_INLINE void *pudu_loader_open(const char *path, int eager) {
 }
 
 PUDU_LOADER_INLINE void *pudu_loader_symbol(void *handle, const char *name) {
-  return dlsym(handle, name);
+  void *sym = dlsym(handle, name);
+#if defined(__ANDROID__)
+  if (sym == NULL) {
+    sym = dlsym(RTLD_DEFAULT, name);
+  }
+  if (sym == NULL) {
+    Dl_info info;
+    if (dladdr((const void *)&pudu_loader_symbol, &info) != 0 && info.dli_fname != NULL) {
+      void *self = dlopen(info.dli_fname, RTLD_NOW | RTLD_NOLOAD);
+      if (self != NULL) {
+        sym = dlsym(self, name);
+        dlclose(self);
+      }
+    }
+  }
+#endif
+  return sym;
 }
 
 PUDU_LOADER_INLINE int pudu_loader_close(void *handle) {

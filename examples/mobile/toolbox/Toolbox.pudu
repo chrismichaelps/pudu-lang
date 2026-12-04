@@ -7,6 +7,7 @@ import Std.Mobile.Media as Media
 import Std.Mobile.Notify as Notify
 import Std.Mobile.Permission as Permission
 import Std.Mobile.View as View
+import Std.Option as Option
 
 /// The tags each answer arrives under, and the reminder's id.
 const BATTERY: UInt32 = 1u32
@@ -73,7 +74,7 @@ fn main() -> Int {
       case View.Tapped(tag) if tag == PHOTO => { Host.apply(Media.pickImage(PHOTO)) }
       case View.Tapped(tag) if tag == PAGE => { Host.apply(Media.browse(PAGE, "https://pudu-lang.dev")) }
       case View.ImagePicked(_tag, found) => {
-        model = Model{..model, photo: match found { case Some(path) => path case None => "cancelled" }}
+        model = Model{..model, photo: Option.unwrapOr(found, "cancelled")}
       }
       case View.Notified(id) if id == REMINDER => { model = Model{..model, tapped: model.tapped + 1} }
       case _ => {}

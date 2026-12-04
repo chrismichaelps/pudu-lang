@@ -199,8 +199,8 @@ buildIndexFrom tokens settled moduleValue =
             (locatedValue (deriveParameter value))
             (locatedValue (deriveShape value))
             (deriveVisibility value == Exported)
-       in make lowerBound name (DocDerive metadata) declarationSpan name
-            : memberEntries (deriveMember value) declarationSpan (deriveFunctions value)
+          header = make lowerBound name (DocDerive metadata) declarationSpan name
+       in header : memberEntries (deriveMember (docComment header) value) declarationSpan (deriveFunctions value)
     DeriveImplDeclaration _ -> []
     MacroDeclaration value ->
       [make lowerBound (locatedValue (macroName value)) DocMacro declarationSpan (locatedValue (macroName value))]
@@ -263,13 +263,19 @@ buildIndexFrom tokens settled moduleValue =
       memberSpan
       (implLabel holder <> "." <> locatedValue (functionName value))
 
-  deriveMember holder lowerBound (Located memberSpan value) =
-    make
+  {-| A derive member is a template over the strategy's parameter: the checker
+      records no scheme for it, so it carries no signature rather than the
+      scheme of a free function that happens to share its name. Without a
+      comment of its own it inherits the strategy's, which describes it. -}
+  deriveMember headerDoc holder lowerBound (Located memberSpan value) =
+    (makeWith
+      headerDoc
       lowerBound
       (locatedValue (functionName value))
       (DocMethod ("derive " <> locatedValue (deriveParameter holder)))
       memberSpan
-      (locatedValue (deriveParameter holder) <> "." <> locatedValue (functionName value))
+      (locatedValue (deriveParameter holder) <> "." <> locatedValue (functionName value)))
+      { docSignature = Nothing }
 
   make = makeWith []
 

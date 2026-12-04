@@ -1,0 +1,146 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Sections
+
+import Std.Mobile.Paging as Paging
+import Std.Mobile.View as View
+
+/// One named section of a virtualized list.
+export type Section[T] = { key: Str, title: Str, items: Array[T] }
+
+/// One flattened row of a sectioned list: either a section header or an item
+/// carrying its zero-based section index, item index, and value.
+export type Entry[T] = Header(Str, Str) | Item(Int, Int, T)
+
+/// Flattened representation of sections with precomputed header offsets for
+/// `Stream.scrollTo` and sticky-header lookup.
+export type Layout[T] = {
+  entries: Array[Entry[T]],
+  sectionOffsets: Array[UInt32],
+  headers: Array[(UInt32, Str, Str)]
+}
+
+fn toU32(value: Int) -> UInt32 {
+  match convertInteger[UInt32](value) {
+    case Some(n) => n
+    case None => 0u32
+  }
+}
+
+fn toInt(value: UInt32) -> Int {
+  match convertInteger[Int](value) {
+    case Some(n) => n
+    case None => 0
+  }
+}
+
+/// Flattens `sections` into a linear `Layout` with header offsets.
+export fn flatten[T](sections: &Array[Section[T]]) -> Layout[T] {
+  var entries: Array[Entry[T]] = []
+  var sectionOffsets: Array[UInt32] = []
+  var headers: Array[(UInt32, Str, Str)] = []
+  var secIdx = 0
+  for sec in *sections {
+    let offset = toU32(entries.length())
+    sectionOffsets = sectionOffsets.push(offset)
+    headers = headers.push((offset, sec.key, sec.title))
+    entries = entries.push(Header(sec.key, sec.title))
+    var itemIdx = 0
+    for item in sec.items {
+      entries = entries.push(Item(secIdx, itemIdx, item))
+      itemIdx = itemIdx + 1
+    }
+    secIdx = secIdx + 1
+  }
+  Layout{entries: entries, sectionOffsets: sectionOffsets, headers: headers}
+}
+
+/// Total number of flattened rows (headers plus items).
+export fn total[T](layout: &Layout[T]) -> UInt32 { toU32(layout.entries.length()) }
+
+/// Flat row index of a section's header for `Stream.scrollTo`, or `None` if out of range.
+export fn sectionHeaderIndex[T](layout: &Layout[T], section: Int) -> Option[UInt32] {
+  if section < 0 || section >= layout.sectionOffsets.length() { return None }
+  Some(layout.sectionOffsets[section])
+}
+
+/// Flat row index of `(section, item)` for `Stream.scrollTo`, or `None` if out of range.
+export fn flatIndexOf[T](layout: &Layout[T], section: Int, item: Int) -> Option[UInt32] {
+  if section < 0 || section >= layout.sectionOffsets.length() || item < 0 { return None }
+  let headerOffset = toInt(layout.sectionOffsets[section])
+  let nextOffset = if section + 1 < layout.sectionOffsets.length() {
+    toInt(layout.sectionOffsets[section + 1])
+  } else {
+    layout.entries.length()
+  }
+  let target = headerOffset + 1 + item
+  if target >= nextOffset { return None }
+  Some(toU32(target))
+}
+
+/// The active sticky section `(key, title)` at the top of the viewport for `visible`.
+export fn stickyHeaderAt[T](layout: &Layout[T], visible: UInt32) -> Option[(Str, Str)] {
+  var current: Option[(Str, Str)] = None
+  for (offset, key, title) in layout.headers {
+    if offset <= visible {
+      current = Some((key, title))
+    } else {
+      break
+    }
+  }
+  current
+}
+
+/// Half-open visible item range `(start, end)` clamped to `[0, totalCount]`.
+export fn visibleRange(visible: UInt32, pageSize: UInt32, totalCount: UInt32) -> (UInt32, UInt32) {
+  if totalCount == 0u32 || pageSize == 0u32 { return (0u32, 0u32) }
+  let start = if visible >= totalCount { totalCount - 1u32 } else { visible }
+  let rawEnd = start + pageSize
+  let end = if rawEnd > totalCount { totalCount } else { rawEnd }
+  (start, end)
+}
+
+/// Half-open lookahead prefetch range `(start, end)` immediately following the visible range.
+export fn prefetchRange(visible: UInt32, pageSize: UInt32, lookahead: UInt32, totalCount: UInt32) -> (UInt32, UInt32) {
+  let (_, visEnd) = visibleRange(visible, pageSize, totalCount)
+  if visEnd >= totalCount || lookahead == 0u32 { return (visEnd, visEnd) }
+  let rawEnd = visEnd + lookahead
+  let end = if rawEnd > totalCount { totalCount } else { rawEnd }
+  (visEnd, end)
+}
+
+/// Whether the viewport is within `threshold` rows of the end of the list (infinite-scroll trigger).
+export fn isNearEnd(visible: UInt32, pageSize: UInt32, totalCount: UInt32, threshold: UInt32) -> Bool {
+  if totalCount == 0u32 { return false }
+  let (_, visEnd) = visibleRange(visible, pageSize, totalCount)
+  visEnd + threshold >= totalCount
+}
+
+/// Renders the current recycling window of `layout` as a `View.Recycled` list or grid.
+export fn window[T](
+  layout: &Layout[T],
+  tag: UInt32,
+  visible: UInt32,
+  pageSize: UInt32,
+  columns: UInt32,
+  renderHeader: fn(Str, Str) -> View.View,
+  renderItem: fn(Int, Int, &T) -> View.View
+) -> View.View {
+  let count = total(layout)
+  let first = Paging.windowStart(visible, count, pageSize)
+  let startIdx = toInt(first)
+  let endIdx = toInt(first) + toInt(pageSize)
+  let limit = if endIdx > layout.entries.length() { layout.entries.length() } else { endIdx }
+  var rows: Array[(Str, View.View)] = []
+  var idx = startIdx
+  while idx < limit {
+    let entry = layout.entries[idx]
+    match entry {
+      case Header(key, title) => { rows = rows.push(("h:" + key, renderHeader(key, title))) }
+      case Item(secIdx, itemIdx, val) => { rows = rows.push(("i:{secIdx}:{itemIdx}", renderItem(secIdx, itemIdx, &val))) }
+    }
+    idx = idx + 1
+  }
+  let cols = if columns == 0u32 { 1u32 } else { columns }
+  View.Recycled(View.Window{tag: tag, total: count, first: first, columns: cols, rows: rows})
+}

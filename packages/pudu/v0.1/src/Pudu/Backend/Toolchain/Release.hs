@@ -79,25 +79,29 @@ iosSigningOptions = do
   pure (identity, profile)
 
 {-| Stages an icon PNG into the iOS bundle at 2x (120px) and 3x (180px),
-    resizing with `sips` when available and falling back to a direct copy. -}
+    plus LaunchIcon assets for `UILaunchScreen`, resizing with `sips` when
+    available and falling back to a direct copy. -}
 stageIosIcon :: FilePath -> FilePath -> IO ()
 stageIosIcon iconPath bundle = do
   present <- doesFileExist iconPath
   if not present then pure () else do
     sips <- findExecutable "sips"
-    let icon2x = bundle </> "AppIcon60x60@2x.png"
-        icon3x = bundle </> "AppIcon60x60@3x.png"
+    let targets =
+          [ (bundle </> "AppIcon60x60@2x.png", "120")
+          , (bundle </> "AppIcon60x60@3x.png", "180")
+          , (bundle </> "AppIcon76x76@2x~ipad.png", "152")
+          , (bundle </> "LaunchIcon.png", "160")
+          , (bundle </> "LaunchIcon@2x.png", "240")
+          , (bundle </> "LaunchIcon@3x.png", "360")
+          ]
     case sips of
-      Just tool -> do
-        void (tryIO (runTool tool ["-z", "120", "120", iconPath, "--out", icon2x] 30))
-        void (tryIO (runTool tool ["-z", "180", "180", iconPath, "--out", icon3x] 30))
-        ok2 <- doesFileExist icon2x
-        ok3 <- doesFileExist icon3x
-        if not ok2 then copyFile iconPath icon2x else pure ()
-        if not ok3 then copyFile iconPath icon3x else pure ()
-      Nothing -> do
-        copyFile iconPath icon2x
-        copyFile iconPath icon3x
+      Just tool ->
+        mapM_ (\(dest, px) -> do
+          void (tryIO (runTool tool ["-z", px, px, iconPath, "--out", dest] 30))
+          ok <- doesFileExist dest
+          if not ok then copyFile iconPath dest else pure ()) targets
+      Nothing ->
+        mapM_ (\(dest, _) -> copyFile iconPath dest) targets
 
 {-| Stages an icon PNG into `res/mipmap-xxxhdpi/ic_launcher.png` under `directory`. -}
 stageAndroidIcon :: FilePath -> FilePath -> IO FilePath

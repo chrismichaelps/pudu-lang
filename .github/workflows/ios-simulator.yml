@@ -36,20 +36,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  native-ffi:
+  build:
     runs-on: macos-26
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
-    # Three parallel shards overlap simulator cold boot with parallel app
-    # builds; 45 minutes leaves wide headroom for cold hosted runners.
-    timeout-minutes: 45
-    # The C compiler's wait defaults to 120 s, which a contended hosted runner
-    # exceeded while compiling the app for the simulator. The limit bounds a
-    # hung compiler, not a correct translation.
-    env:
-      PUDU_CC_TIMEOUT: 600
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -60,15 +49,11 @@ jobs:
           ghc-version: 9.14.1
           cabal-version: 3.16.1.0
       - name: Compile the iOS host without warnings
-        if: matrix.shard == 1
         run: node test/ios-host-warnings.mjs
       - name: Measure UIKit coverage against the runner's SDK
-        if: matrix.shard == 1
         run: |
           node --test test/uikit-coverage.test.mjs
           node scripts/uikit-coverage.mjs --check
-      # Dependencies and the compiler tree are restored so only changed modules
-      # recompile; recompilation is decided by source hashes.
       - uses: actions/cache@v4
         with:
           path: |
@@ -83,14 +68,45 @@ jobs:
           restore-keys: |
             ios-dist-O1-${{ runner.os }}-${{ github.ref }}-
             ios-dist-O1-${{ runner.os }}-refs/heads/dev-
+      - run: cabal update
+      - name: Build Pudu once for all simulator shards
+        run: |
+          cabal build exe:pudu -O1 --ghc-options=-Werror
+          mkdir -p built
+          cp "$(cabal list-bin exe:pudu -O1 --ghc-options=-Werror)" built/pudu
+          tar -cf pudu-macos.tar built
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pudu-macos
+          path: pudu-macos.tar
+          retention-days: 1
+
+  native-ffi:
+    needs: build
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    timeout-minutes: 30
+    env:
+      PUDU_CC_TIMEOUT: 600
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v5
+        with:
+          name: pudu-macos
+      - name: Unpack Pudu compiler
+        run: tar -xf pudu-macos.tar
       - uses: actions/cache@v4
         with:
           path: ~/.cache/pudu
-          key: ios-pudu-cache-${{ runner.os }}-${{ github.sha }}
+          key: ios-pudu-cache-${{ runner.os }}-${{ matrix.shard }}-${{ github.sha }}
           restore-keys: |
+            ios-pudu-cache-${{ runner.os }}-${{ matrix.shard }}-
             ios-pudu-cache-${{ runner.os }}-
-      - run: cabal update
-      - name: Build Pudu
-        run: cabal build exe:pudu -O1 --ghc-options=-Werror
       - name: Run native foreign calls in an iOS app (shard ${{ matrix.shard }}/3)
-        run: node test/ios-simulator.mjs "$(cabal list-bin exe:pudu -O1 --ghc-options=-Werror)" --require-simulator --shard=${{ matrix.shard }}/3
+        run: node test/ios-simulator.mjs "$PWD/built/pudu" --require-simulator --shard=${{ matrix.shard }}/3

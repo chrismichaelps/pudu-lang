@@ -65,6 +65,8 @@ static UIInterfaceOrientationMask pudu_orientation_mask = UIInterfaceOrientation
 - (UIViewController *)childViewControllerForStatusBarHidden { return nil; }
 @end
 
+static void pudu_plugin_dispatch_lifecycle(int state);
+
 /* Lifecycle notifications and the code each reports. */
 static void pudu_observe_lifecycle(void) {
   NSDictionary<NSNotificationName, NSNumber *> *phases = @{
@@ -77,6 +79,7 @@ static void pudu_observe_lifecycle(void) {
     uint32_t code = phases[name].unsignedIntValue;
     [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
       (void)note;
+      pudu_plugin_dispatch_lifecycle((int)code);
       pudu_queue(PUDU_UI_LIFECYCLE, 0, nil, code);
     }];
   }

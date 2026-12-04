@@ -9,6 +9,11 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Build;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.print.PrintManager;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -96,6 +101,33 @@ final class PuduSystem {
     ClipData clip = clipboard().getPrimaryClip();
     CharSequence text = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).coerceToText(PuduBridge.activity);
     PuduBridge.event(PASTED, tag, text == null ? "" : text.toString(), 0, null);
+  }
+
+  @SuppressWarnings("deprecation")
+  static void vibrate(int durationMs) {
+    Vibrator vibrator = (Vibrator) PuduBridge.activity.getSystemService(Context.VIBRATOR_SERVICE);
+    if (vibrator == null || !vibrator.hasVibrator()) return;
+    if (durationMs <= 0) {
+      vibrator.cancel();
+      return;
+    }
+    if (Build.VERSION.SDK_INT >= 26) {
+      vibrator.vibrate(VibrationEffect.createOneShot(durationMs, VibrationEffect.DEFAULT_AMPLITUDE));
+    } else {
+      vibrator.vibrate(durationMs);
+    }
+  }
+
+  static void printHtml(final String jobName, final String html) {
+    final String title = (jobName != null && !jobName.isEmpty()) ? jobName : "Document";
+    final WebView webView = new WebView(PuduBridge.activity);
+    webView.setWebViewClient(new WebViewClient() {
+      @Override public void onPageFinished(WebView view, String url) {
+        PrintManager pm = (PrintManager) PuduBridge.activity.getSystemService(Context.PRINT_SERVICE);
+        if (pm != null) pm.print(title, view.createPrintDocumentAdapter(title), null);
+      }
+    });
+    webView.loadDataWithBaseURL(null, html == null ? "" : html, "text/html", "UTF-8", null);
   }
 
   /** Light text suits dark content and dark text light content; automatic

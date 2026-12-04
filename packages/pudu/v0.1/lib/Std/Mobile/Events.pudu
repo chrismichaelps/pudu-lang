@@ -72,70 +72,53 @@ const BACKED: UInt64 = 44u64
 const CONTACT_PICKED: UInt64 = 45u64
 const FILED: UInt64 = 46u64
 const COMPLETED: UInt64 = 47u64
+const SENSOR_DATA: UInt64 = 78u64
+const SCANNED: UInt64 = 79u64
+const PUSH_TOKEN: UInt64 = 80u64
+const APP_INFO_EVENT: UInt64 = 81u64
+const SCREENSHOT_EVENT: UInt64 = 82u64
+const CELLULAR_EVENT: UInt64 = 83u64
+const APPLE_AUTH_EVENT: UInt64 = 84u64
+const SAVED_TO_LIBRARY: UInt64 = 85u64
+const IMAGE_EDITED: UInt64 = 86u64
+const THUMBNAIL_READY: UInt64 = 87u64
+const HEADING_EVENT: UInt64 = 88u64
+const GEOCODED_EVENT: UInt64 = 89u64
+const BG_TASK_FIRED: UInt64 = 90u64
+const INTENT_RESULT: UInt64 = 91u64
+const CLIP_STATE: UInt64 = 92u64
+const QUICK_ACTION: UInt64 = 93u64
+const SPEECH_RESULT: UInt64 = 94u64
+const GEOFENCE_EVENT: UInt64 = 95u64
+const BLE_DEVICE: UInt64 = 96u64
+const NFC_READ: UInt64 = 97u64
+const IAP_PRODUCTS: UInt64 = 98u64
+const IAP_PURCHASED: UInt64 = 99u64
+const AUDIO_RECORDED: UInt64 = 100u64
+const DIAG_REPORT: UInt64 = 101u64
+const CONTACTS_LIST: UInt64 = 102u64
+const CALENDAR_EVENTS: UInt64 = 103u64
+const LOCALE_INFO: UInt64 = 104u64
+const FONT_LOADED: UInt64 = 105u64
+const NET_DETAILS_EVENT: UInt64 = 106u64
+const TRANSFER_PROGRESS: UInt64 = 107u64
+const TRANSFER_DONE: UInt64 = 108u64
+const REMINDERS_LIST: UInt64 = 109u64
+const PLUGIN_EVENT: UInt64 = 110u64
 
-/// Each event kind's constructor, given the tag and the text the host holds.
-const EVENTS: Map[UInt64, fn(UInt32, Str) -> View.Event] = mapOf([
-    (TAPPED, |tag: UInt32, _text: Str| View.Tapped(tag)),
-    (CHANGED, |tag: UInt32, text: Str| View.Changed(tag, text)),
-    (SUBMITTED, |tag: UInt32, text: Str| View.Submitted(tag, text)),
-    (SWITCHED_ON, |tag: UInt32, _text: Str| View.Toggled(tag, true)),
-    (SWITCHED_OFF, |tag: UInt32, _text: Str| View.Toggled(tag, false)),
-    (DISMISSED, |sheet: UInt32, _text: Str| View.Dismissed(sheet)),
-    (REFRESHED, |tag: UInt32, _text: Str| View.Refreshed(tag)),
-    (WOKE, |_tag: UInt32, _text: Str| View.Woke),
-    (MEMORY, |_tag: UInt32, _text: Str| View.MemoryLow),
-    (SELECTED, |tab: UInt32, _text: Str| View.Selected(tab)),
-    (LINKED, |_tag: UInt32, url: Str| View.Linked(url)),
-    (RESTORED, |_tag: UInt32, kept: Str| View.Restored(kept)),
-    (PASTED, |tag: UInt32, text: Str| View.Pasted(tag, text)),
-    (DIRS_EVENT, |tag: UInt32, text: Str| View.Dirs(tag, text)),
-    (LOCALIZED, |tag: UInt32, text: Str| View.Localized(tag, text)),
-    (PREF_VALUE, |tag: UInt32, text: Str| View.PrefValue(tag, text)),
-    (NOTIFIED, |id: UInt32, _text: Str| View.Notified(id)),
-    (BROWSED, |tag: UInt32, _text: Str| View.Browsed(tag)),
-    (ENDED, |tag: UInt32, _text: Str| View.Ended(tag)),
-    (BACKED, |_tag: UInt32, _text: Str| View.Backed)
-  ])
+fn isDetailedKind(k: UInt64) -> Bool {
+  k == REACHED || k == CHOSE || k == LIFECYCLE || k == PICKED || k == ACTED || k == POPPED
+    || k == VALUED || k == COLORED || k == IMAGED || k == OPENED || k == SHARED
+    || k == NET_STATE || k == PERM_STATE || k == PERMISSIONED || k == NETWORKED
+    || k == AUTHENTICATED || k == SPOKE || k == LOADED || k == COMPLETED
+    || k == SAVED_TO_LIBRARY || k == INTENT_RESULT || k == TRANSFER_PROGRESS
+}
 
-/// Each detailed event kind's constructor, given the tag and the detail word.
-/// A pop's tag is the route that was on top and its detail the destination.
-const DETAILED: Map[UInt64, fn(UInt32, UInt32) -> Option[View.Event]] = mapOf([
-    (REACHED, |reported: UInt32, first: UInt32| Some(View.Reached(reported, first))),
-    (CHOSE, |reported: UInt32, index: UInt32| Some(View.Chose(reported, index))),
-    (LIFECYCLE, |_reported: UInt32, code: UInt32| lifecycle(Scene.phase(code))),
-    (PICKED, |reported: UInt32, index: UInt32| Some(View.Picked(reported, index))),
-    (ACTED, |reported: UInt32, index: UInt32| Some(View.Acted(reported, index))),
-    (POPPED, |top: UInt32, destination: UInt32| Some(View.Popped(top, destination))),
-    (VALUED, |reported: UInt32, bits: UInt32| Some(View.Valued(reported, signed(bits)))),
-    (COLORED, |reported: UInt32, rgba: UInt32| Some(View.Colored(reported, rgba))),
-    (IMAGED, |reported: UInt32, loaded: UInt32| flagged(loaded, |done: Bool| View.Imaged(reported, done))),
-    (OPENED, |reported: UInt32, opened: UInt32| flagged(opened, |done: Bool| View.Opened(reported, done))),
-    (SHARED, |reported: UInt32, shared: UInt32| flagged(shared, |done: Bool| View.Shared(reported, done))),
-    (NET_STATE, |reported: UInt32, flags: UInt32| Some(View.NetState(reported, flags))),
-    (PERM_STATE, |reported: UInt32, status: UInt32| Some(View.PermState(reported, status))),
-    (PERMISSIONED, |kind: UInt32, state: UInt32| permissioned(Permission.kindOf(kind), Permission.stateOf(state))),
-    (NETWORKED, |_reported: UInt32, code: UInt32| networked(Device.linkOf(code))),
-    (AUTHENTICATED, |reported: UInt32, confirmed: UInt32| flagged(confirmed, |done: Bool| View.Authenticated(reported, done))),
-    (SPOKE, |reported: UInt32, finished: UInt32| flagged(finished, |done: Bool| View.Spoke(reported, done))),
-    (LOADED, |reported: UInt32, loaded: UInt32| flagged(loaded, |done: Bool| View.Loaded(reported, done))),
-    (COMPLETED, |reported: UInt32, finished: UInt32| flagged(finished, |done: Bool| View.Completed(reported, done)))
-  ])
-
-/// Each measured event kind's constructor, given the tag, the detail word and
-/// the signed words the host holds for it.
-const MEASURED: Map[UInt64, fn(UInt32, UInt32, Array[Int32]) -> Option[View.Event]] = mapOf([
-    (GESTURED, |reported: UInt32, bit: UInt32, values: Array[Int32]| gestured(reported, Gesture.decoded(bit, &values))),
-    (RESIZED, |_reported: UInt32, _bit: UInt32, values: Array[Int32]| resized(Scene.sized(&values))),
-    (INSETS, |_reported: UInt32, _bit: UInt32, values: Array[Int32]| inset(Scene.insets(&values))),
-    (DATED, |reported: UInt32, _bit: UInt32, values: Array[Int32]| dated(reported, &values)),
-    (POWER_STATE, |reported: UInt32, flags: UInt32, values: Array[Int32]| powerState(reported, flags, &values)),
-    (TICK, |_reported: UInt32, dtMicros: UInt32, values: Array[Int32]| ticked(dtMicros, &values)),
-    (A11Y_STATE, |reported: UInt32, flags: UInt32, values: Array[Int32]| a11yState(reported, flags, &values)),
-    (KEYBOARD, |_reported: UInt32, _bit: UInt32, values: Array[Int32]| keyboarded(&values)),
-    (LOCATED, |reported: UInt32, found: UInt32, values: Array[Int32]| located(reported, Location.position(found, &values))),
-    (POWERED, |reported: UInt32, state: UInt32, values: Array[Int32]| powered(reported, Device.power(state, &values))),
-    (SENSED, |_reported: UInt32, _bit: UInt32, values: Array[Int32]| sensed(Device.motion(&values)))
-  ])
+fn isMeasuredKind(k: UInt64) -> Bool {
+  k == GESTURED || k == RESIZED || k == INSETS || k == DATED || k == POWER_STATE
+    || k == TICK || k == A11Y_STATE || k == KEYBOARD || k == LOCATED
+    || k == POWERED || k == SENSED || k == SENSOR_DATA || k == HEADING_EVENT
+}
 
 /// Whether a host event's kind carries text the host holds for it.
 export fn carriesText(raw: UInt64) -> Bool {
@@ -143,58 +126,161 @@ export fn carriesText(raw: UInt64) -> Bool {
   k == CHANGED || k == SUBMITTED || k == FETCHED || k == PASTED || k == KEYCHAIN_VALUE || k == MEDIA_PICKED || k == DIRS_EVENT
     || k == LOCALIZED || k == PREF_VALUE || k == WS_EVENT || k == BIOMETRIC_RESULT || k == NOTIFY_RESULT
     || k == LINKED || k == RESTORED || k == STORED || k == DESCRIBED || k == IMAGE_PICKED || k == CONTACT_PICKED || k == FILED
+    || k == SCANNED || k == PUSH_TOKEN || k == APP_INFO_EVENT || k == CELLULAR_EVENT || k == APPLE_AUTH_EVENT
+    || k == IMAGE_EDITED || k == THUMBNAIL_READY || k == GEOCODED_EVENT || k == BG_TASK_FIRED || k == CLIP_STATE
+    || k == QUICK_ACTION || k == SPEECH_RESULT || k == GEOFENCE_EVENT || k == BLE_DEVICE || k == NFC_READ
+    || k == IAP_PRODUCTS || k == IAP_PURCHASED || k == AUDIO_RECORDED || k == DIAG_REPORT
+    || k == CONTACTS_LIST || k == CALENDAR_EVENTS || k == LOCALE_INFO || k == FONT_LOADED
+    || k == NET_DETAILS_EVENT || k == TRANSFER_DONE || k == REMINDERS_LIST || k == PLUGIN_EVENT
 }
 
 /// Whether a host event's kind carries a detail word the host holds for it.
 export fn carriesDetail(raw: UInt64) -> Bool {
   let k = raw >> 32
-  DETAILED.containsKey(k) || MEASURED.containsKey(k) || k == FETCHED || k == KEYCHAIN_VALUE || k == MEDIA_PICKED
+  isDetailedKind(k) || isMeasuredKind(k) || k == FETCHED || k == KEYCHAIN_VALUE || k == MEDIA_PICKED
     || k == WS_EVENT || k == BIOMETRIC_RESULT || k == NOTIFY_RESULT || k == STORED || k == DESCRIBED
-    || k == IMAGE_PICKED || k == CONTACT_PICKED || k == FILED
+    || k == IMAGE_PICKED || k == CONTACT_PICKED || k == FILED || k == CELLULAR_EVENT || k == APPLE_AUTH_EVENT
+    || k == IMAGE_EDITED || k == THUMBNAIL_READY || k == GEOCODED_EVENT || k == CLIP_STATE
+    || k == SPEECH_RESULT || k == GEOFENCE_EVENT || k == BLE_DEVICE || k == NFC_READ
+    || k == IAP_PURCHASED || k == AUDIO_RECORDED || k == DIAG_REPORT
+    || k == CONTACTS_LIST || k == CALENDAR_EVENTS || k == LOCALE_INFO || k == FONT_LOADED
+    || k == NET_DETAILS_EVENT || k == TRANSFER_DONE || k == REMINDERS_LIST || k == PLUGIN_EVENT
 }
 
 /// Whether a host event's kind carries signed words the host holds for it.
-export fn carriesWords(raw: UInt64) -> Bool { MEASURED.containsKey(raw >> 32) || raw >> 32 == FETCHED }
+export fn carriesWords(raw: UInt64) -> Bool {
+  let k = raw >> 32
+  isMeasuredKind(k) || k == FETCHED
+}
 
 /// A host event read from its two words, the kind above and the tag below,
 /// with the text the host holds for a changed field. A kind the table does
 /// not know stops the program.
 export fn event(raw: UInt64, text: Str) -> View.Event {
-  match (EVENTS.get(raw >> 32), convertInteger[UInt32](raw & 0xffffffffu64)) {
-    case (Some(made), Some(tag)) => made(tag, text)
-    case _ => View.Stopped
+  let k = raw >> 32
+  match convertInteger[UInt32](raw & 0xffffffffu64) {
+    case Some(tag) => decodeTextEvent(k, tag, text)
+    case None => View.Stopped
   }
+}
+
+fn decodeTextEvent(k: UInt64, tag: UInt32, text: Str) -> View.Event {
+  if k == TAPPED { return View.Tapped(tag) }
+  if k == CHANGED { return View.Changed(tag, text) }
+  if k == SUBMITTED { return View.Submitted(tag, text) }
+  if k == SWITCHED_ON { return View.Toggled(tag, true) }
+  if k == SWITCHED_OFF { return View.Toggled(tag, false) }
+  if k == DISMISSED { return View.Dismissed(tag) }
+  if k == REFRESHED { return View.Refreshed(tag) }
+  if k == WOKE { return View.Woke }
+  if k == MEMORY { return View.MemoryLow }
+  if k == SELECTED { return View.Selected(tag) }
+  if k == LINKED { return View.Linked(text) }
+  if k == RESTORED { return View.Restored(text) }
+  if k == PASTED { return View.Pasted(tag, text) }
+  if k == DIRS_EVENT { return View.Dirs(tag, text) }
+  if k == LOCALIZED { return View.Localized(tag, text) }
+  if k == PREF_VALUE { return View.PrefValue(tag, text) }
+  if k == NOTIFIED { return View.Notified(tag) }
+  if k == BROWSED { return View.Browsed(tag) }
+  if k == ENDED { return View.Ended(tag) }
+  if k == BACKED { return View.Backed }
+  if k == SCANNED { return View.Scanned(tag, text) }
+  if k == PUSH_TOKEN { return View.PushToken(tag, text) }
+  if k == APP_INFO_EVENT { return View.AppInfo(tag, text) }
+  if k == SCREENSHOT_EVENT { return View.Screenshot }
+  if k == BG_TASK_FIRED { return View.BgTaskFired(tag, text) }
+  if k == QUICK_ACTION { return View.QuickAction(text) }
+  if k == IAP_PRODUCTS { return View.IapProducts(tag, text) }
+  if k == CONTACTS_LIST { return View.ContactsList(tag, text) }
+  if k == CALENDAR_EVENTS { return View.CalendarEvents(tag, text) }
+  if k == REMINDERS_LIST { return View.RemindersList(tag, text) }
+  View.Stopped
+}
+
+fn decodeDetailedEvent(k: UInt64, reported: UInt32, detail: UInt32) -> Option[View.Event] {
+  if k == REACHED { return Some(View.Reached(reported, detail)) }
+  if k == CHOSE { return Some(View.Chose(reported, detail)) }
+  if k == LIFECYCLE { return lifecycle(Scene.phase(detail)) }
+  if k == PICKED { return Some(View.Picked(reported, detail)) }
+  if k == ACTED { return Some(View.Acted(reported, detail)) }
+  if k == POPPED { return Some(View.Popped(reported, detail)) }
+  if k == VALUED { return Some(View.Valued(reported, signed(detail))) }
+  if k == COLORED { return Some(View.Colored(reported, detail)) }
+  if k == IMAGED { return if detail > 1u32 { None } else { Some(View.Imaged(reported, detail == 1u32)) } }
+  if k == OPENED { return if detail > 1u32 { None } else { Some(View.Opened(reported, detail == 1u32)) } }
+  if k == SHARED { return if detail > 1u32 { None } else { Some(View.Shared(reported, detail == 1u32)) } }
+  if k == NET_STATE { return Some(View.NetState(reported, detail)) }
+  if k == PERM_STATE { return Some(View.PermState(reported, detail)) }
+  if k == PERMISSIONED { return permissioned(Permission.kindOf(reported), Permission.stateOf(detail)) }
+  if k == NETWORKED { return networked(Device.linkOf(detail)) }
+  if k == AUTHENTICATED { return if detail > 1u32 { None } else { Some(View.Authenticated(reported, detail == 1u32)) } }
+  if k == SPOKE { return if detail > 1u32 { None } else { Some(View.Spoke(reported, detail == 1u32)) } }
+  if k == LOADED { return if detail > 1u32 { None } else { Some(View.Loaded(reported, detail == 1u32)) } }
+  if k == COMPLETED { return if detail > 1u32 { None } else { Some(View.Completed(reported, detail == 1u32)) } }
+  if k == SAVED_TO_LIBRARY { return if detail > 1u32 { None } else { Some(View.SavedToLibrary(reported, detail == 1u32)) } }
+  if k == INTENT_RESULT { return if detail > 1u32 { None } else { Some(View.IntentResult(reported, detail == 1u32)) } }
+  if k == TRANSFER_PROGRESS { return Some(View.TransferProgress(reported, detail)) }
+  None
+}
+
+fn decodeMeasuredEvent(k: UInt64, reported: UInt32, detail: UInt32, values: &Array[Int32]) -> Option[View.Event] {
+  if k == GESTURED { return gestured(reported, Gesture.decoded(detail, values)) }
+  if k == RESIZED { return resized(Scene.sized(values)) }
+  if k == INSETS { return inset(Scene.insets(values)) }
+  if k == DATED { return dated(reported, values) }
+  if k == POWER_STATE { return powerState(reported, detail, values) }
+  if k == TICK { return ticked(detail, values) }
+  if k == A11Y_STATE { return a11yState(reported, detail, values) }
+  if k == KEYBOARD { return keyboarded(values) }
+  if k == LOCATED { return located(reported, Location.position(detail, values)) }
+  if k == POWERED { return powered(reported, Device.power(detail, values)) }
+  if k == SENSED { return sensed(Device.motion(values)) }
+  if k == SENSOR_DATA { return sensorData(detail, values) }
+  if k == HEADING_EVENT { return headed(values) }
+  None
 }
 
 /// A host event read with its text and detail word.
 export fn eventWithDetail(raw: UInt64, text: Str, detail: UInt32) -> View.Event { eventWithWords(raw, text, detail, []) }
 
-/// A host event read with its text, detail word and words: measured kinds
-/// decode through `MEASURED`, detailed kinds through `DETAILED`, every other
-/// kind through `event`. Words the host never writes read as `Stopped`.
+/// A host event read with its text, detail word and words. Words the host
+/// never writes read as `Stopped`.
 export fn eventWithWords(raw: UInt64, text: Str, detail: UInt32, values: Array[Int32]) -> View.Event {
   let k = raw >> 32
-  match convertInteger[UInt32](raw & 0xffffffffu64) {
-    case Some(reported) if k == FETCHED => fetched(reported, detail, text, &values)
-    case Some(reported) if k == WS_EVENT => View.WsEvent(reported, detail, text)
-    case Some(reported) if k == BIOMETRIC_RESULT => View.BiometricResult(reported, detail == 1u32, text)
-    case Some(reported) if k == NOTIFY_RESULT => View.NotifyResult(reported, detail == 1u32, text)
-    case Some(reported) if raw >> 32 == KEYCHAIN_VALUE => orStopped(flagged(detail, |ok: Bool| View.KeychainValue(reported, text, ok)))
-    case Some(reported) if raw >> 32 == MEDIA_PICKED => orStopped(flagged(detail, |ok: Bool| View.MediaPicked(reported, text, ok)))
-    case Some(reported) if raw >> 32 == STORED => stored(reported, detail, text)
-    case Some(reported) if raw >> 32 == DESCRIBED => described(reported, Device.facts(text, detail))
-    case Some(reported) if raw >> 32 == IMAGE_PICKED => picked(reported, detail, text)
-    case Some(reported) if raw >> 32 == FILED => filed(reported, detail, text)
-    case Some(reported) if raw >> 32 == CONTACT_PICKED => chosen(reported, detail, text)
-    case Some(reported) => {
-      match (MEASURED.get(k), DETAILED.get(k)) {
-        case (Some(made), _) => orStopped(made(reported, detail, values))
-        case (_, Some(made)) => orStopped(made(reported, detail))
-        case _ => event(raw, text)
-      }
-    }
-    case None => View.Stopped
-  }
+  let Some(reported) = convertInteger[UInt32](raw & 0xffffffffu64) else { return View.Stopped }
+  if k == FETCHED { return fetched(reported, detail, text, &values) }
+  if k == WS_EVENT { return View.WsEvent(reported, detail, text) }
+  if k == BIOMETRIC_RESULT { return View.BiometricResult(reported, detail == 1u32, text) }
+  if k == NOTIFY_RESULT { return View.NotifyResult(reported, detail == 1u32, text) }
+  if k == CELLULAR_EVENT { return View.CellularInfo(reported, detail, text) }
+  if k == APPLE_AUTH_EVENT { return View.AppleAuthed(reported, detail == 1u32, text) }
+  if k == IMAGE_EDITED { return View.ImageEdited(reported, detail == 1u32, text) }
+  if k == THUMBNAIL_READY { return View.ThumbnailReady(reported, detail == 1u32, text) }
+  if k == GEOCODED_EVENT { return View.Geocoded(reported, detail == 1u32, text) }
+  if k == CLIP_STATE { return View.ClipState(reported, detail, text) }
+  if k == SPEECH_RESULT { return View.SpeechResult(reported, detail == 1u32, text) }
+  if k == GEOFENCE_EVENT { return View.GeofenceEvent(detail, text) }
+  if k == BLE_DEVICE { return View.BleDevice(signed(detail), text) }
+  if k == NFC_READ { return View.NfcRead(reported, detail == 1u32, text) }
+  if k == IAP_PURCHASED { return View.IapPurchased(reported, detail == 1u32, text) }
+  if k == AUDIO_RECORDED { return View.AudioRecorded(reported, detail == 1u32, text) }
+  if k == DIAG_REPORT { return View.DiagReport(reported, detail, text) }
+  if k == LOCALE_INFO { return View.LocaleInfo(reported, detail, text) }
+  if k == FONT_LOADED { return View.FontLoaded(reported, detail == 1u32, text) }
+  if k == NET_DETAILS_EVENT { return View.NetDetails(reported, detail, text) }
+  if k == TRANSFER_DONE { return View.TransferDone(reported, detail == 1u32, text) }
+  if k == PLUGIN_EVENT { return View.PluginEvent(reported, detail == 1u32, text) }
+  if k == KEYCHAIN_VALUE { return if detail > 1u32 { View.Stopped } else { View.KeychainValue(reported, text, detail == 1u32) } }
+  if k == MEDIA_PICKED { return if detail > 1u32 { View.Stopped } else { View.MediaPicked(reported, text, detail == 1u32) } }
+  if k == STORED { return stored(reported, detail, text) }
+  if k == DESCRIBED { return described(reported, Device.facts(text, detail)) }
+  if k == IMAGE_PICKED { return picked(reported, detail, text) }
+  if k == FILED { return filed(reported, detail, text) }
+  if k == CONTACT_PICKED { return chosen(reported, detail, text) }
+  if isMeasuredKind(k) { return orStopped(decodeMeasuredEvent(k, reported, detail, &values)) }
+  if isDetailedKind(k) { return orStopped(decodeDetailedEvent(k, reported, detail)) }
+  decodeTextEvent(k, reported, text)
 }
 
 /// A host word read as a signed value: the two's complement of its bits.
@@ -279,6 +365,16 @@ fn sensed(found: Option[Device.Motion]) -> Option[View.Event] {
   Some(View.Sensed(motion))
 }
 
+fn sensorData(kind: UInt32, values: &Array[Int32]) -> Option[View.Event] {
+  if values.length() < 3 { return None }
+  Some(View.SensorRead(kind, values[0], values[1], values[2]))
+}
+
+fn headed(values: &Array[Int32]) -> Option[View.Event] {
+  if values.length() < 3 { return None }
+  Some(View.Heading(values[0], values[1], values[2]))
+}
+
 // A picked image's copy when the detail word is 1, a cancellation when it is
 // 0 with no text; any other shape is never written.
 fn picked(reported: UInt32, kept: UInt32, path: Str) -> View.Event {
@@ -318,11 +414,6 @@ fn located(reported: UInt32, found: Option[Option[Location.Position]]) -> Option
 fn networked(found: Option[Device.Link]) -> Option[View.Event] {
   let link = found ?
   Some(View.Networked(link))
-}
-
-// An event whose detail word is 1 or 0; any other word is never written.
-fn flagged(word: UInt32, made: fn(Bool) -> View.Event) -> Option[View.Event] {
-  if word > 1u32 { None } else { Some(made(word == 1u32)) }
 }
 
 // A chosen moment from its two words, the high signed and the low unsigned;

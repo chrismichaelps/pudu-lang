@@ -1,0 +1,31 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.QuickActions
+
+import Std.Mobile.Stream as Stream
+
+/// One dynamic home-screen shortcut shown on app-icon long press.
+export type Action = {
+  id: Str,
+  title: Str,
+  subtitle: Str,
+  icon: Str
+}
+
+/// Encodes `actions` as newline-separated `id\ttitle\tsubtitle\ticon` lines.
+export fn encode(actions: &Array[Action]) -> Str {
+  var out = ""
+  var first = true
+  for item in *actions {
+    if !first { out = out + "\n" }
+    out = out + item.id + "\t" + item.title + "\t" + item.subtitle + "\t" + item.icon
+    first = false
+  }
+  out
+}
+
+/// Replaces all dynamic home-screen quick actions (`View.QuickAction` on tap).
+export fn set(actions: &Array[Action]) -> Bytes { bytesOf(Stream.quickActions([], encode(actions))) }
+
+/// Clears all dynamic home-screen quick actions.
+export fn clear() -> Bytes { bytesOf(Stream.quickActions([], "")) }

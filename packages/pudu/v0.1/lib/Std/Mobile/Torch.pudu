@@ -1,0 +1,21 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Torch
+
+import Std.Mobile.Stream as Stream
+
+/// Turns the camera LED torch on (`levelPermille`: `1..1000`) or off (`0`).
+export fn setLevel(levelPermille: UInt32) -> Bytes {
+  if levelPermille == 0u32 {
+    bytesOf(Stream.torch([], false, 0u32))
+  } else {
+    let clamped = if levelPermille > 1000u32 { 1000u32 } else { levelPermille }
+    bytesOf(Stream.torch([], true, clamped))
+  }
+}
+
+/// Turns the torch on at full brightness.
+export fn on() -> Bytes { setLevel(1000u32) }
+
+/// Turns the torch off.
+export fn off() -> Bytes { setLevel(0u32) }

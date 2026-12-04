@@ -1,0 +1,27 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Application
+
+import Std.Mobile.Stream as Stream
+
+/// Native application bundle identity and version metadata.
+export type Info = {
+  bundleId: Str,
+  version: Str,
+  build: Str,
+  name: Str
+}
+
+/// Queries the host application metadata; delivers `View.AppInfo(reported, payload)`.
+export fn query(reported: UInt32) -> Bytes { bytesOf(Stream.appInfo([], reported)) }
+
+/// Parses the tab-separated `bundleId\tversion\tbuild\tname` payload from `View.AppInfo`.
+export fn parse(payload: Str) -> Option[Info] {
+  let parts = payload.split("\t")
+  if parts.length() < 4 { None } else {
+    Some(Info{bundleId: parts[0], version: parts[1], build: parts[2], name: parts[3]})
+  }
+}
+
+/// Formats `info` as `"<version> (<build>)"`.
+export fn displayVersion(info: &Info) -> Str { info.version + " (" + info.build + ")" }

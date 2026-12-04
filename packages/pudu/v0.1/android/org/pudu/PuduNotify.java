@@ -17,7 +17,7 @@ import android.os.SystemClock;
  *  is reported as NOTIFIED. Without the notifications permission on versions that need it,
  *  the platform drops the notification. */
 final class PuduNotify {
-  static final int NOTIFIED = 35;
+  static final int NOTIFIED = 35, PUSH_TOKEN = 80;
   static final String EXTRA = "org.pudu.notified", TITLE = "org.pudu.title", BODY = "org.pudu.body", TOKEN = "org.pudu.token";
   private static final String CHANNEL = "org.pudu.notifications";
 
@@ -76,5 +76,37 @@ final class PuduNotify {
     if (genuine) PuduBridge.event(NOTIFIED, intent.getIntExtra(EXTRA, 0), null, 0, null);
     intent.removeExtra(EXTRA);
     intent.removeExtra(TOKEN);
+  }
+
+  /** REGISTER_PUSH: delivers an FCM token when available, else the installation push token. */
+  static void registerPush(int tag) {
+    Context context = PuduBridge.activity;
+    if (context == null) {
+      PuduBridge.event(PUSH_TOKEN, tag, "", 0, null);
+      return;
+    }
+    try {
+      Class<?> fmClass = Class.forName("com.google.firebase.messaging.FirebaseMessaging");
+      Object instance = fmClass.getMethod("getInstance").invoke(null);
+      Object task = fmClass.getMethod("getToken").invoke(instance);
+      Class<?> listenerClass = Class.forName("com.google.android.gms.tasks.OnCompleteListener");
+      Object proxy = java.lang.reflect.Proxy.newProxyInstance(
+          listenerClass.getClassLoader(),
+          new Class<?>[] { listenerClass },
+          (p, m, args) -> {
+            if ("onComplete".equals(m.getName()) && args != null && args.length == 1) {
+              Object completed = args[0];
+              boolean ok = Boolean.TRUE.equals(completed.getClass().getMethod("isSuccessful").invoke(completed));
+              String tok = ok ? String.valueOf(completed.getClass().getMethod("getResult").invoke(completed)) : "";
+              PuduBridge.activity.runOnUiThread(() -> PuduBridge.event(PUSH_TOKEN, tag, tok != null ? tok : "", 0, null));
+            }
+            return null;
+          });
+      task.getClass().getMethod("addOnCompleteListener", listenerClass).invoke(task, proxy);
+      return;
+    } catch (Throwable ignored) {
+      /* Fallback to installation token when Firebase Messaging is not linked. */
+    }
+    PuduBridge.event(PUSH_TOKEN, tag, secret(context), 0, null);
   }
 }

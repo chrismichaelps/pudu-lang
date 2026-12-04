@@ -1,0 +1,24 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Geocoding
+
+import Std.Mobile.Stream as Stream
+
+/// Decoded compass heading sample in milli-degrees (`0..360000`).
+export type Compass = { magneticMilli: Int32, trueMilli: Int32, accuracy: Int32 }
+
+/// Starts or stops compass heading streaming (`View.Heading`).
+export fn watchHeading(active: Bool) -> Bytes { bytesOf(Stream.watchHeading([], active)) }
+
+/// Forward-geocodes `address` into `"latMicro\tlonMicro"` (`View.Geocoded`).
+export fn geocode(reported: UInt32, address: Str) -> Bytes { bytesOf(Stream.geocode([], reported, address)) }
+
+/// Reverse-geocodes microdegree coordinates into a formatted street address (`View.Geocoded`).
+export fn reverseGeocode(reported: UInt32, latMicro: Int32, lonMicro: Int32) -> Bytes {
+  bytesOf(Stream.reverseGeocode([], reported, latMicro, lonMicro))
+}
+
+/// Wraps a `View.Heading(magneticMilli, trueMilli, accuracy)` event into `Compass`.
+export fn compassOf(magneticMilli: Int32, trueMilli: Int32, accuracy: Int32) -> Compass {
+  Compass{magneticMilli: magneticMilli, trueMilli: trueMilli, accuracy: accuracy}
+}

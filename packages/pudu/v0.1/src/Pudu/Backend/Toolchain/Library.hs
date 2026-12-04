@@ -31,6 +31,8 @@ import Pudu.Backend.Runtime.Host.Foreign (foreignLoaderMarker)
 import Pudu.Backend.Ledger (Finding, Purpose (..), appleLedger, assess, isRefusal)
 import Pudu.Backend.Target (AppleSdk (..), NativeTarget (..), TargetPlatform (..))
 import Pudu.Backend.Toolchain (compilerFlags)
+import Pudu.Backend.Toolchain.Cache (nativeKey, restoreNative, storeNative)
+import Pudu.Backend.Toolchain.HostSources (sqliteSourceMarker, sqliteSources)
 import Pudu.Backend.Toolchain.Probe (appleInstalled, findXcrun)
 import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), problemText, runTool, runToolOutput, timeoutSeconds, tryIO)
 import System.Directory (doesDirectoryExist, doesFileExist, getHomeDirectory, listDirectory, removeDirectoryRecursive, renameFile)
@@ -85,40 +87,80 @@ compileApple request sdk = do
   name = nativeTargetName (libraryTarget request)
   output = libraryOutput request
   build tls seconds root clang archiver findings directory = do
-    let sourcePath = directory </> "program.c"
+    devFast <- (== Just "1") <$> lookupEnv "PUDU_DEV_FAST"
+    optForce <- (== Just "1") <$> lookupEnv "PUDU_OPTIMIZE"
+    let isSimulator = appleSdkName sdk == "iphonesimulator"
+        optFlag = if devFast || (isSimulator && not optForce) then "-O0" else "-Os"
+        sourcePath = directory </> "program.c"
         objectPath = directory </> "program.o"
+        sqlitePath = directory </> "pudu_sqlite.c"
+        sqliteObject = directory </> "sqlite.o"
+        needsSqlite = sqliteSourceMarker `Text.isInfixOf` librarySource request
         archivePath = directory </> "program.a"
         tlsFlags = maybe [] (\(include, _) -> ["-DPUDU_TLS_APPLE_TRUST", "-I", include]) tls
         archives = maybe [] snd tls
-        targetFlags = ["-target", Text.unpack (appleTriple sdk), "-isysroot", root]
+        targetFlags = ["-target", Text.unpack (appleTriple sdk), "-isysroot", root, optFlag, "-ffunction-sections", "-fdata-sections"]
+        sqliteFlags = ["-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-Os", "-ffunction-sections", "-fdata-sections"]
         frameworks = if null archives then [] else ["-framework", "Security", "-framework", "CoreFoundation"]
         links = ["-lz" | compressLibraryMarker `Text.isInfixOf` librarySource request] <> frameworks
+        objects = objectPath : [sqliteObject | needsSqlite]
         -- The device and simulator share an architecture. Linking verifies
         -- the provider's platform and minimum OS before publishing its archive.
         checkProvider
           | null archives = pure (Right "")
           | otherwise = do
-              linked <- invoke clang (targetFlags <> ["-dynamiclib", "-Wl,-fatal_warnings", "-o", directory </> "verify.dylib", objectPath]
-                <> archives <> map Text.unpack links) seconds
+              linked <- invoke clang (targetFlags <> ["-dynamiclib", "-Wl,-fatal_warnings", "-o", directory </> "verify.dylib"]
+                <> objects <> archives <> map Text.unpack links) seconds
               pure $ case linked of
                 Left (ToolchainRejected detail) -> Left (ToolchainSdkMissing name
                   ("usable OpenSSL in PUDU_IOS_OPENSSL_PREFIX for this target:\n" <> detail))
                 other -> other
         archiveFlags = ["-no_warning_for_no_symbols" | not (null archives)]
-    written <- tryIO (ByteString.writeFile sourcePath (Encoding.encodeUtf8 (librarySource request)))
+    written <- tryIO (do
+      ByteString.writeFile sourcePath (Encoding.encodeUtf8 (librarySource request))
+      if needsSqlite
+        then mapM_ (\(f, c) -> ByteString.writeFile (directory </> f) (Encoding.encodeUtf8 (Text.pack c))) sqliteSources
+        else pure ())
     case written of
       Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
       Right () -> do
-        compiled <- invoke clang
-          (compilerFlags <> tlsFlags <> targetFlags <> ["-c", sourcePath, "-o", objectPath])
-          seconds
-        checked <- either (pure . Left) (\warnings -> fmap (warnings <>) <$> checkProvider) compiled
-        archived <- either (pure . Left) (\warnings -> fmap (warnings,) <$> invoke archiver (["-static"] <> archiveFlags <> ["-o", archivePath, objectPath] <> archives) seconds) checked
+        let progFlags = compilerFlags <> tlsFlags <> targetFlags
+        progKey <- nativeKey clang ("apple-prog-obj" : progFlags) (librarySource request)
+        cachedProg <- maybe (pure Nothing) (`restoreNative` objectPath) progKey
+        compiled <- case cachedProg of
+          Just warnings -> pure (Right warnings)
+          Nothing -> do
+            res <- invoke clang (progFlags <> ["-c", sourcePath, "-o", objectPath]) seconds
+            case res of
+              Right w -> maybe (pure ()) (\k -> storeNative k objectPath w) progKey >> pure (Right w)
+              Left err -> pure (Left err)
+        sqliteCompiled <- if not needsSqlite
+          then pure compiled
+          else either (pure . Left) (\w -> fmap (w <>) <$> compileSqliteObject clang (compilerFlags <> sqliteFlags) directory sqlitePath sqliteObject seconds) compiled
+        checked <- either (pure . Left) (\warnings -> fmap (warnings <>) <$> checkProvider) sqliteCompiled
+        archived <- either (pure . Left) (\warnings -> fmap (warnings,) <$> invoke archiver (["-static"] <> archiveFlags <> ["-o", archivePath] <> objects <> archives) seconds) checked
         case archived of
           Left failure -> pure (Left failure)
           Right (compilerOutput, archiverOutput) ->
             publishLibrary request archivePath directory links (libraryExports request)
               [compilerOutput, archiverOutput] findings
+
+{-| Compile the amalgamated SQLite object once per compiler, target flags, and
+    bundled source content, reusing the cached `.o` across subsequent builds. -}
+compileSqliteObject :: FilePath -> [String] -> FilePath -> FilePath -> FilePath -> Int -> IO (Either ToolchainFailure Text)
+compileSqliteObject clang flags directory sqlitePath sqliteObject seconds = do
+  let sourceKey = Text.intercalate "\0" [Text.pack f <> "\n" <> Text.pack c | (f, c) <- sqliteSources]
+  key <- nativeKey clang ("sqlite-obj" : flags) sourceKey
+  cached <- maybe (pure Nothing) (`restoreNative` sqliteObject) key
+  case cached of
+    Just warnings -> pure (Right warnings)
+    Nothing -> do
+      compiled <- invoke clang (flags <> ["-I", directory, "-c", sqlitePath, "-o", sqliteObject]) seconds
+      case compiled of
+        Left failure -> pure (Left failure)
+        Right warnings -> do
+          maybe (pure ()) (\k -> storeNative k sqliteObject warnings) key
+          pure (Right warnings)
 
 withLibraryStaging :: FilePath -> (FilePath -> IO (Either ToolchainFailure LibraryProducts)) -> IO (Either ToolchainFailure LibraryProducts)
 withLibraryStaging output build = mask $ \restore -> do

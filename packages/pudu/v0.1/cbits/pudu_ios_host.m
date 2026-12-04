@@ -40,6 +40,15 @@
 #include "pudu_ios_media.h"
 #include "pudu_ios_pick.h"
 #include "pudu_ios_compose.h"
+#include "pudu_ios_scan.h"
+#include "pudu_ios_surface.h"
+#include "pudu_ios_extended.h"
+#include "pudu_ios_tools.h"
+#include "pudu_ios_hardware.h"
+#include "pudu_ios_commerce.h"
+#include "pudu_ios_wave6.h"
+#include "pudu_ios_services.h"
+#include "pudu_ios_plugin.h"
 #include "pudu_ios_capability_test.h"
 
 static UIView *pudu_surface;
@@ -277,6 +286,22 @@ static void pudu_do_gestures(pudu_reader *reader) {
   uint32_t mask = pudu_word(reader);
   if (mask >= 32) pudu_stream_defect("used unknown gestures", mask);
   pudu_gestures_attach(pudu_control_of(node), tag, mask);
+}
+
+static void pudu_do_hit_slop(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t top = pudu_word(reader), right = pudu_word(reader), bottom = pudu_word(reader), left = pudu_word(reader);
+  pudu_hit_slop_set(pudu_node_view(node), top, right, bottom, left);
+}
+
+static void pudu_do_prefetch_image(pudu_reader *reader) {
+  pudu_image_prefetch(pudu_text(reader));
+}
+
+static void pudu_do_image_tint(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t rgba = pudu_word(reader);
+  pudu_image_tint(pudu_node_view(node), rgba);
 }
 
 static void pudu_do_alert(pudu_reader *reader) {
@@ -584,6 +609,65 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_WS_SEND] = pudu_do_ws_send, [PUDU_UI_WS_CLOSE] = pudu_do_ws_close, [PUDU_UI_BIOMETRIC] = pudu_do_biometric,
   [PUDU_UI_NOTIFY] = pudu_do_notify, [PUDU_UI_SCREEN_CFG] = pudu_do_screen_cfg, [PUDU_UI_BLUR] = pudu_do_blur,
   [PUDU_UI_PERM_QUERY] = pudu_do_perm_query,
+  [PUDU_UI_HIT_SLOP] = pudu_do_hit_slop,
+  [PUDU_UI_PREFETCH_IMAGE] = pudu_do_prefetch_image,
+  [PUDU_UI_IMAGE_TINT] = pudu_do_image_tint,
+  [PUDU_UI_VIBRATE] = pudu_do_vibrate,
+  [PUDU_UI_PRINT_HTML] = pudu_do_print_html,
+  [PUDU_UI_SENSOR_WATCH] = pudu_do_sensor_watch,
+  [PUDU_UI_SCAN_CODE] = pudu_do_scan_code,
+  [PUDU_UI_REGISTER_PUSH] = pudu_do_register_push,
+  [PUDU_UI_GRADIENT] = pudu_do_gradient,
+  [PUDU_UI_SCROLL_CONFIG] = pudu_do_scroll_config,
+  [PUDU_UI_MAP_REGION] = pudu_do_map_region,
+  [PUDU_UI_MEDIA_SEEK] = pudu_do_media_seek,
+  [PUDU_UI_MEDIA_VOLUME] = pudu_do_media_volume,
+  [PUDU_UI_APP_INFO] = pudu_do_app_info,
+  [PUDU_UI_SCREEN_CAPTURE] = pudu_do_screen_capture,
+  [PUDU_UI_CELLULAR] = pudu_do_cellular,
+  [PUDU_UI_SYSTEM_UI] = pudu_do_system_ui,
+  [PUDU_UI_SPLASH_HIDE] = pudu_do_splash_hide,
+  [PUDU_UI_APPLE_AUTH] = pudu_do_apple_auth,
+  [PUDU_UI_SAVE_TO_LIBRARY] = pudu_do_save_to_library,
+  [PUDU_UI_IMAGE_EDIT] = pudu_do_image_edit,
+  [PUDU_UI_VIDEO_THUMB] = pudu_do_video_thumb,
+  [PUDU_UI_WATCH_HEADING] = pudu_do_watch_heading,
+  [PUDU_UI_GEOCODE] = pudu_do_geocode,
+  [PUDU_UI_REVERSE_GEOCODE] = pudu_do_reverse_geocode,
+  [PUDU_UI_BG_TASK] = pudu_do_bg_task,
+  [PUDU_UI_LAUNCH_INTENT] = pudu_do_launch_intent,
+  [PUDU_UI_CLIP_QUERY] = pudu_do_clip_query,
+  [PUDU_UI_CLIP_SET_IMAGE] = pudu_do_clip_set_image,
+  [PUDU_UI_TORCH] = pudu_do_torch,
+  [PUDU_UI_QUICK_ACTIONS] = pudu_do_quick_actions,
+  [PUDU_UI_SPEECH_LISTEN] = pudu_do_speech_listen,
+  [PUDU_UI_GEOFENCE] = pudu_do_geofence,
+  [PUDU_UI_BLE_SCAN] = pudu_do_ble_scan,
+  [PUDU_UI_NFC_SCAN] = pudu_do_nfc_scan,
+  [PUDU_UI_IAP_QUERY] = pudu_do_iap_query,
+  [PUDU_UI_IAP_PURCHASE] = pudu_do_iap_purchase,
+  [PUDU_UI_IAP_RESTORE] = pudu_do_iap_restore,
+  [PUDU_UI_AUDIO_SESSION] = pudu_do_audio_session,
+  [PUDU_UI_AUDIO_RECORD] = pudu_do_audio_record,
+  [PUDU_UI_DIAG_QUERY] = pudu_do_diag_query,
+  [PUDU_UI_LIVE_PROGRESS] = pudu_do_live_progress,
+  [PUDU_UI_KEEP_AWAKE] = pudu_do_keep_awake,
+  [PUDU_UI_CONTACTS_QUERY] = pudu_do_contacts_query,
+  [PUDU_UI_CONTACTS_ADD] = pudu_do_contacts_add,
+  [PUDU_UI_CONTACTS_DELETE] = pudu_do_contacts_delete,
+  [PUDU_UI_CALENDAR_QUERY] = pudu_do_calendar_query,
+  [PUDU_UI_CALENDAR_DELETE] = pudu_do_calendar_delete,
+  [PUDU_UI_HAPTIC_PLAY] = pudu_do_haptic_play,
+  [PUDU_UI_LOCALE_QUERY] = pudu_do_locale_query,
+  [PUDU_UI_FONT_LOAD] = pudu_do_font_load,
+  [PUDU_UI_NET_DETAILS] = pudu_do_net_details,
+  [PUDU_UI_DOWNLOAD_FILE] = pudu_do_download_file,
+  [PUDU_UI_UPLOAD_FILE] = pudu_do_upload_file,
+  [PUDU_UI_REMINDERS_QUERY] = pudu_do_reminders_query,
+  [PUDU_UI_REMINDERS_ADD] = pudu_do_reminders_add,
+  [PUDU_UI_REMINDERS_COMPLETE] = pudu_do_reminders_complete,
+  [PUDU_UI_PLUGIN_CALL] = pudu_do_plugin_call,
+  [PUDU_UI_CUSTOM_PROP] = pudu_do_custom_prop,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,
@@ -746,6 +830,7 @@ static const pudu_self_test pudu_self_tests[] = {
   (void)application;
   (void)options;
   if (url == nil) return NO;
+  pudu_plugin_dispatch_open_url(url.absoluteString);
   pudu_queue(PUDU_UI_LINKED, 0, url.absoluteString, 0);
   return YES;
 }
@@ -756,8 +841,25 @@ static const pudu_self_test pudu_self_tests[] = {
   (void)application;
   (void)restorationHandler;
   if (![activity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb] || activity.webpageURL == nil) return NO;
+  pudu_plugin_dispatch_open_url(activity.webpageURL.absoluteString);
   pudu_queue(PUDU_UI_LINKED, 0, activity.webpageURL.absoluteString, 0);
   return YES;
+}
+- (void)application:(UIApplication *)application didRegisterForRemoteNotificationsWithDeviceToken:(NSData *)deviceToken {
+  (void)application;
+  pudu_plugin_dispatch_push_token(deviceToken);
+  pudu_push_did_register(deviceToken);
+}
+- (void)application:(UIApplication *)application didFailToRegisterForRemoteNotificationsWithError:(NSError *)error {
+  (void)application;
+  (void)error;
+  pudu_push_did_fail();
+}
+- (void)application:(UIApplication *)application performActionForShortcutItem:(UIApplicationShortcutItem *)shortcutItem
+  completionHandler:(void (^)(BOOL))completionHandler {
+  (void)application;
+  pudu_queue(PUDU_UI_QUICK_ACTION, 0, shortcutItem.type ?: @"", 0);
+  completionHandler(YES);
 }
 - (void)run {
   pudu_program_started_ms = CACurrentMediaTime() * 1000.0;
