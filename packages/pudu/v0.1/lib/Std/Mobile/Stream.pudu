@@ -186,6 +186,7 @@ const REMINDERS_ADD: UInt32 = 207u32
 const REMINDERS_COMPLETE: UInt32 = 208u32
 const PLUGIN_CALL: UInt32 = 209u32
 const CUSTOM_PROP: UInt32 = 210u32
+/// Control kind for a plugin-registered custom native view container.
 export const CUSTOM_VIEW: UInt32 = 25u32
 const FRAME: UInt32 = 120u32
 const TRANSFORM: UInt32 = 121u32
@@ -699,6 +700,7 @@ export fn pluginCall(out: Array[UInt8], reported: UInt32, plugin: Str, method: S
   field(field(field(words(out, [PLUGIN_CALL, reported]), plugin), method), payload)
 }
 
+/// Sends a mount or property update (`key` -> `value`) to a custom native view `node`.
 export fn customProp(out: Array[UInt8], node: UInt32, typeName: Str, key: Str, value: Str) -> Array[UInt8] {
   field(field(field(words(out, [CUSTOM_PROP, node]), typeName), key), value)
 }

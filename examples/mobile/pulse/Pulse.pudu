@@ -310,16 +310,16 @@ fn feedTab(model: &Model, remoteStatus: Resource.Status) -> View.View {
   }
   var rows: Array[View.View] = [
     Style.card(View.Column([
-      View.Row([
-        Style.badge("cylinder.split.1x2.fill", model.dbStatus),
-        Style.badge("network", netLine)
-      ]),
-      View.Control(Control.Segments(["All", "SQLite", "API"], model.feedFilter, SEG_FEED_FILTER)),
-      View.Row([
-        Style.primaryButton("New Post", BTN_NEW_POST),
-        View.Button("Refresh Feed", BTN_REFRESH)
-      ])
-    ]))
+          View.Row([
+              Style.badge("cylinder.split.1x2.fill", model.dbStatus),
+              Style.badge("network", netLine)
+            ]),
+          View.Control(Control.Segments(["All", "SQLite", "API"], model.feedFilter, SEG_FEED_FILTER)),
+          View.Row([
+              Style.primaryButton("New Post", BTN_NEW_POST),
+              View.Button("Refresh Feed", BTN_REFRESH)
+            ])
+        ]))
   ]
   if !model.statusBanner.isEmpty() {
     rows = rows.push(Style.glass(Style.iconLabel("checkmark.seal.fill", model.statusBanner, Theme.Accent)))
@@ -327,7 +327,7 @@ fn feedTab(model: &Model, remoteStatus: Resource.Status) -> View.View {
   var idx = 0
   for post in model.posts {
     let showPost =
-      if model.feedFilter == 1u32 { post.source == "sqlite" }
+    if model.feedFilter == 1u32 { post.source == "sqlite" }
       else if model.feedFilter == 2u32 { post.source == "https" }
       else { true }
     if showPost {
@@ -340,9 +340,9 @@ fn feedTab(model: &Model, remoteStatus: Resource.Status) -> View.View {
         Style.card(
           View.Column([
               View.Row([
-                Style.iconLabel("person.crop.circle.fill", post.author, Theme.Accent),
-                Style.badge(icon, "{post.source} · ♥ {post.likes}")
-              ]),
+                  Style.iconLabel("person.crop.circle.fill", post.author, Theme.Accent),
+                  Style.badge(icon, "{post.source} · ♥ {post.likes}")
+                ]),
               Style.body(post.body),
               Style.primaryButton("Open Post", tag)
             ])
@@ -443,17 +443,17 @@ fn settingsTab(model: &Model) -> View.View {
         View.Button("Open iOS Settings", BTN_OPEN_SETTINGS),
         Style.headline("Auto-Updates (v{APP_VERSION} · " + Updates.channelName(Updates.Stable) + ")"),
         Style.card(View.Column([
-          Style.iconLabel("arrow.triangle.2.circlepath.circle.fill", model.updateStatus, Theme.Accent),
-          Style.primaryButton("Check for Updates", BTN_CHECK_UPDATE)
-        ])),
+              Style.iconLabel("arrow.triangle.2.circlepath.circle.fill", model.updateStatus, Theme.Accent),
+              Style.primaryButton("Check for Updates", BTN_CHECK_UPDATE)
+            ])),
         Style.headline("Native Controls & Theme"),
         Style.card(View.Column([
-          Style.caption("Slider Value: {model.energyLevel}%"),
-          View.Control(Control.Slider(Control.Bounds{low: 0i32, high: 100i32, step: 5i32}, model.energyLevel, SLIDER_ENERGY)),
-          View.Progress(match convertInteger[UInt32](model.energyLevel) { case Some(u) => u * 10u32 case None => 500u32 }),
-          View.Button("Appearance: {themeName}", BTN_THEME_CYCLE),
-          View.Button("Test Confirmation Dialog", BTN_CONFIRM)
-        ]))
+              Style.caption("Slider Value: {model.energyLevel}%"),
+              View.Control(Control.Slider(Control.Bounds{low: 0i32, high: 100i32, step: 5i32}, model.energyLevel, SLIDER_ENERGY)),
+              View.Progress(match convertInteger[UInt32](model.energyLevel) { case Some(u) => u * 10u32 case None => 500u32 }),
+              View.Button("Appearance: {themeName}", BTN_THEME_CYCLE),
+              View.Button("Test Confirmation Dialog", BTN_CONFIRM)
+            ]))
       ])
   )
 }

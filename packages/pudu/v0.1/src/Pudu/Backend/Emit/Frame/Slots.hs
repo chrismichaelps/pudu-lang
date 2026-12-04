@@ -68,6 +68,7 @@ fuseTempMoves function =
     | frameSlotId tmp == frameSlotId src
     , frameSlotId tmp /= frameSlotId dst
     , frameSlotType tmp == frameSlotType dst
+    , ownedType (frameSlotType dst)
     , singleUse tmp
     , not (frameSlotId dst `elem` map frameSlotId (valueReadSlots val)) =
         let (tailInsts, tailGone) = go rest
