@@ -4,6 +4,7 @@
 module Pudu.Backend.Emit.Frame.Body (emitFrameBodies) where
 
 import Control.Monad (foldM)
+import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Data.Set (Set)
@@ -131,11 +132,13 @@ emitFunction callees (state, needs) (identity, function)
         go seen acc (txt : rest) =
           let (seen', txt') = rewriteLine localMap seen txt
            in go seen' (txt' : acc) rest
-    -- A mention directly followed by a plain assignment is a store; every
-    -- other mention (member access, address, operand) reads the local.
-    isStore remaining = case Text.stripPrefix " = " remaining of
+    -- A mention followed by plain assignment, directly or through member
+    -- selections (`.scalar`, `.integer.lo`), is a store; every other mention
+    -- (an operand, an address, a selection through `->`) reads the local.
+    isStore remaining = case Text.stripPrefix " = " (Text.dropWhile isMemberChar remaining) of
       Just value -> not ("=" `Text.isPrefixOf` value)
       Nothing -> False
+    isMemberChar c = c == '.' || c == '_' || isAsciiUpper c || isAsciiLower c || isDigit c
     rewriteLine localMap seen0 txt0 = go seen0 [] txt0
       where
         needle = "frame->slots["

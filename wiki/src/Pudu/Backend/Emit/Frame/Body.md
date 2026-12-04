@@ -92,9 +92,9 @@ A failure with computed help calls `pudu_fail_text_help` instead of
 
 ## Store-only locals
 
-An unowned slot that the body only ever assigns is still declared as a C local, followed by a `(void)pudu_sN;` discard. A mention directly followed by ` = ` (not `==`) counts as a store; any other mention reads the local.
+An unowned slot that the body only ever assigns is still declared as a C local, followed by a `(void)pudu_sN;` discard. A mention followed by a plain assignment (` = `, not `==`), directly or through member selections such as `.scalar` or `.integer`, counts as a store; any other mention, including a selection through `->`, reads the local.
 
-Resolved Grill Log: GCC rejects a local that is assigned and never read under `-Werror=unused-but-set-variable`, which the leak and frame-body harnesses build with; clang does not flag these cases. Rejected: removing the stores, because the assigned value may have effects and the text rewrite cannot safely split an expression from its assignment; relaxing the harness flags, which would hide the same fault from people building generated C with strict flags. The optimizer removes the dead stores.
+Resolved Grill Log: GCC rejects a local that is assigned and never read under `-Werror=unused-but-set-variable`, which the leak and frame-body harnesses build with; clang does not flag these cases. Rejected: removing the stores, because the assigned value may have effects and the text rewrite cannot safely split an expression from its assignment; relaxing the harness flags, which would hide the same fault from people building generated C with strict flags. The optimizer removes the dead stores. GCC counts a member store such as `pudu_s1.scalar = …` as setting the variable, so member stores are classified with plain assignment; validated with GCC 16 over every generated program of the native suites.
 
 ## Referenced by
 
