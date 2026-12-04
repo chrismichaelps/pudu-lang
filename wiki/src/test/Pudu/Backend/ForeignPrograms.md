@@ -38,6 +38,10 @@ dependency. An empty path makes `fopen` fail without touching any file. Use a
 read-only status function for the borrowed-release refusal so an erroneous
 dispatch is observable without freeing libc-owned storage.
 
+## Resolved Grill Log for Apple conformance
+
+Apple conformance cases cover an explicit pool drain, nested pools drained innermost first at exit, and a refused double drain. A block runs synchronously under `dispatch_sync`, and an escaping block runs under `dispatch_async` on a serial queue.
+
 ## Referenced by
 
 [[Backend Native Tests]] · [[Native Foreign Call Sites]]
@@ -57,3 +61,54 @@ name and an alias: integer and text crossings, an owned handle and its
 release, matching the interpreter's bridge. Resolved Grill Log: the module
 programs runner already compares several-module sources, so the case joins
 [[Backend Module Programs]] rather than a second runner.
+
+## Resolved Grill Log for C11 FFI conformance
+
+Keep the native C fixtures and the interpreter-exported fixture signatures identical. Assert results for mutable runs, null versus empty pointers, transferred allocations, and retained callbacks.
+
+## Resolved Grill Log for Foundation conformance
+
+Exercise Foundation through its real framework. An alloc/init pair transfers its receiver, copy contributes a counted claim, and a stale receiver must fail before another send.
+
+## Resolved Grill Log for Objective-C delegates
+
+The NSNotificationCenter delegate conformance case runs in both the interpreter and generated C. Both paths must deliver the same notification to the same member.
+
+## Callback values and entry results (#956)
+
+Compare a returned token, direct and nested token rendering, equality of
+copied and separately registered tokens, and the token's runtime kind in an
+operator refusal.
+
+### Resolved Grill Log
+
+Each use follows normal callback registration.
+
+## A callback at the bridge's declared width (#1028 audit)
+
+`wideCallbackCaller` carries a C function that calls back once with the
+context and thirty-one values, which is a foreign callback's whole declared
+width: the declaration limit counts the context, so thirty-two written
+parameters are admitted and thirty-three are not. The program registers a
+closure that captures a value, so the native runtime passes the closure
+environment beside the crossing values and its argument array is exactly as
+wide as the fast path allows.
+
+The answer is written down, not only compared: the host passes the values one
+through thirty-one, the closure adds them and the value it captured, so the
+expected output is `497`.
+
+Resolved Grill Log: the boundary is proved by a program the checker admits,
+not by a runtime refusal. The native build and the interpreter must answer the
+same value, so a runtime that refused a width the checker allows would fail
+here.
+
+## First-class foreign crossings (#956)
+
+Exercise stored, passed and qualified foreign functions, failure provenance
+through a stored function, and the rendering and identity of a callback
+constructor.
+
+### Resolved Grill Log
+
+Use the same checked signatures and crossing fixtures as direct foreign calls.

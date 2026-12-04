@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Ui.Screen
 
 import Std.Option as Option
@@ -121,6 +122,7 @@ export fn handle[S](target: &Screen[S], input: Input) -> Result[Screen[S], Scree
 ///
 /// Focus is kept when the new frame still holds the focused control, and
 /// only changed regions are damaged.
+@since("0.1.2")
 export fn restated[S](target: &Screen[S], state: S) -> Result[Screen[S], ScreenError] {
   rendered(target, state, target.focus)
 }

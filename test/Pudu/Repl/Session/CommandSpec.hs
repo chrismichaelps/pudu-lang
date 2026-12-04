@@ -9,6 +9,7 @@ module Pudu.Repl.Session.CommandSpec
   , testTriviaOnly
   ) where
 
+import Pudu.Lifecycle.Value (unannotated)
 import qualified Data.Text as Text
 import Test.QuickCheck (Property, conjoin, counterexample, property, (===))
 
@@ -231,6 +232,7 @@ testDocLookup = do
         , docSignature = Nothing
         , docComment = ["Absolute value."]
         , docSpan = (0, 0)
+        , docLifecycle = unannotated
         }
       index = DocIndex [entry]
   pure $ conjoin

@@ -121,7 +121,7 @@ checkStatements needs declared rigid block =
 
 checkStatement :: StatementNeeds -> DeclaredTypes -> [(Text, Int)] -> Bool -> Located Statement -> Checker ()
 checkStatement needs declared rigid beforeNegation (Located spanValue statement) = case statement of
-  DeclarationStatement (Located _ (BindingDeclaration _ _ name annotation value)) -> do
+  DeclarationStatement (Located _ (BindingDeclaration _ _ name annotation value _)) -> do
     expected <- formOptionalType declared rigid annotation
     actual <- case annotation of
       Just _ -> checkAgainst needs declared rigid expected value
@@ -281,16 +281,21 @@ checkAgainst needs declared rigid expected located@(Located spanValue expression
         pure resolved
       ArrayExpression members
         | NominalType identity [element] <- resolved
-        , nominalName identity == "Array" -> do
-            mapM_ (checkAgainst needs declared rigid element) members
-            recordExpression spanValue resolved
-            pure resolved
+        , nominalName identity == "Array" -> checkMembers resolved element members
+      SetExpression members
+        | NominalType identity [element] <- resolved
+        , nominalName identity == "Set" -> checkMembers resolved element members
       BlockExpression block -> do
         _ <- checkBlockAgainst needs declared rigid resolved block
         recordExpression spanValue resolved
         pure resolved
       _ -> fallback
  where
+  checkMembers resolved element members = do
+    mapM_ (checkAgainst needs declared rigid element) members
+    recordExpression spanValue resolved
+    pure resolved
+
   {-| Returning what `unify` produced, rather than the inferred type, is what
       keeps a failure from being reported twice: the caller unifies again
       against the same expectation, and `ErrorType` absorbs there. -}

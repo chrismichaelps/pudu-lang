@@ -111,6 +111,7 @@ Register Pudu.Backend.ConvertPrograms ([[Backend Convert Programs]]).
 ## Keyed corpus (#561)
 
 Register Pudu.Backend.KeyedPrograms ([[Backend Keyed Programs]]).
+Register Pudu.Backend.LedgerAuditPrograms ([[Backend Ledger Audit Programs]]).
 
 ## Shape corpus (#563)
 
@@ -418,3 +419,13 @@ separate runner or new dependency is introduced.
 
 Register [[Backend Native Target Tests]] in the test suite's other-modules. No
 dependency is added.
+
+## Platform ledger (#926)
+
+The test suite now depends on `time` for the ledger's day arithmetic and lists
+Pudu.Backend.LedgerSpec ([[Backend Ledger Spec]]) in other-modules. Resolved Grill Log: the
+ledger properties run in the complete suite with the existing dependency set plus `time`.
+
+## Counted kernel programs
+
+Register Pudu.Backend.KernelCountedPrograms after Pudu.Backend.KernelPrograms in other-modules ([[Backend Kernel Counted Programs]]); no new dependency.

@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.RingBuffer
 
 import Std.List as List

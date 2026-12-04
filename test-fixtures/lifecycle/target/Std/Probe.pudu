@@ -1,0 +1,9 @@
+module Std.Probe
+
+/// Available from the first release.
+@since("0.1.0")
+export fn old() -> Int { 1 }
+
+/// Added after the release the program claims to support.
+@since("0.1.4")
+export fn fresh() -> Int { 2 }

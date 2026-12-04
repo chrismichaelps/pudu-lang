@@ -48,6 +48,7 @@ testRuntimeEvaluation = do
   measurements <- runEntry "test-fixtures/stdlib/UsesBench.pudu"
   threads <- runEntry "test-fixtures/stdlib/UsesConcurrent.pudu"
   enterpriseSsr <- runEntry "test-fixtures/stdlib/UsesEnterpriseSsr.pudu"
+  origins <- runEntry "test-fixtures/stdlib/UsesVerifyOrigin.pudu"
   jwtApp <- runEntry "test-fixtures/stdlib/UsesJwt.pudu"
   callbacks <- runEntry "test-fixtures/stdlib/UsesCallbacks.pudu"
   scoped2 <- runEntry "test-fixtures/stdlib/UsesVariantScope.pudu"
@@ -402,6 +403,8 @@ testRuntimeEvaluation = do
     , counterexample
         "enterprise SSR compiles unboxed buffers, streams suspense chunks, and enforces 1-RTT resilience"
         (enterpriseSsr === Just "110")
+    , counterexample "an origin is accepted only when its authority is exactly the expected host"
+        (origins === Just "\"1111000000\"")
     , counterexample
         "RFC 7519 JSON Web Tokens encode, decode, and validate signatures and claims"
         (jwtApp === Just "18")

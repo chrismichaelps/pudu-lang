@@ -38,6 +38,8 @@ import Pudu.Frontend.Syntax.Tree
   , TypeDefinition (..)
   , Variant (..)
   , Visibility (..)
+  , foreignCallbackNames
+  , foreignValueNames
   )
 import Pudu.Semantic.Symbol (Namespace (..))
 import Pudu.Source (Span)
@@ -109,7 +111,7 @@ moduleExports moduleValue =
 
 declarationExports :: ModuleName -> Located Declaration -> [((Namespace, Text), ExportedName)]
 declarationExports owner (Located _ declaration) = case declaration of
-  BindingDeclaration Exported _ name _ _ -> one ValueSpace name
+  BindingDeclaration Exported _ name _ _ _ -> one ValueSpace name
   FunctionDeclaration value
     | functionVisibility value == Exported -> one ValueSpace (functionName value)
   TypeDeclaration value
@@ -119,7 +121,8 @@ declarationExports owner (Located _ declaration) = case declaration of
     | traitVisibility value == Exported -> one TypeSpace (traitName value)
   ForeignDeclaration value
     | foreignVisibility value == Exported ->
-        concatMap (one TypeSpace) (foreignTypes value)
+        concatMap (one TypeSpace) (foreignTypes value <> foreignCallbackNames value)
+          <> concatMap (one ValueSpace) (foreignValueNames value)
           <> concatMap (one ValueSpace . foreignName . locatedValue) (foreignFunctions value)
   _ -> []
  where

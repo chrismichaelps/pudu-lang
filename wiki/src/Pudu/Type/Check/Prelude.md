@@ -54,6 +54,8 @@ effectSignatures           :: [(Text, Scheme)]
   existing source must retain its original effect ABI; separately named `Within` effects carry the
   new argument. _Rejected:_ an arity-breaking replacement.
 
+Resolved Grill Log: the checker binds `urlEncodeComponent` (issue #1007) as a function from Str to Str with no effect.
+
 ## Cryptographic primitive signatures
 
 SHA3-256/512 and BLAKE2b-256/512 each have `fn(Bytes) -> Bytes`; HMAC-SHA512 has
@@ -273,6 +275,13 @@ Grill Log — **Q:** write each signature out? **A:** No; the shape is the one s
 Lane kernels derive their schemes from `laneKernelSignature`: bytes, Float64, Int, arrays of
 either, `Option` of one, or a tuple of three byte lanes.
 
+## Desktop and signature names (#833)
+
+Types the Ed25519 builtins over `Bytes`, the WebView effects (`webviewSend: Str`,
+`webviewPump: Int -> Bool`, `webviewEvents: Bytes`, `webviewBody: Int -> Bytes`,
+`webviewRespond: Int, Int, Str, Bytes`), `modifiedTime: Str -> Int` and `executablePath: Str`, each
+effect answering `Result[_, Str]`.
+
 ## Referenced by
 
 [[src/Pudu/Type/_MOC]]
@@ -316,3 +325,11 @@ synchronized. Existing text primitives and packed identities are unchanged.
 ## Joined scope retirement (#480)
 
 Declare mutexClose(Int) -> Result[(), Str] alongside synchronization effects. Resolved Grill Log: preserve existing schemes; the closed signature table has a bounded exception at 514 lines with no lifecycle logic.
+
+Resolved Grill Log: `htmlRender` takes a reference to a `Std.Html.Html` page and a Bool, and answers Str.
+
+## httpHeaderPairs signature (#1021)
+
+The prelude binds `httpHeaderPairs` as a function from `Str` to an array of `(Str, Str)`, matching the lowering and evaluator entries.
+
+Resolved Grill Log: the checked signature and the runtime answer agree, so a misuse is a checker diagnostic and never a runtime refusal.

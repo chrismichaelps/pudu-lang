@@ -1,0 +1,145 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.App
+
+import Std.Bytes as Bytes
+import Std.Mobile.Control as Controls
+import Std.Mobile.Host as Host
+import Std.Mobile.Input as Input
+import Std.Mobile.Theme as Theme
+import Std.Mobile.View as View
+
+/// Runs a declarative mobile application with an initial state, a pure `render`
+/// function, and a pure `handle` transition. Mounts once, commits minimal diffs
+/// per event, and exits cleanly when the host delivers `View.Stopped`.
+export fn run[S](initial: S, render: fn(&S) -> View.View, handle: fn(S, View.Event) -> S) -> () {
+  var state = initial
+  let first = render(&state)
+  var (mounted, stream) = View.mount(&first)
+  Host.apply(stream)
+  var running = true
+  while running {
+    let event = Host.wait()
+    match event {
+      case View.Stopped => {
+        running = false
+      }
+      case _ => {
+        state = handle(state, event)
+        let next = render(&state)
+        let (updated, diff) = View.update(&mounted, &next)
+        mounted = updated
+        Host.apply(diff)
+      }
+    }
+  }
+}
+
+/// Runs a declarative mobile application with side-effect command streams.
+/// `setup` receives the initially mounted tree and returns startup command bytes;
+/// `handle` returns the next state together with any platform command bytes to
+/// commit alongside the UI diff.
+export fn runWith[S](
+  initial: S,
+  setup: fn(&View.Mounted) -> Array[UInt8],
+  render: fn(&S) -> View.View,
+  handle: fn(S, View.Event) -> (S, Array[UInt8])
+) -> () {
+  var state = initial
+  let first = render(&state)
+  var (mounted, stream) = View.mount(&first)
+  Host.apply(stream)
+  let initCmds = setup(&mounted)
+  if initCmds.length() > 0 {
+    Host.apply(Bytes.fromArray(&initCmds))
+  }
+  var running = true
+  while running {
+    let event = Host.wait()
+    match event {
+      case View.Stopped => {
+        running = false
+      }
+      case _ => {
+        let (nextState, cmds) = handle(state, event)
+        state = nextState
+        let next = render(&state)
+        let (updated, diff) = View.update(&mounted, &next)
+        mounted = updated
+        Host.apply(diff)
+        if cmds.length() > 0 {
+          Host.apply(Bytes.fromArray(&cmds))
+        }
+      }
+    }
+  }
+}
+
+/// Text label view.
+export fn label(text: Str) -> View.View { View.Label(text) }
+
+/// Interactive button view carrying an event tag.
+export fn button(title: Str, tag: UInt32) -> View.View { View.Button(title, tag) }
+
+/// Vertical column container view.
+export fn column(children: Array[View.View]) -> View.View { View.Column(children) }
+
+/// Horizontal row container view.
+export fn row(children: Array[View.View]) -> View.View { View.Row(children) }
+
+/// Single-line text input field view.
+export fn field(placeholder: Str, value: Str, tag: UInt32) -> View.View { View.Field(placeholder, value, tag) }
+
+/// Boolean toggle switch view.
+export fn toggle(title: Str, on: Bool, tag: UInt32) -> View.View { View.Toggle(title, on, tag) }
+
+/// Vertically scrollable container view.
+export fn scroll(inner: View.View) -> View.View { View.Scroll(inner) }
+
+/// Accessible name wrapper adding no layout node.
+export fn named(name: Str, inner: View.View) -> View.View { View.Named(name, inner) }
+
+/// Text style wrapper adding no layout node.
+export fn styled(style: Theme.TextStyle, inner: View.View) -> View.View { View.Styled(style, inner) }
+
+/// Text entry wrapper: keyboard, return key, masking, correction and limit
+/// for the field it wraps, adding no layout node.
+export fn typed(input: Input.Input, inner: View.View) -> View.View { View.Typed(input, inner) }
+
+/// Color role wrapper adding no layout node.
+export fn painted(role: Theme.Role, inner: View.View) -> View.View { View.Painted(role, inner) }
+
+/// Surface material wrapper behind `inner`.
+export fn surfaced(material: Theme.Material, inner: View.View) -> View.View { View.Surfaced(material, inner) }
+
+/// Animated transition wrapper around `inner`.
+export fn animated(inner: View.View) -> View.View { View.Animated(inner) }
+
+/// Pull-to-refresh wrapper around a scrollable view.
+export fn refreshing(tag: UInt32, active: Bool, inner: View.View) -> View.View { View.Refreshing(tag, active, inner) }
+
+/// Memoized subtree keyed by `key`.
+export fn memo(key: Str, build: fn() -> View.View) -> View.View { View.Memo(key, build) }
+
+/// Platform system symbol view.
+export fn symbol(name: Str) -> View.View { View.Control(Controls.Symbol(name)) }
+
+/// Bounded numeric slider control view.
+export fn slider(low: Int32, high: Int32, step: Int32, value: Int32, tag: UInt32) -> View.View {
+  View.Control(Controls.Slider(Controls.Bounds{low: low, high: high, step: step}, value, tag))
+}
+
+/// Bounded numeric stepper control view.
+export fn stepper(low: Int32, high: Int32, step: Int32, value: Int32, tag: UInt32) -> View.View {
+  View.Control(Controls.Stepper(Controls.Bounds{low: low, high: high, step: step}, value, tag))
+}
+
+/// Segmented control view selecting one index from `labels`.
+export fn segments(labels: Array[Str], selected: UInt32, tag: UInt32) -> View.View {
+  View.Control(Controls.Segments(labels, selected, tag))
+}
+
+/// Bundled or remote image control view.
+export fn image(source: Controls.ImageSource, scaling: Controls.Scaling, tag: UInt32) -> View.View {
+  View.Control(Controls.Image(source, scaling, tag))
+}

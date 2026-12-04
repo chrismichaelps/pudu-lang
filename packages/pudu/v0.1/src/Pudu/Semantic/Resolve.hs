@@ -6,6 +6,7 @@ module Pudu.Semantic.Resolve
   ) where
 
 import Control.Monad (when)
+import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NonEmpty
 import Data.Text (Text)
 import Pudu.Diagnostic (Diagnostic, sortDiagnostics)
@@ -22,6 +23,11 @@ import Pudu.Frontend.Syntax.Tree
   , FieldDeclaration (..)
   , FieldInit (..)
   , Foreign (..)
+  , ForeignCallback (..)
+  , ForeignCallbackGroup (..)
+  , ForeignCallbackMember (..)
+  , ForeignCallbackPassing (..)
+  , ForeignCallbackParameter (..)
   , ForeignFunction (..)
   , ForeignParameter (..)
   , Function (..)
@@ -41,6 +47,8 @@ import Pudu.Frontend.Syntax.Tree
   , VariantPayload (..)
   , BindingKind (Mutable)
   , Visibility (Private)
+  , foreignCallbackNames
+  , foreignValueNames
   )
 import Pudu.Semantic.Prelude
   ( isPreludeModule
@@ -168,7 +176,7 @@ collectPreparedImport = mapM_ declare
     order cannot change what resolves. -}
 collectDeclaration :: Located Declaration -> Resolver ()
 collectDeclaration (Located _ declaration) = case declaration of
-  BindingDeclaration visibility _ name _ _ ->
+  BindingDeclaration visibility _ name _ _ _ ->
     declareNamed ValueSpace ModuleOrigin visibility False name
   FunctionDeclaration value ->
     declareNamed ValueSpace ModuleOrigin (functionVisibility value) False (functionName value)
@@ -193,7 +201,10 @@ collectDeclaration (Located _ declaration) = case declaration of
   ForeignDeclaration value -> do
     mapM_
       (declareNamed TypeSpace ModuleOrigin (foreignVisibility value) False)
-      (foreignTypes value)
+      (foreignTypes value <> foreignCallbackNames value)
+    mapM_
+      (declareNamed ValueSpace ModuleOrigin (foreignVisibility value) False)
+      (foreignValueNames value)
     mapM_
       ( \(Located _ function) ->
           declareNamed ValueSpace ModuleOrigin (foreignVisibility value) False
@@ -201,6 +212,9 @@ collectDeclaration (Located _ declaration) = case declaration of
       )
       (foreignFunctions value)
   InvalidDeclaration -> pure ()
+  {-| Attribute names are their own namespace: `@name` never names a value
+      or type, and the checker validates every use against the declarations. -}
+  AttributeDeclaration _ -> pure ()
 
 {-| Record candidates under their declaring type before any body is walked. -}
 collectVariants :: Text -> Located TypeDefinition -> Resolver ()
@@ -212,7 +226,7 @@ collectVariants owner (Located _ definition) = case definition of
 
 walkDeclaration :: Located Declaration -> Resolver ()
 walkDeclaration (Located spanValue declaration) = case declaration of
-  BindingDeclaration _ _ _ annotation value -> do
+  BindingDeclaration _ _ _ annotation value _ -> do
     mapM_ walkType annotation
     walkExpression value
   FunctionDeclaration value -> walkFunction spanValue value
@@ -247,17 +261,41 @@ walkDeclaration (Located spanValue declaration) = case declaration of
   DeriveImplDeclaration value -> do
     walkType (deriveRequestTrait value)
     walkType (deriveRequestTarget value)
-  ForeignDeclaration value ->
+  ForeignDeclaration value -> do
+    mapM_ (walkForeignCallback . locatedValue) (foreignCallbacks value)
+    mapM_ (walkForeignCallbackGroup . locatedValue) (foreignCallbackGroups value)
     mapM_ (walkForeignFunction . locatedValue) (foreignFunctions value)
   InvalidDeclaration -> pure ()
+  AttributeDeclaration _ -> pure ()
+
+walkForeignCallback :: ForeignCallback -> Resolver ()
+walkForeignCallback callback = do
+  mapM_ walkType
+    [ written
+    | Located _ (ForeignCallbackArgument _ _ written _) <- foreignCallbackParameters callback
+    ]
+  walkType (foreignCallbackResult callback)
 
 {-| A foreign signature's types are resolved like any other, so a type it names
     that does not exist is reported where it is written. There is no body to
     walk: the body is somebody else's. -}
 walkForeignFunction :: ForeignFunction -> Resolver ()
 walkForeignFunction function = do
-  mapM_ (mapM_ walkType . foreignParameterType . locatedValue) (foreignParameters function)
+  mapM_ (walkParameter . locatedValue) (foreignParameters function)
   walkType (foreignResult function)
+ where
+  walkParameter parameter = case foreignParameterType parameter of
+    Just (Located at (NamedType (ModuleName (owner :| [_])) []))
+      | foreignParameterCallbackPassing parameter == Just TrampolinePassing ->
+          walkType (Located at (NamedType (ModuleName (owner :| [])) []))
+    held -> mapM_ walkType held
+
+walkForeignCallbackGroup :: ForeignCallbackGroup -> Resolver ()
+walkForeignCallbackGroup group = mapM_ walkMember (foreignCallbackGroupMembers group)
+ where
+  walkMember member =
+    let Located at name = foreignCallbackMemberType member
+     in walkType (Located at (NamedType (ModuleName (name :| [])) []))
 
 {-| A parameter is visible to the defaults of later parameters and to the body,
     which is exactly the left-to-right rule for default arguments. -}
@@ -337,7 +375,7 @@ walkBlock (Located spanValue block) = inScopeOver (delimitedExtent spanValue) $ 
 
 walkStatement :: Located Statement -> Resolver ()
 walkStatement (Located spanValue statement) = case statement of
-  DeclarationStatement (Located _ (BindingDeclaration _ kind name annotation value)) -> do
+  DeclarationStatement (Located _ (BindingDeclaration _ kind name annotation value _)) -> do
     mapM_ walkType annotation
     walkExpression value
     visibleAfter (unOffset (spanEnd spanValue)) (declareNamed ValueSpace LocalOrigin Private (kind == Mutable) name)

@@ -1,0 +1,291 @@
+@since("0.1.4")
+module Std.Auth.OAuth
+
+import Std.Bytes as Bytes
+import Std.Crypto as Crypto
+import Std.Http as Http
+import Std.Json as Json
+import Std.Url as Url
+
+/// An authorization server and the public client registered with it. `revoke`
+/// is the token revocation endpoint when the server offers one.
+export type Provider = {
+  authorize: Str,
+  token: Str,
+  revoke: Option[Str],
+  clientId: Str,
+  scopes: Array[Str]
+}
+
+/// One sign-in in flight: the PKCE verifier kept by the client, the challenge
+/// sent to the server, the state the redirect must echo, and the redirect URI.
+export type Attempt = { verifier: Str, challenge: Str, state: Str, redirect: Str }
+
+/// What the server granted; `granted` is the scope it confirmed. `expiresAt` is the access token's expiry in
+/// milliseconds since the epoch; `refresh` survives a response that omits it.
+export type Tokens = {
+  access: Str,
+  refresh: Option[Str],
+  idToken: Option[Str],
+  granted: Str,
+  expiresAt: Int
+}
+
+/// Why a step of the flow failed. `Rejected` carries the HTTP status and the
+/// server's `error` and `error_description`; `Network` is any failure to reach
+/// the server, which leaves a session usable offline.
+export type OAuthError
+  = NoEntropy(Str)
+  | StateMismatch
+  | Denied(Str, Str)
+  | MissingCode
+  | Malformed(Str)
+  | Rejected(Int, Str, Str)
+  | Network(Str)
+  | TimedOut
+
+/// Where a session stands. `Offline` keeps tokens a refresh could not renew
+/// because the server was unreachable; `SignedOut` follows a revoked or
+/// rejected refresh token, after which nothing is kept.
+export type Phase = SignedOut | Active(Tokens) | Offline(Tokens)
+
+/// Seconds an access token lives when the server does not say.
+const DEFAULT_LIFETIME_SECONDS: Int = 3600
+
+/// Random bytes behind a verifier: 32 bytes give the 43 characters RFC 7636 asks at least.
+const VERIFIER_BYTES: Int = 32
+
+/// Random bytes behind a state value.
+const STATE_BYTES: Int = 16
+
+/// Refresh this long before expiry, so a request never carries a token that lapses in flight.
+export const REFRESH_SKEW_MILLIS: Int = 60000
+
+/// The first and the longest wait between refresh retries while offline.
+const RETRY_FIRST_MILLIS: Int = 1000
+const RETRY_MOST_MILLIS: Int = 300000
+
+/// The S256 challenge of a verifier: the unpadded base64url SHA-256 of its bytes.
+export fn challengeOf(verifier: Str) -> Str { Bytes.encodeBase64Url(&sha256Of(verifier.toBytes())) }
+
+/// A fresh attempt for `redirect`, its verifier and state from the secure source.
+export fn begin(redirect: Str) -> Result[Attempt, OAuthError] {
+  let verifier = random(VERIFIER_BYTES) ?
+  let state = random(STATE_BYTES) ?
+  Ok(Attempt{verifier: verifier, challenge: challengeOf(verifier), state: state, redirect: redirect})
+}
+
+/// The authorization URL the system browser opens for `attempt`.
+export fn authorizeUrl(provider: &Provider, attempt: &Attempt) -> Str {
+  let pairs = [
+    ("response_type", "code"),
+    ("client_id", provider.clientId),
+    ("redirect_uri", attempt.redirect),
+    ("scope", spaced(&provider.scopes)),
+    ("state", attempt.state),
+    ("code_challenge", attempt.challenge),
+    ("code_challenge_method", "S256"),
+  ]
+  let joiner = if provider.authorize.contains("?") { "&" } else { "?" }
+  provider.authorize + joiner + Url.renderQuery(&pairs)
+}
+
+/// The authorization code a redirect carried, from its query string. The
+/// state is checked first, in constant time, so a request that did not come
+/// from this attempt's authorization server can neither complete nor end it:
+/// a missing or foreign state answers `StateMismatch` whatever else it says.
+/// With the state matching, an `error` parameter is the person or the server
+/// declining.
+export fn callback(attempt: &Attempt, query: Str) -> Result[Str, OAuthError] {
+  let pairs = Url.parseQuery(query)
+  let echoed = orEmpty(valueOf(&pairs, "state"))
+  if echoed == "" || !Crypto.bytesMatch(&echoed.toBytes(), &attempt.state.toBytes()) {
+    return Err(StateMismatch)
+  }
+  match valueOf(&pairs, "error") {
+    case Some(reason) => { return Err(Denied(reason, orEmpty(valueOf(&pairs, "error_description")))) }
+    case None => ()
+  }
+  match valueOf(&pairs, "code") {
+    case Some(code) if code != "" => Ok(code)
+    case _ => Err(MissingCode)
+  }
+}
+
+/// Whether `endpoint` may carry codes and tokens: HTTPS, or plain HTTP only to
+/// this machine's loopback address.
+export fn secureEndpoint(endpoint: Str) -> Bool {
+  endpoint.startsWith("https://") || endpoint.startsWith("http://127.0.0.1:") || endpoint.startsWith("http://127.0.0.1/")
+    || endpoint.startsWith("http://localhost:") || endpoint.startsWith("http://localhost/")
+}
+
+/// The provider when every endpoint it names is secure, or why not.
+export fn checked(provider: &Provider) -> Result[Provider, OAuthError] {
+  let revoke = match provider.revoke { case Some(endpoint) => endpoint case None => "https://" }
+  if !secureEndpoint(provider.authorize) || !secureEndpoint(provider.token) || !secureEndpoint(revoke) {
+    return Err(Malformed("every OAuth endpoint must use HTTPS"))
+  }
+  Ok(*provider)
+}
+
+/// The token request that trades `code` for tokens, proving the verifier.
+export fn exchangeRequest(provider: &Provider, attempt: &Attempt, code: Str) -> Http.Request {
+  form(provider.token, &[
+      ("grant_type", "authorization_code"),
+      ("code", code),
+      ("redirect_uri", attempt.redirect),
+      ("client_id", provider.clientId),
+      ("code_verifier", attempt.verifier),
+    ])
+}
+
+/// The token request that renews tokens with a refresh token.
+export fn refreshRequest(provider: &Provider, refresh: Str) -> Http.Request {
+  form(provider.token, &[("grant_type", "refresh_token"), ("refresh_token", refresh), ("client_id", provider.clientId)])
+}
+
+/// The revocation request for `token`, when the provider has an endpoint.
+export fn revokeRequest(provider: &Provider, token: Str) -> Option[Http.Request] {
+  let endpoint = provider.revoke ?
+  Some(form(endpoint, &[("token", token), ("client_id", provider.clientId)]))
+}
+
+/// Tokens read from a token endpoint response received at `nowMillis`. A
+/// refresh token the response omits is carried over from `kept`, since a
+/// server that does not rotate it sends it only once.
+export fn tokens(response: &Http.Response, nowMillis: Int, kept: Option[Str]) -> Result[Tokens, OAuthError] {
+  let code = response.status.code
+  let parsed = match Json.decode(response.body) {
+    case Ok(value) => Some(value)
+    case Err(_) => None
+  }
+  if code < 200 || code > 299 {
+    let reason = match parsed { case Some(value) => textOf(&value, "error") case None => None }
+    let detail = match parsed { case Some(value) => textOf(&value, "error_description") case None => None }
+    return Err(Rejected(code, orEmpty(reason), orEmpty(detail)))
+  }
+  let body = match parsed {
+    case Some(value) => value
+    case None => { return Err(Malformed("the token response is not JSON")) }
+  }
+  let access = match textOf(&body, "access_token") {
+    case Some(found) if found != "" => found
+    case _ => { return Err(Malformed("the token response has no access_token")) }
+  }
+  let lifetime = match Json.field(&body, "expires_in") {
+    case Some(value) => match Json.asInt(&value) { case Some(seconds) if seconds > 0 => seconds case _ => DEFAULT_LIFETIME_SECONDS }
+    case None => DEFAULT_LIFETIME_SECONDS
+  }
+  let refresh = match textOf(&body, "refresh_token") {
+    case Some(found) if found != "" => Some(found)
+    case _ => kept
+  }
+  Ok(Tokens {
+      access: access,
+      refresh: refresh,
+      idToken: textOf(&body, "id_token"),
+      granted: orEmpty(textOf(&body, "scope")),
+      expiresAt: nowMillis + lifetime * 1000
+    })
+}
+
+/// When to renew `held`: `REFRESH_SKEW_MILLIS` before it expires.
+export fn refreshAt(held: &Tokens) -> Int { held.expiresAt - REFRESH_SKEW_MILLIS }
+
+/// Whether `held` should be renewed at `nowMillis`.
+export fn due(held: &Tokens, nowMillis: Int) -> Bool { nowMillis >= refreshAt(held) }
+
+/// The access token a request may carry at `nowMillis`: an active session's,
+/// or an offline session's while it has not expired.
+export fn usable(phase: &Phase, nowMillis: Int) -> Option[Str] {
+  match *phase {
+    case Active(held) if nowMillis < held.expiresAt => Some(held.access)
+    case Offline(held) if nowMillis < held.expiresAt => Some(held.access)
+    case _ => None
+  }
+}
+
+/// The phase after a refresh of `held` answered `outcome`. An unreachable or
+/// failing server keeps the session offline with what it had; a refresh token
+/// the server refuses (`invalid_grant`, or any client error) signs out.
+export fn settled(held: &Tokens, outcome: &Result[Tokens, OAuthError]) -> Phase {
+  match *outcome {
+    case Ok(renewed) => Active(renewed)
+    case Err(Network(_)) => Offline(*held)
+    case Err(TimedOut) => Offline(*held)
+    case Err(Rejected(status, _, _)) if status >= 500 => Offline(*held)
+    case Err(_) => SignedOut
+  }
+}
+
+/// How long to wait before refresh attempt `attempt` (from 0) while offline:
+/// doubling from one second, never longer than five minutes.
+export fn retryDelay(attempt: Int) -> Int {
+  var delay = RETRY_FIRST_MILLIS
+  var step = 0
+  while step < attempt && delay < RETRY_MOST_MILLIS {
+    delay = delay * 2
+    step = step + 1
+  }
+  if delay > RETRY_MOST_MILLIS { RETRY_MOST_MILLIS } else { delay }
+}
+
+/// `request` carrying `access` as a bearer token.
+export fn bearer(request: &Http.Request, access: Str) -> Http.Request {
+  Http.withHeader(request, "Authorization", "Bearer " + access)
+}
+
+/// A sentence describing `problem`.
+export fn explain(problem: &OAuthError) -> Str {
+  match *problem {
+    case NoEntropy(why) => "the secure random source failed: " + why
+    case StateMismatch => "the redirect's state does not match the sign-in that started it"
+    case Denied(reason, detail) => "the sign-in was declined: " + reason + described(detail)
+    case MissingCode => "the redirect carried no authorization code"
+    case Malformed(why) => why
+    case Rejected(status, reason, detail) => "the server refused with " + display(status) + " " + reason + described(detail)
+    case Network(why) => "the server could not be reached: " + why
+    case TimedOut => "the sign-in was not completed in time"
+  }
+}
+
+fn random(count: Int) -> Result[Str, OAuthError] {
+  match secureRandomBytes(count) {
+    case Ok(found) => Ok(Bytes.encodeBase64Url(&found))
+    case Err(why) => Err(NoEntropy(why))
+  }
+}
+
+fn form(target: Str, pairs: &Array[(Str, Str)]) -> Http.Request {
+  let base = Http.withHeader(&Http.request(Http.Post, target), "Content-Type", "application/x-www-form-urlencoded")
+  Http.withBody(&Http.withHeader(&base, "Accept", "application/json"), Url.renderQuery(pairs))
+}
+
+fn spaced(words: &Array[Str]) -> Str {
+  var joined = ""
+  for word in *words {
+    joined = if joined == "" { word } else { joined + " " + word }
+  }
+  joined
+}
+
+fn valueOf(pairs: &Array[(Str, Str)], key: Str) -> Option[Str] {
+  for pair in *pairs {
+    if pair[0] == key { return Some(pair[1]) }
+  }
+  None
+}
+
+fn textOf(value: &Json.Json, key: Str) -> Option[Str] {
+  let found = Json.field(value, key) ?
+  Json.asText(&found)
+}
+
+fn orEmpty(found: Option[Str]) -> Str {
+  match found {
+    case Some(text) => text
+    case None => ""
+  }
+}
+
+fn described(detail: Str) -> Str { if detail == "" { "" } else { " (" + detail + ")" } }

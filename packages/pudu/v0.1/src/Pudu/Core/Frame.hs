@@ -3,7 +3,7 @@ module Pudu.Core.Frame
   ( FrameModule (..), FrameFunction (..), FrameBlock (..), FrameLabel (..)
   , FrameSlot (..), FrameSlotId (..), FrameInstruction (..), FrameTerminator (..)
   , FrameValue (..), FrameValueShape (..), FrameUnaryOperator (..)
-  , FrameScalarOperator, scalarOperator, coreScalarOperator, FrameFault (..)
+  , FrameScalarOperator, scalarOperator, coreScalarOperator, FrameFault (..), takenSlotName
   ) where
 
 import Data.ByteString (ByteString)
@@ -11,9 +11,14 @@ import Data.Text (Text)
 import Data.Word (Word64)
 import Pudu.FloatLiteral (FloatWidth)
 import Data.Map.Strict (Map)
-import Pudu.Core (CoreArrayMethodName, CoreBinaryOperator (..), CoreBytesMethodName, CoreDecimalMethodName, CoreClosureInfo, CoreForeign, CoreKernelName, CoreKeyedMethodName, CoreLayout, CoreRangeMethodName, CoreTextMethodName, CoreType)
+import Pudu.Core (CoreArrayMethodName, CoreBinaryOperator (..), CoreBytesMethodName, CoreDecimalMethodName, CoreClosureInfo, CoreCallbackOperation, CoreForeign, CoreKernelName, CoreKeyedMethodName, CoreLayout, CoreRangeMethodName, CoreTextMethodName, CoreType)
 import Pudu.IntegerLiteral (IntegerKind)
 import Pudu.Source (Span)
+
+{-| The slot a local move fills. A call argument held in one is transferred:
+    the caller gives up its reference and the callee does not retain it. -}
+takenSlotName :: Text
+takenSlotName = "$taken"
 
 newtype FrameLabel = FrameLabel Int deriving stock (Eq, Ord, Show)
 newtype FrameSlotId = FrameSlotId Int deriving stock (Eq, Ord, Show)
@@ -32,6 +37,7 @@ data FrameModule = FrameModule
   , frameModuleFunctions :: ![FrameFunction]
   , frameModuleLayouts :: !(Map CoreType CoreLayout)
   , frameModuleClosures :: !(Map Text CoreClosureInfo)
+  , frameModuleExports :: ![Text]
   }
   deriving stock (Eq, Show)
 
@@ -42,6 +48,9 @@ data FrameFunction = FrameFunction
   , frameFunctionSlots :: ![FrameSlot]
   , frameFunctionEntry :: !FrameLabel
   , frameFunctionBlocks :: ![FrameBlock]
+  {-| The slots that own a value needing drop, newest first, with the glue
+      function that drops each when a stop unwinds the frame. -}
+  , frameFunctionDrops :: ![(FrameSlot, Text)]
   }
   deriving stock (Eq, Show)
 
@@ -54,6 +63,8 @@ data FrameBlock = FrameBlock
 
 data FrameInstruction
   = FrameStore !FrameSlot !FrameValue
+  {-| Release an extra runtime reference and leave the slot empty. -}
+  | FrameRelease !FrameSlot
   | FramePrintLiteral !Span !Text
   | FramePrintSlot !Span !FrameSlot
   | FramePrintUnit !Span
@@ -65,6 +76,7 @@ data FrameInstruction
 data FrameTerminator
   = FrameJump !(Maybe Span) !FrameLabel
   | FrameBranch !Span !FrameSlot !FrameLabel !FrameLabel
+  | FrameSwitchVariant !Span !FrameSlot ![(Int, FrameLabel)] !FrameLabel
   | FrameCall !Span !Text ![FrameSlot] !(Maybe FrameSlot) !FrameLabel
   {-| A call through the closure in the first slot, which is also its first argument. -}
   | FrameCallValue !Span !FrameSlot ![FrameSlot] !(Maybe FrameSlot) !FrameLabel
@@ -102,6 +114,8 @@ data FrameValueShape
   | FrameDecimalMethod !CoreDecimalMethodName ![FrameSlot]
   | FrameKernel !CoreKernelName ![Int] ![FrameSlot]
   | FrameForeign !CoreForeign ![FrameSlot]
+  | FrameForeignSettle
+  | FrameCallback !CoreCallbackOperation !FrameSlot
   | FrameIntegerConvert !IntegerKind !FrameSlot
   | FrameAggregate ![FrameSlot]
   | FrameMember !Int !FrameSlot
@@ -124,12 +138,19 @@ data FrameValueShape
   | FrameClosure !Text ![FrameSlot]
   {-| Capture number i of the closure in the slot. -}
   | FrameCapture !Int !FrameSlot
+  | FrameClosureIs !Text !FrameSlot
   | FrameArray ![FrameSlot]
   {-| An array method on the receiver slot with these arguments. -}
   | FrameArrayMethod !CoreArrayMethodName !FrameSlot ![FrameSlot]
   {-| The array's item at the index, or E7004 at the value's span. -}
   | FrameIndex !FrameSlot !FrameSlot
   | FrameRead !FrameSlot
+  {-| Whether the kept constant of this name and type is built yet. -}
+  | FrameConstantReady !Text !CoreType
+  {-| The kept constant of this name, once it is built. -}
+  | FrameConstantRead !Text
+  {-| Keeps the slot's value as the constant of this name; the slot keeps it too. -}
+  | FrameConstantKeep !Text !FrameSlot
   | FrameUnary !FrameUnaryOperator !FrameSlot
   | FrameBinary !FrameScalarOperator !FrameSlot !FrameSlot
   deriving stock (Eq, Show)

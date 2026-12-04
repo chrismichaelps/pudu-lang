@@ -15,7 +15,7 @@ aliases: [Pudu Lint Config]
 
 Parse and apply the closed lint-policy vocabulary. `projectAllowances` reads the nearest
 `pudu.toml`; `sourceAllowances` reads standalone Pudu line-comment directives; `warningCode`
-validates codes against the set of warning rules implemented by this compiler; and `suppressed`
+validates codes against `knownWarningCodes`, the registry of warning rules implemented by this compiler (now including `W7102` and `W7103`); and `suppressed`
 answers whether one diagnostic is exempt at its exact source line.
 
 The project form is `[lint] allow = ["W2001", ...]`. Source forms are
@@ -30,6 +30,8 @@ manifest sections and keys. `allow-next` maps one physical line to a code set in
 walk; applying policy is logarithmic in distinct directive lines and does not rescan source per
 finding.
 
+`knownWarningCodes` admits `W3005` (deprecated use), `W3006` (unstable use) and `W3007` (missing `since`), the three lifecycle warnings raised by [[Lifecycle Use]]. A project may allow or deny them like any other registered warning; an unregistered code in the same `W3xxx` range is still an error.
+
 ## Grill Log
 
 - **Q:** Accept any future-shaped `W7xxx` code? **A:** No. _Rationale:_ a typo such as `W7102`
@@ -38,8 +40,12 @@ finding.
   table before Pudu code can run. _Accepted:_ the same bounded manifest subset policy used by
   [[Compiler Manifest]].
 
+- **Q:** Admit the security codes `W7102` and `W7103` in lint policy? **A:** Yes. _Rationale:_ a
+  project may need to allow a known fixture or a deliberate wide grant. Each code is registered
+  here, so an exception is checked against the same closed list as every other code.
+
 - **Q:** Admit `W3004` in lint policy? **A:** Yes. _Rationale:_ every checker warning is a known code
   a project may allow or deny.
 ## Referenced by
 
-[[Pudu CLI Lint]] · [[Pudu CLI Lint Spec]] · [[Pudu Lint]]
+[[Pudu CLI Lint]] · [[Pudu CLI Lint Spec]] · [[Pudu Lint]] · [[Pudu Lint Constants]]

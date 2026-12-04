@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Db.Query
 
 import Std.Db.Driver {DollarNumber, QuestionMark, Named, NullValue, TextValue, IntegerValue, DecimalValue, RealValue, BooleanValue, BytesValue}

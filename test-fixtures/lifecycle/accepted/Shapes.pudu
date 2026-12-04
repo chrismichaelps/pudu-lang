@@ -1,0 +1,22 @@
+@since("0.1.0")
+module Shapes
+
+/// The side length every square shares.
+@deprecated("0.1.4", "sides are passed explicitly")
+export const SIDE: Int = 2
+
+/// A square's area.
+@deprecated("0.1.4", "area takes the side")
+@use_instead("Shapes.area")
+export fn square() -> Int { SIDE * SIDE }
+
+/// A side's area.
+export fn area(side: Int) -> Int { side * side }
+
+/// A shape that may change between releases.
+@unstable("shapes")
+export type Circle = { radius: Int }
+
+/// A circle's rough area.
+@unstable("shapes")
+export fn circle(radius: Int) -> Int { 3 * radius * radius }

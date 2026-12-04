@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Concurrent
 
 import Std.Result as Result
@@ -30,6 +31,14 @@ export fn start(action: fn() -> ()) -> Result[Task, ConcurrentError] {
   )
 }
 
+/// Run an action on this thread and report what it said if it failed: the
+/// answer starting it and joining it would give, without a thread of its own.
+/// A failure ends the action, not the caller, which carries on either way.
+@since("0.1.4")
+export fn attempt(action: fn() -> ()) -> Result[(), ConcurrentError] {
+  Result.mapErr(attemptAction(action), causeOf)
+}
+
 /// Wait for a thread to finish, and report what it said if it failed.
 /// Joining twice answers the same way both times, so a scope joining its
 /// children and a caller that already joined one do not race.
@@ -38,6 +47,7 @@ export fn join(worker: &Task) -> Result[(), ConcurrentError] {
 }
 
 /// Forget a completed task after its outcome is no longer needed.
+@since("0.1.4")
 export fn forget(worker: &Task) -> Result[(), ConcurrentError] {
   Result.mapErr(forgetThread(worker.token), causeOf)
 }
@@ -93,6 +103,7 @@ fn settle(tasks: &Array[Task]) -> Result[(), ConcurrentError] {
 /// `Failed`, so a caller holding a lock, a permit, or a promise can still let
 /// go of it. This is the boundary every waiting construct in
 /// `Std.Concurrent.*` puts around caller code.
+@since("0.1.2")
 export fn contain(action: fn() -> ()) -> Result[(), ConcurrentError] {
   let worker = start(action) ?
   let outcome = join(&worker)

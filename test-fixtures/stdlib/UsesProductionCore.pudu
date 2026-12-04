@@ -1,0 +1,140 @@
+module UsesProductionCore
+
+import Std.Bytes as B
+import Std.Channel as Ch
+import Std.Concurrent.Cancel as Cancel
+import Std.Concurrent.Timer as Timer
+import Std.Fs as Fs
+import Std.Io.Stream as Stream
+import Std.Path as Path
+import Std.Sync as Sync
+
+fn main() -> Int {
+  // 1. Lock-free C11 AtomicInt & AtomicBool
+  let ai = Sync.atomicInt(10)
+  let prevAdd = match Sync.atomicIntFetchAdd(&ai, 5) {
+    case Ok(v) => v
+    case Err(_) => -1
+  }
+  let casOk = match Sync.atomicIntCompareAndSwap(&ai, 15, 42) {
+    case Ok(b) => b
+    case Err(_) => false
+  }
+  let casFail = match Sync.atomicIntCompareAndSwap(&ai, 15, 99) {
+    case Ok(b) => b
+    case Err(_) => true
+  }
+  let loaded = match Sync.atomicIntLoad(&ai) {
+    case Ok(v) => v
+    case Err(_) => -1
+  }
+  let _ = Sync.disposeAtomicInt(&ai)
+
+  let ab = Sync.atomicBool(false)
+  let abCas = match Sync.atomicBoolCompareAndSwap(&ab, false, true) {
+    case Ok(b) => b
+    case Err(_) => false
+  }
+  let abVal = match Sync.atomicBoolLoad(&ab) {
+    case Ok(b) => b
+    case Err(_) => false
+  }
+  let _ = Sync.disposeAtomicBool(&ab)
+  print("1:" + display(prevAdd) + " " + display(casOk) + " " + display(casFail) + " " + display(loaded) + " " + display(abCas) + " " + display(abVal))
+
+  // 2. Writer-preference RwLock
+  let rw = Sync.rwLock()
+  let r1 = match Sync.withReadLock(&rw, fn() -> Int { 7 }) {
+    case Ok(v) => v
+    case Err(_) => -1
+  }
+  let w1 = match Sync.withWriteLock(&rw, fn() -> Int { 9 }) {
+    case Ok(v) => v
+    case Err(_) => -1
+  }
+  let _ = Sync.disposeRwLock(&rw)
+  print("2:" + display(r1) + " " + display(w1))
+
+  // 3. Std.Io.Stream: BufReader, BufWriter, LimitReader, TeeReader, copy, copyN, readAll
+  let payload = B.fromText("abcdefghijklmnopqrstuvwxyz0123456789")
+  var src = Stream.bufReader(Stream.memoryReader(payload), 64)
+  var tap = Stream.memoryWriter()
+  var tee = Stream.teeReader(src, tap)
+  var lim = Stream.limitReader(tee, 10)
+  var dst = Stream.bufWriter(Stream.memoryWriter(), 64)
+  let copied = match Stream.copy(&mut lim, &mut dst) {
+    case Ok(n) => n
+    case Err(_) => -1
+  }
+  let outBytes = match Stream.intoInnerWriter(&mut dst) {
+    case Ok(inner) => Stream.intoBytes(&inner)
+    case Err(_) => B.empty()
+  }
+  let outText = match outBytes.toText() {
+    case Some(s) => s
+    case None => ""
+  }
+  var mr2 = Stream.memoryReader(B.fromText("hello world"))
+  let allBytes = match Stream.readAll(&mut mr2) {
+    case Ok(bs) => bs
+    case Err(_) => B.empty()
+  }
+  let allText = match allBytes.toText() {
+    case Some(s) => s
+    case None => ""
+  }
+  print("3:" + display(copied) + " " + outText + " " + allText)
+
+  // 4. Std.Channel: OneShot, Watch, selectTwoWithin
+  let os = Ch.oneShot()
+  let _ = Ch.sendOnce(&os, "pong")
+  let osVal = match Ch.receiveOnce(&os) {
+    case Ok(Some(s)) => s
+    case _ => "none"
+  }
+  let wt = Ch.watch(100)
+  let v1 = match Ch.watchUpdate(&wt, 250) {
+    case Ok(v) => v
+    case Err(_) => -1
+  }
+  let latest = match Ch.watchLatest(&wt) {
+    case Ok(pair) => display(pair[0]) + ":" + display(pair[1])
+    case Err(_) => "err"
+  }
+  let c1 = Ch.channel(2)
+  let c2 = Ch.channel(2)
+  let _ = Ch.send(&c2, 77)
+  let sel = match Ch.selectTwoWithin(&c1, &c2, 5) {
+    case Ok(Ch.Second(Ch.Received(n))) => "second:" + display(n)
+    case _ => "other"
+  }
+  print("4:" + osVal + " " + display(v1) + " " + latest + " " + sel)
+
+  // 5. Std.Concurrent.Timer: sleepCancelable + Ticker
+  let tok = Cancel.token()
+  let _ = Cancel.cancel(&tok, "stop")
+  let cancelledSleep = Timer.sleepCancelable(500, &tok)
+  let liveTok = Cancel.token()
+  var tk = Timer.ticker(1)
+  let t1 = Timer.nextTick(&mut tk, &liveTok)
+  let t2 = Timer.nextTick(&mut tk, &liveTok)
+  print("5:" + display(cancelledSleep) + " " + display(t1) + " " + display(t2) + " " + display(Timer.tickCount(&tk)))
+
+  // 6. Std.Fs.walkDir
+  let walkRes = Fs.withTemporaryDirectory("pudu-walk-", fn(dir: Str) -> Result[Int, Fs.FsError] {
+      let sub = Path.join(dir, "sub")
+      let _ = createDirectory(sub)
+      Fs.writeTextAtomically(Path.join(dir, "a.txt"), "a") ?
+      Fs.writeTextAtomically(Path.join(sub, "b.txt"), "b") ?
+      let entries = Fs.walkDir(dir, -1) ?
+      let shallow = Fs.walkDir(dir, 1) ?
+      Ok(entries.length() * 10 + shallow.length())
+    })
+  let walkCode = match walkRes {
+    case Ok(v) => v
+    case Err(_) => -1
+  }
+  print("6:" + display(walkCode))
+
+  0
+}

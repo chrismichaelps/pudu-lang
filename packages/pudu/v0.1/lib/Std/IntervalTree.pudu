@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.IntervalTree
 
 /// Closed 1D interval where low <= high.

@@ -1,0 +1,219 @@
+module Std.Desktop.System
+
+import Std.Json as Json
+import Std.Process as Process
+
+/// Physical and logical geometry of one connected monitor.
+export type Display = {
+  id: Str,
+  name: Str,
+  x: Int,
+  y: Int,
+  width: Int,
+  height: Int,
+  workX: Int,
+  workY: Int,
+  workWidth: Int,
+  workHeight: Int,
+  scaleMilli: Int,
+  refreshHz: Int,
+  primary: Bool
+}
+
+/// Posts a native OS notification; clicking it reports `Webview.NotificationClicked(ticket)`.
+export fn notify(ticket: Str, title: Str, body: Str, subtitle: Str, sound: Bool) -> Array[Str] {
+  ["system", "notify", ticket, title, body, subtitle, if sound { "1" } else { "0" }]
+}
+
+/// Reads plain text from the OS clipboard; answered by `Webview.ClipboardRead(ticket, text)`.
+export fn readClipboard(ticket: Str) -> Array[Str] { ["system", "clipboard-read", ticket] }
+
+/// Asks the operating system to verify the person at the device — biometrics
+/// or the account password on macOS, Windows Hello on Windows, polkit on Linux
+/// — showing `reason`; answered by `Webview.Verified(ticket, outcome)` with an
+/// outcome `Std.Desktop.Auth.outcomeOf` reads.
+export fn verify(ticket: Str, reason: Str) -> Array[Str] { ["system", "verify", ticket, reason] }
+
+/// Writes plain text to the OS clipboard.
+export fn writeClipboard(text: Str) -> Array[Str] { ["system", "clipboard-write", text] }
+
+/// Writes HTML with a plain-text fallback to the OS clipboard.
+export fn writeClipboardHtml(html: Str, fallback: Str) -> Array[Str] {
+  ["system", "clipboard-write-html", html, fallback]
+}
+
+/// Clears the OS clipboard.
+export fn clearClipboard() -> Array[Str] { ["system", "clipboard-clear"] }
+
+/// Enables or disables OS power/sleep/lock event reporting (`Webview.PowerChanged`).
+export fn watchPower(enabled: Bool) -> Array[Str] {
+  ["system", "power-watch", if enabled { "1" } else { "0" }]
+}
+
+/// Queries all connected displays; answered by `Webview.DisplaysListed(ticket, payload)`.
+export fn queryDisplays(ticket: Str) -> Array[Str] { ["system", "displays", ticket] }
+
+fn intOrZero(text: Str) -> Int {
+  match text.toInt() {
+    case Some(value) => value
+    case None => 0
+  }
+}
+
+/// Decodes the newline-separated, tab-delimited display rows reported by `DisplaysListed`.
+export fn parseDisplays(payload: Str) -> Array[Display] {
+  var out: Array[Display] = []
+  for line in payload.split("\n") {
+    if line.isEmpty() { continue }
+    let cols = line.split("\t")
+    if cols.length() < 13 { continue }
+    out = out.push(Display {
+        id: cols[0],
+        name: cols[1],
+        x: intOrZero(cols[2]),
+        y: intOrZero(cols[3]),
+        width: intOrZero(cols[4]),
+        height: intOrZero(cols[5]),
+        workX: intOrZero(cols[6]),
+        workY: intOrZero(cols[7]),
+        workWidth: intOrZero(cols[8]),
+        workHeight: intOrZero(cols[9]),
+        scaleMilli: intOrZero(cols[10]),
+        refreshHz: intOrZero(cols[11]),
+        primary: cols[12] == "1"
+      })
+  }
+  out
+}
+
+/// The characters RFC 3986 allows in a URI; anything else (spaces, quotes,
+/// control characters, angle brackets) is refused rather than handed to an opener.
+const URL_CHARACTERS: Str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~:/?#[]@!$&'()*+,;=%"
+
+/// Whether `url` is an `http://` or `https://` URL made only of URI characters.
+export fn openableUrl(url: Str) -> Bool {
+  if !(url.startsWith("https://") || url.startsWith("http://")) { return false }
+  for character in url.chars() {
+    if !URL_CHARACTERS.contains(character.toText()) { return false }
+  }
+  true
+}
+
+/// Opens an `http://` or `https://` URL in the user's default browser across
+/// macOS, Linux and Windows. Each opener receives the URL as one argument with
+/// no shell in between; on Windows that is the URL protocol handler, since a
+/// command shell would treat `&` in a query as a command separator.
+export fn openExternal(url: Str) -> Bool {
+  if !openableUrl(url) { return false }
+  for opener in ["open", "xdg-open"] {
+    if Process.isAvailable(opener) {
+      let _ = Process.run(opener, &[url])
+      return true
+    }
+  }
+  if Process.isAvailable("rundll32") {
+    let _ = Process.run("rundll32", &["url.dll,FileProtocolHandler", url])
+    return true
+  }
+  false
+}
+
+/// One frontend `pudu:os` action factory, taking its JSON payload and returning an optional native record.
+type OsActionFactory = fn(&Json.Json) -> Result[Option[Array[Str]], Str]
+
+/// The longest reason a verification prompt shows.
+const VERIFY_REASON_LIMIT: Int = 200
+
+const OS_GRANTS: Map[Str, Str] = mapOf([
+    ("notify", "os:notify"),
+    ("clipboard-read", "os:clipboard-read"),
+    ("clipboard-write", "os:clipboard-write"),
+    ("clipboard-write-html", "os:clipboard-write"),
+    ("clipboard-clear", "os:clipboard-write"),
+    ("displays", "os:displays"),
+    ("power-watch", "os:power"),
+    ("open-external", "os:open-external"),
+    ("verify", "os:verify"),
+  ])
+
+fn textField(body: &Json.Json, key: Str) -> Result[Str, Str] {
+  match Json.field(body, key) {
+    case Some(Json.Text(text)) => Ok(text)
+    case Some(_) => Err("{key} must be a string")
+    case None => Err("missing {key}")
+  }
+}
+
+fn textFieldOr(body: &Json.Json, key: Str, fallback: Str) -> Str {
+  match Json.field(body, key) {
+    case Some(Json.Text(text)) => text
+    case _ => fallback
+  }
+}
+
+fn boolFieldOr(body: &Json.Json, key: Str, fallback: Bool) -> Bool {
+  match Json.field(body, key) {
+    case Some(Json.Boolean(flag)) => flag
+    case _ => fallback
+  }
+}
+
+const OS_ACTION_FACTORIES: Map[Str, OsActionFactory] = mapOf([
+    ("notify", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
+        let ticket = textField(body, "id") ?
+        let title = textField(body, "title") ?
+        let message = textFieldOr(body, "body", "")
+        let subtitle = textFieldOr(body, "subtitle", "")
+        let sound = boolFieldOr(body, "sound", true)
+        Ok(Some(notify(ticket, title, message, subtitle, sound)))
+      }),
+    ("clipboard-read", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
+        let ticket = textField(body, "id") ?
+        Ok(Some(readClipboard(ticket)))
+      }),
+    ("verify", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
+        let ticket = textField(body, "id") ?
+        let reason = textField(body, "reason") ?
+        if reason.trim().isEmpty() || reason.length() > VERIFY_REASON_LIMIT {
+          return Err("reason must be 1 to {VERIFY_REASON_LIMIT} characters")
+        }
+        Ok(Some(verify(ticket, reason)))
+      }),
+    ("clipboard-write", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
+        let text = textField(body, "text") ?
+        Ok(Some(writeClipboard(text)))
+      }),
+    ("clipboard-write-html", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
+        let html = textField(body, "html") ?
+        let fallback = textFieldOr(body, "text", "")
+        Ok(Some(writeClipboardHtml(html, fallback)))
+      }),
+    ("clipboard-clear", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
+        Ok(Some(clearClipboard()))
+      }),
+    ("displays", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
+        let ticket = textField(body, "id") ?
+        Ok(Some(queryDisplays(ticket)))
+      }),
+    ("power-watch", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
+        let enabled = boolFieldOr(body, "enable", true)
+        Ok(Some(watchPower(enabled)))
+      }),
+    ("open-external", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
+        let url = textField(body, "url") ?
+        if !openExternal(url) { return Err("refused external url: only http:// and https:// URLs of URI characters are allowed") }
+        Ok(None)
+      }),
+  ])
+
+/// The capability grant required for a `pudu:os` action kind.
+export fn requiredGrant(kind: Str) -> Option[Str] { OS_GRANTS.get(kind) }
+
+/// Builds the native OS record (or runs `openExternal`) for a frontend `pudu:os` action.
+export fn actionCommand(kind: Str, body: &Json.Json) -> Result[Option[Array[Str]], Str] {
+  let factory = match OS_ACTION_FACTORIES.get(kind) {
+    case Some(found) => found
+    case None => { return Err("unknown os action {kind}") }
+  }
+  factory(body)
+}

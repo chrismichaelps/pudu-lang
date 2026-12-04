@@ -58,12 +58,23 @@ Consumed by [[Compiler Lower Body]]; registered in [[Pudu Cabal Manifest]].
 - **Q:** Share one failure text for Bool and Unit? **A:** No; retain comparisonOnly versus generic-combine messages through shared factories.
 - **Q:** May print's effect-only Unit select a trap? **A:** No; carrier guards and exact scalar facts reject Result erasure. A Never operand may discard completed effects because no operator can consume its values.
 - **Q:** Can a trap precede the second operand? **A:** No; both operands finish first unless an operand transfers or fails. Logical right operands remain guarded.
+- **Q:** Why take the choice's array carrier rather than widen the literal into the choice? **A:** The literal holds no element, so any array type is honest for it; picking the carrier lets the comparison reach the ordinary array equality, and a choice holding two array carriers is left as it was, since the literal could not pick one.
 
 ## Grill Log
 
 - **Q:** Which record name appears in a run-time message? **A:** Its display name, as the evaluator writes it (#539).
 
 - **Q:** How does an operator failure on a sum name its operands? **A:** By the variant each holds at run time, as the evaluator's `valueKind` does. `namedFailure` runs each operand once into a temporary, then builds the shared message with each sum's kind read by `CoreRuntimeKind` (#525).
+
+## Membership (#948)
+
+`lowerBinary` sends `in` with a `Set[T]` right operand whose member type is
+the left operand's type to [[Compiler Lower Keyed]]'s `setMembership` before
+the scalar operator table. Without it a well-typed `in` reached the generic
+run-time failure (E7001 "cannot apply in").
+
+Resolved Grill Log: membership is a collection operation, so the scalar
+module routes it and the keyed module builds it.
 
 ## Generic records (#552)
 
@@ -96,6 +107,13 @@ An empty array literal operand of a binary operator takes the other operand's
 array type. Checking can leave the literal's element open, defaulting it to
 Unit, when the other side's element came from solving a generic; an empty
 array holds no element, so the retyped literal is the same value.
+
+## Empty array comparisons (#1024)
+
+An empty array literal compared with `==` or `!=` takes the other operand's
+array type. When the other operand is held as a runtime choice, the literal
+takes the one array carrier that choice can hold, so `seq.toArray() == []`
+compares element-for-element instead of folding to `false`.
 
 ## Referenced by
 
@@ -182,3 +200,77 @@ Resolved Grill Log: Use runtime kinds for callable as well as sum operand failur
 ## Indexed stores (#840)
 
 runtimeKind names a store `store`, as the evaluator's operator refusals do. Resolved Grill Log: ordering operators on stores stay a runtime E7001.
+
+## Unary runtime refusals (#956)
+
+After checking settles the operand carrier, every admitted ordinary value
+without a unary operation uses the interpreter's E7001 wording. Callable
+and sum values supply their runtime kind.
+
+### Resolved Grill Log
+
+reuse the ordered operator failure so the operand runs
+once, and preserve the source operation's span. Keep the existing successful
+numeric, Boolean and reference paths ahead of the diagnostic path.
+
+## Dynamic operands and callback tokens (#956)
+
+Unary operations match the held variant of a dynamic operand before
+selecting its operation. A successful negation or complement is wrapped in
+the same variant. Binary operations hold both operands in order, select their actual variants,
+and reuse scalar emission. Same-layout equality uses the box when its cases
+all have the same equality as their payloads. A dynamic result wraps the
+selected result type through the same widening used at assignments. Callback token refusals use
+the declaration's canonical owner.
+
+### Resolved Grill Log
+
+The dynamic wrapper decides dispatch and preserves the checked result type.
+The held carrier decides whether an operator succeeds, which arithmetic
+helper runs, and which runtime kind appears in a refusal. A mixed-width integer
+uses the evaluator's kind selection. Checking and saturation act on the exact
+intermediate, while wrapping and bit operations use the result width. Mixed
+integer comparisons compare the original mathematical values.
+
+## Equality of held aggregate layouts (#956)
+
+Resolved Grill Log: after integer and same-carrier dispatch, reuse a
+checked common dynamic carrier when both held operands can widen into
+it. Its equality compares the payloads across layout tags. Direct
+mixed-width integer equality still compares mathematical values.
+
+## Shared runtime kind labels (#956)
+
+Resolved Grill Log: use the Core label for operands whose runtime shape is
+determined by their carrier. Active variants and callables keep the
+runtime lookup.
+
+Resolved Grill Log: share the named failure builder with method calls
+whose checked dynamic view selects a noncallable field.
+
+## Operators on runtime alternatives (#956)
+
+Resolved Grill Log: select preserved native value carriers before applying
+an operator, using the same rules as held dynamic operands. Equality also
+accepts a concrete value and a selected result.
+
+## Runtime keyed layouts (#956)
+
+Resolved Grill Log: Set membership preserves source evaluation order while projecting the probe to the set carrier.
+
+## Exact Int layout
+
+Resolved Grill Log: Use exact operands for checked arithmetic and comparisons of extended Int values. Checked results use the source kind limits. Remainder retains the exact Int layout when its result can exceed Int.
+
+## Dynamic exact Int operands
+
+Resolved Grill Log: dispatch on the held payload before choosing
+checked exact arithmetic. Trait layout tags do not choose
+a different arithmetic kind.
+
+## Held logical operands
+
+Resolved Grill Log. Use strict Bool validation on both operands at
+the written operation. The right operand stays on the taken
+short-circuit path. A left-side transfer suppresses right-side lowering.
+[[Compiler Lower Control]]

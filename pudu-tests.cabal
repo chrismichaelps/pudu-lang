@@ -42,6 +42,8 @@ test-suite pudu-test
   else
     ghc-options:    -optl-Wl,--export-dynamic
   other-modules:
+    Pudu.Compiler.Program.AttributeSpec
+    Pudu.Compiler.Program.LifecycleSpec
     Pudu.Cli.InitSpec
     Pudu.PackageSpec
     Pudu.Cli.LintSpec
@@ -87,7 +89,14 @@ test-suite pudu-test
     Pudu.Backend.BrokenPipeSpec
     Pudu.Cli.MemorySpec
     Pudu.Backend.NativeSpec
+    Pudu.Backend.LedgerSpec
+    Pudu.Backend.AssetsSpec
+    Pudu.Backend.PermissionsSpec
+    Pudu.Backend.IdentitySpec
     Pudu.Backend.TargetSpec
+    Pudu.Backend.ExportSpec
+    Pudu.Backend.AppSpec
+    Pudu.Backend.DirectCallSpec
     Pudu.Backend.FunctionPrograms
     Pudu.Backend.FloatPrograms
     Pudu.Backend.IntegerPrograms
@@ -114,10 +123,13 @@ test-suite pudu-test
     Pudu.Backend.TextCollectionPrograms
     Pudu.Backend.ConvertPrograms
     Pudu.Backend.KeyedPrograms
+    Pudu.Backend.LedgerAuditPrograms
     Pudu.Backend.WordMapPrograms
     Pudu.Backend.StorePrograms
     Pudu.Backend.ForeignPrograms
     Pudu.Backend.KernelPrograms
+    Pudu.Backend.KernelCountedPrograms
+    Pudu.Backend.DropPrograms
     Pudu.Backend.AbstractionPrograms
     Pudu.Backend.HostPrograms
     Pudu.Backend.HostServicePrograms
@@ -206,6 +218,7 @@ test-suite pudu-test
     Pudu.Eval.MutexSpec
     Pudu.Eval.TextViewSpec
     Pudu.DocSpec
+    Pudu.Doc.LifecycleSpec
     Pudu.Repl.AnswerSpec
     Pudu.Repl.SessionSpec
     Pudu.Repl.Session.Common
@@ -228,6 +241,7 @@ test-suite pudu-test
     Pudu.Type.Check.FunctionGenericSpec
     Pudu.Type.Check.TraitSpec
     Pudu.Type.Check.SystemSpec
+    Pudu.Type.Check.OwnershipSpec
     Pudu.Type.Check.ImportSpec
     Pudu.Type.InterfaceSpec
     Pudu.Type.FrontierSpec
@@ -241,4 +255,5 @@ test-suite pudu-test
     QuickCheck >=2.15 && <2.17,
     temporary >=1.3 && <1.4,
     process >=1.6 && <1.7,
-    text >=2.1 && <2.2
+    text >=2.1 && <2.2,
+    time >=1.12 && <1.15

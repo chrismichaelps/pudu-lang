@@ -47,7 +47,7 @@ inferredName value = case value of
   FunctionDeclaration held
     | functionReturn held == Nothing || any ((== Nothing) . parameterType . locatedValue) (functionParameters held) ->
         Just (locatedSpan (functionName held))
-  BindingDeclaration _ _ name Nothing _ -> Just (locatedSpan name)
+  BindingDeclaration _ _ name Nothing _ _ -> Just (locatedSpan name)
   _ -> Nothing
 
 declarationExtents :: Module -> Map Offset Span

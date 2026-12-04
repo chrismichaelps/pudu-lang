@@ -197,7 +197,7 @@ substituteBlock bindings identifier renames callSpan = recurseBlockWith renames
         unchanged value = (Located callSpan value, active)
      in case statement of
           DeclarationStatement
-            (Located _ (BindingDeclaration visibility kind name annotation value)) ->
+            (Located _ (BindingDeclaration visibility kind name annotation value attributes)) ->
               let original = locatedValue name
                   freshName = hygienicName original identifier
                   declaration = DeclarationStatement
@@ -205,7 +205,7 @@ substituteBlock bindings identifier renames callSpan = recurseBlockWith renames
                         ( BindingDeclaration visibility kind
                             (Located callSpan freshName)
                             annotation
-                            (recurseActive value)
+                            (recurseActive value) attributes
                         )
                     )
                in (Located callSpan declaration, Map.insert original freshName active)

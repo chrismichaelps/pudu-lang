@@ -1,8 +1,10 @@
 {-| @Pudu.Compiler.Lower.State — program context, lexical scopes and typed refusals. -}
 module Pudu.Compiler.Lower.State
-  ( CoreSignature (..), ForeignTarget (..), Head (..), Instance (..), LowerContext (..), LowerState (..), LoopFrame (..), ModuleScope (..)
+  ( CallableTemplate (..), CallableSource (..), callableTemplateLayout
+  , CoreSignature (..), ForeignTarget (..), Head (..), Instance (..), LowerContext (..), LowerState (..), LoopFrame (..), ModuleScope (..)
+  , MutableSite (MutableParameterSite, MutableReceiverSite), mutableSite, bindMutable, observeMutableLayout
   , emptyContext, startFunction, refuse, refused, halt, lookupLocal, bindLocal, intType
-  , resolveFunction, lookupConstant, lookupForeign, lookupQualifiedForeign, lookupInitializer, inModule, withTypeBindings, isModuleQualifier
+  , resolveFunction, lookupConstant, constantOwner, lookupForeign, lookupQualifiedForeign, lookupCallback, lookupCallbackGroup, lookupDelegate, lookupInitializer, inModule, withTypeBindings, isModuleQualifier
   ) where
 
 import Data.Map.Strict (Map)
@@ -18,6 +20,8 @@ import Pudu.Frontend.Syntax (Expression, Function, Located)
 import Pudu.Type.Value (Scheme, Type)
 import Pudu.IntegerLiteral (IntegerKind (..))
 import Pudu.Eval.Frozen (Frozen)
+import Pudu.Foreign.Crossing (ObjectiveCMethod)
+import Pudu.Foreign.Extent (ForeignBound)
 import Pudu.Source (Span)
 
 {-| @Compiler.Lower.Context — program-global lowering state: the entry name,
@@ -46,13 +50,49 @@ data LowerContext = LowerContext
   {-| The module whose function is being lowered; names resolve in it. -}
   , contextModule :: !Text
   , contextSignatures :: !(Map Text (Maybe CoreSignature))
+  , contextRuntimeResults :: !(Map Text (Set CoreType))
+  , contextObservedResults :: !(Map Text (Set CoreType))
+  , contextTaskFailures :: !(Map CoreType (Set CoreType))
+  , contextObservedTaskFailures :: !(Map CoreType (Set CoreType))
+  , contextMutableLayouts :: !(Map MutableSite (Set CoreType))
+  , contextObservedMutableLayouts :: !(Map MutableSite (Set CoreType))
   , contextQueue :: ![Text]
   , contextVisited :: !(Set Text)
   , contextRefusals :: ![Diagnostic]
   , contextFunctions :: ![CoreFunction]
   {-| Lifted lambdas and function-value forwarders made so far. -}
   , contextClosures :: !(Map Text CoreClosureInfo)
+  {-| The drop glue functions made so far, by key. -}
+  , contextDrops :: !(Set Text)
+  {-| Each function's owned locals with the glue that drops them, in the
+      order they were bound, so a runtime stop drops what is still held. -}
+  , contextOwnedLocals :: !(Map Text [(Int, Text)])
+  , contextKnownCallables :: !(Map Text CallableTemplate)
+  , contextObservedCallables :: !(Map Text CallableTemplate)
+  , contextActiveCallables :: !(Set Text)
+  , contextNeedsCallableReplay :: !Bool
   }
+
+data CallableTemplate = CallableTemplate
+  { callableTemplateType :: !CoreType
+  , callableTemplateSource :: !CallableSource
+  }
+
+data CallableSource
+  = NamedCallable !(Text, Located Function) !CoreSignature !(Maybe Instance)
+  | LiftedCallable !LowerTypes !Text !Text !Span !Function !CoreType ![CoreType] ![CoreLocal]
+  | MethodCallable !LowerTypes !Text !Span !(Located Expression) !Text !(Maybe CoreType) !CoreType !Type
+  | IntrinsicCallable !Span !Text !CoreType
+  | ConstructorCallable !Text !Text !CoreType
+
+callableTemplateLayout :: CallableTemplate -> (CoreType, [CoreType])
+callableTemplateLayout template =
+  (callableTemplateType template, case callableTemplateSource template of
+    NamedCallable{} -> []
+    LiftedCallable _ _ _ _ _ _ _ captures -> map coreLocalType captures
+    MethodCallable _ _ _ _ _ bound _ _ -> foldMap pure bound
+    IntrinsicCallable{} -> []
+    ConstructorCallable{} -> [])
 
 {-| An implementation's head: its own parameters and their bounds, the type
     it is for, and the trait's arguments, all in those parameters. A
@@ -87,6 +127,8 @@ data Instance = Instance
 data ModuleScope = ModuleScope
   { scopeTypes :: !LowerTypes
   , scopeFunctions :: !(Set Text)
+  {-| The binders and statements whose value needs drop, by span. -}
+  , scopeOwned :: !(Set Span)
   , scopeConstants :: !(Map Text (Maybe Frozen))
   {-| Each constant's written initializer, lowered where it is read when
       folding left no portable product. -}
@@ -97,6 +139,9 @@ data ModuleScope = ModuleScope
   , scopeQualifiers :: !(Map Text Text)
   {-| Each foreign function the module declares and what it calls. -}
   , scopeForeign :: !(Map Text ForeignTarget)
+  , scopeCallbacks :: !(Map Text CoreCallbackSignature)
+  , scopeCallbackGroups :: !(Map Text (CoreCallbackSignature, [Text]))
+  , scopeDelegates :: !(Map Text CoreDelegate)
   }
 
 {-| The library, version and symbol a foreign declaration calls. -}
@@ -104,10 +149,17 @@ data ForeignTarget = ForeignTarget
   { targetLibrary :: !Text
   , targetVersion :: !(Maybe Text)
   , targetSymbol :: !Text
+  , targetObjectiveC :: !(Maybe ObjectiveCMethod)
   , targetClaim :: !(Maybe CoreClaim)
   , targetReleases :: !Bool
   , targetSlotPositions :: ![Int]
   , targetSlotClaims :: ![Maybe CoreClaim]
+  , targetCallbackSlots :: ![CoreCallbackSlot]
+  , targetCanReenter :: !Bool
+  , targetLoans :: ![(Int, Bool)]
+  , targetNullableLoans :: ![Int]
+  , targetBounds :: ![ForeignBound]
+  , targetReturnedRun :: !(Maybe (Int, CoreType))
   }
 
 {-| @Compiler.Lower.State — one function's lowering state on top of the
@@ -118,9 +170,12 @@ data LowerState = LowerState
   { lowerContext :: !LowerContext
   , lowerNextLocal :: !Int
   , lowerScopes :: ![[(Text, CoreLocal)]]
+  , lowerMutableSites :: !(Map Int MutableSite)
   , lowerNextLoop :: !Int
   , lowerLoops :: ![LoopFrame]
   , lowerFunctionResult :: !(Maybe CoreType)
+  , lowerFlexibleResult :: !Bool
+  , lowerObservedReturns :: !(Set CoreType)
   {-| The entry's checked result, which only `?` reads: the entry's own
       result handling still starts from nothing, so a body ending in print's
       Result keeps refusing. -}
@@ -133,17 +188,46 @@ data LowerState = LowerState
   {-| The task scopes open in the function being lowered, innermost first,
       each by how many loops were open around it. -}
   , lowerOpenScopes :: ![Int]
+  {-| The locals of the function being lowered that own a value needing
+      drop, by id; each is dropped where its scope ends unless it moved. -}
+  , lowerOwned :: !(Set Int)
   {-| The type arguments written on the function call being lowered, read
       once by the admission of its callee. -}
   , lowerTypeArguments :: ![CoreType]
   }
 
-{-| A lexical loop destination and the scalar type observed at its breaks.
-    Frames survive operand traversal so nested transfers update their target. -}
+data MutableSite
+  = MutableBindingSite !Text !Span !Text
+  | MutableParameterSite !Text !Int
+  | MutableReceiverSite !Text
+  deriving stock (Eq, Ord)
+
+mutableSite :: LowerState -> Span -> Text -> MutableSite
+mutableSite state at name = MutableBindingSite (lowerCurrentKey state) at name
+
+bindMutable :: LowerState -> MutableSite -> Text -> CoreType -> (LowerState, CoreLocal)
+bindMutable state site name kind =
+  let (bound, local) = bindLocal state name kind
+   in (bound{lowerMutableSites = Map.insert (coreLocalId local) site (lowerMutableSites bound)}, local)
+
+observeMutableLayout :: LowerState -> CoreLocal -> CoreType -> LowerState
+observeMutableLayout state local required = case Map.lookup (coreLocalId local) (lowerMutableSites state) of
+  Just site | required /= coreLocalType local ->
+    let context = lowerContext state
+     in state{lowerContext = context{contextObservedMutableLayouts =
+          Map.insertWith Set.union site (Set.singleton required) (contextObservedMutableLayouts context)}}
+  _ -> state
+
+{-| The checked loop result guides widening. Only an observed break supplies
+    a result, so a divergent operand cannot make the loop return. -}
 data LoopFrame = LoopFrame
   { loopIdentity :: !CoreLoopId
   , loopLabel :: !(Maybe Text)
-  , loopBreakType :: !(Maybe CoreType)
+  , loopExpectedBreakType :: !(Maybe CoreType)
+  , loopBreakTypes :: !(Set CoreType)
+  {-| How many scopes were open around the loop: a transfer to it drops what
+      the scopes inside own. -}
+  , loopScopeDepth :: !Int
   }
 
 {-| @Compiler.Lower.Signature — a validated non-entry function: its parameter
@@ -171,11 +255,23 @@ emptyContext root entryName modules table instances methods traitMethods heads =
     , contextHeads = heads
     , contextModule = root
     , contextSignatures = Map.empty
+    , contextRuntimeResults = Map.empty
+    , contextObservedResults = Map.empty
+    , contextTaskFailures = Map.empty
+    , contextObservedTaskFailures = Map.empty
+    , contextMutableLayouts = Map.empty
+    , contextObservedMutableLayouts = Map.empty
+    , contextKnownCallables = Map.empty
+    , contextObservedCallables = Map.empty
+    , contextActiveCallables = Set.empty
+    , contextNeedsCallableReplay = False
     , contextQueue = []
     , contextVisited = Set.empty
     , contextRefusals = []
     , contextFunctions = []
     , contextClosures = Map.empty
+    , contextDrops = Set.empty
+    , contextOwnedLocals = Map.empty
     }
 
 {-| Begin a function: a fresh scope stack with its parameters bound by name,
@@ -186,16 +282,20 @@ startFunction state parameters resultType =
     { lowerNextLoop = 0
     , lowerLoops = []
     , lowerNextLocal = length parameters
+    , lowerMutableSites = Map.empty
     , lowerScopes =
         [ [ (coreLocalName local, local)
-          | parameter <- parameters
+          | parameter <- reverse parameters
           , let local = coreParameterLocal parameter
           ]
         ]
     , lowerFunctionResult = resultType
+    , lowerFlexibleResult = False
+    , lowerObservedReturns = Set.empty
     , lowerDeclaredResult = Nothing
     , lowerLoaned = []
     , lowerOpenScopes = []
+    , lowerOwned = Set.empty
     , lowerTypeArguments = []
     }
 
@@ -265,6 +365,34 @@ lookupQualifiedForeign state qualifier name = do
   scope <- Map.lookup (contextModule context) (contextModules context)
   owner <- Map.lookup qualifier (scopeQualifiers scope)
   Map.lookup owner (contextModules context) >>= Map.lookup name . scopeForeign
+
+lookupCallback :: LowerState -> [Text] -> Maybe CoreCallbackSignature
+lookupCallback = lookupCallbackBinding scopeCallbacks
+
+lookupCallbackGroup :: LowerState -> [Text] -> Maybe (CoreCallbackSignature, [Text])
+lookupCallbackGroup = lookupCallbackBinding scopeCallbackGroups
+
+lookupDelegate :: LowerState -> [Text] -> Maybe CoreDelegate
+lookupDelegate = lookupCallbackBinding scopeDelegates
+
+lookupCallbackBinding :: (ModuleScope -> Map Text a) -> LowerState -> [Text] -> Maybe a
+lookupCallbackBinding bindings state segments = do
+  let context = lowerContext state
+      modules = contextModules context
+  scope <- Map.lookup (contextModule context) modules
+  case segments of
+    [name] -> case lookupLocal state name of
+      Just _ -> Nothing
+      Nothing -> case Map.lookup name (bindings scope) of
+        Just callback -> Just callback
+        Nothing -> do
+          owner <- Map.lookup name (scopeSelected scope)
+          Map.lookup owner modules >>= Map.lookup name . bindings
+    [qualifier, name] -> do
+      Nothing <- Just (lookupLocal state qualifier)
+      owner <- Map.lookup qualifier (scopeQualifiers scope)
+      Map.lookup owner modules >>= Map.lookup name . bindings
+    _ -> Nothing
 
 {-| The module a constant belongs to and what it was written as. -}
 lookupInitializer :: LowerState -> [Text] -> Maybe (Text, Located Expression)

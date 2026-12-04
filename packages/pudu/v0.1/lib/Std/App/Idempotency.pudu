@@ -1,3 +1,4 @@
+@since("0.1.2")
 module Std.App.Idempotency
 
 import Std.App.Problem as Problem

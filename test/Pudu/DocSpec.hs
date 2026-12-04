@@ -15,6 +15,7 @@ import Pudu.Doc
   , entriesFor
   )
 import Pudu.Doc.Json (encodeIndex, escapeJson)
+import Pudu.Doc.LifecycleSpec (testDocLifecycle)
 import Pudu.Doc.Query (Query (..), parseQuery)
 import Pudu.Doc.Search (Match (..), searchText)
 import Pudu.Doc.Site (renderSite)
@@ -36,6 +37,7 @@ docProperties =
   , ("the documentation site embeds and presents the index", testSite)
   , ("the documentation site contains source text safely", testSiteSafety)
   , ("the checked graph retains authored derive headers without bindings", testDeriveHeaders)
+  , ("lifecycle reaches documentation, hover and completion", testDocLifecycle)
   ]
 
 {-| The whole point of building the index from the checker: a declaration with

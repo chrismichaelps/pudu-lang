@@ -43,6 +43,9 @@ module Pudu.Type.Env
   , capturedFromOutside
   , inTypeScopeWith
   , lookupField
+  , lookupDeclaredName
+  , finalExpressionTypes
+  , finalInstantiations
   , lookupOwnerVariants
   , lookupTypeParams
   , lookupName
@@ -61,13 +64,19 @@ module Pudu.Type.Env
   , isMutableField
   , recordUnwrittenParameter
   , markResultSpans
+  , recordMethodReceiver
+  , recordMoves
+  , methodReceivers
   , isResultSpan
   , takeUnwrittenParameters
   , recordExpression
   , recordSelection
+  , recordInstantiation
   , recordProvider
   , recordProviderSelection
+  , recordDynamicWidening
   , recordOwner
+  , recordTraitMethodOwner
   , recordVariantOwner
   , recordImplementationOwner
   , recordPatternTest
@@ -127,7 +136,9 @@ import Pudu.Diagnostic
   , withHelp
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Tree (Capability (..))
+import Pudu.Frontend.Syntax.Name (ModuleName)
+import Pudu.Lifecycle.Constants (lifecycleModule, lifecycleSchemas)
+import Pudu.Frontend.Syntax.Tree (AttributeParameter, Capability (..))
 import Pudu.Source (Span)
 import Pudu.IntegerLiteral (fitsIntegerType)
 import Pudu.Type.Frontier (splitSince, splitBetween)
@@ -169,6 +180,15 @@ data DeclaredTypes = DeclaredTypes
       one the compiler actually read. Absent from here means nothing could be
       known about it, and silence is the honest answer. -}
   , declaredQualifiers :: !(Set Text)
+  {-| Sum types carrying `@static_function`: every function given to one of
+      their constructors must name a module-level function. Kept by nominal
+      identity, so the rule holds through any import alias. -}
+  , declaredStaticFunctions :: !(Set NominalId)
+  {-| Every attribute this module and the modules it loads declare, with the
+      literal kind of each argument. A name absent here is no attribute at all. -}
+  , declaredAttributes :: !(Map Text [AttributeParameter])
+  {-| Declaring module per attribute name. -}
+  , declaredAttributeOwners :: !(Map Text ModuleName)
   }
   deriving stock (Eq, Show)
 
@@ -194,6 +214,9 @@ emptyDeclared =
     , declaredAliases = Map.empty
     , declaredTraitNames = Set.empty
     , declaredQualifiers = Set.empty
+    , declaredStaticFunctions = Set.empty
+    , declaredAttributes = lifecycleSchemas
+    , declaredAttributeOwners = Map.map (const lifecycleModule) lifecycleSchemas
     }
 
 {-| Constructor identity follows aliases; ordinary bindings clear it on shadowing. -}
@@ -286,7 +309,12 @@ data CheckerState = CheckerState
   {-| Instantiations of parameters bounded by a static trait, by the span of
       the reference that instantiated them, in the scheme's parameter order. -}
   , stateSelectionsRev :: ![(Span, [Type])]
+  {-| Every instantiation of a generic value other than a constructor, by the
+      span of the reference, with the types it chose for the parameters.
+      Ownership checking refuses one that chose a type needing drop. -}
+  , stateInstantiationsRev :: ![(Span, [Type])]
   , stateProvidersRev :: ![(Span, ProviderSelection)]
+  , stateDynamicWideningsRev :: ![(Span, NominalId, Type)]
   , stateOwnersRev :: ![(Span, OwnerSelection)]
   , statePatternTests :: !(Set Span)
   {-| Expressions whose value is the enclosing function's result: a body's
@@ -294,6 +322,15 @@ data CheckerState = CheckerState
       Marked before their subexpressions are checked, so a match learns its
       position when it is reached. -}
   , stateResultSpans :: !(Set Span)
+  {-| The receiver of every call that selected a declared method, with whether
+      that method takes `self` by value. Ownership checking reads it after the
+      bodies are checked, so a by-value receiver moves and a borrowed one does
+      not; a receiver absent here called a builtin method. -}
+  , stateMethodReceivers :: !(Map.Map Span Bool)
+  {-| The uses ownership checking found to move a value that needs drop. -}
+  , stateMoves :: !(Set Span)
+  {-| The binders ownership checking found to own a value that needs drop. -}
+  , stateOwned :: !(Set Span)
   }
 
 type SpanKey = Span
@@ -325,7 +362,13 @@ data CheckerProducts = CheckerProducts
   {-| Every recorded static selection with inference settled. -}
   , producedSelections :: ![(Span, [Type])]
   , producedProviders :: ![(Span, ProviderSelection)]
+  , producedDynamicWidenings :: ~[(Span, NominalId, Type)]
   , producedOwners :: ![(Span, OwnerSelection)]
+  {-| Every use that moves a value needing drop, so each engine stops owning
+      it where it moved instead of dropping it at the end of its scope. -}
+  , producedMoves :: !(Set Span)
+  {-| Every binder that owns a value needing drop, dropped where it ends. -}
+  , producedOwned :: !(Set Span)
   }
 
 newtype Checker a = Checker (CheckerState -> (a, CheckerState))
@@ -367,7 +410,10 @@ runChecker (Checker action) = case action initialState of
     , stateDeclaredMethodsRev = methods
     , stateSelectionsRev = selections
     , stateProvidersRev = providers
+    , stateDynamicWideningsRev = widenings
     , stateOwnersRev = owners
+    , stateMoves = moves
+    , stateOwned = owned
     }) -> CheckerProducts
       { producedTypes = reverse (map (fmap (resolveFinal substitution)) types)
       , producedSchemes = finalSchemes substitution frames
@@ -375,7 +421,11 @@ runChecker (Checker action) = case action initialState of
       , producedIntegerKinds = reverse kinds
       , producedMethods = reverse methods
       , producedProviders = reverse (map (fmap (resolveProvider substitution)) providers)
+      , producedDynamicWidenings =
+          [(at, trait, resolveFinal substitution payload) | (at, trait, payload) <- reverse widenings]
       , producedOwners = reverse owners
+      , producedMoves = moves
+      , producedOwned = owned
       , producedSelections = reverse (map (fmap (map (resolveFinal substitution))) selections)
       }
  where
@@ -432,10 +482,15 @@ initialState =
     , stateDeclaredMethodKeys = Set.empty
     , stateStaticTraits = Set.empty
     , stateSelectionsRev = []
+    , stateInstantiationsRev = []
     , stateProvidersRev = []
+    , stateDynamicWideningsRev = []
     , stateOwnersRev = []
     , statePatternTests = Set.empty
     , stateResultSpans = Set.empty
+    , stateMethodReceivers = Map.empty
+    , stateMoves = Set.empty
+    , stateOwned = Set.empty
     }
 
 {-| What installing a graph's interfaces left in the checker: the names it
@@ -581,6 +636,10 @@ recordProviderSelection :: Span -> ProviderSelection -> Checker ()
 recordProviderSelection at selected = Checker $ \state ->
   ((), state{stateProvidersRev = (at, selected) : stateProvidersRev state})
 
+recordDynamicWidening :: Span -> NominalId -> Type -> Checker ()
+recordDynamicWidening at trait payload = Checker $ \state ->
+  ((), state{stateDynamicWideningsRev = (at, trait, payload) : stateDynamicWideningsRev state})
+
 {-| A checked implementation target retains its full alias-expanded parameter shape. -}
 recordImplementationOwner :: Span -> Type -> Checker ()
 recordImplementationOwner at target = Checker $ \state ->
@@ -590,6 +649,11 @@ recordImplementationOwner at target = Checker $ \state ->
 recordOwner :: Span -> NominalId -> Checker ()
 recordOwner at owner = Checker $ \state ->
   ((), state{stateOwnersRev = (at, ConcreteOwner owner) : stateOwnersRev state})
+
+{-| An unbound method value retains the checked trait's canonical identity. -}
+recordTraitMethodOwner :: Span -> NominalId -> Checker ()
+recordTraitMethodOwner at owner = Checker $ \state ->
+  ((), state{stateOwnersRev = (at, TraitMethodOwner owner) : stateOwnersRev state})
 
 {-| Variant selections retain declared field order when the payload is named. -}
 recordVariantOwner :: Span -> NominalId -> Text -> [Text] -> Checker ()
@@ -608,6 +672,10 @@ patternTests = Checker $ \state -> (statePatternTests state, state)
 recordSelection :: Span -> [Type] -> Checker ()
 recordSelection spanValue chosen =
   Checker $ \state -> ((), state{stateSelectionsRev = (spanValue, chosen) : stateSelectionsRev state})
+
+recordInstantiation :: Span -> [Type] -> Checker ()
+recordInstantiation spanValue chosen =
+  Checker $ \state -> ((), state{stateInstantiationsRev = (spanValue, chosen) : stateInstantiationsRev state})
 
 recordIntegerKind :: Span -> Text -> Checker ()
 recordIntegerKind spanValue name =
@@ -904,6 +972,29 @@ withDeclared declared = Checker $ \state -> ((), state{stateDeclared = declared}
 lookupField :: NominalId -> Checker (Maybe [(Text, Type)])
 lookupField name =
   Checker $ \state -> (Map.lookup name (declaredFields (stateDeclared state)), state)
+
+{-| The declaration a bare type name resolves to in the module being checked. -}
+lookupDeclaredName :: Text -> Checker (Maybe NominalId)
+lookupDeclaredName name =
+  Checker $ \state -> (Map.lookup name (declaredNames (stateDeclared state)), state)
+
+{-| Every recorded expression type with inference settled, by span; a later
+    recording of a span replaces an earlier one. -}
+finalExpressionTypes :: Checker (Map.Map Span Type)
+finalExpressionTypes =
+  Checker $ \state ->
+    ( Map.fromList
+        [(at, resolveFinal (stateSubstitution state) value) | (at, value) <- reverse (stateTypes state)]
+    , state
+    )
+
+{-| Every recorded instantiation with inference settled, in checking order. -}
+finalInstantiations :: Checker [(Span, [Type])]
+finalInstantiations =
+  Checker $ \state ->
+    ( [(at, map (resolveFinal (stateSubstitution state)) chosen) | (at, chosen) <- reverse (stateInstantiationsRev state)]
+    , state
+    )
 
 {-| The generic parameters a nominal declaration introduced, so a structural
     walk can substitute a use's arguments into its declared components. -}
@@ -1367,3 +1458,16 @@ markResultSpans spans = Checker $ \state ->
 {-| Whether an expression's value is the enclosing function's result. -}
 isResultSpan :: Span -> Checker Bool
 isResultSpan spanValue = Checker $ \state -> (Set.member spanValue (stateResultSpans state), state)
+
+{-| Note that the receiver at this span called a declared method, and whether
+    that method takes `self` by value. -}
+recordMethodReceiver :: Span -> Bool -> Checker ()
+recordMethodReceiver spanValue byValue = Checker $ \state ->
+  ((), state {stateMethodReceivers = Map.insert spanValue byValue (stateMethodReceivers state)})
+
+recordMoves :: (Set Span, Set Span) -> Checker ()
+recordMoves (moved, owned) = Checker $ \state ->
+  ((), state {stateMoves = Set.union moved (stateMoves state), stateOwned = Set.union owned (stateOwned state)})
+
+methodReceivers :: Checker (Map.Map Span Bool)
+methodReceivers = Checker $ \state -> (stateMethodReceivers state, state)

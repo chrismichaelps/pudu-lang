@@ -5,9 +5,35 @@ tags: [moc, handoff]
 
 # Handoff Map
 
+- [[983-device]] — device facts, network reachability and keep-awake (#983).
+- [[Drop Moves Unwind Delivery]] — user `drop`, moves and cleanup on every exit path (#1028).
+- [[Native Ownership Delivery]] — caller move and argument transfer for native ownership (#995).
+- [[Native Operator Parity Delivery]] — join carriers, unary refusals and nested comparison evidence (#956).
+- [[Native Images Delivery]] — native images and application assets (#973).
+- [[Native System Services]] — open, share, clipboard and status bar on both hosts (#974).
+- [[1094-open-links]] — open links in an installed application only, FOLLOW 149 (#1094).
+- [[1098-restore-state]] — restore mobile program state after the system ends the application, KEEP 150 and RESTORED 76 (#1098).
+- [[1102-immersive]] — immersive mode hides the system bars and defers edge gestures on both hosts, IMMERSIVE 151 (#1102).
+- [[Android Routes Delivery]] — Android navigation, refresh, requests, wake, memory and insets (#971).
+- [[1108-text-input]] — typed text input and submit events for mobile text controls (#1108).
+- [[Native Value Controls Delivery]] — ten native value controls, their instructions and events (#934).
+
+- [[Native Build Cache Delivery]] — compiled executables reused by content of generated C, flags and compiler (#967).
+
+- [[Declared Attributes Delivery]] — `attribute` declarations checked at attribute uses (#965).
+
+- [[Swift Entry Points Delivery]] — Swift through C entry points, checked on macOS and the iOS simulator (#881).
+
+- [[Native Frame Slot Reuse Delivery]] — independent slot allocation and emission evidence (#821).
+
+- [[C11 Emission Continuation Delivery]] — binary kernels, mutex close and dynamic argument widening (#935).
+
 - [[Foreign Pointer Delivery]] — typed foreign crossings and bounds (#877).
 - [[Foreign Callback Delivery]] — callbacks into Pudu across foreign calls (#875 decided, #876 next).
 - [[Native Mobile Targets Delivery]] — iOS static libraries and simulator evidence (#878).
+- [[Native Calls Delivery]] — single-start entry and calls into exported functions (#899).
+- [[Native Direct Calls Delivery]] — direct C calls for bounded-depth functions (#904).
+- [[Native Export Crossings Delivery]] — text, records and `Result` across exported C calls (#906).
 
 - [[Native Audio Adapter Delivery]] — AudioToolbox playback and streams (#857).
 
@@ -398,6 +424,8 @@ tags: [moc, handoff]
 
 - [[Bound Receiver Evidence Delivery]] — complete selected bound and receiver facts for #735.
 
+- [[handoffs/2026-11-05-pudu-desktop|Pudu Desktop Delivery]] — WebView applications, typed IPC, security, plugins, packaging and updates (#833).
+
 - [[Native Text View Delivery]] — native byte primitives and source-compatible views.
 
 - [[Native Indexed Store Delivery]] — native `Buckets[V]`, hashing and MultiMap primitives (#840).
@@ -406,3 +434,32 @@ tags: [moc, handoff]
 
 - [[handoffs/2026-11-11-native-remaining-emission]] — native tasks, host services and type abstractions (#846).
 - [[Database Scope Retirement Delivery]] — joined private guard retirement after completed scopes (#480).
+
+- [[Native First Light Delivery]] — counter built only from Pudu on the iOS simulator (#909).
+
+- [[Native Controls Delivery]] — rows, text fields, toggles and accessible names (#912).
+
+- [[Native Keyed Lists Delivery]] — keyed lists and a reconciler with stable node ids (#914).
+- [[Native iOS Scrolling Delivery]] — vertical viewport, safe-area bounds and keyboard avoidance (#919).
+- [[Native App Delivery]] — `pudu build --app` writes a runnable simulator application (#916).
+- [[Native iOS Theming Delivery]] — semantic colors, appearance override and Dynamic Type styles (#923).
+- [[Native iOS Recycling Delivery]] — recycling lists and equal-column grids with windowed rows (#925).
+
+- [[Native Frame Slot Reuse Delivery]] — C11 frame pressure and allocation (#821).
+- [[Native Platform Ledger Delivery]] — platform toolchain ledger, preflight, doctor and device matrix (#926).
+- [[Native iOS Materials Delivery]] — surface materials, glass on iOS 26 or later with blur fallback (#928).
+- [[Native iOS Capabilities Delivery]] — gestures, alerts, haptics, accessibility, context menus, scene and motion (#930).
+- [[Native iOS Navigation Delivery]] — native route identity, pop completion and page sheets (#920).
+- [[Native iOS Refresh Delivery]] — pull to refresh and safe-area insets, stacked on the navigation branch (#962).
+- [[2026-11-18-render-skipping]] — memoized native subtrees and render counters, first part of render skipping (#963).
+- [[Native Permissions]] — declared, build-checked permissions and the state model (#976).
+- [[Native Tabs]] — native tab bars: TABS, SELECTED and the per-tab stacks (#977).
+- [[Native App Identity]] — application identity from the manifest and incoming links: LINKED (#978).
+- [[Native Storage]] — persistent and secure storage and public integer parsing (#980).
+- [[986-location]] — device location, one-shot and tracked fixes (#986).
+- [[989-services]] — notifications, authentication, browser, speech, image picking, battery, brightness, orientation and motion (#989).
+- [[990-web]] — web pages, video, audio, keyboard dismissal and the back gesture (#990).
+- [[991-pick]] — contact and document pickers, camera, audio recording, badge, secure screen and toasts (#991).
+- [[994-compose]] — share files, review prompt, calendar events, mail and messages (#994).
+- [[Native iOS Warnings]] — iOS host compiles without warnings at iOS 15.0, gated by a -Werror compile (#1099).
+- [[1096-modal-styles]] — modal presentation styles for mobile sheets: full screen, form sheet and half sheet (#1096).

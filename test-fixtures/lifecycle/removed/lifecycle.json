@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "removed": [
+    {
+      "module": "Shapes",
+      "name": "square",
+      "kind": "function",
+      "since": "0.1.0",
+      "deprecated": "0.2.0",
+      "removed": "0.3.0",
+      "note": "area takes the side",
+      "useInstead": "Shapes.area"
+    }
+  ]
+}

@@ -104,6 +104,10 @@ Push the builtin frame, collect module declarations and imports into the module 
 
 DEPTH 0.84 (DEEP). One entry point hides collection order, namespace policy, scope construction for six declaration forms, pattern binding, shadow classification, and reference recording.
 
+## Declared attributes
+
+Resolution does nothing with an attribute declaration. Attribute names have their own namespace and bind no value, so no name enters a scope.
+
 ## Grill Log
 
 - **Q:** Why does resolution publish its frames instead of tooling rebuilding scope from spans?
@@ -129,6 +133,12 @@ DEPTH 0.84 (DEEP). One entry point hides collection order, namespace policy, sco
 ## Variants
 
 - Cross-module resolution replaces the opaque import symbol with a real one once a module graph exists; the reference map's shape does not change.
+
+## Resolved Grill Log for #876
+
+A foreign callback name introduces a type binding and a registration value in
+the block's namespace and visibility. Resolve callback parameter and result
+types with the same type walk used for foreign function signatures.
 
 ## Referenced by
 
@@ -192,3 +202,15 @@ Register prepared import candidate maps after binding introduction. Check direct
 Resolved Grill Log: preserve complete declaring-owner ambiguity at uses across imports, lexical shadows and generated syntax. See [[Imported Variant Delivery]].
 
 Resolved type-head control: imported candidates retain an export-index TypeSpace flag; PathUse preserves C.First.Chosen qualification without admitting ambiguous value fields. Syntactically named member paths preserve head spans. See [[Imported Variant Delivery]].
+
+## Resolved Grill Log for callback byte runs
+
+Walk the callback type without resolving declaration-local extent names as source bindings.
+
+## Resolved Grill Log for callback groups
+
+Resolve each member signature as a type. The foreign checker owns the member segment of a group trampoline projection.
+
+## Resolved Grill Log for Objective-C delegates
+
+Delegate names are published as values through `foreignValueNames`, the same route foreign functions take. The interface carries the handle type and the constructor so importing modules can construct a delegate without seeing the block's declarations.

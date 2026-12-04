@@ -1,0 +1,78 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Secure
+
+import Std.Mobile.Stream as Stream
+
+/// Hardware-backed Keychain / Android KeyStore read operation.
+export const KEYCHAIN_GET: UInt32 = 0u32
+
+/// Hardware-backed Keychain / Android KeyStore write/update operation.
+export const KEYCHAIN_SET: UInt32 = 1u32
+
+/// Hardware-backed Keychain / Android KeyStore delete operation.
+export const KEYCHAIN_DELETE: UInt32 = 2u32
+
+/// Device thermal state: nominal operating temperature.
+export const THERMAL_NOMINAL: UInt32 = 0u32
+
+/// Device thermal state: slightly elevated temperature.
+export const THERMAL_FAIR: UInt32 = 1u32
+
+/// Device thermal state: elevated temperature; reduce background work.
+export const THERMAL_SERIOUS: UInt32 = 2u32
+
+/// Device thermal state: critical temperature; pause heavy workloads.
+export const THERMAL_CRITICAL: UInt32 = 3u32
+
+/// Native media picker filter: photos / images.
+export const MEDIA_IMAGE: UInt32 = 0u32
+
+/// Native media picker filter: videos.
+export const MEDIA_VIDEO: UInt32 = 1u32
+
+/// Native media picker filter: arbitrary documents.
+export const MEDIA_DOCUMENT: UInt32 = 2u32
+
+/// Decoded device battery, charging, low-power, and thermal telemetry.
+export type PowerInfo = { percent: Int32, charging: Bool, lowPower: Bool, thermal: UInt32 }
+
+/// Decodes a host `PowerState(tag, percent, flags)` payload into `PowerInfo`.
+export fn decodePower(percent: Int32, flags: UInt32) -> PowerInfo {
+  PowerInfo {
+    percent: percent,
+    charging: (flags & 1u32) != 0u32,
+    lowPower: (flags & 2u32) != 0u32,
+    thermal: (flags >> 2) & 3u32
+  }
+}
+
+/// A commit reading a secret from hardware-backed Keychain / Android KeyStore.
+/// `KeychainValue(tag, secret, ok)` answers with the stored value when present.
+export fn keychainGet(tag: UInt32, service: Str, account: Str) -> Bytes {
+  bytesOf(Stream.keychain([], tag, KEYCHAIN_GET, service, account, ""))
+}
+
+/// A commit storing or updating a secret in hardware-backed Keychain / Android KeyStore.
+/// `KeychainValue(tag, "", ok)` answers whether the write succeeded.
+export fn keychainSet(tag: UInt32, service: Str, account: Str, secret: Str) -> Bytes {
+  bytesOf(Stream.keychain([], tag, KEYCHAIN_SET, service, account, secret))
+}
+
+/// A commit deleting a secret from hardware-backed Keychain / Android KeyStore.
+/// `KeychainValue(tag, "", ok)` answers whether the deletion succeeded.
+export fn keychainDelete(tag: UInt32, service: Str, account: Str) -> Bytes {
+  bytesOf(Stream.keychain([], tag, KEYCHAIN_DELETE, service, account, ""))
+}
+
+/// A commit querying live device battery level, charging, low-power, and thermal state.
+/// `PowerState(tag, percent, flags)` answers (decode via `decodePower`).
+export fn queryPower(tag: UInt32) -> Bytes {
+  bytesOf(Stream.powerQuery([], tag))
+}
+
+/// A commit opening the native privacy-preserving photo, video, or document picker.
+/// `MediaPicked(tag, uri, ok)` answers with the picked identifier or URI.
+export fn pickMedia(tag: UInt32, kind: UInt32) -> Bytes {
+  bytesOf(Stream.mediaPick([], tag, kind))
+}

@@ -151,6 +151,10 @@ DEPTH 0.32 (SHALLOW by current scope). This is intentional temporary orchestrati
 `CompileResult` carries `compileShapes`, the checked module's import-aware
 record and sum shapes, or nothing when checking did not run.
 
+## Lifecycle settings (#1084)
+
+`contextLifecycle :: LifecycleSettings` holds the unstable features the program's package accepts and the release its `package.language` targets, as read by [[Lifecycle Settings]]. [[Compiler Program]] reads them once per program and passes them in; `compileFrontendWith` copies them into each module's `ImportTypes`. A context built with `emptyCompileContext` has `noSettings`: no feature accepted and no availability check.
+
 ## Referenced by
 
 `rejectFrontend` retains parsed syntax/tokens and phase diagnostics while
@@ -205,3 +209,15 @@ See [[Bound Provider Delivery]].
 Pass moduleOwners separately into executable projection before folding and caching. Authored tooling syntax remains unchanged.
 
 Resolved Grill Log: separate semantic roles even at identical generated spans. No runtime span lookup, provider overwrite or shortened owner. See [[Canonical Runtime Owner Delivery]].
+
+## Native widening evidence (#956)
+
+Resolved Grill Log: the full compilation product carries the module's
+successful dynamic widenings. Frontend-only and unchecked results carry
+an empty collection. The source of evidence is checking.
+
+## Ownership facts through compilation (#1028)
+
+`compileFrontendWithDependencies` passes `moduleMoves` to `resolveLiterals` beside the literal kinds, selections, providers and owners, so the settled module carries each moving use as `::move`. The owned-binder spans ride in `moduleIntegerKinds` under `::owned`; no new compile-product field is added. Cached and fresh products therefore carry the same ownership facts.
+
+Resolved Grill Log: moves belong to the settled syntax both engines read, not to a parallel cache field that could drift. A module's own `Drop` trait is not the prelude's.

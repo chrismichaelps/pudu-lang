@@ -57,6 +57,10 @@ across repeated calls.
 [[Desktop Configure Gate]] checks each refused window setting by name and the builtin's types.
 [[Lane Collection Gate]] checks that lane kernel buffers share collections rather than forcing
 one per call.
+Native executables agree with the interpreter across the corpus — [[Native Parity Gate]] (#956).
+Schema-2 API index carries lifecycle — [[test/api-lifecycle]] checks shape, stability, `since`, `deprecated` and member lifecycle on the lifecycle fixture.
+Every Std and Ark export carries since — [[test/api-since]] lists each non-derive export of both library roots that has no effective `since`, and fails on any.
+`pudu api check` classifies changes against a baseline — [[test/api-check]] runs `api check --baseline` over the compat fixture and requires the exact findings and a failing verdict.
 
 ## Governance and algorithm
 
@@ -82,6 +86,15 @@ and output instead of allowing a second, incompatible lint-only code vocabulary.
 checking process-umask creation modes, existing-file modes, private scratch files, symlink
 replacement, failure output, and temporary-file cleanup on POSIX systems.
 
+The refusal audit runs as two gates: one checks that every explicit refusal branch in the
+native compilation path is classified against the coverage ledger, and one checks the
+scanner's own behavior — the branches it finds, the drift it reports and its command-line
+contract. [[Native Refusal Audit]] · [[Native Refusal Scanner]] · [[Native Refusal Tests]]
+
+## Parallel suite shards (#907)
+
+The clean optimized build gate also builds the test suite, because `cabal.project` enables tests. The suite then runs as the built binary, once per shard, all shards at the same time: shard k of n runs with `PUDU_TEST_SHARD=k/n`, the selector CI uses, so every property runs in exactly one shard. n is `PUDU_GATE_SHARDS` when set, otherwise the number of online processors. Each shard writes its own log in a temporary directory; the gate fails when any shard fails and prints the failing shard's log path. The clean build is unchanged. Measured before this change: the single-process suite took 1,367 s of a 1,871 s gate run.
+
 ## Grill Log
 
 - **Q:** Clean only the first `pudu-*` directory? **A:** No; clean every compiler
@@ -101,6 +114,18 @@ replacement, failure output, and temporary-file cleanup on POSIX systems.
 
 Resolved Grill Log: every release-relevant boundary runs against the same freshly optimized binary,
 including externally observable filesystem modes that portable permission booleans cannot prove.
+
+- **Q:** Why shard processes instead of running properties on threads in one process? **A:**
+  Properties change the working directory, environment and standard streams and compile into
+  temporary paths; separate processes keep them isolated exactly as CI runs them. _Rejected:_ an
+  in-process thread pool.
+- **Q:** Why keep the clean build? **A:** It is what proves the gate compiled the tree it reports
+  on; sharding only removes waiting, not checking. _Rejected:_ an incremental build in the gate.
+
+## Desktop applications (#833)
+
+[[Desktop Webview Gate]] checks the desktop modules, the bridge, generated TypeScript, signed
+updates over HTTP and packages, and drives a live WebView on macOS when `PUDU_DESKTOP_DRIVE=1`.
 
 ## Referenced by
 
@@ -160,5 +185,7 @@ Resolved Grill Log: known concrete identity, lexical admission, module-export pr
 
 [[Sum Owner Gate]] covers positional canonical ownership after record and qualification checks.
 Resolved Grill Log: source and native values must agree in both evaluators.
+
+[[Swift Entry Points Test]] runs on macOS with `swiftc` and requires interpreted and native output to match, including the `E7022` refusal for a double release (#881). Other platforms skip it.
 
 [[Ark Water Gate]] runs against the optimized compiler and validates actual wave-update modes. Resolved Grill Log: numerical physics evidence is independent of render snapshots.

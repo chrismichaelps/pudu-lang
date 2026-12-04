@@ -32,11 +32,24 @@ frameKernel readSlot value name constants arguments = do
              in Right ( call (cells <> [aggregateHelper "ops" store <> "()" | store <- stores])
                       , part : [aggregateNeed "ops" store | store <- stores] )
           _ -> refused "a flat-table kernel without its table"
+    -- A decoded record is a map from name to node; the reader builds it
+    -- through that map type's own tree operations.
+    KernelBinaryDecode ->
+      let fields = CoreMapType CoreTextType (frameValueType value)
+       in Right ( call (cells <> map (Text.pack . show) constants <> [aggregateHelper "ops" fields <> "()", aggregateHelper "wrap" fields])
+                , [part, aggregateNeed "ops" fields, aggregateNeed "wrap" fields] )
     -- A held value's box is named by the function that releases it.
     KernelHost host | host `elem` releasesOperand, kind : _ <- reverse (map frameSlotType arguments) ->
       Right (call (cells <> [aggregateHelper "drop" kind]), [part, aggregateNeed "drop" kind])
     KernelHost host | host `elem` releasesAnswer ->
       Right (call (cells <> [aggregateHelper "drop" (frameValueType value)]), [part, aggregateNeed "drop" (frameValueType value)])
+    -- The renderer keeps subtrees it has seen before and releases them with
+    -- the page type's own drop.
+    -- Each pair is made by the program's own pair constructor.
+    KernelHttpHeaders | CoreArrayType pair <- frameValueType value ->
+      Right (call (cells <> [aggregateHelper "make" pair]), [part, aggregateNeed "make" pair])
+    KernelHtmlRender | kind : _ <- map frameSlotType arguments ->
+      Right (call (cells <> map (Text.pack . show) constants <> [aggregateHelper "drop" kind]), [part, aggregateNeed "drop" kind])
     _ -> Right (call (passed cells <> map (Text.pack . show) constants <> fixed), [part])
  where
   releasesOperand = ["cell_open", "cell_swap", "channel_push", "thread_spawn", "scope_adopt", "scope_stash"]
@@ -100,12 +113,22 @@ kernelEntry name = case name of
   KernelOpen -> plain "pudu_open_sealed"
   KernelVerifyRsa -> plain "pudu_verify_rsa"
   KernelVerifyEcdsa -> plain "pudu_verify_ecdsa"
+  KernelX25519Public -> plain "pudu_x25519_public"
+  KernelX25519Shared -> plain "pudu_x25519_shared"
+  KernelEd25519Public -> plain "pudu_ed25519_public"
+  KernelEd25519Sign -> plain "pudu_ed25519_sign"
+  KernelEd25519Verify -> plain "pudu_ed25519_verify"
   KernelAudioToneFits -> plain "pudu_audio_tone_fits"
   KernelAudioTone -> plain "pudu_audio_tone"
   KernelAudioRampFits -> plain "pudu_audio_ramp_fits"
   KernelAudioRamp -> plain "pudu_audio_ramp"
   KernelJsonDecode -> plain "pudu_json_decode"
   KernelJsonEncode -> plain "pudu_json_encode"
+  KernelHtmlRender -> plain "pudu_html_render"
+  KernelHttpHeaders -> plain "pudu_http_header_pairs"
+  KernelUrlEncode -> plain "pudu_url_encode"
+  KernelBinaryEncode -> plain "pudu_binary_encode"
+  KernelBinaryDecode -> plain "pudu_binary_decode"
   KernelXmlDecode -> plain "pudu_xml_decode"
   KernelCsvDelimiter -> plain "pudu_csv_delimiter"
   KernelCsvRecords -> plain "pudu_csv_records"
