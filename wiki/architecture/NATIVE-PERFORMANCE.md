@@ -128,7 +128,33 @@ Native median wall time per process at -O2 on the development machine, five samp
 | MultiMap | 3445.8 | 829.8 |
 | Iterate | 9.5 | 354.1 |
 
-Iterate no longer copies its array on each push. MultiMap remains slower natively than in the evaluator and is the next performance item.
+Iterate no longer copies its array on each push. The MultiMap row of that
+snapshot was the reason the ownership work was started. The 2026-11-28
+snapshot below supersedes it for MultiMap, Maps and Records.
+
+## Benchmark snapshot (2026-11-28)
+
+The committed harness measured the same fixtures, library and protocol at
+three revisions on one machine (darwin x64, Apple M1, Node v22.0.0), five
+samples each, cache off. A native row times the executable's own runtime; an
+evaluator row times the whole `pudu run` process — startup, checking and
+evaluation — so the two are separate measurements and not a ratio between two
+engines. Each cell is the minimum and the median of the five samples.
+
+| Revision | MultiMap native | Maps native | Records native | MultiMap tree | MultiMap compiled |
+| --- | --- | --- | --- | --- | --- |
+| `2f4c156e` (before the ownership work) | 3005.4 / 3042.6 ms | 217.8 / 221.2 ms | 47.9 / 50.7 ms | 713.6 / 716.4 ms | 700.4 / 708.1 ms |
+| `7456d0c7e` (the ownership work, #995) | 3013.5 / 3042.1 ms | 218.0 / 223.3 ms | 45.4 / 47.5 ms | 702.0 / 706.5 ms | 701.3 / 710.2 ms |
+| `b49a8550` (the in-place rewrite, #1019) | 533.4 / 539.7 ms | 92.0 / 93.5 ms | 41.4 / 43.7 ms | 688.4 / 693.1 ms | 690.3 / 691.6 ms |
+
+The ownership work did not move these workloads by itself; it made a value
+held once able to be updated in place, and the rewrite that uses that path is
+#1019's work. That rewrite is what took MultiMap from about 3.0 s to about
+0.54 s and Maps from about 0.22 s to about 0.09 s. MultiMap is therefore no
+longer the next performance item on this fixture: its native runtime now sits
+below the evaluator's whole-process time, and the next item is the work the
+ledger's own rows still name. The compiler and fixture identities, the
+command and the sample policy are in [[NATIVE-OWNERSHIP]].
 
 ## Referenced by
 
