@@ -71,7 +71,7 @@ public wire shapes, authored tooling syntax and spans remain unchanged.
 Structured namespace properties and the expanded loaded owner gate pass in both
 evaluators, declaration orders and cache modes, including retained and folded
 constructors whose qualifier shares a variant label. The fresh clean full
-optimized repository gate passes, including all Ark, package, CLI, LSP and derive
+optimized repository gate passes, including all package, CLI, LSP and derive
 checks. Introduced wiki links resolve and tracked private inputs are absent.
 Forensic Guardian → Release Owner: parity and validation are complete; independent
 review is waived. Prerequisite #772 is merged as 65b1efed.

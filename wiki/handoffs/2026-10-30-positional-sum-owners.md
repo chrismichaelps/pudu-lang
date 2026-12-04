@@ -43,7 +43,7 @@ regression passes after repair in both evaluators, including stored product reus
 properties pin owner metadata as well as independent wire bytes; record, qualified-method,
 provider and derive regressions pass. Same-module duplicate-label rejection is separately #766.
 Clean full optimized repository gates passed, including the complete suite, both owner gates,
-all Ark gates, package, residency, lint, language-server, watch and documentation checks.
+all package, residency, lint, language-server, watch and documentation checks.
 Forensic Guardian self-audit reconciled owner contracts, mirrors and stale dispatch comments;
 independent review remains waived by the owner for this loop.
 Exact next action: publish this representation partition, then implement canonical pattern

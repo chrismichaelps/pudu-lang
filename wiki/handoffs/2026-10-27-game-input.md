@@ -17,7 +17,7 @@ decoding skips the new records by its existing rule. Synthesized OS events need 
 permission and were not injected here; the engine platform layer's decoder carries the checked
 fixture. No full gates were run locally, by request.
 
-Exact next action: decode these records in Ark.Platform input state and action maps.
+Exact next action: none; this delivery is complete on dev.
 
 ## Referenced by
 

@@ -17,7 +17,7 @@ Evidence: the new property fails without the change (six E3001) and passes with 
 lambdas still check and mixed carriers are still refused; 125 type-check property labels pass;
 the shipped library and examples check clean. No full gates were run locally, by request.
 
-Exact next action: use Option-propagating lambdas for Ark systems.
+Exact next action: use Option-propagating lambdas for engine systems.
 
 ## Referenced by
 

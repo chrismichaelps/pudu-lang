@@ -32,31 +32,10 @@ Register [[Native Host Input]] alongside the other host families. Resolved Grill
 
 ## Purpose and interface
 
-Distribute `lib/Ark/Assets/*.pudu`, including [[Ark Texture Asset]]. Resolved Grill Log: nested
-CPU asset modules are shipped library data and must remain present outside the checkout.
-
-Distribute `lib/Ark/Net/*.pudu` with the root net module, including [[Ark Replication]];
-[[Ark Net Gate]] checks the archive.
-
-Distribute `lib/Ark/Editor/*.pudu`, including [[Ark Inspect]]; the editor root has no module of
-its own yet, so only the nested glob ships it.
-
-Distribute `lib/Ark/Game/*.pudu` with the root game module, including [[Ark Game Camera]];
-[[Ark Game Gate]] checks the archive.
-
-Distribute `lib/Ark/Animation/*.pudu` with the root animation module, including [[Ark Animation
-Machine]]; [[Ark Animation Gate]] checks the archive.
-
-Distribute `lib/Ark/Physics/*.pudu` with the root physics facade. Resolved Grill Log: the
-source archive must retain contact, step and query modules; checkout-only success is insufficient.
-
 `lib/Std/Mobile/*.pudu` ships the native mobile view, stream and host modules (#914); an installed
 compiler without it could not resolve `Std.Mobile`.
 
-Distribute `lib/Ark/*.pudu` and `lib/Ark/Math/*.pudu` beside Std in the existing library data
-root. [[Ark Math]] and [[Ark Matrix]] are language-distribution data, with no separate package
-or native dependency. Resolved Grill Log: source archives must contain both root and nested
-Ark modules even when a checkout's library root is unavailable.
+Install the library data from the `lib/Std/**` glob only. `Std` is the one shipped namespace; a second namespace is a release decision guarded by [[shipped-namespaces]].
 
 Declare package metadata, compiler library modules, executable components, test components, compiler
 warnings, language defaults, dependencies, and native bridge linkage for the Cabal build.
@@ -297,15 +276,11 @@ Registers [[Pudu/Runtime/Column]] and [[Pudu/Eval/Column]] in `pudu.cabal` libra
 ### Resolved Grill Log
 - **Q:** Implement columnar operations through dynamic interpreted loops? **A:** No; expose compiled native Haskell runtime kernels and evaluator primitives with strict bounds validation.
 
-
-
-
 ## TLS and binary compression implementation contract
 
 Registers Pudu.Eval.Compress and pins zlib >=0.7.1 && <0.8. The adapter uses the documented incremental API of zlib 0.7.1.0.
 
 Resolved Grill Log: protocol bytes must remain bytes; verified transport cannot downgrade. Errors remain explicit and resource ownership transfers once. Implementation is code-only; no validation or readiness claim.
-
 
 ## Evaluation lifecycle modules
 
@@ -463,13 +438,11 @@ Register [[Backend Emit State]], [[Backend Emit Support]], [[Compiler Lower Body
 
 Register the loop-control lowering helper and native control-flow property/corpus modules through explicit module lists and the existing test aggregator. Resolved Grill Log: no new dependency or source discovery; focused and full suites execute the same control-flow evidence.
 
-
 ## Solved native type inputs (#491)
 
 Register Pudu.Compiler.Lower.Types explicitly beside the existing native lowering modules. Use existing type and containers dependencies; no backend dependency on semantic modules is introduced.
 
 Resolved Grill Log: consume canonical settled checker facts; preserve structural Never, print carrier refusals and existing runtime representations. Rejected: re-inference, display-name ABI selection, offset-only identity or silent fallback.
-
 
 ## Explicit scalar runtime refusals (#494)
 
@@ -625,26 +598,6 @@ Resolved Grill Log: Register Pudu.Compiler.Lower.Place using the existing depend
 ## Mutable loans (#651)
 
 Resolved Grill Log: Register Pudu.Compiler.Lower.Loan using the existing dependencies.
-## Capsule support (#722)
-
-Ship `lib/Ark/Physics/*.pudu` for [[Ark Capsule Support]].
-Resolved Grill Log: verify the executable behavior and shipping before delivery.
-## Swept movement distribution (#720)
-
-Ship `lib/Ark/Physics/*.pudu` for [[Ark Swept Motion]].
-Resolved Grill Log: verify the module in the actual source archive.
-## Capsule cast distribution (#716)
-
-Ship `lib/Ark/Math/*.pudu` and `lib/Ark/Physics/*.pudu` for [[Ark Segment Box Distance]] and
-[[Ark Capsule Box Cast]]. Resolved Grill Log: verify both nested modules in the actual archive.
-## Capsule movement distribution (#714)
-
-Include `lib/Ark/Physics/*.pudu` as shipped library data for [[Ark Character Movement]].
-Resolved Grill Log: validate the actual source archive; passing from a checkout alone cannot
-prove an installed client can resolve this nested module.
-
-Register [[Eval Binary]] without a new dependency. Resolved Grill Log: native wire functions are tested directly before public builtin/facade integration.
-
 ## Qualified concrete methods (#763)
 
 Register Type Check Qualified as a shared semantic boundary without adding dependencies.

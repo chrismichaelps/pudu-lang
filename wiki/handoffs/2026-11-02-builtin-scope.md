@@ -2,7 +2,7 @@
 type: handoff
 status: ACTIVE
 aliases: [Builtin Scope Delivery]
-tags: [handoff, types, ark]
+tags: [handoff, types]
 ---
 # Builtin Scope Delivery
 

@@ -65,7 +65,7 @@ loaded owner gate pass. The type-head collision control includes selected First
 and C.First qualification, bare refusal and ambiguous value-field refusal. Both
 evaluators retain qualified/retained/folded owners across off/cold/warm products.
 Every clean full optimized gate passes at 388a83b7, including all properties,
-Ark subsystem/layer gates, packages, CLI/LSP sessions, formatting and derive
+packages, CLI/LSP sessions, formatting and derive
 boundaries. No source changes followed the gate start.
 Foreign related-span CLI coordinates are separately reported as #777; structured
 source offsets are exact and retained here. Do not claim renderer repair.

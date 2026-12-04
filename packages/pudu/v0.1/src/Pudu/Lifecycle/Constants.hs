@@ -96,7 +96,7 @@ targetUnavailable = "E3113"
 
 {-| Module roots versioned with the compiler. -}
 languagePackages :: Set Text
-languagePackages = Set.fromList ["Std", "Ark"]
+languagePackages = Set.fromList ["Std"]
 
 {-| Unresolved name listed in a removal ledger. -}
 removedName :: Text

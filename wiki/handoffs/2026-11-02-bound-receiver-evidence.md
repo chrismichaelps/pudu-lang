@@ -2,11 +2,11 @@
 type: handoff
 status: ACTIVE
 aliases: [Bound Receiver Evidence Delivery]
-tags: [handoff, traits, ark]
+tags: [handoff, traits]
 ---
 # Bound Receiver Evidence Delivery
 
-Ark remains active. The latest project instruction resumes feature/759; preserve
+The latest project instruction resumes feature/759; preserve
 its existing commit and separate uncommitted #758 lighting work. Water conformance PR #785 merged
 as bf8fbaa21 after all hosted checks passed. Fresh feature/735-bound-provider-evidence
 starts from that fetched dev. Independent review is waived for this loop; no

@@ -28,7 +28,7 @@ remain fatal. Public HTTPS timestamp retrieval succeeds with signed metadata; th
 establish the hosted runner's network behavior. No index download or full gates were run locally.
 Implementation and Forensic Guardian reviews pass without findings.
 
-Exact next action: observe the repair PR's configured CI fetch while implementing Ark dependency
+Exact next action: observe the repair PR's configured CI fetch while implementing the dependency
 enforcement, then integrate reviewed foundations once their required checks are green.
 
 ## Referenced by

@@ -34,8 +34,6 @@ run 'native desktop frames preserve row orientation' node test/desktop-presentat
 run 'refresh installs an optimized compiler and verifies PATH' python3 test/refresh-install.py
 run 'application dependency model refuses architectural defects' node --test test/app-layers.test.mjs
 run 'application imports follow their declared dependency layers' node scripts/app-layers.mjs
-run 'Ark dependency model refuses architectural defects' node --test test/ark-layers.test.mjs
-run 'Ark imports follow their declared dependency layers' node scripts/ark-layers.mjs
 while IFS= read -r project_build_root; do
   rm -rf "${project_build_root}/opt" "${project_build_root}/noopt" \
     "${project_build_root}/x" "${project_build_root}/t"
@@ -86,10 +84,6 @@ run 'qualified record methods preserve canonical schemes' node test/qualified-re
 # shell expansion that matches nothing passes this gate while checking nothing.
 run 'every committed Pudu file is formatted' \
   bash -c '"$PUDU" fmt --check packages/pudu test-fixtures examples'
-run 'capsules cast against finite boxes with checked witnesses and convergence' \
-  node test/ark-cast.mjs "$PUDU"
-run 'Ark capsules sweep, slide and classify support' \
-  node test/ark-character.mjs "$PUDU"
 run 'qualified constructors preserve types, visibility and runtime values' \
   node test/qualified-variants.mjs "$PUDU"
 run 'binary derives preserve typed round trips and refusals' \
@@ -97,6 +91,7 @@ run 'binary derives preserve typed round trips and refusals' \
 run 'explicit traits preserve their provider result schemes' \
   node test/trait-provider.mjs "$PUDU"
 run 'every diagnostic code means one thing' node test/diagnostic-codes.mjs
+run 'the compiler ships only the Std namespace' node test/shipped-namespaces.mjs "$PUDU"
 run 'every native refusal branch is classified against the coverage ledger' \
   node scripts/native-refusals.mjs --check
 run 'the refusal scanner reads branches, drift and CLI behavior' \
@@ -105,32 +100,6 @@ run 'desktop configure refuses each invalid setting by name' \
   bash -c 'node test/desktop-configure.mjs "$PUDU"'
 run 'desktop applications: modules, bridge, updates and packages' \
   bash -c 'node test/desktop-webview.mjs "$PUDU"'
-run 'capsule support preserves floor policy, state and typed errors' \
-  node test/ark-ground.mjs "$PUDU"
-run 'swept movement preserves contacts, errors and unapplied travel' \
-  node test/ark-motion.mjs "$PUDU"
-run 'Ark math preserves scaled geometry and refuses wrong precision' \
-  node test/ark-math.mjs "$PUDU"
-run 'Ark matrices preserve composition and checked homogeneous projection' \
-  node test/ark-matrix.mjs "$PUDU"
-run 'Ark assets preserve linear-light sampling and checked texture storage' \
-  node test/ark-assets.mjs "$PUDU"
-run 'Ark water preserves discrete modes and unforced balances' \
-  node test/ark-water.mjs "$PUDU"
-run 'Ark physics preserves numeric admission and disjoint contact batches' \
-  node test/ark-physics.mjs "$PUDU"
-run 'Ark animation samples, blends and cross-fades joint poses' \
-  node test/ark-animation.mjs "$PUDU"
-run 'Ark audio mixes buses, spatial voices and PCM16 blocks' \
-  node test/ark-audio.mjs "$PUDU"
-run 'Ark game loop runs fixed steps, scene stacks and camera rigs' \
-  node test/ark-game.mjs "$PUDU"
-run 'Ark UI handles pointer and keyboard focus and draws its widgets' \
-  node test/ark-ui.mjs "$PUDU"
-run 'Ark net acknowledges packets and replicates quantized deltas' \
-  node test/ark-net.mjs "$PUDU"
-run 'Ark build cooks checked packs and loads them through the asset server' \
-  node test/ark-build.mjs "$PUDU"
 run 'atomic writes preserve creation and replacement permissions' \
   bash -c 'python3 test/atomic-permissions.py "$PUDU"'
 run 'only a compiler change at a new version releases' python3 test/release-plan.test.py
@@ -166,7 +135,7 @@ run 'derive documentation and public API boundaries' \
   bash -c 'node test/derive-index.mjs "$PUDU"'
 run 'schema-2 API index carries lifecycle' \
   bash -c 'node test/api-lifecycle.mjs "$PUDU"'
-run 'every Std and Ark export carries since' \
+run 'every Std export carries since' \
   bash -c 'node test/api-since.mjs "$PUDU"'
 run 'api check classifies changes against a baseline' \
   bash -c 'node test/api-check.mjs "$PUDU"'

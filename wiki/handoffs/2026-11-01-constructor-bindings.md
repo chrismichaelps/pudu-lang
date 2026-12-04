@@ -52,7 +52,7 @@ and keep the issue open if required evidence or implementation remains.
 
 Verification Engineer → Forensic Guardian: eea3a687 passes the loaded owner gate
 and every clean full optimized gate. This includes all property families,
-positioned diagnostics, formatter, Ark subsystem/layer gates, package/CLI/LSP
+positioned diagnostics, formatter, package/CLI/LSP
 sessions, documentation and derive boundaries. Mirrors retain each owned change;
 ordinary binding lookup still exposes schemes and snapshots preserve roles.
 Prelude retains its existing declaration responsibility; the four constructor

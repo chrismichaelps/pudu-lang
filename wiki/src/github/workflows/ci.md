@@ -17,30 +17,7 @@ Actual Linux completion must be observed before claiming hosted validation.
 
 ## Purpose and interface
 
-[[Ark Assets Gate]] verifies checked CPU texture data and sampling before the higher engine gates.
-
-[[Ark Build Gate]] runs last, cooking and loading packs end to end.
-
-[[Ark Net Gate]] runs after UI, replaying packet loss, reordering and replication deltas.
-
-[[Ark UI Gate]] runs after the game gate, driving widgets with recorded input.
-
-[[Ark Game Gate]] runs after audio, driving the scene-stack loop and camera rigs headlessly.
-
-[[Ark Audio Gate]] runs after animation, mixing spatial voices to PCM16.
-
-[[Ark Animation Gate]] runs after physics, sampling and cross-fading joint poses.
-
-[[Ark Physics Gate]] runs after render conformance, exercising physical scenarios and numeric
-admission plus disjoint contact batching regressions against the optimized compiler.
-
 [[Lanes Gate]] runs after the binary64 kernel gate, then [[Lane Collection Gate]].
-
-[[Ark Math Gate]] and [[Ark Matrix Gate]] execute against the resolved optimized compiler path.
-Resolved Grill Log: binary64 algebra/projection and nested shipping regressions run in CI.
-
-[[Ark Layer Tests]] and [[Ark Layer Gate]] execute with the application graph checks before
-compiler builds. Resolved Grill Log: engine layer contracts are enforced on integration requests.
 [[Square Root Range Gate]] runs after the residency check against the resolved compiler path; its
 optional timing mode is not a CI performance assertion. Resolved Grill Log: numeric boundary
 regressions are repeatable and bit-exact, so they belong in CI rather than a manual run.
@@ -49,8 +26,7 @@ Verify development and production integration requests and branch updates. Compi
 an optimized build and a shared executable path. The full suite, source formatting and acceptance,
 documentation examples, website suites, package flows, sandbox refusal, diagnostics, release
 selection, live language services, generated projects, API coverage and streaming residency retain
-their existing obligations. The application graph model tests and actual library gate run before compiler builds.
-[[Refresh Installation Test]] also runs before compiler builds, without installing a compiler.
+their existing obligations. [[Refresh Installation Test]] also runs before compiler builds, without installing a compiler.
 
 ## Resolved Grill Log
 
@@ -82,22 +58,6 @@ gates, continuous verification and the release plan job. Preserve existing
 checks and ordering. Resolved Grill Log: required archive notice/strip policy
 must not depend on a manual-only test; this introduces no publication trigger
 or compiler semantic change.
-## Capsule support (#722)
-
-[[Ark Ground Gate]] executes after build with the shared compiler.
-Resolved Grill Log: verify the executable behavior and shipping before delivery.
-## Swept movement (#720)
-
-[[Ark Motion Gate]] checks bounded movement, callback failure and shipping.
-Resolved Grill Log: use the same freshly built compiler as the other CLI gates.
-## Capsule cast contract (#716)
-
-[[Ark Cast Gate]] verifies closest witnesses, continuous casts, typed failure and shipping.
-Resolved Grill Log: focused geometric coverage supplements the full compiler suite.
-## Character movement contract (#714)
-
-[[Ark Character Gate]] verifies capsule sweeps, final support, refusal and source shipping.
-Resolved Grill Log: the focused gate remains mandatory alongside the full compiler suite.
 ## Qualified constructors (#717)
 
 [[Qualified Variant Gate]] runs through the built compiler. Resolved Grill Log: imported path
@@ -110,22 +70,12 @@ gates against the same freshly built optimized executable. These existing local 
 from hosted CI. Resolved Grill Log: their observable dispatch, pattern and cache regressions must
 remain enforced after integration; preserve every existing workflow step. See [[Record Pattern Owner Delivery]].
 
-[[Ark Water Gate]] runs with the other engine checks against the optimized compiler. Resolved Grill Log: both evaluator/cache paths and analytic wave errors remain integration requirements.
-
 ## Parallel jobs (#815)
 
 One `build` job restores the cabal store (keyed by the cabal files) and the
 build tree (keyed by commit, restored from the branch's or dev's latest),
 compiles once with `-Werror` (the flag changes no generated code, so those are the binaries every job runs), and uploads the compiler and the test binary as one
-archive so their execute bits survive. Every other job downloads it:
-
-| Job | Runs |
-| --- | --- |
-| suite | six shards of the test binary, `PUDU_TEST_SHARD=k/6` |
-| library | layers, API removals, owners, formatting, checking, documentation, Linguist, codes, release and archive policy |
-| Ark | the Ark gates, with the toolchain for their `cabal sdist` |
-| website | the website, package discovery, playground, registry and install gates |
-| runtime | language server, watch, signals, bundles, runtime packs, foreign, service, scaffold, coverage, residency, concurrency, kernels, lanes, documentation site and derive index |
+archive so their execute bits survive. Every other job downloads it. The build job's `Verify canonical owners and method providers` step includes `test/qualified-variants.mjs`, and its `Verify the compiler ships only the Std namespace` step runs `node test/shipped-namespaces.mjs "$PUDU"`.
 
 Resolved Grill Log: every step that ran before runs once, unchanged except
 that `cabal run pudu` is the built compiler; a run takes as long as its

@@ -53,7 +53,7 @@ coordinate assertions failed before repair. Snapshot fallback and available-sour
 properties now pass 200 checks each; the render-focused suite and loaded owner
 gate pass, including off/cold/warm producer coordinates. The optimized warning-clean
 build passes. Every clean full optimized gate passes at 0b85629b, including all
-properties, Ark subsystem/layer gates, formatting, packages, CLI/LSP sessions,
+properties, formatting, packages, CLI/LSP sessions,
 documentation and derive boundaries. No source edits followed gate start.
 Existing same-source layout, tabs, summaries and interactive controls stay green.
 

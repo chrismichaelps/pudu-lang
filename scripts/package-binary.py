@@ -76,7 +76,7 @@ def main():
     check=True
   )
   sources = []
-  for namespace in ("Std", "Ark"):
+  for namespace in ("Std",):
     namespace_sources = sorted((package / "lib" / namespace).rglob("*.pudu"))
     if not namespace_sources:
       parser.error(f"{namespace} library is empty")

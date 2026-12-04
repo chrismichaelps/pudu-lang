@@ -16,7 +16,7 @@ Evidence: the effects property checks readings never decrease and that a constan
 clock reports E7009; a probe confirmed a 20 ms sleep reads at least 20,000,000 ns, with and
 without `--confined`. No full gates were run locally, by request.
 
-Exact next action: use `monotonicNanos` for Ark frame pacing and profiling.
+Exact next action: use `monotonicNanos` for frame pacing and profiling.
 
 ## Referenced by
 

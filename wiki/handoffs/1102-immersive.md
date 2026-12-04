@@ -27,7 +27,7 @@ Neither host has run immersive mode on a device or simulator. The iOS path is th
 
 ## Exact next action
 
-Turn immersive on in an Ark example on an iPhone and an Android device, and record that the bars hide, an edge swipe reaches the program first, and turning it off restores the status bar style.
+Turn immersive on in an example on an iPhone and an Android device, and record that the bars hide, an edge swipe reaches the program first, and turning it off restores the status bar style.
 
 ## Referenced by
 

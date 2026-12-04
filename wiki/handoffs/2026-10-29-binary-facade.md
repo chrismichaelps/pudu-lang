@@ -21,7 +21,7 @@ JSON coexistence, formatter checks, positioned type refusal and actual archive i
 Lint and shell syntax checks pass. The unchanged facade/wiring also passed the preceding full
 clean regression gate as part of the working continuation. Only the smoke/gate was added since.
 
-Exact next action: publish the bounded facade after native integration; repair owner identity #761 before Ark archive use.
+Exact next action: publish the bounded facade after native integration; repair owner identity #761 before archive use.
 
 ## Referenced by
 
