@@ -90,6 +90,12 @@ the source's and empties the source (an empty text for text).
 A failure with computed help calls `pudu_fail_text_help` instead of
 `pudu_fail_text`.
 
+## Store-only locals
+
+An unowned slot that the body only ever assigns is still declared as a C local, followed by a `(void)pudu_sN;` discard. A mention directly followed by ` = ` (not `==`) counts as a store; any other mention reads the local.
+
+Resolved Grill Log: GCC rejects a local that is assigned and never read under `-Werror=unused-but-set-variable`, which the leak and frame-body harnesses build with; clang does not flag these cases. Rejected: removing the stores, because the assigned value may have effects and the text rewrite cannot safely split an expression from its assignment; relaxing the harness flags, which would hide the same fault from people building generated C with strict flags. The optimizer removes the dead stores.
+
 ## Referenced by
 
 [[src/_MOC]] · [[Native Frame Pressure Repair]]

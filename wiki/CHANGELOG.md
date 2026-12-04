@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-03 — Store-only native locals compile under strict GCC
+
+- The frame-body emitter discards C locals the body only assigns, so generated programs build under GCC's `-Wall -Wextra -Werror` as they already did under clang. [[Backend Frame Bodies]]
+
 ## 2026-12-03 — C11 Emission, Simulator Build Speed (`x.x`s), and GitHub Actions CI Optimizations
 
 - Replaced the three closure hash-maps (`EVENTS`, `DETAILED`, `MEASURED`) in `Std.Mobile.Events` with flat integer dispatch functions (`decodeTextEvent`, `decodeDetailedEvent`, `decodeMeasuredEvent`), eliminating 129 generated C11 closure functions (~4,650 lines, -0.5 MB C11) and 71+ startup heap allocations across every mobile app.

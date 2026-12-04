@@ -74,9 +74,10 @@ emitFunction callees (state, needs) (identity, function)
       -- the referenced local slots while substituting `frame->slots[N]`.
       let added = reverse (emitOutput emitted)
           localMap = Map.fromList [(slotIndex slot, localName slot) | slot <- locals]
-          (usedSet, rewritten) = rewriteLocals localMap added
+          ((usedSet, readSet), rewritten) = rewriteLocals localMap added
           used = [slot | slot <- locals, Set.member (slotIndex slot) usedSet]
-          body = header <> concatMap localSlot used <> rewritten
+          storeOnly = [slot | slot <- used, Set.notMember (slotIndex slot) readSet]
+          body = header <> concatMap localSlot used <> map discardSlot storeOnly <> rewritten
           after = emitted{emitOutput = reverse body <> priorOutput}
       -- The table keeps a body for calls through a value; it forwards here.
       pure (linesInto after
@@ -120,13 +121,21 @@ emitFunction callees (state, needs) (identity, function)
       | Set.member (slotIndex slot) parameters = ["  pudu_cell " <> localName slot <> " = " <> slotPlace slot <> ";"]
       | otherwise = ["  pudu_cell " <> localName slot <> " = {0};"]
     localName slot = "pudu_s" <> slotIndex slot
+    -- A local that is only ever stored to is dead; the discard marks it read
+    -- so strict compilers accept it, and the optimizer drops the stores.
+    discardSlot slot = "  (void)" <> localName slot <> ";"
     slotPlace slot = "frame->slots[" <> slotIndex slot <> "]"
-    rewriteLocals localMap = go Set.empty []
+    rewriteLocals localMap = go (Set.empty, Set.empty) []
       where
         go seen acc [] = (seen, reverse acc)
         go seen acc (txt : rest) =
           let (seen', txt') = rewriteLine localMap seen txt
            in go seen' (txt' : acc) rest
+    -- A mention directly followed by a plain assignment is a store; every
+    -- other mention (member access, address, operand) reads the local.
+    isStore remaining = case Text.stripPrefix " = " remaining of
+      Just value -> not ("=" `Text.isPrefixOf` value)
+      Nothing -> False
     rewriteLine localMap seen0 txt0 = go seen0 [] txt0
       where
         needle = "frame->slots["
@@ -140,7 +149,9 @@ emitFunction callees (state, needs) (identity, function)
                  in case Text.uncons tailPart of
                       Just (']', remaining)
                         | Just replacement <- Map.lookup digits localMap ->
-                            go (Set.insert digits seen) (replacement : before : parts) remaining
+                            let (mentioned, loaded) = seen
+                                loaded' = if isStore remaining then loaded else Set.insert digits loaded
+                             in go (Set.insert digits mentioned, loaded') (replacement : before : parts) remaining
                       _ ->
                         go seen (needle : before : parts) body
     emitBlock mode current block = do
