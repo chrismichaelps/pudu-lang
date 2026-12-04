@@ -34,6 +34,9 @@ initial capacity. Larger buffers have separate storage.
   written shapes check the range as `rangeBounds` does and fail with the same
   E7004 text, help included ([[Compiler Lower Slice]]). (#558)
 
+Threading an array through a call (`out = f(out, ...)`) moves it on both
+sides, so the callee's pushes grow the one buffer in place (#1104).
+
 ## Not yet
 
 Arrays of types without a native form refuse with E6001. A range held in a
