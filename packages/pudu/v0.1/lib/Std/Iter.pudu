@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Iter
 
 import Std.Num {Add, Integer, One}
@@ -49,6 +50,9 @@ import Std.Order {Ord}
 export trait Sequence[S, T] {
   fn begin(self: &Self) -> S
   fn advance(self: &Self, state: S) -> Option[(S, T)]
+
+  /// Apply an optional adapter without walking the source.
+  fn through[B](self: &Self, adapt: fn(Self) -> B) -> B { adapt(*self) }
 
   /// Transform each item as it is produced.
   ///
@@ -715,6 +719,7 @@ impl [S, U, A, B, P: Sequence[S, A], Q: Sequence[U, B]] Sequence[(S, U), (A, B)]
 /// ```
 /// Iter.items([2, 4, 5, 6]).takeWhile(|n| n % 2 == 0).toArray()  // [2, 4]
 /// ```
+@since("0.1.4")
 export type TakenWhile[Q, T] = { source: Q, keep: fn(T) -> Bool }
 
 impl [S, T, Q: Sequence[S, T]] Sequence[S, T] for TakenWhile[Q, T] {
@@ -736,6 +741,7 @@ impl [S, T, Q: Sequence[S, T]] Sequence[S, T] for TakenWhile[Q, T] {
 /// ```
 /// Iter.items([2, 4, 5, 6]).dropWhile(|n| n % 2 == 0).toArray()  // [5, 6]
 /// ```
+@since("0.1.4")
 export type DroppedWhile[Q, T] = { source: Q, skip: fn(T) -> Bool }
 
 impl [S, T, Q: Sequence[S, T]] Sequence[(S, Bool), T] for DroppedWhile[Q, T] {
@@ -766,6 +772,7 @@ impl [S, T, Q: Sequence[S, T]] Sequence[(S, Bool), T] for DroppedWhile[Q, T] {
 /// ```
 /// Iter.range(1, 10).stride(3).toArray()  // [1, 4, 7]
 /// ```
+@since("0.1.4")
 export type Strided[Q, T] = { source: Q, step: Int }
 
 impl [S, T, Q: Sequence[S, T]] Sequence[Option[S], T] for Strided[Q, T] {
@@ -788,6 +795,7 @@ impl [S, T, Q: Sequence[S, T]] Sequence[Option[S], T] for Strided[Q, T] {
 }
 
 /// Where a chained walk is: in the first sequence or in the second.
+@since("0.1.4")
 export type ChainState[S, U] = InFirst(S) | InSecond(U)
 
 /// The items of one sequence followed by those of another of the same item type.
@@ -797,6 +805,7 @@ export type ChainState[S, U] = InFirst(S) | InSecond(U)
 /// ```
 /// Iter.items(["a"]).chain(Iter.repeat("b", 2)).toArray()  // ["a", "b", "b"]
 /// ```
+@since("0.1.4")
 export type Chained[P, Q, T] = { first: P, second: Q }
 
 impl [S, U, T, P: Sequence[S, T], Q: Sequence[U, T]] Sequence[ChainState[S, U], T] for Chained[P, Q, T] {
@@ -822,6 +831,7 @@ impl [S, U, T, P: Sequence[S, T], Q: Sequence[U, T]] Sequence[ChainState[S, U], 
 /// ```
 /// Iter.range(5, 7).enumerate().toArray()  // [(0, 5), (1, 6)]
 /// ```
+@since("0.1.4")
 export type Enumerated[Q, T] = { source: Q }
 
 impl [S, T, Q: Sequence[S, T]] Sequence[(S, Int), (Int, T)] for Enumerated[Q, T] {

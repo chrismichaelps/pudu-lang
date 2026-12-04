@@ -74,6 +74,8 @@ testForeignHandles = do
   afterBorrowed <- cppDeleteCount
   badRelease <- codes "test-fixtures/stdlib/RejectsForeignReleaseShape.pudu"
   bytesSlot <- codes "test-fixtures/stdlib/RejectsForeignBytesSlot.pudu"
+  blockContext <- codes "test-fixtures/stdlib/RejectsBlockContextPosition.pudu"
+  delegateShape <- codes "test-fixtures/stdlib/RejectsDelegateShape.pudu"
   wrongHandle <- codes "test-fixtures/stdlib/RejectsForeignWrongHandle.pudu"
   emptySymbol <- codes "test-fixtures/stdlib/RejectsEmptyForeignSymbol.pudu"
   qualifiedHandle <- codes "test-fixtures/foreignqualified/Root.pudu"
@@ -178,7 +180,7 @@ testForeignHandles = do
         on it, including a record whose nesting sits between fields that need
         padding around it. -}
     , counterexample "a record inside a record crosses by value"
-        (nested === Just "8")
+        (nested === Just "11")
     , counterexample "an exported binding module keeps canonical handle types and runtime symbols"
         (imported === Just "1")
     , counterexample "a second release is refused before C++ is entered"
@@ -235,6 +237,10 @@ testForeignHandles = do
         which is what makes it worth a refusal rather than a caveat. -}
     , counterexample "a run of bytes cannot be a slot the library writes into"
         (bytesSlot === ["E3074"])
+    , counterexample "a block's callback takes its context first, where the block arrives"
+        (blockContext === ["E3063"])
+    , counterexample "a delegate's selectors, context position and members match its group"
+        (delegateShape === ["E3063", "E3063", "E3063"])
     , counterexample "nominal handles cannot cross as another declared handle"
         (wrongHandle === ["E3001"])
     , counterexample "an empty native symbol is refused at its declaration"

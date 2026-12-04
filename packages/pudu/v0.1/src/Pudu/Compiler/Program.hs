@@ -56,6 +56,8 @@ import Pudu.Compiler.Library
   )
 import Pudu.Doc (DocIndex, buildIndexFrom)
 import Pudu.Frontend.Expand (expandModule)
+import Pudu.Lifecycle.Ledger (explainRemoved)
+import Pudu.Lifecycle.Settings (LifecycleSettings, lifecycleSettingsFor, noSettings)
 import Pudu.Derive.Graph (elaborateGraph)
 import Pudu.Eval.Frozen (Frozen)
 import Pudu.Diagnostic
@@ -71,7 +73,7 @@ import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText)
 import Pudu.Frontend.Syntax.Tree (Import (..), Module (..))
 import Pudu.Semantic.Interface (exportIndex)
-import Pudu.Source (Source, SourceName (..), Span, emptySpan, newSource)
+import Pudu.Source (Source, SourceName (..), Span, emptySpan, newSource, sourceName)
 import Pudu.Type.Interface (interfaceSkeleton)
 import Pudu.Type.Interface.Graph (emptyInterfaceGraph, prepareInterfaces)
 import System.FilePath
@@ -171,20 +173,20 @@ compileProgramWith products cache resolve rootPath = do
     Left _ -> do
       source <- newSource (SourceName (Text.pack rootPath)) Text.empty
       pure (ProgramResult Nothing Map.empty [source] Map.empty [] (rootReadFailure rootPath source)
-        (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True))
+        (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings))
     Right rootSource -> do
       rootFrontend <- frontendFor products cache rootSource
       case frontendModule rootFrontend of
         Nothing ->
           pure
-            (ProgramResult Nothing Map.empty [rootSource] Map.empty [] (frontendDiagnostics rootFrontend) (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True))
+            (ProgramResult Nothing Map.empty [rootSource] Map.empty [] (frontendDiagnostics rootFrontend) (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings))
         Just rootModule -> do
           let rootName = locatedValue (moduleName rootModule)
               (sourceRoot, rootMismatch) = deriveSourceRoot rootPath rootModule
           if rootMismatch
             then do
               let mismatch = rootPathMismatch rootPath (moduleName rootModule)
-                  emptyContext = CompileContext (exportIndex Map.empty) emptyInterfaceGraph True
+                  emptyContext = CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings
               compiled <- compileFrontendWith emptyContext rootFrontend
               pure
                 (ProgramResult (Just rootName) (Map.singleton rootName (publishProduct products compiled))
@@ -223,7 +225,7 @@ compileProgramSourceOver overlay sourceRoot rootSource = do
       pure
         ( ProgramResult Nothing Map.empty [rootSource] Map.empty []
             (frontendDiagnostics rootFrontend)
-            (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True)
+            (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings)
         )
     Just rootModule -> do
       resolution <- newResolutionContext sourceRoot
@@ -239,7 +241,8 @@ discoverFrom products cache overlay resolution rootSource rootSourceFrontend roo
     Set.empty
     (resolutionDiagnostics resolution)
     (importsOf rootModule)
-  finish products cache rootName discovered
+  settings <- lifecycleSettingsFor (Text.unpack (unSourceName (sourceName rootSource)))
+  finish products cache settings rootName discovered
 
 data Discovery = Discovery
   { discoveredFrontends :: !(Map ModuleName FrontendResult)
@@ -300,12 +303,12 @@ discover products cache overlay resolution frontends sources failed diagnostics 
                         failed
                         diagnostics (importsOf parsed <> rest)
 
-finish :: ProductUse -> ProductCache -> ModuleName -> Discovery -> IO ProgramResult
-finish products cache rootName Discovery{discoveredFrontends, discoveredSources, discoveredDiagnostics} = do
+finish :: ProductUse -> ProductCache -> LifecycleSettings -> ModuleName -> Discovery -> IO ProgramResult
+finish products cache settings rootName Discovery{discoveredFrontends, discoveredSources, discoveredDiagnostics} = do
   let originalModules = Map.mapMaybe frontendModule discoveredFrontends
       (validModules, deriveErrors) = elaborateGraph originalModules
       interfaces = prepareInterfaces (Map.map interfaceSkeleton validModules)
-      context = CompileContext (exportIndex validModules) interfaces True
+      context = CompileContext (exportIndex validModules) interfaces True settings
       order = dependencyOrder validModules
       pending =
         [ (name, frontend{frontendModule = Map.lookup name validModules})
@@ -344,8 +347,8 @@ finish products cache rootName Discovery{discoveredFrontends, discoveredSources,
       (rejectFrontend frontend (Map.findWithDefault [] name deriveErrors))) discoveredFrontends)
     else foldM compileOne Map.empty pending
   pruneProducts cache
-  let diagnostics = sortDiagnostics
-        (preliminary <> concatMap compileDiagnostics (Map.elems compiled))
+  diagnostics <- sortDiagnostics <$> explainRemoved (Map.lookup rootName discoveredSources) originalModules discoveredSources
+    (preliminary <> concatMap compileDiagnostics (Map.elems compiled))
   pure
     ( ProgramResult (Just rootName) compiled
         (Map.elems discoveredSources)

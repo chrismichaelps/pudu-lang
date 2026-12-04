@@ -1,6 +1,7 @@
 {-| @Source.Text.Module — preserves stable source locations -}
 module Pudu.Source
-  ( Offset
+  ( typeArgumentsKey
+  , Offset
   , Position (..)
   , Source
   , SourceName (..)
@@ -9,6 +10,7 @@ module Pudu.Source
   , advanceOffset
   , authoredSpan
   , emptySpan
+  , enclosingSpan
   , generatedSpan
   , newSource
   , mkSpan
@@ -29,6 +31,7 @@ module Pudu.Source
   , zeroOffset
   ) where
 
+import Data.Data (Constr, Data (..), DataType, Fixity (Prefix), mkConstr, mkDataType)
 import Crypto.Hash (Blake2b_256, Digest, hash)
 import qualified Data.ByteArray as ByteArray
 import Data.ByteString (ByteString)
@@ -97,6 +100,20 @@ authoredSpan value = value{spanOriginValue = Nothing}
 data SpanOrigin = SpanOrigin
   !SourceIdentity !Offset !Offset !SourceIdentity !Offset !Offset !Int
   deriving stock (Eq, Ord)
+
+{-| Opaque to generic traversal: a span locates code but is not part of it,
+    so a query over a program stops here and nothing is built from one. -}
+instance Data Span where
+  gfoldl _ done span' = done span'
+  gunfold _ _ _ = errorWithoutStackTrace "Pudu.Source.Span: a span is never built generically"
+  toConstr _ = spanConstructor
+  dataTypeOf _ = spanType
+
+spanType :: DataType
+spanType = mkDataType "Pudu.Source.Span" [spanConstructor]
+
+spanConstructor :: Constr
+spanConstructor = mkConstr spanType "Span" [] Prefix
 
 instance Eq Span where
   left == right =
@@ -212,6 +229,15 @@ mkSpan Source{sourceIdentity, sourceScalarLength} start@(Offset startValue) end@
 zeroWidthSpan :: Source -> Offset -> Maybe Span
 zeroWidthSpan source offset = mkSpan source offset offset
 
+{-| The span grown by one scalar on each side: the delimiter pair around an
+    authored span. Nothing at a source's start or for a generated span, whose
+    origin offsets would no longer agree. -}
+enclosingSpan :: Span -> Maybe Span
+enclosingSpan spanValue@Span{spanStart = Offset start, spanEnd = Offset end, spanOriginValue = origin}
+  | start < 1 = Nothing
+  | Just _ <- origin = Nothing
+  | otherwise = Just spanValue{spanStart = Offset (start - 1), spanEnd = Offset (end + 1)}
+
 mergeSpans :: Span -> Span -> Maybe Span
 mergeSpans left right
   | spanIdentity left /= spanIdentity right = Nothing
@@ -269,3 +295,9 @@ lineStartsOf textValue = Map.fromDistinctAscList ((0, 1) : walk 0 1 False textVa
 
 sourceLength :: Source -> Offset
 sourceLength = Offset . sourceScalarLength
+
+{-| Where a type application's written arguments are recorded: its own span
+    with the ends exchanged, which covers no offset, so no reader pointing at
+    the source ever finds it. -}
+typeArgumentsKey :: Span -> Span
+typeArgumentsKey at = at{spanStart = spanEnd at, spanEnd = spanStart at}

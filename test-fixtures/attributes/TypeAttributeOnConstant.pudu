@@ -1,0 +1,8 @@
+module TypeAttributeOnConstant
+
+import Std.Json as Json
+
+@json("limit")
+export const LIMIT: Int = 3
+
+export fn main() -> Int { LIMIT }

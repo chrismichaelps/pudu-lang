@@ -21,7 +21,7 @@ module Pudu.Eval.Program
   , linkedNames
   ) where
 
-import Control.Monad (unless)
+import Control.Monad (unless, when)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -32,6 +32,7 @@ import Pudu.Eval.Env
   , captureEnvironment
   , currentFrame
   , currentMethods
+  , installDrops
   , markModuleScope
   , pushFrame
   , replaceFrame
@@ -42,11 +43,11 @@ import Pudu.Eval.Env
   , abortAt
   , lookupName
   )
+import Pudu.Eval.Drop (dropValue, implementsDropAnywhere)
 import Pudu.Eval.Frozen (Frozen, freeze, thaw)
 import Pudu.Eval.Install
   ( installBuiltinConstructors
-  , loadModuleDeclarations
-  , loadModuleDeclarationsWith
+  , loadNamedModuleDeclarationsWith
   )
 import Pudu.Eval.Value
   ( Closure (..)
@@ -68,6 +69,7 @@ import Pudu.Eval
   ( EvalOutcome (..)
   , awaitTask
   , callClosure
+  , callNeeds
   , evaluate
   , evaluateBlockInFrame
   , runCounted
@@ -167,7 +169,7 @@ programEntry folded integerKinds dependencies entryName moduleValue = do
   pushFrame Map.empty
   installImportAliases (moduleImports moduleValue)
   inherited <- currentMethods
-  loadModuleDeclarationsWith evaluate
+  loadNamedModuleDeclarationsWith (moduleNameText (locatedValue (moduleName moduleValue))) evaluate
     (foldedFor folded (moduleNameText (locatedValue (moduleName moduleValue))))
     (moduleDeclarations moduleValue)
   {-| The root's own functions are given its environment, exactly as a
@@ -185,10 +187,17 @@ programEntry folded integerKinds dependencies entryName moduleValue = do
       above this line holds only names somebody wrote, which is what lets a
       function literal capture the ones it mentions instead of all of them. -}
   markModuleScope
+  {-| A program that implements `Drop` ends every scope by dropping what it
+      owns, which the tree walker does on every way a scope is left; compiled
+      bodies keep locals in slots that no scope closes, so they are not used. -}
+  installed <- currentMethods
+  when (implementsDropAnywhere installed) $ do
+    installDrops (dropValue callNeeds)
+    Evaluator (\env -> pure (Done () env{envCompiledBodies = Nothing}))
   found <- lookupName entryName
   case found of
     Just (FunctionValue closure) -> do
-      result <- callClosure closure [] Nothing
+      result <- callClosure closure [] (Just (locatedSpan (functionName (closureFunction closure))))
       if functionAsync (closureFunction closure)
         then awaitTask (locatedSpan (functionName (closureFunction closure))) result
         else pure result
@@ -204,13 +213,14 @@ evaluateInteractiveBlock reuseDeclarations integerKinds dependencies moduleValue
   unless reuseDeclarations $ do
     locals <- currentFrame
     Evaluator $ \env -> pure (Done () env
-      { envFrames = [MapFrame Map.empty], envMethods = Map.empty, envVariantOwners = Map.empty })
+      { envFrames = [MapFrame Map.empty], envMethods = Map.empty, envVariantOwners = Map.empty
+      , envRecordFields = Map.empty })
     builtins <- linkDependencies dependencies
     pushFrame builtins
     pushFrame Map.empty
     installImportAliases (moduleImports moduleValue)
     inherited <- currentMethods
-    loadModuleDeclarations evaluate (moduleDeclarations moduleValue)
+    loadNamedModuleDeclarationsWith (moduleNameText (locatedValue (moduleName moduleValue))) evaluate Map.empty (moduleDeclarations moduleValue)
     scopeRootDeclarations inherited
     markModuleScope
     pushFrame locals
@@ -261,7 +271,7 @@ foldModuleWith foldedDependencies integerKinds dependencies moduleValue = do
     pushFrame builtins
     pushFrame Map.empty
     installImportAliases (moduleImports moduleValue)
-    loadModuleDeclarations evaluate (moduleDeclarations moduleValue)
+    loadNamedModuleDeclarationsWith (moduleNameText (locatedValue (moduleName moduleValue))) evaluate Map.empty (moduleDeclarations moduleValue)
     frame <- currentFrame
     Evaluator $ \env -> do
       writeIORef found (Map.mapMaybe freeze (Map.restrictKeys frame constants))
@@ -272,7 +282,7 @@ foldModuleWith foldedDependencies integerKinds dependencies moduleValue = do
  where
   constants = Set.fromList
     [ locatedValue name
-    | Located _ (BindingDeclaration _ _ name _ _) <- moduleDeclarations moduleValue
+    | Located _ (BindingDeclaration _ _ name _ _ _) <- moduleDeclarations moduleValue
     ]
 
 foldedFor :: Map.Map Text (Map.Map Text Frozen) -> Text -> Map.Map Text Value
@@ -419,7 +429,7 @@ linkDependenciesFolded folded dependencies = do
         of them before its first request. -}
     pushFrame Map.empty
     inherited <- currentMethods
-    loadModuleDeclarationsWith evaluate (foldedFor folded path) (moduleDeclarations dependency)
+    loadNamedModuleDeclarationsWith path evaluate (foldedFor folded path) (moduleDeclarations dependency)
     loaded <- currentFrame
     outer <- captureEnvironment
     let scoped = Map.map (scopeTo (scoped : drop 1 outer)) loaded

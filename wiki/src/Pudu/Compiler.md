@@ -148,6 +148,15 @@ DEPTH 0.32 (SHALLOW by current scope). This is intentional temporary orchestrati
 
 - Split tooling analysis and build pipelines once type checking exists, sharing explicit phase products rather than boolean flags.
 
+## Shapes for lowering (#563)
+
+`CompileResult` carries `compileShapes`, the checked module's import-aware
+record and sum shapes, or nothing when checking did not run.
+
+## Lifecycle settings (#1084)
+
+`contextLifecycle :: LifecycleSettings` holds the unstable features the program's package accepts and the release its `package.language` targets, as read by [[Lifecycle Settings]]. [[Compiler Program]] reads them once per program and passes them in; `compileFrontendWith` copies them into each module's `ImportTypes`. A context built with `emptyCompileContext` has `noSettings`: no feature accepted and no availability check.
+
 ## Referenced by
 
 `rejectFrontend` retains parsed syntax/tokens and phase diagnostics while
@@ -187,3 +196,30 @@ Folding uses the fully settled executable syntax, including selections inside ge
 bodies, and the same tree supplies the executable product. Resolved Grill Log: resolving only
 the derived call's owner leaves a nested parameter call erased during constant evaluation; reuse
 the existing complete literal/selection projection once rather than adding a folding resolver.
+
+## Bound provider evidence (#743)
+
+Pass moduleProviders into the existing executable projection before folding or publication. Authored compileSyntax retains source member names and implementation trait paths.
+
+Resolved Grill Log: preserve the checker-selected provider through ordinary executable symbols,
+including retained methods and receiver aliases. Do not infer a provider from declaration order,
+receiver spelling, or runtime type arguments. Existing evaluation order and lending stay intact.
+See [[Bound Provider Delivery]].
+
+## Canonical record owners (#761)
+
+Pass moduleOwners separately into executable projection before folding and caching. Authored tooling syntax remains unchanged.
+
+Resolved Grill Log: separate semantic roles even at identical generated spans. No runtime span lookup, provider overwrite or shortened owner. See [[Canonical Runtime Owner Delivery]].
+
+## Native widening evidence (#956)
+
+Resolved Grill Log: the full compilation product carries the module's
+successful dynamic widenings. Frontend-only and unchecked results carry
+an empty collection. The source of evidence is checking.
+
+## Ownership facts through compilation (#1028)
+
+`compileFrontendWithDependencies` passes `moduleMoves` to `resolveLiterals` beside the literal kinds, selections, providers and owners, so the settled module carries each moving use as `::move`. The owned-binder spans ride in `moduleIntegerKinds` under `::owned`; no new compile-product field is added. Cached and fresh products therefore carry the same ownership facts.
+
+Resolved Grill Log: moves belong to the settled syntax both engines read, not to a parallel cache field that could drift. A module's own `Drop` trait is not the prelude's.

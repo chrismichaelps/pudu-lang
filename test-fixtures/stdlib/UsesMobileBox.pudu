@@ -1,0 +1,18 @@
+module UsesMobileBox
+
+import Std.Mobile.Stream as Stream
+
+fn main() -> Int {
+  // Card surface: white fill (0xFFFFFFFF), 16pt squircle radius, 1pt subtle border,
+  // 16pt horizontal / 12pt vertical padding, 4pt elevation.
+  let out = Stream.box([], 0u32, 0xffffffffu32, 16000u32, 1000u32, 0x33000000u32, 16000u32, 12000u32, 4000u32)
+  if out.length() != 36 {
+    return 1
+  }
+  // Opcode 123 (0x7B) little-endian first word.
+  if out[0] != 123u8 || out[1] != 0u8 || out[2] != 0u8 || out[3] != 0u8 {
+    return 2
+  }
+  print("BOX_OK bytes=" + display(out.length()))
+  0
+}

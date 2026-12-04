@@ -119,9 +119,9 @@ expansionLimit = 32
 
 expandDeclaration :: Map Text Macro -> Int -> Located Declaration -> Expand (Located Declaration)
 expandDeclaration macros depth (Located declarationSpan declaration) = case declaration of
-  BindingDeclaration visibility kind name annotation value -> do
+  BindingDeclaration visibility kind name annotation value attributes -> do
     expanded <- expandExpression macros depth value
-    pure (Located declarationSpan (BindingDeclaration visibility kind name annotation expanded))
+    pure (Located declarationSpan (BindingDeclaration visibility kind name annotation expanded attributes))
   FunctionDeclaration value -> do
     expanded <- expandFunction macros depth value
     pure (Located declarationSpan (FunctionDeclaration expanded))

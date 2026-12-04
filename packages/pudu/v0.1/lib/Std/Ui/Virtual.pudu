@@ -1,3 +1,4 @@
+@since("0.1.2")
 module Std.Ui.Virtual
 
 /// The rows of a long list worth placing: `first` through `last` exclusive,

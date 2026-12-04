@@ -1,0 +1,18 @@
+module Replacement
+
+@deprecated("0.1.4", "use the new name")
+@use_instead("Replacement.missing")
+export fn old() -> Int { 0 }
+
+@deprecated("0.1.4", "use itself")
+@use_instead("Replacement.selfish")
+export fn selfish() -> Int { 0 }
+
+@unstable("next")
+export fn experimental() -> Int { 0 }
+
+@deprecated("0.1.4", "use the experiment")
+@use_instead("Replacement.experimental")
+export fn current() -> Int { 0 }
+
+export fn main() -> Int { old() + selfish() + experimental() + current() }

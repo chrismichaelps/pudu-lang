@@ -19,7 +19,10 @@
     `#setIndex(&mut value, (i, j), item)`, with the key a tuple or an array as
     checking decided. Arguments run in order, so the target, each index and the
     item run in the order they were written, once each. `#` cannot begin a
-    written name, so nothing a program declares can stand in for these. -}
+    written name, so nothing a program declares can stand in for these.
+
+    A use ownership checking found to move a value that needs drop is wrapped
+    in `moveOperator`, so each engine reads the move from the module it runs. -}
 module Pudu.Compiler.Literals
   ( resolveOwnerSelections
   , resolveLiterals
@@ -29,6 +32,8 @@ import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NonEmpty
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
+import Data.Set (Set)
+import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Data.Type.Equality ((:~:) (..))
@@ -39,25 +44,29 @@ import Pudu.Eval.Value (Value (..))
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..))
 import Pudu.Frontend.Syntax.Tree
+import Pudu.Ownership (moveOperator)
 import Pudu.IntegerLiteral (IntegerKind, parseIntegerLiteral)
 import Pudu.Source (Span, mergeSpans)
 import Pudu.Type (SubscriptKey (..))
-import Pudu.Type.Value (Type (..), nominalKey)
+import Pudu.Type.Value (Type (..), OwnerSelection (..), ProviderSelection (..), nominalKey, capabilityList)
 
 {-| The module with every integer literal in expression position resolved to
     the kind checking gave its span. -}
-resolveLiterals :: Map Span Text -> Map Span [Type] -> Map Span SubscriptKey -> Module -> Module
-resolveLiterals kinds selections subscripts = walk (Facts kinds selections subscripts False)
+resolveLiterals :: Map Span Text -> Map Span [Type] -> Map Span ProviderSelection -> Map Span OwnerSelection -> Set Span -> Map Span SubscriptKey -> Module -> Module
+resolveLiterals kinds selections providers owners moves subscripts = walk (Facts kinds selections providers owners moves subscripts False)
 
 {-| Lower only generated owner annotations into printable ordinary applications. -}
 resolveOwnerSelections :: Map Span [Type] -> Module -> Module
 resolveOwnerSelections selections
   | Map.null selections = id
-  | otherwise = walk (Facts Map.empty selections Map.empty True)
+  | otherwise = walk (Facts Map.empty selections Map.empty Map.empty Set.empty Map.empty True)
 
 data Facts = Facts
   { factKinds :: !(Map Span Text)
   , factSelections :: !(Map Span [Type])
+  , factProviders :: !(Map Span ProviderSelection)
+  , factOwners :: !(Map Span OwnerSelection)
+  , factMoves :: !(Set Span)
   , factSubscripts :: !(Map Span SubscriptKey)
   , factOwnersOnly :: !Bool
   }
@@ -90,6 +99,15 @@ typeSyntax spanValue held = Located spanValue $ case held of
     first : rest -> NamedType (ModuleName (first :| rest)) (map recurse arguments)
     [] -> InvalidType
   RigidType name -> NamedType (ModuleName (NonEmpty.singleton name)) []
+  AppliedType headType arguments -> case locatedValue (recurse headType) of
+    NamedType path prefix -> NamedType path (prefix <> map recurse arguments)
+    _ -> InvalidType
+  DynamicTypeValue owner -> case locatedValue (recurse (NominalType owner [])) of
+    NamedType path _ -> DynamicType path
+    _ -> InvalidType
+  FunctionTypeValue asynchronous inputs result -> FunctionType asynchronous (map recurse inputs) (recurse result)
+  RestrictedType capabilities target -> UnsafeType (map (Located spanValue) (capabilityList capabilities)) (recurse target)
+  NeverType -> NamedType (ModuleName (NonEmpty.singleton "Never")) []
   TupleTypeValue members -> TupleType (map recurse members)
   ReferenceTypeValue mutable target -> ReferenceType mutable (recurse target)
   UnitTypeValue -> UnitType
@@ -140,12 +158,80 @@ instance (Walk a, Typeable a) => Walk (Located a) where
     Just Refl
       | not (factOwnersOnly kinds), Just call <- subscriptCall kinds spanValue value ->
           Located spanValue call
+      | not (factOwnersOnly kinds), NameExpression (_ :| []) <- value, Set.member spanValue (factMoves kinds) ->
+          moved spanValue value
+      | not (factOwnersOnly kinds), RecordExpression (ModuleName path) fields <- value ->
+          let selected = case Map.lookup spanValue (factOwners kinds) of
+                Just (VariantOwner owner label names) -> ModuleName ("::sum::" :| (nominalKey owner : label : names))
+                Just (ConcreteOwner owner) -> ModuleName (nominalKey owner :| [])
+                _ -> ModuleName (NonEmpty.last path :| [])
+           in Located spanValue (RecordExpression selected (walk kinds fields))
       | not (factOwnersOnly kinds), LiteralExpression literal <- value ->
           Located spanValue (LiteralExpression (resolveOne (factKinds kinds) spanValue literal))
       | not (factOwnersOnly kinds) || hasSelectedOwner value
       , Just chosen <- Map.lookup spanValue (factSelections kinds) ->
-          Located spanValue (select spanValue chosen (walk kinds value))
-    _ -> Located spanValue (walk kinds value)
+          Located spanValue (select spanValue chosen (selectProvider kinds spanValue (walk kinds value)))
+      | not (factOwnersOnly kinds) ->
+          Located spanValue (selectProvider kinds spanValue (walk kinds value))
+    _ -> case eqT :: Maybe (a :~: TypeSyntax) of
+      Just Refl
+        | not (factOwnersOnly kinds)
+        , Just selected <- Map.lookup spanValue (factProviders kinds)
+        , NamedType _ arguments <- value ->
+            typeSyntax spanValue (NominalType (providerIdentity selected) []) `withArguments` walk kinds arguments
+      _ -> case eqT :: Maybe (a :~: Pattern) of
+        Just Refl
+          | not (factOwnersOnly kinds)
+          , Just (VariantOwner owner label _) <- Map.lookup spanValue (factOwners kinds)
+          , RecordPattern (Just _) fields rest <- value ->
+              Located spanValue (RecordPattern (Just (ModuleName ("::sum::" :| [nominalKey owner, label])))
+                (walk kinds fields) rest)
+          | not (factOwnersOnly kinds)
+          , Just (ConcreteOwner owner) <- Map.lookup spanValue (factOwners kinds)
+          , ConstructorPattern (ModuleName path) arguments <- value ->
+              Located spanValue (ConstructorPattern
+                (ModuleName ((nominalKey owner <> "." <> NonEmpty.last path) :| []))
+                (walk kinds arguments))
+          | not (factOwnersOnly kinds)
+          , Just (ConcreteOwner owner) <- Map.lookup spanValue (factOwners kinds)
+          , RecordPattern (Just _) fields rest <- value ->
+              Located spanValue (RecordPattern (Just (ModuleName (nominalKey owner :| [])))
+                (walk kinds fields) rest)
+        _ -> Located spanValue (walk kinds value)
+   where
+    withArguments (Located at (NamedType path _)) arguments = Located at (NamedType path arguments)
+    withArguments other _ = other
+
+moved :: Span -> Expression -> Located Expression
+moved at value = Located at (UnaryExpression moveOperator (Located at value))
+
+{-| Resolved member symbols cannot be spelled by a source identifier. -}
+selectProvider :: Facts -> Span -> Expression -> Expression
+selectProvider facts at value
+  | not (factOwnersOnly facts)
+  , Just (VariantOwner owner label _) <- Map.lookup at (factOwners facts)
+  , constructorReference value =
+      RecordExpression (ModuleName ("::constructor::" :| [nominalKey owner, label])) []
+  | not (factOwnersOnly facts)
+  , Just (TraitMethodOwner owner) <- Map.lookup at (factOwners facts)
+  , Just member <- methodName value =
+      NameExpression ("::trait-method::" :| [nominalKey owner, member])
+  | otherwise = selectMember value
+ where
+  methodName (NameExpression path) = Just (NonEmpty.last path)
+  methodName (MemberExpression _ member) = Just (locatedValue member)
+  methodName _ = Nothing
+  constructorReference NameExpression{} = True
+  constructorReference MemberExpression{} = True
+  constructorReference _ = False
+  selectMember expression = case expression of
+    MemberExpression target (Located memberAt member)
+      | not (factOwnersOnly facts), Just (ConcreteOwner owner) <- Map.lookup at (factOwners facts) ->
+          MemberExpression (Located (locatedSpan target) (NameExpression (nominalKey owner :| [])))
+            (Located memberAt member)
+      | not (factOwnersOnly facts), Just selected <- Map.lookup at (factProviders facts) ->
+          MemberExpression target (Located memberAt ("::" <> nominalKey (providerIdentity selected) <> "::" <> member))
+    _ -> value
 
 {-| Indexing or assignment through `[]` on a type implementing `Std.Index`, as
     the call it stands for. -}
@@ -229,7 +315,26 @@ instance Walk FieldDeclaration
 instance Walk Variant
 instance Walk VariantPayload
 instance Walk Trait
-instance Walk Impl
+instance Walk Impl where
+  walk facts value = projected{implTarget = selectedTarget, implTrait = selectedTrait}
+   where
+    projected = to (gwalk facts (from value))
+    selectedTrait = case Map.lookup (locatedSpan (implTrait value)) (factProviders facts) of
+      Just selected | not (factOwnersOnly facts) -> typeSyntax (locatedSpan (implTrait value))
+        (NominalType (providerIdentity selected) (providerArguments selected))
+      _ -> implTrait projected
+    selectedTarget = case Map.lookup (locatedSpan (implTarget value)) (factOwners facts) of
+      Just (ImplementationOwner target) | not (factOwnersOnly facts) ->
+        typeSyntax (locatedSpan (implTarget value)) target
+      _ -> legacyTarget
+    legacyTarget = case implTarget projected of
+      Located at (NamedType _ arguments)
+        | not (factOwnersOnly facts), Just (ConcreteOwner owner) <- Map.lookup (locatedSpan (implTarget value)) (factOwners facts)
+        , Located _ (NamedType path _) <- typeSyntax at (NominalType owner []) ->
+            Located at (NamedType path arguments)
+      other -> other
+instance Walk AttributeDeclarationValue
+instance Walk AttributeParameter
 instance Walk Macro
 instance Walk MacroParam
 instance Walk MacroKind
@@ -248,7 +353,28 @@ instance Walk ArrayRest
 instance Walk FieldPattern
 instance Walk Foreign
 instance Walk ForeignFunction
+instance Walk ForeignClass
+instance Walk ForeignMethod
+instance Walk ForeignCallbackGroup
+instance Walk ForeignCallbackMember
+instance Walk ForeignDelegate
+instance Walk ForeignDelegateMethod
+instance Walk ForeignLength where
+  walk _ value = value
+instance Walk ForeignCallbackPassing where
+  walk _ value = value
+instance Walk ForeignCallback
+instance Walk ForeignCallbackParameter
 instance Walk ForeignParameter
-instance Walk FieldInit
+{-| A field written by its name alone uses the local of that name, and moves
+    it when ownership checking says so. -}
+instance Walk FieldInit where
+  walk facts field = case fieldInitValue field of
+    Nothing
+      | not (factOwnersOnly facts), Set.member at (factMoves facts) ->
+          field{fieldInitValue = Just (moved at (NameExpression (locatedValue (fieldInitName field) :| [])))}
+     where
+      at = locatedSpan (fieldInitName field)
+    _ -> to (gwalk facts (from field))
 instance Walk MatchArm
 instance Walk Expression

@@ -81,6 +81,8 @@ DEPTH 0.30 (SHALLOW by intent). It is a single normative list; deepening it befo
 - **Q:** Are wired-in and prelude names one list or two? **A:** Two, in separate scope layers. _Rationale:_ splitting wired-in types from the prelude module is what makes the prelude replaceable while keeping primitives inviolable, and Pudu wants both properties. _Rejected:_ one flat builtin list, which would make `Int` shadowable and `Drop` unremovable — precisely backwards.
 - **Q:** How is the implicit import disabled? **A:** By importing the prelude explicitly. _Rationale:_ it reuses syntax the language already has instead of adding a pragma or compiler flag. _Rejected:_ a `NoImplicitPrelude`-style flag before the language has any flags.
 
+Resolved Grill Log: `urlEncodeComponent` (issue #1007) is a discoverable primitive name, and its signature and execution stay in the checker and evaluator.
+
 ## Cryptographic primitive names
 
 The pure value vocabulary includes `sha3_256Of`, `sha3_512Of`, `blake2b256Of`, `blake2b512Of`,
@@ -92,7 +94,7 @@ public wrappers while these remain language-runtime primitives.
 
 ## Desktop capability names
 
-`desktopOpen`, `desktopPresent`, `desktopPump`, `desktopInputs`, `desktopClipboardRead`, `desktopClipboardWrite`, `desktopAccessibility`, `desktopAccessibilityReport`, `desktopMenu`, `desktopMenuReport`, and `desktopClose` are discoverable effect values.
+`desktopOpen`, `desktopPresent`, `desktopPump`, `desktopInputs`, `desktopConfigure`, `desktopClipboardRead`, `desktopClipboardWrite`, `desktopAccessibility`, `desktopAccessibilityReport`, `desktopMenu`, `desktopMenuReport`, and `desktopClose` are discoverable effect values.
 Resolved Grill Log: keep the low-level names out of ordinary application documentation; the typed
 standard-library wrapper is the public contract.
 
@@ -172,7 +174,7 @@ Adds the 12 primitive names to `preludeSymbols`:
 `bufferAlloc`, `bufferReadU64`, `bufferWriteU64`, `bufferScanU64`, `bufferCopy`, `bufferSize`,
 `swissTableEmpty`, `swissTableLookup`, `swissTableInsert`, `swissTableDelete`, `swissTableEntries`,
 and `swissTableSize`. They are resolved in user code and STD modules without qualified import prefixes.
-`csvRecords`, the native record scan behind [[Std Csv]], and `jsonDecode` and `jsonEncode`, the native
+`csvRecords`, the native record scan behind [[Std Csv]], `binaryEncode` and `binaryDecode`, the node codec behind [[Std Binary]], and `jsonDecode` and `jsonEncode`, the native
 decoder and encoder behind [[Std Json]], and `xmlDecode`, the native reader behind [[Std Xml]], are
 prelude names on the same terms.
 
@@ -217,6 +219,20 @@ its atomic byte replacement effect. [[Type Check Prelude]] owns the signature an
 Resolved Grill Log: register only the primitive's name here; retain phase-owned
 arity, typing and filesystem behavior.
 
+`clockNanos` is an effect value name beside `clock` (#670).
+
+## Binary64 kernels
+
+Prelude value names include `map floatKernelName floatKernels`, so resolution, checking and
+evaluation agree. A module may shadow a kernel name like any prelude value.
+
+Lane kernel names are listed from `laneKernels` beside them.
+
+## Desktop and signature names (#833)
+
+Reserves the Ed25519, WebView, `modifiedTime` and `executablePath` names so name resolution and
+checking agree on them.
+
 ## Referenced by
 
 [[src/Pudu/Semantic/_MOC]] · [[Name Resolution]] · [[grammar/pudu]]
@@ -237,3 +253,28 @@ by name. Preserve persistence, key representatives, duplicate counts, checked In
 overflow, and E7008 for unorderable keys or values. Do not scan complete maps on every add.
 
 mutexAcquireWithin is discoverable as an effect name. Resolved Grill Log (#476): this list owns names only; admission and signatures retain their phase owners.
+
+## Raw text-byte access (#527)
+
+Expose textByteAt(Str, Int) -> Option[UInt8] as a pure primitive with a new
+appended TextByteAtBuiltin tag and canonical name. Read the Text backing
+array in O(1) only after comparing the mathematical offset with its byte
+length. Negative, past-end and out-of-host-range offsets answer None; no
+intermediate byte copy or malformed UTF-8 text is constructed. Wrong argument
+shape/arity retains E7001/E7003 at the call span.
+
+Resolved Grill Log: scalar boundaries constrain text slices, not byte reads;
+return an exact UInt8 and keep naming, typing, installation and pure dispatch
+synchronized. Existing text primitives and packed identities are unchanged.
+
+## Joined scope retirement (#480)
+
+Register mutexClose as an ordinary primitive value name. Resolved Grill Log: naming owns neither signature nor lifecycle policy.
+
+Resolved Grill Log: `htmlRender` is a prelude name.
+
+## httpHeaderPairs name (#1021)
+
+`httpHeaderPairs` is in the prelude name list beside `urlEncodeComponent`, so a program names it without an import.
+
+Resolved Grill Log: the name appears in every layer that lists prelude names, so resolution and checking cannot disagree.

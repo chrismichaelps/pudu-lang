@@ -1,0 +1,13 @@
+module ImportedReplacement
+
+import Std.Path as Path
+
+@deprecated("0.1.4", "paths are joined by Std.Path")
+@use_instead("Std.Path.join")
+export fn glue(left: Str, right: Str) -> Str { left + "/" + right }
+
+@deprecated("0.1.4", "no such path function")
+@use_instead("Std.Path.glueAll")
+export fn stick(left: Str, right: Str) -> Str { left + right }
+
+export fn main() -> Int { 0 }

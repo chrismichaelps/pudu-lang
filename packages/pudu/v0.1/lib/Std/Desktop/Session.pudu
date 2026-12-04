@@ -1,0 +1,286 @@
+@since("0.1.4")
+module Std.Desktop.Session
+
+import Std.Auth.OAuth as OAuth
+import Std.Bytes as Bytes
+import Std.Concurrent.Cancel as Cancel
+import Std.Concurrent as Concurrent
+import Std.Concurrent.Timer as Timer
+import Std.Desktop.System as System
+import Std.Desktop.Vault as Vault
+import Std.Http.Client as Client
+import Std.Http as Http
+import Std.Http.Message as Message
+import Std.Net as Net
+import Std.Net.Read as Read
+
+/// Where a session's refresh token is kept in the operating system's
+/// credential store: one service and account per signed-in identity.
+export type Keeper = { service: Str, account: Str }
+
+/// Why a session step failed: the protocol, the credential store, or the
+/// loopback listener the redirect arrives on.
+export type SessionError = Flow(OAuth.OAuthError) | Store(Vault.VaultError) | Listen(Str)
+
+/// How long a sign-in waits for the person to finish in the browser.
+export const SIGN_IN_MILLIS: Int = 300000
+
+/// The redirect path the provider must have registered for loopback clients.
+export const CALLBACK_PATH: Str = "/callback"
+
+/// The most bytes of a redirect request head read before it is refused.
+const HEAD_LIMIT: Int = 16384
+
+/// How long one connection may take to send its request head; a browser's idle
+/// speculative connection is dropped after this instead of stalling the loop.
+const HEAD_MILLIS: Int = 3000
+
+/// How long the deadline waker waits to connect to the listener it wakes.
+const WAKE_CONNECT_MILLIS: Int = 1000
+
+/// Signs in through the system browser: a loopback listener on an ephemeral
+/// 127.0.0.1 port receives the redirect, the code is exchanged with its PKCE
+/// verifier, and the refresh token is kept under `keeper`. The listener
+/// answers exactly one matching redirect and closes; other paths get 404.
+export fn signIn(provider: &OAuth.Provider, keeper: &Keeper, millis: Int) -> Result[OAuth.Tokens, SessionError] {
+  let _secure = flowed(OAuth.checked(provider)) ?
+  let listener = listened(Net.listenLocal(0)) ?
+  let port = match Net.portOf(&listener) {
+    case Ok(found) => found
+    case Err(_) => { return closedWith(&listener, Listen("the loopback port could not be read")) }
+  }
+  let attempt = match OAuth.begin("http://127.0.0.1:" + display(port) + CALLBACK_PATH) {
+    case Ok(found) => found
+    case Err(problem) => { return closedWith(&listener, Flow(problem)) }
+  }
+  if !System.openExternal(OAuth.authorizeUrl(provider, &attempt)) {
+    return closedWith(&listener, Listen("the system browser could not be opened"))
+  }
+  let redirected = redirect(&listener, port, &attempt, millis)
+  let _closed = Net.closeListener(&listener)
+  let code = flowed(redirected) ?
+  let granted = flowed(exchange(&OAuth.exchangeRequest(provider, &attempt, code), None)) ?
+  kept(keeper, &granted) ?
+  Ok(granted)
+}
+
+/// The session a previous launch left: signed out when nothing is kept,
+/// otherwise the outcome of renewing the kept refresh token. An unreachable
+/// server answers `Offline` with no usable access token until it can renew.
+export fn restore(provider: &OAuth.Provider, keeper: &Keeper) -> OAuth.Phase {
+  match Vault.read(keeper.service, keeper.account) {
+    case Ok(token) => renewed(provider, keeper, &OAuth.Tokens{access: "", refresh: Some(token), idToken: None, granted: "", expiresAt: 0})
+    case Err(_) => OAuth.SignedOut
+  }
+}
+
+/// Renews `phase` when its token is due at `nowMillis`; any other phase is
+/// returned as it is. A rotated refresh token replaces the kept one, and a
+/// refused one is forgotten.
+export fn refresh(provider: &OAuth.Provider, keeper: &Keeper, phase: &OAuth.Phase, nowMillis: Int) -> OAuth.Phase {
+  match *phase {
+    case OAuth.Active(held) if OAuth.due(&held, nowMillis) => renewed(provider, keeper, &held)
+    case OAuth.Offline(held) => renewed(provider, keeper, &held)
+    case _ => *phase
+  }
+}
+
+/// Signs out: the provider is asked to revoke the refresh token (or the access
+/// token when there is none) as a courtesy that may fail, and the kept token
+/// is deleted whatever the provider answered.
+export fn signOut(provider: &OAuth.Provider, keeper: &Keeper, phase: &OAuth.Phase) -> Result[(), SessionError] {
+  let held = match *phase {
+    case OAuth.Active(found) => Some(found)
+    case OAuth.Offline(found) => Some(found)
+    case OAuth.SignedOut => None
+  }
+  match held {
+    case Some(found) => {
+      let token = match found.refresh { case Some(renewable) => renewable case None => found.access }
+      match OAuth.revokeRequest(provider, token) {
+        case Some(request) if OAuth.secureEndpoint(request.target) => {
+          let _revoked = Client.send(&request, &Client.Limits{..Client.limits(), followRedirects: false})
+        }
+        case _ => ()
+      }
+    }
+    case None => ()
+  }
+  forgotten(keeper)
+}
+
+/// The page the browser shows once the redirect has been read.
+export fn page(outcome: &Result[Str, OAuth.OAuthError]) -> Http.Response {
+  match *outcome {
+    case Ok(_) => Message.respond(200, "text/plain; charset=utf-8", "Signed in. You can close this window and return to the application.")
+    case Err(problem) => Message.respond(400, "text/plain; charset=utf-8", "Sign-in failed: " + OAuth.explain(&problem))
+  }
+}
+
+/// The query of a redirect target for the callback path, or `None` for any other path.
+export fn callbackQuery(target: Str) -> Option[Str] {
+  if target == CALLBACK_PATH { return Some("") }
+  if target.startsWith(CALLBACK_PATH + "?") { return Some(target.slice(CALLBACK_PATH.length() + 1, target.length())) }
+  None
+}
+
+// Waits for the redirect until `millis` pass. A waker thread connects to the
+// listener once the deadline passes, so the blocking accept returns and the
+// loop sees the deadline instead of waiting for a browser that never comes.
+fn redirect(listener: &Net.Listener, port: Int, attempt: &OAuth.Attempt, millis: Int) -> Result[Str, OAuth.OAuthError] {
+  let deadline = clock() + millis
+  let stop = Cancel.token()
+  let _waker = Concurrent.start(fn() -> () {
+      if Timer.sleepCancelable(millis, &stop) {
+        match Net.connectWithin("127.0.0.1", port, WAKE_CONNECT_MILLIS) {
+          case Ok(connection) => { let _closed = Net.close(&connection) }
+          case Err(_) => ()
+        }
+      }
+    })
+  loop {
+    let connection = match Net.accept(listener) {
+      case Ok(found) => found
+      case Err(problem) => { return stopped(&stop, Err(OAuth.Network(netReason(&problem)))) }
+    }
+    if clock() >= deadline {
+      let _closed = Net.close(&connection)
+      return stopped(&stop, Err(OAuth.TimedOut))
+    }
+    match answered(&connection, attempt, deadline) {
+      case Some(outcome) => { return stopped(&stop, outcome) }
+      case None => ()
+    }
+  }
+}
+
+// Reads one request on `connection` and answers it. `None` for a request that
+// must not end the sign-in: another path (a favicon, a probe), a head that
+// does not arrive in time, or a callback whose state is not this attempt's,
+// which any web page or local process could send to the loopback port.
+fn answered(connection: &Net.Connection, attempt: &OAuth.Attempt, deadline: Int) -> Option[Result[Str, OAuth.OAuthError]] {
+  let soon = clock() + HEAD_MILLIS
+  let expires = if soon < deadline { soon } else { deadline }
+  let head = match Read.until(connection, &"\r\n\r\n".toBytes(), HEAD_LIMIT, expires) {
+    case Ok((found, _)) => found
+    case Err(_) => {
+      let _closed = Net.close(connection)
+      return None
+    }
+  }
+  let target = match Bytes.toText(&head) {
+    case Ok(text) => match Message.parseHead(text) { case Ok(request) => request.target case Err(_) => "" }
+    case Err(_) => ""
+  }
+  match callbackQuery(target) {
+    case Some(query) => {
+      let outcome = OAuth.callback(attempt, query)
+      let _sent = Net.sendText(connection, Message.renderResponse(&page(&outcome)))
+      let _closed = Net.close(connection)
+      match outcome {
+        case Err(OAuth.StateMismatch) => None
+        case _ => Some(outcome)
+      }
+    }
+    case None => {
+      let _sent = Net.sendText(connection, Message.renderResponse(&Message.respondEmpty(404)))
+      let _closed = Net.close(connection)
+      None
+    }
+  }
+}
+
+fn renewed(provider: &OAuth.Provider, keeper: &Keeper, held: &OAuth.Tokens) -> OAuth.Phase {
+  let token = match held.refresh {
+    case Some(found) => found
+    case None => { return if clock() < held.expiresAt { OAuth.Active(*held) } else { OAuth.SignedOut } }
+  }
+  let outcome = exchange(&OAuth.refreshRequest(provider, token), held.refresh)
+  let phase = OAuth.settled(held, &outcome)
+  // A provider that rotates refresh tokens refuses one another renewal already
+  // spent; the token that renewal kept is current, so it is used instead of
+  // signing out and deleting it.
+  match (phase, Vault.read(keeper.service, keeper.account)) {
+    case (OAuth.SignedOut, Ok(current)) if current != token => {
+      return renewed(provider, keeper, &OAuth.Tokens{..*held, refresh: Some(current)})
+    }
+    case _ => ()
+  }
+  match phase {
+    case OAuth.Active(fresh) if fresh.refresh != held.refresh => { let _kept = kept(keeper, &fresh) }
+    case OAuth.SignedOut => { let _forgot = forgotten(keeper) }
+    case _ => ()
+  }
+  phase
+}
+
+// Token endpoint requests never follow redirects: a redirect would replay the
+// code, verifier or refresh token to wherever it points.
+fn exchange(request: &Http.Request, carried: Option[Str]) -> Result[OAuth.Tokens, OAuth.OAuthError] {
+  if !OAuth.secureEndpoint(request.target) {
+    return Err(OAuth.Malformed("every OAuth endpoint must use HTTPS"))
+  }
+  match Client.send(request, &Client.Limits{..Client.limits(), followRedirects: false}) {
+    case Ok(response) => OAuth.tokens(&response, now(), carried)
+    case Err(Client.TimedOut(_)) => Err(OAuth.TimedOut)
+    case Err(problem) => Err(OAuth.Network(Client.explain(&problem)))
+  }
+}
+
+fn kept(keeper: &Keeper, held: &OAuth.Tokens) -> Result[(), SessionError] {
+  match held.refresh {
+    case Some(token) => stored(Vault.store(keeper.service, keeper.account, token))
+    case None => Ok(())
+  }
+}
+
+fn forgotten(keeper: &Keeper) -> Result[(), SessionError] {
+  match Vault.delete(keeper.service, keeper.account) {
+    case Ok(_) => Ok(())
+    case Err(Vault.NotFound(_)) => Ok(())
+    case Err(problem) => Err(Store(problem))
+  }
+}
+
+fn stored(result: Result[(), Vault.VaultError]) -> Result[(), SessionError] {
+  match result {
+    case Ok(_) => Ok(())
+    case Err(problem) => Err(Store(problem))
+  }
+}
+
+fn listened(result: Result[Net.Listener, Net.NetError]) -> Result[Net.Listener, SessionError] {
+  match result {
+    case Ok(found) => Ok(found)
+    case Err(problem) => Err(Listen(netReason(&problem)))
+  }
+}
+
+fn flowed[T](result: Result[T, OAuth.OAuthError]) -> Result[T, SessionError] {
+  match result {
+    case Ok(found) => Ok(found)
+    case Err(problem) => Err(Flow(problem))
+  }
+}
+
+fn closedWith[T](listener: &Net.Listener, problem: SessionError) -> Result[T, SessionError] {
+  let _closed = Net.closeListener(listener)
+  Err(problem)
+}
+
+fn stopped(stop: &Cancel.Token, outcome: Result[Str, OAuth.OAuthError]) -> Result[Str, OAuth.OAuthError] {
+  let _cancelled = Cancel.cancel(stop, "the redirect arrived")
+  outcome
+}
+
+fn netReason(problem: &Net.NetError) -> Str {
+  match *problem {
+    case Net.Refused(why) => "refused: " + why
+    case Net.Unresolved(why) => "unresolved: " + why
+    case Net.Closed => "the connection closed"
+    case Net.AddressInUse(port) => "port " + display(port) + " is in use"
+    case Net.NetOperationTimedOut => "the operation timed out"
+    case Net.NotText => "the peer sent bytes that are not text"
+    case Net.Other(why) => why
+  }
+}

@@ -1,0 +1,20 @@
+module UsesVerifyOrigin
+
+import Std.Http.Server.Security as Security
+
+/// One digit per case: 1 when the origin is accepted.
+fn digit(accepted: Bool) -> Str { if accepted { "1" } else { "0" } }
+
+export fn main() -> Str {
+  let host = "app.example.com"
+  digit(Security.verifyOrigin(Some("https://app.example.com"), None, host))
+    + digit(Security.verifyOrigin(Some("https://APP.Example.com"), None, host))
+    + digit(Security.verifyOrigin(None, Some("https://app.example.com/form?step=2"), host))
+    + digit(Security.verifyOrigin(Some("http://localhost:8080"), None, "localhost:8080"))
+    + digit(Security.verifyOrigin(Some("https://app.example.com.attacker.net"), None, host))
+    + digit(Security.verifyOrigin(None, Some("https://attacker.net/?next=app.example.com"), host))
+    + digit(Security.verifyOrigin(Some("https://app.example.com@attacker.net"), None, host))
+    + digit(Security.verifyOrigin(Some("app.example.com"), None, host))
+    + digit(Security.verifyOrigin(Some("http://localhost:9090"), None, "localhost:8080"))
+    + digit(Security.verifyOrigin(None, None, host))
+}

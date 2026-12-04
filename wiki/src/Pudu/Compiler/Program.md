@@ -93,6 +93,7 @@ compileProgramSourceOver :: Map FilePath Text -> FilePath -> Source -> IO Progra
   entries are consumed instead of retaining every token stream for a final map
   difference. Each valid module contributes its frontend findings through its
   compile result exactly once.
+- After diagnostics are collected, `finish` passes them through [[Lifecycle Ledger]]'s `explainRemoved` and sorts the result. An unresolved name that a removal ledger lists becomes E3114; no other diagnostic changes. A program with no unresolved-name diagnostic reads no ledger.
 - `finish` prepares one [[Type Interface Graph]] from every admitted module's interface and every
   module checks against it, so interface order, collection, and installation happen once per
   program rather than once per module.
@@ -110,7 +111,7 @@ compileProgramSourceOver :: Map FilePath Text -> FilePath -> Source -> IO Progra
 
 ### Linkage
 
-- **Requires:** [[Compiler Pipeline]], [[Semantic Interface]], [[Type Interface]], [[Parser]], [[Source]], [[Diagnostic Model]], [[Syntax Tree]], [[Pudu Version]], [[grammar/pudu]].
+- **Requires:** [[Compiler Pipeline]], [[Lifecycle Ledger]], [[Semantic Interface]], [[Type Interface]], [[Parser]], [[Source]], [[Diagnostic Model]], [[Syntax Tree]], [[Pudu Version]], [[grammar/pudu]].
 - **Consumed by:** [[Pudu CLI]], [[Repl Session]], focused graph tests, and later build/package tooling.
 
 ## Algorithm
@@ -193,9 +194,13 @@ stayed unchanged; no timestamps, direct-callee guess or global state.
 - A project manifest later supplies the source root and additional package roots without changing graph or interface semantics.
 - Incremental builds may cache frontend/interface fingerprints behind the same deterministic result.
 
+## Lifecycle settings (#1084)
+
+The lifecycle settings are read once per program by `lifecycleSettingsFor` from [[Lifecycle Settings]], in `discoverFrom` after the module walk and before `finish`. The root's source path selects the manifest above it. The settings (accepted features and the release target) are then carried in the compile context, so no module of the program reads the manifest again and every module is judged against one set. A program whose root cannot be read, parsed, or whose module header disagrees with its path uses `noSettings`.
+
 ## Referenced by
 
-[[src/Pudu/Compiler/_MOC]] · [[Compiler Pipeline]] · [[Pudu CLI]] · [[Repl Session]] · [[Type Interface]] · [[Semantic Interface]] · [[Type Interface Graph]] · [[Compiler Cache]]
+[[src/Pudu/Compiler/_MOC]] · [[Compiler Pipeline]] · [[Pudu CLI]] · [[Repl Session]] · [[Type Interface]] · [[Semantic Interface]] · [[Type Interface Graph]] · [[Compiler Cache]] · [[Lifecycle Settings]]
 
 ## Dependency-aware folding (#373)
 

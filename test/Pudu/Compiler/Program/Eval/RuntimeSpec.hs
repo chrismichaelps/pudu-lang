@@ -48,6 +48,7 @@ testRuntimeEvaluation = do
   measurements <- runEntry "test-fixtures/stdlib/UsesBench.pudu"
   threads <- runEntry "test-fixtures/stdlib/UsesConcurrent.pudu"
   enterpriseSsr <- runEntry "test-fixtures/stdlib/UsesEnterpriseSsr.pudu"
+  origins <- runEntry "test-fixtures/stdlib/UsesVerifyOrigin.pudu"
   jwtApp <- runEntry "test-fixtures/stdlib/UsesJwt.pudu"
   callbacks <- runEntry "test-fixtures/stdlib/UsesCallbacks.pudu"
   scoped2 <- runEntry "test-fixtures/stdlib/UsesVariantScope.pudu"
@@ -317,7 +318,7 @@ testRuntimeEvaluation = do
         check that only asked one of them. -}
     , counterexample
         "every byte operation answers the bytes it says it answers"
-        (octets === Just "55")
+        (octets === Just "60")
     {-| Every export of the environment module that a running program may ask
         for. What the machine holds is not this fixture's to state, so each
         answer is checked against another answer that must agree with it: the
@@ -402,6 +403,8 @@ testRuntimeEvaluation = do
     , counterexample
         "enterprise SSR compiles unboxed buffers, streams suspense chunks, and enforces 1-RTT resilience"
         (enterpriseSsr === Just "110")
+    , counterexample "an origin is accepted only when its authority is exactly the expected host"
+        (origins === Just "\"1111000000\"")
     , counterexample
         "RFC 7519 JSON Web Tokens encode, decode, and validate signatures and claims"
         (jwtApp === Just "18")

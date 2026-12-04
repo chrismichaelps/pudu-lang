@@ -70,3 +70,15 @@ instantiated to one.
 
 - **Q:** Is an element read through `[]` on a type implementing `Std.Index` a place? **A:** Only as a whole assignment target, through `setIndex` ([[Type Check Subscript]]), and only when its target may be written. A field of it, or a loan of it, is `E3096`, because `index` answered a copy (#534).
 
+
+
+## Resolved Grill Log for #877 — Restricted lending
+
+Use the enclosed function signature of a capability-restricted callee for
+place checks. Capabilities govern the call and leave the parameter's loan
+mode available for overlap checking. Shared reads may overlap one another. A
+shared loan and an exclusive loan of the same place conflict.
+
+## Resolved Grill Log for #877 — Direct nullable loans
+
+Skip absent nullable loans during overlap checking. Present shared and mutable arguments retain their usual place checks.

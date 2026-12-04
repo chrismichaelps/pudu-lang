@@ -66,7 +66,7 @@ instantiateAggregateIn reflected (Located at template) target trait writtenTarge
         (Map.singleton (locatedValue (deriveParameter template)) writtenTarget) Map.empty Nothing
   methods <- mapM (locatedFunction 0 context) (deriveFunctions template)
   parameters <- mapM (typeParameter 0 context{substitutions = Map.empty}) (typeTypeParams target)
-  pure (Impl parameters trait writtenTarget [] methods)
+  pure (Impl parameters trait writtenTarget [] methods [])
 
 locatedFunction :: Int -> Context -> Located Function -> Residual (Located Function)
 locatedFunction depth context (Located at value) =
@@ -148,11 +148,11 @@ statement :: Int -> Context -> Located Statement -> Residual (Located Statement,
 statement depth context (Located at value) = do
   withinDepth depth at
   (next, after) <- case value of
-    DeclarationStatement (Located declarationAt (BindingDeclaration visibility kind name written initial)) -> do
+    DeclarationStatement (Located declarationAt (BindingDeclaration visibility kind name written initial declared)) -> do
       initialized <- expression (depth + 1) context initial
       annotated <- mapM (syntax depth context) written
       renamed <- retag name
-      declaration <- generated declarationAt (BindingDeclaration visibility kind renamed annotated initialized)
+      declaration <- generated declarationAt (BindingDeclaration visibility kind renamed annotated initialized declared)
       pure (DeclarationStatement declaration, shadow [locatedValue name] context)
     DeclarationStatement (Located declarationAt (FunctionDeclaration held)) -> do
       held' <- function (depth + 1) context held
@@ -281,7 +281,11 @@ expression depth context original@(Located at value) = do
     IfExpression condition success failure -> do
       condition' <- recurse condition
       case locatedValue condition' of
-        LiteralExpression (BoolValue True) -> recurseBlock success >>= out . BlockExpression
+        LiteralExpression (BoolValue True) -> case failure of
+          Just _ -> recurseBlock success >>= out . BlockExpression
+          Nothing -> do
+            success' <- recurseBlock success
+            out (IfExpression condition' success' Nothing)
         LiteralExpression (BoolValue False) -> case failure of
           Just held -> recurse held
           Nothing -> generated at (Block [] Nothing) >>= out . BlockExpression
@@ -360,9 +364,9 @@ expression depth context original@(Located at value) = do
             result <- literal $ case locatedValue fallback' of
               LiteralExpression (StringValue _) -> writtenLiteral held
               _ -> held
-            case locatedValue fallback' of
-              LiteralExpression _ -> pure result
-              _ -> do
+            if effectFree (locatedValue fallback')
+              then pure result
+              else do
                 evaluated <- generated at (ExpressionStatement fallback')
                 preserved <- generated at (Block [evaluated] (Just result))
                 out (BlockExpression preserved)
@@ -375,6 +379,17 @@ expression depth context original@(Located at value) = do
       LiteralExpression (StringValue key) -> pure key
       _ -> refuse (locatedSpan held) "a reflected attribute name must be known at compile time"
 
+
+{-| A fallback with nothing to observe when it is skipped: literals, names, and
+    unary or binary operators over them. Any other expression may have
+    effects, so the expansion still evaluates it once. -}
+effectFree :: Expression -> Bool
+effectFree fallback = case fallback of
+  LiteralExpression _ -> True
+  NameExpression _ -> True
+  UnaryExpression _ operand -> effectFree (locatedValue operand)
+  BinaryExpression left _ right -> effectFree (locatedValue left) && effectFree (locatedValue right)
+  _ -> False
 unroll :: Int -> Context -> Span -> ComptimeFor -> Residual (Located Expression)
 unroll depth context at loop = case locatedValue (comptimeForSource loop) of
   CallExpression callee [] | reflectedName context callee == Just "fields" -> do

@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Text.Source
 
 /// Byte storage and ascending line starts, built together by the constructors.

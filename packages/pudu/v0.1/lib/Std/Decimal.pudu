@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Decimal
 
 /// How to decide a digit that does not fit.
@@ -136,7 +137,7 @@ export fn parseOr(text: Str, fallback: Decimal) -> Decimal {
 export fn scale(value: Decimal) -> Int { decimalScale(value) }
 
 /// The whole number a decimal names, when it names one exactly.
-/// Answers `None` for a value with a fractional part.
+/// Answers `None` for a value with a fractional part, or one `Int` cannot hold.
 ///
 /// ## Examples
 ///

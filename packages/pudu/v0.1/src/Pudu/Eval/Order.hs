@@ -25,6 +25,7 @@ import Pudu.Eval.Value (OrdValue (..), Value (..), compareValues)
 comparableValue :: Value -> Bool
 comparableValue value = case value of
   FunctionValue _ -> False
+  TraitMethodValue{} -> False
   TaskValue{} -> False
   BuiltinValue _ -> False
   ArrayMethodValue _ _ -> False
@@ -47,5 +48,6 @@ comparableValue value = case value of
   ArrayValue members -> all comparableValue (toList members)
   BucketsValue entries -> all comparableValue (IntMap.elems entries)
   RecordValue _ fields -> all (comparableValue . snd) fields
+  NamedSumValue _ _ fields -> all (comparableValue . snd) fields
   VariantValue _ payload -> all comparableValue payload
   _ -> True

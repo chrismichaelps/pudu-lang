@@ -6,7 +6,7 @@ tags: [website, generated, documentation]
 ---
 # Website catalogue normalizer
 
-Filters documentation through `pudu api --json`, deduplicates declarations reached through more
+Filters documentation through `pudu api --json` (schema 2, [[Cli Api]]; only its `module` and `name` are read), deduplicates declarations reached through more
 than one documentation root, sorts their stable API identity, and adds the website index and
 language versions. The projection keeps only fields the server reads: module, kind, name,
 signature, and documentation. Compiler type trees and source spans stay in compiler output rather

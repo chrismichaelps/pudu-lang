@@ -83,6 +83,7 @@ parseFunctionValue visibility bodyRequired = do
           , functionReturn = returnType
           , functionConstraints = constraints
           , functionBody = body
+          , functionAttributes = []
           }
     )
 

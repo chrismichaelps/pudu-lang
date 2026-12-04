@@ -94,7 +94,7 @@ blockEmptySets (Located _ block) =
 
 statementEmptySets :: Located Tree.Statement -> [Located Expression]
 statementEmptySets (Located _ statement) = case statement of
-  Tree.DeclarationStatement (Located _ (Tree.BindingDeclaration _ _ _ _ value)) -> emptySets value
+  Tree.DeclarationStatement (Located _ (Tree.BindingDeclaration _ _ _ _ value _)) -> emptySets value
   Tree.DeclarationStatement _ -> []
   Tree.ExpressionStatement value -> emptySets value
   Tree.ReturnStatement value -> maybe [] emptySets value

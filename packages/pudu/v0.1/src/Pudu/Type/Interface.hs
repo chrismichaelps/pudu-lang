@@ -7,19 +7,22 @@ module Pudu.Type.Interface
   , interfaceExportedIdentities
   , interfaceExportedValues
   , interfaceImports
+  , interfaceLifecycle
   , interfaceIdentities
   , interfaceModule
   , interfacePrivateDeclarations
   , interfaceSkeleton
   ) where
 
+import Data.Map.Strict (Map)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName)
 import Pudu.Frontend.Syntax.Tree
-  ( Declaration (..)
+  ( AttributeDeclarationValue (..)
+  , Declaration (..)
   , Foreign (..)
   , ForeignFunction (..)
   , Function (..)
@@ -33,8 +36,12 @@ import Pudu.Frontend.Syntax.Tree
   , Parameter (..)
   , Variant (..)
   , Visibility (..)
+  , foreignCallbackNames
+  , foreignValueNames
   )
 import Pudu.Type.Value (NominalId, canonicalNominal)
+import Pudu.Lifecycle.Collect (lifecycleTable)
+import Pudu.Lifecycle.Value (Lifecycle, LifecycleKey)
 
 data TypeInterface = TypeInterface
   { interfaceModule :: !ModuleName
@@ -46,6 +53,8 @@ data TypeInterface = TypeInterface
   , interfaceIdentities :: ![(Text, NominalId)]
   , interfaceExportedIdentities :: ![(Text, NominalId, Bool)]
   , interfaceExportedValues :: ![Text]
+  {-| Sparse lifecycle table of the module's declarations. -}
+  , interfaceLifecycle :: !(Map LifecycleKey Lifecycle)
   }
   deriving stock (Eq, Show)
 
@@ -61,6 +70,7 @@ interfaceSkeleton value =
     , interfaceIdentities = [(name, identity) | (name, identity, _) <- identities]
     , interfaceExportedIdentities = identities
     , interfaceExportedValues = map fst bindings <> concatMap exportedValue declarations
+    , interfaceLifecycle = lifecycleTable owner (moduleAttributes value) (moduleDeclarations value)
     }
  where
   owner = locatedValue (moduleName value)
@@ -72,7 +82,7 @@ mapMaybeDeclaration :: [Located Declaration] -> [Located Declaration]
 mapMaybeDeclaration = foldr keep []
  where
   keep (Located spanValue declaration) rest = case declaration of
-    BindingDeclaration Exported _ _ _ _ -> rest
+    BindingDeclaration Exported _ _ _ _ _ -> rest
     FunctionDeclaration value
       | functionVisibility value == Exported && completeSignature value ->
           Located spanValue (FunctionDeclaration value{functionBody = Nothing}) : rest
@@ -87,6 +97,10 @@ mapMaybeDeclaration = foldr keep []
         (ImplDeclaration value{implFunctions = map stripMember (filter (completeSignature . locatedValue) (implFunctions value))}) : rest
     ForeignDeclaration value
       | foreignVisibility value == Exported -> Located spanValue declaration : rest
+    {-| An exported attribute travels with the interface, so every module that
+        loads this one validates `@name` against the same declaration. -}
+    AttributeDeclaration value
+      | attributeDeclarationVisibility value == Exported -> Located spanValue declaration : rest
     _ -> rest
   stripMember (Located spanValue value) = Located spanValue value{functionBody = Nothing}
 
@@ -121,7 +135,7 @@ defaultMembers owner declarations = Set.fromList
 exportedBindings :: [Located Declaration] -> [(Text, Located TypeSyntax)]
 exportedBindings declarations =
   [ (locatedValue name, annotation)
-  | Located _ (BindingDeclaration Exported _ name (Just annotation) _) <- declarations
+  | Located _ (BindingDeclaration Exported _ name (Just annotation) _ _) <- declarations
   ]
 
 exportedIdentity :: ModuleName -> Located Declaration -> [(Text, NominalId, Bool)]
@@ -130,7 +144,7 @@ exportedIdentity owner (Located _ declaration) = case declaration of
   TraitDeclaration value -> [(locatedValue (traitName value), canonicalNominal owner (locatedValue (traitName value)), True)]
   ForeignDeclaration value ->
     [ (locatedValue name, canonicalNominal owner (locatedValue name), False)
-    | name <- foreignTypes value
+    | name <- foreignTypes value <> foreignCallbackNames value
     ]
   _ -> []
 
@@ -138,7 +152,8 @@ exportedValue :: Located Declaration -> [Text]
 exportedValue (Located _ declaration) = case declaration of
   FunctionDeclaration value -> [locatedValue (functionName value)]
   ForeignDeclaration value ->
-    map (locatedValue . foreignName . locatedValue) (foreignFunctions value)
+    map locatedValue (foreignValueNames value)
+      <> map (locatedValue . foreignName . locatedValue) (foreignFunctions value)
   TypeDeclaration value -> case locatedValue (typeDefinition value) of
     SumDefinition variants -> map (locatedValue . variantName . locatedValue) variants
     _ -> []

@@ -5,6 +5,7 @@ module Pudu.Eval
   ( EvalOutcome (..)
   , awaitTask
   , callClosure
+  , callNeeds
   , evaluate
   , evaluateBlockInFrame
   , outcomeOf
@@ -13,6 +14,8 @@ module Pudu.Eval
   , scopeTo
   ) where
 
+import Pudu.Eval.TypeWitness (selectTypes, witnessOf)
+import Pudu.Eval.Record (recordConstructor)
 import Data.Map.Strict (Map)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
@@ -20,7 +23,8 @@ import qualified Data.Sequence as Seq
 import Data.Text (Text)
 import Pudu.Diagnostic (Diagnostic)
 import Pudu.Eval.Env
-  ( Env (..)
+  ( declaredOrder
+  , Env (..)
   , integerKindAt
   , tally
   , Eval (..)
@@ -34,6 +38,13 @@ import Pudu.Eval.Env
   , Unwind (..)
   , withFrame
   , withNewFrame
+  , adopt
+  , adoptNames
+  , releaseTemporary
+  , registerOwnedValue
+  , transferTemporaryDrops
+  , withTemporaryDrops
+  , updateExisting
   )
 import Pudu.Eval.Runtime (withRuntimeEnv)
 import Pudu.Eval.Compile (Walker (..), blockIntroducesBindings, compileBody)
@@ -66,6 +77,8 @@ import Pudu.Eval.Value
   , Value (..)
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
+import Pudu.Frontend.Syntax.Pattern (patternBindings)
+import Pudu.Ownership (moveOperator)
 import Pudu.Frontend.Syntax.Tree
   ( Literal (IntegerValue, ResolvedInteger)
   , Block (..)
@@ -74,6 +87,7 @@ import Pudu.Frontend.Syntax.Tree
   , Declaration (..)
   , Expression (..)
   , MatchArm (..)
+  , Pattern (WildcardPattern)
   , Statement (..)
   )
 import Data.IORef (IORef, newIORef)
@@ -142,11 +156,12 @@ evaluateBlockInFrame (Located _ block) = do
 
 evaluateStatement :: Located Statement -> Evaluator ()
 evaluateStatement (Located _ statement) = case statement of
-  DeclarationStatement (Located _ (BindingDeclaration _ _ name _ value)) -> do
+  DeclarationStatement (Located _ (BindingDeclaration _ _ name _ value _)) -> do
     evaluated <- evaluate value
     bind (locatedValue name) evaluated
+    adopt name
   DeclarationStatement _ -> pure ()
-  ExpressionStatement expression -> evaluate expression >> pure ()
+  ExpressionStatement expression -> evaluate expression >>= releaseTemporary (locatedSpan expression)
   ReturnStatement Nothing -> unwind (ReturnUnwind UnitValue)
   ReturnStatement (Just expression) -> do
     value <- evaluate expression
@@ -161,16 +176,18 @@ evaluateStatement (Located _ statement) = case statement of
   LetElseStatement pattern' subject fallback -> do
     value <- evaluate subject
     case matchPattern pattern' value of
-      Just bindings -> mapM_ (uncurry bind) bindings
-      Nothing -> evaluateBlock fallback >> pure ()
+      Just bindings -> mapM_ (uncurry bind) bindings >> adoptNames (patternBindings pattern')
+      Nothing -> releaseTemporary (locatedSpan subject) value >> evaluateBlock fallback >> pure ()
   {-| A destructuring binding has no fallback, because the parser admitted only
       a pattern that tests nothing a binding could not answer. What is left is a
       sequence's length, and a sequence of the wrong length is reported here —
       where the binding is, with the pattern the reader wrote beside it. -}
+  LetPatternStatement _ (Located _ WildcardPattern) _ subject ->
+    evaluate subject >>= releaseTemporary (locatedSpan subject)
   LetPatternStatement _ pattern' _ subject -> do
     value <- evaluate subject
     case matchPattern pattern' value of
-      Just bindings -> mapM_ (uncurry bind) bindings
+      Just bindings -> mapM_ (uncurry bind) bindings >> adoptNames (patternBindings pattern')
       Nothing ->
         abortAt (Just (locatedSpan pattern')) "E7013"
           ("this pattern does not match the " <> valueKind value <> " it was given")
@@ -254,7 +271,9 @@ evaluateHere (Located spanValue expression) = case expression of
     ResolvedInteger kind number -> pure (IntValue kind number)
     _ -> pure (literalValue literal)
   NameExpression names -> readPath spanValue names
-  UnaryExpression operator operand -> evaluate operand >>= applyUnary spanValue operator
+  UnaryExpression operator operand
+    | operator == moveOperator -> moveOut operand
+    | otherwise -> evaluate operand >>= applyUnary spanValue operator
   BinaryExpression left operator right -> applyBinary spanValue left operator right
   CallExpression callee arguments -> evaluateCall callNeeds spanValue callee arguments
   MemberExpression target member -> do
@@ -290,23 +309,38 @@ evaluateHere (Located spanValue expression) = case expression of
   AwaitExpression target -> evaluate target >>= awaitTask spanValue
   TupleExpression members -> case members of
     [] -> pure UnitValue
-    _ -> TupleValue <$> mapM evaluate members
-  ArrayExpression members -> ArrayValue . Seq.fromList <$> mapM evaluate members
+    _ -> withTemporaryDrops $ do
+      values <- evaluateOwnedExpressions members
+      transferTemporaryDrops
+      pure (TupleValue values)
+  ArrayExpression members -> withTemporaryDrops $ do
+    values <- evaluateOwnedExpressions members
+    transferTemporaryDrops
+    pure (ArrayValue (Seq.fromList values))
   SetExpression members -> do
-    values <- mapM evaluate members
-    case filter (not . comparableValue) values of
-      offender : _ ->
-        abortAt (Just spanValue) "E7008"
-          ("a " <> valueKind offender <> " cannot be a set member")
-          (Just "use a value the language can order, such as text, a number, or a tuple of those")
-      [] -> pure (setFromMembers values)
+    withTemporaryDrops $ do
+      values <- evaluateOwnedExpressions members
+      case filter (not . comparableValue) values of
+        offender : _ ->
+          abortAt (Just spanValue) "E7008"
+            ("a " <> valueKind offender <> " cannot be a set member")
+            (Just "use a value the language can order, such as text, a number, or a tuple of those")
+        [] -> transferTemporaryDrops >> pure (setFromMembers values)
   UnsafeExpression _ body -> evaluateBlock body
   MacroCall _ _ ->
     abortAt (Just spanValue) "E7001" "macro call reached evaluation unexpanded" Nothing
   {-| Types are erased at run time, so a type application evaluates to what it
       was applied to. It exists to tell the checker which instantiation was
       meant, and the checker has already been told by the time this runs. -}
-  TypeApplication target _ -> evaluate target
+  TypeApplication target arguments -> do
+    value <- evaluate target
+    case value of
+      FunctionValue closure -> do
+        chosen <- mapM witnessOf arguments
+        pure (FunctionValue (selectTypes chosen closure))
+      TraitMethodValue provider member _ | [receiver] <- arguments ->
+        TraitMethodValue provider member . Just <$> witnessOf receiver
+      _ -> pure value
   LambdaExpression value -> do
     {-| A literal captures the environment it was written in, so calling it
         later means what it meant then. A declaration does not, and the two
@@ -318,11 +352,14 @@ evaluateHere (Located spanValue expression) = case expression of
         whole stack kept every value that happened to be in scope alive for as
         long as the literal was. -}
     captured <- capturedFrames (reachableNames value)
-    pure (FunctionValue (Closure lambdaName value Nothing (Just captured) [] Nothing))
+    pure (FunctionValue (Closure lambdaName value Nothing Nothing (Just captured) [] Nothing))
   ScopeExpression body -> evaluateScope callNeeds spanValue body
   RecordExpression path fields -> do
-    values <- mapM (evaluateFieldInit spanValue) fields
-    pure (RecordValue (lastPathSegment path) values)
+    withTemporaryDrops $ do
+      values <- mapM (evaluateFieldInit spanValue) fields
+      record <- declaredOrder (recordConstructor path (map (locatedValue . fieldInitName . locatedValue) fields) values)
+      transferTemporaryDrops
+      pure record
   {-| A record that is another record with some fields different.
 
       The base is evaluated first and its fields kept in the order it declared
@@ -336,34 +373,39 @@ evaluateHere (Located spanValue expression) = case expression of
       keep every earlier version, and everything those versions held, alive. -}
   RecordUpdateExpression path source fields -> do
     base <- evaluate source
-    written <- mapM (evaluateFieldInit spanValue) fields
-    case base of
-      RecordValue heldName held -> do
-        let updated = [(name, maybe value id (lookup name written)) | (name, value) <- held]
-        foldr (\(_, value) rest -> value `seq` rest) () updated
-          `seq` pure (RecordValue heldName updated)
-      _ ->
-        abortAt (Just spanValue) "E7001"
-          (lastPathSegment path <> " can only be updated from a record of the same type")
-          Nothing
+    withTemporaryDrops $ do
+      written <- mapM (evaluateFieldInit spanValue) fields
+      case base of
+        RecordValue heldName held -> do
+          let updated = [(name, maybe value id (lookup name written)) | (name, value) <- held]
+          foldr (\(_, value) rest -> value `seq` rest) () updated
+            `seq` transferTemporaryDrops >> pure (RecordValue heldName updated)
+        _ ->
+          abortAt (Just spanValue) "E7001"
+            (lastPathSegment path <> " can only be updated from a record of the same type")
+            Nothing
   BlockExpression block -> evaluateBlock block
   IfExpression condition thenBlock elseBranch -> do
     test <- evaluate condition
     truth <- expectBool spanValue test
     if truth
-      then evaluateBlock thenBlock
+      then case elseBranch of
+        Nothing -> evaluateBlock thenBlock >> pure UnitValue
+        Just _ -> evaluateBlock thenBlock
       else case elseBranch of
         Nothing -> pure UnitValue
         Just branch -> evaluate branch
   IfLetExpression pattern' subject thenBlock elseBranch -> do
     value <- evaluate subject
     case matchPattern pattern' value of
-      Just bindings -> withFrame bindings $ case elseBranch of
+      Just bindings -> withFrame bindings $ adoptNames (patternBindings pattern') >> case elseBranch of
         Nothing -> evaluateBlock thenBlock >> pure UnitValue
         Just _ -> evaluateBlock thenBlock
-      Nothing -> case elseBranch of
-        Nothing -> pure UnitValue
-        Just branch -> evaluate branch
+      Nothing -> do
+        releaseTemporary (locatedSpan subject) value
+        case elseBranch of
+          Nothing -> pure UnitValue
+          Just branch -> evaluate branch
   MatchExpression scrutinee arms -> do
     subject <- evaluate scrutinee
     evaluateArms spanValue subject arms
@@ -382,9 +424,20 @@ evaluateHere (Located spanValue expression) = case expression of
     abortAt (Just spanValue) "E7001" "compile-time loop reached evaluation unexpanded" Nothing
   InvalidExpression -> abortAt (Just spanValue) "E7001" "cannot evaluate invalid syntax" Nothing
 
+{-| A use that moves a value needing drop reads it and leaves its binding
+    holding nothing, so the scope that declared it does not drop it again. -}
+moveOut :: Located Expression -> Evaluator Value
+moveOut operand@(Located at held) = case held of
+  NameExpression (name :| []) -> do
+    value <- readPath at (name :| [])
+    _ <- updateExisting name UnitValue
+    pure value
+  _ -> evaluate operand
+
 evaluateFieldInit :: Span -> Located FieldInit -> Evaluator (Text, Value)
 evaluateFieldInit recordSpan (Located _ field) = do
   let name = locatedValue (fieldInitName field)
+      ownerSpan = maybe (locatedSpan (fieldInitName field)) locatedSpan (fieldInitValue field)
   value <- case fieldInitValue field of
     Just expression -> evaluate expression
     Nothing -> do
@@ -392,7 +445,17 @@ evaluateFieldInit recordSpan (Located _ field) = do
       case found of
         Just existing -> pure existing
         Nothing -> abortAt (Just recordSpan) "E7001" ("undefined name " <> name) Nothing
+  registerOwnedValue ownerSpan value
   pure (name, value)
+
+{-| Evaluate consumed aggregate members in source order, registering each
+    result before a later member can stop. -}
+evaluateOwnedExpressions :: [Located Expression] -> Evaluator [Value]
+evaluateOwnedExpressions [] = pure []
+evaluateOwnedExpressions (located : rest) = do
+  value <- evaluate located
+  registerOwnedValue (locatedSpan located) value
+  (value :) <$> evaluateOwnedExpressions rest
 
 evaluateArms :: Span -> Value -> [Located MatchArm] -> Evaluator Value
 evaluateArms spanValue subject arms = case arms of
@@ -404,7 +467,7 @@ evaluateArms spanValue subject arms = case arms of
     Just bindings -> do
       guarded <- withFrame bindings (evaluateGuard (armGuard arm))
       if guarded
-        then withFrame bindings (evaluate (armBody arm))
+        then withFrame bindings (adoptNames (patternBindings (armPattern arm)) >> evaluate (armBody arm))
         else evaluateArms spanValue subject rest
 
 evaluateGuard :: Maybe (Located Expression) -> Evaluator Bool

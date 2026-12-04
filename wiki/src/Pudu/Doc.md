@@ -32,7 +32,7 @@ elaboration removed before checking.
 data DocKind = DocFunction | DocTraitMethod !Text | DocMethod !Text | DocConstant | DocType | DocTrait | DocMacro | DocForeign !Text | DocDerive !DeriveDoc
 data DocEntry = DocEntry { docName, docModule :: !Text, docKind :: !DocKind
                          , docSignature :: !(Maybe Signature), docComment :: ![Text]
-                         , docSpan :: !(Int, Int) }
+                         , docSpan :: !(Int, Int), docLifecycle :: !Lifecycle }
 newtype DocIndex = DocIndex { indexEntries :: [DocEntry] }
 buildIndex :: [Token] -> ModuleTypes -> Module -> DocIndex
 entriesFor :: Text -> DocIndex -> [DocEntry]
@@ -75,13 +75,19 @@ renderEntryLinesWith :: Bool -> DocEntry -> [Text]
 - A foreign block contributes its opaque handle declarations as types and its functions as foreign
   functions. The latter retain the library name so hover can state that their signature is asserted
   rather than proved, including at a call site.
+- `docLifecycle` is the effective lifecycle of the documented name, after inheritance. The module
+  builds one lifecycle table per module from its attributes and declarations ([[Lifecycle Collect]]),
+  then keys each entry by kind: a trait or implementation method is looked up as a member of its
+  holder, and every other declaration as a top-level name. A name with no table entry carries the
+  unannotated value, so an entry always has a lifecycle and the encoders decide what to show.
 - `entriesFor` matches declarations by unqualified name (`docName entry == name`) or fully-qualified
   module path (`docModule entry <> "." <> docName entry == name`), enabling `:doc Std.Math.factorial`
   as well as `:doc factorial`.
 
 ### Linkage
 
-- **Requires:** [[Syntax Printer]], [[Doc Signature]], [[Syntax Tree]], [[Token]], [[Type Boundary]].
+- **Requires:** [[Syntax Printer]], [[Doc Signature]], [[Syntax Tree]], [[Token]], [[Type Boundary]],
+  [[Lifecycle Collect]], [[Lifecycle Value]].
 - **Consumed by:** [[Compiler Pipeline]], [[Doc Search]], [[Doc Json]], [[Pudu REPL]], [[Pudu CLI]].
 
 ## Algorithm
@@ -109,6 +115,10 @@ and attaches a direct comment or the matching inherited trait comment.
 ## Depth
 
 DEPTH 0.60 (MEDIUM). It joins three producers without owning any of their logic.
+
+## Declared attributes
+
+The doc generator lists exported attribute declarations with their parameter kinds.
 
 ## Grill Log
 

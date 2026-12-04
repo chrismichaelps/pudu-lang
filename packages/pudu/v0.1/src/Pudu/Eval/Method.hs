@@ -79,6 +79,7 @@ data BytesMethod
   | BytesStartsWith
   | BytesEndsWith
   | BytesReverse
+  | BytesStrided
   | BytesToArray
   | BytesToText
   deriving stock (Eq, Show)
@@ -162,6 +163,7 @@ bytesMethodName method = case method of
   BytesStartsWith -> "startsWith"
   BytesEndsWith -> "endsWith"
   BytesReverse -> "reverse"
+  BytesStrided -> "strided"
   BytesToArray -> "toArray"
   BytesToText -> "toText"
 
@@ -226,6 +228,7 @@ data StringMethod
   | StringLines
   | StringReverse
   | StringToInt
+  | StringToIntRadix
   | StringToFloat
   | StringToDecimal
   deriving stock (Eq, Show)
@@ -283,6 +286,7 @@ stringMethodName method = case method of
   StringLines -> "lines"
   StringReverse -> "reverse"
   StringToInt -> "toInt"
+  StringToIntRadix -> "toIntRadix"
   StringToFloat -> "toFloat"
   StringToDecimal -> "toDecimal"
 

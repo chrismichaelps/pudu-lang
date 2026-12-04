@@ -1,0 +1,82 @@
+@since("0.1.4")
+module Std.Web.Script.Page
+
+import Std.Html as Html
+import Std.Web.Script.Text as Text
+
+/// When a classic external script runs: after parsing in document order, as
+/// soon as it arrives, or at once, holding the parser.
+export type Loading = Deferred | Eager | Blocking
+
+/// An external script and how it is fetched. `integrity` is a Subresource
+/// Integrity hash, which needs `crossOrigin` (usually `"anonymous"`) for a
+/// script from another origin.
+export type Source = { src: Str, integrity: Option[Str], crossOrigin: Option[Str], nonce: Option[Str] }
+
+/// The attributes each loading mode adds.
+const LOADING_ATTRS: Map[Loading, Array[(Str, Str)]] = mapOf([(Deferred, [("defer", "")]), (Eager, [("async", "")]), (Blocking, [])])
+
+/// Characters a JSON data block writes as `\u` escapes, so the block can never
+/// close its element or start a comment, whatever the data holds. JSON reads
+/// them back as the same characters.
+const JSON_ESCAPES: Map[Char, Str] = mapOf([('<', "\\u003c"), ('>', "\\u003e"), ('&', "\\u0026")])
+
+/// A source with only its address.
+export fn source(src: Str) -> Source { Source{src: src, integrity: None, crossOrigin: None, nonce: None} }
+
+fn fetchAttrs(s: &Source) -> Array[(Str, Str)] {
+  var attrs: Array[(Str, Str)] = [("src", s.src)]
+  if let Some(hash) = s.integrity { attrs = attrs.push(("integrity", hash)) }
+  if let Some(mode) = s.crossOrigin { attrs = attrs.push(("crossorigin", mode)) }
+  if let Some(n) = s.nonce { attrs = attrs.push(("nonce", n)) }
+  attrs
+}
+
+fn loadingOf(mode: Loading) -> Array[(Str, Str)] {
+  match LOADING_ATTRS.get(mode) {
+    case Some(attrs) => attrs
+    case None => panic("Std.Web.Script.Page: the loading table is missing a mode")
+  }
+}
+
+/// An external module script; modules are deferred, so no loading mode applies.
+export fn moduleScript(s: &Source) -> Html.Html {
+  let attrs = [("type", "module")].concat(fetchAttrs(s))
+  Html.element("script", &attrs, &[])
+}
+
+/// An external classic script loaded the given way.
+export fn classicScript(s: &Source, mode: Loading) -> Html.Html {
+  let attrs = fetchAttrs(s).concat(loadingOf(mode))
+  Html.element("script", &attrs, &[])
+}
+
+/// An import map (`<script type="importmap">`) naming where bare module
+/// specifiers load from. It must come before any module that uses it.
+export fn importMap(imports: Array[(Str, Str)], nonce: Str) -> Html.Html {
+  let entries = imports.map(|entry: (Str, Str)| Text.quote(entry[0]) + ":" + Text.quote(entry[1]))
+  let attrs = if nonce.isEmpty() { [("type", "importmap")] } else { [("type", "importmap"), ("nonce", nonce)] }
+  Html.element("script", &attrs, &[Html.trusted("\{\"imports\":\{" + entries.join(",") + "\}\}")])
+}
+
+/// A `<link rel="modulepreload">`, fetching and parsing a module before it is imported.
+export fn modulePreload(href: Str) -> Html.Html { Html.element("link", &[("rel", "modulepreload"), ("href", href)], &[]) }
+
+/// `json` with every `<`, `>` and `&` written as a `\u` escape.
+export fn escapeJson(json: Str) -> Str {
+  var out: Array[Str] = []
+  for c in json.chars() {
+    out = match JSON_ESCAPES.get(c) {
+      case Some(escaped) => out.push(escaped)
+      case None => out.push(c.toText())
+    }
+  }
+  out.join("")
+}
+
+/// A data block (`<script type="application/json" id>`) carrying server state
+/// for a script to read with `JSON.parse(el.textContent)`. The browser never
+/// runs it, and the escaping keeps any text in the data from leaving it.
+export fn jsonData(id: Str, json: Str) -> Html.Html {
+  Html.element("script", &[("type", "application/json"), ("id", id)], &[Html.trusted(escapeJson(json))])
+}

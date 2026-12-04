@@ -41,6 +41,7 @@ import Pudu.Type.Check.Pattern (bindPattern)
 import Pudu.Type.Check.Place (checkBindingType)
 import Pudu.Type.Check.Collection (requireConcreteSetLiteral)
 import Pudu.Type.Check.Call (throughBorrow)
+import Pudu.Type.Check.Propagation (markResultSpine)
 import Pudu.Type.Check.Signature
   ( nonMutatingMethods
   )
@@ -120,7 +121,7 @@ checkStatements needs declared rigid block =
 
 checkStatement :: StatementNeeds -> DeclaredTypes -> [(Text, Int)] -> Bool -> Located Statement -> Checker ()
 checkStatement needs declared rigid beforeNegation (Located spanValue statement) = case statement of
-  DeclarationStatement (Located _ (BindingDeclaration _ _ name annotation value)) -> do
+  DeclarationStatement (Located _ (BindingDeclaration _ _ name annotation value _)) -> do
     expected <- formOptionalType declared rigid annotation
     actual <- case annotation of
       Just _ -> checkAgainst needs declared rigid expected value
@@ -142,6 +143,7 @@ checkStatement needs declared rigid beforeNegation (Located spanValue statement)
     reportDiscardedResult needs declared rigid expression
     reportDiscardedValue inferred beforeNegation expression
   ReturnStatement value -> do
+    mapM_ markResultSpine value
     actual <- case value of
       Nothing -> pure UnitTypeValue
       Just expression -> statementExpression needs declared rigid expression
@@ -253,11 +255,11 @@ checkAgainst needs declared rigid expected located@(Located spanValue expression
   if not (worthPushing resolved)
     then fallback
     else case expression of
-      IfExpression condition thenBlock elseBranch -> do
+      IfExpression condition thenBlock (Just elseBranch) -> do
         conditionType <- statementExpression needs declared rigid condition
         _ <- unify (locatedSpan condition) boolType conditionType
         _ <- checkBlockAgainst needs declared rigid resolved thenBlock
-        mapM_ (checkAgainst needs declared rigid resolved) elseBranch
+        _ <- checkAgainst needs declared rigid resolved elseBranch
         recordExpression spanValue resolved
         pure resolved
       IfLetExpression pattern' subject thenBlock (Just elseBranch) -> do
@@ -274,21 +276,26 @@ checkAgainst needs declared rigid expected located@(Located spanValue expression
         subject <- statementExpression needs declared rigid scrutinee
         resolvedSubject <- zonk subject
         mapM_ (checkArmAgainst needs declared rigid resolved resolvedSubject) arms
-        checkExhaustive spanValue resolvedSubject arms
+        checkExhaustive declared spanValue resolvedSubject arms
         recordExpression spanValue resolved
         pure resolved
       ArrayExpression members
         | NominalType identity [element] <- resolved
-        , nominalName identity == "Array" -> do
-            mapM_ (checkAgainst needs declared rigid element) members
-            recordExpression spanValue resolved
-            pure resolved
+        , nominalName identity == "Array" -> checkMembers resolved element members
+      SetExpression members
+        | NominalType identity [element] <- resolved
+        , nominalName identity == "Set" -> checkMembers resolved element members
       BlockExpression block -> do
         _ <- checkBlockAgainst needs declared rigid resolved block
         recordExpression spanValue resolved
         pure resolved
       _ -> fallback
  where
+  checkMembers resolved element members = do
+    mapM_ (checkAgainst needs declared rigid element) members
+    recordExpression spanValue resolved
+    pure resolved
+
   {-| Returning what `unify` produced, rather than the inferred type, is what
       keeps a failure from being reported twice: the caller unifies again
       against the same expectation, and `ErrorType` absorbs there. -}

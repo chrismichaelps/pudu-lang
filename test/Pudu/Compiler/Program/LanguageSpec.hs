@@ -8,6 +8,7 @@ module Pudu.Compiler.Program.LanguageSpec
   , testFunctionLiterals
   , testLanguageRefusals
   , testRangesAndSlices
+  , testTraitDefaultSelf
   ) where
 
 import qualified Data.Sequence as Seq
@@ -47,6 +48,14 @@ testFunctionLiterals = do
     , counterexample "an async short literal remains a cold task until awaited"
         (asynchronous === Just "42")
     ]
+
+{-| A trait default names its implementing type as `Self`, so passing `Self`
+    on as a type argument selects that type — reached through a witness, a
+    generic implementation or a receiver alike. -}
+testTraitDefaultSelf :: IO Property
+testTraitDefaultSelf = do
+  selected <- runEntry (fixture "DefaultSelf")
+  pure (counterexample "every default selects its implementing type through Self" (selected === Just "6"))
 
 {-| A range is a value, and indexing by one is a slice.
 
@@ -203,12 +212,12 @@ testLanguageRefusals = do
     , counterexample "a slice cannot end before it starts"
         ( reversedSlice
             === diagnostic "E7004" "slice range ends before it starts"
-              "write the lower bound first" (237, 243)
+              "write the lower bound first" (244, 248)
         )
     , counterexample "an inclusive slice validates its written negative end"
         ( negativeInclusive
             === diagnostic "E7004" "slice range out of bounds"
-              "the range must lie within the value; it has 3 elements" (237, 243)
+              "the range must lie within the value; it has 3 elements" (244, 249)
         )
     , counterexample "a sequence of the wrong length is reported at the binding"
         (lengthMismatch === ["E7013"])

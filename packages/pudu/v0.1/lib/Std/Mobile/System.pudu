@@ -1,0 +1,90 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.System
+
+import Std.Mobile.Request as Request
+import Std.Mobile.Stream as Stream
+
+/// How the status bar draws: as the platform chooses for the current
+/// appearance, with light text for dark content, or with dark text for light
+/// content.
+export type Bar = Automatic | LightText | DarkText
+
+/// A commit handing `url` to the platform. `Opened(tag, true)` arrives when an
+/// app opened it and `Opened(tag, false)` when none could.
+export fn open(tag: UInt32, url: Str) -> Bytes { bytesOf(Stream.open([], tag, url)) }
+
+/// A commit handing `url` only to an installed application that claims it,
+/// such as a universal link, and never to a browser. `Opened(tag, true)`
+/// arrives when an application opened it and `Opened(tag, false)` when none
+/// claims it, so the program can show the page itself instead.
+export fn openInApp(tag: UInt32, url: Str) -> Bytes { bytesOf(Stream.follow([], tag, url)) }
+
+/// A commit keeping `kept` for the platform to save. If the system ends the
+/// program while it is in the background and the person returns, the next
+/// launch begins with `Restored(kept)`; after the person quits it, or on a
+/// first launch, nothing arrives. Keep it small, such as ids and positions
+/// rather than data: Android saves it where the platform limits the size.
+export fn keep(kept: Str) -> Bytes { bytesOf(Stream.keep([], kept)) }
+
+/// A commit hiding the system bars and keeping edge swipes for the program,
+/// as a game or full-screen media wants, or restoring them. Leaving it
+/// restores the status bar the program last chose with `statusBar`.
+export fn immersive(on: Bool) -> Bytes { bytesOf(Stream.immersive([], on)) }
+
+/// A commit showing the platform share sheet for `text`. `Shared(tag, done)`
+/// arrives when the sheet closes, `done` when the person shared. A platform
+/// that cannot see the outcome reports true once the sheet opens.
+export fn share(tag: UInt32, text: Str) -> Bytes { bytesOf(Stream.share([], tag, text)) }
+
+/// A commit putting `text` on the clipboard.
+export fn copy(text: Str) -> Bytes { bytesOf(Stream.copy([], text)) }
+
+/// A commit asking for the clipboard's text, which arrives as
+/// `Pasted(tag, text)`; the text is empty when the clipboard holds none.
+export fn paste(tag: UInt32) -> Bytes { bytesOf(Stream.paste([], tag)) }
+
+/// A commit styling the status bar and showing or hiding it.
+export fn statusBar(style: Bar, hidden: Bool) -> Bytes { bytesOf(Stream.status([], barCode(style), hidden)) }
+
+/// The stream code of a status bar style.
+export fn barCode(style: Bar) -> UInt32 {
+  match style {
+    case Automatic => 0u32
+    case LightText => 1u32
+    case DarkText => 2u32
+  }
+}
+
+/// A commit dismissing the on-screen keyboard.
+export fn dismissKeyboard() -> Bytes { bytesOf(Request.keyboard([])) }
+
+/// A commit receiving the platform's back gesture or button as `Backed`, in
+/// place of the platform's own back action, or returning it. A platform with
+/// no system back gesture outside navigation ignores it.
+export fn handleBack(on: Bool) -> Bytes { bytesOf(Request.back([], if on { 1u32 } else { 0u32 })) }
+
+/// A commit setting the application icon's badge; 0 or less clears it. A
+/// platform whose launcher counts notifications instead ignores it.
+export fn badge(count: Int) -> Bytes {
+  let shown = match convertInteger[UInt32](count) {
+    case Some(found) => found
+    case None => 0u32
+  }
+  bytesOf(Request.badge([], shown))
+}
+
+/// A commit hiding the screen's content from screenshots and recordings, or
+/// showing it again. A platform without that control ignores it.
+export fn secure(on: Bool) -> Bytes { bytesOf(Request.secure([], if on { 1u32 } else { 0u32 })) }
+
+/// A commit showing `text` briefly over the content; it reports nothing.
+export fn toast(text: Str) -> Bytes { bytesOf(Request.toast([], text)) }
+
+/// A commit showing the share sheet for the file at `path`. `Shared(tag,
+/// done)` arrives when it closes, as for text.
+export fn shareFile(tag: UInt32, path: Str) -> Bytes { bytesOf(Request.shareFile([], tag, path)) }
+
+/// A commit asking the platform to show its rating prompt. The platform
+/// decides whether it appears and reports nothing.
+export fn requestReview() -> Bytes { bytesOf(Request.review([])) }

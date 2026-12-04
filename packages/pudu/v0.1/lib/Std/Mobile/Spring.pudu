@@ -1,0 +1,109 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Spring
+
+import Std.Math.Float as Float
+
+/// Configuration of a damped harmonic spring.
+export type Config = { stiffness: Float64, damping: Float64, mass: Float64, precision: Float64 }
+
+/// Live state of an interruptible spring animation.
+export type State = { value: Float64, velocity: Float64, target: Float64 }
+
+/// Snappy UI transition spring (matches Apple UIKit/SwiftUI snappy feel).
+export fn snappy() -> Config {
+  Config{stiffness: 380.0, damping: 32.0, mass: 1.0, precision: 0.001}
+}
+
+/// Bouncy micro-interaction spring with subtle overshoot.
+export fn bouncy() -> Config {
+  Config{stiffness: 300.0, damping: 18.0, mass: 1.0, precision: 0.001}
+}
+
+/// Gentle spring for sheets, drawers, and large surfaces.
+export fn gentle() -> Config {
+  Config{stiffness: 180.0, damping: 24.0, mass: 1.0, precision: 0.001}
+}
+
+/// Stiff spring for immediate gesture tracking.
+export fn stiff() -> Config {
+  Config{stiffness: 520.0, damping: 42.0, mass: 1.0, precision: 0.001}
+}
+
+/// A settled spring resting at `value`.
+export fn at(value: Float64) -> State {
+  State{value: value, velocity: 0.0, target: value}
+}
+
+/// Redirects an in-flight spring to `target` while preserving live velocity.
+export fn retarget(state: &State, target: Float64) -> State {
+  State{value: state.value, velocity: state.velocity, target: target}
+}
+
+/// Whether the spring has converged within `config.precision` of its target.
+export fn settled(state: &State, config: &Config) -> Bool {
+  absFloat(state.target - state.value) <= config.precision && absFloat(state.velocity) <= config.precision
+}
+
+/// Advances the spring by `dtSeconds` using sub-stepped semi-implicit Euler
+/// integration (max substep 1/120 s) so dropped frames stay numerically stable.
+export fn step(state: &State, config: &Config, dtSeconds: Float64) -> State {
+  if dtSeconds <= 0.0 || settled(state, config) {
+    if settled(state, config) {
+      return State{value: state.target, velocity: 0.0, target: state.target}
+    }
+    return State{value: state.value, velocity: state.velocity, target: state.target}
+  }
+  let mass = if config.mass > 0.0 { config.mass } else { 1.0 }
+  let maxSlice = 1.0 / 120.0
+  var remaining = if dtSeconds > 0.25 { 0.25 } else { dtSeconds }
+  var x = state.value
+  var v = state.velocity
+  while remaining > 0.0 {
+    let dt = if remaining > maxSlice { maxSlice } else { remaining }
+    let force = (0.0 - config.stiffness) * (x - state.target) - config.damping * v
+    let accel = force / mass
+    v = v + accel * dt
+    x = x + v * dt
+    remaining = remaining - dt
+  }
+  let next = State{value: x, velocity: v, target: state.target}
+  if settled(&next, config) {
+    State{value: state.target, velocity: 0.0, target: state.target}
+  } else {
+    next
+  }
+}
+
+/// Converts a floating-point value (points, scale, or degrees) to fixed-point
+/// milli-units for `Std.Mobile.Stream.transform`.
+export fn milli(value: Float64) -> Int32 {
+  match Float.toInt(Float.round(value * 1000.0)) {
+    case Some(whole) => {
+      match convertInteger[Int32](whole) {
+        case Some(found) => found
+        case None => 0i32
+      }
+    }
+    case None => 0i32
+  }
+}
+
+/// Clamps a `0.0..1.0` opacity into `0u32..1000u32` permille for
+/// `Std.Mobile.Stream.opacity`.
+export fn permille(value: Float64) -> UInt32 {
+  let clamped = Float.clamp(value, 0.0, 1.0)
+  match Float.toInt(Float.round(clamped * 1000.0)) {
+    case Some(whole) => {
+      match convertInteger[UInt32](whole) {
+        case Some(found) => if found > 1000u32 { 1000u32 } else { found }
+        case None => 0u32
+      }
+    }
+    case None => 0u32
+  }
+}
+
+fn absFloat(value: Float64) -> Float64 {
+  if value < 0.0 { 0.0 - value } else { value }
+}

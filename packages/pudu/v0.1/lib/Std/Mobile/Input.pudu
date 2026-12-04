@@ -1,0 +1,125 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Input
+
+import Std.Mobile.Essentials as Essentials
+import Std.Mobile.Stream as Stream
+
+/// The software keyboard a field raises.
+export type Keyboard = Plain | Email | Number | Phone | Url | Decimal
+
+/// The label of the return key; pressing it reports `Submitted`.
+export type ReturnKey = Default | Done | Next | Search | Send | Go
+
+/// Which letters the keyboard capitalizes on its own.
+export type Capitalize = Never | Words | Sentences | Letters
+
+/// How a field, search field or text area takes text. `secure` masks what is
+/// typed and turns off suggestions; `correct` turns autocorrection and
+/// suggestions on; `limit` is the most UTF-16 units the control holds, 0 for
+/// no limit. The host cuts typed and pasted text at a whole character before
+/// reporting `Changed`; text the program sets is the program's to keep short.
+export type Input = {
+  keyboard: Keyboard,
+  returnKey: ReturnKey,
+  capitalize: Capitalize,
+  secure: Bool,
+  correct: Bool,
+  limit: UInt32
+}
+
+/// Keyboard wire codes, shared with the hosts through Std.Mobile.Essentials.
+const KEYBOARDS: Map[Keyboard, UInt32] = mapOf([
+    (Plain, Essentials.KB_DEFAULT),
+    (Email, Essentials.KB_EMAIL),
+    (Number, Essentials.KB_NUMBER),
+    (Phone, Essentials.KB_PHONE),
+    (Url, Essentials.KB_URL),
+    (Decimal, Essentials.KB_DECIMAL),
+  ])
+
+/// Return key wire codes.
+const RETURN_KEYS: Map[ReturnKey, UInt32] = mapOf([
+    (Default, Essentials.RET_DEFAULT),
+    (Done, Essentials.RET_DONE),
+    (Next, Essentials.RET_NEXT),
+    (Search, Essentials.RET_SEARCH),
+    (Send, Essentials.RET_SEND),
+    (Go, Essentials.RET_GO),
+  ])
+
+/// Capitalization wire codes.
+const CAPITALIZES: Map[Capitalize, UInt32] = mapOf([
+    (Never, Essentials.CAP_NONE),
+    (Words, Essentials.CAP_WORDS),
+    (Sentences, Essentials.CAP_SENTENCES),
+    (Letters, Essentials.CAP_ALL),
+  ])
+
+/// Plain text with sentence capitalization, autocorrection and no limit.
+export const TEXT: Input = Input {
+  keyboard: Plain,
+  returnKey: Default,
+  capitalize: Sentences,
+  secure: false,
+  correct: true,
+  limit: 0u32
+}
+
+/// An email address: email keyboard, no capitalization or autocorrection.
+export const EMAIL: Input = Input {
+  keyboard: Email,
+  returnKey: Next,
+  capitalize: Never,
+  secure: false,
+  correct: false,
+  limit: 0u32
+}
+
+/// A password: masked, no capitalization or autocorrection.
+export const PASSWORD: Input = Input {
+  keyboard: Plain,
+  returnKey: Done,
+  capitalize: Never,
+  secure: true,
+  correct: false,
+  limit: 0u32
+}
+
+/// A one-time code: number pad, masked off, at most `digits` characters.
+export fn code(digits: UInt32) -> Input {
+  Input{keyboard: Number, returnKey: Done, capitalize: Never, secure: false, correct: false, limit: digits}
+}
+
+/// The keyboard's wire code.
+export fn keyboardCode(keyboard: Keyboard) -> UInt32 { coded(KEYBOARDS.get(keyboard)) }
+
+/// The return key's wire code.
+export fn returnCode(returnKey: ReturnKey) -> UInt32 { coded(RETURN_KEYS.get(returnKey)) }
+
+/// The capitalization's wire code.
+export fn capitalizeCode(capitalize: Capitalize) -> UInt32 { coded(CAPITALIZES.get(capitalize)) }
+
+/// The INPUT_MODE instruction that applies `input` to node `node`.
+export fn mode(out: Array[UInt8], node: UInt32, input: &Input) -> Array[UInt8] {
+  Stream.inputMode(
+    out,
+    node,
+    keyboardCode(input.keyboard),
+    returnCode(input.returnKey),
+    input.secure,
+    capitalizeCode(input.capitalize),
+    input.correct,
+    input.limit
+  )
+}
+
+/// Whether two inputs put the same words on the wire.
+export fn same(before: &Input, after: &Input) -> Bool { mode([], 0u32, before) == mode([], 0u32, after) }
+
+fn coded(found: Option[UInt32]) -> UInt32 {
+  match found {
+    case Some(wire) => wire
+    case None => 0u32
+  }
+}

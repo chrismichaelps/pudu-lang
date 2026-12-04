@@ -96,6 +96,10 @@ Collect exported declarations by namespace and assign canonical identities. Reta
 
 DEPTH 0.76 (DEEP). It hides export projection, body stripping, canonical identity, import-shape interpretation, privacy checks, trait-scope filtering, and merge policy behind two constructors.
 
+## Declared attributes
+
+Interfaces export exported attribute declarations with their parameter kinds, so an importing module sees the declared set.
+
 ## Grill Log
 
 - **Q:** Store dependency ASTs or an interface projection? **A:** A body-free interface projection. _Rationale:_ consumers need signatures, shapes, and implementations but must not re-check or own dependency bodies. _Rejected:_ whole AST; only exported names, which cannot type-check fields, constructors, or methods.
@@ -111,6 +115,20 @@ DEPTH 0.76 (DEEP). It hides export projection, body stripping, canonical identit
 - A serialized interface may later replace the in-memory projection without changing import semantics.
 - Runtime/link interfaces can carry executable bodies separately from this static interface.
 
+## Resolved Grill Log for #876
+
+Publish the callback token identity and registration value for exported
+foreign blocks. Retain private callback names in the private nominal shells
+so same-spelling imports do not replace the owner identity.
+
+## Lifecycle table (#1084)
+
+`interfaceLifecycle` is built by `lifecycleTable` from [[Lifecycle Collect]] when the interface is formed. It is the reader-free form of collection: diagnostics are discarded because the module is checked where it is defined, and a consumer reads only the resulting values. [[Lifecycle Use]] reads these tables for every loaded module.
+
 ## Referenced by
 
 [[src/Pudu/Type/_MOC]] · [[Type Interface Graph]] · [[Compiler Program]] · [[Type Check]] · [[Type Formation]] · [[Type Check Method]]
+
+## Resolved Grill Log for Objective-C delegates
+
+Delegate names are published as values through `foreignValueNames`, the same route foreign functions take. The interface carries the handle type and the constructor so importing modules can construct a delegate without seeing the block's declarations.

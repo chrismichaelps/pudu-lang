@@ -77,7 +77,7 @@ fromBlock (Located _ block) =
 
 fromStatement :: Located Statement -> [Binder]
 fromStatement (Located _ statement) = case statement of
-  DeclarationStatement (Located _ (BindingDeclaration _ _ name _ value)) ->
+  DeclarationStatement (Located _ (BindingDeclaration _ _ name _ value _)) ->
     fromExpression value <> [Declared (locatedValue name)]
   DeclarationStatement _ -> []
   ExpressionStatement expression -> fromExpression expression

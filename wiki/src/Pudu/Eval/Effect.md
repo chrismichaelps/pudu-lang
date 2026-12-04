@@ -69,7 +69,7 @@ Check that the context admits effects, dispatch on the built-in tag, perform the
 - Network connect/send/receive effects carry a millisecond operation timeout; negative retains the
   unbounded low-level primitive and non-negative expiry returns the stable host failure text that
   `Std.Net` and `Std.Tls` classify as their operation-timeout variants.
-- Desktop open/present/pump/close effects delegate to an evaluation-local [[Eval Desktop]] store.
+- Desktop open/present/pump/configure/close effects delegate to an evaluation-local [[Eval Desktop]] store.
   They accept only explicit tokens and byte payloads, and remain forbidden during constant folding.
 - Bounded device playback delegates to [[Eval Audio Device]]. The effect receives an admitted PCM
   format, exact bytes, queue bounds, and a finite deadline; it returns the acknowledged frame count
@@ -109,6 +109,14 @@ confinement checks run before dispatch.
 Resolved Grill Log: atomic replacement is an explicit filesystem effect, so neither
 constant folding nor confined evaluation can bypass the filesystem boundary.
 
+`ClockNanosBuiltin` answers `monotonicNanoseconds` as an Int (#670); it joins the listed effects,
+so compile-time evaluation refuses it with E7009 like `clock`.
+
+## WebView and file effects (#833)
+
+Dispatches `webviewSend`, `webviewPump`, `webviewEvents`, `webviewBody` and `webviewRespond` to
+[[Eval Webview]], and `modifiedTime` and `executablePath` to [[Eval Io]]; each answers a `Result`.
+
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Eval Builtin]] · [[Evaluator]] · [[ADR-0009]]
@@ -117,3 +125,7 @@ constant folding nor confined evaluation can bypass the filesystem boundary.
 
 mutexAcquireWithin dispatches two mathematical integers to [[Eval Concurrent]] and wraps its boolean result. Constant evaluation refuses it with E7009. The effect list installs it automatically; [[Eval Confinement]] admits evaluation-owned synchronization.
 Resolved Grill Log: retain the existing arity and packed tags. This closed dispatch table has a bounded size exception at 748 lines; only registration and one delegation change here, with lifecycle policy kept in the coordinator. A dispatch extraction requires its own cohesive phase contract. Synchronous failures are projected; interruption remains a control signal.
+
+## Joined scope retirement (#480)
+
+mutexClose dispatches one mathematical token through the ordinary effect boundary and wraps Result[(), Str]. Constant evaluation refuses E7009; interruption remains a control signal. Resolved Grill Log: this closed delegation table has a bounded exception at 751 lines; only registration and delegation enter it, with closure policy owned by the coordinator.
