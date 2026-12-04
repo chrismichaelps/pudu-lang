@@ -143,6 +143,23 @@ not cause that, since cabal decides by content hash, and deleting an object file
 does not either, since cabal trusts its own record over the file system. A
 directory with no record compiles everything. The first run takes minutes.
 
+## 4. What a program costs at runtime
+
+```bash
+P=$(cabal list-bin exe:pudu --enable-optimization=2)
+node bench/eval.mjs "$P" --modes tree,compiled,native --samples 5
+```
+
+Runs the fixed workloads through the tree evaluator, the compiled evaluator and,
+when `native` is asked for, the executable the compiler emits. Each fixture is
+built once and only the executable's own runtime is timed; the build is
+reported in its own column beside the samples, because compilation is not
+runtime. The evaluator rows measure the whole `pudu run` process — startup,
+checking and evaluation — so a native row and an evaluator row have different
+scopes and are not a ratio between two engines. The human report names each
+scope; `--json` keeps the raw samples, the build time, the compiler and
+executable identities and the host.
+
 ## Derived against hand-written
 
 ```bash
@@ -156,7 +173,8 @@ faster derive cannot be a different one.
 
 ## What this cannot show
 
-A Pudu program has no machine code. These read the *compiler*, which is where
-the compiler's own costs are. What a Pudu program costs is a different question,
-and `pudu explain <file>` answers it — the names it looked up, the closures it
-called — because those are the costs this implementation actually has.
+Most of these read the *compiler*, which is where the compiler's own costs are.
+A Pudu program's own cost is a different question: the runtime benchmark above
+answers what running one costs, and `pudu explain <file>` answers it from the
+other side — the names it looked up, the closures it called — because those are
+the costs this implementation actually has.
