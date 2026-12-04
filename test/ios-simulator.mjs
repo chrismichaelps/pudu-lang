@@ -800,7 +800,8 @@ function launch(device, bundle, prefix, status, environment = {}) {
     try {
       const output = run(xcrun, ["simctl", "launch", "--console-pty", device, bundle], simulatorTimeout,
         { ...process.env, ...environment });
-      const lines = output.split(/\r?\n/u).filter((line) => line.startsWith(prefix));
+      // A pseudo-terminal turns a host's `\r\n` into `\r\r\n`.
+      const lines = output.split(/\r*\n/u).filter((line) => line.startsWith(prefix));
       if (lines.some((line) => line.startsWith(status))) return lines;
       failures.push(`attempt ${attempt}: no ${status} line:\n${output}`);
     } catch (problem) {

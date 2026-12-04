@@ -231,6 +231,14 @@ soon as its runtime is installed. A family the runtime offers that fails to boot
 not a skip; a skip would hide the regression the matrix exists to catch. _Rejected:_ a fixed list
 of device names, which would miss families the list does not name.
 
+## Pseudo-terminal line endings (#1112)
+
+`launch` splits the console output on any run of carriage returns before a newline.
+
+Resolved Grill Log:
+- **Q:** Why split on any run of carriage returns rather than one optional `\r`? **A:** Through `simctl launch --console-pty` a host line ending in `\r\n` can arrive as `\r\r\n`. Splitting on a single optional `\r` left one on every line, so label checks failed while the log, which drops carriage returns, showed matching text.
+  _Rejected:_ retrying the launch, which would hide the mismatch rather than read the text the host printed.
+
 ## Referenced by
 
 - **Q:** Where do foreign-interface apps live? **A:** `test/ios-foreign-apps.mjs`; the smoke

@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-03 — iOS harness reads pseudo-terminal output exactly (#1112)
+
+- The iOS simulator harness strips every carriage return a pseudo-terminal adds before a newline, so label checks compare the text the host printed.
+
 ## 2026-12-02 — Native array threading moves instead of copying (#1104)
 
 - A statement or expression shape the tail-move pass does not model (a loop, a match, an if, a return) blocks only the locals it mentions, found by a generic walk, so `var bytes = out` followed by a loop that never mentions `out` moves it and the loop grows the one array in place. [[Compiler Lower Tail Move]]
