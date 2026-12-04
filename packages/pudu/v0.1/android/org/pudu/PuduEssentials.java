@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.provider.Settings;
+import android.text.InputFilter;
 import android.text.InputType;
 import android.text.format.DateFormat;
 import android.text.method.PasswordTransformationMethod;
@@ -14,6 +15,7 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.TextView;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Currency;
 import java.util.Locale;
 import java.util.TimeZone;
@@ -78,9 +80,10 @@ final class PuduEssentials {
     }
   }
 
-  static void inputMode(View view, int kb, int ret, boolean secure, int autocap) {
+  static void inputMode(View view, int kb, int ret, boolean secure, int autocap, boolean correct, int limit) {
     if (!(view instanceof EditText)) return;
     EditText edit = (EditText) view;
+    int multiLine = edit.getInputType() & InputType.TYPE_TEXT_FLAG_MULTI_LINE;
     int type;
     switch (kb) {
       case 1: type = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS; break;
@@ -98,8 +101,11 @@ final class PuduEssentials {
       if (autocap == 1) type |= InputType.TYPE_TEXT_FLAG_CAP_WORDS;
       else if (autocap == 2) type |= InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
       else if (autocap == 3) type |= InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS;
+      type |= correct ? InputType.TYPE_TEXT_FLAG_AUTO_CORRECT : InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+      type |= multiLine;
     }
     edit.setInputType(type);
+    limited(edit, limit);
     if (secure) edit.setTransformationMethod(PasswordTransformationMethod.getInstance());
     int ime = EditorInfo.IME_ACTION_UNSPECIFIED;
     switch (ret) {
@@ -111,6 +117,16 @@ final class PuduEssentials {
       default: break;
     }
     edit.setImeOptions(ime);
+  }
+
+  /* Replaces only the length filter, keeping any other filter on the field; 0 removes it. */
+  static void limited(EditText edit, int limit) {
+    ArrayList<InputFilter> kept = new ArrayList<>();
+    for (InputFilter filter : edit.getFilters()) {
+      if (!(filter instanceof InputFilter.LengthFilter)) kept.add(filter);
+    }
+    if (limit > 0) kept.add(new InputFilter.LengthFilter(limit));
+    edit.setFilters(kept.toArray(new InputFilter[0]));
   }
 
   @SuppressWarnings("deprecation")

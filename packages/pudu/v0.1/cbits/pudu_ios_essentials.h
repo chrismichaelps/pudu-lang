@@ -6,7 +6,8 @@
    130 LOCALE     -> language, region, currency, timezone, 24h clock (event 62)
    131 FONT       -> custom runtime font registration & application (CoreText)
    132 PREF       -> fast NSUserDefaults get/set/remove (event 63)
-   133 INPUT_MODE -> keyboardType, returnKeyType, secureTextEntry, autocap
+   133 INPUT_MODE -> keyboardType, returnKeyType, secureTextEntry, autocap,
+                     autocorrection, length limit
    134 ANNOUNCE   -> VoiceOver live announcement
    135 A11Y_QUERY -> reduceMotion, boldText, voiceOver, fontScale (event 64) */
 #import <UIKit/UIKit.h>
@@ -84,10 +85,15 @@ static void pudu_do_input_mode(pudu_reader *reader) {
   uint32_t ret = pudu_word(reader);
   uint32_t secure = pudu_word(reader);
   uint32_t autocap = pudu_word(reader);
+  uint32_t correct = pudu_word(reader);
+  uint32_t limit = pudu_word(reader);
   if (kb > 5) pudu_stream_defect("used unknown keyboard kind", kb);
   if (ret > 5) pudu_stream_defect("used unknown return key kind", ret);
   if (secure > 1) pudu_stream_defect("set secure input flag to", secure);
   if (autocap > 3) pudu_stream_defect("used unknown autocapitalization mode", autocap);
+  if (correct > 1) pudu_stream_defect("set autocorrection flag to", correct);
+  UITextAutocorrectionType correction = correct != 0 ? UITextAutocorrectionTypeYes : UITextAutocorrectionTypeNo;
+  UITextSpellCheckingType spelling = correct != 0 ? UITextSpellCheckingTypeYes : UITextSpellCheckingTypeNo;
   static const UIKeyboardType kbMap[6] = {
     UIKeyboardTypeDefault, UIKeyboardTypeEmailAddress, UIKeyboardTypeNumberPad,
     UIKeyboardTypePhonePad, UIKeyboardTypeURL, UIKeyboardTypeDecimalPad,
@@ -107,12 +113,18 @@ static void pudu_do_input_mode(pudu_reader *reader) {
     field.returnKeyType = retMap[ret];
     field.secureTextEntry = secure != 0;
     field.autocapitalizationType = capMap[autocap];
+    field.autocorrectionType = correction;
+    field.spellCheckingType = spelling;
+    pudu_set_limit(field, limit);
   } else if ([view isKindOfClass:UITextView.class]) {
     UITextView *area = (UITextView *)view;
     area.keyboardType = kbMap[kb];
     area.returnKeyType = retMap[ret];
     area.secureTextEntry = secure != 0;
     area.autocapitalizationType = capMap[autocap];
+    area.autocorrectionType = correction;
+    area.spellCheckingType = spelling;
+    pudu_set_limit(area, limit);
   } else {
     pudu_stream_defect("set input mode on a node that is not text input:", node);
   }

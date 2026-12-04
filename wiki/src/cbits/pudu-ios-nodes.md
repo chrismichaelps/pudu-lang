@@ -65,3 +65,11 @@ PUDU_UI_FOLLOW (149) is dispatched to [[pudu-ios-system]]. The instruction bound
 ## Referenced by
 
 [[src/cbits/_MOC]] · [[iOS Host Adapter]] · [[iOS Host Stream]] · [[pudu_ios_navigation.h]] · [[pudu_ios_refresh.h]] · [[pudu_ios_fetch.h]] · [[Std Mobile Stream]] · [[Native iOS Navigation Delivery]] · [[Native iOS Refresh Delivery]]
+
+## State restoration (#1098)
+
+- `PUDU_UI_KEEP` is 150, the code of KEEP, dispatched to [[pudu-ios-system]]. `PUDU_UI_INSTRUCTIONS` is 151, so 150 is the last code of the table.
+
+## Immersive mode (#1102)
+
+- `PUDU_UI_IMMERSIVE` is 151, the code of IMMERSIVE, dispatched to [[pudu-ios-system]]. `PUDU_UI_INSTRUCTIONS` is 152, so 151 is the last code of the table.

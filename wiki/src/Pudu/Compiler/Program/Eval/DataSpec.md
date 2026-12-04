@@ -16,13 +16,14 @@ Evaluation spec for collections, memory layout, flat maps, columnar vectors and 
 
 The mobile entries checked by this spec:
 - `test-fixtures/stdlib/UsesMobileView.pudu`: asserted to answer `30` ([[Uses Mobile View]]).
-- `test-fixtures/stdlib/UsesMobileNavigation.pudu`: asserted to answer `19` ([[Uses Mobile Navigation]]).
+- `test-fixtures/stdlib/UsesMobileNavigation.pudu`: asserted to answer `20`, the number of checks in the file ([[Uses Mobile Navigation]]).
+- `test-fixtures/stdlib/UsesMobileTabs.pudu`: asserted to answer `11`, the number of checks in the file ([[Uses Mobile Tabs]]).
 - `test-fixtures/stdlib/UsesMobileRefresh.pudu`: asserted to answer `9`, the number of checks in the file ([[Uses Mobile Refresh]]).
 - `test-fixtures/stdlib/UsesMobileResource.pudu`: asserted to answer `12`, the number of checks in the file ([[Uses Mobile Resource]]).
 - `test-fixtures/stdlib/UsesMobileMemo.pudu`: asserted to answer `5`, the number of checks in the file ([[Uses Mobile Memo]]).
 - `test-fixtures/stdlib/UsesMobileDevice.pudu`: asserted to answer `10`, the number of checks in the file ([[Uses Mobile Device]]).
 - `test-fixtures/stdlib/UsesMobileLocation.pudu`: asserted to answer `9`, the number of checks in the file ([[Uses Mobile Location]]).
-- `test-fixtures/stdlib/UsesMobileSystem.pudu`: asserted to answer `13`, the number of checks in the file, two of them for FOLLOW (#1094) ([[Uses Mobile System]]).
+- `test-fixtures/stdlib/UsesMobileSystem.pudu`: asserted to answer `16`, the number of checks in the file, two of them for FOLLOW (#1094), two for state restoration (#1098) and one for immersive mode (#1102) ([[Uses Mobile System]]).
 - `test-fixtures/stdlib/MemoRenderLambda.pudu`: asserted to be refused with exactly `["W3006","W3006","E3103"]`, a memo render written as a lambda ([[Memo Render Lambda]]).
 - `test-fixtures/stdlib/MemoRenderLocal.pudu`: asserted to be refused with exactly `["W3006","W3006","W3006","E3103"]`, a memo render held by a local binding and passed through an import alias ([[Memo Render Local]]). The fixtures do not accept the `mobile` feature, so the W3006 warnings are part of the asserted output.
 - `test-fixtures/stdlib/UsesMobileTheme.pudu`, `UsesMobileList.pudu`, `UsesMobileMaterial.pudu` and `UsesMobileCapabilities.pudu`, run by the same function; their expected values are in the file.

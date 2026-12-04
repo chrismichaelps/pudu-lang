@@ -21,6 +21,8 @@ import android.view.WindowInsetsController;
  *  shared; PASTED carries the clipboard's text, empty when it holds none. */
 final class PuduSystem {
   static final int OPENED = 25, SHARED = 26, PASTED = 27;
+  /** The latest KEEP text, saved with the activity's instance state. */
+  static String kept;
   /** Status bar styles: as the platform chooses, light text, dark text. */
   static final int AUTOMATIC = 0, LIGHT_TEXT = 1, DARK_TEXT = 2;
 
@@ -98,7 +100,36 @@ final class PuduSystem {
 
   /** Light text suits dark content and dark text light content; automatic
    *  follows the night mode. */
+  /** The status bar the program last chose, restored when immersive ends. */
+  private static int chosenStyle = AUTOMATIC;
+  private static boolean chosenHidden;
+
+  /** Hides the status and navigation bars, revealed briefly by a swipe from an
+   *  edge, or shows them again with the program's status bar choice. */
+  static void immersive(boolean on) {
+    Window window = PuduBridge.activity.getWindow();
+    if (Build.VERSION.SDK_INT >= 30) {
+      WindowInsetsController controller = window.getInsetsController();
+      if (controller == null) return;
+      if (on) {
+        controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        controller.hide(WindowInsets.Type.systemBars());
+        return;
+      }
+      controller.show(WindowInsets.Type.systemBars());
+    } else {
+      View decor = window.getDecorView();
+      int flags = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+      int current = decor.getSystemUiVisibility();
+      decor.setSystemUiVisibility(on ? current | flags : current & ~flags);
+      if (on) return;
+    }
+    status(chosenStyle, chosenHidden);
+  }
+
   static void status(int style, boolean hidden) {
+    chosenStyle = style;
+    chosenHidden = hidden;
     Window window = PuduBridge.activity.getWindow();
     boolean night = (PuduBridge.activity.getResources().getConfiguration().uiMode
         & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;

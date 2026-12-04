@@ -42,6 +42,7 @@ testDataEvaluation = do
   memoLambda <- codes "test-fixtures/stdlib/MemoRenderLambda.pudu"
   memoLocal <- codes "test-fixtures/stdlib/MemoRenderLocal.pudu"
   mobileThemes <- runEntry "test-fixtures/stdlib/UsesMobileTheme.pudu"
+  mobileInputs <- runEntry "test-fixtures/stdlib/UsesMobileInput.pudu"
   mobileLists <- runEntry "test-fixtures/stdlib/UsesMobileList.pudu"
   mobileMaterials <- runEntry "test-fixtures/stdlib/UsesMobileMaterial.pudu"
   mobileCapabilities <- runEntry "test-fixtures/stdlib/UsesMobileCapabilities.pudu"
@@ -205,7 +206,7 @@ testDataEvaluation = do
     {-| Pushes, pops, sheets and their user reports: a pop the program applies
         must not resend the navigation, and one it refuses must. -}
     , counterexample "the native navigation stream pushes, pops and dismisses without echo"
-        (mobileNavigation === Just "19")
+        (mobileNavigation === Just "20")
     , counterexample "the native refresh stream follows the program's flag and reads pulls and insets"
         (mobileRefresh === Just "9")
     {-| Exact words per value control: the host never sees an inverted range,
@@ -215,11 +216,11 @@ testDataEvaluation = do
     , counterexample "native images write their origin, scaling and location and read load reports"
         (mobileImage === Just "10")
     , counterexample "native system requests write their words and read their answers"
-        (mobileSystem === Just "13")
+        (mobileSystem === Just "16")
     , counterexample "native permissions write kind codes and read typed reports"
         (mobilePermission === Just "10")
     , counterexample "native tab bars reconcile per tab and fold picks, pops and dismissals"
-        (mobileTabs === Just "10")
+        (mobileTabs === Just "11")
     , counterexample "native storage writes its words and reads present and absent values"
         (mobileStorage === Just "6")
     , counterexample "native device requests write their words and read facts and links"
@@ -256,6 +257,8 @@ testDataEvaluation = do
         (mobileResources === Just "12")
     , counterexample "the native theme stream sets roles, appearance, styles and colors"
         (mobileThemes === Just "12")
+    , counterexample "typed text input writes its mode, re-emits only on change, and decodes submit events"
+        (mobileInputs === Just "11")
     , counterexample "the native list stream windows rows, ranges, columns and reached events"
         (mobileLists === Just "8")
     , counterexample "the native material stream surfaces a child behind a system material"

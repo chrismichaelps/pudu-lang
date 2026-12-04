@@ -6,6 +6,7 @@
    back. Controls report input by queueing events; nothing here reads the
    view stream. */
 #import <UIKit/UIKit.h>
+#import <objc/runtime.h>
 #include <stdint.h>
 #include "pudu_ios_events.h"
 #include "pudu_ios_layout.h"
@@ -20,16 +21,42 @@
 @implementation PuduToggle
 @end
 
+/* The most UTF-16 units a text control holds, set by INPUT_MODE; absent means
+   no limit. Kept on the view so recycled and replaced nodes carry no stale
+   limit. */
+static char pudu_limit_key;
+
+static void pudu_set_limit(UIView *view, uint32_t limit) {
+  objc_setAssociatedObject(view, &pudu_limit_key, limit > 0 ? @(limit) : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+/* `text` cut to the control's limit at a composed-character boundary, so a
+   surrogate pair or combining sequence is never split. While an input method
+   is composing (`composing`), the text is left whole until it commits. */
+static NSString *pudu_limited(UIView *view, NSString *text, BOOL composing) {
+  NSNumber *limit = objc_getAssociatedObject(view, &pudu_limit_key);
+  if (limit == nil || composing || text.length <= limit.unsignedIntegerValue) return text;
+  NSUInteger most = limit.unsignedIntegerValue;
+  NSRange last = [text rangeOfComposedCharacterSequenceAtIndex:most];
+  return [text substringToIndex:last.location];
+}
+
 @interface PuduTarget : NSObject
 - (void)tapped:(UIButton *)sender;
 - (void)edited:(UITextField *)sender;
+- (void)submitted:(UITextField *)sender;
 - (void)focused:(UITextField *)sender;
 - (void)switched:(UISwitch *)sender;
 @end
 @implementation PuduTarget
 - (void)tapped:(UIButton *)sender { pudu_queue(PUDU_UI_TAPPED, sender.tag, nil, 0); }
 - (void)focused:(UITextField *)sender { pudu_focus_field(sender); }
-- (void)edited:(UITextField *)sender { pudu_queue(PUDU_UI_CHANGED, sender.tag, sender.text, 0); }
+- (void)edited:(UITextField *)sender {
+  NSString *kept = pudu_limited(sender, sender.text, sender.markedTextRange != nil);
+  if (kept.length != sender.text.length) sender.text = kept;
+  pudu_queue(PUDU_UI_CHANGED, sender.tag, kept, 0);
+}
+- (void)submitted:(UITextField *)sender { pudu_queue(PUDU_UI_SUBMITTED, sender.tag, sender.text, 0); }
 - (void)switched:(UISwitch *)sender { pudu_queue(sender.on ? PUDU_UI_SWITCHED_ON : PUDU_UI_SWITCHED_OFF, sender.tag, nil, 0); }
 @end
 static PuduTarget *pudu_target;
@@ -65,6 +92,7 @@ static UIView *pudu_make_field(void) {
   [field.widthAnchor constraintGreaterThanOrEqualToConstant:220].active = YES;
   [field addTarget:pudu_target action:@selector(focused:) forControlEvents:UIControlEventEditingDidBegin];
   [field addTarget:pudu_target action:@selector(edited:) forControlEvents:UIControlEventEditingChanged];
+  [field addTarget:pudu_target action:@selector(submitted:) forControlEvents:UIControlEventEditingDidEndOnExit];
   return field;
 }
 

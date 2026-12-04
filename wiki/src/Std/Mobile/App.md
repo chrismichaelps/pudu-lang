@@ -18,7 +18,8 @@ High-level declarative application loop and fluent view builders over [[Std Mobi
 Exports:
 - `run[S](initial: S, render: fn(&S) -> View.View, handle: fn(S, View.Event) -> S) -> ()`
 - `runWith[S](initial: S, setup: fn(&View.Mounted) -> Array[UInt8], render: fn(&S) -> View.View, handle: fn(S, View.Event) -> (S, Array[UInt8])) -> ()`
-- Fluent view constructors & modifiers: `label`, `button`, `column`, `row`, `field`, `toggle`, `scroll`, `named`, `styled`, `painted`, `surfaced`, `animated`, `refreshing`, `memo`, `slider`, `stepper`, `segments`, `symbol`, `image`.
+- `typed(input, inner)`: wraps a field, search field or text area in an [[Std Mobile Input]] value, adding no node (#1108).
+- Fluent view constructors & modifiers: `label`, `button`, `column`, `row`, `field`, `toggle`, `scroll`, `named`, `styled`, `painted`, `surfaced`, `animated`, `refreshing`, `memo`, `slider`, `stepper`, `segments`, `symbol`, `image`, `typed`.
 
 ## Algorithm and invariants
 

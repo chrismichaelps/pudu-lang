@@ -127,6 +127,8 @@ const POWER_QUERY: UInt32 = 146u32
 const MEDIA_PICK: UInt32 = 147u32
 const ACTIONS: UInt32 = 148u32
 const FOLLOW: UInt32 = 149u32
+const KEEP: UInt32 = 150u32
+const IMMERSIVE: UInt32 = 151u32
 const FRAME: UInt32 = 120u32
 const TRANSFORM: UInt32 = 121u32
 const OPACITY: UInt32 = 122u32
@@ -291,6 +293,13 @@ export fn open(out: Array[UInt8], reported: UInt32, url: Str) -> Array[UInt8] { 
 /// browser; OPENED with `reported` answers whether one opened it.
 export fn follow(out: Array[UInt8], reported: UInt32, url: Str) -> Array[UInt8] { field(words(out, [FOLLOW, reported]), url) }
 
+/// Keeps `kept` for the platform to hand back as RESTORED if it ends the
+/// program while it is in the background; the latest one replaces the last.
+export fn keep(out: Array[UInt8], kept: Str) -> Array[UInt8] { field(words(out, [KEEP]), kept) }
+
+/// Hides the system bars and keeps edge swipes for the program, or restores them.
+export fn immersive(out: Array[UInt8], on: Bool) -> Array[UInt8] { words(out, [IMMERSIVE, if on { 1u32 } else { 0u32 }]) }
+
 /// Shows the share sheet for `message`; SHARED with `reported` answers when it closes.
 export fn share(out: Array[UInt8], reported: UInt32, message: Str) -> Array[UInt8] { field(words(out, [SHARE, reported]), message) }
 
@@ -434,16 +443,22 @@ export fn pref(out: Array[UInt8], request: UInt32, op: UInt32, key: Str, value: 
   field(field(words(out, [PREF, request, op]), key), value)
 }
 
-/// Configures keyboard type, return key, secure password masking, and autocapitalization.
+/// Configures keyboard type, return key, secure masking, autocapitalization,
+/// autocorrection and the most characters the text control holds (0 for no
+/// limit). Std.Mobile.Input writes it from typed kinds.
 export fn inputMode(
   out: Array[UInt8],
   node: UInt32,
   keyboardKind: UInt32,
   returnKey: UInt32,
   secure: Bool,
-  autocap: UInt32
+  autocap: UInt32,
+  correct: Bool,
+  limit: UInt32
 ) -> Array[UInt8] {
-  words(out, [INPUT_MODE, node, keyboardKind, returnKey, if secure { 1u32 } else { 0u32 }, autocap])
+  let masked = if secure { 1u32 } else { 0u32 }
+  let corrected = if correct { 1u32 } else { 0u32 }
+  words(out, [INPUT_MODE, node, keyboardKind, returnKey, masked, autocap, corrected, limit])
 }
 
 /// Posts a live screen-reader accessibility announcement.
@@ -555,22 +570,22 @@ export fn cancel(out: Array[UInt8], generation: UInt32) -> Array[UInt8] { words(
 export fn wake(out: Array[UInt8], delay: UInt32) -> Array[UInt8] { words(out, [WAKE, delay]) }
 
 /// Shows the navigation: each route's id, body node and title, root first,
-/// then 1 and the sheet's id and body node, or 0 when no sheet is shown.
-export fn navigate(out: Array[UInt8], pages: &Array[(UInt32, UInt32, Str)], sheet: Option[(UInt32, UInt32)]) -> Array[UInt8] {
+/// then the sheet's style code, id and body node, or 0 when no sheet is shown.
+export fn navigate(out: Array[UInt8], pages: &Array[(UInt32, UInt32, Str)], sheet: Option[(UInt32, UInt32, UInt32)]) -> Array[UInt8] {
   var bytes = words(out, [NAVIGATE, count(pages.length())])
   for page in *pages {
     bytes = field(words(bytes, [page[0], page[1]]), page[2])
   }
   match sheet {
-    case Some(shown) => words(bytes, [1u32, shown[0], shown[1]])
+    case Some(shown) => words(bytes, [shown[2], shown[0], shown[1]])
     case None => words(bytes, [0u32])
   }
 }
 
 /// Shows a tab bar: each tab's id, title and symbol, then its pages' route
-/// ids, body nodes and titles, root first; then the selected tab's id, then 1
-/// and the sheet's id and body node, or 0 when no sheet is shown.
-export fn tabs(out: Array[UInt8], shown: &Array[(UInt32, Str, Str, Array[(UInt32, UInt32, Str)])], selected: UInt32, sheet: Option[(UInt32, UInt32)]) -> Array[UInt8] {
+/// ids, body nodes and titles, root first; then the selected tab's id, then the
+/// sheet's style code, id and body node, or 0 when no sheet is shown.
+export fn tabs(out: Array[UInt8], shown: &Array[(UInt32, Str, Str, Array[(UInt32, UInt32, Str)])], selected: UInt32, sheet: Option[(UInt32, UInt32, UInt32)]) -> Array[UInt8] {
   var bytes = words(out, [TABS, count(shown.length())])
   for tab in *shown {
     bytes = words(field(field(words(bytes, [tab[0]]), tab[1]), tab[2]), [count(tab[3].length())])
@@ -580,7 +595,7 @@ export fn tabs(out: Array[UInt8], shown: &Array[(UInt32, Str, Str, Array[(UInt32
   }
   bytes = words(bytes, [selected])
   match sheet {
-    case Some(over) => words(bytes, [1u32, over[0], over[1]])
+    case Some(over) => words(bytes, [over[2], over[0], over[1]])
     case None => words(bytes, [0u32])
   }
 }

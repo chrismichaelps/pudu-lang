@@ -21,12 +21,49 @@ tags: [changelog]
 - [[Compiler Lower Convert]] fuses narrowing `Option.unwrapOr(convertInteger[T](x), fallback)` without `Option` heap boxing; [[Std Mobile Stream]] uses this inline and adds `words3` for 3-word instructions.
 - Native macOS arm64 mobile view benchmark: 200 rows mount 28 ms → 1 ms, update 3 ms → < 1 ms/round; 2,000 rows mount 3,090 ms → 12 ms, update 85 ms → 8 ms/round; `words` 751 ns/pair → 134 ns/pair. [[NATIVE-OWNERSHIP]]
 
+## 2026-12-02 — Typed text input and submit events (#1108)
+
+- [[Std Mobile Input]] gives fields, search fields and text areas typed keyboard, return key and capitalization kinds, masking, autocorrection and a length limit; [[Std Mobile View]] applies one through `Typed`.
+- The return key reports `Submitted` with the field's text on iOS and Android.
+- Hosts cut typed and pasted text to the limit at a whole character and leave input-method composition whole.
+- Applying an input mode to an Android text area keeps it multi-line.
+
+## 2026-12-02 — iOS simulator workflow starts again (#1105)
+
+- The `native-ffi` job of `.github/workflows/ios-simulator.yml` declared `strategy` twice, so GitHub rejected the workflow at startup and no simulator job ran on `dev` or on feature branches. One `strategy` block remains, with the same three shards.
+- The simulator suite, the UIKit coverage measurement and the iOS host warnings gate run again on every change under `packages/pudu` and `examples/mobile`.
+
+## 2026-12-02 — Immersive mode for mobile programs (#1102)
+
+- `Std.Mobile.Stream.immersive` and `Std.Mobile.System.immersive` ask the host to hide the system bars and keep edge gestures for the program, or to restore them with the program's own status bar choice; IMMERSIVE (151) carries one word, 1 or 0, and the instruction bound is 152 on both hosts. [[Std Mobile System]] [[Std Mobile Stream]]
+- The iOS root controller hides the status bar and the home indicator and defers every edge while immersive, through `pudu_immersive` in [[pudu-ios-scene]] and `pudu_do_immersive` in [[pudu-ios-system]]. [[pudu-ios-nodes]] [[pudu-ios-host]]
+- The Android host hides the bars through `WindowInsetsController` on API 30 and later and through the immersive system UI flags below it; [[PuduBridge]] forwards to [[PuduSystem]]. [[pudu-android-routes]] [[pudu-android-kinds]] The fixture [[Uses Mobile System]] adds one check and the data spec expects 16. [[Pudu Compiler Program Eval Data Spec]]
+
+## 2026-12-02 — Restore mobile program state (#1098)
+
+- `Std.Mobile.Stream.keep` and `Std.Mobile.System.keep` ask the host to keep a text (KEEP 150) that the program wants back if the system ends it in the background; the host keeps only the latest text, in memory, and the instruction bound is 151 on both hosts. [[Std Mobile System]] [[Std Mobile Stream]] [[pudu-ios-system]] [[PuduSystem]]
+- RESTORED (76) delivers the kept text at most once, at launch, and only when the system ended the program and the person returned to it; it decodes to `View.Restored(Str)`. It is never delivered after the person quit the program or on a first launch. [[Std Mobile Events]] [[Std Mobile View]] [[pudu-ios-host]] [[PuduActivity]]
+- The iOS host restores through the classic application delegate's state methods, and the Android host keeps the text in the activity's saved state under `pudu.kept`. [[Uses Mobile System]] expects 15 held checks, and the data spec follows it. [[Pudu Compiler Program Eval Data Spec]]
+
+## 2026-12-02 — Compile the iOS host without warnings (#1099)
+
+- The iOS host compiles without warnings at the iOS 15.0 minimum. Version-specific calls are fenced by availability; the deprecated calls iOS 15 still needs are silenced for that call only. [[pudu-ios-list]] [[pudu-ios-device]] [[pudu-ios-web]] [[pudu-ios-permission]]
+- `pudu_permission_plain` and `pudu_permission_main` are `static inline`, so an application with no declared permission kinds compiles them without warnings. [[pudu-ios-permission]]
+- `test/ios-host-warnings.mjs` compiles the host for the simulator and device SDKs with `-Wall -Wextra -Werror`; the iOS workflow runs it. Application builds do not use `-Werror`, so a newer SDK's deprecation cannot fail them. [[iOS Host Warnings Gate]]
+>
+## 2026-12-02 — Modal presentation styles for mobile sheets (#1096)
+
+- The sheet's marker word in NAVIGATE 36 and TABS 54 carries its style: 0 none, 1 page sheet, 2 full screen, 3 form sheet, 4 half sheet. A word above 4 is a stream defect; streams that wrote 1 still mean a page sheet. [[Std Mobile Stream]] [[Std Mobile Navigation]]
+- `Std.Mobile.Navigation` adds `Presenting`, the `PRESENTING` code table and `presentingCode`; `Sheet` gains `style`, and `Shown.sheet` and `TabsShown.sheet` carry the style code. A style change with the same id re-presents the body, which is kept. [[Std Mobile Navigation]]
+- iOS presents the styles through `pudu_sheet_styled` (half sheet: medium and large detents with a grabber); Android sizes the dialog through `PuduNavigator.styled` (full screen fills, half sheet sits at the bottom). Back still reports DISMISSED for any style. [[pudu-ios-navigation]] [[PuduNavigator]] [[PuduBridge]]
+- The fixtures and the Pages and Tabs examples set `style: Navigation.PageSheet` and check that FullScreen encodes as 2 and HalfSheet as 4. Popover is left out. [[Uses Mobile Navigation]] [[Uses Mobile Tabs]] [[Native Pages Example]] [[Tabs Example]]
+
 ## 2026-12-01 — Open links in an installed application (#1094)
 
 - `Std.Mobile.System.openInApp` and `Std.Mobile.Stream.follow` ask the platform to open a URL only in an installed application that claims it. FOLLOW (149) answers OPENED: `true` when an application opened the URL, `false` when none claims it or the URL has no scheme. [[Std Mobile System]]
 - The iOS host opens the URL with universal links only; the Android host starts a non-browser intent on API 30 and later, and compares the resolved handler with the default browser below API 30. [[pudu-ios-system]] [[PuduSystem]]
 - The instruction bound is 150 on both hosts. The fixture [[Uses Mobile System]] and the data spec expect 13 held checks. [[Uses Mobile System]]
-
+>
 ## 2026-12-01 — Module-level unstable lifecycle for Std.Mobile and Ark (#1084)
 
 - All 31 `Std.Mobile.*` modules carry `@unstable("mobile")` and all 55 `Ark.*` modules carry `@unstable("ark")`. A package outside Std or Ark gets W3006 unless its `pudu.toml` sets `[unstable] features`; uses inside Std or Ark are exempt, and the shipped library raises no W3006 on itself. [[Lifecycle Use]] [[Lifecycle Settings]]

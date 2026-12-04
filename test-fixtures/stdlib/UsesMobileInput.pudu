@@ -1,0 +1,82 @@
+module UsesMobileInput
+
+import Std.ByteOrder {readU32LE}
+import Std.Mobile.Events as Events
+import Std.Mobile.Input as Input
+import Std.Mobile.View as View
+
+// The words at `offset` onward, read as little-endian 32-bit values.
+fn wordsAt(bytes: &Array[UInt8], offset: Int, count: Int) -> Array[UInt32] {
+  var found = []
+  for index in 0..count {
+    match readU32LE(bytes, offset + index * 4) {
+      case Some(word) => { found = found.push(word) }
+      case None => { return [] }
+    }
+  }
+  found
+}
+
+fn built(view: &View.View) -> Array[UInt8] {
+  let (_, stream) = View.mount(view)
+  stream.toArray()
+}
+
+fn changed(shown: &View.View, next: &View.View) -> Array[UInt8] {
+  let (mounted, _) = View.mount(shown)
+  let (_, stream) = View.update(&mounted, next)
+  stream.toArray()
+}
+
+fn field() -> View.View { View.Field("Email", "", 7u32) }
+
+export fn main() -> Int {
+  var held = 0
+  let plain = built(&field())
+  // The INPUT_MODE words follow the field's own instructions, before ROOT.
+  let at = plain.length() - 8
+
+  // An email field: email keyboard, Next, no capitalization or correction, no limit.
+  let email = built(&View.Typed(Input.EMAIL, field()))
+  if email.length() == plain.length() + 32 && wordsAt(&email, at, 8) == [133u32, 0u32, 1u32, 2u32, 0u32, 0u32, 0u32, 0u32] { held = held + 1 }
+
+  // A password masks and turns correction off; Done is return code 1.
+  let password = built(&View.Typed(Input.PASSWORD, field()))
+  if wordsAt(&password, at, 8) == [133u32, 0u32, 0u32, 1u32, 1u32, 0u32, 0u32, 0u32] { held = held + 1 }
+
+  // A six-digit code: number pad and a limit of six units.
+  let code = built(&View.Typed(Input.code(6u32), field()))
+  if wordsAt(&code, at, 8) == [133u32, 0u32, 2u32, 1u32, 0u32, 0u32, 0u32, 6u32] { held = held + 1 }
+
+  // Plain text keeps sentence capitalization and correction on.
+  let text = built(&View.Typed(Input.TEXT, field()))
+  if wordsAt(&text, at, 8) == [133u32, 0u32, 0u32, 0u32, 0u32, 2u32, 1u32, 0u32] { held = held + 1 }
+
+  // Every kind maps through its table to a distinct code.
+  let keyboards = [Input.Plain, Input.Email, Input.Number, Input.Phone, Input.Url, Input.Decimal].map(|k: Input.Keyboard| Input.keyboardCode(k))
+  let returns = [Input.Default, Input.Done, Input.Next, Input.Search, Input.Send, Input.Go].map(|r: Input.ReturnKey| Input.returnCode(r))
+  let caps = [Input.Never, Input.Words, Input.Sentences, Input.Letters].map(|c: Input.Capitalize| Input.capitalizeCode(c))
+  if keyboards == [0u32, 1u32, 2u32, 3u32, 4u32, 5u32] && returns == [0u32, 1u32, 2u32, 3u32, 4u32, 5u32] && caps == [0u32, 1u32, 2u32, 3u32] { held = held + 1 }
+
+  // An unchanged input writes nothing; a changed one is a single INPUT_MODE.
+  let typed = View.Typed(Input.EMAIL, field())
+  if changed(&typed, &typed).length() == 0 { held = held + 1 }
+  let relimited = changed(&typed, &View.Typed(Input.Input{..Input.EMAIL, limit: 40u32}, field()))
+  if relimited.length() == 32 && wordsAt(&relimited, 0, 8) == [133u32, 0u32, 1u32, 2u32, 0u32, 0u32, 0u32, 40u32] { held = held + 1 }
+
+  // Regression: changing the field's text under an unchanged input writes only TEXT.
+  let retyped = changed(&typed, &View.Typed(Input.EMAIL, View.Field("Email", "a@b.c", 7u32)))
+  if wordsAt(&retyped, 0, 2) == [2u32, 0u32] && retyped.length() == 17 { held = held + 1 }
+
+  // Dropping the wrapper replaces the node rather than leaving a stale mode.
+  let untyped = changed(&typed, &field())
+  if wordsAt(&untyped, 0, 3) == [1u32, 1u32, 5u32] { held = held + 1 }
+
+  // The return key arrives as Submitted with the field's text.
+  let raw = (77u64 << 32) | 7u64
+  if Events.carriesText(raw) && !Events.carriesDetail(raw) && Events.event(raw, "a@b.c") == View.Submitted(7u32, "a@b.c") { held = held + 1 }
+
+  // A kind past the table still stops rather than inventing an event.
+  if Events.event((78u64 << 32) | 7u64, "") == View.Stopped { held = held + 1 }
+  held
+}

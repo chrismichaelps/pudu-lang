@@ -13,7 +13,11 @@ tags: [moc, handoff]
 - [[Native System Services]] — open, share, clipboard and status bar on both hosts (#974).
 - [[1094-open-links]] — open links in an installed application only, FOLLOW 149 (#1094).
 - [[1104-native-array-threading]] — arrays threaded through a call move on both sides (#1104).
+
+- [[1098-restore-state]] — restore mobile program state after the system ends the application, KEEP 150 and RESTORED 76 (#1098).
+- [[1102-immersive]] — immersive mode hides the system bars and defers edge gestures on both hosts, IMMERSIVE 151 (#1102).
 - [[Android Routes Delivery]] — Android navigation, refresh, requests, wake, memory and insets (#971).
+- [[1108-text-input]] — typed text input and submit events for mobile text controls (#1108).
 - [[Native Value Controls Delivery]] — ten native value controls, their instructions and events (#934).
 
 - [[Native Build Cache Delivery]] — compiled executables reused by content of generated C, flags and compiler (#967).
@@ -456,3 +460,5 @@ tags: [moc, handoff]
 - [[990-web]] — web pages, video, audio, keyboard dismissal and the back gesture (#990).
 - [[991-pick]] — contact and document pickers, camera, audio recording, badge, secure screen and toasts (#991).
 - [[994-compose]] — share files, review prompt, calendar events, mail and messages (#994).
+- [[Native iOS Warnings]] — iOS host compiles without warnings at iOS 15.0, gated by a -Werror compile (#1099).
+- [[1096-modal-styles]] — modal presentation styles for mobile sheets: full screen, form sheet and half sheet (#1096).

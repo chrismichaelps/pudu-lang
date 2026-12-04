@@ -16,10 +16,13 @@
 /* What PuduFetch.start answers. */
 enum { PUDU_FETCH_SENT = 0, PUDU_FETCH_REPEATED = 1, PUDU_FETCH_UNREADABLE = 2 };
 
+/* Sheet style codes as NAVIGATE and TABS carry them; 0 is no sheet. */
+enum { PUDU_SHEET_NONE = 0, PUDU_SHEET_STYLES = 5 };
+
 static int pudu_node_scrolls(uint32_t node) { return pudu_kinds[node] == PUDU_UI_SCROLL || pudu_kinds[node] == PUDU_UI_LIST; }
 
 /* NAVIGATE: the route count, each route's id, body node and title, then 0, or
-   1 and the sheet's id and body node. A newer presentation drops pop and
+   the sheet's style code, id and body node. A newer presentation drops pop and
    dismissal reports the program has not read. */
 static void pudu_do_navigate(JNIEnv *env, pudu_reader *reader) {
   uint32_t count = pudu_word(reader);
@@ -48,8 +51,8 @@ static void pudu_do_navigate(JNIEnv *env, pudu_reader *reader) {
     (*env)->DeleteLocalRef(env, title);
   }
   uint32_t present = pudu_word(reader), sheet = 0, sheet_node = 0;
-  if (present > 1) pudu_stream_defect("marked a sheet with", present);
-  if (present == 1) {
+  if (present >= PUDU_SHEET_STYLES) pudu_stream_defect("marked a sheet with", present);
+  if (present != PUDU_SHEET_NONE) {
     sheet = pudu_word(reader);
     sheet_node = pudu_node_id(reader);
     for (uint32_t j = 0; j < count; j++) {
@@ -60,9 +63,9 @@ static void pudu_do_navigate(JNIEnv *env, pudu_reader *reader) {
   pudu_unqueue(PUDU_UI_POPPED);
   pudu_unqueue(PUDU_UI_DISMISSED);
   pudu_shown_root = NULL;
-  pudu_bridge(env, "navigate", "([I[Landroid/view/View;[Z[Ljava/lang/String;ZILandroid/view/View;Z)V", ids, bodies, fills, titles,
-              (jboolean)(present == 1), (jint)sheet, present == 1 ? pudu_nodes[sheet_node] : NULL,
-              (jboolean)(present == 1 && pudu_node_scrolls(sheet_node)));
+  pudu_bridge(env, "navigate", "([I[Landroid/view/View;[Z[Ljava/lang/String;IILandroid/view/View;Z)V", ids, bodies, fills, titles,
+              (jint)present, (jint)sheet, present != PUDU_SHEET_NONE ? pudu_nodes[sheet_node] : NULL,
+              (jboolean)(present != PUDU_SHEET_NONE && pudu_node_scrolls(sheet_node)));
 }
 
 /* TABS: the tab count; each tab's id, title, symbol and page count, then its
@@ -106,8 +109,8 @@ static void pudu_do_tabs(JNIEnv *env, pudu_reader *reader) {
   }
   selected = pudu_word(reader);
   present = pudu_word(reader);
-  if (present > 1) pudu_stream_defect("marked a sheet with", present);
-  if (present == 1) {
+  if (present >= PUDU_SHEET_STYLES) pudu_stream_defect("marked a sheet with", present);
+  if (present != PUDU_SHEET_NONE) {
     sheet = pudu_word(reader);
     sheet_node = pudu_node_id(reader);
   }
@@ -115,7 +118,7 @@ static void pudu_do_tabs(JNIEnv *env, pudu_reader *reader) {
     int found = 0;
     for (uint32_t tab = 0; tab < count; tab++) found = found || (uint32_t)ids[tab] == selected;
     if (!found) pudu_stream_defect("selected a tab that is not shown:", selected);
-    for (uint32_t seen = 0; seen < total && present == 1; seen++) {
+    for (uint32_t seen = 0; seen < total && present != PUDU_SHEET_NONE; seen++) {
       if ((uint32_t)routes[seen] == sheet) pudu_stream_defect("showed a sheet sharing a route's id", sheet);
     }
   }
@@ -130,9 +133,9 @@ static void pudu_do_tabs(JNIEnv *env, pudu_reader *reader) {
   pudu_unqueue(PUDU_UI_DISMISSED);
   pudu_unqueue(PUDU_UI_SELECTED);
   pudu_shown_root = NULL;
-  pudu_bridge(env, "tabs", "([I[Ljava/lang/String;[I[I[Landroid/view/View;[Z[Ljava/lang/String;IZILandroid/view/View;Z)V", idArray, names,
-              countArray, routeArray, bodies, fillArray, titles, (jint)selected, (jboolean)(present == 1), (jint)sheet,
-              present == 1 ? pudu_nodes[sheet_node] : NULL, (jboolean)(present == 1 && pudu_node_scrolls(sheet_node)));
+  pudu_bridge(env, "tabs", "([I[Ljava/lang/String;[I[I[Landroid/view/View;[Z[Ljava/lang/String;IIILandroid/view/View;Z)V", idArray, names,
+              countArray, routeArray, bodies, fillArray, titles, (jint)selected, (jint)present, (jint)sheet,
+              present != PUDU_SHEET_NONE ? pudu_nodes[sheet_node] : NULL, (jboolean)(present != PUDU_SHEET_NONE && pudu_node_scrolls(sheet_node)));
 }
 
 /* Run on the program thread before each wait: ends pulls the program read
@@ -209,6 +212,18 @@ static void pudu_do_open(JNIEnv *env, pudu_reader *reader) {
   uint32_t tag = pudu_word(reader);
   jstring url = pudu_text(env, reader);
   pudu_bridge(env, "open", "(ILjava/lang/String;)V", (jint)tag, url);
+}
+
+/* IMMERSIVE: 1 to hide the system bars, 0 to restore them. */
+static void pudu_do_immersive(JNIEnv *env, pudu_reader *reader) {
+  uint32_t on = pudu_word(reader);
+  if (on > 1) pudu_stream_defect("set immersive to", on);
+  pudu_bridge(env, "immersive", "(Z)V", (jboolean)(on == 1));
+}
+
+/* KEEP: the text the activity saves for a launch after the process is ended. */
+static void pudu_do_keep(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "keep", "(Ljava/lang/String;)V", pudu_text(env, reader));
 }
 
 /* FOLLOW: the tag, then the URL, opened only in an installed non-browser app. */
