@@ -35,12 +35,26 @@ This scalar allocator cannot claim owned-value drop or concurrency coverage.
 
 ## Reusing heap frame storage
 
-Retain one returned heap frame of at most 64 cells per active execution
+Retain one returned heap frame of at most 1024 cells per active execution
 thread. Cache storage only after releasing owned slots. Reuse it only when
 the original capacity holds the requested frame, and zero the header and
 requested cells before copying parameters. Discard storage when the last
 frame leaves or unwinds, including a stacked root. The cache never contains
 an active frame or carries references between calls.
+
+## Parameter-only entry retain and zero-slot release skip (#1104)
+
+- `retainArguments` iterates over `definition->parameter_count` rather than
+  `definition->owned_count`, looking up each non-transferred parameter slot in
+  the sorted `definition->owned` table. Non-parameter slots are always zeroed at
+  entry, so skipping them turns O(owned_count * parameter_count) entry work
+  into O(parameter_count * log(owned_count)).
+- `pudu_release_slots` skips zeroed cells (`cell.box == NULL`) before calling
+  `pudu_drop_cell`, avoiding indirect switch dispatch on empty slots.
+- `pudu_validate_transfers` returns immediately when `transfer_count == 0`.
+
+Resolved Grill Log:
+- **Q:** Can a heap-owned `pudu_text` have a NULL first word (`cell.box == NULL`) while holding a non-NULL owner? **A:** No; `pudu_text`'s first field is `bytes`, which points into `owner->data` whenever `owner != NULL`, and all other owned carriers (`pudu_big *`, `pudu_dec *`, `pudu_box *`) are single pointers stored in that first word.
 
 ## Fixed startup storage
 

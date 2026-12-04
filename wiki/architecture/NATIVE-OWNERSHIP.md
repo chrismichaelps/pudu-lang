@@ -81,6 +81,14 @@ whose target needs drop is refused at that implementation.
 An awaited result belongs to the scope that awaited it: the task hands the
 value over, and that scope drops it when it ends.
 
+An array threaded through a call and assigned back (`out = f(out, ...)`) moves
+on both sides: the tail move ends the callee's last read of its parameter, and
+the receiver move passes the caller's binding by move, also when the other
+arguments are an array literal of independent elements (#1104). Inside a loop
+the tail move ends the last read of a local the body declares, and of an outer
+local the body reassigns before any further read when no `break` or `continue`
+lies between; an outer local the body does not reassign is never moved.
+
 ## Measurement
 
 The committed harness measured the same fixtures, the same library and the
@@ -123,6 +131,40 @@ below an evaluator row says that a prebuilt executable finished sooner than a
 `pudu run` on this machine, nothing more. [[Runtime Benchmark]] builds each
 native fixture once, reports that build beside the samples, and labels the
 two scopes.
+
+Threaded array (#1104), native on macOS arm64, before the fix:
+`out = words(out, [7u32, 3u32])` cost 17 µs per call at 1,000 calls, 478 µs at
+16,000 and 2.96 ms at 64,000. The same pushes in a local loop stay at 5 to 8 ns
+per byte.
+
+After the fix (#1104 compiler change and the [[Std Mobile Stream]] writers
+written in place), the same probe threading word pairs through `words` costs
+about 0.64 µs per call at every size; a field append costs about 0.55 µs.
+Before the fix it rose from 17 µs at 1,000 pairs to 3.3 ms at 64,000.
+
+Partial results, each with one half of the fix:
+
+- Compiler change alone, old writer: the cost still rose to 3.1 ms at the
+  largest size.
+- New writer, old compiler: the cost rose from 4 µs to 471 µs.
+
+Both halves are needed for a flat per-call cost.
+
+Mobile view benchmark before the loop rule (#1104 writer and compiler changes),
+native on macOS arm64: 200 rows mounted in 28 ms and 2,000 rows in 3,090 ms; an
+update of every label took 3 ms at 200 rows and 85 ms at 2,000.
+
+After the full #1104 ownership and C11 frame-runtime changes (nested loop-body
+declarations and tuple/sum moves in [[Compiler Lower Tail Move]], destructured
+subject release in [[Compiler Lower Tuple]], taken base and retained-field
+temporary release in [[Compiler Frame Body]], single-use temporary argument
+transfer in [[Backend Frame Bodies]], parameter-only entry retain + zero-slot
+release skip + 1024-cell frame cache in [[Backend Frame Runtime]], narrowing
+`Option.unwrapOr(convertInteger)` fusion in [[Compiler Lower Convert]], and
+single-owner `Work` / `Outcome` threading in [[Std Mobile View]] and
+[[Std Mobile Stream]]), native on macOS arm64:
+- 200 rows (601 nodes, 25,310 bytes): mount 1 ms (down from 28 ms), update < 1 ms/round (down from 3 ms), `words` 135 ns/pair (down from 751 ns).
+- 2,000 rows (6,001 nodes, 254,910 bytes): mount 12 ms (down from 3,090 ms / 2,106 ms), update 8 ms/round (down from 85 ms), `words` 134 ns/pair (down from 751 ns). Scaling is strictly linear O(n) with zero array copies.
 
 ## Referenced by
 

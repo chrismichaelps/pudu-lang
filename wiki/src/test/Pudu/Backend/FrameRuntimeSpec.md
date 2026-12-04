@@ -95,3 +95,17 @@ The same dynamic-failure cases also run through the isolated compiled/tree
 output oracle, with identical saved source paths. Require byte-for-byte
 stdout/stderr and exit-status equality in addition to allocation accounting.
 This keeps exact computed-help/source-span validation in the focused lane.
+
+## Array threading budgets (#1104)
+
+Two allocation-budget properties cover arrays passed through a call and
+assigned back to the caller's binding.
+
+- An array threaded through a call grows in place: 2,000 calls with a local
+  values array, at most 16 boxes.
+- A literal argument does not stop the caller's move: 2,000 calls with an array
+  literal argument, at most 2,100 boxes. A copy per call would need at least
+  4,000.
+
+Resolved Grill Log: the budget counts boxes, so a copy of the receiver on every
+call fails the property without depending on timing.

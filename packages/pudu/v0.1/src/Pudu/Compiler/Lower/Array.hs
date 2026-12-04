@@ -288,6 +288,7 @@ takeReceiver local expression = case coreExpressionShape expression of
     CoreTextLiteral{} -> True
     CoreBytesLiteral{} -> True
     CoreCharLiteral{} -> True
+    CoreArray items -> all independent items
     CoreNot value -> independent value
     CoreComplement value -> fixedScalar value && independent value
     CoreBinary operation left right ->
