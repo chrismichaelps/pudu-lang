@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-04 — iOS harness names the step a stalled shard was in
+
+- `test/ios-simulator.mjs` stops itself before the job limit and prints the current step; launches slower than a minute print a `SLOW` line. refs #1112
+
 ## 2026-12-03 — iOS harness reads pseudo-terminal output exactly (#1112)
 
 - The iOS simulator harness strips every carriage return a pseudo-terminal adds before a newline, so label checks compare the text the host printed.

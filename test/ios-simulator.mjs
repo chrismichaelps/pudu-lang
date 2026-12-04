@@ -15,12 +15,35 @@ const appBuildTimeout = 300_000;
 // The first build of a run compiles the iOS host with an empty object cache.
 const coldBuildTimeout = 900_000;
 const launchAttempts = 2;
+/* A job past its limit is cancelled with its log discarded. The harness stops
+   itself first, naming the step it was in, so a stall leaves evidence. Timers
+   fire between synchronous calls, so the margin covers one blocked launch. */
+const runDeadline = Number(process.env.PUDU_IOS_DEADLINE_MS ?? 30 * 60_000);
+const startedAt = Date.now();
+let currentStep = "setup";
+setTimeout(() => {
+  console.error(`ios-simulator: stopped after ${Math.round((Date.now() - startedAt) / 1000)} s in ${currentStep}`);
+  process.exit(1);
+}, runDeadline).unref();
+
+/* Each launch is timed; one slower than a minute is reported even when it
+   passes, since a run of them is what pushes a shard toward its limit. */
+function timedLaunch(device, bundle, attempt, environment) {
+  currentStep = `launch ${bundle} attempt ${attempt}`;
+  const began = Date.now();
+  const launched = spawnSync(xcrun, ["simctl", "launch", "--console-pty", device, bundle],
+    { encoding: "utf8", timeout: simulatorTimeout, env: environment });
+  const elapsed = Date.now() - began;
+  if (elapsed > 60_000) console.log(`SLOW ${currentStep}: ${Math.round(elapsed / 1000)} s${launched.error ? ` (${launched.error.code ?? launched.error.message})` : ""}`);
+  return launched;
+}
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // The counter imports Std.Mobile from this checkout, whichever compiler runs.
 process.env.PUDU_LIB ??= join(repository, "packages", "pudu", "v0.1", "lib");
 
 function run(command, args, timeout = 120_000, env = process.env) {
+  currentStep = [command, ...args.slice(0, 3)].join(" ");
   const result = spawnSync(command, args, { encoding: "utf8", timeout, env });
   if (result.error) {
     throw new Error(`${command} ${args.join(" ")}: ${result.error.code ?? result.error.message} after ${timeout} ms`);
@@ -777,8 +800,7 @@ ${body}
   try {
     let output = "";
     for (let attempt = 1; attempt <= launchAttempts; attempt += 1) {
-      const launched = spawnSync(xcrun, ["simctl", "launch", "--console-pty", device, bundle],
-        { encoding: "utf8", timeout: simulatorTimeout });
+      const launched = timedLaunch(device, bundle, attempt, process.env);
       if (launched.error) throw launched.error;
       output = launched.stdout + launched.stderr;
       if (refusal.test(output)) break;
@@ -798,8 +820,10 @@ function launch(device, bundle, prefix, status, environment = {}) {
   const failures = [];
   for (let attempt = 1; attempt <= launchAttempts; attempt += 1) {
     try {
-      const output = run(xcrun, ["simctl", "launch", "--console-pty", device, bundle], simulatorTimeout,
-        { ...process.env, ...environment });
+      const launched = timedLaunch(device, bundle, attempt, { ...process.env, ...environment });
+      if (launched.error) throw new Error(`simctl launch ${bundle}: ${launched.error.code ?? launched.error.message} after ${simulatorTimeout} ms`);
+      if (launched.status !== 0) throw new Error(`simctl launch ${bundle} (exit ${launched.status}):\n${launched.stdout}${launched.stderr}`);
+      const output = launched.stdout;
       // A pseudo-terminal turns a host's `\r\n` into `\r\r\n`.
       const lines = output.split(/\r*\n/u).filter((line) => line.startsWith(prefix));
       if (lines.some((line) => line.startsWith(status))) return lines;

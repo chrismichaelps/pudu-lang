@@ -307,3 +307,7 @@ Resolved Grill Log: a universal link arrives through a user activity and never t
 ## Named accessibility actions
 
 The Showcase check expects `actions=Clear gestures` on the `PUDU_ACCESS` line, the names the gesture label offers. See [[Native Showcase Example]] and [[iOS Host Capability Test]].
+
+## Run deadline and slow launches
+
+A job past its `timeout-minutes` is cancelled and its log is discarded, which left stalled shards with no evidence. The harness stops itself after `PUDU_IOS_DEADLINE_MS` (default 30 minutes), printing the step it was in (`currentStep`, set by `run` and by each launch). Timers fire only between synchronous calls, so the deadline sits one blocked launch (`simulatorTimeout`) below the job limit. Every `simctl launch` goes through `timedLaunch`, and any launch slower than a minute prints a `SLOW` line even when it passes. Resolved Grill Log: raising the job limit was rejected, because it hides the stall rather than locating it.
