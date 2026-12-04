@@ -10,7 +10,6 @@ module Pudu.Lint
   ) where
 
 import Data.List (sortOn)
-import Data.Maybe (mapMaybe)
 import Data.Ord (Down (..))
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -26,7 +25,7 @@ import Pudu.Diagnostic
   )
 import Pudu.Frontend.Syntax.Located (Located (..), locatedSpan)
 import Pudu.Frontend.Syntax.Tree (Expression (..), Literal (..), Module (..))
-import Pudu.Frontend.Syntax.Walk (declarationExpressions)
+import Pudu.Frontend.Syntax.Walk (WalkNode (..), declarationNodes)
 import Pudu.Source
   ( Source
   , Span
@@ -35,6 +34,8 @@ import Pudu.Source
   , spanStart
   , unOffset
   )
+import Pudu.Lint.Constants (redundantBooleanComparison)
+import Pudu.Lint.Security (Concern (..), declarationConcern, expressionConcern, functionConcern)
 import Pudu.Type (TypeInfo, typeAt)
 import Pudu.Type.Value (boolType)
 
@@ -67,14 +68,34 @@ data LintResult = LintResult
   }
   deriving stock (Eq, Show)
 
-{-| Findings for every expression of a module, via [[Syntax Walk]]. -}
+{-| Findings for every declaration, function, and expression of a module, via [[Syntax Walk]]. -}
 lintModule :: Source -> TypeInfo -> Module -> LintResult
 lintModule source types parsed =
-  let expressions = concatMap declarationExpressions (moduleDeclarations parsed)
+  let nodes = concatMap declarationNodes (moduleDeclarations parsed)
+      expressions = [expr | ExpressionNode expr <- nodes]
+      findings = concatMap nodeFindings nodes
    in LintResult
-        { lintFindings = sortOn findingKey (mapMaybe (lintExpression source types) expressions)
+        { lintFindings = sortOn findingKey findings
         , lintStats = LintStats (length expressions)
         }
+ where
+  nodeFindings node = case node of
+    DeclarationNode located -> maybe [] (: []) (declarationConcern located >>= findingOf)
+    FunctionNode function -> maybe [] (: []) (functionConcern function >>= findingOf)
+    ExpressionNode located ->
+      maybe [] (: []) (lintExpression source types located)
+        <> maybe [] (: []) (expressionConcern located >>= findingOf)
+
+{-| Lint finding for a concern; no fix. -}
+findingOf :: Concern -> Maybe LintFinding
+findingOf concern = do
+  code <- mkDiagnosticCode (concernCode concern)
+  base <- diagnostic code Warning (concernSpan concern) (concernMessage concern)
+  pure LintFinding
+    { lintDiagnostic = withHelp (concernHelp concern) base
+    , lintRuleName = concernRule concern
+    , lintFix = Nothing
+    }
 
 findingKey :: LintFinding -> (Int, Int, DiagnosticCode)
 findingKey finding =
@@ -92,7 +113,7 @@ lintExpression source types (Located whole expression) = do
     then Nothing
     else do
       replacement <- verifiedReplacement source whole operand literal operator
-      code <- mkDiagnosticCode "W7101"
+      code <- mkDiagnosticCode redundantBooleanComparison
       base <- diagnostic code Warning whole "comparison with a Boolean literal is redundant"
       pure
         LintFinding

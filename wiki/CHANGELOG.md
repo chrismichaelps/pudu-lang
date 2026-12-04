@@ -138,6 +138,7 @@ tags: [changelog]
 
 ## 2026-12-01 — Named accessibility actions
 
+- `pudu lint` warns on secrets written in source (W7102) and on unsafe without a capability list (W7103); project security audit skill (#1089); the server example draws its CSRF token at run time.
 - Attributes on every declaration kind and module headers; E1064 decided in the checker by the attribute's declaring module (#1084).
 - `View.Acting(tag, names, view)` gives a control named actions VoiceOver and TalkBack offer; running one reports `View.Acted(tag, index)` (instruction 148, event 75) on iOS and Android.
 - Lifecycle collection: inheritance from module header to members, E3107–E3111; lifecycle attributes declared in every module (#1084).
