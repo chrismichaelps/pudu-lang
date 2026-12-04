@@ -90,6 +90,30 @@ tags: [changelog]
 - Unified 19-kind iOS/Android permissions API in [[Std Mobile Permission]]: added `Reminders` (11), `SpeechRecognition` (12), `Tracking` (13), `MediaLibrary` (14), `FaceId` (15), `Phone` (16), `Sms` (17), and `Storage` (18) across `pudu_ios_permission.h` (`EventKit`, `Speech`, `AppTrackingTransparency`, `MediaPlayer`, `LocalAuthentication`), `pudu_android_routes.h`, and `PuduPermission.java`, plus `requestMultiple`, `allKinds`, `isBlocked`, `canRequest`, `isUnavailable`, `allAllowed`, `anyBlocked`, `missing`, and `blocked`.
 - Mobile hardware & OS integration wave (opcodes 181–186, events 93–97): [[Std Mobile Torch]] (`TORCH 181`), [[Std Mobile QuickActions]] (`QUICK_ACTIONS 182` / `QuickAction 93`), [[Std Mobile SpeechRecognition]] (`SPEECH_LISTEN 183` / `SpeechResult 94`), [[Std Mobile Geofence]] (`GEOFENCE 184` / `GeofenceEvent 95`), [[Std Mobile Bluetooth]] (`BLE_SCAN 185` / `BleDevice 96`), and [[Std Mobile Nfc]] (`NFC_SCAN 186` / `NfcRead 97`) across `pudu_ios_hardware.h` and `PuduHardware.java`.
 - Mobile commerce, audio recording, diagnostics, and live progress wave (opcodes 187–193, events 98–101): [[Std Mobile Purchases]] (`IAP_QUERY 187`, `IAP_PURCHASE 188`, `IAP_RESTORE 189` / `IapProducts 98`, `IapPurchased 99` on StoreKit & Android billing bridge), [[Std Mobile AudioRecorder]] (`AUDIO_SESSION 190`, `AUDIO_RECORD 191` / `AudioRecorded 100` on `AVAudioSession`/`AVAudioRecorder` & `AudioManager`/`MediaRecorder`), [[Std Mobile Diagnostics]] (`DIAG_QUERY 192` / `DiagReport 101` thermal/disk/RAM telemetry), and [[Std Mobile LiveProgress]] (`LIVE_PROGRESS 193` ongoing progress notifications).
+
+## 2026-10-20 — An entry that takes parameters is a diagnostic (#524)
+
+- `pudu run` and `pudu test` no longer die with an uncaught exception when `main` declares parameters; the refusal is E7003 at the entry's name, and `pudu test` carries on with the remaining fixtures. [[Eval Entry Arity Tests]].
+
+## 2026-10-27 — Defaults read their own module (#639)
+
+A default parameter value is evaluated in the declaring function's environment. Before, a default naming its own module's constant failed when called from another module, or silently read the caller's constant of the same name. See [[Program Evaluation Tests]].
+
+## 2026-12-02 — Native array threading moves instead of copying (#1104)
+
+- A statement or expression shape the tail-move pass does not model (a loop, a match, an if, a return) blocks only the locals it mentions, found by a generic walk, so `var bytes = out` followed by a loop that never mentions `out` moves it and the loop grows the one array in place. [[Compiler Lower Tail Move]]
+- The tail-move pass enters loops (`CoreWhileValue`, which `for` lowers to, and `CoreLoopValue`): a local the body declares moves at its last read within an iteration, and an outer local the body reassigns (such as a loop-carried `out = f(out, ..)`) moves before that reassignment; any `break` or `continue` in the body stops earlier moves there. An outer local the body does not reassign and the loop condition never move. [[Compiler Lower Tail Move]]
+- The tail-move pass walks an `if` statement or `if` value per branch from what follows it, and a `match` without guards per arm from what follows it, then its subject; a guarded match or any branch containing `break` or `continue` stays opaque. [[Compiler Lower Tail Move]]
+- `takeReceiver` counts an array literal of independent elements as an independent argument, so `out = f(out, [7u32, 3u32])` passes `out` by move. [[Compiler Lower Array]]
+- Two allocation-budget properties in the native frame runtime tests cover threaded arrays: 2,000 calls at most 16 boxes, and 2,000 calls with a literal argument at most 2,100 boxes. [[Native Frame Runtime Tests]]
+- The Std.Mobile.Stream writers `words`, `field` and `texted` append one byte per statement to their own local, and text appends with `bytes.concat(raw)` on that local, so native code grows the stream in place. Measured natively on macOS arm64, a word-pair probe through `words` falls from 17 µs per call at 1,000 pairs (3.3 ms at 64,000) to about 0.64 µs at every size; a field append is about 0.55 µs. [[Std Mobile Stream]] [[NATIVE-OWNERSHIP]]
+- The Std.Mobile.View reconciler keeps one owner for the instruction stream: the stream rides in the `Work` record, and each writer detaches it, appends into its own local, and puts it back with `written`, so an append no longer copies the whole stream. `built` allocates ids only in node-creating arms, and `Outcome` carries `Work` on both `Kept` and `Replaced`. [[Std Mobile View]]
+- [[Compiler Lower Tail Move]] treats all nested `CoreDeclare` and `CoreBindPattern` locals inside loop bodies (such as `for` loop bodies lowered into `match` arms) as fresh per iteration, and includes `CoreTupleType` and `CoreSumType` in `movable`.
+- [[Compiler Lower Tuple]] emits `CoreRelease` on hidden destructuring carrier locals after publishing bindings; [[Compiler Frame Body]] releases `$taken` record-update bases and temporary `FrameMember` slots immediately around `FrameAggregate`.
+- [[Backend Frame Bodies]] transfers single-use `$result` and `$value` call arguments and updating array receivers alongside `$taken`.
+- [[Backend Frame Runtime]] retains only owned parameters at frame entry (O(params * log owned) instead of O(owned * params)), skips zeroed cells in `pudu_release_slots`, early-returns `pudu_validate_transfers` on zero transfers, and raises `PUDU_CACHED_FRAME_CELLS` to 1024.
+- [[Compiler Lower Convert]] fuses narrowing `Option.unwrapOr(convertInteger[T](x), fallback)` without `Option` heap boxing; [[Std Mobile Stream]] uses this inline and adds `words3` for 3-word instructions.
+- Native macOS arm64 mobile view benchmark: 200 rows mount 28 ms → 1 ms, update 3 ms → < 1 ms/round; 2,000 rows mount 3,090 ms → 12 ms, update 85 ms → 8 ms/round; `words` 751 ns/pair → 134 ns/pair. [[NATIVE-OWNERSHIP]]
 ## 2026-12-02 — Pudu Desktop OS integration suite, vibrancy, middleware and binary streaming (#833)
 
 - [[Std Desktop Auth]] asks the operating system to verify the person — biometrics or the account password on macOS, Windows Hello on Windows, polkit on Linux — and reports Verified, Cancelled, Unavailable or Failed through `Webview.Verified` and the page's `pudu:verified` event.
@@ -223,6 +247,7 @@ tags: [changelog]
 
 ## 2026-12-01 — Named accessibility actions
 
+- `pudu lint` warns on secrets written in source (W7102) and on unsafe without a capability list (W7103); project security audit skill (#1089); the server example draws its CSRF token at run time.
 - Attributes on every declaration kind and module headers; E1064 decided in the checker by the attribute's declaring module (#1084).
 - `View.Acting(tag, names, view)` gives a control named actions VoiceOver and TalkBack offer; running one reports `View.Acted(tag, index)` (instruction 148, event 75) on iOS and Android.
 - Lifecycle collection: inheritance from module header to members, E3107–E3111; lifecycle attributes declared in every module (#1084).

@@ -1,6 +1,8 @@
 {-| @Program.Syntax.Walk — expressions of a declaration, explicit work stack -}
 module Pudu.Frontend.Syntax.Walk
-  ( declarationExpressions
+  ( WalkNode (..)
+  , declarationExpressions
+  , declarationNodes
   ) where
 
 import Data.Maybe (mapMaybe, maybeToList)
@@ -29,18 +31,27 @@ data Work
   | BlockWork !(Located Block)
   | ExpressionWork !(Located Expression)
 
-{-| Expressions of a declaration, outermost first. -}
-declarationExpressions :: Located Declaration -> [Located Expression]
-declarationExpressions declaration = walk [DeclarationWork declaration]
+data WalkNode
+  = DeclarationNode !(Located Declaration)
+  | FunctionNode !Function
+  | ExpressionNode !(Located Expression)
+
+{-| Declarations, functions, and expressions of a declaration, outermost first. -}
+declarationNodes :: Located Declaration -> [WalkNode]
+declarationNodes declaration = walk [DeclarationWork declaration]
  where
   walk pending = case pending of
     [] -> []
     work : remaining -> case work of
-      DeclarationWork (Located _ value) -> walk (declarationWork value <> remaining)
-      FunctionWork function -> walk (functionWork function <> remaining)
+      DeclarationWork located@(Located _ value) -> DeclarationNode located : walk (declarationWork value <> remaining)
+      FunctionWork function -> FunctionNode function : walk (functionWork function <> remaining)
       StatementWork (Located _ statement) -> walk (statementWork statement <> remaining)
       BlockWork (Located _ block) -> walk (blockWork block <> remaining)
-      ExpressionWork located@(Located _ expression) -> located : walk (expressionWork expression <> remaining)
+      ExpressionWork located@(Located _ expression) -> ExpressionNode located : walk (expressionWork expression <> remaining)
+
+{-| Expressions of a declaration, outermost first. -}
+declarationExpressions :: Located Declaration -> [Located Expression]
+declarationExpressions declaration = [expr | ExpressionNode expr <- declarationNodes declaration]
 
 declarationWork :: Declaration -> [Work]
 declarationWork declaration = case declaration of

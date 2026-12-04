@@ -1,7 +1,7 @@
 {-| @Pudu.Compiler.Frame.Body — ordered effects and explicit continuations. -}
 module Pudu.Compiler.Frame.Body (lowerBlock, lowerExpression) where
 
-import Control.Monad (when)
+import Control.Monad (forM_, when)
 import qualified Data.Map.Strict as Map
 import Pudu.Compiler.Frame.Match (MatchLowering (..), lowerMatch)
 import Pudu.Compiler.Frame.State
@@ -13,8 +13,9 @@ import Pudu.Core
   , CoreExpressionShape (..), CoreFunction (..), CoreLayout (..), CoreLocal (..), CoreParameter (..)
   , CoreStatement (..), CoreStatementShape (..), CoreType (..), CoreVariant (..) )
 import Data.Text (Text)
+import Pudu.IntegerLiteral (IntegerKind (BigIntKind))
 import Pudu.Core.Frame
-  ( FrameInstruction (..), FrameSlot, FrameSlot (frameSlotType), FrameTerminator (..)
+  ( FrameInstruction (..), FrameSlot, FrameSlot (frameSlotName, frameSlotType), FrameTerminator (..)
   , FrameUnaryOperator (..), FrameValue (..), FrameValueShape (..), scalarOperator, takenSlotName )
 import Pudu.Source (Span)
 
@@ -139,14 +140,19 @@ lowerExpression expression@(CoreExpression at kind shape) = case shape of
             let byName = zip (map fst written) slots
                 retainedByName = [(label, (position, heldKind)) | (position, (label, heldKind)) <- zip [0 ..] retainedFields]
             members <- traverse (\(name, fieldKind) -> case lookup name byName of
-                Just slot | frameSlotType slot == fieldKind -> pure slot
+                Just slot | frameSlotType slot == fieldKind -> pure (slot, False)
                 Just _ -> fault (Just at) "a record update with an incompatible replacement field"
                 Nothing -> case lookup name retainedByName of
-                  Just (position, heldKind) | heldKind == fieldKind ->
-                    saveValue (FrameValue at fieldKind (FrameMember position source))
+                  Just (position, heldKind) | heldKind == fieldKind -> do
+                    copied <- saveValue (FrameValue at fieldKind (FrameMember position source))
+                    pure (copied, releasableType fieldKind)
                   _ -> fault (Just at) "a record update with an incompatible retained field")
               declaredFields
-            value (FrameAggregate members)
+            when (frameSlotName source == takenSlotName) (emit (FrameRelease source))
+            result <- value (FrameAggregate (map fst members))
+            forM_ members $ \(slot, copiedOwned) ->
+              when copiedOwned (emit (FrameRelease slot))
+            pure result
       _ -> fault (Just at) "a record update without a record base"
   CoreField name operand -> do
     declared <- recordLayout (coreExpressionType operand)
@@ -535,3 +541,21 @@ logical at operator left right = do
         Completed payload -> moveValue at destination payload >> finish (FrameJump Nothing join)
       begin join
       pure (Completed (Just destination))
+
+releasableType :: CoreType -> Bool
+releasableType kind = case kind of
+  CoreTupleType{} -> True
+  CoreRecordType{} -> True
+  CoreSumType{} -> True
+  CoreArrayType{} -> True
+  CoreMapType{} -> True
+  CoreSetType{} -> True
+  CoreStoreType{} -> True
+  CoreFunctionType{} -> True
+  CoreRangeType -> True
+  CoreBytesType -> True
+  CoreTextType -> True
+  CoreDecimalType -> True
+  CoreHandleType{} -> True
+  CoreIntegerType BigIntKind -> True
+  _ -> False

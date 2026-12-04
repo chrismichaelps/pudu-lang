@@ -213,6 +213,8 @@ library
     Pudu.Cli.Lint
     Pudu.Lint
     Pudu.Lint.Config
+    Pudu.Lint.Constants
+    Pudu.Lint.Security
     Pudu.Json.Escape
     Pudu.Lifecycle.Collect
     Pudu.Lifecycle.Compat

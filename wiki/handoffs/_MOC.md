@@ -12,6 +12,8 @@ tags: [moc, handoff]
 - [[Native Images Delivery]] — native images and application assets (#973).
 - [[Native System Services]] — open, share, clipboard and status bar on both hosts (#974).
 - [[1094-open-links]] — open links in an installed application only, FOLLOW 149 (#1094).
+- [[1104-native-array-threading]] — arrays threaded through a call move on both sides (#1104).
+
 - [[1098-restore-state]] — restore mobile program state after the system ends the application, KEEP 150 and RESTORED 76 (#1098).
 - [[1102-immersive]] — immersive mode hides the system bars and defers edge gestures on both hosts, IMMERSIVE 151 (#1102).
 - [[Android Routes Delivery]] — Android navigation, refresh, requests, wake, memory and insets (#971).
@@ -288,6 +290,7 @@ tags: [moc, handoff]
 
 - [[Graph Integration Delivery]] — preserve both Database safeguards and exact graph output (#478).
 
+- [[Entry Call Span Repair]] — an entry with parameters is a diagnostic (#524).
 - [[Std Views Delivery]] — non-owning views, offset allocators and a chainable Std.Iter (#527).
 - [[Native Wide Value Publication]] — exact wide-carrier dependency partition.
 - [[Native Word128 Publication]] — independent dev-based kernel partition.

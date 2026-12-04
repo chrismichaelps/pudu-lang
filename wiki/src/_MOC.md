@@ -240,6 +240,7 @@ tags: [moc, module]
 
 - [[Eval Loop Kernel]] — complete pure regions, ordered indexing and closed module functions.
 - [[Eval Loop Step]] · [[Eval Loop Step Tests]] — shared region execution without boxed intermediate result wrappers.
+- [[Eval Entry Arity Tests]] — an entry with parameters is a diagnostic, not a crash.
 - [[Eval Record Order Tests]] — records hold their declared field order in every evaluator.
 
 - [[Eval Float Order Tests]] — NaN keeps the value order total.
@@ -258,6 +259,7 @@ tags: [moc, module]
 
 - [[Mutex Admission Fixture]] — real local Database contention and recovery.
 - [[Database Challenge Spec]] · [[Database Challenge Fixture]] · [[Database Challenge Transport]]
+- [[Program Evaluation Tests]] — imported-module evaluation and default scope.
 
 - [[Backend Word128 Kernel]] · [[Backend Wide Integer Values]] · [[Native Wide Value Tests]].
 - [[Backend Word128 Kernel]] · [[Native Word128 Tests]] — compiled wide arithmetic.

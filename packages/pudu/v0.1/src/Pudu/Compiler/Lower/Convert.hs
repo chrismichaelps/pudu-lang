@@ -57,27 +57,43 @@ fitsWithin source target = case (integerKindBounds source, integerKindBounds tar
   (Nothing, Just _) -> False
   (Just (low, high), Just (floor', ceiling')) -> low >= floor' && high <= ceiling'
 
-{-| `Option.unwrapOr(convertInteger[T](value), fallback)` where every value
-    of the operand's kind is a `T`: the operand, then the fallback, run in
-    order, and the answer is the widened operand, with no option between. -}
+{-| `Option.unwrapOr(convertInteger[T](value), fallback)`: the operand, then the
+    fallback, run in order, and the answer is the converted operand when it fits
+    or the fallback otherwise, with no intermediate Option box. -}
 lowerFittingUnwrap :: LowerExpression -> LowerState -> Span -> [Located Expression] -> Maybe (LowerState, Maybe (CoreExpression, CoreType))
 lowerFittingUnwrap lower state at arguments = case arguments of
   [Located _ (CallExpression (Located _ (TypeApplication (Located _ (NameExpression ("convertInteger" :| []))) _)) [operand@(Located operandAt _)]), fallback]
     | Nothing <- lookupLocal state "convertInteger"
     , Nothing <- resolveFunction state ["convertInteger"]
     , Just target@(CoreIntegerType kind) <- typeForSpan types at
-    , Just (CoreIntegerType source) <- typeForSpan types operandAt
-    , fitsWithin source kind -> Just $ case lower state operand of
+    , Just (CoreIntegerType source) <- typeForSpan types operandAt -> Just $ case lower state operand of
         (after, Nothing) -> refused after
         (after, Just (core, CoreNeverType)) -> (after, Just (core, CoreNeverType))
         (after, Just (core, kind')) -> case lower after fallback of
           (afterFallback, Nothing) -> refused afterFallback
-          (afterFallback, Just (fallbackCore, _)) ->
-            let (withHeld, held) = bindLocal afterFallback "" kind'
-                value = CoreExpression at kind' (CoreReadLocal held)
-                widened = CoreExpression at target (CoreIntegerConvert kind value)
-             in (withHeld, Just (CoreExpression at target (CoreBlockValue (CoreBlock
-                  [CoreStatement at (CoreDeclare held core), CoreStatement at (CoreEvaluate fallbackCore)] (Just widened))), target))
+          (afterFallback, Just (fallbackCore, fallbackKind))
+            | fitsWithin source kind ->
+                let (withHeld, held) = bindLocal afterFallback "" kind'
+                    value = CoreExpression at kind' (CoreReadLocal held)
+                    widened = CoreExpression at target (CoreIntegerConvert kind value)
+                 in (withHeld, Just (CoreExpression at target (CoreBlockValue (CoreBlock
+                      [CoreStatement at (CoreDeclare held core), CoreStatement at (CoreEvaluate fallbackCore)] (Just widened))), target))
+            | fallbackKind == CoreNeverType ->
+                (afterFallback, Just (CoreExpression at CoreNeverType (CoreBlockValue (CoreBlock
+                  [CoreStatement at (CoreEvaluate core), CoreStatement at (CoreEvaluate fallbackCore)] Nothing)), CoreNeverType))
+            | CoreIntegerType _ <- kind', fallbackKind == target ->
+                let (withHeld, held) = bindLocal afterFallback "" kind'
+                    (withFallback, fb) = bindLocal withHeld "" target
+                    value = CoreExpression at kind' (CoreReadLocal held)
+                    fbRead = CoreExpression at target (CoreReadLocal fb)
+                    converted = CoreExpression at target (CoreIntegerConvert kind value)
+                    chosen = CoreExpression at target (CoreIfValue
+                      (CoreExpression at CoreBoolType (CoreIntegerFits kind value))
+                      (CoreBlock [] (Just converted))
+                      fbRead)
+                 in (withFallback, Just (CoreExpression at target (CoreBlockValue (CoreBlock
+                      [CoreStatement at (CoreDeclare held core), CoreStatement at (CoreDeclare fb fallbackCore)] (Just chosen))), target))
+            | otherwise -> halt at "this convertInteger unwrap" afterFallback
   _ -> Nothing
  where
   types = contextTypes (lowerContext state)

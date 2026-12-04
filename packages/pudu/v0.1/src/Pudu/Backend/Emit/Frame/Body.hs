@@ -176,6 +176,9 @@ transferDeclarations (identity, function) = concatMap declaration (frameFunction
             <> Text.intercalate ", " ["{" <> textOfInt position <> ", " <> slotIndex slot <> "}" | (position, slot) <- moved]
             <> "};" ]
 
+transferableSlot :: FrameSlot -> Bool
+transferableSlot slot = frameSlotName slot `elem` [takenSlotName, "$result", "$value"]
+
 transferOperands :: FrameTerminator -> [(Int, FrameSlot)]
 transferOperands ending = case ending of
   FrameCall _ _ arguments _ _ -> movedAt 0 arguments
@@ -185,7 +188,7 @@ transferOperands ending = case ending of
     movedAt offset arguments =
       [ (position + offset, slot)
       | (position, slot) <- zip [0 :: Int ..] arguments
-      , frameSlotName slot == takenSlotName
+      , transferableSlot slot
       , ownedType (frameSlotType slot)
       ]
 
@@ -195,7 +198,7 @@ takenReceiver :: FrameValue -> Maybe FrameSlot
 takenReceiver value = case frameValueShape value of
   FrameArrayMethod name receiver _
     | name `elem` updatingMethods
-    , frameSlotName receiver == takenSlotName
+    , transferableSlot receiver
     , ownedType (frameSlotType receiver)
     , frameSlotType receiver == frameValueType value -> Just receiver
   _ -> Nothing
