@@ -136,6 +136,8 @@ DEPTH 0.5 (MEDIUM). It keeps one concern out of [[Type Check]], which the delive
 
 ## Grill Log
 
+- **Q:** How does the rewrite learn a `[]`'s key shape? **A:** `recordSubscript` stores a `SubscriptKey` by the indexing expression's span, published as `producedSubscripts` (#534).
+
 - **Q:** Where does a match learn it stands in result position? **A:** `stateResultSpans`,
   filled by [[Check Propagation]] as bodies and `return` operands are entered, read by
   `isResultSpan` when the match is checked.

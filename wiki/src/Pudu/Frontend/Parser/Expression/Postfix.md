@@ -71,6 +71,8 @@ capability record's expression parser, with records reinstated inside the parent
 
 ## Grill Log
 
+- **Q:** How are several indices parsed? **A:** `[` takes one index and then any number of `, index`; with more than one the node is `MultiIndexExpression`, so `a[i]` keeps its node and `a[i][j]` stays two nodes. A comma must be followed by an index: `a[i,]` would leave unclear whether one index or a one-member key was meant (#534).
+
 - **Q:** Wrap the recursive argument tail in a depth scope? **A:** No; only an argument's
   expression depth is charged. _Resolved:_ sibling iteration occurs after its scope ends.
 

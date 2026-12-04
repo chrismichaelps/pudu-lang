@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-10-21 — Indexing with any number of indices (#534)
+
+- [[grammar/pudu]]: `a[i, j, ...]` is one indexing with any number of indices, distinct from `a[i][j]`; built-in types take one (`E3115`).
+- [[Std Index]] adds `Index` and `IndexMut`; [[Type Check Subscript]] types `[]` through them with tuple or array keys (`E3116`–`E3118`), and [[Compiler Literals]] rewrites it into calls that keep the order target, indices, value.
+- [[Std Span]] and [[Std MdSpan]] implement `Index`; the collections guide documents the feature.
+
+
 ## 2026-11-28 — The native measurement, pinned and attributed
 
 - The runtime benchmark measured the same fixtures, library and protocol at three pinned revisions, five samples each, cache off: MultiMap native 3005/3042 ms before the ownership work, 3013/3042 ms at the ownership commit, and 533/540 ms after the in-place rewrite that the ownership work made possible; Maps 218/221 ms, 218/223 ms and 92/94 ms; Records 48/51 ms, 45/48 ms and 41/44 ms. The ownership work did not itself move these workloads, and the earlier attribution of that gain to it is corrected here. The native rows time an executable's own runtime and the evaluator rows time the whole `pudu run` process, so they are separate measurements and not a ratio between two engines. refs #995

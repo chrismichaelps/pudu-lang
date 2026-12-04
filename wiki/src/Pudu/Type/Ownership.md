@@ -174,6 +174,10 @@ when that scope ends.
   _Rejected:_ refusing it as a task that keeps a value needing drop, which
   refused the only spelling that hands the result over at all.
 
+## Multi-index places (#534)
+
+`value[i, j]` borrows its receiver as a place and reads every index in order, the same as single indexing. Resolved Grill Log: indices are ordinary operands; none moves the receiver.
+
 ## Referenced by
 
 [[src/Pudu/Type/_MOC]] · [[Type Drop]] · [[Type Ownership Flow]] · [[Type Ownership Pattern]] · [[Type Ownership Declaration]] · [[Type Check]] · [[Ownership Marks]]

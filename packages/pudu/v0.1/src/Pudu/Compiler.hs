@@ -183,7 +183,8 @@ compileFrontendWithDependencies dependencyFolded dependencyKinds dependencies co
            in do
                 let settledSyntax = resolveLiterals (maybe Map.empty moduleIntegerKinds typing)
                       (maybe Map.empty moduleSelections typing) (maybe Map.empty moduleProviders typing)
-                      (maybe Map.empty moduleOwners typing) (maybe Set.empty moduleMoves typing) parsed
+                      (maybe Map.empty moduleOwners typing) (maybe Set.empty moduleMoves typing)
+                      (maybe Map.empty moduleSubscripts typing) parsed
                     ownedSyntax = if hasErrors typed then parsed else
                       resolveOwnerSelections (maybe Map.empty moduleSelections typing) parsed
                 (constantDiagnostics, folded) <-

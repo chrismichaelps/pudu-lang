@@ -211,6 +211,10 @@ Recognize direct, imported and retained callback registration and unregister
 operations in the ordinary expression traversal. Evaluate the receiver or
 handler once, before dispatch.
 
+## Multi-index refusal (#534)
+
+A `MultiIndexExpression` that reaches lowering was never accepted by checking, which rewrites every accepted one into an `Std.Index` call; lowering refuses it, as the evaluators answer E7001. Resolved Grill Log: lowering a surviving multi-index directly would bypass the trait selection checking owns.
+
 ## Referenced by
 
 [[src/Pudu/Compiler/_MOC]] · [[src/Pudu/_MOC]] · [[Compiler Lower]] ·
