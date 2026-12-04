@@ -9,6 +9,10 @@ tags: [changelog]
 
 - The iOS simulator harness strips every carriage return a pseudo-terminal adds before a newline, so label checks compare the text the host printed.
 
+## 2026-10-27 — Defaults read their own module (#639)
+
+A default parameter value is evaluated in the declaring function's environment. Before, a default naming its own module's constant failed when called from another module, or silently read the caller's constant of the same name. See [[Program Evaluation Tests]].
+
 ## 2026-12-02 — Native array threading moves instead of copying (#1104)
 
 - A statement or expression shape the tail-move pass does not model (a loop, a match, an if, a return) blocks only the locals it mentions, found by a generic walk, so `var bytes = out` followed by a loop that never mentions `out` moves it and the loop grows the one array in place. [[Compiler Lower Tail Move]]
