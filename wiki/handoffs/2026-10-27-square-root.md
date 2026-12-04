@@ -40,7 +40,7 @@ At -O2, a 2,000-iteration sqrt+floor+sin loop fell from 90 ms to 8 ms. Reciproca
 The estimate is rejected as an engine path. No full gates were run locally, by request.
 
 Exact next action: publish the matrix slice (#660) on top of reviewed foundations, then
-continue Ark Core: containers, allocation tracking and the archetype store.
+continue the core: containers, allocation tracking and the archetype store.
 
 ## Referenced by
 

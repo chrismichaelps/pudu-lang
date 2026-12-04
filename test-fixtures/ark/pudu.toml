@@ -1,3 +1,0 @@
-# The Ark fixtures exercise the engine modules, which may still change.
-[unstable]
-features = ["ark"]

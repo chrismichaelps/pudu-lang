@@ -23,7 +23,7 @@ zeros and NaN extremes; [[Lanes Gate]] adds positioned type and partial-value re
 in CI. [[Lanes Benchmark]] measurements are recorded in the pull request. No full gates were
 run locally, by request.
 
-Exact next action: merge lanes into the engine branch and build Ark.Core and the World archetype
+Exact next action: none; this delivery is complete on dev.
 store with component columns as lanes.
 
 ## Referenced by

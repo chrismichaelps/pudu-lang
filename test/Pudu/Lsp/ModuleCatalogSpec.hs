@@ -27,7 +27,7 @@ testCatalogRoots = withSystemTempDirectory "pudu-catalog-roots" $ \root ->
         source = project </> "src"
         package = project </> "deps" </> "@test" </> "catalog" </> "src"
         library = root </> "library"
-        namespaces = ["Std", "Ark", "Arks", "Tools"]
+        namespaces = ["Std", "Stdx", "Tools"]
         write path contents = do
           createDirectoryIfMissing True (takeDirectory path)
           TextIO.writeFile path contents

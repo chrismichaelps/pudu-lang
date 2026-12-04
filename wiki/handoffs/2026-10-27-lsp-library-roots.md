@@ -17,7 +17,7 @@ Complete resolved mirrors precede implementation. No Pudu syntax or execution me
 
 Repair: replace positional root subtraction and a duplicated Std-only allowlist with compiler
 root-policy membership. This fixes installed-package completion today and automatically follows
-the integrated Ark root when #653 lands. Use focused properties and warning-free affected builds;
+the integrated engine root when #653 lands. Use focused properties and warning-free affected builds;
 the current delivery instruction excludes repeated full gates.
 
 Evidence: the focused regression fails on the old algorithm at Std library admission, then

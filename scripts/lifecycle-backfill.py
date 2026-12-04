@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write @since for every exported top-level declaration of Std and Ark.
+"""Write @since for every exported top-level declaration of Std.
 
 The first release tag whose library exports (module, name) gives its version;
 names no tag exports take the next release. Each module header takes the
@@ -16,7 +16,7 @@ from pathlib import Path
 
 LIBRARY = Path("packages/pudu/v0.1/lib")
 TAGS = ["v0.1.0", "v0.1.1", "v0.1.2", "v0.1.3"]
-ROOTS = ("Std/", "Ark/")
+ROOTS = ("Std/",)
 EXPORT = re.compile(
     r"^export\s+(?:async\s+|unsafe(?:\([^)]*\))?\s+)*"
     r"(?:fn|type|const|trait|macro)\s+([A-Za-z_][A-Za-z0-9_]*)"

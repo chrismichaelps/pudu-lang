@@ -12,7 +12,7 @@ aliases: [Lifecycle Backfill Script]
 
 ## Purpose and interface
 
-Write `@since("MAJOR.MINOR.PATCH")` on every exported top-level declaration of the `Std` and `Ark` libraries under `packages/pudu/v0.1/lib`. The script is the one-time source of the dates that [[architecture/API-LIFECYCLE]] phase 8 requires, and it stays available for later audits. It reads the release tags `v0.1.0`, `v0.1.1`, `v0.1.2` and `v0.1.3`, and it writes only the files under `lib/Std/` and `lib/Ark/`.
+Write `@since("MAJOR.MINOR.PATCH")` on every exported top-level declaration of the `Std` library under `packages/pudu/v0.1/lib`. The script is the one-time source of the dates that [[architecture/API-LIFECYCLE]] phase 8 requires, and it stays available for later audits. It reads the release tags `v0.1.0`, `v0.1.1`, `v0.1.2` and `v0.1.3`, and it writes only the files under `lib/Std/`.
 
 Usage: `scripts/lifecycle-backfill.py NEXT_RELEASE [--check]`. `NEXT_RELEASE` is a `MAJOR.MINOR.PATCH` version and is required. Without `--check` the script rewrites each file that needs an attribute and prints its path. With `--check` it writes nothing, prints each file that would change, and exits 1 when any file would change. Its last line reports the number of changed files and the number of `(module, name)` pairs found in the tags.
 
@@ -29,8 +29,8 @@ Usage: `scripts/lifecycle-backfill.py NEXT_RELEASE [--check]`. `NEXT_RELEASE` is
 ## Algorithm
 
 1. Validate `NEXT_RELEASE` against `\d+\.\d+\.\d+`. A missing or malformed argument prints the usage line and exits 2.
-2. `first_releases()` walks the tags in order `v0.1.0`, `v0.1.1`, `v0.1.2`, `v0.1.3`. For each tag it lists the `.pudu` files under `packages/pudu/v0.1/lib` with `git ls-tree`, keeps those under `Std/` or `Ark/`, reads each one with `git show <tag>:<path>`, and records every exported name with `setdefault`. The first tag to export a pair wins.
-3. For each `.pudu` file under `lib/Std/` and `lib/Ark/` (sorted), `backfill` finds the `module` line and the export declarations.
+2. `first_releases()` walks the tags in order `v0.1.0`, `v0.1.1`, `v0.1.2`, `v0.1.3`. For each tag it lists the `.pudu` files under `packages/pudu/v0.1/lib` with `git ls-tree`, keeps those under `Std/`, reads each one with `git show <tag>:<path>`, and records every exported name with `setdefault`. The first tag to export a pair wins.
+3. For each `.pudu` file under `lib/Std/` (sorted), `backfill` finds the `module` line and the export declarations.
 4. A name with no entry in `first_releases()` takes `NEXT_RELEASE`.
 5. The module header takes the earliest version among the file's exports, unless the header already carries `@since`. The header line is inserted above the `module` line and above any attributes already written there.
 6. A declaration whose version is later than the header value receives its own `@since` above its attribute block. A declaration that already has a `@since` in its attribute block is skipped. A declaration with the header's version (or an earlier one) receives nothing and inherits the header value.
@@ -40,7 +40,7 @@ Usage: `scripts/lifecycle-backfill.py NEXT_RELEASE [--check]`. `NEXT_RELEASE` is
 
 - An existing `@since` is never changed. The header rule reads the existing header value when one is present, and the declaration rule skips any declaration whose attribute block already has `@since`.
 - The module header value is the minimum version among the file's exports, so every declaration without its own `@since` inherits a value no later than its own release.
-- Only `Std/` and `Ark/` files are read or written. Other packages under `lib/` are outside the walk.
+- Only `Std/` files are read or written. Other packages under `lib/` are outside the walk.
 - The tag sources are the input. The working tree is never consulted for a version, so an export added after `v0.1.3` cannot receive a tag version by accident.
 - `--check` restores each file's original text after the trial, so it never leaves a partial write.
 

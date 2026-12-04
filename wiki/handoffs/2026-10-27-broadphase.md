@@ -13,7 +13,7 @@ Test Engineer → independent Forensic Guardian. Delivered [[Runtime Broadphase]
 boxes and covers the edge cases and refusals; 10,000 boxes take 41 ms at -O0. No full gates
 were run locally, by request.
 
-Exact next action: Ark.Physics bodies, contacts and solver using this broadphase.
+Exact next action: none; this delivery is complete on dev.
 
 ## Referenced by
 

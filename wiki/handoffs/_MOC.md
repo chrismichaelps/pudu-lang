@@ -66,18 +66,11 @@ tags: [moc, handoff]
 - [[Bound Provider Delivery]] — selected trait evidence through execution (#743).
 
 - [[Lane Collection Delivery]] — issue #726 lane buffers share collections so threads overlap.
-- [[Ark Asset Server Delivery]] — asset dependency graph, then staged reload over virtual reads.
 
-- [[Ark Vfs Delivery]] — virtual resource loading through the Platform boundary.
 
-- [[Ark Texture Delivery]] — checked RGBA8 texture data and alpha-correct filtering.
 
-- [[Ark Render Correctness]] — geometric-normal preservation under non-uniform transforms.
 
-- [[Ark Physics Continuation]] — physics boundary and solver repairs on the engine integration branch.
 
-- [[Ark Cast Delivery]] — checked capsule casts and finite-box closest witnesses (#716).
-- [[Ark Character Delivery]] — capsule movement, corner constraints and final support (#714).
 - [[Qualified Constructor Delivery]] — imported and local qualified sum constructors (#717).
 - [[Optimized Refresh Delivery]] — explicit optimized runtime installation (#686).
 - [[Lambda Option Try Delivery]] — issue #678 `?` on Option in unannotated lambdas.
@@ -89,18 +82,15 @@ tags: [moc, handoff]
 
 - [[Raster Delivery]] — issue #676 native depth-tested triangle rasterization.
 
-- [[Ark Engine Next]] — engine branch state after Platform (#675); next action: software render device.
 
 - [[Game Input Delivery]] — issue #673 key release, physical codes, hover and buttons.
 
-- [[Ark World Delivery]] — issue #672 handles, profiling and archetype World on lanes.
 
 - [[Monotonic Nanosecond Delivery]] — issue #670 nanosecond monotonic clock.
 - [[Lane Collection Delivery]] — issue #726 lane buffers share collections so threads overlap.
 
 - [[Lane Delivery]] — issue #668 packed binary64 lanes with native batch kernels.
 
-- [[Ark Math Completion Delivery]] — issue #666 completed binary64 engine math layer.
 
 - [[Square Root Delivery]] — issue #661 binary64 kernels behind Std.Math.Float, exact square root.
 
@@ -108,13 +98,9 @@ tags: [moc, handoff]
 
 - [[Hackage Transport Delivery]] — issue #656 configure verified HTTPS before one index update.
 
-- [[Ark Matrix Delivery]] — issue #660 Vec4 and matrix algebra.
 - [[Library Catalog Delivery]] — issue #654 compiler-consistent import completion roots.
-- [[Ark Layer Delivery]] — issue #658 engine dependency enforcement.
 
-- [[Ark Foundation Delivery]] — issue #652 integrated engine architecture and checked vector math.
 
-- [[Ark Layer Delivery]] — issue #658 engine dependency enforcement.
 
 - [[Derive Index Delivery]] — authored strategy indexing and public metadata (#458).
 
@@ -273,8 +259,6 @@ tags: [moc, handoff]
 - [[Native Generic Delivery]] — #552 generics, active.
 
 - [[Desktop Presentation Delivery]] — issue #724 native frame orientation repair.
-- [[Ark Ground Delivery]] — issue #722 gravity-relative support and settlement.
-- [[Ark Motion Delivery]] — issue #720 query-driven movement and finite-box composition.
 
 ## Referenced by
 

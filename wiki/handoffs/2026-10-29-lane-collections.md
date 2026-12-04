@@ -11,7 +11,7 @@ has no lanes yet. Scope owns the executable's linked RTS options, the collection
 benchmark, CI and gate registration, and their vault pages. Role transition: Runtime Engineer
 reproduced and fixed; Tooling/Release registered the gate. Reviews remain pending.
 
-Found while measuring the Ark parallel system schedule: lane work on four workers ran no faster
+Found while measuring the parallel system schedule: lane work on four workers ran no faster
 than on one, while interpreted loops scaled. Forcing results inside workers changed nothing.
 Each kernel writes a fresh pinned buffer; under the default large-object limit nearly every
 kernel call triggered a stop-the-world collection, which waits for every other thread's

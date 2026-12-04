@@ -45,7 +45,7 @@ and real evaluator sum iteration, followed by focused and full optimized gates.
 
 Four focused runtime property groups pass under optimized warning-free builds.
 The clean full repository gate passes, including the complete suite, owner/cache
-checks, all Ark subsystems, package/CLI/LSP checks and derive boundaries.
+checks, package/CLI/LSP checks and derive boundaries.
 Introduced wiki links resolve, tracked private inputs are absent, and Value stays
 at 498 lines. The representation has no source producer yet.
 

@@ -7,10 +7,9 @@ aliases: [Package Binary]
 ---
 # Package Binary
 
-Ship both `Std` and `Ark` source trees under the existing `lib/pudu` root. [[Ark Math]]
-uses the same regular-file, ownership, reproducibility and checksum rules. Resolved Grill Log:
-an engine import must work from an archive without a development checkout or separate package.
-Each required namespace must contain source files; adding Ark must not weaken the empty-Std refusal.
+The archive's library sources come from the `Std` namespace only, under the existing `lib/pudu`
+root, with the same regular-file, ownership, reproducibility and checksum rules. Resolved Grill Log:
+the required namespace must contain source files; the empty-Std refusal stays in force.
 
 Turns a built compiler into the archive [[Release Workflow]] publishes: `bin/pudu`, the standard
 library under `lib/pudu`, `LICENSE`, and a `package.json` naming the version, target, and layout,

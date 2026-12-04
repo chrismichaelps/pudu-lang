@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-04 — Ark moves to its own branch (#1116)
+
+- The engine namespace, its examples, fixtures, tests, benches and pages leave dev for the `ark` branch; dev ships only `Std`. [[ADR-0033-ark-on-its-own-branch]]
+- `test/shipped-namespaces.mjs` fails when a second namespace is shipped, in CI and `test/gates.sh`. [[shipped-namespaces]]
+
 ## 2026-10-22 — Qualified imports bind no bare names (#545)
 
 - [[Type Check Install]] declares an imported function or annotated constant under its bare name only while publishing it under its qualifier; [[Type Env]] `preservingName` restores the previous binding and its restrictions. `import M as N` and `import M` no longer replace a prelude value such as `show`; `import M {a}` still binds `a` bare.
@@ -240,21 +245,9 @@ A default parameter value is evaluated in the declaring function's environment. 
 - The iOS host opens the URL with universal links only; the Android host starts a non-browser intent on API 30 and later, and compares the resolved handler with the default browser below API 30. [[pudu-ios-system]] [[PuduSystem]]
 - The instruction bound is 150 on both hosts. The fixture [[Uses Mobile System]] and the data spec expect 13 held checks. [[Uses Mobile System]]
 >
-## 2026-12-01 — Module-level unstable lifecycle for Std.Mobile and Ark (#1084)
-
-- All 31 `Std.Mobile.*` modules carry `@unstable("mobile")` and all 55 `Ark.*` modules carry `@unstable("ark")`. A package outside Std or Ark gets W3006 unless its `pudu.toml` sets `[unstable] features`; uses inside Std or Ark are exempt, and the shipped library raises no W3006 on itself. [[Lifecycle Use]] [[Lifecycle Settings]]
-- The five mobile examples (links, permissions, pick, toolbox, where) accept `[unstable] features = ["mobile"]` in their manifests. [[Pudu Compiler Program Eval Data Spec]]
-- Memo render refusal tests in the data spec expect `W3006` before `E3103`, since the fixtures do not accept the feature. Qualified variant constructors such as `View.Label` are not yet judged by the use pass.
-- `test-fixtures/ark/pudu.toml` contains only `[unstable] features = ["ark"]`, so every Ark fixture accepts the "ark" feature. `pudu lint` fails on any warning, and the Ark CI gates (`test/ark-ground.mjs`, `test/ark-motion.mjs`) lint those fixtures, which raised W3006 after the module-level `@unstable("ark")` headers. A manifest without `[dependencies]` adds no search roots, so module resolution for those fixtures is unchanged.
-- `bench/pudu.toml` contains only `[unstable] features = ["ark", "mobile"]`. The Ark gates `test/ark-ground.mjs` and `test/ark-motion.mjs` lint `bench/GroundBench.pudu` and `bench/MotionBench.pudu` together with their modules, and lint fails on W3006; the manifest adds no search roots.
-
 ## 2026-12-01 — pudu api check classifies API changes (#1084)
 
 - pudu api check --baseline classifies export changes as patch, minor or breaking and refuses a rewritten since (E3112) (#1084). [[Lifecycle Compat]] [[Cli Api]] [[Lifecycle Constants]] [[test/api-check]]
-
-## 2026-12-01 — Std and Ark carry @since from the release tags; missing-since check (#1084)
-
-- Std and Ark carry `@since` from the release tags; W3007 missing-since for packages that require it; CI gate keeps every export dated (#1084). [[scripts/lifecycle-backfill]] [[test/api-since]] [[Lifecycle Settings]] [[Lifecycle Use]]
 
 ## 2026-12-01 — Lifecycle in documentation, hover, completion and diagnostics (#1084)
 
@@ -273,7 +266,6 @@ A default parameter value is evaluated in the declaring function's environment. 
 - Imported items, qualified values and qualified types that name a deprecated declaration raise W3005; ones unstable behind a feature the package does not accept raise W3006. At most one warning per use. [[Lifecycle Use]]
 - `[unstable] features = [...]` in `pudu.toml` names the features a package accepts; read once per program. [[Lifecycle Settings]]
 - `Frontend.Syntax.Walk` is the shared expression walk for lint and lifecycle uses. [[Syntax Walk]]
-- Std and Ark uses newer than package.language's lower bound are E3113 (#1084).
 
 ## 2026-12-01 — Exact authority in Std.Http.Server.Security.verifyOrigin
 
@@ -1577,8 +1569,6 @@ A default parameter value is evaluated in the declaring function's environment. 
 
 - [[Pudu Core IR Module]] carries folded `Bytes` constants as one
   `CoreBytesLiteral`, which [[Backend Frame Values]] emits as a single static
-  C string wrapped without copying. The 18,432-byte Ark glyph atlas no longer
-  produces an 18,474-line function, so the Ark text and UI fixtures compile
   natively.
 
 ## 2026-11-13 — Fixture scratch directories (#885)
@@ -2552,50 +2542,11 @@ See [[Native Refutable Binding Delivery]].
 
 - 2026-10-29: Explicit trait calls (#742) select canonical per-provider implementation schemes, preserving distinct return types independently of declaration order.
 
-## 2026-10-29 — Glyph text and visible UI labels (#756)
-
-- [[Ark Text]] draws the [[Std Ui Text]] face from a compile-time glyph atlas, every glyph of a
-  batch in one textured device call, with vertex expansion on lane kernels; measuring and
-  wrapping delegate to `Std.Ui.Text`, which now exports its glyph table.
-- [[Ark UI]] `render` draws its text commands above the fills, so widget labels appear.
-
-## 2026-10-29 — Derived property inspectors (#751)
-
-- [[Ark Inspect]] gives every type that `derives Inspect.Inspect` typed property rows and edits
-  by dotted path from text, shaped by `@label`, `@min`/`@max`, `@readonly` and `@skip`, with
-  leaf support for numbers, flags, text, vectors and arrays; `panel` draws the rows with
-  [[Ark UI]] sliders, checkboxes and labels and answers the edited value.
-
 ## 2026-10-29 — Effect-free attribute fallbacks (#750)
 
 - [[Derive Record Residualizer]] keeps an `attributeOr` fallback the attribute replaces only when
   it can have effects, so `-1.0` and other literal, name or operator fallbacks no longer report
   W3004 at every deriving type; [[Attribute Fallback Fixture]] pins it.
-
-## 2026-10-29 — Asset streaming (#748)
-
-- [[Ark Asset Server]] splits loading into `prepare` (read and import over an immutable
-  snapshot) and `commit` (declare and publish); `add` keeps its declaration-first errors.
-- [[Ark Asset Stream]] loads requests on worker threads by priority once their dependencies are
-  published, never waits in `pump`, commits within a per-frame budget in launch order, reports
-  failures and blocked requests, and releases every thread and cell; streamed payloads equal a
-  direct load.
-
-## 2026-10-29 — Morph targets (#747)
-
-- [[Ark Morph]] validates a base shape and named dense or sparse targets once, then blends them
-  per frame on lanes: dense targets by axpy, sparse ones by scatterAdd over only the vertices they
-  move, zero weights skipped, normals renormalized. A 10,000-vertex blend with five of fifty
-  targets active takes about 0.9 ms.
-
-## 2026-10-29 — Inverse kinematics (#746)
-
-- [[Ark Ik]] solves two-bone limbs by projection and height (no inverse trigonometry), clamps at
-  both minimum and full reach, approaches full reach through a rational soft band, and reports
-  shortest-arc bone turns and shortfall; FABRIK solves chains within a tolerance and budget.
-- [[Ark Limbs]] solves many limbs at once on lanes with identical results: about 0.8
-  microseconds per limb against 220 for one interpreted solve. [[Ark Quaternion]] gains
-  `between`.
 
 ## 2026-10-29 — Self inside trait defaults (#736)
 
@@ -2603,15 +2554,6 @@ See [[Native Refutable Binding Delivery]].
   witness or a receiver, so a trait default passing `Self` on as a type argument selects the
   implementing type instead of failing at run time; [[Language Foundation Program Spec]] covers
   witness, generic-implementation, inferred and receiver paths.
-
-## 2026-10-29 — Sharp, resizable, state-aware engine windows (#728)
-
-- [[Ark Window]] tracks pixel and content size, backing scale, focus, minimize and full screen;
-  `configure` applies `Settings` and `observe` folds window events, re-applying density so sharp
-  frames follow the display. [[Ark Input]] decodes the window records and releases held input
-  on focus loss; [[Ark Game]] follows resizes and stops drawing while minimized.
-- [[Wave Tank Demo]] takes `--sharp`: on a 2x display the crest edges lose their stair-stepping
-  at the same window size, for 64 ms a frame against 27 ms.
 
 ## 2026-10-29 — Window density, limits, full screen and state records (#728)
 
@@ -2621,14 +2563,6 @@ See [[Native Refutable Binding Delivery]].
 - [[Eval Desktop]] validates `desktopConfigure` settings by name before the adapter.
 - [[Desktop Window Test]], [[Desktop Configure Gate]] and [[Desktop Configure Fixture]] cover
   records, refusals, limits and density; live transitions run with `PUDU_LIVE_DESKTOP=1`.
-
-## 2026-10-29 — Parallel system schedule (#725)
-
-- [[Ark Schedule]] packs systems with declared reads and writes into conflict-free stages and
-  runs each stage on bounded workers over views cut to the declared columns, merging only
-  declared writes; [[Ark World]] gains precomputed `Columns` for restricting and merging views.
-- [[Ark Schedule Fixture]] and [[Ark World Gate]] cover packing, refusals, worker equivalence and
-  access enforcement; [[Ark Schedule Benchmark]] measures 2.61 → 1.54 ms for 200,000 entities.
 
 ## 2026-10-29 — Lane work overlaps across threads (#726)
 
@@ -2644,12 +2578,6 @@ See [[Native Refutable Binding Delivery]].
 [[Desktop Presentation Test]] checks asymmetric rows/channels, logical resize and backing scale.
 [[Desktop Presentation Delivery]] records live-engine discovery and independent review obligations.
 
-## 2026-10-28 — Per-pixel water
-
-- [[Ark Render Pipeline]] `projectSurface`, [[Ark Depth Clip]] extra attributes and
-  [[Ark Render Device]] `drawShaded` bring per-pixel lighting to the engine; [[Wave Tank Demo]]
-  water now shows sun glints and Fresnel sky reflection at about 23 ms a frame.
-
 ## 2026-10-29 — Bounded concurrency releases its state (#730)
 
 - [[Std Concurrent]] `parallel` and the bounded helpers join then forget their threads and
@@ -2658,33 +2586,6 @@ See [[Native Refutable Binding Delivery]].
   failure and `parallel` paths with [[Concurrent Release Fixture]].
 
 
-
-## 2026-10-29 — Capsule support (#722)
-
-[[Ark Capsule Support]] classifies floor slope and capsule witnesses, settles descending states
-and preserves rising/lost-support transitions plus typed query failures. [[Ark Ground Gate]]
-checks executable behavior and shipping. Full movement, gravity and stepping remain open.
-
-## Query-driven swept movement (#720)
-
-Add [[Ark Swept Motion]] with checked callback contacts, preserved typed query errors,
-bounded face/crease contact clipping, full-call response and unapplied residual/time on exhaustion.
-[[Ark Motion Fixture]] and [[Ark Motion Gate]] cover numeric and control-flow refusals.
-Walking/falling, support queries and native engine throughput remain open.
-
-## 2026-10-28 — Finite capsule-box casts (#716)
-
-- [[Ark Segment Box Distance]] supplies bounded analytic closest witnesses.
-- [[Ark Capsule Box Cast]] advances translated capsules with explicit overlap, range and
-  convergence failures. [[Ark Cast Gate]] and [[Ark Cast Fixture]] verify geometry and shipping.
-- [[Ark Cast Delivery]] records source study, the compiler prerequisite, validation and pending review.
-
-## 2026-10-28 — Checked capsule movement (#714)
-
-- [[Ark Character Movement]] adds continuous convex-boundary sweeps, capsule support, corner sliding,
-  bounded residual reporting and final grounding. [[Ark Character Fixture]] covers numeric refusal,
-  high-speed stopping and corner regressions; [[Ark Character Gate]] checks diagnostics and shipping.
-- [[Ark Character Delivery]] records scoped ownership, validation and pending independent review.
 
 ## 2026-10-28 — Visible qualified constructors (#717)
 
@@ -2742,42 +2643,6 @@ Walking/falling, support queries and native engine throughput remain open.
   gather/axpy lane kernels (about 0.3 ms a step) and renders lit, slope-tinted water in a glass
   tank at about 21 ms a frame; drops fall on their own and Space splashes.
 
-## 2026-10-28 — Rolling spheres (#711)
-
-- [[Ark Physics]] spheres carry angular velocity and orientation; [[Ark Physics Step]] applies
-  friction torque with the solid-sphere inertia, reproducing the 5/7 sliding-to-rolling result in
-  [[Ark Physics Angular Fixture]].
-
-## 2026-10-28 — Packaged content and cooking (#710)
-
-- [[Ark Pack]] writes deterministic ARKP packs (sorted index, CRC-32 per file) and decodes them
-  into zero-copy views; [[Ark Virtual Files]] mounts packs.
-- [[Ark Build]] cooks declared assets by importing each exactly as the runtime will, packs them
-  with a manifest, and loads a pack back into an [[Ark Asset Server]].
-
-## 2026-10-28 — Game networking foundations (#709)
-
-- [[Ark Net]] tracks 16-bit wrapping sequences with 33-packet acknowledgement windows, smoothed
-  RTT, loss and an 8-byte header. [[Ark Replication]] quantizes lane columns, culls by interest
-  radius on lanes and encodes varint deltas against an acknowledged baseline with despawns.
-
-## 2026-10-28 — Immediate-mode UI (#708)
-
-- [[Ark UI]] adds label, button, checkbox and slider widgets with hot/active/focus memory,
-  Tab/Shift-Tab traversal, Enter and arrow keys, and a draw list rendered in one device batch.
-
-## 2026-10-28 — Game loop and camera rigs (#707)
-
-- [[Ark Game]] runs a generic scene stack over the fixed-step clock with action-mapped input,
-  interpolation alpha and a windowed loop; every frame step is a pure, headless-testable value.
-- [[Ark Game Camera]] adds a critically damped follow rig stable for any step and a clamped orbit.
-
-## 2026-10-28 — Spatial audio mixer (#706)
-
-- [[Ark Audio]] mixes handle-addressed voices on Float64 lanes through named buses, with
-  rolloff models from a const table, equal-power panning, occlusion and looping, and emits
-  stereo PCM16 blocks through the native interleave and quantize kernels.
-
 ## 2026-10-28 — W3003 respects result position (#700)
 
 - [[Check Propagation]] counts a value-form failure arm as propagation only when the match
@@ -2789,91 +2654,10 @@ Walking/falling, support queries and native engine throughput remain open.
 - [[Runtime Lanes]] and [[Std Lanes]] add `interleave` and `toPcm16`, so mixed Float64 audio
   reaches 16-bit device frames in two native passes instead of a per-sample loop.
 
-## 2026-10-28 — Skeletal animation clips and state machine (#702)
-
-- [[Ark Animation]] samples key-major joint clips with clamp/loop wrapping and blends or layers
-  whole skeletons as lane kernels with shortest-arc rotations.
-- [[Ark Animation Machine]] drives clips with event transitions and cross-fades;
-  [[Ark Animation Fixture]] and [[Ark Animation Gate]] cover sampling, blending and refusals.
-- [[Ark Render Device]] encodes snapshot PPM with one strided copy (about 1 s to 1 ms at 640×480).
-
 ## 2026-10-28 — Strided byte groups (#699)
 
 - [[Eval Bytes]] and [[Std Bytes]] add `strided(offset, width, stride)`, copying a fixed-width
   group from every stride in one native pass; packed RGBA becomes RGB without a per-pixel loop.
-
-## 2026-10-28 — Textured and material draws (#697)
-
-- [[Runtime Sampler]] samples RGBA8 textures natively per pixel (nearest/bilinear, sRGB table,
-  premultiplied filtering); [[Runtime Raster]] adds a textured entry with perspective-correct u/v
-  and alpha cutout before depth writes.
-- [[Ark Mesh]] carries texture coordinates on every primitive, [[Ark Depth Clip]]
-  interpolates them, and [[Ark Render Device]] adds `drawTextured` and `drawMaterial`.
-  [[Ark Textured Fixture]] draws an imported material from asset bytes to pixels.
-
-## 2026-10-28 — Asset server and staged hot reload (#696)
-
-- [[Ark Asset Server]] loads declared assets through virtual reads, issues generational handles
-  and reloads changed sources with their dependents dependency-first, publishing only when every
-  staged import succeeds. Byte-identical rewrites advance nothing.
-- [[Ark Asset Import]] adds a const importer table for bytes, cooked textures and materials, and
-  the cooked texture writer. [[Ark Asset Server Fixture]] covers real on-disk reload.
-
-## 2026-10-28 — Asset dependency graph (#693)
-
-- [[Ark Asset Dependencies]] validates IDs and edges, orders assets dependency-first without
-  recursion and returns each changed asset's transitive dependents once for staged reload.
-- [[Ark Asset Graph Fixture]] covers diamonds, typed declaration failures, cycles with blocked
-  descendants, forged graphs and a 1,000-node chain; [[Ark Assets Gate]] runs it.
-
-## 2026-10-27 — Virtual engine resource loading
-
-- [[Ark Virtual Files]] adds named directory and immutable memory mounts, canonical virtual paths,
-  typed failures and scoped byte reads inside Platform.
-- [[Ark Vfs Fixture]] verifies real files, contained/escaping symlinks, immutable snapshots and
-  loading texture bytes through the engine resource boundary.
-
-## 2026-10-27 — Checked texture assets and filtering
-
-- [[Ark Texture Asset]] adds immutable RGBA8 data, explicit color spaces and clamp-to-edge
-  nearest/bilinear sampling. Filtering decodes to linear light and preserves premultiplied alpha.
-- [[Ark Texture Fixture]] and [[Ark Assets Gate]] cover analytic colors, malformed records,
-  diagnostics and source-distribution inclusion without new native code.
-
-## 2026-10-27 — Preserve material color interpolation boundaries
-
-- [[Ark Color]] returns exact endpoints and avoids an overflowing difference between opposite
-  finite channels. [[Ark Math Extended Fixture]] covers signed zero, NaN payloads, extreme
-  midpoints and maximum same-sign values.
-
-## 2026-10-27 — Perspective-correct software-device attributes
-
-- [[Ark Render Device]] retains homogeneous w and interpolates lit color with normalized
-  reciprocal weights; divided depth stays affine. The existing affine driver entry is preserved.
-- [[Ark Perspective Fixture]] checks analytic pixels, extreme w scale invariance and explicit
-  invalid-weight refusal, including odd-sized color storage.
-
-## 2026-10-27 — Preserve camera-crossing triangles
-
-- [[Ark Depth Clip]] clips lit homogeneous triangles to both zero-to-one depth planes in Pudu,
-  preserving order, winding and interpolated colors before perspective division.
-- [[Ark Render Pipeline]] retains visible crossing polygons; [[Ark Depth Clip Fixture]] covers
-  analytic intersections, boundaries, invalid data and complete camera-crossing pixel coverage.
-
-## 2026-10-27 — Correct transformed render normals
-
-- [[Ark Render Pipeline]] uses the inverse transpose for mesh normals, preserving lighting under
-  non-uniform scale and shear. Singular transforms, invalid dimensions and NaN ambient are refused.
-- [[Ark Render Fixture]] compares intensity with independently transformed geometric tangents.
-
-## 2026-10-27 — Physics admission and high-degree contact repair
-
-- [[Ark Physics]] rejects invalid public shapes, unordered materials, non-finite inverse mass
-  and non-finite velocity updates. [[Ark Physics Step]] gives overflow contacts singleton batches.
-- Constraint mass weights are normalized before summing to preserve representable collision
-  responses for tiny admitted masses. [[Ark Physics Gate]] verifies scenarios and archive contents.
-- [[Ark Physics Boundary Fixture]] covers boundary refusal and elastic energy preservation beyond
-  the color mask; [[Ark Contact]] now describes the batch API used by the implementation.
 
 ## 2026-10-27 — Data-parallel lane primitives (#684)
 
@@ -2885,17 +2669,6 @@ Walking/falling, support queries and native engine throughput remain open.
 - [[Runtime Broadphase]] finds overlapping box pairs by sort and sweep; [[Overlap Pairs Fixture]]
   matches a brute-force reference in [[Lanes Gate]].
 
-## 2026-10-27 — World hierarchy and events (#681)
-
-- [[Ark Hierarchy]] propagates world transforms one lane batch per depth level;
-  [[Ark Events]] adds typed double-buffered events with reader cursors.
-
-## 2026-10-27 — Ark Render and the spinning cubes demo (#680)
-
-- [[Ark Render Device]], [[Ark Mesh]] (factory-built primitives), [[Ark Render Pipeline]] and
-  [[Ark Frame Graph]] render lit scenes through the native rasterizer.
-- [[Spinning Cubes Demo]] runs in a window; [[Ark Render Gate]] checks an offscreen snapshot in CI.
-
 ## 2026-10-27 — `?` on Option inside unannotated lambdas (#678)
 
 - [[Type Check Rule]] takes an unsolved result's carrier from an operand already typed `Option`;
@@ -2906,23 +2679,10 @@ Walking/falling, support queries and native engine throughput remain open.
 - [[Runtime Raster]] fills RGBA8 targets and rasterizes depth-tested triangles with a top-left
   fill rule; [[Raster Fixture]] checks golden pixels in [[Lanes Gate]].
 
-## 2026-10-27 — Ark Platform (#675)
-
-- [[Ark Input]] decodes adapter records through a kind-to-factory table and reads action maps;
-  [[Ark Frame Clock]] gives fixed steps with interpolation; [[Ark Window]] is the window boundary.
-  [[Ark Platform Gate]] runs in CI.
-
 ## 2026-10-27 — Game input records from the desktop adapter (#673)
 
 - [[pudu-desktop-adapter]] reports key down/up by physical code, pointer hover and every mouse
   button; [[Game Input Delivery]] records evidence.
-
-## 2026-10-27 — Ark Core and archetype World (#672)
-
-- [[Ark Handle]] and [[Ark Profile]] add generational handles and nanosecond scopes.
-- [[Ark World]] stores component fields as lane columns; [[Ark World Commands]] batches
-  structural changes. [[Ark World Gate]] runs in CI; [[Ark World Delivery]] records 0.31 ms per
-  frame for 100,000 moving entities.
 
 ## 2026-10-27 — Nanosecond monotonic clock (#670)
 
@@ -2943,14 +2703,6 @@ Walking/falling, support queries and native engine throughput remain open.
   [[Runtime Lanes]]; [[Lane Kernel Identity]] states each name and signature once.
 - [[Lanes Gate]] checks every kernel against its scalar result in CI; [[Lane Delivery]] records
   evidence and the measured comparison in [[Lanes Benchmark]].
-
-## 2026-10-27 — Completed Ark math layer (#666)
-
-- [[Ark Math]] and [[Ark Matrix]] gain vector algebra, determinants and inverses; new
-  [[Ark Planar Vector]], [[Ark Quaternion]], [[Ark Transform]], [[Ark Camera]], [[Ark Geometry]],
-  [[Ark Color]], [[Ark Random]] and [[Ark Noise]] modules.
-- [[Ark Math Extended Fixture]] and [[Ark Math Extended Gate]] run in CI;
-  [[Ark Math Completion Delivery]] records evidence.
 
 ## 2026-10-27 — Binary64 kernels behind Std.Math.Float (#661)
 
@@ -2982,35 +2734,6 @@ Walking/falling, support queries and native engine throughput remain open.
   modules with installed packages and excluding package-owned shipped declarations.
 - [[Lsp Module Catalog Spec]] proves the old library omission and shared-policy agreement;
   [[Library Catalog Delivery]] records focused validation and independent review.
-
-## 2026-10-27 — Enforced Ark dependency layers (#658)
-
-- [[Ark Dependency Layers]] classifies all fifteen engine roots and permits acyclic same-root
-  composition with strict descent across roots and no shared-library reverse imports.
-- [[Ark Layer Gate]] and [[Ark Layer Tests]] enforce the catalog in CI and local gate registration;
-  [[Ark Layer Delivery]] records focused checks and independent architecture/parity review.
-
-
-## 2026-10-27 — Binary64 matrix algebra (#660)
-
-- [[Ark Math]] adds Vec4; [[Ark Matrix]] supplies column-vector Mat3/Mat4 algebra, affine
-  composition and checked homogeneous projection under [[Ark Math Conventions]].
-- [[Ark Matrix Gate]] checks asymmetric products, projection failures, precision and nested
-  distribution; [[Ark Matrix Delivery]] records focused validation and independent review.
-
-## 2026-10-27 — Enforced Ark dependency layers (#658)
-
-- [[Ark Dependency Layers]] classifies all fifteen engine roots and permits acyclic same-root
-  composition with strict descent across roots and no shared-library reverse imports.
-- [[Ark Layer Gate]] and [[Ark Layer Tests]] enforce the catalog in CI and local gate registration;
-  [[Ark Layer Delivery]] records focused checks and independent architecture/parity review.
-
-## 2026-10-27 — Integrated Ark foundation (#652)
-
-- [[Ark Engine]] defines dependency layers and the outstanding engine/native-execution ledger.
-- [[Ark Math]] adds provisional binary64 Vec3 arithmetic and scaled checked length/normalization.
-- [[Compiler Library]], [[Pudu Cabal Manifest]] and [[Package Binary]] include Ark in shipped libraries.
-- [[Ark Math Gate]] checks numerical extremes and precision refusal; [[Ark Foundation Delivery]] records validation and review status.
 
 ## 2026-10-21 — Generic trait defaults take the implementation's arguments (#528)
 

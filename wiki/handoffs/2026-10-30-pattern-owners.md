@@ -39,7 +39,7 @@ existing diagnostic, derive, correlated coverage and full optimized repository g
 The optimized build and expanded sum-owner gate pass. Both evaluators, reversed imports,
 cache off/cold/warm, nested Option payloads, if-let/let-else and repeated-owner aliases are covered.
 An earlier compiler independently prints first and false W5001 for the Second.Item reproducer.
-The clean full optimized repository gate passed, including all Ark, codec, derive, diagnostic,
+The clean full optimized repository gate passed, including all codec, derive, diagnostic,
 residency, package, lint, language-server, watch and documentation checks.
 Forensic Guardian self-audit confirms source/mirror parity and bounded scope. Remaining named-payload dispatch and ordinary dynamic
 record narrowing are independently reproduced in issue #761 comment 6550660473.

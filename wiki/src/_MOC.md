@@ -23,14 +23,13 @@ tags: [moc, module]
 - [[Repository README]] · [[Native Progress Generator]] · [[Native Progress Tests]] · [[Native Progress Workflow]] — auditable C11 completion publishing.
 - [[Native Refusal Scanner]] · [[Native Refusal Tests]] · [[Native Refusal Audit]] — every native refusal branch classified against the coverage ledger.
 - [[UIKit Coverage Inventory]] · [[UIKit Coverage Tests]] — measured platform class and trait coverage of the iOS host.
-- [[src/Ark/_MOC|Ark Modules]] — engine library and focused conformance gates.
 
-- [[Ark Layer Gate]] · [[Ark Layer Model]] · [[Ark Layer Tests]] — explicit engine import contracts.
 - [[Square Root Range Gate]] · [[Root Kernel Benchmark]] — full-range root accuracy and measured estimates.
 
 - [[Website Linux Workflow]] · [[Hackage Transport Test]] — configured HTTPS index transport.
 - [[Qualified Variant Gate]] — typed constructor paths and runtime regression coverage.
 - [[Refresh Pudu Installation]] · [[Refresh Installation Test]] — optimized installation and exact executable verification.
+- [[test/shipped-namespaces]] — the compiler ships only the Std namespace; a planted module proves the refusal.
 - [[test/api-check]] · [[test/api-since]] · [[scripts/lifecycle-backfill]] — API compatibility classification gate, the undated-export gate, and the release-tag `since` backfill (#1084).
 
 
@@ -351,7 +350,6 @@ tags: [moc, module]
 
 - [[Runtime Implementation Head]] · [[Eval Type Witness]] — checked runtime implementation matching.
 
-- [[Ark Water Gate]] — current height-field wave verification.
 
 - [[Builtin Scope Delivery]] — resumed #759 scope isolation; [[Builtin Scope Grid]], [[Builtin Scope Late Grid]], [[Builtin Scope Main]], [[Builtin Scope Reverse]], [[Builtin Scope Selected]], [[Builtin Scope Refusal]], [[Builtin Scope Table]].
 

@@ -169,8 +169,6 @@ jobs:
         run: |
           node --test test/app-layers.test.mjs
           node scripts/app-layers.mjs
-          node --test test/ark-layers.test.mjs
-          node scripts/ark-layers.mjs
       - name: Enforce scheduled API removals
         run: python3 scripts/api-lifecycle.py check --binary "$PUDU"
       - name: Verify canonical owners and method providers
@@ -180,6 +178,7 @@ jobs:
           node test/sum-owners.mjs "$PUDU"
           node test/qualified-record-methods.mjs "$PUDU"
           node test/trait-provider.mjs "$PUDU"
+          node test/qualified-variants.mjs "$PUDU"
       - name: Verify every committed Pudu file is formatted
         run: $PUDU fmt --check $(find packages/pudu test-fixtures examples -name '*.pudu')
       # Formatting only parses. Nothing else compiled the standard library
@@ -195,6 +194,8 @@ jobs:
         run: python3 test/docs-examples.py --pudu "$PUDU" --run
       - name: Verify every diagnostic code means one thing
         run: node test/diagnostic-codes.mjs
+      - name: Verify the compiler ships only the Std namespace
+        run: node test/shipped-namespaces.mjs "$PUDU"
       # A merge that changes only documentation, the website, or the examples
       # must never publish a release; the decision the release workflow asks is
       # held to that here, where every change is checked.
@@ -211,68 +212,6 @@ jobs:
       - name: Verify the desktop framework
         run: node test/desktop-webview.mjs "$PUDU"
 
-  ark:
-    name: Ark gates
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      # Calling a library written elsewhere assembles the call at run time,
-      # which needs the headers for the machine's own dynamic caller. The
-      # runner has the library and not the headers.
-      # `apt-get update` fails as a whole when any configured repository fails,
-      # and the runner image carries third-party repositories this project does
-      # not use — a bad mirror for one of those has failed this build for a
-      # reason unrelated to the change under test. The install is the gate: if
-      # the index is too stale to resolve the package, this still fails, and it
-      # fails saying the package could not be installed rather than that some
-      # other repository could not be read.
-      - name: Install the dynamic call headers
-        run: |
-          sudo apt-get update || echo "some package indexes could not be read; continuing to the install"
-          sudo apt-get install -y libffi-dev zlib1g-dev libssl-dev pkg-config
-      - uses: actions/download-artifact@v5
-        with:
-          name: pudu-binaries
-      # The binaries travel as one archive so their execute bits survive.
-      - name: Unpack the compiler built for this commit
-        run: |
-          tar -xf pudu-binaries.tar
-          echo "PUDU=$PWD/built/pudu" >> "$GITHUB_ENV"
-      - uses: haskell-actions/setup@v2
-        with:
-          ghc-version: 9.14.1
-          cabal-version: 3.16.1.0
-      - name: Verify Ark math algebra, failure boundaries and shipping
-        run: |
-          node test/ark-math.mjs "$PUDU"
-          node test/ark-matrix.mjs "$PUDU"
-          node test/ark-math-extended.mjs "$PUDU"
-          node test/ark-assets.mjs "$PUDU"
-          node test/ark-world.mjs "$PUDU"
-          node test/ark-platform.mjs "$PUDU"
-          node test/ark-render.mjs "$PUDU"
-          node test/ark-water.mjs "$PUDU"
-          node test/ark-physics.mjs "$PUDU"
-          node test/ark-animation.mjs "$PUDU"
-          node test/ark-audio.mjs "$PUDU"
-          node test/ark-game.mjs "$PUDU"
-          node test/ark-ui.mjs "$PUDU"
-          node test/ark-net.mjs "$PUDU"
-          node test/ark-build.mjs "$PUDU"
-      - name: Verify capsule floor support
-        run: node test/ark-ground.mjs "$PUDU"
-      - name: Verify swept movement contracts
-        run: node test/ark-motion.mjs "$PUDU"
-      - name: Verify capsule box casts
-        run: node test/ark-cast.mjs "$PUDU"
-      - name: Verify capsule movement and support
-        run: node test/ark-character.mjs "$PUDU"
-      - name: Verify qualified constructor paths
-        run: node test/qualified-variants.mjs "$PUDU"
 
   website:
     name: website and package gates

@@ -2,7 +2,7 @@
 type: handoff
 status: ACTIVE
 aliases: [Qualified Constructor Delivery]
-tags: [handoff, semantic, ark]
+tags: [handoff, semantic]
 ---
 # Qualified Constructor Delivery
 

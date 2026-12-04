@@ -23,7 +23,6 @@ answers `Nothing`. `withSampler` pins the texel bytes for the duration of one ra
   transfer; alpha is always linear.
 - Bilinear filtering premultiplies before interpolating and divides afterwards, so transparent
   texels contribute no color fringe; zero filtered alpha answers transparent black.
-- These rules match `Ark.Assets.Texture` sampling, which remains the checked Pudu reference.
 
 ## Grill Log
 

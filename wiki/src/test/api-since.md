@@ -10,7 +10,7 @@ aliases: [API Since Gate]
 
 ## Purpose and interface
 
-Runs a supplied built Pudu executable with `api --json` over every `.pudu` file under `packages/pudu/v0.1/lib/Std` and `packages/pudu/v0.1/lib/Ark`, and requires that every export carries an effective `since`. Usage: `node test/api-since.mjs <pudu-executable>`. Without the executable argument it prints the usage line and exits 2. On success it prints one JSON line with the export count and the undated count, which is 0.
+Runs a supplied built Pudu executable with `api --json` over every `.pudu` file under `packages/pudu/v0.1/lib/Std`, and requires that every export carries an effective `since`. Usage: `node test/api-since.mjs <pudu-executable>`. Without the executable argument it prints the usage line and exits 2. On success it prints one JSON line with the export count and the undated count, which is 0.
 
 The gate runs in [[Repository Gates]] after the schema-2 lifecycle gate [[test/api-lifecycle]], against the same freshly built optimized executable.
 
