@@ -51,7 +51,11 @@ enum { PUDU_MOMENTS = 3 };
 @interface PuduTextArea : UITextView <UITextViewDelegate>
 @end
 @implementation PuduTextArea
-- (void)textViewDidChange:(UITextView *)view { pudu_queue(PUDU_UI_CHANGED, view.tag, view.text, 0); }
+- (void)textViewDidChange:(UITextView *)view {
+  NSString *kept = pudu_limited(view, view.text, view.markedTextRange != nil);
+  if (kept.length != view.text.length) view.text = kept;
+  pudu_queue(PUDU_UI_CHANGED, view.tag, kept, 0);
+}
 @end
 
 @interface PuduValueTarget : NSObject
@@ -152,6 +156,7 @@ static UIView *pudu_make_search(void) {
   [search.widthAnchor constraintGreaterThanOrEqualToConstant:220].active = YES;
   [search addTarget:pudu_target action:@selector(focused:) forControlEvents:UIControlEventEditingDidBegin];
   [search addTarget:pudu_target action:@selector(edited:) forControlEvents:UIControlEventEditingChanged];
+  [search addTarget:pudu_target action:@selector(submitted:) forControlEvents:UIControlEventEditingDidEndOnExit];
   return search;
 }
 

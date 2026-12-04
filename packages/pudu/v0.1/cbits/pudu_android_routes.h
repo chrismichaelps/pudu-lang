@@ -214,6 +214,18 @@ static void pudu_do_open(JNIEnv *env, pudu_reader *reader) {
   pudu_bridge(env, "open", "(ILjava/lang/String;)V", (jint)tag, url);
 }
 
+/* IMMERSIVE: 1 to hide the system bars, 0 to restore them. */
+static void pudu_do_immersive(JNIEnv *env, pudu_reader *reader) {
+  uint32_t on = pudu_word(reader);
+  if (on > 1) pudu_stream_defect("set immersive to", on);
+  pudu_bridge(env, "immersive", "(Z)V", (jboolean)(on == 1));
+}
+
+/* KEEP: the text the activity saves for a launch after the process is ended. */
+static void pudu_do_keep(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "keep", "(Ljava/lang/String;)V", pudu_text(env, reader));
+}
+
 /* FOLLOW: the tag, then the URL, opened only in an installed non-browser app. */
 static void pudu_do_follow(JNIEnv *env, pudu_reader *reader) {
   uint32_t tag = pudu_word(reader);

@@ -95,7 +95,7 @@ Exports:
 - LOCALE (130): tag; host answers with `language\tregion\tcurrency\ttimeZone\t24h` via `LOCALIZED` (62). Writer `locale(out, tag)`.
 - FONT (131): node, point size in milli-points, and font path or family text. Writer `font(out, node, sizeMilli, pathOrName)`.
 - PREF (132): tag, op (`0` get, `1` set, `2` remove), key text, and value text. Writer `pref(out, tag, op, key, value)`.
-- INPUT_MODE (133): node, keyboard kind (`0..5`), return key (`0..5`), secure flag (`0..1`), autocapitalization (`0..3`). Writer `inputMode(out, node, keyboardKind, returnKey, secure, autocap)`.
+- INPUT_MODE (133): eight words in all, the code and seven operands: node, keyboard kind (`0..5`), return key (`0..5`), secure flag (`0..1`), autocapitalization (`0..3`), correction flag (`0..1`), and limit (`UInt32`, `0` for none in UTF-16 units). A correction flag above 1 and an unknown code are stream defects. Writer `inputMode(out, node, keyboardKind, returnKey, secure, autocap, correct: Bool, limit: UInt32)`. The values come from [[Std Mobile Input]].
 - ANNOUNCE (134): announcement text for screen readers. Writer `announce(out, message)`.
 - A11Y_QUERY (135): tag; host answers with accessibility flags and font scale permille via `A11Y_STATE` (64). Writer `a11yQuery(out, tag)`.
 - The instruction bound is now 136 (reserving 51–128 for other mobile capabilities).
@@ -209,9 +209,20 @@ Depends on no other module. Consumers: [[Std Mobile View]], which calls these fu
 
 ## Referenced by
  · [[Viewer Example]] · [[pudu-ios-web]] · [[PuduWeb]]
-[[src/Std/_MOC]] · [[Std Mobile View]] · [[Std Mobile Theme]] · [[Std Mobile Control]] · [[Native Keyed Lists Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Refresh Delivery]] · [[Std Mobile Request]]
+[[src/Std/_MOC]] · [[Std Mobile View]] · [[Std Mobile Theme]] · [[Std Mobile Control]] · [[Native Keyed Lists Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Refresh Delivery]] · [[Std Mobile Request]] · [[Std Mobile Input]]
 
 ## Named accessibility actions
 
 - ACTIONS (148): the node, the tag its events report, the count of names, then each name as a length-prefixed UTF-8 field. Writer `actions(out, node, reported, names)`. Each name is its byte length as one word, then those bytes.
 - The instruction bound is now 149, so 148 is the last code. Both hosts moved their instruction-count sentinel from 148 to 149.
+
+## State restoration (#1098)
+
+- KEEP (150): the text the program wants back if the system ends it while it is in the background. Writer `keep(out, text)` writes the code 150, then the text as a length-prefixed UTF-8 field. It reports nothing. The host keeps only the latest text, in memory; a later KEEP replaces it.
+- The instruction bound is now 151. Code 150 is the last code.
+- Programs keep a few kilobytes of ids and positions, not data. [[Std Mobile System]] states the limit.
+
+## Immersive mode (#1102)
+
+- IMMERSIVE (151): one flag word, 1 to hide the system bars and 0 to restore them. Writer `immersive(out, on: Bool)` writes the code 151, then the word 1 or 0. Any other word is a stream defect. The host keeps the mode until a later IMMERSIVE changes it.
+- The instruction bound is now 152. Code 151 is the last code.

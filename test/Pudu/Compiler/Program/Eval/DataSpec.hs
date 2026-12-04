@@ -43,6 +43,7 @@ testDataEvaluation = do
   memoLocal <- codes "test-fixtures/stdlib/MemoRenderLocal.pudu"
   mobileThemes <- runEntry "test-fixtures/stdlib/UsesMobileTheme.pudu"
   oauthSessions <- runEntry "test-fixtures/stdlib/UsesOAuth.pudu"
+  mobileInputs <- runEntry "test-fixtures/stdlib/UsesMobileInput.pudu"
   mobileLists <- runEntry "test-fixtures/stdlib/UsesMobileList.pudu"
   mobileMaterials <- runEntry "test-fixtures/stdlib/UsesMobileMaterial.pudu"
   mobileCapabilities <- runEntry "test-fixtures/stdlib/UsesMobileCapabilities.pudu"
@@ -216,7 +217,7 @@ testDataEvaluation = do
     , counterexample "native images write their origin, scaling and location and read load reports"
         (mobileImage === Just "10")
     , counterexample "native system requests write their words and read their answers"
-        (mobileSystem === Just "13")
+        (mobileSystem === Just "16")
     , counterexample "native permissions write kind codes and read typed reports"
         (mobilePermission === Just "10")
     , counterexample "native tab bars reconcile per tab and fold picks, pops and dismissals"
@@ -259,6 +260,8 @@ testDataEvaluation = do
         (mobileThemes === Just "12")
     , counterexample "OAuth sign-in proves PKCE, checks state, parses tokens and keeps sessions offline or signs out"
         (oauthSessions === Just "24")
+    , counterexample "typed text input writes its mode, re-emits only on change, and decodes submit events"
+        (mobileInputs === Just "11")
     , counterexample "the native list stream windows rows, ranges, columns and reached events"
         (mobileLists === Just "8")
     , counterexample "the native material stream surfaces a child behind a system material"

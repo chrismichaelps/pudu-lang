@@ -307,7 +307,9 @@ public final class PuduBridge {
   static void locale(int tag) { PuduEssentials.locale(tag); }
   static void font(View view, float sizeSp, String pathOrName) { PuduEssentials.font(view, sizeSp, pathOrName); }
   static void pref(int tag, int op, String key, String val) { PuduEssentials.pref(tag, op, key, val); }
-  static void inputMode(View view, int kb, int ret, boolean secure, int autocap) { PuduEssentials.inputMode(view, kb, ret, secure, autocap); }
+  static void inputMode(View view, int kb, int ret, boolean secure, int autocap, boolean correct, int limit) {
+    PuduEssentials.inputMode(view, kb, ret, secure, autocap, correct, limit);
+  }
   static void announce(String message) { PuduEssentials.announce(message); }
   static void a11yQuery(int tag) { PuduEssentials.a11yQuery(tag); }
 
@@ -540,6 +542,8 @@ public final class PuduBridge {
   static android.widget.ImageView image() { return PuduImage.make(); }
   static void open(int tag, String url) { PuduSystem.open(tag, url); }
   static void follow(int tag, String url) { PuduSystem.follow(tag, url); }
+  static void keep(String state) { PuduSystem.kept = state; }
+  static void immersive(boolean on) { PuduSystem.immersive(on); }
   static void share(int tag, String text) { PuduSystem.share(tag, text); }
   static void copy(String text) { PuduSystem.copy(text); }
   static void paste(int tag) { PuduSystem.paste(tag); }

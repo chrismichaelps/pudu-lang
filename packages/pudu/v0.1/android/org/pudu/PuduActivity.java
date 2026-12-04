@@ -17,7 +17,9 @@ import android.widget.FrameLayout;
  *  iOS host does. A self-test is asked for with intent extras named like the
  *  iOS host's environment variables. */
 public final class PuduActivity extends Activity {
-  static final int RESIZED = 11, LIFECYCLE = 12, INSETS = 17, MEMORY = 20, LINKED = 30;
+  static final int RESIZED = 11, LIFECYCLE = 12, INSETS = 17, MEMORY = 20, LINKED = 30, RESTORED = 76;
+  /** Where the kept text lives in the saved instance state. */
+  static final String KEPT = "pudu.kept";
   static final int ACTIVE = 1, INACTIVE = 2, BACKGROUND = 3, FOREGROUND = 4;
   /** The most taps a self-test asks for. */
   static final int MAX_TAPS = 100;
@@ -48,6 +50,15 @@ public final class PuduActivity extends Activity {
         PuduBridge.testing);
     PuduPlatform.observeKeyboard(this, surface);
     linked(getIntent());
+    /* A saved bundle reaches onCreate only after the process was ended, since
+       configuration changes do not recreate the activity. */
+    String restored = saved == null ? null : saved.getString(KEPT);
+    if (restored != null) PuduBridge.event(RESTORED, 0, restored, 0, null);
+  }
+
+  @Override protected void onSaveInstanceState(Bundle state) {
+    super.onSaveInstanceState(state);
+    if (PuduSystem.kept != null) state.putString(KEPT, PuduSystem.kept);
   }
 
   /** A package built with PUDU_ANDROID_TEST_BUILD: debuggable and carrying

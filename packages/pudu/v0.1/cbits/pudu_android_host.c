@@ -375,11 +375,15 @@ static void pudu_do_pref(JNIEnv *env, pudu_reader *reader) {
 static void pudu_do_input_mode(JNIEnv *env, pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader), kb = pudu_word(reader), ret = pudu_word(reader);
   uint32_t secure = pudu_word(reader), autocap = pudu_word(reader);
+  uint32_t correct = pudu_word(reader), limit = pudu_word(reader);
   if (kb > 5) pudu_stream_defect("used unknown keyboard kind", kb);
   if (ret > 5) pudu_stream_defect("used unknown return key kind", ret);
   if (secure > 1) pudu_stream_defect("set secure input flag to", secure);
   if (autocap > 3) pudu_stream_defect("used unknown autocapitalization mode", autocap);
-  pudu_bridge(env, "inputMode", "(Landroid/view/View;IIZI)V", pudu_nodes[node], (jint)kb, (jint)ret, (jboolean)(secure != 0), (jint)autocap);
+  if (correct > 1) pudu_stream_defect("set autocorrection flag to", correct);
+  if (limit > INT32_MAX) pudu_stream_defect("set a length limit past the platform's range:", limit);
+  pudu_bridge(env, "inputMode", "(Landroid/view/View;IIZIZI)V", pudu_nodes[node], (jint)kb, (jint)ret,
+              (jboolean)(secure != 0), (jint)autocap, (jboolean)(correct != 0), (jint)limit);
 }
 
 static void pudu_do_announce(JNIEnv *env, pudu_reader *reader) {
@@ -403,7 +407,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_MENU] = pudu_do_menu, [PUDU_UI_ANIMATE] = pudu_do_animate, [PUDU_UI_NAVIGATE] = pudu_do_navigate,
   [PUDU_UI_REFRESH] = pudu_do_refresh, [PUDU_UI_FETCH] = pudu_do_fetch, [PUDU_UI_CANCEL] = pudu_do_cancel,
   [PUDU_UI_WAKE] = pudu_do_wake, [PUDU_UI_BOUNDS] = pudu_do_bounds, [PUDU_UI_SOURCE] = pudu_do_source,
-  [PUDU_UI_OPEN] = pudu_do_open, [PUDU_UI_FOLLOW] = pudu_do_follow, [PUDU_UI_SHARE] = pudu_do_share, [PUDU_UI_COPY] = pudu_do_copy, [PUDU_UI_PASTE] = pudu_do_paste,
+  [PUDU_UI_OPEN] = pudu_do_open, [PUDU_UI_FOLLOW] = pudu_do_follow, [PUDU_UI_KEEP] = pudu_do_keep, [PUDU_UI_IMMERSIVE] = pudu_do_immersive, [PUDU_UI_SHARE] = pudu_do_share, [PUDU_UI_COPY] = pudu_do_copy, [PUDU_UI_PASTE] = pudu_do_paste,
   [PUDU_UI_STATUS] = pudu_do_status, [PUDU_UI_FRAME] = pudu_do_frame, [PUDU_UI_TRANSFORM] = pudu_do_transform, [PUDU_UI_OPACITY] = pudu_do_opacity, [PUDU_UI_BOX] = pudu_do_box, [PUDU_UI_LAYOUT] = pudu_do_layout, [PUDU_UI_DRAW] = pudu_do_draw, [PUDU_UI_FOCUS] = pudu_do_focus, [PUDU_UI_SCROLL_TO] = pudu_do_scroll_to, [PUDU_UI_TOAST] = pudu_do_toast,
   [PUDU_UI_DIRS] = pudu_do_dirs, [PUDU_UI_LOCALE] = pudu_do_locale,
   [PUDU_UI_FONT] = pudu_do_font, [PUDU_UI_PREF] = pudu_do_pref, [PUDU_UI_INPUT_MODE] = pudu_do_input_mode,
