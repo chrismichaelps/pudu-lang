@@ -10,6 +10,7 @@ import GHC.Conc (getNumCapabilities, getNumProcessors, setNumCapabilities)
 import Pudu.Eval.Confinement (confine)
 import qualified Pudu.Cli.RuntimePack as Pack
 import Pudu.Version (identityText, versionText)
+import Pudu.Cli.Banner (printHelp)
 import Pudu.Cli.Init (createProjectWith, renderInitError)
 import Pudu.Cli.Package (packageCommands, runPackageCommand)
 import Pudu.Cli.Publish (publishCommands, runPublishCommand)
@@ -54,6 +55,7 @@ import Pudu.Bundle
   )
 import Pudu.Compiler (CompileResult (..))
 import Pudu.Compiler.Frame (lowerFrames)
+import Pudu.Compiler.Library (libraryRoots)
 import Pudu.Core.Frame (FrameFault (..))
 import Pudu.Cli.Memory (withMemoryFailure)
 import Pudu.Compiler.Cache (ProductCache, collectedEntries, openCollectingCache, openProductCache)
@@ -425,6 +427,18 @@ bundledCache bundle =
       then Map.fromList [(Text.unpack name, bytes) | (name, bytes) <- bundleProducts bundle]
       else Map.empty
 
+{-| `pudu desktop` is a Pudu program in the standard library; the compiler
+    only finds it and hands it the arguments that follow. -}
+runDesktop :: RenderStyle -> [String] -> IO ()
+runDesktop style rest = do
+  roots <- libraryRoots
+  found <- filterM doesFileExist [root </> "Std" </> "Desktop" </> "Cli.pudu" | root <- roots]
+  case found of
+    tool : _ -> withArgs rest (runProgram style tool)
+    [] -> do
+      hPutStrLn stderr "pudu desktop: the standard library's desktop tool was not found"
+      exitFailure
+
 runCommand :: IO ()
 runCommand = do
   arguments <- getArgs
@@ -460,6 +474,7 @@ runCommand = do
         exitFailure
       Right request -> runBuild style request
     ("test" : paths) -> testPaths style paths
+    ("desktop" : rest) -> runDesktop style rest
     {-| `search` names two commands. Source paths after the query select the
         declaration search; words alone search published packages. -}
     ("search" : query : paths@(_ : _)) -> do
@@ -1370,67 +1385,24 @@ detectStyle = do
   pure (if terminal && noColor == Nothing then ColorStyle else PlainStyle)
 
 usage :: IO ()
-usage =
-  mapM_
-    TextIO.putStrLn
-    [ "pudu " <> versionText
-    , ""
-    , "usage:"
-    , "  pudu                 start the puduci interactive session"
-    , "  pudu repl [file]     start puduci, optionally loading a file"
-    , "  pudu check <file>... compile files and report diagnostics"
-    , "  pudu doctor --native report the native toolchain against the platform ledger"
-    , "  pudu expand <file>   print the implementations its derives generate"
-    , "  pudu lint [--json] [--fix] [--allow CODE] <path>..."
-    , "                       analyze Pudu files or directories"
-    , "  pudu run <file>      compile a program and run its main function"
-    , "  pudu run --confined <file>  the same, allowed to print, read the clock,"
-    , "                       and use threads, but not files, programs, the"
-    , "                       network, or foreign code"
-  , "  pudu run --watch <file>  the same, run again whenever a source file"
-  , "                       under it changes"
-  , "  pudu run --watch --also <path>... <file>  also run again when anything"
-  , "                       under a path changes; the program reads PUDU_WATCH"
-  , "                       and PUDU_WATCH_CHANGED"
-    , "  pudu build <file> [-o name]  write one file that runs anywhere the"
-    , "                       compiler runs, with every module it needs inside it"
-    , "  pudu build <file> --runtime <path>  the same, attached to that runtime"
-    , "                       rather than to this compiler, so one machine can"
-    , "                       build for a platform it is not (same version only)"
-    , "  pudu build <file> --native  compile the program to a native executable"
-    , "                       with the C11 toolchain; needs a C compiler on PATH"
-    , "                       or PUDU_CC"
-    , "  pudu build <file> --native --target <platform>  compile it to a static"
-    , "                       library and pudu_program.h for ios-arm64 or"
-    , "                       ios-simulator-arm64, entered by a host application;"
-    , "                       needs Xcode (android-arm64 and android-x86_64 are"
-    , "                       reserved)"
-    , "  pudu test [path]...  discover and execute test fixtures"
-    , "  pudu init [path] [--name @owner/repo] [--lib]  initialize an application or library"
-    , "  pudu install [package]...  add dependencies, or install what pudu.toml"
-    , "                       and pudu.lock name into deps/ (--locked, --offline)"
-    , "  pudu uninstall <name>...  remove dependencies"
-    , "  pudu update [name]...  refresh locked dependencies within their requirements"
-    , "  pudu upgrade [name]...  raise requirements to the newest releases"
-    , "  pudu deps | pudu tree  list the dependencies, or show them as a tree"
-    , "  pudu login | logout | whoami  manage the GitHub identity that releases"
-    , "  pudu release <version> [--notes file]  tag and publish this package"
-    , "  pudu search <words>...  find published packages; with source paths after"
-    , "                       the query it is the declaration search below"
-    , "  pudu explain <file>  run a program and report what running it cost"
-    , "  pudu lsp             speak the language server protocol over stdio"
-    , "  pudu fmt <path>...   rewrite files, or every file under a directory"
-    , "  pudu fmt --check ... report which files are not formatted, changing none"
-    , "  pudu fmt --stdout .. write the formatted text to stdout"
-    , "  pudu doc <file>...   describe every name a program declares"
-    , "  pudu doc --json ...  the same index, for an editor or a search server"
-    , "  pudu doc --html ...  emit a self-contained searchable documentation page"
-    , "  pudu search <query> <file>...  find a name, or a type shape such as"
-    , "                       'Array[a] -> a'"
-    , "  pudu api --json <file>...  emit public API identities"
-    , "  pudu version         print the version"
-    , "  pudu help            print this message"
-    ]
+usage = do
+  terminal <- hIsTerminalDevice stdout
+  noColor <- lookupEnv "NO_COLOR"
+  forceColor <- lookupEnv "PUDU_COLOR"
+  ciEnv <- lookupEnv "CI"
+  noAnim <- lookupEnv "PUDU_NO_ANIM"
+  forceAnim <- lookupEnv "PUDU_ANIMATE"
+  let useColor =
+        case noColor of
+          Just _ -> False
+          Nothing -> terminal || forceColor == Just "1"
+      animate =
+        case (noColor, noAnim, forceAnim) of
+          (Just _, _, _) -> False
+          (_, Just _, _) -> False
+          (_, _, Just "1") -> True
+          _ -> terminal && ciEnv == Nothing
+  printHelp useColor animate versionText
 
 versionLine :: Text
 versionLine = "pudu " <> versionText

@@ -1,0 +1,118 @@
+module Std.Desktop.Instance
+
+import Std.Env as Env
+import Std.Fs as Fs
+import Std.Hex as Hex
+import Std.Io as Io
+import Std.Path as Path
+
+/// An active single-instance lock owned by this process.
+export type InstanceLock = { path: Str, name: Str }
+
+/// Maximum byte length accepted for a forwarded deep-link URL.
+const MAX_DEEP_LINK_LENGTH: Int = 4096
+
+/// Suffix of finalized deep-link handoff files inside the lock directory.
+const LINK_SUFFIX: Str = ".url"
+
+/// The deterministic lock directory path for `appName`.
+export fn lockPath(appName: Str) -> Str {
+  let root = Env.variableOr("XDG_RUNTIME_DIR", Env.variableOr("TMPDIR", Env.variableOr("TEMP", "/tmp")))
+  let digest = Hex.encode(&sha256Of(appName.toBytes()).take(12).toArray())
+  Path.join(root, "pudu-instance-" + digest + ".lock")
+}
+
+/// Atomically acquires the single-instance lock for `appName`.
+export fn acquire(appName: Str) -> Result[InstanceLock, Str] {
+  let target = lockPath(appName)
+  match createDirectoryExclusive(target) {
+    case Ok(_) => Ok(InstanceLock{path: target, name: appName})
+    case Err(_) if Io.exists(target) => Err("{appName} is already running")
+    case Err(why) => Err("single-instance lock failed: {why}")
+  }
+}
+
+/// Releases an acquired single-instance lock and any unread handoff files.
+export fn release(lock: &InstanceLock) -> () {
+  let _ = Fs.removeTree(lock.path)
+}
+
+fn isSchemeStart(ch: Char) -> Bool {
+  (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')
+}
+
+fn isSchemeChar(ch: Char) -> Bool {
+  isSchemeStart(ch) || (ch >= '0' && ch <= '9') || ch == '+' || ch == '-' || ch == '.'
+}
+
+/// Whether `argument` is a well-formed deep-link URL (`scheme://...`) free of control characters.
+export fn isDeepLink(argument: Str) -> Bool {
+  if argument.isEmpty() || argument.length() > MAX_DEEP_LINK_LENGTH { return false }
+  if argument.startsWith("-") { return false }
+  let sep = argument.indexOf("://")
+  if sep <= 0 || sep + 3 >= argument.length() { return false }
+  let scheme = argument.slice(0, sep)
+  var first = true
+  for ch in scheme.chars() {
+    if first {
+      if !isSchemeStart(ch) { return false }
+      first = false
+    } else if !isSchemeChar(ch) {
+      return false
+    }
+  }
+  for ch in argument.chars() {
+    if ch == '\r' || ch == '\n' || ch == '\0' { return false }
+  }
+  true
+}
+
+/// Filters command-line arguments to those matching `isDeepLink`.
+export fn extractDeepLinks(args: &Array[Str]) -> Array[Str] {
+  var out: Array[Str] = []
+  for arg in *args {
+    if isDeepLink(arg) { out = out.push(arg) }
+  }
+  out
+}
+
+fn nextLinkName() -> Str {
+  let stamp = Env.elapsedMilliseconds()
+  let nonce = match secureRandomBytes(8) {
+    case Ok(bytes) => Hex.encode(&bytes.toArray())
+    case Err(_) => "0"
+  }
+  "link-{stamp}-{nonce}{LINK_SUFFIX}"
+}
+
+/// Atomically forwards a deep-link URL to an already-running instance of `appName`.
+export fn forward(appName: Str, url: Str) -> Result[(), Str] {
+  if !isDeepLink(url) { return Err("invalid deep-link URL") }
+  let target = lockPath(appName)
+  if !directoryExists(target) { return Err("{appName} is not running") }
+  let file = Path.join(target, nextLinkName())
+  match Fs.writeTextAtomically(file, url) {
+    case Ok(_) => Ok(())
+    case Err(_) => Err("failed to forward deep-link URL")
+  }
+}
+
+/// Drains and removes all forwarded deep-link URLs queued inside `lock`.
+export fn drain(lock: &InstanceLock) -> Array[Str] {
+  let entries = match listDirectory(lock.path) {
+    case Ok(found) => found.sortBy(|a: Str, b: Str| a < b)
+    case Err(_) => { return [] }
+  }
+  var out: Array[Str] = []
+  for name in entries {
+    if !name.endsWith(LINK_SUFFIX) { continue }
+    let full = Path.join(lock.path, name)
+    let text = match Io.read(full) {
+      case Ok(found) => found.trim()
+      case Err(_) => ""
+    }
+    let _ = removeFile(full)
+    if isDeepLink(text) { out = out.push(text) }
+  }
+  out
+}

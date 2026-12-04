@@ -42,6 +42,7 @@ testDataEvaluation = do
   memoLambda <- codes "test-fixtures/stdlib/MemoRenderLambda.pudu"
   memoLocal <- codes "test-fixtures/stdlib/MemoRenderLocal.pudu"
   mobileThemes <- runEntry "test-fixtures/stdlib/UsesMobileTheme.pudu"
+  oauthSessions <- runEntry "test-fixtures/stdlib/UsesOAuth.pudu"
   mobileInputs <- runEntry "test-fixtures/stdlib/UsesMobileInput.pudu"
   mobileLists <- runEntry "test-fixtures/stdlib/UsesMobileList.pudu"
   mobileMaterials <- runEntry "test-fixtures/stdlib/UsesMobileMaterial.pudu"
@@ -257,6 +258,8 @@ testDataEvaluation = do
         (mobileResources === Just "12")
     , counterexample "the native theme stream sets roles, appearance, styles and colors"
         (mobileThemes === Just "12")
+    , counterexample "OAuth sign-in proves PKCE, checks state, parses tokens and keeps sessions offline or signs out"
+        (oauthSessions === Just "24")
     , counterexample "typed text input writes its mode, re-emits only on change, and decodes submit events"
         (mobileInputs === Just "11")
     , counterexample "the native list stream windows rows, ranges, columns and reached events"
