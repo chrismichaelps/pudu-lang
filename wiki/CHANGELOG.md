@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-10-20 — An entry that takes parameters is a diagnostic (#524)
+
+- `pudu run` and `pudu test` no longer die with an uncaught exception when `main` declares parameters; the refusal is E7003 at the entry's name, and `pudu test` carries on with the remaining fixtures. [[Eval Entry Arity Tests]].
+
 ## 2026-10-27 — Defaults read their own module (#639)
 
 A default parameter value is evaluated in the declaring function's environment. Before, a default naming its own module's constant failed when called from another module, or silently read the caller's constant of the same name. See [[Program Evaluation Tests]].
