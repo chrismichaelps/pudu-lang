@@ -1,0 +1,127 @@
+module Std.Desktop.Device
+
+import Std.Env as Env
+import Std.Path as Path
+
+/// The desktop operating system the program runs on.
+export type Platform = MacOs | Linux | Windows
+
+/// Standard per-user directories for a desktop application.
+export type Directories = {
+  config: Str,
+  data: Str,
+  cache: Str,
+  temp: Str,
+  home: Str
+}
+
+/// Device and user-preference facts reported for the desktop host.
+export type Facts = {
+  platform: Platform,
+  locale: Str,
+  zone: Str,
+  reducedMotion: Bool,
+  highContrast: Bool,
+  directories: Directories
+}
+
+const PLATFORM_NAMES: Map[Platform, Str] = mapOf([
+    (MacOs, "macos"),
+    (Linux, "linux"),
+    (Windows, "windows"),
+  ])
+
+/// Canonical lowercase name of `p`.
+export fn platformName(p: Platform) -> Str {
+  match PLATFORM_NAMES.get(p) {
+    case Some(name) => name
+    case None => "linux"
+  }
+}
+
+/// Detects the current desktop operating system.
+export fn platform() -> Platform {
+  if Env.variable("OS") == Some("Windows_NT") || Env.variable("WINDIR") != None {
+    return Windows
+  }
+  if directoryExists("/System/Library") { return MacOs }
+  Linux
+}
+
+fn sanitizeName(appName: Str) -> Str {
+  let clean = appName.trim().replace("/", "-").replace("\\", "-").replace("..", "-")
+  if clean.isEmpty() { "pudu-app" } else { clean }
+}
+
+/// Standard OS directories for `appName`.
+export fn directories(appName: Str) -> Directories {
+  let folder = sanitizeName(appName)
+  let current = platform()
+  match current {
+    case Windows => {
+      let home = Env.variableOr("USERPROFILE", Env.variableOr("HOME", "C:\\Users\\Public"))
+      let roaming = Env.variableOr("APPDATA", Path.join(home, "AppData\\Roaming"))
+      let local = Env.variableOr("LOCALAPPDATA", Path.join(home, "AppData\\Local"))
+      let temp = Env.variableOr("TEMP", Env.variableOr("TMP", Path.join(local, "Temp")))
+      Directories {
+        config: Path.join(roaming, folder),
+        data: Path.join(local, folder),
+        cache: Path.join(Path.join(local, folder), "Cache"),
+        temp: temp,
+        home: home
+      }
+    }
+    case MacOs => {
+      let home = Env.variableOr("HOME", "/tmp")
+      let support = Path.join(Path.join(Path.join(home, "Library"), "Application Support"), folder)
+      let cache = Path.join(Path.join(Path.join(home, "Library"), "Caches"), folder)
+      let temp = Env.variableOr("TMPDIR", "/tmp")
+      Directories{config: support, data: support, cache: cache, temp: temp, home: home}
+    }
+    case Linux => {
+      let home = Env.variableOr("HOME", "/tmp")
+      let cfgBase = Env.variableOr("XDG_CONFIG_HOME", Path.join(home, ".config"))
+      let dataBase = Env.variableOr("XDG_DATA_HOME", Path.join(Path.join(home, ".local"), "share"))
+      let cacheBase = Env.variableOr("XDG_CACHE_HOME", Path.join(home, ".cache"))
+      let temp = Env.variableOr("XDG_RUNTIME_DIR", Env.variableOr("TMPDIR", "/tmp"))
+      Directories {
+        config: Path.join(cfgBase, folder),
+        data: Path.join(dataBase, folder),
+        cache: Path.join(cacheBase, folder),
+        temp: temp,
+        home: home
+      }
+    }
+  }
+}
+
+/// Preferred user locale normalized to a BCP 47 tag (for example `en-US`).
+export fn locale() -> Str {
+  let raw = Env.variableOr("LC_ALL", Env.variableOr("LC_MESSAGES", Env.variableOr("LANG", "en-US")))
+  let dot = raw.indexOf(".")
+  let stripped = if dot >= 0 { raw.slice(0, dot) } else { raw }
+  let at = stripped.indexOf("@")
+  let base = if at >= 0 { stripped.slice(0, at) } else { stripped }
+  let tag = base.trim().replace("_", "-")
+  if tag.isEmpty() || tag == "C" || tag == "POSIX" { "en-US" } else { tag }
+}
+
+/// Configured IANA time zone name, or `"UTC"` when unset.
+export fn timezone() -> Str {
+  let raw = Env.variableOr("TZ", "").trim()
+  if raw.isEmpty() { "UTC" } else { raw }
+}
+
+/// Snapshot of desktop device facts for `appName`.
+export fn facts(appName: Str) -> Facts {
+  let reduced = Env.variable("PUDU_REDUCED_MOTION") == Some("1")
+  let contrast = Env.variable("PUDU_HIGH_CONTRAST") == Some("1")
+  Facts {
+    platform: platform(),
+    locale: locale(),
+    zone: timezone(),
+    reducedMotion: reduced,
+    highContrast: contrast,
+    directories: directories(appName)
+  }
+}

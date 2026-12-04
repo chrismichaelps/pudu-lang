@@ -70,6 +70,8 @@ jobs:
             target: linux-amd64
           - runner: macos-14
             target: darwin-arm64
+          - runner: windows-latest
+            target: windows-amd64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
@@ -95,14 +97,28 @@ jobs:
         run: |
           set -euo pipefail
           archive="$PWD/dist/packages/pudu-${{ needs.plan.outputs.version }}-${{ matrix.target }}.tar.gz"
-          (cd dist/packages && shasum -a 256 -c "$(basename "$archive").sha256")
+          (cd dist/packages && python3 -c '
+          import hashlib, pathlib, sys
+          expected, name = pathlib.Path(sys.argv[1]).read_text().strip().split()
+          actual = hashlib.sha256(pathlib.Path(name).read_bytes()).hexdigest()
+          assert actual == expected, f"{actual} != {expected}"
+          ' "$(basename "$archive").sha256")
           away="$(mktemp -d)"
           tar -xzf "$archive" -C "$away"
-          pudu="$away/pudu-${{ needs.plan.outputs.version }}-${{ matrix.target }}/bin/pudu"
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            pudu="$away/pudu-${{ needs.plan.outputs.version }}-${{ matrix.target }}/bin/pudu.exe"
+          else
+            pudu="$away/pudu-${{ needs.plan.outputs.version }}-${{ matrix.target }}/bin/pudu"
+          fi
           printf 'module Hello\n\nimport Std.Io as Io\n\nfn main() -> Int {\n  let _written = Io.writeLine("hello from the archive")\n  0\n}\n' > "$away/Hello.pudu"
           cd "$away"
-          test "$(env -i HOME="$HOME" PATH=/usr/bin:/bin "$pudu" version)" = "pudu ${{ needs.plan.outputs.version }}"
-          test "$(env -i HOME="$HOME" PATH=/usr/bin:/bin "$pudu" run Hello.pudu)" = "hello from the archive"
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            test "$("$pudu" version | tr -d '\r')" = "pudu ${{ needs.plan.outputs.version }}"
+            test "$("$pudu" run Hello.pudu | tr -d '\r')" = "hello from the archive"
+          else
+            test "$(env -i HOME="$HOME" PATH=/usr/bin:/bin "$pudu" version)" = "pudu ${{ needs.plan.outputs.version }}"
+            test "$(env -i HOME="$HOME" PATH=/usr/bin:/bin "$pudu" run Hello.pudu)" = "hello from the archive"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: pudu-${{ needs.plan.outputs.version }}-${{ matrix.target }}

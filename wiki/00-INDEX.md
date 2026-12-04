@@ -19,6 +19,10 @@ The vault is the source of truth for the [[Pudu Language]]. Implementation is a 
 - [[handoffs/_MOC|Handoffs]] — zero-loss role and session continuity.
 - [[CHANGELOG|Changelog]] — temporal ledger of logic changes.
 
+## Audits
+
+- [[audits/2026-12-02-desktop-auth|Desktop authentication audit (2026-12-02)]] — OAuth, desktop session, vault store and Windows cookieless findings.
+
 ## Private Input Boundary
 
 The original proposal, goal, and FMCF instruction files are local-only inputs and are intentionally ignored. This vault contains their distilled engineering decisions and is the shareable source of truth. Do not copy or quote private input text into repository history.
