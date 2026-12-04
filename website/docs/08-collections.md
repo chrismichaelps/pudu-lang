@@ -108,7 +108,7 @@ asked for too much.
 element that came back. The two are different operations and neither is turned into the other.
 
 Built-in arrays, strings and tuples take one index. `grid[0, 1]` on an `Array[Array[Int]]` is
-refused with `E3094`, whose help names `grid[0][1]` for indexing the inner array.
+refused with `E3115`, whose help names `grid[0][1]` for indexing the inner array.
 
 A type joins `[]` by implementing `Std.Index.Index[K, V]`, whose `index(self: &Self, key: K) -> V`
 answers what `value[...]` reads, and `Std.Index.IndexMut[K, V]`, whose
@@ -119,7 +119,7 @@ wherever the type is used, without an import. The key holds the indices:
 | --- | --- | --- |
 | a tuple `(A, B, ...)` | `i` itself, which may be a tuple | a tuple of exactly that many indices |
 | `Array[I]` | `[i]` | the array of every index |
-| anything else | `i` itself | refused with `E3095` |
+| anything else | `i` itself | refused with `E3116` |
 
 A tuple lets each position have its own type and fixes how many there are. An array serves a
 container whose number of dimensions is only known when it runs, such as `Std.MdSpan`:
@@ -161,7 +161,7 @@ fn main() -> Int {
 The target runs first, then each index from left to right, then the assigned value, each once.
 `index` answers a value, so an element read through `[]` is a copy: `grid[0, 1] = item` replaces
 the whole element through `setIndex`, while assigning a field of it, or lending it with `&mut`, is
-refused with `E3096`. An array's elements stay places as before.
+refused with `E3117`. An array's elements stay places as before.
 
 Built-in indexing is unchanged by any of this. On a type of your own, `value[...]` costs one call
 to `index` or `setIndex`, plus building the key: nothing for one index, one tuple or array for

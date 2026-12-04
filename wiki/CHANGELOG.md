@@ -7,8 +7,8 @@ tags: [changelog]
 
 ## 2026-10-21 — Indexing with any number of indices (#534)
 
-- [[grammar/pudu]]: `a[i, j, ...]` is one indexing with any number of indices, distinct from `a[i][j]`; built-in types take one (`E3094`).
-- [[Std Index]] adds `Index` and `IndexMut`; [[Type Check Subscript]] types `[]` through them with tuple or array keys (`E3095`–`E3097`), and [[Compiler Literals]] rewrites it into calls that keep the order target, indices, value.
+- [[grammar/pudu]]: `a[i, j, ...]` is one indexing with any number of indices, distinct from `a[i][j]`; built-in types take one (`E3115`).
+- [[Std Index]] adds `Index` and `IndexMut`; [[Type Check Subscript]] types `[]` through them with tuple or array keys (`E3116`–`E3118`), and [[Compiler Literals]] rewrites it into calls that keep the order target, indices, value.
 - [[Std Span]] and [[Std MdSpan]] implement `Index`; the collections guide documents the feature.
 
 

@@ -52,7 +52,7 @@ subscriptType spanValue target indices = do
         Just found -> recordSubscript spanValue found >> pure result
         Nothing -> pure ErrorType
     Just other -> do
-      report "E3095" spanValue
+      report "E3116" spanValue
         ("the index of a " <> renderType receiver <> " is " <> renderType other)
         (Just "index must be fn index(self: &Self, key: K) -> V, as Std.Index.Index declares it")
       pure ErrorType
@@ -65,7 +65,7 @@ builtinMultiIndex spanValue target count = do
     ErrorType -> pure ErrorType
     VariableType _ -> pure ErrorType
     held -> do
-      report "E3094" spanValue
+      report "E3115" spanValue
         ("a " <> renderType held <> " takes one index, and this gives it " <> Text.pack (show count))
         ( Just
             ( "a[i, j] is one indexing with two indices; to index an element again, write a[i][j], "
@@ -82,7 +82,7 @@ subscriptWrite spanValue target indices item = do
   member <- memberType spanValue receiver "setIndex"
   case member of
     Nothing ->
-      report "E3097" spanValue
+      report "E3118" spanValue
         ("a " <> renderType receiver <> " can be read through [] but not assigned through it")
         (Just "implement Std.Index.IndexMut for it, which is setIndex(self: &mut Self, key: K, value: V)")
     Just ErrorType -> pure ()
@@ -92,7 +92,7 @@ subscriptWrite spanValue target indices item = do
       _ <- unify spanValue value item
       pure ()
     Just other ->
-      report "E3095" spanValue
+      report "E3116" spanValue
         ("the setIndex of a " <> renderType receiver <> " is " <> renderType other)
         (Just "setIndex must be fn setIndex(self: &mut Self, key: K, value: V) -> (), as Std.Index.IndexMut declares it")
 
@@ -120,7 +120,7 @@ readThroughIndex (Located _ expression) = case expression of
 
 copiedElement :: Span -> Checker Bool
 copiedElement spanValue = do
-  report "E3096" spanValue "an element read through [] is a copy, so it cannot be changed in place"
+  report "E3117" spanValue "an element read through [] is a copy, so it cannot be changed in place"
     (Just "assign the whole element, as value[i, j] = updated, or give the type a method that changes it")
   pure False
 
@@ -174,6 +174,6 @@ keyShape spanValue receiver key indices = case indices of
     NominalType (NominalId Nothing "Array") _ -> True
     _ -> False
   refuse message = do
-    report "E3095" spanValue message
+    report "E3116" spanValue message
       (Just "write one index per member of the key's tuple, or give the type a key of Array[I]")
     pure Nothing

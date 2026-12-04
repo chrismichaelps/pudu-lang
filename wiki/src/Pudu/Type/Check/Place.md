@@ -68,7 +68,7 @@ unification is what separates a parameter declared `&mut` from a type variable t
 instantiated to one.
 ## Grill Log
 
-- **Q:** Is an element read through `[]` on a type implementing `Std.Index` a place? **A:** Only as a whole assignment target, through `setIndex` ([[Type Check Subscript]]), and only when its target may be written. A field of it, or a loan of it, is `E3096`, because `index` answered a copy (#534).
+- **Q:** Is an element read through `[]` on a type implementing `Std.Index` a place? **A:** Only as a whole assignment target, through `setIndex` ([[Type Check Subscript]]), and only when its target may be written. A field of it, or a loan of it, is `E3117`, because `index` answered a copy (#534).
 
 
 
