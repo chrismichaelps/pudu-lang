@@ -59,6 +59,10 @@ Medium: one work type, one expansion function per syntax category, and one trave
 - **Q:** Why was the walk extracted from [[Pudu Lint]]? **A:** It had one consumer. Lifecycle use judgement needs the same answer to "every expression a declaration holds", and two private walks would drift: a form the lint pass visits but the lifecycle pass misses would be a use the warning never sees. One definition keeps both consumers on the same list.
 - **Q:** Why an explicit work stack rather than recursion? **A:** Source nesting is bounded by the parser, but not by a small constant. An explicit stack keeps the host call stack flat however deep a declaration is nested, which matches the analyzer's existing requirement.
 
+## Multi-index work (#534)
+
+The walker visits the receiver and then each index of a `MultiIndexExpression`. Resolved Grill Log: lint findings inside indices must be reported like those in single indexing.
+
 ## Referenced by
 
 [[Pudu Lint]] · [[Lifecycle Use]] · [[src/Pudu/Frontend/Syntax/_MOC]]

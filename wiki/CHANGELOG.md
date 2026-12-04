@@ -95,6 +95,13 @@ tags: [changelog]
 - Mobile hardware & OS integration wave (opcodes 181–186, events 93–97): [[Std Mobile Torch]] (`TORCH 181`), [[Std Mobile QuickActions]] (`QUICK_ACTIONS 182` / `QuickAction 93`), [[Std Mobile SpeechRecognition]] (`SPEECH_LISTEN 183` / `SpeechResult 94`), [[Std Mobile Geofence]] (`GEOFENCE 184` / `GeofenceEvent 95`), [[Std Mobile Bluetooth]] (`BLE_SCAN 185` / `BleDevice 96`), and [[Std Mobile Nfc]] (`NFC_SCAN 186` / `NfcRead 97`) across `pudu_ios_hardware.h` and `PuduHardware.java`.
 - Mobile commerce, audio recording, diagnostics, and live progress wave (opcodes 187–193, events 98–101): [[Std Mobile Purchases]] (`IAP_QUERY 187`, `IAP_PURCHASE 188`, `IAP_RESTORE 189` / `IapProducts 98`, `IapPurchased 99` on StoreKit & Android billing bridge), [[Std Mobile AudioRecorder]] (`AUDIO_SESSION 190`, `AUDIO_RECORD 191` / `AudioRecorded 100` on `AVAudioSession`/`AVAudioRecorder` & `AudioManager`/`MediaRecorder`), [[Std Mobile Diagnostics]] (`DIAG_QUERY 192` / `DiagReport 101` thermal/disk/RAM telemetry), and [[Std Mobile LiveProgress]] (`LIVE_PROGRESS 193` ongoing progress notifications).
 
+## 2026-10-21 — Indexing with any number of indices (#534)
+
+- [[grammar/pudu]]: `a[i, j, ...]` is one indexing with any number of indices, distinct from `a[i][j]`; built-in types take one (`E3115`).
+- [[Std Index]] adds `Index` and `IndexMut`; [[Type Check Subscript]] types `[]` through them with tuple or array keys (`E3116`–`E3118`), and [[Compiler Literals]] rewrites it into calls that keep the order target, indices, value.
+- [[Std Span]] and [[Std MdSpan]] implement `Index`; the collections guide documents the feature.
+
+
 ## 2026-11-28 — The native measurement, pinned and attributed
 
 - The runtime benchmark measured the same fixtures, library and protocol at three pinned revisions, five samples each, cache off: MultiMap native 3005/3042 ms before the ownership work, 3013/3042 ms at the ownership commit, and 533/540 ms after the in-place rewrite that the ownership work made possible; Maps 218/221 ms, 218/223 ms and 92/94 ms; Records 48/51 ms, 45/48 ms and 41/44 ms. The ownership work did not itself move these workloads, and the earlier attribution of that gain to it is corrected here. The native rows time an executable's own runtime and the evaluator rows time the whole `pudu run` process, so they are separate measurements and not a ratio between two engines. refs #995

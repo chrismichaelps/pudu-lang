@@ -169,6 +169,7 @@ expression mode located@(Located at value) = do
     CallExpression callee arguments -> call callee arguments >> ownedTask at callee arguments
     MemberExpression base _ -> member mode at base
     IndexExpression base index -> place base >> expression Read index
+    MultiIndexExpression base indices -> place base >> mapM_ (expression Read) indices
     RangeExpression low _ high -> mapM_ (expression Read) low >> mapM_ (expression Read) high
     TryExpression operand -> expression Consume operand
     AwaitExpression (Located _ (CallExpression callee arguments)) -> call callee arguments
