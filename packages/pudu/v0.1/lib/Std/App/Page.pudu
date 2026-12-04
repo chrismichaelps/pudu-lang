@@ -1,3 +1,4 @@
+@since("0.1.2")
 module Std.App.Page
 
 import Std.Bytes as Bytes

@@ -43,8 +43,8 @@ Exports:
 - `accessHint(out, node, value: Str) -> Array[UInt8]` and `accessValue(out, node, value: Str) -> Array[UInt8]`: ACCESS_HINT and ACCESS_VALUE, the node and its text.
 - `menu(out, node, tag: UInt32, choices: &Array[(UInt32, Str)]) -> Array[UInt8]`: MENU, the node, the tag its events report, then the choices.
 - `animate(out, node, on: Bool) -> Array[UInt8]`: ANIMATE, the group and 0 or 1.
-- `navigate(out, pages: &Array[(UInt32, UInt32, Str)], sheet: Option[(UInt32, UInt32)]) -> Array[UInt8]`: NAVIGATE, the route count, then each route's id, body node and title, then 1 and the sheet's id and body node, or 0.
-- `tabs(out, shown: &Array[(UInt32, Str, Str, Array[(UInt32, UInt32, Str)])], selected: UInt32, sheet: Option[(UInt32, UInt32)]) -> Array[UInt8]`: TABS (54), the tab count, then each tab's id, title, symbol and page count, then each page's route id, body node and title; then the selected tab's id, then 1 and the sheet's id and body node, or 0.
+- `navigate(out, pages: &Array[(UInt32, UInt32, Str)], sheet: Option[(UInt32, UInt32, UInt32)]) -> Array[UInt8]`: NAVIGATE, the route count, then each route's id, body node and title, then the sheet's style code, id and body node, or 0 alone when there is no sheet. The sheet is (id, node, style).
+- `tabs(out, shown: &Array[(UInt32, Str, Str, Array[(UInt32, UInt32, Str)])], selected: UInt32, sheet: Option[(UInt32, UInt32, UInt32)]) -> Array[UInt8]`: TABS (54), the tab count, then each tab's id, title, symbol and page count, then each page's route id, body node and title; then the selected tab's id, then the sheet's style code, id and body node, or 0 alone when there is no sheet. The sheet is (id, node, style).
 - `refresh(out, node, tag, on)`: REFRESH, the scroll or list node, its tag and 1 or 0.
 - `fetch(out, generation, method, url, headers: &Array[(Str, Str)], body) -> Array[UInt8]`: FETCH, the generation, the method and URL text fields, the header count, each header's name and value, then the body text. The answer arrives as a FETCHED event.
 - `cancel(out, generation) -> Array[UInt8]`: CANCEL and the generation. No answer arrives for it.
@@ -95,7 +95,7 @@ Exports:
 - LOCALE (130): tag; host answers with `language\tregion\tcurrency\ttimeZone\t24h` via `LOCALIZED` (62). Writer `locale(out, tag)`.
 - FONT (131): node, point size in milli-points, and font path or family text. Writer `font(out, node, sizeMilli, pathOrName)`.
 - PREF (132): tag, op (`0` get, `1` set, `2` remove), key text, and value text. Writer `pref(out, tag, op, key, value)`.
-- INPUT_MODE (133): node, keyboard kind (`0..5`), return key (`0..5`), secure flag (`0..1`), autocapitalization (`0..3`). Writer `inputMode(out, node, keyboardKind, returnKey, secure, autocap)`.
+- INPUT_MODE (133): eight words in all, the code and seven operands: node, keyboard kind (`0..5`), return key (`0..5`), secure flag (`0..1`), autocapitalization (`0..3`), correction flag (`0..1`), and limit (`UInt32`, `0` for none in UTF-16 units). A correction flag above 1 and an unknown code are stream defects. Writer `inputMode(out, node, keyboardKind, returnKey, secure, autocap, correct: Bool, limit: UInt32)`. The values come from [[Std Mobile Input]].
 - ANNOUNCE (134): announcement text for screen readers. Writer `announce(out, message)`.
 - A11Y_QUERY (135): tag; host answers with accessibility flags and font scale permille via `A11Y_STATE` (64). Writer `a11yQuery(out, tag)`.
 - The instruction bound is now 136 (reserving 51–128 for other mobile capabilities).
@@ -111,8 +111,9 @@ Exports:
 
 ## Tabs (#977)
 
-- TABS (54): the tab count; per tab its id, title text, symbol text and page count; per page its route id, body node and title text; then the selected tab id; then the sheet flag, followed by the sheet's id and body node when the flag is 1. Writer `tabs(out, shown, selected, sheet)`.
-- Byte layout checked by [[Uses Mobile Tabs]]: one tab, one page and no sheet is 47 bytes; the same with a sheet is 55 bytes.
+- TABS (54): the tab count; per tab its id, title text, symbol text and page count; per page its route id, body node and title text; then the selected tab id; then the sheet marker word, which is 0 with no sheet and otherwise the style code (1 page sheet, 2 full screen, 3 form sheet, 4 half sheet), followed by the sheet's id and body node. Writer `tabs(out, shown, selected, sheet)`.
+- Byte layout checked by [[Uses Mobile Tabs]]: one tab, one page and no sheet is 47 bytes; the same with a sheet is 55 bytes. The style code takes the place of the former 1 flag word, so the length does not change with the style.
+- A marker word above 4 is a stream defect, reported as "marked a sheet with".
 - TABS and NAVIGATE are the two whole-screen instructions. Each replaces the other, and the host closes the one it replaces.
 - The instruction bound is now 54.
 
@@ -146,7 +147,7 @@ Exports:
 - Text is its UTF-8 byte length as one word, followed by those bytes.
 - FETCH 38, CANCEL 39 and WAKE 40 follow REFRESH 37. FETCH is a generation word, two text fields, a header count word, then a name and a value text field per header, then a body text field. CANCEL and WAKE are one word after the code word. The instruction bound is 45; codes 41 to 44 are BOUNDS, OPTIONS, COUNT and MOMENT.
 - Word counts after the code word: GESTURES 3, VALUE 2, HAPTIC 1, TRAITS 2, ANIMATE 2, REFRESH 2, BOUNDS 4, COUNT 2 and MOMENT 4. ACCESS_HINT and ACCESS_VALUE are a node and a text field. ALERT is a tag, a style, two text fields and a choice list; MENU is a node, a tag and a choice list.
-- NAVIGATE is a route count, then per route an id word, a body node word and a text field, then a sheet flag word (1 or 0), followed by the sheet's id and body node when the flag is 1. A NAVIGATE with no sheet ends at the flag word.
+- NAVIGATE is a route count, then per route an id word, a body node word and a text field, then a sheet marker word, followed by the sheet's id and body node when the marker is not 0. The marker is the style code: 0 none, 1 page sheet, 2 full screen, 3 form sheet, 4 half sheet. A NAVIGATE with no sheet ends at the marker word. A marker above 4 is a stream defect.
 - A choice list is a count word, then each choice's role word and a text field.
 - `remove` writes the node, then the count of ids, then every id of the detached subtree, so the host can forget each one.
 - Each function appends to the stream it is given and returns the extended stream; no function reads or reorders earlier bytes.
@@ -175,6 +176,7 @@ Depends on no other module. Consumers: [[Std Mobile View]], which calls these fu
 - **Q:** Why codes 24 and 25 for RANGE and COLUMNS? **A:** They continue after the theming codes without a gap, since no other slice claims them. A list's window and its grid shape are separate instructions, so a change to one writes only that instruction.
 - **Q:** Why code 26 for MATERIAL? **A:** It continues the sequence with no gap. A material is one word of kind and one word of code, so a change of material writes one fixed-size instruction.
 
+- **Q:** A new instruction for styled sheets? **A:** No; the sheet's marker word already exists and only 0 and 1 were legal, so raising its range keeps every shipped stream valid. Existing streams that wrote 1 still mean a page sheet.
 - **Q:** Why one NAVIGATE for the whole stack? **A:** A stack is one ordered list whose order and ids must agree, so the host checks it as a unit before any controller changes. Per-route instructions would expose a half-applied stack.
 
 - **Q:** Why a separate instruction for each capability rather than one generic property word? **A:** Each capability has its own word count and its own validation. A generic property would make the host decode a second tag inside every instruction. _Rejected:_ one property instruction.
@@ -184,6 +186,8 @@ Depends on no other module. Consumers: [[Std Mobile View]], which calls these fu
 - **Q:** Why codes 41 to 44 rather than 36 to 39? **A:** Codes 36 to 40 are already NAVIGATE to WAKE on the iOS host. The value instructions take the next free codes, and both hosts share one numbering. _Rejected:_ reusing 36 to 39 for an Android-only meaning.
 - **Q:** Why one kind per control rather than one control kind with a sub-tag? **A:** The host dispatches on kind through its table, so a kind per control keeps each setter and refusal in one table entry. _Rejected:_ a generic control kind with a second tag word, which would make the host decode a tag inside every create.
 - **Q:** Why one signed word for a number? **A:** The program's Int32 reaches the stream as written, and the host reads the same word. _Rejected:_ a second sign word.
+
+- **Q:** Why not a mode word on OPEN? **A:** OPEN's wire shape is shipped; a separate instruction keeps every existing stream valid.
 
 ## Services (#989)
 
@@ -198,11 +202,27 @@ Depends on no other module. Consumers: [[Std Mobile View]], which calls these fu
 - MEDIA 75 is written by `media` for a node, playing (0 or 1), looping (0 or 1) and source text. It is refused on a node that is not a video: `set media on a node that is not a video:`. A flag above 1 is a defect: `set a media flag to`.
 - The instruction bound is now 79. Codes 74 to 78 are LOAD, MEDIA, AUDIO, KEYBOARD and BACK, and AUDIO, KEYBOARD and BACK belong to [[Std Mobile Request]].
 
+## Open in an installed application (#1094)
+
+- FOLLOW (149): `follow(out, reported: UInt32, url: Str)` writes the code 149, the reported tag and the URL as a length-prefixed text. The constant is `FOLLOW: UInt32 = 149u32`. The answer is OPENED (25), the event OPEN answers: `true` when an installed application opened the URL, `false` when no installed application claims it or the URL has no scheme.
+- The instruction bound is now 150. Code 149 is the last code.
+
 ## Referenced by
  · [[Viewer Example]] · [[pudu-ios-web]] · [[PuduWeb]]
-[[src/Std/_MOC]] · [[Std Mobile View]] · [[Std Mobile Theme]] · [[Std Mobile Control]] · [[Native Keyed Lists Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Refresh Delivery]] · [[Std Mobile Request]]
+[[src/Std/_MOC]] · [[Std Mobile View]] · [[Std Mobile Theme]] · [[Std Mobile Control]] · [[Native Keyed Lists Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Refresh Delivery]] · [[Std Mobile Request]] · [[Std Mobile Input]]
 
 ## Named accessibility actions
 
 - ACTIONS (148): the node, the tag its events report, the count of names, then each name as a length-prefixed UTF-8 field. Writer `actions(out, node, reported, names)`. Each name is its byte length as one word, then those bytes.
 - The instruction bound is now 149, so 148 is the last code. Both hosts moved their instruction-count sentinel from 148 to 149.
+
+## State restoration (#1098)
+
+- KEEP (150): the text the program wants back if the system ends it while it is in the background. Writer `keep(out, text)` writes the code 150, then the text as a length-prefixed UTF-8 field. It reports nothing. The host keeps only the latest text, in memory; a later KEEP replaces it.
+- The instruction bound is now 151. Code 150 is the last code.
+- Programs keep a few kilobytes of ids and positions, not data. [[Std Mobile System]] states the limit.
+
+## Immersive mode (#1102)
+
+- IMMERSIVE (151): one flag word, 1 to hide the system bars and 0 to restore them. Writer `immersive(out, on: Bool)` writes the code 151, then the word 1 or 0. Any other word is a stream defect. The host keeps the mode until a later IMMERSIVE changes it.
+- The instruction bound is now 152. Code 151 is the last code.

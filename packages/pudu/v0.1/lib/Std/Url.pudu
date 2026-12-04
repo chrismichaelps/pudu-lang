@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Url
 
 import Std.Option as Option
@@ -165,6 +166,7 @@ export fn decodeComponent(value: Str) -> Str { decodeEscapes(value, true) }
 
 /// One piece of a path with its percent escapes read back. Unlike
 /// `decodeComponent`, a plus is kept, since in a path it is part of a name.
+@since("0.1.3")
 export fn decodeSegment(value: Str) -> Str { decodeEscapes(value, false) }
 
 /// Percent escapes read back, and a plus read as a space only where asked: a

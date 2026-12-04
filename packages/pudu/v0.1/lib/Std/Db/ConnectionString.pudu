@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Db.ConnectionString
 
 import Std.Bytes as ByteSeq

@@ -1,0 +1,12 @@
+module Main
+
+/// Carries its release.
+@since("0.1.0")
+export fn dated() -> Int { 1 }
+
+/// Carries none.
+export fn undated() -> Int { 2 }
+
+fn hidden() -> Int { 3 }
+
+export fn main() -> Int { dated() + undated() + hidden() }

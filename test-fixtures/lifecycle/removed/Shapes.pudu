@@ -1,0 +1,4 @@
+module Shapes
+
+/// A side's area.
+export fn area(side: Int) -> Int { side * side }

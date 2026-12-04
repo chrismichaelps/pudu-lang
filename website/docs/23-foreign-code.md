@@ -89,6 +89,41 @@ foreign "imaging" version "2" {
 
 `owned Image by close` tells Pudu the result belongs to the program and must be released with `close`. A library that answers `NULL` instead of an image, a use after `close`, and a second `close` are each refused before the next foreign call begins, instead of becoming a crash somewhere later.
 
+## Native mobile plugins
+
+Third-party and app-local iOS and Android packages can ship native Objective-C, C, Swift, Java, prebuilt `.xcframework`/`.a`/`.jar`/`.aar`/`.so` artifacts, and platform manifest fragments purely through `pudu.toml`, without modifying the compiler:
+
+```toml
+[native.ios]
+sources = ["ios/SensorPlugin.m"]
+swift = []
+frameworks = ["CoreMotion"]
+xcframeworks = []
+libs = []
+symbols = ["pudu_sensor_version"]
+plist = ["ios/InfoExtra.plist"]
+entitlements = []
+
+[native.android]
+c = ["android/sensor_native.c"]
+java = ["android/SensorPlugin.java"]
+jars = []
+aars = []
+libs = []
+symbols = ["pudu_sensor_version"]
+permissions = ["android.permission.NFC"]
+manifest = ["android/manifest-extra.xml"]
+```
+
+Only packages reachable from the compiled program's imports are compiled and linked. Plugins communicate with Pudu through:
+
+- **Direct C FFI (`foreign "c"`):** exported functions named in `symbols` are preserved under dead-stripping on both iOS and Android.
+- **Async plugin bus (`Std.Mobile.Plugin`):** call `Plugin.call(tag, name, method, payload)` and handle `View.PluginEvent(tag, ok, response)`. iOS plugins include `"pudu_plugin.h"` and register via `pudu_plugin_register(...)`; Android plugins register via `PuduPlugin.register(...)` and are auto-bootstrapped.
+- **Custom native UI views:** register native `UIView` / `android.view.View` factories via `pudu_plugin_register_view` (iOS) or `PuduPlugin.registerView` (Android) and mount or update them with `Plugin.createView`, `Plugin.mountView`, and `Plugin.setViewProp`.
+- **Lifecycle hooks:** iOS plugins can access `pudu_plugin_view_controller()`, `pudu_plugin_on_open_url`, `pudu_plugin_on_lifecycle`, and `pudu_plugin_on_push_token`; Android plugins can subscribe via `PuduPlugin.onActivityResult`, `onPermissionResult`, `onNewIntent`, and `onLifecycle`.
+
+Scaffold a ready-to-test plugin package with `pudu plugin init <name>`.
+
 A library that writes its result through a pointer the caller provides declares that parameter `out`. The call then answers a tuple: the function's own result first, followed by each value written.
 
 ## Where foreign code runs

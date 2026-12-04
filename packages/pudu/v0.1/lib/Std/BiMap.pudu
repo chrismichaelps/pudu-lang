@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.BiMap
 
 /// A map that can be read from either side.

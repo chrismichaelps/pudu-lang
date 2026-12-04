@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Db.Repository
 
 import Std.Db.Driver as Driver

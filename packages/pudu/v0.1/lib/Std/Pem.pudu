@@ -1,3 +1,4 @@
+@since("0.1.2")
 module Std.Pem
 
 import Std.Bytes as Bytes

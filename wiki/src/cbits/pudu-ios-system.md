@@ -12,7 +12,7 @@ aliases: [iOS Host System, pudu-ios-system]
 
 ## Purpose and interface
 
-System requests of the iOS host: opening a URL, the share sheet, the clipboard and the status bar. Included once by [[iOS Host Adapter]]. The compiler stages it with the other private headers ([[Native Toolchain Host Sources]]). It implements the handlers of instructions OPEN (46), SHARE (47), COPY (48), PASTE (49) and STATUS (50) of [[Std Mobile Stream]]. Its reports are OPENED (25), SHARED (26) and PASTED (27) of [[Std Mobile Events]], queued through [[iOS Host Events]]. The status bar style is drawn by the root controller of [[pudu-ios-scene]].
+System requests of the iOS host: opening a URL, the share sheet, the clipboard and the status bar. Included once by [[iOS Host Adapter]]. The compiler stages it with the other private headers ([[Native Toolchain Host Sources]]). It implements the handlers of instructions OPEN (46), SHARE (47), COPY (48), PASTE (49), STATUS (50) and FOLLOW (149) of [[Std Mobile Stream]]. Its reports are OPENED (25), SHARED (26) and PASTED (27) of [[Std Mobile Events]], queued through [[iOS Host Events]]. The status bar style is drawn by the root controller of [[pudu-ios-scene]].
 
 ```text
 static void pudu_system_open(uint32_t tag, NSString *url)
@@ -20,6 +20,8 @@ static void pudu_system_share(uint32_t tag, NSString *text)
 static void pudu_system_copy(NSString *text)
 static void pudu_system_paste(uint32_t tag)
 static void pudu_system_status(uint32_t style, uint32_t hidden)
+static void pudu_do_keep(NSString *text)
+static void pudu_do_immersive(uint32_t on)
 static void pudu_ui_system_test(void)
 ```
 
@@ -30,13 +32,15 @@ static void pudu_ui_system_test(void)
 - COPY 48 writes the text to the general pasteboard. It reports nothing.
 - PASTE 49 reads the general pasteboard's string. It reports PASTED with the string as text. When the pasteboard holds no string, the text is empty.
 - STATUS 50 takes a style code 0 to 2 and a hidden flag 0 or 1. The style is applied by the root controller of [[pudu-ios-scene]]; the hidden flag sets the controller's status bar hidden state and asks the system to update it.
+- FOLLOW 149 names the tag and the URL text. A URL without a scheme reports OPENED with 0 at once. Otherwise the URL is opened through the shared application's `openURL:options:completionHandler:` with `UIApplicationOpenURLOptionUniversalLinksOnly` set to YES. The completion reports OPENED with 1 when the system accepted it and 0 when no installed application claimed the URL. A web address is therefore never handed to the browser.
+- IMMERSIVE 151 names the flag, 1 or 0. `pudu_do_immersive` sets the immersive flag held by [[pudu-ios-scene]] and asks the root controller to update the status bar, the home indicator and the deferred edges. A word other than 0 or 1 is a stream defect. It reports nothing.
 - The refusals are reported as defects through the same path as the other instructions: a style code of 3 or more is refused with `used unknown status bar style`, and a hidden flag other than 0 or 1 with `set the status bar hidden to`.
 
 Self-test: `PUDU_UI_SYSTEM_TEST` presents the share sheet once and sets the status bar to light text, then prints `PUDU_SYSTEM share shown` and `PUDU_SYSTEM status light shown`. It does not wait for a person to choose a target.
 
 ## Invariants
 
-- Each OPEN, SHARE and PASTE request reports exactly one answer under its tag.
+- Each OPEN, FOLLOW, SHARE and PASTE request reports exactly one answer under its tag.
 - A SHARE is never presented while another activity controller is on top of the root; the request is refused rather than stacked.
 - The status bar style is only written from the main thread.
 
@@ -58,6 +62,13 @@ Depends on UIKit (the activity controller, the pasteboard, the status bar and th
 - **Q:** Why refuse a second share rather than stack it? **A:** Two sheets over one controller leave the first one's completion waiting behind the second. The program receives one answer per request, so the second is refused.
 - **Q:** Why does the status bar live in the root controller? **A:** The root controller does not defer the style to a child, so the scene keeps one setting and no child changes it behind the program.
 
+- **Q:** A new event for the answer? **A:** No; OPENED already says whether an application opened the URL, and FOLLOW's false means exactly that none claimed it.
+
+## Resolved Grill Log (#1102)
+
+- **Q:** Fold this into STATUS? **A:** No; STATUS styles the status bar and is shipped; immersive also covers the home indicator, navigation bar and edge gestures, and leaving it restores the STATUS choice.
+- **Q:** Defer every edge? **A:** Yes while immersive; a game owns the whole surface, and the system still answers a second swipe.
+
 ## Link self-test (#978)
 
 `pudu_test_link` opens the URL named by `PUDU_UI_LINK_TEST` with `openURL:options:completionHandler:`, prints `PUDU_SYSTEM link opened` or `refused` from the completion, and waits 1.5 seconds so the link can return to the program as LINKED. Then the done block queues STOPPED. The URL must use a scheme the application declares; [[Links Example]] passes `pudulinks://hello?from=test`. Hosted by [[iOS Host Adapter]].
@@ -65,3 +76,8 @@ Depends on UIKit (the activity controller, the pasteboard, the status bar and th
 ## Referenced by
 
 [[src/cbits/_MOC]] · [[iOS Host Adapter]] · [[pudu-ios-scene]] · [[pudu-ios-kinds]] · [[Std Mobile System]] · [[Std Mobile Stream]] · [[Std Mobile Events]] · [[Services Example]] · [[Uses Mobile System]] · [[NATIVE-MOBILE]]
+
+## State restoration (#1098)
+
+- KEEP 150 names the text. `pudu_do_keep` stores it in a static `NSString`, replacing any earlier one. It reports nothing.
+- The stored text lives in memory. It reaches the disk only through the saved state that the application delegate of [[pudu-ios-host]] writes.

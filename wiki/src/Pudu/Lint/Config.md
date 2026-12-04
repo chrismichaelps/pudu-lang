@@ -30,6 +30,8 @@ manifest sections and keys. `allow-next` maps one physical line to a code set in
 walk; applying policy is logarithmic in distinct directive lines and does not rescan source per
 finding.
 
+`knownWarningCodes` admits `W3005` (deprecated use), `W3006` (unstable use) and `W3007` (missing `since`), the three lifecycle warnings raised by [[Lifecycle Use]]. A project may allow or deny them like any other registered warning; an unregistered code in the same `W3xxx` range is still an error.
+
 ## Grill Log
 
 - **Q:** Accept any future-shaped `W7xxx` code? **A:** No. _Rationale:_ a typo such as `W7102`

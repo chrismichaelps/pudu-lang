@@ -32,6 +32,8 @@ statement, control-flow arm, aggregate member, and expression child is scheduled
 source therefore creates linear work and parser-bounded nesting cannot consume the host call stack.
 Compiler warnings are adapted by [[Pudu CLI Lint]] rather than recomputed here.
 
+The walk itself is [[Syntax Walk]], the single definition of "every declaration, function, and expression a declaration holds". Lifecycle use judgement reads the same list, so a form the lint pass visits is also one the deprecated-use and unstable-use warnings see.
+
 The same walk also collects security concerns from [[Pudu Lint Security]]: a secret-shaped binding
 at each declaration (`W7102`), and an `unsafe` block or `unsafe fn` with no capability list at each
 expression and function (`W7103`). A concern becomes a finding through `findingOf`, which carries

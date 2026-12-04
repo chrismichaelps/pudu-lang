@@ -45,7 +45,7 @@ parseTopConst visibility blockParser = do
       (value, endSpan) <- parseInitializer blockParser
       pure
         ( Located (mergedOrLeft (tokenSpan keyword) endSpan)
-            (BindingDeclaration visibility CompileTime name annotation value)
+            (BindingDeclaration visibility CompileTime name annotation value [])
         )
     _ -> unadmittedModuleBinding
 
@@ -75,7 +75,7 @@ parseLocalBinding blockParser = do
       (value, endSpan) <- parseInitializer blockParser
       pure
         ( Located (mergedOrLeft (tokenSpan keywordToken) endSpan)
-            (BindingDeclaration Private bindingKind name annotation value)
+            (BindingDeclaration Private bindingKind name annotation value [])
         )
 
 bindingKindOf :: TokenKind -> Maybe BindingKind

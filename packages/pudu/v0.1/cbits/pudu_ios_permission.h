@@ -54,8 +54,10 @@ typedef struct {
   void (*request)(pudu_answer);
 } pudu_permission;
 
-/* The common platform states: not determined, restricted, denied, allowed. */
-static uint32_t pudu_permission_plain(NSInteger raw, NSInteger undetermined, NSInteger restricted, NSInteger denied) {
+/* The common platform states: not determined, restricted, denied, allowed.
+   Inline because only the permission kinds compiled into an application use
+   it and the next helper. */
+static inline uint32_t pudu_permission_plain(NSInteger raw, NSInteger undetermined, NSInteger restricted, NSInteger denied) {
   if (raw == undetermined) return PUDU_NOT_ASKED;
   if (raw == restricted) return PUDU_UNAVAILABLE;
   if (raw == denied) return PUDU_BLOCKED;
@@ -63,7 +65,7 @@ static uint32_t pudu_permission_plain(NSInteger raw, NSInteger undetermined, NSI
 }
 
 /* Answers on the main queue, whatever queue the platform answered on. */
-static void pudu_permission_main(pudu_answer answer, uint32_t state) {
+static inline void pudu_permission_main(pudu_answer answer, uint32_t state) {
   dispatch_async(dispatch_get_main_queue(), ^{ answer(state); });
 }
 

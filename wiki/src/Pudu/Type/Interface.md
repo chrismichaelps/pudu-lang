@@ -121,6 +121,10 @@ Publish the callback token identity and registration value for exported
 foreign blocks. Retain private callback names in the private nominal shells
 so same-spelling imports do not replace the owner identity.
 
+## Lifecycle table (#1084)
+
+`interfaceLifecycle` is built by `lifecycleTable` from [[Lifecycle Collect]] when the interface is formed. It is the reader-free form of collection: diagnostics are discarded because the module is checked where it is defined, and a consumer reads only the resulting values. [[Lifecycle Use]] reads these tables for every loaded module.
+
 ## Referenced by
 
 [[src/Pudu/Type/_MOC]] · [[Type Interface Graph]] · [[Compiler Program]] · [[Type Check]] · [[Type Formation]] · [[Type Check Method]]

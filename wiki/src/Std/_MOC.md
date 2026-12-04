@@ -35,6 +35,7 @@ tags: [moc, module, stdlib]
 - [[Std Http WebSocket]] — hardened RFC 6455 handshake and framing codec with CSWSH, smuggling, and DoS defenses.
 - [[Std Http Sse]] — hardened WHATWG Server-Sent Events serializer and bounded parser.
 - [[Std Auth Jwt]] — hardened HS256 JWT signing and verification immune to `alg: none`, confusion, and timing attacks.
+- [[Std Auth OAuth]] — authorization-code client with S256 PKCE, constant-time state checks, refresh carry-over, offline grace and retry backoff.
 - [[Std Trace]] — W3C Trace Context Level 1 (`traceparent`) parsing, formatting, and CSPRNG span generation.
 - [[Std Http Server Resilience]] — network-aware adaptive delivery, 2G/Save-Data profiles, and 14KB initcwnd budget.
 - [[Std Http Server Security]] — defense-in-depth security headers, CSP nonces, and constant-time token verification.
@@ -186,6 +187,7 @@ tags: [moc, module, stdlib]
 - [[Std Test Property]] — generated values with shrinking, seeded so a failure repeats.
 - [[Std Log]] — a logger as a value, carrying a level, a name, fields, and a format.
 - [[Std Process]] — subprocess results and convenience projections.
+- [[Std Env]] — arguments, environment, portable locations and monotonic time.
 - [[Std Time]] — instants, durations, calendar conversion, and clocks.
 - [[Std Cron]] — five-field schedule expressions, matching, and the next firing minute in UTC.
 - [[Std Stats]] — descriptive statistics, percentiles, correlation, histograms, and a streaming accumulator.
@@ -243,6 +245,23 @@ tags: [moc, module, stdlib]
 
 - [[Std Db Row]] — typed backend-neutral result access and cardinality-aware mapping.
 
+## Desktop applications
+
+- [[Std Desktop Chrome]] · [[Std Desktop Window]] — tracked window state and permissioned controls.
+- [[Std Desktop Reload]] — frontend change classification.
+
+- [[Std Desktop Webview]] · [[Std Desktop Records]] — windows, views, commands, events, requests.
+- [[Std Desktop Protocol]] — the `pudu://app/` origin and asset archives.
+- [[Std Desktop Ipc]] · [[Std Desktop Shape]] · [[Std Desktop Bridge]] — typed commands, streams, events and generated TypeScript.
+- [[Std Desktop Session]] — system-browser sign-in on a loopback redirect, refresh tokens kept in the vault, renewal and revocation.
+- [[Std Desktop Auth]] — operating-system user verification (biometrics or account password, Windows Hello, polkit) answered as Verified, Cancelled, Unavailable or Failed.
+- [[Std Desktop Capability]] · [[Std Desktop Plugin]] — deny-by-default grants and permissioned plugins.
+- [[Std Desktop App]] — the run loop, development reload and reserved commands.
+- [[Std Desktop Native]] — menu bars, dialogs and native surfaces beside WebViews.
+- [[Std Desktop Update]] · [[Std Desktop Delta]] · [[Std Crypto Sign]] — signed, patched, rolled-back updates.
+- [[Std Desktop Bundle]] · [[Std Desktop Bundle Config]] · [[Std Desktop Bundle Binary]] · [[Std Desktop Bundle Mac]] · [[Std Desktop Bundle Linux]] · [[Std Desktop Bundle Rpm]] · [[Std Desktop Bundle Windows]] — packages for every platform.
+- [[Std Desktop Cli]] · [[Std Desktop Cli Template]] — `pudu desktop`.
+
 ## Referenced by
 
 [[src/_MOC]] · [[architecture/STDLIB]]
@@ -291,6 +310,7 @@ STARTTLS use [[Std Tls]]. [[Std Compress Gzip]] delegates to [[Eval Compress]] a
 - [[Std Mobile Spring]] — pure damped harmonic spring physics solver for 120 Hz GPU-composited animations (#1051).
 - [[Std Mobile Canvas]] — pure fixed-point 2D vector display-list builder for native GPU Canvas surfaces (#1057).
 - [[Std Mobile Essentials]] — typed helpers for sandboxed dirs, locale, custom fonts, fast prefs, keyboard input modes, and accessibility announcements/queries (#1065).
+- [[Std Mobile Input]] — typed keyboard, return key, capitalization, masking, correction and length limit for text controls (#1108).
 - [[Std Mobile Permission]] — closed permission kinds and states, and the request commits for them (#976).
 
 ## Typed Web Styling & Client Scripting (#1075)

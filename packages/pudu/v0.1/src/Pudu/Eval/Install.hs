@@ -623,7 +623,7 @@ installVariants namespace typeText (Located _ definition) = case definition of
 
 initializeDeclaration :: Evaluate -> Map Text Value -> Located Declaration -> Evaluator ()
 initializeDeclaration evaluateWith folded (Located _ declaration) = case declaration of
-  BindingDeclaration _ _ name _ value -> case Map.lookup (locatedValue name) folded of
+  BindingDeclaration _ _ name _ value _ -> case Map.lookup (locatedValue name) folded of
     Just known -> bind (locatedValue name) known
     Nothing -> do
       evaluated <- evaluateWith value

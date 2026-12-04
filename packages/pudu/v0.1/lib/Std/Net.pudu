@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Net
 
 import Std.Bytes as ByteSeq
@@ -296,6 +297,7 @@ export fn receiveUntil(
 /// Where the bytes that could still begin a marker start in a searched window:
 /// the marker's length less one from the end, since a whole marker there would
 /// already have been found.
+@since("0.1.3")
 export fn tailStart(size: Int, markerLength: Int) -> Int {
   let keep = markerLength - 1
   if size > keep { size - keep } else { 0 }

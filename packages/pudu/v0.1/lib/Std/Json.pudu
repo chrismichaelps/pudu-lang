@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Json
 
 import Std.Io as Io
@@ -652,6 +653,7 @@ fn readObject(open: &Cursor, depth: Int) -> Result[(Json, Cursor), JsonError] {
 }
 
 /// One step from a decoded value's root toward the part that did not decode.
+@since("0.1.3")
 export type DecodeStep = Key(Str) | Index(Int)
 
 /// Why JSON did not decode into a type: where, what was expected there, and
@@ -666,6 +668,7 @@ export type DecodeStep = Key(Str) | Index(Int)
 ///   case Err(problem) => report(Json.explainDecode(&problem))
 /// }
 /// ```
+@since("0.1.3")
 export type DecodeError = { path: Array[DecodeStep], expected: Str, found: Str }
 
 /// The problem as text for a person: the path, then what was wanted there.
@@ -675,6 +678,7 @@ export type DecodeError = { path: Array[DecodeStep], expected: Str, found: Str }
 /// ```
 /// Json.explainDecode(&problem)  // "at lines[2].price: expected a number, found text"
 /// ```
+@since("0.1.3")
 export fn explainDecode(problem: &DecodeError) -> Str {
   var place = ""
   for step in problem.path {
@@ -703,6 +707,7 @@ export attribute default(Str)
 /// type Point = { x: Int, y: Int } derives Json.Encode
 /// Json.encode(&Point{x: 1, y: 2}.encode())  // "{\"x\":1,\"y\":2}"
 /// ```
+@since("0.1.3")
 export trait Encode {
   /// The value as JSON.
   fn encode(self: &Self) -> Json
@@ -715,6 +720,7 @@ export trait Encode {
 /// ```
 /// let point: Result[Point, Json.DecodeError] = Point.decode(&value)
 /// ```
+@since("0.1.3")
 export trait Decode {
   /// The value the JSON describes, or why it describes none.
   fn decode(json: &Json) -> Result[Self, DecodeError]

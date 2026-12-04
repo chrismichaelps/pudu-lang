@@ -2,7 +2,7 @@
 #define PUDU_IOS_TABS_H
 
 /* The tab bar: one navigation stack per tab under a tab bar controller, the
-   tab's system symbol as its bar item's image, and at most one page sheet
+   tab's system symbol as its bar item's image, and at most one styled sheet
    over the bar. The program owns the tabs, each tab's routes and the
    selection; a person's tab pick is applied at once and reported as SELECTED,
    and a pop inside a tab is reported as POPPED with the same rule as a single
@@ -123,7 +123,7 @@
 - (void)present:(id)wanted {
   NSArray *entry = wanted == [NSNull null] ? nil : wanted;
   PuduPage *current = self.sheet;
-  if (current != nil && entry != nil && current.route == [entry[0] unsignedIntValue]) {
+  if (current != nil && entry != nil && current.route == [entry[0] unsignedIntValue] && current.style == [entry[3] unsignedIntValue]) {
     [current show:entry[1] fills:[entry[2] boolValue]];
     return;
   }
@@ -133,7 +133,7 @@
     next = [PuduPage new];
     next.route = [entry[0] unsignedIntValue];
     [next show:entry[1] fills:[entry[2] boolValue]];
-    next.modalPresentationStyle = UIModalPresentationPageSheet;
+    pudu_sheet_styled(next, [entry[3] unsignedIntValue]);
     next.presentationController.delegate = self;
   }
   self.sheet = next;
@@ -216,13 +216,13 @@ static NSDictionary *pudu_tabs_read(pudu_reader *reader) {
   uint32_t selected = pudu_word(reader);
   if (![tabIds containsObject:@(selected)]) pudu_stream_defect("selected a tab that is not shown:", selected);
   uint32_t present = pudu_word(reader);
-  if (present > 1) pudu_stream_defect("marked a sheet with", present);
-  if (present == 1) {
+  if (present >= PUDU_SHEET_STYLES) pudu_stream_defect("marked a sheet with", present);
+  if (present != PUDU_SHEET_NONE) {
     uint32_t route = pudu_word(reader);
     BOOL fills = NO;
     UIView *body = pudu_navigation_body(reader, &fills);
     if ([routeIds containsObject:@(route)]) pudu_stream_defect("showed a sheet sharing a route's id", route);
-    sheet = @[ @(route), body, @(fills) ];
+    sheet = @[ @(route), body, @(fills), @(present) ];
   }
   return @{ @"tabs" : tabs, @"selected" : @(selected), @"sheet" : sheet };
 }

@@ -307,7 +307,9 @@ public final class PuduBridge {
   static void locale(int tag) { PuduEssentials.locale(tag); }
   static void font(View view, float sizeSp, String pathOrName) { PuduEssentials.font(view, sizeSp, pathOrName); }
   static void pref(int tag, int op, String key, String val) { PuduEssentials.pref(tag, op, key, val); }
-  static void inputMode(View view, int kb, int ret, boolean secure, int autocap) { PuduEssentials.inputMode(view, kb, ret, secure, autocap); }
+  static void inputMode(View view, int kb, int ret, boolean secure, int autocap, boolean correct, int limit) {
+    PuduEssentials.inputMode(view, kb, ret, secure, autocap, correct, limit);
+  }
   static void announce(String message) { PuduEssentials.announce(message); }
   static void a11yQuery(int tag) { PuduEssentials.a11yQuery(tag); }
 
@@ -521,10 +523,10 @@ public final class PuduBridge {
   }
 
   /* Navigation, pull to refresh, requests and wake; the host has checked each instruction. */
-  static void navigate(int[] ids, View[] bodies, boolean[] fills, String[] titles, boolean hasSheet, int sheet, View sheetBody,
+  static void navigate(int[] ids, View[] bodies, boolean[] fills, String[] titles, int sheetStyle, int sheet, View sheetBody,
       boolean sheetFills) {
     PuduTabs.close();
-    PuduNavigator.show(ids, bodies, fills, titles, hasSheet, sheet, sheetBody, sheetFills);
+    PuduNavigator.show(ids, bodies, fills, titles, sheetStyle, sheet, sheetBody, sheetFills);
   }
 
   /** The body on top of a navigation, or null when none is shown. */
@@ -539,6 +541,9 @@ public final class PuduBridge {
   static void wake(long delay) { PuduFetch.wake(delay); }
   static android.widget.ImageView image() { return PuduImage.make(); }
   static void open(int tag, String url) { PuduSystem.open(tag, url); }
+  static void follow(int tag, String url) { PuduSystem.follow(tag, url); }
+  static void keep(String state) { PuduSystem.kept = state; }
+  static void immersive(boolean on) { PuduSystem.immersive(on); }
   static void share(int tag, String text) { PuduSystem.share(tag, text); }
   static void copy(String text) { PuduSystem.copy(text); }
   static void paste(int tag) { PuduSystem.paste(tag); }
@@ -599,8 +604,8 @@ public final class PuduBridge {
   static void composeMail(int tag, String to, String subject, String body) { PuduCompose.mail(tag, to, subject, body); }
   static void composeMessage(int tag, String to, String body) { PuduCompose.message(tag, to, body); }
   static void tabs(int[] ids, String[] names, int[] counts, int[] routes, View[] bodies, boolean[] fills, String[] titles, int selected,
-      boolean hasSheet, int sheet, View sheetBody, boolean sheetFills) {
-    PuduTabs.show(ids, names, counts, routes, bodies, fills, titles, selected, hasSheet, sheet, sheetBody, sheetFills);
+      int sheetStyle, int sheet, View sheetBody, boolean sheetFills) {
+    PuduTabs.show(ids, names, counts, routes, bodies, fills, titles, selected, sheetStyle, sheet, sheetBody, sheetFills);
   }
   static void source(android.widget.ImageView view, int origin, int scaling, String location) {
     PuduImage.source(view, origin, scaling, location);

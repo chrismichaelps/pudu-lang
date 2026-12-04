@@ -103,6 +103,8 @@ run 'the refusal scanner reads branches, drift and CLI behavior' \
   node --test test/native-refusals.test.mjs
 run 'desktop configure refuses each invalid setting by name' \
   bash -c 'node test/desktop-configure.mjs "$PUDU"'
+run 'desktop applications: modules, bridge, updates and packages' \
+  bash -c 'node test/desktop-webview.mjs "$PUDU"'
 run 'capsule support preserves floor policy, state and typed errors' \
   node test/ark-ground.mjs "$PUDU"
 run 'swept movement preserves contacts, errors and unapplied travel' \
@@ -162,6 +164,12 @@ run 'the documentation site keeps its contract' \
 
 run 'derive documentation and public API boundaries' \
   bash -c 'node test/derive-index.mjs "$PUDU"'
+run 'schema-2 API index carries lifecycle' \
+  bash -c 'node test/api-lifecycle.mjs "$PUDU"'
+run 'every Std and Ark export carries since' \
+  bash -c 'node test/api-since.mjs "$PUDU"'
+run 'api check classifies changes against a baseline' \
+  bash -c 'node test/api-check.mjs "$PUDU"'
 
 if [ "$failed" -ne 0 ]; then
   printf '\nat least one gate failed\n'

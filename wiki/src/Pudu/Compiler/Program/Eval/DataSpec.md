@@ -16,14 +16,16 @@ Evaluation spec for collections, memory layout, flat maps, columnar vectors and 
 
 The mobile entries checked by this spec:
 - `test-fixtures/stdlib/UsesMobileView.pudu`: asserted to answer `30` ([[Uses Mobile View]]).
-- `test-fixtures/stdlib/UsesMobileNavigation.pudu`: asserted to answer `19` ([[Uses Mobile Navigation]]).
+- `test-fixtures/stdlib/UsesMobileNavigation.pudu`: asserted to answer `20`, the number of checks in the file ([[Uses Mobile Navigation]]).
+- `test-fixtures/stdlib/UsesMobileTabs.pudu`: asserted to answer `11`, the number of checks in the file ([[Uses Mobile Tabs]]).
 - `test-fixtures/stdlib/UsesMobileRefresh.pudu`: asserted to answer `9`, the number of checks in the file ([[Uses Mobile Refresh]]).
 - `test-fixtures/stdlib/UsesMobileResource.pudu`: asserted to answer `12`, the number of checks in the file ([[Uses Mobile Resource]]).
 - `test-fixtures/stdlib/UsesMobileMemo.pudu`: asserted to answer `5`, the number of checks in the file ([[Uses Mobile Memo]]).
 - `test-fixtures/stdlib/UsesMobileDevice.pudu`: asserted to answer `10`, the number of checks in the file ([[Uses Mobile Device]]).
 - `test-fixtures/stdlib/UsesMobileLocation.pudu`: asserted to answer `9`, the number of checks in the file ([[Uses Mobile Location]]).
-- `test-fixtures/stdlib/MemoRenderLambda.pudu`: asserted to be refused with exactly `E3103`, a memo render written as a lambda ([[Memo Render Lambda]]).
-- `test-fixtures/stdlib/MemoRenderLocal.pudu`: asserted to be refused with exactly `E3103`, a memo render held by a local binding and passed through an import alias ([[Memo Render Local]]).
+- `test-fixtures/stdlib/UsesMobileSystem.pudu`: asserted to answer `16`, the number of checks in the file, two of them for FOLLOW (#1094), two for state restoration (#1098) and one for immersive mode (#1102) ([[Uses Mobile System]]).
+- `test-fixtures/stdlib/MemoRenderLambda.pudu`: asserted to be refused with exactly `["W3006","W3006","E3103"]`, a memo render written as a lambda ([[Memo Render Lambda]]).
+- `test-fixtures/stdlib/MemoRenderLocal.pudu`: asserted to be refused with exactly `["W3006","W3006","W3006","E3103"]`, a memo render held by a local binding and passed through an import alias ([[Memo Render Local]]). The fixtures do not accept the `mobile` feature, so the W3006 warnings are part of the asserted output.
 - `test-fixtures/stdlib/UsesMobileTheme.pudu`, `UsesMobileList.pudu`, `UsesMobileMaterial.pudu` and `UsesMobileCapabilities.pudu`, run by the same function; their expected values are in the file.
 
 Other fixtures in the function cover lists, structures, ordered and relational maps, buffers, flat maps, columns, hash maps, database rows and the all-collection fixtures. They are listed in the file and are not described here.
@@ -45,6 +47,7 @@ Depends on the shared runner in `Pudu.Compiler.Program.Common` and on the fixtur
 ## Resolved Grill Log
 
 - **Q:** Why one spec for every mobile fixture? **A:** The fixtures share the same runner and the same exact-count contract, so one place states the expected count of each.
+- **Q:** Should the refusal tests filter lifecycle warnings? **A:** No; the fixtures do not accept the feature, so W3006 is the correct observable output and is asserted exactly.
 
 ## Services (#989)
 

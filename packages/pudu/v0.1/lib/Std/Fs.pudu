@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Fs
 
 import Std.Bytes as Bytes
@@ -325,13 +326,20 @@ export fn resolveInside(base: Str, path: Str) -> Result[Str, FsError] {
   if Path.isInside(realBase, realTarget) { Ok(realTarget) } else { Err(OutsideBase(path)) }
 }
 
+/// When a file last changed, in milliseconds since the Unix epoch.
+///
+/// A watcher compares this between scans; reading the file to notice a change
+/// would cost what the file holds on every scan.
+export fn modifiedAt(path: Str) -> Result[Int, FsError] { refused(modifiedTime(path), path) }
 /// One filesystem entry produced by `walkDir`.
+@since("0.1.4")
 export type WalkEntry = { path: Str, depth: Int, isDirectory: Bool }
 
 /// Recursively walk `root` using an explicit iterative stack (no call-stack
 /// overflow on deep trees), canonical visited-set cycle detection (safe against
 /// symlink loops), deterministic sorted sibling order, and an optional
 /// `maxDepth` bound (`maxDepth < 0` means unlimited).
+@since("0.1.4")
 export fn walkDir(root: Str, maxDepth: Int) -> Result[Array[WalkEntry], FsError] {
   let rootMeta = metadata(root) ?
   if !rootMeta.isDirectory {

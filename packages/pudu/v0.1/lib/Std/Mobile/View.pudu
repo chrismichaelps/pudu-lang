@@ -1,3 +1,5 @@
+@since("0.1.4")
+@unstable("mobile")
 module Std.Mobile.View
 
 import Std.Mobile.Access as Access
@@ -5,6 +7,7 @@ import Std.Mobile.Control as Controls
 import Std.Mobile.Device as Device
 import Std.Mobile.Feedback as Feedback
 import Std.Mobile.Gesture as Gesture
+import Std.Mobile.Input as Input
 import Std.Mobile.Location as Location
 import Std.Mobile.Permission as Permission
 import Std.Mobile.Pick as Pick
@@ -21,6 +24,8 @@ import Std.Mobile.Theme as Theme
 /// is a value control, which Std.Mobile.Control writes and updates.
 /// `Acting` gives the control it wraps named actions a screen reader offers;
 /// running one reports `Acted` with the tag and the action's index.
+/// `Typed` sets how the field, search field or text area it wraps takes
+/// text (Std.Mobile.Input) and adds no node.
 export type View
   = Label(Str)
   | Button(Str, UInt32)
@@ -32,6 +37,7 @@ export type View
   | Keyed(Array[(Str, View)])
   | Scroll(View)
   | Styled(Theme.TextStyle, View)
+  | Typed(Input.Input, View)
   | Painted(Theme.Role, View)
   | Recycled(Window)
   | Surfaced(Theme.Material, View)
@@ -95,6 +101,7 @@ export type Event
   | Permissioned(Permission.Kind, Permission.State)
   | Selected(UInt32)
   | Linked(Str)
+  | Restored(Str)
   | Stored(UInt32, Option[Str])
   | Described(UInt32, Device.Facts)
   | Networked(Device.Link)
@@ -112,6 +119,7 @@ export type Event
   | ContactPicked(UInt32, Option[Pick.Contact])
   | Filed(UInt32, Option[Str])
   | Completed(UInt32, Bool)
+  | Submitted(UInt32, Str)
   | Stopped
 
 /// A node the platform shows: its id, the view it shows, and the nodes of
@@ -238,6 +246,7 @@ fn built(work: Work, view: &View) -> (Work, Shown) {
     }
     case Named(label, inner) => marked(work, view, &inner, |out: Array[UInt8], node: UInt32| Stream.name(out, node, label))
     case Styled(style, inner) => marked(work, view, &inner, |out: Array[UInt8], node: UInt32| Stream.style(out, node, Theme.styleCode(style)))
+    case Typed(input, inner) => marked(work, view, &inner, |out: Array[UInt8], node: UInt32| Input.mode(out, node, &input))
     case Painted(role, inner) => marked(work, view, &inner, |out: Array[UInt8], node: UInt32| Stream.color(out, node, Theme.roleCode(role)))
   }
 }
@@ -336,6 +345,8 @@ fn reconciled(given: Work, shown: &Shown, next: &View) -> Outcome {
     rewrapped(work, shown, &beforeInner, &afterInner, next, beforeName == afterName, |out: Array[UInt8]| Stream.name(out, id, afterName))
     case (Styled(beforeStyle, beforeInner), Styled(afterStyle, afterInner)) =>
     rewrapped(work, shown, &beforeInner, &afterInner, next, beforeStyle == afterStyle, |out: Array[UInt8]| Stream.style(out, id, Theme.styleCode(afterStyle)))
+    case (Typed(beforeInput, beforeInner), Typed(afterInput, afterInner)) =>
+    rewrapped(work, shown, &beforeInner, &afterInner, next, Input.same(&beforeInput, &afterInput), |out: Array[UInt8]| Input.mode(out, id, &afterInput))
     case (Painted(beforeRole, beforeInner), Painted(afterRole, afterInner)) =>
     rewrapped(work, shown, &beforeInner, &afterInner, next, beforeRole == afterRole, |out: Array[UInt8]| Stream.color(out, id, Theme.roleCode(afterRole)))
     case _ => Replaced

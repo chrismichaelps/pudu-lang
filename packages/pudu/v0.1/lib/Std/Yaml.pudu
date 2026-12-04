@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Yaml
 
 import Std.Text as Reading

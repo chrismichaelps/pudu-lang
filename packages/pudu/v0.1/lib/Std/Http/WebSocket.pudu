@@ -1,3 +1,4 @@
+@since("0.1.4")
 module Std.Http.WebSocket
 
 import Std.Buffer as Buffer

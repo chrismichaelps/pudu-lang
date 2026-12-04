@@ -8,6 +8,7 @@ import Control.Exception (IOException, bracketOnError, try)
 import Control.Monad (foldM)
 import Data.List (sort, sortOn)
 import qualified Data.Map.Strict as Map
+import Pudu.Lifecycle.Constants (deprecatedUse, sinceMissing, unstableUse)
 import Data.Maybe (mapMaybe)
 import Data.Set (Set)
 import qualified Data.Set as Set
@@ -275,16 +276,23 @@ compilerFinding value = LintFinding
   }
 
 compilerRule :: Text -> Text
-compilerRule code = case code of
-  "W2001" -> "shadowed-binding"
-  "W2002" -> "shadowed-label"
-  "W3001" -> "unused-unsafe-capability"
-  "W3002" -> "discarded-persistent-result"
-  "W3003" -> "manual-failure-propagation"
-  "W3004" -> "discarded-value"
-  "W5001" -> "unreachable-case"
-  "W7027" -> "resource-cleanup-failure"
-  _ -> "compiler-" <> Text.toLower code
+compilerRule code = Map.findWithDefault ("compiler-" <> Text.toLower code) code compilerRules
+
+{-| Rule name per compiler warning code. -}
+compilerRules :: Map.Map Text Text
+compilerRules = Map.fromList
+  [ ("W2001", "shadowed-binding")
+  , ("W2002", "shadowed-label")
+  , ("W3001", "unused-unsafe-capability")
+  , ("W3002", "discarded-persistent-result")
+  , ("W3003", "manual-failure-propagation")
+  , ("W3004", "discarded-value")
+  , (deprecatedUse, "deprecated-use")
+  , (unstableUse, "unstable-use")
+  , (sinceMissing, "missing-since")
+  , ("W5001", "unreachable-case")
+  , ("W7027", "resource-cleanup-failure")
+  ]
 
 normalizeReports :: [Reported] -> [Reported]
 normalizeReports = choose Set.empty . sortOn reportKey

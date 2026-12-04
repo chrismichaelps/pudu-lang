@@ -76,3 +76,29 @@ The rest of the application is its handler, and `pudu build` writes it as one fi
 A target fetches the runtime published with your compiler's release, once, and keeps it. Every file is checked against the release's SHA-256 manifest, and the runtime must have been built from the same sources as your compiler, so the program starts from what was checked when it was built instead of checking every module again on each cold start. A compiler built from a checkout has no published runtime; attach it to one you built with `--runtime`.
 
 A function is written with `Std.Http.Server.Lambda`, which asks the platform for requests over the Lambda runtime interface. The same routes serve the local server, the function, and the prerender, so a page cannot look one way in development and another in production.
+
+## Native iOS and Android applications
+
+Mobile applications are packaged directly from the same `pudu.toml` manifest:
+
+```toml
+[app]
+name = "Pulse"
+identifier = "org.pudu.pulse"
+version = "1.0.0"
+build = 1
+icon = "assets/icon.png"
+
+[app.permissions]
+camera = "Capture photos for posts"
+location = "Attach nearby places"
+```
+
+| Command | Produces |
+| --- | --- |
+| `pudu ios build` | signed iOS Simulator `.app` bundle (fast `-O0` dev compilation by default) |
+| `pudu ios build --release` | size-optimized `-Os`, dead-stripped iOS device build (`ios-arm64`) |
+| `pudu android build` | signed, 16 KB page-aligned native `arm64-v8a` APK (`--x86_64` for x86_64 emulators) |
+| `pudu ios doctor`, `pudu android doctor` | verifies Xcode/Simulator SDK or Android SDK/NDK/adb readiness |
+
+When `[app].icon` is configured, both targets automatically generate and stage platform launcher icons (including iOS `LaunchIcon` and `UILaunchScreen` assets). For over-the-air update checks with SemVer comparison, SHA-256 verification, atomic staging, and rollback, see [Std.Mobile.Updates](/module/Std.Mobile.Updates).

@@ -1,3 +1,4 @@
+@since("0.1.4")
 module Std.MdSpan.Layout
 
 /// Checked shape metadata. `unique` is a certificate: false may be inconclusive.

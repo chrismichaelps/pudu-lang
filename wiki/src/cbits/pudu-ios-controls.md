@@ -48,6 +48,10 @@ Depends on UIKit and on the event queue of [[iOS Host Events]]. Included by [[iO
 
 - **Q:** Why move the controls out of the host? **A:** The host had reached its 500-line budget. Controls are a separate responsibility from reading the stream, and gesture and navigation work will grow them further. _Rejected:_ shrinking the host by deleting blank lines.
 
+## #1108 — text input
+
+`pudu_set_limit` keeps the limit of a field on the view as an associated object, so the limit survives later updates of the text. `pudu_limited` cuts text to the limit at a composed-character boundary and leaves composing text whole, so an input method's marked text is never cut mid-composition. Fields report `Submitted` (event 77) on the end-on-exit control event, once per press of the return key, and the event carries the field's text.
+
 ## Referenced by
 
 [[src/cbits/_MOC]] · [[iOS Host Adapter]] · [[iOS Host Events]] · [[Native iOS Recycling Delivery]]

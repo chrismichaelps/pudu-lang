@@ -145,7 +145,7 @@ One stream carries each commit. It is a sequence of little-endian 32-bit words, 
 | 33 | ACCESS_VALUE | node, text |
 | 34 | MENU | node, tag, choice list |
 | 35 | ANIMATE | group, 0 or 1 |
-| 36 | NAVIGATE | route count, then per route an id, a body node and a title; a sheet flag, then the sheet's id and body node when the flag is 1 |
+| 36 | NAVIGATE | route count, then per route an id, a body node and a title; a sheet style code (0 none, 1 page sheet, 2 full screen, 3 form sheet, 4 half sheet), then the sheet's id and body node when the code is not 0 |
 | 37 | REFRESH | node, tag, 0 or 1 |
 | 38 | FETCH | generation, method text, URL text, header count, a name and value text per header, body text |
 | 39 | CANCEL | generation |
@@ -156,6 +156,9 @@ One stream carries each commit. It is a sequence of little-endian 32-bit words, 
 | 44 | MOMENT | node, mode (0 day, 1 time, 2 day and time), seconds high word, seconds low word |
 | 45 | SOURCE | node, origin (0 asset name, 1 URL), scaling (0 fill, 1 fit, 2 stretch), then length-prefixed location text |
 | 46 | OPEN | tag, then the URL as length-prefixed text |
+| 149 | FOLLOW | tag, then the URL as length-prefixed text; answered by OPENED (25) |
+| 150 | KEEP | text as length-prefixed UTF-8; reports nothing; returned later as RESTORED (76) |
+| 151 | IMMERSIVE | flag, 1 to hide the system bars and 0 to restore them; any other word is a stream defect; reports nothing |
 | 47 | SHARE | tag, then the text as length-prefixed text |
 | 48 | COPY | the text as length-prefixed text |
 | 49 | PASTE | tag |
@@ -163,7 +166,7 @@ One stream carries each commit. It is a sequence of little-endian 32-bit words, 
 | 51 | PERMISSIONS | count, then each kind code; answers with no prompt |
 | 52 | PERMISSION | kind code; asks the person when not asked |
 | 53 | SETTINGS | none; opens the application's page in settings |
-| 54 | TABS | tab count; per tab its id, title, symbol and page count; per page its route id, body node and title; selected tab id; sheet flag, then the sheet's id and body node when the flag is 1 |
+| 54 | TABS | tab count; per tab its id, title, symbol and page count; per page its route id, body node and title; selected tab id; sheet style code (0 none, 1 to 4 as in NAVIGATE), then the sheet's id and body node when the code is not 0 |
 | 55 | STORE_READ | tag, place (0 plain, 1 secure), key text; answers STORED 31 |
 | 56 | STORE_WRITE | place, key text, value text; reports nothing |
 | 57 | STORE_REMOVE | place, key text; reports nothing |
@@ -226,6 +229,7 @@ Events return through `pudu_ui_wait` as one 64-bit value: the kind in the high 3
 | 39 | powered | tag; detail is the charge state (0 unknown, 1 unplugged, 2 charging, 3 full), then the level word (-1 unknown) |
 | 40 | sensed | tag 0; three signed words, acceleration in milli-g on x, y and z |
 | 41 | image picked | tag; detail 1 with the path of a copy as text, 0 with empty text when cancelled |
+| 76 | restored | text: the kept text; no detail; queued once at launch, only after the system ended the application |
 
 Codes 10 to 12 only add instructions, so a stream of codes 1 to 9 means the same. The view module no longer writes RESET; the host keeps it so a stream from an earlier writer still means the same. Nodes carry stable ids handed out by the program and recycled after REMOVE (#914). Compiled views extend the stream further under ADR-0031 (compiled native execution).
 
@@ -306,7 +310,7 @@ An application's `assets` directory, beside its entry module, is packaged under 
 
 ## System requests (#974)
 
-OPEN 46, SHARE 47, COPY 48, PASTE 49 and STATUS 50 are requests with one reported answer each, except COPY and STATUS, which report nothing. Their answers are OPENED 25, SHARED 26 and PASTED 27. The iOS host presents the share sheet and reports its completion ([[pudu-ios-system]]). The Android host starts an `ACTION_SEND` chooser and reports SHARED once it is shown, because the chooser does not report the outcome ([[PuduSystem]]). Status bar style is applied by the scene on iOS ([[pudu-ios-scene]]) and through `WindowInsetsController` on Android.
+OPEN 46, SHARE 47, COPY 48, PASTE 49 and STATUS 50 are requests with one reported answer each, except COPY and STATUS, which report nothing. Their answers are OPENED 25, SHARED 26 and PASTED 27. The iOS host presents the share sheet and reports its completion ([[pudu-ios-system]]). The Android host starts an `ACTION_SEND` chooser and reports SHARED once it is shown, because the chooser does not report the outcome ([[PuduSystem]]). Status bar style is applied by the scene on iOS ([[pudu-ios-scene]]) and through `WindowInsetsController` on Android. FOLLOW 149 opens a URL only in an installed application that claims it and never in a browser; it answers OPENED (25), true when an application opened the URL and false when none claims it ([[pudu-ios-system]], [[PuduSystem]]).
 
 ## Remote bodies and timeouts (#974)
 
@@ -314,7 +318,7 @@ Remote images are capped at 32 MB on both hosts; iOS stops the transfer while it
 
 ## Tabs (#977)
 
-TABS 54 shows a tab bar: one stack per tab, each tab's bar item title and system symbol, and at most one page sheet over the bar. A person's pick is reported as SELECTED 29 with the tab id; a pop inside a tab is reported as POPPED 14. TABS and NAVIGATE replace each other. The iOS host is [[pudu-ios-tabs]]. The Android host is [[PuduTabs]], fed by [[pudu-android-routes]], and shows titles only because Android has no system symbol set. The model is [[Std Mobile Navigation]]; the example is [[Tabs Example]].
+TABS 54 shows a tab bar: one stack per tab, each tab's bar item title and system symbol, and at most one sheet over the bar. The sheet's style code is the same in NAVIGATE 36 and TABS 54: 1 page sheet (the value 1 that earlier streams wrote still means a page sheet), 2 full screen, 3 form sheet and 4 half sheet. A code above 4 is a stream defect. The iOS and Android hosts map the codes to their presentations (#1096). A person's pick is reported as SELECTED 29 with the tab id; a pop inside a tab is reported as POPPED 14. TABS and NAVIGATE replace each other. The iOS host is [[pudu-ios-tabs]]. The Android host is [[PuduTabs]], fed by [[pudu-android-routes]], and shows titles only because Android has no system symbol set. The model is [[Std Mobile Navigation]]; the example is [[Tabs Example]].
 
 ## Application identity and links (#978)
 
@@ -373,3 +377,24 @@ Event: COMPLETED 47 ([[Std Mobile Events]]), decoded as `Completed` in [[Std Mob
 ## Device services (#989)
 
 Eleven requests (codes 63 to 73) and seven events (35 to 41) carry the notification, authentication, browser, speech, battery, screen, motion and photo picker services. The instruction bound is now 74. A notification is scheduled by a delay in seconds and replaced by its id; a tap reports NOTIFIED with that id, including the tap that launched the application. Authentication asks for device-owner confirmation, which accepts biometrics or the passcode, and answers once with AUTHENTICATED. The browser, speech and photo picker each answer once per tag. The picked image is a copy in the temporary directory, named by path. Brightness and orientation are standing settings that the platform restores when the application leaves the front. Motion reports acceleration in milli-g at the requested interval. Alarms on Android are inexact, and the iOS simulator has no passcode and no accelerometer. The program-facing modules are [[Std Mobile Notify]], [[Std Mobile Auth]], [[Std Mobile Media]], [[Std Mobile Device]] and [[Std Mobile Request]]; the window helper is [[Std Mobile Paging]]. The example is [[Toolbox Example]].
+
+## State restoration (#1098)
+
+A program keeps a text with KEEP (150). If the system ends the application while it is in the background, the platform saves the text with the application's state. When the person returns to the program, the host queues RESTORED (76) with the text, once, at launch. The host keeps only the latest text, in memory. The program owns the encoding of the text; the host carries bytes it never reads, as it does for links and pastes.
+
+The text belongs in saved state, not in storage. [[Std Mobile Storage]] outlives a person quitting, and a fresh start after a quit must stay fresh. The iOS host restores through the application delegate's state methods, which the system calls only after it ended the application and which it discards when the person force-quits ([[pudu-ios-host]]). The Android host saves the text in the activity's saved state under `pudu.kept`; the platform limits that state's size, so programs keep the text to a few kilobytes ([[PuduActivity]]). Neither path has run on a device or simulator yet; the next action is in [[Restore State]].
+
+### Resolved Grill Log (#1098)
+
+- **Q:** Why not reuse Storage.write? **A:** Storage outlives a person quitting; restoration must not, so a fresh start stays fresh. The platform paths keep that distinction.
+- **Q:** Why a text and not structured state? **A:** The program owns its encoding; the host only carries bytes it never reads, as for links and pastes.
+- **Q:** Deliver RESTORED before or after the first render? **A:** It is queued at launch like LINKED; the program reads it with its first events and redraws.
+
+## Immersive mode (#1102)
+
+A program turns the system bars off for a full-surface view with IMMERSIVE (151), a flag that is 1 to hide them and 0 to restore them. On iOS the root controller hides the status bar and the home indicator and defers every screen edge to the program, so an edge swipe reaches the program first and a second swipe still reaches the system ([[pudu-ios-scene]], [[pudu-ios-system]]). On Android API 30 and later the host hides the bars through the window's `WindowInsetsController`, with transient bars revealed by a swipe; below API 30 it sets the immersive sticky, fullscreen and hide-navigation flags ([[PuduSystem]]). Turning it off restores the platform's bars and the status bar style the program chose with STATUS (50). The program side is [[Std Mobile System]]. Neither path has run on a device or simulator yet; the next action is in [[1102-immersive]].
+
+### Resolved Grill Log (#1102)
+
+- **Q:** Fold this into STATUS? **A:** No; STATUS styles the status bar and is shipped; immersive also covers the home indicator, navigation bar and edge gestures, and leaving it restores the STATUS choice.
+- **Q:** Defer every edge? **A:** Yes while immersive; a game owns the whole surface, and the system still answers a second swipe.

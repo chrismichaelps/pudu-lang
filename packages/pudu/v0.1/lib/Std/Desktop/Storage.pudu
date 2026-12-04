@@ -1,0 +1,184 @@
+module Std.Desktop.Storage
+
+import Std.Desktop.Device as Device
+import Std.Desktop.Vault as Vault
+import Std.Fs as Fs
+import Std.Io as Io
+import Std.Json as Json
+import Std.Path as Path
+
+/// Where a preference value is kept: plain JSON preferences or encrypted OS vault.
+export type Place = Plain | Secure
+
+/// Why a storage operation failed.
+export type StorageError
+  = EmptyKey(Str)
+  | Unavailable(Str)
+  | Failed(Str)
+
+/// A handle to one desktop application's plain and secure stores.
+export type Store = { appName: Str, plainPath: Str }
+
+type ReadHandler = fn(&Store, Str) -> Result[Option[Str], StorageError]
+type WriteHandler = fn(&Store, Str, Str) -> Result[(), StorageError]
+type RemoveHandler = fn(&Store, Str) -> Result[(), StorageError]
+
+const READERS: Map[Place, ReadHandler] = mapOf([
+    (Plain, readPlain),
+    (Secure, readSecure),
+  ])
+
+const WRITERS: Map[Place, WriteHandler] = mapOf([
+    (Plain, writePlain),
+    (Secure, writeSecure),
+  ])
+
+const REMOVERS: Map[Place, RemoveHandler] = mapOf([
+    (Plain, removePlain),
+    (Secure, removeSecure),
+  ])
+
+/// Opens the default store for `appName` under its OS config directory.
+export fn open(appName: Str) -> Store {
+  let dirs = Device.directories(appName)
+  Store{appName: appName, plainPath: Path.join(dirs.config, "preferences.json")}
+}
+
+/// Opens a store backed by an explicit `plainPath` for tests or custom layouts.
+export fn openAt(appName: Str, plainPath: Str) -> Store {
+  Store{appName: appName, plainPath: plainPath}
+}
+
+fn validateKey(key: Str) -> Result[(), StorageError] {
+  if key.trim().isEmpty() { return Err(EmptyKey("storage key must not be empty")) }
+  if key.contains("\r") || key.contains("\n") { return Err(EmptyKey("storage key must not contain line breaks")) }
+  Ok(())
+}
+
+fn loadPlainMap(store: &Store) -> Result[Map[Str, Str], StorageError] {
+  if !Io.exists(store.plainPath) { return Ok(mapOf([])) }
+  let raw = match Io.read(store.plainPath) {
+    case Ok(text) => text
+    case Err(why) => { return Err(Failed("reading preferences: {why}")) }
+  }
+  let parsed = match Json.decode(raw) {
+    case Ok(val) => val
+    case Err(why) => { return Err(Failed("corrupt preferences JSON: {show(why)}")) }
+  }
+  match parsed {
+    case Json.Object(entries) => {
+      var out: Map[Str, Str] = mapOf([])
+      for (k, v) in entries {
+        if let Json.Text(text) = v { out = out.insert(k, text) }
+      }
+      Ok(out)
+    }
+    case _ => Err(Failed("preferences root must be a JSON object"))
+  }
+}
+
+fn savePlainMap(store: &Store, entries: &Map[Str, Str]) -> Result[(), StorageError] {
+  let dir = Path.directoryOf(store.plainPath)
+  if !dir.isEmpty() {
+    let _ = Io.makeDirectory(dir)
+  }
+  var pairs: Array[(Str, Json.Json)] = []
+  for (k, v) in *entries { pairs = pairs.push((k, Json.Text(v))) }
+  let encoded = Json.encodePretty(&Json.object(&pairs)) + "\n"
+  match Fs.writeTextAtomically(store.plainPath, encoded) {
+    case Ok(_) => Ok(())
+    case Err(why) => Err(Failed("writing preferences: {show(why)}"))
+  }
+}
+
+fn mapVaultError(problem: &Vault.VaultError) -> StorageError {
+  match *problem {
+    case Vault.EmptyKey(why) => EmptyKey(why)
+    case Vault.Unavailable(why) => Unavailable(why)
+    case Vault.NotFound(why) => Failed(why)
+    case Vault.Failed(why) => Failed(why)
+  }
+}
+
+fn readPlain(store: &Store, key: Str) -> Result[Option[Str], StorageError] {
+  let entries = loadPlainMap(store) ?
+  Ok(entries.get(key))
+}
+
+fn writePlain(store: &Store, key: Str, value: Str) -> Result[(), StorageError] {
+  let entries = loadPlainMap(store) ?
+  let updated = entries.insert(key, value)
+  savePlainMap(store, &updated)
+}
+
+fn removePlain(store: &Store, key: Str) -> Result[(), StorageError] {
+  let entries = loadPlainMap(store) ?
+  if entries.get(key) == None { return Ok(()) }
+  let updated = entries.remove(key)
+  savePlainMap(store, &updated)
+}
+
+fn readSecure(store: &Store, key: Str) -> Result[Option[Str], StorageError] {
+  match Vault.read(store.appName, key) {
+    case Ok(found) => Ok(Some(found))
+    case Err(Vault.NotFound(_)) => Ok(None)
+    case Err(problem) => Err(mapVaultError(&problem))
+  }
+}
+
+fn writeSecure(store: &Store, key: Str, value: Str) -> Result[(), StorageError] {
+  match Vault.store(store.appName, key, value) {
+    case Ok(_) => Ok(())
+    case Err(problem) => Err(mapVaultError(&problem))
+  }
+}
+
+fn removeSecure(store: &Store, key: Str) -> Result[(), StorageError] {
+  match Vault.delete(store.appName, key) {
+    case Ok(_) => Ok(())
+    case Err(Vault.NotFound(_)) => Ok(())
+    case Err(problem) => Err(mapVaultError(&problem))
+  }
+}
+
+/// Reads the value stored under `key` in `place`, or `None` when absent.
+export fn read(store: &Store, place: Place, key: Str) -> Result[Option[Str], StorageError] {
+  validateKey(key) ?
+  match READERS.get(place) {
+    case Some(handler) => handler(store, key)
+    case None => Err(Failed("unknown storage place"))
+  }
+}
+
+/// Writes `value` under `key` in `place`, replacing any existing value.
+export fn write(store: &Store, place: Place, key: Str, value: Str) -> Result[(), StorageError] {
+  validateKey(key) ?
+  match WRITERS.get(place) {
+    case Some(handler) => handler(store, key, value)
+    case None => Err(Failed("unknown storage place"))
+  }
+}
+
+/// Removes `key` from `place`; succeeds when `key` is already absent.
+export fn remove(store: &Store, place: Place, key: Str) -> Result[(), StorageError] {
+  validateKey(key) ?
+  match REMOVERS.get(place) {
+    case Some(handler) => handler(store, key)
+    case None => Err(Failed("unknown storage place"))
+  }
+}
+
+/// Lists all keys currently stored in the `Plain` preferences file.
+export fn keys(store: &Store) -> Result[Array[Str], StorageError] {
+  let entries = loadPlainMap(store) ?
+  Ok(entries.keys().sortBy(|a: Str, b: Str| a < b))
+}
+
+/// Human-readable description of a storage failure.
+export fn explain(problem: &StorageError) -> Str {
+  match *problem {
+    case EmptyKey(why) => "invalid storage key: {why}"
+    case Unavailable(why) => why
+    case Failed(why) => "storage operation failed: {why}"
+  }
+}

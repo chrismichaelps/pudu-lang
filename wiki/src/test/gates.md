@@ -58,6 +58,9 @@ across repeated calls.
 [[Lane Collection Gate]] checks that lane kernel buffers share collections rather than forcing
 one per call.
 Native executables agree with the interpreter across the corpus — [[Native Parity Gate]] (#956).
+Schema-2 API index carries lifecycle — [[test/api-lifecycle]] checks shape, stability, `since`, `deprecated` and member lifecycle on the lifecycle fixture.
+Every Std and Ark export carries since — [[test/api-since]] lists each non-derive export of both library roots that has no effective `since`, and fails on any.
+`pudu api check` classifies changes against a baseline — [[test/api-check]] runs `api check --baseline` over the compat fixture and requires the exact findings and a failing verdict.
 
 ## Governance and algorithm
 
@@ -118,6 +121,11 @@ including externally observable filesystem modes that portable permission boolea
   in-process thread pool.
 - **Q:** Why keep the clean build? **A:** It is what proves the gate compiled the tree it reports
   on; sharding only removes waiting, not checking. _Rejected:_ an incremental build in the gate.
+
+## Desktop applications (#833)
+
+[[Desktop Webview Gate]] checks the desktop modules, the bridge, generated TypeScript, signed
+updates over HTTP and packages, and drives a live WebView on macOS when `PUDU_DESKTOP_DRIVE=1`.
 
 ## Referenced by
 

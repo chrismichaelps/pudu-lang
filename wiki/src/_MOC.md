@@ -31,6 +31,7 @@ tags: [moc, module]
 - [[Website Linux Workflow]] · [[Hackage Transport Test]] — configured HTTPS index transport.
 - [[Qualified Variant Gate]] — typed constructor paths and runtime regression coverage.
 - [[Refresh Pudu Installation]] · [[Refresh Installation Test]] — optimized installation and exact executable verification.
+- [[test/api-check]] · [[test/api-since]] · [[scripts/lifecycle-backfill]] — API compatibility classification gate, the undated-export gate, and the release-tag `since` backfill (#1084).
 
 
 
@@ -223,6 +224,13 @@ tags: [moc, module]
 - [[iOS App Builds]] — prebuilt, content-cached app builds for the simulator suite.
 - [[Desktop Presentation Test]] · [[Desktop Presentation Gate]] · [[Desktop Presentation CI]] — native row/channel conformance.
 - [[Desktop Window Test]] · [[Desktop Configure Gate]] · [[Desktop Configure Fixture]] — window records, density, limits and full screen.
+- [[Desktop Webview Gate]] · [[Desktop Window Loop Fixture]] · [[Desktop Application Isolation Fixture]] · [[Desktop Modules Fixture]] · [[Desktop Updates Fixture]] · [[Desktop Packages Fixture]] — desktop modules, updates over HTTP, and packages checked by their own tools.
+- [[Webview Records Test]] · [[Webview Drive Harness]] · [[Desktop Webview CI]] — record framing and both WebView adapters driven natively.
+- [[Webview Windows Window Harness]] — actual native window geometry and retained limits.
+- [[Webview Windows Handler Harness]] — callback creation-reference and asynchronous ownership.
+- [[Webview Windows Profile Harness]] · [[Webview Windows Ownership Harness]] · [[Webview Windows Doubles]] — fail-closed storage admission and exactly-once native record release.
+- [[Pudu JS Bridge]] · [[Pudu JS Bridge Declarations]] · [[Pudu JS Bridge Test]] · [[Desktop Bridge Generator]] — the page bridge, its types, tests and embedding.
+- [[Notes Desktop Example]] — a complete desktop application with a live self-test.
 
 ## Referenced by
 
@@ -348,6 +356,18 @@ tags: [moc, module]
 - [[Program View Spec]] · [[Text View Model Tests]]
 - [[UsesViewBoundaries]] · [[UsesStringViewSearch]] · [[UsesIterViews]]
 
+- [[Webview Policy JSON Harness]] · [[Webview Windows Policy Harness]] · [[Desktop Policy Script Gate]] — structural policy and emitted-script regressions.
+
+- [[Webview Network Policy Harness]] · [[Desktop Policy Network Gate]] — real native cookie and request interception with server-side evidence.
+
+- [[Desktop Policy HTTPS Gate]] — isolated trusted-loopback HTTPS upgrade and body conformance.
+
+- [[Webview Windows SDK Harness]] — independently checked native interface identifiers.
+
+- [[Webview Storage Harness]] · [[Desktop Storage Gate]] — real cross-process named persistence and private reset.
+
+- [[Webview Windows Storage Probe]] — native private-mode observation and prior-profile forensic replay.
+
 - [[Backend Text View Programs]] — native UTF-8 byte-boundary and lifetime evidence.
 - [[Database Scope Retirement Fixture]] — exact outcomes and per-scope registry lifetime.
 
@@ -396,6 +416,7 @@ tags: [moc, module]
 - [[PuduMedia]] — Android in-app browser, speech and image picking (#989).
 - [[Uses Mobile Web]] — stdlib fixture for the web, video, audio, keyboard and back requests and their answers (#990).
 - [[Viewer Example]] — web page, looping video, sound, keyboard and back on the simulator and device (#990).
+- [[PuduBridge]] — Android JNI bridge; `follow` forwards FOLLOW 149 to PuduSystem (#1094).
 - [[PuduWeb]] — Android web pages, video, audio, keyboard dismissal and back (#990).
 - [[Std Mobile Pick]] — contact, document and photo pickers, recording, badge, secure screen and toasts (#991).
 - [[pudu-ios-pick]] — iOS pickers, recording, badge, toast and the secure screen setting (#991).

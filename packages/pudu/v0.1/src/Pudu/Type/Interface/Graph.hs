@@ -44,6 +44,7 @@ import Pudu.Type.Env
   )
 import Pudu.Type.Formation (collectDeclaredFrom, formTraitReference)
 import Pudu.Type.Formation.Builtin (builtinScope)
+import Pudu.Lifecycle.Settings (LifecycleSettings, noSettings)
 import Pudu.Type.Interface
   ( TypeInterface
   , interfaceDeclarations
@@ -245,6 +246,7 @@ importsFor graph consumer =
     , importedModules = Set.fromList [interfaceModule found | (_, found) <- reached]
     , importedGraph = graph
     , importedConsumer = Just owner
+    , importedLifecycle = noSettings
     }
  where
   owner = locatedValue (moduleName consumer)
@@ -272,12 +274,14 @@ data ImportTypes = ImportTypes
   , importedModules :: !(Set ModuleName)
   , importedGraph :: !InterfaceGraph
   , importedConsumer :: !(Maybe ModuleName)
+  {-| Consumer manifest lifecycle settings. -}
+  , importedLifecycle :: !LifecycleSettings
   }
   deriving stock (Eq, Show)
 
 emptyImportTypes :: ImportTypes
 emptyImportTypes =
-  ImportTypes [] Map.empty Map.empty Set.empty Set.empty Set.empty emptyInterfaceGraph Nothing
+  ImportTypes [] Map.empty Map.empty Set.empty Set.empty Set.empty emptyInterfaceGraph Nothing noSettings
 
 data ImportPiece = ImportPiece
   { pieceNames :: !(Map Text NominalId)

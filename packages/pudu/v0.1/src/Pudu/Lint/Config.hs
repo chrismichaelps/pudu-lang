@@ -13,6 +13,7 @@ import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Data.Set (Set)
 import qualified Data.Set as Set
+import Pudu.Lifecycle.Constants (deprecatedUse, sinceMissing, unstableUse)
 import Pudu.Lint.Constants (blanketUnsafe, secretLiteral)
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -161,7 +162,7 @@ warningCode code = case Text.unpack code of
 
 knownWarningCodes :: Set Text
 knownWarningCodes = Set.fromList
-  [ "W2001", "W2002", "W3001", "W3002", "W3003", "W3004", "W5001", "W7027", "W7101" ] <> Set.fromList [secretLiteral, blanketUnsafe]
+  [ "W2001", "W2002", "W3001", "W3002", "W3003", "W3004", "W5001", "W7027", "W7101" ] <> Set.fromList [deprecatedUse, unstableUse, sinceMissing, secretLiteral, blanketUnsafe]
 
 sourcePath :: Source -> Text
 sourcePath source = case sourceName source of SourceName path -> path

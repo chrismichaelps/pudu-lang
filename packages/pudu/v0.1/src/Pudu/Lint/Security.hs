@@ -35,7 +35,7 @@ data Concern = Concern
 {-| W7102 for a secret-named binding initialized with a string literal. -}
 declarationConcern :: Located Declaration -> Maybe Concern
 declarationConcern (Located _ declaration) = case declaration of
-  BindingDeclaration _ _ (Located at name) _ (Located _ (LiteralExpression (StringValue value)))
+  BindingDeclaration _ _ (Located at name) _ (Located _ (LiteralExpression (StringValue value))) _
     | secretName name && Text.length value >= secretMinimumLength ->
         Just (Concern secretLiteral "secret-literal" at (name <> " holds a secret written in the source")
           "read it at run time with Std.Env or a secret store, and keep the value out of version control")
