@@ -224,3 +224,13 @@ Resolved Grill Log: the no-owner path keeps the existing literal lowering; sourc
 `takeReceiver` also moves the receiver of a map or set `insert`, `put` or `remove` when the receiver is the local being assigned and every argument is independent of it. `m = m.insert(...)` then rewrites the map's own tree. The independence test is the one used for arrays.
 
 Resolved Grill Log: an argument that reads the binding stops the move, so the update observes the value it would have observed before.
+
+## Literal arguments of a taken receiver (#1104)
+
+`takeReceiver` also counts an array literal as an independent argument when
+every element is independent of the receiver. `out = f(out, [7u32, 3u32])`
+therefore passes `out` by move, and the literal is built before the call.
+
+Resolved Grill Log: Why only literals of independent elements? Building the
+literal before the call must not observe the cleared binding; independent
+elements cannot.
