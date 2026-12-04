@@ -53,6 +53,9 @@ Called by [[pudu-android-host]], [[pudu-android-routes]], [[pudu-android-service
 
 - `keep(String text)` stores the kept text in `PuduSystem.kept`. It is called from `pudu_do_keep` of [[pudu-android-routes]]. It reports nothing.
 
+## #1108 — text input
+
+`inputMode` forwards the correction flag and the limit to [[PuduEssentials]].
 ## Immersive mode (#1102)
 
 - `immersive(boolean on)` forwards to `PuduSystem.immersive`, which hides or shows the system bars. It is called from `pudu_do_immersive` of [[pudu-android-routes]]. It reports nothing.

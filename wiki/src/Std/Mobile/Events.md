@@ -16,7 +16,7 @@ aliases: [Std Mobile Events]
 Pure decoder of host events. The host hands the program one 64-bit word per event: the kind in the high 32 bits and the tag in the low 32 bits. Some kinds also carry text, one detail word, or up to four signed words, which the host holds until the program fetches them. This module turns that word and those values into a [[Std Mobile View]] `Event`. It is used only by [[Std Mobile Host]], which performs the fetches.
 
 Exports:
-- `carriesText(raw: UInt64) -> Bool`: whether the event's text must be fetched before decoding. True for kinds 3, 18, 27, 30, 31 and 76.
+- `carriesText(raw: UInt64) -> Bool`: whether the event's text must be fetched before decoding. True for kinds 3, 18, 27, 30, 31, 76 and 77.
 - `carriesDetail(raw: UInt64) -> Bool`: whether the kind is listed in `DETAILED` or `MEASURED`, so the detail word must be fetched first.
 - `carriesWords(raw: UInt64) -> Bool`: whether the kind is listed in `MEASURED` or is FETCHED, so its signed words must be fetched first.
 - `signed(bits: UInt32) -> Int32`: the two's complement reading of a host word.
@@ -80,8 +80,8 @@ Dispatch is three constant tables:
 - Pure: the module declares no foreign function and performs no fetch. The host fetches text, detail and words, and passes them in.
 - Words the host never writes read as `Stopped`. A measured or detailed kind whose detail or words do not decode also reads as `Stopped`.
 - `event` never fails. An unknown kind ends the loop the same way `Stopped` does.
-- `carriesDetail` is true only for kinds in `DETAILED` and `MEASURED`, and for FETCHED, STORED and DESCRIBED. `carriesWords` is true only for kinds in `MEASURED` and for FETCHED. `carriesText` is true only for kinds 3, 18, 27, 30, 31, 32 and 76.
-- A tap names only its tag. A toggle names its tag and new state. Only `Changed` carries text, and that text is never packed into the 64-bit value.
+- `carriesDetail` is true only for kinds in `DETAILED` and `MEASURED`, and for FETCHED, STORED and DESCRIBED. `carriesWords` is true only for kinds in `MEASURED` and for FETCHED. `carriesText` is true only for kinds 3, 18, 27, 30, 31, 32, 76 and 77.
+- A tap names only its tag. A toggle names its tag and new state. Only `Changed` and `Submitted` carry text, and that text is never packed into the 64-bit value.
 - `signed` reads a word with its top bit set as negative.
 
 ## Negative Logic
@@ -94,6 +94,10 @@ Dispatch is three constant tables:
 ## Dependencies and consumers
 
 Depends on [[Std Mobile View]] for the `Event` type and its constructors, on [[Std Mobile Gesture]] for `Gesture.decoded` (kind 9), on [[Std Mobile Scene]] for `Scene.sized` (kind 11), `Scene.phase` (kind 12) and `Scene.insets` (kind 17). Consumers: [[Std Mobile Host]], whose `wait` calls the three predicates and the decoders in order. [[Std Mobile View]] exports no decoder; the decoders live in this module.
+
+## Text input (#1108)
+
+- SUBMITTED (77): the tag is the field or search field whose return key was pressed, and the text is that control's text at the press. It decodes to `Submitted(tag, text)`, the `View.Submitted` event. Like CHANGED, its text is fetched before decoding and is not packed into the value. The host reports it once per press, and a text area never reports it.
 
 ## Resolved Grill Log
 

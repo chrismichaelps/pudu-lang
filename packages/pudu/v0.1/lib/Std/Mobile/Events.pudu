@@ -40,6 +40,7 @@ const POWER_STATE: UInt64 = 73u64
 const MEDIA_PICKED: UInt64 = 74u64
 const ACTED: UInt64 = 75u64
 const RESTORED: UInt64 = 76u64
+const SUBMITTED: UInt64 = 77u64
 const TICK: UInt64 = 60u64
 const DIRS_EVENT: UInt64 = 61u64
 const LOCALIZED: UInt64 = 62u64
@@ -122,7 +123,7 @@ fn isMeasuredKind(k: UInt64) -> Bool {
 /// Whether a host event's kind carries text the host holds for it.
 export fn carriesText(raw: UInt64) -> Bool {
   let k = raw >> 32
-  k == CHANGED || k == FETCHED || k == PASTED || k == KEYCHAIN_VALUE || k == MEDIA_PICKED || k == DIRS_EVENT
+  k == CHANGED || k == SUBMITTED || k == FETCHED || k == PASTED || k == KEYCHAIN_VALUE || k == MEDIA_PICKED || k == DIRS_EVENT
     || k == LOCALIZED || k == PREF_VALUE || k == WS_EVENT || k == BIOMETRIC_RESULT || k == NOTIFY_RESULT
     || k == LINKED || k == RESTORED || k == STORED || k == DESCRIBED || k == IMAGE_PICKED || k == CONTACT_PICKED || k == FILED
     || k == SCANNED || k == PUSH_TOKEN || k == APP_INFO_EVENT || k == CELLULAR_EVENT || k == APPLE_AUTH_EVENT
@@ -166,6 +167,7 @@ export fn event(raw: UInt64, text: Str) -> View.Event {
 fn decodeTextEvent(k: UInt64, tag: UInt32, text: Str) -> View.Event {
   if k == TAPPED { return View.Tapped(tag) }
   if k == CHANGED { return View.Changed(tag, text) }
+  if k == SUBMITTED { return View.Submitted(tag, text) }
   if k == SWITCHED_ON { return View.Toggled(tag, true) }
   if k == SWITCHED_OFF { return View.Toggled(tag, false) }
   if k == DISMISSED { return View.Dismissed(tag) }

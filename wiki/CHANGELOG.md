@@ -87,6 +87,13 @@ tags: [changelog]
 - Mobile hardware & OS integration wave (opcodes 181–186, events 93–97): [[Std Mobile Torch]] (`TORCH 181`), [[Std Mobile QuickActions]] (`QUICK_ACTIONS 182` / `QuickAction 93`), [[Std Mobile SpeechRecognition]] (`SPEECH_LISTEN 183` / `SpeechResult 94`), [[Std Mobile Geofence]] (`GEOFENCE 184` / `GeofenceEvent 95`), [[Std Mobile Bluetooth]] (`BLE_SCAN 185` / `BleDevice 96`), and [[Std Mobile Nfc]] (`NFC_SCAN 186` / `NfcRead 97`) across `pudu_ios_hardware.h` and `PuduHardware.java`.
 - Mobile commerce, audio recording, diagnostics, and live progress wave (opcodes 187–193, events 98–101): [[Std Mobile Purchases]] (`IAP_QUERY 187`, `IAP_PURCHASE 188`, `IAP_RESTORE 189` / `IapProducts 98`, `IapPurchased 99` on StoreKit & Android billing bridge), [[Std Mobile AudioRecorder]] (`AUDIO_SESSION 190`, `AUDIO_RECORD 191` / `AudioRecorded 100` on `AVAudioSession`/`AVAudioRecorder` & `AudioManager`/`MediaRecorder`), [[Std Mobile Diagnostics]] (`DIAG_QUERY 192` / `DiagReport 101` thermal/disk/RAM telemetry), and [[Std Mobile LiveProgress]] (`LIVE_PROGRESS 193` ongoing progress notifications).
 
+## 2026-12-02 — Typed text input and submit events (#1108)
+
+- [[Std Mobile Input]] gives fields, search fields and text areas typed keyboard, return key and capitalization kinds, masking, autocorrection and a length limit; [[Std Mobile View]] applies one through `Typed`.
+- The return key reports `Submitted` with the field's text on iOS and Android.
+- Hosts cut typed and pasted text to the limit at a whole character and leave input-method composition whole.
+- Applying an input mode to an Android text area keeps it multi-line.
+
 ## 2026-12-02 — iOS simulator workflow starts again (#1105)
 
 - The `native-ffi` job of `.github/workflows/ios-simulator.yml` declared `strategy` twice, so GitHub rejected the workflow at startup and no simulator job ran on `dev` or on feature branches. One `strategy` block remains, with the same three shards.

@@ -42,6 +42,7 @@ testDataEvaluation = do
   memoLambda <- codes "test-fixtures/stdlib/MemoRenderLambda.pudu"
   memoLocal <- codes "test-fixtures/stdlib/MemoRenderLocal.pudu"
   mobileThemes <- runEntry "test-fixtures/stdlib/UsesMobileTheme.pudu"
+  mobileInputs <- runEntry "test-fixtures/stdlib/UsesMobileInput.pudu"
   mobileLists <- runEntry "test-fixtures/stdlib/UsesMobileList.pudu"
   mobileMaterials <- runEntry "test-fixtures/stdlib/UsesMobileMaterial.pudu"
   mobileCapabilities <- runEntry "test-fixtures/stdlib/UsesMobileCapabilities.pudu"
@@ -256,6 +257,8 @@ testDataEvaluation = do
         (mobileResources === Just "12")
     , counterexample "the native theme stream sets roles, appearance, styles and colors"
         (mobileThemes === Just "12")
+    , counterexample "typed text input writes its mode, re-emits only on change, and decodes submit events"
+        (mobileInputs === Just "11")
     , counterexample "the native list stream windows rows, ranges, columns and reached events"
         (mobileLists === Just "8")
     , counterexample "the native material stream surfaces a child behind a system material"
