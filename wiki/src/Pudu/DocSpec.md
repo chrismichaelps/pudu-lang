@@ -14,7 +14,9 @@ aliases: [Documentation Spec]
 ## Purpose and interface
 
 Exercises the documentation index, query parser, ranking, JSON encoding, and standalone HTML site
-through checked Pudu source fixtures.
+through checked Pudu source fixtures. The property `lifecycle reaches documentation, hover and
+completion` delegates to [[Doc Lifecycle Spec]], which checks the effective lifecycle of an
+inherited deprecation in the index, its JSON, its hover and its completion item.
 
 ## Governance and algorithm
 

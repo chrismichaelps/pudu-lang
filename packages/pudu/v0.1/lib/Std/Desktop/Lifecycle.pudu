@@ -1,0 +1,90 @@
+module Std.Desktop.Lifecycle
+
+import Std.Desktop.Storage as Storage
+import Std.Desktop.System as System
+import Std.Desktop.Webview as Webview
+
+/// Coarse execution phase of a desktop application.
+export type Phase = Foreground | Background | Suspended
+
+/// One local notification scheduled for delivery at or after `deliverAtMs`.
+export type Scheduled = {
+  id: Str,
+  title: Str,
+  body: Str,
+  subtitle: Str,
+  silent: Bool,
+  deliverAtMs: Int
+}
+
+/// Pending scheduled notifications awaiting their delivery timestamp.
+export type Scheduler = { pending: Array[Scheduled] }
+
+/// Reserved key used in `Storage.Plain` for persisted application state restoration.
+const RESTORE_STATE_KEY: Str = "__pudu_restore_state__"
+
+const POWER_PHASES: Map[Str, Phase] = mapOf([
+    ("suspend", Suspended),
+    ("lock", Background),
+    ("resume", Foreground),
+    ("unlock", Foreground),
+  ])
+
+/// Creates an empty notification scheduler.
+export fn emptyScheduler() -> Scheduler { Scheduler{pending: []} }
+
+/// Schedules `item`, replacing any pending notification with the same `id`.
+export fn schedule(scheduler: &Scheduler, item: Scheduled) -> Scheduler {
+  var next: Array[Scheduled] = []
+  for held in scheduler.pending {
+    if held.id != item.id { next = next.push(held) }
+  }
+  Scheduler{pending: next.push(item)}
+}
+
+/// Cancels any pending notification matching `id`.
+export fn cancel(scheduler: &Scheduler, id: Str) -> Scheduler {
+  var next: Array[Scheduled] = []
+  for held in scheduler.pending {
+    if held.id != id { next = next.push(held) }
+  }
+  Scheduler{pending: next}
+}
+
+/// Pops every notification due at `nowMs` and returns the updated scheduler plus `System.notify` records.
+export fn due(scheduler: &Scheduler, nowMs: Int) -> (Scheduler, Array[Array[Str]]) {
+  var remaining: Array[Scheduled] = []
+  var commands: Array[Array[Str]] = []
+  for held in scheduler.pending {
+    if held.deliverAtMs <= nowMs {
+      commands = commands.push(System.notify(held.id, held.title, held.body, held.subtitle, held.silent))
+    } else {
+      remaining = remaining.push(held)
+    }
+  }
+  (Scheduler{pending: remaining}, commands)
+}
+
+/// Classifies a platform event into a lifecycle `Phase` when applicable.
+export fn phaseOf(event: &Webview.Event) -> Option[Phase] {
+  match *event {
+    case Webview.PowerChanged(kind) => POWER_PHASES.get(kind)
+    case Webview.Focused(_, active) => Some(if active { Foreground } else { Background })
+    case _ => None
+  }
+}
+
+/// Persists serialized application state for restoration on next launch.
+export fn saveState(store: &Storage.Store, state: Str) -> Result[(), Storage.StorageError] {
+  Storage.write(store, Storage.Plain, RESTORE_STATE_KEY, state)
+}
+
+/// Restores previously persisted application state, or `None` when none was saved.
+export fn restoreState(store: &Storage.Store) -> Result[Option[Str], Storage.StorageError] {
+  Storage.read(store, Storage.Plain, RESTORE_STATE_KEY)
+}
+
+/// Clears any persisted application state.
+export fn clearState(store: &Storage.Store) -> Result[(), Storage.StorageError] {
+  Storage.remove(store, Storage.Plain, RESTORE_STATE_KEY)
+}

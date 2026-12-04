@@ -18,6 +18,8 @@ module/function order and canonical parameter/result types. This partition does
 not wire the dispatcher or claim the frame-pressure regression is fixed.
 Before returning a function, check that its entry and every jump, branch and
 call continuation identify a closed block; unreachable labels need no block.
+Resolved Grill Log: verify every variant-switch target and its default with
+the same closed-block rule as a branch.
 
 ## Invariants and failures
 
@@ -56,3 +58,23 @@ Resolved Grill Log: closure information passes into the frame module;
 
 FrameFailCaller has no successor block, like FrameFailText.
 Resolved Grill Log: label reachability treats both refusals the same way.
+
+## Module exports (#899)
+
+Frame lowering copies the module's export keys through unchanged.
+## Owned locals in a frame (#1028)
+
+Each frame function carries `frameFunctionDrops`: the slots that own a value
+needing drop, newest first, with the glue function that drops each. The list
+comes from the module's owned locals and the local-to-slot map, reversed so a
+stop drops the newest binding first.
+
+Resolved Grill Log: the drop table is part of the frame, not of the program;
+a frame knows its own slots and the glue each one needs.
+
+When a `CoreTakeLocal` becomes a `$taken` slot used as an owned call argument,
+frame lowering adds that temporary to the caller's drop table with the source
+local's glue. A stop before callee frame admission therefore invokes user drop
+for the value still held by the temporary. Once entry accepts the transfer,
+the runtime empties that slot and the callee owns the reference. A take used by
+an owned receiver helper is not treated as a call transfer.

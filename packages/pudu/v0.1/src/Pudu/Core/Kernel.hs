@@ -1,6 +1,7 @@
 {-| @Core.Kernel — the runtime kernels a `CoreKernel` expression names. -}
 module Pudu.Core.Kernel (CoreKernelName (..)) where
 
+import Data.Data (Data)
 import Data.Text (Text)
 
 {-| Each kernel reads held operands and answers one value. A test kernel
@@ -67,6 +68,11 @@ data CoreKernelName
   | KernelOpen
   | KernelVerifyRsa
   | KernelVerifyEcdsa
+  | KernelX25519Public
+  | KernelX25519Shared
+  | KernelEd25519Public
+  | KernelEd25519Sign
+  | KernelEd25519Verify
   | KernelAudioToneFits
   | KernelAudioTone
   | KernelAudioRampFits
@@ -75,6 +81,18 @@ data CoreKernelName
       Fractional, Text, List, Object. -}
   | KernelJsonDecode
   | KernelJsonEncode
+  {-| The integers are the `Std.Html.Html` variants' indexes: Element, Text,
+      Fragment, Trusted. -}
+  | KernelHtmlRender
+  {-| A request head's header pairs, or none when the caller must read it. -}
+  | KernelHttpHeaders
+  {-| A URL component with every byte but the unreserved ones as %XX. -}
+  | KernelUrlEncode
+  {-| The integers are the `Std.Binary.Node` variants' indexes: Whole, Real,
+      Flag, Text, Raw, Reals, Items, Absent, Present, Fields, Choice, Record,
+      Picked. -}
+  | KernelBinaryEncode
+  | KernelBinaryDecode
   {-| The integers are the Tag fields' positions (name, attributes,
       children), then the Node variants' indexes (Element, Content). -}
   | KernelXmlDecode
@@ -92,4 +110,4 @@ data CoreKernelName
   | KernelHostState
   {-| What the host said when it failed; read once. -}
   | KernelHostMessage
-  deriving stock (Eq, Show)
+  deriving stock (Data, Eq, Show)

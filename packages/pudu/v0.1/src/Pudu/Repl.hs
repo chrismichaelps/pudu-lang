@@ -10,6 +10,7 @@ import Control.Exception (IOException, try)
 import Control.Monad.IO.Class (liftIO)
 import Data.Int (Int64)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
+import Pudu.Cli.Banner (printReplBanner)
 import Pudu.Version (versionText)
 import Data.Text (Text)
 import GHC.Clock (getMonotonicTime)
@@ -86,7 +87,7 @@ import System.Console.Haskeline
   )
 import System.Directory (getHomeDirectory)
 import System.FilePath ((</>))
-import System.IO (BufferMode (LineBuffering), hSetBuffering, hSetEncoding, stdout, utf8)
+import System.IO (BufferMode (LineBuffering), hIsTerminalDevice, hSetBuffering, hSetEncoding, stdout, utf8)
 
 {-| @Repl.Context — what every command needs: the entry point's choices, the
     names completion offers, and the settings the reader turned on. -}
@@ -109,7 +110,25 @@ runRepl :: ReplOptions -> IO ()
 runRepl options = do
   hSetEncoding stdout utf8
   hSetBuffering stdout LineBuffering
-  TextIO.putStrLn banner
+  terminal <- hIsTerminalDevice stdout
+  noColor <- lookupEnv "NO_COLOR"
+  ciEnv <- lookupEnv "CI"
+  noAnim <- lookupEnv "PUDU_NO_ANIM"
+  forceColor <- lookupEnv "PUDU_COLOR"
+  forceAnim <- lookupEnv "PUDU_ANIMATE"
+  let useColor =
+        case noColor of
+          Just _ -> False
+          Nothing -> terminal || forceColor == Just "1"
+      animate =
+        case (noColor, noAnim, forceAnim) of
+          (Just _, _, _) -> False
+          (_, Just _, _) -> False
+          (_, _, Just "1") -> True
+          _ -> terminal && ciEnv == Nothing
+  if useColor
+    then printReplBanner True animate versionText
+    else TextIO.putStrLn banner
   session <- case replInitialLoad options of
     Nothing -> pure emptySession
     Just path -> performLoad options emptySession path

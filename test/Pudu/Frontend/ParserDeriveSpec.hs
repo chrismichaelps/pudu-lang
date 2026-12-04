@@ -48,13 +48,13 @@ parserDeriveProperties =
   , ("derive definitions keep trait, parameter, shape, and members", testDeriveDefinition)
   , ("a bad derive shape is E1068", testBadShape)
   , ("derive impl requests keep trait and target", testDeriveRequest)
-  , ("misplaced attributes are E1064", testMisplacedAttributes)
+  , ("attributes before a function parse; the checker admits them", testMisplacedAttributes)
   , ("comptime loops keep element, type, source, bounds, and body", testComptimeFor)
   , ("a comptime loop without bounds parses", testComptimeForPlain)
   , ("derive stays an ordinary identifier elsewhere", testDeriveIdentifier)
   , ("variant attributes are kept", testVariantAttributes)
   , ("export before attributes is E1064", testExportOrder)
-  , ("attributes on other declarations are E1064", testMisplacedKinds)
+  , ("attributes before traits and impls parse; the checker admits them", testMisplacedKinds)
   , ("derives works on aliases with trailing commas", testDerivesAlias)
   , ("a lowercase derives ends the sum", testDerivesEndsSum)
   , ("every literal kind fits in arguments", testAllLiterals)
@@ -219,7 +219,7 @@ testMisplacedAttributes = do
     [ "module M"
     , "@skip fn run() -> Int { 1 }"
     ])
-  pure $ counterexample "E1064" (codes parsed === ["E1064"])
+  pure $ counterexample "no parse diagnostic" (codes parsed === [])
 
 testComptimeFor :: IO Property
 testComptimeFor = do
@@ -336,9 +336,9 @@ testMisplacedKinds = do
     , "@fast impl Show for Int { }"
     ])
   pure $ conjoin
-    [ counterexample "trait attributes E1064" (codes trait === ["E1064"])
+    [ counterexample "trait attributes parse" (codes trait === [])
     , counterexample "trait kept" (declarationKinds trait === ["trait"])
-    , counterexample "impl attributes E1064" (codes impl === ["E1064"])
+    , counterexample "impl attributes parse" (codes impl === [])
     , counterexample "impl kept" (declarationKinds impl === ["trait", "impl"])
     ]
 

@@ -6,6 +6,8 @@ tags: [moc, architecture]
 
 # Architecture Map
 
+- [[Native Frame Slot Reuse]] — physical C11 frame storage and text update helpers (#821).
+
 - [[Callee First Call Evaluation]] — once-held callees and receivers before supplied arguments.
 - [[Native Indexed Stores]] — `Buckets[V]` on the tree carrier, hashing and MultiMap primitives.
 - [[Native Builtin Kernels]] — buffer, column, flat-table, digest, checksum, sealing, signature, audio and codec builtins.
@@ -48,18 +50,25 @@ Pudu is a statically typed native systems language for developers who need predi
 - [[architecture/STDLIB|Standard Library Design]] — the `Std` namespace, the shipped modules, the import DX, and what production-ready is required to mean.
 - [[architecture/RELEASE-READINESS|First Release Readiness]] — evidence-based v1 blockers, completed rows, and work order.
 - [[architecture/NATIVE-UI|Native Application UI]] — Pudu-native software rendering, audio, video, and explicit platform boundaries.
+- [[architecture/DESKTOP-WEBVIEW|Pudu Desktop]] — WebView applications: record-channel adapters, typed IPC, capabilities, plugins, packaging and signed updates.
 - [[Pudu Native]] — mobile feasibility against the C11 toolchain, the platform-control adapter boundary, threading, hot reload, update limits, and FUI-on-native mapping.
+- [[Pudu Native iOS UI]] — the normative iOS feature target for iPhone, iPad and iPhone Duo, with the current gaps.
+- [[Native Render Skipping]] — cost model of the view stream, memoized subtrees, and runtime-owned resources.
+- [[Native iOS Navigation]] — native page stack and page-sheet contract.
 - [[architecture/DESKTOP-CONFORMANCE|Desktop Capability Conformance]] — behavioral desktop coverage,
   executable evidence, and explicit UI/audio/video gaps without copying AppKit's class surface.
 - [[architecture/PATTERNS]] — every design pattern written in Pudu and run: which dissolve, which are ordinary generics, and the one feature that was missing.
 - [[architecture/PERFORMANCE|Performance Constitution]] — compiler throughput, low-level IR, optimization barriers, and benchmarks.
+- [[Native Emission Performance]] — reported runtime costs, native baselines, and parity checks.
 - [[architecture/PACKAGES|Package System]] — manifests, lockfiles, resolution, cache security, and registry protocol.
+- [[architecture/API-LIFECYCLE|API Lifecycle]] — lifecycle attributes, target-version availability, the removal ledger and compatibility checking (proposed, #1084).
 - [[architecture/WEBSITE|Pudu Website Architecture]] — generated API data, Pudu SSR, static canonical pages, dynamic search, SEO, and the Vercel boundary.
 - [[architecture/DEPLOYMENT-TARGETS|Deployment Targets]] — how a bundle's linking decides where it runs, the musl runtime, building for a platform from a machine that is not it, and what a bundle needs once it starts.
 
 - [[architecture/FFI-SELF-HOSTING]] — remaining FFI ownership contracts and concrete self-hosting stages.
 
 - [[architecture/BACKEND-SPECIALIZATION]] — evidence-driven layouts, kernels and backend optimization roadmap.
+- [[Request Regions]] — per-request memory released in one step when the response is sent; proposed, awaiting Architect approval.
 
 ## Governance Dashboard
 
@@ -88,6 +97,7 @@ Pudu is a statically typed native systems language for developers who need predi
 - [[Native Word128 Kernel Contract]] · [[Native Wide Value Contract]] — exact portable carriers.
 - [[Native Word128 Kernel Contract]] — portable raw unsigned arithmetic.
 - [[Native Emission Coverage]] — implemented native surfaces and remaining completion obligations.
+- [[Native Refusal Audit]] — every explicit native refusal branch compared with the coverage ledger.
 
 - [[Exact Native Integer Carriers]] — preserve accepted deferred magnitudes without lossy C narrowing (#498).
 
@@ -135,3 +145,5 @@ Pudu is a statically typed native systems language for developers who need predi
 - [[Ark Water Validation]] — numerical wave conformance and staged fluid scenarios.
 
 - [[Native Text Views]] — byte-addressed UTF-8 reads and shared slices.
+
+- [[Native Platform Adoption]] — adopting platform releases through one toolchain ledger and a preflight (#926).

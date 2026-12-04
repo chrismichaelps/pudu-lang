@@ -1,3 +1,5 @@
+@since("0.1.4")
+@unstable("ark")
 module Ark.Net
 
 /// Packet header: this packet's sequence, the newest sequence received from the peer and a bit

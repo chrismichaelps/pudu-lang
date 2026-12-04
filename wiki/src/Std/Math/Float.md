@@ -38,7 +38,12 @@ domain contract is stated here; the runtime computes, this module decides what i
   exponent, or negative base with non-integral exponent; `Some(1.0)` for a zero exponent.
 
 ### Pure helpers
-- `abs`, `clamp`, `lerp`, `copysign`, `radians`, `degrees`, `isNan`, `isInfinite`, `isFinite`.
+- `abs`, `clamp`, `lerp`, `copysign`, `radians`, `degrees`, `isNan`, `isInfinite`, `isFinite`,
+  `approxEqual`, `log`, `sign`, `smoothstep`, `remap`.
+
+### Parsing
+- `parse(text: Str) -> Option[Float]`: parses a strict finite binary64 spelling via `text.toFloat()`.
+- `parseOr(text: Str, fallback: Float) -> Float`: parses `text`, returning `fallback` when absent.
 
 ## Algorithm and boundaries
 

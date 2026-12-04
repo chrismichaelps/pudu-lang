@@ -1,6 +1,6 @@
 {-| @Pudu.Compiler.Lower.Types — settled checker facts for native representation. -}
 module Pudu.Compiler.Lower.Types
-  ( LowerTypes, emptyTypes, nativeTypes, withShapes, withBindings, withFacts, typeBindings, lookupScheme, typeForSpan, typeFactAt, sharedReferenceTarget, referenceTarget, loanedInputs
+  ( LowerTypes, emptyTypes, nativeTypes, withShapes, withShapesFrom, withBindings, withFacts, typeBindings, lookupScheme, typeForSpan, typeFactAt, sharedReferenceTarget, referenceTarget, loanedInputs
   , dynamicIdentity, isDynamic, unformed, writtenLabel, selectedMember, formedCoreType, formedCoreTypeIn, ownerKeyOf, layoutOf, recordFields, sumVariants, nativeIntegerKind, nativeScalarType, nativeValueType, treeType ) where
 
 import Data.List.NonEmpty (NonEmpty (..))
@@ -10,9 +10,9 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Pudu.Core (CoreLayout (..), CoreType (..), CoreVariant (..), coreTypeName)
+import Pudu.Core (CoreLayout (..), CoreType (..), CoreVariant (..), coreTypeName, recordCarrierParts, runtimeChoiceAlternatives, runtimeChoiceKey, sumCarrierParts)
 import Pudu.FloatLiteral (FloatWidth (..))
-import Pudu.IntegerLiteral (IntegerKind (BigIntKind, PlatformSigned, PlatformUnsigned, SignedKind, UnsignedKind), integerKindName, integerKindOf)
+import Pudu.IntegerLiteral (IntegerKind (BigIntKind, ExactIntKind, PlatformSigned, PlatformUnsigned, SignedKind, UnsignedKind), integerKindName, integerKindOf)
 import Pudu.Frontend.Syntax.Name (ModuleName (..))
 import Pudu.Source (Span)
 import Pudu.Type (TypeInfo (..), typeAt)
@@ -32,6 +32,7 @@ data Shapes = Shapes
   , shapeSums :: !(Map NominalId ([Text], [(Text, [Type], Maybe [Text])]))
   {-| The opaque handles foreign blocks declare. -}
   , shapeHandles :: !(Set.Set NominalId)
+  , shapeCallbacks :: !(Set.Set NominalId)
   }
 
 nativeTypes :: Maybe TypeInfo -> [(Text, Scheme)] -> Maybe LowerTypes
@@ -42,10 +43,15 @@ emptyTypes :: LowerTypes
 emptyTypes = LowerTypes (TypeInfo Map.empty Map.empty) Map.empty noShapes Map.empty
 
 noShapes :: Shapes
-noShapes = Shapes Map.empty Map.empty Set.empty
+noShapes = Shapes Map.empty Map.empty Set.empty Set.empty
 
-withShapes :: Map NominalId ([Text], [(Text, Type)]) -> Map NominalId ([Text], [(Text, [Type], Maybe [Text])]) -> Set.Set NominalId -> LowerTypes -> LowerTypes
-withShapes records sums handles (LowerTypes info schemes _ bindings) = LowerTypes info schemes (Shapes records sums handles) bindings
+withShapes :: Map NominalId ([Text], [(Text, Type)]) -> Map NominalId ([Text], [(Text, [Type], Maybe [Text])]) -> Set.Set NominalId -> Set.Set NominalId -> LowerTypes -> LowerTypes
+withShapes records sums handles callbacks (LowerTypes info schemes _ bindings) =
+  LowerTypes info schemes (Shapes records sums handles callbacks) bindings
+
+withShapesFrom :: LowerTypes -> LowerTypes -> LowerTypes
+withShapesFrom (LowerTypes _ _ shapes _) (LowerTypes info schemes _ bindings) =
+  LowerTypes info schemes shapes bindings
 
 withBindings :: Map Text CoreType -> LowerTypes -> LowerTypes
 withBindings bindings (LowerTypes info schemes shapes _) = LowerTypes info schemes shapes bindings
@@ -68,6 +74,7 @@ lentTarget other = other
 {-| The positions of a function type's `&mut` inputs. -}
 loanedInputs :: Type -> [Int]
 loanedInputs value = case value of
+  RestrictedType _ inner -> loanedInputs inner
   FunctionTypeRequiring _ inputs _ _ -> [index | (index, ReferenceTypeValue True _) <- zip [0 ..] inputs]
   _ -> []
 
@@ -158,6 +165,8 @@ formedWith shapes seen parameters value = case value of
   DynamicTypeValue identity
     | Map.member (dynamicIdentity identity) (shapeSums shapes) ->
         formedWith shapes seen parameters (NominalType (dynamicIdentity identity) [])
+  NominalType (NominalId Nothing key) arguments
+    | key == runtimeChoiceKey -> CoreSumType key <$> traverse (formedWith shapes seen parameters) arguments
   -- A variable checking left open names a type no value in the program has:
   -- the error of an `Ok(1)` that is never `Err`, the member of `setOf([])`,
   -- the argument of a `setOf` that is only compared. Nothing can observe how
@@ -200,6 +209,7 @@ formedWith shapes seen parameters value = case value of
   -- A task is the body it has not run yet: a function of nothing answering
   -- what the body answers, a Result when the task can fail.
   NominalType identity []
+    | Set.member identity (shapeCallbacks shapes) -> Just (CoreCallbackType (nominalKey identity) (nominalName identity))
     | Set.member identity (shapeHandles shapes) -> Just (CoreHandleType (nominalKey identity) (nominalName identity))
   NominalType (NominalId Nothing "Task") [success, failure] -> do
     answered <- case failure of
@@ -226,7 +236,7 @@ formedWith shapes seen parameters value = case value of
         answered = if null finals then formedResult else CoreTupleType (formedResult : finals)
     if all nativeValueType formedInputs && (nativeValueType formedResult || formedResult == CoreNeverType)
       then Just (CoreFunctionType (formedInputs <> supplied) answered) else Nothing
-  TupleTypeValue members@(_ : _ : _) -> do
+  TupleTypeValue members@(_ : _) -> do
     formedMembers <- traverse (formedWith shapes seen parameters) members
     if all nativeValueType formedMembers then Just (CoreTupleType formedMembers) else Nothing
   _ -> builtin value
@@ -258,14 +268,27 @@ sumVariants types kind = case layoutOf types kind of
 {-| How a record or sum named in Core is laid out. -}
 layoutOf :: LowerTypes -> CoreType -> Maybe CoreLayout
 layoutOf (LowerTypes _ _ shapes _) kind = case kind of
-  CoreRecordType name arguments -> do
+  _ | Just alternatives <- runtimeChoiceAlternatives kind ->
+    Just (CoreSumLayout [CoreVariant name [("0", held)] False | (name, held) <- alternatives])
+  CoreRecordType name native -> do
     (names, fields) <- named name (shapeRecords shapes)
-    let bound = Map.fromList (zip names arguments)
-    CoreRecordLayout <$> traverse (\(field, fieldType) -> (,) field <$> form bound fieldType) fields
-  CoreSumType name arguments -> do
+    let (arguments, overridden) = recordCarrierParts native
+        bound = Map.fromList (zip names arguments)
+    if length names /= length arguments then Nothing else
+      case overridden of
+        Just slots | length slots == length fields -> Just (CoreRecordLayout (zip (map fst fields) slots))
+        Just _ -> Nothing
+        Nothing -> CoreRecordLayout <$> traverse (\(field, fieldType) -> (,) field <$> form bound fieldType) fields
+  CoreSumType name native -> do
     (names, variants) <- named name (shapeSums shapes)
-    let bound = Map.fromList (zip names arguments)
-    CoreSumLayout <$> traverse (variant bound) variants
+    let (arguments, overridden) = sumCarrierParts native
+        bound = Map.fromList (zip names arguments)
+    if length names /= length arguments then Nothing else do
+      declared <- traverse (variant bound) variants
+      let nativeVariants
+            | isDynamic kind = declared <> concatMap exactIntVariant declared
+            | otherwise = declared
+      CoreSumLayout <$> maybe (Just nativeVariants) (replacePayload nativeVariants) overridden
   _ -> Nothing
  where
   form = formedWith shapes [] 
@@ -273,6 +296,17 @@ layoutOf (LowerTypes _ _ shapes _) kind = case kind of
     members <- traverse (form bound) payload
     let labels = maybe (map (Text.pack . show) [0 .. length members - 1]) id fields
     Just (CoreVariant name (zip labels members) (fields /= Nothing))
+  exactIntVariant entry = case coreVariantFields entry of
+    [(field, CoreIntegerType PlatformSigned)] ->
+      [entry{coreVariantName = coreVariantName entry <> "$exact", coreVariantFields = [(field, CoreIntegerType ExactIntKind)]}]
+    _ -> []
+  replacePayload [] [] = Just []
+  replacePayload (declared : rest) slots =
+    let names = map fst (coreVariantFields declared)
+        (members, remaining) = splitAt (length names) slots
+     in if length members /= length names then Nothing else
+          (declared{coreVariantFields = zip names members} :) <$> replacePayload rest remaining
+  replacePayload [] _ = Nothing
   -- Core names a record or sum by its canonical key, so two modules' types of
   -- one spelling stay apart.
   named key table = case [entry | (identity, entry) <- Map.toList table, nominalKey identity == key] of
@@ -300,6 +334,7 @@ nativeIntegerKind PlatformUnsigned = True
 nativeIntegerKind (SignedKind width) = width `elem` [8, 16, 32, 64, 128]
 nativeIntegerKind (UnsignedKind width) = width `elem` [8, 16, 32, 64, 128]
 nativeIntegerKind BigIntKind = True
+nativeIntegerKind ExactIntKind = True
 
 nativeScalarType :: CoreType -> Bool
 nativeScalarType (CoreIntegerType kind) = nativeIntegerKind kind
@@ -307,6 +342,7 @@ nativeScalarType (CoreFloatType _) = True
 nativeScalarType CoreBoolType = True
 nativeScalarType CoreCharType = True
 nativeScalarType CoreUnitType = True
+nativeScalarType CoreCallbackType{} = True
 nativeScalarType _ = False
 
 {-| Maps, sets and indexed stores: the values held in a shared tree. -}
@@ -320,7 +356,7 @@ treeType kind = case kind of
 {-| What a native slot can hold: the scalars plus owned text and tuples. -}
 nativeValueType :: CoreType -> Bool
 nativeValueType CoreTextType = True
-nativeValueType (CoreTupleType members) = length members >= 2 && all nativeValueType members
+nativeValueType (CoreTupleType members) = not (null members) && all nativeValueType members
 nativeValueType (CoreRecordType _ _) = True
 nativeValueType (CoreSumType _ _) = True
 nativeValueType (CoreFunctionType _ _) = True
@@ -338,8 +374,8 @@ nativeValueType other = nativeScalarType other
     made from, builtins by their own name. -}
 unformed :: CoreType -> Type
 unformed kind = case kind of
-  CoreRecordType key arguments -> NominalType (identityOf key) (map unformed arguments)
-  CoreSumType key arguments -> NominalType (identityOf key) (map unformed arguments)
+  CoreRecordType key arguments -> NominalType (identityOf key) (map unformed (fst (recordCarrierParts arguments)))
+  CoreSumType key arguments -> NominalType (identityOf key) (map unformed (fst (sumCarrierParts arguments)))
   CoreFunctionType inputs result -> FunctionTypeValue False (map unformed inputs) (unformed result)
   CoreArrayType member -> NominalType (NominalId Nothing "Array") [unformed member]
   CoreMapType key value -> NominalType (NominalId Nothing "Map") [unformed key, unformed value]
@@ -350,6 +386,7 @@ unformed kind = case kind of
   CoreUnitType -> UnitTypeValue
   CoreNeverType -> NeverType
   CoreHandleType key _ -> NominalType (keyIdentity key) []
+  CoreCallbackType key _ -> NominalType (keyIdentity key) []
   other -> NominalType (NominalId Nothing (coreTypeName other)) []
  where
   identityOf = keyIdentity
@@ -365,6 +402,6 @@ keyIdentity key = case NonEmpty.nonEmpty (Text.splitOn "." key) of
     arguments it already has. -}
 constructorOf :: CoreType -> Maybe (Text, [CoreType])
 constructorOf kind = case kind of
-  CoreRecordType key prefix -> Just (key, prefix)
-  CoreSumType key prefix -> Just (key, prefix)
+  CoreRecordType key prefix -> Just (key, fst (recordCarrierParts prefix))
+  CoreSumType key prefix -> Just (key, fst (sumCarrierParts prefix))
   _ -> Nothing

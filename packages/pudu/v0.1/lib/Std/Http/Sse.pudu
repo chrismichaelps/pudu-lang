@@ -1,0 +1,130 @@
+@since("0.1.4")
+module Std.Http.Sse
+
+/// One Server-Sent Event (WHATWG EventSource / RFC 8895).
+export type Event = {
+  id: Option[Str],
+  event: Option[Str],
+  data: Str,
+  retry: Option[Int],
+}
+
+/// Defensive parser limits to prevent CVE-2026-109924 unbounded buffering DoS.
+export type Limits = {
+  maxLineBytes: Int,
+  maxEventBytes: Int,
+  maxEvents: Int,
+}
+
+/// Typed SSE encoding and parsing errors.
+export type SseError
+  = InvalidField(Str)
+  | LineTooLong(Int)
+  | EventTooLarge(Int)
+  | TooManyEvents(Int)
+
+/// Conservative production parser limits (64 KiB/line, 1 MiB/event, 4096 events).
+export fn defaultLimits() -> Limits {
+  Limits{maxLineBytes: 65536, maxEventBytes: 1048576, maxEvents: 4096}
+}
+
+/// Serialize one SSE event safely: rejects `\r`, `\n`, and `\0` in `id`/`event`
+/// to prevent SSE response splitting, rejects negative `retry`, and prefixes
+/// every line of multi-line `data` with `data: `.
+export fn formatEvent(item: &Event) -> Result[Str, SseError] {
+  var parts: Array[Str] = []
+  if let Some(eventId) = item.id {
+    if hasForbiddenMeta(eventId) {
+      return Err(InvalidField("id must not contain CR, LF, or NUL"))
+    }
+    parts = parts.push("id: " + eventId + "\n")
+  }
+  if let Some(eventName) = item.event {
+    if hasForbiddenMeta(eventName) {
+      return Err(InvalidField("event must not contain CR, LF, or NUL"))
+    }
+    parts = parts.push("event: " + eventName + "\n")
+  }
+  if let Some(retryMs) = item.retry {
+    if retryMs < 0 { return Err(InvalidField("retry must be non-negative")) }
+    parts = parts.push("retry: " + display(retryMs) + "\n")
+  }
+  let normalized = item.data.replace("\r\n", "\n").replace("\r", "\n")
+  let dataLines = normalized.split("\n")
+  for line in dataLines {
+    parts = parts.push("data: " + line + "\n")
+  }
+  parts = parts.push("\n")
+  Ok(parts.join(""))
+}
+
+/// Format an SSE heartbeat comment line, rejecting embedded newlines.
+export fn formatComment(text: Str) -> Result[Str, SseError] {
+  if hasForbiddenMeta(text) {
+    return Err(InvalidField("comment must not contain CR, LF, or NUL"))
+  }
+  Ok(": " + text + "\n\n")
+}
+
+/// Parse an SSE stream with strict line, event, and event-count bounds.
+/// Per WHATWG spec, `id:` fields containing NUL (`\0`) are ignored.
+export fn parseStream(source: Str, limits: &Limits) -> Result[Array[Event], SseError] {
+  let cleanSource = if source.startsWith("\u{FEFF}") { source.drop(1) } else { source }
+  let normalized = cleanSource.replace("\r\n", "\n").replace("\r", "\n")
+  let rawLines = normalized.split("\n")
+  var events: Array[Event] = []
+  var curId: Option[Str] = None
+  var curEvent: Option[Str] = None
+  var curRetry: Option[Int] = None
+  var dataLines: Array[Str] = []
+  var curEventBytes = 0
+  var hasData = false
+  for line in rawLines {
+    let lineLen = line.length()
+    if lineLen > limits.maxLineBytes { return Err(LineTooLong(lineLen)) }
+    if line.isEmpty() {
+      if hasData {
+        if events.length() >= limits.maxEvents { return Err(TooManyEvents(events.length() + 1)) }
+        events = events.push(Event {
+            id: curId,
+            event: curEvent,
+            data: dataLines.join("\n"),
+            retry: curRetry,
+          })
+      }
+      curEvent = None
+      curRetry = None
+      dataLines = []
+      curEventBytes = 0
+      hasData = false
+    } else if line.startsWith(":") {
+      // Comment / heartbeat line: ignored.
+    } else {
+      curEventBytes = curEventBytes + lineLen
+      if curEventBytes > limits.maxEventBytes { return Err(EventTooLarge(curEventBytes)) }
+      let colon = line.indexOf(":")
+      let field = if colon < 0 { line } else { line.slice(0, colon) }
+      let rawValue = if colon < 0 { "" } else { line.drop(colon + 1) }
+      let value = if rawValue.startsWith(" ") { rawValue.drop(1) } else { rawValue }
+      if field == "data" {
+        dataLines = dataLines.push(value)
+        hasData = true
+      } else if field == "event" {
+        curEvent = Some(value)
+      } else if field == "id" {
+        if !value.contains("\0") { curId = Some(value) }
+      } else if field == "retry" {
+        if !value.isEmpty() && value.spanOf("0123456789") == value.length() {
+          if let Some(ms) = value.toInt() {
+            if ms >= 0 { curRetry = Some(ms) }
+          }
+        }
+      }
+    }
+  }
+  Ok(events)
+}
+
+fn hasForbiddenMeta(text: Str) -> Bool {
+  text.contains("\n") || text.contains("\r") || text.contains("\0")
+}

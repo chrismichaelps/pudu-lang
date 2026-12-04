@@ -1,6 +1,7 @@
+@since("0.1.0")
 module Std.Ui.Desktop
 
-import Std.Num {Integer}
+import Std.Num {Integer, parseInt}
 import Std.Ui.Accessible as Accessible
 import Std.Ui.Canvas as Canvas
 import Std.Ui.Gesture as Gesture
@@ -23,6 +24,7 @@ export type DesktopError
   | PlatformFailure(Str)
 
 /// Why a driven window stopped before the person closed it.
+@since("0.1.2")
 export type DriveError
   = Window(DesktopError)
   | Frame(Screen.ScreenError)
@@ -34,6 +36,7 @@ export type DriveError
 /// `Pointer` carries each phase of the primary button with its time in
 /// milliseconds, for `Std.Ui.Gesture`. `Chosen` names a command chosen from
 /// the menu bar `install` put in place.
+@since("0.1.2")
 export type Signal
   = Input(Screen.Input)
   | Shortcut(Str)
@@ -139,6 +142,7 @@ export fn pump(target: &Session, milliseconds: Int) -> Result[Bool, DesktopError
 }
 
 /// Everything the window reported since the last drain, in order.
+@since("0.1.2")
 export fn signals(target: &Session) -> Result[Array[Signal], DesktopError] {
   match desktopInputs(target.token) {
     case Ok(text) => Ok(decodeSignals(text))
@@ -148,6 +152,7 @@ export fn signals(target: &Session) -> Result[Array[Signal], DesktopError] {
 
 /// Signals from the adapter's records: tab-separated fields, one record per
 /// line. A record that is unknown or malformed is skipped.
+@since("0.1.2")
 export fn decodeSignals(text: Str) -> Array[Signal] {
   var found = []
   for line in text.lines() {
@@ -195,6 +200,7 @@ export fn decodeSignals(text: Str) -> Array[Signal] {
 ///
 /// Replaces the tree the window had; a person using a screen reader hears
 /// the new one at once.
+@since("0.1.2")
 export fn expose(target: &Session, layout: &Layout.Layout, focus: Option[Str]) -> Result[(), DesktopError] {
   match desktopAccessibility(target.token, Accessible.snapshot(layout, focus)) {
     case Ok(_) => Ok(())
@@ -204,6 +210,7 @@ export fn expose(target: &Session, layout: &Layout.Layout, focus: Option[Str]) -
 
 /// What the platform itself reports for the window's accessibility tree, in
 /// reading order, with the platform's roles.
+@since("0.1.2")
 export fn exposed(target: &Session) -> Result[Array[Accessible.Exposed], DesktopError] {
   let text = match desktopAccessibilityReport(target.token) {
     case Ok(found) => found
@@ -219,6 +226,7 @@ export fn exposed(target: &Session) -> Result[Array[Accessible.Exposed], Desktop
 /// Make `bar` the platform's menu bar, behind an application menu holding
 /// Quit, with each command's shortcut from `keys` shown. A chosen command
 /// arrives as `Chosen`; Quit as a close request.
+@since("0.1.2")
 export fn install(target: &Session, bar: &Array[Menu.Menu], keys: &Keymap.Keymap) -> Result[(), DesktopError] {
   match desktopMenu(target.token, Menu.native(bar, keys)) {
     case Ok(_) => Ok(())
@@ -227,6 +235,7 @@ export fn install(target: &Session, bar: &Array[Menu.Menu], keys: &Keymap.Keymap
 }
 
 /// The records the platform's menu bar holds, in `Menu.native`'s form.
+@since("0.1.2")
 export fn installed(target: &Session) -> Result[Str, DesktopError] {
   match desktopMenuReport(target.token) {
     case Ok(found) => Ok(found)
@@ -243,6 +252,7 @@ export fn installed(target: &Session) -> Result[Str, DesktopError] {
 /// Chosen menu commands are ignored; `driveCommands` routes them. Answers the
 /// screen as it was when the window closed; the caller still closes the
 /// session.
+@since("0.1.2")
 export fn drive[S](
   target: &Session,
   screen: &Screen.Screen[S],
@@ -254,6 +264,7 @@ export fn drive[S](
 
 /// Installs `bar` and runs `screen` as `drive` does, sending every bound
 /// chord and every chosen menu command to `apply` by command name.
+@since("0.1.2")
 export fn driveCommands[S](
   target: &Session,
   screen: &Screen.Screen[S],
@@ -370,26 +381,13 @@ fn numbersOf(fields: &Array[Str]) -> Array[Int] {
   var found = []
   var index = 1
   while index < fields.length() {
-    match integer(fields[index]) {
+    match parseInt(fields[index]) {
       case Some(value) => { found = found.push(value) }
       case None => { return [] }
     }
     index = index + 1
   }
   found
-}
-
-fn integer(text: Str) -> Option[Int] {
-  let negative = text.startsWith("-")
-  let digits = if negative { text.drop(1) } else { text }
-  if digits.length() == 0 || digits.length() > 9 { return None }
-  var total = 0
-  for symbol in digits {
-    let code = symbol.code()
-    if code < 48 || code > 57 { return None }
-    total = total * 10 + code - 48
-  }
-  Some(if negative { 0 - total } else { total })
 }
 
 fn shown[S](target: &Session, screen: &Screen.Screen[S]) -> Result[(), DriveError] {

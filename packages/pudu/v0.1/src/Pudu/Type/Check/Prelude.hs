@@ -165,6 +165,16 @@ declareBuiltinConstructors = do
     (monotype (FunctionTypeValue False [bytesType, bytesType, bytesType, bytesType] boolType))
   bindName "verifyEcdsaSha256"
     (monotype (FunctionTypeValue False [bytesType, bytesType, bytesType, bytesType] boolType))
+  bindName "x25519PublicKeyRaw"
+    (monotype (FunctionTypeValue False [bytesType] bytesType))
+  bindName "x25519SharedSecretRaw"
+    (monotype (FunctionTypeValue False [bytesType, bytesType] bytesType))
+  bindName "ed25519PublicKeyRaw"
+    (monotype (FunctionTypeValue False [bytesType] bytesType))
+  bindName "ed25519SignRaw"
+    (monotype (FunctionTypeValue False [bytesType, bytesType] bytesType))
+  bindName "ed25519VerifyRaw"
+    (monotype (FunctionTypeValue False [bytesType, bytesType, bytesType] boolType))
   bindName "sealBytes"
     ( monotype
         ( FunctionTypeValue False
@@ -351,6 +361,20 @@ declareBuiltinConstructors = do
             (NominalType "Str" [])
         )
     )
+  {-| A `Std.Html` page as text, a document's with its doctype line; see
+      `Pudu.Eval.HtmlRender`. -}
+  bindName "htmlRender"
+    ( monotype
+        ( FunctionTypeValue False
+            [ReferenceTypeValue False (NominalType stdHtmlId []), boolType]
+            (NominalType "Str" [])
+        )
+    )
+  {-| A URL component percent-encoded; see `Pudu.Eval.UrlEncode`. -}
+  bindName "urlEncodeComponent" (monotype (FunctionTypeValue False [NominalType "Str" []] (NominalType "Str" [])))
+  {-| A request head's header pairs, or none for the caller to read; see
+      `Pudu.Eval.HttpHeaders`. -}
+  bindName "httpHeaderPairs" (monotype (FunctionTypeValue False [NominalType "Str" []] (NominalType "Array" [TupleTypeValue [NominalType "Str" [], NominalType "Str" []]])))
   {-| A `Std.Binary` node tree as bytes; see `Pudu.Eval.Binary`. -}
   bindName "binaryEncode"
     (monotype (FunctionTypeValue False [ReferenceTypeValue False (NominalType stdBinaryNodeId [])] (NominalType "Bytes" [])))
@@ -384,6 +408,7 @@ declareBuiltinConstructors = do
   stdMultiMapId = NominalId (Just (ModuleName ("Std" NonEmpty.:| ["MultiMap"]))) "MultiMap"
   multiMapType = NominalType stdMultiMapId [RigidType "K", RigidType "V"]
   stdJsonId = NominalId (Just (ModuleName ("Std" NonEmpty.:| ["Json"]))) "Json"
+  stdHtmlId = NominalId (Just (ModuleName ("Std" NonEmpty.:| ["Html"]))) "Html"
   stdBinaryNodeId = NominalId (Just (ModuleName ("Std" NonEmpty.:| ["Binary"]))) "Node"
   stdXmlTagId = NominalId (Just (ModuleName ("Std" NonEmpty.:| ["Xml"]))) "Tag"
   flatMapType v = NominalType stdFlatMapId [v]
@@ -443,6 +468,8 @@ effectSignatures =
   , ("createSymbolicLink", monotype (FunctionTypeValue False [stringType, stringType] (resultOf unitTypeValue)))
   , ("canonicalPath", monotype (FunctionTypeValue False [stringType] (resultOf stringType)))
   , ("fileSize", monotype (FunctionTypeValue False [stringType] (resultOf integerType)))
+  , ("modifiedTime", monotype (FunctionTypeValue False [stringType] (resultOf integerType)))
+  , ("executablePath", monotype (FunctionTypeValue False [] (resultOf stringType)))
   , ("directoryExists", monotype (FunctionTypeValue False [stringType] boolType))
   , ("openReader", monotype (FunctionTypeValue False [stringType] (resultOf integerType)))
   , ("openWriter", monotype (FunctionTypeValue False [stringType] (resultOf integerType)))
@@ -463,6 +490,14 @@ effectSignatures =
   , ("socketFinish", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("socketPeer", monotype (FunctionTypeValue False [integerType] (resultOf stringType)))
   , ("socketPort", monotype (FunctionTypeValue False [integerType] (resultOf integerType)))
+  , ("udpBind", monotype (FunctionTypeValue False [stringType, integerType] (resultOf integerType)))
+  , ("udpSendTo", monotype (FunctionTypeValue False [integerType, stringType, integerType, bytesType] (resultOf integerType)))
+  , ("udpRecvFromWithin", monotype (FunctionTypeValue False [integerType, integerType, integerType] (resultOf bytesType)))
+  , ("unixListen", monotype (FunctionTypeValue False [stringType, integerType] (resultOf integerType)))
+  , ("unixConnect", monotype (FunctionTypeValue False [stringType] (resultOf integerType)))
+  , ("netResolve", monotype (FunctionTypeValue False [stringType] (resultOf stringType)))
+  , ("socketSetNoDelay", monotype (FunctionTypeValue False [integerType, boolType] (resultOf unitTypeValue)))
+  , ("socketSetKeepAlive", monotype (FunctionTypeValue False [integerType, boolType] (resultOf unitTypeValue)))
   , ("tlsConnect", monotype (FunctionTypeValue False [stringType, integerType] (resultOf integerType)))
   , ("gzipCompress", monotype (FunctionTypeValue False [bytesType, integerType, integerType] (resultOf bytesType)))
   , ("deflateRaw", monotype (FunctionTypeValue False [bytesType, integerType, integerType] (resultOf bytesType)))
@@ -478,6 +513,7 @@ effectSignatures =
   , ("tlsCloseWithin", monotype (FunctionTypeValue False [integerType, integerType] (resultOf unitTypeValue)))
   , ("tlsPeer", monotype (FunctionTypeValue False [integerType] (resultOf stringType)))
   , ("spawnThread", monotype (FunctionTypeValue False [FunctionTypeValue False [] unitTypeValue] (resultOf integerType)))
+  , ("attemptAction", monotype (FunctionTypeValue False [FunctionTypeValue False [] unitTypeValue] (resultOf unitTypeValue)))
   , ("joinThread", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("sleepMillis", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("channelOpen", monotype (FunctionTypeValue False [integerType] integerType))
@@ -493,7 +529,21 @@ effectSignatures =
   , ("cellOpen", polytype [("T", 0)] [] (FunctionTypeValue False [RigidType "T"] integerType))
   , ("cellDispose", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("mutexDispose", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("mutexClose", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("forgetThread", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("atomicOpen", monotype (FunctionTypeValue False [integerType] integerType))
+  , ("atomicLoad", monotype (FunctionTypeValue False [integerType] (resultOf integerType)))
+  , ("atomicStore", monotype (FunctionTypeValue False [integerType, integerType] (resultOf unitTypeValue)))
+  , ("atomicSwap", monotype (FunctionTypeValue False [integerType, integerType] (resultOf integerType)))
+  , ("atomicFetchAdd", monotype (FunctionTypeValue False [integerType, integerType] (resultOf integerType)))
+  , ("atomicCompareExchange", monotype (FunctionTypeValue False [integerType, integerType, integerType] (resultOf boolType)))
+  , ("atomicDispose", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("rwLockOpen", monotype (FunctionTypeValue False [] integerType))
+  , ("rwLockReadAcquire", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("rwLockReadRelease", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("rwLockWriteAcquire", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("rwLockWriteRelease", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("rwLockDispose", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("cellGet", polytype [("T", 0)] [] (FunctionTypeValue False [integerType] (resultOf (RigidType "T"))))
   , ("cellSwap", polytype [("T", 0)] [] (FunctionTypeValue False [integerType, RigidType "T"] (resultOf (RigidType "T"))))
   , ("secureRandomBytes", monotype (FunctionTypeValue False [integerType] (resultOf bytesType)))
@@ -509,6 +559,15 @@ effectSignatures =
   , ("desktopMenu", monotype (FunctionTypeValue False [integerType, stringType] (resultOf unitTypeValue)))
   , ("desktopMenuReport", monotype (FunctionTypeValue False [integerType] (resultOf stringType)))
   , ("desktopClose", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
+  , ("webviewSend", monotype (FunctionTypeValue False [stringType] (resultOf unitTypeValue)))
+  , ("webviewPump", monotype (FunctionTypeValue False [integerType] (resultOf boolType)))
+  , ("webviewEvents", monotype (FunctionTypeValue False [] (resultOf bytesType)))
+  , ("webviewBody", monotype (FunctionTypeValue False [integerType] (resultOf bytesType)))
+  , ("webviewRespond", monotype (FunctionTypeValue False [integerType, integerType, stringType, bytesType] (resultOf unitTypeValue)))
+  , ("vaultAvailable", monotype (FunctionTypeValue False [] (resultOf boolType)))
+  , ("vaultStore", monotype (FunctionTypeValue False [stringType, stringType, stringType] (resultOf unitTypeValue)))
+  , ("vaultRead", monotype (FunctionTypeValue False [stringType, stringType] (resultOf stringType)))
+  , ("vaultDelete", monotype (FunctionTypeValue False [stringType, stringType] (resultOf unitTypeValue)))
   , ("audioDevicePlay", monotype (FunctionTypeValue False [integerType, integerType, bytesType, integerType, integerType, integerType] (resultOf integerType)))
   , ("audioStreamOpen", monotype (FunctionTypeValue False [integerType, integerType, integerType, integerType] (resultOf (arrayOf integerType))))
   , ("audioStreamWrite", monotype (FunctionTypeValue False [integerType, integerType, integerType, bytesType, integerType] (resultOf (arrayOf integerType))))

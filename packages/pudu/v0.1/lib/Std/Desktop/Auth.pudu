@@ -1,0 +1,40 @@
+@since("0.1.4")
+module Std.Desktop.Auth
+
+import Std.Desktop.System as System
+
+/// How an operating-system verification of the person ended. `Unavailable`
+/// means the device has no way to verify (no biometrics, no password set, no
+/// polkit agent) and the application chooses its own fallback; `Cancelled` is
+/// the person or the system dismissing the prompt; `Failed` is a verification
+/// that did not succeed.
+export type Outcome = Verified | Cancelled | Unavailable | Failed
+
+/// Outcome words the native hosts report, keyed to their outcome.
+const OUTCOMES: Map[Str, Outcome] = mapOf([
+    ("verified", Verified),
+    ("cancelled", Cancelled),
+    ("unavailable", Unavailable),
+    ("failed", Failed),
+  ])
+
+/// The record asking the host to verify the person; the answer arrives as
+/// `Webview.Verified(ticket, word)`, read with `outcomeOf`.
+export fn request(ticket: Str, reason: Str) -> Array[Str] { System.verify(ticket, reason) }
+
+/// The outcome a host word names; an unknown word reads as `Failed`, so no
+/// report the module does not recognise ever counts as a verification.
+export fn outcomeOf(word: Str) -> Outcome {
+  match OUTCOMES.get(word) {
+    case Some(found) => found
+    case None => Failed
+  }
+}
+
+/// Whether `outcome` proves the person was verified.
+export fn passed(outcome: Outcome) -> Bool {
+  match outcome {
+    case Verified => true
+    case _ => false
+  }
+}

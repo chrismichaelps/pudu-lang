@@ -16,6 +16,7 @@ module Pudu.Type.Check.Rule
   , nameType
   , namedVariantAsValue
   , qualifiedMemberType
+  , qualifiedTraitValueType
   , localValueHead
   , selfName
   , tryType
@@ -38,7 +39,7 @@ import Pudu.IntegerLiteral
 import Pudu.Frontend.Syntax.Tree (Capability (..))
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
-import Pudu.Type.Check.Qualified (qualifiedScheme, concreteOwner)
+import Pudu.Type.Check.Qualified (qualifiedScheme, concreteOwner, traitOwner)
 import Pudu.Type.Formation (builtinTypeNames)
 import Pudu.Type.Substitute (substituteRigid)
 import Pudu.Type.Check.Receiver (bindReceiver)
@@ -49,8 +50,10 @@ import Pudu.Type.Env
   , NameBinding (..)
   , lookupBinding
   , recordVariantOwner
+  , recordTraitMethodOwner
   , isStaticTrait
   , recordSelection
+  , recordInstantiation
   , useCapability
   , insideUnsafe
   , useUnsafeRegion
@@ -151,7 +154,7 @@ bindingType spanValue binding = case binding of
       Just value -> pure value
       Nothing -> do
         recordVariantOwner spanValue owner label []
-        instantiate spanValue scheme
+        instantiateAs False spanValue scheme
 
 namespaceNameType :: Span -> NonEmpty.NonEmpty Text -> Checker Type
 namespaceNameType spanValue names = do
@@ -177,11 +180,9 @@ namespaceNameType spanValue names = do
 {-| The type of `Qualifier.member`, when the qualifier names something that has
     members rather than a value with fields.
 
-    A qualifier that binds nothing at all is not a module, so the miss is left
-    to ordinary member typing on whatever the target turns out to be. A
-    qualifier that binds *something* is a module, and then a member it does not
-    export is the mistake — reported here rather than left to become an
-    `undefined name` at run time naming the alias instead of the member. -}
+    A module can export only types, so its qualifier is known even when no
+    value binding shares its prefix. Diagnose a missing export before
+    checking the qualifier as a receiver. -}
 qualifiedMemberType :: DeclaredTypes -> Span -> Tree.Expression -> Text -> Checker (Maybe Type)
 qualifiedMemberType declared spanValue target member = do
   local <- localValueHead target
@@ -195,6 +196,35 @@ qualifiedMemberType declared spanValue target member = do
         let namespace = maybe target (\(path, _) -> Tree.NameExpression (path NonEmpty.:| [])) concrete
         namespaceMemberType declared spanValue namespace member
 
+{-| A trait receiver method used as a value retains its first input. The
+    receiver's inferred implementation is an obligation of that value. -}
+qualifiedTraitValueType :: DeclaredTypes -> Span -> Tree.Expression -> Text -> Checker (Maybe Type)
+qualifiedTraitValueType declared at target member = do
+  local <- localValueHead target
+  selected <- if local then pure Nothing else traitOwner declared target
+  case selected of
+    Just owner -> do
+      exported <- case target of
+        Tree.NameExpression (name NonEmpty.:| []) | Set.member name (declaredQualifiers declared) ->
+          lookupName (name <> "." <> member)
+        _ -> pure Nothing
+      found <- lookupName (nominalKey owner <> "." <> member)
+      case (exported, found) of
+        (Nothing, Just scheme@Scheme{schemeType = FunctionTypeValue _ (first : _) _})
+          | takesSelf first -> do
+              parameters <- maybe [] id <$> lookupTypeParams owner
+              self <- freshVariable
+              recordTraitMethodOwner at owner
+              recordSelection at [self]
+              let bound = NominalType owner (map RigidType parameters)
+              Just <$> instantiateWith at scheme{schemeBounds = ("Self", [bound]) : schemeBounds scheme} [self]
+        _ -> pure Nothing
+    Nothing -> pure Nothing
+ where
+  takesSelf (ReferenceTypeValue _ targetType) = takesSelf targetType
+  takesSelf (RigidType "Self") = True
+  takesSelf _ = False
+
 {-| Only nested frames establish value shadowing; shared bare exports do not. -}
 localValueHead :: Tree.Expression -> Checker Bool
 localValueHead expression = case expression of
@@ -206,13 +236,19 @@ namespaceMemberType :: DeclaredTypes -> Span -> Tree.Expression -> Text -> Check
 namespaceMemberType declared spanValue target member = case target of
   Tree.NameExpression names -> do
     let owner = Text.intercalate "." (NonEmpty.toList names)
-    found <- lookupBinding (owner <> "." <> member)
+    written <- lookupBinding (owner <> "." <> member)
+    -- A variant is bound under its type's canonical key; the qualifier is
+    -- only how this module spells that type.
+    found <- case (written, Map.lookup owner (declaredNames declared)) of
+      (Nothing, Just identity) -> lookupBinding (nominalKey identity <> "." <> member)
+      _ -> pure written
     case found of
       Just binding -> Just <$> bindingType spanValue binding
       Nothing -> do
         ownsMembers <- qualifiesSomething owner
         selfIsValue <- lookupName owner
-        if ownsMembers && selfIsValue == Nothing
+        if (Set.member owner (declaredQualifiers declared) || ownsMembers)
+            && selfIsValue == Nothing
           then do
             unqualified <- lookupName member
             {-| The checker's environment also holds other modules' declarations
@@ -345,7 +381,7 @@ builtinMethodNames =
   , "slice", "trim", "toUpper", "toLower", "replace", "repeat", "split", "chars"
   , "lines", "reverse", "get", "push", "pop", "insert", "remove", "concat"
   , "map", "filter", "reduce", "sortBy", "at", "toArray", "toText", "toBytes", "join"
-  , "toInt", "toFloat", "toDecimal"
+  , "toInt", "toIntRadix", "toFloat", "toDecimal"
   ]
 
 {-| The key the enclosing function's return type is filed under.
@@ -416,12 +452,19 @@ tryType spanValue targetType declaredResult = do
     obligations its bounds impose, so a call proves what the declaration
     demanded once the argument types are known. -}
 instantiate :: Span -> Scheme -> Checker Type
-instantiate spanValue scheme
+instantiate = instantiateAs True
+
+{-| Instantiation, recorded for ownership checking unless it is a
+    constructor's: a constructor keeps what it is given whole, and its
+    instantiated type drops it. -}
+instantiateAs :: Bool -> Span -> Scheme -> Checker Type
+instantiateAs recorded spanValue scheme
   | null (schemeParams scheme) = pure (schemeType scheme)
   | otherwise = do
       replacements <- mapM (\(name, _) -> (,) name <$> freshVariable) (schemeParams scheme)
       mapM_ (obligationsFor spanValue replacements) (schemeBounds scheme)
       recordStaticSelection spanValue scheme replacements
+      when recorded (recordInstantiation spanValue (map snd replacements))
       pure (substitute replacements (schemeType scheme))
 
 {-| Instantiate a scheme with the types the caller wrote.
@@ -454,6 +497,7 @@ instantiateWith spanValue scheme arguments
       let replacements = zip (map fst (schemeParams scheme)) (arguments <> inferred)
       mapM_ (obligationsFor spanValue replacements) (schemeBounds scheme)
       recordStaticSelection spanValue scheme replacements
+      recordInstantiation spanValue (map snd replacements)
       pure (substitute replacements (schemeType scheme))
 
 obligationsFor :: Span -> [(Text, Type)] -> (Text, [Type]) -> Checker ()
@@ -899,6 +943,7 @@ stringMethodType spanValue member = case member of
   "toBytes" -> pure (FunctionTypeValue False [] bytesType)
   "reverse" -> pure (FunctionTypeValue False [] stringType)
   "toInt" -> pure (FunctionTypeValue False [] (NominalType "Option" [integerType]))
+  "toIntRadix" -> pure (FunctionTypeValue False [integerType] (NominalType "Option" [integerType]))
   "toFloat" -> pure (FunctionTypeValue False [] (NominalType "Option" [floatType]))
   "toDecimal" -> pure (FunctionTypeValue False [] (NominalType "Option" [decimalType]))
   _ -> do

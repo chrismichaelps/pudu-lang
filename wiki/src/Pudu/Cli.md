@@ -167,7 +167,17 @@ Read arguments, detect the render style once, dispatch to the session, checker, 
 
 DEPTH 0.35 (SHALLOW by intent). It is the presentation boundary; deepening it would move language behaviour out of the library.
 
+## Desktop applications (#833)
+
+`pudu desktop <command> ...` runs [[Std Desktop Cli]] from the first library root that holds
+`Std/Desktop/Cli.pudu`, with the remaining arguments as the program's own. The compiler adds no
+packaging logic of its own: the tool is a Pudu program using the standard library.
+
 ## Grill Log
+
+- **Q:** Should `pudu desktop` be implemented in the compiler? **A:** No. _Rationale:_ packaging
+  is file, archive and process work the standard library already does, and keeping it in Pudu makes
+  the tool the same code an application can call. The compiler only locates the program.
 
 - **Q:** Which modules does `pudu build --native` lower? **A:** Every module of the compiled program, through `programNativeModules`; a construct still outside the native subset in any of them refuses at its own span (#539).
 
@@ -313,3 +323,24 @@ any library the host must link.
 - **Q:** Why share `--target` between packs and native targets? **A:** Both
   name where the artifact runs; `--native` already says which kind of artifact.
   _Rejected:_ a second `--platform` flag.
+
+## Simulator application (#916)
+
+`pudu build <file> --native --target ios-simulator-arm64 --app [-o Name.app]` writes a
+signed simulator application named after the program (`<Name>.app`, identifier
+`org.pudu.<Name>`) through [[Backend Toolchain App]]. `--app` without `--native`, with the
+device target, or with no target is refused with a message saying why. `--app` given
+twice is refused. The application output path must be vacant. An occupied path is
+reported as `E6006` and retains its contents.
+
+## Library exports (#899)
+
+`pudu build --native --target <ios target>` lowers through `lowerLibrary`, so
+the root module's exported functions become C functions declared in
+`pudu_program.h`.
+
+## Machine-readable API index (#1084)
+
+`apiPaths` backs `pudu api --json`. It refuses with no output when any compiled program has errors, and otherwise writes the document from `apiIndex` in [[Cli Api]]: schema 2, with each export's documentation shape, stability, `since`, `deprecated` and members. `version`, `module` and `name` keep their schema-1 meaning.
+
+`apiCheckPaths` backs `pudu api check --baseline <index.json> <files>`, routed from `main` next to the plain `api --json` route. It refuses with `no files given` when no path follows the baseline, and with `compilation failed` when any compiled program has errors. Otherwise it reads the baseline file, runs `apiCheck` of [[Cli Api]] against `apiIndex` of the current programs, writes the report to standard output, and exits with a failure status when the flag is set (verdict breaking or since-rewritten). A baseline that is not JSON is reported on standard error with the `pudu api check:` prefix and exits with a failure status. The classification itself is in [[Lifecycle Compat]].

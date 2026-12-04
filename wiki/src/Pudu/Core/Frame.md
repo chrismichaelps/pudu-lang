@@ -52,6 +52,12 @@ Resolved Grill Log: `FrameClosure` and `FrameCapture` values, the
 `FrameCallValue` terminator (closure first, then arguments), and the module's
 closure information.
 
+## Variant dispatch
+
+Resolved Grill Log: `FrameSwitchVariant` carries one retained subject slot,
+distinct numeric variant tags with local targets, and a default target.
+The edge selects the tag and leaves payload checks to its target block.
+
 ## Arrays and moves (#556)
 
 Resolved Grill Log: `FrameArray`, `FrameArrayMethod`, `FrameIndex` and the
@@ -86,6 +92,15 @@ source slot.
 ## Foreign calls (#850)
 
 `FrameForeign` holds the declaration and the argument slots of a foreign call.
+
+## Resolved Grill Log for #876 — Native callback lowering
+
+FrameCallback retains the operation and its evaluated handler or token slot.
+FrameForeign keeps callback positions separate from the Pudu operand list.
+
+## Resolved Grill Log for #877 — Post-call settlement
+
+FrameForeignSettle is an ordered, operand-free unit effect after loan writeback.
 
 ## Referenced by
 
@@ -159,3 +174,49 @@ carrier.
 
 `FrameBytesLiteral` is the frame value of `CoreBytesLiteral`: one value,
 one slot, whatever the length.
+
+## Module exports (#899)
+
+`frameModuleExports` carries [[Pudu Core IR Module]]'s export keys unchanged
+into the frame module, where [[Backend Emit Export]] reads them.
+
+## Stored callable dispatch (#956)
+
+Resolved Grill Log: A closure-target test reads its closure slot and names a linked body. Its result slot is Bool.
+
+## Kept constants (#999)
+
+- Value shapes `FrameConstantReady name`, `FrameConstantRead name` and `FrameConstantKeep name slot` read a kept constant: ready-check, read the kept value, or build and keep it into a slot.
+
+Resolved Grill Log (#999): **Q:** Why separate ready, read and keep shapes? **A:** The hit path needs only the read, while the miss path builds and stores the value, so the lowering branches on readiness instead of rebuilding. _Rejected:_ one shape that always rebuilds.
+
+Each kept cell holds its reference until the program ends. The first keep registers `pudu_constants_release` with `atexit` once, through `pudu_constants_arrange`, and that function releases every built cell by its type, so a kept value is never counted as memory the program lost and the allocation-balance tests stay exact. `emitConstants` records each cell's name and type, and `FrameConstantReady` carries the constant's type, so whichever read registers a cell first records the type its release needs. `constantRelease` in `Backend/Emit/Frame.hs` is rendered after the aggregate helpers because it calls their drop helpers. The full property suite passes 903 of 903.
+## Drop slots (#1028)
+
+`FrameFunction` gains `frameFunctionDrops`: the slots that own a value
+needing drop, newest first, with the glue function that drops each when a
+stop unwinds the frame.
+
+Resolved Grill Log: newest first matches the scope order the interpreter
+drops in, so both engines release the same values in the same order.
+
+## Internal reference release (#1028)
+
+`FrameRelease slot` decrements the slot's retained runtime reference and then
+zeros its cell. It preserves the user-level owner represented by the new
+aggregate or staged call operand. Slot traversal and compaction treat the
+release as a use and keep cleanup-table slots fixed.
+
+Resolved Grill Log: the operation is distinct from `FrameMove` and the
+needs-drop glue call. It is emitted only after another representation has
+retained the resource, so it cannot run a user destructor early.
+
+## Core raw release (#1028)
+
+`CoreRelease` releases one extra runtime reference after a completed result or
+call argument has acquired its own reference. It is not the language `drop`
+operation and never invokes a user-defined `Drop` implementation. Lowering
+preserves it as `FrameRelease` so slot liveness and reuse see the release.
+
+Resolved Grill Log: release only after the destination is established; a
+stopping operand leaves the owner intact for the ordinary unwind path.

@@ -310,7 +310,7 @@ fieldShape (Located _ field) =
 
 declarationShape :: Located Declaration -> Text
 declarationShape (Located _ declaration) = case declaration of
-  BindingDeclaration _ bindingKind name _ value ->
+  BindingDeclaration _ bindingKind name _ value _ ->
     bindingKindText bindingKind <> " " <> locatedValue name <> "=" <> expressionShape value
   InvalidDeclaration -> "invalid"
   _ -> "other"

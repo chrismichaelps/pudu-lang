@@ -61,8 +61,9 @@ skips invocation. Qualified calls pass their arguments as written.
 - **Q:** Are two modules' same-named types distinguished? **A:** Here, yes, by
   canonical key, as checking types the call. The evaluator collides on them
   (#550); conformance for that case waits for its fix.
-- `&mut self` still refuses at the parameter type, because no place writeback
-  exists yet.
+- A checked receiver or qualified method can lend `&mut self` through its
+  place. The synthesized iteration calls require the read-only receiver and
+  value state of the checked Sequence protocol.
 
 ## Dependencies and consumers
 
@@ -101,6 +102,11 @@ A method of a dynamic value holds its receiver, then its arguments, in locals
 before matching on the type the receiver holds, as every other receiver call
 runs under [[Callee First Call Evaluation]].
 
+When any held operand owns a temporary, its dispatch local is adopted by the
+current scope. The selected arm stages and validates the actual call arguments
+before releasing those owners; an unmatched receiver or a failed projection
+leaves the values available to unwind cleanup.
+
 ## Referenced by
 
 [[Compiler Lower]] · [[Compiler Lower Body]] · [[Native Trait Methods]]
@@ -121,9 +127,9 @@ lowered again from the state before the ordinary attempt, through
 [[Compiler Lower Loan]]'s `lowerLoanedOperands`: a receiver call first
 retains its receiver, which lends whatever place it names, then its arguments; a
 qualified call's operands are arguments in order. Lowering is a pure state
-function, so the discarded attempt leaves nothing behind. Only `for`-loop
-protocol calls still go straight to `invoke`, whose loans refuse at the
-`&mut` type. A bound method value lifts the written call, so a loaned
+function, so the discarded attempt leaves nothing behind. The `for`-loop
+protocol calls still go straight to `invoke`. A checked `for` requires a
+read-only receiver and passes its state by value. A bound method value lifts the written call, so a loaned
 method held as a value writes back to the copy of the receiver it holds, as
 the evaluator's `closureSelf` does. See [[Native Mutable Loans]].
 
@@ -217,3 +223,134 @@ its parameter's type, so a constructor parameter (`F[_]`) works plain and
 through a trait. Resolved Grill Log: dynamic dispatch is a match over the
 program's implementations, not a table of addresses; written, elaborated and
 inferred arguments all select the same instance.
+
+## Receiver failure spans (#958)
+
+A receiver lent with `&mut self` is read with readHeldAtKeys, so a bad key or
+range fails at the place where it was written, as a `&self` receiver does. Its
+writeback still stores at the root.
+
+## Forwarding a dynamic method's loan (#956)
+
+Resolved Grill Log: read the loaned argument positions from the checked
+member type. A single name in one of those positions lends its existing
+place, just as it does in an ordinary call. Preserve the receiver and
+argument evaluation order and the dispatch arm's writeback ordering.
+
+## Dynamic dispatch keys (#956)
+
+Resolved Grill Log: take the full trait key from the dynamic carrier and
+the implementation owner from the variant's held type. Variant tags label
+the match and writeback. They do not select the method namespace.
+
+## Transfers before dynamic dispatch (#956)
+
+Resolved Grill Log: a receiver or argument that transfers control finishes
+the preceding operand effects. A partial argument list never reaches any
+implementation and never produces loan finals to write back.
+
+## Universal text method on a dynamic view (#956)
+
+Resolved Grill Log: a selected trait member keeps its checked dispatch.
+The universal fallback selects the held value first and then uses ordinary
+member resolution. Receiver evaluation precedes any selected member work.
+
+## Noncallable fields selected through a dynamic view (#956)
+
+Resolved Grill Log: a universal text call can select a definitely
+noncallable field at runtime. Read the field after evaluating the receiver
+and emit the ordinary call failure using that value's kind.
+
+## Runtime layouts in stored methods and builtins (#956)
+
+Resolved Grill Log: A synchronous method instance uses a native copy when its operands carry checked values in runtime alternative layouts. A dynamic call projects the result of its selected implementation.
+
+## Native layouts in dynamic mutable calls (#956)
+
+Resolved Grill Log: specialize each implementation on its actual
+arguments. Project compatible arm results to a common result tuple
+before publishing finals through the original places.
+
+Resolved Grill Log: when a dynamic receiver's final is broader than
+its original place, record the layout demand for the next lowering pass.
+
+## Held receiver fallback (#956)
+
+Resolved Grill Log: when a selected receiver does not supply the
+written builtin, use its nominal implementation if it declares one.
+The retained receiver is read once through its actual carrier.
+
+## Exact dynamic Int payloads
+
+Resolved Grill Log: The exact Int variant selects the Int implementation by nominal owner. A mutable final is reprojected into the dynamic trait so a changed payload layout uses the matching variant.
+
+## Held declared method receivers
+
+Resolved Grill Log: An ordinary declared call selects the held nominal receiver before lowering argument expressions. Matching owner and type arguments reuse the admitted instance. Other held values reuse the shared member dispatch.
+
+Resolved Grill Log: After selecting a different owner, specialize
+that declaration using its bound callable fact. The original member's
+signature cannot infer a different implementation's generic arguments.
+[[Compiler Lower Method Value]] supplies the shared bound signature.
+
+## Method argument counts
+
+Resolved Grill Log: ordinary and dynamically selected invocations
+pass the selected implementation's supplied count after projecting
+the written operands. Loaned calls use the same count convention
+without adding the hidden count to the loan positions.
+
+[[Compiler Lower Default]]
+
+## Mutable declared receiver selection
+
+Resolved Grill Log: retain the receiver and its eligible place before
+resolving the member or evaluating arguments. Pass the place through
+held alternatives. The selected declaration determines receiver and
+argument loans and writes finals back through the original places.
+
+Resolved Grill Log: universal text conversion shares the retained
+member selector so a held declaration can replace the checked
+renderer and write back its final.
+
+Resolved Grill Log: a prepared place read can allocate native locals
+for held slice bounds before dispatching a dynamic member.
+
+Resolved Grill Log: a checked trait member stays with its trait. Declared method lookup on a held receiver whose type lacks that trait's implementation finds no member, and the call reports the missing member with the written, trait-qualified name, as evaluation does.
+## Drop glue calls (#1028)
+
+`invokeLent` and `unselected` are exported so the drop glue can call a
+type's own `drop` with the value whole, as a lent call that borrows the
+value it is given.
+
+Resolved Grill Log: the glue calls the implementation through the same
+dispatch the program uses, so a trait-qualified or inherited `drop` is
+reached the same way.
+## Owned method operands (#1028)
+
+A by-value receiver and its arguments remain owned while the receiver and arguments are evaluated and while the selected signature projects them. A direct method call transfers those owners at the call boundary; a dynamic method transfers only in the matched implementation arm. A failed selection leaves the source owners for cleanup.
+
+Resolved Grill Log: a lent receiver is not adopted by the call. Preserve receiver-first order and the existing loan writeback path.
+
+## A runtime copy of a dynamic receiver (#1028 audit)
+
+A call whose argument carries a runtime layout the declared parameter does not
+get a native copy of the callee whose parameters carry the argument's own
+type. For a `dynamic Trait` parameter, that copy holds a concrete value while
+the body's checked facts still name the trait's sum. The receiver is therefore
+put back in its variant before the dispatch match, so the match has a subject
+of the trait's own sum and the frame lowering finds the layout it needs.
+
+A mutable receiver holds a choice of the concrete types assigned to it, so the
+same copy reads a choice where the facts name the trait's sum. Each
+alternative of that choice is the variant of the type it carries, and the
+dispatch match reads those variants.
+
+Resolved Grill Log: the copy exists to carry the argument's layout, not to
+change what the body means. The body's facts still name the dynamic type, so
+the receiver is widened into the variant the trait's sum gives it. Reading the
+copy's concrete type instead would make the body's dispatch depend on which
+copy the caller reached, and a variant pattern would be matched against a
+value that has no variants. A choice names its alternatives by position, so
+the variants are found through the payload each alternative carries rather
+than through the trait's own tags.

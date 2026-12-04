@@ -85,10 +85,17 @@ Dispatch on the built-in tag and the argument shapes, answering with a value or 
   here because effects have no static vocabulary to check against.
 - **Q:** Why decompose `Eval.Builtin` into child layers (`Array`, `String`, `Collection`, `Numeric`)? **A:** To scale the runtime architecture into bounded child modules strictly under 200 lines each, isolating distinct method families and scalar conversion logic while preserving the single re-exporting coordinator for zero API regression. _Rationale:_ callers retain complete source compatibility through `Pudu.Eval.Builtin`.
 
+Resolved Grill Log: `urlEncodeComponent` (issue #1007) dispatches to `callUrlEncode` and counts as a hashing builtin, so constants may fold through it.
 
 ## Binary64 kernels
 
 Re-exports `callFloatKernel` from [[Eval Builtin Numeric]] for [[Eval Call]]. No logic here.
+
+## Ed25519 (#833)
+
+`ed25519PublicKeyRaw` and `ed25519SignRaw` answer `Option[Bytes]` (none for a seed that is not 32
+bytes) and `ed25519VerifyRaw` a `Bool`. These are the Ed25519 builtins, wrapped by `Std.Crypto`; all three are pure and foldable like the
+module's other hashing builtins.
 
 ## Referenced by
 
@@ -252,3 +259,11 @@ shape/arity retains E7001/E7003 at the call span.
 Resolved Grill Log: scalar boundaries constrain text slices, not byte reads;
 return an exact UInt8 and keep naming, typing, installation and pure dispatch
 synchronized. Existing text primitives and packed identities are unchanged.
+
+Resolved Grill Log: `htmlRender` dispatches to [[Eval Html Render]] and is pure, so constants fold through it.
+
+## httpHeaderPairs dispatch (#1021)
+
+`HttpHeadersBuiltin` dispatches to `callHttpHeaders` in [[Eval Http Headers]]. The builtin is pure and counts with the other pure builtins for constant folding.
+
+Resolved Grill Log: pure like `urlEncodeComponent`, so constants may fold through it.

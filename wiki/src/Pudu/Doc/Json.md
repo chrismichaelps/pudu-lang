@@ -26,8 +26,15 @@ Emit the documentation index in the shape an editor or a search server consumes.
 ```haskell
 encodeIndex :: DocIndex -> Text
 encodeEntry :: DocEntry -> Text
-escapeJson :: Text -> Text
+escapeJson :: Text -> Text  -- re-exported from Json Escape
 ```
+
+### Lifecycle object
+
+An entry whose lifecycle is annotated carries a `lifecycle` object after its existing fields. Its
+contents are the fields of [[Lifecycle Json]]: `since` when declared, `stability` always, and
+`deprecated` when declared. An unannotated entry has no `lifecycle` key, so a consumer that does not
+know the field can read an entry exactly as before.
 
 ### Governance
 
@@ -45,8 +52,8 @@ escapeJson :: Text -> Text
 
 ### Linkage
 
-- **Requires:** [[Doc Index]], [[Doc Signature]].
-- **Consumed by:** [[Pudu CLI]], [[Doc Site]].
+- **Requires:** [[Doc Index]], [[Doc Signature]], [[Json Escape]], [[Lifecycle Json]].
+- **Consumed by:** [[Pudu CLI]], [[Doc Site]], [[Cli Api]].
 
 ## Algorithm
 

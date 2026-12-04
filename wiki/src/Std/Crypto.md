@@ -19,7 +19,10 @@ runtime's digest, because the HTTP server takes one per response for its ETag. T
 are `sha256`, `sha512`, `sha3_256`,
 `sha3_512`, `blake2b256`, `blake2b512`, `hmacSha256`, `hmacSha512`, `bytesMatch`, `derive`, `seal`, and
 `open`; `keyLength`, `nonceLength`, `newKey`, and `newNonce` state and produce the key material sealing
-needs.
+needs. RFC 5869 HKDF-SHA256 (`hkdfExtract`, `hkdfExpand`, `hkdfSha256`), RFC 7748 X25519
+(`x25519PublicKey`, `x25519SharedSecret`, rejecting all-zero small-order shared secrets), and RFC 8032
+Ed25519 (`ed25519PublicKey`, `ed25519Sign`, `ed25519Verify`, enforcing `S < L`, canonical `y < p`, and
+non-small-order public keys) provide key derivation, key exchange, and asymmetric signing.
 
 ## Governance and algorithm
 

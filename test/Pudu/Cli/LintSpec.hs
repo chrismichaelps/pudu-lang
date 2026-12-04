@@ -118,7 +118,7 @@ testMalformedPolicy = withlish $ \root -> do
   TextIO.writeFile path boolSource
   TextIO.writeFile (root </> "pudu.toml") (Text.unlines
     [ "[lint]"
-    , "allow = [\"W7102\"]"
+    , "allow = [\"W7199\"]"
     ])
   result <- lintCommand PlainStyle [path]
   pure $ conjoin

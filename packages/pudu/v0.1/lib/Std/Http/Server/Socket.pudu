@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Http.Server.Socket
 
 import Std.Buffer as Buffer
@@ -77,6 +78,10 @@ export fn accept(
   permittedOrigins: &Array[Str]
 ) -> Result[Http.Response, SocketError] {
   if !isUpgrade(request) { return Err(NotAnUpgrade) }
+  if let Some(_) = Route.header(request, "transfer-encoding") { return Err(NotAnUpgrade) }
+  if let Some(cl) = Route.header(request, "content-length") {
+    if cl.trim() != "0" { return Err(NotAnUpgrade) }
+  }
   originAllowed(request, permittedOrigins) ?
   let offered = Route.header(request, "sec-websocket-key")
   if let Some(key) = offered {
@@ -162,6 +167,7 @@ export fn decode(source: &Bytes, limit: Int) -> Result[(Frame, Int), SocketError
   let available = ByteSeq.length(source)
   if available < 2 { return Err(Incomplete) }
   let first = octet(source, 0)
+  if (first & 112) != 0 { return Err(UnknownOpcode(first)) }
   let second = octet(source, 1)
   let masked = second >= 128
   if !masked { return Err(Unmasked) }
@@ -171,19 +177,24 @@ export fn decode(source: &Bytes, limit: Int) -> Result[(Frame, Int), SocketError
   if stated == 126 {
     if available < 4 { return Err(Incomplete) }
     count = octet(source, 2) * 256 + octet(source, 3)
+    if count < 126 { return Err(UnknownOpcode(first % 16)) }
     at = 4
   } else {
     if stated == 127 {
       if available < 10 { return Err(Incomplete) }
+      if octet(source, 2) >= 128 { return Err(TooLarge(limit)) }
       count = 0
       var index = 2
       while index < 10 {
         count = count * 256 + octet(source, index)
         index = index + 1
       }
+      if count < 65536 { return Err(UnknownOpcode(first % 16)) }
       at = 10
     }
   }
+  let op = first % 16
+  if op >= 8 && (first < 128 || count > 125) { return Err(UnknownOpcode(op)) }
   // Checked before a byte of it is taken.
   if count > limit { return Err(TooLarge(limit)) }
   if available < at + 4 + count { return Err(Incomplete) }
@@ -367,7 +378,10 @@ export fn explain(problem: &SocketError) -> Str {
 
 fn headerHas(request: &Route.Request, name: Str, wanted: Str) -> Bool {
   if let Some(held) = Route.header(request, name) {
-    held.toLower().contains(wanted)
+    for part in held.split(",") {
+      if part.trim().toLower() == wanted { return true }
+    }
+    false
   } else {
     false
   }

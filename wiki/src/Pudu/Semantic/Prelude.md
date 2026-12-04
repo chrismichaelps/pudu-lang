@@ -81,6 +81,8 @@ DEPTH 0.30 (SHALLOW by intent). It is a single normative list; deepening it befo
 - **Q:** Are wired-in and prelude names one list or two? **A:** Two, in separate scope layers. _Rationale:_ splitting wired-in types from the prelude module is what makes the prelude replaceable while keeping primitives inviolable, and Pudu wants both properties. _Rejected:_ one flat builtin list, which would make `Int` shadowable and `Drop` unremovable — precisely backwards.
 - **Q:** How is the implicit import disabled? **A:** By importing the prelude explicitly. _Rationale:_ it reuses syntax the language already has instead of adding a pragma or compiler flag. _Rejected:_ a `NoImplicitPrelude`-style flag before the language has any flags.
 
+Resolved Grill Log: `urlEncodeComponent` (issue #1007) is a discoverable primitive name, and its signature and execution stay in the checker and evaluator.
+
 ## Cryptographic primitive names
 
 The pure value vocabulary includes `sha3_256Of`, `sha3_512Of`, `blake2b256Of`, `blake2b512Of`,
@@ -226,6 +228,11 @@ evaluation agree. A module may shadow a kernel name like any prelude value.
 
 Lane kernel names are listed from `laneKernels` beside them.
 
+## Desktop and signature names (#833)
+
+Reserves the Ed25519, WebView, `modifiedTime` and `executablePath` names so name resolution and
+checking agree on them.
+
 ## Referenced by
 
 [[src/Pudu/Semantic/_MOC]] · [[Name Resolution]] · [[grammar/pudu]]
@@ -259,3 +266,15 @@ shape/arity retains E7001/E7003 at the call span.
 Resolved Grill Log: scalar boundaries constrain text slices, not byte reads;
 return an exact UInt8 and keep naming, typing, installation and pure dispatch
 synchronized. Existing text primitives and packed identities are unchanged.
+
+## Joined scope retirement (#480)
+
+Register mutexClose as an ordinary primitive value name. Resolved Grill Log: naming owns neither signature nor lifecycle policy.
+
+Resolved Grill Log: `htmlRender` is a prelude name.
+
+## httpHeaderPairs name (#1021)
+
+`httpHeaderPairs` is in the prelude name list beside `urlEncodeComponent`, so a program names it without an import.
+
+Resolved Grill Log: the name appears in every layer that lists prelude names, so resolution and checking cannot disagree.

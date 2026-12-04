@@ -1,18 +1,23 @@
+@since("0.1.0")
 module Std.Html.Stream
 
 import Std.Bytes as ByteSeq
 import Std.Html as Html
 
 /// Stylesheet source the caller has explicitly accepted as markup-adjacent code.
+@since("0.1.1")
 export type TrustedCss = { written: Str }
 
 /// Reusable bytes for an early document head.
+@since("0.1.1")
 export type PreparedHead = { bytes: Bytes }
 
 /// Why a suspense boundary identifier was refused.
+@since("0.1.1")
 export type BoundaryError = { boundaryId: Str }
 
 /// A validated placeholder and the fallible typed content requested later.
+@since("0.1.1")
 export type Deferred = {
   initial: Bytes,
   boundaryId: Str,
@@ -22,9 +27,11 @@ export type Deferred = {
 const BOUNDARY_CHARACTERS: Str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
 /// Marks reviewed stylesheet source for safe head preparation.
+@since("0.1.1")
 export fn trustedCss(written: Str) -> TrustedCss { TrustedCss{written: written} }
 
 /// Prepares a reusable head from typed destinations, escaped text, and explicit CSS.
+@since("0.1.1")
 export fn prepareHead(
   title: Str,
   meta: &Array[(Str, Str)],
@@ -63,6 +70,7 @@ export fn prepareHead(
 }
 
 /// The immutable bytes retained by a prepared head.
+@since("0.1.1")
 export fn headBytes(prepared: &PreparedHead) -> Bytes { prepared.bytes }
 
 /// Generates the early flush HTML document head strictly bounded for 1-RTT delivery.
@@ -131,6 +139,7 @@ export fn renderSuspended(
 }
 
 /// A typed fallback inside a validated suspense boundary.
+@since("0.1.1")
 export fn placeholder(boundaryId: Str, fallback: &Html.Html) -> Result[Bytes, BoundaryError] {
   let _checked = checkBoundary(boundaryId) ?
   let rendered = Html.render(fallback).toBytes()
@@ -138,6 +147,7 @@ export fn placeholder(boundaryId: Str, fallback: &Html.Html) -> Result[Bytes, Bo
 }
 
 /// Typed resolved content for a validated suspense boundary.
+@since("0.1.1")
 export fn replacement(boundaryId: Str, content: &Html.Html) -> Result[Bytes, BoundaryError] {
   let _checked = checkBoundary(boundaryId) ?
   let rendered = Html.render(content).toBytes()
@@ -145,6 +155,7 @@ export fn replacement(boundaryId: Str, content: &Html.Html) -> Result[Bytes, Bou
 }
 
 /// A typed error fallback for a validated suspense boundary.
+@since("0.1.1")
 export fn errorReplacement(
   boundaryId: Str,
   fallback: &Html.Html
@@ -155,6 +166,7 @@ export fn errorReplacement(
 }
 
 /// The initial and resolved chunks for one validated typed boundary.
+@since("0.1.1")
 export fn suspended(
   boundaryId: Str,
   fallback: &Html.Html,
@@ -166,6 +178,7 @@ export fn suspended(
 }
 
 /// Prepares only a typed fallback; the content producer remains uncalled.
+@since("0.1.1")
 export fn defer(
   boundaryId: Str,
   fallback: &Html.Html,
@@ -176,9 +189,11 @@ export fn defer(
 }
 
 /// The bytes available before deferred content is requested.
+@since("0.1.1")
 export fn deferredInitial(deferred: &Deferred) -> Bytes { deferred.initial }
 
 /// Requests deferred typed content and produces its replacement chunk.
+@since("0.1.1")
 export fn resolveDeferred(deferred: &Deferred) -> Result[Bytes, Str] {
   let content = deferred.producer() ?
   match replacement(deferred.boundaryId, &content) {

@@ -1,3 +1,5 @@
+@since("0.1.4")
+@unstable("ark")
 module Ark.Core.Handle
 
 /// A slot index and the generation it was issued under.

@@ -73,6 +73,9 @@ Supporting judgements:
   before typing, and a non-variant member through a type reports `E3034` during typing.
 - A module qualifier names a namespace and has no runtime value. Bare value use reports E2010; selected exported values and ordinary lexical shadows retain their value identity.
 - Imports never re-export implicitly.
+- A module can export a type alias. Qualified constructor lookup still requires
+  a constructor export from the named module. A missing export reports
+  `E3033`, including when the module exports only types.
 - Ambiguous unqualified references are errors with related spans for every candidate.
 - Trait method lookup considers inherent methods first, then in-scope traits; multiple applicable trait methods require qualification.
 - Cyclic module imports are allowed only for declaration signatures. Module-scope values are compile-time constants, so initialization cycles and module-load execution do not exist.
@@ -211,7 +214,7 @@ drop p:                     Available → Moved
 - Safe callers cannot be required to uphold undocumented invariants. A safe wrapper validates inputs or encodes the invariant in its types.
 - Foreign integer sizes, calling convention, struct layout, exception behavior, allocation ownership, thread safety, and nullability are explicit in foreign declarations.
 - Foreign integers preserve their declared signedness over the complete supported width, including the upper half of `UInt64`. `Str` crosses as UTF-8 independent of process locale; invalid returned bytes are a typed runtime refusal. `()` is result-only, foreign functions have at most 32 arguments, and each record has at most 32 immediate scalar, text, or nested record fields. Opaque handles remain top-level so their liveness lease and owned-result release cannot be bypassed. Every restriction is checked at the declaration.
-- A foreign block may declare opaque nominal handle types. An owned or counted handle result names one same-block release function taking exactly that handle and returning unit or a fixed-width integer status. Implicit release discards the status. Borrowed results carry no release obligation. Null results, use after release, and repeated release are runtime refusals.
+- A foreign block may declare opaque nominal handle types. An owned or counted handle result names one same-block release function taking exactly that handle and returning unit or a fixed-width integer status. Implicit release discards the status. Borrowed results carry no release obligation. Null results, use after release, and repeated release are runtime refusals. A foreign parameter may be `Option` of a declared handle type: `None` crosses as a null pointer, and `Some` crosses as a handle that must be live, as a bare handle must (#935).
 - [[ADR-0019-getting-a-value-back-out-of-a-library]] defines implemented output slots. The Pudu
   result is a tuple of native result followed by slots; scalar and record slots assert total
   initialization, while null text and owned-handle pointers become `None`. Duplicate produced

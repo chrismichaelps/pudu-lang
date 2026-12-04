@@ -1,0 +1,75 @@
+@since("0.1.4")
+module Std.Concurrent.Timer
+
+import Std.Concurrent.Cancel as Cancel
+import Std.Time as Time
+
+const NANOS_PER_MILLI: Int = 1000000
+
+/// Sleep for up to `millis`, waking early if `token` fires.
+/// Returns `true` if the full duration elapsed, `false` if cancelled.
+export fn sleepCancelable(millis: Int, token: &Cancel.Token) -> Bool {
+  if millis <= 0 { return !Cancel.stopped(token) }
+  match Cancel.pause(token, millis) {
+    case Ok(_) => true
+    case Err(_) => false
+  }
+}
+
+/// A drift-free periodic monotonic ticker.
+///
+/// Rather than sleeping a full interval after each tick's work completes (which
+/// accumulates drift), `Ticker` advances its deadline in fixed multiples of
+/// `intervalNanos` and skips any missed intervals cleanly.
+export type Ticker = {
+  intervalNanos: Int,
+  startedNanos: Int,
+  mut nextDeadlineNanos: Int,
+  mut ticks: Int,
+}
+
+/// Create a periodic ticker firing every `intervalMillis` milliseconds (minimum 1 ms).
+export fn ticker(intervalMillis: Int) -> Ticker {
+  let stepMillis = if intervalMillis < 1 { 1 } else { intervalMillis }
+  let stepNanos = stepMillis * NANOS_PER_MILLI
+  let nowNanos = Time.monotonicNanos()
+  Ticker {
+    intervalNanos: stepNanos,
+    startedNanos: nowNanos,
+    nextDeadlineNanos: nowNanos + stepNanos,
+    ticks: 0,
+  }
+}
+
+/// Wait until the next tick or until `token` fires.
+/// Returns `true` when the tick fired, `false` if cancelled before the deadline.
+export fn nextTick(target: &mut Ticker, token: &Cancel.Token) -> Bool {
+  if Cancel.stopped(token) { return false }
+  let nowNanos = Time.monotonicNanos()
+  let remainingNanos = target.nextDeadlineNanos - nowNanos
+  if remainingNanos > 0 {
+    let waitMillis = (remainingNanos + NANOS_PER_MILLI - 1) / NANOS_PER_MILLI
+    if !sleepCancelable(waitMillis, token) { return false }
+  }
+  let afterNanos = Time.monotonicNanos()
+  var next = target.nextDeadlineNanos + target.intervalNanos
+  if next <= afterNanos {
+    let behind = afterNanos - next
+    let skipped = (behind / target.intervalNanos) + 1
+    next = next + skipped * target.intervalNanos
+  }
+  target.nextDeadlineNanos = next
+  target.ticks = target.ticks + 1
+  true
+}
+
+/// Milliseconds elapsed since this ticker was created.
+export fn elapsedMillis(source: &Ticker) -> Int {
+  let delta = Time.monotonicNanos() - source.startedNanos
+  if delta <= 0 { 0 } else { delta / NANOS_PER_MILLI }
+}
+
+/// Total number of ticks delivered so far.
+export fn tickCount(source: &Ticker) -> Int {
+  source.ticks
+}

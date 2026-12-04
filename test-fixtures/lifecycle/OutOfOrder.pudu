@@ -1,0 +1,16 @@
+module OutOfOrder
+
+@since("0.1.4")
+export type Box = {
+  @since("0.1.2") width: Int,
+}
+
+@since("0.1.4")
+@deprecated("0.1.2", "replaced before it existed")
+export fn early() -> Int { 0 }
+
+@since("0.1.4")
+@stabilized("0.1.4")
+export fn same() -> Int { 0 }
+
+export fn main() -> Int { early() + same() }

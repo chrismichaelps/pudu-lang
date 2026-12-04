@@ -27,6 +27,15 @@ three on glibc) reaches a written expectation only through a relation, and
 hostLibraryPrograms prints such kernels in full with the interpreter's
 output on the same machine as the only expectation.
 
+Resolved Grill Log: use an odd number of lanes and non-finite operands in
+each zip operation, so a vectorized implementation must also preserve the
+scalar tail, signed zero and unordered comparisons.
+
+## Mutex close (#935)
+
+The mutex program checks immediate retirement, self-close, repeated close and
+rejection of new owners while a closer waits for another thread to release.
+
 ## Referenced by
 
 [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[Native Host Services]]
@@ -38,3 +47,7 @@ Resolved Grill Log: Compare invalid desktop calls and their error precedence wit
 ## Native audio (#857)
 
 Resolved Grill Log: Compare audio validation and unsupported operations against the interpreter.
+
+## Native task result layouts (#956)
+
+Resolved Grill Log: cover deferred tasks with stored callable inputs, selected success layouts and scope failures across joined and awaited tasks.

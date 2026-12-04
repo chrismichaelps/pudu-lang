@@ -25,10 +25,14 @@ tags: [moc, module]
 - [[Type Interface Spec]] — imported generic and late-alias checks and callback refusals.
 
 - [[Type Check Pattern Spec]] — correlated product coverage and missing-pattern diagnostics.
+- [[Type Drop]] · [[Type Ownership]] — needs-drop decision and the whole-module move walk (#1028).
+- [[Type Ownership Declaration]] · [[Type Ownership Flow]] · [[Type Ownership Pattern]] — `Drop` shape, move state and pattern ownership (#1028).
+- [[Type Check Ownership Spec]] — move, escape and `Drop`-shape diagnostic contracts (#1028).
 
 - [[Type Boundary]] — the phase entry point and the published type map.
 - [[Type Value]] — formed types, schemes, and how a type is rendered.
 - [[Type Substitution]] — total rigid substitution preserving function contracts.
+- [[Type Check Attribute]] — declared attribute names, argument arity and literal kinds (E3104/E3105).
 - [[Type Check Derive]] — generic canonical trait contract validation for every derive.
 - [[Type Check Derive Spec]] — trait-independent contract and scoped obligation regressions.
 - [[Type Env]] — checker state, name frames, declared shapes, and diagnostics.
@@ -42,6 +46,7 @@ tags: [moc, module]
 - [[Type Check Collection]] — post-inference collection-literal boundary diagnostics.
 - [[Type Marker]] — the compiler-controlled `Copy`, `Send`, and `Sync` markers, decided structurally.
 - [[Type Exhaust]] — match coverage and arm reachability.
+- [[Type Check Static]] — constructor arguments of a `@static_function` type must name module-level functions (E3103).
 - [[Type Check Call]] — what a call's callee refers to, resolved against the implementation it will run.
 - [[Check Place]] — what an assignment may write, what `&mut` may lend, and where an exclusive reference may be written or held.
 - [[Type Check Safety]] — compile-time purity and unsafe capabilities, the two transitive checks of what a body may reach.

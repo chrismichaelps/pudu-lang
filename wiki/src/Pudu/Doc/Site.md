@@ -39,6 +39,11 @@ renderSite :: DocIndex -> Text
   otherwise it is a name. Name results rank exact, prefix, infix, then subsequence matches. Shape
   results preserve the same exact, reordered-arguments, contained-arguments, and result-only
   ladder, including the asymmetric meaning of signature and query variables.
+- Each result card shows lifecycle badges beside its kind and module, when the entry carries a
+  `lifecycle` object ([[Doc Json]]). A badge is present only for a declared fact: `since` for the
+  introducing release, `unstable` with its feature, `stabilized` with its release, and `deprecated`
+  with its release and, when declared, the replacement path. An entry with no lifecycle facts shows
+  no badge. Unstable and deprecated badges carry their own colour class, so the two read apart at a glance.
 - Search is progressive, submit-capable, and reflected in the `q` URL parameter. A linked query
   therefore opens to the same result set without requiring a server route.
 - The initial page shows the index in declaration order. Blank input restores that state; a
@@ -52,7 +57,7 @@ renderSite :: DocIndex -> Text
 
 ### Linkage
 
-- **Requires:** [[Doc Json]], [[Doc Query]], [[Doc Search]].
+- **Requires:** [[Doc Json]], [[Doc Query]], [[Doc Search]], [[Lifecycle Json]].
 - **Consumed by:** [[Pudu CLI]].
 
 ## Algorithm

@@ -28,6 +28,15 @@ Option results are built in Core from a test and a read, so the runtime
 never names a sum's layout except where a codec builds a whole tree.
 Rejected: one lowering function per builtin.
 
+Resolved Grill Log: `urlEncodeComponent` (issue #1007) is a fixed primitive, so direct calls and callable bodies share its guard and blame.
+
+## Binary codec (#935)
+
+The binary entries require the checked `Std.Binary.Node` variants and
+payloads. The writer uses a required box answer with E7001 when absent.
+The reader uses the host outcome channel to construct `Result[Node, Str]`.
+Direct calls and builtin values share those paths.
+
 ## Referenced by
 
 [[Compiler Lower Primitive]] · [[Compiler Lower Intrinsic]] · [[Native Builtin Kernels]]
@@ -41,3 +50,11 @@ The kernel's host primitives are split into [[Compiler Lower Kernel Host]]
 `KernelHost` answers direct calls through the same validated signature
 machinery as the other kernels. Resolved Grill Log: the split keeps each
 module focused; no host name is claimed by another family.
+
+Resolved Grill Log: `htmlRender` resolves the program's own `Std.Html.Html` layout; a page type with other variants is not lowered.
+
+## httpHeaderPairs (#1021)
+
+`httpHeaderPairs` is a fixed primitive with one `Str` parameter and the answer `Array[(Str, Str)]`, lowered through `KernelHttpHeaders`.
+
+Resolved Grill Log: a direct call and a callable value share one guard and blame, as `urlEncodeComponent` does.

@@ -28,7 +28,7 @@ lowerFunctionBodyWith :: LowerExpression -> LowerBlock -> Located Function -> Co
 
 ## Entry boundaries
 
-An entry takes no parameters and passes shared function admission. A plain
+The generated entry has no ABI parameters and passes shared function admission. A plain
 entry reports the admitted carrier of its body: integer, Bool, float, Str,
 Char, tuple, record, sum, function, array, tree, range, bytes, Decimal,
 foreign handle, unit or Never's unit ABI. An async entry is awaited immediately: the body is
@@ -55,14 +55,59 @@ direction.
 
 ## Entry parameters (#871)
 
-An entry whose first parameter has no default compiles to the evaluator's
-stop: E7003 "missing argument for parameter <name>" at the entry's name,
-before any body effect. An entry whose first parameter has a default stays
-refused until default evaluation at the entry is lowered.
+An argument-free entry binds defaults in declaration order using its checked
+parameter carriers. Each default sees earlier bindings. The first missing
+required parameter reports E7003 at the entry name after preceding effects.
+A default that stops prevents later defaults and the body from running.
+The async entry captures the bound values into its task.
 
-Resolved Grill Log: the native program reports what `pudu run` reports
-rather than refusing a program checking accepts.
+Resolved Grill Log: keep the generated ABI parameterless and use ordinary
+Core declarations for entry defaults. The body and async task retain their
+existing reporting paths.
+
+## Resolved Grill Log for #876 — Native callback lowering
+
+A callback token can return from an ordinary lowered function as its nominal
+native scalar.
 
 ## Referenced by
 
 [[Compiler Lower Body]] · [[src/Pudu/Compiler/_MOC]] · [[Pudu Cabal Manifest]]
+
+## Runtime carriers at the body boundary (#956)
+
+Resolved Grill Log: project a tail into the current signature and
+publish any further carrier discovered for an internal body. A
+different carrier is admitted only while the worklist settles the
+compatible caller and callee layout.
+
+## Native task result layouts (#956)
+
+Resolved Grill Log: Return the settled task closure from internal async functions. Keep the declared signature at fixed boundaries.
+
+Resolved Grill Log: async entry reporting reads the selected Result
+layout, including when the failure payload uses an alternate native
+carrier. It keeps the entry's status convention.
+
+## Dynamic defaults
+
+Resolved Grill Log: project a selected default into the checked
+dynamic parameter layout before the entry binds it.
+
+## Owned parameters and the closed body (#1028)
+
+A function's parameters are adopted before its body is lowered, so a
+parameter that owns a value needing drop is dropped when the function's scope
+ends. The body is then closed through `closingScope`, which keeps the body's
+result, drops what the scope owns, and leaves a body that never returned
+alone.
+
+Resolved Grill Log: parameters are ordinary owned binders of the callee; the
+caller's move facts decide whether the callee holds the only reference.
+
+## Async parameter ownership (#1028)
+
+A named async function passes the ownership set of its parameters, from
+`ownedLocals`, to `lowerTask`, so its task drops them when the body ends. The
+async entry passes the empty set: its parameters are defaults bound before the
+task and are captured into it. The named-function path reads its parameter locals through one `parameterLocals` binding, shared by the async and ordinary branches.

@@ -41,11 +41,10 @@ CompileResult, never an errored program. Missing facts refuse at the module span
 
 ## Algorithm and invariants
 
-- The root module must exist and compile (the caller refuses errored programs
-  first); the entry must be a plain, non-async function with no parameters, no
-  type parameters, and a block body. The entry keeps milestone 1's rule: its
-  declared return annotation is not consulted, its result type comes from the
-  body or its explicit returns, and that result must be `Int`, `()`, or Never. A Never-only entry uses the unit C ABI.
+- The root module must compile and identify one entry. The compiler preserves
+  the checked return carrier for entry propagation, including parameterized
+  entries. [[Compiler Lower Function Body]] binds defaults before lowering
+  the argument-free ABI entry and handles synchronous and async reporting.
 - Only functions *reachable from the entry* are validated, lowered, and
   carried. The table of top-level functions is built in declaration order; the
   worklist starts at the entry, and every call discovered while lowering a
@@ -195,6 +194,28 @@ holding another module's aliases, refused.
 
 Each module scope records its foreign declarations' targets, the symbol defaulting to the function's name.
 
+## Resolved Grill Log for #876 — Native callback lowering
+
+Collect callback declarations with their owning module, then attach each
+checked function/context pair to its foreign target. Callback token
+identities are formed separately from owned foreign handles.
+
+## Resolved Grill Log for #877 — Native loan lowering
+
+Retain the declaration's reference modes by native position when constructing foreign targets.
+
+## Resolved Grill Log for #877 — Checked foreign bounds
+
+Pass checked native length descriptors into imported and local foreign targets.
+
+## Resolved Grill Log for #877 — Returned run ABI
+
+Resolve a returned run in its declaring module and carry the same opaque identity used for other ownership claims.
+
+## Resolved Grill Log for #877 — Native nullable loans
+
+Retain the nullable qualifier when installing a foreign target.
+
 ## Referenced by
 
 [[src/Pudu/Compiler/_MOC]] · [[src/Pudu/_MOC]] · [[Core IR]] · [[Pudu Core]] ·
@@ -276,3 +297,94 @@ Resolved Grill Log: Read the written output positions in declaration order when 
 ## Owned output slots (#854)
 
 Resolved Grill Log: Resolve a slot destructor through its own foreign block.
+
+## Library roots (#899)
+
+`lowerLibrary` lowers like `lowerProgram` and also queues every exported
+function of the root module as a root, so an export that `main` never calls is
+lowered. A generic C export receives E6001 at its name. A monomorphic async
+export adds an internal entry which calls the named body, awaits the resulting
+task, and returns its payload through the normal crossing. Calls from Pudu
+continue to use the original cold task. Executable roots omit C exports.
+
+Resolved Grill Log: roots join the existing worklist rather than a second pass,
+so an export and the entry share one set of specialized copies. _Rejected:_
+lowering exports for every build, which would make executables refuse
+signatures they never cross.
+
+### Split callback placement Grill Log resolved
+
+Lowering transfers the checked placement together with the callback signature.
+
+## Resolved Grill Log for retained split callbacks
+
+Carry callback capability for every call declared in a block that splits
+registration from its trampoline. A later call without token parameters may
+invoke a retained callback, so it needs the same outbound failure scope and
+must allow the handler to acquire the gate.
+
+## Resolved Grill Log for callback group slots
+
+Lower a foreign callback slot with its registration owner and optional projection identity.
+
+## Resolved Grill Log for native callback groups
+
+Publish group owners and ordered member names through the module scope.
+
+## Resolved Grill Log for Objective-C dispatch
+
+Carry checked Objective-C dispatch metadata alongside the ordinary foreign crossing.
+
+## Resolved Grill Log for Objective-C delegates
+
+Lowering resolves a delegate constructor call through `lookupDelegate` and emits a `CoreDelegateNew` operation. The call takes the group token as its only runtime argument.
+
+## Concrete checked dynamic payloads (#956)
+
+Resolved Grill Log: link proven widening facts from all checked modules
+before forming native shapes. A fully settled nominal application that
+reaches a dynamic value may contribute a distinct variant. The ordinary
+standalone lowering entry still accepts its existing inputs.
+
+## Variant discovery through the reachable worklist (#956)
+
+Resolved Grill Log: start with concrete proofs, then instantiate the
+proofs whose complete spans belong to visited generic bodies. Repeat
+lowering only when discovery extends the immutable layout table. Signatures,
+dispatch arms, and final layouts all use that same table. Provisional
+refusals are replaced by the settled pass's results.
+
+## Settling internal function result carriers (#956)
+
+Resolved Grill Log: replay the reachable program when a body observes
+a new native return carrier. Seed the next pass's signatures with the
+accumulated observations. Caller slots and actual function returns share
+one final ABI. Exported and loaned signatures remain fixed.
+
+## Stored callable dispatch (#956)
+
+Resolved Grill Log: Replay lowering if a reachable callable template changes. A caller may be lowered before the function that constructs its callable value.
+
+## Native task result layouts (#956)
+
+Resolved Grill Log: The worklist settles task closure results and observed failure carrier layouts before frame emission.
+
+## Native mutable loan layouts (#956)
+
+Resolved Grill Log: Observe the ordinary result of a loaned body separately from the tuple carrying its mutable finals.
+
+## Mutable slot layout discovery (#956)
+
+Resolved Grill Log: Replay lowering when a mutable binding demands a new layout. Each replay retains the known demands for later writes.
+
+Resolved Grill Log: every lowered function passes through [[Compiler Lower Tail Move]] before the module is assembled.
+## Owned values and drops (#1028)
+
+Lowering reads the checker's ownership facts from the settled module: the
+spans whose binder or statement owns a value needing drop, and the uses that
+move one. A local that owns a value is registered with the glue that drops it,
+a scope that ends drops what it still owns, and a transfer out of a scope
+drops before it leaves. [[Compiler Lower Drop]] holds the rules.
+
+Resolved Grill Log: ownership facts arrive in the settled module, so a cached
+module and a fresh one lower the same way.

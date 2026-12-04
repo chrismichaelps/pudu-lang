@@ -1,0 +1,8 @@
+module AttributeOnConstant
+
+import Std.Lifecycle as Lifecycle
+
+@since("0.1.4")
+export const LIMIT: Int = 3
+
+export fn main() -> Int { LIMIT }

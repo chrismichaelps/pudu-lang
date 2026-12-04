@@ -1,3 +1,4 @@
+@since("0.1.4")
 module Std.Memory
 
 /// A stretch handed out by an allocator: `size` units starting at `offset`.

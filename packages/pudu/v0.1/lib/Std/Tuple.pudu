@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Tuple
 
 /// The first member of a pair.
