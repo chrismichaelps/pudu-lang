@@ -4,6 +4,7 @@ import Std.Mobile.Host as Host
 import Std.Mobile.Storage as Storage
 import Std.Mobile.View as View
 import Std.Num as Num
+import Std.Option as Option
 
 /// The tags each read's answer carries.
 const LAUNCHES: UInt32 = 1u32
@@ -48,15 +49,12 @@ fn main() -> Int {
     match event {
       case View.Stopped => { return 0 }
       case View.Stored(tag, found) if tag == LAUNCHES => {
-        let launches = match found {
-          case Some(text) => number(text) + 1
-          case None => 1
-        }
+        let launches = Option.fold(found, |text: Str| number(text) + 1, 1)
         model = Model{..model, launches: launches}
         Host.apply(Storage.write(Storage.Plain, "launches", "{launches}"))
       }
-      case View.Stored(tag, found) if tag == TOKEN => { model = Model{..model, token: match found { case Some(text) => text case None => "missing" }} }
-      case View.Stored(tag, found) if tag == TEMPORARY => { model = Model{..model, temporary: match found { case Some(text) => text case None => "none" }} }
+      case View.Stored(tag, found) if tag == TOKEN => { model = Model{..model, token: Option.unwrapOr(found, "missing")} }
+      case View.Stored(tag, found) if tag == TEMPORARY => { model = Model{..model, temporary: Option.unwrapOr(found, "none")} }
       case _ => {}
     }
     let (next, changes) = View.update(&mounted, &view(&model))

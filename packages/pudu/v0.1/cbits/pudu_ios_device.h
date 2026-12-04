@@ -136,6 +136,8 @@ static void pudu_do_orientation(pudu_reader *reader) {
 }
 
 static CMMotionManager *pudu_motion;
+static CMAltimeter *pudu_altimeter;
+static CMPedometer *pudu_pedometer;
 
 /* SENSE: 1 or 0, then the interval in milliseconds. Acceleration arrives in
    units of standard gravity and is reported in thousandths of it. A device
@@ -152,6 +154,71 @@ static void pudu_do_sense(pudu_reader *reader) {
     CMAcceleration a = data.acceleration;
     pudu_queue_words(PUDU_UI_SENSED, 0, nil, 0, @[ @((int32_t)lround(a.x * 1000)), @((int32_t)lround(a.y * 1000)), @((int32_t)lround(a.z * 1000)) ]);
   }];
+}
+
+static void pudu_sensor_gyro(uint32_t interval) {
+  if (pudu_motion == nil) pudu_motion = [CMMotionManager new];
+  [pudu_motion stopGyroUpdates];
+  if (interval == 0 || !pudu_motion.gyroAvailable) return;
+  pudu_motion.gyroUpdateInterval = (NSTimeInterval)MAX(interval, 10u) / 1000.0;
+  [pudu_motion startGyroUpdatesToQueue:NSOperationQueue.mainQueue withHandler:^(CMGyroData *data, NSError *error) {
+    if (data == nil || error != nil) return;
+    CMRotationRate r = data.rotationRate;
+    pudu_queue_words(PUDU_UI_SENSOR_DATA, 1, nil, 0,
+                     @[ @((int32_t)lround(r.x * 1000.0)), @((int32_t)lround(r.y * 1000.0)), @((int32_t)lround(r.z * 1000.0)) ]);
+  }];
+}
+
+static void pudu_sensor_magnetometer(uint32_t interval) {
+  if (pudu_motion == nil) pudu_motion = [CMMotionManager new];
+  [pudu_motion stopMagnetometerUpdates];
+  if (interval == 0 || !pudu_motion.magnetometerAvailable) return;
+  pudu_motion.magnetometerUpdateInterval = (NSTimeInterval)MAX(interval, 10u) / 1000.0;
+  [pudu_motion startMagnetometerUpdatesToQueue:NSOperationQueue.mainQueue withHandler:^(CMMagnetometerData *data, NSError *error) {
+    if (data == nil || error != nil) return;
+    CMMagneticField f = data.magneticField;
+    pudu_queue_words(PUDU_UI_SENSOR_DATA, 2, nil, 0,
+                     @[ @((int32_t)lround(f.x * 1000.0)), @((int32_t)lround(f.y * 1000.0)), @((int32_t)lround(f.z * 1000.0)) ]);
+  }];
+}
+
+static void pudu_sensor_barometer(uint32_t interval) {
+  if (pudu_altimeter != nil) [pudu_altimeter stopRelativeAltitudeUpdates];
+  if (interval == 0 || ![CMAltimeter isRelativeAltitudeAvailable]) return;
+  if (pudu_altimeter == nil) pudu_altimeter = [CMAltimeter new];
+  [pudu_altimeter startRelativeAltitudeUpdatesToQueue:NSOperationQueue.mainQueue withHandler:^(CMAltitudeData *data, NSError *error) {
+    if (data == nil || error != nil) return;
+    int32_t pa = (int32_t)lround(data.pressure.doubleValue * 1000.0);
+    int32_t alt_mm = (int32_t)lround(data.relativeAltitude.doubleValue * 1000.0);
+    pudu_queue_words(PUDU_UI_SENSOR_DATA, 3, nil, 0, @[ @(pa), @(alt_mm), @(0) ]);
+  }];
+}
+
+static void pudu_sensor_pedometer(uint32_t interval) {
+  if (pudu_pedometer != nil) [pudu_pedometer stopPedometerUpdates];
+  if (interval == 0 || ![CMPedometer isStepCountingAvailable]) return;
+  if (pudu_pedometer == nil) pudu_pedometer = [CMPedometer new];
+  [pudu_pedometer startPedometerUpdatesFromDate:[NSDate date] withHandler:^(CMPedometerData *data, NSError *error) {
+    if (data == nil || error != nil) return;
+    int32_t steps = data.numberOfSteps.intValue;
+    int32_t dist_mm = data.distance != nil ? (int32_t)lround(data.distance.doubleValue * 1000.0) : 0;
+    dispatch_async(dispatch_get_main_queue(), ^{
+      pudu_queue_words(PUDU_UI_SENSOR_DATA, 4, nil, 0, @[ @(steps), @(dist_mm), @(0) ]);
+    });
+  }];
+}
+
+/* SENSOR_WATCH: kind (1 gyro, 2 mag, 3 baro, 4 pedometer), intervalMs (0 stops). */
+static void pudu_do_sensor_watch(pudu_reader *reader) {
+  static void (*const handlers[5])(uint32_t) = {
+    [1] = pudu_sensor_gyro,
+    [2] = pudu_sensor_magnetometer,
+    [3] = pudu_sensor_barometer,
+    [4] = pudu_sensor_pedometer,
+  };
+  uint32_t kind = pudu_word(reader), interval = pudu_word(reader);
+  if (kind < 1 || kind > 4) pudu_stream_defect("watched unknown sensor kind", kind);
+  handlers[kind](interval);
 }
 
 /* The device self-test: once the network monitor has reported, or after ten

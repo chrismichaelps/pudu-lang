@@ -28,7 +28,15 @@ const EVERY: Array[Permission.Kind] = [
   Permission.Contacts,
   Permission.Calendar,
   Permission.Bluetooth,
-  Permission.Motion
+  Permission.Motion,
+  Permission.Reminders,
+  Permission.SpeechRecognition,
+  Permission.Tracking,
+  Permission.MediaLibrary,
+  Permission.FaceId,
+  Permission.Phone,
+  Permission.Sms,
+  Permission.Storage
 ]
 
 export fn main() -> Int {
@@ -46,7 +54,7 @@ export fn main() -> Int {
   for kind in EVERY {
     round = round && Permission.kindOf(Permission.kindCode(kind)) == Some(kind)
   }
-  if round && Permission.kindOf(11u32) == None { held = held + 1 }
+  if round && Permission.kindOf(19u32) == None { held = held + 1 }
   if Permission.stateOf(6u32) == Some(Permission.Unavailable) && Permission.stateOf(7u32) == None { held = held + 1 }
   if Permission.key(Permission.PhotosAdd) == "photos-add" && Permission.key(Permission.LocationAlways) == "location-always" { held = held + 1 }
 
@@ -57,6 +65,6 @@ export fn main() -> Int {
 
   // PERMISSIONED carries the kind as its tag and the state as its detail.
   if Events.carriesDetail(28u64 << 32) && Events.eventWithDetail(28u64 << 32, "", 1u32) == View.Permissioned(Permission.Camera, Permission.Granted) { held = held + 1 }
-  if Events.eventWithDetail((28u64 << 32) | 11u64, "", 1u32) == View.Stopped && Events.eventWithDetail(28u64 << 32, "", 9u32) == View.Stopped { held = held + 1 }
+  if Events.eventWithDetail((28u64 << 32) | 19u64, "", 1u32) == View.Stopped && Events.eventWithDetail(28u64 << 32, "", 9u32) == View.Stopped { held = held + 1 }
   held
 }

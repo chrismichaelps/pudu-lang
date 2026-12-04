@@ -150,6 +150,7 @@ public final class PuduActivity extends Activity {
     setIntent(intent);
     linked(intent);
     PuduNotify.opened(intent);
+    PuduPlugin.dispatchNewIntent(this, intent);
   }
 
   private static void linked(Intent intent) {
@@ -174,6 +175,7 @@ public final class PuduActivity extends Activity {
     PuduPermission.foreground = true;
     PuduPermission.resumed();
     PuduMedia.resumed();
+    PuduPlugin.dispatchLifecycle(this, ACTIVE);
     PuduBridge.event(LIFECYCLE, 0, null, ACTIVE, null);
   }
 
@@ -183,21 +185,26 @@ public final class PuduActivity extends Activity {
     PuduAuth.result(code, result == RESULT_OK);
     PuduMedia.result(code, result == RESULT_OK, data);
     PuduPick.result(code, result == RESULT_OK, data);
+    PuduScan.onActivityResult(code, result, data);
+    PuduPlugin.dispatchActivityResult(this, code, result, data);
   }
 
   @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
     super.onRequestPermissionsResult(code, permissions, results);
     PuduPermission.answered(code);
+    PuduPlugin.dispatchPermissionResult(this, code, permissions, results);
   }
 
   @Override protected void onPause() {
     PuduPermission.foreground = false;
+    PuduPlugin.dispatchLifecycle(this, INACTIVE);
     PuduBridge.event(LIFECYCLE, 0, null, INACTIVE, null);
     super.onPause();
   }
 
   @Override protected void onStop() {
     stopped = true;
+    PuduPlugin.dispatchLifecycle(this, BACKGROUND);
     PuduBridge.event(LIFECYCLE, 0, null, BACKGROUND, null);
     super.onStop();
   }

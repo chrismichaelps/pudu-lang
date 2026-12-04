@@ -1,0 +1,163 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Style
+
+import Std.Mobile.Control as Control
+import Std.Mobile.Theme as Theme
+import Std.Mobile.View as View
+
+/// Composable visual style specification applied to any native mobile view.
+/// Wraps `View.Styled`, `View.Painted`, `View.Surfaced`, and `View.Animated`
+/// without creating extra platform nodes when fields are `None`/`false`.
+export type Spec = {
+  textStyle: Option[Theme.TextStyle],
+  role: Option[Theme.Role],
+  material: Option[Theme.Material],
+  animated: Bool
+}
+
+/// Empty style specification (no-op).
+export fn plain() -> Spec {
+  Spec{textStyle: None, role: None, material: None, animated: false}
+}
+
+/// Applies `spec` around `view` in deterministic order:
+/// typography -> color role -> glass/surface material -> animation.
+export fn apply(spec: &Spec, view: View.View) -> View.View {
+  var result = view
+  match spec.textStyle {
+    case Some(ts) => { result = View.Styled(ts, result) }
+    case None => {}
+  }
+  match spec.role {
+    case Some(r) => { result = View.Painted(r, result) }
+    case None => {}
+  }
+  match spec.material {
+    case Some(m) => { result = View.Surfaced(m, result) }
+    case None => {}
+  }
+  if spec.animated {
+    result = View.Animated(result)
+  }
+  result
+}
+
+/// Wraps content in a rounded native material card (`Theme.Regular`).
+export fn card(view: View.View) -> View.View {
+  View.Surfaced(Theme.Regular, view)
+}
+
+/// Wraps content in a translucent glass surface (`Theme.Thin`).
+export fn glass(view: View.View) -> View.View {
+  View.Surfaced(Theme.Thin, view)
+}
+
+/// Wraps content in a dense elevated panel (`Theme.Thick`).
+export fn panel(view: View.View) -> View.View {
+  View.Surfaced(Theme.Thick, view)
+}
+
+/// Large display title label.
+export fn largeTitle(text: Str) -> View.View {
+  View.Styled(Theme.LargeTitle, View.Label(text))
+}
+
+/// Section title label.
+export fn title(text: Str) -> View.View {
+  View.Styled(Theme.Title, View.Label(text))
+}
+
+/// Emphasized headline label.
+export fn headline(text: Str) -> View.View {
+  View.Styled(Theme.Headline, View.Label(text))
+}
+
+/// Secondary subheadline label.
+export fn subheadline(text: Str) -> View.View {
+  View.Styled(Theme.Subheadline, View.Label(text))
+}
+
+/// Standard body copy label.
+export fn body(text: Str) -> View.View {
+  View.Styled(Theme.Body, View.Label(text))
+}
+
+/// Callout label.
+export fn callout(text: Str) -> View.View {
+  View.Styled(Theme.Callout, View.Label(text))
+}
+
+/// Footnote label in muted semantic role.
+export fn footnote(text: Str) -> View.View {
+  View.Painted(Theme.Muted, View.Styled(Theme.Footnote, View.Label(text)))
+}
+
+/// Compact caption label in muted semantic role.
+export fn caption(text: Str) -> View.View {
+  View.Painted(Theme.Muted, View.Styled(Theme.Caption, View.Label(text)))
+}
+
+/// Muted body text.
+export fn muted(text: Str) -> View.View {
+  View.Painted(Theme.Muted, View.Label(text))
+}
+
+/// Accent-tinted headline text.
+export fn accent(text: Str) -> View.View {
+  View.Painted(Theme.Accent, View.Styled(Theme.Headline, View.Label(text)))
+}
+
+/// Destructive/error tinted callout text.
+export fn danger(text: Str) -> View.View {
+  View.Painted(Theme.Danger, View.Styled(Theme.Callout, View.Label(text)))
+}
+
+/// Accent-tinted primary action button.
+export fn primaryButton(label: Str, tag: UInt32) -> View.View {
+  View.Painted(Theme.Accent, View.Button(label, tag))
+}
+
+/// Destructive action button.
+export fn dangerButton(label: Str, tag: UInt32) -> View.View {
+  View.Painted(Theme.Danger, View.Button(label, tag))
+}
+
+/// System SF Symbol paired with a styled text label in a horizontal row.
+export fn iconLabel(symbolName: Str, text: Str, role: Theme.Role) -> View.View {
+  View.Row([
+      View.Painted(role, View.Control(Control.Symbol(symbolName))),
+      View.Styled(Theme.Subheadline, View.Label(text))
+    ])
+}
+
+/// Compact glass badge displaying an SF Symbol and short label.
+export fn badge(symbolName: Str, text: Str) -> View.View {
+  View.Surfaced(Theme.Thin, View.Row([
+        View.Painted(Theme.Accent, View.Control(Control.Symbol(symbolName))),
+        View.Styled(Theme.Caption, View.Label(text))
+      ]))
+}
+
+/// Metric summary tile: bold value over a muted caption label.
+export fn metric(valueText: Str, labelText: Str) -> View.View {
+  View.Surfaced(Theme.Thin, View.Column([
+        View.Painted(Theme.Accent, View.Styled(Theme.Title, View.Label(valueText))),
+        View.Painted(Theme.Muted, View.Styled(Theme.Caption, View.Label(labelText)))
+      ]))
+}
+
+/// Builds a branded light/dark theme from an accent color and appearance preference,
+/// while preserving native platform semantic tones for surface, ink, muted, danger, and separator.
+export fn brandedTheme(lightAccent: Theme.Rgba, darkAccent: Theme.Rgba, appearance: Theme.Appearance) -> Theme.Theme {
+  Theme.Theme {
+    surface: Theme.Platform,
+    ink: Theme.Platform,
+    accent: Theme.Fixed(lightAccent, darkAccent),
+    onAccent: Theme.Fixed(Theme.rgb(255u8, 255u8, 255u8), Theme.rgb(255u8, 255u8, 255u8)),
+    muted: Theme.Platform,
+    danger: Theme.Platform,
+    separator: Theme.Platform,
+    appearance: appearance
+  }
+}

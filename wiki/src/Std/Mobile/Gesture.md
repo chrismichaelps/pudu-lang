@@ -16,10 +16,10 @@ aliases: [Std Mobile Gesture]
 Pure description of the gesture recognizers a control may carry and of the events they report. A control wrapped by `Recognizing` in [[Std Mobile View]] receives one recognizer per listed kind. Each recognizer reports a GESTURED event with its phase and values, and the module decodes those words into a `Gesture`. The module owns the bit of each kind in the GESTURES mask, the phase and direction codes, and the decoding table. It performs no I/O.
 
 Exports:
-- `type Kind = LongPress | Pan | Pinch | Rotation | Swipe`: the recognizers. Their mask bits are 1, 2, 4, 8 and 16 in that order.
+- `type Kind = LongPress | Pan | Pinch | Rotation | Swipe | Touch`: the recognizers. Their mask bits are 1, 2, 4, 8, 16 and 32 in that order.
 - `type Phase = Began | Changed | Ended | Cancelled`: the state of a continuous gesture. Codes 1 to 4 in that order.
 - `type Direction = Left | Right | Up | Down`: the direction of a swipe. Codes 1 to 4 in that order.
-- `type Gesture = Pressed(Phase) | Panned(Phase, Int32, Int32) | Pinched(Phase, Int32) | Rotated(Phase, Int32) | Swiped(Direction)`: what a recognizer reported.
+- `type Gesture = Pressed(Phase) | Panned(Phase, Int32, Int32) | Pinched(Phase, Int32) | Rotated(Phase, Int32) | Swiped(Direction) | Touched(Phase)`: what a recognizer reported.
 - `mask(kinds: &Array[Kind]) -> UInt32`: the GESTURES mask of a set of recognizers, the bitwise OR of their bits.
 - `decoded(bit: UInt32, words: &Array[Int32]) -> Option[Gesture]`: the gesture that a recognizer bit and its words describe, or `None` for words the host never writes.
 
@@ -32,6 +32,7 @@ Units of each value:
 | `Pinched` | scale since the gesture began | thousandths |
 | `Rotated` | angle since the gesture began | thousandths of a radian |
 | `Swiped` | direction | none |
+| `Touched` | none (immediate press-in / press-out) | none |
 
 ## Invariants
 

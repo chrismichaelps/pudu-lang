@@ -118,4 +118,29 @@ static void pudu_do_authenticate(pudu_reader *reader) {
   }];
 }
 
+static uint32_t pudu_push_tag;
+static BOOL pudu_push_pending;
+
+static void pudu_push_did_register(NSData *deviceToken) {
+  if (!pudu_push_pending) return;
+  pudu_push_pending = NO;
+  const uint8_t *bytes = (const uint8_t *)deviceToken.bytes;
+  NSMutableString *hex = [NSMutableString stringWithCapacity:deviceToken.length * 2];
+  for (NSUInteger i = 0; i < deviceToken.length; i++) [hex appendFormat:@"%02x", bytes[i]];
+  pudu_queue(PUDU_UI_PUSH_TOKEN, pudu_push_tag, hex, 0);
+}
+
+static void pudu_push_did_fail(void) {
+  if (!pudu_push_pending) return;
+  pudu_push_pending = NO;
+  pudu_queue(PUDU_UI_PUSH_TOKEN, pudu_push_tag, @"", 0);
+}
+
+/* REGISTER_PUSH: tag. Requests APNs device token via UIApplication. */
+static void pudu_do_register_push(pudu_reader *reader) {
+  pudu_push_tag = pudu_word(reader);
+  pudu_push_pending = YES;
+  [UIApplication.sharedApplication registerForRemoteNotifications];
+}
+
 #endif

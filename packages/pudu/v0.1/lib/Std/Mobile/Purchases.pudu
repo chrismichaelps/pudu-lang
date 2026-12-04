@@ -1,0 +1,47 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Purchases
+
+import Std.Mobile.Stream as Stream
+
+/// Store product entry returned by `parseProducts`.
+export type Product = {
+  id: Str,
+  title: Str,
+  price: Str,
+  description: Str
+}
+
+/// Queries native store metadata for `productIds` (`View.IapProducts`).
+export fn query(reported: UInt32, productIds: &Array[Str]) -> Bytes {
+  var joined = ""
+  var first = true
+  for id in *productIds {
+    if !first { joined = joined + "\n" }
+    joined = joined + id
+    first = false
+  }
+  bytesOf(Stream.iapQuery([], reported, joined))
+}
+
+/// Launches the native purchase flow for `productId` (`View.IapPurchased`).
+export fn purchase(reported: UInt32, productId: Str) -> Bytes {
+  bytesOf(Stream.iapPurchase([], reported, productId))
+}
+
+/// Restores previously purchased non-consumables and subscriptions (`View.IapPurchased`).
+export fn restore(reported: UInt32) -> Bytes { bytesOf(Stream.iapRestore([], reported)) }
+
+/// Parses `View.IapProducts` newline-separated `id\ttitle\tprice\tdescription` lines.
+export fn parseProducts(catalog: Str) -> Array[Product] {
+  var out: Array[Product] = []
+  if catalog.isEmpty() { return out }
+  for line in catalog.split("\n") {
+    let parts = line.split("\t")
+    if parts.length() >= 3 && !parts[0].isEmpty() {
+      let desc = if parts.length() >= 4 { parts[3] } else { "" }
+      out = out.push(Product{id: parts[0], title: parts[1], price: parts[2], description: desc})
+    }
+  }
+  out
+}

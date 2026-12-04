@@ -394,6 +394,331 @@ static void pudu_do_a11y_query(JNIEnv *env, pudu_reader *reader) {
   pudu_bridge(env, "a11yQuery", "(I)V", (jint)pudu_word(reader));
 }
 
+static void pudu_do_hit_slop(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t top = pudu_word(reader), right = pudu_word(reader), bottom = pudu_word(reader), left = pudu_word(reader);
+  pudu_bridge(env, "hitSlop", "(Landroid/view/View;IIII)V", pudu_nodes[node], (jint)top, (jint)right, (jint)bottom, (jint)left);
+}
+
+static void pudu_do_prefetch_image(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "prefetchImage", "(Ljava/lang/String;)V", pudu_text(env, reader));
+}
+
+static void pudu_do_image_tint(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t rgba = pudu_word(reader);
+  pudu_bridge(env, "imageTint", "(Landroid/view/View;I)V", pudu_nodes[node], (jint)rgba);
+}
+
+static void pudu_do_vibrate(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "vibrate", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_print_html(JNIEnv *env, pudu_reader *reader) {
+  jstring jobName = pudu_text(env, reader);
+  jstring html = pudu_text(env, reader);
+  pudu_bridge(env, "printHtml", "(Ljava/lang/String;Ljava/lang/String;)V", jobName, html);
+}
+
+static void pudu_do_sensor_watch(JNIEnv *env, pudu_reader *reader) {
+  uint32_t kind = pudu_word(reader), intervalMs = pudu_word(reader);
+  if (kind < 1 || kind > 4) pudu_stream_defect("watched unknown sensor kind", kind);
+  pudu_bridge(env, "sensorWatch", "(II)V", (jint)kind, (jint)intervalMs);
+}
+
+static void pudu_do_scan_code(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), mask = pudu_word(reader);
+  pudu_bridge(env, "scanCode", "(II)V", (jint)tag, (jint)mask);
+}
+
+static void pudu_do_register_push(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "registerPush", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_gradient(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  uint32_t sx = pudu_word(reader), sy = pudu_word(reader), ex = pudu_word(reader), ey = pudu_word(reader);
+  uint32_t startRgba = pudu_word(reader), endRgba = pudu_word(reader);
+  pudu_bridge(env, "gradient", "(Landroid/view/View;IIIIII)V", pudu_nodes[node],
+              (jint)sx, (jint)sy, (jint)ex, (jint)ey, (jint)startRgba, (jint)endRgba);
+}
+
+static void pudu_do_scroll_config(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), flags = pudu_word(reader);
+  pudu_bridge(env, "scrollConfig", "(Landroid/view/View;I)V", pudu_nodes[node], (jint)flags);
+}
+
+static void pudu_do_map_region(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  int32_t lat = (int32_t)pudu_word(reader), lon = (int32_t)pudu_word(reader);
+  int32_t dlat = (int32_t)pudu_word(reader), dlon = (int32_t)pudu_word(reader);
+  uint32_t flags = pudu_word(reader);
+  pudu_bridge(env, "mapRegion", "(Landroid/view/View;IIIII)V", pudu_nodes[node],
+              (jint)lat, (jint)lon, (jint)dlat, (jint)dlon, (jint)flags);
+}
+
+static void pudu_do_media_seek(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), millis = pudu_word(reader);
+  pudu_bridge(env, "mediaSeek", "(Landroid/view/View;I)V", pudu_nodes[node], (jint)millis);
+}
+
+static void pudu_do_media_volume(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), permille = pudu_word(reader);
+  pudu_bridge(env, "mediaVolume", "(Landroid/view/View;I)V", pudu_nodes[node], (jint)permille);
+}
+
+static void pudu_do_app_info(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "appInfo", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_screen_capture(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "screenCapture", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_cellular(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "cellular", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_system_ui(JNIEnv *env, pudu_reader *reader) {
+  uint32_t rootBg = pudu_word(reader), navBar = pudu_word(reader), style = pudu_word(reader);
+  pudu_bridge(env, "systemUi", "(III)V", (jint)rootBg, (jint)navBar, (jint)style);
+}
+
+static void pudu_do_splash_hide(JNIEnv *env, pudu_reader *reader) {
+  uint32_t hide = pudu_word(reader), fadeMs = pudu_word(reader);
+  pudu_bridge(env, "splashHide", "(ZI)V", (jboolean)(hide != 0), (jint)fadeMs);
+}
+
+static void pudu_do_apple_auth(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), scopes = pudu_word(reader);
+  jstring nonce = pudu_text(env, reader);
+  pudu_bridge(env, "appleAuth", "(IILjava/lang/String;)V", (jint)tag, (jint)scopes, nonce);
+}
+
+static void pudu_do_save_to_library(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), kind = pudu_word(reader);
+  jstring path = pudu_text(env, reader);
+  pudu_bridge(env, "saveToLibrary", "(IILjava/lang/String;)V", (jint)tag, (jint)kind, path);
+}
+
+static void pudu_do_image_edit(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), w = pudu_word(reader), h = pudu_word(reader);
+  uint32_t rot = pudu_word(reader), flags = pudu_word(reader), quality = pudu_word(reader);
+  jstring path = pudu_text(env, reader);
+  pudu_bridge(env, "imageEdit", "(IIIIIILjava/lang/String;)V",
+              (jint)tag, (jint)w, (jint)h, (jint)rot, (jint)flags, (jint)quality, path);
+}
+
+static void pudu_do_video_thumb(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), timeMs = pudu_word(reader), quality = pudu_word(reader);
+  jstring src = pudu_text(env, reader);
+  pudu_bridge(env, "videoThumb", "(IIILjava/lang/String;)V", (jint)tag, (jint)timeMs, (jint)quality, src);
+}
+
+static void pudu_do_watch_heading(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "watchHeading", "(Z)V", (jboolean)(pudu_word(reader) != 0));
+}
+
+static void pudu_do_geocode(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring addr = pudu_text(env, reader);
+  pudu_bridge(env, "geocode", "(ILjava/lang/String;)V", (jint)tag, addr);
+}
+
+static void pudu_do_reverse_geocode(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  int32_t lat = (int32_t)pudu_word(reader), lon = (int32_t)pudu_word(reader);
+  pudu_bridge(env, "reverseGeocode", "(III)V", (jint)tag, (jint)lat, (jint)lon);
+}
+
+static void pudu_do_bg_task(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), interval = pudu_word(reader), flags = pudu_word(reader);
+  jstring taskId = pudu_text(env, reader);
+  pudu_bridge(env, "bgTask", "(IIILjava/lang/String;)V", (jint)tag, (jint)interval, (jint)flags, taskId);
+}
+
+static void pudu_do_launch_intent(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), target = pudu_word(reader);
+  jstring action = pudu_text(env, reader), uri = pudu_text(env, reader);
+  pudu_bridge(env, "launchIntent", "(IILjava/lang/String;Ljava/lang/String;)V", (jint)tag, (jint)target, action, uri);
+}
+
+static void pudu_do_clip_query(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), readImg = pudu_word(reader);
+  pudu_bridge(env, "clipQuery", "(IZ)V", (jint)tag, (jboolean)(readImg != 0));
+}
+
+static void pudu_do_clip_set_image(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "clipSetImage", "(Ljava/lang/String;)V", pudu_text(env, reader));
+}
+
+static void pudu_do_torch(JNIEnv *env, pudu_reader *reader) {
+  uint32_t on = pudu_word(reader), level = pudu_word(reader);
+  pudu_bridge(env, "torch", "(ZI)V", (jboolean)(on != 0), (jint)level);
+}
+
+static void pudu_do_quick_actions(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "quickActions", "(Ljava/lang/String;)V", pudu_text(env, reader));
+}
+
+static void pudu_do_speech_listen(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), active = pudu_word(reader);
+  jstring loc = pudu_text(env, reader);
+  pudu_bridge(env, "speechListen", "(IZLjava/lang/String;)V", (jint)tag, (jboolean)(active != 0), loc);
+}
+
+static void pudu_do_geofence(JNIEnv *env, pudu_reader *reader) {
+  int32_t lat = (int32_t)pudu_word(reader), lon = (int32_t)pudu_word(reader);
+  uint32_t radius = pudu_word(reader), flags = pudu_word(reader);
+  jstring regionId = pudu_text(env, reader);
+  pudu_bridge(env, "geofence", "(IIIILjava/lang/String;)V", (jint)lat, (jint)lon, (jint)radius, (jint)flags, regionId);
+}
+
+static void pudu_do_ble_scan(JNIEnv *env, pudu_reader *reader) {
+  uint32_t active = pudu_word(reader);
+  jstring uuid = pudu_text(env, reader);
+  pudu_bridge(env, "bleScan", "(ZLjava/lang/String;)V", (jboolean)(active != 0), uuid);
+}
+
+static void pudu_do_nfc_scan(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring prompt = pudu_text(env, reader);
+  pudu_bridge(env, "nfcScan", "(ILjava/lang/String;)V", (jint)tag, prompt);
+}
+
+static void pudu_do_iap_query(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring ids = pudu_text(env, reader);
+  pudu_bridge(env, "iapQuery", "(ILjava/lang/String;)V", (jint)tag, ids);
+}
+
+static void pudu_do_iap_purchase(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring pid = pudu_text(env, reader);
+  pudu_bridge(env, "iapPurchase", "(ILjava/lang/String;)V", (jint)tag, pid);
+}
+
+static void pudu_do_iap_restore(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "iapRestore", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_audio_session(JNIEnv *env, pudu_reader *reader) {
+  uint32_t cat = pudu_word(reader), flags = pudu_word(reader);
+  pudu_bridge(env, "audioSession", "(II)V", (jint)cat, (jint)flags);
+}
+
+static void pudu_do_audio_record(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), active = pudu_word(reader), hz = pudu_word(reader);
+  pudu_bridge(env, "audioRecord", "(IZI)V", (jint)tag, (jboolean)(active != 0), (jint)hz);
+}
+
+static void pudu_do_diag_query(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "diagQuery", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_live_progress(JNIEnv *env, pudu_reader *reader) {
+  uint32_t id = pudu_word(reader), prog = pudu_word(reader), maxProg = pudu_word(reader);
+  jstring title = pudu_text(env, reader), body = pudu_text(env, reader);
+  pudu_bridge(env, "liveProgress", "(IIILjava/lang/String;Ljava/lang/String;)V",
+              (jint)id, (jint)prog, (jint)maxProg, title, body);
+}
+
+static void pudu_do_keep_awake(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "keepAwake", "(Z)V", (jboolean)(pudu_word(reader) != 0));
+}
+
+static void pudu_do_contacts_query(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), limit = pudu_word(reader);
+  jstring q = pudu_text(env, reader);
+  pudu_bridge(env, "contactsQuery", "(IILjava/lang/String;)V", (jint)tag, (jint)limit, q);
+}
+
+static void pudu_do_contacts_add(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring given = pudu_text(env, reader), family = pudu_text(env, reader);
+  jstring phone = pudu_text(env, reader), email = pudu_text(env, reader);
+  pudu_bridge(env, "contactsAdd", "(ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+              (jint)tag, given, family, phone, email);
+}
+
+static void pudu_do_contacts_delete(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring cid = pudu_text(env, reader);
+  pudu_bridge(env, "contactsDelete", "(ILjava/lang/String;)V", (jint)tag, cid);
+}
+
+static void pudu_do_calendar_query(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), s = pudu_word(reader), e = pudu_word(reader);
+  pudu_bridge(env, "calendarQuery", "(III)V", (jint)tag, (jint)s, (jint)e);
+}
+
+static void pudu_do_calendar_delete(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring eid = pudu_text(env, reader);
+  pudu_bridge(env, "calendarDelete", "(ILjava/lang/String;)V", (jint)tag, eid);
+}
+
+static void pudu_do_haptic_play(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "hapticPlay", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_locale_query(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "localeQuery", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_font_load(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring family = pudu_text(env, reader), path = pudu_text(env, reader);
+  pudu_bridge(env, "fontLoad", "(ILjava/lang/String;Ljava/lang/String;)V", (jint)tag, family, path);
+}
+
+static void pudu_do_net_details(JNIEnv *env, pudu_reader *reader) {
+  pudu_bridge(env, "netDetails", "(I)V", (jint)pudu_word(reader));
+}
+
+static void pudu_do_download_file(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring url = pudu_text(env, reader), dest = pudu_text(env, reader);
+  pudu_bridge(env, "downloadFile", "(ILjava/lang/String;Ljava/lang/String;)V", (jint)tag, url, dest);
+}
+
+static void pudu_do_upload_file(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring url = pudu_text(env, reader), src = pudu_text(env, reader), method = pudu_text(env, reader);
+  pudu_bridge(env, "uploadFile", "(ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", (jint)tag, url, src, method);
+}
+
+static void pudu_do_reminders_query(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), inc = pudu_word(reader);
+  pudu_bridge(env, "remindersQuery", "(IZ)V", (jint)tag, (jboolean)(inc != 0));
+}
+
+static void pudu_do_reminders_add(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), due = pudu_word(reader);
+  jstring title = pudu_text(env, reader), notes = pudu_text(env, reader);
+  pudu_bridge(env, "remindersAdd", "(IILjava/lang/String;Ljava/lang/String;)V", (jint)tag, (jint)due, title, notes);
+}
+
+static void pudu_do_reminders_complete(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), done = pudu_word(reader);
+  jstring rid = pudu_text(env, reader);
+  pudu_bridge(env, "remindersComplete", "(IZLjava/lang/String;)V", (jint)tag, (jboolean)(done != 0), rid);
+}
+
+static void pudu_do_plugin_call(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  jstring plugin = pudu_text(env, reader), method = pudu_text(env, reader), payload = pudu_text(env, reader);
+  pudu_bridge(env, "pluginCall", "(ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+              (jint)tag, plugin, method, payload);
+}
+
+static void pudu_do_custom_prop(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader);
+  jstring typeName = pudu_text(env, reader), key = pudu_text(env, reader), value = pudu_text(env, reader);
+  pudu_bridge(env, "customProp", "(Landroid/view/View;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+              pudu_nodes[node], typeName, key, value);
+}
+
 static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu_reader *) = {
   [PUDU_UI_CREATE] = pudu_do_create, [PUDU_UI_TEXT] = pudu_do_text, [PUDU_UI_APPEND] = pudu_do_append,
   [PUDU_UI_ROOT] = pudu_do_root, [PUDU_UI_TAG] = pudu_do_tag, [PUDU_UI_RESET] = pudu_do_reset,
@@ -415,6 +740,65 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_NET_QUERY] = pudu_do_net_query, [PUDU_UI_WS_OPEN] = pudu_do_ws_open, [PUDU_UI_WS_SEND] = pudu_do_ws_send,
   [PUDU_UI_WS_CLOSE] = pudu_do_ws_close, [PUDU_UI_BIOMETRIC] = pudu_do_biometric, [PUDU_UI_NOTIFY] = pudu_do_notify,
   [PUDU_UI_SCREEN_CFG] = pudu_do_screen_cfg, [PUDU_UI_BLUR] = pudu_do_blur, [PUDU_UI_PERM_QUERY] = pudu_do_perm_query,
+  [PUDU_UI_HIT_SLOP] = pudu_do_hit_slop,
+  [PUDU_UI_PREFETCH_IMAGE] = pudu_do_prefetch_image,
+  [PUDU_UI_IMAGE_TINT] = pudu_do_image_tint,
+  [PUDU_UI_VIBRATE] = pudu_do_vibrate,
+  [PUDU_UI_PRINT_HTML] = pudu_do_print_html,
+  [PUDU_UI_SENSOR_WATCH] = pudu_do_sensor_watch,
+  [PUDU_UI_SCAN_CODE] = pudu_do_scan_code,
+  [PUDU_UI_REGISTER_PUSH] = pudu_do_register_push,
+  [PUDU_UI_GRADIENT] = pudu_do_gradient,
+  [PUDU_UI_SCROLL_CONFIG] = pudu_do_scroll_config,
+  [PUDU_UI_MAP_REGION] = pudu_do_map_region,
+  [PUDU_UI_MEDIA_SEEK] = pudu_do_media_seek,
+  [PUDU_UI_MEDIA_VOLUME] = pudu_do_media_volume,
+  [PUDU_UI_APP_INFO] = pudu_do_app_info,
+  [PUDU_UI_SCREEN_CAPTURE] = pudu_do_screen_capture,
+  [PUDU_UI_CELLULAR] = pudu_do_cellular,
+  [PUDU_UI_SYSTEM_UI] = pudu_do_system_ui,
+  [PUDU_UI_SPLASH_HIDE] = pudu_do_splash_hide,
+  [PUDU_UI_APPLE_AUTH] = pudu_do_apple_auth,
+  [PUDU_UI_SAVE_TO_LIBRARY] = pudu_do_save_to_library,
+  [PUDU_UI_IMAGE_EDIT] = pudu_do_image_edit,
+  [PUDU_UI_VIDEO_THUMB] = pudu_do_video_thumb,
+  [PUDU_UI_WATCH_HEADING] = pudu_do_watch_heading,
+  [PUDU_UI_GEOCODE] = pudu_do_geocode,
+  [PUDU_UI_REVERSE_GEOCODE] = pudu_do_reverse_geocode,
+  [PUDU_UI_BG_TASK] = pudu_do_bg_task,
+  [PUDU_UI_LAUNCH_INTENT] = pudu_do_launch_intent,
+  [PUDU_UI_CLIP_QUERY] = pudu_do_clip_query,
+  [PUDU_UI_CLIP_SET_IMAGE] = pudu_do_clip_set_image,
+  [PUDU_UI_TORCH] = pudu_do_torch,
+  [PUDU_UI_QUICK_ACTIONS] = pudu_do_quick_actions,
+  [PUDU_UI_SPEECH_LISTEN] = pudu_do_speech_listen,
+  [PUDU_UI_GEOFENCE] = pudu_do_geofence,
+  [PUDU_UI_BLE_SCAN] = pudu_do_ble_scan,
+  [PUDU_UI_NFC_SCAN] = pudu_do_nfc_scan,
+  [PUDU_UI_IAP_QUERY] = pudu_do_iap_query,
+  [PUDU_UI_IAP_PURCHASE] = pudu_do_iap_purchase,
+  [PUDU_UI_IAP_RESTORE] = pudu_do_iap_restore,
+  [PUDU_UI_AUDIO_SESSION] = pudu_do_audio_session,
+  [PUDU_UI_AUDIO_RECORD] = pudu_do_audio_record,
+  [PUDU_UI_DIAG_QUERY] = pudu_do_diag_query,
+  [PUDU_UI_LIVE_PROGRESS] = pudu_do_live_progress,
+  [PUDU_UI_KEEP_AWAKE] = pudu_do_keep_awake,
+  [PUDU_UI_CONTACTS_QUERY] = pudu_do_contacts_query,
+  [PUDU_UI_CONTACTS_ADD] = pudu_do_contacts_add,
+  [PUDU_UI_CONTACTS_DELETE] = pudu_do_contacts_delete,
+  [PUDU_UI_CALENDAR_QUERY] = pudu_do_calendar_query,
+  [PUDU_UI_CALENDAR_DELETE] = pudu_do_calendar_delete,
+  [PUDU_UI_HAPTIC_PLAY] = pudu_do_haptic_play,
+  [PUDU_UI_LOCALE_QUERY] = pudu_do_locale_query,
+  [PUDU_UI_FONT_LOAD] = pudu_do_font_load,
+  [PUDU_UI_NET_DETAILS] = pudu_do_net_details,
+  [PUDU_UI_DOWNLOAD_FILE] = pudu_do_download_file,
+  [PUDU_UI_UPLOAD_FILE] = pudu_do_upload_file,
+  [PUDU_UI_REMINDERS_QUERY] = pudu_do_reminders_query,
+  [PUDU_UI_REMINDERS_ADD] = pudu_do_reminders_add,
+  [PUDU_UI_REMINDERS_COMPLETE] = pudu_do_reminders_complete,
+  [PUDU_UI_PLUGIN_CALL] = pudu_do_plugin_call,
+  [PUDU_UI_CUSTOM_PROP] = pudu_do_custom_prop,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,

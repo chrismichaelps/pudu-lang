@@ -259,7 +259,7 @@ static void pudu_do_status(JNIEnv *env, pudu_reader *reader) {
    is refused here. */
 static uint32_t pudu_permission_kind(pudu_reader *reader) {
   uint32_t kind = pudu_word(reader);
-  if (kind >= 11) pudu_stream_defect("named unknown permission", kind);
+  if (kind >= 19) pudu_stream_defect("named unknown permission", kind);
   return kind;
 }
 

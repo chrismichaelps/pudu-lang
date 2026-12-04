@@ -21,12 +21,26 @@ const unique = new Map();
 for (const entry of document.entries) {
   if (![entry.module, entry.kind, entry.name].every((value) => typeof value === "string")) continue;
   if (!exported.has(`${entry.module}\u0000${entry.name}`)) continue;
+  const lifecycle = entry.lifecycle && typeof entry.lifecycle === "object" ? entry.lifecycle : null;
+  const since = lifecycle && typeof lifecycle.since === "string" ? lifecycle.since : "";
+  let stability = "";
+  if (lifecycle && lifecycle.stability && typeof lifecycle.stability === "object") {
+    const state = lifecycle.stability.state;
+    if (state === "unstable") {
+      const feat = typeof lifecycle.stability.feature === "string" ? lifecycle.stability.feature : "";
+      stability = feat ? `unstable (${feat})` : "unstable";
+    } else if (state === "deprecated") {
+      stability = "deprecated";
+    }
+  }
   const normalized = {
     module: entry.module,
     kind: entry.kind,
     name: entry.name,
     signature: typeof entry.signature === "string" ? entry.signature : "",
     doc: Array.isArray(entry.doc) ? entry.doc.filter((line) => typeof line === "string") : [],
+    ...(since ? { since } : {}),
+    ...(stability ? { stability } : {}),
   };
   const key = [normalized.module, normalized.kind, normalized.name, normalized.signature].join("\u0000");
   if (!unique.has(key)) unique.set(key, normalized);

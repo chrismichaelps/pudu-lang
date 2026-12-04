@@ -3,6 +3,7 @@
 module Std.Mobile.Media
 
 import Std.Mobile.Request as Request
+import Std.Mobile.Stream as Stream
 
 /// A commit showing `url` in a browser inside the application;
 /// `Browsed(tag)` arrives when the person closes it.
@@ -36,3 +37,12 @@ export fn play(tag: UInt32, source: Str, looping: Bool) -> Bytes { bytesOf(Reque
 
 /// A commit stopping the sound playing under `tag`; it reports nothing.
 export fn stop(tag: UInt32) -> Bytes { bytesOf(Request.audio([], tag, 0u32, 0u32, "")) }
+
+/// A commit seeking a video node to `millis` milliseconds.
+export fn seek(node: UInt32, millis: UInt32) -> Bytes { bytesOf(Stream.mediaSeek([], node, millis)) }
+
+/// A commit setting a video node's playback volume in permille (`0u32` muted .. `1000u32` full).
+export fn volume(node: UInt32, permille: UInt32) -> Bytes {
+  let clamped = if permille > 1000u32 { 1000u32 } else { permille }
+  bytesOf(Stream.mediaVolume([], node, clamped))
+}

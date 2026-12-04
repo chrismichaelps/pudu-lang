@@ -1,0 +1,47 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.AudioRecorder
+
+import Std.Mobile.Stream as Stream
+
+/// Platform audio session routing category.
+export type Category = Ambient | Playback | Record | PlayAndRecord
+
+/// Audio session routing and mixing configuration.
+export type SessionConfig = {
+  category: Category,
+  mixWithOthers: Bool,
+  allowBluetooth: Bool
+}
+
+const CATEGORY_CODE: Map[Category, UInt32] = mapOf([
+    (Ambient, 0u32),
+    (Playback, 1u32),
+    (Record, 2u32),
+    (PlayAndRecord, 3u32)
+  ])
+
+/// Returns the wire code for `category`.
+export fn categoryCode(category: Category) -> UInt32 {
+  match CATEGORY_CODE.get(category) {
+    case Some(code) => code
+    case None => 0u32
+  }
+}
+
+/// Applies `cfg` to the platform audio session (`AVAudioSession` / `AudioManager`).
+export fn configureSession(cfg: &SessionConfig) -> Bytes {
+  let flags = (if cfg.mixWithOthers { 1u32 } else { 0u32 }) | (if cfg.allowBluetooth { 2u32 } else { 0u32 })
+  bytesOf(Stream.audioSession([], categoryCode(cfg.category), flags))
+}
+
+/// Starts AAC microphone recording at `sampleRate` Hz (defaults `0u32` to `44100u32`).
+export fn start(reported: UInt32, sampleRate: UInt32) -> Bytes {
+  let hz = if sampleRate == 0u32 { 44100u32 } else { sampleRate }
+  bytesOf(Stream.audioRecord([], reported, true, hz))
+}
+
+/// Stops active recording and delivers the `.m4a` file path via `View.AudioRecorded`.
+export fn stop(reported: UInt32) -> Bytes {
+  bytesOf(Stream.audioRecord([], reported, false, 0u32))
+}

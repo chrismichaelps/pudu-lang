@@ -1,0 +1,43 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Network
+
+import Std.Mobile.Stream as Stream
+
+/// Active network transport medium.
+export type Transport = Offline | Wifi | Cellular | Ethernet | Vpn
+
+/// Detailed connectivity state decoded from `View.NetDetails(reported, flags, ipAddress)`.
+export type Details = {
+  transport: Transport,
+  isConnected: Bool,
+  isMetered: Bool,
+  isVpn: Bool,
+  isAirplane: Bool,
+  ipAddress: Str
+}
+
+/// Queries detailed network transport, metered/VPN/airplane flags, and local IP (`View.NetDetails`).
+export fn query(reported: UInt32) -> Bytes {
+  bytesOf(Stream.netDetails([], reported))
+}
+
+/// Decodes `flags` (low 3 bits = transport 0..4, bit 3 = connected, bit 4 = metered,
+/// bit 5 = VPN, bit 6 = airplane) and `ipAddress` from `View.NetDetails`.
+export fn parse(flags: UInt32, ipAddress: Str) -> Details {
+  let t = match flags & 7u32 {
+    case 1u32 => Wifi
+    case 2u32 => Cellular
+    case 3u32 => Ethernet
+    case 4u32 => Vpn
+    case _ => Offline
+  }
+  Details {
+    transport: t,
+    isConnected: (flags & 8u32) != 0u32,
+    isMetered: (flags & 16u32) != 0u32,
+    isVpn: (flags & 32u32) != 0u32,
+    isAirplane: (flags & 64u32) != 0u32,
+    ipAddress: ipAddress
+  }
+}

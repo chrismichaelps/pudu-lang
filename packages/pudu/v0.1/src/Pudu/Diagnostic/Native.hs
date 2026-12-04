@@ -121,7 +121,7 @@ permissionUnknown :: Span -> Text -> Int -> Diagnostic
 permissionUnknown spanValue key line =
   buildDiagnostic "E6015" spanValue
     ("pudu.toml line " <> Text.pack (show line) <> " declares an unknown permission, " <> key)
-    (Just "permissions are camera, microphone, photos, photos-add, location, location-always, notifications, contacts, calendar, bluetooth and motion")
+    (Just "permissions are camera, microphone, photos, photos-add, location, location-always, notifications, contacts, calendar, bluetooth, motion, reminders, speech-recognition, tracking, media-library, face-id, phone, sms and storage")
 
 {-| A declared permission without the reason the person reads. -}
 permissionReasonMissing :: Span -> Text -> Int -> Diagnostic

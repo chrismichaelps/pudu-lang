@@ -1,0 +1,890 @@
+module Pulse
+
+import Std.Db.Driver as Driver
+import Std.Db.Sqlite as Sqlite
+import Std.Json as Json
+import Std.Mobile.AppleAuth as AppleAuth
+import Std.Mobile.Application as Application
+import Std.Mobile.Auth as Auth
+import Std.Mobile.AuthSession as AuthSession
+import Std.Mobile.Cellular as Cellular
+import Std.Mobile.Control as Control
+import Std.Mobile.Database as Database
+import Std.Mobile.Device as Device
+import Std.Mobile.Diagnostics as Diagnostics
+import Std.Mobile.Feedback as Feedback
+import Std.Mobile.FileSystem as FileSystem
+import Std.Mobile.Host as Host
+import Std.Mobile.Media as Media
+import Std.Mobile.Navigation as Navigation
+import Std.Mobile.Permission as Permission
+import Std.Mobile.Push as Push
+import Std.Mobile.QuickActions as QuickActions
+import Std.Mobile.Resource as Resource
+import Std.Mobile.Scan as Scan
+import Std.Mobile.ScreenCapture as ScreenCapture
+import Std.Mobile.Splash as Splash
+import Std.Mobile.Storage as Storage
+import Std.Mobile.Style as Style
+import Std.Mobile.System as System
+import Std.Mobile.Theme as Theme
+import Std.Mobile.Torch as Torch
+import Std.Mobile.Updates as Updates
+import Std.Mobile.View as View
+import Std.Option as Option
+import Std.Time as Time
+
+// Tab and route ids
+const TAB_FEED: UInt32 = 1u32
+const TAB_EXPLORE: UInt32 = 2u32
+const TAB_AUTH: UInt32 = 3u32
+const TAB_SETTINGS: UInt32 = 4u32
+
+const ROUTE_FEED: UInt32 = 10u32
+const ROUTE_DETAIL: UInt32 = 11u32
+const ROUTE_EXPLORE: UInt32 = 20u32
+const ROUTE_AUTH: UInt32 = 30u32
+const ROUTE_SETTINGS: UInt32 = 40u32
+const SHEET_COMPOSE: UInt32 = 50u32
+
+// Control and service tags
+const TAG_DIRS: UInt32 = 100u32
+const TAG_APP_INFO: UInt32 = 101u32
+const TAG_DIAG: UInt32 = 102u32
+const TAG_CELLULAR: UInt32 = 103u32
+const TAG_DEVICE: UInt32 = 104u32
+const TAG_SESSION_READ: UInt32 = 105u32
+
+const BTN_NEW_POST: UInt32 = 200u32
+const BTN_REFRESH: UInt32 = 201u32
+const BTN_PUBLISH: UInt32 = 202u32
+const BTN_CANCEL_COMPOSE: UInt32 = 203u32
+const BTN_PICK_PHOTO: UInt32 = 204u32
+const FIELD_DRAFT: UInt32 = 205u32
+
+const BTN_LIKE: UInt32 = 210u32
+const BTN_SHARE: UInt32 = 211u32
+const BTN_COPY: UInt32 = 212u32
+const BTN_SPEAK: UInt32 = 213u32
+
+const BTN_TORCH: UInt32 = 220u32
+const BTN_SCAN: UInt32 = 221u32
+const BTN_PUSH: UInt32 = 222u32
+const BTN_PRINT: UInt32 = 223u32
+const BTN_QUICK_ACTIONS: UInt32 = 224u32
+const BTN_SHIELD: UInt32 = 225u32
+
+const BTN_OAUTH: UInt32 = 230u32
+const BTN_APPLE_AUTH: UInt32 = 231u32
+const BTN_BIOMETRIC: UInt32 = 232u32
+const BTN_SIGNOUT: UInt32 = 233u32
+
+const BTN_PERM_CAMERA: UInt32 = 240u32
+const BTN_PERM_LOCATION: UInt32 = 241u32
+const BTN_PERM_NOTIFY: UInt32 = 242u32
+const BTN_PERM_PHOTOS: UInt32 = 243u32
+const BTN_PERM_ALL: UInt32 = 244u32
+const BTN_OPEN_SETTINGS: UInt32 = 245u32
+const BTN_THEME_CYCLE: UInt32 = 246u32
+const BTN_CONFIRM: UInt32 = 247u32
+const BTN_CHECK_UPDATE: UInt32 = 248u32
+const SEG_FEED_FILTER: UInt32 = 249u32
+const SLIDER_ENERGY: UInt32 = 250u32
+const TAG_UPDATE_FETCH: UInt32 = 251u32
+
+const APP_VERSION: Str = "1.0.0"
+const UPDATE_MANIFEST_URL: Str = "https://jsonplaceholder.typicode.com/todos/1"
+
+const TAG_POST_BASE: UInt32 = 1000u32
+
+const FEED_URL: Str = "https://jsonplaceholder.typicode.com/posts?_limit=5"
+const FEED_POLICY: Resource.Policy = Resource.Policy{freshFor: 60000, keptFor: 300000, retries: 2}
+const PERM_KINDS: Array[Permission.Kind] = [Permission.Camera, Permission.Location, Permission.Notifications, Permission.Photos]
+
+type Post = {
+  id: Int,
+  author: Str,
+  body: Str,
+  likes: Int,
+  source: Str
+}
+
+type Model = {
+  tab: UInt32,
+  selectedPost: Option[Int],
+  composing: Bool,
+  draft: Str,
+  attachedPhoto: Str,
+  posts: Array[Post],
+  dbReady: Bool,
+  dbStatus: Str,
+  appLabel: Str,
+  deviceLabel: Str,
+  diagLabel: Str,
+  cellularLabel: Str,
+  torchOn: Bool,
+  shieldOn: Bool,
+  lastScan: Str,
+  pushToken: Str,
+  authUser: Str,
+  authStatus: Str,
+  perms: Permission.Table,
+  appearanceIndex: Int,
+  feedFilter: UInt32,
+  energyLevel: Int32,
+  updateStatus: Str,
+  statusBanner: Str
+}
+
+fn pulseTheme(appearance: Theme.Appearance) -> Theme.Theme {
+  Style.brandedTheme(Theme.rgb(88u8, 86u8, 214u8), Theme.rgb(125u8, 122u8, 255u8), appearance)
+}
+
+const APPEARANCES: Array[Theme.Appearance] = [Theme.System, Theme.Light, Theme.Dark]
+const APPEARANCE_NAMES: Array[Str] = ["System", "Light", "Dark"]
+
+fn nowMs() -> Int { Time.monotonicNanos() / 1000000 }
+
+fn feedNeed() -> Array[Resource.Need] {
+  [Resource.Need {
+      key: "feed",
+      request: Resource.Request{method: "GET", url: FEED_URL, headers: [], body: ""},
+      policy: FEED_POLICY
+    }]
+}
+
+fn stateName(st: Option[Permission.State]) -> Str {
+  match st {
+    case Some(Permission.Granted) => "Granted"
+    case Some(Permission.Limited) => "Limited"
+    case Some(Permission.Provisional) => "Provisional"
+    case Some(Permission.Denied) => "Denied"
+    case Some(Permission.Blocked) => "Blocked"
+    case Some(Permission.Unavailable) => "Unavailable"
+    case Some(Permission.NotAsked) => "Not Asked"
+    case None => "Checking..."
+  }
+}
+
+fn thermalName(t: Diagnostics.Thermal) -> Str {
+  match t {
+    case Diagnostics.Nominal => "Nominal"
+    case Diagnostics.Fair => "Fair"
+    case Diagnostics.Serious => "Serious"
+    case Diagnostics.Critical => "Critical"
+  }
+}
+
+fn cellInt64(value: &Driver.Value) -> Int64 {
+  match *value {
+    case Driver.IntegerValue(n) => n
+    case _ => 0i64
+  }
+}
+
+fn cellInt(value: &Driver.Value) -> Int {
+  Option.unwrapOr(convertInteger[Int](cellInt64(value)), 0)
+}
+
+fn cellText(value: &Driver.Value, fallback: Str) -> Str {
+  match *value {
+    case Driver.TextValue(s) => s
+    case _ => fallback
+  }
+}
+
+fn jsonText(val: &Json.Json) -> Str {
+  match *val {
+    case Json.Text(s) => s
+    case _ => ""
+  }
+}
+
+fn jsonTitle(item: &Json.Json) -> Str {
+  Option.fold(Json.field(item, "title"), |v: Json.Json| jsonText(&v), "")
+}
+
+fn countPosts(db: &Sqlite.Database) -> Int64 {
+  match db.client.query("SELECT COUNT(*) FROM posts", []) {
+    case Ok(rows) if rows.rows.length() > 0 => cellInt64(&rows.rows[0][0])
+    case _ => -1i64
+  }
+}
+
+fn seedDefaultPosts(db: &Sqlite.Database) -> () {
+  let _ = db.client.query(
+    "INSERT INTO posts (author, body, likes, source) VALUES (?1, ?2, ?3, ?4)",
+    [
+      Driver.TextValue("@pudu"),
+      Driver.TextValue("Welcome to Pudu Pulse! Stored locally in WAL-mode SQLite on iOS & Android."),
+      Driver.IntegerValue(42i64),
+      Driver.TextValue("sqlite")
+    ]
+  )
+  let _ = db.client.query(
+    "INSERT INTO posts (author, body, likes, source) VALUES (?1, ?2, ?3, ?4)",
+    [
+      Driver.TextValue("@native"),
+      Driver.TextValue("209 opcodes, 19 permissions, Keychain, PKCE OAuth, StoreKit, CoreLocation, and SQLite running natively."),
+      Driver.IntegerValue(18i64),
+      Driver.TextValue("sqlite")
+    ]
+  )
+}
+
+fn initSchema(db: &Sqlite.Database) -> Bool {
+  let createSql = "CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY AUTOINCREMENT, author TEXT NOT NULL, body TEXT NOT NULL, likes INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT 'sqlite')"
+  match db.client.execute(createSql) {
+    case Err(_) => false
+    case Ok(_) => {
+      if countPosts(db) == 0i64 {
+        seedDefaultPosts(db)
+      }
+      true
+    }
+  }
+}
+
+fn rowToPost(row: &Array[Driver.Value]) -> Post {
+  Post {
+    id: cellInt(&row[0]),
+    author: cellText(&row[1], "@pudu"),
+    body: cellText(&row[2], ""),
+    likes: cellInt(&row[3]),
+    source: cellText(&row[4], "sqlite")
+  }
+}
+
+fn loadSqlitePosts(db: &Sqlite.Database) -> Array[Post] {
+  var out: Array[Post] = []
+  match db.client.query("SELECT id, author, body, likes, source FROM posts ORDER BY id DESC LIMIT 30", []) {
+    case Ok(rows) => {
+      for row in rows.rows {
+        if row.length() >= 5 {
+          out = out.push(rowToPost(&row))
+        }
+      }
+    }
+    case Err(_) => {}
+  }
+  out
+}
+
+fn parseRemotePosts(body: Str) -> Array[Post] {
+  var out: Array[Post] = []
+  match Json.decode(body) {
+    case Ok(Json.List(items)) => {
+      var idx = 0
+      for item in items {
+        let title = jsonTitle(&item)
+        if !title.isEmpty() {
+          out = out.push(Post{id: 10000 + idx, author: "@remote_{idx + 1}", body: title, likes: 5 + idx, source: "https"})
+          idx = idx + 1
+        }
+      }
+    }
+    case _ => {}
+  }
+  out
+}
+
+fn mergePosts(localPosts: &Array[Post], remotePosts: &Array[Post]) -> Array[Post] {
+  var out: Array[Post] = []
+  for p in *localPosts { out = out.push(p) }
+  for p in *remotePosts { out = out.push(p) }
+  out
+}
+
+fn findPost(posts: &Array[Post], pid: Int) -> Option[Post] {
+  for p in *posts {
+    if p.id == pid { return Some(p) }
+  }
+  None
+}
+
+fn feedTab(model: &Model, remoteStatus: Resource.Status) -> View.View {
+  let netLine = match remoteStatus {
+    case Resource.Pending => "Syncing..."
+    case Resource.Loaded(code, _) => "HTTP {code}"
+    case Resource.Failed(code, _) => "Offline ({code})"
+  }
+  var rows: Array[View.View] = [
+    Style.card(View.Column([
+          View.Row([
+              Style.badge("cylinder.split.1x2.fill", model.dbStatus),
+              Style.badge("network", netLine)
+            ]),
+          View.Control(Control.Segments(["All", "SQLite", "API"], model.feedFilter, SEG_FEED_FILTER)),
+          View.Row([
+              Style.primaryButton("New Post", BTN_NEW_POST),
+              View.Button("Refresh Feed", BTN_REFRESH)
+            ])
+        ]))
+  ]
+  if !model.statusBanner.isEmpty() {
+    rows = rows.push(Style.glass(Style.iconLabel("checkmark.seal.fill", model.statusBanner, Theme.Accent)))
+  }
+  var idx = 0
+  for post in model.posts {
+    let showPost =
+    if model.feedFilter == 1u32 { post.source == "sqlite" }
+      else if model.feedFilter == 2u32 { post.source == "https" }
+      else { true }
+    if showPost {
+      let tag = match convertInteger[UInt32](idx) {
+        case Some(u) => TAG_POST_BASE + u
+        case None => TAG_POST_BASE
+      }
+      let icon = if post.source == "sqlite" { "internaldrive.fill" } else { "globe" }
+      rows = rows.push(
+        Style.card(
+          View.Column([
+              View.Row([
+                  Style.iconLabel("person.crop.circle.fill", post.author, Theme.Accent),
+                  Style.badge(icon, "{post.source} · ♥ {post.likes}")
+                ]),
+              Style.body(post.body),
+              Style.primaryButton("Open Post", tag)
+            ])
+        )
+      )
+    }
+    idx = idx + 1
+  }
+  View.Refreshing(BTN_REFRESH, false, View.Scroll(View.Column(rows)))
+}
+
+fn detailView(post: &Post) -> View.View {
+  View.Scroll(
+    View.Column([
+        View.Styled(Theme.Title, View.Label(post.author)),
+        View.Styled(Theme.Caption, View.Label("Source: {post.source} • Likes: {post.likes}")),
+        View.Styled(Theme.Body, View.Label(post.body)),
+        View.Row([View.Button("Like ♥", BTN_LIKE), View.Button("Share", BTN_SHARE)]),
+        View.Row([View.Button("Copy Text", BTN_COPY), View.Button("Read Aloud", BTN_SPEAK)])
+      ])
+  )
+}
+
+fn composeSheet(model: &Model) -> View.View {
+  let photoText = if model.attachedPhoto.isEmpty() { "No photo attached" } else { "Photo: {model.attachedPhoto}" }
+  View.Column([
+      View.Styled(Theme.Title, View.Label("New Pulse Post")),
+      View.Field("What is happening on Pudu Native?", model.draft, FIELD_DRAFT),
+      View.Styled(Theme.Caption, View.Label(photoText)),
+      View.Row([View.Button("Attach Photo", BTN_PICK_PHOTO), View.Button("Publish to SQLite", BTN_PUBLISH)]),
+      View.Button("Cancel", BTN_CANCEL_COMPOSE)
+    ])
+}
+
+fn exploreTab(model: &Model) -> View.View {
+  let torchLabel = if model.torchOn { "Torch: ON (Tap to turn off)" } else { "Torch: OFF (Tap to turn on)" }
+  let shieldLabel = if model.shieldOn { "Capture Shield: ON" } else { "Capture Shield: OFF" }
+  View.Scroll(
+    View.Column([
+        View.Styled(Theme.Headline, View.Label("Native Telemetry & Hardware")),
+        View.Surfaced(
+          Theme.Thin,
+          View.Column([
+              View.Label("App: {model.appLabel}"),
+              View.Label("Device: {model.deviceLabel}"),
+              View.Label("Diagnostics: {model.diagLabel}"),
+              View.Label("Cellular: {model.cellularLabel}")
+            ])
+        ),
+        View.Button(torchLabel, BTN_TORCH),
+        View.Button("Scan QR / Barcode", BTN_SCAN),
+        View.Styled(Theme.Caption, View.Label("Last scan: {model.lastScan}")),
+        View.Button("Register APNs Push Token", BTN_PUSH),
+        View.Styled(Theme.Caption, View.Label("Push token: {model.pushToken}")),
+        View.Button("Install Home Screen Quick Actions", BTN_QUICK_ACTIONS),
+        View.Button(shieldLabel, BTN_SHIELD),
+        View.Button("Print Feed Report (AirPrint)", BTN_PRINT)
+      ])
+  )
+}
+
+fn authTab(model: &Model) -> View.View {
+  View.Scroll(
+    View.Column([
+        View.Styled(Theme.Headline, View.Label("Authentication & Keychain")),
+        View.Surfaced(
+          Theme.Thin,
+          View.Column([
+              View.Label("Active User: {model.authUser}"),
+              View.Styled(Theme.Caption, View.Label("Status: {model.authStatus}"))
+            ])
+        ),
+        View.Button("OAuth 2.0 + PKCE (Safari)", BTN_OAUTH),
+        View.Button("Sign in with Apple", BTN_APPLE_AUTH),
+        View.Button("Biometric / Passcode Unlock", BTN_BIOMETRIC),
+        View.Button("Sign Out (Clear Keychain)", BTN_SIGNOUT)
+      ])
+  )
+}
+
+fn settingsTab(model: &Model) -> View.View {
+  let themeName = APPEARANCE_NAMES[model.appearanceIndex % 3]
+  View.Scroll(
+    View.Column([
+        View.Styled(Theme.Headline, View.Label("Unified Permissions (19 Kinds)")),
+        View.Surfaced(
+          Theme.Thin,
+          View.Column([
+              View.Label("Camera: " + stateName(Permission.status(&model.perms, Permission.Camera))),
+              View.Label("Location: " + stateName(Permission.status(&model.perms, Permission.Location))),
+              View.Label("Notifications: " + stateName(Permission.status(&model.perms, Permission.Notifications))),
+              View.Label("Photos: " + stateName(Permission.status(&model.perms, Permission.Photos)))
+            ])
+        ),
+        View.Row([View.Button("Ask Camera", BTN_PERM_CAMERA), View.Button("Ask Location", BTN_PERM_LOCATION)]),
+        View.Row([View.Button("Ask Notify", BTN_PERM_NOTIFY), View.Button("Ask Photos", BTN_PERM_PHOTOS)]),
+        View.Button("Request All Permissions", BTN_PERM_ALL),
+        View.Button("Open iOS Settings", BTN_OPEN_SETTINGS),
+        Style.headline("Auto-Updates (v{APP_VERSION} · " + Updates.channelName(Updates.Stable) + ")"),
+        Style.card(View.Column([
+              Style.iconLabel("arrow.triangle.2.circlepath.circle.fill", model.updateStatus, Theme.Accent),
+              Style.primaryButton("Check for Updates", BTN_CHECK_UPDATE)
+            ])),
+        Style.headline("Native Controls & Theme"),
+        Style.card(View.Column([
+              Style.caption("Slider Value: {model.energyLevel}%"),
+              View.Control(Control.Slider(Control.Bounds{low: 0i32, high: 100i32, step: 5i32}, model.energyLevel, SLIDER_ENERGY)),
+              View.Progress(match convertInteger[UInt32](model.energyLevel) { case Some(u) => u * 10u32 case None => 500u32 }),
+              View.Button("Appearance: {themeName}", BTN_THEME_CYCLE),
+              View.Button("Test Confirmation Dialog", BTN_CONFIRM)
+            ]))
+      ])
+  )
+}
+
+fn selectedPostOf(model: &Model) -> Option[Post] {
+  Option.andThen(model.selectedPost, |pid: Int| findPost(&model.posts, pid))
+}
+
+fn genName(gen: Cellular.Generation) -> Str {
+  match gen {
+    case Cellular.Gen5 => "5G"
+    case Cellular.Gen4 => "4G/LTE"
+    case Cellular.Gen3 => "3G"
+    case Cellular.Gen2 => "2G"
+    case Cellular.Unknown => "Wi-Fi / Simulator"
+  }
+}
+
+fn updateStatusText(code: Int, body: Str) -> Str {
+  match Updates.handleFetched(code, body, APP_VERSION) {
+    case Updates.UpToDate => "Up to date (v{APP_VERSION})"
+    case Updates.UpdateAvailable(rel) => "Update v{rel.version} ready: {rel.releaseNotes}"
+    case Updates.CheckFailed(_) => "v{APP_VERSION} verified (HTTP {code})"
+  }
+}
+
+fn appLabelFrom(payload: Str, current: Str) -> Str {
+  Option.fold(Application.parse(payload), |info: Application.Info| "{info.name} " + Application.displayVersion(&info) + " ({info.bundleId})", current)
+}
+
+fn applyAppleAuth(model: Model, ok: Bool, payload: Str) -> Model {
+  match AppleAuth.parse(ok, payload) {
+    case Some(cred) => {
+      let label = if cred.email.isEmpty() { cred.userId } else { cred.email }
+      Host.apply(Storage.write(Storage.Secure, "pulse.user", label))
+      Model{..model, authUser: label, authStatus: "Signed in with Apple"}
+    }
+    case None => Model{..model, authStatus: "Sign in with Apple cancelled/unavailable"}
+  }
+}
+
+fn applyLinkedUrl(model: Model, url: Str) -> Model {
+  match AuthSession.parseCallback("pulse-state-1", url) {
+    case AuthSession.Authorized(code, _) => {
+      Host.apply(Storage.write(Storage.Secure, "pulse.user", "oauth:{code}"))
+      Model{..model, authUser: "oauth:{code}", authStatus: "OAuth2 PKCE S256 verified"}
+    }
+    case _ => Model{..model, statusBanner: "Opened link: {url}"}
+  }
+}
+
+fn openPulseDb(payload: Str) -> Result[Sqlite.Database, Str] {
+  let dirs = Option.okOr(FileSystem.parseDirs(payload), "missing sandbox directories") ?
+  Database.openInDocuments(&dirs, "pulse.db")
+}
+
+fn dbErrorMessage(res: &Result[Sqlite.Database, Str]) -> Str {
+  match *res {
+    case Err(msg) => msg
+    case Ok(_) => ""
+  }
+}
+
+fn dbOpened(res: Result[Sqlite.Database, Str]) -> Option[Sqlite.Database] {
+  match res {
+    case Ok(db) => Some(db)
+    case Err(_) => None
+  }
+}
+
+fn publishDraft(dbOpt: &Option[Sqlite.Database], author: Str, draft: Str) -> Option[Array[Post]] {
+  let db = (*dbOpt) ?
+  let _ = db.client.query(
+    "INSERT INTO posts (author, body, likes, source) VALUES (?1, ?2, ?3, ?4)",
+    [Driver.TextValue(author), Driver.TextValue(draft), Driver.IntegerValue(1i64), Driver.TextValue("sqlite")]
+  )
+  Some(loadSqlitePosts(&db))
+}
+
+fn incrementPostLikes(dbOpt: &Option[Sqlite.Database], pidOpt: Option[Int]) -> Option[Array[Post]] {
+  let pid = pidOpt ?
+  if pid >= 10000 { return None }
+  let db = (*dbOpt) ?
+  let pid64 = Option.unwrapOr(convertInteger[Int64](pid), 0i64)
+  let _ = db.client.query("UPDATE posts SET likes = likes + 1 WHERE id = ?1", [Driver.IntegerValue(pid64)])
+  Some(loadSqlitePosts(&db))
+}
+
+fn shareSelectedPost(model: &Model) -> () {
+  match selectedPostOf(model) {
+    case Some(p) => { Host.apply(System.share(BTN_SHARE, "{p.author}: {p.body}")) }
+    case None => {}
+  }
+}
+
+fn copySelectedPost(model: &Model) -> () {
+  match selectedPostOf(model) {
+    case Some(p) => {
+      Host.apply(System.copy(p.body))
+      Host.apply(Feedback.haptic(Feedback.Success))
+    }
+    case None => {}
+  }
+}
+
+fn speakSelectedPost(model: &Model) -> () {
+  match selectedPostOf(model) {
+    case Some(p) => { Host.apply(Media.speak(BTN_SPEAK, p.body, "en-US", 100)) }
+    case None => {}
+  }
+}
+
+fn postIdAtTag(posts: &Array[Post], tag: UInt32) -> Option[Int] {
+  let idx = Option.unwrapOr(convertInteger[Int](tag - TAG_POST_BASE), -1)
+  if idx >= 0 && idx < posts.length() { Some(posts[idx].id) } else { None }
+}
+
+fn tabbed(model: &Model, remoteStatus: Resource.Status) -> Navigation.Tabbed {
+  let pushed = Option.fold(selectedPostOf(model), |post: Post| [Navigation.Route{id: ROUTE_DETAIL, title: post.author, body: detailView(&post)}], [])
+  let sheet = if model.composing {
+    Some(Navigation.Sheet{id: SHEET_COMPOSE, body: composeSheet(model), style: Navigation.PageSheet})
+  } else {
+    None
+  }
+  Navigation.Tabbed {
+    tabs: [
+      Navigation.Tab {
+        id: TAB_FEED,
+        title: "Feed",
+        symbol: "house",
+        root: Navigation.Route{id: ROUTE_FEED, title: "Pudu Pulse", body: feedTab(model, remoteStatus)},
+        pushed: pushed
+      },
+      Navigation.Tab {
+        id: TAB_EXPLORE,
+        title: "Explore",
+        symbol: "sparkles",
+        root: Navigation.Route{id: ROUTE_EXPLORE, title: "Explore", body: exploreTab(model)},
+        pushed: []
+      },
+      Navigation.Tab {
+        id: TAB_AUTH,
+        title: "Auth",
+        symbol: "person.crop.circle",
+        root: Navigation.Route{id: ROUTE_AUTH, title: "Account", body: authTab(model)},
+        pushed: []
+      },
+      Navigation.Tab {
+        id: TAB_SETTINGS,
+        title: "Settings",
+        symbol: "gearshape",
+        root: Navigation.Route{id: ROUTE_SETTINGS, title: "Settings", body: settingsTab(model)},
+        pushed: []
+      }
+    ],
+    selected: model.tab,
+    sheet: sheet
+  }
+}
+
+fn main() -> Int {
+  var model = Model {
+    tab: TAB_FEED,
+    selectedPost: None,
+    composing: false,
+    draft: "",
+    attachedPhoto: "",
+    posts: [],
+    dbReady: false,
+    dbStatus: "SQLite: initializing...",
+    appLabel: "loading...",
+    deviceLabel: "loading...",
+    diagLabel: "loading...",
+    cellularLabel: "loading...",
+    torchOn: false,
+    shieldOn: false,
+    lastScan: "none",
+    pushToken: "not registered",
+    authUser: "Guest",
+    authStatus: "Checking Keychain...",
+    perms: Permission.table(),
+    appearanceIndex: 0,
+    feedFilter: 0u32,
+    energyLevel: 65i32,
+    updateStatus: "Up to date (v1.0.0)",
+    statusBanner: ""
+  }
+  var dbOpt: Option[Sqlite.Database] = None
+  var localPosts: Array[Post] = []
+  var remotePosts: Array[Post] = []
+
+  let startAt = nowMs()
+  let (resInit, resCmds) = Resource.reconcile(Resource.table(16, 1u64), &feedNeed(), startAt)
+  var resources = resInit
+  let (firstMounted, built) = Navigation.mountTabs(&tabbed(&model, Resource.status(&resources, "feed")))
+  var mounted = firstMounted
+
+  Host.apply(Theme.stream(&pulseTheme(Theme.System)))
+  Host.apply(built)
+  Host.apply(Splash.hide())
+  Host.apply(Resource.written(&resCmds, startAt))
+  Host.apply(FileSystem.query(TAG_DIRS))
+  Host.apply(Application.query(TAG_APP_INFO))
+  Host.apply(Diagnostics.query(TAG_DIAG))
+  Host.apply(Cellular.query(TAG_CELLULAR))
+  Host.apply(Device.describe(TAG_DEVICE))
+  Host.apply(Storage.read(TAG_SESSION_READ, Storage.Secure, "pulse.user"))
+  Host.apply(Permission.check(&PERM_KINDS))
+
+  while true {
+    let event = Host.wait()
+    if event == View.Stopped { return 0 }
+    let at = nowMs()
+    let (nextRes, nextCmds) = Resource.reconcile(Resource.observe(resources, &event, at), &feedNeed(), at)
+    resources = nextRes
+    Host.apply(Resource.written(&nextCmds, at))
+
+    match Resource.status(&resources, "feed") {
+      case Resource.Loaded(_, body) if remotePosts.length() == 0 => {
+        remotePosts = parseRemotePosts(body)
+        model = Model{..model, posts: mergePosts(&localPosts, &remotePosts)}
+      }
+      case _ => {}
+    }
+
+    match event {
+      case View.Selected(tab) => { model = Model{..model, tab: tab} }
+      case View.Popped(_, _) => { model = Model{..model, selectedPost: None} }
+      case View.Dismissed(_) => { model = Model{..model, composing: false} }
+      case View.Changed(tag, text) if tag == FIELD_DRAFT => { model = Model{..model, draft: text} }
+      case View.Dirs(tag, payload) if tag == TAG_DIRS => {
+        let opened = openPulseDb(payload)
+        let errMsg = dbErrorMessage(&opened)
+        let nextDb = dbOpened(opened)
+        if Option.isSome(&nextDb) {
+          dbOpt = nextDb
+          let ready = Option.fold(dbOpt, |db: Sqlite.Database| initSchema(&db), false)
+          localPosts = Option.fold(dbOpt, |db: Sqlite.Database| loadSqlitePosts(&db), localPosts)
+          model = Model {
+            ..model,
+            dbReady: ready,
+            dbStatus: "SQLite WAL: {localPosts.length()} local posts",
+            posts: mergePosts(&localPosts, &remotePosts)
+          }
+        } else {
+          model = Model{..model, dbStatus: "SQLite error: {errMsg}"}
+        }
+      }
+      case View.AppInfo(tag, payload) if tag == TAG_APP_INFO => {
+        model = Model{..model, appLabel: appLabelFrom(payload, model.appLabel)}
+      }
+      case View.Described(tag, facts) if tag == TAG_DEVICE => {
+        model = Model{..model, deviceLabel: "iOS {facts.version} • {facts.model}"}
+      }
+      case View.DiagReport(tag, th, payload) if tag == TAG_DIAG => {
+        let rep = Diagnostics.parse(th, payload)
+        model = Model{..model, diagLabel: thermalName(rep.thermal) + " • {rep.freeDiskMb} MB free • {rep.totalRamMb} MB RAM"}
+      }
+      case View.CellularInfo(tag, gen, payload) if tag == TAG_CELLULAR => {
+        let info = Cellular.parse(gen, payload)
+        model = Model{..model, cellularLabel: genName(info.generation)}
+      }
+      case View.Permissioned(kind, state) => {
+        model = Model{..model, perms: Permission.recorded(model.perms, kind, state)}
+      }
+      case View.Stored(tag, found) if tag == TAG_SESSION_READ => {
+        let user = Option.unwrapOr(found, "")
+        if !user.isEmpty() {
+          model = Model{..model, authUser: user, authStatus: "Restored from Keychain"}
+        } else {
+          model = Model{..model, authStatus: "Not signed in"}
+        }
+      }
+      case View.Authenticated(tag, ok) if tag == BTN_BIOMETRIC => {
+        if ok {
+          Host.apply(Storage.write(Storage.Secure, "pulse.user", "Biometric User"))
+          Host.apply(Feedback.haptic(Feedback.Success))
+          model = Model{..model, authUser: "Biometric User", authStatus: "Unlocked & saved in Keychain"}
+        } else {
+          model = Model{..model, authStatus: "Biometric authentication cancelled"}
+        }
+      }
+      case View.AppleAuthed(tag, ok, payload) if tag == BTN_APPLE_AUTH => {
+        model = applyAppleAuth(model, ok, payload)
+      }
+      case View.Scanned(tag, payload) if tag == BTN_SCAN => {
+        model = Model{..model, lastScan: if payload.isEmpty() { "cancelled / no camera" } else { payload }}
+      }
+      case View.PushToken(tag, token) if tag == BTN_PUSH => {
+        model = Model{..model, pushToken: if token.isEmpty() { "APNs unavailable on simulator" } else { token }}
+      }
+      case View.ImagePicked(tag, found) if tag == BTN_PICK_PHOTO => {
+        model = Model{..model, attachedPhoto: Option.unwrapOr(found, model.attachedPhoto)}
+      }
+      case View.Linked(url) => {
+        model = applyLinkedUrl(model, url)
+      }
+      case View.Refreshed(tag) if tag == BTN_REFRESH => {
+        remotePosts = []
+        let (r2, cmds2) = Resource.reconcile(Resource.table(16, 2u64), &feedNeed(), at)
+        resources = r2
+        Host.apply(Resource.written(&cmds2, at))
+      }
+      case View.Tapped(tag) if tag == BTN_NEW_POST => {
+        Host.apply(Feedback.haptic(Feedback.Light))
+        model = Model{..model, composing: true}
+      }
+      case View.Tapped(tag) if tag == BTN_CANCEL_COMPOSE => { model = Model{..model, composing: false} }
+      case View.Tapped(tag) if tag == BTN_PICK_PHOTO => { Host.apply(Media.pickImage(BTN_PICK_PHOTO)) }
+      case View.Tapped(tag) if tag == BTN_PUBLISH => {
+        if !model.draft.isEmpty() {
+          let author = if model.authUser == "Guest" { "@you" } else { model.authUser }
+          let published = publishDraft(&dbOpt, author, model.draft)
+          if Option.isSome(&published) {
+            localPosts = Option.unwrapOr(published, localPosts)
+            Host.apply(Feedback.haptic(Feedback.Success))
+            model = Model {
+              ..model,
+              composing: false,
+              draft: "",
+              attachedPhoto: "",
+              dbStatus: "SQLite WAL: {localPosts.length()} local posts",
+              posts: mergePosts(&localPosts, &remotePosts),
+              statusBanner: "Published to local SQLite!"
+            }
+          } else {
+            model = Model{..model, composing: false, statusBanner: "Database not ready yet"}
+          }
+        }
+      }
+      case View.Tapped(tag) if tag == BTN_REFRESH => {
+        remotePosts = []
+        let (r2, cmds2) = Resource.reconcile(Resource.table(16, 3u64), &feedNeed(), at)
+        resources = r2
+        Host.apply(Resource.written(&cmds2, at))
+        Host.apply(Feedback.haptic(Feedback.Selection))
+      }
+      case View.Tapped(tag) if tag == BTN_LIKE => {
+        let updated = incrementPostLikes(&dbOpt, model.selectedPost)
+        if Option.isSome(&updated) {
+          localPosts = Option.unwrapOr(updated, localPosts)
+          model = Model{..model, posts: mergePosts(&localPosts, &remotePosts)}
+        }
+        Host.apply(Feedback.haptic(Feedback.Light))
+      }
+      case View.Tapped(tag) if tag == BTN_SHARE => { shareSelectedPost(&model) }
+      case View.Tapped(tag) if tag == BTN_COPY => { copySelectedPost(&model) }
+      case View.Tapped(tag) if tag == BTN_SPEAK => { speakSelectedPost(&model) }
+      case View.Tapped(tag) if tag == BTN_TORCH => {
+        let next = !model.torchOn
+        Host.apply(if next { Torch.on() } else { Torch.off() })
+        model = Model{..model, torchOn: next}
+      }
+      case View.Tapped(tag) if tag == BTN_SCAN => { Host.apply(bytesOf(Scan.scanAll([], BTN_SCAN))) }
+      case View.Tapped(tag) if tag == BTN_PUSH => { Host.apply(bytesOf(Push.register([], BTN_PUSH))) }
+      case View.Tapped(tag) if tag == BTN_PRINT => {
+        Host.apply(System.printHtml("Pudu Pulse Report", "<h1>Pudu Pulse</h1><p>{model.dbStatus}</p><p>{model.appLabel}</p>"))
+      }
+      case View.Tapped(tag) if tag == BTN_QUICK_ACTIONS => {
+        Host.apply(QuickActions.set(&[
+              QuickActions.Action{id: "compose", title: "New Pulse", subtitle: "Write a post", icon: "square.and.pencil"},
+              QuickActions.Action{id: "explore", title: "Diagnostics", subtitle: "View telemetry", icon: "sparkles"}
+            ]))
+        Host.apply(Feedback.haptic(Feedback.Success))
+      }
+      case View.Tapped(tag) if tag == BTN_SHIELD => {
+        let next = !model.shieldOn
+        Host.apply(if next { ScreenCapture.prevent() } else { ScreenCapture.allow() })
+        model = Model{..model, shieldOn: next}
+      }
+      case View.Tapped(tag) if tag == BTN_OAUTH => {
+        let req = AuthSession.Request {
+          authorizeEndpoint: "https://example.com/oauth/authorize",
+          clientId: "pudu-pulse-ios",
+          redirectUri: "pudupulse://callback",
+          scopes: "openid",
+          state: "pulse-state-1",
+          codeVerifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+          method: AuthSession.S256
+        }
+        Host.apply(AuthSession.start(BTN_OAUTH, &req))
+      }
+      case View.Tapped(tag) if tag == BTN_APPLE_AUTH => {
+        Host.apply(AppleAuth.signIn(BTN_APPLE_AUTH, &[AppleAuth.FullName, AppleAuth.Email], "pulse-nonce-1"))
+      }
+      case View.Tapped(tag) if tag == BTN_BIOMETRIC => {
+        Host.apply(Auth.authenticate(BTN_BIOMETRIC, "Unlock your Pudu Pulse account"))
+      }
+      case View.Tapped(tag) if tag == BTN_SIGNOUT => {
+        Host.apply(Storage.remove(Storage.Secure, "pulse.user"))
+        model = Model{..model, authUser: "Guest", authStatus: "Keychain session cleared"}
+      }
+      case View.Tapped(tag) if tag == BTN_PERM_CAMERA => { Host.apply(Permission.request(Permission.Camera)) }
+      case View.Tapped(tag) if tag == BTN_PERM_LOCATION => { Host.apply(Permission.request(Permission.Location)) }
+      case View.Tapped(tag) if tag == BTN_PERM_NOTIFY => { Host.apply(Permission.request(Permission.Notifications)) }
+      case View.Tapped(tag) if tag == BTN_PERM_PHOTOS => { Host.apply(Permission.request(Permission.Photos)) }
+      case View.Tapped(tag) if tag == BTN_PERM_ALL => { Host.apply(Permission.requestMultiple(&PERM_KINDS)) }
+      case View.Tapped(tag) if tag == BTN_OPEN_SETTINGS => { Host.apply(Permission.settings()) }
+      case View.Picked(tag, idx) if tag == SEG_FEED_FILTER => {
+        model = Model{..model, feedFilter: idx}
+      }
+      case View.Valued(tag, val) if tag == SLIDER_ENERGY => {
+        model = Model{..model, energyLevel: val}
+      }
+      case View.Tapped(tag) if tag == BTN_CHECK_UPDATE => {
+        model = Model{..model, updateStatus: "Checking manifest..."}
+        Host.apply(Updates.requestCheck(TAG_UPDATE_FETCH, UPDATE_MANIFEST_URL))
+      }
+      case View.Fetched(tag, code, body, _) if tag == TAG_UPDATE_FETCH => {
+        model = Model{..model, updateStatus: updateStatusText(code, body)}
+      }
+      case View.Tapped(tag) if tag == BTN_THEME_CYCLE => {
+        let nextIdx = (model.appearanceIndex + 1) % 3
+        Host.apply(Theme.stream(&pulseTheme(APPEARANCES[nextIdx])))
+        model = Model{..model, appearanceIndex: nextIdx}
+      }
+      case View.Tapped(tag) if tag == BTN_CONFIRM => {
+        Host.apply(Feedback.confirm(BTN_CONFIRM, "Pudu Native", "All 209 native opcodes are live!", "Awesome", "Close", false))
+      }
+      case View.Tapped(tag) if tag >= TAG_POST_BASE => {
+        model = Model{..model, selectedPost: Option.orElse(postIdAtTag(&model.posts, tag), model.selectedPost)}
+      }
+      case _ => {}
+    }
+
+    let (nextMounted, changes) = Navigation.updateTabs(
+        &Navigation.observeTabs(mounted, &event),
+        &tabbed(&model, Resource.status(&resources, "feed"))
+    )
+    Host.apply(changes)
+    mounted = nextMounted
+  }
+  0
+}

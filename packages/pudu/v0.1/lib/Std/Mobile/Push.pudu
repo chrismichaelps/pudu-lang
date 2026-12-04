@@ -1,0 +1,11 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Push
+
+import Std.Mobile.Stream as Stream
+
+/// Requests remote push notification registration; delivers `View.PushToken(tag, token)`.
+export fn register(out: Array[UInt8], tag: UInt32) -> Array[UInt8] { Stream.registerPush(out, tag) }
+
+/// Returns `true` when `token` is a non-empty push registration token.
+export fn isRegistered(token: Str) -> Bool { !token.isEmpty() }

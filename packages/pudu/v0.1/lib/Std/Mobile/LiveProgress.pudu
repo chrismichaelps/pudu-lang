@@ -1,0 +1,17 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.LiveProgress
+
+import Std.Mobile.Stream as Stream
+
+/// Shows or updates an ongoing live progress notification (`progress` of `maxProgress`).
+export fn update(id: UInt32, progress: UInt32, maxProgress: UInt32, title: Str, body: Str) -> Bytes {
+  let cap = if maxProgress == 0u32 { 100u32 } else { maxProgress }
+  let clamped = if progress > cap { cap } else { progress }
+  bytesOf(Stream.liveProgress([], id, clamped, cap, title, body))
+}
+
+/// Dismisses the ongoing live progress notification for `id`.
+export fn dismiss(id: UInt32) -> Bytes {
+  bytesOf(Stream.liveProgress([], id, 0u32, 0u32, "", ""))
+}

@@ -1,0 +1,42 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Haptics
+
+import Std.Mobile.Stream as Stream
+
+/// Tactile feedback style mapped to Apple Taptic Engine and Android VibrationEffect.
+export type Style
+  = Selection
+  | ImpactLight
+  | ImpactMedium
+  | ImpactHeavy
+  | ImpactRigid
+  | ImpactSoft
+  | NotifySuccess
+  | NotifyWarning
+  | NotifyError
+
+const STYLE_CODE: Map[Style, UInt32] = mapOf([
+    (Selection, 0u32),
+    (ImpactLight, 1u32),
+    (ImpactMedium, 2u32),
+    (ImpactHeavy, 3u32),
+    (ImpactRigid, 4u32),
+    (ImpactSoft, 5u32),
+    (NotifySuccess, 6u32),
+    (NotifyWarning, 7u32),
+    (NotifyError, 8u32)
+  ])
+
+/// Wire code for `style`.
+export fn styleCode(style: Style) -> UInt32 {
+  match STYLE_CODE.get(style) {
+    case Some(code) => code
+    case None => 0u32
+  }
+}
+
+/// Triggers the native tactile feedback pattern `style`.
+export fn play(style: Style) -> Bytes {
+  bytesOf(Stream.hapticPlay([], styleCode(style)))
+}

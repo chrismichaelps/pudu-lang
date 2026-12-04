@@ -66,6 +66,8 @@ static UIView *pudu_make_label(void) {
   UILabel *label = [UILabel new];
   label.font = [UIFont preferredFontForTextStyle:UIFontTextStyleTitle1];
   label.adjustsFontForContentSizeCategory = YES;
+  label.numberOfLines = 0;
+  label.lineBreakMode = NSLineBreakByWordWrapping;
   return label;
 }
 

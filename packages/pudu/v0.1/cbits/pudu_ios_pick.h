@@ -160,7 +160,14 @@ static void pudu_do_record(pudu_reader *reader) {
 static void pudu_do_badge(pudu_reader *reader) {
   uint32_t count = pudu_word(reader);
 #if PUDU_PERMISSION_NOTIFICATIONS
-  [UNUserNotificationCenter.currentNotificationCenter setBadgeCount:count withCompletionHandler:nil];
+  if (@available(iOS 16.0, *)) {
+    [UNUserNotificationCenter.currentNotificationCenter setBadgeCount:(NSInteger)count withCompletionHandler:nil];
+  } else {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    UIApplication.sharedApplication.applicationIconBadgeNumber = (NSInteger)count;
+#pragma clang diagnostic pop
+  }
 #else
   (void)count;
 #endif

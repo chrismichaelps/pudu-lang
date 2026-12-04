@@ -31,8 +31,20 @@
 #if PUDU_PERMISSION_CONTACTS
 #import <Contacts/Contacts.h>
 #endif
-#if PUDU_PERMISSION_CALENDAR
+#if PUDU_PERMISSION_CALENDAR || PUDU_PERMISSION_REMINDERS
 #import <EventKit/EventKit.h>
+#endif
+#if PUDU_PERMISSION_SPEECH_RECOGNITION
+#import <Speech/Speech.h>
+#endif
+#if PUDU_PERMISSION_TRACKING
+#import <AppTrackingTransparency/AppTrackingTransparency.h>
+#endif
+#if PUDU_PERMISSION_MEDIA_LIBRARY
+#import <MediaPlayer/MediaPlayer.h>
+#endif
+#if PUDU_PERMISSION_FACE_ID
+#import <LocalAuthentication/LocalAuthentication.h>
 #endif
 #if PUDU_PERMISSION_BLUETOOTH
 #import <CoreBluetooth/CoreBluetooth.h>
@@ -43,7 +55,8 @@
 
 /* Kind and state codes; they match Std.Mobile.Permission. */
 enum { PUDU_CAMERA, PUDU_MICROPHONE, PUDU_PHOTOS, PUDU_PHOTOS_ADD, PUDU_LOCATION, PUDU_LOCATION_ALWAYS, PUDU_NOTIFICATIONS,
-       PUDU_CONTACTS, PUDU_CALENDAR, PUDU_BLUETOOTH, PUDU_MOTION, PUDU_PERMISSION_KINDS };
+       PUDU_CONTACTS, PUDU_CALENDAR, PUDU_BLUETOOTH, PUDU_MOTION, PUDU_REMINDERS, PUDU_SPEECH_RECOGNITION,
+       PUDU_TRACKING, PUDU_MEDIA_LIBRARY, PUDU_FACE_ID, PUDU_PHONE, PUDU_SMS, PUDU_STORAGE, PUDU_PERMISSION_KINDS };
 enum { PUDU_NOT_ASKED, PUDU_GRANTED, PUDU_LIMITED, PUDU_PROVISIONAL, PUDU_DENIED, PUDU_BLOCKED, PUDU_UNAVAILABLE };
 
 typedef void (^pudu_answer)(uint32_t state);
@@ -237,6 +250,80 @@ static void pudu_motion_request(pudu_answer answer) {
 }
 #endif
 
+#if PUDU_PERMISSION_REMINDERS
+static uint32_t pudu_reminders_state(void) {
+  EKAuthorizationStatus raw = [EKEventStore authorizationStatusForEntityType:EKEntityTypeReminder];
+  return pudu_permission_plain(raw, EKAuthorizationStatusNotDetermined, EKAuthorizationStatusRestricted, EKAuthorizationStatusDenied);
+}
+static EKEventStore *pudu_reminders_store;
+static void pudu_reminders_status(pudu_answer answer) { answer(pudu_reminders_state()); }
+static void pudu_reminders_request(pudu_answer answer) {
+  if (pudu_reminders_store == nil) pudu_reminders_store = [EKEventStore new];
+  void (^done)(BOOL, NSError *) = ^(BOOL granted, NSError *error) {
+    (void)granted;
+    (void)error;
+    pudu_permission_main(answer, pudu_reminders_state());
+  };
+  if (@available(iOS 17.0, *)) [pudu_reminders_store requestFullAccessToRemindersWithCompletion:done];
+  else [pudu_reminders_store requestAccessToEntityType:EKEntityTypeReminder completion:done];
+}
+#endif
+
+#if PUDU_PERMISSION_SPEECH_RECOGNITION
+static uint32_t pudu_speech_state(SFSpeechRecognizerAuthorizationStatus raw) {
+  return pudu_permission_plain(raw, SFSpeechRecognizerAuthorizationStatusNotDetermined,
+                               SFSpeechRecognizerAuthorizationStatusRestricted, SFSpeechRecognizerAuthorizationStatusDenied);
+}
+static void pudu_speech_status(pudu_answer answer) { answer(pudu_speech_state([SFSpeechRecognizer authorizationStatus])); }
+static void pudu_speech_request(pudu_answer answer) {
+  [SFSpeechRecognizer requestAuthorization:^(SFSpeechRecognizerAuthorizationStatus status) {
+    pudu_permission_main(answer, pudu_speech_state(status));
+  }];
+}
+#endif
+
+#if PUDU_PERMISSION_TRACKING
+static uint32_t pudu_tracking_state(ATTrackingManagerAuthorizationStatus raw) {
+  return pudu_permission_plain((NSInteger)raw, ATTrackingManagerAuthorizationStatusNotDetermined,
+                               ATTrackingManagerAuthorizationStatusRestricted, ATTrackingManagerAuthorizationStatusDenied);
+}
+static void pudu_tracking_status(pudu_answer answer) { answer(pudu_tracking_state(ATTrackingManager.trackingAuthorizationStatus)); }
+static void pudu_tracking_request(pudu_answer answer) {
+  [ATTrackingManager requestTrackingAuthorizationWithCompletionHandler:^(ATTrackingManagerAuthorizationStatus status) {
+    pudu_permission_main(answer, pudu_tracking_state(status));
+  }];
+}
+#endif
+
+#if PUDU_PERMISSION_MEDIA_LIBRARY
+static uint32_t pudu_media_library_state(MPMediaLibraryAuthorizationStatus raw) {
+  return pudu_permission_plain(raw, MPMediaLibraryAuthorizationStatusNotDetermined,
+                               MPMediaLibraryAuthorizationStatusRestricted, MPMediaLibraryAuthorizationStatusDenied);
+}
+static void pudu_media_library_status(pudu_answer answer) { answer(pudu_media_library_state([MPMediaLibrary authorizationStatus])); }
+static void pudu_media_library_request(pudu_answer answer) {
+  [MPMediaLibrary requestAuthorization:^(MPMediaLibraryAuthorizationStatus status) {
+    pudu_permission_main(answer, pudu_media_library_state(status));
+  }];
+}
+#endif
+
+#if PUDU_PERMISSION_FACE_ID
+static uint32_t pudu_face_id_state(void) {
+  LAContext *ctx = [LAContext new];
+  NSError *err = nil;
+  if ([ctx canEvaluatePolicy:LAPolicyDeviceOwnerAuthenticationWithBiometrics error:&err]) return PUDU_GRANTED;
+  if (err != nil && err.code == LAErrorBiometryNotAvailable) return PUDU_UNAVAILABLE;
+  return PUDU_BLOCKED;
+}
+static void pudu_face_id_status(pudu_answer answer) { answer(pudu_face_id_state()); }
+static void pudu_face_id_request(pudu_answer answer) { answer(pudu_face_id_state()); }
+#endif
+
+#if PUDU_PERMISSION_PHONE || PUDU_PERMISSION_SMS || PUDU_PERMISSION_STORAGE
+static void pudu_always_granted(pudu_answer answer) { answer(PUDU_GRANTED); }
+#endif
+
 /* Each declared kind's operations; an undeclared kind has none. */
 static const pudu_permission pudu_permissions[PUDU_PERMISSION_KINDS] = {
 #if PUDU_PERMISSION_CAMERA
@@ -272,11 +359,37 @@ static const pudu_permission pudu_permissions[PUDU_PERMISSION_KINDS] = {
 #if PUDU_PERMISSION_MOTION
   [PUDU_MOTION] = { pudu_motion_status, pudu_motion_request },
 #endif
+#if PUDU_PERMISSION_REMINDERS
+  [PUDU_REMINDERS] = { pudu_reminders_status, pudu_reminders_request },
+#endif
+#if PUDU_PERMISSION_SPEECH_RECOGNITION
+  [PUDU_SPEECH_RECOGNITION] = { pudu_speech_status, pudu_speech_request },
+#endif
+#if PUDU_PERMISSION_TRACKING
+  [PUDU_TRACKING] = { pudu_tracking_status, pudu_tracking_request },
+#endif
+#if PUDU_PERMISSION_MEDIA_LIBRARY
+  [PUDU_MEDIA_LIBRARY] = { pudu_media_library_status, pudu_media_library_request },
+#endif
+#if PUDU_PERMISSION_FACE_ID
+  [PUDU_FACE_ID] = { pudu_face_id_status, pudu_face_id_request },
+#endif
+#if PUDU_PERMISSION_PHONE
+  [PUDU_PHONE] = { pudu_always_granted, pudu_always_granted },
+#endif
+#if PUDU_PERMISSION_SMS
+  [PUDU_SMS] = { pudu_always_granted, pudu_always_granted },
+#endif
+#if PUDU_PERMISSION_STORAGE
+  [PUDU_STORAGE] = { pudu_always_granted, pudu_always_granted },
+#endif
 };
 
 /* The last state reported for each kind, or -1 before the first report;
    requests waiting their turn; and whether one is on screen. */
-static int64_t pudu_permission_known[PUDU_PERMISSION_KINDS] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+static int64_t pudu_permission_known[PUDU_PERMISSION_KINDS] = {
+  -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+};
 static NSMutableArray<NSNumber *> *pudu_permission_waiting;
 static BOOL pudu_permission_asking;
 

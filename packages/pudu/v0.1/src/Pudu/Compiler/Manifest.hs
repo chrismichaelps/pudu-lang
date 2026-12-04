@@ -20,6 +20,10 @@ module Pudu.Compiler.Manifest
   ( Manifest (..)
   , AppConfig (..)
   , defaultAppConfig
+  , NativePluginConfig (..)
+  , emptyNativePluginConfig
+  , collectNativePlugins
+  , collectNativePluginsFor
   , Dependency (..)
   , DependencySource (..)
   , emptyManifest
@@ -42,6 +46,7 @@ module Pudu.Compiler.Manifest
 
 import Control.Exception (IOException, try)
 import Data.Char (isSpace)
+import Data.List (isPrefixOf)
 import Data.Maybe (mapMaybe, maybeToList)
 import qualified Data.Set as Set
 import Pudu.Version (acceptsLanguage, versionText)
@@ -53,7 +58,7 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
 import System.Directory (canonicalizePath, doesDirectoryExist, doesFileExist, makeAbsolute)
-import System.FilePath (dropTrailingPathSeparator, isAbsolute, normalise, takeDirectory, (</>))
+import System.FilePath (dropTrailingPathSeparator, isAbsolute, normalise, splitDirectories, takeDirectory, (</>))
 
 {-| Where a dependency's code comes from.
 
@@ -91,6 +96,33 @@ data AppConfig = AppConfig
 defaultAppConfig :: AppConfig
 defaultAppConfig = AppConfig Nothing Nothing Nothing Nothing Nothing [] []
 
+{-| Native platform sources, prebuilt artifacts, manifest/plist fragments,
+    frameworks, and exported C symbols declared under `[native.ios]` and
+    `[native.android]` in a project or dependency manifest. -}
+data NativePluginConfig = NativePluginConfig
+  { nativePluginNames :: ![Text]
+  , nativeIosSources :: ![FilePath]
+  , nativeIosSwift :: ![FilePath]
+  , nativeIosFrameworks :: ![Text]
+  , nativeIosXcframeworks :: ![FilePath]
+  , nativeIosLibs :: ![FilePath]
+  , nativeIosSymbols :: ![Text]
+  , nativeIosPlistFragments :: ![FilePath]
+  , nativeIosEntitlementsFragments :: ![FilePath]
+  , nativeAndroidCSources :: ![FilePath]
+  , nativeAndroidJavaSources :: ![FilePath]
+  , nativeAndroidJars :: ![FilePath]
+  , nativeAndroidAars :: ![FilePath]
+  , nativeAndroidLibs :: ![FilePath]
+  , nativeAndroidSymbols :: ![Text]
+  , nativeAndroidPermissions :: ![Text]
+  , nativeAndroidManifestFragments :: ![FilePath]
+  }
+  deriving stock (Eq, Show)
+
+emptyNativePluginConfig :: NativePluginConfig
+emptyNativePluginConfig = NativePluginConfig [] [] [] [] [] [] [] [] [] [] [] [] [] [] [] [] []
+
 data Manifest = Manifest
   { manifestName :: !(Maybe Text)
   , manifestLanguage :: !(Maybe Text)
@@ -110,6 +142,8 @@ data Manifest = Manifest
   , manifestPermissions :: ![(Text, Text, Int)]
   -- ^ The `[app.permissions]` table: each permission key, the reason the
   -- person reads, and its line, in written order.
+  , manifestNative :: !NativePluginConfig
+  -- ^ Native plugin declarations from `[native.ios]` and `[native.android]`.
   }
   deriving stock (Eq, Show)
 
@@ -140,7 +174,7 @@ data ManifestSnapshot = ManifestSnapshot
   ![FilePath]
 
 emptyManifest :: Manifest
-emptyManifest = Manifest Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing [] [] defaultAppConfig [] []
+emptyManifest = Manifest Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing [] [] defaultAppConfig [] [] emptyNativePluginConfig
 
 {-| The `[app]` table's keys with their values unquoted, in written order. -}
 manifestAppEntries :: Manifest -> [(Text, Text)]
@@ -381,7 +415,31 @@ parseManifest contents = go (zip [1 ..] (Text.lines contents)) "" emptyManifest
                       }
                 | section == "app.permissions" ->
                     go rest section manifest{manifestPermissions = manifestPermissions manifest <> [(unquote rawKey, unquote value, number)]}
+                | section == "native.ios" ->
+                    go rest section manifest{manifestNative = nativeIosField (unquote rawKey) value (manifestNative manifest)}
+                | section == "native.android" ->
+                    go rest section manifest{manifestNative = nativeAndroidField (unquote rawKey) value (manifestNative manifest)}
                 | otherwise -> go rest section manifest
+  nativeIosField key value cfg = case key of
+    "sources" -> cfg{nativeIosSources = nativeIosSources cfg <> map Text.unpack (stringList value)}
+    "swift" -> cfg{nativeIosSwift = nativeIosSwift cfg <> map Text.unpack (stringList value)}
+    "frameworks" -> cfg{nativeIosFrameworks = nativeIosFrameworks cfg <> stringList value}
+    "xcframeworks" -> cfg{nativeIosXcframeworks = nativeIosXcframeworks cfg <> map Text.unpack (stringList value)}
+    "libs" -> cfg{nativeIosLibs = nativeIosLibs cfg <> map Text.unpack (stringList value)}
+    "symbols" -> cfg{nativeIosSymbols = nativeIosSymbols cfg <> stringList value}
+    "plist" -> cfg{nativeIosPlistFragments = nativeIosPlistFragments cfg <> map Text.unpack (stringList value)}
+    "entitlements" -> cfg{nativeIosEntitlementsFragments = nativeIosEntitlementsFragments cfg <> map Text.unpack (stringList value)}
+    _ -> cfg
+  nativeAndroidField key value cfg = case key of
+    "c" -> cfg{nativeAndroidCSources = nativeAndroidCSources cfg <> map Text.unpack (stringList value)}
+    "java" -> cfg{nativeAndroidJavaSources = nativeAndroidJavaSources cfg <> map Text.unpack (stringList value)}
+    "jars" -> cfg{nativeAndroidJars = nativeAndroidJars cfg <> map Text.unpack (stringList value)}
+    "aars" -> cfg{nativeAndroidAars = nativeAndroidAars cfg <> map Text.unpack (stringList value)}
+    "libs" -> cfg{nativeAndroidLibs = nativeAndroidLibs cfg <> map Text.unpack (stringList value)}
+    "symbols" -> cfg{nativeAndroidSymbols = nativeAndroidSymbols cfg <> stringList value}
+    "permissions" -> cfg{nativeAndroidPermissions = nativeAndroidPermissions cfg <> stringList value}
+    "manifest" -> cfg{nativeAndroidManifestFragments = nativeAndroidManifestFragments cfg <> map Text.unpack (stringList value)}
+    _ -> cfg
   appField key value cfg = case key of
     "display-name" -> cfg{appConfigDisplayName = Just (unquote value)}
     "identifier" -> cfg{appConfigIdentifier = Just (unquote value)}
@@ -482,3 +540,135 @@ reportCoded code path contents message = do
   pure (maybeToList $ do
     known <- mkDiagnosticCode code
     diagnostic known Error (emptySpan source) message)
+
+{-| Recursively discovers and merges `[native.ios]` and `[native.android]`
+    declarations from the project root, all path dependencies, and all locked
+    packages in `deps/`. Relative file paths are resolved against each
+    declaring package root and rejected if they escape that package. -}
+collectNativePlugins :: FilePath -> IO NativePluginConfig
+collectNativePlugins projectRoot = collectNativePluginsFor projectRoot []
+
+{-| Like `collectNativePlugins`, but when `usedSourceFiles` is non-empty,
+    prunes dependency packages whose directories contain none of the compiled
+    program's reachable source files (the root project is always included). -}
+collectNativePluginsFor :: FilePath -> [FilePath] -> IO NativePluginConfig
+collectNativePluginsFor projectRoot usedSourceFiles = do
+  usedKeys <- traverse rootKey usedSourceFiles
+  (_, configs) <- walk usedKeys True Set.empty projectRoot
+  pure (mergeNativeConfigs configs)
+ where
+  packageReachable _ True _ = True
+  packageReachable [] _ _ = True
+  packageReachable usedKeys False pkgKey =
+    let prefix = pkgKey <> "/"
+     in any (\u -> u == pkgKey || prefix `isPrefixOf` u) usedKeys
+
+  hasNativeContent cfg =
+    not (null (nativeIosSources cfg)) || not (null (nativeIosSwift cfg))
+      || not (null (nativeIosFrameworks cfg)) || not (null (nativeIosXcframeworks cfg))
+      || not (null (nativeIosLibs cfg)) || not (null (nativeIosSymbols cfg))
+      || not (null (nativeIosPlistFragments cfg)) || not (null (nativeIosEntitlementsFragments cfg))
+      || not (null (nativeAndroidCSources cfg)) || not (null (nativeAndroidJavaSources cfg))
+      || not (null (nativeAndroidJars cfg)) || not (null (nativeAndroidAars cfg))
+      || not (null (nativeAndroidLibs cfg)) || not (null (nativeAndroidSymbols cfg))
+      || not (null (nativeAndroidPermissions cfg)) || not (null (nativeAndroidManifestFragments cfg))
+
+  walk usedKeys isRoot seen dir = do
+    key <- rootKey dir
+    if Set.member key seen || not (packageReachable usedKeys isRoot key)
+      then pure (seen, [])
+      else do
+        let seen' = Set.insert key seen
+        manifest <- readManifest dir
+        let resolved = resolveNativeConfig dir (manifestNative manifest)
+            pkgLabel = maybe (Text.pack (lastSegment key)) id (manifestName manifest)
+            own = if hasNativeContent resolved then resolved{nativePluginNames = [pkgLabel]} else resolved
+        pathDeps <- traverse (findDepPackageRoot dir) (mapMaybe dependencyPath (manifestDependencies manifest))
+        lockDeps <- lockedPackageDirs dir
+        let children = mapMaybe id pathDeps <> lockDeps
+        (seenFinal, childConfigs) <- foldWalk usedKeys seen' children
+        pure (seenFinal, own : childConfigs)
+
+  lastSegment p = case reverse (splitDirectories p) of
+    x : _ -> x
+    [] -> p
+
+  foldWalk _ seen [] = pure (seen, [])
+  foldWalk usedKeys seen (d : ds) = do
+    (seen1, c1) <- walk usedKeys False seen d
+    (seen2, c2) <- foldWalk usedKeys seen1 ds
+    pure (seen2, c1 <> c2)
+
+  findDepPackageRoot base rel = do
+    let candidate = resolveAgainst base rel
+    hasHere <- doesFileExist (candidate </> "pudu.toml")
+    if hasHere
+      then pure (Just candidate)
+      else do
+        let parent = takeDirectory candidate
+        hasParent <- doesFileExist (parent </> "pudu.toml")
+        pure (if hasParent && parent /= candidate then Just parent else Nothing)
+
+  lockedPackageDirs base = do
+    let path = base </> lockFileName
+    present <- doesFileExist path
+    if not present
+      then pure []
+      else do
+        loaded <- try (TextIO.readFile path) :: IO (Either IOException Text)
+        case loaded of
+          Left _ -> pure []
+          Right contents -> case parseLock contents of
+            Left _ -> pure []
+            Right (Lock entries) -> existing [installDirectory base (entryName e) | e <- entries]
+
+  resolveNativeConfig pkgRoot cfg = NativePluginConfig
+    { nativePluginNames = []
+    , nativeIosSources = mapMaybe (safePackageFile pkgRoot) (nativeIosSources cfg)
+    , nativeIosSwift = mapMaybe (safePackageFile pkgRoot) (nativeIosSwift cfg)
+    , nativeIosFrameworks = nativeIosFrameworks cfg
+    , nativeIosXcframeworks = mapMaybe (safePackageFile pkgRoot) (nativeIosXcframeworks cfg)
+    , nativeIosLibs = mapMaybe (safePackageFile pkgRoot) (nativeIosLibs cfg)
+    , nativeIosSymbols = nativeIosSymbols cfg
+    , nativeIosPlistFragments = mapMaybe (safePackageFile pkgRoot) (nativeIosPlistFragments cfg)
+    , nativeIosEntitlementsFragments = mapMaybe (safePackageFile pkgRoot) (nativeIosEntitlementsFragments cfg)
+    , nativeAndroidCSources = mapMaybe (safePackageFile pkgRoot) (nativeAndroidCSources cfg)
+    , nativeAndroidJavaSources = mapMaybe (safePackageFile pkgRoot) (nativeAndroidJavaSources cfg)
+    , nativeAndroidJars = mapMaybe (safePackageFile pkgRoot) (nativeAndroidJars cfg)
+    , nativeAndroidAars = mapMaybe (safePackageFile pkgRoot) (nativeAndroidAars cfg)
+    , nativeAndroidLibs = mapMaybe (safePackageFile pkgRoot) (nativeAndroidLibs cfg)
+    , nativeAndroidSymbols = nativeAndroidSymbols cfg
+    , nativeAndroidPermissions = nativeAndroidPermissions cfg
+    , nativeAndroidManifestFragments = mapMaybe (safePackageFile pkgRoot) (nativeAndroidManifestFragments cfg)
+    }
+
+  safePackageFile pkgRoot rel
+    | null rel || isAbsolute rel || ".." `elem` splitDirectories (normalise rel) = Nothing
+    | otherwise = Just (normalise (pkgRoot </> rel))
+
+  mergeNativeConfigs cfgs = NativePluginConfig
+    { nativePluginNames = distinctText (concatMap nativePluginNames cfgs)
+    , nativeIosSources = distinct (concatMap nativeIosSources cfgs)
+    , nativeIosSwift = distinct (concatMap nativeIosSwift cfgs)
+    , nativeIosFrameworks = distinctText (concatMap nativeIosFrameworks cfgs)
+    , nativeIosXcframeworks = distinct (concatMap nativeIosXcframeworks cfgs)
+    , nativeIosLibs = distinct (concatMap nativeIosLibs cfgs)
+    , nativeIosSymbols = distinctText (concatMap nativeIosSymbols cfgs)
+    , nativeIosPlistFragments = distinct (concatMap nativeIosPlistFragments cfgs)
+    , nativeIosEntitlementsFragments = distinct (concatMap nativeIosEntitlementsFragments cfgs)
+    , nativeAndroidCSources = distinct (concatMap nativeAndroidCSources cfgs)
+    , nativeAndroidJavaSources = distinct (concatMap nativeAndroidJavaSources cfgs)
+    , nativeAndroidJars = distinct (concatMap nativeAndroidJars cfgs)
+    , nativeAndroidAars = distinct (concatMap nativeAndroidAars cfgs)
+    , nativeAndroidLibs = distinct (concatMap nativeAndroidLibs cfgs)
+    , nativeAndroidSymbols = distinctText (concatMap nativeAndroidSymbols cfgs)
+    , nativeAndroidPermissions = distinctText (concatMap nativeAndroidPermissions cfgs)
+    , nativeAndroidManifestFragments = distinct (concatMap nativeAndroidManifestFragments cfgs)
+    }
+
+  distinctText = go Set.empty
+   where
+    go _ [] = []
+    go s (t : ts)
+      | Set.member t s = go s ts
+      | otherwise = t : go (Set.insert t s) ts
