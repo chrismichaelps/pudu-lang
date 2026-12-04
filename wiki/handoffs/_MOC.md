@@ -292,6 +292,7 @@ tags: [moc, handoff]
 
 - [[Qualified Import Delivery]] — aliased and plain imports bind no bare names (#545).
 
+- [[Entry Call Span Repair]] — an entry with parameters is a diagnostic (#524).
 - [[Std Views Delivery]] — non-owning views, offset allocators and a chainable Std.Iter (#527).
 - [[Native Wide Value Publication]] — exact wide-carrier dependency partition.
 - [[Native Word128 Publication]] — independent dev-based kernel partition.
