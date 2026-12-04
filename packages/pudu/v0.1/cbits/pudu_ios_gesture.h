@@ -12,7 +12,7 @@
 #include "pudu_ios_events.h"
 
 enum { PUDU_GESTURE_PRESS = 1, PUDU_GESTURE_PAN = 2, PUDU_GESTURE_PINCH = 4, PUDU_GESTURE_ROTATION = 8,
-       PUDU_GESTURE_SWIPE = 16, PUDU_GESTURE_TOUCH = 32 };
+       PUDU_GESTURE_SWIPE = 16, PUDU_GESTURE_TOUCH = 32, PUDU_GESTURE_DOUBLE_TAP = 64, PUDU_GESTURE_HOVER = 128 };
 enum { PUDU_PHASE_BEGAN = 1, PUDU_PHASE_CHANGED = 2, PUDU_PHASE_ENDED = 3, PUDU_PHASE_CANCELLED = 4 };
 
 /* Reports a gesture the way a recognizer does. */
@@ -61,6 +61,14 @@ static int32_t pudu_gesture_phase(UIGestureRecognizerState state) {
   };
   pudu_gesture_fire(self.tag, PUDU_GESTURE_SWIPE, directions[recognizer.direction], 0, 0);
 }
+- (void)doubleTapped:(UITapGestureRecognizer *)recognizer {
+  (void)recognizer;
+  pudu_gesture_fire(self.tag, PUDU_GESTURE_DOUBLE_TAP, PUDU_PHASE_ENDED, 0, 0);
+}
+- (void)hovered:(UIGestureRecognizer *)recognizer {
+  int32_t phase = pudu_gesture_phase(recognizer.state);
+  if (phase != 0) pudu_gesture_fire(self.tag, PUDU_GESTURE_HOVER, phase, 0, 0);
+}
 @end
 
 static const char pudu_gesture_key = 0;
@@ -91,6 +99,17 @@ static void pudu_gestures_attach(UIView *control, uint32_t tag, uint32_t mask) {
     touch.minimumPressDuration = 0.0;
     touch.cancelsTouchesInView = NO;
     [made addObject:touch];
+  }
+  if (mask & PUDU_GESTURE_DOUBLE_TAP) {
+    UITapGestureRecognizer *dt = [[UITapGestureRecognizer alloc] initWithTarget:target action:@selector(doubleTapped:)];
+    dt.numberOfTapsRequired = 2;
+    [made addObject:dt];
+  }
+  if (mask & PUDU_GESTURE_HOVER) {
+    if (@available(iOS 13.0, *)) {
+      UIHoverGestureRecognizer *hv = [[UIHoverGestureRecognizer alloc] initWithTarget:target action:@selector(hovered:)];
+      [made addObject:hv];
+    }
   }
   for (UIGestureRecognizer *recognizer in made) [control addGestureRecognizer:recognizer];
   control.userInteractionEnabled = control.userInteractionEnabled || made.count > 0;

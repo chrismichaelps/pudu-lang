@@ -88,6 +88,10 @@ data CoreKernelName
   | KernelHttpHeaders
   {-| A URL component with every byte but the unreserved ones as %XX. -}
   | KernelUrlEncode
+  {-| Linear-time Thompson NFA regex match test. -}
+  | KernelRegexIsMatch
+  {-| Linear-time PikeVM leftmost-first regex capture slots. -}
+  | KernelRegexFindSlots
   {-| The integers are the `Std.Binary.Node` variants' indexes: Whole, Real,
       Flag, Text, Raw, Reals, Items, Absent, Present, Fields, Choice, Record,
       Picked. -}

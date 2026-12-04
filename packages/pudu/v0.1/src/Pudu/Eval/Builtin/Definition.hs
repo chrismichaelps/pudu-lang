@@ -255,6 +255,8 @@ data Builtin
   | HtmlRenderBuiltin
   | HttpHeadersBuiltin
   | UrlEncodeBuiltin
+  | RegexIsMatchBuiltin
+  | RegexFindSlotsBuiltin
   | BinaryEncodeBuiltin
   | BinaryDecodeBuiltin
   | XmlDecodeBuiltin
@@ -549,6 +551,8 @@ builtinName value = case value of
   HtmlRenderBuiltin -> "htmlRender"
   HttpHeadersBuiltin -> "httpHeaderPairs"
   UrlEncodeBuiltin -> "urlEncodeComponent"
+  RegexIsMatchBuiltin -> "regexIsMatch"
+  RegexFindSlotsBuiltin -> "regexFindSlots"
   BinaryEncodeBuiltin -> "binaryEncode"
   BinaryDecodeBuiltin -> "binaryDecode"
   XmlDecodeBuiltin -> "xmlDecode"

@@ -43,7 +43,7 @@ static void pudu_do_gradient(pudu_reader *reader) {
   grad.colors = @[ (id)pudu_rgba_color(start_rgba).CGColor, (id)pudu_rgba_color(end_rgba).CGColor ];
 }
 
-/* SCROLL_CONFIG: node, flags (bit 0 paging, bit 1 hideIndicators, bit 2 noBounce). */
+/* SCROLL_CONFIG: node, flags (bit 0 paging, bit 1 hideIndicators, bit 2 noBounce, bit 3 nestedScroll). */
 static void pudu_do_scroll_config(pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader), flags = pudu_word(reader);
   UIView *view = pudu_node_view(node);
@@ -54,6 +54,10 @@ static void pudu_do_scroll_config(pudu_reader *reader) {
   scroll.showsVerticalScrollIndicator = show;
   scroll.showsHorizontalScrollIndicator = show;
   scroll.bounces = (flags & 4u) == 0;
+  if ((flags & 8u) != 0) {
+    scroll.delaysContentTouches = NO;
+    scroll.canCancelContentTouches = YES;
+  }
 }
 
 /* MAP_REGION: node, latMicro, lonMicro, latDeltaMicro, lonDeltaMicro, flags (bit 0 showsUser). */

@@ -51,22 +51,22 @@
 @end
 
 /* Sheet style codes as NAVIGATE and TABS carry them; 0 is no sheet. */
-enum { PUDU_SHEET_NONE = 0, PUDU_SHEET_HALF = 4, PUDU_SHEET_STYLES = 5 };
+enum { PUDU_SHEET_NONE = 0, PUDU_SHEET_HALF = 4, PUDU_SHEET_POPOVER = 5, PUDU_SHEET_STYLES = 6 };
 
 /* Presents `page` in the style its code names: a page sheet, the full screen,
-   a form sheet, or a page sheet that opens at medium height and can be dragged
-   to full height. */
+   a form sheet, a half sheet, or a popover. */
 static void pudu_sheet_styled(PuduPage *page, uint32_t style) {
   static const UIModalPresentationStyle presentations[PUDU_SHEET_STYLES] = {
     UIModalPresentationPageSheet, UIModalPresentationPageSheet, UIModalPresentationFullScreen,
-    UIModalPresentationFormSheet, UIModalPresentationPageSheet };
+    UIModalPresentationFormSheet, UIModalPresentationPageSheet, UIModalPresentationPopover };
   page.style = style;
   page.modalPresentationStyle = presentations[style];
-  if (style != PUDU_SHEET_HALF) return;
-  if (@available(iOS 15.0, *)) {
-    UISheetPresentationController *sheet = page.sheetPresentationController;
-    sheet.detents = @[ UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent ];
-    sheet.prefersGrabberVisible = YES;
+  if (style == PUDU_SHEET_HALF) {
+    if (@available(iOS 15.0, *)) {
+      UISheetPresentationController *sheet = page.sheetPresentationController;
+      sheet.detents = @[ UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent ];
+      sheet.prefersGrabberVisible = YES;
+    }
   }
 }
 
@@ -158,6 +158,13 @@ static UIViewController *pudu_topmost(UIViewController *controller) {
     next.route = [entry[0] unsignedIntValue];
     [next show:entry[1] fills:[entry[2] boolValue]];
     pudu_sheet_styled(next, [entry[3] unsignedIntValue]);
+    if (next.style == PUDU_SHEET_POPOVER) {
+      UIPopoverPresentationController *pop = next.popoverPresentationController;
+      UIView *hostView = pudu_topmost(self.root).view;
+      pop.sourceView = hostView;
+      pop.sourceRect = CGRectMake(CGRectGetMidX(hostView.bounds), CGRectGetMidY(hostView.bounds), 1, 1);
+      pop.permittedArrowDirections = UIPopoverArrowDirectionAny;
+    }
     next.presentationController.delegate = self;
   }
   self.sheet = next;

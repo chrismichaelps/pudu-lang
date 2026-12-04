@@ -17,7 +17,7 @@
 enum { PUDU_FETCH_SENT = 0, PUDU_FETCH_REPEATED = 1, PUDU_FETCH_UNREADABLE = 2 };
 
 /* Sheet style codes as NAVIGATE and TABS carry them; 0 is no sheet. */
-enum { PUDU_SHEET_NONE = 0, PUDU_SHEET_STYLES = 5 };
+enum { PUDU_SHEET_NONE = 0, PUDU_SHEET_STYLES = 6 };
 
 static int pudu_node_scrolls(uint32_t node) { return pudu_kinds[node] == PUDU_UI_SCROLL || pudu_kinds[node] == PUDU_UI_LIST; }
 

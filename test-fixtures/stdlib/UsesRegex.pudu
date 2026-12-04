@@ -2,7 +2,7 @@ module UsesRegex
 
 import Std.Option as Option
 import Std.Regex as Regex
-import Std.Regex {StepLimit, TooDeep, UnbalancedParen}
+import Std.Regex {TooDeep, UnbalancedParen}
 
 fn compiled(pattern: Str) -> Regex.Regex {
   match Regex.compile(pattern) {
@@ -179,16 +179,11 @@ fn main() -> Int {
     case Err(_) => { held = held + 1 }
   }
 
-  // 21. A search that would take exponential time gives up rather than hanging
+  // 21. A linear-time NFA/PikeVM finishes (a+)+$ without exponential backtracking
   let pathological = compiled("(a+)+$")
   match Regex.search(&pathological, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaab") {
-    case Ok(_) => {}
-    case Err(reason) => {
-      match reason {
-        case StepLimit => { held = held + 1 }
-        case _ => {}
-      }
-    }
+    case Ok(None) => { held = held + 1 }
+    case _ => {}
   }
 
   // 22. A non-capturing group groups without capturing
@@ -230,6 +225,65 @@ fn main() -> Int {
   // 27. A group that captures nothing counts toward the bound the same way
   if let Err(TooDeep(768)) = Regex.compile("(?:".repeat(300) + "a" + ")".repeat(300)) {
     held = held + 1
+  }
+
+  // 28. Inline case-insensitive flag (?i) and compileWith
+  let ci = compiled("(?i)pudu")
+  let ciFlags = Regex.Flags{caseInsensitive: true, multiline: false, dotAll: false}
+  if let Ok(ci2) = Regex.compileWith("hello", &ciFlags) {
+    if Regex.isMatch(&ci, "PUDU") && Regex.isMatch(&ci2, "HeLLo") {
+      held = held + 1
+    }
+  }
+
+  // 29. Multiline (?m) anchors match line boundaries and dotAll (?s) matches newline
+  let ml = compiled("(?m)^beta$")
+  let da = compiled("(?s)a.b")
+  if Regex.isMatch(&ml, "alpha\nbeta\ngamma") && Regex.isMatch(&da, "a\nb") && !Regex.isMatch(&compiled("a.b"), "a\nb") {
+    held = held + 1
+  }
+
+  // 30. Named capture groups (?P<name>...) and (?<name>...)
+  let namedRe = compiled("(?P<year>\\d\{4\})-(?<month>\\d\{2\})")
+  match Regex.find(&namedRe, "date: 2026-12") {
+    case Some(found) => {
+      let y = Option.unwrapOr(Regex.captureNamed(&namedRe, &found, "year"), "")
+      let m = Option.unwrapOr(Regex.captureNamed(&namedRe, &found, "month"), "")
+      let names = Regex.groupNames(&namedRe)
+      if y == "2026" && m == "12" && names.length() == 2 && names[0] == "year" && names[1] == "month" {
+        held = held + 1
+      }
+    }
+    case None => {}
+  }
+
+  // 31. findAt, count, splitLimit, and matchText
+  let numRe = compiled("\\d+")
+  let at2 = Regex.findAt(&numRe, "10 20 30", 3)
+  let total = Regex.count(&numRe, "10 20 30")
+  let limited = Regex.splitLimit(&comma, "a,b,c,d", 2)
+  if let Some(found) = at2 {
+    if found.text == "20" && total == 3 && limited.length() == 2 && limited[1] == "b,c,d" {
+      if let Ok(true) = Regex.matchText("pudu", "hello pudu") {
+        held = held + 1
+      }
+    }
+  }
+
+  // 32. Text-only anchors \A and \z
+  let az = compiled("\\Ahello\\z")
+  if Regex.isMatch(&az, "hello") && !Regex.isMatch(&az, "hello\n") {
+    held = held + 1
+  }
+
+  // 33. UTF-8 Unicode subjects report exact character offsets
+  match Regex.find(&digits, "café 42") {
+    case Some(found) => {
+      if found.start == 5 && found.end == 7 && found.text == "42" {
+        held = held + 1
+      }
+    }
+    case None => {}
   }
 
   held

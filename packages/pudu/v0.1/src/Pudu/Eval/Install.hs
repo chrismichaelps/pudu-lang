@@ -231,6 +231,8 @@ installBuiltinConstructors = do
   bind "htmlRender" (BuiltinValue HtmlRenderBuiltin)
   bind "httpHeaderPairs" (BuiltinValue HttpHeadersBuiltin)
   bind "urlEncodeComponent" (BuiltinValue UrlEncodeBuiltin)
+  bind "regexIsMatch" (BuiltinValue RegexIsMatchBuiltin)
+  bind "regexFindSlots" (BuiltinValue RegexFindSlotsBuiltin)
   bind "binaryEncode" (BuiltinValue BinaryEncodeBuiltin)
   bind "binaryDecode" (BuiltinValue BinaryDecodeBuiltin)
   bind "xmlDecode" (BuiltinValue XmlDecodeBuiltin)

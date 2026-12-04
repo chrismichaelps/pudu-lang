@@ -127,6 +127,8 @@ kernelEntry name = case name of
   KernelHtmlRender -> plain "pudu_html_render"
   KernelHttpHeaders -> plain "pudu_http_header_pairs"
   KernelUrlEncode -> plain "pudu_url_encode"
+  KernelRegexIsMatch -> plain "pudu_regex_is_match"
+  KernelRegexFindSlots -> plain "pudu_regex_find_slots"
   KernelBinaryEncode -> plain "pudu_binary_encode"
   KernelBinaryDecode -> plain "pudu_binary_decode"
   KernelXmlDecode -> plain "pudu_xml_decode"
