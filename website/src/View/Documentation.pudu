@@ -86,7 +86,7 @@ export fn modulePage(siteUrl: Str, catalog: &Catalog.Catalog, moduleName: Str) -
             H.a().class("result-name").href(symbolPath(&entry)).says(entry.name),
             H.code().class("signature").says(entry.signature),
             H.p().class("summary").holding(Inline.render(Domain.summary(&entry))),
-            H.div().class("meta").says(entry.kind)
+            H.div().class("meta").says(metaLine(&entry))
           ]))
     }
     Some(Layout.page(siteUrl, moduleName, "Public declarations in the " + moduleName + " Pudu module.", "/module/" + Url.encodeComponent(moduleName), true, None, H.article().class("doc").holding([
@@ -118,6 +118,8 @@ export fn symbols(siteUrl: Str, entries: &Array[Domain.Entry]) -> Html.Html {
       H.h2().class("declaration-title").says(entry.kind),
       H.code().class("signature").says(shownSignature)
     ]
+    let lifecycle = lifecycleNote(&entry)
+    if !lifecycle.isEmpty() { content = content.push(H.p().class("meta").says(lifecycle)) }
     let provider = providerNote(entry.kind)
     if !provider.isEmpty() { content = content.push(H.p().class("kind-explanation").says(provider)) }
     for block in Markdown.parseBody(&fencedAsPudu(&entry.documentation)).blocks { content = content.push(block) }
@@ -144,6 +146,18 @@ fn providerNote(kind: Str) -> Str {
 
 export fn missing(siteUrl: Str, path: Str) -> Html.Html {
   Dynamic.missing(siteUrl, path)
+}
+
+fn metaLine(entry: &Domain.Entry) -> Str {
+  let lifecycle = lifecycleNote(entry)
+  if lifecycle.isEmpty() { entry.kind } else { entry.kind + " · " + lifecycle }
+}
+
+fn lifecycleNote(entry: &Domain.Entry) -> Str {
+  let sincePart = if entry.since.isEmpty() { "" } else { "since " + entry.since }
+  if sincePart.isEmpty() { entry.stability }
+    else if entry.stability.isEmpty() { sincePart }
+    else { sincePart + " · " + entry.stability }
 }
 
 fn symbolPath(entry: &Domain.Entry) -> Str {

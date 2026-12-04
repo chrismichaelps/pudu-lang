@@ -36,49 +36,7 @@ data Allocation = Allocation
   }
 
 compactFrameSlots :: FrameModule -> FrameModule
-compactFrameSlots source = source{frameModuleFunctions = map (compactFunction . fuseTempMoves) (frameModuleFunctions source)}
-
-{-| Eliminates adjacent `FrameStore tmp val; FrameMove dst tmp` pairs when
-    `tmp` is a single-use temporary not referenced anywhere else in the
-    function (avoiding redundant retain/null-drop/move C11 sequences). -}
-fuseTempMoves :: FrameFunction -> FrameFunction
-fuseTempMoves function =
-  let (fusedBlocks, eliminated) = unzip (map fuseBlock (frameFunctionBlocks function))
-      gone = Set.unions eliminated
-   in if Set.null gone
-        then function
-        else function
-          { frameFunctionBlocks = fusedBlocks
-          , frameFunctionDrops = [(s, g) | (s, g) <- frameFunctionDrops function, Set.notMember (frameSlotId s) gone]
-          }
- where
-  params = Set.fromList (map frameSlotId (frameFunctionParameters function))
-  blocks = frameFunctionBlocks function
-  termRefs = concatMap (getConst . terminatorSlots (\slot -> Const [frameSlotId slot]) . frameBlockTerminator) blocks
-  instRefs = concatMap (map frameSlotId . references) (concatMap frameBlockInstructions blocks)
-  counts = Map.fromListWith (+) [(sid, 1 :: Int) | sid <- termRefs <> instRefs]
-  singleUse tmp =
-    let sid = frameSlotId tmp
-     in Set.notMember sid params && Map.lookup sid counts == Just 2
-  fuseBlock block =
-    let (insts, gone) = go (frameBlockInstructions block)
-     in (block{frameBlockInstructions = insts}, gone)
-  go [] = ([], Set.empty)
-  go (FrameStore tmp val : FrameMove dst src : rest)
-    | frameSlotId tmp == frameSlotId src
-    , frameSlotId tmp /= frameSlotId dst
-    , frameSlotType tmp == frameSlotType dst
-    , ownedType (frameSlotType dst)
-    , singleUse tmp
-    , not (frameSlotId dst `elem` map frameSlotId (valueReadSlots val)) =
-        let (tailInsts, tailGone) = go rest
-         in (FrameStore dst val : tailInsts, Set.insert (frameSlotId tmp) tailGone)
-  go (inst : rest) =
-    let (tailInsts, tailGone) = go rest
-     in (inst : tailInsts, tailGone)
-  valueReadSlots val = getConst (instructionSlots (\slot -> Const [slot]) (FrameStore dummySlot val))
-   where
-    dummySlot = FrameSlot (FrameSlotId (-1)) "" (frameValueType val) (frameValueSpan val)
+compactFrameSlots source = source{frameModuleFunctions = map compactFunction (frameModuleFunctions source)}
 
 compactFunction :: FrameFunction -> FrameFunction
 compactFunction function

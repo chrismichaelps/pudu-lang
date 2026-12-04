@@ -42,6 +42,9 @@ export const SECTIONS: Array[Section] = [
   Section{id: "media", title: "Interfaces, audio, and video", lead: "Drawing, layout, desktop windows, and exact audio and video timing, written in Pudu itself.", modules: [
       "Std.Ui", "Std.Audio", "Std.Video"
     ] },
+  Section{id: "mobile", title: "Mobile", lead: "Native iOS and Android applications, platform views, navigation, gestures, sensors, and custom native plugins.", modules: [
+      "Std.Mobile"
+    ] },
   Section{id: "testing", title: "Testing and measuring", lead: "Suites that `pudu test` runs, generated properties, and benchmarks.", modules: [
       "Std.Test", "Std.Bench"
     ] }
@@ -154,6 +157,7 @@ export const SUMMARIES: Map[Str, Str] = mapOf([
     ("Std.Channel", "Bounded channels between workers."),
     ("Std.Sync", "Mutexes and shared cells."),
     ("Std.Ui", "Server events, a software canvas, layout, text, and desktop windows."),
+    ("Std.Mobile", "Native iOS and Android applications, views, navigation, sensors, and plugins."),
     ("Std.Audio", "Exact PCM audio, processing graphs, and device playback."),
     ("Std.Video", "Exact video timing and tracks."),
     ("Std.Test", "Test suites and generated properties."),
