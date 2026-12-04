@@ -10,6 +10,7 @@ import Pudu.Compiler.Lower.Place (declareLocal)
 import Pudu.Compiler.Lower.State (LowerContext (..), LowerState (..), bindLocal, halt, lookupLocal, refused)
 import Pudu.Compiler.Lower.Types (nativeValueType, ownerKeyOf, recordFields, sumVariants, typeForSpan)
 import Pudu.Core
+import Pudu.IntegerLiteral (IntegerKind (BigIntKind))
 import Pudu.Frontend.Syntax
   ( BindingKind, Expression, FieldPattern (..), Located (..), Pattern (..) )
 import Pudu.Source (Span)
@@ -61,7 +62,8 @@ lowerTuplePattern lower state at binding pattern subject = case lower state subj
             root = readLocal rootLocal
             (ready, packed) = bindPattern root withRoot root pattern finish
             (final, declarations) = publish types ready packed
-         in (final, (declare rootLocal held :) <$> declarations)
+            releaseRoot = [CoreStatement at (CoreRelease rootLocal) | releasable (coreLocalType rootLocal)]
+         in (final, (\stmts -> declare rootLocal held : stmts <> releaseRoot) <$> declarations)
  where
   patternAt = locatedSpan pattern
   declare local value = CoreStatement at (CoreDeclare local value)
@@ -154,7 +156,24 @@ lowerTuplePattern lower state at binding pattern subject = case lower state subj
           values = [CoreExpression at kind (CoreTupleIndex position (readLocal saved))
             | (position, kind) <- zip [0 ..] members]
           (final, statements) = publishLocals ready (zip (names pattern) values)
-       in (final, (declare saved carried :) <$> statements)
+          releaseSaved = [CoreStatement at (CoreRelease saved) | releasable (coreLocalType saved)]
+       in (final, (\stmts -> declare saved carried : stmts <> releaseSaved) <$> statements)
+  releasable kind = case kind of
+    CoreTupleType{} -> True
+    CoreRecordType{} -> True
+    CoreSumType{} -> True
+    CoreArrayType{} -> True
+    CoreMapType{} -> True
+    CoreSetType{} -> True
+    CoreStoreType{} -> True
+    CoreFunctionType{} -> True
+    CoreRangeType -> True
+    CoreBytesType -> True
+    CoreTextType -> True
+    CoreDecimalType -> True
+    CoreHandleType{} -> True
+    CoreIntegerType BigIntKind -> True
+    _ -> False
   publishLocals current captures =
     let (ready, declarations) = mapAccumL
           (\prior (name, value) -> owning name (declareLocal binding prior at (locatedValue name) value))
