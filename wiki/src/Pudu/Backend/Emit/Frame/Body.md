@@ -85,6 +85,20 @@ makers.
 Resolved Grill Log: `FrameMove` releases the destination's old value, stores
 the source's and empties the source (an empty text for text).
 
+## Temporary call-argument and array-receiver transfer (#1104)
+
+`transferOperands` and `takenReceiver` transfer ownership of single-use
+temporary slots (`"$result"` from `resultSlot` and `"$value"` from `saveValue`,
+in addition to `"$taken"` from `CoreTakeLocal`) when passed to a call or an
+in-place array update. Because `lowerOperands` allocates a fresh temporary slot
+per argument and `compactFrameSlots` keeps every terminator slot fixed, no
+other instruction can read that slot after the call; transferring it avoids a
+redundant retain/release and keeps nested expressions like `f(g(x))` at
+refcount 1 inside `f`.
+
+Resolved Grill Log:
+- **Q:** Can a `"$result"` or `"$value"` slot passed to a `FrameCall` be read again after the call? **A:** No; `lowerOperands` lowers each argument via `lowerScalar`, which never returns a user local slot, and `compactFrameSlots` pins every terminator slot so two arguments cannot alias.
+
 ## Computed help (#558)
 
 A failure with computed help calls `pudu_fail_text_help` instead of

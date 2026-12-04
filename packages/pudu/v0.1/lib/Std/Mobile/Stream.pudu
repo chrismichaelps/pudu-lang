@@ -2,6 +2,8 @@
 @unstable("mobile")
 module Std.Mobile.Stream
 
+import Std.Option as Option
+
 /// The kind a CREATE names for a label.
 export const LABEL: UInt32 = 1u32
 
@@ -168,7 +170,7 @@ const LOAD: UInt32 = 74u32
 const MEDIA: UInt32 = 75u32
 
 /// Creates node `node` as a control of `kind`.
-export fn create(out: Array[UInt8], node: UInt32, kind: UInt32) -> Array[UInt8] { words(out, [CREATE, node, kind]) }
+export fn create(out: Array[UInt8], node: UInt32, kind: UInt32) -> Array[UInt8] { words3(out, CREATE, node, kind) }
 
 /// Sets the text a node shows: a label's text, a button's title, a field's
 /// text or a toggle's title.
@@ -181,7 +183,7 @@ export fn hint(out: Array[UInt8], node: UInt32, value: Str) -> Array[UInt8] { te
 export fn name(out: Array[UInt8], node: UInt32, value: Str) -> Array[UInt8] { texted(out, NAME, node, value) }
 
 /// Sets the tag a control's events report.
-export fn tag(out: Array[UInt8], node: UInt32, value: UInt32) -> Array[UInt8] { words(out, [TAG, node, value]) }
+export fn tag(out: Array[UInt8], node: UInt32, value: UInt32) -> Array[UInt8] { words3(out, TAG, node, value) }
 
 /// Sets a toggle's state.
 export fn state(out: Array[UInt8], node: UInt32, on: Bool) -> Array[UInt8] {
@@ -189,7 +191,7 @@ export fn state(out: Array[UInt8], node: UInt32, on: Bool) -> Array[UInt8] {
 }
 
 /// Adds `child` after a group's last child.
-export fn append(out: Array[UInt8], parent: UInt32, child: UInt32) -> Array[UInt8] { words(out, [APPEND, parent, child]) }
+export fn append(out: Array[UInt8], parent: UInt32, child: UInt32) -> Array[UInt8] { words3(out, APPEND, parent, child) }
 
 /// Adds `child` to a group at `index`.
 export fn insert(out: Array[UInt8], parent: UInt32, child: UInt32, index: UInt32) -> Array[UInt8] {
@@ -660,15 +662,19 @@ export fn mediaPick(out: Array[UInt8], reported: UInt32, kind: UInt32) -> Array[
 // UTF-8 bytes.
 fn texted(out: Array[UInt8], code: UInt32, node: UInt32, value: Str) -> Array[UInt8] {
   let raw = value.toBytes().toArray()
-  let bytes = words(out, [code, node, count(raw.length())])
-  bytes.concat(raw)
+  let length = count(raw.length())
+  var bytes = words3(out, code, node, length)
+  bytes = bytes.concat(raw)
+  bytes
 }
 
 /// `out` followed by a length-prefixed UTF-8 field of an instruction.
 export fn field(out: Array[UInt8], content: Str) -> Array[UInt8] {
   let raw = content.toBytes().toArray()
-  let bytes = words(out, [count(raw.length())])
-  bytes.concat(raw)
+  let length = count(raw.length())
+  var bytes = words(out, [length])
+  bytes = bytes.concat(raw)
+  bytes
 }
 
 // A count of choices, then each choice's role and label.
@@ -680,55 +686,65 @@ fn chosen(out: Array[UInt8], choices: &Array[(UInt32, Str)]) -> Array[UInt8] {
   bytes
 }
 
-/// `out` followed by `values` as little-endian words, appended directly.
+/// `out` followed by `values` as little-endian words. Each byte is computed
+/// into a local and appended in its own statement, so native code grows the
+/// one stream in place instead of copying it for each append.
 export fn words(out: Array[UInt8], values: Array[UInt32]) -> Array[UInt8] {
   var bytes = out
   for value in values {
-    bytes = bytes
-      .push(lowByte(value))
-      .push(lowByte(value >> 8))
-      .push(lowByte(value >> 16))
-      .push(lowByte(value >> 24))
+    let first = Option.unwrapOr(convertInteger[UInt8](value & 255u32), 0u8)
+    let second = Option.unwrapOr(convertInteger[UInt8]((value >> 8) & 255u32), 0u8)
+    let third = Option.unwrapOr(convertInteger[UInt8]((value >> 16) & 255u32), 0u8)
+    let fourth = Option.unwrapOr(convertInteger[UInt8]((value >> 24) & 255u32), 0u8)
+    bytes = bytes.push(first)
+    bytes = bytes.push(second)
+    bytes = bytes.push(third)
+    bytes = bytes.push(fourth)
   }
   bytes
 }
 
-fn lowByte(word: UInt32) -> UInt8 {
-  match convertInteger[UInt8](word & 255u32) {
-    case Some(b) => b
-    case None => 0u8
-  }
+// Appends three little-endian 32-bit words without allocating a temporary array.
+fn words3(out: Array[UInt8], a: UInt32, b: UInt32, c: UInt32) -> Array[UInt8] {
+  var bytes = out
+  let a0 = Option.unwrapOr(convertInteger[UInt8](a & 255u32), 0u8)
+  let a1 = Option.unwrapOr(convertInteger[UInt8]((a >> 8) & 255u32), 0u8)
+  let a2 = Option.unwrapOr(convertInteger[UInt8]((a >> 16) & 255u32), 0u8)
+  let a3 = Option.unwrapOr(convertInteger[UInt8]((a >> 24) & 255u32), 0u8)
+  bytes = bytes.push(a0)
+  bytes = bytes.push(a1)
+  bytes = bytes.push(a2)
+  bytes = bytes.push(a3)
+  let b0 = Option.unwrapOr(convertInteger[UInt8](b & 255u32), 0u8)
+  let b1 = Option.unwrapOr(convertInteger[UInt8]((b >> 8) & 255u32), 0u8)
+  let b2 = Option.unwrapOr(convertInteger[UInt8]((b >> 16) & 255u32), 0u8)
+  let b3 = Option.unwrapOr(convertInteger[UInt8]((b >> 24) & 255u32), 0u8)
+  bytes = bytes.push(b0)
+  bytes = bytes.push(b1)
+  bytes = bytes.push(b2)
+  bytes = bytes.push(b3)
+  let c0 = Option.unwrapOr(convertInteger[UInt8](c & 255u32), 0u8)
+  let c1 = Option.unwrapOr(convertInteger[UInt8]((c >> 8) & 255u32), 0u8)
+  let c2 = Option.unwrapOr(convertInteger[UInt8]((c >> 16) & 255u32), 0u8)
+  let c3 = Option.unwrapOr(convertInteger[UInt8]((c >> 24) & 255u32), 0u8)
+  bytes = bytes.push(c0)
+  bytes = bytes.push(c1)
+  bytes = bytes.push(c2)
+  bytes = bytes.push(c3)
+  bytes
 }
 
 /// The word holding `value`'s two's complement bits.
 export fn signedWord(value: Int32) -> UInt32 {
-  let wide = match convertInteger[Int64](value) {
-    case Some(found) => found
-    case None => 0i64
-  }
+  let wide = Option.unwrapOr(convertInteger[Int64](value), 0i64)
   unsignedWord(if wide < 0i64 { wide + 4294967296i64 } else { wide })
 }
 
 // A value known to lie in 0 to 2^32 - 1 as a word.
-fn unsignedWord(value: Int64) -> UInt32 {
-  match convertInteger[UInt32](value) {
-    case Some(found) => found
-    case None => 0u32
-  }
-}
+fn unsignedWord(value: Int64) -> UInt32 { Option.unwrapOr(convertInteger[UInt32](value), 0u32) }
 
 // A value known to lie in the signed 32-bit range.
-fn narrowed(value: Int64) -> Int32 {
-  match convertInteger[Int32](value) {
-    case Some(found) => found
-    case None => 0i32
-  }
-}
+fn narrowed(value: Int64) -> Int32 { Option.unwrapOr(convertInteger[Int32](value), 0i32) }
 
 // A length as a word.
-fn count(length: Int) -> UInt32 {
-  match convertInteger[UInt32](length) {
-    case Some(found) => found
-    case None => 0u32
-  }
-}
+fn count(length: Int) -> UInt32 { Option.unwrapOr(convertInteger[UInt32](length), 0u32) }

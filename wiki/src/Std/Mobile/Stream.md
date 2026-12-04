@@ -138,6 +138,12 @@ Exports:
 - TRACK (62): a flag, the accuracy code, then the minimum distance in meters between reports. While on, each new position arrives as LOCATED under tag 0. A flag above 1 is a stream defect, refused with `set location tracking to` followed by the flag. A TRACK while tracking replaces its accuracy and distance. Writer `track(out, on, precision, distance)`.
 - The instruction bound is now 63.
 
+## Writing in place (#1104)
+
+- `words`, `field` and `texted` grow the stream in the writer's own local. Each byte of a word is computed into its own local, then appended in its own statement (`bytes = bytes.push(first)` and so on). The text is appended with `bytes = bytes.concat(raw)` on the writer's local, not on a fresh binding.
+- Chained pushes (`.push(..).push(..)`) and calls written inside a push make native code copy the whole stream on each append, so a commit's cost grew with its size.
+- Measured natively on macOS arm64 with a probe threading word pairs through `words`: before, 17 µs per call at 1,000 pairs rising to 3.3 ms at 64,000; after (with the #1104 compiler change), about 0.64 µs per call at every size, and a field append about 0.55 µs. Both the compiler change and the writer change are needed; see [[NATIVE-OWNERSHIP]].
+
 ## Invariants
 
 - Every word is a little-endian 32-bit unsigned value. Every instruction begins with its code word (CREATE 1, TEXT 2, APPEND 3, ROOT 4, TAG 5, STATE 7, HINT 8, NAME 9, INSERT 10, REMOVE 11, MOVE 12, THEME 20, APPEARANCE 21, STYLE 22, COLOR 23, RANGE 24, COLUMNS 25, MATERIAL 26, GESTURES 27, ALERT 28, VALUE 29, HAPTIC 30, TRAITS 31, ACCESS_HINT 32, ACCESS_VALUE 33, MENU 34, ANIMATE 35, NAVIGATE 36, REFRESH 37, BOUNDS 41, OPTIONS 42, COUNT 43, MOMENT 44, DEVICE 58, NETWORK 59, AWAKE 60, LOCATE 61, TRACK 62).
@@ -189,6 +195,8 @@ Depends on no other module. Consumers: [[Std Mobile View]], which calls these fu
 
 - **Q:** Why not a mode word on OPEN? **A:** OPEN's wire shape is shipped; a separate instruction keeps every existing stream valid.
 
+- **Q:** Why not chain the pushes? **A:** A chained push appends to a temporary, not to the writer's local, so native code copies the stream; one statement per append keeps one owner.
+
 ## Services (#989)
 
 - `field(out, content: Str)` writes a length-prefixed UTF-8 text field and `words(out, values: Array[UInt32])` writes a run of little-endian words. Both are exported for [[Std Mobile Request]], which writes the device requests.
@@ -215,6 +223,11 @@ Depends on no other module. Consumers: [[Std Mobile View]], which calls these fu
 
 - ACTIONS (148): the node, the tag its events report, the count of names, then each name as a length-prefixed UTF-8 field. Writer `actions(out, node, reported, names)`. Each name is its byte length as one word, then those bytes.
 - The instruction bound is now 149, so 148 is the last code. Both hosts moved their instruction-count sentinel from 148 to 149.
+
+## Allocation-free word encoding (#1104)
+
+- `words` and the private `words3` helper (used by `create`, `tag`, `append`, and `texted`) convert each byte inline with `Option.unwrapOr(convertInteger[UInt8](...), 0u8)`, which [[Compiler Lower Convert]] lowers without `Option` boxing, and `words3` avoids allocating a temporary 3-element `Array[UInt32]` on every 3-word instruction.
+- `signedWord`, `unsignedWord`, `narrowed`, and `count` likewise use `Option.unwrapOr(convertInteger[...], ...)` so integer conversions stay box-free.
 
 ## State restoration (#1098)
 

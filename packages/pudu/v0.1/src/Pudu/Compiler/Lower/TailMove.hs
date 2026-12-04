@@ -3,11 +3,15 @@
     reaches the next call or update with no extra reference.
 
     The tail block is read from its result backwards through its statements,
-    with the locals read later carried along. A shape not read precisely
-    counts as reading every local, so nothing before it moves. -}
+    with the locals read later carried along. A shape not read precisely, such
+    as a loop, moves nothing inside it and counts as reading every local it
+    mentions. Values are counted boxes with no pointer into a binding, so every
+    access to a local names it, and the mentioned set covers the reads. -}
 module Pudu.Compiler.Lower.TailMove (moveTailReads) where
 
+import Data.Data (Data, gmapQ)
 import qualified Data.Set as Set
+import Data.Typeable (cast)
 import Pudu.Core
 
 -- | The locals read after a point; Nothing when that is not known.
@@ -33,7 +37,15 @@ statement later current@(CoreStatement at shape) = case shape of
   CoreRelease local ->
     (current, Set.insert (coreLocalId local) <$> later)
   CoreEvaluate value -> let (moved, earlier) = expression later value in (CoreStatement at (CoreEvaluate moved), earlier)
-  _ -> (current, Nothing)
+  CoreIf condition taken alternative
+    | null (jumps current) ->
+        let (taken', afterTaken) = block later taken
+            (alternative', afterAlternative) = case alternative of
+              Just value -> let (moved, branchEarlier) = expression later value in (Just moved, branchEarlier)
+              Nothing -> (Nothing, later)
+            (condition', earlier) = expression (Set.union <$> afterTaken <*> afterAlternative) condition
+         in (CoreStatement at (CoreIf condition' taken' alternative'), earlier)
+  _ -> (current, opaque current later)
  where
   -- The binding's earlier value is not read past this point.
   bound build local value =
@@ -75,16 +87,78 @@ expression later current = case coreExpressionShape current of
     let (arguments', afterReceiver) = operands later arguments
      in rebuilt (\receiver' -> CoreKeyedMethod name receiver' arguments') (expression afterReceiver receiver)
   CoreBlockValue inner -> rebuilt CoreBlockValue (block later inner)
-  _ -> (current, Nothing)
+  CoreWhileValue loop condition body -> looped loop (CoreWhileValue loop condition) body
+  -- One branch runs, so each is walked from what follows the whole branch.
+  CoreIfValue condition taken alternative
+    | null (jumps current) ->
+        let (taken', afterTaken) = block later taken
+            (alternative', afterAlternative) = expression later alternative
+            (condition', earlier) = expression (Set.union <$> afterTaken <*> afterAlternative) condition
+         in (current{coreExpressionShape = CoreIfValue condition' taken' alternative'}, earlier)
+  -- One arm body runs, and no guard or body runs after it; a guard moves
+  -- nothing, since one that fails hands control to later arms.
+  CoreMatch subject arms
+    | null (jumps current) ->
+        let walked = [ (arm{coreArmBody = moved}, guarded arm <$> armEarlier) | arm <- arms, let (moved, armEarlier) = expression later (coreArmBody arm) ]
+            guarded arm armReads = maybe armReads (Set.union armReads . mentioned) (coreArmGuard arm)
+            afterArms = foldr (\(_, armEarlier) acc -> Set.union <$> armEarlier <*> acc) (Just Set.empty) walked
+            (subject', earlier) = expression afterArms subject
+         in (current{coreExpressionShape = CoreMatch subject' (map fst walked)}, earlier)
+  CoreLoopValue loop body -> looped loop (CoreLoopValue loop) body
+  _ -> (current, opaque current later)
  where
   rebuilt :: (a -> CoreExpressionShape) -> (a, Later) -> (CoreExpression, Later)
   rebuilt build (moved, earlier) = (current{coreExpressionShape = build moved}, earlier)
+  -- The body is walked from what the loop reads again or after it, less the
+  -- locals each iteration declares or pattern-binds afresh anywhere inside the
+  -- body (a `for` loop lowers its user body inside a `match` arm); a jump to
+  -- another loop could skip a reassignment, so such a loop moves nothing and
+  -- hides what precedes it.
+  looped loop build body
+    | any (/= loop) (jumps body) = (current, Nothing)
+    | otherwise =
+        let after = Set.union (mentioned current) <$> later
+            fresh = declared body
+            (body', _) = block ((`Set.difference` fresh) <$> after) body
+         in (current{coreExpressionShape = build body'}, after)
 
 -- | Operands run left to right, so they are read right to left.
 operands :: Later -> [CoreExpression] -> ([CoreExpression], Later)
 operands later = foldr step ([], later)
  where
   step operand (done, after) = let (moved, earlier) = expression after operand in (moved : done, earlier)
+
+-- | A shape not read precisely: it reads every local it mentions, and one that
+--   can jump out of the walk's order hides every move before it.
+opaque :: Data shape => shape -> Later -> Later
+opaque shape later
+  | null (jumps shape) = Set.union (mentioned shape) <$> later
+  | otherwise = Nothing
+
+-- | The loops a shape's breaks and continues leave or restart.
+jumps :: Data shape => shape -> [CoreLoopId]
+jumps value = case cast value of
+  Just (CoreBreak loop _) -> [loop]
+  Just (CoreContinue loop) -> [loop]
+  Just other -> concat (gmapQ jumps other)
+  Nothing -> concat (gmapQ jumps value)
+
+-- | Every local a shape names, whether it reads, writes or declares it.
+mentioned :: Data shape => shape -> Set.Set Int
+mentioned value = case cast value of
+  Just local -> Set.singleton (coreLocalId local)
+  Nothing -> Set.unions (gmapQ mentioned value)
+
+-- | Every local declared or pattern-bound inside a shape; none can carry a
+--   value from one loop iteration into the next.
+declared :: Data shape => shape -> Set.Set Int
+declared value = case cast value of
+  Just (CoreDeclare local _) -> Set.insert (coreLocalId local) (Set.unions (gmapQ declared value))
+  Just other -> Set.unions (gmapQ declared other)
+  Nothing -> case cast value of
+    Just (CoreBindPattern local) -> Set.singleton (coreLocalId local)
+    Just other -> Set.unions (gmapQ declared other)
+    Nothing -> Set.unions (gmapQ declared value)
 
 -- | Only counted aggregates gain from a move; scalars are copied either way.
 movable :: CoreType -> Bool
@@ -94,4 +168,6 @@ movable kind = case kind of
   CoreSetType{} -> True
   CoreStoreType{} -> True
   CoreRecordType{} -> True
+  CoreTupleType{} -> True
+  CoreSumType{} -> True
   _ -> False
