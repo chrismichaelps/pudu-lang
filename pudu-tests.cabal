@@ -42,6 +42,8 @@ test-suite pudu-test
   else
     ghc-options:    -optl-Wl,--export-dynamic
   other-modules:
+    Pudu.Compiler.Program.AttributeSpec
+    Pudu.Compiler.Program.LifecycleSpec
     Pudu.Cli.InitSpec
     Pudu.PackageSpec
     Pudu.Cli.LintSpec
@@ -61,12 +63,97 @@ test-suite pudu-test
     Pudu.FormatSpec
     Pudu.Lsp.JsonSpec
     Pudu.Lsp.ServerSpec
+    Pudu.Lsp.ModuleCatalogSpec
     Pudu.Lsp.DeriveToolingSpec
     Pudu.Lsp.DiagnosticsSpec
     Pudu.Lsp.ImplMembersSpec
     Pudu.Lsp.MethodDefinitionSpec
     Pudu.Diagnostic.RenderSpec
     Pudu.Cache.PersistSpec
+    Pudu.Diagnostic.NativeSpec
+    Pudu.CoreSpec
+    Pudu.Backend.EmitSpec
+    Pudu.Backend.LowerTypesSpec
+    Pudu.Backend.FrameSpec
+    Pudu.Backend.FrameEmitSpec
+    Pudu.Backend.FrameRuntimeSpec
+    Pudu.Backend.Word128Spec
+    Pudu.Backend.WideValueSpec
+    Pudu.Backend.WideOperationsSpec
+    Pudu.Backend.WideRuntimeSpec
+    Pudu.Backend.FloatFormatSpec
+    Pudu.Backend.FloatValueSpec
+    Pudu.Backend.FloatRuntimeSpec
+    Pudu.Backend.FloatNaturalSpec
+    Pudu.Backend.WideFrameSpec
+    Pudu.Backend.BrokenPipeSpec
+    Pudu.Cli.MemorySpec
+    Pudu.Backend.NativeSpec
+    Pudu.Backend.LedgerSpec
+    Pudu.Backend.AssetsSpec
+    Pudu.Backend.PermissionsSpec
+    Pudu.Backend.IdentitySpec
+    Pudu.Backend.TargetSpec
+    Pudu.Backend.ExportSpec
+    Pudu.Backend.AppSpec
+    Pudu.Backend.DirectCallSpec
+    Pudu.Backend.FunctionPrograms
+    Pudu.Backend.FloatPrograms
+    Pudu.Backend.IntegerPrograms
+    Pudu.Backend.BigIntPrograms
+    Pudu.Backend.DecimalPrograms
+    Pudu.Backend.CharPrograms
+    Pudu.Backend.CollectionCallablePrograms
+    Pudu.Backend.DefaultParameterPrograms
+    Pudu.Backend.MethodValuePrograms
+    Pudu.Backend.PlaceAssignmentPrograms
+    Pudu.Backend.MutableLoanPrograms
+    Pudu.Backend.RecordPrograms
+    Pudu.Backend.StoppingBuiltinPrograms
+    Pudu.Backend.SumPrograms
+    Pudu.Backend.ModulePrograms
+    Pudu.Backend.ReferencePrograms
+    Pudu.Backend.MethodPrograms
+    Pudu.Backend.GenericPrograms
+    Pudu.Backend.TryPrograms
+    Pudu.Backend.ForPrograms
+    Pudu.Backend.ClosurePrograms
+    Pudu.Backend.ArrayPrograms
+    Pudu.Backend.ArrayPatternPrograms
+    Pudu.Backend.TextCollectionPrograms
+    Pudu.Backend.ConvertPrograms
+    Pudu.Backend.KeyedPrograms
+    Pudu.Backend.LedgerAuditPrograms
+    Pudu.Backend.WordMapPrograms
+    Pudu.Backend.StorePrograms
+    Pudu.Backend.ForeignPrograms
+    Pudu.Backend.KernelPrograms
+    Pudu.Backend.KernelCountedPrograms
+    Pudu.Backend.DropPrograms
+    Pudu.Backend.AbstractionPrograms
+    Pudu.Backend.HostPrograms
+    Pudu.Backend.HostServicePrograms
+    Pudu.Backend.CryptoPrograms
+    Pudu.Backend.ShapePrograms
+    Pudu.Backend.RangePrograms
+    Pudu.Backend.OutputSpec
+    Pudu.Backend.OutputCallablePrograms
+    Pudu.Backend.RenderingCallablePrograms
+    Pudu.Backend.NamedCallablePrograms
+    Pudu.Backend.ExpressionBodyPrograms
+    Pudu.Backend.OutputPrograms
+    Pudu.Backend.BytesPrograms
+    Pudu.Backend.TextCaseSpec
+    Pudu.Backend.TuplePrograms
+    Pudu.Backend.TextLeakSpec
+    Pudu.Backend.TextViewPrograms
+    Pudu.Backend.TextMethodPrograms
+    Pudu.Backend.TextPrograms
+    Pudu.Backend.SignedPrograms
+    Pudu.Backend.UnsignedPrograms
+    Pudu.Backend.DeferredPrograms
+    Pudu.Backend.ControlPrograms
+    Pudu.Backend.ToolchainSpec
     Pudu.Lsp.SchedulerSpec
     Pudu.Compiler.LiteralsSpec
     Pudu.Compiler.ProgramSpec
@@ -78,6 +165,7 @@ test-suite pudu-test
     Pudu.Compiler.Program.ForeignSpec
     Pudu.Compiler.Program.LanguageSpec
     Pudu.Compiler.Program.StdlibSpec
+    Pudu.Compiler.Program.ViewSpec
     Pudu.Compiler.Program.ReflectionSpec
     Pudu.Compiler.Program.EvalSpec
     Pudu.Compiler.Program.Eval.DataSpec
@@ -87,6 +175,9 @@ test-suite pudu-test
     Pudu.Compiler.Program.Eval.RuntimeSpec
     Pudu.Foreign.SlotSpec
     Pudu.Foreign.OwnershipSpec
+    Pudu.Eval.IfUnitSpec
+    Pudu.Eval.RecordOrderSpec
+    Pudu.Eval.FloatOrderSpec
     Pudu.Eval.Foreign.ResultSpec
     Pudu.Frontend.Lexer.CursorSpec
     Pudu.Frontend.ExpandSpec
@@ -113,16 +204,20 @@ test-suite pudu-test
     Pudu.Frontend.SyntaxSpec
     Pudu.Frontend.TokenSpec
     Pudu.EvalSpec
+    Pudu.Eval.BinarySpec
     Pudu.Eval.Common
     Pudu.Eval.ArithmeticSpec
     Pudu.Eval.BindingFlowSpec
     Pudu.Eval.LoopStepSpec
     Pudu.Runtime.SeriesMapSpec
     Pudu.Eval.DataSpec
+    Pudu.Eval.NamedSumSpec
     Pudu.Eval.FunctionClosureSpec
     Pudu.Eval.SystemSpec
     Pudu.Eval.MutexSpec
+    Pudu.Eval.TextViewSpec
     Pudu.DocSpec
+    Pudu.Doc.LifecycleSpec
     Pudu.Repl.AnswerSpec
     Pudu.Repl.SessionSpec
     Pudu.Repl.Session.Common
@@ -132,6 +227,7 @@ test-suite pudu-test
     Pudu.Semantic.QualifiedImportSpec
     Pudu.Semantic.QualifiedShadowSpec
     Pudu.Semantic.ResolveSpec
+    Pudu.Semantic.VariantNamespaceSpec
     Pudu.Semantic.QualifierSpec
     Pudu.Semantic.ReflectionSpec
     Pudu.Type.CheckSpec
@@ -145,6 +241,7 @@ test-suite pudu-test
     Pudu.Type.Check.FunctionGenericSpec
     Pudu.Type.Check.TraitSpec
     Pudu.Type.Check.SystemSpec
+    Pudu.Type.Check.OwnershipSpec
     Pudu.Type.Check.ImportSpec
     Pudu.Type.InterfaceSpec
     Pudu.Type.FrontierSpec
@@ -158,4 +255,5 @@ test-suite pudu-test
     QuickCheck >=2.15 && <2.17,
     temporary >=1.3 && <1.4,
     process >=1.6 && <1.7,
-    text >=2.1 && <2.2
+    text >=2.1 && <2.2,
+    time >=1.12 && <1.15

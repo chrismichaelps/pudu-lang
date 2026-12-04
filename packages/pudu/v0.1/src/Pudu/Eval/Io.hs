@@ -10,10 +10,13 @@ module Pudu.Eval.Io
   , environmentPairs
   , exitWith
   , fileSizeAt
+  , modifiedMillisAt
+  , executableLocation
   , homeDirectoryPath
   , isSymbolicLinkAt
   , listDirectoryAt
   , monotonicMilliseconds
+  , monotonicNanoseconds
   , pathSeparators
   , permissionsMaskAt
   , programArguments
@@ -51,7 +54,7 @@ import Data.Text (Text)
 import qualified Data.Text.Encoding as Encoding
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
-import GHC.Clock (getMonotonicTime)
+import GHC.Clock (getMonotonicTime, getMonotonicTimeNSec)
 import System.Directory
   ( canonicalizePath
   , copyPermissions
@@ -63,6 +66,7 @@ import System.Directory
   , emptyPermissions
   , executable
   , getFileSize
+  , getModificationTime
   , getPermissions
   , getTemporaryDirectory
   , listDirectory
@@ -79,7 +83,8 @@ import System.Directory
   , setPermissions
   , writable
   )
-import System.Environment (getArgs, getEnvironment, lookupEnv)
+import Data.Time.Clock.POSIX (utcTimeToPOSIXSeconds)
+import System.Environment (getArgs, getEnvironment, getExecutablePath, lookupEnv)
 import qualified System.FilePath as FilePath
 import System.Exit (ExitCode (ExitFailure), exitSuccess)
 import qualified System.Exit
@@ -312,6 +317,18 @@ canonicalPathAt path = attempt $ do
 fileSizeAt :: FilePath -> IO (IoOutcome Integer)
 fileSizeAt path = attempt (getFileSize path)
 
+{-| When a file last changed, in milliseconds since the Unix epoch. -}
+modifiedMillisAt :: FilePath -> IO (IoOutcome Integer)
+modifiedMillisAt path = attempt (millis <$> getModificationTime path)
+ where
+  millis stamp = floor (utcTimeToPOSIXSeconds stamp * 1000)
+
+{-| The file this process was started from: for a bundled program, the
+    bundle itself, which is how a packaged application finds what was
+    installed beside it. -}
+executableLocation :: IO (IoOutcome Text)
+executableLocation = attempt (Text.pack <$> getExecutablePath)
+
 programArguments :: IO [Text]
 programArguments = map Text.pack <$> getArgs
 
@@ -367,6 +384,11 @@ searchPathSeparatorText = Text.singleton FilePath.searchPathSeparator
     clock can move backwards between the two reads. -}
 monotonicMilliseconds :: IO Integer
 monotonicMilliseconds = round . (* 1000) <$> getMonotonicTime
+
+{-| The same monotonic clock in whole nanoseconds, for frame pacing and
+    profiling where a millisecond is most of the interval being measured. -}
+monotonicNanoseconds :: IO Integer
+monotonicNanoseconds = toInteger <$> getMonotonicTimeNSec
 
 {-| Stop the program with a status.
 

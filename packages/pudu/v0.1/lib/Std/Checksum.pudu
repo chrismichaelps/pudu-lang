@@ -1,3 +1,4 @@
+@since("0.1.2")
 module Std.Checksum
 
 // The codes `checksumOf` takes, one per algorithm. A wired-in signature

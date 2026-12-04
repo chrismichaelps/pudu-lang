@@ -1,3 +1,4 @@
+@since("0.1.2")
 module Std.Ui.Controls
 
 import Std.Ui.Canvas as Canvas

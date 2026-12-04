@@ -10,6 +10,7 @@ import GHC.Conc (getNumCapabilities, getNumProcessors, setNumCapabilities)
 import Pudu.Eval.Confinement (confine)
 import qualified Pudu.Cli.RuntimePack as Pack
 import Pudu.Version (identityText, versionText)
+import Pudu.Cli.Banner (printHelp)
 import Pudu.Cli.Init (createProjectWith, renderInitError)
 import Pudu.Cli.Package (packageCommands, runPackageCommand)
 import Pudu.Cli.Publish (publishCommands, runPublishCommand)
@@ -53,7 +54,30 @@ import Pudu.Bundle
   , sharesSources
   )
 import Pudu.Compiler (CompileResult (..))
+import Pudu.Compiler.Frame (lowerFrames)
+import Pudu.Compiler.Library (libraryRoots)
+import Pudu.Core.Frame (FrameFault (..))
+import Pudu.Cli.Memory (withMemoryFailure)
 import Pudu.Compiler.Cache (ProductCache, collectedEntries, openCollectingCache, openProductCache)
+import Pudu.Backend.Emit (EmittedUnit (..), EntryForm (..), emitUnit)
+import Pudu.Backend.Target (NativeTarget (..), TargetRefusal (..), nativeTargetNamed, nativeTargetNames, targetRefusals)
+import Pudu.Cli.Api (apiCheck, apiIndex)
+import Pudu.Cli.Doctor (runDoctor)
+import Pudu.Backend.Toolchain.App (AppRequest (..), bundleIdentifier, compileApp)
+import Pudu.Backend.Toolchain.Assets (assetDirectory)
+import Pudu.Backend.Permissions (PermissionProblem (..), requestedKinds, settlePermissions)
+import Pudu.Backend.Identity (Identity (..), IdentityProblem (..), defaultIdentity, settleIdentity)
+import Pudu.Backend.Toolchain.Library (LibraryProducts (..), LibraryRequest (..), compileLibrary)
+import Pudu.Backend.Toolchain.Release (ReleaseConfig (..), defaultReleaseConfig)
+import Pudu.Backend.Toolchain
+  ( ToolchainFailure (..)
+  , ToolchainRequest (..)
+  , compileNative
+  )
+import Pudu.Compiler.Lower (LowerResult (..), lowerLibrary, lowerProgram, programNativeModules)
+import Pudu.Compiler.Manifest (Manifest (..), emptyManifest, findManifestRoot, manifestAppEntries, readManifest)
+import qualified Pudu.Diagnostic.Native as Native
+import Pudu.Frontend.Syntax (moduleSpan)
 import Pudu.Compiler.Program
   ( ProgramResult (..)
   , compileProgram
@@ -69,24 +93,22 @@ import Pudu.Eval (EvalOutcome (..))
 import Pudu.Eval.Program (evaluateProgramEntryFolded, evaluateProgramTalliedFolded)
 import Pudu.Eval.Render (renderValue)
 import Pudu.Eval.Value (Value (..))
-import Pudu.Doc (DeriveDoc (..), DocEntry (..), DocIndex, DocKind (..), indexEntries, renderEntryLines)
+import Pudu.Doc (DocIndex, indexEntries, renderEntryLines)
 import Pudu.Derive.Expand (expansionText)
 import Pudu.Format (FormatResult (..), formatSource)
 import Pudu.Lsp.Server (runServer)
-import Pudu.Doc.Json (encodeEntry, encodeIndex, escapeJson)
-import Pudu.Semantic (Resolution (..), Symbol (..))
-import Pudu.Frontend.Syntax.Name (moduleNameText)
+import Pudu.Doc.Json (encodeIndex)
 import Pudu.Doc.Search (Match (..), searchText)
 import Pudu.Doc.Site (renderSite)
 import Pudu.Diagnostic (Diagnostic, diagnosticCode, diagnosticCodeText, diagnosticMessage, diagnosticSpan, hasErrors)
 import Pudu.Diagnostic.Render
   ( RenderStyle (..)
   , defaultRenderConfig
-  , renderDiagnosticsWith
+  , renderDiagnosticsWithSources
   , renderSummary
   )
 import Pudu.Repl (ReplOptions (..), runRepl)
-import Pudu.Source (Source, SourceName (..), newSource, sourceName, spanSource)
+import Pudu.Source (SourceName (..), Span, newSource, sourceName, spanSource)
 import GHC.IO.Encoding (setLocaleEncoding)
 import System.Environment (getArgs, getEnvironment, getExecutablePath, lookupEnv, withArgs)
 import System.Process
@@ -113,7 +135,7 @@ import System.IO
   )
 
 main :: IO ()
-main = do
+main = withMemoryFailure $ do
   readAndWriteUtf8
   useEveryCore
   carried <- attachedBundle
@@ -405,6 +427,18 @@ bundledCache bundle =
       then Map.fromList [(Text.unpack name, bytes) | (name, bytes) <- bundleProducts bundle]
       else Map.empty
 
+{-| `pudu desktop` is a Pudu program in the standard library; the compiler
+    only finds it and hands it the arguments that follow. -}
+runDesktop :: RenderStyle -> [String] -> IO ()
+runDesktop style rest = do
+  roots <- libraryRoots
+  found <- filterM doesFileExist [root </> "Std" </> "Desktop" </> "Cli.pudu" | root <- roots]
+  case found of
+    tool : _ -> withArgs rest (runProgram style tool)
+    [] -> do
+      hPutStrLn stderr "pudu desktop: the standard library's desktop tool was not found"
+      exitFailure
+
 runCommand :: IO ()
 runCommand = do
   arguments <- getArgs
@@ -413,6 +447,7 @@ runCommand = do
     [] -> startRepl style Nothing
     ("repl" : rest) -> startRepl style (listToPath rest)
     ("check" : paths) -> checkPaths style paths
+    ("doctor" : rest) -> runDoctor rest
     ["expand", path] -> expandProgram style path
     ("lint" : rest) -> runLint style rest
     ("run" : "--watch" : rest) -> case watchOptions [] rest of
@@ -437,12 +472,9 @@ runCommand = do
       Left problem -> do
         hPutStrLn stderr ("pudu build: " <> problem)
         exitFailure
-      Right (path, output, runtime, Nothing) -> buildProgram style path (maybe (defaultTargetName path) id output) runtime
-      Right (path, output, Nothing, Just host) -> buildForHost style path output host
-      Right _ -> do
-        hPutStrLn stderr "pudu build: --runtime and --target both name a runtime; give one"
-        exitFailure
+      Right request -> runBuild style request
     ("test" : paths) -> testPaths style paths
+    ("desktop" : rest) -> runDesktop style rest
     {-| `search` names two commands. Source paths after the query select the
         declaration search; words alone search published packages. -}
     ("search" : query : paths@(_ : _)) -> do
@@ -460,6 +492,7 @@ runCommand = do
     ("fmt" : "--stdout" : paths) -> formatPaths ToStdout paths
     ("fmt" : paths) -> formatPaths InPlace paths
     ("api" : "--json" : paths) -> apiPaths paths
+    ("api" : "check" : "--baseline" : baseline : paths) -> apiCheckPaths baseline paths
     ("doc" : "--json" : paths) -> documentPaths JsonOutput paths
     ("doc" : "--html" : paths) -> documentPaths HtmlOutput paths
     ("doc" : paths) -> documentPaths TextOutput paths
@@ -637,8 +670,8 @@ runCompiledProgram style program = do
     The program is checked first and refused if it does not compile, because a
     build that produced a file which fails at startup would have moved the
     error to the worst possible place to meet it. -}
-{-| What a build was asked for: the program, where to write it, and which
-    runtime to attach it to.
+{-| What a build was asked for: the program, where to write it, which runtime
+    to attach it to, or whether to compile it natively.
 
     Read as flags in any order rather than by position, because `--runtime` is
     the argument most likely to be set once in a script and then never looked at
@@ -650,42 +683,229 @@ runCompiledProgram style program = do
     skipped silently would produce a plausible artefact built to different
     settings than the ones asked for — and the place that is discovered is the
     platform it was deployed to. -}
-buildArguments :: [String] -> Either String (FilePath, Maybe FilePath, Maybe FilePath, Maybe Pack.Target)
-buildArguments = go Nothing Nothing Nothing Nothing
+data BuildRequest = BuildRequest
+  { buildPath :: !FilePath
+  , buildOutput :: !(Maybe FilePath)
+  , buildRuntime :: !(Maybe FilePath)
+  , buildTarget :: !(Maybe String)
+  , buildNative :: !Bool
+  , buildApp :: !Bool
+  }
+
+{-| `--app` asks for an application bundle rather than a library; it is read
+    apart because it only changes what a native mobile build writes. -}
+buildArguments :: [String] -> Either String BuildRequest
+buildArguments given = case length (filter (== "--app") given) of
+  0 -> parsed False
+  1 -> parsed True
+  _ -> Left "--app given more than once"
  where
-  go path target runtime host arguments = case arguments of
+  parsed app = (\request -> request{buildApp = app}) <$> go Nothing Nothing Nothing Nothing False (filter (/= "--app") given)
+  go path target runtime host native arguments = case arguments of
     [] -> case path of
       Nothing -> Left "no file given"
-      Just found -> Right (found, target, runtime, host)
+      Just found ->
+        Right
+          BuildRequest
+            { buildPath = found
+            , buildOutput = target
+            , buildRuntime = runtime
+            , buildTarget = host
+            , buildNative = native
+            , buildApp = False
+            }
     ("-o" : rest) -> case rest of
       (value : remaining)
         | not (isFlag value) ->
             if target == Nothing
-              then go path (Just value) runtime host remaining
+              then go path (Just value) runtime host native remaining
               else Left "-o given more than once"
       _ -> Left "-o needs a name to write to"
     ("--runtime" : rest) -> case rest of
       (value : remaining)
         | not (isFlag value) ->
             if runtime == Nothing
-              then go path target (Just value) host remaining
+              then go path target (Just value) host native remaining
               else Left "--runtime given more than once"
       _ -> Left "--runtime needs the path of a runtime to attach the program to"
     ("--target" : rest) -> case rest of
       (value : remaining)
-        | Just named <- Pack.targetNamed value ->
+        | not (isFlag value) ->
             if host == Nothing
-              then go path target runtime (Just named) remaining
+              then go path target runtime (Just value) native remaining
               else Left "--target given more than once"
-      _ -> Left ("--target needs one of: " <> intercalate ", " Pack.targetNames)
+      _ -> Left "--target needs the name of the platform to build for"
+    ("--native" : remaining) ->
+      if native
+        then Left "--native given more than once"
+        else go path target runtime host True remaining
     (value : remaining)
       | isFlag value -> Left ("unknown option '" <> value <> "'")
-      | path == Nothing -> go (Just value) target runtime host remaining
+      | path == Nothing -> go (Just value) target runtime host native remaining
       | otherwise -> Left ("more than one file given: '" <> value <> "'")
 
   isFlag value = case value of
     ('-' : _ : _) -> True
     _ -> False
+
+{-| Run the build a request names. Native compilation writes the program itself
+    as one C11 translation unit and has no runtime to attach, so asking for
+    both is refused rather than silently preferring one. With `--native`,
+    `--target` names a mobile platform; without it, a runtime pack. -}
+runBuild :: RenderStyle -> BuildRequest -> IO ()
+runBuild style request
+  | buildApp request && not (buildNative request) =
+      refusal "--app builds a native application; give --native --target ios-simulator-arm64 --app"
+  | buildApp request && not (maybe False appTarget (buildTarget request)) =
+      refusal ("--app builds simulator and Android applications (an iOS device application needs a signing identity); give --target "
+        <> intercalate " or " (simulatorTarget : androidTargets))
+  | buildNative request && namesRuntime =
+      refusal "--native compiles the program itself, so --runtime has nothing to attach; give --native alone"
+  | buildNative request = case buildTarget request of
+      Nothing -> buildNativeProgram style (buildPath request) target Nothing
+      Just value -> case nativeTargetNamed (Text.pack value) of
+        Just platform
+          | buildApp request ->
+              buildNativeProgram style (buildPath request)
+                (maybe (defaultTargetName (buildPath request) <> appExtension value) id (buildOutput request)) (Just (platform, True))
+          | otherwise ->
+              buildNativeProgram style (buildPath request)
+                (maybe ("lib" <> defaultTargetName (buildPath request) <> ".a") id (buildOutput request)) (Just (platform, False))
+        Nothing -> refusal ("--target with --native needs one of: " <> intercalate ", " (map Text.unpack nativeTargetNames))
+  | otherwise = case (buildRuntime request, buildTarget request) of
+      (Nothing, Nothing) -> buildProgram style (buildPath request) target Nothing
+      (Just runtime, Nothing) -> buildProgram style (buildPath request) target (Just runtime)
+      (Nothing, Just value) -> case Pack.targetNamed value of
+        Just host -> buildForHost style (buildPath request) (buildOutput request) host
+        Nothing -> refusal ("--target needs one of: " <> intercalate ", " Pack.targetNames <> " (or, with --native, " <> intercalate ", " (map Text.unpack nativeTargetNames) <> ")")
+      (Just _, Just _) -> refusal "--runtime and --target both name a runtime; give one"
+ where
+  target = maybe (defaultTargetName (buildPath request)) id (buildOutput request)
+  namesRuntime = maybe False (const True) (buildRuntime request)
+  simulatorTarget = "ios-simulator-arm64"
+  androidTargets = ["android-arm64", "android-x86_64"]
+  appTarget value = value == simulatorTarget || value `elem` androidTargets
+  -- An Android application is a package; an iOS one is a bundle.
+  appExtension value = if value `elem` androidTargets then ".apk" else ".app"
+  refusal message = do
+    hPutStrLn stderr ("pudu build: " <> message)
+    exitFailure
+
+{-| Build the program as a native executable: the checked root module is
+    lowered to the core subset, emitted as one deterministic C11 translation
+    unit, and compiled by the native toolchain: into an executable for the
+    host, or into a static library a mobile target's application enters.
+    Refusals and toolchain failures are rendered like every other diagnostic,
+    so the output shape is the one a Pudu reader already knows. -}
+buildNativeProgram :: RenderStyle -> FilePath -> FilePath -> Maybe (NativeTarget, Bool) -> IO ()
+buildNativeProgram style path target requested = do
+  program <- compileProgram path
+  let diagnostics = programDiagnostics program
+  unless (null diagnostics) $
+    TextIO.putStrLn (renderProgramDiagnostics style program diagnostics)
+  if hasErrors diagnostics
+    then exitFailure
+    else case rootCompileResult program >>= compileModule of
+      Nothing -> do
+        hPutStrLn stderr "pudu build: the program produced no module"
+        exitFailure
+      Just parsed -> case lowering entryPointName (maybe [] id (programNativeModules program)) of
+        LowerRefused refusals -> do
+          TextIO.putStrLn (renderProgramDiagnostics style program refusals)
+          exitFailure
+        Lowered core -> case lowerFrames core >>= emitUnit form versionText (programSources program) of
+          Left failure -> do
+            let at = maybe (moduleSpan parsed) id (frameFaultSpan failure)
+            TextIO.putStrLn (renderProgramDiagnostics style program [Native.nativeRefusal at (frameFaultMessage failure)])
+            exitFailure
+          Right unit -> case requested of
+            Nothing -> do
+              compiled <- compileNative ToolchainRequest{toolchainSource = emittedSource unit, toolchainOutput = target}
+              case compiled of
+                Left failure -> toolchainFailed style program (moduleSpan parsed) failure
+                Right warnings -> do
+                  unless (Text.null (Text.strip warnings)) $
+                    TextIO.putStrLn warnings
+                  TextIO.putStrLn (Text.pack target <> ": a native executable")
+            Just (chosen, app) -> case targetRefusals chosen (emittedParts unit) (emittedLibraries unit) of
+              refusals@(_ : _) -> do
+                let name = nativeTargetName chosen
+                TextIO.putStrLn (renderProgramDiagnostics style program
+                  [Native.targetRefusal (moduleSpan parsed) name (refusedConstruct refused) (refusedReason refused) | refused <- refusals])
+                exitFailure
+              [] | app -> do
+                let name = Text.pack (defaultTargetName path)
+                assets <- assetDirectory path
+                mRoot <- findManifestRoot (takeDirectory path)
+                manifest <- maybe (pure emptyManifest) readManifest mRoot
+                let (problems, permissions, unused) = settlePermissions (manifestPermissions manifest) (requestedKinds core)
+                    at = moduleSpan parsed
+                    fallback = defaultIdentity name (bundleIdentifier name)
+                    declaredVersion = [("version", version, 0) | Just version <- [manifestVersion manifest], not (any (\(key, _, _) -> key == "version") (manifestAppLines manifest))]
+                    identified = settleIdentity fallback (declaredVersion <> manifestAppLines manifest)
+                    identityProblems = either id (const []) identified
+                    identity = either (const fallback) id identified
+                    releaseCfg = maybe defaultReleaseConfig (\root -> releaseConfigOf root (manifestAppEntries manifest)) mRoot
+                unless (null problems && null identityProblems) $ do
+                  TextIO.putStrLn (renderProgramDiagnostics style program
+                    (map (permissionDiagnostic at) problems <> [Native.identityRefused at key line reason | IdentityProblem key line reason <- identityProblems]))
+                  exitFailure
+                mapM_ (TextIO.putStrLn . Native.permissionUnused) unused
+                compiled <- compileApp AppRequest
+                  { appSource = emittedSource unit, appOutput = target, appTarget = chosen
+                  , appExports = emittedExports unit, appName = name, appAssets = assets
+                  , appConfig = manifestApp manifest, appRelease = releaseCfg
+                  , appIdentity = identity, appPermissions = permissions }
+                case compiled of
+                  Left failure -> toolchainFailed style program (moduleSpan parsed) failure
+                  Right (warnings, findings) -> do
+                    unless (Text.null warnings) $
+                      TextIO.putStrLn warnings
+                    mapM_ (TextIO.putStrLn . Native.ledgerWarning) findings
+                    TextIO.putStrLn (Text.pack target <> ": an application for " <> nativeTargetName chosen <> ", identified as " <> identityIdentifier identity)
+              [] -> do
+                compiled <- compileLibrary LibraryRequest{librarySource = emittedSource unit, libraryOutput = target, libraryTarget = chosen, libraryExports = emittedExports unit}
+                case compiled of
+                  Left failure -> toolchainFailed style program (moduleSpan parsed) failure
+                  Right products -> do
+                    unless (Text.null (libraryWarnings products)) $
+                      TextIO.putStrLn (libraryWarnings products)
+                    mapM_ (TextIO.putStrLn . Native.ledgerWarning) (libraryFindings products)
+                    TextIO.putStrLn (Text.pack target <> ": a static library for " <> nativeTargetName chosen
+                      <> ", entered through pudu_program_run in " <> Text.pack (libraryHeader products))
+                    unless (null (libraryLinks products)) $
+                      TextIO.putStrLn ("link the host with: " <> Text.unwords (libraryLinks products))
+ where
+  platform = fst <$> requested
+  form = maybe ExecutableEntry (const EmbeddedEntry) platform
+  lowering = maybe lowerProgram (const lowerLibrary) platform
+
+toolchainFailed :: RenderStyle -> ProgramResult -> Span -> ToolchainFailure -> IO ()
+toolchainFailed style program spanValue failure = do
+  TextIO.putStrLn (renderProgramDiagnostics style program [toolchainDiagnostic spanValue failure])
+  exitFailure
+
+{-| The native toolchain's failure as a diagnostic, spanned at the root module
+    so the ordinary renderer shows the file being built. -}
+toolchainDiagnostic :: Span -> ToolchainFailure -> Diagnostic
+toolchainDiagnostic spanValue failure = case failure of
+  ToolchainNotFound searched -> Native.toolchainNotFound spanValue searched
+  ToolchainInvocation reason -> Native.toolchainInvocationFailed spanValue reason
+  ToolchainTimedOut seconds -> Native.toolchainTimedOut spanValue seconds
+  ToolchainRejected output -> Native.toolchainRejected spanValue output
+  ToolchainPublishFailed reason -> Native.toolchainPublishFailed spanValue reason
+  ToolchainSdkMissing target detail -> Native.platformSdkMissing spanValue target detail
+  ToolchainTargetUnbuilt target ->
+    Native.targetRefusal spanValue target "a native build" "its shared-library output is designed but not built yet"
+  ToolchainOutsideLedger target finding -> Native.ledgerRefusal spanValue target finding
+  ToolchainAssetRefused reason -> Native.assetRefused spanValue reason
+
+{-| A manifest permission problem as a diagnostic at the root module. -}
+permissionDiagnostic :: Span -> PermissionProblem -> Diagnostic
+permissionDiagnostic spanValue problem = case problem of
+  Undeclared key -> Native.permissionUndeclared spanValue key
+  Unknown key line -> Native.permissionUnknown spanValue key line
+  ReasonMissing key line -> Native.permissionReasonMissing spanValue key line
 
 buildProgram :: RenderStyle -> FilePath -> FilePath -> Maybe FilePath -> IO ()
 buildProgram style path target runtime = do
@@ -1146,23 +1366,15 @@ renderProgramDiagnostics :: RenderStyle -> ProgramResult -> [Diagnostic] -> Text
 renderProgramDiagnostics style program =
   Text.intercalate "\n" . map renderOne
  where
-  sources = programSources program
-  renderOne value = case sourceFor value sources of
+  sources = Map.fromList [(sourceName source, source) | source <- programSources program]
+  renderOne value = case Map.lookup (spanSource (diagnosticSpan value)) sources of
     Nothing ->
       -- A diagnostic about the project rather than a module — its manifest or
       -- its lock — names a file the program never read as source. It is still
       -- a sentence the reader needs, so it is written without the excerpt.
       "error[" <> diagnosticCodeText (diagnosticCode value) <> "]: " <> diagnosticMessage value
         <> "\n  --> " <> unSourceName (spanSource (diagnosticSpan value))
-    Just source -> renderDiagnosticsWith (defaultRenderConfig style) source [value]
-
-sourceFor :: Diagnostic -> [Source] -> Maybe Source
-sourceFor value = firstMatching
- where
-  expected = spanSource (diagnosticSpan value)
-  firstMatching sources = case filter ((== expected) . sourceName) sources of
-    found : _ -> Just found
-    [] -> Nothing
+    Just source -> renderDiagnosticsWithSources (defaultRenderConfig style) sources source [value]
 
 {-| Colour is used only for an interactive terminal, and never when NO_COLOR is
     set, so piped and redirected output stays plain. -}
@@ -1173,62 +1385,40 @@ detectStyle = do
   pure (if terminal && noColor == Nothing then ColorStyle else PlainStyle)
 
 usage :: IO ()
-usage =
-  mapM_
-    TextIO.putStrLn
-    [ "pudu " <> versionText
-    , ""
-    , "usage:"
-    , "  pudu                 start the puduci interactive session"
-    , "  pudu repl [file]     start puduci, optionally loading a file"
-    , "  pudu check <file>... compile files and report diagnostics"
-    , "  pudu expand <file>   print the implementations its derives generate"
-    , "  pudu lint [--json] [--fix] [--allow CODE] <path>..."
-    , "                       analyze Pudu files or directories"
-    , "  pudu run <file>      compile a program and run its main function"
-    , "  pudu run --confined <file>  the same, allowed to print, read the clock,"
-    , "                       and use threads, but not files, programs, the"
-    , "                       network, or foreign code"
-  , "  pudu run --watch <file>  the same, run again whenever a source file"
-  , "                       under it changes"
-  , "  pudu run --watch --also <path>... <file>  also run again when anything"
-  , "                       under a path changes; the program reads PUDU_WATCH"
-  , "                       and PUDU_WATCH_CHANGED"
-    , "  pudu build <file> [-o name]  write one file that runs anywhere the"
-    , "                       compiler runs, with every module it needs inside it"
-    , "  pudu build <file> --runtime <path>  the same, attached to that runtime"
-    , "                       rather than to this compiler, so one machine can"
-    , "                       build for a platform it is not (same version only)"
-    , "  pudu test [path]...  discover and execute test fixtures"
-    , "  pudu init [path] [--name @owner/repo] [--lib]  initialize an application or library"
-    , "  pudu install [package]...  add dependencies, or install what pudu.toml"
-    , "                       and pudu.lock name into deps/ (--locked, --offline)"
-    , "  pudu uninstall <name>...  remove dependencies"
-    , "  pudu update [name]...  refresh locked dependencies within their requirements"
-    , "  pudu upgrade [name]...  raise requirements to the newest releases"
-    , "  pudu deps | pudu tree  list the dependencies, or show them as a tree"
-    , "  pudu login | logout | whoami  manage the GitHub identity that releases"
-    , "  pudu release <version> [--notes file]  tag and publish this package"
-    , "  pudu search <words>...  find published packages; with source paths after"
-    , "                       the query it is the declaration search below"
-    , "  pudu explain <file>  run a program and report what running it cost"
-    , "  pudu lsp             speak the language server protocol over stdio"
-    , "  pudu fmt <path>...   rewrite files, or every file under a directory"
-    , "  pudu fmt --check ... report which files are not formatted, changing none"
-    , "  pudu fmt --stdout .. write the formatted text to stdout"
-    , "  pudu doc <file>...   describe every name a program declares"
-    , "  pudu doc --json ...  the same index, for an editor or a search server"
-    , "  pudu doc --html ...  emit a self-contained searchable documentation page"
-    , "  pudu search <query> <file>...  find a name, or a type shape such as"
-    , "                       'Array[a] -> a'"
-    , "  pudu api --json <file>...  emit public API identities"
-    , "  pudu version         print the version"
-    , "  pudu help            print this message"
-    ]
+usage = do
+  terminal <- hIsTerminalDevice stdout
+  noColor <- lookupEnv "NO_COLOR"
+  forceColor <- lookupEnv "PUDU_COLOR"
+  ciEnv <- lookupEnv "CI"
+  noAnim <- lookupEnv "PUDU_NO_ANIM"
+  forceAnim <- lookupEnv "PUDU_ANIMATE"
+  let useColor =
+        case noColor of
+          Just _ -> False
+          Nothing -> terminal || forceColor == Just "1"
+      animate =
+        case (noColor, noAnim, forceAnim) of
+          (Just _, _, _) -> False
+          (_, Just _, _) -> False
+          (_, _, Just "1") -> True
+          _ -> terminal && ciEnv == Nothing
+  printHelp useColor animate versionText
 
 versionLine :: Text
 versionLine = "pudu " <> versionText
 
+
+apiCheckPaths :: FilePath -> [FilePath] -> IO ()
+apiCheckPaths _ [] = hPutStrLn stderr "pudu api check: no files given" >> exitFailure
+apiCheckPaths baseline paths = do
+  programs <- mapM compileProgram paths
+  if any (hasErrors . programDiagnostics) programs
+    then hPutStrLn stderr "pudu api check: compilation failed" >> exitFailure
+    else do
+      written <- TextIO.readFile baseline
+      case apiCheck written (apiIndex versionText programs) of
+        Left problem -> hPutStrLn stderr ("pudu api check: " <> Text.unpack problem) >> exitFailure
+        Right (report, failing) -> TextIO.putStr report >> when failing exitFailure
 
 apiPaths :: [FilePath] -> IO ()
 apiPaths [] = hPutStrLn stderr "pudu api --json: no files given" >> exitFailure
@@ -1236,24 +1426,19 @@ apiPaths paths = do
   programs <- mapM compileProgram paths
   if any (hasErrors . programDiagnostics) programs
     then hPutStrLn stderr "pudu api: compilation failed; no API index emitted" >> exitFailure
-    else do
-      let entries =
-            [ "{\"module\":\"" <> escapeJson (moduleNameText name)
-                <> "\",\"name\":\"" <> escapeJson (symbolName symbol) <> "\"}"
-            | program <- programs
-            , Just name <- [programRoot program]
-            , Just compiled <- [rootCompileResult program]
-            , Just resolution <- [compileResolution compiled]
-            , symbol <- resolutionExports resolution
-            ]
-          strategies =
-            [ encodeEntry entry
-            | program <- programs
-            , Just name <- [programRoot program]
-            , entry <- indexEntries (programDocs program)
-            , docModule entry == moduleNameText name
-            , DocDerive metadata <- [docKind entry]
-            , docDeriveExported metadata
-            ]
-      TextIO.putStrLn ("{\"version\":\"" <> versionText <> "\",\"exports\":["
-        <> Text.intercalate "," (entries <> strategies) <> "]}")
+    else TextIO.putStrLn (apiIndex versionText programs)
+
+{-| Store-release settings read from the raw `[app]` entries of the manifest
+    at `root`: the icon path (relative to the project), associated domains,
+    push environment, and Sign in with Apple. -}
+releaseConfigOf :: FilePath -> [(Text, Text)] -> ReleaseConfig
+releaseConfigOf root kvs = ReleaseConfig
+  { releaseIcon = fmap (\p -> root </> Text.unpack p) (lookup "icon" kvs)
+  , releaseAssociatedDomains = case lookup "associated-domains" kvs of
+      Just raw -> case Text.stripPrefix "[" (Text.strip raw) >>= Text.stripSuffix "]" of
+        Just inner -> filter (not . Text.null) (map (Text.dropWhile (== '"') . Text.dropWhileEnd (== '"') . Text.strip) (Text.splitOn "," inner))
+        Nothing -> []
+      Nothing -> []
+  , releasePushEnv = lookup "push-environment" kvs
+  , releaseSignInWithApple = lookup "sign-in-with-apple" kvs == Just "true"
+  }

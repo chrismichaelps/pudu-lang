@@ -1,0 +1,78 @@
+module Std.Desktop.Shortcut
+
+/// Why a global shortcut chord could not be normalized.
+export type ShortcutError
+  = EmptyChord
+  | UnknownModifier(Str)
+  | DuplicateModifier(Str)
+  | MissingKey
+  | MultipleKeys
+
+const MODIFIER_ALIASES: Map[Str, Str] = mapOf([
+    ("cmd", "cmd"),
+    ("command", "cmd"),
+    ("meta", "cmd"),
+    ("super", "cmd"),
+    ("ctrl", "ctrl"),
+    ("control", "ctrl"),
+    ("alt", "alt"),
+    ("option", "alt"),
+    ("shift", "shift"),
+  ])
+
+const MODIFIER_ORDER: Array[Str] = ["cmd", "ctrl", "alt", "shift"]
+
+/// Validates and canonicalizes a shortcut chord into `cmd+ctrl+alt+shift+<key>`.
+export fn normalize(chord: Str) -> Result[Str, ShortcutError] {
+  let trimmed = chord.trim()
+  if trimmed.isEmpty() { return Err(EmptyChord) }
+  var seen: Set[Str] = setOf([])
+  var key = ""
+  for raw in trimmed.split("+") {
+    let token = raw.trim().toLower()
+    if token.isEmpty() { return Err(MissingKey) }
+    match MODIFIER_ALIASES.get(token) {
+      case Some(canonical) => {
+        if canonical in seen { return Err(DuplicateModifier(canonical)) }
+        seen = seen.insert(canonical)
+      }
+      case None => {
+        if !key.isEmpty() { return Err(MultipleKeys) }
+        key = token
+      }
+    }
+  }
+  if key.isEmpty() { return Err(MissingKey) }
+  var parts: Array[Str] = []
+  for modName in MODIFIER_ORDER {
+    if modName in seen { parts = parts.push(modName) }
+  }
+  parts = parts.push(key)
+  Ok(parts.join("+"))
+}
+
+/// Registers an OS-wide global shortcut; pressing it emits `Webview.ShortcutPressed(canonical)`.
+export fn register(chord: Str) -> Result[Array[Str], ShortcutError] {
+  let canonical = normalize(chord) ?
+  Ok(["shortcut", "register", canonical])
+}
+
+/// Unregisters a previously registered global shortcut.
+export fn unregister(chord: Str) -> Result[Array[Str], ShortcutError] {
+  let canonical = normalize(chord) ?
+  Ok(["shortcut", "unregister", canonical])
+}
+
+/// Unregisters every global shortcut owned by this application.
+export fn unregisterAll() -> Array[Str] { ["shortcut", "clear"] }
+
+/// Human-readable explanation of a shortcut error.
+export fn explain(problem: &ShortcutError) -> Str {
+  match *problem {
+    case EmptyChord => "the shortcut chord is empty"
+    case UnknownModifier(name) => "unknown shortcut modifier: {name}"
+    case DuplicateModifier(name) => "duplicate shortcut modifier: {name}"
+    case MissingKey => "the shortcut chord has no key"
+    case MultipleKeys => "the shortcut chord names more than one key"
+  }
+}

@@ -1,0 +1,17 @@
+@since("0.1.0")
+module Shapes
+
+/// A side's area.
+export fn area(side: Int, scale: Int) -> Int { side * side * scale }
+
+/// A perimeter.
+@deprecated("0.2.0", "perimeters are sums of sides")
+export fn perimeter(side: Int) -> Int { 4 * side }
+
+/// Experimental, now stable.
+@stabilized("0.2.0")
+export fn circle(radius: Int) -> Int { 3 * radius * radius }
+
+/// New in this release.
+@since("0.2.0")
+export fn volume(side: Int) -> Int { side * side * side }

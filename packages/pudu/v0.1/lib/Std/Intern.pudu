@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Intern
 
 /// A persistent, session-local spelling table. Thread returned pools forward.

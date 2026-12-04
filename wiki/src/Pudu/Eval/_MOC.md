@@ -12,6 +12,7 @@ tags: [moc, module]
 - [[Eval Function Closure Tests]] — receiver, generic, qualified, and missing Decimal dispatch checks.
 
 - [[Eval Runtime]] — scoped resource ownership shared by evaluation modes.
+- [[Eval Drop]] — user `drop` before parts, once per owned value (#1028).
 - [[Eval Context]] — serialized accepted-state retention across evaluator actions.
 
 - [[Eval Foreign Result]] — exact non-owning result conversion and shape failures.
@@ -38,6 +39,7 @@ tags: [moc, module]
 - [[Eval Effect]] — the operations that reach outside the program, and the refusal that keeps them out of constant folding.
 - [[Eval Builtin]] — the effects, built-in methods, and conversions the prelude wires in.
 - [[Eval Builtin Definition]] — the closed wired-in function vocabulary and canonical source names.
+- [[Eval Stop Requests]] — process-wide stop observation.
 - [[Eval Clock]] — calendar time and subprocesses.
 - [[Eval Io]] — the effects a program may perform, each answering with an outcome.
 - [[Eval Keyed]] — the runtime semantics of `Map` and `Set`, kept in key order by a balanced tree.
@@ -67,10 +69,13 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 
 - [[Eval Test Coordinator]] — executable registration of evaluator regression properties.
 - [[Eval Binding Flow Tests]] — lexical order, branches, transfers and pure loop semantics.
+- [[Eval If Unit Tests]] — no-else unit production, contextual checking, folding and boxed kernel admission.
 
 - [[Runtime Series Map]] — pure numeric occurrence storage beneath Value/MultiMap.
 
 - [[Eval Data Tests]] — structural Decimal equality and retained numeric representation.
+
+- [[Eval Foreign Callback]] — interpreter registration values and token unregistration.
 
 ## Referenced by
 
@@ -80,8 +85,21 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 
 - [[Eval Loop Kernel]] — complete pure regions, proven MultiMap calls and closed module functions.
 - [[Eval Loop Step]] · [[Eval Loop Step Tests]] — strict unboxed region outcomes, structured refusal/transfer and scratch cleanup.
+- [[Eval Loop Unboxed]] — machine-word integer fast path for proven kernel regions, exact refusal parity with the boxed kernel.
 
 - [[Eval Call Argument]] — argument values and receiver lending places.
 - [[Eval Call Needs]] — evaluator callbacks shared by call dispatch and argument discovery.
 
 - [[Mutex Admission Spec]] — bounded admission, ownership and timer retirement.
+
+- [[Eval Binary]] · [[Binary Codec Properties]] — native binary wire encoding and checked decoding.
+
+- [[Named Sum Value Properties]] — named sum identity, patterns, fields and frozen storage.
+
+- [[Eval Record Construction]] — shared canonical construction and named field storage order.
+
+- [[Runtime Witness Selection Delivery]] · [[Runtime Implementation Head]] · [[Eval Type Witness]] — structural implementation parameter binding (#735).
+- [[Eval Declared Owner]] — method keys that keep a declared type named like a built-in apart from it (#529).
+- [[Eval Webview]] — the evaluator's end of the WebView record channel (#833).
+
+- [[Eval Http Headers]] — evaluator `httpHeaderPairs`, returning an empty array for a head the Pudu reader must read.

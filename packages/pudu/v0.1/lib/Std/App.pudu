@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.App
 
 import Std.App.Config as Config
@@ -190,6 +191,7 @@ export fn reporting(
 /// operation the router does not serve, or when the router serves a route it
 /// does not describe. Routes added after this call are not checked, which is
 /// where operational endpoints such as health reports belong.
+@since("0.1.2")
 export fn describing(base: &App, doc: &OpenApi.Document, path: Str) -> Result[App, AppError] {
   let problems = OpenApi.problems(doc)
   if problems.length() > 0 { return Err(Configuration(problems.join("; "))) }

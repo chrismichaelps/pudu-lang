@@ -49,6 +49,9 @@ diagnosticEntries  :: Text -> Source -> Elsewhere -> [Diagnostic] -> [Json]
   no dependency text.
 - `ownDiagnostics` are the findings located in this document, the only ones whose offsets may be
   compared with a cursor.
+- A finding whose code appears in `diagnosticTags` ([[Lifecycle Constants]]) carries a `tags` array
+  with those values. W3005, a use of a deprecated declaration, carries `[2]`, the protocol's
+  deprecated tag, so an editor can strike the name through. Any other finding has no `tags` field.
 
 ## Algorithm
 
@@ -65,7 +68,8 @@ by the rules above and renders range, severity, code, source, message, and relat
 
 ## Linkage
 
-- **Requires:** [[Diagnostic Model]], [[Compiler Program]], [[Lsp Protocol]], [[Lsp Feature]].
+- **Requires:** [[Diagnostic Model]], [[Compiler Program]], [[Lsp Protocol]], [[Lsp Feature]],
+  [[Lifecycle Constants]].
 - **Consumed by:** [[Lsp Analysis]], [[Lsp Documents]], [[Lsp Server]], [[Lsp Repair]].
 
 ## Grill Log

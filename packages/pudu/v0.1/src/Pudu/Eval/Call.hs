@@ -9,6 +9,7 @@ module Pudu.Eval.Call
   , applyFunction
   , awaitTask
   , callClosure
+  , callClosureLending
   , callMember
   , evaluateCall
   , evaluateCallee
@@ -21,6 +22,7 @@ module Pudu.Eval.Call
   ) where
 
 import Data.Map.Strict (Map)
+import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Eval.Builtin
@@ -30,6 +32,7 @@ import Pudu.Eval.Builtin
   , callConvertInteger
   , callDecimal
   , callDisplay
+  , callFloatKernel
   , callEffect
   , callMapMethod
   , callMapOf
@@ -40,10 +43,11 @@ import Pudu.Eval.Builtin
   , callSetOf
   , callShow
   , callStringMethod
-  , callStringMethodFast
+  , prepareStringMethodFast
   , isDecimalBuiltin
   , isHashingBuiltin
   )
+import Pudu.Eval.Builtin.Lanes (callLaneKernel)
 import Control.Concurrent (forkIO)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar)
 import Control.Exception (SomeException, try)
@@ -56,24 +60,33 @@ import Pudu.Eval.Call.Path
   , lastPathSegment
   , pathValue
   , qualifiedCallee
+  , qualifiedParts
   , readPath
   , selectTypes
   , typeArgumentNames
+  , withSelf
   , witnessOf
   )
 import Pudu.Eval.HashMap (callBucketsMethod, callBucketsOf)
 import Pudu.Eval.Concurrent (threadRegister)
 import Pudu.Eval.Foreign (callForeign)
+import Pudu.Eval.Foreign.Callback (callCallbackValue)
 import Pudu.Eval.Compile.Cache (compiledBody)
 import Pudu.Eval.Env
   ( tally
+  , adoptNames
   , compiledBodies
   , currentConcurrentStore
   , withCaptured
   , adoptChild
   , closeScope
   , openScope
+  , registerOwnedValue
+  , registerTemporaryValue
   , releaseChild
+  , transferTemporaryDrops
+  , withTemporaryDrops
+  , Env (envCallbackAncestry)
   , Eval (..)
   , Evaluator (..)
   , abortAt
@@ -99,8 +112,10 @@ import Pudu.Eval.Place
   , withFrameKeeping
   )
 import Pudu.Eval.MultiMap (multiMapPrimitive, multiMapWrapper)
+import Pudu.Ownership (moveOperator)
 import Pudu.Eval.Range (callRangeMethod)
 import Pudu.Eval.Render (valueKind)
+import Pudu.Eval.TypeWitness (selectImplementation)
 import Pudu.Eval.Value
   ( Builtin (..)
   , Captured (..)
@@ -123,84 +138,122 @@ import Pudu.Source (Span)
     matching how the same call is typed: `value.name()` reads as a call, and a
     field holding a function must be parenthesized to be called. -}
 evaluateCall :: CallNeeds -> Span -> Located Expression -> [Located Expression] -> Evaluator Value
-evaluateCall needs spanValue callee arguments = do
-  given <- mapM (argumentOf needs) arguments
-  let values = map snd given
-      lent = noneLent{lentArguments = map fst given}
-  {-| A type argument is not erased before the call that carries it. Types have
-      no run-time form, but the *syntax* the reader wrote is still here, and a
-      conversion needs to know which type it was asked for. Reading it is not
-      the evaluator knowing about types; it is the evaluator reading the call it
-      was given. -}
+evaluateCall needs spanValue callee arguments = withTemporaryDrops $
   case typeArgumentNames (locatedValue callee) of
-    Just (names, inner) -> do
-      {-| The callee under a type application is read as an ordinary expression
-          rather than as a callee, because a qualified name is what carries type
-          arguments and reading it as a path is what resolves it. -}
-      let chosen = case locatedValue callee of
-            TypeApplication _ written -> mapM witnessOf written
-            _ -> pure []
-      qualified <- qualifiedCallee inner values
-      ordinaryTarget <- case locatedValue inner of
-        MemberExpression target _ -> not <$> qualifiedPath (locatedValue target)
-        _ -> pure False
-      case (qualified, locatedValue inner) of
-        (Nothing, MemberExpression target (Located _ member)) | ordinaryTarget -> do
-          (receiverPlace, receiver) <- receiverOf needs target
-          selected <- chosen
-          callMemberSelecting (selectTypes selected) needs spanValue (locatedSpan inner)
-            lent{lentSelf = receiverPlace} True receiver member values
-        _ -> do
-          target <- maybe (callEvaluate needs inner) pure qualified
-          case target of
-            BuiltinValue ConvertIntegerBuiltin -> callConvertInteger spanValue names values
-            FunctionValue closure -> do
-              selected <- chosen
-              dispatchCall needs spanValue lent (FunctionValue (selectTypes selected closure)) values
-            _ -> dispatchCall needs spanValue lent target values
-    Nothing -> do
-      qualified <- qualifiedCallee callee values
-      case qualified of
-        Just found -> dispatchCall needs spanValue lent found values
-        Nothing -> case locatedValue callee of
-          MemberExpression target (Located _ member) -> do
-            (receiverPlace, receiver) <- receiverOf needs target
-            callMember needs spanValue (locatedSpan callee) lent{lentSelf = receiverPlace} True receiver member values
-          _ -> do
-            target <- evaluateCallee needs callee
-            dispatchCall needs spanValue lent target values
+    Just (names, inner) -> prepare inner (Just names)
+    Nothing -> prepare callee Nothing
+ where
+  withArguments invoke = do
+    given <- evaluateArguments arguments
+    result <- invoke noneLent{lentArguments = map fst given} (map snd given)
+    transferTemporaryDrops
+    pure result
+
+  evaluateArguments = go []
+   where
+    go done [] = pure (reverse done)
+    go done (argument : rest) = do
+      given <- argumentOf needs argument
+      case locatedValue argument of
+        UnaryExpression operator _ | operator == moveOperator ->
+          registerTemporaryValue (snd given)
+        _ -> registerOwnedValue (locatedSpan argument) (snd given)
+      go (given : done) rest
+
+  prepare written@(Located memberSpan expression) names = case expression of
+    MemberExpression target (Located _ member) -> do
+      static <- case qualifiedParts expression of
+        Just _ -> qualifiedPath (locatedValue target)
+        Nothing -> pure False
+      if static
+        then withArguments (invokeQualified written names)
+        else do
+          (place, receiver) <- receiverOf needs target
+          registerOwnedValue (locatedSpan target) receiver
+          select <- maybe (pure id) (const (selectTypes <$> chosen)) names
+          invoke <- prepareMember select needs spanValue memberSpan receiver member
+          withArguments (\lent -> invoke lent{lentSelf = place})
+    _ -> case qualifiedParts expression of
+      Just _ -> withArguments (invokeQualified written names)
+      Nothing -> do
+        target <- readCallee written names
+        withArguments (invokeValue names target)
+
+  chosen = case locatedValue callee of
+    TypeApplication _ written -> mapM witnessOf written
+    _ -> pure []
+
+  readCallee written names = case names of
+    Just _ -> callEvaluate needs written
+    Nothing -> evaluateCallee needs written
+
+  invokeValue (Just names) target lent values = case target of
+    BuiltinValue ConvertIntegerBuiltin -> callConvertInteger spanValue names values
+    FunctionValue closure -> do
+      selected <- chosen
+      dispatchCall needs spanValue lent (FunctionValue (selectTypes selected closure)) values
+    _ -> dispatchCall needs spanValue lent target values
+  invokeValue Nothing target lent values = dispatchCall needs spanValue lent target values
+
+  invokeQualified written names lent values = do
+    qualified <- qualifiedCallee written values
+    case (qualified, names, locatedValue written) of
+      (Nothing, Nothing, MemberExpression target (Located _ member)) -> do
+        (place, receiver) <- receiverOf needs target
+        invoke <- prepareMember id needs spanValue (locatedSpan written) receiver member
+        invoke lent{lentSelf = place} values
+      _ -> do
+        target <- maybe (readCallee written names) pure qualified
+        invokeValue names target lent values
 
 {-| A method called on a receiver already evaluated, with its arguments: an
     implementation written for the receiver's type, else the member the value
     itself carries. `implemented` is false only when no implementation anywhere
     declares a method of this name, which skips looking for one. -}
 callMember :: CallNeeds -> Span -> Span -> Lent -> Bool -> Value -> Text -> [Value] -> Evaluator Value
-callMember = callMemberSelecting id
+callMember needs spanValue memberSpan lent implemented receiver member values = do
+  invoke <- prepareSelected implemented id needs spanValue memberSpan receiver member
+  invoke lent values
 
-{-| A method call whose callee carries chosen types for its parameters. -}
-callMemberSelecting
-  :: (Closure -> Closure) -> CallNeeds -> Span -> Span -> Lent -> Bool -> Value -> Text -> [Value]
-  -> Evaluator Value
-callMemberSelecting select needs spanValue memberSpan lent implemented receiver member values = case receiver of
+{-| Select a method or field from the retained receiver before the arguments run. -}
+prepareMember
+  :: (Closure -> Closure) -> CallNeeds -> Span -> Span -> Value -> Text
+  -> Evaluator (Lent -> [Value] -> Evaluator Value)
+prepareMember = prepareSelected True
+
+{-| Member selection, skipping the owner lookup when `implemented` is false. -}
+prepareSelected
+  :: Bool -> (Closure -> Closure) -> CallNeeds -> Span -> Span -> Value -> Text
+  -> Evaluator (Lent -> [Value] -> Evaluator Value)
+prepareSelected implemented select needs spanValue memberSpan receiver member = case receiver of
   StrValue text
-    | Just direct <- callStringMethodFast spanValue member text values -> direct
+    | Just direct <- prepareStringMethodFast spanValue member text -> pure (const direct)
   _ -> do
     method <-
       if implemented
-        then receiverOwners receiver >>= firstBound (\owner -> lookupMethod (owner <> "." <> member))
+        then receiverOwners receiver >>= firstBound (ownedMethod member)
         else pure Nothing
-    calleeVal <- case method of
-      Just (FunctionValue closure) -> pure (FunctionValue (select closure{closureSelf = Just receiver}))
+    target <- case method of
+      Just (owner, FunctionValue closure) ->
+        pure (FunctionValue (select (withSelf (TypeWitnessValue owner []) closure{closureSelf = Just receiver})))
       _ -> readMember memberSpan receiver member
-    dispatchCall needs spanValue lent calleeVal values
+    pure (\lent values -> dispatchCall needs spanValue lent target values)
+
+{-| The method an owner installs under this member, with the owner that held
+    it, so the call can name its `Self`. -}
+ownedMethod :: Text -> Text -> Evaluator (Maybe (Text, Value))
+ownedMethod member owner = fmap (\found -> (owner, found)) <$> lookupMethod (owner <> "." <> member)
 
 {-| Apply an evaluated callee to evaluated arguments. -}
 dispatchCall :: CallNeeds -> Span -> Lent -> Value -> [Value] -> Evaluator Value
 dispatchCall needs spanValue lent target values =
   case target of
     FunctionValue closure -> callClosureLending needs closure values lent (Just spanValue)
-    ForeignValue binding -> callForeign spanValue binding values
-    VariantValue name [] -> pure (VariantValue name values)
+    TraitMethodValue provider member witness ->
+      callTraitMethod needs spanValue lent provider member witness values
+    ForeignValue binding -> callForeign applyCallback spanValue binding lent values
+    ForeignCallbackValue callback -> callCallbackValue applyCallback spanValue callback values
+    SumValue owner name [] -> pure (SumValue owner name values)
     BuiltinValue PanicBuiltin -> callPanic spanValue values
     BuiltinValue CharFromCodeBuiltin -> callCharFromCode spanValue values
     BuiltinValue MapOfBuiltin -> callMapOf spanValue values
@@ -208,11 +261,14 @@ dispatchCall needs spanValue lent target values =
     BuiltinValue BytesOfBuiltin -> callBytesOf spanValue values
     BuiltinValue BucketsOfBuiltin -> callBucketsOf spanValue values
     BuiltinValue SpawnThreadBuiltin -> callSpawnThread (applyFunction needs) spanValue values
+    BuiltinValue AttemptActionBuiltin -> callAttemptAction (applyFunction needs) spanValue values
     BuiltinValue hashing
       | isHashingBuiltin hashing -> callHashing spanValue hashing values
     BuiltinValue ShowBuiltin -> callShow spanValue values
     BuiltinValue DisplayBuiltin -> callDisplay spanValue values
     BuiltinValue ConvertIntegerBuiltin -> callConvertInteger spanValue [] values
+    BuiltinValue (FloatKernelBuiltin kernel) -> callFloatKernel spanValue kernel values
+    BuiltinValue (LaneKernelBuiltin kernel) -> callLaneKernel spanValue kernel values
     BuiltinValue builtin
       | isDecimalBuiltin builtin -> callDecimal spanValue builtin values
     BuiltinValue effect -> callEffect spanValue effect values
@@ -227,6 +283,28 @@ dispatchCall needs spanValue lent target values =
     BucketsMethodValue method receiver -> callBucketsMethod spanValue method receiver values
     TextMethodValue receiver -> callDisplay spanValue (receiver : values)
     _ -> abortAt (Just spanValue) "E7001" ("cannot call a " <> valueKind target) Nothing
+ where
+  applyCallback at handler arguments = dispatchCall needs at noneLent handler arguments
+
+{-| The first argument keeps its original loan position while selecting the
+    canonical trait provider. The checked witness preserves erased arguments
+    of a generic implementation. -}
+callTraitMethod :: CallNeeds -> Span -> Lent -> Text -> Text -> Maybe Value -> [Value] -> Evaluator Value
+callTraitMethod needs at lent provider member witness values = case values of
+  receiver : _ -> do
+    owners <- receiverOwners receiver
+    found <- firstBound select owners
+    case found of
+      Just (owner, FunctionValue closure) -> do
+        selected <- case witness of
+          Just held@(TypeWitnessValue name _) | name `elem` owners -> selectImplementation at held closure
+          _ -> pure (withSelf (TypeWitnessValue owner []) closure)
+        callClosureLending needs selected values lent (Just at)
+      _ -> abortAt (Just at) "E7001" ("no implementation of " <> provider <> "." <> member <> " for the receiver") Nothing
+  [] -> abortAt (Just at) "E7003" "missing argument for parameter self"
+    (Just "supply the argument or give the parameter a default")
+ where
+  select owner = fmap (owner,) <$> lookupMethod (provider <> "." <> owner <> "." <> member)
 
 {-| A two-segment path in callee position may select a method explicitly: by the
     type that implements it, as in `Bot.label(bot)`, or by the trait that
@@ -266,10 +344,10 @@ evaluateCallee needs located@(Located calleeSpan expression) = case expression o
   MemberExpression target member -> do
     receiver <- callEvaluate needs target
     owners <- receiverOwners receiver
-    method <- firstBound (\owner -> lookupMethod (owner <> "." <> locatedValue member)) owners
+    method <- firstBound (ownedMethod (locatedValue member)) owners
     case method of
-      Just (FunctionValue closure) ->
-        pure (FunctionValue closure{closureSelf = Just receiver})
+      Just (owner, FunctionValue closure) ->
+        pure (FunctionValue (withSelf (TypeWitnessValue owner []) closure{closureSelf = Just receiver}))
       _ -> readMember calleeSpan receiver (locatedValue member)
   _ -> callEvaluate needs located
 
@@ -282,8 +360,8 @@ awaitTask needs spanValue task = case task of
     releaseChild task
     result <- runClosure needs closure bindings callSpan
     case result of
-      VariantValue "Ok" _ -> unwrapTry spanValue result
-      VariantValue "Err" _ -> unwrapTry spanValue result
+      SumValue "Result" "Ok" _ -> unwrapTry spanValue result
+      SumValue "Result" "Err" _ -> unwrapTry spanValue result
       _ -> pure result
   _ -> abortAt (Just spanValue) "E7008" ("cannot await a " <> valueKind task)
     (Just "await a task returned by an async function")
@@ -329,7 +407,9 @@ scopeTo environment = \value -> case value of
 runClosure :: CallNeeds -> Closure -> [(Text, Value)] -> Maybe Span -> Evaluator Value
 runClosure needs closure bindings callSpan = do
   deeper <- descend callSpan
-  outcome <- withCaptured (closureCaptured closure) $ withFrame bindings $ closureOutcome needs closure
+  transferTemporaryDrops
+  outcome <- withCaptured (closureCaptured closure) $ withFrame bindings $
+    adoptParameters closure >> closureOutcome needs closure
   ascend deeper
   settled callSpan outcome
 
@@ -340,11 +420,18 @@ runClosureKeeping
   :: CallNeeds -> Closure -> [(Text, Value)] -> [Text] -> Maybe Span -> Evaluator (Value, [Value])
 runClosureKeeping needs closure bindings kept callSpan = do
   deeper <- descend callSpan
+  transferTemporaryDrops
   (outcome, finals) <-
-    withCaptured (closureCaptured closure) $ withFrameKeeping bindings kept $ closureOutcome needs closure
+    withCaptured (closureCaptured closure) $ withFrameKeeping bindings kept $
+      adoptParameters closure >> closureOutcome needs closure
   ascend deeper
   result <- settled callSpan outcome
   pure (result, finals)
+
+{-| Parameters that own a value needing drop are dropped when the call ends. -}
+adoptParameters :: Closure -> Evaluator ()
+adoptParameters closure =
+  adoptNames (map (parameterName . locatedValue) (functionParameters (closureFunction closure)))
 
 closureOutcome :: CallNeeds -> Closure -> Evaluator (Either Unwind Value)
 closureOutcome needs closure = catchUnwind $ case functionBody (closureFunction closure) of
@@ -374,7 +461,11 @@ settled callSpan outcome = case outcome of
 
 applyFunction :: CallNeeds -> Span -> Value -> [Value] -> Evaluator Value
 applyFunction needs spanValue function arguments = case function of
+  ForeignCallbackValue callback ->
+    callCallbackValue (\at handler values -> dispatchCall needs at noneLent handler values) spanValue callback arguments
   FunctionValue closure -> callClosure needs closure arguments (Just spanValue)
+  TraitMethodValue provider member witness ->
+    callTraitMethod needs spanValue noneLent provider member witness arguments
   ArrayMethodValue method receiver -> callArrayMethod (applyFunction needs) spanValue method receiver arguments
   StringMethodValue method receiver -> callStringMethod spanValue method receiver arguments
   MapMethodValue method receiver -> callMapMethod spanValue method receiver arguments
@@ -439,6 +530,7 @@ ordinaryClosureLending needs closure arguments lent callSpan = do
   let bindings = closureWitnesses closure <> supplied'
   if functionAsync value
     then do
+      transferTemporaryDrops
       let task = TaskValue closure bindings callSpan
       adoptChild task
       pure task
@@ -487,13 +579,38 @@ callSpawnThread apply spanValue arguments = case arguments of
           slot <- newEmptyMVar
           let Evaluator body = apply spanValue action []
           threadId <- forkIO $ do
-            outcome <- try (body env) :: IO (Either SomeException (Eval Value))
+            outcome <- try (body env{envCallbackAncestry = Set.empty}) :: IO (Either SomeException (Eval Value))
             putMVar slot (reported outcome)
           token <- threadRegister concurrent threadId slot
           pure (Done (VariantValue "Ok" [intOf (fromIntegral token)]) env)
   _ -> abortAt (Just spanValue) "E7012" "spawnThread expects one function" Nothing
  where
-  reported outcome = case outcome of
-    Left problem -> Just (Text.pack (show problem))
-    Right (Aborted diagnostic) -> Just (diagnosticMessage diagnostic)
-    Right _ -> Nothing
+  reported = threadReport
+
+{-| What a thread's action said when it failed, which is what joining it
+    answers; Nothing when it finished. -}
+threadReport :: Either SomeException (Eval Value) -> Maybe Text
+threadReport outcome = case outcome of
+  Left problem -> Just (Text.pack (show problem))
+  Right (Aborted diagnostic) -> Just (diagnosticMessage diagnostic)
+  Right _ -> Nothing
+
+{-| `attemptAction` runs an action on the calling thread and answers what
+    starting it on a thread of its own and joining that thread would: Ok when
+    it finished, the message when it failed. The action sees the state a
+    started thread would, so nothing it binds reaches the caller. -}
+callAttemptAction :: Apply -> Span -> [Value] -> Evaluator Value
+callAttemptAction apply spanValue arguments = case arguments of
+  [action] -> do
+    admitted <- effectsAdmitted
+    if not admitted
+      then
+        abortAt (Just spanValue) "E7009" "attemptAction reaches outside the program"
+          (Just "a compile-time constant is folded while the compiler runs, so it cannot run an action apart")
+      else Evaluator $ \env -> do
+        let Evaluator body = apply spanValue action []
+        outcome <- try (body env{envCallbackAncestry = Set.empty}) :: IO (Either SomeException (Eval Value))
+        pure $ Done (case threadReport outcome of
+          Just message -> VariantValue "Err" [StrValue message]
+          Nothing -> VariantValue "Ok" [UnitValue]) env
+  _ -> abortAt (Just spanValue) "E7012" "attemptAction expects one function" Nothing

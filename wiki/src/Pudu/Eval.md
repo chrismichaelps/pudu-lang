@@ -130,7 +130,7 @@ Install declarations, evaluate module constants, then evaluate the named entry p
 
 ## Negative Logic (Prohibited Paths)
 
-- No type checking, coercion, or inference; no ownership, borrow, or drop behaviour; no scheduler or parallel execution; and no silent recovery from a runtime failure. Method dispatch follows the implementations already admitted by semantic checking, and effects use the explicit evaluator boundary described above.
+- No type checking, coercion, or inference; no borrow checking; no scheduler or parallel execution; and no silent recovery from a runtime failure. Ownership cleanup follows the checked drop spans on every scope exit. Method dispatch follows the implementations already admitted by semantic checking, and effects use the explicit evaluator boundary described above.
 
 ## Edge Cases
 
@@ -218,3 +218,60 @@ Assignment resolves its place through [[Eval Place]] — root and index keys fir
 
 Function literals initialize the internal MultiMap proof cache to Nothing.
 Resolved Grill Log: literal capture and body evaluation remain unchanged.
+
+## Unit-valued conditionals (#490)
+
+An ordinary `if` without `else` yields `UnitValue` on either normal path.
+Its taken block still runs completely in its existing lexical scope, including
+its final expression; only the successful value is discarded. Errors and
+`return`, `break`, `continue` or propagation unwinds keep their original values
+and source spans. An `if` with `else` still yields its selected branch value.
+
+Resolved Grill Log: discard the successful block value through evaluator
+sequencing, as the existing no-else `if let` path does. Do not skip the final
+expression, catch a control transfer, or erase a diagnostic to manufacture unit.
+## Declared field order (#519)
+
+A record literal evaluates its fields as written, then stores them in the order
+[[Eval Env]] has for its type. Resolved Grill Log: reordering the syntax instead
+would move effects; reordering after evaluation keeps them where they were.
+## Canonical record owners (#761)
+
+Record construction uses the complete projected owner path. Fields still evaluate in written order; record updates retain their original owner.
+
+Resolved Grill Log: identity comes from the checked declaration, never import order or a basename guess. Preserve observable labels, lexical shadowing, field effects and failure provenance; no runtime filesystem lookup. See [[Canonical Runtime Owner Delivery]].
+
+## Named sum publication (#761)
+
+Evaluate authored fields left to right, then build through [[Eval Record Construction]] with the written initializer labels.
+
+Resolved Grill Log: carry checked owner and field order through syntax; preserve authored effects, diagnostics and cache identity. See [[Named Sum Publication]].
+
+## Structural implementation witnesses (#735)
+
+Initialize closureImplementation to Nothing for ordinary functions and literals;
+retain existing captures, witnesses, proof cache and closure identity. Installed
+method metadata belongs to [[Runtime Implementation Head]] and selection to
+[[Eval Type Witness]]. Resolved Grill Log: this constructor adjustment carries
+metadata without changing ordinary function execution or the kernel fixture.
+
+Resolved retained selection: evaluating TypeApplication evaluates its target once,
+constructs selected witnesses and applies selectTypes only to function closures.
+Other values retain their existing behavior; captures and source spans stay intact.
+
+## Records after the dev merge (#798)
+
+A record expression is built by `recordConstructor` and then passed through
+`declaredOrder`, so canonical sum constructors keep dev's identity and
+plain records keep declaration order (#519).
+
+## Drop scopes (#1028)
+
+`evaluate` installs drop support when any `Drop` implementation exists. Declarations, patterns, parameters and match bindings adopt the binders checking marked; a `::move` reads a local and clears its binding; an expression statement releases a marked temporary; `let _ = value` drops immediately. Scope frames run their drops on `Done`, `Unwound` and `Aborted`, newest first.
+
+Resolved Grill Log: every way a scope ends drops what it still owns; a moved binding is empty and is not dropped twice.
+## Temporary construction owners (#1028)
+
+Aggregate expressions register consumed, droppable children while evaluating their members in written order. Once construction succeeds, the resulting value owns the children. A stop during a later member leaves prior children in the temporary scope so normal drop cleanup runs before the diagnostic.
+
+Resolved Grill Log: do not detach a child while a later member can still stop; transfer only when the aggregate value exists.

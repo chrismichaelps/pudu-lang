@@ -80,11 +80,56 @@ against it, then evaluate each constant in declaration order.
 
 ## Grill Log
 
+- **Q:** How does an implementation inherit a default from a trait its module imports? **A:** Each module publishes its traits' defaults while it loads, under `#Trait.member` keys (`#` cannot begin a written name). They are scoped to that module like every method it adds, so an inherited body resolves names where the trait was written: `Lib`'s private `shout`, not the importer's. An implementation of a trait its own module declares takes the members directly; otherwise it copies the published closures, scope and all, with its own type parameters leading (#530). Trait names are bare here, as method owners are.
+
+- **Q:** How is an implementation for a type named like a built-in type installed? **A:** When this module declares the type, the methods are bound under `declaredOwner` of its name (`@Range.toArray`); otherwise the name means the built-in type and is bound bare. An implementation written in another module for an imported type of such a name is bound bare, which is a known limit of name-keyed methods (#529).
+
 - **Q:** Look up a release by local name during teardown? **A:** No; resolve its native symbol while
   installing the foreign block. _Rationale:_ `symbol "MemFree"` proves local and native names may
   differ, and cleanup must call the same declaration explicit release calls. _Rejected:_ guessing
   the exported symbol from the Pudu name.
 - **Q:** Store impl parameters separately? **A:** No; the function's parameter list is what selection binds against.
+
+Resolved Grill Log: `UrlEncodeBuiltin` (issue #1007) is installed under `urlEncodeComponent` with the other pure builtins, and kernel names still derive from the owning identity list.
+
+## Binary64 kernels
+
+Installation binds every kernel in `floatKernels` under its `floatKernelName`, beside the
+decimal primitives. Grill Log — **Q:** list kernel names here? **A:** No; they derive from
+[[Float Kernel Identity]] so no list can drift.
+
+Lane kernels bind the same way from `laneKernels` under `laneKernelName`.
+
+## Resolved Grill Log for #876 — Interpreter callback values
+
+Install the callback registration value and unregistration member under
+the declaring name. A foreign function binding records checked native
+callback and context positions and the complete trampoline signature.
+Record arguments use the declaring module's canonical runtime owner.
+
+## Resolved Grill Log for #877 — Foreign loan settlement
+
+Resolve a parameter's loan mode from its reference type and qualify the pointee crossing with the same record owner as by-value arguments.
+
+## Resolved Grill Log for #877 — Checked foreign bounds
+
+Install length relations from the same signature resolver used by declaration checking. Keep the relations in signature order.
+
+## Resolved Grill Log for #877 — Interpreter array crossings
+
+Install checked array-loan element crossings under the same qualified record owner used by other crossings.
+
+## Resolved Grill Log for #877 — Optional handles
+
+Install nullable handle inputs and results with the existing handle carrier and a separate optionality flag.
+
+## Resolved Grill Log for #877 — Returned run settlement
+
+Use the returned run contract to install the ABI result as an opaque temporary transfer. Qualify the array element layout as for an input run.
+
+## Resolved Grill Log for #877 — Nullable loans
+
+Preserve nullable reference positions separately from optional opaque handle inputs. Install only reference positions with an admissible pointee.
 
 ## Referenced by
 
@@ -168,7 +213,7 @@ Binds the 12 primitive names in the initial evaluation environment:
 `bufferAlloc`, `bufferReadU64`, `bufferWriteU64`, `bufferScanU64`, `bufferCopy`, `bufferSize`,
 `swissTableEmpty`, `swissTableLookup`, `swissTableInsert`, `swissTableDelete`, `swissTableEntries`,
 and `swissTableSize`. Each name maps to its corresponding `Builtin` constructor. `csvRecords` binds
-`CsvRecordsBuiltin`, `jsonDecode` binds `JsonDecodeBuiltin`, `jsonEncode` binds `JsonEncodeBuiltin`, and
+`CsvRecordsBuiltin`, `jsonDecode` binds `JsonDecodeBuiltin`, `jsonEncode` binds `JsonEncodeBuiltin`, `binaryEncode` and `binaryDecode` bind their [[Eval Binary]] builtins, and
 `xmlDecode` binds `XmlDecodeBuiltin` the same way.
 
 Resolved Grill Log: Install all 12 primitives as first-class builtin values available at top-level scope without dynamic handle allocation.
@@ -217,3 +262,93 @@ Mark the current module frames after installing declarations and before evaluati
 Nested calls then recognize local type witnesses during folding and ordinary loading alike.
 Resolved Grill Log: one declaration-loading boundary covers root and dependency initializers;
 imports stay outside the local witness frame and effect permissions remain unchanged.
+
+## Record field order (#519)
+
+Installing a record declaration, and each record-payload variant of a sum,
+records its field order in [[Eval Env]].
+## Bound provider evidence (#743)
+
+Install a projected canonical implementation trait path under its full identity and retain the legacy basename alias for existing explicit qualified calls. Default-member inheritance continues to look up its local trait declaration by basename. Both keys reference the same closure and defining environment.
+
+Resolved Grill Log: preserve the checker-selected provider through ordinary executable symbols,
+including retained methods and receiver aliases. Do not infer a provider from declaration order,
+receiver spelling, or runtime type arguments. Existing evaluation order and lending stay intact.
+See [[Bound Provider Delivery]].
+
+## Canonical record owners (#761)
+
+Install methods globally under the complete owner key. Bind short concrete method aliases only in the declaring module frame, where import aliases and captured module scope preserve their meaning. Keep canonical trait/owner keys. The named module loader qualifies record crossings recursively after ordinary foreign admission; raw declaration loading keeps unqualified test values.
+
+Resolved Grill Log: identity comes from the checked declaration, never import order or a basename guess. Preserve observable labels, lexical shadowing, field effects and failure provenance; no runtime filesystem lookup. See [[Canonical Runtime Owner Delivery]].
+
+Resolved Grill Log: retain legacy basename method keys for sum receivers until their separate owner representation is repaired. Canonical record dispatch never selects these aliases; local explicit aliases retain defining module captures.
+
+## Positional sum owners (#761)
+
+Install positional constructors with their defining module plus sum type as canonical owner. Bind both the local type namespace and its canonical namespace to the same constructor entries so generated full-owner references retain metadata. Legacy named-payload lookup records canonical sum owners; named-payload value representation remains a separate #761 partition.
+
+Resolved Grill Log: identity comes from the declaration or native ABI, not a global short-tag registry. Keep labels, evaluation order, effects and wire bytes stable. See [[Positional Sum Owner Delivery]].
+
+## Structural implementation witnesses (#735)
+
+Share one PendingHead metadata value across each implementation's methods: its
+ordered binder names and complete checked target. Ordinary functions have no
+head. Keep impl parameters before method parameters in the original Function.
+Resolved Grill Log: installation retains checked structure without matching it,
+changing captures, copying bodies, or recovering types from program data. See
+[[Runtime Implementation Head]] and [[Eval Type Witness]].
+
+## Field order under canonical owners (#798)
+
+A record definition records its field order under both its own name and its
+namespaced owner; dev's canonical variant owners and named sum payloads
+(`::sum::` paths) replace the per-variant order the stack kept.
+
+## Declared owners named like built-ins (#529)
+
+A declared type whose name a built-in value also answers to is keyed by [[Eval Declared Owner]]: `@Name` for its methods, records, sums, witnesses and qualified calls, the bare name for built-in values.
+
+## Text-view primitive installation (#527)
+
+Install textByteSize, textByteSlice, textByteFind, textByteFindLast and
+textScalarAt as pure builtin values for [[Eval TextView]]. Resolved Grill
+Log: retain current dev's canonical owners, structural implementation heads
+and imported-default scopes when integrating the earlier view branch.
+
+## Raw text-byte access (#527)
+
+Expose textByteAt(Str, Int) -> Option[UInt8] as a pure primitive with a new
+appended TextByteAtBuiltin tag and canonical name. Read the Text backing
+array in O(1) only after comparing the mathematical offset with its byte
+length. Negative, past-end and out-of-host-range offsets answer None; no
+intermediate byte copy or malformed UTF-8 text is constructed. Wrong argument
+shape/arity retains E7001/E7003 at the call span.
+
+Resolved Grill Log: scalar boundaries constrain text slices, not byte reads;
+return an exact UInt8 and keep naming, typing, installation and pure dispatch
+synchronized. Existing text primitives and packed identities are unchanged.
+
+## Resolved Grill Log for callback group slots
+
+Install native callback slots from the shared checked signature and group placement.
+
+## Resolved Grill Log for interpreter callback groups
+
+Install qualified callback member signatures once at binding installation.
+
+## Resolved Grill Log for interpreted Objective-C dispatch
+
+Retain the derived selector and native class alias alongside the checked foreign binding.
+
+## Resolved Grill Log for Objective-C delegates
+
+`installDelegate` installs a delegate's members through `qualifyCallbackSignature` and `qualifiedGroupMembers`, the helpers group callbacks already use, so callback members get one qualification path.
+
+Resolved Grill Log: `htmlRender` is bound to [[Eval Html Render]].
+
+## httpHeaderPairs binding (#1021)
+
+Installs `httpHeaderPairs` as `HttpHeadersBuiltin`, beside `urlEncodeComponent`, so the builtin is also a value that can be passed as a callable.
+
+Resolved Grill Log: the binding is made with the other builtins, so a callable reference and a direct call reach the same function.

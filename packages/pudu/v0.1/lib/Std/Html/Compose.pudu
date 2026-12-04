@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Html.Compose
 
 import Std.Html as Html
@@ -70,11 +71,13 @@ export fn documentIn(language: Str, title: Str, body: Content) -> Html.Html {
 }
 
 /// A reusable document shell whose body is one complete typed child slot.
+@since("0.1.1")
 export fn documentShell(title: Str, bodySlot: Str) -> Ssr.Shell {
   typedShell(&[], title, bodySlot)
 }
 
 /// A reusable language-qualified document shell with one complete body slot.
+@since("0.1.1")
 export fn documentShellIn(language: Str, title: Str, bodySlot: Str) -> Ssr.Shell {
   typedShell(&[("lang", language)], title, bodySlot)
 }

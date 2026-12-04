@@ -15,6 +15,7 @@ import qualified Numeric
 import Pudu.DecimalLiteral (renderDecimal)
 import Pudu.IntegerLiteral (integerKindName)
 import Pudu.Eval.Value
+import Pudu.Eval.Foreign.Binding (DelegateBinding (..))
 
 {-| Render a value the way the session prints it. Strings and characters show
     their quotes and escape their control characters, so a printed `"1"` is
@@ -32,12 +33,13 @@ renderValue value = case value of
   UnitValue -> "()"
   TupleValue members -> "(" <> Text.intercalate ", " (map renderValue members) <> ")"
   ArrayValue members -> "[" <> Text.intercalate ", " (map renderValue (toList members)) <> "]"
-  RecordValue name fields ->
-    name <> "{" <> Text.intercalate ", " (map renderField fields) <> "}"
+  RecordValue name fields -> renderRecord (snd (Text.breakOnEnd "." name)) fields
+  NamedSumValue _ name fields -> renderRecord name fields
   VariantValue name payload
     | null payload -> name
     | otherwise -> name <> "(" <> Text.intercalate ", " (map renderValue payload) <> ")"
   FunctionValue closure -> "<fn " <> closureName closure <> ">"
+  TraitMethodValue _ member _ -> "<fn " <> member <> ">"
   TaskValue closure _ _ -> "<task " <> closureName closure <> ">"
   BuiltinValue PanicBuiltin -> "<builtin panic>"
   BuiltinValue CharFromCodeBuiltin -> "<builtin charFromCode>"
@@ -67,9 +69,10 @@ renderValue value = case value of
   TextMethodValue _ -> "<method toText>"
   ForeignHandleValue name address _ ->
     "<" <> name <> " at 0x" <> Text.pack (Numeric.showHex address "")
+  ForeignCallbackValue _ -> "<" <> valueKind value <> ">"
   ForeignValue binding ->
     "<foreign " <> foreignBindingLibrary binding <> "." <> foreignBindingSymbol binding <> ">"
-  TypeWitnessValue owner _ -> "<type " <> owner <> ">"
+  TypeWitnessValue owner _ -> "<type " <> snd (Text.breakOnEnd "." owner) <> ">"
   {-| Bytes print as hexadecimal pairs rather than as the text they might
       decode to. A sequence being inspected is usually one that did not decode,
       and rendering it as text would hide the bytes the reader is looking for
@@ -84,6 +87,7 @@ renderValue value = case value of
       [Text.pack (show key) <> ": " <> renderValue held | (key, held) <- IntMap.toAscList entries]
       <> "]"
  where
+  renderRecord name fields = name <> "{" <> Text.intercalate ", " (map renderField fields) <> "}"
   renderField (name, fieldValue) = name <> ": " <> renderValue fieldValue
 
   hexPair byte =
@@ -101,8 +105,13 @@ escape =
 valueKind :: Value -> Text
 valueKind value = case value of
   ForeignValue _ -> "foreign function"
+  ForeignCallbackValue callback -> case callback of
+    CallbackConstructor owner -> "callback registration " <> owner
+    CallbackToken owner _ -> owner
+    CallbackUnregister _ _ -> "callback unregister method"
+    DelegateConstructor delegate -> "delegate constructor " <> delegateHandle delegate
   ForeignHandleValue name _ _ -> name
-  TypeWitnessValue owner _ -> "type " <> owner
+  TypeWitnessValue owner _ -> "type " <> snd (Text.breakOnEnd "." owner)
   IntValue kind _ -> integerKindName kind
   FloatValue _ _ -> "float"
   DecimalValue _ -> "decimal"
@@ -117,9 +126,11 @@ valueKind value = case value of
   ArrayValue _ -> "array"
   RangeValue{} -> "range"
   RangeMethodValue _ _ -> "range method"
-  RecordValue name _ -> name
+  RecordValue name _ -> snd (Text.breakOnEnd "." name)
   VariantValue name _ -> name
+  NamedSumValue _ name _ -> name
   FunctionValue _ -> "function"
+  TraitMethodValue{} -> "function"
   TaskValue _ _ _ -> "task"
   BuiltinValue _ -> "builtin"
   MapValue _ -> "map"

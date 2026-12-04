@@ -37,7 +37,7 @@ The exported signatures are the module header's export list; [[Evaluator]] is th
 - The environment carries a frame stack and, separately, the program's implementations. A name is found lexically first and among implementations second. They are separate because their scoping rules are opposite: a function belongs to the module that declared it, and an implementation belongs to the whole program.
 
 - The environment also carries one runtime resource set allocated for the evaluation. Foreign
-  resources, desktop, persistent audio, file, socket, thread, channel, mutex, and cell tokens are resolved only inside that set. Captured closures and
+  handles, callback registrations, desktop, persistent audio, file, socket, thread, channel, mutex, and cell tokens are resolved only inside that set. Captured closures and
   child host threads retain the same set; a different program evaluated in the same host process
   receives a different set.
 
@@ -79,7 +79,7 @@ Environment combinators run the nested evaluator directly and normalize both `Do
 ## Edge Cases
 
 - A shape this module cannot handle produces a diagnostic naming the shape, never a default value.
-- The call depth limit is 4096, which is high enough for real recursive programs while still preventing stack overflow on infinite recursion.
+- The call depth limit is 4096, which is high enough for real recursive programs while still preventing stack overflow on infinite recursion. `descend` builds its refusal from [[Diagnostic Evaluation]], so the native runtime — which bakes the same text into every call site — and the interpreter print identical `E7002` output.
 - Aborts carry no recoverable environment; ordinary results and unwinds retain changes outside the lexical frame being removed.
 
 ## Depth
@@ -121,9 +121,21 @@ DEPTH 0.45 (MEDIUM). It keeps one concern out of [[Evaluator]], which would othe
   either a map or a compiled body's slot frame. `enterSlots` turns a call's parameter frame into its
   body's slot frame and points `envSlots` at the array for the call, restoring the caller's on every
   exit; `readSlot` and `writeSlot` are that body's code reading and writing by position.
+## Resolved Grill Log for #876
+
+[[Eval Runtime]] allocates the [[Foreign Callback Store]]. Evaluation
+environments reached through calls or workers retain the same per-run store.
+
+## Resolved Grill Log for #876 — Interpreter callback values
+
+The registration store is shared by the run. Invocation ancestry belongs
+to the active callback frame and follows that frame when it calls unregister.
+A new worker begins with an empty ancestry. The run's native context cache
+belongs to the same lifetime as the logical callback store.
+
 ## Referenced by
 
-[[src/Pudu/Eval/_MOC]] · [[Evaluator]]
+[[src/Pudu/Eval/_MOC]] · [[Evaluator]] · [[Diagnostic Evaluation]]
 
 ## MultiMap execution allocation
 
@@ -147,3 +159,36 @@ and failure paths; accept only ordinary optimized benchmark improvements.
 evaluation and derive residualization. Runtime loop policy and thresholds remain
 unchanged. Resolved Grill Log: one phase-neutral declaration prevents nested
 compiler expansion and ordinary constant evaluation from drifting apart.
+
+## Record field order (#519)
+
+`envRecordFields` maps a record type, or a record-payload variant, to its
+declared field names. `inDeclaredOrder` rearranges written fields into that
+order and leaves them alone unless they are exactly the declared set, since a
+name shared across modules may then belong to another type.
+## Bound provider evidence (#743)
+
+lookupMethod normalizes compiler-resolved Owner.::canonical.trait::member keys into the exact canonical.trait.Owner.member implementation key. Ordinary names retain their previous lookup. Missing selected providers never fall back to the shared receiver method slot. This is symbol lookup, not runtime trait inference.
+
+Resolved Grill Log: preserve the checker-selected provider through ordinary executable symbols,
+including retained methods and receiver aliases. Do not infer a provider from declaration order,
+receiver spelling, or runtime type arguments. Existing evaluation order and lending stay intact.
+See [[Bound Provider Delivery]].
+
+## Declared order over canonical construction (#798)
+
+`declaredOrder` and `inDeclaredRecord` put a constructed record's fields in
+declaration order, found by the record's owner or, for a construction
+spelled through an alias, the owner's own name. Construction itself is
+dev's `recordConstructor`; only the stored order changes (#519).
+
+## Drop scopes (#1028)
+
+A `Held` entry is either a name or a value. `installDrops` enables drop scopes; `scopedFrame` keeps frame cells while drops are active, records owned binders in the innermost scope, and drops them newest first on `Done`, `Unwound` and `Aborted`. `registerOwned` keeps a shadowed name's old value by value; `dropNow` releases a replaced or discarded value; `releaseTemporary` drops a marked statement value; `ownedName` answers whether the nearest binding owns its value.
+
+Resolved Grill Log: a scope owns bindings, not spellings; a stop during cleanup still runs the remaining drops, and a second stop ends cleanup with that stop reported.
+## Temporary owners (#1028)
+
+An operand scope can hold values before they have a binding. `registerOwnedValue` records a marked value in that scope; `transferTemporaryDrops` hands its values to a newly built aggregate or callee; `withTemporaryDrops` drops anything still held on normal exit, control unwind, or abort. Cleanup retains the established newest-first order and continues after a drop stops.
+
+Resolved Grill Log: nested operand scopes isolate their owners. A successful child construction transfers into its parent scope; a later sibling failure therefore drops each value once, in reverse evaluation order.

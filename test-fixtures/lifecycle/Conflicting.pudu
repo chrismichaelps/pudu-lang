@@ -1,0 +1,19 @@
+module Conflicting
+
+@unstable("shapes")
+@stabilized("0.2.0")
+export fn both() -> Int { 0 }
+
+@since("0.1.0")
+@since("0.1.1")
+export fn twice() -> Int { 0 }
+
+@use_instead("Conflicting.both")
+export fn lonely() -> Int { 0 }
+
+@unstable("shapes")
+export type Box = {
+  @stabilized("0.2.0") width: Int,
+}
+
+export fn main() -> Int { both() + twice() + lonely() }

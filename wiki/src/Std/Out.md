@@ -22,10 +22,11 @@ can be named, passed, and reused.
 
 ## Interface
 
-22 exports: the `Stream` and `Printer` types, construction (`stdout`, `stderr`, `bare`), the builders
+32 exports: the `Stream` and `Printer` types, construction (`stdout`, `stderr`, `bare`), the builders
 (`toStream`, `separatedBy`, `endingWith`, `prefixedWith`, `indentedBy`), the readers (`streamOf`,
-`separatorOf`, `endingOf`, `prefixOf`), the pure `rendered`, and the writing side (`write`, `text`,
-`blank`, `value`, `values`, `lines`, `showing`).
+`separatorOf`, `endingOf`, `prefixOf`), the pure `rendered`, the writing side (`write`, `text`,
+`blank`, `value`, `values`, `lines`, `showing`), and convenience writers (`println`,
+`printInline`, `eprintln`, `eprint`, `printf`, `printfln`, `eprintf`, `eprintfln`, `fprintf`, `dbg`).
 
 ### Governance
 

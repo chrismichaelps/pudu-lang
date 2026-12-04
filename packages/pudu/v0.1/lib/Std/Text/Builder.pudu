@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Text.Builder
 
 /// Persistent fragments, materialized as text only by `finish`.

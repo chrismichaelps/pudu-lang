@@ -12,7 +12,8 @@ import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import Pudu.Eval.Env
-  ( Evaluator
+  ( declaredOrder
+  , Evaluator
   , Unwind (..)
   , abortAt
   , bind
@@ -25,12 +26,17 @@ import Pudu.Eval.Env
   , readSlot
   , writeSlot
   , tally
+  , registerOwnedValue
+  , transferTemporaryDrops
   , unwind
+  , withTemporaryDrops
   , withFrame
   , withNewFrame
   )
 import Pudu.Eval.Call (CallNeeds (..), callClosure, evaluateCall)
-import Pudu.Eval.Call.Path (flattenPath, lastPathSegment, pathValue)
+import Pudu.Eval.Call.Path (flattenPath, pathValue)
+import Pudu.Diagnostic.Arithmetic (CheckedOperation (..))
+import Pudu.Eval.Record (recordConstructor)
 import Pudu.Eval.Compile.Layout (slotLayout)
 import Pudu.Eval.Render (renderValue)
 import Pudu.Eval.Loop (LoopNeeds (..), evaluateFor, evaluateWhile)
@@ -131,9 +137,12 @@ compileExpression walker located@(Located spanValue expression) = case expressio
     test <- compileExpression walker condition
     taken <- compileBlock walker thenBlock
     otherwise' <- traverse (compileExpression walker) elseBranch
+    let selected = case otherwise' of
+          Nothing -> taken >> pure UnitValue
+          Just _ -> taken
     pure $ do
       truth <- test >>= expectBool spanValue
-      if truth then taken else maybe (pure UnitValue) id otherwise'
+      if truth then selected else maybe (pure UnitValue) id otherwise'
   -- The loop itself is the tree walker's, so its step limit and its handling of
   -- `break` and `continue` are written once; only the condition and the body
   -- it runs are compiled.
@@ -188,14 +197,24 @@ compileExpression walker located@(Located spanValue expression) = case expressio
   TupleExpression [] -> pure (pure UnitValue)
   TupleExpression members -> do
     codes <- mapM (compileExpression walker) members
-    pure (TupleValue <$> sequence codes)
+    pure $ withTemporaryDrops $ do
+      values <- evaluateOwnedCodes (zip members codes)
+      transferTemporaryDrops
+      pure (TupleValue values)
   ArrayExpression members -> do
     codes <- mapM (compileExpression walker) members
-    pure (ArrayValue . Seq.fromList <$> sequence codes)
+    pure $ withTemporaryDrops $ do
+      values <- evaluateOwnedCodes (zip members codes)
+      transferTemporaryDrops
+      pure (ArrayValue (Seq.fromList values))
   RecordExpression path fields -> do
     codes <- mapM (compileFieldInit walker spanValue) fields
-    let owner = lastPathSegment path
-    pure (RecordValue owner <$> sequence codes)
+    let build = recordConstructor path (map (locatedValue . fieldInitName . locatedValue) fields)
+    pure $ withTemporaryDrops $ do
+      values <- sequence codes
+      record <- declaredOrder (build values)
+      transferTemporaryDrops
+      pure record
   MatchExpression scrutinee arms -> do
     subject <- compileExpression walker scrutinee
     compiled <- mapM (compileArm walker) arms
@@ -213,15 +232,17 @@ compileExpression walker located@(Located spanValue expression) = case expressio
             | null (exclusiveParameters (closureFunction closure))
             , directCallee callee closure -> do
                 codes <- mapM (compileExpression walker) arguments
-                general <- compileCall walker spanValue callee arguments
+                general <- compileCallKnown walker spanValue callee arguments (zip arguments codes)
                 let invoke = maybe (\callSpan values -> callClosure (walkCallNeeds walker) closure values callSpan) id (multiMapWrapper closure)
-                pure $ do
+                pure $ withTemporaryDrops $ do
                   local <- lookupLocal first
                   case local of
                     Just _ -> general
                     Nothing -> do
-                      values <- sequence codes
-                      invoke (Just spanValue) values
+                      values <- evaluateOwnedCodes (zip arguments codes)
+                      result <- invoke (Just spanValue) values
+                      transferTemporaryDrops
+                      pure result
           _ -> compileCall walker spanValue callee arguments
   CallExpression callee arguments -> compileCall walker spanValue callee arguments
   _ -> pure (walkExpression walker located)
@@ -245,12 +266,24 @@ lendsExclusively (Located _ expression) = case expression of
     compiled code, found by where it starts and, where two start together, by
     the syntax itself. -}
 compileCall :: Walker -> Span -> Located Expression -> [Located Expression] -> Evaluator Code
-compileCall walker spanValue callee arguments = do
-    -- The call machinery reaches the callee, its receiver, and each argument
-    -- through the needs it is given; each is answered by its compiled code.
-    let reached = callee : calleeTarget callee <> concatMap argumentParts arguments
-    codes <- mapM (\part -> (,) part <$> compileExpression walker part) reached
-    let table = IntMap.fromListWith (<>) [(startOf part, [(part, code)]) | (part, code) <- codes]
+compileCall walker spanValue callee arguments =
+  compileCallKnown walker spanValue callee arguments []
+
+{-| A call whose parts are already compiled, such as the arguments a direct
+    call compiled before asking for its general form, are not compiled again.
+    Every part is compiled once per body; without that, a call nested in its
+    own argument cost twice as much at every level. -}
+compileCallKnown
+  :: Walker -> Span -> Located Expression -> [Located Expression]
+  -> [(Located Expression, Code)] -> Evaluator Code
+compileCallKnown walker spanValue callee arguments known = do
+    let reached = callParts callee arguments
+        knownSpans = Map.fromList [(locatedSpan part, code) | (part, code) <- known]
+        pending = filter (\part -> not (Map.member (locatedSpan part) knownSpans)) reached
+    codes <- mapM (\part -> (,) part <$> compileExpression walker part) pending
+    let table = IntMap.fromListWith (<>) $
+          [(startOf part, [(part, code)]) | (part, code) <- known]
+            <> [(startOf part, [(part, code)]) | (part, code) <- codes]
         answer part = case IntMap.lookup (startOf part) table of
           Just [(candidate, code)] | locatedSpan candidate == locatedSpan part -> code
           Just several | Just code <- lookup part several -> code
@@ -260,12 +293,21 @@ compileCall walker spanValue callee arguments = do
  where
   startOf part = unOffset (spanStart (locatedSpan part))
 
-{-| The receiver a member callee is called on. -}
-calleeTarget :: Located Expression -> [Located Expression]
-calleeTarget (Located _ expression) = case expression of
+{-| The syntax the call machinery reads through `callEvaluate`: a member
+    callee's receiver, or the callee itself, but never both. Compiling a member
+    callee as well as its receiver compiled the receiver chain twice at every
+    link, so a chain of n calls cost 2^n. -}
+callParts :: Located Expression -> [Located Expression] -> [Located Expression]
+callParts callee arguments = calleeParts callee <> concatMap argumentParts arguments
+
+{-| The part of a callee the call machinery evaluates. A member callee is
+    dispatched from its receiver and is never read as an expression; a type
+    application is read through its inner callee. -}
+calleeParts :: Located Expression -> [Located Expression]
+calleeParts callee@(Located _ expression) = case expression of
   MemberExpression target _ -> [target]
-  TypeApplication inner _ -> calleeTarget inner
-  _ -> []
+  TypeApplication inner _ -> calleeParts inner
+  _ -> [callee]
 
 {-| An argument, and what it lends when it is written `&` or `&mut`. -}
 argumentParts :: Located Expression -> [Located Expression]
@@ -277,15 +319,28 @@ argumentParts argument@(Located _ expression) = case expression of
 compileFieldInit :: Walker -> Span -> Located FieldInit -> Evaluator (Evaluator (Text, Value))
 compileFieldInit walker recordSpan (Located _ field) = do
   let name = locatedValue (fieldInitName field)
+      ownerSpan = maybe (locatedSpan (fieldInitName field)) locatedSpan (fieldInitValue field)
   case fieldInitValue field of
     Just expression -> do
       code <- compileExpression walker expression
-      pure ((,) name <$> code)
+      pure $ do
+        value <- code
+        registerOwnedValue ownerSpan value
+        pure (name, value)
     Nothing -> pure $ do
       found <- lookupName name
       case found of
-        Just existing -> pure (name, existing)
+        Just existing -> registerOwnedValue ownerSpan existing >> pure (name, existing)
         Nothing -> abortAt (Just recordSpan) "E7001" ("undefined name " <> name) Nothing
+
+{-| Run already compiled aggregate operands in source order, registering each
+    consumed result before evaluating the next one. -}
+evaluateOwnedCodes :: [(Located Expression, Code)] -> Evaluator [Value]
+evaluateOwnedCodes [] = pure []
+evaluateOwnedCodes ((located, code) : rest) = do
+  value <- code
+  registerOwnedValue (locatedSpan located) value
+  (value :) <$> evaluateOwnedCodes rest
 
 {-| An arm's pattern with its guard and body compiled. -}
 data Arm = Arm !(Located Pattern) !(Maybe Code) !Code
@@ -365,9 +420,9 @@ compileBinary walker located@(Located spanValue _) left operator right = case op
     `combine`'s, so the two cannot disagree. -}
 operationFor :: Span -> Text -> Value -> Value -> Evaluator Value
 operationFor spanValue operator = case operator of
-  "+" -> arithmetic "add" (+)
-  "-" -> arithmetic "subtract" (-)
-  "*" -> arithmetic "multiply" (*)
+  "+" -> arithmetic CheckedAdd (+)
+  "-" -> arithmetic CheckedSubtract (-)
+  "*" -> arithmetic CheckedMultiply (*)
   "<" -> comparing (<)
   "<=" -> comparing (<=)
   ">" -> comparing (>)
@@ -380,9 +435,9 @@ operationFor spanValue operator = case operator of
     _ -> combine spanValue operator left right
   _ -> combine spanValue operator
  where
-  arithmetic what apply left right = case (left, right) of
+  arithmetic operation apply left right = case (left, right) of
     (IntValue leftKind a, IntValue rightKind b) ->
-      checkedResult spanValue (integerKindMeet leftKind rightKind) what (apply a b)
+      checkedResult spanValue (integerKindMeet leftKind rightKind) operation (apply a b)
     _ -> combine spanValue operator left right
   comparing test left right = case (left, right) of
     (IntValue _ a, IntValue _ b) -> pure (BoolValue (test a b))
@@ -401,7 +456,7 @@ compileBlock walker (Located _ block) = do
 
 compileStatement :: Walker -> Located Statement -> Evaluator (Evaluator ())
 compileStatement walker located@(Located _ statement) = case statement of
-  DeclarationStatement (Located _ (BindingDeclaration _ _ name _ value)) -> do
+  DeclarationStatement (Located _ (BindingDeclaration _ _ name _ value _)) -> do
     code <- compileExpression walker value
     pure $ case slotOf walker (locatedValue name) of
       Just position -> code >>= writeSlot position

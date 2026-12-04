@@ -16,6 +16,7 @@ module Pudu.Type.Check.Rule
   , nameType
   , namedVariantAsValue
   , qualifiedMemberType
+  , qualifiedTraitValueType
   , localValueHead
   , selfName
   , tryType
@@ -37,6 +38,8 @@ import Pudu.IntegerLiteral
   ( ParsedInteger (..), integerKindName, integerSuffixType, parseIntegerLiteral )
 import Pudu.Frontend.Syntax.Tree (Capability (..))
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
+import Pudu.Type.Check.Qualified (qualifiedScheme, concreteOwner, traitOwner)
 import Pudu.Type.Formation (builtinTypeNames)
 import Pudu.Type.Substitute (substituteRigid)
 import Pudu.Type.Check.Receiver (bindReceiver)
@@ -44,8 +47,13 @@ import Pudu.Type.Check.Method (methodScheme)
 import Pudu.Type.Env
   ( Checker
   , DeclaredTypes (..)
+  , NameBinding (..)
+  , lookupBinding
+  , recordVariantOwner
+  , recordTraitMethodOwner
   , isStaticTrait
   , recordSelection
+  , recordInstantiation
   , useCapability
   , insideUnsafe
   , useUnsafeRegion
@@ -137,15 +145,24 @@ nameType spanValue names@(first NonEmpty.:| remaining) = do
       foldM (memberType spanValue) value remaining
     _ -> namespaceNameType spanValue names
 
+bindingType :: Span -> NameBinding -> Checker Type
+bindingType spanValue binding = case binding of
+  ValueBinding scheme -> instantiate spanValue scheme
+  ConstructorBinding owner label scheme -> do
+    refused <- namedVariantAsValue spanValue label (schemeType scheme)
+    case refused of
+      Just value -> pure value
+      Nothing -> do
+        recordVariantOwner spanValue owner label []
+        instantiateAs False spanValue scheme
+
 namespaceNameType :: Span -> NonEmpty.NonEmpty Text -> Checker Type
 namespaceNameType spanValue names = do
   let written = Text.intercalate "." (NonEmpty.toList names)
-  found <- lookupName written
-  named <- namedVariantAsValue spanValue (NonEmpty.last names)
-  case (found, named) of
-    (Just _, Just refused) -> pure refused
-    (Just scheme, Nothing) -> instantiate spanValue scheme
-    (Nothing, _) -> do
+  found <- lookupBinding written
+  case found of
+    Just binding -> bindingType spanValue binding
+    Nothing -> do
       case NonEmpty.nonEmpty (NonEmpty.init names) of
         Nothing -> pure ()
         Just qualifier -> do
@@ -163,15 +180,50 @@ namespaceNameType spanValue names = do
 {-| The type of `Qualifier.member`, when the qualifier names something that has
     members rather than a value with fields.
 
-    A qualifier that binds nothing at all is not a module, so the miss is left
-    to ordinary member typing on whatever the target turns out to be. A
-    qualifier that binds *something* is a module, and then a member it does not
-    export is the mistake — reported here rather than left to become an
-    `undefined name` at run time naming the alias instead of the member. -}
+    A module can export only types, so its qualifier is known even when no
+    value binding shares its prefix. Diagnose a missing export before
+    checking the qualifier as a receiver. -}
 qualifiedMemberType :: DeclaredTypes -> Span -> Tree.Expression -> Text -> Checker (Maybe Type)
 qualifiedMemberType declared spanValue target member = do
   local <- localValueHead target
-  if local then pure Nothing else namespaceMemberType declared spanValue target member
+  if local then pure Nothing else do
+    selected <- qualifiedScheme declared spanValue target member
+    case selected of
+      Just (owner, scheme) | not (Set.member owner (declaredTraitNames declared)) ->
+        Just <$> instantiate spanValue scheme
+      _ -> do
+        concrete <- concreteOwner declared target
+        let namespace = maybe target (\(path, _) -> Tree.NameExpression (path NonEmpty.:| [])) concrete
+        namespaceMemberType declared spanValue namespace member
+
+{-| A trait receiver method used as a value retains its first input. The
+    receiver's inferred implementation is an obligation of that value. -}
+qualifiedTraitValueType :: DeclaredTypes -> Span -> Tree.Expression -> Text -> Checker (Maybe Type)
+qualifiedTraitValueType declared at target member = do
+  local <- localValueHead target
+  selected <- if local then pure Nothing else traitOwner declared target
+  case selected of
+    Just owner -> do
+      exported <- case target of
+        Tree.NameExpression (name NonEmpty.:| []) | Set.member name (declaredQualifiers declared) ->
+          lookupName (name <> "." <> member)
+        _ -> pure Nothing
+      found <- lookupName (nominalKey owner <> "." <> member)
+      case (exported, found) of
+        (Nothing, Just scheme@Scheme{schemeType = FunctionTypeValue _ (first : _) _})
+          | takesSelf first -> do
+              parameters <- maybe [] id <$> lookupTypeParams owner
+              self <- freshVariable
+              recordTraitMethodOwner at owner
+              recordSelection at [self]
+              let bound = NominalType owner (map RigidType parameters)
+              Just <$> instantiateWith at scheme{schemeBounds = ("Self", [bound]) : schemeBounds scheme} [self]
+        _ -> pure Nothing
+    Nothing -> pure Nothing
+ where
+  takesSelf (ReferenceTypeValue _ targetType) = takesSelf targetType
+  takesSelf (RigidType "Self") = True
+  takesSelf _ = False
 
 {-| Only nested frames establish value shadowing; shared bare exports do not. -}
 localValueHead :: Tree.Expression -> Checker Bool
@@ -184,13 +236,19 @@ namespaceMemberType :: DeclaredTypes -> Span -> Tree.Expression -> Text -> Check
 namespaceMemberType declared spanValue target member = case target of
   Tree.NameExpression names -> do
     let owner = Text.intercalate "." (NonEmpty.toList names)
-    found <- lookupName (owner <> "." <> member)
+    written <- lookupBinding (owner <> "." <> member)
+    -- A variant is bound under its type's canonical key; the qualifier is
+    -- only how this module spells that type.
+    found <- case (written, Map.lookup owner (declaredNames declared)) of
+      (Nothing, Just identity) -> lookupBinding (nominalKey identity <> "." <> member)
+      _ -> pure written
     case found of
-      Just scheme -> Just <$> instantiate spanValue scheme
+      Just binding -> Just <$> bindingType spanValue binding
       Nothing -> do
         ownsMembers <- qualifiesSomething owner
         selfIsValue <- lookupName owner
-        if ownsMembers && selfIsValue == Nothing
+        if (Set.member owner (declaredQualifiers declared) || ownsMembers)
+            && selfIsValue == Nothing
           then do
             unqualified <- lookupName member
             {-| The checker's environment also holds other modules' declarations
@@ -274,9 +332,12 @@ declaresVariant declared owner member = case Map.lookup owner (declaredNames dec
     and a program mixing them would type check and then find no arm at run
     time. One spelling reaches the value, so the other cannot be allowed to
     start. -}
-namedVariantAsValue :: Span -> Text -> Checker (Maybe Type)
-namedVariantAsValue spanValue name = do
-  fieldNames <- lookupVariantFields name
+namedVariantAsValue :: Span -> Text -> Type -> Checker (Maybe Type)
+namedVariantAsValue spanValue name resolved = do
+  fieldNames <- case resolved of
+    NominalType owner _ -> lookupVariantFields owner name
+    FunctionTypeValue _ _ (NominalType owner _) -> lookupVariantFields owner name
+    _ -> pure Nothing
   case fieldNames of
     Nothing -> pure Nothing
     Just names -> do
@@ -320,7 +381,7 @@ builtinMethodNames =
   , "slice", "trim", "toUpper", "toLower", "replace", "repeat", "split", "chars"
   , "lines", "reverse", "get", "push", "pop", "insert", "remove", "concat"
   , "map", "filter", "reduce", "sortBy", "at", "toArray", "toText", "toBytes", "join"
-  , "toInt", "toFloat", "toDecimal"
+  , "toInt", "toIntRadix", "toFloat", "toDecimal"
   ]
 
 {-| The key the enclosing function's return type is filed under.
@@ -349,8 +410,10 @@ substituteRigidType = substituteRigid
     declared result, never from the target: that is what lets one operator serve
     both `Result` and `Option` without a token to tell them apart, and it is why
     a mismatched target is an ordinary unification failure rather than a rule of
-    its own. An unannotated result is still inferred as `Result`, because the
-    `Ok` and `Err` in such a body are what will decide it. -}
+    its own. A result not yet known, as in a function literal whose expected
+    type is unified only after its body, takes the carrier the operand already
+    names when that is `Option`; otherwise it is inferred as `Result`, because
+    the `Ok` and `Err` in such a body are what will decide it. -}
 tryType :: Span -> Type -> Type -> Checker Type
 tryType spanValue targetType declaredResult = do
   resolvedResult <- zonk declaredResult
@@ -365,13 +428,18 @@ tryType spanValue targetType declaredResult = do
       _ <- unify spanValue (NominalType "Result" [success, failure]) targetType
       _ <- unify spanValue declaredFailure failure
       pure success
-    VariableType _ -> do
-      success <- freshVariable
-      failure <- freshVariable
-      _ <- unify spanValue (NominalType "Result" [success, failure]) targetType
-      resultSuccess <- freshVariable
-      _ <- unify spanValue resolvedResult (NominalType "Result" [resultSuccess, failure])
-      pure success
+    VariableType _ -> case targetType of
+      NominalType "Option" [payload] -> do
+        resultPayload <- freshVariable
+        _ <- unify spanValue resolvedResult (NominalType "Option" [resultPayload])
+        pure payload
+      _ -> do
+        success <- freshVariable
+        failure <- freshVariable
+        _ <- unify spanValue (NominalType "Result" [success, failure]) targetType
+        resultSuccess <- freshVariable
+        _ <- unify spanValue resolvedResult (NominalType "Result" [resultSuccess, failure])
+        pure success
     ErrorType -> pure ErrorType
     _ -> do
       success <- freshVariable
@@ -384,12 +452,19 @@ tryType spanValue targetType declaredResult = do
     obligations its bounds impose, so a call proves what the declaration
     demanded once the argument types are known. -}
 instantiate :: Span -> Scheme -> Checker Type
-instantiate spanValue scheme
+instantiate = instantiateAs True
+
+{-| Instantiation, recorded for ownership checking unless it is a
+    constructor's: a constructor keeps what it is given whole, and its
+    instantiated type drops it. -}
+instantiateAs :: Bool -> Span -> Scheme -> Checker Type
+instantiateAs recorded spanValue scheme
   | null (schemeParams scheme) = pure (schemeType scheme)
   | otherwise = do
       replacements <- mapM (\(name, _) -> (,) name <$> freshVariable) (schemeParams scheme)
       mapM_ (obligationsFor spanValue replacements) (schemeBounds scheme)
       recordStaticSelection spanValue scheme replacements
+      when recorded (recordInstantiation spanValue (map snd replacements))
       pure (substitute replacements (schemeType scheme))
 
 {-| Instantiate a scheme with the types the caller wrote.
@@ -422,6 +497,7 @@ instantiateWith spanValue scheme arguments
       let replacements = zip (map fst (schemeParams scheme)) (arguments <> inferred)
       mapM_ (obligationsFor spanValue replacements) (schemeBounds scheme)
       recordStaticSelection spanValue scheme replacements
+      recordInstantiation spanValue (map snd replacements)
       pure (substitute replacements (schemeType scheme))
 
 obligationsFor :: Span -> [(Text, Type)] -> (Text, [Type]) -> Checker ()
@@ -867,6 +943,7 @@ stringMethodType spanValue member = case member of
   "toBytes" -> pure (FunctionTypeValue False [] bytesType)
   "reverse" -> pure (FunctionTypeValue False [] stringType)
   "toInt" -> pure (FunctionTypeValue False [] (NominalType "Option" [integerType]))
+  "toIntRadix" -> pure (FunctionTypeValue False [integerType] (NominalType "Option" [integerType]))
   "toFloat" -> pure (FunctionTypeValue False [] (NominalType "Option" [floatType]))
   "toDecimal" -> pure (FunctionTypeValue False [] (NominalType "Option" [decimalType]))
   _ -> do
@@ -906,6 +983,7 @@ bytesMethodType spanValue member = case member of
   "startsWith" -> pure (FunctionTypeValue False [bytesType] boolType)
   "endsWith" -> pure (FunctionTypeValue False [bytesType] boolType)
   "reverse" -> pure (FunctionTypeValue False [] bytesType)
+  "strided" -> pure (FunctionTypeValue False [integerType, integerType, integerType] (optionOf bytesType))
   "toArray" -> pure (FunctionTypeValue False [] (NominalType "Array" [byteType]))
   "toText" -> pure (FunctionTypeValue False [] (optionOf stringType))
   _ -> do

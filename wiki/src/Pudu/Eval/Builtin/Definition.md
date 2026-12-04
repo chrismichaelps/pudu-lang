@@ -67,6 +67,8 @@ builtinName :: Builtin -> Text
   [[Eval Value]] remains the compatibility boundary, while this module is an internal depth split.
   _Rejected:_ rewriting every evaluator import for a no-semantics refactor.
 
+Resolved Grill Log: `UrlEncodeBuiltin` (issue #1007) appends the name `urlEncodeComponent` at the end, preserving existing packed tag identities.
+
 ## Cryptographic builtin vocabulary
 
 The closed vocabulary adds `Sha3_256Builtin`, `Sha3_512Builtin`, `Blake2b256Builtin`,
@@ -78,7 +80,7 @@ digest builtin, preserving total naming and exhaustive dispatch.
 
 ## Desktop capability vocabulary
 
-`DesktopOpenBuiltin`, `DesktopPresentBuiltin`, `DesktopPumpBuiltin`, `DesktopInputsBuiltin`,
+`DesktopOpenBuiltin`, `DesktopPresentBuiltin`, `DesktopPumpBuiltin`, `DesktopInputsBuiltin`, `DesktopConfigureBuiltin`,
 `DesktopClipboardReadBuiltin`, `DesktopClipboardWriteBuiltin`, `DesktopAccessibilityBuiltin`,
 `DesktopAccessibilityReportBuiltin`, `DesktopMenuBuiltin`, `DesktopMenuReportBuiltin`, and
 `DesktopCloseBuiltin` name the
@@ -157,6 +159,7 @@ Registers `BufferAllocBuiltin`, `BufferReadU64Builtin`, `BufferWriteU64Builtin`,
 `SwissTableSizeBuiltin` in the closed builtin enumeration. `CsvRecordsBuiltin` names `csvRecords`,
 the native record scan in [[Eval Csv]], `JsonDecodeBuiltin` names `jsonDecode`, the native
 decoder, and `JsonEncodeBuiltin` names `jsonEncode`, the native encoder, both in [[Eval Json]].
+`BinaryEncodeBuiltin` and `BinaryDecodeBuiltin` name `binaryEncode` and `binaryDecode`, in [[Eval Binary]].
 `XmlDecodeBuiltin` names `xmlDecode`, the native reader in [[Eval Xml]].
 
 Resolved Grill Log: Register explicit enum tags for low-level memory buffers and flat hash tables
@@ -187,6 +190,21 @@ name wide.
 Resolved Grill Log: use one explicit constructor and total name mapping for atomic
 replacement; definitions retain no runtime policy.
 
+## Binary64 and lane kernels
+
+`LaneKernelBuiltin !LaneKernel` carries every [[Lane Kernel Identity]] entry the same way.
+
+`FloatKernelBuiltin !FloatKernel` is one constructor for every [[Float Kernel Identity]] entry;
+`builtinName` delegates to `floatKernelName`, so a kernel's binding has one spelling.
+Grill Log — **Q:** one constructor per kernel? **A:** No; a carried enumeration keeps the
+evaluator, checker and resolver reading the same closed list.
+
+## Desktop and signature builtins (#833)
+
+Adds `Ed25519PublicBuiltin`, `Ed25519SignBuiltin`, `Ed25519VerifyBuiltin`, the five
+`Webview*Builtin` effects, `ModifiedTimeBuiltin` and `ExecutablePathBuiltin`, with their prelude
+names.
+
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Eval Value]] · [[Eval Builtin]] · [[Eval Effect]]
@@ -207,3 +225,28 @@ by name. Preserve persistence, key representatives, duplicate counts, checked In
 overflow, and E7008 for unorderable keys or values. Do not scan complete maps on every add.
 
 mutexAcquireWithin has an appended MutexAcquireWithinBuiltin tag and total name mapping. Resolved Grill Log (#476): append after existing tags to preserve packed identities; execution stays in [[Eval Concurrent]].
+
+## Raw text-byte access (#527)
+
+Expose textByteAt(Str, Int) -> Option[UInt8] as a pure primitive with a new
+appended TextByteAtBuiltin tag and canonical name. Read the Text backing
+array in O(1) only after comparing the mathematical offset with its byte
+length. Negative, past-end and out-of-host-range offsets answer None; no
+intermediate byte copy or malformed UTF-8 text is constructed. Wrong argument
+shape/arity retains E7001/E7003 at the call span.
+
+Resolved Grill Log: scalar boundaries constrain text slices, not byte reads;
+return an exact UInt8 and keep naming, typing, installation and pure dispatch
+synchronized. Existing text primitives and packed identities are unchanged.
+
+## Joined scope retirement (#480)
+
+Append MutexCloseBuiltin after all existing tags with the single source name mutexClose. Resolved Grill Log: preserve packed tag identities and keep lifecycle execution in the concurrency coordinator.
+
+Resolved Grill Log: `HtmlRenderBuiltin` is named `htmlRender`.
+
+## httpHeaderPairs constructor (#1021)
+
+`HttpHeadersBuiltin` is a builtin constructor, and its name `httpHeaderPairs` is in the name table beside `UrlEncodeBuiltin`.
+
+Resolved Grill Log: the constructor and its name are added together, so the name table stays total.
