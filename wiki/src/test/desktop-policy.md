@@ -20,6 +20,10 @@ Run the Windows policy harness, then evaluate its emitted style scripts in isola
 
 Uses [[Pudu Webview Policy JSON]] and [[Pudu Webview Windows Policy]]. Run by [[Desktop Webview CI]].
 
+## Wall-clock guard (#1114)
+
+Each policy script runs with a ten-second wall-clock timeout. Resolved Grill Log: the cases check the policy's own evaluation limit; the timeout only stops a script that never ends, and one second failed a loaded Windows runner while the limit held. Rejected: removing the timeout, which would let a regression that loops forever hang the job.
+
 ## Referenced by
 
 [[src/_MOC]] · [[Desktop Webview CI]] · [[Pudu Webview Windows Policy]]
