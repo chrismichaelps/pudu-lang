@@ -10,6 +10,15 @@ tags: [changelog]
 - [[Type Check Install]] declares an imported function or annotated constant under its bare name only while publishing it under its qualifier; [[Type Env]] `preservingName` restores the previous binding and its restrictions. `import M as N` and `import M` no longer replace a prelude value such as `show`; `import M {a}` still binds `a` bare.
 - [[Qualified Import Spec]] runs the issue's program and its variants in both evaluators, with and without folded constants, and pins E3003/E3001 for a selected `show(3)`, E2010 for an unselected bare export, and E3023 for a qualified unsafe export. [[Qualified Import Delivery]] records the evidence.
 
+## 2026-12-04 — iOS harness names the step a stalled shard was in
+
+- `test/ios-simulator.mjs` stops itself before the job limit and prints the current step; launches slower than a minute print a `SLOW` line. refs #1112
+
+## 2026-12-03 — iOS harness reads pseudo-terminal output exactly (#1112)
+
+- The iOS simulator harness strips every carriage return a pseudo-terminal adds before a newline, so label checks compare the text the host printed.
+- The desktop policy harness gives each script a ten-second wall-clock guard, so a slow runner no longer fails a case whose evaluation limit held (#1114).
+
 ## 2026-12-04 — Doc index: derive members no longer borrow free-function signatures
 
 - Doc index: derive members no longer borrow the signature of a same-named free function, and a member without its own comment inherits its strategy's, so the website catalog has no undocumented `fn (derive T)` entries. The website catalog now documents `Std` alone and places `Std.Desktop` and the other unplaced modules; module families without a module of their own render as headings over their children. refs #1111
