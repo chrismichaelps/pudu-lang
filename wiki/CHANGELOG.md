@@ -10,6 +10,15 @@ tags: [changelog]
 - The engine namespace, its examples, fixtures, tests, benches and pages leave dev for the `ark` branch; dev ships only `Std`. [[ADR-0033-ark-on-its-own-branch]]
 - `test/shipped-namespaces.mjs` fails when a second namespace is shipped, in CI and `test/gates.sh`. [[shipped-namespaces]]
 
+## 2026-12-04 — iOS harness names the step a stalled shard was in
+
+- `test/ios-simulator.mjs` stops itself before the job limit and prints the current step; launches slower than a minute print a `SLOW` line. refs #1112
+
+## 2026-12-03 — iOS harness reads pseudo-terminal output exactly (#1112)
+
+- The iOS simulator harness strips every carriage return a pseudo-terminal adds before a newline, so label checks compare the text the host printed.
+- The desktop policy harness gives each script a ten-second wall-clock guard, so a slow runner no longer fails a case whose evaluation limit held (#1114).
+
 ## 2026-12-04 — Doc index: derive members no longer borrow free-function signatures
 
 - Doc index: derive members no longer borrow the signature of a same-named free function, and a member without its own comment inherits its strategy's, so the website catalog has no undocumented `fn (derive T)` entries. The website catalog now documents `Std` alone and places `Std.Desktop` and the other unplaced modules; module families without a module of their own render as headings over their children. refs #1111
