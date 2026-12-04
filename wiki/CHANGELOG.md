@@ -5,15 +5,13 @@ tags: [changelog]
 
 # Changelog
 
-<<<<<<< HEAD
 ## 2026-12-03 — iOS harness reads pseudo-terminal output exactly (#1112)
 
 - The iOS simulator harness strips every carriage return a pseudo-terminal adds before a newline, so label checks compare the text the host printed.
-=======
+
 ## 2026-10-20 — An entry that takes parameters is a diagnostic (#524)
 
 - `pudu run` and `pudu test` no longer die with an uncaught exception when `main` declares parameters; the refusal is E7003 at the entry's name, and `pudu test` carries on with the remaining fixtures. [[Eval Entry Arity Tests]].
->>>>>>> origin/dev
 
 ## 2026-10-27 — Defaults read their own module (#639)
 
