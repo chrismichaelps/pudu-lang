@@ -72,6 +72,8 @@ module Pudu.Type.Env
   , takeUnwrittenParameters
   , recordExpression
   , recordSelection
+  , recordSubscript
+  , SubscriptKey (..)
   , recordInstantiation
   , recordProvider
   , recordProviderSelection
@@ -310,6 +312,9 @@ data CheckerState = CheckerState
   {-| Instantiations of parameters bounded by a static trait, by the span of
       the reference that instantiated them, in the scheme's parameter order. -}
   , stateSelectionsRev :: ![(Span, [Type])]
+  {-| How each `[]` on a type implementing `Std.Index` builds its key, by the
+      span of the indexing expression. -}
+  , stateSubscriptsRev :: ![(Span, SubscriptKey)]
   {-| Every instantiation of a generic value other than a constructor, by the
       span of the reference, with the types it chose for the parameters.
       Ownership checking refuses one that chose a type needing drop. -}
@@ -333,6 +338,12 @@ data CheckerState = CheckerState
   {-| The binders ownership checking found to own a value that needs drop. -}
   , stateOwned :: !(Set Span)
   }
+
+{-| How an indexing expression on a type implementing `Std.Index` passes its
+    indices: the one index as the key, all of them as a tuple, or all of them
+    as an array. Built-in indexing records nothing. -}
+data SubscriptKey = SubscriptSingle | SubscriptTuple | SubscriptArray
+  deriving stock (Eq, Show)
 
 type SpanKey = Span
 
@@ -362,6 +373,7 @@ data CheckerProducts = CheckerProducts
   , producedIntegerKinds :: ![(Span, Text)]
   {-| Every recorded static selection with inference settled. -}
   , producedSelections :: ![(Span, [Type])]
+  , producedSubscripts :: ![(Span, SubscriptKey)]
   , producedProviders :: ![(Span, ProviderSelection)]
   , producedDynamicWidenings :: ~[(Span, NominalId, Type)]
   , producedOwners :: ![(Span, OwnerSelection)]
@@ -410,6 +422,7 @@ runChecker (Checker action) = case action initialState of
     , stateIntegerKinds = kinds
     , stateDeclaredMethodsRev = methods
     , stateSelectionsRev = selections
+    , stateSubscriptsRev = subscripts
     , stateProvidersRev = providers
     , stateDynamicWideningsRev = widenings
     , stateOwnersRev = owners
@@ -428,6 +441,7 @@ runChecker (Checker action) = case action initialState of
       , producedMoves = moves
       , producedOwned = owned
       , producedSelections = reverse (map (fmap (map (resolveFinal substitution))) selections)
+      , producedSubscripts = reverse subscripts
       }
  where
   resolveProvider substitution selected = selected
@@ -483,6 +497,7 @@ initialState =
     , stateDeclaredMethodKeys = Set.empty
     , stateStaticTraits = Set.empty
     , stateSelectionsRev = []
+    , stateSubscriptsRev = []
     , stateInstantiationsRev = []
     , stateProvidersRev = []
     , stateDynamicWideningsRev = []
@@ -673,6 +688,10 @@ patternTests = Checker $ \state -> (statePatternTests state, state)
 recordSelection :: Span -> [Type] -> Checker ()
 recordSelection spanValue chosen =
   Checker $ \state -> ((), state{stateSelectionsRev = (spanValue, chosen) : stateSelectionsRev state})
+
+recordSubscript :: Span -> SubscriptKey -> Checker ()
+recordSubscript spanValue key =
+  Checker $ \state -> ((), state{stateSubscriptsRev = (spanValue, key) : stateSubscriptsRev state})
 
 recordInstantiation :: Span -> [Type] -> Checker ()
 recordInstantiation spanValue chosen =

@@ -18,6 +18,9 @@ A read-only window retaining a shared `Array[T]` value: narrowed and walked in p
 ## Interface
 
 - `Span[T] = { source, offset, extent }`, `of(values)`, `within(values, offset, extent) -> Option[Span[T]]`.
+- `Window[T]`: `size`, `get(index) -> Option[T]`, `prefix(count)`, `suffix(count)`, `subspan(offset, count)`.
+- `Index[Int, T]` ([[Std Index]]): `span[i]` reads in place and panics outside the span, never reaching the rest of the array.
+
 - `Window[T]`: `size`, `get(index) -> Option[T]`, `prefix(count)`, `suffix(count)`, `subspan(offset, count)`, `subspanFrom(offset)`.
 - `Sequence[Int, T]`, overriding `toArray` (one structural slice), `count`, `isEmpty`, `first` and `last`, which a span answers without walking.
 

@@ -577,6 +577,9 @@ lowerExpressionRaw state (Located spanValue expression) = case expression of
     | Just lowered <- lowerMethodValue lowerExpression state spanValue receiver member -> lowered
     | otherwise -> lowerField lowerExpression state spanValue receiver member
   IndexExpression receiver key -> lowerBracketIndex lowerExpression state spanValue receiver key
+  -- Checking rewrites every accepted multi-index into an `Std.Index` call;
+  -- one still here was never accepted.
+  MultiIndexExpression _ _ -> (refuse spanValue "indexing that checking did not accept" state, Nothing)
   RangeExpression low inclusive high -> lowerRangeValue lowerExpression state spanValue low inclusive high
   TryExpression operand -> lowerTry lowerExpression state spanValue operand
   -- Awaiting runs the task's body now; a failure it answers leaves this
