@@ -89,7 +89,7 @@ frameEngine owned threads stacked drops startupCells =
   [ "  const pudu_function *definition = &pudu_functions[frame->function];"
   , "  for (size_t i = 0; i < definition->owned_count; ++i) {"
   , "    pudu_cell cell = frame->slots[definition->owned[i].slot];"
-  , "    if (cell.box != NULL) pudu_drop_cell(cell, definition->owned[i].kind);"
+  , "    if (cell.callback != 0) pudu_drop_cell(cell, definition->owned[i].kind);"
   , "  }" ] else
   [ "  (void)frame;" ]) <>
   [ "}"
