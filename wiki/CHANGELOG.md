@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-04 — Doc index: derive members no longer borrow free-function signatures
+
+- Doc index: derive members no longer borrow the signature of a same-named free function, and a member without its own comment inherits its strategy's, so the website catalog has no undocumented `fn (derive T)` entries. The website catalog now documents `Std` alone and places `Std.Desktop` and the other unplaced modules; module families without a module of their own render as headings over their children. refs #1111
+
 ## 2026-12-03 — Store-only native locals compile under strict GCC
 
 - The frame-body emitter discards C locals the body only assigns, so generated programs build under GCC's `-Wall -Wextra -Werror` as they already did under clang. [[Backend Frame Bodies]]

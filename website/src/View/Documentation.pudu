@@ -22,7 +22,8 @@ export fn modules(siteUrl: Str, catalog: &Catalog.Catalog) -> Html.Html {
     jumps = jumps.push(H.li().holding([H.a().href("#" + section.id).says(section.title)]))
     var rows: Array[H.Node] = []
     for name in section.modules {
-      if catalog.modules.contains(name) { rows = rows.push(moduleRow(catalog, name, Library.childrenOf(name, &catalog.modules))) }
+      let children = Library.childrenOf(name, &catalog.modules)
+      if catalog.modules.contains(name) || children.length() > 0 { rows = rows.push(moduleRow(catalog, name, children)) }
     }
     sections = sections.push(librarySection(section.id, section.title, section.lead, rows))
   }
@@ -68,11 +69,13 @@ fn moduleRow(catalog: &Catalog.Catalog, name: Str, children: Array[Str]) -> H.No
     }
     described = described.push(H.ul().class("child-modules").label("Modules inside " + name).holding(links))
   }
+  // A family such as Std.Mobile has no module of its own, only the modules
+  // beneath it, so its name is a heading rather than a link to an empty page.
+  let own = catalog.modules.contains(name)
+  let title = if own { H.a().href("/module/" + Url.encodeComponent(name)).says(name) } else { H.span().says(name) }
+  let meta = if own { show(count) + " declarations" } else { show(children.length()) + " modules" }
   H.tr().holding([
-      H.td().holding([
-          H.a().href("/module/" + Url.encodeComponent(name)).says(name),
-          H.p().class("meta").says(show(count) + " declarations")
-        ]),
+      H.td().holding([title, H.p().class("meta").says(meta)]),
       H.td().holding(described)
     ])
 }
