@@ -2,6 +2,7 @@
 @unstable("mobile")
 module Std.Mobile.Theme
 
+import Std.Math.Float as Float
 import Std.Mobile.Stream as Stream
 
 /// An sRGB color with straight alpha, one byte a channel.
@@ -93,6 +94,25 @@ export fn stream(theme: &Theme) -> Bytes { bytesOf(encoded(theme)) }
 export fn restyled(before: &Theme, after: &Theme) -> Bytes {
   let next = encoded(after)
   if encoded(before) == next { bytesOf([]) } else { bytesOf(next) }
+}
+
+/// Scales `basePoints` by accessibility font scale (in permille, 1000 = 1.0x),
+/// clamped to `[minPoints, maxPoints]`.
+export fn scaledFont(basePoints: Float64, scalePermille: Int, minPoints: Float64, maxPoints: Float64) -> Float64 {
+  let ratio = if scalePermille <= 0 { 1.0 } else { Float.fromInt(scalePermille) / 1000.0 }
+  Float.clamp(basePoints * ratio, minPoints, maxPoints)
+}
+
+/// Width of a single physical pixel in points for a display density in permille (e.g. 2000 = 2x -> 0.5).
+export fn hairline(densityPermille: Int) -> Float64 {
+  let scale = if densityPermille <= 0 { 1.0 } else { Float.fromInt(densityPermille) / 1000.0 }
+  1.0 / scale
+}
+
+/// Rounds `points` to the nearest physical pixel boundary for `densityPermille`.
+export fn pixelSnap(points: Float64, densityPermille: Int) -> Float64 {
+  let scale = if densityPermille <= 0 { 1.0 } else { Float.fromInt(densityPermille) / 1000.0 }
+  Float.round(points * scale) / scale
 }
 
 /// A role's wire code.

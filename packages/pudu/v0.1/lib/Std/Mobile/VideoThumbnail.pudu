@@ -1,0 +1,14 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.VideoThumbnail
+
+import Std.Mobile.Stream as Stream
+
+/// Extracts a still JPEG frame from `source` at `timeMs` milliseconds (`View.ThumbnailReady`).
+export fn extract(reported: UInt32, source: Str, timeMs: UInt32, quality: UInt32) -> Bytes {
+  let q = if quality == 0u32 { 80u32 } else if quality > 100u32 { 100u32 } else { quality }
+  bytesOf(Stream.videoThumb([], reported, timeMs, q, source))
+}
+
+/// Convenience helper extracting the opening frame (`0` ms) at default quality (`80`).
+export fn firstFrame(reported: UInt32, source: Str) -> Bytes { extract(reported, source, 0u32, 80u32) }

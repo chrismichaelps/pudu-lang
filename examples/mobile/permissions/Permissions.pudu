@@ -3,6 +3,7 @@ module Permissions
 import Std.Mobile.Host as Host
 import Std.Mobile.Permission as Permission
 import Std.Mobile.View as View
+import Std.Option as Option
 
 /// The kinds this example asks about; each is declared in pudu.toml beside it.
 const ASKED: Array[Permission.Kind] = [Permission.Camera, Permission.Microphone, Permission.Contacts]
@@ -19,13 +20,7 @@ const NAMES: Map[Permission.State, Str] = mapOf([
   ])
 
 fn shown(held: &Permission.Table, kind: Permission.Kind) -> Str {
-  match Permission.status(held, kind) {
-    case Some(state) => match NAMES.get(state) {
-      case Some(name) => name
-      case None => "?"
-    }
-    case None => "checking"
-  }
+  Option.fold(Permission.status(held, kind), |state: Permission.State| Option.unwrapOr(NAMES.get(state), "?"), "checking")
 }
 
 fn view(held: &Permission.Table) -> View.View {

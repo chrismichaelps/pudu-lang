@@ -1,0 +1,42 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Calendar
+
+import Std.Mobile.Stream as Stream
+
+/// A native calendar event returned by `Calendar.query` (`View.CalendarEvents`).
+export type EventItem = {
+  id: Str,
+  title: Str,
+  startEpoch: Str,
+  endEpoch: Str,
+  location: Str
+}
+
+/// Queries calendar events overlapping `[startEpochSec, endEpochSec]` (`View.CalendarEvents`).
+export fn query(reported: UInt32, startEpochSec: UInt32, endEpochSec: UInt32) -> Bytes {
+  bytesOf(Stream.calendarQuery([], reported, startEpochSec, endEpochSec))
+}
+
+/// Deletes a calendar event by native identifier (`View.Completed`).
+export fn delete(reported: UInt32, eventId: Str) -> Bytes {
+  bytesOf(Stream.calendarDelete([], reported, eventId))
+}
+
+/// Parses a newline-separated `id\ttitle\tstart\tend\tlocation` payload from `View.CalendarEvents`.
+export fn parseEvents(payload: Str) -> Array[EventItem] {
+  var out: Array[EventItem] = []
+  if payload == "" { return out }
+  for line in payload.split("\n") {
+    if line != "" {
+      let cols = line.split("\t")
+      let eid = if cols.length() > 0 { cols[0] } else { "" }
+      let title = if cols.length() > 1 { cols[1] } else { "" }
+      let start = if cols.length() > 2 { cols[2] } else { "" }
+      let finish = if cols.length() > 3 { cols[3] } else { "" }
+      let loc = if cols.length() > 4 { cols[4] } else { "" }
+      out = out.push(EventItem{id: eid, title: title, startEpoch: start, endEpoch: finish, location: loc})
+    }
+  }
+  out
+}

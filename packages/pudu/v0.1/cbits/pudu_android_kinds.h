@@ -42,12 +42,33 @@ enum { PUDU_UI_CREATE = 1, PUDU_UI_TEXT = 2, PUDU_UI_APPEND = 3, PUDU_UI_ROOT = 
        PUDU_UI_MEDIA = 75, PUDU_UI_AUDIO = 76, PUDU_UI_DISMISS_KEYBOARD = 77, PUDU_UI_BACK = 78, PUDU_UI_PICK_CONTACT = 79,
        PUDU_UI_PICK_DOCUMENT = 80, PUDU_UI_TAKE_PHOTO = 81, PUDU_UI_RECORD = 82, PUDU_UI_BADGE = 83, PUDU_UI_SECURE = 84,
        PUDU_UI_BRIEF_TOAST = 85, PUDU_UI_SHARE_FILE = 86, PUDU_UI_REVIEW = 87, PUDU_UI_ADD_EVENT = 88, PUDU_UI_COMPOSE_MAIL = 89,
-       PUDU_UI_COMPOSE_MESSAGE = 90, PUDU_UI_INSTRUCTIONS = 152 };
+       PUDU_UI_COMPOSE_MESSAGE = 90, PUDU_UI_HIT_SLOP = 152, PUDU_UI_PREFETCH_IMAGE = 153,
+       PUDU_UI_IMAGE_TINT = 154, PUDU_UI_VIBRATE = 155, PUDU_UI_PRINT_HTML = 156,
+       PUDU_UI_SENSOR_WATCH = 157, PUDU_UI_SCAN_CODE = 158, PUDU_UI_REGISTER_PUSH = 159,
+       PUDU_UI_GRADIENT = 160, PUDU_UI_SCROLL_CONFIG = 161, PUDU_UI_MAP_REGION = 162,
+       PUDU_UI_MEDIA_SEEK = 163, PUDU_UI_MEDIA_VOLUME = 164,
+       PUDU_UI_APP_INFO = 165, PUDU_UI_SCREEN_CAPTURE = 166, PUDU_UI_CELLULAR = 167,
+       PUDU_UI_SYSTEM_UI = 168, PUDU_UI_SPLASH_HIDE = 169, PUDU_UI_APPLE_AUTH = 170,
+       PUDU_UI_SAVE_TO_LIBRARY = 171, PUDU_UI_IMAGE_EDIT = 172, PUDU_UI_VIDEO_THUMB = 173,
+       PUDU_UI_WATCH_HEADING = 174, PUDU_UI_GEOCODE = 175, PUDU_UI_REVERSE_GEOCODE = 176,
+       PUDU_UI_BG_TASK = 177, PUDU_UI_LAUNCH_INTENT = 178, PUDU_UI_CLIP_QUERY = 179,
+       PUDU_UI_CLIP_SET_IMAGE = 180, PUDU_UI_TORCH = 181, PUDU_UI_QUICK_ACTIONS = 182,
+       PUDU_UI_SPEECH_LISTEN = 183, PUDU_UI_GEOFENCE = 184, PUDU_UI_BLE_SCAN = 185,
+       PUDU_UI_NFC_SCAN = 186, PUDU_UI_IAP_QUERY = 187, PUDU_UI_IAP_PURCHASE = 188,
+       PUDU_UI_IAP_RESTORE = 189, PUDU_UI_AUDIO_SESSION = 190, PUDU_UI_AUDIO_RECORD = 191,
+       PUDU_UI_DIAG_QUERY = 192, PUDU_UI_LIVE_PROGRESS = 193,
+       PUDU_UI_KEEP_AWAKE = 194, PUDU_UI_CONTACTS_QUERY = 195, PUDU_UI_CONTACTS_ADD = 196, PUDU_UI_CONTACTS_DELETE = 197,
+       PUDU_UI_CALENDAR_QUERY = 198, PUDU_UI_CALENDAR_DELETE = 199, PUDU_UI_HAPTIC_PLAY = 200,
+       PUDU_UI_LOCALE_QUERY = 201, PUDU_UI_FONT_LOAD = 202,
+       PUDU_UI_NET_DETAILS = 203, PUDU_UI_DOWNLOAD_FILE = 204, PUDU_UI_UPLOAD_FILE = 205,
+       PUDU_UI_REMINDERS_QUERY = 206, PUDU_UI_REMINDERS_ADD = 207, PUDU_UI_REMINDERS_COMPLETE = 208,
+       PUDU_UI_PLUGIN_CALL = 209, PUDU_UI_CUSTOM_PROP = 210,
+       PUDU_UI_INSTRUCTIONS = 211 };
 enum { PUDU_UI_LABEL = 1, PUDU_UI_BUTTON = 2, PUDU_UI_COLUMN = 3, PUDU_UI_ROW = 4, PUDU_UI_FIELD = 5, PUDU_UI_TOGGLE = 6,
        PUDU_UI_SCROLL = 7, PUDU_UI_LIST = 8, PUDU_UI_MATERIAL = 9, PUDU_UI_PROGRESS = 10, PUDU_UI_ACTIVITY = 11,
        PUDU_UI_SLIDER = 12, PUDU_UI_STEPPER = 13, PUDU_UI_SEGMENTS = 14, PUDU_UI_WHEEL = 15, PUDU_UI_DATE = 16,
        PUDU_UI_TEXT_AREA = 17, PUDU_UI_SEARCH = 18, PUDU_UI_SYMBOL = 19, PUDU_UI_PAGES = 20, PUDU_UI_WELL = 21,
-       PUDU_UI_IMAGE = 22, PUDU_UI_CANVAS = 30, PUDU_UI_WEB = 23, PUDU_UI_VIDEO = 24, PUDU_UI_KINDS = 31 };
+       PUDU_UI_IMAGE = 22, PUDU_UI_CANVAS = 30, PUDU_UI_WEB = 23, PUDU_UI_VIDEO = 24, PUDU_UI_CUSTOM = 25, PUDU_UI_KINDS = 31 };
 
 typedef struct {
   jobject (*make)(JNIEnv *);
@@ -79,6 +100,7 @@ static jobject pudu_make_image(JNIEnv *env) { return pudu_bridge_object(env, "im
 static jobject pudu_make_canvas(JNIEnv *env) { return pudu_bridge_object(env, "canvas", "()Landroid/view/View;"); }
 static jobject pudu_make_web(JNIEnv *env) { return pudu_bridge_object(env, "web", "()Landroid/webkit/WebView;"); }
 static jobject pudu_make_video(JNIEnv *env) { return pudu_bridge_object(env, "video", "()Landroid/widget/VideoView;"); }
+static jobject pudu_make_custom(JNIEnv *env) { return pudu_bridge_object(env, "customView", "()Landroid/view/View;"); }
 static void pudu_text_area_drive(JNIEnv *env, jobject view) {
   jstring notes = (*env)->NewStringUTF(env, "Notes");
   pudu_field_fill(env, view, notes);
@@ -124,6 +146,7 @@ static const pudu_kind pudu_kind_table[PUDU_UI_KINDS] = {
   [PUDU_UI_CANVAS] = { .make = pudu_make_canvas },
   [PUDU_UI_WEB] = { .make = pudu_make_web },
   [PUDU_UI_VIDEO] = { .make = pudu_make_video },
+  [PUDU_UI_CUSTOM] = { .make = pudu_make_custom },
 };
 
 #endif

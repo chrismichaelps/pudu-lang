@@ -41,7 +41,7 @@ export fn read(text: Str) -> Option[Declared] {
       let rest = header.drop(opener.length())
       let name = nameOf(rest)
       if !name.isEmpty() {
-        entries = entries.push(Domain.Entry{name: name, kind: kind, moduleName: moduleName, signature: signatureOf(kind, rest.drop(name.length())), documentation: paragraphs(&notes)})
+        entries = entries.push(Domain.Entry{name: name, kind: kind, moduleName: moduleName, signature: signatureOf(kind, rest.drop(name.length())), documentation: paragraphs(&notes), since: "", stability: ""})
       }
       notes = []
       index = last

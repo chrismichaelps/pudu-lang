@@ -5,6 +5,7 @@ import Std.Mobile.Permission as Permission
 import Std.Mobile.Pick as Pick
 import Std.Mobile.System as System
 import Std.Mobile.View as View
+import Std.Option as Option
 
 /// The tags of the buttons and of the answers they ask for.
 const CONTACT: UInt32 = 1u32
@@ -64,7 +65,7 @@ fn main() -> Int {
         model = Model{..model, recording: !model.recording}
       }
       case View.ContactPicked(_tag, found) => {
-        model = Model{..model, contact: match found { case Some(person) => person.name case None => "cancelled" }}
+        model = Model{..model, contact: Option.fold(found, |person: Pick.Contact| person.name, "cancelled")}
       }
       case View.Filed(tag, found) if tag == DOCUMENT => { model = Model{..model, document: shown(&found)} }
       case View.Filed(tag, found) if tag == PHOTO => { model = Model{..model, photo: shown(&found)} }

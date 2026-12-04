@@ -1,0 +1,38 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Cellular
+
+import Std.Mobile.Stream as Stream
+
+/// Cellular radio technology generation.
+export type Generation = Unknown | Gen2 | Gen3 | Gen4 | Gen5
+
+/// Decoded cellular radio and carrier information.
+export type Info = { generation: Generation, carrier: Str, isoCountry: Str }
+
+const CODE_GEN: Map[UInt32, Generation] = mapOf([
+    (0u32, Unknown),
+    (2u32, Gen2),
+    (3u32, Gen3),
+    (4u32, Gen4),
+    (5u32, Gen5)
+  ])
+
+/// Queries cellular radio generation and carrier metadata (`View.CellularInfo`).
+export fn query(reported: UInt32) -> Bytes { bytesOf(Stream.cellular([], reported)) }
+
+/// Decodes a wire generation code into `Generation`.
+export fn generationOf(code: UInt32) -> Generation {
+  match CODE_GEN.get(code) {
+    case Some(gen) => gen
+    case None => Unknown
+  }
+}
+
+/// Decodes `View.CellularInfo(reported, genCode, payload)` into `Info`.
+export fn parse(genCode: UInt32, payload: Str) -> Info {
+  let parts = payload.split("\t")
+  let carrier = if parts.length() >= 1 { parts[0] } else { "" }
+  let iso = if parts.length() >= 2 { parts[1] } else { "" }
+  Info{generation: generationOf(genCode), carrier: carrier, isoCountry: iso}
+}

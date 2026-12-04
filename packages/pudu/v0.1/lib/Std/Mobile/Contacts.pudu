@@ -1,0 +1,46 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Contacts
+
+import Std.Mobile.Stream as Stream
+
+/// A contact record returned by `Contacts.query` (`View.ContactsList`).
+export type Entry = {
+  id: Str,
+  name: Str,
+  phone: Str,
+  email: Str
+}
+
+/// Queries device contacts matching optional `filter` up to `limit` (`View.ContactsList`).
+export fn query(reported: UInt32, limit: UInt32, filter: Str) -> Bytes {
+  let bounded = if limit == 0u32 { 100u32 } else { limit }
+  bytesOf(Stream.contactsQuery([], reported, bounded, filter))
+}
+
+/// Adds a new contact to the device address book (`View.Completed`).
+export fn add(reported: UInt32, givenName: Str, familyName: Str, phone: Str, email: Str) -> Bytes {
+  bytesOf(Stream.contactsAdd([], reported, givenName, familyName, phone, email))
+}
+
+/// Deletes a contact by native identifier (`View.Completed`).
+export fn delete(reported: UInt32, contactId: Str) -> Bytes {
+  bytesOf(Stream.contactsDelete([], reported, contactId))
+}
+
+/// Parses a newline-separated `id\tname\tphone\temail` payload from `View.ContactsList`.
+export fn parseList(payload: Str) -> Array[Entry] {
+  var out: Array[Entry] = []
+  if payload == "" { return out }
+  for line in payload.split("\n") {
+    if line != "" {
+      let cols = line.split("\t")
+      let cid = if cols.length() > 0 { cols[0] } else { "" }
+      let name = if cols.length() > 1 { cols[1] } else { "" }
+      let phone = if cols.length() > 2 { cols[2] } else { "" }
+      let email = if cols.length() > 3 { cols[3] } else { "" }
+      out = out.push(Entry{id: cid, name: name, phone: phone, email: email})
+    }
+  }
+  out
+}

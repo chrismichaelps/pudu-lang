@@ -1,0 +1,55 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Sensors
+
+import Std.Mobile.Stream as Stream
+
+/// Hardware sensor kinds supported by `SENSOR_WATCH`.
+export type Kind = Gyroscope | Magnetometer | Barometer | Pedometer
+
+/// Decoded sensor sample in fixed-point integer units:
+/// - `Gyroscope`: `x, y, z` in milli-rad/s
+/// - `Magnetometer`: `x, y, z` in milli-microtesla
+/// - `Barometer`: `x` pressure in Pa, `y` relative altitude in mm, `z = 0`
+/// - `Pedometer`: `x` steps, `y` distance in mm, `z = 0`
+export type Reading = { kind: Kind, x: Int32, y: Int32, z: Int32 }
+
+const KIND_CODE: Map[Kind, UInt32] = mapOf([
+    (Gyroscope, 1u32),
+    (Magnetometer, 2u32),
+    (Barometer, 3u32),
+    (Pedometer, 4u32)
+  ])
+
+const CODE_KIND: Map[UInt32, Kind] = mapOf([
+    (1u32, Gyroscope),
+    (2u32, Magnetometer),
+    (3u32, Barometer),
+    (4u32, Pedometer)
+  ])
+
+/// Returns the wire code for `kind`.
+export fn kindCode(kind: Kind) -> UInt32 {
+  match KIND_CODE.get(kind) {
+    case Some(code) => code
+    case None => 0u32
+  }
+}
+
+/// Resolves a wire code from `View.SensorRead` back to `Kind`.
+export fn kindFromCode(code: UInt32) -> Option[Kind] { CODE_KIND.get(code) }
+
+/// Starts streaming `kind` at `intervalMs` milliseconds (minimum 10 ms).
+export fn watch(out: Array[UInt8], kind: Kind, intervalMs: UInt32) -> Array[UInt8] {
+  let clamped = if intervalMs < 10u32 { 10u32 } else { intervalMs }
+  Stream.sensorWatch(out, kindCode(kind), clamped)
+}
+
+/// Stops streaming `kind`.
+export fn stop(out: Array[UInt8], kind: Kind) -> Array[UInt8] { Stream.sensorWatch(out, kindCode(kind), 0u32) }
+
+/// Decodes a `View.SensorRead(code, x, y, z)` event payload.
+export fn decode(code: UInt32, x: Int32, y: Int32, z: Int32) -> Option[Reading] {
+  let kind = kindFromCode(code) ?
+  Some(Reading{kind: kind, x: x, y: y, z: z})
+}

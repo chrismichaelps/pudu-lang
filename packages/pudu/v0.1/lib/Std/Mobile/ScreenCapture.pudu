@@ -1,0 +1,27 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.ScreenCapture
+
+import Std.Mobile.Stream as Stream
+
+/// Screen capture prevention and screenshot observation policy.
+export type Policy = { preventCapture: Bool, observeScreenshots: Bool }
+
+/// Encodes `policy` into the `SCREEN_CAPTURE` flag bitmask.
+export fn flagsOf(policy: &Policy) -> UInt32 {
+  let b0 = if policy.preventCapture { 1u32 } else { 0u32 }
+  let b1 = if policy.observeScreenshots { 2u32 } else { 0u32 }
+  b0 | b1
+}
+
+/// Applies `policy` to the active mobile window.
+export fn apply(policy: &Policy) -> Bytes { bytesOf(Stream.screenCapture([], flagsOf(policy))) }
+
+/// Blocks screenshots and screen recordings (`FLAG_SECURE` / secure layer).
+export fn prevent() -> Bytes { apply(&Policy{preventCapture: true, observeScreenshots: false}) }
+
+/// Allows screen capture and stops observing screenshots.
+export fn allow() -> Bytes { apply(&Policy{preventCapture: false, observeScreenshots: false}) }
+
+/// Enables `View.Screenshot` event delivery without blocking capture.
+export fn observe() -> Bytes { apply(&Policy{preventCapture: false, observeScreenshots: true}) }

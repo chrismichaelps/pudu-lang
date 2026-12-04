@@ -1,0 +1,77 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Gradient
+
+import Std.Mobile.Stream as Stream
+
+/// Preset linear gradient axis directions.
+export type Direction = Vertical | Horizontal | DiagonalDown | DiagonalUp
+
+const DIRECTION_START_X: Map[Direction, UInt32] = mapOf([
+    (Vertical, 500u32),
+    (Horizontal, 0u32),
+    (DiagonalDown, 0u32),
+    (DiagonalUp, 0u32)
+  ])
+
+const DIRECTION_START_Y: Map[Direction, UInt32] = mapOf([
+    (Vertical, 0u32),
+    (Horizontal, 500u32),
+    (DiagonalDown, 0u32),
+    (DiagonalUp, 1000u32)
+  ])
+
+const DIRECTION_END_X: Map[Direction, UInt32] = mapOf([
+    (Vertical, 500u32),
+    (Horizontal, 1000u32),
+    (DiagonalDown, 1000u32),
+    (DiagonalUp, 1000u32)
+  ])
+
+const DIRECTION_END_Y: Map[Direction, UInt32] = mapOf([
+    (Vertical, 1000u32),
+    (Horizontal, 500u32),
+    (DiagonalDown, 1000u32),
+    (DiagonalUp, 0u32)
+  ])
+
+fn pick(table: &Map[Direction, UInt32], dir: Direction) -> UInt32 {
+  match table.get(dir) {
+    case Some(v) => v
+    case None => 0u32
+  }
+}
+
+/// Applies a preset directional linear gradient (`0xRRGGBBAA` colors) to `node`.
+export fn apply(
+  out: Array[UInt8],
+  node: UInt32,
+  dir: Direction,
+  startRgba: UInt32,
+  endRgba: UInt32
+) -> Array[UInt8] {
+  Stream.gradient(
+    out,
+    node,
+    pick(&DIRECTION_START_X, dir),
+    pick(&DIRECTION_START_Y, dir),
+    pick(&DIRECTION_END_X, dir),
+    pick(&DIRECTION_END_Y, dir),
+    startRgba,
+    endRgba
+  )
+}
+
+/// Applies a custom linear gradient with permille (`0..1000`) start/end points.
+export fn custom(
+  out: Array[UInt8],
+  node: UInt32,
+  startX: UInt32,
+  startY: UInt32,
+  endX: UInt32,
+  endY: UInt32,
+  startRgba: UInt32,
+  endRgba: UInt32
+) -> Array[UInt8] {
+  Stream.gradient(out, node, startX, startY, endX, endY, startRgba, endRgba)
+}

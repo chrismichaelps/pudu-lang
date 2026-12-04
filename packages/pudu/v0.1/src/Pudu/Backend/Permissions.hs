@@ -44,6 +44,14 @@ data PermissionKind
   | Calendar
   | Bluetooth
   | Motion
+  | Reminders
+  | SpeechRecognition
+  | Tracking
+  | MediaLibrary
+  | FaceId
+  | Phone
+  | Sms
+  | Storage
   deriving stock (Bounded, Enum, Eq, Ord, Show)
 
 {-| A declared permission: its kind and the reason the person reads. -}
@@ -82,6 +90,19 @@ needs = Map.fromList
   , (Bluetooth, Needs "bluetooth" "Bluetooth" ["NSBluetoothAlwaysUsageDescription"] "PUDU_PERMISSION_BLUETOOTH" "CoreBluetooth"
       [("android.permission.BLUETOOTH_CONNECT", Nothing), ("android.permission.BLUETOOTH_SCAN", Nothing), ("android.permission.BLUETOOTH", Just 30)])
   , (Motion, Needs "motion" "Motion" ["NSMotionUsageDescription"] "PUDU_PERMISSION_MOTION" "CoreMotion" [("android.permission.ACTIVITY_RECOGNITION", Nothing)])
+  , (Reminders, Needs "reminders" "Reminders" ["NSRemindersFullAccessUsageDescription", "NSRemindersUsageDescription"] "PUDU_PERMISSION_REMINDERS" "EventKit" [])
+  , (SpeechRecognition, Needs "speech-recognition" "SpeechRecognition" ["NSSpeechRecognitionUsageDescription"] "PUDU_PERMISSION_SPEECH_RECOGNITION" "Speech"
+      [("android.permission.RECORD_AUDIO", Nothing)])
+  , (Tracking, Needs "tracking" "Tracking" ["NSUserTrackingUsageDescription"] "PUDU_PERMISSION_TRACKING" "AppTrackingTransparency" [])
+  , (MediaLibrary, Needs "media-library" "MediaLibrary" ["NSAppleMusicUsageDescription"] "PUDU_PERMISSION_MEDIA_LIBRARY" "MediaPlayer"
+      [("android.permission.READ_MEDIA_AUDIO", Nothing), ("android.permission.READ_EXTERNAL_STORAGE", Just 32)])
+  , (FaceId, Needs "face-id" "FaceId" ["NSFaceIDUsageDescription"] "PUDU_PERMISSION_FACE_ID" "LocalAuthentication" [])
+  , (Phone, Needs "phone" "Phone" [] "PUDU_PERMISSION_PHONE" "Foundation"
+      [("android.permission.CALL_PHONE", Nothing), ("android.permission.READ_PHONE_STATE", Nothing)])
+  , (Sms, Needs "sms" "Sms" [] "PUDU_PERMISSION_SMS" "Foundation"
+      [("android.permission.SEND_SMS", Nothing), ("android.permission.READ_SMS", Nothing)])
+  , (Storage, Needs "storage" "Storage" [] "PUDU_PERMISSION_STORAGE" "Foundation"
+      [("android.permission.READ_MEDIA_IMAGES", Nothing), ("android.permission.READ_MEDIA_VIDEO", Nothing), ("android.permission.READ_MEDIA_AUDIO", Nothing), ("android.permission.READ_EXTERNAL_STORAGE", Just 32)])
   ]
 
 needsOf :: PermissionKind -> Needs

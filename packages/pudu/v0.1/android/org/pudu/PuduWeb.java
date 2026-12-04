@@ -74,7 +74,15 @@ final class PuduWeb {
       view.setTag(R_SOURCE, source);
       view.setVideoURI(remote(source) ? Uri.parse(source) : Uri.parse("file:///android_asset/" + source));
     }
-    view.setOnPreparedListener(player -> player.setLooping(looping));
+    view.setOnPreparedListener(player -> {
+      view.setTag(R_PLAYER, player);
+      player.setLooping(looping);
+      Object vol = view.getTag(R_VOLUME);
+      if (vol instanceof Float) {
+        float v = (Float) vol;
+        player.setVolume(v, v);
+      }
+    });
     view.setOnCompletionListener(player -> {
       if (!looping) PuduBridge.event(ENDED, PuduBridge.tagOf(view), null, 0, null);
     });
@@ -82,8 +90,21 @@ final class PuduWeb {
     else view.pause();
   }
 
-  /** A key for the source a video view shows; view tags with a key need an id, and this one is unique to the host. */
-  private static final int R_SOURCE = 0x7f0f5d01;
+  static void mediaSeek(View view, int millis) {
+    if (view instanceof VideoView) ((VideoView) view).seekTo(Math.max(0, millis));
+  }
+
+  static void mediaVolume(View view, int permille) {
+    float level = Math.max(0, Math.min(1000, permille)) / 1000.0f;
+    view.setTag(R_VOLUME, level);
+    Object player = view.getTag(R_PLAYER);
+    if (player instanceof MediaPlayer) {
+      ((MediaPlayer) player).setVolume(level, level);
+    }
+  }
+
+  /** Keys for per-view media state; unique to the host. */
+  private static final int R_SOURCE = 0x7f0f5d01, R_PLAYER = 0x7f0f5d04, R_VOLUME = 0x7f0f5d05;
 
   static void audio(int tag, boolean playing, boolean looping, String source) {
     MediaPlayer old = sounds.remove(tag);

@@ -129,6 +129,67 @@ const ACTIONS: UInt32 = 148u32
 const FOLLOW: UInt32 = 149u32
 const KEEP: UInt32 = 150u32
 const IMMERSIVE: UInt32 = 151u32
+const HIT_SLOP: UInt32 = 152u32
+const PREFETCH_IMAGE: UInt32 = 153u32
+const IMAGE_TINT: UInt32 = 154u32
+const VIBRATE: UInt32 = 155u32
+const PRINT_HTML: UInt32 = 156u32
+const SENSOR_WATCH: UInt32 = 157u32
+const SCAN_CODE: UInt32 = 158u32
+const REGISTER_PUSH: UInt32 = 159u32
+const GRADIENT: UInt32 = 160u32
+const SCROLL_CONFIG: UInt32 = 161u32
+const MAP_REGION: UInt32 = 162u32
+const MEDIA_SEEK: UInt32 = 163u32
+const MEDIA_VOLUME: UInt32 = 164u32
+const APP_INFO: UInt32 = 165u32
+const SCREEN_CAPTURE: UInt32 = 166u32
+const CELLULAR: UInt32 = 167u32
+const SYSTEM_UI: UInt32 = 168u32
+const SPLASH_HIDE: UInt32 = 169u32
+const APPLE_AUTH: UInt32 = 170u32
+const SAVE_TO_LIBRARY: UInt32 = 171u32
+const IMAGE_EDIT: UInt32 = 172u32
+const VIDEO_THUMB: UInt32 = 173u32
+const WATCH_HEADING: UInt32 = 174u32
+const GEOCODE: UInt32 = 175u32
+const REVERSE_GEOCODE: UInt32 = 176u32
+const BG_TASK: UInt32 = 177u32
+const LAUNCH_INTENT: UInt32 = 178u32
+const CLIP_QUERY: UInt32 = 179u32
+const CLIP_SET_IMAGE: UInt32 = 180u32
+const TORCH: UInt32 = 181u32
+const QUICK_ACTIONS: UInt32 = 182u32
+const SPEECH_LISTEN: UInt32 = 183u32
+const GEOFENCE: UInt32 = 184u32
+const BLE_SCAN: UInt32 = 185u32
+const NFC_SCAN: UInt32 = 186u32
+const IAP_QUERY: UInt32 = 187u32
+const IAP_PURCHASE: UInt32 = 188u32
+const IAP_RESTORE: UInt32 = 189u32
+const AUDIO_SESSION: UInt32 = 190u32
+const AUDIO_RECORD: UInt32 = 191u32
+const DIAG_QUERY: UInt32 = 192u32
+const LIVE_PROGRESS: UInt32 = 193u32
+const KEEP_AWAKE: UInt32 = 194u32
+const CONTACTS_QUERY: UInt32 = 195u32
+const CONTACTS_ADD: UInt32 = 196u32
+const CONTACTS_DELETE: UInt32 = 197u32
+const CALENDAR_QUERY: UInt32 = 198u32
+const CALENDAR_DELETE: UInt32 = 199u32
+const HAPTIC_PLAY: UInt32 = 200u32
+const LOCALE_QUERY: UInt32 = 201u32
+const FONT_LOAD: UInt32 = 202u32
+const NET_DETAILS: UInt32 = 203u32
+const DOWNLOAD_FILE: UInt32 = 204u32
+const UPLOAD_FILE: UInt32 = 205u32
+const REMINDERS_QUERY: UInt32 = 206u32
+const REMINDERS_ADD: UInt32 = 207u32
+const REMINDERS_COMPLETE: UInt32 = 208u32
+const PLUGIN_CALL: UInt32 = 209u32
+const CUSTOM_PROP: UInt32 = 210u32
+/// Control kind for a plugin-registered custom native view container.
+export const CUSTOM_VIEW: UInt32 = 25u32
 const FRAME: UInt32 = 120u32
 const TRANSFORM: UInt32 = 121u32
 const OPACITY: UInt32 = 122u32
@@ -299,6 +360,352 @@ export fn keep(out: Array[UInt8], kept: Str) -> Array[UInt8] { field(words(out, 
 
 /// Hides the system bars and keeps edge swipes for the program, or restores them.
 export fn immersive(out: Array[UInt8], on: Bool) -> Array[UInt8] { words(out, [IMMERSIVE, if on { 1u32 } else { 0u32 }]) }
+
+/// Expands a control's touch hit area outward by `(top, right, bottom, left)` points/dp.
+export fn hitSlop(out: Array[UInt8], node: UInt32, top: UInt32, right: UInt32, bottom: UInt32, left: UInt32) -> Array[UInt8] {
+  words(out, [HIT_SLOP, node, top, right, bottom, left])
+}
+
+/// Prefetches a remote image URL into the host's bounded decoded image cache.
+export fn prefetchImage(out: Array[UInt8], url: Str) -> Array[UInt8] {
+  field(words(out, [PREFETCH_IMAGE]), url)
+}
+
+/// Applies a packed `0xRRGGBBAA` tint color to an image node, or `0u32` to clear tint.
+export fn imageTint(out: Array[UInt8], node: UInt32, rgba: UInt32) -> Array[UInt8] {
+  words(out, [IMAGE_TINT, node, rgba])
+}
+
+/// Triggers device vibration for `durationMs` milliseconds (`0u32` cancels vibration).
+export fn vibrate(out: Array[UInt8], durationMs: UInt32) -> Array[UInt8] {
+  words(out, [VIBRATE, durationMs])
+}
+
+/// Presents the platform print dialog for `html` under `jobName`.
+export fn printHtml(out: Array[UInt8], jobName: Str, html: Str) -> Array[UInt8] {
+  field(field(words(out, [PRINT_HTML]), jobName), html)
+}
+
+/// Starts or stops hardware sensor streaming (`kind`: 1 gyro, 2 mag, 3 baro, 4 pedometer; `intervalMs == 0` stops).
+export fn sensorWatch(out: Array[UInt8], kind: UInt32, intervalMs: UInt32) -> Array[UInt8] {
+  words(out, [SENSOR_WATCH, kind, intervalMs])
+}
+
+/// Opens the native camera barcode/QR code scanner (`formatsMask` bitmask of accepted formats).
+export fn scanCode(out: Array[UInt8], reported: UInt32, formatsMask: UInt32) -> Array[UInt8] {
+  words(out, [SCAN_CODE, reported, formatsMask])
+}
+
+/// Requests remote push notification registration and delivers the device token as `PushToken(reported, token)`.
+export fn registerPush(out: Array[UInt8], reported: UInt32) -> Array[UInt8] {
+  words(out, [REGISTER_PUSH, reported])
+}
+
+/// Applies a GPU linear gradient layer to `node` (start/end coords in 0..1000 permille, packed 0xRRGGBBAA colors).
+export fn gradient(
+  out: Array[UInt8],
+  node: UInt32,
+  startX: UInt32,
+  startY: UInt32,
+  endX: UInt32,
+  endY: UInt32,
+  startRgba: UInt32,
+  endRgba: UInt32
+) -> Array[UInt8] {
+  words(out, [GRADIENT, node, startX, startY, endX, endY, startRgba, endRgba])
+}
+
+/// Configures a scroll container (`flags`: bit 0 paging, bit 1 hideIndicators, bit 2 noBounce).
+export fn scrollConfig(out: Array[UInt8], node: UInt32, flags: UInt32) -> Array[UInt8] {
+  words(out, [SCROLL_CONFIG, node, flags])
+}
+
+/// Sets a map view's visible coordinate region in microdegrees (`1e-6` deg) and display flags (bit 0 showsUser).
+export fn mapRegion(
+  out: Array[UInt8],
+  node: UInt32,
+  latMicro: Int32,
+  lonMicro: Int32,
+  latDeltaMicro: Int32,
+  lonDeltaMicro: Int32,
+  flags: UInt32
+) -> Array[UInt8] {
+  words(
+    out,
+    [
+      MAP_REGION,
+      node,
+      signedWord(latMicro),
+      signedWord(lonMicro),
+      signedWord(latDeltaMicro),
+      signedWord(lonDeltaMicro),
+      flags
+    ]
+  )
+}
+
+/// Seeks a media/video node to `millis` milliseconds.
+export fn mediaSeek(out: Array[UInt8], node: UInt32, millis: UInt32) -> Array[UInt8] {
+  words(out, [MEDIA_SEEK, node, millis])
+}
+
+/// Sets a media/video node's volume in permille (`0u32` muted .. `1000u32` full).
+export fn mediaVolume(out: Array[UInt8], node: UInt32, permille: UInt32) -> Array[UInt8] {
+  words(out, [MEDIA_VOLUME, node, permille])
+}
+
+/// Queries native application metadata (`AppInfo(reported, bundleId\tversion\tbuild\tname)`).
+export fn appInfo(out: Array[UInt8], reported: UInt32) -> Array[UInt8] {
+  words(out, [APP_INFO, reported])
+}
+
+/// Configures screen-capture protection (`flags`: bit 0 preventCapture, bit 1 observeScreenshots).
+export fn screenCapture(out: Array[UInt8], flags: UInt32) -> Array[UInt8] {
+  words(out, [SCREEN_CAPTURE, flags])
+}
+
+/// Queries cellular radio generation and carrier metadata (`CellularInfo(reported, gen, carrier\tiso)`).
+export fn cellular(out: Array[UInt8], reported: UInt32) -> Array[UInt8] {
+  words(out, [CELLULAR, reported])
+}
+
+/// Configures root window background and system navigation bar color (`0xRRGGBBAA`, `barStyle`: 0 auto, 1 light, 2 dark).
+export fn systemUi(out: Array[UInt8], rootBgRgba: UInt32, navBarRgba: UInt32, barStyle: UInt32) -> Array[UInt8] {
+  words(out, [SYSTEM_UI, rootBgRgba, navBarRgba, barStyle])
+}
+
+/// Holds (`0u32`) or dismisses (`1u32`) the native launch splash overlay with optional fade duration in ms.
+export fn splashHide(out: Array[UInt8], hide: Bool, fadeMs: UInt32) -> Array[UInt8] {
+  words(out, [SPLASH_HIDE, if hide { 1u32 } else { 0u32 }, fadeMs])
+}
+
+/// Launches native Sign in with Apple (`scopesMask`: bit 0 fullName, bit 1 email); delivers `AppleAuthed`.
+export fn appleAuth(out: Array[UInt8], reported: UInt32, scopesMask: UInt32, nonce: Str) -> Array[UInt8] {
+  field(words(out, [APPLE_AUTH, reported, scopesMask]), nonce)
+}
+
+/// Saves a local image/video file at `path` into the platform Photos / MediaStore gallery (`SavedToLibrary`).
+export fn saveToLibrary(out: Array[UInt8], reported: UInt32, kind: UInt32, path: Str) -> Array[UInt8] {
+  field(words(out, [SAVE_TO_LIBRARY, reported, kind]), path)
+}
+
+/// Resizes/rotates/flips/compresses a local image file and writes output to temp (`ImageEdited`).
+export fn imageEdit(
+  out: Array[UInt8],
+  reported: UInt32,
+  width: UInt32,
+  height: UInt32,
+  rotateDeg: UInt32,
+  flags: UInt32,
+  quality: UInt32,
+  path: Str
+) -> Array[UInt8] {
+  field(words(out, [IMAGE_EDIT, reported, width, height, rotateDeg, flags, quality]), path)
+}
+
+/// Extracts a still JPEG frame from a video at `timeMs` (`ThumbnailReady`).
+export fn videoThumb(out: Array[UInt8], reported: UInt32, timeMs: UInt32, quality: UInt32, mediaSource: Str) -> Array[UInt8] {
+  field(words(out, [VIDEO_THUMB, reported, timeMs, quality]), mediaSource)
+}
+
+/// Starts (`true`) or stops (`false`) compass heading updates (`View.Heading`).
+export fn watchHeading(out: Array[UInt8], active: Bool) -> Array[UInt8] {
+  words(out, [WATCH_HEADING, if active { 1u32 } else { 0u32 }])
+}
+
+/// Forward-geocodes `address` into microdegrees (`View.Geocoded(reported, ok, "lat\tlon")`).
+export fn geocode(out: Array[UInt8], reported: UInt32, address: Str) -> Array[UInt8] {
+  field(words(out, [GEOCODE, reported]), address)
+}
+
+/// Reverse-geocodes `(latMicro, lonMicro)` into a formatted address (`View.Geocoded`).
+export fn reverseGeocode(out: Array[UInt8], reported: UInt32, latMicro: Int32, lonMicro: Int32) -> Array[UInt8] {
+  words(out, [REVERSE_GEOCODE, reported, signedWord(latMicro), signedWord(lonMicro)])
+}
+
+/// Schedules (`minIntervalSec > 0`) or cancels (`0u32`) a periodic background task (`View.BgTaskFired`).
+export fn bgTask(out: Array[UInt8], reported: UInt32, minIntervalSec: UInt32, flags: UInt32, taskId: Str) -> Array[UInt8] {
+  field(words(out, [BG_TASK, reported, minIntervalSec, flags]), taskId)
+}
+
+/// Launches a system settings screen or platform intent (`View.IntentResult`).
+export fn launchIntent(out: Array[UInt8], reported: UInt32, targetCode: UInt32, action: Str, uri: Str) -> Array[UInt8] {
+  field(field(words(out, [LAUNCH_INTENT, reported, targetCode]), action), uri)
+}
+
+/// Queries clipboard content types (`flags`: bit 0 text, bit 1 url, bit 2 image) and optional image path (`ClipState`).
+export fn clipQuery(out: Array[UInt8], reported: UInt32, readImage: Bool) -> Array[UInt8] {
+  words(out, [CLIP_QUERY, reported, if readImage { 1u32 } else { 0u32 }])
+}
+
+/// Copies a local image file at `path` onto the system clipboard.
+export fn clipSetImage(out: Array[UInt8], path: Str) -> Array[UInt8] {
+  field(words(out, [CLIP_SET_IMAGE]), path)
+}
+
+/// Sets camera LED torch state (`on`: 0/1, `levelPermille`: 0..1000).
+export fn torch(out: Array[UInt8], on: Bool, levelPermille: UInt32) -> Array[UInt8] {
+  words(out, [TORCH, if on { 1u32 } else { 0u32 }, levelPermille])
+}
+
+/// Replaces dynamic home-screen quick actions (`payload` lines of `id\ttitle\tsubtitle\ticon`).
+export fn quickActions(out: Array[UInt8], payload: Str) -> Array[UInt8] {
+  field(words(out, [QUICK_ACTIONS]), payload)
+}
+
+/// Starts (`active = true`) or stops (`false`) speech-to-text recognition (`View.SpeechResult`).
+export fn speechListen(out: Array[UInt8], reported: UInt32, active: Bool, langLocale: Str) -> Array[UInt8] {
+  field(words(out, [SPEECH_LISTEN, reported, if active { 1u32 } else { 0u32 }]), langLocale)
+}
+
+/// Adds (`radiusMeters > 0`) or removes (`0u32`) a circular geofence (`flags`: bit 0 enter, bit 1 exit).
+export fn geofence(
+  out: Array[UInt8],
+  latMicro: Int32,
+  lonMicro: Int32,
+  radiusMeters: UInt32,
+  flags: UInt32,
+  regionId: Str
+) -> Array[UInt8] {
+  field(words(out, [GEOFENCE, signedWord(latMicro), signedWord(lonMicro), radiusMeters, flags]), regionId)
+}
+
+/// Starts (`active = true`) or stops (`false`) BLE peripheral scanning (`View.BleDevice`).
+export fn bleScan(out: Array[UInt8], active: Bool, serviceUuid: Str) -> Array[UInt8] {
+  field(words(out, [BLE_SCAN, if active { 1u32 } else { 0u32 }]), serviceUuid)
+}
+
+/// Starts an NFC NDEF tag read session with optional `prompt` (`View.NfcRead`).
+export fn nfcScan(out: Array[UInt8], reported: UInt32, prompt: Str) -> Array[UInt8] {
+  field(words(out, [NFC_SCAN, reported]), prompt)
+}
+
+/// Queries in-app purchase product metadata (`productIds` newline-separated; delivers `View.IapProducts`).
+export fn iapQuery(out: Array[UInt8], reported: UInt32, productIds: Str) -> Array[UInt8] {
+  field(words(out, [IAP_QUERY, reported]), productIds)
+}
+
+/// Launches the native purchase sheet for `productId` (`View.IapPurchased`).
+export fn iapPurchase(out: Array[UInt8], reported: UInt32, productId: Str) -> Array[UInt8] {
+  field(words(out, [IAP_PURCHASE, reported]), productId)
+}
+
+/// Restores completed non-consumable / subscription purchases (`View.IapPurchased`).
+export fn iapRestore(out: Array[UInt8], reported: UInt32) -> Array[UInt8] {
+  words(out, [IAP_RESTORE, reported])
+}
+
+/// Configures the native audio session (`categoryCode`: 0 ambient, 1 playback, 2 record, 3 playAndRecord; `flags`: b0 mix, b1 bluetooth).
+export fn audioSession(out: Array[UInt8], categoryCode: UInt32, flags: UInt32) -> Array[UInt8] {
+  words(out, [AUDIO_SESSION, categoryCode, flags])
+}
+
+/// Starts (`active = true`) or stops (`false`) AAC audio recording (`View.AudioRecorded`).
+export fn audioRecord(out: Array[UInt8], reported: UInt32, active: Bool, sampleRate: UInt32) -> Array[UInt8] {
+  words(out, [AUDIO_RECORD, reported, if active { 1u32 } else { 0u32 }, sampleRate])
+}
+
+/// Queries thermal state, free storage MB, and total RAM MB (`View.DiagReport`).
+export fn diagQuery(out: Array[UInt8], reported: UInt32) -> Array[UInt8] {
+  words(out, [DIAG_QUERY, reported])
+}
+
+/// Shows/updates (`max > 0`) or dismisses (`max == 0`) an ongoing live progress notification.
+export fn liveProgress(
+  out: Array[UInt8],
+  id: UInt32,
+  current: UInt32,
+  maxProgress: UInt32,
+  title: Str,
+  body: Str
+) -> Array[UInt8] {
+  field(field(words(out, [LIVE_PROGRESS, id, current, maxProgress]), title), body)
+}
+
+/// Prevents (`enabled = true`) or restores (`false`) screen idle sleep.
+export fn keepAwake(out: Array[UInt8], enabled: Bool) -> Array[UInt8] {
+  words(out, [KEEP_AWAKE, if enabled { 1u32 } else { 0u32 }])
+}
+
+/// Queries device contacts matching optional `query` up to `limit` (`View.ContactsList`).
+export fn contactsQuery(out: Array[UInt8], reported: UInt32, limit: UInt32, query: Str) -> Array[UInt8] {
+  field(words(out, [CONTACTS_QUERY, reported, limit]), query)
+}
+
+/// Adds a new contact to the device address book (`View.Completed`).
+export fn contactsAdd(out: Array[UInt8], reported: UInt32, givenName: Str, familyName: Str, phone: Str, email: Str) -> Array[UInt8] {
+  field(field(field(field(words(out, [CONTACTS_ADD, reported]), givenName), familyName), phone), email)
+}
+
+/// Deletes a contact by native identifier (`View.Completed`).
+export fn contactsDelete(out: Array[UInt8], reported: UInt32, contactId: Str) -> Array[UInt8] {
+  field(words(out, [CONTACTS_DELETE, reported]), contactId)
+}
+
+/// Queries calendar events in `[startEpochSec, endEpochSec]` (`View.CalendarEvents`).
+export fn calendarQuery(out: Array[UInt8], reported: UInt32, startEpochSec: UInt32, endEpochSec: UInt32) -> Array[UInt8] {
+  words(out, [CALENDAR_QUERY, reported, startEpochSec, endEpochSec])
+}
+
+/// Deletes a calendar event by native identifier (`View.Completed`).
+export fn calendarDelete(out: Array[UInt8], reported: UInt32, eventId: Str) -> Array[UInt8] {
+  field(words(out, [CALENDAR_DELETE, reported]), eventId)
+}
+
+/// Plays a native haptic pattern (`kind`: 0 selection, 1..5 impact light/med/heavy/rigid/soft, 6..8 notify success/warn/error).
+export fn hapticPlay(out: Array[UInt8], kind: UInt32) -> Array[UInt8] {
+  words(out, [HAPTIC_PLAY, kind])
+}
+
+/// Queries full device locale metadata (`View.LocaleInfo`).
+export fn localeQuery(out: Array[UInt8], reported: UInt32) -> Array[UInt8] {
+  words(out, [LOCALE_QUERY, reported])
+}
+
+/// Registers a custom `.ttf`/`.otf` font file at runtime (`View.FontLoaded`).
+export fn fontLoad(out: Array[UInt8], reported: UInt32, family: Str, path: Str) -> Array[UInt8] {
+  field(field(words(out, [FONT_LOAD, reported]), family), path)
+}
+
+/// Queries detailed network state: transport, metered/VPN/airplane flags, and local IP (`View.NetDetails`).
+export fn netDetails(out: Array[UInt8], reported: UInt32) -> Array[UInt8] {
+  words(out, [NET_DETAILS, reported])
+}
+
+/// Downloads `url` to `destPath` on a background transfer session (`View.TransferProgress`, `View.TransferDone`).
+export fn downloadFile(out: Array[UInt8], reported: UInt32, url: Str, destPath: Str) -> Array[UInt8] {
+  field(field(words(out, [DOWNLOAD_FILE, reported]), url), destPath)
+}
+
+/// Uploads `srcPath` to `url` via HTTP `method` (`View.TransferProgress`, `View.TransferDone`).
+export fn uploadFile(out: Array[UInt8], reported: UInt32, url: Str, srcPath: Str, method: Str) -> Array[UInt8] {
+  field(field(field(words(out, [UPLOAD_FILE, reported]), url), srcPath), method)
+}
+
+/// Queries device reminders (`includeCompleted`: true to include completed items; `View.RemindersList`).
+export fn remindersQuery(out: Array[UInt8], reported: UInt32, includeCompleted: Bool) -> Array[UInt8] {
+  words(out, [REMINDERS_QUERY, reported, if includeCompleted { 1u32 } else { 0u32 }])
+}
+
+/// Creates a reminder with `title`, `notes`, and optional `dueEpochSec` (`0u32` = none; `View.Completed`).
+export fn remindersAdd(out: Array[UInt8], reported: UInt32, dueEpochSec: UInt32, title: Str, notes: Str) -> Array[UInt8] {
+  field(field(words(out, [REMINDERS_ADD, reported, dueEpochSec]), title), notes)
+}
+
+/// Marks a reminder completed (`completed = true`) or incomplete (`View.Completed`).
+export fn remindersComplete(out: Array[UInt8], reported: UInt32, completed: Bool, reminderId: Str) -> Array[UInt8] {
+  field(words(out, [REMINDERS_COMPLETE, reported, if completed { 1u32 } else { 0u32 }]), reminderId)
+}
+
+/// Invokes a registered native plugin handler (`View.PluginEvent(reported, ok, payload)`).
+export fn pluginCall(out: Array[UInt8], reported: UInt32, plugin: Str, method: Str, payload: Str) -> Array[UInt8] {
+  field(field(field(words(out, [PLUGIN_CALL, reported]), plugin), method), payload)
+}
+
+/// Sends a mount or property update (`key` -> `value`) to a custom native view `node`.
+export fn customProp(out: Array[UInt8], node: UInt32, typeName: Str, key: Str, value: Str) -> Array[UInt8] {
+  field(field(field(words(out, [CUSTOM_PROP, node]), typeName), key), value)
+}
 
 /// Shows the share sheet for `message`; SHARED with `reported` answers when it closes.
 export fn share(out: Array[UInt8], reported: UInt32, message: Str) -> Array[UInt8] { field(words(out, [SHARE, reported]), message) }
@@ -492,8 +899,8 @@ export fn notify(out: Array[UInt8], request: UInt32, delaySeconds: UInt32, title
 }
 
 /// Configures screen keep-awake and brightness (`brightnessMilli` in 0..1000, or negative to leave unchanged).
-export fn screenCfg(out: Array[UInt8], keepAwake: Bool, brightnessMilli: Int32) -> Array[UInt8] {
-  words(out, [SCREEN_CFG, if keepAwake { 1u32 } else { 0u32 }, signedWord(brightnessMilli)])
+export fn screenCfg(out: Array[UInt8], stayAwake: Bool, brightnessMilli: Int32) -> Array[UInt8] {
+  words(out, [SCREEN_CFG, if stayAwake { 1u32 } else { 0u32 }, signedWord(brightnessMilli)])
 }
 
 /// Applies native blur/vibrancy (`blurStyle` in `Platform.BLUR_*`) to `node`.

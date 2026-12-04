@@ -1,0 +1,35 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Geofence
+
+import Std.Mobile.Stream as Stream
+
+/// Boundary crossing direction reported by `View.GeofenceEvent`.
+export type Transition = Enter | Exit
+
+/// Circular geographic region in microdegrees (`1e-6` deg) and radius in meters.
+export type Region = {
+  id: Str,
+  latMicro: Int32,
+  lonMicro: Int32,
+  radiusMeters: UInt32,
+  notifyOnEnter: Bool,
+  notifyOnExit: Bool
+}
+
+const CODE_TRANSITION: Map[UInt32, Transition] = mapOf([(1u32, Enter), (2u32, Exit)])
+
+/// Decodes a `View.GeofenceEvent` transition code (`1 = Enter`, `2 = Exit`).
+export fn transitionOf(code: UInt32) -> Option[Transition] { CODE_TRANSITION.get(code) }
+
+/// Starts monitoring `region` (radius clamped to >= 50 meters).
+export fn add(region: &Region) -> Bytes {
+  let radius = if region.radiusMeters < 50u32 { 50u32 } else { region.radiusMeters }
+  let flags = (if region.notifyOnEnter { 1u32 } else { 0u32 }) | (if region.notifyOnExit { 2u32 } else { 0u32 })
+  bytesOf(Stream.geofence([], region.latMicro, region.lonMicro, radius, flags, region.id))
+}
+
+/// Stops monitoring the geofence identified by `regionId`.
+export fn remove(regionId: Str) -> Bytes {
+  bytesOf(Stream.geofence([], 0i32, 0i32, 0u32, 0u32, regionId))
+}

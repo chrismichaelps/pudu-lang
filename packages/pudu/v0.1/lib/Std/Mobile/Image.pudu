@@ -1,0 +1,38 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Image
+
+import Std.Mobile.Stream as Stream
+import Std.Mobile.Theme as Theme
+
+fn packRgba(color: &Theme.Rgba) -> UInt32 {
+  let r = match convertInteger[UInt32](color.red) { case Some(v) => v case None => 0u32 }
+  let g = match convertInteger[UInt32](color.green) { case Some(v) => v case None => 0u32 }
+  let b = match convertInteger[UInt32](color.blue) { case Some(v) => v case None => 0u32 }
+  let a = match convertInteger[UInt32](color.alpha) { case Some(v) => v case None => 0u32 }
+  (r << 24) | (g << 16) | (b << 8) | a
+}
+
+/// Prefetches a remote image URL into the host's bounded decoded image cache.
+export fn prefetch(url: Str) -> Bytes {
+  bytesOf(Stream.prefetchImage([], url))
+}
+
+/// Prefetches multiple remote image URLs in a single commit batch.
+export fn prefetchAll(urls: &Array[Str]) -> Bytes {
+  var out: Array[UInt8] = []
+  for url in *urls {
+    out = Stream.prefetchImage(out, url)
+  }
+  bytesOf(out)
+}
+
+/// Applies an sRGB tint color to an image node.
+export fn tint(node: UInt32, color: &Theme.Rgba) -> Bytes {
+  bytesOf(Stream.imageTint([], node, packRgba(color)))
+}
+
+/// Clears any tint applied to an image node.
+export fn clearTint(node: UInt32) -> Bytes {
+  bytesOf(Stream.imageTint([], node, 0u32))
+}

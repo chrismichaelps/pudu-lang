@@ -1,0 +1,21 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.KeepAwake
+
+import Std.Mobile.Stream as Stream
+
+/// Prevents the device screen from dimming or sleeping while active
+/// (`idleTimerDisabled` on iOS, `FLAG_KEEP_SCREEN_ON` on Android).
+export fn activate() -> Bytes {
+  bytesOf(Stream.keepAwake([], true))
+}
+
+/// Restores normal platform idle-sleep behavior.
+export fn deactivate() -> Bytes {
+  bytesOf(Stream.keepAwake([], false))
+}
+
+/// Sets keep-awake state explicitly.
+export fn set(enabled: Bool) -> Bytes {
+  bytesOf(Stream.keepAwake([], enabled))
+}

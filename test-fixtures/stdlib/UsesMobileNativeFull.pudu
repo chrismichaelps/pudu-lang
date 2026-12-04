@@ -1,0 +1,578 @@
+// Verifies full iOS/Android mobile native modules: Sensors, Scan, Push, Gradient,
+// Scroll, Map, AuthSession, Media.seek/volume, FileSystem, and Events 78-80.
+module UsesMobileNativeFull
+
+import Std.Fs as Fs
+import Std.Mobile.AppleAuth as AppleAuth
+import Std.Mobile.Application as Application
+import Std.Mobile.AudioRecorder as AudioRecorder
+import Std.Mobile.AuthSession as AuthSession
+import Std.Mobile.BackgroundTask as BackgroundTask
+import Std.Mobile.Bluetooth as Bluetooth
+import Std.Mobile.Calendar as Calendar
+import Std.Mobile.Cellular as Cellular
+import Std.Mobile.Clipboard as Clipboard
+import Std.Mobile.Contacts as Contacts
+import Std.Mobile.Database as Database
+import Std.Mobile.Diagnostics as Diagnostics
+import Std.Mobile.Events as Events
+import Std.Mobile.FileSystem as FileSystem
+import Std.Mobile.FileTransfer as FileTransfer
+import Std.Mobile.Font as Font
+import Std.Mobile.Geocoding as Geocoding
+import Std.Mobile.Geofence as Geofence
+import Std.Mobile.Gradient as Gradient
+import Std.Mobile.Haptics as Haptics
+import Std.Mobile.ImageManipulator as ImageManipulator
+import Std.Mobile.Intent as Intent
+import Std.Mobile.KeepAwake as KeepAwake
+import Std.Mobile.LiveProgress as LiveProgress
+import Std.Mobile.Localization as Localization
+import Std.Mobile.Map as Map
+import Std.Mobile.Media as Media
+import Std.Mobile.MediaLibrary as MediaLibrary
+import Std.Mobile.Network as Network
+import Std.Mobile.Nfc as Nfc
+import Std.Mobile.Permission as Permission
+import Std.Mobile.Plugin as Plugin
+import Std.Mobile.Purchases as Purchases
+import Std.Mobile.Push as Push
+import Std.Mobile.QuickActions as QuickActions
+import Std.Mobile.Reminders as Reminders
+import Std.Mobile.Scan as Scan
+import Std.Mobile.ScreenCapture as ScreenCapture
+import Std.Mobile.Scroll as Scroll
+import Std.Mobile.Sensors as Sensors
+import Std.Mobile.SpeechRecognition as SpeechRecognition
+import Std.Mobile.Splash as Splash
+import Std.Mobile.Stream as Stream
+import Std.Mobile.Style as Style
+import Std.Mobile.SystemUi as SystemUi
+import Std.Mobile.Theme as Theme
+import Std.Mobile.Torch as Torch
+import Std.Mobile.Updates as Updates
+import Std.Mobile.VideoThumbnail as VideoThumbnail
+import Std.Mobile.View as View
+
+fn wordAt(bytes: &Array[UInt8], offset: Int) -> UInt32 {
+  let b0 = match convertInteger[UInt32](bytes[offset]) { case Some(v) => v case None => 0u32 }
+  let b1 = match convertInteger[UInt32](bytes[offset + 1]) { case Some(v) => v case None => 0u32 }
+  let b2 = match convertInteger[UInt32](bytes[offset + 2]) { case Some(v) => v case None => 0u32 }
+  let b3 = match convertInteger[UInt32](bytes[offset + 3]) { case Some(v) => v case None => 0u32 }
+  b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+}
+
+export fn main() -> Int {
+  var passed = 0
+
+  // 1. Sensors watch/stop wire encoding + clamping + decode
+  let sw = Sensors.watch([], Sensors.Gyroscope, 5u32)
+  if wordAt(&sw, 0) == 157u32 && wordAt(&sw, 4) == 1u32 && wordAt(&sw, 8) == 10u32 {
+    passed = passed + 1
+  }
+  let ss = Sensors.stop([], Sensors.Barometer)
+  if wordAt(&ss, 0) == 157u32 && wordAt(&ss, 4) == 3u32 && wordAt(&ss, 8) == 0u32 {
+    passed = passed + 1
+  }
+  match Sensors.decode(4u32, 1250i32, 940000i32, 0i32) {
+    case Some(r) => if r.x == 1250i32 && r.y == 940000i32 { passed = passed + 1 }
+    case None => {}
+  }
+
+  // 2. Scan bitmask factory + wire encoding
+  let fmts: Array[Scan.Format] = [Scan.Qr, Scan.Ean13, Scan.Code128]
+  if Scan.maskOf(&fmts) == 11u32 { passed = passed + 1 }
+  let emptyFmts: Array[Scan.Format] = []
+  if Scan.maskOf(&emptyFmts) == Scan.ALL_FORMATS { passed = passed + 1 }
+  let sc = Scan.scan([], 9u32, &fmts)
+  if wordAt(&sc, 0) == 158u32 && wordAt(&sc, 4) == 9u32 && wordAt(&sc, 8) == 11u32 {
+    passed = passed + 1
+  }
+
+  // 3. Push token registration wire encoding + helper
+  let pr = Push.register([], 42u32)
+  if wordAt(&pr, 0) == 159u32 && wordAt(&pr, 4) == 42u32 && Push.isRegistered("abc123") && !Push.isRegistered("") {
+    passed = passed + 1
+  }
+
+  // 4. Gradient preset factory + wire encoding
+  let gr = Gradient.apply([], 7u32, Gradient.Vertical, 4278190335u32, 65535u32)
+  if wordAt(&gr, 0) == 160u32 && wordAt(&gr, 4) == 7u32 && wordAt(&gr, 8) == 500u32 && wordAt(&gr, 12) == 0u32 && wordAt(&gr, 20) == 1000u32 {
+    passed = passed + 1
+  }
+
+  // 5. Scroll config bitmask + wire encoding
+  let carousel = Scroll.carousel()
+  let scfg = Scroll.apply([], 3u32, &carousel)
+  if wordAt(&scfg, 0) == 161u32 && wordAt(&scfg, 4) == 3u32 && wordAt(&scfg, 8) == 7u32 {
+    passed = passed + 1
+  }
+
+  // 6. Map region microdegrees + wire encoding
+  let reg = Map.centered(Map.fromMilliDegrees(37775i32), Map.fromMilliDegrees(-122419i32), 25000i32, true)
+  let mr = Map.setRegion([], 5u32, &reg)
+  if wordAt(&mr, 0) == 162u32 && wordAt(&mr, 4) == 5u32 && wordAt(&mr, 24) == 1u32 {
+    passed = passed + 1
+  }
+
+  // 7. Media seek + volume clamping + wire encoding
+  let sk = Media.seek(4u32, 15000u32).toArray()
+  if wordAt(&sk, 0) == 163u32 && wordAt(&sk, 4) == 4u32 && wordAt(&sk, 8) == 15000u32 {
+    passed = passed + 1
+  }
+  let vol = Media.volume(4u32, 1500u32).toArray()
+  if wordAt(&vol, 0) == 164u32 && wordAt(&vol, 4) == 4u32 && wordAt(&vol, 8) == 1000u32 {
+    passed = passed + 1
+  }
+
+  // 8. AuthSession RFC 7636 PKCE S256 test vector + URL builder + callback verification
+  // RFC 7636 Appendix B: verifier "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk" ->
+  // challenge "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+  let challenge = AuthSession.codeChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", AuthSession.S256)
+  if challenge == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM" {
+    passed = passed + 1
+  }
+  let authReq = AuthSession.Request {
+    authorizeEndpoint: "https://auth.example.com/authorize",
+    clientId: "pudu-app",
+    redirectUri: "myapp://callback",
+    scopes: "openid",
+    state: "xyz123",
+    codeVerifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    method: AuthSession.S256
+  }
+  let url = AuthSession.authorizeUrl(&authReq)
+  if url.indexOf("code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM") >= 0 && url.indexOf("code_challenge_method=S256") >= 0 {
+    passed = passed + 1
+  }
+  match AuthSession.parseCallback("xyz123", "myapp://callback?code=auth-42&state=xyz123") {
+    case AuthSession.Authorized(code, st) => if code == "auth-42" && st == "xyz123" { passed = passed + 1 }
+    case _ => {}
+  }
+  match AuthSession.parseCallback("xyz123", "myapp://callback?code=auth-42&state=wrong") {
+    case AuthSession.StateMismatch => { passed = passed + 1 }
+    case _ => {}
+  }
+  match AuthSession.parseCallback("xyz123", "myapp://callback?error=access_denied&error_description=cancelled") {
+    case AuthSession.Denied(e, d) => if e == "access_denied" && d == "cancelled" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 9. FileSystem dirs parsing, traversal rejection, and atomic round-trip
+  match Fs.withTemporaryDirectory("pudu-mfs-", fn(tmp: Str) -> Result[Bool, Fs.FsError] {
+      let payload = tmp + "\t" + tmp + "\t" + tmp
+      match FileSystem.parseDirs(payload) {
+        case None => Ok(false)
+        case Some(dirs) => {
+          let blocked = match FileSystem.resolve(&dirs, FileSystem.Documents, "../escape.txt") {
+            case Err(Fs.OutsideBase(_)) => true
+            case _ => false
+          }
+          FileSystem.writeText(&dirs, FileSystem.Documents, "hello.txt", "pudu-native") ?
+          let got = FileSystem.readText(&dirs, FileSystem.Documents, "hello.txt") ?
+          let ok = blocked && FileSystem.exists(&dirs, FileSystem.Documents, "hello.txt") && got == "pudu-native"
+          FileSystem.delete(&dirs, FileSystem.Documents, "hello.txt") ?
+          Ok(ok && !FileSystem.exists(&dirs, FileSystem.Documents, "hello.txt"))
+        }
+      }
+    }) {
+    case Ok(true) => { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 10. Events 78, 79, 80 wire decoding
+  let ev78 = Events.eventWithWords((78u64 << 32) | 2u64, "", 0u32, [100i32, -200i32, 300i32])
+  match ev78 {
+    case View.SensorRead(k, x, y, z) => if k == 2u32 && x == 100i32 && y == -200i32 && z == 300i32 { passed = passed + 1 }
+    case _ => {}
+  }
+  let ev79 = Events.eventWithWords((79u64 << 32) | 9u64, "https://pudu.dev/qr", 0u32, [])
+  match ev79 {
+    case View.Scanned(t, s) => if t == 9u32 && s == "https://pudu.dev/qr" { passed = passed + 1 }
+    case _ => {}
+  }
+  let ev80 = Events.eventWithWords((80u64 << 32) | 42u64, "deadbeef01", 0u32, [])
+  match ev80 {
+    case View.PushToken(t, tok) => if t == 42u32 && tok == "deadbeef01" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 11. Application metadata (165 / 81)
+  let ai = Application.query(5u32).toArray()
+  if wordAt(&ai, 0) == 165u32 && wordAt(&ai, 4) == 5u32 { passed = passed + 1 }
+  match Events.eventWithWords((81u64 << 32) | 5u64, "com.pudu.app\t1.2.3\t42\tPudu", 0u32, []) {
+    case View.AppInfo(t, payload) => {
+      match Application.parse(payload) {
+        case Some(info) => if t == 5u32 && info.bundleId == "com.pudu.app" && Application.displayVersion(&info) == "1.2.3 (42)" { passed = passed + 1 }
+        case None => {}
+      }
+    }
+    case _ => {}
+  }
+
+  // 12. ScreenCapture policy (166 / 82)
+  let scp = ScreenCapture.prevent().toArray()
+  if wordAt(&scp, 0) == 166u32 && wordAt(&scp, 4) == 1u32 { passed = passed + 1 }
+  match Events.eventWithWords((82u64 << 32), "", 0u32, []) {
+    case View.Screenshot => { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 13. Cellular generation (167 / 83)
+  let cel = Cellular.query(6u32).toArray()
+  if wordAt(&cel, 0) == 167u32 && wordAt(&cel, 4) == 6u32 { passed = passed + 1 }
+  match Events.eventWithWords((83u64 << 32) | 6u64, "PuduTel\tus", 5u32, []) {
+    case View.CellularInfo(t, gen, payload) => {
+      let info = Cellular.parse(gen, payload)
+      match info.generation {
+        case Cellular.Gen5 => if t == 6u32 && info.carrier == "PuduTel" && info.isoCountry == "us" { passed = passed + 1 }
+        case _ => {}
+      }
+    }
+    case _ => {}
+  }
+
+  // 14. SystemUi (168) + Splash (169)
+  let sui = SystemUi.configure(4278190335u32, 255u32, SystemUi.Dark).toArray()
+  if wordAt(&sui, 0) == 168u32 && wordAt(&sui, 4) == 4278190335u32 && wordAt(&sui, 12) == 2u32 { passed = passed + 1 }
+  let sph = Splash.fadeOut(300u32).toArray()
+  if wordAt(&sph, 0) == 169u32 && wordAt(&sph, 4) == 1u32 && wordAt(&sph, 8) == 300u32 { passed = passed + 1 }
+
+  // 15. AppleAuth (170 / 84)
+  let aScopes: Array[AppleAuth.Scope] = [AppleAuth.FullName, AppleAuth.Email]
+  let aa = AppleAuth.signIn(7u32, &aScopes, "nonce-1").toArray()
+  if wordAt(&aa, 0) == 170u32 && wordAt(&aa, 4) == 7u32 && wordAt(&aa, 8) == 3u32 { passed = passed + 1 }
+  match Events.eventWithWords((84u64 << 32) | 7u64, "uid-1\tjwt-2\tcode-3\ta@b.c\tAda", 1u32, []) {
+    case View.AppleAuthed(t, ok, payload) => {
+      match AppleAuth.parse(ok, payload) {
+        case Some(cred) => if t == 7u32 && cred.userId == "uid-1" && cred.email == "a@b.c" { passed = passed + 1 }
+        case None => {}
+      }
+    }
+    case _ => {}
+  }
+
+  // 16. MediaLibrary save (171 / 85)
+  let ml = MediaLibrary.saveVideo(8u32, "/tmp/clip.mp4").toArray()
+  if wordAt(&ml, 0) == 171u32 && wordAt(&ml, 4) == 8u32 && wordAt(&ml, 8) == 2u32 { passed = passed + 1 }
+  match Events.eventWithWords((85u64 << 32) | 8u64, "", 1u32, []) {
+    case View.SavedToLibrary(t, ok) => if t == 8u32 && ok { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 17. Mobile Database sandboxed URI & WAL options
+  let dbDirs = FileSystem.Directories{documents: "/sandbox/docs", cache: "/sandbox/cache", temp: "/sandbox/tmp"}
+  match Database.uriIn(&dbDirs, FileSystem.Documents, "app.db") {
+    case Ok(uri) => if uri == "sqlite:/sandbox/docs/app.db" { passed = passed + 1 }
+    case Err(_) => {}
+  }
+  match Database.uriIn(&dbDirs, FileSystem.Documents, "../escape.db") {
+    case Err(Fs.OutsideBase(_)) => { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 18. ImageManipulator (172 / 86) + VideoThumbnail (173 / 87)
+  let ie = ImageManipulator.resize(9u32, "/tmp/in.png", 640u32, 480u32, 90u32).toArray()
+  if wordAt(&ie, 0) == 172u32 && wordAt(&ie, 4) == 9u32 && wordAt(&ie, 8) == 640u32 && wordAt(&ie, 24) == 90u32 { passed = passed + 1 }
+  match Events.eventWithWords((86u64 << 32) | 9u64, "/tmp/out.jpg", 1u32, []) {
+    case View.ImageEdited(t, ok, p) => if t == 9u32 && ok && p == "/tmp/out.jpg" { passed = passed + 1 }
+    case _ => {}
+  }
+  let vt = VideoThumbnail.firstFrame(10u32, "/tmp/clip.mp4").toArray()
+  if wordAt(&vt, 0) == 173u32 && wordAt(&vt, 4) == 10u32 && wordAt(&vt, 8) == 0u32 && wordAt(&vt, 12) == 80u32 { passed = passed + 1 }
+  match Events.eventWithWords((87u64 << 32) | 10u64, "/tmp/thumb.jpg", 1u32, []) {
+    case View.ThumbnailReady(t, ok, p) => if t == 10u32 && ok && p == "/tmp/thumb.jpg" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 19. Geocoding & Compass Heading (174..176 / 88..89)
+  let wh = Geocoding.watchHeading(true).toArray()
+  if wordAt(&wh, 0) == 174u32 && wordAt(&wh, 4) == 1u32 { passed = passed + 1 }
+  let gc = Geocoding.geocode(11u32, "San Francisco").toArray()
+  if wordAt(&gc, 0) == 175u32 && wordAt(&gc, 4) == 11u32 { passed = passed + 1 }
+  let rgc = Geocoding.reverseGeocode(12u32, 37775000i32, -122419000i32).toArray()
+  if wordAt(&rgc, 0) == 176u32 && wordAt(&rgc, 4) == 12u32 { passed = passed + 1 }
+  match Events.eventWithWords((88u64 << 32), "", 0u32, [90000i32, 91500i32, 5000i32]) {
+    case View.Heading(mag, tru, acc) => {
+      let c = Geocoding.compassOf(mag, tru, acc)
+      if c.magneticMilli == 90000i32 && c.trueMilli == 91500i32 { passed = passed + 1 }
+    }
+    case _ => {}
+  }
+  match Events.eventWithWords((89u64 << 32) | 11u64, "37775000\t-122419000", 1u32, []) {
+    case View.Geocoded(t, ok, p) => if t == 11u32 && ok && p == "37775000\t-122419000" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 20. BackgroundTask (177 / 90)
+  let bgo = BackgroundTask.Options{minIntervalSec: 300u32, requiresNetwork: true, requiresCharging: false}
+  let bg = BackgroundTask.schedule(13u32, "com.pudu.sync", &bgo).toArray()
+  if wordAt(&bg, 0) == 177u32 && wordAt(&bg, 4) == 13u32 && wordAt(&bg, 8) == 900u32 && wordAt(&bg, 12) == 1u32 { passed = passed + 1 }
+  match Events.eventWithWords((90u64 << 32) | 13u64, "com.pudu.sync", 0u32, []) {
+    case View.BgTaskFired(t, id) => if t == 13u32 && id == "com.pudu.sync" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 21. Intent (178 / 91) + Rich Clipboard (179..180 / 92)
+  let it = Intent.openSettings(14u32, Intent.Notifications).toArray()
+  if wordAt(&it, 0) == 178u32 && wordAt(&it, 4) == 14u32 && wordAt(&it, 8) == 5u32 { passed = passed + 1 }
+  match Events.eventWithWords((91u64 << 32) | 14u64, "", 1u32, []) {
+    case View.IntentResult(t, ok) => if t == 14u32 && ok { passed = passed + 1 }
+    case _ => {}
+  }
+  let cq = Clipboard.readImage(15u32).toArray()
+  let cs = Clipboard.setImage("/tmp/pic.png").toArray()
+  if wordAt(&cq, 0) == 179u32 && wordAt(&cq, 8) == 1u32 && wordAt(&cs, 0) == 180u32 { passed = passed + 1 }
+  match Events.eventWithWords((92u64 << 32) | 15u64, "/tmp/clip.png", 5u32, []) {
+    case View.ClipState(t, flags, p) => {
+      let st = Clipboard.decode(flags, p)
+      if t == 15u32 && st.hasText && !st.hasUrl && st.hasImage && st.imagePath == "/tmp/clip.png" { passed = passed + 1 }
+    }
+    case _ => {}
+  }
+
+  // 22. Unified 19-kind Permissions API (requestMultiple, blocked/missing/allAllowed helpers)
+  if Permission.allKinds().length() == 19 && Permission.key(Permission.SpeechRecognition) == "speech-recognition" && Permission.key(Permission.Tracking) == "tracking" && Permission.key(Permission.Storage) == "storage" {
+    passed = passed + 1
+  }
+  let multi = Permission.requestMultiple(&[Permission.Camera, Permission.Location, Permission.Notifications]).toArray()
+  if multi.length() == 24 && wordAt(&multi, 0) == 52u32 && wordAt(&multi, 4) == 0u32 && wordAt(&multi, 8) == 52u32 && wordAt(&multi, 12) == 4u32 && wordAt(&multi, 16) == 52u32 && wordAt(&multi, 20) == 6u32 {
+    passed = passed + 1
+  }
+  let ptab = Permission.recorded(
+    Permission.recorded(
+      Permission.recorded(Permission.table(), Permission.Camera, Permission.Granted),
+      Permission.Location,
+      Permission.Blocked
+    ),
+    Permission.Notifications,
+    Permission.NotAsked
+  )
+  let reqs: Array[Permission.Kind] = [Permission.Camera, Permission.Location, Permission.Notifications]
+  if !Permission.allAllowed(&ptab, &reqs) && Permission.anyBlocked(&ptab, &reqs) && Permission.blocked(&ptab, &reqs).length() == 1 && Permission.missing(&ptab, &reqs).length() == 2 && Permission.isBlocked(Permission.Blocked) && Permission.canRequest(Permission.Denied) && Permission.isUnavailable(Permission.Unavailable) {
+    passed = passed + 1
+  }
+
+  // 23. Torch (181) + QuickActions (182 / 93)
+  let ton = Torch.setLevel(1500u32).toArray()
+  let toff = Torch.off().toArray()
+  if wordAt(&ton, 0) == 181u32 && wordAt(&ton, 4) == 1u32 && wordAt(&ton, 8) == 1000u32 && wordAt(&toff, 4) == 0u32 { passed = passed + 1 }
+  let qas: Array[QuickActions.Action] = [
+    QuickActions.Action{id: "new", title: "New Note", subtitle: "Compose", icon: "plus"}
+  ]
+  let qa = QuickActions.set(&qas).toArray()
+  if wordAt(&qa, 0) == 182u32 && QuickActions.encode(&qas) == "new\tNew Note\tCompose\tplus" { passed = passed + 1 }
+  match Events.eventWithWords((93u64 << 32), "new", 0u32, []) {
+    case View.QuickAction(id) => if id == "new" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 24. SpeechRecognition (183 / 94) + Geofence (184 / 95)
+  let stt = SpeechRecognition.start(16u32, "en-US").toArray()
+  if wordAt(&stt, 0) == 183u32 && wordAt(&stt, 4) == 16u32 && wordAt(&stt, 8) == 1u32 { passed = passed + 1 }
+  match Events.eventWithWords((94u64 << 32) | 16u64, "hello pudu", 1u32, []) {
+    case View.SpeechResult(t, isFinal, txt) => if t == 16u32 && isFinal && txt == "hello pudu" { passed = passed + 1 }
+    case _ => {}
+  }
+  let gf = Geofence.add(&Geofence.Region{id: "hq", latMicro: 37775000i32, lonMicro: -122419000i32, radiusMeters: 10u32, notifyOnEnter: true, notifyOnExit: true}).toArray()
+  if wordAt(&gf, 0) == 184u32 && wordAt(&gf, 12) == 50u32 && wordAt(&gf, 16) == 3u32 { passed = passed + 1 }
+  match Events.eventWithWords((95u64 << 32), "hq", 1u32, []) {
+    case View.GeofenceEvent(tr, id) => {
+      match Geofence.transitionOf(tr) {
+        case Some(Geofence.Enter) => if id == "hq" { passed = passed + 1 }
+        case _ => {}
+      }
+    }
+    case _ => {}
+  }
+
+  // 25. Bluetooth BLE (185 / 96) + NFC NDEF (186 / 97)
+  let ble = Bluetooth.startScan("180D").toArray()
+  let bleStop = Bluetooth.stopScan().toArray()
+  if wordAt(&ble, 0) == 185u32 && wordAt(&ble, 4) == 1u32 && wordAt(&bleStop, 4) == 0u32 { passed = passed + 1 }
+  match Events.eventWithWords((96u64 << 32), "AA:BB:CC\tHeartRate", 4294967236u32, []) {
+    case View.BleDevice(rssi, payload) => {
+      match Bluetooth.parse(rssi, payload) {
+        case Some(p) => if p.id == "AA:BB:CC" && p.name == "HeartRate" && p.rssi == -60i32 { passed = passed + 1 }
+        case None => {}
+      }
+    }
+    case _ => {}
+  }
+  let nfc = Nfc.scan(17u32, "Hold near tag").toArray()
+  if wordAt(&nfc, 0) == 186u32 && wordAt(&nfc, 4) == 17u32 { passed = passed + 1 }
+  match Events.eventWithWords((97u64 << 32) | 17u64, "ndef:pudu", 1u32, []) {
+    case View.NfcRead(t, ok, payload) => if t == 17u32 && ok && payload == "ndef:pudu" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 26. In-App Purchases (187..189 / 98..99)
+  let iapQ = Purchases.query(18u32, &["pro_monthly", "pro_yearly"]).toArray()
+  let iapP = Purchases.purchase(18u32, "pro_monthly").toArray()
+  let iapR = Purchases.restore(18u32).toArray()
+  if wordAt(&iapQ, 0) == 187u32 && wordAt(&iapP, 0) == 188u32 && wordAt(&iapR, 0) == 189u32 { passed = passed + 1 }
+  match Events.eventWithWords((98u64 << 32) | 18u64, "pro_monthly\tPro\t$9.99\tMonthly", 0u32, []) {
+    case View.IapProducts(t, cat) => {
+      let prods = Purchases.parseProducts(cat)
+      if t == 18u32 && prods.length() == 1 && prods[0].id == "pro_monthly" { passed = passed + 1 }
+    }
+    case _ => {}
+  }
+  match Events.eventWithWords((99u64 << 32) | 18u64, "pro_monthly", 1u32, []) {
+    case View.IapPurchased(t, ok, pid) => if t == 18u32 && ok && pid == "pro_monthly" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 27. AudioRecorder & AudioSession (190..191 / 100)
+  let asess = AudioRecorder.configureSession(&AudioRecorder.SessionConfig{category: AudioRecorder.PlayAndRecord, mixWithOthers: true, allowBluetooth: true}).toArray()
+  if wordAt(&asess, 0) == 190u32 && wordAt(&asess, 4) == 3u32 && wordAt(&asess, 8) == 3u32 { passed = passed + 1 }
+  let arec = AudioRecorder.start(19u32, 0u32).toArray()
+  let astop = AudioRecorder.stop(19u32).toArray()
+  if wordAt(&arec, 0) == 191u32 && wordAt(&arec, 8) == 1u32 && wordAt(&arec, 12) == 44100u32 && wordAt(&astop, 8) == 0u32 { passed = passed + 1 }
+  match Events.eventWithWords((100u64 << 32) | 19u64, "/tmp/rec.m4a", 1u32, []) {
+    case View.AudioRecorded(t, ok, p) => if t == 19u32 && ok && p == "/tmp/rec.m4a" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 28. Diagnostics (192 / 101) + LiveProgress (193)
+  let dq = Diagnostics.query(20u32).toArray()
+  if wordAt(&dq, 0) == 192u32 && wordAt(&dq, 4) == 20u32 { passed = passed + 1 }
+  match Events.eventWithWords((101u64 << 32) | 20u64, "24000\t8192", 2u32, []) {
+    case View.DiagReport(t, th, payload) => {
+      let rep = Diagnostics.parse(th, payload)
+      match rep.thermal {
+        case Diagnostics.Serious => if t == 20u32 && rep.freeDiskMb == "24000" && rep.totalRamMb == "8192" { passed = passed + 1 }
+        case _ => {}
+      }
+    }
+    case _ => {}
+  }
+  let lp = LiveProgress.update(1u32, 150u32, 100u32, "Sync", "Uploading").toArray()
+  let lpd = LiveProgress.dismiss(1u32).toArray()
+  if wordAt(&lp, 0) == 193u32 && wordAt(&lp, 8) == 100u32 && wordAt(&lp, 12) == 100u32 && wordAt(&lpd, 12) == 0u32 { passed = passed + 1 }
+
+  // 29. Mobile Style API + Auto-Updates (Updates)
+  let spec = Style.Spec{textStyle: Some(Theme.Headline), role: Some(Theme.Accent), material: Some(Theme.Thin), animated: true}
+  let styledView = Style.apply(&spec, View.Label("Hello"))
+  let (_, styledStream) = View.mount(&styledView)
+  if styledStream.length() > 0 { passed = passed + 1 }
+
+  let manifestJson = "\{\"version\":\"1.2.0\",\"build\":42,\"mandatory\":true,\"releaseNotes\":\"Faster sync\",\"downloadUrl\":\"https://cdn.pudu.org/1.2.0.bundle\",\"storeUrl\":\"https://apps.apple.com/app/id123\",\"sha256\":\"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\",\"minOs\":\"15.0\"\}"
+  match Updates.parseManifest(manifestJson, "1.0.0") {
+    case Updates.UpdateAvailable(rel) => {
+      if rel.version == "1.2.0" && rel.build == 42 && rel.mandatory && Updates.verifyDigest("hello", rel.sha256) && !Updates.verifyDigest("tampered", rel.sha256) {
+        passed = passed + 1
+      }
+      let storeStream = Updates.openStore(21u32, &rel).toArray()
+      if wordAt(&storeStream, 0) == 178u32 && wordAt(&storeStream, 4) == 21u32 { passed = passed + 1 }
+    }
+    case _ => {}
+  }
+  match Updates.parseManifest(manifestJson, "1.2.0") {
+    case Updates.UpToDate => { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 30. KeepAwake (194), Contacts (195..197/102), Calendar (198..199/103), Haptics (200), Localization (201/104), Font (202/105)
+  let kaOn = KeepAwake.activate().toArray()
+  let kaOff = KeepAwake.deactivate().toArray()
+  if wordAt(&kaOn, 0) == 194u32 && wordAt(&kaOn, 4) == 1u32 && wordAt(&kaOff, 4) == 0u32 { passed = passed + 1 }
+
+  let cq2 = Contacts.query(22u32, 50u32, "Ada").toArray()
+  let ca = Contacts.add(23u32, "Ada", "Lovelace", "+1555", "ada@pudu.org").toArray()
+  let cd = Contacts.delete(24u32, "c-1").toArray()
+  if wordAt(&cq2, 0) == 195u32 && wordAt(&ca, 0) == 196u32 && wordAt(&cd, 0) == 197u32 { passed = passed + 1 }
+  match Events.eventWithWords((102u64 << 32) | 22u64, "c-1\tAda Lovelace\t+1555\tada@pudu.org", 0u32, []) {
+    case View.ContactsList(t, payload) => {
+      let list = Contacts.parseList(payload)
+      if t == 22u32 && list.length() == 1 && list[0].name == "Ada Lovelace" { passed = passed + 1 }
+    }
+    case _ => {}
+  }
+
+  let calQ = Calendar.query(25u32, 1000u32, 2000u32).toArray()
+  let calD = Calendar.delete(26u32, "e-1").toArray()
+  if wordAt(&calQ, 0) == 198u32 && wordAt(&calD, 0) == 199u32 { passed = passed + 1 }
+  match Events.eventWithWords((103u64 << 32) | 25u64, "e-1\tLaunch\t1000\t2000\tHQ", 0u32, []) {
+    case View.CalendarEvents(t, payload) => {
+      let evs = Calendar.parseEvents(payload)
+      if t == 25u32 && evs.length() == 1 && evs[0].title == "Launch" { passed = passed + 1 }
+    }
+    case _ => {}
+  }
+
+  let hp = Haptics.play(Haptics.NotifySuccess).toArray()
+  if wordAt(&hp, 0) == 200u32 && wordAt(&hp, 4) == 6u32 { passed = passed + 1 }
+
+  let lq = Localization.query(27u32).toArray()
+  if wordAt(&lq, 0) == 201u32 && wordAt(&lq, 4) == 27u32 { passed = passed + 1 }
+  match Events.eventWithWords((104u64 << 32) | 27u64, "es-PR\tPR\tUSD\tAmerica/Puerto_Rico", 3u32, []) {
+    case View.LocaleInfo(t, flags, payload) => {
+      let loc = Localization.parse(flags, payload)
+      if t == 27u32 && loc.regionCode == "PR" && loc.uses24Hour && loc.usesMetric && !loc.isRtl { passed = passed + 1 }
+    }
+    case _ => {}
+  }
+
+  let fl = Font.load(28u32, "Inter", "assets/Inter.ttf").toArray()
+  if wordAt(&fl, 0) == 202u32 && wordAt(&fl, 4) == 28u32 { passed = passed + 1 }
+  match Events.eventWithWords((105u64 << 32) | 28u64, "Inter", 1u32, []) {
+    case View.FontLoaded(t, ok, fam) => if t == 28u32 && ok && fam == "Inter" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  // 31. Network Details (203/106), FileTransfer (204..205/107..108), Reminders (206..208/109)
+  let nd = Network.query(29u32).toArray()
+  if wordAt(&nd, 0) == 203u32 && wordAt(&nd, 4) == 29u32 { passed = passed + 1 }
+  match Events.eventWithWords((106u64 << 32) | 29u64, "192.168.1.42", 41u32, []) {
+    case View.NetDetails(t, flags, ip) => {
+      let d = Network.parse(flags, ip)
+      if t == 29u32 && d.transport == Network.Wifi && d.isConnected && !d.isMetered && d.isVpn && d.ipAddress == "192.168.1.42" {
+        passed = passed + 1
+      }
+    }
+    case _ => {}
+  }
+
+  let dl = FileTransfer.download(30u32, "https://cdn.pudu.org/a.bin", "/tmp/a.bin").toArray()
+  let ul = FileTransfer.upload(31u32, "https://api.pudu.org/up", "/tmp/a.bin", "PUT").toArray()
+  if wordAt(&dl, 0) == 204u32 && wordAt(&ul, 0) == 205u32 { passed = passed + 1 }
+  match Events.eventWithWords((107u64 << 32) | 30u64, "", 75u32, []) {
+    case View.TransferProgress(t, pct) => if t == 30u32 && pct == 75u32 { passed = passed + 1 }
+    case _ => {}
+  }
+  match Events.eventWithWords((108u64 << 32) | 30u64, "/tmp/a.bin", 1u32, []) {
+    case View.TransferDone(t, ok, p) => if t == 30u32 && ok && p == "/tmp/a.bin" { passed = passed + 1 }
+    case _ => {}
+  }
+
+  let rq = Reminders.query(32u32, true).toArray()
+  let ra = Reminders.add(33u32, "Ship Pudu", "iOS + Android", 1700000000u32).toArray()
+  let rc = Reminders.setCompleted(34u32, "r-1", true).toArray()
+  if wordAt(&rq, 0) == 206u32 && wordAt(&ra, 0) == 207u32 && wordAt(&rc, 0) == 208u32 { passed = passed + 1 }
+  match Events.eventWithWords((109u64 << 32) | 32u64, "r-1\tShip Pudu\tiOS + Android\t1\t1700000000", 0u32, []) {
+    case View.RemindersList(t, payload) => {
+      let items = Reminders.parseList(payload)
+      if t == 32u32 && items.length() == 1 && items[0].title == "Ship Pudu" && items[0].completed { passed = passed + 1 }
+    }
+    case _ => {}
+  }
+  let ulDef = FileTransfer.upload(35u32, "https://api.pudu.org/up", "/tmp/b.bin", "").toArray()
+  if wordAt(&ulDef, 0) == 205u32 && wordAt(&ulDef, 4) == 35u32 { passed = passed + 1 }
+
+  // 32. Native Plugin Bus (209 / 110) & Custom Native Views (kind 25 / opcode 210)
+  let pc = Plugin.call(36u32, "echo", "ping", "hi").toArray()
+  if wordAt(&pc, 0) == 209u32 && wordAt(&pc, 4) == 36u32 { passed = passed + 1 }
+  match Events.eventWithWords((110u64 << 32) | 36u64, "pong:hi", 1u32, []) {
+    case View.PluginEvent(t, ok, payload) => if t == 36u32 && ok && payload == "pong:hi" { passed = passed + 1 }
+    case _ => {}
+  }
+  let cv = Plugin.createView(7u32).toArray()
+  let cm = Plugin.mountView(7u32, "chart", "line").toArray()
+  let cp = Plugin.setViewProp(7u32, "chart", "color", "#6366F1").toArray()
+  if wordAt(&cv, 0) == 1u32 && wordAt(&cv, 4) == 7u32 && wordAt(&cv, 8) == 25u32 { passed = passed + 1 }
+  if wordAt(&cm, 0) == 210u32 && wordAt(&cm, 4) == 7u32 && wordAt(&cp, 0) == 210u32 { passed = passed + 1 }
+
+  // Expected: 98 checks
+  passed
+}

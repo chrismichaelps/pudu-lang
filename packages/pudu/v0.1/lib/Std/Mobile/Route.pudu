@@ -1,0 +1,109 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Route
+
+/// Parsed components of a deep-link or universal-link URL.
+export type Parsed = { scheme: Str, host: Str, path: Str, query: Map[Str, Str] }
+
+/// One named route pattern such as `"/items/:id"`.
+export type Route = { name: Str, pattern: Str }
+
+/// Result of resolving a URL against a route table.
+export type Matched = { name: Str, params: Map[Str, Str], query: Map[Str, Str] }
+
+fn parseQuery(raw: Str) -> Map[Str, Str] {
+  var out: Map[Str, Str] = mapOf([])
+  if raw.isEmpty() { return out }
+  for pair in raw.split("&") {
+    if pair.isEmpty() { continue }
+    let eq = pair.indexOf("=")
+    if eq >= 0 {
+      let key = pair.slice(0, eq)
+      let val = pair.slice(eq + 1, pair.length())
+      if !key.isEmpty() { out = out.insert(key, val) }
+    } else {
+      out = out.insert(pair, "")
+    }
+  }
+  out
+}
+
+/// Parses `scheme://host/path?query` into its components, stripping any `#fragment`.
+export fn parseUrl(url: Str) -> Option[Parsed] {
+  let sep = url.indexOf("://")
+  if sep <= 0 { return None }
+  let scheme = url.slice(0, sep).toLower()
+  let afterScheme = url.slice(sep + 3, url.length())
+  let hash = afterScheme.indexOf("#")
+  let noHash = if hash >= 0 { afterScheme.slice(0, hash) } else { afterScheme }
+  let qMark = noHash.indexOf("?")
+  let authorityAndPath = if qMark >= 0 { noHash.slice(0, qMark) } else { noHash }
+  let queryStr = if qMark >= 0 { noHash.slice(qMark + 1, noHash.length()) } else { "" }
+  let slash = authorityAndPath.indexOf("/")
+  let host = if slash >= 0 { authorityAndPath.slice(0, slash) } else { authorityAndPath }
+  let path = if slash >= 0 { authorityAndPath.slice(slash, authorityAndPath.length()) } else { "/" }
+  Some(Parsed{scheme: scheme, host: host, path: path, query: parseQuery(queryStr)})
+}
+
+fn segmentsOf(path: Str) -> Array[Str] {
+  var out: Array[Str] = []
+  for part in path.split("/") {
+    if !part.isEmpty() { out = out.push(part) }
+  }
+  out
+}
+
+/// Matches `path` against `pattern` supporting literal segments, `:param`, and trailing `*rest`.
+export fn matchPattern(pattern: Str, path: Str) -> Option[Map[Str, Str]] {
+  let patSegs = segmentsOf(pattern)
+  let pathSegs = segmentsOf(path)
+  var params: Map[Str, Str] = mapOf([])
+  var i = 0
+  while i < patSegs.length() {
+    let seg = patSegs[i]
+    if seg.startsWith("*") && seg.length() > 1 {
+      let key = seg.slice(1, seg.length())
+      var rest = ""
+      var j = i
+      while j < pathSegs.length() {
+        if j > i { rest = rest + "/" }
+        rest = rest + pathSegs[j]
+        j = j + 1
+      }
+      return Some(params.insert(key, rest))
+    }
+    if i >= pathSegs.length() { return None }
+    let actual = pathSegs[i]
+    if seg.startsWith(":") && seg.length() > 1 {
+      let key = seg.slice(1, seg.length())
+      params = params.insert(key, actual)
+    } else if seg != actual {
+      return None
+    }
+    i = i + 1
+  }
+  if i != pathSegs.length() { return None }
+  Some(params)
+}
+
+/// Resolves `url` against `routes` in order, returning the first `Matched` route.
+export fn resolve(routes: &Array[Route], url: Str) -> Option[Matched] {
+  let parsed = parseUrl(url) ?
+  let isWeb = parsed.scheme == "http" || parsed.scheme == "https"
+  let customPath = if !isWeb && !parsed.host.isEmpty() {
+    if parsed.path == "/" { "/" + parsed.host } else { "/" + parsed.host + parsed.path }
+  } else {
+    parsed.path
+  }
+  for route in *routes {
+    if let Some(params) = matchPattern(route.pattern, customPath) {
+      return Some(Matched{name: route.name, params: params, query: parsed.query})
+    }
+    if customPath != parsed.path {
+      if let Some(params) = matchPattern(route.pattern, parsed.path) {
+        return Some(Matched{name: route.name, params: params, query: parsed.query})
+      }
+    }
+  }
+  None
+}

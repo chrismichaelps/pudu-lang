@@ -13,34 +13,37 @@ export const SECTIONS: Array[Section] = [
       "Std.Option", "Std.Result", "Std.Bool", "Std.Char", "Std.Tuple", "Std.Function", "Std.Order", "Std.Show", "Std.Meta", "Std.Num", "Std.Mappable"
     ] },
   Section{id: "text", title: "Text", lead: "Searching, building, parsing, and formatting text.", modules: [
-      "Std.Text", "Std.Fmt", "Std.Regex", "Std.Glob", "Std.Diff", "Std.Intern", "Std.Semver", "Std.Uuid", "Std.Validate", "Std.Human"
+      "Std.Text", "Std.Fmt", "Std.Regex", "Std.Glob", "Std.Diff", "Std.Intern", "Std.Semver", "Std.Uuid", "Std.Validate", "Std.Human", "Std.StringView"
     ] },
   Section{id: "numbers", title: "Numbers", lead: "Arithmetic past the operators: exact decimals, bit manipulation, randomness, and numeric columns.", modules: [
-      "Std.Math", "Std.Decimal", "Std.Bits", "Std.Random", "Std.Column", "Std.Stats"
+      "Std.Math", "Std.Decimal", "Std.Bits", "Std.Random", "Std.Column", "Std.Stats", "Std.Lanes"
     ] },
   Section{id: "collections", title: "Collections", lead: "Arrays, maps, sets, and the specialised structures for when the ordinary ones are not the right shape. Collections never change in place: every operation answers a new value.", modules: [
-      "Std.List", "Std.Map", "Std.Set", "Std.Iter", "Std.NonEmpty", "Std.Deque", "Std.Heap", "Std.HashMap", "Std.SortedMap", "Std.LinkedMap", "Std.FlatMap", "Std.IntMap", "Std.IntSet", "Std.EnumMap", "Std.BiMap", "Std.MultiMap", "Std.MultiKeyMap", "Std.Tree", "Std.PrefixTrie", "Std.Graph", "Std.DisjointSet", "Std.FenwickTree", "Std.IntervalTree", "Std.RingBuffer", "Std.LruCache", "Std.BitSet", "Std.BitVector", "Std.BloomFilter", "Std.RadixSort"
+      "Std.List", "Std.Map", "Std.Set", "Std.Iter", "Std.NonEmpty", "Std.Deque", "Std.Heap", "Std.HashMap", "Std.SortedMap", "Std.LinkedMap", "Std.FlatMap", "Std.IntMap", "Std.IntSet", "Std.EnumMap", "Std.BiMap", "Std.MultiMap", "Std.MultiKeyMap", "Std.Tree", "Std.PrefixTrie", "Std.Graph", "Std.DisjointSet", "Std.FenwickTree", "Std.IntervalTree", "Std.RingBuffer", "Std.LruCache", "Std.BitSet", "Std.BitVector", "Std.BloomFilter", "Std.RadixSort", "Std.Sort", "Std.Span", "Std.MdSpan", "Std.Memory"
     ] },
   Section{id: "system", title: "Files, processes, and time", lead: "Everything that talks to the machine a program runs on.", modules: [
-      "Std.Io", "Std.Fs", "Std.Path", "Std.Env", "Std.Args", "Std.Process", "Std.Signal", "Std.Time", "Std.Log", "Std.Out", "Std.Term", "Std.Cron"
+      "Std.Io", "Std.Fs", "Std.Path", "Std.Env", "Std.Args", "Std.Process", "Std.Signal", "Std.Time", "Std.Log", "Std.Out", "Std.Term", "Std.Cron", "Std.Trace"
     ] },
   Section{id: "formats", title: "Data formats", lead: "Reading and writing the formats programs exchange.", modules: [
       "Std.Json", "Std.Csv", "Std.Toml", "Std.Yaml", "Std.Xml", "Std.Mime", "Std.Dotenv"
     ] },
   Section{id: "bytes", title: "Bytes, hashing, and compression", lead: "Binary data, encodings, non-cryptographic hashes, and archives.", modules: [
-      "Std.Bytes", "Std.Buffer", "Std.ByteOrder", "Std.Hex", "Std.Base32", "Std.Pem", "Std.Varint", "Std.Adler32", "Std.Murmur3", "Std.SipHash", "Std.Checksum", "Std.Compress.Gzip", "Std.Archive.Tar", "Std.Archive.Zip"
+      "Std.Bytes", "Std.Buffer", "Std.ByteOrder", "Std.Hex", "Std.Base32", "Std.Pem", "Std.Varint", "Std.Adler32", "Std.Murmur3", "Std.SipHash", "Std.Checksum", "Std.Compress.Gzip", "Std.Archive.Tar", "Std.Archive.Zip", "Std.Binary"
     ] },
-  Section{id: "web", title: "Networking and the web", lead: "Sockets, TLS, HTTP clients and servers, HTML, and mail.", modules: [
-      "Std.Net", "Std.Tls", "Std.Url", "Std.Http", "Std.Html", "Std.Site", "Std.Ip", "Std.Mail"
+  Section{id: "web", title: "Networking and the web", lead: "Sockets, TLS, HTTP clients and servers, HTML, scripts and styles built as values, and mail.", modules: [
+      "Std.Net", "Std.Tls", "Std.Url", "Std.Http", "Std.Html", "Std.Site", "Std.Ip", "Std.Mail", "Std.Web.Script", "Std.Web.Style"
     ] },
   Section{id: "applications", title: "Applications and databases", lead: "The pieces a service is assembled from: configuration, health, sessions, jobs, and SQL databases.", modules: [
-      "Std.App", "Std.Db", "Std.Crypto", "Std.RateLimiter"
+      "Std.App", "Std.Db", "Std.Crypto", "Std.RateLimiter", "Std.Auth.Jwt", "Std.Auth.OAuth"
     ] },
   Section{id: "concurrency", title: "Concurrency", lead: "Parallel workers, the channels between them, and the state they share.", modules: [
       "Std.Concurrent", "Std.Channel", "Std.Sync"
     ] },
   Section{id: "media", title: "Interfaces, audio, and video", lead: "Drawing, layout, desktop windows, and exact audio and video timing, written in Pudu itself.", modules: [
-      "Std.Ui", "Std.Audio", "Std.Video"
+      "Std.Ui", "Std.Desktop", "Std.Audio", "Std.Video"
+    ] },
+  Section{id: "mobile", title: "Mobile", lead: "Native iOS and Android applications, platform views, navigation, gestures, sensors, and custom native plugins.", modules: [
+      "Std.Mobile", "Std.Android"
     ] },
   Section{id: "testing", title: "Testing and measuring", lead: "Suites that `pudu test` runs, generated properties, and benchmarks.", modules: [
       "Std.Test", "Std.Bench"
@@ -145,6 +148,19 @@ export const SUMMARIES: Map[Str, Str] = mapOf([
     ("Std.Url", "Parsing and building URLs."),
     ("Std.Http", "HTTP messages, clients, and servers with routing and limits."),
     ("Std.Html", "HTML built as values and escaped by construction."),
+    ("Std.StringView", "Views of UTF-8 text addressed in bytes, with searching."),
+    ("Std.Lanes", "Contiguous floating-point lanes transformed by whole-lane kernels."),
+    ("Std.Sort", "Stable sorting by a type's own order or a comparison."),
+    ("Std.Span", "Windows onto a stretch of an array, narrowed without copying."),
+    ("Std.MdSpan", "Multidimensional views over flat arrays, with layouts and slices."),
+    ("Std.Memory", "Offset allocators that hand out stretches of caller-owned storage."),
+    ("Std.Trace", "W3C Trace Context headers, parsed and rendered strictly."),
+    ("Std.Binary", "A compact binary codec for derived types."),
+    ("Std.Web.Script", "JavaScript built as values and emitted as source."),
+    ("Std.Web.Style", "CSS built as values: rules, selectors, and properties."),
+    ("Std.Auth.Jwt", "Signing and verifying JSON Web Tokens."),
+    ("Std.Auth.OAuth", "Authorization-code sign-in with PKCE and token refresh."),
+    ("Std.Android", "Calling Java through JNI from an Android application."),
     ("Std.Mail", "Email addresses, messages, and SMTP delivery."),
     ("Std.App", "An application as a value: settings, stages, health, sessions, and jobs."),
     ("Std.Db", "SQL for SQLite and PostgreSQL: queries, migrations, and stores."),
@@ -154,6 +170,8 @@ export const SUMMARIES: Map[Str, Str] = mapOf([
     ("Std.Channel", "Bounded channels between workers."),
     ("Std.Sync", "Mutexes and shared cells."),
     ("Std.Ui", "Server events, a software canvas, layout, text, and desktop windows."),
+    ("Std.Desktop", "Desktop applications: windows, WebViews, menus, trays, IPC, and bundles."),
+    ("Std.Mobile", "Native iOS and Android applications, views, navigation, sensors, and plugins."),
     ("Std.Audio", "Exact PCM audio, processing graphs, and device playback."),
     ("Std.Video", "Exact video timing and tracks."),
     ("Std.Test", "Test suites and generated properties."),

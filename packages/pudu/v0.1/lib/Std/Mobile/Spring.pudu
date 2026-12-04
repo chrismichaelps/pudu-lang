@@ -104,6 +104,96 @@ export fn permille(value: Float64) -> UInt32 {
   }
 }
 
+/// Standard timing curve kind for deterministic interpolation.
+export type Curve = Linear | EaseIn | EaseOut | EaseInOut
+
+/// Behavior of `interpolate` outside `[inMin, inMax]`.
+export type Extrapolate = Extend | Clamp | Identity
+
+/// Live state of an inertial decay animation (position in points, velocity in points/sec).
+export type DecayState = { value: Float64, velocity: Float64 }
+
+type CurveFn = fn(Float64) -> Float64
+
+fn easeLinear(t: Float64) -> Float64 { t }
+fn easeInCubic(t: Float64) -> Float64 { t * t * t }
+fn easeOutCubic(t: Float64) -> Float64 {
+  let inv = 1.0 - t
+  1.0 - inv * inv * inv
+}
+fn easeInOutCubic(t: Float64) -> Float64 {
+  if t < 0.5 {
+    4.0 * t * t * t
+  } else {
+    let inv = -2.0 * t + 2.0
+    1.0 - (inv * inv * inv) / 2.0
+  }
+}
+
+const CURVES: Map[Curve, CurveFn] = mapOf([
+    (Linear, easeLinear),
+    (EaseIn, easeInCubic),
+    (EaseOut, easeOutCubic),
+    (EaseInOut, easeInOutCubic),
+  ])
+
+/// Evaluates `curve` at progress `t` clamped to `[0.0, 1.0]`.
+export fn ease(curve: Curve, t: Float64) -> Float64 {
+  let clamped = Float.clamp(t, 0.0, 1.0)
+  match CURVES.get(curve) {
+    case Some(evalFn) => evalFn(clamped)
+    case None => clamped
+  }
+}
+
+/// Maps `value` from `[inMin, inMax]` to `[outMin, outMax]` according to `mode`.
+export fn interpolate(
+  value: Float64,
+  inMin: Float64,
+  inMax: Float64,
+  outMin: Float64,
+  outMax: Float64,
+  mode: Extrapolate
+) -> Float64 {
+  let span = inMax - inMin
+  if span == 0.0 { return outMin }
+  let rawT = (value - inMin) / span
+  match mode {
+    case Identity => {
+      if value < inMin || value > inMax { value } else { outMin + rawT * (outMax - outMin) }
+    }
+    case Clamp => {
+      let t = Float.clamp(rawT, 0.0, 1.0)
+      outMin + t * (outMax - outMin)
+    }
+    case Extend => outMin + rawT * (outMax - outMin)
+  }
+}
+
+/// Advances an inertial decay animation by `dtSeconds` with per-millisecond `deceleration`
+/// (e.g. `0.998`), snapping velocity to `0.0` once `|velocity| <= precision`.
+export fn stepDecay(state: &DecayState, deceleration: Float64, dtSeconds: Float64, precision: Float64) -> DecayState {
+  if dtSeconds <= 0.0 || absFloat(state.velocity) <= precision {
+    return DecayState{value: state.value, velocity: 0.0}
+  }
+  let decel = Float.clamp(deceleration, 0.5, 0.9999)
+  var remainingMs = (if dtSeconds > 0.25 { 0.25 } else { dtSeconds }) * 1000.0
+  var x = state.value
+  var v = state.velocity
+  while remainingMs > 0.0 {
+    let slice = if remainingMs > 1.0 { 1.0 } else { remainingMs }
+    let nextV = v * (1.0 - (1.0 - decel) * slice)
+    x = x + (v + nextV) * 0.5 * (slice / 1000.0)
+    v = nextV
+    remainingMs = remainingMs - slice
+  }
+  if absFloat(v) <= precision {
+    DecayState{value: x, velocity: 0.0}
+  } else {
+    DecayState{value: x, velocity: v}
+  }
+}
+
 fn absFloat(value: Float64) -> Float64 {
   if value < 0.0 { 0.0 - value } else { value }
 }

@@ -12,7 +12,7 @@
 #include "pudu_ios_events.h"
 
 enum { PUDU_GESTURE_PRESS = 1, PUDU_GESTURE_PAN = 2, PUDU_GESTURE_PINCH = 4, PUDU_GESTURE_ROTATION = 8,
-       PUDU_GESTURE_SWIPE = 16 };
+       PUDU_GESTURE_SWIPE = 16, PUDU_GESTURE_TOUCH = 32 };
 enum { PUDU_PHASE_BEGAN = 1, PUDU_PHASE_CHANGED = 2, PUDU_PHASE_ENDED = 3, PUDU_PHASE_CANCELLED = 4 };
 
 /* Reports a gesture the way a recognizer does. */
@@ -36,6 +36,10 @@ static int32_t pudu_gesture_phase(UIGestureRecognizerState state) {
 - (void)pressed:(UILongPressGestureRecognizer *)recognizer {
   int32_t phase = pudu_gesture_phase(recognizer.state);
   if (phase != 0) pudu_gesture_fire(self.tag, PUDU_GESTURE_PRESS, phase, 0, 0);
+}
+- (void)touched:(UILongPressGestureRecognizer *)recognizer {
+  int32_t phase = pudu_gesture_phase(recognizer.state);
+  if (phase != 0) pudu_gesture_fire(self.tag, PUDU_GESTURE_TOUCH, phase, 0, 0);
 }
 - (void)panned:(UIPanGestureRecognizer *)recognizer {
   CGPoint moved = [recognizer translationInView:recognizer.view];
@@ -82,11 +86,50 @@ static void pudu_gestures_attach(UIView *control, uint32_t tag, uint32_t mask) {
       [made addObject:swipe];
     }
   }
+  if (mask & PUDU_GESTURE_TOUCH) {
+    UILongPressGestureRecognizer *touch = [[UILongPressGestureRecognizer alloc] initWithTarget:target action:@selector(touched:)];
+    touch.minimumPressDuration = 0.0;
+    touch.cancelsTouchesInView = NO;
+    [made addObject:touch];
+  }
   for (UIGestureRecognizer *recognizer in made) [control addGestureRecognizer:recognizer];
   control.userInteractionEnabled = control.userInteractionEnabled || made.count > 0;
   /* The target lives as long as its recognizers. */
   objc_setAssociatedObject(control, &pudu_gesture_key, made, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   objc_setAssociatedObject(made, &pudu_gesture_key, target, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static const char pudu_hit_slop_key = 0;
+
+@interface UIView (PuduHitSlop)
+@end
+@implementation UIView (PuduHitSlop)
+- (BOOL)pudu_pointInside:(CGPoint)point withEvent:(UIEvent *)event {
+  NSValue *stored = objc_getAssociatedObject(self, &pudu_hit_slop_key);
+  if (stored != nil) {
+    UIEdgeInsets slop = [stored UIEdgeInsetsValue];
+    CGRect expanded = CGRectMake(self.bounds.origin.x - slop.left, self.bounds.origin.y - slop.top,
+                                 self.bounds.size.width + slop.left + slop.right,
+                                 self.bounds.size.height + slop.top + slop.bottom);
+    if (CGRectContainsPoint(expanded, point)) return YES;
+  }
+  return [self pudu_pointInside:point withEvent:event];
+}
+@end
+
+static void pudu_hit_slop_set(UIView *view, uint32_t top, uint32_t right, uint32_t bottom, uint32_t left) {
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    Method orig = class_getInstanceMethod(UIView.class, @selector(pointInside:withEvent:));
+    Method swiz = class_getInstanceMethod(UIView.class, @selector(pudu_pointInside:withEvent:));
+    if (orig != NULL && swiz != NULL) method_exchangeImplementations(orig, swiz);
+  });
+  if (top == 0 && right == 0 && bottom == 0 && left == 0) {
+    objc_setAssociatedObject(view, &pudu_hit_slop_key, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  } else {
+    UIEdgeInsets slop = UIEdgeInsetsMake((CGFloat)top, (CGFloat)left, (CGFloat)bottom, (CGFloat)right);
+    objc_setAssociatedObject(view, &pudu_hit_slop_key, [NSValue valueWithUIEdgeInsets:slop], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  }
 }
 
 #endif

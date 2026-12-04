@@ -1,0 +1,8 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Nfc
+
+import Std.Mobile.Stream as Stream
+
+/// Starts an NFC NDEF tag reading session with `prompt` (`View.NfcRead`).
+export fn scan(reported: UInt32, prompt: Str) -> Bytes { bytesOf(Stream.nfcScan([], reported, prompt)) }

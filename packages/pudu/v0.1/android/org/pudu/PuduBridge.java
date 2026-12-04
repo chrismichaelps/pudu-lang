@@ -612,6 +612,58 @@ public final class PuduBridge {
   }
 
   static void gestures(View view, int tag, int mask) { PuduGestures.attach(view, tag, mask); }
+  static void hitSlop(View view, int top, int right, int bottom, int left) { PuduGestures.hitSlop(view, top, right, bottom, left); }
+  static void prefetchImage(String url) { PuduImage.prefetch(url); }
+  static void imageTint(View view, int rgba) { PuduImage.tint(view, rgba); }
+  static void vibrate(int durationMs) { PuduSystem.vibrate(durationMs); }
+  static void printHtml(String jobName, String html) { PuduSystem.printHtml(jobName, html); }
+  static void sensorWatch(int kind, int intervalMs) { PuduDevice.sensorWatch(kind, intervalMs); }
+  static void scanCode(int tag, int formatsMask) { PuduScan.scan(tag, formatsMask); }
+  static void registerPush(int tag) { PuduNotify.registerPush(tag); }
+  static void gradient(View view, int sx, int sy, int ex, int ey, int startRgba, int endRgba) {
+    PuduSurface.gradient(view, sx, sy, ex, ey, startRgba, endRgba);
+  }
+  static void scrollConfig(View view, int flags) { PuduSurface.scrollConfig(view, flags); }
+  static void mapRegion(View view, int latMicro, int lonMicro, int latDeltaMicro, int lonDeltaMicro, int flags) {
+    PuduSurface.mapRegion(view, latMicro, lonMicro, latDeltaMicro, lonDeltaMicro, flags);
+  }
+  static void mediaSeek(View view, int millis) { PuduWeb.mediaSeek(view, millis); }
+  static void mediaVolume(View view, int permille) { PuduWeb.mediaVolume(view, permille); }
+  static void appInfo(int tag) { PuduExtended.appInfo(tag); }
+  static void screenCapture(int flags) { PuduExtended.screenCapture(flags); }
+  static void cellular(int tag) { PuduExtended.cellular(tag); }
+  static void systemUi(int rootBgRgba, int navBarRgba, int barStyle) { PuduExtended.systemUi(rootBgRgba, navBarRgba, barStyle); }
+  static void splashHide(boolean hide, int fadeMs) { PuduExtended.splashHide(hide, fadeMs); }
+  static void appleAuth(int tag, int scopesMask, String nonce) { PuduExtended.appleAuth(tag, scopesMask, nonce); }
+  static void saveToLibrary(int tag, int kind, String path) { PuduExtended.saveToLibrary(tag, kind, path); }
+  static void imageEdit(int tag, int w, int h, int rot, int flags, int quality, String path) {
+    PuduTools.imageEdit(tag, w, h, rot, flags, quality, path);
+  }
+  static void videoThumb(int tag, int timeMs, int quality, String source) { PuduTools.videoThumb(tag, timeMs, quality, source); }
+  static void watchHeading(boolean active) { PuduTools.watchHeading(active); }
+  static void geocode(int tag, String address) { PuduTools.geocode(tag, address); }
+  static void reverseGeocode(int tag, int latMicro, int lonMicro) { PuduTools.reverseGeocode(tag, latMicro, lonMicro); }
+  static void bgTask(int tag, int minIntervalSec, int flags, String taskId) { PuduTools.bgTask(tag, minIntervalSec, flags, taskId); }
+  static void launchIntent(int tag, int targetCode, String action, String uri) { PuduTools.launchIntent(tag, targetCode, action, uri); }
+  static void clipQuery(int tag, boolean readImage) { PuduTools.clipQuery(tag, readImage); }
+  static void clipSetImage(String path) { PuduTools.clipSetImage(path); }
+  static void torch(boolean on, int levelPermille) { PuduHardware.torch(on, levelPermille); }
+  static void quickActions(String payload) { PuduHardware.quickActions(payload); }
+  static void speechListen(int tag, boolean active, String locale) { PuduHardware.speechListen(tag, active, locale); }
+  static void geofence(int latMicro, int lonMicro, int radiusMeters, int flags, String regionId) {
+    PuduHardware.geofence(latMicro, lonMicro, radiusMeters, flags, regionId);
+  }
+  static void bleScan(boolean active, String serviceUuid) { PuduHardware.bleScan(active, serviceUuid); }
+  static void nfcScan(int tag, String prompt) { PuduHardware.nfcScan(tag, prompt); }
+  static void iapQuery(int tag, String productIds) { PuduCommerce.iapQuery(tag, productIds); }
+  static void iapPurchase(int tag, String productId) { PuduCommerce.iapPurchase(tag, productId); }
+  static void iapRestore(int tag) { PuduCommerce.iapRestore(tag); }
+  static void audioSession(int categoryCode, int flags) { PuduCommerce.audioSession(categoryCode, flags); }
+  static void audioRecord(int tag, boolean active, int sampleRate) { PuduCommerce.audioRecord(tag, active, sampleRate); }
+  static void diagQuery(int tag) { PuduCommerce.diagQuery(tag); }
+  static void liveProgress(int id, int progress, int maxProgress, String title, String body) {
+    PuduCommerce.liveProgress(id, progress, maxProgress, title, body);
+  }
 
   static void traits(View view, int mask) { PuduAccess.of(view).traits(mask); }
   static void accessHint(View view, String hint) { PuduAccess.of(view).hint(hint); }
@@ -649,6 +701,25 @@ public final class PuduBridge {
         HapticFeedbackConstants.LONG_PRESS, reject};
     surface.performHapticFeedback(effects[code]);
   }
+
+  static void keepAwake(boolean enabled) { PuduWave6.keepAwake(activity, enabled); }
+  static void contactsQuery(int tag, int limit, String query) { PuduWave6.contactsQuery(activity, tag, limit, query); }
+  static void contactsAdd(int tag, String given, String family, String phone, String email) { PuduWave6.contactsAdd(activity, tag, given, family, phone, email); }
+  static void contactsDelete(int tag, String contactId) { PuduWave6.contactsDelete(activity, tag, contactId); }
+  static void calendarQuery(int tag, int startSec, int endSec) { PuduWave6.calendarQuery(activity, tag, startSec, endSec); }
+  static void calendarDelete(int tag, String eventId) { PuduWave6.calendarDelete(activity, tag, eventId); }
+  static void hapticPlay(int kind) { PuduWave6.hapticPlay(activity, kind); }
+  static void localeQuery(int tag) { PuduWave6.localeQuery(activity, tag); }
+  static void fontLoad(int tag, String family, String path) { PuduWave6.fontLoad(activity, tag, family, path); }
+  static void netDetails(int tag) { PuduServices.netDetails(activity, tag); }
+  static void downloadFile(int tag, String url, String dest) { PuduServices.downloadFile(tag, url, dest); }
+  static void uploadFile(int tag, String url, String src, String method) { PuduServices.uploadFile(tag, url, src, method); }
+  static void remindersQuery(int tag, boolean includeCompleted) { PuduServices.remindersQuery(activity, tag, includeCompleted); }
+  static void remindersAdd(int tag, int dueSec, String title, String notes) { PuduServices.remindersAdd(activity, tag, dueSec, title, notes); }
+  static void remindersComplete(int tag, boolean completed, String reminderId) { PuduServices.remindersComplete(activity, tag, completed, reminderId); }
+  static void pluginCall(int tag, String plugin, String method, String payload) { PuduPlugin.call(activity, tag, plugin, method, payload); }
+  static View customView() { return PuduPlugin.createHostContainer(activity); }
+  static void customProp(View view, String typeName, String key, String value) { PuduPlugin.customProp(activity, view, typeName, key, value); }
 
   static ColorDrawable clear() { return new ColorDrawable(0); }
 }

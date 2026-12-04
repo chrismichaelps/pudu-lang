@@ -45,6 +45,12 @@ typedef struct {
   void (*drive)(UIView *);
 } pudu_kind;
 
+static UIView *pudu_make_custom_view(void) {
+  UIView *v = [UIView new];
+  v.translatesAutoresizingMaskIntoConstraints = NO;
+  return v;
+}
+
 static const pudu_kind pudu_kind_table[PUDU_UI_KINDS] = {
   [PUDU_UI_LABEL] = { .make = pudu_make_label, .text = pudu_label_text, .control = pudu_itself, .shown = pudu_label_shown,
                       .paint = pudu_label_paint, .style = pudu_label_style, .inked = YES },
@@ -82,6 +88,7 @@ static const pudu_kind pudu_kind_table[PUDU_UI_KINDS] = {
   [PUDU_UI_CANVAS] = { .make = pudu_make_canvas, .control = pudu_itself },
   [PUDU_UI_WEB] = { .make = pudu_make_web, .control = pudu_itself },
   [PUDU_UI_VIDEO] = { .make = pudu_make_video, .control = pudu_itself },
+  [PUDU_UI_CUSTOM] = { .make = pudu_make_custom_view, .control = pudu_itself },
 };
 
 static const pudu_kind *pudu_kind_of(uint32_t kind) {
