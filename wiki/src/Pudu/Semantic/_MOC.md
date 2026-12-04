@@ -34,6 +34,8 @@ Dependency direction: Symbol → Scope → Resolve Context → Resolve, with Pre
 
 - [[Qualified Shadow Spec]] — exact loaded lexical precedence and evaluator agreement.
 
+- [[Qualified Import Spec]] — aliased and plain imports bind no bare names; selection does (#545).
+
 - [[Syntax Pattern Bindings]] · [[Resolve Bindings]] — shared alternative names and E2019 (#542).
 - [[Variant Namespace Properties]] — canonical local constructor admission and diagnostic provenance.
 
