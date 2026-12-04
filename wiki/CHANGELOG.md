@@ -8,6 +8,7 @@ tags: [changelog]
 ## 2026-12-03 — iOS harness reads pseudo-terminal output exactly (#1112)
 
 - The iOS simulator harness strips every carriage return a pseudo-terminal adds before a newline, so label checks compare the text the host printed.
+- The desktop policy harness gives each script a ten-second wall-clock guard, so a slow runner no longer fails a case whose evaluation limit held (#1114).
 
 ## 2026-10-20 — An entry that takes parameters is a diagnostic (#524)
 

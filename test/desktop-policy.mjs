@@ -39,7 +39,9 @@ function execute(source, href, topOrigin) {
     context.top = {};
     Object.defineProperty(location, 'ancestorOrigins', { value: [topOrigin] });
   } else context.top = context;
-  runInNewContext(source, context, { timeout: 1000 });
+  // The policy's own evaluation limit is what the cases check; the wall-clock
+  // timeout only stops a script that never ends, so a slow runner must not trip it.
+  runInNewContext(source, context, { timeout: 10_000 });
   assert.equal(context.escaped, undefined);
   return { inserted, errors };
 }
