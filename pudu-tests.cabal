@@ -43,6 +43,7 @@ test-suite pudu-test
     ghc-options:    -optl-Wl,--export-dynamic
   other-modules:
     Pudu.Compiler.Program.AttributeSpec
+    Pudu.Compiler.Program.LifecycleSpec
     Pudu.Cli.InitSpec
     Pudu.PackageSpec
     Pudu.Cli.LintSpec
@@ -90,6 +91,8 @@ test-suite pudu-test
     Pudu.Backend.NativeSpec
     Pudu.Backend.LedgerSpec
     Pudu.Backend.AssetsSpec
+    Pudu.Backend.PermissionsSpec
+    Pudu.Backend.IdentitySpec
     Pudu.Backend.TargetSpec
     Pudu.Backend.ExportSpec
     Pudu.Backend.AppSpec
@@ -126,6 +129,7 @@ test-suite pudu-test
     Pudu.Backend.ForeignPrograms
     Pudu.Backend.KernelPrograms
     Pudu.Backend.KernelCountedPrograms
+    Pudu.Backend.DropPrograms
     Pudu.Backend.AbstractionPrograms
     Pudu.Backend.HostPrograms
     Pudu.Backend.HostServicePrograms
@@ -213,6 +217,7 @@ test-suite pudu-test
     Pudu.Eval.MutexSpec
     Pudu.Eval.TextViewSpec
     Pudu.DocSpec
+    Pudu.Doc.LifecycleSpec
     Pudu.Repl.AnswerSpec
     Pudu.Repl.SessionSpec
     Pudu.Repl.Session.Common
@@ -235,6 +240,7 @@ test-suite pudu-test
     Pudu.Type.Check.FunctionGenericSpec
     Pudu.Type.Check.TraitSpec
     Pudu.Type.Check.SystemSpec
+    Pudu.Type.Check.OwnershipSpec
     Pudu.Type.Check.ImportSpec
     Pudu.Type.InterfaceSpec
     Pudu.Type.FrontierSpec

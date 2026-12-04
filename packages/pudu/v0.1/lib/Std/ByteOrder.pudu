@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.ByteOrder
 
 fn u8ToU16(b: UInt8) -> UInt16 {

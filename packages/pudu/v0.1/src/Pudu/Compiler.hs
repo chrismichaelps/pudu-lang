@@ -37,7 +37,9 @@ import Pudu.Semantic
 import Pudu.Doc (DocIndex, buildIndex)
 import Pudu.Type (DeclaredShapes, ModuleTypes (..), TypeInfo, checkTypesDetailed)
 import Pudu.Type.Value (NominalId, Scheme, Type)
-import Pudu.Type.Interface.Graph (InterfaceGraph, emptyInterfaceGraph, importsFor)
+import Pudu.Type.Interface.Graph (ImportTypes (..), InterfaceGraph, emptyInterfaceGraph, importsFor)
+import qualified Data.Set as Set
+import Pudu.Lifecycle.Settings (LifecycleSettings, noSettings)
 import Data.Text (Text)
 import Pudu.Source (Source, Span)
 
@@ -91,11 +93,13 @@ data CompileContext = CompileContext
   {-| The program's interfaces, prepared once for every module to check against. -}
   , contextTypes :: !InterfaceGraph
   , contextStrictImports :: !Bool
+  {-| Manifest lifecycle settings. -}
+  , contextLifecycle :: !LifecycleSettings
   }
   deriving stock (Eq, Show)
 
 emptyCompileContext :: CompileContext
-emptyCompileContext = CompileContext emptyExportIndex emptyInterfaceGraph False
+emptyCompileContext = CompileContext emptyExportIndex emptyInterfaceGraph False noSettings
 
 {-| Preserve tooling syntax while the graph's earliest failed phase gates execution. -}
 rejectFrontend :: FrontendResult -> [Diagnostic] -> CompileResult
@@ -179,7 +183,7 @@ compileFrontendWithDependencies dependencyFolded dependencyKinds dependencies co
            in do
                 let settledSyntax = resolveLiterals (maybe Map.empty moduleIntegerKinds typing)
                       (maybe Map.empty moduleSelections typing) (maybe Map.empty moduleProviders typing)
-                      (maybe Map.empty moduleOwners typing) parsed
+                      (maybe Map.empty moduleOwners typing) (maybe Set.empty moduleMoves typing) parsed
                     ownedSyntax = if hasErrors typed then parsed else
                       resolveOwnerSelections (maybe Map.empty moduleSelections typing) parsed
                 (constantDiagnostics, folded) <-
@@ -232,7 +236,7 @@ foldConstants foldedDependencies integerKinds dependencies parsed
     has no type, and reporting one would explain the same defect twice. -}
 typedResult :: CompileContext -> Resolution -> Module -> (Maybe ModuleTypes, [Diagnostic])
 typedResult context resolution parsed =
-  let imported = importsFor (contextTypes context) parsed
+  let imported = (importsFor (contextTypes context) parsed){importedLifecycle = contextLifecycle context}
       (checked, diagnostics) = checkTypesDetailed imported (writableReferences resolution) parsed
    in (Just checked, diagnostics)
 

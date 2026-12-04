@@ -21,6 +21,9 @@ static int32_t pudu_size_class(UIUserInterfaceSizeClass value) {
 /* The status bar the program asked for: its style and whether it is hidden. */
 static UIStatusBarStyle pudu_status_style = UIStatusBarStyleDefault;
 static BOOL pudu_status_hidden = NO;
+/* While on, the status bar and home indicator hide and every screen edge
+   defers the system gesture to the program. */
+static BOOL pudu_immersive = NO;
 
 /* The root controller: it reports its view's size and size classes, and its
    safe-area insets, once laid out and again only when they change. It draws
@@ -30,6 +33,9 @@ static BOOL pudu_status_hidden = NO;
 @property (copy, nonatomic) NSArray<NSNumber *> *reported;
 @property (copy, nonatomic) NSArray<NSNumber *> *inset;
 @end
+/* The orientations the root controller allows; ORIENTATION narrows it. */
+static UIInterfaceOrientationMask pudu_orientation_mask = UIInterfaceOrientationMaskAll;
+
 @implementation PuduRootController
 - (void)viewDidLayoutSubviews {
   [super viewDidLayoutSubviews];
@@ -51,7 +57,10 @@ static BOOL pudu_status_hidden = NO;
   pudu_queue_words(PUDU_UI_RESIZED, 0, nil, 0, words);
 }
 - (UIStatusBarStyle)preferredStatusBarStyle { return pudu_status_style; }
-- (BOOL)prefersStatusBarHidden { return pudu_status_hidden; }
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations { return pudu_orientation_mask; }
+- (BOOL)prefersStatusBarHidden { return pudu_status_hidden || pudu_immersive; }
+- (BOOL)prefersHomeIndicatorAutoHidden { return pudu_immersive; }
+- (UIRectEdge)preferredScreenEdgesDeferringSystemGestures { return pudu_immersive ? UIRectEdgeAll : UIRectEdgeNone; }
 - (UIViewController *)childViewControllerForStatusBarStyle { return nil; }
 - (UIViewController *)childViewControllerForStatusBarHidden { return nil; }
 @end

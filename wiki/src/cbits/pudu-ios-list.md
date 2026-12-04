@@ -25,6 +25,8 @@ The header handles two instructions of [[Std Mobile Stream]]: RANGE (24) and COL
 - A list shown as the root fills the safe-area region like a scroll viewport.
 - Self-test `PUDU_UI_LIST_TEST`: scrolls the first list to its last item, waits until that item's cell shows a label, the committed window reaches the end, and its queued Reached events settle, prints `PUDU_LIST reached <label text>`, and prints `PUDU_LIST reused` when fewer cells were ever made than a fifth of the items. It also prints `PUDU_CELLS <made> of <total> items` as a measurement. Then it asks the program to stop.
 
+- The grid row group uses `horizontalGroupWithLayoutSize:repeatingSubitem:count:` on iOS 16 and later. On iOS 15 it keeps `horizontalGroupWithLayoutSize:subitem:count:`, with its deprecation warning silenced for that call only. Both forms give the same layout.
+
 ## Invariants
 
 - Every platform call of this header runs on the thread that runs the program.
@@ -49,6 +51,7 @@ Depends on UIKit. Included by [[iOS Host Adapter]]. Its instructions are encoded
 - **Q:** Why reload the whole list rather than single cells? **A:** A reload reconfigures only visible cells, and a commit already batches every change; per-item updates are a later optimization.
 - **Q:** Why an empty cell for an index outside the window? **A:** It is visible only if scrolling outruns the program, and it never shows stale content.
 - **Q:** Why check edges in the layout pass? **A:** It runs after every scroll and size change with no self-delegation.
+- **Q:** Why keep the deprecated group call at all? **A:** The minimum is iOS 15, where the replacement does not exist; the call is fenced by availability and silenced only there.
 - **Q:** Why bound the margin by the visible span? **A:** Testing showed a 60-item window on a screen showing about 50 items alternating between its edges at the end of the list. The bound turns a too-small window into slower updates instead of an endless exchange.
 
 ## Referenced by

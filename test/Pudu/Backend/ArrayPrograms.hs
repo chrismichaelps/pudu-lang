@@ -44,6 +44,17 @@ arraySuccessPrograms =
       , "  print(show(numbers.concat([5, 6])) + \" \" + show(numbers.reverse()) + \" \" + show(numbers))"
       , "  return 0", "}" ]
     , "[3, 1, 2, 4] [3, 1] [] [3, 1, 2]\n[9, 3, 1, 2] [8, 3, 1, 2] [3, 1, 2, 7] [3, 1, 6, 2]\n[3, 2] [3, 1, 2] [3, 1, 2]\n[1, 2] [3, 1] [] [3, 1, 2]\n[3, 1, 2, 5, 6] [2, 1, 3] [3, 1, 2]\n")
+  , ("several update sites in one body keep earlier copies intact", program
+      [ "fn main() -> Int {"
+      , "  var a: Array[Int] = []", "  var i = 0"
+      , "  while i < 6 {", "    a = a.push(i)", "    i = i + 1", "  }"
+      , "  let before = a", "  var j = 0"
+      , "  while j + 1 < 6 {"
+      , "    a[j] = a[j] + 10", "    a[j + 1] = a[j + 1] + 100", "    j = j + 1", "  }"
+      , "  a = a.push(7)"
+      , "  print(show(before) + \" \" + show(a))"
+      , "  return 0", "}" ]
+    , "[0, 1, 2, 3, 4, 5] [10, 111, 112, 113, 114, 105, 7]\n")
   , ("a variable updated in place never changes a copy taken earlier", program
       [ "fn main() -> Int {"
       , "  var items = [\"a\"]", "  let early = items"

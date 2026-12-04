@@ -69,6 +69,7 @@ triedRoots :: FilePath -> ModuleName -> IO [FilePath]
 - Library roots query `PUDU_LIB`, Cabal installed data files (`Package.getDataFileName "lib"`),
   versioned package development paths (`packages/pudu/v<major>.<minor>/lib`), and root `lib/`.
   The compiler under development uses the local standard library without an extra install step.
+- Each library root may hold `lifecycle.json`, that library's removal ledger. [[Lifecycle Ledger]] reads the first root's file only when an unresolved-name diagnostic exists. `packages/pudu/v0.1/lib/lifecycle.json` is schema 2 with an empty `removed` array; entries are added when a `Std` declaration is removed.
 - `newResolutionContext` performs every environment, executable, current-directory, manifest, and
   root-existence query once for one compile invocation. Candidate roots are deduplicated before
   existence probes while preserving first-match precedence.

@@ -87,7 +87,9 @@ parameter copies, owned retains) and makes it active. `pudu_stack_leave(frame)` 
 parent and calls only `pudu_release_slots`, so the allocator is unreachable from a stack frame's
 own exit.
 `pudu_stack_enter` also clears the destination, the destination flag and the call site, so the
-header needs no zeroing.
+header needs no zeroing. A frame that retains no owned arguments marks the
+argument offset used, so a strict C build sees no warning for the path that
+does not read it.
 
 ## Resolved Grill Log for #876 — Native callback lowering
 
@@ -133,6 +135,49 @@ a replaced destination or a discarded result through `pudu_drop_cell`.
 Resolved Grill Log: the fallible box allocator lets the JSON reader clean
 up partial values. The reporting wrapper preserves all other allocation
 callers' failure behavior.
+
+## Explicit call ownership transfer (#1028)
+
+`pudu_transfer_arg` pairs an argument position with its source slot in the
+active caller. `pudu_step` carries a pointer and count for that call edge; no
+global bit mask limits the number or kind of movable arguments. Entry validates
+the complete transfer list, target parameters, and source slots before moving
+anything. A heap frame is allocated and initialized first; an accepted frame
+retains borrowed owned parameters and adopts transferred ones, then clears the
+source cells. A direct stack frame applies the same order. Depth refusal,
+malformed descriptors, and allocation failure leave source cells available to
+the caller's unwind path. Closure dispatch applies its skipped environment
+offset when matching transfers.
+
+External entry points use an empty transfer list. Drop glue uses an external
+move descriptor and keeps the original frame cell live until its glue frame is
+successfully created. During a stop raised from drop glue, the active glue
+frame and suspended source-frame chain are both raw-released exactly once; the
+cleanup guard prevents recursive user drop calls.
+
+Resolved Grill Log: **Q:** Why not clear `$taken` in the generated caller
+before returning a call step? **A:** The call can still fail its depth check or
+frame allocation. Entry owns the commit point, so failures leave the caller's
+value visible to unwinding. _Rejected:_ a global transfer mask (32 positions,
+boxed carriers only) and early clearing, both of which lose ownership on valid
+failure paths.
+
+## Callback argument width (#1028 audit)
+
+`pudu_run_callback` builds the callee's argument array: the closure
+environment first when the target has one, then the values the host passed.
+Thirty-two cells live on the C stack; a wider call allocates the array on the
+heap and releases it as soon as the callee's frame holds the arguments. The
+runtime refuses no argument count. The bridge's own width is a declaration
+limit, refused where the declaration is checked, not in the runtime.
+
+Resolved Grill Log: **Q:** Should the runtime keep a fixed argument array and
+refuse beyond it? **A:** No. A runtime refusal would abort a program the
+checker admitted, and the array's width is not the bridge's width. The stack
+array is a fast path, not a limit, and the heap array is released before the
+callee runs, so a failure inside the callback cannot leak it. _Rejected:_ a
+count-based refusal, a fixed 33-cell array, and a frame-owned argument array
+that would change the frame layout for every program.
 
 ## Named callable dispatch (#568)
 
@@ -185,6 +230,19 @@ and starts its depth from the depth the thread inherited. Resolved Grill Log:
 one dispatcher serves the main run and a started thread; thread state cannot be
 shared because two runs may execute at once.
 
-Resolved Grill Log: frame entry reads and clears the thread-local transfer mask
-and does not retain a transferred parameter; the dispatcher sets the mask from
-the call step before creating a heap frame. [[NATIVE-OWNERSHIP]]
+Resolved Grill Log: the call edge carries an explicit transfer list, and frame
+entry validates it and commits it after the frame is secured, so a refused or
+failed entry leaves the caller's slots whole; a transferred parameter is
+adopted without a retain. [[NATIVE-OWNERSHIP]]
+## Dropping on a stop (#1028)
+
+`pudu_function` carries `drop_count` and `drops`. `pudu_drop_frames` walks
+the active frames innermost first, each frame's table newest first, skips an
+empty slot, clears the slot, and runs the glue as a frame of its own with
+an external move descriptor naming the one reference the glue owns.
+`pudu_drop_and_unwind` drops and then unwinds, and it is the cleanup hook only
+when the program has drops. A stop raised by a drop finds the cleanup already
+running, so the remaining drops are skipped and that stop is the one reported.
+
+Resolved Grill Log: the glue runs as a frame of its own, so a drop that
+stops or returns behaves like any other call.

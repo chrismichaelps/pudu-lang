@@ -1,3 +1,5 @@
+@since("0.1.4")
+@unstable("ark")
 module Ark.Assets.Graph
 
 /// One asset and the logical asset IDs it consumes.

@@ -9,6 +9,7 @@ module Pudu.Eval.Call
   , applyFunction
   , awaitTask
   , callClosure
+  , callClosureLending
   , callMember
   , evaluateCall
   , evaluateCallee
@@ -73,13 +74,18 @@ import Pudu.Eval.Foreign.Callback (callCallbackValue)
 import Pudu.Eval.Compile.Cache (compiledBody)
 import Pudu.Eval.Env
   ( tally
+  , adoptNames
   , compiledBodies
   , currentConcurrentStore
   , withCaptured
   , adoptChild
   , closeScope
   , openScope
+  , registerOwnedValue
+  , registerTemporaryValue
   , releaseChild
+  , transferTemporaryDrops
+  , withTemporaryDrops
   , Env (envCallbackAncestry)
   , Eval (..)
   , Evaluator (..)
@@ -106,6 +112,7 @@ import Pudu.Eval.Place
   , withFrameKeeping
   )
 import Pudu.Eval.MultiMap (multiMapPrimitive, multiMapWrapper)
+import Pudu.Ownership (moveOperator)
 import Pudu.Eval.Range (callRangeMethod)
 import Pudu.Eval.Render (valueKind)
 import Pudu.Eval.TypeWitness (selectImplementation)
@@ -131,14 +138,27 @@ import Pudu.Source (Span)
     matching how the same call is typed: `value.name()` reads as a call, and a
     field holding a function must be parenthesized to be called. -}
 evaluateCall :: CallNeeds -> Span -> Located Expression -> [Located Expression] -> Evaluator Value
-evaluateCall needs spanValue callee arguments =
+evaluateCall needs spanValue callee arguments = withTemporaryDrops $
   case typeArgumentNames (locatedValue callee) of
     Just (names, inner) -> prepare inner (Just names)
     Nothing -> prepare callee Nothing
  where
   withArguments invoke = do
-    given <- mapM (argumentOf needs) arguments
-    invoke noneLent{lentArguments = map fst given} (map snd given)
+    given <- evaluateArguments arguments
+    result <- invoke noneLent{lentArguments = map fst given} (map snd given)
+    transferTemporaryDrops
+    pure result
+
+  evaluateArguments = go []
+   where
+    go done [] = pure (reverse done)
+    go done (argument : rest) = do
+      given <- argumentOf needs argument
+      case locatedValue argument of
+        UnaryExpression operator _ | operator == moveOperator ->
+          registerTemporaryValue (snd given)
+        _ -> registerOwnedValue (locatedSpan argument) (snd given)
+      go (given : done) rest
 
   prepare written@(Located memberSpan expression) names = case expression of
     MemberExpression target (Located _ member) -> do
@@ -149,6 +169,7 @@ evaluateCall needs spanValue callee arguments =
         then withArguments (invokeQualified written names)
         else do
           (place, receiver) <- receiverOf needs target
+          registerOwnedValue (locatedSpan target) receiver
           select <- maybe (pure id) (const (selectTypes <$> chosen)) names
           invoke <- prepareMember select needs spanValue memberSpan receiver member
           withArguments (\lent -> invoke lent{lentSelf = place})
@@ -386,7 +407,9 @@ scopeTo environment = \value -> case value of
 runClosure :: CallNeeds -> Closure -> [(Text, Value)] -> Maybe Span -> Evaluator Value
 runClosure needs closure bindings callSpan = do
   deeper <- descend callSpan
-  outcome <- withCaptured (closureCaptured closure) $ withFrame bindings $ closureOutcome needs closure
+  transferTemporaryDrops
+  outcome <- withCaptured (closureCaptured closure) $ withFrame bindings $
+    adoptParameters closure >> closureOutcome needs closure
   ascend deeper
   settled callSpan outcome
 
@@ -397,11 +420,18 @@ runClosureKeeping
   :: CallNeeds -> Closure -> [(Text, Value)] -> [Text] -> Maybe Span -> Evaluator (Value, [Value])
 runClosureKeeping needs closure bindings kept callSpan = do
   deeper <- descend callSpan
+  transferTemporaryDrops
   (outcome, finals) <-
-    withCaptured (closureCaptured closure) $ withFrameKeeping bindings kept $ closureOutcome needs closure
+    withCaptured (closureCaptured closure) $ withFrameKeeping bindings kept $
+      adoptParameters closure >> closureOutcome needs closure
   ascend deeper
   result <- settled callSpan outcome
   pure (result, finals)
+
+{-| Parameters that own a value needing drop are dropped when the call ends. -}
+adoptParameters :: Closure -> Evaluator ()
+adoptParameters closure =
+  adoptNames (map (parameterName . locatedValue) (functionParameters (closureFunction closure)))
 
 closureOutcome :: CallNeeds -> Closure -> Evaluator (Either Unwind Value)
 closureOutcome needs closure = catchUnwind $ case functionBody (closureFunction closure) of
@@ -500,6 +530,7 @@ ordinaryClosureLending needs closure arguments lent callSpan = do
   let bindings = closureWitnesses closure <> supplied'
   if functionAsync value
     then do
+      transferTemporaryDrops
       let task = TaskValue closure bindings callSpan
       adoptChild task
       pure task

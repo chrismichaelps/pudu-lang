@@ -12,10 +12,13 @@ module Pudu.Backend.Toolchain.Android
   ( AndroidTools (..)
   , androidAbi
   , androidTools
+  , appLinkFilters
   , compileAndroidLibrary
   , compileApk
+  , compileApkWith
   , packageLinkFlags
   , packageManifest
+  , packageManifestWith
   ) where
 
 import Control.Exception (finally, mask)
@@ -32,9 +35,13 @@ import qualified Data.Text.Encoding as Encoding
 import Pudu.Backend.Emit.Entry (embeddedHeader, embeddedHeaderName)
 import Pudu.Backend.Runtime.Host.Compress (compressLibraryMarker)
 import Pudu.Backend.Toolchain (compilerFlags)
+import Pudu.Backend.Identity (Identity (..), defaultIdentity)
 import Pudu.Backend.Toolchain.Assets (stageAssets)
+import Pudu.Backend.Toolchain.Cache (nativeKey, restoreNative, storeNative)
 import Pudu.Backend.Toolchain.HostSources (androidHostSources, androidJavaSources, androidManifest)
 import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), problemText, runTool, timeoutSeconds, tryIO)
+import Pudu.Compiler.Manifest (AppConfig (..), defaultAppConfig)
+import Pudu.Backend.Toolchain.Release (ReleaseConfig (..), androidKeystoreOptions, defaultReleaseConfig, stageAndroidIcon)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, findExecutable, getHomeDirectory, listDirectory, removeDirectoryRecursive, renameFile)
 import System.Environment (lookupEnv)
 import System.FilePath (takeDirectory, takeFileName, (</>))
@@ -132,7 +139,15 @@ compileAndroidLibrary tools source exports output = staged output $ \directory -
     whole signed with a key made for this build. `assets` is the asset
     directory and its checked files, packaged for the asset manager. -}
 compileApk :: AndroidTools -> Text -> [Text] -> Text -> FilePath -> Maybe (FilePath, [FilePath]) -> IO (Either ToolchainFailure Text)
-compileApk tools source exports label output assets = case toolSdk tools of
+compileApk tools source exports label = compileApkWith tools source exports label (defaultIdentity label ("org.pudu." <> packageName label)) [] defaultAppConfig defaultReleaseConfig
+
+{-| `compileApk` with the application's `identity`, the manifest entries of its
+    declared `permissions`, its `[app]` packaging settings, and its release
+    settings: a launcher icon compiled into the package's resources when one
+    is declared, and the store keystore named by the environment used for
+    signing in place of the build key. -}
+compileApkWith :: AndroidTools -> Text -> [Text] -> Text -> Identity -> [Text] -> AppConfig -> ReleaseConfig -> FilePath -> Maybe (FilePath, [FilePath]) -> IO (Either ToolchainFailure Text)
+compileApkWith tools source exports label identity permissions cfg release output assets = case toolSdk tools of
   Nothing -> pure (Left (ToolchainSdkMissing "android" "an Android SDK"))
   Just sdk -> do
     testing <- maybe False (not . null) <$> lookupEnv testBuildVariable
@@ -163,6 +178,7 @@ compileApk tools source exports label output assets = case toolSdk tools of
         signed = directory </> "signed.apk"
         keystore = directory </> "build.jks"
         staging = directory </> "assets"
+        resZip = directory </> "res.zip"
         carried = maybe [] snd assets
         step = chain seconds
     archived <- compileAndroidLibrary tools source exports library
@@ -170,33 +186,115 @@ compileApk tools source exports label output assets = case toolSdk tools of
       Left failure -> pure (Left failure)
       Right (links, libraryWarnings) -> do
         createDirectoryIfMissing True nativeDir
-        createDirectoryIfMissing True (javaDir </> "org" </> "pudu")
-        createDirectoryIfMissing True classes
-        mapM_ (\(file, text) -> Char8.writeFile (directory </> file) (Char8.pack text)) androidHostSources
-        mapM_ (\(file, text) -> Char8.writeFile (javaDir </> "org" </> "pudu" </> file) (Char8.pack text)) androidJavaSources
-        ByteString.writeFile manifest (Encoding.encodeUtf8 (packageManifest testing label))
+        hasIcon <- case releaseIcon release of
+          Nothing -> pure False
+          Just iconPath -> do
+            present <- doesFileExist iconPath
+            if present then void (stageAndroidIcon iconPath directory) >> pure True else pure False
+        let declared = appLinkFilters (releaseAssociatedDomains release) (packageManifestWith testing label identity permissions cfg)
+            withIcon = if hasIcon
+              then Text.replace "android:hasCode=\"true\"" "android:hasCode=\"true\" android:icon=\"@mipmap/ic_launcher\"" declared
+              else declared
+        ByteString.writeFile manifest (Encoding.encodeUtf8 withIcon)
         mapM_ (\(from, files) -> stageAssets from files staging) assets
-        let javaFiles = [javaDir </> "org" </> "pudu" </> file | (file, _) <- androidJavaSources]
-        ran <- step
-          [ (toolClang tools, ["-std=c11", "-O2", "-fPIC", "-shared", "-I", directory, directory </> "pudu_android_host.c", library]
-              <> map Text.unpack links <> ["-llog", "-landroid", "-o", shared])
-          , (javac, ["-source", "11", "-target", "11", "-nowarn", "-cp", androidJar, "-d", classes] <> javaFiles)
-          -- Every class javac wrote, nested and synthetic ones included, goes to d8 as one jar.
-          , (jar, ["cf", classesJar, "-C", classes, "."])
-          , (toolsDir </> "d8", ["--min-api", show minimumApi, "--lib", androidJar, "--output", directory, classesJar])
-          , (toolsDir </> "aapt2", ["link", "-o", base, "-I", androidJar, "--manifest", manifest, "--min-sdk-version", show minimumApi]
-              <> packageLinkFlags testing <> concat [["-A", staging] | not (null carried)])
-          , (jar, ["uf", base, "-C", directory, "classes.dex"])
-          , (jar, ["u0f", base, "-C", directory, "lib"])
-          , (toolsDir </> "zipalign", ["-P", "16", "-f", "4", base, aligned])
-          , (keytool, ["-genkeypair", "-keystore", keystore, "-storepass", "pudu-build", "-keypass", "pudu-build", "-alias", "pudu",
-                       "-dname", "CN=Pudu", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000"])
-          , (toolsDir </> "apksigner", ["sign", "--ks", keystore, "--ks-pass", "pass:pudu-build", "--out", signed, aligned]) ]
-        case ran of
+        storeKey <- androidKeystoreOptions
+        let hostObject = directory </> "pudu_android_host.o"
+            dexFile = directory </> "classes.dex"
+            signArgs = case storeKey of
+              Just (path, alias, password) -> ["sign", "--ks", path, "--ks-key-alias", alias, "--ks-pass", "pass:" <> password, "--out", signed, aligned]
+              Nothing -> ["sign", "--ks", keystore, "--ks-pass", "pass:pudu-build", "--out", signed, aligned]
+            buildKey warnings = case storeKey of
+              Just _ -> pure (Right warnings)
+              Nothing -> fmap (joinWarnings warnings) <$> ensureAndroidKeystore keytool keystore seconds
+        hostBuilt <- compileAndroidHostObject tools directory hostObject seconds
+        dexBuilt <- either (pure . Left) (\w -> fmap (joinWarnings w) <$> compileAndroidDex javac jar androidJar toolsDir javaDir classes classesJar directory dexFile seconds) hostBuilt
+        keyBuilt <- either (pure . Left) buildKey dexBuilt
+        case keyBuilt of
           Left failure -> pure (Left failure)
-          Right warnings -> do
-            renameFile signed output
-            pure (Right (Text.strip (Text.unlines (filter (not . Text.null) [libraryWarnings, warnings]))))
+          Right cachedWarnings -> do
+            ran <- step $
+              [ (toolClang tools, ["-std=c11", "-O2", "-fPIC", "-shared", hostObject, library]
+                  <> map Text.unpack links <> ["-llog", "-landroid", "-o", shared]) ]
+              <> [ (toolsDir </> "aapt2", ["compile", "--dir", directory </> "res", "-o", resZip]) | hasIcon ]
+              <> [ (toolsDir </> "aapt2", ["link", "-o", base, "-I", androidJar, "--manifest", manifest, "--min-sdk-version", show minimumApi]
+                     <> [resZip | hasIcon] <> packageLinkFlags testing <> concat [["-A", staging] | not (null carried)])
+                 , (jar, ["uf", base, "-C", directory, "classes.dex"])
+                 , (jar, ["u0f", base, "-C", directory, "lib"])
+                 , (toolsDir </> "zipalign", ["-P", "16", "-f", "4", base, aligned])
+                 , (toolsDir </> "apksigner", signArgs) ]
+            case ran of
+              Left failure -> pure (Left failure)
+              Right warnings -> do
+                renameFile signed output
+                pure (Right (Text.strip (Text.unlines (filter (not . Text.null) [libraryWarnings, cachedWarnings, warnings]))))
+
+joinWarnings :: Text -> Text -> Text
+joinWarnings a b = Text.strip (Text.unlines (filter (not . Text.null) [a, b]))
+
+{-| Compiles the embedded Android C JNI host once per NDK clang/ABI and reuses
+    the cached `.o` across every APK build. -}
+compileAndroidHostObject :: AndroidTools -> FilePath -> FilePath -> Int -> IO (Either ToolchainFailure Text)
+compileAndroidHostObject tools directory hostObject seconds = do
+  let compileArgs = ["-std=c11", "-O2", "-fPIC", "-c"]
+      hostSource = Text.intercalate "\0" [Text.pack file <> "\n" <> Text.pack src | (file, src) <- androidHostSources]
+  key <- nativeKey (toolClang tools) ("android-host-obj" : toolAbi tools : compileArgs) hostSource
+  cached <- maybe (pure Nothing) (`restoreNative` hostObject) key
+  case cached of
+    Just warnings -> pure (Right warnings)
+    Nothing -> do
+      let hostDir = directory </> "android-host-src"
+      createDirectoryIfMissing True hostDir
+      mapM_ (\(file, text) -> Char8.writeFile (hostDir </> file) (Char8.pack text)) androidHostSources
+      ByteString.writeFile (hostDir </> "pudu_program.h") "int pudu_program_run(int argc, char **argv);\n"
+      compiled <- invoke (toolClang tools) (compileArgs <> ["-I", hostDir, hostDir </> "pudu_android_host.c", "-o", hostObject]) seconds
+      case compiled of
+        Left failure -> pure (Left failure)
+        Right warnings -> do
+          maybe (pure ()) (\k -> storeNative k hostObject warnings) key
+          pure (Right warnings)
+
+{-| Compiles and dexes the embedded `org.pudu.*` Java host classes once per
+    JDK/SDK/build-tools combination and reuses the cached `classes.dex`. -}
+compileAndroidDex :: FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> FilePath -> Int -> IO (Either ToolchainFailure Text)
+compileAndroidDex javac jar androidJar toolsDir javaDir classes classesJar directory dexFile seconds = do
+  let javaSource = Text.intercalate "\0" [Text.pack file <> "\n" <> Text.pack src | (file, src) <- androidJavaSources]
+  key <- nativeKey javac ["android-host-dex", androidJar, toolsDir, show minimumApi] javaSource
+  cached <- maybe (pure Nothing) (`restoreNative` dexFile) key
+  case cached of
+    Just warnings -> pure (Right warnings)
+    Nothing -> do
+      createDirectoryIfMissing True (javaDir </> "org" </> "pudu")
+      createDirectoryIfMissing True classes
+      mapM_ (\(file, text) -> Char8.writeFile (javaDir </> "org" </> "pudu" </> file) (Char8.pack text)) androidJavaSources
+      let javaFiles = [javaDir </> "org" </> "pudu" </> file | (file, _) <- androidJavaSources]
+      built <- chain seconds
+        [ (javac, ["-source", "11", "-target", "11", "-nowarn", "-cp", androidJar, "-d", classes] <> javaFiles)
+        , (jar, ["cf", classesJar, "-C", classes, "."])
+        , (toolsDir </> "d8", ["--min-api", show minimumApi, "--lib", androidJar, "--output", directory, classesJar]) ]
+      case built of
+        Left failure -> pure (Left failure)
+        Right warnings -> do
+          maybe (pure ()) (\k -> storeNative k dexFile warnings) key
+          pure (Right warnings)
+
+{-| Generates the debug signing keystore once and reuses it across rebuilds,
+    avoiding RSA 2048 keygen latency and enabling in-place `adb install -r`. -}
+ensureAndroidKeystore :: FilePath -> FilePath -> Int -> IO (Either ToolchainFailure Text)
+ensureAndroidKeystore keytool keystore seconds = do
+  key <- nativeKey keytool ["android-debug-keystore", "pudu-build", "RSA-2048"] "CN=Pudu"
+  cached <- maybe (pure Nothing) (`restoreNative` keystore) key
+  case cached of
+    Just warnings -> pure (Right warnings)
+    Nothing -> do
+      created <- invoke keytool
+        ["-genkeypair", "-keystore", keystore, "-storepass", "pudu-build", "-keypass", "pudu-build", "-alias", "pudu",
+         "-dname", "CN=Pudu", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000"]
+        seconds
+      case created of
+        Left failure -> pure (Left failure)
+        Right warnings -> do
+          maybe (pure ()) (\k -> storeNative k keystore warnings) key
+          pure (Right warnings)
 
 {-| Set to a non-empty value while building, it makes the package a test build. -}
 testBuildVariable :: String
@@ -207,14 +305,77 @@ testBuildVariable = "PUDU_ANDROID_TEST_BUILD"
 packageLinkFlags :: Bool -> [String]
 packageLinkFlags testing = ["--debug-mode" | testing]
 
-{-| The manifest for a program's label. A test build also carries the marker
-    the activity requires before it reads self-test extras. -}
-packageManifest :: Bool -> Text -> Text
-packageManifest testing label
-  | testing = Text.replace "  </application>" (selfTestMarker <> "\n  </application>") named
-  | otherwise = named
+{-| The manifest for a program named `label` with its `identity` and the
+    entries of its declared `permissions`, over the default packaging settings. -}
+packageManifest :: Bool -> Text -> Identity -> [Text] -> Text
+packageManifest testing label identity permissions = packageManifestWith testing label identity permissions defaultAppConfig
+
+{-| The manifest for a program named `label` with its `identity`, the entries
+    of its declared `permissions`, and its `[app]` packaging settings. The
+    package is the declared identifier, or one derived from the label; each
+    scheme the application opens is a VIEW filter; a permission the `[app]`
+    table lists without a manifest entry is added. A test build also carries
+    the marker the activity requires before it reads self-test extras. -}
+packageManifestWith :: Bool -> Text -> Identity -> [Text] -> AppConfig -> Text
+packageManifestWith testing label identity permissions cfg
+  | testing = Text.replace "  </application>" (selfTestMarker <> "\n  </application>") oriented
+  | otherwise = oriented
  where
-  named = Text.replace "PUDU_PACKAGE" (packageName label) (Text.replace "PUDU_LABEL" (escaped label) (Text.pack androidManifest))
+  listed =
+    [ "  <uses-permission android:name=\"" <> androidPerm <> "\" />"
+    | (key, androidPerm) <-
+        [ ("camera", "android.permission.CAMERA")
+        , ("location", "android.permission.ACCESS_FINE_LOCATION")
+        , ("biometrics", "android.permission.USE_BIOMETRIC")
+        , ("notifications", "android.permission.POST_NOTIFICATIONS")
+        , ("photos", "android.permission.READ_MEDIA_IMAGES")
+        , ("microphone", "android.permission.RECORD_AUDIO")
+        ]
+    , key `elem` appConfigPermissions cfg
+    , not (any (Text.isInfixOf androidPerm) permissions)
+    ]
+  oriented = case appConfigOrientation cfg of
+    Just "portrait" -> Text.replace "android:exported=\"true\"" "android:exported=\"true\"\n        android:screenOrientation=\"portrait\"" named
+    Just "landscape" -> Text.replace "android:exported=\"true\"" "android:exported=\"true\"\n        android:screenOrientation=\"landscape\"" named
+    _ -> named
+  package
+    | identityDeclared identity = Text.replace "-" "_" (identityIdentifier identity)
+    | otherwise = "org.pudu." <> packageName label
+  -- Applied from the last pair to the first, so the name, the only free text,
+  -- is placed after every other placeholder is gone and cannot be mistaken for one.
+  named = foldr (uncurry Text.replace) (Text.pack androidManifest)
+    [ ("PUDU_LABEL", escaped (identityName identity))
+    , ("PUDU_VERSION", escaped (identityVersion identity))
+    , ("PUDU_BUILD", Text.pack (show (identityBuild identity)))
+    , ("PUDU_PACKAGE", package)
+    , ("PUDU_LINKS", Text.concat (map linkFilter (identitySchemes identity)))
+    , ("  <application", Text.concat [entry <> "\n" | entry <- permissions <> listed] <> "  <application")
+    ]
+  linkFilter scheme = Text.unlines
+    [ "      <intent-filter>"
+    , "        <action android:name=\"android.intent.action.VIEW\" />"
+    , "        <category android:name=\"android.intent.category.DEFAULT\" />"
+    , "        <category android:name=\"android.intent.category.BROWSABLE\" />"
+    , "        <data android:scheme=\"" <> escaped scheme <> "\" />"
+    , "      </intent-filter>" ]
+
+{-| The manifest with one verified https filter per `applinks:` host among
+    the associated `domains`, so a tapped link to that site opens the
+    application without a chooser. Other associated services describe no link. -}
+appLinkFilters :: [Text] -> Text -> Text
+appLinkFilters domains manifest = case hosts of
+  [] -> manifest
+  _ -> Text.replace "    </activity>" (Text.concat (map filterFor hosts) <> "    </activity>") manifest
+ where
+  hosts = [Text.takeWhile (/= '?') host | domain <- domains, Just host <- [Text.stripPrefix "applinks:" (Text.strip domain)], not (Text.null host)]
+  filterFor host = Text.unlines
+    [ "      <intent-filter android:autoVerify=\"true\">"
+    , "        <action android:name=\"android.intent.action.VIEW\" />"
+    , "        <category android:name=\"android.intent.category.DEFAULT\" />"
+    , "        <category android:name=\"android.intent.category.BROWSABLE\" />"
+    , "        <data android:scheme=\"https\" />"
+    , "        <data android:host=\"" <> escaped host <> "\" />"
+    , "      </intent-filter>" ]
 
 selfTestMarker :: Text
 selfTestMarker = "    <meta-data android:name=\"org.pudu.selftest\" android:value=\"true\" />"

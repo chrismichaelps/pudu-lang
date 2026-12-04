@@ -1,0 +1,222 @@
+@since("0.1.4")
+module Std.Auth.Jwt
+
+import Std.Bytes as B
+import Std.Crypto as Crypto
+import Std.Json as Json
+
+/// Standard RFC 7519 registered claims.
+export type Claims = {
+  sub: Option[Str],
+  iss: Option[Str],
+  aud: Option[Str],
+  exp: Option[Int],
+  nbf: Option[Int],
+  iat: Option[Int],
+  jti: Option[Str],
+}
+
+/// Verification policy: enforces temporal bounds, issuer, and audience.
+export type VerifyOptions = {
+  nowSeconds: Int,
+  leewaySeconds: Int,
+  expectedIssuer: Option[Str],
+  expectedAudience: Option[Str],
+  requireExp: Bool,
+}
+
+/// Typed JWT signing and verification errors.
+export type JwtError
+  = WeakSecret(Str)
+  | MalformedToken(Str)
+  | InvalidAlgorithm(Str)
+  | InvalidSignature
+  | TokenExpired(Int)
+  | TokenNotYetValid(Int)
+  | ClaimMismatch(Str)
+
+/// Default strict verification options (require `exp`, 0s leeway).
+export fn defaultVerifyOptions(nowSeconds: Int) -> VerifyOptions {
+  VerifyOptions {
+    nowSeconds: nowSeconds,
+    leewaySeconds: 0,
+    expectedIssuer: None,
+    expectedAudience: None,
+    requireExp: true,
+  }
+}
+
+/// Sign `claims` with HS256 (HMAC-SHA256). Refuses empty secrets.
+export fn signHs256(claims: &Claims, secret: &Bytes) -> Result[Str, JwtError] {
+  if secret.isEmpty() { return Err(WeakSecret("HS256 secret must not be empty")) }
+  let headerJson = Json.Object([("alg", Json.Text("HS256")), ("typ", Json.Text("JWT"))])
+  var fields: Array[(Str, Json.Json)] = []
+  if let Some(v) = claims.sub { fields = fields.push(("sub", Json.Text(v))) }
+  if let Some(v) = claims.iss { fields = fields.push(("iss", Json.Text(v))) }
+  if let Some(v) = claims.aud { fields = fields.push(("aud", Json.Text(v))) }
+  if let Some(v) = claims.exp { fields = fields.push(("exp", Json.Number(v))) }
+  if let Some(v) = claims.nbf { fields = fields.push(("nbf", Json.Number(v))) }
+  if let Some(v) = claims.iat { fields = fields.push(("iat", Json.Number(v))) }
+  if let Some(v) = claims.jti { fields = fields.push(("jti", Json.Text(v))) }
+  let payloadJson = Json.Object(fields)
+  let h64 = B.encodeBase64Url(&B.fromText(Json.encode(&headerJson)))
+  let p64 = B.encodeBase64Url(&B.fromText(Json.encode(&payloadJson)))
+  let signingInput = h64 + "." + p64
+  let sig = Crypto.hmacSha256(secret, &B.fromText(signingInput))
+  let s64 = B.encodeBase64Url(&sig)
+  Ok(signingInput + "." + s64)
+}
+
+/// Verify an HS256 JWT strictly:
+/// - Rejects empty secrets.
+/// - Strictly whitelists `"alg": "HS256"` (immune to `alg: none` and RS256→HS256 confusion).
+/// - Compares HMAC-SHA256 signature in constant time (`Crypto.bytesMatch`).
+/// - Validates `exp`, `nbf`, `iss`, and `aud` per `options`.
+export fn verifyHs256(
+  token: Str,
+  secret: &Bytes,
+  options: &VerifyOptions,
+) -> Result[Claims, JwtError] {
+  if secret.isEmpty() { return Err(WeakSecret("HS256 secret must not be empty")) }
+  if token.contains(" ") || token.contains("\n") || token.contains("\r") {
+    return Err(MalformedToken("token contains whitespace"))
+  }
+  let parts = token.split(".")
+  if parts.length() != 3 { return Err(MalformedToken("JWT must have exactly 3 dot-separated segments")) }
+  let h64 = parts[0]
+  let p64 = parts[1]
+  let s64 = parts[2]
+  if h64.isEmpty() || p64.isEmpty() || s64.isEmpty() {
+    return Err(MalformedToken("JWT segment is empty"))
+  }
+  if h64.contains("=") || p64.contains("=") || s64.contains("=") {
+    return Err(MalformedToken("Base64URL segments must not contain padding"))
+  }
+  // 1. Decode and strictly validate header BEFORE trusting anything else (RFC 8725).
+  let headerBytes = decodeB64Strict(h64) ?
+  let headerText = match headerBytes.toText() {
+    case Some(t) => t
+    case None => { return Err(MalformedToken("header is not valid UTF-8")) }
+  }
+  let headerJson = match Json.decode(headerText) {
+    case Ok(j) => j
+    case Err(_) => { return Err(MalformedToken("header is not valid JSON")) }
+  }
+  ensureUniqueObject(&headerJson, "header") ?
+  // RFC 7515 §4.1.11 / RFC 8725: reject unknown critical extensions and unencoded payloads (b64: false).
+  if let Some(_) = Json.field(&headerJson, "crit") {
+    return Err(MalformedToken("unsupported crit header parameter"))
+  }
+  if let Some(b64Val) = Json.field(&headerJson, "b64") {
+    if Json.asBool(&b64Val) != Some(true) {
+      return Err(MalformedToken("unencoded JWT payloads (b64: false) are forbidden"))
+    }
+  }
+  let alg = match Json.field(&headerJson, "alg") {
+    case Some(v) => match Json.asText(&v) {
+      case Some(a) => a
+      case None => { return Err(InvalidAlgorithm("alg must be a string")) }
+    }
+    case None => { return Err(InvalidAlgorithm("missing alg header")) }
+  }
+  if alg != "HS256" {
+    return Err(InvalidAlgorithm("expected HS256, got " + alg))
+  }
+  // 2. Verify HMAC-SHA256 signature in constant time (strict canonical Base64URL).
+  let providedSig = decodeB64Strict(s64) ?
+  let expectedSig = Crypto.hmacSha256(secret, &B.fromText(h64 + "." + p64))
+  if !Crypto.bytesMatch(&providedSig, &expectedSig) {
+    return Err(InvalidSignature)
+  }
+  // 3. Decode payload and enforce registered claims strictly.
+  let payloadBytes = decodeB64Strict(p64) ?
+  let payloadText = match payloadBytes.toText() {
+    case Some(t) => t
+    case None => { return Err(MalformedToken("payload is not valid UTF-8")) }
+  }
+  let payloadJson = match Json.decode(payloadText) {
+    case Ok(j) => j
+    case Err(_) => { return Err(MalformedToken("payload is not valid JSON")) }
+  }
+  ensureUniqueObject(&payloadJson, "payload") ?
+  let claims = Claims {
+    sub: textClaim(&payloadJson, "sub") ?,
+    iss: textClaim(&payloadJson, "iss") ?,
+    aud: textClaim(&payloadJson, "aud") ?,
+    exp: intClaim(&payloadJson, "exp") ?,
+    nbf: intClaim(&payloadJson, "nbf") ?,
+    iat: intClaim(&payloadJson, "iat") ?,
+    jti: textClaim(&payloadJson, "jti") ?,
+  }
+  let leeway = if options.leewaySeconds < 0 { 0 } else { options.leewaySeconds }
+  match claims.exp {
+    case Some(expTime) => {
+      if options.nowSeconds > expTime + leeway { return Err(TokenExpired(expTime)) }
+    }
+    case None => {
+      if options.requireExp { return Err(ClaimMismatch("missing required exp claim")) }
+    }
+  }
+  if let Some(nbfTime) = claims.nbf {
+    if options.nowSeconds + leeway < nbfTime { return Err(TokenNotYetValid(nbfTime)) }
+  }
+  if let Some(wantIss) = options.expectedIssuer {
+    if claims.iss != Some(wantIss) { return Err(ClaimMismatch("issuer mismatch")) }
+  }
+  if let Some(wantAud) = options.expectedAudience {
+    if claims.aud != Some(wantAud) { return Err(ClaimMismatch("audience mismatch")) }
+  }
+  Ok(claims)
+}
+
+fn decodeB64Strict(segment: Str) -> Result[Bytes, JwtError] {
+  match B.decodeBase64Url(segment) {
+    case Ok(bs) => {
+      if B.encodeBase64Url(&bs) != segment {
+        Err(MalformedToken("non-canonical Base64URL segment"))
+      } else {
+        Ok(bs)
+      }
+    }
+    case Err(_) => Err(MalformedToken("invalid Base64URL segment"))
+  }
+}
+
+fn ensureUniqueObject(value: &Json.Json, label: Str) -> Result[(), JwtError] {
+  match *value {
+    case Json.Object(entries) => {
+      var seen: Array[Str] = []
+      for entry in entries {
+        let key = entry[0]
+        for prev in seen {
+          if prev == key {
+            return Err(MalformedToken("duplicate key in JWT " + label + ": " + key))
+          }
+        }
+        seen = seen.push(key)
+      }
+      Ok(())
+    }
+    case _ => Err(MalformedToken("JWT " + label + " must be a JSON object"))
+  }
+}
+
+fn textClaim(obj: &Json.Json, key: Str) -> Result[Option[Str], JwtError] {
+  match Json.field(obj, key) {
+    case None => Ok(None)
+    case Some(v) => match Json.asText(&v) {
+      case Some(s) => Ok(Some(s))
+      case None => Err(MalformedToken("claim " + key + " must be a string"))
+    }
+  }
+}
+
+fn intClaim(obj: &Json.Json, key: Str) -> Result[Option[Int], JwtError] {
+  match Json.field(obj, key) {
+    case None => Ok(None)
+    case Some(v) => match Json.asInt(&v) {
+      case Some(n) => Ok(Some(n))
+      case None => Err(MalformedToken("claim " + key + " must be an integer"))
+    }
+  }
+}

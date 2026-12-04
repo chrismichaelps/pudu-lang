@@ -18,8 +18,12 @@
     module later. -}
 module Pudu.Compiler.Manifest
   ( Manifest (..)
+  , AppConfig (..)
+  , defaultAppConfig
   , Dependency (..)
   , DependencySource (..)
+  , emptyManifest
+  , manifestAppEntries
   , parseManifest
   , manifestSnapshotPackageRoots
   , manifestSnapshotRoot
@@ -73,6 +77,20 @@ data Dependency = Dependency
   }
   deriving stock (Eq, Show)
 
+data AppConfig = AppConfig
+  { appConfigDisplayName :: !(Maybe Text)
+  , appConfigIdentifier :: !(Maybe Text)
+  , appConfigVersion :: !(Maybe Text)
+  , appConfigBuild :: !(Maybe Text)
+  , appConfigOrientation :: !(Maybe Text)
+  , appConfigPermissions :: ![Text]
+  , appConfigUsageDescriptions :: ![(Text, Text)]
+  }
+  deriving stock (Eq, Show)
+
+defaultAppConfig :: AppConfig
+defaultAppConfig = AppConfig Nothing Nothing Nothing Nothing Nothing [] []
+
 data Manifest = Manifest
   { manifestName :: !(Maybe Text)
   , manifestLanguage :: !(Maybe Text)
@@ -85,6 +103,13 @@ data Manifest = Manifest
   , manifestKeywords :: ![Text]
   , manifestInstall :: ![(Text, Text)]
   -- ^ The keys of the `[install]` table, such as `registry` and `min-release-age`.
+  , manifestApp :: !AppConfig
+  -- ^ Mobile application metadata declared under `[app]`.
+  , manifestAppLines :: ![(Text, Text, Int)]
+  -- ^ The `[app]` table: each key, its value as written, and its line.
+  , manifestPermissions :: ![(Text, Text, Int)]
+  -- ^ The `[app.permissions]` table: each permission key, the reason the
+  -- person reads, and its line, in written order.
   }
   deriving stock (Eq, Show)
 
@@ -115,7 +140,11 @@ data ManifestSnapshot = ManifestSnapshot
   ![FilePath]
 
 emptyManifest :: Manifest
-emptyManifest = Manifest Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing [] []
+emptyManifest = Manifest Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing [] [] defaultAppConfig [] []
+
+{-| The `[app]` table's keys with their values unquoted, in written order. -}
+manifestAppEntries :: Manifest -> [(Text, Text)]
+manifestAppEntries manifest = [(key, unquote value) | (key, value, _line) <- manifestAppLines manifest]
 
 {-| Read `pudu.toml` from a project root, answering an empty manifest when
     there is none.
@@ -345,7 +374,23 @@ parseManifest contents = go (zip [1 ..] (Text.lines contents)) "" emptyManifest
                                   : manifestDependencies manifest
                             }
                 | section == "install" -> go rest section manifest{manifestInstall = manifestInstall manifest <> [(unquote rawKey, unquote value)]}
+                | section == "app" ->
+                    go rest section manifest
+                      { manifestApp = appField (unquote rawKey) value (manifestApp manifest)
+                      , manifestAppLines = manifestAppLines manifest <> [(unquote rawKey, value, number)]
+                      }
+                | section == "app.permissions" ->
+                    go rest section manifest{manifestPermissions = manifestPermissions manifest <> [(unquote rawKey, unquote value, number)]}
                 | otherwise -> go rest section manifest
+  appField key value cfg = case key of
+    "display-name" -> cfg{appConfigDisplayName = Just (unquote value)}
+    "identifier" -> cfg{appConfigIdentifier = Just (unquote value)}
+    "version" -> cfg{appConfigVersion = Just (unquote value)}
+    "build" -> cfg{appConfigBuild = Just (unquote value)}
+    "orientation" -> cfg{appConfigOrientation = Just (unquote value)}
+    "permissions" -> cfg{appConfigPermissions = stringList value}
+    k | Text.isSuffixOf "-usage" k -> cfg{appConfigUsageDescriptions = appConfigUsageDescriptions cfg <> [(k, unquote value)]}
+    _ -> cfg
   packageField key value manifest = case key of
     "name" -> manifest{manifestName = Just (unquote value)}
     "language" -> manifest{manifestLanguage = Just (unquote value)}

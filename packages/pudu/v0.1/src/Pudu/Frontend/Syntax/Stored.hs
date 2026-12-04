@@ -23,17 +23,20 @@ instance Persist Module where
       <> persist source (moduleImports value)
       <> persist source (length (moduleDeclarations value))
       <> foldMap (persistDeferred source) (moduleDeclarations value)
+      <> persist source (moduleAttributes value)
   restore = do
     spanValue <- restore
     name <- restore
     imports <- restore
     count <- restore
     declarations <- deferredList (count :: Int)
+    attributes <- restore
     pure Module
       { moduleSpan = spanValue
       , moduleName = name
       , moduleImports = imports
       , moduleDeclarations = declarations
+      , moduleAttributes = attributes
       }
    where
     deferredList remaining
@@ -59,6 +62,7 @@ instance Persist Function where
       <> persist source (functionReturn value)
       <> persist source (functionConstraints value)
       <> maybe (persist source False) (\body -> persist source True <> persistDeferred source body) (functionBody value)
+      <> persist source (functionAttributes value)
   restore = do
     visibility <- restore
     asynchronous <- restore
@@ -71,6 +75,7 @@ instance Persist Function where
     constraints <- restore
     hasBody <- restore
     body <- if hasBody then Just <$> restoreDeferred else pure Nothing
+    attributes <- restore
     pure Function
       { functionVisibility = visibility
       , functionAsync = asynchronous
@@ -82,6 +87,7 @@ instance Persist Function where
       , functionReturn = returned
       , functionConstraints = constraints
       , functionBody = body
+      , functionAttributes = attributes
       }
 instance Persist TypeParam
 instance Persist Constraint

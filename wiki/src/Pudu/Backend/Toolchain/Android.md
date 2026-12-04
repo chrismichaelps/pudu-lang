@@ -25,12 +25,16 @@ data AndroidTools = AndroidTools
 
 androidAbi :: Text -> Maybe (String, String)
 androidTools :: Text -> Bool -> IO (Either ToolchainFailure AndroidTools)
+appLinkFilters :: [Text] -> Text -> Text
 compileAndroidLibrary :: AndroidTools -> Text -> [Text] -> FilePath
   -> IO (Either ToolchainFailure ([Text], Text))
 compileApk :: AndroidTools -> Text -> [Text] -> Text -> FilePath
-  -> IO (Either ToolchainFailure Text)
-packageManifest :: Bool -> Text -> Text
+  -> Maybe (FilePath, [FilePath]) -> IO (Either ToolchainFailure Text)
+compileApkWith :: AndroidTools -> Text -> [Text] -> Text -> Identity -> [Text] -> AppConfig -> ReleaseConfig -> FilePath
+  -> Maybe (FilePath, [FilePath]) -> IO (Either ToolchainFailure Text)
 packageLinkFlags :: Bool -> [String]
+packageManifest :: Bool -> Text -> Identity -> [Text] -> Text
+packageManifestWith :: Bool -> Text -> Identity -> [Text] -> AppConfig -> Text
 ```
 
 ## Test builds (#951)
@@ -69,6 +73,19 @@ Links: [[Native Android Activity]] · [[Backend Toolchain App]] · [[Backend Too
   tools, and `javac`, `jar` and `keytool` on `PATH`. The steps run in order, stopping
   at the first failure, and the output of each step that printed anything is kept as
   warnings:
+  1. The embedded Android C JNI host (`pudu_android_host.c`) is compiled once per
+     NDK clang/ABI into a cached object (`pudu_android_host.o`) via
+     [[Backend Toolchain Cache]], then linked with the static library and
+     `-llog -landroid` into `libpudu_app.so`.
+  2. `javac` and `d8` compile and dex the embedded `org.pudu.*` bridge classes once
+     per JDK/SDK/build-tools combination into a cached `classes.dex`.
+  3. `aapt2 link` builds the base package from the manifest against `android.jar`.
+  4. `jar` adds `classes.dex` and stores the `lib` directory uncompressed.
+  5. `zipalign -P 16 -f 4` aligns the package.
+  6. `keytool` generates the RSA 2048 debug keystore once and caches it via
+     [[Backend Toolchain Cache]] (eliminating per-build keygen latency and enabling
+     in-place `adb install -r` upgrades).
+  7. `apksigner sign` writes the signed package.
   1. The clang shared library `libpudu_app.so` is linked from the host source, the
      static library and `-llog -landroid`.
   2. `javac` compiles the bridge classes against `android.jar` for Java 11.
@@ -78,9 +95,18 @@ Links: [[Native Android Activity]] · [[Backend Toolchain App]] · [[Backend Too
   6. `zipalign -P 16 -f 4` aligns the package.
   7. `keytool` makes a fresh RSA 2048 key for the build in a new keystore.
   8. `apksigner sign` writes the signed package.
+  1. The clang shared library `libpudu_app.so` is linked from the host source, the
+     static library and `-llog -landroid`.
+  2. `javac` compiles the bridge classes against `android.jar` for Java 11.
+  3. `d8` dexes the classes at minimum API 24.
+  4. `aapt2 link` builds the base package from the manifest against `android.jar`.
+  5. `jar` adds `classes.dex` and stores the `lib` directory uncompressed.
+  6. `zipalign -P 16 -f 4` aligns the package.
+  7. `keytool` makes a fresh RSA 2048 key in a new keystore unless `PUDU_ANDROID_KEYSTORE` / `PUDU_ANDROID_KEY_ALIAS` / `PUDU_ANDROID_KEY_PASS` supply a release keystore. When `releaseIcon` is provided, `res/mipmap-xxxhdpi/ic_launcher.png` is compiled with `aapt2 compile` and referenced via `android:icon="@mipmap/ic_launcher"`.
+  8. `apksigner sign` writes the signed package.
 - The package is published by renaming the signed file onto the output. Every
   staging directory is removed on every path.
-- The manifest label is escaped for XML. The package segment is derived from the
+- The manifest label is the identity's name, escaped for XML. When the identifier is not declared, the package segment is derived from the
   program's name: ASCII letters and digits only, lower-cased, a leading digit
   prefixed with `p`, and `app` when nothing remains.
 
@@ -112,3 +138,13 @@ activity that the package launches is described in [[Native Android Activity]].
 ## Referenced by
 
 [[src/Pudu/Backend/_MOC]] · [[Native Mobile Targets]]
+
+## Permission entries (#976)
+
+The `uses-permission` entries of the declared kinds are inserted before `<application>` in the package manifest. A permission an older API level needs only is bounded with `android:maxSdkVersion`, so storage and Bluetooth access the newer levels replace are not requested there. The entries come from [[Pudu Backend Permissions]].
+
+## App Links filters (#978)
+
+Each `applinks:<host>` entry of `[app] associated-domains` in `pudu.toml` becomes an `<intent-filter android:autoVerify="true">` in the package manifest. The filter has the actions VIEW, the categories DEFAULT and BROWSABLE, `<data android:scheme="https" />` and `<data android:host="<host>" />`. A `?mode=` suffix on the entry is dropped before the host is written. Other associated-domain services, such as `webcredentials` and `activitycontinuation`, produce no Android filter. The filters are built by `appLinkFilters` and applied by `compileApkWith` from the release configuration's associated domains.
+
+Resolved Grill Log: autoVerify lets Android open the application for a verified https link without showing a chooser. Only `applinks` entries describe links, so the other services are not turned into filters.

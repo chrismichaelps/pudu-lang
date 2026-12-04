@@ -96,6 +96,14 @@ static void pudu_do_menu(JNIEnv *env, pudu_reader *reader) {
   pudu_bridge(env, "menu", "(Landroid/view/View;I[I[Ljava/lang/String;)V", pudu_nodes[node], (jint)tag, roles, labels);
 }
 
+/* ACTIONS: the tag, then a count and each action's name. */
+static void pudu_do_actions(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), tag = pudu_word(reader), count = pudu_word(reader);
+  jobjectArray names = (*env)->NewObjectArray(env, (jsize)count, (*env)->FindClass(env, "java/lang/String"), NULL);
+  for (uint32_t i = 0; i < count; i++) (*env)->SetObjectArrayElement(env, names, (jsize)i, pudu_text(env, reader));
+  pudu_bridge(env, "actions", "(Landroid/view/View;I[Ljava/lang/String;)V", pudu_nodes[node], (jint)tag, names);
+}
+
 static void pudu_do_animate(JNIEnv *env, pudu_reader *reader) {
   uint32_t node = pudu_node_id(reader), on = pudu_word(reader);
   const pudu_kind *kind = pudu_node_kind(node);
@@ -142,6 +150,23 @@ static void pudu_do_moment(JNIEnv *env, pudu_reader *reader) {
   if (pudu_kinds[node] != PUDU_UI_DATE) pudu_stream_defect("set a moment on a node that is not a date picker:", node);
   if (mode >= PUDU_MOMENTS) pudu_stream_defect("used unknown date mode", mode);
   pudu_date_moment(env, pudu_nodes[node], mode, seconds);
+}
+
+static void pudu_do_keychain(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), op = pudu_word(reader);
+  jstring service = pudu_text(env, reader), account = pudu_text(env, reader), secret = pudu_text(env, reader);
+  pudu_bridge(env, "keychain", "(IILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+              (jint)tag, (jint)op, service, account, secret);
+}
+
+static void pudu_do_power_query(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  pudu_bridge(env, "powerQuery", "(I)V", (jint)tag);
+}
+
+static void pudu_do_media_pick(JNIEnv *env, pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader), kind = pudu_word(reader);
+  pudu_bridge(env, "mediaPick", "(II)V", (jint)tag, (jint)kind);
 }
 
 #endif

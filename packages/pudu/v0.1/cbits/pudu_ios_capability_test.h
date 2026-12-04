@@ -16,6 +16,19 @@
 #include "pudu_ios_motion.h"
 
 static void pudu_test_capabilities(NSArray *nodes, void (^done)(void)) {
+  /* The resign and return below follow the launch's own activation: a first
+     frame drawn before the system makes the application active waits for it,
+     and runs after the lifecycle observer has queued that phase. */
+  if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) {
+    __block id token = [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil
+                                                                        queue:NSOperationQueue.mainQueue
+                                                                   usingBlock:^(NSNotification *note) {
+      (void)note;
+      [NSNotificationCenter.defaultCenter removeObserver:token];
+      pudu_test_capabilities(nodes, done);
+    }];
+    return;
+  }
   NSString *title = pudu_alert_choose(1);
   if (title != nil) printf("PUDU_ALERT %s\n", title.UTF8String);
   for (NSObject *node in nodes) {
@@ -44,14 +57,16 @@ static void pudu_test_capabilities(NSArray *nodes, void (^done)(void)) {
   done();
 }
 
-/* After the program ends: the first control with an accessibility hint, and
-   whether an animated group animated. */
+/* After the program ends: the first control with an accessibility hint and
+   its named actions, and whether an animated group animated. */
 static void pudu_report_capabilities(NSArray *nodes) {
   for (NSObject *node in nodes) {
     if ([node isKindOfClass:UIView.class] && ((UIView *)node).accessibilityHint.length > 0) {
       UIView *view = (UIView *)node;
-      printf("PUDU_ACCESS header=%s hint=%s value=%s\n", (view.accessibilityTraits & UIAccessibilityTraitHeader) ? "yes" : "no",
-             view.accessibilityHint.UTF8String, view.accessibilityValue.UTF8String);
+      NSArray<NSString *> *names = [view.accessibilityCustomActions valueForKey:@"name"];
+      printf("PUDU_ACCESS header=%s hint=%s value=%s actions=%s\n", (view.accessibilityTraits & UIAccessibilityTraitHeader) ? "yes" : "no",
+             view.accessibilityHint.UTF8String, view.accessibilityValue.UTF8String,
+             names.count > 0 ? [names componentsJoinedByString:@","].UTF8String : "none");
       break;
     }
   }

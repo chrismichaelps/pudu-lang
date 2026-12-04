@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.App.Database
 
 import Std.App.Config as Config
@@ -35,6 +36,7 @@ export fn bundledDrivers() -> Array[Driver.Driver] {
 }
 
 /// The bundled driver for an engine, when this library carries one.
+@since("0.1.4")
 export fn driverFor(engine: Driver.Engine) -> Option[Driver.Driver] {
   Option.map(FACTORIES.get(engine), fn(make: fn() -> Driver.Driver) -> Driver.Driver { make() })
 }

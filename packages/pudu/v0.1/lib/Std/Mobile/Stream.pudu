@@ -1,6 +1,6 @@
+@since("0.1.4")
+@unstable("mobile")
 module Std.Mobile.Stream
-
-import Std.ByteOrder {writeU32LE}
 
 /// The kind a CREATE names for a label.
 export const LABEL: UInt32 = 1u32
@@ -68,6 +68,15 @@ export const WELL: UInt32 = 21u32
 /// The kind a CREATE names for an image.
 export const IMAGE: UInt32 = 22u32
 
+/// The kind a CREATE names for a native 2D GPU vector canvas.
+export const CANVAS: UInt32 = 30u32
+
+/// The kind a CREATE names for a web page.
+export const WEB: UInt32 = 23u32
+
+/// The kind a CREATE names for a video.
+export const VIDEO: UInt32 = 24u32
+
 /// Instruction codes of the view stream; each is followed by its words.
 const CREATE: UInt32 = 1u32
 const TEXT: UInt32 = 2u32
@@ -111,6 +120,52 @@ const SHARE: UInt32 = 47u32
 const COPY: UInt32 = 48u32
 const PASTE: UInt32 = 49u32
 const STATUS: UInt32 = 50u32
+const KEYCHAIN: UInt32 = 145u32
+const POWER_QUERY: UInt32 = 146u32
+const MEDIA_PICK: UInt32 = 147u32
+const ACTIONS: UInt32 = 148u32
+const FOLLOW: UInt32 = 149u32
+const KEEP: UInt32 = 150u32
+const IMMERSIVE: UInt32 = 151u32
+const FRAME: UInt32 = 120u32
+const TRANSFORM: UInt32 = 121u32
+const OPACITY: UInt32 = 122u32
+const BOX: UInt32 = 123u32
+const LAYOUT: UInt32 = 124u32
+const DRAW: UInt32 = 125u32
+const FOCUS: UInt32 = 126u32
+const SCROLL_TO: UInt32 = 127u32
+const TOAST: UInt32 = 128u32
+const DIRS: UInt32 = 129u32
+const LOCALE: UInt32 = 130u32
+const FONT: UInt32 = 131u32
+const PREF: UInt32 = 132u32
+const INPUT_MODE: UInt32 = 133u32
+const ANNOUNCE: UInt32 = 134u32
+const A11Y_QUERY: UInt32 = 135u32
+const NET_QUERY: UInt32 = 136u32
+const WS_OPEN: UInt32 = 137u32
+const WS_SEND: UInt32 = 138u32
+const WS_CLOSE: UInt32 = 139u32
+const BIOMETRIC: UInt32 = 140u32
+const NOTIFY: UInt32 = 141u32
+const SCREEN_CFG: UInt32 = 142u32
+const BLUR: UInt32 = 143u32
+const PERM_QUERY: UInt32 = 144u32
+const PERMISSIONS: UInt32 = 51u32
+const PERMISSION: UInt32 = 52u32
+const SETTINGS: UInt32 = 53u32
+const TABS: UInt32 = 54u32
+const STORE_READ: UInt32 = 55u32
+const STORE_WRITE: UInt32 = 56u32
+const STORE_REMOVE: UInt32 = 57u32
+const DEVICE: UInt32 = 58u32
+const NETWORK: UInt32 = 59u32
+const AWAKE: UInt32 = 60u32
+const LOCATE: UInt32 = 61u32
+const TRACK: UInt32 = 62u32
+const LOAD: UInt32 = 74u32
+const MEDIA: UInt32 = 75u32
 
 /// Creates node `node` as a control of `kind`.
 export fn create(out: Array[UInt8], node: UInt32, kind: UInt32) -> Array[UInt8] { words(out, [CREATE, node, kind]) }
@@ -232,6 +287,17 @@ export fn source(out: Array[UInt8], node: UInt32, origin: UInt32, scaling: UInt3
 /// Hands `url` to the platform; OPENED with `reported` answers whether an app opened it.
 export fn open(out: Array[UInt8], reported: UInt32, url: Str) -> Array[UInt8] { field(words(out, [OPEN, reported]), url) }
 
+/// Hands `url` only to an installed application that claims it, never a
+/// browser; OPENED with `reported` answers whether one opened it.
+export fn follow(out: Array[UInt8], reported: UInt32, url: Str) -> Array[UInt8] { field(words(out, [FOLLOW, reported]), url) }
+
+/// Keeps `kept` for the platform to hand back as RESTORED if it ends the
+/// program while it is in the background; the latest one replaces the last.
+export fn keep(out: Array[UInt8], kept: Str) -> Array[UInt8] { field(words(out, [KEEP]), kept) }
+
+/// Hides the system bars and keeps edge swipes for the program, or restores them.
+export fn immersive(out: Array[UInt8], on: Bool) -> Array[UInt8] { words(out, [IMMERSIVE, if on { 1u32 } else { 0u32 }]) }
+
 /// Shows the share sheet for `message`; SHARED with `reported` answers when it closes.
 export fn share(out: Array[UInt8], reported: UInt32, message: Str) -> Array[UInt8] { field(words(out, [SHARE, reported]), message) }
 
@@ -245,6 +311,205 @@ export fn paste(out: Array[UInt8], reported: UInt32) -> Array[UInt8] { words(out
 export fn status(out: Array[UInt8], code: UInt32, hidden: Bool) -> Array[UInt8] {
   words(out, [STATUS, code, if hidden { 1u32 } else { 0u32 }])
 }
+
+/// Starts or stops hardware display-link frame ticks (ProMotion 120 Hz on iOS,
+/// Choreographer on Android). Pass `preferredHz = 0u32` for platform maximum.
+export fn frame(out: Array[UInt8], active: Bool, preferredHz: UInt32) -> Array[UInt8] {
+  words(out, [FRAME, if active { 1u32 } else { 0u32 }, preferredHz])
+}
+
+/// Applies a GPU-composited layer transform to `node` without triggering
+/// layout: translation in milli-points, scale in milli-units (1000 = 1.0),
+/// and clockwise rotation in milli-degrees.
+export fn transform(
+  out: Array[UInt8],
+  node: UInt32,
+  txMilli: Int32,
+  tyMilli: Int32,
+  sxMilli: Int32,
+  syMilli: Int32,
+  rotDegMilli: Int32
+) -> Array[UInt8] {
+  words(
+    out,
+    [
+      TRANSFORM,
+      node,
+      signedWord(txMilli),
+      signedWord(tyMilli),
+      signedWord(sxMilli),
+      signedWord(syMilli),
+      signedWord(rotDegMilli)
+    ]
+  )
+}
+
+/// Sets `node`'s GPU-composited layer opacity in permille (`0u32`..`1000u32`).
+export fn opacity(out: Array[UInt8], node: UInt32, permille: UInt32) -> Array[UInt8] {
+  words(out, [OPACITY, node, permille])
+}
+
+/// Applies native card/pill/surface styling to `node`: packed RGBA background
+/// (`0u32` for clear), continuous squircle corner radius, border width & color,
+/// horizontal/vertical padding, and elevation (all dimensions in milli-points).
+export fn box(
+  out: Array[UInt8],
+  node: UInt32,
+  bgRgba: UInt32,
+  cornerRadiusMilli: UInt32,
+  borderWidthMilli: UInt32,
+  borderRgba: UInt32,
+  padHMilli: UInt32,
+  padVMilli: UInt32,
+  elevationMilli: UInt32
+) -> Array[UInt8] {
+  words(
+    out,
+    [BOX, node, bgRgba, cornerRadiusMilli, borderWidthMilli, borderRgba, padHMilli, padVMilli, elevationMilli]
+  )
+}
+
+/// Applies deterministic native layout sizing (`0u32` = auto), stack spacing
+/// (milli-points), alignment (`0` default, `1` leading, `2` center, `3` trailing,
+/// `4` fill), distribution (`0` fill, `1` fillEqually, `2` equalSpacing), and
+/// visibility (`hidden`) to `node`.
+export fn layout(
+  out: Array[UInt8],
+  node: UInt32,
+  widthMilli: UInt32,
+  heightMilli: UInt32,
+  spacingMilli: UInt32,
+  alignCode: UInt32,
+  distributionCode: UInt32,
+  hidden: Bool
+) -> Array[UInt8] {
+  words(
+    out,
+    [
+      LAYOUT,
+      node,
+      widthMilli,
+      heightMilli,
+      spacingMilli,
+      alignCode,
+      distributionCode,
+      if hidden { 1u32 } else { 0u32 }
+    ]
+  )
+}
+
+/// Replaces the 2D vector display list of a `CANVAS` node and requests a
+/// single GPU redraw. Build `ops` with `Std.Mobile.Canvas`.
+export fn draw(out: Array[UInt8], node: UInt32, ops: &Array[UInt32]) -> Array[UInt8] {
+  words(words(out, [DRAW, node, count(ops.length())]), *ops)
+}
+
+/// Focuses (`true`) or blurs (`false`) a focusable control such as a text field.
+export fn focus(out: Array[UInt8], node: UInt32, focused: Bool) -> Array[UInt8] {
+  words(out, [FOCUS, node, if focused { 1u32 } else { 0u32 }])
+}
+
+/// Scrolls a `SCROLL` node to `target` (Y offset in milli-points) or a `LIST`
+/// node to 0-based item index `target`.
+export fn scrollTo(out: Array[UInt8], node: UInt32, target: UInt32, animated: Bool) -> Array[UInt8] {
+  words(out, [SCROLL_TO, node, target, if animated { 1u32 } else { 0u32 }])
+}
+
+/// Shows a floating native toast/banner overlay (`tone`: `0` info, `1` success,
+/// `2` warning, `3` error; `durationMs`: `0` for default 2500 ms).
+export fn toast(out: Array[UInt8], tone: UInt32, durationMs: UInt32, message: Str) -> Array[UInt8] {
+  field(words(out, [TOAST, tone, durationMs]), message)
+}
+
+/// Queries the app's sandboxed Documents, Caches, and Temp directories.
+export fn dirs(out: Array[UInt8], request: UInt32) -> Array[UInt8] {
+  words(out, [DIRS, request])
+}
+
+/// Queries the device's current language, region, currency, timezone, and 24-hour clock flag.
+export fn locale(out: Array[UInt8], request: UInt32) -> Array[UInt8] {
+  words(out, [LOCALE, request])
+}
+
+/// Loads and applies a custom font (file path or family name) at `sizeMilli` milli-points.
+export fn font(out: Array[UInt8], node: UInt32, sizeMilli: UInt32, pathOrName: Str) -> Array[UInt8] {
+  field(words(out, [FONT, node, sizeMilli]), pathOrName)
+}
+
+/// Reads (`op = 0`), writes (`op = 1`), or removes (`op = 2`) a fast app preference.
+export fn pref(out: Array[UInt8], request: UInt32, op: UInt32, key: Str, value: Str) -> Array[UInt8] {
+  field(field(words(out, [PREF, request, op]), key), value)
+}
+
+/// Configures keyboard type, return key, secure masking, autocapitalization,
+/// autocorrection and the most characters the text control holds (0 for no
+/// limit). Std.Mobile.Input writes it from typed kinds.
+export fn inputMode(
+  out: Array[UInt8],
+  node: UInt32,
+  keyboardKind: UInt32,
+  returnKey: UInt32,
+  secure: Bool,
+  autocap: UInt32,
+  correct: Bool,
+  limit: UInt32
+) -> Array[UInt8] {
+  let masked = if secure { 1u32 } else { 0u32 }
+  let corrected = if correct { 1u32 } else { 0u32 }
+  words(out, [INPUT_MODE, node, keyboardKind, returnKey, masked, autocap, corrected, limit])
+}
+
+/// Posts a live screen-reader accessibility announcement.
+export fn announce(out: Array[UInt8], message: Str) -> Array[UInt8] {
+  field(words(out, [ANNOUNCE]), message)
+}
+
+/// Queries live accessibility settings (reduce motion, bold text, screen reader, font scale).
+export fn a11yQuery(out: Array[UInt8], request: UInt32) -> Array[UInt8] {
+  words(out, [A11Y_QUERY, request])
+}
+
+/// Queries current network reachability (online, wifi, cellular, constrained).
+export fn netQuery(out: Array[UInt8], request: UInt32) -> Array[UInt8] { words(out, [NET_QUERY, request]) }
+
+/// Opens a native WebSocket connection to `url`, reporting events under `request`.
+export fn wsOpen(out: Array[UInt8], request: UInt32, url: Str) -> Array[UInt8] { field(words(out, [WS_OPEN, request]), url) }
+
+/// Sends a text message over an open WebSocket identified by `request`.
+export fn wsSend(out: Array[UInt8], request: UInt32, message: Str) -> Array[UInt8] { field(words(out, [WS_SEND, request]), message) }
+
+/// Closes an open WebSocket identified by `request` with close status `code`.
+export fn wsClose(out: Array[UInt8], request: UInt32, code: UInt32) -> Array[UInt8] { words(out, [WS_CLOSE, request, code]) }
+
+/// Requests biometric authentication with a user-visible `reason`.
+export fn biometric(out: Array[UInt8], request: UInt32, reason: Str) -> Array[UInt8] { field(words(out, [BIOMETRIC, request]), reason) }
+
+/// Schedules a local notification with `title`, `body`, and delay in seconds.
+export fn notify(out: Array[UInt8], request: UInt32, delaySeconds: UInt32, title: Str, body: Str) -> Array[UInt8] {
+  field(field(words(out, [NOTIFY, request, delaySeconds]), title), body)
+}
+
+/// Configures screen keep-awake and brightness (`brightnessMilli` in 0..1000, or negative to leave unchanged).
+export fn screenCfg(out: Array[UInt8], keepAwake: Bool, brightnessMilli: Int32) -> Array[UInt8] {
+  words(out, [SCREEN_CFG, if keepAwake { 1u32 } else { 0u32 }, signedWord(brightnessMilli)])
+}
+
+/// Applies native blur/vibrancy (`blurStyle` in `Platform.BLUR_*`) to `node`.
+export fn blur(out: Array[UInt8], node: UInt32, blurStyle: UInt32) -> Array[UInt8] { words(out, [BLUR, node, blurStyle]) }
+
+/// Queries current permission status for `kind` (`Platform.PERM_*`).
+export fn permQuery(out: Array[UInt8], request: UInt32, kind: UInt32) -> Array[UInt8] { words(out, [PERM_QUERY, request, kind]) }
+
+/// Asks where the permission kinds `codes` stand; each answers as PERMISSIONED.
+export fn permissions(out: Array[UInt8], codes: &Array[UInt32]) -> Array[UInt8] {
+  words(words(out, [PERMISSIONS, count(codes.length())]), *codes)
+}
+
+/// Asks the person to allow the permission kind `code`; it answers as PERMISSIONED.
+export fn permission(out: Array[UInt8], code: UInt32) -> Array[UInt8] { words(out, [PERMISSION, code]) }
+
+/// Opens the application's page in the platform's settings.
+export fn settings(out: Array[UInt8]) -> Array[UInt8] { words(out, [SETTINGS]) }
 
 /// Plays a haptic.
 export fn haptic(out: Array[UInt8], code: UInt32) -> Array[UInt8] { words(out, [HAPTIC, code]) }
@@ -262,6 +527,16 @@ export fn accessValue(out: Array[UInt8], node: UInt32, current: Str) -> Array[UI
 /// and label.
 export fn menu(out: Array[UInt8], node: UInt32, reported: UInt32, choices: &Array[(UInt32, Str)]) -> Array[UInt8] {
   chosen(words(out, [MENU, node, reported]), choices)
+}
+
+/// Gives a control the named actions a screen reader offers on it, in order;
+/// running one reports ACTED with `reported` and the action's index.
+export fn actions(out: Array[UInt8], node: UInt32, reported: UInt32, names: &Array[Str]) -> Array[UInt8] {
+  var bytes = words(out, [ACTIONS, node, reported, count(names.length())])
+  for action in *names {
+    bytes = field(bytes, action)
+  }
+  bytes
 }
 
 /// Makes a group's placements animate, or stop animating.
@@ -293,40 +568,107 @@ export fn cancel(out: Array[UInt8], generation: UInt32) -> Array[UInt8] { words(
 export fn wake(out: Array[UInt8], delay: UInt32) -> Array[UInt8] { words(out, [WAKE, delay]) }
 
 /// Shows the navigation: each route's id, body node and title, root first,
-/// then 1 and the sheet's id and body node, or 0 when no sheet is shown.
-export fn navigate(out: Array[UInt8], pages: &Array[(UInt32, UInt32, Str)], sheet: Option[(UInt32, UInt32)]) -> Array[UInt8] {
+/// then the sheet's style code, id and body node, or 0 when no sheet is shown.
+export fn navigate(out: Array[UInt8], pages: &Array[(UInt32, UInt32, Str)], sheet: Option[(UInt32, UInt32, UInt32)]) -> Array[UInt8] {
   var bytes = words(out, [NAVIGATE, count(pages.length())])
   for page in *pages {
     bytes = field(words(bytes, [page[0], page[1]]), page[2])
   }
   match sheet {
-    case Some(shown) => words(bytes, [1u32, shown[0], shown[1]])
+    case Some(shown) => words(bytes, [shown[2], shown[0], shown[1]])
     case None => words(bytes, [0u32])
   }
+}
+
+/// Shows a tab bar: each tab's id, title and symbol, then its pages' route
+/// ids, body nodes and titles, root first; then the selected tab's id, then the
+/// sheet's style code, id and body node, or 0 when no sheet is shown.
+export fn tabs(out: Array[UInt8], shown: &Array[(UInt32, Str, Str, Array[(UInt32, UInt32, Str)])], selected: UInt32, sheet: Option[(UInt32, UInt32, UInt32)]) -> Array[UInt8] {
+  var bytes = words(out, [TABS, count(shown.length())])
+  for tab in *shown {
+    bytes = words(field(field(words(bytes, [tab[0]]), tab[1]), tab[2]), [count(tab[3].length())])
+    for page in tab[3] {
+      bytes = field(words(bytes, [page[0], page[1]]), page[2])
+    }
+  }
+  bytes = words(bytes, [selected])
+  match sheet {
+    case Some(over) => words(bytes, [over[2], over[0], over[1]])
+    case None => words(bytes, [0u32])
+  }
+}
+
+/// Asks for the value under `key` in the store `place`; STORED with `reported` answers.
+export fn storeRead(out: Array[UInt8], reported: UInt32, place: UInt32, key: Str) -> Array[UInt8] {
+  field(words(out, [STORE_READ, reported, place]), key)
+}
+
+/// Keeps `value` under `key` in the store `place`.
+export fn storeWrite(out: Array[UInt8], place: UInt32, key: Str, value: Str) -> Array[UInt8] {
+  field(field(words(out, [STORE_WRITE, place]), key), value)
+}
+
+/// Removes what is kept under `key` in the store `place`.
+export fn storeRemove(out: Array[UInt8], place: UInt32, key: Str) -> Array[UInt8] { field(words(out, [STORE_REMOVE, place]), key) }
+
+/// Asks for the device's facts; DESCRIBED with `reported` answers.
+export fn device(out: Array[UInt8], reported: UInt32) -> Array[UInt8] { words(out, [DEVICE, reported]) }
+
+/// Starts reachability reports with 1, or stops them with 0.
+export fn network(out: Array[UInt8], watching: UInt32) -> Array[UInt8] { words(out, [NETWORK, watching]) }
+
+/// Keeps the screen on with 1, or lets it sleep with 0.
+export fn awake(out: Array[UInt8], on: UInt32) -> Array[UInt8] { words(out, [AWAKE, on]) }
+
+/// Asks for one position at the accuracy `precision`; LOCATED with `reported` answers.
+export fn locate(out: Array[UInt8], reported: UInt32, precision: UInt32) -> Array[UInt8] { words(out, [LOCATE, reported, precision]) }
+
+/// Starts tracking with 1 at the accuracy `precision`, reporting moves of at
+/// least `distance` meters, or stops it with 0.
+export fn track(out: Array[UInt8], on: UInt32, precision: UInt32, distance: UInt32) -> Array[UInt8] { words(out, [TRACK, on, precision, distance]) }
+
+/// Loads `url` into web node `node`.
+export fn load(out: Array[UInt8], node: UInt32, url: Str) -> Array[UInt8] { field(words(out, [LOAD, node]), url) }
+
+/// Sets video node `node` to `location`, playing or paused, looping or not.
+export fn media(out: Array[UInt8], node: UInt32, playing: UInt32, looping: UInt32, location: Str) -> Array[UInt8] {
+  field(words(out, [MEDIA, node, playing, looping]), location)
 }
 
 /// Shows `node` as the screen's content.
 export fn root(out: Array[UInt8], node: UInt32) -> Array[UInt8] { words(out, [ROOT, node]) }
 
+/// Runs a hardware-backed Keychain / Android KeyStore operation (`KEYCHAIN_GET`,
+/// `KEYCHAIN_SET`, or `KEYCHAIN_DELETE`); `KeychainValue` with `reported` answers.
+export fn keychain(out: Array[UInt8], reported: UInt32, op: UInt32, service: Str, account: Str, secret: Str) -> Array[UInt8] {
+  field(field(field(words(out, [KEYCHAIN, reported, op]), service), account), secret)
+}
+
+/// Queries device battery level, charging, low-power, and thermal state;
+/// `PowerState` with `reported` answers.
+export fn powerQuery(out: Array[UInt8], reported: UInt32) -> Array[UInt8] {
+  words(out, [POWER_QUERY, reported])
+}
+
+/// Opens the native privacy-preserving photo, video, or document picker;
+/// `MediaPicked` with `reported` answers.
+export fn mediaPick(out: Array[UInt8], reported: UInt32, kind: UInt32) -> Array[UInt8] {
+  words(out, [MEDIA_PICK, reported, kind])
+}
+
 // A text-carrying instruction: the code, the node, the byte length, then the
 // UTF-8 bytes.
 fn texted(out: Array[UInt8], code: UInt32, node: UInt32, value: Str) -> Array[UInt8] {
   let raw = value.toBytes().toArray()
-  var bytes = words(out, [code, node, count(raw.length())])
-  for octet in raw {
-    bytes = bytes.push(octet)
-  }
-  bytes
+  let bytes = words(out, [code, node, count(raw.length())])
+  bytes.concat(raw)
 }
 
-// A length-prefixed UTF-8 field inside an instruction.
-fn field(out: Array[UInt8], content: Str) -> Array[UInt8] {
+/// `out` followed by a length-prefixed UTF-8 field of an instruction.
+export fn field(out: Array[UInt8], content: Str) -> Array[UInt8] {
   let raw = content.toBytes().toArray()
-  var bytes = words(out, [count(raw.length())])
-  for octet in raw {
-    bytes = bytes.push(octet)
-  }
-  bytes
+  let bytes = words(out, [count(raw.length())])
+  bytes.concat(raw)
 }
 
 // A count of choices, then each choice's role and label.
@@ -338,15 +680,24 @@ fn chosen(out: Array[UInt8], choices: &Array[(UInt32, Str)]) -> Array[UInt8] {
   bytes
 }
 
-// Little-endian words appended to the stream.
-fn words(out: Array[UInt8], values: Array[UInt32]) -> Array[UInt8] {
+/// `out` followed by `values` as little-endian words, appended directly.
+export fn words(out: Array[UInt8], values: Array[UInt32]) -> Array[UInt8] {
   var bytes = out
   for value in values {
-    for octet in writeU32LE(value) {
-      bytes = bytes.push(octet)
-    }
+    bytes = bytes
+      .push(lowByte(value))
+      .push(lowByte(value >> 8))
+      .push(lowByte(value >> 16))
+      .push(lowByte(value >> 24))
   }
   bytes
+}
+
+fn lowByte(word: UInt32) -> UInt8 {
+  match convertInteger[UInt8](word & 255u32) {
+    case Some(b) => b
+    case None => 0u8
+  }
 }
 
 /// The word holding `value`'s two's complement bits.

@@ -16,6 +16,8 @@ Runs against a supplied built Pudu executable. Temporary modules exercise docume
 
 Parse actual command output and compare exact strategy metadata, signature, comment, source span, root visibility and existing ordinary export identity shape. Invalid input refuses public API output while documentation retains recoverable authored declarations. Temporary inputs are removed even after failure.
 
+The API index read by the gate is schema 2 ([[Cli Api]]). Its export entries keep `module` and `name` top-level, so the gate compares only those two fields of non-derive exports. Strategy entries are compared whole, since they keep their documentation shape.
+
 ## Resolved Grill Log
 
 - **Q:** Test only the index encoder? **A:** No; graph elaboration can discard declarations before encoding.

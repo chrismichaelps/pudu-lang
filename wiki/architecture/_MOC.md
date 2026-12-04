@@ -50,6 +50,7 @@ Pudu is a statically typed native systems language for developers who need predi
 - [[architecture/STDLIB|Standard Library Design]] — the `Std` namespace, the shipped modules, the import DX, and what production-ready is required to mean.
 - [[architecture/RELEASE-READINESS|First Release Readiness]] — evidence-based v1 blockers, completed rows, and work order.
 - [[architecture/NATIVE-UI|Native Application UI]] — Pudu-native software rendering, audio, video, and explicit platform boundaries.
+- [[architecture/DESKTOP-WEBVIEW|Pudu Desktop]] — WebView applications: record-channel adapters, typed IPC, capabilities, plugins, packaging and signed updates.
 - [[Pudu Native]] — mobile feasibility against the C11 toolchain, the platform-control adapter boundary, threading, hot reload, update limits, and FUI-on-native mapping.
 - [[Pudu Native iOS UI]] — the normative iOS feature target for iPhone, iPad and iPhone Duo, with the current gaps.
 - [[Native Render Skipping]] — cost model of the view stream, memoized subtrees, and runtime-owned resources.
@@ -61,12 +62,14 @@ Pudu is a statically typed native systems language for developers who need predi
 - [[Native Emission Performance]] — reported runtime costs, native baselines, and parity checks.
 - [[Native Ownership]] — where native code keeps values shared, and how ownership travels instead.
 - [[architecture/PACKAGES|Package System]] — manifests, lockfiles, resolution, cache security, and registry protocol.
+- [[architecture/API-LIFECYCLE|API Lifecycle]] — lifecycle attributes, target-version availability, the removal ledger and compatibility checking (proposed, #1084).
 - [[architecture/WEBSITE|Pudu Website Architecture]] — generated API data, Pudu SSR, static canonical pages, dynamic search, SEO, and the Vercel boundary.
 - [[architecture/DEPLOYMENT-TARGETS|Deployment Targets]] — how a bundle's linking decides where it runs, the musl runtime, building for a platform from a machine that is not it, and what a bundle needs once it starts.
 
 - [[architecture/FFI-SELF-HOSTING]] — remaining FFI ownership contracts and concrete self-hosting stages.
 
 - [[architecture/BACKEND-SPECIALIZATION]] — evidence-driven layouts, kernels and backend optimization roadmap.
+- [[Request Regions]] — per-request memory released in one step when the response is sent; proposed, awaiting Architect approval.
 
 ## Governance Dashboard
 
@@ -95,6 +98,7 @@ Pudu is a statically typed native systems language for developers who need predi
 - [[Native Word128 Kernel Contract]] · [[Native Wide Value Contract]] — exact portable carriers.
 - [[Native Word128 Kernel Contract]] — portable raw unsigned arithmetic.
 - [[Native Emission Coverage]] — implemented native surfaces and remaining completion obligations.
+- [[Native Refusal Audit]] — every explicit native refusal branch compared with the coverage ledger.
 
 - [[Exact Native Integer Carriers]] — preserve accepted deferred magnitudes without lossy C narrowing (#498).
 

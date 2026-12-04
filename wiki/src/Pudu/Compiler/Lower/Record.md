@@ -90,3 +90,8 @@ layout and the receiver's missing-member diagnostic.
 Resolved Grill Log. When the held receiver has a builtin member instead
 of a field, use [[Compiler Lower Method Value]] to form the closure from
 the held receiver's signature and layout.
+## Partial record construction (#1028)
+
+When a written field owns a value needing drop, first hold every written initializer in authored order. Run layout projections while those owners stay live, build the record into a local, and transfer the source owners only after construction succeeds. A later initializer or projection that stops leaves earlier fields available to cleanup.
+
+Resolved Grill Log: retain the direct construction path when no field owns a temporary. Declaration-order storage does not change authored evaluation order.

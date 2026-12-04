@@ -39,6 +39,7 @@ aliases: [Backend Module Map]
   exit-status clamping.
 
 - [[Backend Toolchain Cache]] — compiled native executables reused by content; a miss stores through a rename, at most 256 entries.
+- [[Backend Toolchain Release]] — app icons, Apple entitlements, iOS distribution signing/provisioning, and Android release keystore helpers.
 - [[Toolchain Split]] — divides one generated C unit into a shared header, a data unit and concurrent function units (#1003).
 
 - [[Backend Toolchain]] — discovery, invocation, bounded capture, timeout, and
@@ -52,6 +53,7 @@ aliases: [Backend Module Map]
 
 - [[Backend Emit Tests]] · [[Backend Native Tests]] — the two specs that hold
   lowering, emission, and native execution to their documented promises.
+- [[Backend Drop Programs]] — two-engine drop traces and stops (#1028).
 - [[Backend Method Programs]] — native method dispatch and order (#551).
 - [[Backend Generic Programs]] — native generics (#552).
 - [[Backend Try Programs]] — native `?` (#553).
@@ -153,5 +155,9 @@ aliases: [Backend Module Map]
 - [[Backend Toolchain Android]] — NDK library builds and application packages, staged and published by rename.
 - [[Backend Toolchain Assets]] — application assets: listing, name and link checks, staging (#973).
 - [[Native Android Activity]] — the single launcher activity, lifecycle and size reporting, self-test gate.
+- [[PuduAccess]] — Android accessibility delegate: traits, hint, value and named actions reported as Acted.
 
 - [[Backend Frame Slots]] · [[Backend Frame Slot References]] — physical slot reuse for generated C11.
+- [[Pudu Backend Permissions]] — declared permissions settled against requested kinds, and per-kind platform declarations (#976).
+- [[PuduPermission]] — Android permission state by API level, first-request memory, and settings page (#976).
+- [[Pudu Backend Identity]] — application identity from the `[app]` table, checked before the platform declarations (#978).

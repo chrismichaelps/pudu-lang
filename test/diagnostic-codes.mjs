@@ -20,6 +20,9 @@ import process from "node:process";
 const root = process.argv[2] ?? (existsSync("packages/pudu/v0.1/src") ? "packages/pudu/v0.1/src" : "src");
 
 const shared = new Map([
+  ["E1064", "an attribute not admitted here: the parser refuses derives and attribute declarations, the checker refuses per-kind placement"],
+  ["E2011", "an unresolved type, raised by resolution and matched by the removal ledger before it is rewritten to E3114"],
+  ["E2013", "a name an import list asks for and the module does not export, matched by the removal ledger before it is rewritten to E3114"],
   ["E0003", "an unclosed block comment, raised by the trivia scanner and checked during REPL completion"],
   ["E1000", "the file ends before what a parser expects, from the token stream and from a callback's fallback literal"],
   ["E1001", "the generic wrong-token report, raised wherever a parser expects something"],

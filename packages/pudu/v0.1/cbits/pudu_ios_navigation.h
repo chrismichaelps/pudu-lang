@@ -1,7 +1,7 @@
 #ifndef PUDU_IOS_NAVIGATION_H
 #define PUDU_IOS_NAVIGATION_H
 
-/* The native page stack and page sheet. The program owns which routes exist:
+/* The native page stack and one styled sheet. The program owns which routes exist:
    NAVIGATE names them root first, each with its body node and title, then the
    sheet. UIKit draws the bars, back affordances and transitions.
 
@@ -27,6 +27,8 @@
    the screen's safe-area and docked-keyboard policy. */
 @interface PuduPage : UIViewController
 @property (nonatomic) uint32_t route;
+/* The sheet style code it was presented with; 0 for a page on the stack. */
+@property (nonatomic) uint32_t style;
 @property (strong, nonatomic) UIView *body;
 @property (strong, nonatomic) UILayoutGuide *area;
 - (void)show:(UIView *)body fills:(BOOL)fills;
@@ -47,6 +49,26 @@
   pudu_place_root(body, self.area, fills);
 }
 @end
+
+/* Sheet style codes as NAVIGATE and TABS carry them; 0 is no sheet. */
+enum { PUDU_SHEET_NONE = 0, PUDU_SHEET_HALF = 4, PUDU_SHEET_STYLES = 5 };
+
+/* Presents `page` in the style its code names: a page sheet, the full screen,
+   a form sheet, or a page sheet that opens at medium height and can be dragged
+   to full height. */
+static void pudu_sheet_styled(PuduPage *page, uint32_t style) {
+  static const UIModalPresentationStyle presentations[PUDU_SHEET_STYLES] = {
+    UIModalPresentationPageSheet, UIModalPresentationPageSheet, UIModalPresentationFullScreen,
+    UIModalPresentationFormSheet, UIModalPresentationPageSheet };
+  page.style = style;
+  page.modalPresentationStyle = presentations[style];
+  if (style != PUDU_SHEET_HALF) return;
+  if (@available(iOS 15.0, *)) {
+    UISheetPresentationController *sheet = page.sheetPresentationController;
+    sheet.detents = @[ UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent ];
+    sheet.prefersGrabberVisible = YES;
+  }
+}
 
 static NSArray<NSNumber *> *pudu_route_ids(NSArray<UIViewController *> *controllers) {
   NSMutableArray<NSNumber *> *ids = [NSMutableArray new];
@@ -126,7 +148,7 @@ static UIViewController *pudu_topmost(UIViewController *controller) {
   NSArray *entry = wanted == [NSNull null] ? nil : wanted;
   PuduPage *current = self.sheet;
   PuduPage *next = nil;
-  if (current != nil && entry != nil && current.route == [entry[0] unsignedIntValue]) {
+  if (current != nil && entry != nil && current.route == [entry[0] unsignedIntValue] && current.style == [entry[3] unsignedIntValue]) {
     [current show:entry[1] fills:[entry[2] boolValue]];
     return;
   }
@@ -135,7 +157,7 @@ static UIViewController *pudu_topmost(UIViewController *controller) {
     next = [PuduPage new];
     next.route = [entry[0] unsignedIntValue];
     [next show:entry[1] fills:[entry[2] boolValue]];
-    next.modalPresentationStyle = UIModalPresentationPageSheet;
+    pudu_sheet_styled(next, [entry[3] unsignedIntValue]);
     next.presentationController.delegate = self;
   }
   self.sheet = next;
@@ -194,7 +216,7 @@ static PuduNavigator *pudu_navigator;
 static UIView *pudu_navigation_body(pudu_reader *reader, BOOL *fills) {
   uint32_t node = pudu_node_id(reader);
   *fills = pudu_node_scrolls(node);
-  return pudu_nodes[node];
+  return pudu_node_view(node);
 }
 
 /* Reads a NAVIGATE whole and refuses repeated ids before anything changes. */
@@ -214,13 +236,13 @@ static NSDictionary *pudu_navigation_read(pudu_reader *reader) {
     [routes addObject:@[ @(route), body, @(fills), title ]];
   }
   uint32_t present = pudu_word(reader);
-  if (present > 1) pudu_stream_defect("marked a sheet with", present);
-  if (present == 1) {
+  if (present >= PUDU_SHEET_STYLES) pudu_stream_defect("marked a sheet with", present);
+  if (present != PUDU_SHEET_NONE) {
     uint32_t route = pudu_word(reader);
     BOOL fills = NO;
     UIView *body = pudu_navigation_body(reader, &fills);
     if ([ids containsObject:@(route)]) pudu_stream_defect("showed a sheet sharing a route's id", route);
-    sheet = @[ @(route), body, @(fills) ];
+    sheet = @[ @(route), body, @(fills), @(present) ];
   }
   return @{ @"routes" : routes, @"sheet" : sheet };
 }
@@ -283,7 +305,7 @@ static void pudu_test_navigation(void (^done)(void)) {
       done();
       return;
     }
-    if (navigator == nil || stack.transitionCoordinator != nil || navigator.presenting || navigator.pending != nil || pudu_events.count > 0) return;
+    if (navigator == nil || stack.transitionCoordinator != nil || navigator.presenting || navigator.pending != nil || pudu_events_pending()) return;
     UIView *home = stack.viewControllers.firstObject.view;
     UIView *top = pudu_navigation_top();
     PuduPage *sheet = navigator.sheet;

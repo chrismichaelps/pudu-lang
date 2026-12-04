@@ -110,7 +110,7 @@ pushLoop = pushLoopWith Nothing
 pushLoopWith :: Maybe CoreType -> Maybe (Located Text) -> LowerState -> (LowerState, CoreLoopId)
 pushLoopWith expected label state =
   let identity = CoreLoopId (lowerNextLoop state)
-      frame = LoopFrame identity (locatedValue <$> label) expected Set.empty
+      frame = LoopFrame identity (locatedValue <$> label) expected Set.empty (length (lowerScopes state))
    in (state{lowerNextLoop = lowerNextLoop state + 1, lowerLoops = frame : lowerLoops state}, identity)
 
 popLoop :: LowerState -> LowerState
@@ -201,6 +201,7 @@ blockType statements result
       CoreDeclare _ expression -> coreExpressionType expression == CoreNeverType
       CoreAssign _ expression -> coreExpressionType expression == CoreNeverType
       CoreIf condition _ _ -> coreExpressionType condition == CoreNeverType
+      CoreRelease _ -> False
 
 printValued :: CoreBlock -> Bool
 printValued block

@@ -16,6 +16,14 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     cbits/pudu_ffi_callback_adapter.h
                     cbits/pudu_loader.h
                     cbits/pudu_desktop.h
+                    cbits/pudu_webview.h
+                    cbits/pudu_vault.h
+                    cbits/pudu_webview_records.h
+                    cbits/pudu_webview_macos.h
+                    cbits/pudu_webview_gtk.h
+                    cbits/pudu_webview_win.h
+                    cbits/pudu_webview_win_sdk.h
+                    cbits/pudu_webview_policy_json.h
                     cbits/pudu_desktop_host.h
                     cbits/pudu_desktop.m
                     cbits/pudu_desktop_access.m
@@ -36,12 +44,27 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     cbits/pudu_ios_motion.h
                     cbits/pudu_ios_nodes.h
                     cbits/pudu_ios_navigation.h
+                    cbits/pudu_ios_tabs.h
                     cbits/pudu_ios_refresh.h
                     cbits/pudu_ios_fetch.h
                     cbits/pudu_ios_kinds.h
                     cbits/pudu_ios_values.h
                     cbits/pudu_ios_image.h
                     cbits/pudu_ios_system.h
+                    cbits/pudu_ios_secure.h
+                    cbits/pudu_ios_essentials.h
+                    cbits/pudu_ios_platform.h
+                    cbits/pudu_ios_permission.h
+                    cbits/pudu_ios_permission_location.h
+                    cbits/pudu_ios_storage.h
+                    cbits/pudu_ios_device.h
+                    cbits/pudu_ios_location.h
+                    cbits/pudu_ios_notify.h
+                    cbits/pudu_ios_media.h
+                    cbits/pudu_ios_web.h
+                    cbits/pudu_ios_pick.h
+                    cbits/pudu_ios_compose.h
+                    cbits/pudu_android_services.h
                     cbits/pudu_ios_capability_test.h
                     cbits/pudu_android_host.c
                     cbits/pudu_android_capabilities.h
@@ -72,6 +95,22 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     android/org/pudu/PuduFetch.java
                     android/org/pudu/PuduImage.java
                     android/org/pudu/PuduSystem.java
+                    android/org/pudu/PuduSecure.java
+                    android/org/pudu/PuduEssentials.java
+                    android/org/pudu/PuduPlatform.java
+                    android/org/pudu/PuduPermission.java
+                    android/org/pudu/PuduTabs.java
+                    android/org/pudu/PuduStore.java
+                    android/org/pudu/PuduDevice.java
+                    android/org/pudu/PuduLocation.java
+                    android/org/pudu/PuduNotify.java
+                    android/org/pudu/PuduAlarm.java
+                    android/org/pudu/PuduAuth.java
+                    android/org/pudu/PuduMedia.java
+                    android/org/pudu/PuduWeb.java
+                    android/org/pudu/PuduPick.java
+                    android/org/pudu/PuduCompose.java
+                    android/org/pudu/PuduFiles.java
                     cbits/pudu_audio.c
                     cbits/pudu_audio_stream.c
                     cbits/pudu_audio.h
@@ -97,6 +136,9 @@ data-files:         lib/Std/*.pudu
                     lib/Std/Db/*.pudu
                     lib/Std/Db/Query/*.pudu
                     lib/Std/Html/*.pudu
+                    lib/Std/Web/*.pudu
+                    lib/Std/Web/Style/*.pudu
+                    lib/Std/Web/Script/*.pudu
                     lib/Std/Http/*.pudu
                     lib/Std/Http/Server/*.pudu
                     lib/Std/Mail/*.pudu
@@ -117,6 +159,16 @@ source-repository head
   type:             git
   location:         https://github.com/chrismichaelps/pudu-lang.git
 
+flag webview2
+  description: Build the Windows WebView adapter; needs the WebView2 SDK headers on the include path
+  default:     False
+  manual:      True
+
+flag webkitgtk
+  description: Build the Linux WebView adapter against WebKitGTK 4.1 and GTK 3
+  default:     False
+  manual:      True
+
 common warnings
   default-language: GHC2024
   default-extensions:
@@ -135,6 +187,8 @@ library
   autogen-modules:   Paths_pudu
   other-modules:     Paths_pudu
   exposed-modules:
+    Pudu.Cli.Banner
+    Pudu.Cli.Api
     Pudu.Cli.Init
     Pudu.Cli.Package
     Pudu.Cli.Progress
@@ -159,6 +213,17 @@ library
     Pudu.Cli.Lint
     Pudu.Lint
     Pudu.Lint.Config
+    Pudu.Lint.Constants
+    Pudu.Lint.Security
+    Pudu.Json.Escape
+    Pudu.Lifecycle.Collect
+    Pudu.Lifecycle.Compat
+    Pudu.Lifecycle.Constants
+    Pudu.Lifecycle.Json
+    Pudu.Lifecycle.Ledger
+    Pudu.Lifecycle.Settings
+    Pudu.Lifecycle.Use
+    Pudu.Lifecycle.Value
     Pudu.Version
     Pudu.Version.Digest
     Pudu.Bundle
@@ -211,9 +276,11 @@ library
     Pudu.Backend.Runtime.Kernel.Sha3
     Pudu.Backend.Runtime.Kernel.Sort
     Pudu.Backend.Runtime.Kernel.Swiss
+    Pudu.Backend.Runtime.Kernel.Curve25519
     Pudu.Backend.Runtime.Kernel.Verify
     Pudu.Backend.Runtime.Kernel.Xml
     Pudu.Backend.Runtime.Host
+    Pudu.Backend.Runtime.Host.Atomic
     Pudu.Backend.Runtime.Host.Audio
     Pudu.Backend.Runtime.Host.Callback
     Pudu.Backend.Runtime.Host.Child
@@ -228,6 +295,7 @@ library
     Pudu.Backend.Runtime.Host.Raster
     Pudu.Backend.Runtime.Host.Math
     Pudu.Backend.Runtime.Host.Net
+    Pudu.Backend.Runtime.Host.NetExtra
     Pudu.Backend.Runtime.Host.Process
     Pudu.Backend.Runtime.Host.Scope
     Pudu.Backend.Runtime.Host.Signal
@@ -274,7 +342,10 @@ library
     Pudu.Backend.Toolchain.Probe
     Pudu.Backend.Toolchain.Android
     Pudu.Backend.Toolchain.App
+    Pudu.Backend.Toolchain.Release
     Pudu.Backend.Toolchain.Assets
+    Pudu.Backend.Permissions
+    Pudu.Backend.Identity
     Pudu.Backend.Toolchain.Process
     Pudu.Backend.Toolchain.Split
     Pudu.Compiler
@@ -320,6 +391,7 @@ library
     Pudu.Compiler.Lower.Decimal
     Pudu.Compiler.Lower.Dynamic
     Pudu.Compiler.Lower.Default
+    Pudu.Compiler.Lower.Drop
     Pudu.Compiler.Lower.Keyed
     Pudu.Compiler.Lower.WordMap
     Pudu.Compiler.Lower.Store
@@ -396,11 +468,14 @@ library
     Pudu.Eval.Aead
     Pudu.Eval.Child
     Pudu.Eval.Verify
+    Pudu.Eval.Vault
+    Pudu.Eval.Webview
     Pudu.Eval.Signal
     Pudu.Eval.Entropy
     Pudu.Eval.DeclaredOwner
     Pudu.Eval.Install
     Pudu.Eval.Env
+    Pudu.Eval.Drop
     Pudu.Eval.Frozen
     Pudu.Eval.Foreign
     Pudu.Eval.Foreign.Argument
@@ -488,6 +563,7 @@ library
     Pudu.Frontend.Syntax.Print
     Pudu.Frontend.Syntax.Provenance
     Pudu.Frontend.Syntax.Tree
+    Pudu.Frontend.Syntax.Walk
     Pudu.Frontend.Token
     Pudu.DecimalLiteral
     Pudu.FloatLiteral
@@ -581,6 +657,12 @@ library
     Pudu.Type.Formation.Order
     Pudu.Type.Formation.Shell
     Pudu.Type.Marker
+    Pudu.Type.Drop
+    Pudu.Ownership
+    Pudu.Type.Ownership
+    Pudu.Type.Ownership.Declaration
+    Pudu.Type.Ownership.Flow
+    Pudu.Type.Ownership.Pattern
     Pudu.Type.Implementation
     Pudu.Type.Proof
     Pudu.Type.Proof.Match
@@ -668,6 +750,7 @@ library
     process >=1.6 && <1.7,
     text >=2.1 && <2.2,
     time >=1.12 && <1.15
+  c-sources:        cbits/pudu_vault.c
   if !os(windows)
     build-depends:  unix >=2.8 && <2.9
     cpp-options:    -DPUDU_POSIX_SIGNALS
@@ -676,11 +759,51 @@ library
                     cbits/pudu_desktop_access.m
                     cbits/pudu_desktop_menu.m
                     cbits/pudu_desktop_window.m
+                    cbits/pudu_webview_records.c
+                    cbits/pudu_webview_macos.m
+                    cbits/pudu_webview_macos_view.m
+                    cbits/pudu_webview_macos_window.m
+                    cbits/pudu_webview_macos_os.m
+                    cbits/pudu_webview_macos_native.m
                     cbits/pudu_audio.c
                     cbits/pudu_audio_stream.c
     cc-options:     -fobjc-arc
-    cpp-options:    -DPUDU_DARWIN_DESKTOP -DPUDU_DARWIN_AUDIO
-    frameworks:     AppKit AudioToolbox CoreGraphics
+    cpp-options:    -DPUDU_DARWIN_DESKTOP -DPUDU_DARWIN_AUDIO -DPUDU_NATIVE_WEBVIEW
+    frameworks:     AppKit AudioToolbox CoreGraphics LocalAuthentication Security WebKit
+  if os(windows)
+    extra-libraries: advapi32
+  if os(linux)
+    extra-libraries: dl
+  if os(windows) && flag(webview2)
+    c-sources:      cbits/pudu_webview_records.c
+    cxx-sources:    cbits/pudu_webview_win.cpp
+                    cbits/pudu_webview_win_window.cpp
+                    cbits/pudu_webview_win_control.cpp
+                    cbits/pudu_webview_win_view.cpp
+                    cbits/pudu_webview_win_environment.cpp
+                    cbits/pudu_webview_win_profile.cpp
+                    cbits/pudu_webview_win_request.cpp
+                    cbits/pudu_webview_win_policy.cpp
+                    cbits/pudu_webview_policy_json.cpp
+                    cbits/pudu_webview_win_native.cpp
+                    cbits/pudu_webview_win_os.cpp
+                    cbits/pudu_webview_win_tray.cpp
+                    cbits/pudu_webview_win_cookieless.cpp
+    cxx-options:    -std=c++17 -fms-extensions
+    build-depends:  system-cxx-std-lib ==1.0
+    extra-libraries: ole32 user32 shlwapi comdlg32 crypt32 gdi32 uuid winhttp shell32
+    cpp-options:    -DPUDU_NATIVE_WEBVIEW
+  if os(linux) && flag(webkitgtk)
+    c-sources:      cbits/pudu_webview_records.c
+                    cbits/pudu_webview_gtk.c
+                    cbits/pudu_webview_gtk_view.c
+                    cbits/pudu_webview_gtk_context.c
+                    cbits/pudu_webview_gtk_window.c
+                    cbits/pudu_webview_gtk_interaction.c
+                    cbits/pudu_webview_gtk_native.c
+                    cbits/pudu_webview_gtk_os.c
+    pkgconfig-depends: webkit2gtk-4.1 >= 2.40, gtk+-3.0
+    cpp-options:    -DPUDU_NATIVE_WEBVIEW
 
 executable pudu
   import:           warnings

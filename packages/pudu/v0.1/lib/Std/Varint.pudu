@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Varint
 
 /// Decoded unsigned 64-bit varint value and the number of bytes consumed.

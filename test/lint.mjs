@@ -42,7 +42,31 @@ try {
   rmSync(temporary, { recursive: true, force: true });
 }
 
-console.log(JSON.stringify({ findings: 4, fixed: true, checked: true, clean: true }));
+const secrets = findingsOf("test-fixtures/lint/SecretLiteral.pudu");
+expectFindings("secret literals", secrets, "W7102", "secret-literal", 3);
+const blanket = findingsOf("test-fixtures/lint/BlanketUnsafe.pudu");
+expectFindings("blanket unsafe", blanket, "W7103", "blanket-unsafe", 2);
+
+console.log(JSON.stringify({ findings: 4, fixed: true, checked: true, clean: true, secrets: 3, blanket: 2 }));
+
+function findingsOf(path) {
+  const result = spawnSync(executable, ["lint", "--json", resolve(path)], { encoding: "utf8" });
+  if (result.status !== 1) fail(`${path}: lint status was ${result.status}: ${result.stderr}`);
+  try {
+    return JSON.parse(result.stdout);
+  } catch (problem) {
+    fail(`${path}: lint output is not JSON: ${problem.message}`);
+  }
+}
+
+function expectFindings(label, found, code, rule, count) {
+  if (found.length !== count) fail(`${label}: expected ${count} findings, received ${JSON.stringify(found)}`);
+  for (const finding of found) {
+    if (finding.code !== code) fail(`${label}: unexpected lint code ${finding.code}`);
+    if (finding.rule !== rule) fail(`${label}: unexpected rule ${finding.rule}`);
+    if (finding.fix) fail(`${label}: a security finding carried a fix`);
+  }
+}
 
 function run(label, arguments_) {
   const result = spawnSync(executable, arguments_, { encoding: "utf8" });

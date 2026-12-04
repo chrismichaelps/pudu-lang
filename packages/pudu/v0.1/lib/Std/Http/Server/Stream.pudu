@@ -1,9 +1,11 @@
+@since("0.1.0")
 module Std.Http.Server.Stream
 
 import Std.Bytes as ByteSeq
 import Std.Html.Buffer as HtmlBuffer
 import Std.Http as Http
 import Std.Http.Safe as Safe
+import Std.Http.Sse as Sse
 import Std.Net as Net
 import Std.Option as Option
 import Std.Result as Result
@@ -73,4 +75,47 @@ export fn streamChunks(
     sendChunk(connection, &chunk, millis) ?
   }
   finishChunked(connection, millis)
+}
+
+/// Sends SSE response headers (`Content-Type: text/event-stream`, `Cache-Control: no-cache`,
+/// `X-Accel-Buffering: no`) with chunked transfer encoding.
+@since("0.1.4")
+export fn sendSseHead(
+  connection: &Net.Connection,
+  extraHeaders: &Array[(Str, Str)],
+  millis: Int
+) -> Result[(), Net.NetError] {
+  var headers: Array[(Str, Str)] = [
+    ("Content-Type", "text/event-stream"),
+    ("Cache-Control", "no-cache"),
+    ("X-Accel-Buffering", "no"),
+  ]
+  for pair in extraHeaders { headers = headers.push(pair) }
+  sendHead(connection, 200, &headers, millis)
+}
+
+/// Formats and streams one validated `Std.Http.Sse.Event` chunk over the connection.
+@since("0.1.4")
+export fn sendSseEvent(
+  connection: &Net.Connection,
+  event: &Sse.Event,
+  millis: Int
+) -> Result[(), Net.NetError] {
+  match Sse.formatEvent(event) {
+    case Ok(payload) => sendChunk(connection, &payload.toBytes(), millis)
+    case Err(_) => Err(Net.Other("invalid SSE event field"))
+  }
+}
+
+/// Formats and streams one validated SSE heartbeat comment over the connection.
+@since("0.1.4")
+export fn sendSseComment(
+  connection: &Net.Connection,
+  comment: Str,
+  millis: Int
+) -> Result[(), Net.NetError] {
+  match Sse.formatComment(comment) {
+    case Ok(payload) => sendChunk(connection, &payload.toBytes(), millis)
+    case Err(_) => Err(Net.Other("invalid SSE comment"))
+  }
 }

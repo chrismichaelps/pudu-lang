@@ -27,7 +27,8 @@ import Pudu.Frontend.Parser.State
   , synchronizeDeclaration
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Tree (Attribute, Declaration (..), Import, Module (..), Visibility (..))
+import Pudu.Frontend.Syntax.Tree
+  (Attribute, Declaration (..), Foreign (..), Function (..), Impl (..), Import, Macro (..), Module (..), Trait (..), Visibility (..))
 import Pudu.Frontend.Token
   ( Keyword (..)
   , Token (..)
@@ -40,6 +41,7 @@ import Pudu.Source (Span, mergeSpans)
     this one. -}
 parseCompilationUnit :: Parser (Maybe Module)
 parseCompilationUnit = do
+  attributes <- parseAttributes
   header <- matchKeyword KwModule
   case header of
     Nothing -> do
@@ -56,6 +58,7 @@ parseCompilationUnit = do
               , moduleName = name
               , moduleImports = imports
               , moduleDeclarations = declarations
+              , moduleAttributes = attributes
               }
         )
 
@@ -125,8 +128,8 @@ parseTopDeclaration _ = do
     Keyword KwComptime -> parseFunction visibility
     Keyword KwMacro -> parseMacro visibility
     Keyword KwType -> parseTypeDeclaration attributes visibility
-    Keyword KwTrait -> parseTrait visibility
-    Keyword KwImpl -> parseImpl
+    Keyword KwTrait -> parseTrait parseAttributes visibility
+    Keyword KwImpl -> parseImpl parseAttributes
     Identifier "derive" -> parseDeriveDeclaration visibility
     {-| `foreign` starts a declaration without being reserved anywhere else.
 
@@ -141,23 +144,36 @@ parseTopDeclaration _ = do
     _ -> unexpectedModuleToken
   admitAttributes (not (null trailing)) attributes declaration
 
-{-| Attributes annotate type declarations only, written before `export`. Anything
-    else keeps its own diagnostic: the declaration still parses, minus what it
-    never admitted. -}
+{-| Attaches attributes written before `export`; E1064 for derives and
+    attribute declarations. Per-kind admission is checked by [[Type Check Attribute]]. -}
 admitAttributes :: Bool -> [Located Attribute] -> Located Declaration -> Parser (Located Declaration)
-admitAttributes misplaced attributes located@(Located _ declaration) =
+admitAttributes misplaced attributes located@(Located at declaration) =
   case attributes of
     [] -> pure located
-    first : _ -> case declaration of
-      TypeDeclaration _ | not misplaced -> pure located
-      TypeDeclaration _ -> do
-        emitParseError "E1064" (locatedSpan first) "attributes precede export"
-          (Just "write @name before export, on a type declaration")
-        pure located
-      _ -> do
-        emitParseError "E1064" (locatedSpan first) "attributes annotate type declarations only"
-          (Just "move @name onto a type, field, or variant")
-        pure located
+    first : _
+      | misplaced -> do
+          emitParseError "E1064" (locatedSpan first) "attributes precede export"
+            (Just "write @name before export")
+          pure located
+      | otherwise -> case attached attributes declaration of
+          Just annotated -> pure (Located at annotated)
+          Nothing -> do
+            emitParseError "E1064" (locatedSpan first) "this declaration takes no attributes"
+              (Just "attributes annotate types, constants, functions, traits, implementations, macros, foreign libraries and modules")
+            pure located
+
+{-| Declaration with its attributes, for kinds that hold them. -}
+attached :: [Located Attribute] -> Declaration -> Maybe Declaration
+attached attributes declaration = case declaration of
+  TypeDeclaration _ -> Just declaration
+  FunctionDeclaration value -> Just (FunctionDeclaration value{functionAttributes = attributes})
+  TraitDeclaration value -> Just (TraitDeclaration value{traitAttributes = attributes})
+  ImplDeclaration value -> Just (ImplDeclaration value{implAttributes = attributes})
+  MacroDeclaration value -> Just (MacroDeclaration value{macroAttributes = attributes})
+  ForeignDeclaration value -> Just (ForeignDeclaration value{foreignAttributes = attributes})
+  BindingDeclaration visibility kind name written value _ ->
+    Just (BindingDeclaration visibility kind name written value attributes)
+  _ -> Nothing
 
 {-| [[Parser Binding]] owns the single rejection diagnostic for a module `let`
     or `var`; the orchestrator only synchronizes past the rejected binding so

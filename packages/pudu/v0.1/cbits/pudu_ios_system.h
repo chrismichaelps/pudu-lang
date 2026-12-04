@@ -2,7 +2,7 @@
 #define PUDU_IOS_SYSTEM_H
 
 /* What the program asks of the system rather than of a control: opening a
-   URL in the app that handles it, the share sheet, the clipboard and the
+   URL in the app that handles it or only in an app that claims it, the share sheet, the clipboard and the
    status bar. Each request that has an outcome reports it once: OPENED
    whether an app opened the URL, SHARED whether the person shared, PASTED the
    clipboard's text. */
@@ -33,6 +33,22 @@ static void pudu_do_open(pudu_reader *reader) {
   }];
 }
 
+/* FOLLOW: the tag, then the URL, opened only as a universal link claimed by an
+   installed app; OPENED is false when no app claims it. */
+static void pudu_do_follow(pudu_reader *reader) {
+  uint32_t tag = pudu_word(reader);
+  NSURL *url = [NSURL URLWithString:pudu_text(reader)];
+  if (url == nil || url.scheme == nil) {
+    pudu_queue(PUDU_UI_OPENED, tag, nil, 0);
+    return;
+  }
+  [UIApplication.sharedApplication openURL:url
+                                   options:@{UIApplicationOpenURLOptionUniversalLinksOnly : @YES}
+                         completionHandler:^(BOOL opened) {
+                           pudu_queue(PUDU_UI_OPENED, tag, nil, opened ? 1 : 0);
+                         }];
+}
+
 /* SHARE: the tag, then the text; the sheet anchors to the screen's center on
    an iPad, where it is a popover. */
 static void pudu_do_share(pudu_reader *reader) {
@@ -52,6 +68,25 @@ static void pudu_do_share(pudu_reader *reader) {
   sheet.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(presenter.view.bounds), CGRectGetMidY(presenter.view.bounds), 1, 1);
   pudu_sharing = sheet;
   [presenter presentViewController:sheet animated:YES completion:nil];
+}
+
+/* The latest KEEP text, saved with the application's restorable state, and
+   the text decoded at launch, reported once as RESTORED. */
+static NSString *pudu_kept;
+static NSString *pudu_restored;
+
+static void pudu_do_keep(pudu_reader *reader) { pudu_kept = pudu_text(reader); }
+
+/* IMMERSIVE: 1 or 0. The root controller answers for the status bar, the home
+   indicator and the deferred edges, so it is asked to update all three. */
+static void pudu_do_immersive(pudu_reader *reader) {
+  uint32_t on = pudu_word(reader);
+  if (on > 1) pudu_stream_defect("set immersive to", on);
+  pudu_immersive = on == 1;
+  UIViewController *root = pudu_alert_presenter.view.window.rootViewController;
+  [root setNeedsStatusBarAppearanceUpdate];
+  [root setNeedsUpdateOfHomeIndicatorAutoHidden];
+  [root setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
 }
 
 static void pudu_do_copy(pudu_reader *reader) { UIPasteboard.generalPasteboard.string = pudu_text(reader); }
@@ -97,6 +132,32 @@ static void pudu_test_system(void (^done)(void)) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 500 * NSEC_PER_MSEC), dispatch_get_main_queue(), done);
   };
   check();
+}
+
+/* The link self-test: the application opens a URL in its own scheme, which
+   the system hands back to it as a link, then stops once that has arrived.
+   An https URL stands for a universal link: the system delivers those as a
+   browsing activity, so the test hands the delegate that activity. */
+static void pudu_test_link(void (^done)(void)) {
+  const char *url = getenv("PUDU_UI_LINK_TEST");
+  NSURL *link = [NSURL URLWithString:@(url)];
+  if ([link.scheme isEqualToString:@"https"]) {
+    NSUserActivity *activity = [[NSUserActivity alloc] initWithActivityType:NSUserActivityTypeBrowsingWeb];
+    activity.webpageURL = link;
+    id<UIApplicationDelegate> delegate = UIApplication.sharedApplication.delegate;
+    BOOL continued = [delegate respondsToSelector:@selector(application:continueUserActivity:restorationHandler:)]
+      && [delegate application:UIApplication.sharedApplication continueUserActivity:activity
+             restorationHandler:^(NSArray<id<UIUserActivityRestoring>> *restoring) { (void)restoring; }];
+    printf("PUDU_SYSTEM link %s\n", continued ? "opened" : "refused");
+    fflush(stdout);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1500 * NSEC_PER_MSEC), dispatch_get_main_queue(), done);
+    return;
+  }
+  [UIApplication.sharedApplication openURL:[NSURL URLWithString:@(url)] options:@{} completionHandler:^(BOOL opened) {
+    printf("PUDU_SYSTEM link %s\n", opened ? "opened" : "refused");
+    fflush(stdout);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1500 * NSEC_PER_MSEC), dispatch_get_main_queue(), done);
+  }];
 }
 
 #endif

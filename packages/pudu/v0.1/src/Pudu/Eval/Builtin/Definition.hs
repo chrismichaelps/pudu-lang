@@ -48,6 +48,11 @@ data Builtin
   | InflateBuiltin
   | VerifyRsaBuiltin
   | VerifyEcdsaBuiltin
+  | X25519PublicBuiltin
+  | X25519SharedBuiltin
+  | Ed25519PublicBuiltin
+  | Ed25519SignBuiltin
+  | Ed25519VerifyBuiltin
   | SealBuiltin
   | OpenSealedBuiltin
   | SignalWatchStopBuiltin
@@ -73,6 +78,14 @@ data Builtin
   | SocketPeerBuiltin
   | SocketPortBuiltin
   | SocketFinishBuiltin
+  | UdpBindBuiltin
+  | UdpSendToBuiltin
+  | UdpRecvFromWithinBuiltin
+  | UnixListenBuiltin
+  | UnixConnectBuiltin
+  | NetResolveBuiltin
+  | SocketSetNoDelayBuiltin
+  | SocketSetKeepAliveBuiltin
   | TlsConnectBuiltin
   | GzipCompressBuiltin
   | GzipDecompressBuiltin
@@ -113,6 +126,15 @@ data Builtin
   | DesktopMenuBuiltin
   | DesktopMenuReportBuiltin
   | DesktopCloseBuiltin
+  | WebviewSendBuiltin
+  | WebviewPumpBuiltin
+  | WebviewEventsBuiltin
+  | WebviewBodyBuiltin
+  | WebviewRespondBuiltin
+  | VaultAvailableBuiltin
+  | VaultStoreBuiltin
+  | VaultReadBuiltin
+  | VaultDeleteBuiltin
   | AudioDevicePlayBuiltin
   | AudioStreamOpenBuiltin
   | AudioStreamWriteBuiltin
@@ -153,6 +175,8 @@ data Builtin
   | CreateSymbolicLinkBuiltin
   | CanonicalPathBuiltin
   | FileSizeBuiltin
+  | ModifiedTimeBuiltin
+  | ExecutablePathBuiltin
   | DirectoryExistsBuiltin
   | HomeDirectoryBuiltin
   | PathSeparatorsBuiltin
@@ -232,6 +256,19 @@ data Builtin
   | CellDisposeBuiltin
   | MutexDisposeBuiltin
   | ForgetThreadBuiltin
+  | AtomicOpenBuiltin
+  | AtomicLoadBuiltin
+  | AtomicStoreBuiltin
+  | AtomicSwapBuiltin
+  | AtomicFetchAddBuiltin
+  | AtomicCompareExchangeBuiltin
+  | AtomicDisposeBuiltin
+  | RwLockOpenBuiltin
+  | RwLockReadAcquireBuiltin
+  | RwLockReadReleaseBuiltin
+  | RwLockWriteAcquireBuiltin
+  | RwLockWriteReleaseBuiltin
+  | RwLockDisposeBuiltin
   | ChannelPullWithinBuiltin
   | MutexAcquireWithinBuiltin
   | MutexCloseBuiltin
@@ -281,6 +318,11 @@ builtinName value = case value of
   InflateBuiltin -> "inflateRaw"
   VerifyRsaBuiltin -> "verifyRsaSha256"
   VerifyEcdsaBuiltin -> "verifyEcdsaSha256"
+  X25519PublicBuiltin -> "x25519PublicKeyRaw"
+  X25519SharedBuiltin -> "x25519SharedSecretRaw"
+  Ed25519PublicBuiltin -> "ed25519PublicKeyRaw"
+  Ed25519SignBuiltin -> "ed25519SignRaw"
+  Ed25519VerifyBuiltin -> "ed25519VerifyRaw"
   SealBuiltin -> "sealBytes"
   OpenSealedBuiltin -> "openSealedBytes"
   SignalWatchStopBuiltin -> "signalWatchStop"
@@ -306,6 +348,14 @@ builtinName value = case value of
   SocketPeerBuiltin -> "socketPeer"
   SocketPortBuiltin -> "socketPort"
   SocketFinishBuiltin -> "socketFinish"
+  UdpBindBuiltin -> "udpBind"
+  UdpSendToBuiltin -> "udpSendTo"
+  UdpRecvFromWithinBuiltin -> "udpRecvFromWithin"
+  UnixListenBuiltin -> "unixListen"
+  UnixConnectBuiltin -> "unixConnect"
+  NetResolveBuiltin -> "netResolve"
+  SocketSetNoDelayBuiltin -> "socketSetNoDelay"
+  SocketSetKeepAliveBuiltin -> "socketSetKeepAlive"
   TlsConnectBuiltin -> "tlsConnect"
   GzipCompressBuiltin -> "gzipCompress"
   GzipDecompressBuiltin -> "gzipDecompress"
@@ -339,6 +389,19 @@ builtinName value = case value of
   MutexDisposeBuiltin -> "mutexDispose"
   MutexCloseBuiltin -> "mutexClose"
   ForgetThreadBuiltin -> "forgetThread"
+  AtomicOpenBuiltin -> "atomicOpen"
+  AtomicLoadBuiltin -> "atomicLoad"
+  AtomicStoreBuiltin -> "atomicStore"
+  AtomicSwapBuiltin -> "atomicSwap"
+  AtomicFetchAddBuiltin -> "atomicFetchAdd"
+  AtomicCompareExchangeBuiltin -> "atomicCompareExchange"
+  AtomicDisposeBuiltin -> "atomicDispose"
+  RwLockOpenBuiltin -> "rwLockOpen"
+  RwLockReadAcquireBuiltin -> "rwLockReadAcquire"
+  RwLockReadReleaseBuiltin -> "rwLockReadRelease"
+  RwLockWriteAcquireBuiltin -> "rwLockWriteAcquire"
+  RwLockWriteReleaseBuiltin -> "rwLockWriteRelease"
+  RwLockDisposeBuiltin -> "rwLockDispose"
   SecureBytesBuiltin -> "secureRandomBytes"
   DesktopOpenBuiltin -> "desktopOpen"
   DesktopPresentBuiltin -> "desktopPresent"
@@ -352,6 +415,15 @@ builtinName value = case value of
   DesktopMenuBuiltin -> "desktopMenu"
   DesktopMenuReportBuiltin -> "desktopMenuReport"
   DesktopCloseBuiltin -> "desktopClose"
+  WebviewSendBuiltin -> "webviewSend"
+  WebviewPumpBuiltin -> "webviewPump"
+  WebviewEventsBuiltin -> "webviewEvents"
+  WebviewBodyBuiltin -> "webviewBody"
+  WebviewRespondBuiltin -> "webviewRespond"
+  VaultAvailableBuiltin -> "vaultAvailable"
+  VaultStoreBuiltin -> "vaultStore"
+  VaultReadBuiltin -> "vaultRead"
+  VaultDeleteBuiltin -> "vaultDelete"
   AudioDevicePlayBuiltin -> "audioDevicePlay"
   AudioStreamOpenBuiltin -> "audioStreamOpen"
   AudioStreamWriteBuiltin -> "audioStreamWrite"
@@ -392,6 +464,8 @@ builtinName value = case value of
   CreateSymbolicLinkBuiltin -> "createSymbolicLink"
   CanonicalPathBuiltin -> "canonicalPath"
   FileSizeBuiltin -> "fileSize"
+  ModifiedTimeBuiltin -> "modifiedTime"
+  ExecutablePathBuiltin -> "executablePath"
   DirectoryExistsBuiltin -> "directoryExists"
   HomeDirectoryBuiltin -> "userHome"
   PathSeparatorsBuiltin -> "pathSeparators"

@@ -169,6 +169,10 @@ DEPTH 0.85 (DEEP). One entry point hides signature collection, scope constructio
 
 `checkAttributes` runs over each module after its declarations are formed. Its diagnostics belong to the module whose type, field or variant carries the attribute; the check itself is in [[Type Check Attribute]].
 
+`checkUnit` runs lifecycle collection right after attribute admission, through [[Lifecycle Collect]]. Its `Exports` argument, `lifecycleExports`, maps this module's name and every loaded interface's name to their exported top-level names, so a `@use_instead` path can name any loaded module.
+
+Use judgements from [[Lifecycle Use]] are raised after the module is checked. A fatal judgement (E3113) is reported as an error; every other judgement (W3005, W3006) is reported as a warning.
+
 ## Grill Log
 
 - **Q:** Under which names is a variant bound? **A:** Its bare name and its type's canonical key (`M.Shape.Circle`), which is what a qualified `Shape.Circle` is looked up by. Without the canonical key a qualified variant fell through to checking `Shape` as a value, was typed as an error, and was accepted wherever any type was expected (#536).
@@ -298,3 +302,9 @@ See [[Bound Receiver Evidence Delivery]].
 Resolved Grill Log: the detailed module check returns proven dynamic
 widenings with its other checked facts. The diagnostics-only interface
 continues to answer the same types and diagnostics.
+
+## Ownership pass (#1028)
+
+After `finalizeIntegerLiterals` and `dischargeObligations`, `checkUnit` runs `checkOwnership` for the whole module and records its `(moves, owned)` pair with the other detailed products. The diagnostics-only entry point keeps its types and diagnostics contract.
+
+Resolved Grill Log: ownership is checked once, over the whole module, after every expression's type and every selected receiver is settled. A body is never walked on partial facts.

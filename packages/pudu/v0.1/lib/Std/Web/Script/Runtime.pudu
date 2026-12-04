@@ -1,0 +1,257 @@
+@since("0.1.4")
+module Std.Web.Script.Runtime
+
+import Std.Html as Html
+import Std.Web.Script as Js
+import Std.Web.Script.Text as Text
+
+/// `while (cond) { body }` loop statement.
+export fn whileStmt(cond: Js.Expr, body: Array[Js.Stmt]) -> Js.Stmt { Js.whileLoop(cond, body) }
+
+/// `for (const item of iterable) { body }` loop statement.
+export fn forOf(itemName: Str, iterable: Js.Expr, body: Array[Js.Stmt]) -> Js.Stmt { Js.forOfLoop(itemName, iterable, body) }
+
+/// `try { tryBody } catch (errName) { catchBody }` statement.
+export fn tryCatch(tryBody: Array[Js.Stmt], errName: Str, catchBody: Array[Js.Stmt]) -> Js.Stmt {
+  Js.tryStmt(tryBody, errName, catchBody, [])
+}
+
+/// `try { tryBody } catch (errName) { catchBody } finally { finallyBody }` statement.
+export fn tryCatchFinally(tryBody: Array[Js.Stmt], errName: Str, catchBody: Array[Js.Stmt], finallyBody: Array[Js.Stmt]) -> Js.Stmt {
+  Js.tryStmt(tryBody, errName, catchBody, finallyBody)
+}
+
+/// Throws `new Error(msg)`, or `new Error(msg, { cause })` to keep the chain.
+/// A cause can carry internals; keep it out of messages shown to people.
+export fn throwError(message: Js.Expr, cause: Option[Js.Expr]) -> Js.Stmt {
+  match cause {
+    case Some(c) => Js.throwStmt(Js.newExpr("Error", [message, Js.objLit([("cause", c)])]))
+    case None => Js.throwStmt(Js.newExpr("Error", [message]))
+  }
+}
+
+/// Named function declaration (`function name(params...) { body }`).
+export fn fnDecl(name: Str, params: Array[Str], body: Array[Js.Stmt]) -> Js.Stmt { Js.fnDecl(name, params, body) }
+
+/// Async function declaration (`async function name(params...) { body }`).
+export fn asyncFnDecl(name: Str, params: Array[Str], body: Array[Js.Stmt]) -> Js.Stmt { Js.asyncFnDecl(name, params, body) }
+
+/// Arrow function expression (`(params...) => { body }`).
+export fn arrowFn(params: Array[Str], body: Array[Js.Stmt]) -> Js.Expr { Js.arrow(params, body) }
+
+/// Async arrow function expression (`async (params...) => { body }`).
+export fn asyncArrowFn(params: Array[Str], body: Array[Js.Stmt]) -> Js.Expr { Js.asyncArrow(params, body) }
+
+/// `await expr` expression.
+export fn awaitExpr(inner: Js.Expr) -> Js.Expr { Js.awaitExpr(inner) }
+
+/// Dynamic module import (`import(specifier)`) for splitting code by route or interaction.
+export fn dynamicImport(specifier: Str) -> Js.Expr { Js.call(Js.ident("import"), [Js.litStr(specifier)]) }
+
+/// Non-mutating `arr.toSorted(compareFn)`; plain arrays without one sort as strings.
+export fn toSorted(arr: Js.Expr, compareFn: Js.Expr) -> Js.Expr { Js.method(arr, "toSorted", [compareFn]) }
+
+/// Non-mutating `arr.toReversed()`.
+export fn toReversed(arr: Js.Expr) -> Js.Expr { Js.method(arr, "toReversed", []) }
+
+/// Non-mutating `arr.toSpliced(start, deleteCount, ...items)`.
+export fn toSpliced(arr: Js.Expr, start: Js.Expr, deleteCount: Js.Expr, items: Array[Js.Expr]) -> Js.Expr {
+  Js.method(arr, "toSpliced", [start, deleteCount].concat(items))
+}
+
+/// Non-mutating single-index update `arr.with(index, value)`.
+export fn arrayWith(arr: Js.Expr, index: Js.Expr, value: Js.Expr) -> Js.Expr { Js.method(arr, "with", [index, value]) }
+
+/// Reverse search `arr.findLast(predicate)` without reversing the array.
+export fn findLast(arr: Js.Expr, predicate: Js.Expr) -> Js.Expr { Js.method(arr, "findLast", [predicate]) }
+
+/// Reverse index search `arr.findLastIndex(predicate)`.
+export fn findLastIndex(arr: Js.Expr, predicate: Js.Expr) -> Js.Expr { Js.method(arr, "findLastIndex", [predicate]) }
+
+/// Groups by string key into a null-prototype object (`Object.groupBy`); test keys with `Object.hasOwn`.
+export fn objectGroupBy(items: Js.Expr, keyFn: Js.Expr) -> Js.Expr { Js.method(Js.ident("Object"), "groupBy", [items, keyFn]) }
+
+/// Groups by any key into a `Map` (`Map.groupBy`).
+export fn mapGroupBy(items: Js.Expr, keyFn: Js.Expr) -> Js.Expr { Js.method(Js.ident("Map"), "groupBy", [items, keyFn]) }
+
+/// Own-property check that works on null-prototype objects (`Object.hasOwn(obj, key)`).
+export fn objectHasOwn(obj: Js.Expr, key: Js.Expr) -> Js.Expr { Js.method(Js.ident("Object"), "hasOwn", [obj, key]) }
+
+/// Settlement functions outside the executor (`Promise.withResolvers()`).
+export fn promiseWithResolvers() -> Js.Expr { Js.method(Js.ident("Promise"), "withResolvers", []) }
+
+/// A signal that aborts when any of `signals` does (`AbortSignal.any`).
+export fn abortSignalAny(signals: Array[Js.Expr]) -> Js.Expr {
+  Js.method(Js.ident("AbortSignal"), "any", [Js.arrayExpr(signals)])
+}
+
+/// UTF-8 encoding (`new TextEncoder().encode(text)`).
+export fn textEncode(text: Js.Expr) -> Js.Expr { Js.method(Js.newExpr("TextEncoder", []), "encode", [text]) }
+
+/// UTF-8 decoding (`new TextDecoder("utf-8").decode(bytes)`); invalid bytes become U+FFFD.
+export fn textDecode(bytes: Js.Expr) -> Js.Expr {
+  Js.method(Js.newExpr("TextDecoder", [Js.litStr("utf-8")]), "decode", [bytes])
+}
+
+/// Yields to the main thread with `scheduler.yield()`, or a zero-delay timer where it is missing.
+export fn yieldToMain() -> Js.Expr {
+  let scheduler = Js.ident("scheduler")
+  let available = Js.binOp("&&", Js.binOp("in", Js.litStr("scheduler"), Js.ident("globalThis")),
+    Js.binOp("===", Js.rawExpr("typeof scheduler.yield"), Js.litStr("function")))
+  let fallback = Js.newExpr("Promise", [Js.arrow(["r"], [Js.exprStmt(Js.call(Js.ident("setTimeout"), [Js.ident("r"), Js.litInt(0)]))])])
+  Js.ternary(available, Js.method(scheduler, "yield", []), fallback)
+}
+
+/// `fetch(url, options)`; pass a signal in `options` to bound it.
+export fn fetchExpr(url: Js.Expr, options: Option[Js.Expr]) -> Js.Expr {
+  match options {
+    case Some(opts) => Js.call(Js.ident("fetch"), [url, opts])
+    case None => Js.call(Js.ident("fetch"), [url])
+  }
+}
+
+fn mediaQuery(query: Str) -> Js.Expr { Js.method(Js.ident("window"), "matchMedia", [Js.litStr(query)]) }
+
+/// `window.matchMedia("(prefers-color-scheme: dark)")`.
+export fn matchMediaDark() -> Js.Expr { mediaQuery("(prefers-color-scheme: dark)") }
+
+/// Whether the person asked for less motion (`matchMedia("(prefers-reduced-motion: reduce)").matches`).
+export fn prefersReducedMotion() -> Js.Expr { Js.prop(mediaQuery("(prefers-reduced-motion: reduce)"), "matches") }
+
+/// Runs `body` when the system color scheme changes.
+export fn onColorSchemeChange(eventName: Str, body: Array[Js.Stmt]) -> Js.Stmt { Js.on(matchMediaDark(), "change", eventName, body) }
+
+/// Runs `update` inside `document.startViewTransition` where it exists and
+/// directly elsewhere, so the change happens either way.
+export fn viewTransition(update: Array[Js.Stmt]) -> Js.Stmt {
+  let start = Js.prop(Js.ident("document"), "startViewTransition")
+  Js.ifElse(start, [Js.exprStmt(Js.method(Js.ident("document"), "startViewTransition", [Js.arrow([], update)]))], update)
+}
+
+/// A promise that settles once every animation on `el` has finished. With
+/// motion turned off no animation runs, and it settles at once, where waiting
+/// for an `animationend` event would wait for good.
+export fn animationsSettled(el: Js.Expr) -> Js.Expr {
+  let finished = Js.arrow(["a"], [Js.returnStmt(Some(Js.prop(Js.ident("a"), "finished")))])
+  Js.method(Js.ident("Promise"), "all", [Js.method(Js.method(el, "getAnimations", []), "map", [finished])])
+}
+
+/// Reads `localStorage[key]` into `targetVar`, or `fallback` when storage is missing or refused.
+export fn storageGet(targetVar: Str, key: Str, fallback: Js.Expr) -> Js.Stmt {
+  let stored = Js.binOp("??", Js.method(Js.ident("localStorage"), "getItem", [Js.litStr(key)]), fallback)
+  tryCatch([Js.assign(Js.ident(targetVar), stored)], "", [Js.assign(Js.ident(targetVar), fallback)])
+}
+
+/// Writes `localStorage[key]`, ignoring storage that is missing or full.
+export fn storageSet(key: Str, value: Js.Expr) -> Js.Stmt {
+  tryCatch([Js.exprStmt(Js.method(Js.ident("localStorage"), "setItem", [Js.litStr(key), value]))], "", [])
+}
+
+/// Removes `localStorage[key]`, ignoring storage that is missing.
+export fn storageRemove(key: Str) -> Js.Stmt {
+  tryCatch([Js.exprStmt(Js.method(Js.ident("localStorage"), "removeItem", [Js.litStr(key)]))], "", [])
+}
+
+/// `setTimeout(() => { body }, ms)`, returning the timer handle.
+export fn setTimer(ms: Int, body: Array[Js.Stmt]) -> Js.Expr { Js.call(Js.ident("setTimeout"), [Js.arrow([], body), Js.litInt(ms)]) }
+
+/// `clearTimeout(handle)` statement.
+export fn clearTimer(handle: Js.Expr) -> Js.Stmt { Js.exprStmt(Js.call(Js.ident("clearTimeout"), [handle])) }
+
+/// Stands in for `window.trustedTypes` where the browser lacks it: a policy
+/// returns its rules, so `createHTML` runs the given sanitizer unchanged.
+export fn trustedTypesTinyfill() -> Js.Stmt {
+  let rules = Js.arrow(["n", "r"], [Js.returnStmt(Some(Js.ident("r")))])
+  let types = Js.prop(Js.ident("window"), "trustedTypes")
+  Js.ifStmt(Js.notExpr(types), [Js.assign(types, Js.objLit([("createPolicy", rules)]))])
+}
+
+/// Registers a named Trusted Types policy whose `createHTML` is `createHtmlFn`.
+/// That function must sanitize; escaping characters is not sanitizing.
+export fn createTrustedPolicy(varName: Str, policyName: Str, createHtmlFn: Js.Expr) -> Js.Stmt {
+  let policy = Js.method(Js.prop(Js.ident("window"), "trustedTypes"), "createPolicy", [Js.litStr(policyName), Js.objLit([("createHTML", createHtmlFn)])])
+  Js.constDecl(varName, policy)
+}
+
+/// Opens a `<dialog>` as a modal (`dialog.showModal()`).
+export fn showModal(dialog: Js.Expr) -> Js.Stmt { Js.exprStmt(Js.method(dialog, "showModal", [])) }
+
+/// Closes a `<dialog>` (`dialog.close()`).
+export fn closeDialog(dialog: Js.Expr) -> Js.Stmt { Js.exprStmt(Js.method(dialog, "close", [])) }
+
+/// Toggles a `[popover]` overlay (`el.togglePopover()`).
+export fn togglePopover(el: Js.Expr) -> Js.Stmt { Js.exprStmt(Js.method(el, "togglePopover", [])) }
+
+/// Defines an autonomous custom element once. `tagName` must contain a hyphen.
+/// With `shadow`, the constructor keeps a declarative shadow root the server
+/// sent, or attaches an open one. Each connection opens an abort controller
+/// whose `signal` the connected body can pass to `Js.onWith`; disconnecting
+/// aborts it, removing those listeners.
+export fn defineCustomElement(tagName: Str, className: Str, shadow: Bool, connectedBody: Array[Js.Stmt], disconnectedBody: Array[Js.Stmt]) -> Js.Stmt {
+  if !tagName.contains("-") { panic("Std.Web.Script: a custom element name needs a hyphen: {tagName}") }
+  let cls = Text.binding(className, "class")
+  let tag = Text.quote(tagName)
+  let attach = if shadow { "if(!this.shadowRoot)this.attachShadow(\{mode:\"open\"\});" } else { "" }
+  let connected = Js.renderStmtStr(&Js.block(connectedBody))
+  let disconnected = Js.renderStmtStr(&Js.block(disconnectedBody))
+  Js.rawStmt(
+    "class " + cls + " extends HTMLElement\{#listening=null;"
+      + "constructor()\{super();" + attach + "\}"
+      + "connectedCallback()\{this.#listening=new AbortController();const signal=this.#listening.signal;" + connected + "\}"
+      + "disconnectedCallback()\{this.#listening?.abort();this.#listening=null;" + disconnected + "\}"
+      + "\}"
+      + "if(!customElements.get(" + tag + "))customElements.define(" + tag + "," + cls + ");"
+  )
+}
+
+/// A declarative shadow root (`<template shadowrootmode="open">`) the server sends around `children`.
+export fn declarativeShadowDom(children: &Array[Html.Html]) -> Html.Html {
+  Html.element("template", &[("shadowrootmode", "open")], children)
+}
+
+/// `JSON.parse(text)` expression.
+export fn jsonParse(text: Js.Expr) -> Js.Expr { Js.method(Js.ident("JSON"), "parse", [text]) }
+
+/// `JSON.stringify(value)` expression.
+export fn jsonStringify(value: Js.Expr) -> Js.Expr { Js.method(Js.ident("JSON"), "stringify", [value]) }
+
+/// `console.log(...args)` statement.
+export fn consoleLog(args: Array[Js.Expr]) -> Js.Stmt { Js.exprStmt(Js.method(Js.ident("console"), "log", args)) }
+
+/// `console.warn(...args)` statement.
+export fn consoleWarn(args: Array[Js.Expr]) -> Js.Stmt { Js.exprStmt(Js.method(Js.ident("console"), "warn", args)) }
+
+/// `console.error(...args)` statement.
+export fn consoleError(args: Array[Js.Expr]) -> Js.Stmt { Js.exprStmt(Js.method(Js.ident("console"), "error", args)) }
+
+/// Sets an inline property or custom property (`el.style.setProperty(name, value)`).
+export fn setStyleProp(el: Js.Expr, property: Str, value: Js.Expr) -> Js.Stmt {
+  Js.exprStmt(Js.method(Js.prop(el, "style"), "setProperty", [Js.litStr(property), value]))
+}
+
+/// Removes an inline property (`el.style.removeProperty(name)`).
+export fn removeStyleProp(el: Js.Expr, property: Str) -> Js.Stmt {
+  Js.exprStmt(Js.method(Js.prop(el, "style"), "removeProperty", [Js.litStr(property)]))
+}
+
+/// Reads an inline property (`el.style.getPropertyValue(name)`).
+export fn getStyleProp(el: Js.Expr, property: Str) -> Js.Expr {
+  Js.method(Js.prop(el, "style"), "getPropertyValue", [Js.litStr(property)])
+}
+
+/// Reads a computed property (`getComputedStyle(el).getPropertyValue(name)`).
+export fn getComputedStyleProp(el: Js.Expr, property: Str) -> Js.Expr {
+  Js.method(Js.method(Js.ident("window"), "getComputedStyle", [el]), "getPropertyValue", [Js.litStr(property)])
+}
+
+/// Adds a class (`el.classList.add(name)`).
+export fn classAdd(el: Js.Expr, className: Str) -> Js.Stmt { Js.exprStmt(Js.method(Js.prop(el, "classList"), "add", [Js.litStr(className)])) }
+
+/// Removes a class (`el.classList.remove(name)`).
+export fn classRemove(el: Js.Expr, className: Str) -> Js.Stmt { Js.exprStmt(Js.method(Js.prop(el, "classList"), "remove", [Js.litStr(className)])) }
+
+/// Toggles a class (`el.classList.toggle(name)`).
+export fn classToggle(el: Js.Expr, className: Str) -> Js.Stmt { Js.exprStmt(Js.method(Js.prop(el, "classList"), "toggle", [Js.litStr(className)])) }
+
+/// Whether `el` has a class (`el.classList.contains(name)`).
+export fn classContains(el: Js.Expr, className: Str) -> Js.Expr { Js.method(Js.prop(el, "classList"), "contains", [Js.litStr(className)]) }

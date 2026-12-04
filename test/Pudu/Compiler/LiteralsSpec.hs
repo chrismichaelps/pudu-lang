@@ -56,7 +56,7 @@ literalsOf moduleValue = concatMap (declaration . locatedValue) (moduleDeclarati
  where
   declaration value = case value of
     FunctionDeclaration function -> maybe [] (body . locatedValue) (functionBody function)
-    BindingDeclaration _ _ _ _ initializer -> expression initializer
+    BindingDeclaration _ _ _ _ initializer _ -> expression initializer
     _ -> []
   body value = case value of
     BlockBody (Located _ block) -> blockLiterals block

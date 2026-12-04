@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.App.Tenant
 
 import Std.Http as Http

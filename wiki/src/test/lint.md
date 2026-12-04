@@ -15,6 +15,8 @@ aliases: [Live Lint Gate]
 Given the freshly built `pudu` executable, run the committed typed lint fixture through the actual
 CLI. Require non-zero status and four structured safe findings, copy the source into an isolated
 directory, apply `--fix`, require empty JSON and zero status, then check and lint the rewritten file.
+The same gate lints `SecretLiteral.pudu` (three `W7102` findings) and `BlanketUnsafe.pudu` (two
+`W7103` findings). Each security finding must carry the expected rule name and no fix.
 
 ## Grill Log
 
@@ -25,4 +27,4 @@ directory, apply `--fix`, require empty JSON and zero status, then check and lin
 
 ## Referenced by
 
-[[Repository Gates]] · [[Pudu CLI Lint]] · [[Redundant Boolean Lint Fixture]]
+[[Repository Gates]] · [[Pudu CLI Lint]] · [[Redundant Boolean Lint Fixture]] · [[Secret Literal Lint Fixture]] · [[Blanket Unsafe Lint Fixture]]

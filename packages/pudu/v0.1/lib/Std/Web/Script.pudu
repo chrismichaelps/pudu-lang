@@ -1,0 +1,487 @@
+@since("0.1.4")
+module Std.Web.Script
+
+import Std.Html as Html
+import Std.Set as Set
+import Std.Web.Script.Emit as Emit
+import Std.Web.Script.Text as Text
+import Std.Web.Script.Tree as T
+
+/// A JavaScript expression; Std.Web.Script.Tree holds its variants.
+export type Expr = T.Expr
+
+/// A JavaScript statement.
+export type Stmt = T.Stmt
+
+/// A binding target: a name, or an array or object taken apart.
+export type Pattern = T.Pattern
+
+/// How a listener is attached.
+export type Listen = T.Listen
+
+/// A complete program.
+export type Program = T.Program
+
+/// Listener defaults: active, repeating, bubbling phase, never removed.
+export fn listen() -> Listen { T.listen() }
+
+/// Listener options; pass `passive` for touch and wheel handlers that never
+/// cancel, and a `signal` to remove the listener when its controller aborts.
+export fn listenWith(passive: Bool, once: Bool, capture: Bool, signal: Option[Expr]) -> Listen {
+  T.Listen{passive: passive, once: once, capture: capture, signal: signal}
+}
+
+/// Identifier reference (`root`, `event`, `document`, `this`).
+export fn ident(name: Str) -> Expr { T.Ident(name) }
+
+/// String literal; quotes, line ends and every `<` are escaped.
+export fn litStr(value: Str) -> Expr { T.LitStr(value) }
+
+/// Integer literal.
+export fn litInt(value: Int) -> Expr { T.LitInt(value) }
+
+/// Number literal with a fraction or exponent.
+export fn litFloat(value: Float64) -> Expr { T.LitFloat(value) }
+
+/// BigInt literal from decimal digits (`123n`).
+export fn litBigInt(digits: Str) -> Expr { T.LitBigInt(digits) }
+
+/// Boolean literal (`true` or `false`).
+export fn litBool(value: Bool) -> Expr { T.LitBool(value) }
+
+/// `null` literal.
+export fn nullExpr() -> Expr { T.NullLit }
+
+/// `undefined`.
+export fn undefinedExpr() -> Expr { T.Unary("void", T.LitInt(0)) }
+
+/// Template literal; `chunks` has one more entry than `values`, which go between them.
+export fn template(chunks: Array[Str], values: Array[Expr]) -> Expr { T.Template(chunks, values) }
+
+/// Tagged template (`` tag`...` ``).
+export fn tagged(tag: Expr, chunks: Array[Str], values: Array[Expr]) -> Expr { T.Tagged(tag, chunks, values) }
+
+/// Regular expression literal (`/pattern/flags`).
+export fn regex(pattern: Str, flags: Str) -> Expr { T.Regex(pattern, flags) }
+
+/// Array literal (`[a, b]`).
+export fn arrayExpr(items: Array[Expr]) -> Expr { T.ArrayLit(items) }
+
+/// Spread into an array, a call or an object (`...value`).
+export fn spread(value: Expr) -> Expr { T.Spread(value) }
+
+/// Object literal from `key: value` pairs.
+export fn objLit(fields: Array[(Str, Expr)]) -> Expr { T.ObjLit(fields) }
+
+/// Object literal with computed keys, shorthand, spreads and methods.
+export fn obj(members: Array[T.Member]) -> Expr { T.Obj(members) }
+
+/// Property access (`target.name`, `target.#name`, or `target["name"]`).
+export fn prop(target: Expr, name: Str) -> Expr { T.Prop(target, name) }
+
+/// Optional property access (`target?.name`).
+export fn optProp(target: Expr, name: Str) -> Expr { T.OptProp(target, name) }
+
+/// Computed access (`target[key]`).
+export fn index(target: Expr, key: Expr) -> Expr { T.Index(target, key) }
+
+/// Optional computed access (`target?.[key]`).
+export fn optIndex(target: Expr, key: Expr) -> Expr { T.OptIndex(target, key) }
+
+/// Function invocation (`callee(args...)`).
+export fn call(callee: Expr, args: Array[Expr]) -> Expr { T.Call(callee, args) }
+
+/// Optional invocation (`callee?.(args...)`).
+export fn optCall(callee: Expr, args: Array[Expr]) -> Expr { T.OptCall(callee, args) }
+
+/// Method invocation (`target.name(args...)`).
+export fn method(target: Expr, name: Str, args: Array[Expr]) -> Expr { T.Method(target, name, args) }
+
+/// Construction by a dotted name (`new Intl.NumberFormat(args)`).
+export fn newExpr(cls: Str, args: Array[Expr]) -> Expr { T.NewExpr(cls, args) }
+
+/// Construction by any expression (`new (factory())(args)`).
+export fn newOf(callee: Expr, args: Array[Expr]) -> Expr { T.New(callee, args) }
+
+/// Binary operator expression (`left op right`); `op` must be a known operator.
+export fn binOp(op: Str, left: Expr, right: Expr) -> Expr { T.BinOp(op, left, right) }
+
+/// Prefix operator (`-x`, `typeof x`, `void x`, `delete x`).
+export fn unary(op: Str, inner: Expr) -> Expr { T.Unary(op, inner) }
+
+/// Logical negation (`!expr`).
+export fn notExpr(inner: Expr) -> Expr { T.UnaryNot(inner) }
+
+/// `++x` / `--x` when `prefix`, otherwise `x++` / `x--`.
+export fn update(op: Str, target: Expr, prefix: Bool) -> Expr { T.Update(op, target, prefix) }
+
+/// Assignment as an expression with any assignment operator (`x += 1`, `a ??= b`).
+export fn assignOp(op: Str, target: Expr, value: Expr) -> Expr { T.AssignTo(op, target, value) }
+
+/// Conditional expression (`cond ? whenTrue : whenFalse`).
+export fn ternary(cond: Expr, whenTrue: Expr, whenFalse: Expr) -> Expr { T.Ternary(cond, whenTrue, whenFalse) }
+
+/// Comma sequence (`(a, b)`), valued by its last item.
+export fn sequence(items: Array[Expr]) -> Expr { T.Sequence(items) }
+
+/// Arrow function with named parameters and a block body.
+export fn arrow(params: Array[Str], body: Array[Stmt]) -> Expr { T.Arrow(params.map(|p: Str| T.Bind(p)), T.Braced(body), false) }
+
+/// Async arrow function with named parameters and a block body.
+export fn asyncArrow(params: Array[Str], body: Array[Stmt]) -> Expr { T.Arrow(params.map(|p: Str| T.Bind(p)), T.Braced(body), true) }
+
+/// Arrow function returning one expression (`(x) => x + 1`), with patterns as parameters.
+export fn arrowOf(params: Array[Pattern], value: Expr) -> Expr { T.Arrow(params, T.Concise(value), false) }
+
+/// Function expression of any kind, named or anonymous.
+export fn fnExpr(name: Option[Str], params: Array[Pattern], body: Array[Stmt], kind: T.FnKind) -> Expr { T.FnExpr(name, params, body, kind) }
+
+/// Class expression.
+export fn classExpr(name: Option[Str], parent: Option[Expr], members: Array[T.ClassMember]) -> Expr { T.ClassExpr(name, parent, members) }
+
+/// `await expr`, valid inside an async function or a module.
+export fn awaitExpr(inner: Expr) -> Expr { T.Await(inner) }
+
+/// `yield value` (or `yield* value` when `delegate`), valid inside a generator.
+export fn yieldExpr(value: Option[Expr], delegate: Bool) -> Expr { T.Yield(value, delegate) }
+
+/// A binding name as a pattern.
+export fn bind(name: Str) -> Pattern { T.Bind(name) }
+
+/// `target.querySelector(selector)`.
+export fn query(target: Expr, selector: Str) -> Expr { T.Method(target, "querySelector", [T.LitStr(selector)]) }
+
+/// `target.querySelectorAll(selector)`.
+export fn queryAll(target: Expr, selector: Str) -> Expr { T.Method(target, "querySelectorAll", [T.LitStr(selector)]) }
+
+/// `target.closest(selector)`.
+export fn closest(target: Expr, selector: Str) -> Expr { T.Method(target, "closest", [T.LitStr(selector)]) }
+
+/// `target.getAttribute(name)`.
+export fn getAttr(target: Expr, name: Str) -> Expr { T.Method(target, "getAttribute", [T.LitStr(name)]) }
+
+/// `target.hasAttribute(name)`.
+export fn hasAttr(target: Expr, name: Str) -> Expr { T.Method(target, "hasAttribute", [T.LitStr(name)]) }
+
+/// `target.value`.
+export fn getValue(target: Expr) -> Expr { T.Prop(target, "value") }
+
+/// `document.createElement(tag)`.
+export fn createEl(tag: Str) -> Expr { T.Method(T.Ident("document"), "createElement", [T.LitStr(tag)]) }
+
+/// Deep in-memory copy (`structuredClone(value)`); throws on functions and DOM nodes.
+export fn structuredCloneExpr(value: Expr) -> Expr { T.Call(T.Ident("structuredClone"), [value]) }
+
+/// Deadline signal (`AbortSignal.timeout(ms)`); it rejects with a `TimeoutError`.
+export fn abortTimeout(ms: Int) -> Expr { T.Method(T.Ident("AbortSignal"), "timeout", [T.LitInt(ms)]) }
+
+/// Query-string parser (`new URLSearchParams(source)`).
+export fn urlSearchParams(source: Expr) -> Expr { T.NewExpr("URLSearchParams", [source]) }
+
+/// `new CustomEvent(type, { detail, bubbles, cancelable, composed })` with every flag explicit.
+export fn newCustomEvent(eventType: Str, detail: Expr, bubbles: Bool, composed: Bool) -> Expr {
+  T.NewExpr("CustomEvent", [
+      T.LitStr(eventType),
+      T.ObjLit([("detail", detail), ("bubbles", T.LitBool(bubbles)), ("cancelable", T.LitBool(true)), ("composed", T.LitBool(composed))])
+    ])
+}
+
+/// Immutable local binding (`const name = value;`).
+export fn constDecl(name: Str, value: Expr) -> Stmt { T.Decl(T.Const, T.Bind(name), Some(value)) }
+
+/// Mutable local binding (`let name = value;`).
+export fn letDecl(name: Str, value: Expr) -> Stmt { T.Decl(T.Let, T.Bind(name), Some(value)) }
+
+/// Any declaration, taking a pattern apart when it is one (`const {a, b} = value;`).
+export fn declare(kind: T.DeclKind, target: Pattern, value: Option[Expr]) -> Stmt { T.Decl(kind, target, value) }
+
+/// Assignment statement (`target = value;`).
+export fn assign(target: Expr, value: Expr) -> Stmt { T.Assign(target, value) }
+
+/// Expression statement (`expr;`).
+export fn exprStmt(expr: Expr) -> Stmt { T.ExprStmt(expr) }
+
+/// Block with its own scope (`{ body }`).
+export fn block(body: Array[Stmt]) -> Stmt { T.Block(body) }
+
+/// Conditional `if (cond) { body }`.
+export fn ifStmt(cond: Expr, body: Array[Stmt]) -> Stmt { T.IfStmt(cond, body, []) }
+
+/// Conditional `if (cond) { thenBody } else { elseBody }`.
+export fn ifElse(cond: Expr, thenBody: Array[Stmt], elseBody: Array[Stmt]) -> Stmt { T.IfStmt(cond, thenBody, elseBody) }
+
+/// Return statement (`return;` or `return value;`).
+export fn returnStmt(value: Option[Expr]) -> Stmt { T.ReturnStmt(value) }
+
+/// `while (cond) { body }`.
+export fn whileLoop(cond: Expr, body: Array[Stmt]) -> Stmt { T.WhileLoop(cond, body) }
+
+/// `do { body } while (cond);`.
+export fn doWhile(body: Array[Stmt], cond: Expr) -> Stmt { T.DoWhile(body, cond) }
+
+/// `for (init; test; step) { body }`; `init` is a declaration or an expression statement.
+export fn forLoop(init: Option[Stmt], test: Option[Expr], step: Option[Expr], body: Array[Stmt]) -> Stmt { T.ForLoop(init, test, step, body) }
+
+/// `for (const item of iterable) { body }`.
+export fn forOfLoop(item: Str, iterable: Expr, body: Array[Stmt]) -> Stmt { T.ForEach(T.OfValues, T.Const, T.Bind(item), iterable, body) }
+
+/// `for` over values, keys or awaited values, binding any pattern.
+export fn forEach(iteration: T.LoopKind, kind: T.DeclKind, target: Pattern, subject: Expr, body: Array[Stmt]) -> Stmt {
+  T.ForEach(iteration, kind, target, subject, body)
+}
+
+/// `switch (subject) { case ...: ... default: ... }`.
+export fn switchOn(subject: Expr, cases: Array[T.Case]) -> Stmt { T.Switch(subject, cases) }
+
+/// `break;` or `break label;`.
+export fn breakStmt(label: Option[Str]) -> Stmt { T.Break(label) }
+
+/// `continue;` or `continue label;`.
+export fn continueStmt(label: Option[Str]) -> Stmt { T.Continue(label) }
+
+/// A labelled statement (`outer: for (...) {...}`).
+export fn labeled(label: Str, inner: Stmt) -> Stmt { T.Labeled(label, inner) }
+
+/// `try { body } catch (errName) { onError } finally { always }`. An empty
+/// `errName` writes `catch { ... }`; an empty `onError` beside a non-empty
+/// `always` leaves the catch out, and an empty `always` leaves the finally out.
+export fn tryStmt(body: Array[Stmt], errName: Str, onError: Array[Stmt], always: Array[Stmt]) -> Stmt { T.TryStmt(body, errName, onError, always) }
+
+/// `throw value;`.
+export fn throwStmt(value: Expr) -> Stmt { T.ThrowStmt(value) }
+
+/// Function declaration (`function name(params) { body }`).
+export fn fnDecl(name: Str, params: Array[Str], body: Array[Stmt]) -> Stmt { T.FnDecl(name, params.map(|p: Str| T.Bind(p)), body, T.PlainFn) }
+
+/// Async function declaration (`async function name(params) { body }`).
+export fn asyncFnDecl(name: Str, params: Array[Str], body: Array[Stmt]) -> Stmt { T.FnDecl(name, params.map(|p: Str| T.Bind(p)), body, T.AsyncFn) }
+
+/// Function declaration of any kind, with patterns as parameters.
+export fn function(name: Str, params: Array[Pattern], body: Array[Stmt], kind: T.FnKind) -> Stmt { T.FnDecl(name, params, body, kind) }
+
+/// Class declaration.
+export fn classDecl(name: Str, parent: Option[Expr], members: Array[T.ClassMember]) -> Stmt { T.ClassDecl(name, parent, members) }
+
+/// Module import; with every part empty it imports `from` for its effects.
+export fn importFrom(spec: T.ImportSpec) -> Stmt { T.Import(spec) }
+
+/// `export` before a declaration.
+export fn exportDecl(inner: Stmt) -> Stmt { T.ExportDecl(inner) }
+
+/// `export default value;`.
+export fn exportDefault(value: Expr) -> Stmt { T.ExportDefault(value) }
+
+/// Runs `body` for every element matching `selector` in `document`, bound as `itemName`.
+export fn forEachAll(selector: Str, itemName: Str, body: Array[Stmt]) -> Stmt { T.ForEachAll(selector, itemName, body) }
+
+/// Attaches a listener with default options.
+export fn on(target: Expr, eventType: Str, eventName: Str, body: Array[Stmt]) -> Stmt { T.OnEvent(target, eventType, eventName, T.listen(), body) }
+
+/// Attaches a listener with explicit options.
+export fn onWith(target: Expr, eventType: Str, eventName: Str, options: Listen, body: Array[Stmt]) -> Stmt {
+  T.OnEvent(target, eventType, eventName, options, body)
+}
+
+/// Attaches a delegated listener: `body` runs with `matchName` bound to the
+/// nearest ancestor of the event target matching `selector` inside `target`.
+export fn onDelegated(target: Expr, eventType: Str, selector: Str, matchName: Str, body: Array[Stmt]) -> Stmt {
+  T.OnDelegated(target, eventType, selector, matchName, T.listen(), body)
+}
+
+/// `onDelegated` with explicit listener options.
+export fn onDelegatedWith(target: Expr, eventType: Str, selector: Str, matchName: Str, options: Listen, body: Array[Stmt]) -> Stmt {
+  T.OnDelegated(target, eventType, selector, matchName, options, body)
+}
+
+/// Sets an HTML attribute (`target.setAttribute(name, value)`).
+export fn setAttr(target: Expr, name: Str, value: Expr) -> Stmt { T.ExprStmt(T.Method(target, "setAttribute", [T.LitStr(name), value])) }
+
+/// Removes an HTML attribute (`target.removeAttribute(name)`).
+export fn removeAttr(target: Expr, name: Str) -> Stmt { T.ExprStmt(T.Method(target, "removeAttribute", [T.LitStr(name)])) }
+
+/// Flips a `"true"` / `"false"` attribute on `target`.
+export fn toggleBoolAttr(target: Expr, name: Str) -> Stmt {
+  let next = T.Ternary(T.BinOp("!==", T.Method(target, "getAttribute", [T.LitStr(name)]), T.LitStr("true")), T.LitStr("true"), T.LitStr("false"))
+  setAttr(target, name, next)
+}
+
+/// Sets `target.textContent`, which never parses markup.
+export fn setText(target: Expr, value: Expr) -> Stmt { T.Assign(T.Prop(target, "textContent"), value) }
+
+/// Sets `target.value`.
+export fn setValue(target: Expr, value: Expr) -> Stmt { T.Assign(T.Prop(target, "value"), value) }
+
+/// Replaces all children at once; with no nodes it clears the element without an HTML sink.
+export fn replaceChildren(target: Expr, nodes: Array[Expr]) -> Stmt { T.ExprStmt(T.Method(target, "replaceChildren", nodes)) }
+
+/// Appends a child node (`target.appendChild(child)`).
+export fn appendChild(target: Expr, childNode: Expr) -> Stmt { T.ExprStmt(T.Method(target, "appendChild", [childNode])) }
+
+/// Dispatches a cancelable `CustomEvent` on `target`.
+export fn dispatchCustomEvent(target: Expr, eventType: Str, detail: Expr, bubbles: Bool, composed: Bool) -> Stmt {
+  T.ExprStmt(T.Method(target, "dispatchEvent", [newCustomEvent(eventType, detail, bubbles, composed)]))
+}
+
+/// Writes `textExpr` with `navigator.clipboard.writeText` when the page may.
+export fn copyToClipboard(textExpr: Expr) -> Stmt {
+  let clipboard = T.Prop(T.Ident("navigator"), "clipboard")
+  T.IfStmt(T.BinOp("&&", clipboard, T.Prop(clipboard, "writeText")), [T.ExprStmt(T.Method(clipboard, "writeText", [textExpr]))], [])
+}
+
+/// Calls `event.preventDefault()`.
+export fn preventDefault(eventName: Str) -> Stmt { T.ExprStmt(T.Method(T.Ident(eventName), "preventDefault", [])) }
+
+/// A classic program run at the top level of its script.
+export fn program(body: Array[Stmt]) -> Program { T.Program{body: body, wrapped: false, isModule: false} }
+
+/// A classic program inside its own function scope (`(() => { ... })();`).
+export fn iife(body: Array[Stmt]) -> Program { T.Program{body: body, wrapped: true, isModule: false} }
+
+/// A module program, which may import and export and loads with `type="module"`.
+export fn moduleProgram(body: Array[Stmt]) -> Program { T.Program{body: body, wrapped: false, isModule: true} }
+
+/// Raw expression text, emitted as it stands. Only `scriptElement` checks it.
+export fn rawExpr(code: Str) -> Expr { T.RawExpr(code) }
+
+/// Raw statement text, emitted as it stands. Only `scriptElement` checks it.
+export fn rawStmt(code: Str) -> Stmt { T.RawStmt(code) }
+
+/// Renders one expression to JavaScript text.
+export fn renderExprStr(expr: &Expr) -> Str { Emit.expression(expr) }
+
+/// Renders one statement to JavaScript text.
+export fn renderStmtStr(stmt: &Stmt) -> Str { Emit.statement(stmt) }
+
+/// Renders a program to compact JavaScript text.
+export fn render(prog: &Program) -> Str { Emit.program(prog) }
+
+/// Merges classic component programs into one wrapped program. Each keeps its
+/// own block scope, so two components may declare the same names; a program
+/// rendered identically to an earlier one is included once.
+export fn mergePrograms(programs: &Array[Program]) -> Program {
+  var seen: Set[Str] = setOf([])
+  var blocks: Array[Stmt] = []
+  for p in programs {
+    let rendered = render(&p)
+    if !seen.contains(rendered) {
+      seen = seen.insert(rendered)
+      blocks = blocks.push(T.Block(p.body))
+    }
+  }
+  T.Program{body: blocks, wrapped: true, isModule: false}
+}
+
+/// An inline `<script>` holding the program: `type="module"` for a module,
+/// with a CSP `nonce` when one is given.
+export fn scriptElement(prog: &Program, nonce: Str) -> Html.Html {
+  let typed = if prog.isModule { [("type", "module")] } else { [] }
+  let attrs = if nonce.isEmpty() { typed } else { typed.push(("nonce", nonce)) }
+  Html.element("script", &attrs, &[Html.trusted(Text.guarded(render(prog)))])
+}
+
+/// An external module script (`<script type="module" src>`), deferred by default.
+export fn externalModule(src: Str) -> Html.Html { Html.element("script", &[("type", "module"), ("src", src)], &[]) }
+
+/// The element a flat step acts on: the component root, the matched target, or a child of the root.
+const REFS: Map[Str, Expr] = mapOf([("root", T.Ident("root")), ("target", T.Ident("target"))])
+
+fn refExpr(targetRef: Str) -> Expr {
+  match REFS.get(targetRef) {
+    case Some(found) => found
+    case None => T.Method(T.Ident("root"), "querySelector", [T.LitStr(targetRef)])
+  }
+}
+
+/// Binds `handlers` onto every element matching `rootSelector`, each as `root`.
+export fn wire(rootSelector: Str, handlers: Array[Stmt]) -> Program { iife([T.ForEachAll(rootSelector, "root", handlers)]) }
+
+/// Delegated `click` on `selector` inside `root`, matched element bound as `target`.
+export fn onClick(selector: Str, steps: Array[Stmt]) -> Stmt { onDelegated(T.Ident("root"), "click", selector, "target", steps) }
+
+/// Delegated `input` on `selector` inside `root`, matched element bound as `target`.
+export fn onInput(selector: Str, steps: Array[Stmt]) -> Stmt { onDelegated(T.Ident("root"), "input", selector, "target", steps) }
+
+/// Delegated `change` on `selector` inside `root`, matched element bound as `target`.
+export fn onChange(selector: Str, steps: Array[Stmt]) -> Stmt { onDelegated(T.Ident("root"), "change", selector, "target", steps) }
+
+/// Flips a `"true"`/`"false"` attribute on `"root"`, `"target"`, or a child selector.
+export fn toggleFlag(targetRef: Str, attrName: Str) -> Stmt { toggleBoolAttr(refExpr(targetRef), attrName) }
+
+/// Sets a string attribute on `"root"`, `"target"`, or a child selector.
+export fn setFlag(targetRef: Str, attrName: Str, value: Str) -> Stmt { setAttr(refExpr(targetRef), attrName, T.LitStr(value)) }
+
+/// Sets `textContent` on `"root"`, `"target"`, or a child selector.
+export fn putText(targetRef: Str, text: Str) -> Stmt { setText(refExpr(targetRef), T.LitStr(text)) }
+
+/// Copies `target.value` into the referenced element's `textContent`.
+export fn syncInputText(targetRef: Str) -> Stmt { setText(refExpr(targetRef), T.Prop(T.Ident("target"), "value")) }
+
+/// Clears the referenced element's children with `replaceChildren()`.
+export fn clearEl(targetRef: Str) -> Stmt { replaceChildren(refExpr(targetRef), []) }
+
+/// Dispatches a bubbling, composed `CustomEvent` from `root`.
+export fn emitEvent(eventName: Str, detail: Str) -> Stmt { dispatchCustomEvent(T.Ident("root"), eventName, T.LitStr(detail), true, true) }
+
+/// A dotted path read left to right (`Js.path("event.target.value")`); the
+/// first part is a reference, the rest property names.
+export fn path(dotted: Str) -> Expr {
+  let parts = dotted.split(".")
+  var current = T.Ident(parts[0])
+  var i = 1
+  while i < parts.length() {
+    current = T.Prop(current, parts[i])
+    i = i + 1
+  }
+  current
+}
+
+/// String literal, short for `litStr`.
+export fn str(value: Str) -> Expr { T.LitStr(value) }
+
+/// Integer literal, short for `litInt`.
+export fn num(value: Int) -> Expr { T.LitInt(value) }
+
+/// Boolean literal, short for `litBool`.
+export fn bool(value: Bool) -> Expr { T.LitBool(value) }
+
+/// `if (cond) { body }`, read as a sentence.
+export fn when(cond: Expr, body: Array[Stmt]) -> Stmt { T.IfStmt(cond, body, []) }
+
+/// Anonymous `function (params) { body }`, for callbacks that use `this`.
+export fn func(params: Array[Str], body: Array[Stmt]) -> Expr { T.FnExpr(None, params.map(|p: Str| T.Bind(p)), body, T.PlainFn) }
+
+/// `var name = value;`.
+export fn varDecl(name: Str, value: Expr) -> Stmt { T.Decl(T.Var, T.Bind(name), Some(value)) }
+
+/// A method called on a dotted path (`Js.callAt("event.target.value.toLowerCase", [])`);
+/// a path of one part calls that function.
+export fn callAt(dotted: Str, args: Array[Expr]) -> Expr {
+  let parts = dotted.split(".")
+  if parts.length() == 1 { return T.Call(T.Ident(parts[0]), args) }
+  let owner = path(parts.slice(0, parts.length() - 1).join("."))
+  T.Method(owner, parts[parts.length() - 1], args)
+}
+
+/// A call on a dotted path run for its effect (`Js.run("field.focus", [])`).
+export fn run(dotted: Str, args: Array[Expr]) -> Stmt { T.ExprStmt(callAt(dotted, args)) }
+
+/// Assignment to a dotted path (`Js.setAt("bubble.style.display", Js.str(""))`).
+export fn setAt(dotted: Str, value: Expr) -> Stmt { T.Assign(path(dotted), value) }
+
+/// `left === right`.
+export fn eq(left: Expr, right: Expr) -> Expr { T.BinOp("===", left, right) }
+
+/// `left !== right`.
+export fn ne(left: Expr, right: Expr) -> Expr { T.BinOp("!==", left, right) }
+
+/// `left < right`.
+export fn lt(left: Expr, right: Expr) -> Expr { T.BinOp("<", left, right) }
+
+/// `left > right`.
+export fn gt(left: Expr, right: Expr) -> Expr { T.BinOp(">", left, right) }
+
+/// `left && right`.
+export fn and(left: Expr, right: Expr) -> Expr { T.BinOp("&&", left, right) }
+
+/// `left || right`.
+export fn or(left: Expr, right: Expr) -> Expr { T.BinOp("||", left, right) }

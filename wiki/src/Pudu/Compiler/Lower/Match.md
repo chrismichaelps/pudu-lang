@@ -57,8 +57,12 @@ items. A rest name an earlier alternative already bound reuses its local.
 `lowerLetElse` evaluates the subject once and lowers the fallback before
 introducing the pattern's locals. The fallback must lower to Never. The success
 arm is unit and binds into the enclosing scope, so subsequent statements may
-read those locals. The fallback is a wildcard arm and retains return, break,
-continue, effects and source spans. A Never subject is preserved directly.
+read those locals. The fallback binds the unmatched subject and drops it via
+`dropValue` before running the fallback block when the subject span is owned,
+preserving return, break, continue, effects and source spans. Similarly,
+`lowerMatch` drops an unmatched owned subject on a wildcard arm (used by
+`if let` and `while let` desugaring) before running the `else` or loop-exit
+body. A Never subject is preserved directly.
 
 Resolved Grill Log: reuse CoreMatch and its existing frame pattern tests; do
 not wrap the rest of the source block in a generated syntax scope or re-read
@@ -180,3 +184,12 @@ that transfers suppresses its arm body. [[Compiler Lower Control]]
 Resolved Grill Log. Keep sequence captures private until the match
 succeeds. Publish mutable captures through [[Compiler Lower Place]]
 after success. Preserve the original failure path and span.
+## Owned pattern bindings (#1028)
+
+A binding pattern adopts its local, so a pattern binder that owns a value
+needing drop is dropped when the arm's body ends. Each arm's body is closed
+through `closingScope`, which drops what the arm owns after the arm's value
+is in hand.
+
+Resolved Grill Log: an arm's bindings live in the arm, not in the enclosing
+block, so they are dropped with the arm.

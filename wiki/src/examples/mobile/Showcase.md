@@ -29,7 +29,7 @@ Expected report lines, in order, for an iPhone in portrait:
 | `Chose: Start` | label, the alert's choice |
 | `Row 1`, `Row 2` | labels, the keyed rows after two taps on Add |
 | `PUDU_HAPTIC 5` | host, the success haptic |
-| `PUDU_ACCESS header=yes hint=Shows recognized gestures value=swipe right` | host, the first control with a hint |
+| `PUDU_ACCESS header=yes hint=Shows recognized gestures value=swipe right actions=Clear gestures` | host, the first control with a hint |
 | `PUDU_MOTION animated` | host, one animated commit ran |
 
 The haptic line is printed only when `PUDU_UI_SELFTEST` is also set. The run sets both variables.
@@ -44,7 +44,7 @@ The haptic line is printed only when `PUDU_UI_SELFTEST` is also set. The run set
 
 - No real touch input. The self-test drives the same queue and decoding that real input uses.
 - No animation or motion value is set by the program; the animated list is marked, and the host decides how it moves.
-- The simulator suite does not yet compare these lines. The run is manual until the suite records them.
+- The simulator suite compares these lines. `test/ios-simulator.mjs` expects the Showcase's `PUDU_ACCESS header=yes hint=Shows recognized gestures value=swipe right actions=Clear gestures` line among its layout lines, next to the `PUDU_ALERT` and `PUDU_HAPTIC` lines.
 
 ## Dependencies and consumers
 
@@ -58,3 +58,8 @@ Depends on the Std Mobile modules listed above and on the host headers [[iOS Hos
 ## Referenced by
 
 [[src/examples/README]] · [[iOS Simulator Run]] · [[Uses Mobile Capabilities]] · [[iOS Host Capability Test]] · [[Native iOS Capabilities Delivery]]
+
+## Named accessibility actions
+
+- The accessible gesture label offers `Clear gestures`, which clears the gestures the label has recorded. The control is a [[Std Mobile View]] `Acting` wrapper, and the action reports `Acted` with its index.
+- Its `PUDU_ACCESS` line reads `actions=Clear gestures`; see [[iOS Host Capability Test]].

@@ -1,0 +1,13 @@
+module UsesMobileToast
+
+import Std.Mobile.Stream as Stream
+
+fn main() -> Int {
+  let out = Stream.toast([], 1u32, 2000u32, "Saved")
+  // TOAST (4B) + tone (4B) + duration (4B) + len (4B) + "Saved" (5B) = 21 bytes.
+  if out.length() != 21 || out[0] != 128u8 || out[4] != 1u8 {
+    return 1
+  }
+  print("TOAST_OK bytes=" + display(out.length()))
+  0
+}

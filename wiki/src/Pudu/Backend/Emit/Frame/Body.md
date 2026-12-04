@@ -143,5 +143,37 @@ repeated display and stream output sequences. Evaluation order and the
 release point remain the same.
 
 Resolved Grill Log: a transferred argument is moved into the argument area and
-its slot cleared; the call sets the transfer mask, in the call step on the heap
-path and before the direct call. [[NATIVE-OWNERSHIP]]
+its slot cleared; the call carries the transfer list, in the call step on the
+heap path and before the direct call. [[NATIVE-OWNERSHIP]]
+
+## Internal reference release (#1028)
+
+`FrameRelease` uses the slot's typed cell member with the matching raw release
+helper, then clears the full cell. It does not call needs-drop glue. The
+instruction is emitted only after its value has been retained by a completed
+aggregate or call staging slot.
+
+Resolved Grill Log: make the raw release explicit in the frame stream; an
+unannotated C-side decrement would be invisible to slot traversal and could
+leave a stale owned cell in the unwind table.
+
+## Explicit call transfers (#1028)
+
+Each call block emits a static transfer descriptor array containing every
+owned `$taken` argument, including text, big integer, decimal, and aggregate
+carriers and argument positions beyond 31. The descriptor names the caller
+slot but does not clear it. Direct calls pass the array to `pudu_direct_<n>`;
+heap and closure calls place it on `pudu_step`. Closure descriptors use the
+closure-inclusive argument position, which the dispatcher adjusts when the
+callee has no environment. Call depth is checked before a direct call and
+frame admission clears sources only after the callee has accepted its frame.
+
+Resolved Grill Log: **Q:** Is a copied argument already transferred? **A:**
+No; the descriptor expresses the move, and frame entry is its commit point.
+This keeps caller cleanup correct when entry refuses or cannot allocate.
+
+## Taken receivers (#1082)
+
+A `FrameStore` whose value is an array update (`push`, `pop`, `insert`, `remove`, `concat`, `replace`) on a receiver moved out of its binding (a `$taken` slot of the stored type) is followed by `drop(slot); slot = NULL;`. The update helpers borrow their receiver and, on a single owner, return the same box retained, so a taken slot left holding it makes the next update at another site see two owners and copy the whole array.
+
+Resolved Grill Log: release in the emitter, at the one place every array update is stored, rather than in each lowering that takes a receiver; the slot is dead after the call because a take is its only definition and the update its only use. Copying helpers are unaffected: releasing the old box there only frees it sooner. Evidence: `frame body emission releases a moved-out array receiver after each update` and the native array program `several update sites in one body keep earlier copies intact`. [[Native Frame Body Tests]] refs #1082

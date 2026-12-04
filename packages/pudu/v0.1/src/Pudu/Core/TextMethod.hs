@@ -1,6 +1,8 @@
 {-| @Core.TextMethod — closed text method operations shared by lowering and emission. -}
 module Pudu.Core.TextMethod (CoreTextMethodName (..)) where
 
+import Data.Data (Data)
+
 {-| The Str methods native implements, named as the evaluator names them. -}
 data CoreTextMethodName
   = TextLength
@@ -29,6 +31,8 @@ data CoreTextMethodName
       can build the Option itself. -}
   | TextParsesInt
   | TextIntOf
+  | TextParsesIntRadix
+  | TextIntRadixOf
   | TextParsesFloat
   | TextFloatOf
   {-| Reads require the byte guards emitted by primitive lowering. -}
@@ -41,4 +45,4 @@ data CoreTextMethodName
   | TextByteFindLast
   | TextScalarRead
   | TextScalarWidth
-  deriving stock (Eq, Show)
+  deriving stock (Data, Eq, Show)

@@ -76,7 +76,7 @@ every program.
 - **Q:** Which state bugs did the forced-split suite catch, and what rules
   followed? **A:** Three. (1) A mutable variable carrying
   `__attribute__((unused))` was read as a prototype. Its definition was
-  duplicated, which duplicated the ownership transfer mask and corrupted the
+  duplicated, which duplicated the ownership transfer state and corrupted the
   heap. Rule: a line with a variable definition is data, whatever attribute it
   carries. (2) A mutable function-pointer hook was read as read-only because of
   a `const` before `*`. Blame then went to the wrong site. Rule: a `const`

@@ -95,7 +95,7 @@ collected at answers
       let local = "__derive_collected"
       start <- generated at (ArrayExpression [])
       binder <- generated at local
-      declaration <- generated at (BindingDeclaration Private Mutable binder Nothing start)
+      declaration <- generated at (BindingDeclaration Private Mutable binder Nothing start [])
       opening <- generated at (DeclarationStatement declaration)
       steps <- mapM (step local) classified
       result <- generated at (NameExpression (NonEmpty.singleton local))
@@ -234,7 +234,7 @@ failFast at label values assemble = do
     let local = "__derive_field_" <> Text.pack (show index)
     unwrapped <- propagateTo at label value
     binder <- generated at local
-    declaration <- generated at (BindingDeclaration Private Immutable binder Nothing unwrapped)
+    declaration <- generated at (BindingDeclaration Private Immutable binder Nothing unwrapped [])
     statement <- generated at (DeclarationStatement declaration)
     reference <- generated at (NameExpression (NonEmpty.singleton local))
     pure (statement, (field, reference))

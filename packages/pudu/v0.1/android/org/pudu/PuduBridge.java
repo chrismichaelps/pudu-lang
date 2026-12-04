@@ -3,6 +3,11 @@ package org.pudu;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.UiModeManager;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.content.Context;
+import android.view.inputmethod.InputMethodManager;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -10,6 +15,7 @@ import android.animation.LayoutTransition;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
@@ -44,6 +50,37 @@ public final class PuduBridge {
   static int taps;
   static String typed;
   static boolean controls, capabilities;
+  static boolean frameActive;
+  static long lastFrameNanos;
+  static final Choreographer.FrameCallback frameCallback = new Choreographer.FrameCallback() {
+    @Override
+    public void doFrame(long frameTimeNanos) {
+      if (!frameActive) return;
+      long dtRaw = lastFrameNanos > 0L ? (frameTimeNanos - lastFrameNanos) / 1000L : 16667L;
+      lastFrameNanos = frameTimeNanos;
+      int dtMicros = dtRaw < 1L ? 1 : (dtRaw > 1000000L ? 1000000 : (int) dtRaw);
+      long tsMs = frameTimeNanos / 1000000L;
+      int high = (int) (tsMs >> 32);
+      int low = (int) (tsMs & 0xffffffffL);
+      event(60, 0, "", dtMicros, new int[] { high, low });
+      Choreographer.getInstance().postFrameCallback(this);
+    }
+  };
+
+  /** Starts or stops hardware Choreographer frame ticks on the main thread. */
+  static void frame(boolean active, int preferredHz) {
+    if (!active) {
+      frameActive = false;
+      lastFrameNanos = 0L;
+      Choreographer.getInstance().removeFrameCallback(frameCallback);
+      return;
+    }
+    if (!frameActive) {
+      frameActive = true;
+      lastFrameNanos = 0L;
+      Choreographer.getInstance().postFrameCallback(frameCallback);
+    }
+  }
 
   static native void start(Activity activity, ViewGroup root, float density, boolean night, boolean testing);
   static native void event(int kind, int tag, String text, int detail, int[] words);
@@ -88,6 +125,193 @@ public final class PuduBridge {
   }
 
   static void tag(View view, int tag) { view.setTag(tag); }
+
+  /** GPU RenderNode transform without triggering measure/layout. */
+  static void transform(View view, float txDp, float tyDp, float sx, float sy, float rotDeg) {
+    float density = view.getResources().getDisplayMetrics().density;
+    view.setTranslationX(txDp * density);
+    view.setTranslationY(tyDp * density);
+    view.setScaleX(sx);
+    view.setScaleY(sy);
+    view.setRotation(rotDeg);
+  }
+
+  /** GPU RenderNode alpha without triggering measure/layout. */
+  static void opacity(View view, float alpha) { view.setAlpha(alpha); }
+
+  /** Native card/pill/surface styling: rounded background, stroke, padding, and Material elevation. */
+  static void box(View view, int bgArgb, float radiusDp, float borderDp, int borderArgb, float padHDp, float padVDp, float elevationDp) {
+    float density = view.getResources().getDisplayMetrics().density;
+    GradientDrawable bg = new GradientDrawable();
+    bg.setColor(bgArgb);
+    if (radiusDp > 0.0f) bg.setCornerRadius(radiusDp * density);
+    if (borderDp > 0.0f) bg.setStroke(Math.max(1, Math.round(borderDp * density)), borderArgb);
+    view.setBackground(bg);
+    if (padHDp > 0.0f || padVDp > 0.0f) {
+      int ph = Math.round(padHDp * density);
+      int pv = Math.round(padVDp * density);
+      view.setPadding(ph, pv, ph, pv);
+    }
+    view.setElevation(elevationDp * density);
+  }
+
+  /** Native sizing, LinearLayout gap spacing/gravity, and visibility. */
+  static void layout(View view, float widthDp, float heightDp, float spacingDp, int align, int dist, boolean hidden) {
+    float density = view.getResources().getDisplayMetrics().density;
+    view.setVisibility(hidden ? View.GONE : View.VISIBLE);
+    ViewGroup.LayoutParams params = view.getLayoutParams();
+    if (params == null) {
+      params = new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+    if (widthDp > 0.0f) params.width = Math.round(widthDp * density);
+    if (heightDp > 0.0f) params.height = Math.round(heightDp * density);
+    view.setLayoutParams(params);
+    if (view instanceof LinearLayout) {
+      LinearLayout stack = (LinearLayout) view;
+      int gap = Math.round(spacingDp * density);
+      GradientDrawable divider = new GradientDrawable();
+      divider.setSize(gap, gap);
+      divider.setColor(0);
+      stack.setDividerDrawable(divider);
+      stack.setShowDividers(gap > 0 ? LinearLayout.SHOW_DIVIDER_MIDDLE : LinearLayout.SHOW_DIVIDER_NONE);
+      if (align == 1) stack.setGravity(Gravity.START | Gravity.TOP);
+      else if (align == 2) stack.setGravity(Gravity.CENTER);
+      else if (align == 3) stack.setGravity(Gravity.END | Gravity.BOTTOM);
+    }
+  }
+
+  static final class PuduCanvasView extends View {
+    private int[] ops;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF scratch = new RectF();
+    PuduCanvasView(Activity ctx) { super(ctx); paint.setStrokeCap(Paint.Cap.ROUND); }
+    void setOps(int[] next) { ops = next; invalidate(); }
+    private static int argb(int rgba) { return (rgba & 0xFF00FF00) | ((rgba & 0xFF) << 16) | ((rgba >>> 16) & 0xFF); }
+    @Override
+    protected void onDraw(Canvas canvas) {
+      if (ops == null) return;
+      float d = getResources().getDisplayMetrics().density / 1000.0f;
+      int i = 0;
+      while (i < ops.length) {
+        int op = ops[i++];
+        if (op == 1 && i + 1 <= ops.length) {
+          paint.setStyle(Paint.Style.FILL);
+          paint.setColor(argb(ops[i++]));
+          canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
+        } else if (op == 2 && i + 5 <= ops.length) {
+          paint.setStyle(Paint.Style.FILL);
+          paint.setColor(argb(ops[i]));
+          float x = ops[i + 1] * d, y = ops[i + 2] * d;
+          canvas.drawRect(x, y, x + ops[i + 3] * d, y + ops[i + 4] * d, paint);
+          i += 5;
+        } else if (op == 3 && i + 6 <= ops.length) {
+          paint.setStyle(Paint.Style.FILL);
+          paint.setColor(argb(ops[i]));
+          float x = ops[i + 1] * d, y = ops[i + 2] * d, r = ops[i + 5] * d;
+          scratch.set(x, y, x + ops[i + 3] * d, y + ops[i + 4] * d);
+          canvas.drawRoundRect(scratch, r, r, paint);
+          i += 6;
+        } else if (op == 4 && i + 4 <= ops.length) {
+          paint.setStyle(Paint.Style.FILL);
+          paint.setColor(argb(ops[i]));
+          canvas.drawCircle(ops[i + 1] * d, ops[i + 2] * d, ops[i + 3] * d, paint);
+          i += 4;
+        } else if (op == 5 && i + 6 <= ops.length) {
+          paint.setStyle(Paint.Style.STROKE);
+          paint.setColor(argb(ops[i]));
+          paint.setStrokeWidth(ops[i + 5] * d);
+          canvas.drawLine(ops[i + 1] * d, ops[i + 2] * d, ops[i + 3] * d, ops[i + 4] * d, paint);
+          i += 6;
+        } else if (op == 6 && i + 7 <= ops.length) {
+          paint.setStyle(Paint.Style.STROKE);
+          paint.setColor(argb(ops[i]));
+          paint.setStrokeWidth(ops[i + 6] * d);
+          float cx = ops[i + 1] * d, cy = ops[i + 2] * d, rad = ops[i + 3] * d;
+          scratch.set(cx - rad, cy - rad, cx + rad, cy + rad);
+          canvas.drawArc(scratch, ops[i + 4] / 1000.0f, ops[i + 5] / 1000.0f, false, paint);
+          i += 7;
+        } else {
+          break;
+        }
+      }
+    }
+  }
+
+  static View canvas() { return new PuduCanvasView(activity); }
+
+  static void draw(View view, int[] ops) {
+    if (view instanceof PuduCanvasView) ((PuduCanvasView) view).setOps(ops);
+  }
+
+  static void focus(View view, boolean on) {
+    InputMethodManager imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+    if (on) {
+      view.requestFocus();
+      if (imm != null) imm.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT);
+    } else {
+      view.clearFocus();
+      if (imm != null) imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
+    }
+  }
+
+  static void scrollTo(View view, boolean isList, int target, boolean animated) {
+    if (isList && view instanceof GridView) {
+      GridView grid = (GridView) view;
+      int idx = Math.max(0, target);
+      if (animated) grid.smoothScrollToPosition(idx);
+      else grid.setSelection(idx);
+    } else if (view instanceof ScrollView) {
+      ScrollView scroll = (ScrollView) view;
+      float density = view.getResources().getDisplayMetrics().density;
+      int y = Math.round((target / 1000.0f) * density);
+      if (animated) scroll.smoothScrollTo(0, y);
+      else scroll.scrollTo(0, y);
+    }
+  }
+
+  static View activeToast;
+
+  /** Floating rounded pill overlay auto-dismissing after durationMs. */
+  static void toast(int tone, int durationMs, String message) {
+    if (surface == null) return;
+    if (activeToast != null) {
+      surface.removeView(activeToast);
+      activeToast = null;
+    }
+    int ms = durationMs == 0 ? 2500 : Math.max(200, Math.min(10000, durationMs));
+    float density = activity.getResources().getDisplayMetrics().density;
+    TextView pill = new TextView(activity);
+    pill.setText(message);
+    pill.setTextColor(0xFFFFFFFF);
+    int ph = Math.round(16 * density), pv = Math.round(10 * density);
+    pill.setPadding(ph, pv, ph, pv);
+    GradientDrawable bg = new GradientDrawable();
+    int bgColor = tone == 1 ? 0xE62E7D32 : tone == 2 ? 0xE6EF6C00 : tone == 3 ? 0xE6C62828 : 0xE6222222;
+    bg.setColor(bgColor);
+    bg.setCornerRadius(18 * density);
+    pill.setBackground(bg);
+    pill.setElevation(6 * density);
+    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+      ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+      Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+    lp.bottomMargin = Math.round(24 * density);
+    surface.addView(pill, lp);
+    activeToast = pill;
+    main.postDelayed(() -> {
+      if (activeToast == pill) activeToast = null;
+      surface.removeView(pill);
+    }, ms);
+  }
+
+  static void dirs(int tag) { PuduEssentials.dirs(tag); }
+  static void locale(int tag) { PuduEssentials.locale(tag); }
+  static void font(View view, float sizeSp, String pathOrName) { PuduEssentials.font(view, sizeSp, pathOrName); }
+  static void pref(int tag, int op, String key, String val) { PuduEssentials.pref(tag, op, key, val); }
+  static void inputMode(View view, int kb, int ret, boolean secure, int autocap, boolean correct, int limit) {
+    PuduEssentials.inputMode(view, kb, ret, secure, autocap, correct, limit);
+  }
+  static void announce(String message) { PuduEssentials.announce(message); }
+  static void a11yQuery(int tag) { PuduEssentials.a11yQuery(tag); }
 
   static int tagOf(View view) {
     Object tag = view.getTag();
@@ -299,13 +523,14 @@ public final class PuduBridge {
   }
 
   /* Navigation, pull to refresh, requests and wake; the host has checked each instruction. */
-  static void navigate(int[] ids, View[] bodies, boolean[] fills, String[] titles, boolean hasSheet, int sheet, View sheetBody,
+  static void navigate(int[] ids, View[] bodies, boolean[] fills, String[] titles, int sheetStyle, int sheet, View sheetBody,
       boolean sheetFills) {
-    PuduNavigator.show(ids, bodies, fills, titles, hasSheet, sheet, sheetBody, sheetFills);
+    PuduTabs.close();
+    PuduNavigator.show(ids, bodies, fills, titles, sheetStyle, sheet, sheetBody, sheetFills);
   }
 
   /** The body on top of a navigation, or null when none is shown. */
-  static View navigationTop() { return PuduNavigator.top(); }
+  static View navigationTop() { return PuduTabs.shown() ? PuduTabs.top() : PuduNavigator.top(); }
 
   static void refresh(ViewGroup view, int tag, boolean on) { PuduRefresh.set(view, tag, on); }
   static void settleRefresh(int[] queued) { PuduRefresh.settle(queued); }
@@ -316,10 +541,72 @@ public final class PuduBridge {
   static void wake(long delay) { PuduFetch.wake(delay); }
   static android.widget.ImageView image() { return PuduImage.make(); }
   static void open(int tag, String url) { PuduSystem.open(tag, url); }
+  static void follow(int tag, String url) { PuduSystem.follow(tag, url); }
+  static void keep(String state) { PuduSystem.kept = state; }
+  static void immersive(boolean on) { PuduSystem.immersive(on); }
   static void share(int tag, String text) { PuduSystem.share(tag, text); }
   static void copy(String text) { PuduSystem.copy(text); }
   static void paste(int tag) { PuduSystem.paste(tag); }
   static void status(int style, boolean hidden) { PuduSystem.status(style, hidden); }
+  static void keychain(int tag, int op, String service, String account, String secret) {
+    PuduSecure.keychain(tag, op, service, account, secret);
+  }
+  static void powerQuery(int tag) { PuduSecure.powerQuery(tag); }
+  static void mediaPick(int tag, int kind) { PuduSecure.mediaPick(tag, kind); }
+  static void netQuery(int tag) { PuduPlatform.netQuery(tag); }
+  static void wsOpen(int tag, String url) { PuduPlatform.wsOpen(tag, url); }
+  static void wsSend(int tag, String msg) { PuduPlatform.wsSend(tag, msg); }
+  static void wsClose(int tag, int code) { PuduPlatform.wsClose(tag, code); }
+  static void biometric(int tag, String reason) { PuduPlatform.biometric(tag, reason); }
+  static void notifyLocal(int tag, int delaySeconds, String title, String body) {
+    PuduPlatform.notifyLocal(tag, delaySeconds, title, body);
+  }
+  static void screenCfg(boolean keepAwake, int brightnessMilli) { PuduPlatform.screenCfg(keepAwake, brightnessMilli); }
+  static void blur(View view, int style) { PuduPlatform.blur(view, style); }
+  static void permQuery(int tag, int kind) { PuduPlatform.permQuery(tag, kind); }
+  static void permissions(int[] kinds) { PuduPermission.check(kinds); }
+  static void permission(int kind) { PuduPermission.request(kind); }
+  static void settings() { PuduPermission.settings(); }
+  static void storeRead(int tag, int place, String key) { PuduStore.read(tag, place, key); }
+  static void storeWrite(int place, String key, String value) { PuduStore.write(place, key, value); }
+  static void storeRemove(int place, String key) { PuduStore.remove(place, key); }
+  static void device(int tag) { PuduDevice.describe(tag); }
+  static void network(boolean watching) { PuduDevice.network(watching); }
+  static void awake(boolean on) { PuduDevice.awake(on); }
+  static void locate(int tag, int accuracy) { PuduLocation.locate(tag, accuracy); }
+  static void track(boolean on, int accuracy, int distance) { PuduLocation.track(on, accuracy, distance); }
+  static void notify(int id, long delay, String title, String body) { PuduNotify.schedule(id, delay, title, body); }
+  static void unnotify(int id) { PuduNotify.cancel(id); }
+  static void authenticate(int tag, String reason) { PuduAuth.authenticate(tag, reason); }
+  static void browse(int tag, String url) { PuduMedia.browse(tag, url); }
+  static void speak(int tag, int rate, String language, String text) { PuduMedia.speak(tag, rate, language, text); }
+  static void hush() { PuduMedia.hush(); }
+  static void battery(int tag) { PuduDevice.battery(tag); }
+  static void brightness(int percent) { PuduDevice.brightness(percent); }
+  static void orientation(int code) { PuduDevice.orientation(code); }
+  static void sense(boolean on, int interval) { PuduDevice.sense(on, interval); }
+  static void pickImage(int tag) { PuduMedia.pickImage(tag); }
+  static android.webkit.WebView web() { return PuduWeb.makeWeb(); }
+  static android.widget.VideoView video() { return PuduWeb.makeVideo(); }
+  static void load(android.webkit.WebView view, String url) { PuduWeb.load(view, url); }
+  static void media(android.widget.VideoView view, boolean playing, boolean looping, String source) { PuduWeb.media(view, playing, looping, source); }
+  static void audio(int tag, boolean playing, boolean looping, String source) { PuduWeb.audio(tag, playing, looping, source); }
+  static void keyboard() { PuduWeb.keyboard(); }
+  static void back(boolean on) { PuduWeb.back(on); }
+  static void pickContact(int tag) { PuduPick.contact(tag); }
+  static void pickDocument(int tag, String types) { PuduPick.document(tag, types); }
+  static void takePhoto(int tag) { PuduPick.photo(tag); }
+  static void record(int tag, boolean on) { PuduPick.record(tag, on); }
+  static void secure(boolean on) { PuduPick.secure(on); }
+  static void toast(String text) { PuduPick.toast(text); }
+  static void shareFile(int tag, String path) { PuduCompose.shareFile(tag, path); }
+  static void addEvent(int tag, long start, long end, String title, String location) { PuduCompose.addEvent(tag, start, end, title, location); }
+  static void composeMail(int tag, String to, String subject, String body) { PuduCompose.mail(tag, to, subject, body); }
+  static void composeMessage(int tag, String to, String body) { PuduCompose.message(tag, to, body); }
+  static void tabs(int[] ids, String[] names, int[] counts, int[] routes, View[] bodies, boolean[] fills, String[] titles, int selected,
+      int sheetStyle, int sheet, View sheetBody, boolean sheetFills) {
+    PuduTabs.show(ids, names, counts, routes, bodies, fills, titles, selected, sheetStyle, sheet, sheetBody, sheetFills);
+  }
   static void source(android.widget.ImageView view, int origin, int scaling, String location) {
     PuduImage.source(view, origin, scaling, location);
   }
@@ -329,6 +616,7 @@ public final class PuduBridge {
   static void traits(View view, int mask) { PuduAccess.of(view).traits(mask); }
   static void accessHint(View view, String hint) { PuduAccess.of(view).hint(hint); }
   static void accessValue(View view, String value) { PuduAccess.of(view).value(value); }
+  static void actions(View view, int tag, String[] names) { PuduAccess.of(view).actions(tag, names); }
 
   static void menu(View view, int tag, int[] roles, String[] labels) { PuduMenus.attach(view, tag, roles, labels); }
 

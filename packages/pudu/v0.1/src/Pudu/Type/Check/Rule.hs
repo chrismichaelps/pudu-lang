@@ -53,6 +53,7 @@ import Pudu.Type.Env
   , recordTraitMethodOwner
   , isStaticTrait
   , recordSelection
+  , recordInstantiation
   , useCapability
   , insideUnsafe
   , useUnsafeRegion
@@ -153,7 +154,7 @@ bindingType spanValue binding = case binding of
       Just value -> pure value
       Nothing -> do
         recordVariantOwner spanValue owner label []
-        instantiate spanValue scheme
+        instantiateAs False spanValue scheme
 
 namespaceNameType :: Span -> NonEmpty.NonEmpty Text -> Checker Type
 namespaceNameType spanValue names = do
@@ -380,7 +381,7 @@ builtinMethodNames =
   , "slice", "trim", "toUpper", "toLower", "replace", "repeat", "split", "chars"
   , "lines", "reverse", "get", "push", "pop", "insert", "remove", "concat"
   , "map", "filter", "reduce", "sortBy", "at", "toArray", "toText", "toBytes", "join"
-  , "toInt", "toFloat", "toDecimal"
+  , "toInt", "toIntRadix", "toFloat", "toDecimal"
   ]
 
 {-| The key the enclosing function's return type is filed under.
@@ -451,12 +452,19 @@ tryType spanValue targetType declaredResult = do
     obligations its bounds impose, so a call proves what the declaration
     demanded once the argument types are known. -}
 instantiate :: Span -> Scheme -> Checker Type
-instantiate spanValue scheme
+instantiate = instantiateAs True
+
+{-| Instantiation, recorded for ownership checking unless it is a
+    constructor's: a constructor keeps what it is given whole, and its
+    instantiated type drops it. -}
+instantiateAs :: Bool -> Span -> Scheme -> Checker Type
+instantiateAs recorded spanValue scheme
   | null (schemeParams scheme) = pure (schemeType scheme)
   | otherwise = do
       replacements <- mapM (\(name, _) -> (,) name <$> freshVariable) (schemeParams scheme)
       mapM_ (obligationsFor spanValue replacements) (schemeBounds scheme)
       recordStaticSelection spanValue scheme replacements
+      when recorded (recordInstantiation spanValue (map snd replacements))
       pure (substitute replacements (schemeType scheme))
 
 {-| Instantiate a scheme with the types the caller wrote.
@@ -489,6 +497,7 @@ instantiateWith spanValue scheme arguments
       let replacements = zip (map fst (schemeParams scheme)) (arguments <> inferred)
       mapM_ (obligationsFor spanValue replacements) (schemeBounds scheme)
       recordStaticSelection spanValue scheme replacements
+      recordInstantiation spanValue (map snd replacements)
       pure (substitute replacements (schemeType scheme))
 
 obligationsFor :: Span -> [(Text, Type)] -> (Text, [Type]) -> Checker ()
@@ -934,6 +943,7 @@ stringMethodType spanValue member = case member of
   "toBytes" -> pure (FunctionTypeValue False [] bytesType)
   "reverse" -> pure (FunctionTypeValue False [] stringType)
   "toInt" -> pure (FunctionTypeValue False [] (NominalType "Option" [integerType]))
+  "toIntRadix" -> pure (FunctionTypeValue False [integerType] (NominalType "Option" [integerType]))
   "toFloat" -> pure (FunctionTypeValue False [] (NominalType "Option" [floatType]))
   "toDecimal" -> pure (FunctionTypeValue False [] (NominalType "Option" [decimalType]))
   _ -> do

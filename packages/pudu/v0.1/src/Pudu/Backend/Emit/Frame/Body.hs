@@ -16,11 +16,12 @@ import Pudu.Comptime.Limits (callDepthLimit)
 import Pudu.Backend.Emit.Frame.Value (cellMember, frameValue, slotText)
 import Pudu.Backend.Emit.State
   ( EmitState (..), callDepthSite, cString, cStringBytes, line, operatorFailureSite, profileLabel, textFailureSite, textOfInt )
-import Pudu.Backend.Emit.Support (integerHelper, zeroValue)
-import Pudu.Core (CoreType (..))
+import Pudu.Backend.Emit.Support (integerHelper, isBigInteger, zeroValue)
+import Pudu.Core (CoreArrayMethodName (..), CoreType (..))
 import Pudu.Core.Frame
   ( FrameBlock (..), FrameFault (..), FrameFunction (..), FrameInstruction (..)
-  , FrameLabel (..), FrameModule (..), FrameSlot (..), FrameSlotId (..), FrameTerminator (..), takenSlotName )
+  , FrameLabel (..), FrameModule (..), FrameSlot (..), FrameSlotId (..), FrameTerminator (..)
+  , FrameValue (..), FrameValueShape (..), takenSlotName )
 
 -- | How a body continues: suspending to the dispatcher, or running to its
 -- return as a direct function.
@@ -41,15 +42,16 @@ emitFrameBodies direct state source = do
   let functions = frameModuleFunctions source
       identities = Map.fromList (zip (map frameFunctionName functions) [0 ..])
       callees = Callees identities (Map.fromList [(frameFunctionName function, function) | function <- functions]) direct
+      transfers = concatMap transferDeclarations (zip [0 :: Int ..] functions)
       -- Every body is declared first, under the label a profiler shows.
-      prototypes =
+      prototypes = transfers <>
         [ "static pudu_step pudu_body_" <> textOfInt identity <> "(pudu_frame *frame)"
             <> profileLabel "body" (frameFunctionName function) identity <> ";"
         | (identity, function) <- zip [0 :: Int ..] functions ]
         <> [ "static pudu_cell pudu_run_" <> textOfInt identity <> "(pudu_frame *frame)"
                <> profileLabel "run" (frameFunctionName function) identity <> ";"
            | (identity, function) <- zip [0 :: Int ..] functions, Set.member (frameFunctionName function) direct ]
-        <> [ "static pudu_cell pudu_direct_" <> textOfInt identity <> "(const pudu_cell *arguments)"
+        <> [ "static pudu_cell pudu_direct_" <> textOfInt identity <> "(const pudu_cell *arguments, const pudu_transfer_arg *transfers, size_t transfer_count)"
                <> profileLabel "direct" (frameFunctionName function) identity <> ";"
            | (identity, function) <- zip [0 :: Int ..] functions, Set.member (frameFunctionName function) (enteredDirect source direct) ]
   if Map.size identities /= length functions
@@ -125,8 +127,54 @@ emitFunction callees (state, needs) (identity, function)
           labelPrefix = if Set.member target targets then localLabel target <> ": " else ""
           opened = line before ("  " <> labelPrefix <> "{")
       afterInstructions <- foldM instruction (opened, selected) (frameBlockInstructions block)
-      (closed, used) <- terminator mode callees function afterInstructions (frameBlockTerminator block)
+      (closed, used) <- terminator mode callees identity target function afterInstructions (frameBlockTerminator block)
       pure (line closed "  }", used)
+
+transferDeclarations :: (Int, FrameFunction) -> [Text]
+transferDeclarations (identity, function) = concatMap declaration (frameFunctionBlocks function)
+  where
+    declaration block = case transferOperands (frameBlockTerminator block) of
+      [] -> []
+      moved ->
+        [ "static const pudu_transfer_arg " <> transferName identity (frameBlockLabel block) <> "[] = {"
+            <> Text.intercalate ", " ["{" <> textOfInt position <> ", " <> slotIndex slot <> "}" | (position, slot) <- moved]
+            <> "};" ]
+
+transferOperands :: FrameTerminator -> [(Int, FrameSlot)]
+transferOperands ending = case ending of
+  FrameCall _ _ arguments _ _ -> movedAt 0 arguments
+  FrameCallValue _ _ arguments _ _ -> movedAt 1 arguments
+  _ -> []
+  where
+    movedAt offset arguments =
+      [ (position + offset, slot)
+      | (position, slot) <- zip [0 :: Int ..] arguments
+      , frameSlotName slot == takenSlotName
+      , ownedType (frameSlotType slot)
+      ]
+
+{-| The receiver of an array update when it was moved out of its binding
+    for this call alone. -}
+takenReceiver :: FrameValue -> Maybe FrameSlot
+takenReceiver value = case frameValueShape value of
+  FrameArrayMethod name receiver _
+    | name `elem` updatingMethods
+    , frameSlotName receiver == takenSlotName
+    , ownedType (frameSlotType receiver)
+    , frameSlotType receiver == frameValueType value -> Just receiver
+  _ -> Nothing
+
+{-| Array methods whose result is the receiver with one change. -}
+updatingMethods :: [CoreArrayMethodName]
+updatingMethods = [ArrayPushValue, ArrayPopLast, ArrayInsertAt, ArrayRemoveAt, ArrayConcatWith, ArrayReplaceAt]
+
+transferName :: Int -> FrameLabel -> Text
+transferName identity (FrameLabel label) = "pudu_transfers_" <> textOfInt identity <> "_" <> textOfInt label
+
+transferPointer :: Int -> FrameLabel -> [(Int, FrameSlot)] -> Text
+transferPointer identity label moved
+  | null moved = "NULL"
+  | otherwise = transferName identity label
 
 instruction :: (EmitState, Set Text) -> FrameInstruction -> Either FrameFault (EmitState, Set Text)
 instruction (state, needs) operation = case operation of
@@ -139,12 +187,17 @@ instruction (state, needs) operation = case operation of
       then pure (line after ("      pudu_text_slot_store(&" <> destination <> ", " <> expression <> ");"),
         Set.insert "text_slot_store" required)
       else do
+        emptied <- traverse slotText (takenReceiver value)
         let stored
               | ownedType kind =
                   "      { " <> cType kind <> " pudu_next = " <> expression <> "; " <> released kind destination
                     <> " " <> destination <> " = pudu_next; }"
               | otherwise = "      " <> destination <> " = " <> expression <> ";"
-        pure (line after stored, required)
+            -- The update helpers borrow their receiver; a moved-out receiver
+            -- is dead after the call, so its reference goes before the next
+            -- update tests the box for a single owner.
+            emptiedLine place = "      " <> released kind place <> " " <> place <> " = NULL;"
+        pure (foldl line after (stored : maybe [] (pure . emptiedLine) emptied), required)
   FrameMove target source -> do
     destination <- slotText target
     origin <- slotText source
@@ -154,6 +207,15 @@ instruction (state, needs) operation = case operation of
         Set.insert "text_slot_move" needs)
       else pure (line state ("      { " <> cType kind <> " pudu_moved = " <> origin <> "; " <> origin <> " = NULL; "
                     <> released kind destination <> " " <> destination <> " = pudu_moved; }"), needs)
+  FrameRelease source -> do
+    place <- slotText source
+    case rawReleaseNeed (frameSlotType source) of
+      Nothing -> Left (FrameFault (Just (frameSlotSpan source)) "a raw release of a value without an owned carrier")
+      Just helper -> Right
+        ( linesInto state
+            [ "      " <> released (frameSlotType source) place
+            , "      memset(&" <> place <> ", 0, sizeof frame->slots[0]);" ]
+        , Set.insert helper needs )
   FramePrintLiteral _ text -> printed "print_str" (cString text <> ", " <> textOfInt (cStringBytes text))
   FramePrintUnit _ -> printed "print_str" "\"()\", 2"
   FramePrintSlot at slot -> do
@@ -174,9 +236,9 @@ instruction (state, needs) operation = case operation of
     printed helper arguments = Right
       (line state ("      (void)pudu_" <> helper <> "(" <> arguments <> ");"), Set.insert helper needs)
 
-terminator :: Mode -> Callees -> FrameFunction -> (EmitState, Set Text) -> FrameTerminator
+terminator :: Mode -> Callees -> Int -> FrameLabel -> FrameFunction -> (EmitState, Set Text) -> FrameTerminator
   -> Either FrameFault (EmitState, Set Text)
-terminator mode callees function (state, needs) ending = case ending of
+terminator mode callees identity blockLabel function (state, needs) ending = case ending of
   FrameJump _ target -> pure (jump state target, needs)
   FrameBranch _ slot yes no -> do
     predicate <- slotText slot
@@ -193,7 +255,7 @@ terminator mode callees function (state, needs) ending = case ending of
             <> ["        default: goto " <> localLabel fallback <> ";", "      }"]), needs)
   FrameCall at name arguments destination resume -> case (Map.lookup name (calleeIds callees), Map.lookup name (calleeFunctions callees)) of
     (Just callee, Just definition) | Set.member name (calleeDirect callees) -> do
-      copies <- traverse moveArgument (zip [0 ..] arguments)
+      copies <- traverse copyArgument (zip [0 ..] arguments)
       stored <- case destination of
         Nothing -> Right ["        " <> orVoid (released (frameFunctionResult definition) ("pudu_answer." <> memberOf (frameFunctionResult definition)))]
         Just slot -> do
@@ -202,31 +264,36 @@ terminator mode callees function (state, needs) ending = case ending of
           pure [ "        " <> released (frameFunctionResult definition) place
                , "        frame->slots[" <> slotIndex slot <> "] = pudu_answer;" ]
       let (afterSite, index) = callDepthSite state at
+          moved = transferOperands ending
+          transferArgs = transferPointer identity blockLabel moved
+          transferCount = textOfInt (length moved)
           call = linesInto (linesInto afterSite copies)
             ([ "      if (pudu_frame_depth > " <> textOfInt callDepthLimit <> ") pudu_fail(&pudu_sites[" <> textOfInt index <> "]);"
              , "      pudu_frame_depth += 1;"
              , "      {"
-             , "        pudu_transfer = " <> transferMask arguments <> ";"
-             , "        pudu_cell pudu_answer = pudu_direct_" <> textOfInt callee <> "(frame->arguments);" ]
+             , "        pudu_cell pudu_answer = pudu_direct_" <> textOfInt callee <> "(frame->arguments, " <> transferArgs <> ", " <> transferCount <> ");" ]
              <> stored
              <> [ "      }", "      pudu_frame_depth -= 1;" ])
       pure (jump call resume, Set.union needs (Set.fromList ["site", "colored", "fail"]))
     (Just _, _) | Running <- mode -> Left (FrameFault (Just at) "a direct body calling a function on the heap path")
     (Nothing, _) -> Left (FrameFault (Just at) "an unknown generated frame callee")
     (Just callee, _) -> do
-      copies <- traverse moveArgument (zip [0 ..] arguments)
+      copies <- traverse copyArgument (zip [0 ..] arguments)
       target <- case destination of
         Nothing -> Right []
         Just slot -> do
           _ <- slotText slot
           pure [", .has_destination = 1, .destination = " <> slotIndex slot]
       let (afterSite, index) = callDepthSite state at
+          moved = transferOperands ending
+          transferFields = if null moved then ""
+            else ", .transfer_args = " <> transferPointer identity blockLabel moved
+              <> ", .transfer_count = " <> textOfInt (length moved)
           afterCopies = linesInto afterSite copies
           afterResume = line afterCopies ("      frame->pc = " <> labelText resume <> ";")
           result = "      return (pudu_step){.kind = PUDU_CALL, .function = " <> textOfInt callee
             <> ", .argument_count = " <> textOfInt (length arguments)
-            <> ", .transfer = " <> transferMask arguments
-            <> foldMap id target <> ", .call_site = &pudu_sites[" <> textOfInt index <> "]};"
+            <> transferFields <> foldMap id target <> ", .call_site = &pudu_sites[" <> textOfInt index <> "]};"
       pure (line afterResume result, Set.union needs (Set.fromList ["site", "colored", "fail"]))
   -- The dispatcher passes the closure only to a lifted body.
   FrameCallValue at _ _ _ _ | Running <- mode ->
@@ -240,11 +307,15 @@ terminator mode callees function (state, needs) ending = case ending of
         _ <- slotText slot
         pure [", .has_destination = 1, .destination = " <> slotIndex slot]
     let (afterSite, index) = callDepthSite state at
+        moved = transferOperands ending
+        transferFields = if null moved then ""
+          else ", .transfer_args = " <> transferPointer identity blockLabel moved
+            <> ", .transfer_count = " <> textOfInt (length moved)
         afterCopies = linesInto afterSite copies
         afterResume = line afterCopies ("      frame->pc = " <> labelText resume <> ";")
         result = "      return (pudu_step){.kind = PUDU_CALL, .closure_call = 1, .function = (size_t)" <> callee <> "->fields[0].scalar"
           <> ", .argument_count = " <> textOfInt (1 + length arguments)
-          <> foldMap id target <> ", .call_site = &pudu_sites[" <> textOfInt index <> "]};"
+          <> transferFields <> foldMap id target <> ", .call_site = &pudu_sites[" <> textOfInt index <> "]};"
     pure (line afterResume result, Set.union needs (Set.fromList ["site", "colored", "fail"]))
   FrameReturn _ payload -> do
     result <- case frameFunctionResult function of
@@ -297,21 +368,6 @@ terminator mode callees function (state, needs) ending = case ending of
     copyArgument (index, slot) = do
       _ <- slotText slot
       pure ("      frame->arguments[" <> textOfInt index <> "] = frame->slots[" <> slotIndex slot <> "];")
-    -- A moved argument leaves the caller; its slot no longer holds the reference.
-    moveArgument (index, slot) = do
-      copied <- copyArgument (index, slot)
-      pure (if transferred index slot then copied <> " frame->slots[" <> slotIndex slot <> "].box = NULL;" else copied)
-
-{-| Moved boxed arguments, by position, as the mask callee entry reads. -}
-transferMask :: [FrameSlot] -> Text
-transferMask arguments =
-  textOfInt (sum [2 ^ index | (index, slot) <- zip [0 :: Int ..] arguments, transferred index slot] :: Int) <> "u"
-
-{-| The mask names the first 32 positions; a later moved argument is copied
-    and retained as any other. -}
-transferred :: Int -> FrameSlot -> Bool
-transferred index slot = index < 32 && frameSlotName slot == takenSlotName && cellMember (frameSlotType slot) == Just "box"
-
 slotIndex :: FrameSlot -> Text
 slotIndex slot = case frameSlotId slot of FrameSlotId identity -> textOfInt identity
 
@@ -323,3 +379,10 @@ localLabel target = "pudu_block_" <> labelText target
 
 linesInto :: EmitState -> [Text] -> EmitState
 linesInto = foldl' line
+
+rawReleaseNeed :: CoreType -> Maybe Text
+rawReleaseNeed CoreTextType = Just "text_release"
+rawReleaseNeed (CoreIntegerType kind) | isBigInteger kind = Just "big_release"
+rawReleaseNeed CoreDecimalType = Just "dec_release"
+rawReleaseNeed kind | isAggregate kind = Just (aggregateNeed "drop" kind)
+rawReleaseNeed _ = Nothing

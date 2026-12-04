@@ -16,7 +16,13 @@ The header provides `pudu_queue(kind, tag, text, detail)`, which appends an even
 
 ## Behavior
 
+- Each queued event is stored in a flat contiguous C ring buffer (`pudu_event_slot`: packed 64-bit `(kind << 32) | tag`, `char *text`, `uint32_t detail`, `uint32_t word_count`, and `uint32_t words[4]`), eliminating per-event `NSArray`/`NSNumber` heap allocations and providing O(1) FIFO push/pop.
+- `pudu_ui_wait` runs the main run loop in the default mode until an event is queued, then hands out the oldest from the ring head.
 - Each queued event holds its 64-bit value (kind in the high 32 bits, tag in the low 32 bits), the text it carries, its detail word, and its word channel. An event without text, detail or words stores an empty text, zero, and no words.
+- `pudu_ui_wait` runs the main run loop in the default mode until an event is queued, then hands out the oldest.
+- Each queued event holds its 64-bit value (kind in the high 32 bits, tag in the low 32 bits), the text it carries, its detail word, and its word channel. An event without text, detail or words stores an empty text, zero, and no words.
+- DESCRIBED (32) and NETWORKED (33) are queued by [[pudu-ios-device]]. DESCRIBED carries its five text lines and the text scale as its detail word; NETWORKED carries the link code as its detail word (#983).
+- LOCATED (34) is queued by [[pudu-ios-location]]. Its tag is the LOCATE's tag, or 0 for a TRACK report. Its detail word is 1 with four words for a position, or 0 with no words when no position is available (#986).
 - `pudu_ui_wait` runs the main run loop in the default mode until an event is queued, then hands out the oldest.
 - `pudu_ui_event_text` and `pudu_ui_event_detail` return the text and detail of the last event handed out. Both stay valid until the next wait.
 - Events are handed out in the order the controls queued them.
@@ -52,6 +58,32 @@ queues the stop. The host still delivers events in FIFO order.
 
 - **Q:** Why a separate header? **A:** The queue is its own responsibility, and the host file must stay within its line budget as list support is added.
 
+## Services (#989)
+
+Events 35 to 41 (NOTIFIED, AUTHENTICATED, BROWSED, SPOKE, POWERED, SENSED and IMAGE_PICKED) are queued through the event channel. IMAGE_PICKED carries its file path on the text channel, as CHANGED and PASTED do. The decoders are in [[Std Mobile Events]].
+
+## Pickers and system touches (#991)
+
+CONTACT_PICKED (45) and FILED (46) are queued by [[pudu-ios-pick]] through [[iOS Host Events]].
+
+## System sheets (#994)
+
+COMPLETED (47) is queued by [[pudu-ios-compose]] through [[iOS Host Events]]. SHARED (26) for the share sheet is queued by [[pudu-ios-system]].
+
+## #1108 — text input
+
+`PUDU_UI_SUBMITTED` is 77, the event kind that a field or search field reports when its return key is pressed. [[Std Mobile Events]] decodes it as `Submitted`, with the field's text.
+
 ## Referenced by
 
 [[src/cbits/_MOC]] · [[iOS Host Adapter]] · [[iOS Host List]] · [[Native iOS Recycling Delivery]] · [[iOS Host Refresh]]
+
+## Incoming links (#978)
+
+Kind 70 (URL_OPENED) is retired and is not reused. Every incoming link, whether it arrives at launch, while the application runs, or as a universal link, is queued as LINKED (30) with its URL as the text. The host queues no second event for the same link.
+
+Resolved Grill Log: a program that reads one event for a link handles it in one place. A second kind for the same link would make the program handle it twice, depending on how the application was reached.
+
+## State restoration (#1098)
+
+- `PUDU_UI_RESTORED` is 76. [[pudu-ios-host]] queues it once at launch when the system restores a kept text. The text travels on the text channel; the event has no detail and no words.

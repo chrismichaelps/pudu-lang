@@ -5,6 +5,8 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.view.View;
@@ -19,6 +21,8 @@ import android.view.WindowInsetsController;
  *  shared; PASTED carries the clipboard's text, empty when it holds none. */
 final class PuduSystem {
   static final int OPENED = 25, SHARED = 26, PASTED = 27;
+  /** The latest KEEP text, saved with the activity's instance state. */
+  static String kept;
   /** Status bar styles: as the platform chooses, light text, dark text. */
   static final int AUTOMATIC = 0, LIGHT_TEXT = 1, DARK_TEXT = 2;
 
@@ -36,6 +40,40 @@ final class PuduSystem {
       }
     }
     PuduBridge.event(OPENED, tag, null, opened ? 1 : 0, null);
+  }
+
+  /** Opens the URL only in an installed application other than a browser.
+   *  Before API 30 there is no such flag, so the default handler is compared
+   *  with the default browser; a chooser counts as claimed because the person
+   *  still picks an application. */
+  static void follow(int tag, String url) {
+    Uri parsed = Uri.parse(url);
+    boolean opened = false;
+    if (parsed.getScheme() != null) {
+      Intent view = new Intent(Intent.ACTION_VIEW, parsed).addCategory(Intent.CATEGORY_BROWSABLE);
+      try {
+        if (Build.VERSION.SDK_INT >= 30) {
+          PuduBridge.activity.startActivity(view.addFlags(Intent.FLAG_ACTIVITY_REQUIRE_NON_BROWSER));
+          opened = true;
+        } else if (claimed(view)) {
+          PuduBridge.activity.startActivity(view);
+          opened = true;
+        }
+      } catch (ActivityNotFoundException | SecurityException none) {
+        opened = false;
+      }
+    }
+    PuduBridge.event(OPENED, tag, null, opened ? 1 : 0, null);
+  }
+
+  private static boolean claimed(Intent view) {
+    PackageManager packages = PuduBridge.activity.getPackageManager();
+    ResolveInfo target = packages.resolveActivity(view, PackageManager.MATCH_DEFAULT_ONLY);
+    if (target == null || target.activityInfo == null) return false;
+    Intent browsing = new Intent(Intent.ACTION_VIEW, Uri.parse("http://")).addCategory(Intent.CATEGORY_BROWSABLE);
+    ResolveInfo browser = packages.resolveActivity(browsing, PackageManager.MATCH_DEFAULT_ONLY);
+    return browser == null || browser.activityInfo == null
+        || !browser.activityInfo.packageName.equals(target.activityInfo.packageName);
   }
 
   static void share(int tag, String text) {
@@ -62,7 +100,36 @@ final class PuduSystem {
 
   /** Light text suits dark content and dark text light content; automatic
    *  follows the night mode. */
+  /** The status bar the program last chose, restored when immersive ends. */
+  private static int chosenStyle = AUTOMATIC;
+  private static boolean chosenHidden;
+
+  /** Hides the status and navigation bars, revealed briefly by a swipe from an
+   *  edge, or shows them again with the program's status bar choice. */
+  static void immersive(boolean on) {
+    Window window = PuduBridge.activity.getWindow();
+    if (Build.VERSION.SDK_INT >= 30) {
+      WindowInsetsController controller = window.getInsetsController();
+      if (controller == null) return;
+      if (on) {
+        controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        controller.hide(WindowInsets.Type.systemBars());
+        return;
+      }
+      controller.show(WindowInsets.Type.systemBars());
+    } else {
+      View decor = window.getDecorView();
+      int flags = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+      int current = decor.getSystemUiVisibility();
+      decor.setSystemUiVisibility(on ? current | flags : current & ~flags);
+      if (on) return;
+    }
+    status(chosenStyle, chosenHidden);
+  }
+
   static void status(int style, boolean hidden) {
+    chosenStyle = style;
+    chosenHidden = hidden;
     Window window = PuduBridge.activity.getWindow();
     boolean night = (PuduBridge.activity.getResources().getConfiguration().uiMode
         & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;

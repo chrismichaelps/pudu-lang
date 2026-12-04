@@ -176,7 +176,7 @@ collectPreparedImport = mapM_ declare
     order cannot change what resolves. -}
 collectDeclaration :: Located Declaration -> Resolver ()
 collectDeclaration (Located _ declaration) = case declaration of
-  BindingDeclaration visibility _ name _ _ ->
+  BindingDeclaration visibility _ name _ _ _ ->
     declareNamed ValueSpace ModuleOrigin visibility False name
   FunctionDeclaration value ->
     declareNamed ValueSpace ModuleOrigin (functionVisibility value) False (functionName value)
@@ -226,7 +226,7 @@ collectVariants owner (Located _ definition) = case definition of
 
 walkDeclaration :: Located Declaration -> Resolver ()
 walkDeclaration (Located spanValue declaration) = case declaration of
-  BindingDeclaration _ _ _ annotation value -> do
+  BindingDeclaration _ _ _ annotation value _ -> do
     mapM_ walkType annotation
     walkExpression value
   FunctionDeclaration value -> walkFunction spanValue value
@@ -375,7 +375,7 @@ walkBlock (Located spanValue block) = inScopeOver (delimitedExtent spanValue) $ 
 
 walkStatement :: Located Statement -> Resolver ()
 walkStatement (Located spanValue statement) = case statement of
-  DeclarationStatement (Located _ (BindingDeclaration _ kind name annotation value)) -> do
+  DeclarationStatement (Located _ (BindingDeclaration _ kind name annotation value _)) -> do
     mapM_ walkType annotation
     walkExpression value
     visibleAfter (unOffset (spanEnd spanValue)) (declareNamed ValueSpace LocalOrigin Private (kind == Mutable) name)

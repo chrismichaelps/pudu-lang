@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.App.Stage
 
 /// A named part of an application's life: how it starts and how it stops.

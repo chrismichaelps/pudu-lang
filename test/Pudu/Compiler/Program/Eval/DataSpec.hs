@@ -27,10 +27,23 @@ testDataEvaluation = do
   mobileControls <- runEntry "test-fixtures/stdlib/UsesMobileControls.pudu"
   mobileImage <- runEntry "test-fixtures/stdlib/UsesMobileImage.pudu"
   mobileSystem <- runEntry "test-fixtures/stdlib/UsesMobileSystem.pudu"
+  mobileSecure <- runEntry "test-fixtures/stdlib/UsesMobileSecure.pudu"
+  mobilePermission <- runEntry "test-fixtures/stdlib/UsesMobilePermission.pudu"
+  mobileTabs <- runEntry "test-fixtures/stdlib/UsesMobileTabs.pudu"
+  mobileStorage <- runEntry "test-fixtures/stdlib/UsesMobileStorage.pudu"
+  mobileDevice <- runEntry "test-fixtures/stdlib/UsesMobileDevice.pudu"
+  mobileLocation <- runEntry "test-fixtures/stdlib/UsesMobileLocation.pudu"
+  mobileServices <- runEntry "test-fixtures/stdlib/UsesMobileServices.pudu"
+  mobileWeb <- runEntry "test-fixtures/stdlib/UsesMobileWeb.pudu"
+  mobilePick <- runEntry "test-fixtures/stdlib/UsesMobilePick.pudu"
+  mobileCompose <- runEntry "test-fixtures/stdlib/UsesMobileCompose.pudu"
+  numParse <- runEntry "test-fixtures/stdlib/UsesNumParse.pudu"
   mobileResources <- runEntry "test-fixtures/stdlib/UsesMobileResource.pudu"
   memoLambda <- codes "test-fixtures/stdlib/MemoRenderLambda.pudu"
   memoLocal <- codes "test-fixtures/stdlib/MemoRenderLocal.pudu"
   mobileThemes <- runEntry "test-fixtures/stdlib/UsesMobileTheme.pudu"
+  oauthSessions <- runEntry "test-fixtures/stdlib/UsesOAuth.pudu"
+  mobileInputs <- runEntry "test-fixtures/stdlib/UsesMobileInput.pudu"
   mobileLists <- runEntry "test-fixtures/stdlib/UsesMobileList.pudu"
   mobileMaterials <- runEntry "test-fixtures/stdlib/UsesMobileMaterial.pudu"
   mobileCapabilities <- runEntry "test-fixtures/stdlib/UsesMobileCapabilities.pudu"
@@ -194,7 +207,7 @@ testDataEvaluation = do
     {-| Pushes, pops, sheets and their user reports: a pop the program applies
         must not resend the navigation, and one it refuses must. -}
     , counterexample "the native navigation stream pushes, pops and dismisses without echo"
-        (mobileNavigation === Just "19")
+        (mobileNavigation === Just "20")
     , counterexample "the native refresh stream follows the program's flag and reads pulls and insets"
         (mobileRefresh === Just "9")
     {-| Exact words per value control: the host never sees an inverted range,
@@ -204,29 +217,57 @@ testDataEvaluation = do
     , counterexample "native images write their origin, scaling and location and read load reports"
         (mobileImage === Just "10")
     , counterexample "native system requests write their words and read their answers"
-        (mobileSystem === Just "10")
+        (mobileSystem === Just "16")
+    , counterexample "native permissions write kind codes and read typed reports"
+        (mobilePermission === Just "10")
+    , counterexample "native tab bars reconcile per tab and fold picks, pops and dismissals"
+        (mobileTabs === Just "11")
+    , counterexample "native storage writes its words and reads present and absent values"
+        (mobileStorage === Just "6")
+    , counterexample "native device requests write their words and read facts and links"
+        (mobileDevice === Just "10")
+    , counterexample "native location writes its words and reads present and absent positions"
+        (mobileLocation === Just "9")
+    , counterexample "native services write their words and read every answer"
+        (mobileServices === Just "18")
+    , counterexample "native pages, video and sounds write their words and read their answers"
+        (mobileWeb === Just "10")
+    , counterexample "native pickers write their words and read contacts and files"
+        (mobilePick === Just "8")
+    , counterexample "native system sheets write their words and read whether they completed"
+        (mobileCompose === Just "7")
+    , counterexample "integers parse exactly across the Int range in every radix"
+        (numParse === Just "11")
+    , counterexample "native secure storage, power telemetry, and media picker write their words and read their answers"
+        (mobileSecure === Just "12")
     {-| Golden counts: an unchanged memo is one comparison and no render, so a
         regression that renders or compares more fails here, not on a device. -}
     , counterexample "memoized native rows skip unchanged subtrees with exact counts"
         (mobileMemo === Just "5")
     {-| A memo's render may read nothing but its key: a lambda or a local is
-        refused, through an import alias too, before anything runs. -}
+        refused, through an import alias too, before anything runs. Neither
+        fixture accepts the "mobile" feature, so each qualified use of a
+        Std.Mobile declaration also carries W3006. -}
     , counterexample "a memo render that is a lambda is refused"
-        (memoLambda === ["E3103"])
+        (memoLambda === ["W3006", "W3006", "E3103"])
     , counterexample "a memo render held by a local binding is refused through an alias"
-        (memoLocal === ["E3103"])
+        (memoLocal === ["W3006", "W3006", "W3006", "E3103"])
     {-| One request per key, none while fresh, cancellation when no longer
         described, jittered retries that honour Retry-After, and bounded keep. -}
     , counterexample "the resource table sends, shares, retries and cancels requests by key"
         (mobileResources === Just "12")
     , counterexample "the native theme stream sets roles, appearance, styles and colors"
         (mobileThemes === Just "12")
+    , counterexample "OAuth sign-in proves PKCE, checks state, parses tokens and keeps sessions offline or signs out"
+        (oauthSessions === Just "24")
+    , counterexample "typed text input writes its mode, re-emits only on change, and decodes submit events"
+        (mobileInputs === Just "11")
     , counterexample "the native list stream windows rows, ranges, columns and reached events"
         (mobileLists === Just "8")
     , counterexample "the native material stream surfaces a child behind a system material"
         (mobileMaterials === Just "5")
     , counterexample "the native capability stream carries gestures, feedback, access, menus, motion and scene events"
-        (mobileCapabilities === Just "16")
+        (mobileCapabilities === Just "19")
     , counterexample "Android call arguments encode as the JNI runtime reads them"
         (androidArguments === Just "5")
     , counterexample "flat hash table with control metadata evaluates"

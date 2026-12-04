@@ -419,7 +419,7 @@ countNodes moduleValue = foldMap countDeclaration (moduleDeclarations moduleValu
     DeriveDeclaration value ->
       one 1 0 0 <> foldMap (countFunction . locatedValue) (deriveFunctions value)
     FunctionDeclaration function -> countFunction function
-    BindingDeclaration _ _ _ _ expression -> countExpression expression
+    BindingDeclaration _ _ _ _ expression _ -> countExpression expression
     _ -> zero
   countFunction function =
     foldMap (foldMap countExpression . parameterDefault . locatedValue)

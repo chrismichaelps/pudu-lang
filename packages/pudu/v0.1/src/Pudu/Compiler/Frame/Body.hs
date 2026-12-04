@@ -39,6 +39,7 @@ lowerStatement (CoreStatement at shape) = case shape of
     case value of
       Stopped -> pure ()
       Completed payload -> readLocal at local >>= \slot -> moveValue at slot payload
+  CoreRelease local -> readLocal at local >>= emit . FrameRelease
   CoreEvaluate expression -> lowerExpression expression >> pure ()
   CoreIf condition yes no -> lowerIf at CoreUnitType condition yes no >> pure ()
   CoreReturn expression -> do

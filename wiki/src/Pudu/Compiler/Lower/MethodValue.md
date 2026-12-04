@@ -190,3 +190,25 @@ captured receiver and supplies no alternate member dispatch.
 
 Resolved Grill Log: preserve the state from a place-backed text
 receiver read so a selected slice keeps its temporary slots.
+
+## A runtime copy of a dynamic receiver (#1028 audit)
+
+A call whose argument carries a runtime layout the declared parameter does not
+gets a native copy of the callee whose parameters carry the argument's own
+type. For a `dynamic Trait` parameter, that copy holds a concrete value while
+the body's checked facts still name the trait's sum. The receiver is therefore
+put back in its variant before the text conversion selects its arms, so the
+match has a subject of the trait's own sum.
+
+A mutable receiver holds a choice of the concrete types assigned to it, so the
+same copy reads a choice where the facts name the trait's sum. Each
+alternative of that choice is the variant of the type it carries, and the
+text conversion selects its arms from those variants.
+
+Resolved Grill Log: the copy exists to carry the argument's layout, not to
+change what the body means. The body's facts still name the dynamic type, so
+the receiver is widened into the variant the trait's sum gives it. Reading the
+copy's concrete type instead would make the body's conversion depend on which
+copy the caller reached. A choice names its alternatives by position, so the
+variants are found through the payload each alternative carries rather than
+through the trait's own tags.
