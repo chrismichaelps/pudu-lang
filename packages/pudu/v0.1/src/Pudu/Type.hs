@@ -2,6 +2,7 @@
 module Pudu.Type
   ( ModuleTypes (..)
   , Scheme (..)
+  , SubscriptKey (..)
   , Type (..)
   , TypeInfo (..)
   , checkTypes
@@ -32,6 +33,7 @@ import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Source (Span, sameSpanSource, spanEnd, spanOrigin, spanStart, unOffset)
 import Pudu.Type.Check (checkModule)
 import qualified Pudu.Type.Check as Check
+import Pudu.Type.Env (SubscriptKey (..))
 import Pudu.Type.Env (DeclaredTypes (..), evalChecker)
 import Pudu.Type.Check.Import (collectImportedDeclared)
 import Pudu.Type.Formation (collectDeclared, collectDeclaredFrom)
@@ -80,6 +82,8 @@ data ModuleTypes = ModuleTypes
   {-| The types chosen for parameters bounded by a trait with a static
       member, by the span of the reference that chose them. -}
   , moduleSelections :: !(Map.Map Span [Type])
+  {-| How each `[]` on a type implementing `Std.Index` builds its key. -}
+  , moduleSubscripts :: !(Map.Map Span SubscriptKey)
   {-| The module's records and sums formed with its imports in scope, which
       native lowering lays them out from. Built only when asked for. -}
   , moduleShapes :: ~DeclaredShapes
@@ -94,13 +98,14 @@ data ModuleTypes = ModuleTypes
 
 checkTypesDetailed :: ImportTypes -> Set Span -> Module -> (ModuleTypes, [Diagnostic])
 checkTypesDetailed imported writable moduleValue =
-  let (entries, schemes, kinds, methods, selections, owners, providers, widenings, (moves, owned), diagnostics) = Check.checkModuleDetailed imported writable moduleValue
+  let (entries, schemes, kinds, methods, selections, owners, providers, widenings, subscripts, (moves, owned), diagnostics) = Check.checkModuleDetailed imported writable moduleValue
    in ( ModuleTypes
           { moduleTypeInfo = typeInfoFor moduleValue entries
           , moduleSchemes = schemes
           , moduleIntegerKinds = Map.fromList kinds <> Map.fromSet (const ownedBinderKind) owned
           , moduleMethods = methods
           , moduleSelections = Map.fromList selections
+          , moduleSubscripts = Map.fromList subscripts
           , moduleShapes = declaredShapesWith imported moduleValue
           , moduleOwners = Map.fromList owners
           , moduleProviders = Map.fromList providers
