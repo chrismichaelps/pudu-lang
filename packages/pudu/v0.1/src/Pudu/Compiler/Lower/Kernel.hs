@@ -176,6 +176,8 @@ option kind = CoreSumType "Option" [kind]
 fixedPrimitives :: [(Text, Primitive)]
 fixedPrimitives =
   [ ("urlEncodeComponent", Primitive [CoreTextType] CoreTextType [] (whole KernelUrlEncode 1))
+  , ("regexIsMatch", Primitive [CoreArrayType intType, CoreArrayType intType, CoreTextType, CoreBoolType, CoreTextType] CoreBoolType [] (whole KernelRegexIsMatch 5))
+  , ("regexFindSlots", Primitive [CoreArrayType intType, CoreArrayType intType, intType, CoreTextType, CoreBoolType, CoreTextType, intType] (CoreArrayType intType) [] (whole KernelRegexFindSlots 7))
   , ("httpHeaderPairs", Primitive [CoreTextType] (CoreArrayType (CoreTupleType [CoreTextType, CoreTextType])) [] (whole KernelHttpHeaders 1))
   , ("bufferAlloc", Primitive [intType] bytes [Guard (Below 0 0) "E7004" "buffer allocation size cannot be negative"] (whole KernelBufferAlloc 1))
   , ("bufferSize", Primitive [bytes] intType [] ByteLength)

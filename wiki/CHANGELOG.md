@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-04 — RE2-style C11 `Std.Regex` kernels and full iOS/Android native parity
+
+- Replaced `Std.Regex`'s backtracking VM with a Google RE2-inspired linear-time Thompson NFA (`pudu_regex_is_match`) and leftmost-first PikeVM (`pudu_regex_find_slots`) in [[Backend Runtime Kernel Regex]] and [[Pudu Eval Regex]], with literal-prefix `memchr` acceleration and strict $O(N \cdot M)$ execution immune to `(a+)+$` catastrophic backtracking.
+- Added `Flags`, `defaultFlags`, `compileWith`, inline flags `(?i)`/`(?m)`/`(?s)`, named capture groups `(?P<name>...)`/`(?<name>...)` with `captureNamed`/`groupNames`, text anchors `\A`/`\z`, `findAt`, `count`, `splitLimit`, and `matchText` (`@since("0.1.4")`) to `Std.Regex`.
+- Completed iOS and Android native parity: `Navigation.Popover` (style 5) on UIKit (`UIModalPresentationPopover`) and Android (`PuduNavigator`), `Gesture.DoubleTap` (bit 64) and `Gesture.Hover` (bit 128) on `pudu_ios_gesture.h` and `PuduGestures.java`, and nested scrolling (`Scroll.flagsWithNested` / `applyNested`, bit 3) on `pudu_ios_surface.h` and `PuduSurface.java`; updated [[Pudu Native iOS UI]] from `partial` to `covered`.
+
 ## 2026-12-04 — Ark moves to its own branch (#1116)
 
 - The engine namespace, its examples, fixtures, tests, benches and pages leave dev for the `ark` branch; dev ships only `Std`. [[ADR-0033-ark-on-its-own-branch]]

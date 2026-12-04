@@ -63,6 +63,11 @@ final class PuduNavigator {
     (window, fill) -> {
       window.setGravity(Gravity.BOTTOM);
       window.setLayout(MATCH, PuduBridge.activity.getResources().getDisplayMetrics().heightPixels / 2);
+    },
+    (window, fill) -> {
+      window.setGravity(Gravity.CENTER);
+      int w = (int) (PuduBridge.activity.getResources().getDisplayMetrics().widthPixels * 0.85f);
+      window.setLayout(w, fill ? MATCH : WRAP);
     }
   };
 

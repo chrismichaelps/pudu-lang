@@ -296,8 +296,8 @@ testProtocolEvaluation = do
         depends on — a pattern whose search would take exponential time gives
         up and says so rather than running. -}
     , counterexample
-        "patterns compile, match, capture, replace, and refuse to run away"
-        (regexEngine === Just "27")
+        "patterns compile, match, capture, replace, and finish in linear time"
+        (regexEngine === Just "33")
     {-| What can be checked from inside one process: that the platform can hear
         a request to stop, and that a program nobody has asked to stop says so.
         Whether an actual signal reaches a running program is checked by

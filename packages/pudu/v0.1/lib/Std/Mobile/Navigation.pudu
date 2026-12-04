@@ -13,10 +13,16 @@ export type Route = { id: UInt32, title: Str, body: View.View }
 /// How a sheet covers what is under it: a page sheet, the whole screen with
 /// no swipe to dismiss, a form sheet sized for a form on a large screen, or
 /// a half-height sheet the person can drag to full height.
-export type Presenting = PageSheet | FullScreen | FormSheet | HalfSheet
+export type Presenting = PageSheet | FullScreen | FormSheet | HalfSheet | Popover
 
 /// Style codes as NAVIGATE and TABS carry them; 0 means no sheet.
-const PRESENTING: Map[Presenting, UInt32] = mapOf([(PageSheet, 1u32), (FullScreen, 2u32), (FormSheet, 3u32), (HalfSheet, 4u32)])
+const PRESENTING: Map[Presenting, UInt32] = mapOf([
+    (PageSheet, 1u32),
+    (FullScreen, 2u32),
+    (FormSheet, 3u32),
+    (HalfSheet, 4u32),
+    (Popover, 5u32)
+  ])
 
 /// A sheet over the stack: its instance id, its body and how it is
 /// presented. Changing only the style presents the same body again.

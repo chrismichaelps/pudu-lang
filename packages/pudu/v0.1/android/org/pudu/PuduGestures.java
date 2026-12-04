@@ -13,9 +13,9 @@ import android.view.ViewParent;
  *  words, in the units the iOS host uses: points for movement, thousandths
  *  for scale and radians times a thousand for rotation. */
 final class PuduGestures extends GestureDetector.SimpleOnGestureListener
-    implements View.OnTouchListener, ScaleGestureDetector.OnScaleGestureListener {
+    implements View.OnTouchListener, View.OnHoverListener, ScaleGestureDetector.OnScaleGestureListener {
   static final int GESTURED = 9;
-  static final int PRESS = 1, PAN = 2, PINCH = 4, ROTATION = 8, SWIPE = 16, TOUCH = 32;
+  static final int PRESS = 1, PAN = 2, PINCH = 4, ROTATION = 8, SWIPE = 16, TOUCH = 32, DOUBLE_TAP = 64, HOVER = 128;
   static final int BEGAN = 1, CHANGED = 2, ENDED = 3, CANCELLED = 4;
   static final int R_GESTURES = 0x7f0f0004;
 
@@ -39,6 +39,7 @@ final class PuduGestures extends GestureDetector.SimpleOnGestureListener
     PuduGestures gestures = new PuduGestures(view, tag, mask);
     view.setTag(R_GESTURES, gestures);
     view.setOnTouchListener(mask == 0 ? null : gestures);
+    view.setOnHoverListener((mask & HOVER) != 0 ? gestures : null);
     if (mask != 0) view.setClickable(true);
   }
 
@@ -96,6 +97,19 @@ final class PuduGestures extends GestureDetector.SimpleOnGestureListener
       pressing = false;
     }
     return true;
+  }
+
+  @Override public boolean onDoubleTap(MotionEvent event) {
+    fire(DOUBLE_TAP, ENDED, 0, 0);
+    return (mask & DOUBLE_TAP) != 0;
+  }
+
+  @Override public boolean onHover(View hovered, MotionEvent event) {
+    int action = event.getActionMasked();
+    if (action == MotionEvent.ACTION_HOVER_ENTER) fire(HOVER, BEGAN, 0, 0);
+    else if (action == MotionEvent.ACTION_HOVER_MOVE) fire(HOVER, CHANGED, 0, 0);
+    else if (action == MotionEvent.ACTION_HOVER_EXIT) fire(HOVER, ENDED, 0, 0);
+    return (mask & HOVER) != 0;
   }
 
   private void rotation(MotionEvent event) {

@@ -39,7 +39,7 @@ final class PuduSurface {
     view.setBackground(drawable);
   }
 
-  /** SCROLL_CONFIG: bit 0 paging, bit 1 hideIndicators, bit 2 noBounce. */
+  /** SCROLL_CONFIG: bit 0 paging, bit 1 hideIndicators, bit 2 noBounce, bit 3 nestedScroll. */
   static void scrollConfig(View view, int flags) {
     boolean show = (flags & 2) == 0;
     view.setVerticalScrollBarEnabled(show);
@@ -49,6 +49,7 @@ final class PuduSurface {
     } else {
       view.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
     }
+    view.setNestedScrollingEnabled((flags & 8) != 0);
     if (view instanceof ScrollView || view instanceof HorizontalScrollView) {
       view.setTag(0x7f0f5d03, (flags & 1) != 0);
     }

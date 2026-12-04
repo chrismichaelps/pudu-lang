@@ -15,9 +15,20 @@ export fn flagsOf(cfg: &Config) -> UInt32 {
   b0 | b1 | b2
 }
 
+/// Encodes `cfg` with nested-scrolling coordination (bit 3).
+export fn flagsWithNested(cfg: &Config, nested: Bool) -> UInt32 {
+  let base = flagsOf(cfg)
+  if nested { base | 8u32 } else { base }
+}
+
 /// Applies `cfg` to a scroll container node.
 export fn apply(out: Array[UInt8], node: UInt32, cfg: &Config) -> Array[UInt8] {
   Stream.scrollConfig(out, node, flagsOf(cfg))
+}
+
+/// Applies `cfg` with explicit nested-scrolling coordination to a scroll container node.
+export fn applyNested(out: Array[UInt8], node: UInt32, cfg: &Config, nested: Bool) -> Array[UInt8] {
+  Stream.scrollConfig(out, node, flagsWithNested(cfg, nested))
 }
 
 /// Convenience preset: clean paged carousel (paging on, indicators hidden, bounce off).
