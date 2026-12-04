@@ -30,6 +30,8 @@ frameRuntimeProperties =
   [ ("frame allocator frees normal returns and failed allocations", testAllocations)
   , ("sequential heap calls reuse released frame storage", testFrameReuse)
   , ("computed array appends reuse a unique receiver", testArrayReuse)
+  , ("an array threaded through a call grows in place", testThreadedArrays)
+  , ("a literal argument does not stop the caller's move", testThreadedLiterals)
   , ("small arrays use one allocation per box", testInlineArrays)
   , ("local array indexing does not retain the receiver", testIndexedReads)
   , ("JSON unwinds partial values on refusal and allocation failure", testJsonCleanup)
@@ -79,6 +81,39 @@ testArrayReuse = withCompiler $ \cc root -> do
         [ "    static size_t test_boxes = 0;"
         , "    if (++test_boxes > 16) pudu_memory_failure();"
         , "    box = malloc(sizeof(pudu_box) + members * sizeof(pudu_cell));" ])
+
+-- A copy per call allocates a box per call; moving on both sides keeps one.
+testThreadedArrays :: IO Property
+testThreadedArrays = withCompiler $ \cc root -> do
+  result <- execute cc root (threaded "values") 0 (boxBudget 16)
+  pure $ result === Right (ExitSuccess, "", "")
+
+-- The literal allocates one box per call; a copy per call would add another.
+testThreadedLiterals :: IO Property
+testThreadedLiterals = withCompiler $ \cc root -> do
+  result <- execute cc root (threaded "[7, 3]") 0 (boxBudget 2100)
+  pure $ result === Right (ExitSuccess, "", "")
+
+-- A program threading one array through 2,000 calls, each given `argument`.
+threaded :: Text -> Text
+threaded argument = Text.unlines
+  [ "module Main"
+  , "fn grown(out: Array[Int], values: Array[Int]) -> Array[Int] {"
+  , "  var bytes = out", "  for value in values {", "    bytes = bytes.push(value)", "  }", "  bytes", "}"
+  , "fn main() -> Int {"
+  , "  let values = [7, 3]", "  var out: Array[Int] = []", "  var i = 0"
+  , "  while i < 2000 {", "    out = grown(out, " <> argument <> ")", "    i = i + 1", "  }"
+  , "  if out.length() != 4000 || values.length() != 2 { return 8 }"
+  , "  out[3999] - 3", "}" ]
+
+-- The C program's box allocator, failing past `most` boxes.
+boxBudget :: Int -> Text -> Text
+boxBudget most = Text.replace
+  "    box = malloc(sizeof(pudu_box) + members * sizeof(pudu_cell));"
+  (Text.unlines
+    [ "    static size_t test_boxes = 0;"
+    , "    if (++test_boxes > " <> Text.pack (show most) <> ") pudu_memory_failure();"
+    , "    box = malloc(sizeof(pudu_box) + members * sizeof(pudu_cell));" ])
 
 testInlineArrays :: IO Property
 testInlineArrays = withCompiler $ \cc root -> do

@@ -110,6 +110,14 @@ result slot without borrowing a foreign-handle cell.
 
 Compile settlement as an ordinary unit frame store with effects, so it executes after the writeback statements.
 
+## Taken record-update base release (#1104)
+
+When `CoreRecordUpdate` receives a `$taken` base slot (from `CoreTakeLocal`), every retained field has already been copied into its own slot by `FrameMember`. Emitting `FrameRelease` on that `$taken` base immediately before `FrameAggregate`, and emitting `FrameRelease` on every owned temporary slot allocated by `FrameMember` immediately after `FrameAggregate`, releases both the old record box and the temporary field references at the update site instead of holding them alive until the enclosing function returns.
+
+Resolved Grill Log:
+- **Q:** Can any replacement expression read the `$taken` base slot after `lowerScalar base`? **A:** No; `$taken` is a fresh slot allocated inside `CoreTakeLocal`, so no other expression can name it, and all retained fields are already retained in `members` before `FrameRelease` runs.
+- **Q:** Is it safe to release the temporary `FrameMember` slots right after `FrameAggregate`? **A:** Yes; `FrameAggregate` retains every owned member into the new record box, and those temporary slots are never referenced again.
+
 ## Referenced by
 
 [[src/_MOC]] · [[Program Compiler Module Map]] · [[Native Frame Pressure Repair]]

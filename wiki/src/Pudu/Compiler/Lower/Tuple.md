@@ -80,3 +80,10 @@ builds.
 When a member owns a value needing drop, evaluate every member into a held local before constructing the tuple. Transfer the members only after the tuple exists. A later member that stops therefore leaves earlier values visible to the scope drop table.
 
 Resolved Grill Log: keep direct `CoreTuple` lowering when no member owns a temporary, so ordinary tuples add no ownership bookkeeping.
+
+## Destructured subject release (#1104)
+
+After `lowerTuplePattern` publishes all pattern bindings from its hidden `rootLocal` (and from `saved` when `publish` materializes a joined tuple carrier), it emits `CoreRelease` on those hidden locals whenever their type is an owned carrier. That drops the destructured wrapper immediately instead of keeping a second reference to every bound field alive until the enclosing function returns.
+
+Resolved Grill Log:
+- **Q:** Does `CoreRelease` interfere with `TailMove` or early failure in `publish`? **A:** No; `TailMove` treats `CoreRelease` as a read of the local so earlier member reads do not take it prematurely, and frame lowering skips statements after a stopped path while the frame drop table cleans up normally.
