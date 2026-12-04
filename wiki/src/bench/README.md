@@ -31,8 +31,15 @@ identity. Existing graph/scaling tools establish workload growth; request.mjs
 separates network baseline, encoded data and rendered page costs. profile.sh
 names hot compiler functions; ir.sh inspects their Core, STG, Cmm or assembly.
 Profiling and IR builds are separate directories because cached ordinary products
-cannot supply their diagnostics. Neither tool describes generated Pudu machine
-code; interpreted program work remains separately measurable.
+cannot supply their diagnostics.
+
+[[Runtime Benchmark]] measures what running a program costs: the tree and
+compiled evaluator rows cover the whole `pudu run` process — startup, checking
+and evaluation — and the native row times only the executable the compiler
+emits, after one build whose cost is reported beside the samples. The rows have
+different scopes, so the guide presents them as separate measurements rather
+than as a ratio between two engines. The guide also states what a program costs
+from the interpreter's side, through `pudu explain <file>`.
 
 ## Negative logic and edge cases
 
