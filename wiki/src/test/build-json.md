@@ -28,6 +28,13 @@ The optional executable path defaults to `pudu`.
 - A bundle build with a type error and a native build with a type error each
   write one `status: "error"` document with a failed stage, put the diagnostic
   on standard error, exit nonzero, and leave no artifact.
+- A build refused before it began writes one `status: "error"` document naming
+  the refusal, with no stages, and exits nonzero. The refusals are `--native`
+  with `--runtime`, `--app` without `--native`, an unknown native target, an
+  unknown host target, `--runtime` with `--target`, and an unknown option on
+  `pudu ios build` and `pudu android build`.
+- The human path refuses in words alone: the reason goes to standard error and
+  standard output stays empty.
 
 ## Negative Logic
 
@@ -35,6 +42,8 @@ The optional executable path defaults to `pudu`.
   failure, not something the test strips.
 - A successful exit with an unparsable document is a failure even when the
   artifact itself runs.
+- An empty standard output on a refused build is a failure: the caller is
+  reading that stream for a JSON parse.
 
 ## Grill Log
 
@@ -46,6 +55,11 @@ The optional executable path defaults to `pudu`.
   flag is documented for `pudu build`; a CI job should not need a second output
   mode for the default artifact. _Rejected:_ a refusal that leaves the
   documented option unusable.
+- **Q:** Check a refusal that happens before the build begins? **A:** Yes.
+  _Rationale:_ the flag was accepted, so the caller is reading standard output
+  for a JSON parse; an empty stream there is a parse error standing where an
+  outcome should be. _Rejected:_ a gate that proves only the paths that reach
+  the compiler.
 
 ## Referenced by
 

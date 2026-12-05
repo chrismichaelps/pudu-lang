@@ -4,6 +4,8 @@
 // the live progress suppressed and diagnostics on standard error. The failure
 // this exists to stop is a flag that is accepted and then ignored: a CI job
 // parses standard output, gets a human sentence, and reports the wrong thing.
+// A build refused before it began answers too: an empty stream where the
+// document belongs is a parse error standing where an outcome should be.
 // Native builds must not append their usual closing line either.
 //
 // Usage: node test/build-json.mjs <path-to-pudu>
@@ -140,6 +142,44 @@ if (brokenNativeJson && brokenNativeJson.status !== "error") {
 if (!brokenNativeResult.stderr.trim()) failures.push("failed native build wrote no diagnostic to standard error");
 if (existsSync(brokenNativeOutput)) failures.push("failed native build left an artifact behind");
 
+// A build refused before it began still owes the caller one document. The
+// flag was accepted, so standard output is being read for a JSON parse: an
+// empty stream there is a parse error standing where an outcome should be.
+const refusals = [
+  { label: "native with runtime", args: ["build", source, "--json", "--native", "--runtime", bundle] },
+  { label: "unknown native target", args: ["build", source, "--json", "--native", "--target", "no-such-target"] },
+  { label: "app without native", args: ["build", source, "--json", "--app"] },
+  { label: "unknown host target", args: ["build", source, "--json", "--target", "no-such-host"] },
+  { label: "runtime and target together", args: ["build", source, "--json", "--runtime", bundle, "--target", "linux-musl-x86_64"] },
+  { label: "unknown iOS option", args: ["ios", "build", source, "--json", "--no-such-option"] },
+  { label: "unknown Android option", args: ["android", "build", source, "--json", "--no-such-option"] },
+];
+for (const refusal of refusals) {
+  const result = run(refusal.args);
+  if (result.status === 0) failures.push(`${refusal.label} succeeded`);
+  let parsed = null;
+  try {
+    parsed = JSON.parse(result.stdout);
+  } catch (problem) {
+    failures.push(`${refusal.label} did not write one JSON document: ${problem.message}; got ${JSON.stringify(result.stdout.slice(0, 300))}`);
+  }
+  if (parsed) {
+    if (parsed.status !== "error") failures.push(`${refusal.label} status was ${JSON.stringify(parsed.status)}`);
+    if (!parsed.summary) failures.push(`${refusal.label} named no reason`);
+    if (!Array.isArray(parsed.stages) || parsed.stages.length !== 0) {
+      failures.push(`${refusal.label} stages were ${JSON.stringify(parsed.stages)}`);
+    }
+  }
+  if (!result.stderr.trim()) failures.push(`${refusal.label} wrote no reason to standard error`);
+}
+
+// The human path still refuses in words alone: the document belongs to the
+// JSON path, and a person reading the terminal wants the sentence.
+const humanRefusal = run(["build", source, "--native", "--runtime", bundle]);
+if (humanRefusal.status === 0) failures.push("a refused human build succeeded");
+if (humanRefusal.stdout.trim()) failures.push(`a refused human build wrote to standard output: ${JSON.stringify(humanRefusal.stdout.slice(0, 300))}`);
+if (!humanRefusal.stderr.trim()) failures.push("a refused human build wrote no reason to standard error");
+
 try {
   rmSync(directory, { recursive: true, force: true });
 } catch {
@@ -152,4 +192,4 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log(JSON.stringify({ bundle: true, native: true, attached: true, human: true, failure: true }));
+console.log(JSON.stringify({ bundle: true, native: true, attached: true, human: true, failure: true, refusal: true }));

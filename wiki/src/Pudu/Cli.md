@@ -375,6 +375,14 @@ elapsed seconds, and the ordered pipeline `stages`; artifact-specific fields suc
 stages reached before the failure, and exits nonzero. The same [[Pudu CLI Progress]] pipeline
 renders both shapes, so native and bundle builds cannot drift into different JSON.
 
+A build refused before it began answers too. `--native` with `--runtime`, `--app` without `--native`,
+an unknown `--target`, `--runtime` together with `--target`, and an unknown option on
+`pudu ios build` or `pudu android build` each write one `status: "error"` document naming the
+refusal, with no stages, and exit nonzero. The reason is also on standard error, so the human path
+still refuses in words alone: the document belongs to the JSON path, and the terminal belongs to a
+person. The flag was accepted, so standard output is being read for a JSON parse, and an empty
+stream there is a parse error standing where an outcome should be.
+
 ### Resolved Grill Log
 
 - **Q:** Refuse `--json` without `--native`? **A:** No; every build path honors it. _Rationale:_
@@ -384,5 +392,10 @@ renders both shapes, so native and bundle builds cannot drift into different JSO
 - **Q:** Emit JSON only on success? **A:** No; a failed build also emits one error document.
   _Rationale:_ a pipeline can parse the outcome without scraping human diagnostics, while the
   diagnostics themselves stay on standard error. _Rejected:_ empty standard output on failure.
+- **Q:** Does a refusal before the build began emit JSON? **A:** Yes; one `status: "error"` document
+  naming the refusal, with no stages. _Rationale:_ the `--json` flag was accepted, so the caller is
+  reading standard output for a JSON parse, and an empty stream is a parse error standing where an
+  outcome should be. _Rejected:_ writing nothing on standard output and leaving the caller to
+  discover the refusal from the exit status alone.
 
-Resolved Grill Log: [[Build JSON Gate]] covers every artifact and failure path.
+Resolved Grill Log: [[Build JSON Gate]] covers every artifact, every failure path, and every refusal.

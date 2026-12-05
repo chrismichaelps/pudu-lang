@@ -27,6 +27,7 @@ module Pudu.Cli.Progress
   , finishBuildPipeline
   , finishBuildPipelineWith
   , finishBuildPipelineFailed
+  , writeBuildRefusal
   , formatByteSize
   ) where
 
@@ -319,27 +320,7 @@ finishBuildPipelineDocument status pipeline summary details = do
   if pipelineJson pipeline
     then do
       stages <- reverse <$> readMVar (pipelineStages pipeline)
-      let esc t = "\"" <> Text.concatMap escapeJson t <> "\""
-          escapeJson c = case c of
-            '"' -> "\\\""
-            '\\' -> "\\\\"
-            '\n' -> "\\n"
-            '\r' -> "\\r"
-            '\t' -> "\\t"
-            '\b' -> "\\b"
-            '\f' -> "\\f"
-            _ | c < ' ' -> "\\u" <> Text.pack (padHex (showHex (ord c) ""))
-              | otherwise -> Text.singleton c
-          padHex hex = replicate (4 - length hex) '0' <> hex
-          round1 v = Text.pack (show (fromIntegral (round (v * 1000) :: Int) / 1000 :: Double))
-          stageJson s = "{\"name\":" <> esc (stageName s) <> ",\"ok\":" <> (if stageOk s then "true" else "false")
-            <> ",\"seconds\":" <> round1 (stageSeconds s)
-            <> maybe "" (\d -> ",\"detail\":" <> esc d) (stageDetail s) <> "}"
-          detailJson (k, v) = esc (Text.toLower k) <> ":" <> esc v
-          fields = ["\"status\":" <> esc status, "\"summary\":" <> esc summary, "\"elapsedSeconds\":" <> round1 totalSec]
-            <> map detailJson details
-            <> ["\"stages\":[" <> Text.intercalate "," (map stageJson stages) <> "]"]
-      TextIO.hPutStrLn stdout ("{" <> Text.intercalate "," fields <> "}")
+      TextIO.hPutStrLn stdout (buildOutcomeDocument status summary totalSec stages details)
       hFlush stdout
     else do
       let paint = pipelinePaint pipeline
@@ -349,6 +330,43 @@ finishBuildPipelineDocument status pipeline summary details = do
         let pad = Text.replicate (max 1 (12 - Text.length label)) " "
          in TextIO.hPutStrLn stderr ("  " <> paintDim paint label <> pad <> value)) details
       hFlush stderr
+
+{-| A build refused before it began still owes the caller one document. The
+    `--json` flag was accepted, so the caller is reading standard output for a
+    JSON parse, and an empty stream is not an answer: it is a parse error
+    standing where an outcome should be. The refusal says what was refused,
+    and the stages are empty because no stage began. -}
+writeBuildRefusal :: Text -> IO ()
+writeBuildRefusal summary = do
+  TextIO.hPutStrLn stdout (buildOutcomeDocument "error" summary 0 [] [])
+  hFlush stdout
+
+{-| The JSON encoding of a build's outcome. One place, so the pipeline's
+    document and a refusal before the pipeline began cannot disagree about the
+    shape, the escaping, or the order of the fields. -}
+buildOutcomeDocument :: Text -> Text -> Double -> [StageRecord] -> [(Text, Text)] -> Text
+buildOutcomeDocument status summary totalSec stages details =
+  let esc t = "\"" <> Text.concatMap escapeJson t <> "\""
+      escapeJson c = case c of
+        '"' -> "\\\""
+        '\\' -> "\\\\"
+        '\n' -> "\\n"
+        '\r' -> "\\r"
+        '\t' -> "\\t"
+        '\b' -> "\\b"
+        '\f' -> "\\f"
+        _ | c < ' ' -> "\\u" <> Text.pack (padHex (showHex (ord c) ""))
+          | otherwise -> Text.singleton c
+      padHex hex = replicate (4 - length hex) '0' <> hex
+      round1 v = Text.pack (show (fromIntegral (round (v * 1000) :: Int) / 1000 :: Double))
+      stageJson s = "{\"name\":" <> esc (stageName s) <> ",\"ok\":" <> (if stageOk s then "true" else "false")
+        <> ",\"seconds\":" <> round1 (stageSeconds s)
+        <> maybe "" (\d -> ",\"detail\":" <> esc d) (stageDetail s) <> "}"
+      detailJson (k, v) = esc (Text.toLower k) <> ":" <> esc v
+      fields = ["\"status\":" <> esc status, "\"summary\":" <> esc summary, "\"elapsedSeconds\":" <> round1 totalSec]
+        <> map detailJson details
+        <> ["\"stages\":[" <> Text.intercalate "," (map stageJson stages) <> "]"]
+   in "{" <> Text.intercalate "," fields <> "}"
 
 formatByteSize :: Integer -> Text
 formatByteSize bytes

@@ -71,6 +71,12 @@ export fn main() -> Int {
 
 A failed build still writes one document, with `status: "error"`, the stages it reached, and a nonzero exit status. The diagnostics remain on standard error. The same contract covers `pudu ios build --json` and `pudu android build --json`.
 
+A build refused before it began answers too. Asking for `--native` and `--runtime` together, for `--app` without `--native`, for an unknown `--target`, or for an unknown option writes one `status: "error"` document naming the refusal, with no stages, and exits nonzero. The reason is also on standard error, so the same command without `--json` still refuses in words alone.
+
+```json
+{"status":"error","summary":"--native compiles the program itself, so --runtime has nothing to attach; give --native alone","elapsedSeconds":0.0,"stages":[]}
+```
+
 ## Diagnostics
 
 Every diagnostic has a code, such as `E3033` for calling a member a module does not export. The code names one kind of mistake, and the message says where it happened and how to fix it.

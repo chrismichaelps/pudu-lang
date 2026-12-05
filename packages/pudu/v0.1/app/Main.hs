@@ -75,6 +75,7 @@ import Pudu.Cli.Progress
   , startBuildPipeline
   , startBuildPipelineJson
   , startPipelineStep
+  , writeBuildRefusal
   )
 import Pudu.Backend.Toolchain.App (AppRequest (..), BuildPhase (..), bundleIdentifier, compileAppWith)
 import Pudu.Backend.Toolchain.Assets (assetDirectory)
@@ -685,7 +686,12 @@ runMobileInit platformHint args = case parseInit Nothing Nothing Nothing args of
 
 runIosAction :: RenderStyle -> Bool -> [String] -> IO ()
 runIosAction style launch rest = case parseIosArgs Nothing Nothing Nothing Nothing False False rest of
-  Left problem -> hPutStrLn stderr ("pudu ios: " <> problem) >> exitFailure
+  Left problem -> do
+    hPutStrLn stderr ("pudu ios: " <> problem)
+    -- The flags are read before the build begins, so a refused command line
+    -- still owes the caller a document when it asked for one.
+    when ("--json" `elem` rest) $ writeBuildRefusal (Text.pack problem)
+    exitFailure
   Right (mFile, mOut, mEmitC, mUdid, isRelease, jsonOut) -> do
     entryPath <- case mFile of
       Just p -> pure p
@@ -799,7 +805,12 @@ runAndroidDoctor = do
 
 runAndroidAction :: RenderStyle -> Bool -> [String] -> IO ()
 runAndroidAction style launch rest = case parseAndroidArgs Nothing Nothing Nothing Nothing False False rest of
-  Left problem -> hPutStrLn stderr ("pudu android: " <> problem) >> exitFailure
+  Left problem -> do
+    hPutStrLn stderr ("pudu android: " <> problem)
+    -- The flags are read before the build begins, so a refused command line
+    -- still owes the caller a document when it asked for one.
+    when ("--json" `elem` rest) $ writeBuildRefusal (Text.pack problem)
+    exitFailure
   Right (mFile, mOut, mEmitC, mSerial, isX86, jsonOut) -> do
     entryPath <- case mFile of
       Just p -> pure p
@@ -1167,8 +1178,13 @@ runBuild style request
   appTarget value = value == simulatorTarget || value `elem` androidTargets
   -- An Android application is a package; an iOS one is a bundle.
   appExtension value = if value `elem` androidTargets then ".apk" else ".app"
+  -- A refused build still owes the caller one document when the caller asked
+  -- for one: the `--json` flag was accepted, so standard output is being read
+  -- for a JSON parse, and an empty stream is a parse error standing where an
+  -- outcome should be. The refusal says what was refused.
   refusal message = do
     hPutStrLn stderr ("pudu build: " <> message)
+    when (buildJson request) $ writeBuildRefusal (Text.pack message)
     exitFailure
 
 {-| Build the program as a native executable: the checked root module is
