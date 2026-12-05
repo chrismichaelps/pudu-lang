@@ -18,6 +18,7 @@ const REPOSITORY = "chrismichaelps/pudu-lang";
 const TARGETS = {
   "linux-amd64": { os: "Linux", arch: "x86-64", note: "Intel or AMD 64-bit" },
   "darwin-arm64": { os: "macOS", arch: "ARM64", note: "Apple silicon" },
+  "windows-amd64": { os: "Windows", arch: "x86-64", note: "Intel or AMD 64-bit" },
 };
 
 function argument(name, fallback) {

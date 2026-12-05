@@ -18,7 +18,7 @@ export fn page(siteUrl: Str, release: &Releases.Release) -> Html.Html {
   Layout.page(
     siteUrl,
     "Download Pudu " + release.version,
-    "Download Pudu " + release.version + " for macOS and Linux. Each archive carries the compiler and the standard library beside it.",
+    "Download Pudu " + release.version + " for macOS, Linux, and Windows. Each archive carries the compiler and the standard library beside it.",
     "/download",
     true,
     None,
@@ -120,7 +120,7 @@ fn more(release: &Releases.Release) -> H.Node {
   H.section().class("download-more").holding([
       H.div().class("download-more-item").holding([
           H.h3().says("Another platform"),
-          H.p().says("Windows is not supported yet, and no archive is published for Linux on ARM. Build the compiler from source; the repository's README gives the steps and the versions they need."),
+          H.p().says("No archive is published for Linux on ARM yet. Build the compiler from source; the repository's README gives the steps and the versions it needs."),
           H.a().href(Constants.REPOSITORY_URL).at("rel", "external noopener noreferrer").says("Build from source")
         ]),
       H.div().class("download-more-item").holding([

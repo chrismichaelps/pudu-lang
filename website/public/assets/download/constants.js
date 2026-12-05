@@ -12,4 +12,4 @@ export const TAB_CLASS = "download-tab";
 export const TABBED_CLASS = "is-tabbed";
 
 // Archive targets by operating system; each system ships one archive.
-export const TARGETS = { mac: "darwin-arm64", linux: "linux-amd64" };
+export const TARGETS = { mac: "darwin-arm64", linux: "linux-amd64", windows: "windows-amd64" };
