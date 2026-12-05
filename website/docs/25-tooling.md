@@ -59,6 +59,16 @@ export fn main() -> Int {
 
 `pudu test` discovers test programs under the paths it is given and runs each one.
 
+## Build output
+
+`pudu build --json` writes exactly one JSON document to standard output for every artifact: a bundle, a bundle attached with `--runtime`, a host runtime-pack build, a native executable, a static library, or an application. Live progress is suppressed; warnings and diagnostics go to standard error, so a CI job can parse standard output directly.
+
+```json
+{"status":"ok","summary":"Built app","elapsedSeconds":0.6,"target":"app","modules":"8","stages":[{"name":"Parse & typecheck","ok":true,"seconds":0.3,"detail":"8 modules"},{"name":"Write bundle","ok":true,"seconds":0.1}]}
+```
+
+A failed build still writes one document, with `status: "error"`, the stages it reached, and a nonzero exit status. The diagnostics remain on standard error. The same contract covers `pudu ios build --json` and `pudu android build --json`.
+
 ## Diagnostics
 
 Every diagnostic has a code, such as `E3033` for calling a member a module does not export. The code names one kind of mistake, and the message says where it happened and how to fix it.

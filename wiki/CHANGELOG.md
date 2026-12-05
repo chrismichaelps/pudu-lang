@@ -11,6 +11,11 @@ tags: [changelog]
 - Added `Flags`, `defaultFlags`, `compileWith`, inline flags `(?i)`/`(?m)`/`(?s)`, named capture groups `(?P<name>...)`/`(?<name>...)` with `captureNamed`/`groupNames`, text anchors `\A`/`\z`, `findAt`, `count`, `splitLimit`, and `matchText` (`@since("0.1.4")`) to `Std.Regex`.
 - Completed iOS and Android native parity: `Navigation.Popover` (style 5) on UIKit (`UIModalPresentationPopover`) and Android (`PuduNavigator`), `Gesture.DoubleTap` (bit 64) and `Gesture.Hover` (bit 128) on `pudu_ios_gesture.h` and `PuduGestures.java`, and nested scrolling (`Scroll.flagsWithNested` / `applyNested`, bit 3) on `pudu_ios_surface.h` and `PuduSurface.java`; updated [[Pudu Native iOS UI]] from `partial` to `covered`.
 
+## 2026-12-04 — `pudu build --json` answers with one document
+
+- `pudu build --json` now writes one JSON document for bundles, `--runtime` builds, host runtime-pack builds, native executables, static libraries, and applications; live progress is suppressed, and warnings and diagnostics move to standard error. A failed build writes a `status: "error"` document with the stages it reached. Native builds no longer append their closing sentence to the document. [[Pudu CLI]] · [[Pudu CLI Progress]]
+- `test/build-json.mjs` covers bundle, native, runtime-attached, human, and failed builds.
+
 ## 2026-12-04 — Ark moves to its own branch (#1116)
 
 - The engine namespace, its examples, fixtures, tests, benches and pages leave dev for the `ark` branch; dev ships only `Std`. [[ADR-0033-ark-on-its-own-branch]]

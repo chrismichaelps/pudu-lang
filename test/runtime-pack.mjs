@@ -97,15 +97,16 @@ writeFileSync(program, 'module Hello\n\nimport Std.Io as Io\n\nfn main() -> Int 
 
 // Asynchronous, because the stand-in server answers from this same process:
 // a synchronous child would hold the event loop the server needs.
-const build = (url, cache, target, output) =>
+const build = (url, cache, target, output, extra = []) =>
   new Promise((resolve) => {
-    const child = spawn(executable, ["build", program, "--target", target, "-o", output], {
+    const child = spawn(executable, ["build", program, "--target", target, "-o", output, ...extra], {
       env: { ...process.env, PUDU_RUNTIME_URL: url, PUDU_RUNTIME_CACHE: cache },
     });
+    let stdout = "";
     let stderr = "";
+    child.stdout.on("data", (chunk) => (stdout += chunk));
     child.stderr.on("data", (chunk) => (stderr += chunk));
-    child.stdout.resume();
-    child.on("close", (status) => resolve({ status, stderr }));
+    child.on("close", (status) => resolve({ status, stdout, stderr }));
   });
 
 const ranSays = (path) => spawnSync(path, [], { encoding: "utf8", env: {} }).stdout.trim();
@@ -145,6 +146,38 @@ try {
     const path = join(lambda, name);
     if (!existsSync(path) || readFileSync(path, "utf8") !== `library ${name}`) failures.push(`the function directory lacks ${name}`);
   }
+
+  // Both host targets honor --json, and each answers one document even though
+  // the function target writes several files.
+  const jsonPortable = join(directory, "portable-json");
+  const portableJson = await build(server.url, cache, "linux-musl-x86_64", jsonPortable, ["--json"]);
+  const portableDocument = (() => {
+    try {
+      return JSON.parse(portableJson.stdout);
+    } catch (problem) {
+      failures.push(`the portable JSON build did not write one document: ${problem.message}; got ${JSON.stringify(portableJson.stdout.slice(0, 300))}`);
+      return null;
+    }
+  })();
+  if (portableJson.status !== 0) failures.push(`the portable JSON build failed: ${portableJson.stderr}`);
+  else if (portableDocument?.status !== "ok") failures.push(`the portable JSON build status was ${JSON.stringify(portableDocument?.status)}`);
+  if (!existsSync(jsonPortable) || ranSays(jsonPortable) !== "hello from the pack") failures.push("the portable JSON build did not run");
+
+  const jsonLambda = join(directory, "function-json");
+  const lambdaJson = await build(server.url, cache, "lambda-x86_64", jsonLambda, ["--json"]);
+  const lambdaDocument = (() => {
+    try {
+      return JSON.parse(lambdaJson.stdout);
+    } catch (problem) {
+      failures.push(`the function JSON build did not write one document: ${problem.message}; got ${JSON.stringify(lambdaJson.stdout.slice(0, 300))}`);
+      return null;
+    }
+  })();
+  if (lambdaJson.status !== 0) failures.push(`the function JSON build failed: ${lambdaJson.stderr}`);
+  else if (lambdaDocument?.status !== "ok") failures.push(`the function JSON build status was ${JSON.stringify(lambdaDocument?.status)}`);
+  if (!existsSync(join(jsonLambda, "bootstrap")) || ranSays(join(jsonLambda, "bootstrap")) !== "hello from the pack") {
+    failures.push("the function JSON build has no runnable bootstrap");
+  }
   server.close();
 
   // Kept: a third build needs no server at all.
@@ -161,6 +194,17 @@ try {
   if (unreachable.status === 0 || !unreachable.stderr.includes("could not be fetched")) {
     failures.push(`an unreachable server said ${JSON.stringify(unreachable.stderr.trim())}`);
   }
+  const unreachableJson = await build("http://127.0.0.1:9/release", join(directory, "cache-unreachable-json"), "linux-musl-x86_64", join(directory, "out-unreachable-json"), ["--json"]);
+  const unreachableDocument = (() => {
+    try {
+      return JSON.parse(unreachableJson.stdout);
+    } catch (problem) {
+      failures.push(`an unreachable server in JSON mode did not write one document: ${problem.message}; got ${JSON.stringify(unreachableJson.stdout.slice(0, 300))}`);
+      return null;
+    }
+  })();
+  if (unreachableJson.status === 0) failures.push("an unreachable server succeeded in JSON mode");
+  else if (unreachableDocument?.status !== "error") failures.push(`an unreachable server in JSON mode reported ${JSON.stringify(unreachableDocument?.status)}`);
   const plainRemote = await build("http://example.com/release", join(directory, "cache-remote"), "linux-musl-x86_64", join(directory, "out-remote"));
   if (plainRemote.status === 0 || !plainRemote.stderr.includes("plain HTTP")) {
     failures.push(`plain HTTP to another machine said ${JSON.stringify(plainRemote.stderr.trim())}`);

@@ -344,3 +344,26 @@ the root module's exported functions become C functions declared in
 `apiPaths` backs `pudu api --json`. It refuses with no output when any compiled program has errors, and otherwise writes the document from `apiIndex` in [[Cli Api]]: schema 2, with each export's documentation shape, stability, `since`, `deprecated` and members. `version`, `module` and `name` keep their schema-1 meaning.
 
 `apiCheckPaths` backs `pudu api check --baseline <index.json> <files>`, routed from `main` next to the plain `api --json` route. It refuses with `no files given` when no path follows the baseline, and with `compilation failed` when any compiled program has errors. Otherwise it reads the baseline file, runs `apiCheck` of [[Cli Api]] against `apiIndex` of the current programs, writes the report to standard output, and exits with a failure status when the flag is set (verdict breaking or since-rewritten). A baseline that is not JSON is reported on standard error with the `pudu api check:` prefix and exits with a failure status. The classification itself is in [[Lifecycle Compat]].
+
+## Structured build output
+
+`pudu build --json` writes exactly one JSON document to standard output for every artifact the
+command can produce: a bundle, a bundle attached to `--runtime`, a host runtime-pack build, a
+native executable, a static library, and an application. Live progress is suppressed; warnings and
+diagnostics go to standard error. A successful document carries `status: "ok"`, a `summary`, the
+elapsed seconds, and the ordered pipeline `stages`; artifact-specific fields such as `target` and
+`modules` follow. A failed build carries `status: "error"`, a summary, the elapsed seconds, and the
+stages reached before the failure, and exits nonzero. The same [[Pudu CLI Progress]] pipeline
+renders both shapes, so native and bundle builds cannot drift into different JSON.
+
+### Resolved Grill Log
+
+- **Q:** Refuse `--json` without `--native`? **A:** No; every build path honors it. _Rationale:_
+  the flag is advertised for `pudu build`, and a CI job should not need a different output mode
+  for a bundle than for a native executable. _Rejected:_ silently ignoring the flag; a refusal
+  that leaves the documented option unusable for the default build.
+- **Q:** Emit JSON only on success? **A:** No; a failed build also emits one error document.
+  _Rationale:_ a pipeline can parse the outcome without scraping human diagnostics, while the
+  diagnostics themselves stay on standard error. _Rejected:_ empty standard output on failure.
+
+Resolved Grill Log: [[Build JSON Gate]] covers every artifact and failure path.
