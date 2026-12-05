@@ -19,7 +19,7 @@ Visual system: [[website stylesheet]]. Content: [[website documentation pages]].
 Live package source selection and public declaration search: [[website Service LiveFiles]] · [[website Service LivePackages]] · [[website Service PackageSearch]].
 
 Delivery surfaces: [[Vercel output builder]] · [[Linux Pudu renderer builder]] ·
-[[Musl Runtime Workflow]] · [[Musl Runtime Builder]] · [[website regression suite]] · [[website application suite]] · [[website package search suite]] · [[website live packages suite]] · [[website live pages suite]] · [[website live stand]] · [[website live network check]] · [[website Markdown suite]] · [[website declarations suite]] · [[Syntax parity test]] ·
+[[Musl Runtime Workflow]] · [[Musl Runtime Builder]] · [[website regression suite]] · [[website application suite]] · [[website package search suite]] · [[website live packages suite]] · [[website live pages suite]] · [[website live stand]] · [[website live network check]] · [[website Markdown suite]] · [[website declarations suite]] · [[Syntax parity test]] · [[Catalogue Normalizer Tests]] ·
 [[Website Operations]] · [[Package snapshot generator]] · [[Package snapshot GitHub client]] ·
 [[Package topic discovery]] · [[Package snapshot cache]].
 
