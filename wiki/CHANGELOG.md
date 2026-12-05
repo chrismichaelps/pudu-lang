@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-04 — `pudu search` refuses a missing query
+
+- `pudu search` with no query, or only whitespace, is refused before any package lookup; [[Pudu CLI Publish]] refuses an empty or whitespace-only word list again, so a missing query cannot become a topic-only GitHub search. Declaration search still requires source paths and package search still takes words alone.
+- `test/package-registry.py` proves `pudu search` with no query, and with an empty query, makes no GitHub request.
+
 ## 2026-12-04 — RE2-style C11 `Std.Regex` kernels and full iOS/Android native parity
 
 - Replaced `Std.Regex`'s backtracking VM with a Google RE2-inspired linear-time Thompson NFA (`pudu_regex_is_match`) and leftmost-first PikeVM (`pudu_regex_find_slots`) in [[Backend Runtime Kernel Regex]] and [[Pudu Eval Regex]], with literal-prefix `memchr` acceleration and strict $O(N \cdot M)$ execution immune to `(a+)+$` catastrophic backtracking.

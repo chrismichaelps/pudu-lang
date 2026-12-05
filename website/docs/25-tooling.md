@@ -33,6 +33,8 @@ Everything is one command: `pudu`. It checks, runs, tests, formats, and document
 | `pudu lsp` | speaks the language server protocol over standard input and output |
 | `pudu version` | prints the version |
 
+`pudu search` has two forms. Words alone search published packages; a query followed by source paths searches those files for a declaration. With no query at all, or only whitespace, it reports `pudu search: no query given` and exits without contacting GitHub.
+
 ## Formatting
 
 There is one format, and `pudu fmt` writes it: two-space indentation, braces on the line that opens them, and trailing commas in multiline lists. The formatter only moves whitespace — the tokens it writes are the tokens it read — so formatting never changes what a program means. `pudu fmt --check` makes a good gate in continuous integration.

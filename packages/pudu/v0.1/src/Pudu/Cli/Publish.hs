@@ -74,7 +74,11 @@ runPublishCommand command arguments = do
     "login" -> login base api (Text.pack <$> lookup "--token" options) (("--private", "") `elem` options)
     "logout" -> logout base
     "whoami" -> whoami base api
-    "search" -> search api (Text.unwords (map Text.pack positional))
+    "search" ->
+      let words' = Text.unwords (map Text.pack positional)
+       in if null (Text.words words')
+            then failWith "search" "no query given"
+            else search api words'
     "release" -> case (positional, root, manifest) of
       ([version], Just r, Just m) -> release base api r m (Text.pack version) (lookup "--notes" options)
       ([_], _, _) -> failWith command "there is no pudu.toml here or above; run pudu init to start a project"
