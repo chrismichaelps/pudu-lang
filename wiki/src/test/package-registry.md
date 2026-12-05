@@ -10,7 +10,7 @@ aliases: [Package end-to-end suite]
 Real bare git repositories reached through `PUDU_GITHUB_URL=file://…`, and a stand-in for the GitHub
 REST API (`PUDU_GITHUB_API`): the account behind a token, topics, releases, search by topic, tags,
 contents, commits, and archives. It drives release without and with a login (tag, push, GitHub
-release, topic), search, install under the minimum release age, a tag whose manifest gives another
+release, topic), search (including no-query and empty-query refusals that make no request), install under the minimum release age, a tag whose manifest gives another
 version, the locked commit and tree digest, warm and offline installs with the repository unreachable,
 a force-moved tag, update and upgrade, a deleted tag with and without a lock, a missing repository, a
 damaged cached checkout, the website's snapshot from the API, a release that names its modules outside

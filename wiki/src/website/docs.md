@@ -31,6 +31,9 @@ on 2026-09-22. A foreign
 block's owned handle is shown as a `text` block, because no library the example gate can rely on
 hands one back.
 
+The reference chapter on tooling states the two forms of `pudu search`, so a reader learns the
+command's surface from the documentation rather than from the compiler's source.
+
 Resolved Grill Log: the private book was not used as a source, because it is gitignored and must not
 be published. The pages are written from the distilled grammar, the semantics, the standard library's
 own signatures, and running programs. An example that failed was corrected in the page rather than

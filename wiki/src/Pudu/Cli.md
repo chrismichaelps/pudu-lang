@@ -339,6 +339,25 @@ reported as `E6006` and retains its contents.
 the root module's exported functions become C functions declared in
 `pudu_program.h`.
 
+## Search dispatch
+
+`pudu search` has one argument surface and two meanings. With no words, or only whitespace, it is a
+usage error and never reaches the network: the dispatcher refuses the no-argument form before the
+package-command branch, and [[Pudu CLI Publish]] refuses an empty or whitespace-only word list again
+so no caller can turn a missing query into a topic-only GitHub search. A query followed by existing
+source paths selects declaration search; a
+query alone selects package search. The explicit search branches precede the generic publish
+branch, so adding a command to `publishCommands` cannot silently capture `search` again.
+
+### Resolved Grill Log
+
+- **Q:** Make `pudu search` with no words an empty package search? **A:** No; refuse it before any
+  lookup. _Rationale:_ an empty query cannot answer a question and would spend a network request
+  reporting nothing. _Rejected:_ relying on GitHub to reject the empty query.
+
+Resolved Grill Log: [[Package end-to-end suite]] covers the no-query and empty-query refusals and
+proves that neither makes a request.
+
 ## Machine-readable API index (#1084)
 
 `apiPaths` backs `pudu api --json`. It refuses with no output when any compiled program has errors, and otherwise writes the document from `apiIndex` in [[Cli Api]]: schema 2, with each export's documentation shape, stability, `since`, `deprecated` and members. `version`, `module` and `name` keep their schema-1 meaning.
