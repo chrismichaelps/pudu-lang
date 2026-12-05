@@ -93,6 +93,14 @@ file.
   took longer than the two-minute default once. The limit bounds a hung
   compiler, not a correct translation.
 
+## Build output contract
+
+The runtime job runs [[Build JSON Gate]] after the bundle gate, so every build artifact and failure
+path is checked against the final compiler binary.
+
+Resolved Grill Log: the JSON contract is a CLI surface, so it belongs beside the existing build
+gates, where a change to a build path is caught by the same run that builds it.
+
 ## Markdown-only changes start no run
 
 Pull requests and pushes whose every changed file is Markdown (`**/*.md`) are

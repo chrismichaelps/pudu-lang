@@ -14,9 +14,9 @@ aliases: [Repository Gates]
 
 Run the production release checks in a fixed order and report every failing gate: warning-free
 optimized build, optimized full suite, Pudu formatting, diagnostic identities, API coverage, live
-language-server sessions, documentation parity, the generated-project workflow, a real lint
-command whose clean and failing exit statuses plus JSON output are checked outside the test runner,
-and the peak memory of the file-streaming readers at ten times the input.
+language-server sessions, documentation parity, the generated-project workflow, [[Build JSON Gate]],
+a real lint command whose clean and failing exit statuses plus JSON output are checked outside the
+test runner, and the peak memory of the file-streaming readers at ten times the input.
 
 [[Concurrent Release Gate]] checks that the bounded concurrency helpers keep live memory flat
 across repeated calls.

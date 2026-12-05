@@ -120,6 +120,8 @@ run 'pudu install adds, moves, restores, and removes packages as a terminal uses
   bash -c 'python3 test/package-install.py --pudu "$PUDU"'
 run 'a generated project works outside the repository' \
   bash -c 'node test/scaffold.mjs "$PUDU"'
+run 'every build answers one machine-readable JSON document' \
+  bash -c 'node test/build-json.mjs "$PUDU"'
 run 'typed lint findings and safe fixes work through the real CLI' \
   bash -c 'node test/lint.mjs "$PUDU"'
 run 'the language server answers a real session' \

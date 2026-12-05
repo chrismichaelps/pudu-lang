@@ -47,6 +47,7 @@ tags: [moc, module]
 
 
 - [[Bundle Environment Gate]] — exact environment ownership through both bundle execution paths.
+- [[Build JSON Gate]] — one machine-readable document for every `pudu build --json` artifact, and no human text on standard output.
 
 - [[Uses Channel Wait]] — explicit bounded channel outcomes and preserved payloads.
 
