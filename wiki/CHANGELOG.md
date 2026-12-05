@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-05 — A refused build answers with a document too
+
+- A build refused before it began now writes one `status: "error"` document on standard output, naming the refusal, with no stages, and exits nonzero. `--native` with `--runtime`, `--app` without `--native`, an unknown `--target`, `--runtime` together with `--target`, and an unknown option on `pudu ios build` or `pudu android build` are covered. The flag was accepted, so standard output is being read for a JSON parse, and an empty stream there is a parse error standing where an outcome should be. The human path still refuses in words alone. [[Pudu CLI]] · [[Pudu CLI Progress]]
+- [[Pudu CLI Progress]] writes every document — the pipeline's success, the pipeline's failure, and the refusal — with one encoder, so the shape, the escaping, and the order of the fields cannot drift apart between them.
+- `test/build-json.mjs` covers the refusals and the human refusal path.
+
 ## 2026-12-04 — `pudu search` refuses a missing query
 
 - `pudu search` with no query, or only whitespace, is refused before any package lookup; [[Pudu CLI Publish]] refuses an empty or whitespace-only word list again, so a missing query cannot become a topic-only GitHub search. Declaration search still requires source paths and package search still takes words alone.

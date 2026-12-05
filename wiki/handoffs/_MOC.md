@@ -5,6 +5,7 @@ tags: [moc, handoff]
 
 # Handoff Map
 
+- [[2026-12-05-build-json-refusal]] — a build refused before it began answers with a document too, so a JSON reader never finds an empty stream.
 - [[2026-12-04-cli-search-build-json]] — the `pudu search` usage guard, one-document `pudu build --json`, and a catalogue generator that survives a small machine.
 
 - [[983-device]] — device facts, network reachability and keep-awake (#983).
