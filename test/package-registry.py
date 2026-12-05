@@ -262,6 +262,12 @@ def main():
         (lib / "pudu.toml").write_text(manifest)
         code, out = run(["search", "json"], lib)
         check("search finds the package by its topic", code == 0 and "@alice/json-kit" in out, out)
+        GitHub.seen.clear()
+        code, out = run(["search"], lib)
+        check("search without a query is refused before contacting GitHub", code != 0 and "no query given" in out and not GitHub.seen, out)
+        GitHub.seen.clear()
+        code, out = run(["search", ""], lib)
+        check("search with an empty query is refused before contacting GitHub", code != 0 and "no query given" in out and not GitHub.seen, out)
 
         app = work / "app"
         write(app / "pudu.toml", '[package]\nname = "app"\n')

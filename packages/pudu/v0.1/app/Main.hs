@@ -490,12 +490,19 @@ runCommand = do
     ("test" : paths) -> testPaths style paths
     ("desktop" : rest) -> runDesktop style rest
     {-| `search` names two commands. Source paths after the query select the
-        declaration search; words alone search published packages. -}
+        declaration search; words alone search published packages. The empty
+        form is a usage error here, before any command branch can reach the
+        network, and [[Pudu CLI Publish]] refuses it again for callers that do
+        not come through this dispatcher. -}
+    ("search" : []) -> do
+      hPutStrLn stderr "pudu search: no query given"
+      exitFailure
     ("search" : query : paths@(_ : _)) -> do
       local <- and <$> traverse doesPathExist paths
       if local
         then searchPaths (Text.pack query) paths
         else runPublishCommand "search" (query : paths)
+    ("search" : query : []) -> runPublishCommand "search" [query]
     (command : rest) | command `elem` packageCommands -> runPackageCommand command rest
     (command : rest) | command `elem` publishCommands -> runPublishCommand command rest
     ("init" : initArgs) -> case initArguments initArgs of
@@ -516,10 +523,6 @@ runCommand = do
     ("doc" : "--json" : paths) -> documentPaths JsonOutput paths
     ("doc" : "--html" : paths) -> documentPaths HtmlOutput paths
     ("doc" : paths) -> documentPaths TextOutput paths
-    ("search" : query : paths) -> searchPaths (Text.pack query) paths
-    ("search" : []) -> do
-      hPutStrLn stderr "pudu search: no query given"
-      exitFailure
     ("--version" : _) -> TextIO.putStrLn versionLine
     ("version" : _) -> TextIO.putStrLn versionLine
     ("--help" : _) -> usage
