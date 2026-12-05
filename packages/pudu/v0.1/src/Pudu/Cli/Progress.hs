@@ -26,17 +26,20 @@ module Pudu.Cli.Progress
   , runPipelineStep
   , finishBuildPipeline
   , finishBuildPipelineWith
+  , finishBuildPipelineFailed
   , formatByteSize
   ) where
 
 import Control.Concurrent (ThreadId, forkIO, killThread, threadDelay)
 import Control.Concurrent.MVar (MVar, modifyMVar_, newMVar, readMVar, withMVar)
 import Control.Monad (when)
+import Data.Char (ord)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
 import Data.Time.Clock (UTCTime, diffUTCTime, getCurrentTime)
+import Numeric (showHex)
 import Pudu.Package.Identity (renderPackageId)
 import Pudu.Package.Progress (Event (..), Progress (..))
 import System.Environment (lookupEnv)
@@ -299,19 +302,41 @@ finishBuildPipeline :: BuildPipeline -> Text -> IO ()
 finishBuildPipeline pipeline summary = finishBuildPipelineWith pipeline summary []
 
 finishBuildPipelineWith :: BuildPipeline -> Text -> [(Text, Text)] -> IO ()
-finishBuildPipelineWith pipeline summary details = do
+finishBuildPipelineWith pipeline summary details =
+  finishBuildPipelineDocument "ok" pipeline summary details
+
+{-| Close a pipeline that stopped at a failed stage. The document keeps the
+    stages that did complete so a CI reader can see where the build stopped;
+    the diagnostics themselves stay on standard error. -}
+finishBuildPipelineFailed :: BuildPipeline -> Text -> IO ()
+finishBuildPipelineFailed pipeline summary =
+  finishBuildPipelineDocument "error" pipeline summary []
+
+finishBuildPipelineDocument :: Text -> BuildPipeline -> Text -> [(Text, Text)] -> IO ()
+finishBuildPipelineDocument status pipeline summary details = do
   now <- getCurrentTime
   let totalSec = elapsed now (pipelineStartedAt pipeline)
   if pipelineJson pipeline
     then do
       stages <- reverse <$> readMVar (pipelineStages pipeline)
-      let esc t = "\"" <> Text.concatMap (\c -> case c of '"' -> "\\\""; '\\' -> "\\\\"; '\n' -> "\\n"; _ -> Text.singleton c) t <> "\""
+      let esc t = "\"" <> Text.concatMap escapeJson t <> "\""
+          escapeJson c = case c of
+            '"' -> "\\\""
+            '\\' -> "\\\\"
+            '\n' -> "\\n"
+            '\r' -> "\\r"
+            '\t' -> "\\t"
+            '\b' -> "\\b"
+            '\f' -> "\\f"
+            _ | c < ' ' -> "\\u" <> Text.pack (padHex (showHex (ord c) ""))
+              | otherwise -> Text.singleton c
+          padHex hex = replicate (4 - length hex) '0' <> hex
           round1 v = Text.pack (show (fromIntegral (round (v * 1000) :: Int) / 1000 :: Double))
           stageJson s = "{\"name\":" <> esc (stageName s) <> ",\"ok\":" <> (if stageOk s then "true" else "false")
             <> ",\"seconds\":" <> round1 (stageSeconds s)
             <> maybe "" (\d -> ",\"detail\":" <> esc d) (stageDetail s) <> "}"
           detailJson (k, v) = esc (Text.toLower k) <> ":" <> esc v
-          fields = ["\"status\":\"ok\"", "\"summary\":" <> esc summary, "\"elapsedSeconds\":" <> round1 totalSec]
+          fields = ["\"status\":" <> esc status, "\"summary\":" <> esc summary, "\"elapsedSeconds\":" <> round1 totalSec]
             <> map detailJson details
             <> ["\"stages\":[" <> Text.intercalate "," (map stageJson stages) <> "]"]
       TextIO.hPutStrLn stdout ("{" <> Text.intercalate "," fields <> "}")

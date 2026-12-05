@@ -329,6 +329,8 @@ jobs:
       # is under test is that the built file needs nothing from around it.
       - name: Verify a built program runs with nothing installed
         run: node test/build-bundle.mjs "$PUDU"
+      - name: Verify every build answers one JSON document
+        run: node test/build-json.mjs "$PUDU"
       # Against libraries nobody here wrote, in the shapes their own headers
       # declare. Every other foreign fixture calls a shim from `cbits`, which
       # can be given whatever signature the boundary happens to admit.

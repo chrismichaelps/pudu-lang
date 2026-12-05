@@ -20,7 +20,9 @@ Checked: `linux-musl-x86_64` fetched, verified, attached, and run; `lambda-x86_6
 `bootstrap` with the loader and libraries beside it; the kept pack reused with no request; and
 refusals for a tampered file, a file the manifest does not list, a runtime from other sources, a
 file that is not gzip, an unpublished release, an unreachable server, plain HTTP to another machine,
-an unknown target, and `--target` with `--runtime`. Builds run asynchronously because the server
+an unknown target, and `--target` with `--runtime`. Both host targets also build with `--json` and
+answer one document, including the multi-file function directory; an unreachable server answers a
+`status: "error"` document instead of human text. Builds run asynchronously because the server
 answers from the gate's own process.
 
 ## Referenced by

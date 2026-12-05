@@ -65,9 +65,11 @@ import Pudu.Backend.Target (NativeTarget (..), TargetRefusal (..), nativeTargetN
 import Pudu.Cli.Api (apiCheck, apiIndex)
 import Pudu.Cli.Doctor (runDoctor)
 import Pudu.Cli.Progress
-  ( failPipelineStep
+  ( BuildPipeline
+  , failPipelineStep
   , finishBuildPipeline
   , finishBuildPipelineWith
+  , finishBuildPipelineFailed
   , finishPipelineStep
   , formatByteSize
   , startBuildPipeline
@@ -1151,10 +1153,10 @@ runBuild style request
                 (buildEmitC request) (buildJson request) (Just (platform, False))
         Nothing -> refusal ("--target with --native needs one of: " <> intercalate ", " (map Text.unpack nativeTargetNames))
   | otherwise = case (buildRuntime request, buildTarget request) of
-      (Nothing, Nothing) -> buildProgram style (buildPath request) target Nothing
-      (Just runtime, Nothing) -> buildProgram style (buildPath request) target (Just runtime)
+      (Nothing, Nothing) -> buildBundle style request target Nothing
+      (Just runtime, Nothing) -> buildBundle style request target (Just runtime)
       (Nothing, Just value) -> case Pack.targetNamed value of
-        Just host -> buildForHost style (buildPath request) (buildOutput request) host
+        Just host -> buildForHost style (buildPath request) (buildOutput request) host (buildJson request)
         Nothing -> refusal ("--target needs one of: " <> intercalate ", " Pack.targetNames <> " (or, with --native, " <> intercalate ", " (map Text.unpack nativeTargetNames) <> ")")
       (Just _, Just _) -> refusal "--runtime and --target both name a runtime; give one"
  where
@@ -1188,37 +1190,40 @@ buildNativeProgram style path target emitCPath jsonOut requested = do
   startPipelineStep pipeline "Parse & typecheck"
   program <- compileProgram path
   let diagnostics = programDiagnostics program
+      failBuild reported = do
+        failPipelineStep pipeline Nothing
+        emitBuildDiagnostics jsonOut style program reported
+        when jsonOut $ finishBuildPipelineFailed pipeline "Build failed"
+        exitFailure
+      failBuildMessage message = do
+        failPipelineStep pipeline Nothing
+        hPutStrLn stderr message
+        when jsonOut $ finishBuildPipelineFailed pipeline "Build failed"
+        exitFailure
   if hasErrors diagnostics
-    then do
-      failPipelineStep pipeline Nothing
-      TextIO.putStrLn (renderProgramDiagnostics style program diagnostics)
-      exitFailure
+    then failBuild diagnostics
     else do
       finishPipelineStep pipeline (Just (Text.pack (show (length (maybe [] id (programNativeModules program)))) <> " modules"))
       unless (null diagnostics) $
-        TextIO.putStrLn (renderProgramDiagnostics style program diagnostics)
+        emitBuildDiagnostics jsonOut style program diagnostics
       case rootCompileResult program >>= compileModule of
-        Nothing -> do
-          hPutStrLn stderr "pudu build: the program produced no module"
-          exitFailure
+        Nothing -> failBuildMessage "pudu build: the program produced no module"
         Just parsed -> do
+          let failParsed reported = failBuild reported
+              failToolchain failure =
+                failParsed [toolchainDiagnostic (moduleSpan parsed) failure]
           startPipelineStep pipeline "Lower core & monomorphize"
           lowered <- evaluate (lowering entryPointName (maybe [] id (programNativeModules program)))
           case lowered of
-            LowerRefused refusals -> do
-              failPipelineStep pipeline Nothing
-              TextIO.putStrLn (renderProgramDiagnostics style program refusals)
-              exitFailure
+            LowerRefused refusals -> failParsed refusals
             Lowered core -> do
               finishPipelineStep pipeline Nothing
               startPipelineStep pipeline "Lower frames & emit C11"
               emitted <- evaluate (lowerFrames core >>= emitUnit form versionText (programSources program))
               case emitted of
                 Left failure -> do
-                  failPipelineStep pipeline Nothing
                   let at = maybe (moduleSpan parsed) id (frameFaultSpan failure)
-                  TextIO.putStrLn (renderProgramDiagnostics style program [Native.nativeRefusal at (frameFaultMessage failure)])
-                  exitFailure
+                  failParsed [Native.nativeRefusal at (frameFaultMessage failure)]
                 Right unit -> do
                   let src = emittedSource unit
                       cBytes = toInteger (Text.length src)
@@ -1235,19 +1240,19 @@ buildNativeProgram style path target emitCPath jsonOut requested = do
                       startPipelineStep pipeline "Compile native executable"
                       compiled <- compileNative ToolchainRequest{toolchainSource = src, toolchainOutput = target}
                       case compiled of
-                        Left failure -> failPipelineStep pipeline Nothing >> toolchainFailed style program (moduleSpan parsed) failure
+                        Left failure -> failToolchain failure
                         Right warnings -> do
                           finishPipelineStep pipeline Nothing
                           finishBuildPipeline pipeline ("Built " <> Text.pack target)
                           unless (Text.null (Text.strip warnings)) $
-                            TextIO.putStrLn warnings
-                          TextIO.putStrLn (Text.pack target <> ": a native executable")
+                            emitBuildWarning jsonOut warnings
+                          unless jsonOut $
+                            TextIO.putStrLn (Text.pack target <> ": a native executable")
                     Just (chosen, app) -> case targetRefusals chosen (emittedParts unit) (emittedLibraries unit) of
-                      refusals@(_ : _) -> do
+                      refusals@(_ : _) ->
                         let name = nativeTargetName chosen
-                        TextIO.putStrLn (renderProgramDiagnostics style program
-                          [Native.targetRefusal (moduleSpan parsed) name (refusedConstruct refused) (refusedReason refused) | refused <- refusals])
-                        exitFailure
+                         in failParsed
+                              [Native.targetRefusal (moduleSpan parsed) name (refusedConstruct refused) (refusedReason refused) | refused <- refusals]
                       [] | app -> do
                         let name = programName
                         assets <- assetDirectory path
@@ -1263,11 +1268,10 @@ buildNativeProgram style path target emitCPath jsonOut requested = do
                             identityProblems = either id (const []) identified
                             identity = either (const fallback) id identified
                             releaseCfg = maybe defaultReleaseConfig (\root -> releaseConfigOf root (manifestAppEntries manifest)) mRoot
-                        unless (null problems && null identityProblems) $ do
-                          TextIO.putStrLn (renderProgramDiagnostics style program
-                            (map (permissionDiagnostic at) problems <> [Native.identityRefused at key line reason | IdentityProblem key line reason <- identityProblems]))
-                          exitFailure
-                        mapM_ (TextIO.putStrLn . Native.permissionUnused) unused
+                        unless (null problems && null identityProblems) $
+                          failParsed
+                            (map (permissionDiagnostic at) problems <> [Native.identityRefused at key line reason | IdentityProblem key line reason <- identityProblems])
+                        mapM_ (emitBuildWarning jsonOut . Native.permissionUnused) unused
                         let onPhase phase = case phase of
                               PhaseStart label -> startPipelineStep pipeline label
                               PhaseDone detail -> finishPipelineStep pipeline detail
@@ -1279,7 +1283,7 @@ buildNativeProgram style path target emitCPath jsonOut requested = do
                           , appIdentity = identity, appPermissions = permissions
                           , appNative = nativePlugins }
                         case compiled of
-                          Left failure -> toolchainFailed style program (moduleSpan parsed) failure
+                          Left failure -> failToolchain failure
                           Right (warnings, findings) -> do
                             binSz <- try (getFileSize (target </> Text.unpack name)) :: IO (Either IOException Integer)
                             let binaryNote = either (const "built") (\b -> formatByteSize b <> " (-Os, dead-stripped, stripped)") binSz
@@ -1297,34 +1301,30 @@ buildNativeProgram style path target emitCPath jsonOut requested = do
                                   ]
                             finishBuildPipelineWith pipeline ("Built " <> Text.pack target) summaryRows
                             unless (Text.null warnings) $
-                              TextIO.putStrLn warnings
-                            mapM_ (TextIO.putStrLn . Native.ledgerWarning) findings
+                              emitBuildWarning jsonOut warnings
+                            mapM_ (emitBuildWarning jsonOut . Native.ledgerWarning) findings
                             unless jsonOut $
                               TextIO.putStrLn (Text.pack target <> ": an application for " <> nativeTargetName chosen <> ", identified as " <> identityIdentifier identity)
                       [] -> do
                         startPipelineStep pipeline "Compile static library"
                         compiled <- compileLibrary LibraryRequest{librarySource = src, libraryOutput = target, libraryTarget = chosen, libraryExports = emittedExports unit}
                         case compiled of
-                          Left failure -> failPipelineStep pipeline Nothing >> toolchainFailed style program (moduleSpan parsed) failure
+                          Left failure -> failToolchain failure
                           Right products -> do
                             finishPipelineStep pipeline Nothing
                             finishBuildPipeline pipeline ("Built " <> Text.pack target)
                             unless (Text.null (libraryWarnings products)) $
-                              TextIO.putStrLn (libraryWarnings products)
-                            mapM_ (TextIO.putStrLn . Native.ledgerWarning) (libraryFindings products)
-                            TextIO.putStrLn (Text.pack target <> ": a static library for " <> nativeTargetName chosen
-                              <> ", entered through pudu_program_run in " <> Text.pack (libraryHeader products))
-                            unless (null (libraryLinks products)) $
-                              TextIO.putStrLn ("link the host with: " <> Text.unwords (libraryLinks products))
+                              emitBuildWarning jsonOut (libraryWarnings products)
+                            mapM_ (emitBuildWarning jsonOut . Native.ledgerWarning) (libraryFindings products)
+                            unless jsonOut $ do
+                              TextIO.putStrLn (Text.pack target <> ": a static library for " <> nativeTargetName chosen
+                                <> ", entered through pudu_program_run in " <> Text.pack (libraryHeader products))
+                              unless (null (libraryLinks products)) $
+                                TextIO.putStrLn ("link the host with: " <> Text.unwords (libraryLinks products))
  where
   platform = fst <$> requested
   form = maybe ExecutableEntry (const EmbeddedEntry) platform
   lowering = maybe lowerProgram (const lowerLibrary) platform
-
-toolchainFailed :: RenderStyle -> ProgramResult -> Span -> ToolchainFailure -> IO ()
-toolchainFailed style program spanValue failure = do
-  TextIO.putStrLn (renderProgramDiagnostics style program [toolchainDiagnostic spanValue failure])
-  exitFailure
 
 {-| The native toolchain's failure as a diagnostic, spanned at the root module
     so the ordinary renderer shows the file being built. -}
@@ -1348,21 +1348,52 @@ permissionDiagnostic spanValue problem = case problem of
   Unknown key line -> Native.permissionUnknown spanValue key line
   ReasonMissing key line -> Native.permissionReasonMissing spanValue key line
 
-buildProgram :: RenderStyle -> FilePath -> FilePath -> Maybe FilePath -> IO ()
-buildProgram style path target runtime = do
+{-| Build a bundle for this compiler, optionally onto a runtime. -}
+buildBundle :: RenderStyle -> BuildRequest -> FilePath -> Maybe FilePath -> IO ()
+buildBundle style request target runtime = do
+  pipeline <-
+    if buildJson request
+      then Just <$> startBuildPipelineJson (Text.pack (defaultTargetName (buildPath request))) "bundle" 2
+      else pure Nothing
+  modules <- buildProgram style (buildPath request) target runtime pipeline
+  finishBundleBuild pipeline target modules
+
+finishBundleBuild :: Maybe BuildPipeline -> FilePath -> Int -> IO ()
+finishBundleBuild pipeline target modules = case pipeline of
+  Nothing ->
+    TextIO.putStrLn
+      (Text.pack target <> " (" <> Text.pack (show modules) <> " modules)")
+  Just finished ->
+    finishBuildPipelineWith finished ("Built " <> Text.pack target)
+      [("Target", Text.pack target), ("Modules", Text.pack (show modules))]
+
+{-| Compile and write one bundle. The pipeline is present only for `--json`;
+    its stages are the two operations a bundle build actually performs, so a
+    structured build says where it stopped just as a native build does. -}
+buildProgram :: RenderStyle -> FilePath -> FilePath -> Maybe FilePath -> Maybe BuildPipeline -> IO Int
+buildProgram style path target runtime pipeline = do
+  let jsonOut = maybe False (const True) pipeline
+      startStep label = forM_ pipeline (`startPipelineStep` label)
+      finishStep detail = forM_ pipeline (`finishPipelineStep` detail)
+      failBuild message = do
+        forM_ pipeline (`failPipelineStep` Nothing)
+        forM_ pipeline (`finishBuildPipelineFailed` message)
+        exitFailure
+  startStep "Parse & typecheck"
   collecting <- openCollectingCache Map.empty
   program <- compileProgramCached collecting path
   products <- collectedEntries collecting
   let diagnostics = programDiagnostics program
   unless (null diagnostics) $
-    TextIO.putStrLn (renderProgramDiagnostics style program diagnostics)
+    emitBuildDiagnostics jsonOut style program diagnostics
   if hasErrors diagnostics
-    then exitFailure
+    then failBuild "Build failed"
     else case programRoot program of
       Nothing -> do
         hPutStrLn stderr "pudu build: the program produced no module"
-        exitFailure
+        failBuild "Build failed"
       Just entry -> do
+        finishStep (Just (Text.pack (show (length (programNamedSources program))) <> " modules"))
         -- Products go wherever they will be read as they were written: onto
         -- this compiler, or onto a named runtime built from the same sources.
         -- A runtime from other sources would have to discard them, so it is
@@ -1392,12 +1423,11 @@ buildProgram style path target runtime = do
         -- failed would look at the target and the disk rather than at the path
         -- they named.
         usable <- maybe (pure Nothing) runtimeProblem runtime
-        case usable of
-          Just problem -> do
-            hPutStrLn stderr ("pudu build: cannot attach the program to " <> maybe "" id runtime)
-            hPutStrLn stderr ("  " <> problem)
-            exitFailure
-          Nothing -> pure ()
+        forM_ usable $ \problem -> do
+          hPutStrLn stderr ("pudu build: cannot attach the program to " <> maybe "" id runtime)
+          hPutStrLn stderr ("  " <> problem)
+          failBuild "Build failed"
+        startStep "Write bundle"
         written <-
           try (maybe (writeBundled target bundle) (\base -> writeBundledOnto base target bundle) runtime)
             :: IO (Either IOException ())
@@ -1405,14 +1435,23 @@ buildProgram style path target runtime = do
           Left problem -> do
             hPutStrLn stderr ("pudu build: could not write " <> target)
             hPutStrLn stderr ("  " <> describeWriteFailure problem)
-            exitFailure
-          Right () ->
-            TextIO.putStrLn
-              ( Text.pack target
-                  <> " ("
-                  <> Text.pack (show (length (bundleModules bundle)))
-                  <> " modules)"
-              )
+            failBuild "Build failed"
+          Right () -> do
+            let modules = length (bundleModules bundle)
+            finishStep (Just (Text.pack (show modules) <> " modules"))
+            pure modules
+
+{-| Diagnostics belong on standard error when standard output is the JSON
+    document; in the human build they keep their historical stream. -}
+emitBuildDiagnostics :: Bool -> RenderStyle -> ProgramResult -> [Diagnostic] -> IO ()
+emitBuildDiagnostics jsonOut style program diagnostics =
+  (if jsonOut then TextIO.hPutStrLn stderr else TextIO.putStrLn)
+    (renderProgramDiagnostics style program diagnostics)
+
+{-| Warnings stay readable without making the JSON document unparsable. -}
+emitBuildWarning :: Bool -> Text -> IO ()
+emitBuildWarning jsonOut =
+  if jsonOut then TextIO.hPutStrLn stderr else TextIO.putStrLn
 
 {-| Build for a host other than this machine, from the runtime pack the
     release of this compiler published.
@@ -1421,25 +1460,51 @@ buildProgram style path target runtime = do
     directory a platform starting `bootstrap` over the Lambda runtime interface
     runs as it is: the program as `bootstrap`, and beside it the musl loader and
     the libraries the runtime names at `/var/task`. -}
-buildForHost :: RenderStyle -> FilePath -> Maybe FilePath -> Pack.Target -> IO ()
-buildForHost style path output host = do
+buildForHost :: RenderStyle -> FilePath -> Maybe FilePath -> Pack.Target -> Bool -> IO ()
+buildForHost style path output host jsonOut = do
+  let label = case host of
+        Pack.LinuxMusl -> "linux-musl-x86_64"
+        Pack.Lambda -> "lambda-x86_64"
+      steps = case host of
+        Pack.LinuxMusl -> 2
+        Pack.Lambda -> 3
+  pipeline <-
+    if jsonOut
+      then Just <$> startBuildPipelineJson (Text.pack (defaultTargetName path)) label steps
+      else pure Nothing
   resolved <- Pack.resolvePack
   pack <- case resolved of
     Left problem -> do
       TextIO.hPutStrLn stderr ("pudu build: " <> Pack.renderPackProblem problem)
+      forM_ pipeline (`finishBuildPipelineFailed` "Build failed")
       exitFailure
     Right directory -> pure directory
   let runtime = pack </> Pack.runtimeFileFor host
   case host of
-    Pack.LinuxMusl -> buildProgram style path (maybe (defaultTargetName path) id output) (Just runtime)
+    Pack.LinuxMusl -> do
+      let built = maybe (defaultTargetName path) id output
+      modules <- buildProgram style path built (Just runtime) pipeline
+      finishBundleBuild pipeline built modules
     Pack.Lambda -> do
       let directory = maybe (defaultTargetName path <> "-lambda") id output
       createDirectoryIfMissing True directory
-      buildProgram style path (directory </> "bootstrap") (Just runtime)
+      modules <- buildProgram style path (directory </> "bootstrap") (Just runtime) pipeline
+      forM_ pipeline $ \p -> startPipelineStep p "Copy runtime files"
       forM_ Pack.sharedFiles $ \name -> do
         copyFile (pack </> name) (directory </> name)
         setPermissions (directory </> name) . setOwnerExecutable True =<< getPermissions (directory </> name)
-      TextIO.putStrLn (Text.pack directory <> ": a function directory with bootstrap, the musl loader, and its libraries")
+      forM_ pipeline $ \p -> finishPipelineStep p (Just (Text.pack (show (length Pack.sharedFiles)) <> " files"))
+      case pipeline of
+        Nothing -> do
+          TextIO.putStrLn
+            (Text.pack (directory </> "bootstrap") <> " (" <> Text.pack (show modules) <> " modules)")
+          TextIO.putStrLn (Text.pack directory <> ": a function directory with bootstrap, the musl loader, and its libraries")
+        Just finished ->
+          finishBuildPipelineWith finished ("Built " <> Text.pack directory)
+            [ ("Target", label)
+            , ("Bootstrap", Text.pack (directory </> "bootstrap"))
+            , ("Modules", Text.pack (show modules))
+            ]
 
 {-| Why a runtime cannot be attached to, or nothing when it can.
 
