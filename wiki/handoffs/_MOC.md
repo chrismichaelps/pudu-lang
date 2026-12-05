@@ -5,6 +5,8 @@ tags: [moc, handoff]
 
 # Handoff Map
 
+- [[2026-12-04-cli-search-build-json]] — the `pudu search` usage guard, one-document `pudu build --json`, and a catalogue generator that survives a small machine.
+
 - [[983-device]] — device facts, network reachability and keep-awake (#983).
 - [[Drop Moves Unwind Delivery]] — user `drop`, moves and cleanup on every exit path (#1028).
 - [[Native Ownership Delivery]] — caller move, argument transfer, tail moves and the measured MultiMap win (#995).

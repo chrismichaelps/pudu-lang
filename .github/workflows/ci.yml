@@ -261,6 +261,8 @@ jobs:
         run: node --test website/scripts/packages/discover.test.mjs
       - name: Verify the playground paints Pudu as the documentation does
         run: node --test website/scripts/syntax-parity.test.mjs
+      - name: Verify the catalogue normalizer merges compiler batches deterministically
+        run: node --test website/scripts/catalog.test.mjs
       - name: Verify packages install and publish through git and a stand-in GitHub
         run: python3 test/package-registry.py --pudu "$PUDU"
       - name: Verify pudu install adds, moves, restores, and removes packages from a terminal

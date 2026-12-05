@@ -111,3 +111,12 @@ its tests, or the website build, so a full run measures nothing. A change that
 mixes Markdown with any other file still runs everything. _Rejected:_ skipping
 individual jobs, which would leave required checks reporting success for work
 they did not do.
+
+## Catalogue batches
+
+The website job runs [[Catalogue Normalizer Tests]] after the syntax-parity
+check, so batch pairing, version agreement, deduplication, and the single-pair
+package interface stay enforced without compiling the whole library.
+
+Resolved Grill Log: catalogue batching is website infrastructure, so its test
+belongs with the website scripts, where the normalizer it covers lives.

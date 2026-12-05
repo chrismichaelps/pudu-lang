@@ -40,6 +40,12 @@ tags: [changelog]
 - The iOS simulator harness strips every carriage return a pseudo-terminal adds before a newline, so label checks compare the text the host printed.
 - The desktop policy harness gives each script a ten-second wall-clock guard, so a slow runner no longer fails a case whose evaluation limit held (#1114).
 
+## 2026-12-04 — Catalogue generation survives a small machine
+
+- `website/scripts/generate-catalog.sh` now reads the standard library in sorted batches instead of one compiler invocation with every source. The default batch is 40 (`PUDU_CATALOG_BATCH_SIZE`), which peaked near 1.6 GB on the full library rather than exhausting an 8 GB machine, and the batched run reproduced the already-generated `website/data/api.json` byte for byte.
+- `website/scripts/normalize-catalog.mjs` merges batches, refuses an unpaired `doc-N`/`api-N` batch or batches from different compiler versions, and keeps the single-pair interface used by package catalogues. `website/scripts/catalog.test.mjs` covers the merge, the refusals, and the legacy interface.
+- The catalogue now includes `Std.Index`, and the library places it with core values, so the modules index has no `Other` section. [[website Domain Library]] · [[website/scripts/generate-catalog]] · [[website/scripts/normalize-catalog]]
+
 ## 2026-12-04 — Doc index: derive members no longer borrow free-function signatures
 
 - Doc index: derive members no longer borrow the signature of a same-named free function, and a member without its own comment inherits its strategy's, so the website catalog has no undocumented `fn (derive T)` entries. The website catalog now documents `Std` alone and places `Std.Desktop` and the other unplaced modules; module families without a module of their own render as headings over their children. refs #1111
