@@ -2,7 +2,7 @@
 
 Pudu is a statically typed programming language for programs that are easy to read, safe to change, and honest about failure. What a function takes, what it gives back, whether it can fail, and whether it changes what it was given are all written in its signature, so a reader can tell what code promises without reading its body.
 
-> Pudu is pre-release (0.1.0). Programs run on an interpreter, dependencies are local directories, and the language and its standard library may still change before a stable release.
+> Pudu is pre-release (0.1.4). Programs can be interpreted or built natively, dependencies are GitHub packages or local directories, and the language and its standard library may still change before a stable release.
 
 ## What Pudu looks like
 

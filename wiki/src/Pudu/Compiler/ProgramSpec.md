@@ -15,6 +15,9 @@ aliases: [Program Spec]
 
 # Program Spec
 
+Register isolated bundle resolution from [[Program Graph Spec]]. Resolved Grill Log: execute the
+host-fallback refusal alongside ordinary discovery and cache compatibility.
+
 ## Purpose
 
 Aggregate the layered program-compiler properties into one list for the package test runner.
@@ -63,3 +66,7 @@ DEPTH 0.2 (SHALLOW). A registry by design.
 
 Imported constant folding is registered from [[Program Cache Spec]], covering imported constructors,
 all import forms, transitive frozen products, cache equivalence and capability refusal (#373).
+
+Register [[Program View Spec]] using existing dependencies. Resolved Grill Log: real standard-library view fixtures, exact results and diagnostic refusals execute in the full program suite.
+
+Register [[Program Attribute Spec]] using existing dependencies. Resolved Grill Log: every declared attribute use and each refusal kind is checked by exact diagnostic codes in the full program suite.

@@ -21,7 +21,10 @@ place is caught. `Std.Human` sits with text, `Std.Stats` with numbers, `Std.Term
 with the machine and time, `Std.Dotenv` with data formats, `Std.Checksum`, `Std.Base32`, and `Std.Pem` with the byte-level
 encodings and hashes,
 and `Std.Site` and `Std.Ip` with the web. `Std.Meta` sits with core values beside `Std.Order` and
-`Std.Show`, whose traits its derives implement.
+`Std.Show`, whose traits its derives implement, and `Std.Index` sits there too: it is the protocol
+`[]` uses rather than a container of its own.
+
+A section may list a family that has no module of its own, such as `Std.Mobile` or `Std.Desktop`: its children are placed through it, and [[website View Documentation]] renders the family as a heading over them. The catalogue documents `Std` alone, so every listed name is a standard-library module or family. Resolved Grill Log: listing each child of a large family individually was rejected, because a new child would fall to Other until someone edited the list.
 
 Values hold names and sentences only; no HTML.
 

@@ -167,7 +167,7 @@ spanOffsets (Located spanValue _, _, _) = (unOffset (spanStart spanValue), unOff
 
 shape :: Parsed -> Text
 shape (Located _ declaration, _, _) = case declaration of
-  BindingDeclaration visibility bindingKind name annotation value ->
+  BindingDeclaration visibility bindingKind name annotation value _ ->
     Text.intercalate "|"
       [ visibilityText visibility
       , bindingKindText bindingKind

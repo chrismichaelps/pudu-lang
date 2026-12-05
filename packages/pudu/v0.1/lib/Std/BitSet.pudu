@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.BitSet
 
 /// Sparse blocks of 64 IDs. Construct through this module to preserve block invariants.

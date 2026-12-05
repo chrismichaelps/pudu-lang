@@ -7,6 +7,7 @@ module Pudu.Frontend.Parser.Expression.Postfix
 
 import Data.Char (isUpper)
 import qualified Data.Text as Text
+import Pudu.Frontend.Parser.Expression.Aggregate (parseSiblingItems)
 import Pudu.Frontend.Parser.Expression.Control (ExpressionParsers (..))
 import Pudu.Frontend.Parser.Expression.Recovery (mergedOrLeft)
 import Pudu.Frontend.Parser.State
@@ -72,10 +73,13 @@ parsePostfixStep parsers blockParser expression kind await
       typed <- bracketOpensTypeArguments
       if typed then parseTypeArguments parsers blockParser expression else do
         _ <- advanceToken
-        index <- withRecords (expressionOf parsers blockParser)
+        first <- withRecords (expressionOf parsers blockParser)
+        rest <- parseIndexTail parsers blockParser []
         closing <- expectSymbol "]" "to close the index expression"
-        let indexed = Located (mergedOrLeft (locatedSpan expression) (tokenSpan closing))
-              (IndexExpression expression index)
+        let shape = case rest of
+              [] -> IndexExpression expression first
+              _ -> MultiIndexExpression expression (first : rest)
+            indexed = Located (mergedOrLeft (locatedSpan expression) (tokenSpan closing)) shape
         parsePostfix parsers blockParser indexed
   | isSymbol "(" kind = do
       _ <- advanceToken
@@ -157,6 +161,24 @@ parseTypeArgumentList reversed = do
         Just _ -> parseTypeArgumentList extended
         Nothing -> pure (reverse extended)
 
+{-| The indices after the first, each introduced by a comma. A comma must be
+    followed by an index: `a[i,]` would leave unclear whether one index or a
+    one-member key was meant. -}
+parseIndexTail :: ExpressionParsers -> BlockParser -> [Located Expression] -> Parser [Located Expression]
+parseIndexTail parsers blockParser reversed = do
+  comma <- matchSymbol ","
+  case comma of
+    Nothing -> pure (reverse reversed)
+    Just _ -> do
+      bounded <- withRecursionBudget $ do
+        before <- peekToken
+        next <- withRecords (expressionOf parsers blockParser)
+        after <- peekToken
+        if before == after
+          then pure (reverse reversed)
+          else parseIndexTail parsers blockParser (next : reversed)
+      pure (maybe (reverse reversed) id bounded)
+
 isPostfixStart :: TokenKind -> Bool
 isPostfixStart kind =
   isSymbol "(" kind || isSymbol "." kind || isSymbol "[" kind || isSymbol "?" kind
@@ -165,28 +187,14 @@ parseArguments :: ExpressionParsers -> BlockParser -> Parser ([Located Expressio
 parseArguments parsers blockParser = do
   kind <- peekKind
   if isSymbol ")" kind then advanceToken >>= \closing -> pure ([], Just closing)
-    else withRecords (expressionOf parsers blockParser) >>= \first -> parseArgumentTail parsers blockParser [first]
-
-parseArgumentTail :: ExpressionParsers -> BlockParser -> [Located Expression] -> Parser ([Located Expression], Maybe Token)
-parseArgumentTail parsers blockParser reversed = do
-  comma <- matchSymbol ","
-  case comma of
-    Nothing -> do
-      closing <- expectSymbol ")" "to close the function arguments"
-      pure (reverse reversed, Just closing)
-    Just _ -> do
-      kind <- peekKind
-      if isSymbol ")" kind
-        then advanceToken >>= \closing -> pure (reverse reversed, Just closing)
+    else do
+      first <- withRecords (expressionOf parsers blockParser)
+      (arguments, stopped) <- parseSiblingItems parsers blockParser ")" first
+      if stopped
+        then pure (arguments, Nothing)
         else do
-          bounded <- withRecursionBudget $ do
-            before <- peekToken
-            next <- withRecords (expressionOf parsers blockParser)
-            after <- peekToken
-            if before == after
-              then pure (reverse reversed, Nothing)
-              else parseArgumentTail parsers blockParser (next : reversed)
-          pure (maybe (reverse reversed, Nothing) id bounded)
+          closing <- expectSymbol ")" "to close the function arguments"
+          pure (arguments, Just closing)
 
 callRecoverySpan :: Located Expression -> [Located Expression] -> Span
 callRecoverySpan expression = foldl mergedOrLeft (locatedSpan expression) . map locatedSpan

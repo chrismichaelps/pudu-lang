@@ -15,6 +15,22 @@ aliases: [Pudu CLI]
 
 # Pudu CLI
 
+## Frame integration (#499)
+
+Wrap executable main with [[CLI Memory Failure]], preserving every other host
+exception. Native builds run [[Compiler Frame Lowering]] before [[Backend Emit]];
+located frame faults use existing E6001 refusal rendering and cannot reach the
+toolchain. Resolved Grill Log: no compiler import from backend, no fallback,
+no C source produced from a failed frame pass. Independent review pending.
+
+## Bundle environment ownership (#460)
+
+`runBundled` compiles through the explicit isolated bundle entry and shares the ordinary compiled
+program runner. It does not change `PUDU_LIB`, any other environment variable or the working
+directory. The temporary materialization root belongs only to resolution and remains private.
+Resolved Grill Log: preserve absent, empty and supplied environment values during execution;
+changing and restoring a variable afterward cannot preserve what the running program observes.
+
 ## Purpose
 
 Provide the `pudu` executable: start `puduci`, check files, and report version and usage.
@@ -151,7 +167,19 @@ Read arguments, detect the render style once, dispatch to the session, checker, 
 
 DEPTH 0.35 (SHALLOW by intent). It is the presentation boundary; deepening it would move language behaviour out of the library.
 
+## Desktop applications (#833)
+
+`pudu desktop <command> ...` runs [[Std Desktop Cli]] from the first library root that holds
+`Std/Desktop/Cli.pudu`, with the remaining arguments as the program's own. The compiler adds no
+packaging logic of its own: the tool is a Pudu program using the standard library.
+
 ## Grill Log
+
+- **Q:** Should `pudu desktop` be implemented in the compiler? **A:** No. _Rationale:_ packaging
+  is file, archive and process work the standard library already does, and keeping it in Pudu makes
+  the tool the same code an application can call. The compiler only locates the program.
+
+- **Q:** Which modules does `pudu build --native` lower? **A:** Every module of the compiled program, through `programNativeModules`; a construct still outside the native subset in any of them refuses at its own span (#539).
 
 - **Q:** Reduce server runtime capabilities to accelerate serial loops? **A:**
   Keep worker parallelism and limit the separate collection budget. Validate
@@ -204,7 +232,7 @@ the readiness evidence.
 
 ## Initialization path validation and bundle isolation
 
-`pudu init` normalizes and validates target directory paths, preventing accidental target escapes. It populates `package.language` with the canonical minor-bounded constraint from `Pudu.Version`. Bundled binary execution (`runBundled`) extracts attached modules into an isolated per-process temporary directory using `withSystemTempDirectory "pudu-bundle"`, and reliably restores environment modifications via `bracket`.
+`pudu init` normalizes and validates target directory paths, preventing accidental target escapes. It populates `package.language` with the canonical minor-bounded constraint from `Pudu.Version`. Bundled binary execution (`runBundled`) extracts attached modules into an isolated temporary directory and gives that root to resolution while preserving the caller's environment.
 
 `pudu build` compiles through an in-memory product cache and includes the collected entries in the
 bundle. `runBundled` seeds an in-memory cache from those entries when the bundled compiler version
@@ -239,3 +267,135 @@ through [[Cli RuntimePack]]. `linux-musl-x86_64` attaches the program to the por
 `lambda-x86_64` writes `-o` (default `<name>-lambda`) as a directory holding `bootstrap` and the
 packaged loader and libraries, each executable. `--target` and `--runtime` together, or an unknown
 target, are refused before anything is fetched.
+
+## Native compilation (#486)
+
+`pudu build <file> --native` lowers the checked program through [[Compiler Lower]] and
+[[Backend Emit]] and publishes a host executable through [[Backend Toolchain]]; the output
+defaults to the program stem and `-o` names it. A program outside the native subset is
+refused with `E6001` at the construct, and toolchain failures surface as `E6002`–`E6006`
+with the compiler's bounded output. `--native` with `--runtime` or `--target` is refused
+before any work: those name a bundled artifact, not a native one. The interpreter remains
+the default path: `--native` never changes what `pudu run` does.
+
+### Resolved Grill Log
+
+- **Q:** Why a flag on `build` instead of a new `pudu native` command? **A:** It is a
+  build: the same checking, the same refusals, a different artifact. A new command would
+  fork the argument surface and the diagnostic path for no gain. _Rejected:_ `pudu native`.
+- **Q:** Why default the output to the program stem? **A:** It matches `build`'s existing
+  default and makes `pudu build main.pudu --native && ./main` work with no flags, which is
+  the loop a developer actually runs. _Rejected:_ requiring `-o` for native builds.
+
+## Derive index contract (#458)
+
+Documentation includes strategy headers from [[Compiler Program]]. Public API output appends only exported strategy entries belonging to each requested root module, encoded by [[Doc Json]]. Ordinary export identity objects remain unchanged; private and dependency strategies are excluded. Failed compilation still emits no API output. [[Derive Index Output Gate]] proves these boundaries.
+
+Resolved Grill Log: metadata never creates a resolver binding or an implicit re-export. The existing large command module receives only the bounded API projection change.
+
+
+## Solved native type inputs (#491)
+
+Native build constructs LowerTypes from rootCompileResult compileTypes and compileSchemes of the exact root module being lowered. Missing compileTypes is passed as absent facts for a located E6001; no interpreter cache widening or rechecking.
+
+Resolved Grill Log: consume canonical settled checker facts; preserve structural Never, print carrier refusals and existing runtime representations. Rejected: re-inference, display-name ABI selection, offset-only identity or silent fallback.
+## Diagnostic source snapshots (#777)
+
+Build one program source index and pass it to snapshot-aware rendering; use the same index for primary lookup. Keep non-source project diagnostics unchanged. The existing large entry point receives only this bounded presentation change.
+
+Resolved Grill Log: source identity admits coordinates; names alone do not. See [[Diagnostic Source Delivery]].
+
+## Native mobile targets (#878)
+
+`pudu build <file> --native --target <name>` builds a static library and
+`pudu_program.h` for a mobile target ([[Native Mobile Targets]]); `-o` names
+the library, default `lib<stem>.a`. `--target`'s value is resolved after
+parsing: with `--native` against [[Backend Native Target]]'s names, without it
+against the runtime packs, each listing its own names when unknown. `--native`
+with `--runtime` stays refused. The unit is emitted with the embedded entry;
+`E6008` refusals from `targetRefusals` stop before any tool runs; toolchain
+outcomes render through the same mapping, `ToolchainSdkMissing` as `E6007` and
+`ToolchainTargetUnbuilt` as `E6008`. A success names the library, the header and
+any library the host must link.
+
+### Resolved Grill Log
+
+- **Q:** Why share `--target` between packs and native targets? **A:** Both
+  name where the artifact runs; `--native` already says which kind of artifact.
+  _Rejected:_ a second `--platform` flag.
+
+## Simulator application (#916)
+
+`pudu build <file> --native --target ios-simulator-arm64 --app [-o Name.app]` writes a
+signed simulator application named after the program (`<Name>.app`, identifier
+`org.pudu.<Name>`) through [[Backend Toolchain App]]. `--app` without `--native`, with the
+device target, or with no target is refused with a message saying why. `--app` given
+twice is refused. The application output path must be vacant. An occupied path is
+reported as `E6006` and retains its contents.
+
+## Library exports (#899)
+
+`pudu build --native --target <ios target>` lowers through `lowerLibrary`, so
+the root module's exported functions become C functions declared in
+`pudu_program.h`.
+
+## Search dispatch
+
+`pudu search` has one argument surface and two meanings. With no words, or only whitespace, it is a
+usage error and never reaches the network: the dispatcher refuses the no-argument form before the
+package-command branch, and [[Pudu CLI Publish]] refuses an empty or whitespace-only word list again
+so no caller can turn a missing query into a topic-only GitHub search. A query followed by existing
+source paths selects declaration search; a
+query alone selects package search. The explicit search branches precede the generic publish
+branch, so adding a command to `publishCommands` cannot silently capture `search` again.
+
+### Resolved Grill Log
+
+- **Q:** Make `pudu search` with no words an empty package search? **A:** No; refuse it before any
+  lookup. _Rationale:_ an empty query cannot answer a question and would spend a network request
+  reporting nothing. _Rejected:_ relying on GitHub to reject the empty query.
+
+Resolved Grill Log: [[Package end-to-end suite]] covers the no-query and empty-query refusals and
+proves that neither makes a request.
+
+## Machine-readable API index (#1084)
+
+`apiPaths` backs `pudu api --json`. It refuses with no output when any compiled program has errors, and otherwise writes the document from `apiIndex` in [[Cli Api]]: schema 2, with each export's documentation shape, stability, `since`, `deprecated` and members. `version`, `module` and `name` keep their schema-1 meaning.
+
+`apiCheckPaths` backs `pudu api check --baseline <index.json> <files>`, routed from `main` next to the plain `api --json` route. It refuses with `no files given` when no path follows the baseline, and with `compilation failed` when any compiled program has errors. Otherwise it reads the baseline file, runs `apiCheck` of [[Cli Api]] against `apiIndex` of the current programs, writes the report to standard output, and exits with a failure status when the flag is set (verdict breaking or since-rewritten). A baseline that is not JSON is reported on standard error with the `pudu api check:` prefix and exits with a failure status. The classification itself is in [[Lifecycle Compat]].
+
+## Structured build output
+
+`pudu build --json` writes exactly one JSON document to standard output for every artifact the
+command can produce: a bundle, a bundle attached to `--runtime`, a host runtime-pack build, a
+native executable, a static library, and an application. Live progress is suppressed; warnings and
+diagnostics go to standard error. A successful document carries `status: "ok"`, a `summary`, the
+elapsed seconds, and the ordered pipeline `stages`; artifact-specific fields such as `target` and
+`modules` follow. A failed build carries `status: "error"`, a summary, the elapsed seconds, and the
+stages reached before the failure, and exits nonzero. The same [[Pudu CLI Progress]] pipeline
+renders both shapes, so native and bundle builds cannot drift into different JSON.
+
+A build refused before it began answers too. `--native` with `--runtime`, `--app` without `--native`,
+an unknown `--target`, `--runtime` together with `--target`, and an unknown option on
+`pudu ios build` or `pudu android build` each write one `status: "error"` document naming the
+refusal, with no stages, and exit nonzero. The reason is also on standard error, so the human path
+still refuses in words alone: the document belongs to the JSON path, and the terminal belongs to a
+person. The flag was accepted, so standard output is being read for a JSON parse, and an empty
+stream there is a parse error standing where an outcome should be.
+
+### Resolved Grill Log
+
+- **Q:** Refuse `--json` without `--native`? **A:** No; every build path honors it. _Rationale:_
+  the flag is advertised for `pudu build`, and a CI job should not need a different output mode
+  for a bundle than for a native executable. _Rejected:_ silently ignoring the flag; a refusal
+  that leaves the documented option unusable for the default build.
+- **Q:** Emit JSON only on success? **A:** No; a failed build also emits one error document.
+  _Rationale:_ a pipeline can parse the outcome without scraping human diagnostics, while the
+  diagnostics themselves stay on standard error. _Rejected:_ empty standard output on failure.
+- **Q:** Does a refusal before the build began emit JSON? **A:** Yes; one `status: "error"` document
+  naming the refusal, with no stages. _Rationale:_ the `--json` flag was accepted, so the caller is
+  reading standard output for a JSON parse, and an empty stream is a parse error standing where an
+  outcome should be. _Rejected:_ writing nothing on standard output and leaving the caller to
+  discover the refusal from the exit status alone.
+
+Resolved Grill Log: [[Build JSON Gate]] covers every artifact, every failure path, and every refusal.

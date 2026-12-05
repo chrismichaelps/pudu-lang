@@ -26,6 +26,26 @@ their connection count through [[Std Channel]].
   forgetting a failed transaction's rollback requirement.
 - **Q:** Use the clock-seeded deterministic generator for SCRAM? **A:** No. _Rationale:_ security
   protocol nonces require an unpredictable source. _Rejected:_ clock entropy; silent fallback.
+- **Q:** Name a statement before the server has planned it? **A:** No. A statement is named only
+  after the server planned it, so a failed parse is never bound by name. _Rejected:_ recording the
+  name before Parse succeeds, which would bind a statement the server never accepted.
+## Prepared statement cache
+
+`run` plans a statement once per connection. The first run of a SQL text sends Parse under a name
+of the form `pudu_<n>`, then Bind, Describe for the statement, Execute, and Sync. A later run of the
+same text on that connection sends only Bind, Describe for the portal, Execute, and Sync, so the
+server does not plan the text again. The name is recorded in the connection's `prepared` map only
+after the server has planned the statement. A statement whose Parse failed is therefore planned
+again on its next run and is never bound by name.
+
+A connection keeps at most 256 prepared statements (`PREPARED_LIMIT`). Past that limit a statement
+is planned unnamed on each run and is not recorded. Named statements live as long as their
+connection and survive a rolled-back transaction, because planning is not part of the transaction.
+A connection the pool reopens starts with an empty `prepared` map.
+
+The cache is exercised by the `test-fixtures/dbprepare` fixture, which runs against a fake
+extended-protocol server.
+
 ## Pool resource lifecycle
 
 A pool requires a positive size and owns a shared closing cell beside its channel. Construction
@@ -48,12 +68,7 @@ restarts. The settings are kept inside a function, so showing a pool cannot show
 Checked against a live PostgreSQL 14 server: after both backends of a two-connection pool were
 terminated, each failed one request and the next requests were answered by fresh connections.
 
-**Taking a connection waits without a limit.** A borrower that finds every connection lent waits on
-the pool's channel until one comes back, however long that is. Under a burst larger than the pool,
-requests queue rather than fail, which is the ordinary behaviour of a pool, but nothing yet turns a
-wait that has gone on too long into a refusal. Bounding it needs a timed receive on [[Std Channel]],
-and the runtime's channel primitives (`channelPull` and its siblings) take no time limit today. Until
-then, the server's `statement_timeout` is what bounds how long any one lent connection is held.
+**Taking a connection has a finite capacity wait.** The default is ten seconds; an explicit override accepts zero through one hour. Expiry consumes no slot and admits no callback. Reopening, admitted commands and callback execution retain their separate deadlines and ownership boundaries.
 
 `closePool` closes admission and the queue, drains queued connections, and attempts all closes.
 It does not wait for active callbacks; their returns perform final cleanup. Host panic and forced
@@ -136,7 +151,63 @@ multiple command results instead of mixing rows from different schemas.
 - **Q:** Combine several command results into one `Rows` value? **A:** No; a single schema cannot
   describe arbitrary multiple results. Multi-result execution needs a separate explicit API.
 
+## Scoped savepoint cleanup
+
+`withSavepoint` owns its mark until completion. Successful actions release it. Failed actions
+first roll back to it and then release it, leaving enclosing marks and the outer transaction
+intact. A failed rollback prevents release because the enclosing state is uncertain. Initial
+mark refusal skips the action and performs no cleanup for a mark that was never established.
+
+Successful cleanup preserves the exact action value or structured error. Failed cleanup is
+reported using the existing combined-error policy: a successful action yields the cleanup error;
+an action error followed by cleanup failure becomes `Other` containing both rendered causes in
+occurrence order. The returned connection is the latest successful successor. A cleanup failure
+does not establish reusable state and must be propagated to the enclosing owner.
+
+[[Database Savepoint Fixture]] drives the shipped helper and session reader through exact command
+responses and independently tracks active marks. Repeated recoverable failures must return to
+the starting mark depth. This avoids accumulating completed scopes inside long transactions;
+the extra release command is necessary to finish ownership and is not a throughput claim.
+
+### Resolved Grill Log
+
+- **Q:** Does rollback to a mark end its lifetime? **A:** No; it retains the mark for reuse.
+- **Q:** Release after an unsuccessful rollback? **A:** No; preserve the failure without advancing cleanup.
+- **Q:** Hide cleanup refusal behind the action's error? **A:** No; retain both causes in order.
+- **Q:** Change whole-transaction cleanup or admission here? **A:** No; those are separate boundaries.
+
 ## Referenced by
-[[src/Std/_MOC]] · [[Std Db Session]] · [[Std Db Protocol]] · [[Std Net]] · [[architecture/STDLIB]]
+[[src/Std/_MOC]] · [[Std Db Session]] · [[Std Db Lifetime]] · [[Std Db Protocol]] · [[Std Net]] · [[architecture/STDLIB]]
 
 Connection URI opening is available through [[Std Db ConnectionString]]; [[Std App Database]] connects pool lifetime to application stages and provides parameterized queries for handlers.
+
+## Bounded pool admission (#468)
+
+`DEFAULT_POOL_WAIT_MILLISECONDS` is ten seconds. `withConnection` delegates to `withConnectionWithin(target, waitMillis, action)`. An override accepts zero through one hour; zero probes immediately. [[Std Db Admission]] validates before dequeuing and atomically distinguishes a slot, channel completion and expiry. Expiry returns `Session.AdmissionTimedOut`, invokes neither callback nor reopening, and conserves capacity. Existing post-acquisition closing, lending renewal, return and cleanup logic stays shared.
+
+Resolved Grill Log: bound capacity admission, not admitted work. Preserve the nominal Pool record and callback contract. The existing large aggregate receives only the bounded shared entry change; extracting its nominal public types is a separate compatibility decision.
+
+## Pool lifetime policy
+
+`Pool` carries a `policy: Lifetime.Policy`. `pool(settings, size)` uses `Lifetime.DEFAULT_POLICY`.
+`poolWith(settings, size, &policy)` takes a policy, and `Lifetime.never()` keeps every connection for
+as long as it works. [[Std Db Lifetime]] owns the policy and its verdict.
+
+`withConnectionWithin` asks the verdict before it lends a connection. On `Keep` the connection is
+lent as it is. On `Probe` it sends `SELECT 1`, and a connection that fails the probe is replaced. On
+`Replace` the connection is closed and a fresh one is opened in its place. A failed reopen reports
+the connection error and keeps the place empty for a later borrower, as a lost connection does.
+
+A connection is stamped with `returned` when it goes back into the pool, so idle time is measured
+from the moment it was last handed back.
+
+### Resolved Grill Log
+
+- **Q:** Probe every connection at lend time? **A:** No. Only a connection idle past the probe
+  threshold is probed. _Rejected:_ a round trip on every borrow.
+- **Q:** Lend a connection whose probe failed? **A:** No. A failed probe replaces the connection, so
+  the caller never receives one known to be dead. _Rejected:_ lending it and letting the caller's
+  request fail.
+- **Q:** Keep the place occupied when a replacement cannot be opened? **A:** No. The place is kept
+  empty, so capacity does not shrink and the next borrower opens a fresh connection. _Rejected:_
+  closing the pool.

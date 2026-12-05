@@ -1,6 +1,6 @@
 ---
 type: module
-path: "@root/src/Pudu/Semantic/Resolve.hs"
+path: "@root/packages/pudu/v0.1/src/Pudu/Semantic/Resolve.hs"
 fidelity: Active
 domain: "[[Pudu Program]]"
 subsystem: "[[Semantics]]"
@@ -55,7 +55,7 @@ resolveModuleWith :: ExportIndex -> Module -> (Resolution, [Diagnostic])
   `Shape.Circle` intentionally begin with a type. A bare or called type therefore reports `E2010`
   instead of passing `check` and reaching evaluation as an undefined value.
 - Imports never re-export. With no export index, `resolveModule` retains isolated-source opaque imports for compatibility. In a loaded program, `resolveModuleWith` delegates to [[Semantic Interface]]: selections bind only exported namespaces, bare/aliased imports bind one qualifier, and private or absent selections report `E2013`.
-- Variants live in their type's namespace, so an unqualified variant name does not resolve unless it was imported explicitly; `Result.Ok` resolves through its type. This follows [[architecture/SEMANTICS]] rather than adding an implicit local re-export.
+- Variants live in their declaring type namespace. A local unqualified spelling resolves while one owner offers it; multiple owners require qualification and report E2012 at the use. Qualified paths such as `Result.Ok` resolve through the type.
 - Shadowing a `var`, a parameter, an import, or a type name warns with `W2001`; an immutable local shadowing another immutable local is silent and legal. Borrow-sensitive shadowing rules belong to ownership checking.
 - Scope layering follows Haskell's shape: wired-in names from [[Semantic Prelude]] occupy the outermost frame, the implicitly imported prelude module the next, and the module's own imports and declarations the innermost. An inner layer shadows an outer one silently, so a program that imports nothing still resolves `Int64` and a module may still define its own `Drop`.
 - `Self` is bound inside a trait or implementation body only.
@@ -104,6 +104,10 @@ Push the builtin frame, collect module declarations and imports into the module 
 
 DEPTH 0.84 (DEEP). One entry point hides collection order, namespace policy, scope construction for six declaration forms, pattern binding, shadow classification, and reference recording.
 
+## Declared attributes
+
+Resolution does nothing with an attribute declaration. Attribute names have their own namespace and bind no value, so no name enters a scope.
+
 ## Grill Log
 
 - **Q:** Why does resolution publish its frames instead of tooling rebuilding scope from spans?
@@ -112,7 +116,7 @@ DEPTH 0.84 (DEEP). One entry point hides collection order, namespace policy, sco
   by declaration offset, which offered a sibling block's `let` and another arm's pattern names.
 
 - **Q:** One pass or two? **A:** Two: collect module declarations, then walk bodies. _Rationale:_ [[architecture/SEMANTICS]] requires order independence at module scope, which a single forward pass cannot provide. _Rejected:_ single-pass with forward declarations; lazy fixpoint resolution.
-- **Q:** Should an unqualified variant resolve to a locally declared variant? **A:** No. _Rationale:_ variants live in their type's namespace, and inventing a local re-export would make resolution disagree with the normative rule and with cross-module behavior. _Rejected:_ implicit variant import; ambiguity-tolerant lookup.
+- **Q:** May local sums share a variant spelling? **A:** Yes; declaration identity includes the owner. _Rationale:_ qualification is required only at ambiguous uses. _Rejected:_ declaration-time rejection, owner selection by order, or admitting ambiguous bare uses.
 - **Q:** What happens to the second and later segments of a path? **A:** They are left unresolved by design. _Rationale:_ member and variant selection needs the receiver's type; guessing here would produce errors that typing would have to contradict. _Rejected:_ resolving segments against the module table; rejecting unknown members.
 - **Q:** Should a plain expression fall through from the value namespace to the type namespace?
   **A:** No. _Rationale:_ a type produces no runtime binding, so recording it as a value reference
@@ -129,6 +133,12 @@ DEPTH 0.84 (DEEP). One entry point hides collection order, namespace policy, sco
 ## Variants
 
 - Cross-module resolution replaces the opaque import symbol with a real one once a module graph exists; the reference map's shape does not change.
+
+## Resolved Grill Log for #876
+
+A foreign callback name introduces a type binding and a registration value in
+the block's namespace and visibility. Resolve callback parameter and result
+types with the same type walk used for foreign function signatures.
 
 ## Referenced by
 
@@ -164,3 +174,43 @@ Self-referential and forward parameter applications therefore resolve within the
 header's complete scope. Value parameters and defaults retain left-to-right
 activation. Resolved Grill Log: Mapper[F] in F's own bound names that constructor,
 not an unresolved module type or a same-spelled outer declaration.
+
+## Generated static owners (#457)
+
+A generated member target holding a nominal type application resolves its owner and arguments
+in the type namespace. Authored values and indexes retain their existing walk. Resolved Grill Log:
+owner arguments are type references, while generated provenance confines this exception; canonical
+and lexical resolution still enforce visibility. The existing source is slightly above the default
+size; this bounded repair adds only this namespace case and leaves extraction to a separate slice.
+
+## Qualifier collection (#470)
+
+Both isolated and loaded imports use [[Semantic Interface]] binding projection and one collector. A ValueSpace qualifier enters through `declareModuleQualifier`; all other bindings keep `declareNamed`. Qualified paths and both declaration namespaces remain unchanged. Record field shorthand reads an ordinary runtime value and uses strict expression resolution.
+
+Resolved Grill Log: remove duplicate import projection from this facade; authoritative qualifier identity belongs to [[Resolve Context]], not spelling in the expression walk. Missing interfaces preserve opaque recovery. See [[Scoped Import Design]].
+
+## Variant namespaces (#766)
+
+Collect each variant with its declaring type name. Complete owner-indexed candidates before walking bodies; remove repeatedVariants spelling tally and markAmbiguousVariant pass. Qualified head-only resolution remains unchanged.
+
+Resolved Grill Log: declaration identity is owner-scoped; ambiguity belongs at an unqualified use and respects the selected lexical binding. See [[Variant Namespace Delivery]].
+
+## Imported variant candidates (#775)
+
+Register prepared import candidate maps after binding introduction. Check directly named module members with their selected suffix once; nested/computed targets keep the existing recursive walk. Resolve Ambiguity owns candidate policy and source locations, with no type/runtime inference.
+
+Resolved Grill Log: preserve complete declaring-owner ambiguity at uses across imports, lexical shadows and generated syntax. See [[Imported Variant Delivery]].
+
+Resolved type-head control: imported candidates retain an export-index TypeSpace flag; PathUse preserves C.First.Chosen qualification without admitting ambiguous value fields. Syntactically named member paths preserve head spans. See [[Imported Variant Delivery]].
+
+## Resolved Grill Log for callback byte runs
+
+Walk the callback type without resolving declaration-local extent names as source bindings.
+
+## Resolved Grill Log for callback groups
+
+Resolve each member signature as a type. The foreign checker owns the member segment of a group trampoline projection.
+
+## Resolved Grill Log for Objective-C delegates
+
+Delegate names are published as values through `foreignValueNames`, the same route foreign functions take. The interface carries the handle type and the constructor so importing modules can construct a delegate without seeing the block's declarations.

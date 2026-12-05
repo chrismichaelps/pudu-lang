@@ -35,7 +35,9 @@ import Pudu.Eval.AudioStream
   )
 import Pudu.Eval.Clock
 import Pudu.Eval.Desktop
-  ( closeDesktop
+  ( WindowSettings (..)
+  , closeDesktop
+  , configureDesktop
   , exposeDesktop
   , inputsDesktop
   , installMenu
@@ -48,6 +50,19 @@ import Pudu.Eval.Desktop
   , writeClipboard
   )
 import Pudu.Eval.Signal (stopRequested, watchForStop)
+import Pudu.Eval.Webview
+  ( drainWebviewEvents
+  , pumpWebview
+  , respondWebview
+  , sendWebview
+  , webviewRequestBody
+  )
+import Pudu.Eval.Vault
+  ( vaultAvailable
+  , vaultDelete
+  , vaultRead
+  , vaultStore
+  )
 import Pudu.Eval.Handle
   ( closeHandleAt
   , flushHandleAt
@@ -66,11 +81,27 @@ import Pudu.Eval.Concurrent
   , channelNew
   , channelPending
   , channelReceive
+  , channelReceiveWithin
   , channelSend
   , mutexLock
+  , mutexLockWithin
   , mutexNew
   , mutexUnlock
   , mutexDispose
+  , mutexClose
+  , atomicNew
+  , atomicLoad
+  , atomicStore
+  , atomicSwap
+  , atomicFetchAdd
+  , atomicCompareExchange
+  , atomicDispose
+  , rwLockNew
+  , rwLockReadAcquire
+  , rwLockReadRelease
+  , rwLockWriteAcquire
+  , rwLockWriteRelease
+  , rwLockDispose
   , sleepFor
   , threadJoin
   , threadForget
@@ -97,9 +128,17 @@ import Pudu.Eval.Socket
   , peerOf
   , receiveFrom
   , receiveFromWithin
+  , resolveHostAddresses
   , sendOn
   , sendOnWithin
+  , setKeepAliveAt
+  , setNoDelayAt
   , shutdownWriteAt
+  , udpBindOn
+  , udpRecvFromWithinOn
+  , udpSendToOn
+  , unixConnectTo
+  , unixListenOn
   )
 import Pudu.Eval.Confinement (guardConfined, keptWhenConfined)
 import Pudu.Eval.Io
@@ -162,12 +201,15 @@ effectBuiltins =
   , CreateSymbolicLinkBuiltin
   , CanonicalPathBuiltin
   , FileSizeBuiltin
+  , ModifiedTimeBuiltin
+  , ExecutablePathBuiltin
   , DirectoryExistsBuiltin
   , HomeDirectoryBuiltin
   , PathSeparatorsBuiltin
   , SearchSeparatorBuiltin
   , ExitBuiltin
   , ClockBuiltin
+  , ClockNanosBuiltin
   , NowBuiltin
   , FormatTimeBuiltin
   , ParseTimeBuiltin
@@ -201,6 +243,14 @@ effectBuiltins =
   , SocketPeerBuiltin
   , SocketPortBuiltin
   , SocketFinishBuiltin
+  , UdpBindBuiltin
+  , UdpSendToBuiltin
+  , UdpRecvFromWithinBuiltin
+  , UnixListenBuiltin
+  , UnixConnectBuiltin
+  , NetResolveBuiltin
+  , SocketSetNoDelayBuiltin
+  , SocketSetKeepAliveBuiltin
   , TlsConnectBuiltin
   , GzipCompressBuiltin
   , GzipDecompressBuiltin
@@ -214,27 +264,45 @@ effectBuiltins =
   , TlsCloseWithinBuiltin
   , TlsPeerBuiltin
   , SpawnThreadBuiltin
+  , AttemptActionBuiltin
   , JoinThreadBuiltin
   , SleepBuiltin
   , ChannelOpenBuiltin
   , ChannelPushBuiltin
   , ChannelPullBuiltin
+  , ChannelPullWithinBuiltin
   , ChannelWaitingBuiltin
   , ChannelFinishBuiltin
   , MutexOpenBuiltin
   , MutexAcquireBuiltin
+  , MutexAcquireWithinBuiltin
   , MutexReleaseBuiltin
   , CellOpenBuiltin
   , CellGetBuiltin
   , CellSwapBuiltin
   , CellDisposeBuiltin
   , MutexDisposeBuiltin
+  , MutexCloseBuiltin
   , ForgetThreadBuiltin
+  , AtomicOpenBuiltin
+  , AtomicLoadBuiltin
+  , AtomicStoreBuiltin
+  , AtomicSwapBuiltin
+  , AtomicFetchAddBuiltin
+  , AtomicCompareExchangeBuiltin
+  , AtomicDisposeBuiltin
+  , RwLockOpenBuiltin
+  , RwLockReadAcquireBuiltin
+  , RwLockReadReleaseBuiltin
+  , RwLockWriteAcquireBuiltin
+  , RwLockWriteReleaseBuiltin
+  , RwLockDisposeBuiltin
   , SecureBytesBuiltin
   , DesktopOpenBuiltin
   , DesktopPresentBuiltin
   , DesktopPumpBuiltin
   , DesktopInputsBuiltin
+  , DesktopConfigureBuiltin
   , DesktopClipboardReadBuiltin
   , DesktopClipboardWriteBuiltin
   , DesktopAccessibilityBuiltin
@@ -242,6 +310,15 @@ effectBuiltins =
   , DesktopMenuBuiltin
   , DesktopMenuReportBuiltin
   , DesktopCloseBuiltin
+  , WebviewSendBuiltin
+  , WebviewPumpBuiltin
+  , WebviewEventsBuiltin
+  , WebviewBodyBuiltin
+  , WebviewRespondBuiltin
+  , VaultAvailableBuiltin
+  , VaultStoreBuiltin
+  , VaultReadBuiltin
+  , VaultDeleteBuiltin
   , AudioDevicePlayBuiltin
   , AudioStreamOpenBuiltin
   , AudioStreamWriteBuiltin
@@ -357,6 +434,22 @@ callEffect spanValue builtin arguments = do
         effectUnit (shutdownWriteAt sockets (fromInteger token))
       (SocketPeerBuiltin, [IntValue _ token]) ->
         resultOf . fmap StrValue <$> lift refusal (peerOf sockets (fromInteger token))
+      (UdpBindBuiltin, [StrValue host, IntValue _ port]) ->
+        resultOf . fmap (intOf . fromIntegral) <$> lift refusal (udpBindOn sockets host (fromInteger port))
+      (UdpSendToBuiltin, [IntValue _ token, StrValue host, IntValue _ port, BytesValue payload]) ->
+        resultOf . fmap (intOf . fromIntegral) <$> lift refusal (udpSendToOn sockets (fromInteger token) host (fromInteger port) payload)
+      (UdpRecvFromWithinBuiltin, [IntValue _ token, IntValue _ maxBytes, IntValue _ timeout]) ->
+        resultOf . fmap BytesValue <$> lift refusal (udpRecvFromWithinOn sockets (fromInteger token) (fromInteger maxBytes) timeout)
+      (UnixListenBuiltin, [StrValue path, IntValue _ backlog]) ->
+        resultOf . fmap (intOf . fromIntegral) <$> lift refusal (unixListenOn sockets path (fromInteger backlog))
+      (UnixConnectBuiltin, [StrValue path]) ->
+        resultOf . fmap (intOf . fromIntegral) <$> lift refusal (unixConnectTo sockets path)
+      (NetResolveBuiltin, [StrValue host]) ->
+        resultOf . fmap StrValue <$> lift refusal (resolveHostAddresses host)
+      (SocketSetNoDelayBuiltin, [IntValue _ token, BoolValue enabled]) ->
+        effectUnit (setNoDelayAt sockets (fromInteger token) enabled)
+      (SocketSetKeepAliveBuiltin, [IntValue _ token, BoolValue enabled]) ->
+        effectUnit (setKeepAliveAt sockets (fromInteger token) enabled)
       {-| A secured connection is named by a token like a plain one, and the
           verification that makes it secure happens once, when it opens. There
           is no operation here that can turn it off. -}
@@ -415,6 +508,9 @@ callEffect spanValue builtin arguments = do
       (ChannelPullBuiltin, [IntValue _ token]) -> do
         outcome <- lift refusal (channelReceive concurrent (fromInteger token))
         pure (resultOf (fmap optionalValue outcome))
+      (ChannelPullWithinBuiltin, [IntValue _ token, IntValue _ millis]) -> do
+        outcome <- lift refusal (channelReceiveWithin concurrent token millis)
+        pure (resultOf (fmap (optionalValue . fmap optionalValue) outcome))
       (ChannelWaitingBuiltin, [IntValue _ token]) ->
         resultOf . fmap (intOf . fromIntegral) <$> lift refusal (channelPending concurrent (fromInteger token))
       (ChannelFinishBuiltin, [IntValue _ token]) ->
@@ -422,6 +518,8 @@ callEffect spanValue builtin arguments = do
       (MutexOpenBuiltin, []) -> intOf . fromIntegral <$> lift refusal (mutexNew concurrent)
       (MutexAcquireBuiltin, [IntValue _ token]) ->
         effectUnit (mutexLock concurrent (fromInteger token))
+      (MutexAcquireWithinBuiltin, [IntValue _ token, IntValue _ millis]) ->
+        resultOf . fmap BoolValue <$> lift refusal (mutexLockWithin concurrent token millis)
       (MutexReleaseBuiltin, [IntValue _ token]) ->
         effectUnit (mutexUnlock concurrent (fromInteger token))
       (CellOpenBuiltin, [value]) -> intOf . fromIntegral <$> lift refusal (cellNew concurrent value)
@@ -431,7 +529,32 @@ callEffect spanValue builtin arguments = do
         resultOf <$> lift refusal (cellSwap concurrent (fromInteger token) value)
       (CellDisposeBuiltin, [IntValue _ token]) -> effectUnit (cellDispose concurrent (fromInteger token))
       (MutexDisposeBuiltin, [IntValue _ token]) -> effectUnit (mutexDispose concurrent (fromInteger token))
+      (MutexCloseBuiltin, [IntValue _ token]) -> effectUnit (mutexClose concurrent token)
       (ForgetThreadBuiltin, [IntValue _ token]) -> effectUnit (threadForget concurrent (fromInteger token))
+      (AtomicOpenBuiltin, [IntValue _ initial]) -> intOf . fromIntegral <$> lift refusal (atomicNew concurrent initial)
+      (AtomicLoadBuiltin, [IntValue _ token]) ->
+        resultOf . fmap intOf <$> lift refusal (atomicLoad concurrent (fromInteger token))
+      (AtomicStoreBuiltin, [IntValue _ token, IntValue _ value]) ->
+        effectUnit (atomicStore concurrent (fromInteger token) value)
+      (AtomicSwapBuiltin, [IntValue _ token, IntValue _ value]) ->
+        resultOf . fmap intOf <$> lift refusal (atomicSwap concurrent (fromInteger token) value)
+      (AtomicFetchAddBuiltin, [IntValue _ token, IntValue _ delta]) ->
+        resultOf . fmap intOf <$> lift refusal (atomicFetchAdd concurrent (fromInteger token) delta)
+      (AtomicCompareExchangeBuiltin, [IntValue _ token, IntValue _ expected, IntValue _ desired]) ->
+        resultOf . fmap BoolValue <$> lift refusal (atomicCompareExchange concurrent (fromInteger token) expected desired)
+      (AtomicDisposeBuiltin, [IntValue _ token]) ->
+        effectUnit (atomicDispose concurrent (fromInteger token))
+      (RwLockOpenBuiltin, []) -> intOf . fromIntegral <$> lift refusal (rwLockNew concurrent)
+      (RwLockReadAcquireBuiltin, [IntValue _ token]) ->
+        effectUnit (rwLockReadAcquire concurrent (fromInteger token))
+      (RwLockReadReleaseBuiltin, [IntValue _ token]) ->
+        effectUnit (rwLockReadRelease concurrent (fromInteger token))
+      (RwLockWriteAcquireBuiltin, [IntValue _ token]) ->
+        effectUnit (rwLockWriteAcquire concurrent (fromInteger token))
+      (RwLockWriteReleaseBuiltin, [IntValue _ token]) ->
+        effectUnit (rwLockWriteRelease concurrent (fromInteger token))
+      (RwLockDisposeBuiltin, [IntValue _ token]) ->
+        effectUnit (rwLockDispose concurrent (fromInteger token))
       (SecureBytesBuiltin, [IntValue _ count]) ->
         resultOf . fmap BytesValue <$> lift refusal (secureBytes count)
       (DesktopOpenBuiltin, [StrValue title, IntValue _ width, IntValue _ height, BoolValue resizable]) -> do
@@ -449,6 +572,12 @@ callEffect spanValue builtin arguments = do
         desktop <- currentDesktopStore
         resultOf . fmap StrValue
           <$> lift refusal (inputsDesktop desktop (fromInteger token))
+      (DesktopConfigureBuiltin, [IntValue _ token, IntValue _ density, IntValue _ minWidth, IntValue _ minHeight, IntValue _ maxWidth, IntValue _ maxHeight, IntValue _ aspectWidth, IntValue _ aspectHeight, BoolValue fullscreen]) -> do
+        desktop <- currentDesktopStore
+        effectUnit
+          ( configureDesktop desktop (fromInteger token)
+              (WindowSettings (fromInteger density) (fromInteger minWidth) (fromInteger minHeight) (fromInteger maxWidth) (fromInteger maxHeight) (fromInteger aspectWidth) (fromInteger aspectHeight) fullscreen)
+          )
       (DesktopClipboardReadBuiltin, []) ->
         resultOf . fmap StrValue <$> lift refusal readClipboard
       (DesktopClipboardWriteBuiltin, [StrValue value]) ->
@@ -470,6 +599,23 @@ callEffect spanValue builtin arguments = do
       (DesktopCloseBuiltin, [IntValue _ token]) -> do
         desktop <- currentDesktopStore
         effectUnit (closeDesktop desktop (fromInteger token))
+      (WebviewSendBuiltin, [StrValue records]) -> effectUnit (sendWebview records)
+      (WebviewPumpBuiltin, [IntValue _ milliseconds]) ->
+        resultOf . fmap BoolValue <$> lift refusal (pumpWebview (fromInteger milliseconds))
+      (WebviewEventsBuiltin, []) ->
+        resultOf . fmap BytesValue <$> lift refusal drainWebviewEvents
+      (WebviewBodyBuiltin, [IntValue _ request]) ->
+        resultOf . fmap BytesValue <$> lift refusal (webviewRequestBody (fromInteger request))
+      (WebviewRespondBuiltin, [IntValue _ request, IntValue _ status, StrValue headers, BytesValue body]) ->
+        effectUnit (respondWebview (fromInteger request) (fromInteger status) headers body)
+      (VaultAvailableBuiltin, []) ->
+        resultOf . fmap BoolValue <$> lift refusal vaultAvailable
+      (VaultStoreBuiltin, [StrValue service, StrValue account, StrValue secret]) ->
+        effectUnit (vaultStore service account secret)
+      (VaultReadBuiltin, [StrValue service, StrValue account]) ->
+        resultOf . fmap StrValue <$> lift refusal (vaultRead service account)
+      (VaultDeleteBuiltin, [StrValue service, StrValue account]) ->
+        effectUnit (vaultDelete service account)
       ( AudioDevicePlayBuiltin
         , [ IntValue _ sampleRate
           , IntValue _ channels
@@ -567,6 +713,10 @@ callEffect spanValue builtin arguments = do
         resultOf . fmap StrValue <$> lift refusal (canonicalPathAt (Text.unpack path))
       (FileSizeBuiltin, [StrValue path]) ->
         resultOf . fmap intOf <$> lift refusal (fileSizeAt (Text.unpack path))
+      (ModifiedTimeBuiltin, [StrValue path]) ->
+        resultOf . fmap intOf <$> lift refusal (modifiedMillisAt (Text.unpack path))
+      (ExecutablePathBuiltin, []) ->
+        resultOf . fmap StrValue <$> lift refusal executableLocation
       (DirectoryExistsBuiltin, [StrValue path]) ->
         BoolValue <$> lift refusal (testDirectoryExists (Text.unpack path))
       (HomeDirectoryBuiltin, []) -> optionalText <$> lift refusal homeDirectoryPath
@@ -574,6 +724,7 @@ callEffect spanValue builtin arguments = do
         ArrayValue . Seq.fromList . map StrValue <$> lift refusal (pure pathSeparators)
       (SearchSeparatorBuiltin, []) -> StrValue <$> lift refusal (pure searchPathSeparatorText)
       (ClockBuiltin, []) -> intOf <$> lift refusal monotonicMilliseconds
+      (ClockNanosBuiltin, []) -> intOf <$> lift refusal monotonicNanoseconds
       (NowBuiltin, []) -> intOf <$> lift refusal currentInstant
       (ZoneOffsetBuiltin, []) -> intOf <$> lift refusal timeZoneOffset
       (FormatTimeBuiltin, [StrValue pattern, IntValue _ milliseconds, StrValue zone]) -> do

@@ -1,0 +1,289 @@
+@since("0.1.4")
+module Std.Web.Style.Extended
+
+import Std.Web.Style as S
+
+/// Typed CSS `position` scheme.
+export type Position = PosStatic | PosRelative | PosAbsolute | PosFixed | PosSticky
+
+/// Typed logical `text-align` value.
+export type TextAlign = TextStart | TextEnd | TextCenter
+
+/// Typed `text-wrap` algorithm (`balance` for headlines, `pretty` for long-form prose).
+export type TextWrap = TextWrapNormal | TextNoWrap | TextBalance | TextPretty
+
+/// Typed `overflow-wrap` value for preventing unbreakable-URL overflow.
+export type OverflowWrap = WrapNormal | BreakWord | Anywhere
+
+/// Typed `white-space` handling.
+export type WhiteSpace = WsNormal | WsNoWrap | WsPre | WsPreWrap
+
+/// Typed `contain` isolation mode for rendering performance.
+export type ContainMode = ContainLayout | ContainStyle | ContainPaint | ContainContent | ContainStrict | LayoutStylePaint
+
+/// Typed `mix-blend-mode` / `background-blend-mode` value.
+export type BlendMode = BlendNormal | Multiply | Screen | Overlay | SoftLight | Darken | Lighten
+
+/// Typed perceptual gradient interpolation space (`oklab` default for neutrals, `oklch` for saturated hues).
+export type ColorSpace = InOklab | InOklch
+
+/// Each kind's declaration, built once: a lookup returns it ready to emit.
+const POS_DECLS: Map[Position, S.Decl] = mapOf([
+    (PosStatic, S.Decl{property: "position", value: "static"}),
+    (PosRelative, S.Decl{property: "position", value: "relative"}),
+    (PosAbsolute, S.Decl{property: "position", value: "absolute"}),
+    (PosFixed, S.Decl{property: "position", value: "fixed"}),
+    (PosSticky, S.Decl{property: "position", value: "sticky"})
+  ])
+const TEXT_ALIGN_DECLS: Map[TextAlign, S.Decl] = mapOf([
+    (TextStart, S.Decl{property: "text-align", value: "start"}),
+    (TextEnd, S.Decl{property: "text-align", value: "end"}),
+    (TextCenter, S.Decl{property: "text-align", value: "center"})
+  ])
+const TEXT_WRAP_DECLS: Map[TextWrap, S.Decl] = mapOf([
+    (TextWrapNormal, S.Decl{property: "text-wrap", value: "wrap"}),
+    (TextNoWrap, S.Decl{property: "text-wrap", value: "nowrap"}),
+    (TextBalance, S.Decl{property: "text-wrap", value: "balance"}),
+    (TextPretty, S.Decl{property: "text-wrap", value: "pretty"})
+  ])
+const OVERFLOW_WRAP_DECLS: Map[OverflowWrap, S.Decl] = mapOf([
+    (WrapNormal, S.Decl{property: "overflow-wrap", value: "normal"}),
+    (BreakWord, S.Decl{property: "overflow-wrap", value: "break-word"}),
+    (Anywhere, S.Decl{property: "overflow-wrap", value: "anywhere"})
+  ])
+const WS_DECLS: Map[WhiteSpace, S.Decl] = mapOf([
+    (WsNormal, S.Decl{property: "white-space", value: "normal"}),
+    (WsNoWrap, S.Decl{property: "white-space", value: "nowrap"}),
+    (WsPre, S.Decl{property: "white-space", value: "pre"}),
+    (WsPreWrap, S.Decl{property: "white-space", value: "pre-wrap"})
+  ])
+const CONTAIN_DECLS: Map[ContainMode, S.Decl] = mapOf([
+    (ContainLayout, S.Decl{property: "contain", value: "layout"}),
+    (ContainStyle, S.Decl{property: "contain", value: "style"}),
+    (ContainPaint, S.Decl{property: "contain", value: "paint"}),
+    (ContainContent, S.Decl{property: "contain", value: "content"}),
+    (ContainStrict, S.Decl{property: "contain", value: "strict"}),
+    (LayoutStylePaint, S.Decl{property: "contain", value: "layout style paint"})
+  ])
+const BLEND_DECLS: Map[BlendMode, S.Decl] = mapOf([
+    (BlendNormal, S.Decl{property: "mix-blend-mode", value: "normal"}),
+    (Multiply, S.Decl{property: "mix-blend-mode", value: "multiply"}),
+    (Screen, S.Decl{property: "mix-blend-mode", value: "screen"}),
+    (Overlay, S.Decl{property: "mix-blend-mode", value: "overlay"}),
+    (SoftLight, S.Decl{property: "mix-blend-mode", value: "soft-light"}),
+    (Darken, S.Decl{property: "mix-blend-mode", value: "darken"}),
+    (Lighten, S.Decl{property: "mix-blend-mode", value: "lighten"})
+  ])
+const SPACE_VALUES: Map[ColorSpace, Str] = mapOf([(InOklab, "in oklab"), (InOklch, "in oklch")])
+
+/// Sets `position`.
+export fn position(mode: Position) -> S.Decl { S.listed(&POS_DECLS, mode, "pos") }
+
+/// Sets `inset` across all four edges.
+export fn inset(value: S.Length) -> S.Decl { S.decl("inset", value.raw) }
+
+/// Sets logical `inset-block-start`.
+export fn insetBlockStart(value: S.Length) -> S.Decl { S.decl("inset-block-start", value.raw) }
+
+/// Sets logical `inset-block-end`.
+export fn insetBlockEnd(value: S.Length) -> S.Decl { S.decl("inset-block-end", value.raw) }
+
+/// Sets logical `inset-inline-start`.
+export fn insetInlineStart(value: S.Length) -> S.Decl { S.decl("inset-inline-start", value.raw) }
+
+/// Sets logical `inset-inline-end`.
+export fn insetInlineEnd(value: S.Length) -> S.Decl { S.decl("inset-inline-end", value.raw) }
+
+/// Sets `z-index`.
+export fn zIndex(layer: Int) -> S.Decl { S.decl("z-index", "{layer}") }
+
+/// Declares a CSS anchor name (`anchor-name: --name`) on a trigger element.
+export fn anchorName(name: Str) -> S.Decl { S.decl("anchor-name", "--" + name) }
+
+/// Binds an overlay to a named anchor (`position-anchor: --name`).
+export fn positionAnchor(name: Str) -> S.Decl { S.decl("position-anchor", "--" + name) }
+
+/// Positions an anchored overlay using logical or physical `position-area`.
+export fn positionArea(area: Str) -> S.Decl { S.decl("position-area", area) }
+
+/// Configures automatic viewport overflow repositioning (`position-try-fallbacks`).
+export fn positionTryFallbacks(fallbacks: Str) -> S.Decl { S.decl("position-try-fallbacks", fallbacks) }
+
+/// Sets `opacity` (compositor-friendly).
+export fn opacity(alpha: Float64) -> S.Decl { S.decl("opacity", "{alpha}") }
+
+/// Sets `transform` (compositor-friendly).
+export fn transform(spec: Str) -> S.Decl { S.decl("transform", spec) }
+
+/// Sets individual `translate` property (`x y`) on the compositor thread.
+export fn translate(x: S.Length, y: S.Length) -> S.Decl { S.decl("translate", x.raw + " " + y.raw) }
+
+/// Sets individual `scale` property.
+export fn scale(factor: Float64) -> S.Decl { S.decl("scale", "{factor}") }
+
+/// Sets individual `rotate` property in degrees (`45deg`).
+export fn rotateDeg(degrees: Float64) -> S.Decl { S.decl("rotate", "{degrees}deg") }
+
+/// Sets `transition-behavior: allow-discrete` separately after `transition` so shorthands do not reset it.
+export fn transitionBehaviorAllowDiscrete() -> S.Decl { S.decl("transition-behavior", "allow-discrete") }
+
+/// Sets `animation`.
+export fn animation(spec: Str) -> S.Decl { S.decl("animation", spec) }
+
+/// Attaches a scroll-driven animation timeline (`animation-timeline: scroll()`).
+export fn animationTimelineScroll() -> S.Decl { S.decl("animation-timeline", "scroll()") }
+
+/// Attaches a view-progress animation timeline (`animation-timeline: view()`).
+export fn animationTimelineView() -> S.Decl { S.decl("animation-timeline", "view()") }
+
+/// Assigns a `view-transition-name` for View Transitions API morphing.
+export fn viewTransitionName(name: Str) -> S.Decl { S.decl("view-transition-name", name) }
+
+/// Hints compositor promotion (`will-change`, use sparingly on active interactions only).
+export fn willChange(props: Str) -> S.Decl { S.decl("will-change", props) }
+
+/// Wraps opt-in animations inside `@media (prefers-reduced-motion: no-preference)`.
+export fn optInMotion(body: Array[S.Statement]) -> S.Statement {
+  S.media("prefers-reduced-motion: no-preference", body)
+}
+
+/// Wraps gentler animation parameter overrides inside `@media (prefers-reduced-motion: reduce)`.
+export fn reducedMotion(body: Array[S.Statement]) -> S.Statement {
+  S.media("prefers-reduced-motion: reduce", body)
+}
+
+/// Sets logical `text-align`.
+export fn textAlign(align: TextAlign) -> S.Decl { S.listed(&TEXT_ALIGN_DECLS, align, "text-align") }
+
+/// Sets `text-wrap` (`balance` for headlines, `pretty` for paragraphs).
+export fn textWrap(mode: TextWrap) -> S.Decl { S.listed(&TEXT_WRAP_DECLS, mode, "text-wrap") }
+
+/// Sets `overflow-wrap` to prevent long URLs from overflowing containers.
+export fn overflowWrap(mode: OverflowWrap) -> S.Decl { S.listed(&OVERFLOW_WRAP_DECLS, mode, "overflow-wrap") }
+
+/// Enables automatic language-aware hyphenation (`hyphens: auto`).
+export fn hyphensAuto() -> S.Decl { S.decl("hyphens", "auto") }
+
+/// Sets `letter-spacing`.
+export fn letterSpacing(value: S.Length) -> S.Decl { S.decl("letter-spacing", value.raw) }
+
+/// Enables tabular numerals (`font-variant-numeric: tabular-nums`) for aligned numbers.
+export fn fontVariantNumericTabular() -> S.Decl { S.decl("font-variant-numeric", "tabular-nums") }
+
+/// Sets `white-space`.
+export fn whiteSpace(mode: WhiteSpace) -> S.Decl { S.listed(&WS_DECLS, mode, "ws") }
+
+/// Emits the complete multi-line clamping triad (`-webkit-line-clamp` + unprefixed `line-clamp` + `overflow: clip`).
+export fn lineClamp(lines: Int) -> Array[S.Decl] {
+  [
+    S.decl("display", "-webkit-box"),
+    S.decl("-webkit-line-clamp", "{lines}"),
+    S.decl("-webkit-box-orient", "vertical"),
+    S.decl("line-clamp", "{lines}"),
+    S.decl("overflow", "clip")
+  ]
+}
+
+/// Mixes two colors in Cartesian `oklab` space (safe for neutrals without hue-angle tint shift).
+export fn colorMixOklab(first: S.Color, firstPct: Int, second: S.Color) -> S.Color {
+  S.Color{raw: "color-mix(in oklab, {first.raw} {firstPct}%, {second.raw})"}
+}
+
+/// Mixes two saturated chromatic colors in polar `oklch` space.
+export fn colorMixOklch(first: S.Color, firstPct: Int, second: S.Color) -> S.Color {
+  S.Color{raw: "color-mix(in oklch, {first.raw} {firstPct}%, {second.raw})"}
+}
+
+/// Constructs a perceptual `linear-gradient(dir in <space>, stops...)`.
+export fn linearGradient(direction: Str, space: ColorSpace, stops: Array[S.Color]) -> S.Color {
+  let sp = S.listed(&SPACE_VALUES, space, "color space")
+  let list = stops.map(|c: S.Color| c.raw).join(", ")
+  S.Color{raw: "linear-gradient(" + direction + " " + sp + ", " + list + ")"}
+}
+
+/// Sets `box-shadow`.
+export fn boxShadow(spec: Str) -> S.Decl { S.decl("box-shadow", spec) }
+
+/// Sets `filter` (e.g. `drop-shadow(...)` for non-rectangular shapes).
+export fn filter(spec: Str) -> S.Decl { S.decl("filter", spec) }
+
+/// Sets `backdrop-filter` (e.g. `blur(12px)`).
+export fn backdropFilter(spec: Str) -> S.Decl { S.decl("backdrop-filter", spec) }
+
+/// Sets `mix-blend-mode`.
+export fn mixBlendMode(mode: BlendMode) -> S.Decl { S.listed(&BLEND_DECLS, mode, "blend") }
+
+/// Creates a local stacking context (`isolation: isolate`) to bound blend modes.
+export fn isolationIsolate() -> S.Decl { S.decl("isolation", "isolate") }
+
+/// Sets `clip-path`.
+export fn clipPath(spec: Str) -> S.Decl { S.decl("clip-path", spec) }
+
+/// Sets `mask-image`.
+export fn maskImage(spec: Str) -> S.Decl { S.decl("mask-image", spec) }
+
+/// Sets `outline` (preferred for keyboard focus indicators).
+export fn outline(width: S.Length, c: S.Color) -> S.Decl { S.decl("outline", "{width.raw} solid {c.raw}") }
+
+/// Sets `outline-offset`.
+export fn outlineOffset(offset: S.Length) -> S.Decl { S.decl("outline-offset", offset.raw) }
+
+/// Sets `user-select`.
+export fn userSelect(mode: Str) -> S.Decl { S.decl("user-select", mode) }
+
+/// Sets `pointer-events`.
+export fn pointerEvents(mode: Str) -> S.Decl { S.decl("pointer-events", mode) }
+
+/// Skips off-screen layout and paint (`content-visibility: auto`, pair with `containIntrinsicBlockSize`).
+export fn contentVisibilityAuto() -> S.Decl { S.decl("content-visibility", "auto") }
+
+/// Sets placeholder `contain-intrinsic-block-size: auto <size>` to prevent scrollbar jumps.
+export fn containIntrinsicBlockSize(estimate: S.Length) -> S.Decl {
+  S.decl("contain-intrinsic-block-size", "auto " + estimate.raw)
+}
+
+/// Applies CSS containment (`contain`) to isolate complex widgets from page-wide reflows.
+export fn contain(mode: ContainMode) -> S.Decl { S.listed(&CONTAIN_DECLS, mode, "contain") }
+
+/// Sets named `grid-area`.
+export fn gridArea(name: Str) -> S.Decl { S.decl("grid-area", name) }
+
+/// Sets `grid-column` placement or span (`span 2`, `1 / 3`).
+export fn gridColumn(spec: Str) -> S.Decl { S.decl("grid-column", spec) }
+
+/// Sets `grid-row` placement or span.
+export fn gridRow(spec: Str) -> S.Decl { S.decl("grid-row", spec) }
+
+/// Sets `min-block-size` (preferred over fixed `block-size` on text containers).
+export fn minBlockSize(size: S.Length) -> S.Decl { S.decl("min-block-size", size.raw) }
+
+/// Sets `max-inline-size` (e.g. `ch(60)` for readable prose).
+export fn maxInlineSize(size: S.Length) -> S.Decl { S.decl("max-inline-size", size.raw) }
+
+/// Sets `box-sizing: border-box`.
+export fn boxSizingBorderBox() -> S.Decl { S.decl("box-sizing", "border-box") }
+
+/// Sets `scrollbar-color` with explicit thumb and track colors.
+export fn scrollbarColor(thumb: S.Color, track: S.Color) -> S.Decl {
+  S.decl("scrollbar-color", thumb.raw + " " + track.raw)
+}
+
+/// Sets `scrollbar-width: thin`.
+export fn scrollbarWidthThin() -> S.Decl { S.decl("scrollbar-width", "thin") }
+
+/// Shadow DOM `:host` selector.
+export fn host() -> S.Selector { S.Selector{raw: ":host"} }
+
+/// Shadow DOM `:host(selector)` conditional host selector.
+export fn hostIs(inner: S.Selector) -> S.Selector { S.Selector{raw: ":host(" + inner.raw + ")"} }
+
+/// Shadow DOM `::slotted(selector)` projected light-DOM selector.
+export fn slotted(inner: S.Selector) -> S.Selector { S.Selector{raw: "::slotted(" + inner.raw + ")"} }
+
+/// Shadow DOM `::part(name)` exposed part selector.
+export fn part(base: S.Selector, name: Str) -> S.Selector { S.Selector{raw: base.raw + "::part(" + name + ")"} }
+
+/// Forgiving `:where(:popover-open, .\:popover-open)` selector for native and polyfilled popovers.
+export fn popoverOpen(base: S.Selector) -> S.Selector {
+  S.Selector{raw: base.raw + ":where(:popover-open, .\\:popover-open)"}
+}

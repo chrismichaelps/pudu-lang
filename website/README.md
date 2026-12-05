@@ -64,6 +64,9 @@ pudu fmt --check website/src website/playground/examples
 pudu test website/src/Test/Website.pudu website/src/Test/Application.pudu website/src/Test/Playground.pudu
 ```
 
+`generate-catalog.sh` reads the standard library in batches of 40 sources by default; set
+`PUDU_CATALOG_BATCH_SIZE` to trade compiler starts for a smaller or larger peak while it runs.
+
 `generate-releases.mjs` writes `website/data/releases.json` from the published releases, which is
 what `/download` offers. The archives are read at build time rather than per request, so a reader on
 the CDN waits for no API and a rate limit at the forge cannot take the download page down; the cost

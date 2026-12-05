@@ -1,0 +1,35 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Scroll
+
+import Std.Mobile.Stream as Stream
+
+/// Scroll container presentation and physics options.
+export type Config = { paging: Bool, hideIndicators: Bool, noBounce: Bool }
+
+/// Encodes `cfg` into the `SCROLL_CONFIG` flag bitmask.
+export fn flagsOf(cfg: &Config) -> UInt32 {
+  let b0 = if cfg.paging { 1u32 } else { 0u32 }
+  let b1 = if cfg.hideIndicators { 2u32 } else { 0u32 }
+  let b2 = if cfg.noBounce { 4u32 } else { 0u32 }
+  b0 | b1 | b2
+}
+
+/// Encodes `cfg` with nested-scrolling coordination (bit 3).
+export fn flagsWithNested(cfg: &Config, nested: Bool) -> UInt32 {
+  let base = flagsOf(cfg)
+  if nested { base | 8u32 } else { base }
+}
+
+/// Applies `cfg` to a scroll container node.
+export fn apply(out: Array[UInt8], node: UInt32, cfg: &Config) -> Array[UInt8] {
+  Stream.scrollConfig(out, node, flagsOf(cfg))
+}
+
+/// Applies `cfg` with explicit nested-scrolling coordination to a scroll container node.
+export fn applyNested(out: Array[UInt8], node: UInt32, cfg: &Config, nested: Bool) -> Array[UInt8] {
+  Stream.scrollConfig(out, node, flagsWithNested(cfg, nested))
+}
+
+/// Convenience preset: clean paged carousel (paging on, indicators hidden, bounce off).
+export fn carousel() -> Config { Config{paging: true, hideIndicators: true, noBounce: true} }

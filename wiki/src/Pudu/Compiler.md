@@ -132,6 +132,8 @@ DEPTH 0.32 (SHALLOW by current scope). This is intentional temporary orchestrati
 
 ## Grill Log
 
+- **Q:** Does the rewrite of `[]` change what tools read? **A:** No; only the evaluated module carries it. `compileSyntax` keeps `value[i, j]` as written (#534).
+
 - **Q:** Should a shallow orchestrator exist? **A:** Yes as the stable public composition point, but do not add service abstractions around it. _Rationale:_ later phases need one boundary and tools must not orchestrate independently. _Rejected:_ every caller directly chaining phases; framework-style pipeline objects.
 - **Q:** Parse after lexical errors? **A:** Yes, because invalid tokens preserve progress. _Rationale:_ multiple actionable diagnostics improve tooling. _Rejected:_ fail-fast on first phase.
 - **Q:** Return recovered AST with errors? **A:** Keep it internal; public compilable module is `Nothing`, while future tooling API may expose an explicitly recovered tree. _Rationale:_ prevent accidental compilation of poison nodes. _Rejected:_ treating recovery AST as valid.
@@ -140,11 +142,20 @@ DEPTH 0.32 (SHALLOW by current scope). This is intentional temporary orchestrati
   error must not cost the editor its syntax. _Rejected:_ relaxing `compileModule` admission, which
   would let a rejected module reach linking.
 - **Q:** Should program compilation re-run the frontend after graph discovery? **A:** No; pass the saved `FrontendResult` into `compileFrontendWith`. _Rationale:_ a module is parsed once per program compile and phase provenance stays stable. _Rejected:_ calling `runCompile` again for every loaded source.
-- **Q:** Apply selections to the tooling syntax too? **A:** No; tooling reads what was written.
+- **Q:** Apply authored selections to the tooling syntax too? **A:** No; tooling reads what was written. Generated owner annotations lower to printable ordinary selections.
 
 ## Variants
 
 - Split tooling analysis and build pipelines once type checking exists, sharing explicit phase products rather than boolean flags.
+
+## Shapes for lowering (#563)
+
+`CompileResult` carries `compileShapes`, the checked module's import-aware
+record and sum shapes, or nothing when checking did not run.
+
+## Lifecycle settings (#1084)
+
+`contextLifecycle :: LifecycleSettings` holds the unstable features the program's package accepts and the release its `package.language` targets, as read by [[Lifecycle Settings]]. [[Compiler Program]] reads them once per program and passes them in; `compileFrontendWith` copies them into each module's `ImportTypes`. A context built with `emptyCompileContext` has `noSettings`: no feature accepted and no availability check.
 
 ## Referenced by
 
@@ -169,3 +180,46 @@ these executable products only after the consumer passes resolution and typing.
 
 Resolved Grill Log: imports have the same scope during folding and execution. Reuse the evaluator's
 linker with effects denied rather than inventing constructor or alias lookup in the compiler.
+
+## Static field owner selection (#457)
+
+After checking, lower generated complete static owners through [[Compiler Literals]] for the
+tooling syntax too. Preserve every authored node and unresolved literal; only the new generated
+owner annotation becomes an ordinary explicit method application. Resolved Grill Log: retain
+position fidelity and existing public grammar while making generic expansion executable.
+
+The same settled owner syntax feeds constant folding after successful checking. Failed checking
+retains its original tooling tree and never folds. Resolved Grill Log: a generated static call
+must use the same selection during constant evaluation and ordinary execution.
+
+Folding uses the fully settled executable syntax, including selections inside generic method
+bodies, and the same tree supplies the executable product. Resolved Grill Log: resolving only
+the derived call's owner leaves a nested parameter call erased during constant evaluation; reuse
+the existing complete literal/selection projection once rather than adding a folding resolver.
+
+## Bound provider evidence (#743)
+
+Pass moduleProviders into the existing executable projection before folding or publication. Authored compileSyntax retains source member names and implementation trait paths.
+
+Resolved Grill Log: preserve the checker-selected provider through ordinary executable symbols,
+including retained methods and receiver aliases. Do not infer a provider from declaration order,
+receiver spelling, or runtime type arguments. Existing evaluation order and lending stay intact.
+See [[Bound Provider Delivery]].
+
+## Canonical record owners (#761)
+
+Pass moduleOwners separately into executable projection before folding and caching. Authored tooling syntax remains unchanged.
+
+Resolved Grill Log: separate semantic roles even at identical generated spans. No runtime span lookup, provider overwrite or shortened owner. See [[Canonical Runtime Owner Delivery]].
+
+## Native widening evidence (#956)
+
+Resolved Grill Log: the full compilation product carries the module's
+successful dynamic widenings. Frontend-only and unchecked results carry
+an empty collection. The source of evidence is checking.
+
+## Ownership facts through compilation (#1028)
+
+`compileFrontendWithDependencies` passes `moduleMoves` to `resolveLiterals` beside the literal kinds, selections, providers and owners, so the settled module carries each moving use as `::move`. The owned-binder spans ride in `moduleIntegerKinds` under `::owned`; no new compile-product field is added. Cached and fresh products therefore carry the same ownership facts.
+
+Resolved Grill Log: moves belong to the settled syntax both engines read, not to a parallel cache field that could drift. A module's own `Drop` trait is not the prelude's.

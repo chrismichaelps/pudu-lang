@@ -14,9 +14,15 @@ aliases: [Doc Module Map]
 - [[Doc Site]] — the self-contained browser projection of an index and its search contract.
 - [[Documentation Spec]] — end-to-end index, search, encoding, site, and documentation inheritance
   regression coverage.
+- [[Doc Lifecycle Spec]] — lifecycle reaching the index, its JSON, hover and completion.
+- [[Json Escape]] — the JSON string escaper shared by documentation and lifecycle encoding.
+- [[Lifecycle Json]] — the lifecycle fields and one-line summary both encoders show.
 
-Dependency direction: Signature → Index → Query/Search/Json → Site. Nothing here performs IO, and
-nothing re-derives a type from written syntax.
+Dependency direction: Signature → Index → Query/Search/Json → Site. Json Escape sits below Doc Json
+and Lifecycle Json, so neither encoder imports the other. Nothing here performs IO, and nothing
+re-derives a callable type from written syntax. Strategy headers use declaration metadata.
+
+- [[Derive Index Output Gate]] — actual strategy documentation and public visibility.
 
 ## Referenced by
 

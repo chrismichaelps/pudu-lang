@@ -29,10 +29,10 @@ names as the checked one: the editor indexes the authored text, whose `derive` d
 elaboration removed before checking.
 
 ```haskell
-data DocKind = DocFunction | DocTraitMethod !Text | DocMethod !Text | DocConstant | DocType | DocTrait | DocMacro | DocForeign !Text
+data DocKind = DocFunction | DocTraitMethod !Text | DocMethod !Text | DocConstant | DocType | DocTrait | DocMacro | DocForeign !Text | DocDerive !DeriveDoc
 data DocEntry = DocEntry { docName, docModule :: !Text, docKind :: !DocKind
                          , docSignature :: !(Maybe Signature), docComment :: ![Text]
-                         , docSpan :: !(Int, Int) }
+                         , docSpan :: !(Int, Int), docLifecycle :: !Lifecycle }
 newtype DocIndex = DocIndex { indexEntries :: [DocEntry] }
 buildIndex :: [Token] -> ModuleTypes -> Module -> DocIndex
 entriesFor :: Text -> DocIndex -> [DocEntry]
@@ -55,7 +55,7 @@ renderEntryLinesWith :: Bool -> DocEntry -> [Text]
   the implementation and the member name, so documentation cannot cross between unrelated traits
   that happen to use the same method name.
 
-- **A signature is never reconstructed from written syntax.** It comes from the scheme the checker
+- **A callable signature is never reconstructed from written syntax.** It comes from the scheme the checker
   ended with, so a declaration with no annotations is still described, and one with annotations is
   described as the compiler understood it rather than as it was spelled. This is the module's
   central rule and the reason `ModuleTypes` exists.
@@ -75,13 +75,19 @@ renderEntryLinesWith :: Bool -> DocEntry -> [Text]
 - A foreign block contributes its opaque handle declarations as types and its functions as foreign
   functions. The latter retain the library name so hover can state that their signature is asserted
   rather than proved, including at a call site.
+- `docLifecycle` is the effective lifecycle of the documented name, after inheritance. The module
+  builds one lifecycle table per module from its attributes and declarations ([[Lifecycle Collect]]),
+  then keys each entry by kind: a trait or implementation method is looked up as a member of its
+  holder, and every other declaration as a top-level name. A name with no table entry carries the
+  unannotated value, so an entry always has a lifecycle and the encoders decide what to show.
 - `entriesFor` matches declarations by unqualified name (`docName entry == name`) or fully-qualified
   module path (`docModule entry <> "." <> docName entry == name`), enabling `:doc Std.Math.factorial`
   as well as `:doc factorial`.
 
 ### Linkage
 
-- **Requires:** [[Doc Signature]], [[Syntax Tree]], [[Source Token]], [[Type Boundary]].
+- **Requires:** [[Syntax Printer]], [[Doc Signature]], [[Syntax Tree]], [[Token]], [[Type Boundary]],
+  [[Lifecycle Collect]], [[Lifecycle Value]].
 - **Consumed by:** [[Compiler Pipeline]], [[Doc Search]], [[Doc Json]], [[Pudu REPL]], [[Pudu CLI]].
 
 ## Algorithm
@@ -93,7 +99,7 @@ and attaches a direct comment or the matching inherited trait comment.
 ## Negative Logic (Prohibited Paths)
 
 - No type checking, no inference, and no evaluation: the index reports, it does not decide.
-- No signature invented for a name the checker had none for; the entry reports no signature instead.
+- No callable signature invented for a name the checker had none for; declaration headers use separate metadata.
 - No documentation attached across an intervening ordinary comment, and none attached to a
   declaration that has none, except for the explicit trait-member inheritance rule.
 - No inheritance by member name alone and no inheritance over a direct implementation comment.
@@ -109,6 +115,10 @@ and attaches a direct comment or the matching inherited trait comment.
 ## Depth
 
 DEPTH 0.60 (MEDIUM). It joins three producers without owning any of their logic.
+
+## Declared attributes
+
+The doc generator lists exported attribute declarations with their parameter kinds.
 
 ## Grill Log
 
@@ -142,3 +152,11 @@ trait identity, while direct implementation documentation remains authoritative.
 ## Referenced by
 
 [[src/Pudu/Doc/_MOC]] · [[Compiler Pipeline]] · [[Doc Search]]
+
+## Derive index contract (#458)
+
+A strategy contributes a `DocDerive DeriveDoc` header before its members. Metadata holds `docDeriveTrait :: Text`, `docDeriveParameter :: Text`, `docDeriveShape :: DeriveShape` and `docDeriveExported :: Bool`: the complete rendered trait application, parameter, structural shape and export flag. `entrySignature` renders that declaration header; its callable `docSignature` remains absent. Header comments use the top-level bound and members keep their enclosing bound. `deriveShapeLabel` names Record or Sum. [[Syntax Printer]] owns type rendering; [[Compiler Program]] preserves authored strategies for analysis.
+
+Resolved Grill Log: a strategy is declaration metadata, never a fabricated callable scheme. Equal trait names with different shapes retain distinct entries and spans.
+
+Derive members carry no `docSignature`. The checker records no scheme under `Param.fn`, so the candidate search in `lookupScheme` would otherwise fall back to the bare name and attach the scheme of a same-named free function: `Std.Order.before` and `Std.Json.encode`/`decode` described their derive members with the free function's type and no documentation. Without a comment of its own a member inherits the strategy header's comment, through the same `makeWith` fallback impl members use for trait documentation. Resolved Grill Log: a member template has no concrete type to show, and the strategy's comment is the one that describes it.

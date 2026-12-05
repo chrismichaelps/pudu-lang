@@ -13,7 +13,7 @@ module Pudu.Compiler
   , rejectFrontend
   ) where
 
-import Pudu.Compiler.Literals (resolveLiterals)
+import Pudu.Compiler.Literals (resolveLiterals, resolveOwnerSelections)
 import Pudu.Diagnostic (Diagnostic, hasErrors, sortDiagnostics)
 import Pudu.Frontend.Lexer (LexResult (..), lexSource)
 import Pudu.Frontend.Parser (ParseResult (..), parseModule)
@@ -35,9 +35,11 @@ import Pudu.Semantic
   , writableReferences
   )
 import Pudu.Doc (DocIndex, buildIndex)
-import Pudu.Type (ModuleTypes (..), TypeInfo, checkTypesDetailed)
-import Pudu.Type.Value (NominalId, Scheme)
-import Pudu.Type.Interface.Graph (InterfaceGraph, emptyInterfaceGraph, importsFor)
+import Pudu.Type (DeclaredShapes, ModuleTypes (..), TypeInfo, checkTypesDetailed)
+import Pudu.Type.Value (NominalId, Scheme, Type)
+import Pudu.Type.Interface.Graph (ImportTypes (..), InterfaceGraph, emptyInterfaceGraph, importsFor)
+import qualified Data.Set as Set
+import Pudu.Lifecycle.Settings (LifecycleSettings, noSettings)
 import Data.Text (Text)
 import Pudu.Source (Source, Span)
 
@@ -79,6 +81,10 @@ data CompileResult = CompileResult
   {-| The constants folding computed that are plain data, which linking binds
       instead of evaluating their initializers again. -}
   , compileFolded :: ~(Map Text Frozen)
+  {-| The module's records and sums formed with its imports, for native
+      lowering; nothing when checking never ran. -}
+  , compileShapes :: ~(Maybe DeclaredShapes)
+  , compileDynamicWidenings :: ~[(Span, NominalId, Type)]
   }
   deriving stock (Eq, Show)
 
@@ -87,11 +93,13 @@ data CompileContext = CompileContext
   {-| The program's interfaces, prepared once for every module to check against. -}
   , contextTypes :: !InterfaceGraph
   , contextStrictImports :: !Bool
+  {-| Manifest lifecycle settings. -}
+  , contextLifecycle :: !LifecycleSettings
   }
   deriving stock (Eq, Show)
 
 emptyCompileContext :: CompileContext
-emptyCompileContext = CompileContext emptyExportIndex emptyInterfaceGraph False
+emptyCompileContext = CompileContext emptyExportIndex emptyInterfaceGraph False noSettings
 
 {-| Preserve tooling syntax while the graph's earliest failed phase gates execution. -}
 rejectFrontend :: FrontendResult -> [Diagnostic] -> CompileResult
@@ -108,6 +116,8 @@ rejectFrontend FrontendResult{frontendTokens, frontendModule, frontendDiagnostic
     , compileMethods = []
     , compileSchemes = []
     , compileFolded = Map.empty
+    , compileShapes = Nothing
+    , compileDynamicWidenings = []
     }
 
 {-| Run lexing, parsing, name resolution, and type checking in fixed order.
@@ -154,6 +164,8 @@ compileFrontendWithDependencies dependencyFolded dependencyKinds dependencies co
             , compileMethods = []
             , compileSchemes = []
             , compileFolded = Map.empty
+            , compileShapes = Nothing
+            , compileDynamicWidenings = []
             }
         Just original ->
           let (parsed, expansionDiagnostics) = expandModule original
@@ -169,17 +181,23 @@ compileFrontendWithDependencies dependencyFolded dependencyKinds dependencies co
               types = moduleTypeInfo <$> typing
               typed = sortDiagnostics (resolved <> typeDiagnostics)
            in do
+                let settledSyntax = resolveLiterals (maybe Map.empty moduleIntegerKinds typing)
+                      (maybe Map.empty moduleSelections typing) (maybe Map.empty moduleProviders typing)
+                      (maybe Map.empty moduleOwners typing) (maybe Set.empty moduleMoves typing)
+                      (maybe Map.empty moduleSubscripts typing) parsed
+                    ownedSyntax = if hasErrors typed then parsed else
+                      resolveOwnerSelections (maybe Map.empty moduleSelections typing) parsed
                 (constantDiagnostics, folded) <-
                   if hasErrors typed
                     then pure ([], Map.empty)
                     else foldConstants dependencyFolded
-                      (Map.union (maybe Map.empty moduleIntegerKinds typing) dependencyKinds) dependencies parsed
+                      (Map.union (maybe Map.empty moduleIntegerKinds typing) dependencyKinds) dependencies settledSyntax
                 let diagnostics = sortDiagnostics (typed <> constantDiagnostics)
                 pure
                   CompileResult
                     { compileTokens = frontendTokens
-                    , compileModule = if hasErrors diagnostics then Nothing else Just (resolveLiterals (maybe Map.empty moduleIntegerKinds typing) (maybe Map.empty moduleSelections typing) parsed)
-                    , compileSyntax = Just parsed
+                    , compileModule = if hasErrors diagnostics then Nothing else Just settledSyntax
+                    , compileSyntax = Just ownedSyntax
                     , compileResolution = Just resolution
                     , compileTypes = types
                     , compileIntegerKinds =
@@ -190,6 +208,8 @@ compileFrontendWithDependencies dependencyFolded dependencyKinds dependencies co
                     , compileMethods = maybe [] moduleMethods typing
                     , compileSchemes = maybe [] moduleSchemes typing
                     , compileFolded = folded
+                    , compileShapes = moduleShapes <$> typing
+                    , compileDynamicWidenings = maybe [] moduleDynamicWidenings typing
                     }
 
 {-| Evaluate the module's constants at compile time.
@@ -217,7 +237,7 @@ foldConstants foldedDependencies integerKinds dependencies parsed
     has no type, and reporting one would explain the same defect twice. -}
 typedResult :: CompileContext -> Resolution -> Module -> (Maybe ModuleTypes, [Diagnostic])
 typedResult context resolution parsed =
-  let imported = importsFor (contextTypes context) parsed
+  let imported = (importsFor (contextTypes context) parsed){importedLifecycle = contextLifecycle context}
       (checked, diagnostics) = checkTypesDetailed imported (writableReferences resolution) parsed
    in (Just checked, diagnostics)
 

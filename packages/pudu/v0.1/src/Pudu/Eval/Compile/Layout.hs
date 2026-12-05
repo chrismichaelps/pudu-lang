@@ -77,7 +77,7 @@ fromBlock (Located _ block) =
 
 fromStatement :: Located Statement -> [Binder]
 fromStatement (Located _ statement) = case statement of
-  DeclarationStatement (Located _ (BindingDeclaration _ _ name _ value)) ->
+  DeclarationStatement (Located _ (BindingDeclaration _ _ name _ value _)) ->
     fromExpression value <> [Declared (locatedValue name)]
   DeclarationStatement _ -> []
   ExpressionStatement expression -> fromExpression expression
@@ -96,6 +96,7 @@ fromExpression (Located _ expression) = case expression of
   CallExpression callee arguments -> fromExpression callee <> concatMap fromExpression arguments
   MemberExpression target _ -> fromExpression target
   IndexExpression target index -> fromExpression target <> fromExpression index
+  MultiIndexExpression target indices -> foldMap fromExpression (target : indices)
   RangeExpression lower _ upper -> foldMap fromExpression lower <> foldMap fromExpression upper
   TryExpression target -> fromExpression target
   AwaitExpression target -> fromExpression target

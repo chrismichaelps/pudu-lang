@@ -15,6 +15,14 @@ aliases: [Compiler Program]
 
 # Compiler Program
 
+## Bundled program boundary (#460)
+
+`compileBundledProgram(cache, path)` retains ordinary root-name validation, graph discovery,
+checking and product reuse while selecting [[Compiler Library]]'s isolated context after root
+derivation. Ordinary and in-memory compilation keep their existing discovery context.
+Resolved Grill Log: select resolution at the invocation boundary; share the complete graph and
+cache pipeline, without publishing private roots through the program environment.
+
 ## Purpose
 
 Turn one root `.pudu` path into a deterministic, checked module graph without letting filesystem policy leak into name resolution or typing.
@@ -85,13 +93,14 @@ compileProgramSourceOver :: Map FilePath Text -> FilePath -> Source -> IO Progra
   entries are consumed instead of retaining every token stream for a final map
   difference. Each valid module contributes its frontend findings through its
   compile result exactly once.
+- After diagnostics are collected, `finish` passes them through [[Lifecycle Ledger]]'s `explainRemoved` and sorts the result. An unresolved name that a removal ledger lists becomes E3114; no other diagnostic changes. A program with no unresolved-name diagnostic reads no ledger.
 - `finish` prepares one [[Type Interface Graph]] from every admitted module's interface and every
   module checks against it, so interface order, collection, and installation happen once per
   program rather than once per module.
 - Sources are retained as source snapshots so CLI rendering quotes the snapshot that owns each diagnostic, including failures before a root module name exists; the admitted pure compile context is retained so a REPL load can check later entries against the same interfaces.
 - `compileProgram` is the shared filesystem boundary for `pudu check` and [[Repl Session]] loading; the pure single-source [[Compiler Pipeline]] remains available for isolated tools and tests.
 - Manifest validation verifies project `pudu.toml` constraints via `manifestVersionDiagnostics`. If `package.language` is incompatible with the compiler's version, `E2090` is reported without compiling modules.
-- `discoverFrom` creates one invocation-owned `ResolutionContext` before chasing imports. Every
+- Each compilation entry creates one invocation-owned `ResolutionContext` before chasing imports. Every
   import in that graph sees the same manifest snapshot, ordered project roots, ordered standard
   library roots, and diagnostic attempted-root descriptions. The context is discarded when the
   invocation returns, so a later compile observes environment, manifest, executable, and filesystem
@@ -102,7 +111,7 @@ compileProgramSourceOver :: Map FilePath Text -> FilePath -> Source -> IO Progra
 
 ### Linkage
 
-- **Requires:** [[Compiler Pipeline]], [[Semantic Interface]], [[Type Interface]], [[Parser]], [[Source]], [[Diagnostic Model]], [[Syntax Tree]], [[Pudu Version]], [[grammar/pudu]].
+- **Requires:** [[Compiler Pipeline]], [[Lifecycle Ledger]], [[Semantic Interface]], [[Type Interface]], [[Parser]], [[Source]], [[Diagnostic Model]], [[Syntax Tree]], [[Pudu Version]], [[grammar/pudu]].
 - **Consumed by:** [[Pudu CLI]], [[Repl Session]], focused graph tests, and later build/package tooling.
 
 ## Algorithm
@@ -185,9 +194,13 @@ stayed unchanged; no timestamps, direct-callee guess or global state.
 - A project manifest later supplies the source root and additional package roots without changing graph or interface semantics.
 - Incremental builds may cache frontend/interface fingerprints behind the same deterministic result.
 
+## Lifecycle settings (#1084)
+
+The lifecycle settings are read once per program by `lifecycleSettingsFor` from [[Lifecycle Settings]], in `discoverFrom` after the module walk and before `finish`. The root's source path selects the manifest above it. The settings (accepted features and the release target) are then carried in the compile context, so no module of the program reads the manifest again and every module is judged against one set. A program whose root cannot be read, parsed, or whose module header disagrees with its path uses `noSettings`.
+
 ## Referenced by
 
-[[src/Pudu/Compiler/_MOC]] · [[Compiler Pipeline]] · [[Pudu CLI]] · [[Repl Session]] · [[Type Interface]] · [[Semantic Interface]] · [[Type Interface Graph]] · [[Compiler Cache]]
+[[src/Pudu/Compiler/_MOC]] · [[Compiler Pipeline]] · [[Pudu CLI]] · [[Repl Session]] · [[Type Interface]] · [[Semantic Interface]] · [[Type Interface Graph]] · [[Compiler Cache]] · [[Lifecycle Settings]]
 
 ## Dependency-aware folding (#373)
 
@@ -198,3 +211,9 @@ signatures; a value depending on an unavailable cyclic initializer remains a dia
 
 Resolved Grill Log: link checked dependency products for a fold, never untyped frontend trees or
 unrelated modules compiled earlier. The evaluator retains capability denial while installing imports.
+
+## Derive index contract (#458)
+
+Analysis products use [[Macro Expansion]] to rebuild documentation from authored modules and settled checked schemes, after graph elaboration. This retains strategy headers and definition comments without exposing generated implementations as authored declarations. Execution products retain no additional documentation or tree traversal.
+
+Resolved Grill Log: [[Doc Index]] is rebuilt only for admitted analysis documentation; ordinary compilation, diagnostics and execution retention remain unchanged.

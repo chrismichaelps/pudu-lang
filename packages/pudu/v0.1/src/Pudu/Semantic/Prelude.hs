@@ -9,6 +9,8 @@ module Pudu.Semantic.Prelude
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NonEmpty
 import Data.Text (Text)
+import Pudu.FloatKernel (floatKernelName, floatKernels)
+import Pudu.LaneKernel (laneKernelName, laneKernels)
 import Pudu.Frontend.Syntax.Name (ModuleName (..))
 
 {-| Types the compiler knows without any library: the builtin set enumerated by
@@ -43,9 +45,10 @@ preludeValueNames =
   , "multiMapAdd", "multiMapContains"
   , "wordMapUnion", "wordMapIntersection", "wordMapDifference", "wordMapSymmetricDifference"
   , "wordMapIsSubsetOf", "wordMapIsDisjointFrom"
-  , "wordMapPopCount", "wordMapMembers", "sha256Of", "sha512Of", "sha3_256Of", "sha3_512Of", "blake2b256Of", "blake2b512Of", "checksumOf", "hmacSha512Of", "constantTimeEqual", "sealBytes", "openSealedBytes", "verifyRsaSha256", "verifyEcdsaSha256", "hmacSha256Of", "deriveKey", "hashOf"
+  , "wordMapPopCount", "wordMapMembers", "sha256Of", "sha512Of", "sha3_256Of", "sha3_512Of", "blake2b256Of", "blake2b512Of", "checksumOf", "hmacSha512Of", "constantTimeEqual", "sealBytes", "openSealedBytes", "verifyRsaSha256", "verifyEcdsaSha256", "x25519PublicKeyRaw", "x25519SharedSecretRaw", "ed25519PublicKeyRaw", "ed25519SignRaw", "ed25519VerifyRaw", "hmacSha256Of", "deriveKey", "hashOf"
   , "audioToneBytes", "audioRampBytes"
   , "bufferAlloc", "bufferReadU64", "bufferWriteU64", "bufferScanU64", "bufferCopy", "bufferSize"
+  , "textByteAt", "textByteSize", "textByteSlice", "textByteFind", "textByteFindLast", "textScalarAt"
   , "bufferReadI64", "bufferWriteI64", "bufferReadF64", "bufferWriteF64", "bufferReadU32", "bufferWriteU32"
   , "bufferFill", "bufferCompare"
   , "columnSumU64", "columnMinU64", "columnMaxU64", "columnFilterGtU64", "columnProjectU64"
@@ -54,12 +57,14 @@ preludeValueNames =
   , "columnSortIndicesU64", "columnSortIndicesF64", "columnBinarySearchU64", "columnBinarySearchF64"
   , "columnGatherU64", "columnGatherF64"
   , "swissTableEmpty", "swissTableLookup", "swissTableInsert", "swissTableDelete", "swissTableEntries", "swissTableSize"
-  , "csvRecords", "jsonDecode", "jsonEncode", "xmlDecode"
+  , "csvRecords", "jsonDecode", "jsonEncode", "htmlRender", "httpHeaderPairs", "urlEncodeComponent", "regexIsMatch", "regexFindSlots", "binaryEncode", "binaryDecode", "xmlDecode"
 
   , "decimalOf", "decimalFromInt", "decimalScale", "decimalToInt", "decimalToFloat"
   , "decimalDivide", "decimalRound"
   , "Some", "None", "Ok", "Err"
   ]
+    <> map floatKernelName floatKernels
+    <> map laneKernelName laneKernels
     <> effectValueNames
 
 {-| The effects the runtime provides, which are prelude values like any other:
@@ -74,25 +79,29 @@ effectValueNames =
   , "listDirectory", "createDirectory"
   , "renamePath", "writeFileAtomically", "createTemporaryFile", "createDirectoryExclusive", "removeEmptyDirectory"
   , "permissionsOf", "setPermissionsOf", "pathIsSymbolicLink", "createSymbolicLink"
-  , "canonicalPath", "fileSize", "directoryExists"
+  , "canonicalPath", "fileSize", "modifiedTime", "executablePath", "directoryExists"
   , "openReader", "openWriter", "openAppender"
   , "readChunk", "writeChunk", "flushWriter", "closeHandle"
   , "tcpListen", "tcpAccept", "tcpConnect", "tcpConnectWithin"
   , "socketSend", "socketSendWithin", "socketReceive", "socketReceiveWithin"
   , "socketClose", "socketPeer", "socketPort", "socketFinish"
+  , "udpBind", "udpSendTo", "udpRecvFromWithin", "unixListen", "unixConnect", "netResolve", "socketSetNoDelay", "socketSetKeepAlive"
   , "gzipCompress", "gzipDecompress", "deflateRaw", "inflateRaw", "tlsUpgradeWithin", "tlsConnect", "tlsConnectWithin", "tlsSend", "tlsSendWithin"
   , "tlsReceive", "tlsReceiveWithin", "tlsClose", "tlsCloseWithin", "tlsPeer"
-  , "spawnThread", "joinThread", "sleepMillis"
+  , "spawnThread", "attemptAction", "joinThread", "sleepMillis"
   , "channelOpen", "channelPush", "channelPull", "channelWaiting", "channelFinish"
-  , "mutexOpen", "mutexAcquire", "mutexRelease"
+  , "channelPullWithin"
+  , "mutexOpen", "mutexAcquire", "mutexAcquireWithin", "mutexRelease"
   , "cellOpen", "cellGet", "cellSwap"
-  , "cellDispose", "mutexDispose", "forgetThread"
+  , "cellDispose", "mutexDispose", "mutexClose", "forgetThread"
+  , "atomicOpen", "atomicLoad", "atomicStore", "atomicSwap", "atomicFetchAdd", "atomicCompareExchange", "atomicDispose"
+  , "rwLockOpen", "rwLockReadAcquire", "rwLockReadRelease", "rwLockWriteAcquire", "rwLockWriteRelease", "rwLockDispose"
   , "secureRandomBytes"
-  , "desktopOpen", "desktopPresent", "desktopPump", "desktopInputs", "desktopClipboardRead", "desktopClipboardWrite", "desktopAccessibility", "desktopAccessibilityReport", "desktopMenu", "desktopMenuReport", "desktopClose", "audioDevicePlay"
+  , "desktopOpen", "desktopPresent", "desktopPump", "desktopInputs", "desktopConfigure", "desktopClipboardRead", "desktopClipboardWrite", "desktopAccessibility", "desktopAccessibilityReport", "desktopMenu", "desktopMenuReport", "desktopClose", "webviewSend", "webviewPump", "webviewEvents", "webviewBody", "webviewRespond", "vaultAvailable", "vaultStore", "vaultRead", "vaultDelete", "audioDevicePlay"
   , "audioStreamOpen", "audioStreamWrite", "audioStreamPause", "audioStreamResume"
   , "audioStreamVolume", "audioStreamSnapshot", "audioStreamClose"
   , "arguments", "environment", "temporaryPath", "userHome"
-  , "pathSeparators", "searchSeparator", "exit", "clock"
+  , "pathSeparators", "searchSeparator", "exit", "clock", "clockNanos"
   , "now", "zoneOffset", "formatTime", "parseTime", "runProgram"
   , "spawnProgramWith"
   ]

@@ -7,13 +7,15 @@ module Pudu.Doc.Json
 
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Pudu.Doc (DocEntry (..), DocIndex (..), kindLabel)
+import Pudu.Doc (DeriveDoc (..), DocEntry (..), DocIndex (..), DocKind (..), deriveShapeLabel, entrySignature, kindLabel)
 import Pudu.Type.Value (capabilityName)
+import Pudu.Json.Escape (escapeJson)
+import Pudu.Lifecycle.Json (jsonObject, lifecycleFields)
+import Pudu.Lifecycle.Value (isUnannotated)
 import Pudu.Doc.Signature
   ( SigType (..)
   , Signature (..)
   , renderSigType
-  , renderSignature
   )
 
 {-| Encode the whole index.
@@ -34,14 +36,22 @@ encodeIndex index =
 encodeEntry :: DocEntry -> Text
 encodeEntry value =
   object
-    [ ("name", string (docName value))
+    ([ ("name", string (docName value))
     , ("kind", string (kindLabel (docKind value)))
     , ("module", string (docModule value))
-    , ("signature", maybe "null" (string . renderSignature) (docSignature value))
+    , ("signature", maybe "null" string (entrySignature value))
     , ("shape", maybe "null" encodeSignature (docSignature value))
     , ("doc", array (map string (docComment value)))
     , ("span", array [number (fst (docSpan value)), number (snd (docSpan value))])
-    ]
+    ] <> case docKind value of
+      DocDerive metadata -> [("derive", object
+        [ ("trait", string (docDeriveTrait metadata))
+        , ("parameter", string (docDeriveParameter metadata))
+        , ("shape", string (deriveShapeLabel (docDeriveShape metadata)))
+        , ("exported", boolean (docDeriveExported metadata))
+        ])]
+      _ -> []
+    <> [("lifecycle", jsonObject (lifecycleFields (docLifecycle value))) | not (isUnannotated (docLifecycle value))])
 
 encodeSignature :: Signature -> Text
 encodeSignature signature =
@@ -101,31 +111,3 @@ number = Text.pack . show
 
 boolean :: Bool -> Text
 boolean value = if value then "true" else "false"
-
-{-| Escape what JSON requires and what a control scalar would otherwise break.
-
-    Scalars below U+0020 are escaped numerically rather than dropped: an index
-    is generated from source a reader wrote, and silently losing a scalar would
-    make the output disagree with the file it describes. -}
-escapeJson :: Text -> Text
-escapeJson = Text.concatMap escape
- where
-  escape scalar = case scalar of
-    '"' -> "\\\""
-    '\\' -> "\\\\"
-    '\n' -> "\\n"
-    '\r' -> "\\r"
-    '\t' -> "\\t"
-    _
-      | scalar < ' ' -> "\\u" <> Text.justifyRight 4 '0' (Text.pack (hex (fromEnum scalar)))
-      | otherwise -> Text.singleton scalar
-
-  hex value
-    | value == 0 = "0"
-    | otherwise = go value ""
-   where
-    go remaining accumulated
-      | remaining == 0 = accumulated
-      | otherwise =
-          go (remaining `div` 16) (digits !! (remaining `mod` 16) : accumulated)
-    digits = "0123456789abcdef"

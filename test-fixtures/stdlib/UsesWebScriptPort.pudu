@@ -1,0 +1,135 @@
+module UsesWebScriptPort
+
+import Std.Web.Script as Js
+
+fn check(ok: Bool, msg: Str) -> () {
+  if !ok {
+    let _ = print("FAIL: " + msg)
+    let _ = 1 / 0
+  }
+}
+
+/// Runs `steps` and stops when the submitted form matches `selector`.
+fn branch(selector: Str, steps: Array[Js.Stmt]) -> Js.Stmt {
+  Js.when(Js.callAt("form.matches", [Js.str(selector)]), steps.push(Js.returnStmt(None)))
+}
+
+fn listenOnDocument(eventType: Str, body: Array[Js.Stmt]) -> Js.Stmt {
+  Js.run("document.addEventListener", [Js.str(eventType), Js.func(["event"], body)])
+}
+
+fn inputEvent() -> Js.Expr { Js.newExpr("Event", [Js.str("input"), Js.objLit([("bubbles", Js.bool(true))])]) }
+
+fn confirmation() -> Js.Stmt {
+  let answer = Js.ternary(Js.eq(Js.path("pressed.value"), Js.str("approve")), Js.str("Approved"), Js.str("Denied"))
+  branch("[data-slot=confirmation]", [Js.setText(Js.query(Js.path("form"), "[data-slot=card-footer]"), answer)])
+}
+
+fn suggestion() -> Js.Stmt {
+  branch("[data-slot=suggestions]", [
+      Js.varDecl("field", Js.query(Js.path("document"), "[data-slot=prompt-input] textarea")),
+      Js.setAt("field.value", Js.path("pressed.value")),
+      Js.run("field.focus", []),
+      Js.run("field.dispatchEvent", [inputEvent()])
+    ])
+}
+
+fn postBubble() -> Js.Stmt {
+  Js.when(Js.path("thread"), [
+      Js.varDecl("bubble", Js.method(Js.query(Js.path("thread"), "[data-demo-template]"), "cloneNode", [Js.bool(false)])),
+      Js.setAt("bubble.style.display", Js.str("")),
+      Js.run("bubble.removeAttribute", [Js.str("data-demo-template")]),
+      Js.setAt("bubble.textContent", Js.path("text.value")),
+      Js.varDecl("empty", Js.query(Js.path("thread"), "[data-slot=empty]")),
+      Js.when(Js.path("empty"), [Js.run("empty.remove", [])]),
+      Js.run("thread.appendChild", [Js.path("bubble")])
+    ])
+}
+
+fn prompt() -> Js.Stmt {
+  branch("[data-slot=prompt-input]", [
+      Js.varDecl("text", Js.query(Js.path("form"), "textarea")),
+      Js.varDecl("thread", Js.query(Js.path("document"), "[data-demo-thread]")),
+      postBubble(),
+      Js.setAt("text.value", Js.str("")),
+      Js.run("text.dispatchEvent", [inputEvent()])
+    ])
+}
+
+fn saveButton() -> Js.Stmt {
+  let restore = Js.func([], [Js.setAt("pressed.textContent", Js.path("before")), Js.setAt("pressed.disabled", Js.bool(false))])
+  Js.when(Js.and(Js.path("pressed"), Js.eq(Js.path("pressed.type"), Js.str("submit"))), [
+      Js.varDecl("before", Js.path("pressed.textContent")),
+      Js.setAt("pressed.textContent", Js.str("Saved")),
+      Js.setAt("pressed.disabled", Js.bool(true)),
+      Js.run("setTimeout", [restore, Js.num(1200)])
+    ])
+}
+
+fn onSubmit() -> Js.Stmt {
+  listenOnDocument("submit", [
+      Js.run("event.preventDefault", []),
+      Js.varDecl("form", Js.path("event.target")),
+      Js.varDecl("pressed", Js.path("event.submitter")),
+      confirmation(),
+      suggestion(),
+      prompt(),
+      branch("[data-slot=checkpoint]", [Js.setAt("pressed.textContent", Js.str("Restored")), Js.setAt("pressed.disabled", Js.bool(true))]),
+      branch("[data-slot=questionnaire]", [Js.setAt("form.textContent", Js.str("Thanks, your answers were saved."))]),
+      Js.when(Js.closest(Js.path("form"), "[data-slot=data-table-visibility]"), [
+          Js.exprStmt(Js.method(Js.closest(Js.path("form"), "[popover]"), "hidePopover", [])),
+          Js.returnStmt(None)
+        ]),
+      saveButton()
+    ])
+}
+
+fn onFilter() -> Js.Stmt {
+  let hideRow = Js.func(["row"], [
+      Js.setAt("row.hidden", Js.lt(Js.method(Js.callAt("row.textContent.toLowerCase", []), "indexOf", [Js.path("query")]), Js.num(0)))
+    ])
+  listenOnDocument("input", [
+      Js.when(Js.notExpr(Js.closest(Js.path("event.target"), "[data-slot=data-table-filter]")), [Js.returnStmt(None)]),
+      Js.varDecl("query", Js.callAt("event.target.value.toLowerCase", [])),
+      Js.exprStmt(Js.method(Js.queryAll(Js.path("document"), "[data-slot=data-table] tbody tr"), "forEach", [hideRow]))
+    ])
+}
+
+fn onColumns() -> Js.Stmt {
+  let cell = Js.index(Js.path("row.children"), Js.path("position"))
+  let showCell = Js.func(["row"], [
+      Js.when(cell, [Js.assign(Js.prop(Js.prop(cell, "style"), "display"), Js.ternary(Js.path("choice.checked"), Js.str(""), Js.str("none")))])
+    ])
+  let inputs = Js.queryAll(Js.closest(Js.path("event.target"), "form"), "input")
+  listenOnDocument("change", [
+      Js.varDecl("choice", Js.closest(Js.path("event.target"), "[data-slot=data-table-column] input")),
+      Js.when(Js.notExpr(Js.path("choice")), [Js.returnStmt(None)]),
+      Js.varDecl("position", Js.callAt("Array.prototype.indexOf.call", [inputs, Js.path("choice")])),
+      Js.exprStmt(Js.method(Js.queryAll(Js.path("document"), "[data-slot=data-table] tr"), "forEach", [showCell]))
+    ])
+}
+
+/// The demo page's form, filter and column behavior, built from flat steps.
+fn demo() -> Js.Program { Js.program([onSubmit(), onFilter(), onColumns()]) }
+
+/// The preview frame's color mode, taken from the page around it.
+fn mode() -> Js.Program {
+  let fromSystem = Js.ternary(Js.prop(Js.callAt("matchMedia", [Js.str("(prefers-color-scheme: dark)")]), "matches"), Js.str("dark"), Js.str("light"))
+  let chosen = Js.or(Js.eq(Js.path("c"), Js.str("dark")), Js.eq(Js.path("c"), Js.str("light")))
+  Js.program([
+      Js.varDecl("c", Js.callAt("parent.document.documentElement.getAttribute", [Js.str("data-theme")])),
+      Js.run("document.documentElement.setAttribute", [Js.str("data-mode"), Js.ternary(chosen, Js.path("c"), fromSystem)])
+    ])
+}
+
+fn main() -> Int {
+  let demoJs = Js.render(&demo())
+  let modeJs = Js.render(&mode())
+  check(demoJs.startsWith("document.addEventListener(\"submit\",(function(event)\{event.preventDefault();var form=event.target;"), "the submit handler leads the program")
+  check(demoJs.contains("Array.prototype.indexOf.call(event.target.closest(\"form\").querySelectorAll(\"input\"),choice)"), "the column position is found the same way")
+  check(modeJs.contains("document.documentElement.setAttribute(\"data-mode\","), "the mode script sets the frame's mode")
+  let _ = print(demoJs)
+  let _ = print(modeJs)
+  let _ = print("WEB_SCRIPT_PORT_OK")
+  0
+}

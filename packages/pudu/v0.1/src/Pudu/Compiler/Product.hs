@@ -27,6 +27,7 @@ publishProduct ExecutionProducts compiled = compiled
   , compileDocs = Nothing
   , compileMethods = []
   , compileSchemes = []
+  , compileDynamicWidenings = []
   }
 
 frontendFor :: ProductUse -> ProductCache -> Source -> IO FrontendResult
@@ -60,6 +61,8 @@ checkedFor ExecutionProducts cache graph source frontend compile = do
         , compileMethods = []
         , compileSchemes = []
         , compileFolded = checkedFolded reused
+        , compileShapes = Nothing
+        , compileDynamicWidenings = []
         }
     Nothing -> do
       fresh <- compile

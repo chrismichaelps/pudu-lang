@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Channel
 
 import Std.Result as Result
@@ -7,6 +8,10 @@ export type ChannelError
   = Closed
   | Missing
   | Other(Str)
+
+/// A bounded receive distinguishes expiry from closed-empty and optional payloads.
+@since("0.1.4")
+export type Receive[T] = Received(T) | Finished | TimedOut
 
 /// A queue with a bound, carrying values of one type between threads.
 ///
@@ -46,6 +51,19 @@ export fn send[T](target: &Channel[T], value: T) -> Result[(), ChannelError] {
 /// closing says nothing more will arrive, not that what arrived is discarded.
 export fn receive[T](source: &Channel[T]) -> Result[Option[T], ChannelError] {
   Result.mapErr(channelPull(source.token), causeOf)
+}
+
+/// Wait for the given milliseconds; zero probes immediately and negative waits are refused.
+@since("0.1.4")
+export fn receiveWithin[T](source: &Channel[T], waitMillis: Int) -> Result[Receive[T], ChannelError] {
+  Result.map(Result.mapErr(channelPullWithin(source.token, waitMillis), causeOf),
+    fn(value: Option[Option[T]]) -> Receive[T] {
+      match value {
+        case None => TimedOut
+        case Some(None) => Finished
+        case Some(Some(item)) => Received(item)
+      }
+    })
 }
 
 /// How many values are waiting.
@@ -89,6 +107,104 @@ export fn fold[T, A](source: &Channel[T], seed: A, step: fn(A, T) -> A) -> Resul
 /// the one that does not.
 export fn drain[T](source: &Channel[T]) -> Result[Array[T], ChannelError] {
   fold(source, [], fn(seen: Array[T], value: T) -> Array[T] { seen.push(value) })
+}
+
+/// A single-use request/response channel holding at most one value.
+@since("0.1.4")
+export type OneShot[T] = { inner: Channel[T] }
+
+/// Create a single-use channel.
+@since("0.1.4")
+export fn oneShot[T]() -> OneShot[T] { OneShot{inner: channel(1)} }
+
+/// Send the single value and immediately close the channel.
+@since("0.1.4")
+export fn sendOnce[T](target: &OneShot[T], value: T) -> Result[(), ChannelError] {
+  send(&target.inner, value) ?
+  close(&target.inner)
+}
+
+/// Receive the single value, or `None` if closed without sending.
+@since("0.1.4")
+export fn receiveOnce[T](source: &OneShot[T]) -> Result[Option[T], ChannelError] {
+  receive(&source.inner)
+}
+
+/// Receive the single value within `millis` milliseconds.
+@since("0.1.4")
+export fn receiveOnceWithin[T](source: &OneShot[T], millis: Int) -> Result[Receive[T], ChannelError] {
+  receiveWithin(&source.inner, millis)
+}
+
+/// A reactive latest-value channel with a lock-free monotonic version counter
+/// (like `tokio::sync::watch`): readers observe the newest state without
+/// unbounded queue growth.
+@since("0.1.4")
+export type Watch[T] = {
+  versionToken: Int,
+  holderToken: Int,
+}
+
+/// Create a watch channel initialized with `initial` at version 0.
+@since("0.1.4")
+export fn watch[T](initial: T) -> Watch[T] {
+  Watch{versionToken: atomicOpen(0), holderToken: cellOpen(initial)}
+}
+
+/// Publish a new value and atomically bump the version counter, returning the new version.
+@since("0.1.4")
+export fn watchUpdate[T](target: &Watch[T], value: T) -> Result[Int, ChannelError] {
+  let _ = Result.mapErr(cellSwap(target.holderToken, value), causeOf) ?
+  let prev = Result.mapErr(atomicFetchAdd(target.versionToken, 1), causeOf) ?
+  Ok(prev + 1)
+}
+
+/// Read the latest `(version, value)` pair.
+@since("0.1.4")
+export fn watchLatest[T](source: &Watch[T]) -> Result[(Int, T), ChannelError] {
+  let ver = Result.mapErr(atomicLoad(source.versionToken), causeOf) ?
+  let val = Result.mapErr(cellGet(source.holderToken), causeOf) ?
+  Ok((ver, val))
+}
+
+/// Current monotonic version number without copying the held value.
+@since("0.1.4")
+export fn watchVersion[T](source: &Watch[T]) -> Result[Int, ChannelError] {
+  Result.mapErr(atomicLoad(source.versionToken), causeOf)
+}
+
+/// Which channel answered in `selectTwoWithin`.
+@since("0.1.4")
+export type SelectTwo[A, B]
+  = First(Receive[A])
+  | Second(Receive[B])
+  | Neither
+
+/// Multiplex two channels with a zero-sleep fast probe followed by adaptive
+/// backoff (`1ms -> 2ms -> 4ms -> 8ms`) until either answers or `millis` elapses.
+@since("0.1.4")
+export fn selectTwoWithin[A, B](
+  first: &Channel[A],
+  second: &Channel[B],
+  millis: Int,
+) -> Result[SelectTwo[A, B], ChannelError] {
+  let deadline = clock() + (if millis < 0 { 0 } else { millis })
+  var backoff = 1
+  loop {
+    match receiveWithin(first, 0) ? {
+      case TimedOut => {}
+      case outcome => { return Ok(First(outcome)) }
+    }
+    match receiveWithin(second, 0) ? {
+      case TimedOut => {}
+      case outcome => { return Ok(Second(outcome)) }
+    }
+    let remaining = deadline - clock()
+    if remaining <= 0 { return Ok(Neither) }
+    let step = if remaining < backoff { remaining } else { backoff }
+    let _ = sleepMillis(step)
+    if backoff < 8 { backoff = backoff * 2 }
+  }
 }
 
 fn causeOf(message: Str) -> ChannelError {

@@ -2,14 +2,16 @@
 module Main (main) where
 
 import Control.Monad (filterM, forM_, unless, when)
-import Control.Exception (IOException, bracket, try)
+import Data.Char (isAlpha, isAlphaNum, isAscii, toLower, toUpper)
+import Control.Exception (IOException, bracket, evaluate, try)
 import System.IO.Temp (withSystemTempDirectory)
-import Data.List (intercalate, isSuffixOf, sort, sortOn)
+import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, sort, sortOn)
 import Data.Maybe (fromMaybe)
 import GHC.Conc (getNumCapabilities, getNumProcessors, setNumCapabilities)
 import Pudu.Eval.Confinement (confine)
 import qualified Pudu.Cli.RuntimePack as Pack
 import Pudu.Version (identityText, versionText)
+import Pudu.Cli.Banner (printHelp)
 import Pudu.Cli.Init (createProjectWith, renderInitError)
 import Pudu.Cli.Package (packageCommands, runPackageCommand)
 import Pudu.Cli.Publish (publishCommands, runPublishCommand)
@@ -53,11 +55,48 @@ import Pudu.Bundle
   , sharesSources
   )
 import Pudu.Compiler (CompileResult (..))
+import Pudu.Compiler.Frame (lowerFrames)
+import Pudu.Compiler.Library (libraryRoots)
+import Pudu.Core.Frame (FrameFault (..))
+import Pudu.Cli.Memory (withMemoryFailure)
 import Pudu.Compiler.Cache (ProductCache, collectedEntries, openCollectingCache, openProductCache)
+import Pudu.Backend.Emit (EmittedUnit (..), EntryForm (..), emitUnit)
+import Pudu.Backend.Target (NativeTarget (..), TargetRefusal (..), nativeTargetNamed, nativeTargetNames, targetRefusals)
+import Pudu.Cli.Api (apiCheck, apiIndex)
+import Pudu.Cli.Doctor (runDoctor)
+import Pudu.Cli.Progress
+  ( BuildPipeline
+  , failPipelineStep
+  , finishBuildPipeline
+  , finishBuildPipelineWith
+  , finishBuildPipelineFailed
+  , finishPipelineStep
+  , formatByteSize
+  , startBuildPipeline
+  , startBuildPipelineJson
+  , startPipelineStep
+  , writeBuildRefusal
+  )
+import Pudu.Backend.Toolchain.App (AppRequest (..), BuildPhase (..), bundleIdentifier, compileAppWith)
+import Pudu.Backend.Toolchain.Assets (assetDirectory)
+import Pudu.Backend.Permissions (PermissionProblem (..), requestedKinds, settlePermissions)
+import Pudu.Backend.Identity (Identity (..), IdentityProblem (..), defaultIdentity, settleIdentity)
+import Pudu.Backend.Toolchain.Library (LibraryProducts (..), LibraryRequest (..), compileLibrary)
+import Pudu.Backend.Toolchain.Release (ReleaseConfig (..), defaultReleaseConfig)
+import Pudu.Backend.Toolchain
+  ( ToolchainFailure (..)
+  , ToolchainRequest (..)
+  , compileNative
+  )
+import Pudu.Compiler.Lower (LowerResult (..), lowerLibrary, lowerProgram, programNativeModules)
+import Pudu.Compiler.Manifest (Manifest (..), NativePluginConfig (..), collectNativePluginsFor, emptyManifest, emptyNativePluginConfig, findManifestRoot, manifestAppEntries, readManifest)
+import qualified Pudu.Diagnostic.Native as Native
+import Pudu.Frontend.Syntax (moduleSpan)
 import Pudu.Compiler.Program
   ( ProgramResult (..)
   , compileProgram
   , compileProgramCached
+  , compileBundledProgram
   , programDependencies
   , programFolded
   , programIntegerKinds
@@ -72,22 +111,20 @@ import Pudu.Doc (DocIndex, indexEntries, renderEntryLines)
 import Pudu.Derive.Expand (expansionText)
 import Pudu.Format (FormatResult (..), formatSource)
 import Pudu.Lsp.Server (runServer)
-import Pudu.Doc.Json (encodeIndex, escapeJson)
-import Pudu.Semantic (Resolution (..), Symbol (..))
-import Pudu.Frontend.Syntax.Name (moduleNameText)
+import Pudu.Doc.Json (encodeIndex)
 import Pudu.Doc.Search (Match (..), searchText)
 import Pudu.Doc.Site (renderSite)
 import Pudu.Diagnostic (Diagnostic, diagnosticCode, diagnosticCodeText, diagnosticMessage, diagnosticSpan, hasErrors)
 import Pudu.Diagnostic.Render
   ( RenderStyle (..)
   , defaultRenderConfig
-  , renderDiagnosticsWith
+  , renderDiagnosticsWithSources
   , renderSummary
   )
 import Pudu.Repl (ReplOptions (..), runRepl)
-import Pudu.Source (Source, SourceName (..), newSource, sourceName, spanSource)
+import Pudu.Source (SourceName (..), Span, newSource, sourceName, spanSource)
 import GHC.IO.Encoding (setLocaleEncoding)
-import System.Environment (getArgs, getEnvironment, getExecutablePath, lookupEnv, setEnv, unsetEnv, withArgs)
+import System.Environment (getArgs, getEnvironment, getExecutablePath, lookupEnv, withArgs)
 import System.Process
   ( CreateProcess (env)
   , ProcessHandle
@@ -99,7 +136,7 @@ import System.Process
   )
 import Control.Concurrent (threadDelay)
 import Data.Time.Clock (UTCTime)
-import System.Exit (ExitCode (ExitFailure), exitFailure, exitSuccess, exitWith)
+import System.Exit (ExitCode (ExitFailure, ExitSuccess), exitFailure, exitSuccess, exitWith)
 import System.IO
   ( BufferMode (LineBuffering)
   , hIsTerminalDevice
@@ -112,7 +149,7 @@ import System.IO
   )
 
 main :: IO ()
-main = do
+main = withMemoryFailure $ do
   readAndWriteUtf8
   useEveryCore
   carried <- attachedBundle
@@ -390,7 +427,8 @@ runBundled bundle = withSystemTempDirectory "pudu-bundle" $ \root -> do
   style <- detectStyle
   entry <- materialise root bundle
   cache <- bundledCache bundle
-  withEnvironment "PUDU_LIB" root (runProgramWith cache style entry)
+  program <- compileBundledProgram cache entry
+  runCompiledProgram style program
 
 {-| The products a bundle carries, when the compiler that made them is this
     one; otherwise a cache in memory with none, so the program compiles from
@@ -403,14 +441,17 @@ bundledCache bundle =
       then Map.fromList [(Text.unpack name, bytes) | (name, bytes) <- bundleProducts bundle]
       else Map.empty
 
-{-| Run an action with one environment variable set, restoring it afterwards. -}
-withEnvironment :: String -> String -> IO a -> IO a
-withEnvironment name value action =
-  bracket (lookupEnv name) restore (\_ -> setEnv name value >> action)
- where
-  restore previous = case previous of
-    Just held -> setEnv name held
-    Nothing -> unsetEnv name
+{-| `pudu desktop` is a Pudu program in the standard library; the compiler
+    only finds it and hands it the arguments that follow. -}
+runDesktop :: RenderStyle -> [String] -> IO ()
+runDesktop style rest = do
+  roots <- libraryRoots
+  found <- filterM doesFileExist [root </> "Std" </> "Desktop" </> "Cli.pudu" | root <- roots]
+  case found of
+    tool : _ -> withArgs rest (runProgram style tool)
+    [] -> do
+      hPutStrLn stderr "pudu desktop: the standard library's desktop tool was not found"
+      exitFailure
 
 runCommand :: IO ()
 runCommand = do
@@ -420,6 +461,7 @@ runCommand = do
     [] -> startRepl style Nothing
     ("repl" : rest) -> startRepl style (listToPath rest)
     ("check" : paths) -> checkPaths style paths
+    ("doctor" : rest) -> runDoctor rest
     ["expand", path] -> expandProgram style path
     ("lint" : rest) -> runLint style rest
     ("run" : "--watch" : rest) -> case watchOptions [] rest of
@@ -444,36 +486,46 @@ runCommand = do
       Left problem -> do
         hPutStrLn stderr ("pudu build: " <> problem)
         exitFailure
-      Right (path, output, runtime, Nothing) -> buildProgram style path (maybe (defaultTargetName path) id output) runtime
-      Right (path, output, Nothing, Just host) -> buildForHost style path output host
-      Right _ -> do
-        hPutStrLn stderr "pudu build: --runtime and --target both name a runtime; give one"
-        exitFailure
+      Right request -> runBuild style request
+    ("ios" : rest) -> runIosCommand style rest
+    ("android" : rest) -> runAndroidCommand style rest
+    ("plugin" : rest) -> runPluginCommand rest
     ("test" : paths) -> testPaths style paths
+    ("desktop" : rest) -> runDesktop style rest
     {-| `search` names two commands. Source paths after the query select the
-        declaration search; words alone search published packages. -}
+        declaration search; words alone search published packages. The empty
+        form is a usage error here, before any command branch can reach the
+        network, and [[Pudu CLI Publish]] refuses it again for callers that do
+        not come through this dispatcher. -}
+    ("search" : []) -> do
+      hPutStrLn stderr "pudu search: no query given"
+      exitFailure
     ("search" : query : paths@(_ : _)) -> do
       local <- and <$> traverse doesPathExist paths
       if local
         then searchPaths (Text.pack query) paths
         else runPublishCommand "search" (query : paths)
+    ("search" : query : []) -> runPublishCommand "search" [query]
     (command : rest) | command `elem` packageCommands -> runPackageCommand command rest
     (command : rest) | command `elem` publishCommands -> runPublishCommand command rest
     ("init" : initArgs) -> case initArguments initArgs of
       Left message -> hPutStrLn stderr message >> exitFailure
-      Right (target, identity, library) -> initProject target identity library
+      Right (target, identity, mode) -> case mode of
+        InitApp -> initProject target identity False
+        InitLib -> initProject target identity True
+        InitMobile -> runMobileInit "mobile" (maybe [] (\t -> [t]) target <> maybe [] (\n -> ["--name", Text.unpack n]) identity)
+        InitPlugin -> case target of
+          Just name -> runPluginCommand ["init", name]
+          Nothing -> hPutStrLn stderr "pudu init --plugin: provide a plugin name (e.g. pudu init --plugin my-plugin)" >> exitFailure
     ("lsp" : _) -> runServer
     ("fmt" : "--check" : paths) -> formatPaths CheckOnly paths
     ("fmt" : "--stdout" : paths) -> formatPaths ToStdout paths
     ("fmt" : paths) -> formatPaths InPlace paths
     ("api" : "--json" : paths) -> apiPaths paths
+    ("api" : "check" : "--baseline" : baseline : paths) -> apiCheckPaths baseline paths
     ("doc" : "--json" : paths) -> documentPaths JsonOutput paths
     ("doc" : "--html" : paths) -> documentPaths HtmlOutput paths
     ("doc" : paths) -> documentPaths TextOutput paths
-    ("search" : query : paths) -> searchPaths (Text.pack query) paths
-    ("search" : []) -> do
-      hPutStrLn stderr "pudu search: no query given"
-      exitFailure
     ("--version" : _) -> TextIO.putStrLn versionLine
     ("version" : _) -> TextIO.putStrLn versionLine
     ("--help" : _) -> usage
@@ -482,6 +534,352 @@ runCommand = do
       hPutStrLn stderr ("pudu: unknown command '" <> unknown <> "'")
       usage
       exitFailure
+
+{-| Streamlined iOS developer workflow:
+      pudu ios build [entry.pudu] [-o Out.app] [--release] [--emit-c out.c]
+      pudu ios run   [entry.pudu] [-o Out.app] [--udid <sim>] [--emit-c out.c] -}
+runIosCommand :: RenderStyle -> [String] -> IO ()
+runIosCommand style args = case args of
+  ("init" : rest) -> runMobileInit "ios" rest
+  ("doctor" : _) -> runDoctor ["--native"]
+  ("build" : rest) -> runIosAction style False rest
+  ("run" : rest) -> runIosAction style True rest
+  ("--help" : _) -> iosUsage
+  ("help" : _) -> iosUsage
+  [] -> iosUsage
+  (other : _) -> do
+    hPutStrLn stderr ("pudu ios: unknown subcommand '" <> other <> "' (use 'init', 'build', 'run', or 'doctor')")
+    iosUsage
+    exitFailure
+
+iosUsage :: IO ()
+iosUsage =
+  mapM_ TextIO.putStrLn
+    [ "usage:"
+    , "  pudu ios init [dir] [--name AppName] [--id com.example.app]"
+    , "      Scaffold a ready-to-build iOS project (pudu.toml + starter App.pudu)"
+    , "  pudu ios build [file.pudu] [-o Out.app] [--release] [--emit-c out.c]"
+    , "      Build a native iOS application (simulator by default; --release for ios-arm64 device)"
+    , "  pudu ios run [file.pudu] [-o Out.app] [--udid <device>] [--emit-c out.c]"
+    , "      Build, install, and launch the iOS application on a booted iOS Simulator"
+    , "  pudu ios doctor"
+    , "      Check Xcode, iOS Simulator SDK, and native toolchain readiness"
+    ]
+
+runMobileInit :: String -> [String] -> IO ()
+runMobileInit platformHint args = case parseInit Nothing Nothing Nothing args of
+  Left problem -> hPutStrLn stderr ("pudu " <> platformHint <> " init: " <> problem) >> exitFailure
+  Right (mDir, mName, mId) -> do
+    let dir = fromMaybe "." mDir
+        rawName = fromMaybe (if dir == "." then "MyApp" else takeFileName dir) mName
+        appName = concatMap capitalizeWord (words (map (\c -> if c == '-' || c == '_' then ' ' else c) rawName))
+        displayName = if null appName then "MyApp" else appName
+        idSeg = map toLower (filter (\c -> isAscii c && isAlphaNum c) rawName)
+        safeIdSeg = if null idSeg then "myapp" else idSeg
+        appId = fromMaybe ("org.pudu." <> safeIdSeg) mId
+        tomlPath = dir </> "pudu.toml"
+        srcDir = dir </> "src"
+        entryPath = srcDir </> "Main.pudu"
+        gitignorePath = dir </> ".gitignore"
+        readmePath = dir </> "README.md"
+    createDirectoryIfMissing True srcDir
+    tomlExists <- doesFileExist tomlPath
+    entryExists <- doesFileExist entryPath
+    gitignoreExists <- doesFileExist gitignorePath
+    readmeExists <- doesFileExist readmePath
+    unless tomlExists $
+      TextIO.writeFile tomlPath $ Text.unlines
+        [ "[package]"
+        , "name = \"" <> Text.pack (map (\c -> if c == ' ' || c == '_' then '-' else toLower c) rawName) <> "\""
+        , "version = \"1.0.0\""
+        , "source = \"src\""
+        , ""
+        , "[unstable]"
+        , "features = [\"mobile\"]"
+        , ""
+        , "[app]"
+        , "name = \"" <> Text.pack displayName <> "\""
+        , "identifier = \"" <> Text.pack appId <> "\""
+        , "version = \"1.0.0\""
+        , "build = 1"
+        , "# icon = \"assets/icon.png\""
+        , ""
+        , "[app.permissions]"
+        , "# camera = \"Used to capture photos\""
+        , "# location = \"Used to show nearby places\""
+        ]
+    unless entryExists $
+      TextIO.writeFile entryPath $ Text.unlines
+        [ "module Main"
+        , ""
+        , "import Std.Mobile.Host as Host"
+        , "import Std.Mobile.Style as Style"
+        , "import Std.Mobile.Theme as Theme"
+        , "import Std.Mobile.View as View"
+        , ""
+        , "fn main() -> Int {"
+        , "  let theme = Style.brandedTheme(Theme.rgb(88u8, 86u8, 214u8), Theme.rgb(125u8, 122u8, 255u8), Theme.System)"
+        , "  Host.apply(Theme.stream(&theme))"
+        , "  let root = View.Scroll(View.Column(["
+        , "    Style.largeTitle(\"" <> Text.pack displayName <> "\"),"
+        , "    Style.card(View.Column(["
+        , "      Style.iconLabel(\"sparkles\", \"Built with Pudu Native\", Theme.Accent),"
+        , "      Style.body(\"Edit src/Main.pudu and run: pudu ios run or pudu android run\")"
+        , "    ]))"
+        , "  ]))"
+        , "  let (mounted, stream) = View.mount(&root)"
+        , "  Host.apply(stream)"
+        , "  var running = true"
+        , "  while running {"
+        , "    match Host.wait() {"
+        , "      case View.Stopped => { running = false }"
+        , "      case _ => {}"
+        , "    }"
+        , "  }"
+        , "  let _ = mounted"
+        , "  0"
+        , "}"
+        ]
+    unless gitignoreExists $
+      TextIO.writeFile gitignorePath $ Text.unlines
+        [ ".pudu/"
+        , "deps/"
+        , "*.o"
+        , "*.app/"
+        , "*.apk"
+        , "*.ipa"
+        , "*.aab"
+        , ""
+        , ".DS_Store"
+        ]
+    unless readmeExists $
+      TextIO.writeFile readmePath $ Text.unlines
+        [ "# " <> Text.pack displayName
+        , ""
+        , "Cross-platform native iOS & Android app built with Pudu."
+        , ""
+        , "```bash"
+        , "pudu check src/Main.pudu"
+        , "pudu ios run src/Main.pudu"
+        , "pudu android run src/Main.pudu"
+        , "```"
+        ]
+    let nextCmd = case platformHint of
+          "android" -> "pudu android run " <> Text.pack entryPath
+          _ -> "pudu ios run " <> Text.pack entryPath
+    TextIO.putStrLn ("Initialized mobile project in " <> Text.pack dir)
+    TextIO.putStrLn ("  Manifest    " <> Text.pack tomlPath)
+    TextIO.putStrLn ("  Entry       " <> Text.pack entryPath)
+    TextIO.putStrLn ("  Bundle ID   " <> Text.pack appId)
+    TextIO.putStrLn ("  Next        " <> nextCmd)
+ where
+  capitalizeWord [] = []
+  capitalizeWord (c : cs) = toUpper c : cs
+  parseInit dir name bid rest = case rest of
+    [] -> Right (dir, name, bid)
+    ("--name" : v : more) -> parseInit dir (Just v) bid more
+    ("--id" : v : more) -> parseInit dir name (Just v) more
+    (v : more)
+      | "-" `isPrefixOf` v -> Left ("unknown option '" <> v <> "'")
+      | dir == Nothing -> parseInit (Just v) name bid more
+      | otherwise -> Left ("unexpected argument '" <> v <> "'")
+
+runIosAction :: RenderStyle -> Bool -> [String] -> IO ()
+runIosAction style launch rest = case parseIosArgs Nothing Nothing Nothing Nothing False False rest of
+  Left problem -> do
+    hPutStrLn stderr ("pudu ios: " <> problem)
+    -- The flags are read before the build begins, so a refused command line
+    -- still owes the caller a document when it asked for one.
+    when ("--json" `elem` rest) $ writeBuildRefusal (Text.pack problem)
+    exitFailure
+  Right (mFile, mOut, mEmitC, mUdid, isRelease, jsonOut) -> do
+    entryPath <- case mFile of
+      Just p -> pure p
+      Nothing -> discoverIosEntry
+    let chosenTarget = if isRelease && not launch then "ios-arm64" else "ios-simulator-arm64"
+        appNameText = Text.pack (defaultTargetName entryPath)
+        outPath = fromMaybe (defaultTargetName entryPath <> ".app") mOut
+        req = BuildRequest
+          { buildPath = entryPath
+          , buildOutput = Just outPath
+          , buildRuntime = Nothing
+          , buildTarget = Just chosenTarget
+          , buildNative = True
+          , buildApp = True
+          , buildEmitC = mEmitC
+          , buildJson = jsonOut
+          }
+    runBuild style req
+    when launch $ do
+      mRoot <- findManifestRoot (takeDirectory entryPath)
+      manifest <- maybe (pure emptyManifest) readManifest mRoot
+      let fallback = defaultIdentity appNameText (bundleIdentifier appNameText)
+          identified = settleIdentity fallback (manifestAppLines manifest)
+          bundleId = Text.unpack (identityIdentifier (either (const fallback) id identified))
+          simTarget = fromMaybe "booted" mUdid
+      TextIO.hPutStrLn stderr ("▸ Installing " <> Text.pack outPath <> " on iOS Simulator (" <> Text.pack simTarget <> ")...")
+      installCode <- runToolSync "xcrun" ["simctl", "install", simTarget, outPath]
+      when (installCode /= ExitSuccess) $ do
+        hPutStrLn stderr "pudu ios run: failed to install app (is an iOS Simulator booted? Try: open -a Simulator)"
+        exitFailure
+      TextIO.hPutStrLn stderr ("▸ Launching " <> Text.pack bundleId <> "...")
+      launchCode <- runToolSync "xcrun" ["simctl", "launch", simTarget, bundleId]
+      when (launchCode /= ExitSuccess) $ do
+        hPutStrLn stderr ("pudu ios run: failed to launch " <> bundleId)
+        exitFailure
+ where
+  parseIosArgs file out emitC udid rel js arguments = case arguments of
+    [] -> Right (file, out, emitC, udid, rel, js)
+    ("-o" : value : more) -> parseIosArgs file (Just value) emitC udid rel js more
+    ("--emit-c" : value : more) -> parseIosArgs file out (Just value) udid rel js more
+    ("--udid" : value : more) -> parseIosArgs file out emitC (Just value) rel js more
+    ("--release" : more) -> parseIosArgs file out emitC udid True js more
+    ("--device" : more) -> parseIosArgs file out emitC udid True js more
+    ("--simulator" : more) -> parseIosArgs file out emitC udid False js more
+    ("--json" : more) -> parseIosArgs file out emitC udid rel True more
+    (value : more)
+      | "-" `isPrefixOf` value -> Left ("unknown option '" <> value <> "'")
+      | file == Nothing -> parseIosArgs (Just value) out emitC udid rel js more
+      | otherwise -> Left ("more than one file given: '" <> value <> "'")
+  runToolSync cmd cmdArgs = do
+    (_, _, _, ph) <- createProcess (proc cmd cmdArgs)
+    waitForProcess ph
+  discoverIosEntry = do
+    hasSrcMain <- doesFileExist ("src" </> "Main.pudu")
+    if hasSrcMain
+      then pure ("src" </> "Main.pudu")
+      else do
+        entries <- listDirectory "."
+        let puduFiles = sort (filter (".pudu" `isSuffixOf`) entries)
+        case puduFiles of
+          [single] -> pure single
+          _ | "Main.pudu" `elem` puduFiles -> pure "Main.pudu"
+          _ | "App.pudu" `elem` puduFiles -> pure "App.pudu"
+          _ -> do
+            hPutStrLn stderr "pudu ios: pass the entry .pudu file (e.g. pudu ios build src/Main.pudu)"
+            exitFailure
+
+{-| Streamlined Android developer workflow:
+      pudu android init   [dir] [--name AppName] [--id com.example.app]
+      pudu android build  [entry.pudu] [-o Out.apk] [--x86_64] [--emit-c out.c] [--json]
+      pudu android run    [entry.pudu] [-o Out.apk] [--x86_64] [--serial <id>]
+      pudu android doctor -}
+runAndroidCommand :: RenderStyle -> [String] -> IO ()
+runAndroidCommand style args = case args of
+  ("init" : rest) -> runMobileInit "android" rest
+  ("doctor" : _) -> runAndroidDoctor
+  ("build" : rest) -> runAndroidAction style False rest
+  ("run" : rest) -> runAndroidAction style True rest
+  ("--help" : _) -> androidUsage
+  ("help" : _) -> androidUsage
+  [] -> androidUsage
+  (other : _) -> do
+    hPutStrLn stderr ("pudu android: unknown subcommand '" <> other <> "' (use 'init', 'build', 'run', or 'doctor')")
+    androidUsage
+    exitFailure
+
+androidUsage :: IO ()
+androidUsage =
+  mapM_ TextIO.putStrLn
+    [ "usage:"
+    , "  pudu android init [dir] [--name AppName] [--id com.example.app]"
+    , "      Scaffold a ready-to-build mobile project (pudu.toml + starter .pudu)"
+    , "  pudu android build [file.pudu] [-o Out.apk] [--x86_64] [--emit-c out.c] [--json]"
+    , "      Build a signed native Android APK (arm64-v8a by default; --x86_64 for x86_64)"
+    , "  pudu android run [file.pudu] [-o Out.apk] [--x86_64] [--serial <id>]"
+    , "      Build, install, and launch the Android APK on a connected device or emulator"
+    , "  pudu android doctor"
+    , "      Check ANDROID_HOME, NDK, adb, and connected Android devices/emulators"
+    ]
+
+runAndroidDoctor :: IO ()
+runAndroidDoctor = do
+  sdk <- lookupEnv "ANDROID_HOME"
+  ndk <- lookupEnv "ANDROID_NDK_HOME"
+  TextIO.putStrLn "pudu android doctor:"
+  TextIO.putStrLn ("  ANDROID_HOME      " <> maybe "(not set)" Text.pack sdk)
+  TextIO.putStrLn ("  ANDROID_NDK_HOME  " <> maybe "(auto-detected under SDK)" Text.pack ndk)
+  (_, _, _, ph) <- createProcess (proc "adb" ["devices", "-l"])
+  _ <- waitForProcess ph
+  pure ()
+
+runAndroidAction :: RenderStyle -> Bool -> [String] -> IO ()
+runAndroidAction style launch rest = case parseAndroidArgs Nothing Nothing Nothing Nothing False False rest of
+  Left problem -> do
+    hPutStrLn stderr ("pudu android: " <> problem)
+    -- The flags are read before the build begins, so a refused command line
+    -- still owes the caller a document when it asked for one.
+    when ("--json" `elem` rest) $ writeBuildRefusal (Text.pack problem)
+    exitFailure
+  Right (mFile, mOut, mEmitC, mSerial, isX86, jsonOut) -> do
+    entryPath <- case mFile of
+      Just p -> pure p
+      Nothing -> discoverMobileEntry
+    let chosenTarget = if isX86 then "android-x86_64" else "android-arm64"
+        appNameText = Text.pack (defaultTargetName entryPath)
+        outPath = fromMaybe (defaultTargetName entryPath <> ".apk") mOut
+        req = BuildRequest
+          { buildPath = entryPath
+          , buildOutput = Just outPath
+          , buildRuntime = Nothing
+          , buildTarget = Just chosenTarget
+          , buildNative = True
+          , buildApp = True
+          , buildEmitC = mEmitC
+          , buildJson = jsonOut
+          }
+    runBuild style req
+    when launch $ do
+      mRoot <- findManifestRoot (takeDirectory entryPath)
+      manifest <- maybe (pure emptyManifest) readManifest mRoot
+      let fallback = defaultIdentity appNameText (bundleIdentifier appNameText)
+          identified = settleIdentity fallback (manifestAppLines manifest)
+          bundleId = Text.unpack (identityIdentifier (either (const fallback) id identified))
+          adbPrefix = maybe [] (\s -> ["-s", s]) mSerial
+      TextIO.hPutStrLn stderr ("▸ Installing " <> Text.pack outPath <> " on Android device...")
+      installCode <- runToolSync "adb" (adbPrefix <> ["install", "-r", outPath])
+      finalInstall <- if installCode == ExitSuccess
+        then pure ExitSuccess
+        else do
+          _ <- runToolSync "adb" (adbPrefix <> ["uninstall", bundleId])
+          runToolSync "adb" (adbPrefix <> ["install", outPath])
+      when (finalInstall /= ExitSuccess) $ do
+        hPutStrLn stderr "pudu android run: failed to install APK (is an emulator/device connected? Run: adb devices)"
+        exitFailure
+      TextIO.hPutStrLn stderr ("▸ Launching " <> Text.pack bundleId <> "/org.pudu.PuduActivity...")
+      launchCode <- runToolSync "adb" (adbPrefix <> ["shell", "am", "start", "-n", bundleId <> "/org.pudu.PuduActivity"])
+      when (launchCode /= ExitSuccess) $ do
+        hPutStrLn stderr ("pudu android run: failed to launch " <> bundleId)
+        exitFailure
+ where
+  parseAndroidArgs file out emitC serial x86 js arguments = case arguments of
+    [] -> Right (file, out, emitC, serial, x86, js)
+    ("-o" : value : more) -> parseAndroidArgs file (Just value) emitC serial x86 js more
+    ("--emit-c" : value : more) -> parseAndroidArgs file out (Just value) serial x86 js more
+    ("--serial" : value : more) -> parseAndroidArgs file out emitC (Just value) x86 js more
+    ("--x86_64" : more) -> parseAndroidArgs file out emitC serial True js more
+    ("--json" : more) -> parseAndroidArgs file out emitC serial x86 True more
+    (value : more)
+      | "-" `isPrefixOf` value -> Left ("unknown option '" <> value <> "'")
+      | file == Nothing -> parseAndroidArgs (Just value) out emitC serial x86 js more
+      | otherwise -> Left ("more than one file given: '" <> value <> "'")
+  runToolSync cmd cmdArgs = do
+    (_, _, _, ph) <- createProcess (proc cmd cmdArgs)
+    waitForProcess ph
+  discoverMobileEntry = do
+    hasSrcMain <- doesFileExist ("src" </> "Main.pudu")
+    if hasSrcMain
+      then pure ("src" </> "Main.pudu")
+      else do
+        entries <- listDirectory "."
+        let puduFiles = sort (filter (".pudu" `isSuffixOf`) entries)
+        case puduFiles of
+          [single] -> pure single
+          _ | "Main.pudu" `elem` puduFiles -> pure "Main.pudu"
+          _ | "App.pudu" `elem` puduFiles -> pure "App.pudu"
+          _ -> do
+            hPutStrLn stderr "pudu android: pass the entry .pudu file (e.g. pudu android run src/Main.pudu)"
+            exitFailure
 
 listToPath :: [String] -> Maybe FilePath
 listToPath values = case values of
@@ -612,6 +1010,10 @@ runProgram style path = do
 runProgramWith :: ProductCache -> RenderStyle -> FilePath -> IO ()
 runProgramWith cache style path = do
   program <- compileProgramCached cache path
+  runCompiledProgram style program
+
+runCompiledProgram :: RenderStyle -> ProgramResult -> IO ()
+runCompiledProgram style program = do
   let diagnostics = programDiagnostics program
   unless (null diagnostics) $
     TextIO.hPutStrLn stderr (renderProgramDiagnostics style program diagnostics)
@@ -640,8 +1042,8 @@ runProgramWith cache style path = do
     The program is checked first and refused if it does not compile, because a
     build that produced a file which fails at startup would have moved the
     error to the worst possible place to meet it. -}
-{-| What a build was asked for: the program, where to write it, and which
-    runtime to attach it to.
+{-| What a build was asked for: the program, where to write it, which runtime
+    to attach it to, or whether to compile it natively.
 
     Read as flags in any order rather than by position, because `--runtime` is
     the argument most likely to be set once in a script and then never looked at
@@ -653,58 +1055,361 @@ runProgramWith cache style path = do
     skipped silently would produce a plausible artefact built to different
     settings than the ones asked for — and the place that is discovered is the
     platform it was deployed to. -}
-buildArguments :: [String] -> Either String (FilePath, Maybe FilePath, Maybe FilePath, Maybe Pack.Target)
-buildArguments = go Nothing Nothing Nothing Nothing
+data BuildRequest = BuildRequest
+  { buildPath :: !FilePath
+  , buildOutput :: !(Maybe FilePath)
+  , buildRuntime :: !(Maybe FilePath)
+  , buildTarget :: !(Maybe String)
+  , buildNative :: !Bool
+  , buildApp :: !Bool
+  , buildEmitC :: !(Maybe FilePath)
+  , buildJson :: !Bool
+  }
+
+{-| `--app` asks for an application bundle rather than a library; it is read
+    apart because it only changes what a native mobile build writes. -}
+buildArguments :: [String] -> Either String BuildRequest
+buildArguments given = case length (filter (== "--app") given) of
+  0 -> parsed False
+  1 -> parsed True
+  _ -> Left "--app given more than once"
  where
-  go path target runtime host arguments = case arguments of
+  parsed app = (\request -> request{buildApp = app}) <$> go Nothing Nothing Nothing Nothing Nothing False False (filter (/= "--app") given)
+  go path target runtime host emitC native js arguments = case arguments of
     [] -> case path of
       Nothing -> Left "no file given"
-      Just found -> Right (found, target, runtime, host)
+      Just found ->
+        Right
+          BuildRequest
+            { buildPath = found
+            , buildOutput = target
+            , buildRuntime = runtime
+            , buildTarget = host
+            , buildNative = native
+            , buildApp = False
+            , buildEmitC = emitC
+            , buildJson = js
+            }
     ("-o" : rest) -> case rest of
       (value : remaining)
         | not (isFlag value) ->
             if target == Nothing
-              then go path (Just value) runtime host remaining
+              then go path (Just value) runtime host emitC native js remaining
               else Left "-o given more than once"
       _ -> Left "-o needs a name to write to"
+    ("--emit-c" : rest) -> case rest of
+      (value : remaining)
+        | not (isFlag value) ->
+            if emitC == Nothing
+              then go path target runtime host (Just value) native js remaining
+              else Left "--emit-c given more than once"
+      _ -> Left "--emit-c needs a path to write the emitted C11 unit to"
     ("--runtime" : rest) -> case rest of
       (value : remaining)
         | not (isFlag value) ->
             if runtime == Nothing
-              then go path target (Just value) host remaining
+              then go path target (Just value) host emitC native js remaining
               else Left "--runtime given more than once"
       _ -> Left "--runtime needs the path of a runtime to attach the program to"
     ("--target" : rest) -> case rest of
       (value : remaining)
-        | Just named <- Pack.targetNamed value ->
+        | not (isFlag value) ->
             if host == Nothing
-              then go path target runtime (Just named) remaining
+              then go path target runtime (Just value) emitC native js remaining
               else Left "--target given more than once"
-      _ -> Left ("--target needs one of: " <> intercalate ", " Pack.targetNames)
+      _ -> Left "--target needs the name of the platform to build for"
+    ("--native" : remaining) ->
+      if native
+        then Left "--native given more than once"
+        else go path target runtime host emitC True js remaining
+    ("--json" : remaining) ->
+      if js
+        then Left "--json given more than once"
+        else go path target runtime host emitC native True remaining
     (value : remaining)
       | isFlag value -> Left ("unknown option '" <> value <> "'")
-      | path == Nothing -> go (Just value) target runtime host remaining
+      | path == Nothing -> go (Just value) target runtime host emitC native js remaining
       | otherwise -> Left ("more than one file given: '" <> value <> "'")
 
   isFlag value = case value of
     ('-' : _ : _) -> True
     _ -> False
 
-buildProgram :: RenderStyle -> FilePath -> FilePath -> Maybe FilePath -> IO ()
-buildProgram style path target runtime = do
+{-| Run the build a request names. Native compilation writes the program itself
+    as one C11 translation unit and has no runtime to attach, so asking for
+    both is refused rather than silently preferring one. With `--native`,
+    `--target` names a mobile platform; without it, a runtime pack. -}
+runBuild :: RenderStyle -> BuildRequest -> IO ()
+runBuild style request
+  | maybe False (const True) (buildEmitC request) && not (buildNative request) =
+      refusal "--emit-c writes the native C11 unit; give --native"
+  | buildApp request && not (buildNative request) =
+      refusal "--app builds a native application; give --native --target ios-simulator-arm64 --app"
+  | buildApp request && not (maybe False appTarget (buildTarget request)) =
+      refusal ("--app builds simulator and Android applications (an iOS device application needs a signing identity); give --target "
+        <> intercalate " or " (simulatorTarget : androidTargets))
+  | buildNative request && namesRuntime =
+      refusal "--native compiles the program itself, so --runtime has nothing to attach; give --native alone"
+  | buildNative request = case buildTarget request of
+      Nothing -> buildNativeProgram style (buildPath request) target (buildEmitC request) (buildJson request) Nothing
+      Just value -> case nativeTargetNamed (Text.pack value) of
+        Just platform
+          | buildApp request ->
+              buildNativeProgram style (buildPath request)
+                (maybe (defaultTargetName (buildPath request) <> appExtension value) id (buildOutput request))
+                (buildEmitC request) (buildJson request) (Just (platform, True))
+          | otherwise ->
+              buildNativeProgram style (buildPath request)
+                (maybe ("lib" <> defaultTargetName (buildPath request) <> ".a") id (buildOutput request))
+                (buildEmitC request) (buildJson request) (Just (platform, False))
+        Nothing -> refusal ("--target with --native needs one of: " <> intercalate ", " (map Text.unpack nativeTargetNames))
+  | otherwise = case (buildRuntime request, buildTarget request) of
+      (Nothing, Nothing) -> buildBundle style request target Nothing
+      (Just runtime, Nothing) -> buildBundle style request target (Just runtime)
+      (Nothing, Just value) -> case Pack.targetNamed value of
+        Just host -> buildForHost style (buildPath request) (buildOutput request) host (buildJson request)
+        Nothing -> refusal ("--target needs one of: " <> intercalate ", " Pack.targetNames <> " (or, with --native, " <> intercalate ", " (map Text.unpack nativeTargetNames) <> ")")
+      (Just _, Just _) -> refusal "--runtime and --target both name a runtime; give one"
+ where
+  target = maybe (defaultTargetName (buildPath request)) id (buildOutput request)
+  namesRuntime = maybe False (const True) (buildRuntime request)
+  simulatorTarget = "ios-simulator-arm64"
+  androidTargets = ["android-arm64", "android-x86_64"]
+  appTarget value = value == simulatorTarget || value `elem` androidTargets
+  -- An Android application is a package; an iOS one is a bundle.
+  appExtension value = if value `elem` androidTargets then ".apk" else ".app"
+  -- A refused build still owes the caller one document when the caller asked
+  -- for one: the `--json` flag was accepted, so standard output is being read
+  -- for a JSON parse, and an empty stream is a parse error standing where an
+  -- outcome should be. The refusal says what was refused.
+  refusal message = do
+    hPutStrLn stderr ("pudu build: " <> message)
+    when (buildJson request) $ writeBuildRefusal (Text.pack message)
+    exitFailure
+
+{-| Build the program as a native executable: the checked root module is
+    lowered to the core subset, emitted as one deterministic C11 translation
+    unit, and compiled by the native toolchain: into an executable for the
+    host, or into a static library a mobile target's application enters.
+    Refusals and toolchain failures are rendered like every other diagnostic,
+    so the output shape is the one a Pudu reader already knows. -}
+buildNativeProgram :: RenderStyle -> FilePath -> FilePath -> Maybe FilePath -> Bool -> Maybe (NativeTarget, Bool) -> IO ()
+buildNativeProgram style path target emitCPath jsonOut requested = do
+  let programName = Text.pack (defaultTargetName path)
+      targetLabel = maybe "native" (nativeTargetName . fst) requested
+      totalSteps = case requested of
+        Just (chosen, True)
+          | "ios" `Text.isPrefixOf` nativeTargetName chosen -> 7
+          | otherwise -> 4
+        _ -> 4
+  pipeline <- (if jsonOut then startBuildPipelineJson else startBuildPipeline) programName targetLabel totalSteps
+  startPipelineStep pipeline "Parse & typecheck"
+  program <- compileProgram path
+  let diagnostics = programDiagnostics program
+      failBuild reported = do
+        failPipelineStep pipeline Nothing
+        emitBuildDiagnostics jsonOut style program reported
+        when jsonOut $ finishBuildPipelineFailed pipeline "Build failed"
+        exitFailure
+      failBuildMessage message = do
+        failPipelineStep pipeline Nothing
+        hPutStrLn stderr message
+        when jsonOut $ finishBuildPipelineFailed pipeline "Build failed"
+        exitFailure
+  if hasErrors diagnostics
+    then failBuild diagnostics
+    else do
+      finishPipelineStep pipeline (Just (Text.pack (show (length (maybe [] id (programNativeModules program)))) <> " modules"))
+      unless (null diagnostics) $
+        emitBuildDiagnostics jsonOut style program diagnostics
+      case rootCompileResult program >>= compileModule of
+        Nothing -> failBuildMessage "pudu build: the program produced no module"
+        Just parsed -> do
+          let failParsed reported = failBuild reported
+              failToolchain failure =
+                failParsed [toolchainDiagnostic (moduleSpan parsed) failure]
+          startPipelineStep pipeline "Lower core & monomorphize"
+          lowered <- evaluate (lowering entryPointName (maybe [] id (programNativeModules program)))
+          case lowered of
+            LowerRefused refusals -> failParsed refusals
+            Lowered core -> do
+              finishPipelineStep pipeline Nothing
+              startPipelineStep pipeline "Lower frames & emit C11"
+              emitted <- evaluate (lowerFrames core >>= emitUnit form versionText (programSources program))
+              case emitted of
+                Left failure -> do
+                  let at = maybe (moduleSpan parsed) id (frameFaultSpan failure)
+                  failParsed [Native.nativeRefusal at (frameFaultMessage failure)]
+                Right unit -> do
+                  let src = emittedSource unit
+                      cBytes = toInteger (Text.length src)
+                      cLines = length (Text.lines src)
+                  _ <- evaluate cBytes
+                  case emitCPath of
+                    Nothing -> pure ()
+                    Just cPath -> TextIO.writeFile cPath src
+                  let emitNote = Text.pack (show cLines) <> " lines (" <> formatByteSize cBytes <> ")"
+                        <> maybe "" (\p -> " -> " <> Text.pack p) emitCPath
+                  finishPipelineStep pipeline (Just emitNote)
+                  case requested of
+                    Nothing -> do
+                      startPipelineStep pipeline "Compile native executable"
+                      compiled <- compileNative ToolchainRequest{toolchainSource = src, toolchainOutput = target}
+                      case compiled of
+                        Left failure -> failToolchain failure
+                        Right warnings -> do
+                          finishPipelineStep pipeline Nothing
+                          finishBuildPipeline pipeline ("Built " <> Text.pack target)
+                          unless (Text.null (Text.strip warnings)) $
+                            emitBuildWarning jsonOut warnings
+                          unless jsonOut $
+                            TextIO.putStrLn (Text.pack target <> ": a native executable")
+                    Just (chosen, app) -> case targetRefusals chosen (emittedParts unit) (emittedLibraries unit) of
+                      refusals@(_ : _) ->
+                        let name = nativeTargetName chosen
+                         in failParsed
+                              [Native.targetRefusal (moduleSpan parsed) name (refusedConstruct refused) (refusedReason refused) | refused <- refusals]
+                      [] | app -> do
+                        let name = programName
+                        assets <- assetDirectory path
+                        mRoot <- findManifestRoot (takeDirectory path)
+                        manifest <- maybe (pure emptyManifest) readManifest mRoot
+                        let reachableFiles = [Text.unpack (unSourceName (sourceName s)) | s <- programSources program]
+                        nativePlugins <- maybe (pure emptyNativePluginConfig) (`collectNativePluginsFor` reachableFiles) mRoot
+                        let (problems, permissions, unused) = settlePermissions (manifestPermissions manifest) (requestedKinds core)
+                            at = moduleSpan parsed
+                            fallback = defaultIdentity name (bundleIdentifier name)
+                            declaredVersion = [("version", version, 0) | Just version <- [manifestVersion manifest], not (any (\(key, _, _) -> key == "version") (manifestAppLines manifest))]
+                            identified = settleIdentity fallback (declaredVersion <> manifestAppLines manifest)
+                            identityProblems = either id (const []) identified
+                            identity = either (const fallback) id identified
+                            releaseCfg = maybe defaultReleaseConfig (\root -> releaseConfigOf root (manifestAppEntries manifest)) mRoot
+                        unless (null problems && null identityProblems) $
+                          failParsed
+                            (map (permissionDiagnostic at) problems <> [Native.identityRefused at key line reason | IdentityProblem key line reason <- identityProblems])
+                        mapM_ (emitBuildWarning jsonOut . Native.permissionUnused) unused
+                        let onPhase phase = case phase of
+                              PhaseStart label -> startPipelineStep pipeline label
+                              PhaseDone detail -> finishPipelineStep pipeline detail
+                              PhaseFail detail -> failPipelineStep pipeline detail
+                        compiled <- compileAppWith onPhase AppRequest
+                          { appSource = src, appOutput = target, appTarget = chosen
+                          , appExports = emittedExports unit, appName = name, appAssets = assets
+                          , appConfig = manifestApp manifest, appRelease = releaseCfg
+                          , appIdentity = identity, appPermissions = permissions
+                          , appNative = nativePlugins }
+                        case compiled of
+                          Left failure -> failToolchain failure
+                          Right (warnings, findings) -> do
+                            binSz <- try (getFileSize (target </> Text.unpack name)) :: IO (Either IOException Integer)
+                            let binaryNote = either (const "built") (\b -> formatByteSize b <> " (-Os, dead-stripped, stripped)") binSz
+                                permsNote = if null permissions then "none" else Text.pack (show (length permissions)) <> " declared"
+                                pluginsNote = if null (nativePluginNames nativePlugins) then "none" else Text.intercalate ", " (nativePluginNames nativePlugins)
+                            let isAndroid = "android" `Text.isPrefixOf` nativeTargetName chosen
+                                runHint = (if isAndroid then "pudu android run " else "pudu ios run ") <> Text.pack path
+                                summaryRows =
+                                  [ ("App", name <> " (" <> identityIdentifier identity <> ")")
+                                  , ("Target", nativeTargetName chosen)
+                                  , ("Binary", binaryNote)
+                                  , ("Permissions", permsNote)
+                                  , ("Plugins", pluginsNote)
+                                  , ("Run", runHint)
+                                  ]
+                            finishBuildPipelineWith pipeline ("Built " <> Text.pack target) summaryRows
+                            unless (Text.null warnings) $
+                              emitBuildWarning jsonOut warnings
+                            mapM_ (emitBuildWarning jsonOut . Native.ledgerWarning) findings
+                            unless jsonOut $
+                              TextIO.putStrLn (Text.pack target <> ": an application for " <> nativeTargetName chosen <> ", identified as " <> identityIdentifier identity)
+                      [] -> do
+                        startPipelineStep pipeline "Compile static library"
+                        compiled <- compileLibrary LibraryRequest{librarySource = src, libraryOutput = target, libraryTarget = chosen, libraryExports = emittedExports unit}
+                        case compiled of
+                          Left failure -> failToolchain failure
+                          Right products -> do
+                            finishPipelineStep pipeline Nothing
+                            finishBuildPipeline pipeline ("Built " <> Text.pack target)
+                            unless (Text.null (libraryWarnings products)) $
+                              emitBuildWarning jsonOut (libraryWarnings products)
+                            mapM_ (emitBuildWarning jsonOut . Native.ledgerWarning) (libraryFindings products)
+                            unless jsonOut $ do
+                              TextIO.putStrLn (Text.pack target <> ": a static library for " <> nativeTargetName chosen
+                                <> ", entered through pudu_program_run in " <> Text.pack (libraryHeader products))
+                              unless (null (libraryLinks products)) $
+                                TextIO.putStrLn ("link the host with: " <> Text.unwords (libraryLinks products))
+ where
+  platform = fst <$> requested
+  form = maybe ExecutableEntry (const EmbeddedEntry) platform
+  lowering = maybe lowerProgram (const lowerLibrary) platform
+
+{-| The native toolchain's failure as a diagnostic, spanned at the root module
+    so the ordinary renderer shows the file being built. -}
+toolchainDiagnostic :: Span -> ToolchainFailure -> Diagnostic
+toolchainDiagnostic spanValue failure = case failure of
+  ToolchainNotFound searched -> Native.toolchainNotFound spanValue searched
+  ToolchainInvocation reason -> Native.toolchainInvocationFailed spanValue reason
+  ToolchainTimedOut seconds -> Native.toolchainTimedOut spanValue seconds
+  ToolchainRejected output -> Native.toolchainRejected spanValue output
+  ToolchainPublishFailed reason -> Native.toolchainPublishFailed spanValue reason
+  ToolchainSdkMissing target detail -> Native.platformSdkMissing spanValue target detail
+  ToolchainTargetUnbuilt target ->
+    Native.targetRefusal spanValue target "a native build" "its shared-library output is designed but not built yet"
+  ToolchainOutsideLedger target finding -> Native.ledgerRefusal spanValue target finding
+  ToolchainAssetRefused reason -> Native.assetRefused spanValue reason
+
+{-| A manifest permission problem as a diagnostic at the root module. -}
+permissionDiagnostic :: Span -> PermissionProblem -> Diagnostic
+permissionDiagnostic spanValue problem = case problem of
+  Undeclared key -> Native.permissionUndeclared spanValue key
+  Unknown key line -> Native.permissionUnknown spanValue key line
+  ReasonMissing key line -> Native.permissionReasonMissing spanValue key line
+
+{-| Build a bundle for this compiler, optionally onto a runtime. -}
+buildBundle :: RenderStyle -> BuildRequest -> FilePath -> Maybe FilePath -> IO ()
+buildBundle style request target runtime = do
+  pipeline <-
+    if buildJson request
+      then Just <$> startBuildPipelineJson (Text.pack (defaultTargetName (buildPath request))) "bundle" 2
+      else pure Nothing
+  modules <- buildProgram style (buildPath request) target runtime pipeline
+  finishBundleBuild pipeline target modules
+
+finishBundleBuild :: Maybe BuildPipeline -> FilePath -> Int -> IO ()
+finishBundleBuild pipeline target modules = case pipeline of
+  Nothing ->
+    TextIO.putStrLn
+      (Text.pack target <> " (" <> Text.pack (show modules) <> " modules)")
+  Just finished ->
+    finishBuildPipelineWith finished ("Built " <> Text.pack target)
+      [("Target", Text.pack target), ("Modules", Text.pack (show modules))]
+
+{-| Compile and write one bundle. The pipeline is present only for `--json`;
+    its stages are the two operations a bundle build actually performs, so a
+    structured build says where it stopped just as a native build does. -}
+buildProgram :: RenderStyle -> FilePath -> FilePath -> Maybe FilePath -> Maybe BuildPipeline -> IO Int
+buildProgram style path target runtime pipeline = do
+  let jsonOut = maybe False (const True) pipeline
+      startStep label = forM_ pipeline (`startPipelineStep` label)
+      finishStep detail = forM_ pipeline (`finishPipelineStep` detail)
+      failBuild message = do
+        forM_ pipeline (`failPipelineStep` Nothing)
+        forM_ pipeline (`finishBuildPipelineFailed` message)
+        exitFailure
+  startStep "Parse & typecheck"
   collecting <- openCollectingCache Map.empty
   program <- compileProgramCached collecting path
   products <- collectedEntries collecting
   let diagnostics = programDiagnostics program
   unless (null diagnostics) $
-    TextIO.putStrLn (renderProgramDiagnostics style program diagnostics)
+    emitBuildDiagnostics jsonOut style program diagnostics
   if hasErrors diagnostics
-    then exitFailure
+    then failBuild "Build failed"
     else case programRoot program of
       Nothing -> do
         hPutStrLn stderr "pudu build: the program produced no module"
-        exitFailure
+        failBuild "Build failed"
       Just entry -> do
+        finishStep (Just (Text.pack (show (length (programNamedSources program))) <> " modules"))
         -- Products go wherever they will be read as they were written: onto
         -- this compiler, or onto a named runtime built from the same sources.
         -- A runtime from other sources would have to discard them, so it is
@@ -734,12 +1439,11 @@ buildProgram style path target runtime = do
         -- failed would look at the target and the disk rather than at the path
         -- they named.
         usable <- maybe (pure Nothing) runtimeProblem runtime
-        case usable of
-          Just problem -> do
-            hPutStrLn stderr ("pudu build: cannot attach the program to " <> maybe "" id runtime)
-            hPutStrLn stderr ("  " <> problem)
-            exitFailure
-          Nothing -> pure ()
+        forM_ usable $ \problem -> do
+          hPutStrLn stderr ("pudu build: cannot attach the program to " <> maybe "" id runtime)
+          hPutStrLn stderr ("  " <> problem)
+          failBuild "Build failed"
+        startStep "Write bundle"
         written <-
           try (maybe (writeBundled target bundle) (\base -> writeBundledOnto base target bundle) runtime)
             :: IO (Either IOException ())
@@ -747,14 +1451,23 @@ buildProgram style path target runtime = do
           Left problem -> do
             hPutStrLn stderr ("pudu build: could not write " <> target)
             hPutStrLn stderr ("  " <> describeWriteFailure problem)
-            exitFailure
-          Right () ->
-            TextIO.putStrLn
-              ( Text.pack target
-                  <> " ("
-                  <> Text.pack (show (length (bundleModules bundle)))
-                  <> " modules)"
-              )
+            failBuild "Build failed"
+          Right () -> do
+            let modules = length (bundleModules bundle)
+            finishStep (Just (Text.pack (show modules) <> " modules"))
+            pure modules
+
+{-| Diagnostics belong on standard error when standard output is the JSON
+    document; in the human build they keep their historical stream. -}
+emitBuildDiagnostics :: Bool -> RenderStyle -> ProgramResult -> [Diagnostic] -> IO ()
+emitBuildDiagnostics jsonOut style program diagnostics =
+  (if jsonOut then TextIO.hPutStrLn stderr else TextIO.putStrLn)
+    (renderProgramDiagnostics style program diagnostics)
+
+{-| Warnings stay readable without making the JSON document unparsable. -}
+emitBuildWarning :: Bool -> Text -> IO ()
+emitBuildWarning jsonOut =
+  if jsonOut then TextIO.hPutStrLn stderr else TextIO.putStrLn
 
 {-| Build for a host other than this machine, from the runtime pack the
     release of this compiler published.
@@ -763,25 +1476,51 @@ buildProgram style path target runtime = do
     directory a platform starting `bootstrap` over the Lambda runtime interface
     runs as it is: the program as `bootstrap`, and beside it the musl loader and
     the libraries the runtime names at `/var/task`. -}
-buildForHost :: RenderStyle -> FilePath -> Maybe FilePath -> Pack.Target -> IO ()
-buildForHost style path output host = do
+buildForHost :: RenderStyle -> FilePath -> Maybe FilePath -> Pack.Target -> Bool -> IO ()
+buildForHost style path output host jsonOut = do
+  let label = case host of
+        Pack.LinuxMusl -> "linux-musl-x86_64"
+        Pack.Lambda -> "lambda-x86_64"
+      steps = case host of
+        Pack.LinuxMusl -> 2
+        Pack.Lambda -> 3
+  pipeline <-
+    if jsonOut
+      then Just <$> startBuildPipelineJson (Text.pack (defaultTargetName path)) label steps
+      else pure Nothing
   resolved <- Pack.resolvePack
   pack <- case resolved of
     Left problem -> do
       TextIO.hPutStrLn stderr ("pudu build: " <> Pack.renderPackProblem problem)
+      forM_ pipeline (`finishBuildPipelineFailed` "Build failed")
       exitFailure
     Right directory -> pure directory
   let runtime = pack </> Pack.runtimeFileFor host
   case host of
-    Pack.LinuxMusl -> buildProgram style path (maybe (defaultTargetName path) id output) (Just runtime)
+    Pack.LinuxMusl -> do
+      let built = maybe (defaultTargetName path) id output
+      modules <- buildProgram style path built (Just runtime) pipeline
+      finishBundleBuild pipeline built modules
     Pack.Lambda -> do
       let directory = maybe (defaultTargetName path <> "-lambda") id output
       createDirectoryIfMissing True directory
-      buildProgram style path (directory </> "bootstrap") (Just runtime)
+      modules <- buildProgram style path (directory </> "bootstrap") (Just runtime) pipeline
+      forM_ pipeline $ \p -> startPipelineStep p "Copy runtime files"
       forM_ Pack.sharedFiles $ \name -> do
         copyFile (pack </> name) (directory </> name)
         setPermissions (directory </> name) . setOwnerExecutable True =<< getPermissions (directory </> name)
-      TextIO.putStrLn (Text.pack directory <> ": a function directory with bootstrap, the musl loader, and its libraries")
+      forM_ pipeline $ \p -> finishPipelineStep p (Just (Text.pack (show (length Pack.sharedFiles)) <> " files"))
+      case pipeline of
+        Nothing -> do
+          TextIO.putStrLn
+            (Text.pack (directory </> "bootstrap") <> " (" <> Text.pack (show modules) <> " modules)")
+          TextIO.putStrLn (Text.pack directory <> ": a function directory with bootstrap, the musl loader, and its libraries")
+        Just finished ->
+          finishBuildPipelineWith finished ("Built " <> Text.pack directory)
+            [ ("Target", label)
+            , ("Bootstrap", Text.pack (directory </> "bootstrap"))
+            , ("Modules", Text.pack (show modules))
+            ]
 
 {-| Why a runtime cannot be attached to, or nothing when it can.
 
@@ -1113,15 +1852,20 @@ testSummaryLine passed total assertions =
       <> show assertions <> " assertions held"
     )
 
-initArguments :: [String] -> Either String (Maybe FilePath, Maybe Text.Text, Bool)
-initArguments = go Nothing Nothing False
+data InitMode = InitApp | InitLib | InitMobile | InitPlugin
+  deriving stock (Eq)
+
+initArguments :: [String] -> Either String (Maybe FilePath, Maybe Text.Text, InitMode)
+initArguments = go Nothing Nothing InitApp
  where
-  invalid = Left "usage: pudu init [directory] [--name @owner/repo] [--lib]"
-  go target identity library arguments = case arguments of
-    [] -> Right (target, identity, library)
-    "--lib" : rest | not library -> go target identity True rest
-    "--name" : name : rest | identity == Nothing -> go target (Just (Text.pack name)) library rest
-    path : rest | take 2 path /= "--" && target == Nothing -> go (Just path) identity library rest
+  invalid = Left "usage: pudu init [directory] [--name @owner/repo] [--lib | --mobile | --plugin]"
+  go target identity mode arguments = case arguments of
+    [] -> Right (target, identity, mode)
+    "--lib" : rest | mode == InitApp -> go target identity InitLib rest
+    "--mobile" : rest | mode == InitApp -> go target identity InitMobile rest
+    "--plugin" : rest | mode == InitApp -> go target identity InitPlugin rest
+    "--name" : name : rest | identity == Nothing -> go target (Just (Text.pack name)) mode rest
+    path : rest | take 2 path /= "--" && target == Nothing -> go (Just path) identity mode rest
     _ -> invalid
 
 initProject :: Maybe FilePath -> Maybe Text.Text -> Bool -> IO ()
@@ -1149,23 +1893,15 @@ renderProgramDiagnostics :: RenderStyle -> ProgramResult -> [Diagnostic] -> Text
 renderProgramDiagnostics style program =
   Text.intercalate "\n" . map renderOne
  where
-  sources = programSources program
-  renderOne value = case sourceFor value sources of
+  sources = Map.fromList [(sourceName source, source) | source <- programSources program]
+  renderOne value = case Map.lookup (spanSource (diagnosticSpan value)) sources of
     Nothing ->
       -- A diagnostic about the project rather than a module — its manifest or
       -- its lock — names a file the program never read as source. It is still
       -- a sentence the reader needs, so it is written without the excerpt.
       "error[" <> diagnosticCodeText (diagnosticCode value) <> "]: " <> diagnosticMessage value
         <> "\n  --> " <> unSourceName (spanSource (diagnosticSpan value))
-    Just source -> renderDiagnosticsWith (defaultRenderConfig style) source [value]
-
-sourceFor :: Diagnostic -> [Source] -> Maybe Source
-sourceFor value = firstMatching
- where
-  expected = spanSource (diagnosticSpan value)
-  firstMatching sources = case filter ((== expected) . sourceName) sources of
-    found : _ -> Just found
-    [] -> Nothing
+    Just source -> renderDiagnosticsWithSources (defaultRenderConfig style) sources source [value]
 
 {-| Colour is used only for an interactive terminal, and never when NO_COLOR is
     set, so piped and redirected output stays plain. -}
@@ -1176,62 +1912,40 @@ detectStyle = do
   pure (if terminal && noColor == Nothing then ColorStyle else PlainStyle)
 
 usage :: IO ()
-usage =
-  mapM_
-    TextIO.putStrLn
-    [ "pudu " <> versionText
-    , ""
-    , "usage:"
-    , "  pudu                 start the puduci interactive session"
-    , "  pudu repl [file]     start puduci, optionally loading a file"
-    , "  pudu check <file>... compile files and report diagnostics"
-    , "  pudu expand <file>   print the implementations its derives generate"
-    , "  pudu lint [--json] [--fix] [--allow CODE] <path>..."
-    , "                       analyze Pudu files or directories"
-    , "  pudu run <file>      compile a program and run its main function"
-    , "  pudu run --confined <file>  the same, allowed to print, read the clock,"
-    , "                       and use threads, but not files, programs, the"
-    , "                       network, or foreign code"
-  , "  pudu run --watch <file>  the same, run again whenever a source file"
-  , "                       under it changes"
-  , "  pudu run --watch --also <path>... <file>  also run again when anything"
-  , "                       under a path changes; the program reads PUDU_WATCH"
-  , "                       and PUDU_WATCH_CHANGED"
-    , "  pudu build <file> [-o name]  write one file that runs anywhere the"
-    , "                       compiler runs, with every module it needs inside it"
-    , "  pudu build <file> --runtime <path>  the same, attached to that runtime"
-    , "                       rather than to this compiler, so one machine can"
-    , "                       build for a platform it is not (same version only)"
-    , "  pudu test [path]...  discover and execute test fixtures"
-    , "  pudu init [path] [--name @owner/repo] [--lib]  initialize an application or library"
-    , "  pudu install [package]...  add dependencies, or install what pudu.toml"
-    , "                       and pudu.lock name into deps/ (--locked, --offline)"
-    , "  pudu uninstall <name>...  remove dependencies"
-    , "  pudu update [name]...  refresh locked dependencies within their requirements"
-    , "  pudu upgrade [name]...  raise requirements to the newest releases"
-    , "  pudu deps | pudu tree  list the dependencies, or show them as a tree"
-    , "  pudu login | logout | whoami  manage the GitHub identity that releases"
-    , "  pudu release <version> [--notes file]  tag and publish this package"
-    , "  pudu search <words>...  find published packages; with source paths after"
-    , "                       the query it is the declaration search below"
-    , "  pudu explain <file>  run a program and report what running it cost"
-    , "  pudu lsp             speak the language server protocol over stdio"
-    , "  pudu fmt <path>...   rewrite files, or every file under a directory"
-    , "  pudu fmt --check ... report which files are not formatted, changing none"
-    , "  pudu fmt --stdout .. write the formatted text to stdout"
-    , "  pudu doc <file>...   describe every name a program declares"
-    , "  pudu doc --json ...  the same index, for an editor or a search server"
-    , "  pudu doc --html ...  emit a self-contained searchable documentation page"
-    , "  pudu search <query> <file>...  find a name, or a type shape such as"
-    , "                       'Array[a] -> a'"
-    , "  pudu api --json <file>...  emit public API identities"
-    , "  pudu version         print the version"
-    , "  pudu help            print this message"
-    ]
+usage = do
+  terminal <- hIsTerminalDevice stdout
+  noColor <- lookupEnv "NO_COLOR"
+  forceColor <- lookupEnv "PUDU_COLOR"
+  ciEnv <- lookupEnv "CI"
+  noAnim <- lookupEnv "PUDU_NO_ANIM"
+  forceAnim <- lookupEnv "PUDU_ANIMATE"
+  let useColor =
+        case noColor of
+          Just _ -> False
+          Nothing -> terminal || forceColor == Just "1"
+      animate =
+        case (noColor, noAnim, forceAnim) of
+          (Just _, _, _) -> False
+          (_, Just _, _) -> False
+          (_, _, Just "1") -> True
+          _ -> terminal && ciEnv == Nothing
+  printHelp useColor animate versionText
 
 versionLine :: Text
 versionLine = "pudu " <> versionText
 
+
+apiCheckPaths :: FilePath -> [FilePath] -> IO ()
+apiCheckPaths _ [] = hPutStrLn stderr "pudu api check: no files given" >> exitFailure
+apiCheckPaths baseline paths = do
+  programs <- mapM compileProgram paths
+  if any (hasErrors . programDiagnostics) programs
+    then hPutStrLn stderr "pudu api check: compilation failed" >> exitFailure
+    else do
+      written <- TextIO.readFile baseline
+      case apiCheck written (apiIndex versionText programs) of
+        Left problem -> hPutStrLn stderr ("pudu api check: " <> Text.unpack problem) >> exitFailure
+        Right (report, failing) -> TextIO.putStr report >> when failing exitFailure
 
 apiPaths :: [FilePath] -> IO ()
 apiPaths [] = hPutStrLn stderr "pudu api --json: no files given" >> exitFailure
@@ -1239,15 +1953,198 @@ apiPaths paths = do
   programs <- mapM compileProgram paths
   if any (hasErrors . programDiagnostics) programs
     then hPutStrLn stderr "pudu api: compilation failed; no API index emitted" >> exitFailure
-    else do
-      let entries =
-            [ "{\"module\":\"" <> escapeJson (moduleNameText name)
-                <> "\",\"name\":\"" <> escapeJson (symbolName symbol) <> "\"}"
-            | program <- programs
-            , Just name <- [programRoot program]
-            , Just compiled <- [rootCompileResult program]
-            , Just resolution <- [compileResolution compiled]
-            , symbol <- resolutionExports resolution
-            ]
-      TextIO.putStrLn ("{\"version\":\"" <> versionText <> "\",\"exports\":["
-        <> Text.intercalate "," entries <> "]}")
+    else TextIO.putStrLn (apiIndex versionText programs)
+
+{-| Store-release settings read from the raw `[app]` entries of the manifest
+    at `root`: the icon path (relative to the project), associated domains,
+    push environment, and Sign in with Apple. -}
+releaseConfigOf :: FilePath -> [(Text, Text)] -> ReleaseConfig
+releaseConfigOf root kvs = ReleaseConfig
+  { releaseIcon = fmap (\p -> root </> Text.unpack p) (lookup "icon" kvs)
+  , releaseAssociatedDomains = case lookup "associated-domains" kvs of
+      Just raw -> case Text.stripPrefix "[" (Text.strip raw) >>= Text.stripSuffix "]" of
+        Just inner -> filter (not . Text.null) (map (Text.dropWhile (== '"') . Text.dropWhileEnd (== '"') . Text.strip) (Text.splitOn "," inner))
+        Nothing -> []
+      Nothing -> []
+  , releasePushEnv = lookup "push-environment" kvs
+  , releaseSignInWithApple = lookup "sign-in-with-apple" kvs == Just "true"
+  }
+
+{-| Scaffolds a standalone, zero-compiler-touch cross-platform native plugin
+    package (`pudu plugin init <name>`) with iOS ObjC, Android Java + C, and
+    Pudu wrapper modules. -}
+runPluginCommand :: [String] -> IO ()
+runPluginCommand ["init", rawName] = do
+  let validName =
+        not (null rawName)
+          && not (".." `isInfixOf` rawName)
+          && all (\c -> isAscii c && (isAlphaNum c || c == '-' || c == '_')) rawName
+          && case rawName of
+               c : _ -> isAscii c && isAlpha c
+               [] -> False
+  unless validName $ do
+    hPutStrLn stderr ("pudu plugin init: invalid plugin name '" <> rawName <> "' (must start with an ASCII letter and contain only letters, digits, '-', or '_')")
+    exitFailure
+  let slug = map (\c -> if c == '_' then '-' else toLower c) rawName
+      cPrefix = map (\c -> if c == '-' then '_' else toLower c) rawName
+      pascal = concatMap capitalize (words (map (\c -> if c == '-' || c == '_' then ' ' else c) rawName))
+      modName = if null pascal then "Plugin" else pascal
+      dir = slug
+  exists <- doesDirectoryExist dir
+  when exists $ do
+    hPutStrLn stderr ("pudu plugin init: directory already exists: " <> dir)
+    exitFailure
+  createDirectoryIfMissing True (dir </> "src")
+  createDirectoryIfMissing True (dir </> "ios")
+  createDirectoryIfMissing True (dir </> "android")
+  createDirectoryIfMissing True (dir </> "test")
+  TextIO.writeFile (dir </> "pudu.toml") $ Text.unlines
+    [ "[package]"
+    , "name = \"" <> Text.pack slug <> "\""
+    , "version = \"0.1.0\""
+    , "source = \"src\""
+    , ""
+    , "[unstable]"
+    , "features = [\"mobile\"]"
+    , ""
+    , "[native.ios]"
+    , "sources = [\"ios/" <> Text.pack modName <> "Plugin.m\"]"
+    , "frameworks = []"
+    , "symbols = [\"pudu_" <> Text.pack cPrefix <> "_version\"]"
+    , "# swift = []"
+    , "# xcframeworks = []"
+    , "# libs = []"
+    , "# plist = []"
+    , "# entitlements = []"
+    , ""
+    , "[native.android]"
+    , "c = [\"android/" <> Text.pack cPrefix <> "_native.c\"]"
+    , "java = [\"android/" <> Text.pack modName <> "Plugin.java\"]"
+    , "symbols = [\"pudu_" <> Text.pack cPrefix <> "_version\"]"
+    , "# jars = []"
+    , "# aars = []"
+    , "# libs = []"
+    , "# permissions = []"
+    , "# manifest = []"
+    ]
+  TextIO.writeFile (dir </> "src" </> (modName <> ".pudu")) $ Text.unlines
+    [ "module " <> Text.pack modName
+    , ""
+    , "import Std.Mobile.Plugin as Plugin"
+    , ""
+    , "foreign \"c\" {"
+    , "  fn pudu_" <> Text.pack cPrefix <> "_version() -> Int64"
+    , "}"
+    , ""
+    , "export fn nativeVersion() -> Int64 {"
+    , "  unsafe { pudu_" <> Text.pack cPrefix <> "_version() }"
+    , "}"
+    , ""
+    , "export fn call(tag: UInt32, method: Str, payload: Str) -> Bytes {"
+    , "  Plugin.call(tag, \"" <> Text.pack slug <> "\", method, payload)"
+    , "}"
+    , ""
+    , "export fn createView(node: UInt32) -> Bytes {"
+    , "  Plugin.createView(node)"
+    , "}"
+    , ""
+    , "export fn mountView(node: UInt32, initialProps: Str) -> Bytes {"
+    , "  Plugin.mountView(node, \"" <> Text.pack slug <> "-view\", initialProps)"
+    , "}"
+    , ""
+    , "export fn setViewProp(node: UInt32, key: Str, value: Str) -> Bytes {"
+    , "  Plugin.setViewProp(node, \"" <> Text.pack slug <> "-view\", key, value)"
+    , "}"
+    ]
+  TextIO.writeFile (dir </> "ios" </> (modName <> "Plugin.m")) $ Text.unlines
+    [ "#import <Foundation/Foundation.h>"
+    , "#include \"pudu_plugin.h\""
+    , ""
+    , "int64_t pudu_" <> Text.pack cPrefix <> "_version(void) { return PUDU_PLUGIN_API_VERSION; }"
+    , ""
+    , "static void handle_call(uint32_t tag, const char *method, const char *payload) {"
+    , "  NSString *reply = [NSString stringWithFormat:@\"ios:%s:%s\", method ?: \"\", payload ?: \"\"];"
+    , "  pudu_plugin_emit(tag, 1, reply.UTF8String);"
+    , "}"
+    , ""
+    , "__attribute__((constructor))"
+    , "static void register_plugin(void) {"
+    , "  pudu_plugin_register(\"" <> Text.pack slug <> "\", handle_call);"
+    , "}"
+    ]
+  TextIO.writeFile (dir </> "android" </> (cPrefix <> "_native.c")) $ Text.unlines
+    [ "#include <stdint.h>"
+    , ""
+    , "int64_t pudu_" <> Text.pack cPrefix <> "_version(void) { return 1; }"
+    ]
+  TextIO.writeFile (dir </> "android" </> (modName <> "Plugin.java")) $ Text.unlines
+    [ "package org.pudu.plugin." <> Text.pack cPrefix <> ";"
+    , ""
+    , "import org.pudu.PuduPlugin;"
+    , ""
+    , "public final class " <> Text.pack modName <> "Plugin {"
+    , "  static {"
+    , "    PuduPlugin.register(\"" <> Text.pack slug <> "\", (activity, tag, method, payload) -> {"
+    , "      PuduPlugin.emit(tag, true, \"android:\" + method + \":\" + payload);"
+    , "    });"
+    , "  }"
+    , "}"
+    ]
+  TextIO.writeFile (dir </> "test" </> (modName <> "Test.pudu")) $ Text.unlines
+    [ "module " <> Text.pack modName <> "Test"
+    , ""
+    , "import Std.Test as Test"
+    , "import " <> Text.pack modName <> " as " <> Text.pack modName
+    , ""
+    , "fn main() -> Int {"
+    , "  let callBytes = " <> Text.pack modName <> ".call(1u32, \"ping\", \"ok\").toArray()"
+    , "  let viewBytes = " <> Text.pack modName <> ".createView(1u32).toArray()"
+    , "  let checks = Test.suite(\"" <> Text.pack slug <> "\", &["
+    , "    Test.that(\"call emits non-empty stream\", callBytes.length() > 0),"
+    , "    Test.equals(\"createView emits 12 bytes\", &viewBytes.length(), &12)"
+    , "  ])"
+    , "  Test.report(&Test.run(&checks))"
+    , "}"
+    ]
+  TextIO.writeFile (dir </> ".gitignore") $ Text.unlines
+    [ ".pudu/"
+    , "deps/"
+    , "*.o"
+    , "*.app/"
+    , "*.apk"
+    , ".DS_Store"
+    ]
+  TextIO.writeFile (dir </> "README.md") $ Text.unlines
+    [ "# " <> Text.pack slug
+    , ""
+    , "Cross-platform Pudu Native plugin (iOS + Android)."
+    , ""
+    , "## Usage"
+    , ""
+    , "Add to your app's `pudu.toml`:"
+    , ""
+    , "```toml"
+    , "[dependencies]"
+    , Text.pack cPrefix <> " = \"../" <> Text.pack dir <> "/src\""
+    , "```"
+    , ""
+    , "Verify:"
+    , ""
+    , "```bash"
+    , "pudu check src/" <> Text.pack modName <> ".pudu"
+    , "pudu test"
+    , "```"
+    ]
+  TextIO.putStrLn ("Created native plugin package at " <> Text.pack dir <> "/")
+  TextIO.putStrLn ("  Manifest    " <> Text.pack (dir </> "pudu.toml"))
+  TextIO.putStrLn ("  Module      " <> Text.pack (dir </> "src" </> (modName <> ".pudu")))
+  TextIO.putStrLn ("  iOS         " <> Text.pack (dir </> "ios" </> (modName <> "Plugin.m")))
+  TextIO.putStrLn ("  Android     " <> Text.pack (dir </> "android" </> (modName <> "Plugin.java")))
+  TextIO.putStrLn ("  Test        " <> Text.pack (dir </> "test" </> (modName <> "Test.pudu")))
+  TextIO.putStrLn ("  Next        cd " <> Text.pack dir <> " && pudu test")
+ where
+  capitalize [] = []
+  capitalize (c : cs) = toUpper c : cs
+runPluginCommand _ = do
+  hPutStrLn stderr "usage: pudu plugin init <name>"
+  exitFailure

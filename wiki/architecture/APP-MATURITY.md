@@ -60,8 +60,12 @@ requested merging completed requests into development in creation order. Combine
 suite, formatting, dependency gates and the packed retention workload pass. Independent review
 has not occurred; these checks establish compatibility evidence, not production readiness.
 
-The audit still identifies scoped savepoint cleanup, callback abort cleanup, database admission
+Scoped savepoint cleanup now releases completed marks and preserves cleanup failures; the exact
+protocol regression and its removal control establish bounded mark depth under repeated failures.
+The audit still identifies callback abort cleanup, database admission
 deadlines, aggregate result budgets and server shutdown ownership as unresolved boundaries.
+Bounded channel receiving supplies an atomic wait foundation with distinct delivery, closure and
+expiry outcomes. Database consumers adopt it through [[Database Admission Delivery]]; validation and review are required before that admission bound is claimed.
 The server head reader also returns surplus bytes that request parsing currently discards;
 coalesced requests require a focused transport regression before a repair is claimed.
 Existing feature availability and passing fixtures do not establish production readiness.
@@ -69,3 +73,5 @@ Existing feature availability and passing fixtures do not establish production r
 ## Referenced by
 
 [[architecture/_MOC]] · [[Std App]] · [[Std App Database]] · [[Std Db Driver]] · [[2026-10-07-app-maturity]]
+
+Completed scope guards retained two registrations per call until evaluation teardown. [[Database Scope Retirement Delivery]] now revokes, closes admission, joins private-gate owners and retires the cell. The actual 1,000-scope regression changes from 1,000 retained mutexes and cells each to zero before teardown in both evaluators; successful and failed outcomes and retained-handle expiry remain exact. Callback abort cleanup remains an open lifetime boundary.

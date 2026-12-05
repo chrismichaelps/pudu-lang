@@ -28,6 +28,10 @@ whether a transaction is open.
   ready message, and a local copy can disagree. _Rejected:_ counting begins and commits.
 - **Q:** Take a nonce from the deterministic generator? **A:** No. _Rationale:_ a repeatable nonce
   is not a nonce. _Rejected:_ sharing [[Std Random]] with authentication.
+- **Q:** Record a statement name before the server plans it? **A:** No. A statement is named only
+  after the server planned it, so a failed parse is never bound by name.
+- **Q:** Share one prepared-statement map across connections? **A:** No. Names are scoped to the
+  connection that planned them, so the `prepared` map is per connection and empty for a new one.
 ## Bounded message admission
 
 `nextMessage` uses a 16 MiB complete-message cap. `nextMessageLimited(stream, maxBytes)` accepts a
@@ -46,11 +50,11 @@ whole-query deadlines and aggregate row budgets remain separate work.
 
 ## Opening has a time limit
 
-`Config.connectMillis` bounds opening a connection from dialling through the end of authentication:
+`Config.connectMillis` sets one opening deadline from dialling through authentication:
 `connect` dials with `Net.connectWithin`, and every read until the server reports it is ready waits
 only for the time that remains. A host that drops packets and a server that accepts and then says
 nothing are each refused with `Connect("the database did not finish opening the connection within
-its time limit")`. The limit lives on the connection as a deadline that `connect` clears once the
+its time limit")`. Bounded derivation is checked before and after computation; it is not interrupted, so return may follow the deadline under computation or scheduling load. The limit lives on the connection as a deadline that `connect` clears once the
 connection is ready, so a query that legitimately runs long is never cut short; bounding a query is
 the server's `statement_timeout`. `config` defaults the limit to `DEFAULT_CONNECT_MILLISECONDS`, ten
 seconds. Against a local server that accepted and stayed silent, a 400 ms limit refused the
@@ -73,3 +77,23 @@ connection after 403 ms.
 
 ## Referenced by
 [[src/Std/_MOC]] · [[Std Db]] · [[Std Db Protocol]] · [[Std Net]]
+
+## Bounded authentication admission (#474)
+
+Use [[Std Db Challenge]] before derivation and decode each phase through nextMessageLimited with an 8197-byte complete-frame cap. Prior bounded read-ahead may already contain following bytes; the phase cap refuses before additional body accumulation. First-phase refusals send no proof. Map pure redacted refusals to Auth. Compare admitted final proof bytes with constantTimeEqual. Check the opening deadline immediately before and after derivation, returning the existing Connect refusal when expired; computation itself is not interrupted. Failed opening retains the existing socket close path. No Config shape changes.
+
+Resolved Grill Log: malformed rounds never default or reach a runtime arithmetic/derivation refusal; challenge limits precede body accumulation and costly work. Protected transport, outer authentication state ordering and lease-cell retirement remain separate work.
+
+## Bounded pool admission (#468)
+
+`DbError` adds `AdmissionTimedOut` for pool capacity expiry. It is distinct from a closed pool, expired lending, opening failure and command failure. Connection opening and message reading do not manufacture this cause. Existing exhaustive matches over this public sum must add the new case.
+
+Resolved Grill Log: a pool wait is a typed cause rather than a message-text convention. This additive public variant requires independent contract review.
+
+## Connection stamps
+
+`Connection` carries `opened` and `returned`, both on the monotonic elapsed-time clock. `opened` is
+set when the connection is established. `returned` is set when a pool takes the connection back, and
+again each time it is lent. [[Std Db Lifetime]] reads both to decide whether a pooled connection is
+kept, probed, or replaced. The stamps are plain values and do not affect how messages are read or
+written.

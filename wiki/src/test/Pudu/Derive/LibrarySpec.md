@@ -16,7 +16,9 @@ aliases: [Derive Library Spec]
 compiled evaluators, requiring identical rendered answers and no diagnostics.
 It covers every shipped derive, field callbacks, static selection, the static
 member regression, definition-site callback refusals, located field-bound
-refusals and the exact `pudu expand` text.
+refusals and the exact `pudu expand` text. `runsClean` additionally requires that
+compiling [[Attribute Fallback Fixture]] reports no diagnostic at all, warnings
+included, so an effect-free `attributeOr` fallback leaves nothing behind.
 
 ## Coverage
 
@@ -46,3 +48,14 @@ answers in both evaluators.
 ## References
 
 [[Derive Graph Spec]] · [[Derive Design]] · [[src/_MOC]]
+
+## Static field owner selection (#457)
+
+[[Static Collect Fixture]] and [[Static Collect Bind Fixture]] exercise imported strategies,
+collect and build, nested optional/container heads, reordered implementation parameters, generic
+record targets, inferred and explicit method-local parameters, empty and error inputs, and exact
+ordered failures. Both evaluators must agree without diagnostics. Resolved Grill Log: the reported
+literal implementation answers 1, so its reproduction expects 1; no assertion invents a parse of 5.
+
+[[Static Collect Local Fixture]] also recompiles and executes its printed expansion.
+Resolved Grill Log: a runtime-only repair cannot establish expansion parity.

@@ -1,6 +1,6 @@
 ---
 type: module
-path: "@root/src/Pudu/Type/Env.hs"
+path: "@root/packages/pudu/v0.1/src/Pudu/Type/Env.hs"
 fidelity: Active
 domain: "[[Pudu Type]]"
 subsystem: "[[Semantics]]"
@@ -19,7 +19,7 @@ aliases: [Type Env]
 
 Own checker state, name frames, declared shapes, trait obligations, deferred integer-literal constraints, rigid bounds, and diagnostics for [[Type Check]].
 
-`withAdditionalRigidBounds` answers its action's value. `noteStaticTrait`/`isStaticTrait` track traits declaring a member without `self`; `recordSelection` keeps, by reference span, the types an instantiation chose, produced zonked as `producedSelections`.
+`withAdditionalRigidBounds` answers its action's value. `noteStaticTrait`/`isStaticTrait` track traits declaring a member without `self`; `recordSelection` keeps, by reference span, the types an instantiation chose, produced zonked as `producedSelections`. `recordInstantiation` keeps, by reference span, the types every instantiation of a generic value other than a constructor chose; `finalInstantiations` answers them in checking order with the final substitution applied.
 
 ## Interface
 
@@ -55,10 +55,11 @@ The exported signatures are the module header's export list.
 - Trait obligations retain whether a generic call or dynamic widening requires
   them. Both discharge after inference under the enclosing bounds; dynamic
   failures preserve E3032 while call-bound failures preserve E3012.
-- Declared shapes, implementation relationships, and method keys use canonical nominal/trait identity rather than basenames. Imported interface state is merged once before local signatures; local bindings remain in an inner frame.
+- Declared shapes, implementation relationships, and method keys use canonical nominal/trait identity rather than basenames. Imported interface state and module signatures share the final module frame; block and parameter bindings occupy nested lexical frames.
 - Imported concrete method keys are marked separately from ordinary name bindings. Local implementation installation can therefore diagnose an imported-plus-local provider collision without treating two local declarations as an import-order ambiguity or replacing coherence's duplicate-head diagnostic.
 - A loop frame records the loop's label, the type it produces, and whether it may carry a value out at all. `loop` produces what its `break` statements carry, so every `break` leaving one unifies against the same result variable; `while` and `for` can finish on their own condition without reaching a `break`, so a value carried out of one would exist on some runs and not others, and `E3029` says so rather than inventing a default. A `loop` no `break` leaves is `Never`.
 - `withoutLoops` clears the loop stack for a function body, mirroring [[Resolve Context]]: a closure defined in a loop is not inside it.
+- `DeclaredTypes` carries `declaredStaticFunctions :: Set NominalId`: the sum types declared `@static_function`, keyed by declaration identity so an import alias cannot hide one. [[Type Check Static]] reads it to refuse a constructor argument that is not a module-level function's name.
 - Diagnostics use the `E3xxx` family and name the expected type first, because that is the one the reader declared. Coverage diagnostics use `E5xxx`, and a warning is available for rules that are advisory rather than prohibitive.
 - Each integer literal receives a fresh variable plus its mathematical value and optional suffix-selected type. A type-variable creation frontier lets a semantic construct select only constraints created within its own walk or operand range. Validation checks solved constraints while retaining unresolved ones; forced finalization additionally defaults unresolved constraints to `Int`. Body finalization drains the remainder, and final products rewrite tooling types through the completed substitution.
 
@@ -96,6 +97,12 @@ The exported signatures are the module header's export list.
   three-way question and a list can only answer two of them; the map also turns the lookup from a
   scan into a lookup, which matters because it is asked at every call inside a compile-time body.
 
+### Instantiation record
+
+- `recordInstantiation :: Span -> [Type] -> Checker ()` prepends one entry to `stateInstantiationsRev`, which is kept newest first.
+- `finalInstantiations :: Checker [(Span, [Type])]` reverses that list and applies the completed substitution to every chosen type, so each entry reads as the type inference settled on rather than a variable.
+- Entries cover every instantiation of a generic value except a constructor's: a call, a qualified name, a function value, or a method's own type parameters. [[Type Check Rule]] makes the recording calls and [[Type Ownership]] reads the result.
+
 ### Linkage
 
 - **Requires:** [[Type Value]], [[Type Interface]], [[Syntax Tree]], [[Diagnostic Model]].
@@ -121,7 +128,19 @@ Direct structural recursion over the type or syntax shape, with the checker's su
 
 DEPTH 0.5 (MEDIUM). It keeps one concern out of [[Type Check]], which the delivery rules cap at 500 lines.
 
+## Declared attributes
+
+`DeclaredTypes` carries `declaredAttributes`, the name-to-parameters map that [[Type Check Attribute]] reads. The map is program-wide, so a declaration in any loaded module governs uses in every module.
+
+`emptyDeclared` starts `declaredAttributes` with the lifecycle schemas owned by `Std.Lifecycle` (`lifecycleSchemas` in [[Lifecycle Constants]]), and `declaredAttributeOwners` maps each of them to that module. Every module therefore sees the five lifecycle attributes without importing `Std.Lifecycle`.
+
 ## Grill Log
+
+- **Q:** How does the rewrite learn a `[]`'s key shape? **A:** `recordSubscript` stores a `SubscriptKey` by the indexing expression's span, published as `producedSubscripts` (#534).
+
+- **Q:** Where does a match learn it stands in result position? **A:** `stateResultSpans`,
+  filled by [[Check Propagation]] as bodies and `return` operands are entered, read by
+  `isResultSpan` when the match is checked.
 
 - **Q:** Replace the enclosing bounds at a nested compile-time loop? **A:** Merge
   them lexically and restore them after checking. _Rationale:_ nested bodies retain
@@ -137,11 +156,11 @@ DEPTH 0.5 (MEDIUM). It keeps one concern out of [[Type Check]], which the delive
 - **Q:** Why a second map rather than a fourth component on `declaredVariants`? **A:** Because most variants have no names. _Rationale:_ absence is the answer for every positional variant, and a `Maybe` in a four-tuple would make every reader of the payload destructure a field they do not want. _Rejected:_ widening the existing tuple.
 - **Q:** Why a separate module? **A:** Because the checking walk is already deep, and formation, unification, and state are independently testable concerns. _Rationale:_ the split follows a real seam rather than a line count alone. _Rejected:_ one large checker file.
 - **Q:** When are obligations discharged? **A:** After the function body, not at the call. _Rationale:_ the argument type may be an inference variable at call time and only solved later; discharging after the body checks what the reader wrote, not a guess. _Rejected:_ discharging at the call site; deferring to module end, which loses the enclosing scope's bounds.
-- **Q:** Imported or local signatures first? **A:** Imported interface bindings form an outer checker frame; local signatures form the inner frame. _Rationale:_ resolution rejects illegal conflicts and local checking cannot overwrite a dependency interface silently. _Rejected:_ one biased `Map.union`.
+- **Q:** Imported or local signatures first? **A:** Interface bindings and module signatures share the final frame; nested lexical bindings have separate frames. Resolution rejects illegal module conflicts before typing. _Rejected:_ treating a shared bare dependency name as a nearer local.
 - **Q:** Model an integer literal as `Int` immediately? **A:** No; retain a deferred literal constraint. _Rationale:_ annotations and call parameters must select narrower or wider integer types before fit checking, while a context-free literal still defaults predictably. _Rejected:_ hard-coded `Int`; caller-wide numeric promotion; a special nominal literal type that cannot record its later solution.
 - **Q:** What does a method call on an unsettled integer literal look up? **A:** `settleIntegerLiteral` settles it to `Int` first, and the member is looked up there. _Rationale:_ a member of an open variable was answered with a fresh variable, so `let n = 3` then `n.bogus()` checked and `42.toText()` had no type; `Int` is what finalization would choose for a literal nothing else constrained, so only programs naming a member that does not exist change. The pending constraint is found through its resolved variable, because `let n = 3` has already unified the binding with the literal. _Rejected:_ checking the member against every integer type; leaving the variable open and trusting the name (#366).
 - **Q:** May a nested construct finalize every pending literal? **A:** No; it records the next type-variable identity and selects only constraints in the required creation range. Even within that range, branch/result validation retains unsolved constraints for an enclosing context. _Rationale:_ an annotated `if` or `match`, and an expression used beside another literal, must not default before its outer context is applied. _Rejected:_ global finalization at each diagnostic boundary; count-based stack slicing that nested settlement can invalidate; carrying unresolved shape diagnostics to module end.
-- **Q:** Record every generic instantiation? **A:** No; only those with a parameter bounded by a static trait, so ordinary generic calls pay nothing.
+- **Q:** Why record every instantiation rather than only static selections? **A:** Ownership checking must see every type a generic value was used at, however it was reached. _Rationale:_ a function value, a qualified name, or a method's type parameter reaches a generic without a call shape a check could read. _Rejected:_ inspecting call shapes, which misses function values, qualified names and method parameters.
 
 ## Referenced by
 
@@ -222,3 +241,124 @@ Resolved Grill Log: the diagnostic-only phase still allocates the complete
 publication spine despite the downstream lookup map being deferred. Defer that
 derived list at its producer, preserving its order, substitutions and consumers.
 Do not remove live recorded facts, defer checking itself, or drop editor answers.
+
+## Lexical member admission (#471)
+
+Expose lookupLocalName over nested name frames only, excluding the final module/interface frame. Reuse the ordered name search without copying maps or exposing state. Local parameters, constants, patterns and captured blocks count; shared bare dependency declarations do not. Resolved Grill Log: a qualified expression cannot consult an export before a nearer local, and hidden graph names cannot impersonate a lexical shadow. The existing state-owner length exception remains bounded to this accessor.
+
+## Scoped bare declaration (#545)
+
+`preservingName name action` runs `action` and then restores what `name` meant before it in the
+current frame — its scheme, or its absence — together with its unsafe capabilities and compile-time
+standing. [[Type Check Install]] declares an imported value under its bare name inside it, so the
+qualified publication is the only binding that remains. Resolved Grill Log: an imported export must
+not replace a prelude or earlier binding the consumer never selected. Restoring only the scheme was
+rejected, because the restrictions are keyed by the same name and an imported `unsafe fn show` would
+otherwise make the prelude `show` unsafe.
+
+## Bound provider evidence (#743)
+
+recordProvider keeps canonical trait identities by complete source span, separately from static type-argument selections. CheckerProducts publishes these immutable facts; installed graph snapshots do not carry per-module use facts.
+
+Resolved Grill Log: preserve the checker-selected provider through ordinary executable symbols,
+including retained methods and receiver aliases. Do not infer a provider from declaration order,
+receiver spelling, or runtime type arguments. Existing evaluation order and lending stay intact.
+See [[Bound Provider Delivery]].
+
+## Canonical record owners (#761)
+
+Collect canonical concrete-owner facts separately from trait-provider facts, including when generated declarations share source anchors. Publish owners with each module check; never retain per-module facts in interface snapshots.
+
+Resolved Grill Log: separate semantic roles even at identical generated spans. No runtime span lookup, provider overwrite or shortened owner. See [[Canonical Runtime Owner Delivery]].
+
+## Record pattern identity (#761)
+
+Add checker-local recordPatternTest :: Span -> Checker () and patternTests :: Checker (Set Span), with an initially empty set. Do not carry per-module test facts through installed interface snapshots or published executable facts.
+
+Resolved Grill Log: canonical identity and subject-sensitive refutability must agree before evaluation. See [[Record Pattern Owner Delivery]].
+
+## Named payload field ownership (#761)
+
+Key declaredVariantFields and lookupVariantFields by (NominalId, variant label), matching declaredOwnedVariants. Absence still distinguishes a positional payload from a named empty payload.
+
+Resolved Grill Log: field names and payload types come from one resolved owner/variant key. No runtime representation or field evaluation order changes in this partition. See [[Named Payload Field Delivery]].
+
+## Named sum publication (#761)
+
+Publish OwnerSelection facts. recordOwner wraps ConcreteOwner; recordVariantOwner records a canonical named owner, label and declared fields without changing provider evidence or installed snapshots.
+
+Resolved Grill Log: carry checked owner and field order through syntax; preserve authored effects, diagnostics and cache identity. See [[Named Sum Publication]].
+
+## Checked constructor values (#766)
+
+recordVariantOwner also carries positional constructor selections with an empty field list. Record-expression facts retain named storage order; expression shape determines projection. Provider facts remain separate.
+
+Resolved Grill Log: checked canonical identity must survive lowering even when a type and a bare variant share text. No runtime owner inference or source syntax change. See [[Variant Namespace Delivery]].
+
+## Constructor binding identity (#774)
+
+NameBinding distinguishes ValueBinding Scheme and ConstructorBinding NominalId Text Scheme. Frames and InstalledNames retain it; bindName creates ordinary bindings, bindConstructorName marks declarations, aliasName copies complete selected bindings. lookupBinding exposes the nearest role and scheme in one lookup; lookupName/lookupLocalName/finalSchemes preserve their scheme-only interfaces.
+
+Resolved Grill Log: identity belongs to the selected binding; schemes remain type-only and ordinary shadows clear constructor roles. See [[Constructor Binding Delivery]].
+
+## Imported providers (#734)
+
+Add setProviderNames and providerSpelling with an initially empty, intentionally lazy per-consumer inverse map of admitted spellings. Choose shortest then lexical spelling from exact source imports/local traits. Demand only for diagnostic help; no installed snapshot or executable metadata changes. Preserve the existing bounded state-owner exception.
+
+Resolved Grill Log: binding identity and admitted source spellings determine provider selection and help; registration order and schemes do not. See [[Imported Provider Delivery]].
+
+Resolved #734 qualifier contract: retain exact admitted name lookup separately from preferred diagnostic spellings; successful explicit self-taking trait calls publish their canonical qualifier through the existing member owner-fact projection. Preserve argument order and static-member behavior. See [[Imported Provider Delivery]].
+
+## Complete implementation heads (#735)
+
+ImplementationOwner Type is a distinct owner fact for an implementation target.
+Form its complete target with implementation rigid parameters, transparent aliases
+and canonical nested nominal identities. Env publishes this local immutable fact
+separately from provider evidence and interface snapshots. Compiler Literals reads
+it only at the structural Impl target field and projects the complete formed type
+into executable syntax; source/tooling syntax remains authored. Expression and
+pattern projections ignore this role. Preserve source spans, declared parameter
+order and the static-selection map; do not infer parameters from runtime values.
+
+Resolved Grill Log: a later runtime matcher needs Pair[Array[B], A] from an alias
+Reversed[A, Array[B]], not the authored alias arguments zipped to A/B. Keeping the
+complete checked target is a prerequisite, not the #735 dispatch repair itself.
+A focused compiler property must assert canonical executable heads, retained
+source heads and unchanged target spans. Existing static and derive regressions
+and every full gate remain required. See [[Implementation Witness Delivery]].
+
+## Complete provider selections (#735)
+
+ProviderSelection carries canonical trait identity, complete formed trait arguments
+and an optional complete receiver type. Existing identity-only recording keeps an
+empty argument list and no receiver. Unambiguous rigid-bound selections retain
+the selected bound arguments and actual receiver, including F[A] rather than F.
+Implementation trait facts retain formed arguments under implementation rigids.
+Final checker publication resolves inference in both arguments and receiver.
+Detailed products and ModuleTypes preserve this immutable typed evidence.
+
+Compiler Literals continues existing member-symbol projection in this partition.
+At the structural Impl trait boundary it projects the complete formed trait,
+including expanded aliases and nested canonical owners; tooling syntax stays
+authored. Runtime transport/consumption follows separately and #735 remains open.
+
+Resolved Grill Log: trait identity cannot recover a parameter present only in
+Choice[B] for Box[A]. Do not fabricate a nominal identity to hold receiver types,
+inspect container elements, overwrite target-owner facts, or drop applied receiver
+arguments while following a rigid constructor's bounds. Assert actual checker
+products, canonical implementation trait projection, authored syntax and spans;
+retain full existing dispatch, diagnostic, derive and cache gates.
+See [[Bound Receiver Evidence Delivery]].
+
+## Proven dynamic widenings (#956)
+
+Resolved Grill Log: each successful obligation records the full span,
+trait identity and payload type. Publication applies the final checker
+substitution. Retain rigid parameters for a later specialization and
+keep these facts local to this module's analysis.
+
+## Move and ownership facts (#1028)
+
+The checker state gains `producedMoves` and `producedOwned`; `recordMoves` stores the ownership walk's two span sets with the other products. `recordMethodReceiver` stores whether a selected method takes its receiver by value, and `recordExpression` on a pattern binder gives the walk its type.
+
+Resolved Grill Log: facts belong to the same check that produced the types; no second lookup or runtime inference reconstructs them.

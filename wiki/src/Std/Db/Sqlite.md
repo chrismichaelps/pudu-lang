@@ -12,7 +12,8 @@ A real SQLite implementation of [[Std Db Driver]]. `driver` advertises `sqlite` 
 placeholders. `connect` accepts `sqlite::memory:` or `sqlite:/path/to/file.db` (also relative paths).
 The suffix is a literal filename, not a libpq or SQLite file URI; NUL, empty paths, file: names and
 query/fragment syntax are refused. Each client owns one serialized connection; capacity is a
-positive upper bound, so even a larger requested capacity uses one connection.
+positive upper bound, so even a larger requested capacity uses one connection. The driver states
+engine `Sqlite` and plain capabilities (no advisory lock).
 
 ## Algorithm and ownership
 A mutex covers complete prepare/bind/step/finalize operations and shutdown. An optional-handle cell
@@ -28,6 +29,7 @@ cross-call transaction ownership are not promised by the shared Client API.
 - **Q:** Interpolate parameters into SQL? **A:** No; bind prepared statement slots.
 - **Q:** Silently coerce exact Decimal to floating point? **A:** No; return unsupported.
 - **Q:** Drop statement ownership after a typed decode failure? **A:** No; always finalize before returning.
+- **Q:** Branch on a driver's name to decide behavior? **A:** No. Engines are dispatched by kind through a factory table, and behavior by stated capability, not by driver name.
 
 ## Referenced by
 
@@ -73,13 +75,19 @@ constraint, `readonly`, `io`, `corrupt`, `full`, and `unavailable` for a library
 be opened. The numeric code is kept in `code`. A code the table does not name keeps category
 `operation` and states its number.
 
-The result command is `SQLITE_DONE`, not an affected-row count. Integers remain Int64, SQL NULL
+The write command is `SQLITE_DONE <rowid> <changes>`: its last word is the changed-row count, and
+`affected` and `lastInsertRowid` read it. Integers remain Int64, SQL NULL
 remains NullValue, and empty blobs/text remain distinct. Decimal parameters require an explicit
 application storage choice. Standalone BEGIN/COMMIT calls do not reserve a client for one caller;
-a scoped transaction API with exclusive client ownership remains follow-up work.
+use the scoped transaction callback to reserve exclusive ownership through settlement.
 
 ABI contracts are based on SQLite's [opening API](https://www.sqlite.org/c3ref/open.html),
 [parameter binding](https://www.sqlite.org/c3ref/bind_blob.html),
 [statement preparation](https://www.sqlite.org/c3ref/prepare.html), and
 [column access](https://www.sqlite.org/c3ref/column_blob.html).
-No compilation, tests, code review, or live SQLite execution was performed in this delivery.
+Earlier validation evidence belongs to its original deliveries; current admission evidence is recorded in [[Database Mutex Delivery]].
+
+## Local client admission (#476)
+
+The Pudu local connector defaults to 10000 milliseconds and exposes driverWithWait/connectWithWait. Overrides admit 0..3600000 before opening. Query, execute, transaction and close share a finite outer mutex wait; expiry returns admission-timeout with fixed redacted text and executes nothing. Self-reentry returns synchronization. The admitted owner retains the mutex through commands, callback, settlement and native file-lock waiting.
+Resolved Grill Log: do not time out scope revocation or release an unfinished transaction. Typed callback failure rolls back before returning; rollback failure retires the connection and retains cleanup evidence. Command, callback, runtime abort and cancellation budgets remain separate work. [[Mutex Admission Fixture]] tests real local contention.

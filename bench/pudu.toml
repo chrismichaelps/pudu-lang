@@ -1,0 +1,3 @@
+# The benchmarks measure the mobile modules, which may still change.
+[unstable]
+features = ["mobile"]

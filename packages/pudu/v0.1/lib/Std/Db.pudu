@@ -1,11 +1,15 @@
+@since("0.1.0")
 module Std.Db
 
 import Std.Bytes as ByteSeq
 import Std.Channel as Channel
+import Std.Db.Admission as Admission
 import Std.Db.Driver as Driver
+import Std.Db.Lifetime as Lifetime
 import Std.Db.Protocol as Wire
 import Std.Db.Session {Auth, Closed, Connect, Malformed, Other, Server, Unsupported, Active, Failed, Idle}
 import Std.Db.Session as Session
+import Std.Env as Env
 import Std.Net as Net
 import Std.Option as Option
 import Std.Result as Result
@@ -37,7 +41,9 @@ export type Pool = {
   ready: Channel.Channel[Option[Session.Connection]],
   size: Int,
   closing: Sync.Cell[Bool],
-  reopen: fn() -> Result[Session.Connection, Session.DbError]
+  reopen: fn() -> Result[Session.Connection, Session.DbError],
+  /// How long a connection may live and sit idle before it is replaced.
+  policy: Lifetime.Policy
 }
 
 /// Run text the server plans and executes in one step.
@@ -57,21 +63,43 @@ export fn simple(stream: Session.Connection, sql: Str) -> Result[(Rows, Session.
 /// is handed the values after, so a value holding a quotation mark, a
 /// semicolon, or the whole of another statement is a value in a column and
 /// cannot become part of what runs.
+///
+/// A statement is planned once per connection: the first run prepares it
+/// under a name, and every later run binds that name. Past the limit a
+/// connection keeps, a statement is planned unnamed each time.
 export fn run(
   stream: Session.Connection,
   sql: Str,
   values: &Array[Option[Str]]
 ) -> Result[(Rows, Session.Connection), Session.DbError] {
-  let request = ByteSeq.join(&[
-      Wire.parse("", sql),
-      Wire.bind("", "", values),
-      Wire.describeStatement(""),
-      Wire.execute("", 0),
-      Wire.sync()
-    ])
-  Session.write(&stream, &request) ?
-  collect(stream)
+  match stream.prepared.get(sql) {
+    case Some(name) => {
+      let request = ByteSeq.join(&[Wire.bind("", name, values), Wire.describePortal(""), Wire.execute("", 0), Wire.sync()])
+      Session.write(&stream, &request) ?
+      collect(stream)
+    }
+    case None => {
+      let name = if stream.prepared.size() < PREPARED_LIMIT { "pudu_" + show(stream.prepared.size()) } else { "" }
+      let request = ByteSeq.join(&[
+          Wire.parse(name, sql),
+          Wire.bind("", name, values),
+          Wire.describeStatement(name),
+          Wire.execute("", 0),
+          Wire.sync()
+        ])
+      Session.write(&stream, &request) ?
+      let answered = collect(stream) ?
+      // Kept only once the server planned it, so a statement that failed to
+      // parse is never bound by name.
+      if name.isEmpty() { return Ok(answered) }
+      let after = answered[1]
+      Ok((answered[0], Session.Connection{..after, prepared: after.prepared.insert(sql, name)}))
+    }
+  }
 }
+
+/// How many statements one connection keeps prepared on the server.
+const PREPARED_LIMIT: Int = 256
 
 /// Read until the server says it is ready again, gathering what it sent.
 fn collect(start: Session.Connection) -> Result[(Rows, Session.Connection), Session.DbError] {
@@ -384,23 +412,35 @@ export fn withSavepoint[T](
   if let Err(reason) = marked { return (Err(reason), start) }
   let stream = Result.unwrapOr(marked, start)
   let outcome = action(stream)
+  var current = outcome[1]
   if Result.isErr(&outcome[0]) {
-    let undone = rollbackTo(outcome[1], name)
-    (outcome[0], Result.unwrapOr(undone, outcome[1]))
-  } else {
-    let freed = release(outcome[1], name)
-    (outcome[0], Result.unwrapOr(freed, outcome[1]))
+    match rollbackTo(current, name) {
+      case Err(problem) => {
+        let cleanup: Result[(), Session.DbError] = Err(problem)
+        return (afterCleanup(outcome[0], cleanup), current)
+      }
+      case Ok(restored) => { current = restored }
+    }
   }
+  let freed = release(current, name)
+  let cleanup = Result.map(freed, fn(_stream: Session.Connection) -> () { () })
+  (afterCleanup(outcome[0], cleanup), Result.unwrapOr(freed, current))
 }
 
 /// A pool of open connections, shared between threads.
 ///
 /// The connections are held in a channel, which is what makes taking one wait
-/// rather than fail when they are all in use: a channel's receive already
-/// blocks until something is there, so the pool needs no waiting of its own.
+/// rather than fail when they are all in use. Atomic bounded receives transfer
+/// capacity without a separate waiting queue.
 /// It also means a pool cannot hand out more connections than it opened, which
 /// is the whole reason a database wants one.
 export fn pool(settings: &Session.Config, size: Int) -> Result[Pool, Session.DbError] {
+  poolWith(settings, size, &Lifetime.DEFAULT_POLICY)
+}
+
+/// A pool whose connections live by the given policy.
+@since("0.1.4")
+export fn poolWith(settings: &Session.Config, size: Int, policy: &Lifetime.Policy) -> Result[Pool, Session.DbError] {
   if size < 1 { return Err(Other("a database pool must contain at least one connection")) }
   let ready: Channel.Channel[Option[Session.Connection]] = Channel.channel(size)
   let held = *settings
@@ -408,7 +448,8 @@ export fn pool(settings: &Session.Config, size: Int) -> Result[Pool, Session.DbE
     ready: ready,
     size: size,
     closing: Sync.cell(false),
-    reopen: fn() -> Result[Session.Connection, Session.DbError] { Session.connect(&held) }
+    reopen: fn() -> Result[Session.Connection, Session.DbError] { Session.connect(&held) },
+    policy: *policy
   }
   var opened = 0
   var failure: Option[Session.DbError] = None
@@ -437,6 +478,10 @@ export fn pool(settings: &Session.Config, size: Int) -> Result[Pool, Session.DbE
   }
 }
 
+/// The default time waiting for pool capacity; admitted work has its own lifetime.
+@since("0.1.4")
+export const DEFAULT_POOL_WAIT_MILLISECONDS: Int = Admission.DEFAULT_WAIT_MILLISECONDS
+
 /// Take a connection, hand it to an action, and put it back however the action
 /// ended.
 ///
@@ -454,11 +499,18 @@ export fn withConnection[T](
   target: &Pool,
   action: fn(Session.Connection) -> (Result[T, Session.DbError], Session.Connection)
 ) -> Result[T, Session.DbError] {
-  let taken = Result.mapErr(Channel.receive(&target.ready), asChannel) ?
-  let slot = match taken {
-    case Some(found) => found
-    case None => { return Err(Closed) }
-  }
+  withConnectionWithin(target, DEFAULT_POOL_WAIT_MILLISECONDS, action)
+}
+
+/// Wait at most the given milliseconds for capacity; zero probes without waiting.
+/// Expiry invokes no action or reopening and leaves every pool slot untouched.
+@since("0.1.4")
+export fn withConnectionWithin[T](
+  target: &Pool,
+  waitMillis: Int,
+  action: fn(Session.Connection) -> (Result[T, Session.DbError], Session.Connection)
+) -> Result[T, Session.DbError] {
+  let slot = Admission.takeWithin(&target.ready, waitMillis) ?
   match Sync.get(&target.closing) {
     case Err(problem) => {
       let failed: Result[T, Session.DbError] = Err(Other(show(problem)))
@@ -471,7 +523,18 @@ export fn withConnection[T](
     case Ok(false) => {}
   }
   let stream = match slot {
-    case Some(found) => found
+    case Some(found) => {
+      match Lifetime.verdict(&target.policy, &found, Env.elapsedMilliseconds()) {
+        case Lifetime.Keep => found
+        case Lifetime.Probe => {
+          match simple(found, "SELECT 1") {
+            case Ok(answered) => answered[1]
+            case Err(_) => replaced(target, &found) ?
+          }
+        }
+        case Lifetime.Replace => replaced(target, &found) ?
+      }
+    }
     case None => {
       match (target.reopen)() {
         case Ok(opened) => opened
@@ -517,7 +580,7 @@ export fn withConnection[T](
       return afterCleanup(failed, discard(target, &outcome[1]))
     }
     case Ok(returning) => {
-      match Channel.send(&target.ready, Some(returning)) {
+      match Channel.send(&target.ready, Some(Session.Connection{..returning, returned: Env.elapsedMilliseconds()})) {
         case Ok(_) => outcome[0]
         case Err(problem) => {
           let cleanup: Result[(), Session.DbError] = Err(asChannel(problem))
@@ -575,6 +638,19 @@ export fn transactionWith[T](
         }
       }
     })
+}
+
+/// A fresh connection in place of one the lifetime policy retired; its place
+/// is kept empty when none opens, as a lost connection's is.
+fn replaced(target: &Pool, stale: &Session.Connection) -> Result[Session.Connection, Session.DbError] {
+  let _closed = Session.close(stale)
+  match (target.reopen)() {
+    case Ok(opened) => Ok(opened)
+    case Err(reason) => {
+      let failed: Result[Session.Connection, Session.DbError] = Err(reason)
+      afterCleanup(failed, vacate(target))
+    }
+  }
 }
 
 /// Only a confirmed idle connection may return to the available queue.

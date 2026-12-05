@@ -85,6 +85,17 @@ Dispatch on the built-in tag and the argument shapes, answering with a value or 
   here because effects have no static vocabulary to check against.
 - **Q:** Why decompose `Eval.Builtin` into child layers (`Array`, `String`, `Collection`, `Numeric`)? **A:** To scale the runtime architecture into bounded child modules strictly under 200 lines each, isolating distinct method families and scalar conversion logic while preserving the single re-exporting coordinator for zero API regression. _Rationale:_ callers retain complete source compatibility through `Pudu.Eval.Builtin`.
 
+Resolved Grill Log: `urlEncodeComponent` (issue #1007) dispatches to `callUrlEncode` and counts as a hashing builtin, so constants may fold through it.
+
+## Binary64 kernels
+
+Re-exports `callFloatKernel` from [[Eval Builtin Numeric]] for [[Eval Call]]. No logic here.
+
+## Ed25519 (#833)
+
+`ed25519PublicKeyRaw` and `ed25519SignRaw` answer `Option[Bytes]` (none for a seed that is not 32
+bytes) and `ed25519VerifyRaw` a `Bool`. These are the Ed25519 builtins, wrapped by `Std.Crypto`; all three are pure and foldable like the
+module's other hashing builtins.
 
 ## Referenced by
 
@@ -204,7 +215,7 @@ Dispatches `BufferAllocBuiltin`, `BufferReadU64Builtin`, `BufferWriteU64Builtin`
 `BufferCopyBuiltin`, `BufferSizeBuiltin`, `SwissTableEmptyBuiltin`, `SwissTableLookupBuiltin`,
 `SwissTableInsertBuiltin`, `SwissTableDeleteBuiltin`, `SwissTableEntriesBuiltin`, and
 `SwissTableSizeBuiltin` through pure built-in evaluators in [[Eval Buffer]] and [[Eval SwissTable]].
-`CsvRecordsBuiltin`, `JsonDecodeBuiltin`, `JsonEncodeBuiltin`, and `XmlDecodeBuiltin` are dispatched
+`CsvRecordsBuiltin`, `JsonDecodeBuiltin`, `JsonEncodeBuiltin`, `BinaryEncodeBuiltin`, `BinaryDecodeBuiltin`, and `XmlDecodeBuiltin` are dispatched
 the same way to [[Eval Csv]], [[Eval Json]], and [[Eval Xml]].
 
 Resolved Grill Log: Dispatch through pure primitives without granting effect capabilities.
@@ -233,3 +244,26 @@ ordinary call semantics.
 Resolved Grill Log: use explicit primitives rather than recognizing a library function
 by name. Preserve persistence, key representatives, duplicate counts, checked Int
 overflow, and E7008 for unorderable keys or values. Do not scan complete maps on every add.
+
+panic's code and help come from Pudu.Diagnostic.Evaluation. (#633)
+
+## Raw text-byte access (#527)
+
+Expose textByteAt(Str, Int) -> Option[UInt8] as a pure primitive with a new
+appended TextByteAtBuiltin tag and canonical name. Read the Text backing
+array in O(1) only after comparing the mathematical offset with its byte
+length. Negative, past-end and out-of-host-range offsets answer None; no
+intermediate byte copy or malformed UTF-8 text is constructed. Wrong argument
+shape/arity retains E7001/E7003 at the call span.
+
+Resolved Grill Log: scalar boundaries constrain text slices, not byte reads;
+return an exact UInt8 and keep naming, typing, installation and pure dispatch
+synchronized. Existing text primitives and packed identities are unchanged.
+
+Resolved Grill Log: `htmlRender` dispatches to [[Eval Html Render]] and is pure, so constants fold through it.
+
+## httpHeaderPairs dispatch (#1021)
+
+`HttpHeadersBuiltin` dispatches to `callHttpHeaders` in [[Eval Http Headers]]. The builtin is pure and counts with the other pure builtins for constant folding.
+
+Resolved Grill Log: pure like `urlEncodeComponent`, so constants may fold through it.

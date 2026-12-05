@@ -1,6 +1,6 @@
 ---
 type: module
-path: "@root/src/Pudu/Semantic/Interface.hs"
+path: "@root/packages/pudu/v0.1/src/Pudu/Semantic/Interface.hs"
 fidelity: Active
 domain: "[[Pudu Program]]"
 subsystem: "[[Semantics]]"
@@ -75,6 +75,10 @@ Project each parsed declaration with exported visibility into its value/type nam
 
 DEPTH 0.68 (MEDIUM). It hides export projection, namespace-aware selection, declaring identity, module aliases, and stable import diagnostics behind a small pure API.
 
+## Declared attributes
+
+Interfaces export exported attribute declarations, so an importing module's semantic view includes them. Attribute declarations bind no value.
+
 ## Grill Log
 
 - **Q:** Should imports remain opaque in a program graph? **A:** No. _Rationale:_ loaded modules provide authoritative exports, so guessing both namespaces would discard privacy and identity. _Rejected:_ permanent `ImportOrigin` placeholders in both namespaces.
@@ -89,6 +93,30 @@ DEPTH 0.68 (MEDIUM). It hides export projection, namespace-aware selection, decl
 
 - Serialized package interfaces may populate the same `ExportIndex` without parsed source.
 
+## Resolved Grill Log for #876
+
+An exported foreign block publishes callback token types in the type
+namespace and their registration functions in the value namespace. Both
+names point to the same declaration and inherit the block's visibility.
+
 ## Referenced by
 
 [[src/Pudu/Semantic/_MOC]] · [[Compiler Program]] · [[Name Resolution]] · [[Resolve Context]] · [[Type Interface]]
+
+## Qualifier identity (#470)
+
+`ImportBinding` also records whether an authoritative binding is a module qualifier. `isolatedImportBindings` preserves alias/item spans and syntactically known qualifiers while selections remain opaque. Loaded missing interfaces retain unclassified recovery bindings; E2014/E2015 belongs to discovery. Selected exports are never qualifiers.
+
+Resolved Grill Log: share import binding projection with [[Name Resolution]] without erasing qualified declaration conflicts or admitting a namespace as a value. [[Scoped Import Design]] owns the distinction.
+
+## Imported variant candidates (#775)
+
+Retain owner-indexed exported variant candidates alongside the existing unique export projection. ImportBinding carries ambiguous suffixes and original spans; selected value imports use an empty suffix, module qualifiers use the exported label. Ordinary/type/opaque bindings carry none. Keep exportsOf and moduleExportKeys stable for tooling.
+
+Resolved Grill Log: preserve complete declaring-owner ambiguity at uses across imports, lexical shadows and generated syntax. See [[Imported Variant Delivery]].
+
+Resolved type-head control: imported candidates retain an export-index TypeSpace flag; PathUse preserves C.First.Chosen qualification without admitting ambiguous value fields. Syntactically named member paths preserve head spans. See [[Imported Variant Delivery]].
+
+## Resolved Grill Log for Objective-C delegates
+
+Delegate names are published as values through `foreignValueNames`, the same route foreign functions take. The interface carries the handle type and the constructor so importing modules can construct a delegate without seeing the block's declarations.

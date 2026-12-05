@@ -12,6 +12,12 @@
 
 # Pudu
 
+<!-- native-progress:start -->
+**C11 emission progress:** [████████████████████] **100%** (14/14 coverage areas complete)
+
+Counts completed areas in the [native coverage ledger](wiki/architecture/NATIVE-EMISSION.md). Partial areas count as incomplete; this is not a percentage of language constructs. Updated automatically after merges into `dev`.
+<!-- native-progress:end -->
+
 Pudu is a statically typed, expression-oriented language for services, tools, and native
 applications. Failure is a value, absence is explicit, and every `match` is exhaustive.
 
@@ -43,19 +49,19 @@ export fn main() -> Result[(), Str] {
 }
 ```
 
-> **Pudu is pre-release (0.1.3).** Programs are interpreted, dependencies are GitHub packages or
+> **Pudu is pre-release (0.1.4).** Programs can be interpreted or built natively, dependencies are GitHub packages or
 > local directories, and the language may change before 1.0. Open work is tracked in
 > [RELEASE-READINESS.md](wiki/architecture/RELEASE-READINESS.md).
 
 ## Installing a pre-release
 
-Pre-release archives for Linux x86-64 and macOS on Apple silicon are attached to each
-[release](https://github.com/chrismichaelps/pudu-lang/releases). Each archive holds `bin/pudu` and
-the standard library beside it:
+Pre-release archives for Linux x86-64, macOS on Apple silicon, and Windows x86-64 are attached to
+each [release](https://github.com/chrismichaelps/pudu-lang/releases). Each archive holds `bin/pudu`
+and the standard library beside it:
 
 ```bash
-tar -xzf pudu-0.1.3-darwin-arm64.tar.gz
-export PATH="$PWD/pudu-0.1.3-darwin-arm64/bin:$PATH"
+tar -xzf pudu-0.1.4-darwin-arm64.tar.gz
+export PATH="$PWD/pudu-0.1.4-darwin-arm64/bin:$PATH"
 pudu version
 ```
 
@@ -79,7 +85,7 @@ pudu test
 ```
 
 The installed executable carries its standard library. Editor support is `pudu lsp`, with a VS Code
-extension in [`editors/vscode`](editors/vscode). macOS and Linux x86-64 are tested; Windows is not.
+extension in [`editors/vscode`](editors/vscode). macOS, Linux x86-64, and Windows x86-64 are tested.
 
 ## Contributing
 

@@ -18,10 +18,14 @@ module Pudu.Lsp.Feature
 
 import Data.Char (isAlphaNum)
 import Data.List (sortOn)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Pudu.Doc (DocEntry (..), DocIndex (..), DocKind (..))
+import Pudu.Doc (DocEntry (..), DocIndex (..), DocKind (..), deriveSignature, entrySignature)
 import Pudu.Doc.Signature (Signature (..), renderSignature)
+import Pudu.Lifecycle.Constants (completionDeprecatedTag)
+import Pudu.Lifecycle.Json (lifecycleSummary)
+import Pudu.Lifecycle.Value (Lifecycle (..))
 import Pudu.Lsp.Json (Json (..))
 import Pudu.Lsp.Protocol (Position (..), Range (..), rangeJson)
 import Pudu.Semantic.Resolve (Resolution (..))
@@ -158,10 +162,12 @@ wordSpanAt content offset
     it. -}
 hoverContents :: DocEntry -> Text
 hoverContents entry =
-  Text.intercalate "\n\n" ([signatureBlock] <> documentation <> [origin])
+  Text.intercalate "\n\n" ([signatureBlock] <> lifecycleLine <> documentation <> [origin])
  where
   signatureBlock =
-    "```pudu\n" <> docName entry <> signatureSuffix <> "\n```"
+    "```pudu\n" <> (case docKind entry of
+      DocDerive metadata -> deriveSignature metadata
+      _ -> docName entry <> signatureSuffix) <> "\n```"
   signatureSuffix = case docSignature entry of
     Nothing -> Text.empty
     Just value -> " : " <> takesNothing value <> renderSignature value
@@ -179,6 +185,7 @@ hoverContents entry =
   documentation =
     [Text.intercalate "\n" (docComment entry) | not (null (docComment entry))]
   origin = "*" <> kindText (docKind entry) <> " in `" <> docModule entry <> "`*"
+  lifecycleLine = [summary | let summary = lifecycleSummary (docLifecycle entry), not (Text.null summary)]
 
 kindText :: DocKind -> Text
 kindText kind = case kind of
@@ -188,8 +195,10 @@ kindText kind = case kind of
   DocConstant -> "constant"
   DocType -> "type"
   DocTrait -> "trait"
+  DocDerive _ -> "derive strategy"
   DocMacro -> "macro"
   DocForeign library -> "foreign function from " <> library <> ", asserted rather than proved"
+  DocAttribute _ -> "attribute"
 
 locationOf :: Text -> Text -> DocEntry -> Json
 locationOf uri content entry =
@@ -220,9 +229,7 @@ documentSymbols content index = JsonArray (map symbol (indexEntries index))
           ]
 
 detailOf :: DocEntry -> Text
-detailOf entry = case docSignature entry of
-  Nothing -> Text.empty
-  Just value -> renderSignature value
+detailOf entry = maybe Text.empty id (entrySignature entry)
 
 {-| The protocol's symbol numbers. A method is reported as a method rather than
     a function so an editor's outline groups it the way the reader wrote it. -}
@@ -234,8 +241,10 @@ symbolKind kind = case kind of
   DocConstant -> 14
   DocType -> 23
   DocTrait -> 11
+  DocDerive _ -> 11
   DocMacro -> 12
   DocForeign _ -> 12
+  DocAttribute _ -> 7
 
 {-| Everything the file declares, offered as completions.
 
@@ -243,7 +252,12 @@ symbolKind kind = case kind of
     editor's completion list answers "what is this" without a second request.
     Ordering is left to the client, which knows what the reader has typed. -}
 completionItems :: DocIndex -> Json
-completionItems index = JsonArray (map completionItem (indexEntries index))
+completionItems index = JsonArray
+  [completionItem entry | entry <- indexEntries index, bindable (docKind entry)]
+ where
+  bindable (DocDerive _) = False
+  bindable (DocAttribute _) = False
+  bindable _ = True
 
 {-| One declaration as a completion: its name, its kind, its signature, and its
     documentation. -}
@@ -253,6 +267,8 @@ completionItem entry =
       [ ("label", JsonText (docName entry))
       , ("kind", JsonNumber (fromIntegral (completionKind (docKind entry))))
       , ("detail", JsonText (detailOf entry))
+      , ("tags", JsonArray [JsonNumber completionDeprecatedTag | isDeprecated])
+      , ("sortText", JsonText (if isDeprecated then "~" <> docName entry else docName entry))
       , ( "documentation"
         , JsonObject
             [ ("kind", JsonText "markdown")
@@ -260,6 +276,8 @@ completionItem entry =
             ]
         )
       ]
+ where
+  isDeprecated = isJust (lifecycleDeprecation (docLifecycle entry))
 
 completionKind :: DocKind -> Int
 completionKind kind = case kind of
@@ -269,5 +287,7 @@ completionKind kind = case kind of
   DocConstant -> 21
   DocType -> 22
   DocTrait -> 8
+  DocDerive _ -> 8
   DocMacro -> 3
   DocForeign _ -> 3
+  DocAttribute _ -> 10

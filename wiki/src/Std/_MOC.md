@@ -5,6 +5,15 @@ tags: [moc, module, stdlib]
 
 # Standard Library Module Map
 
+- [[Std Iter Views]] — optional window, flatten, reverse and product adapters.
+- [[Std StringView Search]] — UTF-8 code-unit searches, copy and byte walking.
+
+- [[Std Lanes]] — packed binary64 values with whole-lane native kernels.
+- [[Std Db Admission]] — finite capacity wait below pool ownership.
+- [[Std Db Lifetime]] — pool connection age and idle limits, with a probe before reuse.
+
+- [[Std Num]] · [[Std Order]] · [[Std Bool]] — primitive numeric, ordering, and boolean capabilities.
+
 - [[Std App Reload]] — automatic watched application page refresh.
 
 - [[Std Meta]] — compile-time field and variant descriptor contracts.
@@ -23,6 +32,11 @@ tags: [moc, module, stdlib]
 - [[Std Html Stream]] — prepared safe heads, typed progressive suspense output, deferred producers,
   and retained unchecked compatibility helpers.
 - [[Std Http Server Stream]] — chunked HTTP/1.1 transport over raw sockets with early flush.
+- [[Std Http WebSocket]] — hardened RFC 6455 handshake and framing codec with CSWSH, smuggling, and DoS defenses.
+- [[Std Http Sse]] — hardened WHATWG Server-Sent Events serializer and bounded parser.
+- [[Std Auth Jwt]] — hardened HS256 JWT signing and verification immune to `alg: none`, confusion, and timing attacks.
+- [[Std Auth OAuth]] — authorization-code client with S256 PKCE, constant-time state checks, refresh carry-over, offline grace and retry backoff.
+- [[Std Trace]] — W3C Trace Context Level 1 (`traceparent`) parsing, formatting, and CSPRNG span generation.
 - [[Std Http Server Resilience]] — network-aware adaptive delivery, 2G/Save-Data profiles, and 14KB initcwnd budget.
 - [[Std Http Server Security]] — defense-in-depth security headers, CSP nonces, and constant-time token verification.
 - [[Std Html Media]] — network-adaptive responsive image and media delivery with low-bandwidth budgeting.
@@ -71,22 +85,28 @@ tags: [moc, module, stdlib]
 - [[Std Concurrent Coordinate]] — semaphores, latches, wait groups, and run-once values.
 - [[Std Concurrent Retry]] — retries with capped backoff and jitter.
 - [[Std Concurrent Scope]] — sibling tasks that succeed together, cancel together, and never outlive the call.
-- [[Std Channel]] — bounded typed queues with closure.
-- [[Std Sync]] — runtime mutexes and atomic cells.
+- [[Std Channel]] — bounded typed queues with closure, `OneShot`, `Watch`, and `selectTwoWithin`.
+- [[Std Sync]] — runtime mutexes, atomic cells, C11 lock-free `AtomicInt`/`AtomicBool`, and writer-preference `RwLock`.
+- [[Std Io Stream]] — composable `Reader`/`Writer` traits, bypass-copy `BufReader`/`BufWriter`, `LimitReader`, `TeeReader`, and bounded `copy`.
+- [[Std Concurrent Timer]] — cancellable sleep and drift-free monotonic `Ticker`.
 - [[Std Net]] — streaming-first TCP listeners and connections.
 - [[Std Tls]] — connections whose contents only the two ends can read.
 - [[Std Db Protocol]] — PostgreSQL v3 wire framing and fields.
 - [[Std Db Schema]] — columns as names the compiler knows, so an editor offers them.
 - [[Std Db Query Shape]] — putting a statement together out of more than one table.
 - [[Std Db Store]] — a program's own values kept and read back, with nothing left unread.
+- [[Std Db Stream]] — one statement's rows read in bounded batches on an open portal.
 - [[Std Db Repository]] — rows as the program's own values, naming the column when one is wrong.
 - [[Std Db Query]] — statements in which a value cannot become part of what runs.
 - [[Std Db Migrate]] — bringing a schema to what the program expects, once and never half way.
 - [[Std Db Session]] — becoming a connection, and one message across it at a time.
 - [[Std Db]] — queries, rows, transactions, and pools over a session.
 - [[Std App]] — the program as a value: what starts it, and what stops it.
+- [[Std Mobile App]] — declarative mobile MVU application loop and fluent view builders.
+- [[Std Mobile Platform]] — typed codecs and constants for keyboard, network reachability, WebSockets, biometrics, local notifications, screen wake-lock, blur, deep links, and permissions.
 - [[Std Html]] — a page as a value, with typed eager or deferred conditional construction.
 - [[Std Html Bounded]] — iterative HTML rendering that stops at an exact UTF-8 output budget.
+- [[Std Html Memo]] — rendered fragments kept by key in a shared cache, built and rendered once.
 - [[Std Validate]] — saying what is wrong with everything that is wrong, once.
 - [[Std Ui Live]] — a screen held on the server, sending what changed.
 - [[Std Ui Theme]] — color roles, spacing, type scale, light and dark, and contrast audits.
@@ -152,7 +172,13 @@ tags: [moc, module, stdlib]
 - [[Std Http]] — pure HTTP protocol values and transformations.
 - [[Std Http Message]] — HTTP message parsing, rendering, length validation, and chunk decoding.
 - [[Std Result]] — recoverable-result combinators and collection traversal.
-- [[Std Iter]] — open sequence protocol, lazy adapters, and terminals.
+- [[Std Iter]] — open sequence protocol with chainable default adapters and terminals.
+- [[Std Span]] — non-owning window onto an array, narrowed and walked in place.
+- [[Std MdSpan Layout]] — checked shape metadata and layout certificates.
+- [[Std MdSpan]] — non-owning multidimensional array view with layouts and slicing.
+- [[Std StringView]] — byte-addressed UTF-8 view with constant-time size and slicing.
+- [[Std Index]] — the `[]` protocol: `Index` and `IndexMut`, with tuple or array keys for several indices.
+- [[Std Memory]] — offset allocators: the `Resource` protocol, a monotonic arena and a block pool.
 - [[Std Option]] — optional-value combinators, conversions, and collection helpers.
 - [[Std Text Parse]] — positioned parser combinators and numeric/text readers.
 - [[Std Io]] — portable console, filesystem, directory, and path operations.
@@ -162,6 +188,7 @@ tags: [moc, module, stdlib]
 - [[Std Test Property]] — generated values with shrinking, seeded so a failure repeats.
 - [[Std Log]] — a logger as a value, carrying a level, a name, fields, and a format.
 - [[Std Process]] — subprocess results and convenience projections.
+- [[Std Env]] — arguments, environment, portable locations and monotonic time.
 - [[Std Time]] — instants, durations, calendar conversion, and clocks.
 - [[Std Cron]] — five-field schedule expressions, matching, and the next firing minute in UTC.
 - [[Std Stats]] — descriptive statistics, percentiles, correlation, histograms, and a streaming accumulator.
@@ -204,6 +231,7 @@ tags: [moc, module, stdlib]
 - [[Std Hex]] — low-level Base16 hexadecimal encoder, decoder, and validator.
 - [[Std Adler32]] — RFC 1950 Adler-32 unrolled checksum and rolling stream hash.
 - [[Std RadixSort]] — linear-time O(N) hardware radix sort for 64-bit integers.
+- [[Std Sort]] — general-purpose stable sorts built on `sortBy`: `qsort`, `qsortBy`, `qsortOn`, `qsortDesc`, `nthElement`, `partition`, and `dedupSorted` (#1061).
 - [[Std ByteOrder]] — hardware byte-swapping and big/little-endian binary codecs.
 - [[Std SipHash]] — keyed SipHash-2-4 hash function for HashDoS collision protection.
 - [[Std IntervalTree]] — augmented 1D interval tree for stabbing and overlap queries.
@@ -218,6 +246,23 @@ tags: [moc, module, stdlib]
 
 - [[Std Db Row]] — typed backend-neutral result access and cardinality-aware mapping.
 
+## Desktop applications
+
+- [[Std Desktop Chrome]] · [[Std Desktop Window]] — tracked window state and permissioned controls.
+- [[Std Desktop Reload]] — frontend change classification.
+
+- [[Std Desktop Webview]] · [[Std Desktop Records]] — windows, views, commands, events, requests.
+- [[Std Desktop Protocol]] — the `pudu://app/` origin and asset archives.
+- [[Std Desktop Ipc]] · [[Std Desktop Shape]] · [[Std Desktop Bridge]] — typed commands, streams, events and generated TypeScript.
+- [[Std Desktop Session]] — system-browser sign-in on a loopback redirect, refresh tokens kept in the vault, renewal and revocation.
+- [[Std Desktop Auth]] — operating-system user verification (biometrics or account password, Windows Hello, polkit) answered as Verified, Cancelled, Unavailable or Failed.
+- [[Std Desktop Capability]] · [[Std Desktop Plugin]] — deny-by-default grants and permissioned plugins.
+- [[Std Desktop App]] — the run loop, development reload and reserved commands.
+- [[Std Desktop Native]] — menu bars, dialogs and native surfaces beside WebViews.
+- [[Std Desktop Update]] · [[Std Desktop Delta]] · [[Std Crypto Sign]] — signed, patched, rolled-back updates.
+- [[Std Desktop Bundle]] · [[Std Desktop Bundle Config]] · [[Std Desktop Bundle Binary]] · [[Std Desktop Bundle Mac]] · [[Std Desktop Bundle Linux]] · [[Std Desktop Bundle Rpm]] · [[Std Desktop Bundle Windows]] — packages for every platform.
+- [[Std Desktop Cli]] · [[Std Desktop Cli Template]] — `pudu desktop`.
+
 ## Referenced by
 
 [[src/_MOC]] · [[architecture/STDLIB]]
@@ -230,3 +275,57 @@ tags: [moc, module, stdlib]
 [[Std Mail Smtp]] requires explicit destination and EHLO identity; verified implicit TLS and required
 STARTTLS use [[Std Tls]]. [[Std Compress Gzip]] delegates to [[Eval Compress]] and emits binary
 [[Std Http]] responses through [[Std Http Message]] and [[Std Http Server]].
+
+- [[Std Db Challenge]] — bounded authentication challenge admission.
+
+- [[Std Binary]] — derived binary encoding and framed typed decoding.
+
+## Native mobile (#909)
+
+- [[Std Mobile View]] — pure mobile view tree and its instruction stream.
+- [[Std Mobile Host]] — foreign apply and wait calls for the mobile host.
+- [[Std Mobile Stream]] — pure encoder of the view stream instructions (#914).
+- [[Std Mobile Theme]] — color roles, text styles and appearance as a pure theme value and its stream (#923).
+- [[Std Mobile Gesture]] — recognizer kinds, phases and the decoding of gesture events (#930).
+- [[Std Mobile Scene]] — scene size, size classes and lifecycle phases decoded from host events (#930).
+- [[Std Mobile Access]] — accessibility traits as a mask, with hints and values (#930).
+- [[Std Mobile Feedback]] — alerts, action sheets and haptics as commands with a reported choice (#930).
+- [[Std Mobile System]] — open, share, clipboard and status bar as commands with reported answers (#974).
+- [[Std Mobile Storage]] — plain and secure key-value storage as commands with a reported read (#980).
+- [[Std Mobile Device]] — device facts, network reachability and keep-awake as commands and answers (#983).
+- [[Std Mobile Location]] — location requests and position answers, one-shot and tracked (#986).
+- [[Std Mobile Notify]] — local notification requests, scheduled by delay and cancelled by id (#989).
+- [[Std Mobile Auth]] — device-owner confirmation request (#989).
+- [[Std Mobile Media]] — in-app browser, speech and image picking requests (#989).
+- [[Std Mobile Pick]] — contact, document and photo pickers, audio recording and the contact decoder (#991).
+- [[Std Mobile Compose]] — calendar event, mail and message sheets, share and review requests (#994).
+- [[Std Mobile Paging]] — pure window start helper moved out of the view (#989).
+- [[Std Mobile Request]] — instruction writers for codes 63 to 73 (#989).
+- [[Std Num]] — `parseInt` and `parseIntIn`, the public integer parser shared by the standard library (#980).
+- [[Std Mobile Events]] — host event decoding behind the mobile wait.
+- [[Std Mobile Navigation]] — native page stack and page sheet model.
+- [[Std Mobile Resource]] — pure table of keyed network requests, retries and the commands for the host.
+- [[Std Mobile Memo]] — keyed constructor of memoized subtrees for the view stream, with a `@static_function` render type.
+- [[Std Mobile Control]] — value controls (slider through color well) as built and changed instruction words, with normalization (#934).
+- [[Std Mobile Secure]] — hardware-backed encrypted Keychain/KeyStore, battery/thermal telemetry, and privacy-preserving media picker (#1077).
+- [[Std Mobile Spring]] — pure damped harmonic spring physics solver for 120 Hz GPU-composited animations (#1051).
+- [[Std Mobile Canvas]] — pure fixed-point 2D vector display-list builder for native GPU Canvas surfaces (#1057).
+- [[Std Mobile Essentials]] — typed helpers for sandboxed dirs, locale, custom fonts, fast prefs, keyboard input modes, and accessibility announcements/queries (#1065).
+- [[Std Mobile Input]] — typed keyboard, return key, capitalization, masking, correction and length limit for text controls (#1108).
+- [[Std Mobile Permission]] — closed permission kinds and states, and the request commits for them (#976).
+
+## Typed Web Styling & Client Scripting (#1075)
+
+- [[Std Web Style]] — typed, autocomplete-first CSS stylesheet DSL with cascade layers, logical properties, container queries, `@scope`, and `light-dark()` theming.
+- [[Std Web Style Extended]] — extended CSS APIs: anchor positioning, `@starting-style`, scroll-driven animations, `color-mix(in oklab)`, `line-clamp`, `content-visibility`, and shadow-boundary selectors.
+- [[Std Web Script]] — typed, autocomplete-first client-side DOM behavior and script compiler with automatic escaping, `replaceChildren()`, `CustomEvent`, and CSP-nonce script emission.
+- [[Std Web Script Runtime]] — extended ES2023+ and Web Platform builders: async/await, `try/catch`, `scheduler.yield()`, `Promise.withResolvers()`, `AbortSignal.any()`, `TextEncoder`/`TextDecoder`, `Trusted Types`, and Web Components / Declarative Shadow DOM.
+- [[Std Web Script Text]] — lexical checks and literal encoding for emitted JavaScript: quoted literals, reserved-word-aware binding names, and breakout guarding.
+- [[Std Web Script Tree]] — the typed JavaScript syntax tree: expressions, statements, patterns, classes, modules.
+- [[Std Web Script Emit]] — renders the tree to compact JavaScript, parenthesizing operators and dispatching kinds through const tables.
+- [[Std Web Script Page]] — external scripts with loading modes and integrity, import maps, module preloads, and escaped JSON data blocks.
+- [[UsesWebScriptPort]] — port fixture rebuilding a real component library page script with the typed tree, checked for identical DOM effects.
+- [[Std Web Style Property]] — every CSS property name as a sum type, for completion from `Property.` onward.
+- [[Std Web Style Select]] — selector builders: attribute values quoted and escaped, `:where`, `:is`, `:has`, `:not`, and focus and disabled states.
+- [[Std Web Style Merge]] — stylesheet deduplication that keeps the last copy of a repeated statement and preserves fallback declarations.
+- [[Std Web Style Props]] — flat optional-field record of common properties, rendered in a fixed field order.

@@ -1,0 +1,51 @@
+module UsesMobileCanvas
+
+import Std.Mobile.Canvas as Canvas
+import Std.Mobile.Stream as Stream
+
+fn main() -> Int {
+  let ops = Canvas.arc(
+    Canvas.line(
+      Canvas.circle(
+        Canvas.roundedRect(
+          Canvas.rect(Canvas.clear([], 0xff101820u32), 0xff223344u32, 0i32, 0i32, 100000u32, 40000u32),
+          0xff334455u32,
+          8000i32,
+          8000i32,
+          84000u32,
+          24000u32,
+          8000u32
+        ),
+        0xff00d4ffu32,
+        50000i32,
+        50000i32,
+        20000u32
+      ),
+      0xffffffffu32,
+      10000i32,
+      80000i32,
+      90000i32,
+      80000i32,
+      2000u32
+    ),
+    0xff00ff88u32,
+    50000i32,
+    50000i32,
+    30000u32,
+      -90000i32,
+    270000i32,
+    4000u32
+  )
+  // Word counts: clear(2) + rect(6) + rrect(7) + circle(5) + line(7) + arc(8) = 35 words.
+  if ops.length() != 35 {
+    return 1
+  }
+  let created = Stream.create([], 0u32, Stream.CANVAS)
+  let bytes = Stream.draw(created, 0u32, &ops)
+  // CREATE (12B) + DRAW header (12B) + 35*4 (140B) = 164 bytes.
+  if bytes.length() != 164 {
+    return 2
+  }
+  print("CANVAS_OK ops=" + display(ops.length()) + " bytes=" + display(bytes.length()))
+  0
+}

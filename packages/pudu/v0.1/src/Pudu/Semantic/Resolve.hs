@@ -6,10 +6,12 @@ module Pudu.Semantic.Resolve
   ) where
 
 import Control.Monad (when)
+import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.List.NonEmpty as NonEmpty
 import Data.Text (Text)
 import Pudu.Diagnostic (Diagnostic, sortDiagnostics)
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Name (moduleQualifier)
+import Pudu.Frontend.Syntax.Name (ModuleName (..))
 import Pudu.Frontend.Syntax.Tree
   ( Block (..)
   , ComptimeFor (..)
@@ -21,6 +23,11 @@ import Pudu.Frontend.Syntax.Tree
   , FieldDeclaration (..)
   , FieldInit (..)
   , Foreign (..)
+  , ForeignCallback (..)
+  , ForeignCallbackGroup (..)
+  , ForeignCallbackMember (..)
+  , ForeignCallbackPassing (..)
+  , ForeignCallbackParameter (..)
   , ForeignFunction (..)
   , ForeignParameter (..)
   , Function (..)
@@ -40,6 +47,8 @@ import Pudu.Frontend.Syntax.Tree
   , VariantPayload (..)
   , BindingKind (Mutable)
   , Visibility (Private)
+  , foreignCallbackNames
+  , foreignValueNames
   )
 import Pudu.Semantic.Prelude
   ( isPreludeModule
@@ -51,14 +60,15 @@ import Pudu.Semantic.Interface
   ( ExportIndex
   , ImportBinding (..)
   , importBindings
+  , isolatedImportBindings
   )
 import Pudu.Semantic.Resolve.Context
   ( Resolver
   , ResolverProducts (..)
   , declareBuiltin
   , declarePreludeName
-  , markAmbiguousVariant
   , declareNamed
+  , declareModuleQualifier
   , inScope
   , inScopeOver
   , insideLoop
@@ -67,7 +77,7 @@ import Pudu.Semantic.Resolve.Context
   , visibleAfter
   , resolveLoopTarget
   , resolveTypeName
-  , resolveValueName
+  , resolveExpressionName
   , setReflectionImports
   , declareLoopTypeParameter
   , declareReflectedTypeParameter
@@ -77,6 +87,7 @@ import Pudu.Semantic.Resolve.Context
   , runResolver
   )
 import Pudu.Semantic.Resolve.Bindings (bindPattern, bindPatternWith)
+import Pudu.Semantic.Resolve.Ambiguity (PathUse (ValuePath), recordImportedVariants, rejectImportedPath)
 import Pudu.Semantic.Resolve.Canonical (resolveHead, resolveMemberHead, resolveConstructorPath, resolveTypePath)
 import Pudu.Semantic.ScopeIndex (ScopeIndex, delimitedExtent, spanExtent, spanningExtent)
 import Pudu.Semantic.Symbol (Namespace (..), Reference, Symbol (..), SymbolOrigin (..))
@@ -129,28 +140,11 @@ resolveUnit prepared moduleValue = do
     declarePrelude (moduleImports moduleValue)
     inScope $ do
       case prepared of
-        Nothing -> mapM_ collectImport (moduleImports moduleValue)
+        Nothing -> mapM_ (collectPreparedImport . isolatedImportBindings) (moduleImports moduleValue)
         Just bindings -> mapM_ collectPreparedImport bindings
       setReflectionImports (moduleImports moduleValue)
       mapM_ collectDeclaration (moduleDeclarations moduleValue)
-      mapM_ markAmbiguousVariant (repeatedVariants (moduleDeclarations moduleValue))
       mapM_ walkDeclaration (moduleDeclarations moduleValue)
-
-{-| A variant spelling declared by two different types cannot be used
-    unqualified, so it is marked before any body is walked. -}
-repeatedVariants :: [Located Declaration] -> [Text]
-repeatedVariants declarations =
-  [name | (name, total) <- tally (concatMap variantNames declarations), total > (1 :: Int)]
- where
-  tally names = [(name, length (filter (== name) names)) | name <- unique names]
-  unique = foldr (\name seen -> if name `elem` seen then seen else name : seen) []
-
-variantNames :: Located Declaration -> [Text]
-variantNames (Located _ declaration) = case declaration of
-  TypeDeclaration value -> case locatedValue (typeDefinition value) of
-    SumDefinition variants -> map (locatedValue . variantName . locatedValue) variants
-    _ -> []
-  _ -> []
 
 declareWiredIn :: Resolver ()
 declareWiredIn = mapM_ (declareBuiltin TypeSpace) wiredInTypeNames
@@ -167,42 +161,28 @@ declarePrelude imports
 importsPrelude :: Located Import -> Bool
 importsPrelude (Located _ value) = isPreludeModule (locatedValue (importModule value))
 
-{-| Imports never re-export. An alias or selected item becomes one opaque
-    external symbol in both namespaces, because which namespace it belongs to is
-    only knowable once cross-module resolution exists. -}
-collectImport :: Located Import -> Resolver ()
-collectImport (Located spanValue value) = case importAlias value of
-  Just alias -> external (locatedValue alias) (locatedSpan alias)
-  Nothing -> case importItems value of
-    [] -> external (moduleQualifier (locatedValue (importModule value))) spanValue
-    items -> mapM_ (\item -> external (locatedValue item) (locatedSpan item)) items
- where
-  external name nameSpan = do
-    declareNamed ValueSpace ImportOrigin Private False (Located nameSpan name)
-    declareNamed TypeSpace ImportOrigin Private False (Located nameSpan name)
-
 collectPreparedImport :: [ImportBinding] -> Resolver ()
 collectPreparedImport = mapM_ declare
  where
-  declare binding =
-    declareNamed
-      (bindingNamespace binding)
-      ImportOrigin
-      Private
-      False
-      (Located (bindingSpan binding) (bindingName binding))
+  declare binding = do
+    if bindingNamespace binding == ValueSpace && bindingModuleQualifier binding
+      then declareModuleQualifier name
+      else declareNamed (bindingNamespace binding) ImportOrigin Private False name
+    recordImportedVariants (bindingName binding) (bindingVariants binding)
+   where
+    name = Located (bindingSpan binding) (bindingName binding)
 
 {-| Collect every module-scope declaration before walking any body, so module
     order cannot change what resolves. -}
 collectDeclaration :: Located Declaration -> Resolver ()
 collectDeclaration (Located _ declaration) = case declaration of
-  BindingDeclaration visibility _ name _ _ ->
+  BindingDeclaration visibility _ name _ _ _ ->
     declareNamed ValueSpace ModuleOrigin visibility False name
   FunctionDeclaration value ->
     declareNamed ValueSpace ModuleOrigin (functionVisibility value) False (functionName value)
   TypeDeclaration value -> do
     declareNamed TypeSpace ModuleOrigin (typeVisibility value) False (typeName value)
-    collectVariants (typeDefinition value)
+    collectVariants (locatedValue (typeName value)) (typeDefinition value)
   TraitDeclaration value ->
     declareNamed TypeSpace ModuleOrigin (traitVisibility value) False (traitName value)
   ImplDeclaration _ -> pure ()
@@ -221,7 +201,10 @@ collectDeclaration (Located _ declaration) = case declaration of
   ForeignDeclaration value -> do
     mapM_
       (declareNamed TypeSpace ModuleOrigin (foreignVisibility value) False)
-      (foreignTypes value)
+      (foreignTypes value <> foreignCallbackNames value)
+    mapM_
+      (declareNamed ValueSpace ModuleOrigin (foreignVisibility value) False)
+      (foreignValueNames value)
     mapM_
       ( \(Located _ function) ->
           declareNamed ValueSpace ModuleOrigin (foreignVisibility value) False
@@ -229,19 +212,21 @@ collectDeclaration (Located _ declaration) = case declaration of
       )
       (foreignFunctions value)
   InvalidDeclaration -> pure ()
+  {-| Attribute names are their own namespace: `@name` never names a value
+      or type, and the checker validates every use against the declarations. -}
+  AttributeDeclaration _ -> pure ()
 
-{-| Variants live in their type's namespace, so they are recorded as symbols but
-    are not bound as unqualified names. -}
-collectVariants :: Located TypeDefinition -> Resolver ()
-collectVariants (Located _ definition) = case definition of
+{-| Record candidates under their declaring type before any body is walked. -}
+collectVariants :: Text -> Located TypeDefinition -> Resolver ()
+collectVariants owner (Located _ definition) = case definition of
   SumDefinition variants -> mapM_ recordVariant variants
   _ -> pure ()
  where
-  recordVariant (Located _ variant) = recordVariantSymbol (variantName variant)
+  recordVariant (Located _ variant) = recordVariantSymbol owner (variantName variant)
 
 walkDeclaration :: Located Declaration -> Resolver ()
 walkDeclaration (Located spanValue declaration) = case declaration of
-  BindingDeclaration _ _ _ annotation value -> do
+  BindingDeclaration _ _ _ annotation value _ -> do
     mapM_ walkType annotation
     walkExpression value
   FunctionDeclaration value -> walkFunction spanValue value
@@ -276,17 +261,41 @@ walkDeclaration (Located spanValue declaration) = case declaration of
   DeriveImplDeclaration value -> do
     walkType (deriveRequestTrait value)
     walkType (deriveRequestTarget value)
-  ForeignDeclaration value ->
+  ForeignDeclaration value -> do
+    mapM_ (walkForeignCallback . locatedValue) (foreignCallbacks value)
+    mapM_ (walkForeignCallbackGroup . locatedValue) (foreignCallbackGroups value)
     mapM_ (walkForeignFunction . locatedValue) (foreignFunctions value)
   InvalidDeclaration -> pure ()
+  AttributeDeclaration _ -> pure ()
+
+walkForeignCallback :: ForeignCallback -> Resolver ()
+walkForeignCallback callback = do
+  mapM_ walkType
+    [ written
+    | Located _ (ForeignCallbackArgument _ _ written _) <- foreignCallbackParameters callback
+    ]
+  walkType (foreignCallbackResult callback)
 
 {-| A foreign signature's types are resolved like any other, so a type it names
     that does not exist is reported where it is written. There is no body to
     walk: the body is somebody else's. -}
 walkForeignFunction :: ForeignFunction -> Resolver ()
 walkForeignFunction function = do
-  mapM_ (mapM_ walkType . foreignParameterType . locatedValue) (foreignParameters function)
+  mapM_ (walkParameter . locatedValue) (foreignParameters function)
   walkType (foreignResult function)
+ where
+  walkParameter parameter = case foreignParameterType parameter of
+    Just (Located at (NamedType (ModuleName (owner :| [_])) []))
+      | foreignParameterCallbackPassing parameter == Just TrampolinePassing ->
+          walkType (Located at (NamedType (ModuleName (owner :| [])) []))
+    held -> mapM_ walkType held
+
+walkForeignCallbackGroup :: ForeignCallbackGroup -> Resolver ()
+walkForeignCallbackGroup group = mapM_ walkMember (foreignCallbackGroupMembers group)
+ where
+  walkMember member =
+    let Located at name = foreignCallbackMemberType member
+     in walkType (Located at (NamedType (ModuleName (name :| [])) []))
 
 {-| A parameter is visible to the defaults of later parameters and to the body,
     which is exactly the left-to-right rule for default arguments. -}
@@ -366,7 +375,7 @@ walkBlock (Located spanValue block) = inScopeOver (delimitedExtent spanValue) $ 
 
 walkStatement :: Located Statement -> Resolver ()
 walkStatement (Located spanValue statement) = case statement of
-  DeclarationStatement (Located _ (BindingDeclaration _ kind name annotation value)) -> do
+  DeclarationStatement (Located _ (BindingDeclaration _ kind name annotation value _)) -> do
     mapM_ walkType annotation
     walkExpression value
     visibleAfter (unOffset (spanEnd spanValue)) (declareNamed ValueSpace LocalOrigin Private (kind == Mutable) name)
@@ -401,8 +410,13 @@ walkExpression (Located spanValue expression) = case expression of
   UnaryExpression _ operand -> walkExpression operand
   BinaryExpression left _ right -> walkExpression left >> walkExpression right
   CallExpression callee arguments -> walkExpression callee >> mapM_ walkExpression arguments
-  MemberExpression target _ -> walkMemberTarget target
+  MemberExpression target member -> do
+    walkMemberTarget target
+    case locatedValue target of
+      NameExpression (first NonEmpty.:| []) -> rejectImportedPath ValuePath spanValue (first NonEmpty.:| [locatedValue member])
+      _ -> pure ()
   IndexExpression target index -> walkExpression target >> walkExpression index
+  MultiIndexExpression target indices -> walkExpression target >> mapM_ walkExpression indices
   RangeExpression lower _ upper -> mapM_ walkExpression lower >> mapM_ walkExpression upper
   TryExpression target -> walkExpression target
   AwaitExpression target -> walkExpression target
@@ -472,7 +486,7 @@ walkExpression (Located spanValue expression) = case expression of
 walkFieldInit :: Located FieldInit -> Resolver ()
 walkFieldInit (Located _ field) = case fieldInitValue field of
   Just value -> walkExpression value
-  Nothing -> resolveValueName (locatedSpan (fieldInitName field)) (locatedValue (fieldInitName field))
+  Nothing -> resolveExpressionName (locatedSpan (fieldInitName field)) (locatedValue (fieldInitName field))
 
 walkArm :: Located MatchArm -> Resolver ()
 walkArm (Located spanValue arm) = inScopeOver (spanExtent spanValue) $ do
@@ -498,5 +512,18 @@ walkType (Located typeSpan value) = case value of
     Computed targets use the ordinary expression walk. -}
 walkMemberTarget :: Located Expression -> Resolver ()
 walkMemberTarget target@(Located spanValue expression) = case expression of
-  NameExpression path -> resolveMemberHead spanValue path
+  NameExpression path -> resolveMemberHead spanValue spanValue path
+  TypeApplication (Located ownerAt (NameExpression path)) arguments
+    | Just _ <- spanOrigin spanValue -> do
+        resolveTypePath ownerAt (ModuleName path)
+        mapM_ walkType arguments
+  _ | Just (headAt, path) <- namedMemberPath target -> resolveMemberHead headAt spanValue path
   _ -> walkExpression target
+
+namedMemberPath :: Located Expression -> Maybe (Span, NonEmpty.NonEmpty Text)
+namedMemberPath (Located at expression) = case expression of
+  NameExpression path -> Just (at, path)
+  MemberExpression target member -> do
+    (headAt, path) <- namedMemberPath target
+    pure (headAt, path <> pure (locatedValue member))
+  _ -> Nothing

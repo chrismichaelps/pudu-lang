@@ -3,6 +3,7 @@ module Pudu.Compiler.Library
   ( ResolutionContext
   , ResolutionMetrics (..)
   , newResolutionContext
+  , isolatedResolutionContext
   , resolutionDiagnostics
   , resolutionSearchRoots
   , resolutionTriedRoots
@@ -42,10 +43,7 @@ import System.FilePath (takeDirectory, (</>))
     must be a standard module the day it is written, without this file learning
     about it. -}
 isStandardModule :: ModuleName -> Bool
-isStandardModule (ModuleName segments) = NonEmpty.head segments == standardRoot
-
-standardRoot :: Text
-standardRoot = "Std"
+isStandardModule (ModuleName segments) = NonEmpty.head segments == "Std"
 
 {-| Filesystem work performed while constructing one resolution context. -}
 data ResolutionMetrics = ResolutionMetrics
@@ -92,6 +90,19 @@ newResolutionContext sourceRoot = do
             , resolutionLibraryRootProbes = length (discoveryCandidates library)
             }
       }
+
+{-| A complete bundle resolves only its own materialized module closure. -}
+isolatedResolutionContext :: FilePath -> ResolutionContext
+isolatedResolutionContext root =
+  ResolutionContext
+    { contextSourceRoot = root
+    , contextProjectRoots = []
+    , contextPackageRoots = []
+    , contextLibraryRoots = []
+    , contextAttemptedLibraryRoots = []
+    , contextDiagnostics = []
+    , contextMetrics = ResolutionMetrics 0 0 0 0 0
+    }
 
 resolutionDiagnostics :: ResolutionContext -> [Diagnostic]
 resolutionDiagnostics = contextDiagnostics

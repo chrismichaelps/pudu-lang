@@ -17,19 +17,23 @@ Everything is one command: `pudu`. It checks, runs, tests, formats, and document
 | `pudu expand <file>` | prints the implementations a file's `derives` produce |
 | `pudu doc <file>...` | describes every name a program declares, as text, `--json`, or `--html` |
 | `pudu search <query> <file>...` | finds a name, or a type shape such as `Array[a] -> a` |
-| `pudu build <file>` | writes one file that runs anywhere the compiler runs |
-| `pudu init [path]` | creates a project with a `pudu.toml` manifest |
+| `pudu build <file>` | writes one file that runs anywhere the compiler runs (`--native`, `--target`, `--app`, `--emit-c <path>`, `--json`) |
+| `pudu init [path] [--lib \| --mobile \| --plugin]` | creates a CLI app, library, cross-platform mobile app, or native plugin package |
+| `pudu ios init\|build\|run\|doctor` | scaffolds, builds, launches on Simulator, or checks the iOS toolchain |
+| `pudu android init\|build\|run\|doctor` | scaffolds, builds a signed APK, launches on device/emulator, or checks the Android SDK/NDK |
+| `pudu plugin init <name>` | scaffolds a cross-platform native iOS/Android plugin package with tests |
 | `pudu install [what]...` | adds dependencies, or installs what `pudu.lock` names — see [Dependencies](/docs/dependencies) |
 | `pudu uninstall <name>...` | removes dependencies |
 | `pudu update [name]...`, `pudu upgrade [name]...` | moves to newer releases within, or past, the requirements |
 | `pudu login`, `pudu logout`, `pudu whoami` | stores, forgets, or names the GitHub token used to publish |
 | `pudu release <version>`, `pudu search [words]` | tags and publishes a release on GitHub, or lists packages |
-| `pudu update [name]...` | moves dependencies to the newest versions the manifest allows |
 | `pudu deps`, `pudu tree` | show the dependencies and the whole graph |
 | `pudu explain <file>` | runs a program and reports what running it cost |
 | `pudu repl [file]` | starts the interactive session |
 | `pudu lsp` | speaks the language server protocol over standard input and output |
 | `pudu version` | prints the version |
+
+`pudu search` has two forms. Words alone search published packages; a query followed by source paths searches those files for a declaration. With no query at all, or only whitespace, it reports `pudu search: no query given` and exits without contacting GitHub.
 
 ## Formatting
 
@@ -57,6 +61,22 @@ export fn main() -> Int {
 
 `pudu test` discovers test programs under the paths it is given and runs each one.
 
+## Build output
+
+`pudu build --json` writes exactly one JSON document to standard output for every artifact: a bundle, a bundle attached with `--runtime`, a host runtime-pack build, a native executable, a static library, or an application. Live progress is suppressed; warnings and diagnostics go to standard error, so a CI job can parse standard output directly.
+
+```json
+{"status":"ok","summary":"Built app","elapsedSeconds":0.6,"target":"app","modules":"8","stages":[{"name":"Parse & typecheck","ok":true,"seconds":0.3,"detail":"8 modules"},{"name":"Write bundle","ok":true,"seconds":0.1}]}
+```
+
+A failed build still writes one document, with `status: "error"`, the stages it reached, and a nonzero exit status. The diagnostics remain on standard error. The same contract covers `pudu ios build --json` and `pudu android build --json`.
+
+A build refused before it began answers too. Asking for `--native` and `--runtime` together, for `--app` without `--native`, for an unknown `--target`, or for an unknown option writes one `status: "error"` document naming the refusal, with no stages, and exits nonzero. The reason is also on standard error, so the same command without `--json` still refuses in words alone.
+
+```json
+{"status":"error","summary":"--native compiles the program itself, so --runtime has nothing to attach; give --native alone","elapsedSeconds":0.0,"stages":[]}
+```
+
 ## Diagnostics
 
 Every diagnostic has a code, such as `E3033` for calling a member a module does not export. The code names one kind of mistake, and the message says where it happened and how to fix it.
@@ -70,6 +90,29 @@ Every diagnostic has a code, such as `E3033` for calling a member a module does 
 Each module the compiler parses and checks without a diagnostic is kept, so the next `pudu run`, `pudu check`, or `pudu test` reads it instead of compiling it again — the standard library included. An entry is keyed by the module's text and everything it read, so an edit anywhere a module depends on compiles it again; nothing stale is ever used. Only clean products are kept, so every diagnostic comes from the compile reporting it.
 
 The products live in the user's cache directory, `$XDG_CACHE_HOME/pudu` or `~/.cache/pudu`, under a directory named for the compiler that wrote them, so a different compiler reads none of them. `PUDU_CACHE` names another directory, and `PUDU_CACHE=off` turns keeping off. The cache is bounded and drops the entries used least recently.
+
+## Mobile and native plugin workflows
+
+Create and run a cross-platform native mobile app from one project:
+
+```sh
+pudu init --mobile hello-mobile
+cd hello-mobile
+pudu ios run
+pudu android run
+```
+
+`pudu ios build` and `pudu android build` auto-discover `src/Main.pudu`, cache compiled native objects and host artifacts by content hash, and report each build stage live (pass `--json` for structured CI output or `--emit-c out.c` to inspect the emitted C11). Simulator dev builds default to fast `-O0` compilation; pass `--release` or `PUDU_OPTIMIZE=1` for size-optimized `-Os` builds.
+
+To create a custom native plugin package without modifying the compiler:
+
+```sh
+pudu plugin init my-sensor-kit
+cd my-sensor-kit
+pudu test
+```
+
+See [Unsafe and foreign code](/docs/foreign-code) for the `[native.ios]` and `[native.android]` manifest format.
 
 ## Editors
 

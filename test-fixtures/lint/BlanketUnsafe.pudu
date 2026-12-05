@@ -1,0 +1,13 @@
+module BlanketUnsafe
+
+/// Names the one capability it requires.
+unsafe(raw) fn stepped(value: Int) -> Int { value + 1 }
+
+/// Requires every capability without saying which.
+unsafe fn blanket(value: Int) -> Int { value + 1 }
+
+export fn named(value: Int) -> Int { unsafe(raw) { stepped(value) } }
+
+export fn wide(value: Int) -> Int { unsafe { blanket(value) } }
+
+export fn main() -> Int { named(1) + wide(1) }

@@ -30,6 +30,7 @@ import Pudu.Frontend.Syntax.Tree
   , Pattern (..)
   , Statement (..)
   , TypeDeclarationValue (..)
+  , attributeSignature
   )
 
 {-| Render a parsed block as one line per statement. The shape is structural:
@@ -58,7 +59,7 @@ outlineStatement (Located _ statement) = case statement of
 
 outlineDeclaration :: Located Declaration -> Text
 outlineDeclaration (Located _ declaration) = case declaration of
-  BindingDeclaration _ _ name _ value ->
+  BindingDeclaration _ _ name _ value _ ->
     "bind " <> locatedValue name <> " = " <> outlineExpression value
   FunctionDeclaration value -> "fn " <> locatedValue (functionName value)
   TypeDeclaration value -> "type " <> locatedValue (typeName value)
@@ -71,6 +72,7 @@ outlineDeclaration (Located _ declaration) = case declaration of
     "foreign " <> Text.pack (show (locatedValue (foreignLibrary value)))
       <> " { " <> Text.intercalate "; " (map foreignOutline (foreignFunctions value)) <> " }"
   InvalidDeclaration -> "invalid"
+  AttributeDeclaration value -> attributeSignature value
 
 outlineExpression :: Located Expression -> Text
 outlineExpression (Located _ expression) = case expression of
@@ -85,6 +87,8 @@ outlineExpression (Located _ expression) = case expression of
   MemberExpression target member -> outlineExpression target <> "." <> locatedValue member
   IndexExpression target index ->
     outlineExpression target <> "[" <> outlineExpression index <> "]"
+  MultiIndexExpression target indices ->
+    outlineExpression target <> "[" <> Text.intercalate ", " (map outlineExpression indices) <> "]"
   RangeExpression lower inclusive upper ->
     foldMap outlineExpression lower
       <> (if inclusive then "..=" else "..")

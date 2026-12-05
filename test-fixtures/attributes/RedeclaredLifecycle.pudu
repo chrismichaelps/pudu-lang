@@ -1,0 +1,5 @@
+module RedeclaredLifecycle
+
+attribute since(Str)
+
+export fn main() -> Int { 0 }

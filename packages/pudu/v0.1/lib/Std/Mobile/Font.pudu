@@ -1,0 +1,12 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Font
+
+import Std.Mobile.Stream as Stream
+
+/// Registers a bundled or local `.ttf`/`.otf` font file at runtime under `family`
+/// (`CTFontManagerRegisterFontsForURL` on iOS, `Typeface.createFromFile` on Android;
+/// delivers `View.FontLoaded(reported, ok, family)`).
+export fn load(reported: UInt32, family: Str, path: Str) -> Bytes {
+  bytesOf(Stream.fontLoad([], reported, family, path))
+}

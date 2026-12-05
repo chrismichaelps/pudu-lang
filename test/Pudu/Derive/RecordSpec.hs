@@ -37,6 +37,7 @@ recordResidualProperties =
   [ ("derive record kernel generates ordinary metadata-free methods", testMetadata)
   , ("derive record kernel reads heterogeneous fields through user traits", testReads)
   , ("derive record kernel retains generic targets and lexical bindings", testScopes)
+  , ("derive record kernel preserves no-else unit results", testIfUnit)
   , ("derive record kernel refuses shapes escapes and exhausted budgets", testRefusals)
   ]
 
@@ -54,6 +55,7 @@ testMetadata = do
  where
   header imported qualifier = Text.unlines
     [ "module Probe", imported
+    , "attribute wire(Str)"
     , "trait Label { fn label(self: &Self) -> Str }"
     , "derive Label for T: Record {"
     , " fn label(self: &T) -> Str {"
@@ -121,6 +123,7 @@ testScopes = conjoin <$> sequence [scopeCase, setterCase]
     , "trait Step { fn step(self: &Self) -> Self }"
     , "impl Step for Int { fn step(self: &Self) -> Self = (*self) + 1 }"
     , "impl Step for Bool { fn step(self: &Self) -> Self = !(*self) }"
+    , "attribute restore"
     , "trait Advance { fn advance(self: &mut Self) -> () }"
     , "derive Advance for T: Record {"
     , " fn advance(self: &mut T) -> () {"
@@ -132,6 +135,26 @@ testScopes = conjoin <$> sequence [scopeCase, setterCase]
     , "impl Advance for Sample { fn advance(self: &mut Self) -> () = () }"
     , "fn main() -> Int {\n var value = Sample{number: 10, flag: false}\n value.advance()\n value.number\n }"
     ], "11")
+
+testIfUnit :: IO Property
+testIfUnit = runCase ("static no-else unit results", Text.unlines
+  [ "module Probe", "import Std.Meta"
+  , "trait Label { fn label(self: &Self) -> Str }"
+  , "derive Label for T: Record {"
+  , " fn label(self: &T) -> Str {"
+  , "  let token = if Meta.nameOf[T]() == \"Sample\" { 7 }"
+  , "  display(token)"
+  , " }", "}"
+  , "type Sample = { number: Int } derives Label"
+  , "type Other = { number: Int } derives Label"
+  , "impl Label for Sample { fn label(self: &Self) -> Str = \"stub\" }"
+  , "impl Label for Other { fn label(self: &Self) -> Str = \"stub\" }"
+  , "fn main() -> Str {"
+  , " let first = Sample{number: 1}"
+  , " let second = Other{number: 2}"
+  , " first.label() + \":\" + second.label()"
+  , "}"
+  ], "\"():()\"")
 
 runCase :: (String, Text, Text) -> IO Property
 runCase (label, contents, expected) = runCaseOutcome label contents (Just expected, [])
@@ -197,7 +220,7 @@ testRefusals = do
   refusals <- mapM refusalCase
     [ ("sum shape", "type Sample = Ready | Done", "Meta.nameOf[T]()", "record target")
     , ("metadata escape", "type Sample = { number: Int }", "{\n let held = Meta.nameOf\n \"unused\"\n }", "metadata cannot escape")
-    , ("attribute arity", "type Sample = { @wire(\"a\", \"b\") number: Int }",
+    , ("attribute arity", "attribute wire(Str, Str)\ntype Sample = { @wire(\"a\", \"b\") number: Int }",
        "{\n var names = \"\"\n comptime for field: Meta.Field[T, F] in Meta.fields[T]() {\n names = names + field.attributeOr(\"wire\", field.name)\n }\n names\n }", "exactly one attribute literal")
     ]
   let depth = runResidual at (withinDepth callDepthLimit at)

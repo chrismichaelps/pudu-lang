@@ -7,6 +7,7 @@
     Layout is left to the formatter. -}
 module Pudu.Frontend.Syntax.Print
   ( printImpl
+  , printType
   ) where
 
 import qualified Data.List as List
@@ -71,6 +72,9 @@ bounds :: Home -> [Located TypeSyntax] -> Text
 bounds _ [] = ""
 bounds home written = ": " <> Text.intercalate " + " (map (typeText home) written)
 
+printType :: Home -> Located TypeSyntax -> Text
+printType = typeText
+
 typeText :: Home -> Located TypeSyntax -> Text
 typeText home (Located _ written) = case written of
   NamedType path [] -> pathText home path
@@ -105,7 +109,7 @@ block home depth value = case (inlineStatements (blockStatements value), blockRe
 statement :: Home -> Int -> Statement -> Text
 statement home depth value = case value of
   DeclarationStatement (Located _ declaration) -> case declaration of
-    BindingDeclaration _ kind name written initial ->
+    BindingDeclaration _ kind name written initial _ ->
       binding kind <> " " <> locatedValue name <> maybe "" ((": " <>) . typeText home) written
         <> " = " <> expression home depth initial
     FunctionDeclaration held -> function home held
@@ -134,6 +138,7 @@ expression home depth (Located at value) = case value of
   CallExpression callee arguments -> operand callee <> "(" <> commaSeparated (map recurse arguments) <> ")"
   MemberExpression target member -> operand target <> "." <> locatedValue member
   IndexExpression target index -> operand target <> "[" <> recurse index <> "]"
+  MultiIndexExpression target indices -> operand target <> "[" <> Text.intercalate ", " (map recurse indices) <> "]"
   RangeExpression from inclusive to ->
     maybe "" operand from <> (if inclusive then "..=" else "..") <> maybe "" operand to
   TryExpression held -> operand held <> "?"
@@ -202,6 +207,7 @@ atomic value = case value of
   CallExpression {} -> True
   MemberExpression {} -> True
   IndexExpression {} -> True
+  MultiIndexExpression {} -> True
   TryExpression _ -> True
   AwaitExpression _ -> True
   TupleExpression _ -> True

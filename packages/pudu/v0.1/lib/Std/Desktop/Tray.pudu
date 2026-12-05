@@ -1,0 +1,46 @@
+module Std.Desktop.Tray
+
+import Std.Bytes as Bytes
+import Std.Desktop.Native as Native
+
+/// A system tray / menu-bar icon specification.
+export type TraySpec = {
+  id: Str,
+  title: Str,
+  tooltip: Str,
+  icon: Option[Bytes],
+  menu: Array[Native.Entry]
+}
+
+/// A tray icon with `id` and text `title`, no icon image and no menu yet.
+export fn tray(id: Str, title: Str) -> TraySpec {
+  TraySpec{id: id, title: title, tooltip: "", icon: None, menu: []}
+}
+
+/// Creates a system tray icon; menu items are validated before the record is built.
+export fn create(spec: &TraySpec) -> Result[Array[Str], Native.NativeError] {
+  let encodedMenu = if spec.menu.isEmpty() { "" } else { Native.encodeEntries(&spec.menu) ? }
+  let encodedIcon = match spec.icon {
+    case Some(bytes) => Bytes.encodeBase64(&bytes)
+    case None => ""
+  }
+  Ok(["tray", spec.id, "create", spec.title, spec.tooltip, encodedIcon, encodedMenu])
+}
+
+/// Updates the text label shown beside a tray icon.
+export fn setTitle(id: Str, title: Str) -> Array[Str] { ["tray", id, "title", title] }
+
+/// Updates the hover tooltip of a tray icon.
+export fn setTooltip(id: Str, tooltip: Str) -> Array[Str] { ["tray", id, "tooltip", tooltip] }
+
+/// Replaces a tray icon's PNG image bytes.
+export fn setIcon(id: Str, pngBytes: &Bytes) -> Array[Str] { ["tray", id, "icon", Bytes.encodeBase64(pngBytes)] }
+
+/// Replaces a tray icon's context menu.
+export fn setMenu(id: Str, entries: &Array[Native.Entry]) -> Result[Array[Str], Native.NativeError] {
+  let encoded = Native.encodeEntries(entries) ?
+  Ok(["tray", id, "menu", encoded])
+}
+
+/// Removes a tray icon from the OS menu bar / notification area.
+export fn destroy(id: Str) -> Array[Str] { ["tray", id, "destroy"] }

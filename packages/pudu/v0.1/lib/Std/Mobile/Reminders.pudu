@@ -1,0 +1,47 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Reminders
+
+import Std.Mobile.Stream as Stream
+
+/// A reminder record decoded from `View.RemindersList`.
+export type Item = {
+  id: Str,
+  title: Str,
+  notes: Str,
+  completed: Bool,
+  dueEpoch: Str
+}
+
+/// Queries device reminders (`View.RemindersList`).
+export fn query(reported: UInt32, includeCompleted: Bool) -> Bytes {
+  bytesOf(Stream.remindersQuery([], reported, includeCompleted))
+}
+
+/// Creates a new reminder (`dueEpochSec = 0u32` for no due date; `View.Completed`).
+export fn add(reported: UInt32, title: Str, notes: Str, dueEpochSec: UInt32) -> Bytes {
+  bytesOf(Stream.remindersAdd([], reported, dueEpochSec, title, notes))
+}
+
+/// Marks a reminder as completed or incomplete (`View.Completed`).
+export fn setCompleted(reported: UInt32, reminderId: Str, completed: Bool) -> Bytes {
+  bytesOf(Stream.remindersComplete([], reported, completed, reminderId))
+}
+
+/// Parses a newline-separated `id\ttitle\tnotes\tcompleted(0|1)\tdueEpoch` payload from `View.RemindersList`.
+export fn parseList(payload: Str) -> Array[Item] {
+  var out: Array[Item] = []
+  if payload == "" { return out }
+  for line in payload.split("\n") {
+    if line != "" {
+      let cols = line.split("\t")
+      let rid = if cols.length() > 0 { cols[0] } else { "" }
+      let title = if cols.length() > 1 { cols[1] } else { "" }
+      let notes = if cols.length() > 2 { cols[2] } else { "" }
+      let done = if cols.length() > 3 { cols[3] == "1" } else { false }
+      let due = if cols.length() > 4 { cols[4] } else { "0" }
+      out = out.push(Item{id: rid, title: title, notes: notes, completed: done, dueEpoch: due})
+    }
+  }
+  out
+}

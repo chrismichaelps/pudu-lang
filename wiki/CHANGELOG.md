@@ -5,6 +5,2830 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-05 — A refused build answers with a document too
+
+- A build refused before it began now writes one `status: "error"` document on standard output, naming the refusal, with no stages, and exits nonzero. `--native` with `--runtime`, `--app` without `--native`, an unknown `--target`, `--runtime` together with `--target`, and an unknown option on `pudu ios build` or `pudu android build` are covered. The flag was accepted, so standard output is being read for a JSON parse, and an empty stream there is a parse error standing where an outcome should be. The human path still refuses in words alone. [[Pudu CLI]] · [[Pudu CLI Progress]]
+- [[Pudu CLI Progress]] writes every document — the pipeline's success, the pipeline's failure, and the refusal — with one encoder, so the shape, the escaping, and the order of the fields cannot drift apart between them.
+- `test/build-json.mjs` covers the refusals and the human refusal path.
+
+## 2026-12-04 — `pudu search` refuses a missing query
+
+- `pudu search` with no query, or only whitespace, is refused before any package lookup; [[Pudu CLI Publish]] refuses an empty or whitespace-only word list again, so a missing query cannot become a topic-only GitHub search. Declaration search still requires source paths and package search still takes words alone.
+- `test/package-registry.py` proves `pudu search` with no query, and with an empty query, makes no GitHub request.
+
+## 2026-12-04 — RE2-style C11 `Std.Regex` kernels and full iOS/Android native parity
+
+- Replaced `Std.Regex`'s backtracking VM with a Google RE2-inspired linear-time Thompson NFA (`pudu_regex_is_match`) and leftmost-first PikeVM (`pudu_regex_find_slots`) in [[Backend Runtime Kernel Regex]] and [[Pudu Eval Regex]], with literal-prefix `memchr` acceleration and strict $O(N \cdot M)$ execution immune to `(a+)+$` catastrophic backtracking.
+- Added `Flags`, `defaultFlags`, `compileWith`, inline flags `(?i)`/`(?m)`/`(?s)`, named capture groups `(?P<name>...)`/`(?<name>...)` with `captureNamed`/`groupNames`, text anchors `\A`/`\z`, `findAt`, `count`, `splitLimit`, and `matchText` (`@since("0.1.4")`) to `Std.Regex`.
+- Completed iOS and Android native parity: `Navigation.Popover` (style 5) on UIKit (`UIModalPresentationPopover`) and Android (`PuduNavigator`), `Gesture.DoubleTap` (bit 64) and `Gesture.Hover` (bit 128) on `pudu_ios_gesture.h` and `PuduGestures.java`, and nested scrolling (`Scroll.flagsWithNested` / `applyNested`, bit 3) on `pudu_ios_surface.h` and `PuduSurface.java`; updated [[Pudu Native iOS UI]] from `partial` to `covered`.
+
+## 2026-12-04 — `pudu build --json` answers with one document
+
+- `pudu build --json` now writes one JSON document for bundles, `--runtime` builds, host runtime-pack builds, native executables, static libraries, and applications; live progress is suppressed, and warnings and diagnostics move to standard error. A failed build writes a `status: "error"` document with the stages it reached. Native builds no longer append their closing sentence to the document. [[Pudu CLI]] · [[Pudu CLI Progress]]
+- `test/build-json.mjs` covers bundle, native, runtime-attached, human, and failed builds.
+
+## 2026-12-04 — Ark moves to its own branch (#1116)
+
+- The engine namespace, its examples, fixtures, tests, benches and pages leave dev for the `ark` branch; dev ships only `Std`. [[ADR-0033-ark-on-its-own-branch]]
+- `test/shipped-namespaces.mjs` fails when a second namespace is shipped, in CI and `test/gates.sh`. [[shipped-namespaces]]
+
+## 2026-10-22 — Qualified imports bind no bare names (#545)
+
+- [[Type Check Install]] declares an imported function or annotated constant under its bare name only while publishing it under its qualifier; [[Type Env]] `preservingName` restores the previous binding and its restrictions. `import M as N` and `import M` no longer replace a prelude value such as `show`; `import M {a}` still binds `a` bare.
+- [[Qualified Import Spec]] runs the issue's program and its variants in both evaluators, with and without folded constants, and pins E3003/E3001 for a selected `show(3)`, E2010 for an unselected bare export, and E3023 for a qualified unsafe export. [[Qualified Import Delivery]] records the evidence.
+
+## 2026-12-04 — iOS harness names the step a stalled shard was in
+
+- `test/ios-simulator.mjs` stops itself before the job limit and prints the current step; launches slower than a minute print a `SLOW` line. refs #1112
+
+## 2026-12-03 — iOS harness reads pseudo-terminal output exactly (#1112)
+
+- The iOS simulator harness strips every carriage return a pseudo-terminal adds before a newline, so label checks compare the text the host printed.
+- The desktop policy harness gives each script a ten-second wall-clock guard, so a slow runner no longer fails a case whose evaluation limit held (#1114).
+
+## 2026-12-04 — Catalogue generation survives a small machine
+
+- `website/scripts/generate-catalog.sh` now reads the standard library in sorted batches instead of one compiler invocation with every source. The default batch is 40 (`PUDU_CATALOG_BATCH_SIZE`), which peaked near 1.6 GB on the full library rather than exhausting an 8 GB machine, and the batched run reproduced the already-generated `website/data/api.json` byte for byte.
+- `website/scripts/normalize-catalog.mjs` merges batches, refuses an unpaired `doc-N`/`api-N` batch or batches from different compiler versions, and keeps the single-pair interface used by package catalogues. `website/scripts/catalog.test.mjs` covers the merge, the refusals, and the legacy interface.
+- The catalogue now includes `Std.Index`, and the library places it with core values, so the modules index has no `Other` section. [[website Domain Library]] · [[website/scripts/generate-catalog]] · [[website/scripts/normalize-catalog]]
+
+## 2026-12-04 — Doc index: derive members no longer borrow free-function signatures
+
+- Doc index: derive members no longer borrow the signature of a same-named free function, and a member without its own comment inherits its strategy's, so the website catalog has no undocumented `fn (derive T)` entries. The website catalog now documents `Std` alone and places `Std.Desktop` and the other unplaced modules; module families without a module of their own render as headings over their children. refs #1111
+
+## 2026-12-03 — Store-only native locals compile under strict GCC
+
+- The frame-body emitter discards C locals the body only assigns, so generated programs build under GCC's `-Wall -Wextra -Werror` as they already did under clang. [[Backend Frame Bodies]]
+
+## 2026-12-03 — C11 Emission, Simulator Build Speed (`x.x`s), and GitHub Actions CI Optimizations
+
+- Replaced the three closure hash-maps (`EVENTS`, `DETAILED`, `MEASURED`) in `Std.Mobile.Events` with flat integer dispatch functions (`decodeTextEvent`, `decodeDetailedEvent`, `decodeMeasuredEvent`), eliminating 129 generated C11 closure functions (~4,650 lines, -0.5 MB C11) and 71+ startup heap allocations across every mobile app.
+- Added `fuseTempMoves` peephole pass in `Pudu.Backend.Emit.Frame.Slots` before slot compaction to fuse adjacent single-use `FrameStore tmp val; FrameMove dst tmp` pairs into `FrameStore dst val`, removing redundant temp slots and `pudu_agg_drop(NULL)` / move sequences across all native targets (`CallBench` `575ms -> 278ms`, `PhysicsBench` `3.8s -> 3.6s`).
+- Defaulted `iphonesimulator` dev builds in `Pudu.Backend.Toolchain.Library` to `-O0` (keeping `-Os` for `iphoneos` / `--release` / `PUDU_OPTIMIZE=1`), cutting cold `Pulse.pudu` C11 compile time from `10.6s` to `2.3s` and warm iOS app rebuilds to **`6.2s`**.
+- Optimized GitHub Actions CI workflows: split `.github/workflows/ios-simulator.yml` into a single `build` job + 3 artifact-downloading `native-ffi` shards (eliminating 2× redundant macOS GHC/Cabal builds) and added `~/.cache/pudu` caching to `.github/workflows/ci.yml` `suite` shards.
+
+## 2026-12-03 — Hardened `pudu plugin init`, unified `pudu init --mobile` / `--plugin`, and mobile init fixes
+
+- Hardened `pudu plugin init <name>` in `app/Main.hs`: added strict ASCII identifier validation (rejects path traversal and leading digits), added `[unstable] features = ["mobile"]` so `pudu check` passes with zero warnings out of the box, added custom view helpers (`createView`/`mountView`/`setViewProp`), generated runnable `test/<Mod>Test.pudu` (`Std.Test`), `.gitignore`, and `README.md`.
+- Fixed bugs in `pudu ios init` / `pudu android init` (`runMobileInit`): generates canonical `src/Main.pudu` with `module Main` (fixing invalid hyphenated module names like `module demo-ios`), sanitizes Android/iOS bundle identifiers (`org.pudu.demomobile`), fixes `[app.permissions]` section name, adds `.gitignore` + `README.md`, and updates `discoverIosEntry` / `discoverMobileEntry` to auto-discover `src/Main.pudu` for zero-argument `pudu ios build` / `pudu android build`.
+- Extended `pudu init` with `--mobile` and `--plugin` modes alongside `--lib`, and added mobile artifact ignores (`*.app/`, `*.apk`, `*.ipa`, `*.aab`) to `Pudu.Cli.Init.gitignoreTemplate`.
+- Verified all 5 modes end-to-end in a fresh temp directory: invalid name rejection, `pudu plugin init` (`pudu check` 0 warnings + `pudu test` 2/2), `pudu init --plugin` (`pudu test` 2/2), `pudu init --mobile` (`pudu check` 0 warnings + zero-arg `pudu ios build` + zero-arg `pudu android build`), and `pudu init` (`pudu test` 2/2).
+
+## 2026-12-03 — Complete Agnostic Native Plugin Platform (API v1: Lifecycle Hooks, Custom Native Views, Prebuilt Artifacts, Manifest/Plist Merging, Reachable Pruning & Scaffolding)
+
+- Upgraded the iOS (`cbits/pudu_ios_plugin.h`, staged `pudu_plugin.h`) and Android (`android/org/pudu/PuduPlugin.java`, `PuduActivity.java`) native plugin runtime to versioned **API v1** with:
+  - Agnostic lifecycle & system hooks: `pudu_plugin_view_controller`, `pudu_plugin_on_open_url`, `pudu_plugin_on_lifecycle`, `pudu_plugin_on_push_token` (iOS); `PuduPlugin.onActivityResult`, `onPermissionResult`, `onNewIntent`, `onLifecycle` (Android).
+  - Agnostic **Custom Native UI Views** (`CUSTOM_VIEW = 25` / `CUSTOM_PROP = 210`): `pudu_plugin_register_view` (iOS), `PuduPlugin.registerView` (Android), and `Std.Mobile.Plugin.{createView, mountView, setViewProp}` with automatic teardown on removal.
+- Extended `[native.ios]` (`sources`, `swift`, `frameworks`, `xcframeworks`, `libs`, `symbols`, `plist`, `entitlements`) and `[native.android]` (`c`, `java`, `jars`, `aars`, `libs`, `symbols`, `permissions`, `manifest`) in `Pudu.Compiler.Manifest`, `Pudu.Backend.Toolchain.App`, and `Pudu.Backend.Toolchain.Android`:
+  - **Reachable-package pruning** (`collectNativePluginsFor`): only packages whose Pudu modules are in the compiled program's import graph are compiled and linked, preventing dead-dependency bloat.
+  - **Header-aware `.o` caching**: sibling `.h` files are hashed into plugin cache keys so header edits invalidate stale `.o` files automatically while unchanged plugins hit cache in 0ms.
+  - Prebuilt `.xcframework` slice selection, Swift (`swiftc -Osize`) compilation, `.aar` unpacking (`classes.jar` + `jni/<abi>/*.so`), `.jar` dexing, prebuilt `.so` staging, and generic `Info.plist` / entitlements / `AndroidManifest.xml` fragment merging.
+- Added `pudu plugin init <name>` scaffolding and transparent `Plugins` build summary reporting in `app/Main.hs`.
+- Verified end-to-end: `pudu_ios_host.m` passes `-Wall -Wextra -Werror` (0 warnings), `cabal build exe:pudu --ghc-options=-Werror` passes (0 warnings), `UsesMobileNativeFull.pudu` passes **98/98**, and full iOS (`4.2s`, `447.6 KB`) + Android (`6.0s`) integration builds confirmed plist/manifest merging, custom view + FFI symbol preservation, and unused-plugin pruning.
+
+## 2026-12-03 — Zero-compiler-touch Native Plugin System (`[native.ios]`, `[native.android]`, `Std.Mobile.Plugin`)
+
+- Added declarative native plugin packaging so third-party and app-local iOS/Android native packages can be declared in `pudu.toml` (`[native.ios]` `sources`, `frameworks`, `symbols`; `[native.android]` `c`, `java`, `symbols`) and automatically discovered recursively across the root project, path dependencies, and `deps/` locked packages (`Pudu.Compiler.Manifest.collectNativePlugins`) with path-traversal protection.
+- Added `Std.Mobile.Plugin` (`PLUGIN_CALL 209` / `PluginEvent 110`) with runtime registries on iOS (`cbits/pudu_ios_plugin.h`: `pudu_plugin_register`, `pudu_plugin_emit`, staged public `pudu_plugin.h`) and Android (`android/org/pudu/PuduPlugin.java`: `PuduPlugin.register`, `PuduPlugin.emit`, auto-generated `PuduPluginBootstrap` for `static {}` auto-registration).
+- Wired cached plugin `.o` compilation, custom iOS `-framework` linking, dead-strip symbol retention (`-Wl,-u,_<sym>` on iOS, `-Wl,-u,<sym>` on Android), and custom Java compilation + dexing into `Pudu.Backend.Toolchain.App`, `Pudu.Backend.Toolchain.Android`, and `app/Main.hs`.
+- Verified end-to-end: `pudu_ios_host.m` passes `-Wall -Wextra -Werror` (0 warnings), `cabal build exe:pudu --ghc-options=-Werror` passes (0 warnings), `UsesMobileNativeFull.pudu` passes **96/96**, and a standalone third-party native plugin package exercising both `foreign "c"` and `Std.Mobile.Plugin` builds cleanly on both iOS (`PluginDemo.app`, 4.3s) and Android (`PluginDemo.apk`, 6.8s) with all native symbols and Java classes verified in Mach-O, `libpudu_app.so`, and `classes.dex`.
+
+## 2026-12-03 — Detailed Network, Background FileTransfer, and Reminders (opcodes 203–208, events 106–109)
+
+- Added `Std.Mobile.Network` (`NET_DETAILS 203` / `NetDetails 106` — transport, metered, VPN, airplane mode, IPv4), `Std.Mobile.FileTransfer` (`DOWNLOAD_FILE 204`, `UPLOAD_FILE 205` / `TransferProgress 107`, `TransferDone 108` — `NSURLSession` / `HttpURLConnection` streaming), and `Std.Mobile.Reminders` (`REMINDERS_QUERY 206`, `REMINDERS_ADD 207`, `REMINDERS_COMPLETE 208` / `RemindersList 109` — EventKit / Android reminders) across `pudu_ios_services.h` (0 warnings at `-Wall -Wextra -Werror`) and `PuduServices.java`. Total native surface: **209 opcodes (`0..208`), 110 events (`0..109`), 19 permissions (`0..18`)**.
+- Flattened nested `match` blocks in `Std.Mobile.Updates` using `?` + `writeStep`/`isOk` helpers and direct `==` checks in `UsesMobileNativeFull.pudu` (**94/94 passing**).
+
+## 2026-12-03 — Native on-device Android WAL SQLite & `pudu android` developer CLI
+
+- Enabled native on-device WAL-mode SQLite on Android 7–15+ by falling back to statically linked `sqlite3` in `cbits/pudu_sqlite.c` (`#if defined(__ANDROID__)`) and compiling a cached `sqlite3_engine.o` (from `PUDU_ANDROID_SQLITE_C` or `~/.cache/pudu/sqlite3/sqlite3.c`) in `Pudu.Backend.Toolchain.Android`. Verified `Pulse.pudu` running live on Android 14 (`pudu-api34`) with `SQLite WAL: 2 local posts` + `HTTP 200` feed sync.
+- Added streamlined `pudu android init`, `pudu android build`, `pudu android run`, and `pudu android doctor` commands in `app/Main.hs` (matching `pudu ios`), with automatic `adb install -r` signature-mismatch recovery and target-aware post-build `Run` hints.
+
+## 2026-12-03 — KeepAwake, Contacts/Calendar CRUD, Haptics, Localization, Dynamic Fonts, `--json` CLI pipeline, and live Android APK verification
+
+- Added native iOS & Android modules (opcodes 194–202, events 102–105): `Std.Mobile.KeepAwake` (`194`), `Std.Mobile.Contacts` (`195–197` / `102`), `Std.Mobile.Calendar` (`198–199` / `103`), `Std.Mobile.Haptics` (`200`), `Std.Mobile.Localization` (`201` / `104`), and `Std.Mobile.Font` (`202` / `105`) across `pudu_ios_wave6.h` (0 warnings at `-Wall -Wextra -Werror`) and `PuduWave6.java`. Extended `UsesMobileNativeFull.pudu` to **86/86 passing**.
+- Added `--json` structured pipeline output to `pudu build --native` and `pudu ios build` (`Pudu.Cli.Progress`, `Main.hs`).
+- Added content-hashed `program.o` caching and `PUDU_DEV_FAST=1` fast-dev compilation (`-O0` vs `-Os`) in `Pudu.Backend.Toolchain.Library` and `Pudu.Backend.Toolchain.Android`, cutting warm Android APK builds from `22.4s` to `8.8s`.
+- Fixed Android native app launch across three root causes: linked `-lm` and preserved `pudu_ui_*` roots (`-Wl,-u,pudu_ui_*`) in `Pudu.Backend.Toolchain.Android`, compiled cached `sqlite.o` for Android libraries, and added a `#if defined(__ANDROID__)` self-DSO `dlsym` fallback in `cbits/pudu_loader.h` for Android's isolated `RTLD_LOCAL` JNI linker namespace. Verified `Pulse.pudu` running live on Android 14 (`pudu-api34` emulator, `arm64-v8a`) with live `HTTP 200` feed sync.
+
+## 2026-12-03 — Mobile Styles API (`Std.Mobile.Style`), Auto-Updates (`Std.Mobile.Updates`), `pudu ios init`/`doctor`, and Android bundle size optimizations
+
+- Added [[Std Mobile Style]] (`lib/Std/Mobile/Style.pudu`) providing composable `Style.Spec`, `Style.apply`, native glass/material cards (`card`, `glass`, `panel`), Dynamic Type helpers, SF Symbol `iconLabel`/`badge`/`metric` components, and `brandedTheme`.
+- Added [[Std Mobile Updates]] (`lib/Std/Mobile/Updates.pudu`) for iOS & Android auto-updates: SemVer manifest checking (`requestCheck`, `parseManifest`, `handleFetched`), constant-time SHA-256 verification (`verifyDigest`), atomic sandboxed staging & rollback (`stageUpdate`, `pendingVersion`, `markHealthy`, `rollback`), and App Store / Play Store deep-linking (`openStore`). Extended `UsesMobileNativeFull.pudu` to **76/76**.
+- Added `pudu ios init` (zero-boilerplate `pudu.toml` + starter `.pudu` scaffolding) and `pudu ios doctor` in `Main.hs`.
+- Added `-Os`, `-ffunction-sections`, `-fdata-sections`, `-Wl,--gc-sections`, and `-Wl,--strip-debug` to Android native builds in `Pudu.Backend.Toolchain.Android` so both iOS and Android apps benefit from dead-stripped small bundles.
+- Upgraded `examples/mobile/pulse/Pulse.pudu` with `Std.Mobile.Style` branded indigo theming, frosted glass cards, SF Symbol badges, segmented feed filter, slider/progress controls, live `Std.Mobile.Updates` check, `Std.Mobile.Splash.hide()`, and the official website Pudu `"P"` logo (`assets/icon.png`).
+- Automatically stage `LaunchIcon` (`@1x`/`@2x`/`@3x`) and `AppIcon76x76@2x~ipad.png` in `Pudu.Backend.Toolchain.Release` and configure `UILaunchScreen` (`UIImageName = LaunchIcon`) in `Pudu.Backend.Toolchain.App` whenever `[app].icon` is configured.
+
+## 2026-12-03 — Live iOS CLI build pipeline, `pudu ios` developer commands, and 280x C11 emission speedup
+
+- Added real-time 7-stage native build pipeline output (`Pudu.Cli.Progress`, `Pudu.Backend.Toolchain.App`, `Main.hs`) with per-stage timing, TTY Braille spinners / flushed CI lines, post-build summary card, and `--emit-c <path>` to inspect the emitted C11 translation unit.
+- Added streamlined `pudu ios build` and `pudu ios run` commands for single-command iOS Simulator building, installing, and launching (`--release`/`--device` for device target).
+- Eliminated five $O(N^2)$ bottlenecks in C11 frame emission (`Pudu.Backend.Emit.Frame`, `Pudu.Backend.Emit.Aggregate`, `Pudu.Backend.Emit.Frame.Body`), cutting `Pulse.pudu` C11 emission from `449.0s` to `1.5s` (280x faster) and full iOS app build time from `467.2s` to `17–20s`.
+- Optimized native iOS compilation and linking (`-Os`, `-ffunction-sections`, `-fdata-sections`, `-Wl,-dead_strip`, `-Wl,-dead_strip_dylibs`, `-Wl,-S`, `strip -x`, explicit `-Wl,-u,_pudu_ui_*` roots for `dlsym` host entrypoints, C11 `= {0}` zero-init for local slots, and cached `sqlite.o` builds), shrinking `PuduPulse.app/Pulse` from `2.7 MB` to `2.0 MB` (-26%) and `__TEXT.__text` from `1.71 MB` to `1.32 MB` (-23%).
+- Enabled multi-line word wrapping (`numberOfLines = 0`, `NSLineBreakByWordWrapping`) on iOS `UILabel` controls in `cbits/pudu_ios_controls.h`.
+
+## 2026-12-02 — Mobile sectioned lists, immediate touch press-in/out, and hit-slop
+
+- [[Std Mobile Sections]] adds sectioned virtualized lists over `View.Recycled` and [[Std Mobile Paging]] with `flatten`, `sectionHeaderIndex`, `flatIndexOf`, `stickyHeaderAt`, `visibleRange`, and multi-column `window`.
+- [[Std Mobile Gesture]] adds `Touch` (bit 32) and `Touched(Phase)` for immediate press-in (`Began`) and press-out (`Ended`/`Cancelled`) on both iOS (`pudu_ios_gesture.h`) and Android (`PuduGestures.java`).
+- [[Std Mobile Stream]] adds `hitSlop` (opcode 152) expanding a control's touch area on iOS (`UIView (PuduHitSlop)`) and Android (`TouchDelegate`).
+- [[Std Mobile Adaptive]] adds responsive `Compact`/`Regular`/`Expanded` size-class layout policy (`breakpoint`, `choose`, `columns`, `split`, `contentWidth`); [[Std Mobile Route]] adds typed deep-link and universal-link URL routing (`parseUrl`, `matchPattern`, `resolve`).
+- [[Std Mobile Feedback]] adds confirmation dialogs (`confirm`) and typed status banners (`banner`); [[Std Mobile Sections]] adds `prefetchRange` and `isNearEnd`; [[Std Mobile Spring]] adds `Curve` easing, `Extrapolate` interpolation, and inertial `stepDecay`; [[Std Mobile Theme]] adds `scaledFont`, `hairline`, and `pixelSnap`. Updated [[Pudu Native iOS UI]] ledger rows accordingly.
+- [[Std Mobile Image]] adds remote image cache prefetching (`prefetch`, `prefetchAll`, opcode 153) and sRGB image tinting (`tint`, `clearTint`, opcode 154) on iOS (`pudu_ios_image.h`) and Android (`PuduImage.java`); [[Std Mobile Feedback]] adds `vibrate` / `cancelVibration` (opcode 155); [[Std Mobile System]] adds native HTML printing (`printHtml`, opcode 156) via `UIPrintInteractionController` on iOS and `PrintManager` on Android.
+- Full iOS/Android mobile native surface parity (opcodes 157–164, events 78–80): [[Std Mobile Sensors]] (`SENSOR_WATCH 157` / `SENSOR_DATA 78` for gyroscope, magnetometer, barometer, pedometer on CoreMotion & Android `SensorManager`), [[Std Mobile Scan]] (`SCAN_CODE 158` / `SCANNED 79` on AVFoundation & Android scanner intent), [[Std Mobile Push]] (`REGISTER_PUSH 159` / `PUSH_TOKEN 80` on APNs & FCM/installation token), [[Std Mobile Gradient]] (`GRADIENT 160` on `CAGradientLayer` & `GradientDrawable`), [[Std Mobile Scroll]] (`SCROLL_CONFIG 161` on `UIScrollView` & Android scroll views), [[Std Mobile Map]] (`MAP_REGION 162` on `MKMapView` & Android map viewport), [[Std Mobile Media]] (`seek` 163 / `volume` 164 on `AVPlayer` & `VideoView`/`MediaPlayer`), [[Std Mobile AuthSession]] (RFC 7636 OAuth2 + PKCE S256 over `Media.browse` & `View.Linked`), and [[Std Mobile FileSystem]] (sandboxed Documents/Cache/Temp atomic I/O with traversal rejection).
+- Extended iOS/Android system & platform services (opcodes 165–171, events 81–85): [[Std Mobile Application]] (`APP_INFO 165` / `AppInfo 81`), [[Std Mobile ScreenCapture]] (`SCREEN_CAPTURE 166` / `Screenshot 82` with `FLAG_SECURE` & screenshot observer), [[Std Mobile Cellular]] (`CELLULAR 167` / `CellularInfo 83` radio generation & carrier), [[Std Mobile SystemUi]] (`SYSTEM_UI 168` root window & navigation bar colors/contrast), [[Std Mobile Splash]] (`SPLASH_HIDE 169` launch overlay hold & fade-out), [[Std Mobile AppleAuth]] (`APPLE_AUTH 170` / `AppleAuthed 84` native Sign in with Apple on `AuthenticationServices`), [[Std Mobile MediaLibrary]] (`SAVE_TO_LIBRARY 171` / `SavedToLibrary 85` on `PHPhotoLibrary` & Android `MediaStore`), and [[Std Mobile Database]] (sandboxed WAL-mode SQLite over `Std.Db.Sqlite` + `Std.Mobile.FileSystem`).
+- On-device media tools, geocoding, background tasks, intents, and rich clipboard (opcodes 172–180, events 86–92): [[Std Mobile ImageManipulator]] (`IMAGE_EDIT 172` / `ImageEdited 86` resize/rotate/flip/compress), [[Std Mobile VideoThumbnail]] (`VIDEO_THUMB 173` / `ThumbnailReady 87`), [[Std Mobile Geocoding]] (`WATCH_HEADING 174` / `Heading 88`, `GEOCODE 175` & `REVERSE_GEOCODE 176` / `Geocoded 89`), [[Std Mobile BackgroundTask]] (`BG_TASK 177` / `BgTaskFired 90`), [[Std Mobile Intent]] (`LAUNCH_INTENT 178` / `IntentResult 91`), and [[Std Mobile Clipboard]] (`CLIP_QUERY 179`, `CLIP_SET_IMAGE 180` / `ClipState 92`).
+- Unified 19-kind iOS/Android permissions API in [[Std Mobile Permission]]: added `Reminders` (11), `SpeechRecognition` (12), `Tracking` (13), `MediaLibrary` (14), `FaceId` (15), `Phone` (16), `Sms` (17), and `Storage` (18) across `pudu_ios_permission.h` (`EventKit`, `Speech`, `AppTrackingTransparency`, `MediaPlayer`, `LocalAuthentication`), `pudu_android_routes.h`, and `PuduPermission.java`, plus `requestMultiple`, `allKinds`, `isBlocked`, `canRequest`, `isUnavailable`, `allAllowed`, `anyBlocked`, `missing`, and `blocked`.
+- Mobile hardware & OS integration wave (opcodes 181–186, events 93–97): [[Std Mobile Torch]] (`TORCH 181`), [[Std Mobile QuickActions]] (`QUICK_ACTIONS 182` / `QuickAction 93`), [[Std Mobile SpeechRecognition]] (`SPEECH_LISTEN 183` / `SpeechResult 94`), [[Std Mobile Geofence]] (`GEOFENCE 184` / `GeofenceEvent 95`), [[Std Mobile Bluetooth]] (`BLE_SCAN 185` / `BleDevice 96`), and [[Std Mobile Nfc]] (`NFC_SCAN 186` / `NfcRead 97`) across `pudu_ios_hardware.h` and `PuduHardware.java`.
+- Mobile commerce, audio recording, diagnostics, and live progress wave (opcodes 187–193, events 98–101): [[Std Mobile Purchases]] (`IAP_QUERY 187`, `IAP_PURCHASE 188`, `IAP_RESTORE 189` / `IapProducts 98`, `IapPurchased 99` on StoreKit & Android billing bridge), [[Std Mobile AudioRecorder]] (`AUDIO_SESSION 190`, `AUDIO_RECORD 191` / `AudioRecorded 100` on `AVAudioSession`/`AVAudioRecorder` & `AudioManager`/`MediaRecorder`), [[Std Mobile Diagnostics]] (`DIAG_QUERY 192` / `DiagReport 101` thermal/disk/RAM telemetry), and [[Std Mobile LiveProgress]] (`LIVE_PROGRESS 193` ongoing progress notifications).
+
+## 2026-10-21 — Indexing with any number of indices (#534)
+
+- [[grammar/pudu]]: `a[i, j, ...]` is one indexing with any number of indices, distinct from `a[i][j]`; built-in types take one (`E3115`).
+- [[Std Index]] adds `Index` and `IndexMut`; [[Type Check Subscript]] types `[]` through them with tuple or array keys (`E3116`–`E3118`), and [[Compiler Literals]] rewrites it into calls that keep the order target, indices, value.
+- [[Std Span]] and [[Std MdSpan]] implement `Index`; the collections guide documents the feature.
+
+
+## 2026-11-28 — The native measurement, pinned and attributed
+
+- The runtime benchmark measured the same fixtures, library and protocol at three pinned revisions, five samples each, cache off: MultiMap native 3005/3042 ms before the ownership work, 3013/3042 ms at the ownership commit, and 533/540 ms after the in-place rewrite that the ownership work made possible; Maps 218/221 ms, 218/223 ms and 92/94 ms; Records 48/51 ms, 45/48 ms and 41/44 ms. The ownership work did not itself move these workloads, and the earlier attribution of that gain to it is corrected here. The native rows time an executable's own runtime and the evaluator rows time the whole `pudu run` process, so they are separate measurements and not a ratio between two engines. refs #995
+- The benchmark's human report prints each native row's build time beside its samples and names the scopes of the modes asked for; its focused tests cover the build column and an unknown mode name, and the benchmark pages, their mirrors and the maps of contents record the new surface. refs #995
+
+## 2026-11-26 — Native ownership measurement
+
+- The runtime benchmark can build and time a native executable beside both evaluators; MultiMap measured 542 ms natively against 699 ms tree and 702 ms compiled (five samples, optimized binary), after 3446 ms before the ownership work. The 2026-11-28 entry above pins those revisions and corrects the attribution. refs #995
+
+## 2026-10-20 — An entry that takes parameters is a diagnostic (#524)
+
+- `pudu run` and `pudu test` no longer die with an uncaught exception when `main` declares parameters; the refusal is E7003 at the entry's name, and `pudu test` carries on with the remaining fixtures. [[Eval Entry Arity Tests]].
+
+## 2026-10-27 — Defaults read their own module (#639)
+
+A default parameter value is evaluated in the declaring function's environment. Before, a default naming its own module's constant failed when called from another module, or silently read the caller's constant of the same name. See [[Program Evaluation Tests]].
+
+## 2026-12-02 — Native array threading moves instead of copying (#1104)
+
+- A statement or expression shape the tail-move pass does not model (a loop, a match, an if, a return) blocks only the locals it mentions, found by a generic walk, so `var bytes = out` followed by a loop that never mentions `out` moves it and the loop grows the one array in place. [[Compiler Lower Tail Move]]
+- The tail-move pass enters loops (`CoreWhileValue`, which `for` lowers to, and `CoreLoopValue`): a local the body declares moves at its last read within an iteration, and an outer local the body reassigns (such as a loop-carried `out = f(out, ..)`) moves before that reassignment; any `break` or `continue` in the body stops earlier moves there. An outer local the body does not reassign and the loop condition never move. [[Compiler Lower Tail Move]]
+- The tail-move pass walks an `if` statement or `if` value per branch from what follows it, and a `match` without guards per arm from what follows it, then its subject; a guarded match or any branch containing `break` or `continue` stays opaque. [[Compiler Lower Tail Move]]
+- `takeReceiver` counts an array literal of independent elements as an independent argument, so `out = f(out, [7u32, 3u32])` passes `out` by move. [[Compiler Lower Array]]
+- Two allocation-budget properties in the native frame runtime tests cover threaded arrays: 2,000 calls at most 16 boxes, and 2,000 calls with a literal argument at most 2,100 boxes. [[Native Frame Runtime Tests]]
+- The Std.Mobile.Stream writers `words`, `field` and `texted` append one byte per statement to their own local, and text appends with `bytes.concat(raw)` on that local, so native code grows the stream in place. Measured natively on macOS arm64, a word-pair probe through `words` falls from 17 µs per call at 1,000 pairs (3.3 ms at 64,000) to about 0.64 µs at every size; a field append is about 0.55 µs. [[Std Mobile Stream]] [[NATIVE-OWNERSHIP]]
+- The Std.Mobile.View reconciler keeps one owner for the instruction stream: the stream rides in the `Work` record, and each writer detaches it, appends into its own local, and puts it back with `written`, so an append no longer copies the whole stream. `built` allocates ids only in node-creating arms, and `Outcome` carries `Work` on both `Kept` and `Replaced`. [[Std Mobile View]]
+- [[Compiler Lower Tail Move]] treats all nested `CoreDeclare` and `CoreBindPattern` locals inside loop bodies (such as `for` loop bodies lowered into `match` arms) as fresh per iteration, and includes `CoreTupleType` and `CoreSumType` in `movable`.
+- [[Compiler Lower Tuple]] emits `CoreRelease` on hidden destructuring carrier locals after publishing bindings; [[Compiler Frame Body]] releases `$taken` record-update bases and temporary `FrameMember` slots immediately around `FrameAggregate`.
+- [[Backend Frame Bodies]] transfers single-use `$result` and `$value` call arguments and updating array receivers alongside `$taken`.
+- [[Backend Frame Runtime]] retains only owned parameters at frame entry (O(params * log owned) instead of O(owned * params)), skips zeroed cells in `pudu_release_slots`, early-returns `pudu_validate_transfers` on zero transfers, and raises `PUDU_CACHED_FRAME_CELLS` to 1024.
+- [[Compiler Lower Convert]] fuses narrowing `Option.unwrapOr(convertInteger[T](x), fallback)` without `Option` heap boxing; [[Std Mobile Stream]] uses this inline and adds `words3` for 3-word instructions.
+- Native macOS arm64 mobile view benchmark: 200 rows mount 28 ms → 1 ms, update 3 ms → < 1 ms/round; 2,000 rows mount 3,090 ms → 12 ms, update 85 ms → 8 ms/round; `words` 751 ns/pair → 134 ns/pair. [[NATIVE-OWNERSHIP]]
+## 2026-12-02 — Pudu Desktop OS integration suite, vibrancy, middleware and binary streaming (#833)
+
+- [[Std Desktop Auth]] asks the operating system to verify the person — biometrics or the account password on macOS, Windows Hello on Windows, polkit on Linux — and reports Verified, Cancelled, Unavailable or Failed through `Webview.Verified` and the page's `pudu:verified` event.
+- The bridge module generator emits formatted Pudu, so the formatting gate and the bridge check agree.
+
+- [[Std Auth OAuth]] adds an authorization-code client with S256 PKCE, constant-time state checks, token parsing with refresh carry-over, offline grace and retry backoff; [[Std Desktop Session]] signs in through the system browser and a loopback redirect, keeps the refresh token in [[Std Desktop Vault]], renews ahead of expiry and signs out with revocation. The desktop authentication audit is recorded in [[audits/2026-12-02-desktop-auth]].
+- [[Std Desktop Vault]] passes macOS keychain secrets on standard input instead of the argument list.
+- [[Std Desktop Tray]] adds system tray / menu-bar icon builders (`create`, `setTitle`, `setTooltip`, `setIcon`, `setMenu`, `destroy`) sharing [[Std Desktop Native]]'s validated `Entry` menu encoder (`encodeEntries`).
+- [[Std Desktop Shortcut]] adds validated, canonicalized global OS-wide keyboard shortcuts (`normalize`, `register`, `unregister`, `unregisterAll`).
+- [[Std Desktop System]] adds native notifications, clipboard (text and HTML), power/sleep monitoring, and multi-monitor display enumeration (`parseDisplays`).
+- [[Std Desktop Window]] adds `Vibrancy` backdrop materials (`Sidebar`, `Hud`, `Popover`, `Sheet`, `UnderWindow`, `Mica`, `Acrylic`, `Tabbed`) and the capability-gated `"vibrancy"` frontend action.
+- [[Std Desktop Ipc]] adds `withMiddleware` command interceptors (`Next`, `Middleware`) and `postRaw` binary streaming channel frames (`Uint8Array`).
+- [[Std Desktop Webview]] decodes `TrayClicked`, `TrayMenuChosen`, `ShortcutPressed`, `NotificationClicked`, `ClipboardRead`, `PowerChanged`, `DisplaysListed`, and `DeepLinkOpened`.
+- [[Pudu Webview macOS OS]], [[Pudu Webview GTK OS]], and [[Pudu Webview Windows OS]] implement tray, global shortcuts, clipboard, displays, power monitoring, notifications, deep links (`NSAppleEventManager` on macOS), and window vibrancy (`NSVisualEffectView`, GTK RGBA/CSS, Win11 DWM Mica/Acrylic/Tabbed) across all three platforms via declarative kind-to-factory dispatch tables (zero string `if/else if` chains).
+- [[Std Desktop App]], [[Std Desktop Bridge]], [[Std Desktop System]], and [[Pudu JS Bridge]] wire 100% end-to-end OS/DevTools integration: `App.startup`, `App.onEvent`, `App.quitOnLastWindowClosed`, `Bridge.scriptWith` for optional production DevTools activation (`devtools: true` without `PUDU_DESKTOP_DEV=1`), `pudu:devtools` (`open`, `close`, `toggle`, `state`) + 200-entry sub-millisecond DevTools IPC & Network Inspectors (`ipcHistory`, `onIpc`, `networkHistory`, `onNetwork`), and capability-gated `pudu:os` (`window.__pudu.os`).
+- [[Std Desktop Capability]] adds `originOf` fast path for `pudu://app` and O(1) literal-pattern equality before [[Std Glob]], and [[Pudu Webview macOS Adapter]] skips `[NSApp updateWindows]` on active IPC wakes — cutting live JSON IPC latency from `16.98 ms` to `3.82 ms` (`p50 4 ms`, `p95 5 ms`), 1 KB binary IPC from `16.94 ms` to `2.40 ms` (`p50 2 ms`, `p95 3 ms`), and asset fetch to `2.60 ms`.
+- [[Pudu CLI Banner]] adds the 7-row half-block pixelated Pudu `"P"` brand mark (`#6786FC` / `#BADDFC` TrueColor ANSI with a ~210 ms in-place diagonal pixel-reveal animation on interactive TTYs and plain-text `NO_COLOR` / non-TTY fallback) to `pudu --help`, `pudu help`, and interactive `pudu` / `pudu repl` (`puduci`) startup.
+- [[Std Desktop Vault]] adds OS-native encrypted secret storage (macOS Keychain, Linux `secret-tool`, Windows DPAPI) kept strictly in the Pudu backend.
+- [[Std Desktop Instance]] adds atomic single-instance locking wired directly into [[Std Desktop App]] (`App.singleInstance: Bool`, `AppError.AlreadyRunning`).
+- [[Std Desktop Bundle Config]], [[Std Desktop Bundle Mac]], [[Std Desktop Bundle Linux]], and [[Std Desktop Bundle Windows]] add `app.schemes` deep-link registration (`CFBundleURLTypes`, `.desktop` `MimeType`, NSIS `HKCU\Software\Classes\<scheme>`) and fix NSIS relative output paths (`makensis -NOCD`).
+- [[Pudu Webview Windows View]] adds `devtools-toggle`/`devtools-state` parity and block-cookies requests on Windows are sent through WinHTTP without cookies and their Set-Cookie answers are dropped ([[Pudu Webview Windows Cookieless]]), since WebView2 attaches cookies after the request event.
+- [[Desktop Modules Fixture]] passes 140/140 assertions, `bridge.test.mjs` passes 19/19 tests, `desktop-webview.mjs` passes 9/9 gates with `PUDU_DESKTOP_DRIVE=1`, and `pudu desktop bundle` produces verified installable `Notes.app` (9/9 standalone self-test from `/`), `Notes-1.0.0.dmg`, `.deb`, `.rpm`, and Windows NSIS `Notes-1.0.0-setup.exe`.
+- Desktop modules, the bridge, the Windows bundle and the desktop fixture are formatted.
+- Linux verification checks a per-application polkit action packaged with `auth_self` defaults, so a cached or root authorization can no longer stand in for the person.
+- Windows opens external URLs through the URL protocol handler instead of a command shell, and every platform refuses URLs with characters outside RFC 3986.
+- Windows Hello verification no longer depends on SDK-only headers, so every Windows build can verify the person on Windows 11.
+- The single-instance lock is created atomically without a helper program, so it works on Windows.
+- Windows global shortcuts now deliver `WM_HOTKEY` presses through `pudu_win_hotkey_fired` in the message pump, and [[Std Desktop Instance]] / [[Std Desktop App]] forward and drain deep-link URLs across single-instance launches on Windows and Linux.
+- Windows OS parity completed across [[Pudu Webview Windows OS]], [[Pudu Webview Windows Tray]], [[Pudu Webview Windows Control]], and [[Pudu Webview Windows View]]: `Shell_NotifyIconW` system tray and balloon notifications (`tray-click`, `tray-menu`, `notify-click`), `CF_HTML` clipboard writes, `WM_POWERBROADCAST` power events (`suspend`, `resume`, `battery`, `ac`), window `drag`, and view `print` / `clear-data`.
+- [[Pudu Native Vault]] and [[Eval Vault]] replace CLI shell-outs in [[Std Desktop Vault]] with in-process OS credential stores (macOS Security framework, Windows Credential Manager, Linux `dlopen` `libsecret-1.so.0`), keeping CLI backends as fallback when unavailable and supporting multi-line secrets verbatim.
+- [[Std Desktop Update]] adds deferred Windows `.exe` swap staging (`deferredSwapPath`, `hasDeferredSwap`, `deferredSwapScript`) when a running executable locks the installation root, and `.github/workflows/release.yml` adds the `windows-amd64` release archive job.
+- [[Std Desktop Device]], [[Std Desktop Storage]], and [[Std Desktop Lifecycle]] add cross-platform desktop parity for standard OS directories and device facts, unified plain/secure preferences (`Place` factory dispatch), lifecycle phases, state restoration, and scheduled local notifications.
+
+## 2026-11-11 — Desktop build and storage verification (#833)
+
+- [[Eval Stop Requests]] keeps handler-only imports with the handler implementation.
+- [[Desktop Storage Gate]] requires the native harness to prove exit of the processes that hosted
+  its views before reopening their storage.
+
+## 2026-11-11 — Windows window controls (#833)
+
+- [[Pudu Webview Windows Control]] gives the WebView2 adapter the window chrome and state records
+  macOS and GTK already answer: minimize, maximize and their toggles, always-on-top, decorations,
+  closable, minimizable, maximizable, resizable, capture protection, background, title bar
+  styles, attention, and true fullscreen over the monitor, with `window-state`, `scale` and
+  `theme` events. A transparent title bar and taskbar badges refuse as unsupported.
+- [[Webview Windows Window Harness]] drives each record against a real window and inspects its
+  native style, menu, z-order, zoom, iconic state and frame.
+
+## 2026-12-02 — Typed text input and submit events (#1108)
+
+- [[Std Mobile Input]] gives fields, search fields and text areas typed keyboard, return key and capitalization kinds, masking, autocorrection and a length limit; [[Std Mobile View]] applies one through `Typed`.
+- The return key reports `Submitted` with the field's text on iOS and Android.
+- Hosts cut typed and pasted text to the limit at a whole character and leave input-method composition whole.
+- Applying an input mode to an Android text area keeps it multi-line.
+
+## 2026-12-02 — iOS simulator workflow starts again (#1105)
+
+- The `native-ffi` job of `.github/workflows/ios-simulator.yml` declared `strategy` twice, so GitHub rejected the workflow at startup and no simulator job ran on `dev` or on feature branches. One `strategy` block remains, with the same three shards.
+- The simulator suite, the UIKit coverage measurement and the iOS host warnings gate run again on every change under `packages/pudu` and `examples/mobile`.
+
+## 2026-12-02 — Immersive mode for mobile programs (#1102)
+
+- `Std.Mobile.Stream.immersive` and `Std.Mobile.System.immersive` ask the host to hide the system bars and keep edge gestures for the program, or to restore them with the program's own status bar choice; IMMERSIVE (151) carries one word, 1 or 0, and the instruction bound is 152 on both hosts. [[Std Mobile System]] [[Std Mobile Stream]]
+- The iOS root controller hides the status bar and the home indicator and defers every edge while immersive, through `pudu_immersive` in [[pudu-ios-scene]] and `pudu_do_immersive` in [[pudu-ios-system]]. [[pudu-ios-nodes]] [[pudu-ios-host]]
+- The Android host hides the bars through `WindowInsetsController` on API 30 and later and through the immersive system UI flags below it; [[PuduBridge]] forwards to [[PuduSystem]]. [[pudu-android-routes]] [[pudu-android-kinds]] The fixture [[Uses Mobile System]] adds one check and the data spec expects 16. [[Pudu Compiler Program Eval Data Spec]]
+
+## 2026-12-02 — Restore mobile program state (#1098)
+
+- `Std.Mobile.Stream.keep` and `Std.Mobile.System.keep` ask the host to keep a text (KEEP 150) that the program wants back if the system ends it in the background; the host keeps only the latest text, in memory, and the instruction bound is 151 on both hosts. [[Std Mobile System]] [[Std Mobile Stream]] [[pudu-ios-system]] [[PuduSystem]]
+- RESTORED (76) delivers the kept text at most once, at launch, and only when the system ended the program and the person returned to it; it decodes to `View.Restored(Str)`. It is never delivered after the person quit the program or on a first launch. [[Std Mobile Events]] [[Std Mobile View]] [[pudu-ios-host]] [[PuduActivity]]
+- The iOS host restores through the classic application delegate's state methods, and the Android host keeps the text in the activity's saved state under `pudu.kept`. [[Uses Mobile System]] expects 15 held checks, and the data spec follows it. [[Pudu Compiler Program Eval Data Spec]]
+
+## 2026-12-02 — Compile the iOS host without warnings (#1099)
+
+- The iOS host compiles without warnings at the iOS 15.0 minimum. Version-specific calls are fenced by availability; the deprecated calls iOS 15 still needs are silenced for that call only. [[pudu-ios-list]] [[pudu-ios-device]] [[pudu-ios-web]] [[pudu-ios-permission]]
+- `pudu_permission_plain` and `pudu_permission_main` are `static inline`, so an application with no declared permission kinds compiles them without warnings. [[pudu-ios-permission]]
+- `test/ios-host-warnings.mjs` compiles the host for the simulator and device SDKs with `-Wall -Wextra -Werror`; the iOS workflow runs it. Application builds do not use `-Werror`, so a newer SDK's deprecation cannot fail them. [[iOS Host Warnings Gate]]
+>
+## 2026-12-02 — Modal presentation styles for mobile sheets (#1096)
+
+- The sheet's marker word in NAVIGATE 36 and TABS 54 carries its style: 0 none, 1 page sheet, 2 full screen, 3 form sheet, 4 half sheet. A word above 4 is a stream defect; streams that wrote 1 still mean a page sheet. [[Std Mobile Stream]] [[Std Mobile Navigation]]
+- `Std.Mobile.Navigation` adds `Presenting`, the `PRESENTING` code table and `presentingCode`; `Sheet` gains `style`, and `Shown.sheet` and `TabsShown.sheet` carry the style code. A style change with the same id re-presents the body, which is kept. [[Std Mobile Navigation]]
+- iOS presents the styles through `pudu_sheet_styled` (half sheet: medium and large detents with a grabber); Android sizes the dialog through `PuduNavigator.styled` (full screen fills, half sheet sits at the bottom). Back still reports DISMISSED for any style. [[pudu-ios-navigation]] [[PuduNavigator]] [[PuduBridge]]
+- The fixtures and the Pages and Tabs examples set `style: Navigation.PageSheet` and check that FullScreen encodes as 2 and HalfSheet as 4. Popover is left out. [[Uses Mobile Navigation]] [[Uses Mobile Tabs]] [[Native Pages Example]] [[Tabs Example]]
+
+## 2026-12-01 — Open links in an installed application (#1094)
+
+- `Std.Mobile.System.openInApp` and `Std.Mobile.Stream.follow` ask the platform to open a URL only in an installed application that claims it. FOLLOW (149) answers OPENED: `true` when an application opened the URL, `false` when none claims it or the URL has no scheme. [[Std Mobile System]]
+- The iOS host opens the URL with universal links only; the Android host starts a non-browser intent on API 30 and later, and compares the resolved handler with the default browser below API 30. [[pudu-ios-system]] [[PuduSystem]]
+- The instruction bound is 150 on both hosts. The fixture [[Uses Mobile System]] and the data spec expect 13 held checks. [[Uses Mobile System]]
+>
+## 2026-12-01 — pudu api check classifies API changes (#1084)
+
+- pudu api check --baseline classifies export changes as patch, minor or breaking and refuses a rewritten since (E3112) (#1084). [[Lifecycle Compat]] [[Cli Api]] [[Lifecycle Constants]] [[test/api-check]]
+
+## 2026-12-01 — Lifecycle in documentation, hover, completion and diagnostics (#1084)
+
+- Lifecycle appears in pudu doc JSON and HTML badges, hover, completion tags and the deprecated diagnostic tag (#1084). [[Lifecycle Json]] [[Doc Site]] [[Lsp Feature]] [[Lsp Diagnostics]]
+
+## 2026-12-01 — `pudu api --json` emits schema 2 (#1084)
+
+- `pudu api --json` emits schema 2 with documentation shape and lifecycle (#1084). Each export keeps `module` and `name`, and adds `shape`, `since`, `stability`, `deprecated` and `members`; derive strategies follow as documentation entries. [[Cli Api]]
+
+## 2026-12-01 — Removed names are E3114 (#1084)
+
+- Names a ledger lists as removed are E3114 with the release and replacement (#1084). [[Lifecycle Ledger]]
+
+## 2026-12-01 — Deprecated and unstable uses warn (W3005, W3006); packages accept unstable features in [unstable] features (#1084)
+
+- Imported items, qualified values and qualified types that name a deprecated declaration raise W3005; ones unstable behind a feature the package does not accept raise W3006. At most one warning per use. [[Lifecycle Use]]
+- `[unstable] features = [...]` in `pudu.toml` names the features a package accepts; read once per program. [[Lifecycle Settings]]
+- `Frontend.Syntax.Walk` is the shared expression walk for lint and lifecycle uses. [[Syntax Walk]]
+
+## 2026-12-01 — Exact authority in Std.Http.Server.Security.verifyOrigin
+
+- Std.Http.Server.Security.verifyOrigin compares the origin's authority exactly instead of searching for the host (#1090).
+
+## 2026-12-01 — Named accessibility actions
+
+- `pudu lint` warns on secrets written in source (W7102) and on unsafe without a capability list (W7103); project security audit skill (#1089); the server example draws its CSRF token at run time.
+- Attributes on every declaration kind and module headers; E1064 decided in the checker by the attribute's declaring module (#1084).
+- `View.Acting(tag, names, view)` gives a control named actions VoiceOver and TalkBack offer; running one reports `View.Acted(tag, index)` (instruction 148, event 75) on iOS and Android.
+- Lifecycle collection: inheritance from module header to members, E3107–E3111; lifecycle attributes declared in every module (#1084).
+
+## 2026-12-01 — One incoming-link event, universal links and App Links (#978)
+
+- Every incoming link reaches the program as `View.Linked`: custom schemes, the launching link and iOS universal links on iOS; cold and warm VIEW intents on Android. The duplicate `View.UrlOpened` and host event 70 are retired.
+- `[app] associated-domains` `applinks:` hosts become auto-verified https intent filters on Android.
+- Removed the unread `appConfigScheme` manifest field. refs #978
+
+## 2026-12-01 — Std.Sort on stable sortBy; one-pass sprintf (#1061)
+
+- `Std.Sort` exports (`qsort`, `qsortDesc`, `qsortBy`, `qsortOn`, `nthElement`) now run on the array method `sortBy`, so they are stable. An in-place 3-way introsort builtin was measured and dropped: 0.92 s against 0.65 s for `sortBy` on 512,000 integers natively. [[Std Sort]]
+- `Std.Fmt.sprintf` picks each verb's formatter from a const table and builds its output in one pass; output unchanged. [[Std Fmt]]
+- `UsesStdSortAndPrint` uses `List.partition`, where `partition` lives. refs #1061
+
+## 2026-11-29 — Add Std.Sort (3-way introsort qsort) and extend Std.Fmt / Std.Out print & sprint suite
+
+- Added `Std.Sort` with production 3-way Dutch National Flag introsort (`qsort`,
+  `qsortDesc`, `qsortBy`, `qsortOn`, `isSorted`, `isSortedBy`, `nthElement`
+  quickselect, `partition`, and `dedupSorted`) guaranteeing $O(n \log n)$
+  worst-case time with median-of-3 pivot, insertion sort cutoff, and heapsort
+  fallback.
+- Extended `Std.Fmt` with pure string formatters (`sprint`, `sprintln`,
+  `sprintSep`, `sprintValues`, `sprintf` supporting `%s`/`%v`/`%0`..`%9`/
+  `%%`/`{}`/`{n}`, and `kv`) and `Std.Out` with convenience writers
+  (`println`, `printInline`, `eprintln`, `eprint`, `printf`, `printfln`,
+  `eprintf`, `eprintfln`, `fprintf`, and inline `dbg`).
+- Added `test-fixtures/stdlib/UsesStdSortAndPrint.pudu` verified on both
+  interpreter and native C11 backend.
+  [[Std Sort]] · [[Std Fmt]] · [[Std Out]] · [[UsesStdSortAndPrint Fixture]] refs #1061
+
+## 2026-12-01 — API lifecycle design proposed (#1084)
+
+- Proposed lifecycle metadata through declared attributes (`@since`, `@unstable`, `@stabilized`, `@deprecated`, `@use_instead`), target versions from `package.language`, a removal ledger, schema-2 `pudu api --json` and `pudu api check`; status proposed pending approval. [[API-LIFECYCLE]] · [[ADR-0032-api-lifecycle]] refs #1084
+
+## 2026-12-01 — Native array updates release taken receivers (#1082)
+
+- Array updates whose receiver was moved out of its binding now release that slot right after the helper returns. Before, a body with more than one update site kept every later update's array held twice, so each update copied the whole array and update loops such as `sortBy` grew with the square of the input; 512,000 integers now sort natively in 0.65 s. [[Native Frame Body Tests]] · [[Backend Frame Bodies]] refs #1082
+
+## 2026-11-30 — Location permission header split and decided-kind reporting
+
+- Split the Location and Location Always permission kinds out of `cbits/pudu_ios_permission.h` into `cbits/pudu_ios_permission_location.h`, included after the shared kind and state codes and before the table of kinds. The location manager, its delegate and the settle and request loops now live there.
+- A decided kind (granted, denied, blocked, limited, unavailable) reports PERMISSIONED at once, whatever the application state. Only an undecided kind waits to be asked while active.
+- A fresh location manager's status is trusted only after its first authorization report, or 0.5 s after creation. A waiting location request is answered by the delegate or by the status leaving not-determined (checked every 100 ms for 10 s), whichever comes first.
+- [[pudu-ios-permission-location]] · [[pudu-ios-permission]] · [[Native Toolchain Host Sources]]
+- Moved the Toolbox run to the end of shard 2 in `test/ios-simulator.mjs`, after Showcase. Its notification prompt outlives the app and left every later application on the same device inactive, so Where's location request was never asked and Showcase never reported. [[iOS Simulator Run]]
+
+## 2026-11-29 — Typed Std.Web.Style and Std.Web.Script modules (#1075)
+
+- Added `Std.Web.Style` and `Std.Web.Style.Extended` (`packages/pudu/v0.1/lib/Std/Web/Style.pudu`, `Style/Extended.pudu`) providing a complete, strongly typed, LSP-autocompletable stylesheet DSL covering cascade layers (`@layer`), logical properties, flexbox/grid/subgrid, container queries (`@container`), `@scope`, `@starting-style`, `@font-face`, CSS nesting, anchor positioning, scroll-driven animations, `color-scheme`, `light-dark()`, `oklch()`, `color-mix(in oklab)`, `line-clamp`, `content-visibility: auto`, shadow-boundary selectors, and breakout-safe `<style>` emission.
+- Added `Std.Web.Script` and `Std.Web.Script.Runtime` (`packages/pudu/v0.1/lib/Std/Web/Script.pudu`, `Script/Runtime.pudu`) providing a complete, strongly typed, LSP-autocompletable client behavior and ES2023+ Web Platform compiler with automatic JS/HTML breakout escaping, `replaceChildren()`, `new CustomEvent()`, `AbortSignal.timeout()`/`any()`, `Promise.withResolvers()`, `Object.groupBy()`/`Map.groupBy()`, `toSorted()`/`toReversed()`/`toSpliced()`/`with()`, `TextEncoder`/`TextDecoder`, `scheduler.yield()`, `Trusted Types`, Custom Elements / Declarative Shadow DOM, CSP-nonce `<script>` emission, and `<script type="module">` external module links.
+- Added `test-fixtures/stdlib/UsesWebStyleScript.pudu` covering every public export across all four modules. [[Std Web Style]] · [[Std Web Style Extended]] · [[Std Web Script]] · [[Std Web Script Runtime]] refs #1075
+- Review fixes: delegated listeners check that the matched element stays inside their component; `mergePrograms` keeps each program in its own block scope; `styleElement` neutralizes every `</` in any letter case; keep-last dedupe preserves the cascade and `compactDecls` keeps fallbacks; names, operators, regex and template text are validated or escaped; full JavaScript coverage through `Script.Tree` and `Script.Emit`, with `Script.Page` loading helpers; flat dotted-path builders (`path`, `callAt`, `run`, `setAt`, literals, `when`, `func`, `varDecl`, one-level operators); `Std.Web.Style.Property` lists every CSS property for editor completion; kinds dispatch through enum-keyed factory tables; modules split to stay under 500 lines.
+- The `UsesWebStyleScript` fixture previously referenced nonexistent modules; it now runs with regression checks. A real page script rebuilt with the builders behaved identically to the original in all 12 scenarios. [[Std Web Style]] · [[Std Web Script]] refs #1075
+
+
+## 2026-12-01 — Request regions proposal (#1018)
+
+- Proposed request regions: each HTTP request allocates from a region released in one step when its response is sent, with an escape rule that evacuates region values at every point that keeps them past the request, an evidence plan (forced-mode suite, poisoning, measurement), four phases, status proposed pending Architect approval. [[Request Regions]] refs #1018
+
+## 2026-11-29 — Native iOS/Android Keychain/KeyStore, Power/Thermal telemetry, and Media Picker (#1077)
+
+- Added `Std.Mobile.Secure` (`packages/pudu/v0.1/lib/Std/Mobile/Secure.pudu`), stream encoders `keychain` (145), `powerQuery` (146), and `mediaPick` (147), and event decoders `KeychainValue` (72), `PowerState` (73), and `MediaPicked` (74).
+- Added native iOS implementation (`cbits/pudu_ios_secure.h`) using Apple `Security.framework` Keychain, `UIDevice`/`NSProcessInfo` battery & thermal state, and `PHPickerViewController`/`UIDocumentPickerViewController`, linking `Security`, `Photos`, `PhotosUI`, and `UniformTypeIdentifiers` in `Pudu.Backend.Toolchain.App`.
+- Added native Android implementation (`android/org/pudu/PuduSecure.java` + JNI dispatch) using `AndroidKeyStore` AES-256-GCM, `BatteryManager`/`PowerManager`, and `ACTION_OPEN_DOCUMENT`. [[Std Mobile Secure]] · [[pudu_ios_secure.h]] · [[PuduSecure]] refs #1077
+
+## 2026-11-29 — Five-minute timeout for cold clang smoke-shim and simctl create calls
+
+- Passed `appBuildTimeout` (300s) to cold `xcrun clang` / `--show-sdk-path`
+  invocations and `simulatorTimeout` (300s) to `simctl create` in
+  `test/ios-simulator.mjs` to eliminate `ETIMEDOUT after 120000 ms` flakes on
+  cold macOS runners. [[iOS Simulator Run]] refs #1073
+
+## 2026-11-29 — Layered C11 node arena, O(1) event ring, and frame-cycle mobile hosts
+
+- Replaced `NSMutableArray`/`NSNumber` node tables and per-event `NSArray`
+  boxing in the iOS host with a flat contiguous C11 `pudu_node_slot` arena
+  (`CFTypeRef` bridged without retain/release on reads) and an O(1) C ring
+  buffer (`pudu_event_slot`), wrapped `pudu_ui_apply` in a single disabled-action
+  `CATransaction`, added FNV-1a text hash dedup + `UIFont` style caching,
+  switched startup from `performSelector:afterDelay:0` to immediate
+  `CFRunLoopPerformBlock` + `CFRunLoopWakeUp`, and added split `PUDU_PERF`
+  telemetry (`uikit_boot_ms`, `pudu_init_ms`, `apply_ms`, `nodes`).
+- Replaced per-commit `malloc`/`free` in the Android host with a persistent
+  grow-only commit buffer, batched JNI local frames 16 instructions per
+  `PushLocalFrame`, and added `CLOCK_MONOTONIC` `PUDU_PERF` telemetry.
+  [[iOS Host Adapter]] · [[pudu_ios_nodes.h]] · [[iOS Host Events]] refs #1045
+
+## 2026-11-29 — GPU-composited OPACITY and TRANSFORM instructions + Std.Mobile.Spring physics
+
+- Added zero-layout GPU layer mutation instructions `TRANSFORM` (121: signed
+  milli-unit `translateX`, `translateY`, `scaleX`, `scaleY`, `rotationDeg`) and
+  `OPACITY` (122: `0..1000` permille) on iOS (`UIView.transform` /
+  `UIView.alpha`) and Android (`PuduBridge.transform` / `View.setAlpha`).
+- Added pure Pudu `Std.Mobile.Spring` damped harmonic spring physics solver
+  (120 Hz sub-stepped semi-implicit Euler, interruptible `retarget`, `snappy`/
+  `bouncy`/`gentle`/`stiff` presets, and `milli`/`permille` fixed-point helpers)
+  plus `Std.Mobile.Stream.transform` and `Std.Mobile.Stream.opacity`.
+  [[Std Mobile Spring]] · [[Std Mobile Stream]] · [[iOS Host Adapter]] refs #1051
+
+## 2026-11-29 — Native TOAST (128) floating overlay on iOS & Android and CI push/PR deduplication
+
+- Added native floating toast/banner overlay instruction `TOAST` (128: tone
+  `Info`/`Success`/`Warning`/`Error`, duration in ms, message) rendered with a
+  frosted squircle pill and spring animation on iOS and a native rounded overlay
+  pill on Android, exposed via `Std.Mobile.Stream.toast`.
+- Unified `.github/workflows/ios-simulator.yml` concurrency group to
+  `ios-simulator-${{ github.head_ref || github.ref_name }}` so `pull_request`
+  runs automatically cancel duplicate `push` runs on the same branch.
+  [[Std Mobile Stream]] · [[iOS Simulator CI]] · [[UsesMobileToast Fixture]] refs #1063
+
+## 2026-11-29 — Pudu Native platform essentials (sandbox dirs, locale, custom fonts, fast prefs, keyboard input modes, accessibility announcements)
+
+- Added six production mobile platform essentials across iOS, Android, and
+  `Std.Mobile`:
+  - Sandboxed app directories (`DIRS` 129 -> `61`: Documents, Caches, Temp)
+  - Localization & regional info (`LOCALE` 130 -> `62`: language, region, currency, timezone, 24-hour clock)
+  - Custom runtime font loading (`FONT` 131: CoreText on iOS, `Typeface` on Android)
+  - Fast key-value preferences (`PREF` 132 -> `63`: `NSUserDefaults` on iOS, `SharedPreferences` on Android)
+  - Keyboard & input modes (`INPUT_MODE` 133: email/number/phone/url/decimal keyboards, return key, secure password masking, autocapitalization)
+  - Accessibility announcements & live state query (`ANNOUNCE` 134, `A11Y_QUERY` 135 -> `64`: VoiceOver/TalkBack announcements + reduceMotion, boldText, screenReader, fontScale)
+- Added `Std.Mobile.Essentials`, `pudu_ios_essentials.h`, `PuduEssentials.java`,
+  and `test-fixtures/stdlib/UsesMobileEssentials.pudu`.
+  [[Std Mobile Essentials]] · [[iOS Host Essentials]] · [[Android Host Essentials]] · [[UsesMobileEssentials Fixture]] refs #1065
+
+## 2026-11-29 — Next-gen declarative mobile App DX and iOS/Android platform services (#1067)
+
+- Added `Std.Mobile.App` declarative MVU runtime (`run`, `runWith`) and fluent view builders over `Std.Mobile.View` and `Std.Mobile.Host`.
+- Added `Std.Mobile.Platform`, `pudu_ios_platform.h`, and `PuduPlatform.java` implementing keyboard frame events (`65`), network reachability (`136` → `66`), native WebSockets (`137..139` → `67`), biometric authentication (`140` → `68`), local notifications (`141` → `69`), screen wake-lock & brightness (`142`), native blur/vibrancy (`143`), deep-link URL events (`70`), and unified permissions query (`144` → `71`).
+- Linked `-framework Network`, `-framework LocalAuthentication`, and `-framework UserNotifications` in `Pudu.Backend.Toolchain.App`.
+  [[Std Mobile App]] · [[Std Mobile Platform]] · [[iOS Host Platform]] · [[Android Host Platform]] · [[UsesMobileNextGen]] refs #1067
+
+## 2026-11-29 — Declarative [app] manifest config for Info.plist, PrivacyInfo.xcprivacy, and AndroidManifest.xml
+
+- Added `AppConfig` and `[app]` section parsing to `Pudu.Compiler.Manifest` (`display-name`, `identifier`, `version`, `build`, `scheme`, `orientation`, `permissions`, and usage descriptions).
+- Wired `[app]` configuration from `pudu.toml` into `Pudu.Backend.Toolchain.App` (`infoPlistWithConfig`, `privacyManifest` generating `PrivacyInfo.xcprivacy`) and `Pudu.Backend.Toolchain.Android` (`packageManifestWithConfig`, `compileApkWithConfig`), plus `app/Main.hs`.
+  [[Compiler Manifest]] · [[Backend Toolchain App]] · [[Backend Toolchain Android]] refs #1069
+
+## 2026-11-29 — Store release packaging: App icons, iOS entitlements & signing, and Android release keystores
+
+- Added `Pudu.Backend.Toolchain.Release` with `ReleaseConfig`, Apple `.entitlements` generation (`aps-environment`, `associated-domains`, `sign-in-with-apple`), iOS `AppIcon` staging + `CFBundleIcons` + `PUDU_IOS_SIGN_IDENTITY` / `PUDU_IOS_PROVISIONING_PROFILE` signing, and Android `mipmap-xxxhdpi/ic_launcher.png` + `PUDU_ANDROID_KEYSTORE` release signing.
+- Parsed `icon`, `associated-domains`, `push-environment`, and `sign-in-with-apple` under `[app]` in `Pudu.Compiler.Manifest` and wired them through `app/Main.hs`, `App.hs`, and `Android.hs`.
+  [[Backend Toolchain Release]] · [[Backend Toolchain App]] · [[Backend Toolchain Android]] refs #1071
+
+## 2026-11-29 — 3-shard parallel iOS Simulator CI with overlapped cold boots and -O1 compiler
+
+- Sharded `.github/workflows/ios-simulator.yml` across 3 parallel runners
+  (`shard: [1, 2, 3]`) and switched the CI compiler build to `-O1` (cached in
+  `ios-dist-O1-*`) so every `pudu build` executes 3–4x faster.
+- Updated `test/ios-simulator.mjs` to accept `--shard=1/3|2/3|3/3`, overlap
+  private iPhone/iPad simulator cold boots (`simctl bootstatus -b`) with
+  parallel `.app` and `refusedApp` prebuilds (`runPool`), and skip booting an
+  unused iPhone simulator on the iPad/fallback shard.
+  [[iOS Simulator CI]] · [[iOS Simulator Run]] refs #1047
+
+## 2026-11-28 — Cached Android host artifacts and allocation-free Mobile.Stream encoding
+
+- `Pudu.Backend.Toolchain.Android` now caches the compiled NDK C JNI host object (`pudu_android_host.o`), dexed `org.pudu.*` Java host (`classes.dex`), and RSA-2048 debug signing keystore (`build.jks`) via `Pudu.Backend.Toolchain.Cache`, eliminating redundant NDK/JVM/keytool work on APK rebuilds and enabling in-place `adb install -r` upgrades.
+- `Std.Mobile.Stream` eliminates per-word intermediate 4-byte array allocations in `words` and uses bulk `concat` in `texted`/`field` for lower-allocation 120 Hz frame encoding.
+
+## 2026-11-29 — 120 Hz ProMotion CADisplayLink and Android Choreographer vsync frame ticks
+
+- Added hardware-paced display-link frame ticks (`FRAME` instruction 120,
+  `TICK` event 60) on iOS via `CADisplayLink` with ProMotion
+  `CAFrameRateRange` (coalescing unread ticks so animations never backlog) and
+  on Android via `Choreographer.FrameCallback` in `PuduBridge.java`.
+- Added `Std.Mobile.Stream.frame(out, active, preferredHz)`,
+  `Std.Mobile.View.Event.Tick(UInt32, Int64)`, and `Std.Mobile.Events` decoding.
+  [[iOS Host Motion]] · [[Std Mobile Stream]] · [[Std Mobile Events]] refs #1049
+
+## 2026-11-29 — Native BOX surface styling (background, squircle radius, border, padding, elevation)
+
+- Added fixed-point `BOX` (123) view-stream instruction for native card, pill,
+  and container surface styling on iOS (`CALayer` continuous squircle
+  `cornerCurve`, border, drop shadow, and `UIStackView` `layoutMargins`) and
+  Android (`GradientDrawable`, `View.setPadding`, and Material 3
+  `View.setElevation`).
+- Added `Std.Mobile.Stream.box` and `test-fixtures/stdlib/UsesMobileBox.pudu`.
+  [[Std Mobile Stream]] · [[iOS Host Adapter]] · [[UsesMobileBox Fixture]] refs #1053
+
+## 2026-11-29 — Native LAYOUT instruction (width, height, spacing, alignment, distribution, visibility)
+
+- Added fixed-point `LAYOUT` (124) view-stream instruction for deterministic
+  native sizing, stack gap spacing, alignment, distribution, and visibility on
+  iOS (in-place AutoLayout width/height constraints + `UIStackView` spacing/
+  alignment/distribution + `view.hidden`) and Android (`LayoutParams` +
+  `LinearLayout` divider/gravity + `View.GONE`).
+- Added `Std.Mobile.Stream.layout` and `test-fixtures/stdlib/UsesMobileLayout.pudu`.
+  [[Std Mobile Stream]] · [[iOS Host Adapter]] · [[UsesMobileLayout Fixture]] refs #1055
+
+## 2026-11-29 — Zero-overhead native 2D GPU Canvas (CANVAS kind 30 + DRAW 125)
+
+- Added native 2D vector drawing surface `CANVAS` (kind 30) and atomic
+  display-list instruction `DRAW` (125: `CLEAR`, `RECT`, `RRECT`, `CIRCLE`,
+  `LINE`, `ARC` in fixed-point milli-points and packed RGBA) backed by
+  CoreGraphics/Metal (`PuduCanvasView`) on iOS and Hardware `Canvas`/Skia on
+  Android with zero third-party dependencies.
+- Added `Std.Mobile.Canvas`, `Std.Mobile.Stream.CANVAS`, `Std.Mobile.Stream.draw`,
+  and `test-fixtures/stdlib/UsesMobileCanvas.pudu`.
+  [[Std Mobile Canvas]] · [[Std Mobile Stream]] · [[UsesMobileCanvas Fixture]] refs #1057
+
+## 2026-11-29 — Programmatic FOCUS (126) and SCROLL_TO (127) on iOS and Android
+
+- Added `FOCUS` (126) for programmatic keyboard focus/blur (`becomeFirstResponder`/
+  `resignFirstResponder` on iOS; `requestFocus`/`InputMethodManager` on Android)
+  and `SCROLL_TO` (127) for smooth scrolling to a milli-point Y offset on
+  `SCROLL` or 0-based item index on `LIST`.
+- Added `Std.Mobile.Stream.focus`, `Std.Mobile.Stream.scrollTo`, and
+  `test-fixtures/stdlib/UsesMobileFocusScroll.pudu`.
+  [[Std Mobile Stream]] · [[iOS Host Adapter]] · [[UsesMobileFocusScroll Fixture]] refs #1059
+
+## 2026-11-28 — Cached iOS host object and parallel iOS simulator suite
+
+- `Pudu.Backend.Toolchain.App` now compiles the embedded Objective-C iOS host (`pudu_ios_host.m`) into a content-addressed cached object (`pudu_ios_host.o`) via `Pudu.Backend.Toolchain.Cache`, eliminating redundant UIKit/Foundation header recompilation on every `pudu build --app`.
+- `test/ios-simulator.mjs` now builds example and refusal `.app` bundles in parallel, reuses built `.app` bundles across iPhone, iPad, and fallback-iOS simulator runs, and retries `refusedApp` when `simctl launch --console-pty` drops stderr; `.github/workflows/ios-simulator.yml` caches `~/.cache/pudu`.
+
+## 2026-11-28 — Unmatched refutable patterns, default parameters, and qualified call operands drop owned values
+
+- Unmatched owned subjects in `if let`, `let ... else`, and `while let` now drop
+  their payloads before the `else`, fallback, or loop exit runs in both the
+  interpreter and native backend; default parameter expressions are walked by
+  ownership checking so violations are refused and owned locals/temporaries are
+  marked; and qualified calls mark their arguments with `consumeOwned` so early
+  exits in later arguments drop earlier owned temporaries.
+  [[Type Ownership]] · [[Compiler Lower Match]] · [[Eval Loop]] ·
+  [[Backend Drop Programs]] refs #1028
+
+## 2026-11-28 — Early exits in later operands drop earlier owned temporaries
+
+- `captureOwnedOperands` now unwraps owned temporary `CoreBlockValue`s and keeps
+  their already-adopted owner local live across subsequent operands instead of
+  emptying it into a fresh local via `CoreTakeLocal`. Previously, an early exit
+  (`?`, `return`, `break`, or `continue`) in a later operand of a record, tuple,
+  sum, or call dropped the emptied temporary local instead of the live value,
+  silently skipping the drop. Added two-engine regression coverage in
+  [[Backend Drop Programs]]. [[Compiler Lower Drop]] refs #1028
+
+## 2026-11-28 — A lambda's own parameter is not a capture
+
+- A lambda's parameter that carries the same name as an enclosing binding is
+  the parameter, not a capture of the enclosing copy. The native path captured
+  the enclosing name and bound it over the parameter, so the lambda answered
+  with the enclosing value — and refused outright when the two names had
+  different types. The whole-language program found it, and the closure
+  programs now carry the same spelling, another type, and a lambda written
+  inside a lambda. refs #1028
+
+## 2026-11-28 — The refusal audit reads every refusal
+
+- The refusal scanner now finds a refusal whose message is interpolated as
+  well as one written as a literal, and audits the frame lowering beside the
+  emitter and the source lowering, so the native path's own refusals are all
+  in the inventory. The check compares the inventory by equality and reads the
+  per-area family counts from the comparison table, so a stale row or a
+  drifting count fails the gate. The audit carries 283 branches in 268 kinds
+  across 49 sites and 53 families. refs #1028
+
+## 2026-11-28 — A dispatch subject in a runtime choice
+
+- A mutable receiver holds a choice of the concrete types assigned to it, so a
+  native copy of a `dynamic Trait` body reads a choice where the facts name
+  the trait's sum. Each alternative of that choice is the variant of the type
+  it carries, so the dispatch match reads the trait's own variants and the
+  native build answers the stored dynamic callable the interpreter does
+  instead of refusing a variant pattern on a value without variants. refs #1028
+
+## 2026-11-27 — Dynamic dispatch in a runtime copy
+
+- A call that gives a `dynamic Trait` parameter a value with another runtime
+  layout gets a native copy of the callee; the copy holds the concrete value
+  while the body's facts still name the trait's sum. The receiver is put back
+  in its variant before the dispatch match, so the native build answers the
+  dynamic call the interpreter does instead of refusing a variant pattern on a
+  value without variants. refs #1028
+
+## 2026-11-27 — Refusal audit
+
+- [[Native Refusal Audit]] compares every explicit refusal branch in the native compilation path with the coverage ledger: the inventory is generated from the sources, every site names the ledger area that owns it, and a gate fails when a branch appears that the page does not record. refs #1028
+
+## 2026-11-27 — Ownership documents
+
+- The ownership documents describe the transfer list rather than the removed 32-position transfer mask. refs #1028
+
+## 2026-11-27 — Callback width
+
+- The native callback runtime refuses no argument count: thirty-two cells live on the C stack, a wider call allocates the array on the heap and releases it as soon as the callee's frame holds the arguments. A foreign callback at the bridge's declared width (the context and thirty-one values) is answered identically by the interpreter and the native build. refs #1028
+
+## 2026-11-27 — Preserve drop glue type identity
+
+- Keep distinct nominal module/type paths on distinct native drop glue functions; add interpreter/native conformance coverage for identities that collide under punctuation sanitization. refs #1028
+- Break the `MethodValue → Loan → Drop → Method` module cycle via `dropTarget` in `Lower.Drop`, take owned temporary locals once (`CoreTakeLocal`), drop parameters in reverse declaration order, capture owned operands before `CoreNeverType` stops in aggregates, and keep moved arguments in interpreter temporary drop scopes across depth-limit refusals. refs #1028
+
+## 2026-11-28 — UDP, Unix Domain Sockets, DNS, and SSRF-Pinned Connect
+
+- Added `Std.Net.Transport` backed by `Pudu.Backend.Runtime.Host.NetExtra` and `Pudu.Eval.Socket`: UDP datagrams (`bindUdp`, `sendTo`, `recvFromWithin`), owner-restricted (`0600`) Unix domain sockets (`listenUnix`, `connectUnix`), explicit DNS resolution (`resolveHost`), TCP socket options (`setNoDelay`, `setKeepAlive`), and DNS-rebinding-immune SSRF-safe connect (`isPublicIp`, `connectSafe`).
+
+## 2026-11-28 — Asymmetric Cryptography (HKDF, X25519, Ed25519, EdDSA JWT)
+
+- Added zero-dependency constant-time C11 + `crypton` interpreter kernels for RFC 7748 X25519 (rejecting all-zero small-order shared secrets) and RFC 8032 Ed25519 (enforcing canonical `S < L`, `y < p`, and small-order key rejection), RFC 5869 HKDF-SHA256 in `Std.Crypto`, and `Ed25519Key` (`EdDSA`) in `Std.App.Jwt`.
+
+## 2026-11-28 — Hardened WebSocket, SSE, JWT, Trace Context, Random floats, Math helpers, and Barrier
+
+- Added `Std.Http.WebSocket` (RFC 6455 handshake + frame codec hardened against CSWSH, smuggling, micro-fragment OOM, and length bypasses), `Std.Http.Sse` (WHATWG SSE hardened against CRLF/NUL splitting and unbounded line/event DoS), `Std.Auth.Jwt` (HS256 strictly whitelisted, constant-time HMAC, claim validation), and `Std.Trace` (W3C `traceparent`).
+- Added `Std.Random` floating-point draws (`float`, `floatBetween`, Box-Muller `normal`), `Std.Math.Float` (`approxEqual`, `log`, `sign`, `smoothstep`, `remap`), and reusable `Barrier` in `Std.Concurrent.Coordinate`.
+  [[Std Http WebSocket]] · [[Std Http Sse]] · [[Std Auth Jwt]] · [[Std Trace]] · [[Uses Web Security Math]]
+
+## 2026-11-28 — Production core stdlib: C11 atomics, RwLock, buffered streams, walkDir, Timer, and channel patterns
+
+- Added C11 `<stdatomic.h>` lock-free `AtomicInt`/`AtomicBool` and writer-preference `RwLock` in both interpreter and native C11 runtime (`Pudu.Backend.Runtime.Host.Atomic` + `Std.Sync`).
+- Added `Std.Io.Stream` (`Reader`/`Writer` traits, `MemoryReader`/`MemoryWriter`, bypass-copy `BufReader`/`BufWriter`, `LimitReader`, `TeeReader`, bounded `copy`/`copyN`/`readAll`).
+- Added iterative, symlink-cycle-safe `Std.Fs.walkDir`, drift-free monotonic `Std.Concurrent.Timer` (`Ticker`, `sleepCancelable`), and `Std.Channel` `OneShot`, `Watch`, and `selectTwoWithin`.
+  [[Backend Runtime Host Atomic]] · [[Std Io Stream]] · [[Std Concurrent Timer]] · [[Uses Production Core]]
+
+## 2026-11-28 — Fast native number parsing and stdlib parsers
+
+- Added `Str.toIntRadix(radix)` (bases 2–36) in both the interpreter and native C11 backend, optimized `pudu_text_int_read` with SWAR 8-digit chunking and division-free `cutoff`/`cutlim` overflow checks, and optimized `pudu_text_float_read` with Clinger's exact binary64 fast path and a stack-buffered `strtod` fallback.
+- Added `Std.Bool.parse`/`parseOr`, `Std.Math.Float.parse`/`parseOr`, `Std.Text.parseInt`/`parseIntRadix`/`parseFloat`/`parseDecimal`/`parseBool` and width-checked `parseInt8`..`parseUInt64`, `Std.Text.Parse.radix`/`float`/`decimal`, and delegated `Std.Text.wholeOf`/`countOf` to `Str.toInt` (fixing `INT64_MIN`).
+  [[Eval Builtin TextNumber]] · [[Native Text Number]] · [[Std Text]] · [[Std Text Parse]] · [[Std Bool]] · [[Std Math Float]]
+
+## 2026-11-26 — Buffer bounds and counted kernel corpus
+
+- Interpreter buffer bounds no longer overflow near the Int maximum (#1023); the counted-allocation run now loads library-importing programs and covers the flat table and the JSON/XML/CSV and binary codecs (#1022). Undisposed `Sync` cells are released at program exit (#1026); the counted run also counts `realloc`. The Records, tuples, sums and collections row is Implemented after an independent review.
+- Independent review of the kernel promotion recorded on the PR; the native-kernels handoff is closed. refs #1022
+
+## 2026-11-26 — User drop and moves on every exit path
+
+- Checker ownership walk, interpreter drop scopes, and native drop glue/drop tables; two-engine traces cover normal exit, return, break, continue, `?`, matches, replacement and stops. refs #1028
+- Async functions and async lambdas hand owned parameters to their task, which drops them when it ends. refs #1028
+- Owning tasks are awaited where they are made (E4010); a value that needs drop is not used where a type parameter stands (E4011); payload-free variants of sums that need drop build. refs #1028
+- E4011 is decided at every instantiation of a generic value, so function values, qualified calls, method type parameters and borrows cannot carry a value that needs drop into a generic body; an async method taking self by value is covered by E4010. refs #1028
+- `Self` is a type parameter like any other: a trait default inherited by an implementation whose target needs drop is refused at that implementation, and a dereference or a pattern over a borrow cannot move a value that needs drop out of it (E4012). refs #1028
+- An awaited result that needs drop belongs to the scope that awaited it, and is dropped when that scope ends. refs #1028
+
+## 2026-11-25 — In-place map and set updates
+
+- Map and set insert, put and remove on a value held once rewrite its own tree; the Maps benchmark went from 0.21 s to 0.09 s natively. refs #1019
+
+## 2026-11-25 — Server rendering without repeated work
+
+- Word-at-a-time escaping, kept closed markup, identity-kept rendered text, and a header-pair kernel. refs #1021
+
+## 2026-11-25 — Ledger audit probes
+
+- Two-engine programs for each Partial ledger claim; qualified calls through another module's callable constant compile natively. refs #1022 refs #1020
+- Native comparisons between a sequence's array held as a runtime choice and an empty array literal compare their elements, as the interpreter does. refs #1024
+
+## 2026-11-25 — Borrowed local operands
+
+- Native operations that only read an operand read a local in its own slot instead of a retained copy. refs #1008
+
+## 2026-11-25 — Kept HTML fragments
+
+- `Std.Html.Memo` keeps rendered fragments by key in a shared cache, so page chrome that is the same on every request is built and rendered once; a page with a 24-link footer renders 9× faster natively. refs #1013
+
+## 2026-11-25 — Parallel C units
+
+- Large native programs compile as concurrent C units linked with ThinLTO; the website's native build went from about 92–104 s to about 50 s with identical pages. refs #1003
+
+## 2026-11-25 — URL component kernel
+
+- `Std.Url.encodeComponent` percent-encodes through the `urlEncodeComponent` kernel in one pass and returns unchanged text without allocating; a million encodes went from 1.83 s to 0.06 s natively. refs #1007
+
+## 2026-11-25 — Void base element
+
+- Native HTML rendering treats `base` as a void element, as the interpreter does; a new parity program covers every void element, lists and a wide set of attributes. refs #1014
+
+## 2026-11-25 — ASCII text case
+
+- Native `toUpper` / `toLower` map ASCII text through a 128-entry table and return unchanged ASCII text without allocating; a loop of ASCII case calls went from 1.58 s to 0.19 s. refs #1001
+
+## 2026-11-25 — Always-fitting conversions
+
+- Native `convertInteger` into a kind that holds every value of the operand's kind widens directly, and `Option.unwrapOr` over such a conversion builds no option and makes no call. refs #1004
+
+## 2026-11-25 — Kept native constants
+
+- Build boxed folded constants once per run and keep them in a shared cell,
+  so every read of one constant is the same value and is not rebuilt.
+  [[Compiler Lower Constant]] · [[Compiler Frame Body]] · [[Backend Emit State]] refs #999
+- Cut a typical browser request-head parse from 21.6 µs to 8.8 µs natively, as
+  `isToken`, `parseRequestLine` and `Std.Http.methodFrom` no longer rebuild their tables.
+  [[Backend Emit Frame Value]] refs #999
+- Add a parity test that a kept aggregate constant is the same at every read and that updates copy it. refs #999
+
+## 2026-11-25 — Native HTML rendering
+
+- Render a page in one native pass with escaping fused into the copy.
+  [[Native HTML Kernel]] · [[Eval Html Render]]
+- Std.Html render and document call the htmlRender kernel; the RenderBench workload (2000 medium + 100 heavy pages) dropped from 28.4 s to 0.07 s natively, with output identical to the interpreter.
+- The HTML kernel writes into the text it returns and sizes its buffer from the last render on the thread; RenderBench 0.07 s → 0.05 s.
+
+## 2026-11-24 — Native ownership
+
+- Run the property suite on every core with a content-addressed compile cache.
+  [[Test Parallel Runner]] · [[Test Compile Cache]]
+- Record the caller move and argument transfer design.
+  [[NATIVE-OWNERSHIP]]
+- Move the final read of a counted local in a function's tail.
+  [[Compiler Lower Tail Move]]
+- Add to a MultiMap held once in place.
+  [[Backend Emit Multi Map]] · [[Compiler Lower Multi Map]]
+
+## 2026-11-24 — Native dispatch and lowering parity
+
+- Keep checked trait members with their trait on held receivers.
+  [[Compiler Lower Method]] · [[Compiler Lower Body]] · [[Compiler Lower Text]]
+- Lower each sortBy comparison site with its own locals.
+  [[Compiler Lower Sort]] · [[Compiler Lower Array Loop]]
+- Declare range method operands once around both materializers.
+  [[Compiler Lower Range]]
+- Widen a reduction accumulator to a later callback result.
+  [[Compiler Lower Array Loop]]
+- Adapt ordinary stored callbacks to held traversal items.
+  [[Compiler Lower Lambda]]
+- Stop range-keyed loan writeback from widening slots.
+  [[Compiler Lower Place]] · [[Compiler Lower Loan]]
+- Restrict held-receiver test programs to forms evaluation accepts.
+  [[Backend Rendering Callable Programs]]
+- Fold store keys into one signed word.
+  [[Compiler Lower Keyed]]
+- Name array storage by capacity so release never misses a heap buffer.
+  [[Backend Runtime Array]]
+- Repair test programs that checking or parsing rejects.
+  [[Backend Rendering Callable Programs]]
+
+## 2026-11-24 — Held builtin member values (#956)
+
+- Bind a builtin method to the selected receiver and apply its own callable
+  layout and argument-count diagnostic at the saved invocation.
+  [[Compiler Lower Method Value]] · [[Compiler Lower Default]]
+- Keep open traversal captures and specialize their invocation from the
+  retained callback or seed, including when they serve as traversal callbacks.
+  [[Compiler Lower Lambda]] · [[Compiler Lower Array Loop]]
+- Compare bound builtin methods by family, member, and receiver value
+  across capture layouts. [[Compiler Lower Method Value]] ·
+  [[Native Aggregate Emission]]
+- Preserve a retained traversal callback's actual result layout.
+  [[Compiler Lower Method Value]]
+- Specialize a concretely typed bound traversal used as a callback.
+  [[Compiler Lower Lambda]] · [[Compiler Lower Array Loop]]
+
+## 2026-11-24 — Native emission performance
+
+- Use fixed frame storage for small non-suspending entries. Reuse storage
+  for decimal digit pairs and adjacent text views.
+  [[Backend Frame Runtime]] · [[Native Text Runtime]]
+- Pass eligible records and tuples as borrowed pointers through typed calls.
+  [[Backend Typed Integer Calls]]
+- Find MultiMap groups and occurrence counts once per update.
+  [[Compiler Lower Multi Map]]
+- Track reported native runtime costs and record the baseline, semantic
+  guarantees, and regression evidence needed for each fix.
+  [[Native Emission Performance]]
+- Reuse unique array receivers with total scalar operands, allocate small
+  arrays in one block, and recycle storage for small sequential heap calls.
+  [[Native Arrays]] · [[Backend Frame Runtime]]
+- Skip redundant receiver retains for local array indexing, admit floating
+  signatures to typed calls, and build JSON values during validation.
+  [[Compiler Frame Body]] · [[Backend Typed Integer Calls]] · [[Native JSON Kernels]]
+- Bind payloads directly when a freshly constructed scalar variant has a
+  known matching arm. [[Compiler Frame Match]]
+- Emit local frame branches and reuse exclusively owned ordered tree nodes.
+  [[Backend Frame Bodies]] · [[Native Persistent Trees]]
+- Keep small host registries inline and index only the current live token
+  range. [[Native Host State]]
+- Keep zero-byte and one-byte copies in immutable text storage, and select
+  elementwise lane operations before entering their loops.
+  [[Native Text Runtime]] · [[Native Host Lanes]]
+- Use typed arithmetic for signed 8-, 16-, and 32-bit direct calls.
+  [[Backend Typed Integer Calls]]
+- Dispatch distinct variant arms by numeric tag and keep ordinary guard and
+  payload-failure behavior. [[Compiler Frame Match]]
+
+## 2026-11-23 — Held member reads (#956)
+
+- Read the selected record or named variant field and preserve
+  declared methods and missing-member diagnostics.
+  [[Compiler Lower Record]]
+
+## 2026-11-23 — Held record updates (#956)
+
+- Evaluate record-update fields before validating the held base.
+  Preserve the held record owner and existing fields.
+  [[Compiler Lower Record]]
+
+## 2026-11-23 — Concrete held aggregate construction (#956)
+
+- Preserve concrete field, element and key layouts during record
+  and collection construction. [[Compiler Lower Record]] ·
+  [[Compiler Lower Array]] · [[Compiler Lower Keyed]]
+
+## 2026-11-23 — Native layout warning cleanup (#956)
+
+- Disambiguate projection and output states in loan publication and
+  async entry reporting. [[Compiler Lower Method]] ·
+  [[Compiler Lower Function Body]]
+
+## 2026-11-23 — Concrete held writes (#956)
+
+- Discover writable layouts required by concrete replacements
+  through local, field and indexed places. [[Compiler Lower Place]]
+
+## 2026-11-23 — Concrete held call arguments (#956)
+
+- Specialize named and retained callables for a concrete held
+  argument layout. [[Compiler Lower Generic]] · [[Compiler Lower Lambda]]
+
+## 2026-11-23 — Retained positional constructors (#956)
+
+- Emit stored positional constructors with variant identity and
+  native call bodies. [[Compiler Lower Sum]] · [[Core Closure Identities]]
+
+## 2026-11-23 — Concrete held sum payloads (#956)
+
+- Preserve the layout of a concrete held value in a positional or
+  named sum field. [[Compiler Lower Sum]]
+
+## 2026-11-23 — Native callable compilation (#956)
+
+- Read the specialized signature in a lent call and remove redundant
+  callable lowering bindings. [[Compiler Lower Method]] ·
+  [[Compiler Lower Lambda]]
+
+## 2026-11-23 — Held branch results (#956)
+
+- Join the actual returned layouts of if and match arms and project
+  only the value from the selected arm. [[Compiler Lower Control]]
+
+## 2026-11-23 — Held break values (#956)
+
+- Settle value-producing loop destinations from their reachable break
+  layouts, including labelled exits. [[Compiler Lower Control]]
+
+## 2026-11-23 — Held runtime conditions (#956)
+
+- Validate held Bool operands in branches, loops and short-circuit
+  operators. Evaluate a non-Bool match guard before falling through.
+  [[Compiler Lower Control]] · [[Compiler Lower Match]]
+
+## 2026-11-23 — Native warning cleanup (#956)
+
+- Disambiguate locally scoped operator diagnostics and method providers.
+  [[Compiler Lower Scalar]] · [[Compiler Lower Method Value]]
+
+## 2026-11-23 — Mutable destructuring slots (#956)
+
+- Keep tuple, record and sequence bindings writable across held
+  layout changes. [[Compiler Lower Place]] · [[Compiler Lower Tuple]] ·
+  [[Compiler Lower Match]]
+
+## 2026-11-23 — Structural patterns on held payloads (#956)
+
+- Match anonymous record fields on named sum payloads and preserve
+  the layouts of successful captures. [[Compiler Lower Match]]
+
+## 2026-11-23 — Canonical pattern owners (#956)
+
+- Require the checked declaration identity for constructors and named
+  record patterns, including held values from another module.
+  [[Compiler Lower Match]]
+
+## 2026-11-23 — Held sequence state and results (#956)
+
+- Preserve changes to cursor layout between calls and check the held
+  advance result before binding a loop item. [[Compiler Lower For]] ·
+  [[Backend For Programs]]
+
+## 2026-11-23 — Native lowering compilation (#956)
+
+- Correct the held equality guard and disambiguate local names in
+  destructuring and text position conversion. [[Compiler Lower Scalar]] ·
+  [[Compiler Lower Tuple]] · [[Compiler Lower Text]]
+
+## 2026-11-23 — Held iteration sources (#956)
+
+- Select iteration from the retained source and skip impossible
+  binders. Report noniterable values at the loop after evaluating the
+  source. [[Compiler Lower For]] · [[Compiler Lower Match]]
+
+## 2026-11-23 — Type-only module qualifiers (#993)
+
+- Report missing constructor exports through modules that publish only
+  types. Keep alias types usable with their original constructors.
+  [[Type Check Rule]] · [[Type Check Pattern]] · [[Program Graph Spec]]
+
+## 2026-11-23 — Nested alternative binding layouts (#956)
+
+- Project private captures into shared slots after structural success.
+  Guards, bodies and enclosing statements read those slots.
+  [[Compiler Lower Match]] · [[Compiler Frame Match]]
+
+## 2026-11-23 — Escaping refutable bindings (#956)
+
+- Project bindings from successful held alternatives into enclosing
+  slots. Keep the fallback in the original scope. [[Compiler Lower Match]]
+
+## 2026-11-23 — Held shapes in refutable patterns (#956)
+
+- Select each held match subject before testing arms and guards.
+  Report the actual subject kind when a sequence binding fails.
+  [[Compiler Lower Match]]
+
+## 2026-11-23 — Held destructuring subjects (#956)
+
+- Match tuple and record bindings against the retained subject.
+  Publish binding layouts after success and report E7013 at the
+  original pattern. [[Compiler Lower Tuple]]
+
+## 2026-11-23 — Runtime receivers in tuple-checked reads (#956)
+
+- Dispatch tuple-checked indexing on the held receiver. Keep
+  direct literal slot reads on tuples and runtime bounds diagnostics
+  for shorter held tuples. [[Compiler Lower Slice]]
+
+## 2026-11-23 — Held range keys in bracket reads (#956)
+
+- Select indexing or slicing from the retained key for ordinary
+  reads, receiver preparation, and mutable arguments.
+  [[Compiler Lower Slice]] · [[Compiler Lower Place]]
+
+## 2026-11-23 — Exact writable array indices (#956)
+
+- Retain exact integer keys through indexed assignment and loans.
+  Keep bounds and wrong-kind diagnostics at the read or store.
+  [[Compiler Lower Place]]
+
+## 2026-11-23 — Mutable receivers through builtin dispatch (#956)
+
+- Retain receiver places across text and collection member selection.
+  The selected nominal method can publish its final through the
+  original place. [[Compiler Lower Place]] · [[Compiler Lower Text]]
+
+## 2026-11-23 — Mutable declared receiver selection (#956)
+
+- Select the held declaration before preparing argument loans.
+  Retain indexed receiver places for ordered writeback.
+  [[Compiler Lower Method]] · [[Compiler Lower Loan]]
+
+## 2026-11-23 — Mutable finals through ordinary callable types (#956)
+
+- Preserve places for held callables with mutable parameters.
+  Collection callbacks return the ordinary result and release their
+  finals. [[Compiler Lower Lambda]] · [[Compiler Lower Loan]] ·
+  [[Compiler Lower Array Loop]]
+
+## 2026-11-23 — Selected indirect mutable arguments (#956)
+
+- Retain argument places in order and use the selected callable's
+  defaults and exclusive positions when publishing finals.
+  [[Compiler Lower Loan]] · [[Compiler Lower Default]]
+
+## 2026-11-23 — Selected indirect callable arity (#956)
+
+- Use the retained callable's argument profile for ordinary indirect
+  calls and collection traversal. Preserve the named arity diagnostic
+  after supplied effects. [[Compiler Lower Default]] · [[Compiler Lower Lambda]]
+
+## 2026-11-23 — Declared method argument counts (#956)
+
+- Forward written argument counts through direct and stored methods.
+  Keep default evaluation and missing parameter diagnostics in
+  declaration order. [[Compiler Lower Default]] · [[Compiler Lower Method Value]]
+
+## 2026-11-23 — Held declared method values (#956)
+
+- Capture the selected receiver and retain its bound signature or field
+  value across later reads. [[Compiler Lower Method Value]]
+
+## 2026-11-23 — Held declared method calls (#956)
+
+- Select the held ordinary method before arguments and preserve its
+  result layout. [[Compiler Lower Method]] · [[Compiler Lower Body]]
+
+## 2026-11-23 — Traversal callback defaults (#956)
+
+- Pass the selected callback's supplied count and retain parameter
+  diagnostics. [[Compiler Lower Array Loop]] · [[Compiler Lower Default]]
+
+## 2026-11-23 — Traversal callback validation (#956)
+
+- Preserve callback invocation failures and predicate result handling
+  in array and range traversal. [[Compiler Lower Array Loop]]
+
+## 2026-11-23 — Held collection arguments and strides (#956)
+
+- Validate selected collection arguments at runtime. Preserve exact
+  positive range strides and their result count. [[Compiler Lower Arguments]] ·
+  [[Native Range Runtime]]
+
+## 2026-11-23 — Held native collection members (#956)
+
+- Select array, keyed and range methods on the retained receiver
+  before evaluating their arguments. [[Compiler Lower Body]]
+
+## 2026-11-23 — Exact dynamic Int payloads (#956)
+
+- Retain exact Int payloads through trait dispatch, bound methods and
+  mutable receiver finals. [[Compiler Lower Dynamic]] · [[Compiler Lower Method]]
+
+## 2026-11-23 — Exact native Int identity (#956)
+
+- Preserve Int runtime identity for wider range members across
+  frames, arithmetic and conversions. [[Compiler Lower Scalar]]
+
+## 2026-11-23 — Exact stored range bounds (#956)
+
+- Store original endpoint values, compute finite extents and sums
+  exactly, and stream range loops. [[Native Range Runtime]] · [[Compiler Lower For]]
+
+## 2026-11-23 — Exact native slice bounds (#956)
+
+- Check written endpoints at their original width and share the slice
+  bounds logic with stored keys. Preserve endpoint validation order.
+  [[Compiler Lower Slice]]
+
+## 2026-11-23 — Wider native integer positions (#956)
+
+- Preserve held integer counts and positions for text, bytes, and
+  scalar indexing. Check exact view bounds and group shape before
+  narrowing. [[Compiler Lower Arguments]] · [[Compiler Lower Bytes]]
+
+## 2026-11-23 — Selected native arguments (#956)
+
+- Select held method and text-view operands and preserve invocation
+  diagnostics. Validate selected byte-construction elements in order.
+  [[Compiler Lower Arguments]] · [[Compiler Lower Bytes]]
+
+## 2026-11-23 — Selected text and byte receivers (#956)
+
+- Dispatch methods, bound member reads and indexing on the held
+  receiver layout. Preserve failure spans and operand ordering.
+  [[Compiler Lower Text]] · [[Compiler Lower Slice]]
+
+## 2026-11-23 — Stored mutable parameter layouts (#956)
+
+- Settle later writes in lifted and bound callable parameters while
+  preserving their captured environments. [[Compiler Lower Loan]]
+
+## 2026-11-23 — Mutable slot layout discovery (#956)
+
+- Settle mutable storage from later writes, including nested updates
+  and writeback through named loans. [[Compiler Lower Place]]
+
+## 2026-11-23 — Native mutable loan layouts (#956)
+
+- Select exact layouts for native mutable call arguments and publish
+  their finals through the original places. [[Compiler Lower Loan]]
+
+## 2026-11-23 — Native task result layouts (#956)
+
+- Settle native layouts for internal async bodies and their task
+  closures. Preserve selected failures across awaits and joins.
+  [[Compiler Lower Lambda]] · [[Compiler Lower Scope]]
+
+## 2026-11-23 — Native keyed collection layouts (#956)
+
+- Preserve runtime key and value layouts in maps, sets and indexed
+  stores, including lookup, updates and traversal. [[Compiler Lower Keyed]]
+
+## 2026-11-23 — Native sum payload layouts (#956)
+
+- Preserve runtime alternatives in positional and named sum
+  constructors, payload patterns, and early failure propagation.
+  [[Compiler Lower Sum]] · [[Compiler Lower Try]]
+
+## 2026-11-23 — Native tuple and record layouts (#956)
+
+- Preserve runtime alternatives in tuple members and nominal record
+  fields. Project branch results into a shared layout and keep retained
+  fields through updates. [[Compiler Lower Record]] · [[Compiler Lower Tuple]]
+
+## 2026-11-22 — Stored method and builtin layouts (#956)
+
+- Retain receiver captures when a stored synchronous method needs
+  different native inputs. Render, write and report panic using the
+  actual input layout of a stored builtin. [[Compiler Lower Method Value]]
+
+## 2026-11-22 — Stored native callbacks (#956)
+
+- Reuse captured values when a stored callback needs a different native
+  input layout. Indirect calls and array traversal select the specialized
+  body and preserve its result. [[Compiler Lower Lambda]]
+
+## 2026-11-22 — Native array callbacks (#956)
+
+- Specialize named and inline callbacks for runtime element layouts.
+  Preserve actual mapped results and the accumulator layout in array
+  and range reductions. [[Compiler Lower Array]] · [[Compiler Lower Lambda]]
+
+## 2026-11-22 — Array runtime element carriers (#956)
+
+- Preserve selected callable layouts during array construction, retrieval,
+  copying, updates, slicing and iteration. A bound retrieval keeps its
+  captured array layout. [[Compiler Lower Array]]
+
+## 2026-11-22 — Internal runtime call carriers (#956)
+
+- Use concrete argument carriers for internal direct-call copies and
+  settle their return carriers before emission. Retain returned callables
+  through declared function signatures. [[Compiler Lower]]
+
+## 2026-11-22 — Stored runtime callables (#956)
+
+- Preserve the actual closure and result carrier across local storage.
+  Invoking a stored dynamic text method selects its typed callable;
+  rendering and operators consume the held result. [[Compiler Lower Lambda]]
+
+## 2026-11-22 — Dynamic runtime result consumers (#956)
+
+- Render selected dynamic text results in direct output and rendering
+  calls. Preserve the runtime failure of calling a numeric field and
+  report the held value's kind in dynamic diagnostics.
+  [[Native Operator Parity Delivery]]
+
+## 2026-11-22 — Dynamic text member selection (#956)
+
+- Select universal text calls and stored text methods on their held
+  receivers. Preserve callable fields, custom rendering and mutable
+  receiver writeback. [[Compiler Lower Method Value]]
+
+## 2026-11-22 — Dynamic cross-layout comparisons (#956)
+
+- Compare dynamic values through their respective payload layouts.
+  Preserve nominal identities, variant shape and field order, along with
+  nested array and keyed collection comparison. [[Backend Cross Comparison]]
+
+## 2026-11-22 — Proven generic dynamic payloads (#956)
+
+- Form dynamic variants from proven widenings in checked modules and
+  reachable generic copies. Dispatch and nominal narrowing can reach
+  multiple payload layouts of one owner. [[Native Type Abstractions]]
+
+## 2026-11-22 — Dynamic dispatch identity and transfers (#956)
+
+- Preserve full trait and payload owner identities through dynamic
+  dispatch. A transfer during argument evaluation leaves the call and
+  loan writeback unexecuted. [[Native Operator Parity Delivery]]
+
+## 2026-11-22 — Dynamic control-flow carriers (#956)
+
+- Widen breaks to their loop's checked result and use checked aggregate
+  carriers in conditional and match joins. Dynamic record and sum
+  patterns narrow by canonical owner before matching their payloads.
+  [[Native Operator Parity Delivery]] · [[Native Type Abstractions]]
+
+## 2026-11-22 — Dynamic collection and assignment carriers (#956)
+
+- Widen concrete replacements in record updates and nested assignments.
+  Arrays, sets, maps and stores accept implementing arguments in dynamic
+  slots. Calls with mutable loans widen ordinary arguments independently,
+  and dynamic methods forward named loans and write back their final values.
+  [[Native Operator Parity Delivery]] · [[Backend Abstraction Programs]]
+
+## 2026-11-22 — Native aggregate shape order (#956)
+
+- Dynamic aggregate comparisons follow the held value's shape. Concrete
+  sums order positional and named variants by shape before comparing names.
+  [[Native Aggregate Emission]] · [[Native Operator Parity Delivery]]
+
+## 2026-11-22 — Native operator and array parity (#956)
+
+- Checked unary operations preserve runtime refusals for additional represented
+  values. Typed array joins preserve empty results and invalid-member
+  diagnostics in direct and bound calls. Dynamic operators select their held
+  carriers and preserve display, show, and the resulting implementation, and callback tokens render and compare through their
+  ordinary cell and entry paths. Stored foreign functions share the direct
+  crossing, callback constructors report their declaration, and dynamic
+  numeric keys compare the values they hold. The differential cases cover
+  nested comparability and slice bounds.
+  [[Native Operator Parity Delivery]] · [[Native Emission Coverage]]
+
+## 2026-11-19 — Native open, share, clipboard and status bar (#974)
+
+- Native open, share, clipboard and status bar (#974): OPEN 46, SHARE 47, COPY 48, PASTE 49 and STATUS 50 on the iOS and Android hosts, OPENED 25, SHARED 26 and PASTED 27 events, and body caps and connection timeouts for remote images and fetch requests.
+  [[pudu-ios-system]] · [[PuduSystem]] · [[Std Mobile System]] · [[Services Example]] · [[Uses Mobile System]] · [[Std Mobile Stream]] · [[Std Mobile Events]] · [[Native System Services]] · [[pudu-ios-scene]] · [[pudu-ios-image]] · [[PuduImage]] · [[PuduFetch]] · [[NATIVE-MOBILE]]
+
+## 2026-11-19 — Native images and application assets (#973)
+
+- Native images and application assets (#973): IMAGE kind 22 and SOURCE 45 on the iOS and Android hosts, IMAGED 24 event, E6013 for refused assets, and the `assets` directory packaged under relative names.
+  [[pudu-ios-image]] · [[PuduImage]] · [[Backend Toolchain Assets]] · [[Gallery Example]] · [[Uses Mobile Image]] · [[Std Mobile Control]] · [[Std Mobile Stream]] · [[Std Mobile Events]] · [[Native Images Delivery]]
+
+## 2026-11-19 — Android navigation, refresh, requests, wake, memory and insets (#971)
+
+- Android navigation, refresh, requests, wake, memory and insets (#971): NAVIGATE, REFRESH, FETCH, CANCEL and WAKE on the Android host; INSETS and MEMORY events.
+  [[pudu-android-routes]] · [[PuduNavigator]] · [[PuduRefresh]] · [[PuduFetch]] · [[PuduActivity]] · [[NATIVE-MOBILE]] · [[Android Routes Delivery]]
+
+## 2026-11-19 — Native value controls (#934)
+
+- Native value controls (#934): ten controls (slider through color well), BOUNDS, OPTIONS, COUNT and MOMENT instructions, VALUED, COLORED and DATED events, UIKit value host.
+  [[Std Mobile Control]] · [[pudu-ios-kinds]] · [[pudu-ios-values]] · [[Std Mobile View]] · [[Std Mobile Stream]] · [[Std Mobile Events]] · [[Native Value Controls Delivery]]
+
+## 2026-11-18 — Native build cache (#967)
+
+- Native build cache (#967): identical generated C, flags and compilers reuse the compiled executable.
+  [[Backend Toolchain Cache]] · [[Native Build Cache Delivery]]
+
+## 2026-11-18 — Memoized native subtrees and render counters (#963)
+
+- Memoized native subtrees and render counters (#963): View.Memo, Std.Mobile.Memo.lazy, View.measured.
+- Memo render functions must name module-level functions (E3103, @static_function).
+- Runtime-owned resources: Std.Mobile.Resource, FETCH/CANCEL/WAKE, FETCHED/WOKE/MEMORY events, iOS URL session host.
+  [[Std Mobile Resource]] · [[pudu_ios_fetch.h]] · [[Native Remote Example]] · [[Uses Mobile Resource]] · [[Test Fetch Server]]
+  [[Std Mobile View]] · [[Std Mobile Memo]] · [[Native Render Skipping]] · [[Uses Mobile Memo]] · [[Type Check Static]] · [[Memo Render Lambda]] · [[Memo Render Local]]
+
+## 2026-11-18 — Native pull to refresh and safe-area insets (#962)
+
+- Native pull to refresh and safe-area insets (#962): View.Refreshing, REFRESH instruction, REFRESHED and INSETS events, Scene.Insets.
+  [[Std Mobile View]] · [[Std Mobile Stream]] · [[Std Mobile Events]] · [[Std Mobile Scene]] · [[pudu_ios_refresh.h]]
+
+## 2026-11-18 — Declared attributes (#965)
+
+- Declared attributes (#965): `attribute name(...)` declarations; unknown or misused attributes are E3104/E3105, conflicting declarations E3106, unsupported parameter types E1069; the standard library declares json, skip, default, binary, column, label, min, max and readonly.
+  [[Type Check Attribute]] · [[Derive Design]] · [[grammar/pudu]]
+
+## 2026-11-18 — Native navigation stack and page sheets (#920)
+
+- Native navigation stack and page sheets (#920): Std.Mobile.Navigation, Std.Mobile.Events, NAVIGATE instruction, POPPED and DISMISSED events, UIKit navigation host.
+  [[Std Mobile Navigation]] · [[Std Mobile Events]] · [[pudu_ios_navigation.h]]
+
+## 2026-11-17 — Stand-in compiler warm-up (#953)
+
+- Toolchain lifetime tests launch their stand-in compiler once before the
+  timed section, so a first-launch scan no longer trips the deadline (refs #953).
+  [[Backend Toolchain Tests]]
+
+## 2026-11-17 — Android test builds (#951)
+
+- Android packages are debuggable and accept self-test extras only when
+  built with `PUDU_ANDROID_TEST_BUILD`; release packages drop every extra
+  (refs #951).
+  [[Backend Toolchain Android]] · [[Native Android Activity]]
+
+## 2026-11-17 — Interpolation hole spans (#950)
+
+- A string interpolation's `display` wrapper spans the braces, so the hole's
+  expression keeps its own type; module constants in holes build natively
+  (refs #950).
+  [[Source]] · [[Parser Expression]]
+
+## 2026-11-17 — Native parity audit
+
+- The native coverage page records a whole-corpus comparison of native
+  executables against the interpreter.
+  [[Native Emission Coverage]]
+
+## 2026-11-17 — Element reads through a receiver fail at their key (#958)
+
+- An element or slice read through a method receiver reports at its key in the interpreter, as a value read and native code do (refs #958). Receivers fail at the key or range that chose them in both engines, `&mut self` included; lent `&mut` arguments and stores fail at the root name.
+  [[Eval Place]] · [[Compiler Lower Slice]]
+
+## 2026-11-17 — Native derive notes (#959)
+
+- Native failures at derive-generated code print the derive definition and request notes (refs #959).
+  [[Backend Emit State]] · [[Backend Runtime]]
+
+## 2026-11-17 — Native accept ends when the listener closes (#960)
+
+- A native accept waits in slices and ends once its listener is closed, so `Server.stop` finishes a running server (refs #960).
+  [[Native Host Sockets]]
+
+## 2026-11-17 — Native parity gate (#956)
+
+- `test/gates.sh` compares every corpus program's native executable against
+  the interpreter (refs #956).
+  [[Native Parity Gate]]
+
+## 2026-11-17 — Native set membership (#948)
+
+- `x in set` lowers to the set's `contains` primitive natively, with the
+  candidate evaluated before the set (refs #948).
+  [[Compiler Lower Keyed]] · [[Compiler Lower Scalar]]
+
+## 2026-11-17 — Native ledger: trait-qualified method values (#647)
+
+- Trait-qualified method values are recorded as native; both engines dispatch
+  them on their first argument since #935 (refs #647).
+  [[Native Method Values]] · [[Native Emission Coverage]]
+
+## 2026-11-17 — Swift entry points (#881)
+
+- Swift libraries reach Pudu through C entry points, checked on macOS and the iOS simulator (refs #881).
+  [[Swift Entry Points Test]] · [[iOS Foreign Apps Test]]
+
+## 2026-11-17 — Objective-C delegates (#879)
+
+- Objective-C delegates: runtime-defined classes whose methods enter callback group members (refs #879).
+  [[Backend Emit Foreign Delegate]] · [[Pudu FFI Objective-C Bridge]]
+
+## 2026-11-17 — Foreign teardown and Objective-C blocks (#879)
+
+- Foreign teardown releases newest claims first; Objective-C autorelease
+  pools are owned handles; callbacks cross as Objective-C blocks (refs #879).
+  [[Foreign Ownership]] · [[Foreign Callback Signature]]
+
+## 2026-11-16 — Objective-C message dispatch
+
+- Resolve foreign class aliases and selectors and emit fixed-signature
+  sends in generated C11. The interpreter inserts the same ABI positions
+  while retaining source output and mutable loan indexes.
+  [[Native Host Foreign]] · [[Foreign Call Library]]
+
+## 2026-11-16 — Portable foreign loading
+
+- Share Windows and POSIX loading between the interpreter, generated C11
+  and SQLite. Close independently owned loader references after scoped
+  symbol users return. Use atomic cached symbols for repeated native calls.
+  [[Foreign Platform Loader]] · [[Native Host Foreign]]
+
+## 2026-11-16 — Foreign callback groups (#877)
+
+- Register a record of callbacks with one shared context key. Each member
+  trampoline selects its declared handler through that key.
+  [[Foreign Callback Signature]] · [[Backend Emit Foreign Callback]]
+
+## 2026-11-16 — Split foreign callbacks and byte runs (#877)
+
+- Carry trampoline and context arguments separately. Keep the outbound scope
+  available when the library invokes a retained callback on a later call.
+- Check inbound byte extents and copy the data before invoking Pudu.
+  [[Foreign Callback Signature]] · [[Backend Emit Foreign Callback]]
+
+## 2026-11-16 — Nullable foreign loans (#877)
+
+- Admit bare None at direct nullable reference arguments. Preserve null
+  with zero extent and keep present empty arrays separately addressable.
+  [[Foreign Pointer Delivery]] · [[Backend Emit Foreign Loan]]
+
+## 2026-11-16 — Returned foreign arrays (#877)
+
+- Validate returned run declarations and bound the copy by the written length
+  slot. Release transferred storage after copying and on conversion failure.
+  [[Foreign Pointer Delivery]] · [[Foreign Run Storage]]
+
+## 2026-11-16 — Optional foreign handles (#877)
+
+- Cross optional handles as nullable pointers. Preserve owned, borrowed and
+  counted result policies and pin input claims while native callbacks run.
+  [[Foreign Crossing]] · [[Native Host Foreign]]
+
+## 2026-11-16 — Foreign extent relations (#877)
+
+- Resolve declared `elements of` and `bytes of` relations in signature
+  order. Check `Bytes` bounds before foreign dispatch in both execution
+  paths. Copy typed-array inputs at the target ABI stride, including nested
+  records, and write mutable buffers back to their original places.
+  [[Foreign Extent]] · [[Foreign Run Storage]]
+
+## 2026-11-16 — Scalar and record foreign loans (#877)
+
+- Admit scalar and nested record reference parameters at foreign declarations.
+  Copy pointees through libffi in the interpreter and exact ABI locals in
+  generated C. Settle mutable loans before delivering post-call conversion
+  or callback failures.
+  [[Foreign Pointer Delivery]] · [[Foreign Call]]
+
+## 2026-11-16 — Native validation fixes (#935)
+
+- PostgreSQL results stream in bounded batches on an open portal through Std.Db.Stream (#940).
+  [[Std Db Stream]] · [[Std Db Protocol]]
+- Pools decide per connection whether to keep, probe, or replace it by age and idle time through Std.Db.Lifetime. `poolWith` takes a policy, and `never()` turns the limits off ([[Std Db Lifetime]] · [[Std Db]] · [[Std Db Session]]).
+- PostgreSQL connections plan each statement once and bind it on later runs, up to 256 per connection (#940).
+  [[Std Db]] · [[Std Db Session]] · [[Std Db Protocol]]
+- Native binaries name each generated function after its Pudu function for profilers and debuggers (#938).
+- Foreign parameters accept `Option` of a declared handle: `None` crosses as null, `Some` as a live handle (#935).
+  [[Foreign Crossing]] · [[Backend Emit Foreign]]
+- Keep native callback lookup outside the setjmp frame and bound text
+  allocations by the maximum C object size.
+- Let queued iOS list viewport events settle before the scroll self-test
+  reports its final window.
+  [[Native Host Callbacks]] · [[iOS Host List]]
+
+## 2026-11-16 — Foreign callback syntax (#876)
+
+- Retain callback signatures and native context positions in the parsed tree.
+  Check callback argument types, fallbacks and context pairing during
+  declaration checking. Bind owner-qualified callback token types and their
+  synchronous registration signatures. Add the per-run interpreter store for
+  invocation leases and teardown. Wire interpreter registration and
+  unregister values to the store. Add the libffi callback adapter with
+  generation-based retirement and a fallback for late invocations. Wire
+  interpreter dispatch and nested failure settlement. Lower native callback
+  operations, signatures and paired ABI positions into the frame IR.
+  [[Foreign Callback Delivery]] · [[Foreign Callback Signature]]
+
+## 2026-11-16 — Android native TLS libraries (#935)
+
+- Build Android arm64 and x86_64 native libraries through the NDK and
+  verify TLS peer chains through the host JavaVM.
+  [[Backend Toolchain Library]] · [[Native Mobile TLS Trust]]
+
+## 2026-11-16 — iOS native TLS (#935)
+
+- Enable verified TLS connects and descriptor upgrades on iOS device
+  and simulator builds with a target-built OpenSSL provider.
+  [[Native Host TLS]] · [[Backend Toolchain Library]]
+
+## 2026-11-15 — Native C11 callable continuations (#935)
+
+- Preserve a diverging subject in tuple, record, and sequence pattern
+  bindings. [[Compiler Lower Tuple]] · [[Backend Tuple Programs]]
+- Carry single-member tuples and lower a named call to the entry through its
+  ordinary callable body. [[Compiler Lower Body]] · [[Compiler Lower Generic]]
+- Allow omission of trailing defaults and export monomorphic defaulted and
+  async functions. The embedded C entry takes every argument and awaits an
+  async export before returning through the existing crossing.
+  [[Compiler Lower Default]] · [[Backend Emit Export]] · [[Backend Export Tests]]
+- Admit methods with written defaults at their full checked arity.
+  [[Compiler Lower Signature]] · [[Backend Method Programs]]
+- Specialize eligible signed integer direct calls to typed C parameters and
+  locals. [[Backend Typed Integer Calls]] · [[Native Direct Call Tests]]
+
+## 2026-11-15 — Native frame reuse and entry defaults
+
+- Integrate physical slot reuse and shared owned-text stores from #821.
+  [[Native Frame Slot Reuse]] · [[Native Frame Slot Reuse Delivery]]
+- Evaluate entry defaults as ordinary local declarations before the body
+  or awaited task. Preserve the located missing-argument diagnostic after
+  earlier defaults. [[Compiler Lower Function Body]] · [[Backend Native Tests]]
+- Cover output Results returned from named functions and assigned to locals.
+  [[Backend Output Programs]]
+
+## 2026-11-15 — C11 emission continuation (#935)
+
+- Emit the `Std.Binary` writer and reader with the interpreter's wire format
+  and refusal behavior. [[Native Binary Kernels]] · [[Backend Kernel Programs]]
+- Emit `mutexClose` with immediate retirement or a wait for the current owner's
+  release. [[Native Host Concurrent]] · [[Backend Host Programs]]
+- Widen omitted dynamic defaults and supplied arguments through function
+  values. Update E6001 help.
+  [[Compiler Lower Default]] · [[Compiler Lower Lambda]] · [[Diagnostic Native]]
+  · [[C11 Emission Continuation Delivery]]
+
+## 2026-11-15 — iOS simulator CI caching (#930)
+
+- iOS simulator CI caches the cabal store and build tree and allows 75 minutes for the device matrix (refs #930). See [[iOS Simulator CI]].
+
+## 2026-11-15 — UIKit coverage inventory (#930)
+
+- The UIKit coverage inventory script and tests measure host coverage from the SDK headers, so the table in [[Pudu Native iOS UI]] is generated rather than hand-written (refs #930). The iOS simulator workflow moves to a runner image whose Xcode meets the platform floor and runs the inventory check ([[iOS Simulator CI]], [[UIKit Coverage Inventory]]).
+
+## 2026-11-14 — iOS capabilities (#930)
+
+- `Std.Mobile` gains `Gesture`, `Scene`, `Access` and `Feedback` ([[Std Mobile Gesture]], [[Std Mobile Scene]], [[Std Mobile Access]], [[Std Mobile Feedback]]). [[Std Mobile View]] gains the `Progress`, `Activity`, `Recognizing`, `Accessible`, `Menu` and `Animated` wrappers and the `Gestured`, `Chose`, `Resized`, `Lifecycle` and `Picked` events. [[Std Mobile Stream]] encodes kinds 10 and 11 and instructions 27 to 35. [[Std Mobile Host]] reads up to four signed event words. The iOS host adds six headers for gestures, alerts and haptics, accessibility and menus, scene size and lifecycle, motion, and a self-test ([[Native iOS Capabilities Delivery]]).
+
+## 2026-11-14 — iOS materials (#928)
+
+- Database drivers state their engine kind and capabilities; bundled drivers come from a factory table, and migrations and the store no longer branch on driver names (#940).
+
+- `Std.Mobile.View` gains `Surfaced`, a container whose background is a system material ([[Std Mobile Theme]] `Material`, encoded by MATERIAL, code 26 in [[Std Mobile Stream]]). The iOS host draws glass on iOS 26 or later when the SDK declares it, and a system blur otherwise ([[iOS Host Material]]). The ledger gains the `glass-material` capability ([[Backend Ledger]]), and [[Native Platform Adoption]] records it as the first gated capability ([[Native iOS Materials Delivery]]).
+
+## 2026-11-14 — Platform toolchain ledger (#926)
+
+- A pure ledger of Xcode, SDK, store-rule and capability facts ([[Backend Ledger]]) is checked by a preflight before every Apple build, which refuses an installed toolchain outside it with E6009 or E6010 and warns with W6011 or W6012 ([[Backend Toolchain Probe]], [[Backend Toolchain Library]], [[Diagnostic Native]]). `pudu doctor --native` prints the whole state ([[Pudu CLI Doctor]]). The adoption design is [[Native Platform Adoption]]; the simulator suite adds a device matrix across device families ([[iOS Simulator Run]]).
+
+- [[iOS Simulator CI]] runs on `macos-26` so the runner's Xcode meets the build preflight.
+
+- [[iOS Simulator Run]] checks bundle publication once with a minimal program and gives new simulator devices ten minutes for first boot. It removes temporary apps with the private simulator at the end of the run. Complete native app builds get a separate five-minute budget.
+
+## 2026-11-15 — Native physical frame storage (#821)
+
+- [[Backend Frame Slots]] reuses storage for disjoint value lifetimes in generated C11. Owned candidates must be explicitly emptied before reuse. The signed Int8 matrix uses 4,561 slots instead of 6,394 and retains identical output.
+- [[Backend Frame Bodies]] shares text stores and moves through [[Native Text Runtime]]. With both changes the signed Int8 matrix emits 1,227,359 C bytes instead of 1,429,513.
+
+## 2026-11-14 — Recycling lists and grids (#925)
+
+- `Std.Mobile.View` gains `Recycled`, a list or equal-column grid that supplies rows for a window of its items, and `Reached` events with `windowStart` to move the window. [[Std Mobile Stream]] encodes RANGE and COLUMNS (codes 24 and 25). The iOS host shows a list with a row store and reports scroll positions through [[iOS Host List]] and [[iOS Host Events]] ([[Native iOS Recycling Delivery]]).
+
+## 2026-11-14 — iOS theming contract (#923)
+
+- `Std.Mobile.Theme` defines seven color roles with platform or fixed light/dark tones, an appearance override and text styles; `Styled` and `Painted` wrap controls in [[Std Mobile View]] and encode STYLE and COLOR through [[Std Mobile Stream]] (codes 20 to 23). The iOS host applies a theme with dynamic platform colors and Dynamic Type text styles, so a light/dark switch needs no Pudu rebuild ([[Native iOS Theming Delivery]]).
+
+## 2026-11-14 — iOS scrolling and keyboard avoidance (#919)
+
+- `Scroll(View)` mounts a vertical root viewport with one reconciled child. UIKit constrains root content to the safe area, resizes it for the docked keyboard and reveals the focused field ([[Native iOS Scrolling Delivery]]). Generated iOS apps enable ProMotion timing hints and the iOS spec sets variable-refresh acceptance criteria.
+
+## 2026-11-14 — Native application bundles (#916)
+
+- `pudu build --native --target ios-simulator-arm64 --app` writes a signed simulator application with the embedded iOS host ([[Native App Delivery]]). Publication refuses occupied output paths.
+
+## 2026-11-14 — iOS navigation contract (#920)
+
+- [[Native iOS Navigation]] specifies application-owned route state, UIKit transition completion, and native page sheets.
+
+## 2026-11-14 — Pudu Native iOS UI coverage target
+
+- Pudu Native iOS UI coverage target, including iPhone Duo, with the current gaps ([[Pudu Native iOS UI]]).
+
+## 2026-11-14 — Pudu Native keyed lists (#914)
+
+- Pudu Native keyed lists: a mounted tree with stable, recycled node ids; keyed rows reconciled by key into INSERT, REMOVE and MOVE; Std.Mobile.Stream encodes instructions ([[Native Keyed Lists Delivery]]). The installed compiler now ships `lib/Std/Mobile`. Updating repeated keys removes old duplicate rows and recycles their ids.
+
+## 2026-11-14 — Pudu Native controls (#912)
+
+- Pudu Native rows, text fields, toggles and accessible names: view stream codes STATE, HINT and NAME, events with payloads, and the iOS host's kinds and instructions dispatched through constant tables ([[Native Controls Delivery]]).
+
+## 2026-11-14 — Exports carry text, records and Result (#906)
+
+- Exports carry text (`pudu_string`), records (named public structs, nested and with text) and `Result` (status with out pointers); every owned value crossing is released exactly once ([[Native Export Crossings Delivery]]).
+
+## 2026-11-14 — Export crossings designed (#906)
+
+- Export crossings designed: text as `pudu_string`, records as named public structs, `Result` as a status with out pointers ([[Native Export Crossings Delivery]]).
+
+## 2026-11-14 — Native direct calls (#904)
+
+- Native direct calls: functions with bounded call depth run in frames on the C stack, keep unowned slots in C locals, and are called as plain C functions from heap bodies, direct bodies and exports; a non-recursive scalar call measured about 14 ns against about 57 ns on heap frames ([[Native Direct Calls Delivery]]). Leaving a stack frame releases its slots without reaching the allocator, which keeps GCC's strict build free of free-nonheap-object warnings.
+
+## 2026-11-14 — Direct-call design proposed (#904)
+
+- Proposed ADR-0031 (compiled native execution) and the direct-call design: functions with bounded call depth run in frames on the C stack, called as plain C functions. See [[ADR-0031-compiled-native-execution]] and [[Backend Frame Direct]].
+
+## 2026-11-14 — Parallel gate suite shards (#907)
+
+- The local gate runs the optimized suite as parallel shards with the selector CI uses ([[Repository Gates]]).
+
+## 2026-11-14 — Pudu Native first light (#909)
+
+- Pudu Native first light: Std.Mobile.View and Std.Mobile.Host, the iOS host adapter and a counter example built only from Pudu ([[Native First Light Delivery]]).
+
+## 2026-11-14 — Exported functions callable from C (#899)
+
+- [[Backend Emit Export]] emits `pudu_export_<name>` for each exported root-module function with scalar crossings, declared in `pudu_program.h`; [[Compiler Lower]] roots exports in library builds. Calls are admitted after the start, on its thread, outside another call. Evidence: [[Backend Export Tests]].
+- [[iOS Simulator Run]] waits for a cold simulator and retries a launch that reported nothing.
+
+## 2026-11-14 — Single-start native entry (#899)
+
+- [[Backend Emit Entry]] admits one `pudu_program_run` per process through an atomic flag; later calls return `PUDU_PROGRAM_ALREADY_STARTED` without touching runtime state.
+
+## 2026-11-04 — Decimal.toInt range (#803)
+
+- `Decimal.toInt` answers `None` for a whole number `Int` cannot hold, instead of a `Some` that failed on first use.
+
+## 2026-11-13 — Database scope retirement (#480)
+
+- [[Eval Concurrent]] closes mutex admission before joining its owner; [[Std Sync]] exposes joined closure.
+- [[Std Db Driver]] revokes before private guard retirement; [[Database Scope Retirement Fixture]] and [[Mutex Admission Spec]] require exact outcomes and pre-teardown registry counts.
+
+## 2026-11-13 — Binary facade (#739)
+
+- Binary facade (#739) adds Encode/Decode derives, framed typed reads, explicit builtin wiring and CLI/distribution validation.
+
+## 2026-11-13 — Markdown-only changes skip CI
+
+- [[Pudu Continuous Verification]] ignores pull requests and pushes made only of Markdown files.
+
+## 2026-11-13 — Foreign pointer design proposed (#877)
+
+- [[Foreign Pointers and Runs]] proposes typed loans, length relationships,
+  nullable handles and function-pointer crossings.
+
+## 2026-11-13 — Foreign callbacks and thread affinity decided (#875)
+
+- [[Foreign Callbacks and Thread Affinity]] accepts one callback crossing, a C function pointer
+  plus a context key. Registrations are owned tokens. A callback runs on the invoking thread, a
+  foreign thread attaches for one invocation, and native dispatch yields the run gate. A failure
+  never unwinds through a foreign frame. [[grammar/pudu]], [[architecture/SEMANTICS]],
+  [[architecture/FFI-SELF-HOSTING]], [[ADR-0018-calling-a-library-written-elsewhere]] and
+  [[Native Foreign Call Sites]] point at it. Implementation is [[Foreign Callback Delivery]] (#876).
+
+## 2026-11-13 — Pudu Native status after #878
+
+- [[Pudu Native]] records the landed iOS targets, embedded entry, and mobile refusals; phase 0 now waits only on calls into Pudu and the entry guard (#899).
+
+## 2026-11-13 — Native iOS library targets (#878)
+
+- `pudu build --native --target` exposes arm64 device and simulator libraries.
+  [[iOS Simulator Run]] compares libc, CoreFoundation, and embedded framework
+  foreign calls with interpreter output. [[iOS Simulator CI]] requires that smoke on macOS
+  for compiler changes.
+
+## 2026-11-13 — Apple SDK archive builder (#878)
+
+- [[Backend Toolchain Library]] builds arm64 device and simulator archives.
+
+## 2026-11-13 — Mobile target policy (#878)
+
+- [[Native Mobile Targets]] defines target names and foreign library admission.
+
+## 2026-11-13 — Embedded native entry (#878)
+
+- [[Backend Emit Entry]] emits a C entry callable from a host application.
+
+## 2026-11-13 — Shared native tool execution (#878)
+
+- [[Backend Toolchain Process]] owns compiler process lifetime and output capture.
+
+## 2026-11-13 — Pudu Native architecture
+
+- Added [[Pudu Native]]: mobile feasibility against the current C11 toolchain, the platform-control adapter boundary, threading, hot reload, update limits, and FUI-on-native mapping.
+
+## 2026-11-13 — Folded byte literals (#887)
+
+- [[Pudu Core IR Module]] carries folded `Bytes` constants as one
+  `CoreBytesLiteral`, which [[Backend Frame Values]] emits as a single static
+  natively.
+
+## 2026-11-13 — Fixture scratch directories (#885)
+
+- The standard-library fixtures that write files (`UsesCsv`, `UsesIo`,
+  `UsesIoAll`, `UsesStreams`, `UsesJsonStrings`, `UsesUiAppShellAll`,
+  `UsesEffects`) work in a directory made for each run and remove it at the
+  end, so suites running at the same time on one machine never share files.
+
+## 2026-11-13 — Native coverage ledger: hosts and entries
+
+- [[Native Emission Coverage]] records native desktop and audio host
+  adapters (#856, #857), qualified foreign calls (#873) and the entry
+  parameter stop (#871). Row states are unchanged.
+
+## 2026-11-13 — Native AudioToolbox adapter (#857)
+
+- [[Native Host Audio]] emits audio playback and stream calls through the
+  same source packaging as the desktop adapter.
+
+## 2026-11-13 — Entry parameters report a located stop (#871)
+
+- [[Eval Program]] calls the entry at its name, so an entry parameter without
+  a default stops with E7003 instead of an internal error, and
+  [[Compiler Lower Function Body]] compiles the same stop natively.
+
+## 2026-11-13 — Qualified foreign calls (#873)
+
+- [[Compiler Lower Foreign]] lowers `Qualifier.f(...)` through the module the
+  qualifier names, sharing the bare call's crossings, claims and refusals, so
+  foreign blocks exported by another module compile natively
+  ([[Backend Foreign Programs]]).
+
+## 2026-11-13 — Shorthand function field facts (#872)
+
+- [[Type Check Record]] publishes the solved type of a shorthand field value
+  at its span, so `Plain{step}` naming a function compiles natively as
+  `Plain{step: step}` does ([[Backend Shape Programs]]).
+
+## 2026-11-13 — Native host source packaging (#856)
+
+- [[Native Toolchain Host Sources]] packages the AppKit sources for native
+  builds that select the desktop adapter. [[Native Host Desktop]] implements
+  desktop outcomes and window ownership for compiled programs.
+- [[Native Host Desktop]] refuses invalid window settings before the
+  platform check on every host, and [[Native Host Signals]] marks the
+  stop-request reader optional so non-macOS builds emit no unused helper.
+
+## 2026-11-13 — Nested foreign record layout (#863)
+
+- [[Pudu FFI Bridge]] preserves nested struct layouts for arguments, results
+  and output slots, including inner tail padding. See [[Nested Foreign Record Delivery]].
+
+## 2026-11-13 — Native scalar foreign slots (#854)
+
+- [[Native Foreign Slot Delivery]] emits scalar and scalar-only record output slots as zeroed C
+  storage and returns the native result and slot values in declaration order.
+  Optional text and owned handle slots preserve absence and batch ownership.
+
+## 2026-11-13 — Native foreign handles (#853)
+
+- [[Native Foreign Call Sites]] admits direct calls with opaque handles.
+  Owned and counted results carry generation-qualified claims, borrowed
+  results carry no release obligation, and teardown drains outstanding
+  claims before reporting the program outcome. See [[Native Foreign Handles Delivery]].
+
+## 2026-11-13 — Foreign call prerequisites (#853)
+
+- [[Compiler Lower Layout]] collects record layouts used only by foreign call
+  arguments. [[Core Text Operations]] owns the text operation tags.
+
+## 2026-11-12 — Native foreign records (#852)
+
+- [[Native Foreign Call Sites]]: records cross native foreign calls by value as C structs declared from the record, nested records nested, with text fields copied in and out and a missing text field named as the interpreter names it ([[Backend Emit Foreign ABI]]).
+
+## 2026-11-12 — Native text and byte foreign crossings (#851)
+
+- [[Native Foreign Call Sites]]: `Str` arguments and results and lent `Bytes` cross native foreign calls as the interpreter's bridge passes them, with its E7017, E7024 and E7025 stops ([[Backend Emit Foreign]], [[Native Host Foreign]]).
+
+## 2026-11-12 — Native raster kernels (#855)
+
+- [[Native Host Raster]] emits `rasterFill` and the plain, perspective, textured and shaded triangle kernels, keeping the interpreter's floating order, fill rule, sampling and shading; [[Compiler Lower Kernel Lanes]] leaves the RGBA targets and texels unguarded as the interpreter does.
+
+## 2026-11-12 — Native unsafe regions (#858)
+
+- [[Native Emission Coverage]] records that `unsafe` regions and capability-typed function values are native, and that `null` never reaches lowering; a differential program covers named, blanket and nested regions.
+
+## 2026-11-12 — Native foreign calls (#850)
+
+- [[Native Foreign Call Sites]]: a foreign call with fixed-width integer, float and Bool crossings compiles to a call through a pointer of its declared C type, resolved once with the interpreter's library candidates and symbol, and stops with the interpreter's E7015 when the library or symbol is missing ([[Compiler Lower Foreign]], [[Backend Emit Foreign]], [[Native Host Foreign]]).
+
+## 2026-11-12 — Native corpus gaps closed (#846)
+
+- A sweep of every entry program found the in-scope refusals left; each is now native and matches the interpreter: `lanesOverlapPairs` ([[Native Host Lanes]]), `Bytes.strided` ([[Core Byte Operations]]), calls through function constants ([[Compiler Lower Body]]), `toText` taken as a value from a type that declares none ([[Core Closure Identities]]), and an empty array compared with an array whose element a generic solved ([[Compiler Lower Scalar]]).
+- [[Eval Clock]] refuses an instant whose magnitude no `Int` carries, so `parseTime` answers alike in both engines.
+- A record or tuple of Unit members emits a warning-free show helper.
+
+## 2026-11-12 — Native standard input (#846)
+
+- [[Native Host Input]] emits standard-input line reads, including calls through a builtin value, end of input, and persistent decoding refusals.
+
+## 2026-11-11 — Native tasks, host services and type abstractions (#846)
+
+- [[Native Host Services]] emits `async fn`, async lambdas, `.await` and `async with scope { ... }`, with a scope's children joined on every way out; cells, locks, channels and threads; clocks, sleeping, arguments, environment, directories and separators; whole-file I/O, links, permissions, temporary files, atomic writes and open handles; the binary64 math kernels and the packed lanes. Foreign and `unsafe` access, and the desktop, audio and raster devices, remain explicit refusals.
+- Stream endpoints ([[Native Host Sockets]]), child programs and `runProgram` ([[Native Host Child Programs]]), gzip and bare streams through the system's zlib ([[Native Host Compression]]), time rendering and reading ([[Native Host Time]], [[Native Host Time Reading]]) and stop requests ([[Native Host Signals]]) are native, each answering as the interpreter's own module does, refusals included.
+- [[Native Host TLS]] emits verified connections through the system TLS library: connecting and upgrading under one budget, sending, receiving a record, the proven name and closing. Verification cannot be turned off; the interpreter's own refusal words are kept, and a verdict of the library carries that library's reason. [[Backend Toolchain]] links zlib and the TLS library only for a program whose C includes their headers.
+- [[Native Host Math]] reads the operands of the library-accuracy kernels through volatile storage, so the C compiler cannot work a call with written operands out itself: `floatCbrt(27.0)` printed `3.0` natively and `3.0000000000000004` in the interpreter on glibc. [[Backend Host Programs]] states that kernel through a relation and prints the library kernels in full in a group compared with the interpreter alone.
+- [[Native Host Time]] renders the full native integer carrier, including dates returned by time reading beyond the signed millisecond boundary.
+- [[Native Host Time Reading]] accepts epoch seconds through both limits of the native millisecond carrier, including a fractional negative instant at the boundary.
+- [[Native Host Time Reading]] preserves both signs across the signed millisecond boundary and refuses magnitudes outside the native integer carrier.
+- [[Native Host Time Reading]] builds refusal text through checked text concatenation, preserving the supplied pattern and avoiding wrapped allocation sizes.
+- [[Backend Service Programs]] carries the corpus for endpoints, secured connections, compression, child programs, time and stop requests.
+- [[Native Type Abstractions]] emits `dynamic Trait` values through widening, dispatch, rendering and equality; constructor parameters (`F[_]`) plain and through a trait; static members through a type parameter (`T.label()`); generic methods whose type arguments checking left to the call; and sequence patterns in `let` at any depth, with E7013 for another length.
+- A constant folding leaves no product for, such as a table of functions, lowers its written initializer in its declaring module at the use.
+- The emitted prelude defines Linux's `_DEFAULT_SOURCE` and `_POSIX_C_SOURCE` only where the translation unit has not already chosen them, so instrumentation and embedders that set either are not overridden under `-Werror`. `E7013` is registered as one shared meaning between the interpreter and native body lowering.
+- [[Compiler Lower Function Body]] now owns entry and named-function boundaries, with the body traversal supplied as callbacks; written type-argument admission moved to [[Compiler Lower Generic]].
+- [[Backend Host Programs]] and [[Backend Abstraction Programs]] carry the corpus; the native spec and counted-allocation harness register both, and the coverage ledger records the remaining refusals.
+- The host corpus no longer carries a machine's own answer: the temporary root leaves a refusal before any window is cut from it, and the window stops at the operation, so the expectation is the same on every operating system.
+
+## 2026-11-12 — Native helper signatures declared ahead (#848)
+
+- [[Native Aggregate Emission]] declares every helper signature a body defines, so equality on a sum or record holding a function compiles whatever order the types were first seen in.
+
+## 2026-11-12 — Callee-first function values (#828)
+
+- [[Eval Call]], [[Compiler Lower Lambda]] and [[Compiler Lower Loan]] prepare ordinary function values before supplied arguments and preserve the selected value across argument mutation.
+
+- [[Eval Call]] and [[Eval Builtin String]] select a member before its arguments run; `callMember` and `callStringMethodFast` keep their exported signatures over that preparation.
+
+- Receiver calls retain the receiver and any selected function field before supplied arguments. [[Compiler Lower Method]], [[Compiler Frame Body]] and the built-in lowerings preserve that order through native execution. Array updates share the receiver when taking it could affect an argument.
+
+## 2026-11-10 — HTML builder replaces repeated attributes (#839)
+
+- [[Std Html Build]] replaces an attribute already set where it sits instead of appending a second one, and `class` adds to the classes already set. A rendered element can no longer carry a repeated attribute that a browser would silently collapse to the first value.
+
+## 2026-11-10 — Trait-method chains compile in linear time (#838)
+
+- [[Eval Compile]] compiles each call part once: a member callee is dispatched from its receiver rather than compiled beside it, and a direct call hands its compiled arguments to the general form. A thirty-link trait-method chain dropped from exponential compilation to milliseconds; [[Compiled Evaluation]] remains the oracle.
+
+## 2026-11-10 — Native pure builtin kernels (#842)
+
+- [[Native Builtin Kernels]] emits the buffer, column, sort, flat-table, digest, keyed digest, checksum, sealing, signature, audio and codec builtins natively, direct and as values.
+- [[Core Kernel Operations]], [[Compiler Lower Kernel]], [[Compiler Lower Swiss]], [[Compiler Lower Primitive]] and [[Backend Emit Kernel]] are new; the runtime families live under [[Native Kernel Runtime]].
+- [[Backend Kernel Programs]] and [[Backend Crypto Programs]] carry the corpus; the native spec and the counted-allocation harness register both.
+
+## 2026-11-09 — Native indexed stores, hashing and MultiMap primitives (#840)
+
+- [[Native Indexed Stores]] defines `Buckets[V]` on the tree carrier, key narrowing, deterministic `hashOf`, seeded `mixHash` and the MultiMap primitives.
+- [[Compiler Lower Store]], [[Compiler Lower Multi Map]] and [[Native Hash Mixing]] are new; [[Backend Store Programs]] carries the conformance, refusal and counted-cleanup corpus.
+- A builtin taken as a value now reports a sited failure at the call made through it ([[Backend Frame Program]]).
+
+## 2026-11-06 — Desktop acceptance and Windows compiler preparation (#833)
+
+- [[Pudu Desktop]] records the full product completion obligations and separates tested native
+  slices from application, packaging, security, performance and delivery evidence still required.
+- Verified native Windows Cabal3.16.1.0 resolves the pinned project with GHC9.14.1; the normal
+  application-CI-style build is compiling dependencies in the task container. No completed compiler
+  build or Windows application execution is claimed.
+- Independent storage-boundary audit identifies fail-closed private admission, dynamic path safety,
+  unnamed-store isolation and COM/request ownership as the next Windows corrections.
+
+## 2026-11-06 — Windows callback lifetime admission (#833)
+
+- [[Pudu Webview Windows Host]] gives each view a unique lifetime identity. All asynchronous view
+  callbacks check it before mutating state or publishing events against a reusable numeric id.
+- [[Pudu Webview Windows View]] closes immediately during realization. View/window owners detach
+  before native teardown, preserving replacements created reentrantly; old HWND messages lose
+  their owner pointer before controller Close. Policy-failed views refuse further work.
+- [[Webview Windows Window Harness]] exercises production completion factories, borrowed late
+  controllers, retained old tokens, actual reentrant id reuse and stale native-window messages.
+  The production SDK strict build and focused Wine checks pass; real Windows application
+  execution remains a separate gate.
+- The verified official GHC9.14.1 Windows bundle's Clang20.1.7 also builds/links the adapter and
+  passes SDK, ownership, lifecycle and geometry checks under an isolated Wine display session.
+  A failed initial shared-prefix window run remains recorded; no source change was required.
+
+## 2026-11-06 — Production Windows SDK/toolchain wiring (#833)
+
+- [[Pudu Webview Windows SDK]] preserves native UUID metadata under the bundled Clang toolchain,
+  restores caller macros and provides the private interface-query helper. The former production
+  header path compiled but failed linking to missing MinGW UUID definitions.
+- [[Webview Windows SDK Harness]] validates independent SDK IDs and macro restoration. Production
+  units, handler ownership and geometry checks pass without a forced compatibility include.
+- [[Pudu Cabal Manifest]] selects the compiler C++ runtime and ships the wrapper. A Windows compiler
+  application job builds with the native SDK, places its loader correctly and runs IPC/isolation
+  examples; the new job remains unpublished and actual compiler execution remains unproved.
+
+## 2026-11-06 — Trusted HTTPS and response-cookie conformance (#833)
+
+- [[Desktop Policy Network Gate]] verifies that a protected response cannot plant a fresh cookie
+  visible on a subsequent unprotected request. Real macOS and Linux checks pass.
+- [[Desktop Policy HTTPS Gate]] validates an actual Linux upgraded POST at trusted loopback HTTPS,
+  preserving path/query/method/body and preventing original HTTP delivery. Certificate validation
+  remains enabled; task-only trust and private key files are removed afterward.
+- Trust cleanup reports rebuild/removal failures. A forced cleanup failure returns unsuccessfully;
+  verification restores the isolated trust store. Windows runtime conformance remains unproved.
+
+## 2026-11-06 — Live desktop policy network checks (#833)
+
+- [[Webview Network Policy Harness]] and [[Desktop Policy Network Gate]] exercise real native
+  pages against a fresh loopback first-party cookie. Independent server assertions prove control
+  cookie presence, empty protected headers, preserved POST bodies and zero blocked arrivals.
+- The live cookie/request checks pass on macOS and Linux with ephemeral views; the Windows network
+  executable cross-builds and links. CI registers all three backends, with an additional Windows
+  TLS-attempt probe. Windows runtime results and successful HTTPS delivery remain unproved.
+
+## 2026-11-06 — Structural desktop content policies (#833)
+
+- [[Pudu Webview Policy JSON]] and [[Pudu Webview Windows Policy]] replace substring searches with
+  bounded Unicode-aware structural parsing and transactional compiled admission. Accepted rules
+  retain URL/resource/document-domain conjunction; unsupported conditions refuse explicitly.
+- [[Std Desktop Plugin]] emits explicit case-sensitive literal filters. Native matching and
+  generated style guards use compiled tokens and aggregate work limits; missing scope metadata
+  cannot silently broaden a rule.
+- [[Webview Policy JSON Harness]], [[Webview Windows Policy Harness]] and [[Desktop Policy Script Gate]]
+  cover the former formatted-rule omission, schema/refusal/Unicode cases, domain boundaries,
+  deterministic budget exhaustion, safe selector text and frame-domain guards. Actual Windows
+  cookie/network effects and selector-failure reporting remain separate conformance obligations.
+- [[Std Env]] documents the existing runtime helpers and resolves the desktop App dependency link.
+
+## 2026-11-06 — Windows view module boundaries (#833)
+
+- [[Pudu Webview Windows Environment]] owns loader/profile/scheme setup, and
+  [[Pudu Webview Windows Request]] owns request/navigation policy. The view lifecycle unit drops
+  from 745 to 355 lines; 13 moved helper bodies are unchanged. Registration/deferred startup and
+  callback ownership remain intact.
+- All production units cross-build and link, both Windows harness executables link, and the
+  geometry harness passes under Wine after extraction. Independent review finds no new blockers.
+- Review identifies a separate inherited content-policy gap: formatted rule JSON can install zero
+  rules while reporting success. An executable probe reproduces it; policy conformance remains open.
+
+## 2026-11-06 — Windows desktop geometry enforcement (#833)
+
+- [[Pudu Webview Windows Window]] replaces accepted min/max no-ops with retained client bounds,
+  checked native conversion and shared programmatic/interactive enforcement. Native menu wrapping
+  and frame changes use actual layout; corner sizing preserves the opposite edge.
+- [[Webview Windows Window Harness]] checks actual client/tracking sizes, bounds/reset/refusal,
+  wrapped menus in both resize directions, native position changes and iconification. The linked
+  Windows executable passes under Wine; current-delta Windows CI remains unpublished.
+- [[Pudu Webview Windows Host]] constructs COM callbacks from callables without relying on
+  nonstandard template deduction and scopes their creation references through registration.
+  Concrete callback/configuration types are final. [[Webview Windows Handler Harness]] reproduces
+  the former failed-registration leak and verifies synchronous, retained and moved lifetimes.
+
+## 2026-11-06 — Fail-closed Windows storage admission and native record ownership (#833)
+
+- [[Pudu Webview Windows Profile]] resolves storage before realization: dynamically read local data
+  and program paths that refuse when missing, relative or truncated; private folders with a
+  distinct profile per unnamed or ephemeral view; and SHA-256 store folders in a versioned
+  namespace, confirmed by an identity file. Earlier digest folders are bypassed.
+- [[Pudu Webview Windows Environment]] requires every private admission step and never falls back
+  to ordinary creation. A refused view closes and reports `refused`, decoded by
+  [[Std Desktop Webview]] as a typed `Refused` event that ends [[Std Desktop App]] with Platform or
+  Unsupported. A synchronous creation failure leaves the view retryable with a fresh lifetime.
+- Pending requests carry their view's lifetime and environment, are published only with a
+  deferral, and are finished exactly once by response or view close; views release their
+  environment, controller and renderer references at close.
+- Unnamed macOS views receive their own non-persistent store. [[Webview Drive Harness]] reproduced
+  the sharing (`private-isolation=0`) before the change and passes after it.
+- [[Webview Windows Profile Harness]] and [[Webview Windows Ownership Harness]] pass under
+  emulation with counted doubles. Reintroducing each original defect makes one of them fail.
+  Real Windows storage behavior remains unproved.
+
+## 2026-11-06 — Desktop application isolation and Linux application conformance (#833)
+
+- [[Std Desktop App]] namespaces persistent stores by a canonical application-name/view-label pair.
+  [[Desktop Application Isolation Fixture]] reproduced cross-application sharing before the fix;
+  both native application paths now pass separation, reopen persistence and delimiter-name checks.
+  Names are stable logical storage identities; ambiguous legacy label-only stores are bypassed.
+- [[Desktop Webview CI]] adds an actual GTK-enabled compiler application job. Local Linux runs
+  pass the two-window lifecycle fixture and development Notes self-test (9/9), alongside the
+  native control, authority, thread and storage harness.
+- [[Pudu Webview Header]] and all adapters accept NULL only for zero-length response slices.
+  The Linux empty-header crash has a native response-completion regression.
+
+## 2026-11-05 — Linux desktop controls and isolation (#833)
+
+- [[Pudu Webview GTK Window]] and [[Pudu Webview GTK Interaction]] implement native window state,
+  chrome, titlebar overlays, authenticated drag regions, inspector actions and opt-in file drops.
+- [[Pudu Webview GTK Context]] isolates unnamed views and shares explicitly named persistent
+  contexts for the native process lifetime; scheme routing retains the actual requesting view.
+- [[Webview Drive Harness]] checks real window-manager transitions, grow/shrink geometry, overlay
+  layout, native authority refusals, storage isolation/sharing and reopen during pending clearing.
+- [[Std Desktop Webview]] retains asynchronous data-clear failures explicitly; all six GTK ABI
+  entries enforce owning-thread admission. Windows control parity remains open.
+
+## 2026-11-05 — Desktop window controls continuation (#833)
+
+- [[Std Desktop Window]], [[Std Desktop Chrome]] and [[Pudu Webview macOS Window]] add permissioned
+  window controls, tracked state, development inspector shortcuts and opt-in placements/file drops.
+- [[Std Desktop App]] retains request-loop state, observes window events, answers native refusals
+  through IPC and closes through one lifecycle path. [[Std Desktop Reload]] owns change classification.
+- [[Desktop Modules Fixture]], [[Desktop Window Loop Fixture]] and [[Webview Drive Harness]] cover
+  malformed/scoped/denied controls, lossless drop filenames, native argument refusal and live
+  multi-window state and closure. The Linux continuation above extends these native controls.
+
+## 2026-11-05 — Pudu Desktop (#833)
+
+- [[architecture/DESKTOP-WEBVIEW]] and [[decisions/ADR-0026-a-webview-is-a-renderer]]: the Pudu program owns a WebView application through one six-entry record channel ([[Pudu Webview Header]], [[Pudu Webview Records]]), implemented by [[Pudu Webview macOS Adapter]], [[Pudu Webview GTK Adapter]] and [[Pudu Webview Windows Adapter]].
+- [[Std Desktop Webview]], [[Std Desktop Protocol]], [[Std Desktop Ipc]], [[Std Desktop Shape]], [[Std Desktop Bridge]], [[Std Desktop Capability]], [[Std Desktop Plugin]] and [[Std Desktop App]]: windows and views, the `pudu://app/` origin, typed commands with streams, events and generated TypeScript, deny-by-default capabilities bound to the calling document's origin, permissioned plugins with declarative blocking, and a run loop with development reload.
+- [[Std Desktop Native]] and [[Pudu Webview macOS Native]]: hybrid UI — a menu bar, native dialogs and Canvas-drawn native surfaces in the same window as WebViews.
+- [[Std Desktop Update]], [[Std Desktop Delta]] and [[Std Crypto Sign]] ([[Eval Sign]]): Ed25519-signed manifests with tracks, archive-aligned patches, background checks, staged installs and rollback.
+- [[Std Desktop Bundle]] and its formats with [[Std Desktop Cli]]: `.app`, `.dmg`, `.deb`, `.rpm`, AppImage, NSIS and MSI from `pudu-desktop.toml`; `pudu desktop` scaffolds, develops, generates types, builds, bundles, signs and publishes.
+- [[Pudu Bundle]] reads a sidecar program so packaged executables stay signable; [[Eval Io]] adds `modifiedTime` and `executablePath`.
+- [[Desktop Webview Gate]], [[Webview Drive Harness]] and [[Desktop Webview CI]] verify modules, adapters, updates and packages; [[Notes Desktop Example]] is the live check.
+
+## 2026-11-05 — Native byte-addressed text contract (#827)
+
+- [[Native Text Views]] defines guarded byte/scalar reads, shared slices, search offsets, exact carriers and required evidence before native admission.
+
+## 2026-11-05 — Callee-first conformance decision (#828)
+
+- [[Callee First Call Evaluation]] retains the normative call order and records semantic clarification 2.0.1-draft. Engine repairs remain pending; [[Call Order Repair Delivery]] owns the exact next action.
+
+## 2026-11-04 — Native sparse-word queries (#814)
+
+- [[Native Word Map Queries]] defines exact query carriers, source-order snapshots, portable count/member kernels and required validation.
+
+## 2026-11-04 — Native inherited defaults across traits' parameters and modules (#824)
+
+- [[Compiler Lower Method]] lowers an inherited default in its declaring module and reads trait arguments from the checked implementation head, including arguments absent from the member signature.
+- [[Compiler Lower Generic]] settles implementation parameters before the default body's bindings, preserving same-spelling parameters, renamed method parameters and structured collection arguments. Conformance covers both evaluator modes, explicit output, imported failure spans and counted cleanup.
+
+## 2026-11-04 — Checked view completion and C++ coverage (#527)
+
+- [[C++ Inspired View Coverage]] records the public capability comparison and Pudu ownership boundaries.
+- [[Std Span]], [[Std MdSpan Layout]] and [[Std MdSpan]] refuse unrepresentable constructor/slice arithmetic; layout observers expose footprint and conservative uniqueness certificates.
+- [[Std StringView Search]] and [[Eval TextView]] add exact UInt8 code-unit reads, byte walks, bounded reverse/byte-set searches, comparison and all-or-nothing copy validation.
+- [[Std Memory]] checks alignment and pool capacity without overflow, allocates bookkeeping as blocks are issued and supports bulk reset without claiming coordinate ownership authentication.
+- [[Std Iter Views]] adds lazy chunks, windows, adjacent groups, flattening, finite buffered reversal and Cartesian products through ordinary adapter composition.
+- [[Program View Spec]] registers original fixtures plus layout-model, overflow, byte-boundary and lazy-consumption regressions in the full suite.
+
+## 2026-10-21 — Standard library views and a chainable Iter (#527)
+
+- [[Std Iter]]: adapters and terminals are default members of `Sequence`, so `source.map(f).filter(g).take(3).toArray()` reads in order for every implementor; adds `takeWhile`, `dropWhile`, `stride`, `chain`, `enumerate`, `fold`, `any`, `all`, `find`, `first` and `last`. Each source item is produced once; terminals walk with `for`.
+- [[Std Span]], [[Std MdSpan]] and [[Std StringView]] add non-owning views of arrays, multidimensional arrays and UTF-8 text; [[Std Memory]] adds offset allocators (arena and pool).
+- [[Eval TextView]] adds the byte-addressed text primitives behind `Std.StringView`, checked against a byte-level model.
+- [[Type Check Iteration]] lets `for` iterate a type parameter through its `Sequence` bound.
+
+## 2026-11-04 — Parallel CI (#815)
+
+- CI builds once with a cache and runs the suite as six parallel shards and the gates as four parallel jobs on the built compiler, so a run takes as long as its longest job.
+- Native failure reports on Linux leave SIGPIPE ignored, as the interpreter does, so a broken standard error exits 1 instead of dying of the signal (runtime revision 20). CI runs the Linguist check beside the website's installed packages and gives conformance C compiles ten minutes.
+- The integer operator matrix is eight test properties, the output suite treats a closed channel as its readiness mask (#818 records the Linux wait), and the wide-operation matrix runs outside the `setjmp` frame so GCC builds it.
+
+## 2026-11-04 — Native members through a type parameter (#819)
+
+## 2026-10-21 — Implementations inherit the defaults of traits they import (#530)
+
+- [[Type Check Method]] gives an inherited default its trait member's declared scheme, substituted at the implementation, so an imported default keeps the trait module's names; [[Type Check]] hands local implementations every imported trait and declares trait members first.
+- [[Eval Install]] publishes each module's trait defaults under `#Trait.member`, scoped to that module, and an importing implementation inherits those closures.
+
+## 2026-10-21 — Declared types named like built-ins keep their methods apart (#529)
+
+- [[Eval Operator Access]] keys a declared `Array`, `Range`, `Str` and the other built-in value names as `@Name`, and [[Eval Install]] binds such a module's implementations there, so `[1, 2, 3].length()` stays the built-in length beside a declared `Array`.
+- [[Eval Loop]] and [[Eval Call Path]] look up record, variant, qualified and witness calls under the same keys.
+
+- [[Compiler Lower Method]] resolves a bound type parameter in qualifier position, so `T.made()` in a generic copy calls the bound type's member natively instead of refusing `T` as a value.
+
+## 2026-11-04 — Portable native-output gate classification (#811)
+
+- [[Native Output Tests]] measures kernel readiness after inherited-descriptor
+  projection, retaining exact evaluator/native observations and healthy control.
+- [[Pudu Continuous Verification]] gives the expanded full suite a finite
+  45-minute budget; this is not itself evidence of a passing run.
+- [[Native Linux Output Gate Delivery]] records local proof and Linux follow-up.
+
+## 2026-11-04 — Native sparse word-map algebra (#810)
+
+- [[Compiler Lower Word Map]] admits direct/callable algebra with exact
+  UInt64 maps and source-ordered snapshots. [[Core Keyed Operations]] owns
+  the extracted closed tags without changing existing import contracts.
+- [[Native Persistent Trees]] merges ascending views and builds balanced
+  results linearly; [[Backend Word Map Programs]] checks masks, key identity,
+  persistent inputs, transfers, diagnostics and counted ownership.
+- [[Native Word Map Algebra Delivery]] records validation and remaining scope.
+
+## 2026-11-04 — Native frozen collections and ranges (#808)
+
+- [[Compiler Lower Constant]] projects already-folded arrays, maps, sets
+  and ranges recursively against complete checked types, preserving stored
+  representatives, endpoint absence and owned-value cleanup.
+- [[Backend Module Programs]] covers nested data, empty collections,
+  imported canonical owners and runtime refusal provenance; [[Native Solved
+  Types Tests]] rejects malformed products without initializer fallback.
+- [[Native Frozen Collection Delivery]] records validation and remaining scope.
+
+## 2026-11-04 — Native Decimal callable values (#806)
+
+- [[Compiler Lower Intrinsic]] admits the seven Decimal prelude values with
+  their exact checked signatures; [[Compiler Lower Decimal]] shares their
+  bodies with direct calls and supplies Option result layouts explicitly.
+- [[Backend Decimal Programs]] covers aliases, captures, generic calls,
+  builtin identity, entry rendering, source-order effects and refusals;
+  [[Backend Text Leak Tests]] counts their owned allocations.
+- [[Native Decimal Callable Delivery]] records validation and review status.
+- [[Diagnostic Code Gate]] records E7010 as the same non-terminating Decimal
+  quotient in the interpreter and native emitter, repairing an integration
+  registry omission exposed by the full gates.
+
+## 2026-10-27 — Exact native wide values (#502)
+
+- [[Backend Wide Integer Values]] preserves actual signs and selectable helpers.
+- [[Native Wide Value Tests]] checks independent answers and minimal C11 selections.
+
+## 2026-10-27 — Portable native word kernel (#501)
+
+- [[Backend Word128 Kernel]] supplies portable raw arithmetic and selectable dependencies.
+- [[Native Word128 Tests]] executes independent Integer answers without admitting new source types.
+
+## 2026-10-27 — Native diagnostic contract partition (#486)
+
+Register the existing native failure vocabulary independently of runtime and
+CLI integration. Code, span, help and caller details are covered by value and
+rendering checks. Native execution and the remaining partitions stay open.
+[[Native Diagnostic Contracts Delivery]].
+
+## 2026-10-27 — Native Core contracts review partition (#486)
+
+Register the existing native Core data model independently of the accumulated
+implementation stack. Canonical identity remains separate from source-facing
+type rendering. This partition adds no native CLI or execution path; lowering,
+runtime, emitter and toolchain delivery remain open. [[Native Core Contracts Delivery]].
+
+## 2026-11-04 — Native Decimal (#802)
+
+- Programs holding Decimal build natively: exact arithmetic and comparison across scales, division that is exact or fails with the interpreter's E7004 and E7010, the seven rounding modes, parsing, conversion to Float64 and Int, and every `Std.Decimal` primitive. See [[Native Decimal]].
+- `Decimal.toInt` answers None for a whole number Int cannot hold (#803).
+
+## 2026-11-04 — Native BigInt (#800)
+
+- Programs holding BigInt build natively: exact arithmetic past every fixed width, truncating `/` and `%`, two's-complement bit operations, unbounded shifts, decimal rendering, conversions to and from every integer kind, and BigInt inside records, sums, collections and closures, with the interpreter's failures and exit statuses. See [[Native BigInt]].
+
+## 2026-11-04 — Native stack brought up to dev (#798)
+
+- The native stack now runs on dev's checker and evaluator (#640–#788). Native lowering reads dev's rewritten constructor paths, provider-selected members and canonical folded values, so parity is measured against the current interpreter. Declaration-ordered records (#519) stay on top of dev's record constructor.
+
+## 2026-11-03 — Native loans through values (#794)
+
+- `let f = bump; f(&mut n)`, parameters typed `fn(&mut Int) -> Int`, lambdas such as `|v: &mut Int| ...`, arrays and record fields of loaned functions, and method values with `&mut` inputs build natively and write back as the interpreter does. See [[Native Mutable Loans]].
+
+## 2026-11-03 — Native blame hook part (#791)
+
+- The runtime's blame hook is declared in its own part, required by failure reporting and frames, so a runtime of text helpers alone compiles warning-free under `-Werror`.
+
+## 2026-11-03 — Native method loans (#790)
+
+- `c.bump(2)` with `self: &mut Self`, `holder[0].add("r")`, `Bump.bump(&mut c, 1)` and methods taking `&mut` arguments build natively: arguments run, then the receiver, and finals are written back receiver first. Generic implementations, inherited defaults and method values follow. See [[Native Mutable Loans]].
+
+## 2026-11-03 — Native mutable loans (#651)
+
+- `fn bump(value: &mut Int)` called as `bump(&mut n)`, `bump(&mut p.x)` or `bump(&mut grid[i][j])` builds natively: the place is read where its argument stands, indices once, and the parameter's final value is written back after the trailing result, `return` or `?`, in parameter order. See [[Native Mutable Loans]].
+- Methods with `&mut` parameters and function values of loaned functions still refuse with E6001.
+
+## 2026-10-27 — Native element assignment (#649)
+
+- `list[1] = 9`, `grid[1][0] = 7` and `points[0].tags[0] = "z"` build natively with the interpreter's order (indices, value, bounds-checked store) and its E7004 span at the root name. See [[Native Place Assignment]].
+- Fixes a compiler stack overflow: an index target used to bounce between statement and expression lowering forever. Any target without a native form now refuses with E6001.
+
+## 2026-10-27 — Native trait method values (#646)
+
+`bot.label` and `Bot.label` are values natively: bound to their receiver or named through the type, rendered `<fn label>`, equal on the same method and an equal receiver. Failures inside the implementation keep its own spans. The trait-qualified `Named.label` value waits on #647, an interpreter failure found here. See [[Native Method Values]].
+
+## 2026-10-27 — Native built-in method values (#644)
+
+- `text.length`, `items.push`, `m.get`, `(0..3).contains`, `'a'.code` and the other built-in methods are values natively. The receiver runs once, renders as `<kind method name>`, and equality compares method and receiver. See [[Native Method Values]].
+- Failures inside them point at the call made through the value: frames of such bodies blame their caller, and the reporter takes the location from the recorded call site. Runtime revision 19.
+
+## 2026-10-27 — Native module-qualified function values (#641)
+
+`Lib.twice` and `L.twice` are values natively, with the same key, identity, rendering and defaults as a bare function name. See [[Compiler Lower Body]].
+
+## 2026-10-27 — Native default parameter values (#638)
+
+- Functions with default parameter values build natively. A trailing count of supplied arguments tells the callee's prologue which defaults to run, in order, after the parameters before them. See [[Native Default Parameters]].
+- Direct calls, calls into other modules and calls through function values pass zero placeholders plus the count; a defaulted function's Core type ends with that count.
+- Defaults that fail, print or reach the depth limit behave as in the interpreter. Cross-module constant defaults wait on #639, an interpreter scoping bug found here.
+
+## 2026-10-27 — Backend suite repairs (#636)
+
+- The frame-body spec strict-compiles the program the backend actually writes, so printing corpora with Result aggregates compile again.
+- `pudu_wait_writable` is its own runtime part, pulled in by error reporting and buffered output, so minimal selections no longer carry an unused function.
+- The float runtime spec checks the integer dependency table only for integer parts. The release gate is unchanged.
+
+## 2026-10-27 — Native panic and untyped convertInteger (#633)
+
+- `panic` builds natively: direct calls, values, non-text and missing arguments all stop as the interpreter does. See [[Native Stopping Builtins]].
+- `convertInteger` without a type argument refuses E7012 after its argument, directly or through a value.
+- The native reporter prints `compiler diagnostic <code>` for an empty message, as every interpreter diagnostic does. Runtime revision 18.
+- A function whose result checking leaves open now builds; its result is unit. The EmitSpec refusal for it moved to the function corpus.
+- Checking leaves `panic` untyped (#634, filed); positions that would need its type refuse with E6001.
+
+## 2026-10-27 — Native collection callable values (#631)
+
+- `charFromCode`, `bytesOf`, `mapOf` and `setOf` are first-class values whose bodies are the direct calls' own Core builders. See [[Native Collection Callables]].
+- Frames keep the site of the value call that created them, so a builtin's E7008 through a value points at that call, as in the interpreter. Runtime revision 17.
+- Type variables left open after checking form as unit everywhere, so `setOf([])`, `setOf == setOf` and `display == show` build natively.
+- [[Backend Collection Callable Programs]] covers both evaluators and counted cleanup under Clang, GCC 15 and ASan/UBSan.
+
+## 2026-10-27 — Native rendering callable values (#575)
+
+- [[Native Rendering Callables]] specifies canonical type-specialized bodies with per-tag identity.
+- [[Backend Rendering Callable Programs]] covers source parity and counted ownership.
+
+## 2026-10-27 — Owned diagnostic payloads (#570)
+
+Dynamic message/help copies now transfer to the terminating reporter, survive
+frame cleanup, and release after their final byte use. Static site strings stay
+borrowed. Combined payload lengths are checked before allocation; revision 16
+records the private signature change. Counted source failures and empty/overflow
+probes pass Clang/GCC/ASan+UBSan, with exact compiled/tree diagnostic parity.
+Expanded closed-pipe cases preserve fatal signal behavior. Full release and
+independent review remain pending. [[Native Diagnostic Ownership]].
+
+## 2026-10-27 — First-class output builtins (#569)
+
+The four standard-stream builtins now retain their builtin identity when stored,
+returned, captured or passed to generic code. Their intrinsic frames preserve
+source call depth, Result behavior and failed-handle buffers. Runtime kinds
+distinguish builtin/function in operator and key diagnostics. Revision 15
+records the private ABI. Five focused groups pass Clang/GCC/ASan+UBSan and both
+evaluators, including seven counted cleanup programs and isolated handle
+failures. Aggregate rendering now checks each size addition and its final
+delimiter bound; dedicated overflow probes and strict GCC compilation pass.
+The CLI compares exact bytes/status across a module boundary. Full-suite,
+platform and independent review remain pending. [[Native Output Callable Values]].
+
+## 2026-10-27 — Named callable dispatch (#568)
+
+Named function values now dispatch directly to their target. The previous
+forwarder counted an extra call and failed before the interpreter's recursion
+boundary. Explicit environment metadata preserves lifted lambda arguments,
+owned values and the actual invocation site for E7002. Runtime revision 14
+records the private ABI change. Focused Clang/GCC/sanitizer and both-evaluator
+checks include nine counted cleanup programs and exact depth-failure provenance.
+Frame allocation/emission regressions pass; their accounting now tracks malloc
+as well as calloc. Full-suite/platform and independent review remain pending.
+[[Native Named Callable Dispatch]].
+
+## 2026-10-26 — Native expression bodies (#567)
+
+Named expression-bodied functions now lower through the existing return path,
+including entry functions, generic copies and trait defaults. Their original
+expression spans remain intact. Focused checks cover explicit answers,
+recursion depth, runtime diagnostic provenance and owned-value cleanup under
+Clang, GCC 15, ASan/UBSan and the tree evaluator. The CLI smoke compares native
+and both evaluators across an imported expression-bodied function. Full-suite
+and independent review remain pending. [[Native Expression Bodies]].
+
+## 2026-10-26 — Native output Results (#566, in progress)
+
+Direct output builtins retain their typed Results and failed-handle buffers.
+Entry values use the locked text builder's buffering and failure behavior.
+Missing inherited descriptors project the interpreter's queue/control-pipe
+endpoints; ordinary and fatal writes preserve readiness waits. Focused
+checks compare exact bytes, status and blocked prefixes with both evaluators.
+Full-suite, platform and independent review evidence remains pending.
+[[Native Output Results]] and [[Native Output Delivery]] record the boundary.
+
+## 2026-10-26 — Native Bytes (#565)
+
+Byte sequences are native: `bytesOf`, `Str.toBytes`, every method, strict
+UTF-8 `toText`, `0x` rendering, ordering, map keys and range slices, with
+slices sharing storage ([[Native Bytes Runtime]], [[Compiler Lower Bytes]]).
+[[Backend Bytes Programs]] passes under Clang, GCC 15, ASan/UBSan and the
+tree evaluator with counted cleanup. Frozen byte constants now preserve
+arbitrary data, including inside records and tuples. Accepted unary byte
+operators reach the interpreter's E7001 failure instead of a native E6001
+refusal. A dedicated `native Bytes` lane checks output, diagnostic parity
+and allocation cleanup without changing the full gate; see
+[[Native Bytes Delivery]].
+
+## 2026-10-26 — Native range values (#564)
+
+Ranges are values natively: all fourteen methods, rendering as written,
+equality, ordering, `for` and slicing by them, with `Eval.Range`'s failures
+([[Native Range Values]]). `map`, `filter` and `reduce` reuse the array loops
+over the range's values. [[Backend Range Programs]] passes under Clang,
+GCC 15, ASan/UBSan and the tree evaluator with counted cleanup.
+
+## 2026-10-26 — Native shapes across modules, field calls, assignment values (#563)
+
+Checking now hands lowering each module's records and sums formed with its
+imports, so records reaching across modules or holding other modules' aliases
+lower natively ([[Compiler Lower]], [[Pudu Type]]). A call through a
+function-valued field and an assignment used as a value follow the evaluator
+([[Compiler Lower Body]]). [[Backend Shape Programs]] passes under Clang,
+GCC 15, ASan/UBSan and the tree evaluator with counted cleanup.
+
+## 2026-10-26 — Native for over Str, tuples and payloads, and charFromCode (#562)
+
+`for` walks a Str's characters, a tuple's members and a sum's payload when it
+has no sequence of its own, and `charFromCode` answers `Some` only for Unicode
+scalar values ([[Compiler Lower For]], [[Compiler Lower Convert]]). The
+fast-loop property list now also finds properties written through
+`withCompiler`, which surfaced a runtime-table count fixed on #559.
+
+## 2026-10-26 — Native maps and sets (#561)
+
+[[Native Maps and Sets]] carries `Map` and `Set` as shared persistent trees
+([[Native Persistent Trees]]) with every built-in method, literals, `for`,
+rendering, equality, ordering inside tuples and E7008 for keys that cannot be
+ordered ([[Compiler Lower Keyed]], [[Backend Emit Keyed]]). Tuple and record
+compare helpers no longer warn when every member is a function.
+[[Backend Keyed Programs]] passes under Clang, GCC 15, ASan/UBSan and the
+tree evaluator with counted cleanup.
+
+## 2026-10-26 — Native type applications and convertInteger (#560)
+
+Calls with written type arguments lower as the call they wrap, and
+`convertInteger` moves between every pair of integer kinds, 128-bit ones
+included, answering `None` outside the target's bounds
+([[Compiler Lower Convert]], [[Native Integer Conversion]]).
+[[Backend Convert Programs]] passes under Clang, GCC 15, ASan/UBSan and the
+tree evaluator with counted cleanup.
+
+## 2026-10-26 — Native Str methods with array and option results (#559)
+
+`split`, `lines` and `chars` answer arrays of views into the receiver
+([[Native Text Pieces]]), and `toInt` and `toFloat` read numbers exactly as
+the evaluator does, correctly rounded, with their Option built in Core
+([[Native Text Number]]). [[Backend Text Collection Programs]] passes under
+Clang, GCC 15, ASan/UBSan and the tree evaluator with counted cleanup.
+
+## 2026-10-26 — Native sortBy, sequence patterns and range slices (#558)
+
+[[Compiler Lower Sort]] lowers `sortBy` to loops asking the comparison the
+evaluator's questions in its order. Sequence patterns, slicing arrays and Str
+by a written range, and Str indexing by Int are native, with `rangeBounds`'
+E7004 text; `CoreFailText` gained computed help so the out-of-bounds help can
+name the length ([[Compiler Lower Slice]]). Loop bodies lower their tail as a
+statement. [[Backend Array Pattern Programs]] passes under Clang, GCC 15,
+ASan/UBSan and the tree evaluator with counted cleanup.
+
+## 2026-10-26 — Native arrays (#556)
+
+[[Native Arrays]] lowers array literals, indexing, `for` and the built-in
+methods with `Eval.Array`'s edge cases; `map`, `filter` and `reduce` become
+loops. Updates that replace their own variable take it, and stores move out of
+dead temporaries, so a uniquely held buffer grows in place. A million pushes run
+in about 0.3s natively. Moved [[Backend Emit Cell]] out of [[Backend Emit
+Aggregate]] and [[Compiler Lower Call]] out of [[Compiler Lower Body]]. Filed
+#557. [[Backend Array Programs]] passes under Clang, GCC 15, ASan/UBSan and
+both interpreter modes with counted cleanup.
+
+## 2026-10-26 — Native closures (#555)
+
+[[Compiler Lower Lambda]] lowers lambdas, named functions used as values and
+calls through function values. A closure is a box naming its lifted function,
+with copies of what the lambda mentions. Fixed on the way: tuples holding
+records or sums ordered those members by pointer since #521/#525. They now
+follow `compareValues`, and tuples holding functions fail ordering as
+`comparableValue` decides. [[Backend Closure Programs]] passes under Clang,
+GCC 15, ASan/UBSan and both interpreter modes with counted cleanup.
+
+## 2026-10-26 — Native for loops (#554)
+
+[[Compiler Lower For]] lowers `for` over written ranges and sequence types,
+with labels, `break`, `continue`, refutable binders and the evaluator's order
+for ends, `begin` and `advance`. [[Backend For Programs]] passes under Clang,
+GCC 15, ASan/UBSan and both interpreter modes with counted cleanup.
+
+## 2026-10-26 — Native try operator (#553)
+
+[[Compiler Lower Try]] lowers `?` on Result and Option as the evaluator's
+`unwrapTry`, rebuilding the returned failure at the function's own result
+type. [[Backend Try Programs]] passes under Clang, GCC 15, ASan/UBSan and both
+interpreter modes with counted cleanup. The refusal table caught a first
+version that admitted a `main` ending in `print(...)`.
+
+## 2026-10-26 — Native generics (#552)
+
+[[Compiler Lower Generic]] specializes generic functions and implementations
+per type list, read from the instantiation checking recorded at each callee;
+bounded calls dispatch statically and generic records carry their arguments in
+Core. Found by the fixture sweep: a failed specialization returned no result
+without refusing, so two Std programs built to an empty `main`. It refuses
+now, and [[Compiler Lower Body]] refuses any construct that stops silently.
+[[Backend Generic Programs]] passes under Clang, GCC 15, ASan/UBSan and both
+interpreter modes, with counted cleanup.
+
+## 2026-10-26 — Native trait methods (#551)
+
+[[Compiler Lower Method]] lowers implementation members and inherited trait
+defaults to direct calls chosen by the receiver's checked type, with
+type-qualified and trait-qualified calls and the universal `toText()`.
+Defaults run with `Self` bound through new rigid bindings in [[Compiler Lower
+Types]]. Arguments run before the receiver, as the evaluator does. [[Backend
+Method Programs]] passes under Clang, GCC 15, ASan/UBSan and both interpreter
+modes, with counted cleanup. Found #550: the evaluator files two modules'
+same-named types under one method slot. The callables row is now partial.
+
+## 2026-10-26 — Native shared references (#544)
+
+[[Compiler Lower Reference]] lowers `&` and `*` of represented values as the
+evaluator does, as the value itself, once the checked facts show a shared
+reference at the exact span; [[Compiler Lower Types]] projects `&T` to the
+carrier of `T`. `&mut` and borrowed print results keep refusing. Added
+[[Backend Shared Reference Programs]], counted cleanup and fact/refusal
+boundaries. Clang, GCC 15, ASan/UBSan and both interpreter modes agree. The
+references row is now partial; the area count is unchanged.
+
+## 2026-10-22 — Shared-reference native contract (#544, design)
+
+[[Native Shared References]] resolves false-only reference carrier projection
+and exact-fact identity lowering, preserving operand evaluation and diagnostic
+provenance. A checked probe agrees in both interpreter modes and demonstrates
+the native parameter refusal. Implementation remains pending under
+[[Native Shared Reference Delivery]]; this is no new coverage claim.
+
+## 2026-10-22 — Native folded module constants (#543)
+
+[[Compiler Lower Constant]] consumes actual compiler-folded products with
+solved reference types, preserving exact scalar values and canonical aggregate
+layouts. Module scopes retain declared constants separately from missing or
+nonportable folded products. Added cross-module, numeric and owned-value
+programs plus missing-product/unsupported-type boundary tests.
+All 20 clean gates pass, including 712 optimized groups. Clang, GCC 15,
+ASan/UBSan, both interpreter modes, the real CLI and 71 counted-allocation
+programs agree. See [[Native Folded Constant Delivery]].
+
+## 2026-10-22 — Shared alternative pattern bindings (#542)
+
+Resolution now declares one binding set across alternatives, checks all
+constructor paths and preserves duplicate errors within each branch. E2019
+rejects unequal name sets, and typing checks corresponding payloads at one
+compatible type. [[Syntax Pattern Bindings]] supplies shared enumeration.
+Focused success/failure and exact diagnostic properties pass. All 20 clean
+repository gates pass, including 711 optimized test groups.
+
+## 2026-10-21 — Native refutable bindings (#541)
+
+`let ... else` lowers through CoreMatch while retaining successful bindings
+in the enclosing scope. The fallback is lowered before those names enter
+scope, preserving outer references after partial pattern failure. Added
+hand-written conformance cases and runtime diagnostic comparisons in
+[[Backend Sum Programs]]. Clang, GCC 15, ASan/UBSan and both interpreter
+modes pass; 69 counted programs release every allocation, and all 20 clean
+repository gates pass.
+See [[Native Refutable Binding Delivery]].
+
+## 2026-10-21 — Native if let and while let (#540)
+
+- [[Compiler Lower Match]] lowers `if let` as a match with a wildcard fallback and `while let` as a labelled `loop` around one; [[Compiler Lower Body]] routes both there.
+- [[Backend Sum Programs]] adds chains, value-less and valued forms, subject side effects, nested labelled loops and overflow refusals.
+
+## 2026-10-21 — Native programs across modules (#539)
+
+- [[Compiler Lower]] lowers every module of the compiled program with its own checked facts; functions are keyed `Module.function` and a written callee resolves through [[Compiler Lower State]] as the evaluator links imports.
+- [[Compiler Lower Types]] names records and sums by canonical identity, [[Core Module]] renders them by `displayName`, and [[Native Aggregate Emission]] mangles keys segment by segment.
+- [[Backend Module Programs]] covers selective, aliased and transitive imports, same-named types in two modules, and a failure inside an imported function.
+
+## 2026-10-21 — Native sums, Option, Result and match (#525)
+
+- [[Native Emission Coverage]]: sums of the root module and the built-in Option and Result are boxed values whose first cell is the variant tag; `match` lowers every pattern form in order through [[Compiler Lower Match]] and [[Compiler Frame Match]].
+- [[Compiler Lower Scalar]] names held variants in run-time E7001 messages, and [[Compiler Lower Types]] gives an unconstrained sum argument an unobservable unit layout.
+- [[Backend Sum Programs]] holds the answers and refusals, passing under Clang, GCC 15 and ASan/UBSan with counted leaks.
+
+## 2026-10-21 — Qualified variants are typed as their sum (#536)
+
+- [[Type Check]] and [[Type Check Install]] bind each variant under its type's canonical key, and [[Type Check Rule]] looks a qualified member up there, so `Shape.Circle(3)` and `Shape.Dot` are `Shape` rather than an error type accepted anywhere.
+
+## 2026-10-20 — Total float order for keys and aggregates (#522)
+
+- NaN now equals NaN and sorts after every number in `compareValues`. A NaN tuple member no longer makes a tuple both less and greater than another, and a map keyed by such tuples keeps one entry per key. Scalar float operators keep their IEEE answers. [[Eval Float Order Tests]]; see [[architecture/SEMANTICS]].
+
+## 2026-10-20 — Records hold their declared field order (#519)
+
+- A record literal written out of declaration order no longer compares unequal to, or renders differently from, the same value written in order. Fields still evaluate as written; the tree walker, compiled bodies and loop kernel all store them in declaration order. [[Eval Record Order Tests]] covers each path. See [[architecture/SEMANTICS]].
+
+## 2026-10-20 — Native tuples (#521)
+
+- Tuples and the root module's non-generic records compile natively as refcounted boxes (records add field reads, updates, field assignment and `let {..}` patterns): literals, positions, `let` tuple patterns, equality, ordering, `show`/`display` and tuple entry results match the interpreter, including its NaN ordering. Frames track text and boxes through one owned-slot list. [[Native Aggregate Emission]], [[Backend Tuple Programs]]. Progress stays 4/14 (28%).
+
+## 2026-10-20 — Native Char values (#518)
+
+- Char literals, comparisons, display/show, `code`, `toText`, `Str.charAt` and Char entry results compile natively through [[Native Char Runtime]]; [[Backend Char Programs]] holds them to hand-written answers and the interpreter's refusals. The #517 catalogue check now skips the case parts, which the clean gate caught. Progress stays 4/14 (28%).
+
+## 2026-10-19 — Native trim and case mapping (#517)
+
+- `trim`, `toUpper` and `toLower` compile natively. [[Native Text Case]] builds its tables from the linked text-2.1.4 (not GHC's boot 2.1.3, whose tables differ by 56 rows), and [[Backend Text Case Tests]] checks all 1,112,064 scalars against Data.Text. Progress stays 4/14 (28%).
+
+## 2026-10-19 — Native Str methods (#516)
+
+- [[Compiler Lower Text]] and [[Native Text Methods]] add the Str methods with Int, Bool and Str results, by scalar and with the evaluator's clamping, E7004 messages and argument-before-receiver order. [[Backend Text Method Programs]] checks them against hand-written answers and the interpreter, and the counted-leak run covers them; all 20 clean gates/696 groups pass. Progress stays 4/14 (28%).
+
+## 2026-10-19 — Native Str values (#515)
+
+- Str is an ordinary native value: [[Native Text Runtime]] holds it as a view over static or refcounted bytes, and frames retain, hand over and release it. Concatenation, byte-order comparison, display/show of every native value, interpolation, printing any Str and quoted Str entry results match the interpreter; other text operators keep its E7001 wording. [[Backend Text Programs]] and [[Backend Text Leak Tests]] carry the evidence; all 20 clean gates/694 groups pass. Runtime revision 9; progress stays 4/14 (28%).
+
+## 2026-10-19 — Native calls respect shadowed builtins (#513)
+
+- [[Compiler Lower Body]] resolves a bare call as local, then module function, then prelude `print`/`display`, as the interpreter does. A module `fn display` was previously replaced by the builtin rendering in native builds.
+
+## 2026-10-19 — Native Float32/Float64 programs (#512)
+
+- Float32/Float64 programs compile natively: [[Pudu Core]] carries parsed binary64 bits, frames hold them in a floating cell, and every arithmetic operation rounds (and narrows for Float32) through the validated helpers. Unsupported float operators keep the evaluator's E7001 wording after their operands; Float and Bool entry results print and exit zero like `pudu run`. [[Backend Float Programs]] matches independent IEEE answers and the interpreter; all native groups pass under Clang and GCC 15, float groups under Clang ASan/UBSan. Unused direct-emitter helpers left over from before frames are removed from [[Backend Emit Support]]. All 20 clean gates/691 groups pass. Runtime revision 8; progress stays 4/14 (28%).
+
+## 2026-10-18 — Selected floating runtime and output (#511)
+
+- [[Native Floating Runtime]] publishes exact buffered floating output; [[Native Runtime Dependencies]] serves both runtime selectors while preserving integer compatibility. [[Native Floating Runtime Tests]] passes 1,042 raw output encodings, 19 minimal roots, six counted IO outcomes and 18 closed-pipe cases under Clang/GCC/ASan/UBSan. All 20 clean gates/689 groups pass. Source admission and the Core/frame bridge remain open; progress stays 4/14 (28%).
+
+## 2026-10-18 — Floating values and arithmetic (#510)
+
+- [[Native Floating Values]] preserves raw transport, per-operation rounding, unordered predicates and target NaN propagation without source admission. [[Native Floating Value Tests]] exercises 54,344 operand/width rows, all 15 helper roots and unsafe-policy/ABI refusals. Locked runtime normalization avoids a reproduced GHC constant-folding discrepancy; a NaN-only noncommutative path repairs observed Clang/GCC payload reordering. Clang/GCC 15 at -O2/-O0 and ASan/UBSan pass, as do all 20 clean gates/685 groups and 351 strict frame translations; completed-area progress stays 4/14 (28%).
+
+## 2026-10-18 — Exact binary64 text (#509, formatter partition)
+
+- [[Native Binary64 Formatter]] preserves locked GHC digit/layout decisions for 63,661 unique raw encodings, with boundary canaries, exact notices and three minimal roots. Clang/GCC 15 and ASan/UBSan pass; real source/binary notices, checksum/signature and extracted compiler/native/SQLite checks pass. All 20 clean gates/682 groups and 351 strict C11 body translations pass. Floating arithmetic/Core/frame/source admission remains open, with progress unchanged at 4/14 (28%).
+
+## 2026-10-18 — Floating notice packaging (#509, first partition)
+
+- [[Native Floating Notices]] retains upstream attribution/terms in source metadata and archives. [[Package Binary Tests]] covers exact copies, older-package absence and symlink/nonregular refusal, and now runs in CI/release/local gates. Seven focused tests and prototype source/binary archive, checksum/signature, extracted compiler/native UInt128 and SQLite checks pass. Exact formatter delivery and clean final-stack validation remain required; this partition does not admit floating source.
+
+## 2026-10-18 — Floating formatter scratch (#508)
+
+- [[Native Floating Point]] anchors exact future output to the locked GHC digit/layout policy. [[Native Floating Natural Kernel]] adds checked 1280-bit scratch with atomic failures and alias-safe operations; [[Native Floating Natural Tests]] passes 6,780 independent Integer rows and seven minimal helper roots under Clang/GCC 15 and ASan/UBSan. All 19 clean gates/680 groups pass. This is neither Pudu BigInt nor admitted floating source; progress stays 4/14 (28%).
+
+## 2026-10-18 — Wide source admission (#507)
+
+- [[Native Wide Source Admission]] enables canonical Int128/UInt128 through existing settled facts. Independent source matrices cover eight wide success programs/969 expected output lines and 24 failure programs, including mixed-width snapshots, cross-word deferred policies, recursive depth and unit entries. Both evaluators match native execution; 45 real CLI executions and four byte-identical static E3018 refusals pass. GCC 15 and ASan/UBSan source matrices also pass; all 19 clean gates/678 groups and 351 strict C11 body translations pass; numeric families remain Partial and progress stays 4/14 (28%).
+
+## 2026-10-18 — Wide frame bridge (#506)
+
+- [[Native Wide Frame Bridge]] connects exact 128-bit literals, descriptors, helper selection, printing and status to optional wide frame cells. Narrow-only layout stays unchanged; runtime revision is 7. [[Native Wide Frame Tests]] adds 23 actual Core/frame programs and counted normal/error cleanup. Clang/GCC 15, ASan/UBSan, 319 strict body translations and all 19 clean gates/678 groups pass. Public source admission, independent reviews and additional platforms remain pending; completed-area progress stays 4/14 (28%).
+
+## 2026-10-18 — Closed-output process policy (#505)
+
+- [[Native Closed Pipe Semantics]] repairs a reproduced P1: generated main installs a nonterminating handler, preserving default-on-exec and fatal stderr termination while retaining intended status after exit-time stdout flush. [[Native Broken Pipe Tests]] records both red reproductions and passes 27 closed-stream/signal combinations with both compilers and sanitizers; 108 actual CLI cases agree across all engines. The clean run passed 18 gates; its sole stale signal.h whitelist assertion was corrected and recompiled under -Werror, then all 677 groups passed in the full-suite rerun. Scalar coverage returns to 4/14 (28%); reviews/platform evidence remain pending.
+
+## 2026-10-18 — Wide runtime integration (#504)
+
+- A real closed-output pipe probe finds a pre-existing SIGPIPE divergence; both evaluators continue but native dies by signal. Scalar coverage is temporarily Partial pending shared startup repair.
+- [[Backend Wide Integer Display]] adds exact full-width decimal output/status. [[Backend Runtime Integer]] publishes all wide catalogues and makes the actual fail renderer own site/colour/cleanup prerequisites. [[Native Wide Runtime Tests]] passes 75 output/status values, transient zero, 24 minimal helper roots and real E7005 output/diagnostic/status; Clang/GCC 15, ASan/UBSan and all 19 clean gates/676 groups pass; wide frame/source admission remains pending.
+
+## 2026-10-18 — Wide operations (#503)
+
+- [[Backend Wide Operations]] implements checked/wrapping/saturating arithmetic, remainder/refusal routing and bitwise/shift behavior. [[Native Wide Operation Tests]] passes 6,412 mathematical/refusal rows and 22 minimal helper selections. Clang/GCC 15, ASan/UBSan and all 19 clean gates/674 groups pass. Independent review and additional platforms remain required; source admission is still pending.
+
+## 2026-10-18 — Exact wide values (#502)
+
+- [[Backend Word128 Kernel]] now exposes named parts/dependencies while preserving its complete C text. [[Backend Wide Integer Values]] adds exact actual-sign carriers, magnitude/construction/normalization, signed/unsigned decoding, ordering and magnitude limits.
+- [[Native Wide Value Tests]] passes 75 values/5,625 comparisons and all 16 single-helper selections as strict C11. Clang/GCC 15 and ASan/UBSan checks pass, as do all 19 clean repository gates/672 groups. The unchanged raw corpus and 319 strict frame C11 translations pass. Typed arithmetic/frame/source integration, additional platforms and independent review remain required.
+
+## 2026-10-18 — Portable wide-word prerequisite (#501)
+
+- [[Native Wide Integers]] resolves the portable Int128/UInt128 delivery sequence. [[Backend Word128 Kernel]] implements raw two-word arithmetic, overflow/carry evidence, total shifts and explicit zero-divisor results without compiler extensions or a new ABI.
+- [[Native Word128 Tests]] executes 1,097 independent arithmetic rows and 3,799 shift rows as strict C11. Clang, GCC 15 and ASan/UBSan runs pass, as do all 19 clean repository gates/670 groups. Both ordinary evaluators also confirm the documented deferred Int128 boundary probe. Typed admission, full-emission coverage, additional platforms and independent reviews remain pending.
+
+## 2026-10-18 — Unsigned native admission (#500)
+
+- [[Native Unsigned Integers]] admits canonical UInt and UInt8/16/32/64 through the shared scalar predicate, retaining the existing exact carrier and runtime ABI. [[Native Unsigned Programs]] covers high bits/maxima, arithmetic policies, logical shifts, aliases/transfers, exact failures and entry statuses with independent mathematical answers.
+- All 19 clean gates/669 test groups and 319 strict C11 translations pass. All 20 native groups also pass against the tree evaluator under AddressSanitizer/UBSan; five unsigned entry-status probes and static rejection boundaries pass. Broader numeric coverage, independent reviews and additional platform evidence remain pending.
+
+## 2026-10-18 — Fixed signed native admission (#497)
+
+- [[Native Signed Integers]] resolves canonical Int8/16/32/64 projection, width-preserving arithmetic and platform-Int shift counts. Lowering admits these kinds in signatures, literals, locals, display, loop results and entry status while retaining the exact carrier and existing runtime helpers.
+- [[Native Signed Programs]] adds independent mathematical matrices, aliases/control/deferred-boundary cases and precise runtime failures. All 19 clean gates/669 groups, 254 strict C11 translations, production sanitizer checks and real CLI status/loop probes pass. Numeric coverage remains Partial and independent review/additional platform evidence remain pending.
+
+## 2026-10-18 — Production native frame integration (#499)
+
+- [[Backend Frame Program]] and [[Backend Frame Runtime]] replace recursive generated calls with heap-owned slots, argument scratch, continuation steps and checked allocation. [[Pudu CLI]] and differential tests use the new compiler-to-frame boundary; source panics and controlled allocation failures unwind scalar frames.
+- [[Host Failure Vocabulary]] and [[CLI Memory Failure]] align reported allocation failure with catchable CLI HeapOverflow while preserving other asynchronous exceptions. All 19 clean gates and 669 groups pass; production native sanitizer checks pass against the tree evaluator, and real bounded-heap CLI runs match the host contract. README coverage is 4/14 complete areas (28%). Full language coverage, additional supported platforms, independent review and PR partitioning remain open.
+
+## 2026-10-17 — Native suspending C body generation (#499, in progress)
+
+- [[Backend Frame Values]] reuses exact integer helpers and shared diagnostic sites over saved slots. [[Backend Frame Bodies]] emits constant-arity call/return steps with frame-owned arguments and explicit continuations.
+- Ten focused frame groups pass, including 194 strict C11 corpus compilations. A test-only static-frame dispatcher runs the wide-pressure reproduction under AddressSanitizer/UBSan and matches both evaluators' E7002 byte for byte. Production allocation, cleanup and CLI integration remain pending in [[Native Frame Pressure Repair]]; the ordinary native emitter still has the known pressure failure.
+
+## 2026-10-17 — Pure native continuation lowering (#499, in progress)
+
+- [[Core Frame IR]] and [[Compiler Frame Lowering]] flatten structured Core into typed slots, closed blocks and explicit call/resume destinations. [[Compiler Frame State]] owns allocation identities; [[Compiler Frame Body]] preserves snapshots, ordered effects, short circuit and resolved loop transfers.
+- Seven focused [[Native Frame Lowering Tests]] groups pass with optimized GHC 9.14.1 -Werror, including checked native corpora. The runtime dispatcher is not integrated; the known frame-pressure failure remains open and full C11 coverage is incomplete. [[Native Frame Pressure Repair]] records the next action and evidence.
+
+## 2026-10-17 — Failing native frame-pressure regression (#499)
+
+- [[Backend Function Programs]] now covers 96 live integer parameters across deep recursion. Tree and compiled evaluation give E7002; the current uncommitted exact-carrier integration instead crashes natively before that bound. [[Native Frame Pressure Repair]] blocks promotion and records the explicit-frame follow-up. This is a failing test checkpoint, not a completed fix.
+
+## 2026-10-17 — Refuse lossy native literal intermediates (#498 partition)
+
+- [[Compiler Lower Body]] checks platform Int literal carrier bounds before Core construction. Checked positive-2^63 block/local intermediates now receive located E6001 instead of silently narrowing into a wrong native value. Immediate negative-minimum literals remain admitted by [[Compiler Lower Scalar]].
+- Exact successful intermediate representation remains open in #498. The discovered gap changes the scalar coverage area to Partial: generated README progress is 3/14 complete (21%), with no partial credit. Optimized GHC 9.14.1 -Werror compilation, all 656 property groups, focused code/span recovery checks, real CLI output-preservation checks and the five progress tests pass. [[Exact Native Integer Carriers]] records a prototype-backed local design for successful representation; production integration and independent review remain pending.
+
+## 2026-10-17 — Portable platform Int operators (#495)
+
+- [[Compiler Lower Scalar]] and [[Pudu Core]] represent bitwise/complement, checked shifts, wrapping and saturating Int arithmetic. [[Backend Runtime Integer]] uses unsigned bit patterns, explicit sign filling and checked bounds; [[Backend Emit]] preserves ordered operand temporaries and diagnostic sites.
+- Shared shift diagnostics preserve existing interpreter text. All 19 clean GHC 9.14.1 repository gates pass, including 656 property groups; real CLI tree/compiled/native values and merged output ordering agree. A strict C11 UBSan probe passed 67,342 independent mathematical results. Deferred out-of-range intermediates remain tracked in #498. Full numeric families and independent review remain pending.
+
+## 2026-10-17 — Auditable native progress publishing (#496)
+
+- [[Repository README]] shows a generated 20-cell C11 emission bar and completed/total coverage areas, currently 4/14 (28%). Partial work counts zero; this is an area measure, not a language-construct percentage.
+- [[Native Progress Generator]] and [[Native Progress Tests]] enforce deterministic counts, malformed-input refusal, preservation, idempotence and CLI behavior. [[Native Progress Workflow]] validates PRs and refreshes only README on current dev after integration, with serialized non-force push retries. Five local Node tests and actual publishing-shell checks against a local bare remote pass, including idempotence and a concurrent integration retry. Hosted workflow execution and independent review remain pending.
+
+## 2026-10-17 — Native scalar runtime refusals (#494)
+
+- [[Compiler Lower Scalar]] separates unary/binary lowering and emits explicit Never-typed operator failures, using exact settled facts and shared interpreter vocabulary from [[Diagnostic Evaluation]]. Boolean ordering remains valid; invalid Unit/Bool operations preserve their actual E7001 messages, operand order and whole-operation spans.
+- [[Backend Emit]] and its state/runtime-selection helpers evaluate trap operands before the existing failure renderer. Pure fact/span/message checks and native success/failure cases pass, including macros, Unicode/tabs, short circuit, abrupt operands and print Result protection. Fresh optimized GHC 9.14.1 warnings-as-errors compilation, all 654 property groups and all 19 repository gates pass. Real CLI tree/compiled/native output, status and merged stdout/stderr order agree. Independent review and full native coverage remain pending.
+
+## 2026-10-17 — Native unit display and equality (#493)
+
+- [[Compiler Lower Body]] admits unit display and equality/inequality; [[Backend Emit]] shares effect-first scalar operand freezing with call arguments. Unit display selects the string printer through [[Backend Emit Support]] and evaluates operands exactly once.
+- Focused pure, native ordering/mutation/transfer, arithmetic-failure and existing refusal cases pass under GHC 9.14.1. Unit arithmetic/ordering retain explicit incomplete boundaries. The final fresh GHC 9.14.1 warnings-as-errors build, all 652 property groups and remaining integration gates pass with captured output. A self-audit added direct/nested print Result carrier refusal regressions before commit. CLI parity and output preservation pass; full native coverage and independent review remain pending.
+
+## 2026-10-17 — Native unit values and parameters (#492)
+
+- [[Compiler Lower Body]] represents unit literals as empty Core blocks; [[Compiler Lower Signature]] admits settled unit parameters and aliases. [[Backend Emit]] evaluates unit arguments for effects before storing a zero sentinel, preserving void call validity, ordering, transfers and failures.
+- Pure signature checks, expanded native ordering/recursion and argument-failure differential cases, and existing unsupported-surface refusals pass under GHC 9.14.1. The clean GHC 9.14.1 warnings-as-errors build and 18 integration gates pass; captured direct and Cabal full-suite confirmations pass all 652 groups after an unreproduced initial suite-gate failure with discarded output. The handoff records all evidence; independent review and full-emission completion remain pending.
+
+## 2026-10-17 — Solved native scalar types (#491)
+
+- [[Compiler Lower Types]] carries exact checked expression facts and settled function schemes into native lowering. Inferred/aliased Int/Bool signatures and Int/Bool/unit results share canonical representation; annotated scalar locals retain effects and structural Never.
+- [[Native Solved Types Tests]] protects source/generated identity and missing-fact refusals; [[Backend Function Programs]] compares inferred calls, recursion, aliases and annotated mutable locals against the interpreter. Focused native function, fact-identity/missing-fact and existing refusal checks pass; the clean GHC 9.14.1 optimized warnings-as-errors build, full suite and all 19 gates pass. A real CLI parity check prints 13 with empty stderr and exit 13. Independent implementation review remains pending and full native coverage remains incomplete.
+
+## 2026-10-17 — No-else conditional unit contract (#490)
+
+- [[ADR-0025-if-without-else-unit-results]] clarifies normal unit results across tree/compiled/boxed evaluation, derive folding, dynamic checking, constants and native lowering; transfers, diagnostics, effects and with-else values remain unchanged.
+- [[architecture/SEMANTICS]] records 1.0.1-draft as a conformance clarification. The runtime, derive, contextual checker and native admission repairs pass focused value/output/diagnostic tests, including actual boxed regions and generated methods. The inspected derive expansion snapshot retains its literal-true no-else wrapper around the same labelled break, and its 200-run property passes. The fresh optimized warnings-as-errors build, all 648 property groups, dependency checks and remaining integration gates pass under GHC 9.14.1; [[Native C11 Backend Delivery]] records evidence and the pending independent implementation review; the full-emission goal remains active.
+
+## 2026-10-16 — Native loop control (#489)
+
+- [[Native Emission Coverage]] defines completion against implemented language behavior and records pending native surfaces.
+- [[Pudu Core]] resolves loop targets by identity and carries while/loop values, break/continue transfers, and Never results; [[Compiler Lower Body]] and [[Backend Emit]] preserve checked condition scope and source-ordered transfer operands.
+- Scalar loop-control differential cases, arithmetic refusals, divergent lowering and mutable unit-local effects pass; the clean optimized full gate passes on GHC 9.10.3. [[Native C11 Backend Delivery]] records independent review and the outstanding GHC 9.14.1 matrix.
+
+## 2026-10-16 — Native functions and C11 production hardening (#488)
+
+- [[Compiler Lower]] carries only reachable typed functions, including recursion and mutual recursion; [[Compiler Lower Body]], [[Compiler Lower State]], and [[Compiler Lower Signature]] separate traversal, state, and signature admission.
+- [[Backend Emit]] sequences eager operands and guards short-circuit setup, preserving mutable reads, nested comparison grouping, failure order, and argument effects. [[Backend Emit Support]] uses injective Unicode name encoding; [[Backend Emit State]] escapes C11 trigraph candidates.
+- Explicit entry returns preserve exit status; escaping print results refuse as `E6001`. [[Diagnostic Evaluation]] shares recursion-limit text with the evaluator and native runtime.
+- [[Backend Toolchain]] bounds process completion and output drains together, kills isolated POSIX process groups on timeout, and preserves existing outputs on failure.
+- [[Backend Function Programs]] and [[Backend Toolchain Tests]] extend differential output/status/diagnostic and adversarial process coverage. Validation results are recorded in [[Native C11 Backend Delivery]].
+
+## 2026-10-16 — Native C11 backend milestone 1 (#486)
+
+- [[Pudu Core]] is the concrete [[Core IR]] module: span-first statements and expressions, identified locals, and value forms for `if` and blocks.
+- [[Compiler Lower]] gates the frozen scalar subset — `Int`/`Bool` locals, `while`, `if`, `print`, checked arithmetic — with typed `E6001` refusals at each unsupported construct's own span; [[Diagnostic Native]] owns the `E6xxx` family.
+- [[Diagnostic Arithmetic]] becomes the one home of `E7004`/`E7005` refusal text, shared by the evaluator, the unboxed loop path, and the native runtime.
+- [[Backend Emit]] emits deterministic C11 with baked diagnostic sites whose excerpt geometry comes from [[Diagnostic Render]]'s exported arithmetic; [[Backend Runtime]] is a named-parts list whose checked helpers, interpreter-identical refusal rendering, and `reportResult` clamp are carried only when a module uses them, so the fixed `-Wall -Wextra` build stays warning-free.
+- [[Backend Toolchain]] is the seam's production adapter: `PUDU_CC` discovery, fixed `-std=c11 -O2 -Wall -Wextra`, concurrent bounded capture, bounded wait, atomic publication, and `E6002`–`E6006` translation.
+- [[Pudu CLI]] gains `pudu build <file> --native`; [[Backend Emit Tests]] and [[Backend Native Tests]] hold emission determinism and byte-for-byte conformance against the interpreter.
+- Native Loop (`bench/eval/Loop.pudu`, 3,000,000 iterations): 9.1–12.9 ms across five runs (median ~11 ms) against the 245/246 ms interpreter record from #483, in a 34,032-byte executable; the full 628-check suite is green.
+
+## 2026-10-16 — Machine-word loop regions measured (#483)
+
+- [[Eval Loop Unboxed]] executes a proven pure integer while-region over unboxed 64-bit slots with the boxed kernel's admission, commit and diagnostics; [[Eval Loop Kernel]] offers each planned region and demotes on any mismatch.
+- Loop workload: 560/555 ms to 245/246 ms tree/compiled and 2,334 MB to 2 MB allocated; six focused fixture checks plus the full 612-check suite pass with every other workload unchanged.
+- [[Package Binary]] real-artifact verification: stripped compiler keeps Mach-O validity, ad-hoc signature, identical dylibs, extracted execution, the dlopen'ed SQLite adapter and a 32.9% smaller attached bundle.
+- Promotion withheld: residual ~78 ns/iteration is interpreter dispatch and the 98 MB compiler does not compete with native sizes, so issue #483's commit gate stays unmet; the measured record is committed on feature/483-backend-performance and opened as a PR to dev for review.
+- 2026-11-02: Resume #759: keep built-in type names above unrelated graph declarations while preserving local and selected-import precedence. Qualified, selected and reversed-import Map clients cover both evaluators.
+
+- 2026-11-02: Retain complete selected trait arguments and bounded receiver types in checked products (#735 prerequisite), including applied constructors and final inference substitution; project canonical implementation trait arguments. Bounded runtime transport remains required.
+
+- 2026-11-01: Add analytic conformance for the production wave tank (#784): equilibria, reflecting modes, superposition and unforced mean displacement across both evaluators and cache states.
+
+- 2026-11-01: Match witnessed implementation targets structurally and preserve qualified method parameters (#735 prerequisite, #782). Every clean optimized gate passes; bounded receiver evidence remains required.
+
+- 2026-11-01: Preserve complete checked implementation targets through executable lowering (#735 prerequisite), including reordered aliases and structural generic arguments. Every clean optimized gate passes; bounded runtime witness dispatch remains required.
+
+- 2026-11-01: Separate static-owner admission from receiver-provider annotation (#734); full optimized gates pass, and 1,620 stage frames preserve all three snapshots.
+
+- 2026-10-31: Named record patterns retain canonical owners and check nominal compatibility; checked pattern facts distinguish dynamic tests from static destructuring (#761). Full optimized gates pass, and hosted CI now registers the five local owner/provider regression gates. Named payload identity remains required.
+
+- 2026-10-31: Executable positional constructor patterns retain canonical owners, and repeated-arm warnings distinguish declarations while recognizing aliases (#761). Dynamic narrowing, refutable bindings, nested patterns and warm products pass both evaluators and all clean optimized gates. Ordinary record narrowing and named payloads remain required repairs.
+
+- 2026-10-30: Positional sums retain canonical owners through dispatch, equality, frozen products and native node factories (#761); awaiting custom Ok/Err values preserves their payload wrappers. Clean full optimized gates pass. Pattern ownership and named payloads remain separate required repairs.
+
+- 2026-10-30: Native binary writing refuses reader-incompatible nesting, duplicate fields and overflowing 32-bit extents (#739); sibling records retain shared names.
+
+- 2026-10-29: Native binary codec (#739) adds exact-bit tree encoding, checked wire decoding and generated/truncation boundary properties. Public facade delivery remains separate.
+- 2026-10-30: Preserve checked generic-bound trait providers in executable method symbols (#743), including retained methods and cached execution.
+
+- 2026-10-29: Explicit trait calls (#742) select canonical per-provider implementation schemes, preserving distinct return types independently of declaration order.
+
+## 2026-10-29 — Effect-free attribute fallbacks (#750)
+
+- [[Derive Record Residualizer]] keeps an `attributeOr` fallback the attribute replaces only when
+  it can have effects, so `-1.0` and other literal, name or operator fallbacks no longer report
+  W3004 at every deriving type; [[Attribute Fallback Fixture]] pins it.
+
+## 2026-10-29 — Self inside trait defaults (#736)
+
+- [[Eval Call Path]] binds `Self` to the selected owner when a method is reached through a
+  witness or a receiver, so a trait default passing `Self` on as a type argument selects the
+  implementing type instead of failing at run time; [[Language Foundation Program Spec]] covers
+  witness, generic-implementation, inferred and receiver paths.
+
+## 2026-10-29 — Window density, limits, full screen and state records (#728)
+
+- [[Pudu Desktop Adapter]] reports backing scale, focus, minimize and full-screen transitions as
+  input records and applies density, content limits, aspect ratio and full screen through
+  `pudu_desktop_configure`; present sizes content as frame pixels divided by density.
+- [[Eval Desktop]] validates `desktopConfigure` settings by name before the adapter.
+- [[Desktop Window Test]], [[Desktop Configure Gate]] and [[Desktop Configure Fixture]] cover
+  records, refusals, limits and density; live transitions run with `PUDU_LIVE_DESKTOP=1`.
+
+## 2026-10-29 — Lane work overlaps across threads (#726)
+
+- [[Pudu Cabal]] links a 32 MB large-object allocation limit, so lane kernel buffers share
+  collections instead of forcing a stop-the-world collection per call; four workers run lane
+  work 2.1x faster with unchanged serial time and lower peak memory.
+- [[Lane Collection Gate]] counts collections on [[Lane Collection Fixture]];
+  [[Lane Parallel Benchmark]] records the throughput; [[Lane Collection Delivery]] has evidence.
+
+## 2026-10-29 — Native presentation orientation (#724)
+
+[[Pudu Desktop Adapter]] preserves top-to-bottom surface rows in the default native view.
+[[Desktop Presentation Test]] checks asymmetric rows/channels, logical resize and backing scale.
+[[Desktop Presentation Delivery]] records live-engine discovery and independent review obligations.
+
+## 2026-10-29 — Bounded concurrency releases its state (#730)
+
+- [[Std Concurrent]] `parallel` and the bounded helpers join then forget their threads and
+  dispose their claim counter, failure cell and result slots; four-item `mapBounded` no longer
+  leaves about 118 KB per call. [[Concurrent Release Gate]] holds live memory flat on success,
+  failure and `parallel` paths with [[Concurrent Release Fixture]].
+
+
+
+## 2026-10-28 — Visible qualified constructors (#717)
+
+- [[Type Check Expression]] and [[Type Check Call]] share complete constructor-path admission
+  through [[Type Check Pattern]], preserving nominal types, visibility and lexical heads.
+- [[Qualified Variant Gate]] covers real imported/local constructors, positioned refusals and
+  runtime parity. [[Qualified Constructor Delivery]] records the engine prerequisite.
+
+## 2026-10-28 — W3003 respects result position (#700)
+
+- [[Check Propagation]] counts a value-form failure arm as propagation only when the match
+  stands in result position; a match bound with `let` keeps its `None` and is no longer told to
+  use `?`, which would have returned early.
+
+## 2026-10-28 — Strided byte groups (#699)
+
+- [[Eval Bytes]] and [[Std Bytes]] add `strided(offset, width, stride)`, copying a fixed-width
+  group from every stride in one native pass; packed RGBA becomes RGB without a per-pixel loop.
+
+## 2026-10-27 — Optimized runtime refresh (#686)
+
+- [[Refresh Pudu Installation]] explicitly selects optimization level 2 for build and install.
+- [[Refresh Installation Test]] exercises successful verification, identical and conflicting PATH
+  copies, and failure propagation without compiling or installing a real compiler.
+
+## 2026-10-27 — `?` on Option inside unannotated lambdas (#678)
+
+- [[Type Check Rule]] takes an unsolved result's carrier from an operand already typed `Option`;
+  [[Lambda Option Try Delivery]] records evidence.
+
+## 2026-10-27 — Game input records from the desktop adapter (#673)
+
+- [[pudu-desktop-adapter]] reports key down/up by physical code, pointer hover and every mouse
+  button; [[Game Input Delivery]] records evidence.
+
+## 2026-10-27 — Nanosecond monotonic clock (#670)
+
+- `clockNanos` and [[Std Time]] `monotonicNanos` measure intervals below a millisecond;
+  [[Monotonic Nanosecond Delivery]] records evidence.
+
+## 2026-10-27 — Complete flat-list source-span assertions (#662)
+
+- [[Expression Recovery Spec]] now verifies all three aggregate forms and both comma variants
+  with the same order and span assertions. The parser MOC lists both new test mirrors.
+
+## 2026-10-28 — Per-pixel shading in the raster kernel (#712)
+
+- [[Runtime Shade]] and [[Runtime Raster]] light every pixel from interpolated normals and
+  positions: Lambert with ambient, Blinn-Phong highlights and Fresnel reflection of a procedural
+  sky with a sun disc.
+
+## 2026-10-28 — Wave tank showcase
+
+- [[Wave Tank Demo]] simulates a damped wave equation on a 56×56 height field entirely with
+  gather/axpy lane kernels (about 0.3 ms a step) and renders lit, slope-tinted water in a glass
+  tank at about 21 ms a frame; drops fall on their own and Space splashes.
+
+## 2026-10-28 — W3003 respects result position (#700)
+
+- [[Check Propagation]] counts a value-form failure arm as propagation only when the match
+  stands in result position; a match bound with `let` keeps its `None` and is no longer told to
+  use `?`, which would have returned early.
+
+## 2026-10-28 — Lane interleave and PCM16 output (#704)
+
+- [[Runtime Lanes]] and [[Std Lanes]] add `interleave` and `toPcm16`, so mixed Float64 audio
+  reaches 16-bit device frames in two native passes instead of a per-sample loop.
+
+## 2026-10-28 — Strided byte groups (#699)
+
+- [[Eval Bytes]] and [[Std Bytes]] add `strided(offset, width, stride)`, copying a fixed-width
+  group from every stride in one native pass; packed RGBA becomes RGB without a per-pixel loop.
+
+## 2026-10-27 — Data-parallel lane primitives (#684)
+
+- [[Std Lanes]] adds select, threshold masks, positions, accumulating scatter-add and integer
+  conversion, so branchy algorithms such as contact solving run as lane programs.
+
+## 2026-10-27 — Native broadphase (#682)
+
+- [[Runtime Broadphase]] finds overlapping box pairs by sort and sweep; [[Overlap Pairs Fixture]]
+  matches a brute-force reference in [[Lanes Gate]].
+
+## 2026-10-27 — `?` on Option inside unannotated lambdas (#678)
+
+- [[Type Check Rule]] takes an unsolved result's carrier from an operand already typed `Option`;
+  [[Lambda Option Try Delivery]] records evidence.
+
+## 2026-10-27 — Native triangle rasterization (#676)
+
+- [[Runtime Raster]] fills RGBA8 targets and rasterizes depth-tested triangles with a top-left
+  fill rule; [[Raster Fixture]] checks golden pixels in [[Lanes Gate]].
+
+## 2026-10-27 — Game input records from the desktop adapter (#673)
+
+- [[pudu-desktop-adapter]] reports key down/up by physical code, pointer hover and every mouse
+  button; [[Game Input Delivery]] records evidence.
+
+## 2026-10-27 — Nanosecond monotonic clock (#670)
+
+- `clockNanos` and [[Std Time]] `monotonicNanos` measure intervals below a millisecond;
+  [[Monotonic Nanosecond Delivery]] records evidence.
+
+## 2026-10-29 — Lane work overlaps across threads (#726)
+
+- [[Pudu Cabal]] links a 32 MB large-object allocation limit, so lane kernel buffers share
+  collections instead of forcing a stop-the-world collection per call; four workers run lane
+  work 2.1x faster with unchanged serial time and lower peak memory.
+- [[Lane Collection Gate]] counts collections on [[Lane Collection Fixture]];
+  [[Lane Parallel Benchmark]] records the throughput; [[Lane Collection Delivery]] has evidence.
+
+## 2026-10-27 — Packed binary64 lanes (#668)
+
+- [[Std Lanes]] holds contiguous binary64 values transformed by whole-lane native kernels from
+  [[Runtime Lanes]]; [[Lane Kernel Identity]] states each name and signature once.
+- [[Lanes Gate]] checks every kernel against its scalar result in CI; [[Lane Delivery]] records
+  evidence and the measured comparison in [[Lanes Benchmark]].
+
+## 2026-10-27 — Binary64 kernels behind Std.Math.Float (#661)
+
+- [[Float Kernel Identity]] and [[Runtime Float Kernels]] give the evaluator, checker and resolver
+  one list of hardware and math-library operations; [[Std Math Float]] keeps every signature.
+- `sqrt` is correctly rounded across the full range; `fma`, `toBits`, `fromBits`, `fromInt` and
+  `toInt` are new (#665). [[Std Stats]] counts with `fromInt` instead of a doubling loop.
+  [[Square Root Range Gate]] checks bit-exact goldens and kernel contracts in CI.
+- [[Root Kernel Benchmark]] rejects the reciprocal-root bit estimate; [[Square Root Delivery]]
+  records measurements.
+
+## 2026-10-27 — Flat expression lists keep their depth (#662)
+
+- [[Parser Expression Aggregate]] and [[Parser Expression Postfix]] read array, Set and argument
+  siblings through one iterative loop; only each item's own nesting is charged.
+- [[Expression Recovery Spec]] covers 2,048-wide lists, spans, trailing commas and retained deep
+  refusals; [[Flat Expression List Delivery]] records the reproduction and evidence.
+
+## 2026-10-27 — Verified HTTPS CI index transport (#656)
+
+- [[Website Linux Workflow]] configures signed HTTPS Hackage access before one explicit update.
+- [[Hackage Transport Test]] checks the actual command without fetching an index; existing,
+  missing, repeated and malformed configurations are covered. [[Hackage Transport Delivery]]
+  records independent review and the outstanding CI observation.
+
+## 2026-10-27 — Compiler-consistent import completion (#654)
+
+- [[Lsp Module Catalog]] admits namespaces from the compiler's actual roots, retaining shipped
+  modules with installed packages and excluding package-owned shipped declarations.
+- [[Lsp Module Catalog Spec]] proves the old library omission and shared-policy agreement;
+  [[Library Catalog Delivery]] records focused validation and independent review.
+
+## 2026-10-21 — Generic trait defaults take the implementation's arguments (#528)
+
+- [[Type Check Method]] forms an inherited default in the trait's terms and substitutes `Self` and the trait's parameters with what the implementation gives them, so `b.twice()` on `impl Holds[Int]` is `(Int, Int)` rather than `(T, T)`.
+- [[Type Check Inherit]] renames a default's own parameters apart from the implementation's, so `map[B]` on an `impl [S, A, B, Q] ... for Mapped[Q, A, B]` keeps two distinct `B`s.
+- The trait table carries whole `Trait` declarations through [[Type Check]], [[Type Check Install]], [[Type Check Derive]] and the interface graph.
+
+## 2026-10-21 — Declared types named like built-ins keep their methods apart (#529)
+
+- [[Eval Operator Access]] keys a declared `Array`, `Range`, `Str` and the other built-in value names as `@Name`, and [[Eval Install]] binds such a module's implementations there, so `[1, 2, 3].length()` stays the built-in length beside a declared `Array`.
+- [[Eval Loop]] and [[Eval Call Path]] look up record, variant, qualified and witness calls under the same keys.
+
+## 2026-10-09 — Integrated Database graph expectations (#478)
+
+- [[Application Layer Tests]] verifies the combined challenge and capacity boundaries with exact layer diagnostics.
+- [[Application Dependency Layers]] retains both safeguards in the documented catalog; [[Graph Integration Delivery]] records the observed integration failure and repair.
+
+## 2026-10-08 — Bounded Database authentication (#474)
+
+- [[Std Db Challenge]] admits canonical phases, unique fields, nonce contribution and finite rounds before derivation; [[Std Db Session]] bounds challenge frames and compares decoded proof bytes.
+- [[Database Challenge Fixture]] covers exact byte/work boundaries, typed refusals, proof binding, deadlines and transport cleanup in both evaluators.
+- [[Application Dependency Layers]] classifies pure challenge admission below Session; [[Database Authentication Delivery]] records evidence and remaining production gaps.
+
+## 2026-10-08 — Derive declaration output (#458)
+
+- [[Doc Index]] retains authored strategy headers with structured visibility and shape metadata.
+- [[Compiler Program]] keeps that projection in analysis products; [[Pudu CLI]] adds root public strategies to API output.
+- [[Derive Index Output Gate]] checks actual output, private boundaries and existing identities.
+
+## 2026-10-08 — Bounded database admission (#468)
+
+- [[Std Db Admission]] separates typed capacity expiry from closure and lost lending.
+- [[Std Db]] uses a finite default and explicit wait override without changing Pool shape.
+- [[Database Admission Fixture]] and graph refusal checks cover configuration, slot conservation and closure.
+
+## 2026-10-08 — Module qualifier value refusal (#470)
+
+- [[Semantic Interface]] distinguishes module qualifiers from selected values while retaining opaque missing-interface recovery.
+- [[Name Resolution]] shares import projection and checks field shorthand as a value; [[Resolve Context]] refuses bare namespaces by resolved identity while preserving reflection priority.
+- [[Resolve State]] owns pure invocation-local state. [[Module Qualifier Spec]] covers refusal diagnostics, selected and shadowed values, privacy and loaded execution.
+- [[Scoped Import Design]] records the proposed build-time block imports and repeated outer/inner binding behavior. New syntax and independent review remain pending.
+
+## 2026-10-07 — Bundled environment ownership (#460)
+
+- [[Pudu CLI]] preserves the caller's environment and working directory while executing a bundle.
+- [[Compiler Program]] uses [[Compiler Library]]'s root-only context for the complete bundled
+  graph; ordinary discovery and cache reuse keep their existing boundaries.
+- [[Bundle Environment Gate]] checks absent, empty and supplied `PUDU_LIB` values through cached
+  and source-only execution. [[Program Graph Spec]] rejects host fallback and unrelated manifests.
+
+## 2026-10-07 — Bounded channel admission (#462)
+
+- [[Std Channel]] adds distinct bounded receive outcomes for values, closure and expiry.
+- [[Eval Concurrent]] selects dequeue and timeout atomically and releases each private wait timer.
+- [[Eval System Tests]] covers competing receivers, expiry races and timer retirement;
+  [[Uses Channel Wait]] checks exact typed outcomes and preserved optional payloads.
+- Database consumers still require explicit integration before admission deadlines are claimed.
+
+## 2026-10-07 — Savepoint scope cleanup (#456)
+
+- [[Std Db]] releases each completed scoped mark after success or confirmed rollback and reports
+  cleanup refusal. Successful cleanup preserves the original action value or structured error.
+- [[Database Savepoint Fixture]] checks exact causes and commands, enclosing and duplicate marks,
+  quoted names and skipped callbacks. One thousand failed scopes retain zero marks with peak
+  depth one; removing release retains all one thousand and makes the regression fail.
+- [[Savepoint Fixture Transport]] independently models mark ownership over complete protocol replies.
+
 ## 2026-10-07 — Database transaction scope (#443)
 
 - [[Std Db Driver]] serializes commands through a lent transaction and revokes saved handles
@@ -507,7 +3331,6 @@ tags: [changelog]
   checker, editor, diagnostic and serialization boundaries. Focused completion
   regressions and the full optimized suite pass 523 families with -Werror on
   GHC 9.10.3. Actual metadata residualization remains the next dependency layer.
-
 
 ## 2026-10-03 — Typed metadata sequences and method receivers (issue #431)
 
@@ -1134,6 +3957,7 @@ tags: [changelog]
   [[Std Ui Keymap]].
 - [[architecture/NATIVE-UI]] gains a desktop concept-coverage table naming every remaining gap, and
   the UI pages describe the reference framework in neutral terms.
+
 ## 2026-09-24 — Events, an outbox, calendar jobs, and a router-checked API description (#323)
 
 - [[Std App Events]] publishes in order to topic patterns and holds an outbox that is drained after
@@ -1151,6 +3975,7 @@ tags: [changelog]
   reused for another body, and releases a key after a 5xx.
 - [[architecture/WEB]] gains an API-contracts table and the joints through which every application
   module enters `Std.App`.
+
 ## 2026-09-24 — Schedules, statistics, environment files, and terminal styling (#321)
 
 - [[Std Cron]] parses five-field schedules and macros and answers whether a minute fires and the
@@ -1376,7 +4201,6 @@ tags: [changelog]
 - The package catalog now uses an original Pudu search banner and a compact, nonduplicated project
   list. Project pages place identity, release, and install in a distinct header; the README and
   metadata have separate reading surfaces. The mobile install panel stays within the viewport.
-
 
 ## 2026-09-22 — GitHub is the package index
 
@@ -3249,7 +6073,6 @@ with 100% public API test coverage and triple-slash LSP documentation. All 7 CI 
 
 ## 2026-09-06 — SWAR 8-slot parallel group probing in flat hash tables
 
-
 Accelerated [[Runtime SwissTable Kernels]] by implementing SIMD-within-a-register (SWAR) group probing.
 Instead of evaluating one control slot per iteration, lookups, insertions, and deletions inspect packed 64-bit
 control words (`Word64`, 8 control bytes) simultaneously using integer ALU arithmetic:
@@ -3841,3 +6664,53 @@ map construction. No tests, builds, reviews or measurements run, as requested.
 [[Repl Session]] now sequences token-based session extension in IO in the type
 inspection path, correcting the reported `IO Session` versus `Session` build error.
 No builds, tests, reviews or measurements run.
+
+## 2026-10-07 — Complete static field owners (#457)
+
+- [[Derive Record Residualizer]] retains generic static owner arguments. [[Type Check Call]]
+  selects implementation parameters through the shared structural matcher before method inference.
+- [[Static Collect Fixture]] covers imported collect/build execution and nested owner selection.
+- [[Eval Install]] marks module scope before constants run; [[Static Collect Local Fixture]]
+  verifies constant and expansion parity. [[Derive Expand Expected]] retains three optional text
+  selections inspected against the previous snapshot.
+
+## 2026-10-07 — Primitive capability documentation (#459)
+
+- [[Std Order]] and [[Std Num]] explain their explicit primitive leaf implementations while
+  acknowledging Pudu aggregate deriving. Executable source and public identities are unchanged.
+- [[2026-10-07-derive-documentation]] records the focused generated-documentation validation.
+
+ - #471: honor local value heads before qualified typing, call dispatch and compile-time metadata; preserve type owners and existing generic restrictions. Actual warm-product, lexical, diagnostic, evaluator and packaged regressions plus all 605 suite groups pass. Independent reviews remain pending; block-local import syntax remains separate.
+ - #476: implement finite mutex admission, recursive ownership refusal and local Database wait overrides; full local gates pass, independent review pending.
+
+- #761 record partition: preserve canonical declaration owners across construction, dispatch, folded values and native/foreign boundaries; all clean optimized repository gates pass. Sum identity and trait-evidence audits remain open.
+
+- #763: share canonical qualified-method schemes for calls and retained concrete methods, preserving aliases, captures, exported value receivers and positioned refusals; all clean optimized repository gates pass.
+
+- #761: resolve named payload field names and constructor refusal under their canonical declaring owner; share qualified construction and pattern shapes. See [[Named Payload Field Delivery]].
+
+- #761: introduce distinct owned named sum runtime values with explicit identity, field access, matching, ordering and frozen storage; source publication remains pending. See [[Named Sum Value Delivery]].
+
+- #761: publish checked named owner and field-order selections through executable syntax and shared construction; focused and clean full optimized gates pass. See [[Named Sum Publication]].
+
+- #766: scope variant candidates to declaring types, retain canonical constructor values and diagnose bare ambiguity with all candidate spans; focused and clean full optimized gates pass. See [[Variant Namespace Delivery]].
+
+- #774: preserve declared constructor roles through checker bindings and aliases; validation pending. See [[Constructor Binding Delivery]].
+
+- #774 verification: eea3a687 passes the focused owner gate and every clean full optimized gate. Constructor roles survive interface snapshots and imports; ordinary values avoid constructor-only refusal. Export-order ambiguity is separately reported as #775.
+
+- #775 design: retain owner-indexed export candidates through lexical import binding; implementation and validation pending. See [[Imported Variant Delivery]].
+
+- #775 focused verification: optimized build, positioned variant properties and loaded owner/cache controls pass; full gate running. Foreign related-span rendering is tracked separately in #777.
+
+- #775 full verification: 388a83b7 passes every clean optimized gate. #774 delivery merged as e85b0100e after green hosted checks.
+
+- #777 design: resolve diagnostic spans against their actual source snapshots; implementation and validation pending. See [[Diagnostic Source Delivery]].
+
+- #777 focused verification: regressions fail before repair and pass afterward; explicit source maps restore foreign note coordinates, snapshot guards prevent stale-source borrowing, and optimized build/render/loaded cache gates pass. Full validation is running.
+
+- #777 full verification: 0b85629b passes every clean optimized repository gate, including rendering, real imported-note coordinates across cache modes, and existing diagnostic/tooling controls.
+
+- #734 design: admit distinct imported providers through a formed binding boundary; preserve call-site ambiguity and actual qualified help. Implementation/validation pending. See [[Imported Provider Delivery]].
+
+- #734 focused verification: imported admission, canonical qualified execution and nominal provider retention pass the full provider matrix, including Wire/Json derive closures. Trait properties and optimized build pass; clean full validation is running. #777 merged as 308130087.

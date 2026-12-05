@@ -20,11 +20,16 @@ module Pudu.Type.Env
   , recordUnsafeFunction
   , unsafeFunctionCapabilities
   , inheritRestrictions
+  , preservingName
   , useCapability
   , useUnsafeRegion
   , CheckerProducts (..)
   , DeclaredTypes (..)
+  , NameBinding (..)
   , bindName
+  , bindConstructorName
+  , aliasName
+  , lookupBinding
   , recordDeclaredMethod
   , bindImportedMethod
   , emptyDeclared
@@ -39,9 +44,13 @@ module Pudu.Type.Env
   , capturedFromOutside
   , inTypeScopeWith
   , lookupField
+  , lookupDeclaredName
+  , finalExpressionTypes
+  , finalInstantiations
   , lookupOwnerVariants
   , lookupTypeParams
   , lookupName
+  , lookupLocalName
   , qualifiesSomething
   , isImportedMethod
   , isMethodKey
@@ -55,9 +64,26 @@ module Pudu.Type.Env
   , isLentArgument
   , isMutableField
   , recordUnwrittenParameter
+  , markResultSpans
+  , recordMethodReceiver
+  , recordMoves
+  , methodReceivers
+  , isResultSpan
   , takeUnwrittenParameters
   , recordExpression
   , recordSelection
+  , recordSubscript
+  , SubscriptKey (..)
+  , recordInstantiation
+  , recordProvider
+  , recordProviderSelection
+  , recordDynamicWidening
+  , recordOwner
+  , recordTraitMethodOwner
+  , recordVariantOwner
+  , recordImplementationOwner
+  , recordPatternTest
+  , patternTests
   , noteStaticTrait
   , isStaticTrait
   , report
@@ -78,6 +104,9 @@ module Pudu.Type.Env
   , markAmbiguousMethod
   , methodProvider
   , recordMethodProvider
+  , setProviderNames
+  , providerSpelling
+  , lookupProviderName
   , addObligation
   , addDynamicObligation
   , resolveVariable
@@ -110,13 +139,15 @@ import Pudu.Diagnostic
   , withHelp
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Tree (Capability (..))
+import Pudu.Frontend.Syntax.Name (ModuleName)
+import Pudu.Lifecycle.Constants (lifecycleModule, lifecycleSchemas)
+import Pudu.Frontend.Syntax.Tree (AttributeParameter, Capability (..))
 import Pudu.Source (Span)
 import Pudu.IntegerLiteral (fitsIntegerType)
 import Pudu.Type.Frontier (splitSince, splitBetween)
 import Pudu.Type.Implementation (ImplementationRule)
 import Pudu.Type.Value
-  ( NominalId (..), Scheme (..), Type (..), TypeVar (..), integerType, nominalKey, renderType )
+  ( ProviderSelection (..), OwnerSelection (..), NominalId (..), Scheme (..), Type (..), TypeVar (..), integerType, nominalKey, nominalName, renderType )
 
 {-| @Type.Env.Declared — what the module's declarations contribute.
 
@@ -141,7 +172,7 @@ data DeclaredTypes = DeclaredTypes
       the module being checked. Keyed by owner there is no collision to
       resolve. -}
   , declaredOwnedVariants :: !(Map (NominalId, Text) (NominalId, [Text], [Type]))
-  , declaredVariantFields :: !(Map Text [Text])
+  , declaredVariantFields :: !(Map (NominalId, Text) [Text])
   , declaredOwners :: !(Map NominalId [Text])
   , declaredImpls :: !(Map (NominalId, NominalId) [ImplementationRule])
   , declaredAliases :: !(Map Text ([Text], Type))
@@ -152,6 +183,15 @@ data DeclaredTypes = DeclaredTypes
       one the compiler actually read. Absent from here means nothing could be
       known about it, and silence is the honest answer. -}
   , declaredQualifiers :: !(Set Text)
+  {-| Sum types carrying `@static_function`: every function given to one of
+      their constructors must name a module-level function. Kept by nominal
+      identity, so the rule holds through any import alias. -}
+  , declaredStaticFunctions :: !(Set NominalId)
+  {-| Every attribute this module and the modules it loads declare, with the
+      literal kind of each argument. A name absent here is no attribute at all. -}
+  , declaredAttributes :: !(Map Text [AttributeParameter])
+  {-| Declaring module per attribute name. -}
+  , declaredAttributeOwners :: !(Map Text ModuleName)
   }
   deriving stock (Eq, Show)
 
@@ -177,7 +217,21 @@ emptyDeclared =
     , declaredAliases = Map.empty
     , declaredTraitNames = Set.empty
     , declaredQualifiers = Set.empty
+    , declaredStaticFunctions = Set.empty
+    , declaredAttributes = lifecycleSchemas
+    , declaredAttributeOwners = Map.map (const lifecycleModule) lifecycleSchemas
     }
+
+{-| Constructor identity follows aliases; ordinary bindings clear it on shadowing. -}
+data NameBinding
+  = ValueBinding !Scheme
+  | ConstructorBinding !NominalId !Text !Scheme
+  deriving (Eq, Show)
+
+schemeOf :: NameBinding -> Scheme
+schemeOf binding = case binding of
+  ValueBinding scheme -> scheme
+  ConstructorBinding _ _ scheme -> scheme
 
 {-| @Type.Env.State — the checker's working state.
 
@@ -187,10 +241,13 @@ emptyDeclared =
 data CheckerState = CheckerState
   { stateNext :: !Int
   , stateSubstitution :: !(IntMap Type)
-  , stateFrames :: ![Map Text Scheme]
+  , stateFrames :: ![Map Text NameBinding]
   , stateImportedMethods :: !(Set Text)
   , stateDeclared :: !DeclaredTypes
   , stateTypes :: ![(SpanKey, Type)]
+  , stateVisibleProviderNames :: !(Map Text NominalId)
+  {-| Preferred spellings are demanded only when ambiguity needs diagnostic help. -}
+  , stateProviderNames :: ~(Map NominalId Text)
   , stateMethodProviders :: !(Map Text NominalId)
   , stateAmbiguousMethods :: !(Map Text [NominalId])
   , stateUnsafeFrames :: ![UnsafeFrame]
@@ -255,7 +312,38 @@ data CheckerState = CheckerState
   {-| Instantiations of parameters bounded by a static trait, by the span of
       the reference that instantiated them, in the scheme's parameter order. -}
   , stateSelectionsRev :: ![(Span, [Type])]
+  {-| How each `[]` on a type implementing `Std.Index` builds its key, by the
+      span of the indexing expression. -}
+  , stateSubscriptsRev :: ![(Span, SubscriptKey)]
+  {-| Every instantiation of a generic value other than a constructor, by the
+      span of the reference, with the types it chose for the parameters.
+      Ownership checking refuses one that chose a type needing drop. -}
+  , stateInstantiationsRev :: ![(Span, [Type])]
+  , stateProvidersRev :: ![(Span, ProviderSelection)]
+  , stateDynamicWideningsRev :: ![(Span, NominalId, Type)]
+  , stateOwnersRev :: ![(Span, OwnerSelection)]
+  , statePatternTests :: !(Set Span)
+  {-| Expressions whose value is the enclosing function's result: a body's
+      tail, the tails of branches standing there, and every `return` operand.
+      Marked before their subexpressions are checked, so a match learns its
+      position when it is reached. -}
+  , stateResultSpans :: !(Set Span)
+  {-| The receiver of every call that selected a declared method, with whether
+      that method takes `self` by value. Ownership checking reads it after the
+      bodies are checked, so a by-value receiver moves and a borrowed one does
+      not; a receiver absent here called a builtin method. -}
+  , stateMethodReceivers :: !(Map.Map Span Bool)
+  {-| The uses ownership checking found to move a value that needs drop. -}
+  , stateMoves :: !(Set Span)
+  {-| The binders ownership checking found to own a value that needs drop. -}
+  , stateOwned :: !(Set Span)
   }
+
+{-| How an indexing expression on a type implementing `Std.Index` passes its
+    indices: the one index as the key, all of them as a tuple, or all of them
+    as an array. Built-in indexing records nothing. -}
+data SubscriptKey = SubscriptSingle | SubscriptTuple | SubscriptArray
+  deriving stock (Eq, Show)
 
 type SpanKey = Span
 
@@ -285,6 +373,15 @@ data CheckerProducts = CheckerProducts
   , producedIntegerKinds :: ![(Span, Text)]
   {-| Every recorded static selection with inference settled. -}
   , producedSelections :: ![(Span, [Type])]
+  , producedSubscripts :: ![(Span, SubscriptKey)]
+  , producedProviders :: ![(Span, ProviderSelection)]
+  , producedDynamicWidenings :: ~[(Span, NominalId, Type)]
+  , producedOwners :: ![(Span, OwnerSelection)]
+  {-| Every use that moves a value needing drop, so each engine stops owning
+      it where it moved instead of dropping it at the end of its scope. -}
+  , producedMoves :: !(Set Span)
+  {-| Every binder that owns a value needing drop, dropped where it ends. -}
+  , producedOwned :: !(Set Span)
   }
 
 newtype Checker a = Checker (CheckerState -> (a, CheckerState))
@@ -325,14 +422,32 @@ runChecker (Checker action) = case action initialState of
     , stateIntegerKinds = kinds
     , stateDeclaredMethodsRev = methods
     , stateSelectionsRev = selections
+    , stateSubscriptsRev = subscripts
+    , stateProvidersRev = providers
+    , stateDynamicWideningsRev = widenings
+    , stateOwnersRev = owners
+    , stateMoves = moves
+    , stateOwned = owned
     }) -> CheckerProducts
       { producedTypes = reverse (map (fmap (resolveFinal substitution)) types)
       , producedSchemes = finalSchemes substitution frames
       , producedDiagnostics = sortDiagnostics (reverse diagnostics)
       , producedIntegerKinds = reverse kinds
       , producedMethods = reverse methods
+      , producedProviders = reverse (map (fmap (resolveProvider substitution)) providers)
+      , producedDynamicWidenings =
+          [(at, trait, resolveFinal substitution payload) | (at, trait, payload) <- reverse widenings]
+      , producedOwners = reverse owners
+      , producedMoves = moves
+      , producedOwned = owned
       , producedSelections = reverse (map (fmap (map (resolveFinal substitution))) selections)
+      , producedSubscripts = reverse subscripts
       }
+ where
+  resolveProvider substitution selected = selected
+    { providerArguments = map (resolveFinal substitution) (providerArguments selected)
+    , providerReceiver = fmap (resolveFinal substitution) (providerReceiver selected)
+    }
 
 {-| The module frame as inference left it, with every variable resolved.
 
@@ -340,13 +455,14 @@ runChecker (Checker action) = case action initialState of
     so an unannotated declaration still has the signature the compiler gave
     it, and an annotated one is reported exactly as the compiler understood
     it rather than as it was spelled. -}
-finalSchemes :: IntMap Type -> [Map Text Scheme] -> [(Text, Scheme)]
+finalSchemes :: IntMap Type -> [Map Text NameBinding] -> [(Text, Scheme)]
 finalSchemes substitution frames = case reverse frames of
   [] -> []
   moduleFrame : _ -> map resolveScheme (Map.toList moduleFrame)
  where
-  resolveScheme (name, scheme) =
-    (name, scheme{schemeType = resolveFinal substitution (schemeType scheme)})
+  resolveScheme (name, binding) =
+    let scheme = schemeOf binding
+    in (name, scheme{schemeType = resolveFinal substitution (schemeType scheme)})
 
 initialState :: CheckerState
 initialState =
@@ -357,6 +473,8 @@ initialState =
     , stateImportedMethods = Set.empty
     , stateDeclared = emptyDeclared
     , stateTypes = []
+    , stateVisibleProviderNames = Map.empty
+    , stateProviderNames = Map.empty
     , stateMethodProviders = Map.empty
     , stateAmbiguousMethods = Map.empty
     , stateUnsafeFrames = []
@@ -379,6 +497,16 @@ initialState =
     , stateDeclaredMethodKeys = Set.empty
     , stateStaticTraits = Set.empty
     , stateSelectionsRev = []
+    , stateSubscriptsRev = []
+    , stateInstantiationsRev = []
+    , stateProvidersRev = []
+    , stateDynamicWideningsRev = []
+    , stateOwnersRev = []
+    , statePatternTests = Set.empty
+    , stateResultSpans = Set.empty
+    , stateMethodReceivers = Map.empty
+    , stateMoves = Set.empty
+    , stateOwned = Set.empty
     }
 
 {-| What installing a graph's interfaces left in the checker: the names it
@@ -389,7 +517,7 @@ initialState =
     what it adds. The next variable travels with it, so a variable the
     installation made can never be confused with one the consumer makes. -}
 data InstalledNames = InstalledNames
-  { installedFrame :: !(Map Text Scheme)
+  { installedFrame :: !(Map Text NameBinding)
   , installedUnsafe :: !(Map Text [Capability])
   , installedComptime :: !(Map Text Bool)
   {-| The imported traits with a member that takes no `self`, whose calls
@@ -516,9 +644,58 @@ noteStaticTrait owner =
 isStaticTrait :: NominalId -> Checker Bool
 isStaticTrait owner = Checker $ \state -> (Set.member owner (stateStaticTraits state), state)
 
+{-| Canonical evidence consumed once by executable symbol resolution. -}
+recordProvider :: Span -> NominalId -> Checker ()
+recordProvider at owner = recordProviderSelection at (ProviderSelection owner [] Nothing)
+
+recordProviderSelection :: Span -> ProviderSelection -> Checker ()
+recordProviderSelection at selected = Checker $ \state ->
+  ((), state{stateProvidersRev = (at, selected) : stateProvidersRev state})
+
+recordDynamicWidening :: Span -> NominalId -> Type -> Checker ()
+recordDynamicWidening at trait payload = Checker $ \state ->
+  ((), state{stateDynamicWideningsRev = (at, trait, payload) : stateDynamicWideningsRev state})
+
+{-| A checked implementation target retains its full alias-expanded parameter shape. -}
+recordImplementationOwner :: Span -> Type -> Checker ()
+recordImplementationOwner at target = Checker $ \state ->
+  ((), state{stateOwnersRev = (at, ImplementationOwner target) : stateOwnersRev state})
+
+{-| Concrete identity is distinct from a trait provider at the same span. -}
+recordOwner :: Span -> NominalId -> Checker ()
+recordOwner at owner = Checker $ \state ->
+  ((), state{stateOwnersRev = (at, ConcreteOwner owner) : stateOwnersRev state})
+
+{-| An unbound method value retains the checked trait's canonical identity. -}
+recordTraitMethodOwner :: Span -> NominalId -> Checker ()
+recordTraitMethodOwner at owner = Checker $ \state ->
+  ((), state{stateOwnersRev = (at, TraitMethodOwner owner) : stateOwnersRev state})
+
+{-| Variant selections retain declared field order when the payload is named. -}
+recordVariantOwner :: Span -> NominalId -> Text -> [Text] -> Checker ()
+recordVariantOwner at owner label fields = Checker $ \state ->
+  ((), state{stateOwnersRev = (at, VariantOwner owner label fields) : stateOwnersRev state})
+
+{-| Record subject-sensitive tests without retaining checker state in products. -}
+recordPatternTest :: Span -> Checker ()
+recordPatternTest at = Checker $ \state ->
+  ((), state{statePatternTests = Set.insert at (statePatternTests state)})
+
+patternTests :: Checker (Set Span)
+patternTests = Checker $ \state -> (statePatternTests state, state)
+
+
 recordSelection :: Span -> [Type] -> Checker ()
 recordSelection spanValue chosen =
   Checker $ \state -> ((), state{stateSelectionsRev = (spanValue, chosen) : stateSelectionsRev state})
+
+recordSubscript :: Span -> SubscriptKey -> Checker ()
+recordSubscript spanValue key =
+  Checker $ \state -> ((), state{stateSubscriptsRev = (spanValue, key) : stateSubscriptsRev state})
+
+recordInstantiation :: Span -> [Type] -> Checker ()
+recordInstantiation spanValue chosen =
+  Checker $ \state -> ((), state{stateInstantiationsRev = (spanValue, chosen) : stateInstantiationsRev state})
 
 recordIntegerKind :: Span -> Text -> Checker ()
 recordIntegerKind spanValue name =
@@ -675,10 +852,21 @@ setVariable (TypeVar identity) typeValue =
     ((), state{stateSubstitution = IntMap.insert identity typeValue (stateSubstitution state)})
 
 bindName :: Text -> Scheme -> Checker ()
-bindName name scheme =
+bindName name = bindBinding name . ValueBinding
+
+bindConstructorName :: NominalId -> Text -> Scheme -> Checker ()
+bindConstructorName owner label = bindBinding label . ConstructorBinding owner label
+
+aliasName :: Text -> Text -> Checker ()
+aliasName original alias = do
+  found <- lookupBinding original
+  maybe (pure ()) (bindBinding alias) found
+
+bindBinding :: Text -> NameBinding -> Checker ()
+bindBinding name binding =
   Checker $ \state -> case stateFrames state of
-    [] -> ((), state{stateFrames = [Map.singleton name scheme]})
-    current : rest -> ((), state{stateFrames = Map.insert name scheme current : rest})
+    [] -> ((), state{stateFrames = [Map.singleton name binding]})
+    current : rest -> ((), state{stateFrames = Map.insert name binding current : rest})
 
 bindImportedMethod :: Text -> Scheme -> Checker ()
 bindImportedMethod name scheme = do
@@ -704,13 +892,26 @@ isImportedMethod name =
   Checker $ \state -> (Set.member name (stateImportedMethods state), state)
 
 lookupName :: Text -> Checker (Maybe Scheme)
-lookupName name = Checker $ \state -> (search (stateFrames state), state)
+lookupName name = fmap schemeOf <$> lookupBinding name
+
+lookupBinding :: Text -> Checker (Maybe NameBinding)
+lookupBinding name = Checker $ \state -> (searchName name (stateFrames state), state)
+
+{-| The final frame holds shared module signatures, not lexical locals. -}
+lookupLocalName :: Text -> Checker (Maybe Scheme)
+lookupLocalName name = Checker $ \state -> (schemeOf <$> searchLocal (stateFrames state), state)
  where
-  search frames = case frames of
-    [] -> Nothing
-    current : rest -> case Map.lookup name current of
-      Just found -> Just found
-      Nothing -> search rest
+  searchLocal (current : rest@(_ : _)) = case Map.lookup name current of
+    Just found -> Just found
+    Nothing -> searchLocal rest
+  searchLocal _ = Nothing
+
+searchName :: Text -> [Map Text NameBinding] -> Maybe NameBinding
+searchName name frames = case frames of
+  [] -> Nothing
+  current : rest -> case Map.lookup name current of
+    Just found -> Just found
+    Nothing -> searchName name rest
 
 {-| Whether any name is bound beneath this qualifier.
 
@@ -792,6 +993,29 @@ lookupField :: NominalId -> Checker (Maybe [(Text, Type)])
 lookupField name =
   Checker $ \state -> (Map.lookup name (declaredFields (stateDeclared state)), state)
 
+{-| The declaration a bare type name resolves to in the module being checked. -}
+lookupDeclaredName :: Text -> Checker (Maybe NominalId)
+lookupDeclaredName name =
+  Checker $ \state -> (Map.lookup name (declaredNames (stateDeclared state)), state)
+
+{-| Every recorded expression type with inference settled, by span; a later
+    recording of a span replaces an earlier one. -}
+finalExpressionTypes :: Checker (Map.Map Span Type)
+finalExpressionTypes =
+  Checker $ \state ->
+    ( Map.fromList
+        [(at, resolveFinal (stateSubstitution state) value) | (at, value) <- reverse (stateTypes state)]
+    , state
+    )
+
+{-| Every recorded instantiation with inference settled, in checking order. -}
+finalInstantiations :: Checker [(Span, [Type])]
+finalInstantiations =
+  Checker $ \state ->
+    ( [(at, map (resolveFinal (stateSubstitution state)) chosen) | (at, chosen) <- reverse (stateInstantiationsRev state)]
+    , state
+    )
+
 {-| The generic parameters a nominal declaration introduced, so a structural
     walk can substitute a use's arguments into its declared components. -}
 lookupTypeParams :: NominalId -> Checker (Maybe [Text])
@@ -827,9 +1051,9 @@ lookupVariantIn owner name =
     pattern may say which element they mean. A variant with no names is absent
     here rather than present and empty, because writing `Circle{}` for a
     positional variant is a different mistake from leaving a field out. -}
-lookupVariantFields :: Text -> Checker (Maybe [Text])
-lookupVariantFields name =
-  Checker $ \state -> (Map.lookup name (declaredVariantFields (stateDeclared state)), state)
+lookupVariantFields :: NominalId -> Text -> Checker (Maybe [Text])
+lookupVariantFields owner name =
+  Checker $ \state -> (Map.lookup (owner, name) (declaredVariantFields (stateDeclared state)), state)
 
 {-| Record the type an expression was given, so tooling can report it. -}
 recordExpression :: Span -> Type -> Checker ()
@@ -946,6 +1170,23 @@ rigidSatisfies name traitText =
 {-| Which trait supplied a method binding. Two traits providing the same member
     for one type is an ambiguity the reader must resolve, and this is what lets
     the second binding notice the first. -}
+setProviderNames :: Map Text NominalId -> Checker ()
+setProviderNames names = Checker $ \state ->
+  ((), state{stateVisibleProviderNames = names,
+    stateProviderNames = Map.fromListWith prefer [(owner, name) | (name, owner) <- Map.toList names]})
+ where
+  prefer left right
+    | (Text.length left, left) <= (Text.length right, right) = left
+    | otherwise = right
+
+lookupProviderName :: Text -> Checker (Maybe NominalId)
+lookupProviderName name = Checker $ \state ->
+  (Map.lookup name (stateVisibleProviderNames state), state)
+
+providerSpelling :: NominalId -> Checker Text
+providerSpelling owner = Checker $ \state ->
+  (Map.findWithDefault (nominalName owner) owner (stateProviderNames state), state)
+
 recordMethodProvider :: Text -> NominalId -> Checker ()
 recordMethodProvider key traitIdentity =
   Checker $ \state ->
@@ -1166,6 +1407,37 @@ inheritRestrictions from to =
           Nothing -> stateComptimeFunctions state
      in ((), state{stateUnsafeFunctions = carried, stateComptimeFunctions = folded})
 
+{-| Run an action that binds a name, then give the name back what it meant
+    before: its scheme in the current frame, or its absence, and its
+    restrictions. An imported value is declared under its bare name only long
+    enough to publish it under its qualifier; without the restore that bare
+    binding outlived the import and replaced a prelude value of the same name. -}
+preservingName :: Text -> Checker a -> Checker a
+preservingName name action = do
+  saved <- Checker $ \state ->
+    ( ( case stateFrames state of
+          current : _ -> Map.lookup name current
+          [] -> Nothing
+      , Map.lookup name (stateUnsafeFunctions state)
+      , Map.lookup name (stateComptimeFunctions state)
+      )
+    , state
+    )
+  result <- action
+  Checker $ \state ->
+    let (scheme, capabilities, folds) = saved
+        frames = case stateFrames state of
+          current : rest -> Map.alter (const scheme) name current : rest
+          [] -> []
+     in ( ()
+        , state
+            { stateFrames = frames
+            , stateUnsafeFunctions = Map.alter (const capabilities) name (stateUnsafeFunctions state)
+            , stateComptimeFunctions = Map.alter (const folds) name (stateComptimeFunctions state)
+            }
+        )
+  pure result
+
 {-| Whether this span has already carried a diagnostic of its own.
 
     A signature is formed twice — once when the module declares it, once when
@@ -1228,3 +1500,25 @@ build severity code spanValue message help = do
   validCode <- mkDiagnosticCode code
   value <- diagnostic validCode severity spanValue message
   pure (maybe value (`withHelp` value) help)
+
+{-| Record expressions whose value is the enclosing function's result. -}
+markResultSpans :: [Span] -> Checker ()
+markResultSpans spans = Checker $ \state ->
+  ((), state {stateResultSpans = foldr Set.insert (stateResultSpans state) spans})
+
+{-| Whether an expression's value is the enclosing function's result. -}
+isResultSpan :: Span -> Checker Bool
+isResultSpan spanValue = Checker $ \state -> (Set.member spanValue (stateResultSpans state), state)
+
+{-| Note that the receiver at this span called a declared method, and whether
+    that method takes `self` by value. -}
+recordMethodReceiver :: Span -> Bool -> Checker ()
+recordMethodReceiver spanValue byValue = Checker $ \state ->
+  ((), state {stateMethodReceivers = Map.insert spanValue byValue (stateMethodReceivers state)})
+
+recordMoves :: (Set Span, Set Span) -> Checker ()
+recordMoves (moved, owned) = Checker $ \state ->
+  ((), state {stateMoves = Set.union moved (stateMoves state), stateOwned = Set.union owned (stateOwned state)})
+
+methodReceivers :: Checker (Map.Map Span Bool)
+methodReceivers = Checker $ \state -> (stateMethodReceivers state, state)

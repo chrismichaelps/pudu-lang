@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Random
 
 import Std.Num {Integer}
@@ -177,4 +178,37 @@ export fn text(source: &Generator, length: Int, alphabet: Str) -> (Generator, St
 /// Text of lower-case letters and digits, for an identifier a person will read.
 export fn identifier(source: &Generator, length: Int) -> (Generator, Str) {
   text(source, length, "abcdefghijklmnopqrstuvwxyz0123456789")
+}
+
+/// Uniform IEEE-754 binary64 float in `[0.0, 1.0)` with full 53-bit mantissa precision.
+@since("0.1.4")
+export fn float(source: &Generator) -> (Generator, Float) {
+  let stepped = next(source)
+  let bits53 = stepped[1] >> 11
+  let asInt = match convertInteger[Int](bits53) {
+    case Some(n) => n
+    case None => 0
+  }
+  let value = floatFromInt(asInt) * (1.0 / 9007199254740992.0)
+  (stepped[0], value)
+}
+
+/// Uniform float in `[lower, upper)`. Returns `lower` when `upper <= lower`.
+@since("0.1.4")
+export fn floatBetween(source: &Generator, lower: Float, upper: Float) -> (Generator, Float) {
+  let stepped = float(source)
+  if upper <= lower { (stepped[0], lower) } else { (stepped[0], lower + stepped[1] * (upper - lower)) }
+}
+
+/// Gaussian (normal) draw with `mean` and `stdDev` using Box-Muller transform.
+@since("0.1.4")
+export fn normal(source: &Generator, mean: Float, stdDev: Float) -> (Generator, Float) {
+  let s1 = float(source)
+  let s2 = float(&s1[0])
+  let u1 = if s1[1] < 1.0e-15 { 1.0e-15 } else { s1[1] }
+  let u2 = s2[1]
+  let radius = floatSqrt(-2.0 * floatLn(u1))
+  let theta = 6.283185307179586 * u2
+  let z = radius * floatCos(theta)
+  (s2[0], mean + z * stdDev)
 }

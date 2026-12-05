@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.RateLimiter
 
 /// A bucket is a value, so where it is kept decides what it limits.

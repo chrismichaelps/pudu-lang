@@ -74,6 +74,7 @@ substituteExpression bindings identifier renames callSpan (Located _ expression)
     at (LambdaExpression (substituteFunction bindings identifier renames callSpan function))
   MemberExpression target member -> at (MemberExpression (recurse target) member)
   IndexExpression target index -> at (IndexExpression (recurse target) (recurse index))
+  MultiIndexExpression target indices -> at (MultiIndexExpression (recurse target) (map recurse indices))
   RangeExpression lower inclusive upper ->
     at (RangeExpression (fmap recurse lower) inclusive (fmap recurse upper))
   TryExpression target -> at (TryExpression (recurse target))
@@ -197,7 +198,7 @@ substituteBlock bindings identifier renames callSpan = recurseBlockWith renames
         unchanged value = (Located callSpan value, active)
      in case statement of
           DeclarationStatement
-            (Located _ (BindingDeclaration visibility kind name annotation value)) ->
+            (Located _ (BindingDeclaration visibility kind name annotation value attributes)) ->
               let original = locatedValue name
                   freshName = hygienicName original identifier
                   declaration = DeclarationStatement
@@ -205,7 +206,7 @@ substituteBlock bindings identifier renames callSpan = recurseBlockWith renames
                         ( BindingDeclaration visibility kind
                             (Located callSpan freshName)
                             annotation
-                            (recurseActive value)
+                            (recurseActive value) attributes
                         )
                     )
                in (Located callSpan declaration, Map.insert original freshName active)

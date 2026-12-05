@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.Http.Server.Guard
 
 import Std.App.Audit as Audit
@@ -303,6 +304,7 @@ export fn traced(recordedWhenNew: Bool) -> Route.Middleware {
 }
 
 /// How many peers a rate limiter remembers unless told otherwise.
+@since("0.1.1")
 export const RATE_LIMIT_PEERS: Int = 10000
 
 /// One peer's current window: when it began and how many requests it has used.
@@ -325,6 +327,7 @@ export fn rateLimited(maxRequests: Int, windowSeconds: Int) -> Route.Middleware 
 /// fresh window when it returns: the answer it would have had once its window
 /// ended. A refused peer counts as seen, so a flood of new addresses cannot
 /// push a peer that is being refused out of the table and hand it a new window.
+@since("0.1.1")
 export fn rateLimitedTracking(maxRequests: Int, windowSeconds: Int, peers: Int) -> Route.Middleware {
   let bound = if peers < 1 { 1 } else { peers }
   let lock = Sync.mutex()

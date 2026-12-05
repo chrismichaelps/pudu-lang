@@ -6,6 +6,7 @@ module Pudu.Eval.Builtin
   , callCharMethod
   , callConvertInteger
   , callDecimal
+  , callFloatKernel
   , callDisplay
   , callEffect
   , callHashing
@@ -20,6 +21,7 @@ module Pudu.Eval.Builtin
   , effectBuiltins
   , isDecimalBuiltin
   , isHashingBuiltin
+  , prepareStringMethodFast
   ) where
 
 import qualified Data.Text as Text
@@ -28,10 +30,16 @@ import qualified Pudu.Eval.AudioKernel as AudioKernel
 import qualified Pudu.Eval.Buffer as Buffer
 import qualified Pudu.Eval.Column as Column
 import qualified Pudu.Eval.Csv as Csv
+import qualified Pudu.Eval.Binary as Binary
+import Pudu.Eval.HtmlRender (callHtmlRender)
+import Pudu.Eval.HttpHeaders (callHttpHeaders)
+import Pudu.Eval.UrlEncode (callUrlEncode)
+import Pudu.Eval.Regex (callRegexFindSlots, callRegexIsMatch)
 import qualified Pudu.Eval.Json as Json
 import Pudu.Eval.MultiMap (callMultiMapAdd, callMultiMapContains)
 import qualified Pudu.Eval.Xml as Xml
 import qualified Pudu.Eval.SwissTable as Swiss
+import qualified Pudu.Eval.TextView as TextView
 import qualified Pudu.Runtime.Word as Word
 
 import Pudu.Eval.Builtin.Array (Apply, callArrayMethod)
@@ -46,14 +54,23 @@ import Pudu.Eval.Builtin.Numeric
   , callCharMethod
   , callConvertInteger
   , callDecimal
+  , callFloatKernel
   , isDecimalBuiltin
   )
-import Pudu.Eval.Builtin.String (callStringMethod, callStringMethodFast)
+import Pudu.Eval.Builtin.String (callStringMethod, callStringMethodFast, prepareStringMethodFast)
 import Pudu.Eval.Effect (callEffect, effectBuiltins)
 import Pudu.Eval.Env (Evaluator (..), abortAt)
 import qualified Data.ByteString as ByteString
 import Pudu.Eval.Aead (openBytes, sealBytes)
-import Pudu.Eval.Verify (verifyEcdsaP256Sha256, verifyRsaSha256)
+import Pudu.Eval.Verify
+  ( ed25519PublicKey
+  , ed25519Sign
+  , ed25519Verify
+  , verifyEcdsaP256Sha256
+  , verifyRsaSha256
+  , x25519PublicKey
+  , x25519SharedSecret
+  )
 import Pudu.Eval.Checksum (checksumKindOf, checksumUpdate)
 import Data.Word (Word64)
 import Pudu.IntegerLiteral (IntegerKind (UnsignedKind))
@@ -84,6 +101,7 @@ import Pudu.Eval.WordMap
   , callWordMapPopCount
   , callWordMapPredicate
   )
+import Pudu.Diagnostic.Evaluation (panicArgumentHelp, panicCode)
 import Pudu.Source (Span)
 
 {-| Render any value as the text a message should carry.
@@ -122,8 +140,8 @@ callShow spanValue arguments = case arguments of
 callPanic :: Span -> [Value] -> Evaluator Value
 callPanic spanValue values =
   case values of
-    [StrValue message] -> abortAt (Just spanValue) "E7007" message Nothing
-    _ -> abortAt (Just spanValue) "E7007" "panic" (Just "panic takes one string argument")
+    [StrValue message] -> abortAt (Just spanValue) panicCode message Nothing
+    _ -> abortAt (Just spanValue) panicCode "panic" (Just panicArgumentHelp)
 
 {-| The hashing the library cannot afford to write in the language.
 
@@ -165,6 +183,16 @@ callHashing spanValue builtin arguments = case (builtin, arguments) of
     pure (BoolValue (verifyRsaSha256 modulus power message signature))
   (VerifyEcdsaBuiltin, [BytesValue x, BytesValue y, BytesValue message, BytesValue signature]) ->
     pure (BoolValue (verifyEcdsaP256Sha256 x y message signature))
+  (X25519PublicBuiltin, [BytesValue secret]) ->
+    pure (BytesValue (x25519PublicKey secret))
+  (X25519SharedBuiltin, [BytesValue secret, BytesValue peer]) ->
+    pure (BytesValue (x25519SharedSecret secret peer))
+  (Ed25519PublicBuiltin, [BytesValue seed]) ->
+    pure (BytesValue (ed25519PublicKey seed))
+  (Ed25519SignBuiltin, [BytesValue seed, BytesValue message]) ->
+    pure (BytesValue (ed25519Sign seed message))
+  (Ed25519VerifyBuiltin, [BytesValue pub, BytesValue message, BytesValue signature]) ->
+    pure (BoolValue (ed25519Verify pub message signature))
   (SealBuiltin, [BytesValue key, BytesValue nonce, BytesValue message, BytesValue associated]) ->
     pure (optionalBytes (sealBytes key nonce message associated))
   (OpenSealedBuiltin, [BytesValue key, BytesValue nonce, BytesValue sealed, BytesValue associated]) ->
@@ -226,6 +254,12 @@ callHashing spanValue builtin arguments = case (builtin, arguments) of
   (BufferScanU64Builtin, values) -> Buffer.callBufferScanU64 spanValue values
   (BufferCopyBuiltin, values) -> Buffer.callBufferCopy spanValue values
   (BufferSizeBuiltin, values) -> Buffer.callBufferSize spanValue values
+  (TextByteAtBuiltin, values) -> TextView.callTextByteAt spanValue values
+  (TextByteSizeBuiltin, values) -> TextView.callTextByteSize spanValue values
+  (TextByteSliceBuiltin, values) -> TextView.callTextByteSlice spanValue values
+  (TextByteFindBuiltin, values) -> TextView.callTextByteFind spanValue values
+  (TextByteFindLastBuiltin, values) -> TextView.callTextByteFindLast spanValue values
+  (TextScalarAtBuiltin, values) -> TextView.callTextScalarAt spanValue values
   (SwissTableEmptyBuiltin, values) -> Swiss.callSwissTableEmpty spanValue values
   (SwissTableLookupBuiltin, values) -> Swiss.callSwissTableLookup spanValue values
   (SwissTableInsertBuiltin, values) -> Swiss.callSwissTableInsert spanValue values
@@ -257,6 +291,13 @@ callHashing spanValue builtin arguments = case (builtin, arguments) of
   (CsvRecordsBuiltin, values) -> Csv.callCsvRecords spanValue values
   (JsonDecodeBuiltin, values) -> Json.callJsonDecode spanValue values
   (JsonEncodeBuiltin, values) -> Json.callJsonEncode spanValue values
+  (HtmlRenderBuiltin, values) -> callHtmlRender spanValue values
+  (HttpHeadersBuiltin, values) -> callHttpHeaders spanValue values
+  (UrlEncodeBuiltin, values) -> callUrlEncode spanValue values
+  (RegexIsMatchBuiltin, values) -> callRegexIsMatch spanValue values
+  (RegexFindSlotsBuiltin, values) -> callRegexFindSlots spanValue values
+  (BinaryEncodeBuiltin, values) -> Binary.callBinaryEncode spanValue values
+  (BinaryDecodeBuiltin, values) -> Binary.callBinaryDecode spanValue values
   (XmlDecodeBuiltin, values) -> Xml.callXmlDecode spanValue values
   _ ->
     abortAt (Just spanValue) "E7012"
@@ -281,6 +322,11 @@ isHashingBuiltin builtin = case builtin of
   ConstantTimeEqualBuiltin -> True
   VerifyRsaBuiltin -> True
   VerifyEcdsaBuiltin -> True
+  X25519PublicBuiltin -> True
+  X25519SharedBuiltin -> True
+  Ed25519PublicBuiltin -> True
+  Ed25519SignBuiltin -> True
+  Ed25519VerifyBuiltin -> True
   SealBuiltin -> True
   OpenSealedBuiltin -> True
   HmacBuiltin -> True
@@ -305,6 +351,12 @@ isHashingBuiltin builtin = case builtin of
   BufferScanU64Builtin -> True
   BufferCopyBuiltin -> True
   BufferSizeBuiltin -> True
+  TextByteAtBuiltin -> True
+  TextByteSizeBuiltin -> True
+  TextByteSliceBuiltin -> True
+  TextByteFindBuiltin -> True
+  TextByteFindLastBuiltin -> True
+  TextScalarAtBuiltin -> True
   SwissTableEmptyBuiltin -> True
   SwissTableLookupBuiltin -> True
   SwissTableInsertBuiltin -> True
@@ -344,5 +396,12 @@ isHashingBuiltin builtin = case builtin of
   CsvRecordsBuiltin -> True
   JsonDecodeBuiltin -> True
   JsonEncodeBuiltin -> True
+  HtmlRenderBuiltin -> True
+  HttpHeadersBuiltin -> True
+  UrlEncodeBuiltin -> True
+  RegexIsMatchBuiltin -> True
+  RegexFindSlotsBuiltin -> True
+  BinaryEncodeBuiltin -> True
+  BinaryDecodeBuiltin -> True
   XmlDecodeBuiltin -> True
   _ -> False

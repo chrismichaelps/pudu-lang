@@ -1,5 +1,7 @@
+@since("0.1.0")
 module Std.Out
 
+import Std.Fmt as Fmt
 import Std.List as List
 import Std.Text as Text
 
@@ -185,4 +187,71 @@ export fn lines(printer: &Printer, rows: &Array[Str]) -> Result[(), Str] {
 /// times, where every separator and ending is the caller's to supply.
 export fn bare() -> Printer {
   Printer{stream: Output, separator: "", ending: "", prefix: ""}
+}
+
+/// Writes `pieces` separated by spaces with a trailing newline to stdout.
+@since("0.1.4")
+export fn println(pieces: &Array[Str]) -> Result[(), Str] {
+  write(&stdout(), pieces)
+}
+
+/// Writes `pieces` separated by spaces with no trailing newline to stdout.
+@since("0.1.4")
+export fn printInline(pieces: &Array[Str]) -> Result[(), Str] {
+  write(&stdout().endingWith(""), pieces)
+}
+
+/// Writes `pieces` separated by spaces with a trailing newline to stderr.
+@since("0.1.4")
+export fn eprintln(pieces: &Array[Str]) -> Result[(), Str] {
+  write(&stderr(), pieces)
+}
+
+/// Writes `pieces` separated by spaces with no trailing newline to stderr.
+@since("0.1.4")
+export fn eprint(pieces: &Array[Str]) -> Result[(), Str] {
+  write(&stderr().endingWith(""), pieces)
+}
+
+/// Formats `template` with `args` via `Std.Fmt.sprintf` and writes to stdout
+/// without adding a newline.
+@since("0.1.4")
+export fn printf(template: Str, args: &Array[Str]) -> Result[(), Str] {
+  printPart(Fmt.sprintf(template, args))
+}
+
+/// Formats `template` with `args` via `Std.Fmt.sprintf` and writes a line to
+/// stdout.
+@since("0.1.4")
+export fn printfln(template: Str, args: &Array[Str]) -> Result[(), Str] {
+  print(Fmt.sprintf(template, args))
+}
+
+/// Formats `template` with `args` via `Std.Fmt.sprintf` and writes to stderr
+/// without adding a newline.
+@since("0.1.4")
+export fn eprintf(template: Str, args: &Array[Str]) -> Result[(), Str] {
+  printErrorPart(Fmt.sprintf(template, args))
+}
+
+/// Formats `template` with `args` via `Std.Fmt.sprintf` and writes a line to
+/// stderr.
+@since("0.1.4")
+export fn eprintfln(template: Str, args: &Array[Str]) -> Result[(), Str] {
+  printError(Fmt.sprintf(template, args))
+}
+
+/// Formats `template` with `args` via `Std.Fmt.sprintf` and writes through
+/// `printer`.
+@since("0.1.4")
+export fn fprintf(printer: &Printer, template: Str, args: &Array[Str]) -> Result[(), Str] {
+  text(printer, Fmt.sprintf(template, args))
+}
+
+/// Inline debug inspector: writes `[dbg] <label> = <show(value)>` to stderr
+/// and returns `value` unchanged so any expression can be inspected inline.
+@since("0.1.4")
+export fn dbg[T](label: Str, held: T) -> T {
+  let _ = printError("[dbg] " + label + " = " + show(held))
+  held
 }

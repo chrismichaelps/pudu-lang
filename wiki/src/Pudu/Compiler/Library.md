@@ -15,7 +15,19 @@ aliases: [Compiler Library]
 
 # Compiler Library
 
+## Isolated bundle resolution (#460)
+
+`isolatedResolutionContext(root)` is pure and searches only the materialized source root for every
+module. It reads no environment, installation, working directory or manifest; all setup metrics
+and diagnostics are empty. Resolved Grill Log: a complete executable owns its module closure;
+missing bundled modules must fail rather than fall back to host code.
+
 ## Purpose
+
+`isStandardModule` accepts exactly the first segment `Std`; the shipped library uses
+project-first/library-fallback roots and excludes installed dependency roots. Resolved Grill Log:
+classify by exact root segment, with no prefix matching or per-module list. A second shipped
+namespace is a release decision, guarded by [[shipped-namespaces]].
 
 Decide where a module is looked for: the program's own tree, and — for a `Std` module — the
 standard library shipped with the compiler.
@@ -43,7 +55,7 @@ triedRoots :: FilePath -> ModuleName -> IO [FilePath]
 
 ### Governance
 
-- Membership in the standard library is by **namespace**, not by a list of names: `Std.Http.Server`
+- Membership in the shipped library is by exact **namespace** root (`Std`), not by a list of names: `Std.Http.Server`
   must be a standard module the day it is written, without this module learning about it.
 - The program's own source root is searched first, so a program may shadow a standard module —
   deliberately and visibly, since the shadowing file is in the program's own tree where a reader
@@ -56,6 +68,7 @@ triedRoots :: FilePath -> ModuleName -> IO [FilePath]
 - Library roots query `PUDU_LIB`, Cabal installed data files (`Package.getDataFileName "lib"`),
   versioned package development paths (`packages/pudu/v<major>.<minor>/lib`), and root `lib/`.
   The compiler under development uses the local standard library without an extra install step.
+- Each library root may hold `lifecycle.json`, that library's removal ledger. [[Lifecycle Ledger]] reads the first root's file only when an unresolved-name diagnostic exists. `packages/pudu/v0.1/lib/lifecycle.json` is schema 2 with an empty `removed` array; entries are added when a `Std` declaration is removed.
 - `newResolutionContext` performs every environment, executable, current-directory, manifest, and
   root-existence query once for one compile invocation. Candidate roots are deduplicated before
   existence probes while preserving first-match precedence.
@@ -78,7 +91,7 @@ root, existing dependency roots, existing library roots, attempted-root descript
 diagnostics, and operation counts in `ResolutionContext`.
 
 Prepend the program's source root and manifest dependency roots to the library roots when a module's
-first segment is `Std`; otherwise return only project-owned roots. These per-module queries are pure.
+first segment is `Std`; otherwise return project and installed-package roots. These per-module queries are pure.
 
 Reporting a module that was not found is written for a reader by `triedRoots`. When a library root
 exists it names the program's roots and the library roots found, because the module is most likely
@@ -135,5 +148,6 @@ DEPTH 0.30 (SHALLOW by intent). It answers one question about paths.
 [[src/Pudu/Compiler/_MOC]] · [[Compiler Program]] · [[Compiler Manifest]] · [[architecture/STDLIB]]
 
 Installed packages (`contextPackageRoots`) are searched after the project's own roots for an ordinary
-module and never for a `Std.*` module: the project may shadow a standard module in its own tree, and
+module and never for a `Std.*` module: the project may shadow a shipped module in its own tree, and
 a dependency may not.
+- Resolved Grill Log: Ark left the shipped library for the `ark` branch (ADR-0033); membership stays by namespace so `Std.*` modules are standard the day they are written.

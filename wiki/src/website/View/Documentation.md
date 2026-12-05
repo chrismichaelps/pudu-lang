@@ -33,6 +33,8 @@ notation guide of its own: a sentence repeated on every declaration is page furn
 documentation. The only sentence it still supplies names where a trait method comes from, which the
 kind alone does not say.
 
+The index shows a listed name when the catalogue has the module or the module has children. A family without a module of its own renders its name as plain text with a child count rather than a link, since `/module/<family>` has no page to open.
+
 Resolved Grill Log: signatures are prominent, prose stays readable, and source-derived facts are not
 rewritten in the view layer. Missing-page HTML delegates to the bounded dynamic view so edge fallback
 and local routing use one no-index response.

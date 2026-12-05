@@ -22,6 +22,11 @@ testRuntimeEvaluation = do
   exact <- runEntry "test-fixtures/stdlib/UsesDecimal.pudu"
   generic <- runEntry "test-fixtures/stdlib/UsesGenericTraits.pudu"
   sequences <- runEntry "test-fixtures/stdlib/UsesIter.pudu"
+  chained <- runEntry "test-fixtures/stdlib/UsesIterChain.pudu"
+  spans <- runEntry "test-fixtures/stdlib/UsesSpan.pudu"
+  grids <- runEntry "test-fixtures/stdlib/UsesMdSpan.pudu"
+  textViews <- runEntry "test-fixtures/stdlib/UsesStringView.pudu"
+  allocators <- runEntry "test-fixtures/stdlib/UsesMemory.pudu"
   dynamic <- runEntry "test-fixtures/stdlib/UsesDynamic.pudu"
   registry <- runEntry "test-fixtures/stdlib/UsesRegistry.pudu"
   effectSurface <- runEntry "test-fixtures/stdlib/UsesEffects.pudu"
@@ -43,6 +48,7 @@ testRuntimeEvaluation = do
   measurements <- runEntry "test-fixtures/stdlib/UsesBench.pudu"
   threads <- runEntry "test-fixtures/stdlib/UsesConcurrent.pudu"
   enterpriseSsr <- runEntry "test-fixtures/stdlib/UsesEnterpriseSsr.pudu"
+  origins <- runEntry "test-fixtures/stdlib/UsesVerifyOrigin.pudu"
   jwtApp <- runEntry "test-fixtures/stdlib/UsesJwt.pudu"
   callbacks <- runEntry "test-fixtures/stdlib/UsesCallbacks.pudu"
   scoped2 <- runEntry "test-fixtures/stdlib/UsesVariantScope.pudu"
@@ -312,7 +318,7 @@ testRuntimeEvaluation = do
         check that only asked one of them. -}
     , counterexample
         "every byte operation answers the bytes it says it answers"
-        (octets === Just "55")
+        (octets === Just "60")
     {-| Every export of the environment module that a running program may ask
         for. What the machine holds is not this fixture's to state, so each
         answer is checked against another answer that must agree with it: the
@@ -397,6 +403,8 @@ testRuntimeEvaluation = do
     , counterexample
         "enterprise SSR compiles unboxed buffers, streams suspense chunks, and enforces 1-RTT resilience"
         (enterpriseSsr === Just "110")
+    , counterexample "an origin is accepted only when its authority is exactly the expected host"
+        (origins === Just "\"1111000000\"")
     , counterexample
         "RFC 7519 JSON Web Tokens encode, decode, and validate signatures and claims"
         (jwtApp === Just "18")
@@ -477,6 +485,16 @@ testRuntimeEvaluation = do
         (generic === Just "5")
     , counterexample "a user type and lazy adapters use the open sequence protocol"
         (sequences === Just "14")
+    , counterexample "every sequence chains its adapters and terminals as methods, each item produced once"
+        (chained === Just "14")
+    , counterexample "a span narrows, reads and walks an array in place"
+        (spans === Just "6")
+    , counterexample "a multidimensional view reads, slices and walks in each layout"
+        (grids === Just "8")
+    , counterexample "a text view slices by byte and refuses offsets inside a scalar"
+        (textViews === Just "8")
+    , counterexample "an arena moves forward and a pool takes back only its own blocks"
+        (allocators === Just "7")
     , counterexample "drawing and parsing keep the caller's integer type"
         (widths === Just "8")
     {-| A name belongs to the module that declared it, and that holds inside an

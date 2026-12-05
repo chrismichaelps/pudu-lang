@@ -5,6 +5,7 @@ module Pudu.Eval.Concurrent
   , channelNew
   , channelPending
   , channelReceive
+  , channelReceiveWithin
   , channelSend
   , closeConcurrentStore
   , cellNew
@@ -14,24 +15,41 @@ module Pudu.Eval.Concurrent
   , concurrentCounts
   , mutexNew
   , mutexLock
+  , mutexLockWithin
   , mutexUnlock
   , mutexDispose
+  , mutexClose
   , newConcurrentStore
   , sleepFor
   , threadJoin
   , threadRegister
   , threadForget
+  , atomicNew
+  , atomicLoad
+  , atomicStore
+  , atomicSwap
+  , atomicFetchAdd
+  , atomicCompareExchange
+  , atomicDispose
+  , rwLockNew
+  , rwLockReadAcquire
+  , rwLockReadRelease
+  , rwLockWriteAcquire
+  , rwLockWriteRelease
+  , rwLockDispose
   ) where
 
-import Control.Concurrent (ThreadId, killThread, myThreadId, threadDelay)
-import Control.Exception (mask_)
+import Control.Concurrent (ThreadId, forkIO, killThread, myThreadId, threadDelay)
+import Control.Exception (bracket, mask_)
+import Data.Int (Int64)
 import Control.Concurrent.MVar
   ( MVar
   , readMVar
   , tryReadMVar
   )
 import Control.Concurrent.STM
-  ( TVar
+  ( STM
+  , TVar
   , atomically
   , newTVarIO
   , readTVar
@@ -76,10 +94,16 @@ data Channel = Channel
   , channelClosed :: !(TVar Bool)
   }
 
-data MutexState = Available | HeldBy !ThreadId | Retired
+data MutexState = Available | HeldBy !ThreadId | Closing !ThreadId | Retired
 
 newtype Mutex = Mutex
   { mutexOwner :: TVar MutexState
+  }
+
+data RwLockState = RwLockState
+  { rwReaders :: !Int
+  , rwWriter :: !(Maybe ThreadId)
+  , rwWaitingWriters :: !Int
   }
 
 data ConcurrentStore = ConcurrentStore
@@ -87,6 +111,8 @@ data ConcurrentStore = ConcurrentStore
   , channelTable :: !(IORef (IntMap Channel))
   , mutexTable :: !(IORef (IntMap Mutex))
   , cellTable :: !(IORef (IntMap (TVar (Maybe Value))))
+  , atomicTable :: !(IORef (IntMap (IORef Int64)))
+  , rwLockTable :: !(IORef (IntMap (TVar RwLockState)))
   , concurrentNextToken :: !(IORef Int)
   }
 
@@ -94,6 +120,8 @@ newConcurrentStore :: IO ConcurrentStore
 newConcurrentStore =
   ConcurrentStore
     <$> newIORef IntMap.empty
+    <*> newIORef IntMap.empty
+    <*> newIORef IntMap.empty
     <*> newIORef IntMap.empty
     <*> newIORef IntMap.empty
     <*> newIORef IntMap.empty
@@ -190,15 +218,50 @@ channelSend store token value = withChannel store token $ \channel ->
     closing says no more will arrive, not that what arrived is discarded. -}
 channelReceive :: ConcurrentStore -> Int -> IO (IoOutcome (Maybe Value))
 channelReceive store token = withChannel store token $ \channel ->
-  atomically $ do
-    items <- readTVar (channelItems channel)
-    case Seq.viewl items of
-      first :< rest -> do
-        writeTVar (channelItems channel) rest
-        pure (IoDone (Just first))
-      EmptyL -> do
-        closed <- readTVar (channelClosed channel)
-        if closed then pure (IoDone Nothing) else retry
+  IoDone <$> atomically (pollChannel channel >>= maybe retry pure)
+
+{-| Expiry and dequeue share one atomic decision; a timeout never consumes an item. -}
+channelReceiveWithin :: ConcurrentStore -> Integer -> Integer -> IO (IoOutcome (Maybe (Maybe Value)))
+channelReceiveWithin store token millis
+  | millis < 0 || millis > toInteger (maxBound :: Int) `div` 1000 =
+      pure (IoFailed "invalid channel wait")
+  | token < 1 || token > toInteger (maxBound :: Int) = pure (IoFailed "no such channel")
+  | otherwise = withChannel store (fromInteger token) $ \channel -> do
+      IoDone <$> waitWithin millis (pollChannel channel)
+
+-- Admission and expiry share a transaction; only contended positive waits own timers.
+waitWithin :: Integer -> STM (Maybe a) -> IO (Maybe a)
+waitWithin millis probe = do
+  ready <- atomically probe
+  case ready of
+    Just _ -> pure ready
+    Nothing | millis == 0 -> pure Nothing
+    Nothing -> do
+      expired <- newTVarIO False
+      let timer = delay (millis * 1000) >> atomically (writeTVar expired True)
+      bracket (forkIO timer) killThread (\_ -> atomically $ do
+        available <- probe
+        case available of
+          Just _ -> pure available
+          Nothing -> do
+            elapsed <- readTVar expired
+            if elapsed then pure Nothing else retry)
+ where
+  delay remaining
+    | remaining <= 0 = pure ()
+    | otherwise = do
+        let chunk = min remaining (toInteger (maxBound :: Int))
+        threadDelay (fromInteger chunk)
+        delay (remaining - chunk)
+
+pollChannel :: Channel -> STM (Maybe (Maybe Value))
+pollChannel channel = do
+  items <- readTVar (channelItems channel)
+  case Seq.viewl items of
+    first :< rest -> writeTVar (channelItems channel) rest >> pure (Just (Just first))
+    EmptyL -> do
+      closed <- readTVar (channelClosed channel)
+      pure (if closed then Just Nothing else Nothing)
 
 {-| How many items are waiting. -}
 channelPending :: ConcurrentStore -> Int -> IO (IoOutcome Int)
@@ -230,14 +293,30 @@ mutexNew store = do
 mutexLock :: ConcurrentStore -> Int -> IO (IoOutcome ())
 mutexLock store token = withMutex store token $ \lock -> do
   owner <- myThreadId
-  atomically $ do
-    heldBy <- readTVar (mutexOwner lock)
-    case heldBy of
-      Available -> do
-        writeTVar (mutexOwner lock) (HeldBy owner)
-        pure (IoDone ())
-      HeldBy _ -> retry
-      Retired -> pure (IoFailed "no such lock")
+  atomically (pollMutex lock owner >>= maybe retry pure)
+
+{-| Expiry leaves the existing owner intact and never grants a permit. -}
+mutexLockWithin :: ConcurrentStore -> Integer -> Integer -> IO (IoOutcome Bool)
+mutexLockWithin store token millis
+  | millis < 0 || millis > 3600000 = pure (IoFailed "invalid mutex wait")
+  | token < 1 || token > toInteger (maxBound :: Int) = pure (IoFailed "no such lock")
+  | otherwise = withMutex store (fromInteger token) $ \lock -> do
+      owner <- myThreadId
+      outcome <- waitWithin millis (pollMutex lock owner)
+      pure $ case outcome of
+        Nothing -> IoDone False
+        Just held -> True <$ held
+
+pollMutex :: Mutex -> ThreadId -> STM (Maybe (IoOutcome ()))
+pollMutex lock owner = do
+  heldBy <- readTVar (mutexOwner lock)
+  case heldBy of
+    Available -> writeTVar (mutexOwner lock) (HeldBy owner) >> pure (Just (IoDone ()))
+    HeldBy current
+      | current == owner -> pure (Just (IoFailed "the lock is already owned by this thread"))
+      | otherwise -> pure Nothing
+    Closing _ -> pure (Just (IoFailed "no such lock"))
+    Retired -> pure (Just (IoFailed "no such lock"))
 
 {-| Release a lock only from the thread that acquired it.
 
@@ -245,18 +324,23 @@ mutexLock store token = withMutex store token $ \lock -> do
     critical section. Reporting foreign and repeated releases keeps mutual
     exclusion intact and exposes the caller's ownership error. -}
 mutexUnlock :: ConcurrentStore -> Int -> IO (IoOutcome ())
-mutexUnlock store token = withMutex store token $ \lock -> do
+mutexUnlock store token = mask_ $ withMutex store token $ \lock -> do
   owner <- myThreadId
-  atomically $ do
+  outcome <- atomically $ do
     heldBy <- readTVar (mutexOwner lock)
     case heldBy of
       Available -> pure (IoFailed "the lock is not held")
       Retired -> pure (IoFailed "no such lock")
       HeldBy current
-        | current == owner -> do
-            writeTVar (mutexOwner lock) Available
-            pure (IoDone ())
+        | current == owner -> writeTVar (mutexOwner lock) Available >> pure (IoDone False)
         | otherwise -> pure (IoFailed "the lock is owned by another thread")
+      Closing current
+        | current == owner -> writeTVar (mutexOwner lock) Retired >> pure (IoDone True)
+        | otherwise -> pure (IoFailed "the lock is owned by another thread")
+  case outcome of
+    IoDone True -> atomicModifyIORef' (mutexTable store) (\table -> (IntMap.delete token table, IoDone ()))
+    IoDone False -> pure (IoDone ())
+    IoFailed problem -> pure (IoFailed problem)
 
 {-| Retire before removal so admitted waiters observe disposal. -}
 mutexDispose :: ConcurrentStore -> Int -> IO (IoOutcome ())
@@ -266,10 +350,35 @@ mutexDispose store token = mask_ $ withMutex store token $ \lock -> do
     case state of
       Available -> writeTVar (mutexOwner lock) Retired >> pure (IoDone ())
       HeldBy _ -> pure (IoFailed "the lock is still held")
+      Closing _ -> pure (IoFailed "the lock is still held")
       Retired -> pure (IoFailed "no such lock")
   case outcome of
     IoDone () -> atomicModifyIORef' (mutexTable store) (\table -> (IntMap.delete token table, IoDone ()))
     IoFailed problem -> pure (IoFailed problem)
+
+{-| Close admission before joining an owner; its release also retires after closer interruption. -}
+mutexClose :: ConcurrentStore -> Integer -> IO (IoOutcome ())
+mutexClose store token
+  | token < 1 || token > toInteger (maxBound :: Int) = pure (IoFailed "no such lock")
+  | otherwise = mask_ $ withMutex store (fromInteger token) $ \lock -> do
+      owner <- myThreadId
+      claimed <- atomically $ do
+        state <- readTVar (mutexOwner lock)
+        case state of
+          Available -> writeTVar (mutexOwner lock) Retired >> pure (IoDone False)
+          HeldBy current
+            | current == owner -> pure (IoFailed "cannot close a lock owned by this thread")
+            | otherwise -> writeTVar (mutexOwner lock) (Closing current) >> pure (IoDone True)
+          Closing _ -> pure (IoFailed "no such lock")
+          Retired -> pure (IoFailed "no such lock")
+      case claimed of
+        IoFailed problem -> pure (IoFailed problem)
+        IoDone waiting -> do
+          if waiting then atomically $ do
+            state <- readTVar (mutexOwner lock)
+            case state of { Retired -> pure (); _ -> retry }
+          else pure ()
+          atomicModifyIORef' (mutexTable store) (\table -> (IntMap.delete (fromInteger token) table, IoDone ()))
 
 withMutex :: ConcurrentStore -> Int -> (Mutex -> IO (IoOutcome a)) -> IO (IoOutcome a)
 withMutex store token action = do
@@ -350,7 +459,135 @@ closeConcurrentStore store = do
   atomicModifyIORef' (channelTable store) (\_ -> (IntMap.empty, ()))
   atomicModifyIORef' (mutexTable store) (\_ -> (IntMap.empty, ()))
   atomicModifyIORef' (cellTable store) (\_ -> (IntMap.empty, ()))
+  atomicModifyIORef' (atomicTable store) (\_ -> (IntMap.empty, ()))
+  atomicModifyIORef' (rwLockTable store) (\_ -> (IntMap.empty, ()))
  where
   stopQuietly running = do
     _ <- trySynchronous (killThread (runningThread running))
     pure ()
+
+atomicNew :: ConcurrentStore -> Integer -> IO Int
+atomicNew store initial = do
+  ref <- newIORef (fromInteger initial :: Int64)
+  token <- freshToken store
+  atomicModifyIORef' (atomicTable store) (\table -> (IntMap.insert token ref table, ()))
+  pure token
+
+withAtomic :: ConcurrentStore -> Int -> (IORef Int64 -> IO (IoOutcome a)) -> IO (IoOutcome a)
+withAtomic store token action = do
+  found <- IntMap.lookup token <$> readIORef (atomicTable store)
+  case found of
+    Nothing -> pure (IoFailed "no such atomic")
+    Just ref -> action ref
+
+atomicLoad :: ConcurrentStore -> Int -> IO (IoOutcome Integer)
+atomicLoad store token = withAtomic store token $ \ref ->
+  IoDone . toInteger <$> readIORef ref
+
+atomicStore :: ConcurrentStore -> Int -> Integer -> IO (IoOutcome ())
+atomicStore store token value = withAtomic store token $ \ref -> do
+  atomicModifyIORef' ref (\_ -> (fromInteger value :: Int64, ()))
+  pure (IoDone ())
+
+atomicSwap :: ConcurrentStore -> Int -> Integer -> IO (IoOutcome Integer)
+atomicSwap store token value = withAtomic store token $ \ref ->
+  IoDone . toInteger <$> atomicModifyIORef' ref (\previous -> (fromInteger value :: Int64, previous))
+
+atomicFetchAdd :: ConcurrentStore -> Int -> Integer -> IO (IoOutcome Integer)
+atomicFetchAdd store token delta = withAtomic store token $ \ref ->
+  IoDone . toInteger <$> atomicModifyIORef' ref (\previous -> (previous + fromInteger delta, previous))
+
+atomicCompareExchange :: ConcurrentStore -> Int -> Integer -> Integer -> IO (IoOutcome Bool)
+atomicCompareExchange store token expected desired = withAtomic store token $ \ref ->
+  IoDone <$> atomicModifyIORef' ref (\current ->
+    if current == (fromInteger expected :: Int64)
+      then (fromInteger desired :: Int64, True)
+      else (current, False))
+
+atomicDispose :: ConcurrentStore -> Int -> IO (IoOutcome ())
+atomicDispose store token =
+  atomicModifyIORef' (atomicTable store) $ \table ->
+    if IntMap.member token table
+      then (IntMap.delete token table, IoDone ())
+      else (table, IoFailed "no such atomic")
+
+rwLockNew :: ConcurrentStore -> IO Int
+rwLockNew store = do
+  rw <- newTVarIO (RwLockState 0 Nothing 0)
+  token <- freshToken store
+  atomicModifyIORef' (rwLockTable store) (\table -> (IntMap.insert token rw table, ()))
+  pure token
+
+withRwLock :: ConcurrentStore -> Int -> (TVar RwLockState -> IO (IoOutcome a)) -> IO (IoOutcome a)
+withRwLock store token action = do
+  found <- IntMap.lookup token <$> readIORef (rwLockTable store)
+  case found of
+    Nothing -> pure (IoFailed "no such rwlock")
+    Just rw -> action rw
+
+rwLockReadAcquire :: ConcurrentStore -> Int -> IO (IoOutcome ())
+rwLockReadAcquire store token = withRwLock store token $ \rw -> do
+  owner <- myThreadId
+  atomically $ do
+    state <- readTVar rw
+    case rwWriter state of
+      Just w | w == owner -> pure (IoFailed "the rwlock is already write-locked by this thread")
+      Just _ -> retry
+      Nothing
+        | rwWaitingWriters state > 0 -> retry
+        | otherwise -> do
+            writeTVar rw state{rwReaders = rwReaders state + 1}
+            pure (IoDone ())
+
+rwLockReadRelease :: ConcurrentStore -> Int -> IO (IoOutcome ())
+rwLockReadRelease store token = withRwLock store token $ \rw -> atomically $ do
+  state <- readTVar rw
+  if rwReaders state <= 0
+    then pure (IoFailed "the rwlock is not read-locked")
+    else do
+      writeTVar rw state{rwReaders = rwReaders state - 1}
+      pure (IoDone ())
+
+rwLockWriteAcquire :: ConcurrentStore -> Int -> IO (IoOutcome ())
+rwLockWriteAcquire store token = withRwLock store token $ \rw -> do
+  owner <- myThreadId
+  entered <- atomically $ do
+    state <- readTVar rw
+    case rwWriter state of
+      Just w | w == owner -> pure (Left "the rwlock is already write-locked by this thread")
+      _ -> do
+        writeTVar rw state{rwWaitingWriters = rwWaitingWriters state + 1}
+        pure (Right ())
+  case entered of
+    Left problem -> pure (IoFailed problem)
+    Right () -> atomically $ do
+      state <- readTVar rw
+      if rwReaders state == 0 && rwWriter state == Nothing
+        then do
+          writeTVar rw state{rwWaitingWriters = rwWaitingWriters state - 1, rwWriter = Just owner}
+          pure (IoDone ())
+        else retry
+
+rwLockWriteRelease :: ConcurrentStore -> Int -> IO (IoOutcome ())
+rwLockWriteRelease store token = withRwLock store token $ \rw -> do
+  owner <- myThreadId
+  atomically $ do
+    state <- readTVar rw
+    case rwWriter state of
+      Nothing -> pure (IoFailed "the rwlock is not write-locked")
+      Just w
+        | w == owner -> do
+            writeTVar rw state{rwWriter = Nothing}
+            pure (IoDone ())
+        | otherwise -> pure (IoFailed "the rwlock is write-locked by another thread")
+
+rwLockDispose :: ConcurrentStore -> Int -> IO (IoOutcome ())
+rwLockDispose store token = mask_ $ withRwLock store token $ \rw -> do
+  canDrop <- atomically $ do
+    state <- readTVar rw
+    if rwReaders state > 0 || rwWriter state /= Nothing || rwWaitingWriters state > 0
+      then pure False
+      else pure True
+  if not canDrop
+    then pure (IoFailed "the rwlock is still held")
+    else atomicModifyIORef' (rwLockTable store) (\table -> (IntMap.delete token table, IoDone ()))

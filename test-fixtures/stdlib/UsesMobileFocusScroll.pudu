@@ -1,0 +1,20 @@
+module UsesMobileFocusScroll
+
+import Std.Mobile.Stream as Stream
+
+fn main() -> Int {
+  let focused = Stream.focus([], 2u32, true)
+  if focused.length() != 12 || focused[0] != 126u8 || focused[8] != 1u8 {
+    return 1
+  }
+  let blurred = Stream.focus([], 2u32, false)
+  if blurred.length() != 12 || blurred[8] != 0u8 {
+    return 2
+  }
+  let scrolled = Stream.scrollTo([], 5u32, 42u32, true)
+  if scrolled.length() != 16 || scrolled[0] != 127u8 || scrolled[12] != 1u8 {
+    return 3
+  }
+  print("FOCUS_SCROLL_OK bytes=" + display(focused.length() + scrolled.length()))
+  0
+}

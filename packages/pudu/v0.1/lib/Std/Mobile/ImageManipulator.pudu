@@ -1,0 +1,51 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.ImageManipulator
+
+import Std.Mobile.Stream as Stream
+
+/// Output image encoding format.
+export type Format = Jpeg | Png
+
+/// On-device image transformation parameters (`width`/`height` = `0u32` keeps aspect/original).
+export type Options = {
+  width: UInt32,
+  height: UInt32,
+  rotateDeg: UInt32,
+  flipHorizontal: Bool,
+  flipVertical: Bool,
+  format: Format,
+  quality: UInt32
+}
+
+const FORMAT_FLAG: Map[Format, UInt32] = mapOf([(Jpeg, 0u32), (Png, 4u32)])
+
+/// Encodes flip and format options into the `IMAGE_EDIT` bitmask.
+export fn flagsOf(opts: &Options) -> UInt32 {
+  let b0 = if opts.flipHorizontal { 1u32 } else { 0u32 }
+  let b1 = if opts.flipVertical { 2u32 } else { 0u32 }
+  let fmt = match FORMAT_FLAG.get(opts.format) {
+    case Some(v) => v
+    case None => 0u32
+  }
+  b0 | b1 | fmt
+}
+
+/// Transforms the local image at `path` and writes the output to temp (`View.ImageEdited`).
+export fn edit(reported: UInt32, path: Str, opts: &Options) -> Bytes {
+  let q = if opts.quality == 0u32 { 85u32 } else if opts.quality > 100u32 { 100u32 } else { opts.quality }
+  bytesOf(Stream.imageEdit([], reported, opts.width, opts.height, opts.rotateDeg % 360u32, flagsOf(opts), q, path))
+}
+
+/// Convenience helper to resize an image to `width x height` as JPEG at `quality` (1..100).
+export fn resize(reported: UInt32, path: Str, width: UInt32, height: UInt32, quality: UInt32) -> Bytes {
+  edit(reported, path, &Options {
+      width: width,
+      height: height,
+      rotateDeg: 0u32,
+      flipHorizontal: false,
+      flipVertical: false,
+      format: Jpeg,
+      quality: quality
+    })
+}

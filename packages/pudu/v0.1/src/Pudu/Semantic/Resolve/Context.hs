@@ -5,17 +5,19 @@ module Pudu.Semantic.Resolve.Context
   , declareBuiltin
   , declarePreludeName
   , declareNamed
+  , emit
+  , declareModuleQualifier
   , inScope
   , inScopeOver
   , visibleAfter
   , insideLoop
-  , markAmbiguousVariant
   , outsideLoops
   , recordVariantSymbol
   , resolveLoopTarget
   , resolveExpressionName
   , resolveTypeName
   , resolveValueName
+  , resolveQualifierName
   , setReflectionImports
   , declareLoopTypeParameter
   , declareReflectedTypeParameter
@@ -26,8 +28,8 @@ module Pudu.Semantic.Resolve.Context
   , runResolver
   ) where
 
+import qualified Data.Map.Strict as Map
 import Data.Maybe (listToMaybe)
-import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import Pudu.Diagnostic
@@ -42,11 +44,11 @@ import Pudu.Diagnostic
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree (Import (..), TypeSyntax, Visibility (Private))
+import Pudu.Semantic.Resolve.Ambiguity (isVariantAlias, rejectAmbiguous)
+import Pudu.Semantic.Resolve.State (ResolveState (..), Resolver (..), initialState)
 import Pudu.Semantic.Resolve.Reflection (reflectionImports, fieldTypeParameter)
 import Pudu.Semantic.Scope
-  ( ScopeStack
-  , declareSymbol
-  , emptyStack
+  ( declareSymbol
   , lookupSymbol
   , popScope
   , pushScope
@@ -62,33 +64,6 @@ import Pudu.Semantic.Symbol
   )
 import Pudu.Source (Span, spanStart, unOffset)
 
-{-| @Semantic.Resolve.State — the resolver's private working state -}
-data ResolveState = ResolveState
-  { stateAmbiguous :: ![Text]
-  , stateNext :: !Int
-  , stateScopes :: !ScopeStack
-  , stateLoops :: ![Maybe Text]
-  , stateSymbolsRev :: ![Symbol]
-  , stateReferencesRev :: ![Reference]
-  , stateDiagnosticsRev :: ![Diagnostic]
-  {-| The frames open now, innermost first, by the identity each was given. -}
-  , stateFrames :: ![Int]
-  , stateFramesRev :: ![(Int, Frame)]
-  {-| Each binding's frame, the offset it is visible after, and its symbol. -}
-  , stateBindingsRev :: ![(Int, Int, SymbolId)]
-  {-| Where the bindings being declared now become visible, when that is later
-      than their names: a `let` is visible after its statement. -}
-  , stateVisibleAfter :: !(Maybe Int)
-  {-| Canonical reflection imports, including selections, classified once.
-      Uses are checked against the resolved namespace and symbol origin. -}
-  , stateReflectionImports :: !(Set (Namespace, Text))
-  {-| Whether a derive definition's members are being walked. Compile-time
-      reflection is refused everywhere else, because only derivation unrolls
-      the code that names it. -}
-  , stateInDerive :: !Bool
-  , stateCanonicalTypes :: !Bool
-  }
-
 {-| @Semantic.Resolve.Products — everything one resolution run produced -}
 data ResolverProducts = ResolverProducts
   { producedSymbols :: ![Symbol]
@@ -96,28 +71,6 @@ data ResolverProducts = ResolverProducts
   , producedDiagnostics :: ![Diagnostic]
   , producedScopes :: !ScopeIndex
   }
-
-{-| @Semantic.Resolve.Action — threads resolver state explicitly -}
-newtype Resolver a = Resolver (ResolveState -> (a, ResolveState))
-
-instance Functor Resolver where
-  fmap transform (Resolver action) =
-    Resolver $ \state -> let (value, next) = action state in (transform value, next)
-
-instance Applicative Resolver where
-  pure value = Resolver $ \state -> (value, state)
-  Resolver leftAction <*> Resolver rightAction =
-    Resolver $ \state ->
-      let (transform, afterLeft) = leftAction state
-          (value, afterRight) = rightAction afterLeft
-       in (transform value, afterRight)
-
-instance Monad Resolver where
-  Resolver action >>= continue =
-    Resolver $ \state ->
-      let (value, next) = action state
-          Resolver continued = continue value
-       in continued next
 
 runResolver :: Resolver a -> ResolverProducts
 runResolver (Resolver action) =
@@ -128,25 +81,6 @@ runResolver (Resolver action) =
         , producedDiagnostics = sortDiagnostics (reverse (stateDiagnosticsRev finalState))
         , producedScopes = scopeIndex (stateFramesRev finalState) (stateBindingsRev finalState)
         }
-
-initialState :: ResolveState
-initialState =
-  ResolveState
-    { stateAmbiguous = []
-    , stateNext = 0
-    , stateScopes = emptyStack
-    , stateLoops = []
-    , stateSymbolsRev = []
-    , stateReferencesRev = []
-    , stateDiagnosticsRev = []
-    , stateFrames = [0]
-    , stateFramesRev = [(0, Frame Nothing Nothing)]
-    , stateBindingsRev = []
-    , stateVisibleAfter = Nothing
-    , stateReflectionImports = Set.empty
-    , stateInDerive = False
-    , stateCanonicalTypes = False
-    }
 
 {-| Labels have an independent stack; duplicate labels warn but select the
     innermost enclosing loop. -}
@@ -254,17 +188,20 @@ withCanonicalTypes formed (Resolver action) = Resolver $ \state ->
 recordResolvedReference :: Span -> Symbol -> Resolver ()
 recordResolvedReference at symbol = do
   recordReference (Reference at (symbolId symbol))
-  restricted <- Resolver $ \state ->
-    ( not (stateInDerive state)
-        && symbolOrigin symbol == ImportOrigin
-        && Set.member (symbolNamespace symbol, symbolName symbol) (stateReflectionImports state)
-    , state
-    )
+  restricted <- reflectionRestricted symbol
   if restricted
     then emit "E2018" Error at
       ("compile-time reflection `" <> symbolName symbol <> "` is only named from derive definitions")
       (Just "move the reflection into a derive body")
     else pure ()
+
+reflectionRestricted :: Symbol -> Resolver Bool
+reflectionRestricted symbol = Resolver $ \state ->
+    ( not (stateInDerive state)
+        && symbolOrigin symbol == ImportOrigin
+        && Set.member (symbolNamespace symbol, symbolName symbol) (stateReflectionImports state)
+    , state
+    )
 
 {-| Run an action inside a fresh lexical frame. The frame is discarded on exit,
     so nothing a nested scope declared can leak outward. -}
@@ -311,12 +248,29 @@ declareNamed :: Namespace -> SymbolOrigin -> Visibility -> Bool -> Located Text 
 declareNamed namespace origin visibility mutable name =
   introduce namespace origin visibility mutable (locatedValue name) (Just (locatedSpan name))
 
+declareModuleQualifier :: Located Text -> Resolver ()
+declareModuleQualifier name = do
+  declareNamed ValueSpace ImportOrigin Private False name
+  found <- lookupCurrent ValueSpace (locatedValue name)
+  case found of
+    Nothing -> pure ()
+    Just symbol -> Resolver $ \state ->
+      ((), state{stateModuleQualifiers = Set.insert (symbolId symbol) (stateModuleQualifiers state)})
+
 {-| Introduce a symbol, reporting a same-frame duplicate as `E2001` with the
     first declaration attached, and an outer shadow as `W2001` when the
     displaced binding is one the language warns about. -}
 introduce :: Namespace -> SymbolOrigin -> Visibility -> Bool -> Text -> Maybe Span -> Resolver ()
 introduce namespace origin visibility mutable name spanValue = do
   symbol <- freshSymbol namespace origin visibility mutable name spanValue
+  introduceSymbol symbol
+
+introduceSymbol :: Symbol -> Resolver ()
+introduceSymbol symbol = do
+  let namespace = symbolNamespace symbol
+      name = symbolName symbol
+      origin = symbolOrigin symbol
+      spanValue = symbolSpan symbol
   shadowed <- lookupCurrent namespace name
   previous <- insertSymbol symbol
   recordSymbol symbol
@@ -327,19 +281,20 @@ introduce namespace origin visibility mutable name spanValue = do
       (Just outer, Just here) | isShadowWarned outer -> shadowWarning name here
       _ -> pure ()
 
-{-| A variant is namespaced by its type and is additionally bound unqualified
-    while that spelling is unambiguous, which is the rule [[grammar/pudu]]
-    states: qualification is required only when two types share a variant name. -}
-recordVariantSymbol :: Located Text -> Resolver ()
-recordVariantSymbol name =
-  introduce ValueSpace VariantOrigin Private False (locatedValue name) (Just (locatedSpan name))
-
-{-| Record that a variant spelling is declared by more than one type. A use of
-    it reports `E2012` and asks for qualification instead of resolving to
-    whichever declaration happened to be seen last. -}
-markAmbiguousVariant :: Text -> Resolver ()
-markAmbiguousVariant name =
-  Resolver $ \state -> ((), state{stateAmbiguous = name : stateAmbiguous state})
+{-| Distinct owners share a spelling without redeclaring the bare alias. -}
+recordVariantSymbol :: Text -> Located Text -> Resolver ()
+recordVariantSymbol owner (Located at name) = do
+  symbol <- freshSymbol ValueSpace VariantOrigin Private False name (Just at)
+  candidates <- Resolver $ \state -> (Map.findWithDefault Map.empty name (stateVariants state), state)
+  case Map.lookup owner candidates of
+    Just earlier -> recordSymbol symbol >> duplicateDeclaration name at (symbolSpan earlier)
+    Nothing -> do
+      bound <- lookupCurrent ValueSpace name
+      case bound of
+        Just earlier | symbolOrigin earlier == VariantOrigin -> recordSymbol symbol
+        _ -> introduceSymbol symbol
+      Resolver $ \state -> ((), state{stateVariants =
+        Map.insert name (Map.insert owner symbol candidates) (stateVariants state)})
 
 freshSymbol
   :: Namespace -> SymbolOrigin -> Visibility -> Bool -> Text -> Maybe Span -> Resolver Symbol
@@ -360,12 +315,28 @@ freshSymbol namespace origin visibility mutable name spanValue = do
     qualified path such as `Outcome.Ok` reaches its declaring type. -}
 resolveValueName :: Span -> Text -> Resolver ()
 resolveValueName spanValue name = do
-  ambiguous <- isAmbiguous name
-  if ambiguous
-    then
-      emit "E2012" Error spanValue ("ambiguous variant name " <> name)
-        (Just "qualify the variant with its type, as in Type.Variant")
-    else resolveUnambiguous spanValue name
+  selected <- lookupCurrent ValueSpace name
+  resolveSelectedValue spanValue name selected
+
+{-| A known type qualifies constructors even when its spelling is a variant alias. -}
+resolveQualifierName :: Span -> Text -> Resolver ()
+resolveQualifierName at name = do
+  selected <- lookupCurrent ValueSpace name
+  case selected of
+    Just symbol -> do
+      alias <- isVariantAlias symbol
+      if alias then do
+        owner <- lookupCurrent TypeSpace name
+        case owner of
+          Just declared -> recordResolvedReference at declared
+          Nothing -> resolveSelectedValue at name selected
+      else resolveSelectedValue at name selected
+    Nothing -> resolveSelectedValue at name selected
+
+resolveSelectedValue :: Span -> Text -> Maybe Symbol -> Resolver ()
+resolveSelectedValue at name selected = do
+  ambiguous <- rejectAmbiguous at name selected
+  if ambiguous then pure () else resolveUnambiguous at name selected
 
 {-| Resolve a name that must itself produce a runtime value.
 
@@ -375,15 +346,11 @@ resolveValueName spanValue name = do
     though evaluation has no value binding to read. -}
 resolveExpressionName :: Span -> Text -> Resolver ()
 resolveExpressionName spanValue name = do
-  ambiguous <- isAmbiguous name
-  if ambiguous
-    then
-      emit "E2012" Error spanValue ("ambiguous variant name " <> name)
-        (Just "qualify the variant with its type, as in Type.Variant")
-    else do
-      value <- lookupCurrent ValueSpace name
+  value <- lookupCurrent ValueSpace name
+  ambiguous <- rejectAmbiguous spanValue name value
+  if ambiguous then pure () else do
       case value of
-        Just symbol -> recordResolvedReference spanValue symbol
+        Just symbol -> resolveExpressionReference spanValue symbol
         Nothing -> do
           typeSymbol <- lookupCurrent TypeSpace name
           case typeSymbol of
@@ -393,14 +360,22 @@ resolveExpressionName spanValue name = do
             Nothing ->
               emit "E2010" Error spanValue ("unresolved value name " <> name)
                 (Just "declare the name, import it, or check the spelling")
+resolveExpressionReference :: Span -> Symbol -> Resolver ()
+resolveExpressionReference at symbol = do
+  qualifier <- Resolver $ \state ->
+    (Set.member (symbolId symbol) (stateModuleQualifiers state), state)
+  if qualifier
+    then do
+      restricted <- reflectionRestricted symbol
+      if restricted
+        then recordResolvedReference at symbol
+        else emit "E2010" Error at (symbolName symbol <> " is a module namespace, not a value")
+          (Just "select an exported member with the qualifier, or import a named value")
+    else recordResolvedReference at symbol
 
-isAmbiguous :: Text -> Resolver Bool
-isAmbiguous name = Resolver $ \state -> (name `elem` stateAmbiguous state, state)
-
-resolveUnambiguous :: Span -> Text -> Resolver ()
-resolveUnambiguous spanValue name = do
-  value <- lookupCurrent ValueSpace name
-  case value of
+resolveUnambiguous :: Span -> Text -> Maybe Symbol -> Resolver ()
+resolveUnambiguous spanValue name selected =
+  case selected of
     Just symbol -> recordResolvedReference spanValue symbol
     Nothing -> do
       typeSymbol <- lookupCurrent TypeSpace name

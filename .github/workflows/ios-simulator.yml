@@ -1,0 +1,112 @@
+name: iOS simulator
+on:
+  pull_request:
+    paths:
+      - 'packages/pudu/**'
+      - 'cabal.project*'
+      - 'test/ios-simulator.mjs'
+      - 'test/ios-app-builds.mjs'
+      - 'test/ios-foreign-apps.mjs'
+      - 'test/ios-host-warnings.mjs'
+      - 'examples/mobile/**'
+      - 'scripts/uikit-coverage.mjs'
+      - 'test/uikit-coverage.test.mjs'
+      - 'wiki/architecture/NATIVE-IOS-UI.md'
+      - '.github/workflows/ios-simulator.yml'
+  push:
+    branches: [dev, 'feature/**']
+    paths:
+      - 'packages/pudu/**'
+      - 'cabal.project*'
+      - 'test/ios-simulator.mjs'
+      - 'test/ios-app-builds.mjs'
+      - 'test/ios-foreign-apps.mjs'
+      - 'test/ios-host-warnings.mjs'
+      - 'examples/mobile/**'
+      - 'scripts/uikit-coverage.mjs'
+      - 'test/uikit-coverage.test.mjs'
+      - 'wiki/architecture/NATIVE-IOS-UI.md'
+      - '.github/workflows/ios-simulator.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: 9.14.1
+          cabal-version: 3.16.1.0
+      - name: Compile the iOS host without warnings
+        run: node test/ios-host-warnings.mjs
+      - name: Measure UIKit coverage against the runner's SDK
+        run: |
+          node --test test/uikit-coverage.test.mjs
+          node scripts/uikit-coverage.mjs --check
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/state/cabal/store
+            ~/.cabal/store
+          key: cabal-store-${{ runner.os }}-${{ hashFiles('**/*.cabal', 'cabal.project*') }}
+          restore-keys: cabal-store-${{ runner.os }}-
+      - uses: actions/cache@v4
+        with:
+          path: dist-newstyle
+          key: ios-dist-O1-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
+          restore-keys: |
+            ios-dist-O1-${{ runner.os }}-${{ github.ref }}-
+            ios-dist-O1-${{ runner.os }}-refs/heads/dev-
+      - run: cabal update
+      - name: Build Pudu once for all simulator shards
+        run: |
+          cabal build exe:pudu -O1 --ghc-options=-Werror
+          mkdir -p built
+          cp "$(cabal list-bin exe:pudu -O1 --ghc-options=-Werror)" built/pudu
+          tar -cf pudu-macos.tar built
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pudu-macos
+          path: pudu-macos.tar
+          retention-days: 1
+
+  native-ffi:
+    needs: build
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    timeout-minutes: 30
+    env:
+      PUDU_CC_TIMEOUT: 600
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v5
+        with:
+          name: pudu-macos
+      - name: Unpack Pudu compiler
+        run: tar -xf pudu-macos.tar
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pudu
+          key: ios-pudu-cache-${{ runner.os }}-${{ matrix.shard }}-${{ github.sha }}
+          restore-keys: |
+            ios-pudu-cache-${{ runner.os }}-${{ matrix.shard }}-
+            ios-pudu-cache-${{ runner.os }}-
+      - name: Run native foreign calls in an iOS app (shard ${{ matrix.shard }}/3)
+        run: node test/ios-simulator.mjs "$PWD/built/pudu" --require-simulator --shard=${{ matrix.shard }}/3

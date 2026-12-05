@@ -46,6 +46,7 @@ emptySets located@(Located _ expression) = case expression of
   CallExpression callee arguments -> descend (callee : arguments)
   MemberExpression target _ -> descend [target]
   IndexExpression target index -> descend [target, index]
+  MultiIndexExpression target indices -> descend (target : indices)
   RangeExpression lower _ upper -> descend (maybe [] pure lower <> maybe [] pure upper)
   TryExpression target -> descend [target]
   AwaitExpression target -> descend [target]
@@ -93,7 +94,7 @@ blockEmptySets (Located _ block) =
 
 statementEmptySets :: Located Tree.Statement -> [Located Expression]
 statementEmptySets (Located _ statement) = case statement of
-  Tree.DeclarationStatement (Located _ (Tree.BindingDeclaration _ _ _ _ value)) -> emptySets value
+  Tree.DeclarationStatement (Located _ (Tree.BindingDeclaration _ _ _ _ value _)) -> emptySets value
   Tree.DeclarationStatement _ -> []
   Tree.ExpressionStatement value -> emptySets value
   Tree.ReturnStatement value -> maybe [] emptySets value

@@ -15,6 +15,9 @@ aliases: [Type Check Prelude]
 
 # Type Check Prelude
 
+`channelPullWithin[T](Int, Int) -> Result[Option[Option[T]], Str]` preserves optional payloads.
+Resolved Grill Log: separate timeout from closure without changing the existing receive signature.
+
 The three disposal primitives each take Int and return Result[(), Str]. Resolved Grill Log: typed
 resource wrappers own their token-specific public signatures without changing existing operations.
 
@@ -51,6 +54,8 @@ effectSignatures           :: [(Text, Scheme)]
   existing source must retain its original effect ABI; separately named `Within` effects carry the
   new argument. _Rejected:_ an arity-breaking replacement.
 
+Resolved Grill Log: the checker binds `urlEncodeComponent` (issue #1007) as a function from Str to Str with no effect.
+
 ## Cryptographic primitive signatures
 
 SHA3-256/512 and BLAKE2b-256/512 each have `fn(Bytes) -> Bytes`; HMAC-SHA512 has
@@ -64,6 +69,7 @@ algorithm identity; no unchecked algorithm selector is admitted.
 - `desktopOpen(Str, Int, Int, Bool) -> Result[Int, Str]`
 - `desktopPresent(Int, Int, Int, Bytes) -> Result[(), Str]`
 - `desktopPump(Int, Int) -> Result[Bool, Str]`
+- `desktopConfigure(Int, Int, Int, Int, Int, Int, Int, Int, Bool) -> Result[(), Str]` — token, density in thousandths, minimum and maximum content size, aspect ratio and full screen
 - `desktopInputs(Int) -> Result[Str, Str]`
 - `desktopClipboardRead() -> Result[Str, Str]`
 - `desktopClipboardWrite(Str) -> Result[(), Str]`
@@ -182,6 +188,7 @@ Wires type schemes for all 12 primitives into `preludeTypes`:
   ([[Eval Json]])
 - `jsonEncode: fn(&Std.Json.Json, Bool) -> Str`, the native encoder behind [[Std Json]]'s `encode`
   and `encodePretty`
+- `binaryEncode: fn(&Std.Binary.Node) -> Bytes` and `binaryDecode: fn(Bytes) -> Result[Std.Binary.Node, Str]`, the node codec in [[Eval Binary]]
 - `xmlDecode: fn(Str) -> Option[Std.Xml.Tag]`, the native reader [[Std Xml]] tries first
   ([[Eval Xml]])
 
@@ -256,6 +263,25 @@ to this runtime primitive; [[Eval Effect]] owns admission and execution.
 Resolved Grill Log: preserve explicit byte payload and typed failure, while portable
 filesystem policy remains in [[Std Fs]] and [[Eval Io]].
 
+`clockNanos` is typed `() -> Int` beside `clock` (#670).
+
+## Binary64 kernel signatures
+
+Every [[Float Kernel Identity]] entry is bound from its shape: `FloatArguments n` takes n Float64
+values to Float64; `FloatToWord` is Float64 to UInt64; `WordToFloat` is UInt64 to Float64;
+`IntToFloat` is Int to Float64; `FloatToInt` is Float64 to `Option[Int]`.
+Grill Log — **Q:** write each signature out? **A:** No; the shape is the one statement of arity.
+
+Lane kernels derive their schemes from `laneKernelSignature`: bytes, Float64, Int, arrays of
+either, `Option` of one, or a tuple of three byte lanes.
+
+## Desktop and signature names (#833)
+
+Types the Ed25519 builtins over `Bytes`, the WebView effects (`webviewSend: Str`,
+`webviewPump: Int -> Bool`, `webviewEvents: Bytes`, `webviewBody: Int -> Bytes`,
+`webviewRespond: Int, Int, Str, Bytes`), `modifiedTime: Str -> Int` and `executablePath: Str`, each
+effect answering `Result[_, Str]`.
+
 ## Referenced by
 
 [[src/Pudu/Type/_MOC]]
@@ -274,3 +300,36 @@ ordinary call semantics.
 Resolved Grill Log: use explicit primitives rather than recognizing a library function
 by name. Preserve persistence, key representatives, duplicate counts, checked Int
 overflow, and E7008 for unorderable keys or values. Do not scan complete maps on every add.
+
+mutexAcquireWithin(Int, Int) -> Result[Bool, Str] is a monomorphic signature. Resolved Grill Log (#476): the boolean distinguishes admission from expiry without altering existing effects. This closed signature table has a bounded size exception at 556 lines; no checking or lifecycle policy enters it.
+
+## Constructor binding identity (#774)
+
+Mark only Some/None as Option constructors and Ok/Err as Result constructors. Ordinary primitive signatures retain ValueBinding.
+
+Resolved Grill Log: identity belongs to the selected binding; schemes remain type-only and ordinary shadows clear constructor roles. See [[Constructor Binding Delivery]].
+
+## Raw text-byte access (#527)
+
+Expose textByteAt(Str, Int) -> Option[UInt8] as a pure primitive with a new
+appended TextByteAtBuiltin tag and canonical name. Read the Text backing
+array in O(1) only after comparing the mathematical offset with its byte
+length. Negative, past-end and out-of-host-range offsets answer None; no
+intermediate byte copy or malformed UTF-8 text is constructed. Wrong argument
+shape/arity retains E7001/E7003 at the call span.
+
+Resolved Grill Log: scalar boundaries constrain text slices, not byte reads;
+return an exact UInt8 and keep naming, typing, installation and pure dispatch
+synchronized. Existing text primitives and packed identities are unchanged.
+
+## Joined scope retirement (#480)
+
+Declare mutexClose(Int) -> Result[(), Str] alongside synchronization effects. Resolved Grill Log: preserve existing schemes; the closed signature table has a bounded exception at 514 lines with no lifecycle logic.
+
+Resolved Grill Log: `htmlRender` takes a reference to a `Std.Html.Html` page and a Bool, and answers Str.
+
+## httpHeaderPairs signature (#1021)
+
+The prelude binds `httpHeaderPairs` as a function from `Str` to an array of `(Str, Str)`, matching the lowering and evaluator entries.
+
+Resolved Grill Log: the checked signature and the runtime answer agree, so a misuse is a checker diagnostic and never a runtime refusal.

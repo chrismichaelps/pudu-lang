@@ -1,3 +1,4 @@
+@since("0.1.0")
 module Std.MultiKeyMap
 
 /// A map keyed by two things, which can also be asked about either one alone.

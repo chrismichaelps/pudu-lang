@@ -1,0 +1,17 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Splash
+
+import Std.Mobile.Stream as Stream
+
+/// Keeps the native launch splash overlay visible until `hide` is called.
+export fn hold() -> Bytes { bytesOf(Stream.splashHide([], false, 0u32)) }
+
+/// Dismisses the native launch splash overlay immediately.
+export fn hide() -> Bytes { bytesOf(Stream.splashHide([], true, 0u32)) }
+
+/// Dismisses the native launch splash overlay with a fade duration in milliseconds.
+export fn fadeOut(durationMs: UInt32) -> Bytes {
+  let clamped = if durationMs > 5000u32 { 5000u32 } else { durationMs }
+  bytesOf(Stream.splashHide([], true, clamped))
+}

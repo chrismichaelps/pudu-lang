@@ -36,6 +36,7 @@ import Control.Monad (forM_, when)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
+import Pudu.Foreign.Crossing (isAbsentLoanArgument)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
   ( Expression (..)
@@ -62,8 +63,9 @@ import Pudu.Type.Env
   , report
   , takeUnwrittenParameters
   )
+import Pudu.Type.Check.Subscript (copiedElement, indexedByMember, readThroughIndex, subscriptAssignment)
 import Pudu.Type.Unify (zonk)
-import Pudu.Type.Value (NominalId (..), Type (..), renderType)
+import Pudu.Type.Value (NominalId (..), Type (..), nullableLoanInputs, renderType)
 
 {-| Whether a write replaces the binding a name holds, or changes something
     inside the value it holds. A `&mut` parameter permits the second and not the
@@ -89,8 +91,9 @@ admitLending = mapM_ admit
 checkLent :: Span -> Located Expression -> Checker ()
 checkLent spanValue operand = do
   admitted <- isLentArgument spanValue
+  throughMember <- readThroughIndex operand
   if admitted
-    then () <$ writable Replacing operand
+    then () <$ (if throughMember then copiedElement spanValue else writable Replacing operand)
     else
       report "E3081" spanValue "&mut lends a place only to the call it is an argument of"
         ( Just
@@ -115,23 +118,33 @@ checkLending
   :: Type -> Maybe (Located Expression) -> [Located Expression] -> [Type] -> Checker ()
 checkLending calleeType receiver arguments argumentTypes = do
   callee <- zonk calleeType
-  let inputs = case callee of
-        FunctionTypeRequiring _ written _ _ -> Just written
-        ErrorType -> Just []
-        _ -> Nothing
-  lent <- catMaybes <$> sequence (zipWith3 (lendingOf inputs) [0 ..] arguments argumentTypes)
+  let nullable = nullableLoanInputs callee
+      check index argument kind
+        | isAbsentLoanArgument argument, Just _ <- lookup index nullable = pure Nothing
+        | otherwise = lendingOf (inputsOf callee) index argument kind
+  lent <- catMaybes <$> sequence (zipWith3 check [0 ..] arguments argumentTypes)
   let lentReceiver = case receiver of
-        Just target -> [(locatedSpan target, path) | Just path <- [pathOf target]]
+        Just target -> [(locatedSpan target, True, path) | Just path <- [pathOf target]]
         Nothing -> []
   refuseOverlaps [] (lentReceiver <> lent)
+ where
+  inputsOf = \case
+    FunctionTypeRequiring _ written _ _ -> Just written
+    RestrictedType _ inner -> inputsOf inner
+    ErrorType -> Just []
+    _ -> Nothing
 
-lendingOf :: Maybe [Type] -> Int -> Located Expression -> Type -> Checker (Maybe (Span, Path))
+lendingOf :: Maybe [Type] -> Int -> Located Expression -> Type -> Checker (Maybe (Span, Bool, Path))
 lendingOf inputs position argument argumentType = do
   resolved <- zonk argumentType
   input <- traverse zonk (inputs >>= at position)
   let argumentSpan = locatedSpan argument
       lends = isExclusive resolved
       wanted = maybe False isExclusive input
+      exclusive = lends || wanted
+      borrowed = case input of
+        Just (ReferenceTypeValue False _) -> True
+        _ -> False
   when (holdsBelowTop resolved) $
     report "E3084" argumentSpan "an exclusive reference cannot travel inside another value"
       (Just "pass &mut place straight to the parameter that changes it")
@@ -153,8 +166,8 @@ lendingOf inputs position argument argumentType = do
             (Just "call a function whose signature takes &mut")
     _ -> pure ()
   pure $
-    if lends || wanted
-      then (\path -> (argumentSpan, path)) <$> pathOf argument
+    if exclusive || borrowed
+      then (\path -> (argumentSpan, exclusive, path)) <$> pathOf argument
       else Nothing
  where
   at index values = case drop index values of
@@ -286,23 +299,8 @@ writable access (Located spanValue expression) = case expression of
       Indexing by a range names a stretch, which is a value the slice built
       rather than a place the original holds — writing to it would change
       something nothing else can see. -}
-  IndexExpression target index -> do
-    indexType <- recordedType index
-    case indexType of
-      Just (NominalType "Range" _) ->
-        notAPlace spanValue "a slice is not a place that can be written"
-          ( Just
-              ( "a slice is a new value, not part of the one it came from; "
-                  <> "assign the elements, or build the sequence you want"
-              )
-          )
-      _ -> do
-        base <- recordedType target
-        case base of
-          Just (ReferenceTypeValue False _) -> refuseShared spanValue
-          Just (ReferenceTypeValue True inner) -> elementOf target inner
-          Just held -> elementOf target held
-          Nothing -> pure False
+  IndexExpression target index -> indexed target [index] (recordedType index >>= builtinElement target)
+  MultiIndexExpression target indices -> indexed target indices (pure False)
   UnaryExpression "*" operand -> do
     held <- recordedType operand
     case held of
@@ -320,6 +318,29 @@ writable access (Located spanValue expression) = case expression of
   fieldOf target owner field = do
     rooted <- writable Inside target
     if rooted then mutableField spanValue owner field else pure False
+  -- Through `index`, the whole element may be replaced by `setIndex`; a part
+  -- of it is a part of a copy.
+  indexed target indices builtin = do
+    base <- recordedType target
+    case (maybe False indexedByMember base, access) of
+      (False, _) -> builtin
+      (True, Inside) -> copiedElement spanValue
+      (True, Replacing) -> writable Inside target <* subscriptAssignment spanValue (Located spanValue expression) target indices
+  builtinElement target indexType = case indexType of
+    Just (NominalType "Range" _) ->
+      notAPlace spanValue "a slice is not a place that can be written"
+        ( Just
+            ( "a slice is a new value, not part of the one it came from; "
+                <> "assign the elements, or build the sequence you want"
+            )
+        )
+    _ -> do
+      base <- recordedType target
+      case base of
+        Just (ReferenceTypeValue False _) -> refuseShared spanValue
+        Just (ReferenceTypeValue True inner) -> elementOf target inner
+        Just held -> elementOf target held
+        Nothing -> pure False
   elementOf target held = case held of
     NominalType "Array" [_] -> writable Inside target
     NominalType "Str" [] ->
@@ -466,7 +487,9 @@ pathOf (Located _ expression) = case expression of
   NameExpression (root :| fields) -> Just (root, map FieldStep fields)
   MemberExpression target (Located _ field) -> extend (FieldStep field) <$> pathOf target
   IndexExpression target _ -> extend ElementStep <$> pathOf target
+  MultiIndexExpression target _ -> extend ElementStep <$> pathOf target
   UnaryExpression "*" operand -> pathOf operand
+  UnaryExpression "&" operand -> pathOf operand
   UnaryExpression "&mut" operand -> pathOf operand
   _ -> Nothing
  where
@@ -474,14 +497,14 @@ pathOf (Located _ expression) = case expression of
 
 {-| Two places overlap when one is the other or lies inside it. Two elements
     of one array might be the same element, so they overlap too. -}
-refuseOverlaps :: [Path] -> [(Span, Path)] -> Checker ()
+refuseOverlaps :: [(Bool, Path)] -> [(Span, Bool, Path)] -> Checker ()
 refuseOverlaps earlier pending = case pending of
   [] -> pure ()
-  (spanValue, path) : rest -> do
-    when (any (overlaps path) earlier) $
+  (spanValue, exclusive, path) : rest -> do
+    when (any (\(mutable, previous) -> (exclusive || mutable) && overlaps path previous) earlier) $
       report "E3082" spanValue "this argument lends a place the call has already been lent"
         (Just "one call may not change the same place twice; lend two different variables or fields")
-    refuseOverlaps (path : earlier) rest
+    refuseOverlaps ((exclusive, path) : earlier) rest
  where
   overlaps (leftRoot, leftSteps) (rightRoot, rightSteps) =
     leftRoot == rightRoot && and (zipWith (==) leftSteps rightSteps)

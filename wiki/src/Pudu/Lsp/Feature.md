@@ -28,11 +28,19 @@ The exported signatures are the module header's export list.
 - `symbolAt` maps a declaration or reference span to the resolver's stable symbol identity. `entryForSymbol` then selects only the documentation entry containing that symbol's defining span, so equal spelling under shadowing cannot select another declaration.
 - A hover puts the signature first and the prose second: the signature answers "what is this", and a reader who already knows why still wants it without reading past a paragraph.
 - The outline is flat. The index records what a module declares; inventing a hierarchy it does not have would nest members under whichever declaration happened to enclose them by offset.
-- Completion ordering is left to the client, which knows what the reader has typed.
+- A hover places one lifecycle line between the signature and the prose, when the declaration is
+  annotated. It is the one-line summary of [[Lifecycle Json]], so `since`, `unstable`, `stabilized`,
+  `deprecated` and the replacement read in the same words as in the documentation JSON.
+- Completion ordering is left to the client, which knows what the reader has typed. The one
+  exception is a deprecated item: it carries the protocol's deprecated tag and a `sortText` that
+  prefixes its name with `~`. That character sorts after the letters and digits that start every
+  current name, so a deprecated item sorts after the current items.
+- A completion item always carries a `tags` array. It holds the deprecated tag only for a deprecated
+  declaration, and is empty otherwise, so a client never has to distinguish a missing field.
 
 ### Linkage
 
-- **Requires:** [[Source Text]], [[Diagnostic Model]].
+- **Requires:** [[Source Text]], [[Diagnostic Model]], [[Lifecycle Json]], [[Lifecycle Constants]].
 - **Consumed by:** [[Language Server]].
 
 ## Algorithm
@@ -59,3 +67,9 @@ Direct structural recursion over the shape being read or written; no caching and
 Offsets clamp negative lines to the start and lines beyond the document to EOF. UTF-16
 positions inside a surrogate pair clamp before that scalar, rather than splitting or moving
 beyond it. Resolved Grill Log: malformed direct positions must not produce offsets past EOF.
+
+## Derive index contract (#458)
+
+Strategy declarations show their full headers on hover and in outline detail with the trait symbol category. They are excluded from binding completion lists. Ordinary callable hover rendering remains unchanged.
+
+Resolved Grill Log: [[Doc Index]] metadata is visible for declaration inspection but does not invent a callable or importable binding.

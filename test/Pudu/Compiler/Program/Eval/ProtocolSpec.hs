@@ -25,6 +25,12 @@ testProtocolEvaluation = do
   appReload <- runEntry "test-fixtures/stdlib/UsesAppReload.pudu"
   appMeasurements <- runEntry "test-fixtures/stdlib/UsesAppMetricsConcurrent.pudu"
   disposedResources <- runEntry "test-fixtures/stdlib/UsesResourceDisposal.pudu"
+  channelWait <- runEntry "test-fixtures/stdlib/UsesChannelWait.pudu"
+  scopedSavepoints <- runEntry "test-fixtures/dbsavepoint/Main.pudu"
+  preparedStatements <- runEntry "test-fixtures/dbprepare/Main.pudu"
+  streamedRows <- runEntry "test-fixtures/dbstream/Main.pudu"
+  pooledLifetime <- runEntry "test-fixtures/dbpool/Main.pudu"
+  poolAdmission <- runEntry "test-fixtures/dbwait/Main.pudu"
   lookupTables <- runEntry "test-fixtures/stdlib/UsesLookupTables.pudu"
   printers <- runEntry "test-fixtures/stdlib/UsesOut.pudu"
   shaping <- runEntry "test-fixtures/stdlib/UsesFmt.pudu"
@@ -84,6 +90,12 @@ testProtocolEvaluation = do
     [ counterexample "watched application refresh preserves ordinary responses" (appReload === Just "0")
     , counterexample "concurrent application requests retain every measurement" (appMeasurements === Just "0")
     , counterexample "explicit resource disposal preserves active owners" (disposedResources === Just "0")
+    , counterexample "bounded channel waits preserve payloads and closure" (channelWait === Just "0")
+    , counterexample "savepoint scopes release marks and preserve cleanup failures" (scopedSavepoints === Just "0")
+    , counterexample "a connection plans a statement once and binds it after" (preparedStatements === Just "0")
+    , counterexample "rows stream a bounded batch at a time on an open portal" (streamedRows === Just "0")
+    , counterexample "a pool probes idle connections and replaces stale ones" (pooledLifetime === Just "0")
+    , counterexample "bounded pool admission preserves capacity and configured causes" (poolAdmission === Just "0")
     , counterexample "YAML block scalars retain content and following structural values" (yamlBlock === Just "0")
     , counterexample "YAML quoted text decodes escapes and refuses malformed scalars" (yamlQuoted === Just "0")
     , counterexample "compact YAML sequences preserve nested items and sibling keys" (yamlCompact === Just "0")
@@ -284,8 +296,8 @@ testProtocolEvaluation = do
         depends on — a pattern whose search would take exponential time gives
         up and says so rather than running. -}
     , counterexample
-        "patterns compile, match, capture, replace, and refuse to run away"
-        (regexEngine === Just "27")
+        "patterns compile, match, capture, replace, and finish in linear time"
+        (regexEngine === Just "33")
     {-| What can be checked from inside one process: that the platform can hear
         a request to stop, and that a program nobody has asked to stop says so.
         Whether an actual signal reaches a running program is checked by
@@ -450,7 +462,7 @@ testProtocolEvaluation = do
         opening tag, and text against the escaping that keeps it text. -}
     , counterexample
         "every tag and attribute renders the markup it names"
-        (htmlBuild === Just "106")
+        (htmlBuild === Just "114")
     {-| Every export of the protocol module against the wire form it stands
         for. The header names are checked against the spelling that goes on
         the wire, since a name answering the wrong header asks for something

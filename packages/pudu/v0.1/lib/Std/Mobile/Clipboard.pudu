@@ -1,0 +1,32 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Clipboard
+
+import Std.Mobile.Stream as Stream
+
+/// Decoded clipboard content-type inspection and optional extracted image path.
+export type State = {
+  hasText: Bool,
+  hasUrl: Bool,
+  hasImage: Bool,
+  imagePath: Str
+}
+
+/// Inspects clipboard content types without reading image bytes (`View.ClipState`).
+export fn inspect(reported: UInt32) -> Bytes { bytesOf(Stream.clipQuery([], reported, false)) }
+
+/// Inspects clipboard content types and writes any clipboard image to a temp PNG (`View.ClipState`).
+export fn readImage(reported: UInt32) -> Bytes { bytesOf(Stream.clipQuery([], reported, true)) }
+
+/// Copies the local image file at `path` onto the system clipboard.
+export fn setImage(path: Str) -> Bytes { bytesOf(Stream.clipSetImage([], path)) }
+
+/// Decodes `View.ClipState(reported, flags, imagePath)` into `State`.
+export fn decode(flags: UInt32, imagePath: Str) -> State {
+  State {
+    hasText: (flags & 1u32) != 0u32,
+    hasUrl: (flags & 2u32) != 0u32,
+    hasImage: (flags & 4u32) != 0u32,
+    imagePath: imagePath
+  }
+}

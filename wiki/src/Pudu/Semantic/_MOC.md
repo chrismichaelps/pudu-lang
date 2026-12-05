@@ -28,3 +28,15 @@ Dependency direction: Symbol → Scope → Resolve Context → Resolve, with Pre
 - [[Reflection Resolution Spec]] — import and namespace refusal regression checks.
 
 - [[Name Resolution Spec]] — compiler and lexical-only phase evidence.
+
+- [[Resolve State]] — invocation-owned pure state and action mechanics.
+- [[Module Qualifier Spec]] — namespace/value identity and loaded execution evidence.
+
+- [[Qualified Shadow Spec]] — exact loaded lexical precedence and evaluator agreement.
+
+- [[Qualified Import Spec]] — aliased and plain imports bind no bare names; selection does (#545).
+
+- [[Syntax Pattern Bindings]] · [[Resolve Bindings]] — shared alternative names and E2019 (#542).
+- [[Variant Namespace Properties]] — canonical local constructor admission and diagnostic provenance.
+
+- [[Resolve Ambiguity]] — local/imported variant candidate policy.

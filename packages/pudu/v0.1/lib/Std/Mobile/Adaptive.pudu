@@ -1,0 +1,52 @@
+@since("0.1.4")
+@unstable("mobile")
+module Std.Mobile.Adaptive
+
+import Std.Mobile.Scene as Scene
+import Std.Mobile.View as View
+
+/// Responsive width class derived from `Scene.Size`.
+export type Breakpoint = Compact | Regular | Expanded
+
+/// Width threshold in points for `Regular` layout when size class is not reported regular.
+const REGULAR_WIDTH: Int32 = 600i32
+
+/// Width threshold in points for `Expanded` tablet or desktop-class layout.
+const EXPANDED_WIDTH: Int32 = 960i32
+
+/// Classifies `size` into `Compact`, `Regular`, or `Expanded`.
+export fn breakpoint(size: &Scene.Size) -> Breakpoint {
+  if size.width >= EXPANDED_WIDTH { return Expanded }
+  if size.horizontal == Scene.Regular || size.width >= REGULAR_WIDTH { return Regular }
+  Compact
+}
+
+/// Selects one of three values according to `breakpoint(size)`.
+export fn choose[T](size: &Scene.Size, compact: T, regular: T, expanded: T) -> T {
+  match breakpoint(size) {
+    case Compact => compact
+    case Regular => regular
+    case Expanded => expanded
+  }
+}
+
+/// Selects a grid column count for `size`, clamped to at least `1u32`.
+export fn columns(size: &Scene.Size, compact: UInt32, regular: UInt32, expanded: UInt32) -> UInt32 {
+  let picked = choose(size, compact, regular, expanded)
+  if picked == 0u32 { 1u32 } else { picked }
+}
+
+/// Arranges `primary` and `secondary` side-by-side on `Regular`/`Expanded` and stacked on `Compact`.
+export fn split(size: &Scene.Size, primary: View.View, secondary: View.View) -> View.View {
+  match breakpoint(size) {
+    case Compact => View.Column([primary, secondary])
+    case Regular => View.Row([primary, secondary])
+    case Expanded => View.Row([primary, secondary])
+  }
+}
+
+/// Readable content width clamped to `min(size.width, maxWidth)` (and >= 0).
+export fn contentWidth(size: &Scene.Size, maxWidth: Int32) -> Int32 {
+  if size.width <= 0i32 || maxWidth <= 0i32 { return 0i32 }
+  if size.width < maxWidth { size.width } else { maxWidth }
+}

@@ -65,7 +65,7 @@ fromStatement (Located _ statement) = case statement of
     a name can be reached from; the rest declare shapes rather than values. -}
 fromDeclaration :: Located Declaration -> Set Text
 fromDeclaration (Located _ declaration) = case declaration of
-  BindingDeclaration _ _ _ _ value -> fromExpression value
+  BindingDeclaration _ _ _ _ value _ -> fromExpression value
   FunctionDeclaration value -> reachableNames value
   MacroDeclaration value -> fromExpression (macroBody value)
   TraitDeclaration value -> foldMap (reachableNames . locatedValue) (traitMembers value)
@@ -78,6 +78,7 @@ fromDeclaration (Located _ declaration) = case declaration of
   TypeDeclaration _ -> Set.empty
   ForeignDeclaration _ -> Set.empty
   InvalidDeclaration -> Set.empty
+  AttributeDeclaration _ -> Set.empty
 
 fromExpression :: Located Expression -> Set Text
 fromExpression (Located _ expression) = case expression of
@@ -95,6 +96,7 @@ fromExpression (Located _ expression) = case expression of
     fromExpression target <> maybe Set.empty pathKeys (flatten expression)
       <> Set.singleton (locatedValue member)
   IndexExpression target index -> fromExpression target <> fromExpression index
+  MultiIndexExpression target indices -> foldMap fromExpression (target : indices)
   RangeExpression lower _ upper -> foldMap fromExpression lower <> foldMap fromExpression upper
   TryExpression target -> fromExpression target
   AwaitExpression target -> fromExpression target

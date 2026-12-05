@@ -224,7 +224,7 @@ declarationContext :: Int -> [TypeParameter] -> Located Declaration -> Maybe Com
 declarationContext offset parameters located@(Located _ declaration)
   | not (within offset located) = Nothing
   | otherwise = case declaration of
-      BindingDeclaration _ _ _ annotation value ->
+      BindingDeclaration _ _ _ annotation value _ ->
         firstOf [annotation >>= typeContext offset parameters, expressionContext offset parameters value]
       FunctionDeclaration function -> functionContext offset parameters function
       TypeDeclaration value -> typeDeclarationContext offset parameters value
@@ -348,6 +348,7 @@ expressionContext offset parameters located@(Located _ expression)
       CallExpression callee arguments -> firstOf (inner callee : map inner arguments)
       MemberExpression receiver _ -> inner receiver
       IndexExpression receiver index -> firstOf [inner receiver, inner index]
+      MultiIndexExpression receiver indices -> firstOf (map inner (receiver : indices))
       RangeExpression from _ to -> firstOf [from >>= inner, to >>= inner]
       TryExpression value -> inner value
       AwaitExpression value -> inner value

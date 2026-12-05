@@ -9,6 +9,9 @@ aliases: [Protocol Evaluation Spec]
 ---
 # Protocol Evaluation Spec
 
+[[Uses Channel Wait]] requires exact zero after checking typed receive outcomes and payload
+preservation. Resolved Grill Log: execute the public wrapper through the actual fixture runner.
+
 [[Uses App Reload]] verifies the development middleware's exact responses and production inactivity.
 
 [[Uses App Metrics Concurrent]] proves exact request observations under concurrent load.
@@ -22,6 +25,9 @@ wire formats, and related standard-library protocols. Each fixture returns an ex
 the Haskell property reports a named counterexample when that count changes.
 
 ## Governance and algorithm
+
+[[Database Savepoint Fixture]] runs the shipped scope helper against controlled protocol replies
+and must return zero. It checks complete cleanup ordering, exact causes and bounded mark depth.
 
 [[Uses Database Transaction Scope]] runs in the full suite with an exact zero result. It proves
 transaction callback revocation and exclusive command admission against an explicit client seam.
@@ -57,3 +63,9 @@ case proves the production Lambda failure cannot regress silently.
 ## Referenced by
 
 [[UsesHttpClient]] · [[Std Http Client]] · [[Std Http Server Lambda]]
+
+## Bounded pool admission (#468)
+
+[[Database Admission Fixture]] must return exact zero in the full suite after exercising the shipped capacity wait, close paths and configured connector. Its private [[Database Admission Transport]] supplies complete controlled replies; no remote service is required.
+
+Resolved Grill Log: exact fixture outcome is mandatory and all started workers are joined and forgotten before an assertion reports failure.

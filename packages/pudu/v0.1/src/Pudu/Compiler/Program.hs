@@ -3,6 +3,7 @@ module Pudu.Compiler.Program
   ( ProgramResult (..)
   , compileProgram
   , compileProgramCached
+  , compileBundledProgram
   , compileProgramSource
   , compileProgramSourceOver
   , programDependencies
@@ -48,11 +49,15 @@ import Pudu.Compiler.Library
   ( ResolutionContext
   , isStandardModule
   , newResolutionContext
+  , isolatedResolutionContext
   , resolutionDiagnostics
   , resolutionSearchRoots
   , resolutionTriedRoots
   )
-import Pudu.Doc (DocIndex)
+import Pudu.Doc (DocIndex, buildIndexFrom)
+import Pudu.Frontend.Expand (expandModule)
+import Pudu.Lifecycle.Ledger (explainRemoved)
+import Pudu.Lifecycle.Settings (LifecycleSettings, lifecycleSettingsFor, noSettings)
 import Pudu.Derive.Graph (elaborateGraph)
 import Pudu.Eval.Frozen (Frozen)
 import Pudu.Diagnostic
@@ -68,7 +73,7 @@ import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText)
 import Pudu.Frontend.Syntax.Tree (Import (..), Module (..))
 import Pudu.Semantic.Interface (exportIndex)
-import Pudu.Source (Source, SourceName (..), Span, emptySpan, newSource)
+import Pudu.Source (Source, SourceName (..), Span, emptySpan, newSource, sourceName)
 import Pudu.Type.Interface (interfaceSkeleton)
 import Pudu.Type.Interface.Graph (emptyInterfaceGraph, prepareInterfaces)
 import System.FilePath
@@ -146,7 +151,7 @@ programFolded result =
 rootCompileResult :: ProgramResult -> Maybe CompileResult
 rootCompileResult result = programRoot result >>= (`Map.lookup` programModules result)
 compileProgram :: FilePath -> IO ProgramResult
-compileProgram = compileProgramWith AnalysisProducts disabledCache
+compileProgram = compileProgramWith AnalysisProducts disabledCache newResolutionContext
 {-| Compile a program, reusing what an earlier run stored for modules that have
     not changed.
 
@@ -155,35 +160,41 @@ compileProgram = compileProgramWith AnalysisProducts disabledCache
     and documentation are not kept, so tooling that reads those compiles with
     `compileProgram`. -}
 compileProgramCached :: ProductCache -> FilePath -> IO ProgramResult
-compileProgramCached = compileProgramWith ExecutionProducts
+compileProgramCached cache = compileProgramWith ExecutionProducts cache newResolutionContext
 
-compileProgramWith :: ProductUse -> ProductCache -> FilePath -> IO ProgramResult
-compileProgramWith products cache rootPath = do
+{-| Resolve a complete bundle without consulting or changing the caller's environment. -}
+compileBundledProgram :: ProductCache -> FilePath -> IO ProgramResult
+compileBundledProgram cache = compileProgramWith ExecutionProducts cache (pure . isolatedResolutionContext)
+
+compileProgramWith :: ProductUse -> ProductCache -> (FilePath -> IO ResolutionContext) -> FilePath -> IO ProgramResult
+compileProgramWith products cache resolve rootPath = do
   rootRead <- readSource rootPath
   case rootRead of
     Left _ -> do
       source <- newSource (SourceName (Text.pack rootPath)) Text.empty
       pure (ProgramResult Nothing Map.empty [source] Map.empty [] (rootReadFailure rootPath source)
-        (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True))
+        (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings))
     Right rootSource -> do
       rootFrontend <- frontendFor products cache rootSource
       case frontendModule rootFrontend of
         Nothing ->
           pure
-            (ProgramResult Nothing Map.empty [rootSource] Map.empty [] (frontendDiagnostics rootFrontend) (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True))
+            (ProgramResult Nothing Map.empty [rootSource] Map.empty [] (frontendDiagnostics rootFrontend) (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings))
         Just rootModule -> do
           let rootName = locatedValue (moduleName rootModule)
               (sourceRoot, rootMismatch) = deriveSourceRoot rootPath rootModule
           if rootMismatch
             then do
               let mismatch = rootPathMismatch rootPath (moduleName rootModule)
-                  emptyContext = CompileContext (exportIndex Map.empty) emptyInterfaceGraph True
+                  emptyContext = CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings
               compiled <- compileFrontendWith emptyContext rootFrontend
               pure
                 (ProgramResult (Just rootName) (Map.singleton rootName (publishProduct products compiled))
                   [rootSource] (Map.singleton rootName rootSource) [rootName]
                   (sortDiagnostics (frontendDiagnostics rootFrontend <> mismatch)) emptyContext)
-            else discoverFrom products cache Map.empty sourceRoot rootSource rootFrontend rootModule
+            else do
+              resolution <- resolve sourceRoot
+              discoverFrom products cache Map.empty resolution rootSource rootFrontend rootModule
 
 {-| Compile a program whose root is already in memory.
 
@@ -214,22 +225,24 @@ compileProgramSourceOver overlay sourceRoot rootSource = do
       pure
         ( ProgramResult Nothing Map.empty [rootSource] Map.empty []
             (frontendDiagnostics rootFrontend)
-            (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True)
+            (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings)
         )
-    Just rootModule -> discoverFrom AnalysisProducts disabledCache overlay sourceRoot rootSource rootFrontend rootModule
+    Just rootModule -> do
+      resolution <- newResolutionContext sourceRoot
+      discoverFrom AnalysisProducts disabledCache overlay resolution rootSource rootFrontend rootModule
 
 {-| Walk a root module's imports and compile everything the walk reaches. -}
-discoverFrom :: ProductUse -> ProductCache -> Map FilePath Text.Text -> FilePath -> Source -> FrontendResult -> Module -> IO ProgramResult
-discoverFrom products cache overlay sourceRoot rootSource rootFrontend rootModule = do
+discoverFrom :: ProductUse -> ProductCache -> Map FilePath Text.Text -> ResolutionContext -> Source -> FrontendResult -> Module -> IO ProgramResult
+discoverFrom products cache overlay resolution rootSource rootSourceFrontend rootModule = do
   let rootName = locatedValue (moduleName rootModule)
-  resolution <- newResolutionContext sourceRoot
   discovered <- discover products cache overlay resolution
-    (Map.singleton rootName rootFrontend)
+    (Map.singleton rootName rootSourceFrontend)
     (Map.singleton rootName rootSource)
     Set.empty
     (resolutionDiagnostics resolution)
     (importsOf rootModule)
-  finish products cache rootName discovered
+  settings <- lifecycleSettingsFor (Text.unpack (unSourceName (sourceName rootSource)))
+  finish products cache settings rootName discovered
 
 data Discovery = Discovery
   { discoveredFrontends :: !(Map ModuleName FrontendResult)
@@ -290,12 +303,12 @@ discover products cache overlay resolution frontends sources failed diagnostics 
                         failed
                         diagnostics (importsOf parsed <> rest)
 
-finish :: ProductUse -> ProductCache -> ModuleName -> Discovery -> IO ProgramResult
-finish products cache rootName Discovery{discoveredFrontends, discoveredSources, discoveredDiagnostics} = do
+finish :: ProductUse -> ProductCache -> LifecycleSettings -> ModuleName -> Discovery -> IO ProgramResult
+finish products cache settings rootName Discovery{discoveredFrontends, discoveredSources, discoveredDiagnostics} = do
   let originalModules = Map.mapMaybe frontendModule discoveredFrontends
       (validModules, deriveErrors) = elaborateGraph originalModules
       interfaces = prepareInterfaces (Map.map interfaceSkeleton validModules)
-      context = CompileContext (exportIndex validModules) interfaces True
+      context = CompileContext (exportIndex validModules) interfaces True settings
       order = dependencyOrder validModules
       pending =
         [ (name, frontend{frontendModule = Map.lookup name validModules})
@@ -323,14 +336,19 @@ finish products cache rootName Discovery{discoveredFrontends, discoveredSources,
         result <- case Map.lookup name discoveredSources of
           Nothing -> publishProduct products <$> compile
           Just source -> checkedFor products cache graph source frontend compile
-        pure (Map.insert name result compiled)
+        let documented = case (products, Map.lookup name originalModules, compileDocs result) of
+              (AnalysisProducts, Just authored, Just _) -> result
+                { compileDocs = Just (buildIndexFrom (frontendTokens frontend)
+                    (compileSchemes result) (fst (expandModule authored))) }
+              _ -> result
+        pure (Map.insert name documented compiled)
   compiled <- if any hasErrors (Map.elems deriveErrors)
     then pure (Map.mapWithKey (\name frontend -> publishProduct products
       (rejectFrontend frontend (Map.findWithDefault [] name deriveErrors))) discoveredFrontends)
     else foldM compileOne Map.empty pending
   pruneProducts cache
-  let diagnostics = sortDiagnostics
-        (preliminary <> concatMap compileDiagnostics (Map.elems compiled))
+  diagnostics <- sortDiagnostics <$> explainRemoved (Map.lookup rootName discoveredSources) originalModules discoveredSources
+    (preliminary <> concatMap compileDiagnostics (Map.elems compiled))
   pure
     ( ProgramResult (Just rootName) compiled
         (Map.elems discoveredSources)
