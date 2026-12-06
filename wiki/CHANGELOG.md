@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-05 — The playground offers native runs behind bubblewrap
+
+- The playground's `Action` gains `Native` (#1129): a reader may ask for a program compiled to machine code. The wire and the form spell it `native` beside `run` and `format`; acceptance, limits, and outcomes are the interpreter's. [[website Domain Playground]] · [[website Service Playground]]
+- The sandbox refuses a `Native` submission unless programs are isolated with bubblewrap — the native C runtime carries no confinement, so a native binary's system calls are bounded by namespaces only — and under bwrap maps to the new `run-native` sandbox action, which builds and `exec`s the binary inside one namespace. [[website Service Playground Sandbox]]
+- `PUDU_PLAYGROUND_NATIVE` (`on`/`off`, default `off`) decides whether the site offers the native control; wrong values fail startup beside the other wrong settings. [[website Config]] · [[website View Playground]]
+- `deploy/playground-runner.Dockerfile` carries a C compiler so the bubblewrap runner can honour the mode. [[website playground suite]]
+
 ## 2026-12-05 — A refused build answers with a document too
 
 - A build refused before it began now writes one `status: "error"` document on standard output, naming the refusal, with no stages, and exits nonzero. `--native` with `--runtime`, `--app` without `--native`, an unknown `--target`, `--runtime` together with `--target`, and an unknown option on `pudu ios build` or `pudu android build` are covered. The flag was accepted, so standard output is being read for a JSON parse, and an empty stream there is a parse error standing where an outcome should be. The human path still refuses in words alone. [[Pudu CLI]] · [[Pudu CLI Progress]]

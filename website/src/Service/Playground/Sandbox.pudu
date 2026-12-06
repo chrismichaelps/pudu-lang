@@ -51,13 +51,30 @@ const ISOLATED_ROOT: Str = "/work"
 /// rather than when its deadline passes, so an endless print costs the bound
 /// and not the whole deadline's worth of memory.
 export fn run(settings: &Settings, submission: &Play.Submission, limits: &Play.Limits) -> Play.Outcome {
+  // A native binary performs real system calls, so only bubblewrap's
+  // namespaces confine one. The interpreter runtime's refusals do not travel
+  // with it, which is why this is decided before the program is written
+  // anywhere: a host that cannot isolate says so instead of running one
+  // unisolated, whatever asked for it.
+  let sandboxAction = match submission.action {
+    case Play.Run => Ok("run")
+    case Play.Format => Ok("fmt")
+    case Play.Native =>
+    if settings.isolation != "bwrap" {
+      Err(
+        "Native runs need a playground that isolates programs with bubblewrap; this one cannot, so it will not run one unisolated."
+      )
+    } else {
+      Ok("run-native")
+    }
+  }
+  let action = match sandboxAction {
+    case Ok(found) => found
+    case Err(reason) => { return Play.Refused(reason) }
+  }
   let placed = match place(settings, submission) {
     case Ok(found) => found
     case Err(reason) => { return Play.Unavailable(reason) }
-  }
-  let action = match submission.action {
-    case Play.Run => "run"
-    case Play.Format => "fmt"
   }
   let done = execute(settings, &placed, action, "", limits.runMillis, limits.outputBytes)
   let _removed = Fs.removeTree(placed.directory)
@@ -180,6 +197,7 @@ fn outcomeOf(done: &Execution, action: &Play.Action) -> Play.Outcome {
       let formatted = match action {
         case Play.Format => status == 0 && !done.truncated
         case Play.Run => false
+        case Play.Native => false
       }
       if formatted { Play.Formatted(done.output) } else { Play.Finished(Play.Run{..seen, status: status}) }
     }

@@ -75,7 +75,8 @@ case "$action" in
   run) command_line=(run --confined "$program") ;;
   fmt) command_line=(fmt --stdout "$program") ;;
   lsp) command_line=(lsp) ;;
-  *) refuse "the action must be run, fmt, or lsp" ;;
+  run-native) command_line=(run-native) ;;
+  *) refuse "the action must be run, fmt, lsp, or run-native" ;;
 esac
 compiler="$(command -v "$compiler" 2>/dev/null)" || refuse "no compiler"
 [[ -d "$library" ]] || refuse "no standard library at $library"
@@ -112,6 +113,36 @@ case "$isolation" in
     compiler_dir="$(dirname "$compiler")"
     binds+=(--ro-bind "$compiler_dir" "$compiler_dir" --ro-bind "$library" "$library")
 
+    if [[ "$action" == "run-native" ]]; then
+      # The build and the run share one namespace: the binary the compiler
+      # writes is executed here, still without network, users, or anything the
+      # binds do not show it. The exec keeps the runner's signal reaching the
+      # program through bubblewrap. A missing C compiler is a host gap, not
+      # isolation failing, so it answers as its own message rather than 125.
+      exec bwrap \
+        --unshare-all \
+        --die-with-parent \
+        --new-session \
+        --clearenv \
+        "${binds[@]}" \
+        --bind "$workdir" /work \
+        --tmpfs /tmp \
+        --proc /proc \
+        --dev /dev \
+        --chdir /work \
+        --hostname playground \
+        --setenv PATH /usr/bin:/bin \
+        --setenv HOME /work \
+        --setenv TMPDIR /tmp \
+        --setenv LANG C.UTF-8 \
+        --setenv PUDU_LIB "$library" \
+        --setenv GHCRTS "$heap" \
+        /bin/sh -eu -c '
+          command -v cc >/dev/null 2>&1 || { echo "sandbox: this runner carries no C compiler, so it cannot build a native program" >&2; exit 1; }
+          "$1" build --native -o pudu-native-run "$2" || exit $?
+          exec ./pudu-native-run
+        ' sh "$compiler" "$program"
+    fi
     exec bwrap \
       --unshare-all \
       --die-with-parent \
@@ -133,6 +164,11 @@ case "$isolation" in
       "$compiler" "${command_line[@]}"
     ;;
   confined|none)
+    # Defense in depth beside the runner's own gate: without namespaces there
+    # is nothing between a native binary's system calls and this host.
+    if [[ "$action" == "run-native" ]]; then
+      refuse "a native program needs bubblewrap isolation; this host runs programs without namespaces"
+    fi
     cd "$workdir"
     exec env -i \
       PATH=/usr/bin:/bin \

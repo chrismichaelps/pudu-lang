@@ -7,6 +7,10 @@ aliases: [website Domain Playground]
 ---
 # Website Playground Domain
 
-The playground's vocabulary: an `Action` (run or format), an accepted `Submission`, the `Limits` a run may cost, the `Outcome` a run ends with, and the `Question`/`Answer` pair an editor exchanges with the language server. `accept` normalises line breaks, bounds the size, and reads the module name through the module grammar so nothing but a module path can reach the file system. `headline` says how a run ended; `failureOf` tells a program that did not compile from one the evaluator stopped by the leading digit of the first diagnostic code (`E7…` is the evaluator's).
+The playground's vocabulary: an `Action` (run, format, or native), an accepted `Submission`, the `Limits` a run may cost, the `Outcome` a run ends with, and the `Question`/`Answer` pair an editor exchanges with the language server. `accept` normalises line breaks, bounds the size, and reads the module name through the module grammar so nothing but a module path can reach the file system. `headline` says how a run ended; `failureOf` tells a program that did not compile from one the evaluator stopped by the leading digit of the first diagnostic code (`E7…` is the evaluator's).
+
+A `Native` action asks for the program compiled to machine code rather than interpreted. It is spelled `native` on the form and the wire beside `run` and `format`, and it is a request the sandbox may refuse: a native binary performs real system calls, so it is offered only where the playground isolates programs with bubblewrap ([[website Service Playground Sandbox]]). The action carries no other meaning — acceptance, limits, and outcomes are the interpreter's.
 
 Resolved Grill Log: a program's own status is reported only when no diagnostic explains it; a question about a program that does not yet declare its module is still answered, written as `Main`.
+
+Resolved Grill Log (#1129): native is an action rather than a flag on `run` because the wire, the form, the admission gate, and the cache key all key on the action already — a flag would have to be threaded through four places that already agree on this one.
