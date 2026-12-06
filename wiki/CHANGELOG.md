@@ -11,6 +11,7 @@ tags: [changelog]
 - The sandbox refuses a `Native` submission unless programs are isolated with bubblewrap — the native C runtime carries no confinement, so a native binary's system calls are bounded by namespaces only — and under bwrap maps to the new `run-native` sandbox action, which builds and `exec`s the binary inside one namespace. [[website Service Playground Sandbox]]
 - `PUDU_PLAYGROUND_NATIVE` (`on`/`off`, default `off`) decides whether the site offers the native control; wrong values fail startup beside the other wrong settings. [[website Config]] · [[website View Playground]]
 - `deploy/playground-runner.Dockerfile` carries a C compiler so the bubblewrap runner can honour the mode. [[website playground suite]]
+- Merged as #1130 and deployed to production on 2026-12-05; the deployment's function is `confined` and leaves `PUDU_PLAYGROUND_NATIVE` off, so the live site carries the code without offering the control. [[Playground Native Runs]]
 
 ## 2026-12-05 — A refused build answers with a document too
 
