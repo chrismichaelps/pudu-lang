@@ -11,7 +11,8 @@ Builds the package pages' data from the GitHub API: repositories found by `topic
 (public, not archived, with lowercase-safe names), their version tags whose `pudu.toml` names the
 package and the tag's version, each release's dependencies from that manifest, notes, author, and time
 from the tag's GitHub release (or the tagged commit's time), the latest release's files from its archive
-without dot paths or `deps/`, its API catalogue from `pudu doc --json` and `pudu api --json` (schema 2, [[Cli Api]]), and each
+without dot paths or `deps/`, installs that release's locked dependencies before building its API
+catalogue from `pudu doc --json` and `pudu api --json` (schema 2, [[Cli Api]]), and each
 owner's profile and avatar. `GITHUB_TOKEN` raises the rate limit; `--api` points at a stand-in.
 It also copies up to 100 most recently updated public issues (excluding pull requests) and 100 pull
 requests per package, including their bodies, state, author, dates, labels, and GitHub URLs. GitHub
@@ -34,7 +35,10 @@ refreshed, reused, and deferred counts, requests made, answers not modified, and
 
 The API catalogue is built with retries (three attempts, spaced out because the failure arrives in
 episodes) because `pudu doc` can fail transiently on a package's full source set; only the last
-failure warns. A reused package whose previous entry carries
+failure warns. Before each attempt, a snapshot that carries `pudu.lock` runs `pudu install --locked`,
+because the archive omits `deps/` and a package that imports a dependency has no catalogue without
+them. The installed tree is removed after the catalogue is read, so the published snapshot carries
+only the release's own files. A reused package whose previous entry carries
 no declaration search facts rebuilds its catalogue from the carried files instead of repeating the
 empty index, so one failed build can no longer hide a package's declarations from search forever.
 
@@ -48,5 +52,9 @@ See [[architecture/PACKAGES]] · [[website Service Packages]].
   conditional reads instead.
 - **Q:** Fail a build that runs low on rate limit? **A:** No; defer changed packages. _Rationale:_ a
   slightly stale entry is better than no deployment, and the next build finishes the refresh.
+- **Q:** Install dependencies before `pudu doc`? **A:** Yes, when the release carries `pudu.lock`.
+  _Rationale:_ the archive omits `deps/`, so a package that imports a dependency has no catalogue
+  without them; the tree is removed afterwards so the published snapshot stays the release's own
+  files.
 
 Resolved Grill Log: covered by `test/package-registry.py`.
