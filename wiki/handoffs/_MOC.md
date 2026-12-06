@@ -5,7 +5,7 @@ tags: [moc, handoff]
 
 # Handoff Map
 
-- [[2026-12-05-playground-native-runs]] — the playground offers native runs only behind bubblewrap; review and runner evidence pending.
+- [[2026-12-05-playground-native-runs]] — the playground offers native runs only behind bubblewrap; merged and deployed, runner-image native evidence pending.
 - [[2026-12-05-build-json-refusal]] — a build refused before it began answers with a document too, so a JSON reader never finds an empty stream.
 - [[2026-12-04-cli-search-build-json]] — the `pudu search` usage guard, one-document `pudu build --json`, and a catalogue generator that survives a small machine.
 
