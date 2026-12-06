@@ -25,9 +25,11 @@ FROM alpine:3.20
 # `bash` runs the sandbox script and `bubblewrap` is the sandbox. The four
 # libraries are the ones the musl runtime links, and `ca-certificates` is the
 # trust store `Std.Tls` reads. A program in the playground cannot reach the
-# network, but the runner's own client code still loads the store.
+# network, but the runner's own client code still loads the store. `gcc` and
+# `musl-dev` are the C compiler a native run builds with, inside the bubblewrap
+# namespace, beside the program it belongs to.
 RUN apk add --no-cache \
-      bash bubblewrap ca-certificates gmp libffi ncurses-libs zlib \
+      bash bubblewrap ca-certificates gcc musl-dev gmp libffi ncurses-libs zlib \
   && adduser -D -H -u 10001 runner
 
 COPY dist/pudu-musl-x86_64 /usr/local/bin/pudu

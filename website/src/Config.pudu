@@ -46,6 +46,7 @@ export type Playground = {
   library: Str,
   workspace: Str,
   isolation: Str,
+  nativeOffered: Bool,
   memoryMegabytes: Int,
   examplesPath: Str,
   sourceBytes: Int,
@@ -64,6 +65,9 @@ export const RUNNER_OFF: Str = "off"
 export const RUNNER_LOCAL: Str = "local"
 export const ISOLATION_CONFINED: Str = "confined"
 const ISOLATIONS: Set[Str] = setOf(["bwrap", "confined", "none"])
+
+/// The spellings `PUDU_PLAYGROUND_NATIVE` admits.
+const NATIVE_CHOICES: Set[Str] = setOf(["on", "off"])
 
 /// The names a log level is written with, least severe first.
 export const LOG_LEVELS: Set[Str] = setOf(["verbose", "debug", "information", "warning", "error", "fatal"])
@@ -131,6 +135,7 @@ export fn switchedOff() -> Playground {
     library: "packages/pudu/v0.1/lib",
     workspace: "",
     isolation: "bwrap",
+    nativeOffered: false,
     memoryMegabytes: 256,
     examplesPath: Env.variableOr("PUDU_PLAYGROUND_EXAMPLES", "website/playground/examples"),
     sourceBytes: 65536,
@@ -186,7 +191,8 @@ export fn loadPlayground() -> Result[Playground, SiteError.SiteError] {
   let written = read(&PLAYGROUND_NUMBERS, &[
       ("PUDU_PLAYGROUND_RUNNER", RUNNER_OFF),
       ("PUDU_PLAYGROUND_TOKEN", ""),
-      ("PUDU_PLAYGROUND_ISOLATION", "bwrap")
+      ("PUDU_PLAYGROUND_ISOLATION", "bwrap"),
+      ("PUDU_PLAYGROUND_NATIVE", "off")
     ])
   var rules = numberRules(&PLAYGROUND_NUMBERS)
   rules = rules.push(Rule.build(Rule.withMessage(Rule.must(Rule.ruleFor("PUDU_PLAYGROUND_RUNNER", |held: Written| runnerOf(&held)), isRunner), "must be off, local, or a runner's https:// or http:// address")))
@@ -194,6 +200,7 @@ export fn loadPlayground() -> Result[Playground, SiteError.SiteError] {
             !isWebOrigin(runnerOf(&held)) || !token.isEmpty()
           }), "is required when PUDU_PLAYGROUND_RUNNER is a runner's address")))
   rules = rules.push(oneOf("PUDU_PLAYGROUND_ISOLATION", &ISOLATIONS))
+  rules = rules.push(oneOf("PUDU_PLAYGROUND_NATIVE", &NATIVE_CHOICES))
   checked(&written, rules) ?
   Ok(Playground {
       runner: runnerOf(&written),
@@ -203,6 +210,7 @@ export fn loadPlayground() -> Result[Playground, SiteError.SiteError] {
       library: Env.variableOr("PUDU_PLAYGROUND_LIBRARY", "packages/pudu/v0.1/lib"),
       workspace: Env.variableOr("PUDU_PLAYGROUND_WORKSPACE", ""),
       isolation: textOf(&written, "PUDU_PLAYGROUND_ISOLATION").trim(),
+      nativeOffered: textOf(&written, "PUDU_PLAYGROUND_NATIVE").trim().toLower() == "on",
       memoryMegabytes: wholeOf(&written, "PUDU_PLAYGROUND_MEMORY_MB"),
       examplesPath: Env.variableOr("PUDU_PLAYGROUND_EXAMPLES", "website/playground/examples"),
       sourceBytes: wholeOf(&written, "PUDU_PLAYGROUND_SOURCE_BYTES"),

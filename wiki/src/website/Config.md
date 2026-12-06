@@ -21,4 +21,12 @@ token beside a runner's address — and `load` refuses startup with `SettingsInv
 site and playground setting together. `log` carries `PUDU_SITE_LOG_LEVEL` (default `information`),
 `PUDU_SITE_LOG_FORMAT` (`text`, `console`, or `json`), and whether the level was set.
 
+`PUDU_PLAYGROUND_NATIVE` (`on` or `off`, default `off`) is the operator's statement that the playground's
+runner compiles programs to machine code: it offers the native control to readers. Turn it on only where
+programs run isolated with bubblewrap and the image carries a C compiler — the Vercel function and any
+host without namespaces must leave it off, and a runner that cannot honour it refuses native runs in
+place of running one unisolated.
+
 Resolved Grill Log: an operator fixes a deployment in one pass rather than one variable per restart.
+
+Resolved Grill Log (#1129): the native offer is a setting rather than a fact the site asks the runner for, because a wrong answer to a capability question is an unsafe default and the sandbox refuses natively on any host that cannot isolate — the setting only decides whether the control is offered, never whether a program runs.
