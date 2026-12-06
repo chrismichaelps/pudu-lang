@@ -315,7 +315,8 @@ The package pages are part of the existing site: same masthead, typography, and 
 an original Pudu banner and dense, linked package rows. Package search shows matching projects and
 public declarations from their generated API catalogues in a focused result panel. They are built from the GitHub API at deploy time
 (`website/scripts/generate-packages.mjs`: search by topic, tags, releases, `pudu.toml` at each tag, the
-latest release's archive), the way `/download` reads the release list, so a page answers from the CDN
+latest release's archive and its locked dependencies, installed only while the catalogue is built),
+the way `/download` reads the release list, so a page answers from the CDN
 and never waits on GitHub; a new release appears on the next deployment.
 
 Discovery reads GitHub's topic index (`topic:pudu-package`); it never scans repositories. Because one

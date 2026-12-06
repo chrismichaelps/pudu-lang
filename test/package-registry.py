@@ -330,18 +330,35 @@ def main():
         shutil.rmtree(app / "deps")
         code, out = run(["install"], app)
         check("a damaged cached checkout is refused", code != 0 and "pudu.lock records" in out, out)
+        shutil.rmtree(checkouts)
+
+        extra = repository("alice", "json-kit-extra")
+        write(extra / ".gitignore", "deps/\n")
+        write(extra / "pudu.toml", '[package]\nname = "@alice/json-kit-extra"\nversion = "0.1.0"\ndescription = "JSON helpers, wrapped"\nkeywords = ["json"]\n')
+        write(extra / "src" / "JsonKitExtra" / "Wrap.pudu", "module JsonKitExtra.Wrap\n\nimport JsonKit.Parse as Parse\n\n/// The number one, wrapped.\nexport fn wrapped() -> Int {\n  Parse.one()\n}\n")
+        write(extra / "README.md", "# Json Kit Extra\n\nWrap JSON helpers.\n")
+        code, out = run(["install", "@alice/json-kit"], extra, {"PUDU_MIN_RELEASE_AGE": "0"})
+        check("the fixture package installs the dependency it wraps", code == 0 and (extra / "pudu.lock").exists(), out)
+        git(extra, "add", "-A")
+        git(extra, "commit", "-qm", "version 0.1.0")
+        git(extra, "push", "-q", "origin", "main")
+        code, out = run(["release", "0.1.0"], extra)
+        check("the fixture package releases with a locked dependency", code == 0 and "tagged v0.1.0" in out, out)
 
         snapshot = pathlib.Path(arguments.snapshot).resolve() if arguments.snapshot else work / "snapshot"
         done = subprocess.run(["node", str(ROOT / "website" / "scripts" / "generate-packages.mjs"), "--api", api, "--out", str(snapshot), "--pudu", pudu], env=environment, capture_output=True, text=True, timeout=300)
         written = json.loads((snapshot / "packages.json").read_text()) if (snapshot / "packages.json").exists() else {}
         projects = written.get("projects", [])
-        check("the website's package data comes from the GitHub API", done.returncode == 0 and [p["name"] for p in projects] == ["@alice/json-kit"], done.stdout + done.stderr)
+        check("the website's package data comes from the GitHub API", done.returncode == 0 and [p["name"] for p in projects] == ["@alice/json-kit", "@alice/json-kit-extra"], done.stdout + done.stderr)
         latest = projects[0]["latest"] if projects else ""
         check("it carries the releases GitHub lists, newest last", latest == "1.1.0" and [r["version"] for r in projects[0]["releases"]] == ["1.0.0", "1.0.1", "1.1.0"], json.dumps(projects)[:400])
         docs = snapshot / "docs" / "@alice" / "json-kit.json"
         discussion_path = snapshot / "discussions" / "@alice" / "json-kit.json"
         discussion_data = json.loads(discussion_path.read_text()) if discussion_path.exists() else {}
         check("it carries the latest release's files and API catalogue", (snapshot / "files" / "@alice" / "json-kit" / latest / "src" / "JsonKit" / "Parse.pudu").exists() and docs.exists() and "one" in docs.read_text(), done.stderr)
+        extra_docs = snapshot / "docs" / "@alice" / "json-kit-extra.json"
+        check("it installs a package's locked dependencies before building its catalogue", done.returncode == 0 and extra_docs.exists() and "wrapped" in extra_docs.read_text(), done.stdout + done.stderr)
+        check("the published snapshot keeps the release's own files, not deps/", not (snapshot / "files" / "@alice" / "json-kit-extra" / "0.1.0" / "deps").exists()),
         check("it separates public tickets from contributions and uses canonical pull URLs", len(discussion_data.get("tickets", [])) == 1 and discussion_data["tickets"][0]["number"] == 42 and discussion_data["tickets"][0]["labels"] == ["bug"] and len(discussion_data.get("contributions", [])) == 1 and discussion_data["contributions"][0]["state"] == "merged" and discussion_data["contributions"][0]["url"].endswith("/pull/56") and "tickets" not in projects[0], json.dumps(discussion_data)[:500])
         check("it keeps declaration search facts in the dynamic snapshot", any(entry["name"] == "one" and entry["moduleName"] == "JsonKit.Parse" for entry in projects[0]["searchEntries"]), json.dumps(projects[0]["searchEntries"])[:500])
         GitHub.seen.clear()
@@ -349,7 +366,7 @@ def main():
         rewritten = json.loads((snapshot / "packages.json").read_text()) if (snapshot / "packages.json").exists() else {}
         fetched = [path for kind, path in GitHub.seen if kind == "GET"]
         answered = [path for kind, path in GitHub.seen if kind == "304"]
-        check("an unchanged package is reused on the next build without its archive", again.returncode == 0 and not any("/tarball/" in path for path in fetched) and not any("/contents/" in path for path in fetched) and "1 reused" in again.stdout, again.stdout + again.stderr)
+        check("an unchanged package is reused on the next build without its archive", again.returncode == 0 and not any("/tarball/" in path for path in fetched) and not any("/contents/" in path for path in fetched) and "2 reused" in again.stdout, again.stdout + again.stderr)
         check("the next build asks conditionally and GitHub answers not modified", len(answered) >= 4 and "not modified" in again.stdout, again.stdout)
         check("a reused package keeps its releases, files, and API catalogue", rewritten.get("projects", [{}])[0].get("releases") == projects[0]["releases"] and (snapshot / "files" / "@alice" / "json-kit" / latest / "src" / "JsonKit" / "Parse.pudu").exists() and docs.exists(), again.stderr)
         poisoned = json.loads((snapshot / "packages.json").read_text())
@@ -359,7 +376,7 @@ def main():
         GitHub.seen.clear()
         healed = subprocess.run(["node", str(ROOT / "website" / "scripts" / "generate-packages.mjs"), "--api", api, "--out", str(snapshot), "--pudu", pudu], env=environment, capture_output=True, text=True, timeout=300)
         restored = json.loads((snapshot / "packages.json").read_text()).get("projects", [{}])[0]
-        check("a reused package without search facts rebuilds its catalogue from the carried files", healed.returncode == 0 and "1 reused" in healed.stdout and any(entry["name"] == "one" and entry["moduleName"] == "JsonKit.Parse" for entry in restored.get("searchEntries", [])) and docs.exists() and not any("/tarball/" in path for kind, path in GitHub.seen), healed.stdout + healed.stderr + json.dumps(restored.get("searchEntries", []))[:500])
+        check("a reused package without search facts rebuilds its catalogue from the carried files", healed.returncode == 0 and "2 reused" in healed.stdout and any(entry["name"] == "one" and entry["moduleName"] == "JsonKit.Parse" for entry in restored.get("searchEntries", [])) and docs.exists() and not any("/tarball/" in path for kind, path in GitHub.seen), healed.stdout + healed.stderr + json.dumps(restored.get("searchEntries", []))[:500])
         library(lib, "1.2.0")
         code, out = run(["release", "1.2.0"], lib)
         check("a release inside its package root names no module outside it", code == 0 and "outside the package root" not in out, out)

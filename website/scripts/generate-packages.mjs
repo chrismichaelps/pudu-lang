@@ -29,7 +29,7 @@
 //
 // Usage: node generate-packages.mjs [--api URL] [--out path] [--cache path] [--pudu path]
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import process from "node:process";
@@ -146,22 +146,34 @@ async function unpack(owner, repo, commit, directory) {
   }
 }
 
+/** Installs the release's locked dependencies, when it has any, so `pudu doc`
+ * can resolve the modules its source imports. Installation is keyed on the
+ * lock file: a package with no dependencies pays no network round trip. */
+function installDependencies(directory) {
+  if (!existsSync(join(directory, "pudu.lock"))) return;
+  execFileSync(pudu, ["install", "--locked"], { cwd: directory, stdio: ["ignore", "pipe", "pipe"] });
+}
+
 function catalogue(directory, sources, target) {
   if (sources.length === 0) return;
   const scratch = mkdtempSync(join(tmpdir(), "pudu-package-docs-"));
   try {
+    installDependencies(directory);
     const raw = join(scratch, "doc.json");
     const exported = join(scratch, "api.json");
     writeFileSync(raw, execFileSync(pudu, ["doc", "--json", ...sources], { cwd: directory, maxBuffer: 1 << 28 }));
     writeFileSync(exported, execFileSync(pudu, ["api", "--json", ...sources], { cwd: directory, maxBuffer: 1 << 28 }));
     execFileSync("node", [join(here, "normalize-catalog.mjs"), raw, exported, target]);
   } finally {
+    // `deps/` is build scaffolding: the published snapshot carries the
+    // release's own files only.
+    rmSync(join(directory, "deps"), { recursive: true, force: true });
     rmSync(scratch, { recursive: true, force: true });
   }
 }
 
 function catalogueSources(directory) {
-  return walk(directory).map((full) => relative(directory, full).split("\\").join("/")).filter((path) => path.endsWith(".pudu") && !/^tests?\//.test(path)).sort();
+  return walk(directory).map((full) => relative(directory, full).split("\\").join("/")).filter((path) => path.endsWith(".pudu") && !/^(?:tests?|deps)\//.test(path)).sort();
 }
 
 /** The compact declaration search facts of an API catalogue document. */
