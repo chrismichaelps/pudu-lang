@@ -5,6 +5,7 @@ tags: [moc, handoff]
 
 # Handoff Map
 
+- [[2026-12-05-package-catalogue-dependencies]] — package catalogues install their locked dependencies before `pudu doc`; PR #1132 awaits review.
 - [[2026-12-05-build-json-refusal]] — a build refused before it began answers with a document too, so a JSON reader never finds an empty stream.
 - [[2026-12-04-cli-search-build-json]] — the `pudu search` usage guard, one-document `pudu build --json`, and a catalogue generator that survives a small machine.
 
