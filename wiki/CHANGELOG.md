@@ -10,6 +10,7 @@ tags: [changelog]
 - `website/scripts/generate-packages.mjs` runs `pudu install --locked` in a release snapshot before `pudu doc --json` and `pudu api --json`. The archive omits `deps/`, so `docgen`, `environment`, `httpclient`, and `mediator` had no API catalogue and no declaration search facts; their imports could not resolve. Packages without a `pudu.lock` pay no network round trip.
 - The installed tree is removed after the catalogue is read, so the published snapshot keeps only the release's own files. The inserted `deps/` was never part of the archive and must not reach the package file browser.
 - `test/package-registry.py` adds a dependent package fixture (`@alice/json-kit-extra` importing `@alice/json-kit`) and proves its catalogue and search facts are generated, the reused snapshot keeps them, and no `deps/` is published. [[website/scripts/generate-packages]] · [[architecture/PACKAGES]]
+- Merged as #1132 (#1134 to `main`) and deployed to production on 2026-12-05: all nine packages carry an API catalogue, the three packages released that day show 0.1.1, and the playground still refuses native runs with 422. [[handoffs/2026-12-05-package-catalogue-dependencies]]
 
 ## 2026-12-05 — A refused build answers with a document too
 
