@@ -21,7 +21,6 @@ module Pudu.Eval.Call
   , scopeTo
   ) where
 
-import Data.Map.Strict (Map)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -55,6 +54,7 @@ import Pudu.Diagnostic (diagnosticMessage)
 import Pudu.Eval.Bytes (callBytesMethod, callBytesOf)
 import Pudu.Eval.Call.Argument (argumentOf, receiverOf)
 import Pudu.Eval.Call.Needs (CallNeeds (..))
+import Pudu.Eval.Call.Scope (scopeTo)
 import Pudu.Eval.Call.Path
   ( qualifiedPath
   , lastPathSegment
@@ -111,15 +111,13 @@ import Pudu.Eval.Place
   , storePlace
   , withFrameKeeping
   )
-import Pudu.Eval.MultiMap (multiMapPrimitive, multiMapWrapper)
+import Pudu.Eval.MultiMap (multiMapWrapper)
 import Pudu.Ownership (moveOperator)
 import Pudu.Eval.Range (callRangeMethod)
 import Pudu.Eval.Render (valueKind)
 import Pudu.Eval.TypeWitness (selectImplementation)
 import Pudu.Eval.Value
   ( Builtin (..)
-  , Captured (..)
-  , Frame (..)
   , Closure (..)
   , intOf
   , Value (..)
@@ -406,20 +404,6 @@ evaluateScope needs spanValue body = do
   case outcome of
     Right value -> pure value
     Left transfer -> unwind transfer
-
-{-| Join one child. A child that already failed propagates its failure, which is
-    what keeps a scope from reporting success while a task it owned did not. -}
-
-scopeTo :: [Map Text Value] -> Value -> Value
-scopeTo environment = \value -> case value of
-  FunctionValue closure@Closure{closureCaptured = Nothing} ->
-    let scoped = closure{closureCaptured = Just captured}
-     in FunctionValue scoped{closureMultiMap = multiMapPrimitive scoped}
-  other -> other
- where
-  -- Built once for every declaration scoped to the same environment.
-  captured = Captured (map MapFrame environment) (length environment)
-
 
 {-| Start a prepared closure body. Async calls retain these bindings in a cold
     task; ordinary calls enter here immediately. -}

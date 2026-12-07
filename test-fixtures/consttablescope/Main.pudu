@@ -1,0 +1,41 @@
+module Main
+
+import Lib
+
+fn helper(value: Str) -> Str { "main:" + value }
+
+/// Counts one for every function read out of a constant that ran in its own module.
+export fn main() -> Int {
+  var held = 0
+
+  match Lib.CHECKS.get("int") {
+    case Some(check) => {
+      if check(&"42") { held = held + 1 }
+    }
+    case None => ()
+  }
+
+  let pair = Lib.PAIR
+  let fromPair = pair[1]
+
+  if fromPair("a") == "lib:a" { held = held + 1 }
+
+  let fromList = Lib.LIST[0]
+
+  if fromList("b") == "lib:b" { held = held + 1 }
+
+  let fromRecord = Lib.HANDLERS.render
+
+  if fromRecord("c") == "lib:c" { held = held + 1 }
+
+  match Lib.MAYBE {
+    case Some(fromOption) => {
+      if fromOption("d") == "lib:d" { held = held + 1 }
+    }
+    case None => ()
+  }
+
+  if helper("e") == "main:e" { held = held + 1 }
+
+  held
+}

@@ -36,6 +36,7 @@ import Pudu.Compiler.Program.LanguageSpec
   ( testBuiltinOwnerNames
   , testCapturedScope
   , testImportedDefaults
+  , testConstantFunctionScope
   , testMultiIndex
   , testDestructuringBindings
   , testFunctionLiterals
@@ -84,6 +85,7 @@ programProperties = reflectionProgramProperties <> viewProperties <>
   , ("a function literal keeps reaching what it mentions", testCapturedScope)
   , ("a type named like a built-in keeps its methods apart from the built-in's", testBuiltinOwnerNames)
   , ("an implementation inherits the defaults of a trait it imports", testImportedDefaults)
+  , ("a function held in an imported constant runs in its declaring module", testConstantFunctionScope)
   , ("indexing takes any number of indices through Std.Index", testMultiIndex)
   , ("ranges, slices, and destructuring refuse what they cannot mean", testLanguageRefusals)
   , ("linking publishes what a module declared, not what it imported", testLinkedNames)

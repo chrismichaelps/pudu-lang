@@ -448,6 +448,7 @@ library
     Pudu.Eval.Call.Argument
     Pudu.Eval.Call.Needs
     Pudu.Eval.Call.Path
+    Pudu.Eval.Call.Scope
     Pudu.Eval.Clock
     Pudu.Eval.Concurrent
     Pudu.Eval.Desktop
