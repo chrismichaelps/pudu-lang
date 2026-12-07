@@ -5,6 +5,19 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-06 — VS Code extension 0.7.0 for Pudu 0.1.4
+
+- `editors/vscode/src/extension.js` resolves `pudu` across `PATH` and standard user install directories (`~/.local/bin`, `~/.pudu/bin`, `~/.cabal/bin`, `/opt/homebrew/bin`, `/usr/local/bin`) when `pudu.serverPath` is left at its default, watches `pudu.toml` and `pudu.lock` to restart on manifest changes, supports untitled Pudu buffers, and reports the running server version in a status bar item.
+- `editors/vscode/syntaxes/pudu.tmLanguage.json` and [[VS Code Grammar]] add contextual `attribute` declaration highlighting and `/** ... */` documentation block comment scoping; `editors/vscode/language-configuration.json` adds char-literal auto-closing and `/// ` doc-comment continuation.
+
+## 2026-12-05 — The playground offers native runs behind bubblewrap
+
+- The playground's `Action` gains `Native` (#1129): a reader may ask for a program compiled to machine code. The wire and the form spell it `native` beside `run` and `format`; acceptance, limits, and outcomes are the interpreter's. [[website Domain Playground]] · [[website Service Playground]]
+- The sandbox refuses a `Native` submission unless programs are isolated with bubblewrap — the native C runtime carries no confinement, so a native binary's system calls are bounded by namespaces only — and under bwrap maps to the new `run-native` sandbox action, which builds and `exec`s the binary inside one namespace. [[website Service Playground Sandbox]]
+- `PUDU_PLAYGROUND_NATIVE` (`on`/`off`, default `off`) decides whether the site offers the native control; wrong values fail startup beside the other wrong settings. [[website Config]] · [[website View Playground]]
+- `deploy/playground-runner.Dockerfile` carries a C compiler so the bubblewrap runner can honour the mode. [[website playground suite]]
+- Merged as #1130 and deployed to production on 2026-12-05; the deployment's function is `confined` and leaves `PUDU_PLAYGROUND_NATIVE` off, so the live site carries the code without offering the control. [[Playground Native Runs]]
+
 ## 2026-12-05 — Package catalogues install their dependencies
 
 - `website/scripts/generate-packages.mjs` runs `pudu install --locked` in a release snapshot before `pudu doc --json` and `pudu api --json`. The archive omits `deps/`, so `docgen`, `environment`, `httpclient`, and `mediator` had no API catalogue and no declaration search facts; their imports could not resolve. Packages without a `pudu.lock` pay no network round trip.
