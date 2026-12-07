@@ -1,0 +1,23 @@
+module Lib
+
+import Std.Option as Option
+
+/// A private helper with the same name as one the importing module declares:
+/// a function read out of a constant must still call this one.
+fn helper(value: Str) -> Str { "lib:" + value }
+
+fn integral(value: &Str) -> Bool { Option.isSome(&value.toInt()) }
+
+fn tag(value: Str) -> Str { helper(value) }
+
+export type Handlers = { render: fn(Str) -> Str }
+
+export const CHECKS: Map[Str, fn(&Str) -> Bool] = mapOf([("int", integral)])
+
+export const PAIR: (Int, fn(Str) -> Str) = (1, tag)
+
+export const LIST: Array[fn(Str) -> Str] = [tag]
+
+export const HANDLERS: Handlers = Handlers{render: tag}
+
+export const MAYBE: Option[fn(Str) -> Str] = Some(tag)

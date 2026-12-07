@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-07 — Functions held in constants run in their declaring module
+
+- Functions held inside constants now run in their declaring module (refs #1137): a private function stored in an exported constant table, tuple, or record resolves its names in its own module rather than the caller's frames, so `Option.isSome` no longer fails with E7001 at runtime. The rule lives in [[src/Pudu/Eval/Call/Scope]]; regression fixture `test-fixtures/consttablescope`.
+
 ## 2026-12-06 — VS Code extension 0.7.0 for Pudu 0.1.4
 
 - `editors/vscode/src/extension.js` resolves `pudu` across `PATH` and standard user install directories (`~/.local/bin`, `~/.pudu/bin`, `~/.cabal/bin`, `/opt/homebrew/bin`, `/usr/local/bin`) when `pudu.serverPath` is left at its default, watches `pudu.toml` and `pudu.lock` to restart on manifest changes, supports untitled Pudu buffers, and reports the running server version in a status bar item.

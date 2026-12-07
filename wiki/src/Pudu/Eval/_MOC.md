@@ -89,6 +89,7 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 
 - [[Eval Call Argument]] — argument values and receiver lending places.
 - [[Eval Call Needs]] — evaluator callbacks shared by call dispatch and argument discovery.
+- [[Eval Call Scope]] — attaching a module's environment to the functions it declared, including functions held in constants (#1137).
 
 - [[Mutex Admission Spec]] — bounded admission, ownership and timer retirement.
 
