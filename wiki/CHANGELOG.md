@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-06 — VS Code extension 0.7.0 for Pudu 0.1.4
+
+- `editors/vscode/src/extension.js` resolves `pudu` across `PATH` and standard user install directories (`~/.local/bin`, `~/.pudu/bin`, `~/.cabal/bin`, `/opt/homebrew/bin`, `/usr/local/bin`) when `pudu.serverPath` is left at its default, watches `pudu.toml` and `pudu.lock` to restart on manifest changes, supports untitled Pudu buffers, and reports the running server version in a status bar item.
+- `editors/vscode/syntaxes/pudu.tmLanguage.json` and [[VS Code Grammar]] add contextual `attribute` declaration highlighting and `/** ... */` documentation block comment scoping; `editors/vscode/language-configuration.json` adds char-literal auto-closing and `/// ` doc-comment continuation.
+
 ## 2026-12-05 — The playground offers native runs behind bubblewrap
 
 - The playground's `Action` gains `Native` (#1129): a reader may ask for a program compiled to machine code. The wire and the form spell it `native` beside `run` and `format`; acceptance, limits, and outcomes are the interpreter's. [[website Domain Playground]] · [[website Service Playground]]
