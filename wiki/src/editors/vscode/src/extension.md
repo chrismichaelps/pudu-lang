@@ -12,7 +12,8 @@ over stdio with the language client, hands it every `.pudu` document and the man
 keeps the editor's view of the server current: a status bar item shows the running version, a
 command restarts the server, and changes to the compiler path or the manifests restart it. Every
 documentation response the client receives passes through [[VS Code Doc Layout]] first, because the
-client's `middleware` is set to `docMiddleware` from that module.
+client's `middleware` is set to `docMiddleware` from that module. The layout is a folder, so
+`require("./docs")` loads its `index.js`.
 
 ## Purpose
 

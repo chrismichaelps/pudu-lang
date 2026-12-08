@@ -170,7 +170,11 @@ tags: [moc, module]
 - [[Pudu Cabal Manifest]] — package components and explicit runtime module registration.
 - [[VS Code Grammar]] — the editor extension's TextMate grammar, interpolations included.
 - [[VS Code Extension]] — the extension's server start, binary resolution, status bar, and restart rules.
-- [[VS Code Doc Layout]] — doc comment tags laid out as sections in hover, completion, and signature help.
+- [[VS Code Doc Layout]] — doc comment tags laid out as sections in hover, completion, and signature help (folder entry point).
+- [[VS Code Doc Tags]] — the tag table, synonyms, and section order that the layout reads.
+- [[VS Code Doc Inline]] — inline link tags and author mail links rendered as markdown.
+- [[VS Code Doc Parse]] — doc block lines read into a description and typed tags.
+- [[VS Code Doc Render]] — parsed tags laid out as sections, and parameter text matched to signatures.
 - [[VS Code Doc Layout Tests]] — unit tests for the documentation layout, run with `npm test`.
 - [[Pudu Cabal Project]] · [[Pudu Test Cabal Manifest]] — self-contained compiler packaging and the
   repository-only regression package that preserves `cabal test all`.

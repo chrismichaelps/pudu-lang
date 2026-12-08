@@ -97,3 +97,94 @@ test("hover and completion documentation are reformatted", async () => {
   const items = await docMiddleware.provideCompletionItem(null, null, null, null, async () => [{ documentation: new MarkdownString("@returns one") }]);
   assert.equal(items[0].documentation.value, "**Returns** one");
 });
+
+const JSDOC = [
+  "Assigns work. See {@link Project|the project} and {@linkcode Team}.",
+  "@deprecated since 0.2.0, use {@link assignAll}",
+  "@async",
+  "@access private",
+  "@param {Object} employee - The employee.",
+  "@param {string} employee.name - The name.",
+  "@param {string[]} [tags=[]] optional tags",
+  "@param {...number} nums variadic",
+  "@param {string=} nick closure optional",
+  "@arg {?number} weight nullable",
+  "@return {Promise<boolean>} whether it worked",
+  "@yield {number} the next id",
+  "@throws {RangeError} when out of range",
+  "@exception free text failure",
+  "@extends Base",
+  "@default 42",
+  "@example <caption>One call</caption>",
+  "assign(project)",
+  "  .then(done)",
+  "@see {@link https://jsdoc.app|JSDoc}",
+  "@see Team",
+  "@todo cache it",
+  "@since 0.1.0",
+  "@author Jane Smith <jsmith@example.com>",
+  "@foo custom",
+].join("\n");
+
+test("inline links render as code, text, or markdown links", () => {
+  const out = formatDocText(JSDOC);
+  assert.match(out, /See the project \(`Project`\) and `Team`\./);
+  assert.match(out, /- \[JSDoc\]\(https:\/\/jsdoc\.app\)/);
+});
+
+test("param forms: types, nesting, optional, defaults, variadic, closure optional, synonyms", () => {
+  const out = formatDocText(JSDOC);
+  assert.match(out, /- `employee` · `Object` — The employee\.\n  - `employee\.name` · `string` — The name\./);
+  assert.match(out, /- `tags` · `string\[\]` · \*optional, default `\[\]`\* — optional tags/);
+  assert.match(out, /- `nums` · `\.\.\.number` — variadic/);
+  assert.match(out, /- `nick` · `string` · \*optional\* — closure optional/);
+  assert.match(out, /- `weight` · `\?number` — nullable/);
+});
+
+test("returns, yields, and throws keep their types; synonyms map to one section", () => {
+  const out = formatDocText(JSDOC);
+  assert.match(out, /\*\*Returns\*\* `Promise<boolean>` — whether it worked/);
+  assert.match(out, /\*\*Yields\*\* `number` — the next id/);
+  assert.match(out, /\*\*Throws\*\*\n\n- `RangeError` — when out of range\n- free text failure/);
+});
+
+test("deprecation, flags, relations, defaults, and meta read as labelled lines", () => {
+  const out = formatDocText(JSDOC);
+  assert.match(out, /\*\*Deprecated\*\* since 0\.2\.0, use `assignAll`/);
+  assert.match(out, /\*async · private\*/);
+  assert.match(out, /\*\*Extends\*\* `Base`/);
+  assert.match(out, /\*\*Default\*\* `42`/);
+  assert.match(out, /\*\*Since\*\* 0\.1\.0/);
+  assert.match(out, /\*\*Author\*\* \[Jane Smith\]\(mailto:jsmith@example\.com\)/);
+});
+
+test("examples keep their lines and caption; see, todo, and unknown tags are listed", () => {
+  const out = formatDocText(JSDOC);
+  assert.match(out, /\*One call\*\n\n```pudu\nassign\(project\)\n  \.then\(done\)\n```/);
+  assert.match(out, /- `Team`/);
+  assert.match(out, /\*\*To do\*\*\n\n- cache it/);
+  assert.match(out, /\*\*@foo\*\* custom/);
+});
+
+test("sections follow one reading order", () => {
+  const out = formatDocText(JSDOC);
+  const order = ["**Deprecated**", "*async", "**Parameters**", "**Returns**", "**Yields**", "**Throws**", "**Extends**", "**Example**", "**See**", "**To do**", "**Since**", "**@foo**"];
+  const places = order.map((heading) => out.indexOf(heading));
+  assert.ok(places.every((place) => place >= 0), "every section present");
+  assert.deepEqual([...places].sort((a, b) => a - b), places);
+});
+
+test("signature help skips nested @param names when matching by place", async () => {
+  const help = {
+    signatures: [
+      {
+        label: "hire(Object, Int) -> Bool",
+        documentation: "@param {Object} employee the employee\n@param {string} employee.name the name\n@param {number} salary the pay",
+        parameters: [{ label: [5, 11] }, { label: [13, 16] }],
+      },
+    ],
+  };
+  const out = await docMiddleware.provideSignatureHelp(null, null, null, null, async () => help);
+  assert.equal(out.signatures[0].parameters[0].documentation.value, "the employee");
+  assert.equal(out.signatures[0].parameters[1].documentation.value, "the pay");
+});
