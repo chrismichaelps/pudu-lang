@@ -1,0 +1,18 @@
+# Pudu for Helix: copy these tables into ~/.config/helix/languages.toml.
+# Helix highlights through tree-sitter grammars, and Pudu has none yet, so text is
+# uncoloured; diagnostics, hover, completion, signature help, rename, references,
+# code actions, and formatting all come from `pudu lsp`.
+
+[[language]]
+name = "pudu"
+scope = "source.pudu"
+file-types = ["pudu"]
+roots = ["pudu.toml"]
+comment-tokens = ["//", "///"]
+block-comment-tokens = { start = "/*", end = "*/" }
+indent = { tab-width = 2, unit = "  " }
+language-servers = ["pudu"]
+
+[language-server.pudu]
+command = "pudu"
+args = ["lsp"]
