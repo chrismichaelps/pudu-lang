@@ -3,6 +3,7 @@ const os = require("os");
 const path = require("path");
 const { StatusBarAlignment, commands, window, workspace } = require("vscode");
 const { LanguageClient, TransportKind } = require("vscode-languageclient/node");
+const { docMiddleware } = require("./docs");
 
 let client;
 let output;
@@ -235,6 +236,7 @@ async function start() {
       ],
       synchronize: { fileEvents: [puduWatcher, manifestWatcher] },
       outputChannel: output,
+      middleware: docMiddleware,
     }
   );
 

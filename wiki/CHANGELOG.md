@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-08 — VS Code extension 0.8.0 lays out doc comments
+
+- `editors/vscode/src/docs.js` lays out doc comment tags in hover, completion, and signature help: `@param`, `@field`, `@throws`, `@typeParam`, `@returns`, `@example`, and `@see` render as sections in a fixed order, and unknown tags stay visible. Signature help shows each parameter's `@param` text beside it. [[VS Code Doc Layout]] · [[VS Code Extension]]
+- `editors/vscode/test/docs.test.js` covers the layout; `npm test` runs it, and the package scripts gained `test`. [[VS Code Doc Layout Tests]]
+
 ## 2026-12-07 — Functions held in constants run in their declaring module
 
 - Functions held inside constants now run in their declaring module (refs #1137): a private function stored in an exported constant table, tuple, or record resolves its names in its own module rather than the caller's frames, so `Option.isSome` no longer fails with E7001 at runtime. The rule lives in [[src/Pudu/Eval/Call/Scope]]; regression fixture `test-fixtures/consttablescope`.

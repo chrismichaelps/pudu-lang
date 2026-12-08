@@ -86,11 +86,11 @@ it is filled in.
 | Feature | Comes from |
 |---|---|
 | Diagnostics as you type | the ordinary compile — same codes, spans, and help as `pudu check` |
-| Hover | the signature the checker *inferred*, plus the doc comment; an imported name shows its module's documentation |
+| Hover | the signature the checker *inferred*, plus the doc comment with its `@param`, `@returns`, `@field`, `@throws`, `@example`, and `@see` tags laid out as sections; an imported name shows its module's documentation |
 | Go to definition | the resolver's symbol identity, into the imported module's file for an imported name or an import path |
 | References, rename, highlights | the resolver's symbol identity, never spelling |
 | Completion | members of the receiver's type, a module's exports after `Q.`, whole module paths and selections in imports, a match arm's variants, a record literal's unset fields, and the names in scope |
-| Signature help | the called function's parameters, with the active one marked |
+| Signature help | the called function's parameters, with the active one marked and its `@param` text shown |
 | Inlay hints | the types the checker inferred for bindings |
 | Semantic tokens | the lexer and resolver, so a name is coloured by what it is |
 | Outline, breadcrumbs, workspace symbols | every documented declaration, with its signature |

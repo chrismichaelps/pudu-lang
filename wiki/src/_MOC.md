@@ -169,6 +169,9 @@ tags: [moc, module]
 - [[Std Mutation Harness]] — internal operator-mutation audit of Std against its fixtures.
 - [[Pudu Cabal Manifest]] — package components and explicit runtime module registration.
 - [[VS Code Grammar]] — the editor extension's TextMate grammar, interpolations included.
+- [[VS Code Extension]] — the extension's server start, binary resolution, status bar, and restart rules.
+- [[VS Code Doc Layout]] — doc comment tags laid out as sections in hover, completion, and signature help.
+- [[VS Code Doc Layout Tests]] — unit tests for the documentation layout, run with `npm test`.
 - [[Pudu Cabal Project]] · [[Pudu Test Cabal Manifest]] — self-contained compiler packaging and the
   repository-only regression package that preserves `cabal test all`.
 - [[Pudu Package Project]] · [[Package Binary]] — the release build plan (split sections) and the

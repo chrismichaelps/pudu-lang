@@ -42,4 +42,4 @@ interpolation opens.
 
 ## Referenced by
 
-[[Lsp Server]] · [[src/_MOC]]
+[[Lsp Server]] · [[VS Code Extension]] · [[src/_MOC]]
