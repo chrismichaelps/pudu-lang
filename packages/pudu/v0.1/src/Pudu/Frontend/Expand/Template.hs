@@ -350,7 +350,7 @@ containsTemplateSyntax :: Located TypeSyntax -> Bool
 containsTemplateSyntax (Located _ syn) = case syn of
   TemplateType _ -> True
   NamedType path args ->
-    isBuiltinTemplateName (moduleNameText path) || any containsTemplateSyntax args
+    (not (null args) && isBuiltinTemplateName (moduleNameText path)) || any containsTemplateSyntax args
   ReferenceType _ t -> containsTemplateSyntax t
   TupleType ts -> any containsTemplateSyntax ts
   FunctionType _ ps r -> any containsTemplateSyntax ps || containsTemplateSyntax r
@@ -681,8 +681,7 @@ evalToSyntax env loc@(Located sp syn) = case syn of
           Just origSyn -> pure origSyn
           Nothing
             | Map.member name (envBindings env)
-                || Map.member name (envTemplates env)
-                || isBuiltinTemplateName name ->
+                || Map.member name (envTemplates env) ->
                 evalType env loc >>= expandedToSyntaxM sp
             | otherwise -> pure loc
   NamedType path args ->
@@ -736,7 +735,7 @@ evalNamedType env sp path args =
             | Just extTd <- Map.lookup name (envExtTypes env) -> do
                 markChanged
                 evalExtTypeDecl env sp extTd args
-            | isBuiltinTemplateName name -> do
+            | not (null args) && isBuiltinTemplateName name -> do
                 markChanged
                 evalBuiltinTemplate env sp name args
             | null args -> do
