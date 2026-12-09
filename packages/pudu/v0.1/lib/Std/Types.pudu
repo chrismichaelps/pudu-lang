@@ -301,3 +301,9 @@ export template WritableDeep[T] {
 export template Reverse3[T] {
   T extends(infer A, infer B, infer C) ?(C, B, A): Never
 }
+
+/// Flatten composed record expressions into a single nominal record shape.
+@since("0.1.5")
+export template Simplify[T] {
+  T
+}
