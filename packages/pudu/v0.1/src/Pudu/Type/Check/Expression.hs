@@ -130,9 +130,17 @@ import Pudu.Type.Value
     are reached from inside an expression. -}
 data CheckSurroundings = CheckSurroundings
   { aroundBlock :: DeclaredTypes -> [(Text, Int)] -> Located Block -> Checker Type
+  , aroundDiscardedBlock :: DeclaredTypes -> [(Text, Int)] -> Located Block -> Checker Type
   , aroundAgainst :: DeclaredTypes -> [(Text, Int)] -> Type -> Located Expression -> Checker Type
   , aroundParameter :: DeclaredTypes -> [(Text, Int)] -> Located Parameter -> Checker Type
   }
+
+{-| The block an `if` runs: without an `else`, nothing reads its value. -}
+branchBlock
+  :: CheckSurroundings -> Maybe elseBranch -> DeclaredTypes -> [(Text, Int)] -> Located Block -> Checker Type
+branchBlock around elseBranch = case elseBranch of
+  Nothing -> aroundDiscardedBlock around
+  Just _ -> aroundBlock around
 
 expressionChecker :: CheckSurroundings -> CheckExpression
 expressionChecker around = CheckExpression (checkExpression around)
@@ -378,7 +386,7 @@ inferExpression around declared rigid spanValue expression = case expression of
     _ <- unify (locatedSpan condition) boolType conditionType
     validateIntegerLiteralsSince conditionCheckpoint
     branchCheckpoint <- integerLiteralCheckpoint
-    thenType <- aroundBlock around declared rigid thenBlock
+    thenType <- branchBlock around elseBranch declared rigid thenBlock
     case elseBranch of
       Nothing -> do
         finalizeIntegerLiteralsSince branchCheckpoint
@@ -401,7 +409,7 @@ inferExpression around declared rigid spanValue expression = case expression of
     branchCheckpoint <- integerLiteralCheckpoint
     thenType <- inTypeScopeWith $ do
       bindPattern declared rigid pattern' subjectType
-      aroundBlock around declared rigid thenBlock
+      branchBlock around elseBranch declared rigid thenBlock
     result <- case elseBranch of
       Nothing -> pure UnitTypeValue
       Just branch -> do
@@ -444,7 +452,7 @@ inferExpression around declared rigid spanValue expression = case expression of
     subjectEnd <- integerLiteralCheckpoint
     _ <- inTypeScopeWith $ do
       bindPattern declared rigid pattern' subjectType
-      aroundLoop label UnitTypeValue False (aroundBlock around declared rigid body)
+      aroundLoop label UnitTypeValue False (aroundDiscardedBlock around declared rigid body)
     finalizeIntegerLiteralsBetween subjectCheckpoint subjectEnd
     pure UnitTypeValue
   WhileExpression label condition body -> do
@@ -452,7 +460,7 @@ inferExpression around declared rigid spanValue expression = case expression of
     conditionType <- checkExpression around declared rigid condition
     _ <- unify (locatedSpan condition) boolType conditionType
     validateIntegerLiteralsSince conditionCheckpoint
-    _ <- aroundLoop label UnitTypeValue False (aroundBlock around declared rigid body)
+    _ <- aroundLoop label UnitTypeValue False (aroundDiscardedBlock around declared rigid body)
     pure UnitTypeValue
   {-| A `loop` has the type its `break` statements carry.
 
@@ -462,7 +470,7 @@ inferExpression around declared rigid spanValue expression = case expression of
       an expression that produces none. -}
   LoopExpression label body -> do
     result <- freshVariable
-    broken <- aroundLoop label result True (aroundBlock around declared rigid body)
+    broken <- aroundLoop label result True (aroundDiscardedBlock around declared rigid body)
     if broken then zonk result else pure NeverType
   ForExpression label binder iterated body -> do
     {-| The iterated expression's integer literals are settled before its
@@ -481,7 +489,7 @@ inferExpression around declared rigid spanValue expression = case expression of
     element <- iterationElement spanValue resolved
     _ <- inTypeScope $ do
       bindPattern declared rigid binder element
-      aroundLoop label UnitTypeValue False (aroundBlock around declared rigid body)
+      aroundLoop label UnitTypeValue False (aroundDiscardedBlock around declared rigid body)
     pure UnitTypeValue
   {-| A type application pins what inference could not settle.
 

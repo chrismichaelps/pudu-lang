@@ -9,6 +9,16 @@ tags: [changelog]
 
 - A match on an array is decided by the lengths its sequence patterns name (`Pudu.Type.Exhaust`), so `[]` with `[_, ..]` needs no wildcard arm. Nested element patterns such as `[Some(a), ..]` are decided by the element type. Refs #1143. [[src/Pudu/Type/Exhaust]]
 
+## 2026-12-08 — Targeted syntax guidance for compound assignment, `++`/`--`, `t.0`, `(x) => ...`, and `'text'`
+
+- [[Parser Expression]] now diagnoses compound assignments (`+=`, `-=`, etc.), adjacent postfix `++`/`--` (preserving spaced `a - -b`), and arrow functions `(x) => ...` outside `match` arm guards (gated by `inMatchGuard` in [[Parser State]]) with `E1040` and concrete Pudu replacements.
+- [[Parser Expression Postfix]] now diagnoses integer tuple dot-indexing (`t.0`) with `E1040` pointing to bracket indexing (`[0]`).
+- [[Quoted Scanner]] now attaches `withHelp` to `E0007` pointing multi-character single-quoted literals (`'text'`) to double quotes and empty `''` to `""`.
+
+## 2026-12-08 — Warn on discarded collection methods in loops and no-else branches
+
+- `checkDiscardedBlock` in [[Type Check Statement]] now runs `reportDiscardedResult` on the trailing expression of blocks whose value nothing reads — `for`, `while`, `while let`, and `loop` bodies, and the `then` branch of `if` / `if let` without `else` — routed via `aroundDiscardedBlock` in [[Type Check Expression]] and [[Type Check]]. Writing `xs.push(v)` as the last line of a loop or no-else branch now emits `W3002` instead of silently discarding the new collection. Regression coverage lives in `test/Pudu/Type/Check/DiscardSpec.hs`. Refs #1145.
+
 ## 2026-12-08 — Regression coverage for functions in constant tables calling their own module
 
 - `test-fixtures/consttablescope` now stores a function in an exported `Map` constant that calls a private and an exported function of its own module, the case reported in #1139; the reader imports neither. The scoping fix from #1137 already covers it on dev; the released 0.1.4 fails with E7001. The spec's expected count rises from 6 to 7. Refs #1139.
