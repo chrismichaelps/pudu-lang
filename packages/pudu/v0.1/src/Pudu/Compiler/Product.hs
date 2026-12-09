@@ -8,6 +8,7 @@ module Pudu.Compiler.Product
 
 import Data.ByteString (ByteString)
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import Pudu.Compiler (CompileResult (..), FrontendResult (..), runFrontend)
 import Pudu.Compiler.Cache
   ( CheckedProduct (..), ProductCache, lookupChecked, lookupFrontend
@@ -36,11 +37,14 @@ frontendFor AnalysisProducts _ source = pure (runFrontend source)
 frontendFor ExecutionProducts cache source = do
   stored <- lookupFrontend cache source
   case stored of
-    Just parsed -> pure (FrontendResult [] (Just parsed) [] Map.empty)
+    Just parsed -> pure (FrontendResult [] (Just parsed) [] Map.empty Set.empty)
     Nothing -> do
       let frontend = runFrontend source
       case frontendModule frontend of
-        Just parsed | null (frontendDiagnostics frontend) && Map.null (frontendTemplates frontend) ->
+        Just parsed
+          | null (frontendDiagnostics frontend)
+              && Map.null (frontendTemplates frontend)
+              && Set.null (frontendRefinements frontend) ->
           storeFrontend cache source parsed
         _ -> pure ()
       pure frontend{frontendTokens = []}

@@ -1,0 +1,153 @@
+{-| @Test.Frontend.TemplateScopeSpec — names in exported templates and types
+    resolve where they are declared, and record shapes a template nests are
+    named by the module's own record declarations. -}
+module Pudu.Frontend.TemplateScopeSpec
+  ( templateScopeProperties
+  ) where
+
+import qualified Data.Map.Strict as Map
+import Data.Text (Text)
+import qualified Data.Text as Text
+import qualified Data.Text.IO as TextIO
+import Pudu.Compiler.Program (ProgramResult (..), compileProgramSourceOver)
+import Pudu.Diagnostic (diagnosticCode, diagnosticCodeText)
+import Pudu.Source (SourceName (SourceName), newSource)
+import Test.QuickCheck (Property, conjoin, counterexample, (===))
+
+templateScopeProperties :: [(String, IO Property)]
+templateScopeProperties =
+  [ ("imported templates and types resolve their names where they are declared", testDeclarationScope)
+  , ("record shapes a template nests are named by the module's record declarations", testShapeNames)
+  , ("the Std.Types fixture checks with no diagnostics", testStdTypesFixture)
+  ]
+
+-- Lib exports templates that name its own type, its own import, and a
+-- parameter that shadows its own type; Shapes is a dependency only Lib imports.
+overlay :: Map.Map FilePath Text
+overlay =
+  Map.fromList
+    [ (root <> "/Shapes.pudu", Text.unlines ["module Shapes", "export type Circle = { radius: Int }"])
+    , ( root <> "/Lib.pudu"
+      , Text.unlines
+          [ "module Lib"
+          , "import Shapes as S"
+          , "export type Label = { text: Str }"
+          , "export template Named[T] { T & { label: Label } }"
+          , "export template Drawn[T] { T & { shape: S.Circle } }"
+          , "export template Wrap[Label] { { inner: Label } }"
+          ]
+      )
+    ]
+
+root :: FilePath
+root = "/tmp/pudu-template-scope-overlay"
+
+programCodes :: [Text] -> IO [Text]
+programCodes ls = do
+  src <- newSource (SourceName "Root.pudu") (Text.unlines ls)
+  prog <- compileProgramSourceOver overlay root src
+  pure (map (diagnosticCodeText . diagnosticCode) (programDiagnostics prog))
+
+testDeclarationScope :: IO Property
+testDeclarationScope = do
+  withoutImport <- programCodes
+    [ "module Root"
+    , "import Std.Types.Web {RouteResponse}"
+    , "type User = { id: Int }"
+    , "type Reply = RouteResponse[User]"
+    , "export fn code(r: Reply) -> Int { r.status.code }"
+    ]
+  otherAlias <- programCodes
+    [ "module Root"
+    , "import Std.Http as H"
+    , "import Std.Types.Web as W"
+    , "type User = { id: Int }"
+    , "type Reply = W.RouteResponse[User]"
+    , "export fn run() -> Int {"
+    , "  let r = Reply{status: H.Status{code: 200, reason: \"OK\"}, headers: [], data: Some(User{id: 7}), error: None}"
+    , "  r.status.code"
+    , "}"
+    ]
+  exportedTypeFields <- programCodes
+    [ "module Root"
+    , "import Std.Http.Server.Route as R"
+    , "import Std.Types.Web {WithRouteContext}"
+    , "type Session = { user: Str }"
+    , "type Ctx = WithRouteContext[Session]"
+    , "export fn target(c: Ctx) -> Str { c.message.target }"
+    ]
+  ownNames <- programCodes
+    [ "module Root"
+    , "import Lib {Named, Drawn, Wrap}"
+    , "type Label = { x: Int }"
+    , "type Base = { id: Int }"
+    , "type N = Named[Base]"
+    , "type D = Drawn[Base]"
+    , "type W = Wrap[Int]"
+    , "export fn read(n: N, d: D, w: W) -> Int { n.label.text.length() + d.shape.radius + w.inner }"
+    ]
+  pure $ conjoin
+    [ counterexample "a default names Std.Http without the importer importing it" (withoutImport === [])
+    , counterexample "the importer may call Std.Http anything" (otherAlias === [])
+    , counterexample "an imported type's fields keep their declaring module's names" (exportedTypeFields === [])
+    , counterexample "own types, own imports, and shadowing parameters resolve as declared" (ownNames === [])
+    ]
+
+testShapeNames :: IO Property
+testShapeNames = do
+  declaredAfter <- programCodes
+    [ "module Root"
+    , "import Std.Types.Ui {FormState, FieldErrorMap, FieldFlagMap}"
+    , "type Model = { name: Str, age: Int }"
+    , "type Form = FormState[Model]"
+    , "export fn run() -> Int {"
+    , "  let clean = Flags{name: false, age: false}"
+    , "  let f = Form{values: Model{name: \"a\", age: 3}, errors: Errs{name: None, age: None}, touched: clean, dirty: clean, submitting: false, valid: true}"
+    , "  f.values.age"
+    , "}"
+    , "type Errs = FieldErrorMap[Model]"
+    , "type Flags = FieldFlagMap[Model]"
+    ]
+  written <- programCodes
+    [ "module Root"
+    , "import Std.Types.Logic {Envelope}"
+    , "type Meta = { ts: Int }"
+    , "type Other = { ts: Int }"
+    , "type Event = Envelope[Str]"
+    , "export fn run() -> Int { Event{kind: \"k\", payload: \"p\", meta: Meta{ts: 1}}.meta.ts }"
+    ]
+  distinct <- programCodes
+    [ "module Root"
+    , "import Std.Types.Logic {Envelope}"
+    , "type Meta = { ts: Int }"
+    , "type Other = { ts: Int }"
+    , "type Event = Envelope[Str]"
+    , "export fn run() -> Int { Event{kind: \"k\", payload: \"p\", meta: Other{ts: 1}}.meta.ts }"
+    ]
+  refinement <- programCodes
+    [ "module Root"
+    , "import Std.Types.Logic {Envelope, Boxed}"
+    , "type Port = Int where self >= 1"
+    , "type Event = Envelope[Str, Boxed[Int]]"
+    , "export fn run() -> Int {"
+    , "  match tryPort(1) {"
+    , "    case Ok(p) => Event{kind: \"k\", payload: \"p\", meta: p}.meta.value"
+    , "    case Err(_) => 0"
+    , "  }"
+    , "}"
+    ]
+  pure $ conjoin
+    [ counterexample "declarations after the use name the nested shapes" (declaredAfter === [])
+    , counterexample "a written record names a template's nested shape" (written === [])
+    , counterexample "two written records with one shape stay distinct types" (distinct === ["E3001"])
+    , counterexample "a refinement type never names a generated shape" (refinement === ["E3001"])
+    ]
+
+testStdTypesFixture :: IO Property
+testStdTypesFixture = do
+  let path = "test-fixtures/stdlib/StdTypesAll.pudu"
+  text <- TextIO.readFile path
+  src <- newSource (SourceName (Text.pack path)) text
+  prog <- compileProgramSourceOver Map.empty "test-fixtures/stdlib" src
+  let codes = map (diagnosticCodeText . diagnosticCode) (programDiagnostics prog)
+  pure (counterexample (show (programDiagnostics prog)) (codes === []))

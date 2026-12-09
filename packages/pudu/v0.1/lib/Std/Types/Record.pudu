@@ -38,7 +38,7 @@ export template Overwrite[T, K, Replacement] {
   (T without K) & Replacement
 }
 
-/// Partition `T` into a two-field record holding its `kept` projection and complementary `rest`.
+/// Partition `T` into a two-field record holding its `kept` projection and complementary `rest`; declare `type Kept = Pick[T, K]` and `type Rest = Omit[T, K]` to build the parts.
 @since("0.1.5")
 export template Split[T, K] {
   { kept: T only K, rest: T without K }
@@ -236,7 +236,7 @@ export template WritableDeep[T] {
   DeepMutable[T]
 }
 
-/// Flatten composed record expressions into a single nominal record shape.
+/// Return `T` unchanged: `&`, `only`, and `without` already produce one flat record, so this only names the result at a use site.
 @since("0.1.5")
 export template Simplify[T] {
   T

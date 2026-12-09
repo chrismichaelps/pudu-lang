@@ -2,13 +2,13 @@
     `only`, `without`, and field comprehensions into standard Pudu declarations
     before name resolution. -}
 module Pudu.Frontend.Expand.Template
-  ( collectExportedTemplates
+  ( collectRefinements
+  , collectExportedTemplates
   , collectExportedTypes
   , expandTemplates
   , expandTemplatesWith
   , expandTemplatesWithImports
   , hasPendingTemplateWork
-  , qualifyTypeDecl
   ) where
 
 import Control.Applicative ((<|>))
@@ -33,6 +33,8 @@ import Pudu.Diagnostic
   , withHelp
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
+import Pudu.Frontend.Syntax.Walk (declarationExpressions)
+import Pudu.Frontend.Expand.ShapeKey (recordKey)
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText, moduleQualifier)
 import Pudu.Frontend.Syntax.Tree
   ( Block (..)
@@ -103,6 +105,9 @@ data EvalState = EvalState
   , stDeferred :: !Bool
   -- ^ The declaration being expanded reached an import-layer name.
   , stAnyDeferred :: !Bool
+  , stShapeNames :: !(Map Text Text)
+  -- ^ Record shapes a top-level record declaration names, by key: a nested
+  -- shape a template produces is that type, not a generated one.
   }
 
 newtype Eval a = Eval (EvalState -> (a, EvalState))
@@ -170,8 +175,8 @@ lookupHoistedType nm = Eval $ \s -> (Map.lookup nm (stHoistedTypes s), s)
 
 hoistRecord :: Span -> [Located FieldDeclaration] -> Eval (Located TypeSyntax)
 hoistRecord rSp fs = Eval $ \s ->
-  let sig = Text.intercalate ";" [fieldSig f | Located _ f <- fs]
-   in case Map.lookup sig (stHoistedMap s) of
+  let sig = recordKey fs
+   in case Map.lookup sig (stShapeNames s) <|> Map.lookup sig (stHoistedMap s) of
         Just existingName ->
           (Located rSp (NamedType (ModuleName (existingName :| [])) []), s)
         Nothing ->
@@ -195,12 +200,6 @@ hoistRecord rSp fs = Eval $ \s ->
                   , stHoistedTypes = Map.insert freshName td (stHoistedTypes s)
                   }
            in (Located rSp (NamedType (ModuleName (freshName :| [])) []), s')
- where
-  fieldSig fd =
-    (if fieldMutable fd then "mut " else "")
-      <> locatedValue (fieldName fd)
-      <> ":"
-      <> Text.pack (show (locatedValue (fieldType fd)))
 
 reportErr :: Text -> Span -> Text -> Maybe Text -> Eval ()
 reportErr code spanVal msg help =
@@ -226,6 +225,51 @@ collectExportedTemplates modVal =
 {-| Collect all `export type` declarations from a module so importing modules
     can apply compile-time templates (`Partial`, `without`, `only`, `&`,
     `ReturnType`, `Params`, etc.) to imported types. -}
+{-| The refinement types a module declares, read before expansion lowers
+    them to plain records: an importing module must not build the exported
+    ones directly, and none of them may name a shape a template generates. -}
+collectRefinements :: Module -> Set Text
+collectRefinements = localRefinements . moduleDeclarations
+
+localRefinements :: [Located Declaration] -> Set Text
+localRefinements decls =
+  Set.fromList
+    [ locatedValue (typeName td)
+    | Located _ (TypeDeclaration td) <- decls
+    , isRefinedDefinition (locatedValue (typeDefinition td))
+    ]
+
+isRefinedDefinition :: TypeDefinition -> Bool
+isRefinedDefinition defn = case defn of
+  RefinedDefinition _ _ -> True
+  _ -> False
+
+{-| A refinement type is built only by its generated `try` constructor, which
+    checks the `where` clause; building it with a record literal or update
+    would skip that check. The walk reads the declarations as written, so the
+    constructors this pass generates are not among them. -}
+checkRefinedConstruction :: Set Text -> [Located Declaration] -> Eval ()
+checkRefinedConstruction refined decls
+  | Set.null refined = pure ()
+  | otherwise =
+      mapM_ reject
+        [ (sp, name)
+        | decl <- decls
+        , Located sp expr <- declarationExpressions decl
+        , Just name <- [constructedType expr]
+        , Set.member name refined
+        ]
+ where
+  constructedType expr = case expr of
+    RecordExpression path _ -> Just (moduleNameText path)
+    RecordUpdateExpression path _ _ -> Just (moduleNameText path)
+    _ -> Nothing
+  reject (sp, name) =
+    let (qualifier, base) = Text.breakOnEnd "." name
+     in reportErr "E1075" sp
+          ("`" <> name <> "` is a refinement type and cannot be built directly")
+          (Just ("use `" <> qualifier <> "try" <> base <> "(...)`, which checks its `where` clause"))
+
 collectExportedTypes :: Module -> Map Text TypeDeclarationValue
 collectExportedTypes modVal =
   Map.fromList
@@ -235,44 +279,6 @@ collectExportedTypes modVal =
     , not (hasExtendsTypeParams (typeTypeParams td))
     ]
 
-{-| Qualify unqualified local type references inside an exported type
-    declaration with the importing module alias (e.g. `Request` ->
-    `Route.Request`) so expanded types resolve in the importing module. -}
-qualifyTypeDecl :: Text -> Set Text -> TypeDeclarationValue -> TypeDeclarationValue
-qualifyTypeDecl qual localNames td =
-  td{typeDefinition = fmap qualDef (typeDefinition td)}
- where
-  qualDef defVal = case defVal of
-    RecordDefinition fs -> RecordDefinition (map (fmap qualField) fs)
-    AliasDefinition syn -> AliasDefinition (qualSyn syn)
-    SumDefinition vs -> SumDefinition (map (fmap qualVariant) vs)
-    ExtendedRecordDefinition base extra ->
-      ExtendedRecordDefinition (qualSyn base) (map (fmap qualField) extra)
-    RefinedDefinition base predExpr ->
-      RefinedDefinition (qualSyn base) predExpr
-    InvalidDefinition -> InvalidDefinition
-  qualField f = f{fieldType = qualSyn (fieldType f)}
-  qualVariant v = v{variantPayload = qualPayload (variantPayload v)}
-  qualPayload p = case p of
-    UnitPayload -> UnitPayload
-    TuplePayload ts -> TuplePayload (map qualSyn ts)
-    RecordPayload fs -> RecordPayload (map (fmap qualField) fs)
-  qualSyn (Located sp syn) = Located sp $ case syn of
-    NamedType (ModuleName (nm :| [])) args
-      | Set.member nm localNames ->
-          NamedType (ModuleName (qual :| [nm])) (map qualSyn args)
-    NamedType path args -> NamedType path (map qualSyn args)
-    DynamicType (ModuleName (nm :| []))
-      | Set.member nm localNames -> DynamicType (ModuleName (qual :| [nm]))
-    DynamicType path -> DynamicType path
-    ReferenceType m inner -> ReferenceType m (qualSyn inner)
-    TupleType ts -> TupleType (map qualSyn ts)
-    FunctionType isAsync ps ret -> FunctionType isAsync (map qualSyn ps) (qualSyn ret)
-    UnsafeType caps inner -> UnsafeType caps (qualSyn inner)
-    UnitType -> UnitType
-    InvalidType -> InvalidType
-    TemplateType t -> TemplateType t
-
 {-| Expand all `template` declarations, `type B extends A = { ... }`, `only`,
     `without`, conditional `extends ? :`, `infer`, and built-in templates in a
     module before name resolution.
@@ -281,7 +287,7 @@ qualifyTypeDecl qual localNames td =
     that reaches an imported name is left as written, together with every
     declaration that depends on it, for 'expandTemplatesWithImports'. -}
 expandTemplates :: Module -> (Module, [Diagnostic])
-expandTemplates modVal = expandInLayer (importLayerNames modVal) Map.empty Map.empty modVal
+expandTemplates modVal = expandInLayer (importLayerNames modVal) Map.empty Map.empty Set.empty Set.empty modVal
 
 {-| Whether a module still holds template work after 'expandTemplates': it
     deferred a declaration to the import layer, or kept the generic
@@ -293,13 +299,18 @@ hasPendingTemplateWork = any needsTemplatePass . moduleDeclarations
     template` declarations (both unqualified selective imports and qualified
     `Alias.Template` names). -}
 expandTemplatesWith :: Map Text Template -> Module -> (Module, [Diagnostic])
-expandTemplatesWith importedTemplates = expandTemplatesWithImports importedTemplates Map.empty
+expandTemplatesWith importedTemplates = expandTemplatesWithImports importedTemplates Map.empty Set.empty Set.empty
 
-{-| Expand templates in a module with both imported `export template`
-    declarations and imported `export type` declarations. -}
+{-| Expand templates in a module with imported `export template`
+    declarations, imported `export type` declarations, the names of imported
+    refinement types, which the module may not build directly, and the
+    module's own refinement types, which the local pass has already lowered
+    to records. -}
 expandTemplatesWithImports
   :: Map Text Template
   -> Map Text TypeDeclarationValue
+  -> Set Text
+  -> Set Text
   -> Module
   -> (Module, [Diagnostic])
 expandTemplatesWithImports = expandInLayer Set.empty
@@ -308,11 +319,14 @@ expandInLayer
   :: Set Text
   -> Map Text Template
   -> Map Text TypeDeclarationValue
+  -> Set Text
+  -> Set Text
   -> Module
   -> (Module, [Diagnostic])
-expandInLayer importLayer importedTemplates importedTypes modVal =
+expandInLayer importLayer importedTemplates importedTypes importedRefined lowered modVal =
   let decls = moduleDeclarations modVal
-      hasWork = not (Map.null importedTemplates) || any needsTemplatePass decls
+      refined = Set.union (localRefinements decls) importedRefined
+      hasWork = not (Map.null importedTemplates) || not (Set.null importedRefined) || any needsTemplatePass decls
    in if not hasWork
         then (modVal, [])
         else
@@ -332,14 +346,61 @@ expandInLayer importLayer importedTemplates importedTypes modVal =
                   | Located _ (FunctionDeclaration fn) <- decls
                   , "__PuduExt_" `Text.isPrefixOf` locatedValue (functionName fn)
                   ]
-              initState = EvalState Map.empty False [] [] Map.empty Map.empty Map.empty existingHoisted existingSpecialized False False
-              (expandedDecls, finalState) = runEval (expandAllDecls importLayer templates importedTypes extTypes extFns valTypes decls) initState
+              initState names = EvalState Map.empty False [] [] Map.empty Map.empty Map.empty existingHoisted existingSpecialized False False names
+              run names =
+                runEval
+                  (checkRefinedConstruction refined decls >> expandAllDecls importLayer templates importedTypes extTypes extFns valTypes decls)
+                  (initState names)
+              (expandedDecls, finalState) = settleShapeNames (Set.union refined lowered) decls run
               allDecls = reverse (stHoistedRev finalState) <> expandedDecls
               findings = sortDiagnostics (reverse (stDiagnosticsRev finalState))
               outMod
                 | not (stChanged finalState) && null findings = modVal
                 | otherwise = modVal{moduleDeclarations = allDecls}
            in (outMod, findings)
+
+{-| Expand until every record shape a template nests is named by the first
+    top-level record declaration with that shape, if there is one, so a
+    program can build it: `type Errors = FieldErrorMap[Model]` names the
+    `errors` field of `FormState[Model]`. Declarations keep their own
+    identity; only generated shapes take a declared name. Refinement types are
+    never chosen, since they are built only through their `try` constructor;
+    `refinements` names them even after the local pass lowered them to records.
+    Naming one shape can change the key of a shape that contains it, so each
+    round may name more; a round that names nothing new is the result. -}
+settleShapeNames
+  :: Set Text
+  -> [Located Declaration]
+  -> (Map Text Text -> ([Located Declaration], EvalState))
+  -> ([Located Declaration], EvalState)
+settleShapeNames refinements decls run = go (Set.size owners) Map.empty
+ where
+  owners =
+    Set.fromList
+      [ locatedValue (typeName td)
+      | Located _ (TypeDeclaration td) <- decls
+      , null (typeTypeParams td)
+      , not (Set.member (locatedValue (typeName td)) refinements)
+      , namesShape (locatedValue (typeDefinition td))
+      ]
+  namesShape defn = case defn of
+    AliasDefinition _ -> True
+    RecordDefinition _ -> True
+    _ -> False
+  go rounds names =
+    let result@(expanded, final) = run names
+        named =
+          Map.fromListWith
+            (\_ first -> first)
+            [ (recordKey fs, locatedValue (typeName td))
+            | Located _ (TypeDeclaration td) <- expanded
+            , Set.member (locatedValue (typeName td)) owners
+            , RecordDefinition fs <- [locatedValue (typeDefinition td)]
+            ]
+        fresh = Map.restrictKeys named (Map.keysSet (stHoistedMap final))
+     in if rounds <= 0 || Map.null fresh
+          then result
+          else go (rounds - 1) (Map.union names fresh)
 
 needsTemplatePass :: Located Declaration -> Bool
 needsTemplatePass (Located _ decl) = case decl of

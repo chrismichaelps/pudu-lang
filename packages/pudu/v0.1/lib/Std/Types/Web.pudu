@@ -2,7 +2,15 @@
 @since("0.1.5")
 module Std.Types.Web
 
-/// Attach `attributes: Array[(Str, Str)]` matching `Std.Html.Element` attributes to `P`.
+import Std.Html as Html
+import Std.Http as Http
+import Std.Http.Server.Guard as Guard
+import Std.Http.Server.Route as Route
+import Std.Http.Server as Server
+import Std.Http.Sse as Sse
+import Std.Web.Style as Style
+
+/// Attach `attributes: Array[(Str, Str)]`, the name and value pairs an `Html.Element` node carries, to `P`.
 @since("0.1.5")
 export template WithHtmlAttributes[P] {
   P & { attributes: Array[(Str, Str)] }
@@ -110,7 +118,7 @@ export template HttpResponsePatch[Res = Http.Response] {
   Partial[Res]
 }
 
-/// Text-only HTTP response shape carrying `status`, `headers`, and UTF-8 `body` (matching `Std.Http.Response` without `binaryBody`).
+/// Text-only HTTP response record carrying `status`, `headers`, and UTF-8 `body`: the fields of `Std.Http.Response` without `binaryBody`, as its own type.
 @since("0.1.5")
 export template TextResponse[Status = Http.Status] {
   { status: Status, headers: Array[(Str, Str)], body: Str }
@@ -146,13 +154,13 @@ export template RouteMiddleware[Req = Route.Request, Res = Http.Response] {
   fn(Req, fn(Req) -> Res) -> Res
 }
 
-/// Typed route entry carrying `method`, `pattern`, and `handler`, matching `Std.Http.Server.Route.Route`.
+/// Route entry record carrying `method`, `pattern`, and `handler` with the fields of `Std.Http.Server.Route.Route`; it is its own type, so build `Route.Route` to register a route.
 @since("0.1.5")
 export template RouteEntry[H = Route.Handler, Method = Http.Method] {
   { method: Method, pattern: Str, handler: H }
 }
 
-/// Typed router table carrying `routes` and `fallback`, matching `Std.Http.Server.Route.Router`.
+/// Router table record carrying `routes` and `fallback` with the fields of `Std.Http.Server.Route.Router`; it is its own type, so build `Route.Router` to serve it.
 @since("0.1.5")
 export template RouterTable[R = Route.Route, H = Route.Handler] {
   { routes: Array[R], fallback: H }
@@ -236,7 +244,7 @@ export template RouteParamsOf[Pattern] {
   RouteParams[Pattern]
 }
 
-/// Build a typed HTTP route request whose `params` record is extracted directly at compile time from `Pattern` (e.g. `"/users/:userId/posts/:postId"`).
+/// Build a typed HTTP route request whose `params` record is extracted at compile time from `Pattern` (e.g. `"/users/:userId/posts/:postId"`); declare `type Ids = RouteParamsOf[Pattern]` to build `params`.
 @since("0.1.5")
 export template TypedRoute[Pattern, Body = (), Query = (), Method = Http.Method] {
   { method: Method, target: Str, headers: Array[(Str, Str)], params: RouteParams[Pattern], query: Query, body: Body }

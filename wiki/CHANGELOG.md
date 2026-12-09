@@ -5,6 +5,21 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-09 — Exported template and type names resolve in their declaring module
+
+- [[Template Hygiene]] rewrites every name an exported `template` or `type` resolves to a reserved dependency qualifier for its declaring module, so an importer expands the declaration without the declaring module's imports or aliases. [[Compiler Program]] makes exported declarations hygienic at `finish`, follows the dependency closure of each importer, and appends hidden dependency imports. [[Expand Template]] no longer has `qualifyTypeDecl`, which hygiene subsumes. [[Std Types Web]] and [[Std Types Ui]] import the standard modules they use directly. Regression coverage in `test/Pudu/Frontend/TemplateScopeSpec.hs`. Refs #1153.
+- #1153: editor hover renders dependency qualifiers as module names (`Std.Http.Method`).
+
+## 2026-12-09 — Nested record shapes take their declared names; Std.Types documentation corrected
+
+- [[Shape Key]] gives each record shape a position-free key. Before, the key included source positions, so one shape written in two template bodies became two types. [[Expand Template]] names a nested shape after the first matching top-level record declaration, and `settleShapeNames` reruns expansion until that holds. `type Errs = FieldErrorMap[Model]` now names the `errors` field of `FormState[Model]`, so a program can build a `FormState`, `Split`, `TypedRoute`, or `Envelope` value. Regression coverage in `test/Pudu/Frontend/TemplateScopeSpec.hs`. Refs #1154.
+- Std.Types documentation corrected: the [[Std Types]] header lists Web and Ui and states both rules, `Simplify` is documented as returning `T` unchanged, the `Split`, `Envelope`, `FormState`, and `TypedRoute` doc comments say which declarations name their nested parts, and [[Std Types Web]] `RouteEntry`, `RouterTable`, and `TextResponse` no longer claim to match the Route or Http types. [[Std Types Ui]] and [[Std Types Web]] describe the attribute pairs an `Html.Element` node carries. The fixture `test-fixtures/stdlib/StdTypesAll.pudu` now checks with no diagnostics. Refs #1154.
+- #1154: refinement types declared in a module never name a shape a template generates, including in the import pass.
+
+## 2026-12-09 — Refinement types are built only through their `try` constructor
+
+- [[Expand Template]] now rejects record literals and record updates of refinement types with `E1075`, within a module and for refinement types imported selectively or by qualifier, pointing to the generated `try` constructor that checks the `where` clause. [[Compiler Pipeline]] carries each module's exported refinement names to its importers, and [[Compiler Program]] runs the import pass for them. Regression coverage in `test/Pudu/Frontend/RefinementSpec.hs`. Refs #1152.
+
 ## 2026-12-09 — Refinement types survive the compile cache; composed `Never` stripping follows the proven order
 
 - [[Compiler Cache]] `storeFrontend` now applies the `cacheableModule` ownership gate before writing the frontend product, so the expander-generated `try` constructor of a refinement type (`type Port = Int where ...`) no longer crashes every cached run after the first with "a stored function body could not be read". [[Refined Cache Fixture]] joins the cache equivalence run. Refs #1151.

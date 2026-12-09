@@ -38,7 +38,7 @@ export template Boxed[T] {
   { value: T }
 }
 
-/// Wrap `Payload` in an event envelope `{ kind: Str, payload: Payload, meta: Meta }` with default `{ ts: Int }`.
+/// Wrap `Payload` in an event envelope `{ kind: Str, payload: Payload, meta: Meta }` with default `{ ts: Int }`; declare `type Meta = { ts: Int }` to build the default `meta`.
 @since("0.1.5")
 export template Envelope[Payload, Meta = { ts: Int }] {
   { kind: Str, payload: Payload, meta: Meta }

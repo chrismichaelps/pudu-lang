@@ -30,6 +30,10 @@ Exports `IfExtends`, `HasId`, `SamePair`, `OwnerOf`, `Boxed`, `Envelope`, `Ident
 
 - **Q:** Why include `Identity`? **A:** Provides the formal monoid identity element for higher-order template composition (matching `PuduInfinity.lean`).
 
+## Nested parts
+
+- `Envelope[Payload, Meta]` names its nested parts. Its doc comment says which declarations name them, so a program can build an `Envelope` value with the field types it names ([[Expand Template]]).
+
 ## Referenced by
 
 [[Std Types]] · [[ADR-0034-templates-and-extends]]

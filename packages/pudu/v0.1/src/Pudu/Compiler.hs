@@ -26,7 +26,7 @@ import Pudu.Eval (EvalOutcome (..))
 import Pudu.Eval.Frozen (Frozen)
 import Pudu.Eval.Program (foldModuleWith)
 import Pudu.Frontend.Expand (expandModule)
-import Pudu.Frontend.Expand.Template (collectExportedTemplates, expandTemplates)
+import Pudu.Frontend.Expand.Template (collectExportedTemplates, collectRefinements, expandTemplates)
 import Pudu.Semantic
   ( ExportIndex
   , Resolution
@@ -39,6 +39,7 @@ import Pudu.Doc (DocIndex, buildIndex)
 import Pudu.Type (DeclaredShapes, ModuleTypes (..), TypeInfo, checkTypesDetailed)
 import Pudu.Type.Value (NominalId, Scheme, Type)
 import Pudu.Type.Interface.Graph (ImportTypes (..), InterfaceGraph, emptyInterfaceGraph, importsFor)
+import Data.Set (Set)
 import qualified Data.Set as Set
 import Pudu.Lifecycle.Settings (LifecycleSettings, noSettings)
 import Data.Text (Text)
@@ -50,6 +51,10 @@ data FrontendResult = FrontendResult
   , frontendModule :: !(Maybe Module)
   , frontendDiagnostics :: ![Diagnostic]
   , frontendTemplates :: !(Map Text Template)
+  , frontendRefinements :: !(Set Text)
+  -- ^ The refinement types the module declares, as written: importers may
+  -- not build the exported ones directly, and the import pass must not let
+  -- any of them name a generated shape after the local pass lowered them.
   }
   deriving stock (Eq, Show)
 
@@ -262,6 +267,10 @@ runFrontend source =
         if hasErrors frontDiagnostics
           then Map.empty
           else maybe Map.empty collectExportedTemplates parseModuleValue
+      refinements =
+        if hasErrors frontDiagnostics
+          then Set.empty
+          else maybe Set.empty collectRefinements parseModuleValue
       (expandedModule, templateDiagnostics) =
         if hasErrors frontDiagnostics
           then (Nothing, [])
@@ -277,4 +286,5 @@ runFrontend source =
         , frontendModule = validModule
         , frontendDiagnostics = diagnostics
         , frontendTemplates = exportedTemplates
+        , frontendRefinements = refinements
         }

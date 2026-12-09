@@ -1,4 +1,4 @@
-/** @Std.Types — everyday compile-time type algebra facade; specialized submodules live in `Std.Types.{Record,Function,Tuple,Union,Logic}` */
+/** @Std.Types — everyday compile-time type algebra facade; specialized submodules live in `Std.Types.{Record,Function,Tuple,Union,Logic,Web,Ui}`. Names inside a template resolve where the template is declared, and a record shape a template nests takes the name of the first top-level record declaration with that shape in the using module, so `type Kept = Pick[User, #{ id }]` lets a program build the `kept` field of `Split[User, #{ id }]`. */
 @since("0.1.5")
 module Std.Types
 
@@ -32,7 +32,7 @@ export template Overwrite[T, K, Replacement] {
   (T without K) & Replacement
 }
 
-/// Partition `T` into a two-field record holding its `kept` projection and complementary `rest`.
+/// Partition `T` into a two-field record holding its `kept` projection and complementary `rest`; declare `type Kept = Pick[T, K]` and `type Rest = Omit[T, K]` to build the parts.
 @since("0.1.5")
 export template Split[T, K] {
   { kept: T only K, rest: T without K }
@@ -302,7 +302,7 @@ export template Reverse3[T] {
   T extends(infer A, infer B, infer C) ?(C, B, A): Never
 }
 
-/// Flatten composed record expressions into a single nominal record shape.
+/// Return `T` unchanged: `&`, `only`, and `without` already produce one flat record, so this only names the result at a use site.
 @since("0.1.5")
 export template Simplify[T] {
   T

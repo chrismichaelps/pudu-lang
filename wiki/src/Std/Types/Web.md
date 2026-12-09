@@ -27,11 +27,15 @@ Exports `WithHtmlAttributes`, `WithHtmlChildren`, `WithDestination`, `WithStyleD
 - Typo-proof and collision-safe: secret removal, server limit projection, and attribute composition inherit `E1070`/`E1071` guarantees.
 - Grounded directly in Pudu's `Std.Html`, `Std.Web.Style`, `Std.Http`, `Std.Http.Server`, `Std.Http.Server.Route`, `Std.Http.Server.Guard`, and `Std.Http.Sse` types.
 - Annotated with `@since("0.1.5")`.
+- Imports: Std.Html, Std.Http, Std.Http.Server, Std.Http.Server.Guard, Std.Http.Server.Route, Std.Http.Sse, and Std.Web.Style. Each template reaches its names through these imports, and a caller needs no import under a fixed alias ([[Template Hygiene]]).
+- `RouteEntry`, `RouterTable`, and `TextResponse` are their own types. They do not claim to match the Route or Http types of the same family.
+- `TypedRoute` names its `params` record: declare `type Ids = RouteParamsOf[Pattern]` so that the declaration names the nested shape ([[Expand Template]]).
+- `WithHtmlAttributes` describes the attribute pairs an `Html.Element` node carries.
 
 ## Grill Log
 
 - **Q:** Why separate `Std.Types.Web` from `Std.Types.Ui`? **A:** Desktop, mobile, and terminal UI apps share `Std.Types.Ui` (props, forms, events, async view state) without needing HTML attribute or HTTP server/route types from `Std.Types.Web`.
-- **Q:** How do `ServerLimits[Server.Server]`, `WithRouteContext[Session, Route.Request]`, and `HandlerRequest[Route.Handler]` inspect imported `Std.Http.*` types across module boundaries? **A:** `Pudu.Compiler.Program.expandImportedTemplates` collects `export type` declarations from discovered modules and qualifies local type references with the importing alias before passing them to `expandTemplatesWithImports`.
+- **Q:** How do `ServerLimits[Server.Server]`, `WithRouteContext[Session, Route.Request]`, and `HandlerRequest[Route.Handler]` inspect imported `Std.Http.*` types across module boundaries? **A:** The module's own imports bring each type into scope under its alias, and the import pass makes the template's names resolve in this module. [[Template Hygiene]] rewrites those names at export, so the importer needs no alias for them.
 
 ## Referenced by
 

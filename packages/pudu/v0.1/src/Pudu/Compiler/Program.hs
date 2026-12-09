@@ -56,11 +56,19 @@ import Pudu.Compiler.Library
   )
 import Pudu.Doc (DocIndex, buildIndexFrom)
 import Pudu.Frontend.Expand (expandModule)
+import Pudu.Frontend.Expand.Hygiene
+  ( declarationScope
+  , dependencyImport
+  , dependencyQualifier
+  , hygienicTemplate
+  , hygienicTypeDecl
+  , templateDependencies
+  , typeDeclDependencies
+  )
 import Pudu.Frontend.Expand.Template
   ( collectExportedTypes
   , expandTemplatesWithImports
   , hasPendingTemplateWork
-  , qualifyTypeDecl
   )
 import Pudu.Lifecycle.Ledger (explainRemoved)
 import Pudu.Lifecycle.Settings (LifecycleSettings, lifecycleSettingsFor, noSettings)
@@ -311,9 +319,28 @@ discover products cache overlay resolution frontends sources failed diagnostics 
 
 finish :: ProductUse -> ProductCache -> LifecycleSettings -> ModuleName -> Discovery -> IO ProgramResult
 finish products cache settings rootName Discovery{discoveredFrontends, discoveredSources, discoveredDiagnostics} = do
-  let exportedTemplates = Map.map frontendTemplates discoveredFrontends
-      exportedTypes = Map.map (maybe Map.empty collectExportedTypes . frontendModule) discoveredFrontends
-      expandedFrontends = expandImportedTemplates exportedTemplates exportedTypes discoveredFrontends
+  let declared = Map.mapMaybe frontendModule discoveredFrontends
+      ownTypes = Map.map collectExportedTypes declared
+      scopes =
+        Map.mapWithKey
+          (\name modVal ->
+            declarationScope
+              (Map.keysSet (Map.findWithDefault Map.empty name ownTypes) <> foldMap (Map.keysSet . frontendTemplates) (Map.lookup name discoveredFrontends))
+              modVal)
+          declared
+      exportedTemplates =
+        Map.mapWithKey
+          (\name frontend -> maybe id (Map.map . hygienicTemplate) (Map.lookup name scopes) (frontendTemplates frontend))
+          discoveredFrontends
+      exportedTypes =
+        Map.mapWithKey
+          (\name _ -> maybe id (Map.map . hygienicTypeDecl) (Map.lookup name scopes) (Map.findWithDefault Map.empty name ownTypes))
+          discoveredFrontends
+      exportedRefinements =
+        Map.mapWithKey
+          (\name frontend -> Set.filter (`Map.member` Map.findWithDefault Map.empty name ownTypes) (frontendRefinements frontend))
+          discoveredFrontends
+      expandedFrontends = expandImportedTemplates exportedTemplates exportedTypes exportedRefinements discoveredFrontends
       originalModules = Map.mapMaybe frontendModule expandedFrontends
       (validModules, deriveErrors) = elaborateGraph originalModules
       interfaces = prepareInterfaces (Map.map interfaceSkeleton validModules)
@@ -368,24 +395,61 @@ finish products cache settings rootName Discovery{discoveredFrontends, discovere
 expandImportedTemplates
   :: Map ModuleName (Map Text.Text Template)
   -> Map ModuleName (Map Text.Text TypeDeclarationValue)
+  -> Map ModuleName (Set.Set Text.Text)
   -> Map ModuleName FrontendResult
   -> Map ModuleName FrontendResult
-expandImportedTemplates exportedByMod exportedTypesByMod = Map.map expandOne
+expandImportedTemplates exportedByMod exportedTypesByMod refinementsByMod = Map.map expandOne
  where
   expandOne frontend = case frontendModule frontend of
     Nothing -> frontend
     Just modVal ->
       let (importedMap, importedTypes, cleanedImports) = collectAndFilterImports (moduleImports modVal)
-       in if Map.null importedMap && not (hasPendingTemplateWork modVal)
+          importedRefined = Set.unions (map refinementsOf (moduleImports modVal))
+       in if Map.null importedMap && Set.null importedRefined && not (hasPendingTemplateWork modVal)
             then frontend
             else
-              let cleanedMod = modVal{moduleImports = cleanedImports}
-                  (expanded, diags) = expandTemplatesWithImports importedMap importedTypes cleanedMod
+              let self = locatedValue (moduleName modVal)
+                  deps = Set.delete self (dependencyClosure (foldMap (templateDependencies owners) importedMap <> foldMap (typeDeclDependencies owners) importedTypes))
+                  hidden = map (dependencyImport (locatedSpan (moduleName modVal))) (Set.toList deps)
+                  cleanedMod = modVal{moduleImports = cleanedImports <> hidden}
+                  (expanded, diags) =
+                    expandTemplatesWithImports
+                      (Map.union importedMap (dependencyEntries exportedByMod deps))
+                      (Map.union importedTypes (dependencyEntries exportedTypesByMod deps))
+                      importedRefined
+                      (frontendRefinements frontend)
+                      cleanedMod
                   allDiags = sortDiagnostics (frontendDiagnostics frontend <> diags)
                in frontend
                     { frontendModule = if hasErrors allDiags then Nothing else Just expanded
                     , frontendDiagnostics = allDiags
                     }
+
+  owners = Map.fromList [(dependencyQualifier name, name) | name <- Map.keys exportedByMod]
+
+  -- Every module whose names a received template or type reaches, following
+  -- the templates and types those modules export in turn.
+  dependencyClosure = go Set.empty . Set.toList
+   where
+    go seen [] = seen
+    go seen (name : rest)
+      | Set.member name seen = go seen rest
+      | otherwise =
+          let reached =
+                foldMap (templateDependencies owners) (Map.findWithDefault Map.empty name exportedByMod)
+                  <> foldMap (typeDeclDependencies owners) (Map.findWithDefault Map.empty name exportedTypesByMod)
+           in go (Set.insert name seen) (Set.toList reached <> rest)
+
+  -- Refinement types an import brings into scope, under the names the
+  -- importing module writes them with.
+  refinementsOf (Located _ imp) =
+    let targetMod = locatedValue (importModule imp)
+        exported = Map.findWithDefault Set.empty targetMod refinementsByMod
+     in case importItems imp of
+          [] ->
+            let qual = maybe (moduleQualifier targetMod) locatedValue (importAlias imp)
+             in Set.map (\k -> qual <> "." <> k) exported
+          items -> Set.intersection exported (Set.fromList (map locatedValue items))
 
   collectAndFilterImports [] = (Map.empty, Map.empty, [])
   collectAndFilterImports (loc@(Located isp imp) : rest) =
@@ -393,12 +457,11 @@ expandImportedTemplates exportedByMod exportedTypesByMod = Map.map expandOne
         targetMod = locatedValue (importModule imp)
         avail = Map.findWithDefault Map.empty targetMod exportedByMod
         availTypes = Map.findWithDefault Map.empty targetMod exportedTypesByMod
-        localNames = Map.keysSet availTypes
         importedTys = case importItems imp of
           [] ->
             let qual = maybe (moduleQualifier targetMod) locatedValue (importAlias imp)
              in Map.fromList
-                  [ (qual <> "." <> k, qualifyTypeDecl qual localNames td)
+                  [ (qual <> "." <> k, td)
                   | (k, td) <- Map.toList availTypes
                   ]
           items ->
@@ -428,6 +491,15 @@ expandImportedTemplates exportedByMod exportedTypesByMod = Map.map expandOne
                       then restImps
                       else Located isp imp{importItems = remainingItems} : restImps
                in (Map.union picked restMap, mergedTypes, updatedImps)
+
+-- A dependency's exported entries under its dependency qualifier.
+dependencyEntries :: Map ModuleName (Map Text.Text a) -> Set.Set ModuleName -> Map Text.Text a
+dependencyEntries byModule deps =
+  Map.fromList
+    [ (dependencyQualifier name <> "." <> key, entry)
+    | name <- Set.toList deps
+    , (key, entry) <- Map.toList (Map.findWithDefault Map.empty name byModule)
+    ]
 
 dependencyOrder :: Map ModuleName Module -> [ModuleName]
 dependencyOrder modules =

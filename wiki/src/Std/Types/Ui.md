@@ -26,6 +26,9 @@ Exports `ComponentState`, `ComponentEvent`, `ComponentViewFn`, `ComponentUpdateF
 - Pure compile-time: every template expands into standard Pudu nominal records and function types before resolution and C11 lowering.
 - Collision-safe: `PolymorphicProps` removes conflicting keys before merging custom props so collisions fail loudly at compile time (`E1070`/`E1071`).
 - Annotated with `@since("0.1.5")`.
+- Imports: Std.Html, Std.Ui, and Std.Web.Style. Each template reaches its names through these imports, and a caller needs no import under a fixed alias ([[Template Hygiene]]).
+- `PropsWithAttributes` describes the attribute pairs an `Html.Element` node carries.
+- `FormState[T]` names its mapped parts: declare `type Errors = FieldErrorMap[T]` and `type Flags = FieldFlagMap[T]` so that the declarations name the `errors` and flag fields ([[Expand Template]]).
 
 ## Grill Log
 

@@ -507,6 +507,8 @@ library
     Pudu.Eval.TypeWitness
     Pudu.Frontend.Expand
     Pudu.Frontend.Expand.Substitute
+    Pudu.Frontend.Expand.Hygiene
+    Pudu.Frontend.Expand.ShapeKey
     Pudu.Frontend.Expand.Template
     Pudu.Frontend.Lexer
     Pudu.Frontend.Lexer.Cursor

@@ -23,6 +23,7 @@ import qualified Data.Text as Text
 import Pudu.Compiler (CompileContext (..), CompileResult (..))
 import Pudu.Compiler.Program (ProgramResult (..), rootCompileResult)
 import Pudu.Frontend.Syntax.Located (Located (..))
+import Pudu.Frontend.Expand.Hygiene (readableName)
 import Pudu.Frontend.Syntax.Name (ModuleName, moduleNameSegments, moduleNameText)
 import Pudu.Frontend.Syntax.Tree
   ( Declaration (..)
@@ -180,7 +181,7 @@ syntheticRecords parsed =
 {-| Replace any occurrences of compiler-hoisted `__PuduTemplate_N` names inside a
     rendered type or doc string with their inline `{ f: T, ... }` record shape. -}
 unfoldSyntheticInText :: Map Text [Located FieldDeclaration] -> Text -> Text
-unfoldSyntheticInText synth txt
+unfoldSyntheticInText synth raw
   | Map.null synth || not ("__PuduTemplate_" `Text.isInfixOf` txt) = txt
   | otherwise =
       -- Replace longest names first so `__PuduTemplate_10` is not shadowed by `__PuduTemplate_1`.
@@ -190,6 +191,7 @@ unfoldSyntheticInText synth txt
     Map.mapWithKey
       (\nm fs -> renderFields (Set.singleton nm) synth Map.empty fs)
       synth
+  txt = readableName raw
   replaceOne acc (nm, body) = Text.replace nm body acc
 
 {-| A written type as a reader would write it, with the declaration's
@@ -216,9 +218,9 @@ renderTypeSyntaxUnfolding synth substitutions = go Set.empty
               case Map.lookup name synth of
                 Just fs | not (Set.member name seen) ->
                   renderFields (Set.insert name seen) synth substitutions fs
-                _ -> moduleNameText path
-        _ -> moduleNameText path <> typeArguments seen arguments
-    DynamicType path -> "dynamic " <> moduleNameText path
+                _ -> readableName (moduleNameText path)
+        _ -> readableName (moduleNameText path) <> typeArguments seen arguments
+    DynamicType path -> "dynamic " <> readableName (moduleNameText path)
     ReferenceType mutable target -> (if mutable then "&mut " else "&") <> go seen target
     TupleType members -> "(" <> Text.intercalate ", " (map (go seen) members) <> ")"
     FunctionType asynchronous inputs result ->

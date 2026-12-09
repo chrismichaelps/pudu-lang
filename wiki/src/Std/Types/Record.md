@@ -26,6 +26,9 @@ Exports `Pick`, `Omit`, `Merge`, `Merge3`, `Merge4`, `Optional`, `OptionalKeys`,
 - Every key-set operation validates keys against the target record (`E1071` on typos).
 - Every merge/intersection rejects colliding field names (`E1070`).
 - `Overwrite[T, K, R]` removes `K` before merging `R` so intentional type replacement is explicit and collision-free.
+- `Split[T, K]` partitions `T` into `{ kept: T only K, rest: T without K }`. Its doc comment says to declare `type Kept = Pick[T, K]` and `type Rest = Omit[T, K]` so that the declarations name the two nested parts ([[Expand Template]]).
+- `Simplify[T]` is documented as returning `T` unchanged.
+- Hygienic imports: this module names the standard modules it uses through its own imports ([[Template Hygiene]]).
 
 ## Grill Log
 

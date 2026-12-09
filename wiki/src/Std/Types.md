@@ -24,11 +24,15 @@ Exports compile-time `export template` declarations expanded before resolution (
 - Function: `FnParams`, `FnReturn`, `FnUnwrapAsync`, `FnReturnOk`, `FnReturnErr`, `FnFirstArg`, `FnSecondArg`
 - Tuple & Array: `Head2`, `Last2`, `Head3`, `Mid3`, `Last3`, `Swap`, `Prepend`, `Append`, `ArrayElem`, `FlattenArray`
 - Union & Option: `NonNullable`, `Nullable`, `PartialSum`, `UnwrapResult`, `UnwrapTask`, `FallbackIfNever`
-- Logic: `IfExtends`, `SamePair`, `OwnerOf`, `Identity`
+- Logic: `IfExtends`, `SamePair`, `OwnerOf`, `Identity`, `Envelope`
+- Web and Ui: the module header lists the Web and Ui submodules. Their templates are documented in [[Std Types Web]] and [[Std Types Ui]].
 
 ## Governance
 
 - Pure compile-time: every template erases completely into standard nominal records, sums, or type aliases before resolution and C11 lowering.
+- Hygienic imports: each template names the standard modules it uses through its own imports, and an importer needs no import under a fixed alias. Exported names resolve in their declaring module ([[Template Hygiene]]).
+- Nested parts are named by their declarations. A template that nests a record shape reuses a record declaration of the same shape when one exists, so `Split`, `FormState`, `TypedRoute`, and `Envelope` name the parts they contain ([[Expand Template]]).
+- `Simplify` is documented as returning `T` unchanged.
 - Sound by construction: never introduces an `any` escape hatch; unknown keys fail with `E1071`, collisions fail with `E1070`, and violated `extends` bounds fail with `E1072`.
 - All declarations use multi-line `template` blocks for maintainability and pass `pudu fmt --check`.
 

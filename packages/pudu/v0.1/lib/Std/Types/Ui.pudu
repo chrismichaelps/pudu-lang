@@ -2,6 +2,10 @@
 @since("0.1.5")
 module Std.Types.Ui
 
+import Std.Html as Html
+import Std.Ui as Ui
+import Std.Web.Style as Style
+
 /// Extract the state type `S` from a `Std.Ui.Component[S, E]` record or type.
 @since("0.1.5")
 export template ComponentState[C] {
@@ -50,7 +54,7 @@ export template PropsWithSlot[P, Slot = Html.Html] {
   P & { slot: Option[Slot] }
 }
 
-/// Attach `attributes: Array[(Str, Str)]` matching `Std.Html.Element` attributes to `P`.
+/// Attach `attributes: Array[(Str, Str)]`, the name and value pairs an `Html.Element` node carries, to `P`.
 @since("0.1.5")
 export template PropsWithAttributes[P] {
   P & { attributes: Array[(Str, Str)] }
@@ -122,7 +126,7 @@ export template FieldFlagMap[T] {
   { for K in keyof T => K: Bool }
 }
 
-/// Build a form state record carrying `values`, field-mapped `errors`/`touched`/`dirty`, `submitting`, and `valid`.
+/// Build a form state record carrying `values`, field-mapped `errors`/`touched`/`dirty`, `submitting`, and `valid`; declare `type Errors = FieldErrorMap[T]` and `type Flags = FieldFlagMap[T]` to build the mapped fields.
 @since("0.1.5")
 export template FormState[T] {
   {
