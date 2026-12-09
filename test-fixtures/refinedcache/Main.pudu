@@ -1,0 +1,10 @@
+module Main
+
+type Port = Int where self >= 1 && self <= 65535
+
+fn main() -> Int {
+  match (tryPort(8080), tryPort(70000)) {
+    case (Ok(port), Err(_)) => port.value
+    case _ => 0
+  }
+}

@@ -185,13 +185,19 @@ lookupFrontend cache source = do
     Just (key, parsed) -> recordKey cache source key >> pure (Just parsed)
     Nothing -> pure Nothing
 
-{-| Store a parse that produced no diagnostic, with its interface key. -}
+{-| Store a parse that produced no diagnostic, with its interface key.
+
+    The key is always recorded; the tree is written only when every span in
+    it belongs to the source, the same rule as 'storeChecked'. Declarations
+    the expander generates carry spans with an origin, and a stored function
+    body holding one could not be read back when it is first called. -}
 storeFrontend :: ProductCache -> Source -> Module -> IO ()
 storeFrontend cache source parsed = case interfaceFingerprint cache parsed of
   Nothing -> pure ()
   Just key -> do
     recordKey cache source key
-    writeEntry cache (entryName "frontend" [sourceFingerprint source]) (encodeFor source (key, parsed))
+    when (cacheableModule source parsed) $
+      writeEntry cache (entryName "frontend" [sourceFingerprint source]) (encodeFor source (key, parsed))
 
 recordKey :: ProductCache -> Source -> ByteString -> IO ()
 recordKey cache source key =
