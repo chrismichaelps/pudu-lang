@@ -130,8 +130,8 @@ export fn decompressWithin(stream: &Bytes, maxBytes: Int) -> Result[Bytes, GzipE
   if method != 8 { return Err(UnsupportedCompressionMethod(method)) }
   Result.mapErr(gzipDecompress(*stream, maxBytes), fn(problem: Str) -> GzipError {
       if problem == "decompressed output limit exceeded" { OutputLimitExceeded(maxBytes) }
-        else if problem == "truncated gzip stream" || problem == "TruncatedInput" || problem.contains("premature end") || problem.contains("truncated") { TruncatedStream }
-        else { CodecFailure(problem) }
+      else if problem == "truncated gzip stream" || problem == "TruncatedInput" || problem.contains("premature end") || problem.contains("truncated") { TruncatedStream }
+      else { CodecFailure(problem) }
     })
 }
 
@@ -222,11 +222,11 @@ fn acceptsGzip(headers: &Array[(Str, Str)]) -> Bool {
           for parameter in parts.slice(1, parts.length()) {
             let pair = parameter.trim().split("=")
             if pair.length() != 2 || pair[0].trim() != "q" || seen { weight = 0 }
-              else { weight = quality(pair[1].trim()) }
+            else { weight = quality(pair[1].trim()) }
             seen = true
           }
           if coding == "gzip" { explicit = Some(min(Option.unwrapOr(explicit, 1000), weight)) }
-            else { wildcard = Some(min(Option.unwrapOr(wildcard, 1000), weight)) }
+          else { wildcard = Some(min(Option.unwrapOr(wildcard, 1000), weight)) }
         }
       }
     }

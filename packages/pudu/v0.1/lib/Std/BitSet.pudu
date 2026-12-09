@@ -37,7 +37,7 @@ fn mask(id: UInt64) -> UInt64 {
 
 fn store(value: &BitSet, block: UInt64, word: UInt64) -> BitSet {
   if word == 0u64 { BitSet{words: value.words.remove(block)} }
-    else { BitSet{words: value.words.insert(block, word)} }
+  else { BitSet{words: value.words.insert(block, word)} }
 }
 
 /// Whether a number is in the set.
