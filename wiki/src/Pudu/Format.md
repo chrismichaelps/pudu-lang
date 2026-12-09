@@ -51,8 +51,10 @@ formatText   :: Source -> Text
   file the compiler never reads, so nothing else would notice if the formatter dropped one.
 - Indentation follows brace depth at two spaces a level. A line opening with a closing brace belongs
   to the level it closes. A line opening with something that cannot begin a statement — `=`, `|`,
-  `else`, a binary operator — continues the line above and is indented one level past it, which is
-  what keeps a sum type's variants from landing against the margin.
+  a binary operator — continues the line above and is indented one level past it, which is
+  what keeps a sum type's variants from landing against the margin. A line opening with `else` is a
+  branch sibling of its `if` or `let`, not a continuation, so it stays at the enclosing brace depth
+  rather than indenting one level deeper than its own body.
 - Runs of blank lines collapse to one. A run is the writer separating two things, and one line says
   that as clearly as four.
 - A contiguous run of imports sorts lexically with the standard library first. Each import's own
@@ -145,3 +147,12 @@ a statement, as the parser reads it: `*count = 0` is an assignment through a ref
 above multiplied. Inside parentheses or brackets the same line is an argument or an item and keeps
 the continuation indent it had, so existing formatted sources are unchanged. See
 [[ADR-0022-lending-a-place]].
+
+## Standalone `else` lines
+
+A line beginning with `else` (`else {`, `else if ... {`, or `let ... \n else {`) sits at the same
+brace depth as its matching `if` or `let` rather than taking a continuation indent.
+
+Resolved Grill Log: `else` opens a sibling branch whose body is indented by `{ ... }`, so adding a
+continuation indent put `else {` at the same column as the statements inside its own block.
+Rejected: only special-casing `else` after `}`, which would still misindent `let ... \n else {`.

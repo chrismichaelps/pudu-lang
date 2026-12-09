@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-08 — Keep standalone `else` lines aligned with `if` and `let`
+
+- [[Format]] no longer applies a continuation indent to lines beginning with `else`, so an `else {`, `else if ... {`, or `let ... \n else {` written on its own line stays at the enclosing brace depth instead of indenting flush with its own body. Regression coverage added in `test/Pudu/FormatSpec.hs`.
+
 ## 2026-12-08 — Regression coverage for functions in constant tables calling their own module
 
 - `test-fixtures/consttablescope` now stores a function in an exported `Map` constant that calls a private and an exported function of its own module, the case reported in #1139; the reader imports neither. The scoping fix from #1137 already covers it on dev; the released 0.1.4 fails with E7001. The spec's expected count rises from 6 to 7. Refs #1139.
