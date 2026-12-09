@@ -124,6 +124,7 @@ syntax depth context (Located at written) = do
       caps <- mapM retag capabilities
       recurse target >>= generated at . UnsafeType caps
     UnitType -> generated at UnitType
+    TemplateType _ -> refuse at "template types must be expanded before derive instantiation"
     InvalidType -> refuse at "an invalid type cannot be instantiated"
  where
   recurse = syntax (depth + 1) context

@@ -270,6 +270,7 @@ checkTypeArguments =
 checkTypeDeclaration :: TypeDeclarationValue -> Checker ()
 checkTypeDeclaration value = case locatedValue (typeDefinition value) of
   RecordDefinition fields -> mapM_ field fields
+  ExtendedRecordDefinition _ fields -> mapM_ field fields
   SumDefinition variants -> mapM_ variant variants
   AliasDefinition aliased -> reportMisplaced help (misplaced False aliased)
   InvalidDefinition -> pure ()

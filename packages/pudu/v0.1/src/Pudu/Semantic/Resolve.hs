@@ -215,6 +215,7 @@ collectDeclaration (Located _ declaration) = case declaration of
   {-| Attribute names are their own namespace: `@name` never names a value
       or type, and the checker validates every use against the declarations. -}
   AttributeDeclaration _ -> pure ()
+  TemplateDeclaration _ -> pure ()
 
 {-| Record candidates under their declaring type before any body is walked. -}
 collectVariants :: Text -> Located TypeDefinition -> Resolver ()
@@ -267,6 +268,7 @@ walkDeclaration (Located spanValue declaration) = case declaration of
     mapM_ (walkForeignFunction . locatedValue) (foreignFunctions value)
   InvalidDeclaration -> pure ()
   AttributeDeclaration _ -> pure ()
+  TemplateDeclaration _ -> pure ()
 
 walkForeignCallback :: ForeignCallback -> Resolver ()
 walkForeignCallback callback = do
@@ -353,6 +355,7 @@ walkBody (Located _ body) = case body of
 walkDefinition :: Located TypeDefinition -> Resolver ()
 walkDefinition (Located _ definition) = case definition of
   RecordDefinition fields -> mapM_ walkField fields
+  ExtendedRecordDefinition base fields -> walkType base >> mapM_ walkField fields
   SumDefinition variants -> mapM_ walkVariant variants
   AliasDefinition aliased -> walkType aliased
   InvalidDefinition -> pure ()
@@ -505,6 +508,7 @@ walkType (Located typeSpan value) = case value of
   FunctionType _ inputs result -> mapM_ walkType inputs >> walkType result
   UnsafeType _ target -> walkType target
   UnitType -> pure ()
+  TemplateType _ -> pure ()
   InvalidType -> pure ()
 
 {-| A member may qualify a variant with its type, so its bare target retains
