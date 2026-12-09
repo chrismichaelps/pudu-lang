@@ -75,6 +75,7 @@ testCacheEquivalence = withSystemTempDirectory "pudu-cache" $ \root -> do
     , "test-fixtures/stdlib/UsesAll.pudu"
     , "test-fixtures/folded/Main.pudu"
     , "test-fixtures/comptimehigher/Main.pudu"
+    , "test-fixtures/refinedcache/Main.pudu"
     ]
   compareRuns root path = do
     fresh <- observed =<< compileProgram path

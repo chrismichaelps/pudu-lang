@@ -1,0 +1,69 @@
+/** @Std.Types.Union — compile-time templates for tagged sums, Option, Result, Task, and Never recovery */
+@since("0.1.5")
+module Std.Types.Union
+
+/// Unwrap one `Option[U]` layer into `U`, leaving non-optional types unchanged.
+@since("0.1.5")
+export template NonNullable[T] {
+  T extends Option[infer U] ? U: T
+}
+
+/// Wrap `T` in `Option[T]` idempotently without producing `Option[Option[T]]`.
+@since("0.1.5")
+export template Nullable[T] {
+  WrapOption[T]
+}
+
+/// Make every record-payload variant field of sum type `S` optional idempotently.
+@since("0.1.5")
+export template PartialSum[S] {
+  Partial[S]
+}
+
+/// Extract the inner type of `Option[U]`, or evaluate to `Fallback` (default `Never`).
+@since("0.1.5")
+export template UnwrapOption[T, Fallback = Never] {
+  T extends Option[infer U] ? U: Fallback
+}
+
+/// Extract the `Ok` type of `Result[O, E]`, or evaluate to `Fallback` (default `Never`).
+@since("0.1.5")
+export template UnwrapResult[R, Fallback = Never] {
+  R extends Result[infer O, _] ? O: Fallback
+}
+
+/// Extract the `Err` type of `Result[O, E]`, or evaluate to `Fallback` (default `Never`).
+@since("0.1.5")
+export template UnwrapResultErr[R, Fallback = Never] {
+  R extends Result[_, infer E] ? E: Fallback
+}
+
+/// Extract the resolved type `R` of `Task[R]`, leaving non-task types unchanged.
+@since("0.1.5")
+export template UnwrapTask[T] {
+  T extends Task[infer R] ? R: T
+}
+
+/// Replace `Never` with `Default`, leaving all inhabited types unchanged.
+@since("0.1.5")
+export template FallbackIfNever[T, Default] {
+  T extends Never ? Default: T
+}
+
+/// Keep only the variants of sum type `S` named in `K`, rejecting unknown variants with `E1071`.
+@since("0.1.5")
+export template PickVariants[S, K] {
+  S only K
+}
+
+/// Remove the variants of sum type `S` named in `K`, rejecting unknown variants with `E1071`.
+@since("0.1.5")
+export template OmitVariants[S, K] {
+  S without K
+}
+
+/// Extract the payload type of the single variant `K` from sum type `S`, rejecting unknown variants with `E1071`.
+@since("0.1.5")
+export template PayloadOf[S, K] {
+  VariantPayload[S, K]
+}

@@ -67,6 +67,7 @@ declarationWork declaration = case declaration of
   ForeignDeclaration {} -> []
   InvalidDeclaration -> []
   AttributeDeclaration {} -> []
+  TemplateDeclaration {} -> []
 
 functionWork :: Function -> [Work]
 functionWork function =

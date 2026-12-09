@@ -4,6 +4,7 @@ module Pudu.Derive.RecordSpec (recordResidualProperties) where
 import Control.Exception (finally)
 import Control.Monad (replicateM_)
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
@@ -190,7 +191,7 @@ runCaseOutcome label contents expected = withSystemTempDirectory "pudu-derive-re
                 [(moduleNameText name, compileFolded result)
                 | (name, result) <- Map.toList (programModules original)]
           transformed <- compileFrontendWithDependencies folded (programIntegerKinds original)
-            (programDependencies original) (programContext original) (FrontendResult [] (Just unit) [])
+            (programDependencies original) (programContext original) (FrontendResult [] (Just unit) [] Map.empty Set.empty)
           case compileModule transformed of
             Nothing -> pure (counterexample (label <> ": generated check: " <> show (map diagnosticMessage (compileDiagnostics transformed))) False)
             Just runnable -> do

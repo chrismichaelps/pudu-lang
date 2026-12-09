@@ -1,0 +1,257 @@
+/** @Std.Types.Web — compile-time HTML, stylesheet, HTTP, route, and server templates aligned with `Std.Html`, `Std.Web.Style`, `Std.Http`, `Std.Http.Server`, `Std.Http.Server.Route`, `Std.Http.Server.Guard`, and `Std.Http.Sse` */
+@since("0.1.5")
+module Std.Types.Web
+
+import Std.Html as Html
+import Std.Http as Http
+import Std.Http.Server.Guard as Guard
+import Std.Http.Server.Route as Route
+import Std.Http.Server as Server
+import Std.Http.Sse as Sse
+import Std.Web.Style as Style
+
+/// Attach `attributes: Array[(Str, Str)]`, the name and value pairs an `Html.Element` node carries, to `P`.
+@since("0.1.5")
+export template WithHtmlAttributes[P] {
+  P & { attributes: Array[(Str, Str)] }
+}
+
+/// Attach `children: Array[Node]` (default `Html.Html` from `Std.Html`) to `P`.
+@since("0.1.5")
+export template WithHtmlChildren[P, Node = Html.Html] {
+  P & { children: Array[Node] }
+}
+
+/// Attach a validated `href: Dest` (default `Html.Destination` from `Std.Html`) to `P`.
+@since("0.1.5")
+export template WithDestination[P, Dest = Html.Destination] {
+  P & { href: Dest }
+}
+
+/// Attach `declarations: Array[Decl]` (default `Style.Decl` from `Std.Web.Style`) to `P`.
+@since("0.1.5")
+export template WithStyleDecls[P, Decl = Style.Decl] {
+  P & { declarations: Array[Decl] }
+}
+
+/// Attach `sheet: Sheet` (default `Style.Sheet` from `Std.Web.Style`) to `P`.
+@since("0.1.5")
+export template WithStyleSheet[P, Sheet = Style.Sheet] {
+  P & { sheet: Sheet }
+}
+
+/// Attach `selector: Sel` (default `Style.Selector` from `Std.Web.Style`) to `P`.
+@since("0.1.5")
+export template WithSelector[P, Sel = Style.Selector] {
+  P & { selector: Sel }
+}
+
+/// Attach `headers: Array[(Str, Str)]` matching `Std.Http.Request`/`Std.Http.Response` headers to `P`.
+@since("0.1.5")
+export template WithHeaders[P] {
+  P & { headers: Array[(Str, Str)] }
+}
+
+/// Build a typed HTTP route request carrying `Std.Http.Method`, `target`, `headers`, `params`, `query`, and `body`.
+@since("0.1.5")
+export template RouteRequest[Params, Body = (), Query = (), Method = Http.Method] {
+  { method: Method, target: Str, headers: Array[(Str, Str)], params: Params, query: Query, body: Body }
+}
+
+/// Build a typed HTTP route response carrying `Std.Http.Status`, `headers`, `data`, and `error`.
+@since("0.1.5")
+export template RouteResponse[Data, Err = Str, Status = Http.Status] {
+  { status: Status, headers: Array[(Str, Str)], data: Option[Data], error: Option[Err] }
+}
+
+/// Build an offset-paginated response envelope for `Item`.
+@since("0.1.5")
+export template PagedResponse[Item] {
+  { items: Array[Item], total: Int, page: Int, pageSize: Int, hasMore: Bool }
+}
+
+/// Build a cursor-paginated response envelope for `Item`.
+@since("0.1.5")
+export template CursorResponse[Item] {
+  { items: Array[Item], nextCursor: Option[Str], hasMore: Bool }
+}
+
+/// Extract the request parameter type of a route handler function `H` (e.g. `Std.Http.Request` or `RouteRequest`).
+@since("0.1.5")
+export template HandlerRequest[H] {
+  Params[H]
+}
+
+/// Extract the resolved response type of a synchronous or asynchronous route handler `H` (e.g. `Std.Http.Response` or `RouteResponse`).
+@since("0.1.5")
+export template HandlerResponse[H] {
+  ReturnType[H] extends Task[infer R] ? R: ReturnType[H]
+}
+
+/// Pair route `params` and `query` records into a single endpoint input record.
+@since("0.1.5")
+export template EndpointInput[P, Q = ()] {
+  { params: P, query: Q }
+}
+
+/// Map every field of `T` to `Str` to represent raw serialized form or query-string pairs before parsing.
+@since("0.1.5")
+export template SerializedRecord[T] {
+  { for K in keyof T => K: Str }
+}
+
+/// Strip `Secrets` from `T` and freeze all remaining fields for safe API responses.
+@since("0.1.5")
+export template PublicPayload[T, Secrets] {
+  Readonly[T without Secrets]
+}
+
+/// Make every field of `Std.Http.Request` (or a compatible request record) optional for builders and tests.
+@since("0.1.5")
+export template HttpRequestPatch[Req = Http.Request] {
+  Partial[Req]
+}
+
+/// Make every field of `Std.Http.Response` (or a compatible response record) optional for builders and overrides.
+@since("0.1.5")
+export template HttpResponsePatch[Res = Http.Response] {
+  Partial[Res]
+}
+
+/// Text-only HTTP response record carrying `status`, `headers`, and UTF-8 `body`: the fields of `Std.Http.Response` without `binaryBody`, as its own type.
+@since("0.1.5")
+export template TextResponse[Status = Http.Status] {
+  { status: Status, headers: Array[(Str, Str)], body: Str }
+}
+
+/// Binary HTTP response shape carrying `status`, `headers`, and raw `binaryBody`.
+@since("0.1.5")
+export template BinaryResponse[Status = Http.Status] {
+  { status: Status, headers: Array[(Str, Str)], binaryBody: Bytes }
+}
+
+/// Optional cookie attributes for `Std.Http.SetCookie` excluding the required `name` and `value`.
+@since("0.1.5")
+export template CookiePatch[C = Http.SetCookie] {
+  Partial[C without{name, value}]
+}
+
+/// Synchronous route handler function type matching `Std.Http.Server.Route.Handler`.
+@since("0.1.5")
+export template RouteHandler[Req = Route.Request, Res = Http.Response] {
+  fn(Req) -> Res
+}
+
+/// Asynchronous route handler function type returning `Task[Res]`.
+@since("0.1.5")
+export template AsyncRouteHandler[Req = Route.Request, Res = Http.Response] {
+  async fn(Req) -> Res
+}
+
+/// Route middleware function type wrapping a downstream handler, matching `Std.Http.Server.Route.Middleware`.
+@since("0.1.5")
+export template RouteMiddleware[Req = Route.Request, Res = Http.Response] {
+  fn(Req, fn(Req) -> Res) -> Res
+}
+
+/// Route entry record carrying `method`, `pattern`, and `handler` with the fields of `Std.Http.Server.Route.Route`; it is its own type, so build `Route.Route` to register a route.
+@since("0.1.5")
+export template RouteEntry[H = Route.Handler, Method = Http.Method] {
+  { method: Method, pattern: Str, handler: H }
+}
+
+/// Router table record carrying `routes` and `fallback` with the fields of `Std.Http.Server.Route.Router`; it is its own type, so build `Route.Router` to serve it.
+@since("0.1.5")
+export template RouterTable[R = Route.Route, H = Route.Handler] {
+  { routes: Array[R], fallback: H }
+}
+
+/// Enrich `Std.Http.Server.Route.Request` with middleware-injected `context: Ctx`.
+@since("0.1.5")
+export template WithRouteContext[Ctx, Req = Route.Request] {
+  Req & { context: Ctx }
+}
+
+/// Enrich `Std.Http.Server.Route.Request` with an authenticated `principal: Principal`.
+@since("0.1.5")
+export template WithAuthContext[Principal, Req = Route.Request] {
+  Req & { principal: Principal }
+}
+
+/// Partial `Std.Http.Server.Route.Request` for route unit tests and request fixtures.
+@since("0.1.5")
+export template RouteRequestPatch[Req = Route.Request] {
+  Partial[Req]
+}
+
+/// Extract the request parameter type from a `Std.Http.Server.Route.Middleware` or `RouteMiddleware`.
+@since("0.1.5")
+export template MiddlewareRequest[M] {
+  Params[M] extends(infer Req, _) ? Req: Never
+}
+
+/// Extract the downstream handler type from a `Std.Http.Server.Route.Middleware` or `RouteMiddleware`.
+@since("0.1.5")
+export template MiddlewareNext[M] {
+  Params[M] extends(_, infer Next) ? Next: Never
+}
+
+/// Project only the tuning and limit fields of `Std.Http.Server.Server` (`headLimit`, `bodyLimit`, `readMillis`, `writeMillis`, `drainMillis`, `workers`, `queueCapacity`).
+@since("0.1.5")
+export template ServerLimits[S = Server.Server] {
+  S without{router, middleware}
+}
+
+/// Optional overrides for the tuning and limit fields of `Std.Http.Server.Server`.
+@since("0.1.5")
+export template ServerLimitsPatch[S = Server.Server] {
+  Partial[S without{router, middleware}]
+}
+
+/// Optional overrides for `Std.Http.Server.Server` middleware and limits without replacing the `router`.
+@since("0.1.5")
+export template ServerConfigPatch[S = Server.Server] {
+  Partial[S without{router}]
+}
+
+/// Freeze a `Std.Http.Server.Server` configuration into a read-only view.
+@since("0.1.5")
+export template ReadonlyServer[S = Server.Server] {
+  Readonly[S]
+}
+
+/// Safe observable status projection of `Std.Http.Server.Running` carrying only the bound `port`.
+@since("0.1.5")
+export template RunningStatus[Run = Server.Running] {
+  Run only{port}
+}
+
+/// Optional overrides for a `Std.Http.Server.Guard.Sharing` cross-origin sharing policy.
+@since("0.1.5")
+export template SharingPatch[Sh = Guard.Sharing] {
+  Partial[Sh]
+}
+
+/// Optional overrides for a `Std.Http.Sse.Event` server-sent event payload.
+@since("0.1.5")
+export template SseEventPatch[Ev = Sse.Event] {
+  Partial[Ev]
+}
+
+/// Extract `:param` segments from a compile-time URL pattern string literal into a flat `{ param: Str, ... }` record.
+@since("0.1.5")
+export template RouteParamsOf[Pattern] {
+  RouteParams[Pattern]
+}
+
+/// Build a typed HTTP route request whose `params` record is extracted at compile time from `Pattern` (e.g. `"/users/:userId/posts/:postId"`); declare `type Ids = RouteParamsOf[Pattern]` to build `params`.
+@since("0.1.5")
+export template TypedRoute[Pattern, Body = (), Query = (), Method = Http.Method] {
+  { method: Method, target: Str, headers: Array[(Str, Str)], params: RouteParams[Pattern], query: Query, body: Body }
+}
+
+/// Extract comma-separated query parameter names (e.g. `"page,limit,sort"`) into `{ page: Option[Str], limit: Option[Str], sort: Option[Str] }`.
+@since("0.1.5")
+export template QueryParamsOf[Spec] {
+  QueryParams[Spec]
+}

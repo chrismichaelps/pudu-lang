@@ -45,6 +45,10 @@ pruneProducts :: ProductCache -> IO ()
   source text alone. A *checked* entry — the expanded module, what each integer literal became, and
   the constants folding froze —
   is keyed by the source text and the graph key: every module's name and interface key.
+  `storeFrontend` always records the interface key but writes the tree only when
+  `cacheableModule` accepts it, the same ownership rule as `storeChecked`, because expander-generated
+  declarations (such as a refinement type's `try` constructor) carry spans with an origin that a
+  stored body could not restore.
 - **Interface keys are position-free.** They cover a module's imports, body-free exported
   declarations, private type shells, exported constants' annotations, default availability, and
   every exported name, written against a source no module is. They also include full derive and
@@ -103,6 +107,10 @@ pruneProducts :: ProductCache -> IO ()
   warm (#319). _Rejected:_ sharing one directory across identities, which would read products of a
   compiler whose types may differ; pruning by age, which keeps the cold start.
 - **Q:** Validate by timestamps? **A:** No; content is hashed. _Rejected:_ mtime/size shortcuts.
+- **Q:** Why gate the frontend product on ownership too? **A:** A stored function body is read only
+  when first called, so an unreadable span is discovered at run time, not at lookup; refusing the
+  write turns it into a cache miss. _Rejected:_ persisting span origins (it would bind the cache to
+  other sources' text).
 
 ## Measurement
 
@@ -110,7 +118,7 @@ See [[2026-09-21-product-cache]].
 
 ## Referenced by
 
-[[src/Pudu/Compiler/_MOC]] · [[Compiler Program]] · [[Cache Persist]] · [[Bundle End-to-End Gate]]
+[[src/Pudu/Compiler/_MOC]] · [[Compiler Program]] · [[Cache Persist]] · [[Bundle End-to-End Gate]] · [[Refined Cache Fixture]]
 
 ## Deferred generated provenance fence
 

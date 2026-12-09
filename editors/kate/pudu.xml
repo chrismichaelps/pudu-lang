@@ -44,6 +44,13 @@
         <item>attribute</item>
         <item>derive</item>
         <item>derives</item>
+        <item>template</item>
+        <item>extends</item>
+        <item>infer</item>
+        <item>only</item>
+        <item>without</item>
+        <item>keyof</item>
+        <item>typeof</item>
     </list>
     <list name="literals">
         <item>true</item>

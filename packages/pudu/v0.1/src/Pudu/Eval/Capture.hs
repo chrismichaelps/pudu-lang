@@ -79,6 +79,7 @@ fromDeclaration (Located _ declaration) = case declaration of
   ForeignDeclaration _ -> Set.empty
   InvalidDeclaration -> Set.empty
   AttributeDeclaration _ -> Set.empty
+  TemplateDeclaration _ -> Set.empty
 
 fromExpression :: Located Expression -> Set Text
 fromExpression (Located _ expression) = case expression of

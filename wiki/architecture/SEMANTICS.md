@@ -335,7 +335,7 @@ These obligations require executable property/conformance tests now and mechaniz
 ## Variants
 
 - A future effect row may replace explicit `Result` plumbing only after diagnostics and public signature readability are proven better.
-- A formal Coq/Lean model may mechanize the ownership/core fragment after the executable semantics stabilizes.
+- A formal model may mechanize the ownership/core fragment after the executable semantics stabilizes.
 - A future `throws`-style surface could elaborate to the same failure judgement but is not admitted without an RFC and migration analysis.
 
 ## Referenced by

@@ -1,0 +1,158 @@
+/** @Std.Types.Ui — compile-time UI component, props, event, form, and state templates aligned with `Std.Ui`, `Std.Html`, and `Std.Web.Style` */
+@since("0.1.5")
+module Std.Types.Ui
+
+import Std.Html as Html
+import Std.Ui as Ui
+import Std.Web.Style as Style
+
+/// Extract the state type `S` from a `Std.Ui.Component[S, E]` record or type.
+@since("0.1.5")
+export template ComponentState[C] {
+  C extends{state: infer S} ? S: Never
+}
+
+/// Extract the event type `E` from a `Std.Ui.Component[S, E]` record's `update` function.
+@since("0.1.5")
+export template ComponentEvent[C] {
+  C extends{update: fn(_, infer E) -> _} ? E: Never
+}
+
+/// Build a `Std.Ui` view function signature `fn(S) -> View` (default `Html.Html`).
+@since("0.1.5")
+export template ComponentViewFn[S, View = Html.Html] {
+  fn(S) -> View
+}
+
+/// Build a `Std.Ui` update reducer signature `fn(S, E) -> S`.
+@since("0.1.5")
+export template ComponentUpdateFn[S, E] {
+  fn(S, E) -> S
+}
+
+/// Extract the props parameter type from a render function `fn(Props) -> Html.Html`.
+@since("0.1.5")
+export template ComponentProps[C] {
+  Params[C] extends(infer P, _) ? P: Params[C]
+}
+
+/// Extract the rendered view output type from a component render function `C`.
+@since("0.1.5")
+export template ComponentView[C] {
+  ReturnType[C]
+}
+
+/// Attach `children: Array[Node]` to props record `P` (default `Html.Html` from `Std.Html`).
+@since("0.1.5")
+export template PropsWithChildren[P, Node = Html.Html] {
+  P & { children: Array[Node] }
+}
+
+/// Attach `slot: Option[Slot]` to props record `P` (default `Html.Html` from `Std.Html`).
+@since("0.1.5")
+export template PropsWithSlot[P, Slot = Html.Html] {
+  P & { slot: Option[Slot] }
+}
+
+/// Attach `attributes: Array[(Str, Str)]`, the name and value pairs an `Html.Element` node carries, to `P`.
+@since("0.1.5")
+export template PropsWithAttributes[P] {
+  P & { attributes: Array[(Str, Str)] }
+}
+
+/// Attach `path: Path` (default `Ui.Path` from `Std.Ui`) to `P`.
+@since("0.1.5")
+export template PropsWithPath[P, Path = Ui.Path] {
+  P & { path: Path }
+}
+
+/// Attach `declarations: Array[Decl]` (default `Style.Decl` from `Std.Web.Style`) to `P`.
+@since("0.1.5")
+export template PropsWithStyle[P, Decl = Style.Decl] {
+  P & { declarations: Array[Decl] }
+}
+
+/// Remove conflicting attributes `K` from base element props `P`, rejecting unknown keys with `E1071`.
+@since("0.1.5")
+export template PropsWithout[P, K] {
+  P without K
+}
+
+/// Combine `Own` props onto a `Base` record after stripping `Conflicts` to prevent field collisions.
+@since("0.1.5")
+export template PolymorphicProps[Base, Own, Conflicts] {
+  (Base without Conflicts) & Own
+}
+
+/// Build a synchronous event handler callback type `fn(E) -> ()`.
+@since("0.1.5")
+export template EventHandler[E] {
+  fn(E) -> ()
+}
+
+/// Build an asynchronous event handler callback type `async fn(E) -> ()`.
+@since("0.1.5")
+export template AsyncEventHandler[E] {
+  async fn(E) -> ()
+}
+
+/// Extract the event payload type from an event handler function type `H`.
+@since("0.1.5")
+export template EventPayload[H] {
+  Params[H]
+}
+
+/// Build a controlled input prop pair `{ value: T, onChange: fn(T) -> () }`.
+@since("0.1.5")
+export template ControlledValue[T] {
+  { value: T, onChange: fn(T) -> () }
+}
+
+/// Build an uncontrolled input prop pair with optional default value and change listener.
+@since("0.1.5")
+export template UncontrolledValue[T] {
+  { defaultValue: Option[T], onChange: Option[fn(T) -> ()] }
+}
+
+/// Map every field of form model `T` to `Option[Str]` for per-field validation errors.
+@since("0.1.5")
+export template FieldErrorMap[T] {
+  { for K in keyof T => K: Option[Str] }
+}
+
+/// Map every field of form model `T` to `Bool` for touched or dirty field tracking.
+@since("0.1.5")
+export template FieldFlagMap[T] {
+  { for K in keyof T => K: Bool }
+}
+
+/// Build a form state record carrying `values`, field-mapped `errors`/`touched`/`dirty`, `submitting`, and `valid`; declare `type Errors = FieldErrorMap[T]` and `type Flags = FieldFlagMap[T]` to build the mapped fields.
+@since("0.1.5")
+export template FormState[T] {
+  {
+    values: T,
+    errors: { for K in keyof T => K: Option[Str] },
+    touched: { for K in keyof T => K: Bool },
+    dirty: { for K in keyof T => K: Bool },
+    submitting: Bool,
+    valid: Bool
+  }
+}
+
+/// Build an asynchronous view state record holding `loading`, `data`, and `error`.
+@since("0.1.5")
+export template AsyncViewState[Data, Err = Str] {
+  { loading: Bool, data: Option[Data], error: Option[Err] }
+}
+
+/// Derive a deeply optional partial update patch for UI state record `S`.
+@since("0.1.5")
+export template StatePatch[S] {
+  DeepOptional[S]
+}
+
+/// Extract the derived slice type returned by a state selector function `S`.
+@since("0.1.5")
+export template SelectorOutput[S] {
+  ReturnType[S]
+}

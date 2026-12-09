@@ -94,6 +94,7 @@ witnessShape written = case written of
   UnsafeType capabilities target ->
     Just ("::unsafe:" <> Text.pack (show (nub (sort (map (fromEnum . locatedValue) capabilities)))) <> "::", [target])
   UnitType -> Just ("::unit::", [])
+  TemplateType _ -> Nothing
   InvalidType -> Nothing
 
 {-| The first key that binds something. -}

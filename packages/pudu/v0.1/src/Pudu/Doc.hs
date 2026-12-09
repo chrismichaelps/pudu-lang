@@ -236,6 +236,7 @@ buildIndexFrom tokens settled moduleValue =
     AttributeDeclaration value ->
       let name = locatedValue (attributeDeclarationName value)
        in [make lowerBound name (DocAttribute (attributeSignature value)) declarationSpan name]
+    TemplateDeclaration _ -> []
 
   {-| A member's documentation is bounded by its enclosing declaration rather
       than by the previous top-level one, so the first member cannot claim the

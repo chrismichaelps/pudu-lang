@@ -4,11 +4,13 @@ module Pudu.Frontend.Parser.Type
   , parseTypeSyntax
   ) where
 
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
-import Pudu.Frontend.Parser.Name (parseModuleName)
+import Pudu.Frontend.Parser.Name (expectUpperIdentifier, expectValueIdentifier, parseModuleName)
 import Pudu.Frontend.Parser.State
   ( Parser
   , advanceToken
+  , budgetExhausted
   , emitParseError
   , expectKeyword
   , expectSymbol
@@ -20,10 +22,16 @@ import Pudu.Frontend.Parser.State
   , withRecursionBudget
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Name (ModuleName)
-import Pudu.Frontend.Syntax.Tree (TypeSyntax (..))
+import Pudu.Frontend.Syntax.Name (ModuleName (..))
+import Pudu.Frontend.Syntax.Tree
+  ( FieldDeclaration (..)
+  , TemplateFieldFilter (..)
+  , TemplateKeyTarget (..)
+  , TemplateTypeExpr (..)
+  , TypeSyntax (..)
+  )
 import Pudu.Frontend.Token
-  ( Keyword (KwDynamic, KwAsync, KwFn, KwMut, KwUnsafe)
+  ( Keyword (KwDynamic, KwAsync, KwFn, KwFor, KwIn, KwMut, KwUnsafe)
   , Token (tokenKind, tokenSpan)
   , TokenKind (..)
   )
@@ -39,10 +47,108 @@ parseTypeSyntax = do
 
 parseTypeSyntaxBody :: Parser (Located TypeSyntax)
 parseTypeSyntaxBody = do
+  base <- parseTypeBase
+  withSuffix <- parseTypeAlgebraSuffix base
+  parseConditionalTail withSuffix
+
+parseTypeBase :: Parser (Located TypeSyntax)
+parseTypeBase = do
   unsafeKeyword <- matchKeyword KwUnsafe
   case unsafeKeyword of
     Just token -> parseUnsafeType token
     Nothing -> parseReferenceOrAtom
+
+{-| Postfix record algebra: `T without { a, b }`, `T without K`, `T only { a, b }`,
+    or `T only K`. Left-associative so `(User without { id }) only { name }` chains cleanly. -}
+parseTypeAlgebraSuffix :: Located TypeSyntax -> Parser (Located TypeSyntax)
+parseTypeAlgebraSuffix current = do
+  kind <- peekKind
+  case kind of
+    Identifier "without" -> do
+      _ <- advanceToken
+      (keys, endSpan) <- parseKeyTarget
+      let next = Located (mergedOrLeft (locatedSpan current) endSpan)
+            (TemplateType (WithoutTypeExpr current keys))
+      parseTypeAlgebraSuffix next
+    Identifier "only" -> do
+      _ <- advanceToken
+      (keys, endSpan) <- parseKeyTarget
+      let next = Located (mergedOrLeft (locatedSpan current) endSpan)
+            (TemplateType (OnlyTypeExpr current keys))
+      parseTypeAlgebraSuffix next
+    _ | isSymbol "&" kind -> do
+      _ <- advanceToken
+      rhs <- parseTypeBase
+      let next = Located (mergedOrLeft (locatedSpan current) (locatedSpan rhs))
+            (TemplateType (MergeTypeExpr current rhs))
+      parseTypeAlgebraSuffix next
+    _ -> pure current
+
+parseKeyTarget :: Parser (TemplateKeyTarget, Span)
+parseKeyTarget = do
+  opening <- matchSymbol "{"
+  case opening of
+    Just openTok -> do
+      keys <- parseKeyList "}" []
+      closeTok <- expectSymbol "}" "to close the field key list"
+      pure (KeyListTarget keys, mergedOrLeft (tokenSpan openTok) (tokenSpan closeTok))
+    Nothing -> do
+      hash <- matchSymbol "#"
+      case hash of
+        Just hashTok -> do
+          _ <- expectSymbol "{" "after # for key set"
+          keys <- parseKeyList "}" []
+          closeTok <- expectSymbol "}" "to close the key set"
+          pure (KeyListTarget keys, mergedOrLeft (tokenSpan hashTok) (tokenSpan closeTok))
+        Nothing -> do
+          param <- expectUpperIdentifier "for the key set parameter"
+          pure (KeyParamTarget param, locatedSpan param)
+
+parseKeyList :: Text -> [Located Text] -> Parser [Located Text]
+parseKeyList closer reversed = do
+  kind <- peekKind
+  exhausted <- budgetExhausted
+  if isSymbol closer kind || kind == EndOfFile || exhausted
+    then pure (reverse reversed)
+    else do
+      before <- peekToken
+      key <- case tokenKind before of
+        Identifier name -> advanceToken >> pure (Located (tokenSpan before) name)
+        _ -> expectValueIdentifier "for the field or variant name"
+      after <- peekToken
+      if before == after
+        then pure (reverse reversed)
+        else do
+          comma <- matchSymbol ","
+          case comma of
+            Nothing -> pure (reverse (key : reversed))
+            Just _ -> parseKeyList closer (key : reversed)
+
+{-| Conditional type: `T extends Pattern ? ThenTy : ElseTy`.
+    Parsed only when `extends` is followed by a `?` after the pattern, so
+    `extends` in a generic parameter header (`[T extends Bound]`) is never
+    stolen unless `?` is actually present. -}
+parseConditionalTail :: Located TypeSyntax -> Parser (Located TypeSyntax)
+parseConditionalTail subject = do
+  kind <- peekKind
+  case kind of
+    Identifier "extends" -> do
+      _ <- advanceToken
+      pat <- parseTypeBase >>= parseTypeAlgebraSuffix
+      question <- matchSymbol "?"
+      case question of
+        Nothing ->
+          -- Not a conditional type (`?` absent); should only occur if miswritten.
+          pure (Located (mergedOrLeft (locatedSpan subject) (locatedSpan pat)) InvalidType)
+        Just _ -> do
+          thenTy <- parseTypeSyntax
+          _ <- expectSymbol ":" "between conditional type branches"
+          elseTy <- parseTypeSyntax
+          pure
+            ( Located (mergedOrLeft (locatedSpan subject) (locatedSpan elseTy))
+                (TemplateType (ConditionalTypeExpr subject pat thenTy elseTy))
+            )
+    _ -> pure subject
 
 {-| `unsafe(raw) fn(Int) -> Int` — a function type that says what calling it
     needs.
@@ -103,11 +209,159 @@ parseTypeAtom = do
     Keyword KwAsync -> parseFunctionType
     Keyword KwFn -> parseFunctionType
     Keyword KwDynamic -> parseDynamicType
+    Identifier "infer" -> parseInferType
+    Identifier "typeof" -> parseTypeOfType
+    Identifier "_" -> do
+      tok <- advanceToken
+      pure (Located (tokenSpan tok) (NamedType (ModuleName ("_" :| [])) []))
+    StringLiteral txt -> do
+      tok <- advanceToken
+      pure (Located (tokenSpan tok) (TemplateType (StringLiteralTypeExpr txt)))
+    _ | isSymbol ".." kind -> do
+      dotsTok <- advanceToken
+      inner <- parseTypeBase >>= parseTypeAlgebraSuffix
+      pure (Located (mergedOrLeft (tokenSpan dotsTok) (locatedSpan inner)) (TemplateType (SpreadTypeExpr inner)))
     _ -> do
       opening <- matchSymbol "("
       case opening of
         Just token -> parseParenthesized (tokenSpan token)
-        Nothing -> parseNamed
+        Nothing -> do
+          brace <- matchSymbol "{"
+          case brace of
+            Just token -> parseBraceType (tokenSpan token)
+            Nothing -> do
+              hash <- matchSymbol "#"
+              case hash of
+                Just token -> parseKeySetType (tokenSpan token)
+                Nothing -> parseNamed
+
+{-| Parse `infer U` or constrained `infer U extends Bound`. -}
+parseInferType :: Parser (Located TypeSyntax)
+parseInferType = do
+  inferTok <- advanceToken
+  name <- expectUpperIdentifier "after infer"
+  bound <- do
+    next <- peekKind
+    case next of
+      Identifier "extends" -> do
+        _ <- advanceToken
+        Just <$> (parseTypeBase >>= parseTypeAlgebraSuffix)
+      _ -> pure Nothing
+  let endSpan = maybe (locatedSpan name) locatedSpan bound
+  pure
+    ( Located (mergedOrLeft (tokenSpan inferTok) endSpan)
+        (TemplateType (InferTypeExpr name bound))
+    )
+
+{-| Parse `#{a, b}` key-set literal in type position (for `PublicView[User, #{password}]`). -}
+parseKeySetType :: Span -> Parser (Located TypeSyntax)
+parseKeySetType hashSpan = do
+  _ <- expectSymbol "{" "after # for key set type"
+  keys <- parseKeyList "}" []
+  closeTok <- expectSymbol "}" "to close the key set type"
+  pure (Located (mergedOrLeft hashSpan (tokenSpan closeTok)) (TemplateType (KeySetTypeExpr keys)))
+
+{-| Parse either `{ for K in keyof T => K: TypeExpr }` comprehension or inline
+    structural record shape `{ mut? a: Int, b: Str }`. -}
+parseBraceType :: Span -> Parser (Located TypeSyntax)
+parseBraceType openSpan = do
+  forKw <- matchKeyword KwFor
+  case forKw of
+    Just _ -> do
+      keyVar <- expectUpperIdentifier "for the comprehension key variable"
+      _ <- expectKeyword KwIn "after comprehension key variable"
+      -- Consume contextual `keyof`
+      next <- peekKind
+      case next of
+        Identifier "keyof" -> advanceToken >> pure ()
+        _ -> pure ()
+      target <- parseTypeBase >>= parseTypeAlgebraSuffix
+      mFilter <- parseOptionalFieldFilter
+      _ <- expectSymbol "=>" "before comprehension field mapping"
+      _ <- expectUpperIdentifier "for the mapped field key"
+      _ <- expectSymbol ":" "after mapped field key"
+      valueTy <- parseTypeSyntax
+      closeTok <- expectSymbol "}" "to close the field comprehension"
+      pure
+        ( Located (mergedOrLeft openSpan (tokenSpan closeTok))
+            (TemplateType (MapFieldsTypeExpr keyVar target mFilter valueTy))
+        )
+    Nothing -> do
+      fields <- parseShapeFields []
+      closeTok <- expectSymbol "}" "to close the record shape"
+      pure
+        ( Located (mergedOrLeft openSpan (tokenSpan closeTok))
+            (TemplateType (RecordShapeExpr fields))
+        )
+
+{-| Parse an optional `when` predicate inside a field comprehension:
+    - `when mut K` / `when !mut K`
+    - `when T[K] extends Bound` / `when !(T[K] extends Bound)` -}
+parseOptionalFieldFilter :: Parser (Maybe TemplateFieldFilter)
+parseOptionalFieldFilter = do
+  next <- peekKind
+  case next of
+    Identifier "when" -> do
+      _ <- advanceToken
+      negated <- maybe False (const True) <$> matchSymbol "!"
+      afterBang <- peekKind
+      case afterBang of
+        Keyword KwMut -> do
+          _ <- advanceToken
+          kLoc <- expectUpperIdentifier "after mut in comprehension filter"
+          pure (Just (FilterMutable (not negated) kLoc))
+        _
+          | negated -> do
+              _ <- expectSymbol "(" "after ! in comprehension filter"
+              subj <- parseTypeBase >>= parseTypeAlgebraSuffix
+              _ <- expectExtendsKeyword
+              pat <- parseTypeBase >>= parseTypeAlgebraSuffix
+              _ <- expectSymbol ")" "to close negated comprehension filter"
+              pure (Just (FilterExtends False subj pat))
+          | otherwise -> do
+              subj <- parseTypeBase >>= parseTypeAlgebraSuffix
+              _ <- expectExtendsKeyword
+              pat <- parseTypeBase >>= parseTypeAlgebraSuffix
+              pure (Just (FilterExtends True subj pat))
+    _ -> pure Nothing
+ where
+  expectExtendsKeyword = do
+    k <- peekKind
+    case k of
+      Identifier "extends" -> advanceToken >> pure ()
+      _ -> do
+        tok <- peekToken
+        emitParseError "E1025" (tokenSpan tok) "expected `extends` in comprehension `when` predicate"
+          (Just "write `when T[K] extends V` or `when mut K`")
+
+parseShapeFields :: [Located FieldDeclaration] -> Parser [Located FieldDeclaration]
+parseShapeFields reversed = do
+  kind <- peekKind
+  exhausted <- budgetExhausted
+  if isSymbol "}" kind || kind == EndOfFile || exhausted
+    then pure (reverse reversed)
+    else do
+      before <- peekToken
+      mutableTok <- matchKeyword KwMut
+      fname <- expectValueIdentifier "for the record shape field"
+      _ <- expectSymbol ":" "after record shape field name"
+      ftype <- parseTypeSyntax
+      let startSpan = maybe (locatedSpan fname) tokenSpan mutableTok
+          field = Located (mergedOrLeft startSpan (locatedSpan ftype))
+            FieldDeclaration
+              { fieldMutable = maybe False (const True) mutableTok
+              , fieldAttributes = []
+              , fieldName = fname
+              , fieldType = ftype
+              }
+      after <- peekToken
+      if before == after
+        then pure (reverse reversed)
+        else do
+          comma <- matchSymbol ","
+          case comma of
+            Nothing -> pure (reverse (field : reversed))
+            Just _ -> parseShapeFields (field : reversed)
 
 {-| Parse `dynamic Trait`.
 
@@ -133,15 +387,37 @@ parseFunctionType = do
   asyncKeyword <- matchKeyword KwAsync
   _ <- expectKeyword KwFn "to start a function type"
   _ <- expectSymbol "(" "before the function type inputs"
-  inputs <- parseTypeList ")"
-  _ <- expectSymbol ")" "after the function type inputs"
-  _ <- expectSymbol "->" "before the function type result"
-  result <- parseTypeSyntax
-  pure
-    Located
-      { locatedSpan = mergedOrLeft (tokenSpan start) (locatedSpan result)
-      , locatedValue = FunctionType (maybe False (const True) asyncKeyword) inputs result
-      }
+  variadic <- matchSymbol ".."
+  case variadic of
+    Just _ -> do
+      -- `fn(.._) -> R` or `fn(..infer P) -> R`
+      paramBinder <- do
+        k <- peekKind
+        case k of
+          Identifier "infer" -> do
+            _ <- advanceToken
+            Just <$> expectUpperIdentifier "after infer in function parameters"
+          Identifier "_" -> advanceToken >> pure Nothing
+          _ -> pure Nothing
+      _ <- expectSymbol ")" "after variadic function inputs"
+      _ <- expectSymbol "->" "before the function type result"
+      result <- parseTypeSyntax
+      pure
+        Located
+          { locatedSpan = mergedOrLeft (tokenSpan start) (locatedSpan result)
+          , locatedValue =
+              TemplateType (VariadicFnTypeExpr (maybe False (const True) asyncKeyword) paramBinder result)
+          }
+    Nothing -> do
+      inputs <- parseTypeList ")"
+      _ <- expectSymbol ")" "after the function type inputs"
+      _ <- expectSymbol "->" "before the function type result"
+      result <- parseTypeSyntax
+      pure
+        Located
+          { locatedSpan = mergedOrLeft (tokenSpan start) (locatedSpan result)
+          , locatedValue = FunctionType (maybe False (const True) asyncKeyword) inputs result
+          }
 
 parseParenthesized :: Span -> Parser (Located TypeSyntax)
 parseParenthesized openingSpan = do
@@ -164,6 +440,15 @@ parseParenthesized openingSpan = do
               { locatedSpan = mergedOrLeft openingSpan (tokenSpan closing)
               , locatedValue = TupleType (first : rest)
               }
+
+parseTypeOfType :: Parser (Located TypeSyntax)
+parseTypeOfType = do
+  tok <- advanceToken
+  name <- expectValueIdentifier "after typeof"
+  pure
+    ( Located (mergedOrLeft (tokenSpan tok) (locatedSpan name))
+        (TemplateType (TypeOfExpr name))
+    )
 
 parseNamed :: Parser (Located TypeSyntax)
 parseNamed = do

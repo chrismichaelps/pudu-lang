@@ -129,7 +129,7 @@
       "patterns": [
         {
           "name": "keyword.control.pudu",
-          "match": "\\b(module|import|export|as|let|var|const|mut|fn|async|return|if|else|match|case|for|in|while|loop|break|continue|type|enum|struct|trait|impl|where|await|task|spawn|comptime|macro|unsafe|with|scope|dynamic)\\b"
+          "match": "\\b(module|import|export|as|let|var|const|mut|fn|async|return|if|else|match|case|for|in|while|loop|break|continue|type|enum|struct|trait|impl|where|await|task|spawn|comptime|macro|unsafe|with|scope|dynamic|template|extends|infer|only|without|keyof|typeof)\\b"
         }
       ]
     },
@@ -186,7 +186,7 @@
           }
         },
         {
-          "match": "\\b(type|trait|enum|struct)\\s+([A-Z][A-Za-z0-9_]*)",
+          "match": "\\b(type|trait|enum|struct|template)\\s+([A-Z][A-Za-z0-9_]*)",
           "captures": {
             "1": {
               "name": "keyword.control.pudu"

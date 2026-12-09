@@ -24,7 +24,9 @@ Restore a frontend only under its existing exact-source key; otherwise run the
 canonical frontend and store only a diagnostic-free admitted module. Restore
 checked syntax, integer kinds and frozen constants under the existing graph
 key. A miss runs the supplied canonical compile action and stores the same
-diagnostic-free executable product as before.
+diagnostic-free executable product as before. A frontend with exported refinement
+types is never stored, as with exported templates, and a restored frontend carries
+an empty refinement set.
 
 Analysis publication retains every compiler product for editor, documentation,
 lint and REPL consumers; checked-product reuse is bypassed in this mode because

@@ -78,7 +78,7 @@ treeRuntimeParts =
       , "  *value = ops->retain_value(*value);"
       , "  return NULL;"
       , "}"
-      , "/* OCaml's Map.bal: subtrees may be three apart after one change; a single or"
+      , "/* Subtrees may be three apart after one change; a single or"
       , "   double rotation brings them back within two. */"
       , "static pudu_tree_node *pudu_tree_balance(pudu_tree_node *reuse, pudu_tree_node *left, pudu_cell key, pudu_cell value, pudu_tree_node *right, const pudu_tree_ops *ops) {"
       , "  int high_left = pudu_tree_height(left), high_right = pudu_tree_height(right);"

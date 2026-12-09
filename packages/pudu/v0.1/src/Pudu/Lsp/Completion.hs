@@ -14,10 +14,13 @@ import Pudu.Eval.Operator (builtinMethodNamesFor)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName, moduleNameText, moduleQualifier)
 import Pudu.Frontend.Syntax.Tree
-  ( Expression
+  ( Declaration (..)
+  , Expression
   , Import (..)
   , MatchArm
   , Module (..)
+  , Template (..)
+  , TemplateParam (..)
   )
 import Pudu.Lsp.Context (CompletionContext (..), ImportSite (..), TypeParameter, contextAt, contextParameters)
 import Pudu.Lsp.ImplMembers (canonicalKeys, implMemberCompletions)
@@ -30,7 +33,7 @@ import Pudu.Lsp.PatternCompletion (PatternCandidate (..), patternCandidates)
 import Pudu.Lsp.Protocol (positionOf)
 import Pudu.Lsp.Receiver (MemberSite (..), memberSiteAt, receiverType)
 import Pudu.Lsp.Repair (Repair (..), closedPrefix, closedPrefixWith, elsewhereBlanked, lineBounds, mostComplete, withoutRange)
-import Pudu.Lsp.Shapes (RecordShape (..), renderTypeSyntax)
+import Pudu.Lsp.Shapes (RecordShape (..), renderTypeSyntaxUnfolding, syntheticRecords, unfoldSyntheticInText)
 import Pudu.Semantic.Prelude (wiredInTypeNames)
 import Pudu.Semantic.Resolve (Resolution (..))
 import Pudu.Semantic.ScopeIndex (visibleAt)
@@ -117,10 +120,11 @@ recordFieldCompletions :: Analysis -> Module -> ModuleName -> [Text] -> [Json]
 recordFieldCompletions known parsed path named =
   case [shape | key <- recordKeys, Just shape <- [Map.lookup key (analysisRecords known)]] of
     shape : _ ->
-      [ simpleItem name 5 ((if mutable then "mut " else "") <> renderTypeSyntax Map.empty written)
-      | (name, mutable, written) <- recordFields shape
-      , name `notElem` named
-      ]
+      let synth = syntheticRecords parsed
+       in [ simpleItem name 5 ((if mutable then "mut " else "") <> renderTypeSyntaxUnfolding synth Map.empty written)
+          | (name, mutable, written) <- recordFields shape
+          , name `notElem` named
+          ]
     [] -> []
  where
   recordKeys = canonicalKeys parsed path
@@ -132,20 +136,75 @@ typeCompletions :: Analysis -> Module -> [Text] -> [Json]
 typeCompletions known parsed parameters =
   distinctItems
     ( [simpleItem name 25 "type parameter" | name <- parameters]
+        <> [ simpleItem (locatedValue (templateName tmpl)) 22 (templateDetail tmpl)
+           | Located _ (TemplateDeclaration tmpl) <- moduleDeclarations parsed
+           ]
         <> [ simpleItem (symbolName symbol) 22 (originDetail (symbolOrigin symbol))
            | symbol <- maybe [] resolutionSymbols (analysisResolution known)
            , symbolNamespace symbol == TypeSpace
            , symbolOrigin symbol `elem` [ModuleOrigin, ImportOrigin]
+           , not ("__PuduTemplate_" `Text.isPrefixOf` symbolName symbol)
            ]
         <> [ simpleItem qualifier 9 ("module " <> moduleNameText (locatedValue (importModule imported)))
            | Located _ imported <- moduleImports parsed
            , null (importItems imported)
            , let qualifier = maybe (moduleQualifier (locatedValue (importModule imported))) locatedValue (importAlias imported)
            ]
+        <> [simpleItem name 22 detail | (name, detail) <- builtinTemplateItems]
         <> [simpleItem name 22 "type" | name <- wiredInTypeNames, name `notElem` ["Copy", "Never", "Buckets"]]
+        <> map keywordItem ["extends", "infer", "only", "without", "keyof", "typeof"]
     )
  where
   originDetail origin = if origin == ImportOrigin then "imported type" else "type"
+  templateDetail tmpl =
+    "template "
+      <> locatedValue (templateName tmpl)
+      <> "["
+      <> Text.intercalate ", " [locatedValue (templateParamName p) | Located _ p <- templateParams tmpl]
+      <> "]"
+
+builtinTemplateItems :: [(Text, Text)]
+builtinTemplateItems =
+  [ ("Partial", "template Partial[T]")
+  , ("WrapOption", "template WrapOption[T]")
+  , ("DeepOptional", "template DeepOptional[T]")
+  , ("DeepRequired", "template DeepRequired[T]")
+  , ("MakeOptional", "template MakeOptional[T, #{keys}]")
+  , ("MakeRequired", "template MakeRequired[T, #{keys}]")
+  , ("Readonly", "template Readonly[T]")
+  , ("Mutable", "template Mutable[T]")
+  , ("DeepReadonly", "template DeepReadonly[T]")
+  , ("DeepMutable", "template DeepMutable[T]")
+  , ("SetReadonly", "template SetReadonly[T, #{keys}]")
+  , ("SetMutable", "template SetMutable[T, #{keys}]")
+  , ("FieldOf", "template FieldOf[T, #{field}]")
+  , ("Merge", "template Merge[A, B]")
+  , ("OmitNever", "template OmitNever[T]")
+  , ("DeepOmit", "template DeepOmit[T, #{keys}]")
+  , ("DeepPick", "template DeepPick[T, #{keys}]")
+  , ("ReturnType", "template ReturnType[F]")
+  , ("Params", "template Params[F]")
+  , ("SyncFn", "template SyncFn[F]")
+  , ("AsyncFn", "template AsyncFn[F]")
+  , ("PureFn", "template PureFn[F]")
+  , ("RouteParams", "template RouteParams[\"/path/:param\"]")
+  , ("PrefixKeys", "template PrefixKeys[T, \"prefix_\"]")
+  , ("SuffixKeys", "template SuffixKeys[T, \"_suffix\"]")
+  , ("SnakeKeys", "template SnakeKeys[T]")
+  , ("CamelKeys", "template CamelKeys[T]")
+  , ("QueryParams", "template QueryParams[\"a,b\"]")
+  , ("TupleConcat", "template TupleConcat[A, B]")
+  , ("TuplePush", "template TuplePush[T, X]")
+  , ("TupleUnshift", "template TupleUnshift[X, T]")
+  , ("TupleReverse", "template TupleReverse[T]")
+  , ("TupleHead", "template TupleHead[T]")
+  , ("TupleTail", "template TupleTail[T]")
+  , ("TupleInit", "template TupleInit[T]")
+  , ("TupleLast", "template TupleLast[T]")
+  , ("TupleZip", "template TupleZip[A, B]")
+  , ("Packed", "template Packed[T]")
+  , ("VariantPayload", "template VariantPayload[S, #{Variant}]")
+  ]
 
 distinctItems :: [Json] -> [Json]
 distinctItems = go Set.empty
@@ -279,6 +338,7 @@ scopeCompletions written known agrees before =
         <> imported
         <> map preludeItem preludeItems
         <> map keywordItem keywords
+        <> [simpleItem name 22 detail | (name, detail) <- builtinTemplateItems]
         <> [simpleItem name 22 "type" | name <- wiredInTypeNames, name `notElem` ["Copy", "Never", "Buckets"]]
     )
  where
@@ -297,12 +357,18 @@ scopeCompletions written known agrees before =
     , symbolOrigin symbol `elem` [ParameterOrigin, LocalOrigin, PatternOrigin]
     , symbolNamespace symbol == ValueSpace
     ]
-  typeNear start = maybe "" renderType (typesFor start >>= narrowestAt start)
+  synth = maybe Map.empty syntheticRecords (analysisModule known)
+  typeNear start = maybe "" (unfoldSyntheticInText synth . renderType) (typesFor start >>= narrowestAt start)
   typesFor start
     | isJust (analysisTypes written) = analysisTypes written
     | start < agrees = analysisTypes known
     | otherwise = Nothing
-  fileEntries = [entry | entry <- indexEntries (analysisFileIndex known), not (isMember (docKind entry))]
+  fileEntries =
+    [ entry
+    | entry <- indexEntries (analysisFileIndex known)
+    , not (isMember (docKind entry))
+    , not ("__PuduTemplate_" `Text.isPrefixOf` docName entry)
+    ]
   declared = Set.fromList (map docName fileEntries)
   declarations =
     map completionItem fileEntries
@@ -310,6 +376,7 @@ scopeCompletions written known agrees before =
          | symbol <- symbols
          , symbolOrigin symbol `elem` [ModuleOrigin, VariantOrigin]
          , not (Set.member (symbolName symbol) declared)
+         , not ("__PuduTemplate_" `Text.isPrefixOf` symbolName symbol)
          ]
   imported =
     [simpleItem alias 9 ("module " <> moduleNameText owner) | (alias, owner) <- qualifiers]
@@ -387,6 +454,7 @@ keywords =
   , "in", "while", "loop", "break", "continue", "return", "type", "enum"
   , "struct", "trait", "impl", "where", "unsafe", "foreign", "dynamic"
   , "async", "await", "with", "scope", "comptime", "macro", "derive", "derives"
+  , "template", "extends", "infer", "only", "without", "keyof", "typeof"
   , "true", "false", "null"
   ]
 
@@ -429,7 +497,8 @@ fieldCompletions value typeValue = case throughReferenceType typeValue of
   NominalType identity arguments
     | Just shape <- Map.lookup (nominalKey identity) (analysisRecords value) ->
         let substitutions = Map.fromList (zip (recordTypeParams shape) arguments)
-         in [ simpleItem name 5 ((if mutable then "mut " else "") <> renderTypeSyntax substitutions written)
+            synth = maybe Map.empty syntheticRecords (analysisModule value)
+         in [ simpleItem name 5 ((if mutable then "mut " else "") <> renderTypeSyntaxUnfolding synth substitutions written)
             | (name, mutable, written) <- recordFields shape
             ]
   _ -> []

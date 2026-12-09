@@ -1,0 +1,309 @@
+/** @Std.Types — everyday compile-time type algebra facade; specialized submodules live in `Std.Types.{Record,Function,Tuple,Union,Logic,Web,Ui}`. Names inside a template resolve where the template is declared, and a record shape a template nests takes the name of the first top-level record declaration with that shape in the using module, so `type Kept = Pick[User, #{ id }]` lets a program build the `kept` field of `Split[User, #{ id }]`. */
+@since("0.1.5")
+module Std.Types
+
+/// Keep only the fields of `T` named in `K`, rejecting unknown keys with `E1071`.
+@since("0.1.5")
+export template Pick[T, K] {
+  T only K
+}
+
+/// Remove the fields of `T` named in `K`, rejecting unknown keys with `E1071`.
+@since("0.1.5")
+export template Omit[T, K] {
+  T without K
+}
+
+/// Merge two records into one flat record, rejecting colliding field names with `E1070`.
+@since("0.1.5")
+export template Merge[A, B] {
+  A & B
+}
+
+/// Merge three records into one flat record, rejecting colliding field names with `E1070`.
+@since("0.1.5")
+export template Merge3[A, B, C] {
+  (A & B) & C
+}
+
+/// Drop the keys `K` from `T` and merge `Replacement` in their place without field collision.
+@since("0.1.5")
+export template Overwrite[T, K, Replacement] {
+  (T without K) & Replacement
+}
+
+/// Partition `T` into a two-field record holding its `kept` projection and complementary `rest`; declare `type Kept = Pick[T, K]` and `type Rest = Omit[T, K]` to build the parts.
+@since("0.1.5")
+export template Split[T, K] {
+  { kept: T only K, rest: T without K }
+}
+
+/// Remove keys `K` from `T` and make every remaining field shallowly optional.
+@since("0.1.5")
+export template Patch[T, K] {
+  Partial[T without K]
+}
+
+/// Remove keys `K` from `T` and make every remaining nested field deeply optional.
+@since("0.1.5")
+export template DeepPatch[T, K] {
+  DeepOptional[T without K]
+}
+
+/// Wrap only the fields of `T` listed in `K` in `Option[...]`.
+@since("0.1.5")
+export template OptionalKeys[T, K] {
+  MakeOptional[T, K]
+}
+
+/// Unwrap `Option[...]` on only the fields of `T` listed in `K`.
+@since("0.1.5")
+export template RequiredKeys[T, K] {
+  MakeRequired[T, K]
+}
+
+/// Remove every field of `T` whose type is `Never`.
+@since("0.1.5")
+export template Compact[T] {
+  OmitNever[T]
+}
+
+/// Extract the declared type of the single field `K` from record `T`.
+@since("0.1.5")
+export template At[T, K] {
+  FieldOf[T, K]
+}
+
+/// Replace every field's type in `T` with `V` while preserving all field names.
+@since("0.1.5")
+export template MapTo[T, V] {
+  { for K in keyof T => K: V }
+}
+
+/// Lift `T` into a mutable, shallowly optional staging record.
+@since("0.1.5")
+export template Staging[T] {
+  Mutable[Partial[T]]
+}
+
+/// Freeze a draft record into a deeply required, immutable snapshot.
+@since("0.1.5")
+export template Committed[T] {
+  Readonly[DeepRequired[T]]
+}
+
+/// Strip `Secrets` from `T` and make every remaining field immutable.
+@since("0.1.5")
+export template PublicView[T, Secrets] {
+  Readonly[T without Secrets]
+}
+
+/// Map every field of `T` to `Option[Str]` for per-field validation errors.
+@since("0.1.5")
+export template FormErrors[T] {
+  { for K in keyof T => K: Option[Str] }
+}
+
+/// Map every field of `T` to `Bool` for dirty or touched form flags.
+@since("0.1.5")
+export template BoolFlags[T] {
+  { for K in keyof T => K: Bool }
+}
+
+/// Extract the parameter tuple type of function type `F`.
+@since("0.1.5")
+export template FnParams[F] {
+  Params[F]
+}
+
+/// Extract the return type of function type `F` (`async fn` yields `Task[R]`).
+@since("0.1.5")
+export template FnReturn[F] {
+  ReturnType[F]
+}
+
+/// Unwrap `Task[R]` from an `async fn` return type, or preserve a sync return type.
+@since("0.1.5")
+export template FnUnwrapAsync[F] {
+  ReturnType[F] extends Task[infer R] ? R: ReturnType[F]
+}
+
+/// Extract the `Ok` payload type from a function returning `Result[O, E]`.
+@since("0.1.5")
+export template FnReturnOk[F] {
+  ReturnType[F] extends Result[infer O, _] ? O: Never
+}
+
+/// Extract the `Err` payload type from a function returning `Result[O, E]`.
+@since("0.1.5")
+export template FnReturnErr[F] {
+  ReturnType[F] extends Result[_, infer E] ? E: Never
+}
+
+/// Extract the first parameter type of function type `F`.
+@since("0.1.5")
+export template FnFirstArg[F] {
+  Params[F] extends(infer A, _) ? A: Params[F]
+}
+
+/// Extract the second parameter type of a two-argument function type `F`.
+@since("0.1.5")
+export template FnSecondArg[F] {
+  Params[F] extends(_, infer B) ? B: Never
+}
+
+/// Extract the first element type of a 2-tuple.
+@since("0.1.5")
+export template Head2[T] {
+  T extends(infer H, _) ? H: Never
+}
+
+/// Extract the second element type of a 2-tuple.
+@since("0.1.5")
+export template Last2[T] {
+  T extends(_, infer L) ? L: Never
+}
+
+/// Extract the first element type of a 3-tuple.
+@since("0.1.5")
+export template Head3[T] {
+  T extends(infer H, _, _) ? H: Never
+}
+
+/// Extract the middle element type of a 3-tuple.
+@since("0.1.5")
+export template Mid3[T] {
+  T extends(_, infer M, _) ? M: Never
+}
+
+/// Extract the third element type of a 3-tuple.
+@since("0.1.5")
+export template Last3[T] {
+  T extends(_, _, infer L) ? L: Never
+}
+
+/// Swap the two element types of a 2-tuple `(A, B)` into `(B, A)`.
+@since("0.1.5")
+export template Swap[T] {
+  T extends(infer A, infer B) ?(B, A): Never
+}
+
+/// Prepend `X` onto a 2-tuple `(A, B)` to form `(X, A, B)`, or pair `(X, T)` otherwise.
+@since("0.1.5")
+export template Prepend[X, T] {
+  T extends(infer A, infer B) ?(X, A, B): (X, T)
+}
+
+/// Append `X` onto a 2-tuple `(A, B)` to form `(A, B, X)`, or pair `(T, X)` otherwise.
+@since("0.1.5")
+export template Append[T, X] {
+  T extends(infer A, infer B) ?(A, B, X): (T, X)
+}
+
+/// Extract the element type `E` of `Array[E]`.
+@since("0.1.5")
+export template ArrayElem[T] {
+  T extends Array[infer E] ? E: Never
+}
+
+/// Flatten one level of nested `Array[Array[E]]` into `Array[E]`.
+@since("0.1.5")
+export template FlattenArray[T] {
+  T extends Array[Array[infer E]] ? Array[E]: T
+}
+
+/// Unwrap one `Option[U]` layer into `U`, leaving non-optional types unchanged.
+@since("0.1.5")
+export template NonNullable[T] {
+  T extends Option[infer U] ? U: T
+}
+
+/// Wrap `T` in `Option[T]` idempotently.
+@since("0.1.5")
+export template Nullable[T] {
+  WrapOption[T]
+}
+
+/// Make every record-payload variant field of sum type `S` optional idempotently.
+@since("0.1.5")
+export template PartialSum[S] {
+  Partial[S]
+}
+
+/// Extract the `Ok` type of `Result[O, E]`, or evaluate to `Fallback` (default `Never`).
+@since("0.1.5")
+export template UnwrapResult[R, Fallback = Never] {
+  R extends Result[infer O, _] ? O: Fallback
+}
+
+/// Extract the resolved type `R` of `Task[R]`, leaving non-task types unchanged.
+@since("0.1.5")
+export template UnwrapTask[T] {
+  T extends Task[infer R] ? R: T
+}
+
+/// Replace `Never` with `Default`, leaving all inhabited types unchanged.
+@since("0.1.5")
+export template FallbackIfNever[T, Default] {
+  T extends Never ? Default: T
+}
+
+/// Evaluate to `Then` when `T` structurally extends `Bound`, or `Else` otherwise.
+@since("0.1.5")
+export template IfExtends[T, Bound, Then, Else] {
+  T extends Bound ? Then: Else
+}
+
+/// Extract `X` when both `a` and `b` fields of `T` share the exact same type `X`.
+@since("0.1.5")
+export template SamePair[T] {
+  T extends{a: infer X, b: infer X} ? X: Never
+}
+
+/// Extract the `owner` field type from any record whose `owner` carries `id: Int`.
+@since("0.1.5")
+export template OwnerOf[T extends{owner: infer O extends{id: Int}}] {
+  O
+}
+
+/// Return `T` unchanged; serves as the identity element for template composition.
+@since("0.1.5")
+export template Identity[T] {
+  T
+}
+
+/// Make only the fields of `T` listed in `K` optional (`Option[...]`).
+@since("0.1.5")
+export template SetOptional[T, K] {
+  MakeOptional[T, K]
+}
+
+/// Make only the fields of `T` listed in `K` required by unwrapping `Option[...]`.
+@since("0.1.5")
+export template SetRequired[T, K] {
+  MakeRequired[T, K]
+}
+
+/// Recursively strip `mut` from all fields of `T` and nested records.
+@since("0.1.5")
+export template ReadonlyDeep[T] {
+  DeepReadonly[T]
+}
+
+/// Recursively mark all fields of `T` and nested records as `mut`.
+@since("0.1.5")
+export template WritableDeep[T] {
+  DeepMutable[T]
+}
+
+/// Reverse a 3-tuple `(A, B, C)` into `(C, B, A)`.
+@since("0.1.5")
+export template Reverse3[T] {
+  T extends(infer A, infer B, infer C) ?(C, B, A): Never
+}
+
+/// Return `T` unchanged: `&`, `only`, and `without` already produce one flat record, so this only names the result at a use site.
+@since("0.1.5")
+export template Simplify[T] {
+  T
+}

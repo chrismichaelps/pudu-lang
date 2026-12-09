@@ -8,6 +8,7 @@ syn keyword puduKeyword module import export as let var const mut fn async retur
 syn keyword puduKeyword if else match case for in while loop break continue
 syn keyword puduKeyword type enum struct trait impl where await task spawn
 syn keyword puduKeyword comptime macro unsafe with scope dynamic attribute derive derives
+syn keyword puduKeyword template extends infer only without keyof typeof
 syn keyword puduBoolean true false null
 
 syn match puduType "\<[A-Z][A-Za-z0-9_]*\>"

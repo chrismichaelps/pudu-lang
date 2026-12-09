@@ -145,8 +145,10 @@ declarationTypes declaration = case declaration of
   FunctionDeclaration value -> signature value
   TypeDeclaration value -> case locatedValue (typeDefinition value) of
     RecordDefinition fields -> map (fieldType . locatedValue) fields
+    ExtendedRecordDefinition base fields -> base : map (fieldType . locatedValue) fields
     SumDefinition variants -> concatMap (payload . variantPayload . locatedValue) variants
     AliasDefinition target -> [target]
+    RefinedDefinition target _ -> [target]
     InvalidDefinition -> []
   _ -> []
  where

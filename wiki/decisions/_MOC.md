@@ -5,6 +5,7 @@ tags: [moc, adr]
 
 # Decision Map
 
+- [[ADR-0034-templates-and-extends]] — accepted: compile-time `template` declarations, `extends` record/bound algebra, `infer` pattern extraction, `only`/`without`, and standard type templates expanding to flat nominal Pudu types.
 - [[ADR-0033-ark-on-its-own-branch]] — accepted: the engine namespace moves to the `ark` branch; dev and main ship only `Std`.
 - [[ADR-0032-api-lifecycle]] — proposed: lifecycle through declared attributes, target versions from the manifest, a removal ledger and a compatibility check (#1084).
 - [[ADR-0031-compiled-native-execution]] — proposed: direct calls, compiled views and one-crossing frames for native execution.

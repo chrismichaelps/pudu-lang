@@ -158,8 +158,7 @@ XML sitemap covers the current catalogue while it remains below the protocol's 5
 ## Grill Log
 
 - **Q:** Reimplement requests or search in JavaScript for Vercel? **A:** No. _Rationale:_ the product
-  is evidence that Pudu can serve its own production documentation surface. _Rejected:_ a Node or
-  React adapter with duplicate routing, ranking, or rendering.
+  is evidence that Pudu can serve its own production documentation surface. _Rejected:_ a separate client-side adapter with duplicate routing, ranking, or rendering.
 - **Q:** Load the catalogue for every invocation? **A:** No. _Rationale:_ the Pudu function loads it
   before entering the Lambda invocation loop, so warm invocations reuse the same values. _Rejected:_
   repeated catalogue decoding inside the request callback.

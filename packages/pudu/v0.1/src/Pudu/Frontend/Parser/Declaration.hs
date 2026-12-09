@@ -10,6 +10,7 @@ import Pudu.Frontend.Parser.Declaration.Function (parseFunction)
 import Pudu.Frontend.Parser.Declaration.Import (parseImport)
 import Pudu.Frontend.Parser.Declaration.Macro (parseMacro)
 import Pudu.Frontend.Parser.Declaration.Foreign (parseForeign)
+import Pudu.Frontend.Parser.Declaration.Template (parseTemplate)
 import Pudu.Frontend.Parser.Declaration.Trait (parseImpl, parseTrait)
 import Pudu.Frontend.Parser.Declaration.Type (parseTypeDeclaration)
 import Pudu.Frontend.Parser.Name (parseModuleName)
@@ -140,6 +141,8 @@ parseTopDeclaration _ = do
     {-| `attribute` declares what `@name` means, and like `derive` it is
         special only at a declaration start. -}
     Identifier "attribute" -> parseAttributeDeclaration visibility
+    {-| `template` declares a pure compile-time type transformer. -}
+    Identifier "template" -> parseTemplate attributes visibility
     Keyword reserved | isReservedDeclaration reserved -> reservedDeclaration
     _ -> unexpectedModuleToken
   admitAttributes (not (null trailing)) attributes declaration
@@ -166,6 +169,7 @@ admitAttributes misplaced attributes located@(Located at declaration) =
 attached :: [Located Attribute] -> Declaration -> Maybe Declaration
 attached attributes declaration = case declaration of
   TypeDeclaration _ -> Just declaration
+  TemplateDeclaration _ -> Just declaration
   FunctionDeclaration value -> Just (FunctionDeclaration value{functionAttributes = attributes})
   TraitDeclaration value -> Just (TraitDeclaration value{traitAttributes = attributes})
   ImplDeclaration value -> Just (ImplDeclaration value{implAttributes = attributes})

@@ -64,8 +64,7 @@ updates follow the same balancing rules.
   and leaves the old map intact. A sorted array makes building a map quadratic,
   and a hash table loses the key order that rendering, iteration and equality
   depend on.
-- **Q:** Which balancing? **A:** Heights may differ by two, as in OCaml's
-  `Map`: fewer rotations, the same logarithmic bound. The shape is invisible to
+- **Q:** Which balancing? **A:** Heights may differ by two: fewer rotations, the same logarithmic bound. The shape is invisible to
   programs; only the order is observable.
 - **Q:** Recursion depth? **A:** Bounded by the height, under a hundred for any
   map that fits in memory.

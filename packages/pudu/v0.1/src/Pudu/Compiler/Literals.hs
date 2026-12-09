@@ -345,6 +345,14 @@ instance Walk DeriveRequest
 instance Walk ComptimeFor
 instance Walk Parameter
 instance Walk TypeSyntax
+instance Walk Template
+instance Walk TemplateParam
+instance Walk TemplateBody
+instance Walk TemplateFieldFilter
+instance Walk TemplateKeyTarget
+instance Walk TemplateMatchArm
+instance Walk TemplatePattern
+instance Walk TemplateTypeExpr
 instance Walk FunctionBody
 instance Walk Block
 instance Walk Statement

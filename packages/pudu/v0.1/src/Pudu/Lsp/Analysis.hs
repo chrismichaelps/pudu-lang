@@ -21,7 +21,9 @@ import qualified Data.Text.Encoding as Encoding
 import Pudu.Compiler (CompileContext (..), CompileResult (..), recoveredSyntax)
 import Pudu.Doc (DocIndex, buildIndexFrom)
 import Pudu.Frontend.Expand (expandModule)
-import Pudu.Frontend.Syntax.Tree (Module)
+import Pudu.Frontend.Syntax.Located (Located (..))
+import Pudu.Frontend.Syntax.Name (moduleNameText, moduleQualifier)
+import Pudu.Frontend.Syntax.Tree (Declaration (..), Import (..), Module (..), Template (..), Visibility (Exported))
 import Pudu.Frontend.Token (Token (..), TokenKind (..))
 import Pudu.Semantic (Resolution, resolveModule, resolveModuleWith)
 import Pudu.Type (TypeInfo, deriveDefinitionTypes, overlayTypes)
@@ -38,7 +40,7 @@ import Pudu.Lsp.Context (declaredModule)
 import Pudu.Lsp.Diagnostics (elsewhereFor)
 import Pudu.Lsp.Documents (Analysis (..), DeclaredMethod)
 import Pudu.Lsp.Shapes (programRecords, programSums, programTraits)
-import Pudu.Source (Source, SourceName (..), newSource, sourceName)
+import Pudu.Source (Source, SourceName (..), Span, newSource, sourceName, sourceText, spanStart, unOffset)
 import Pudu.Type.Value (nominalKey)
 import System.Directory (doesDirectoryExist, doesFileExist, getCurrentDirectory)
 import System.FilePath (addTrailingPathSeparator, normalise, takeDirectory, (</>))
@@ -103,6 +105,7 @@ analyseOver overlay root uri content = do
             | dependency <- Map.elems (programNamedSources program)
             , sourceName dependency /= sourceName source
             ]
+      , analysisTemplates = collectVisibleTemplates source (snd recovered) program
       }
 
 {-| The document as written, when it uses derive syntax: its tree with the
@@ -244,3 +247,73 @@ decodeUri input = either (const input) id (Encoding.decodeUtf8' (ByteString.pack
     | scalar >= 'a' && scalar <= 'f' = Just (fromEnum scalar - fromEnum 'a' + 10)
     | scalar >= 'A' && scalar <= 'F' = Just (fromEnum scalar - fromEnum 'A' + 10)
     | otherwise = Nothing
+
+{-| Collect all `template` declarations visible to the current document (both
+    local templates and imported `export template` declarations from modules in
+    `programNamedSources`), along with their preceding `///` doc comments. -}
+collectVisibleTemplates :: Source -> Maybe Module -> ProgramResult -> Map Text (Text, Template, Maybe Text)
+collectVisibleTemplates rootSource maybeMod program = case maybeMod of
+  Nothing -> Map.empty
+  Just modVal ->
+    let selfModText = moduleNameText (locatedValue (moduleName modVal))
+        localMap =
+          Map.fromList
+            [ (locatedValue (templateName t), (selfModText, t, docCommentAbove (sourceText rootSource) sp))
+            | Located sp (TemplateDeclaration t) <- moduleDeclarations modVal
+            ]
+        importedMap = Map.unions (map fromImport (moduleImports modVal))
+     in Map.union localMap importedMap
+ where
+  fromImport (Located _ imp) =
+    let targetMod = locatedValue (importModule imp)
+        modText = moduleNameText targetMod
+     in case Map.lookup targetMod (programNamedSources program) of
+          Nothing -> Map.empty
+          Just depSource ->
+            case snd (recoveredSyntax depSource) of
+              Nothing -> Map.empty
+              Just depMod ->
+                let exported =
+                      Map.fromList
+                        [ (locatedValue (templateName t), (modText, t, docCommentAbove (sourceText depSource) sp))
+                        | Located sp (TemplateDeclaration t) <- moduleDeclarations depMod
+                        , templateVisibility t == Exported
+                        ]
+                 in case importItems imp of
+                      [] ->
+                        let qual = maybe (moduleQualifier targetMod) locatedValue (importAlias imp)
+                         in Map.mapKeys (\k -> qual <> "." <> k) exported
+                      items ->
+                        Map.fromList
+                          [ (nm, entry)
+                          | Located _ nm <- items
+                          , Just entry <- [Map.lookup nm exported]
+                          ]
+
+{-| Extract contiguous `///` doc comment lines immediately preceding a
+    declaration (skipping `@...` attribute lines right above the declaration). -}
+docCommentAbove :: Text -> Span -> Maybe Text
+docCommentAbove content sp =
+  let prefix = Text.take (unOffset (spanStart sp)) content
+      rawLines = Text.lines prefix
+      prevLines =
+        reverse $
+          if "\n" `Text.isSuffixOf` prefix
+            then rawLines
+            else initSafe rawLines
+      afterAttrs = dropWhile isAttrOrBlank prevLines
+      docLines = reverse (takeWhile isDocLine afterAttrs)
+      cleaned = map stripDocPrefix docLines
+   in if null cleaned
+        then Nothing
+        else Just (Text.stripEnd (Text.unlines cleaned))
+ where
+  initSafe [] = []
+  initSafe xs = init xs
+  isAttrOrBlank ln =
+    let t = Text.stripStart ln
+     in Text.null t || "@" `Text.isPrefixOf` t
+  isDocLine ln = "///" `Text.isPrefixOf` Text.stripStart ln
+  stripDocPrefix ln =
+    let after = fromMaybe "" (Text.stripPrefix "///" (Text.stripStart ln))
+     in fromMaybe after (Text.stripPrefix " " after)
