@@ -239,6 +239,13 @@ Resolved Grill Log:
 - **Q:** Why split on any run of carriage returns rather than one optional `\r`? **A:** Through `simctl launch --console-pty` a host line ending in `\r\n` can arrive as `\r\r\n`. Splitting on a single optional `\r` left one on every line, so label checks failed while the log, which drops carriage returns, showed matching text.
   _Rejected:_ retrying the launch, which would hide the mismatch rather than read the text the host printed.
 
+## Launch exit status (#1155)
+
+`launch` accepts any launch whose output carries the app's status line, even when `simctl launch` exits non-zero. An app that prints its status and returns can be gone before the simulator finishes the launch, and `simctl` then exits 3 ("the process did launch, but has since exited"). Only a launch that timed out or printed no status line is retried; a non-zero exit is reported with its code and output.
+
+Resolved Grill Log:
+- **Q:** Why not trust simctl's exit code? **A:** It reports whether the launch request completed, not whether the app ran; the status line the app prints is the proof (refs #1155).
+
 ## Referenced by
 
 - **Q:** Where do foreign-interface apps live? **A:** `test/ios-foreign-apps.mjs`; the smoke
