@@ -34,7 +34,8 @@
     "return" "if" "else" "match" "case" "for" "in" "while" "loop" "break"
     "continue" "type" "enum" "struct" "trait" "impl" "where" "await" "task"
     "spawn" "comptime" "macro" "unsafe" "with" "scope" "dynamic" "attribute"
-    "derive" "derives")
+    "derive" "derives" "template" "extends" "infer" "only" "without" "keyof"
+    "typeof")
   "Reserved words.")
 
 (defvar pudu-mode-syntax-table

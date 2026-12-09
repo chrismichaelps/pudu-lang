@@ -200,7 +200,7 @@
 					<key>name</key>
 					<string>keyword.control.pudu</string>
 					<key>match</key>
-					<string>\b(module|import|export|as|let|var|const|mut|fn|async|return|if|else|match|case|for|in|while|loop|break|continue|type|enum|struct|trait|impl|where|await|task|spawn|comptime|macro|unsafe|with|scope|dynamic)\b</string>
+					<string>\b(module|import|export|as|let|var|const|mut|fn|async|return|if|else|match|case|for|in|while|loop|break|continue|type|enum|struct|trait|impl|where|await|task|spawn|comptime|macro|unsafe|with|scope|dynamic|template|extends|infer|only|without|keyof|typeof)\b</string>
 				</dict>
 			</array>
 		</dict>
@@ -286,7 +286,7 @@
 				</dict>
 				<dict>
 					<key>match</key>
-					<string>\b(type|trait|enum|struct)\s+([A-Z][A-Za-z0-9_]*)</string>
+					<string>\b(type|trait|enum|struct|template)\s+([A-Z][A-Za-z0-9_]*)</string>
 					<key>captures</key>
 					<dict>
 						<key>1</key>
