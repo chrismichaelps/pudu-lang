@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-08 — Sequence patterns count toward match coverage
+
+- A match on an array is decided by the lengths its sequence patterns name (`Pudu.Type.Exhaust`), so `[]` with `[_, ..]` needs no wildcard arm. Nested element patterns such as `[Some(a), ..]` are decided by the element type. Refs #1143. [[src/Pudu/Type/Exhaust]]
+
 ## 2026-12-08 — Targeted syntax guidance for compound assignment, `++`/`--`, `t.0`, `(x) => ...`, and `'text'`
 
 - [[Parser Expression]] now diagnoses compound assignments (`+=`, `-=`, etc.), adjacent postfix `++`/`--` (preserving spaced `a - -b`), and arrow functions `(x) => ...` outside `match` arm guards (gated by `inMatchGuard` in [[Parser State]]) with `E1040` and concrete Pudu replacements.
