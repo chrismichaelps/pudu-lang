@@ -814,20 +814,23 @@ ${body}
   }
 }
 
-/* The app's own status line proves it ran to completion. Only a launch that
-   timed out or reported nothing is retried; any reported output is final. */
+/* The app's own status line proves it ran to completion, so output carrying
+   it is final even when `simctl` exits 3 because the app returned before
+   FrontBoard finished the launch. Only a launch that timed out or reported no
+   status line is retried. */
 function launch(device, bundle, prefix, status, environment = {}) {
   const failures = [];
   for (let attempt = 1; attempt <= launchAttempts; attempt += 1) {
     try {
       const launched = timedLaunch(device, bundle, attempt, { ...process.env, ...environment });
       if (launched.error) throw new Error(`simctl launch ${bundle}: ${launched.error.code ?? launched.error.message} after ${simulatorTimeout} ms`);
-      if (launched.status !== 0) throw new Error(`simctl launch ${bundle} (exit ${launched.status}):\n${launched.stdout}${launched.stderr}`);
       const output = launched.stdout;
       // A pseudo-terminal turns a host's `\r\n` into `\r\r\n`.
       const lines = output.split(/\r*\n/u).filter((line) => line.startsWith(prefix));
       if (lines.some((line) => line.startsWith(status))) return lines;
-      failures.push(`attempt ${attempt}: no ${status} line:\n${output}`);
+      failures.push(launched.status === 0
+        ? `attempt ${attempt}: no ${status} line:\n${output}`
+        : `attempt ${attempt}: simctl launch ${bundle} (exit ${launched.status}):\n${output}${launched.stderr}`);
     } catch (problem) {
       failures.push(`attempt ${attempt}: ${problem.message}`);
     }
