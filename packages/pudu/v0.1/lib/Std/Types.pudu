@@ -271,3 +271,33 @@ export template OwnerOf[T extends{owner: infer O extends{id: Int}}] {
 export template Identity[T] {
   T
 }
+
+/// Alias for `OptionalKeys` matching `type-fest`'s `SetOptional`.
+@since("0.1.5")
+export template SetOptional[T, K] {
+  MakeOptional[T, K]
+}
+
+/// Alias for `RequiredKeys` matching `type-fest`'s `SetRequired`.
+@since("0.1.5")
+export template SetRequired[T, K] {
+  MakeRequired[T, K]
+}
+
+/// Recursively strip `mut` from all fields of `T` and nested records.
+@since("0.1.5")
+export template ReadonlyDeep[T] {
+  DeepReadonly[T]
+}
+
+/// Recursively mark all fields of `T` and nested records as `mut`.
+@since("0.1.5")
+export template WritableDeep[T] {
+  DeepMutable[T]
+}
+
+/// Reverse a 3-tuple `(A, B, C)` into `(C, B, A)`.
+@since("0.1.5")
+export template Reverse3[T] {
+  T extends(infer A, infer B, infer C) ?(C, B, A): Never
+}

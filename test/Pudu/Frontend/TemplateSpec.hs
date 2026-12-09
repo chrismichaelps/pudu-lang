@@ -327,19 +327,25 @@ testStdTypesLibrary = do
   let body =
         Text.unlines
           [ "module StdTypesTest"
-          , "import Std.Types { Pick, Omit, Overwrite, Split, FnReturnOk, FnUnwrapAsync, Swap, NonNullable, IfExtends }"
+          , "import Std.Types { Pick, Omit, Overwrite, Split, SetOptional, SetRequired, ReadonlyDeep, WritableDeep, Reverse3, FnReturnOk, FnUnwrapAsync, Swap, NonNullable, IfExtends }"
           , "import Std.Types.Record as Rec"
           , "import Std.Types.Function { FirstArg, SecondArg }"
-          , "import Std.Types.Tuple { RotateLeft3, Zip2, FlattenArray2 }"
+          , "import Std.Types.Tuple { RotateLeft3, Zip2, FlattenArray2, Reverse4, Tail3, Init3 }"
           , "import Std.Types.Union { UnwrapResult }"
           , "import Std.Types.Logic { OwnerOf, SamePair, Identity }"
           , "type Base = { id: Int, createdAt: Int }"
-          , "type Extra = { name: Str, secret: Str, dead: Never }"
+          , "type Extra = { mut name: Str, secret: Str, dead: Never }"
           , "type User = Rec.Compact[Rec.Merge[Base, Extra]]"
           , "type PublicUser = Omit[User, #{secret}]"
           , "type ShortUser = Pick[PublicUser, #{id, name}]"
           , "type ReplacedId = Overwrite[ShortUser, #{id}, { id: Str }]"
           , "type SplitUser = Split[ShortUser, #{id}]"
+          , "type OptName = SetOptional[ShortUser, #{name}]"
+          , "type ReqName = SetRequired[OptName, #{name}]"
+          , "type FrozenDeep = ReadonlyDeep[ShortUser]"
+          , "type MutDeep = WritableDeep[FrozenDeep]"
+          , "type MutNameOnly = Rec.SetMutableFields[FrozenDeep, #{name}]"
+          , "type RoNameOnly = Rec.SetReadonlyFields[MutDeep, #{name}]"
           , "type AuditedUser = Rec.Versioned[PublicUser]"
           , "type SoftUser = Rec.SoftDeletable[PublicUser]"
           , "fn load(uid: Int, flag: Bool) -> Result[Str, Int] { Ok(\"ok\") }"
@@ -348,6 +354,10 @@ testStdTypesLibrary = do
           , "type Arg2 = SecondArg[typeof load]"
           , "type AsyncOut = FnUnwrapAsync[async fn(Int) -> Int]"
           , "type Swapped = Swap[(Int, Str)]"
+          , "type Rev3 = Reverse3[(Int, Str, Bool)]"
+          , "type Rev4 = Reverse4[(Int, Str, Bool, Int)]"
+          , "type T3 = Tail3[(Int, Str, Bool)]"
+          , "type I3 = Init3[(Int, Str, Bool)]"
           , "type Rotated = RotateLeft3[(Int, Str, Bool)]"
           , "type Zipped = Zip2[(Int, Str), (Bool, Int)]"
           , "type Flat2 = FlattenArray2[Array[Array[Array[Int]]]]"
@@ -362,6 +372,10 @@ testStdTypesLibrary = do
           , "  let u = PublicUser{ id: 10, createdAt: 100, name: \"Ada\" }"
           , "  let rep = ReplacedId{ name: \"Ada\", id: \"usr_10\" }"
           , "  let aud = AuditedUser{ id: 10, createdAt: 100, name: \"Ada\", version: 2, updatedBy: \"sys\" }"
+          , "  let r3: Rev3 = (true, \"a\", 1)"
+          , "  let r4: Rev4 = (2, false, \"b\", 3)"
+          , "  let t3: T3 = (\"c\", true)"
+          , "  let i3: I3 = (4, \"d\")"
           , "  let a1: Arg1 = 1"
           , "  let a2: Arg2 = true"
           , "  let okv: LoadOk = \"ok\""
@@ -375,7 +389,7 @@ testStdTypesLibrary = do
           , "  let co: CondOk = 4"
           , "  let sm: Same = 6"
           , "  let si: SameId = 8"
-          , "  u.id + aud.version + a1 + ao + sw[1] + rot[2] + co + sm + si"
+          , "  u.id + aud.version + r3[2] + r4[0] + i3[0] + a1 + ao + sw[1] + rot[2] + co + sm + si"
           , "}"
           ]
   src <- newSource (SourceName "std-types-test.pudu") body
@@ -392,11 +406,16 @@ testLspSupport = do
           , "template PatchOf[T extends { id: Int }] {"
           , "  DeepOptional[T without { id }]"
           , "}"
+          , "template SwapPair[T] {"
+          , "  T extends (infer A, infer B) ? (B, A) : Never"
+          , "}"
           , "type User = { id: Int, name: Str }"
           , "type UserPatch = PatchOf[User]"
+          , "type Swapped = SwapPair[(Int, Str)]"
           , "type UserOpt = Partial[User]"
           , "export fn main() -> Int {"
           , "  let p = UserPatch{ name: Some(\"ok\") }"
+          , "  let s: Swapped = (\"hi\", 7)"
           , "  0"
           , "}"
           ]
@@ -407,31 +426,43 @@ testLspSupport = do
       hasTokenData = case lookupField "data" tokensJson of
         Just (JsonArray xs) -> not (null xs)
         _ -> False
-      -- Hover over `DeepOptional` on line 2
+      -- Hover over `DeepOptional`
       deepOptOffset = maybe 0 fst (findSubstring "DeepOptional" src)
       deepOptHover = hoverAt analysis deepOptOffset
       deepOptHasDoc = containsJsonText "DeepOptional" deepOptHover
-      -- Hover over `Partial` on line 6
+      -- Hover over `Partial`
       partialOffset = maybe 0 fst (findSubstring "Partial" src)
       partialHover = hoverAt analysis partialOffset
       partialHasDoc = containsJsonText "Partial" partialHover
-      -- Completion at top-level / type position
+      -- Hover over `Swapped` at its use site `let s: Swapped = ...` shows inferred `(Str, Int)`
+      swappedUseOffset = maybe 0 (\(_, e) -> e - 3) (findSubstring "let s: Swapped" src)
+      swappedHover = hoverAt analysis swappedUseOffset
+      swappedShowsInferred = containsJsonText "(Str, Int)" swappedHover
+      -- Hover over `UserPatch` at its use site `UserPatch{` shows expanded `{ name: Option[Str] }`
+      patchUseOffset = maybe 0 (\(_, e) -> e - 3) (findSubstring "let p = UserPatch" src)
+      patchHover = hoverAt analysis patchUseOffset
+      patchShowsExpanded = containsJsonText "Option[Str]" patchHover
+      -- Completion at type position
       compParams =
         JsonObject
           [ ("textDocument", JsonObject [("uri", JsonText uri)])
-          , ("position", JsonObject [("line", JsonNumber 6), ("character", JsonNumber 15)])
+          , ("position", JsonObject [("line", JsonNumber 10), ("character", JsonNumber 15)])
           ]
       compJson = completionAt docs compParams
       hasPartialComp = containsJsonText "Partial" compJson
       hasDeepOptComp = containsJsonText "DeepOptional" compJson
+      hasDeepReadonlyComp = containsJsonText "DeepReadonly" compJson
       hasExtendsComp = containsJsonText "extends" compJson
   pure $ conjoin
     [ counterexample "LSP analysis produces zero diagnostics on valid template module" (null (analysisDiagnostics analysis) === True)
     , counterexample "LSP semanticTokensFull emits token data" (hasTokenData === True)
     , counterexample "LSP hover on DeepOptional returns docs" (deepOptHasDoc === True)
     , counterexample "LSP hover on Partial returns docs" (partialHasDoc === True)
+    , counterexample ("LSP hover on Swapped shows inferred (Str, Int): " <> show swappedHover) (swappedShowsInferred === True)
+    , counterexample ("LSP hover on UserPatch shows expanded Option[Str]: " <> show patchHover) (patchShowsExpanded === True)
     , counterexample "LSP completion offers Partial" (hasPartialComp === True)
     , counterexample "LSP completion offers DeepOptional" (hasDeepOptComp === True)
+    , counterexample "LSP completion offers DeepReadonly" (hasDeepReadonlyComp === True)
     , counterexample "LSP completion offers extends" (hasExtendsComp === True)
     ]
 

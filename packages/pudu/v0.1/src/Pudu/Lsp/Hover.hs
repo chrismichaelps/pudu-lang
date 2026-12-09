@@ -6,9 +6,21 @@ import Data.Char (isAlphaNum)
 import Data.Maybe (fromMaybe)
 import qualified Data.Text as Text
 import Pudu.Doc (DocEntry (..), DocIndex (..), DocKind (..))
+import qualified Data.Map.Strict as Map
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Tree (Declaration (..), Module (..), Template (..), TemplateParam (..))
+import Pudu.Frontend.Syntax.Tree
+  ( Declaration (..)
+  , FieldDeclaration (..)
+  , Module (..)
+  , Template (..)
+  , TemplateParam (..)
+  , TypeDeclarationValue (..)
+  , TypeDefinition (..)
+  , Variant (..)
+  , VariantPayload (..)
+  )
 import Pudu.Lsp.Documents (Analysis (..))
+import Pudu.Lsp.Shapes (renderTypeSyntax)
 import Pudu.Lsp.Feature
   ( entryForSymbol
   , hoverContents
@@ -40,8 +52,51 @@ hoverAt value offset = case wordSpanAt (analysisText value) offset of
         -- A name another module exports is described as that module wrote it.
         <|> (hoverEntry Nothing value <$> (importedNameAt value offset >>= importedEntry value))
         <|> (typedHover word <$> wordType value offset start end)
+        <|> expandedTypeHoverAt value word
         <|> (hoverEntry Nothing value <$> resolvedEntry value word offset)
         <|> templateHoverAt value word
+
+{-| Show the expanded record fields, sum variants, or inferred alias target when
+    hovering over a type declared in the current module (especially types
+    produced by compile-time `template`, `extends`, or `infer` expansion). -}
+expandedTypeHoverAt :: Analysis -> Text.Text -> Maybe Json
+expandedTypeHoverAt value word = case analysisModule value of
+  Nothing -> Nothing
+  Just parsed ->
+    case [td | Located _ (TypeDeclaration td) <- moduleDeclarations parsed, locatedValue (typeName td) == word] of
+      td : _ -> Just (markdownHover (fenced (renderExpandedTypeDecl td)))
+      [] -> Nothing
+ where
+  renderExpandedTypeDecl td =
+    "type " <> locatedValue (typeName td) <> " = " <> case locatedValue (typeDefinition td) of
+      RecordDefinition fs ->
+        "{ "
+          <> Text.intercalate ", "
+              [ (if fieldMutable f then "mut " else "")
+                  <> locatedValue (fieldName f)
+                  <> ": "
+                  <> renderTypeSyntax Map.empty (fieldType f)
+              | Located _ f <- fs
+              ]
+          <> " }"
+      AliasDefinition syn -> renderTypeSyntax Map.empty syn
+      SumDefinition vs -> Text.intercalate " | " (map renderVar vs)
+      ExtendedRecordDefinition base fs ->
+        "extends " <> renderTypeSyntax Map.empty base <> " { "
+          <> Text.intercalate ", " [locatedValue (fieldName f) <> ": " <> renderTypeSyntax Map.empty (fieldType f) | Located _ f <- fs]
+          <> " }"
+      InvalidDefinition -> "?"
+  renderVar (Located _ v) =
+    locatedValue (variantName v) <> case variantPayload v of
+      UnitPayload -> ""
+      TuplePayload ts -> "(" <> Text.intercalate ", " (map (renderTypeSyntax Map.empty) ts) <> ")"
+      RecordPayload fs ->
+        " { "
+          <> Text.intercalate ", "
+              [ locatedValue (fieldName f) <> ": " <> renderTypeSyntax Map.empty (fieldType f)
+              | Located _ f <- fs
+              ]
+          <> " }"
 
 templateHoverAt :: Analysis -> Text.Text -> Maybe Json
 templateHoverAt value word =
@@ -81,6 +136,10 @@ builtinTemplateDocs =
   , ("MakeRequired", ("template MakeRequired[T, #{keys}]", "Unwraps `Option[...]` on only the listed fields of record `T`."))
   , ("Readonly", ("template Readonly[T]", "Strips `mut` from all fields of record `T` (idempotent)."))
   , ("Mutable", ("template Mutable[T]", "Marks all fields of record `T` as `mut` (idempotent)."))
+  , ("DeepReadonly", ("template DeepReadonly[T]", "Recursively strips `mut` across `T` and all nested records (idempotent)."))
+  , ("DeepMutable", ("template DeepMutable[T]", "Recursively marks fields as `mut` across `T` and all nested records (idempotent)."))
+  , ("SetReadonly", ("template SetReadonly[T, #{keys}]", "Strips `mut` from only the listed fields of record `T` (typo-checked)."))
+  , ("SetMutable", ("template SetMutable[T, #{keys}]", "Marks only the listed fields of record `T` as `mut` (typo-checked)."))
   , ("FieldOf", ("template FieldOf[T, #{field}]", "Extracts the type of `field` from record `T` (typo-checked)."))
   , ("Merge", ("template Merge[A, B]", "Collision-free intersection / merge of records `A` and `B` (same as `A & B`)."))
   , ("OmitNever", ("template OmitNever[T]", "Removes all fields of record `T` whose type is `Never`."))

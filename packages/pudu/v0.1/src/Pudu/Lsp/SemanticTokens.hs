@@ -128,6 +128,7 @@ isBuiltinTemplate word =
   word `elem`
     [ "Partial", "WrapOption", "DeepOptional", "DeepRequired"
     , "MakeOptional", "MakeRequired", "Readonly", "Mutable"
+    , "DeepReadonly", "DeepMutable", "SetReadonly", "SetMutable"
     , "FieldOf", "Merge"
     , "OmitNever", "DeepOmit", "DeepPick", "ReturnType", "Params"
     ]

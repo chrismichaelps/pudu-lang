@@ -293,6 +293,7 @@ isBuiltinTemplateName name =
   name `elem`
     [ "Partial", "WrapOption", "DeepOptional", "DeepRequired"
     , "MakeOptional", "MakeRequired", "Readonly", "Mutable"
+    , "DeepReadonly", "DeepMutable", "SetReadonly", "SetMutable"
     , "FieldOf", "Merge"
     , "OmitNever", "DeepOmit", "DeepPick", "ReturnType", "Params"
     ]
@@ -941,6 +942,20 @@ evalBuiltinTemplate env sp name args = case (name, args) of
   ("Mutable", [arg]) -> do
     expanded <- evalType env arg
     pure (applyMutability True expanded)
+  ("DeepReadonly", [arg]) -> do
+    expanded <- evalType env arg
+    applyDeepMutability env sp False expanded
+  ("DeepMutable", [arg]) -> do
+    expanded <- evalType env arg
+    applyDeepMutability env sp True expanded
+  ("SetReadonly", [arg, keyArg]) -> do
+    expanded <- evalType env arg
+    keys <- extractLocatedKeySet env sp keyArg
+    applySetMutability sp False expanded keys
+  ("SetMutable", [arg, keyArg]) -> do
+    expanded <- evalType env arg
+    keys <- extractLocatedKeySet env sp keyArg
+    applySetMutability sp True expanded keys
   ("FieldOf", [arg, keyArg]) -> do
     expanded <- evalType env arg
     keys <- extractLocatedKeySet env sp keyArg
@@ -1032,6 +1047,44 @@ applyMutability :: Bool -> Expanded -> Expanded
 applyMutability isMut expanded = case expanded of
   ExpRecord rSp fs -> ExpRecord rSp [Located fsp fd{fieldMutable = isMut} | Located fsp fd <- fs]
   other -> other
+
+applySetMutability :: Span -> Bool -> Expanded -> [Located Text] -> Eval Expanded
+applySetMutability sp isMut base keys = case base of
+  ExpRecord rSp fs -> do
+    let validNames = Set.fromList [locatedValue (fieldName (locatedValue f)) | f <- fs]
+        keySet = Set.fromList (map locatedValue keys)
+    mapM_ (validateMakeKey validNames) keys
+    let updated =
+          [ if Set.member (locatedValue (fieldName fd)) keySet
+              then Located fsp fd{fieldMutable = isMut}
+              else f
+          | f@(Located fsp fd) <- fs
+          ]
+    pure (ExpRecord rSp updated)
+  _ -> do
+    reportErr "E1071" sp "`SetReadonly` and `SetMutable` require a record type" Nothing
+    pure (ExpSyntax (Located sp InvalidType))
+
+applyDeepMutability :: EvalEnv -> Span -> Bool -> Expanded -> Eval Expanded
+applyDeepMutability env _ isMut expanded
+  | envDepth env > maxTemplateDepth = pure expanded
+  | otherwise = case expanded of
+      ExpRecord rSp fs -> do
+        fs' <- mapM (deepMutField env{envDepth = envDepth env + 1}) fs
+        pure (ExpRecord rSp fs')
+      other -> pure other
+ where
+  deepMutField e (Located fsp fd) = do
+    ftExp <- evalType e (fieldType fd)
+    case ftExp of
+      ExpRecord _ _ -> do
+        sub <- applyDeepMutability e fsp isMut ftExp
+        if expandedEq sub ftExp
+          then pure (Located fsp fd{fieldMutable = isMut})
+          else do
+            subSyn <- expandedToSyntaxM fsp sub
+            pure (Located fsp fd{fieldMutable = isMut, fieldType = subSyn})
+      _ -> pure (Located fsp fd{fieldMutable = isMut})
 
 applyFieldOf :: Span -> Expanded -> [Located Text] -> Eval Expanded
 applyFieldOf sp base keys = case (base, keys) of

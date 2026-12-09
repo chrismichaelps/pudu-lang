@@ -199,3 +199,45 @@ export template Versioned[T extends{id: Int}] {
 export template TenantScoped[T extends{id: Int}] {
   T & { tenantId: Str }
 }
+
+/// Alias for `OptionalKeys` matching `type-fest`'s `SetOptional` naming.
+@since("0.1.5")
+export template SetOptional[T, K] {
+  MakeOptional[T, K]
+}
+
+/// Alias for `RequiredKeys` matching `type-fest`'s `SetRequired` naming.
+@since("0.1.5")
+export template SetRequired[T, K] {
+  MakeRequired[T, K]
+}
+
+/// Strip `mut` from only the fields listed in `K`, rejecting unknown keys with `E1071`.
+@since("0.1.5")
+export template SetReadonlyFields[T, K] {
+  SetReadonly[T, K]
+}
+
+/// Mark only the fields listed in `K` as `mut`, rejecting unknown keys with `E1071`.
+@since("0.1.5")
+export template SetMutableFields[T, K] {
+  SetMutable[T, K]
+}
+
+/// Recursively strip `mut` from all fields of `T` and nested records (idempotent).
+@since("0.1.5")
+export template ReadonlyDeep[T] {
+  DeepReadonly[T]
+}
+
+/// Recursively mark all fields of `T` and nested records as `mut` (idempotent).
+@since("0.1.5")
+export template WritableDeep[T] {
+  DeepMutable[T]
+}
+
+/// Flatten composed record expressions into a single nominal record shape.
+@since("0.1.5")
+export template Simplify[T] {
+  T
+}

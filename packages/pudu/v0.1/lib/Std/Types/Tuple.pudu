@@ -97,3 +97,27 @@ export template FlattenArray[T] {
 export template FlattenArray2[T] {
   T extends Array[Array[Array[infer E]]] ? Array[E]: (T extends Array[Array[infer E]] ? Array[E]: T)
 }
+
+/// Reverse a 3-tuple `(A, B, C)` into `(C, B, A)`.
+@since("0.1.5")
+export template Reverse3[T] {
+  T extends(infer A, infer B, infer C) ?(C, B, A): Never
+}
+
+/// Reverse a 4-tuple `(A, B, C, D)` into `(D, C, B, A)`.
+@since("0.1.5")
+export template Reverse4[T] {
+  T extends(infer A, infer B, infer C, infer D) ?(D, C, B, A): Never
+}
+
+/// Drop the first element of a 3-tuple `(A, B, C)` to yield `(B, C)`.
+@since("0.1.5")
+export template Tail3[T] {
+  T extends(_, infer B, infer C) ?(B, C): Never
+}
+
+/// Drop the last element of a 3-tuple `(A, B, C)` to yield `(A, B)`.
+@since("0.1.5")
+export template Init3[T] {
+  T extends(infer A, infer B, _) ?(A, B): Never
+}
