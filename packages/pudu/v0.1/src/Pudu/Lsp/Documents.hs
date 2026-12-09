@@ -26,7 +26,7 @@ import Data.Set (Set)
 import Data.Text (Text)
 import Pudu.Diagnostic (Diagnostic)
 import Pudu.Doc (DocIndex)
-import Pudu.Frontend.Syntax.Tree (Module)
+import Pudu.Frontend.Syntax.Tree (Module, Template)
 import Pudu.Frontend.Token (Token)
 import Pudu.Lsp.Diagnostics (Elsewhere)
 import Pudu.Lsp.Shapes (RecordShape, SumShape, TraitShape)
@@ -88,6 +88,11 @@ data Analysis = Analysis
       imports included, by normalised path: what an edit elsewhere must be
       checked against to know whether this analysis is stale. -}
   , analysisDependencies :: !(Set FilePath)
+  {-| Local and imported `template` declarations visible to this document, keyed
+      by unqualified name (for local or selectively imported templates) and
+      `Alias.Name` (for qualified module imports), paired with the declaring
+      module name and optional `///` documentation text. -}
+  , analysisTemplates :: !(Map Text (Text, Template, Maybe Text))
   }
 
 {-| A method's name, its scheme, and where its name is written. -}

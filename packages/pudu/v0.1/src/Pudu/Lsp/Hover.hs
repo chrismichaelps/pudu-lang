@@ -26,7 +26,7 @@ import Pudu.Frontend.Syntax.Tree
   , VariantPayload (..)
   )
 import Pudu.Lsp.Documents (Analysis (..))
-import Pudu.Lsp.Shapes (renderTypeSyntax)
+import Pudu.Lsp.Shapes (renderTypeSyntax, renderTypeSyntaxUnfolding, syntheticRecords, unfoldSyntheticInText)
 import Pudu.Lsp.Feature
   ( entryForSymbol
   , hoverContents
@@ -57,23 +57,29 @@ hoverAt value offset = case wordSpanAt (analysisText value) offset of
         <|> ((\entry -> hoverEntry (Just (docSpan entry)) value entry) <$> declaredAt value word offset)
         -- A name another module exports is described as that module wrote it.
         <|> (hoverEntry Nothing value <$> (importedNameAt value offset >>= importedEntry value))
-        <|> (typedHover word <$> wordType value offset start end)
+        <|> (typedHover value word <$> wordType value offset start end)
         <|> expandedTypeHoverAt value word
         <|> (hoverEntry Nothing value <$> resolvedEntry value word offset)
-        <|> templateHoverAt value word
+        <|> templateHoverAt value word offset
 
 {-| Show the expanded record fields, sum variants, or inferred alias target when
     hovering over a type declared in the current module (especially types
     produced by compile-time `template`, `extends`, or `infer` expansion). -}
 expandedTypeHoverAt :: Analysis -> Text.Text -> Maybe Json
-expandedTypeHoverAt value word = case analysisModule value of
+expandedTypeHoverAt value word =
+  markdownHover . fenced <$> renderExpandedTypeFor value word
+
+renderExpandedTypeFor :: Analysis -> Text.Text -> Maybe Text.Text
+renderExpandedTypeFor value word = case analysisModule value of
   Nothing -> Nothing
   Just parsed ->
-    case [td | Located _ (TypeDeclaration td) <- moduleDeclarations parsed, locatedValue (typeName td) == word] of
-      td : _ -> Just (markdownHover (fenced (renderExpandedTypeDecl td)))
-      [] -> Nothing
+    let synth = syntheticRecords parsed
+        renderSyn = renderTypeSyntaxUnfolding synth Map.empty
+     in case [td | Located _ (TypeDeclaration td) <- moduleDeclarations parsed, locatedValue (typeName td) == word] of
+          td : _ -> Just (renderExpandedTypeDecl renderSyn td)
+          [] -> Nothing
  where
-  renderExpandedTypeDecl td =
+  renderExpandedTypeDecl renderSyn td =
     "type " <> locatedValue (typeName td) <> " = " <> case locatedValue (typeDefinition td) of
       RecordDefinition fs ->
         "{ "
@@ -81,33 +87,46 @@ expandedTypeHoverAt value word = case analysisModule value of
               [ (if fieldMutable f then "mut " else "")
                   <> locatedValue (fieldName f)
                   <> ": "
-                  <> renderTypeSyntax Map.empty (fieldType f)
+                  <> renderSyn (fieldType f)
               | Located _ f <- fs
               ]
           <> " }"
-      AliasDefinition syn -> renderTypeSyntax Map.empty syn
-      SumDefinition vs -> Text.intercalate " | " (map renderVar vs)
+      AliasDefinition syn -> renderSyn syn
+      SumDefinition vs -> Text.intercalate " | " (map (renderVar renderSyn) vs)
       ExtendedRecordDefinition base fs ->
-        "extends " <> renderTypeSyntax Map.empty base <> " { "
-          <> Text.intercalate ", " [locatedValue (fieldName f) <> ": " <> renderTypeSyntax Map.empty (fieldType f) | Located _ f <- fs]
+        "extends " <> renderSyn base <> " { "
+          <> Text.intercalate ", " [locatedValue (fieldName f) <> ": " <> renderSyn (fieldType f) | Located _ f <- fs]
           <> " }"
       InvalidDefinition -> "?"
-  renderVar (Located _ v) =
+  renderVar renderSyn (Located _ v) =
     locatedValue (variantName v) <> case variantPayload v of
       UnitPayload -> ""
-      TuplePayload ts -> "(" <> Text.intercalate ", " (map (renderTypeSyntax Map.empty) ts) <> ")"
+      TuplePayload ts -> "(" <> Text.intercalate ", " (map renderSyn ts) <> ")"
       RecordPayload fs ->
         " { "
           <> Text.intercalate ", "
-              [ locatedValue (fieldName f) <> ": " <> renderTypeSyntax Map.empty (fieldType f)
+              [ locatedValue (fieldName f) <> ": " <> renderSyn (fieldType f)
               | Located _ f <- fs
               ]
           <> " }"
 
-templateHoverAt :: Analysis -> Text.Text -> Maybe Json
-templateHoverAt value word =
-  authoredGenericOrTemplateHover <|> builtinTemplateHover
+templateHoverAt :: Analysis -> Text.Text -> Int -> Maybe Json
+templateHoverAt value word offset =
+  importedOrLocalTemplateHover <|> authoredGenericOrTemplateHover <|> builtinTemplateHover
  where
+  importedOrLocalTemplateHover =
+    let qualKey = qualifiedWordAt (analysisText value) offset
+        found =
+          (qualKey >>= \k -> Map.lookup k (analysisTemplates value))
+            <|> Map.lookup word (analysisTemplates value)
+     in case found of
+          Just (modText, t, mDoc) ->
+            let params = Text.intercalate ", " (map (renderTParam . locatedValue) (templateParams t))
+                sig = "template " <> locatedValue (templateName t) <> "[" <> params <> "]"
+                docPart = maybe "" (\d -> "\n\n" <> d) mDoc
+                originPart = "\n\n*template in `" <> modText <> "`*"
+             in Just (markdownHover (fenced sig <> docPart <> originPart))
+          Nothing -> Nothing
   rawDecls = maybe [] moduleDeclarations (snd (recoveredSyntax (analysisSource value)))
   authoredGenericOrTemplateHover =
     case [t | Located _ (TemplateDeclaration t) <- rawDecls, locatedValue (templateName t) == word] of
@@ -259,29 +278,55 @@ wordType value offset start end = do
           [] -> Nothing
       else Nothing
 
-typedHover :: Text.Text -> Type -> Json
-typedHover word typeValue =
-  JsonObject
-    [ ( "contents"
-      , JsonObject
-          [ ("kind", JsonText "markdown")
-          , ("value", JsonText (fenced (word <> " : " <> renderType typeValue)))
-          ]
-      )
-    ]
+typedHover :: Analysis -> Text.Text -> Type -> Json
+typedHover value word typeValue =
+  let synth = maybe Map.empty syntheticRecords (analysisModule value)
+      rendered = unfoldSyntheticInText synth (renderType typeValue)
+   in JsonObject
+        [ ( "contents"
+          , JsonObject
+              [ ("kind", JsonText "markdown")
+              , ("value", JsonText (fenced (word <> " : " <> rendered)))
+              ]
+          )
+        ]
 
 hoverEntry :: Maybe (Int, Int) -> Analysis -> DocEntry -> Json
 hoverEntry selected value entry =
-  JsonObject
-    ( [ ( "contents"
-        , JsonObject [("kind", JsonText "markdown"), ("value", JsonText (hoverContents entry))]
+  let synth = maybe Map.empty syntheticRecords (analysisModule value)
+      baseRendered = unfoldSyntheticInText synth (hoverContents entry)
+      rendered = case docKind entry of
+        DocType ->
+          case renderExpandedTypeFor value (docName entry) of
+            Just expandedSig ->
+              let bareHeader = fenced (docName entry)
+               in case Text.stripPrefix bareHeader baseRendered of
+                    Just rest -> fenced expandedSig <> rest
+                    Nothing -> baseRendered
+            Nothing -> baseRendered
+        _ -> baseRendered
+   in JsonObject
+        ( [ ( "contents"
+            , JsonObject [("kind", JsonText "markdown"), ("value", JsonText rendered)]
+            )
+          ]
+            <> case selected of
+              Nothing -> []
+              Just (start, end) ->
+                [("range", rangeJson (rangeOfOffsets (analysisText value) start end))]
         )
-      ]
-        <> case selected of
-          Nothing -> []
-          Just (start, end) ->
-            [("range", rangeJson (rangeOfOffsets (analysisText value) start end))]
-    )
 
 fenced :: Text.Text -> Text.Text
 fenced body = "```pudu\n" <> body <> "\n```"
+
+{-| If the word at `offset` is immediately preceded by `Alias.`, return
+    `Just "Alias.word"` so qualified template hovers like `WebTypes.RouteRequest`
+    resolve to the right imported module even when two aliases share a name. -}
+qualifiedWordAt :: Text.Text -> Int -> Maybe Text.Text
+qualifiedWordAt content offset = do
+  (word, (start, _)) <- wordSpanAt content offset
+  if start >= 2 && Text.index content (start - 1) == '.'
+    then do
+      (qual, _) <- wordSpanAt content (start - 2)
+      pure (qual <> "." <> word)
+    else Nothing

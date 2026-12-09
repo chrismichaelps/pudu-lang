@@ -33,7 +33,7 @@ import Pudu.Lsp.PatternCompletion (PatternCandidate (..), patternCandidates)
 import Pudu.Lsp.Protocol (positionOf)
 import Pudu.Lsp.Receiver (MemberSite (..), memberSiteAt, receiverType)
 import Pudu.Lsp.Repair (Repair (..), closedPrefix, closedPrefixWith, elsewhereBlanked, lineBounds, mostComplete, withoutRange)
-import Pudu.Lsp.Shapes (RecordShape (..), renderTypeSyntax)
+import Pudu.Lsp.Shapes (RecordShape (..), renderTypeSyntaxUnfolding, syntheticRecords, unfoldSyntheticInText)
 import Pudu.Semantic.Prelude (wiredInTypeNames)
 import Pudu.Semantic.Resolve (Resolution (..))
 import Pudu.Semantic.ScopeIndex (visibleAt)
@@ -120,10 +120,11 @@ recordFieldCompletions :: Analysis -> Module -> ModuleName -> [Text] -> [Json]
 recordFieldCompletions known parsed path named =
   case [shape | key <- recordKeys, Just shape <- [Map.lookup key (analysisRecords known)]] of
     shape : _ ->
-      [ simpleItem name 5 ((if mutable then "mut " else "") <> renderTypeSyntax Map.empty written)
-      | (name, mutable, written) <- recordFields shape
-      , name `notElem` named
-      ]
+      let synth = syntheticRecords parsed
+       in [ simpleItem name 5 ((if mutable then "mut " else "") <> renderTypeSyntaxUnfolding synth Map.empty written)
+          | (name, mutable, written) <- recordFields shape
+          , name `notElem` named
+          ]
     [] -> []
  where
   recordKeys = canonicalKeys parsed path
@@ -142,6 +143,7 @@ typeCompletions known parsed parameters =
            | symbol <- maybe [] resolutionSymbols (analysisResolution known)
            , symbolNamespace symbol == TypeSpace
            , symbolOrigin symbol `elem` [ModuleOrigin, ImportOrigin]
+           , not ("__PuduTemplate_" `Text.isPrefixOf` symbolName symbol)
            ]
         <> [ simpleItem qualifier 9 ("module " <> moduleNameText (locatedValue (importModule imported)))
            | Located _ imported <- moduleImports parsed
@@ -335,12 +337,18 @@ scopeCompletions written known agrees before =
     , symbolOrigin symbol `elem` [ParameterOrigin, LocalOrigin, PatternOrigin]
     , symbolNamespace symbol == ValueSpace
     ]
-  typeNear start = maybe "" renderType (typesFor start >>= narrowestAt start)
+  synth = maybe Map.empty syntheticRecords (analysisModule known)
+  typeNear start = maybe "" (unfoldSyntheticInText synth . renderType) (typesFor start >>= narrowestAt start)
   typesFor start
     | isJust (analysisTypes written) = analysisTypes written
     | start < agrees = analysisTypes known
     | otherwise = Nothing
-  fileEntries = [entry | entry <- indexEntries (analysisFileIndex known), not (isMember (docKind entry))]
+  fileEntries =
+    [ entry
+    | entry <- indexEntries (analysisFileIndex known)
+    , not (isMember (docKind entry))
+    , not ("__PuduTemplate_" `Text.isPrefixOf` docName entry)
+    ]
   declared = Set.fromList (map docName fileEntries)
   declarations =
     map completionItem fileEntries
@@ -348,6 +356,7 @@ scopeCompletions written known agrees before =
          | symbol <- symbols
          , symbolOrigin symbol `elem` [ModuleOrigin, VariantOrigin]
          , not (Set.member (symbolName symbol) declared)
+         , not ("__PuduTemplate_" `Text.isPrefixOf` symbolName symbol)
          ]
   imported =
     [simpleItem alias 9 ("module " <> moduleNameText owner) | (alias, owner) <- qualifiers]
@@ -468,7 +477,8 @@ fieldCompletions value typeValue = case throughReferenceType typeValue of
   NominalType identity arguments
     | Just shape <- Map.lookup (nominalKey identity) (analysisRecords value) ->
         let substitutions = Map.fromList (zip (recordTypeParams shape) arguments)
-         in [ simpleItem name 5 ((if mutable then "mut " else "") <> renderTypeSyntax substitutions written)
+            synth = maybe Map.empty syntheticRecords (analysisModule value)
+         in [ simpleItem name 5 ((if mutable then "mut " else "") <> renderTypeSyntaxUnfolding synth substitutions written)
             | (name, mutable, written) <- recordFields shape
             ]
   _ -> []

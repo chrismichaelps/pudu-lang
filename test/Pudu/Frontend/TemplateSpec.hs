@@ -8,6 +8,7 @@ module Pudu.Frontend.TemplateSpec
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
+import qualified Data.Text.IO as TextIO
 import Pudu.Compiler (CompileResult (..), runCompile)
 import Pudu.Compiler.Program (ProgramResult (..), compileProgramSourceOver)
 import Pudu.Diagnostic (diagnosticCode, diagnosticCodeText)
@@ -18,7 +19,7 @@ import Pudu.Lsp.Hover (hoverAt)
 import Pudu.Lsp.Json (Json (..), lookupField)
 import Pudu.Lsp.SemanticTokens (semanticTokensFull)
 import Pudu.Source (SourceName (SourceName), newSource)
-import Test.QuickCheck (Property, conjoin, counterexample, (===))
+import Test.QuickCheck (Property, conjoin, counterexample, once, (===))
 
 templateProperties :: [(String, IO Property)]
 templateProperties =
@@ -31,6 +32,7 @@ templateProperties =
   , ("Std.Types standard library modules import and expand across modules", testStdTypesLibrary)
   , ("Std.Types.Ui and Std.Types.Web expand component, form, HTML, and route types", testStdTypesUiAndWeb)
   , ("LSP supports semantic tokens, completions, hover, and diagnostics for template and extends", testLspSupport)
+  , ("LSP hover stress test over all StdTypesAll.pudu types never leaks __PuduTemplate_", testLspHoverStressAllStdTypes)
   ]
 
 compileCodes :: [Text] -> IO [Text]
@@ -568,3 +570,97 @@ containsJsonText needle val = case val of
   JsonArray xs -> any (containsJsonText needle) xs
   JsonObject kvs -> any (containsJsonText needle . snd) kvs
   _ -> False
+
+{-| Deep LSP hover & completion stress test over the entire `StdTypesAll.pudu`
+    fixture (150+ template-expanded types across all `Std.Types.*`, `Std.Ui`,
+    `Std.Html`, `Std.Http`, `Std.Http.Server`, `Std.Http.Server.Route`,
+    `Std.Http.Server.Guard`, and `Std.Http.Sse` modules).
+
+    Verifies that:
+    1. Every single `type <Name> = ...` produces a non-null hover.
+    2. ZERO hovers anywhere in the file leak internal `__PuduTemplate_*` names.
+    3. Hovering `Req` in `async fn routeHandler(req: Req) -> Res` unfolds
+       inline anonymous records as `params: { id: Int }` and `body: { name: Str }`.
+    4. Nested hoisted records (`SplitAcc`, `DeepOptNested`) unfold recursively.
+    5. Cross-module `Route`/`Server` types (`SrvLim`, `RealHReq`, `RealHRes`,
+       `RealMwReq`, `RealMwNext`, `CtxReq`) display their exact expanded shapes.
+    6. Type completions never expose `__PuduTemplate_*` synthetic names. -}
+testLspHoverStressAllStdTypes :: IO Property
+testLspHoverStressAllStdTypes = do
+  let filePath = "test-fixtures/stdlib/StdTypesAll.pudu"
+      uri = "file:///test-fixtures/stdlib/StdTypesAll.pudu"
+  src <- TextIO.readFile filePath
+  analysis <- analyse uri src
+  let docs = rememberAnalysis uri analysis emptyDocuments
+      -- Collect every `type <Name> = ...` line offset in StdTypesAll.pudu
+      allTypeOffsets = collectTypeDeclOffsets src
+      allHovers = [(nm, hoverAt analysis off) | (nm, off) <- allTypeOffsets]
+      nullHovers = [nm | (nm, JsonNull) <- allHovers]
+      leakedHovers = [(nm, hv) | (nm, hv) <- allHovers, containsJsonText "__PuduTemplate_" hv]
+      -- Exact user-reported case: hover `Req` in `async fn routeHandler(req: Req) -> Res`
+      reqParamOff = maybe 0 (\(_, e) -> e - 2) (findSubstring "req: Req" src)
+      reqHover = hoverAt analysis reqParamOff
+      -- Nested hoisted records: SplitAcc and DeepOptNested
+      splitHover = maybe JsonNull (hoverAt analysis) (lookup "SplitAcc" allTypeOffsets)
+      deepOptHover = maybe JsonNull (hoverAt analysis) (lookup "DeepOptNested" allTypeOffsets)
+      -- Cross-module Server & Route types
+      srvLimHover = maybe JsonNull (hoverAt analysis) (lookup "SrvLim" allTypeOffsets)
+      realHReqHover = maybe JsonNull (hoverAt analysis) (lookup "RealHReq" allTypeOffsets)
+      realHResHover = maybe JsonNull (hoverAt analysis) (lookup "RealHRes" allTypeOffsets)
+      realMwReqHover = maybe JsonNull (hoverAt analysis) (lookup "RealMwReq" allTypeOffsets)
+      realMwNextHover = maybe JsonNull (hoverAt analysis) (lookup "RealMwNext" allTypeOffsets)
+      ctxReqHover = maybe JsonNull (hoverAt analysis) (lookup "CtxReq" allTypeOffsets)
+      -- Hovering imported templates at their use sites (`WebTypes.RouteRequest`, `Rec.Compact`, `Pick`)
+      routeReqTmplOff = maybe 0 (\(_, e) -> e - 3) (findSubstring "WebTypes.RouteRequest" src)
+      routeReqTmplHover = hoverAt analysis routeReqTmplOff
+      compactTmplOff = maybe 0 (\(_, e) -> e - 3) (findSubstring "Rec.Compact" src)
+      compactTmplHover = hoverAt analysis compactTmplOff
+      pickTmplOff = maybe 0 (\(s, _) -> s + 1) (findSubstring "Pick[PublicAcc" src)
+      pickTmplHover = hoverAt analysis pickTmplOff
+      -- Type completions must never expose internal `__PuduTemplate_*` names
+      compParams =
+        JsonObject
+          [ ("textDocument", JsonObject [("uri", JsonText uri)])
+          , ("position", JsonObject [("line", JsonNumber 25), ("character", JsonNumber 15)])
+          ]
+      compJson = completionAt docs compParams
+      compLeaksSynthetic = containsJsonText "__PuduTemplate_" compJson
+  pure $ once $ conjoin
+    [ counterexample "StdTypesAll.pudu has zero LSP diagnostics" (null (analysisDiagnostics analysis) === True)
+    , counterexample "StdTypesAll.pudu stress-tests > 100 type declarations" ((length allTypeOffsets > 100) === True)
+    , counterexample ("no type hover is JsonNull; null: " <> show nullHovers) (nullHovers === [])
+    , counterexample ("no type hover leaks __PuduTemplate_: " <> show (map fst leakedHovers)) (null leakedHovers === True)
+    , counterexample ("hover Req unfolds params: { id: Int }: " <> show reqHover) (containsJsonText "params: { id: Int }" reqHover === True)
+    , counterexample ("hover Req unfolds body: { name: Str }: " <> show reqHover) (containsJsonText "body: { name: Str }" reqHover === True)
+    , counterexample ("hover Req has zero __PuduTemplate_: " <> show reqHover) (containsJsonText "__PuduTemplate_" reqHover === False)
+    , counterexample ("hover SplitAcc unfolds kept: { id: Int }: " <> show splitHover) (containsJsonText "kept: { id: Int }" splitHover === True)
+    , counterexample ("hover DeepOptNested unfolds nested Option[{ ... }]: " <> show deepOptHover) (containsJsonText "code: Option[Int]" deepOptHover === True)
+    , counterexample ("hover SrvLim shows headLimit: Int: " <> show srvLimHover) (containsJsonText "headLimit: Int" srvLimHover === True)
+    , counterexample ("hover SrvLim strips router: " <> show srvLimHover) (containsJsonText "router:" srvLimHover === False)
+    , counterexample ("hover RealHReq shows Route.Request: " <> show realHReqHover) (containsJsonText "Route.Request" realHReqHover === True)
+    , counterexample ("hover RealHRes shows Http.Response: " <> show realHResHover) (containsJsonText "Http.Response" realHResHover === True)
+    , counterexample ("hover RealMwReq shows Route.Request: " <> show realMwReqHover) (containsJsonText "Route.Request" realMwReqHover === True)
+    , counterexample ("hover RealMwNext shows Route.Handler: " <> show realMwNextHover) (containsJsonText "Route.Handler" realMwNextHover === True)
+    , counterexample ("hover CtxReq shows context: SessionCtx: " <> show ctxReqHover) (containsJsonText "context: SessionCtx" ctxReqHover === True)
+    , counterexample ("hover WebTypes.RouteRequest shows template signature and Std.Types.Web: " <> show routeReqTmplHover)
+        ((containsJsonText "template RouteRequest[" routeReqTmplHover && containsJsonText "Std.Types.Web" routeReqTmplHover) === True)
+    , counterexample ("hover Rec.Compact shows template signature and Std.Types.Record: " <> show compactTmplHover)
+        ((containsJsonText "template Compact[" compactTmplHover && containsJsonText "Std.Types.Record" compactTmplHover) === True)
+    , counterexample ("hover Pick shows template signature and Std.Types: " <> show pickTmplHover)
+        ((containsJsonText "template Pick[" pickTmplHover && containsJsonText "Std.Types" pickTmplHover) === True)
+    , counterexample "type completions never expose __PuduTemplate_*" (compLeaksSynthetic === False)
+    ]
+
+collectTypeDeclOffsets :: Text -> [(Text, Int)]
+collectTypeDeclOffsets src = go 0 (Text.lines src)
+ where
+  go _ [] = []
+  go off (ln : rest) =
+    let nextOff = off + Text.length ln + 1
+     in case Text.stripPrefix "type " ln of
+          Just after ->
+            let nm = Text.takeWhile (\c -> c /= ' ' && c /= '=' && c /= '[') after
+             in if Text.null nm
+                  then go nextOff rest
+                  else (nm, off + 5) : go nextOff rest
+          Nothing -> go nextOff rest
