@@ -15,6 +15,7 @@ formatProperties =
   , ("formatting is idempotent", testIdempotent)
   , ("formatting preserves every comment", testCommentsPreserved)
   , ("indentation follows brace depth", testIndentation)
+  , ("a standalone else line stays aligned with its if or let", testStandaloneElseIndent)
   , ("a wrapped parameter list belongs to its declaration", testWrappedParameters)
   , ("a list written one item to a line keeps its items level", testLeadingCommas)
   , ("a statement opening with a prefix operator starts its own line", testPrefixStatements)
@@ -191,6 +192,53 @@ testIndentation = do
     , "    inner"
     , "  } else {"
     , "    0"
+    , "  }"
+    , "}"
+    ]
+
+testStandaloneElseIndent :: IO Property
+testStandaloneElseIndent = do
+  once <- formatOf written
+  twice <- formatOf once
+  pure $ conjoin
+    [ counterexample (Text.unpack once) (Text.lines once === expected)
+    , counterexample "formatting standalone else is idempotent" (twice === once)
+    ]
+ where
+  written =
+    Text.unlines
+      [ "module M"
+      , "fn pick(a: Bool, b: Bool, x: Option[Int]) -> Int {"
+      , "let Some(v) = x"
+      , "else {"
+      , "return 0"
+      , "}"
+      , "if a {"
+      , "v"
+      , "}"
+      , "else if b {"
+      , "1"
+      , "}"
+      , "else {"
+      , "2"
+      , "}"
+      , "}"
+      ]
+  expected =
+    [ "module M"
+    , "fn pick(a: Bool, b: Bool, x: Option[Int]) -> Int {"
+    , "  let Some(v) = x"
+    , "  else {"
+    , "    return 0"
+    , "  }"
+    , "  if a {"
+    , "    v"
+    , "  }"
+    , "  else if b {"
+    , "    1"
+    , "  }"
+    , "  else {"
+    , "    2"
     , "  }"
     , "}"
     ]

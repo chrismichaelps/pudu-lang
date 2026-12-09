@@ -305,20 +305,20 @@ fn classified(message: Str) -> DeviceError {
 
 fn stateOf(state: Int) -> Result[StreamState, DeviceError] {
   if state == 0 { Ok(Ready) }
-    else if state == 1 { Ok(Running) }
-    else if state == 2 { Ok(Paused) }
-    else if state == 3 { Ok(Starved) }
-    else if state == 4 { Ok(Interrupted) }
-    else { Err(PlatformFailure("audio stream returned an unknown state")) }
+  else if state == 1 { Ok(Running) }
+  else if state == 2 { Ok(Paused) }
+  else if state == 3 { Ok(Starved) }
+  else if state == 4 { Ok(Interrupted) }
+  else { Err(PlatformFailure("audio stream returned an unknown state")) }
 }
 
 fn streamStatus(status: Int) -> Str {
   if status == -1 { "audio stream received an invalid argument" }
-    else if status == -3 { "audio output stream could not be created" }
-    else if status == -4 { "audio output stream buffers could not be allocated" }
-    else if status == -5 { "audio output stream buffer could not be enqueued" }
-    else if status == -6 { "audio output stream control failed" }
-    else if status == -7 { "audio output stream could not be released cleanly" }
-    else if status == -8 { "audio output stream timeline is unavailable" }
-    else { "audio stream failed in the platform adapter" }
+  else if status == -3 { "audio output stream could not be created" }
+  else if status == -4 { "audio output stream buffers could not be allocated" }
+  else if status == -5 { "audio output stream buffer could not be enqueued" }
+  else if status == -6 { "audio output stream control failed" }
+  else if status == -7 { "audio output stream could not be released cleanly" }
+  else if status == -8 { "audio output stream timeline is unavailable" }
+  else { "audio stream failed in the platform adapter" }
 }

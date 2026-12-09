@@ -127,8 +127,8 @@ fn mergeClass(node: &Node, value: Str) -> (Str, Str) {
     if pair[0] == "class" { existing = pair[1] }
   }
   if existing.isEmpty() { ("class", value) }
-    else if value.isEmpty() { ("class", existing) }
-    else { ("class", existing + " " + value) }
+  else if value.isEmpty() { ("class", existing) }
+  else { ("class", existing + " " + value) }
 }
 
 impl Building for Node {

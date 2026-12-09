@@ -215,7 +215,7 @@ export fn parseQuery(source: Str) -> Array[(Str, Str)] {
       if !piece.isEmpty() {
         let equals = piece.indexOf("=")
         if equals < 0 { out = out.push((decodeComponent(piece), "")) }
-          else {
+        else {
           out = out.push((
               decodeComponent(piece.slice(0, equals)),
               decodeComponent(piece.slice(equals + 1, piece.length()))

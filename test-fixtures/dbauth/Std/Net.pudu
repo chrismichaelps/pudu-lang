@@ -84,8 +84,8 @@ export fn send(connection: &Connection, bytes: &Bytes) -> Result[(), NetError] {
     }
     let signature = hmacSha256Of(hmacSha256Of(salted, "Server Key".toBytes()), message)
     let text = if held.mode == "proof" { "v=" + ByteSeq.encodeBase64(&bytesOf([])) }
-      else if held.mode == "mismatch" { "v=" + ByteSeq.encodeBase64(&ByteSeq.repeat(&bytesOf([0u8]), 32)) }
-      else { "v=" + ByteSeq.encodeBase64(&signature) }
+    else if held.mode == "mismatch" { "v=" + ByteSeq.encodeBase64(&ByteSeq.repeat(&bytesOf([0u8]), 32)) }
+    else { "v=" + ByteSeq.encodeBase64(&signature) }
     let finalKind: UInt32 = if held.mode == "final-phase" { 11 } else { 12 }
     let response = reply(finalKind, text).concat(reply(0, "")).concat(Wire.frame("Z", &bytesOf([73u8])))
     return store(connection, State{..held, stage: 3, proofs: held.proofs + 1, pending: response})

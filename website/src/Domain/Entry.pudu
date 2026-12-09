@@ -20,5 +20,5 @@ export fn category(entry: &Entry) -> Str {
 
 export fn summary(entry: &Entry) -> Str {
   if entry.documentation.length() == 0 { "No description is available." }
-    else { entry.documentation[0] }
+  else { entry.documentation[0] }
 }
