@@ -1,53 +1,59 @@
-/** @Std.Types.Web — compile-time HTML element attribute composition, HTTP route envelopes, pagination, and handler introspection templates */
+/** @Std.Types.Web — compile-time HTML, stylesheet, and HTTP route templates aligned with `Std.Html`, `Std.Http`, and `Std.Web.Style` */
 @since("0.1.5")
 module Std.Types.Web
 
-/// Attach standard global HTML attributes (`id`, `className`, `title`, `hidden`) to `P`.
+/// Attach `attributes: Array[(Str, Str)]` matching `Std.Html.Element` attributes to `P`.
 @since("0.1.5")
-export template WithHtmlGlobal[P] {
-  P & { id: Option[Str], className: Option[Str], title: Option[Str], hidden: Bool }
+export template WithHtmlAttributes[P] {
+  P & { attributes: Array[(Str, Str)] }
 }
 
-/// Attach accessibility attributes (`ariaLabel`, `ariaHidden`, `role`) to `P`.
+/// Attach `children: Array[Node]` (default `Html.Html` from `Std.Html`) to `P`.
 @since("0.1.5")
-export template WithAriaLabel[P] {
-  P & { ariaLabel: Option[Str], ariaHidden: Bool, role: Option[Str] }
+export template WithHtmlChildren[P, Node = Html.Html] {
+  P & { children: Array[Node] }
 }
 
-/// Attach anchor element attributes (`href`, `target`, `rel`) to `P`.
+/// Attach a validated `href: Dest` (default `Html.Destination` from `Std.Html`) to `P`.
 @since("0.1.5")
-export template WithLinkAttrs[P] {
-  P & { href: Str, target: Option[Str], rel: Option[Str] }
+export template WithDestination[P, Dest = Html.Destination] {
+  P & { href: Dest }
 }
 
-/// Attach button element attributes (`disabled`, `buttonType`) to `P`.
+/// Attach `declarations: Array[Decl]` (default `Style.Decl` from `Std.Web.Style`) to `P`.
 @since("0.1.5")
-export template WithButtonAttrs[P] {
-  P & { disabled: Bool, buttonType: Str }
+export template WithStyleDecls[P, Decl = Style.Decl] {
+  P & { declarations: Array[Decl] }
 }
 
-/// Attach form input attributes (`name`, `value`, `placeholder`, `disabled`, `required`) to `P`.
+/// Attach `sheet: Sheet` (default `Style.Sheet` from `Std.Web.Style`) to `P`.
 @since("0.1.5")
-export template WithInputAttrs[P, V = Str] {
-  P & { name: Str, value: V, placeholder: Option[Str], disabled: Bool, required: Bool }
+export template WithStyleSheet[P, Sheet = Style.Sheet] {
+  P & { sheet: Sheet }
 }
 
-/// Attach a `dataTestId: Option[Str]` hook attribute to `P`.
+/// Attach `selector: Sel` (default `Style.Selector` from `Std.Web.Style`) to `P`.
 @since("0.1.5")
-export template WithDataTestId[P] {
-  P & { dataTestId: Option[Str] }
+export template WithSelector[P, Sel = Style.Selector] {
+  P & { selector: Sel }
 }
 
-/// Build an HTTP route request envelope carrying `path`, `method`, `params`, `query`, and `body`.
+/// Attach `headers: Array[(Str, Str)]` matching `Std.Http.Request`/`Std.Http.Response` headers to `P`.
 @since("0.1.5")
-export template RouteRequest[Params, Body = (), Query = ()] {
-  { path: Str, method: Str, params: Params, query: Query, body: Body }
+export template WithHeaders[P] {
+  P & { headers: Array[(Str, Str)] }
 }
 
-/// Build an HTTP route response envelope carrying `status`, optional `data`, and optional `error`.
+/// Build a typed HTTP route request carrying `Std.Http.Method`, `target`, `headers`, `params`, `query`, and `body`.
 @since("0.1.5")
-export template RouteResponse[Data, Err = Str] {
-  { status: Int, data: Option[Data], error: Option[Err] }
+export template RouteRequest[Params, Body = (), Query = (), Method = Http.Method] {
+  { method: Method, target: Str, headers: Array[(Str, Str)], params: Params, query: Query, body: Body }
+}
+
+/// Build a typed HTTP route response carrying `Std.Http.Status`, `headers`, `data`, and `error`.
+@since("0.1.5")
+export template RouteResponse[Data, Err = Str, Status = Http.Status] {
+  { status: Status, headers: Array[(Str, Str)], data: Option[Data], error: Option[Err] }
 }
 
 /// Build an offset-paginated response envelope for `Item`.
@@ -62,13 +68,13 @@ export template CursorResponse[Item] {
   { items: Array[Item], nextCursor: Option[Str], hasMore: Bool }
 }
 
-/// Extract the request parameter type of a route handler function `H`.
+/// Extract the request parameter type of a route handler function `H` (e.g. `Std.Http.Request` or `RouteRequest`).
 @since("0.1.5")
 export template HandlerRequest[H] {
   Params[H]
 }
 
-/// Extract the resolved response type of a synchronous or asynchronous route handler `H`.
+/// Extract the resolved response type of a synchronous or asynchronous route handler `H` (e.g. `Std.Http.Response` or `RouteResponse`).
 @since("0.1.5")
 export template HandlerResponse[H] {
   ReturnType[H] extends Task[infer R] ? R: ReturnType[H]
@@ -80,7 +86,7 @@ export template EndpointInput[P, Q = ()] {
   { params: P, query: Q }
 }
 
-/// Map every field of `T` to `Str` to represent raw serialized form or query-string data before parsing.
+/// Map every field of `T` to `Str` to represent raw serialized form or query-string pairs before parsing.
 @since("0.1.5")
 export template SerializedRecord[T] {
   { for K in keyof T => K: Str }

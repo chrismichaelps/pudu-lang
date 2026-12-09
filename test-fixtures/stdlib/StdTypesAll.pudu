@@ -1,14 +1,18 @@
 /** @StdTypesAll — production verification covering every exported template across `Std.Types` and all seven submodules */
 module StdTypesAll
 
+import Std.Html as Html
+import Std.Http as Http
 import Std.Types.Function as Fn
 import Std.Types.Logic as Log
 import Std.Types {Pick, Omit, Merge, Overwrite, Split, Simplify}
 import Std.Types.Record as Rec
 import Std.Types.Tuple as Tup
-import Std.Types.Ui as Ui
+import Std.Types.Ui as UiTypes
 import Std.Types.Union as Uni
-import Std.Types.Web as Web
+import Std.Types.Web as WebTypes
+import Std.Ui as Ui
+import Std.Web.Style as Style
 
 // Domain fixtures
 type Base = { id: Int, createdAt: Int }
@@ -126,58 +130,62 @@ type DocOwner = Log.OwnerOf[Doc]
 type BoxedInt = Log.Boxed[Int]
 type AccEvent = Log.Envelope[PublicAcc]
 
-// 6. Std.Types.Ui (all 20 templates)
+// 6. Std.Types.Ui (aligned with Std.Ui, Std.Html, Std.Web.Style)
 type BtnProps = { label: Str, disabled: Bool, size: Str }
-fn renderBtn(p: BtnProps) -> Str {
-  p.label
+fn renderBtn(p: BtnProps) -> Html.Html {
+  Html.text(p.label)
 }
 
 fn selectId(a: PublicAcc) -> Int {
   a.id
 }
 
-type CProps = Ui.ComponentProps[typeof renderBtn]
-type CView = Ui.ComponentView[typeof renderBtn]
-type WithKids = Ui.PropsWithChildren[{title: Str}]
-type WithSlot = Ui.PropsWithSlot[{title: Str}]
-type WithCls = Ui.PropsWithClass[{title: Str}]
-type WithId = Ui.PropsWithId[{title: Str}]
-type WithSty = Ui.PropsWithStyle[{title: Str}]
-type NoSize = Ui.PropsWithout[BtnProps, #{size}]
-type PolyBtn = Ui.PolymorphicProps[BtnProps, {href: Str, size: Int}, #{size}]
+type CounterComp = { state: Int, view: UiTypes.ComponentViewFn[Int], update: UiTypes.ComponentUpdateFn[Int, Str] }
+type CompState = UiTypes.ComponentState[CounterComp]
+type CompEv = UiTypes.ComponentEvent[CounterComp]
+type CProps = UiTypes.ComponentProps[typeof renderBtn]
+type CView = UiTypes.ComponentView[typeof renderBtn]
+type WithKids = UiTypes.PropsWithChildren[{title: Str}]
+type WithSlot = UiTypes.PropsWithSlot[{title: Str}]
+type WithAttrs = UiTypes.PropsWithAttributes[{title: Str}]
+type WithPath = UiTypes.PropsWithPath[{title: Str}]
+type WithSty = UiTypes.PropsWithStyle[{title: Str}]
+type NoSize = UiTypes.PropsWithout[BtnProps, #{size}]
+type PolyBtn = UiTypes.PolymorphicProps[BtnProps, {href: Html.Destination, size: Int}, #{size}]
 type ClickEv = { x: Int, y: Int }
-type OnClick = Ui.EventHandler[ClickEv]
-type OnClickAsync = Ui.AsyncEventHandler[ClickEv]
-type EvData = Ui.EventPayload[OnClick]
-type CtrlStr = Ui.ControlledValue[Str]
-type UnctrlStr = Ui.UncontrolledValue[Str]
+type OnClick = UiTypes.EventHandler[ClickEv]
+type OnClickAsync = UiTypes.AsyncEventHandler[ClickEv]
+type EvData = UiTypes.EventPayload[OnClick]
+type CtrlStr = UiTypes.ControlledValue[Str]
+type UnctrlStr = UiTypes.UncontrolledValue[Str]
 type LoginModel = { email: Str, active: Bool }
-type LoginErrs = Ui.FieldErrorMap[LoginModel]
-type LoginFlags = Ui.FieldFlagMap[LoginModel]
-type LoginForm = Ui.FormState[LoginModel]
-type AccAsyncView = Ui.AsyncViewState[PublicAcc]
-type AccStatePatch = Ui.StatePatch[PublicAcc]
-type SelId = Ui.SelectorOutput[typeof selectId]
+type LoginErrs = UiTypes.FieldErrorMap[LoginModel]
+type LoginFlags = UiTypes.FieldFlagMap[LoginModel]
+type LoginForm = UiTypes.FormState[LoginModel]
+type AccAsyncView = UiTypes.AsyncViewState[PublicAcc]
+type AccStatePatch = UiTypes.StatePatch[PublicAcc]
+type SelId = UiTypes.SelectorOutput[typeof selectId]
 
-// 7. Std.Types.Web (all 15 templates)
-type HtmlBtn = Web.WithHtmlGlobal[Web.WithButtonAttrs[{text: Str}]]
-type AriaBtn = Web.WithAriaLabel[{text: Str}]
-type LinkEl = Web.WithLinkAttrs[{text: Str}]
-type InputEl = Web.WithInputAttrs[{id: Str}]
-type TestEl = Web.WithDataTestId[{id: Str}]
-type Req = Web.RouteRequest[{id: Int}, {name: Str}]
-type Res = Web.RouteResponse[PublicAcc]
-type Page = Web.PagedResponse[PublicAcc]
-type Cursor = Web.CursorResponse[PublicAcc]
+// 7. Std.Types.Web (aligned with Std.Html, Std.Http, Std.Web.Style)
+type HtmlCard = WebTypes.WithHtmlAttributes[WebTypes.WithHtmlChildren[{title: Str}]]
+type LinkEl = WebTypes.WithDestination[{text: Str}]
+type StyledEl = WebTypes.WithStyleDecls[{text: Str}]
+type SheetEl = WebTypes.WithStyleSheet[{name: Str}]
+type SelEl = WebTypes.WithSelector[{name: Str}]
+type HeaderEl = WebTypes.WithHeaders[{body: Str}]
+type Req = WebTypes.RouteRequest[{id: Int}, {name: Str}]
+type Res = WebTypes.RouteResponse[PublicAcc]
+type Page = WebTypes.PagedResponse[PublicAcc]
+type Cursor = WebTypes.CursorResponse[PublicAcc]
 async fn routeHandler(req: Req) -> Res {
-  Res{status: 200, data: None, error: None}
+  Res{status: Http.Status{code: 200, reason: "OK"}, headers: [], data: None, error: None}
 }
 
-type HReq = Web.HandlerRequest[typeof routeHandler]
-type HRes = Web.HandlerResponse[typeof routeHandler]
-type EpIn = Web.EndpointInput[{id: Int}, {limit: Int}]
-type RawLogin = Web.SerializedRecord[LoginModel]
-type SafeApiAcc = Web.PublicPayload[Account, #{secret}]
+type HReq = WebTypes.HandlerRequest[typeof routeHandler]
+type HRes = WebTypes.HandlerResponse[typeof routeHandler]
+type EpIn = WebTypes.EndpointInput[{id: Int}, {limit: Int}]
+type RawLogin = WebTypes.SerializedRecord[LoginModel]
+type SafeApiAcc = WebTypes.PublicPayload[Account, #{secret}]
 
 fn assertEq(actual: Int, expected: Int, label: Str) -> Int {
   if actual != expected {
@@ -222,13 +230,15 @@ export fn main() -> Int {
   let ci: CondInt = 20
   let si: SameInt = 21
   let bx = BoxedInt{value: 22}
+  let cs: CompState = 1
   let bp: CProps = BtnProps{label: "Save", disabled: false, size: "md"}
   let bv: CView = renderBtn(bp)
-  let pb = PolyBtn{label: "Go", disabled: false, href: "/go", size: 23}
+  let dest = Html.Destination{written: "/docs"}
+  let pb = PolyBtn{label: "Go", disabled: false, href: dest, size: 23}
   let ev: EvData = ClickEv{x: 24, y: 25}
   let sel: SelId = selectId(acc)
-  let hb = HtmlBtn{text: "Ok", disabled: false, buttonType: "submit", id: Some("b1"), className: None, title: None, hidden: false}
-  let ln = LinkEl{text: "Docs", href: "/docs", target: None, rel: None}
+  let hc = HtmlCard{title: "Card", children: [bv], attributes: [("role", "region")]}
+  let ln = LinkEl{text: "Docs", href: dest}
   let rlq = RawLogin{email: "ada@pudu.dev", active: "true"}
   let safe = SafeApiAcc{id: 10, createdAt: 100, name: "Ada", email: "ada@pudu.dev"}
   let checks =
@@ -237,8 +247,8 @@ export fn main() -> Int {
     + assertEq(h2 + sw[1] + rl[2] + rr[1] + pr[1] + ap[0] + r3[2] + r4[0] + i3[0], 64, "tuple")
     + assertEq(nn + ur + ut + rn, 64, "union")
     + assertEq(ii + ci + si + bx.value, 82, "logic")
-    + assertEq(pb.size + ev.x + ev.y + sel, 82, "ui")
+    + assertEq(cs + pb.size + ev.x + ev.y + sel, 83, "ui")
     + assertEq(safe.id, 10, "web")
-  print("std-types-all-passed|checks={checks}|over={over.id}|view={bv}|link={ln.href}|raw={rlq.email}")
+  print("std-types-all-passed|checks={checks}|over={over.id}|card={hc.title}|link={ln.href.written}|raw={rlq.email}")
   0
 }

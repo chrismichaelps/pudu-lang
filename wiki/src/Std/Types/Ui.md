@@ -19,7 +19,7 @@ Compile-time UI component, props composition, event handler introspection, contr
 
 ## Interface
 
-Exports `ComponentProps`, `ComponentView`, `PropsWithChildren`, `PropsWithSlot`, `PropsWithClass`, `PropsWithId`, `PropsWithStyle`, `PropsWithout`, `PolymorphicProps`, `EventHandler`, `AsyncEventHandler`, `EventPayload`, `ControlledValue`, `UncontrolledValue`, `FormState`, `FieldErrorMap`, `FieldFlagMap`, `AsyncViewState`, `StatePatch`, `SelectorOutput`.
+Exports `ComponentState`, `ComponentEvent`, `ComponentViewFn`, `ComponentUpdateFn`, `ComponentProps`, `ComponentView`, `PropsWithChildren`, `PropsWithSlot`, `PropsWithAttributes`, `PropsWithPath`, `PropsWithStyle`, `PropsWithout`, `PolymorphicProps`, `EventHandler`, `AsyncEventHandler`, `EventPayload`, `ControlledValue`, `UncontrolledValue`, `FormState`, `FieldErrorMap`, `FieldFlagMap`, `AsyncViewState`, `StatePatch`, `SelectorOutput`.
 
 ## Governance
 

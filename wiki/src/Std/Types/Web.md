@@ -19,7 +19,7 @@ Compile-time web, HTML element attribute composition, HTTP route request/respons
 
 ## Interface
 
-Exports `WithHtmlGlobal`, `WithAriaLabel`, `WithLinkAttrs`, `WithButtonAttrs`, `WithInputAttrs`, `WithDataTestId`, `RouteRequest`, `RouteResponse`, `PagedResponse`, `CursorResponse`, `HandlerRequest`, `HandlerResponse`, `EndpointInput`, `SerializedRecord`, `PublicPayload`.
+Exports `WithHtmlAttributes`, `WithHtmlChildren`, `WithDestination`, `WithStyleDecls`, `WithStyleSheet`, `WithSelector`, `WithHeaders`, `RouteRequest`, `RouteResponse`, `PagedResponse`, `CursorResponse`, `HandlerRequest`, `HandlerResponse`, `EndpointInput`, `SerializedRecord`, `PublicPayload`.
 
 ## Governance
 

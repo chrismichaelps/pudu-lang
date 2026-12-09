@@ -1,8 +1,32 @@
-/** @Std.Types.Ui — compile-time UI component, props composition, event handler, form state, and async view state templates */
+/** @Std.Types.Ui — compile-time UI component, props, event, form, and state templates aligned with `Std.Ui`, `Std.Html`, and `Std.Web.Style` */
 @since("0.1.5")
 module Std.Types.Ui
 
-/// Extract the props parameter type from a component render function `fn(Props) -> View`.
+/// Extract the state type `S` from a `Std.Ui.Component[S, E]` record or type.
+@since("0.1.5")
+export template ComponentState[C] {
+  C extends{state: infer S} ? S: Never
+}
+
+/// Extract the event type `E` from a `Std.Ui.Component[S, E]` record's `update` function.
+@since("0.1.5")
+export template ComponentEvent[C] {
+  C extends{update: fn(_, infer E) -> _} ? E: Never
+}
+
+/// Build a `Std.Ui` view function signature `fn(S) -> View` (default `Html.Html`).
+@since("0.1.5")
+export template ComponentViewFn[S, View = Html.Html] {
+  fn(S) -> View
+}
+
+/// Build a `Std.Ui` update reducer signature `fn(S, E) -> S`.
+@since("0.1.5")
+export template ComponentUpdateFn[S, E] {
+  fn(S, E) -> S
+}
+
+/// Extract the props parameter type from a render function `fn(Props) -> Html.Html`.
 @since("0.1.5")
 export template ComponentProps[C] {
   Params[C] extends(infer P, _) ? P: Params[C]
@@ -14,34 +38,34 @@ export template ComponentView[C] {
   ReturnType[C]
 }
 
-/// Attach a `children: Array[Node]` field to props record `P` (default `Node = Str`).
+/// Attach `children: Array[Node]` to props record `P` (default `Html.Html` from `Std.Html`).
 @since("0.1.5")
-export template PropsWithChildren[P, Node = Str] {
+export template PropsWithChildren[P, Node = Html.Html] {
   P & { children: Array[Node] }
 }
 
-/// Attach an optional `slot: Option[Slot]` field to props record `P` (default `Slot = Str`).
+/// Attach `slot: Option[Slot]` to props record `P` (default `Html.Html` from `Std.Html`).
 @since("0.1.5")
-export template PropsWithSlot[P, Slot = Str] {
+export template PropsWithSlot[P, Slot = Html.Html] {
   P & { slot: Option[Slot] }
 }
 
-/// Attach an optional `className: Option[Str]` field to props record `P`.
+/// Attach `attributes: Array[(Str, Str)]` matching `Std.Html.Element` attributes to `P`.
 @since("0.1.5")
-export template PropsWithClass[P] {
-  P & { className: Option[Str] }
+export template PropsWithAttributes[P] {
+  P & { attributes: Array[(Str, Str)] }
 }
 
-/// Attach an optional `id: Option[Str]` field to props record `P`.
+/// Attach `path: Path` (default `Ui.Path` from `Std.Ui`) to `P`.
 @since("0.1.5")
-export template PropsWithId[P] {
-  P & { id: Option[Str] }
+export template PropsWithPath[P, Path = Ui.Path] {
+  P & { path: Path }
 }
 
-/// Attach an optional `style: Option[Style]` field to props record `P` (default `Style = Str`).
+/// Attach `declarations: Array[Decl]` (default `Style.Decl` from `Std.Web.Style`) to `P`.
 @since("0.1.5")
-export template PropsWithStyle[P, Style = Str] {
-  P & { style: Option[Style] }
+export template PropsWithStyle[P, Decl = Style.Decl] {
+  P & { declarations: Array[Decl] }
 }
 
 /// Remove conflicting attributes `K` from base element props `P`, rejecting unknown keys with `E1071`.
@@ -50,7 +74,7 @@ export template PropsWithout[P, K] {
   P without K
 }
 
-/// Combine `Own` props onto a `Base` element's props after stripping `Conflicts` to prevent field collisions.
+/// Combine `Own` props onto a `Base` record after stripping `Conflicts` to prevent field collisions.
 @since("0.1.5")
 export template PolymorphicProps[Base, Own, Conflicts] {
   (Base without Conflicts) & Own
@@ -98,7 +122,7 @@ export template FieldFlagMap[T] {
   { for K in keyof T => K: Bool }
 }
 
-/// Build a complete form state record carrying `values`, field-mapped `errors`/`touched`/`dirty`, `submitting`, and `valid`.
+/// Build a form state record carrying `values`, field-mapped `errors`/`touched`/`dirty`, `submitting`, and `valid`.
 @since("0.1.5")
 export template FormState[T] {
   {
