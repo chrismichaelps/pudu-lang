@@ -9,6 +9,17 @@ tags: [changelog]
 
 - `test-fixtures/consttablescope` now stores a function in an exported `Map` constant that calls a private and an exported function of its own module, the case reported in #1139; the reader imports neither. The scoping fix from #1137 already covers it on dev; the released 0.1.4 fails with E7001. The spec's expected count rises from 6 to 7. Refs #1139.
 
+## 2026-12-08 — Editor setups for Vim, Neovim, Emacs, Helix, Sublime Text, JetBrains, and Kate
+
+- `editors/vim/` gives Vim and Neovim one folder: filetype detection, a filetype plugin, indentation by bracket depth, syntax highlighting, a Vim language server registration for yegappan/lsp and vim-lsp, and `lsp/pudu.lua` for Neovim 0.11 or later. [[Vim Filetype Detection]] · [[Vim Filetype Plugin]] · [[Vim Indent]] · [[Vim Syntax]] · [[Vim Plugin]] · [[Neovim LSP Config]]
+- `editors/emacs/pudu-mode.el` adds the `pudu-mode` major mode with indentation, imenu, and eglot and lsp-mode registration of `pudu lsp`. [[Emacs Pudu Mode]]
+- `editors/helix/languages.toml` sets up the Pudu language server for Helix. Helix has no tree-sitter grammar for Pudu, so the file adds no colouring. [[Helix Languages]]
+- `editors/sublime/` holds the Sublime Text grammar, comment preferences, and an LSP package entry. `Pudu.tmLanguage` is generated from the VS Code grammar by `generate.js`, and [[Grammar Copies Test]] fails when the copy is stale. [[Sublime Grammar Generator]] · [[Sublime Grammar]] · [[Sublime Comments]] · [[Sublime LSP Settings]]
+- `editors/kate/` holds a KSyntaxHighlighting definition for Pudu and an LSP Client server entry that starts only in the `Pudu` highlighting mode. [[Kate Syntax]] · [[Kate LSP Settings]]
+- JetBrains IDEs take the VS Code grammar as a TextMate bundle and the LSP4IJ plugin for `pudu lsp`; no files are added under `editors/` for them.
+- Zed waits on a tree-sitter grammar for Pudu, so no Zed extension is shipped yet.
+- `website/docs/25-tooling.md` documents every editor setup in its Editors section: the shared server, the install steps for each editor, and the clone command. Refs #1140.
+
 ## 2026-12-08 — VS Code extension 0.8.0 lays out doc comments
 
 - `editors/vscode/src/docs/` lays out doc comment tags in hover, completion, and signature help: `@param`, `@field`, `@throws`, `@typeParam`, `@returns`, `@example`, and `@see` render as sections in a fixed order, and unknown tags stay visible. Signature help shows each parameter's `@param` text beside it. [[VS Code Doc Layout]] · [[VS Code Extension]]
