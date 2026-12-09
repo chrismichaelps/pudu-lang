@@ -29,6 +29,7 @@ templateProperties =
   , ("Lean invariants: idempotent sum Partial, recursive DeepOptional, mut invariance, constrained and repeated infer", testLeanInvariants)
   , ("versatile extends on fn/type generics, defaults, generalized infer, Readonly/Mutable/FieldOf/Merge/typeof", testVersatileExtendsAndQuickRef)
   , ("Std.Types standard library modules import and expand across modules", testStdTypesLibrary)
+  , ("Std.Types.Ui and Std.Types.Web expand component, form, HTML, and route types", testStdTypesUiAndWeb)
   , ("LSP supports semantic tokens, completions, hover, and diagnostics for template and extends", testLspSupport)
   ]
 
@@ -396,6 +397,59 @@ testStdTypesLibrary = do
   prog <- compileProgramSourceOver Map.empty "." src
   let codes = map (diagnosticCodeText . diagnosticCode) (programDiagnostics prog)
   pure (counterexample "Std.Types.* imports expand and typecheck cleanly" (codes === []))
+
+testStdTypesUiAndWeb :: IO Property
+testStdTypesUiAndWeb = do
+  let body =
+        Text.unlines
+          [ "module StdTypesUiWebTest"
+          , "import Std.Types.Ui { ComponentProps, ComponentView, PropsWithChildren, PropsWithClass, PolymorphicProps, EventHandler, EventPayload, ControlledValue, FormState, AsyncViewState, StatePatch, SelectorOutput }"
+          , "import Std.Types.Web { WithHtmlGlobal, WithLinkAttrs, WithButtonAttrs, WithInputAttrs, RouteRequest, RouteResponse, PagedResponse, CursorResponse, HandlerRequest, HandlerResponse, SerializedRecord, PublicPayload }"
+          , "type ButtonBase = { label: Str, disabled: Bool, size: Str }"
+          , "fn renderButton(props: ButtonBase) -> Str { props.label }"
+          , "type ExtractedProps = ComponentProps[typeof renderButton]"
+          , "type ExtractedView = ComponentView[typeof renderButton]"
+          , "type CardProps = PropsWithChildren[PropsWithClass[{ title: Str }]]"
+          , "type PolyLink = PolymorphicProps[ButtonBase, { href: Str, size: Int }, #{size}]"
+          , "type ClickEvent = { x: Int, y: Int }"
+          , "type OnClick = EventHandler[ClickEvent]"
+          , "type ClickData = EventPayload[OnClick]"
+          , "type TextControl = ControlledValue[Str]"
+          , "type LoginModel = { email: Str, remember: Bool }"
+          , "type LoginForm = FormState[LoginModel]"
+          , "type LoginQuery = SerializedRecord[LoginModel]"
+          , "type User = { id: Int, name: Str, secret: Str }"
+          , "type UserView = AsyncViewState[PublicPayload[User, #{secret}]]"
+          , "type UserPatch = StatePatch[User]"
+          , "type HtmlBtn = WithHtmlGlobal[WithButtonAttrs[{ text: Str }]]"
+          , "type HtmlLink = WithLinkAttrs[{ label: Str }]"
+          , "type HtmlInput = WithInputAttrs[{ id: Str }]"
+          , "type UserReq = RouteRequest[{ id: Int }, { name: Str }]"
+          , "type UserRes = RouteResponse[User]"
+          , "type UserPage = PagedResponse[User]"
+          , "type UserCursor = CursorResponse[User]"
+          , "fn selectName(u: User) -> Str { u.name }"
+          , "type SelectedName = SelectorOutput[typeof selectName]"
+          , "async fn handleUser(req: UserReq) -> UserRes { UserRes{ status: 200, data: None, error: None } }"
+          , "type InReq = HandlerRequest[typeof handleUser]"
+          , "type OutRes = HandlerResponse[typeof handleUser]"
+          , "export fn run() -> Int {"
+          , "  let b: ExtractedProps = ButtonBase{ label: \"Go\", disabled: false, size: \"md\" }"
+          , "  let v: ExtractedView = renderButton(b)"
+          , "  let pl = PolyLink{ label: \"Docs\", disabled: false, href: \"/docs\", size: 2 }"
+          , "  let cd: ClickData = ClickEvent{ x: 1, y: 2 }"
+          , "  let lq = LoginQuery{ email: \"a@b.c\", remember: \"true\" }"
+          , "  let btn = HtmlBtn{ text: \"Save\", disabled: false, buttonType: \"submit\", id: Some(\"b1\"), className: Some(\"primary\"), title: None, hidden: false }"
+          , "  let lnk = HtmlLink{ label: \"Home\", href: \"/\", target: None, rel: None }"
+          , "  let inp = HtmlInput{ id: \"in1\", name: \"email\", value: \"a@b.c\", placeholder: None, disabled: false, required: true }"
+          , "  let sn: SelectedName = \"Ada\""
+          , "  pl.size + cd.x + cd.y"
+          , "}"
+          ]
+  src <- newSource (SourceName "std-types-ui-web-test.pudu") body
+  prog <- compileProgramSourceOver Map.empty "." src
+  let codes = map (diagnosticCodeText . diagnosticCode) (programDiagnostics prog)
+  pure (counterexample "Std.Types.Ui and Std.Types.Web expand and typecheck cleanly" (codes === []))
 
 testLspSupport :: IO Property
 testLspSupport = do

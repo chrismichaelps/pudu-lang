@@ -1249,6 +1249,8 @@ applyParams sp expanded = case expanded of
     applyParams sp (ExpSyntax inner)
   ExpSyntax (Located _ (FunctionType _ [] _)) ->
     pure (ExpSyntax (Located sp UnitType))
+  ExpSyntax (Located _ (FunctionType _ [single] _)) ->
+    pure (ExpSyntax single)
   ExpSyntax (Located _ (FunctionType _ ps _)) ->
     pure (ExpSyntax (Located sp (TupleType ps)))
   _ -> do
