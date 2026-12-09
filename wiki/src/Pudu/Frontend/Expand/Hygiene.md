@@ -60,7 +60,7 @@ For each module that exports templates or types, compute its `DeclarationScope`.
 
 ## Verification
 
-- A Lean 4 model of template hygiene states three properties, proved with only the standard axioms. A rewritten name denotes what it denoted in its declaring module. A name the declaring module does not resolve is untouched. Two importers with any aliases agree on the result, both for template bodies and for whole type terms.
+- Invariants: a rewritten name denotes what it denoted in its declaring module; a name the declaring module does not resolve is untouched; two importers with any aliases agree on the result, for template bodies and whole type terms.
 - The integration properties "imported templates and types resolve their names where they are declared" and "the Std.Types fixture checks with no diagnostics" in `test/Pudu/Frontend/TemplateScopeSpec.hs` exercise the same wiring through the compiler.
 
 ## Depth

@@ -188,8 +188,7 @@ honest, but it colours every function and forces a second syntax — `do` notati
 code. Pudu's effects already return `Result`, so there is no monad to thread; the type just has to
 say what the body reaches for.
 
-**Rust** deliberately did not do this, and has `unsafe` as a single un-tracked hatch. Pudu already
-went further than Rust here by naming four capabilities — this proposal is finishing what that
+A single un-tracked `unsafe` hatch was rejected. Pudu already names four capabilities — this proposal is finishing what that
 started rather than importing something foreign.
 
 ## What it costs

@@ -77,6 +77,7 @@ import Pudu.Eval.Foreign.ResultSpec (resultProperties)
 import Pudu.Frontend.Lexer.CursorSpec (cursorProperties)
 import Pudu.Frontend.ExpandSpec (expandProperties)
 import Pudu.Frontend.RefinementSpec (refinementProperties)
+import Pudu.Frontend.DeepTemplateSpec (deepTemplateProperties)
 import Pudu.Frontend.TemplateScopeSpec (templateScopeProperties)
 import Pudu.Frontend.TemplateSpec (templateProperties)
 import Pudu.Frontend.LexerSpec (lexerProperties)
@@ -179,7 +180,7 @@ runTests = do
   numberSymbolOutcomes <- traverse (uncurry check) numberSymbolProperties
   quotedOutcomes <- traverse (uncurry check) quotedProperties
   expandOutcomes <- traverse (uncurry check) expandProperties
-  templateOutcomes <- traverse (uncurry check) (templateProperties <> refinementProperties <> templateScopeProperties)
+  templateOutcomes <- traverse (uncurry check) (templateProperties <> refinementProperties <> templateScopeProperties <> deepTemplateProperties)
   lexerOutcomes <- traverse (uncurry check) lexerProperties
   syntaxOutcomes <- traverse (uncurry check) syntaxProperties
   parserStateNameOutcomes <- traverse (uncurry check) parserStateNameProperties

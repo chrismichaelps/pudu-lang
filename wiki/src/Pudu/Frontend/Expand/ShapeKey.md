@@ -45,7 +45,7 @@ Walk the record's fields in their declared order. Emit the mutability flag, each
 
 ## Verification
 
-- A Lean 4 model of shape naming, PuduShapeNames, states four properties. A seeded alias names every nested occurrence of its shape. Every returned name is declared with that shape. Equal shapes anywhere in a module receive one name. Generated names are distinct. Each is proved with only the standard axioms.
+- Invariants: a declared record names every nested occurrence of its shape; every returned name is declared with that shape; equal shapes anywhere in a module receive one name; generated names are distinct.
 - The property "record shapes a template nests are named by the module's record declarations" in `test/Pudu/Frontend/TemplateScopeSpec.hs` checks the same behaviour through the compiler.
 
 ## Depth

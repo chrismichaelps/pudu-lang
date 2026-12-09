@@ -12,7 +12,7 @@ aliases: [ADR-0034, Templates and Extends]
 
 Pudu's nominal `type` declarations (`record`, `sum`, `alias`) keep runtime representation simple and C11 emission predictable, but deriving related record shapes (such as `PublicUser`, `UserSummary`, `UserPatch`, `DeepOptional[User]`, or `ReturnType[F]`) previously required hand-duplicating every field across separate declarations.
 
-At the same time, copying TypeScript's distributive conditional/mapped type language would introduce exponential union-distribution blowups, unsound mutable covariance, typo-prone `Omit`, and cryptic type-level syntax disconnected from ordinary Pudu code.
+At the same time, a distributive conditional/mapped type language would introduce exponential union-distribution blowups, unsound mutable covariance, typo-prone `Omit`, and cryptic type-level syntax disconnected from ordinary Pudu code.
 
 ## Decision
 

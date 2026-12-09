@@ -16,7 +16,7 @@ The private local proposal describes a broad safe-systems syntax covering numeri
 
 ## Problem
 
-A feature-list implementation would accept syntax without trustworthy semantics, overextend the first compiler, and make “safer than C++” an unsupported claim.
+A feature-list implementation would accept syntax without trustworthy semantics, overextend the first compiler, and leave the claim of memory safety by construction unsupported.
 
 ## Decision
 
@@ -46,7 +46,7 @@ The proposal's goal is preserved while semantic integrity becomes the definition
 
 - **Implement all syntax immediately:** rejected because behavior would be guessed and tests shallow.
 - **Reduce Pudu permanently to a teaching language:** rejected because it violates the native systems-language goal.
-- **Copy Rust/C++ semantics wherever unspecified:** rejected because Pudu requires its own coherent, documented contracts.
+- **Copy another language's semantics wherever unspecified:** rejected because Pudu requires its own coherent, documented contracts.
 
 ## Validation
 

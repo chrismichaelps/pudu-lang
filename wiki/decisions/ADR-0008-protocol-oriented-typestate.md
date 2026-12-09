@@ -10,8 +10,8 @@ aliases: [ADR-0008, Protocol Oriented Typestate, Typestate]
 
 **Status: Withdrawn.** Kept as a record of a proposal that was made and rejected.
 
-Typestate is not new — Strom and Yemini described it in 1986, and Rust shipped it before 1.0 and
-**removed it in 2012** because the annotation burden never repaid what it caught. This document did
+Typestate is not new — Strom and Yemini described it in 1986, and a production language that shipped it
+**removed it** because the annotation burden never repaid what it caught. This document did
 not mention that, which is the first thing an honest proposal should have said.
 
 Worse, it was reasoned from a generic question — *what do classes fail at* — rather than from where
@@ -24,7 +24,7 @@ function's type. See [[ADR-0009]].
 
 Pudu has no classes and should not get them. But "no classes" is not a paradigm — it is the absence
 of one. Traits and records already cover what classes do for *data with behaviour*, and that ground
-is well trodden: it is what Rust and Haskell do. Copying it is not a position.
+is well trodden. Copying it is not a position.
 
 The question worth answering is different. **What do classes actually fail at, and what would
 succeed there?**
@@ -363,7 +363,7 @@ anyone can read its examples pays for that forever.
 with: it moves a knowable fact to run time, which is the one thing this language has consistently
 refused to do.
 
-**Traits alone, as Rust and Haskell have.** Sound, familiar, and already most of the way here — but
+**Traits alone.** Sound, familiar, and already most of the way here — but
 it answers *behaviour over data* and says nothing about behaviour over *time*. `File` and
 `ClosedFile` as separate types with conversion functions is typestate written by hand, without the
 compiler checking that no path skips a step.

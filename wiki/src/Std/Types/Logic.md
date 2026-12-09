@@ -28,7 +28,7 @@ Exports `IfExtends`, `HasId`, `SamePair`, `OwnerOf`, `Boxed`, `Envelope`, `Ident
 
 ## Grill Log
 
-- **Q:** Why include `Identity`? **A:** Provides the formal monoid identity element for higher-order template composition (matching `PuduInfinity.lean`).
+- **Q:** Why include `Identity`? **A:** Provides the identity element for higher-order template composition.
 
 ## Nested parts
 

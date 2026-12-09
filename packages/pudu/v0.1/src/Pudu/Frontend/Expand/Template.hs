@@ -18,7 +18,7 @@ import Data.List (sortOn)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (isJust)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Ord (Down (..))
 import Data.Set (Set)
 import qualified Data.Set as Set
@@ -968,8 +968,7 @@ mapOneField env (Located _ keyVar) target valueTy (Located fsp fd) = do
   newTy <- evalToSyntax env{envDepth = envDepth env + 1} substituted
   pure (Located fsp fd{fieldType = newTy})
 
-{-| Evaluate a `when` filter clause on one field of a record comprehension,
-    matching the Lean 4 `PuduBeyondTS.evalFieldPred` specification. -}
+{-| Evaluate a `when` filter clause on one field of a record comprehension. -}
 fieldMatchesFilter
   :: EvalEnv
   -> Located Text
@@ -1192,10 +1191,10 @@ evalBuiltinTemplate env sp name args = case (name, args) of
     pure (applyPartial sp expanded)
   ("DeepOptional", [arg]) -> do
     expanded <- evalType env arg
-    applyDeepOptional env sp expanded
+    applyDeepOptional env (deepSeed arg) sp expanded
   ("DeepRequired", [arg]) -> do
     expanded <- evalType env arg
-    applyDeepRequired env sp expanded
+    applyDeepRequired env (deepSeed arg) sp expanded
   ("MakeOptional", [arg, keyArg]) -> do
     expanded <- evalType env arg
     keys <- extractLocatedKeySet env sp keyArg
@@ -1464,59 +1463,86 @@ applyPartial _ expanded = case expanded of
     RecordPayload fs -> Located vsp v{variantPayload = RecordPayload (map wrapField fs)}
     _ -> Located vsp v
 
-applyDeepOptional :: EvalEnv -> Span -> Expanded -> Eval Expanded
-applyDeepOptional env _ expanded = case expanded of
+{-| The named records a deep template is already inside. A reference to one
+    of them closes a cycle (`type Menu = { kids: Array[Menu] }`) and is left
+    as written instead of being expanded again. -}
+deepSeed :: Located TypeSyntax -> Set Text
+deepSeed syn = fromMaybe Set.empty (deepEnter Set.empty syn)
+
+{-| The names to carry into `syn`, or nothing when `syn` names a record the
+    walk is already inside. -}
+deepEnter :: Set Text -> Located TypeSyntax -> Maybe (Set Text)
+deepEnter seen (Located _ syn) = case syn of
+  NamedType path []
+    | Set.member name seen -> Nothing
+    | otherwise -> Just (Set.insert name seen)
+   where
+    name = moduleNameText path
+  _ -> Just seen
+
+applyDeepOptional :: EvalEnv -> Set Text -> Span -> Expanded -> Eval Expanded
+applyDeepOptional env seen _ expanded = case expanded of
   ExpRecord rSp fs -> do
-    fs' <- mapM (deepOptField env) fs
+    fs' <- mapM deepOptField fs
     pure (ExpRecord rSp fs')
   ExpSum sSp vs -> do
-    vs' <- mapM (deepOptVariant env) vs
+    vs' <- mapM deepOptVariant vs
     pure (ExpSum sSp vs')
   ExpSyntax (Located asp (NamedType path [elemTy]))
-    | moduleNameText path == "Array" -> do
+    | moduleNameText path == "Array"
+    , Just inner <- deepEnter seen elemTy -> do
         elemExp <- evalType env elemTy
-        elemOpt <- applyDeepOptional env asp elemExp
+        elemOpt <- applyDeepOptional env inner asp elemExp
         elemSyn <- expandedToSyntaxM asp elemOpt
         pure (ExpSyntax (Located asp (NamedType path [elemSyn])))
   other -> pure other
  where
-  deepOptField e (Located fsp fd) = do
-    ftExp <- evalType e (fieldType fd)
-    case ftExp of
-      ExpRecord _ _ -> do
-        sub <- applyDeepOptional e fsp ftExp
-        subSyn <- expandedToSyntaxM fsp sub
-        pure (Located fsp fd{fieldType = wrapOptionSyntax fsp subSyn})
-      _ -> do
-        ftSyn <- expandedToSyntaxM fsp ftExp
-        pure (Located fsp fd{fieldType = wrapOptionSyntax fsp ftSyn})
-  deepOptVariant e (Located vsp v) = case variantPayload v of
+  -- A field reaches records through its own record type and through array
+  -- elements alike, as a whole `Array[...]` argument does above.
+  deepOptField (Located fsp fd) = case deepEnter seen (fieldType fd) of
+    Nothing -> pure (Located fsp fd{fieldType = wrapOptionSyntax fsp (fieldType fd)})
+    Just inner -> do
+      ftExp <- evalType env (fieldType fd)
+      sub <- applyDeepOptional env inner fsp ftExp
+      subSyn <- expandedToSyntaxM fsp sub
+      pure (Located fsp fd{fieldType = wrapOptionSyntax fsp subSyn})
+  deepOptVariant (Located vsp v) = case variantPayload v of
     RecordPayload fs -> do
-      fs' <- mapM (deepOptField e) fs
+      fs' <- mapM deepOptField fs
       pure (Located vsp v{variantPayload = RecordPayload fs'})
     _ -> pure (Located vsp v)
 
-applyDeepRequired :: EvalEnv -> Span -> Expanded -> Eval Expanded
-applyDeepRequired env sp expanded = case expanded of
-  ExpSyntax (Located _ (NamedType path [inner]))
-    | moduleNameText path == "Option" ->
-        evalType env inner >>= applyDeepRequired env sp
+applyDeepRequired :: EvalEnv -> Set Text -> Span -> Expanded -> Eval Expanded
+applyDeepRequired env seen sp expanded = case expanded of
+  ExpSyntax (Located osp (NamedType path [inner]))
+    | moduleNameText path == "Option" -> case deepEnter seen inner of
+        Nothing -> pure (ExpSyntax inner{locatedSpan = osp})
+        Just next -> evalType env inner >>= applyDeepRequired env next sp
+  ExpSyntax (Located asp (NamedType path [elemTy]))
+    | moduleNameText path == "Array"
+    , Just inner <- deepEnter seen elemTy -> do
+        elemExp <- evalType env elemTy
+        elemReq <- applyDeepRequired env inner asp elemExp
+        elemSyn <- expandedToSyntaxM asp elemReq
+        pure (ExpSyntax (Located asp (NamedType path [elemSyn])))
   ExpRecord rSp fs -> do
-    fs' <- mapM (deepReqField env) fs
+    fs' <- mapM deepReqField fs
     pure (ExpRecord rSp fs')
   ExpSum sSp vs -> do
-    vs' <- mapM (deepReqVariant env) vs
+    vs' <- mapM deepReqVariant vs
     pure (ExpSum sSp vs')
   other -> pure other
  where
-  deepReqField e (Located fsp fd) = do
-    ftExp <- evalType e (fieldType fd)
-    sub <- applyDeepRequired e fsp ftExp
-    subSyn <- expandedToSyntaxM fsp sub
-    pure (Located fsp fd{fieldType = subSyn})
-  deepReqVariant e (Located vsp v) = case variantPayload v of
+  deepReqField (Located fsp fd) = case deepEnter seen (fieldType fd) of
+    Nothing -> pure (Located fsp fd)
+    Just inner -> do
+      ftExp <- evalType env (fieldType fd)
+      sub <- applyDeepRequired env inner fsp ftExp
+      subSyn <- expandedToSyntaxM fsp sub
+      pure (Located fsp fd{fieldType = subSyn})
+  deepReqVariant (Located vsp v) = case variantPayload v of
     RecordPayload fs -> do
-      fs' <- mapM (deepReqField e) fs
+      fs' <- mapM deepReqField fs
       pure (Located vsp v{variantPayload = RecordPayload fs'})
     _ -> pure (Located vsp v)
 
@@ -1631,9 +1657,9 @@ applyPureFn sp expanded = case expanded of
       (Just "pass a function type such as `unsafe(io) fn(Int) -> Str`")
     pure (ExpSyntax (Located sp InvalidType))
 
-{-| Compile-time URL route pattern extractor matching
-    `PuduBeyondTS.routeParamsFields`: splits on `/`, extracts `:name` segments,
-    deduplicates preserving order, and produces a flat immutable `Str` record. -}
+{-| Compile-time URL route pattern extractor: splits on `/`, extracts `:name`
+    segments, deduplicates preserving order, and produces a flat immutable
+    `Str` record. -}
 applyRouteParams :: Span -> Expanded -> Eval Expanded
 applyRouteParams sp expanded = case expanded of
   ExpSyntax (Located _ (TemplateType (StringLiteralTypeExpr pattern))) ->
@@ -1661,9 +1687,9 @@ applyRouteParams sp expanded = case expanded of
     | Set.member x seen = dedup seen xs
     | otherwise = x : dedup (Set.insert x seen) xs
 
-{-| Linear-time structural type pattern matcher with `infer`, constrained
+{-| Structural type pattern matcher with `infer`, constrained
     `infer U extends Bound`, repeated `infer` consistency, and mutability
-    invariance (matches `PuduInfer.lean`). -}
+    invariance. -}
 matchTypePat :: EvalEnv -> Located TypeSyntax -> Expanded -> Map Text Expanded -> Maybe (Map Text Expanded)
 matchTypePat env (Located patSp pat) actual acc = case pat of
   NamedType path [] | moduleNameText path == "_" -> Just acc

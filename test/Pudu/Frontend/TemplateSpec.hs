@@ -27,7 +27,7 @@ templateProperties =
   , ("only and without project records and reject typo keys", testOnlyWithout)
   , ("built-in Partial DeepOptional DeepRequired MakeOptional MakeRequired OmitNever DeepOmit DeepPick ReturnType Params", testBuiltinTemplates)
   , ("user templates with extends infer comprehensions and composition", testUserTemplates)
-  , ("Lean invariants: idempotent sum Partial, recursive DeepOptional, mut invariance, constrained and repeated infer", testLeanInvariants)
+  , ("algebra invariants: idempotent sum Partial, recursive DeepOptional, mut invariance, constrained and repeated infer", testAlgebraInvariants)
   , ("versatile extends on fn/type generics, defaults, generalized infer, Readonly/Mutable/FieldOf/Merge/typeof", testVersatileExtendsAndQuickRef)
   , ("Std.Types standard library modules import and expand across modules", testStdTypesLibrary)
   , ("imported template results defer to the import layer and compose with &, local templates, and extends fns", testImportLayerDeferral)
@@ -194,8 +194,8 @@ testUserTemplates = do
     , counterexample "violated template extends bound is E1072" (badBound === ["E1072"])
     ]
 
-testLeanInvariants :: IO Property
-testLeanInvariants = do
+testAlgebraInvariants :: IO Property
+testAlgebraInvariants = do
   okCodes <- compileCodes
     [ "module M"
     , "// 1. Idempotent Partial on custom sum types (no Option[Option[Int]])"
@@ -244,7 +244,7 @@ testLeanInvariants = do
     , "type Bad = OwnerOf[BadArticle]"
     ]
   pure $ conjoin
-    [ counterexample "Lean-proved invariants compile clean" (okCodes === [])
+    [ counterexample "algebra invariants compile clean" (okCodes === [])
     , counterexample "mut bound rejects immutable field with E1072" (badMutCodes === ["E1072"])
     , counterexample "constrained infer rejects owner lacking id with E1072" (badConstrainedInfer === ["E1072"])
     ]

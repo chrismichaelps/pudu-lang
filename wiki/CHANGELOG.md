@@ -9,6 +9,7 @@ tags: [changelog]
 
 - [[Template Hygiene]] rewrites every name an exported `template` or `type` resolves to a reserved dependency qualifier for its declaring module, so an importer expands the declaration without the declaring module's imports or aliases. [[Compiler Program]] makes exported declarations hygienic at `finish`, follows the dependency closure of each importer, and appends hidden dependency imports. [[Expand Template]] no longer has `qualifyTypeDecl`, which hygiene subsumes. [[Std Types Web]] and [[Std Types Ui]] import the standard modules they use directly. Regression coverage in `test/Pudu/Frontend/TemplateScopeSpec.hs`. Refs #1153.
 - #1153: editor hover renders dependency qualifiers as module names (`Std.Http.Method`).
+- #1157: `DeepOptional` and `DeepRequired` reach records through array elements in every position; an `Option` field is wrapped once. Both stop at a record that contains itself, leaving the reference as written.
 
 ## 2026-12-09 — Nested record shapes take their declared names; Std.Types documentation corrected
 

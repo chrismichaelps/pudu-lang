@@ -25,7 +25,7 @@ Composable byte stream traits (`Reader`, `Writer`) and zero-copy/bypass-copy ada
 
 ## Resolved Grill Log
 
-- **Q:** Why bypass the internal buffer on large reads/writes (`>= capacity`)? **A:** Matches Go `bufio` and Rust `BufReader`/`BufWriter`: avoids an extra memory copy when the caller's request already fills or exceeds the buffer.
+- **Q:** Why bypass the internal buffer on large reads/writes (`>= capacity`)? **A:** Avoids an extra memory copy when the caller's request already fills or exceeds the buffer.
 
 ## Referenced by
 

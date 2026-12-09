@@ -12,7 +12,7 @@ Record how Pudu bounds unchecked code: an unsafe region grants named capabilitie
 
 ## Position
 
-C++ has no marker at all — undefined behavior is reachable from ordinary code with nothing to grep for. Rust marks the boundary but not its content: one `unsafe` grants raw pointers, foreign calls, unchecked indexing, and union access alike, so an auditor reads bodies to learn which invariant is at stake.
+An unmarked boundary leaves undefined behavior reachable from ordinary code with nothing to grep for. A boundary that marks the region but not its content leaves one `unsafe` granting raw pointers, foreign calls, unchecked indexing, and union access alike, so an auditor reads bodies to learn which invariant is at stake. Pudu's `unsafe` marks both the boundary and what it grants.
 
 Pudu names the capability. [[grammar/pudu]]'s unsafe boundary already enumerated the four abilities the construct enables, so the region declares which of them it takes:
 

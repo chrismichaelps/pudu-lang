@@ -62,10 +62,16 @@ A refinement type (`type Port = Int where self >= 1 && self <= 65535`) can be bu
 - **Refinements never own a shape.** `settleShapeNames` takes the refinement set and never lets those names name a generated shape.
 - **Declarations keep their identity.** A written declaration is never renamed. Only a generated shape takes a declared name.
 - **Effect.** `type Errs = FieldErrorMap[Model]` names the `errors` field of `FormState[Model]`, so a program can build a `FormState`, `Split`, `TypedRoute`, or `Envelope` value with the field types it names.
-- **Verification.** A Lean 4 model of shape naming, PuduShapeNames, states that a seeded alias names every nested occurrence of its shape, that every returned name is declared with that shape, that equal shapes anywhere in a module receive one name, and that generated names are distinct.
+- **Invariants.** A declared record names every nested occurrence of its shape, every returned name is declared with that shape, equal shapes anywhere in a module receive one name, and generated names are distinct.
+
+## Deep templates
+
+`DeepOptional` and `DeepRequired` walk every record reachable from their argument. A field whose type is `Array[Item]` reaches `Item` as well, so `Item`'s fields become optional or required in every position where the array appears, the same as for a whole `Array[Item]` argument. Each field is wrapped in `Option` once: `Option[Str]` stays `Option[Str]`. `DeepOptional[DeepOptional[T]]` equals `DeepOptional[T]`, and `DeepRequired[DeepOptional[T]]` gives back `T` when `T` has no `Option` field. Both carry the set of named records they are already inside, seeded from the template's argument. A field or array element naming one of those records closes a cycle and is left as written: `DeepOptional[Menu]` with `type Menu = { title: Str, kids: Array[Menu] }` gives `kids: Option[Array[Menu]]`, and `DeepRequired` on `parent: Option[Node]` inside `Node` gives `parent: Node`. The walk is `deepSeed` / `deepEnter` in `Template.hs`. Regression coverage in `test/Pudu/Frontend/DeepTemplateSpec.hs` ([[Deep Template Spec]]).
 
 ## Grill Log
 
+- **Q:** Why must a field's array element be reached? **A:** Otherwise `DeepOptional[{ items: Array[Item] }]` and `DeepOptional[Array[Item]]` disagree about `Item`, and the round trip back to `T` fails for records holding arrays of records. Refs #1157.
+- **Q:** How does a deep template end on a record that contains itself? **A:** It carries the named records it is inside; a reference back to one stays as written.
 - **Q:** Why was `qualifyTypeDecl` removed rather than extended? **A:** Hygiene rewrites every name a declaration resolves, for templates as well as types, so the narrower type-only rewrite had nothing left to do. Export rewriting now lives in [[Template Hygiene]]. _Rejected:_ keeping both rewrites, which would apply the same qualification twice.
 - **Q:** Why name nested shapes after declarations? **A:** See [[Shape Key]]. Records are nominal, so a generated shape takes a declared name only when the declared shape is the same, and no declaration is renamed.
 - **Q:** Why expand templates before resolution instead of during type checking? **A:** Expanding into standard `RecordDefinition` / `SumDefinition` / `AliasDefinition` guarantees 100% parity across resolution, type checking, ownership, exhaustiveness, module interfaces, the interpreter, and the C11 native backend with zero runtime overhead. _Rejected:_ carrying unexpanded template nodes into Core IR or C11 emission.
@@ -76,4 +82,4 @@ A refinement type (`type Port = Int where self >= 1 && self <= 65535`) can be bu
 
 ## Referenced by
 
-[[src/Pudu/Frontend/_MOC]] · [[ADR-0034-templates-and-extends]] · [[Parser Declaration Template]] · [[Template Hygiene]] · [[Shape Key]]
+[[src/Pudu/Frontend/_MOC]] · [[ADR-0034-templates-and-extends]] · [[Parser Declaration Template]] · [[Template Hygiene]] · [[Shape Key]] · [[Deep Template Spec]]
