@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-08 — Regression coverage for functions in constant tables calling their own module
+
+- `test-fixtures/consttablescope` now stores a function in an exported `Map` constant that calls a private and an exported function of its own module, the case reported in #1139; the reader imports neither. The scoping fix from #1137 already covers it on dev; the released 0.1.4 fails with E7001. The spec's expected count rises from 6 to 7. Refs #1139.
+
 ## 2026-12-08 — VS Code extension 0.8.0 lays out doc comments
 
 - `editors/vscode/src/docs/` lays out doc comment tags in hover, completion, and signature help: `@param`, `@field`, `@throws`, `@typeParam`, `@returns`, `@example`, and `@see` render as sections in a fixed order, and unknown tags stay visible. Signature help shows each parameter's `@param` text beside it. [[VS Code Doc Layout]] · [[VS Code Extension]]

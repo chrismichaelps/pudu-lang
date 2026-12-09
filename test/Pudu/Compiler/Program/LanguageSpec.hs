@@ -116,7 +116,7 @@ testImportedDefaults = do
 testConstantFunctionScope :: IO Property
 testConstantFunctionScope = do
   answer <- runEntry "test-fixtures/consttablescope/Main.pudu"
-  pure (counterexample "every function held in a constant runs in its declaring module" (answer === Just "6"))
+  pure (counterexample "every function held in a constant runs in its declaring module" (answer === Just "7"))
 
 {-| `[]` with any number of indices on types implementing `Std.Index`: reads,
     writes, evaluation order, tuple and array keys, generics, views, and the
