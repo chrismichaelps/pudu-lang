@@ -30,6 +30,10 @@ import Pudu.Frontend.Syntax.Tree
   , Pattern (InvalidPattern)
   , Parameter (..)
   , Statement (..)
+  , Template (..)
+  , TemplateBody (..)
+  , TemplateMatchArm (..)
+  , TemplateParam (..)
   , Trait (..)
   , TypeDeclarationValue (..)
   , TypeDefinition (..)
@@ -228,6 +232,7 @@ declarationContext offset parameters located@(Located _ declaration)
         firstOf [annotation >>= typeContext offset parameters, expressionContext offset parameters value]
       FunctionDeclaration function -> functionContext offset parameters function
       TypeDeclaration value -> typeDeclarationContext offset parameters value
+      TemplateDeclaration tmpl -> templateDeclarationContext offset parameters tmpl
       TraitDeclaration trait ->
         let inScope = declared (traitTypeParams trait) (traitConstraints trait) <> parameters
          in firstOf
@@ -255,6 +260,8 @@ typeDeclarationContext offset parameters value =
  where
   definitionContext inScope (Located _ definition) = case definition of
     RecordDefinition fields -> firstOf (map (fieldContext inScope) fields)
+    ExtendedRecordDefinition base fields ->
+      firstOf (typeContext offset inScope base : map (fieldContext inScope) fields)
     SumDefinition variants -> firstOf (map (variantContext inScope) variants)
     AliasDefinition aliased -> typeContext offset inScope aliased
     InvalidDefinition -> Nothing
@@ -263,6 +270,19 @@ typeDeclarationContext offset parameters value =
     TuplePayload members -> firstOf (map (typeContext offset inScope) members)
     RecordPayload fields -> firstOf (map (fieldContext inScope) fields)
     _ -> Nothing
+
+templateDeclarationContext :: Int -> [TypeParameter] -> Template -> Maybe CompletionContext
+templateDeclarationContext offset parameters tmpl =
+  let inScope = [(locatedValue (templateParamName p), []) | Located _ p <- templateParams tmpl] <> parameters
+      paramCtx (Located _ p) = templateParamExtends p >>= typeContext offset inScope
+      bodyCtx (Located _ body) = case body of
+        TemplateTypeBody syn -> typeContext offset inScope syn
+        TemplateMatchBody subj arms ->
+          firstOf
+            ( typeContext offset inScope subj
+                : [typeContext offset inScope (templateArmBody arm) | Located _ arm <- arms]
+            )
+   in firstOf (map paramCtx (templateParams tmpl) <> [bodyCtx (templateBody tmpl)])
 
 {-| A declaration's type parameters, innermost first, each with its written
     bounds and those its `where` clause adds. -}

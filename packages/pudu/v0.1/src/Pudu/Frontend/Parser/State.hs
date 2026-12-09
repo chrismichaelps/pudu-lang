@@ -390,6 +390,7 @@ isDeclarationStart kind =
         where a declaration may start. -}
     Symbol SymAt -> True
     Identifier "derive" -> True
+    Identifier "template" -> True
     _ -> False
 
 parseDiagnostic :: Text -> Span -> Text -> Maybe Text -> Maybe Diagnostic

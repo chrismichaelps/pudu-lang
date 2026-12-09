@@ -1,0 +1,386 @@
+{-| @Test.Frontend.TemplateSpec — end-to-end compiler and LSP tests for
+    `template`, `extends`, `infer`, `only`, `without`, `keyof`, comprehensions,
+    and built-in type templates. -}
+module Pudu.Frontend.TemplateSpec
+  ( templateProperties
+  ) where
+
+import Data.Text (Text)
+import qualified Data.Text as Text
+import Pudu.Compiler (CompileResult (..), runCompile)
+import Pudu.Diagnostic (diagnosticCode, diagnosticCodeText)
+import Pudu.Lsp.Analysis (analyse)
+import Pudu.Lsp.Completion (completionAt)
+import Pudu.Lsp.Documents (Analysis (..), Documents, emptyDocuments, rememberAnalysis)
+import Pudu.Lsp.Hover (hoverAt)
+import Pudu.Lsp.Json (Json (..), lookupField)
+import Pudu.Lsp.SemanticTokens (semanticTokensFull)
+import Pudu.Source (SourceName (SourceName), newSource)
+import Test.QuickCheck (Property, conjoin, counterexample, (===))
+
+templateProperties :: [(String, IO Property)]
+templateProperties =
+  [ ("record extends flattens multi-level chains and rejects collisions", testRecordExtends)
+  , ("only and without project records and reject typo keys", testOnlyWithout)
+  , ("built-in Partial DeepOptional DeepRequired MakeOptional MakeRequired OmitNever DeepOmit DeepPick ReturnType Params", testBuiltinTemplates)
+  , ("user templates with extends infer comprehensions and composition", testUserTemplates)
+  , ("Lean invariants: idempotent sum Partial, recursive DeepOptional, mut invariance, constrained and repeated infer", testLeanInvariants)
+  , ("versatile extends on fn/type generics, defaults, generalized infer, Readonly/Mutable/FieldOf/Merge/typeof", testVersatileExtendsAndQuickRef)
+  , ("LSP supports semantic tokens, completions, hover, and diagnostics for template and extends", testLspSupport)
+  ]
+
+compileCodes :: [Text] -> IO [Text]
+compileCodes ls = do
+  src <- newSource (SourceName "template-spec.pudu") (Text.unlines ls)
+  res <- runCompile src
+  pure (map (diagnosticCodeText . diagnosticCode) (compileDiagnostics res))
+
+testRecordExtends :: IO Property
+testRecordExtends = do
+  okCodes <- compileCodes
+    [ "module M"
+    , "type Entity = { id: Int, createdAt: Int }"
+    , "type User extends Entity = { mut name: Str, email: Str }"
+    , "type Admin extends User = { level: Int, auditTag: Str }"
+    , "export fn run() -> Int {"
+    , "  let u = User{ id: 1, createdAt: 100, name: \"Alice\", email: \"a@b.c\" }"
+    , "  let a = Admin{ id: 2, createdAt: 200, name: \"Bob\", email: \"b@b.c\", level: 9, auditTag: \"root\" }"
+    , "  u.id + u.createdAt + a.id + a.level"
+    , "}"
+    ]
+  collisionCodes <- compileCodes
+    [ "module M"
+    , "type Entity = { id: Int }"
+    , "type Bad extends Entity = { id: Str }"
+    ]
+  nonRecordCodes <- compileCodes
+    [ "module M"
+    , "type Bad extends Int = { x: Int }"
+    ]
+  pure $ conjoin
+    [ counterexample "multi-level record extends compiles clean" (okCodes === [])
+    , counterexample "colliding field is E1070" (collisionCodes === ["E1070"])
+    , counterexample "non-record base is E1070" (nonRecordCodes === ["E1070"])
+    ]
+
+testOnlyWithout :: IO Property
+testOnlyWithout = do
+  okCodes <- compileCodes
+    [ "module M"
+    , "type User = { id: Int, name: Str, password: Str, token: Str }"
+    , "type PublicUser = User without { password, token }"
+    , "type UserSummary = User only { id, name }"
+    , "type ExtendedPublic extends PublicUser = { role: Str }"
+    , "export fn run() -> Str {"
+    , "  let p = PublicUser{ id: 1, name: \"Alice\" }"
+    , "  let s = UserSummary{ id: p.id, name: p.name }"
+    , "  let e = ExtendedPublic{ id: s.id, name: s.name, role: \"admin\" }"
+    , "  e.role"
+    , "}"
+    ]
+  typoCodes <- compileCodes
+    [ "module M"
+    , "type User = { id: Int, password: Str }"
+    , "type Bad = User without { pasword }"
+    ]
+  typoOnlyCodes <- compileCodes
+    [ "module M"
+    , "type User = { id: Int, password: Str }"
+    , "type Bad = User only { nonexistent }"
+    ]
+  pure $ conjoin
+    [ counterexample "only, without, and extends composition compile clean" (okCodes === [])
+    , counterexample "unknown key in without is E1071" (typoCodes === ["E1071"])
+    , counterexample "unknown key in only is E1071" (typoOnlyCodes === ["E1071"])
+    ]
+
+testBuiltinTemplates :: IO Property
+testBuiltinTemplates = do
+  okCodes <- compileCodes
+    [ "module M"
+    , "type Inner = { baz: Int, biz: Bool }"
+    , "type Nested = { foo: Str, bar: Inner, dead: Never }"
+    , "type LiveNested = OmitNever[Nested]"
+    , "type OptNested = DeepOptional[LiveNested]"
+    , "type ReqNested = DeepRequired[OptNested]"
+    , "type OmittedNested = DeepOmit[LiveNested, #{foo}]"
+    , "type PickedNested = DeepPick[LiveNested, #{foo}]"
+    , "type OptFoo = MakeOptional[LiveNested, #{foo}]"
+    , "type ReqFoo = MakeRequired[OptFoo, #{foo}]"
+    , "type SyncRet = ReturnType[fn(Int, Bool) -> Str]"
+    , "type AsyncRet = ReturnType[async fn(Int) -> Str]"
+    , "type UnsafeRet = ReturnType[unsafe(raw) fn(Int) -> Int]"
+    , "type DivRet = ReturnType[fn() -> Never]"
+    , "type FetchArgs = Params[fn(Int, Bool) -> Str]"
+    , "export fn run() -> Int {"
+    , "  let live = LiveNested{ foo: \"hi\", bar: Inner{ baz: 10, biz: true } }"
+    , "  let om = OmittedNested{ bar: Inner{ baz: 20, biz: false } }"
+    , "  let pk = PickedNested{ foo: \"only\" }"
+    , "  let ofoo = OptFoo{ foo: None, bar: Inner{ baz: 3, biz: true } }"
+    , "  let rfoo = ReqFoo{ foo: \"ok\", bar: ofoo.bar }"
+    , "  let s: SyncRet = pk.foo"
+    , "  let args: FetchArgs = (7, true)"
+    , "  live.bar.baz + om.bar.baz + rfoo.bar.baz + args[0]"
+    , "}"
+    ]
+  badRet <- compileCodes
+    [ "module M"
+    , "type Bad = ReturnType[Int]"
+    ]
+  badMakeKey <- compileCodes
+    [ "module M"
+    , "type User = { id: Int }"
+    , "type Bad = MakeOptional[User, #{typo}]"
+    ]
+  pure $ conjoin
+    [ counterexample "all dev.to built-in templates compile clean" (okCodes === [])
+    , counterexample "ReturnType on non-function is E1073" (badRet === ["E1073"])
+    , counterexample "MakeOptional typo key is E1071" (badMakeKey === ["E1071"])
+    ]
+
+testUserTemplates :: IO Property
+testUserTemplates = do
+  okCodes <- compileCodes
+    [ "module M"
+    , "template PatchOf[T extends { id: Int }] {"
+    , "  OmitNever[DeepOptional[T without { id }]]"
+    , "}"
+    , "template PublicView[T extends { id: Int, name: Str }, K] {"
+    , "  T without K"
+    , "}"
+    , "template Unwrap[T] {"
+    , "  T extends Option[infer U] ? U : T"
+    , "}"
+    , "template CustomRet[F extends fn(.._) -> infer R] {"
+    , "  R"
+    , "}"
+    , "template FormErrors[T] {"
+    , "  { for K in keyof T => K: Option[Str] }"
+    , "}"
+    , "type User = { id: Int, name: Str, password: Str, ghost: Never }"
+    , "type UserPatch = PatchOf[User]"
+    , "type PublicUser = PublicView[User without { ghost }, #{password}]"
+    , "type UserErrors = FormErrors[PublicUser]"
+    , "type UnwrappedOpt = Unwrap[Option[Int]]"
+    , "type UnwrappedInt = Unwrap[Int]"
+    , "type Out = CustomRet[fn(Int) -> Str]"
+    , "export fn run() -> Int {"
+    , "  let p = UserPatch{ name: Some(\"Chris\"), password: None }"
+    , "  let pub = PublicUser{ id: 7, name: \"Chris\" }"
+    , "  let err = UserErrors{ id: None, name: Some(\"required\") }"
+    , "  let a: UnwrappedOpt = 1"
+    , "  let b: UnwrappedInt = 2"
+    , "  let s: Out = \"ok\""
+    , "  pub.id + a + b"
+    , "}"
+    ]
+  badBound <- compileCodes
+    [ "module M"
+    , "template PatchOf[T extends { id: Int }] {"
+    , "  DeepOptional[T without { id }]"
+    , "}"
+    , "type NoId = { name: Str }"
+    , "type Bad = PatchOf[NoId]"
+    ]
+  pure $ conjoin
+    [ counterexample "composed user templates with extends, infer, and comprehensions compile clean" (okCodes === [])
+    , counterexample "violated template extends bound is E1072" (badBound === ["E1072"])
+    ]
+
+testLeanInvariants :: IO Property
+testLeanInvariants = do
+  okCodes <- compileCodes
+    [ "module M"
+    , "// 1. Idempotent Partial on custom sum types (no Option[Option[Int]])"
+    , "type Shape = Circle { radius: Int } | Rect { w: Int, h: Option[Int] }"
+    , "type PartialShape = Partial[Shape]"
+    , "type DoublePartialShape = Partial[PartialShape]"
+    , "// 2. Cycle-safe recursive DeepOptional"
+    , "type Menu = { title: Str, kids: Array[Menu] }"
+    , "type OptMenu = DeepOptional[Menu]"
+    , "// 3. Constrained infer + repeated infer consistency"
+    , "template OwnerOf[T extends { owner: infer O extends { id: Int } }] { O }"
+    , "template SamePair[T] { T extends { a: infer X, b: infer X } ? X : Never }"
+    , "type Author = { id: Int, name: Str }"
+    , "type Article = { title: Str, owner: Author }"
+    , "type ExtractedOwner = OwnerOf[Article]"
+    , "type IntPairVal = SamePair[{ a: Int, b: Int }]"
+    , "type MixedPairVal = SamePair[{ a: Int, b: Str }]"
+    , "// 4. Mutability invariance: mut bound matches mut field; immutable bound matches both"
+    , "template MutCounter[T extends { mut count: Int }] { T }"
+    , "template ReadCounter[T extends { count: Int }] { T }"
+    , "type LiveCounter = { mut count: Int, label: Str }"
+    , "type MutOk = MutCounter[LiveCounter]"
+    , "type ReadOk = ReadCounter[LiveCounter]"
+    , "export fn run() -> Int {"
+    , "  let s1 = PartialShape.Rect{ w: Some(3), h: Some(4) }"
+    , "  let s2 = DoublePartialShape.Circle{ radius: Some(5) }"
+    , "  let m = OptMenu{ title: Some(\"Root\"), kids: None }"
+    , "  let o: ExtractedOwner = Author{ id: 9, name: \"Ada\" }"
+    , "  let p: IntPairVal = 11"
+    , "  let mc = MutOk{ count: 1, label: \"m\" }"
+    , "  let rc = ReadOk{ count: 2, label: \"r\" }"
+    , "  o.id + p + mc.count + rc.count"
+    , "}"
+    ]
+  badMutCodes <- compileCodes
+    [ "module M"
+    , "template MutCounter[T extends { mut count: Int }] { T }"
+    , "type FrozenCounter = { count: Int }"
+    , "type Bad = MutCounter[FrozenCounter]"
+    ]
+  badConstrainedInfer <- compileCodes
+    [ "module M"
+    , "template OwnerOf[T extends { owner: infer O extends { id: Int } }] { O }"
+    , "type Tag = { label: Str }"
+    , "type BadArticle = { title: Str, owner: Tag }"
+    , "type Bad = OwnerOf[BadArticle]"
+    ]
+  pure $ conjoin
+    [ counterexample "Lean-proved invariants compile clean" (okCodes === [])
+    , counterexample "mut bound rejects immutable field with E1072" (badMutCodes === ["E1072"])
+    , counterexample "constrained infer rejects owner lacking id with E1072" (badConstrainedInfer === ["E1072"])
+    ]
+
+testVersatileExtendsAndQuickRef :: IO Property
+testVersatileExtendsAndQuickRef = do
+  okCodes <- compileCodes
+    [ "module M"
+    , "type Entity = { id: Int }"
+    , "type Author = { id: Int, name: Str }"
+    , "type Article = { title: Str, owner: Author }"
+    , "type Meta = { tag: Str }"
+    , "// 1. Generic function with structural extends"
+    , "fn getId[T extends { id: Int }](x: T) -> Int { x.id }"
+    , "// 2. Multi-parameter subtype extends (B extends A)"
+    , "fn keepSub[A, B extends A](b: B) -> B { b }"
+    , "// 3. Telescopic extends (B extends { owner: A })"
+    , "fn getOwner[A, B extends { owner: A }](b: B) -> A { b.owner }"
+    , "// 4. Generic type with extends bound"
+    , "type IdBox[T extends { id: Int }] = { item: T }"
+    , "type AuthorBox = IdBox[Author]"
+    , "// 5. Default template parameter [T, E = Str]"
+    , "template Envelope[T, E = Str] { { ok: T, err: E } }"
+    , "type DefaultEnv = Envelope[Int]"
+    , "type CustomEnv = Envelope[Int, Bool]"
+    , "// 6. Generalized infer on arbitrary generics (Result) and tuples"
+    , "template OkOf[T] { T extends Result[infer O, _] ? O : Never }"
+    , "template FstOf[T] { T extends (infer A, _) ? A : Never }"
+    , "type OkInt = OkOf[Result[Int, Str]]"
+    , "type FstStr = FstOf[(Str, Int)]"
+    , "// 7. Readonly, Mutable, FieldOf, A & B intersection, typeof"
+    , "type MutableAuthor = Mutable[Author]"
+    , "type FrozenAuthor = Readonly[MutableAuthor]"
+    , "type AuthorName = FieldOf[Author, #{name}]"
+    , "type TaggedAuthor = Author & Meta"
+    , "fn greet(n: Int) -> Str { \"hi\" }"
+    , "type GreetRet = ReturnType[typeof greet]"
+    , "export fn run() -> Int {"
+    , "  let a = Author{ id: 7, name: \"Ada\" }"
+    , "  let art = Article{ title: \"Spec\", owner: a }"
+    , "  let id1 = getId[Author](a)"
+    , "  let sub = keepSub[Entity, Author](a)"
+    , "  let own = getOwner[Author, Article](art)"
+    , "  let bx = AuthorBox{ item: a }"
+    , "  let e1 = DefaultEnv{ ok: 1, err: \"none\" }"
+    , "  let e2 = CustomEnv{ ok: 2, err: true }"
+    , "  let okv: OkInt = 3"
+    , "  let fst: FstStr = \"ok\""
+    , "  let nm: AuthorName = a.name"
+    , "  let ta = TaggedAuthor{ id: 1, name: \"Ada\", tag: \"v1\" }"
+    , "  let gr: GreetRet = greet(1)"
+    , "  id1 + sub.id + own.id + bx.item.id + e1.ok + e2.ok + okv + ta.id"
+    , "}"
+    ]
+  badFnExt <- compileCodes
+    [ "module M"
+    , "fn getId[T extends { id: Int }](x: T) -> Int { x.id }"
+    , "type NoId = { name: Str }"
+    , "export fn run() -> Int { getId[NoId](NoId{ name: \"x\" }) }"
+    ]
+  badTelescopic <- compileCodes
+    [ "module M"
+    , "type Author = { id: Int }"
+    , "type Tag = { label: Str }"
+    , "type BadArticle = { owner: Tag }"
+    , "fn getOwner[A, B extends { owner: A }](b: B) -> A { b.owner }"
+    , "export fn run() -> Author { getOwner[Author, BadArticle](BadArticle{ owner: Tag{ label: \"x\" } }) }"
+    ]
+  badMergeCollision <- compileCodes
+    [ "module M"
+    , "type A = { id: Int }"
+    , "type B = { id: Str }"
+    , "type Bad = A & B"
+    ]
+  pure $ conjoin
+    [ counterexample "versatile fn/type extends, defaults, generalized infer, Readonly/Mutable/FieldOf/Merge/typeof compile clean" (okCodes === [])
+    , counterexample "fn extends violation is E1072" (badFnExt === ["E1072"])
+    , counterexample "telescopic fn extends violation is E1072" (badTelescopic === ["E1072"])
+    , counterexample "record intersection collision is E1070" (badMergeCollision === ["E1070"])
+    ]
+
+testLspSupport :: IO Property
+testLspSupport = do
+  let uri = "file:///tmp/template-lsp.pudu"
+      src =
+        Text.unlines
+          [ "module LspTemplate"
+          , "template PatchOf[T extends { id: Int }] {"
+          , "  DeepOptional[T without { id }]"
+          , "}"
+          , "type User = { id: Int, name: Str }"
+          , "type UserPatch = PatchOf[User]"
+          , "type UserOpt = Partial[User]"
+          , "export fn main() -> Int {"
+          , "  let p = UserPatch{ name: Some(\"ok\") }"
+          , "  0"
+          , "}"
+          ]
+  analysis <- analyse uri src
+  let docs :: Documents
+      docs = rememberAnalysis uri analysis emptyDocuments
+      tokensJson = semanticTokensFull analysis
+      hasTokenData = case lookupField "data" tokensJson of
+        Just (JsonArray xs) -> not (null xs)
+        _ -> False
+      -- Hover over `DeepOptional` on line 2
+      deepOptOffset = maybe 0 fst (findSubstring "DeepOptional" src)
+      deepOptHover = hoverAt analysis deepOptOffset
+      deepOptHasDoc = containsJsonText "DeepOptional" deepOptHover
+      -- Hover over `Partial` on line 6
+      partialOffset = maybe 0 fst (findSubstring "Partial" src)
+      partialHover = hoverAt analysis partialOffset
+      partialHasDoc = containsJsonText "Partial" partialHover
+      -- Completion at top-level / type position
+      compParams =
+        JsonObject
+          [ ("textDocument", JsonObject [("uri", JsonText uri)])
+          , ("position", JsonObject [("line", JsonNumber 6), ("character", JsonNumber 15)])
+          ]
+      compJson = completionAt docs compParams
+      hasPartialComp = containsJsonText "Partial" compJson
+      hasDeepOptComp = containsJsonText "DeepOptional" compJson
+      hasExtendsComp = containsJsonText "extends" compJson
+  pure $ conjoin
+    [ counterexample "LSP analysis produces zero diagnostics on valid template module" (null (analysisDiagnostics analysis) === True)
+    , counterexample "LSP semanticTokensFull emits token data" (hasTokenData === True)
+    , counterexample "LSP hover on DeepOptional returns docs" (deepOptHasDoc === True)
+    , counterexample "LSP hover on Partial returns docs" (partialHasDoc === True)
+    , counterexample "LSP completion offers Partial" (hasPartialComp === True)
+    , counterexample "LSP completion offers DeepOptional" (hasDeepOptComp === True)
+    , counterexample "LSP completion offers extends" (hasExtendsComp === True)
+    ]
+
+findSubstring :: Text -> Text -> Maybe (Int, Int)
+findSubstring needle haystack =
+  let (before, rest) = Text.breakOn needle haystack
+   in if Text.null rest
+        then Nothing
+        else Just (Text.length before, Text.length before + Text.length needle)
+
+containsJsonText :: Text -> Json -> Bool
+containsJsonText needle val = case val of
+  JsonText t -> needle `Text.isInfixOf` t
+  JsonArray xs -> any (containsJsonText needle) xs
+  JsonObject kvs -> any (containsJsonText needle . snd) kvs
+  _ -> False

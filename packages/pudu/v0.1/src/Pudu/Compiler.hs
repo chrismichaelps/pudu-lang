@@ -26,6 +26,7 @@ import Pudu.Eval (EvalOutcome (..))
 import Pudu.Eval.Frozen (Frozen)
 import Pudu.Eval.Program (foldModuleWith)
 import Pudu.Frontend.Expand (expandModule)
+import Pudu.Frontend.Expand.Template (expandTemplates)
 import Pudu.Semantic
   ( ExportIndex
   , Resolution
@@ -255,8 +256,17 @@ runFrontend :: Source -> FrontendResult
 runFrontend source =
   let LexResult{lexTokens, lexDiagnostics} = lexSource source
       ParseResult{parseModuleValue, parseDiagnostics} = parseModule source lexTokens
-      diagnostics = sortDiagnostics (lexDiagnostics <> parseDiagnostics)
-      validModule = if hasErrors diagnostics then Nothing else parseModuleValue
+      frontDiagnostics = sortDiagnostics (lexDiagnostics <> parseDiagnostics)
+      (expandedModule, templateDiagnostics) =
+        if hasErrors frontDiagnostics
+          then (Nothing, [])
+          else case parseModuleValue of
+            Nothing -> (Nothing, [])
+            Just parsed ->
+              let (expanded, tDiags) = expandTemplates parsed
+               in (Just expanded, tDiags)
+      diagnostics = sortDiagnostics (frontDiagnostics <> templateDiagnostics)
+      validModule = if hasErrors diagnostics then Nothing else expandedModule
    in FrontendResult
         { frontendTokens = lexTokens
         , frontendModule = validModule

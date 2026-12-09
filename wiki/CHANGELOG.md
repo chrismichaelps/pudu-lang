@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-09 — Compile-time `template` declarations, versatile `extends`, `infer`, `only`/`without`, standard type templates, and LSP support
+
+- Added [[ADR-0034-templates-and-extends]], [[Parser Declaration Template]], and [[Expand Template]] implementing compile-time `template Name[params] { ... }` declarations (with optional `= Default` type parameters), flat record extension (`type User extends Entity = { ... }`, rejecting collisions with `E1070`), versatile `extends` on generic functions and types (`fn f[T extends { id: Int }]`, `fn f[A, B extends A]`, telescopic `fn f[A, B extends { owner: A }]`, `type Box[T extends { id: Int }]`), checked record projection/subtraction (`T only { ... }` / `T without { ... }`, rejecting unknown keys with `E1071`), record intersection (`A & B` / `Merge[A, B]`), `typeof`, conditional types (`T extends P ? A : B`) with generalized linear-time `infer`, constrained `infer U extends Bound`, and repeated `infer` consistency, `{ for K in keyof T => K: ... }` comprehensions, and built-in standard templates (`Partial`, `WrapOption`, `DeepOptional`, `DeepRequired`, `MakeOptional`, `MakeRequired`, `Readonly`, `Mutable`, `FieldOf`, `Merge`, `OmitNever`, `DeepOmit`, `DeepPick`, `ReturnType`, `Params`).
+- Added LSP semantic tokens, completions, cursor context, hover docs, and type rendering for `template`, `extends`, `infer`, `only`, `without`, `keyof`, `typeof`, and all built-in templates across `Pudu.Lsp.{SemanticTokens,Completion,Context,Hover,Shapes}`.
+- Aligned package version to `0.1.4` and added 7 end-to-end compiler and LSP test properties in `test/Pudu/Frontend/TemplateSpec.hs`.
+
 ## 2026-12-08 — Regression coverage for functions in constant tables calling their own module
 
 - `test-fixtures/consttablescope` now stores a function in an exported `Map` constant that calls a private and an exported function of its own module, the case reported in #1139; the reader imports neither. The scoping fix from #1137 already covers it on dev; the released 0.1.4 fails with E7001. The spec's expected count rises from 6 to 7. Refs #1139.

@@ -6,6 +6,8 @@ import Data.Char (isAlphaNum)
 import Data.Maybe (fromMaybe)
 import qualified Data.Text as Text
 import Pudu.Doc (DocEntry (..), DocIndex (..), DocKind (..))
+import Pudu.Frontend.Syntax.Located (Located (..))
+import Pudu.Frontend.Syntax.Tree (Declaration (..), Module (..), Template (..), TemplateParam (..))
 import Pudu.Lsp.Documents (Analysis (..))
 import Pudu.Lsp.Feature
   ( entryForSymbol
@@ -39,6 +41,54 @@ hoverAt value offset = case wordSpanAt (analysisText value) offset of
         <|> (hoverEntry Nothing value <$> (importedNameAt value offset >>= importedEntry value))
         <|> (typedHover word <$> wordType value offset start end)
         <|> (hoverEntry Nothing value <$> resolvedEntry value word offset)
+        <|> templateHoverAt value word
+
+templateHoverAt :: Analysis -> Text.Text -> Maybe Json
+templateHoverAt value word =
+  userTemplateHover <|> builtinTemplateHover
+ where
+  userTemplateHover = case analysisModule value of
+    Nothing -> Nothing
+    Just parsed ->
+      case [t | Located _ (TemplateDeclaration t) <- moduleDeclarations parsed, locatedValue (templateName t) == word] of
+        t : _ ->
+          let params = Text.intercalate ", " [locatedValue (templateParamName p) | Located _ p <- templateParams t]
+              sig = "template " <> word <> "[" <> params <> "]"
+           in Just (markdownHover (fenced sig <> "\n\nCompile-time type template."))
+        [] -> Nothing
+  builtinTemplateHover = case lookup word builtinTemplateDocs of
+    Just (sig, desc) -> Just (markdownHover (fenced sig <> "\n\n" <> desc))
+    Nothing -> Nothing
+
+markdownHover :: Text.Text -> Json
+markdownHover body =
+  JsonObject
+    [ ( "contents"
+      , JsonObject
+          [ ("kind", JsonText "markdown")
+          , ("value", JsonText body)
+          ]
+      )
+    ]
+
+builtinTemplateDocs :: [(Text.Text, (Text.Text, Text.Text))]
+builtinTemplateDocs =
+  [ ("Partial", ("template Partial[T]", "Makes every field of a record or sum variant payload `Option[...]` (idempotent)."))
+  , ("WrapOption", ("template WrapOption[T]", "Wraps `T` in `Option[T]` if it is not already an `Option`."))
+  , ("DeepOptional", ("template DeepOptional[T]", "Recursively makes all nested record fields optional (cycle-safe)."))
+  , ("DeepRequired", ("template DeepRequired[T]", "Recursively unwraps `Option[...]` on all nested record fields."))
+  , ("MakeOptional", ("template MakeOptional[T, #{keys}]", "Makes only the listed fields of record `T` optional (`Option[...]`)."))
+  , ("MakeRequired", ("template MakeRequired[T, #{keys}]", "Unwraps `Option[...]` on only the listed fields of record `T`."))
+  , ("Readonly", ("template Readonly[T]", "Strips `mut` from all fields of record `T` (idempotent)."))
+  , ("Mutable", ("template Mutable[T]", "Marks all fields of record `T` as `mut` (idempotent)."))
+  , ("FieldOf", ("template FieldOf[T, #{field}]", "Extracts the type of `field` from record `T` (typo-checked)."))
+  , ("Merge", ("template Merge[A, B]", "Collision-free intersection / merge of records `A` and `B` (same as `A & B`)."))
+  , ("OmitNever", ("template OmitNever[T]", "Removes all fields of record `T` whose type is `Never`."))
+  , ("DeepOmit", ("template DeepOmit[T, #{keys}]", "Recursively removes all fields matching `#{keys}` from record `T` and nested records."))
+  , ("DeepPick", ("template DeepPick[T, #{keys}]", "Recursively retains only fields matching `#{keys}` across record `T` and nested records."))
+  , ("ReturnType", ("template ReturnType[F]", "Extracts the return type of a function type (`async fn` yields `Task[R]`)."))
+  , ("Params", ("template Params[F]", "Extracts the parameter tuple type of a function type."))
+  ]
 
 foreignNameAt :: Analysis -> Text.Text -> Int -> Maybe DocEntry
 foreignNameAt value word offset = do

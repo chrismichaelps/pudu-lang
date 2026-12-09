@@ -73,6 +73,7 @@ outlineDeclaration (Located _ declaration) = case declaration of
       <> " { " <> Text.intercalate "; " (map foreignOutline (foreignFunctions value)) <> " }"
   InvalidDeclaration -> "invalid"
   AttributeDeclaration value -> attributeSignature value
+  TemplateDeclaration _ -> "template"
 
 outlineExpression :: Located Expression -> Text
 outlineExpression (Located _ expression) = case expression of

@@ -14,10 +14,13 @@ import Pudu.Eval.Operator (builtinMethodNamesFor)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName, moduleNameText, moduleQualifier)
 import Pudu.Frontend.Syntax.Tree
-  ( Expression
+  ( Declaration (..)
+  , Expression
   , Import (..)
   , MatchArm
   , Module (..)
+  , Template (..)
+  , TemplateParam (..)
   )
 import Pudu.Lsp.Context (CompletionContext (..), ImportSite (..), TypeParameter, contextAt, contextParameters)
 import Pudu.Lsp.ImplMembers (canonicalKeys, implMemberCompletions)
@@ -132,6 +135,9 @@ typeCompletions :: Analysis -> Module -> [Text] -> [Json]
 typeCompletions known parsed parameters =
   distinctItems
     ( [simpleItem name 25 "type parameter" | name <- parameters]
+        <> [ simpleItem (locatedValue (templateName tmpl)) 22 (templateDetail tmpl)
+           | Located _ (TemplateDeclaration tmpl) <- moduleDeclarations parsed
+           ]
         <> [ simpleItem (symbolName symbol) 22 (originDetail (symbolOrigin symbol))
            | symbol <- maybe [] resolutionSymbols (analysisResolution known)
            , symbolNamespace symbol == TypeSpace
@@ -142,10 +148,37 @@ typeCompletions known parsed parameters =
            , null (importItems imported)
            , let qualifier = maybe (moduleQualifier (locatedValue (importModule imported))) locatedValue (importAlias imported)
            ]
+        <> [simpleItem name 22 detail | (name, detail) <- builtinTemplateItems]
         <> [simpleItem name 22 "type" | name <- wiredInTypeNames, name `notElem` ["Copy", "Never", "Buckets"]]
+        <> map keywordItem ["extends", "infer", "only", "without", "keyof", "typeof"]
     )
  where
   originDetail origin = if origin == ImportOrigin then "imported type" else "type"
+  templateDetail tmpl =
+    "template "
+      <> locatedValue (templateName tmpl)
+      <> "["
+      <> Text.intercalate ", " [locatedValue (templateParamName p) | Located _ p <- templateParams tmpl]
+      <> "]"
+
+builtinTemplateItems :: [(Text, Text)]
+builtinTemplateItems =
+  [ ("Partial", "template Partial[T]")
+  , ("WrapOption", "template WrapOption[T]")
+  , ("DeepOptional", "template DeepOptional[T]")
+  , ("DeepRequired", "template DeepRequired[T]")
+  , ("MakeOptional", "template MakeOptional[T, #{keys}]")
+  , ("MakeRequired", "template MakeRequired[T, #{keys}]")
+  , ("Readonly", "template Readonly[T]")
+  , ("Mutable", "template Mutable[T]")
+  , ("FieldOf", "template FieldOf[T, #{field}]")
+  , ("Merge", "template Merge[A, B]")
+  , ("OmitNever", "template OmitNever[T]")
+  , ("DeepOmit", "template DeepOmit[T, #{keys}]")
+  , ("DeepPick", "template DeepPick[T, #{keys}]")
+  , ("ReturnType", "template ReturnType[F]")
+  , ("Params", "template Params[F]")
+  ]
 
 distinctItems :: [Json] -> [Json]
 distinctItems = go Set.empty
@@ -279,6 +312,7 @@ scopeCompletions written known agrees before =
         <> imported
         <> map preludeItem preludeItems
         <> map keywordItem keywords
+        <> [simpleItem name 22 detail | (name, detail) <- builtinTemplateItems]
         <> [simpleItem name 22 "type" | name <- wiredInTypeNames, name `notElem` ["Copy", "Never", "Buckets"]]
     )
  where
@@ -387,6 +421,7 @@ keywords =
   , "in", "while", "loop", "break", "continue", "return", "type", "enum"
   , "struct", "trait", "impl", "where", "unsafe", "foreign", "dynamic"
   , "async", "await", "with", "scope", "comptime", "macro", "derive", "derives"
+  , "template", "extends", "infer", "only", "without", "keyof", "typeof"
   , "true", "false", "null"
   ]
 

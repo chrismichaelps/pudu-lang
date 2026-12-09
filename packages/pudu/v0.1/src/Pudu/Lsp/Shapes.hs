@@ -26,6 +26,8 @@ import Pudu.Frontend.Syntax.Tree
   , FieldDeclaration (..)
   , Function (..)
   , Module (..)
+  , TemplateKeyTarget (..)
+  , TemplateTypeExpr (..)
   , Trait (..)
   , TypeDeclarationValue (..)
   , TypeDefinition (..)
@@ -177,7 +179,40 @@ renderTypeSyntax substitutions (Located _ syntax) = case syntax of
     "unsafe(" <> Text.intercalate ", " (map (capabilityName . locatedValue) capabilities)
       <> ") " <> renderTypeSyntax substitutions target
   UnitType -> "()"
+  TemplateType expr -> renderTemplateExpr substitutions expr
   InvalidType -> "?"
  where
   typeArguments [] = ""
   typeArguments arguments = "[" <> Text.intercalate ", " (map (renderTypeSyntax substitutions) arguments) <> "]"
+
+renderTemplateExpr :: Map Text Type -> TemplateTypeExpr -> Text
+renderTemplateExpr subs expr = case expr of
+  RecordShapeExpr fs ->
+    "{ "
+      <> Text.intercalate ", "
+          [ (if fieldMutable f then "mut " else "") <> locatedValue (fieldName f) <> ": " <> renderTypeSyntax subs (fieldType f)
+          | Located _ f <- fs
+          ]
+      <> " }"
+  WithoutTypeExpr t ks -> renderTypeSyntax subs t <> " without " <> renderKeyTarget ks
+  OnlyTypeExpr t ks -> renderTypeSyntax subs t <> " only " <> renderKeyTarget ks
+  KeySetTypeExpr ks -> "#{" <> Text.intercalate ", " (map locatedValue ks) <> "}"
+  InferTypeExpr (Located _ nm) mBound ->
+    "infer " <> nm <> maybe "" (\b -> " extends " <> renderTypeSyntax subs b) mBound
+  ConditionalTypeExpr subj pat t e ->
+    renderTypeSyntax subs subj <> " extends " <> renderTypeSyntax subs pat
+      <> " ? " <> renderTypeSyntax subs t <> " : " <> renderTypeSyntax subs e
+  MapFieldsTypeExpr (Located _ k) t v ->
+    "{ for " <> k <> " in keyof " <> renderTypeSyntax subs t <> " => " <> k <> ": " <> renderTypeSyntax subs v <> " }"
+  FieldLookupTypeExpr t (Located _ k) ->
+    renderTypeSyntax subs t <> "[" <> k <> "]"
+  VariadicFnTypeExpr isAsync mParam r ->
+    (if isAsync then "async fn(" else "fn(")
+      <> maybe ".._" (\(Located _ p) -> "..infer " <> p) mParam
+      <> ") -> " <> renderTypeSyntax subs r
+  ExtendsBoundExpr b -> "extends " <> renderTypeSyntax subs b
+  TypeOfExpr (Located _ nm) -> "typeof " <> nm
+  MergeTypeExpr a b -> renderTypeSyntax subs a <> " & " <> renderTypeSyntax subs b
+ where
+  renderKeyTarget (KeyParamTarget (Located _ p)) = p
+  renderKeyTarget (KeyListTarget ks) = "{ " <> Text.intercalate ", " (map locatedValue ks) <> " }"

@@ -189,6 +189,8 @@ renderDefinition :: TypeDefinition -> Text
 renderDefinition definition = case definition of
   RecordDefinition fields ->
     "{ " <> Text.intercalate ", " (map (renderField . locatedValue) fields) <> " }"
+  ExtendedRecordDefinition base fields ->
+    "extends " <> renderType base <> " { " <> Text.intercalate ", " (map (renderField . locatedValue) fields) <> " }"
   SumDefinition variants ->
     Text.intercalate " | " (map (renderVariant . locatedValue) variants)
   AliasDefinition aliased -> renderType aliased
@@ -262,6 +264,7 @@ renderType (Located _ syntax) = case syntax of
     "unsafe(" <> Text.intercalate ", " (map (capabilityName . locatedValue) capabilities)
       <> ") " <> renderType target
   UnitType -> "()"
+  TemplateType _ -> "<template>"
   InvalidType -> "?"
 
 targetName :: Located TypeSyntax -> Maybe Text
@@ -327,6 +330,7 @@ declarationSummary moduleValue =
       "foreign " <> Text.pack (show (locatedValue (foreignLibrary value)))
     InvalidDeclaration -> "<invalid declaration>"
     AttributeDeclaration value -> attributeSignature value
+    TemplateDeclaration _ -> "template"
 
   bindingWord kind = case kind of
     Immutable -> "let"

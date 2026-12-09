@@ -29,6 +29,7 @@ import Pudu.Frontend.Syntax.Tree
   , FieldDeclaration (..)
   , TypeDeclarationValue (..)
   , TypeDefinition (..)
+  , TypeSyntax
   , Variant (..)
   , VariantPayload (..)
   , Visibility
@@ -44,8 +45,11 @@ parseTypeDeclaration attributes visibility = do
   keyword <- expectKeyword KwType "to start a type declaration"
   name <- expectUpperIdentifier "after type"
   typeParams <- parseTypeParams
+  baseExtends <- parseOptionalTypeExtends
   _ <- expectSymbol "=" "before the type definition"
-  definition <- parseDefinition
+  definition <- case baseExtends of
+    Nothing -> parseDefinition
+    Just base -> parseExtendedRecord base
   clause <- parseDerivesClause
   let endSpan = case clause of
         Nothing -> locatedSpan definition
@@ -69,6 +73,23 @@ parseTypeDeclaration attributes visibility = do
               }
         )
     )
+
+parseOptionalTypeExtends :: Parser (Maybe (Located TypeSyntax))
+parseOptionalTypeExtends = do
+  kind <- peekKind
+  case kind of
+    Identifier "extends" -> do
+      _ <- advanceToken
+      Just <$> parseTypeSyntax
+    _ -> pure Nothing
+
+parseExtendedRecord :: Located TypeSyntax -> Parser (Located TypeDefinition)
+parseExtendedRecord base = do
+  recordDef <- parseRecordDefinition
+  let fields = case locatedValue recordDef of
+        RecordDefinition fs -> fs
+        _ -> []
+  pure (Located (mergedOrLeft (locatedSpan base) (locatedSpan recordDef)) (ExtendedRecordDefinition base fields))
 
 {-| A `{` opens a record, a leading `|` opens a sum, and an uppercase name is a
     sum exactly when a `|` follows its first variant at bracket depth zero.
