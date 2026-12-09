@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-08 — Sequence patterns count toward match coverage
+
+- A match on an array is decided by the lengths its sequence patterns name (`Pudu.Type.Exhaust`), so `[]` with `[_, ..]` needs no wildcard arm. Nested element patterns such as `[Some(a), ..]` are decided by the element type. Refs #1143. [[src/Pudu/Type/Exhaust]]
+
 ## 2026-12-08 — VS Code extension 0.8.0 lays out doc comments
 
 - `editors/vscode/src/docs/` lays out doc comment tags in hover, completion, and signature help: `@param`, `@field`, `@throws`, `@typeParam`, `@returns`, `@example`, and `@see` render as sections in a fixed order, and unknown tags stay visible. Signature help shows each parameter's `@param` text beside it. [[VS Code Doc Layout]] · [[VS Code Extension]]
