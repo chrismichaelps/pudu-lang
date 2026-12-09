@@ -297,7 +297,7 @@ export fn mediaType(headers: &Array[(Str, Str)]) -> Option[Str] {
   let found = header(headers, "content-type") ?
   let semicolon = found.indexOf(";")
   if semicolon < 0 { Some(found.trim().toLower()) }
-    else { Some(found.slice(0, semicolon).trim().toLower()) }
+  else { Some(found.slice(0, semicolon).trim().toLower()) }
 }
 
 /// A request written as the protocol writes it, without a body.
@@ -600,7 +600,7 @@ export fn parsePreferences(headerValue: Str) -> Array[Preference] {
     if !trimmed.isEmpty() {
       let semicolon = trimmed.indexOf(";")
       if semicolon < 0 { out = out.push(Preference{value: trimmed.toLower(), weight: 1000}) }
-        else {
+      else {
         let name = trimmed.slice(0, semicolon).trim().toLower()
         let parameters = trimmed.slice(semicolon + 1, trimmed.length())
         out = out.push(Preference{value: name, weight: weightOf(parameters)})
@@ -642,7 +642,7 @@ export fn parseForm(body: Str) -> Array[(Str, Str)] {
     if !piece.isEmpty() {
       let equals = piece.indexOf("=")
       if equals < 0 { out = out.push((formDecode(piece), "")) }
-        else {
+      else {
         out = out.push((
             formDecode(piece.slice(0, equals)),
             formDecode(piece.slice(equals + 1, piece.length()))
@@ -730,7 +730,7 @@ export fn base64(value: Str) -> Str {
     out = out + charAtIn(alphabet, first >> 2)
     out = out + charAtIn(alphabet, ((first & 3) << 4) | (second >> 4))
     if index + 1 < size { out = out + charAtIn(alphabet, ((second & 15) << 2) | (third >> 6)) }
-      else { out = out + "=" }
+    else { out = out + "=" }
     if index + 2 < size { out = out + charAtIn(alphabet, third & 63) } else { out = out + "=" }
     index = index + 3
   }
@@ -745,7 +745,7 @@ fn scalarBytes(value: Str) -> Array[Int] {
   for character in value.chars() {
     let code = character.code()
     if code < 256 { out = out.push(code) }
-      else {
+    else {
       out = out.push(code / 256)
       out = out.push(code % 256)
     }

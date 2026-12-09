@@ -328,8 +328,8 @@ fn feedTab(model: &Model, remoteStatus: Resource.Status) -> View.View {
   for post in model.posts {
     let showPost =
     if model.feedFilter == 1u32 { post.source == "sqlite" }
-      else if model.feedFilter == 2u32 { post.source == "https" }
-      else { true }
+    else if model.feedFilter == 2u32 { post.source == "https" }
+    else { true }
     if showPost {
       let tag = match convertInteger[UInt32](idx) {
         case Some(u) => TAG_POST_BASE + u

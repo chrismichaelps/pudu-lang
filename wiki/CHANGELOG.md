@@ -36,6 +36,11 @@ tags: [changelog]
 - Added LSP semantic tokens, completions, cursor context, hover docs (including inline unfolding of compiler-hoisted `__PuduTemplate_*` anonymous records, expanded type declarations at both declaration and use sites, and imported `export template` signatures + `///` doc comments), and type rendering for `template`, `extends`, `infer`, `only`, `without`, `keyof`, `typeof`, and all built-in templates across `Pudu.Lsp.{Analysis,Documents,SemanticTokens,Completion,Context,Hover,Shapes}`.
 - Added cross-module `export template` and `export type` import support (`import Std.Types { ... }` and qualified `import Std.Types.Record as R`, plus structural operations on imported `Std.Http.*` / `Std.Ui.*` types) in `Pudu.Compiler`, `Pudu.Compiler.Program`, and `Pudu.Frontend.Expand.Template`, and added the `Std.Types` standard library (`Std.Types`, `Std.Types.Record`, `Std.Types.Function`, `Std.Types.Tuple`, `Std.Types.Union`, `Std.Types.Logic`, `Std.Types.Ui`, `Std.Types.Web`) with `@since("0.1.5")` and wiki mirrors.
 - Aligned package version to `0.1.4` and added 10 end-to-end compiler, `Std.Types` (including `Std.Ui`, `Std.Html`, `Std.Http`, `Std.Http.Server`, `Std.Http.Server.Route`, `Std.Http.Server.Guard`, `Std.Http.Sse`), and LSP hover stress-test properties in `test/Pudu/Frontend/TemplateSpec.hs`.
+
+## 2026-12-08 — Keep standalone `else` lines aligned with `if` and `let`
+
+- [[Format]] no longer applies a continuation indent to lines beginning with `else`, so an `else {`, `else if ... {`, or `let ... \n else {` written on its own line stays at the enclosing brace depth instead of indenting flush with its own body. Regression coverage added in `test/Pudu/FormatSpec.hs`.
+
 ## 2026-12-08 — Sequence patterns count toward match coverage
 
 - A match on an array is decided by the lengths its sequence patterns name (`Pudu.Type.Exhaust`), so `[]` with `[_, ..]` needs no wildcard arm. Nested element patterns such as `[Some(a), ..]` are decided by the element type. Refs #1143. [[src/Pudu/Type/Exhaust]]
