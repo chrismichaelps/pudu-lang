@@ -237,6 +237,7 @@ test-suite pudu-test
     Pudu.Type.Check.PrimitiveSpec
     Pudu.Type.Check.DataSpec
     Pudu.Type.Check.DeriveSpec
+    Pudu.Type.Check.DiscardSpec
     Pudu.Type.Check.ControlFlowSpec
     Pudu.Type.Check.PatternSpec
     Pudu.Type.Check.PlaceSpec

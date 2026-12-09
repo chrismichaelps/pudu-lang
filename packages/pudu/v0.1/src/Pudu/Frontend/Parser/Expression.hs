@@ -49,8 +49,10 @@ import Pudu.Frontend.Parser.State
   , advanceToken
   , emitParseError
   , expectSymbol
+  , inMatchGuard
   , isSymbol
   , lookaheadKind
+  , lookaheadToken
   , matchKeyword
   , matchSymbol
   , expectKeyword
@@ -631,6 +633,62 @@ parseOperatorTail
   -> Bool
   -> Parser (Located Expression, Bool)
 parseOperatorTail recovery blockParser minimumPrecedence mayReportAmbiguity crossedLeading left kind newLine = do
+  guarding <- inMatchGuard
+  nextToken <- lookaheadToken 1
+  if kind == Symbol SymFatArrow && not newLine && not guarding
+    then do
+      arrow <- advanceToken
+      emitParseError "E1040" (tokenSpan arrow)
+        "arrow function syntax '(...) => ...' is not supported"
+        (Just "write a function literal as |x| ... or fn(x) => ...")
+      _ <- parseExpressionTracked recovery blockParser 0 False
+      pure (Located (mergedOrLeft (locatedSpan left) (tokenSpan arrow)) InvalidExpression, crossedLeading)
+    else case unsupportedInfix kind (tokenKind nextToken) (null (tokenLeadingTrivia nextToken)) of
+      Just (message, help, consumesRhs) | not newLine -> do
+        first <- advanceToken
+        second <- advanceToken
+        emitParseError "E1040" (mergedOrLeft (tokenSpan first) (tokenSpan second)) message (Just help)
+        if consumesRhs
+          then do
+            _ <- parseExpressionTracked recovery blockParser 0 False
+            pure (Located (mergedOrLeft (locatedSpan left) (tokenSpan second)) InvalidExpression, crossedLeading)
+          else pure (Located (mergedOrLeft (locatedSpan left) (tokenSpan second)) InvalidExpression, crossedLeading)
+      _ -> parseBinaryOperator recovery blockParser minimumPrecedence mayReportAmbiguity crossedLeading left kind newLine
+
+unsupportedInfix :: TokenKind -> TokenKind -> Bool -> Maybe (Text, Text, Bool)
+unsupportedInfix first second adjacent
+  | not adjacent = Nothing
+  | Symbol sym <- first
+  , sym `elem` compoundAssignmentBases
+  , second == Symbol SymAssign =
+      let op = symbolText sym
+       in Just
+            ( "compound assignment '" <> op <> "=' is not supported"
+            , "write the update explicitly, as in x = x " <> op <> " value"
+            , True
+            )
+  | first == Symbol SymPlus, second == Symbol SymPlus =
+      Just ("postfix '++' is not supported", "write the update explicitly, as in x = x + 1", False)
+  | first == Symbol SymMinus, second == Symbol SymMinus =
+      Just ("postfix '--' is not supported", "write the update explicitly, as in x = x - 1", False)
+  | otherwise = Nothing
+ where
+  compoundAssignmentBases =
+    [ SymPlus, SymMinus, SymStar, SymSlash, SymPercent
+    , SymAmpersand, SymPipe, SymCaret, SymLeftShift, SymRightShift
+    ]
+
+parseBinaryOperator
+  :: AmbiguityRecovery
+  -> BlockParser
+  -> Int
+  -> Bool
+  -> Bool
+  -> Located Expression
+  -> TokenKind
+  -> Bool
+  -> Parser (Located Expression, Bool)
+parseBinaryOperator recovery blockParser minimumPrecedence mayReportAmbiguity crossedLeading left kind newLine = do
   case binaryInfo kind of
     Just (operator, precedence, rightAssociative)
       | precedence >= minimumPrecedence

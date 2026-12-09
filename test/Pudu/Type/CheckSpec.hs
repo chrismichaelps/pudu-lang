@@ -3,6 +3,7 @@ module Pudu.Type.CheckSpec (typeProperties) where
 
 import Test.QuickCheck (Property)
 
+import Pudu.Type.Check.DiscardSpec (testDiscardedBlockResults)
 import Pudu.Type.Check.DataSpec
   ( testDiscardedResult
   , testKeyedTypes
@@ -94,6 +95,7 @@ typeProperties =
   , ("a match reads through a borrow", testMatchThroughBorrow)
   , ("built-in text methods are typed exactly", testTextMethods)
   , ("a discarded collection result is reported", testDiscardedResult)
+  , ("a discarded collection result in a loop or no-else branch is reported", testDiscardedBlockResults)
   , ("literals and operators take their declared types", testOperators)
   , ("integer literals select every width and enforce exact bounds", testIntegerLiterals)
   , ("floating suffixes select honest precision and reject overflow", testFloatLiterals)
