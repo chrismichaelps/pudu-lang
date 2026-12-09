@@ -71,9 +71,10 @@ checkModuleWith :: ImportTypes -> Set Span -> Module -> ([(Span, Type)], [Diagno
   available answer would be to refuse the match entirely.
 - Exhaustiveness is still checked against the referent, so looking through a borrow relaxes nothing.
 
-- A statement that discards the result of a built-in collection method reports `W3002`. Those
+- A statement — or the trailing expression of a loop body or an `if`/`if let` without `else` — that
+  discards the result of a built-in collection method reports `W3002` (#1145). Those
   methods answer with a new collection rather than changing the one they were given, so
-  `items.push(value)` written as a statement does nothing at all — and does it silently. There is no
+  `items.push(value)` written where nothing reads its result does nothing at all — and does it silently. There is no
   reading of that line under which it is correct, which is why it is a diagnostic rather than a
   style preference.
 - The check is deliberately narrow: the closed set of built-in methods whose semantics the compiler

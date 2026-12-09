@@ -485,6 +485,9 @@ statementNeeds =
 checkBlock :: DeclaredTypes -> [(Text, Int)] -> Located Block -> Checker Type
 checkBlock = Statement.checkBlock statementNeeds
 
+checkDiscardedBlock :: DeclaredTypes -> [(Text, Int)] -> Located Block -> Checker Type
+checkDiscardedBlock = Statement.checkDiscardedBlock statementNeeds
+
 checkMember
   :: DeclaredTypes
   -> [(Text, Int)]
@@ -504,6 +507,7 @@ surroundings :: CheckSurroundings
 surroundings =
   CheckSurroundings
     { aroundBlock = checkBlock
+    , aroundDiscardedBlock = checkDiscardedBlock
     , aroundAgainst = checkAgainst
     , aroundParameter = bindParameter
     }
