@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE language>
+<!-- Pudu for Kate and other KSyntaxHighlighting editors. Copy to
+     ~/.local/share/org.kde.syntax-highlighting/syntax/ so the LSP Client starts `pudu lsp`. -->
+<language name="Pudu" section="Sources" extensions="*.pudu" version="1" kateversion="5.0" indenter="cstyle" license="MIT">
+  <highlighting>
+    <list name="keywords">
+        <item>module</item>
+        <item>import</item>
+        <item>export</item>
+        <item>as</item>
+        <item>let</item>
+        <item>var</item>
+        <item>const</item>
+        <item>mut</item>
+        <item>fn</item>
+        <item>async</item>
+        <item>return</item>
+        <item>if</item>
+        <item>else</item>
+        <item>match</item>
+        <item>case</item>
+        <item>for</item>
+        <item>in</item>
+        <item>while</item>
+        <item>loop</item>
+        <item>break</item>
+        <item>continue</item>
+        <item>type</item>
+        <item>enum</item>
+        <item>struct</item>
+        <item>trait</item>
+        <item>impl</item>
+        <item>where</item>
+        <item>await</item>
+        <item>task</item>
+        <item>spawn</item>
+        <item>comptime</item>
+        <item>macro</item>
+        <item>unsafe</item>
+        <item>with</item>
+        <item>scope</item>
+        <item>dynamic</item>
+        <item>attribute</item>
+        <item>derive</item>
+        <item>derives</item>
+    </list>
+    <list name="literals">
+        <item>true</item>
+        <item>false</item>
+        <item>null</item>
+    </list>
+    <contexts>
+      <context name="Normal" attribute="Normal Text" lineEndContext="#stay">
+        <StringDetect attribute="Doc Comment" context="DocComment" String="///"/>
+        <Detect2Chars attribute="Comment" context="Comment" char="/" char1="/"/>
+        <Detect2Chars attribute="Comment" context="BlockComment" char="/" char1="*" beginRegion="Comment"/>
+        <keyword attribute="Keyword" context="#stay" String="keywords"/>
+        <keyword attribute="Literal" context="#stay" String="literals"/>
+        <RegExpr attribute="Attribute" context="#stay" String="@[a-z_][A-Za-z0-9_]*"/>
+        <RegExpr attribute="Type" context="#stay" String="\b[A-Z][A-Za-z0-9_]*\b"/>
+        <RegExpr attribute="Number" context="#stay" String="\b(0[box][0-9a-fA-F_]+|[0-9][0-9_]*(\.[0-9][0-9_]*)?([eE][+-]?[0-9]+)?(d|f32|f64|[iu](8|16|32|64|128)?)?)\b"/>
+        <DetectChar attribute="String" context="String" char="&quot;"/>
+        <DetectChar attribute="String" context="Char" char="'"/>
+        <DetectChar attribute="Normal Text" context="#stay" char="{" beginRegion="Brace"/>
+        <DetectChar attribute="Normal Text" context="#stay" char="}" endRegion="Brace"/>
+      </context>
+      <context name="String" attribute="String" lineEndContext="#stay">
+        <RegExpr attribute="Escape" context="#stay" String="\\."/>
+        <DetectChar attribute="Escape" context="Interpolation" char="{"/>
+        <DetectChar attribute="String" context="#pop" char="&quot;"/>
+      </context>
+      <context name="Interpolation" attribute="Normal Text" lineEndContext="#stay">
+        <DetectChar attribute="Escape" context="#pop" char="}"/>
+        <IncludeRules context="Normal"/>
+      </context>
+      <context name="Char" attribute="String" lineEndContext="#pop">
+        <RegExpr attribute="Escape" context="#stay" String="\\."/>
+        <DetectChar attribute="String" context="#pop" char="'"/>
+      </context>
+      <context name="Comment" attribute="Comment" lineEndContext="#pop">
+        <DetectSpaces/>
+        <IncludeRules context="##Comments"/>
+      </context>
+      <context name="DocComment" attribute="Doc Comment" lineEndContext="#pop">
+        <RegExpr attribute="Doc Tag" context="#stay" String="@[A-Za-z][A-Za-z.]*"/>
+      </context>
+      <context name="BlockComment" attribute="Comment" lineEndContext="#stay">
+        <Detect2Chars attribute="Comment" context="#pop" char="*" char1="/" endRegion="Comment"/>
+      </context>
+    </contexts>
+    <itemDatas>
+      <itemData name="Normal Text" defStyleNum="dsNormal"/>
+      <itemData name="Keyword" defStyleNum="dsKeyword"/>
+      <itemData name="Literal" defStyleNum="dsConstant"/>
+      <itemData name="Type" defStyleNum="dsDataType"/>
+      <itemData name="Attribute" defStyleNum="dsAttribute"/>
+      <itemData name="Number" defStyleNum="dsDecVal"/>
+      <itemData name="String" defStyleNum="dsString"/>
+      <itemData name="Escape" defStyleNum="dsSpecialChar"/>
+      <itemData name="Comment" defStyleNum="dsComment"/>
+      <itemData name="Doc Comment" defStyleNum="dsDocumentation"/>
+      <itemData name="Doc Tag" defStyleNum="dsAnnotation"/>
+    </itemDatas>
+  </highlighting>
+  <general>
+    <comments>
+      <comment name="singleLine" start="//"/>
+      <comment name="multiLine" start="/*" end="*/" region="Comment"/>
+    </comments>
+    <keywords casesensitive="1"/>
+  </general>
+</language>

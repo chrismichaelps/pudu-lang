@@ -15,6 +15,13 @@ export fn main() -> Int {
     case None => ()
   }
 
+  match Lib.CHECKS.get("x") {
+    case Some(check) => {
+      if check(&"x1") { held = held + 1 }
+    }
+    case None => ()
+  }
+
   let pair = Lib.PAIR
   let fromPair = pair[1]
 

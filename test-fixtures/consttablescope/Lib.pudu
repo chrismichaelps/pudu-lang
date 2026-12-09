@@ -10,9 +10,16 @@ fn integral(value: &Str) -> Bool { Option.isSome(&value.toInt()) }
 
 fn tag(value: Str) -> Str { helper(value) }
 
+fn nonEmpty(value: &Str) -> Bool { value.isEmpty() == false }
+
+export fn startsX(value: &Str) -> Bool { value.startsWith("x") }
+
+/// Calls a private and an exported function of this module, never imported by the reader.
+fn viaSiblings(value: &Str) -> Bool { nonEmpty(value) && startsX(value) }
+
 export type Handlers = { render: fn(Str) -> Str }
 
-export const CHECKS: Map[Str, fn(&Str) -> Bool] = mapOf([("int", integral)])
+export const CHECKS: Map[Str, fn(&Str) -> Bool] = mapOf([("int", integral), ("x", viaSiblings)])
 
 export const PAIR: (Int, fn(Str) -> Str) = (1, tag)
 

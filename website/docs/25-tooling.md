@@ -130,3 +130,65 @@ See [Unsafe and foreign code](/docs/foreign-code) for the `[native.ios]` and `[n
 A document that is half written still gets answers: the server reads what it can of an unfinished line, and a request asked again at the same place is answered from what it already compiled. While it works it keeps reading, so a newer edit replaces an older one still waiting and a cancelled request stops its work.
 
 The repository ships a VS Code extension in `editors/vscode` that runs the installed `pudu`. **Pudu: Restart Language Server** picks up a rebuilt compiler without reloading the window. The playground's editor asks the same server.
+
+### Setting up an editor
+
+Every editor below runs the same `pudu lsp`, so diagnostics, hover, completion, signature help, rename, references, formatting, inlay hints, and code actions answer the same everywhere. The setup files live under `editors/` in the repository; clone it once and point the editor at them.
+
+```bash
+git clone --depth 1 https://github.com/chrismichaelps/pudu-lang ~/.local/share/pudu-lang
+```
+
+| Editor | Colouring | Language server |
+| --- | --- | --- |
+| VS Code, Cursor, Windsurf, VSCodium, Antigravity | grammar and semantic tokens | the extension |
+| Neovim 0.11 or later | Vim syntax and semantic tokens | `editors/vim/lsp/pudu.lua` |
+| Vim 9 | Vim syntax | yegappan/lsp or vim-lsp, registered by `editors/vim` |
+| Emacs 29 or later | `pudu-mode` | eglot or lsp-mode, registered by `pudu-mode` |
+| Helix | none yet | `editors/helix/languages.toml` |
+| Sublime Text 4 | grammar | the LSP package |
+| JetBrains IDEs | grammar | the LSP4IJ plugin |
+| Kate | syntax definition | the LSP Client plugin |
+
+**VS Code and its forks.** Build the extension with `npm run package` in `editors/vscode`, then run **Extensions: Install from VSIX…**. Cursor, Windsurf, VSCodium, and Antigravity take the same `.vsix`; each keeps its own copy, so install it in every editor you use.
+
+**Neovim.** One folder serves Vim and Neovim. In `init.lua`:
+
+```lua
+vim.opt.rtp:append(vim.fn.expand("~/.local/share/pudu-lang/editors/vim"))
+vim.lsp.enable("pudu")
+```
+
+Once the server attaches, its semantic tokens colour each name by what it is.
+
+**Vim.** In `vimrc`:
+
+```vim
+set runtimepath+=~/.local/share/pudu-lang/editors/vim
+```
+
+With yegappan/lsp or vim-lsp installed, the folder registers `pudu lsp` with it; set `g:pudu_command` to run another `pudu`. For coc.nvim, add the server to `coc-settings.json`:
+
+```json
+{ "languageserver": { "pudu": { "command": "pudu", "args": ["lsp"], "filetypes": ["pudu"], "rootPatterns": ["pudu.toml"] } } }
+```
+
+**Emacs.** In your init file:
+
+```elisp
+(add-to-list 'load-path (expand-file-name "~/.local/share/pudu-lang/editors/emacs"))
+(require 'pudu-mode)
+(add-hook 'pudu-mode-hook #'eglot-ensure)
+```
+
+Use `#'lsp-deferred` in place of `#'eglot-ensure` for lsp-mode; `pudu-mode` registers the server with both. Set `pudu-command` to run another `pudu`.
+
+**Helix.** Copy the tables in `editors/helix/languages.toml` into `~/.config/helix/languages.toml`; `hx --health pudu` shows the server it found. Helix colours code through tree-sitter grammars, and Pudu has none yet, so text stays uncoloured while every server feature works.
+
+**Sublime Text.** Copy `editors/sublime` into the Packages folder (**Preferences › Browse Packages…**) as `Pudu`, install the LSP package from Package Control, and merge `LSP-pudu.sublime-settings` into the LSP settings. `Pudu.tmLanguage` is generated from the VS Code grammar by `node editors/sublime/generate.js`.
+
+**JetBrains IDEs.** Add the `editors/vscode` folder under **Settings › Editor › TextMate Bundles** for colouring. Install the LSP4IJ plugin, then add a language server with the command `pudu lsp` mapped to the file name pattern `*.pudu`.
+
+**Kate.** Copy `editors/kate/pudu.xml` to `~/.local/share/org.kde.syntax-highlighting/syntax/`, enable the LSP Client plugin, and merge `editors/kate/lspclient.json` into its user server settings.
+
+**Zed.** A Zed extension must ship a tree-sitter grammar, which Pudu does not have yet, so Zed support arrives with that grammar.
