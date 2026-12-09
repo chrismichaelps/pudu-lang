@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-08 — Regression coverage for functions in constant tables calling their own module
+
+- `test-fixtures/consttablescope` now stores a function in an exported `Map` constant that calls a private and an exported function of its own module, the case reported in #1139; the reader imports neither. The scoping fix from #1137 already covers it on dev; the released 0.1.4 fails with E7001. The spec's expected count rises from 6 to 7. Refs #1139.
+
 ## 2026-12-08 — Editor setups for Vim, Neovim, Emacs, Helix, Sublime Text, JetBrains, and Kate
 
 - `editors/vim/` gives Vim and Neovim one folder: filetype detection, a filetype plugin, indentation by bracket depth, syntax highlighting, a Vim language server registration for yegappan/lsp and vim-lsp, and `lsp/pudu.lua` for Neovim 0.11 or later. [[Vim Filetype Detection]] · [[Vim Filetype Plugin]] · [[Vim Indent]] · [[Vim Syntax]] · [[Vim Plugin]] · [[Neovim LSP Config]]
