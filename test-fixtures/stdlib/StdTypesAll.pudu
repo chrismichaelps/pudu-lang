@@ -3,6 +3,10 @@ module StdTypesAll
 
 import Std.Html as Html
 import Std.Http as Http
+import Std.Http.Server.Guard as Guard
+import Std.Http.Server.Route as Route
+import Std.Http.Server as Server
+import Std.Http.Sse as Sse
 import Std.Types.Function as Fn
 import Std.Types.Logic as Log
 import Std.Types {Pick, Omit, Merge, Overwrite, Split, Simplify}
@@ -186,6 +190,31 @@ type HRes = WebTypes.HandlerResponse[typeof routeHandler]
 type EpIn = WebTypes.EndpointInput[{id: Int}, {limit: Int}]
 type RawLogin = WebTypes.SerializedRecord[LoginModel]
 type SafeApiAcc = WebTypes.PublicPayload[Account, #{secret}]
+type HttpReqP = WebTypes.HttpRequestPatch[Http.Request]
+type HttpResP = WebTypes.HttpResponsePatch[Http.Response]
+type TxtRes = WebTypes.TextResponse
+type BinRes = WebTypes.BinaryResponse
+type SetCookieP = WebTypes.CookiePatch[Http.SetCookie]
+type SyncH = WebTypes.RouteHandler
+type AsyncH = WebTypes.AsyncRouteHandler
+type MwFn = WebTypes.RouteMiddleware
+type RtEntry = WebTypes.RouteEntry
+type RtrTbl = WebTypes.RouterTable
+type SessionCtx = { userId: Int, role: Str }
+type CtxReq = WebTypes.WithRouteContext[SessionCtx, Route.Request]
+type AuthReq = WebTypes.WithAuthContext[Str, Route.Request]
+type RouteReqP = WebTypes.RouteRequestPatch[Route.Request]
+type RealHReq = WebTypes.HandlerRequest[Route.Handler]
+type RealHRes = WebTypes.HandlerResponse[Route.Handler]
+type RealMwReq = WebTypes.MiddlewareRequest[Route.Middleware]
+type RealMwNext = WebTypes.MiddlewareNext[Route.Middleware]
+type SrvLim = WebTypes.ServerLimits[Server.Server]
+type SrvLimP = WebTypes.ServerLimitsPatch[Server.Server]
+type SrvCfgP = WebTypes.ServerConfigPatch[Server.Server]
+type RoSrv = WebTypes.ReadonlyServer[Server.Server]
+type RunStat = WebTypes.RunningStatus[Server.Running]
+type CorsP = WebTypes.SharingPatch[Guard.Sharing]
+type SseEvP = WebTypes.SseEventPatch[Sse.Event]
 
 fn assertEq(actual: Int, expected: Int, label: Str) -> Int {
   if actual != expected {
@@ -241,6 +270,11 @@ export fn main() -> Int {
   let ln = LinkEl{text: "Docs", href: dest}
   let rlq = RawLogin{email: "ada@pudu.dev", active: "true"}
   let safe = SafeApiAcc{id: 10, createdAt: 100, name: "Ada", email: "ada@pudu.dev"}
+  let srvLim = SrvLim{headLimit: 65536, bodyLimit: 1048576, readMillis: 5000, writeMillis: 5000, drainMillis: 3000, workers: 4, queueCapacity: 128}
+  let runStat = RunStat{port: 8080}
+  let txtRes = TxtRes{status: Http.Status{code: 200, reason: "OK"}, headers: [], body: "ok"}
+  let corsP = CorsP{origins: Some(["https://pudu.dev"]), methods: None, headers: None, credentials: Some(true)}
+  let sseP = SseEvP{id: None, event: Some("ping"), data: Some("ok"), retry: Some(1000)}
   let checks =
   assertEq(acc.id + a4.tier + ver.version + simp.id, 22, "record")
     + assertEq(s1ok + a1, 9, "function")
@@ -248,7 +282,7 @@ export fn main() -> Int {
     + assertEq(nn + ur + ut + rn, 64, "union")
     + assertEq(ii + ci + si + bx.value, 82, "logic")
     + assertEq(cs + pb.size + ev.x + ev.y + sel, 83, "ui")
-    + assertEq(safe.id, 10, "web")
+    + assertEq(safe.id + srvLim.workers + runStat.port + txtRes.status.code, 8294, "web")
   print("std-types-all-passed|checks={checks}|over={over.id}|card={hc.title}|link={ln.href.written}|raw={rlq.email}")
   0
 }

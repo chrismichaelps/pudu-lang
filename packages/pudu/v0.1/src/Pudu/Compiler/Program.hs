@@ -56,7 +56,11 @@ import Pudu.Compiler.Library
   )
 import Pudu.Doc (DocIndex, buildIndexFrom)
 import Pudu.Frontend.Expand (expandModule)
-import Pudu.Frontend.Expand.Template (expandTemplatesWith)
+import Pudu.Frontend.Expand.Template
+  ( collectExportedTypes
+  , expandTemplatesWithImports
+  , qualifyTypeDecl
+  )
 import Pudu.Lifecycle.Ledger (explainRemoved)
 import Pudu.Lifecycle.Settings (LifecycleSettings, lifecycleSettingsFor, noSettings)
 import Pudu.Derive.Graph (elaborateGraph)
@@ -72,7 +76,7 @@ import Pudu.Diagnostic
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText, moduleQualifier)
-import Pudu.Frontend.Syntax.Tree (Import (..), Module (..), Template)
+import Pudu.Frontend.Syntax.Tree (Import (..), Module (..), Template, TypeDeclarationValue)
 import Pudu.Semantic.Interface (exportIndex)
 import Pudu.Source (Source, SourceName (..), Span, emptySpan, newSource, sourceName)
 import Pudu.Type.Interface (interfaceSkeleton)
@@ -307,7 +311,8 @@ discover products cache overlay resolution frontends sources failed diagnostics 
 finish :: ProductUse -> ProductCache -> LifecycleSettings -> ModuleName -> Discovery -> IO ProgramResult
 finish products cache settings rootName Discovery{discoveredFrontends, discoveredSources, discoveredDiagnostics} = do
   let exportedTemplates = Map.map frontendTemplates discoveredFrontends
-      expandedFrontends = expandImportedTemplates exportedTemplates discoveredFrontends
+      exportedTypes = Map.map (maybe Map.empty collectExportedTypes . frontendModule) discoveredFrontends
+      expandedFrontends = expandImportedTemplates exportedTemplates exportedTypes discoveredFrontends
       originalModules = Map.mapMaybe frontendModule expandedFrontends
       (validModules, deriveErrors) = elaborateGraph originalModules
       interfaces = prepareInterfaces (Map.map interfaceSkeleton validModules)
@@ -361,37 +366,54 @@ finish products cache settings rootName Discovery{discoveredFrontends, discovere
 
 expandImportedTemplates
   :: Map ModuleName (Map Text.Text Template)
+  -> Map ModuleName (Map Text.Text TypeDeclarationValue)
   -> Map ModuleName FrontendResult
   -> Map ModuleName FrontendResult
-expandImportedTemplates exportedByMod = Map.map expandOne
+expandImportedTemplates exportedByMod exportedTypesByMod = Map.map expandOne
  where
   expandOne frontend = case frontendModule frontend of
     Nothing -> frontend
     Just modVal ->
-      let (importedMap, cleanedImports) = collectAndFilterImports (moduleImports modVal)
+      let (importedMap, importedTypes, cleanedImports) = collectAndFilterImports (moduleImports modVal)
        in if Map.null importedMap
             then frontend
             else
               let cleanedMod = modVal{moduleImports = cleanedImports}
-                  (expanded, diags) = expandTemplatesWith importedMap cleanedMod
+                  (expanded, diags) = expandTemplatesWithImports importedMap importedTypes cleanedMod
                   allDiags = sortDiagnostics (frontendDiagnostics frontend <> diags)
                in frontend
                     { frontendModule = if hasErrors allDiags then Nothing else Just expanded
                     , frontendDiagnostics = allDiags
                     }
 
-  collectAndFilterImports [] = (Map.empty, [])
+  collectAndFilterImports [] = (Map.empty, Map.empty, [])
   collectAndFilterImports (loc@(Located isp imp) : rest) =
-    let (restMap, restImps) = collectAndFilterImports rest
+    let (restMap, restTypes, restImps) = collectAndFilterImports rest
         targetMod = locatedValue (importModule imp)
         avail = Map.findWithDefault Map.empty targetMod exportedByMod
+        availTypes = Map.findWithDefault Map.empty targetMod exportedTypesByMod
+        localNames = Map.keysSet availTypes
+        importedTys = case importItems imp of
+          [] ->
+            let qual = maybe (moduleQualifier targetMod) locatedValue (importAlias imp)
+             in Map.fromList
+                  [ (qual <> "." <> k, qualifyTypeDecl qual localNames td)
+                  | (k, td) <- Map.toList availTypes
+                  ]
+          items ->
+            Map.fromList
+              [ (nm, td)
+              | Located _ nm <- items
+              , Just td <- [Map.lookup nm availTypes]
+              ]
+        mergedTypes = Map.union importedTys restTypes
      in if Map.null avail
-          then (restMap, loc : restImps)
+          then (restMap, mergedTypes, loc : restImps)
           else case importItems imp of
             [] ->
               let qual = maybe (moduleQualifier targetMod) locatedValue (importAlias imp)
                   qualified = Map.mapKeys (\k -> qual <> "." <> k) avail
-               in (Map.union qualified restMap, loc : restImps)
+               in (Map.union qualified restMap, mergedTypes, loc : restImps)
             items ->
               let picked =
                     Map.fromList
@@ -404,7 +426,7 @@ expandImportedTemplates exportedByMod = Map.map expandOne
                     if null remainingItems
                       then restImps
                       else Located isp imp{importItems = remainingItems} : restImps
-               in (Map.union picked restMap, updatedImps)
+               in (Map.union picked restMap, mergedTypes, updatedImps)
 
 dependencyOrder :: Map ModuleName Module -> [ModuleName]
 dependencyOrder modules =

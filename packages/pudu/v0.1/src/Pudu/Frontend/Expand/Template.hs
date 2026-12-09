@@ -3,8 +3,11 @@
     before name resolution. -}
 module Pudu.Frontend.Expand.Template
   ( collectExportedTemplates
+  , collectExportedTypes
   , expandTemplates
   , expandTemplatesWith
+  , expandTemplatesWithImports
+  , qualifyTypeDecl
   ) where
 
 import Control.Applicative ((<|>))
@@ -175,17 +178,74 @@ collectExportedTemplates modVal =
     , templateVisibility t == Exported
     ]
 
+{-| Collect all `export type` declarations from a module so importing modules
+    can apply compile-time templates (`Partial`, `without`, `only`, `&`,
+    `ReturnType`, `Params`, etc.) to imported types. -}
+collectExportedTypes :: Module -> Map Text TypeDeclarationValue
+collectExportedTypes modVal =
+  Map.fromList
+    [ (locatedValue (typeName td), td)
+    | Located _ (TypeDeclaration td) <- moduleDeclarations modVal
+    , typeVisibility td == Exported
+    , not (hasExtendsTypeParams (typeTypeParams td))
+    ]
+
+{-| Qualify unqualified local type references inside an exported type
+    declaration with the importing module alias (e.g. `Request` ->
+    `Route.Request`) so expanded types resolve in the importing module. -}
+qualifyTypeDecl :: Text -> Set Text -> TypeDeclarationValue -> TypeDeclarationValue
+qualifyTypeDecl qual localNames td =
+  td{typeDefinition = fmap qualDef (typeDefinition td)}
+ where
+  qualDef defVal = case defVal of
+    RecordDefinition fs -> RecordDefinition (map (fmap qualField) fs)
+    AliasDefinition syn -> AliasDefinition (qualSyn syn)
+    SumDefinition vs -> SumDefinition (map (fmap qualVariant) vs)
+    ExtendedRecordDefinition base extra ->
+      ExtendedRecordDefinition (qualSyn base) (map (fmap qualField) extra)
+    InvalidDefinition -> InvalidDefinition
+  qualField f = f{fieldType = qualSyn (fieldType f)}
+  qualVariant v = v{variantPayload = qualPayload (variantPayload v)}
+  qualPayload p = case p of
+    UnitPayload -> UnitPayload
+    TuplePayload ts -> TuplePayload (map qualSyn ts)
+    RecordPayload fs -> RecordPayload (map (fmap qualField) fs)
+  qualSyn (Located sp syn) = Located sp $ case syn of
+    NamedType (ModuleName (nm :| [])) args
+      | Set.member nm localNames ->
+          NamedType (ModuleName (qual :| [nm])) (map qualSyn args)
+    NamedType path args -> NamedType path (map qualSyn args)
+    DynamicType (ModuleName (nm :| []))
+      | Set.member nm localNames -> DynamicType (ModuleName (qual :| [nm]))
+    DynamicType path -> DynamicType path
+    ReferenceType m inner -> ReferenceType m (qualSyn inner)
+    TupleType ts -> TupleType (map qualSyn ts)
+    FunctionType isAsync ps ret -> FunctionType isAsync (map qualSyn ps) (qualSyn ret)
+    UnsafeType caps inner -> UnsafeType caps (qualSyn inner)
+    UnitType -> UnitType
+    InvalidType -> InvalidType
+    TemplateType t -> TemplateType t
+
 {-| Expand all `template` declarations, `type B extends A = { ... }`, `only`,
     `without`, conditional `extends ? :`, `infer`, and built-in templates in a
     module before name resolution. -}
 expandTemplates :: Module -> (Module, [Diagnostic])
-expandTemplates = expandTemplatesWith Map.empty
+expandTemplates = expandTemplatesWithImports Map.empty Map.empty
 
 {-| Expand templates in a module with an additional map of imported `export
     template` declarations (both unqualified selective imports and qualified
     `Alias.Template` names). -}
 expandTemplatesWith :: Map Text Template -> Module -> (Module, [Diagnostic])
-expandTemplatesWith importedTemplates modVal =
+expandTemplatesWith importedTemplates = expandTemplatesWithImports importedTemplates Map.empty
+
+{-| Expand templates in a module with both imported `export template`
+    declarations and imported `export type` declarations. -}
+expandTemplatesWithImports
+  :: Map Text Template
+  -> Map Text TypeDeclarationValue
+  -> Module
+  -> (Module, [Diagnostic])
+expandTemplatesWithImports importedTemplates importedTypes modVal =
   let decls = moduleDeclarations modVal
       hasWork = not (Map.null importedTemplates) || any needsTemplatePass decls
    in if not hasWork
@@ -202,7 +262,7 @@ expandTemplatesWith importedTemplates modVal =
                   , "__PuduTemplate_" `Text.isPrefixOf` locatedValue (typeName td)
                   ]
               initState = EvalState Map.empty False [] [] Map.empty Map.empty Map.empty existingHoisted
-              (expandedDecls, finalState) = runEval (expandAllDecls templates extTypes extFns valTypes decls) initState
+              (expandedDecls, finalState) = runEval (expandAllDecls templates importedTypes extTypes extFns valTypes decls) initState
               allDecls = reverse (stHoistedRev finalState) <> expandedDecls
               findings = sortDiagnostics (reverse (stDiagnosticsRev finalState))
               outMod
@@ -307,17 +367,19 @@ collectTemplates decls =
 expandAllDecls
   :: Map Text Template
   -> Map Text TypeDeclarationValue
+  -> Map Text TypeDeclarationValue
   -> Map Text Function
   -> Map Text (Located TypeSyntax)
   -> [Located Declaration]
   -> Eval [Located Declaration]
-expandAllDecls templates extTypes extFns valTypes decls = do
-  let rawTypes =
+expandAllDecls templates importedTypes extTypes extFns valTypes decls = do
+  let localTypes =
         Map.fromList
           [ (locatedValue (typeName td), td)
           | Located _ (TypeDeclaration td) <- decls
           , not (hasExtendsTypeParams (typeTypeParams td))
           ]
+      rawTypes = Map.union localTypes importedTypes
   go rawTypes [] decls
  where
   mkEnv tm = EvalEnv tm extTypes extFns valTypes templates Map.empty Map.empty Set.empty 0

@@ -20,7 +20,12 @@ Evaluate compile-time `template` declarations (with optional default parameters)
 ## Interface
 
 ```haskell
+collectExportedTemplates :: Module -> Map Text Template
+collectExportedTypes :: Module -> Map Text TypeDeclarationValue
+qualifyTypeDecl :: Text -> Set Text -> TypeDeclarationValue -> TypeDeclarationValue
 expandTemplates :: Module -> (Module, [Diagnostic])
+expandTemplatesWith :: Map Text Template -> Module -> (Module, [Diagnostic])
+expandTemplatesWithImports :: Map Text Template -> Map Text TypeDeclarationValue -> Module -> (Module, [Diagnostic])
 ```
 
 ## Governance

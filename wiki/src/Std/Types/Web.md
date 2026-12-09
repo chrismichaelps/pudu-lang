@@ -15,21 +15,23 @@ aliases: [Std Types Web]
 
 ## Purpose
 
-Compile-time web, HTML element attribute composition, HTTP route request/response envelopes, pagination, query/form serialization, and handler signature introspection templates.
+Compile-time web, HTML element attribute composition, stylesheet composition, HTTP request/response/cookie patches, `Std.Http.Server.Route` handler/middleware/router templates, `Std.Http.Server` limits and config projections, `Std.Http.Server.Guard` CORS policy patches, `Std.Http.Sse` event patches, pagination, query/form serialization, and handler/middleware signature introspection templates.
 
 ## Interface
 
-Exports `WithHtmlAttributes`, `WithHtmlChildren`, `WithDestination`, `WithStyleDecls`, `WithStyleSheet`, `WithSelector`, `WithHeaders`, `RouteRequest`, `RouteResponse`, `PagedResponse`, `CursorResponse`, `HandlerRequest`, `HandlerResponse`, `EndpointInput`, `SerializedRecord`, `PublicPayload`.
+Exports `WithHtmlAttributes`, `WithHtmlChildren`, `WithDestination`, `WithStyleDecls`, `WithStyleSheet`, `WithSelector`, `WithHeaders`, `HttpRequestPatch`, `HttpResponsePatch`, `TextResponse`, `BinaryResponse`, `CookiePatch`, `RouteRequest`, `RouteResponse`, `RouteHandler`, `AsyncRouteHandler`, `RouteMiddleware`, `RouteEntry`, `RouterTable`, `WithRouteContext`, `WithAuthContext`, `RouteRequestPatch`, `PagedResponse`, `CursorResponse`, `HandlerRequest`, `HandlerResponse`, `MiddlewareRequest`, `MiddlewareNext`, `ServerLimits`, `ServerLimitsPatch`, `ServerConfigPatch`, `ReadonlyServer`, `RunningStatus`, `SharingPatch`, `SseEventPatch`, `EndpointInput`, `SerializedRecord`, `PublicPayload`.
 
 ## Governance
 
 - Pure compile-time: expands to flat nominal records and types before resolution and C11 emission.
-- Typo-proof and collision-safe: secret removal and attribute composition inherit `E1070`/`E1071` guarantees.
+- Typo-proof and collision-safe: secret removal, server limit projection, and attribute composition inherit `E1070`/`E1071` guarantees.
+- Grounded directly in Pudu's `Std.Html`, `Std.Web.Style`, `Std.Http`, `Std.Http.Server`, `Std.Http.Server.Route`, `Std.Http.Server.Guard`, and `Std.Http.Sse` types.
 - Annotated with `@since("0.1.5")`.
 
 ## Grill Log
 
-- **Q:** Why separate `Std.Types.Web` from `Std.Types.Ui`? **A:** Desktop, mobile, and terminal UI apps share `Std.Types.Ui` (props, forms, events, async view state) without needing HTML attribute or HTTP route types from `Std.Types.Web`.
+- **Q:** Why separate `Std.Types.Web` from `Std.Types.Ui`? **A:** Desktop, mobile, and terminal UI apps share `Std.Types.Ui` (props, forms, events, async view state) without needing HTML attribute or HTTP server/route types from `Std.Types.Web`.
+- **Q:** How do `ServerLimits[Server.Server]`, `WithRouteContext[Session, Route.Request]`, and `HandlerRequest[Route.Handler]` inspect imported `Std.Http.*` types across module boundaries? **A:** `Pudu.Compiler.Program.expandImportedTemplates` collects `export type` declarations from discovered modules and qualifies local type references with the importing alias before passing them to `expandTemplatesWithImports`.
 
 ## Referenced by
 

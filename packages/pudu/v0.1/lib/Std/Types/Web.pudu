@@ -1,4 +1,4 @@
-/** @Std.Types.Web — compile-time HTML, stylesheet, and HTTP route templates aligned with `Std.Html`, `Std.Http`, and `Std.Web.Style` */
+/** @Std.Types.Web — compile-time HTML, stylesheet, HTTP, route, and server templates aligned with `Std.Html`, `Std.Web.Style`, `Std.Http`, `Std.Http.Server`, `Std.Http.Server.Route`, `Std.Http.Server.Guard`, and `Std.Http.Sse` */
 @since("0.1.5")
 module Std.Types.Web
 
@@ -96,4 +96,136 @@ export template SerializedRecord[T] {
 @since("0.1.5")
 export template PublicPayload[T, Secrets] {
   Readonly[T without Secrets]
+}
+
+/// Make every field of `Std.Http.Request` (or a compatible request record) optional for builders and tests.
+@since("0.1.5")
+export template HttpRequestPatch[Req = Http.Request] {
+  Partial[Req]
+}
+
+/// Make every field of `Std.Http.Response` (or a compatible response record) optional for builders and overrides.
+@since("0.1.5")
+export template HttpResponsePatch[Res = Http.Response] {
+  Partial[Res]
+}
+
+/// Text-only HTTP response shape carrying `status`, `headers`, and UTF-8 `body` (matching `Std.Http.Response` without `binaryBody`).
+@since("0.1.5")
+export template TextResponse[Status = Http.Status] {
+  { status: Status, headers: Array[(Str, Str)], body: Str }
+}
+
+/// Binary HTTP response shape carrying `status`, `headers`, and raw `binaryBody`.
+@since("0.1.5")
+export template BinaryResponse[Status = Http.Status] {
+  { status: Status, headers: Array[(Str, Str)], binaryBody: Bytes }
+}
+
+/// Optional cookie attributes for `Std.Http.SetCookie` excluding the required `name` and `value`.
+@since("0.1.5")
+export template CookiePatch[C = Http.SetCookie] {
+  Partial[C without{name, value}]
+}
+
+/// Synchronous route handler function type matching `Std.Http.Server.Route.Handler`.
+@since("0.1.5")
+export template RouteHandler[Req = Route.Request, Res = Http.Response] {
+  fn(Req) -> Res
+}
+
+/// Asynchronous route handler function type returning `Task[Res]`.
+@since("0.1.5")
+export template AsyncRouteHandler[Req = Route.Request, Res = Http.Response] {
+  async fn(Req) -> Res
+}
+
+/// Route middleware function type wrapping a downstream handler, matching `Std.Http.Server.Route.Middleware`.
+@since("0.1.5")
+export template RouteMiddleware[Req = Route.Request, Res = Http.Response] {
+  fn(Req, fn(Req) -> Res) -> Res
+}
+
+/// Typed route entry carrying `method`, `pattern`, and `handler`, matching `Std.Http.Server.Route.Route`.
+@since("0.1.5")
+export template RouteEntry[H = Route.Handler, Method = Http.Method] {
+  { method: Method, pattern: Str, handler: H }
+}
+
+/// Typed router table carrying `routes` and `fallback`, matching `Std.Http.Server.Route.Router`.
+@since("0.1.5")
+export template RouterTable[R = Route.Route, H = Route.Handler] {
+  { routes: Array[R], fallback: H }
+}
+
+/// Enrich `Std.Http.Server.Route.Request` with middleware-injected `context: Ctx`.
+@since("0.1.5")
+export template WithRouteContext[Ctx, Req = Route.Request] {
+  Req & { context: Ctx }
+}
+
+/// Enrich `Std.Http.Server.Route.Request` with an authenticated `principal: Principal`.
+@since("0.1.5")
+export template WithAuthContext[Principal, Req = Route.Request] {
+  Req & { principal: Principal }
+}
+
+/// Partial `Std.Http.Server.Route.Request` for route unit tests and request fixtures.
+@since("0.1.5")
+export template RouteRequestPatch[Req = Route.Request] {
+  Partial[Req]
+}
+
+/// Extract the request parameter type from a `Std.Http.Server.Route.Middleware` or `RouteMiddleware`.
+@since("0.1.5")
+export template MiddlewareRequest[M] {
+  Params[M] extends(infer Req, _) ? Req: Never
+}
+
+/// Extract the downstream handler type from a `Std.Http.Server.Route.Middleware` or `RouteMiddleware`.
+@since("0.1.5")
+export template MiddlewareNext[M] {
+  Params[M] extends(_, infer Next) ? Next: Never
+}
+
+/// Project only the tuning and limit fields of `Std.Http.Server.Server` (`headLimit`, `bodyLimit`, `readMillis`, `writeMillis`, `drainMillis`, `workers`, `queueCapacity`).
+@since("0.1.5")
+export template ServerLimits[S = Server.Server] {
+  S without{router, middleware}
+}
+
+/// Optional overrides for the tuning and limit fields of `Std.Http.Server.Server`.
+@since("0.1.5")
+export template ServerLimitsPatch[S = Server.Server] {
+  Partial[S without{router, middleware}]
+}
+
+/// Optional overrides for `Std.Http.Server.Server` middleware and limits without replacing the `router`.
+@since("0.1.5")
+export template ServerConfigPatch[S = Server.Server] {
+  Partial[S without{router}]
+}
+
+/// Freeze a `Std.Http.Server.Server` configuration into a read-only view.
+@since("0.1.5")
+export template ReadonlyServer[S = Server.Server] {
+  Readonly[S]
+}
+
+/// Safe observable status projection of `Std.Http.Server.Running` carrying only the bound `port`.
+@since("0.1.5")
+export template RunningStatus[Run = Server.Running] {
+  Run only{port}
+}
+
+/// Optional overrides for a `Std.Http.Server.Guard.Sharing` cross-origin sharing policy.
+@since("0.1.5")
+export template SharingPatch[Sh = Guard.Sharing] {
+  Partial[Sh]
+}
+
+/// Optional overrides for a `Std.Http.Sse.Event` server-sent event payload.
+@since("0.1.5")
+export template SseEventPatch[Ev = Sse.Event] {
+  Partial[Ev]
 }
