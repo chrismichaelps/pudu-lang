@@ -169,6 +169,7 @@ admitAttributes misplaced attributes located@(Located at declaration) =
 attached :: [Located Attribute] -> Declaration -> Maybe Declaration
 attached attributes declaration = case declaration of
   TypeDeclaration _ -> Just declaration
+  TemplateDeclaration _ -> Just declaration
   FunctionDeclaration value -> Just (FunctionDeclaration value{functionAttributes = attributes})
   TraitDeclaration value -> Just (TraitDeclaration value{traitAttributes = attributes})
   ImplDeclaration value -> Just (ImplDeclaration value{implAttributes = attributes})

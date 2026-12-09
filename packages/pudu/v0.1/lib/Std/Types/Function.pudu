@@ -1,0 +1,63 @@
+/** @Std.Types.Function — compile-time function signature introspection and pipeline return templates */
+@since("0.1.5")
+module Std.Types.Function
+
+/// Extract the parameter tuple type of function type `F`, rejecting non-functions with `E1073`.
+@since("0.1.5")
+export template Parameters[F] {
+  Params[F]
+}
+
+/// Extract the return type of function type `F` (`async fn` yields `Task[R]`), rejecting non-functions with `E1073`.
+@since("0.1.5")
+export template Return[F] {
+  ReturnType[F]
+}
+
+/// Extract the resolved inner type of an `async fn` by unwrapping `Task[R]`, or keep the sync return type.
+@since("0.1.5")
+export template UnwrapAsync[F] {
+  ReturnType[F] extends Task[infer R] ? R: ReturnType[F]
+}
+
+/// Extract the `Ok` payload type from a function returning `Result[O, E]`, or `Never` otherwise.
+@since("0.1.5")
+export template ReturnOk[F] {
+  ReturnType[F] extends Result[infer O, _] ? O: Never
+}
+
+/// Extract the `Err` payload type from a function returning `Result[O, E]`, or `Never` otherwise.
+@since("0.1.5")
+export template ReturnErr[F] {
+  ReturnType[F] extends Result[_, infer E] ? E: Never
+}
+
+/// Extract the first parameter type of function type `F`.
+@since("0.1.5")
+export template FirstArg[F] {
+  Params[F] extends(infer A, _) ? A: Params[F]
+}
+
+/// Extract the second parameter type of a two-argument function type `F`, or `Never` otherwise.
+@since("0.1.5")
+export template SecondArg[F] {
+  Params[F] extends(_, infer B) ? B: Never
+}
+
+/// Extract the third parameter type of a three-argument function type `F`, or `Never` otherwise.
+@since("0.1.5")
+export template ThirdArg[F] {
+  Params[F] extends(_, _, infer C) ? C: Never
+}
+
+/// Extract the final return type of a two-stage function pipeline `F` followed by `G`.
+@since("0.1.5")
+export template Pipe2Return[F, G] {
+  ReturnType[G]
+}
+
+/// Extract the final return type of a three-stage function pipeline `F`, `G`, `H`.
+@since("0.1.5")
+export template Pipe3Return[F, G, H] {
+  ReturnType[H]
+}

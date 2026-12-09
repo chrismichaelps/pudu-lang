@@ -1,0 +1,201 @@
+/** @Std.Types.Record — compile-time record algebra templates for projection, subtraction, collision-free intersection, mutability transitions, and domain DTO transforms */
+@since("0.1.5")
+module Std.Types.Record
+
+/// Keep only the fields of `T` named in `K`, rejecting unknown keys with `E1071`.
+@since("0.1.5")
+export template Pick[T, K] {
+  T only K
+}
+
+/// Remove the fields of `T` named in `K`, rejecting unknown keys with `E1071`.
+@since("0.1.5")
+export template Omit[T, K] {
+  T without K
+}
+
+/// Merge two records into one flat record, rejecting colliding field names with `E1070`.
+@since("0.1.5")
+export template Merge[A, B] {
+  A & B
+}
+
+/// Merge three records into one flat record, rejecting colliding field names with `E1070`.
+@since("0.1.5")
+export template Merge3[A, B, C] {
+  (A & B) & C
+}
+
+/// Merge four records into one flat record, rejecting colliding field names with `E1070`.
+@since("0.1.5")
+export template Merge4[A, B, C, D] {
+  ((A & B) & C) & D
+}
+
+/// Drop the keys `K` from `T` and merge `Replacement` in their place without field collision.
+@since("0.1.5")
+export template Overwrite[T, K, Replacement] {
+  (T without K) & Replacement
+}
+
+/// Partition `T` into a two-field record holding its `kept` projection and complementary `rest`.
+@since("0.1.5")
+export template Split[T, K] {
+  { kept: T only K, rest: T without K }
+}
+
+/// Wrap every field of `T` in `Option[...]` idempotently.
+@since("0.1.5")
+export template Optional[T] {
+  Partial[T]
+}
+
+/// Wrap only the fields of `T` listed in `K` in `Option[...]`, rejecting unknown keys with `E1071`.
+@since("0.1.5")
+export template OptionalKeys[T, K] {
+  MakeOptional[T, K]
+}
+
+/// Recursively unwrap `Option[...]` across all fields of `T` and nested records.
+@since("0.1.5")
+export template Required[T] {
+  DeepRequired[T]
+}
+
+/// Unwrap `Option[...]` on only the fields of `T` listed in `K`, rejecting unknown keys with `E1071`.
+@since("0.1.5")
+export template RequiredKeys[T, K] {
+  MakeRequired[T, K]
+}
+
+/// Strip `mut` from every field of `T` idempotently.
+@since("0.1.5")
+export template ReadonlyFields[T] {
+  Readonly[T]
+}
+
+/// Mark every field of `T` as `mut` idempotently.
+@since("0.1.5")
+export template MutableFields[T] {
+  Mutable[T]
+}
+
+/// Recursively wrap all nested record fields of `T` in `Option[...]` with cycle safety.
+@since("0.1.5")
+export template DeepOpt[T] {
+  DeepOptional[T]
+}
+
+/// Recursively unwrap `Option[...]` across all nested record fields of `T`.
+@since("0.1.5")
+export template DeepReq[T] {
+  DeepRequired[T]
+}
+
+/// Recursively remove all fields matching `K` across `T` and its nested records.
+@since("0.1.5")
+export template DeepOmitKeys[T, K] {
+  DeepOmit[T, K]
+}
+
+/// Recursively retain only fields matching `K` across `T` and its nested records.
+@since("0.1.5")
+export template DeepPickKeys[T, K] {
+  DeepPick[T, K]
+}
+
+/// Remove every field of `T` whose type is `Never`.
+@since("0.1.5")
+export template Compact[T] {
+  OmitNever[T]
+}
+
+/// Extract the declared type of the single field `K` from record `T`, rejecting unknown keys with `E1071`.
+@since("0.1.5")
+export template At[T, K] {
+  FieldOf[T, K]
+}
+
+/// Replace every field's type in `T` with `V` while preserving all field names.
+@since("0.1.5")
+export template MapTo[T, V] {
+  { for K in keyof T => K: V }
+}
+
+/// Wrap every field of `T` in `Option[T[K]]`.
+@since("0.1.5")
+export template NullableFields[T] {
+  { for K in keyof T => K: Option[T[K]] }
+}
+
+/// Map every field of `T` to `Option[Str]` for per-field validation error state.
+@since("0.1.5")
+export template FormErrors[T] {
+  { for K in keyof T => K: Option[Str] }
+}
+
+/// Map every field of `T` to `Bool` for dirty or touched form state tracking.
+@since("0.1.5")
+export template BoolFlags[T] {
+  { for K in keyof T => K: Bool }
+}
+
+/// Remove the immutable keys `K` from `T` and make every remaining field shallowly optional.
+@since("0.1.5")
+export template Patch[T, K] {
+  Partial[T without K]
+}
+
+/// Remove the immutable keys `K` from `T` and make every remaining nested field deeply optional.
+@since("0.1.5")
+export template DeepPatch[T, K] {
+  DeepOptional[T without K]
+}
+
+/// Lift `T` into a mutable, shallowly optional staging record for incremental edits.
+@since("0.1.5")
+export template Staging[T] {
+  Mutable[Partial[T]]
+}
+
+/// Freeze a draft record into a deeply required, immutable snapshot.
+@since("0.1.5")
+export template Committed[T] {
+  Readonly[DeepRequired[T]]
+}
+
+/// Strip `Secrets` from `T` and make every remaining field immutable.
+@since("0.1.5")
+export template PublicView[T, Secrets] {
+  Readonly[T without Secrets]
+}
+
+/// Derive a creation payload from an entity by dropping server-managed `id` and `createdAt`.
+@since("0.1.5")
+export template CreateDto[T extends{id: Int, createdAt: Int}] {
+  T without{id, createdAt}
+}
+
+/// Derive a deeply optional update patch from an entity by dropping `id` and `createdAt`.
+@since("0.1.5")
+export template UpdateDto[T extends{id: Int, createdAt: Int}] {
+  DeepOptional[T without{id, createdAt}]
+}
+
+/// Attach a `deletedAt: Option[Int]` timestamp to any record carrying `id: Int`.
+@since("0.1.5")
+export template SoftDeletable[T extends{id: Int}] {
+  T & { deletedAt: Option[Int] }
+}
+
+/// Attach `version: Int` and `updatedBy: Str` audit metadata to any record carrying `id: Int`.
+@since("0.1.5")
+export template Versioned[T extends{id: Int}] {
+  T & { version: Int, updatedBy: Str }
+}
+
+/// Attach a `tenantId: Str` discriminator to any record carrying `id: Int`.
+@since("0.1.5")
+export template TenantScoped[T extends{id: Int}] {
+  T & { tenantId: Str }
+}

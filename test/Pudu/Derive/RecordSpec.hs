@@ -190,7 +190,7 @@ runCaseOutcome label contents expected = withSystemTempDirectory "pudu-derive-re
                 [(moduleNameText name, compileFolded result)
                 | (name, result) <- Map.toList (programModules original)]
           transformed <- compileFrontendWithDependencies folded (programIntegerKinds original)
-            (programDependencies original) (programContext original) (FrontendResult [] (Just unit) [])
+            (programDependencies original) (programContext original) (FrontendResult [] (Just unit) [] Map.empty)
           case compileModule transformed of
             Nothing -> pure (counterexample (label <> ": generated check: " <> show (map diagnosticMessage (compileDiagnostics transformed))) False)
             Just runnable -> do

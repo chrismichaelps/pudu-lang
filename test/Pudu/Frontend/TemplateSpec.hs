@@ -5,9 +5,11 @@ module Pudu.Frontend.TemplateSpec
   ( templateProperties
   ) where
 
+import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Compiler (CompileResult (..), runCompile)
+import Pudu.Compiler.Program (ProgramResult (..), compileProgramSourceOver)
 import Pudu.Diagnostic (diagnosticCode, diagnosticCodeText)
 import Pudu.Lsp.Analysis (analyse)
 import Pudu.Lsp.Completion (completionAt)
@@ -26,6 +28,7 @@ templateProperties =
   , ("user templates with extends infer comprehensions and composition", testUserTemplates)
   , ("Lean invariants: idempotent sum Partial, recursive DeepOptional, mut invariance, constrained and repeated infer", testLeanInvariants)
   , ("versatile extends on fn/type generics, defaults, generalized infer, Readonly/Mutable/FieldOf/Merge/typeof", testVersatileExtendsAndQuickRef)
+  , ("Std.Types standard library modules import and expand across modules", testStdTypesLibrary)
   , ("LSP supports semantic tokens, completions, hover, and diagnostics for template and extends", testLspSupport)
   ]
 
@@ -318,6 +321,67 @@ testVersatileExtendsAndQuickRef = do
     , counterexample "telescopic fn extends violation is E1072" (badTelescopic === ["E1072"])
     , counterexample "record intersection collision is E1070" (badMergeCollision === ["E1070"])
     ]
+
+testStdTypesLibrary :: IO Property
+testStdTypesLibrary = do
+  let body =
+        Text.unlines
+          [ "module StdTypesTest"
+          , "import Std.Types { Pick, Omit, Overwrite, Split, FnReturnOk, FnUnwrapAsync, Swap, NonNullable, IfExtends }"
+          , "import Std.Types.Record as Rec"
+          , "import Std.Types.Function { FirstArg, SecondArg }"
+          , "import Std.Types.Tuple { RotateLeft3, Zip2, FlattenArray2 }"
+          , "import Std.Types.Union { UnwrapResult }"
+          , "import Std.Types.Logic { OwnerOf, SamePair, Identity }"
+          , "type Base = { id: Int, createdAt: Int }"
+          , "type Extra = { name: Str, secret: Str, dead: Never }"
+          , "type User = Rec.Compact[Rec.Merge[Base, Extra]]"
+          , "type PublicUser = Omit[User, #{secret}]"
+          , "type ShortUser = Pick[PublicUser, #{id, name}]"
+          , "type ReplacedId = Overwrite[ShortUser, #{id}, { id: Str }]"
+          , "type SplitUser = Split[ShortUser, #{id}]"
+          , "type AuditedUser = Rec.Versioned[PublicUser]"
+          , "type SoftUser = Rec.SoftDeletable[PublicUser]"
+          , "fn load(uid: Int, flag: Bool) -> Result[Str, Int] { Ok(\"ok\") }"
+          , "type LoadOk = FnReturnOk[typeof load]"
+          , "type Arg1 = FirstArg[typeof load]"
+          , "type Arg2 = SecondArg[typeof load]"
+          , "type AsyncOut = FnUnwrapAsync[async fn(Int) -> Int]"
+          , "type Swapped = Swap[(Int, Str)]"
+          , "type Rotated = RotateLeft3[(Int, Str, Bool)]"
+          , "type Zipped = Zip2[(Int, Str), (Bool, Int)]"
+          , "type Flat2 = FlattenArray2[Array[Array[Array[Int]]]]"
+          , "type Strict = NonNullable[Option[Str]]"
+          , "type Fallback = UnwrapResult[Int, Str]"
+          , "type CondOk = IfExtends[PublicUser, { id: Int }, Int, Str]"
+          , "type Article = { title: Str, owner: PublicUser }"
+          , "type ArtOwner = OwnerOf[Article]"
+          , "type Same = SamePair[{ a: Int, b: Int }]"
+          , "type SameId = Identity[Int]"
+          , "export fn run() -> Int {"
+          , "  let u = PublicUser{ id: 10, createdAt: 100, name: \"Ada\" }"
+          , "  let rep = ReplacedId{ name: \"Ada\", id: \"usr_10\" }"
+          , "  let aud = AuditedUser{ id: 10, createdAt: 100, name: \"Ada\", version: 2, updatedBy: \"sys\" }"
+          , "  let a1: Arg1 = 1"
+          , "  let a2: Arg2 = true"
+          , "  let okv: LoadOk = \"ok\""
+          , "  let ao: AsyncOut = 5"
+          , "  let sw: Swapped = (\"hi\", 7)"
+          , "  let rot: Rotated = (\"x\", true, 3)"
+          , "  let zip: Zipped = ((1, true), (\"a\", 2))"
+          , "  let f2: Flat2 = [1, 2]"
+          , "  let st: Strict = rep.id"
+          , "  let fb: Fallback = \"fb\""
+          , "  let co: CondOk = 4"
+          , "  let sm: Same = 6"
+          , "  let si: SameId = 8"
+          , "  u.id + aud.version + a1 + ao + sw[1] + rot[2] + co + sm + si"
+          , "}"
+          ]
+  src <- newSource (SourceName "std-types-test.pudu") body
+  prog <- compileProgramSourceOver Map.empty "." src
+  let codes = map (diagnosticCodeText . diagnosticCode) (programDiagnostics prog)
+  pure (counterexample "Std.Types.* imports expand and typecheck cleanly" (codes === []))
 
 testLspSupport :: IO Property
 testLspSupport = do

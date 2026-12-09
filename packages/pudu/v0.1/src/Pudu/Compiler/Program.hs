@@ -56,6 +56,7 @@ import Pudu.Compiler.Library
   )
 import Pudu.Doc (DocIndex, buildIndexFrom)
 import Pudu.Frontend.Expand (expandModule)
+import Pudu.Frontend.Expand.Template (expandTemplatesWith)
 import Pudu.Lifecycle.Ledger (explainRemoved)
 import Pudu.Lifecycle.Settings (LifecycleSettings, lifecycleSettingsFor, noSettings)
 import Pudu.Derive.Graph (elaborateGraph)
@@ -70,8 +71,8 @@ import Pudu.Diagnostic
   , withHelp
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText)
-import Pudu.Frontend.Syntax.Tree (Import (..), Module (..))
+import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText, moduleQualifier)
+import Pudu.Frontend.Syntax.Tree (Import (..), Module (..), Template)
 import Pudu.Semantic.Interface (exportIndex)
 import Pudu.Source (Source, SourceName (..), Span, emptySpan, newSource, sourceName)
 import Pudu.Type.Interface (interfaceSkeleton)
@@ -305,7 +306,9 @@ discover products cache overlay resolution frontends sources failed diagnostics 
 
 finish :: ProductUse -> ProductCache -> LifecycleSettings -> ModuleName -> Discovery -> IO ProgramResult
 finish products cache settings rootName Discovery{discoveredFrontends, discoveredSources, discoveredDiagnostics} = do
-  let originalModules = Map.mapMaybe frontendModule discoveredFrontends
+  let exportedTemplates = Map.map frontendTemplates discoveredFrontends
+      expandedFrontends = expandImportedTemplates exportedTemplates discoveredFrontends
+      originalModules = Map.mapMaybe frontendModule expandedFrontends
       (validModules, deriveErrors) = elaborateGraph originalModules
       interfaces = prepareInterfaces (Map.map interfaceSkeleton validModules)
       context = CompileContext (exportIndex validModules) interfaces True settings
@@ -313,11 +316,11 @@ finish products cache settings rootName Discovery{discoveredFrontends, discovere
       pending =
         [ (name, frontend{frontendModule = Map.lookup name validModules})
         | name <- order
-        , Just frontend <- [Map.lookup name discoveredFrontends]
+        , Just frontend <- [Map.lookup name expandedFrontends]
         ]
       preliminary = discoveredDiagnostics <>
         concatMap frontendDiagnostics
-          [frontend | frontend <- Map.elems discoveredFrontends,
+          [frontend | frontend <- Map.elems expandedFrontends,
             Nothing <- [frontendModule frontend]]
   {-| Rejected frontend findings must not keep the discovery token table alive
       after its admitted entries have been consumed. -}
@@ -355,6 +358,53 @@ finish products cache settings rootName Discovery{discoveredFrontends, discovere
         discoveredSources
         order diagnostics context
     )
+
+expandImportedTemplates
+  :: Map ModuleName (Map Text.Text Template)
+  -> Map ModuleName FrontendResult
+  -> Map ModuleName FrontendResult
+expandImportedTemplates exportedByMod = Map.map expandOne
+ where
+  expandOne frontend = case frontendModule frontend of
+    Nothing -> frontend
+    Just modVal ->
+      let (importedMap, cleanedImports) = collectAndFilterImports (moduleImports modVal)
+       in if Map.null importedMap
+            then frontend
+            else
+              let cleanedMod = modVal{moduleImports = cleanedImports}
+                  (expanded, diags) = expandTemplatesWith importedMap cleanedMod
+                  allDiags = sortDiagnostics (frontendDiagnostics frontend <> diags)
+               in frontend
+                    { frontendModule = if hasErrors allDiags then Nothing else Just expanded
+                    , frontendDiagnostics = allDiags
+                    }
+
+  collectAndFilterImports [] = (Map.empty, [])
+  collectAndFilterImports (loc@(Located isp imp) : rest) =
+    let (restMap, restImps) = collectAndFilterImports rest
+        targetMod = locatedValue (importModule imp)
+        avail = Map.findWithDefault Map.empty targetMod exportedByMod
+     in if Map.null avail
+          then (restMap, loc : restImps)
+          else case importItems imp of
+            [] ->
+              let qual = maybe (moduleQualifier targetMod) locatedValue (importAlias imp)
+                  qualified = Map.mapKeys (\k -> qual <> "." <> k) avail
+               in (Map.union qualified restMap, loc : restImps)
+            items ->
+              let picked =
+                    Map.fromList
+                      [ (nm, tmpl)
+                      | Located _ nm <- items
+                      , Just tmpl <- [Map.lookup nm avail]
+                      ]
+                  remainingItems = [it | it@(Located _ nm) <- items, not (Map.member nm avail)]
+                  updatedImps =
+                    if null remainingItems
+                      then restImps
+                      else Located isp imp{importItems = remainingItems} : restImps
+               in (Map.union picked restMap, updatedImps)
 
 dependencyOrder :: Map ModuleName Module -> [ModuleName]
 dependencyOrder modules =

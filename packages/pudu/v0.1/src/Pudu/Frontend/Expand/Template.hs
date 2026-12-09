@@ -2,7 +2,9 @@
     `only`, `without`, and field comprehensions into standard Pudu declarations
     before name resolution. -}
 module Pudu.Frontend.Expand.Template
-  ( expandTemplates
+  ( collectExportedTemplates
+  , expandTemplates
+  , expandTemplatesWith
   ) where
 
 import Control.Applicative ((<|>))
@@ -50,7 +52,7 @@ import Pudu.Frontend.Syntax.Tree
   , TypeSyntax (..)
   , Variant (..)
   , VariantPayload (..)
-  , Visibility (Private)
+  , Visibility (Exported, Private)
   )
 import Pudu.Source (Span)
 
@@ -82,6 +84,7 @@ data EvalState = EvalState
   , stHoistedMap :: !(Map Text Text)
   , stHoistedTypes :: !(Map Text TypeDeclarationValue)
   , stHoistedFns :: !(Map (Text, [Text]) Text)
+  , stHoistedBase :: !Int
   }
 
 newtype Eval a = Eval (EvalState -> (a, EvalState))
@@ -124,7 +127,7 @@ hoistRecord rSp fs = Eval $ \s ->
         Just existingName ->
           (Located rSp (NamedType (ModuleName (existingName :| [])) []), s)
         Nothing ->
-          let idx = Map.size (stHoistedMap s) + 1
+          let idx = stHoistedBase s + Map.size (stHoistedMap s) + 1
               freshName = "__PuduTemplate_" <> Text.pack (show idx)
               td =
                 TypeDeclarationValue
@@ -162,21 +165,43 @@ reportErr code spanVal msg help =
 maxTemplateDepth :: Int
 maxTemplateDepth = 64
 
+{-| Collect all `export template` declarations from a parsed module before
+    template expansion strips them, so importing modules can expand against them. -}
+collectExportedTemplates :: Module -> Map Text Template
+collectExportedTemplates modVal =
+  Map.fromList
+    [ (locatedValue (templateName t), t)
+    | Located _ (TemplateDeclaration t) <- moduleDeclarations modVal
+    , templateVisibility t == Exported
+    ]
+
 {-| Expand all `template` declarations, `type B extends A = { ... }`, `only`,
     `without`, conditional `extends ? :`, `infer`, and built-in templates in a
     module before name resolution. -}
 expandTemplates :: Module -> (Module, [Diagnostic])
-expandTemplates modVal =
+expandTemplates = expandTemplatesWith Map.empty
+
+{-| Expand templates in a module with an additional map of imported `export
+    template` declarations (both unqualified selective imports and qualified
+    `Alias.Template` names). -}
+expandTemplatesWith :: Map Text Template -> Module -> (Module, [Diagnostic])
+expandTemplatesWith importedTemplates modVal =
   let decls = moduleDeclarations modVal
-      hasWork = any needsTemplatePass decls
+      hasWork = not (Map.null importedTemplates) || any needsTemplatePass decls
    in if not hasWork
         then (modVal, [])
         else
-          let templates = collectTemplates decls
+          let templates = Map.union (collectTemplates decls) importedTemplates
               extTypes = collectExtTypes decls
               extFns = collectExtFns decls
               valTypes = collectValueTypes decls
-              initState = EvalState Map.empty False [] [] Map.empty Map.empty Map.empty
+              existingHoisted =
+                length
+                  [ ()
+                  | Located _ (TypeDeclaration td) <- decls
+                  , "__PuduTemplate_" `Text.isPrefixOf` locatedValue (typeName td)
+                  ]
+              initState = EvalState Map.empty False [] [] Map.empty Map.empty Map.empty existingHoisted
               (expandedDecls, finalState) = runEval (expandAllDecls templates extTypes extFns valTypes decls) initState
               allDecls = reverse (stHoistedRev finalState) <> expandedDecls
               findings = sortDiagnostics (reverse (stDiagnosticsRev finalState))

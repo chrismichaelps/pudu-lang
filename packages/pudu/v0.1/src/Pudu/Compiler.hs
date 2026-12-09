@@ -20,13 +20,13 @@ import Pudu.Frontend.Parser (ParseResult (..), parseModule)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Tree (Declaration (..), Module (..) )
+import Pudu.Frontend.Syntax.Tree (Declaration (..), Module (..), Template)
 import Pudu.Frontend.Token (Token)
 import Pudu.Eval (EvalOutcome (..))
 import Pudu.Eval.Frozen (Frozen)
 import Pudu.Eval.Program (foldModuleWith)
 import Pudu.Frontend.Expand (expandModule)
-import Pudu.Frontend.Expand.Template (expandTemplates)
+import Pudu.Frontend.Expand.Template (collectExportedTemplates, expandTemplates)
 import Pudu.Semantic
   ( ExportIndex
   , Resolution
@@ -49,6 +49,7 @@ data FrontendResult = FrontendResult
   { frontendTokens :: ![Token]
   , frontendModule :: !(Maybe Module)
   , frontendDiagnostics :: ![Diagnostic]
+  , frontendTemplates :: !(Map Text Template)
   }
   deriving stock (Eq, Show)
 
@@ -257,6 +258,10 @@ runFrontend source =
   let LexResult{lexTokens, lexDiagnostics} = lexSource source
       ParseResult{parseModuleValue, parseDiagnostics} = parseModule source lexTokens
       frontDiagnostics = sortDiagnostics (lexDiagnostics <> parseDiagnostics)
+      exportedTemplates =
+        if hasErrors frontDiagnostics
+          then Map.empty
+          else maybe Map.empty collectExportedTemplates parseModuleValue
       (expandedModule, templateDiagnostics) =
         if hasErrors frontDiagnostics
           then (Nothing, [])
@@ -271,4 +276,5 @@ runFrontend source =
         { frontendTokens = lexTokens
         , frontendModule = validModule
         , frontendDiagnostics = diagnostics
+        , frontendTemplates = exportedTemplates
         }
