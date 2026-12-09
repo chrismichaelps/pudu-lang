@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-08 — Targeted syntax guidance for compound assignment, `++`/`--`, `t.0`, `(x) => ...`, and `'text'`
+
+- [[Parser Expression]] now diagnoses compound assignments (`+=`, `-=`, etc.), adjacent postfix `++`/`--` (preserving spaced `a - -b`), and arrow functions `(x) => ...` outside `match` arm guards (gated by `inMatchGuard` in [[Parser State]]) with `E1040` and concrete Pudu replacements.
+- [[Parser Expression Postfix]] now diagnoses integer tuple dot-indexing (`t.0`) with `E1040` pointing to bracket indexing (`[0]`).
+- [[Quoted Scanner]] now attaches `withHelp` to `E0007` pointing multi-character single-quoted literals (`'text'`) to double quotes and empty `''` to `""`.
+
 ## 2026-12-08 — Regression coverage for functions in constant tables calling their own module
 
 - `test-fixtures/consttablescope` now stores a function in an exported `Map` constant that calls a private and an exported function of its own module, the case reported in #1139; the reader imports neither. The scoping fix from #1137 already covers it on dev; the released 0.1.4 fails with E7001. The spec's expected count rises from 6 to 7. Refs #1139.

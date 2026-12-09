@@ -85,6 +85,8 @@ capability record's expression parser, with records reinstated inside the parent
   argument list for the line above. _Rejected:_ requiring a terminator; whitespace-sensitive call
   syntax.
 
+- **Tuple dot-indexing guidance:** an integer literal immediately after `.` (such as `t.0`) reports `E1040` explaining that tuple elements are indexed with brackets (`[0]`) instead of `.0`, rather than a generic missing-identifier error.
+
 ## Referenced by
 
 [[src/Pudu/Frontend/Parser/_MOC]] · [[Parser Expression]] · [[grammar/pudu]]

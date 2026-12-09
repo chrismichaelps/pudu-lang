@@ -157,3 +157,21 @@ lowering that reads a type by span, such as a module constant, sees it.
 Resolved Grill Log: widen the wrapper instead of relabelling the inner
 expression, so diagnostics inside the hole keep pointing at what was
 written; a failure of the wrapper itself points at the braces.
+
+## Targeted guidance for unsupported familiar syntax
+
+`parseOperatorTail` recognises three common cross-language mistakes and emits
+`E1040` with concrete Pudu replacements instead of generic operator or
+two-statements-on-one-line cascades:
+
+- Compound assignment (`+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`,
+  `>>=`) points to explicit `x = x <op> value`.
+- Adjacent postfix `++` and `--` (requiring no intervening trivia so `a - -b`
+  stays valid subtraction of a negated value) point to `x = x + 1` / `x = x - 1`.
+- Arrow-function `=>` following an expression outside a `match` arm guard
+  (gated by `inMatchGuard` in [[Parser State]]) points to `|x| ...` or
+  `fn(x) => ...`.
+
+Resolved Grill Log: check `null (tokenLeadingTrivia second)` on `--` so valid
+`a - -b` is never misclassified as postfix decrement; gate `=>` on
+`inMatchGuard` so `case v if guard => body` is unaffected.
