@@ -188,6 +188,22 @@ builtinTemplateItems =
   , ("AsyncFn", "template AsyncFn[F]")
   , ("PureFn", "template PureFn[F]")
   , ("RouteParams", "template RouteParams[\"/path/:param\"]")
+  , ("PrefixKeys", "template PrefixKeys[T, \"prefix_\"]")
+  , ("SuffixKeys", "template SuffixKeys[T, \"_suffix\"]")
+  , ("SnakeKeys", "template SnakeKeys[T]")
+  , ("CamelKeys", "template CamelKeys[T]")
+  , ("QueryParams", "template QueryParams[\"a,b\"]")
+  , ("TupleConcat", "template TupleConcat[A, B]")
+  , ("TuplePush", "template TuplePush[T, X]")
+  , ("TupleUnshift", "template TupleUnshift[X, T]")
+  , ("TupleReverse", "template TupleReverse[T]")
+  , ("TupleHead", "template TupleHead[T]")
+  , ("TupleTail", "template TupleTail[T]")
+  , ("TupleInit", "template TupleInit[T]")
+  , ("TupleLast", "template TupleLast[T]")
+  , ("TupleZip", "template TupleZip[A, B]")
+  , ("Packed", "template Packed[T]")
+  , ("VariantPayload", "template VariantPayload[S, #{Variant}]")
   ]
 
 distinctItems :: [Json] -> [Json]

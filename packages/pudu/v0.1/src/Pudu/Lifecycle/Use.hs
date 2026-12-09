@@ -148,6 +148,7 @@ declarationTypes declaration = case declaration of
     ExtendedRecordDefinition base fields -> base : map (fieldType . locatedValue) fields
     SumDefinition variants -> concatMap (payload . variantPayload . locatedValue) variants
     AliasDefinition target -> [target]
+    RefinedDefinition target _ -> [target]
     InvalidDefinition -> []
   _ -> []
  where

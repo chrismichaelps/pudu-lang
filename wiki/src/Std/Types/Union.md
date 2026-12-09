@@ -19,7 +19,7 @@ Compile-time templates for Pudu tagged sums, `Option`, `Result`, `Task`, and `Ne
 
 ## Interface
 
-Exports `NonNullable`, `Nullable`, `PartialSum`, `UnwrapOption`, `UnwrapResult`, `UnwrapResultErr`, `UnwrapTask`, `FallbackIfNever`.
+Exports `NonNullable`, `Nullable`, `PartialSum`, `UnwrapOption`, `UnwrapResult`, `UnwrapResultErr`, `UnwrapTask`, `FallbackIfNever`, `PickVariants`, `OmitVariants`, `PayloadOf`.
 
 ## Governance
 

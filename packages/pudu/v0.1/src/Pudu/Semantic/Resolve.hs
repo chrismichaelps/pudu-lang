@@ -356,6 +356,7 @@ walkDefinition :: Located TypeDefinition -> Resolver ()
 walkDefinition (Located _ definition) = case definition of
   RecordDefinition fields -> mapM_ walkField fields
   ExtendedRecordDefinition base fields -> walkType base >> mapM_ walkField fields
+  RefinedDefinition base _ -> walkType base
   SumDefinition variants -> mapM_ walkVariant variants
   AliasDefinition aliased -> walkType aliased
   InvalidDefinition -> pure ()

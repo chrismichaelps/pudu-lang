@@ -19,7 +19,7 @@ Compile-time tuple and array type transformers: positional projections (`Head2`.
 
 ## Interface
 
-Exports `Head2`, `Last2`, `Head3`, `Mid3`, `Last3`, `Head4`, `Last4`, `Swap`, `RotateLeft3`, `RotateRight3`, `Prepend`, `Append`, `Zip2`, `ArrayElem`, `FlattenArray`, `FlattenArray2`, `Reverse3`, `Reverse4`, `Tail3`, `Init3`.
+Exports `Head2`, `Last2`, `Head3`, `Mid3`, `Last3`, `Head4`, `Last4`, `Swap`, `RotateLeft3`, `RotateRight3`, `Prepend`, `Append`, `Zip2`, `ArrayElem`, `FlattenArray`, `FlattenArray2`, `Reverse3`, `Reverse4`, `Tail3`, `Init3`, `Concat`, `Push`, `Unshift`, `Reverse`, `Head`, `Tail`, `Init`, `Last`, `Zip`.
 
 ## Governance
 

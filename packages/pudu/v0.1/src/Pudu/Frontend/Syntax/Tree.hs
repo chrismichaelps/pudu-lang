@@ -259,6 +259,7 @@ data TypeDefinition
   {-| `type User extends Entity = { ... }`, flattened into `RecordDefinition`
       by template expansion before name resolution. -}
   | ExtendedRecordDefinition !(Located TypeSyntax) ![Located FieldDeclaration]
+  | RefinedDefinition !(Located TypeSyntax) !(Located Expression)
   deriving stock (Eq, Show, Generic)
 
 {-| @Type.Syntax.Field — one record field and its declared mutability -}
@@ -434,6 +435,7 @@ data TemplateTypeExpr
   | TypeOfExpr !(Located Text)
   | MergeTypeExpr !(Located TypeSyntax) !(Located TypeSyntax)
   | StringLiteralTypeExpr !Text
+  | SpreadTypeExpr !(Located TypeSyntax)
   deriving stock (Eq, Show, Generic)
 
 {-| @Program.Syntax.FunctionBody — distinguishes block and expression bodies -}

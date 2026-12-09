@@ -112,7 +112,9 @@ parseKeyList closer reversed = do
     then pure (reverse reversed)
     else do
       before <- peekToken
-      key <- expectValueIdentifier "for the field name"
+      key <- case tokenKind before of
+        Identifier name -> advanceToken >> pure (Located (tokenSpan before) name)
+        _ -> expectValueIdentifier "for the field or variant name"
       after <- peekToken
       if before == after
         then pure (reverse reversed)
@@ -215,6 +217,10 @@ parseTypeAtom = do
     StringLiteral txt -> do
       tok <- advanceToken
       pure (Located (tokenSpan tok) (TemplateType (StringLiteralTypeExpr txt)))
+    _ | isSymbol ".." kind -> do
+      dotsTok <- advanceToken
+      inner <- parseTypeBase >>= parseTypeAlgebraSuffix
+      pure (Located (mergedOrLeft (tokenSpan dotsTok) (locatedSpan inner)) (TemplateType (SpreadTypeExpr inner)))
     _ -> do
       opening <- matchSymbol "("
       case opening of

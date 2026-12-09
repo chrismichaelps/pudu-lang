@@ -469,6 +469,7 @@ collectOne owner declared (Located _ declaration) = case declaration of
                   (Map.insert name entry (declaredAliases declared))
             }
       ExtendedRecordDefinition _ _ -> pure declared
+      RefinedDefinition _ _ -> pure declared
       InvalidDefinition -> pure declared
   _ -> pure declared
 

@@ -625,6 +625,12 @@ testLspHoverStressAllStdTypes = do
       pureFnHover = maybe JsonNull (hoverAt analysis) (lookup "PureIoFn" allTypeOffsets)
       postParamsHover = maybe JsonNull (hoverAt analysis) (lookup "PostParams" allTypeOffsets)
       postRouteHover = maybe JsonNull (hoverAt analysis) (lookup "PostRoute" allTypeOffsets)
+      -- Phases 3, 4, 5 hovers: key transforms, QueryParams, variadic tuples, sum algebra, Packed, Port refinement
+      snakeHover = maybe JsonNull (hoverAt analysis) (lookup "SnakeBase" allTypeOffsets)
+      queryHover = maybe JsonNull (hoverAt analysis) (lookup "PageQuery" allTypeOffsets)
+      catTupHover = maybe JsonNull (hoverAt analysis) (lookup "CatTup" allTypeOffsets)
+      circDataHover = maybe JsonNull (hoverAt analysis) (lookup "CircleData" allTypeOffsets)
+      packedHover = maybe JsonNull (hoverAt analysis) (lookup "PackedRec" allTypeOffsets)
       -- Type completions must never expose internal `__PuduTemplate_*` names
       compParams =
         JsonObject
@@ -670,6 +676,16 @@ testLspHoverStressAllStdTypes = do
         ((containsJsonText "userId: Str" postParamsHover && containsJsonText "postId: Str" postParamsHover) === True)
     , counterexample ("hover PostRoute unfolds params and body inline: " <> show postRouteHover)
         ((containsJsonText "params: { userId: Str, postId: Str }" postRouteHover && containsJsonText "body: { title: Str }" postRouteHover) === True)
+    , counterexample ("hover SnakeBase shows created_at: Int: " <> show snakeHover)
+        (containsJsonText "created_at: Int" snakeHover === True)
+    , counterexample ("hover PageQuery shows page: Option[Str]: " <> show queryHover)
+        ((containsJsonText "page: Option[Str]" queryHover && containsJsonText "sort: Option[Str]" queryHover) === True)
+    , counterexample ("hover CatTup shows (Int, Str, Bool, Int): " <> show catTupHover)
+        (containsJsonText "(Int, Str, Bool, Int)" catTupHover === True)
+    , counterexample ("hover CircleData shows { r: Int }: " <> show circDataHover)
+        (containsJsonText "r: Int" circDataHover === True)
+    , counterexample ("hover PackedRec orders 8-byte fields before Bool: " <> show packedHover)
+        (containsJsonText "id: Int, name: Str, flag1: Bool, flag2: Bool" packedHover === True)
     , counterexample "type completions never expose __PuduTemplate_*" (compLeaksSynthetic === False)
     ]
 

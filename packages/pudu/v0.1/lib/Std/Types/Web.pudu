@@ -241,3 +241,9 @@ export template RouteParamsOf[Pattern] {
 export template TypedRoute[Pattern, Body = (), Query = (), Method = Http.Method] {
   { method: Method, target: Str, headers: Array[(Str, Str)], params: RouteParams[Pattern], query: Query, body: Body }
 }
+
+/// Extract comma-separated query parameter names (e.g. `"page,limit,sort"`) into `{ page: Option[Str], limit: Option[Str], sort: Option[Str] }`.
+@since("0.1.5")
+export template QueryParamsOf[Spec] {
+  QueryParams[Spec]
+}

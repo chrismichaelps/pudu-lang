@@ -122,6 +122,8 @@ collectType value local =
           local{localNominals = Set.insert name (localNominals local)}
         ExtendedRecordDefinition _ _ ->
           local{localNominals = Set.insert name (localNominals local)}
+        RefinedDefinition _ _ ->
+          local{localNominals = Set.insert name (localNominals local)}
         InvalidDefinition -> local
 
 checkOwnership :: LocalDeclarations -> Impl -> Checker ()

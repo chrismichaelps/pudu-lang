@@ -97,6 +97,7 @@ renderExpandedTypeFor value word = case analysisModule value of
         "extends " <> renderSyn base <> " { "
           <> Text.intercalate ", " [locatedValue (fieldName f) <> ": " <> renderSyn (fieldType f) | Located _ f <- fs]
           <> " }"
+      RefinedDefinition base _ -> renderSyn base <> " where ..."
       InvalidDefinition -> "?"
   renderVar renderSyn (Located _ v) =
     locatedValue (variantName v) <> case variantPayload v of
@@ -204,6 +205,22 @@ builtinTemplateDocs =
   , ("AsyncFn", ("template AsyncFn[F]", "Converts a synchronous `fn` type into its `async fn` counterpart."))
   , ("PureFn", ("template PureFn[F]", "Strips `unsafe(...)` capabilities from a function type."))
   , ("RouteParams", ("template RouteParams[Pattern]", "Extracts `:param` segments from a compile-time URL pattern string literal into a flat `{ param: Str, ... }` record."))
+  , ("PrefixKeys", ("template PrefixKeys[T, Prefix]", "Prepends string literal `Prefix` to every field name of record `T` (collision-checked)."))
+  , ("SuffixKeys", ("template SuffixKeys[T, Suffix]", "Appends string literal `Suffix` to every field name of record `T` (collision-checked)."))
+  , ("SnakeKeys", ("template SnakeKeys[T]", "Converts every camelCase field name of record `T` to snake_case (collision-checked)."))
+  , ("CamelKeys", ("template CamelKeys[T]", "Converts every snake_case field name of record `T` to camelCase (collision-checked)."))
+  , ("QueryParams", ("template QueryParams[Spec]", "Extracts comma-separated query parameter names into `{ param: Option[Str], ... }`."))
+  , ("TupleConcat", ("template TupleConcat[A, B]", "Concatenates arbitrary-length tuples `A` and `B`."))
+  , ("TuplePush", ("template TuplePush[T, X]", "Appends element `X` onto arbitrary-length tuple `T`."))
+  , ("TupleUnshift", ("template TupleUnshift[X, T]", "Prepends element `X` onto arbitrary-length tuple `T`."))
+  , ("TupleReverse", ("template TupleReverse[T]", "Reverses an arbitrary-length tuple `T`."))
+  , ("TupleHead", ("template TupleHead[T]", "Extracts the first element type of arbitrary-length tuple `T`."))
+  , ("TupleTail", ("template TupleTail[T]", "Drops the first element of arbitrary-length tuple `T`."))
+  , ("TupleInit", ("template TupleInit[T]", "Drops the last element of arbitrary-length tuple `T`."))
+  , ("TupleLast", ("template TupleLast[T]", "Extracts the last element type of arbitrary-length tuple `T`."))
+  , ("TupleZip", ("template TupleZip[A, B]", "Zips two arbitrary-length tuples pairwise into `((A0, B0), ...)`."))
+  , ("Packed", ("template Packed[T]", "Reorders record fields by descending natural C11 alignment to minimize struct padding."))
+  , ("VariantPayload", ("template VariantPayload[S, #{Variant}]", "Extracts the payload type of `Variant` from sum type `S` (typo-checked)."))
   ]
 
 foreignNameAt :: Analysis -> Text.Text -> Int -> Maybe DocEntry

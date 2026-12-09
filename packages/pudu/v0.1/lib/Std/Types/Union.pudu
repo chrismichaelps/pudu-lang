@@ -49,3 +49,21 @@ export template UnwrapTask[T] {
 export template FallbackIfNever[T, Default] {
   T extends Never ? Default: T
 }
+
+/// Keep only the variants of sum type `S` named in `K`, rejecting unknown variants with `E1071`.
+@since("0.1.5")
+export template PickVariants[S, K] {
+  S only K
+}
+
+/// Remove the variants of sum type `S` named in `K`, rejecting unknown variants with `E1071`.
+@since("0.1.5")
+export template OmitVariants[S, K] {
+  S without K
+}
+
+/// Extract the payload type of the single variant `K` from sum type `S`, rejecting unknown variants with `E1071`.
+@since("0.1.5")
+export template PayloadOf[S, K] {
+  VariantPayload[S, K]
+}

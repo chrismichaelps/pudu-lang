@@ -295,3 +295,33 @@ export template ResultFields[T, E = Str] {
 export template TaskFields[T] {
   { for K in keyof T => K: Task[T[K]] }
 }
+
+/// Prepend string literal `Prefix` to every field name of `T` (collision-checked with `E1070`).
+@since("0.1.5")
+export template PrefixRecordKeys[T, Prefix] {
+  PrefixKeys[T, Prefix]
+}
+
+/// Append string literal `Suffix` to every field name of `T` (collision-checked with `E1070`).
+@since("0.1.5")
+export template SuffixRecordKeys[T, Suffix] {
+  SuffixKeys[T, Suffix]
+}
+
+/// Convert every camelCase field name of `T` to snake_case (collision-checked with `E1070`).
+@since("0.1.5")
+export template SnakeCaseKeys[T] {
+  SnakeKeys[T]
+}
+
+/// Convert every snake_case field name of `T` to camelCase (collision-checked with `E1070`).
+@since("0.1.5")
+export template CamelCaseKeys[T] {
+  CamelKeys[T]
+}
+
+/// Reorder fields of `T` by descending natural C11 alignment to eliminate struct padding.
+@since("0.1.5")
+export template PackedLayout[T] {
+  Packed[T]
+}

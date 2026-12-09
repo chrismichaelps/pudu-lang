@@ -288,6 +288,7 @@ renderTemplateExpr renderSub expr = case expr of
   TypeOfExpr (Located _ nm) -> "typeof " <> nm
   MergeTypeExpr a b -> renderSub a <> " & " <> renderSub b
   StringLiteralTypeExpr txt -> "\"" <> txt <> "\""
+  SpreadTypeExpr inner -> ".." <> renderSub inner
  where
   renderFilter Nothing = ""
   renderFilter (Just (FilterMutable True (Located _ k))) = " when mut " <> k

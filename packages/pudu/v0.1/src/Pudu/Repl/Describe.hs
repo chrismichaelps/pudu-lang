@@ -194,6 +194,7 @@ renderDefinition definition = case definition of
   SumDefinition variants ->
     Text.intercalate " | " (map (renderVariant . locatedValue) variants)
   AliasDefinition aliased -> renderType aliased
+  RefinedDefinition aliased _ -> renderType aliased <> " where ..."
   InvalidDefinition -> "?"
 
 renderField :: FieldDeclaration -> Text

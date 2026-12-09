@@ -229,6 +229,22 @@ type AsyncStep2Fn = Fn.ToAsync[typeof step2]
 type PureIoFn = Fn.ToPure[unsafe(foreign) fn(Int) -> Str]
 type PostParams = WebTypes.RouteParamsOf["/users/:userId/posts/:postId"]
 type PostRoute = WebTypes.TypedRoute["/users/:userId/posts/:postId", {title: Str}]
+type EnvBase = Rec.PrefixRecordKeys[Base, "env_"]
+type RawBase = Rec.SuffixRecordKeys[Base, "_raw"]
+type SnakeBase = Rec.SnakeCaseKeys[Base]
+type CamelBack = Rec.CamelCaseKeys[SnakeBase]
+type PageQuery = WebTypes.QueryParamsOf["page,limit,sort"]
+type CatTup = Tup.Concat[(Int, Str), (Bool, Int)]
+type RevAny = Tup.Reverse[(Int, Str, Bool)]
+type PushAny = Tup.Push[(Int, Str), Bool]
+type UnshiftAny = Tup.Unshift[Bool, (Int, Str)]
+type ZipAny = Tup.Zip[(Int, Str), (Bool, Int)]
+type CircleOnly = Uni.PickVariants[Shape, #{Circle}]
+type NoCircle = Uni.OmitVariants[Shape, #{Circle}]
+type CircleData = Uni.PayloadOf[Shape, #{Circle}]
+type UnpackedRec = { flag1: Bool, id: Int, flag2: Bool, name: Str }
+type PackedRec = Rec.PackedLayout[UnpackedRec]
+type Port = Int where self >= 1 && self <= 65535
 
 fn assertEq(actual: Int, expected: Int, label: Str) -> Int {
   if actual != expected {
@@ -296,6 +312,23 @@ export fn main() -> Int {
   let reqOnly = ReqOnly{id: 10}
   let soa = InnerSoA{code: [1, 2, 3], active: [true, false, true]}
   let postParams = PostParams{userId: "u_1", postId: "p_9"}
+  let envBase = EnvBase{env_id: 1, env_createdAt: 2}
+  let snakeBase = SnakeBase{id: 3, created_at: 4}
+  let camelBack = CamelBack{id: 5, createdAt: 6}
+  let pq = PageQuery{page: Some("1"), limit: Some("20"), sort: None}
+  let catT: CatTup = (1, "a", true, 2)
+  let revT: RevAny = (true, "b", 3)
+  let circ = CircleOnly.Circle{r: 9}
+  let cdata = CircleData{r: 9}
+  let packed = PackedRec{id: 7, name: "p", flag1: true, flag2: false}
+  let portOk = match tryPort(8080) {
+    case Ok(p) => p.value
+    case Err(_) => 0
+  }
+  let portBad = match tryPort(70000) {
+    case Ok(_) => 1
+    case Err(_) => 0
+  }
   let checks =
   assertEq(acc.id + a4.tier + ver.version + simp.id, 22, "record")
     + assertEq(s1ok + a1, 9, "function")
@@ -304,6 +337,7 @@ export fn main() -> Int {
     + assertEq(ii + ci + si + bx.value, 82, "logic")
     + assertEq(cs + pb.size + ev.x + ev.y + sel, 83, "ui")
     + assertEq(safe.id + srvLim.workers + runStat.port + txtRes.status.code + ints.id + reqOnly.id + soa.code[2], 8317, "web")
-  print("std-types-all-passed|checks={checks}|over={over.id}|card={hc.title}|link={ln.href.written}|raw={rlq.email}|route={postParams.userId}:{postParams.postId}")
+    + assertEq(envBase.env_id + snakeBase.created_at + camelBack.createdAt + catT[3] + revT[2] + cdata.r + packed.id + portOk + portBad, 8112, "phase345")
+  print("std-types-all-passed|checks={checks}|over={over.id}|card={hc.title}|link={ln.href.written}|raw={rlq.email}|route={postParams.userId}:{postParams.postId}|port={portOk}")
   0
 }

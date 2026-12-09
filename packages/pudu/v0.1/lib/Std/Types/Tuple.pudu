@@ -121,3 +121,57 @@ export template Tail3[T] {
 export template Init3[T] {
   T extends(infer A, infer B, _) ?(A, B): Never
 }
+
+/// Concatenate two arbitrary-length tuples `A` and `B` using variadic tuple spreading.
+@since("0.1.5")
+export template Concat[A, B] {
+  (..A, ..B)
+}
+
+/// Append element `X` onto the end of arbitrary-length tuple `T`.
+@since("0.1.5")
+export template Push[T, X] {
+  (..T, X)
+}
+
+/// Prepend element `X` onto the front of arbitrary-length tuple `T`.
+@since("0.1.5")
+export template Unshift[X, T] {
+  (X, ..T)
+}
+
+/// Reverse an arbitrary-length tuple `T`.
+@since("0.1.5")
+export template Reverse[T] {
+  TupleReverse[T]
+}
+
+/// Extract the first element type of arbitrary-length tuple `T`.
+@since("0.1.5")
+export template Head[T] {
+  TupleHead[T]
+}
+
+/// Drop the first element of arbitrary-length tuple `T`.
+@since("0.1.5")
+export template Tail[T] {
+  TupleTail[T]
+}
+
+/// Drop the last element of arbitrary-length tuple `T`.
+@since("0.1.5")
+export template Init[T] {
+  TupleInit[T]
+}
+
+/// Extract the last element type of arbitrary-length tuple `T`.
+@since("0.1.5")
+export template Last[T] {
+  TupleLast[T]
+}
+
+/// Zip two arbitrary-length tuples `A` and `B` pairwise into `((A0, B0), ...)`.
+@since("0.1.5")
+export template Zip[A, B] {
+  TupleZip[A, B]
+}

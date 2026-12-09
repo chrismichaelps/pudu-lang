@@ -12,10 +12,13 @@ module Pudu.Frontend.Expand.Template
 
 import Control.Applicative ((<|>))
 import Control.Monad (filterM, foldM)
+import Data.Char (isUpper, toLower, toUpper)
+import Data.List (sortOn)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (isJust)
+import Data.Ord (Down (..))
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -39,6 +42,7 @@ import Pudu.Frontend.Syntax.Tree
   , Function (..)
   , FunctionBody (..)
   , Impl (..)
+  , Literal (StringValue)
   , Module (..)
   , Parameter (..)
   , Statement (..)
@@ -59,7 +63,7 @@ import Pudu.Frontend.Syntax.Tree
   , VariantPayload (..)
   , Visibility (Exported, Private)
   )
-import Pudu.Source (Span)
+import Pudu.Source (Span, generatedSpan)
 
 {-| An expanded type result: either a normal `TypeSyntax`, or a concrete
     record/sum definition ready to become a nominal `TypeDeclaration`. -}
@@ -205,6 +209,8 @@ qualifyTypeDecl qual localNames td =
     SumDefinition vs -> SumDefinition (map (fmap qualVariant) vs)
     ExtendedRecordDefinition base extra ->
       ExtendedRecordDefinition (qualSyn base) (map (fmap qualField) extra)
+    RefinedDefinition base predExpr ->
+      RefinedDefinition (qualSyn base) predExpr
     InvalidDefinition -> InvalidDefinition
   qualField f = f{fieldType = qualSyn (fieldType f)}
   qualVariant v = v{variantPayload = qualPayload (variantPayload v)}
@@ -279,6 +285,7 @@ needsTemplatePass (Located _ decl) = case decl of
     hasExtendsTypeParams (typeTypeParams td)
       || case locatedValue (typeDefinition td) of
           ExtendedRecordDefinition _ _ -> True
+          RefinedDefinition _ _ -> True
           AliasDefinition syn -> containsTemplateSyntax syn
           RecordDefinition fs -> any (containsTemplateSyntax . fieldType . locatedValue) fs
           SumDefinition vs -> any variantHasTemplate vs
@@ -359,6 +366,10 @@ isBuiltinTemplateName name =
     , "FieldOf", "Merge"
     , "OmitNever", "DeepOmit", "DeepPick", "ReturnType", "Params"
     , "SyncFn", "AsyncFn", "PureFn", "RouteParams"
+    , "PrefixKeys", "SuffixKeys", "SnakeKeys", "CamelKeys", "QueryParams"
+    , "TupleConcat", "TuplePush", "TupleUnshift", "TupleReverse"
+    , "TupleHead", "TupleTail", "TupleInit", "TupleLast", "TupleZip"
+    , "Packed", "VariantPayload"
     ]
 
 collectTemplates :: [Located Declaration] -> Map Text Template
@@ -590,6 +601,15 @@ expandTypeDecl env td = case locatedValue (typeDefinition td) of
   SumDefinition vs -> do
     vs' <- mapM (expandVariant env) vs
     pure td{typeDefinition = Located (locatedSpan (typeDefinition td)) (SumDefinition vs')}
+  RefinedDefinition baseTy predExpr -> do
+    markChanged
+    baseSyn <- evalToSyntax env baseTy
+    let defSp = locatedSpan (typeDefinition td)
+        tname = locatedValue (typeName td)
+        valField = Located defSp (FieldDeclaration False [] (Located defSp "value") baseSyn)
+        ctorDecl = buildRefinedCtorDecl defSp (typeVisibility td) tname baseSyn predExpr
+    hoistDecl ctorDecl
+    pure td{typeDefinition = Located defSp (RecordDefinition [valField])}
   InvalidDefinition -> pure td
 
 expandFieldDecl :: EvalEnv -> Located FieldDeclaration -> Eval (Located FieldDeclaration)
@@ -636,8 +656,11 @@ evalType env loc@(Located sp syn)
         inner' <- evalToSyntax env inner
         pure (ExpSyntax (Located sp (ReferenceType m inner')))
       TupleType ts -> do
-        ts' <- mapM (evalToSyntax env) ts
-        pure (ExpSyntax (Located sp (TupleType ts')))
+        flattened <- expandTupleElems env ts
+        case flattened of
+          [] -> pure (ExpSyntax (Located sp UnitType))
+          [single] -> pure (ExpSyntax single)
+          elems -> pure (ExpSyntax (Located sp (TupleType elems)))
       FunctionType isAsync ps r -> do
         ps' <- mapM (evalToSyntax env) ps
         r' <- evalToSyntax env r
@@ -673,8 +696,11 @@ evalToSyntax env loc@(Located sp syn) = case syn of
     inner' <- evalToSyntax env inner
     pure (Located sp (ReferenceType m inner'))
   TupleType ts -> do
-    ts' <- mapM (evalToSyntax env) ts
-    pure (Located sp (TupleType ts'))
+    flattened <- expandTupleElems env ts
+    case flattened of
+      [] -> pure (Located sp UnitType)
+      [single] -> pure single
+      elems -> pure (Located sp (TupleType elems))
   FunctionType isAsync ps r -> do
     ps' <- mapM (evalToSyntax env) ps
     r' <- evalToSyntax env r
@@ -738,6 +764,8 @@ resolveNominalDef env sp name td = case locatedValue (typeDefinition td) of
       _ -> pure (ExpSyntax (Located sp (NamedType (ModuleName (name :| [])) [])))
   AliasDefinition syn ->
     evalType env{envActive = Set.insert name (envActive env), envDepth = envDepth env + 1} syn
+  RefinedDefinition baseTy _ ->
+    pure (ExpRecord sp [Located sp (FieldDeclaration False [] (Located sp "value") baseTy)])
   InvalidDefinition -> pure (ExpSyntax (Located sp InvalidType))
 
 evalTemplateExpr :: EvalEnv -> Span -> TemplateTypeExpr -> Eval Expanded
@@ -858,8 +886,19 @@ applyKeyFilter keepMatching sp base keys = case base of
           , present == keepMatching
           ]
     pure (ExpRecord sp filtered)
+  ExpSum _ vs -> do
+    let validNames = Set.fromList [locatedValue (variantName (locatedValue v)) | v <- vs]
+        keySet = Set.fromList (map locatedValue keys)
+    mapM_ (validateKey validNames) keys
+    let filtered =
+          [ v
+          | v <- vs
+          , let present = Set.member (locatedValue (variantName (locatedValue v))) keySet
+          , present == keepMatching
+          ]
+    pure (ExpSum sp filtered)
   _ -> do
-    reportErr "E1071" sp "`only` and `without` require a record type" Nothing
+    reportErr "E1071" sp "`only` and `without` require a record or sum type" Nothing
     pure (ExpSyntax (Located sp InvalidType))
  where
   validateKey valid (Located ksp k)
@@ -896,6 +935,9 @@ evalExtTypeDecl env sp td args = do
               case baseExp of
                 ExpRecord _ bfs -> ExpRecord sp <$> mergeRecordFields sp bfs extra'
                 _ -> pure (ExpSyntax (Located sp InvalidType))
+            RefinedDefinition baseTy _ -> do
+              baseSyn <- evalToSyntax env' baseTy
+              pure (ExpRecord sp [Located sp (FieldDeclaration False [] (Located sp "value") baseSyn)])
             InvalidDefinition -> pure (ExpSyntax (Located sp InvalidType))
 
 evalUserTemplate :: EvalEnv -> Span -> Template -> [Located TypeSyntax] -> Eval Expanded
@@ -1078,6 +1120,68 @@ evalBuiltinTemplate env sp name args = case (name, args) of
   ("RouteParams", [arg]) -> do
     expanded <- evalType env arg
     applyRouteParams sp expanded
+  ("PrefixKeys", [recArg, litArg]) -> do
+    recExp <- evalType env recArg
+    litExp <- evalType env litArg
+    applyRenameKeys sp "PrefixKeys" (\p k -> p <> k) recExp litExp
+  ("SuffixKeys", [recArg, litArg]) -> do
+    recExp <- evalType env recArg
+    litExp <- evalType env litArg
+    applyRenameKeys sp "SuffixKeys" (\s k -> k <> s) recExp litExp
+  ("SnakeKeys", [recArg]) -> do
+    recExp <- evalType env recArg
+    applyKeyTransform sp "SnakeKeys" camelToSnake recExp
+  ("CamelKeys", [recArg]) -> do
+    recExp <- evalType env recArg
+    applyKeyTransform sp "CamelKeys" snakeToCamel recExp
+  ("QueryParams", [arg]) -> do
+    expanded <- evalType env arg
+    applyQueryParams sp expanded
+  ("TupleConcat", [a, b]) -> do
+    aExp <- evalType env a
+    bExp <- evalType env b
+    pure (buildTupleExp sp (tupleElementsOf aExp <> tupleElementsOf bExp))
+  ("TuplePush", [t, x]) -> do
+    tExp <- evalType env t
+    xSyn <- evalToSyntax env x
+    pure (buildTupleExp sp (tupleElementsOf tExp <> [xSyn]))
+  ("TupleUnshift", [x, t]) -> do
+    xSyn <- evalToSyntax env x
+    tExp <- evalType env t
+    pure (buildTupleExp sp (xSyn : tupleElementsOf tExp))
+  ("TupleReverse", [t]) -> do
+    tExp <- evalType env t
+    pure (buildTupleExp sp (reverse (tupleElementsOf tExp)))
+  ("TupleHead", [t]) -> do
+    tExp <- evalType env t
+    pure $ case tupleElementsOf tExp of
+      hd : _ -> ExpSyntax hd
+      [] -> ExpSyntax (Located sp (NamedType (ModuleName ("Never" :| [])) []))
+  ("TupleTail", [t]) -> do
+    tExp <- evalType env t
+    pure $ case tupleElementsOf tExp of
+      _ : tl -> buildTupleExp sp tl
+      [] -> ExpSyntax (Located sp UnitType)
+  ("TupleInit", [t]) -> do
+    tExp <- evalType env t
+    let elems = tupleElementsOf tExp
+    pure $ if null elems then ExpSyntax (Located sp UnitType) else buildTupleExp sp (init elems)
+  ("TupleLast", [t]) -> do
+    tExp <- evalType env t
+    let elems = tupleElementsOf tExp
+    pure $ if null elems then ExpSyntax (Located sp (NamedType (ModuleName ("Never" :| [])) [])) else ExpSyntax (last elems)
+  ("TupleZip", [a, b]) -> do
+    aExp <- evalType env a
+    bExp <- evalType env b
+    let pairs = [Located sp (TupleType [x, y]) | (x, y) <- zip (tupleElementsOf aExp) (tupleElementsOf bExp)]
+    pure (buildTupleExp sp pairs)
+  ("Packed", [arg]) -> do
+    expanded <- evalType env arg
+    applyPacked sp expanded
+  ("VariantPayload", [sumArg, keyArg]) -> do
+    sumExp <- evalType env sumArg
+    keys <- extractLocatedKeySet env sp keyArg
+    applyVariantPayload sp sumExp keys
   _ -> do
     reportErr "E1072" sp ("wrong number of arguments to template `" <> name <> "`") Nothing
     pure (ExpSyntax (Located sp InvalidType))
@@ -1524,3 +1628,182 @@ syntaxEq (Located _ a) (Located _ b) = case (a, b) of
     a1 == a2 && length p1 == length p2 && and (zipWith syntaxEq p1 p2) && syntaxEq r1 r2
   (UnitType, UnitType) -> True
   _ -> False
+
+hoistDecl :: Located Declaration -> Eval ()
+hoistDecl decl = Eval $ \s -> ((), s{stChanged = True, stHoistedRev = decl : stHoistedRev s})
+
+{-| Generate `try<TypeName>(self: Base) -> Result[TypeName, Str]` for a
+    proof-carrying refinement type `type Port = Int where self >= 1 && self <= 65535`,
+    matching `PuduPhase345.tryRefined_sound`. -}
+buildRefinedCtorDecl
+  :: Span
+  -> Visibility
+  -> Text
+  -> Located TypeSyntax
+  -> Located Expression
+  -> Located Declaration
+buildRefinedCtorDecl sp vis tname baseSyn predExpr =
+  let g i = generatedSpan i sp sp
+      ctorName = "try" <> tname
+      selfParam = Located (g 1) (Parameter (Located (g 2) "self") (Just baseSyn) Nothing)
+      typeSyn = Located (g 3) (NamedType (ModuleName (tname :| [])) [])
+      strSyn = Located (g 4) (NamedType (ModuleName ("Str" :| [])) [])
+      retSyn = Located (g 5) (NamedType (ModuleName ("Result" :| [])) [typeSyn, strSyn])
+      selfRef = Located (g 6) (NameExpression ("self" :| []))
+      recExpr = Located (g 7) (RecordExpression (ModuleName (tname :| [])) [Located (g 8) (FieldInit (Located (g 9) "value") (Just selfRef))])
+      okExpr = Located (g 10) (CallExpression (Located (g 11) (NameExpression ("Ok" :| []))) [recExpr])
+      errMsg = Located (g 12) (LiteralExpression (StringValue (tname <> " refinement violated")))
+      errExpr = Located (g 13) (CallExpression (Located (g 14) (NameExpression ("Err" :| []))) [errMsg])
+      thenBlk = Located (g 15) (Block [] (Just okExpr))
+      elseExpr = Located (g 16) (BlockExpression (Located (g 17) (Block [] (Just errExpr))))
+      ifExpr = Located (g 18) (IfExpression predExpr thenBlk (Just elseExpr))
+      fnBody = Located (g 19) (BlockBody (Located (g 20) (Block [] (Just ifExpr))))
+      fnDecl =
+        Function
+          { functionVisibility = vis
+          , functionAsync = False
+          , functionUnsafe = Nothing
+          , functionComptime = False
+          , functionName = Located (g 21) ctorName
+          , functionTypeParams = []
+          , functionParameters = [selfParam]
+          , functionReturn = Just retSyn
+          , functionConstraints = []
+          , functionBody = Just fnBody
+          , functionAttributes = []
+          }
+   in Located (g 22) (FunctionDeclaration fnDecl)
+
+{-| Expand a tuple type element list, splicing any variadic `..T` spreads. -}
+expandTupleElems :: EvalEnv -> [Located TypeSyntax] -> Eval [Located TypeSyntax]
+expandTupleElems env elems = concat <$> mapM expandOne elems
+ where
+  expandOne (Located _ (TemplateType (SpreadTypeExpr inner))) = do
+    markChanged
+    e <- evalType env inner
+    pure (tupleElementsOf e)
+  expandOne item = (: []) <$> evalToSyntax env item
+
+tupleElementsOf :: Expanded -> [Located TypeSyntax]
+tupleElementsOf expanded = case expanded of
+  ExpSyntax (Located _ (TupleType ts)) -> ts
+  ExpSyntax (Located _ UnitType) -> []
+  ExpSyntax syn -> [syn]
+  ExpRecord rSp fs -> [Located rSp (TemplateType (RecordShapeExpr fs))]
+  ExpSum _ _ -> []
+
+buildTupleExp :: Span -> [Located TypeSyntax] -> Expanded
+buildTupleExp sp elems = case elems of
+  [] -> ExpSyntax (Located sp UnitType)
+  [single] -> ExpSyntax single
+  ts -> ExpSyntax (Located sp (TupleType ts))
+
+applyRenameKeys :: Span -> Text -> (Text -> Text -> Text) -> Expanded -> Expanded -> Eval Expanded
+applyRenameKeys sp opName combine recExp litExp = case litExp of
+  ExpSyntax (Located _ (TemplateType (StringLiteralTypeExpr affix))) ->
+    applyKeyTransform sp opName (combine affix) recExp
+  _ -> do
+    reportErr "E1073" sp ("`" <> opName <> "` expects a string literal affix") Nothing
+    pure (ExpSyntax (Located sp InvalidType))
+
+applyKeyTransform :: Span -> Text -> (Text -> Text) -> Expanded -> Eval Expanded
+applyKeyTransform sp opName transform recExp = case recExp of
+  ExpRecord rSp fs -> do
+    renamed <- foldM renameOne (Set.empty, []) fs
+    pure (ExpRecord rSp (reverse (snd renamed)))
+  _ -> do
+    reportErr "E1071" sp ("`" <> opName <> "` requires a record type") Nothing
+    pure (ExpSyntax (Located sp InvalidType))
+ where
+  renameOne (seen, acc) (Located fsp fd) =
+    let newNm = transform (locatedValue (fieldName fd))
+     in if Set.member newNm seen
+          then do
+            reportErr "E1070" fsp ("key transform `" <> opName <> "` produced duplicate field `" <> newNm <> "`") Nothing
+            pure (seen, acc)
+          else
+            pure (Set.insert newNm seen, Located fsp fd{fieldName = Located (locatedSpan (fieldName fd)) newNm} : acc)
+
+camelToSnake :: Text -> Text
+camelToSnake = Text.pack . go False . Text.unpack
+ where
+  go _ [] = []
+  go prevLower (c : cs)
+    | isUpper c && prevLower = '_' : toLower c : go False cs
+    | isUpper c = toLower c : go False cs
+    | otherwise = c : go (c /= '_') cs
+
+snakeToCamel :: Text -> Text
+snakeToCamel = Text.pack . go False . Text.unpack
+ where
+  go _ [] = []
+  go _ ('_' : cs) = go True cs
+  go capNext (c : cs)
+    | capNext = toUpper c : go False cs
+    | otherwise = c : go False cs
+
+{-| Compile-time query parameter extractor matching `PuduPhase345.queryParamNames`:
+    `QueryParams["page,limit,sort"]` -> `{ page: Option[Str], limit: Option[Str], sort: Option[Str] }`. -}
+applyQueryParams :: Span -> Expanded -> Eval Expanded
+applyQueryParams sp expanded = case expanded of
+  ExpSyntax (Located _ (TemplateType (StringLiteralTypeExpr spec))) ->
+    let names = dedup Set.empty [Text.strip s | s <- Text.splitOn "," spec, not (Text.null (Text.strip s))]
+        strTy = Located sp (NamedType (ModuleName ("Str" :| [])) [])
+        optStrTy = Located sp (NamedType (ModuleName ("Option" :| [])) [strTy])
+        fields = [Located sp (FieldDeclaration False [] (Located sp nm) optStrTy) | nm <- names]
+     in pure (ExpRecord sp fields)
+  _ -> do
+    reportErr "E1073" sp "`QueryParams` expects a comma-separated string literal"
+      (Just "write e.g. `QueryParams[\"page,limit,sort\"]`")
+    pure (ExpSyntax (Located sp InvalidType))
+ where
+  dedup _ [] = []
+  dedup seen (x : xs)
+    | Set.member x seen = dedup seen xs
+    | otherwise = x : dedup (Set.insert x seen) xs
+
+{-| Reorder record fields by descending natural C11 alignment (8, 4, 1) to
+    eliminate struct padding, matching `PuduPhase345.packFields`. -}
+applyPacked :: Span -> Expanded -> Eval Expanded
+applyPacked sp expanded = case expanded of
+  ExpRecord rSp fs ->
+    let sorted = sortOn (Down . c11AlignOf . fieldType . locatedValue) fs
+     in pure (ExpRecord rSp sorted)
+  _ -> do
+    reportErr "E1071" sp "`Packed` requires a record type" Nothing
+    pure (ExpSyntax (Located sp InvalidType))
+ where
+  c11AlignOf (Located _ syn) = case syn of
+    NamedType path _ -> case moduleNameText path of
+      "Bool" -> (1 :: Int)
+      "UInt8" -> 1
+      "Int8" -> 1
+      "UInt16" -> 2
+      "Int16" -> 2
+      "Char" -> 4
+      "Int32" -> 4
+      "UInt32" -> 4
+      "Float32" -> 4
+      _ -> 8
+    _ -> 8
+
+{-| Extract the payload type of a single variant from sum type `S`,
+    typo-checked (`E1071` on unknown variant). -}
+applyVariantPayload :: Span -> Expanded -> [Located Text] -> Eval Expanded
+applyVariantPayload sp sumExp keys = case (sumExp, keys) of
+  (ExpSum _ vs, [Located ksp targetName]) ->
+    case [variantPayload v | Located _ v <- vs, locatedValue (variantName v) == targetName] of
+      UnitPayload : _ -> pure (ExpSyntax (Located sp UnitType))
+      TuplePayload [single] : _ -> pure (ExpSyntax single)
+      TuplePayload ts : _ -> pure (ExpSyntax (Located sp (TupleType ts)))
+      RecordPayload fs : _ -> pure (ExpRecord sp fs)
+      [] -> do
+        reportErr "E1071" ksp ("unknown variant `" <> targetName <> "` in sum type")
+          (Just "check the variant name against the sum type's declared variants")
+        pure (ExpSyntax (Located sp InvalidType))
+  (ExpSum _ _, _) -> do
+    reportErr "E1071" sp "`VariantPayload` requires a single variant name key set such as `#{Circle}`" Nothing
+    pure (ExpSyntax (Located sp InvalidType))
+  _ -> do
+    reportErr "E1071" sp "`VariantPayload` requires a sum type" Nothing
+    pure (ExpSyntax (Located sp InvalidType))

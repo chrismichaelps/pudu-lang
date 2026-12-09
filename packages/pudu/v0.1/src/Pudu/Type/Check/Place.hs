@@ -273,6 +273,7 @@ checkTypeDeclaration value = case locatedValue (typeDefinition value) of
   ExtendedRecordDefinition _ fields -> mapM_ field fields
   SumDefinition variants -> mapM_ variant variants
   AliasDefinition aliased -> reportMisplaced help (misplaced False aliased)
+  RefinedDefinition aliased _ -> reportMisplaced help (misplaced False aliased)
   InvalidDefinition -> pure ()
  where
   help = "a type holds values; take &mut T as a function parameter instead"

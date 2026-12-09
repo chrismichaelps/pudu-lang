@@ -19,7 +19,7 @@ Compile-time web, HTML element attribute composition, stylesheet composition, HT
 
 ## Interface
 
-Exports `WithHtmlAttributes`, `WithHtmlChildren`, `WithDestination`, `WithStyleDecls`, `WithStyleSheet`, `WithSelector`, `WithHeaders`, `HttpRequestPatch`, `HttpResponsePatch`, `TextResponse`, `BinaryResponse`, `CookiePatch`, `RouteRequest`, `RouteResponse`, `RouteHandler`, `AsyncRouteHandler`, `RouteMiddleware`, `RouteEntry`, `RouterTable`, `WithRouteContext`, `WithAuthContext`, `RouteRequestPatch`, `PagedResponse`, `CursorResponse`, `HandlerRequest`, `HandlerResponse`, `MiddlewareRequest`, `MiddlewareNext`, `ServerLimits`, `ServerLimitsPatch`, `ServerConfigPatch`, `ReadonlyServer`, `RunningStatus`, `SharingPatch`, `SseEventPatch`, `RouteParamsOf`, `TypedRoute`, `EndpointInput`, `SerializedRecord`, `PublicPayload`.
+Exports `WithHtmlAttributes`, `WithHtmlChildren`, `WithDestination`, `WithStyleDecls`, `WithStyleSheet`, `WithSelector`, `WithHeaders`, `HttpRequestPatch`, `HttpResponsePatch`, `TextResponse`, `BinaryResponse`, `CookiePatch`, `RouteRequest`, `RouteResponse`, `RouteHandler`, `AsyncRouteHandler`, `RouteMiddleware`, `RouteEntry`, `RouterTable`, `WithRouteContext`, `WithAuthContext`, `RouteRequestPatch`, `PagedResponse`, `CursorResponse`, `HandlerRequest`, `HandlerResponse`, `MiddlewareRequest`, `MiddlewareNext`, `ServerLimits`, `ServerLimitsPatch`, `ServerConfigPatch`, `ReadonlyServer`, `RunningStatus`, `SharingPatch`, `SseEventPatch`, `RouteParamsOf`, `TypedRoute`, `QueryParamsOf`, `EndpointInput`, `SerializedRecord`, `PublicPayload`.
 
 ## Governance
 

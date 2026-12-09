@@ -194,6 +194,7 @@ definitionShape (Located _ definition) = case definition of
   AliasDefinition aliased -> typeShape aliased
   ExtendedRecordDefinition base fields ->
     "extends " <> typeShape base <> "{" <> Text.intercalate "," (map fieldShape fields) <> "}"
+  RefinedDefinition base _ -> typeShape base <> " where ..."
   InvalidDefinition -> "invalid"
 
 fieldShape :: Located FieldDeclaration -> Text

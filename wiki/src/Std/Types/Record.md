@@ -19,7 +19,7 @@ Compile-time record algebra templates for projection, subtraction, collision-fre
 
 ## Interface
 
-Exports `Pick`, `Omit`, `Merge`, `Merge3`, `Merge4`, `Optional`, `OptionalKeys`, `Required`, `RequiredKeys`, `ReadonlyFields`, `MutableFields`, `DeepOpt`, `DeepReq`, `DeepOmitKeys`, `DeepPickKeys`, `Compact`, `At`, `Patch`, `DeepPatch`, `MapTo`, `NullableFields`, `Overwrite`, `Split`, `FormErrors`, `BoolFlags`, `Staging`, `Committed`, `PublicView`, `CreateDto`, `UpdateDto`, `SoftDeletable`, `Versioned`, `TenantScoped`, `SetOptional`, `SetRequired`, `SetReadonlyFields`, `SetMutableFields`, `ReadonlyDeep`, `WritableDeep`, `Simplify`, `PickByType`, `OmitByType`, `OptionalFieldsOnly`, `RequiredFieldsOnly`, `MutFieldsOnly`, `ImmutableFieldsOnly`, `SoA`, `ResultFields`, `TaskFields`.
+Exports `Pick`, `Omit`, `Merge`, `Merge3`, `Merge4`, `Optional`, `OptionalKeys`, `Required`, `RequiredKeys`, `ReadonlyFields`, `MutableFields`, `DeepOpt`, `DeepReq`, `DeepOmitKeys`, `DeepPickKeys`, `Compact`, `At`, `Patch`, `DeepPatch`, `MapTo`, `NullableFields`, `Overwrite`, `Split`, `FormErrors`, `BoolFlags`, `Staging`, `Committed`, `PublicView`, `CreateDto`, `UpdateDto`, `SoftDeletable`, `Versioned`, `TenantScoped`, `SetOptional`, `SetRequired`, `SetReadonlyFields`, `SetMutableFields`, `ReadonlyDeep`, `WritableDeep`, `Simplify`, `PickByType`, `OmitByType`, `OptionalFieldsOnly`, `RequiredFieldsOnly`, `MutFieldsOnly`, `ImmutableFieldsOnly`, `SoA`, `ResultFields`, `TaskFields`, `PrefixRecordKeys`, `SuffixRecordKeys`, `SnakeCaseKeys`, `CamelCaseKeys`, `PackedLayout`.
 
 ## Governance
 

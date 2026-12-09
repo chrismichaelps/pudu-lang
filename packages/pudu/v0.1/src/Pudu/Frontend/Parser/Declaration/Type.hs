@@ -3,8 +3,10 @@ module Pudu.Frontend.Parser.Declaration.Type
   ( parseTypeDeclaration
   ) where
 
+import Pudu.Frontend.Parser.Declaration.Block (parseBlock)
 import Pudu.Frontend.Parser.Declaration.Derive (parseAttributes, parseDerivesClause, peekDerivesClause)
 import Pudu.Frontend.Parser.Declaration.Generic (parseTypeParams)
+import Pudu.Frontend.Parser.Expression (parseExpression)
 import Pudu.Frontend.Parser.Name (expectUpperIdentifier, expectValueIdentifier)
 import Pudu.Frontend.Parser.State
   ( Parser
@@ -34,7 +36,7 @@ import Pudu.Frontend.Syntax.Tree
   , VariantPayload (..)
   , Visibility
   )
-import Pudu.Frontend.Token (Keyword (KwMut, KwType), Token (..), TokenKind (..))
+import Pudu.Frontend.Token (Keyword (KwMut, KwType, KwWhere), Token (..), TokenKind (..))
 import Pudu.Source (Span, mergeSpans)
 
 {-| Parse `type Name[params] = definition` with leading attributes. Visibility
@@ -108,7 +110,12 @@ parseDefinition = do
 parseAlias :: Parser (Located TypeDefinition)
 parseAlias = do
   aliased <- parseTypeSyntax
-  pure (Located (locatedSpan aliased) (AliasDefinition aliased))
+  whereKw <- matchKeyword KwWhere
+  case whereKw of
+    Nothing -> pure (Located (locatedSpan aliased) (AliasDefinition aliased))
+    Just _ -> do
+      predicate <- parseExpression parseBlock
+      pure (Located (mergedOrLeft (locatedSpan aliased) (locatedSpan predicate)) (RefinedDefinition aliased predicate))
 
 {-| Scan ahead at bracket depth zero for the `|` that separates variants. The
     scan is bounded and stops at the next declaration start, so a malformed

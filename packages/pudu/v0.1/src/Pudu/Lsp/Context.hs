@@ -264,6 +264,7 @@ typeDeclarationContext offset parameters value =
       firstOf (typeContext offset inScope base : map (fieldContext inScope) fields)
     SumDefinition variants -> firstOf (map (variantContext inScope) variants)
     AliasDefinition aliased -> typeContext offset inScope aliased
+    RefinedDefinition aliased _ -> typeContext offset inScope aliased
     InvalidDefinition -> Nothing
   fieldContext inScope (Located _ field) = typeContext offset inScope (fieldType field)
   variantContext inScope (Located _ variant) = case variantPayload variant of
