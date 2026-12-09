@@ -272,13 +272,13 @@ export template Identity[T] {
   T
 }
 
-/// Alias for `OptionalKeys` matching `type-fest`'s `SetOptional`.
+/// Make only the fields of `T` listed in `K` optional (`Option[...]`).
 @since("0.1.5")
 export template SetOptional[T, K] {
   MakeOptional[T, K]
 }
 
-/// Alias for `RequiredKeys` matching `type-fest`'s `SetRequired`.
+/// Make only the fields of `T` listed in `K` required by unwrapping `Option[...]`.
 @since("0.1.5")
 export template SetRequired[T, K] {
   MakeRequired[T, K]

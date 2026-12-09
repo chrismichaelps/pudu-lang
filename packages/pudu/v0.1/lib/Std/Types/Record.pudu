@@ -200,13 +200,13 @@ export template TenantScoped[T extends{id: Int}] {
   T & { tenantId: Str }
 }
 
-/// Alias for `OptionalKeys` matching `type-fest`'s `SetOptional` naming.
+/// Make only the fields of `T` listed in `K` optional (`Option[...]`), rejecting unknown keys with `E1071`.
 @since("0.1.5")
 export template SetOptional[T, K] {
   MakeOptional[T, K]
 }
 
-/// Alias for `RequiredKeys` matching `type-fest`'s `SetRequired` naming.
+/// Make only the fields of `T` listed in `K` required by unwrapping `Option[...]`, rejecting unknown keys with `E1071`.
 @since("0.1.5")
 export template SetRequired[T, K] {
   MakeRequired[T, K]

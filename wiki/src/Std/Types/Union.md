@@ -28,7 +28,7 @@ Exports `NonNullable`, `Nullable`, `PartialSum`, `UnwrapOption`, `UnwrapResult`,
 
 ## Grill Log
 
-- **Q:** How does Pudu model `ts-toolbelt`'s `Union.Strict`? **A:** Pudu tagged sums (`type E = A { ... } | B { ... }`) are strict and disjoint by construction with an explicit discriminant tag; `PartialSum` lifts variant payloads cleanly.
+- **Q:** How does Pudu model strict discriminated unions? **A:** Pudu tagged sums (`type E = A { ... } | B { ... }`) are strict and disjoint by construction with an explicit discriminant tag; `PartialSum` lifts variant payloads cleanly.
 
 ## Referenced by
 
