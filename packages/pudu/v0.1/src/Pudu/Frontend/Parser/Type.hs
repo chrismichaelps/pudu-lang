@@ -25,6 +25,7 @@ import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..))
 import Pudu.Frontend.Syntax.Tree
   ( FieldDeclaration (..)
+  , TemplateFieldFilter (..)
   , TemplateKeyTarget (..)
   , TemplateTypeExpr (..)
   , TypeSyntax (..)
@@ -211,6 +212,9 @@ parseTypeAtom = do
     Identifier "_" -> do
       tok <- advanceToken
       pure (Located (tokenSpan tok) (NamedType (ModuleName ("_" :| [])) []))
+    StringLiteral txt -> do
+      tok <- advanceToken
+      pure (Located (tokenSpan tok) (TemplateType (StringLiteralTypeExpr txt)))
     _ -> do
       opening <- matchSymbol "("
       case opening of
@@ -266,6 +270,7 @@ parseBraceType openSpan = do
         Identifier "keyof" -> advanceToken >> pure ()
         _ -> pure ()
       target <- parseTypeBase >>= parseTypeAlgebraSuffix
+      mFilter <- parseOptionalFieldFilter
       _ <- expectSymbol "=>" "before comprehension field mapping"
       _ <- expectUpperIdentifier "for the mapped field key"
       _ <- expectSymbol ":" "after mapped field key"
@@ -273,7 +278,7 @@ parseBraceType openSpan = do
       closeTok <- expectSymbol "}" "to close the field comprehension"
       pure
         ( Located (mergedOrLeft openSpan (tokenSpan closeTok))
-            (TemplateType (MapFieldsTypeExpr keyVar target valueTy))
+            (TemplateType (MapFieldsTypeExpr keyVar target mFilter valueTy))
         )
     Nothing -> do
       fields <- parseShapeFields []
@@ -282,6 +287,46 @@ parseBraceType openSpan = do
         ( Located (mergedOrLeft openSpan (tokenSpan closeTok))
             (TemplateType (RecordShapeExpr fields))
         )
+
+{-| Parse an optional `when` predicate inside a field comprehension:
+    - `when mut K` / `when !mut K`
+    - `when T[K] extends Bound` / `when !(T[K] extends Bound)` -}
+parseOptionalFieldFilter :: Parser (Maybe TemplateFieldFilter)
+parseOptionalFieldFilter = do
+  next <- peekKind
+  case next of
+    Identifier "when" -> do
+      _ <- advanceToken
+      negated <- maybe False (const True) <$> matchSymbol "!"
+      afterBang <- peekKind
+      case afterBang of
+        Keyword KwMut -> do
+          _ <- advanceToken
+          kLoc <- expectUpperIdentifier "after mut in comprehension filter"
+          pure (Just (FilterMutable (not negated) kLoc))
+        _
+          | negated -> do
+              _ <- expectSymbol "(" "after ! in comprehension filter"
+              subj <- parseTypeBase >>= parseTypeAlgebraSuffix
+              _ <- expectExtendsKeyword
+              pat <- parseTypeBase >>= parseTypeAlgebraSuffix
+              _ <- expectSymbol ")" "to close negated comprehension filter"
+              pure (Just (FilterExtends False subj pat))
+          | otherwise -> do
+              subj <- parseTypeBase >>= parseTypeAlgebraSuffix
+              _ <- expectExtendsKeyword
+              pat <- parseTypeBase >>= parseTypeAlgebraSuffix
+              pure (Just (FilterExtends True subj pat))
+    _ -> pure Nothing
+ where
+  expectExtendsKeyword = do
+    k <- peekKind
+    case k of
+      Identifier "extends" -> advanceToken >> pure ()
+      _ -> do
+        tok <- peekToken
+        emitParseError "E1025" (tokenSpan tok) "expected `extends` in comprehension `when` predicate"
+          (Just "write `when T[K] extends V` or `when mut K`")
 
 parseShapeFields :: [Located FieldDeclaration] -> Parser [Located FieldDeclaration]
 parseShapeFields reversed = do

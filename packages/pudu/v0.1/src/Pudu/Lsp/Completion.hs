@@ -184,6 +184,10 @@ builtinTemplateItems =
   , ("DeepPick", "template DeepPick[T, #{keys}]")
   , ("ReturnType", "template ReturnType[F]")
   , ("Params", "template Params[F]")
+  , ("SyncFn", "template SyncFn[F]")
+  , ("AsyncFn", "template AsyncFn[F]")
+  , ("PureFn", "template PureFn[F]")
+  , ("RouteParams", "template RouteParams[\"/path/:param\"]")
   ]
 
 distinctItems :: [Json] -> [Json]

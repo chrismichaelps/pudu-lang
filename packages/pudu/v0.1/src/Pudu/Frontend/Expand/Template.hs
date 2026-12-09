@@ -11,10 +11,11 @@ module Pudu.Frontend.Expand.Template
   ) where
 
 import Control.Applicative ((<|>))
-import Control.Monad (foldM)
+import Control.Monad (filterM, foldM)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
+import Data.Maybe (isJust)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -43,6 +44,7 @@ import Pudu.Frontend.Syntax.Tree
   , Statement (..)
   , Template (..)
   , TemplateBody (..)
+  , TemplateFieldFilter (..)
   , TemplateKeyTarget (..)
   , TemplateMatchArm (..)
   , TemplateParam (..)
@@ -356,6 +358,7 @@ isBuiltinTemplateName name =
     , "DeepReadonly", "DeepMutable", "SetReadonly", "SetMutable"
     , "FieldOf", "Merge"
     , "OmitNever", "DeepOmit", "DeepPick", "ReturnType", "Params"
+    , "SyncFn", "AsyncFn", "PureFn", "RouteParams"
     ]
 
 collectTemplates :: [Located Declaration] -> Map Text Template
@@ -758,11 +761,14 @@ evalTemplateExpr env sp expr = case expr of
          in evalType env' thenTy
       Nothing ->
         evalType env{envDepth = envDepth env + 1} elseTy
-  MapFieldsTypeExpr keyVar target valueTy -> do
+  MapFieldsTypeExpr keyVar target mFilter valueTy -> do
     targetExp <- evalType env target
     case targetExp of
       ExpRecord _ fs -> do
-        mapped <- mapM (mapOneField env keyVar target valueTy) fs
+        kept <- case mFilter of
+          Nothing -> pure fs
+          Just flt -> filterM (fieldMatchesFilter env keyVar target flt) fs
+        mapped <- mapM (mapOneField env keyVar target valueTy) kept
         pure (ExpRecord sp mapped)
       _ -> do
         reportErr "E1070" sp "field comprehension requires a record type" Nothing
@@ -792,6 +798,23 @@ mapOneField env (Located _ keyVar) target valueTy (Located fsp fd) = do
   let substituted = substituteFieldLookup keyVar (fieldType fd) target valueTy
   newTy <- evalToSyntax env{envDepth = envDepth env + 1} substituted
   pure (Located fsp fd{fieldType = newTy})
+
+{-| Evaluate a `when` filter clause on one field of a record comprehension,
+    matching the Lean 4 `PuduBeyondTS.evalFieldPred` specification. -}
+fieldMatchesFilter
+  :: EvalEnv
+  -> Located Text
+  -> Located TypeSyntax
+  -> TemplateFieldFilter
+  -> Located FieldDeclaration
+  -> Eval Bool
+fieldMatchesFilter env (Located _ keyVar) target flt (Located _ fd) = case flt of
+  FilterMutable wantMut _ -> pure (fieldMutable fd == wantMut)
+  FilterExtends wantPos subjTy patTy -> do
+    let subjSub = substituteFieldLookup keyVar (fieldType fd) target subjTy
+    subjExp <- evalType env{envDepth = envDepth env + 1} subjSub
+    let matched = isJust (matchTypePat env patTy subjExp Map.empty)
+    pure (matched == wantPos)
 
 {-| Replace `T[K]` (parsed as `NamedType T [NamedType K []]`) with the current
     field's type inside `{ for K in keyof T => K: Option[T[K]] }`. -}
@@ -1043,6 +1066,18 @@ evalBuiltinTemplate env sp name args = case (name, args) of
   ("Params", [arg]) -> do
     expanded <- evalType env arg
     applyParams sp expanded
+  ("SyncFn", [arg]) -> do
+    expanded <- evalType env arg
+    applySyncFn sp expanded
+  ("AsyncFn", [arg]) -> do
+    expanded <- evalType env arg
+    applyAsyncFn sp expanded
+  ("PureFn", [arg]) -> do
+    expanded <- evalType env arg
+    applyPureFn sp expanded
+  ("RouteParams", [arg]) -> do
+    expanded <- evalType env arg
+    applyRouteParams sp expanded
   _ -> do
     reportErr "E1072" sp ("wrong number of arguments to template `" <> name <> "`") Nothing
     pure (ExpSyntax (Located sp InvalidType))
@@ -1319,6 +1354,67 @@ applyParams sp expanded = case expanded of
     reportErr "E1073" sp "`Params` expects a function type"
       (Just "pass a function type such as `fn(Int, Bool) -> Str`")
     pure (ExpSyntax (Located sp InvalidType))
+
+applySyncFn :: Span -> Expanded -> Eval Expanded
+applySyncFn sp expanded = case expanded of
+  ExpSyntax (Located fsp (UnsafeType caps (Located isp (FunctionType _ ps ret)))) ->
+    pure (ExpSyntax (Located fsp (UnsafeType caps (Located isp (FunctionType False ps ret)))))
+  ExpSyntax (Located fsp (FunctionType _ ps ret)) ->
+    pure (ExpSyntax (Located fsp (FunctionType False ps ret)))
+  _ -> do
+    reportErr "E1073" sp "`SyncFn` expects a function type"
+      (Just "pass a function type such as `async fn(Int) -> Str`")
+    pure (ExpSyntax (Located sp InvalidType))
+
+applyAsyncFn :: Span -> Expanded -> Eval Expanded
+applyAsyncFn sp expanded = case expanded of
+  ExpSyntax (Located fsp (UnsafeType caps (Located isp (FunctionType _ ps ret)))) ->
+    pure (ExpSyntax (Located fsp (UnsafeType caps (Located isp (FunctionType True ps ret)))))
+  ExpSyntax (Located fsp (FunctionType _ ps ret)) ->
+    pure (ExpSyntax (Located fsp (FunctionType True ps ret)))
+  _ -> do
+    reportErr "E1073" sp "`AsyncFn` expects a function type"
+      (Just "pass a function type such as `fn(Int) -> Str`")
+    pure (ExpSyntax (Located sp InvalidType))
+
+applyPureFn :: Span -> Expanded -> Eval Expanded
+applyPureFn sp expanded = case expanded of
+  ExpSyntax (Located _ (UnsafeType _ inner)) -> pure (ExpSyntax inner)
+  ExpSyntax (Located fsp fn@(FunctionType _ _ _)) -> pure (ExpSyntax (Located fsp fn))
+  _ -> do
+    reportErr "E1073" sp "`PureFn` expects a function type"
+      (Just "pass a function type such as `unsafe(io) fn(Int) -> Str`")
+    pure (ExpSyntax (Located sp InvalidType))
+
+{-| Compile-time URL route pattern extractor matching
+    `PuduBeyondTS.routeParamsFields`: splits on `/`, extracts `:name` segments,
+    deduplicates preserving order, and produces a flat immutable `Str` record. -}
+applyRouteParams :: Span -> Expanded -> Eval Expanded
+applyRouteParams sp expanded = case expanded of
+  ExpSyntax (Located _ (TemplateType (StringLiteralTypeExpr pattern))) ->
+    let names = extractRouteParamNames pattern
+        strTy = Located sp (NamedType (ModuleName ("Str" :| [])) [])
+        fields =
+          [ Located sp (FieldDeclaration False [] (Located sp nm) strTy)
+          | nm <- names
+          ]
+     in pure (ExpRecord sp fields)
+  _ -> do
+    reportErr "E1073" sp "`RouteParams` expects a string literal route pattern"
+      (Just "write e.g. `RouteParams[\"/users/:userId/posts/:postId\"]`")
+    pure (ExpSyntax (Located sp InvalidType))
+ where
+  extractRouteParamNames pat =
+    dedup Set.empty
+      [ name
+      | seg <- Text.splitOn "/" pat
+      , Just name <- [Text.stripPrefix ":" seg]
+      , not (Text.null name)
+      ]
+  dedup _ [] = []
+  dedup seen (x : xs)
+    | Set.member x seen = dedup seen xs
+    | otherwise = x : dedup (Set.insert x seen) xs
 
 {-| Linear-time structural type pattern matcher with `infer`, constrained
     `infer U extends Bound`, repeated `infer` consistency, and mutability

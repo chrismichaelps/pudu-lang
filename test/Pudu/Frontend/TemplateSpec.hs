@@ -617,6 +617,14 @@ testLspHoverStressAllStdTypes = do
       compactTmplHover = hoverAt analysis compactTmplOff
       pickTmplOff = maybe 0 (\(s, _) -> s + 1) (findSubstring "Pick[PublicAcc" src)
       pickTmplHover = hoverAt analysis pickTmplOff
+      -- Phase 2 hovers: when-filtered comprehensions, SoA, effects, compile-time RouteParams & TypedRoute
+      intsHover = maybe JsonNull (hoverAt analysis) (lookup "IntFieldsOnly" allTypeOffsets)
+      mutOnlyHover = maybe JsonNull (hoverAt analysis) (lookup "MutOnly" allTypeOffsets)
+      soaHover = maybe JsonNull (hoverAt analysis) (lookup "InnerSoA" allTypeOffsets)
+      syncFnHover = maybe JsonNull (hoverAt analysis) (lookup "SyncRouteFn" allTypeOffsets)
+      pureFnHover = maybe JsonNull (hoverAt analysis) (lookup "PureIoFn" allTypeOffsets)
+      postParamsHover = maybe JsonNull (hoverAt analysis) (lookup "PostParams" allTypeOffsets)
+      postRouteHover = maybe JsonNull (hoverAt analysis) (lookup "PostRoute" allTypeOffsets)
       -- Type completions must never expose internal `__PuduTemplate_*` names
       compParams =
         JsonObject
@@ -648,6 +656,20 @@ testLspHoverStressAllStdTypes = do
         ((containsJsonText "template Compact[" compactTmplHover && containsJsonText "Std.Types.Record" compactTmplHover) === True)
     , counterexample ("hover Pick shows template signature and Std.Types: " <> show pickTmplHover)
         ((containsJsonText "template Pick[" pickTmplHover && containsJsonText "Std.Types" pickTmplHover) === True)
+    , counterexample ("hover IntFieldsOnly keeps id/createdAt and drops email: " <> show intsHover)
+        ((containsJsonText "id: Int" intsHover && not (containsJsonText "email:" intsHover)) === True)
+    , counterexample ("hover MutOnly keeps mut name and drops id: " <> show mutOnlyHover)
+        ((containsJsonText "mut name: Str" mutOnlyHover && not (containsJsonText "id:" mutOnlyHover)) === True)
+    , counterexample ("hover InnerSoA maps fields to Array[...]: " <> show soaHover)
+        ((containsJsonText "code: Array[Int]" soaHover && containsJsonText "active: Array[Bool]" soaHover) === True)
+    , counterexample ("hover SyncRouteFn strips async: " <> show syncFnHover)
+        ((containsJsonText "fn(Req) -> Res" syncFnHover && not (containsJsonText "async fn" syncFnHover)) === True)
+    , counterexample ("hover PureIoFn strips unsafe(io): " <> show pureFnHover)
+        ((containsJsonText "fn(Int) -> Str" pureFnHover && not (containsJsonText "unsafe" pureFnHover)) === True)
+    , counterexample ("hover PostParams extracts userId/postId: " <> show postParamsHover)
+        ((containsJsonText "userId: Str" postParamsHover && containsJsonText "postId: Str" postParamsHover) === True)
+    , counterexample ("hover PostRoute unfolds params and body inline: " <> show postRouteHover)
+        ((containsJsonText "params: { userId: Str, postId: Str }" postRouteHover && containsJsonText "body: { title: Str }" postRouteHover) === True)
     , counterexample "type completions never expose __PuduTemplate_*" (compLeaksSynthetic === False)
     ]
 

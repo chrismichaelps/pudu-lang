@@ -29,6 +29,7 @@ import Pudu.Frontend.Syntax.Tree
   , FieldDeclaration (..)
   , Function (..)
   , Module (..)
+  , TemplateFieldFilter (..)
   , TemplateKeyTarget (..)
   , TemplateTypeExpr (..)
   , Trait (..)
@@ -275,8 +276,8 @@ renderTemplateExpr renderSub expr = case expr of
   ConditionalTypeExpr subj pat t e ->
     renderSub subj <> " extends " <> renderSub pat
       <> " ? " <> renderSub t <> " : " <> renderSub e
-  MapFieldsTypeExpr (Located _ k) t v ->
-    "{ for " <> k <> " in keyof " <> renderSub t <> " => " <> k <> ": " <> renderSub v <> " }"
+  MapFieldsTypeExpr (Located _ k) t mFilter v ->
+    "{ for " <> k <> " in keyof " <> renderSub t <> renderFilter mFilter <> " => " <> k <> ": " <> renderSub v <> " }"
   FieldLookupTypeExpr t (Located _ k) ->
     renderSub t <> "[" <> k <> "]"
   VariadicFnTypeExpr isAsync mParam r ->
@@ -286,6 +287,12 @@ renderTemplateExpr renderSub expr = case expr of
   ExtendsBoundExpr b -> "extends " <> renderSub b
   TypeOfExpr (Located _ nm) -> "typeof " <> nm
   MergeTypeExpr a b -> renderSub a <> " & " <> renderSub b
+  StringLiteralTypeExpr txt -> "\"" <> txt <> "\""
  where
+  renderFilter Nothing = ""
+  renderFilter (Just (FilterMutable True (Located _ k))) = " when mut " <> k
+  renderFilter (Just (FilterMutable False (Located _ k))) = " when !mut " <> k
+  renderFilter (Just (FilterExtends True s p)) = " when " <> renderSub s <> " extends " <> renderSub p
+  renderFilter (Just (FilterExtends False s p)) = " when !(" <> renderSub s <> " extends " <> renderSub p <> ")"
   renderKeyTarget (KeyParamTarget (Located _ p)) = p
   renderKeyTarget (KeyListTarget ks) = "{ " <> Text.intercalate ", " (map locatedValue ks) <> " }"

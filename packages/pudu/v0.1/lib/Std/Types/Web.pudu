@@ -229,3 +229,15 @@ export template SharingPatch[Sh = Guard.Sharing] {
 export template SseEventPatch[Ev = Sse.Event] {
   Partial[Ev]
 }
+
+/// Extract `:param` segments from a compile-time URL pattern string literal into a flat `{ param: Str, ... }` record.
+@since("0.1.5")
+export template RouteParamsOf[Pattern] {
+  RouteParams[Pattern]
+}
+
+/// Build a typed HTTP route request whose `params` record is extracted directly at compile time from `Pattern` (e.g. `"/users/:userId/posts/:postId"`).
+@since("0.1.5")
+export template TypedRoute[Pattern, Body = (), Query = (), Method = Http.Method] {
+  { method: Method, target: Str, headers: Array[(Str, Str)], params: RouteParams[Pattern], query: Query, body: Body }
+}

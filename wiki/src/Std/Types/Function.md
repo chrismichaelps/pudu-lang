@@ -19,7 +19,7 @@ Compile-time function signature introspection and composition templates (`Parame
 
 ## Interface
 
-Exports `Parameters`, `Return`, `UnwrapAsync`, `ReturnOk`, `ReturnErr`, `FirstArg`, `SecondArg`, `ThirdArg`, `Pipe2Return`, `Pipe3Return`.
+Exports `Parameters`, `Return`, `UnwrapAsync`, `ReturnOk`, `ReturnErr`, `FirstArg`, `SecondArg`, `ThirdArg`, `Pipe2Return`, `Pipe3Return`, `ToSync`, `ToAsync`, `ToPure`.
 
 ## Governance
 

@@ -50,6 +50,7 @@ module Pudu.Frontend.Syntax.Tree
   , Statement (..)
   , Template (..)
   , TemplateBody (..)
+  , TemplateFieldFilter (..)
   , TemplateKeyTarget (..)
   , TemplateMatchArm (..)
   , TemplateParam (..)
@@ -408,6 +409,11 @@ data TemplatePattern
   | TemplateWildPat !(Located Text)
   deriving stock (Eq, Show, Generic)
 
+data TemplateFieldFilter
+  = FilterExtends !Bool !(Located TypeSyntax) !(Located TypeSyntax)
+  | FilterMutable !Bool !(Located Text)
+  deriving stock (Eq, Show, Generic)
+
 data TemplateKeyTarget
   = KeyParamTarget !(Located Text)
   | KeyListTarget ![Located Text]
@@ -421,12 +427,13 @@ data TemplateTypeExpr
   | WithoutTypeExpr !(Located TypeSyntax) !TemplateKeyTarget
   | OnlyTypeExpr !(Located TypeSyntax) !TemplateKeyTarget
   | KeySetTypeExpr ![Located Text]
-  | MapFieldsTypeExpr !(Located Text) !(Located TypeSyntax) !(Located TypeSyntax)
+  | MapFieldsTypeExpr !(Located Text) !(Located TypeSyntax) !(Maybe TemplateFieldFilter) !(Located TypeSyntax)
   | FieldLookupTypeExpr !(Located TypeSyntax) !(Located Text)
   | VariadicFnTypeExpr !Bool !(Maybe (Located Text)) !(Located TypeSyntax)
   | ExtendsBoundExpr !(Located TypeSyntax)
   | TypeOfExpr !(Located Text)
   | MergeTypeExpr !(Located TypeSyntax) !(Located TypeSyntax)
+  | StringLiteralTypeExpr !Text
   deriving stock (Eq, Show, Generic)
 
 {-| @Program.Syntax.FunctionBody — distinguishes block and expression bodies -}

@@ -113,6 +113,7 @@ instance Persist TypeSyntax
 instance Persist Template
 instance Persist TemplateParam
 instance Persist TemplateBody
+instance Persist TemplateFieldFilter
 instance Persist TemplateKeyTarget
 instance Persist TemplateMatchArm
 instance Persist TemplatePattern

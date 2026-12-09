@@ -61,3 +61,21 @@ export template Pipe2Return[F, G] {
 export template Pipe3Return[F, G, H] {
   ReturnType[H]
 }
+
+/// Convert an `async fn` function type `F` into its synchronous `fn` counterpart.
+@since("0.1.5")
+export template ToSync[F] {
+  SyncFn[F]
+}
+
+/// Convert a synchronous `fn` function type `F` into its `async fn` counterpart.
+@since("0.1.5")
+export template ToAsync[F] {
+  AsyncFn[F]
+}
+
+/// Strip `unsafe(...)` capabilities from a function type `F`.
+@since("0.1.5")
+export template ToPure[F] {
+  PureFn[F]
+}

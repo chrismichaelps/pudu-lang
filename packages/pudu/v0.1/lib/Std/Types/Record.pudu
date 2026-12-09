@@ -241,3 +241,57 @@ export template WritableDeep[T] {
 export template Simplify[T] {
   T
 }
+
+/// Keep only the fields of `T` whose type structurally extends `V`.
+@since("0.1.5")
+export template PickByType[T, V] {
+  { for K in keyof T when T[K] extends V => K: T[K] }
+}
+
+/// Remove all fields of `T` whose type structurally extends `V`.
+@since("0.1.5")
+export template OmitByType[T, V] {
+  { for K in keyof T when!(T[K] extends V) => K: T[K] }
+}
+
+/// Keep only the fields of `T` whose type is `Option[...]`.
+@since("0.1.5")
+export template OptionalFieldsOnly[T] {
+  { for K in keyof T when T[K] extends Option[_] => K: T[K] }
+}
+
+/// Keep only the non-optional fields of `T` (excluding `Option[...]` fields).
+@since("0.1.5")
+export template RequiredFieldsOnly[T] {
+  { for K in keyof T when!(T[K] extends Option[_]) => K: T[K] }
+}
+
+/// Keep only the `mut` fields of `T`.
+@since("0.1.5")
+export template MutFieldsOnly[T] {
+  { for K in keyof T when mut K => K: T[K] }
+}
+
+/// Keep only the immutable (non-`mut`) fields of `T`.
+@since("0.1.5")
+export template ImmutableFieldsOnly[T] {
+  { for K in keyof T when! mut K => K: T[K] }
+}
+
+/// Structure-of-Arrays (SoA) transform mapping every field `K: V` of `T` to `K: Array[V]` for cache-friendly native layouts.
+@since("0.1.5")
+export template SoA[T] {
+  { for K in keyof T => K: Array[T[K]] }
+}
+
+/// Wrap every field `K: V` of `T` in `Result[V, E]` (default `E = Str`) for per-field parsing or validation.
+@since("0.1.5")
+export template ResultFields[T, E = Str] {
+  { for K in keyof T => K: Result[T[K], E] }
+}
+
+/// Wrap every field `K: V` of `T` in `Task[V]` for concurrent per-field resolution.
+@since("0.1.5")
+export template TaskFields[T] {
+  { for K in keyof T => K: Task[T[K]] }
+}

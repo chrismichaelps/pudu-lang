@@ -215,6 +215,20 @@ type RoSrv = WebTypes.ReadonlyServer[Server.Server]
 type RunStat = WebTypes.RunningStatus[Server.Running]
 type CorsP = WebTypes.SharingPatch[Guard.Sharing]
 type SseEvP = WebTypes.SseEventPatch[Sse.Event]
+type IntFieldsOnly = Rec.PickByType[PublicAcc, Int]
+type NonIntFields = Rec.OmitByType[PublicAcc, Int]
+type MutOnly = Rec.MutFieldsOnly[PublicAcc]
+type ImmOnly = Rec.ImmutableFieldsOnly[PublicAcc]
+type OptOnly = Rec.OptionalFieldsOnly[OptName]
+type ReqOnly = Rec.RequiredFieldsOnly[OptName]
+type InnerSoA = Rec.SoA[Inner]
+type InnerRes = Rec.ResultFields[Inner]
+type InnerTask = Rec.TaskFields[Inner]
+type SyncRouteFn = Fn.ToSync[typeof routeHandler]
+type AsyncStep2Fn = Fn.ToAsync[typeof step2]
+type PureIoFn = Fn.ToPure[unsafe(foreign) fn(Int) -> Str]
+type PostParams = WebTypes.RouteParamsOf["/users/:userId/posts/:postId"]
+type PostRoute = WebTypes.TypedRoute["/users/:userId/posts/:postId", {title: Str}]
 
 fn assertEq(actual: Int, expected: Int, label: Str) -> Int {
   if actual != expected {
@@ -275,6 +289,13 @@ export fn main() -> Int {
   let txtRes = TxtRes{status: Http.Status{code: 200, reason: "OK"}, headers: [], body: "ok"}
   let corsP = CorsP{origins: Some(["https://pudu.dev"]), methods: None, headers: None, credentials: Some(true)}
   let sseP = SseEvP{id: None, event: Some("ping"), data: Some("ok"), retry: Some(1000)}
+  let ints = IntFieldsOnly{id: 10, createdAt: 100}
+  let muts = MutOnly{name: "Ada"}
+  let imms = ImmOnly{id: 10, createdAt: 100, email: "ada@pudu.dev"}
+  let optOnly = OptOnly{name: Some("Ada")}
+  let reqOnly = ReqOnly{id: 10}
+  let soa = InnerSoA{code: [1, 2, 3], active: [true, false, true]}
+  let postParams = PostParams{userId: "u_1", postId: "p_9"}
   let checks =
   assertEq(acc.id + a4.tier + ver.version + simp.id, 22, "record")
     + assertEq(s1ok + a1, 9, "function")
@@ -282,7 +303,7 @@ export fn main() -> Int {
     + assertEq(nn + ur + ut + rn, 64, "union")
     + assertEq(ii + ci + si + bx.value, 82, "logic")
     + assertEq(cs + pb.size + ev.x + ev.y + sel, 83, "ui")
-    + assertEq(safe.id + srvLim.workers + runStat.port + txtRes.status.code, 8294, "web")
-  print("std-types-all-passed|checks={checks}|over={over.id}|card={hc.title}|link={ln.href.written}|raw={rlq.email}")
+    + assertEq(safe.id + srvLim.workers + runStat.port + txtRes.status.code + ints.id + reqOnly.id + soa.code[2], 8317, "web")
+  print("std-types-all-passed|checks={checks}|over={over.id}|card={hc.title}|link={ln.href.written}|raw={rlq.email}|route={postParams.userId}:{postParams.postId}")
   0
 }

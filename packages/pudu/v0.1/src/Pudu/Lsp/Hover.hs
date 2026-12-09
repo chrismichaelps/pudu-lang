@@ -200,6 +200,10 @@ builtinTemplateDocs =
   , ("DeepPick", ("template DeepPick[T, #{keys}]", "Recursively retains only fields matching `#{keys}` across record `T` and nested records."))
   , ("ReturnType", ("template ReturnType[F]", "Extracts the return type of a function type (`async fn` yields `Task[R]`)."))
   , ("Params", ("template Params[F]", "Extracts the parameter tuple type of a function type."))
+  , ("SyncFn", ("template SyncFn[F]", "Converts an `async fn` type into its synchronous `fn` counterpart."))
+  , ("AsyncFn", ("template AsyncFn[F]", "Converts a synchronous `fn` type into its `async fn` counterpart."))
+  , ("PureFn", ("template PureFn[F]", "Strips `unsafe(...)` capabilities from a function type."))
+  , ("RouteParams", ("template RouteParams[Pattern]", "Extracts `:param` segments from a compile-time URL pattern string literal into a flat `{ param: Str, ... }` record."))
   ]
 
 foreignNameAt :: Analysis -> Text.Text -> Int -> Maybe DocEntry

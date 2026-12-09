@@ -16,7 +16,7 @@ import Pudu.Frontend.Syntax.Tree
   , ForeignCallbackGroup, ForeignCallbackMember, ForeignDelegate, ForeignDelegateMethod, ForeignCallbackPassing, ForeignClass
   , ForeignFunction, ForeignLength, ForeignMethod, ForeignParameter, Function
   , FunctionBody, Impl, Import, Literal, Macro, MacroKind, MacroParam, MatchArm
-  , Module, Parameter, Pattern, Statement, Template, TemplateBody, TemplateKeyTarget, TemplateMatchArm, TemplateParam, TemplatePattern, TemplateTypeExpr, Trait, TypeDeclarationValue
+  , Module, Parameter, Pattern, Statement, Template, TemplateBody, TemplateFieldFilter, TemplateKeyTarget, TemplateMatchArm, TemplateParam, TemplatePattern, TemplateTypeExpr, Trait, TypeDeclarationValue
   , TypeDefinition, TypeParam, TypeSyntax, Variant, VariantPayload, Visibility )
 import Pudu.IntegerLiteral (IntegerKind)
 import Pudu.Source (Source, Span, emptySpan, sameSpanSource, spanOrigin)
@@ -105,6 +105,7 @@ instance Owned TypeSyntax
 instance Owned Template
 instance Owned TemplateParam
 instance Owned TemplateBody
+instance Owned TemplateFieldFilter
 instance Owned TemplateKeyTarget
 instance Owned TemplateMatchArm
 instance Owned TemplatePattern

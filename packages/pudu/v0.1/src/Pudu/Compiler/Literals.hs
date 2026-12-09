@@ -348,6 +348,7 @@ instance Walk TypeSyntax
 instance Walk Template
 instance Walk TemplateParam
 instance Walk TemplateBody
+instance Walk TemplateFieldFilter
 instance Walk TemplateKeyTarget
 instance Walk TemplateMatchArm
 instance Walk TemplatePattern

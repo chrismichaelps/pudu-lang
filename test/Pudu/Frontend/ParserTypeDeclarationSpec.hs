@@ -192,6 +192,8 @@ definitionShape (Located _ definition) = case definition of
   RecordDefinition fields -> "{" <> Text.intercalate "," (map fieldShape fields) <> "}"
   SumDefinition variants -> Text.intercalate "|" (map variantShape variants)
   AliasDefinition aliased -> typeShape aliased
+  ExtendedRecordDefinition base fields ->
+    "extends " <> typeShape base <> "{" <> Text.intercalate "," (map fieldShape fields) <> "}"
   InvalidDefinition -> "invalid"
 
 fieldShape :: Located FieldDeclaration -> Text
@@ -222,4 +224,5 @@ typeShape (Located _ value) = case value of
     "unsafe(" <> Text.intercalate "," (map (Text.pack . show . locatedValue) capabilities)
       <> ") " <> typeShape target
   UnitType -> "()"
+  TemplateType _ -> "template"
   InvalidType -> "invalid"
