@@ -50,7 +50,7 @@ fn saved(kept: Sync.Cell[Option[Driver.Tx]], calls: Sync.Counter, fail: Bool) ->
       if fail { Err(refusal) } else { Ok(empty()) }
     })
   if fail { check(outcome == Err(refusal), "primary failure preserved") }
-    else { check(outcome == Ok(empty()), "success preserved") }
+  else { check(outcome == Ok(empty()), "success preserved") }
   let before = require(Sync.count(&calls))
   let held = match require(Sync.get(&kept)) {
     case None => panic("transaction was not captured")
@@ -83,7 +83,7 @@ fn parallel() -> () {
         for index in 0..8 {
           work = work.push(fn() -> () {
               let _rows = if index % 2 == 0 { require(Driver.ask(&held, "read", &[])) }
-                else { require(Driver.run(&held, "write")) }
+              else { require(Driver.run(&held, "write")) }
               ()
             })
         }

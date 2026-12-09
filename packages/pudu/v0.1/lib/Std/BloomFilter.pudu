@@ -58,14 +58,14 @@ fn intToFloat(x: Int) -> Float {
     let digit = remaining % 10
     var d = 0.0
     if digit == 1 { d = 1.0 }
-      else if digit == 2 { d = 2.0 }
-      else if digit == 3 { d = 3.0 }
-      else if digit == 4 { d = 4.0 }
-      else if digit == 5 { d = 5.0 }
-      else if digit == 6 { d = 6.0 }
-      else if digit == 7 { d = 7.0 }
-      else if digit == 8 { d = 8.0 }
-      else if digit == 9 { d = 9.0 }
+    else if digit == 2 { d = 2.0 }
+    else if digit == 3 { d = 3.0 }
+    else if digit == 4 { d = 4.0 }
+    else if digit == 5 { d = 5.0 }
+    else if digit == 6 { d = 6.0 }
+    else if digit == 7 { d = 7.0 }
+    else if digit == 8 { d = 8.0 }
+    else if digit == 9 { d = 9.0 }
     result = result + d * base
     base = base * 10.0
     remaining = remaining / 10
