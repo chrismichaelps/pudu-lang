@@ -7,6 +7,7 @@ module Pudu.Frontend.Expand.Template
   , expandTemplates
   , expandTemplatesWith
   , expandTemplatesWithImports
+  , hasPendingTemplateWork
   , qualifyTypeDecl
   ) where
 
@@ -32,7 +33,7 @@ import Pudu.Diagnostic
   , withHelp
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText)
+import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText, moduleQualifier)
 import Pudu.Frontend.Syntax.Tree
   ( Block (..)
   , Declaration (..)
@@ -42,6 +43,7 @@ import Pudu.Frontend.Syntax.Tree
   , Function (..)
   , FunctionBody (..)
   , Impl (..)
+  , Import (..)
   , Literal (StringValue)
   , Module (..)
   , Parameter (..)
@@ -83,6 +85,9 @@ data EvalEnv = EvalEnv
   , envArgSyntax :: !(Map Text (Located TypeSyntax))
   , envActive :: !(Set Text)
   , envDepth :: !Int
+  , envImportLayer :: !(Set Text)
+  -- ^ Names only the import layer can resolve: selectively imported items
+  -- and `Qualifier.` prefixes. Empty once imported templates are known.
   }
 
 data EvalState = EvalState
@@ -94,6 +99,10 @@ data EvalState = EvalState
   , stHoistedTypes :: !(Map Text TypeDeclarationValue)
   , stHoistedFns :: !(Map (Text, [Text]) Text)
   , stHoistedBase :: !Int
+  , stHoistedFnBase :: !Int
+  , stDeferred :: !Bool
+  -- ^ The declaration being expanded reached an import-layer name.
+  , stAnyDeferred :: !Bool
   }
 
 newtype Eval a = Eval (EvalState -> (a, EvalState))
@@ -125,6 +134,36 @@ lookupMemo key = Eval $ \s -> (Map.lookup key (stMemo s), s)
 
 insertMemo :: (Text, [Text]) -> Expanded -> Eval ()
 insertMemo key val = Eval $ \s -> ((), s{stMemo = Map.insert key val (stMemo s)})
+
+markDeferred :: Eval ()
+markDeferred = Eval $ \s -> ((), s{stDeferred = True})
+
+{-| Run one declaration's expansion; when it reaches an import-layer name,
+    discard everything it produced and report `Nothing` so the declaration
+    stays as written for the pass that knows the imported templates. -}
+deferrable :: Eval a -> Eval (Maybe a)
+deferrable (Eval action) = Eval $ \s0 ->
+  let (v, s1) = action s0{stDeferred = False}
+   in if stDeferred s1
+        then (Nothing, s0{stAnyDeferred = True})
+        else (Just v, s1)
+
+{-| Whether `name` is introduced by an import rather than this module. -}
+fromImportLayer :: EvalEnv -> Text -> Bool
+fromImportLayer env name =
+  Set.member name layer
+    || (not (Text.null qualifier) && Set.member qualifier layer)
+ where
+  layer = envImportLayer env
+  qualifier = fst (Text.breakOnEnd "." name)
+
+{-| Names an import may supply as a template or structural type. -}
+importLayerNames :: Module -> Set Text
+importLayerNames modVal = Set.fromList (concatMap namesOf (moduleImports modVal))
+ where
+  namesOf (Located _ imp) = case importItems imp of
+    [] -> [maybe (moduleQualifier (locatedValue (importModule imp))) locatedValue (importAlias imp) <> "."]
+    items -> map locatedValue items
 
 lookupHoistedType :: Text -> Eval (Maybe TypeDeclarationValue)
 lookupHoistedType nm = Eval $ \s -> (Map.lookup nm (stHoistedTypes s), s)
@@ -236,9 +275,19 @@ qualifyTypeDecl qual localNames td =
 
 {-| Expand all `template` declarations, `type B extends A = { ... }`, `only`,
     `without`, conditional `extends ? :`, `infer`, and built-in templates in a
-    module before name resolution. -}
+    module before name resolution.
+
+    This pass runs before imported templates are known, so a declaration
+    that reaches an imported name is left as written, together with every
+    declaration that depends on it, for 'expandTemplatesWithImports'. -}
 expandTemplates :: Module -> (Module, [Diagnostic])
-expandTemplates = expandTemplatesWithImports Map.empty Map.empty
+expandTemplates modVal = expandInLayer (importLayerNames modVal) Map.empty Map.empty modVal
+
+{-| Whether a module still holds template work after 'expandTemplates': it
+    deferred a declaration to the import layer, or kept the generic
+    declarations such a declaration needs. -}
+hasPendingTemplateWork :: Module -> Bool
+hasPendingTemplateWork = any needsTemplatePass . moduleDeclarations
 
 {-| Expand templates in a module with an additional map of imported `export
     template` declarations (both unqualified selective imports and qualified
@@ -253,7 +302,15 @@ expandTemplatesWithImports
   -> Map Text TypeDeclarationValue
   -> Module
   -> (Module, [Diagnostic])
-expandTemplatesWithImports importedTemplates importedTypes modVal =
+expandTemplatesWithImports = expandInLayer Set.empty
+
+expandInLayer
+  :: Set Text
+  -> Map Text Template
+  -> Map Text TypeDeclarationValue
+  -> Module
+  -> (Module, [Diagnostic])
+expandInLayer importLayer importedTemplates importedTypes modVal =
   let decls = moduleDeclarations modVal
       hasWork = not (Map.null importedTemplates) || any needsTemplatePass decls
    in if not hasWork
@@ -269,8 +326,14 @@ expandTemplatesWithImports importedTemplates importedTypes modVal =
                   | Located _ (TypeDeclaration td) <- decls
                   , "__PuduTemplate_" `Text.isPrefixOf` locatedValue (typeName td)
                   ]
-              initState = EvalState Map.empty False [] [] Map.empty Map.empty Map.empty existingHoisted
-              (expandedDecls, finalState) = runEval (expandAllDecls templates importedTypes extTypes extFns valTypes decls) initState
+              existingSpecialized =
+                length
+                  [ ()
+                  | Located _ (FunctionDeclaration fn) <- decls
+                  , "__PuduExt_" `Text.isPrefixOf` locatedValue (functionName fn)
+                  ]
+              initState = EvalState Map.empty False [] [] Map.empty Map.empty Map.empty existingHoisted existingSpecialized False False
+              (expandedDecls, finalState) = runEval (expandAllDecls importLayer templates importedTypes extTypes extFns valTypes decls) initState
               allDecls = reverse (stHoistedRev finalState) <> expandedDecls
               findings = sortDiagnostics (reverse (stDiagnosticsRev finalState))
               outMod
@@ -377,16 +440,22 @@ collectTemplates decls =
   Map.fromList [(locatedValue (templateName t), t) | Located _ (TemplateDeclaration t) <- decls]
 
 {-| Expand declarations in order, updating the known `type` table incrementally
-    so later `type` declarations can `extends` or apply templates to earlier ones. -}
+    so later `type` declarations can `extends` or apply templates to earlier ones.
+
+    A declaration that reaches an import-layer name is kept as written, and so
+    is every later one that reads it, since its raw definition stays in the
+    type table. When any declaration is deferred, the local templates and
+    `extends`-generic declarations stay too, for the import pass to apply. -}
 expandAllDecls
-  :: Map Text Template
+  :: Set Text
+  -> Map Text Template
   -> Map Text TypeDeclarationValue
   -> Map Text TypeDeclarationValue
   -> Map Text Function
   -> Map Text (Located TypeSyntax)
   -> [Located Declaration]
   -> Eval [Located Declaration]
-expandAllDecls templates importedTypes extTypes extFns valTypes decls = do
+expandAllDecls importLayer templates importedTypes extTypes extFns valTypes decls = do
   let localTypes =
         Map.fromList
           [ (locatedValue (typeName td), td)
@@ -394,9 +463,21 @@ expandAllDecls templates importedTypes extTypes extFns valTypes decls = do
           , not (hasExtendsTypeParams (typeTypeParams td))
           ]
       rawTypes = Map.union localTypes importedTypes
-  go rawTypes [] decls
+  expanded <- go rawTypes [] decls
+  anyDeferred <- Eval $ \s -> (stAnyDeferred s, s)
+  pure (if anyDeferred then expanded <> filter isGenericDecl decls else expanded)
  where
-  mkEnv tm = EvalEnv tm extTypes extFns valTypes templates Map.empty Map.empty Set.empty 0
+  mkEnv tm = EvalEnv tm extTypes extFns valTypes templates Map.empty Map.empty Set.empty 0 importLayer
+  isGenericDecl (Located _ decl) = case decl of
+    TemplateDeclaration _ -> True
+    TypeDeclaration td -> hasExtendsTypeParams (typeTypeParams td)
+    FunctionDeclaration fn -> hasExtendsTypeParams (functionTypeParams fn)
+    _ -> False
+  step typeMap acc rest loc expansion = do
+    result <- deferrable expansion
+    case result of
+      Just (typeMap', decl') -> go typeMap' (decl' : acc) rest
+      Nothing -> go typeMap (loc : acc) rest
   go _ acc [] = pure (reverse acc)
   go typeMap acc (loc@(Located sp decl) : rest) = case decl of
     TemplateDeclaration _ -> do
@@ -406,32 +487,29 @@ expandAllDecls templates importedTypes extTypes extFns valTypes decls = do
       | hasExtendsTypeParams (typeTypeParams td) -> do
           markChanged
           go typeMap acc rest
-      | otherwise -> do
-          let env = mkEnv typeMap
-          td' <- expandTypeDecl env td
-          let typeMap' = Map.insert (locatedValue (typeName td')) td' typeMap
-          go typeMap' (Located sp (TypeDeclaration td') : acc) rest
+      | otherwise -> step typeMap acc rest loc $ do
+          td' <- expandTypeDecl (mkEnv typeMap) td
+          pure (Map.insert (locatedValue (typeName td')) td' typeMap, Located sp (TypeDeclaration td'))
     FunctionDeclaration fn
       | hasExtendsTypeParams (functionTypeParams fn) -> do
           markChanged
           go typeMap acc rest
-      | otherwise -> do
-          let env = mkEnv typeMap
-          fn' <- expandFunction env fn
-          go typeMap (Located sp (FunctionDeclaration fn') : acc) rest
-    BindingDeclaration vis bk nm ann expr attrs -> do
+      | otherwise -> step typeMap acc rest loc $ do
+          fn' <- expandFunction (mkEnv typeMap) fn
+          pure (typeMap, Located sp (FunctionDeclaration fn'))
+    BindingDeclaration vis bk nm ann expr attrs -> step typeMap acc rest loc $ do
       let env = mkEnv typeMap
       ann' <- mapM (evalToSyntax env) ann
       expr' <- expandExpr env expr
-      go typeMap (Located sp (BindingDeclaration vis bk nm ann' expr' attrs) : acc) rest
-    TraitDeclaration tr -> do
+      pure (typeMap, Located sp (BindingDeclaration vis bk nm ann' expr' attrs))
+    TraitDeclaration tr -> step typeMap acc rest loc $ do
       let env = mkEnv typeMap
       members' <- mapM (\(Located msp fn) -> Located msp <$> expandFunction env fn) (traitMembers tr)
-      go typeMap (Located sp (TraitDeclaration tr{traitMembers = members'}) : acc) rest
-    ImplDeclaration im -> do
+      pure (typeMap, Located sp (TraitDeclaration tr{traitMembers = members'}))
+    ImplDeclaration im -> step typeMap acc rest loc $ do
       let env = mkEnv typeMap
       fns' <- mapM (\(Located fsp fn) -> Located fsp <$> expandFunction env fn) (implFunctions im)
-      go typeMap (Located sp (ImplDeclaration im{implFunctions = fns'}) : acc) rest
+      pure (typeMap, Located sp (ImplDeclaration im{implFunctions = fns'}))
     _ -> go typeMap (loc : acc) rest
 
 expandFunction :: EvalEnv -> Function -> Eval Function
@@ -518,7 +596,7 @@ specializeExtFn env callSpan fnName extFn typeArgs = do
           case boundRes of
             Nothing -> pure fnName
             Just bindings -> do
-              idx <- Eval $ \s -> (Map.size (stHoistedFns s) + 1, s)
+              idx <- Eval $ \s -> (stHoistedFnBase s + Map.size (stHoistedFns s) + 1, s)
               let specName = "__PuduExt_" <> fnName <> "_" <> Text.pack (show idx)
                   fnEnv = env{envBindings = Map.union bindings (envBindings env), envDepth = envDepth env + 1}
               -- Preserve nominal names when binding parameters in signatures
@@ -738,6 +816,9 @@ evalNamedType env sp path args =
             | not (null args) && isBuiltinTemplateName name -> do
                 markChanged
                 evalBuiltinTemplate env sp name args
+            | not (Map.member name (envTypes env)) && fromImportLayer env name -> do
+                markDeferred
+                pure (ExpSyntax (Located sp (NamedType path args)))
             | null args -> do
                 hoisted <- lookupHoistedType name
                 case Map.lookup name (envTypes env) <|> hoisted of

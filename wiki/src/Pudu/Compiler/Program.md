@@ -73,6 +73,7 @@ compileProgramSourceOver :: Map FilePath Text -> FilePath -> Source -> IO Progra
 - Dependency order is deterministic and published as `programOrder` for tooling/test evidence. `Data.Graph.stronglyConnComp` classifies cycles and orders SCCs; modules inside an SCC are ordered by canonical module name.
 - Cycles are allowed for declaration signatures. Interface skeletons for an SCC are available before bodies in that SCC are checked; no module-scope runtime initialization is introduced.
 - The graph compiles through [[Semantic Interface]] and [[Type Interface]]. It never concatenates ASTs or pretends dependency declarations belong to the root module.
+- `expandImportedTemplates` runs the import pass over each module that imports templates or types, and also over any module whose `hasPendingTemplateWork` reports deferred template work, so a declaration deferred by [[Expand Template]] is resolved even when its module imports no templates itself.
 - Diagnostics retain their original source identities and are stable-sorted once across the program.
 - `compileProgramCached` reuses stored products from the [[Compiler Cache]]: a module whose text
   was parsed before is not lexed or parsed, and one checked before in a program presenting the

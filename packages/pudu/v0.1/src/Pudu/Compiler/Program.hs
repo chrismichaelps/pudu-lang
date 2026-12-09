@@ -59,6 +59,7 @@ import Pudu.Frontend.Expand (expandModule)
 import Pudu.Frontend.Expand.Template
   ( collectExportedTypes
   , expandTemplatesWithImports
+  , hasPendingTemplateWork
   , qualifyTypeDecl
   )
 import Pudu.Lifecycle.Ledger (explainRemoved)
@@ -375,7 +376,7 @@ expandImportedTemplates exportedByMod exportedTypesByMod = Map.map expandOne
     Nothing -> frontend
     Just modVal ->
       let (importedMap, importedTypes, cleanedImports) = collectAndFilterImports (moduleImports modVal)
-       in if Map.null importedMap
+       in if Map.null importedMap && not (hasPendingTemplateWork modVal)
             then frontend
             else
               let cleanedMod = modVal{moduleImports = cleanedImports}

@@ -30,6 +30,7 @@ templateProperties =
   , ("Lean invariants: idempotent sum Partial, recursive DeepOptional, mut invariance, constrained and repeated infer", testLeanInvariants)
   , ("versatile extends on fn/type generics, defaults, generalized infer, Readonly/Mutable/FieldOf/Merge/typeof", testVersatileExtendsAndQuickRef)
   , ("Std.Types standard library modules import and expand across modules", testStdTypesLibrary)
+  , ("imported template results defer to the import layer and compose with &, local templates, and extends fns", testImportLayerDeferral)
   , ("Std.Types.Ui and Std.Types.Web expand component, form, HTML, and route types", testStdTypesUiAndWeb)
   , ("LSP supports semantic tokens, completions, hover, and diagnostics for template and extends", testLspSupport)
   , ("LSP hover stress test over all StdTypesAll.pudu types never leaks __PuduTemplate_", testLspHoverStressAllStdTypes)
@@ -149,7 +150,7 @@ testUserTemplates = do
   okCodes <- compileCodes
     [ "module M"
     , "template PatchOf[T extends { id: Int }] {"
-    , "  OmitNever[DeepOptional[T without { id }]]"
+    , "  DeepOptional[OmitNever[T without { id }]]"
     , "}"
     , "template PublicView[T extends { id: Int, name: Str }, K] {"
     , "  T without K"
@@ -399,6 +400,70 @@ testStdTypesLibrary = do
   prog <- compileProgramSourceOver Map.empty "." src
   let codes = map (diagnosticCodeText . diagnosticCode) (programDiagnostics prog)
   pure (counterexample "Std.Types.* imports expand and typecheck cleanly" (codes === []))
+
+programCodes :: [Text] -> IO [Text]
+programCodes ls = do
+  src <- newSource (SourceName "import-layer-test.pudu") (Text.unlines ls)
+  prog <- compileProgramSourceOver Map.empty "." src
+  pure (map (diagnosticCodeText . diagnosticCode) (programDiagnostics prog))
+
+testImportLayerDeferral :: IO Property
+testImportLayerDeferral = do
+  okCodes <- programCodes
+    [ "module ImportLayerTest"
+    , "import Std.Types { Pick, Omit, Identity }"
+    , "import Std.Types.Record as Rec"
+    , "type User = { id: Int, name: Str, password: Str }"
+    , "type Seen = { seen: Int }"
+    , "template Public[T] {"
+    , "  T without { password }"
+    , "}"
+    , "type Profile = Pick[User, #{id, name}]"
+    , "type Audited = Profile & Seen"
+    , "type Direct = Identity[User] & Seen"
+    , "type Qualified = Rec.Pick[User, #{id}] & Seen"
+    , "type Layered = Public[Omit[User, #{name}]] & Seen"
+    , "type Loose = Partial[Pick[User, #{id}]]"
+    , "fn named[T extends { name: Str }](value: &T) -> Str {"
+    , "  value.name"
+    , "}"
+    , "fn local() -> Str {"
+    , "  named[User](&User{ id: 1, name: \"Ada\", password: \"x\" })"
+    , "}"
+    , "fn layered(p: Profile) -> Str {"
+    , "  named[Profile](&p)"
+    , "}"
+    , "export fn run() -> Int {"
+    , "  let a = Audited{ id: 1, name: \"Ada\", seen: 2 }"
+    , "  let d = Direct{ id: 1, name: \"Ada\", password: \"x\", seen: 3 }"
+    , "  let q = Qualified{ id: 1, seen: 4 }"
+    , "  let l = Layered{ id: 1, seen: 5 }"
+    , "  let o = Loose{ id: Some(1) }"
+    , "  let n = layered(Profile{ id: 1, name: \"Ada\" }).length() + local().length()"
+    , "  let oid = match o.id {"
+    , "    case Some(v) => v"
+    , "    case None => 0"
+    , "  }"
+    , "  a.seen + d.seen + q.seen + l.seen + n + oid"
+    , "}"
+    ]
+  nonRecordCodes <- programCodes
+    [ "module ImportLayerTest"
+    , "import Std.Types { Pick }"
+    , "type User = { id: Int, name: Str }"
+    , "type Bad = Pick[User, #{id}] & Int"
+    ]
+  typoCodes <- programCodes
+    [ "module ImportLayerTest"
+    , "import Std.Types { Pick }"
+    , "type User = { id: Int, name: Str }"
+    , "type Bad = Pick[User, #{nmae}]"
+    ]
+  pure $ conjoin
+    [ counterexample "imported template results compose with & and local templates" (okCodes === [])
+    , counterexample "imported result merged with a non-record is one E1070" (nonRecordCodes === ["E1070"])
+    , counterexample "unknown key through an imported template is one E1071" (typoCodes === ["E1071"])
+    ]
 
 testStdTypesUiAndWeb :: IO Property
 testStdTypesUiAndWeb = do
