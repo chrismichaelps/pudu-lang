@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-09 — iOS simulator launch accepts a printed status line
+
+- #1155: the iOS simulator harness accepts an app that printed its status line even when `simctl launch` reports the process had already exited.
+
 ## 2026-12-08 — Keep standalone `else` lines aligned with `if` and `let`
 
 - [[Format]] no longer applies a continuation indent to lines beginning with `else`, so an `else {`, `else if ... {`, or `let ... \n else {` written on its own line stays at the enclosing brace depth instead of indenting flush with its own body. Regression coverage added in `test/Pudu/FormatSpec.hs`.
