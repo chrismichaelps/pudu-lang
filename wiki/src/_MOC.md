@@ -176,6 +176,21 @@ tags: [moc, module]
 - [[VS Code Doc Parse]] — doc block lines read into a description and typed tags.
 - [[VS Code Doc Render]] — parsed tags laid out as sections, and parameter text matched to signatures.
 - [[VS Code Doc Layout Tests]] — unit tests for the documentation layout, run with `npm test`.
+- [[Grammar Copies Test]] — fails when the Sublime Text grammar copy is stale against the VS Code grammar.
+- [[Sublime Grammar Generator]] — writes the Sublime grammar from the VS Code grammar, with a `--check` mode.
+- [[Sublime Grammar]] — the generated Sublime Text grammar for `source.pudu`.
+- [[Sublime Comments]] — Sublime comment markers for line and block comments.
+- [[Sublime LSP Settings]] — the LSP package entry that starts `pudu lsp` in Sublime Text.
+- [[Vim Filetype Detection]] — marks `.pudu` buffers with the `pudu` filetype in Vim and Neovim.
+- [[Vim Filetype Plugin]] — two-space indentation and comment forms for Pudu buffers, undone on filetype change.
+- [[Vim Indent]] — indentation by bracket depth for Pudu buffers.
+- [[Vim Syntax]] — keyword, literal, and comment highlighting shared by Vim and Neovim.
+- [[Vim Plugin]] — registers `pudu lsp` with yegappan/lsp or vim-lsp when installed.
+- [[Neovim LSP Config]] — the Neovim 0.11 server configuration started by `vim.lsp.enable`.
+- [[Emacs Pudu Mode]] — the Emacs major mode, with indentation, imenu, and eglot and lsp-mode registration.
+- [[Helix Languages]] — the Helix language and server tables for Pudu, without tree-sitter colouring.
+- [[Kate Syntax]] — the KSyntaxHighlighting definition for Pudu, which names the mode the LSP Client keys on.
+- [[Kate LSP Settings]] — the Kate LSP Client server entry gated on the Pudu highlighting mode.
 - [[Pudu Cabal Project]] · [[Pudu Test Cabal Manifest]] — self-contained compiler packaging and the
   repository-only regression package that preserves `cabal test all`.
 - [[Pudu Package Project]] · [[Package Binary]] — the release build plan (split sections) and the
