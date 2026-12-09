@@ -31,6 +31,7 @@ import Pudu.Frontend.Parser.State
   , emitParseError
   , expectIdentifier
   , peekToken
+  , withMatchGuard
   )
 import Pudu.Frontend.Parser.Type (parseTypeSyntax)
 import Pudu.Frontend.Syntax.Located (Located (..))
@@ -230,7 +231,7 @@ parseGuard parsers blockParser = do
   guardKeyword <- matchKeyword KwIf
   case guardKeyword of
     Nothing -> pure Nothing
-    Just _ -> Just <$> expressionOf parsers blockParser
+    Just _ -> Just <$> withMatchGuard (expressionOf parsers blockParser)
 
 parseArmBody :: ExpressionParsers -> BlockParser -> Parser (Located Expression)
 parseArmBody parsers blockParser = do

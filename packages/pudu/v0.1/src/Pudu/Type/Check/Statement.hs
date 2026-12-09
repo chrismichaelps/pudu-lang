@@ -9,6 +9,7 @@ module Pudu.Type.Check.Statement
   , checkAgainst
   , checkBlock
   , checkBlockAgainst
+  , checkDiscardedBlock
   , checkMember
   ) where
 
@@ -87,6 +88,20 @@ checkBlock needs declared rigid (Located _ block) = inTypeScopeWith $ do
   case blockResult block of
     Nothing -> pure (resultlessBlockType block)
     Just expression -> statementExpression needs declared rigid expression
+
+{-| A block whose value nothing reads: a loop body, or the only branch of an
+    `if` without `else`. Its result expression is dropped exactly as a
+    statement standing alone is, so it is warned about a discarded result the
+    same way, inside the block's scope where its names still resolve. -}
+checkDiscardedBlock :: StatementNeeds -> DeclaredTypes -> [(Text, Int)] -> Located Block -> Checker Type
+checkDiscardedBlock needs declared rigid (Located _ block) = inTypeScopeWith $ do
+  checkStatements needs declared rigid block
+  case blockResult block of
+    Nothing -> pure (resultlessBlockType block)
+    Just expression -> do
+      inferred <- statementExpression needs declared rigid expression
+      reportDiscardedResult needs declared rigid expression
+      pure inferred
 
 {-| The type of a block that has no result expression.
 

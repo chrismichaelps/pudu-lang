@@ -55,7 +55,7 @@ scanQuoted :: LexerCursor -> Maybe LexerCursor
 - A valid string emits decoded `StringLiteral` text; a valid character emits one decoded-scalar `CharLiteral`. Exact source spelling remains in `tokenLexeme`.
 - Raw `{` or `}` in a string is reserved interpolation syntax: the whole literal becomes `Invalid` and each raw brace records E0008 `string interpolation is reserved`.
 - EOF or a raw CR/LF before the matching delimiter terminates recovery without consuming the newline. The consumed quoted segment becomes `Invalid` with E0002 `unterminated string literal` or `unterminated character literal`.
-- Unknown escapes record E0005 `invalid escape sequence`; malformed Unicode escapes record E0006 `invalid Unicode escape`; a closed character payload other than exactly one scalar records E0007 `character literal must contain exactly one Unicode scalar value`.
+- Unknown escapes record E0005 `invalid escape sequence`; malformed Unicode escapes record E0006 `invalid Unicode escape`; a closed character payload other than exactly one scalar records E0007 `character literal must contain exactly one Unicode scalar value`, with targeted help pointing multi-character single-quoted input (such as `'text'`) to double quotes and empty `''` to `""`.
 - One primary quoted defect does not trigger a redundant character-cardinality diagnostic. Independent raw braces may each retain their own exact E0008 span.
 
 ## Algorithm

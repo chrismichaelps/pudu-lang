@@ -15,8 +15,10 @@ module Pudu.Frontend.Parser.State
   , isAtEnd
   , isDeclarationStart
   , isSymbol
+  , inMatchGuard
   , initialParserState
   , lookaheadKind
+  , lookaheadToken
   , matchingBracketDistance
   , matchKeyword
   , matchKind
@@ -30,6 +32,7 @@ module Pudu.Frontend.Parser.State
   , withRecordAdmission
   , withRecords
   , withoutRecords
+  , withMatchGuard
   , withRecursionBudget
   , withTokens
   ) where
@@ -75,6 +78,7 @@ data ParserState = ParserState
   , parserRecursionBudget :: !Int
   , parserBudgetExhausted :: !Bool
   , parserAdmitsRecords :: !Bool
+  , parserInMatchGuard :: !Bool
   , parserFallbackEof :: !Token
   }
 
@@ -113,6 +117,7 @@ initialParserState source tokens =
         , parserRecursionBudget = 512
         , parserBudgetExhausted = False
         , parserAdmitsRecords = True
+        , parserInMatchGuard = False
         , parserFallbackEof = fallback
         }
 
@@ -175,6 +180,9 @@ matchingBracketDistance = Parser $ \state -> (# scan 0 (0 :: Int) state, state #
 
 lookaheadKind :: Int -> Parser TokenKind
 lookaheadKind distance = Parser $ \state -> (# tokenKind (tokenAt distance state), state #)
+
+lookaheadToken :: Int -> Parser Token
+lookaheadToken distance = Parser $ \state -> (# tokenAt distance state, state #)
 
 isAtEnd :: Parser Bool
 isAtEnd = (== EndOfFile) <$> peekKind
@@ -283,6 +291,17 @@ withRecordAdmission admitted (Parser action) =
   Parser $ \state ->
     case action state{parserAdmitsRecords = admitted} of
       (# value, next #) -> (# value, next{parserAdmitsRecords = parserAdmitsRecords state} #)
+
+{-| Whether the parser is reading a `match` arm guard, where `=>` terminates
+    the expression rather than introducing an unsupported arrow function. -}
+inMatchGuard :: Parser Bool
+inMatchGuard = Parser $ \state -> (# parserInMatchGuard state, state #)
+
+withMatchGuard :: Parser a -> Parser a
+withMatchGuard (Parser action) =
+  Parser $ \state ->
+    case action state{parserInMatchGuard = True} of
+      (# value, next #) -> (# value, next{parserInMatchGuard = parserInMatchGuard state} #)
 
 {-| Whether the shared nesting budget has already been exhausted during this
     parse. Grammar loops stop instead of re-descending, so one hostile input
