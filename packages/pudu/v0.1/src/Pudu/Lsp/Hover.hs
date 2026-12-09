@@ -5,17 +5,23 @@ import Control.Applicative ((<|>))
 import Data.Char (isAlphaNum)
 import Data.Maybe (fromMaybe)
 import qualified Data.Text as Text
+import Pudu.Compiler (recoveredSyntax)
 import Pudu.Doc (DocEntry (..), DocIndex (..), DocKind (..))
 import qualified Data.Map.Strict as Map
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
   ( Declaration (..)
   , FieldDeclaration (..)
+  , Function (..)
   , Module (..)
+  , Parameter (..)
   , Template (..)
   , TemplateParam (..)
+  , TemplateTypeExpr (ExtendsBoundExpr)
   , TypeDeclarationValue (..)
   , TypeDefinition (..)
+  , TypeParam (..)
+  , TypeSyntax (TemplateType)
   , Variant (..)
   , VariantPayload (..)
   )
@@ -100,17 +106,45 @@ expandedTypeHoverAt value word = case analysisModule value of
 
 templateHoverAt :: Analysis -> Text.Text -> Maybe Json
 templateHoverAt value word =
-  userTemplateHover <|> builtinTemplateHover
+  authoredGenericOrTemplateHover <|> builtinTemplateHover
  where
-  userTemplateHover = case analysisModule value of
-    Nothing -> Nothing
-    Just parsed ->
-      case [t | Located _ (TemplateDeclaration t) <- moduleDeclarations parsed, locatedValue (templateName t) == word] of
-        t : _ ->
-          let params = Text.intercalate ", " [locatedValue (templateParamName p) | Located _ p <- templateParams t]
-              sig = "template " <> word <> "[" <> params <> "]"
-           in Just (markdownHover (fenced sig <> "\n\nCompile-time type template."))
-        [] -> Nothing
+  rawDecls = maybe [] moduleDeclarations (snd (recoveredSyntax (analysisSource value)))
+  authoredGenericOrTemplateHover =
+    case [t | Located _ (TemplateDeclaration t) <- rawDecls, locatedValue (templateName t) == word] of
+      t : _ ->
+        let params = Text.intercalate ", " (map (renderTParam . locatedValue) (templateParams t))
+            sig = "template " <> word <> "[" <> params <> "]"
+         in Just (markdownHover (fenced sig <> "\n\nCompile-time type template."))
+      [] ->
+        case [fn | Located _ (FunctionDeclaration fn) <- rawDecls, locatedValue (functionName fn) == word, hasExt (functionTypeParams fn)] of
+          fn : _ ->
+            let tps = Text.intercalate ", " (map (renderGenParam . locatedValue) (functionTypeParams fn))
+                ps = Text.intercalate ", "
+                  [ locatedValue (parameterName p) <> maybe "" (\ty -> ": " <> renderTypeSyntax Map.empty ty) (parameterType p)
+                  | Located _ p <- functionParameters fn
+                  ]
+                ret = maybe "" (\r -> " -> " <> renderTypeSyntax Map.empty r) (functionReturn fn)
+                sig = "fn " <> word <> "[" <> tps <> "](" <> ps <> ")" <> ret
+             in Just (markdownHover (fenced sig <> "\n\nStructurally constrained generic function."))
+          [] ->
+            case [td | Located _ (TypeDeclaration td) <- rawDecls, locatedValue (typeName td) == word, hasExt (typeTypeParams td)] of
+              td : _ ->
+                let tps = Text.intercalate ", " (map (renderGenParam . locatedValue) (typeTypeParams td))
+                    sig = "type " <> word <> "[" <> tps <> "]"
+                 in Just (markdownHover (fenced sig <> "\n\nStructurally constrained generic type."))
+              [] -> Nothing
+  hasExt = any (\(Located _ tp) -> any isExtBound (typeParamBounds tp))
+  isExtBound (Located _ (TemplateType (ExtendsBoundExpr _))) = True
+  isExtBound _ = False
+  renderTParam p =
+    locatedValue (templateParamName p)
+      <> maybe "" (\b -> " extends " <> renderTypeSyntax Map.empty b) (templateParamExtends p)
+      <> maybe "" (\d -> " = " <> renderTypeSyntax Map.empty d) (templateParamDefault p)
+  renderGenParam tp =
+    locatedValue (typeParamName tp)
+      <> case typeParamBounds tp of
+        [] -> ""
+        bs -> " " <> Text.intercalate " + " (map (renderTypeSyntax Map.empty) bs)
   builtinTemplateHover = case lookup word builtinTemplateDocs of
     Just (sig, desc) -> Just (markdownHover (fenced sig <> "\n\n" <> desc))
     Nothing -> Nothing
