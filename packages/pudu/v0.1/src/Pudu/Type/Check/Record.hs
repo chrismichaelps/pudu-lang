@@ -34,7 +34,10 @@ import Pudu.Type.Env
   )
 import Pudu.Type.Check.Pattern (freshFor, namedVariantShapeFor, substituteRigid, variantForPath)
 import Pudu.Type.Check.Rule
-  ( nameType
+  ( declaresVariant
+  , nameType
+  , namesType
+  , typeMemberHelp
   )
 import Pudu.Type.Unify (unify)
 import Pudu.Type.Value
@@ -66,6 +69,14 @@ recordType checking declared rigid spanValue path fields = do
   let name = NonEmpty.last (moduleNameSegments path)
       identity = Map.findWithDefault (NominalId Nothing (moduleNameText path))
         (moduleNameText path) (declaredNames declared)
+      -- `Owner.Name{...}` where `Owner` is a type that declares no `Name`.
+      segments = NonEmpty.toList (moduleNameSegments path)
+      qualifier = Text.intercalate "." (init segments)
+      missingVariantOwner
+        | length segments > 1
+        , namesType declared qualifier
+        , not (declaresVariant declared qualifier name) = Just qualifier
+        | otherwise = Nothing
   declaredFieldTypes <- lookupField identity
   case declaredFieldTypes of
     Nothing -> do
@@ -73,6 +84,11 @@ recordType checking declared rigid spanValue path fields = do
       case variantShape of
         Just (owner, ownerParams, expected) ->
           variantRecordType checking declared rigid spanValue name owner ownerParams expected fields
+        Nothing
+          | Just owner <- missingVariantOwner -> do
+              report "E3034" spanValue (owner <> " has no " <> name) (Just (typeMemberHelp owner))
+              mapM_ (checkFieldInit checking declared rigid) fields
+              pure ErrorType
         Nothing -> do
           positional <- variantForPath declared path name
           report "E3007" spanValue (name <> " is not a record type")

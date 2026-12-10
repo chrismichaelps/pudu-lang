@@ -12,6 +12,9 @@ tags: [changelog]
 - #1166: `FirstArg`, `SecondArg`, `ThirdArg`, `FnFirstArg` and `FnSecondArg` match the function type, so zero-, three- and single-tuple-parameter functions give their documented types.
 - #1168: `DeepOptional` reaches records inside `Option` and tuples, and `DeepReadonly`/`DeepMutable` reach records inside `Option`, `Array` and tuples, with the same cycle guard.
 - #1169: `RouteParams` names a parameter by the identifier after `:`, so text after it in the segment no longer becomes part of a field name.
+- #1170: `CamelKeys` keeps leading and trailing underscores, so `_id` no longer becomes `Id`.
+- #1171: an unknown key in `only`/`without` on a sum is reported as an unknown variant.
+- #1172: constructing a variant the sum does not declare reports E3034 `has no`, also for record variants.
 
 ## 2026-12-09 — mut fields in record patterns
 

@@ -1045,7 +1045,7 @@ applyKeyFilter keepMatching sp base keys = case base of
   ExpSum _ vs -> do
     let validNames = Set.fromList [locatedValue (variantName (locatedValue v)) | v <- vs]
         keySet = Set.fromList (map locatedValue keys)
-    mapM_ (validateKey validNames) keys
+    mapM_ (validateVariant validNames) keys
     let filtered =
           [ v
           | v <- vs
@@ -1062,6 +1062,11 @@ applyKeyFilter keepMatching sp base keys = case base of
     | otherwise =
         reportErr "E1071" ksp ("unknown field `" <> k <> "` in record type")
           (Just "check the field name against the record's declared fields")
+  validateVariant valid (Located ksp k)
+    | Set.member k valid = pure ()
+    | otherwise =
+        reportErr "E1071" ksp ("unknown variant `" <> k <> "` in sum type")
+          (Just "check the variant name against the sum type's declared variants")
 
 evalExtTypeDecl :: EvalEnv -> Span -> TypeDeclarationValue -> [Located TypeSyntax] -> Eval Expanded
 evalExtTypeDecl env sp td args = do
@@ -1977,14 +1982,20 @@ camelToSnake = Text.pack . go False . Text.unpack
     | isUpper c = toLower c : go False cs
     | otherwise = c : go (c /= '_') cs
 
+-- | Leading and trailing underscores stay as written; an underscore run
+-- between two characters is removed and the next letter capitalized.
 snakeToCamel :: Text -> Text
-snakeToCamel = Text.pack . go False . Text.unpack
+snakeToCamel name = lead <> Text.concat (joinWords (Text.splitOn "_" body)) <> trail
  where
-  go _ [] = []
-  go _ ('_' : cs) = go True cs
-  go capNext (c : cs)
-    | capNext = toUpper c : go False cs
-    | otherwise = c : go False cs
+  (lead, rest) = Text.span (== '_') name
+  body = Text.dropWhileEnd (== '_') rest
+  trail = Text.takeWhileEnd (== '_') rest
+  joinWords ws = case filter (not . Text.null) ws of
+    [] -> []
+    w : more -> w : map capitalize more
+  capitalize w = case Text.uncons w of
+    Just (c, cs) -> Text.cons (toUpper c) cs
+    Nothing -> w
 
 {-| Compile-time query parameter extractor matching `PuduPhase345.queryParamNames`:
     `QueryParams["page,limit,sort"]` -> `{ page: Option[Str], limit: Option[Str], sort: Option[Str] }`. -}

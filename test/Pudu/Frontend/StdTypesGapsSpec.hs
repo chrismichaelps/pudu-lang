@@ -2,7 +2,8 @@
     a field comprehension, and the `Std.Types` gap templates (`NonNullableFields`,
     `ReturnSome`, `AsyncReturnOk`, `AsyncReturnErr`, the widened facade) give
     the types their documentation states. `RouteParams` names a parameter by
-    the identifier after `:`. -}
+    the identifier after `:`, `CamelKeys` keeps leading and trailing
+    underscores, and a variant missing from a sum is reported as a variant. -}
 module Pudu.Frontend.StdTypesGapsSpec
   ( stdTypesGapsProperties
   ) where
@@ -11,7 +12,7 @@ import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Compiler.Program (ProgramResult (..), compileProgramSourceOver)
-import Pudu.Diagnostic (diagnosticCode, diagnosticCodeText)
+import Pudu.Diagnostic (diagnosticCode, diagnosticCodeText, diagnosticMessage)
 import Pudu.Source (SourceName (SourceName), newSource)
 import Test.QuickCheck (Property, conjoin, counterexample, once, (===))
 
@@ -21,6 +22,8 @@ stdTypesGapsProperties =
   , ("Std.Types gap templates give their documented types", testGapTemplates)
   , ("argument templates read each parameter whatever the arity", testArgTemplates)
   , ("RouteParams names each parameter by the identifier after the colon", testRouteParamNames)
+  , ("CamelKeys keeps leading and trailing underscores", testCamelKeysUnderscores)
+  , ("only and without on a sum name a missing variant as a variant", testSumVariantDiagnostics)
   ]
 
 programCodes :: [Text] -> IO [Text]
@@ -181,3 +184,54 @@ testRouteParamNames = do
     ]
       <> body
       <> ["}"]
+
+-- `_id` stays `_id`; an inner underscore run joins the words around it.
+testCamelKeysUnderscores :: IO Property
+testCamelKeysUnderscores = do
+  ok <- programCodes (camel ["  let r = R{_id: 1, userName: \"a\", tail_: true, aBC: 2, x1: 3}", "  r._id + r.aBC + r.x1"])
+  upper <- programCodes (camel ["  let r = R{Id: 1, userName: \"a\", tail_: true, aBC: 2, x1: 3}", "  0"])
+  pure $ once $ conjoin
+    [ counterexample "underscores at the ends stay, inner runs join words" (ok === [])
+    , counterexample "no field is renamed to start uppercase" (upper === ["E3008", "E3005"])
+    ]
+ where
+  camel body =
+    [ "module M"
+    , "type B = { _id: Int, user__name: Str, tail_: Bool, a_b_c: Int, x_1: Int }"
+    , "type R = CamelKeys[B]"
+    , "fn main() -> Int {"
+    ]
+      <> body
+      <> ["}"]
+
+-- An unknown key names a variant; a variant `only` removed is absent from the result.
+testSumVariantDiagnostics :: IO Property
+testSumVariantDiagnostics = do
+  unknown <- programMessages (shape "type R = Shape only #{Circle, Nope}" ["  0"])
+  recordGone <- programCodes (shape "type R = Shape only #{Circle}" ["  let _x = R.Square{s: 1}", "  0"])
+  unitGone <- programCodes (shape "type R = Shape only #{Circle}" ["  let _x = R.Dot", "  0"])
+  kept <- programCodes (shape "type R = Shape without #{Dot}" ["  let _a = R.Circle{r: 1}", "  let _b = R.Square{s: 2}", "  0"])
+  pure $ once $ conjoin
+    [ counterexample "an unknown key is an unknown variant" (unknown === [("E1071", "unknown variant `Nope` in sum type")])
+    , counterexample "a removed record variant is absent" (recordGone === ["E3034"])
+    , counterexample "a removed unit variant is absent" (unitGone === ["E3034"])
+    , counterexample "kept variants construct" (kept === [])
+    ]
+ where
+  shape decl body =
+    [ "module M"
+    , "type Shape ="
+    , "  | Circle{r: Int}"
+    , "  | Square{s: Int}"
+    , "  | Dot"
+    , decl
+    , "fn main() -> Int {"
+    ]
+      <> body
+      <> ["}"]
+
+programMessages :: [Text] -> IO [(Text, Text)]
+programMessages ls = do
+  src <- newSource (SourceName "std-types-gaps-spec.pudu") (Text.unlines ls)
+  prog <- compileProgramSourceOver Map.empty "." src
+  pure [(diagnosticCodeText (diagnosticCode d), diagnosticMessage d) | d <- programDiagnostics prog]

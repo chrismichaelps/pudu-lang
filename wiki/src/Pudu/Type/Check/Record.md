@@ -78,6 +78,7 @@ field against the type it was declared with, then name what is missing.
   field's type reaches the literal; inferring the literal first makes its
   elements disagree before the field is ever consulted. _Rejected:_ one
   direction and a unification afterwards, which is what that was.
+- **Q:** What does `Owner.Name{...}` report when `Owner` is a type that declares no variant `Name`? **A:** E3034 `Owner has no Name`, the same as the unit-variant form, rather than E3007 `is not a record type`. A sum narrowed by `only` or `without` reaches this case for each variant it dropped. Refs #1172.
 
 ## Referenced by
 

@@ -13,7 +13,7 @@ aliases: [Std Types Gaps Spec]
 
 ## Purpose
 
-Exercise four behaviors through compilation: a field comprehension replaces a
+Exercise six behaviors through compilation: a field comprehension replaces a
 `T[K]` lookup that sits inside a conditional type, and the `Std.Types` gap
 templates (`NonNullableFields`, `ReturnSome`, `AsyncReturnOk`,
 `AsyncReturnErr`, and the widened facade) give the types their documentation
@@ -53,6 +53,8 @@ states.
   E3001.
 - Rejected alternative for the same case: a bare `Never` annotation, which
   accepts any value and so cannot fail.
+- `CamelKeys` keeps leading and trailing underscores, and no field is renamed to start uppercase. Refs #1170.
+- `only`/`without` on a sum report an unknown key as an unknown variant, and a dropped record or unit variant as absent (E3034). Refs #1171, #1172.
 
 ## Algorithm
 
