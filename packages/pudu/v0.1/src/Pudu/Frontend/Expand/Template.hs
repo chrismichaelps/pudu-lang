@@ -1782,12 +1782,42 @@ matchFields env (Located _ req : rest) hasFields acc =
         (has : _) ->
           if fieldMutable req
             then
-              if fieldMutable has && syntaxEq (fieldType has) (fieldType req)
-                then matchFields env rest hasFields acc
+              if fieldMutable has && invariantShape env (fieldType req) (fieldType has)
+                then do
+                  acc' <- matchTypePat env (fieldType req) (ExpSyntax (fieldType has)) acc
+                  matchFields env rest hasFields acc'
                 else Nothing
             else do
               acc' <- matchTypePat env (fieldType req) (ExpSyntax (fieldType has)) acc
               matchFields env rest hasFields acc'
+
+{-| A `mut` field is invariant: its type must have exactly the pattern's shape.
+    `infer` and `_` accept any type, a record pattern names every field of the
+    record with the same `mut`, and the rest compares position by position. -}
+invariantShape :: EvalEnv -> Located TypeSyntax -> Located TypeSyntax -> Bool
+invariantShape env pat@(Located _ p) has@(Located _ h) = case (p, h) of
+  (NamedType path [], _) | moduleNameText path == "_" -> True
+  (TemplateType (InferTypeExpr _ _), _) -> True
+  (TemplateType (RecordShapeExpr reqFs), NamedType hp []) ->
+    case Map.lookup (moduleNameText hp) (envTypes env) of
+      Just td | RecordDefinition hasFs <- locatedValue (typeDefinition td) ->
+        length reqFs == length hasFs && all (sameField hasFs) reqFs
+      _ -> False
+  (NamedType pp pas@(_ : _), NamedType hp has')
+    | moduleNameText pp == moduleNameText hp, length pas == length has' ->
+        and (zipWith (invariantShape env) pas has')
+  (NamedType pp [], _)
+    | Just bound <- Map.lookup (moduleNameText pp) (envBindings env) -> expandedEq bound (ExpSyntax has)
+  (TupleType pts, TupleType hts) | length pts == length hts -> and (zipWith (invariantShape env) pts hts)
+  (FunctionType pa pps pr, FunctionType ha hps hr)
+    | pa == ha, length pps == length hps ->
+        and (zipWith (invariantShape env) pps hps) && invariantShape env pr hr
+  _ -> syntaxEq pat has
+ where
+  sameField hasFs (Located _ req) =
+    case [fd | Located _ fd <- hasFs, locatedValue (fieldName fd) == locatedValue (fieldName req)] of
+      (fd : _) -> fieldMutable fd == fieldMutable req && invariantShape env (fieldType req) (fieldType fd)
+      [] -> False
 
 expandedEq :: Expanded -> Expanded -> Bool
 expandedEq a b = case (a, b) of
