@@ -20,6 +20,7 @@ templateScopeProperties =
   , ("record shapes a template nests are named by the module's record declarations", testShapeNames)
   , ("an inferred declared record stays an alias with or without template imports", testInferredAliasWithImports)
   , ("an exported template referencing a private local type is diagnosed at declaration", testExportedTemplatePrivateType)
+  , ("typeof resolves both top-level const and function names", testTypeOfConst)
   , ("the Std.Types fixture checks with no diagnostics", testStdTypesFixture)
   ]
 
@@ -200,3 +201,20 @@ testExportedTemplatePrivateType = do
     [ counterexample "exported template referencing private type reports E1071" (badCodes === ["E1071"])
     , counterexample "exported template referencing exported type checks clean" (okCodes === [])
     ]
+
+testTypeOfConst :: IO Property
+testTypeOfConst = do
+  constCodes <- programCodes
+    [ "module Root"
+    , "const PORT: Int = 8080"
+    , "type Port = typeof PORT"
+    , "fn greet(n: Int) -> Str { \"hi\" }"
+    , "type Greet = typeof greet"
+    , "type GreetRet = ReturnType[Greet]"
+    , "export fn main() -> Int {"
+    , "  let p: Port = 42"
+    , "  let g: GreetRet = \"ok\""
+    , "  p + g.length()"
+    , "}"
+    ]
+  pure (counterexample "typeof resolves uppercase const and lowercase fn" (constCodes === []))
