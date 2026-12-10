@@ -1227,10 +1227,10 @@ evalBuiltinTemplate env sp name args = case (name, args) of
     pure (applyMutability True expanded)
   ("DeepReadonly", [arg]) -> do
     expanded <- evalType env arg
-    applyDeepMutability env sp False expanded
+    applyDeepMutability env (deepSeed arg) sp False expanded
   ("DeepMutable", [arg]) -> do
     expanded <- evalType env arg
-    applyDeepMutability env sp True expanded
+    applyDeepMutability env (deepSeed arg) sp True expanded
   ("SetReadonly", [arg, keyArg]) -> do
     expanded <- evalType env arg
     keys <- extractLocatedKeySet env sp keyArg
@@ -1422,26 +1422,38 @@ applySetMutability sp isMut base keys = case base of
     reportErr "E1071" sp "`SetReadonly` and `SetMutable` require a record type" Nothing
     pure (ExpSyntax (Located sp InvalidType))
 
-applyDeepMutability :: EvalEnv -> Span -> Bool -> Expanded -> Eval Expanded
-applyDeepMutability env _ isMut expanded
+applyDeepMutability :: EvalEnv -> Set Text -> Span -> Bool -> Expanded -> Eval Expanded
+applyDeepMutability env seen _ isMut expanded
   | envDepth env > maxTemplateDepth = pure expanded
   | otherwise = case expanded of
       ExpRecord rSp fs -> do
-        fs' <- mapM (deepMutField env{envDepth = envDepth env + 1}) fs
+        fs' <- mapM deepMutField fs
         pure (ExpRecord rSp fs')
       other -> pure other
  where
-  deepMutField e (Located fsp fd) = do
-    ftExp <- evalType e (fieldType fd)
-    case ftExp of
-      ExpRecord _ _ -> do
-        sub <- applyDeepMutability e fsp isMut ftExp
-        if expandedEq sub ftExp
-          then pure (Located fsp fd{fieldMutable = isMut})
-          else do
-            subSyn <- expandedToSyntaxM fsp sub
-            pure (Located fsp fd{fieldMutable = isMut, fieldType = subSyn})
-      _ -> pure (Located fsp fd{fieldMutable = isMut})
+  env' = env{envDepth = envDepth env + 1}
+  deepMutField (Located fsp fd) = do
+    ty' <- deepMutType seen (fieldType fd)
+    pure (Located fsp fd{fieldMutable = isMut, fieldType = ty'})
+  -- Records are reached through fields, tuples, `Array[...]` and `Option[...]`; a
+  -- record already entered keeps its name, and an unchanged one keeps its type.
+  deepMutType inner ty@(Located tsp syn) = case deepEnter inner ty of
+    Nothing -> pure ty
+    Just next -> case syn of
+      NamedType path [elemTy]
+        | moduleNameText path `elem` ["Array", "Option"] -> do
+            elemTy' <- deepMutType next elemTy
+            pure (if syntaxEq elemTy' elemTy then ty else Located tsp (NamedType path [elemTy']))
+      TupleType ts -> do
+        ts' <- mapM (deepMutType next) ts
+        pure (if and (zipWith syntaxEq ts' ts) then ty else Located tsp (TupleType ts'))
+      _ -> do
+        tyExp <- evalType env' ty
+        case tyExp of
+          ExpRecord _ _ -> do
+            sub <- applyDeepMutability env' next tsp isMut tyExp
+            if expandedEq sub tyExp then pure ty else expandedToSyntaxM tsp sub
+          _ -> pure ty
 
 applyFieldOf :: Span -> Expanded -> [Located Text] -> Eval Expanded
 applyFieldOf sp base keys = case (base, keys) of
@@ -1496,6 +1508,17 @@ deepEnter seen (Located _ syn) = case syn of
     name = moduleNameText path
   _ -> Just seen
 
+-- | Applies a deep template to each tuple element; an element naming a record
+-- already entered keeps its name.
+deepTupleElems
+  :: EvalEnv -> Set Text -> (Set Text -> Span -> Expanded -> Eval Expanded)
+  -> [Located TypeSyntax] -> Eval [Located TypeSyntax]
+deepTupleElems env seen apply = mapM step
+ where
+  step t@(Located tsp _) = case deepEnter seen t of
+    Nothing -> pure t
+    Just next -> evalType env t >>= apply next tsp >>= expandedToSyntaxM tsp
+
 applyDeepOptional :: EvalEnv -> Set Text -> Span -> Expanded -> Eval Expanded
 applyDeepOptional env seen _ expanded = case expanded of
   ExpRecord rSp fs -> do
@@ -1505,16 +1528,18 @@ applyDeepOptional env seen _ expanded = case expanded of
     vs' <- mapM deepOptVariant vs
     pure (ExpSum sSp vs')
   ExpSyntax (Located asp (NamedType path [elemTy]))
-    | moduleNameText path == "Array"
+    | moduleNameText path `elem` ["Array", "Option"]
     , Just inner <- deepEnter seen elemTy -> do
         elemExp <- evalType env elemTy
         elemOpt <- applyDeepOptional env inner asp elemExp
         elemSyn <- expandedToSyntaxM asp elemOpt
         pure (ExpSyntax (Located asp (NamedType path [elemSyn])))
+  ExpSyntax (Located tsp (TupleType ts)) ->
+    ExpSyntax . Located tsp . TupleType <$> deepTupleElems env seen (applyDeepOptional env) ts
   other -> pure other
  where
-  -- A field reaches records through its own record type and through array
-  -- elements alike, as a whole `Array[...]` argument does above.
+  -- A field reaches records through its own record type and through tuple,
+  -- `Array[...]` and `Option[...]` elements alike, as a whole argument does above.
   deepOptField (Located fsp fd) = case deepEnter seen (fieldType fd) of
     Nothing -> pure (Located fsp fd{fieldType = wrapOptionSyntax fsp (fieldType fd)})
     Just inner -> do
@@ -1541,6 +1566,8 @@ applyDeepRequired env seen sp expanded = case expanded of
         elemReq <- applyDeepRequired env inner asp elemExp
         elemSyn <- expandedToSyntaxM asp elemReq
         pure (ExpSyntax (Located asp (NamedType path [elemSyn])))
+  ExpSyntax (Located tsp (TupleType ts)) ->
+    ExpSyntax . Located tsp . TupleType <$> deepTupleElems env seen (applyDeepRequired env) ts
   ExpRecord rSp fs -> do
     fs' <- mapM deepReqField fs
     pure (ExpRecord rSp fs')

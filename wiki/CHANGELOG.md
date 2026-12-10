@@ -10,6 +10,8 @@ tags: [changelog]
 - #1160: `T[K]` is replaced inside conditionals, merges, `only`/`without`, record shapes, `infer` bounds and spreads in a field comprehension's value.
 - #1161: `Std.Types` adds `NonNullableFields`, `ReturnSome`, `AsyncReturnOk`, `AsyncReturnErr`, and the facade re-exports the everyday members of its specialised modules.
 - #1166: `FirstArg`, `SecondArg`, `ThirdArg`, `FnFirstArg` and `FnSecondArg` match the function type, so zero-, three- and single-tuple-parameter functions give their documented types.
+- #1168: `DeepOptional` reaches records inside `Option` and tuples, and `DeepReadonly`/`DeepMutable` reach records inside `Option`, `Array` and tuples, with the same cycle guard.
+- #1169: `RouteParams` names a parameter by the identifier after `:`, so text after it in the segment no longer becomes part of a field name.
 
 ## 2026-12-09 — mut fields in record patterns
 

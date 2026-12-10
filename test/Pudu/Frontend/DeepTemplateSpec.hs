@@ -1,7 +1,8 @@
-{-| @Test.Frontend.DeepTemplateSpec — `DeepOptional` and `DeepRequired` reach
-    records through array elements in every position, wrap a field in
-    `Option` once, undo each other on a type with no `Option` field, and stop
-    at a record that contains itself. -}
+{-| @Test.Frontend.DeepTemplateSpec — `DeepOptional`, `DeepRequired`,
+    `DeepReadonly` and `DeepMutable` reach records through `Array`, `Option`
+    and tuple elements in every position, wrap a field in `Option` once, undo
+    each other on a type with no `Option` field, and stop at a record that
+    contains itself. -}
 module Pudu.Frontend.DeepTemplateSpec
   ( deepTemplateProperties
   ) where
@@ -17,6 +18,7 @@ deepTemplateProperties :: [(String, IO Property)]
 deepTemplateProperties =
   [ ("deep templates reach records inside array fields and wrap Option once", testDeepThroughArrays)
   , ("deep templates stop at a record that contains itself", testDeepCycles)
+  , ("deep templates reach records inside Option, Array and tuples for all four templates", testDeepThroughWrappers)
   ]
 
 compileCodes :: [Text] -> IO [Text]
@@ -105,3 +107,51 @@ testDeepCycles = do
     , "}"
     ]
   pure $ once $ counterexample "recursive records expand once and keep their self references" (codes === [])
+
+-- `FrozenItem`, `LiveItem` and `OptItem` name the shapes the templates give
+-- `Item` inside `Array` and `Option`; a field still holding `Item` fails.
+testDeepThroughWrappers :: IO Property
+testDeepThroughWrappers = do
+  ok <- wrapperCodes okBody
+  frozenStillItem <- wrapperCodes ["  let _f = Frozen{items: [Item{code: 1, note: \"a\"}], first: None}", "  0"]
+  optStillItem <- wrapperCodes ["  let _o = Opt{items: None, first: Some(Item{code: 1, note: \"a\"})}", "  0"]
+  pure $ once $ conjoin
+    [ counterexample "all four templates reach records inside Array, Option and tuples" (ok === [])
+    , counterexample "DeepReadonly replaces Item inside Array" (frozenStillItem === ["E3001"])
+    , counterexample "DeepOptional replaces Item inside Option" (optStillItem === ["E3001"])
+    ]
+ where
+  okBody =
+    [ "  let _f = Frozen{items: [FrozenItem{code: 1, note: \"a\"}], first: Some(FrozenItem{code: 2, note: \"b\"})}"
+    , "  let _l = Live{items: [LiveItem{code: 1, note: \"a\"}], first: Some(LiveItem{code: 2, note: \"b\"})}"
+    , "  let _o = Opt{items: Some([OptItem{code: None, note: Some(\"x\")}]), first: Some(OptItem{code: Some(1), note: None})}"
+    , "  let _r = Req{items: [Item{code: 1, note: \"a\"}], first: Item{code: 2, note: \"b\"}}"
+    , "  let _n = FrozenNode{label: \"a\", next: None}"
+    , "  let _t = FrozenPair{pair: (FrozenItem{code: 1, note: \"a\"}, 1)}"
+    , "  let _p = OptPair{pair: Some((OptItem{code: None, note: None}, 1))}"
+    , "  0"
+    ]
+
+wrapperCodes :: [Text] -> IO [Text]
+wrapperCodes body = do
+  src <- newSource (SourceName "deep-wrapper-spec.pudu") (Text.unlines (wrapperPrelude <> ["fn main() -> Int {"] <> body <> ["}"]))
+  res <- runCompile src
+  pure (map (diagnosticCodeText . diagnosticCode) (compileDiagnostics res))
+ where
+  wrapperPrelude =
+    [ "module M"
+    , "type Item = { code: Int, mut note: Str }"
+    , "type FrozenItem = { code: Int, note: Str }"
+    , "type LiveItem = { mut code: Int, mut note: Str }"
+    , "type OptItem = { code: Option[Int], mut note: Option[Str] }"
+    , "type Base = { items: Array[Item], first: Option[Item] }"
+    , "type Frozen = DeepReadonly[Base]"
+    , "type Live = DeepMutable[Base]"
+    , "type Opt = DeepOptional[Base]"
+    , "type Req = DeepRequired[Base]"
+    , "type Node = { mut label: Str, next: Option[Node] }"
+    , "type FrozenNode = DeepReadonly[Node]"
+    , "type Pair = { pair: (Item, Int) }"
+    , "type FrozenPair = DeepReadonly[Pair]"
+    , "type OptPair = DeepOptional[Pair]"
+    ]
