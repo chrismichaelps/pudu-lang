@@ -35,6 +35,7 @@ Exports `Pick`, `Omit`, `Merge`, `Merge3`, `Merge4`, `Optional`, `OptionalKeys`,
 
 - **Q:** Why name `ReadonlyFields`/`MutableFields`/`DeepOpt`/`DeepReq` distinctly from the compiler built-ins `Readonly`/`Mutable`/`DeepOptional`/`DeepRequired`? **A:** Avoids shadowing compiler built-in template names while still exposing uniform `Std.Types.Record` wrappers.
 - **Q:** Why remove exactly one `Option`? **A:** It is the inverse of `NullableFields`, which adds exactly one, so `NonNullableFields[NullableFields[T]]` is `T`. Refs #1161.
+- **Q:** Does `ReadonlyDeep` reach records held in arrays and options? **A:** Yes; `DeepReadonly` and `DeepMutable` walk records inside tuples, `Array[...]` and `Option[...]` as well as nested record fields. Refs #1168.
 
 ## Referenced by
 

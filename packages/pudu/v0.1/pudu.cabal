@@ -664,6 +664,7 @@ library
     Pudu.Type.Proof.Match
     Pudu.Type.Interface
     Pudu.Type.Interface.Graph
+    Pudu.Type.Readable
     Pudu.Type.Unify
     Pudu.Type.Value
     Pudu.Type.Substitute

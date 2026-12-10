@@ -34,12 +34,16 @@ import Pudu.Type.Env
   )
 import Pudu.Type.Check.Pattern (freshFor, namedVariantShapeFor, substituteRigid, variantForPath)
 import Pudu.Type.Check.Rule
-  ( nameType
+  ( declaresVariant
+  , nameType
+  , namesType
+  , typeMemberHelp
   )
 import Pudu.Type.Unify (unify)
 import Pudu.Type.Value
   ( NominalId (..)
   , Type (..)
+  , nominalKey
   )
 
 {-| @Check.Record.CheckValue — checking a value, from where a field is checked.
@@ -66,13 +70,30 @@ recordType checking declared rigid spanValue path fields = do
   let name = NonEmpty.last (moduleNameSegments path)
       identity = Map.findWithDefault (NominalId Nothing (moduleNameText path))
         (moduleNameText path) (declaredNames declared)
+      -- `Owner.Name{...}` where `Owner` is a type that declares no `Name`.
+      segments = NonEmpty.toList (moduleNameSegments path)
+      qualifier = Text.intercalate "." (init segments)
+      missingVariantOwner
+        | length segments > 1
+        , namesType declared qualifier
+        , not (declaresVariant declared qualifier name) = Just qualifier
+        | otherwise = Nothing
   declaredFieldTypes <- lookupField identity
+  aliased <- aliasedRecord declared identity
   case declaredFieldTypes of
+    Nothing
+      | Just (target, replacements, targetFields) <- aliased ->
+          constructRecord checking declared rigid spanValue name target replacements targetFields fields
     Nothing -> do
       variantShape <- namedVariantShapeFor declared (Just path)
       case variantShape of
         Just (owner, ownerParams, expected) ->
           variantRecordType checking declared rigid spanValue name owner ownerParams expected fields
+        Nothing
+          | Just owner <- missingVariantOwner -> do
+              report "E3034" spanValue (owner <> " has no " <> name) (Just (typeMemberHelp owner))
+              mapM_ (checkFieldInit checking declared rigid) fields
+              pure ErrorType
         Nothing -> do
           positional <- variantForPath declared path name
           report "E3007" spanValue (name <> " is not a record type")
@@ -86,27 +107,58 @@ recordType checking declared rigid spanValue path fields = do
           mapM_ (checkFieldInit checking declared rigid) fields
           pure ErrorType
     Just declaredFields' -> do
-      recordOwner spanValue identity
       {-| A generic record is instantiated at every construction, exactly as a
           generic sum already was. `Boxed{value: 7}` is a `Boxed[Int]`, and the
           field is checked against `Int` rather than against the declaration's
           rigid parameter — which nothing could ever satisfy. -}
       parameters <- maybe [] id <$> lookupTypeParams identity
       replacements <- freshFor parameters
-      let expected =
-            [ (fieldName, substituteRigid replacements fieldType)
-            | (fieldName, fieldType) <- declaredFields'
-            ]
-      mapM_ (checkField checking declared rigid expected) fields
-      let supplied = map (locatedValue . fieldInitName . locatedValue) fields
-          missing = [fieldName | (fieldName, _) <- expected, fieldName `notElem` supplied]
-      case missing of
-        [] -> pure ()
-        _ ->
-          report "E3008" spanValue
-            (name <> " construction is missing " <> Text.intercalate ", " missing)
-            (Just "supply every declared field")
-      pure (NominalType identity (map snd replacements))
+      constructRecord checking declared rigid spanValue name identity replacements declaredFields' fields
+
+{-| Checks a construction of `identity` whose parameters stand for `replacements`. -}
+constructRecord
+  :: CheckValue
+  -> DeclaredTypes
+  -> [(Text, Int)]
+  -> Span
+  -> Text
+  -> NominalId
+  -> [(Text, Type)]
+  -> [(Text, Type)]
+  -> [Located FieldInit]
+  -> Checker Type
+constructRecord checking declared rigid spanValue name identity replacements declaredFields' fields = do
+  recordOwner spanValue identity
+  let expected =
+        [ (fieldName, substituteRigid replacements fieldType)
+        | (fieldName, fieldType) <- declaredFields'
+        ]
+  mapM_ (checkField checking declared rigid expected) fields
+  let supplied = map (locatedValue . fieldInitName . locatedValue) fields
+      missing = [fieldName | (fieldName, _) <- expected, fieldName `notElem` supplied]
+  case missing of
+    [] -> pure ()
+    _ ->
+      report "E3008" spanValue
+        (name <> " construction is missing " <> Text.intercalate ", " missing)
+        (Just "supply every declared field")
+  pure (NominalType identity (map snd replacements))
+
+{-| Aliases expand transparently, so `B{...}` with `type B = A[Int]` builds an
+    `A[Int]`. The alias's own parameters are instantiated fresh, as a generic
+    record's are; an alias that does not name a fully applied record is none. -}
+aliasedRecord :: DeclaredTypes -> NominalId -> Checker (Maybe (NominalId, [(Text, Type)], [(Text, Type)]))
+aliasedRecord declared identity = case Map.lookup (nominalKey identity) (declaredAliases declared) of
+  Just (aliasParameters, NominalType target targetArguments) -> do
+    targetFields <- lookupField target
+    targetParameters <- maybe [] id <$> lookupTypeParams target
+    case targetFields of
+      Just fieldTypes | length targetParameters == length targetArguments -> do
+        aliasReplacements <- freshFor aliasParameters
+        let arguments = map (substituteRigid aliasReplacements) targetArguments
+        pure (Just (target, zip targetParameters arguments, fieldTypes))
+      _ -> pure Nothing
+  _ -> pure Nothing
 
 {-| A record that is another record with some fields different.
 

@@ -89,6 +89,7 @@ immediate calls do: self unifies before it is removed, and default arity survive
 
 - **A variant that named its payload is refused where a value was wanted** (`E3034`). Its constructor stays bound so the name still resolves — the reader gets this message rather than `undefined name` — but every use of it as a value is the mistake, whether written bare, written through its type, or stored in a binding and called later.
 - The refusal is asked once, by `namedVariantAsValue`, using the resolved binding or constructor type. Bare names and namespace bindings check here; complete qualified sum constructors check in [[Type Check Pattern]]. Callee short-circuiting preserves one E3034.
+- `namesType`, `declaresVariant` and `typeMemberHelp` are exported so record construction reports a missing variant the same way (refs #1172).
 
 - **This is over the 500-line default deliberately.** It is a table of closed rules — the operator types, the built-in method types, the literal types — thirty-seven of them, none over about forty lines, sharing nothing but the shape of the answer. Cutting it in half puts half a table in each of two files, which is harder to read than one table and no easier to change. The limit is there to stop a module holding several subjects; this one holds a list.
 

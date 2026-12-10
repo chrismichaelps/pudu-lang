@@ -38,6 +38,7 @@ Node built-ins only. Used by [[iOS Simulator Run]] through `withFetchServer`, an
 
 - **Q:** Why count revalidations on the server? **A:** The platform's protocol cache is the component that revalidates. Only the server can show that the conditional request was sent and answered 304.
 - **Q:** Why write the counts after every request? **A:** The simulator run reads the file after the app exits, so every served request must already be recorded.
+- **Q:** Why does the server reset on SIGUSR2? **A:** The test relaunches an app that did not report; zeroing every count (keeping `port`) and bumping `resets` lets each attempt be judged by its own requests. Refs #1176.
 
 ## Referenced by
 

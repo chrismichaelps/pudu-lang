@@ -40,6 +40,7 @@ Exports compile-time `export template` declarations expanded before resolution (
 
 - **Q:** Should `Std.Types` live as one giant file or domain submodules plus a facade? **A:** Domain submodules (`Std.Types.{Record,Function,Tuple,Union,Logic}`) keep every file concise (< 200 lines) while `Std.Types` exposes the everyday API in a single import. _Rejected:_ a single 600-line monolith.
 - **Q:** Why widen the facade? **A:** These are everyday members of the specialised modules; one import of `Std.Types` should cover common work. Function templates keep the `Fn` prefix used by the facade's other function members. Refs #1161.
+- **Q:** Why do `FnFirstArg` and `FnSecondArg` match function types instead of `Params[F]`? **A:** `Params[F]` is one type for one parameter and a tuple for several, so a single tuple parameter would read as several parameters. Refs #1166.
 - **Q:** Why omit `IsAny` and Peano-tuple arithmetic? **A:** Pudu rejects unsound `any` by design, and numeric computation belongs in value/comptime expressions rather than unary tuple recursion.
 
 ## Referenced by

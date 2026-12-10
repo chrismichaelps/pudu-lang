@@ -21,6 +21,9 @@ module Pudu.Type.Check.Rule
   , selfName
   , tryType
   , typesNamingModules
+  , typeMemberHelp
+  , namesType
+  , declaresVariant
   , unaryType
   ) where
 
