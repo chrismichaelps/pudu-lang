@@ -90,9 +90,10 @@ classify pieces =
  where
   bars = lambdaBars pieces
 
-{-| Mark each `:` that closes a `?` at the same bracket depth on the line,
-    so conditional types spell `? E : Never` with spaces on both sides while
-    type annotations and record fields stay tight (`x: Int`). -}
+{-| Mark each `:` that closes a conditional-type `?` at the same bracket depth
+    on the line, so conditional types spell `? E : Never` with spaces on both
+    sides while type annotations, record fields, and postfix `expr?` followed
+    by `, field: value` stay tight (`x: Int`). -}
 ternaryColons :: [Piece] -> [Bool]
 ternaryColons = go [0 :: Int]
  where
@@ -101,7 +102,10 @@ ternaryColons = go [0 :: Int]
     TokenPiece token -> case tokenKind token of
       Symbol s | s `elem` openers -> False : go (0 : stack) rest
       Symbol s | s `elem` closers -> False : go (drop 1 stack) rest
-      Symbol SymQuestion -> case stack of
+      Symbol SymComma -> case stack of
+        _ : below -> False : go (0 : below) rest
+        [] -> False : go [0] rest
+      Symbol SymQuestion | not (endsAfterQuestion rest) -> case stack of
         n : below -> False : go ((n + 1) : below) rest
         [] -> False : go [1] rest
       Symbol SymColon -> case stack of
@@ -109,6 +113,12 @@ ternaryColons = go [0 :: Int]
         _ -> False : go stack rest
       _ -> False : go stack rest
     CommentPiece _ -> False : go stack rest
+
+  endsAfterQuestion [] = True
+  endsAfterQuestion (CommentPiece _ : more) = endsAfterQuestion more
+  endsAfterQuestion (TokenPiece next : _) = case tokenKind next of
+    Symbol s -> s `elem` [SymComma, SymRightParen, SymRightBracket, SymRightBrace, SymDot]
+    _ -> False
 
 {-| Whether each piece is a prefix operator rather than a binary one.
 
