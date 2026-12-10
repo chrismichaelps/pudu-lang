@@ -14,6 +14,7 @@ tags: [changelog]
 
 ## 2026-12-09 — Argument templates read the function type; shape templates checked against a reference model
 
+- Template hygiene: dependency qualifiers escape underscores inside module segments, so `Lib.Shape` and `Lib__Shape` no longer share a qualifier (#1177).
 - #1166: `FirstArg`, `SecondArg`, `ThirdArg`, `FnFirstArg` and `FnSecondArg` match the function type, so zero-, three- and single-tuple-parameter functions give their documented types.
 - #1168: `DeepOptional` reaches records inside `Option` and tuples, and `DeepReadonly`/`DeepMutable` reach records inside `Option`, `Array` and tuples, with the same cycle guard.
 - #1169: `RouteParams` names a parameter by the identifier after `:`, so text after it in the segment no longer becomes part of a field name.

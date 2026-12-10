@@ -83,23 +83,36 @@ declarationScope own modVal =
     }
 
 {-| The qualifier of a dependency, in the `__Pudu` namespace the compiler
-    keeps for the names it generates. -}
+    keeps for the names it generates. Segments are joined with `__` and an
+    underscore inside a segment is written `_x`, so `Lib.Shape` and
+    `Lib__Shape` get distinct qualifiers. -}
 dependencyQualifier :: ModuleName -> Text
 dependencyQualifier name =
-  "__PuduDep_" <> Text.intercalate "__" (NonEmpty.toList (moduleNameSegments name))
+  qualifierPrefix <> Text.intercalate "__" (map (Text.replace "_" "_x") (NonEmpty.toList (moduleNameSegments name)))
+
+qualifierPrefix :: Text
+qualifierPrefix = "__PuduDep_"
 
 {-| Every dependency qualifier in `text` spelled as the module it stands
     for, so `__PuduDep_Std__Http.Method` reads `Std.Http.Method`. -}
 readableName :: Text -> Text
-readableName text = case Text.breakOn prefix text of
+readableName text = case Text.breakOn qualifierPrefix text of
   (before, rest)
     | Text.null rest -> text
     | otherwise ->
-        let (qualifier, after) = Text.span isQualifierChar (Text.drop (Text.length prefix) rest)
-         in before <> Text.replace "__" "." qualifier <> readableName after
+        let (qualifier, after) = Text.span isQualifierChar (Text.drop (Text.length qualifierPrefix) rest)
+         in before <> Text.pack (decodeQualifier (Text.unpack qualifier)) <> readableName after
  where
-  prefix = "__PuduDep_"
   isQualifierChar c = c == '_' || ('A' <= c && c <= 'Z') || ('a' <= c && c <= 'z') || ('0' <= c && c <= '9')
+
+{-| The module a qualifier body stands for: `_x` is an underscore of the
+    segment and `__` separates segments. -}
+decodeQualifier :: String -> String
+decodeQualifier chars = case chars of
+  [] -> []
+  '_' : 'x' : rest -> '_' : decodeQualifier rest
+  '_' : '_' : rest -> '.' : decodeQualifier rest
+  c : rest -> c : decodeQualifier rest
 
 {-| The hidden import that makes a dependency qualifier resolve. -}
 dependencyImport :: Span -> ModuleName -> Located Import
