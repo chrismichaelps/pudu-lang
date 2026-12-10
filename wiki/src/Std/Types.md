@@ -20,10 +20,10 @@ Top-level facade for Pudu's compile-time type algebra standard library. Provides
 ## Interface
 
 Exports compile-time `export template` declarations expanded before resolution (zero runtime footprint):
-- Record: `Pick`, `Omit`, `Merge`, `Merge3`, `Overwrite`, `Split`, `Patch`, `DeepPatch`, `OptionalKeys`, `RequiredKeys`, `Compact`, `At`, `MapTo`, `Staging`, `Committed`, `PublicView`, `FormErrors`, `BoolFlags`
-- Function: `FnParams`, `FnReturn`, `FnUnwrapAsync`, `FnReturnOk`, `FnReturnErr`, `FnFirstArg`, `FnSecondArg`
-- Tuple & Array: `Head2`, `Last2`, `Head3`, `Mid3`, `Last3`, `Swap`, `Prepend`, `Append`, `ArrayElem`, `FlattenArray`
-- Union & Option: `NonNullable`, `Nullable`, `PartialSum`, `UnwrapResult`, `UnwrapTask`, `FallbackIfNever`
+- Record: `Pick`, `Omit`, `Merge`, `Merge3`, `Overwrite`, `Split`, `Patch`, `DeepPatch`, `OptionalKeys`, `RequiredKeys`, `Compact`, `At`, `MapTo`, `Staging`, `Committed`, `PublicView`, `FormErrors`, `BoolFlags`, `PickByType`, `OmitByType`, `NullableFields`, `NonNullableFields`
+- Function: `FnParams`, `FnReturn`, `FnUnwrapAsync`, `FnReturnOk`, `FnReturnErr`, `FnReturnSome`, `FnAsyncReturnOk`, `FnAsyncReturnErr`, `FnFirstArg`, `FnSecondArg`
+- Tuple & Array: `Head2`, `Last2`, `Head3`, `Mid3`, `Last3`, `Swap`, `Prepend`, `Append`, `ArrayElem`, `FlattenArray`, `Concat`, `Zip`
+- Union & Option: `NonNullable`, `Nullable`, `PartialSum`, `UnwrapResult`, `UnwrapTask`, `FallbackIfNever`, `UnwrapOption`, `PickVariants`, `OmitVariants`, `PayloadOf`
 - Logic: `IfExtends`, `SamePair`, `OwnerOf`, `Identity`, `Envelope`
 - Web and Ui: the module header lists the Web and Ui submodules. Their templates are documented in [[Std Types Web]] and [[Std Types Ui]].
 
@@ -39,6 +39,7 @@ Exports compile-time `export template` declarations expanded before resolution (
 ## Grill Log
 
 - **Q:** Should `Std.Types` live as one giant file or domain submodules plus a facade? **A:** Domain submodules (`Std.Types.{Record,Function,Tuple,Union,Logic}`) keep every file concise (< 200 lines) while `Std.Types` exposes the everyday API in a single import. _Rejected:_ a single 600-line monolith.
+- **Q:** Why widen the facade? **A:** These are everyday members of the specialised modules; one import of `Std.Types` should cover common work. Function templates keep the `Fn` prefix used by the facade's other function members. Refs #1161.
 - **Q:** Why omit `IsAny` and Peano-tuple arithmetic? **A:** Pudu rejects unsound `any` by design, and numeric computation belongs in value/comptime expressions rather than unary tuple recursion.
 
 ## Referenced by

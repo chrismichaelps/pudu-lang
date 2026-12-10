@@ -32,6 +32,24 @@ export template ReturnErr[F] {
   ReturnType[F] extends Result[_, infer E] ? E: Never
 }
 
+/// Extract the `O` of a function returning `Option[O]`, or `Never` otherwise.
+@since("0.1.5")
+export template ReturnSome[F] {
+  ReturnType[F] extends Option[infer O] ? O: Never
+}
+
+/// Extract the `Ok` payload type of an async function returning `Task[Result[O, E]]`, or `Never` otherwise.
+@since("0.1.5")
+export template AsyncReturnOk[F] {
+  ReturnType[F] extends Task[Result[infer O, _]] ? O: Never
+}
+
+/// Extract the `Err` payload type of an async function returning `Task[Result[O, E]]`, or `Never` otherwise.
+@since("0.1.5")
+export template AsyncReturnErr[F] {
+  ReturnType[F] extends Task[Result[_, infer E]] ? E: Never
+}
+
 /// Extract the first parameter type of function type `F`.
 @since("0.1.5")
 export template FirstArg[F] {

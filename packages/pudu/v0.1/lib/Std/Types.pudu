@@ -307,3 +307,81 @@ export template Reverse3[T] {
 export template Simplify[T] {
   T
 }
+
+/// Keep the fields of `T` whose type is `V`.
+@since("0.1.5")
+export template PickByType[T, V] {
+  { for K in keyof T when T[K] extends V => K: T[K] }
+}
+
+/// Drop the fields of `T` whose type is `V`.
+@since("0.1.5")
+export template OmitByType[T, V] {
+  { for K in keyof T when!(T[K] extends V) => K: T[K] }
+}
+
+/// Wrap every field of `T` in `Option[...]`, keeping its `mut`.
+@since("0.1.5")
+export template NullableFields[T] {
+  { for K in keyof T => K: Option[T[K]] }
+}
+
+/// Remove one `Option` from every field of `T`, the inverse of `NullableFields`.
+@since("0.1.5")
+export template NonNullableFields[T] {
+  { for K in keyof T => K: T[K] extends Option[infer U] ? U: T[K] }
+}
+
+/// Unwrap `Option[U]` to `U`, or give `Fallback` for any other type.
+@since("0.1.5")
+export template UnwrapOption[T, Fallback = Never] {
+  T extends Option[infer U] ? U: Fallback
+}
+
+/// Keep only the variants of sum `S` named in `K`.
+@since("0.1.5")
+export template PickVariants[S, K] {
+  S only K
+}
+
+/// Remove the variants of sum `S` named in `K`.
+@since("0.1.5")
+export template OmitVariants[S, K] {
+  S without K
+}
+
+/// The payload type of variant `K` of sum `S`.
+@since("0.1.5")
+export template PayloadOf[S, K] {
+  VariantPayload[S, K]
+}
+
+/// Join two tuples end to end.
+@since("0.1.5")
+export template Concat[A, B] {
+  (..A, ..B)
+}
+
+/// Pair the elements of two tuples position by position.
+@since("0.1.5")
+export template Zip[A, B] {
+  TupleZip[A, B]
+}
+
+/// Extract the `O` of a function returning `Option[O]`.
+@since("0.1.5")
+export template FnReturnSome[F] {
+  ReturnType[F] extends Option[infer O] ? O: Never
+}
+
+/// Extract the `Ok` payload type of an async function returning `Task[Result[O, E]]`.
+@since("0.1.5")
+export template FnAsyncReturnOk[F] {
+  ReturnType[F] extends Task[Result[infer O, _]] ? O: Never
+}
+
+/// Extract the `Err` payload type of an async function returning `Task[Result[O, E]]`.
+@since("0.1.5")
+export template FnAsyncReturnErr[F] {
+  ReturnType[F] extends Task[Result[_, infer E]] ? E: Never
+}

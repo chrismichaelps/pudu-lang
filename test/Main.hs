@@ -78,6 +78,7 @@ import Pudu.Frontend.Lexer.CursorSpec (cursorProperties)
 import Pudu.Frontend.ExpandSpec (expandProperties)
 import Pudu.Frontend.RefinementSpec (refinementProperties)
 import Pudu.Frontend.DeepTemplateSpec (deepTemplateProperties)
+import Pudu.Frontend.StdTypesGapsSpec (stdTypesGapsProperties)
 import Pudu.Frontend.MutFieldPatternSpec (mutFieldPatternProperties)
 import Pudu.Frontend.TemplateScopeSpec (templateScopeProperties)
 import Pudu.Frontend.TemplateSpec (templateProperties)
@@ -182,6 +183,7 @@ runTests = do
   quotedOutcomes <- traverse (uncurry check) quotedProperties
   expandOutcomes <- traverse (uncurry check) expandProperties
   templateOutcomes <- traverse (uncurry check) (templateProperties <> refinementProperties <> templateScopeProperties <> deepTemplateProperties
+      <> stdTypesGapsProperties
       <> mutFieldPatternProperties)
   lexerOutcomes <- traverse (uncurry check) lexerProperties
   syntaxOutcomes <- traverse (uncurry check) syntaxProperties
