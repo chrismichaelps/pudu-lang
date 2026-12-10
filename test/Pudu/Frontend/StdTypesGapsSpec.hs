@@ -18,6 +18,7 @@ stdTypesGapsProperties :: [(String, IO Property)]
 stdTypesGapsProperties =
   [ ("field comprehension replaces T[K] inside a conditional", testConditionalLookup)
   , ("Std.Types gap templates give their documented types", testGapTemplates)
+  , ("argument templates read each parameter whatever the arity", testArgTemplates)
   ]
 
 programCodes :: [Text] -> IO [Text]
@@ -108,5 +109,54 @@ testGapTemplates = do
     , "  let e: LoadErr = \"bad\""
     , "  let eToo: LoadErrToo = e"
     , "  f.age + b.id + i.id + loaded"
+    ]
+  mainWith body = ["fn main() -> Int {"] <> body <> ["}"]
+
+-- A `Never` result is checked through `FallbackIfNever[..., Bool]`, because a
+-- `Never` annotation currently accepts any value.
+testArgTemplates :: IO Property
+testArgTemplates = do
+  ok <- programCodes (prelude <> mainWith okBody)
+  wrongFirst <- programCodes (prelude <> mainWith ["  let _a: Fun.FirstArg[typeof f3] = (1, \"s\", true)", "  0"])
+  wrongTuple <- programCodes (prelude <> mainWith ["  let _b: Fun.FirstArg[typeof ft] = 1", "  0"])
+  pure $ once $ conjoin
+    [ counterexample "first, second and third parameters for every arity" (ok === [])
+    , counterexample "FirstArg of three parameters is the first, not all of them" (wrongFirst === ["E3001"])
+    , counterexample "FirstArg of one tuple parameter is that tuple" (wrongTuple === ["E3001"])
+    ]
+ where
+  prelude =
+    [ "module M"
+    , "import Std.Types {FnFirstArg, FnSecondArg}"
+    , "import Std.Types.Function as Fun"
+    , "import Std.Types.Union {FallbackIfNever}"
+    , "fn f0() -> Int {"
+    , "  1"
+    , "}"
+    , "fn f3(a: Int, b: Str, c: Bool) -> Int {"
+    , "  1"
+    , "}"
+    , "fn ft(p: (Int, Str)) -> Bool {"
+    , "  true"
+    , "}"
+    , "async fn g2(a: Int, b: Str) -> Int {"
+    , "  1"
+    , "}"
+    , "async fn gt(p: (Str, Bool, Int)) -> Int {"
+    , "  1"
+    , "}"
+    ]
+  okBody =
+    [ "  let _a: Fun.FirstArg[typeof f3] = 1"
+    , "  let _b: Fun.FirstArg[typeof ft] = (1, \"s\")"
+    , "  let _c: FallbackIfNever[Fun.FirstArg[typeof f0], Bool] = true"
+    , "  let _d: FallbackIfNever[Fun.SecondArg[typeof ft], Bool] = true"
+    , "  let _e: Fun.SecondArg[typeof g2] = \"s\""
+    , "  let _f: FallbackIfNever[Fun.ThirdArg[typeof gt], Bool] = true"
+    , "  let _g: Fun.ThirdArg[typeof f3] = true"
+    , "  let _h: FnFirstArg[typeof f3] = 1"
+    , "  let _i: FallbackIfNever[FnSecondArg[typeof ft], Bool] = true"
+    , "  let _j: Fun.FirstArg[typeof gt] = (\"s\", true, 1)"
+    , "  0"
     ]
   mainWith body = ["fn main() -> Int {"] <> body <> ["}"]

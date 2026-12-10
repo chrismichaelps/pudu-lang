@@ -9,6 +9,7 @@ tags: [changelog]
 
 - #1160: `T[K]` is replaced inside conditionals, merges, `only`/`without`, record shapes, `infer` bounds and spreads in a field comprehension's value.
 - #1161: `Std.Types` adds `NonNullableFields`, `ReturnSome`, `AsyncReturnOk`, `AsyncReturnErr`, and the facade re-exports the everyday members of its specialised modules.
+- #1166: `FirstArg`, `SecondArg`, `ThirdArg`, `FnFirstArg` and `FnSecondArg` match the function type, so zero-, three- and single-tuple-parameter functions give their documented types.
 
 ## 2026-12-09 — mut fields in record patterns
 

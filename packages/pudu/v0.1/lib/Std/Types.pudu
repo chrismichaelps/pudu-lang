@@ -140,16 +140,16 @@ export template FnReturnErr[F] {
   ReturnType[F] extends Result[_, infer E] ? E: Never
 }
 
-/// Extract the first parameter type of function type `F`.
+/// Extract the first parameter type of function type `F`, or `Never` when it takes none; a single tuple parameter is that tuple.
 @since("0.1.5")
 export template FnFirstArg[F] {
-  Params[F] extends(infer A, _) ? A: Params[F]
+  F extends fn(infer A) -> _ ? A: (F extends async fn(infer A) -> _ ? A: TupleHead[Params[F]])
 }
 
 /// Extract the second parameter type of a two-argument function type `F`.
 @since("0.1.5")
 export template FnSecondArg[F] {
-  Params[F] extends(_, infer B) ? B: Never
+  F extends fn(_, infer B) -> _ ? B: (F extends async fn(_, infer B) -> _ ? B: Never)
 }
 
 /// Extract the first element type of a 2-tuple.

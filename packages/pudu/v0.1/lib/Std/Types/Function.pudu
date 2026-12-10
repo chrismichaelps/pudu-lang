@@ -50,22 +50,22 @@ export template AsyncReturnErr[F] {
   ReturnType[F] extends Task[Result[_, infer E]] ? E: Never
 }
 
-/// Extract the first parameter type of function type `F`.
+/// Extract the first parameter type of function type `F`, or `Never` when it takes none; a single tuple parameter is that tuple.
 @since("0.1.5")
 export template FirstArg[F] {
-  Params[F] extends(infer A, _) ? A: Params[F]
+  F extends fn(infer A) -> _ ? A: (F extends async fn(infer A) -> _ ? A: TupleHead[Params[F]])
 }
 
 /// Extract the second parameter type of a two-argument function type `F`, or `Never` otherwise.
 @since("0.1.5")
 export template SecondArg[F] {
-  Params[F] extends(_, infer B) ? B: Never
+  F extends fn(_, infer B) -> _ ? B: (F extends async fn(_, infer B) -> _ ? B: Never)
 }
 
 /// Extract the third parameter type of a three-argument function type `F`, or `Never` otherwise.
 @since("0.1.5")
 export template ThirdArg[F] {
-  Params[F] extends(_, _, infer C) ? C: Never
+  F extends fn(_, _, infer C) -> _ ? C: (F extends async fn(_, _, infer C) -> _ ? C: Never)
 }
 
 /// Extract the final return type of a two-stage function pipeline `F` followed by `G`.

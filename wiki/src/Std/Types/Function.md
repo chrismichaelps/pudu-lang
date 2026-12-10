@@ -30,7 +30,7 @@ Exports `Parameters`, `Return`, `UnwrapAsync`, `ReturnOk`, `ReturnErr`, `ReturnS
 
 ## Grill Log
 
-- **Q:** Should `FirstArg` work on 1-arg and multi-arg functions alike? **A:** Yes; `Params[F]` is a tuple for multi-arg functions and a single type for 1-arg functions, so `Params[F] extends (infer A, _) ? A : Params[F]` handles both cleanly.
+- **Q:** Should `FirstArg` work on 1-arg and multi-arg functions alike? **A:** Yes, through the function type itself: `FirstArg` matches `fn(infer A) -> _` and `async fn(infer A) -> _` first, so a single tuple parameter stays whole, and otherwise takes `TupleHead[Params[F]]`, which is the first of several parameters or `Never` for none. `SecondArg` and `ThirdArg` match two- and three-parameter function types directly. Going through `Params[F]` alone cannot tell one tuple parameter from several parameters. Refs #1166.
 - **Q:** Why separate async variants instead of unwrapping `Task` inside `ReturnOk`? **A:** `ReturnOk` keeps its meaning for synchronous functions; the async variants match `Task[Result[...]]` directly and give `Never` for anything else. Refs #1161.
 
 ## Referenced by
