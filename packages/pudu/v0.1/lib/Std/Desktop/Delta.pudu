@@ -94,26 +94,26 @@ export fn apply(old: &Bytes, patch: &Bytes) -> Result[Bytes, DeltaError] {
     case Err(_) => { return Err(NotPatch) }
   }
   if magic != MAGIC { return Err(NotPatch) }
-  let (baseLine, afterBase) = nextLine(patch, afterMagic) ?
-  let (sizeLine, afterSize) = nextLine(patch, afterBase) ?
-  let (targetLine, afterTarget) = nextLine(patch, afterSize) ?
-  if labelled(baseLine, "base") ? != digest(old) { return Err(BaseMismatch) }
-  let size = match labelled(sizeLine, "size") ?.toInt() {
+  let (baseLine, afterBase) = nextLine(patch, afterMagic)?
+  let (sizeLine, afterSize) = nextLine(patch, afterBase)?
+  let (targetLine, afterTarget) = nextLine(patch, afterSize)?
+  if labelled(baseLine, "base")? != digest(old) { return Err(BaseMismatch) }
+  let size = match labelled(sizeLine, "size")?.toInt() {
     case Some(value) => value
     case None => { return Err(Corrupt("a malformed size")) }
   }
-  let target = labelled(targetLine, "target") ?
+  let target = labelled(targetLine, "target")?
   var parts: Array[Bytes] = []
   var at = afterTarget
   while at < patch.length() {
-    let (operation, next) = nextLine(patch, at) ?
+    let (operation, next) = nextLine(patch, at)?
     if operation.startsWith("c ") {
-      let held = numbers(operation, 2) ?
+      let held = numbers(operation, 2)?
       if held[0] + held[1] > old.length() { return Err(Corrupt("a copy past the old bytes")) }
       parts = parts.push(old.slice(held[0], held[0] + held[1]))
       at = next
     } else if operation.startsWith("l ") {
-      let held = numbers(operation, 1) ?
+      let held = numbers(operation, 1)?
       if next + held[0] > patch.length() { return Err(Corrupt("a literal past the patch")) }
       parts = parts.push(patch.slice(next, next + held[0]))
       at = next + held[0]

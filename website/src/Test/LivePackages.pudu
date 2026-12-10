@@ -21,7 +21,7 @@ fn versions(project: &Option[Packages.Project]) -> Array[Str] {
 }
 
 fn release(project: &Option[Packages.Project], version: Str) -> Option[Packages.Release] {
-  let held = (*project) ?
+  let held = (*project)?
   for candidate in held.releases {
     if candidate.version == version { return Some(candidate) }
   }

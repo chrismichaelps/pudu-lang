@@ -45,7 +45,7 @@ export fn add(
         db,
         "SELECT id, post, author, body, written FROM comment ORDER BY id DESC LIMIT 1",
           &[]
-      ) ?
+      )?
       if recent.length() == 0 {
         Err(CommentError{message: "the reply was written and could not be read back"})
       } else {
@@ -60,7 +60,7 @@ export fn remove(db: &Database.Database, id: Int) -> Result[Bool, CommentError] 
     db,
     "SELECT id, post, author, body, written FROM comment WHERE id = ?",
       &[Driver.IntegerValue(big(id))]
-  ) ?
+  )?
   if existing.length() == 0 {
     return Ok(false)
   }
@@ -81,11 +81,11 @@ fn read(
       let mapped = Row.map(&rows, fn(found: Driver.Rows, index: Int) -> Result[Comment, Row.RowError] {
           Ok(
             Comment {
-              id: small(Row.integer(&found, index, "id") ?),
-              post: small(Row.integer(&found, index, "post") ?),
-              author: Row.text(&found, index, "author") ?,
-              body: Row.text(&found, index, "body") ?,
-              written: small(Row.integer(&found, index, "written") ?)
+              id: small(Row.integer(&found, index, "id")?),
+              post: small(Row.integer(&found, index, "post")?),
+              author: Row.text(&found, index, "author")?,
+              body: Row.text(&found, index, "body")?,
+              written: small(Row.integer(&found, index, "written")?)
             }
           )
         })

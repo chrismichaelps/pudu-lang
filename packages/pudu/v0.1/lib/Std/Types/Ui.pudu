@@ -9,13 +9,13 @@ import Std.Web.Style as Style
 /// Extract the state type `S` from a `Std.Ui.Component[S, E]` record or type.
 @since("0.1.5")
 export template ComponentState[C] {
-  C extends{state: infer S} ? S: Never
+  C extends { state: infer S } ? S : Never
 }
 
 /// Extract the event type `E` from a `Std.Ui.Component[S, E]` record's `update` function.
 @since("0.1.5")
 export template ComponentEvent[C] {
-  C extends{update: fn(_, infer E) -> _} ? E: Never
+  C extends { update: fn(_, infer E) -> _ } ? E : Never
 }
 
 /// Build a `Std.Ui` view function signature `fn(S) -> View` (default `Html.Html`).
@@ -33,7 +33,7 @@ export template ComponentUpdateFn[S, E] {
 /// Extract the props parameter type from a render function `fn(Props) -> Html.Html`.
 @since("0.1.5")
 export template ComponentProps[C] {
-  Params[C] extends(infer P, _) ? P: Params[C]
+  Params[C] extends (infer P, _) ? P : Params[C]
 }
 
 /// Extract the rendered view output type from a component render function `C`.

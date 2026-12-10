@@ -56,13 +56,13 @@ export fn resolve(dirs: &Directories, root: Root, relativePath: Str) -> Result[S
 
 /// Atomically writes UTF-8 `contents` to `relativePath` inside `root`.
 export fn writeText(dirs: &Directories, root: Root, relativePath: Str, contents: Str) -> Result[(), Fs.FsError] {
-  let target = resolve(dirs, root, relativePath) ?
+  let target = resolve(dirs, root, relativePath)?
   Fs.writeTextAtomically(target, contents)
 }
 
 /// Reads UTF-8 text from `relativePath` inside `root`.
 export fn readText(dirs: &Directories, root: Root, relativePath: Str) -> Result[Str, Fs.FsError] {
-  let target = resolve(dirs, root, relativePath) ?
+  let target = resolve(dirs, root, relativePath)?
   match Io.read(target) {
     case Ok(text) => Ok(text)
     case Err(err) => Err(Fs.Failed(Io.classified(err, target)))
@@ -79,6 +79,6 @@ export fn exists(dirs: &Directories, root: Root, relativePath: Str) -> Bool {
 
 /// Deletes a file or directory tree at `relativePath` inside `root`.
 export fn delete(dirs: &Directories, root: Root, relativePath: Str) -> Result[(), Fs.FsError] {
-  let target = resolve(dirs, root, relativePath) ?
+  let target = resolve(dirs, root, relativePath)?
   Fs.removeTree(target)
 }

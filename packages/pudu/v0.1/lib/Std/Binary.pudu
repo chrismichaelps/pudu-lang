@@ -88,7 +88,7 @@ export fn read[T: Decode](bytes: &Bytes) -> Result[T, BinaryError] {
   if found != VERSION { return failed(UnsupportedVersion(found)) }
   let Ok((checksum, payload)) = Bytes.getU32Le(&afterVersion) else { return failed(NotBinary) }
   if Checksum.crc32(&payload) != checksum { return failed(ChecksumMismatch) }
-  T.unpack(&(decode(&payload) ?))
+  T.unpack(&(decode(&payload)?))
 }
 
 impl Encode for Int { fn pack(self: &Self) -> Node { Whole(*self) } }
@@ -172,7 +172,7 @@ impl Decode for Float64 {
     }
   }
 
-  fn unpackReals(bytes: &Bytes) -> Result[Array[Self], BinaryError] { Ok(Lanes.toArray(&(lanesOf(bytes) ?))) }
+  fn unpackReals(bytes: &Bytes) -> Result[Array[Self], BinaryError] { Ok(Lanes.toArray(&(lanesOf(bytes)?))) }
 }
 
 impl [A: Decode] Decode for Array[A] {
@@ -182,7 +182,7 @@ impl [A: Decode] Decode for Array[A] {
         var items: Array[A] = []
         var index = 0
         for member in members {
-          items = items.push(within("[" + show(index) + "]", A.unpack(&member)) ?)
+          items = items.push(within("[" + show(index) + "]", A.unpack(&member))?)
           index = index + 1
         }
         Ok(items)
@@ -197,7 +197,7 @@ impl [A: Decode] Decode for Option[A] {
   fn unpack(node: &Node) -> Result[Self, BinaryError] {
     match node {
       case Absent => Ok(None)
-      case Present(held) => Ok(Some(A.unpack(&held) ?))
+      case Present(held) => Ok(Some(A.unpack(&held)?))
       case _ => failed(WrongKind("an optional value"))
     }
   }

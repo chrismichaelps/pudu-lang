@@ -41,7 +41,7 @@ The exported signatures are the module header's export list.
 - A mismatch whose two types differ only by a borrow names the operator that closes the gap: `*` to read the value, `&` to pass a reference. The language converts in neither direction on its own, so the reader has to know which way to write it.
 
 - Nominal types are equal by declaration identity and equal arguments; tuples, functions, and references are structural, matching [[architecture/SEMANTICS]].
-- `Never` unifies with every type, which is the rule it is given for unreachable control-flow joins, and the error type absorbs so one mistake never cascades.
+- `Never` unifies symmetrically in `unify` for unreachable control-flow joins, while directional `expect` enforces that a `Never` value fits any expected type but a declared `Never` admits only `Never` (recursing covariantly into `NominalType`, `AppliedType`, `TupleTypeValue`, `ReferenceTypeValue`, `RestrictedType`, and function returns, and contravariantly into function parameters). The error type absorbs so one mistake never cascades.
 - An absent annotation becomes a fresh inference variable rather than a default, because defaulting would decide something the reader did not write.
 - A type alias expands transparently; a declared generic parameter stays rigid inside the declaration that introduced it.
 - Diagnostics use the `E3xxx` family and name the expected type first, because that is the one the reader declared.

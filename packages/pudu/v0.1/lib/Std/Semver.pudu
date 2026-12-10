@@ -46,19 +46,19 @@ export fn parse(text: Str) -> Result[Version, VersionError] {
     let tail = core.drop(dash + 1)
     core = core.take(dash)
     prerelease = tail.split(".")
-    for identifier in prerelease { checkIdentifier(identifier, true) ? }
+    for identifier in prerelease { checkIdentifier(identifier, true)? }
   }
   if plus >= 0 {
-    for identifier in build.split(".") { checkIdentifier(identifier, false) ? }
+    for identifier in build.split(".") { checkIdentifier(identifier, false)? }
   }
 
   let parts = core.split(".")
   if parts.length() != 3 {
     return Err(NotThreeNumbers)
   }
-  let major = numberOf(parts[0]) ?
-  let minor = numberOf(parts[1]) ?
-  let patch = numberOf(parts[2]) ?
+  let major = numberOf(parts[0])?
+  let minor = numberOf(parts[1])?
+  let patch = numberOf(parts[2])?
   Ok(Version{major: major, minor: minor, patch: patch, prerelease: prerelease, build: build})
 }
 

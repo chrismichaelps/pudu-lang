@@ -137,7 +137,7 @@ export fn decompressWithin(stream: &Bytes, maxBytes: Int) -> Result[Bytes, GzipE
 
 /// Decompresses an RFC 1952 GZIP stream and decodes the payload as UTF-8 text.
 export fn decompressText(stream: &Bytes) -> Result[Str, GzipError] {
-  let decompressed = decompress(stream) ?
+  let decompressed = decompress(stream)?
   match ByteSeq.toText(&decompressed) {
     case Ok(text) => Ok(text)
     case Err(_) => Err(NonUtf8Content)

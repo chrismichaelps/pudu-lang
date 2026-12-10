@@ -85,7 +85,7 @@ export template HandlerRequest[H] {
 /// Extract the resolved response type of a synchronous or asynchronous route handler `H` (e.g. `Std.Http.Response` or `RouteResponse`).
 @since("0.1.5")
 export template HandlerResponse[H] {
-  ReturnType[H] extends Task[infer R] ? R: ReturnType[H]
+  ReturnType[H] extends Task[infer R] ? R : ReturnType[H]
 }
 
 /// Pair route `params` and `query` records into a single endpoint input record.
@@ -187,13 +187,13 @@ export template RouteRequestPatch[Req = Route.Request] {
 /// Extract the request parameter type from a `Std.Http.Server.Route.Middleware` or `RouteMiddleware`.
 @since("0.1.5")
 export template MiddlewareRequest[M] {
-  Params[M] extends(infer Req, _) ? Req: Never
+  Params[M] extends (infer Req, _) ? Req : Never
 }
 
 /// Extract the downstream handler type from a `Std.Http.Server.Route.Middleware` or `RouteMiddleware`.
 @since("0.1.5")
 export template MiddlewareNext[M] {
-  Params[M] extends(_, infer Next) ? Next: Never
+  Params[M] extends (_, infer Next) ? Next : Never
 }
 
 /// Project only the tuning and limit fields of `Std.Http.Server.Server` (`headLimit`, `bodyLimit`, `readMillis`, `writeMillis`, `drainMillis`, `workers`, `queueCapacity`).

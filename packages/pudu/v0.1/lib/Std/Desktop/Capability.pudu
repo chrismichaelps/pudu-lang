@@ -191,8 +191,8 @@ fn permissionOf(table: &Toml.Toml, owner: Str) -> Result[Permission, CapabilityE
     }
     case None => { return Err(MissingField(owner, "permissions.command")) }
   }
-  let allow = texts(table, "allow", owner, []) ?
-  let deny = texts(table, "deny", owner, []) ?
+  let allow = texts(table, "allow", owner, [])?
+  let deny = texts(table, "deny", owner, [])?
   if allow.isEmpty() && deny.isEmpty() { Ok(permit(command)) } else { Ok(permitWithin(command, &allow, &deny)) }
 }
 
@@ -211,14 +211,14 @@ export fn parse(document: &Toml.Toml, source: Str) -> Result[Capability, Capabil
       case Some(items) => items
       case None => { return Err(WrongType(source, "permissions")) }
     }
-    for table in tables { allow = allow.push(permissionOf(&table, source) ?) }
+    for table in tables { allow = allow.push(permissionOf(&table, source)?) }
   }
   Ok(Capability {
       identifier: identifier,
-      views: texts(document, "views", source, ["*"]) ?,
-      origins: texts(document, "origins", source, [APP_ORIGIN]) ?,
+      views: texts(document, "views", source, ["*"])?,
+      origins: texts(document, "origins", source, [APP_ORIGIN])?,
       allow: allow,
-      deny: texts(document, "deny", source, []) ?
+      deny: texts(document, "deny", source, [])?
     })
 }
 

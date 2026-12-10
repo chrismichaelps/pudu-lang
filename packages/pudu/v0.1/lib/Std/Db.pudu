@@ -53,7 +53,7 @@ export type Pool = {
 /// which is how a value becomes an instruction; `run` is the way to supply
 /// one.
 export fn simple(stream: Session.Connection, sql: Str) -> Result[(Rows, Session.Connection), Session.DbError] {
-  Session.write(&stream, &Wire.query(sql)) ?
+  Session.write(&stream, &Wire.query(sql))?
   collect(stream)
 }
 
@@ -75,7 +75,7 @@ export fn run(
   match stream.prepared.get(sql) {
     case Some(name) => {
       let request = ByteSeq.join(&[Wire.bind("", name, values), Wire.describePortal(""), Wire.execute("", 0), Wire.sync()])
-      Session.write(&stream, &request) ?
+      Session.write(&stream, &request)?
       collect(stream)
     }
     case None => {
@@ -87,8 +87,8 @@ export fn run(
           Wire.execute("", 0),
           Wire.sync()
         ])
-      Session.write(&stream, &request) ?
-      let answered = collect(stream) ?
+      Session.write(&stream, &request)?
+      let answered = collect(stream)?
       // Kept only once the server planned it, so a statement that failed to
       // parse is never bound by name.
       if name.isEmpty() { return Ok(answered) }
@@ -351,7 +351,7 @@ fn quoteName(name: Str) -> Str { "\"" + name.replace("\"", "\"\"") + "\"" }
 /// Run a statement for its effect, keeping the connection rather than a
 /// result.
 fn statementOnly(stream: Session.Connection, sql: Str) -> Result[Session.Connection, Session.DbError] {
-  let outcome = simple(stream, sql) ?
+  let outcome = simple(stream, sql)?
   Ok(outcome[1])
 }
 
@@ -510,7 +510,7 @@ export fn withConnectionWithin[T](
   waitMillis: Int,
   action: fn(Session.Connection) -> (Result[T, Session.DbError], Session.Connection)
 ) -> Result[T, Session.DbError] {
-  let slot = Admission.takeWithin(&target.ready, waitMillis) ?
+  let slot = Admission.takeWithin(&target.ready, waitMillis)?
   match Sync.get(&target.closing) {
     case Err(problem) => {
       let failed: Result[T, Session.DbError] = Err(Other(show(problem)))
@@ -529,10 +529,10 @@ export fn withConnectionWithin[T](
         case Lifetime.Probe => {
           match simple(found, "SELECT 1") {
             case Ok(answered) => answered[1]
-            case Err(_) => replaced(target, &found) ?
+            case Err(_) => replaced(target, &found)?
           }
         }
-        case Lifetime.Replace => replaced(target, &found) ?
+        case Lifetime.Replace => replaced(target, &found)?
       }
     }
     case None => {
@@ -656,7 +656,7 @@ fn replaced(target: &Pool, stale: &Session.Connection) -> Result[Session.Connect
 /// Only a confirmed idle connection may return to the available queue.
 fn settled(stream: Session.Connection) -> Result[Session.Connection, Session.DbError] {
   if stream.status == Idle { Ok(stream) } else {
-    let restored = rollback(stream) ?
+    let restored = rollback(stream)?
     if restored.status == Idle { Ok(restored) } else { Err(Malformed("rollback did not leave the connection idle")) }
   }
 }

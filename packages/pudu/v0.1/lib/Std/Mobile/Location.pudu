@@ -51,9 +51,9 @@ export fn position(found: UInt32, values: &Array[Int32]) -> Option[Option[Positi
   if found != 1u32 || values.length() != 4 {
     return None
   }
-  let latitude = convertInteger[Int](values[0]) ?
-  let longitude = convertInteger[Int](values[1]) ?
-  let accuracy = convertInteger[Int](values[2]) ?
-  let altitude = convertInteger[Int](values[3]) ?
+  let latitude = convertInteger[Int](values[0])?
+  let longitude = convertInteger[Int](values[1])?
+  let accuracy = convertInteger[Int](values[2])?
+  let altitude = convertInteger[Int](values[3])?
   Some(Some(Position{latitude: latitude, longitude: longitude, accuracy: accuracy, altitude: altitude}))
 }

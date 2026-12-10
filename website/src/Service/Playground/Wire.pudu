@@ -27,12 +27,12 @@ export fn requestOf(body: Str) -> Option[(Str, Play.Action)] {
     case Ok(value) => value
     case Err(_) => { return None }
   }
-  let source = text(&document, "source") ?
+  let source = text(&document, "source")?
   match Json.field(&document, "action") {
     case None => Some((source, Play.Run))
     case Some(named) => {
-      let name = Json.asText(&named) ?
-      let action = Play.actionFrom(name) ?
+      let name = Json.asText(&named)?
+      let action = Play.actionFrom(name)?
       Some((source, action))
     }
   }
@@ -56,8 +56,8 @@ export fn questionOf(body: Str) -> Option[(Str, Play.Question)] {
     case Ok(value) => value
     case Err(_) => { return None }
   }
-  let source = text(&document, "source") ?
-  let method = text(&document, "method") ?
+  let source = text(&document, "source")?
+  let method = text(&document, "method")?
   let line = Option.unwrapOr(whole(&document, "line"), 0)
   let character = Option.unwrapOr(whole(&document, "character"), 0)
   let trigger = Option.unwrapOr(text(&document, "trigger"), "")
@@ -79,7 +79,7 @@ export fn answerOf(body: Str) -> Option[Play.Answer] {
     case Ok(value) => value
     case Err(_) => { return None }
   }
-  match text(&document, "outcome") ? {
+  match text(&document, "outcome")? {
     case "answered" => {
       let result = match Json.field(&document, "result") {
         case Some(value) => Json.encode(&value)
@@ -91,7 +91,7 @@ export fn answerOf(body: Str) -> Option[Play.Answer] {
       }
       Some(Play.Answered{result: result, diagnostics: diagnostics})
     }
-    case "notAnswered" => Some(Play.NotAnswered(text(&document, "reason") ?))
+    case "notAnswered" => Some(Play.NotAnswered(text(&document, "reason")?))
     case _other => None
   }
 }
@@ -121,13 +121,13 @@ export fn decode(body: Str) -> Option[Play.Outcome] {
     case Ok(value) => value
     case Err(_) => { return None }
   }
-  let kind = text(&document, "outcome") ?
+  let kind = text(&document, "outcome")?
   match kind {
-    case "finished" => Some(Play.Finished(runIn(&document) ?))
-    case "timedOut" => Some(Play.TimedOut(runIn(&document) ?))
-    case "formatted" => Some(Play.Formatted(text(&document, "source") ?))
-    case "refused" => Some(Play.Refused(text(&document, "reason") ?))
-    case "unavailable" => Some(Play.Unavailable(text(&document, "reason") ?))
+    case "finished" => Some(Play.Finished(runIn(&document)?))
+    case "timedOut" => Some(Play.TimedOut(runIn(&document)?))
+    case "formatted" => Some(Play.Formatted(text(&document, "source")?))
+    case "refused" => Some(Play.Refused(text(&document, "reason")?))
+    case "unavailable" => Some(Play.Unavailable(text(&document, "reason")?))
     case _other => None
   }
 }
@@ -149,25 +149,25 @@ fn reasonValue(kind: Str, reason: Str) -> Json.Json {
 
 fn runIn(document: &Json.Json) -> Option[Play.Run] {
   Some(Play.Run {
-      status: whole(document, "status") ?,
-      output: text(document, "output") ?,
-      errors: text(document, "errors") ?,
-      millis: whole(document, "millis") ?,
+      status: whole(document, "status")?,
+      output: text(document, "output")?,
+      errors: text(document, "errors")?,
+      millis: whole(document, "millis")?,
       truncated: Option.unwrapOr(flag(document, "truncated"), false)
     })
 }
 
 fn text(document: &Json.Json, name: Str) -> Option[Str] {
-  let held = Json.field(document, name) ?
+  let held = Json.field(document, name)?
   Json.asText(&held)
 }
 
 fn whole(document: &Json.Json, name: Str) -> Option[Int] {
-  let held = Json.field(document, name) ?
+  let held = Json.field(document, name)?
   Json.asInt(&held)
 }
 
 fn flag(document: &Json.Json, name: Str) -> Option[Bool] {
-  let held = Json.field(document, name) ?
+  let held = Json.field(document, name)?
   Json.asBool(&held)
 }

@@ -506,7 +506,7 @@ fn applyLinkedUrl(model: Model, url: Str) -> Model {
 }
 
 fn openPulseDb(payload: Str) -> Result[Sqlite.Database, Str] {
-  let dirs = Option.okOr(FileSystem.parseDirs(payload), "missing sandbox directories") ?
+  let dirs = Option.okOr(FileSystem.parseDirs(payload), "missing sandbox directories")?
   Database.openInDocuments(&dirs, "pulse.db")
 }
 
@@ -525,7 +525,7 @@ fn dbOpened(res: Result[Sqlite.Database, Str]) -> Option[Sqlite.Database] {
 }
 
 fn publishDraft(dbOpt: &Option[Sqlite.Database], author: Str, draft: Str) -> Option[Array[Post]] {
-  let db = (*dbOpt) ?
+  let db = (*dbOpt)?
   let _ = db.client.query(
     "INSERT INTO posts (author, body, likes, source) VALUES (?1, ?2, ?3, ?4)",
     [Driver.TextValue(author), Driver.TextValue(draft), Driver.IntegerValue(1i64), Driver.TextValue("sqlite")]
@@ -534,9 +534,9 @@ fn publishDraft(dbOpt: &Option[Sqlite.Database], author: Str, draft: Str) -> Opt
 }
 
 fn incrementPostLikes(dbOpt: &Option[Sqlite.Database], pidOpt: Option[Int]) -> Option[Array[Post]] {
-  let pid = pidOpt ?
+  let pid = pidOpt?
   if pid >= 10000 { return None }
-  let db = (*dbOpt) ?
+  let db = (*dbOpt)?
   let pid64 = Option.unwrapOr(convertInteger[Int64](pid), 0i64)
   let _ = db.client.query("UPDATE posts SET likes = likes + 1 WHERE id = ?1", [Driver.IntegerValue(pid64)])
   Some(loadSqlitePosts(&db))

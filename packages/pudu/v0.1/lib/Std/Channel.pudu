@@ -120,7 +120,7 @@ export fn oneShot[T]() -> OneShot[T] { OneShot{inner: channel(1)} }
 /// Send the single value and immediately close the channel.
 @since("0.1.4")
 export fn sendOnce[T](target: &OneShot[T], value: T) -> Result[(), ChannelError] {
-  send(&target.inner, value) ?
+  send(&target.inner, value)?
   close(&target.inner)
 }
 
@@ -154,16 +154,16 @@ export fn watch[T](initial: T) -> Watch[T] {
 /// Publish a new value and atomically bump the version counter, returning the new version.
 @since("0.1.4")
 export fn watchUpdate[T](target: &Watch[T], value: T) -> Result[Int, ChannelError] {
-  let _ = Result.mapErr(cellSwap(target.holderToken, value), causeOf) ?
-  let prev = Result.mapErr(atomicFetchAdd(target.versionToken, 1), causeOf) ?
+  let _ = Result.mapErr(cellSwap(target.holderToken, value), causeOf)?
+  let prev = Result.mapErr(atomicFetchAdd(target.versionToken, 1), causeOf)?
   Ok(prev + 1)
 }
 
 /// Read the latest `(version, value)` pair.
 @since("0.1.4")
 export fn watchLatest[T](source: &Watch[T]) -> Result[(Int, T), ChannelError] {
-  let ver = Result.mapErr(atomicLoad(source.versionToken), causeOf) ?
-  let val = Result.mapErr(cellGet(source.holderToken), causeOf) ?
+  let ver = Result.mapErr(atomicLoad(source.versionToken), causeOf)?
+  let val = Result.mapErr(cellGet(source.holderToken), causeOf)?
   Ok((ver, val))
 }
 
@@ -191,11 +191,11 @@ export fn selectTwoWithin[A, B](
   let deadline = clock() + (if millis < 0 { 0 } else { millis })
   var backoff = 1
   loop {
-    match receiveWithin(first, 0) ? {
+    match receiveWithin(first, 0)? {
       case TimedOut => {}
       case outcome => { return Ok(First(outcome)) }
     }
-    match receiveWithin(second, 0) ? {
+    match receiveWithin(second, 0)? {
       case TimedOut => {}
       case outcome => { return Ok(Second(outcome)) }
     }

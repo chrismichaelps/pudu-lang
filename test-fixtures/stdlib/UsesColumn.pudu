@@ -6,21 +6,21 @@ import Std.Option as Option
 
 fn testBasicColumnWorkflow() -> Option[Bool] {
   let col0 = Column.createU64(10)
-  let col1 = Column.appendU64(&col0, 100u64) ?
-  let col2 = Column.appendU64(&col1, 200u64) ?
-  let col3 = Column.appendU64(&col2, 300u64) ?
-  let col4 = Column.appendU64(&col3, 400u64) ?
+  let col1 = Column.appendU64(&col0, 100u64)?
+  let col2 = Column.appendU64(&col1, 200u64)?
+  let col3 = Column.appendU64(&col2, 300u64)?
+  let col4 = Column.appendU64(&col3, 400u64)?
 
   // Add null, then scalar, then another null
-  let col5 = Column.appendNullU64(&col4) ?
-  let col6 = Column.appendU64(&col5, 500u64) ?
-  let col7 = Column.appendNullU64(&col6) ?
+  let col5 = Column.appendNullU64(&col4)?
+  let col6 = Column.appendU64(&col5, 500u64)?
+  let col7 = Column.appendNullU64(&col6)?
 
-  let v0 = Column.getU64(&col7, 0) ?
-  let v1 = Column.getU64(&col7, 1) ?
-  let v2 = Column.getU64(&col7, 2) ?
-  let v3 = Column.getU64(&col7, 3) ?
-  let v5 = Column.getU64(&col7, 5) ?
+  let v0 = Column.getU64(&col7, 0)?
+  let v1 = Column.getU64(&col7, 1)?
+  let v2 = Column.getU64(&col7, 2)?
+  let v3 = Column.getU64(&col7, 3)?
+  let v5 = Column.getU64(&col7, 5)?
 
   let isNull4 = Column.isNull(&col7, 4)
   let isNull6 = Column.isNull(&col7, 6)
@@ -31,8 +31,8 @@ fn testBasicColumnWorkflow() -> Option[Bool] {
 
   // Vectorized aggregations across mixed valid and null rows
   let totalSum = Column.sum(&col7)
-  let minVal = Column.min(&col7) ?
-  let maxVal = Column.max(&col7) ?
+  let minVal = Column.min(&col7)?
+  let maxVal = Column.max(&col7)?
 
   Some(Column.length(&col7) == 7
       && Column.nullCount(&col7) == 2
@@ -53,24 +53,24 @@ fn testBasicColumnWorkflow() -> Option[Bool] {
 
 fn testFilterAndProject() -> Option[Bool] {
   let col0 = Column.createU64(8)
-  let col1 = Column.appendU64(&col0, 10u64) ?
-  let col2 = Column.appendU64(&col1, 50u64) ?
-  let col3 = Column.appendNullU64(&col2) ?
-  let col4 = Column.appendU64(&col3, 80u64) ?
-  let col5 = Column.appendU64(&col4, 25u64) ?
-  let col6 = Column.appendU64(&col5, 100u64) ?
+  let col1 = Column.appendU64(&col0, 10u64)?
+  let col2 = Column.appendU64(&col1, 50u64)?
+  let col3 = Column.appendNullU64(&col2)?
+  let col4 = Column.appendU64(&col3, 80u64)?
+  let col5 = Column.appendU64(&col4, 25u64)?
+  let col6 = Column.appendU64(&col5, 100u64)?
 
   // Filter rows where value > 30u64: should match 50u64 (row 1), 80u64 (row 3), 100u64 (row 5)
   let sel = Column.filterGt(&col6, 30u64)
   let proj = Column.project(&col6, &sel)
 
-  let p0 = Column.getU64(&proj, 0) ?
-  let p1 = Column.getU64(&proj, 1) ?
-  let p2 = Column.getU64(&proj, 2) ?
+  let p0 = Column.getU64(&proj, 0)?
+  let p1 = Column.getU64(&proj, 1)?
+  let p2 = Column.getU64(&proj, 2)?
 
   let projSum = Column.sum(&proj)
-  let projMin = Column.min(&proj) ?
-  let projMax = Column.max(&proj) ?
+  let projMin = Column.min(&proj)?
+  let projMax = Column.max(&proj)?
 
   Some(Column.length(&proj) == 3
       && Column.nullCount(&proj) == 0
@@ -89,8 +89,8 @@ fn testEmptyAndAllNullColumns() -> Option[Bool] {
   let emptyMax = Column.max(&emptyCol)
 
   let nullCol0 = Column.createU64(4)
-  let nullCol1 = Column.appendNullU64(&nullCol0) ?
-  let nullCol2 = Column.appendNullU64(&nullCol1) ?
+  let nullCol1 = Column.appendNullU64(&nullCol0)?
+  let nullCol2 = Column.appendNullU64(&nullCol1)?
   let allNullSum = Column.sum(&nullCol2)
   let allNullMin = Column.min(&nullCol2)
   let allNullMax = Column.max(&nullCol2)
@@ -105,21 +105,21 @@ fn testEmptyAndAllNullColumns() -> Option[Bool] {
 
 fn testFloatColumnWorkflow() -> Option[Bool] {
   let col0 = Column.createF64(10)
-  let col1 = Column.appendF64(&col0, 1.5) ?
-  let col2 = Column.appendF64(&col1, 2.5) ?
-  let col3 = Column.appendF64(&col2, 3.5) ?
-  let col4 = Column.appendF64(&col3, 4.5) ?
+  let col1 = Column.appendF64(&col0, 1.5)?
+  let col2 = Column.appendF64(&col1, 2.5)?
+  let col3 = Column.appendF64(&col2, 3.5)?
+  let col4 = Column.appendF64(&col3, 4.5)?
 
   // Add null, then scalar, then another null
-  let col5 = Column.appendNullF64(&col4) ?
-  let col6 = Column.appendF64(&col5, 5.5) ?
-  let col7 = Column.appendNullF64(&col6) ?
+  let col5 = Column.appendNullF64(&col4)?
+  let col6 = Column.appendF64(&col5, 5.5)?
+  let col7 = Column.appendNullF64(&col6)?
 
-  let v0 = Column.getF64(&col7, 0) ?
-  let v1 = Column.getF64(&col7, 1) ?
-  let v2 = Column.getF64(&col7, 2) ?
-  let v3 = Column.getF64(&col7, 3) ?
-  let v5 = Column.getF64(&col7, 5) ?
+  let v0 = Column.getF64(&col7, 0)?
+  let v1 = Column.getF64(&col7, 1)?
+  let v2 = Column.getF64(&col7, 2)?
+  let v3 = Column.getF64(&col7, 3)?
+  let v5 = Column.getF64(&col7, 5)?
 
   let isNull4 = Column.isNullF64(&col7, 4)
   let isNull6 = Column.isNullF64(&col7, 6)
@@ -130,8 +130,8 @@ fn testFloatColumnWorkflow() -> Option[Bool] {
 
   // Vectorized float aggregations
   let totalSum = Column.sumF64(&col7)
-  let minVal = Column.minF64(&col7) ?
-  let maxVal = Column.maxF64(&col7) ?
+  let minVal = Column.minF64(&col7)?
+  let maxVal = Column.maxF64(&col7)?
 
   Some(Column.lengthF64(&col7) == 7
       && Column.nullCountF64(&col7) == 2
@@ -152,31 +152,31 @@ fn testFloatColumnWorkflow() -> Option[Bool] {
 
 fn testFloatFilterAndProject() -> Option[Bool] {
   let col0 = Column.createF64(8)
-  let col1 = Column.appendF64(&col0, 1.0) ?
-  let col2 = Column.appendF64(&col1, 5.0) ?
-  let col3 = Column.appendNullF64(&col2) ?
-  let col4 = Column.appendF64(&col3, 8.0) ?
-  let col5 = Column.appendF64(&col4, 2.5) ?
-  let col6 = Column.appendF64(&col5, 10.0) ?
+  let col1 = Column.appendF64(&col0, 1.0)?
+  let col2 = Column.appendF64(&col1, 5.0)?
+  let col3 = Column.appendNullF64(&col2)?
+  let col4 = Column.appendF64(&col3, 8.0)?
+  let col5 = Column.appendF64(&col4, 2.5)?
+  let col6 = Column.appendF64(&col5, 10.0)?
 
   // Filter rows where value > 3.0: rows 1 (5.0), 3 (8.0), 5 (10.0)
   let selGt = Column.filterGtF64(&col6, 3.0)
   let projGt = Column.projectF64(&col6, &selGt)
 
-  let p0 = Column.getF64(&projGt, 0) ?
-  let p1 = Column.getF64(&projGt, 1) ?
-  let p2 = Column.getF64(&projGt, 2) ?
+  let p0 = Column.getF64(&projGt, 0)?
+  let p1 = Column.getF64(&projGt, 1)?
+  let p2 = Column.getF64(&projGt, 2)?
 
   let projSum = Column.sumF64(&projGt)
-  let projMin = Column.minF64(&projGt) ?
-  let projMax = Column.maxF64(&projGt) ?
+  let projMin = Column.minF64(&projGt)?
+  let projMax = Column.maxF64(&projGt)?
 
   // Filter rows where value < 3.0: rows 0 (1.0), 4 (2.5)
   let selLt = Column.filterLtF64(&col6, 3.0)
   let projLt = Column.projectF64(&col6, &selLt)
 
-  let lt0 = Column.getF64(&projLt, 0) ?
-  let lt1 = Column.getF64(&projLt, 1) ?
+  let lt0 = Column.getF64(&projLt, 0)?
+  let lt1 = Column.getF64(&projLt, 1)?
 
   Some(Column.lengthF64(&projGt) == 3
       && Column.nullCountF64(&projGt) == 0
@@ -193,23 +193,23 @@ fn testFloatFilterAndProject() -> Option[Bool] {
 
 fn testFloatVectorAddition() -> Option[Bool] {
   let colA0 = Column.createF64(4)
-  let colA1 = Column.appendF64(&colA0, 10.5) ?
-  let colA2 = Column.appendNullF64(&colA1) ?
-  let colA3 = Column.appendF64(&colA2, 30.0) ?
-  let colA4 = Column.appendF64(&colA3, 40.25) ?
+  let colA1 = Column.appendF64(&colA0, 10.5)?
+  let colA2 = Column.appendNullF64(&colA1)?
+  let colA3 = Column.appendF64(&colA2, 30.0)?
+  let colA4 = Column.appendF64(&colA3, 40.25)?
 
   let colB0 = Column.createF64(4)
-  let colB1 = Column.appendF64(&colB0, 5.5) ?
-  let colB2 = Column.appendF64(&colB1, 15.0) ?
-  let colB3 = Column.appendNullF64(&colB2) ?
-  let colB4 = Column.appendF64(&colB3, 10.75) ?
+  let colB1 = Column.appendF64(&colB0, 5.5)?
+  let colB2 = Column.appendF64(&colB1, 15.0)?
+  let colB3 = Column.appendNullF64(&colB2)?
+  let colB4 = Column.appendF64(&colB3, 10.75)?
 
-  let sumCol = Column.addF64(&colA4, &colB4) ?
+  let sumCol = Column.addF64(&colA4, &colB4)?
 
-  let r0 = Column.getF64(&sumCol, 0) ?
+  let r0 = Column.getF64(&sumCol, 0)?
   let isNull1 = Column.isNullF64(&sumCol, 1)
   let isNull2 = Column.isNullF64(&sumCol, 2)
-  let r3 = Column.getF64(&sumCol, 3) ?
+  let r3 = Column.getF64(&sumCol, 3)?
 
   let totalSum = Column.sumF64(&sumCol)
 
@@ -224,12 +224,12 @@ fn testFloatVectorAddition() -> Option[Bool] {
 
 fn testBitmapAlgebra() -> Option[Bool] {
   let col0 = Column.createF64(6)
-  let col1 = Column.appendF64(&col0, 10.0) ?
-  let col2 = Column.appendF64(&col1, 20.0) ?
-  let col3 = Column.appendF64(&col2, 30.0) ?
-  let col4 = Column.appendF64(&col3, 40.0) ?
-  let col5 = Column.appendF64(&col4, 50.0) ?
-  let col6 = Column.appendF64(&col5, 60.0) ?
+  let col1 = Column.appendF64(&col0, 10.0)?
+  let col2 = Column.appendF64(&col1, 20.0)?
+  let col3 = Column.appendF64(&col2, 30.0)?
+  let col4 = Column.appendF64(&col3, 40.0)?
+  let col5 = Column.appendF64(&col4, 50.0)?
+  let col6 = Column.appendF64(&col5, 60.0)?
 
   // Mask 1: value > 15.0 (rows 1, 2, 3, 4, 5) -> count 5
   let mask1 = Column.filterGtF64(&col6, 15.0)
@@ -253,13 +253,13 @@ fn testBitmapAlgebra() -> Option[Bool] {
   let notCount = Column.bitmapCount(&notMask, 6)
   let notProj = Column.projectF64(&col6, &notMask)
 
-  let ap0 = Column.getF64(&andProj, 0) ?
-  let ap1 = Column.getF64(&andProj, 1) ?
-  let ap2 = Column.getF64(&andProj, 2) ?
+  let ap0 = Column.getF64(&andProj, 0)?
+  let ap1 = Column.getF64(&andProj, 1)?
+  let ap2 = Column.getF64(&andProj, 2)?
 
-  let np0 = Column.getF64(&notProj, 0) ?
-  let np1 = Column.getF64(&notProj, 1) ?
-  let np2 = Column.getF64(&notProj, 2) ?
+  let np0 = Column.getF64(&notProj, 0)?
+  let np1 = Column.getF64(&notProj, 1)?
+  let np2 = Column.getF64(&notProj, 2)?
 
   Some(count1 == 5
       && count2 == 4
@@ -283,8 +283,8 @@ fn testEmptyAndAllNullFloatColumns() -> Option[Bool] {
   let emptyMax = Column.maxF64(&emptyCol)
 
   let nullCol0 = Column.createF64(4)
-  let nullCol1 = Column.appendNullF64(&nullCol0) ?
-  let nullCol2 = Column.appendNullF64(&nullCol1) ?
+  let nullCol1 = Column.appendNullF64(&nullCol0)?
+  let nullCol2 = Column.appendNullF64(&nullCol1)?
   let allNullSum = Column.sumF64(&nullCol2)
   let allNullMin = Column.minF64(&nullCol2)
   let allNullMax = Column.maxF64(&nullCol2)
@@ -299,35 +299,35 @@ fn testEmptyAndAllNullFloatColumns() -> Option[Bool] {
 
 fn testIntegerSortingAndBinarySearch() -> Option[Bool] {
   let col0 = Column.createU64(7)
-  let col1 = Column.appendU64(&col0, 40u64) ?
-  let col2 = Column.appendU64(&col1, 10u64) ?
-  let col3 = Column.appendNullU64(&col2) ?
-  let col4 = Column.appendU64(&col3, 30u64) ?
-  let col5 = Column.appendU64(&col4, 20u64) ?
-  let col6 = Column.appendNullU64(&col5) ?
-  let col7 = Column.appendU64(&col6, 50u64) ?
+  let col1 = Column.appendU64(&col0, 40u64)?
+  let col2 = Column.appendU64(&col1, 10u64)?
+  let col3 = Column.appendNullU64(&col2)?
+  let col4 = Column.appendU64(&col3, 30u64)?
+  let col5 = Column.appendU64(&col4, 20u64)?
+  let col6 = Column.appendNullU64(&col5)?
+  let col7 = Column.appendU64(&col6, 50u64)?
 
   // Compute sorted permutation indices (ASC NULLS LAST)
   let perm = Column.sortIndices(&col7)
-  let s0 = Buffer.readU64(&perm, 0) ?
-  let s1 = Buffer.readU64(&perm, 8) ?
-  let s2 = Buffer.readU64(&perm, 16) ?
-  let s3 = Buffer.readU64(&perm, 24) ?
-  let s4 = Buffer.readU64(&perm, 32) ?
+  let s0 = Buffer.readU64(&perm, 0)?
+  let s1 = Buffer.readU64(&perm, 8)?
+  let s2 = Buffer.readU64(&perm, 16)?
+  let s3 = Buffer.readU64(&perm, 24)?
+  let s4 = Buffer.readU64(&perm, 32)?
 
   // Binary search over valid portion
-  let found30 = Column.binarySearch(&col7, &perm, 30u64) ?
-  let found10 = Column.binarySearch(&col7, &perm, 10u64) ?
-  let found50 = Column.binarySearch(&col7, &perm, 50u64) ?
+  let found30 = Column.binarySearch(&col7, &perm, 30u64)?
+  let found10 = Column.binarySearch(&col7, &perm, 10u64)?
+  let found50 = Column.binarySearch(&col7, &perm, 50u64)?
   let notFound = Column.binarySearch(&col7, &perm, 99u64)
 
   // Gather rows in sorted permutation order
   let sortedCol = Column.gather(&col7, &perm)
-  let g0 = Column.getU64(&sortedCol, 0) ?
-  let g1 = Column.getU64(&sortedCol, 1) ?
-  let g2 = Column.getU64(&sortedCol, 2) ?
-  let g3 = Column.getU64(&sortedCol, 3) ?
-  let g4 = Column.getU64(&sortedCol, 4) ?
+  let g0 = Column.getU64(&sortedCol, 0)?
+  let g1 = Column.getU64(&sortedCol, 1)?
+  let g2 = Column.getU64(&sortedCol, 2)?
+  let g3 = Column.getU64(&sortedCol, 3)?
+  let g4 = Column.getU64(&sortedCol, 4)?
   let gNull5 = Column.isNull(&sortedCol, 5)
   let gNull6 = Column.isNull(&sortedCol, 6)
   let gatheredSum = Column.sum(&sortedCol)
@@ -355,35 +355,35 @@ fn testIntegerSortingAndBinarySearch() -> Option[Bool] {
 
 fn testFloatSortingAndBinarySearch() -> Option[Bool] {
   let col0 = Column.createF64(7)
-  let col1 = Column.appendF64(&col0, 40.5) ?
-  let col2 = Column.appendF64(&col1, 10.25) ?
-  let col3 = Column.appendNullF64(&col2) ?
-  let col4 = Column.appendF64(&col3, 30.0) ?
-  let col5 = Column.appendF64(&col4, 20.75) ?
-  let col6 = Column.appendNullF64(&col5) ?
-  let col7 = Column.appendF64(&col6, 50.125) ?
+  let col1 = Column.appendF64(&col0, 40.5)?
+  let col2 = Column.appendF64(&col1, 10.25)?
+  let col3 = Column.appendNullF64(&col2)?
+  let col4 = Column.appendF64(&col3, 30.0)?
+  let col5 = Column.appendF64(&col4, 20.75)?
+  let col6 = Column.appendNullF64(&col5)?
+  let col7 = Column.appendF64(&col6, 50.125)?
 
   // Compute sorted permutation indices (ASC NULLS LAST)
   let perm = Column.sortIndicesF64(&col7)
-  let s0 = Buffer.readU64(&perm, 0) ?
-  let s1 = Buffer.readU64(&perm, 8) ?
-  let s2 = Buffer.readU64(&perm, 16) ?
-  let s3 = Buffer.readU64(&perm, 24) ?
-  let s4 = Buffer.readU64(&perm, 32) ?
+  let s0 = Buffer.readU64(&perm, 0)?
+  let s1 = Buffer.readU64(&perm, 8)?
+  let s2 = Buffer.readU64(&perm, 16)?
+  let s3 = Buffer.readU64(&perm, 24)?
+  let s4 = Buffer.readU64(&perm, 32)?
 
   // Binary search over valid portion
-  let found30 = Column.binarySearchF64(&col7, &perm, 30.0) ?
-  let found10 = Column.binarySearchF64(&col7, &perm, 10.25) ?
-  let found50 = Column.binarySearchF64(&col7, &perm, 50.125) ?
+  let found30 = Column.binarySearchF64(&col7, &perm, 30.0)?
+  let found10 = Column.binarySearchF64(&col7, &perm, 10.25)?
+  let found50 = Column.binarySearchF64(&col7, &perm, 50.125)?
   let notFound = Column.binarySearchF64(&col7, &perm, 99.9)
 
   // Gather rows in sorted permutation order
   let sortedCol = Column.gatherF64(&col7, &perm)
-  let g0 = Column.getF64(&sortedCol, 0) ?
-  let g1 = Column.getF64(&sortedCol, 1) ?
-  let g2 = Column.getF64(&sortedCol, 2) ?
-  let g3 = Column.getF64(&sortedCol, 3) ?
-  let g4 = Column.getF64(&sortedCol, 4) ?
+  let g0 = Column.getF64(&sortedCol, 0)?
+  let g1 = Column.getF64(&sortedCol, 1)?
+  let g2 = Column.getF64(&sortedCol, 2)?
+  let g3 = Column.getF64(&sortedCol, 3)?
+  let g4 = Column.getF64(&sortedCol, 4)?
   let gNull5 = Column.isNullF64(&sortedCol, 5)
   let gNull6 = Column.isNullF64(&sortedCol, 6)
   let gatheredSum = Column.sumF64(&sortedCol)

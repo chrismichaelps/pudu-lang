@@ -28,7 +28,7 @@ export fn readU64(buf: &Buffer, offset: Int) -> Option[UInt64] {
 ///
 /// Returns an updated buffer snapshot, or `None` if the write spans beyond buffer capacity.
 export fn writeU64(buf: &Buffer, offset: Int, value: UInt64) -> Option[Buffer] {
-  let updated = bufferWriteU64(buf.data, offset, value) ?
+  let updated = bufferWriteU64(buf.data, offset, value)?
   Some(Buffer{data: updated})
 }
 
@@ -45,7 +45,7 @@ export fn scanU64(buf: &Buffer, offset: Int, count: Int, needle: UInt64) -> Opti
 /// Returns the updated destination buffer, or `None` if any offset or length
 /// violates memory boundaries.
 export fn copy(src: &Buffer, srcOff: Int, dst: &Buffer, dstOff: Int, len: Int) -> Option[Buffer] {
-  let updated = bufferCopy(src.data, srcOff, dst.data, dstOff, len) ?
+  let updated = bufferCopy(src.data, srcOff, dst.data, dstOff, len)?
   Some(Buffer{data: updated})
 }
 
@@ -70,7 +70,7 @@ export fn readI64(buf: &Buffer, offset: Int) -> Option[Int64] {
 ///
 /// Returns an updated buffer snapshot, or `None` if the write spans beyond buffer capacity.
 export fn writeI64(buf: &Buffer, offset: Int, value: Int64) -> Option[Buffer] {
-  let updated = bufferWriteI64(buf.data, offset, value) ?
+  let updated = bufferWriteI64(buf.data, offset, value)?
   Some(Buffer{data: updated})
 }
 
@@ -87,7 +87,7 @@ export fn readF64(buf: &Buffer, offset: Int) -> Option[Float64] {
 /// Utilizes hardware bit-casting directly into machine register representation.
 /// Returns an updated buffer snapshot, or `None` if the write spans beyond buffer capacity.
 export fn writeF64(buf: &Buffer, offset: Int, value: Float64) -> Option[Buffer] {
-  let updated = bufferWriteF64(buf.data, offset, value) ?
+  let updated = bufferWriteF64(buf.data, offset, value)?
   Some(Buffer{data: updated})
 }
 
@@ -102,7 +102,7 @@ export fn readU32(buf: &Buffer, offset: Int) -> Option[UInt32] {
 ///
 /// Returns an updated buffer snapshot, or `None` if the write spans beyond buffer capacity.
 export fn writeU32(buf: &Buffer, offset: Int, value: UInt32) -> Option[Buffer] {
-  let updated = bufferWriteU32(buf.data, offset, value) ?
+  let updated = bufferWriteU32(buf.data, offset, value)?
   Some(Buffer{data: updated})
 }
 
@@ -111,7 +111,7 @@ export fn writeU32(buf: &Buffer, offset: Int, value: UInt32) -> Option[Buffer] {
 /// Dispatches directly to contiguous memory block initialization (memset semantics).
 /// Returns an updated buffer snapshot, or `None` if the fill range exceeds buffer bounds.
 export fn fill(buf: &Buffer, offset: Int, len: Int, byte: UInt8) -> Option[Buffer] {
-  let updated = bufferFill(buf.data, offset, len, byte) ?
+  let updated = bufferFill(buf.data, offset, len, byte)?
   Some(Buffer{data: updated})
 }
 

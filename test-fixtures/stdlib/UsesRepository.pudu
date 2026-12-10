@@ -162,10 +162,10 @@ export fn main() -> Int {
 
 /// One row as a person, which is a pure function of the result and the row.
 fn personAt(result: Driver.Rows, row: Int) -> Result[Person, Repository.RowError] {
-  let id = Repository.whole(&result, row, "id") ?
-  let name = Repository.text(&result, row, "name") ?
-  let active = Repository.truth(&result, row, "active") ?
-  let nickname = Repository.optionalText(&result, row, "nickname") ?
+  let id = Repository.whole(&result, row, "id")?
+  let name = Repository.text(&result, row, "name")?
+  let active = Repository.truth(&result, row, "active")?
+  let nickname = Repository.optionalText(&result, row, "nickname")?
   Ok(Person{id: id, name: name, active: active, nickname: nickname})
 }
 

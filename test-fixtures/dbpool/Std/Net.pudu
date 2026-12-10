@@ -28,26 +28,26 @@ fn store(connection: &Connection, held: State) -> Result[(), NetError] {
 }
 
 export fn receiveWithin(connection: &Connection, count: Int, _wait: Int) -> Result[Option[Bytes], NetError] {
-  let held = state(connection) ?
+  let held = state(connection)?
   if held.closed { return Err(Closed) }
   let bytes = held.pending.take(count)
-  store(connection, State{..held, pending: held.pending.drop(bytes.length())}) ?
+  store(connection, State{..held, pending: held.pending.drop(bytes.length())})?
   if bytes.isEmpty() { Ok(None) } else { Ok(Some(bytes)) }
 }
 
 export fn send(connection: &Connection, bytes: &Bytes) -> Result[(), NetError] {
-  let held = state(connection) ?
+  let held = state(connection)?
   if held.closed { return Err(Closed) }
   var rest = *bytes
   var kinds = held.kinds
   var answer = held.pending
   while !rest.isEmpty() {
-    let read = Result.mapErr(Wire.readMessage(&rest), protocol) ?
+    let read = Result.mapErr(Wire.readMessage(&rest), protocol)?
     rest = read[1]
     kinds = kinds.push(read[0].kind)
     if read[0].kind == "Q" {
       if !held.answering {
-        store(connection, State{..held, kinds: kinds, closed: true}) ?
+        store(connection, State{..held, kinds: kinds, closed: true})?
         return Err(Closed)
       }
       answer = answer.concat(Wire.frame("C", &Wire.cString("SELECT 1"))).concat(Wire.frame("Z", &bytesOf([73u8])))
@@ -57,7 +57,7 @@ export fn send(connection: &Connection, bytes: &Bytes) -> Result[(), NetError] {
 }
 
 export fn close(connection: &Connection) -> Result[(), NetError] {
-  let held = state(connection) ?
+  let held = state(connection)?
   store(connection, State{..held, closed: true})
 }
 

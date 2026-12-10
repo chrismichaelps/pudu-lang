@@ -35,7 +35,7 @@ type Published = { tag: Str, at: Str, author: Str, notes: Str }
 /// publication when there is one, and the tagged commit's date otherwise.
 /// `None` when GitHub cannot list the tags.
 export fn read(source: &Source.Source, repository: &Index.Repository, after: Option[Str]) -> Option[Releases] {
-  let listed = J.decoded(Source.text(source, API + repository.path + "/tags?per_page=100", &Source.changing())) ?
+  let listed = J.decoded(Source.text(source, API + repository.path + "/tags?per_page=100", &Source.changing()))?
   let floor = Option.andThen(after, |text: Str| Result.ok(Semver.parse(text)))
   var tags: Array[Tag] = []
   for item in J.items(&listed) {
@@ -72,8 +72,8 @@ export fn read(source: &Source.Source, repository: &Index.Repository, after: Opt
 
 /// The manifest at a tag's commit, when it names this package and the tag's version.
 fn manifestAt(source: &Source.Source, repository: &Index.Repository, tag: &Tag, name: Str) -> Option[(Manifest, Array[(Str, Str)])] {
-  let body = Source.text(source, RAW + repository.path + "/" + tag.commit + "/pudu.toml", &Source.immutable()) ?
-  let document = Result.ok(TomlRead.read(body)) ?
+  let body = Source.text(source, RAW + repository.path + "/" + tag.commit + "/pudu.toml", &Source.immutable())?
+  let document = Result.ok(TomlRead.read(body))?
   if tomlText(&document, "package.name") != name || tomlText(&document, "package.version") != tag.text { return None }
   var dependencies: Array[(Str, Str)] = []
   for entry in Option.unwrapOr(Option.andThen(Toml.field(&document, "dependencies"), |held: Toml.Toml| Toml.asTable(&held)), []) {

@@ -428,13 +428,13 @@ fn readAnswer(received: &Bytes, held: &Limits) -> Result[Http.Response, ClientEr
   let split = received.indexOf("\r\n\r\n".toBytes())
   if split < 0 { return Err(Malformed("response head is incomplete")) }
   let head = Result.mapErr(ByteSeq.toText(&received.take(split + 4)),
-    fn(_problem) -> ClientError { Malformed("response head is not text") }) ?
+    fn(_problem) -> ClientError { Malformed("response head is not text") })?
   let response = Result.mapErr(Message.parseResponse(head),
-    fn(problem: Message.MessageError) -> ClientError { Malformed(Message.explain(&problem)) }) ?
+    fn(problem: Message.MessageError) -> ClientError { Malformed(Message.explain(&problem)) })?
   let carried = received.drop(split + 4)
   let payload = if Http.isChunked(&response.headers) {
     Result.mapErr(Message.decodeChunkedBytes(&carried, held.bodyBytes),
-      fn(problem: Message.MessageError) -> ClientError { Malformed(Message.explain(&problem)) }) ?
+      fn(problem: Message.MessageError) -> ClientError { Malformed(Message.explain(&problem)) })?
   } else { carried }
   if payload.length() > held.bodyBytes { return Err(TooLarge(held.bodyBytes)) }
   Ok(Http.Response{..response, body: Result.unwrapOr(ByteSeq.toText(&payload), ""), binaryBody: Some(payload)})

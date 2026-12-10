@@ -65,7 +65,7 @@ export fn submitFor[T](target: &Pool, job: fn() -> T) -> Result[Future.Future[T]
   enqueue(target, Job {
       run: fn() -> () { let _kept = Future.fulfil(&pending, job()) },
       crashed: fn(problem: Concurrent.ConcurrentError) -> () { let _failed = Future.fail(&pending, problem) }
-    }) ?
+    })?
   Ok(pending)
 }
 
@@ -84,7 +84,7 @@ export fn size(source: &Pool) -> Int { source.workers.length() }
 /// the first crash among jobs submitted without a future.
 export fn shutdown(target: &Pool) -> Result[(), Concurrent.ConcurrentError] {
   let _closed = Channel.close(&target.jobs)
-  Concurrent.joinAll(&target.workers) ?
+  Concurrent.joinAll(&target.workers)?
   match Sync.get(&target.crash) {
     case Ok(Some(problem)) => Err(problem)
     case Ok(None) => Ok(())

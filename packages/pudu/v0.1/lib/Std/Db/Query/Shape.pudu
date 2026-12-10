@@ -112,16 +112,16 @@ export fn everythingFrom(table: Str) -> Select {
 /// Everything that could be a name is checked here, in one place, rather than
 /// at each of the calls that put the query together.
 export fn select(query: &Select) -> Result[Statement, QueryError] {
-  let table = Query.name(query.from) ?
-  let chosen = columnList(&query.columns) ?
+  let table = Query.name(query.from)?
+  let chosen = columnList(&query.columns)?
   var built = Query.text(
     (if query.distinct { "select distinct " } else { "select " }) + chosen + " from " + table
   )
-  built = withJoins(&built, &query.joins) ?
-  built = withConditions(&built, &query.conditions, "where", "and") ?
-  built = withGrouping(&built, &query.groupBy) ?
-  built = withConditions(&built, &query.having, "having", "and") ?
-  built = withOrdering(&built, &query.orderBy) ?
+  built = withJoins(&built, &query.joins)?
+  built = withConditions(&built, &query.conditions, "where", "and")?
+  built = withGrouping(&built, &query.groupBy)?
+  built = withConditions(&built, &query.having, "having", "and")?
+  built = withOrdering(&built, &query.orderBy)?
   built = withBound(&built, &query.bound)
   Ok(withLocking(&built, query.locking))
 }
@@ -275,7 +275,7 @@ fn columnList(columns: &Array[Selected]) -> Result[Str, QueryError] {
   } else {
     var listed: Array[Str] = []
     for item in columns {
-      let checked = checkedSelected(&item) ?
+      let checked = checkedSelected(&item)?
       listed = listed.push(checked)
     }
     Ok(listed.join(", "))
@@ -307,7 +307,7 @@ fn aggregateChecked(written: Str, mark: Int) -> Result[Str, QueryError] {
       Err(BadName(written))
     } else {
       let inside = rest.take(closing).trim()
-      if inside != "*" { qualifiedName(inside) ? }
+      if inside != "*" { qualifiedName(inside)? }
       let after = rest.drop(closing + 1).trim()
       if after.isEmpty() { Ok(written) } else { aliasOnly(after, written) }
     }
@@ -320,8 +320,8 @@ fn aliasChecked(written: Str) -> Result[Str, QueryError] {
   if mark < 0 {
     qualifiedName(written)
   } else {
-    qualifiedName(written.take(mark).trim()) ?
-    Query.name(written.drop(mark + 4).trim()) ?
+    qualifiedName(written.take(mark).trim())?
+    Query.name(written.drop(mark + 4).trim())?
     Ok(written)
   }
 }
@@ -331,7 +331,7 @@ fn aliasOnly(after: Str, whole: Str) -> Result[Str, QueryError] {
   if !after.toLower().startsWith("as ") {
     Err(BadName(whole))
   } else {
-    Query.name(after.drop(3).trim()) ?
+    Query.name(after.drop(3).trim())?
     Ok(whole)
   }
 }
@@ -339,13 +339,13 @@ fn aliasOnly(after: Str, whole: Str) -> Result[Str, QueryError] {
 fn withJoins(base: &Statement, joins: &Array[Join]) -> Result[Statement, QueryError] {
   var built = *base
   for held in joins {
-    let table = Query.name(held.table) ?
+    let table = Query.name(held.table)?
     let word = Map.getOr(&JOIN_WORDS, held.kind, "join")
     if held.kind == Cross {
       built = Query.then(&built, &Query.text(word + " " + table))
     } else {
-      let leftColumn = qualifiedName(held.leftColumn) ?
-      let rightColumn = qualifiedName(held.rightColumn) ?
+      let leftColumn = qualifiedName(held.leftColumn)?
+      let rightColumn = qualifiedName(held.rightColumn)?
       built = Query.then(
           &built,
           &Query.text(word + " " + table + " on " + leftColumn + " = " + rightColumn)
@@ -364,20 +364,20 @@ fn withConditions(
   var built = *base
   var index = 0
   while index < conditions.length() {
-    built = withCondition(&built, &conditions[index], if index == 0 { opening } else { joining }) ?
+    built = withCondition(&built, &conditions[index], if index == 0 { opening } else { joining })?
     index = index + 1
   }
   Ok(built)
 }
 
 fn withCondition(base: &Statement, held: &Condition, word: Str) -> Result[Statement, QueryError] {
-  let column = conditionColumn(held.column) ?
+  let column = conditionColumn(held.column)?
   match held.test {
     case Missing => Ok(Query.then(base, &Query.text(word + " " + column + " is null")))
     case Present => Ok(Query.then(base, &Query.text(word + " " + column + " is not null")))
     case AmongThese => Ok(amongThese(base, column, &held.values, word))
     case Compares => {
-      let comparison = Query.operator(held.comparison) ?
+      let comparison = Query.operator(held.comparison)?
       Ok(Query.withValue(base, word + " " + column + " " + comparison, held.value))
     }
   }
@@ -419,7 +419,7 @@ fn withGrouping(base: &Statement, columns: &Array[Str]) -> Result[Statement, Que
   } else {
     var listed: Array[Str] = []
     for column in columns {
-      let checked = qualifiedName(column) ?
+      let checked = qualifiedName(column)?
       listed = listed.push(checked)
     }
     Ok(Query.then(base, &Query.text("group by " + listed.join(", "))))
@@ -432,7 +432,7 @@ fn withOrdering(base: &Statement, ordering: &Array[Ordering]) -> Result[Statemen
   } else {
     var listed: Array[Str] = []
     for held in ordering {
-      let checked = qualifiedName(held.column) ?
+      let checked = qualifiedName(held.column)?
       listed = listed.push(
         checked + (if held.descending { " desc" } else { " asc" })
           + (if held.nothingFirst { " nulls first" } else { " nulls last" })

@@ -66,12 +66,12 @@ const MAX_DEPTH: Int = 512
 export fn decode(source: Str) -> Result[Tag, XmlError] {
   if let Some(tag) = xmlDecode(source) { return Ok(tag) }
   let chars = source.chars()
-  var index = skipProlog(&chars, 0) ?
+  var index = skipProlog(&chars, 0)?
   index = skipSpace(&chars, index)
   if index >= chars.length() {
     return Err(NoRootElement)
   }
-  let parsed = parseElement(&chars, index, 1) ?
+  let parsed = parseElement(&chars, index, 1)?
   Ok(parsed[0])
 }
 
@@ -86,10 +86,10 @@ fn skipProlog(chars: &Array[Char], from: Int) -> Result[Int, XmlError] {
     }
     let next = chars[index + 1]
     if next == '?' {
-      index = afterMarker(chars, index, "?>") ?
+      index = afterMarker(chars, index, "?>")?
     } else if next == '!' {
       if startsWith(chars, index, "<!--") {
-        index = afterMarker(chars, index, "-->") ?
+        index = afterMarker(chars, index, "-->")?
       } else if startsWith(chars, index, "<!DOCTYPE") {
         return Err(Malformed(index, "a document type declaration is not read here"))
       } else {
@@ -229,18 +229,18 @@ fn parseElement(chars: &Array[Char], from: Int, depth: Int) -> Result[(Tag, Int)
       return Ok((Tag{name: name, attributes: attributes, children: inside}, after + 1))
     }
     if startsWith(chars, index, "<!--") {
-      index = afterMarker(chars, index, "-->") ?
+      index = afterMarker(chars, index, "-->")?
     } else if startsWith(chars, index, "<![CDATA[") {
-      let end = afterMarker(chars, index, "]]>") ?
+      let end = afterMarker(chars, index, "]]>")?
       // Held exactly as written: the whole point of CDATA is that nothing in
       // it is a reference or a tag.
       inside = inside.push(Content(sliceOf(chars, index + 9, end - 3)))
       index = end
     } else if startsWith(chars, index, "<?") {
-      index = afterMarker(chars, index, "?>") ?
+      index = afterMarker(chars, index, "?>")?
     } else if chars[index] == '<' {
       if depth >= MAX_DEPTH { return Err(TooDeep(index)) }
-      let nested = parseElement(chars, index, depth + 1) ?
+      let nested = parseElement(chars, index, depth + 1)?
       inside = inside.push(Element(nested[0]))
       index = nested[1]
     } else {
@@ -464,7 +464,7 @@ export fn path(tag: &Tag, dotted: Str) -> Option[Tag] {
   var current = *tag
   var index = 0
   while index < names.length() {
-    current = child(&current, names[index]) ?
+    current = child(&current, names[index])?
     index = index + 1
   }
   Some(current)

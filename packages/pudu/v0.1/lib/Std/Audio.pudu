@@ -109,7 +109,7 @@ export fn format(sampleRate: Int, channels: Int) -> Result[Format, AudioError] {
 
 /// Silent audio of a whole number of frames.
 export fn silence(shape: &Format, frames: Int) -> Result[Pcm, AudioError] {
-  formatAdmitted(shape) ?
+  formatAdmitted(shape)?
   if frames < 0 {
     Err(NegativeFrames(frames))
   } else if frames > DEFAULT_SAMPLE_BUDGET / shape.channels {
@@ -122,7 +122,7 @@ export fn silence(shape: &Format, frames: Int) -> Result[Pcm, AudioError] {
 /// Audio from interleaved samples, refusing a partial frame or a sample that
 /// does not fit in 16 bits.
 export fn fromSamples(shape: &Format, values: Array[Int]) -> Result[Pcm, AudioError] {
-  formatAdmitted(shape) ?
+  formatAdmitted(shape)?
   let count = values.length()
   if count % shape.channels != 0 {
     Err(MisalignedSamples(count, shape.channels))
@@ -183,7 +183,7 @@ export fn sampleAt(source: &Pcm, frame: Int, channel: Int) -> Option[Int] {
 /// after hours of playback is exactly where it should be rather than where
 /// repeated binary fractions of a second drifted to.
 export fn seconds(shape: &Format, frames: Int) -> Result[Seconds, AudioError] {
-  formatAdmitted(shape) ?
+  formatAdmitted(shape)?
   if frames < 0 {
     Err(NegativeFrames(frames))
   } else {
@@ -194,7 +194,7 @@ export fn seconds(shape: &Format, frames: Int) -> Result[Seconds, AudioError] {
 
 /// The frame at a time given in seconds as a fraction, rounded down.
 export fn framesAt(shape: &Format, numerator: Int, denominator: Int) -> Result[Int, AudioError] {
-  formatAdmitted(shape) ?
+  formatAdmitted(shape)?
   if denominator <= 0 || numerator < 0 {
     Err(InvalidTime(numerator, denominator))
   } else {
@@ -213,7 +213,7 @@ export fn framesAt(shape: &Format, numerator: Int, denominator: Int) -> Result[I
 /// gain is symmetric for positive and negative samples and never wraps. Unity
 /// and zero gain touch no samples.
 export fn gain(source: &Pcm, amount: Int) -> Result[Pcm, AudioError] {
-  admitted(source) ?
+  admitted(source)?
   if amount < 0 || amount > MAX_GAIN {
     Err(InvalidGain(amount))
   } else if amount == UNITY_GAIN {
@@ -245,8 +245,8 @@ export fn gain(source: &Pcm, amount: Int) -> Result[Pcm, AudioError] {
 /// sound into a long bed keeps the bed's length; the bed's remaining bytes are
 /// carried without visiting their samples.
 export fn mix(first: &Pcm, second: &Pcm) -> Result[Pcm, AudioError] {
-  admitted(first) ?
-  admitted(second) ?
+  admitted(first)?
+  admitted(second)?
   if first.format != second.format {
     Err(FormatMismatch)
   } else {
@@ -279,7 +279,7 @@ export fn mix(first: &Pcm, second: &Pcm) -> Result[Pcm, AudioError] {
 /// This is the pull contract a render slice keeps: the caller receives the
 /// number of frames it asked for, never fewer, and the request is bounded.
 export fn slice(source: &Pcm, start: Int, frames: Int) -> Result[Pcm, AudioError] {
-  admitted(source) ?
+  admitted(source)?
   if start < 0 {
     Err(NegativeFrames(start))
   } else if frames < 0 {
@@ -300,8 +300,8 @@ export fn slice(source: &Pcm, start: Int, frames: Int) -> Result[Pcm, AudioError
 
 /// One stream followed by another of the same format.
 export fn append(first: &Pcm, second: &Pcm) -> Result[Pcm, AudioError] {
-  admitted(first) ?
-  admitted(second) ?
+  admitted(first)?
+  admitted(second)?
   let total = (Bytes.length(&first.data) + Bytes.length(&second.data)) / 2
   if first.format != second.format {
     Err(FormatMismatch)
@@ -317,7 +317,7 @@ export fn append(first: &Pcm, second: &Pcm) -> Result[Pcm, AudioError] {
 /// Forty-four header bytes followed by the sample bytes, with every size field
 /// derived from the samples so the document cannot disagree with itself.
 export fn encodeWav(source: &Pcm) -> Result[Bytes, AudioError] {
-  admitted(source) ?
+  admitted(source)?
   let channels = source.format.channels
   let dataBytes = Bytes.length(&source.data)
   Ok(Bytes.join(&[
@@ -371,7 +371,7 @@ export fn decodeWavWithin(document: &Bytes, maxSamples: Int) -> Result[Pcm, Audi
       let blockAlign = word16At(document, body + 12)
       let bits = word16At(document, body + 14)
       if tag != 1 || bits != 16 { return Err(UnsupportedWav(tag, bits)) }
-      let admittedShape = format(rate, channels) ?
+      let admittedShape = format(rate, channels)?
       if blockAlign != channels * 2 || byteRate != rate * channels * 2 {
         return Err(MalformedWav(InconsistentFormat))
       }
@@ -400,8 +400,8 @@ export fn decodeWavWithin(document: &Bytes, maxSamples: Int) -> Result[Pcm, Audi
 /// holds the last sample. Every host produces the same samples, and converting
 /// to the same rate returns the audio unchanged.
 export fn resample(source: &Pcm, sampleRate: Int) -> Result[Pcm, AudioError] {
-  admitted(source) ?
-  let target = format(sampleRate, source.format.channels) ?
+  admitted(source)?
+  let target = format(sampleRate, source.format.channels)?
   if sampleRate == source.format.sampleRate {
     Ok(*source)
   } else {
@@ -435,9 +435,9 @@ export fn resample(source: &Pcm, sampleRate: Int) -> Result[Pcm, AudioError] {
 
 /// Mono audio averaging every channel of each frame, rounded half away from zero.
 export fn downmix(source: &Pcm) -> Result[Pcm, AudioError] {
-  admitted(source) ?
+  admitted(source)?
   let channels = source.format.channels
-  let mono = format(source.format.sampleRate, 1) ?
+  let mono = format(source.format.sampleRate, 1)?
   if channels == 1 {
     Ok(*source)
   } else {
@@ -460,8 +460,8 @@ export fn downmix(source: &Pcm) -> Result[Pcm, AudioError] {
 
 /// Mono audio copied into every channel of a wider format.
 export fn upmix(source: &Pcm, channels: Int) -> Result[Pcm, AudioError] {
-  admitted(source) ?
-  let wide = format(source.format.sampleRate, channels) ?
+  admitted(source)?
+  let wide = format(source.format.sampleRate, channels)?
   if source.format.channels != 1 {
     Err(FormatMismatch)
   } else {
@@ -480,9 +480,9 @@ export fn upmix(source: &Pcm, channels: Int) -> Result[Pcm, AudioError] {
 /// Audio whose channel `k` is the source's channel `order[k]`, so channels are
 /// reordered, duplicated, or dropped by naming them.
 export fn remap(source: &Pcm, order: &Array[Int]) -> Result[Pcm, AudioError] {
-  admitted(source) ?
+  admitted(source)?
   let channels = source.format.channels
-  let shape = format(source.format.sampleRate, order.length()) ?
+  let shape = format(source.format.sampleRate, order.length())?
   for picked in order {
     if picked < 0 || picked >= channels { return Err(InvalidChannelMap(picked)) }
   }
@@ -505,12 +505,12 @@ fn roundedRatio(numerator: Int, denominator: Int) -> Int {
 }
 
 fn formatAdmitted(shape: &Format) -> Result[(), AudioError] {
-  format(shape.sampleRate, shape.channels) ?
+  format(shape.sampleRate, shape.channels)?
   Ok(())
 }
 
 fn admitted(source: &Pcm) -> Result[(), AudioError] {
-  formatAdmitted(&source.format) ?
+  formatAdmitted(&source.format)?
   let length = Bytes.length(&source.data)
   if length % (2 * source.format.channels) != 0 {
     Err(MisalignedSamples(length / 2, source.format.channels))

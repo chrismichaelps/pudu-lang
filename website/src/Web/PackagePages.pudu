@@ -89,7 +89,7 @@ fn missing(pages: &Pages, asked: &Route.Request) -> Http.Response {
 fn found(pages: &Pages, asked: &Route.Request, tab: Str, file: Str) -> Option[Packages.Project] {
   let handle = Option.unwrapOr(Route.param(asked, "handle"), "")
   if !handle.startsWith("@") { return None }
-  let project = Packages.find(&pages.packages, handle, Option.unwrapOr(Route.param(asked, "project"), "")) ?
+  let project = Packages.find(&pages.packages, handle, Option.unwrapOr(Route.param(asked, "project"), ""))?
   let fill = pages.detail
   Some(fill(project, tab, file))
 }

@@ -44,7 +44,7 @@ export fn shipped(path: Str) -> Bool {
 /// `None` when GitHub cannot list the tree.
 export fn listed(source: &Source.Source, path: Str, commit: Str) -> Option[Array[Str]] {
   if path.isEmpty() || commit.isEmpty() { return None }
-  let tree = J.decoded(Source.text(source, API + path + "/git/trees/" + commit + "?recursive=1", &Source.immutable())) ?
+  let tree = J.decoded(Source.text(source, API + path + "/git/trees/" + commit + "?recursive=1", &Source.immutable()))?
   var found: Array[Str] = []
   for item in J.list(&tree, "tree") {
     let name = J.text(&item, "path")
@@ -73,7 +73,7 @@ export fn body(source: &Source.Source, path: Str, commit: Str, file: Str) -> Opt
 /// none, and the Docs tab then says it has no reference for the release.
 export fn catalogue(source: &Source.Source, path: Str, tag: Str) -> Option[Catalog.Catalog] {
   if path.isEmpty() || tag.isEmpty() { return None }
-  let text = Source.text(source, "https://github.com/" + path + "/releases/download/" + Url.encodeComponent(tag) + "/pudu-api.json", &Source.changing()) ?
+  let text = Source.text(source, "https://github.com/" + path + "/releases/download/" + Url.encodeComponent(tag) + "/pudu-api.json", &Source.changing())?
   match Catalog.parse(text) {
     case Ok(found) => Some(found)
     case Err(_) => None
@@ -88,11 +88,11 @@ export fn catalogue(source: &Source.Source, path: Str, tag: Str) -> Option[Catal
 /// left out rather than failing the page. `None` when no declaration is found.
 export fn derived(source: &Source.Source, path: Str, commit: Str, root: Str) -> Option[Catalog.Catalog] {
   if root.isEmpty() { return None }
-  let files = listed(source, path, commit) ?
+  let files = listed(source, path, commit)?
   let wanted = List.take(&files.filter(|file: Str| ofRoot(file, root)), MOST_SOURCES)
   let shared = *source
   let readOne = fn(file: Str) -> Option[Declarations.Declared] {
-    let text = Source.text(&shared, Release.RAW + path + "/" + commit + "/" + file.split("/").map(|part: Str| Url.encodeComponent(part)).join("/"), &Source.immutable()) ?
+    let text = Source.text(&shared, Release.RAW + path + "/" + commit + "/" + file.split("/").map(|part: Str| Url.encodeComponent(part)).join("/"), &Source.immutable())?
     Declarations.read(text)
   }
   let read = match Concurrent.mapBounded(&wanted, SOURCE_WORKERS, readOne) {

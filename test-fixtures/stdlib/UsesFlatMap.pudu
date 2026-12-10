@@ -7,7 +7,7 @@ fn buildBulk(count: Int) -> Option[FlatMap.FlatMap[Int]] {
   var bulk: FlatMap.FlatMap[Int] = FlatMap.empty(16)
   var i = 0
   while i < count {
-    let k = convertInteger[UInt64](i) ?
+    let k = convertInteger[UInt64](i)?
     bulk = FlatMap.insert(&bulk, k, i * 10)
     i = i + 1
   }
@@ -17,7 +17,7 @@ fn buildBulk(count: Int) -> Option[FlatMap.FlatMap[Int]] {
 fn verifyBulk(bulk: &FlatMap.FlatMap[Int], count: Int) -> Option[Bool] {
   var j = 0
   while j < count {
-    let k = convertInteger[UInt64](j) ?
+    let k = convertInteger[UInt64](j)?
     if FlatMap.getOr(bulk, k, -1) != j * 10 { return Some(false) }
     if !FlatMap.containsKey(bulk, k) { return Some(false) }
     j = j + 1
@@ -29,7 +29,7 @@ fn deleteEvens(bulk: &FlatMap.FlatMap[Int], count: Int) -> Option[FlatMap.FlatMa
   var current = *bulk
   var j = 0
   while j < count {
-    let k = convertInteger[UInt64](j) ?
+    let k = convertInteger[UInt64](j)?
     current = FlatMap.remove(&current, k)
     j = j + 2
   }
@@ -39,7 +39,7 @@ fn deleteEvens(bulk: &FlatMap.FlatMap[Int], count: Int) -> Option[FlatMap.FlatMa
 fn verifyEvensDeletedOddsRetained(target: &FlatMap.FlatMap[Int], count: Int) -> Option[Bool] {
   var j = 0
   while j < count {
-    let k = convertInteger[UInt64](j) ?
+    let k = convertInteger[UInt64](j)?
     if j % 2 == 0 {
       if FlatMap.containsKey(target, k) { return Some(false) }
       if Option.isSome(&FlatMap.get(target, k)) { return Some(false) }

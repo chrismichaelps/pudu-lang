@@ -75,7 +75,7 @@ import Pudu.Type.Env
   , report
   , settleIntegerLiteral
   )
-import Pudu.Type.Unify (unify, zonk)
+import Pudu.Type.Unify (expect, unify, zonk)
 import Pudu.Type.Value
   ( Scheme (..)
   , NominalId (..)
@@ -548,7 +548,7 @@ dereferenceType spanValue operand = do
 binaryType :: Span -> Text -> Type -> Type -> Checker Type
 binaryType spanValue operator left right
   | operator == "=" = do
-      _ <- unify spanValue left right
+      _ <- expect spanValue left right
       pure UnitTypeValue
   | operator `elem` ["&&", "||"] = do
       _ <- unify spanValue boolType left
@@ -597,7 +597,7 @@ callType spanValue calleeType argumentTypes = case calleeType of
     callType spanValue inner argumentTypes
   FunctionTypeRequiring asynchronous inputs required result
     | length inputs == length argumentTypes -> do
-        _ <- sequence (zipWith (unify spanValue) inputs argumentTypes)
+        _ <- sequence (zipWith (expect spanValue) inputs argumentTypes)
         callResult asynchronous result
     {-| Fewer arguments than parameters is only a call that leaned on defaults,
         and only the trailing run of them may be left out. The count came from
@@ -605,10 +605,10 @@ callType spanValue calleeType argumentTypes = case calleeType of
         through a function value as much as for one written against the name. -}
     | length argumentTypes < length inputs
     , length argumentTypes >= requiredCount required -> do
-        _ <- sequence (zipWith (unify spanValue) inputs argumentTypes)
+        _ <- sequence (zipWith (expect spanValue) inputs argumentTypes)
         callResult asynchronous result
     | length argumentTypes < requiredCount required -> do
-        _ <- sequence (zipWith (unify spanValue) inputs argumentTypes)
+        _ <- sequence (zipWith (expect spanValue) inputs argumentTypes)
         report "E3003" spanValue
           ( "expected " <> countText (requiredCount required)
               <> ", found " <> countText (length argumentTypes)

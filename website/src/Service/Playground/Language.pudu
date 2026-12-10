@@ -135,11 +135,11 @@ fn frame(message: Json.Json) -> Str {
 }
 
 fn idOf(message: &Json.Json) -> Option[Int] {
-  let held = Json.field(message, "id") ?
+  let held = Json.field(message, "id")?
   Json.asInt(&held)
 }
 
 fn textAt(message: &Json.Json, name: Str) -> Option[Str] {
-  let held = Json.field(message, name) ?
+  let held = Json.field(message, name)?
   Json.asText(&held)
 }

@@ -434,7 +434,7 @@ export fn listenAndServe(
   port: Int,
   limit: Int
 ) -> Result[Int, ServerError] {
-  let running = start(host, port) ?
+  let running = start(host, port)?
   let served = run(target, &running, limit)
   let _stopped = stop(&running)
   served

@@ -305,7 +305,7 @@ fn shifted(reason: CsvError, by: Int) -> CsvError {
 /// column is a promise that a row's third field is the third column, and a row
 /// with a field missing quietly shifts every field after the gap.
 export fn parseTable(source: Str) -> Result[Table, CsvError] {
-  let rows = parse(source) ?
+  let rows = parse(source)?
   if rows.length() == 0 {
     Ok(Table{headers: [], rows: []})
   } else {

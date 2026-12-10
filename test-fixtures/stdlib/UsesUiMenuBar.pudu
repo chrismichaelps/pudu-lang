@@ -69,14 +69,14 @@ fn forged() -> Int {
 /// Opens a real window, installs the bar, and reads back what the platform's
 /// menu bar holds.
 fn live() -> Result[Int, Desktop.DesktopError] {
-  let plan = Desktop.plan("Pudu Menus", 200, 100, false, 20000) ?
-  let session = Desktop.open(&plan) ?
+  let plan = Desktop.plan("Pudu Menus", 200, 100, false, 20000)?
+  let session = Desktop.open(&plan)?
   var held = 0
   if Desktop.install(&session, &bar(), &keys()) == Ok(()) {
     let _pumped = Desktop.pump(&session, 50)
     if Desktop.installed(&session) == Ok(INSTALLED) { held = held + 1 }
   }
-  Desktop.close(&session) ?
+  Desktop.close(&session)?
   Ok(held)
 }
 

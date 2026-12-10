@@ -30,6 +30,8 @@ data Shape = Shape
   { shapeBrace  :: !BraceStyle
   , shapePrefix :: !Bool
   , shapeClosingBar :: !Bool
+  , shapeTernaryQuestion :: !Bool
+  , shapeTernaryColon :: !Bool
   }
 
 data BraceStyle = Record | Selection | Block

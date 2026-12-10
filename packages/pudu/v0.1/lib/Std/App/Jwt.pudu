@@ -227,10 +227,10 @@ export fn decode(token: Str, secret: &Bytes, rule: &JwtValidation, nowSeconds: I
   let payloadB64 = parts[1]
   let signatureB64 = parts[2]
 
-  let _sigVerified = verifySignature(headerB64, payloadB64, signatureB64, secret) ?
-  let _hdrVerified = verifyHeader(headerB64) ?
+  let _sigVerified = verifySignature(headerB64, payloadB64, signatureB64, secret)?
+  let _hdrVerified = verifyHeader(headerB64)?
 
-  let parsedClaims = decodePayloadClaims(payloadB64) ?
+  let parsedClaims = decodePayloadClaims(payloadB64)?
   match checkBounds(&parsedClaims, rule, nowSeconds) {
     case Some(err) => { return Err(err) }
     case None => {}
@@ -311,7 +311,7 @@ export fn decodeWithKey(
   let payloadB64 = parts[1]
   let signatureB64 = parts[2]
 
-  let _hdrVerified = verifyAsymmetricHeader(headerB64, key) ?
+  let _hdrVerified = verifyAsymmetricHeader(headerB64, key)?
   let signature = match ByteSeq.decodeBase64Url(signatureB64) {
     case Ok(raw) => raw
     case Err(_) => { return Err(MalformedToken) }
@@ -327,7 +327,7 @@ export fn decodeWithKey(
     return Err(InvalidSignature)
   }
 
-  let parsedClaims = decodePayloadClaims(payloadB64) ?
+  let parsedClaims = decodePayloadClaims(payloadB64)?
   match checkBounds(&parsedClaims, rule, nowSeconds) {
     case Some(err) => { return Err(err) }
     case None => {}
@@ -353,7 +353,7 @@ export fn tokenKeyId(token: Str) -> Option[Str] {
 
 /// Pick the key a token names, out of the set a provider published.
 export fn keyFor(keys: &Array[PublicKey], token: Str) -> Option[PublicKey] {
-  let named = tokenKeyId(token) ?
+  let named = tokenKeyId(token)?
   var index = 0
   while index < keys.length() {
     let candidate = keys[index]
@@ -366,7 +366,7 @@ export fn keyFor(keys: &Array[PublicKey], token: Str) -> Option[PublicKey] {
 }
 
 fn verifyAsymmetricHeader(headerB64: Str, key: &PublicKey) -> Result[Bool, JwtError] {
-  let headerJson = parseJsonSegment(headerB64) ?
+  let headerJson = parseJsonSegment(headerB64)?
   let fields = match Json.asObject(&headerJson) {
     case Some(entries) => entries
     case None => { return Err(MalformedToken) }
@@ -402,7 +402,7 @@ fn verifySignature(headerB64: Str, payloadB64: Str, signatureB64: Str, secret: &
 }
 
 fn verifyHeader(headerB64: Str) -> Result[Bool, JwtError] {
-  let headerJson = parseJsonSegment(headerB64) ?
+  let headerJson = parseJsonSegment(headerB64)?
   let fields = match Json.asObject(&headerJson) {
     case Some(entries) => entries
     case None => { return Err(MalformedToken) }
@@ -420,7 +420,7 @@ fn verifyHeader(headerB64: Str) -> Result[Bool, JwtError] {
 }
 
 fn decodePayloadClaims(payloadB64: Str) -> Result[JwtClaims, JwtError] {
-  let payloadJson = parseJsonSegment(payloadB64) ?
+  let payloadJson = parseJsonSegment(payloadB64)?
   let subject = fieldText(&payloadJson, "sub")
   let issuer = fieldText(&payloadJson, "iss")
   let audience = fieldText(&payloadJson, "aud")
@@ -468,9 +468,9 @@ fn decodePayloadClaims(payloadB64: Str) -> Result[JwtClaims, JwtError] {
 
 fn parseJsonSegment(segmentB64: Str) -> Result[Json.Json, JwtError] {
   if segmentB64.isEmpty() { return Err(MalformedToken) }
-  let bytes = Result.mapErr(ByteSeq.decodeBase64Url(segmentB64), asMalformed) ?
+  let bytes = Result.mapErr(ByteSeq.decodeBase64Url(segmentB64), asMalformed)?
   if ByteSeq.encodeBase64Url(&bytes) != segmentB64 { return Err(MalformedToken) }
-  let text = Result.mapErr(ByteSeq.toText(&bytes), asMalformed) ?
+  let text = Result.mapErr(ByteSeq.toText(&bytes), asMalformed)?
   Result.mapErr(Json.decode(text), asInvalidClaims)
 }
 
@@ -510,12 +510,12 @@ fn checkBounds(c: &JwtClaims, rule: &JwtValidation, nowSeconds: Int) -> Option[J
 }
 
 fn fieldText(json: &Json.Json, key: Str) -> Option[Str] {
-  let f = Json.field(json, key) ?
+  let f = Json.field(json, key)?
   Json.asText(&f)
 }
 
 fn fieldInt(json: &Json.Json, key: Str) -> Option[Int] {
-  let f = Json.field(json, key) ?
+  let f = Json.field(json, key)?
   Json.asInt(&f)
 }
 

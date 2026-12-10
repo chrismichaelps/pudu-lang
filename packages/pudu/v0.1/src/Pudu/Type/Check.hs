@@ -115,7 +115,7 @@ import Pudu.Type.Formation
   , formOptionalType
   , formType
   )
-import Pudu.Type.Unify (unify, zonk)
+import Pudu.Type.Unify (expect, zonk)
 import Pudu.Type.Value
   ( ProviderSelection
   , OwnerSelection
@@ -346,7 +346,7 @@ checkDeclaration declared layouts (Located _ declaration) = case declaration of
         (Just "annotate the exported binding so importers can check it without its body")
     expected <- formOptionalType declared [] annotation
     actual <- checkExpression declared [] value
-    unified <- unify (locatedSpan value) expected actual
+    unified <- expect (locatedSpan value) expected actual
     requireConcreteSetLiteral (locatedSpan value) (locatedValue value) unified
     zonk unified >>= checkBindingType annotation name
     bindName (locatedValue name) (monotype expected)
@@ -439,7 +439,7 @@ checkFunctionWith role declared enclosing enclosingBounds selfBound value = do
             its body has to justify, so leaving the body's region reports
             nothing. Only an explicit `unsafe { ... }` earns that warning. -}
         mapM_ (const (leaveUnsafe >> pure ())) (functionUnsafe value)
-        _ <- unify bodySpan result actual
+        _ <- expect bodySpan result actual
         pure ()
     checkAnswer value result
     finalizeIntegerLiterals
@@ -452,7 +452,7 @@ bindParameter declared rigid (Located _ parameter) = do
     Nothing -> pure ()
     Just expression -> do
       actual <- checkExpression declared rigid expression
-      _ <- unify (locatedSpan expression) formed actual
+      _ <- expect (locatedSpan expression) formed actual
       pure ()
   {-| A parameter's name carries its declared type, for the reason a binding's
       does: an editor asked about `shape` should answer about `shape` rather

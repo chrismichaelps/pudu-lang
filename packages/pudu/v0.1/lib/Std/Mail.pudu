@@ -63,8 +63,8 @@ export fn addressText(held: &Address) -> Str { held.written }
 
 /// A message from somebody to somebody, about something.
 export fn message(from: &Address, to: &Address, subject: Str, body: Str) -> Result[Message, MailError] {
-  let _sender = address(from.written) ?
-  let _recipient = address(to.written) ?
+  let _sender = address(from.written)?
+  let _recipient = address(to.written)?
   if hasControl(subject) {
     Err(HeaderBreak(subject))
   } else {
@@ -118,18 +118,18 @@ export fn headers(held: &Message) -> Array[(Str, Str)] {
 
 /// Whether a message can be sent at all.
 export fn sendable(held: &Message) -> Result[(), MailError] {
-  let _sender = address(held.from.written) ?
+  let _sender = address(held.from.written)?
   let recipients = envelope(held)
   if recipients.isEmpty() { return Err(NoRecipient) }
   for recipient in recipients {
-    let _valid = address(recipient.written) ?
+    let _valid = address(recipient.written)?
   }
   if hasControl(held.subject) { Err(HeaderBreak(held.subject)) } else { Ok(()) }
 }
 
 /// Validate public records again at the outbound boundary.
 export fn renderChecked(held: &Message) -> Result[Str, MailError] {
-  sendable(held) ?
+  sendable(held)?
   Ok(render(held))
 }
 

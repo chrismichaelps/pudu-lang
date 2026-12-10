@@ -1164,49 +1164,49 @@ export fn parseBool(value: Str) -> Option[Bool] {
 /// Strictly parses a signed 8-bit integer (`-128..127`).
 @since("0.1.4")
 export fn parseInt8(value: Str) -> Option[Int8] {
-  let n = value.toInt() ?
+  let n = value.toInt()?
   convertInteger[Int8](n)
 }
 
 /// Strictly parses a signed 16-bit integer (`-32768..32767`).
 @since("0.1.4")
 export fn parseInt16(value: Str) -> Option[Int16] {
-  let n = value.toInt() ?
+  let n = value.toInt()?
   convertInteger[Int16](n)
 }
 
 /// Strictly parses a signed 32-bit integer (`-2147483648..2147483647`).
 @since("0.1.4")
 export fn parseInt32(value: Str) -> Option[Int32] {
-  let n = value.toInt() ?
+  let n = value.toInt()?
   convertInteger[Int32](n)
 }
 
 /// Strictly parses a signed 64-bit integer.
 @since("0.1.4")
 export fn parseInt64(value: Str) -> Option[Int64] {
-  let n = value.toInt() ?
+  let n = value.toInt()?
   convertInteger[Int64](n)
 }
 
 /// Strictly parses an unsigned 8-bit integer (`0..255`).
 @since("0.1.4")
 export fn parseUInt8(value: Str) -> Option[UInt8] {
-  let n = value.toInt() ?
+  let n = value.toInt()?
   convertInteger[UInt8](n)
 }
 
 /// Strictly parses an unsigned 16-bit integer (`0..65535`).
 @since("0.1.4")
 export fn parseUInt16(value: Str) -> Option[UInt16] {
-  let n = value.toInt() ?
+  let n = value.toInt()?
   convertInteger[UInt16](n)
 }
 
 /// Strictly parses an unsigned 32-bit integer (`0..4294967295`).
 @since("0.1.4")
 export fn parseUInt32(value: Str) -> Option[UInt32] {
-  let n = value.toInt() ?
+  let n = value.toInt()?
   convertInteger[UInt32](n)
 }
 
@@ -1223,12 +1223,12 @@ export fn parseUInt64(value: Str) -> Option[UInt64] {
       if len < 2 { return None }
       let prefixText = body.slice(0, len - 1)
       let lastText = body.slice(len - 1, len)
-      let prefix = prefixText.toInt() ?
-      let tailDigit = lastText.toInt() ?
+      let prefix = prefixText.toInt()?
+      let tailDigit = lastText.toInt()?
       if prefix < 0 || tailDigit < 0 || tailDigit > 9 { return None }
       if prefix > UINT64_CUTOFF || (prefix == UINT64_CUTOFF && tailDigit > 5) { return None }
-      let high = convertInteger[UInt64](prefix) ?
-      let low = convertInteger[UInt64](tailDigit) ?
+      let high = convertInteger[UInt64](prefix)?
+      let low = convertInteger[UInt64](tailDigit)?
       Some(high * 10u64 + low)
     }
   }

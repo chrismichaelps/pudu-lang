@@ -105,7 +105,7 @@ export fn accept(source: Str, action: Action, limits: &Limits) -> Result[Submiss
         + show(limits.sourceBytes) + " bytes."
     )
   }
-  let moduleName = moduleOf(text) ?
+  let moduleName = moduleOf(text)?
   Ok(Submission{source: text, moduleName: moduleName, action: action})
 }
 
@@ -279,7 +279,7 @@ export fn failureOf(run: &Run) -> Failure {
 
 /// What a status means when the program itself did not choose it.
 export fn statusMeaning(outcome: &Outcome) -> Option[Str] {
-  let run = runOf(outcome) ?
+  let run = runOf(outcome)?
   STATUS_MEANINGS.get(run.status)
 }
 

@@ -193,7 +193,7 @@ fn fieldOf(body: Str, name: Str) -> Str {
 }
 
 fn identifier(request: &Route.Request) -> Option[Int] {
-  let text = Route.param(request, "id") ?
+  let text = Route.param(request, "id")?
   let chars = text.chars()
   if chars.length() == 0 {
     return None

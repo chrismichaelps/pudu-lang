@@ -21,6 +21,10 @@ templateScopeProperties :: [(String, IO Property)]
 templateScopeProperties =
   [ ("imported templates and types resolve their names where they are declared", testDeclarationScope)
   , ("record shapes a template nests are named by the module's record declarations", testShapeNames)
+  , ("an inferred declared record stays an alias with or without template imports", testInferredAliasWithImports)
+  , ("an exported template referencing a private local type is diagnosed at declaration", testExportedTemplatePrivateType)
+  , ("typeof resolves both top-level const and function names", testTypeOfConst)
+  , ("template default parameters can reference earlier parameters and generic records support algebra", testTelescopicDefaultsAndGenericRecords)
   , ("the Std.Types fixture checks with no diagnostics", testStdTypesFixture)
   , ("modules whose names differ only in `.` and `__` keep their own template names", testQualifierCollision)
   , ("dependency qualifiers are distinct and read back as their modules", testQualifierReadable)
@@ -189,4 +193,97 @@ testQualifierReadable = do
     , readableName (dependencyQualifier dotted <> ".Inner") === "Lib.Shape.Inner"
     , readableName (dependencyQualifier joined <> ".Inner") === "Lib__Shape.Inner"
     , readableName (dependencyQualifier edged <> ".T") === "_Lib_.Shape_.T"
+    ]
+
+testInferredAliasWithImports :: IO Property
+testInferredAliasWithImports = do
+  withoutImports <- programCodes
+    [ "module Root"
+    , "type Address = { city: Str }"
+    , "template Elem[T] { T extends Array[infer E] ? E : Never }"
+    , "type City = Elem[Array[Address]]"
+    , "export fn main() -> Int {"
+    , "  let c: City = Address{ city: \"Lima\" }"
+    , "  0"
+    , "}"
+    ]
+  withImports <- programCodes
+    [ "module Root"
+    , "import Std.Types {Pick}"
+    , "type Address = { city: Str }"
+    , "template Elem[T] { T extends Array[infer E] ? E : Never }"
+    , "type City = Elem[Array[Address]]"
+    , "export fn main() -> Int {"
+    , "  let c: City = Address{ city: \"Lima\" }"
+    , "  0"
+    , "}"
+    ]
+  pure $ conjoin
+    [ counterexample "inferred alias checks clean without imports" (withoutImports === [])
+    , counterexample "inferred alias stays an alias when template imports are present" (withImports === [])
+    ]
+
+testExportedTemplatePrivateType :: IO Property
+testExportedTemplatePrivateType = do
+  badCodes <- programCodes
+    [ "module Root"
+    , "type Inner = { a: Int }"
+    , "export template Boxed[T] { { item: T, inner: Inner } }"
+    , "export fn main() -> Int { 0 }"
+    ]
+  okCodes <- programCodes
+    [ "module Root"
+    , "export type Inner = { a: Int }"
+    , "export template Boxed[T] { { item: T, inner: Inner } }"
+    , "export fn main() -> Int { 0 }"
+    ]
+  pure $ conjoin
+    [ counterexample "exported template referencing private type reports E1071" (badCodes === ["E1071"])
+    , counterexample "exported template referencing exported type checks clean" (okCodes === [])
+    ]
+
+testTypeOfConst :: IO Property
+testTypeOfConst = do
+  constCodes <- programCodes
+    [ "module Root"
+    , "const PORT: Int = 8080"
+    , "type Port = typeof PORT"
+    , "fn greet(n: Int) -> Str { \"hi\" }"
+    , "type Greet = typeof greet"
+    , "type GreetRet = ReturnType[Greet]"
+    , "export fn main() -> Int {"
+    , "  let p: Port = 42"
+    , "  let g: GreetRet = \"ok\""
+    , "  p + g.length()"
+    , "}"
+    ]
+  pure (counterexample "typeof resolves uppercase const and lowercase fn" (constCodes === []))
+
+testTelescopicDefaultsAndGenericRecords :: IO Property
+testTelescopicDefaultsAndGenericRecords = do
+  telescopic <- programCodes
+    [ "module Root"
+    , "template Pair[A, B = A] { (A, B) }"
+    , "type Same = Pair[Int]"
+    , "export fn main() -> Int {"
+    , "  let p: Same = (1, 2)"
+    , "  p[0] + p[1]"
+    , "}"
+    ]
+  genericAlgebra <- programCodes
+    [ "module Root"
+    , "type Box[T] = { item: T, label: Str }"
+    , "type IntBox = Box[Int]"
+    , "type JustItem = Box[Int] only { item }"
+    , "type WithoutLabel = Box[Str] without { label }"
+    , "export fn main() -> Int {"
+    , "  let b: IntBox = Box{ item: 3, label: \"ok\" }"
+    , "  let j = JustItem{ item: 7 }"
+    , "  let w = WithoutLabel{ item: \"hi\" }"
+    , "  b.item + j.item + w.item.length()"
+    , "}"
+    ]
+  pure $ conjoin
+    [ counterexample "template default parameter references earlier parameter" (telescopic === [])
+    , counterexample "generic records support only/without while plain alias stays an alias" (genericAlgebra === [])
     ]

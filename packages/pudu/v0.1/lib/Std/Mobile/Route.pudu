@@ -88,7 +88,7 @@ export fn matchPattern(pattern: Str, path: Str) -> Option[Map[Str, Str]] {
 
 /// Resolves `url` against `routes` in order, returning the first `Matched` route.
 export fn resolve(routes: &Array[Route], url: Str) -> Option[Matched] {
-  let parsed = parseUrl(url) ?
+  let parsed = parseUrl(url)?
   let isWeb = parsed.scheme == "http" || parsed.scheme == "https"
   let customPath = if !isWeb && !parsed.host.isEmpty() {
     if parsed.path == "/" { "/" + parsed.host } else { "/" + parsed.host + parsed.path }

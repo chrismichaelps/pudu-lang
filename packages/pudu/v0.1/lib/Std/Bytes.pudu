@@ -458,7 +458,7 @@ export fn getU8(source: &Bytes) -> Result[(UInt8, Bytes), BytesError] {
 /// Bytes.getU16Be(&frame)  // Ok((length, rest))
 /// ```
 export fn getU16Be(source: &Bytes) -> Result[(UInt16, Bytes), BytesError] {
-  let read = readBe(source, 2) ?
+  let read = readBe(source, 2)?
   narrow16(read)
 }
 
@@ -473,7 +473,7 @@ export fn getU16Be(source: &Bytes) -> Result[(UInt16, Bytes), BytesError] {
 /// Bytes.getU16Le(&frame)  // Ok((value, rest))
 /// ```
 export fn getU16Le(source: &Bytes) -> Result[(UInt16, Bytes), BytesError] {
-  let read = readLe(source, 2) ?
+  let read = readLe(source, 2)?
   narrow16(read)
 }
 
@@ -485,7 +485,7 @@ export fn getU16Le(source: &Bytes) -> Result[(UInt16, Bytes), BytesError] {
 /// Bytes.getU32Be(&frame)  // Ok((value, rest))
 /// ```
 export fn getU32Be(source: &Bytes) -> Result[(UInt32, Bytes), BytesError] {
-  let read = readBe(source, 4) ?
+  let read = readBe(source, 4)?
   narrow32(read)
 }
 
@@ -497,7 +497,7 @@ export fn getU32Be(source: &Bytes) -> Result[(UInt32, Bytes), BytesError] {
 /// Bytes.getU32Le(&frame)  // Ok((value, rest))
 /// ```
 export fn getU32Le(source: &Bytes) -> Result[(UInt32, Bytes), BytesError] {
-  let read = readLe(source, 4) ?
+  let read = readLe(source, 4)?
   narrow32(read)
 }
 
@@ -569,8 +569,8 @@ export fn getBytes(source: &Bytes, count: Int) -> Result[(Bytes, Bytes), BytesEr
 /// Bytes.getText(&frame, 4)  // Ok(("name", rest))
 /// ```
 export fn getText(source: &Bytes, count: Int) -> Result[(Str, Bytes), BytesError] {
-  let read = getBytes(source, count) ?
-  let text = toText(&read[0]) ?
+  let read = getBytes(source, count)?
+  let text = toText(&read[0])?
   Ok((text, read[1]))
 }
 

@@ -92,7 +92,7 @@ export fn plan(
 /// within a few milliseconds rather than after the clip or its deadline; the
 /// queue is stopped at once and released before this answers.
 export fn play(target: &Plan, source: &Audio.Pcm) -> Result[Playback, DeviceError] {
-  validatePlan(target) ?
+  validatePlan(target)?
   match Audio.format(source.format.sampleRate, source.format.channels) {
     case Err(problem) => { return Err(InvalidFormat(problem)) }
     case Ok(_) => {}
@@ -154,7 +154,7 @@ export fn streamPlan(
 
 /// Open the default output and return the format accepted by its queue.
 export fn openStream(target: &StreamPlan) -> Result[Stream, DeviceError] {
-  streamPlan(target.format, target.framesPerBuffer, target.buffers, target.writeTimeoutMilliseconds) ?
+  streamPlan(target.format, target.framesPerBuffer, target.buffers, target.writeTimeoutMilliseconds)?
   match audioStreamOpen(
     target.format.sampleRate,
     target.format.channels,
@@ -241,7 +241,7 @@ export fn snapshot(stream: &Stream) -> Result[StreamSnapshot, DeviceError] {
       {
         return Err(PlatformFailure("audio stream returned malformed telemetry"))
       }
-      let state = stateOf(answer[8]) ?
+      let state = stateOf(answer[8])?
       Ok(StreamSnapshot {
           submittedFrames: answer[0],
           acquiredFrames: answer[1],

@@ -5,7 +5,7 @@ module Std.Types.Union
 /// Unwrap one `Option[U]` layer into `U`, leaving non-optional types unchanged.
 @since("0.1.5")
 export template NonNullable[T] {
-  T extends Option[infer U] ? U: T
+  T extends Option[infer U] ? U : T
 }
 
 /// Wrap `T` in `Option[T]` idempotently without producing `Option[Option[T]]`.
@@ -23,31 +23,31 @@ export template PartialSum[S] {
 /// Extract the inner type of `Option[U]`, or evaluate to `Fallback` (default `Never`).
 @since("0.1.5")
 export template UnwrapOption[T, Fallback = Never] {
-  T extends Option[infer U] ? U: Fallback
+  T extends Option[infer U] ? U : Fallback
 }
 
 /// Extract the `Ok` type of `Result[O, E]`, or evaluate to `Fallback` (default `Never`).
 @since("0.1.5")
 export template UnwrapResult[R, Fallback = Never] {
-  R extends Result[infer O, _] ? O: Fallback
+  R extends Result[infer O, _] ? O : Fallback
 }
 
 /// Extract the `Err` type of `Result[O, E]`, or evaluate to `Fallback` (default `Never`).
 @since("0.1.5")
 export template UnwrapResultErr[R, Fallback = Never] {
-  R extends Result[_, infer E] ? E: Fallback
+  R extends Result[_, infer E] ? E : Fallback
 }
 
 /// Extract the resolved type `R` of `Task[R]`, leaving non-task types unchanged.
 @since("0.1.5")
 export template UnwrapTask[T] {
-  T extends Task[infer R] ? R: T
+  T extends Task[infer R] ? R : T
 }
 
 /// Replace `Never` with `Default`, leaving all inhabited types unchanged.
 @since("0.1.5")
 export template FallbackIfNever[T, Default] {
-  T extends Never ? Default: T
+  T extends Never ? Default : T
 }
 
 /// Keep only the variants of sum type `S` named in `K`, rejecting unknown variants with `E1071`.

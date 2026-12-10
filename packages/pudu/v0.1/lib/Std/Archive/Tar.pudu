@@ -90,7 +90,7 @@ fn fieldText(header: &Bytes, start: Int, width: Int) -> Option[Str] {
 
 /// An octal number field, read the way `parseOctal` reads one.
 fn octalField(header: &Bytes, start: Int, width: Int) -> Option[Int] {
-  let text = fieldText(header, start, width) ?
+  let text = fieldText(header, start, width)?
   var result = 0
   var started = false
   for character in text.chars() {

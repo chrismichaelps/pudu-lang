@@ -83,7 +83,7 @@ fn report(message: Str) -> Result[(), Str] { print(message) }
 fn exercise(client: &Driver.Client, style: &Driver.Placeholders) -> Result[Int, Driver.Error] {
   var passed = 0
 
-  prepare(client) ?
+  prepare(client)?
 
   // A three-table join with a grouped aggregate: what each customer spent on
   // orders that were actually shipped. Ada's two shipped orders come to
@@ -97,7 +97,7 @@ fn exercise(client: &Driver.Client, style: &Driver.Placeholders) -> Result[Int, 
       + " JOIN products p ON p.id = l.product_id"
       + " WHERE o.status = 'shipped'"
       + " GROUP BY c.name"
-      + " ORDER BY c.name", &[]) ?
+      + " ORDER BY c.name", &[])?
   passed = check(passed, "one customer has shipped spend", rowCount(&spend) == 1)
   passed = check(passed, "that customer is Ada", textAt(&spend, 0, "name") == "Ada")
   // Compared as a number rather than as text, because the two backends spell
@@ -120,7 +120,7 @@ fn exercise(client: &Driver.Client, style: &Driver.Placeholders) -> Result[Int, 
       + " LEFT JOIN order_lines l ON l.order_id = o.id"
       + " LEFT JOIN products p ON p.id = l.product_id"
       + " GROUP BY c.name"
-      + " ORDER BY c.name", &[]) ?
+      + " ORDER BY c.name", &[])?
   passed = check(passed, "a left join keeps every customer", rowCount(&everyone) == 4)
   passed = check(passed, "a missing right side is NULL, not zero", isNullAt(&everyone, 1, "total"))
   passed = check(passed, "and so is the other one", isNullAt(&everyone, 2, "total"))
@@ -128,7 +128,7 @@ fn exercise(client: &Driver.Client, style: &Driver.Placeholders) -> Result[Int, 
   // A NULL column read straight out of a row, rather than one an aggregate
   // produced. Alan gave no email.
   let contacts = Driver.query(client,
-    "SELECT name, email FROM customers ORDER BY name", &[]) ?
+    "SELECT name, email FROM customers ORDER BY name", &[])?
   passed = check(passed, "rows come back in the order asked for", textAt(&contacts, 0, "name") == "Ada")
   passed = check(passed, "a NULL column is absent, not empty text", isNullAt(&contacts, 1, "email"))
   passed = check(passed, "text beside it is unharmed", textAt(&contacts, 2, "email") == "grace@example.test")
@@ -137,16 +137,16 @@ fn exercise(client: &Driver.Client, style: &Driver.Placeholders) -> Result[Int, 
   // placeholder differs between the two backends, which is what the driver's
   // own dialect is for.
   let one = Driver.query(client,
-    "SELECT sku FROM products WHERE id = " + placeholder(style, 1), &[Driver.IntegerValue(3i64)]) ?
+    "SELECT sku FROM products WHERE id = " + placeholder(style, 1), &[Driver.IntegerValue(3i64)])?
   passed = check(passed, "a value crosses apart from the statement", textAt(&one, 0, "sku") == "BOOK-03")
 
   // A statement that would be an injection if the value were pasted in. It
   // must find nothing and leave the table standing.
   let hostile = Driver.query(client,
     "SELECT sku FROM products WHERE sku = " + placeholder(style, 1),
-      &[Driver.TextValue("' OR 1=1 --")]) ?
+      &[Driver.TextValue("' OR 1=1 --")])?
   passed = check(passed, "an injection attempt matches nothing", rowCount(&hostile) == 0)
-  let standing = Driver.query(client, "SELECT COUNT(*) AS held FROM products", &[]) ?
+  let standing = Driver.query(client, "SELECT COUNT(*) AS held FROM products", &[])?
   passed = check(passed, "and leaves the table standing", isAmount(&standing, 0, "held", "3"))
 
   // A transaction that fails partway is undone whole. The insert lands, the
@@ -154,11 +154,11 @@ fn exercise(client: &Driver.Client, style: &Driver.Placeholders) -> Result[Int, 
   // the check that the rollback reached the connection the insert used.
   let refused = Driver.transaction(client, fn(inside: Driver.Tx) -> Result[Driver.Rows, Driver.Error] {
       let _added = Driver.run(&inside,
-        "INSERT INTO regions (id, name) VALUES (99, 'Nowhere')") ?
+        "INSERT INTO regions (id, name) VALUES (99, 'Nowhere')")?
       Err(Driver.error("example", "deliberate", "the caller gave up"))
     })
   passed = check(passed, "a failing transaction reports its failure", Result.isErr(&refused))
-  let after = Driver.query(client, "SELECT COUNT(*) AS held FROM regions", &[]) ?
+  let after = Driver.query(client, "SELECT COUNT(*) AS held FROM regions", &[])?
   passed = check(passed, "and is rolled back whole", isAmount(&after, 0, "held", "2"))
 
   // And one that succeeds is kept.
@@ -166,7 +166,7 @@ fn exercise(client: &Driver.Client, style: &Driver.Placeholders) -> Result[Int, 
       Driver.run(&inside, "INSERT INTO regions (id, name) VALUES (98, 'East')")
     })
   passed = check(passed, "a succeeding transaction reports success", Result.isOk(&kept))
-  let grown = Driver.query(client, "SELECT COUNT(*) AS held FROM regions", &[]) ?
+  let grown = Driver.query(client, "SELECT COUNT(*) AS held FROM regions", &[])?
   passed = check(passed, "and is kept", isAmount(&grown, 0, "held", "3"))
 
   Ok(passed)
@@ -186,13 +186,13 @@ fn placeholder(style: &Driver.Placeholders, position: Int) -> Str {
 /// Apply the schema, and start from a known state each run.
 fn prepare(client: &Driver.Client) -> Result[(), Driver.Error] {
   let script = Result.mapErr(Io.read("examples/db/schema.sql"),
-    fn(problem: Str) -> Driver.Error { Driver.error("example", "schema", problem) }) ?
+    fn(problem: Str) -> Driver.Error { Driver.error("example", "schema", problem) })?
   for statement in split(script) {
     let _dropped = Driver.execute(client, "DROP TABLE IF EXISTS " + tableIn(statement))
     ()
   }
   for statement in split(script) {
-    Driver.execute(client, statement) ?
+    Driver.execute(client, statement)?
     ()
   }
   Ok(())

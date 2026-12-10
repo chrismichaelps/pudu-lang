@@ -64,7 +64,7 @@ impl Encode for Expand.Line {
 // derive Std.Json.Decode for Expand.Line, generated in Std.Json
 impl Decode for Expand.Line {
   fn decode(json: &Json) -> Result[Expand.Line, DecodeError] {
-    let entries = objectEntries(json) ?
+    let entries = objectEntries(json)?
     @__derive_build_2 loop {
       let __derive_field_0 = match ({
           let key = "sku"
