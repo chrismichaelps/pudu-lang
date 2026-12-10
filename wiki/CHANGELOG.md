@@ -9,6 +9,9 @@ tags: [changelog]
 
 - #1160: `T[K]` is replaced inside conditionals, merges, `only`/`without`, record shapes, `infer` bounds and spreads in a field comprehension's value.
 - #1161: `Std.Types` adds `NonNullableFields`, `ReturnSome`, `AsyncReturnOk`, `AsyncReturnErr`, and the facade re-exports the everyday members of its specialised modules.
+## 2026-12-09 — mut fields in record patterns
+
+- #1163: a `mut` field in a conditional-type record pattern matches `infer` and `_`, and stays invariant: record patterns under it name every field.
 
 ## 2026-12-09 — Exported template and type names resolve in their declaring module
 
