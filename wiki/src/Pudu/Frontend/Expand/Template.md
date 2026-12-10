@@ -17,6 +17,8 @@ aliases: [Expand Template]
 
 Evaluate compile-time `template` declarations (with optional default parameters), `type B extends A = { ... }` flat record extensions, versatile `extends` bounds on generic functions and types (`fn f[T extends ...]`, `fn f[A, B extends A]`, telescopic `fn f[A, B extends { owner: A }]`, `type Box[T extends ...]`), `T without { ... }`, `T only { ... }`, `A & B` record intersection, `typeof`, `T extends P ? A : B` conditional types with generalized `infer` / constrained `infer` / repeated `infer`, `{ for K in keyof T => ... }` comprehensions, and built-in standard templates (`Partial`, `DeepOptional`, `DeepRequired`, `MakeOptional`, `MakeRequired`, `Readonly`, `Mutable`, `FieldOf`, `Merge`, `OmitNever`, `DeepOmit`, `DeepPick`, `ReturnType`, `Params`, `WrapOption`) into standard Pudu `RecordDefinition`, `SumDefinition`, `AliasDefinition`, and monomorphic `FunctionDeclaration` nodes before name resolution.
 
+In a field comprehension, `T[K]` in the value is replaced everywhere a type can appear, including inside template expressions such as conditionals, merges, `only`/`without`, record shapes, `infer` bounds and spreads.
+
 ## Interface
 
 ```haskell
@@ -79,6 +81,7 @@ A refinement type (`type Port = Int where self >= 1 && self <= 65535`) can be bu
 - **Q:** Why did `Pick[User, #{id}] & Seen` report E1070 while `Overwrite` worked? **A:** The local pass evaluated the `&` before the import layer supplied `Pick`, so its operand was an unresolved name; `Overwrite`'s `&` lives inside the imported body. Resolution: defer declarations that reach import-layer names, per declaration, with state rollback. _Rejected:_ deferring whole modules (exported types would leave unexpanded) and patching each operator's fallback (misses `Partial`, which silently dropped its wrapper).
 - **Q:** Why does the import pass need the module's own refinement names? **A:** The local pass lowers `type Port = Int where ...` to a plain record, so in the import pass it looks like an ordinary record and could name a nested shape such as `Envelope`'s `{ value: Int }` meta, making the refinement constructible without its check.
 - **Q:** Why check construction in the expander rather than the type checker? **A:** The expander is the last layer that still knows a type is a refinement; after lowering it is an ordinary record, and importers receive it lowered. _Rejected:_ a marker attribute on the lowered record, because attributes must be declared, so a synthetic one would itself be an error.
+- **Q:** Where is `T[K]` replaced inside a field comprehension's value? **A:** Everywhere a type can appear: named-type arguments, references, tuples, function types, and inside template expressions — a conditional's subject, pattern and both branches, a merge, `only`/`without` targets, record-shape fields, an `infer` bound and a spread. A nested comprehension that rebinds the same key keeps its own `K`. Refs #1160.
 
 ## Referenced by
 

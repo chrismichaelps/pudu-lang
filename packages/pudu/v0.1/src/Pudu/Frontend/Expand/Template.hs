@@ -997,9 +997,25 @@ substituteFieldLookup keyVar fieldTy target (Located sp syn) = case syn of
   TupleType ts ->
     Located sp (TupleType (map (substituteFieldLookup keyVar fieldTy target) ts))
   FunctionType a ps r ->
-    Located sp (FunctionType a (map (substituteFieldLookup keyVar fieldTy target) ps) (substituteFieldLookup keyVar fieldTy target r))
+    Located sp (FunctionType a (map go ps) (go r))
+  TemplateType expr -> Located sp (TemplateType (inTemplate expr))
   _ -> Located sp syn
  where
+  go = substituteFieldLookup keyVar fieldTy target
+  goField (Located fsp fd) = Located fsp fd{fieldType = go (fieldType fd)}
+  inTemplate expr = case expr of
+    ConditionalTypeExpr subj pat thenTy elseTy -> ConditionalTypeExpr (go subj) (go pat) (go thenTy) (go elseTy)
+    MergeTypeExpr l r -> MergeTypeExpr (go l) (go r)
+    WithoutTypeExpr t ks -> WithoutTypeExpr (go t) ks
+    OnlyTypeExpr t ks -> OnlyTypeExpr (go t) ks
+    RecordShapeExpr fs -> RecordShapeExpr (map goField fs)
+    InferTypeExpr v bound -> InferTypeExpr v (go <$> bound)
+    SpreadTypeExpr t -> SpreadTypeExpr (go t)
+    -- An inner comprehension over the same key name binds its own `K`.
+    MapFieldsTypeExpr k t flt v
+      | locatedValue k == keyVar -> MapFieldsTypeExpr k (go t) flt v
+      | otherwise -> MapFieldsTypeExpr k (go t) flt (go v)
+    _ -> expr
   matchesTarget path (Located _ (NamedType tPath [])) = moduleNameText path == moduleNameText tPath
   matchesTarget _ _ = True
 
