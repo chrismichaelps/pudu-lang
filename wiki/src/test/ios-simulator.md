@@ -245,6 +245,8 @@ Resolved Grill Log:
 
 Resolved Grill Log:
 - **Q:** Why not trust simctl's exit code? **A:** It reports whether the launch request completed, not whether the app ran; the status line the app prints is the proof (refs #1155).
+- **Q:** What limit does the smoke test give its own compiles? **A:** `appBuildTimeout`, like every other native build in the harness. The first native build on a cold runner compiles the runtime with an empty object cache, and the 120 s default of `run` killed it intermittently. Refs #1175.
+- **Q:** How are the Remote and Gallery request counts kept to one launch? **A:** `launch` runs an optional `beforeAttempt` before each try, and those runs pass the fetch server's `reset`, which signals it (SIGUSR2) and waits for its `resets` count to rise. A retried launch starts from zero, so its `/limited` answers 429 again and `/profile` is counted once. Refs #1176.
 
 ## Referenced by
 

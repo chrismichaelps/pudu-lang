@@ -56,7 +56,8 @@ function run(command, args, timeout = 120_000, env = process.env) {
 
 /* Runs `body` with a local test server in its own process, since this script
    blocks on every step; `body` gets the server's base URL and a function that
-   reads its request counts. */
+   reads its request counts, and `reset`, which starts the counts over before
+   a launch attempt. */
 function withFetchServer(body) {
   const root = mkdtempSync(join(tmpdir(), "pudu-fetch-"));
   const record = join(root, "counts.json");
@@ -65,7 +66,12 @@ function withFetchServer(body) {
   try {
     for (let waited = 0; !existsSync(record) && waited < 10_000; waited += 50) Atomics.wait(pause, 0, 0, 50);
     const counts = () => JSON.parse(readFileSync(record, "utf8"));
-    return body(`http://127.0.0.1:${counts().port}`, counts);
+    const reset = () => {
+      const before = counts().resets;
+      server.kill("SIGUSR2");
+      for (let waited = 0; counts().resets === before && waited < 10_000; waited += 50) Atomics.wait(pause, 0, 0, 50);
+    };
+    return body(`http://127.0.0.1:${counts().port}`, counts, reset);
   } finally {
     server.kill();
     rmSync(root, { recursive: true, force: true });
@@ -354,10 +360,10 @@ fn main() -> Int {
 }
 `;
       writeFileSync(source, program.replace(frameworkInstallName, hostShim));
-      const expected = run(resolve(compiler), ["run", source]).trim();
+      const expected = run(resolve(compiler), ["run", source], appBuildTimeout).trim();
       assert.equal(expected, "PUDU_SMOKE 42 4\nPUDU_SMOKE CoreFoundation true\nPUDU_SMOKE EmbeddedFramework 42");
       writeFileSync(source, program);
-      run(resolve(compiler), ["build", source, "--native", "--target", "ios-simulator-arm64", "-o", library]);
+      run(resolve(compiler), ["build", source, "--native", "--target", "ios-simulator-arm64", "-o", library], appBuildTimeout);
       mkdirSync(framework, { recursive: true });
       writeFileSync(host, `#include "pudu_program.h"
 #include <stdio.h>
@@ -442,9 +448,10 @@ int main(int argc, char **argv) {
         layout: ["PUDU_REFRESH insets reported", "PUDU_REFRESH answered pull refreshing", "PUDU_REFRESH finished by the program",
           "PUDU_REFRESH unanswered pull stopped"],
       }]);
-      withFetchServer((base, counts) => {
+      withFetchServer((base, counts, reset) => {
         mobileApp(device, "Remote", [{
           environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0", SIMCTL_CHILD_PUDU_UI_FETCH_TEST: "1", SIMCTL_CHILD_PUDU_FETCH_BASE: base },
+          beforeAttempt: reset,
           labels: ["Profile: 200 profile body", "Limited: 200 limited body"],
           layout: ["PUDU_FETCH loaded"],
         }]);
@@ -453,9 +460,10 @@ int main(int argc, char **argv) {
         assert.equal(asked.limited, 2, `limited was requested ${asked.limited} times`);
         console.log("PASS iOS Remote requests: profile once, limited twice");
       });
-      withFetchServer((base, counts) => {
+      withFetchServer((base, counts, reset) => {
         mobileApp(device, "Gallery", [{
           environment: { SIMCTL_CHILD_PUDU_UI_SELFTEST: "0", SIMCTL_CHILD_PUDU_UI_IMAGE_TEST: "1", SIMCTL_CHILD_PUDU_FETCH_BASE: base },
+          beforeAttempt: reset,
           labels: ["Loaded: 3", "Failed: 1", "Moved: true"],
           layout: ["PUDU_IMAGE 1 1 48x48", "PUDU_IMAGE 2 1 96x96", "PUDU_IMAGE 3 0 0x0", "PUDU_IMAGE 4 1 48x48"],
         }]);
@@ -741,12 +749,12 @@ function mobileApp(device, example, runs, directory = "", bundle = `org.pudu.${e
     const executable = join(app, example);
     run(xcrun, ["simctl", "install", device, app], simulatorTimeout);
     installed = true;
-    for (const { environment, labels, layout, privacy = [], location } of runs) {
+    for (const { environment, labels, layout, privacy = [], location, beforeAttempt } of runs) {
       // Each entry presets one service's answer, as the person's earlier choice would.
       for (const [action, service] of privacy) run(xcrun, ["simctl", "privacy", device, action, service, bundle], simulatorTimeout);
       // A simulated position, as the device would report it.
       if (location) run(xcrun, ["simctl", "location", device, "set", location], simulatorTimeout);
-      const lines = launch(device, bundle, "PUDU_", "PUDU_PROGRAM_STATUS", environment);
+      const lines = launch(device, bundle, "PUDU_", "PUDU_PROGRAM_STATUS", environment, beforeAttempt);
       // The host reports labels in the order the screen shows them; a pattern
       // stands for a label whose text depends on the machine.
       const shown = lines.filter((line) => line.startsWith("PUDU_LABEL ")).map((line) => line.slice("PUDU_LABEL ".length));
@@ -817,11 +825,13 @@ ${body}
 /* The app's own status line proves it ran to completion, so output carrying
    it is final even when `simctl` exits 3 because the app returned before
    FrontBoard finished the launch. Only a launch that timed out or reported no
-   status line is retried. */
-function launch(device, bundle, prefix, status, environment = {}) {
+   status line is retried; `beforeAttempt` runs before each try, so state an
+   attempt leaves behind (a server's request counts) is not carried into the next. */
+function launch(device, bundle, prefix, status, environment = {}, beforeAttempt = () => {}) {
   const failures = [];
   for (let attempt = 1; attempt <= launchAttempts; attempt += 1) {
     try {
+      beforeAttempt();
       const launched = timedLaunch(device, bundle, attempt, { ...process.env, ...environment });
       if (launched.error) throw new Error(`simctl launch ${bundle}: ${launched.error.code ?? launched.error.message} after ${simulatorTimeout} ms`);
       const output = launched.stdout;

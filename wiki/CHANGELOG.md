@@ -15,6 +15,10 @@ tags: [changelog]
 - #1170: `CamelKeys` keeps leading and trailing underscores, so `_id` no longer becomes `Id`.
 - #1171: an unknown key in `only`/`without` on a sum is reported as an unknown variant.
 - #1172: constructing a variant the sum does not declare reports E3034 `has no`, also for record variants.
+- #1173: type mismatch diagnostics show a generated record shape as its fields instead of its internal name.
+- #1174: a record can be constructed through a type alias, including an alias of an applied generic.
+- #1175: the iOS simulator smoke gives its native compiles the build timeout instead of 120 s.
+- #1176: the iOS Remote and Gallery runs count requests per launch attempt, so a retried launch no longer doubles them.
 
 ## 2026-12-09 — mut fields in record patterns
 
