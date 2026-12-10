@@ -5,12 +5,15 @@ module Pudu.Frontend.TemplateScopeSpec
   ( templateScopeProperties
   ) where
 
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
 import Pudu.Compiler.Program (ProgramResult (..), compileProgramSourceOver)
 import Pudu.Diagnostic (diagnosticCode, diagnosticCodeText)
+import Pudu.Frontend.Expand.Hygiene (dependencyQualifier, readableName)
+import Pudu.Frontend.Syntax (ModuleName (ModuleName))
 import Pudu.Source (SourceName (SourceName), newSource)
 import Test.QuickCheck (Property, conjoin, counterexample, (===))
 
@@ -19,6 +22,8 @@ templateScopeProperties =
   [ ("imported templates and types resolve their names where they are declared", testDeclarationScope)
   , ("record shapes a template nests are named by the module's record declarations", testShapeNames)
   , ("the Std.Types fixture checks with no diagnostics", testStdTypesFixture)
+  , ("modules whose names differ only in `.` and `__` keep their own template names", testQualifierCollision)
+  , ("dependency qualifiers are distinct and read back as their modules", testQualifierReadable)
   ]
 
 -- Lib exports templates that name its own type, its own import, and a
@@ -36,6 +41,12 @@ overlay =
           , "export template Drawn[T] { T & { shape: S.Circle } }"
           , "export template Wrap[Label] { { inner: Label } }"
           ]
+      )
+    , ( root <> "/Lib/Shape.pudu"
+      , Text.unlines ["module Lib.Shape", "export type Inner = { a: Int }", "export template Boxed[T] { { item: T, inner: Inner } }"]
+      )
+    , ( root <> "/Lib__Shape.pudu"
+      , Text.unlines ["module Lib__Shape", "export type Inner = { b: Str }", "export template Tagged[T] { { item: T, inner: Inner } }"]
       )
     ]
 
@@ -151,3 +162,31 @@ testStdTypesFixture = do
   prog <- compileProgramSourceOver Map.empty "test-fixtures/stdlib" src
   let codes = map (diagnosticCodeText . diagnosticCode) (programDiagnostics prog)
   pure (counterexample (show (programDiagnostics prog)) (codes === []))
+
+testQualifierCollision :: IO Property
+testQualifierCollision = do
+  codes <- programCodes
+    [ "module Root"
+    , "import Lib.Shape as S"
+    , "import Lib__Shape as T"
+    , "type X = S.Boxed[Int]"
+    , "type Y = T.Tagged[Int]"
+    , "export fn run() -> Int {"
+    , "  let x = X{item: 1, inner: S.Inner{a: 1}}"
+    , "  let y = Y{item: 2, inner: T.Inner{b: \"s\"}}"
+    , "  x.inner.a + y.item"
+    , "}"
+    ]
+  pure (counterexample "each template keeps its own module's Inner" (codes === []))
+
+testQualifierReadable :: IO Property
+testQualifierReadable = do
+  let dotted = ModuleName ("Lib" :| ["Shape"])
+      joined = ModuleName ("Lib__Shape" :| [])
+      edged = ModuleName ("_Lib_" :| ["Shape_"])
+  pure $ conjoin
+    [ counterexample "Lib.Shape and Lib__Shape differ" (dependencyQualifier dotted /= dependencyQualifier joined)
+    , readableName (dependencyQualifier dotted <> ".Inner") === "Lib.Shape.Inner"
+    , readableName (dependencyQualifier joined <> ".Inner") === "Lib__Shape.Inner"
+    , readableName (dependencyQualifier edged <> ".T") === "_Lib_.Shape_.T"
+    ]

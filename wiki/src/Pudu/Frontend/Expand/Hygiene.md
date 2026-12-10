@@ -25,11 +25,11 @@ The module exports these functions. Each works on one module's syntax, and none 
 
 - `DeclarationScope` describes one module's names: its whole-module import qualifiers, its selective import items, and the exported type and template names it declares.
 - `declarationScope` builds the scope of a module from its declarations and imports.
-- `dependencyQualifier` produces the reserved qualifier `__PuduDep_` followed by the module's segments joined with `__`. The qualifier is never a name a source file can write.
+- `dependencyQualifier` produces the reserved qualifier `__PuduDep_` followed by the module's segments joined with `__`, where an underscore inside a segment is written `_x`. The qualifier is never a name a source file can write, and two distinct modules never share one: `Lib.Shape` gives `__PuduDep_Lib__Shape` and `Lib__Shape` gives `__PuduDep_Lib_x_xShape`.
 - `dependencyImport` produces the hidden import `import M as <qualifier>` for a dependency module.
 - `hygienicTemplate` and `hygienicTypeDecl` rewrite a declaration so that every name its module resolves reads `<dependency qualifier of the declaring module>.<item>`.
 - `templateDependencies` and `typeDeclDependencies` list the modules a rewritten declaration reaches through dependency qualifiers.
-- `readableName :: Text -> Text` rewrites every dependency qualifier in a text back to the module it stands for (`__PuduDep_Std__Http.Method` reads `Std.Http.Method`), so editor hover and other reader-facing output never show the reserved qualifier.
+- `readableName :: Text -> Text` rewrites every dependency qualifier in a text back to the module it stands for (`__PuduDep_Std__Http.Method` reads `Std.Http.Method`, decoding `_x` as an underscore and `__` as a segment separator), so editor hover and other reader-facing output never show the reserved qualifier.
 
 ## Governance
 
@@ -57,11 +57,13 @@ For each module that exports templates or types, compute its `DeclarationScope`.
 - A type parameter that shares a name with an imported type stays a parameter.
 - A built-in template name, such as `Partial`, stays as written because no module resolves it.
 - A dependency reached by two exported declarations is imported once.
+- Module names that differ only in `.` versus `__` (`Lib.Shape` and `Lib__Shape`) get distinct qualifiers, so an importer of both keeps each declaration's names. Fixes #1177.
 
 ## Verification
 
 - Invariants: a rewritten name denotes what it denoted in its declaring module; a name the declaring module does not resolve is untouched; two importers with any aliases agree on the result, for template bodies and whole type terms.
 - The integration properties "imported templates and types resolve their names where they are declared" and "the Std.Types fixture checks with no diagnostics" in `test/Pudu/Frontend/TemplateScopeSpec.hs` exercise the same wiring through the compiler.
+- The properties "modules whose names differ only in `.` and `__` keep their own template names" and "dependency qualifiers are distinct and read back as their modules" in `test/Pudu/Frontend/TemplateScopeSpec.hs` cover the qualifier encoding.
 
 ## Depth
 
@@ -70,6 +72,7 @@ DEPTH 0.7 (DEEP). The module hides scope computation, declaration rewriting, dep
 ## Grill Log
 
 - **Q:** Why rewrite at export instead of resolving template bodies in the declaring module's scope at expansion time? **A:** Expansion runs inside the importer before name resolution. A rewritten name carries its meaning with it, and the import pass only has to add the hidden imports. _Rejected:_ requiring every Std.Types caller to import std modules under fixed aliases.
+- **Q:** Why escape underscores instead of choosing another separator? **A:** Module segments may contain any identifier character, so every single-character separator can occur in a segment. Writing `_` as `_x` keeps the qualifier a plain identifier and makes decoding a single left-to-right scan: after `_` comes `x` (an underscore) or `_` (a separator). _Rejected:_ a length prefix per segment, which hover output would have to strip.
 
 ## Referenced by
 
