@@ -52,7 +52,7 @@ The exported signatures are the module header's export list.
 
 ### Linkage
 
-- **Requires:** [[Type Value]], [[Syntax Tree]], [[Diagnostic Model]].
+- **Requires:** [[Type Value]], [[Type Readable]], [[Syntax Tree]], [[Diagnostic Model]].
 - **Consumed by:** [[Type Check]].
 
 ## Algorithm
@@ -85,6 +85,7 @@ DEPTH 0.6 (MEDIUM). It keeps one concern out of [[Type Check]], which the delive
 ## Grill Log
 
 - **Q:** Why a separate module? **A:** Because the checking walk is already deep, and formation, unification, and state are independently testable concerns. _Rationale:_ the split follows a real seam rather than a line count alone. _Rejected:_ one large checker file.
+- **Q:** How are generated record names shown in a type mismatch? **A:** Through [[Readable]], as their fields. Refs #1173.
 
 ## Resolved Grill Log for #877 — Direct nullable loans
 

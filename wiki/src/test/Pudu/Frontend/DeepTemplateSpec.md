@@ -38,6 +38,7 @@ deepTemplateProperties :: [(String, IO Property)]
 - "deep templates reach records inside Option, Array and tuples for all four templates":
   `DeepOptional`, `DeepRequired`, `DeepReadonly` and `DeepMutable` reach records
   held in `Option`, `Array` and tuple fields, and the cycle guard still applies. Refs #1168.
+- a generated record shape appears in diagnostics as its fields, nested shapes included, and no generated name reaches a diagnostic. Refs #1173.
 
 ## Algorithm
 

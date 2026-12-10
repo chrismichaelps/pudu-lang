@@ -7,13 +7,13 @@ module Pudu.Type.Unify
 
 import Data.Text (Text)
 import Pudu.Source (Span)
-import Pudu.Type.Env (Checker, addDynamicObligation, report, resolveVariable, setVariable)
+import Pudu.Type.Env (Checker, addDynamicObligation, lookupField, report, resolveVariable, setVariable)
+import Pudu.Type.Readable (readableTypeWith)
 import Pudu.Type.Value
   ( Type (..)
   , TypeVar
   , nominalKey
   , nominalName
-  , renderType
   , requiredCount
   )
 
@@ -166,7 +166,9 @@ mismatch :: Span -> Type -> Type -> Checker Type
 mismatch spanValue expected actual = do
   resolvedExpected <- zonk expected
   resolvedActual <- zonk actual
-  let (expectedText, actualText) = collisionAware resolvedExpected resolvedActual
+  (expectedText, actualText) <- case collisionAware resolvedExpected resolvedActual of
+    Just keys -> pure keys
+    Nothing -> (,) <$> readableType resolvedExpected <*> readableType resolvedActual
   report "E3001" spanValue ("expected " <> expectedText <> ", found " <> actualText)
     (borrowGuidance resolvedExpected resolvedActual)
   pure ErrorType
@@ -187,15 +189,18 @@ borrowGuidance expected actual = case (expected, actual) of
 sameShape :: Type -> Type -> Bool
 sameShape = (==)
 
-collisionAware :: Type -> Type -> (Text, Text)
+collisionAware :: Type -> Type -> Maybe (Text, Text)
 collisionAware expected actual = case (expected, actual) of
   (NominalType left _, NominalType right _)
     | left /= right && nominalName left == nominalName right ->
-        (nominalKey left, nominalKey right)
-  _ -> (renderType expected, renderType actual)
+        Just (nominalKey left, nominalKey right)
+  _ -> Nothing
 
 renderResolved :: Type -> Checker Text
-renderResolved typeValue = renderType <$> zonk typeValue
+renderResolved typeValue = zonk typeValue >>= readableType
+
+readableType :: Type -> Checker Text
+readableType = readableTypeWith lookupField
 
 {-| Replace every solved inference variable throughout a type. -}
 zonk :: Type -> Checker Type

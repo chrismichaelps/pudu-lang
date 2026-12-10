@@ -2,7 +2,8 @@
     `DeepReadonly` and `DeepMutable` reach records through `Array`, `Option`
     and tuple elements in every position, wrap a field in `Option` once, undo
     each other on a type with no `Option` field, and stop at a record that
-    contains itself. -}
+    contains itself. A record shape they name appears in diagnostics as its
+    fields. -}
 module Pudu.Frontend.DeepTemplateSpec
   ( deepTemplateProperties
   ) where
@@ -10,7 +11,7 @@ module Pudu.Frontend.DeepTemplateSpec
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Compiler (CompileResult (..), runCompile)
-import Pudu.Diagnostic (diagnosticCode, diagnosticCodeText)
+import Pudu.Diagnostic (diagnosticCode, diagnosticCodeText, diagnosticMessage)
 import Pudu.Source (SourceName (SourceName), newSource)
 import Test.QuickCheck (Property, conjoin, counterexample, once, (===))
 
@@ -19,6 +20,7 @@ deepTemplateProperties =
   [ ("deep templates reach records inside array fields and wrap Option once", testDeepThroughArrays)
   , ("deep templates stop at a record that contains itself", testDeepCycles)
   , ("deep templates reach records inside Option, Array and tuples for all four templates", testDeepThroughWrappers)
+  , ("a generated record shape appears in diagnostics as its fields", testGeneratedShapeDiagnostics)
   ]
 
 compileCodes :: [Text] -> IO [Text]
@@ -154,4 +156,28 @@ wrapperCodes body = do
     , "type Pair = { pair: (Item, Int) }"
     , "type FrozenPair = DeepReadonly[Pair]"
     , "type OptPair = DeepOptional[Pair]"
+    ]
+
+-- No declaration names `{ a: Int }` or `{ inner: { a: Int } }`, so both are generated.
+testGeneratedShapeDiagnostics :: IO Property
+testGeneratedShapeDiagnostics = do
+  src <- newSource (SourceName "generated-shape-spec.pudu") (Text.unlines generated)
+  res <- runCompile src
+  let messages = map diagnosticMessage (compileDiagnostics res)
+  pure $ once $ conjoin
+    [ counterexample "a generated shape is shown as its fields" (messages === expected)
+    , counterexample "no generated name reaches a diagnostic" (not (any ("__PuduTemplate_" `Text.isInfixOf`) messages))
+    ]
+ where
+  generated =
+    [ "module M"
+    , "type Base = { x: { a: Int }, y: { inner: { a: Int } } }"
+    , "fn main() -> Int {"
+    , "  let _b = Base{x: 1, y: 2}"
+    , "  0"
+    , "}"
+    ]
+  expected =
+    [ "expected { a: Int }, found Int"
+    , "expected { inner: { a: Int } }, found Int"
     ]

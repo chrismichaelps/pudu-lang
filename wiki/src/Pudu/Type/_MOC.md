@@ -41,6 +41,7 @@ tags: [moc, module]
 - [[Type Interface Graph]] — interface facts prepared once per module graph, and each consumer's overlay.
 - [[Type Check Install]] — declaring one interface's shared and consumer-specific signatures.
 - [[Type Unify]] — making two types equal, or explaining why they are not.
+- [[Type Readable]] — rendering a checker type as a reader writes it, with generated record shapes shown as their fields.
 - [[Type Check]] — checking declarations, statements, and expressions.
 - [[Type Check Rule]] — the closed operator, call, member, and index rules.
 - [[Type Check Collection]] — post-inference collection-literal boundary diagnostics.

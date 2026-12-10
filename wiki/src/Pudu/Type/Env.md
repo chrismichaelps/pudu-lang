@@ -105,7 +105,7 @@ The exported signatures are the module header's export list.
 
 ### Linkage
 
-- **Requires:** [[Type Value]], [[Type Interface]], [[Syntax Tree]], [[Diagnostic Model]].
+- **Requires:** [[Type Value]], [[Type Readable]], [[Type Interface]], [[Syntax Tree]], [[Diagnostic Model]].
 - **Consumed by:** [[Type Check]], [[Type Check Rule]], [[Type Check Method]].
 
 ## Algorithm
@@ -161,6 +161,7 @@ DEPTH 0.5 (MEDIUM). It keeps one concern out of [[Type Check]], which the delive
 - **Q:** What does a method call on an unsettled integer literal look up? **A:** `settleIntegerLiteral` settles it to `Int` first, and the member is looked up there. _Rationale:_ a member of an open variable was answered with a fresh variable, so `let n = 3` then `n.bogus()` checked and `42.toText()` had no type; `Int` is what finalization would choose for a literal nothing else constrained, so only programs naming a member that does not exist change. The pending constraint is found through its resolved variable, because `let n = 3` has already unified the binding with the literal. _Rejected:_ checking the member against every integer type; leaving the variable open and trusting the name (#366).
 - **Q:** May a nested construct finalize every pending literal? **A:** No; it records the next type-variable identity and selects only constraints in the required creation range. Even within that range, branch/result validation retains unsolved constraints for an enclosing context. _Rationale:_ an annotated `if` or `match`, and an expression used beside another literal, must not default before its outer context is applied. _Rejected:_ global finalization at each diagnostic boundary; count-based stack slicing that nested settlement can invalidate; carrying unresolved shape diagnostics to module end.
 - **Q:** Why record every instantiation rather than only static selections? **A:** Ownership checking must see every type a generic value was used at, however it was reached. _Rationale:_ a function value, a qualified name, or a method's type parameter reaches a generic without a call shape a check could read. _Rejected:_ inspecting call shapes, which misses function values, qualified names and method parameters.
+- **Q:** How are generated record names shown in a type mismatch? **A:** Through [[Readable]], as their fields. Refs #1173.
 
 ## Referenced by
 
