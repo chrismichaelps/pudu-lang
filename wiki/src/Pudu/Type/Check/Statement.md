@@ -58,6 +58,7 @@ checkMember         :: StatementNeeds -> DeclaredTypes -> [Text] -> [(Text, [Typ
   anything else is left to inference.
 - A pushed expectation reaches both present ordinary `if` branches only when
   else exists. A no-else `if` falls back to inference and unifies its unit result
+- A bare `return` checks `UnitTypeValue` against the enclosing return type via `expect`, so `return` in a `-> Never` (or non-unit) function is refused with `E3001`.
   against the expectation; the discarded then value receives no dynamic widening.
 - A pushed expectation reaches both present `if let` branches. A form without `else` falls back to
   ordinary inference so its required unit result is still checked. Its subject is read through a borrow as for

@@ -11,24 +11,24 @@ export template Identity[T] {
 /// Evaluate to `Then` when `T` structurally extends `Bound`, or `Else` otherwise.
 @since("0.1.5")
 export template IfExtends[T, Bound, Then, Else] {
-  T extends Bound ? Then: Else
+  T extends Bound ? Then : Else
 }
 
 /// Pass `T` through when it carries an `id: Int` field, or evaluate to `Never` otherwise.
 @since("0.1.5")
 export template HasId[T] {
-  T extends{id: Int} ? T: Never
+  T extends { id: Int } ? T : Never
 }
 
 /// Extract `X` when both `a` and `b` fields of `T` share the exact same type `X`, or `Never` otherwise.
 @since("0.1.5")
 export template SamePair[T] {
-  T extends{a: infer X, b: infer X} ? X: Never
+  T extends { a: infer X, b: infer X } ? X : Never
 }
 
 /// Extract the `owner` field type from any record whose `owner` carries `id: Int`.
 @since("0.1.5")
-export template OwnerOf[T extends{owner: infer O extends{id: Int}}] {
+export template OwnerOf[T extends { owner: infer O extends { id: Int } }] {
   O
 }
 

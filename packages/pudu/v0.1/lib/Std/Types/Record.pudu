@@ -131,7 +131,7 @@ export template NullableFields[T] {
 /// Remove one `Option` from every field of `T`, the inverse of `NullableFields`; a field that is not an `Option` keeps its type, and every field keeps its `mut`.
 @since("0.1.5")
 export template NonNullableFields[T] {
-  { for K in keyof T => K: T[K] extends Option[infer U] ? U: T[K] }
+  { for K in keyof T => K: T[K] extends Option[infer U] ? U : T[K] }
 }
 
 /// Map every field of `T` to `Option[Str]` for per-field validation error state.
@@ -178,31 +178,31 @@ export template PublicView[T, Secrets] {
 
 /// Derive a creation payload from an entity by dropping server-managed `id` and `createdAt`.
 @since("0.1.5")
-export template CreateDto[T extends{id: Int, createdAt: Int}] {
+export template CreateDto[T extends { id: Int, createdAt: Int }] {
   T without{id, createdAt}
 }
 
 /// Derive a deeply optional update patch from an entity by dropping `id` and `createdAt`.
 @since("0.1.5")
-export template UpdateDto[T extends{id: Int, createdAt: Int}] {
+export template UpdateDto[T extends { id: Int, createdAt: Int }] {
   DeepOptional[T without{id, createdAt}]
 }
 
 /// Attach a `deletedAt: Option[Int]` timestamp to any record carrying `id: Int`.
 @since("0.1.5")
-export template SoftDeletable[T extends{id: Int}] {
+export template SoftDeletable[T extends { id: Int }] {
   T & { deletedAt: Option[Int] }
 }
 
 /// Attach `version: Int` and `updatedBy: Str` audit metadata to any record carrying `id: Int`.
 @since("0.1.5")
-export template Versioned[T extends{id: Int}] {
+export template Versioned[T extends { id: Int }] {
   T & { version: Int, updatedBy: Str }
 }
 
 /// Attach a `tenantId: Str` discriminator to any record carrying `id: Int`.
 @since("0.1.5")
-export template TenantScoped[T extends{id: Int}] {
+export template TenantScoped[T extends { id: Int }] {
   T & { tenantId: Str }
 }
 

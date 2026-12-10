@@ -54,7 +54,7 @@ import Pudu.Type.Exhaust (checkExhaustive)
 import Pudu.Type.Formation
   ( formOptionalType
   )
-import Pudu.Type.Unify (unify, zonk)
+import Pudu.Type.Unify (expect, unify, zonk)
 import Pudu.Type.Value
   ( NominalId (..)
   , monotype
@@ -141,7 +141,7 @@ checkStatement needs declared rigid beforeNegation (Located spanValue statement)
     actual <- case annotation of
       Just _ -> checkAgainst needs declared rigid expected value
       Nothing -> statementExpression needs declared rigid value
-    unified <- unify (locatedSpan value) expected actual
+    unified <- expect (locatedSpan value) expected actual
     {-| The name a binding introduces carries the type it was given, so an
         editor asked about `text` in `let text = "hello"` can answer about
         `text`. Only uses were recorded before, and a reader points at the
@@ -164,9 +164,11 @@ checkStatement needs declared rigid beforeNegation (Located spanValue statement)
       Just expression -> statementExpression needs declared rigid expression
     expected <- enclosingReturnType selfName
     case value of
-      Nothing -> pure ()
+      Nothing -> do
+        _ <- expect spanValue expected UnitTypeValue
+        pure ()
       Just expression -> do
-        unified <- unify (locatedSpan expression) expected actual
+        unified <- expect (locatedSpan expression) expected actual
         requireConcreteSetLiteral (locatedSpan expression) (locatedValue expression) unified
         pure ()
   BreakStatement label value -> checkBreak needs declared rigid spanValue label value
@@ -316,7 +318,7 @@ checkAgainst needs declared rigid expected located@(Located spanValue expression
       against the same expectation, and `ErrorType` absorbs there. -}
   fallback = do
     actual <- statementExpression needs declared rigid located
-    unified <- unify spanValue expected actual
+    unified <- expect spanValue expected actual
     requireConcreteSetLiteral spanValue expression unified
     pure unified
 
@@ -339,7 +341,7 @@ checkBlockAgainst needs declared rigid expected (Located blockSpan block) = inTy
   case blockResult block of
     Nothing -> do
       let actual = resultlessBlockType block
-      _ <- unify blockSpan expected actual
+      _ <- expect blockSpan expected actual
       pure actual
     Just expression -> checkAgainst needs declared rigid expected expression
 

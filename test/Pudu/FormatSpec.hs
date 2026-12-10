@@ -31,6 +31,7 @@ formatProperties =
   , ("a record written as a change to another lines its fields up", testUpdateIndent)
   , ("a function literal holds its bars against its parameters", testLiteralBars)
   , ("a range holds its ends and a pattern holds its fields", testRangeAndPatternSpacing)
+  , ("template bounds and conditional types keep spaces around extends and ternary colons", testTemplateSpacing)
   ]
 
 {-| The property that makes the formatter safe to run on anything.
@@ -670,4 +671,26 @@ testUpdateIndent = do
     , "    c: 30"
     , "  }"
     , "}"
+    ]
+
+testTemplateSpacing :: IO Property
+testTemplateSpacing = do
+  formatted <- formatOf source
+  pure
+    ( counterexample (Text.unpack formatted)
+        (Text.lines formatted === expected)
+    )
+ where
+  source =
+    Text.unlines
+      [ "module M"
+      , "template Element[T] { T extends Array[infer E] ? E: Never }"
+      , "template OwnerOf[T extends{owner: infer O extends{id: Int}}] { O }"
+      , "template Pair[T extends(Int, Str)] { T }"
+      ]
+  expected =
+    [ "module M"
+    , "template Element[T] { T extends Array[infer E] ? E : Never }"
+    , "template OwnerOf[T extends { owner: infer O extends { id: Int } }] { O }"
+    , "template Pair[T extends (Int, Str)] { T }"
     ]

@@ -32,6 +32,7 @@ import Pudu.Type.Check.ControlFlowSpec
   , testPhaseOrder
   , testTry
   )
+import Pudu.Type.Check.NeverSpec (neverProperties)
 import Pudu.Type.Check.PatternSpec
   ( testNestedConstructorNamespaces
   , testTupleCoverage
@@ -149,3 +150,4 @@ typeProperties =
   , ("expression types are recorded for tooling", testRecordedTypes)
   , ("places are written and lent only where the language allows", testPlaces)
   ]
+    <> neverProperties

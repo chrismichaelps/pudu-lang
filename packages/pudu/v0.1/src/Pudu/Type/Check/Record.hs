@@ -39,7 +39,7 @@ import Pudu.Type.Check.Rule
   , namesType
   , typeMemberHelp
   )
-import Pudu.Type.Unify (unify)
+import Pudu.Type.Unify (expect, unify)
 import Pudu.Type.Value
   ( NominalId (..)
   , Type (..)
@@ -267,7 +267,7 @@ checkField checking declared rigid expected located@(Located fieldSpan field) = 
         pure ()
       Nothing -> do
         actual <- checkFieldInit checking declared rigid located
-        _ <- unify fieldSpan declaredType actual
+        _ <- expect fieldSpan declaredType actual
         pure ()
 
 checkFieldInit :: CheckValue -> DeclaredTypes -> [(Text, Int)] -> Located FieldInit -> Checker Type

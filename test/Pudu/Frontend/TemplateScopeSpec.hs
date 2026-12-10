@@ -18,6 +18,8 @@ templateScopeProperties :: [(String, IO Property)]
 templateScopeProperties =
   [ ("imported templates and types resolve their names where they are declared", testDeclarationScope)
   , ("record shapes a template nests are named by the module's record declarations", testShapeNames)
+  , ("an inferred declared record stays an alias with or without template imports", testInferredAliasWithImports)
+  , ("an exported template referencing a private local type is diagnosed at declaration", testExportedTemplatePrivateType)
   , ("the Std.Types fixture checks with no diagnostics", testStdTypesFixture)
   ]
 
@@ -151,3 +153,50 @@ testStdTypesFixture = do
   prog <- compileProgramSourceOver Map.empty "test-fixtures/stdlib" src
   let codes = map (diagnosticCodeText . diagnosticCode) (programDiagnostics prog)
   pure (counterexample (show (programDiagnostics prog)) (codes === []))
+
+testInferredAliasWithImports :: IO Property
+testInferredAliasWithImports = do
+  withoutImports <- programCodes
+    [ "module Root"
+    , "type Address = { city: Str }"
+    , "template Elem[T] { T extends Array[infer E] ? E : Never }"
+    , "type City = Elem[Array[Address]]"
+    , "export fn main() -> Int {"
+    , "  let c: City = Address{ city: \"Lima\" }"
+    , "  0"
+    , "}"
+    ]
+  withImports <- programCodes
+    [ "module Root"
+    , "import Std.Types {Pick}"
+    , "type Address = { city: Str }"
+    , "template Elem[T] { T extends Array[infer E] ? E : Never }"
+    , "type City = Elem[Array[Address]]"
+    , "export fn main() -> Int {"
+    , "  let c: City = Address{ city: \"Lima\" }"
+    , "  0"
+    , "}"
+    ]
+  pure $ conjoin
+    [ counterexample "inferred alias checks clean without imports" (withoutImports === [])
+    , counterexample "inferred alias stays an alias when template imports are present" (withImports === [])
+    ]
+
+testExportedTemplatePrivateType :: IO Property
+testExportedTemplatePrivateType = do
+  badCodes <- programCodes
+    [ "module Root"
+    , "type Inner = { a: Int }"
+    , "export template Boxed[T] { { item: T, inner: Inner } }"
+    , "export fn main() -> Int { 0 }"
+    ]
+  okCodes <- programCodes
+    [ "module Root"
+    , "export type Inner = { a: Int }"
+    , "export template Boxed[T] { { item: T, inner: Inner } }"
+    , "export fn main() -> Int { 0 }"
+    ]
+  pure $ conjoin
+    [ counterexample "exported template referencing private type reports E1071" (badCodes === ["E1071"])
+    , counterexample "exported template referencing exported type checks clean" (okCodes === [])
+    ]

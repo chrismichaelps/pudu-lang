@@ -500,6 +500,83 @@ collectTemplates :: [Located Declaration] -> Map Text Template
 collectTemplates decls =
   Map.fromList [(locatedValue (templateName t), t) | Located _ (TemplateDeclaration t) <- decls]
 
+{-| Verify that an `export template` does not reference a private local `type`
+    declaration in its own module, which would otherwise fail with an
+    unactionable `E2011` inside every importer. -}
+checkExportedTemplatePrivacy :: Set Text -> Template -> Eval ()
+checkExportedTemplatePrivacy privateTypes tmpl
+  | Set.null privateTypes = pure ()
+  | otherwise = do
+      let tname = locatedValue (templateName tmpl)
+          paramNames = Set.fromList [locatedValue (templateParamName p) | Located _ p <- templateParams tmpl]
+          checkSyn = walkSyn tname paramNames
+      mapM_ (\(Located _ p) -> mapM_ checkSyn (templateParamExtends p) >> mapM_ checkSyn (templateParamDefault p)) (templateParams tmpl)
+      case locatedValue (templateBody tmpl) of
+        TemplateTypeBody syn -> checkSyn syn
+        TemplateMatchBody scrut arms -> do
+          checkSyn scrut
+          mapM_ (\(Located _ arm) -> checkSyn (templateArmBody arm)) arms
+ where
+  walkSyn tname bound (Located sp syn) = case syn of
+    NamedType (ModuleName (nm :| [])) args -> do
+      if Set.member nm privateTypes && not (Set.member nm bound)
+        then
+          reportErr "E1071" sp
+            ("exported template `" <> tname <> "` references private type `" <> nm <> "`")
+            (Just ("mark `type " <> nm <> "` with `export` so importers can expand `" <> tname <> "`"))
+        else pure ()
+      mapM_ (walkSyn tname bound) args
+    NamedType _ args -> mapM_ (walkSyn tname bound) args
+    DynamicType (ModuleName (nm :| []))
+      | Set.member nm privateTypes && not (Set.member nm bound) ->
+          reportErr "E1071" sp
+            ("exported template `" <> tname <> "` references private type `" <> nm <> "`")
+            (Just ("mark `type " <> nm <> "` with `export` so importers can expand `" <> tname <> "`"))
+    ReferenceType _ inner -> walkSyn tname bound inner
+    TupleType ts -> mapM_ (walkSyn tname bound) ts
+    FunctionType _ ps ret -> mapM_ (walkSyn tname bound) ps >> walkSyn tname bound ret
+    UnsafeType _ inner -> walkSyn tname bound inner
+    TemplateType expr -> walkTpl tname bound expr
+    _ -> pure ()
+  walkTpl tname bound expr = case expr of
+    RecordShapeExpr fs -> mapM_ (walkSyn tname bound . fieldType . locatedValue) fs
+    ConditionalTypeExpr subj pat th el -> do
+      walkSyn tname bound subj
+      let patBound = Set.union bound (inferNamesIn pat)
+      walkSyn tname bound pat
+      walkSyn tname patBound th
+      walkSyn tname bound el
+    InferTypeExpr _ mBound -> mapM_ (walkSyn tname bound) mBound
+    WithoutTypeExpr t _ -> walkSyn tname bound t
+    OnlyTypeExpr t _ -> walkSyn tname bound t
+    MapFieldsTypeExpr (Located _ k) t mFlt v -> do
+      walkSyn tname bound t
+      let bound' = Set.insert k bound
+      case mFlt of
+        Just (FilterExtends _ s p) -> walkSyn tname bound' s >> walkSyn tname bound' p
+        _ -> pure ()
+      walkSyn tname bound' v
+    FieldLookupTypeExpr t _ -> walkSyn tname bound t
+    VariadicFnTypeExpr _ mP r ->
+      let bound' = maybe bound (\(Located _ p) -> Set.insert p bound) mP
+       in walkSyn tname bound' r
+    ExtendsBoundExpr b -> walkSyn tname bound b
+    MergeTypeExpr a b -> walkSyn tname bound a >> walkSyn tname bound b
+    SpreadTypeExpr inner -> walkSyn tname bound inner
+    KeySetTypeExpr _ -> pure ()
+    TypeOfExpr _ -> pure ()
+    StringLiteralTypeExpr _ -> pure ()
+  inferNamesIn (Located _ syn) = case syn of
+    TemplateType (InferTypeExpr (Located _ nm) mB) ->
+      Set.insert nm (maybe Set.empty inferNamesIn mB)
+    TemplateType (RecordShapeExpr fs) ->
+      Set.unions (map (inferNamesIn . fieldType . locatedValue) fs)
+    NamedType _ args -> Set.unions (map inferNamesIn args)
+    TupleType ts -> Set.unions (map inferNamesIn ts)
+    FunctionType _ ps r -> Set.unions (inferNamesIn r : map inferNamesIn ps)
+    ReferenceType _ inner -> inferNamesIn inner
+    _ -> Set.empty
+
 {-| Expand declarations in order, updating the known `type` table incrementally
     so later `type` declarations can `extends` or apply templates to earlier ones.
 
@@ -524,8 +601,18 @@ expandAllDecls importLayer templates importedTypes extTypes extFns valTypes decl
           , not (hasExtendsTypeParams (typeTypeParams td))
           ]
       rawTypes = Map.union localTypes importedTypes
+      privateLocalTypes =
+        Set.fromList
+          [ locatedValue (typeName td)
+          | Located _ (TypeDeclaration td) <- decls
+          , typeVisibility td == Private
+          ]
   expanded <- go rawTypes [] decls
   anyDeferred <- Eval $ \s -> (stAnyDeferred s, s)
+  if not anyDeferred
+    then mapM_ (checkExportedTemplatePrivacy privateLocalTypes)
+      [t | Located _ (TemplateDeclaration t) <- decls, templateVisibility t == Exported]
+    else pure ()
   pure (if anyDeferred then expanded <> filter isGenericDecl decls else expanded)
  where
   mkEnv tm = EvalEnv tm extTypes extFns valTypes templates Map.empty Map.empty Set.empty 0 importLayer
@@ -723,17 +810,25 @@ expandTypeDecl env td = case locatedValue (typeDefinition td) of
           "extends base must be a record type"
           (Just "only record types can be extended with `type Name extends Base = { ... }`")
         pure td{typeDefinition = Located (locatedSpan (typeDefinition td)) InvalidDefinition}
-  AliasDefinition syn -> do
-    expanded <- evalType env{envActive = Set.insert (locatedValue (typeName td)) (envActive env)} syn
-    case expanded of
-      ExpRecord sp fs -> do
-        markChanged
-        pure td{typeDefinition = Located sp (RecordDefinition fs)}
-      ExpSum sp vs -> do
-        markChanged
-        pure td{typeDefinition = Located sp (SumDefinition vs)}
-      ExpSyntax syn' ->
-        pure td{typeDefinition = Located (locatedSpan syn') (AliasDefinition syn')}
+  AliasDefinition syn -> case locatedValue syn of
+    {-| A plain alias to an existing nominal type (such as `type City = Address`
+        authored directly or produced by an earlier pass of `Elem[Array[Address]]`)
+        must stay an alias rather than copying the target's fields into a brand-new
+        nominal record type on the import pass. -}
+    NamedType path []
+      | not (Map.member (moduleNameText path) (envTemplates env)) ->
+          pure td
+    _ -> do
+      expanded <- evalType env{envActive = Set.insert (locatedValue (typeName td)) (envActive env)} syn
+      case expanded of
+        ExpRecord sp fs -> do
+          markChanged
+          pure td{typeDefinition = Located sp (RecordDefinition fs)}
+        ExpSum sp vs -> do
+          markChanged
+          pure td{typeDefinition = Located sp (SumDefinition vs)}
+        ExpSyntax syn' ->
+          pure td{typeDefinition = Located (locatedSpan syn') (AliasDefinition syn')}
   RecordDefinition fs -> do
     fs' <- mapM (expandFieldDecl env) fs
     pure td{typeDefinition = Located (locatedSpan (typeDefinition td)) (RecordDefinition fs')}
