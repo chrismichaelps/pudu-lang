@@ -5,10 +5,8 @@ tags: [changelog]
 
 # Changelog
 
-## 2026-12-09 — Std.Types gaps and comprehension substitution
+## 2026-12-09 — Argument templates read the function type; shape templates checked against a reference model
 
-- #1160: `T[K]` is replaced inside conditionals, merges, `only`/`without`, record shapes, `infer` bounds and spreads in a field comprehension's value.
-- #1161: `Std.Types` adds `NonNullableFields`, `ReturnSome`, `AsyncReturnOk`, `AsyncReturnErr`, and the facade re-exports the everyday members of its specialised modules.
 - #1166: `FirstArg`, `SecondArg`, `ThirdArg`, `FnFirstArg` and `FnSecondArg` match the function type, so zero-, three- and single-tuple-parameter functions give their documented types.
 - #1168: `DeepOptional` reaches records inside `Option` and tuples, and `DeepReadonly`/`DeepMutable` reach records inside `Option`, `Array` and tuples, with the same cycle guard.
 - #1169: `RouteParams` names a parameter by the identifier after `:`, so text after it in the segment no longer becomes part of a field name.
@@ -19,6 +17,11 @@ tags: [changelog]
 - #1174: a record can be constructed through a type alias, including an alias of an applied generic.
 - #1175: the iOS simulator smoke gives its native compiles the build timeout instead of 120 s.
 - #1176: the iOS Remote and Gallery runs count requests per launch attempt, so a retried launch no longer doubles them.
+
+## 2026-12-09 — Std.Types gaps and comprehension substitution
+
+- #1160: `T[K]` is replaced inside conditionals, merges, `only`/`without`, record shapes, `infer` bounds and spreads in a field comprehension's value.
+- #1161: `Std.Types` adds `NonNullableFields`, `ReturnSome`, `AsyncReturnOk`, `AsyncReturnErr`, and the facade re-exports the everyday members of its specialised modules.
 
 ## 2026-12-09 — mut fields in record patterns
 
