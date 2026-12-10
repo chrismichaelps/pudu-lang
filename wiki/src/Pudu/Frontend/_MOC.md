@@ -14,6 +14,7 @@ tags: [moc, module, frontend]
 - [[Template Hygiene]] — rewrites exported template and type names to their declaring module so importers resolve them the same way.
 - [[Shape Key]] — position-free key of a record shape, used to name nested shapes.
 - [[Deep Template Spec]] — `DeepOptional` and `DeepRequired` through array fields, single `Option` wrapping, and round trips.
+- [[Std Types Gaps Spec]] — `T[K]` inside a conditional in field comprehensions, and the `Std.Types` gap templates giving their documented types.
 - [[Syntax]] — untyped recovery-capable surface API.
 - [[src/Pudu/Frontend/Syntax/_MOC|Syntax modules]] — located values, segmented names, and the recursive data-only tree.
 - [[Parser]] — public parsing boundary producing a recovered module and its diagnostics.

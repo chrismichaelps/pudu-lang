@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-09 — Std.Types gaps and comprehension substitution
+
+- #1160: `T[K]` is replaced inside conditionals, merges, `only`/`without`, record shapes, `infer` bounds and spreads in a field comprehension's value.
+- #1161: `Std.Types` adds `NonNullableFields`, `ReturnSome`, `AsyncReturnOk`, `AsyncReturnErr`, and the facade re-exports the everyday members of its specialised modules.
+
 ## 2026-12-09 — Exported template and type names resolve in their declaring module
 
 - [[Template Hygiene]] rewrites every name an exported `template` or `type` resolves to a reserved dependency qualifier for its declaring module, so an importer expands the declaration without the declaring module's imports or aliases. [[Compiler Program]] makes exported declarations hygienic at `finish`, follows the dependency closure of each importer, and appends hidden dependency imports. [[Expand Template]] no longer has `qualifyTypeDecl`, which hygiene subsumes. [[Std Types Web]] and [[Std Types Ui]] import the standard modules they use directly. Regression coverage in `test/Pudu/Frontend/TemplateScopeSpec.hs`. Refs #1153.

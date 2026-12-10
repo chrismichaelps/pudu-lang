@@ -128,6 +128,12 @@ export template NullableFields[T] {
   { for K in keyof T => K: Option[T[K]] }
 }
 
+/// Remove one `Option` from every field of `T`, the inverse of `NullableFields`; a field that is not an `Option` keeps its type, and every field keeps its `mut`.
+@since("0.1.5")
+export template NonNullableFields[T] {
+  { for K in keyof T => K: T[K] extends Option[infer U] ? U: T[K] }
+}
+
 /// Map every field of `T` to `Option[Str]` for per-field validation error state.
 @since("0.1.5")
 export template FormErrors[T] {
