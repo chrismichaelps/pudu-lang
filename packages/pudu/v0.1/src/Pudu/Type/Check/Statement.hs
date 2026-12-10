@@ -205,7 +205,7 @@ checkStatement needs declared rigid beforeNegation (Located spanValue statement)
     borrowed <- case annotation of
       Just _ -> checkAgainst needs declared rigid expected subject
       Nothing -> statementExpression needs declared rigid subject
-    unified <- unify (locatedSpan subject) expected borrowed
+    unified <- expect (locatedSpan subject) expected borrowed
     resolved <- zonk unified
     requireConcreteSetLiteral (locatedSpan subject) (locatedValue subject) resolved
     subjectType <- throughBorrow resolved

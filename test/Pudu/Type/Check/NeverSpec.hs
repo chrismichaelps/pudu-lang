@@ -28,6 +28,9 @@ testDeclaredNever = do
   bare <- codes ["module M", "fn stop() -> Never {", "  return", "}"]
   recField <- codes ["module M", "type Box = { v: Never }", "fn run() -> Int {", "  let _ = Box{ v: 1 }", "  0", "}"]
   callArg <- codes ["module M", "fn take(x: Never) -> Int { 0 }", "fn run() -> Int {", "  take(1)", "}"]
+  assignVar <- codes ["module M", "fn diverge() -> Never { loop {} }", "fn run() -> Int {", "  var x: Never = diverge()", "  x = 1", "  0", "}"]
+  assignField <- codes ["module M", "type Box = { mut v: Never }", "fn diverge() -> Never { loop {} }", "fn run() -> Int {", "  var b = Box{ v: diverge() }", "  b.v = 1", "  0", "}"]
+  defaultParam <- codes ["module M", "fn run(x: Never = 1) -> Int { 0 }"]
   pure $ conjoin
     [ counterexample "top-level const binding" (topLevel === ["E3001"])
     , counterexample "local binding" (local === ["E3001"])
@@ -37,6 +40,9 @@ testDeclaredNever = do
     , counterexample "bare return" (bare === ["E3001"])
     , counterexample "record field" (recField === ["E3001"])
     , counterexample "call argument" (callArg === ["E3001"])
+    , counterexample "variable assignment" (assignVar === ["E3001"])
+    , counterexample "field assignment" (assignField === ["E3001"])
+    , counterexample "default parameter" (defaultParam === ["E3001"])
     ]
 
 testNestedNever :: IO Property
@@ -45,6 +51,8 @@ testNestedNever = do
   optElem <- codes ["module M", "fn run() -> Int {", "  let o: Option[Never] = Some(1)", "  0", "}"]
   tupElem <- codes ["module M", "fn run() -> Int {", "  let t: (Int, Never) = (1, 2)", "  0", "}"]
   fnRet <- codes ["module M", "fn idInt(x: Int) -> Int { x }", "fn run() -> Int {", "  let f: fn(Int) -> Never = idInt", "  0", "}"]
+  fnParamRefuse <- codes ["module M", "fn takesNever(x: Never) -> Int { 1 }", "fn run() -> Int {", "  let f: fn(Int) -> Int = takesNever", "  0", "}"]
+  fnParamAccept <- codes ["module M", "fn takesInt(x: Int) -> Int { x }", "fn run() -> Int {", "  let f: fn(Never) -> Int = takesInt", "  0", "}"]
   emptyArr <- codes ["module M", "fn run() -> Int {", "  let xs: Array[Never] = []", "  0", "}"]
   noneOpt <- codes ["module M", "fn run() -> Int {", "  let o: Option[Never] = None", "  0", "}"]
   pure $ conjoin
@@ -52,6 +60,8 @@ testNestedNever = do
     , counterexample "Option[Never] refuses Some(1)" (optElem === ["E3001"])
     , counterexample "(Int, Never) refuses (1, 2)" (tupElem === ["E3001"])
     , counterexample "fn(Int) -> Never refuses fn(Int) -> Int" (fnRet === ["E3001"])
+    , counterexample "fn(Int) -> Int refuses fn(Never) -> Int" (fnParamRefuse === ["E3001"])
+    , counterexample "fn(Never) -> Int accepts fn(Int) -> Int" (fnParamAccept === [])
     , counterexample "Array[Never] accepts []" (emptyArr === [])
     , counterexample "Option[Never] accepts None" (noneOpt === [])
     ]

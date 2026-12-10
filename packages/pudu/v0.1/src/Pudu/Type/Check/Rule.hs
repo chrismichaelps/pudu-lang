@@ -548,7 +548,7 @@ dereferenceType spanValue operand = do
 binaryType :: Span -> Text -> Type -> Type -> Checker Type
 binaryType spanValue operator left right
   | operator == "=" = do
-      _ <- unify spanValue left right
+      _ <- expect spanValue left right
       pure UnitTypeValue
   | operator `elem` ["&&", "||"] = do
       _ <- unify spanValue boolType left

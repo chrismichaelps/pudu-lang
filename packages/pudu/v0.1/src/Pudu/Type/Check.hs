@@ -115,7 +115,7 @@ import Pudu.Type.Formation
   , formOptionalType
   , formType
   )
-import Pudu.Type.Unify (expect, unify, zonk)
+import Pudu.Type.Unify (expect, zonk)
 import Pudu.Type.Value
   ( ProviderSelection
   , OwnerSelection
@@ -452,7 +452,7 @@ bindParameter declared rigid (Located _ parameter) = do
     Nothing -> pure ()
     Just expression -> do
       actual <- checkExpression declared rigid expression
-      _ <- unify (locatedSpan expression) formed actual
+      _ <- expect (locatedSpan expression) formed actual
       pure ()
   {-| A parameter's name carries its declared type, for the reason a binding's
       does: an editor asked about `shape` should answer about `shape` rather
