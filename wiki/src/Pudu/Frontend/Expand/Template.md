@@ -37,7 +37,8 @@ collectRefinements :: Module -> Set Text
 - **Mutability invariance:** `extends` checks treat `mut` field requirements as invariant (requiring an actual `mut` field of exact type) and immutable requirements as covariant.
 - **Checked keys & collisions:** `extends` rejects colliding fields (`E1070`); `only`/`without` reject unknown keys (`E1071`); unsatisfied `template` `extends` guards report `E1072` at the call site; invalid `ReturnType`/`Params` targets report `E1073`.
 - **Clean stripping:** After expansion, `TemplateDeclaration` nodes are removed from `moduleDeclarations` so every downstream phase sees only standard Pudu declarations.
-- **Plain nominal aliases stay aliases:** An `AliasDefinition` whose target is a 0-arg `NamedType` not in `envTemplates` stays an alias rather than unfolding into a new nominal `RecordDefinition` on a second (import) pass.
+- **Plain nominal aliases stay aliases:** An `AliasDefinition` whose target is a `NamedType` not in `envTemplates`, `envExtTypes`, or built-in templates stays an alias (expanding only its type arguments) rather than unfolding into a new nominal `RecordDefinition`, while template algebra (`only`/`without`/`Partial`/etc.) instantiates generic record declarations (`Box[Int]`) on demand.
+- **Telescopic template defaults:** Template default arguments (`template Pair[A, B = A]`) are evaluated left-to-right with earlier parameters already bound in scope.
 - **Exported template privacy:** An `export template` that references a private local `type` declaration reports `E1071` at the declaration with help suggesting `export`, rather than failing inside every importer.
 
 ## Import-layer deferral

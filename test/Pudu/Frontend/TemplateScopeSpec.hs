@@ -21,6 +21,7 @@ templateScopeProperties =
   , ("an inferred declared record stays an alias with or without template imports", testInferredAliasWithImports)
   , ("an exported template referencing a private local type is diagnosed at declaration", testExportedTemplatePrivateType)
   , ("typeof resolves both top-level const and function names", testTypeOfConst)
+  , ("template default parameters can reference earlier parameters and generic records support algebra", testTelescopicDefaultsAndGenericRecords)
   , ("the Std.Types fixture checks with no diagnostics", testStdTypesFixture)
   ]
 
@@ -218,3 +219,32 @@ testTypeOfConst = do
     , "}"
     ]
   pure (counterexample "typeof resolves uppercase const and lowercase fn" (constCodes === []))
+
+testTelescopicDefaultsAndGenericRecords :: IO Property
+testTelescopicDefaultsAndGenericRecords = do
+  telescopic <- programCodes
+    [ "module Root"
+    , "template Pair[A, B = A] { (A, B) }"
+    , "type Same = Pair[Int]"
+    , "export fn main() -> Int {"
+    , "  let p: Same = (1, 2)"
+    , "  p[0] + p[1]"
+    , "}"
+    ]
+  genericAlgebra <- programCodes
+    [ "module Root"
+    , "type Box[T] = { item: T, label: Str }"
+    , "type IntBox = Box[Int]"
+    , "type JustItem = Box[Int] only { item }"
+    , "type WithoutLabel = Box[Str] without { label }"
+    , "export fn main() -> Int {"
+    , "  let b: IntBox = Box{ item: 3, label: \"ok\" }"
+    , "  let j = JustItem{ item: 7 }"
+    , "  let w = WithoutLabel{ item: \"hi\" }"
+    , "  b.item + j.item + w.item.length()"
+    , "}"
+    ]
+  pure $ conjoin
+    [ counterexample "template default parameter references earlier parameter" (telescopic === [])
+    , counterexample "generic records support only/without while plain alias stays an alias" (genericAlgebra === [])
+    ]
