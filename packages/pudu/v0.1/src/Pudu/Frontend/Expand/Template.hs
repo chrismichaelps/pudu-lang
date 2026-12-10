@@ -13,7 +13,7 @@ module Pudu.Frontend.Expand.Template
 
 import Control.Applicative ((<|>))
 import Control.Monad (filterM, foldM)
-import Data.Char (isUpper, toLower, toUpper)
+import Data.Char (isAlphaNum, isDigit, isUpper, toLower, toUpper)
 import Data.List (sortOn)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
@@ -1673,9 +1673,9 @@ applyPureFn sp expanded = case expanded of
       (Just "pass a function type such as `unsafe(io) fn(Int) -> Str`")
     pure (ExpSyntax (Located sp InvalidType))
 
-{-| Compile-time URL route pattern extractor: splits on `/`, extracts `:name`
-    segments, deduplicates preserving order, and produces a flat immutable
-    `Str` record. -}
+{-| Compile-time URL route pattern extractor: splits on `/`, takes the
+    identifier after each `:`, deduplicates preserving order, and produces a
+    flat immutable `Str` record. -}
 applyRouteParams :: Span -> Expanded -> Eval Expanded
 applyRouteParams sp expanded = case expanded of
   ExpSyntax (Located _ (TemplateType (StringLiteralTypeExpr pattern))) ->
@@ -1695,9 +1695,13 @@ applyRouteParams sp expanded = case expanded of
     dedup Set.empty
       [ name
       | seg <- Text.splitOn "/" pat
-      , Just name <- [Text.stripPrefix ":" seg]
-      , not (Text.null name)
+      , Just rest <- [Text.stripPrefix ":" seg]
+      , let name = Text.takeWhile identChar rest
+      , Just (c, _) <- [Text.uncons name]
+      , not (isDigit c)
       ]
+  -- A parameter's name is the identifier after `:`; the rest of the segment is literal.
+  identChar c = isAlphaNum c || c == '_'
   dedup _ [] = []
   dedup seen (x : xs)
     | Set.member x seen = dedup seen xs

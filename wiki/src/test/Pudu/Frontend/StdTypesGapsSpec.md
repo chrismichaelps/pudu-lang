@@ -13,7 +13,7 @@ aliases: [Std Types Gaps Spec]
 
 ## Purpose
 
-Exercise three behaviors through compilation: a field comprehension replaces a
+Exercise four behaviors through compilation: a field comprehension replaces a
 `T[K]` lookup that sits inside a conditional type, and the `Std.Types` gap
 templates (`NonNullableFields`, `ReturnSome`, `AsyncReturnOk`,
 `AsyncReturnErr`, and the widened facade) give the types their documentation
@@ -42,6 +42,9 @@ states.
   for zero-, one-, two-, and three-parameter functions, and a single tuple
   parameter stays whole. A position past the end of the parameter list gives
   `Never`.
+- `RouteParams` names each parameter by the identifier after the colon:
+  `:name.json` gives `name`, `:x:y` gives `x`, and a field outside the route
+  is rejected (E3005). Refs #1169.
 - **ReturnSome of a non-Option return** is checked through
   `FallbackIfNever[..., Bool]` rather than a bare `Never` annotation. Because a
   `Never` annotation currently accepts any value (refs #1162), a bare check

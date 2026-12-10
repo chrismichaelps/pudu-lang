@@ -1,7 +1,8 @@
 {-| @Test.Frontend.StdTypesGapsSpec — `T[K]` is replaced inside a conditional in
     a field comprehension, and the `Std.Types` gap templates (`NonNullableFields`,
     `ReturnSome`, `AsyncReturnOk`, `AsyncReturnErr`, the widened facade) give
-    the types their documentation states. -}
+    the types their documentation states. `RouteParams` names a parameter by
+    the identifier after `:`. -}
 module Pudu.Frontend.StdTypesGapsSpec
   ( stdTypesGapsProperties
   ) where
@@ -19,6 +20,7 @@ stdTypesGapsProperties =
   [ ("field comprehension replaces T[K] inside a conditional", testConditionalLookup)
   , ("Std.Types gap templates give their documented types", testGapTemplates)
   , ("argument templates read each parameter whatever the arity", testArgTemplates)
+  , ("RouteParams names each parameter by the identifier after the colon", testRouteParamNames)
   ]
 
 programCodes :: [Text] -> IO [Text]
@@ -160,3 +162,22 @@ testArgTemplates = do
     , "  0"
     ]
   mainWith body = ["fn main() -> Int {"] <> body <> ["}"]
+
+-- `:name.json` names `name` and `:x:y` names `x`; a field outside the route fails.
+testRouteParamNames :: IO Property
+testRouteParamNames = do
+  ok <- programCodes (routes ["  let _f = File{name: \"a\"}", "  let _p = Pair{x: \"a\", id: \"b\"}", "  0"])
+  literalKept <- programCodes (routes ["  let _f = File{name: \"a\", json: \"b\"}", "  0"])
+  pure $ once $ conjoin
+    [ counterexample "the identifier after the colon names the field" (ok === [])
+    , counterexample "text after the identifier is not a field" (literalKept === ["E3005"])
+    ]
+ where
+  routes body =
+    [ "module M"
+    , "type File = RouteParams[\"/files/:name.json\"]"
+    , "type Pair = RouteParams[\"/:x:y/z/:id\"]"
+    , "fn main() -> Int {"
+    ]
+      <> body
+      <> ["}"]

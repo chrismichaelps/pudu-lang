@@ -36,6 +36,7 @@ Exports `WithHtmlAttributes`, `WithHtmlChildren`, `WithDestination`, `WithStyleD
 
 - **Q:** Why separate `Std.Types.Web` from `Std.Types.Ui`? **A:** Desktop, mobile, and terminal UI apps share `Std.Types.Ui` (props, forms, events, async view state) without needing HTML attribute or HTTP server/route types from `Std.Types.Web`.
 - **Q:** How do `ServerLimits[Server.Server]`, `WithRouteContext[Session, Route.Request]`, and `HandlerRequest[Route.Handler]` inspect imported `Std.Http.*` types across module boundaries? **A:** The module's own imports bring each type into scope under its alias, and the import pass makes the template's names resolve in this module. [[Template Hygiene]] rewrites those names at export, so the importer needs no alias for them.
+- **Q:** How does `RouteParamsOf` name a parameter followed by literal text, as in `/files/:name.json`? **A:** By the identifier after `:`, here `name`; the rest of the segment stays literal. Refs #1169.
 
 ## Referenced by
 
