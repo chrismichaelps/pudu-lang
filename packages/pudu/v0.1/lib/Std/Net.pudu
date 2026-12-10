@@ -276,7 +276,7 @@ export fn receiveUntil(
     let capacity = limit - held
     if capacity <= 0 { return Err(Other("the marker did not arrive within " + show(limit) + " bytes")) }
     let wanted = if capacity < CHUNK { capacity } else { CHUNK }
-    let piece = match receive(connection, wanted) ? {
+    let piece = match receive(connection, wanted)? {
       case None => { return Err(Closed) }
       case Some(bytes) => bytes
     }
@@ -319,7 +319,7 @@ export fn receiveExactly(connection: &Connection, count: Int) -> Result[Bytes, N
   while held < count {
     let remaining = count - held
     let wanted = if remaining < CHUNK { remaining } else { CHUNK }
-    match receive(connection, wanted) ? {
+    match receive(connection, wanted)? {
       case None => { return Err(Closed) }
       case Some(bytes) => {
         if bytes.isEmpty() { return Err(Closed) }

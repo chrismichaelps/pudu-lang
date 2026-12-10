@@ -54,7 +54,7 @@ export fn appendU64(col: &ColumnU64, value: UInt64) -> Option[ColumnU64] {
     let newCap = if curDataSize == 0 { 64 } else { curDataSize * 2 }
     let expCap = if newCap < neededData { neededData } else { newCap }
     let grown = Buffer.alloc(expCap)
-    Buffer.copy(&col.data, 0, &grown, 0, curDataSize) ?
+    Buffer.copy(&col.data, 0, &grown, 0, curDataSize)?
   } else {
     col.data
   }
@@ -66,19 +66,19 @@ export fn appendU64(col: &ColumnU64, value: UInt64) -> Option[ColumnU64] {
     let newCap = if curBitmapSize == 0 { 16 } else { curBitmapSize * 2 }
     let expCap = if newCap < neededBitmap { neededBitmap } else { newCap }
     let grown = Buffer.alloc(expCap)
-    Buffer.copy(&col.nullBitmap, 0, &grown, 0, curBitmapSize) ?
+    Buffer.copy(&col.nullBitmap, 0, &grown, 0, curBitmapSize)?
   } else {
     col.nullBitmap
   }
 
   // Write scalar data
-  let updatedData = Buffer.writeU64(&baseData, idx * 8, value) ?
+  let updatedData = Buffer.writeU64(&baseData, idx * 8, value)?
 
   // Update validity bit: read word, or-in (1 << bitIdx), write back
-  let curWord = Buffer.readU64(&baseBitmap, wordIdx * 8) ?
+  let curWord = Buffer.readU64(&baseBitmap, wordIdx * 8)?
   let bitMask = 1u64 << bitIdx
   let updatedWord = curWord | bitMask
-  let updatedBitmap = Buffer.writeU64(&baseBitmap, wordIdx * 8, updatedWord) ?
+  let updatedBitmap = Buffer.writeU64(&baseBitmap, wordIdx * 8, updatedWord)?
 
   Some(ColumnU64 {
       length: idx + 1,
@@ -102,7 +102,7 @@ export fn appendNullU64(col: &ColumnU64) -> Option[ColumnU64] {
     let newCap = if curDataSize == 0 { 64 } else { curDataSize * 2 }
     let expCap = if newCap < neededData { neededData } else { newCap }
     let grown = Buffer.alloc(expCap)
-    Buffer.copy(&col.data, 0, &grown, 0, curDataSize) ?
+    Buffer.copy(&col.data, 0, &grown, 0, curDataSize)?
   } else {
     col.data
   }
@@ -114,13 +114,13 @@ export fn appendNullU64(col: &ColumnU64) -> Option[ColumnU64] {
     let newCap = if curBitmapSize == 0 { 16 } else { curBitmapSize * 2 }
     let expCap = if newCap < neededBitmap { neededBitmap } else { newCap }
     let grown = Buffer.alloc(expCap)
-    Buffer.copy(&col.nullBitmap, 0, &grown, 0, curBitmapSize) ?
+    Buffer.copy(&col.nullBitmap, 0, &grown, 0, curBitmapSize)?
   } else {
     col.nullBitmap
   }
 
   // Data slot zeroes out
-  let updatedData = Buffer.writeU64(&baseData, idx * 8, 0u64) ?
+  let updatedData = Buffer.writeU64(&baseData, idx * 8, 0u64)?
 
   Some(ColumnU64 {
       length: idx + 1,
@@ -240,7 +240,7 @@ export fn appendF64(col: &ColumnF64, value: Float64) -> Option[ColumnF64] {
     let newCap = if curDataSize == 0 { 64 } else { curDataSize * 2 }
     let expCap = if newCap < neededData { neededData } else { newCap }
     let grown = Buffer.alloc(expCap)
-    Buffer.copy(&col.data, 0, &grown, 0, curDataSize) ?
+    Buffer.copy(&col.data, 0, &grown, 0, curDataSize)?
   } else {
     col.data
   }
@@ -252,19 +252,19 @@ export fn appendF64(col: &ColumnF64, value: Float64) -> Option[ColumnF64] {
     let newCap = if curBitmapSize == 0 { 16 } else { curBitmapSize * 2 }
     let expCap = if newCap < neededBitmap { neededBitmap } else { newCap }
     let grown = Buffer.alloc(expCap)
-    Buffer.copy(&col.nullBitmap, 0, &grown, 0, curBitmapSize) ?
+    Buffer.copy(&col.nullBitmap, 0, &grown, 0, curBitmapSize)?
   } else {
     col.nullBitmap
   }
 
   // Write float scalar data
-  let updatedData = Buffer.writeF64(&baseData, idx * 8, value) ?
+  let updatedData = Buffer.writeF64(&baseData, idx * 8, value)?
 
   // Update validity bit: read word, or-in (1 << bitIdx), write back
-  let curWord = Buffer.readU64(&baseBitmap, wordIdx * 8) ?
+  let curWord = Buffer.readU64(&baseBitmap, wordIdx * 8)?
   let bitMask = 1u64 << bitIdx
   let updatedWord = curWord | bitMask
-  let updatedBitmap = Buffer.writeU64(&baseBitmap, wordIdx * 8, updatedWord) ?
+  let updatedBitmap = Buffer.writeU64(&baseBitmap, wordIdx * 8, updatedWord)?
 
   Some(ColumnF64 {
       length: idx + 1,
@@ -286,7 +286,7 @@ export fn appendNullF64(col: &ColumnF64) -> Option[ColumnF64] {
     let newCap = if curDataSize == 0 { 64 } else { curDataSize * 2 }
     let expCap = if newCap < neededData { neededData } else { newCap }
     let grown = Buffer.alloc(expCap)
-    Buffer.copy(&col.data, 0, &grown, 0, curDataSize) ?
+    Buffer.copy(&col.data, 0, &grown, 0, curDataSize)?
   } else {
     col.data
   }
@@ -298,13 +298,13 @@ export fn appendNullF64(col: &ColumnF64) -> Option[ColumnF64] {
     let newCap = if curBitmapSize == 0 { 16 } else { curBitmapSize * 2 }
     let expCap = if newCap < neededBitmap { neededBitmap } else { newCap }
     let grown = Buffer.alloc(expCap)
-    Buffer.copy(&col.nullBitmap, 0, &grown, 0, curBitmapSize) ?
+    Buffer.copy(&col.nullBitmap, 0, &grown, 0, curBitmapSize)?
   } else {
     col.nullBitmap
   }
 
   // Data slot zeroes out with 0.0 float
-  let updatedData = Buffer.writeF64(&baseData, idx * 8, 0.0) ?
+  let updatedData = Buffer.writeF64(&baseData, idx * 8, 0.0)?
 
   Some(ColumnF64 {
       length: idx + 1,

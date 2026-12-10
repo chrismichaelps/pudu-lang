@@ -52,7 +52,7 @@ export fn semaphore(count: Int) -> Semaphore {
 export fn acquire(target: &Semaphore) -> Result[(), CoordinateError] {
   match Channel.receive(&target.permits) {
     case Ok(Some(_)) => {
-      synced(Sync.increment(&target.out, 1)) ?
+      synced(Sync.increment(&target.out, 1))?
       Ok(())
     }
     case Ok(None) => Err(Closed)
@@ -62,9 +62,9 @@ export fn acquire(target: &Semaphore) -> Result[(), CoordinateError] {
 
 /// Return a permit. Answers `Overreleased` when no permit is out.
 export fn release(target: &Semaphore) -> Result[(), CoordinateError] {
-  let left = synced(Sync.increment(&target.out, -1)) ?
+  let left = synced(Sync.increment(&target.out, -1))?
   if left < 0 {
-    synced(Sync.increment(&target.out, 1)) ?
+    synced(Sync.increment(&target.out, 1))?
     return Err(Overreleased)
   }
   channelled(Channel.send(&target.permits, ()))
@@ -82,13 +82,13 @@ export fn available(source: &Semaphore) -> Result[Int, CoordinateError] {
 /// so the permit is returned whether it returned or crashed; a crash answers
 /// `Failed`.
 export fn withPermit[T](target: &Semaphore, action: fn() -> T) -> Result[T, CoordinateError] {
-  acquire(target) ?
+  acquire(target)?
   let noValue: Option[T] = None
   let slot = Sync.cell(noValue)
   let ran = Concurrent.contain(fn() -> () {
       let _kept = Sync.set(&slot, Some(action()))
     })
-  release(target) ?
+  release(target)?
   if let Err(problem) = ran { return Err(Failed(problem)) }
   match Sync.get(&slot) {
     case Ok(Some(held)) => Ok(held)
@@ -106,8 +106,8 @@ export fn latch(count: Int) -> Latch {
 /// Count down once; the count-down reaching zero opens the latch. Counting
 /// down an open latch changes nothing.
 export fn countDown(target: &Latch) -> Result[(), CoordinateError] {
-  let left = synced(Sync.increment(&target.remaining, -1)) ?
-  if left == 0 { channelled(Channel.close(&target.opened)) ? }
+  let left = synced(Sync.increment(&target.remaining, -1))?
+  if left == 0 { channelled(Channel.close(&target.opened))? }
   Ok(())
 }
 
@@ -146,8 +146,8 @@ export fn waitGroup() -> WaitGroup {
 /// Add outstanding work. Answers `Finished` once the group has been idle.
 export fn add(target: &WaitGroup, count: Int) -> Result[(), CoordinateError] {
   guarded(&target.guard, fn() -> Result[(), CoordinateError] {
-      if synced(Sync.get(&target.finished)) ? { return Err(Finished) }
-      synced(Sync.increment(&target.outstanding, count)) ?
+      if synced(Sync.get(&target.finished))? { return Err(Finished) }
+      synced(Sync.increment(&target.outstanding, count))?
       Ok(())
     })
 }
@@ -156,12 +156,12 @@ export fn add(target: &WaitGroup, count: Int) -> Result[(), CoordinateError] {
 /// idle; one more than was added answers `Overreleased`.
 export fn done(target: &WaitGroup) -> Result[(), CoordinateError] {
   guarded(&target.guard, fn() -> Result[(), CoordinateError] {
-      let left = synced(Sync.increment(&target.outstanding, -1)) ?
+      let left = synced(Sync.increment(&target.outstanding, -1))?
       if left < 0 {
-        synced(Sync.increment(&target.outstanding, 1)) ?
+        synced(Sync.increment(&target.outstanding, 1))?
         return Err(Overreleased)
       }
-      if left == 0 { finish(target) ? }
+      if left == 0 { finish(target)? }
       Ok(())
     })
 }
@@ -170,10 +170,10 @@ export fn done(target: &WaitGroup) -> Result[(), CoordinateError] {
 /// is idle at once.
 export fn waitGroupIdle(target: &WaitGroup) -> Result[(), CoordinateError] {
   guarded(&target.guard, fn() -> Result[(), CoordinateError] {
-      let left = synced(Sync.count(&target.outstanding)) ?
-      if left == 0 { finish(target) ? }
+      let left = synced(Sync.count(&target.outstanding))?
+      if left == 0 { finish(target)? }
       Ok(())
-    }) ?
+    })?
   match Channel.receive(&target.idle) {
     case Ok(_) => Ok(())
     case Err(problem) => Err(Other(show(problem)))
@@ -192,12 +192,12 @@ export fn once[T]() -> Once[T] {
 export fn resolve[T](target: &Once[T], init: fn() -> T) -> Result[T, CoordinateError] {
   let slot = target.value
   guarded(&target.guard, fn() -> Result[T, CoordinateError] {
-      if let Some(held) = synced(Sync.get(&slot)) ? { return Ok(held) }
+      if let Some(held) = synced(Sync.get(&slot))? { return Ok(held) }
       let ran = Concurrent.contain(fn() -> () {
           let _kept = Sync.set(&slot, Some(init()))
         })
       if let Err(problem) = ran { return Err(Failed(problem)) }
-      match synced(Sync.get(&slot)) ? {
+      match synced(Sync.get(&slot))? {
         case Some(held) => Ok(held)
         case None => Err(Other("the initialiser left no value"))
       }
@@ -243,22 +243,22 @@ export fn barrier(parties: Int) -> Barrier {
 export fn waitBarrier(target: &Barrier) -> Result[Bool, CoordinateError] {
   if target.parties <= 1 { return Ok(true) }
   let decision = Sync.withLock(&target.guard, fn() -> Result[(Bool, Channel.Channel[()]), CoordinateError] {
-      let cur = synced(Sync.get(&target.arrived)) ?
-      let curGate = synced(Sync.get(&target.gate)) ?
+      let cur = synced(Sync.get(&target.arrived))?
+      let curGate = synced(Sync.get(&target.gate))?
       if cur + 1 >= target.parties {
-        synced(Sync.set(&target.arrived, 0)) ?
-        let gen = synced(Sync.get(&target.generation)) ?
-        synced(Sync.set(&target.generation, gen + 1)) ?
-        synced(Sync.set(&target.gate, Channel.channel(1))) ?
+        synced(Sync.set(&target.arrived, 0))?
+        let gen = synced(Sync.get(&target.generation))?
+        synced(Sync.set(&target.generation, gen + 1))?
+        synced(Sync.set(&target.gate, Channel.channel(1)))?
         Ok((true, curGate))
       } else {
-        synced(Sync.set(&target.arrived, cur + 1)) ?
+        synced(Sync.set(&target.arrived, cur + 1))?
         Ok((false, curGate))
       }
     })
-  let pair = synced(decision) ? ?
+  let pair = synced(decision)??
   if pair[0] {
-    channelled(Channel.close(&pair[1])) ?
+    channelled(Channel.close(&pair[1]))?
     Ok(true)
   } else {
     match Channel.receive(&pair[1]) {
@@ -281,8 +281,8 @@ export fn explain(problem: &CoordinateError) -> Str {
 }
 
 fn finish(target: &WaitGroup) -> Result[(), CoordinateError] {
-  if synced(Sync.get(&target.finished)) ? { return Ok(()) }
-  synced(Sync.set(&target.finished, true)) ?
+  if synced(Sync.get(&target.finished))? { return Ok(()) }
+  synced(Sync.set(&target.finished, true))?
   channelled(Channel.close(&target.idle))
 }
 

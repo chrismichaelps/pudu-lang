@@ -56,14 +56,14 @@ export fn formatTraceparent(ctx: &Context) -> Str {
 
 /// Generate a fresh root W3C trace context using OS CSPRNG bytes.
 export fn newTrace(sampled: Bool) -> Result[Context, TraceError] {
-  let tid = randomHexId(16) ?
-  let sid = randomHexId(8) ?
+  let tid = randomHexId(16)?
+  let sid = randomHexId(8)?
   Ok(Context{version: "00", traceId: tid, spanId: sid, sampled: sampled})
 }
 
 /// Derive a child span context preserving `traceId` and `sampled` with a fresh `spanId`.
 export fn childSpan(parent: &Context) -> Result[Context, TraceError] {
-  let sid = randomHexId(8) ?
+  let sid = randomHexId(8)?
   Ok(Context{version: "00", traceId: parent.traceId, spanId: sid, sampled: parent.sampled})
 }
 

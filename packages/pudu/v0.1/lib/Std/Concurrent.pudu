@@ -105,7 +105,7 @@ fn settle(tasks: &Array[Task]) -> Result[(), ConcurrentError] {
 /// `Std.Concurrent.*` puts around caller code.
 @since("0.1.2")
 export fn contain(action: fn() -> ()) -> Result[(), ConcurrentError] {
-  let worker = start(action) ?
+  let worker = start(action)?
   let outcome = join(&worker)
   let _forgotten = forget(&worker)
   outcome
@@ -161,7 +161,7 @@ export fn parallelBounded(actions: &Array[fn() -> ()], workers: Int) -> Result[(
   let _cursorCount = Sync.disposeCell(&cursor.holder)
   let _claimCell = Sync.disposeCell(&claimingFailure)
   if let Some(problem) = failure { return Err(problem) }
-  joined ?
+  joined?
   match claimed {
     case Ok(Some(problem)) => Err(Other(problem))
     case Ok(None) => Ok(())
@@ -212,13 +212,13 @@ export fn mapBounded[T, U](items: &Array[T], workers: Int, transform: fn(T) -> U
     }
     let _disposed = Sync.disposeCell(&slot)
   }
-  ran ?
+  ran?
   if let Some(failure) = problem { Err(failure) } else { Ok(results) }
 }
 
 /// Apply a fallible transform with bounded concurrency, returning the first error in input order.
 export fn mapResultBounded[T, U, E](items: &Array[T], workers: Int, transform: fn(T) -> Result[U, E]) -> Result[Result[Array[U], E], ConcurrentError] {
-  let mapped = mapBounded(items, workers, transform) ?
+  let mapped = mapBounded(items, workers, transform)?
   var collected: Array[U] = []
   for item in mapped {
     match item {

@@ -69,11 +69,11 @@ export fn find(ds: &DisjointSet, x: Int) -> (DisjointSet, Option[Int]) {
 export fn union(ds: &DisjointSet, x: Int, y: Int) -> Option[DisjointSet] {
   let f1 = find(ds, x)
   let ds1 = f1[0]
-  let root1 = f1[1] ?
+  let root1 = f1[1]?
 
   let f2 = find(&ds1, y)
   let ds2 = f2[0]
-  let root2 = f2[1] ?
+  let root2 = f2[1]?
 
   if root1 == root2 {
     return Some(ds2)
@@ -113,10 +113,10 @@ export fn union(ds: &DisjointSet, x: Int, y: Int) -> Option[DisjointSet] {
 export fn connected(ds: &DisjointSet, x: Int, y: Int) -> Option[Bool] {
   let f1 = find(ds, x)
   let ds1 = f1[0]
-  let root1 = f1[1] ?
+  let root1 = f1[1]?
 
   let f2 = find(&ds1, y)
-  let root2 = f2[1] ?
+  let root2 = f2[1]?
 
   Some(root1 == root2)
 }
@@ -124,6 +124,6 @@ export fn connected(ds: &DisjointSet, x: Int, y: Int) -> Option[Bool] {
 /// Returns the number of elements in the component containing `x`.
 export fn componentSize(ds: &DisjointSet, x: Int) -> Option[Int] {
   let f = find(ds, x)
-  let root = f[1] ?
+  let root = f[1]?
   Some(f[0].size[root])
 }

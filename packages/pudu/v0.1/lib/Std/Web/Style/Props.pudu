@@ -50,7 +50,7 @@ export fn empty() -> Props {
 type Field = fn(&Props) -> Option[S.Decl]
 
 fn set[T](value: Option[T], make: fn(T) -> S.Decl) -> Option[S.Decl] {
-  let v = value ?
+  let v = value?
   Some(make(v))
 }
 

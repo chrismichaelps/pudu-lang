@@ -12,6 +12,7 @@ import Pudu.Frontend.Parser.State
   , advanceToken
   , budgetExhausted
   , emitParseError
+  , expectIdentifier
   , expectKeyword
   , expectSymbol
   , isSymbol
@@ -444,7 +445,7 @@ parseParenthesized openingSpan = do
 parseTypeOfType :: Parser (Located TypeSyntax)
 parseTypeOfType = do
   tok <- advanceToken
-  name <- expectValueIdentifier "after typeof"
+  name <- expectIdentifier "after typeof"
   pure
     ( Located (mergedOrLeft (tokenSpan tok) (locatedSpan name))
         (TemplateType (TypeOfExpr name))

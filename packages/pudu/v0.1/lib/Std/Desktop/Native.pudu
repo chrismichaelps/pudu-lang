@@ -22,7 +22,7 @@ fn lines(entries: &Array[Entry], depth: Int, seen: Set[Str]) -> Result[(Array[St
     match entry {
       case Submenu(title, children) => {
         out = out.push("menu\t{depth}\t{title}")
-        let (inner, after) = lines(&children, depth + 1, names) ?
+        let (inner, after) = lines(&children, depth + 1, names)?
         out = out.concat(inner)
         names = after
       }
@@ -40,13 +40,13 @@ fn lines(entries: &Array[Entry], depth: Int, seen: Set[Str]) -> Result[(Array[St
 
 /// Encodes menu entries depth-first into the adapter's tab-delimited line format.
 export fn encodeEntries(menus: &Array[Entry]) -> Result[Str, NativeError] {
-  let (written, _) = lines(menus, 0, setOf([])) ?
+  let (written, _) = lines(menus, 0, setOf([]))?
   Ok(written.join("\n"))
 }
 
 /// The record installing an application menu bar; choosing an item reports `Chosen(name)`.
 export fn menuBar(menus: &Array[Entry]) -> Result[Array[Str], NativeError] {
-  let encoded = encodeEntries(menus) ?
+  let encoded = encodeEntries(menus)?
   Ok(["app", "menu", encoded])
 }
 

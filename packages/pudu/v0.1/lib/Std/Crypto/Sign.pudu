@@ -64,7 +64,7 @@ export fn encodeSecret(pair: &KeyPair) -> Str { SECRET_HEADER + "\n" + Bytes.enc
 export fn decodeSecret(text: Str) -> Result[KeyPair, SignError] {
   let held = lines(text)
   if held.length() != 2 || held[0] != SECRET_HEADER { return Err(Malformed("not a secret key file")) }
-  fromSeed(&decoded(held[1], "the seed") ?)
+  fromSeed(&decoded(held[1], "the seed")?)
 }
 
 /// A public key's text.
@@ -72,7 +72,7 @@ export fn encodePublic(public: &Bytes) -> Str { Bytes.encodeBase64(public) }
 
 /// A public key from its text.
 export fn decodePublic(text: Str) -> Result[Bytes, SignError] {
-  let key = decoded(text.trim(), "the public key") ?
+  let key = decoded(text.trim(), "the public key")?
   if key.length() != 32 { return Err(Malformed("a public key is 32 bytes")) }
   Ok(key)
 }
@@ -88,7 +88,7 @@ export fn decodeSignature(text: Str) -> Result[(Str, Bytes), SignError] {
   if held.length() != 3 || held[0] != SIGNATURE_HEADER || !held[1].startsWith("key ") {
     return Err(Malformed("not a signature file"))
   }
-  let signature = decoded(held[2], "the signature") ?
+  let signature = decoded(held[2], "the signature")?
   if signature.length() != 64 { return Err(Malformed("a signature is 64 bytes")) }
   Ok((held[1].drop(4), signature))
 }

@@ -338,8 +338,8 @@ fn nameAt(position: Int) -> Str {
 /// Send raw request bytes and read everything that comes back.
 fn fetchBytes(port: Int, request: &Bytes) -> Str {
   let outcome = Net.withConnection("127.0.0.1", port, fn(connection: Net.Connection) -> Result[Str, Net.NetError] {
-      Net.send(&connection, request) ?
-      let whole = Net.receiveAll(&connection) ?
+      Net.send(&connection, request)?
+      let whole = Net.receiveAll(&connection)?
       Ok(Result.unwrapOr(ByteSeq.toText(&whole), ""))
     })
   Result.unwrapOr(outcome, "")
@@ -348,8 +348,8 @@ fn fetchBytes(port: Int, request: &Bytes) -> Str {
 /// Send a raw request and read everything that comes back.
 fn fetch(port: Int, request: Str) -> Str {
   let outcome = Net.withConnection("127.0.0.1", port, fn(connection: Net.Connection) -> Result[Str, Net.NetError] {
-      Net.sendText(&connection, request) ?
-      let whole = Net.receiveAll(&connection) ?
+      Net.sendText(&connection, request)?
+      let whole = Net.receiveAll(&connection)?
       Ok(Result.unwrapOr(ByteSeq.toText(&whole), ""))
     })
   Result.unwrapOr(outcome, "")

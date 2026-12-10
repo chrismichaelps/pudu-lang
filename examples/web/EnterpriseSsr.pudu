@@ -58,7 +58,7 @@ export fn assemblePageStream(
   let _profile = Resilience.inspectClientNetwork(reqHeaders)
 
   // 2. Early flush head chunk
-  let headBytes = renderEarlyHead("Enterprise SSR Portal", nonce) ?
+  let headBytes = renderEarlyHead("Enterprise SSR Portal", nonce)?
 
   // 3. Main body layout
   let headerHtml = "<header><h1>Enterprise SSR Portal</h1><span class=\"badge\">Hardware-Aware Streaming</span></header>".toBytes()

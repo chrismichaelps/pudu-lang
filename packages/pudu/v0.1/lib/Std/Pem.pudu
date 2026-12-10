@@ -110,7 +110,7 @@ export fn decodeAll(text: Str) -> Result[Array[Block], PemError] {
 
 /// The first armored block in the text.
 export fn decode(text: Str) -> Result[Block, PemError] {
-  let blocks = decodeAll(text) ?
+  let blocks = decodeAll(text)?
   Ok(blocks[0])
 }
 

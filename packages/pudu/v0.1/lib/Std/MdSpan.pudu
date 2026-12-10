@@ -57,7 +57,7 @@ export fn rowMajor[T](values: Array[T], extents: Array[Int]) -> Option[MdSpan[T]
   var dimension = extents.length() - 1
   while dimension >= 0 {
     strides = strides.insert(0, step)
-    step = multiplied(step, extents[dimension]) ?
+    step = multiplied(step, extents[dimension])?
     dimension = dimension - 1
   }
   strided(values, 0, extents, strides)
@@ -77,7 +77,7 @@ export fn columnMajor[T](values: Array[T], extents: Array[Int]) -> Option[MdSpan
   var step = 1
   for extent in extents {
     strides = strides.push(step)
-    step = multiplied(step, extent) ?
+    step = multiplied(step, extent)?
   }
   strided(values, 0, extents, strides)
 }
@@ -96,7 +96,7 @@ export fn strided[T](values: Array[T], offset: Int, extents: Array[Int], strides
   if offset < 0 || extents.length() != strides.length() {
     return None
   }
-  let mapping = Layout.of(extents, strides) ?
+  let mapping = Layout.of(extents, strides)?
   if offset <= values.length() && mapping.requiredSpanSize <= values.length() - offset {
     Some(MdSpan{source: values, offset: offset, extents: extents, strides: strides})
   } else {
@@ -250,7 +250,7 @@ impl [T] Grid[T] for MdSpan[T] {
   fn mapping(self: &Self) -> Option[Layout.Mapping] { Layout.of(self.extents, self.strides) }
 
   fn requiredSpanSize(self: &Self) -> Option[Int] {
-    let layout = self.mapping() ?
+    let layout = self.mapping()?
     Some(layout.requiredSpanSize)
   }
 
@@ -331,13 +331,13 @@ impl [T] Grid[T] for MdSpan[T] {
           if index < 0 || index >= extent {
             return None
           }
-          offset = added(offset, multiplied(index, stride) ?) ?
+          offset = added(offset, multiplied(index, stride)?)?
         }
         case Within(first, last) => {
           if first < 0 || first > last || last > extent {
             return None
           }
-          offset = added(offset, multiplied(first, stride) ?) ?
+          offset = added(offset, multiplied(first, stride)?)?
           extents = extents.push(last - first)
           strides = strides.push(stride)
         }
@@ -345,11 +345,11 @@ impl [T] Grid[T] for MdSpan[T] {
           if first < 0 || first > last || last > extent || step < 1 {
             return None
           }
-          offset = added(offset, multiplied(first, stride) ?) ?
+          offset = added(offset, multiplied(first, stride)?)?
           let distance = last - first
           let count = distance / step + if distance % step == 0 { 0 } else { 1 }
           extents = extents.push(count)
-          strides = strides.push(multiplied(stride, step) ?)
+          strides = strides.push(multiplied(stride, step)?)
         }
       }
       dimension = dimension + 1

@@ -216,7 +216,7 @@ fn projectFrom(directory: Str, value: &Json.Json, compact: Bool) -> Result[Proje
   for item in Option.unwrapOr(Option.andThen(Json.field(value, "releases"), |held: Json.Json| Json.asList(&held)), []) {
     releases = [releaseFrom(&item)].concat(releases)
   }
-  let discussionData = if compact { Json.Null } else { discussionsOf(directory, name) ? }
+  let discussionData = if compact { Json.Null } else { discussionsOf(directory, name)? }
   let discussionSource = if discussionData == Json.Null { value } else { &discussionData }
   let record = Project {
     name: name,
@@ -240,7 +240,7 @@ fn projectFrom(directory: Str, value: &Json.Json, compact: Bool) -> Result[Proje
     catalog: None,
     bodies: mapOf([])
   }
-  if compact { Ok(record) } else { Ok(Project{..record, files: releaseFiles(directory, &record) ?, catalog: catalogOf(directory, name)}) }
+  if compact { Ok(record) } else { Ok(Project{..record, files: releaseFiles(directory, &record)?, catalog: catalogOf(directory, name)}) }
 }
 
 fn releaseFiles(directory: Str, project: &Project) -> Result[Array[Str], SiteError.SiteError] {
@@ -299,7 +299,7 @@ fn loadWith(directory: Str, compact: Bool) -> Result[Packages, SiteError.SiteErr
   if whole(&document, "schemaVersion") != 1 { return Err(SiteError.PackagesInvalid(path)) }
   var projects: Array[Project] = []
   for item in Option.unwrapOr(Option.andThen(Json.field(&document, "projects"), |held: Json.Json| Json.asList(&held)), []) {
-    projects = projects.push(projectFrom(directory, &item, compact) ?)
+    projects = projects.push(projectFrom(directory, &item, compact)?)
   }
   var handles: Array[Profile] = []
   for item in Option.unwrapOr(Option.andThen(Json.field(&document, "handles"), |held: Json.Json| Json.asList(&held)), []) {

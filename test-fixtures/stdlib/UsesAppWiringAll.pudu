@@ -87,7 +87,7 @@ fn described() -> OpenApi.Document {
 fn at(value: &Json.Json, path: Array[Str]) -> Option[Json.Json] {
   var current = *value
   for key in path {
-    current = Json.field(&current, key) ?
+    current = Json.field(&current, key)?
   }
   Some(current)
 }

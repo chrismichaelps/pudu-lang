@@ -35,10 +35,10 @@ fn main() -> Result[(), Str] {
     signature: Sign.encodeSignature(&pair.public, &Sign.sign(&pair, &patch))
   }
   let entry = Update.manifestEntry(&pair, "http://127.0.0.1:{port}/app-1.1.0.tar.gz", &packed, &[patchEntry])
-  Io.write(base + "/serve/latest.json", Update.manifest("1.1.0", "notes", "2026-11-05T00:00:00Z", &Update.Beta, &[("darwin-aarch64", entry)])) ?
+  Io.write(base + "/serve/latest.json", Update.manifest("1.1.0", "notes", "2026-11-05T00:00:00Z", &Update.Beta, &[("darwin-aarch64", entry)]))?
   let root = base + "/install/App"
-  Io.makeDirectory(root) ?
-  Io.write(root + "/VERSION", "1.0.0") ?
+  Io.makeDirectory(root)?
+  Io.write(root + "/VERSION", "1.0.0")?
   let config = Update.Config {
     endpoints: ["http://127.0.0.1:{port}/missing.json", "http://127.0.0.1:{port}/latest.json?t=\{\{target\}\}"],
     publicKeys: [pair.public],

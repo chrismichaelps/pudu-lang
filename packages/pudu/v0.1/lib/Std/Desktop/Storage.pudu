@@ -101,18 +101,18 @@ fn mapVaultError(problem: &Vault.VaultError) -> StorageError {
 }
 
 fn readPlain(store: &Store, key: Str) -> Result[Option[Str], StorageError] {
-  let entries = loadPlainMap(store) ?
+  let entries = loadPlainMap(store)?
   Ok(entries.get(key))
 }
 
 fn writePlain(store: &Store, key: Str, value: Str) -> Result[(), StorageError] {
-  let entries = loadPlainMap(store) ?
+  let entries = loadPlainMap(store)?
   let updated = entries.insert(key, value)
   savePlainMap(store, &updated)
 }
 
 fn removePlain(store: &Store, key: Str) -> Result[(), StorageError] {
-  let entries = loadPlainMap(store) ?
+  let entries = loadPlainMap(store)?
   if entries.get(key) == None { return Ok(()) }
   let updated = entries.remove(key)
   savePlainMap(store, &updated)
@@ -143,7 +143,7 @@ fn removeSecure(store: &Store, key: Str) -> Result[(), StorageError] {
 
 /// Reads the value stored under `key` in `place`, or `None` when absent.
 export fn read(store: &Store, place: Place, key: Str) -> Result[Option[Str], StorageError] {
-  validateKey(key) ?
+  validateKey(key)?
   match READERS.get(place) {
     case Some(handler) => handler(store, key)
     case None => Err(Failed("unknown storage place"))
@@ -152,7 +152,7 @@ export fn read(store: &Store, place: Place, key: Str) -> Result[Option[Str], Sto
 
 /// Writes `value` under `key` in `place`, replacing any existing value.
 export fn write(store: &Store, place: Place, key: Str, value: Str) -> Result[(), StorageError] {
-  validateKey(key) ?
+  validateKey(key)?
   match WRITERS.get(place) {
     case Some(handler) => handler(store, key, value)
     case None => Err(Failed("unknown storage place"))
@@ -161,7 +161,7 @@ export fn write(store: &Store, place: Place, key: Str, value: Str) -> Result[(),
 
 /// Removes `key` from `place`; succeeds when `key` is already absent.
 export fn remove(store: &Store, place: Place, key: Str) -> Result[(), StorageError] {
-  validateKey(key) ?
+  validateKey(key)?
   match REMOVERS.get(place) {
     case Some(handler) => handler(store, key)
     case None => Err(Failed("unknown storage place"))
@@ -170,7 +170,7 @@ export fn remove(store: &Store, place: Place, key: Str) -> Result[(), StorageErr
 
 /// Lists all keys currently stored in the `Plain` preferences file.
 export fn keys(store: &Store) -> Result[Array[Str], StorageError] {
-  let entries = loadPlainMap(store) ?
+  let entries = loadPlainMap(store)?
   Ok(entries.keys().sortBy(|a: Str, b: Str| a < b))
 }
 

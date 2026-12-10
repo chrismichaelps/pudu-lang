@@ -23,7 +23,7 @@ export fn parseRequest(source: Str) -> Result[Http.Request, MessageError] {
   // other is read line by line below, which also says what is wrong with it.
   let fast = httpHeaderPairs(split[0])
   if fast.length() > 0 {
-    let parts = parseRequestLine(firstLine(split[0])) ?
+    let parts = parseRequestLine(firstLine(split[0]))?
     return Ok(Http.Request {
         method: Http.methodFrom(parts[0]),
         target: parts[1],
@@ -34,8 +34,8 @@ export fn parseRequest(source: Str) -> Result[Http.Request, MessageError] {
   }
   let lines = headLines(split[0])
   if lines.length() == 0 { Err(NoRequestLine) } else {
-    let parts = parseRequestLine(lines[0]) ?
-    let headers = parseHeaders(&lines) ?
+    let parts = parseRequestLine(lines[0])?
+    let headers = parseHeaders(&lines)?
     Ok(Http.Request {
         method: Http.methodFrom(parts[0]),
         target: parts[1],
@@ -50,7 +50,7 @@ export fn parseRequest(source: Str) -> Result[Http.Request, MessageError] {
 export fn parseHead(head: Str) -> Result[Http.Request, MessageError] {
   let fast = httpHeaderPairs(head)
   if fast.length() > 0 {
-    let parts = parseRequestLine(firstLine(head)) ?
+    let parts = parseRequestLine(firstLine(head))?
     return Ok(Http.Request {
         method: Http.methodFrom(parts[0]),
         target: parts[1],
@@ -61,8 +61,8 @@ export fn parseHead(head: Str) -> Result[Http.Request, MessageError] {
   }
   let lines = headLines(head)
   if lines.length() == 0 { Err(NoRequestLine) } else {
-    let parts = parseRequestLine(lines[0]) ?
-    let headers = parseHeaders(&lines) ?
+    let parts = parseRequestLine(lines[0])?
+    let headers = parseHeaders(&lines)?
     Ok(Http.Request {
         method: Http.methodFrom(parts[0]),
         target: parts[1],
@@ -91,8 +91,8 @@ export fn parseResponse(source: Str) -> Result[Http.Response, MessageError] {
   let split = splitHead(source)
   let lines = headLines(split[0])
   if lines.length() == 0 { Err(NoStatusLine) } else {
-    let status = parseStatusLine(lines[0]) ?
-    let headers = parseHeaders(&lines) ?
+    let status = parseStatusLine(lines[0])?
+    let headers = parseHeaders(&lines)?
     Ok(Http.Response{binaryBody: None, status: status, headers: headers, body: split[1]})
   }
 }
@@ -466,7 +466,7 @@ export fn decodeChunkedBytes(source: &Bytes, limit: Int) -> Result[Bytes, Messag
       // is placed after an empty one; otherwise its first field went unread.
       var trailerLines = [""]
       for field in trailer.split("\r\n") { trailerLines = trailerLines.push(field) }
-      let _headers = parseHeaders(&trailerLines) ?
+      let _headers = parseHeaders(&trailerLines)?
       return Ok(ByteSeq.join(&parts))
     }
     if size > limit - total { return Err(BadHeader("chunked body exceeds limit")) }

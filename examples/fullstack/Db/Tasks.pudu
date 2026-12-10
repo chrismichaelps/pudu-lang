@@ -50,7 +50,7 @@ export fn all(db: &Database.Database) -> Result[Array[Task], StoreError] {
 
 /// One task, or nothing when no row carries that identifier.
 export fn find(db: &Database.Database, id: Int) -> Result[Option[Task], StoreError] {
-  let found = read(db, "SELECT id, title, done FROM task WHERE id = ?", &[Driver.IntegerValue(toInt64(id))]) ?
+  let found = read(db, "SELECT id, title, done FROM task WHERE id = ?", &[Driver.IntegerValue(toInt64(id))])?
   if found.length() == 0 { Ok(None) } else { Ok(Some(found[0])) }
 }
 
@@ -64,7 +64,7 @@ export fn add(db: &Database.Database, title: Str) -> Result[Task, StoreError] {
     db,
     "INSERT INTO task (title, done) VALUES (?, 0) RETURNING id, title, done",
       &[Driver.TextValue(title)]
-  ) ?
+  )?
   if written.length() == 0 { Err(StoreError{message: "the task was written and could not be read back"}) } else {
     Ok(written[0])
   }
@@ -72,7 +72,7 @@ export fn add(db: &Database.Database, title: Str) -> Result[Task, StoreError] {
 
 /// Set whether a task is done, and say whether there was a task to set.
 export fn setDone(db: &Database.Database, id: Int, done: Bool) -> Result[Bool, StoreError] {
-  let existing = find(db, id) ?
+  let existing = find(db, id)?
   match existing {
     case None => Ok(false)
     case Some(_) => {
@@ -91,7 +91,7 @@ export fn setDone(db: &Database.Database, id: Int, done: Bool) -> Result[Bool, S
 
 /// Remove a task, and say whether there was one to remove.
 export fn remove(db: &Database.Database, id: Int) -> Result[Bool, StoreError] {
-  let existing = find(db, id) ?
+  let existing = find(db, id)?
   match existing {
     case None => Ok(false)
     case Some(_) => {
@@ -113,9 +113,9 @@ fn read(db: &Database.Database, sql: Str, values: &Array[Driver.Value]) -> Resul
     case Err(problem) => Err(StoreError{message: problem.message})
     case Ok(rows) => {
       let mapped = Row.map(&rows, fn(found: Driver.Rows, index: Int) -> Result[Task, Row.RowError] {
-          let id = Row.integer(&found, index, "id") ?
-          let title = Row.text(&found, index, "title") ?
-          let done = Row.integer(&found, index, "done") ?
+          let id = Row.integer(&found, index, "id")?
+          let title = Row.text(&found, index, "title")?
+          let done = Row.integer(&found, index, "done")?
           Ok(Task{id: toInt(id), title: title, done: done != 0i64})
         })
       match mapped {

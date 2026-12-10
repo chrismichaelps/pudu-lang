@@ -125,97 +125,97 @@ export template FnReturn[F] {
 /// Unwrap `Task[R]` from an `async fn` return type, or preserve a sync return type.
 @since("0.1.5")
 export template FnUnwrapAsync[F] {
-  ReturnType[F] extends Task[infer R] ? R: ReturnType[F]
+  ReturnType[F] extends Task[infer R] ? R : ReturnType[F]
 }
 
 /// Extract the `Ok` payload type from a function returning `Result[O, E]`.
 @since("0.1.5")
 export template FnReturnOk[F] {
-  ReturnType[F] extends Result[infer O, _] ? O: Never
+  ReturnType[F] extends Result[infer O, _] ? O : Never
 }
 
 /// Extract the `Err` payload type from a function returning `Result[O, E]`.
 @since("0.1.5")
 export template FnReturnErr[F] {
-  ReturnType[F] extends Result[_, infer E] ? E: Never
+  ReturnType[F] extends Result[_, infer E] ? E : Never
 }
 
 /// Extract the first parameter type of function type `F`, or `Never` when it takes none; a single tuple parameter is that tuple.
 @since("0.1.5")
 export template FnFirstArg[F] {
-  F extends fn(infer A) -> _ ? A: (F extends async fn(infer A) -> _ ? A: TupleHead[Params[F]])
+  F extends fn(infer A) -> _ ? A : (F extends async fn(infer A) -> _ ? A : TupleHead[Params[F]])
 }
 
 /// Extract the second parameter type of a two-argument function type `F`.
 @since("0.1.5")
 export template FnSecondArg[F] {
-  F extends fn(_, infer B) -> _ ? B: (F extends async fn(_, infer B) -> _ ? B: Never)
+  F extends fn(_, infer B) -> _ ? B : (F extends async fn(_, infer B) -> _ ? B : Never)
 }
 
 /// Extract the first element type of a 2-tuple.
 @since("0.1.5")
 export template Head2[T] {
-  T extends(infer H, _) ? H: Never
+  T extends (infer H, _) ? H : Never
 }
 
 /// Extract the second element type of a 2-tuple.
 @since("0.1.5")
 export template Last2[T] {
-  T extends(_, infer L) ? L: Never
+  T extends (_, infer L) ? L : Never
 }
 
 /// Extract the first element type of a 3-tuple.
 @since("0.1.5")
 export template Head3[T] {
-  T extends(infer H, _, _) ? H: Never
+  T extends (infer H, _, _) ? H : Never
 }
 
 /// Extract the middle element type of a 3-tuple.
 @since("0.1.5")
 export template Mid3[T] {
-  T extends(_, infer M, _) ? M: Never
+  T extends (_, infer M, _) ? M : Never
 }
 
 /// Extract the third element type of a 3-tuple.
 @since("0.1.5")
 export template Last3[T] {
-  T extends(_, _, infer L) ? L: Never
+  T extends (_, _, infer L) ? L : Never
 }
 
 /// Swap the two element types of a 2-tuple `(A, B)` into `(B, A)`.
 @since("0.1.5")
 export template Swap[T] {
-  T extends(infer A, infer B) ?(B, A): Never
+  T extends (infer A, infer B) ?(B, A) : Never
 }
 
 /// Prepend `X` onto a 2-tuple `(A, B)` to form `(X, A, B)`, or pair `(X, T)` otherwise.
 @since("0.1.5")
 export template Prepend[X, T] {
-  T extends(infer A, infer B) ?(X, A, B): (X, T)
+  T extends (infer A, infer B) ?(X, A, B) : (X, T)
 }
 
 /// Append `X` onto a 2-tuple `(A, B)` to form `(A, B, X)`, or pair `(T, X)` otherwise.
 @since("0.1.5")
 export template Append[T, X] {
-  T extends(infer A, infer B) ?(A, B, X): (T, X)
+  T extends (infer A, infer B) ?(A, B, X) : (T, X)
 }
 
 /// Extract the element type `E` of `Array[E]`.
 @since("0.1.5")
 export template ArrayElem[T] {
-  T extends Array[infer E] ? E: Never
+  T extends Array[infer E] ? E : Never
 }
 
 /// Flatten one level of nested `Array[Array[E]]` into `Array[E]`.
 @since("0.1.5")
 export template FlattenArray[T] {
-  T extends Array[Array[infer E]] ? Array[E]: T
+  T extends Array[Array[infer E]] ? Array[E] : T
 }
 
 /// Unwrap one `Option[U]` layer into `U`, leaving non-optional types unchanged.
 @since("0.1.5")
 export template NonNullable[T] {
-  T extends Option[infer U] ? U: T
+  T extends Option[infer U] ? U : T
 }
 
 /// Wrap `T` in `Option[T]` idempotently.
@@ -233,36 +233,36 @@ export template PartialSum[S] {
 /// Extract the `Ok` type of `Result[O, E]`, or evaluate to `Fallback` (default `Never`).
 @since("0.1.5")
 export template UnwrapResult[R, Fallback = Never] {
-  R extends Result[infer O, _] ? O: Fallback
+  R extends Result[infer O, _] ? O : Fallback
 }
 
 /// Extract the resolved type `R` of `Task[R]`, leaving non-task types unchanged.
 @since("0.1.5")
 export template UnwrapTask[T] {
-  T extends Task[infer R] ? R: T
+  T extends Task[infer R] ? R : T
 }
 
 /// Replace `Never` with `Default`, leaving all inhabited types unchanged.
 @since("0.1.5")
 export template FallbackIfNever[T, Default] {
-  T extends Never ? Default: T
+  T extends Never ? Default : T
 }
 
 /// Evaluate to `Then` when `T` structurally extends `Bound`, or `Else` otherwise.
 @since("0.1.5")
 export template IfExtends[T, Bound, Then, Else] {
-  T extends Bound ? Then: Else
+  T extends Bound ? Then : Else
 }
 
 /// Extract `X` when both `a` and `b` fields of `T` share the exact same type `X`.
 @since("0.1.5")
 export template SamePair[T] {
-  T extends{a: infer X, b: infer X} ? X: Never
+  T extends { a: infer X, b: infer X } ? X : Never
 }
 
 /// Extract the `owner` field type from any record whose `owner` carries `id: Int`.
 @since("0.1.5")
-export template OwnerOf[T extends{owner: infer O extends{id: Int}}] {
+export template OwnerOf[T extends { owner: infer O extends { id: Int } }] {
   O
 }
 
@@ -299,7 +299,7 @@ export template WritableDeep[T] {
 /// Reverse a 3-tuple `(A, B, C)` into `(C, B, A)`.
 @since("0.1.5")
 export template Reverse3[T] {
-  T extends(infer A, infer B, infer C) ?(C, B, A): Never
+  T extends (infer A, infer B, infer C) ?(C, B, A) : Never
 }
 
 /// Return `T` unchanged: `&`, `only`, and `without` already produce one flat record, so this only names the result at a use site.
@@ -329,13 +329,13 @@ export template NullableFields[T] {
 /// Remove one `Option` from every field of `T`, the inverse of `NullableFields`.
 @since("0.1.5")
 export template NonNullableFields[T] {
-  { for K in keyof T => K: T[K] extends Option[infer U] ? U: T[K] }
+  { for K in keyof T => K: T[K] extends Option[infer U] ? U : T[K] }
 }
 
 /// Unwrap `Option[U]` to `U`, or give `Fallback` for any other type.
 @since("0.1.5")
 export template UnwrapOption[T, Fallback = Never] {
-  T extends Option[infer U] ? U: Fallback
+  T extends Option[infer U] ? U : Fallback
 }
 
 /// Keep only the variants of sum `S` named in `K`.
@@ -371,17 +371,17 @@ export template Zip[A, B] {
 /// Extract the `O` of a function returning `Option[O]`.
 @since("0.1.5")
 export template FnReturnSome[F] {
-  ReturnType[F] extends Option[infer O] ? O: Never
+  ReturnType[F] extends Option[infer O] ? O : Never
 }
 
 /// Extract the `Ok` payload type of an async function returning `Task[Result[O, E]]`.
 @since("0.1.5")
 export template FnAsyncReturnOk[F] {
-  ReturnType[F] extends Task[Result[infer O, _]] ? O: Never
+  ReturnType[F] extends Task[Result[infer O, _]] ? O : Never
 }
 
 /// Extract the `Err` payload type of an async function returning `Task[Result[O, E]]`.
 @since("0.1.5")
 export template FnAsyncReturnErr[F] {
-  ReturnType[F] extends Task[Result[_, infer E]] ? E: Never
+  ReturnType[F] extends Task[Result[_, infer E]] ? E : Never
 }

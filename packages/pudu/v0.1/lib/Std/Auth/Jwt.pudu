@@ -93,7 +93,7 @@ export fn verifyHs256(
     return Err(MalformedToken("Base64URL segments must not contain padding"))
   }
   // 1. Decode and strictly validate header BEFORE trusting anything else (RFC 8725).
-  let headerBytes = decodeB64Strict(h64) ?
+  let headerBytes = decodeB64Strict(h64)?
   let headerText = match headerBytes.toText() {
     case Some(t) => t
     case None => { return Err(MalformedToken("header is not valid UTF-8")) }
@@ -102,7 +102,7 @@ export fn verifyHs256(
     case Ok(j) => j
     case Err(_) => { return Err(MalformedToken("header is not valid JSON")) }
   }
-  ensureUniqueObject(&headerJson, "header") ?
+  ensureUniqueObject(&headerJson, "header")?
   // RFC 7515 §4.1.11 / RFC 8725: reject unknown critical extensions and unencoded payloads (b64: false).
   if let Some(_) = Json.field(&headerJson, "crit") {
     return Err(MalformedToken("unsupported crit header parameter"))
@@ -123,13 +123,13 @@ export fn verifyHs256(
     return Err(InvalidAlgorithm("expected HS256, got " + alg))
   }
   // 2. Verify HMAC-SHA256 signature in constant time (strict canonical Base64URL).
-  let providedSig = decodeB64Strict(s64) ?
+  let providedSig = decodeB64Strict(s64)?
   let expectedSig = Crypto.hmacSha256(secret, &B.fromText(h64 + "." + p64))
   if !Crypto.bytesMatch(&providedSig, &expectedSig) {
     return Err(InvalidSignature)
   }
   // 3. Decode payload and enforce registered claims strictly.
-  let payloadBytes = decodeB64Strict(p64) ?
+  let payloadBytes = decodeB64Strict(p64)?
   let payloadText = match payloadBytes.toText() {
     case Some(t) => t
     case None => { return Err(MalformedToken("payload is not valid UTF-8")) }
@@ -138,15 +138,15 @@ export fn verifyHs256(
     case Ok(j) => j
     case Err(_) => { return Err(MalformedToken("payload is not valid JSON")) }
   }
-  ensureUniqueObject(&payloadJson, "payload") ?
+  ensureUniqueObject(&payloadJson, "payload")?
   let claims = Claims {
-    sub: textClaim(&payloadJson, "sub") ?,
-    iss: textClaim(&payloadJson, "iss") ?,
-    aud: textClaim(&payloadJson, "aud") ?,
-    exp: intClaim(&payloadJson, "exp") ?,
-    nbf: intClaim(&payloadJson, "nbf") ?,
-    iat: intClaim(&payloadJson, "iat") ?,
-    jti: textClaim(&payloadJson, "jti") ?,
+    sub: textClaim(&payloadJson, "sub")?,
+    iss: textClaim(&payloadJson, "iss")?,
+    aud: textClaim(&payloadJson, "aud")?,
+    exp: intClaim(&payloadJson, "exp")?,
+    nbf: intClaim(&payloadJson, "nbf")?,
+    iat: intClaim(&payloadJson, "iat")?,
+    jti: textClaim(&payloadJson, "jti")?,
   }
   let leeway = if options.leewaySeconds < 0 { 0 } else { options.leewaySeconds }
   match claims.exp {

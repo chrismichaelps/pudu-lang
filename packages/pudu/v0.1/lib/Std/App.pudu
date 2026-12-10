@@ -88,7 +88,7 @@ const DEFAULT_SETTINGS: Array[(Str, Str)] = [
 /// public functions below it, so a program that outgrows it adds a stage
 /// rather than starting again.
 export fn serve(name: Str, routes: &Route.Router) -> Result[Int, AppError] {
-  let built = web(name, routes) ?
+  let built = web(name, routes)?
   run(&built)
 }
 
@@ -319,20 +319,20 @@ export fn explainReport(held: &Report) -> Str {
 /// program stopped serving is never a reason to leave its pool open.
 export fn run(target: &App) -> Result[Int, AppError] {
   let host = Config.textOr(&target.config, "server.host", DEFAULT_HOST)
-  let port = serverNumber(&target.config, "server.port", DEFAULT_PORT) ?
-  let limit = serverNumber(&target.config, "server.connections", 0) ?
-  let workers = serverNumber(&target.config, "server.workers", 16) ?
-  let queueCapacity = serverNumber(&target.config, "server.queueCapacity", 64) ?
+  let port = serverNumber(&target.config, "server.port", DEFAULT_PORT)?
+  let limit = serverNumber(&target.config, "server.connections", 0)?
+  let workers = serverNumber(&target.config, "server.workers", 16)?
+  let queueCapacity = serverNumber(&target.config, "server.queueCapacity", 64)?
   if workers < 1 || workers > 1024 { return Err(Configuration("server.workers must be in 1..1024")) }
   if queueCapacity < 1 || queueCapacity > 65536 { return Err(Configuration("server.queueCapacity must be in 1..65536")) }
-  let writeMillis = serverNumber(&target.config, "server.writeMillis", 30000) ?
+  let writeMillis = serverNumber(&target.config, "server.writeMillis", 30000)?
   if writeMillis < 1 || writeMillis > 86400000 { return Err(Configuration("server.writeMillis must be in 1..86400000")) }
-  let readMillis = serverNumber(&target.config, "server.readMillis", 30000) ?
+  let readMillis = serverNumber(&target.config, "server.readMillis", 30000)?
   if readMillis < 1 || readMillis > 86400000 { return Err(Configuration("server.readMillis must be in 1..86400000")) }
-  let drainMillis = serverNumber(&target.config, "server.drainMillis", 10000) ?
+  let drainMillis = serverNumber(&target.config, "server.drainMillis", 10000)?
   if drainMillis < 1 || drainMillis > 86400000 { return Err(Configuration("server.drainMillis must be in 1..86400000")) }
-  let headBytes = serverNumber(&target.config, "server.headBytes", 65536) ?
-  let bodyBytes = serverNumber(&target.config, "server.bodyBytes", 8388608) ?
+  let headBytes = serverNumber(&target.config, "server.headBytes", 65536)?
+  let bodyBytes = serverNumber(&target.config, "server.bodyBytes", 8388608)?
   if host.trim().isEmpty() { return Err(Configuration("server.host must not be empty")) }
   if port < 0 || port > 65535 { return Err(Configuration("server.port must be in 0..65535")) }
   if limit < 0 { return Err(Configuration("server.connections must be nonnegative")) }

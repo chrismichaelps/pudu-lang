@@ -136,7 +136,7 @@ export fn isPublicIp(ip: Str) -> Bool {
 /// Resolves `host` once, verifies every returned IP is globally routable via `isPublicIp`,
 /// and connects directly to the pinned numeric IP (preventing second-lookup DNS rebinding).
 export fn connectSafe(host: Str, port: Int, millis: Int) -> Result[Net.Connection, Net.NetError] {
-  let ips = resolveHost(host) ?
+  let ips = resolveHost(host)?
   for ip in ips {
     if !isPublicIp(ip) {
       return Err(Net.Refused("SSRF blocked: non-public IP " + ip))

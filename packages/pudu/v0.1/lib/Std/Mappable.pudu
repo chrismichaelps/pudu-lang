@@ -33,7 +33,7 @@ impl Mappable[Array] for Array {
 
 impl Mappable[Option] for Option {
   fn mapped[A, B](self: &Option[A], transform: fn(A) -> B) -> Option[B] {
-    Some(transform((*self) ?))
+    Some(transform((*self)?))
   }
 }
 

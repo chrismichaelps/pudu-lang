@@ -193,7 +193,7 @@ export fn parseReply(raw: Str) -> Result[SmtpReply, SmtpError] {
 
 /// Delivers a message to the target SMTP relay and returns the count of accepted envelope recipients.
 export fn deliver(c: &SmtpClient, msg: &Mail.Message) -> Result[Int, SmtpError] {
-  let _valid = Result.mapErr(Mail.sendable(msg), fn(problem: Mail.MailError) -> SmtpError { ConnectionFailed(Mail.explain(&problem)) }) ?
+  let _valid = Result.mapErr(Mail.sendable(msg), fn(problem: Mail.MailError) -> SmtpError { ConnectionFailed(Mail.explain(&problem)) })?
   if c.host.trim().isEmpty() || c.port < 1 || c.port > 65535 { return Err(ConnectionFailed("invalid SMTP destination")) }
   if c.timeoutMs < 1 { return Err(ConnectionFailed("timeout must be positive")) }
   if c.domain.isEmpty() { return Err(ConnectionFailed("EHLO domain is empty")) }
@@ -218,18 +218,18 @@ export fn deliver(c: &SmtpClient, msg: &Mail.Message) -> Result[Int, SmtpError] 
     }
   }
   if Mail.envelope(msg).isEmpty() { return Err(EmptyEnvelope) }
-  let opened = openTransport(c) ?
+  let opened = openTransport(c)?
   let negotiated = negotiate(c, &opened)
   if let Err(problem) = negotiated {
     let _closed = closeTransport(&opened, c.timeoutMs)
     return Err(problem)
   }
-  let pair = negotiated ?
+  let pair = negotiated?
   let conn = pair[0]
   let outcome = deliverConnected(c, msg, &conn, &pair[1])
   let closed = closeTransport(&conn, c.timeoutMs)
   if let Err(problem) = outcome { return Err(problem) }
-  closed ?
+  closed?
   outcome
 }
 
@@ -243,16 +243,16 @@ fn openTransport(c: &SmtpClient) -> Result[Transport, SmtpError] {
 }
 
 fn negotiate(c: &SmtpClient, conn: &Transport) -> Result[(Transport, SmtpReply), SmtpError] {
-  let greeting = readReply(conn, c.timeoutMs) ?
+  let greeting = readReply(conn, c.timeoutMs)?
   if greeting.code != 220 { return Err(HandshakeFailed(greeting.code, summaryReply(&greeting))) }
-  let hello = execCommand(conn, ehloCommand(c.domain), c.timeoutMs) ?
+  let hello = execCommand(conn, ehloCommand(c.domain), c.timeoutMs)?
   if hello.code != 250 { return Err(CommandFailed("EHLO", hello.code, summaryReply(&hello))) }
   if c.security != StartTlsRequired { return Ok((*conn, hello)) }
   if !advertises(&hello, "STARTTLS") { return Err(HandshakeFailed(0, "server does not advertise required STARTTLS")) }
-  let ready = execCommand(conn, "STARTTLS\r\n", c.timeoutMs) ?
+  let ready = execCommand(conn, "STARTTLS\r\n", c.timeoutMs)?
   if ready.code != 220 { return Err(HandshakeFailed(ready.code, "server refused required STARTTLS")) }
   let upgraded = match conn {
-    case Tcp(plain) => Result.mapErr(Tls.upgradeWithin(&plain, c.host, c.timeoutMs), tlsError) ?
+    case Tcp(plain) => Result.mapErr(Tls.upgradeWithin(&plain, c.host, c.timeoutMs), tlsError)?
     case Secure(_) => { return Err(ConnectionFailed("connection is already secured")) }
   }
   let secured = Secure(upgraded)
@@ -291,32 +291,32 @@ fn deliverConnected(c: &SmtpClient, msg: &Mail.Message, conn: &Transport, capabi
   match c.credentials {
     case Some(auth) => {
       if !supportsAuth(capabilities, &auth) { return Err(AuthFailed(0, "authentication mechanism is not advertised")) }
-      let _authOk = executeAuth(conn, &auth, c.timeoutMs) ?
+      let _authOk = executeAuth(conn, &auth, c.timeoutMs)?
     }
     case None => {}
   }
 
-  let mailReply = execCommand(conn, mailFromCommand(msg.from.written), c.timeoutMs) ?
+  let mailReply = execCommand(conn, mailFromCommand(msg.from.written), c.timeoutMs)?
   if mailReply.code != 250 {
     return Err(CommandFailed("MAIL FROM", mailReply.code, summaryReply(&mailReply)))
   }
 
   var accepted = 0
   for rcpt in recipients {
-    let rcptReply = execCommand(conn, rcptToCommand(rcpt.written), c.timeoutMs) ?
+    let rcptReply = execCommand(conn, rcptToCommand(rcpt.written), c.timeoutMs)?
     if rcptReply.code != 250 && rcptReply.code != 251 {
       return Err(RecipientRejected(rcpt.written, rcptReply.code, summaryReply(&rcptReply)))
     }
     accepted = accepted + 1
   }
 
-  let dataReply = execCommand(conn, dataCommand(), c.timeoutMs) ?
+  let dataReply = execCommand(conn, dataCommand(), c.timeoutMs)?
   if dataReply.code != 354 {
     return Err(DataRejected(dataReply.code, summaryReply(&dataReply)))
   }
 
   let payload = Mail.render(msg) + "\r\n.\r\n"
-  let sendReply = execCommand(conn, payload, c.timeoutMs) ?
+  let sendReply = execCommand(conn, payload, c.timeoutMs)?
   if sendReply.code != 250 {
     return Err(DataRejected(sendReply.code, summaryReply(&sendReply)))
   }
@@ -329,24 +329,24 @@ fn deliverConnected(c: &SmtpClient, msg: &Mail.Message, conn: &Transport, capabi
 fn executeAuth(conn: &Transport, auth: &SmtpAuth, timeoutMs: Int) -> Result[Bool, SmtpError] {
   match auth {
     case Login(user, pass) => {
-      let authStart = execCommand(conn, "AUTH LOGIN\r\n", timeoutMs) ?
+      let authStart = execCommand(conn, "AUTH LOGIN\r\n", timeoutMs)?
       if authStart.code != 334 {
         return Err(AuthFailed(authStart.code, summaryReply(&authStart)))
       }
 
-      let userReply = execCommand(conn, authLoginUsername(user), timeoutMs) ?
+      let userReply = execCommand(conn, authLoginUsername(user), timeoutMs)?
       if userReply.code != 334 {
         return Err(AuthFailed(userReply.code, summaryReply(&userReply)))
       }
 
-      let passReply = execCommand(conn, authLoginPassword(pass), timeoutMs) ?
+      let passReply = execCommand(conn, authLoginPassword(pass), timeoutMs)?
       if passReply.code != 235 {
         return Err(AuthFailed(passReply.code, summaryReply(&passReply)))
       }
       Ok(true)
     }
     case Plain(user, pass) => {
-      let plainReply = execCommand(conn, authPlainPayload(user, pass), timeoutMs) ?
+      let plainReply = execCommand(conn, authPlainPayload(user, pass), timeoutMs)?
       if plainReply.code != 235 {
         return Err(AuthFailed(plainReply.code, summaryReply(&plainReply)))
       }
@@ -358,7 +358,7 @@ fn executeAuth(conn: &Transport, auth: &SmtpAuth, timeoutMs: Int) -> Result[Bool
 fn execCommand(conn: &Transport, cmd: Str, timeoutMs: Int) -> Result[SmtpReply, SmtpError] {
   if timeoutMs <= 0 { return Err(TimedOut) }
   let expires = clock() + timeoutMs
-  sendText(conn, cmd, timeoutMs) ?
+  sendText(conn, cmd, timeoutMs)?
   let remaining = expires - clock()
   if remaining <= 0 { return Err(TimedOut) }
   readReply(conn, remaining)

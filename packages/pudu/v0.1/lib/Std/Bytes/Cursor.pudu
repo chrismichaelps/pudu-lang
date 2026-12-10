@@ -34,13 +34,13 @@ export fn remaining(cursor: &Cursor) -> Result[Int, CursorError] {
 
 /// Observe the next byte without consuming it; EOF is `None`.
 export fn peek(cursor: &Cursor) -> Result[Option[UInt8], CursorError] {
-  let available = remaining(cursor) ?
+  let available = remaining(cursor)?
   if available == 0 { Ok(None) } else { Ok(cursor.source.at(cursor.position)) }
 }
 
 /// Read a shared view. A failed read leaves the original cursor usable.
 export fn take(cursor: &Cursor, count: Int) -> Result[(Bytes, Cursor), CursorError] {
-  let available = remaining(cursor) ?
+  let available = remaining(cursor)?
   if count < 0 {
     Err(InvalidCount(count))
   } else if count > available {
@@ -53,13 +53,13 @@ export fn take(cursor: &Cursor, count: Int) -> Result[(Bytes, Cursor), CursorErr
 
 /// Skip bytes using the same bounds contract as a read.
 export fn skip(cursor: &Cursor, count: Int) -> Result[Cursor, CursorError] {
-  let read = take(cursor, count) ?
+  let read = take(cursor, count)?
   Ok(read[1])
 }
 
 /// Read one octet without converting it through text.
 export fn u8(cursor: &Cursor) -> Result[(UInt8, Cursor), CursorError] {
-  let read = take(cursor, 1) ?
+  let read = take(cursor, 1)?
   match read[0].at(0) {
     case Some(value) => Ok((value, read[1]))
     case None => Err(Truncated(cursor.position, 1, 0))
@@ -68,7 +68,7 @@ export fn u8(cursor: &Cursor) -> Result[(UInt8, Cursor), CursorError] {
 
 fn unsigned(cursor: &Cursor, width: Int, little: Bool) -> Result[(UInt64, Cursor), CursorError] {
   if width < 1 || width > 8 { return Err(InvalidWidth(width)) }
-  let read = take(cursor, width) ?
+  let read = take(cursor, width)?
   var value = 0u64
   var index = 0
   while index < width {
@@ -103,22 +103,22 @@ fn narrow32(read: (UInt64, Cursor)) -> Result[(UInt32, Cursor), CursorError] {
 
 /// Read an unsigned integer in the byte order named by the function.
 export fn u16Be(cursor: &Cursor) -> Result[(UInt16, Cursor), CursorError] {
-  narrow16(unsigned(cursor, 2, false) ?)
+  narrow16(unsigned(cursor, 2, false)?)
 }
 
 /// The next two bytes as an unsigned number, least significant first.
 export fn u16Le(cursor: &Cursor) -> Result[(UInt16, Cursor), CursorError] {
-  narrow16(unsigned(cursor, 2, true) ?)
+  narrow16(unsigned(cursor, 2, true)?)
 }
 
 /// The next four bytes as an unsigned number, most significant first.
 export fn u32Be(cursor: &Cursor) -> Result[(UInt32, Cursor), CursorError] {
-  narrow32(unsigned(cursor, 4, false) ?)
+  narrow32(unsigned(cursor, 4, false)?)
 }
 
 /// The next four bytes as an unsigned number, least significant first.
 export fn u32Le(cursor: &Cursor) -> Result[(UInt32, Cursor), CursorError] {
-  narrow32(unsigned(cursor, 4, true) ?)
+  narrow32(unsigned(cursor, 4, true)?)
 }
 
 /// The next eight bytes as an unsigned number, most significant first.

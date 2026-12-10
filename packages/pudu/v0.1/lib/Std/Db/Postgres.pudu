@@ -42,17 +42,17 @@ export fn connect(uri: Str, size: Int) -> Result[Driver.Client, Driver.Error] {
 @since("0.1.4")
 export fn connectWithWait(uri: Str, size: Int, waitMillis: Int) -> Result[Driver.Client, Driver.Error] {
   if !Admission.validWait(waitMillis) { return Err(invalidWait()) }
-  let pool = Result.mapErr(ConnectionString.pool(uri, size), adaptError) ?
+  let pool = Result.mapErr(ConnectionString.pool(uri, size), adaptError)?
   Ok(Driver.Client {
       query: fn(sql: Str, values: Array[Driver.Value]) -> Result[Driver.Rows, Driver.Error] {
-        let parameters = textParameters(&values) ?
+        let parameters = textParameters(&values)?
         let rows = Result.mapErr(Db.withConnectionWithin(&pool, waitMillis,
             fn(stream: Session.Connection) -> (Result[Db.Rows, Session.DbError], Session.Connection) {
               match Db.run(stream, sql, &parameters) {
                 case Ok(pair) => (Ok(pair[0]), pair[1])
                 case Err(problem) => (Err(problem), stream)
               }
-            }), adaptError) ?
+            }), adaptError)?
         Ok(Db.asDriverRows(&rows))
       },
       execute: fn(sql: Str) -> Result[Driver.Rows, Driver.Error] {
@@ -62,7 +62,7 @@ export fn connectWithWait(uri: Str, size: Int, waitMillis: Int) -> Result[Driver
                 case Ok(pair) => (Ok(pair[0]), pair[1])
                 case Err(problem) => (Err(problem), stream)
               }
-            }), adaptError) ?
+            }), adaptError)?
         Ok(Db.asDriverRows(&rows))
       },
       transaction: fn(action: fn(Driver.Tx) -> Result[Driver.Rows, Driver.Error]) -> Result[Driver.Rows, Driver.Error] {
@@ -81,8 +81,8 @@ export fn connectWithWait(uri: Str, size: Int, waitMillis: Int) -> Result[Driver
                   let held = Sync.cell(started)
                   let inside = Driver.Tx {
                     query: fn(sql: Str, values: Array[Driver.Value]) -> Result[Driver.Rows, Driver.Error] {
-                      let parameters = textParameters(&values) ?
-                      let open = Result.mapErr(Sync.get(&held), synchronization) ?
+                      let parameters = textParameters(&values)?
+                      let open = Result.mapErr(Sync.get(&held), synchronization)?
                       match Db.run(open, sql, &parameters) {
                         case Ok(pair) => {
                           let _kept = Sync.set(&held, pair[1])
@@ -92,7 +92,7 @@ export fn connectWithWait(uri: Str, size: Int, waitMillis: Int) -> Result[Driver
                       }
                     },
                     execute: fn(sql: Str) -> Result[Driver.Rows, Driver.Error] {
-                      let open = Result.mapErr(Sync.get(&held), synchronization) ?
+                      let open = Result.mapErr(Sync.get(&held), synchronization)?
                       match Db.simple(open, sql) {
                         case Ok(pair) => {
                           let _kept = Sync.set(&held, pair[1])
@@ -122,7 +122,7 @@ export fn connectWithWait(uri: Str, size: Int, waitMillis: Int) -> Result[Driver
                   }
                 }
               }
-            }), adaptError) ?
+            }), adaptError)?
         settled
       },
       close: fn() -> Result[(), Driver.Error] { Result.mapErr(Db.closePool(&pool), adaptError) }

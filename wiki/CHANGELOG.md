@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-10 — Directional Never checking, inferred alias parity, exported template privacy, and template formatting
+
+- #1162: [[Type Unify]] `expect` is now recursively directional for `Never` — a `Never` value fits any expected type, while a declared `Never` refuses inhabited values at top-level `const`, local `let`, block/expression bodies, `return` (including bare `return` in [[Type Check Statement]]), record fields, call arguments, and nested `Array[Never]`, `Option[Never]`, tuples, and function return types. Regression coverage in `test/Pudu/Type/Check/NeverSpec.hs`.
+- #1158: [[Expand Template]] preserves plain 0-arg nominal `AliasDefinition` targets across the import pass so `type City = Elem[Array[Address]]` stays an alias to `Address` with or without template imports.
+- #1178: [[Expand Template]] diagnoses `export template` declarations that reference a private local `type` at the declaration (`E1071` suggesting `export`) instead of failing inside every importer.
+- #1159: [[Format Spacing]] preserves spaces around `extends { ... }`, `extends (...)`, and conditional-type `? A : B` colons; reformatted `packages/pudu/v0.1/lib/Std/Types*.pudu`.
+
 ## 2026-12-09 — Argument templates read the function type; shape templates checked against a reference model
 
 - #1166: `FirstArg`, `SecondArg`, `ThirdArg`, `FnFirstArg` and `FnSecondArg` match the function type, so zero-, three- and single-tuple-parameter functions give their documented types.

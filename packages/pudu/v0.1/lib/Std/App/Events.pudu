@@ -156,9 +156,9 @@ export fn toJson(happened: &Event) -> Json.Json {
 
 /// An event read back from `toJson`.
 export fn fromJson(value: &Json.Json) -> Option[Event] {
-  let topic = Json.asText(&Json.field(value, "topic") ?) ?
-  let id = Json.asText(&Json.field(value, "id") ?) ?
-  let at = Json.asInt(&Json.field(value, "at") ?) ?
-  let payload = Json.field(value, "payload") ?
+  let topic = Json.asText(&Json.field(value, "topic")?)?
+  let id = Json.asText(&Json.field(value, "id")?)?
+  let at = Json.asInt(&Json.field(value, "at")?)?
+  let payload = Json.field(value, "payload")?
   Some(Event{topic: topic, id: id, at: at, payload: payload})
 }

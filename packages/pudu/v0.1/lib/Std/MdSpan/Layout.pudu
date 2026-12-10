@@ -42,8 +42,8 @@ export fn of(extents: Array[Int], strides: Array[Int]) -> Option[Mapping] {
   while dimension < extents.length() {
     let extent = extents[dimension]
     let stride = strides[dimension]
-    size = multiplied(size, extent) ?
-    span = added(span, multiplied(extent - 1, stride) ?) ?
+    size = multiplied(size, extent)?
+    span = added(span, multiplied(extent - 1, stride)?)?
     if extent > 1 {
       var at = 0
       while at < ordered.length() && ordered[at][0] <= stride { at = at + 1 }
@@ -58,7 +58,7 @@ export fn of(extents: Array[Int], strides: Array[Int]) -> Option[Mapping] {
     // Disjoint slabs prove uniqueness; touching or overlapping intervals cover.
     if stride < covered { unique = false }
     if stride > covered { exhaustive = false }
-    covered = added(covered, multiplied(extent - 1, stride) ?) ?
+    covered = added(covered, multiplied(extent - 1, stride)?)?
   }
   Some(Mapping{extents: extents, strides: strides, size: size, requiredSpanSize: span, unique: unique, exhaustive: exhaustive})
 }

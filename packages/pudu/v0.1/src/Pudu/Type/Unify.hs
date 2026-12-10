@@ -109,9 +109,63 @@ unify spanValue expected actual = do
     _ -> mismatch spanValue left right
 
 {-| Check an actual type against an expected one. The message names the
-    expected type first, because that is the one the reader declared. -}
+    expected type first, because that is the one the reader declared.
+
+    `Never` is the bottom type: a `Never` value fits any expectation, but a
+    declared `Never` admits only a value that never arrives. `expect` recurses
+    directionally through type constructors (covariant in `NominalType` /
+    `AppliedType` / `TupleTypeValue` / `ReferenceTypeValue` / `RestrictedType`
+    and function returns; contravariant in function parameters) so nested
+    `Array[Never]`, `Option[Never]`, `(Int, Never)`, and `fn(Int) -> Never`
+    refuse inhabited values. `unify` keeps the
+    symmetric rule because a join has no declared side. -}
 expect :: Span -> Type -> Type -> Checker Type
-expect = unify
+expect spanValue expected actual = do
+  left <- shallow expected
+  right <- shallow actual
+  case (left, right) of
+    (NeverType, NeverType) -> pure NeverType
+    (NeverType, ErrorType) -> pure ErrorType
+    (NeverType, VariableType variable) -> bindVariable spanValue variable NeverType
+    (NeverType, _) -> mismatch spanValue left right
+    (NominalType leftId leftArgs, NominalType rightId rightArgs)
+      | leftId == rightId, length leftArgs == length rightArgs ->
+          NominalType leftId <$> expectAll spanValue leftArgs rightArgs
+    (AppliedType leftHead leftArgs, AppliedType rightHead rightArgs)
+      | length leftArgs == length rightArgs -> do
+          head' <- expect spanValue leftHead rightHead
+          AppliedType head' <$> expectAll spanValue leftArgs rightArgs
+    (TupleTypeValue leftMembers, TupleTypeValue rightMembers)
+      | length leftMembers == length rightMembers ->
+          TupleTypeValue <$> expectAll spanValue leftMembers rightMembers
+    (ReferenceTypeValue leftMut leftTarget, ReferenceTypeValue rightMut rightTarget)
+      | leftMut == rightMut ->
+          ReferenceTypeValue leftMut <$> expect spanValue leftTarget rightTarget
+    (RestrictedType leftCaps leftInner, RestrictedType rightCaps rightInner)
+      | leftCaps == rightCaps ->
+          RestrictedType leftCaps <$> expect spanValue leftInner rightInner
+    ( FunctionTypeRequiring leftAsync leftInputs leftRequired leftResult
+      , FunctionTypeRequiring rightAsync rightInputs rightRequired rightResult
+      )
+      | leftAsync == rightAsync && leftRequired == rightRequired
+      , length leftInputs == length rightInputs -> do
+          inputs <- expectAll spanValue rightInputs leftInputs
+          result <- expect spanValue leftResult rightResult
+          let required =
+                if requiredCount leftRequired <= requiredCount rightRequired
+                  then leftRequired
+                  else rightRequired
+          pure (FunctionTypeRequiring leftAsync inputs required result)
+    _ -> unify spanValue expected actual
+
+expectAll :: Span -> [Type] -> [Type] -> Checker [Type]
+expectAll spanValue expected actual = case (expected, actual) of
+  ([], []) -> pure []
+  (left : leftRest, right : rightRest) -> do
+    checked <- expect spanValue left right
+    rest <- expectAll spanValue leftRest rightRest
+    pure (checked : rest)
+  _ -> pure []
 
 unifyAll :: Span -> [Type] -> [Type] -> Checker [Type]
 unifyAll spanValue expected actual = case (expected, actual) of

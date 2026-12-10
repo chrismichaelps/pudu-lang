@@ -41,7 +41,7 @@ export type Listing = { repositories: Array[Repository], complete: Bool }
 export fn pageUrl(page: Int) -> Str { if page == 1 { SEARCH_URL } else { SEARCH_URL + "&page=" + show(page) } }
 
 export fn search(source: &Source.Source) -> Option[Listing] {
-  let first = J.decoded(Source.text(source, SEARCH_URL, &Source.listing())) ?
+  let first = J.decoded(Source.text(source, SEARCH_URL, &Source.listing()))?
   let total = J.whole(&first, "total_count")
   var complete = !J.flag(&first, "incomplete_results")
   var items = J.list(&first, "items")
@@ -76,7 +76,7 @@ export fn search(source: &Source.Source) -> Option[Listing] {
 
 fn repositoryOf(item: &Json.Json) -> Option[Repository] {
   if J.flag(item, "private") || J.flag(item, "archived") { return None }
-  let owner = Json.field(item, "owner") ?
+  let owner = Json.field(item, "owner")?
   let login = J.text(&owner, "login").toLower()
   let repo = J.text(item, "name").toLower()
   if !slug(login) || !slug(repo) { return None }

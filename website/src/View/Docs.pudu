@@ -38,7 +38,7 @@ export fn index(siteUrl: Str, docs: &Docs.Docs, version: Str) -> Html.Html {
 
 /// One documentation page, or nothing when no page has that address.
 export fn page(siteUrl: Str, docs: &Docs.Docs, slug: Str, version: Str) -> Option[Html.Html] {
-  let found = Docs.find(docs, slug) ?
+  let found = Docs.find(docs, slug)?
   let read = Markdown.parse(&found.lines)
   let description = if read.summary.isEmpty() { found.title + " in the Pudu documentation." } else { read.summary }
   let opening = [

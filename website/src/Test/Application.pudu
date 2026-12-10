@@ -51,7 +51,7 @@ fn hasHeader(response: &Http.Response, name: Str, value: Str) -> Bool { Http.hea
 
 /// The site as the default settings describe it, or the reason it could not load.
 fn loaded() -> Result[Site.Site, SiteError.SiteError] {
-  let settings = Config.load() ?
+  let settings = Config.load()?
   Site.load(&settings)
 }
 

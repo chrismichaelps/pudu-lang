@@ -87,7 +87,7 @@ export const RUNTIME_ADDRESS_VARIABLE: Str = "AWS_LAMBDA_RUNTIME_API"
 /// not. The same program then runs under a platform and on a developer's machine
 /// without being built differently for each.
 export fn fromEnvironment() -> Option[Runtime] {
-  let address = Env.variable(RUNTIME_ADDRESS_VARIABLE) ?
+  let address = Env.variable(RUNTIME_ADDRESS_VARIABLE)?
   if address.isEmpty() { None } else { Some(runtimeAt(address)) }
 }
 
@@ -148,7 +148,7 @@ export fn nextInvocation(runtime: &Runtime) -> Result[Invocation, LambdaError] {
     binaryBody: None
   }
   let answered = Result.mapErr(Client.send(&asked, &runtimeLimits(runtime)),
-    fn(problem: Client.ClientError) -> LambdaError { RuntimeUnreachable(Client.explain(&problem)) }) ?
+    fn(problem: Client.ClientError) -> LambdaError { RuntimeUnreachable(Client.explain(&problem)) })?
   match Http.header(&answered.headers, "Lambda-Runtime-Aws-Request-Id") {
     case None => Err(MalformedInvocation("an invocation arrived without a request identifier"))
     case Some(found) => {

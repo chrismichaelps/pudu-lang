@@ -67,7 +67,7 @@ export fn mask(kinds: &Array[Kind]) -> UInt32 {
 /// The gesture a recognizer bit and its words describe, or None for words
 /// the host never writes.
 export fn decoded(bit: UInt32, words: &Array[Int32]) -> Option[Gesture] {
-  let decode = DECODERS.get(bit) ?
+  let decode = DECODERS.get(bit)?
   decode(*words)
 }
 
@@ -75,7 +75,7 @@ fn phased(words: Array[Int32], made: fn(Phase, Int32, Int32) -> Gesture) -> Opti
   if words.length() < 3 {
     return None
   }
-  let phase = PHASES.get(words[0]) ?
+  let phase = PHASES.get(words[0])?
   Some(made(phase, words[1], words[2]))
 }
 
@@ -83,7 +83,7 @@ fn swiped(words: Array[Int32]) -> Option[Gesture] {
   if words.length() < 1 {
     return None
   }
-  let direction = DIRECTIONS.get(words[0]) ?
+  let direction = DIRECTIONS.get(words[0])?
   Some(Swiped(direction))
 }
 

@@ -25,21 +25,21 @@ fn store(connection: &Connection, value: State) -> Result[(), NetError] {
 
 export fn connectWithin(_host: Str, _port: Int, _wait: Int) -> Result[Connection, NetError] {
   let connection = fake()
-  let held = state(&connection) ?
-  store(&connection, State{..held, opening: true}) ?
+  let held = state(&connection)?
+  store(&connection, State{..held, opening: true})?
   Ok(connection)
 }
 
 export fn receiveWithin(connection: &Connection, count: Int, _wait: Int) -> Result[Option[Bytes], NetError] {
-  let held = state(connection) ?
+  let held = state(connection)?
   if held.closed { return Err(Closed) }
   let bytes = held.pending.take(count)
-  store(connection, State{..held, pending: held.pending.drop(bytes.length())}) ?
+  store(connection, State{..held, pending: held.pending.drop(bytes.length())})?
   if bytes.isEmpty() { Ok(None) } else { Ok(Some(bytes)) }
 }
 
 export fn send(connection: &Connection, bytes: &Bytes) -> Result[(), NetError] {
-  let held = state(connection) ?
+  let held = state(connection)?
   if held.closed { return Err(Closed) }
   if !held.pending.isEmpty() { return Err(Other("unread command response")) }
   if held.opening {
@@ -47,11 +47,11 @@ export fn send(connection: &Connection, bytes: &Bytes) -> Result[(), NetError] {
     let ready = Wire.frame("R", &bytesOf([0u8, 0u8, 0u8, 0u8])).concat(Wire.frame("Z", &bytesOf([73u8])))
     return store(connection, State{..held, opening: false, pending: ready})
   }
-  let message = Result.mapErr(Wire.readMessage(bytes), fn(problem: Wire.ProtocolError) -> NetError { Other(show(problem)) }) ?
+  let message = Result.mapErr(Wire.readMessage(bytes), fn(problem: Wire.ProtocolError) -> NetError { Other(show(problem)) })?
   if !message[1].isEmpty() { return Err(Other("expected one command")) }
   if message[0].kind == "X" { return store(connection, State{..held, commands: held.commands.push("terminate")}) }
   if message[0].kind != "Q" { return Err(Other("unexpected command kind")) }
-  let text = Result.mapErr(Wire.readCString(&message[0].payload), fn(problem: Wire.ProtocolError) -> NetError { Other(show(problem)) }) ?
+  let text = Result.mapErr(Wire.readCString(&message[0].payload), fn(problem: Wire.ProtocolError) -> NetError { Other(show(problem)) })?
   if !text[1].isEmpty() { return Err(Other("unread command text")) }
   let command = text[0]
   if command != "BEGIN" && command != "COMMIT" && command != "ROLLBACK" { return Err(Other("unexpected command")) }
@@ -61,7 +61,7 @@ export fn send(connection: &Connection, bytes: &Bytes) -> Result[(), NetError] {
 }
 
 export fn close(connection: &Connection) -> Result[(), NetError] {
-  let held = state(connection) ?
+  let held = state(connection)?
   store(connection, State{..held, closed: true})
 }
 
