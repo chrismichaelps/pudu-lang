@@ -168,10 +168,10 @@ export fn main() -> Int {
             case Err(Fs.OutsideBase(_)) => true
             case _ => false
           }
-          FileSystem.writeText(&dirs, FileSystem.Documents, "hello.txt", "pudu-native") ?
-          let got = FileSystem.readText(&dirs, FileSystem.Documents, "hello.txt") ?
+          FileSystem.writeText(&dirs, FileSystem.Documents, "hello.txt", "pudu-native")?
+          let got = FileSystem.readText(&dirs, FileSystem.Documents, "hello.txt")?
           let ok = blocked && FileSystem.exists(&dirs, FileSystem.Documents, "hello.txt") && got == "pudu-native"
-          FileSystem.delete(&dirs, FileSystem.Documents, "hello.txt") ?
+          FileSystem.delete(&dirs, FileSystem.Documents, "hello.txt")?
           Ok(ok && !FileSystem.exists(&dirs, FileSystem.Documents, "hello.txt"))
         }
       }

@@ -111,13 +111,13 @@ export fn connectWithWait(uri: Str, capacity: Int, millis: Int) -> Result[Driver
 /// filename or `:memory:`, or by a `file:` URI when the options allow one.
 @since("0.1.4")
 export fn open(uri: Str, chosen: &Options) -> Result[Database, Driver.Error] {
-  let path = pathOf(uri, chosen) ?
+  let path = pathOf(uri, chosen)?
   if chosen.admissionMillis < 0 || chosen.admissionMillis > Sync.MAX_WAIT_MILLISECONDS {
     return Err(Native.problem("configuration", "client admission wait must be from zero through 3600000 milliseconds"))
   }
   if chosen.busyMillis < 0 { return Err(Native.problem("configuration", "busy wait must not be negative")) }
   if chosen.statementCache < 0 { return Err(Native.problem("configuration", "statement cache size must not be negative")) }
-  let session = Native.open(path, flagsOf(chosen), chosen.statementCache) ?
+  let session = Native.open(path, flagsOf(chosen), chosen.statementCache)?
   match prepareSession(&session, chosen) {
     case Ok(_) => Ok(databaseOf(session, chosen))
     case Err(reason) => {
@@ -152,11 +152,11 @@ fn flagsOf(chosen: &Options) -> Int32 {
 }
 
 fn prepareSession(session: &Native.Session, chosen: &Options) -> Result[(), Driver.Error] {
-  Native.waitWhenBusy(session, chosen.busyMillis) ?
+  Native.waitWhenBusy(session, chosen.busyMillis)?
   match chosen.journal {
     case KeepJournal => Ok(())
     case WriteAheadLog => {
-      let _mode = Native.perform(session, "PRAGMA journal_mode = WAL", &[]) ?
+      let _mode = Native.perform(session, "PRAGMA journal_mode = WAL", &[])?
       Ok(())
     }
   }
@@ -190,7 +190,7 @@ fn databaseOf(session: Native.Session, chosen: &Options) -> Database {
       },
       close: fn() -> Result[(), Driver.Error] {
         admit(&lock, millis, fn() -> Result[(), Driver.Error] {
-            let taken = Result.mapErr(Sync.swap(&current, None), synchronization) ?
+            let taken = Result.mapErr(Sync.swap(&current, None), synchronization)?
             if let Some(live) = taken { Native.close(&live) }
             Ok(())
           })
@@ -241,7 +241,7 @@ fn databaseOf(session: Native.Session, chosen: &Options) -> Database {
 }
 
 fn transact(session: &Native.Session, current: &Sync.Cell[Option[Native.Session]], begin: Str, action: fn(Driver.Tx) -> Result[Driver.Rows, Driver.Error]) -> Result[Driver.Rows, Driver.Error] {
-  let _begun = Native.perform(session, begin, &[]) ?
+  let _begun = Native.perform(session, begin, &[])?
   let opened = *session
   let inside = Driver.Tx {
     query: fn(sql: Str, values: Array[Driver.Value]) -> Result[Driver.Rows, Driver.Error] { Native.perform(&opened, sql, &values) },
@@ -265,7 +265,7 @@ fn recoverTransaction(session: &Native.Session, current: &Sync.Cell[Option[Nativ
   match Native.perform(session, "ROLLBACK", &[]) {
     case Ok(_) => Err(reason)
     case Err(cleanup) => {
-      let taken = Result.mapErr(Sync.swap(current, None), synchronization) ?
+      let taken = Result.mapErr(Sync.swap(current, None), synchronization)?
       if let Some(live) = taken { Native.close(&live) }
       Err(Driver.Error {
           driver: reason.driver,
@@ -283,15 +283,15 @@ fn recoverTransaction(session: &Native.Session, current: &Sync.Cell[Option[Nativ
 @since("0.1.4")
 export fn savepoint[T](held: &Driver.Tx, name: Str, action: fn() -> Result[T, Driver.Error]) -> Result[T, Driver.Error] {
   if !identifier(name) { return Err(Native.problem("statement", "a savepoint name is a letter or underscore followed by letters, digits or underscores")) }
-  let _opened = Driver.run(held, "SAVEPOINT " + name) ?
+  let _opened = Driver.run(held, "SAVEPOINT " + name)?
   match action() {
     case Ok(value) => {
-      let _released = Driver.run(held, "RELEASE " + name) ?
+      let _released = Driver.run(held, "RELEASE " + name)?
       Ok(value)
     }
     case Err(reason) => {
-      let _undone = Driver.run(held, "ROLLBACK TO " + name) ?
-      let _released = Driver.run(held, "RELEASE " + name) ?
+      let _undone = Driver.run(held, "ROLLBACK TO " + name)?
+      let _released = Driver.run(held, "RELEASE " + name)?
       Err(reason)
     }
   }
@@ -353,8 +353,8 @@ fn withBlob[T](session: &Native.Session, place: &Locator, writable: Bool, work: 
 }
 
 fn readPart(session: &Native.Session, place: &Locator, offset: Int, count: Int) -> Result[Bytes, Driver.Error] {
-  let start = bounded(offset, "a blob offset") ?
-  let length = bounded(count, "a blob read") ?
+  let start = bounded(offset, "a blob offset")?
+  let length = bounded(count, "a blob read")?
   withBlob(session, place, false, fn(blob: Native.BlobHandle) -> Result[Bytes, Driver.Error] {
       unsafe(foreign) {
         let read = Native.blobRead(blob, start, length)
@@ -370,8 +370,8 @@ fn readPart(session: &Native.Session, place: &Locator, offset: Int, count: Int) 
 }
 
 fn writePart(session: &Native.Session, place: &Locator, offset: Int, bytes: &Bytes) -> Result[(), Driver.Error] {
-  let start = bounded(offset, "a blob offset") ?
-  let length = bounded(bytes.length(), "a blob write") ?
+  let start = bounded(offset, "a blob offset")?
+  let length = bounded(bytes.length(), "a blob write")?
   withBlob(session, place, true, fn(blob: Native.BlobHandle) -> Result[(), Driver.Error] {
       unsafe(foreign) {
         let status = Native.blobWrite(blob, *bytes, length, start)
@@ -392,7 +392,7 @@ fn toInt64(value: Int) -> Int64 { Option.unwrapOr(convertInteger[Int64](value), 
 /// Take the lock, then find the session still open.
 fn withSession[T](lock: &Sync.Mutex, current: &Sync.Cell[Option[Native.Session]], millis: Int, work: fn(Native.Session) -> Result[T, Driver.Error]) -> Result[T, Driver.Error] {
   admit(lock, millis, fn() -> Result[T, Driver.Error] {
-      match Result.mapErr(Sync.get(current), synchronization) ? {
+      match Result.mapErr(Sync.get(current), synchronization)? {
         case None => Err(Native.problem("closed", "SQLite client is closed"))
         case Some(live) => work(live)
       }
@@ -402,7 +402,7 @@ fn withSession[T](lock: &Sync.Mutex, current: &Sync.Cell[Option[Native.Session]]
 fn synchronization(reason: Sync.SyncError) -> Driver.Error { Driver.error("sqlite", "synchronization", show(reason)) }
 
 fn admit[T](target: &Sync.Mutex, millis: Int, action: fn() -> Result[T, Driver.Error]) -> Result[T, Driver.Error] {
-  match Result.mapErr(Sync.withLockWithin(target, millis, action), synchronization) ? {
+  match Result.mapErr(Sync.withLockWithin(target, millis, action), synchronization)? {
     case Sync.Acquired(outcome) => outcome
     case Sync.LockExpired => Err(Native.problem("admission-timeout", "client admission wait expired"))
   }

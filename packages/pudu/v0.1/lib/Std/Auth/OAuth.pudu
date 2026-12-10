@@ -70,8 +70,8 @@ export fn challengeOf(verifier: Str) -> Str { Bytes.encodeBase64Url(&sha256Of(ve
 
 /// A fresh attempt for `redirect`, its verifier and state from the secure source.
 export fn begin(redirect: Str) -> Result[Attempt, OAuthError] {
-  let verifier = random(VERIFIER_BYTES) ?
-  let state = random(STATE_BYTES) ?
+  let verifier = random(VERIFIER_BYTES)?
+  let state = random(STATE_BYTES)?
   Ok(Attempt{verifier: verifier, challenge: challengeOf(verifier), state: state, redirect: redirect})
 }
 
@@ -146,7 +146,7 @@ export fn refreshRequest(provider: &Provider, refresh: Str) -> Http.Request {
 
 /// The revocation request for `token`, when the provider has an endpoint.
 export fn revokeRequest(provider: &Provider, token: Str) -> Option[Http.Request] {
-  let endpoint = provider.revoke ?
+  let endpoint = provider.revoke?
   Some(form(endpoint, &[("token", token), ("client_id", provider.clientId)]))
 }
 
@@ -277,7 +277,7 @@ fn valueOf(pairs: &Array[(Str, Str)], key: Str) -> Option[Str] {
 }
 
 fn textOf(value: &Json.Json, key: Str) -> Option[Str] {
-  let found = Json.field(value, key) ?
+  let found = Json.field(value, key)?
   Json.asText(&found)
 }
 

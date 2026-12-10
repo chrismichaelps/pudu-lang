@@ -29,23 +29,23 @@ fn store(connection: &Connection, next: State) -> Result[(), NetError] {
 
 export fn connectWithin(_host: Str, token: Int, _wait: Int) -> Result[Connection, NetError] {
   let connection = Connection{token: token}
-  state(&connection) ?
+  state(&connection)?
   Ok(connection)
 }
 
 export fn receiveWithin(connection: &Connection, count: Int, _wait: Int) -> Result[Option[Bytes], NetError] {
-  let held = state(connection) ?
+  let held = state(connection)?
   if held.closed { return Err(Closed) }
   if held.mode == "deadline" && held.stage == 2 && held.requests.length() == 3 {
     let _paused = sleepMillis(_wait + 5)
   }
   let bytes = held.pending.take(count)
-  store(connection, State{..held, pending: held.pending.drop(bytes.length()), requests: held.requests.push(count)}) ?
+  store(connection, State{..held, pending: held.pending.drop(bytes.length()), requests: held.requests.push(count)})?
   if bytes.isEmpty() { Ok(None) } else { Ok(Some(bytes)) }
 }
 
 export fn send(connection: &Connection, bytes: &Bytes) -> Result[(), NetError] {
-  let held = state(connection) ?
+  let held = state(connection)?
   if held.closed { return Err(Closed) }
   if held.stage == 0 {
     return store(connection, State{..held, stage: 1,
@@ -98,7 +98,7 @@ fn reply(kind: UInt32, text: Str) -> Bytes {
 }
 
 export fn close(connection: &Connection) -> Result[(), NetError] {
-  let held = state(connection) ?
+  let held = state(connection)?
   store(connection, State{..held, closed: true})
 }
 

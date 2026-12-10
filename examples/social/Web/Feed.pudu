@@ -145,7 +145,7 @@ fn identifier(request: &Route.Request) -> Option[Int] {
 }
 
 fn numberOf(given: Option[Str]) -> Option[Int] {
-  let text = given ?
+  let text = given?
   let chars = text.chars()
   if chars.length() == 0 {
     return None

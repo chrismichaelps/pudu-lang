@@ -31,7 +31,7 @@ fn seek(text: Str, choices: Str, from: Int, backwards: Bool, member: Bool) -> Op
   let bytes = setOf(choices.toBytes().toArray())
   var at = if backwards && from >= size { size - 1 } else { from }
   while at >= 0 && at < size {
-    let byte = textByteAt(text, at) ?
+    let byte = textByteAt(text, at)?
     if bytes.contains(byte) == member { return Some(at) }
     at = if backwards { at - 1 } else { at + 1 }
   }
@@ -59,7 +59,7 @@ export fn copyInto(text: Str, target: &mut Array[UInt8], count: Int, start: Int)
   if copied > target.length() { return None }
   var at = 0
   while at < copied {
-    let byte = textByteAt(text, start + at) ?
+    let byte = textByteAt(text, start + at)?
     target[at] = byte
     at = at + 1
   }
@@ -75,7 +75,7 @@ export fn units(text: Str) -> Units { Units{text: text} }
 impl Sequence[Int, UInt8] for Units {
   fn begin(self: &Self) -> Int { 0 }
   fn advance(self: &Self, state: Int) -> Option[(Int, UInt8)] {
-    let byte = textByteAt(self.text, state) ?
+    let byte = textByteAt(self.text, state)?
     Some((state + 1, byte))
   }
 }

@@ -16,7 +16,7 @@ export fn until(connection: &Net.Connection, marker: &Bytes, limit: Int, expires
     let left = expires - clock()
     if left <= 0 { return Err(Net.Other("request read deadline exceeded")) }
     let count = if capacity < 8192 { capacity } else { 8192 }
-    let piece = match Net.receiveWithin(connection, count, left) ? {
+    let piece = match Net.receiveWithin(connection, count, left)? {
       case None => { return Err(Net.Closed) }
       case Some(bytes) => bytes
     }
@@ -44,7 +44,7 @@ export fn exactly(connection: &Net.Connection, count: Int, expires: Int) -> Resu
     if left <= 0 { return Err(Net.Other("request read deadline exceeded")) }
     let remaining = count - held
     let wanted = if remaining < 8192 { remaining } else { 8192 }
-    match Net.receiveWithin(connection, wanted, left) ? {
+    match Net.receiveWithin(connection, wanted, left)? {
       case None => { return Err(Net.Closed) }
       case Some(piece) => {
         if piece.isEmpty() { return Err(Net.Closed) }

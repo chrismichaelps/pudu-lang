@@ -283,7 +283,7 @@ fn fieldOf(target: &Java, isStatic: Int32, name: Str, kind: Str) -> Result[Int64
 }
 
 fn held(found: Result[Int64, Str]) -> Result[Java, Str] {
-  let handle = found ?
+  let handle = found?
   Ok(Java{handle: handle})
 }
 

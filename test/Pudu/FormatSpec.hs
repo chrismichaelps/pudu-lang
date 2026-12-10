@@ -688,11 +688,13 @@ testTemplateSpacing = do
       , "template OwnerOf[T extends{owner: infer O extends{id: Int}}] { O }"
       , "template Pair[T extends(Int, Str)] { T }"
       , "fn pair(a: Result[Int, Str], b: Result[Int, Str]) -> Result[Box, Str] { Ok(Box{first: a?, second: b?}) }"
+      , "fn run(x: Result[Int, Str]) -> Result[Int, Str] { Ok(text() ? + x ?) }"
       ]
   expected =
     [ "module M"
     , "template Element[T] { T extends Array[infer E] ? E : Never }"
     , "template OwnerOf[T extends { owner: infer O extends { id: Int } }] { O }"
     , "template Pair[T extends (Int, Str)] { T }"
-    , "fn pair(a: Result[Int, Str], b: Result[Int, Str]) -> Result[Box, Str] { Ok(Box{first: a ?, second: b ?}) }"
+    , "fn pair(a: Result[Int, Str], b: Result[Int, Str]) -> Result[Box, Str] { Ok(Box{first: a?, second: b?}) }"
+    , "fn run(x: Result[Int, Str]) -> Result[Int, Str] { Ok(text()? + x?) }"
     ]

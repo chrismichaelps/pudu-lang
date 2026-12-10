@@ -72,8 +72,8 @@ export fn start[S](
   background: Canvas.Color
 ) -> Result[Screen[S], ScreenError] {
   let shown = view(state)
-  let placed = placedView(&shown, viewport) ?
-  let painted = composed(&placed, background, None, DEFAULT_RING) ?
+  let placed = placedView(&shown, viewport)?
+  let painted = composed(&placed, background, None, DEFAULT_RING)?
   let surface = match Canvas.render(&painted) {
     case Ok(value) => value
     case Err(reason) => { return Err(Drawing(reason)) }
@@ -137,7 +137,7 @@ export fn handleAll[S](
   var held = Screen{..*target, damaged: []}
   var damaged: Array[Canvas.Rect] = []
   for input in inputs {
-    held = handle(&held, input) ?
+    held = handle(&held, input)?
     for region in held.damaged { damaged = damaged.push(region) }
   }
   Ok(Screen{..held, damaged: damaged})
@@ -148,9 +148,9 @@ export fn handleAll[S](
 /// Only the ring around the focused control is damaged; with nothing focused
 /// the frame is unchanged.
 export fn focusRing[S](target: &Screen[S], color: Canvas.Color) -> Result[Screen[S], ScreenError] {
-  let painted = composed(&target.layout, target.background, target.focus, color) ?
+  let painted = composed(&target.layout, target.background, target.focus, color)?
   let regions = ringRegions(&target.layout, target.focus, [])
-  let surface = repainted(&painted, &target.surface, &regions) ?
+  let surface = repainted(&painted, &target.surface, &regions)?
   Ok(Screen{..*target, ring: color, surface: surface, damaged: regions})
 }
 
@@ -268,9 +268,9 @@ fn refocused[S](target: &Screen[S], focus: Option[Str]) -> Result[Screen[S], Scr
   if focus == target.focus {
     Ok(Screen{..*target, damaged: []})
   } else {
-    let painted = composed(&target.layout, target.background, focus, target.ring) ?
+    let painted = composed(&target.layout, target.background, focus, target.ring)?
     let regions = ringRegions(&target.layout, focus, ringRegions(&target.layout, target.focus, []))
-    let surface = repainted(&painted, &target.surface, &regions) ?
+    let surface = repainted(&painted, &target.surface, &regions)?
     Ok(Screen{..*target, surface: surface, focus: focus, damaged: regions})
   }
 }
@@ -292,18 +292,18 @@ fn rendered[S](
   if shown == target.shown && focus == target.focus {
     return Ok(Screen{..*target, state: state, damaged: []})
   }
-  let placed = placedView(&shown, target.layout.viewport) ?
+  let placed = placedView(&shown, target.layout.viewport)?
   let kept = if let Some(tag) = focus {
     if Option.isSome(&Layout.nodeTagged(&placed, tag)) { focus } else { None }
   } else {
     None
   }
-  let painted = composed(&placed, target.background, kept, target.ring) ?
+  let painted = composed(&placed, target.background, kept, target.ring)?
   var regions: Array[Canvas.Rect] = []
   for region in Layout.damage(&target.layout, &placed) { regions = withRegion(regions, region) }
   regions = ringRegions(&target.layout, target.focus, regions)
   regions = ringRegions(&placed, kept, regions)
-  let surface = repainted(&painted, &target.surface, &regions) ?
+  let surface = repainted(&painted, &target.surface, &regions)?
   Ok(Screen {
       ..*target,
       state: state,

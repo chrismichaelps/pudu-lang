@@ -19,7 +19,7 @@ export fn tray(id: Str, title: Str) -> TraySpec {
 
 /// Creates a system tray icon; menu items are validated before the record is built.
 export fn create(spec: &TraySpec) -> Result[Array[Str], Native.NativeError] {
-  let encodedMenu = if spec.menu.isEmpty() { "" } else { Native.encodeEntries(&spec.menu) ? }
+  let encodedMenu = if spec.menu.isEmpty() { "" } else { Native.encodeEntries(&spec.menu)? }
   let encodedIcon = match spec.icon {
     case Some(bytes) => Bytes.encodeBase64(&bytes)
     case None => ""
@@ -38,7 +38,7 @@ export fn setIcon(id: Str, pngBytes: &Bytes) -> Array[Str] { ["tray", id, "icon"
 
 /// Replaces a tray icon's context menu.
 export fn setMenu(id: Str, entries: &Array[Native.Entry]) -> Result[Array[Str], Native.NativeError] {
-  let encoded = Native.encodeEntries(entries) ?
+  let encoded = Native.encodeEntries(entries)?
   Ok(["tray", id, "menu", encoded])
 }
 

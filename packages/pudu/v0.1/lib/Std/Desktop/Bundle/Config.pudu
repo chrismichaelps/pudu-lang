@@ -100,7 +100,7 @@ fn optionalText(document: &Toml.Toml, dotted: Str) -> Result[Option[Str], Config
 }
 
 fn required(document: &Toml.Toml, dotted: Str) -> Result[Str, ConfigError] {
-  match optionalText(document, dotted) ? {
+  match optionalText(document, dotted)? {
     case Some(found) if !found.trim().isEmpty() => Ok(found)
     case _ => Err(Missing(dotted))
   }
@@ -161,62 +161,62 @@ fn validScheme(scheme: Str) -> Bool {
 
 /// A configuration from a parsed document.
 export fn parse(document: &Toml.Toml) -> Result[Config, ConfigError] {
-  let name = required(document, "app.name") ?
-  let identifier = required(document, "app.identifier") ?
+  let name = required(document, "app.name")?
+  let identifier = required(document, "app.identifier")?
   if !validIdentifier(identifier) { return Err(Invalid("app.identifier", "must be reverse-DNS, such as dev.example.notes")) }
-  let version = required(document, "app.version") ?
+  let version = required(document, "app.version")?
   match Semver.parse(version) {
     case Ok(_) => ()
     case Err(problem) => { return Err(Invalid("app.version", Semver.explain(&problem))) }
   }
-  let schemes = texts(document, "app.schemes", []) ?
+  let schemes = texts(document, "app.schemes", [])?
   for scheme in schemes {
     if !validScheme(scheme) { return Err(Invalid("app.schemes", "{scheme} must be a lowercase URL scheme such as myapp")) }
   }
-  let targets = texts(document, "bundle.targets", defaultTargets()) ?
+  let targets = texts(document, "bundle.targets", defaultTargets())?
   for target in targets {
     if !(target in TARGETS) { return Err(Invalid("bundle.targets", "{target} is not a package format")) }
   }
-  let channel = textOr(document, "updater.channel", "stable") ?
+  let channel = textOr(document, "updater.channel", "stable")?
   if !(channel in CHANNELS) { return Err(Invalid("updater.channel", "{channel} is not stable, beta or nightly")) }
   Ok(Config {
       name: name,
       identifier: identifier,
       version: version,
-      publisher: textOr(document, "app.publisher", name) ?,
-      description: textOr(document, "app.description", name) ?,
-      copyright: textOr(document, "app.copyright", "") ?,
-      category: textOr(document, "app.category", "Utility") ?,
-      homepage: textOr(document, "app.homepage", "") ?,
-      license: textOr(document, "app.license", "Proprietary") ?,
-      icon: optionalText(document, "app.icon") ?,
+      publisher: textOr(document, "app.publisher", name)?,
+      description: textOr(document, "app.description", name)?,
+      copyright: textOr(document, "app.copyright", "")?,
+      category: textOr(document, "app.category", "Utility")?,
+      homepage: textOr(document, "app.homepage", "")?,
+      license: textOr(document, "app.license", "Proprietary")?,
+      icon: optionalText(document, "app.icon")?,
       schemes: schemes,
-      entry: textOr(document, "build.entry", "src/Main.pudu") ?,
-      frontend: textOr(document, "build.frontend", "frontend") ?,
-      out: textOr(document, "build.out", "dist") ?,
-      keepSourceMaps: flag(document, "build.keepSourceMaps") ?,
+      entry: textOr(document, "build.entry", "src/Main.pudu")?,
+      frontend: textOr(document, "build.frontend", "frontend")?,
+      out: textOr(document, "build.out", "dist")?,
+      keepSourceMaps: flag(document, "build.keepSourceMaps")?,
       targets: targets,
       mac: MacSettings {
-        minimumSystem: textOr(document, "bundle.macos.minimumSystemVersion", "12.0") ?,
-        signingIdentity: optionalText(document, "bundle.macos.signingIdentity") ?,
-        entitlements: optionalText(document, "bundle.macos.entitlements") ?,
-        notarizeProfile: optionalText(document, "bundle.macos.notarizeProfile") ?
+        minimumSystem: textOr(document, "bundle.macos.minimumSystemVersion", "12.0")?,
+        signingIdentity: optionalText(document, "bundle.macos.signingIdentity")?,
+        entitlements: optionalText(document, "bundle.macos.entitlements")?,
+        notarizeProfile: optionalText(document, "bundle.macos.notarizeProfile")?
       },
       linux: LinuxSettings {
-        depends: texts(document, "bundle.linux.depends", []) ?,
-        section: textOr(document, "bundle.linux.section", "utils") ?,
-        gpgKey: optionalText(document, "bundle.linux.gpgKey") ?
+        depends: texts(document, "bundle.linux.depends", [])?,
+        section: textOr(document, "bundle.linux.section", "utils")?,
+        gpgKey: optionalText(document, "bundle.linux.gpgKey")?
       },
       windows: WindowsSettings {
-        certificate: optionalText(document, "bundle.windows.certificate") ?,
-        timestampUrl: textOr(document, "bundle.windows.timestampUrl", "http://timestamp.digicert.com") ?,
-        upgradeCode: textOr(document, "bundle.windows.upgradeCode", "") ?
+        certificate: optionalText(document, "bundle.windows.certificate")?,
+        timestampUrl: textOr(document, "bundle.windows.timestampUrl", "http://timestamp.digicert.com")?,
+        upgradeCode: textOr(document, "bundle.windows.upgradeCode", "")?
       },
       updater: UpdaterSettings {
-        endpoints: texts(document, "updater.endpoints", []) ?,
-        publicKey: optionalText(document, "updater.publicKey") ?,
+        endpoints: texts(document, "updater.endpoints", [])?,
+        publicKey: optionalText(document, "updater.publicKey")?,
         channel: channel,
-        baseUrl: textOr(document, "updater.baseUrl", "") ?
+        baseUrl: textOr(document, "updater.baseUrl", "")?
       }
     })
 }

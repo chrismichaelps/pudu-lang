@@ -28,12 +28,12 @@ export fn stream(
       Wire.execute("", batch),
       Wire.flush()
     ])
-  Session.write(&start, &request) ?
+  Session.write(&start, &request)?
   var connection = start
   var columns: Array[Db.Column] = []
   var rows: Array[Array[Option[Str]]] = []
   loop {
-    let read = Session.nextMessage(connection) ?
+    let read = Session.nextMessage(connection)?
     let message = read[0]
     connection = read[1]
     if message.kind == "T" {
@@ -50,7 +50,7 @@ export fn stream(
       // The portal is suspended with more rows behind it.
       if let Err(reason) = each(&columns, &rows) { return settled(connection, reason) }
       rows = []
-      Session.write(&connection, &ByteSeq.join(&[Wire.execute("", batch), Wire.flush()])) ?
+      Session.write(&connection, &ByteSeq.join(&[Wire.execute("", batch), Wire.flush()]))?
     } else if message.kind == "C" {
       if !rows.isEmpty() {
         if let Err(reason) = each(&columns, &rows) { return settled(connection, reason) }
@@ -59,8 +59,8 @@ export fn stream(
         case Ok(found) => found[0]
         case Err(_) => ""
       }
-      Session.write(&connection, &Wire.sync()) ?
-      let ready = untilReady(connection) ?
+      Session.write(&connection, &Wire.sync())?
+      let ready = untilReady(connection)?
       return Ok((tag, ready))
     } else if message.kind == "E" {
       return settled(connection, Session.serverFailure(&message.payload))
@@ -72,15 +72,15 @@ export fn stream(
 /// server answers it ready, so the next statement on this connection reads
 /// its own answer rather than this one's ending.
 fn settled(connection: Session.Connection, reason: Session.DbError) -> Result[(Str, Session.Connection), Session.DbError] {
-  Session.write(&connection, &Wire.sync()) ?
-  let _ready = untilReady(connection) ?
+  Session.write(&connection, &Wire.sync())?
+  let _ready = untilReady(connection)?
   Err(reason)
 }
 
 fn untilReady(start: Session.Connection) -> Result[Session.Connection, Session.DbError] {
   var connection = start
   loop {
-    let read = Session.nextMessage(connection) ?
+    let read = Session.nextMessage(connection)?
     connection = read[1]
     if read[0].kind == "Z" { return Ok(Session.withStatus(connection, &read[0].payload)) }
   }

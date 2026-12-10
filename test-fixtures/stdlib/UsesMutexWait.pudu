@@ -64,7 +64,7 @@ fn clientContention(millis: Int) -> () {
   let release: Channel.Channel[()] = Channel.channel(1)
   let worker = required(Concurrent.start(fn() -> () {
         let _committed = required(Driver.transaction(&client, fn(tx: Driver.Tx) -> Result[Driver.Rows, Driver.Error] {
-              let _written = (tx.execute)("insert into held values (1)") ?
+              let _written = (tx.execute)("insert into held values (1)")?
               required(Channel.send(&entered, ()))
               required(Channel.receive(&release))
               (tx.query)("select count(*) from held", [])
@@ -85,7 +85,7 @@ fn clientContention(millis: Int) -> () {
   let rows = required(Driver.query(&client, "select count(*) from held", &[]))
   expect(rows.rows[0][0] == Driver.IntegerValue(1i64), "expiry neither wrote nor closed")
   let recursive = Driver.transaction(&client, fn(tx: Driver.Tx) -> Result[Driver.Rows, Driver.Error] {
-      let _written = (tx.execute)("insert into held values (2)") ?
+      let _written = (tx.execute)("insert into held values (2)")?
       Driver.query(&client, "select count(*) from held", &[])
     })
   match recursive { case Err(reason) => expect(reason.category == "synchronization", "recursive client refusal") case Ok(_) => panic("recursive client admitted") }

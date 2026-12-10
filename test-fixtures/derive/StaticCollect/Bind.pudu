@@ -15,24 +15,24 @@ impl Variable for Str {
 }
 impl [A: Variable] Variable for Option[A] {
   fn fromVariable(key: Str, text: Option[Str]) -> Result[Self, Str] {
-    match text { case Some(_) => Ok(Some(A.fromVariable(key, text) ?)) case None => Ok(None) }
+    match text { case Some(_) => Ok(Some(A.fromVariable(key, text)?)) case None => Ok(None) }
   }
 }
 impl [A: Variable] Variable for Array[A] {
   fn fromVariable(key: Str, text: Option[Str]) -> Result[Self, Str] {
-    Ok([A.fromVariable(key, text) ?, A.fromVariable(key, text) ?])
+    Ok([A.fromVariable(key, text)?, A.fromVariable(key, text)?])
   }
 }
 export type Pair[L, R] = { left: L, right: R }
 impl [B: Variable, A: Variable] Variable for Pair[A, B] {
   fn fromVariable(key: Str, text: Option[Str]) -> Result[Self, Str] {
-    Ok(Pair{left: A.fromVariable(key, text) ?, right: B.fromVariable(key, text) ?})
+    Ok(Pair{left: A.fromVariable(key, text)?, right: B.fromVariable(key, text)?})
   }
 }
 export type Wrap[A] = { held: A }
 impl [A: Variable] Variable for Wrap[Option[A]] {
   fn fromVariable(key: Str, text: Option[Str]) -> Result[Self, Str] {
-    Ok(Wrap{held: Some(A.fromVariable(key, text) ?)})
+    Ok(Wrap{held: Some(A.fromVariable(key, text)?)})
   }
 }
 

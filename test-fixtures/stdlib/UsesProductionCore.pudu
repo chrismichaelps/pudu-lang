@@ -124,10 +124,10 @@ fn main() -> Int {
   let walkRes = Fs.withTemporaryDirectory("pudu-walk-", fn(dir: Str) -> Result[Int, Fs.FsError] {
       let sub = Path.join(dir, "sub")
       let _ = createDirectory(sub)
-      Fs.writeTextAtomically(Path.join(dir, "a.txt"), "a") ?
-      Fs.writeTextAtomically(Path.join(sub, "b.txt"), "b") ?
-      let entries = Fs.walkDir(dir, -1) ?
-      let shallow = Fs.walkDir(dir, 1) ?
+      Fs.writeTextAtomically(Path.join(dir, "a.txt"), "a")?
+      Fs.writeTextAtomically(Path.join(sub, "b.txt"), "b")?
+      let entries = Fs.walkDir(dir, -1)?
+      let shallow = Fs.walkDir(dir, 1)?
       Ok(entries.length() * 10 + shallow.length())
     })
   let walkCode = match walkRes {

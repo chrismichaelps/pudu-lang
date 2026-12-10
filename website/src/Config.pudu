@@ -116,8 +116,8 @@ export fn load() -> Result[Config, SiteError.SiteError] {
 /// reason is answered beside the settings so the function can report it.
 export fn loadServing() -> Result[(Config, Option[SiteError.SiteError]), SiteError.SiteError] {
   match loadPlayground() {
-    case Ok(playground) => Ok((loadWith(&playground) ?, None))
-    case Err(problem) => Ok((loadWith(&switchedOff()) ?, Some(problem)))
+    case Ok(playground) => Ok((loadWith(&playground)?, None))
+    case Err(problem) => Ok((loadWith(&switchedOff())?, Some(problem)))
   }
 }
 
@@ -157,7 +157,7 @@ fn loadWith(playground: &Playground) -> Result[Config, SiteError.SiteError] {
   rules = rules.push(Rule.build(Rule.withMessage(Rule.must(Rule.ruleFor("PUDU_SITE_URL", |held: Written| textOf(&held, "PUDU_SITE_URL").trim()), isWebOrigin), "must start with https:// or http://")))
   rules = rules.push(oneOf("PUDU_SITE_LOG_LEVEL", &LOG_LEVELS))
   rules = rules.push(oneOf("PUDU_SITE_LOG_FORMAT", &LOG_FORMATS))
-  checked(&written, rules) ?
+  checked(&written, rules)?
   Ok(Config {
       host: Env.variableOr("PUDU_SITE_HOST", "127.0.0.1"),
       port: wholeOf(&written, "PUDU_SITE_PORT"),
@@ -194,7 +194,7 @@ export fn loadPlayground() -> Result[Playground, SiteError.SiteError] {
             !isWebOrigin(runnerOf(&held)) || !token.isEmpty()
           }), "is required when PUDU_PLAYGROUND_RUNNER is a runner's address")))
   rules = rules.push(oneOf("PUDU_PLAYGROUND_ISOLATION", &ISOLATIONS))
-  checked(&written, rules) ?
+  checked(&written, rules)?
   Ok(Playground {
       runner: runnerOf(&written),
       token: textOf(&written, "PUDU_PLAYGROUND_TOKEN"),

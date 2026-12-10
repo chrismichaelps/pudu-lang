@@ -117,7 +117,7 @@ fn place(settings: &Settings, submission: &Play.Submission) -> Result[Placed, St
 }
 
 fn written(program: Str, source: Str) -> Result[(), Str] {
-  Io.makeDirectory(Io.directoryOf(program)) ?
+  Io.makeDirectory(Io.directoryOf(program))?
   Io.write(program, source)
 }
 

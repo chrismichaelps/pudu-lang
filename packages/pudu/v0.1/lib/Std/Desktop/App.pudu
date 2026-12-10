@@ -251,7 +251,7 @@ fn opened(app: &App, dev: Bool) -> Result[Loop, AppError] {
     commands = commands.push(Webview.openWindow(&Webview.WindowSpec{id: windowId, title: plan.title, width: width, height: height, resizable: plan.resizable}))
     if let Some(place) = remembered { commands = commands.push(Webview.setPosition(windowId, place.x, place.y)) }
     for held in plan.views {
-      let key = freshKey() ?
+      let key = freshKey()?
       let created = Webview.createView(&viewSpec(app, &held, next, windowId, key, dev))
       commands = commands.concat(created.slice(0, created.length() - 1))
       let origin = Capability.originOf(pageUrl(app, held.page, dev))
@@ -272,17 +272,17 @@ fn opened(app: &App, dev: Bool) -> Result[Loop, AppError] {
   var batch: Array[Array[Str]] = []
   for command in commands {
     if command.length() > 2 && (command[2] == "window-action" || command[2] == "window-authority") {
-      send(&batch) ?
+      send(&batch)?
       batch = []
-      optional(command) ?
+      optional(command)?
     } else { batch = batch.push(command) }
   }
-  send(&batch) ?
-  for (window, _) in labels { optional(Window.queryState(window)) ? }
+  send(&batch)?
+  for (window, _) in labels { optional(Window.queryState(window))? }
   if dev && app.openDevtools {
-    for (view, _) in views { optional(Webview.openDevtools(view)) ? }
+    for (view, _) in views { optional(Webview.openDevtools(view))? }
   }
-  if !app.startup.isEmpty() { send(&app.startup) ? }
+  if !app.startup.isEmpty() { send(&app.startup)? }
   Ok(Loop{open: open, views: views, labels: labels, chrome: Chrome.tracked(), stamps: mapOf([]), scanned: 0, quit: false})
 }
 
@@ -454,7 +454,7 @@ fn responded(app: &App, state: Loop, request: &Webview.Pending) -> Result[Loop, 
 /// A window closed: placements remembered first, then the window and its views released.
 fn closed(app: &App, state: Loop, window: Int) -> Result[Loop, AppError] {
   if app.rememberWindows { Chrome.remember(app.name, &state.chrome, &state.labels) }
-  send(&[Webview.closeWindow(window)]) ?
+  send(&[Webview.closeWindow(window)])?
   var views = state.views
   for (viewId, live) in state.views {
     if live.window == window { views = views.remove(viewId) }
@@ -472,7 +472,7 @@ fn sendLoop(commands: &Array[Array[Str]], state: Loop) -> Result[Loop, AppError]
       batch = batch.push(command)
     }
   }
-  if !batch.isEmpty() { send(&batch) ? }
+  if !batch.isEmpty() { send(&batch)? }
   Ok(next)
 }
 
@@ -483,13 +483,13 @@ fn broadcastOsEvent(state: &Loop, name: Str, payload: &Json.Json) -> Result[(), 
 
 fn handled(app: &App, before: Loop, event: &Webview.Event, dev: Bool) -> Result[Loop, AppError] {
   let (chrome, commands) = Chrome.observe(&before.chrome, event, &holders(&before))
-  send(&commands) ?
+  send(&commands)?
   var state = Loop{..before, chrome: chrome}
   state = match *event {
-    case Webview.Request(pending) => responded(app, state, &pending) ?
-    case Webview.CloseRequested(id) => closed(app, state, id) ?
+    case Webview.Request(pending) => responded(app, state, &pending)?
+    case Webview.CloseRequested(id) => closed(app, state, id)?
     case Webview.Navigated(id, url) => {
-      send(&Plugin.navigated(&app.plugins, id, url)) ?
+      send(&Plugin.navigated(&app.plugins, id, url))?
       state
     }
     case Webview.NavigationBlocked(_, url) => {
@@ -501,7 +501,7 @@ fn handled(app: &App, before: Loop, event: &Webview.Event, dev: Bool) -> Result[
       state
     }
     case Webview.Crashed(id) => {
-      send(&[Webview.reload(id)]) ?
+      send(&[Webview.reload(id)])?
       state
     }
     case Webview.Refused(_, why) => { return Err(Platform(why)) }
@@ -510,23 +510,23 @@ fn handled(app: &App, before: Loop, event: &Webview.Event, dev: Bool) -> Result[
       state
     }
     case Webview.ClipboardRead(ticket, text) => {
-      broadcastOsEvent(&state, "pudu:clipboard", &Json.object(&[("id", Json.Text(ticket)), ("text", Json.Text(text))])) ?
+      broadcastOsEvent(&state, "pudu:clipboard", &Json.object(&[("id", Json.Text(ticket)), ("text", Json.Text(text))]))?
       state
     }
     case Webview.Verified(ticket, outcome) => {
-      broadcastOsEvent(&state, "pudu:verified", &Json.object(&[("id", Json.Text(ticket)), ("outcome", Json.Text(outcome))])) ?
+      broadcastOsEvent(&state, "pudu:verified", &Json.object(&[("id", Json.Text(ticket)), ("outcome", Json.Text(outcome))]))?
       state
     }
     case Webview.DisplaysListed(ticket, payload) => {
-      broadcastOsEvent(&state, "pudu:displays", &Json.object(&[("id", Json.Text(ticket)), ("raw", Json.Text(payload))])) ?
+      broadcastOsEvent(&state, "pudu:displays", &Json.object(&[("id", Json.Text(ticket)), ("raw", Json.Text(payload))]))?
       state
     }
     case Webview.PowerChanged(kind) => {
-      broadcastOsEvent(&state, "pudu:power", &Json.object(&[("state", Json.Text(kind))])) ?
+      broadcastOsEvent(&state, "pudu:power", &Json.object(&[("state", Json.Text(kind))]))?
       state
     }
     case Webview.DeepLinkOpened(url) => {
-      broadcastOsEvent(&state, "pudu:deep-link", &Json.object(&[("url", Json.Text(url))])) ?
+      broadcastOsEvent(&state, "pudu:deep-link", &Json.object(&[("url", Json.Text(url))]))?
       state
     }
     case _ => state
@@ -534,7 +534,7 @@ fn handled(app: &App, before: Loop, event: &Webview.Event, dev: Bool) -> Result[
   if let Some(callback) = app.onEvent {
     let session = Session{dev: dev, windows: state.open.toArray(), views: state.views.keys(), now: Env.elapsedMilliseconds()}
     let follow = callback(&session, event)
-    state = sendLoop(&follow, state) ?
+    state = sendLoop(&follow, state)?
   }
   Ok(state)
 }
@@ -574,8 +574,8 @@ fn runLoop(app: &App, heldLock: &Option[Instance.InstanceLock], initialLinks: &A
       case Err(problem) => { return Err(PluginRefused(problem)) }
     }
   }
-  var state = opened(app, dev) ?
-  for url in *initialLinks { state = handled(app, state, &Webview.DeepLinkOpened(url), dev) ? }
+  var state = opened(app, dev)?
+  for url in *initialLinks { state = handled(app, state, &Webview.DeepLinkOpened(url), dev)? }
   if dev {
     if let Some(root) = app.frontend { state = Loop{..state, stamps: Reload.snapshot(root), scanned: Env.elapsedMilliseconds()} }
   }
@@ -588,23 +588,23 @@ fn runLoop(app: &App, heldLock: &Option[Instance.InstanceLock], initialLinks: &A
       case Ok(found) => found
       case Err(problem) => { return Err(Platform(problem)) }
     }
-    for event in events { state = handled(app, state, &event, dev) ? }
+    for event in events { state = handled(app, state, &event, dev)? }
     if let Some(lock) = *heldLock {
-      for url in Instance.drain(&lock) { state = handled(app, state, &Webview.DeepLinkOpened(url), dev) ? }
+      for url in Instance.drain(&lock) { state = handled(app, state, &Webview.DeepLinkOpened(url), dev)? }
     }
     let now = Env.elapsedMilliseconds()
     let ids: Array[Int] = state.views.keys()
     if dev && now - state.scanned >= SCAN_INTERVAL {
       if let Some(root) = app.frontend {
         let stamps = Reload.snapshot(root)
-        send(&Reload.changed(&state.stamps, &stamps, &ids)) ?
+        send(&Reload.changed(&state.stamps, &stamps, &ids))?
         state = Loop{..state, stamps: stamps, scanned: now}
       }
     }
     if let Some(tick) = app.tick {
       let windows: Array[Int] = state.open.toArray()
       let produced = tick(&Session{dev: dev, windows: windows, views: ids, now: now})
-      state = sendLoop(&produced, state) ?
+      state = sendLoop(&produced, state)?
     }
   }
   Ok(())

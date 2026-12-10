@@ -175,7 +175,7 @@ export fn showing[T](held: &Array[T]) -> Array[Str] {
 export fn lines(printer: &Printer, rows: &Array[Str]) -> Result[(), Str] {
   var index = 0
   while index < rows.length() {
-    text(printer, rows[index]) ?
+    text(printer, rows[index])?
     index = index + 1
   }
   Ok(())

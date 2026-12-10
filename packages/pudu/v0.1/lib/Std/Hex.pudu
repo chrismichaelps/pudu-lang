@@ -85,8 +85,8 @@ export fn decode(hexStr: Str) -> Option[Array[UInt8]] {
   var out: Array[UInt8] = []
   var i = 0
   while i < numBytes {
-    let hi = asciiToNibble(chars[i * 2]) ?
-    let lo = asciiToNibble(chars[(i * 2) + 1]) ?
+    let hi = asciiToNibble(chars[i * 2])?
+    let lo = asciiToNibble(chars[(i * 2) + 1])?
     let byteVal = (hi << 4) | lo
     let u8Val = match convertInteger[UInt8](byteVal) {
       case Some(b) => b
@@ -115,8 +115,8 @@ export fn decodeWithPrefix(hexStr: Str) -> Option[Array[UInt8]] {
   var out: Array[UInt8] = []
   var i = 0
   while i < numBytes {
-    let hi = asciiToNibble(chars[startIdx + (i * 2)]) ?
-    let lo = asciiToNibble(chars[startIdx + (i * 2) + 1]) ?
+    let hi = asciiToNibble(chars[startIdx + (i * 2)])?
+    let lo = asciiToNibble(chars[startIdx + (i * 2) + 1])?
     let byteVal = (hi << 4) | lo
     let u8Val = match convertInteger[UInt8](byteVal) {
       case Some(b) => b

@@ -149,8 +149,8 @@ fn attributesOf(text: Str) -> Array[(Str, Str)] {
 
 /// The attribute an element keeps for one it was written with, if any.
 fn kept(element: Str, name: Str, value: Str, targets: &Targets) -> Option[(Str, Str)] {
-  if name == "href" && element == "a" { return Some(("href", resolve(value, targets.pages) ?)) }
-  if name == "src" && element == "img" { return Some(("src", resolve(value, targets.files) ?)) }
+  if name == "href" && element == "a" { return Some(("href", resolve(value, targets.pages)?)) }
+  if name == "src" && element == "img" { return Some(("src", resolve(value, targets.files)?)) }
   if name == "title" || (name == "alt" && element == "img") { return Some((name, value)) }
   if (name == "width" || name == "height") && element == "img" && !value.isEmpty() && value.spanOf("0123456789") == value.length() {
     return Some((name, value))

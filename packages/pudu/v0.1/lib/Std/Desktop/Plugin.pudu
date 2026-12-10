@@ -78,7 +78,7 @@ export fn parsePermission(name: Str) -> Option[PluginPermission] {
   let colon = name.indexOf(":")
   let (head, detail) = if colon < 0 { (name, "") } else { (name.take(colon), name.drop(colon + 1)) }
   if (head == "invoke") == detail.isEmpty() { return None }
-  let factory = PERMISSION_FACTORIES.get(head) ?
+  let factory = PERMISSION_FACTORIES.get(head)?
   Some(factory(detail))
 }
 

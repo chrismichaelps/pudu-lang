@@ -345,10 +345,10 @@ export fn placeWithin(
     Err(InvalidBudget(maxDepth))
   } else {
     let limits = Limits{maxNodes: maxNodes, maxDepth: maxDepth}
-    let measures = measured(root, 0, &limits, []) ?
+    let measures = measured(root, 0, &limits, [])?
     let whole = Canvas.rect(0, 0, viewport.width, viewport.height)
     let nodes = arranged(root, whole, &whole, &measures, 0, -1, 0, [])
-    distinctControls(&nodes) ?
+    distinctControls(&nodes)?
     Ok(Layout{viewport: viewport, nodes: nodes})
   }
 }
@@ -554,7 +554,7 @@ fn measured(
   } else if depth > limits.maxDepth {
     Err(DepthBudgetExceeded(limits.maxDepth))
   } else {
-    admitted(view, index) ?
+    admitted(view, index)?
     var held = found.push(Measure{size: Canvas.size(0, 0), written: Canvas.size(0, 0), nodes: 1})
     var sumWidth = 0
     var sumHeight = 0
@@ -562,7 +562,7 @@ fn measured(
     var maxHeight = 0
     for child in view.children {
       let position = held.length()
-      held = measured(&child, depth + 1, limits, held) ?
+      held = measured(&child, depth + 1, limits, held)?
       let size = held[position].size
       sumWidth = sumWidth + size.width
       sumHeight = sumHeight + size.height

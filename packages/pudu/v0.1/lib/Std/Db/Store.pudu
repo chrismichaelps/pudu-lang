@@ -73,19 +73,19 @@ export fn updateOf[T](
   key: Option[Str],
   value: T
 ) -> Result[Query.Statement, StoreError] {
-  let base = written(Query.update(held.table, &held.columns, &asValues(&(held.toRow)(value)))) ?
+  let base = written(Query.update(held.table, &held.columns, &asValues(&(held.toRow)(value))))?
   written(Query.matching(&base, held.key, "=", Query.maybeText(key)))
 }
 
 /// The statement that removes the one a key names.
 export fn deleteOf[T](held: &Stored[T], key: Option[Str]) -> Result[Query.Statement, StoreError] {
-  let base = written(Query.deleteFrom(held.table)) ?
+  let base = written(Query.deleteFrom(held.table))?
   written(Query.matching(&base, held.key, "=", Query.maybeText(key)))
 }
 
 /// The statement that reads the one a key names.
 export fn selectOf[T](held: &Stored[T], key: Option[Str]) -> Result[Query.Statement, StoreError] {
-  let base = written(Query.selecting(&held.columns, held.table)) ?
+  let base = written(Query.selecting(&held.columns, held.table))?
   written(Query.matching(&base, held.key, "=", Query.maybeText(key)))
 }
 
@@ -119,7 +119,7 @@ export fn groupedBy[T](
   var found: Map[Str, Array[T]] = Map.empty()
   var index = 0
   while index < result.rows.length() {
-    let value = mapped((held.fromRow)(*result, index)) ?
+    let value = mapped((held.fromRow)(*result, index))?
     let owner = Result.unwrapOr(Repository.text(result, index, parentColumn), "")
     found = Map.insert(&found, owner, Map.getOr(&found, owner, []).push(value))
     index = index + 1
@@ -139,7 +139,7 @@ export fn forParents[T](
 ) -> Result[Query.Statement, StoreError] {
   var columns = held.columns
   if !columns.contains(parentColumn) { columns = columns.push(parentColumn) }
-  let base = written(Query.selecting(&columns, held.table)) ?
+  let base = written(Query.selecting(&columns, held.table))?
   written(Query.matchingOneOf(&base, parentColumn, &asValues(keys)))
 }
 
@@ -180,7 +180,7 @@ export fn save[T](
   held: &Stored[T],
   value: T
 ) -> Result[(Int, Session.Connection), StoreError] {
-  let statement = insertOf(held, value) ?
+  let statement = insertOf(held, value)?
   run(stream, &statement)
 }
 
@@ -191,7 +191,7 @@ export fn change[T](
   key: Option[Str],
   value: T
 ) -> Result[(Int, Session.Connection), StoreError] {
-  let statement = updateOf(held, key, value) ?
+  let statement = updateOf(held, key, value)?
   run(stream, &statement)
 }
 
@@ -201,7 +201,7 @@ export fn remove[T](
   held: &Stored[T],
   key: Option[Str]
 ) -> Result[(Int, Session.Connection), StoreError] {
-  let statement = deleteOf(held, key) ?
+  let statement = deleteOf(held, key)?
   run(stream, &statement)
 }
 
@@ -211,9 +211,9 @@ export fn load[T](
   held: &Stored[T],
   key: Option[Str]
 ) -> Result[(Option[T], Session.Connection), StoreError] {
-  let statement = selectOf(held, key) ?
-  let answered = ask(stream, &statement) ?
-  let value = readOne(held, &Db.asDriverRows(&answered[0])) ?
+  let statement = selectOf(held, key)?
+  let answered = ask(stream, &statement)?
+  let value = readOne(held, &Db.asDriverRows(&answered[0]))?
   Ok((value, answered[1]))
 }
 
@@ -222,9 +222,9 @@ export fn loadAll[T](
   stream: Session.Connection,
   held: &Stored[T]
 ) -> Result[(Array[T], Session.Connection), StoreError] {
-  let statement = selectAllOf(held) ?
-  let answered = ask(stream, &statement) ?
-  let values = readAll(held, &Db.asDriverRows(&answered[0])) ?
+  let statement = selectAllOf(held)?
+  let answered = ask(stream, &statement)?
+  let values = readAll(held, &Db.asDriverRows(&answered[0]))?
   Ok((values, answered[1]))
 }
 
@@ -234,8 +234,8 @@ export fn loadWhere[T](
   held: &Stored[T],
   statement: &Query.Statement
 ) -> Result[(Array[T], Session.Connection), StoreError] {
-  let answered = ask(stream, statement) ?
-  let values = readAll(held, &Db.asDriverRows(&answered[0])) ?
+  let answered = ask(stream, statement)?
+  let values = readAll(held, &Db.asDriverRows(&answered[0]))?
   Ok((values, answered[1]))
 }
 
@@ -246,9 +246,9 @@ export fn loadForParents[T](
   parentColumn: Str,
   keys: &Array[Option[Str]]
 ) -> Result[(Map[Str, Array[T]], Session.Connection), StoreError] {
-  let statement = forParents(held, parentColumn, keys) ?
-  let answered = ask(stream, &statement) ?
-  let grouped = groupedBy(held, &Db.asDriverRows(&answered[0]), parentColumn) ?
+  let statement = forParents(held, parentColumn, keys)?
+  let answered = ask(stream, &statement)?
+  let grouped = groupedBy(held, &Db.asDriverRows(&answered[0]), parentColumn)?
   Ok((grouped, answered[1]))
 }
 
@@ -267,7 +267,7 @@ export fn through(client: &Driver.Client, driver: &Driver.Driver) -> Target {
 /// transaction on the same client: on SQLite that client has one connection,
 /// and the transaction already holds it.
 export fn saveIn[T](target: &Target, held: &Stored[T], value: T) -> Result[Int, StoreError] {
-  let statement = insertOf(held, value) ?
+  let statement = insertOf(held, value)?
   writeIn(target, &statement)
 }
 
@@ -279,26 +279,26 @@ export fn changeIn[T](
   key: Option[Str],
   value: T
 ) -> Result[Int, StoreError] {
-  let statement = updateOf(held, key, value) ?
+  let statement = updateOf(held, key, value)?
   writeIn(target, &statement)
 }
 
 /// Remove the one a key names through any driver, and say how many rows went.
 export fn removeIn[T](target: &Target, held: &Stored[T], key: Option[Str]) -> Result[Int, StoreError] {
-  let statement = deleteOf(held, key) ?
+  let statement = deleteOf(held, key)?
   writeIn(target, &statement)
 }
 
 /// Read the one a key names through any driver.
 export fn loadIn[T](target: &Target, held: &Stored[T], key: Option[Str]) -> Result[Option[T], StoreError] {
-  let statement = selectOf(held, key) ?
-  readOne(held, &askIn(target, &statement) ?)
+  let statement = selectOf(held, key)?
+  readOne(held, &askIn(target, &statement)?)
 }
 
 /// Read every one through any driver.
 export fn loadAllIn[T](target: &Target, held: &Stored[T]) -> Result[Array[T], StoreError] {
-  let statement = selectAllOf(held) ?
-  readAll(held, &askIn(target, &statement) ?)
+  let statement = selectAllOf(held)?
+  readAll(held, &askIn(target, &statement)?)
 }
 
 /// Read everything a statement chooses through any driver.
@@ -307,7 +307,7 @@ export fn loadWhereIn[T](
   held: &Stored[T],
   statement: &Query.Statement
 ) -> Result[Array[T], StoreError] {
-  readAll(held, &askIn(target, statement) ?)
+  readAll(held, &askIn(target, statement)?)
 }
 
 /// Read everything belonging to any of these parents through any driver, in
@@ -318,8 +318,8 @@ export fn loadForParentsIn[T](
   parentColumn: Str,
   keys: &Array[Option[Str]]
 ) -> Result[Map[Str, Array[T]], StoreError] {
-  let statement = forParents(held, parentColumn, keys) ?
-  groupedBy(held, &askIn(target, &statement) ?, parentColumn)
+  let statement = forParents(held, parentColumn, keys)?
+  groupedBy(held, &askIn(target, &statement)?, parentColumn)
 }
 
 fn askIn(target: &Target, statement: &Query.Statement) -> Result[Driver.Rows, StoreError] {
@@ -331,7 +331,7 @@ fn askIn(target: &Target, statement: &Query.Statement) -> Result[Driver.Rows, St
 fn writeIn(target: &Target, statement: &Query.Statement) -> Result[Int, StoreError] {
   let text = Query.textIn(statement, &target.driver.placeholders)
   let values = Query.valuesOf(statement)
-  let rows = refusedBy(Driver.query(&target.client, text, &values)) ?
+  let rows = refusedBy(Driver.query(&target.client, text, &values))?
   Ok(Option.unwrapOr(Text.countOf(lastWord(rows.command)), 0))
 }
 
@@ -348,7 +348,7 @@ fn run(
   stream: Session.Connection,
   statement: &Query.Statement
 ) -> Result[(Int, Session.Connection), StoreError] {
-  let answered = ask(stream, statement) ?
+  let answered = ask(stream, statement)?
   Ok((Db.affected(&answered[0]), answered[1]))
 }
 

@@ -154,8 +154,8 @@ export fn main() -> Int {
 fn personRow(who: Person) -> Array[Option[Str]] { [Some(show(who.id)), Some(who.name)] }
 
 fn personAt(result: Driver.Rows, row: Int) -> Result[Person, Repository.RowError] {
-  let id = Repository.whole(&result, row, "id") ?
-  let name = Repository.text(&result, row, "name") ?
+  let id = Repository.whole(&result, row, "id")?
+  let name = Repository.text(&result, row, "name")?
   Ok(Person{id: id, name: name})
 }
 
@@ -164,9 +164,9 @@ fn noteRow(note: Note) -> Array[Option[Str]] {
 }
 
 fn noteAt(result: Driver.Rows, row: Int) -> Result[Note, Repository.RowError] {
-  let id = Repository.whole(&result, row, "id") ?
-  let personId = Repository.whole(&result, row, "person_id") ?
-  let body = Repository.text(&result, row, "body") ?
+  let id = Repository.whole(&result, row, "id")?
+  let personId = Repository.whole(&result, row, "person_id")?
+  let body = Repository.text(&result, row, "body")?
   Ok(Note{id: id, personId: personId, body: body})
 }
 

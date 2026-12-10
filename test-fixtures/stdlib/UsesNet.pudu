@@ -48,8 +48,8 @@ export fn main() -> Int {
 
     // The client half, on this thread.
     let answered = Net.withConnection("127.0.0.1", port, fn(connection: Net.Connection) -> Result[Str, Net.NetError] {
-        Net.sendText(&connection, "ping\n") ?
-        let reply = Net.receiveUntil(&connection, &ByteSeq.fromText("\n"), 65536) ?
+        Net.sendText(&connection, "ping\n")?
+        let reply = Net.receiveUntil(&connection, &ByteSeq.fromText("\n"), 65536)?
         Ok(textOf(&reply[0]))
       })
     if Result.unwrapOr(answered, "") == "pong ping" { held = held + 1 }

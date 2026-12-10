@@ -19,7 +19,8 @@ module Pudu.Format.Spacing
   ) where
 
 import Data.Char (isUpper)
-import Data.List (zipWith4)
+import qualified Data.IntSet as IntSet
+import Data.List (zipWith5)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Frontend.Token
@@ -59,6 +60,10 @@ data Shape = Shape
   {-| Whether this piece is the bar that closes a function literal's parameter
       list, which takes no space before it: `|x| x + 1`. -}
   , shapeClosingBar :: !Bool
+  {-| Whether this piece is the `?` opening the branches of a conditional type
+      (`T extends A ? B : C`), which takes a space before it unlike the postfix
+      propagation operator (`value?`). -}
+  , shapeTernaryQuestion :: !Bool
   {-| Whether this piece is the `:` separating the branches of a conditional type
       (`T extends A ? B : C`), which takes a space on both sides unlike a field
       or annotation colon (`x: Int`). -}
@@ -86,33 +91,41 @@ paddedBrace style = style == Block
 {-| Classify every piece on a line. -}
 classify :: [Piece] -> [Shape]
 classify pieces =
-  zipWith4 Shape (braceKinds pieces) (prefixKinds pieces bars) (map (== Just False) bars) (ternaryColons pieces)
+  zipWith5 Shape (braceKinds pieces) (prefixKinds pieces bars) (map (== Just False) bars) questions colons
  where
   bars = lambdaBars pieces
+  (questions, colons) = ternaryMarks pieces
 
-{-| Mark each `:` that closes a conditional-type `?` at the same bracket depth
-    on the line, so conditional types spell `? E : Never` with spaces on both
-    sides while type annotations, record fields, and postfix `expr?` followed
-    by `, field: value` stay tight (`x: Int`). -}
-ternaryColons :: [Piece] -> [Bool]
-ternaryColons = go [0 :: Int]
+{-| Pair each conditional-type `?` with its matching `:` at the same bracket
+    depth on the line. Matched `?` and `:` take spaces on both sides
+    (`T extends A ? B : C`), while unmatched postfix `?` attaches to its
+    operand (`text()?`) and field/annotation colons stay tight (`x: Int`). -}
+ternaryMarks :: [Piece] -> ([Bool], [Bool])
+ternaryMarks pieces =
+  ( [IntSet.member idx matchedQuestions | idx <- indices]
+  , [IntSet.member idx matchedColons | idx <- indices]
+  )
  where
-  go _ [] = []
-  go stack (piece : rest) = case piece of
+  indices = [0 .. length pieces - 1]
+  (matchedQuestions, matchedColons) = go [[]] (zip indices pieces) IntSet.empty IntSet.empty
+
+  go _ [] qs cs = (qs, cs)
+  go stack ((idx, piece) : rest) qs cs = case piece of
     TokenPiece token -> case tokenKind token of
-      Symbol s | s `elem` openers -> False : go (0 : stack) rest
-      Symbol s | s `elem` closers -> False : go (drop 1 stack) rest
+      Symbol s | s `elem` openers -> go ([] : stack) rest qs cs
+      Symbol s | s `elem` closers -> go (drop 1 stack) rest qs cs
       Symbol SymComma -> case stack of
-        _ : below -> False : go (0 : below) rest
-        [] -> False : go [0] rest
-      Symbol SymQuestion | not (endsAfterQuestion rest) -> case stack of
-        n : below -> False : go ((n + 1) : below) rest
-        [] -> False : go [1] rest
+        _ : below -> go ([] : below) rest qs cs
+        [] -> go [[]] rest qs cs
+      Symbol SymQuestion | not (endsAfterQuestion (map snd rest)) -> case stack of
+        open : below -> go ((idx : open) : below) rest qs cs
+        [] -> go [[idx]] rest qs cs
       Symbol SymColon -> case stack of
-        n : below | n > 0 -> True : go ((n - 1) : below) rest
-        _ -> False : go stack rest
-      _ -> False : go stack rest
-    CommentPiece _ -> False : go stack rest
+        (qIdx : more) : below ->
+          go (more : below) rest (IntSet.insert qIdx qs) (IntSet.insert idx cs)
+        _ -> go stack rest qs cs
+      _ -> go stack rest qs cs
+    CommentPiece _ -> go stack rest qs cs
 
   endsAfterQuestion [] = True
   endsAfterQuestion (CommentPiece _ : more) = endsAfterQuestion more
@@ -407,6 +420,7 @@ wantsSpace leftShape shape before after = case (before, after) of
         last parameter, matching the bar that opened the list. -}
     | shapeClosingBar shape = False
     | shapePrefix leftShape = False
+    | isSymbol right SymQuestion = shapeTernaryQuestion shape
     | isSymbol right SymColon = shapeTernaryColon shape
     | isSymbol left SymColon = True
     {-| A name followed by `!` is a macro call, `twice!(20)`: `!` is never an

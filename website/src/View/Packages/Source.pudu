@@ -176,7 +176,7 @@ fn card(packages: &Packages.Packages, project: &Packages.Project, path: Str) -> 
   let extension = extensionOf(path)
   let language = Option.unwrapOr(LANGUAGES.get(extension), if extension.isEmpty() { "File" } else { extension.toUpper() })
   let text = Packages.fileText(packages, project, path)
-  let bytes = Packages.fileBytes(packages, project, path) ?
+  let bytes = Packages.fileBytes(packages, project, path)?
   let body = match text {
     case Some(held) => if extension == "md" {
       let read = Markdown.parseReadme(&held.split("\n"), &Frame.fileTargets(project, directoryOf(path)))
@@ -210,7 +210,7 @@ export fn page(siteUrl: Str, packages: &Packages.Packages, project: &Packages.Pr
           H.section().class("package-body").holding([H.p().says("No release has been published yet, so there is no source to show.")])
         ]))
   }
-  let shown = card(packages, project, chosen) ?
+  let shown = card(packages, project, chosen)?
   let canonical = if file.isEmpty() { Frame.tabPath(project, "source") } else { Frame.sourcePath(project, chosen) }
   Some(Frame.pageAt(siteUrl, packages, project, "source", canonical, chosen + " · " + project.name, "The source of " + chosen + " in " + project.name + " " + version + ".", [
         H.div().class("code-view").holding([

@@ -202,7 +202,7 @@ impl View for StringView {
       return None
     }
     let end = if count > size - start { size } else { start + count }
-    let text = textByteSlice(self.text, start, end) ?
+    let text = textByteSlice(self.text, start, end)?
     Some(StringView{text: text})
   }
 
@@ -211,7 +211,7 @@ impl View for StringView {
     if count < 0 || count > size {
       return None
     }
-    let text = textByteSlice(self.text, count, size) ?
+    let text = textByteSlice(self.text, count, size)?
     Some(StringView{text: text})
   }
 
@@ -220,7 +220,7 @@ impl View for StringView {
     if count < 0 || count > size {
       return None
     }
-    let text = textByteSlice(self.text, 0, size - count) ?
+    let text = textByteSlice(self.text, 0, size - count)?
     Some(StringView{text: text})
   }
 
@@ -257,7 +257,7 @@ impl View for StringView {
   fn scalarAt(self: &Self, offset: Int) -> Option[(Char, Int)] { textScalarAt(self.text, offset) }
 
   fn front(self: &Self) -> Option[Char] {
-    let (scalar, _) = textScalarAt(self.text, 0) ?
+    let (scalar, _) = textScalarAt(self.text, 0)?
     Some(scalar)
   }
 
@@ -278,9 +278,9 @@ impl View for StringView {
   fn trim(self: &Self) -> StringView { StringView{text: self.text.trim()} }
 
   fn splitOnce(self: &Self, separator: Str) -> Option[(StringView, StringView)] {
-    let at = textByteFind(self.text, separator, 0) ?
-    let before = textByteSlice(self.text, 0, at) ?
-    let after = textByteSlice(self.text, at + textByteSize(separator), textByteSize(self.text)) ?
+    let at = textByteFind(self.text, separator, 0)?
+    let before = textByteSlice(self.text, 0, at)?
+    let after = textByteSlice(self.text, at + textByteSize(separator), textByteSize(self.text))?
     Some((StringView{text: before}, StringView{text: after}))
   }
 
@@ -301,7 +301,7 @@ export type Scalars = { text: Str }
 impl Sequence[Int, Char] for Scalars {
   fn begin(self: &Self) -> Int { 0 }
   fn advance(self: &Self, state: Int) -> Option[(Int, Char)] {
-    let (scalar, width) = textScalarAt(self.text, state) ?
+    let (scalar, width) = textScalarAt(self.text, state)?
     Some((state + width, scalar))
   }
 }
@@ -321,16 +321,16 @@ export type Pieces = { text: Str, separator: Str }
 impl Sequence[Option[Int], StringView] for Pieces {
   fn begin(self: &Self) -> Option[Int] { Some(0) }
   fn advance(self: &Self, state: Option[Int]) -> Option[(Option[Int], StringView)] {
-    let start = state ?
+    let start = state?
     let size = textByteSize(self.text)
     let width = textByteSize(self.separator)
     match if width == 0 { None } else { textByteFind(self.text, self.separator, start) } {
       case Some(at) => {
-        let piece = textByteSlice(self.text, start, at) ?
+        let piece = textByteSlice(self.text, start, at)?
         Some((Some(at + width), StringView{text: piece}))
       }
       case None => {
-        let piece = textByteSlice(self.text, start, size) ?
+        let piece = textByteSlice(self.text, start, size)?
         Some((None, StringView{text: piece}))
       }
     }

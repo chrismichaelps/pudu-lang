@@ -235,7 +235,7 @@ export fn pairs[K, V](map: &LinkedMap[K, V]) -> Array[(K, V)] {
 export fn oldest[K, V](map: &LinkedMap[K, V]) -> Option[(K, V)] {
   if map.order.length() == 0 { None } else {
     let key = map.order[0][1]
-    Some((key, map.entries.get(key) ?))
+    Some((key, map.entries.get(key)?))
   }
 }
 
@@ -251,7 +251,7 @@ export fn newest[K, V](map: &LinkedMap[K, V]) -> Option[(K, V)] {
   let total = map.order.length()
   if total == 0 { None } else {
     let key = map.order[total - 1][1]
-    Some((key, map.entries.get(key) ?))
+    Some((key, map.entries.get(key)?))
   }
 }
 

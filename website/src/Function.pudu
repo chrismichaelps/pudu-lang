@@ -174,7 +174,7 @@ fn headersIn(request: &Json.Json) -> Array[(Str, Str)] {
 }
 
 fn flagAt(event: &Json.Json, name: Str) -> Option[Bool] {
-  let held = Json.field(event, name) ?
+  let held = Json.field(event, name)?
   Json.asBool(&held)
 }
 
@@ -217,7 +217,7 @@ fn firstText(event: &Json.Json, names: &Array[Str]) -> Str {
 }
 
 fn textAt(event: &Json.Json, name: Str) -> Option[Str] {
-  let held = Json.field(event, name) ?
+  let held = Json.field(event, name)?
   Json.asText(&held)
 }
 

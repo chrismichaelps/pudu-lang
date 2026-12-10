@@ -86,7 +86,7 @@ fn link(rest: Str, targets: &Html.Targets) -> Option[(H.Node, Int)] {
   if middle < 0 { return None }
   let end = rest.drop(middle + 2).indexOf(")")
   if end < 0 { return None }
-  let target = Html.resolve(rest.slice(middle + 2, middle + 2 + end), targets.pages) ?
+  let target = Html.resolve(rest.slice(middle + 2, middle + 2 + end), targets.pages)?
   Some((H.a().href(target).holding(renderWith(rest.slice(1, middle), targets)), middle + 3 + end))
 }
 
@@ -96,7 +96,7 @@ fn image(rest: Str, targets: &Html.Targets) -> Option[(H.Node, Int)] {
   if middle < 0 { return None }
   let end = rest.drop(middle + 2).indexOf(")")
   if end < 0 { return None }
-  let source = Html.resolve(rest.slice(middle + 2, middle + 2 + end), targets.files) ?
+  let source = Html.resolve(rest.slice(middle + 2, middle + 2 + end), targets.files)?
   Some((H.img().src(source).alt(rest.slice(2, middle)), middle + 3 + end))
 }
 

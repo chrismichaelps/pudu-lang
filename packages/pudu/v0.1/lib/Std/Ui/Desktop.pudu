@@ -89,7 +89,7 @@ export fn plan(
 
 /// Acquire a real platform window for this evaluation.
 export fn open(target: &WindowPlan) -> Result[Session, DesktopError] {
-  validate(target) ?
+  validate(target)?
   match desktopOpen(
     target.caption,
     target.extent.width,
@@ -289,7 +289,7 @@ fn running[S](
   onCommand: fn(S, Str) -> Option[S]
 ) -> Result[Screen.Screen[S], DriveError] {
   if frameMillis < 0 { return Err(Window(InvalidPumpDuration(frameMillis))) }
-  shown(target, screen) ?
+  shown(target, screen)?
   var held = *screen
   loop {
     let closing = match pump(target, frameMillis) {
@@ -326,7 +326,7 @@ fn running[S](
       }
       if Screen.damagedOf(&held).length() > 0 { changed = true }
     }
-    if changed { shown(target, &held) ? }
+    if changed { shown(target, &held)? }
   }
   Ok(held)
 }
@@ -348,7 +348,7 @@ export fn showFor(
   milliseconds: Int
 ) -> Result[Bool, DesktopError] {
   if milliseconds < 0 { return Err(InvalidPumpDuration(milliseconds)) }
-  let session = open(target) ?
+  let session = open(target)?
   match present(&session, surface) {
     case Err(problem) => {
       let _closed = close(&session)
@@ -361,7 +361,7 @@ export fn showFor(
         Err(problem)
       }
       case Ok(requested) => {
-        close(&session) ?
+        close(&session)?
         Ok(requested)
       }
     }

@@ -22,7 +22,7 @@ export fn defaultOptions() -> Sqlite.Options {
 
 /// Resolves a sandboxed `sqlite:` connection URI inside `root`.
 export fn uriIn(dirs: &FileSystem.Directories, root: FileSystem.Root, name: Str) -> Result[Str, Fs.FsError] {
-  let path = FileSystem.resolve(dirs, root, name) ?
+  let path = FileSystem.resolve(dirs, root, name)?
   Ok("sqlite:" + path)
 }
 

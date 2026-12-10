@@ -184,7 +184,7 @@ export fn performNamed(session: &Session, sql: Str, values: &Array[(Str, Driver.
 /// The statement's SQL with these values written into it, as SQLite would
 /// run it. For logging; the values are never sent as text.
 export fn expand(session: &Session, sql: Str, values: &Array[Driver.Value]) -> Result[Str, Driver.Error] {
-  let statement = statementFor(session, sql) ?
+  let statement = statementFor(session, sql)?
   let outcome = Result.andThen(bind(session.database, statement[0], values), fn(_bound: ()) -> Result[Str, Driver.Error] {
       unsafe(foreign) {
         let expanded = expandedSql(statement[0])
@@ -202,7 +202,7 @@ export fn expand(session: &Session, sql: Str, values: &Array[Driver.Value]) -> R
 /// A statement, its values bound, run to its end, and given back: reset into
 /// the cache, or finalized when it is not kept, whichever way it went.
 fn performWith(session: &Session, sql: Str, binding: fn(StatementHandle) -> Result[(), Driver.Error]) -> Result[Driver.Rows, Driver.Error] {
-  let statement = statementFor(session, sql) ?
+  let statement = statementFor(session, sql)?
   let outcome = Result.andThen(binding(statement[0]), fn(_bound: ()) -> Result[Driver.Rows, Driver.Error] {
       collect(session.database, statement[0])
     })
@@ -260,7 +260,7 @@ fn bind(database: DatabaseHandle, statement: StatementHandle, values: &Array[Dri
       case None => { return Err(problem("parameter", "parameter index exceeds SQLite limits")) }
       case Some(held) => held
     }
-    bindOne(database, statement, position, value) ?
+    bindOne(database, statement, position, value)?
   }
   Ok(())
 }
@@ -274,7 +274,7 @@ fn bindNamed(database: DatabaseHandle, statement: StatementHandle, values: &Arra
       if entry[0].contains("\0") { return Err(problem("parameter", "a parameter name cannot contain NUL")) }
       let position = parameterIndex(statement, entry[0])
       if position == 0i32 { return Err(problem("parameter", "the statement names no parameter " + entry[0])) }
-      bindOne(database, statement, position, entry[1]) ?
+      bindOne(database, statement, position, entry[1])?
     }
   }
   Ok(())
@@ -288,8 +288,8 @@ fn bindOne(database: DatabaseHandle, statement: StatementHandle, position: Int32
       case RealValue(held) => bindReal(statement, position, held)
       case BooleanValue(held) => bindInteger(statement, position, if held { 1i64 } else { 0i64 })
       case DecimalValue(_) => { return Err(problem("unsupported", "SQLite has no lossless native Decimal binding; choose an explicit storage representation")) }
-      case TextValue(held) => bindPayload(statement, position, held.toBytes(), 1i32) ?
-      case BytesValue(held) => bindPayload(statement, position, held, 0i32) ?
+      case TextValue(held) => bindPayload(statement, position, held.toBytes(), 1i32)?
+      case BytesValue(held) => bindPayload(statement, position, held, 0i32)?
     }
     if status != 0i32 { Err(failureOf(database, status)) } else { Ok(()) }
   }
@@ -313,7 +313,7 @@ fn collect(database: DatabaseHandle, statement: StatementHandle) -> Result[Drive
     var names: Array[Driver.Column] = []
     var index = 0i32
     while index < count {
-      let name = readText(statement, index, 2i32) ?
+      let name = readText(statement, index, 2i32)?
       names = names.push(Driver.Column{name: name, nativeType: declaredType(statement, index)})
       index = index + 1i32
     }
@@ -330,7 +330,7 @@ fn collect(database: DatabaseHandle, statement: StatementHandle) -> Result[Drive
       var row: Array[Driver.Value] = []
       index = 0i32
       while index < count {
-        row = row.push(readValue(statement, index) ?)
+        row = row.push(readValue(statement, index)?)
         index = index + 1i32
       }
       rows = rows.push(row)
@@ -362,8 +362,8 @@ fn readValue(statement: StatementHandle, index: Int32) -> Result[Driver.Value, D
     if kind == STORAGE_NULL { return Ok(NullValue) }
     if kind == STORAGE_INTEGER { return Ok(IntegerValue(columnInteger(statement, index))) }
     if kind == STORAGE_REAL { return Ok(RealValue(columnReal(statement, index))) }
-    if kind == STORAGE_BLOB { return Ok(BytesValue(readBytes(statement, index, 0i32) ?)) }
-    if kind == STORAGE_TEXT { return Ok(TextValue(readText(statement, index, 1i32) ?)) }
+    if kind == STORAGE_BLOB { return Ok(BytesValue(readBytes(statement, index, 0i32)?)) }
+    if kind == STORAGE_TEXT { return Ok(TextValue(readText(statement, index, 1i32)?)) }
     Err(problem("protocol", "unknown SQLite storage class"))
   }
 }
@@ -380,7 +380,7 @@ fn readText(statement: StatementHandle, index: Int32, mode: Int32) -> Result[Str
       }
     }
     if direct[0] != NOT_TEXT { return Err(statusError(direct[0], "")) }
-    let bytes = readBytes(statement, index, mode) ?
+    let bytes = readBytes(statement, index, mode)?
     Result.mapErr(ByteSeq.toText(&bytes), badText)
   }
 }

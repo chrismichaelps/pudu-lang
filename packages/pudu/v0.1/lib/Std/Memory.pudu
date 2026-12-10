@@ -100,7 +100,7 @@ impl Resource for Arena {
     if size < 0 {
       return None
     }
-    let start = alignUp(self.used, alignment) ?
+    let start = alignUp(self.used, alignment)?
     if start > self.capacity - size {
       None
     } else {
@@ -191,7 +191,7 @@ impl Resource for Pool {
   /// divides the block size.
   fn allocate(self: &mut Self, size: Int, alignment: Int) -> Option[Block] {
     if self.blockSize <= 0 { return None }
-    let aligned = alignUp(self.blockSize, alignment) ?
+    let aligned = alignUp(self.blockSize, alignment)?
     if size < 0 || size > self.blockSize || aligned != self.blockSize {
       return None
     }

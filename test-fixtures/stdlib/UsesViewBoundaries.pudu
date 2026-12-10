@@ -28,8 +28,8 @@ fn spans() -> Bool {
 }
 
 fn layouts() -> Option[Bool] {
-  let scalar = Layout.of([], []) ?
-  let empty = Layout.of([0, MAX], [MAX, MAX]) ?
+  let scalar = Layout.of([], [])?
+  let empty = Layout.of([0, MAX], [MAX, MAX])?
   if scalar.size != 1 || scalar.requiredSpanSize != 1 || empty.size != 0 || empty.requiredSpanSize != 0 { return Some(false) }
   if Layout.of([2], []) != None || Layout.of([-1], [1]) != None
     || Layout.of([2], [-1]) != None || Layout.of([MAX, 2], [1, 1]) != None
@@ -38,7 +38,7 @@ fn layouts() -> Option[Bool] {
     for b in 0..4 {
       for s in 0..5 {
         for t in 0..5 {
-          let layout = Layout.of([a, b], [s, t]) ?
+          let layout = Layout.of([a, b], [s, t])?
           var positions = setOf[Int]([])
           for row in 0..a {
             for column in 0..b { positions = positions.insert(row * s + column * t) }
@@ -53,10 +53,10 @@ fn layouts() -> Option[Bool] {
 }
 
 fn grids() -> Option[Bool] {
-  let grid = MdSpan.rowMajor([1, 2, 3, 4, 5, 6], [2, 3]) ?
-  let column = grid.slice([MdSpan.All, MdSpan.At(1)]) ?
-  let hugeStep = (MdSpan.rowMajor([1, 2, 3], [3]) ?).slice([MdSpan.Every{first: 0, last: 3, step: MAX}]) ?
-  let broadcast = MdSpan.strided([8, 9], 0, [2, 2], [0, 1]) ?
+  let grid = MdSpan.rowMajor([1, 2, 3, 4, 5, 6], [2, 3])?
+  let column = grid.slice([MdSpan.All, MdSpan.At(1)])?
+  let hugeStep = (MdSpan.rowMajor([1, 2, 3], [3])?).slice([MdSpan.Every{first: 0, last: 3, step: MAX}])?
+  let broadcast = MdSpan.strided([8, 9], 0, [2, 2], [0, 1])?
   Some(Grid.stride(&grid, 0) == Some(3) && Grid.stride(&grid, 2) == None
       && grid.requiredSpanSize() == Some(6) && grid.isUnique() && grid.isExhaustive() && grid.isStrided()
       && column.toArray() == [2, 5] && column.requiredSpanSize() == Some(4)
@@ -69,15 +69,15 @@ fn grids() -> Option[Bool] {
 fn memory() -> Option[Bool] {
   let aligned = Memory.alignUp(MAX, 1) == Some(MAX) && Memory.alignUp(MAX, 8) == None
     && Memory.alignUp(MAX - 7, 8) == Some(MAX - 7)
-  var huge = Memory.checkedPool(1, MAX) ?
-  let first = huge.allocate(1, 1) ?
+  var huge = Memory.checkedPool(1, MAX)?
+  let first = huge.allocate(1, 1)?
   if huge.available() != MAX - 1 || !huge.release(first) || huge.release(first) { return Some(false) }
   huge.reset()
   var slots = Memory.pool(8, 3)
-  let block = slots.allocate(4, 8) ?
+  let block = slots.allocate(4, 8)?
   if slots.allocate(9, 1) != None || slots.allocate(1, 16) != None || slots.inUse() != 1 { return Some(false) }
   if !slots.release(block) || slots.release(block) { return Some(false) }
-  let reused = slots.allocate(8, 1) ?
+  let reused = slots.allocate(8, 1)?
   slots.reset()
   var zero = Memory.pool(0, 2)
   Some(aligned && huge.available() == MAX && reused == block && slots.available() == 3
