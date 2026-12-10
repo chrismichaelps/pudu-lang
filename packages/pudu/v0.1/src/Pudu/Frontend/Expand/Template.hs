@@ -817,7 +817,8 @@ expandTypeDecl env td = case locatedValue (typeDefinition td) of
     NamedType path args
       | not (Map.member (moduleNameText path) (envTemplates env))
       , not (Map.member (moduleNameText path) (envExtTypes env))
-      , not (isBuiltinTemplateName (moduleNameText path)) -> do
+      , not (isBuiltinTemplateName (moduleNameText path))
+      , not (fromImportLayer env (moduleNameText path)) -> do
           args' <- mapM (evalToSyntax env) args
           pure td{typeDefinition = Located (locatedSpan (typeDefinition td)) (AliasDefinition (Located (locatedSpan syn) (NamedType path args')))}
     _ -> do
