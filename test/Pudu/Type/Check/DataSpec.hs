@@ -2,6 +2,7 @@
 module Pudu.Type.Check.DataSpec
   ( colorProgram
   , dataProperties
+  , testAliasConstruction
   , testDiscardedResult
   , testKeyedTypes
   , testNamedVariants
@@ -38,6 +39,7 @@ dataProperties =
   , ("sum constructors and patterns type their payloads", testVariants)
   , ("wired-in Option and Result carry their constructors", testPreludeData)
   , ("a variant may name its payload", testNamedVariants)
+  , ("a record is constructed through a type alias", testAliasConstruction)
   ]
 
 colorProgram :: [Text]
@@ -496,4 +498,31 @@ testDiscardedResult = do
     , counterexample "discarding an answer is not warned about" (asked === [])
     , counterexample "a discarded reverse is W3002" (reversedResult === ["W3002"])
     , counterexample "a user method of the same name is not warned about" (userMethod === [])
+    ]
+
+-- Aliases expand transparently, so an alias of a record constructs that record.
+testAliasConstruction :: IO Property
+testAliasConstruction = do
+  let prelude =
+        [ "module M"
+        , "type A = { a: Int }"
+        , "type B = A"
+        , "type Wrap[T] = { value: T }"
+        , "type W = Wrap[Int]"
+        , "type V[T] = Wrap[T]"
+        , "type N = Int"
+        ]
+  plain <- codes (prelude <> ["fn run() -> A { B{a: 1} }"])
+  applied <- codes (prelude <> ["fn run() -> Wrap[Int] { W{value: 2} }"])
+  generic <- codes (prelude <> ["fn run() -> Wrap[Bool] { V{value: true} }"])
+  wrongArgument <- codes (prelude <> ["fn run() -> Wrap[Int] { W{value: \"x\"} }"])
+  missing <- codes (prelude <> ["fn run() -> Wrap[Int] { W{} }"])
+  notRecord <- codes (prelude <> ["fn run() -> Int { N{a: 1} }"])
+  pure $ conjoin
+    [ counterexample "an alias of a record constructs the record" (plain === [])
+    , counterexample "an alias of an applied generic fixes its arguments" (applied === [])
+    , counterexample "a generic alias is instantiated where it is written" (generic === [])
+    , counterexample "fields are checked against the alias's arguments" (wrongArgument === ["E3001"])
+    , counterexample "every field is still required" (missing === ["E3008"])
+    , counterexample "an alias of a non-record is not a record" (notRecord === ["E3007"])
     ]

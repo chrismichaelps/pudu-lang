@@ -43,6 +43,7 @@ import Pudu.Type.Unify (unify)
 import Pudu.Type.Value
   ( NominalId (..)
   , Type (..)
+  , nominalKey
   )
 
 {-| @Check.Record.CheckValue — checking a value, from where a field is checked.
@@ -78,7 +79,11 @@ recordType checking declared rigid spanValue path fields = do
         , not (declaresVariant declared qualifier name) = Just qualifier
         | otherwise = Nothing
   declaredFieldTypes <- lookupField identity
+  aliased <- aliasedRecord declared identity
   case declaredFieldTypes of
+    Nothing
+      | Just (target, replacements, targetFields) <- aliased ->
+          constructRecord checking declared rigid spanValue name target replacements targetFields fields
     Nothing -> do
       variantShape <- namedVariantShapeFor declared (Just path)
       case variantShape of
@@ -102,27 +107,58 @@ recordType checking declared rigid spanValue path fields = do
           mapM_ (checkFieldInit checking declared rigid) fields
           pure ErrorType
     Just declaredFields' -> do
-      recordOwner spanValue identity
       {-| A generic record is instantiated at every construction, exactly as a
           generic sum already was. `Boxed{value: 7}` is a `Boxed[Int]`, and the
           field is checked against `Int` rather than against the declaration's
           rigid parameter — which nothing could ever satisfy. -}
       parameters <- maybe [] id <$> lookupTypeParams identity
       replacements <- freshFor parameters
-      let expected =
-            [ (fieldName, substituteRigid replacements fieldType)
-            | (fieldName, fieldType) <- declaredFields'
-            ]
-      mapM_ (checkField checking declared rigid expected) fields
-      let supplied = map (locatedValue . fieldInitName . locatedValue) fields
-          missing = [fieldName | (fieldName, _) <- expected, fieldName `notElem` supplied]
-      case missing of
-        [] -> pure ()
-        _ ->
-          report "E3008" spanValue
-            (name <> " construction is missing " <> Text.intercalate ", " missing)
-            (Just "supply every declared field")
-      pure (NominalType identity (map snd replacements))
+      constructRecord checking declared rigid spanValue name identity replacements declaredFields' fields
+
+{-| Checks a construction of `identity` whose parameters stand for `replacements`. -}
+constructRecord
+  :: CheckValue
+  -> DeclaredTypes
+  -> [(Text, Int)]
+  -> Span
+  -> Text
+  -> NominalId
+  -> [(Text, Type)]
+  -> [(Text, Type)]
+  -> [Located FieldInit]
+  -> Checker Type
+constructRecord checking declared rigid spanValue name identity replacements declaredFields' fields = do
+  recordOwner spanValue identity
+  let expected =
+        [ (fieldName, substituteRigid replacements fieldType)
+        | (fieldName, fieldType) <- declaredFields'
+        ]
+  mapM_ (checkField checking declared rigid expected) fields
+  let supplied = map (locatedValue . fieldInitName . locatedValue) fields
+      missing = [fieldName | (fieldName, _) <- expected, fieldName `notElem` supplied]
+  case missing of
+    [] -> pure ()
+    _ ->
+      report "E3008" spanValue
+        (name <> " construction is missing " <> Text.intercalate ", " missing)
+        (Just "supply every declared field")
+  pure (NominalType identity (map snd replacements))
+
+{-| Aliases expand transparently, so `B{...}` with `type B = A[Int]` builds an
+    `A[Int]`. The alias's own parameters are instantiated fresh, as a generic
+    record's are; an alias that does not name a fully applied record is none. -}
+aliasedRecord :: DeclaredTypes -> NominalId -> Checker (Maybe (NominalId, [(Text, Type)], [(Text, Type)]))
+aliasedRecord declared identity = case Map.lookup (nominalKey identity) (declaredAliases declared) of
+  Just (aliasParameters, NominalType target targetArguments) -> do
+    targetFields <- lookupField target
+    targetParameters <- maybe [] id <$> lookupTypeParams target
+    case targetFields of
+      Just fieldTypes | length targetParameters == length targetArguments -> do
+        aliasReplacements <- freshFor aliasParameters
+        let arguments = map (substituteRigid aliasReplacements) targetArguments
+        pure (Just (target, zip targetParameters arguments, fieldTypes))
+      _ -> pure Nothing
+  _ -> pure Nothing
 
 {-| A record that is another record with some fields different.
 

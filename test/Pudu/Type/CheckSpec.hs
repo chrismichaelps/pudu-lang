@@ -7,6 +7,7 @@ import Pudu.Type.Check.DiscardSpec (testDiscardedBlockResults)
 import Pudu.Type.Check.DataSpec
   ( testDiscardedResult
   , testKeyedTypes
+  , testAliasConstruction
   , testNamedVariants
   , testPreludeData
   , testRecords
@@ -127,6 +128,7 @@ typeProperties =
   , ("trait default bodies call other trait methods on Self", testTraitDefaultCalls)
   , ("matches are checked for coverage and reachability", testExhaustiveness)
   , ("a variant may name its payload", testNamedVariants)
+  , ("a record is constructed through a type alias", testAliasConstruction)
   , ("trait bounds are proved at the call site", testBounds)
   , ("ambiguous trait method dispatch reports E3013", testAmbiguousMethod)
   , ("duplicate trait implementation heads are rejected", testCoherence)

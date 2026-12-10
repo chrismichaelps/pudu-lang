@@ -36,6 +36,10 @@ data CheckValue = CheckValue
 recordType        :: CheckValue -> DeclaredTypes -> [Text] -> Span -> ModuleName -> [Located FieldInit] -> Checker Type
 -- Field shape lookup is shared from Type Check Pattern.
 namedVariantShapeFor :: DeclaredTypes -> Maybe ModuleName -> Checker (Maybe (NominalId, [Text], [(Text, Type)]))
+-- constructRecord checks a construction against declared fields under given parameter replacements.
+constructRecord :: CheckValue -> DeclaredTypes -> [(Text, Int)] -> Span -> Text -> NominalId -> [(Text, Type)] -> [(Text, Type)] -> [Located FieldInit] -> Checker Type
+-- aliasedRecord expands an alias to the record it names.
+aliasedRecord :: DeclaredTypes -> NominalId -> Checker (Maybe (NominalId, [(Text, Type)], [(Text, Type)]))
 ```
 
 ### Governance
@@ -79,6 +83,7 @@ field against the type it was declared with, then name what is missing.
   elements disagree before the field is ever consulted. _Rejected:_ one
   direction and a unification afterwards, which is what that was.
 - **Q:** What does `Owner.Name{...}` report when `Owner` is a type that declares no variant `Name`? **A:** E3034 `Owner has no Name`, the same as the unit-variant form, rather than E3007 `is not a record type`. A sum narrowed by `only` or `without` reaches this case for each variant it dropped. Refs #1172.
+- **Q:** Can a record be constructed through a type alias? **A:** Yes. Aliases expand transparently, so `B{a: 1}` with `type B = A` builds an `A`, and `W{value: 2}` with `type W = Wrap[Int]` builds a `Wrap[Int]` whose fields are checked against `Int`. A generic alias's own parameters are instantiated fresh at each construction, as a generic record's are. An alias that does not name a fully applied record stays E3007. Refs #1174.
 
 ## Referenced by
 
