@@ -37,6 +37,7 @@ import Pudu.Eval.Env
   , pushFrame
   , replaceFrame
   , replaceMethods
+  , setFrameStack
   , Eval (..)
   , Evaluator (..)
   , bind
@@ -214,8 +215,8 @@ evaluateInteractiveBlock reuseDeclarations integerKinds dependencies moduleValue
     { envIntegerKinds = Map.union integerKinds (envIntegerKinds env) })
   unless reuseDeclarations $ do
     locals <- currentFrame
-    Evaluator $ \env -> pure (Done () env
-      { envFrames = [MapFrame Map.empty], envMethods = Map.empty, envVariantOwners = Map.empty
+    Evaluator $ \env -> pure (Done () (setFrameStack [MapFrame Map.empty] env)
+      { envMethods = Map.empty, envVariantOwners = Map.empty
       , envRecordFields = Map.empty })
     builtins <- linkDependencies dependencies
     pushFrame builtins
@@ -439,7 +440,7 @@ linkDependenciesFolded folded dependencies = do
     scopeMethodsDeclaredBy inherited (scoped : drop 1 outer)
     pure (Map.union (Map.mapKeysMonotonic ((path <> ".") <>) scoped) published)
 
-  setFrames frames = Evaluator $ \env -> pure (Done () env{envFrames = map MapFrame frames})
+  setFrames frames = Evaluator $ \env -> pure (Done () (setFrameStack (map MapFrame frames) env))
 
 {-| Give a declared function the environment of the module that declared it.
 
@@ -485,7 +486,7 @@ installImportAliases = mapM_ (installOne . locatedValue)
      in case envFrames env of
           MapFrame current : rest ->
             Done () env{envFrames = MapFrame (Map.union published current) : rest}
-          _ -> Done () env{envFrames = MapFrame published : envFrames env}
+          _ -> Done () (setFrameStack (MapFrame published : envFrames env) env)
 
 
 

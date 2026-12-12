@@ -157,7 +157,7 @@ multiMapPrimitive closure = do
   CallExpression (Located _ (NameExpression (name :| []))) arguments <- Just expression
   forwarded <- traverse forwardedName arguments
   if forwarded == names && name `notElem` names then pure () else Nothing
-  Captured frames _ <- closureCaptured closure
+  Captured frames _ _ <- closureCaptured closure
   primitive <- case capturedBinding name frames of
     Just (BuiltinValue MultiMapAddBuiltin) -> Just MultiMapAddBuiltin
     Just (BuiltinValue MultiMapContainsBuiltin) -> Just MultiMapContainsBuiltin

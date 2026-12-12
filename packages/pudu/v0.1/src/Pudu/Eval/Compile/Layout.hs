@@ -3,10 +3,10 @@ module Pudu.Eval.Compile.Layout
   ( slotLayout
   ) where
 
+import Data.List (isPrefixOf)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (mapMaybe)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -15,16 +15,22 @@ import Pudu.Frontend.Expand.Substitute (patternNames)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
 
-{-| Admit fixed positions only for unique binders whose reads follow their
-    introduction and lexical scope. Uncertain captures retain name lookup. -}
+{-| Admit fixed positions for binders whose reads follow their introduction and
+    lexical scope. A spelling may name more than one binder when those binders
+    live in disjoint scopes: only one of them can be live at a time, so one
+    position still means that live binding. Binders that share an ancestor, or
+    are declared side by side, need distinct live values, so such a body keeps
+    name lookup. A body that declares no local keeps name lookup too: setting up
+    a slot frame costs more than the parameter reads it would replace. -}
 slotLayout :: [Text] -> FunctionBody -> Maybe (Map Text Int)
 slotLayout parameters body
-  -- A body with no locals of its own reads only its parameters, and setting
-  -- up slots for a call costs more than it saves there.
   | null declared = Nothing
-  | Set.size (Set.fromList everything) /= length everything = Nothing
-  | not (validAccesses (Set.fromList (parameters <> placed)) (Set.fromList parameters) found) = Nothing
-  | otherwise = Just (Map.fromList (zip (parameters <> placed) [0 ..]))
+  | Set.size parameterSet /= length parameters = Nothing
+  | not (Set.null (Set.intersection parameterSet otherNames)) = Nothing
+  | not (Set.null (Set.intersection framedSet placedSet)) = Nothing
+  | not (disjointScopes found) = Nothing
+  | not (validAccesses slots parameterSet found) = Nothing
+  | otherwise = Just (Map.fromList (zip (Set.toList slots) [0 ..]))
  where
   found = case body of
     BlockBody block -> fromBlock block
@@ -32,19 +38,48 @@ slotLayout parameters body
   inventory = flattenBinders found
   declared = [name | Declared name <- inventory]
   placed = declared <> [name | Matched name <- inventory]
-  everything = parameters <> mapMaybe nameOf inventory
-  nameOf binder = case binder of
-    Declared name -> Just name
-    Matched name -> Just name
-    Framed name -> Just name
-    Used _ -> Nothing
-    Scoped _ -> Nothing
+  framed = [name | Framed name <- inventory]
+  slots = Set.fromList (parameters <> placed)
+  parameterSet = Set.fromList parameters
+  placedSet = Set.fromList placed
+  framedSet = Set.fromList framed
+  otherNames = Set.fromList (placed <> framed)
 
 {-| A name a body binds: by `let`, or by a pattern the compiled code matches
     (a `match` arm or an `if let`), each of which takes a slot; or by a pattern
     the tree walker binds through a frame of its own (`for`, `while let`,
     `let ... else`, a destructuring `let`), which is read by name. -}
 data Binder = Declared Text | Matched Text | Framed Text | Used Text | Scoped [Binder]
+
+{-| Whether every spelling that takes a slot is bound in scopes that never
+    overlap. Two occurrences are related when one's scope contains the other's,
+    or when both belong to the same scope; both mean two live values can exist
+    for one spelling, and a fixed position cannot tell them apart. Record and
+    parameter binders are left to `slotLayout`'s explicit checks. -}
+disjointScopes :: [Binder] -> Bool
+disjointScopes binders = all disjoint (Map.elems grouped)
+ where
+  grouped =
+    Map.fromListWith (<>)
+      [(name, [path]) | (name, path) <- binderPaths [] binders]
+  disjoint [] = True
+  disjoint (path : rest) =
+    all (not . related path) rest && disjoint rest
+  related left right =
+    left `isPrefixOf` right || right `isPrefixOf` left
+
+{-| The scope path of every `let` and pattern binder, where each nested scope
+    adds the position of its `Scoped` entry. Two binders are in disjoint scopes
+    exactly when neither path is a prefix of the other. -}
+binderPaths :: [Int] -> [Binder] -> [(Text, [Int])]
+binderPaths path = concatMap at . zip [0 ..]
+ where
+  at (index, binder) = case binder of
+    Declared name -> [(name, path)]
+    Matched name -> [(name, path)]
+    Scoped nested -> binderPaths (path <> [index]) nested
+    Framed _ -> []
+    Used _ -> []
 
 flattenBinders :: [Binder] -> [Binder]
 flattenBinders = walk []

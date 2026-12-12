@@ -86,6 +86,33 @@ testSlotScopes = do
     [ "var value = 5"
     , "{ let marker = 1\n value = value + marker }"
     ] "value"
+  reused <- runProgram
+    [ "fn score(value: Int) -> Int {"
+    , "  let first = match Some(value) { case Some(x) => x + 1 case None => 0 }"
+    , "  let second = match Some(value) { case Some(x) => x + 2 case None => 0 }"
+    , "  first + second"
+    , "}"
+    ] [] "score(10)"
+  reusedBranch <- runProgram
+    [ "fn choose(value: Int) -> Int {"
+    , "  var total = 0"
+    , "  if let Some(x) = Some(value) { total = x }"
+    , "  if let Some(x) = Some(value + 1) { total = total + x }"
+    , "  total"
+    , "}"
+    ] [] "choose(3)"
+  shadowedCapture <- runProgram []
+    [ "let outer = 1"
+    , "let read = fn() -> Int {"
+    , "  let outer = 2"
+    , "  let nested = fn() -> Int => outer"
+    , "  nested()"
+    , "}"
+    ] "read()"
+  siblingCapture <- runProgram []
+    [ "let read = match Some(7) { case Some(x) => fn() -> Int => x case None => fn() -> Int => 0 }"
+    , "let other = match Some(11) { case Some(x) => fn() -> Int => x case None => fn() -> Int => 0 }"
+    ] "read() + other()"
   pure $ conjoin
     [ counterexample "initializer reads the captured binding" (initializer === "6")
     , counterexample "a later declaration cannot redirect an earlier read" (before === "5")
@@ -98,6 +125,10 @@ testSlotScopes = do
     , counterexample "fallback retains checked arithmetic diagnostics" (overflow === "failed: E7005")
     , counterexample "capture holds a snapshot before later local mutation" (snapshot === "5")
     , counterexample "a nested frame writes the existing parent binding" (nestedWrite === "6")
+    , counterexample "sequential matches share one spelling without sharing a value" (reused === "23")
+    , counterexample "sequential pattern branches share one spelling safely" (reusedBranch === "7")
+    , counterexample "a nested literal captures the shadowing slot, not the outer frame" (shadowedCapture === "2")
+    , counterexample "sibling arms capture independent values under one spelling" (siblingCapture === "18")
     ]
  where
   captured body = runProgram []

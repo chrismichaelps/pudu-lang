@@ -5,6 +5,14 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-11 — Interpreter slot reuse across disjoint scopes, targeted capture, and constant-height frame lookups
+
+- #1181: [[Eval Compile Layout]] admits one slot per spelling when every pair of bound occurrences lives in disjoint lexical scopes. Sibling match arms, sequential pattern branches, and sequential matches now run on slots, while overlapping shadowing still falls back to name lookup. Positions are assigned from the distinct spelling set, so a repeated name cannot leave holes.
+- [[Eval Env]] captures only the names a literal can reach from local frames and keeps module scope whole, instead of snapshotting every local and restricting afterwards. An unmarked stack is still snapshotted whole.
+- [[Eval Env]] records the frame-stack height beside the stack and keeps it exact at every push, pop, replacement, capture swap, callback truncation, and linker rebuild, so local and module lookups no longer walk the stack to measure it.
+- [[Eval Value]] carries the captured stack height with its frames; [[Eval Call Scope]] builds it once per module declaration scope.
+- Regression coverage in `test/Pudu/Eval/FunctionClosureSpec.hs` for repeated spellings in sequential matches and branches, sibling captures under one spelling, and a nested literal that must capture the shadowing slot.
+
 ## 2026-12-10 — Directional Never checking, inferred alias parity, exported template privacy, and template formatting
 
 - #1162: [[Type Unify]] `expect` is now recursively directional for `Never` — a `Never` value fits any expected type, while a declared `Never` refuses inhabited values at top-level `const`, local `let`, block/expression bodies, `return` (including bare `return` in [[Type Check Statement]]), record fields, call arguments, and nested `Array[Never]`, `Option[Never]`, tuples, and function return types. Regression coverage in `test/Pudu/Type/Check/NeverSpec.hs`.
