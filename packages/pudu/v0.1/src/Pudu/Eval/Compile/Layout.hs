@@ -38,12 +38,12 @@ slotLayout parameters body
   inventory = flattenBinders found
   declared = [name | Declared name <- inventory]
   placed = declared <> [name | Matched name <- inventory]
-  framed = [name | Framed name <- inventory]
+  framedBound = [name | Framed name <- inventory]
   slots = Set.fromList (parameters <> placed)
   parameterSet = Set.fromList parameters
   placedSet = Set.fromList placed
-  framedSet = Set.fromList framed
-  otherNames = Set.fromList (placed <> framed)
+  framedSet = Set.fromList framedBound
+  otherNames = Set.fromList (placed <> framedBound)
 
 {-| A name a body binds: by `let`, or by a pattern the compiled code matches
     (a `match` arm or an `if let`), each of which takes a slot; or by a pattern
