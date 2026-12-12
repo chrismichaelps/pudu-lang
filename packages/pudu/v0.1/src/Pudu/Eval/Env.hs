@@ -76,6 +76,7 @@ module Pudu.Eval.Env
   , popFrame
   , pushFrame
   , replaceFrame
+  , setFrameStack
   , update
   , updateExisting
   , withFrame
@@ -114,7 +115,7 @@ import GHC.IOArray (IOArray, newIOArray, unsafeReadIOArray, unsafeWriteIOArray)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Control.Monad (forM_, when)
-import Data.Maybe (listToMaybe)
+import Data.Maybe (listToMaybe, mapMaybe)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Ownership (ownedBinderKind)
 import Pudu.Source (Span)
@@ -122,6 +123,9 @@ import Pudu.Source (Span)
 {-| @Eval.Env — name-keyed frames, innermost first -}
 data Env = Env
   { envFrames :: ![Frame]
+  {-| How many frames `envFrames` holds. Every replacement keeps it exact, so a
+      local-scope lookup does not walk the whole stack to measure its prefix. -}
+  , envFrameCount :: !Int
   , envMethods :: !(Map Text Value)
   , envVariantOwners :: !(Map Text Text)
   {-| Each record type's fields, and each record-payload variant's, in the
@@ -379,6 +383,7 @@ emptyEnv
 emptyEnv handles children sockets secured concurrent desktop audioStreams foreignStore callbackStore nativeCallbacks =
   Env
     { envFrames = [MapFrame Map.empty]
+    , envFrameCount = 1
     , envMethods = Map.empty
     , envVariantOwners = Map.empty
     , envRecordFields = Map.empty
@@ -406,10 +411,23 @@ emptyEnv handles children sockets secured concurrent desktop audioStreams foreig
     , envTemporaryDrops = []
     }
 
+{-| Replace the whole frame stack, recording its height once.
+
+    Used by the few places that rebuild a stack rather than push or pop one
+    frame. Ordinary pushes and pops adjust the cached height directly, so they
+    never walk the list. -}
+setFrameStack :: [Frame] -> Env -> Env
+setFrameStack frames env = env{envFrames = frames, envFrameCount = length frames}
+
+{-| Put one frame at the innermost end, keeping the cached height exact. -}
+pushFrameOnto :: Frame -> Env -> Env
+pushFrameOnto frame env =
+  env{envFrames = frame : envFrames env, envFrameCount = envFrameCount env + 1}
+
 bind :: Text -> Value -> Evaluator ()
 bind name value =
   Evaluator $ \env -> case envFrames env of
-    [] -> pure (Done () env{envFrames = [MapFrame (Map.singleton name value)]})
+    [] -> pure (Done () env{envFrames = [MapFrame (Map.singleton name value)], envFrameCount = 1})
     current : rest -> do
       bound <- frameBind name value current
       pure (Done () env{envFrames = bound : rest})
@@ -482,7 +500,7 @@ enterSlots layout (Evaluator action) = Evaluator $ \env -> do
       writeIORef extra leftover
       pure (SlotFrame layout slots extra : rest)
     other -> pure (SlotFrame layout slots extra : other)
-  outcome <- action env{envFrames = frames, envSlots = Just slots}
+  outcome <- action (setFrameStack frames env){envSlots = Just slots}
   pure $ case outcome of
     Done value next -> Done value next{envSlots = envSlots env}
     Unwound transfer next -> Unwound transfer next{envSlots = envSlots env}
@@ -546,7 +564,7 @@ lookupLocal name = Evaluator $ \env -> do
  where
   localCount env
     | envModuleDepth env <= 0 = 0
-    | otherwise = length (envFrames env) - envModuleDepth env
+    | otherwise = max 0 (envFrameCount env - envModuleDepth env)
   search remaining frames
     | remaining <= 0 = pure Nothing
     | otherwise = case frames of
@@ -567,7 +585,7 @@ lookupModule name = Evaluator $ \env -> do
  where
   answer env
     | envModuleDepth env <= 0 = pure Nothing
-    | otherwise = search (drop (length (envFrames env) - envModuleDepth env) (envFrames env))
+    | otherwise = search (drop (max 0 (envFrameCount env - envModuleDepth env)) (envFrames env))
   search frames = case frames of
     [] -> pure Nothing
     current : rest -> do
@@ -794,7 +812,7 @@ dropNow value = Evaluator $ \env -> case envDropValue env of
 scopedFrame :: [(Text, Value)] -> Evaluator a -> Evaluator (a, Map Text Value)
 scopedFrame bindings (Evaluator action) = Evaluator $ \env -> case envDropValue env of
   Nothing -> do
-    outcome <- action env{envFrames = MapFrame (Map.fromList bindings) : envFrames env}
+    outcome <- action env{envFrames = MapFrame (Map.fromList bindings) : envFrames env, envFrameCount = envFrameCount env + 1}
     case outcome of
       Done value next -> do
         final <- maybe (pure Map.empty) frameSnapshot (listToMaybe (envFrames next))
@@ -804,7 +822,9 @@ scopedFrame bindings (Evaluator action) = Evaluator $ \env -> case envDropValue 
   Just release -> do
     cells <- traverse newIORef (Map.fromList bindings) >>= newIORef
     scope <- newIORef []
-    let entered = env{envFrames = CellFrame cells : envFrames env, envDropScopes = scope : envDropScopes env}
+    let entered = env{envFrames = CellFrame cells : envFrames env
+                     , envFrameCount = envFrameCount env + 1
+                     , envDropScopes = scope : envDropScopes env}
         leave next = (dropInnermostFrame next){envDropScopes = drop 1 (envDropScopes next)}
     outcome <- action entered
     case outcome of
@@ -902,7 +922,7 @@ withFrame bindings scoped@(Evaluator action) =
   Evaluator $ \env -> if maybe False (const True) (envDropValue env)
     then let Evaluator run = fst <$> scopedFrame bindings scoped in run env
     else do
-    outcome <- action env{envFrames = MapFrame (Map.fromList bindings) : envFrames env}
+    outcome <- action env{envFrames = MapFrame (Map.fromList bindings) : envFrames env, envFrameCount = envFrameCount env + 1}
     pure $ case outcome of
       Done value next -> Done value (dropInnermostFrame next)
       Unwound transfer next -> Unwound transfer (dropInnermostFrame next)
@@ -926,7 +946,7 @@ captureEnvironment = Evaluator $ \env -> do
     drawn where it actually is rather than guessed at. -}
 markModuleScope :: Evaluator ()
 markModuleScope =
-  Evaluator $ \env -> pure (Done () env{envModuleDepth = length (envFrames env)})
+  Evaluator $ \env -> pure (Done () env{envModuleDepth = envFrameCount env})
 
 {-| The environment a function literal captures, holding only what it can reach.
 
@@ -943,13 +963,19 @@ markModuleScope =
     416MB, and hold 76MB now — the same as the loop that makes no closures at
     all. Lookup inside the literal is shallower for the same reason.
 
+    The local frames are searched for each reachable name and nothing else is
+    read: the work is proportional to what the literal mentions, not to every
+    local that happens to be alive beside it. Looking up a name in the stack
+    answers the same value a full snapshot would have kept for it, because the
+    innermost frame holding a name is the one a lookup finds.
+
     The names are an over-approximation, which is the only safe direction: one
     collected that the literal cannot use costs a map entry, and one missed
     would be a binding that vanished. -}
 capturedFrames :: Set Text -> Evaluator Captured
 capturedFrames reachable = Evaluator $ \env -> do
   let frames = envFrames env
-      localCount = length frames - envModuleDepth env
+      localCount = max 0 (envFrameCount env - envModuleDepth env)
   {-| An unmarked stack is every frame the program has, which is what a literal
       written while the module's own declarations are still loading sees. It is
       kept whole: nothing has drawn the line yet, so there is nothing to narrow
@@ -958,19 +984,27 @@ capturedFrames reachable = Evaluator $ \env -> do
     then do
       -- Mutable frames are snapshotted before they escape through a capture.
       kept <- mapM (fmap MapFrame . frameSnapshot) frames
-      pure (Done (Captured kept (envModuleDepth env)) env)
+      pure (Done (Captured kept (envFrameCount env) (envModuleDepth env)) env)
     else do
       let (locals, moduleScope) = splitAt localCount frames
-      held <- mapM frameSnapshot locals
+      picked <- fmap (Map.fromList . mapMaybe id) $
+        mapM (captureOne locals) (Set.toList reachable)
       pure $
-        let {-| Innermost first, so `Map.unions` keeps the binding that shadows. -}
-            picked = Map.restrictKeys (Map.unions held) reachable
-        {-| Forced here rather than left as a thunk. An unforced restriction
-            holds the frames it was taken from, which is every value that was in
-            scope — exactly what this is for dropping, and the leak would have
-            been invisible because the answer is correct either way. -}
-            captured = Captured (MapFrame picked : moduleScope) (length moduleScope)
+        let {-| The map is strict, so every retained value is already forced.
+            An unforced answer would hold the frames it was taken from, which is
+            every value that was in scope — exactly what this is for dropping. -}
+            captured = Captured (MapFrame picked : moduleScope) (envModuleDepth env + 1) (envModuleDepth env)
          in Map.size picked `seq` Done captured env
+ where
+  captureOne locals name = do
+    found <- firstLocal locals name
+    pure (fmap ((,) name) found)
+  firstLocal [] _ = pure Nothing
+  firstLocal (current : rest) name = do
+    here <- frameLookup name current
+    case here of
+      Just _ -> pure here
+      Nothing -> firstLocal rest name
 
 {-| Run an action in a captured environment, restoring the caller's afterwards.
 
@@ -984,15 +1018,18 @@ withCaptured (Just captured) (Evaluator action) =
   Evaluator $ \env -> do
     outcome <- action env
       { envFrames = capturedEnvironment captured
+      , envFrameCount = capturedFrameCount captured
       , envModuleDepth = capturedModuleDepth captured
       }
     pure $ case outcome of
       Done value next -> Done value next
         { envFrames = envFrames env
+        , envFrameCount = envFrameCount env
         , envModuleDepth = envModuleDepth env
         }
       Unwound transfer next -> Unwound transfer next
         { envFrames = envFrames env
+        , envFrameCount = envFrameCount env
         , envModuleDepth = envModuleDepth env
         }
       Aborted stop -> Aborted stop
@@ -1003,7 +1040,7 @@ withCaptured (Just captured) (Evaluator action) =
     always the frame owned by the current combinator. -}
 dropInnermostFrame :: Env -> Env
 dropInnermostFrame env = case envFrames env of
-  _ : rest@(_ : _) -> env{envFrames = rest}
+  _ : rest@(_ : _) -> env{envFrames = rest, envFrameCount = envFrameCount env - 1}
   _ -> env
 
 withNewFrame :: Evaluator a -> Evaluator a
@@ -1011,14 +1048,14 @@ withNewFrame scoped@(Evaluator action) = Evaluator $ \env -> if maybe False (con
   then let Evaluator run = fst <$> scopedFrame [] scoped in run env
   else do
   cells <- newIORef Map.empty
-  outcome <- action env{envFrames = CellFrame cells : envFrames env}
+  outcome <- action env{envFrames = CellFrame cells : envFrames env, envFrameCount = envFrameCount env + 1}
   pure $ case outcome of
     Done value next -> Done value (dropInnermostFrame next)
     Unwound transfer next -> Unwound transfer (dropInnermostFrame next)
     Aborted stop -> Aborted stop
 
 pushFrame :: Map Text Value -> Evaluator ()
-pushFrame frame = Evaluator $ \env -> pure (Done () env{envFrames = MapFrame frame : envFrames env})
+pushFrame frame = Evaluator $ \env -> pure (Done () (pushFrameOnto (MapFrame frame) env))
 
 {-| What the innermost frame currently holds.
 
@@ -1042,12 +1079,12 @@ replaceFrame :: Map Text Value -> Evaluator ()
 replaceFrame frame =
   Evaluator $ \env -> pure $ case envFrames env of
     _ : rest -> Done () env{envFrames = MapFrame frame : rest}
-    [] -> Done () env{envFrames = [MapFrame frame]}
+    [] -> Done () env{envFrames = [MapFrame frame], envFrameCount = 1}
 
 popFrame :: Evaluator ()
 popFrame =
   Evaluator $ \env -> pure $ case envFrames env of
-    _ : rest@(_ : _) -> Done () env{envFrames = rest}
+    _ : rest@(_ : _) -> Done () env{envFrames = rest, envFrameCount = envFrameCount env - 1}
     _ -> Done () env
 
 descend :: Maybe Span -> Evaluator Int

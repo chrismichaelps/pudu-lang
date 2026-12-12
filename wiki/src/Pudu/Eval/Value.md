@@ -53,10 +53,11 @@ body.
   differently. Other scalar tags, closure identities, and foreign ownership claims retain their
   established equality.
 - A closure is equal to another when it is the same closure: same name, same receiver, same function. What it captured is deliberately not compared, because a captured environment reaches the scope the closure was made in, and that scope holds the closure — so a comparison that followed captures would not end. Equality on closures exists to answer identity, which is what removing one from a list of the tasks a scope started is asking.
-- `Captured` retains the lexical frames together with their module-depth boundary. The boundary is
-  part of the capture because a function called through an imported module may create another
-  literal; that nested literal must narrow call locals without mistaking the imported module frames
-  for transient data.
+- `Captured` retains the lexical frames, the height of that stack, and the module-depth boundary.
+  The boundary is part of the capture because a function called through an imported module may create
+  another literal; that nested literal must narrow call locals without mistaking the imported module
+  frames for transient data. The height travels with the frames so entering the capture installs a
+  recorded count instead of measuring the retained stack.
 - `OrdValue` and `compareValues` are declared here, not in [[Eval Order]], because `MapValue` and `SetValue` are keyed by that order and the value type cannot be declared without it. `Value` itself still has no `Ord` instance: a function is a value and no order on functions is meaningful, so the wrapper keeps every keyed use visible.
 - Original network builtins and separately named timeout variants remain distinct constructors, so
   adding an operation budget does not change the arity of an existing prelude value.
@@ -116,6 +117,12 @@ DEPTH 0.45 (MEDIUM). It keeps one concern out of [[Evaluator]], which would othe
   may belong to another module or the interactive session, so its boundary describes the wrong
   stack. _Rationale:_ frames and the boundary that classifies them form one captured environment.
   _Rejected:_ replacing only `envFrames` in `withCaptured`.
+- **Q:** Carry the frame height in `Captured`? **A:** Yes. The capture already owns the exact stack,
+  so its height is known when the capture is taken and does not need to be measured again on entry.
+  _Rationale:_ a closure entered in a loop should swap a recorded count with its frames rather than
+  walk the retained stack, and a capture that replaced the frames without their count would leave
+  local and module lookups measuring against the caller's height. _Rejected:_ recomputing the count
+  from the capture on every call.
 - **Q:** Does moving the order in push this file past the size target? **A:** It did — 522 lines, measured rather than estimated — so rendering moved out to [[Eval Render]]. Later value and builtin growth took the file to 686 lines; the closed tag vocabulary and its name table then moved to [[Eval Builtin Definition]]. Foreign handles then took it to 548, and the built-in method vocabulary moved to [[Eval Method]], leaving 328. Each extraction followed the same seam — a closed tag set and its name table, depending on no runtime value — and each is re-exported here, so no call site learned that anything moved. _Rationale:_ size accounting must describe the current source honestly, and a limit is worth keeping only if the split follows the code rather than the line count. _Rejected:_ claiming an old measurement is current; splitting the file arbitrarily to fit.
 - **Q:** Represent a witness as a record or text? **A:** No; a distinct value cannot be confused with program data.
 
