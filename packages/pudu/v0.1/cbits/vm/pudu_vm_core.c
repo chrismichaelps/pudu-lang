@@ -456,10 +456,8 @@ int32_t pudu_vm_exec_tagged(
   }
 }
 
-/* Unboxed int64_t register-window recursive call engine.
- * Supports all scalar integer/bitwise/comparison/branch opcodes plus
- * PUDU_OP_CALL (dst = result slot, src1 = frame_stride, src2 = target_pc)
- * and PUDU_OP_RET (src1 = return register). */
+/* Unboxed int64_t register-window recursive call engine with computed-goto
+ * dispatch and direct frame pointer `fr` held in a hardware register. */
 int32_t pudu_vm_exec_call(
     const uint64_t * restrict code,
     int64_t * restrict regs,
@@ -473,67 +471,168 @@ int32_t pudu_vm_exec_call(
 
   const uint64_t * restrict p = code;
   uint32_t base = 0;
+  int64_t * restrict fr = regs;
+  uint64_t insn;
 
+#if defined(__GNUC__) || defined(__clang__)
+  static const void * const dispatch[37] = {
+    &&c_halt,      /* 0  */
+    &&c_load_imm,  /* 1  */
+    &&c_mov,       /* 2  */
+    &&c_add,       /* 3  */
+    &&c_sub,       /* 4  */
+    &&c_mul,       /* 5  */
+    &&c_div,       /* 6  */
+    &&c_rem,       /* 7  */
+    &&c_neg,       /* 8  */
+    &&c_cmp_lt,    /* 9  */
+    &&c_cmp_le,    /* 10 */
+    &&c_cmp_gt,    /* 11 */
+    &&c_cmp_ge,    /* 12 */
+    &&c_cmp_eq,    /* 13 */
+    &&c_cmp_ne,    /* 14 */
+    &&c_not,       /* 15 */
+    &&c_jz,        /* 16 */
+    &&c_jnz,       /* 17 */
+    &&c_jmp,       /* 18 */
+    &&c_bad,       /* 19 */
+    &&c_bit_and,   /* 20 */
+    &&c_bit_or,    /* 21 */
+    &&c_bit_xor,   /* 22 */
+    &&c_bit_not,   /* 23 */
+    &&c_shl,       /* 24 */
+    &&c_shr,       /* 25 */
+    &&c_bad, &&c_bad, &&c_bad, &&c_bad, &&c_bad, &&c_bad, &&c_bad, &&c_bad, /* 26..33 */
+    &&c_call,      /* 34 */
+    &&c_bad,       /* 35 */
+    &&c_ret        /* 36 */
+  };
+
+#define CFAULT() ((int32_t)((p - code) - 1))
+#define CDISPATCH() do { insn = *p++; goto *dispatch[PUDU_DECODE_OP(insn)]; } while (0)
+
+  CDISPATCH();
+
+c_halt:
+  return PUDU_VM_OK;
+c_load_imm:
+  fr[PUDU_DECODE_DST(insn)] = (int64_t)(*p++);
+  CDISPATCH();
+c_mov:
+  fr[PUDU_DECODE_DST(insn)] = fr[PUDU_DECODE_SRC1(insn)];
+  CDISPATCH();
+c_add: {
+  int64_t out;
+  if (PUDU_UNLIKELY(pudu_add64_checked(fr[PUDU_DECODE_SRC1(insn)], fr[PUDU_DECODE_SRC2(insn)], &out))) {
+    *fault_pc = CFAULT(); return PUDU_VM_OVERFLOW_ADD;
+  }
+  fr[PUDU_DECODE_DST(insn)] = out;
+  CDISPATCH();
+}
+c_sub: {
+  int64_t out;
+  if (PUDU_UNLIKELY(pudu_sub64_checked(fr[PUDU_DECODE_SRC1(insn)], fr[PUDU_DECODE_SRC2(insn)], &out))) {
+    *fault_pc = CFAULT(); return PUDU_VM_OVERFLOW_SUB;
+  }
+  fr[PUDU_DECODE_DST(insn)] = out;
+  CDISPATCH();
+}
+c_mul: {
+  int64_t out;
+  if (PUDU_UNLIKELY(pudu_mul64_checked(fr[PUDU_DECODE_SRC1(insn)], fr[PUDU_DECODE_SRC2(insn)], &out))) {
+    *fault_pc = CFAULT(); return PUDU_VM_OVERFLOW_MUL;
+  }
+  fr[PUDU_DECODE_DST(insn)] = out;
+  CDISPATCH();
+}
+c_div: {
+  int64_t a = fr[PUDU_DECODE_SRC1(insn)], b = fr[PUDU_DECODE_SRC2(insn)];
+  if (PUDU_UNLIKELY(b == 0)) { *fault_pc = CFAULT(); return PUDU_VM_DIV_ZERO; }
+  if (PUDU_UNLIKELY(a == INT64_MIN && b == -1)) { *fault_pc = CFAULT(); return PUDU_VM_OVERFLOW_DIV; }
+  fr[PUDU_DECODE_DST(insn)] = a / b;
+  CDISPATCH();
+}
+c_rem: {
+  int64_t a = fr[PUDU_DECODE_SRC1(insn)], b = fr[PUDU_DECODE_SRC2(insn)];
+  if (PUDU_UNLIKELY(b == 0)) { *fault_pc = CFAULT(); return PUDU_VM_DIV_ZERO; }
+  fr[PUDU_DECODE_DST(insn)] = (a == INT64_MIN && b == -1) ? 0 : (a % b);
+  CDISPATCH();
+}
+c_neg: {
+  int64_t a = fr[PUDU_DECODE_SRC1(insn)];
+  if (PUDU_UNLIKELY(a == INT64_MIN)) { *fault_pc = CFAULT(); return PUDU_VM_OVERFLOW_NEG; }
+  fr[PUDU_DECODE_DST(insn)] = -a;
+  CDISPATCH();
+}
+c_cmp_lt: fr[PUDU_DECODE_DST(insn)] = fr[PUDU_DECODE_SRC1(insn)] <  fr[PUDU_DECODE_SRC2(insn)] ? 1 : 0; CDISPATCH();
+c_cmp_le: fr[PUDU_DECODE_DST(insn)] = fr[PUDU_DECODE_SRC1(insn)] <= fr[PUDU_DECODE_SRC2(insn)] ? 1 : 0; CDISPATCH();
+c_cmp_gt: fr[PUDU_DECODE_DST(insn)] = fr[PUDU_DECODE_SRC1(insn)] >  fr[PUDU_DECODE_SRC2(insn)] ? 1 : 0; CDISPATCH();
+c_cmp_ge: fr[PUDU_DECODE_DST(insn)] = fr[PUDU_DECODE_SRC1(insn)] >= fr[PUDU_DECODE_SRC2(insn)] ? 1 : 0; CDISPATCH();
+c_cmp_eq: fr[PUDU_DECODE_DST(insn)] = fr[PUDU_DECODE_SRC1(insn)] == fr[PUDU_DECODE_SRC2(insn)] ? 1 : 0; CDISPATCH();
+c_cmp_ne: fr[PUDU_DECODE_DST(insn)] = fr[PUDU_DECODE_SRC1(insn)] != fr[PUDU_DECODE_SRC2(insn)] ? 1 : 0; CDISPATCH();
+c_not:    fr[PUDU_DECODE_DST(insn)] = fr[PUDU_DECODE_SRC1(insn)] == 0 ? 1 : 0; CDISPATCH();
+c_jz:     if (fr[PUDU_DECODE_SRC1(insn)] == 0) p = code + PUDU_DECODE_SRC2(insn); CDISPATCH();
+c_jnz:    if (fr[PUDU_DECODE_SRC1(insn)] != 0) p = code + PUDU_DECODE_SRC2(insn); CDISPATCH();
+c_jmp:    p = code + PUDU_DECODE_SRC2(insn); CDISPATCH();
+c_bit_and: fr[PUDU_DECODE_DST(insn)] = fr[PUDU_DECODE_SRC1(insn)] & fr[PUDU_DECODE_SRC2(insn)]; CDISPATCH();
+c_bit_or:  fr[PUDU_DECODE_DST(insn)] = fr[PUDU_DECODE_SRC1(insn)] | fr[PUDU_DECODE_SRC2(insn)]; CDISPATCH();
+c_bit_xor: fr[PUDU_DECODE_DST(insn)] = fr[PUDU_DECODE_SRC1(insn)] ^ fr[PUDU_DECODE_SRC2(insn)]; CDISPATCH();
+c_bit_not: fr[PUDU_DECODE_DST(insn)] = ~fr[PUDU_DECODE_SRC1(insn)]; CDISPATCH();
+c_shl:     fr[PUDU_DECODE_DST(insn)] = (int64_t)((uint64_t)fr[PUDU_DECODE_SRC1(insn)] << ((uint64_t)fr[PUDU_DECODE_SRC2(insn)] & 63U)); CDISPATCH();
+c_shr:     fr[PUDU_DECODE_DST(insn)] = fr[PUDU_DECODE_SRC1(insn)] >> ((uint64_t)fr[PUDU_DECODE_SRC2(insn)] & 63U); CDISPATCH();
+c_call: {
+  uint32_t stride = (uint32_t)PUDU_DECODE_SRC1(insn);
+  uint32_t new_base = base + stride;
+  if (PUDU_UNLIKELY(stack.depth >= max_depth || new_base + stride > reg_cap)) {
+    *fault_pc = CFAULT();
+    return PUDU_VM_STACK_OVERFLOW;
+  }
+  pudu_vm_frame_t *f = &stack.frames[stack.depth++];
+  f->return_pc = p;
+  f->base_reg  = base;
+  f->dst_reg   = PUDU_DECODE_DST(insn);
+  base = new_base;
+  fr = regs + base;
+  p = code + PUDU_DECODE_SRC2(insn);
+  CDISPATCH();
+}
+c_ret: {
+  int64_t rv = fr[PUDU_DECODE_SRC1(insn)];
+  if (PUDU_UNLIKELY(stack.depth == 0)) {
+    regs[0] = rv;
+    return PUDU_VM_OK;
+  }
+  pudu_vm_frame_t *f = &stack.frames[--stack.depth];
+  base = f->base_reg;
+  fr = regs + base;
+  fr[f->dst_reg] = rv;
+  p = f->return_pc;
+  CDISPATCH();
+}
+c_bad:
+  *fault_pc = CFAULT();
+  return PUDU_VM_BAD_OP;
+
+#undef CDISPATCH
+#undef CFAULT
+#else
   for (;;) {
-    uint64_t insn = *p++;
+    insn = *p++;
     uint8_t op = PUDU_DECODE_OP(insn);
     uint16_t dst = PUDU_DECODE_DST(insn);
     uint16_t s1  = PUDU_DECODE_SRC1(insn);
     uint16_t s2  = PUDU_DECODE_SRC2(insn);
-    int64_t * restrict fr = regs + base;
-
+    fr = regs + base;
     switch (op) {
-      case PUDU_OP_HALT:
-        return PUDU_VM_OK;
-      case PUDU_OP_LOAD_IMM:
-        fr[dst] = (int64_t)(*p++);
-        break;
-      case PUDU_OP_MOV:
-        fr[dst] = fr[s1];
-        break;
-      case PUDU_OP_ADD: {
-        int64_t out;
-        if (PUDU_UNLIKELY(pudu_add64_checked(fr[s1], fr[s2], &out))) {
-          *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_ADD;
-        }
-        fr[dst] = out;
-        break;
-      }
-      case PUDU_OP_SUB: {
-        int64_t out;
-        if (PUDU_UNLIKELY(pudu_sub64_checked(fr[s1], fr[s2], &out))) {
-          *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_SUB;
-        }
-        fr[dst] = out;
-        break;
-      }
-      case PUDU_OP_MUL: {
-        int64_t out;
-        if (PUDU_UNLIKELY(pudu_mul64_checked(fr[s1], fr[s2], &out))) {
-          *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_MUL;
-        }
-        fr[dst] = out;
-        break;
-      }
-      case PUDU_OP_DIV: {
-        int64_t a = fr[s1], b = fr[s2];
-        if (PUDU_UNLIKELY(b == 0)) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_DIV_ZERO; }
-        if (PUDU_UNLIKELY(a == INT64_MIN && b == -1)) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_DIV; }
-        fr[dst] = a / b;
-        break;
-      }
-      case PUDU_OP_REM: {
-        int64_t a = fr[s1], b = fr[s2];
-        if (PUDU_UNLIKELY(b == 0)) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_DIV_ZERO; }
-        fr[dst] = (a == INT64_MIN && b == -1) ? 0 : (a % b);
-        break;
-      }
-      case PUDU_OP_NEG: {
-        int64_t a = fr[s1];
-        if (PUDU_UNLIKELY(a == INT64_MIN)) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_NEG; }
-        fr[dst] = -a;
-        break;
-      }
+      case PUDU_OP_HALT: return PUDU_VM_OK;
+      case PUDU_OP_LOAD_IMM: fr[dst] = (int64_t)(*p++); break;
+      case PUDU_OP_MOV: fr[dst] = fr[s1]; break;
+      case PUDU_OP_ADD: { int64_t out; if (pudu_add64_checked(fr[s1], fr[s2], &out)) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_ADD; } fr[dst] = out; break; }
+      case PUDU_OP_SUB: { int64_t out; if (pudu_sub64_checked(fr[s1], fr[s2], &out)) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_SUB; } fr[dst] = out; break; }
+      case PUDU_OP_MUL: { int64_t out; if (pudu_mul64_checked(fr[s1], fr[s2], &out)) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_MUL; } fr[dst] = out; break; }
+      case PUDU_OP_DIV: { int64_t a = fr[s1], b = fr[s2]; if (b == 0) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_DIV_ZERO; } if (a == INT64_MIN && b == -1) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_DIV; } fr[dst] = a / b; break; }
+      case PUDU_OP_REM: { int64_t a = fr[s1], b = fr[s2]; if (b == 0) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_DIV_ZERO; } fr[dst] = (a == INT64_MIN && b == -1) ? 0 : (a % b); break; }
+      case PUDU_OP_NEG: { int64_t a = fr[s1]; if (a == INT64_MIN) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_NEG; } fr[dst] = -a; break; }
       case PUDU_OP_CMP_LT: fr[dst] = fr[s1] <  fr[s2] ? 1 : 0; break;
       case PUDU_OP_CMP_LE: fr[dst] = fr[s1] <= fr[s2] ? 1 : 0; break;
       case PUDU_OP_CMP_GT: fr[dst] = fr[s1] >  fr[s2] ? 1 : 0; break;
@@ -553,10 +652,7 @@ int32_t pudu_vm_exec_call(
       case PUDU_OP_CALL: {
         uint32_t stride = (uint32_t)s1;
         uint32_t new_base = base + stride;
-        if (PUDU_UNLIKELY(stack.depth >= max_depth || new_base + stride > reg_cap)) {
-          *fault_pc = (int32_t)((p - code) - 1);
-          return PUDU_VM_STACK_OVERFLOW;
-        }
+        if (stack.depth >= max_depth || new_base + stride > reg_cap) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_STACK_OVERFLOW; }
         pudu_vm_stack_push(&stack, p, base, dst);
         base = new_base;
         p = code + s2;
@@ -565,18 +661,14 @@ int32_t pudu_vm_exec_call(
       case PUDU_OP_RET: {
         int64_t rv = fr[s1];
         pudu_vm_frame_t frame;
-        if (!pudu_vm_stack_pop(&stack, &frame)) {
-          regs[0] = rv;
-          return PUDU_VM_OK;
-        }
+        if (!pudu_vm_stack_pop(&stack, &frame)) { regs[0] = rv; return PUDU_VM_OK; }
         base = frame.base_reg;
         regs[base + frame.dst_reg] = rv;
         p = frame.return_pc;
         break;
       }
-      default:
-        *fault_pc = (int32_t)((p - code) - 1);
-        return PUDU_VM_BAD_OP;
+      default: *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_BAD_OP;
     }
   }
+#endif
 }
