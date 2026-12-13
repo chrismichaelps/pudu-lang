@@ -1,4 +1,4 @@
-{-# LANGUAGE MagicHash #-}
+{-# LANGUAGE ForeignFunctionInterface, MagicHash #-}
 
 {-| @Program.Eval.Builtin.String — text method dispatch and scalar manipulation -}
 module Pudu.Eval.Builtin.String
@@ -12,18 +12,24 @@ module Pudu.Eval.Builtin.String
   ) where
 
 import Data.Bits ((.&.))
+import qualified Data.ByteString as ByteString
+import qualified Data.ByteString.Internal as BSI
+import qualified Data.ByteString.Unsafe as BSU
+import Data.Int (Int64)
 import Data.IORef (IORef, atomicWriteIORef, newIORef, readIORef)
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
-import qualified Data.Text.Lazy as LazyText
-import qualified Data.Text.Lazy.Builder as Builder
+import qualified Data.Text.Encoding as Encoding
 import qualified Data.Text.Array as Array
 import Data.Text.Internal (Text (..))
 import Data.Text.Internal.Encoding.Utf8 (utf8LengthByLeader)
 import Data.Text.Unsafe (Iter (..), iterArray)
+import Data.Word (Word8)
+import Foreign.Ptr (Ptr, castPtr)
 import GHC.Exts (isTrue#, sameByteArray#)
+import System.IO.Unsafe (unsafeDupablePerformIO)
 
 import Pudu.Eval.Builtin.TextNumber (readDecimal, readFloat, readWhole, readWholeRadix)
 import Pudu.Eval.Bytes (bytesFromText)
@@ -357,22 +363,19 @@ indexOfText text needle
         | Text.null rest -> -1
         | otherwise -> fromIntegral (Text.length before)
 
+foreign import ccall unsafe "pudu_vm_html_escape"
+  c_pudu_vm_html_escape :: Ptr Word8 -> Int64 -> Ptr Word8 -> Int64 -> IO Int64
+
 escapeHtmlText :: Text -> Text
-escapeHtmlText text = case Text.break needsEscape text of
-  (_, rest) | Text.null rest -> text
-  (prefix, rest) -> LazyText.toStrict (Builder.toLazyText (Builder.fromText prefix <> escapedRest rest))
- where
-  needsEscape character = character == '&' || character == '<' || character == '>'
-    || character == '"' || character == '\''
-  escapedRest remaining = case Text.uncons remaining of
-    Nothing -> mempty
-    Just (character, rest) ->
-      let (plain, next) = Text.break needsEscape rest
-       in entity character <> Builder.fromText plain <> escapedRest next
-  entity character = Builder.fromText $ case character of
-    '&' -> "&amp;"
-    '<' -> "&lt;"
-    '>' -> "&gt;"
-    '"' -> "&quot;"
-    '\'' -> "&#39;"
-    _ -> Text.singleton character
+escapeHtmlText text
+  | Text.null text = text
+  | otherwise = unsafeDupablePerformIO $ do
+      let raw = Encoding.encodeUtf8 text
+      BSU.unsafeUseAsCStringLen raw $ \(srcPtr, srcLen) -> do
+        let cap = srcLen * 6
+        escaped <- BSI.createUptoN cap $ \dstPtr -> do
+          written <- c_pudu_vm_html_escape (castPtr srcPtr) (fromIntegral srcLen) dstPtr (fromIntegral cap)
+          pure (if written < 0 then 0 else fromIntegral written)
+        if ByteString.null escaped
+          then pure text
+          else pure (Encoding.decodeUtf8Lenient escaped)

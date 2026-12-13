@@ -11,19 +11,24 @@ aliases: [Eval Loop Unboxed]
 
 ## Purpose and interface
 
-A computed-goto C11 register bytecode VM (`cbits/pudu_vm.c`, compiled with
-`-O3`) for proven pure `while` loops and `for x in start..end` / `start..=end`
-range loops whose condition, body, local `let` bindings, `if`/`else`
-expressions, and bounded pure `Int` helper calls plan entirely into the
+A computed-goto C11 register bytecode VM (`cbits/vm/`, compiled with `-O3`) for
+proven pure `while` loops and `for x in start..end` / `start..=end` range loops
+whose condition, body, local `let` bindings, `if`/`else` expressions, bitwise
+and shift operations, and bounded pure `Int` helper calls plan entirely into the
 platform-signed 64-bit integer grammar, and whose outer captured bindings are
 all platform `Int` values. Constant literals are hoisted once into pre-populated
-constant registers before loop entry, and pure immutable `let` bindings and
-non-mutating call arguments bind directly without redundant moves. [[Eval Loop Kernel]]
-offers both `while` and bounded `for`-range regions directly to this module so
-eligible loops execute inside the zero-allocation VM; otherwise the existing
-boxed kernel or general evaluator executes unchanged. Both execution paths share
-one admission discipline, one lexical commit, and one set of
-`E7002`/`E7004`/`E7005` diagnostics.
+constant registers before loop entry, and pure immutable `let` bindings whose
+right-hand side produces a fresh register bind directly without redundant moves.
+[[Eval Loop Kernel]] offers both `while` and bounded `for`-range regions
+directly to this module so eligible loops execute inside the zero-allocation VM;
+otherwise the existing boxed kernel or general evaluator executes unchanged.
+Both execution paths share one admission discipline, one lexical commit, and
+one set of `E7002`/`E7004`/`E7005` diagnostics.
+
+The C11 VM is organized into strict acyclic dependency layers under `cbits/vm/`:
+Layer 0 (`pudu_vm_isa.h`), Layer 1 (`pudu_vm_arena.h`, `pudu_vm_value.h`),
+Layer 2 (`pudu_vm_ops.h`, `pudu_vm_frames.h`), Layer 3 (`pudu_vm_core.c`),
+and Layer 4 domain kernels (`pudu_vm_html.c`, `pudu_vm_http.c`, `pudu_vm_json.c`).
 
 ## Algorithm and invariants
 

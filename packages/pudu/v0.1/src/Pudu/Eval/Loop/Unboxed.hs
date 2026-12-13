@@ -53,10 +53,11 @@ import Pudu.Source (Span)
 foreign import ccall unsafe "pudu_vm_exec"
   c_pudu_vm_exec :: Ptr Word64 -> Ptr Int64 -> Int64 -> Ptr Int32 -> IO Int32
 
--- Opcode table matching `cbits/pudu_vm.c`.
+-- Opcode table matching `cbits/vm/pudu_vm_isa.h`.
 opHalt, opMov, opAdd, opSub, opMul, opDiv, opRem, opNeg :: Word8
 opCmpLt, opCmpLe, opCmpGt, opCmpGe, opCmpEq, opCmpNe, opNot :: Word8
 opJz, opJnz, opJmp, opLoopBack :: Word8
+opBitAnd, opBitOr, opBitXor, opShl, opShr :: Word8
 opHalt     = 0
 opMov      = 2
 opAdd      = 3
@@ -76,6 +77,11 @@ opJz       = 16
 opJnz      = 17
 opJmp      = 18
 opLoopBack = 19
+opBitAnd   = 20
+opBitOr    = 21
+opBitXor   = 22
+opShl      = 24
+opShr      = 25
 
 encodeInsn :: Word8 -> Word16 -> Word16 -> Word16 -> Word64
 encodeInsn op dst src1 src2 =
@@ -297,12 +303,17 @@ compareOpcode op = case op of
 
 arithOpcode :: Text -> Maybe Word8
 arithOpcode op = case op of
-  "+" -> Just opAdd
-  "-" -> Just opSub
-  "*" -> Just opMul
-  "/" -> Just opDiv
-  "%" -> Just opRem
-  _   -> Nothing
+  "+"  -> Just opAdd
+  "-"  -> Just opSub
+  "*"  -> Just opMul
+  "/"  -> Just opDiv
+  "%"  -> Just opRem
+  "&"  -> Just opBitAnd
+  "|"  -> Just opBitOr
+  "^"  -> Just opBitXor
+  "<<" -> Just opShl
+  ">>" -> Just opShr
+  _    -> Nothing
 
 mayMutateExpr :: Located Expression -> Bool
 mayMutateExpr (Located _ expr) = case expr of
