@@ -57,7 +57,7 @@ foreign import ccall unsafe "pudu_vm_exec"
   c_pudu_vm_exec :: Ptr Word64 -> Ptr Int64 -> Int64 -> Ptr Int32 -> IO Int32
 
 foreign import ccall unsafe "pudu_vm_exec_call"
-  c_pudu_vm_exec_call :: Ptr Word64 -> Ptr Int64 -> Word32 -> Word32 -> Ptr Int32 -> IO Int32
+  c_pudu_vm_exec_call :: Ptr Word64 -> Ptr Int64 -> Word32 -> Word32 -> Word32 -> Ptr Int32 -> IO Int32
 
 -- Opcode table matching `cbits/vm/pudu_vm_isa.h`.
 opHalt, opLoadImm, opMov, opAdd, opSub, opMul, opDiv, opRem, opNeg :: Word8
@@ -683,7 +683,7 @@ tryEvalPureIntFn closure bindings = Evaluator $ \env ->
                           allocaArray regCap $ \regPtr ->
                             alloca $ \faultPcPtr -> do
                               pokeArray regPtr (map fromInteger argInts)
-                              fault <- c_pudu_vm_exec_call codePtr regPtr (fromIntegral regCap) (fromIntegral maxD) faultPcPtr
+                              fault <- c_pudu_vm_exec_call codePtr regPtr (fromIntegral regCap) (fromIntegral maxD) (fromIntegral (length paramNames)) faultPcPtr
                               case fault of
                                 0 -> do
                                   rv <- peek regPtr

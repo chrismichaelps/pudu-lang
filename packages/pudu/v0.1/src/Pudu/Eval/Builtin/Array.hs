@@ -11,8 +11,9 @@ import Data.Int (Int32, Int64)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
-import Foreign.Marshal.Array (peekArray, withArrayLen)
+import Foreign.Marshal.Array (allocaArray, peekArray)
 import Foreign.Ptr (Ptr)
+import Foreign.Storable (pokeElemOff)
 import System.IO.Unsafe (unsafeDupablePerformIO)
 
 import Pudu.Eval.Array
@@ -145,13 +146,27 @@ callArrayMethod apply spanValue method receiver arguments = case method of
   fastSortPlatformInts :: Value -> Seq.Seq Value -> Maybe (Seq.Seq Value)
   fastSortPlatformInts (FunctionValue closure) elements = do
     desc <- directIntComparator closure
-    raw <- traverse toInt64 (toList elements)
-    let sorted = unsafeDupablePerformIO $
-          withArrayLen raw $ \len ptr -> do
-            c_pudu_vm_sort_i64 ptr (fromIntegral len) (if desc then 1 else 0)
-            peekArray len ptr
-    pure (Seq.fromList (map (IntValue PlatformSigned . toInteger) sorted))
+    let n = Seq.length elements
+    if n <= 1
+      then Just elements
+      else unsafeDupablePerformIO $
+        allocaArray n $ \ptr -> do
+          ok <- fillPtr ptr elements
+          if not ok
+            then pure Nothing
+            else do
+              c_pudu_vm_sort_i64 ptr (fromIntegral n) (if desc then 1 else 0)
+              vals <- peekArray n ptr
+              pure (Just (Seq.fromList (map (IntValue PlatformSigned . toInteger) vals)))
   fastSortPlatformInts _ _ = Nothing
+
+  fillPtr :: Ptr Int64 -> Seq.Seq Value -> IO Bool
+  fillPtr ptr = go 0 . toList
+   where
+    go _ [] = pure True
+    go !i (v : rest) = case toInt64 v of
+      Just x -> pokeElemOff ptr i x >> go (i + 1) rest
+      Nothing -> pure False
 
   toInt64 (IntValue PlatformSigned n)
     | n >= toInteger (minBound :: Int64), n <= toInteger (maxBound :: Int64) = Just (fromInteger n)

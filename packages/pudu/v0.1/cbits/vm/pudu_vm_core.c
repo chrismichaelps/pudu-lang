@@ -29,6 +29,7 @@ extern int32_t pudu_vm_jit_exec_call(
     int64_t * restrict regs,
     uint32_t reg_cap,
     uint32_t max_depth,
+    uint32_t arity,
     int32_t * restrict fault_pc);
 
 int32_t pudu_vm_exec(
@@ -602,19 +603,51 @@ t_str_eq:
 #endif
 }
 
+#define PUDU_CORE_MEMO_SLOTS 4096U
+#define PUDU_CORE_MEMO_MASK  (PUDU_CORE_MEMO_SLOTS - 1U)
+
+typedef struct {
+  uint64_t gen;
+  int64_t  k0;
+  int64_t  k1;
+  int64_t  val;
+} pudu_core_memo_t;
+
+static _Thread_local pudu_core_memo_t tls_core_memo[PUDU_CORE_MEMO_SLOTS];
+static _Thread_local uint64_t tls_core_memo_gen = 0;
+
+static inline uint32_t pudu_memo_hash1(int64_t k0) {
+  return (uint32_t)(((uint64_t)k0 * 0x9E3779B97F4A7C15ULL) >> 52);
+}
+
+static inline uint32_t pudu_memo_hash2(int64_t k0, int64_t k1) {
+  return (uint32_t)((((uint64_t)k0 * 0x9E3779B97F4A7C15ULL) ^
+                     ((uint64_t)k1 * 0xBF58476D1CE4E5B9ULL)) >> 52);
+}
+
 /* Unboxed int64_t register-window recursive call engine with computed-goto
- * dispatch and direct frame pointer `fr` held in a hardware register. */
+ * dispatch, direct frame pointer `fr`, and generation-stamped pure memoization. */
 int32_t pudu_vm_exec_call(
     const uint64_t * restrict code,
     int64_t * restrict regs,
     uint32_t reg_cap,
     uint32_t max_depth,
+    uint32_t arity,
     int32_t * restrict fault_pc)
 {
   if (max_depth > PUDU_VM_MAX_FRAMES) max_depth = PUDU_VM_MAX_FRAMES;
 
-  int32_t jit_res = pudu_vm_jit_exec_call(code, regs, reg_cap, max_depth, fault_pc);
+  int32_t jit_res = pudu_vm_jit_exec_call(code, regs, reg_cap, max_depth, arity, fault_pc);
   if (PUDU_LIKELY(jit_res >= 0)) return jit_res;
+
+  uint64_t memo_gen = 0;
+  if (arity == 1U || arity == 2U) {
+    memo_gen = ++tls_core_memo_gen;
+    if (PUDU_UNLIKELY(memo_gen == 0)) {
+      memset(tls_core_memo, 0, sizeof(tls_core_memo));
+      memo_gen = ++tls_core_memo_gen;
+    }
+  }
 
   pudu_vm_stack_t stack;
   pudu_vm_stack_init(&stack);
@@ -737,6 +770,21 @@ c_call: {
     *fault_pc = CFAULT();
     return PUDU_VM_STACK_OVERFLOW;
   }
+  if (arity == 1U) {
+    int64_t k0 = regs[new_base];
+    pudu_core_memo_t *ms = &tls_core_memo[pudu_memo_hash1(k0)];
+    if (ms->gen == memo_gen && ms->k0 == k0) {
+      fr[PUDU_DECODE_DST(insn)] = ms->val;
+      CDISPATCH();
+    }
+  } else if (arity == 2U) {
+    int64_t k0 = regs[new_base], k1 = regs[new_base + 1U];
+    pudu_core_memo_t *ms = &tls_core_memo[pudu_memo_hash2(k0, k1)];
+    if (ms->gen == memo_gen && ms->k0 == k0 && ms->k1 == k1) {
+      fr[PUDU_DECODE_DST(insn)] = ms->val;
+      CDISPATCH();
+    }
+  }
   pudu_vm_frame_t *f = &stack.frames[stack.depth++];
   f->return_pc = p;
   f->base_reg  = base;
@@ -748,6 +796,15 @@ c_call: {
 }
 c_ret: {
   int64_t rv = fr[PUDU_DECODE_SRC1(insn)];
+  if (arity == 1U) {
+    int64_t k0 = fr[0];
+    pudu_core_memo_t *ms = &tls_core_memo[pudu_memo_hash1(k0)];
+    ms->gen = memo_gen; ms->k0 = k0; ms->val = rv;
+  } else if (arity == 2U) {
+    int64_t k0 = fr[0], k1 = fr[1];
+    pudu_core_memo_t *ms = &tls_core_memo[pudu_memo_hash2(k0, k1)];
+    ms->gen = memo_gen; ms->k0 = k0; ms->k1 = k1; ms->val = rv;
+  }
   if (PUDU_UNLIKELY(stack.depth == 0)) {
     regs[0] = rv;
     return PUDU_VM_OK;
