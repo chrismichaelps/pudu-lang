@@ -312,6 +312,16 @@ mayMutateExpr (Located _ expr) = case expr of
   BinaryExpression a _ b -> mayMutateExpr a || mayMutateExpr b
   _ -> True
 
+{-| True iff evaluating this expression is guaranteed to yield a fresh temporary
+    or read-only constant register rather than aliasing an existing mutable variable. -}
+isFreshRegExpr :: Located Expression -> Bool
+isFreshRegExpr (Located _ expr) = case expr of
+  LiteralExpression _ -> True
+  UnaryExpression "-" _ -> True
+  BinaryExpression _ op _ -> op /= "="
+  IfExpression _ _ (Just _) -> True
+  _ -> False
+
 snapshotLeft :: Located Expression -> Word16 -> VmState -> Maybe (Word16, VmState)
 snapshotLeft right rL st
   | not (mayMutateExpr right) = Just (rL, st)
@@ -465,15 +475,12 @@ emitStatement depth outerKeys layout (Located _ statement) st = case statement o
     res <- emitInt depth outerKeys layout rhs st
     pure $ do
       (rVal, st1) <- res
-      case (mutability, locatedValue rhs) of
-        (Immutable, NameExpression _) -> copyBind st1 rVal
-        (Immutable, _) -> pure (Map.insert name (fromIntegral rVal) layout, st1)
-        _ -> copyBind st1 rVal
-   where
-    copyBind st1 rVal = do
-      (rSlot, st2) <- allocReg st1
-      let st3 = emitAt Nothing opMov rSlot rVal 0 st2
-      pure (Map.insert name (fromIntegral rSlot) layout, st3)
+      if mutability == Immutable && isFreshRegExpr rhs
+        then pure (Map.insert name (fromIntegral rVal) layout, st1)
+        else do
+          (rSlot, st2) <- allocReg st1
+          let st3 = emitAt Nothing opMov rSlot rVal 0 st2
+          pure (Map.insert name (fromIntegral rSlot) layout, st3)
   _ -> pure Nothing
 
 emitStmtExpr
