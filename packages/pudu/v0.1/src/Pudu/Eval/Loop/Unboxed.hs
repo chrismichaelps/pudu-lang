@@ -9,6 +9,7 @@ module Pudu.Eval.Loop.Unboxed
   , planRegion
   , platformIntValue
   , regionWrittenNames
+  , tryEvalPureIntFn
   ) where
 
 import Data.Bits (shiftL, (.|.))
@@ -19,7 +20,7 @@ import qualified Data.Map.Strict as Map
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
-import Data.Word (Word8, Word16, Word64)
+import Data.Word (Word8, Word16, Word32, Word64)
 import Foreign.Marshal.Alloc (alloca)
 import Foreign.Marshal.Array (allocaArray, peekArray, pokeArray, withArray)
 import Foreign.Ptr (Ptr)
@@ -55,12 +56,17 @@ import Pudu.Source (Span)
 foreign import ccall unsafe "pudu_vm_exec"
   c_pudu_vm_exec :: Ptr Word64 -> Ptr Int64 -> Int64 -> Ptr Int32 -> IO Int32
 
+foreign import ccall unsafe "pudu_vm_exec_call"
+  c_pudu_vm_exec_call :: Ptr Word64 -> Ptr Int64 -> Word32 -> Word32 -> Ptr Int32 -> IO Int32
+
 -- Opcode table matching `cbits/vm/pudu_vm_isa.h`.
-opHalt, opMov, opAdd, opSub, opMul, opDiv, opRem, opNeg :: Word8
+opHalt, opLoadImm, opMov, opAdd, opSub, opMul, opDiv, opRem, opNeg :: Word8
 opCmpLt, opCmpLe, opCmpGt, opCmpGe, opCmpEq, opCmpNe, opNot :: Word8
 opJz, opJnz, opJmp, opLoopBack :: Word8
 opBitAnd, opBitOr, opBitXor, opBitNot, opShl, opShr :: Word8
+opCall, opRet :: Word8
 opHalt     = 0
+opLoadImm  = 1
 opMov      = 2
 opAdd      = 3
 opSub      = 4
@@ -85,6 +91,8 @@ opBitXor   = 22
 opBitNot   = 23
 opShl      = 24
 opShr      = 25
+opCall     = 34
+opRet      = 36
 
 encodeInsn :: Word8 -> Word16 -> Word16 -> Word16 -> Word64
 encodeInsn op dst src1 src2 =
@@ -641,3 +649,269 @@ faultToEval env sp code =
    in action env
  where
   overflow op = abortAt (Just sp) overflowCode (overflowMessage PlatformSigned op) (Just overflowHelp)
+
+{-| Execute a pure self-recursive platform-Int function inside the C11 register-window
+    call engine (`pudu_vm_exec_call`) with zero Haskell heap allocations. Returns
+    `Nothing` to fall back to the general evaluator for unsupported syntax, tallying,
+    or stack-overflow diagnostics. -}
+tryEvalPureIntFn :: Closure -> [(Text, Value)] -> Evaluator (Maybe Value)
+tryEvalPureIntFn closure bindings = Evaluator $ \env ->
+  if envTally env /= Nothing || envDepth env >= callLimit
+    then pure (Done Nothing env)
+    else case (closureSelf closure, closureWitnesses closure, functionAsync fn, functionBody fn, traverse (platformIntValue . snd) bindings) of
+      (Nothing, [], False, Just (Located bodySpan body), Just argInts)
+        | length params == length argInts
+        , hasSelfCall fnName body -> do
+            let paramNames = map (locatedValue . parameterName) params
+                layout = Map.fromList (zip paramNames [0 ..])
+                initSt = RecState [] 0 (length paramNames) Map.empty []
+                Evaluator plan = case body of
+                  ExpressionBody expr -> emitRecExpr fnName (length paramNames) layout expr initSt
+                  BlockBody blk -> emitRecBlock fnName (length paramNames) layout blk initSt
+            planned <- plan env
+            case planned of
+              Done (Just (rRes, st1)) env1 ->
+                let st2 = recEmit Nothing opRet 0 rRes 0 st1
+                    stride = recNextReg st2
+                    maxD = min 512 (callLimit - envDepth env1)
+                    code = patchRecCalls stride (reverse (recRevCode st2)) (recCallSites st2)
+                 in if stride <= 0 || stride > 64 || maxD <= 1 || recPc st2 >= 65535
+                      then pure (Done Nothing env1)
+                      else do
+                        let regCap = stride * (maxD + 2)
+                        outcome <- withArray code $ \codePtr ->
+                          allocaArray regCap $ \regPtr ->
+                            alloca $ \faultPcPtr -> do
+                              pokeArray regPtr (map fromInteger argInts)
+                              fault <- c_pudu_vm_exec_call codePtr regPtr (fromIntegral regCap) (fromIntegral maxD) faultPcPtr
+                              case fault of
+                                0 -> do
+                                  rv <- peek regPtr
+                                  pure (Right (IntValue PlatformSigned (toInteger rv)))
+                                8 -> pure (Left Nothing) -- stack overflow -> fallback for exact diagnostic
+                                fcode -> do
+                                  fpc <- fromIntegral <$> peek faultPcPtr
+                                  let sp = Map.findWithDefault bodySpan fpc (recSpans st2)
+                                  stopped <- faultToEval env1 sp fcode
+                                  pure (Left (Just stopped))
+                        case outcome of
+                          Right val -> pure (Done (Just val) env1)
+                          Left Nothing -> pure (Done Nothing env1)
+                          Left (Just (Aborted d)) -> pure (Aborted d)
+                          Left (Just (Unwound u e)) -> pure (Unwound u e)
+                          Left (Just (Done v e)) -> pure (Done (Just v) e)
+              _ -> pure (Done Nothing env)
+      _ -> pure (Done Nothing env)
+ where
+  fn = closureFunction closure
+  fnName = locatedValue (functionName fn)
+  params = map locatedValue (functionParameters fn)
+
+data RecState = RecState
+  { recRevCode :: ![Word64]
+  , recPc :: !Int
+  , recNextReg :: !Int
+  , recSpans :: !(Map Int Span)
+  , recCallSites :: ![(Int, Word16, [Word16])]
+  }
+
+recAlloc :: RecState -> Maybe (Word16, RecState)
+recAlloc st
+  | recNextReg st >= 64 = Nothing
+  | otherwise = Just (fromIntegral (recNextReg st), st{recNextReg = recNextReg st + 1})
+
+recEmit :: Maybe Span -> Word8 -> Word16 -> Word16 -> Word16 -> RecState -> RecState
+recEmit mSpan op dst s1 s2 st =
+  let pc = recPc st
+      spans' = maybe (recSpans st) (\sp -> Map.insert pc sp (recSpans st)) mSpan
+   in st{recRevCode = encodeInsn op dst s1 s2 : recRevCode st, recPc = pc + 1, recSpans = spans'}
+
+recEmitImm :: Word16 -> Int64 -> RecState -> RecState
+recEmitImm dst imm st =
+  let st1 = recEmit Nothing opLoadImm dst 0 0 st
+   in st1{recRevCode = fromIntegral imm : recRevCode st1, recPc = recPc st1 + 1}
+
+recPatchJump :: Int -> Word8 -> Word16 -> Int -> RecState -> RecState
+recPatchJump patchPc op s1 targetPc st =
+  let idx = recPc st - 1 - patchPc
+      patched = encodeInsn op 0 s1 (fromIntegral targetPc)
+   in st{recRevCode = replaceAt idx patched (recRevCode st)}
+ where
+  replaceAt 0 v (_ : xs) = v : xs
+  replaceAt n v (x : xs) = x : replaceAt (n - 1) v xs
+  replaceAt _ _ [] = []
+
+patchRecCalls :: Int -> [Word64] -> [(Int, Word16, [Word16])] -> [Word64]
+patchRecCalls stride code sites = foldl patchOne code sites
+ where
+  patchOne arr (callPc, rDst, argRegs) =
+    let argMoves = [encodeInsn opMov (fromIntegral (stride + idx)) rArg 0 | (idx, rArg) <- zip [0 :: Int ..] argRegs]
+        callInsn = encodeInsn opCall rDst (fromIntegral stride) 0
+        startPc = callPc - length argRegs
+     in replaceSlice startPc (argMoves <> [callInsn]) arr
+  replaceSlice start vals xs =
+    let (pre, rest) = splitAt start xs
+     in pre <> vals <> drop (length vals) rest
+
+hasSelfCall :: Text -> FunctionBody -> Bool
+hasSelfCall name body = case body of
+  ExpressionBody e -> exprCalls e
+  BlockBody (Located _ (Block stmts mRes)) -> any stmtCalls stmts || maybe False exprCalls mRes
+ where
+  stmtCalls (Located _ s) = case s of
+    ExpressionStatement e -> exprCalls e
+    ReturnStatement (Just e) -> exprCalls e
+    DeclarationStatement (Located _ (BindingDeclaration _ _ _ _ e _)) -> exprCalls e
+    _ -> False
+  exprCalls (Located _ e) = case e of
+    CallExpression (Located _ (NameExpression (f :| []))) args -> f == name || any exprCalls args
+    UnaryExpression _ a -> exprCalls a
+    BinaryExpression a _ b -> exprCalls a || exprCalls b
+    IfExpression c (Located _ (Block ss mr)) me ->
+      exprCalls c || any stmtCalls ss || maybe False exprCalls mr || maybe False exprCalls me
+    BlockExpression (Located _ (Block ss mr)) -> any stmtCalls ss || maybe False exprCalls mr
+    _ -> False
+
+emitRecBool :: Text -> Int -> Map Text Int -> Located Expression -> RecState -> Evaluator (Maybe (Word16, RecState))
+emitRecBool fnName arity layout (Located _ expr) st = case expr of
+  LiteralExpression (Tree.BoolValue flag) -> pure $ do
+    (rDst, st1) <- recAlloc st
+    pure (rDst, recEmitImm rDst (if flag then 1 else 0) st1)
+  UnaryExpression "!" inner -> do
+    res <- emitRecBool fnName arity layout inner st
+    pure $ do
+      (r, st1) <- res
+      (rDst, st2) <- recAlloc st1
+      pure (rDst, recEmit Nothing opNot rDst r 0 st2)
+  BinaryExpression l op r
+    | Just cmpOp <- compareOpcode op -> do
+        lhs <- emitRecExpr fnName arity layout l st
+        case lhs of
+          Nothing -> pure Nothing
+          Just (rL, st1) -> do
+            rhs <- emitRecExpr fnName arity layout r st1
+            pure $ do
+              (rR, st2) <- rhs
+              (rDst, st3) <- recAlloc st2
+              pure (rDst, recEmit Nothing cmpOp rDst rL rR st3)
+    | op == "&&" -> do
+        lhs <- emitRecBool fnName arity layout l st
+        case lhs of
+          Nothing -> pure Nothing
+          Just (rL, st1) -> case recAlloc st1 of
+            Nothing -> pure Nothing
+            Just (rDst, st2) -> do
+              let st3 = recEmit Nothing opMov rDst rL 0 st2
+                  jzPc = recPc st3
+                  st4 = recEmit Nothing opJz 0 rL 0 st3
+              rhs <- emitRecBool fnName arity layout r st4
+              pure $ do
+                (rR, st5) <- rhs
+                let st6 = recEmit Nothing opMov rDst rR 0 st5
+                pure (rDst, recPatchJump jzPc opJz rL (recPc st6) st6)
+    | op == "||" -> do
+        lhs <- emitRecBool fnName arity layout l st
+        case lhs of
+          Nothing -> pure Nothing
+          Just (rL, st1) -> case recAlloc st1 of
+            Nothing -> pure Nothing
+            Just (rDst, st2) -> do
+              let st3 = recEmit Nothing opMov rDst rL 0 st2
+                  jnzPc = recPc st3
+                  st4 = recEmit Nothing opJnz 0 rL 0 st3
+              rhs <- emitRecBool fnName arity layout r st4
+              pure $ do
+                (rR, st5) <- rhs
+                let st6 = recEmit Nothing opMov rDst rR 0 st5
+                pure (rDst, recPatchJump jnzPc opJnz rL (recPc st6) st6)
+  _ -> pure Nothing
+
+emitRecExpr :: Text -> Int -> Map Text Int -> Located Expression -> RecState -> Evaluator (Maybe (Word16, RecState))
+emitRecExpr fnName arity layout (Located sp expr) st = case expr of
+  LiteralExpression lit -> do
+    selected <- integerKindAt sp
+    pure $ do
+      num <- platformIntValue (integerLiteralValue selected lit)
+      (rDst, st1) <- recAlloc st
+      pure (rDst, recEmitImm rDst (fromInteger num) st1)
+  NameExpression (n :| []) -> pure $ do
+    pos <- Map.lookup n layout
+    pure (fromIntegral pos, st)
+  UnaryExpression op operand | op `elem` ["-", "~"] -> do
+    res <- emitRecExpr fnName arity layout operand st
+    pure $ do
+      (rOp, st1) <- res
+      (rDst, st2) <- recAlloc st1
+      let opc = if op == "-" then opNeg else opBitNot
+      pure (rDst, recEmit (Just sp) opc rDst rOp 0 st2)
+  BinaryExpression l op r
+    | Just aOp <- arithOpcode op -> do
+        lhs <- emitRecExpr fnName arity layout l st
+        case lhs of
+          Nothing -> pure Nothing
+          Just (rL, st1) -> do
+            rhs <- emitRecExpr fnName arity layout r st1
+            pure $ do
+              (rR, st2) <- rhs
+              (rDst, st3) <- recAlloc st2
+              pure (rDst, recEmit (Just sp) aOp rDst rL rR st3)
+  IfExpression cond thenBlk (Just elseExpr) -> do
+    test <- emitRecBool fnName arity layout cond st
+    case test of
+      Nothing -> pure Nothing
+      Just (rCond, st1) -> case recAlloc st1 of
+        Nothing -> pure Nothing
+        Just (rDst, st2) -> do
+          let jzPc = recPc st2
+              st3 = recEmit Nothing opJz 0 rCond 0 st2
+          taken <- emitRecBlock fnName arity layout thenBlk st3
+          case taken of
+            Just (rT, st4) -> do
+              let st5 = recEmit Nothing opMov rDst rT 0 st4
+                  jmpPc = recPc st5
+                  st6 = recEmit Nothing opJmp 0 0 0 st5
+                  st7 = recPatchJump jzPc opJz rCond (recPc st6) st6
+              alt <- emitRecExpr fnName arity layout elseExpr st7
+              pure $ do
+                (rE, st8) <- alt
+                let st9 = recEmit Nothing opMov rDst rE 0 st8
+                pure (rDst, recPatchJump jmpPc opJmp 0 (recPc st9) st9)
+            Nothing -> pure Nothing
+  BlockExpression blk -> emitRecBlock fnName arity layout blk st
+  CallExpression (Located _ (NameExpression (callee :| []))) args
+    | callee == fnName && length args == arity -> do
+        argRes <- emitRecArgs args st
+        pure $ do
+          (argRegs, st1) <- argRes
+          (rDst, st2) <- recAlloc st1
+          -- Reserve `arity` placeholder slots for argument moves + 1 slot for OP_CALL
+          let stPad = foldl (\acc _ -> recEmit Nothing opMov 0 0 0 acc) st2 argRegs
+              callPc = recPc stPad
+              st3 = recEmit (Just sp) opCall rDst 0 0 stPad
+          pure (rDst, st3{recCallSites = (callPc, rDst, argRegs) : recCallSites st3})
+  _ -> pure Nothing
+ where
+  emitRecArgs [] cur = pure (Just ([], cur))
+  emitRecArgs (e : es) cur = do
+    first <- emitRecExpr fnName arity layout e cur
+    case first of
+      Nothing -> pure Nothing
+      Just (r, cur1) -> do
+        rest <- emitRecArgs es cur1
+        pure ((\(rs, cur2) -> (r : rs, cur2)) <$> rest)
+
+emitRecBlock :: Text -> Int -> Map Text Int -> Located Block -> RecState -> Evaluator (Maybe (Word16, RecState))
+emitRecBlock fnName arity layout (Located _ (Block stmts mRes)) st = go layout st stmts
+ where
+  go curLayout curSt [] = case mRes of
+    Just e -> emitRecExpr fnName arity curLayout e curSt
+    Nothing -> pure Nothing
+  go curLayout curSt (Located _ stmt : rest) = case stmt of
+    DeclarationStatement (Located _ (BindingDeclaration _ Immutable (Located _ name) _ rhs _)) -> do
+      res <- emitRecExpr fnName arity curLayout rhs curSt
+      case res of
+        Nothing -> pure Nothing
+        Just (rVal, st1) -> go (Map.insert name (fromIntegral rVal) curLayout) st1 rest
+    ReturnStatement (Just e) | null rest && mRes == Nothing ->
+      emitRecExpr fnName arity curLayout e curSt
+    _ -> pure Nothing
