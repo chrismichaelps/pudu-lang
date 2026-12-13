@@ -28,7 +28,7 @@ one set of `E7002`/`E7004`/`E7005` diagnostics.
 The C11 VM is organized into strict acyclic dependency layers under `cbits/vm/`:
 Layer 0 (`pudu_vm_isa.h`), Layer 1 (`pudu_vm_arena.h`, `pudu_vm_value.h`),
 Layer 2 (`pudu_vm_ops.h`, `pudu_vm_frames.h`), Layer 3 (`pudu_vm_core.c`),
-and Layer 4 domain kernels (`pudu_vm_html.c`, `pudu_vm_http.c`, `pudu_vm_json.c`).
+and Layer 4 domain kernels (`pudu_vm_html.c`, `pudu_vm_http.c`, `pudu_vm_json.c`, `pudu_vm_str.c`).
 
 ## Algorithm and invariants
 

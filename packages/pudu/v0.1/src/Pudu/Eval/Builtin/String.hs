@@ -73,8 +73,8 @@ callStringMethod spanValue method receiver arguments = case receiver of
     (StringSlice, [IntValue _ from, IntValue _ to]) -> slice text from to
     (StringEscapeHtml, []) -> pure (StrValue (escapeHtmlText text))
     (StringTrim, []) -> pure (StrValue (Text.strip text))
-    (StringToUpper, []) -> pure (StrValue (Text.toUpper text))
-    (StringToLower, []) -> pure (StrValue (Text.toLower text))
+    (StringToUpper, []) -> pure (StrValue (asciiUpperFast text))
+    (StringToLower, []) -> pure (StrValue (asciiLowerFast text))
     (StringReplace, [StrValue needle, StrValue replacement])
       | Text.null needle -> pure (StrValue text)
       | otherwise -> pure (StrValue (Text.replace needle replacement text))
@@ -365,6 +365,40 @@ indexOfText text needle
 
 foreign import ccall unsafe "pudu_vm_html_escape"
   c_pudu_vm_html_escape :: Ptr Word8 -> Int64 -> Ptr Word8 -> Int64 -> IO Int64
+
+foreign import ccall unsafe "pudu_vm_ascii_lower"
+  c_pudu_vm_ascii_lower :: Ptr Word8 -> Int64 -> Ptr Word8 -> Int64 -> IO Int64
+
+foreign import ccall unsafe "pudu_vm_ascii_upper"
+  c_pudu_vm_ascii_upper :: Ptr Word8 -> Int64 -> Ptr Word8 -> Int64 -> IO Int64
+
+asciiLowerFast :: Text -> Text
+asciiLowerFast text
+  | Text.null text = text
+  | otherwise = unsafeDupablePerformIO $ do
+      let raw = Encoding.encodeUtf8 text
+      BSU.unsafeUseAsCStringLen raw $ \(srcPtr, srcLen) -> do
+        (out, status) <- BSI.createAndTrim' srcLen $ \dstPtr -> do
+          written <- c_pudu_vm_ascii_lower (castPtr srcPtr) (fromIntegral srcLen) dstPtr (fromIntegral srcLen)
+          pure (0, if written > 0 then fromIntegral written else 0, written)
+        case status of
+          (-1) -> pure text
+          (-2) -> pure (Text.toLower text)
+          _    -> pure (Encoding.decodeUtf8Lenient out)
+
+asciiUpperFast :: Text -> Text
+asciiUpperFast text
+  | Text.null text = text
+  | otherwise = unsafeDupablePerformIO $ do
+      let raw = Encoding.encodeUtf8 text
+      BSU.unsafeUseAsCStringLen raw $ \(srcPtr, srcLen) -> do
+        (out, status) <- BSI.createAndTrim' srcLen $ \dstPtr -> do
+          written <- c_pudu_vm_ascii_upper (castPtr srcPtr) (fromIntegral srcLen) dstPtr (fromIntegral srcLen)
+          pure (0, if written > 0 then fromIntegral written else 0, written)
+        case status of
+          (-1) -> pure text
+          (-2) -> pure (Text.toUpper text)
+          _    -> pure (Encoding.decodeUtf8Lenient out)
 
 escapeHtmlText :: Text -> Text
 escapeHtmlText text
