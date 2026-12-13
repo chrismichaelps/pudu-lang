@@ -1,21 +1,27 @@
+{-# LANGUAGE ForeignFunctionInterface #-}
 {-| @Eval.Csv — reads separated records out of bytes natively. -}
 module Pudu.Eval.Csv
   ( callCsvRecords
   , scanRecords
   ) where
 
-import Data.Bits ((.&.))
 import qualified Data.ByteString as ByteString
 import qualified Data.ByteString.Unsafe as Unsafe
+import Data.Int (Int64)
 import qualified Data.Sequence as Seq
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import Data.Word (Word8)
+import Foreign.Ptr (Ptr, castPtr)
+import System.IO.Unsafe (unsafeDupablePerformIO)
 
 import Pudu.Eval.Env (Evaluator, abortAt)
 import Pudu.Eval.Value (Value (..), intOf)
 import Pudu.Source (Span)
+
+foreign import ccall unsafe "pudu_vm_utf8_count"
+  c_pudu_vm_utf8_count :: Ptr Word8 -> Int64 -> IO Int64
 
 {-| `csvRecords(buffer, delimiter)`: the complete records at the front of a
     buffer, the bytes and the characters they span, or `None` when one of them
@@ -121,11 +127,14 @@ carriageReturn = 13
 quoteBytes :: ByteString.ByteString
 quoteBytes = ByteString.singleton quote
 
-{-| The characters valid UTF-8 bytes encode: every byte that does not continue
-    a sequence begins one. -}
+{-| The characters valid UTF-8 bytes encode, counted eight bytes at a time
+    in `cbits/vm/pudu_vm_str.c`. -}
 characterCount :: ByteString.ByteString -> Int
-characterCount =
-  ByteString.foldl' (\total byte -> if byte .&. 0xC0 == 0x80 then total else total + 1) 0
+characterCount bytes
+  | ByteString.null bytes = 0
+  | otherwise = fromIntegral $ unsafeDupablePerformIO $
+      Unsafe.unsafeUseAsCStringLen bytes $ \(ptr, len) ->
+        c_pudu_vm_utf8_count (castPtr ptr) (fromIntegral len)
 
 {-| The delimiter as the byte the scan compares, when it is one byte that is
     not a quote or a line ending. -}

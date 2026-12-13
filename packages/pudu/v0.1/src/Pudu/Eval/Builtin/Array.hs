@@ -1,3 +1,4 @@
+{-# LANGUAGE ForeignFunctionInterface #-}
 {-| @Program.Eval.Builtin.Array — array method dispatch and higher-order callbacks -}
 module Pudu.Eval.Builtin.Array
   ( Apply
@@ -6,8 +7,13 @@ module Pudu.Eval.Builtin.Array
 
 import Control.Monad (foldM)
 import Data.Foldable (toList)
+import Data.Int (Int32, Int64)
+import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import Foreign.Marshal.Array (peekArray, withArrayLen)
+import Foreign.Ptr (Ptr)
+import System.IO.Unsafe (unsafeDupablePerformIO)
 
 import Pudu.Eval.Array
   ( arrayConcat
@@ -24,8 +30,20 @@ import Pudu.Eval.Array
   )
 import Pudu.Eval.Env (Evaluator (..), abortAt)
 import Pudu.Eval.Sort (sortWith)
-import Pudu.Eval.Value (ArrayMethod (..), Value (..), intOf)
+import Pudu.Eval.Value (ArrayMethod (..), Closure (..), Value (..), intOf)
+import Pudu.Frontend.Syntax.Located (Located (..))
+import Pudu.Frontend.Syntax.Tree
+  ( Block (..)
+  , Expression (..)
+  , Function (..)
+  , FunctionBody (..)
+  , Parameter (..)
+  )
+import Pudu.IntegerLiteral (IntegerKind (..))
 import Pudu.Source (Span)
+
+foreign import ccall unsafe "pudu_vm_sort_i64"
+  c_pudu_vm_sort_i64 :: Ptr Int64 -> Int64 -> Int32 -> IO ()
 
 type Apply = Span -> Value -> [Value] -> Evaluator Value
 
@@ -116,12 +134,51 @@ callArrayMethod apply spanValue method receiver arguments = case method of
     _ -> wrongArity "reduce" 2
   ArraySortBy -> case arguments of
     [closureValue] -> case receiver of
-      ArrayValue elements -> do
-        ordered <- sortWith (goesBefore closureValue) (toList elements)
-        pure (ArrayValue (Seq.fromList ordered))
+      ArrayValue elements -> case fastSortPlatformInts closureValue elements of
+        Just sorted -> pure (ArrayValue sorted)
+        Nothing -> do
+          ordered <- sortWith (goesBefore closureValue) (toList elements)
+          pure (ArrayValue (Seq.fromList ordered))
       _ -> abortAt (Just spanValue) "E7001" "not an array" Nothing
     _ -> wrongArity "sortBy" 1
  where
+  fastSortPlatformInts :: Value -> Seq.Seq Value -> Maybe (Seq.Seq Value)
+  fastSortPlatformInts (FunctionValue closure) elements = do
+    desc <- directIntComparator closure
+    raw <- traverse toInt64 (toList elements)
+    let sorted = unsafeDupablePerformIO $
+          withArrayLen raw $ \len ptr -> do
+            c_pudu_vm_sort_i64 ptr (fromIntegral len) (if desc then 1 else 0)
+            peekArray len ptr
+    pure (Seq.fromList (map (IntValue PlatformSigned . toInteger) sorted))
+  fastSortPlatformInts _ _ = Nothing
+
+  toInt64 (IntValue PlatformSigned n)
+    | n >= toInteger (minBound :: Int64), n <= toInteger (maxBound :: Int64) = Just (fromInteger n)
+  toInt64 _ = Nothing
+
+  directIntComparator closure
+    | let fn = closureFunction closure
+    , not (functionAsync fn)
+    , null (closureWitnesses closure)
+    , closureSelf closure == Nothing
+    , [Located _ p1, Located _ p2] <- functionParameters fn
+    , Just (Located _ body) <- functionBody fn =
+        let n1 = locatedValue (parameterName p1)
+            n2 = locatedValue (parameterName p2)
+            expr = case body of
+              ExpressionBody e -> Just (locatedValue e)
+              BlockBody (Located _ (Block [] (Just e))) -> Just (locatedValue e)
+              _ -> Nothing
+         in case expr of
+              Just (BinaryExpression (Located _ (NameExpression (a :| []))) "<" (Located _ (NameExpression (b :| []))))
+                | a == n1 && b == n2 -> Just False
+                | a == n2 && b == n1 -> Just True
+              Just (BinaryExpression (Located _ (NameExpression (a :| []))) ">" (Located _ (NameExpression (b :| []))))
+                | a == n1 && b == n2 -> Just True
+                | a == n2 && b == n1 -> Just False
+              _ -> Nothing
+  directIntComparator _ = Nothing
   goesBefore closureValue left right = do
     result <- apply spanValue closureValue [left, right]
     case result of

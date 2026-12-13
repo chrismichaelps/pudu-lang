@@ -168,3 +168,51 @@ int64_t pudu_vm_memfind(
   }
   return -1;
 }
+
+/* Backward byte-sequence search returning the last 0-based byte offset,
+ * `hay_len` for an empty needle, or -1 when absent. */
+int64_t pudu_vm_memfind_last(
+    const uint8_t * restrict hay,
+    int64_t hay_len,
+    const uint8_t * restrict needle,
+    int64_t needle_len)
+{
+  if (needle_len <= 0) return hay_len < 0 ? 0 : hay_len;
+  if (hay_len < needle_len || !hay || !needle) return -1;
+  size_t hlen = (size_t)hay_len;
+  size_t nlen = (size_t)needle_len;
+  uint8_t first = needle[0];
+  size_t pos = hlen - nlen;
+  for (;;) {
+    if (hay[pos] == first && (nlen == 1 || memcmp(hay + pos + 1, needle + 1, nlen - 1) == 0)) {
+      return (int64_t)pos;
+    }
+    if (pos == 0) return -1;
+    pos--;
+  }
+}
+
+/* SWAR UTF-8 scalar counter: counts bytes where `(b & 0xC0) != 0x80`
+ * (every leading byte of a valid UTF-8 sequence) eight bytes at a time. */
+int64_t pudu_vm_utf8_count(const uint8_t * restrict src, int64_t src_len) {
+  if (src_len <= 0 || !src) return 0;
+  size_t len = (size_t)src_len;
+  size_t i = 0;
+  size_t cont = 0;
+
+  while (i + 8 <= len) {
+    uint64_t w = pudu_load_u64(src + i);
+    /* A continuation byte has bit7 = 1 and bit6 = 0: (w & 0x80..) & (~(w << 1) & 0x80..). */
+    uint64_t is_cont = (w & 0x8080808080808080ULL) & (~(w << 1) & 0x8080808080808080ULL);
+#if defined(__GNUC__) || defined(__clang__)
+    cont += (size_t)__builtin_popcountll(is_cont);
+#else
+    cont += (size_t)(((is_cont >> 7) * 0x0101010101010101ULL) >> 56);
+#endif
+    i += 8;
+  }
+  for (; i < len; i++) {
+    if ((src[i] & 0xC0U) == 0x80U) cont++;
+  }
+  return (int64_t)(len - cont);
+}

@@ -736,6 +736,7 @@ library
                    cbits/vm/pudu_vm_json.c
                    cbits/vm/pudu_vm_str.c
                    cbits/vm/pudu_vm_checksum.c
+                   cbits/vm/pudu_vm_sort.c
   cc-options:       -O3
   extra-libraries:  ffi
   build-depends:
