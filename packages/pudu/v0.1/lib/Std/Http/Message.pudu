@@ -78,9 +78,9 @@ export fn parseHead(head: Str) -> Result[Http.Request, MessageError] {
 /// is what reports it.
 @since("0.1.4")
 export fn requestVersion(head: Str) -> Http.Version {
-  let lines = headLines(head)
-  if lines.length() == 0 { return Http.Http11 }
-  match parseRequestLine(lines[0]) {
+  let line = firstLine(head)
+  if line.length() == 0 { return Http.Http11 }
+  match parseRequestLine(line) {
     case Ok(parts) => Http.versionFrom(parts[2])
     case Err(_) => Http.Http11
   }

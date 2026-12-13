@@ -1,3 +1,4 @@
+{-# LANGUAGE ForeignFunctionInterface #-}
 {-| @Eval.Json — decodes JSON text into `Std.Json` values and writes them back natively. -}
 module Pudu.Eval.Json
   ( callJsonDecode
@@ -11,15 +12,19 @@ import Data.Bits (shiftL, (.|.))
 import qualified Data.ByteString as ByteString
 import qualified Data.ByteString.Builder as Builder
 import qualified Data.ByteString.Char8 as Char8
+import qualified Data.ByteString.Internal as BSI
 import qualified Data.ByteString.Lazy as LazyByteString
 import qualified Data.ByteString.Unsafe as Unsafe
 import Data.Foldable (toList)
+import Data.Int (Int64)
 import qualified Data.Sequence as Seq
 import Data.Char (chr)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import Data.Word (Word8)
+import Foreign.Ptr (Ptr, castPtr)
+import System.IO.Unsafe (unsafeDupablePerformIO)
 
 import Pudu.Eval.Env (Evaluator, abortAt)
 import Pudu.Eval.Value (Value (..), intOf)
@@ -91,28 +96,23 @@ encodeValue pretty = valueAt 0
 
   lineAt depth = Builder.char7 '\n' <> mconcat (replicate depth (Builder.string7 "  "))
 
-{-| Text written as a JSON string. The characters that need no escape are
-    written as one run up to the next that does. -}
+foreign import ccall unsafe "pudu_vm_json_escape"
+  c_pudu_vm_json_escape :: Ptr Word8 -> Int64 -> Ptr Word8 -> Int64 -> IO Int64
+
+{-| Text written as a JSON string using the SWAR 64-bit C11 escaper. -}
 quoted :: Text -> Builder.Builder
-quoted content = Builder.char7 '"' <> runs content <> Builder.char7 '"'
- where
-  runs remaining = case Text.break needsEscape remaining of
-    (plain, rest) ->
-      Encoding.encodeUtf8Builder plain <> case Text.uncons rest of
-        Nothing -> mempty
-        Just (character, after) -> escaped character <> runs after
-
-  needsEscape character = character < ' ' || character == '"' || character == '\\'
-
-  escaped character = case character of
-    '\b' -> Builder.string7 "\\b"
-    '\f' -> Builder.string7 "\\f"
-    '\n' -> Builder.string7 "\\n"
-    '\r' -> Builder.string7 "\\r"
-    '\t' -> Builder.string7 "\\t"
-    '"' -> Builder.string7 "\\\""
-    '\\' -> Builder.string7 "\\\\"
-    _ -> Builder.string7 "\\u00" <> Builder.word8HexFixed (fromIntegral (fromEnum character))
+quoted content
+  | Text.null content = Builder.string7 "\"\""
+  | otherwise =
+      let raw = Encoding.encodeUtf8 content
+          body = unsafeDupablePerformIO $
+            Unsafe.unsafeUseAsCStringLen raw $ \(srcPtr, srcLen) -> do
+              let cap = srcLen * 6
+              escaped <- BSI.createUptoN cap $ \dstPtr -> do
+                written <- c_pudu_vm_json_escape (castPtr srcPtr) (fromIntegral srcLen) dstPtr (fromIntegral cap)
+                pure (if written < 0 then 0 else fromIntegral written)
+              pure (if ByteString.null escaped then raw else escaped)
+       in Builder.char7 '"' <> Builder.byteString body <> Builder.char7 '"'
 
 {-| The most lists and objects one value may nest, as `Std.Json` bounds them. -}
 maxDepth :: Int

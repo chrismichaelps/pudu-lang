@@ -109,6 +109,7 @@ classifyEntry tokens = case afterLabel (dropWhile isEndOfFile tokens) of
     {-| fn and async only declare when followed by an identifier; otherwise expression. -}
     Keyword KwFn | not (namesFunction rest) -> ExpressionEntry
     Keyword KwAsync | not (asyncDeclares rest) -> ExpressionEntry
+    Identifier "template" | namesFunction rest -> DeclarationEntry
     Keyword keyword | isDeclarationKeyword keyword -> DeclarationEntry
     Keyword keyword | isStatementKeyword keyword -> StatementEntry
     _ -> if isTopLevelAssignment tokens then StatementEntry else ExpressionEntry
@@ -279,21 +280,23 @@ submitEntryUsing runtimeContext publish session entry = do
           staticallyValid = not (hasErrors compiled)
           acceptedSession = case runtimeContext of
             Nothing -> commit session candidate kind
-            Just _ -> candidate
-              { sessionStatements = sessionStatements candidate <> [entry | kind == ExpressionEntry]
-              , sessionRetainedTypes = retainedTypes result
-              , sessionDependencies = dependencies
-              }
+            Just _ ->
+              let retained = if kind == ExpressionEntry then sessionRetainedTypes session else retainedTypes result
+               in candidate
+                    { sessionRetainedTypes = retained
+                    , sessionDependencies = dependencies
+                    }
           publishOutcome outcome = publish $
             if hasErrors (outcomeDiagnostics outcome) then session else acceptedSession
           contextCompatible = null (sessionStatements session)
-            || (kind /= ImportEntry
-                && (kind /= DeclarationEntry || declarationUpdateAllowed entryStart (Text.length entry) result)
-                && show (sessionDependencies session) == show dependencies)
+            || kind == ImportEntry
+            || (kind == DeclarationEntry && declarationUpdateAllowed entryStart (Text.length entry) result)
+            || show (sessionDependencies session) == show dependencies
+          reuseDeclarations = kind /= ImportEntry && kind /= DeclarationEntry && not (null (sessionStatements session))
       evaluation <- if not staticallyValid then pure Nothing else case runtimeContext of
         Nothing -> evaluateFor dependencies result
         Just context -> evaluateEntry context (sessionRetainedTypes session) contextCompatible
-          (kind == StatementEntry || kind == ExpressionEntry) (kind /= DeclarationEntry && not (null (sessionStatements session))) entryStart (Text.length entry) dependencies result publishOutcome
+          (kind == StatementEntry || kind == ExpressionEntry) reuseDeclarations entryStart (Text.length entry) dependencies result publishOutcome
       let runtime = maybe [] outcomeDiagnostics evaluation
           diagnostics = compiled <> runtime
           accepted = staticallyValid && not (hasErrors runtime) && case evaluation of
@@ -435,11 +438,14 @@ extractEntryName kind text = do
       | symbolText symbol `elem` [")", "]", "}"] -> countAt (max 0 (depth - 1)) total rest
     Keyword keyword | depth == 0 && keyword `elem` [KwFn, KwConst, KwType, KwTrait, KwMacro] ->
       countAt depth (total + 1) rest
+    Identifier "template" | depth == 0 && namesFunction rest ->
+      countAt depth (total + 1) rest
     _ -> countAt depth total rest
   declaration (token : rest) = case tokenKind token of
     Keyword keyword | keyword `elem` [KwExport, KwAsync, KwComptime] -> declaration rest
     Keyword KwUnsafe -> declaration (afterCapabilities rest)
     Keyword keyword | keyword `elem` [KwFn, KwConst, KwType, KwTrait, KwMacro] -> named rest
+    Identifier "template" -> named rest
     _ -> Nothing
   declaration [] = Nothing
   binding (token : rest) = case tokenKind token of

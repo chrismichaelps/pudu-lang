@@ -109,3 +109,7 @@ Resolved Grill Log: canonical identity and subject-sensitive refutability must a
 Compare named sum identity and recursive fields in sameValue. A canonical internal record-pattern descriptor (::sum::, owner, label) selects only NamedSumValue with that exact identity. Anonymous field patterns and raw host short-tag patterns preserve compatibility; executable ordinary-record owner symbols and positional patterns cannot match named sums.
 
 Resolved Grill Log: represent named sums independently of ordinary records and positional sums. Preserve existing field order and public labels. Source publication follows in its own tested partition. See [[Named Sum Value Delivery]].
+
+## Unit tuple pattern
+
+`TuplePattern []` matches `UnitValue` as well as `TupleValue []`, keeping empty tuple patterns consistent with unit values across the evaluator and native lowering.

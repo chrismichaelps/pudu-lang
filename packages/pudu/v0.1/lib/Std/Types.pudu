@@ -385,3 +385,27 @@ export template FnAsyncReturnOk[F] {
 export template FnAsyncReturnErr[F] {
   ReturnType[F] extends Task[Result[_, infer E]] ? E : Never
 }
+
+/// Mark only the fields of `T` listed in `K` as `mut`.
+@since("0.1.5")
+export template MutableKeys[T, K] {
+  SetMutable[T, K]
+}
+
+/// Mark only the fields of `T` listed in `K` as immutable.
+@since("0.1.5")
+export template ReadonlyKeys[T, K] {
+  SetReadonly[T, K]
+}
+
+/// Wrap `T` in `Option[T]` idempotently without producing `Option[Option[T]]`.
+@since("0.1.5")
+export template Nullable[T] {
+  WrapOption[T]
+}
+
+/// Unwrap one `Option[U]` layer into `U`, leaving non-optional types unchanged.
+@since("0.1.5")
+export template NonNullable[T] {
+  T extends Option[infer U] ? U : T
+}

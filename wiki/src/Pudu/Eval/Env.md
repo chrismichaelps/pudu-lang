@@ -135,8 +135,13 @@ DEPTH 0.45 (MEDIUM). It keeps one concern out of [[Evaluator]], which would othe
 
 - **Q:** Update a binding by testing membership and then inserting? **A:** No. _Rationale:_ that
   walked each frame's map twice per assignment (#423); `alterF` replaces the value in the walk that
-  finds it. `lookupLocal` answers from the frames calls and blocks pushed, so a dotted read can tell
-  a local from a module member without searching module scope.
+  finds it. `lookupLocal` answers from the frames calls and blocks pushed, using `envFrameCount` in
+  O(1) instead of `length (envFrames env)`, so a dotted read can tell a local from a module member
+  without traversing the entire call stack.
+- **Q:** Snapshot every local frame before restricting keys in `capturedFrames`? **A:** No.
+  _Rationale:_ looking up only the keys in `reachable` directly across local frames produces the exact
+  same captured map while avoiding O(V) snapshots of unreachable sibling locals. _Rejected:_ full
+  `mapM frameSnapshot locals` followed by `Map.restrictKeys`.
 - **Q:** Where does a run keep compiled bodies? **A:** In `envCompiledBodies`, set only by a
   program's run; `Nothing` everywhere else, so compile-time evaluation stays on the tree walker.
   `lookupModule` answers from module scope alone, which is what lets [[Eval Compile]] resolve a

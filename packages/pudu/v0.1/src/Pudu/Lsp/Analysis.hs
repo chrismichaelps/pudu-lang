@@ -23,7 +23,16 @@ import Pudu.Doc (DocIndex, buildIndexFrom)
 import Pudu.Frontend.Expand (expandModule)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (moduleNameText, moduleQualifier)
-import Pudu.Frontend.Syntax.Tree (Declaration (..), Import (..), Module (..), Template (..), Visibility (Exported))
+import Pudu.Frontend.Syntax.Tree
+  ( Declaration (..)
+  , Function (..)
+  , Impl (..)
+  , Import (..)
+  , Module (..)
+  , Parameter (..)
+  , Template (..)
+  , Visibility (Exported)
+  )
 import Pudu.Frontend.Token (Token (..), TokenKind (..))
 import Pudu.Semantic (Resolution, resolveModule, resolveModuleWith)
 import Pudu.Type (TypeInfo, deriveDefinitionTypes, overlayTypes)
@@ -106,6 +115,7 @@ analyseOver overlay root uri content = do
             , sourceName dependency /= sourceName source
             ]
       , analysisTemplates = collectVisibleTemplates source (snd recovered) program
+      , analysisCallableParams = collectCallableParams (snd recovered) program
       }
 
 {-| The document as written, when it uses derive syntax: its tree with the
@@ -317,3 +327,49 @@ docCommentAbove content sp =
   stripDocPrefix ln =
     let after = fromMaybe "" (Text.stripPrefix "///" (Text.stripStart ln))
      in fromMaybe after (Text.stripPrefix " " after)
+
+{-| Collect parameter names (excluding leading `self`) for every function and
+    method visible to this document, both local and imported. -}
+collectCallableParams :: Maybe Module -> ProgramResult -> Map Text [Text]
+collectCallableParams maybeMod program = case maybeMod of
+  Nothing -> Map.empty
+  Just modVal ->
+    let localMap = moduleCallables False modVal
+        importedMap = Map.unions (map fromImport (moduleImports modVal))
+     in Map.union localMap importedMap
+ where
+  paramList fn =
+    case map (locatedValue . parameterName . locatedValue) (functionParameters fn) of
+      "self" : rest -> rest
+      names -> names
+  moduleCallables exportedOnly modTree =
+    Map.fromList
+      ( [ (locatedValue (functionName fn), paramList fn)
+        | Located _ (FunctionDeclaration fn) <- moduleDeclarations modTree
+        , not exportedOnly || functionVisibility fn == Exported
+        ]
+          <> [ (locatedValue (functionName fn), paramList fn)
+             | Located _ (ImplDeclaration imp) <- moduleDeclarations modTree
+             , Located _ fn <- implFunctions imp
+             ]
+      )
+  fromImport (Located _ imp) =
+    let targetMod = locatedValue (importModule imp)
+     in case Map.lookup targetMod (programNamedSources program) of
+          Nothing -> Map.empty
+          Just depSource ->
+            case snd (recoveredSyntax depSource) of
+              Nothing -> Map.empty
+              Just depMod ->
+                let exported = moduleCallables True depMod
+                 in case importItems imp of
+                      [] ->
+                        let qual = maybe (moduleQualifier targetMod) locatedValue (importAlias imp)
+                            qualified = Map.mapKeys (\k -> qual <> "." <> k) exported
+                         in Map.union qualified exported
+                      items ->
+                        Map.fromList
+                          [ (nm, ps)
+                          | Located _ nm <- items
+                          , Just ps <- [Map.lookup nm exported]
+                          ]

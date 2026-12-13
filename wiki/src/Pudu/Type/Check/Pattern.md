@@ -178,3 +178,7 @@ nested bindings. [[Program Graph Spec]]
 `bindPattern` records each binding pattern's subject type at the binder's own span with `recordExpression`, so the ownership walk can ask whether that binder owns a value needing drop. Wildcards record nothing.
 
 Resolved Grill Log: the binder span is the identity the ownership walk and both engines use; the pattern's whole span is not a binder.
+
+## Unit tuple pattern
+
+`TuplePattern []` unifies directly against `UnitTypeValue` instead of `TupleTypeValue []`, allowing `case () => ...` and nested `case Ok(Some(())) => ...` patterns to typecheck cleanly.

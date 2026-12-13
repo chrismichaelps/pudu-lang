@@ -122,6 +122,9 @@ bindPattern declared rigid (Located patternSpan pattern') subjectType = case pat
     _ <- unify patternSpan subjectType lowerType
     _ <- unify patternSpan subjectType upperType
     pure ()
+  TuplePattern [] -> do
+    _ <- unify patternSpan subjectType UnitTypeValue
+    pure ()
   TuplePattern members -> do
     memberTypes <- mapM (const freshVariable) members
     _ <- unify patternSpan subjectType (TupleTypeValue memberTypes)

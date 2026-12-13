@@ -1,3 +1,4 @@
+{-# LANGUAGE ForeignFunctionInterface #-}
 {-| @Eval.TextView.Module — byte-addressed reads of a Str for Std.StringView -}
 module Pudu.Eval.TextView
   ( callTextByteAt
@@ -14,16 +15,24 @@ module Pudu.Eval.TextView
   ) where
 
 import Data.Bits ((.&.))
+import qualified Data.ByteString.Unsafe as BSU
+import Data.Int (Int64)
 import qualified Data.Text as Text
 import qualified Data.Text.Array as TextArray
+import qualified Data.Text.Encoding as Encoding
 import Data.Text.Internal (Text (..))
 import Data.Text.Internal.Search (indices)
 import Data.Text.Unsafe (Iter (..), dropWord8, iter, lengthWord8, takeWord8)
+import Foreign.Ptr (Ptr, castPtr)
 import Pudu.Eval.Env (Evaluator, abortAt)
 import Pudu.Eval.Value (Value (..), intOf)
 import Pudu.Source (Span)
 import Data.Word (Word8)
 import Pudu.IntegerLiteral (IntegerKind (UnsignedKind))
+import System.IO.Unsafe (unsafeDupablePerformIO)
+
+foreign import ccall unsafe "pudu_vm_memfind_last"
+  c_pudu_vm_memfind_last :: Ptr Word8 -> Int64 -> Ptr Word8 -> Int64 -> IO Int64
 
 someValue :: Value -> Value
 someValue v = VariantValue "Some" [v]
@@ -75,22 +84,18 @@ byteFind text needle from
       found : _ -> Just (from + toInteger found)
       [] -> Nothing
 
-{-| The last match, overlapping ones included, found by comparing backwards
-    from the last offset a match could start at. -}
+{-| The last match, overlapping ones included, scanned backwards in C11. -}
 byteFindLast :: Text -> Text -> Maybe Integer
-byteFindLast (Text array offset size) (Text needleArray needleOffset width)
-  | width == 0 = Just (toInteger size)
-  | otherwise = toInteger <$> go (size - width)
- where
-  go at
-    | at < 0 = Nothing
-    | matchesAt at 0 = Just at
-    | otherwise = go (at - 1)
-  matchesAt at index
-    | index == width = True
-    | TextArray.unsafeIndex array (offset + at + index)
-        /= TextArray.unsafeIndex needleArray (needleOffset + index) = False
-    | otherwise = matchesAt at (index + 1)
+byteFindLast hay needle
+  | Text.null needle = Just (toInteger (lengthWord8 hay))
+  | lengthWord8 hay < lengthWord8 needle = Nothing
+  | otherwise = unsafeDupablePerformIO $ do
+      let hRaw = Encoding.encodeUtf8 hay
+          nRaw = Encoding.encodeUtf8 needle
+      BSU.unsafeUseAsCStringLen hRaw $ \(hPtr, hLen) ->
+        BSU.unsafeUseAsCStringLen nRaw $ \(nPtr, nLen) -> do
+          found <- c_pudu_vm_memfind_last (castPtr hPtr) (fromIntegral hLen) (castPtr nPtr) (fromIntegral nLen)
+          pure (if found < 0 then Nothing else Just (toInteger found))
 
 {-| The scalar starting at a byte offset, with how many bytes encode it. -}
 scalarAt :: Text -> Integer -> Maybe (Char, Int)

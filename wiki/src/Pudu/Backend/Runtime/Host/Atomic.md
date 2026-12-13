@@ -37,8 +37,9 @@ Exports `hostAtomicParts :: [(Text, [Text], [Text])]` providing:
 - **Q:** Use `pthread_rwlock_t` or gate-integrated writer-preference `RwLock`? **A:** Gate-integrated
   writer-preference `RwLock`, matching `pudu_host_mutex`, because blocking on an OS lock while
   holding `pudu_gate_lock` would deadlock waiting threads.
-- **Q:** Use `_Atomic int64_t` or `_Atomic uint64_t`? **A:** `_Atomic uint64_t` with explicit
-  two's-complement conversion to avoid C11 signed-overflow UB on `fetchAdd`.
+- **Q:** Use `_Atomic int64_t` or `_Atomic uint64_t`? **A:** `_Atomic uint64_t` storing `pudu_int.bits`
+  directly (already two's-complement in `pudu_make` and `pudu_kernel_int`) to avoid C11
+  signed-overflow UB on `fetchAdd` and avoid double-negating negative deltas.
 
 ## Referenced by
 

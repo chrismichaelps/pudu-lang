@@ -136,52 +136,92 @@ export fn receiveOnceWithin[T](source: &OneShot[T], millis: Int) -> Result[Recei
   receiveWithin(&source.inner, millis)
 }
 
-/// A reactive latest-value channel with a lock-free monotonic version counter
-/// (like `tokio::sync::watch`): readers observe the newest state without
-/// unbounded queue growth.
+/// A reactive latest-value channel with a serialized monotonic version counter
+/// and lock-free atomic snapshot reads: readers always observe a consistent
+/// `(version, value)` pair without unbounded queue growth.
 @since("0.1.4")
 export type Watch[T] = {
-  versionToken: Int,
-  holderToken: Int,
+  guardToken: Int,
+  stateToken: Int,
 }
 
 /// Create a watch channel initialized with `initial` at version 0.
 @since("0.1.4")
 export fn watch[T](initial: T) -> Watch[T] {
-  Watch{versionToken: atomicOpen(0), holderToken: cellOpen(initial)}
+  Watch{guardToken: mutexOpen(), stateToken: cellOpen((0, initial))}
 }
 
 /// Publish a new value and atomically bump the version counter, returning the new version.
 @since("0.1.4")
 export fn watchUpdate[T](target: &Watch[T], value: T) -> Result[Int, ChannelError] {
-  let _ = Result.mapErr(cellSwap(target.holderToken, value), causeOf)?
-  let prev = Result.mapErr(atomicFetchAdd(target.versionToken, 1), causeOf)?
-  Ok(prev + 1)
+  let _ = Result.mapErr(mutexAcquire(target.guardToken), causeOf)?
+  let current = watchLatest(target)
+  match current {
+    case Err(problem) => {
+      let _ = mutexRelease(target.guardToken)
+      Err(problem)
+    }
+    case Ok((ver, _)) => {
+      let next = ver + 1
+      let swapped = Result.mapErr(cellSwap(target.stateToken, (next, value)), causeOf)
+      let _ = mutexRelease(target.guardToken)
+      let _ = swapped?
+      Ok(next)
+    }
+  }
 }
 
-/// Read the latest `(version, value)` pair.
+/// Read the latest `(version, value)` pair as a single atomic snapshot.
 @since("0.1.4")
 export fn watchLatest[T](source: &Watch[T]) -> Result[(Int, T), ChannelError] {
-  let ver = Result.mapErr(atomicLoad(source.versionToken), causeOf)?
-  let val = Result.mapErr(cellGet(source.holderToken), causeOf)?
-  Ok((ver, val))
+  Result.mapErr(cellGet(source.stateToken), causeOf)
 }
 
-/// Current monotonic version number without copying the held value.
+/// Current monotonic version number from the latest atomic snapshot.
 @since("0.1.4")
 export fn watchVersion[T](source: &Watch[T]) -> Result[Int, ChannelError] {
-  Result.mapErr(atomicLoad(source.versionToken), causeOf)
+  let (ver, _) = watchLatest(source)?
+  Ok(ver)
 }
 
-/// Which channel answered in `selectTwoWithin`.
+/// Strategy describing how a channel should be sized at construction.
+@since("0.1.5")
+export type ChannelKind
+  = Bounded(Int)
+  | Single
+  | BufferedDefault
+
+/// Factory constructing a typed channel according to `kind`.
+@since("0.1.5")
+export fn createChannel[T](kind: ChannelKind) -> Channel[T] {
+  match kind {
+    case Bounded(cap) => channel(cap)
+    case Single => channel(1)
+    case BufferedDefault => channel(16)
+  }
+}
+
+/// Non-blocking receive probe: returns immediately with `Received`, `Finished`, or `TimedOut`.
+@since("0.1.5")
+export fn tryReceive[T](source: &Channel[T]) -> Result[Receive[T], ChannelError] {
+  receiveWithin(source, 0)
+}
+
+/// Which channel answered in `selectTwo` or `selectTwoWithin`.
 @since("0.1.4")
 export type SelectTwo[A, B]
   = First(Receive[A])
   | Second(Receive[B])
   | Neither
 
-/// Multiplex two channels with a zero-sleep fast probe followed by adaptive
-/// backoff (`1ms -> 2ms -> 4ms -> 8ms`) until either answers or `millis` elapses.
+/// Which indexed channel answered in `selectAny` or `selectAnyWithin`.
+@since("0.1.5")
+export type SelectItem[T]
+  = From(Int, Receive[T])
+  | NoneReady
+
+/// Multiplex two channels with fair alternating probes and adaptive backoff
+/// (`1ms -> 2ms -> 4ms -> 8ms`) until either answers or `millis` elapses.
 @since("0.1.4")
 export fn selectTwoWithin[A, B](
   first: &Channel[A],
@@ -190,21 +230,298 @@ export fn selectTwoWithin[A, B](
 ) -> Result[SelectTwo[A, B], ChannelError] {
   let deadline = clock() + (if millis < 0 { 0 } else { millis })
   var backoff = 1
+  var turn = 0
   loop {
-    match receiveWithin(first, 0)? {
-      case TimedOut => {}
-      case outcome => { return Ok(First(outcome)) }
-    }
-    match receiveWithin(second, 0)? {
-      case TimedOut => {}
-      case outcome => { return Ok(Second(outcome)) }
+    if turn % 2 == 0 {
+      match receiveWithin(first, 0)? {
+        case TimedOut => {}
+        case outcome => { return Ok(First(outcome)) }
+      }
+      match receiveWithin(second, 0)? {
+        case TimedOut => {}
+        case outcome => { return Ok(Second(outcome)) }
+      }
+    } else {
+      match receiveWithin(second, 0)? {
+        case TimedOut => {}
+        case outcome => { return Ok(Second(outcome)) }
+      }
+      match receiveWithin(first, 0)? {
+        case TimedOut => {}
+        case outcome => { return Ok(First(outcome)) }
+      }
     }
     let remaining = deadline - clock()
     if remaining <= 0 { return Ok(Neither) }
     let step = if remaining < backoff { remaining } else { backoff }
     let _ = sleepMillis(step)
     if backoff < 8 { backoff = backoff * 2 }
+    turn = turn + 1
   }
+}
+
+/// Block fairly until either `first` or `second` delivers a value or closes.
+@since("0.1.5")
+export fn selectTwo[A, B](
+  first: &Channel[A],
+  second: &Channel[B],
+) -> Result[SelectTwo[A, B], ChannelError] {
+  var backoff = 1
+  var turn = 0
+  loop {
+    if turn % 2 == 0 {
+      match receiveWithin(first, 0)? {
+        case TimedOut => {}
+        case outcome => { return Ok(First(outcome)) }
+      }
+      match receiveWithin(second, 0)? {
+        case TimedOut => {}
+        case outcome => { return Ok(Second(outcome)) }
+      }
+    } else {
+      match receiveWithin(second, 0)? {
+        case TimedOut => {}
+        case outcome => { return Ok(Second(outcome)) }
+      }
+      match receiveWithin(first, 0)? {
+        case TimedOut => {}
+        case outcome => { return Ok(First(outcome)) }
+      }
+    }
+    let _ = sleepMillis(backoff)
+    if backoff < 8 { backoff = backoff * 2 }
+    turn = turn + 1
+  }
+}
+
+/// Multiplex any number of channels fairly starting from rotating cursor `start`,
+/// returning `From(index, outcome)` or `NoneReady` after `millis` elapses.
+@since("0.1.5")
+export fn selectAnyWithin[T](
+  sources: &Array[Channel[T]],
+  start: Int,
+  millis: Int,
+) -> Result[SelectItem[T], ChannelError] {
+  let count = sources.length()
+  if count == 0 { return Ok(NoneReady) }
+  let deadline = clock() + (if millis < 0 { 0 } else { millis })
+  var backoff = 1
+  var round = if start < 0 { 0 } else { start }
+  loop {
+    var offset = 0
+    while offset < count {
+      let index = (round + offset) % count
+      let ch = (*sources)[index]
+      match receiveWithin(&ch, 0)? {
+        case TimedOut => {}
+        case outcome => { return Ok(From(index, outcome)) }
+      }
+      offset = offset + 1
+    }
+    let remaining = deadline - clock()
+    if remaining <= 0 { return Ok(NoneReady) }
+    let step = if remaining < backoff { remaining } else { backoff }
+    let _ = sleepMillis(step)
+    if backoff < 8 { backoff = backoff * 2 }
+    round = round + 1
+  }
+}
+
+/// Block fairly across `sources` starting from rotating cursor `start`.
+@since("0.1.5")
+export fn selectAny[T](
+  sources: &Array[Channel[T]],
+  start: Int,
+) -> Result[SelectItem[T], ChannelError] {
+  let count = sources.length()
+  if count == 0 { return Ok(NoneReady) }
+  var backoff = 1
+  var round = if start < 0 { 0 } else { start }
+  loop {
+    var offset = 0
+    while offset < count {
+      let index = (round + offset) % count
+      let ch = (*sources)[index]
+      match receiveWithin(&ch, 0)? {
+        case TimedOut => {}
+        case outcome => { return Ok(From(index, outcome)) }
+      }
+      offset = offset + 1
+    }
+    let _ = sleepMillis(backoff)
+    if backoff < 8 { backoff = backoff * 2 }
+    round = round + 1
+  }
+}
+
+/// Create a one-shot timer channel that delivers `()` after `millis` and closes.
+@since("0.1.5")
+export fn after(millis: Int) -> Result[Channel[()], ChannelError] {
+  let ch: Channel[()] = channel(1)
+  let wait = if millis < 0 { 0 } else { millis }
+  let _ = Result.mapErr(spawnThread(fn() -> () {
+        if wait > 0 { let _ = sleepMillis(wait) }
+        let _ = send(&ch, ())
+        let _ = close(&ch)
+      }), causeOf)?
+  Ok(ch)
+}
+
+/// Merge multiple input channels concurrently into a single output channel,
+/// closing the output once every input channel has closed.
+@since("0.1.5")
+export fn fanIn[T](sources: &Array[Channel[T]], capacity: Int) -> Result[Channel[T], ChannelError] {
+  let out: Channel[T] = channel(capacity)
+  let inputs = *sources
+  let total = inputs.length()
+  if total == 0 {
+    close(&out)?
+    return Ok(out)
+  }
+  let remaining = atomicOpen(total)
+  for src in inputs {
+    let _ = Result.mapErr(spawnThread(fn() -> () {
+          var going = true
+          while going {
+            match receive(&src) {
+              case Ok(Some(item)) => {
+                match send(&out, item) {
+                  case Ok(_) => {}
+                  case Err(_) => { going = false }
+                }
+              }
+              case _ => { going = false }
+            }
+          }
+          match atomicFetchAdd(remaining, -1) {
+            case Ok(prev) => {
+              if prev == 1 {
+                let _ = close(&out)
+                let _ = atomicDispose(remaining)
+              }
+            }
+            case Err(_) => {}
+          }
+        }), causeOf)?
+  }
+  Ok(out)
+}
+
+/// Run a concurrent transformation stage reading from `source` and emitting
+/// transformed items into a new bounded channel that closes when `source` ends.
+@since("0.1.5")
+export fn pipeline[A, B](
+  source: &Channel[A],
+  capacity: Int,
+  transform: fn(A) -> B,
+) -> Result[Channel[B], ChannelError] {
+  let out: Channel[B] = channel(capacity)
+  let src = *source
+  let _ = Result.mapErr(spawnThread(fn() -> () {
+        var going = true
+        while going {
+          match receive(&src) {
+            case Ok(Some(item)) => {
+              match send(&out, transform(item)) {
+                case Ok(_) => {}
+                case Err(_) => { going = false }
+              }
+            }
+            case _ => { going = false }
+          }
+        }
+        let _ = close(&out)
+      }), causeOf)?
+  Ok(out)
+}
+
+/// Spawn `workers` (at least 1) concurrent workers pulling from `source`, applying
+/// `work`, and pushing into a bounded output channel that closes when all workers end.
+@since("0.1.5")
+export fn workerPool[A, B](
+  source: &Channel[A],
+  workers: Int,
+  capacity: Int,
+  work: fn(A) -> B,
+) -> Result[Channel[B], ChannelError] {
+  let count = if workers < 1 { 1 } else { workers }
+  let out: Channel[B] = channel(capacity)
+  let src = *source
+  let remaining = atomicOpen(count)
+  var i = 0
+  while i < count {
+    let _ = Result.mapErr(spawnThread(fn() -> () {
+          var going = true
+          while going {
+            match receive(&src) {
+              case Ok(Some(item)) => {
+                match send(&out, work(item)) {
+                  case Ok(_) => {}
+                  case Err(_) => { going = false }
+                }
+              }
+              case _ => { going = false }
+            }
+          }
+          match atomicFetchAdd(remaining, -1) {
+            case Ok(prev) => {
+              if prev == 1 {
+                let _ = close(&out)
+                let _ = atomicDispose(remaining)
+              }
+            }
+            case Err(_) => {}
+          }
+        }), causeOf)?
+    i = i + 1
+  }
+  Ok(out)
+}
+
+/// Broadcast every item from `source` to `count` (at least 1) independent bounded
+/// subscriber channels, closing every subscriber when `source` finishes.
+@since("0.1.5")
+export fn fanOut[T](
+  source: &Channel[T],
+  count: Int,
+  capacity: Int,
+) -> Result[Array[Channel[T]], ChannelError] {
+  let n = if count < 1 { 1 } else { count }
+  var outputs: Array[Channel[T]] = []
+  var i = 0
+  while i < n {
+    outputs = outputs.push(channel(capacity))
+    i = i + 1
+  }
+  let src = *source
+  let subs = outputs
+  let _ = Result.mapErr(spawnThread(fn() -> () {
+        var going = true
+        while going {
+          match receive(&src) {
+            case Ok(Some(item)) => {
+              for sub in subs { let _ = send(&sub, item) }
+            }
+            case _ => { going = false }
+          }
+        }
+        for sub in subs { let _ = close(&sub) }
+      }), causeOf)?
+  Ok(outputs)
+}
+
+/// Collect at most `limit` items from `source`, stopping early if `source` closes.
+@since("0.1.5")
+export fn take[T](source: &Channel[T], limit: Int) -> Result[Array[T], ChannelError] {
+  var items: Array[T] = []
+  if limit <= 0 { return Ok(items) }
+  while items.length() < limit {
+    match receive(source)? {
+      case Some(item) => { items = items.push(item) }
+      case None => { return Ok(items) }
+    }
+  }
+  Ok(items)
 }
 
 fn causeOf(message: Str) -> ChannelError {

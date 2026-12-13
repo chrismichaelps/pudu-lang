@@ -68,6 +68,7 @@ import Pudu.Eval.Call.Path
   , witnessOf
   )
 import Pudu.Eval.HashMap (callBucketsMethod, callBucketsOf)
+import Pudu.Eval.Loop.Unboxed (tryEvalPureIntFn)
 import Pudu.Eval.Concurrent (threadRegister)
 import Pudu.Eval.Foreign (callForeign)
 import Pudu.Eval.Foreign.Callback (callCallbackValue)
@@ -409,12 +410,16 @@ evaluateScope needs spanValue body = do
     task; ordinary calls enter here immediately. -}
 runClosure :: CallNeeds -> Closure -> [(Text, Value)] -> Maybe Span -> Evaluator Value
 runClosure needs closure bindings callSpan = do
-  deeper <- descend callSpan
-  transferTemporaryDrops
-  outcome <- withCaptured (closureCaptured closure) $ withFrame bindings $
-    adoptParameters closure >> closureOutcome needs closure
-  ascend deeper
-  settled callSpan outcome
+  fast <- tryEvalPureIntFn closure bindings
+  case fast of
+    Just result -> pure result
+    Nothing -> do
+      deeper <- descend callSpan
+      transferTemporaryDrops
+      outcome <- withCaptured (closureCaptured closure) $ withFrame bindings $
+        adoptParameters closure >> closureOutcome needs closure
+      ascend deeper
+      settled callSpan outcome
 
 {-| Run a body the same way, answering the final values of the named parameters
     as well. The frame is read after `return` and `?` have been caught, so every

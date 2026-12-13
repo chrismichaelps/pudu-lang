@@ -34,6 +34,7 @@ import Pudu.Lsp.Protocol (positionOf)
 import Pudu.Lsp.Receiver (MemberSite (..), memberSiteAt, receiverType)
 import Pudu.Lsp.Repair (Repair (..), closedPrefix, closedPrefixWith, elsewhereBlanked, lineBounds, mostComplete, withoutRange)
 import Pudu.Lsp.Shapes (RecordShape (..), renderTypeSyntaxUnfolding, syntheticRecords, unfoldSyntheticInText)
+import Pudu.Lsp.SignatureHelp (activeParamInfo, findCall)
 import Pudu.Semantic.Prelude (wiredInTypeNames)
 import Pudu.Semantic.Resolve (Resolution (..))
 import Pudu.Semantic.ScopeIndex (visibleAt)
@@ -78,7 +79,7 @@ completionFrom catalog written known agrees offset =
         [] -> memberCompletions known site
       Nothing -> case (context, analysisModule written) of
         (TypeContext parameters, Just parsed) -> typeCompletions known parsed (map fst parameters)
-        _ -> scopeCompletions written known agrees (wordStart written offset)
+        _ -> scopeCompletions written known agrees (wordStart written offset) offset
   context = syntaxContext written offset
 
 {-| Candidates keep the order they were found in — nearest binding first, a
@@ -231,11 +232,15 @@ completionRepaired analyse modules documents parameters = case located documents
   Nothing -> pure (completionAt documents parameters)
   Just (value, offset)
     | Just typed <- triggeredBy parameters
-    , typed `elem` ["{", ","]
+    , typed `elem` ["{", ",", "("]
     , not (listsNames (syntaxContext value offset)) ->
-        -- A brace opens a block and a comma separates arguments far more often
-        -- than either starts a selection or a record's fields.
-        pure (JsonArray [])
+        if typed `elem` ["(", ","] && isJust (findCall (analysisTokens value) (analysisText value) offset)
+          then do
+            -- Inside a call, only auto-popup crisp type/borrow-matched arguments
+            -- (never dump the full keyword/prelude list on `,`).
+            let smart = smartCallCompletions value value offset offset
+            pure (JsonArray (inOrder smart))
+          else pure (JsonArray [])
   Just (value, offset) -> case syntaxContext value offset of
     ImportContext site@(ImportSelection path _) -> do
       -- The document does not parse while a selection is written, so its
@@ -330,10 +335,11 @@ nameScalar scalar = isAlphaNum scalar || scalar == '_'
     while the name being typed is still unknown; a repaired copy is consulted
     for them only when the written text did not parse. Types come from `known`
     for bindings before `agrees`, where the two texts are the same. -}
-scopeCompletions :: Analysis -> Analysis -> Int -> Int -> [Json]
-scopeCompletions written known agrees before =
+scopeCompletions :: Analysis -> Analysis -> Int -> Int -> Int -> [Json]
+scopeCompletions written known agrees before cursorOffset =
   distinctItems
-    ( locals
+    ( smartArgItems
+        <> locals
         <> declarations
         <> imported
         <> map preludeItem preludeItems
@@ -350,15 +356,19 @@ scopeCompletions written known agrees before =
   byId = Map.fromList [(symbolId symbol, symbol) | symbol <- symbols]
   visible = maybe [] (\resolution -> visibleAt (resolutionScopes resolution) position) scoped
   startOf symbol = maybe maxBound (unOffset . spanStart) (symbolSpan symbol)
-  locals =
-    [ simpleItem (symbolName symbol) 6 (typeNear (startOf symbol))
+  localSymbols =
+    [ (symbolName symbol, typesFor (startOf symbol) >>= narrowestAt (startOf symbol))
     | identity <- visible
     , Just symbol <- [Map.lookup identity byId]
     , symbolOrigin symbol `elem` [ParameterOrigin, LocalOrigin, PatternOrigin]
     , symbolNamespace symbol == ValueSpace
     ]
+  smartArgItems = smartCallCompletions written known agrees cursorOffset
+  locals =
+    [ simpleItem nm 6 (maybe "" (unfoldSyntheticInText synth . renderType) mTy)
+    | (nm, mTy) <- localSymbols
+    ]
   synth = maybe Map.empty syntheticRecords (analysisModule known)
-  typeNear start = maybe "" (unfoldSyntheticInText synth . renderType) (typesFor start >>= narrowestAt start)
   typesFor start
     | isJust (analysisTypes written) = analysisTypes written
     | start < agrees = analysisTypes known
@@ -397,6 +407,62 @@ scopeCompletions written known agrees before =
     , docName entry == name
     , not (isMember (docKind entry))
     ]
+
+{-| Smart call-argument suggestions: when the cursor is inside a function call
+    whose active parameter type is known, boost type-compatible locals (and
+    synthesize `&local` borrow suggestions when the parameter expects `&T`),
+    matching the priority tiers proven in `argRank`. -}
+smartCallCompletions :: Analysis -> Analysis -> Int -> Int -> [Json]
+smartCallCompletions written known agrees cursorOffset =
+  case activeParamInfo written known cursorOffset of
+    Nothing -> []
+    Just (mParamName, expectedType) ->
+      let before = wordStart written cursorOffset
+          (scoped, position) = case analysisResolution written of
+            Just resolution -> (Just resolution, before)
+            Nothing -> (analysisResolution known, min agrees before)
+          symbols = maybe [] resolutionSymbols scoped
+          byId = Map.fromList [(symbolId symbol, symbol) | symbol <- symbols]
+          visible = maybe [] (\resolution -> visibleAt (resolutionScopes resolution) position) scoped
+          startOf symbol = maybe maxBound (unOffset . spanStart) (symbolSpan symbol)
+          synth = maybe Map.empty syntheticRecords (analysisModule known)
+          typesFor start
+            | isJust (analysisTypes written) = analysisTypes written
+            | start < agrees = analysisTypes known
+            | otherwise = Nothing
+          localSymbols =
+            [ (symbolName symbol, typesFor (startOf symbol) >>= narrowestAt (startOf symbol))
+            | identity <- visible
+            , Just symbol <- [Map.lookup identity byId]
+            , symbolOrigin symbol `elem` [ParameterOrigin, LocalOrigin, PatternOrigin]
+            , symbolNamespace symbol == ValueSpace
+            ]
+          expectedText = unfoldSyntheticInText synth (renderType expectedType)
+          innerExpected = case expectedType of
+            ReferenceTypeValue _ inner -> Just (unfoldSyntheticInText synth (renderType inner))
+            _ -> Nothing
+          paramTag = maybe expectedText (\pn -> pn <> ": " <> expectedText) mParamName
+          candidates =
+            [ (tier, preselect, label, detail)
+            | (nm, Just symType) <- localSymbols
+            , let symText = unfoldSyntheticInText synth (renderType symType)
+                  exactMatch = symText == expectedText
+                  borrowMatch = not exactMatch && innerExpected == Just symText
+                  nameMatch = mParamName == Just nm
+            , exactMatch || borrowMatch || nameMatch
+            , let (tier, preselect, label, detail)
+                    | exactMatch && nameMatch = (0 :: Int, True, nm, paramTag)
+                    | exactMatch = (1, False, nm, paramTag)
+                    | borrowMatch && nameMatch = (2, True, "&" <> nm, paramTag)
+                    | borrowMatch = (3, False, "&" <> nm, paramTag)
+                    | otherwise = (4, False, nm, symText <> " (for " <> paramTag <> ")")
+            ]
+       in [ JsonObject
+              ( [("label", JsonText label), ("kind", JsonNumber 6), ("detail", JsonText detail)]
+                  <> [("preselect", JsonBool True) | preselect]
+              )
+          | (_, preselect, label, detail) <- sortOn (\(t, _, _, _) -> t) candidates
+          ]
 
 labelOf :: Json -> Maybe Text
 labelOf item = case lookupField "label" item of

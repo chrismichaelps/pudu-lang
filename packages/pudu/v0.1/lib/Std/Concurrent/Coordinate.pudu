@@ -50,13 +50,17 @@ export fn semaphore(count: Int) -> Semaphore {
 
 /// Take a permit, waiting until one is free.
 export fn acquire(target: &Semaphore) -> Result[(), CoordinateError] {
+  synced(Sync.increment(&target.out, 1))?
   match Channel.receive(&target.permits) {
-    case Ok(Some(_)) => {
-      synced(Sync.increment(&target.out, 1))?
-      Ok(())
+    case Ok(Some(_)) => Ok(())
+    case Ok(None) => {
+      let _ = Sync.increment(&target.out, -1)
+      Err(Closed)
     }
-    case Ok(None) => Err(Closed)
-    case Err(problem) => Err(Other(show(problem)))
+    case Err(problem) => {
+      let _ = Sync.increment(&target.out, -1)
+      Err(Other(show(problem)))
+    }
   }
 }
 
@@ -143,8 +147,10 @@ export fn waitGroup() -> WaitGroup {
   WaitGroup{outstanding: Sync.counter(0), idle: Channel.channel(1), finished: Sync.cell(false), guard: Sync.mutex()}
 }
 
-/// Add outstanding work. Answers `Finished` once the group has been idle.
+/// Add outstanding work. Rejects non-positive counts and answers `Finished`
+/// once the group has been idle.
 export fn add(target: &WaitGroup, count: Int) -> Result[(), CoordinateError] {
+  if count < 1 { return Err(Other("wait group count must be positive")) }
   guarded(&target.guard, fn() -> Result[(), CoordinateError] {
       if synced(Sync.get(&target.finished))? { return Err(Finished) }
       synced(Sync.increment(&target.outstanding, count))?

@@ -93,4 +93,8 @@ A refinement type (`type Port = Int where self >= 1 && self <= 65535`) can be bu
 
 ## Referenced by
 
+## Nominal generic conditional matching
+
+When a `ConditionalTypeExpr` checks a type parameter bound to a generic nominal application (such as `Channel.Channel[T]`), `matchTypePat` falls back to `envArgSyntax` when the evaluated value expanded into a record and compares nominal heads by declaration identity (`locatedSpan (typeName td)`), so import aliases and hygiene-qualified references resolve to the same generic head.
+
 [[src/Pudu/Frontend/_MOC]] · [[ADR-0034-templates-and-extends]] · [[Parser Declaration Template]] · [[Template Hygiene]] · [[Shape Key]] · [[Deep Template Spec]]

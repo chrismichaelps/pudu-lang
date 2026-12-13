@@ -2,7 +2,10 @@
 module Main (main) where
 
 import Control.Monad (filterM, forM_, unless, when)
+import Data.Bits (xor)
 import Data.Char (isAlpha, isAlphaNum, isAscii, toLower, toUpper)
+import Data.Word (Word64)
+import Numeric (showHex)
 import Control.Exception (IOException, bracket, evaluate, try)
 import System.IO.Temp (withSystemTempDirectory)
 import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, sort, sortOn)
@@ -30,12 +33,14 @@ import System.Directory
   , setOwnerExecutable
   , setPermissions
   , getFileSize
+  , getHomeDirectory
   , getModificationTime
   , doesDirectoryExist
   , doesFileExist
   , doesPathExist
   , makeAbsolute
   , listDirectory
+  , renameFile
   )
 import System.FilePath
   ( (</>)
@@ -477,6 +482,8 @@ runCommand = do
         there. A program written and tried this way stopped working when it
         was built, and the reason was nowhere near the change. -}
     ("run" : "--confined" : path : carried) -> confine >> withArgs carried (runProgram style path)
+    ("run" : flag : path : carried) | flag `elem` ["--native", "--fast"] ->
+      runProgramNative style path carried
     ("run" : path : carried) -> withArgs carried (runProgram style path)
     ("explain" : path : carried) -> withArgs carried (explainProgram style path)
     ("run" : []) -> do
@@ -526,10 +533,10 @@ runCommand = do
     ("doc" : "--json" : paths) -> documentPaths JsonOutput paths
     ("doc" : "--html" : paths) -> documentPaths HtmlOutput paths
     ("doc" : paths) -> documentPaths TextOutput paths
-    ("--version" : _) -> TextIO.putStrLn versionLine
-    ("version" : _) -> TextIO.putStrLn versionLine
-    ("--help" : _) -> usage
-    ("help" : _) -> usage
+    (flag : _) | flag `elem` ["-v", "-V", "-version", "--version", "version"] ->
+      TextIO.putStrLn versionLine
+    (flag : _) | flag `elem` ["-h", "-help", "--help", "help"] ->
+      usage
     (unknown : _) -> do
       hPutStrLn stderr ("pudu: unknown command '" <> unknown <> "'")
       usage
@@ -1193,6 +1200,33 @@ runBuild style request
     host, or into a static library a mobile target's application enters.
     Refusals and toolchain failures are rendered like every other diagnostic,
     so the output shape is the one a Pudu reader already knows. -}
+{-| Content-addressed native execution (`pudu run --native` / `pudu run --fast`):
+    hashes the compiler identity, canonical path, and source bytes into
+    `~/.pudu/cache/native/<hash>`. On a cache hit the compiled C11 binary
+    executes directly; on a miss it compiles via C11 into a temporary path and
+    atomically renames it into the cache before running. -}
+runProgramNative :: RenderStyle -> FilePath -> [String] -> IO ()
+runProgramNative style path carried = do
+  absPath <- canonicalizePath path
+  sourceContent <- TextIO.readFile absPath
+  home <- getHomeDirectory
+  let cacheDir = home </> ".pudu" </> "cache" </> "native"
+      keyPayload = identityText <> "\0" <> Text.pack absPath <> "\0" <> sourceContent
+      digest = fnv1a64Text keyPayload
+      cachedExe = cacheDir </> ("pudu-" <> showHex digest "")
+  hit <- doesFileExist cachedExe
+  unless hit $ do
+    createDirectoryIfMissing True cacheDir
+    let tmpExe = cachedExe <> ".tmp"
+    buildNativeProgram style path tmpExe Nothing True Nothing
+    renameFile tmpExe cachedExe
+  (_, _, _, handle) <- createProcess (proc cachedExe carried)
+  code <- waitForProcess handle
+  exitWith code
+ where
+  fnv1a64Text :: Text -> Word64
+  fnv1a64Text = Text.foldl' (\h ch -> (h `xor` fromIntegral (fromEnum ch)) * 1099511628211) 14695981039346656037
+
 buildNativeProgram :: RenderStyle -> FilePath -> FilePath -> Maybe FilePath -> Bool -> Maybe (NativeTarget, Bool) -> IO ()
 buildNativeProgram style path target emitCPath jsonOut requested = do
   let programName = Text.pack (defaultTargetName path)

@@ -59,7 +59,7 @@ no finding carries text.
   part, with a missing trailing part equal to zero. `26.0` equals `26`; `26.10` is
   greater than `26.9`. `parseRelease` accepts only digits separated by single dots.
   `renderRelease` writes the parts joined by dots with no padding.
-- `appleLedger` holds the iOS facts: minimum Xcode 26.0, tested Xcode 26.6, deployment
+- `appleLedger` holds the iOS facts: minimum Xcode 26.0, tested Xcode 27.2, deployment
   target 15.0. Its store rule is the requirement that apps be built with Xcode 26 and
   the iOS 26 SDK, effective 2026-04-28, with source
   `https://developer.apple.com/news/upcoming-requirements/`. Its capability list holds

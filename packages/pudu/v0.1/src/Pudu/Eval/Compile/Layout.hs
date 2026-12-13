@@ -3,7 +3,6 @@ module Pudu.Eval.Compile.Layout
   ( slotLayout
   ) where
 
-import Data.List (isPrefixOf)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
@@ -15,22 +14,19 @@ import Pudu.Frontend.Expand.Substitute (patternNames)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
 
-{-| Admit fixed positions for binders whose reads follow their introduction and
-    lexical scope. A spelling may name more than one binder when those binders
-    live in disjoint scopes: only one of them can be live at a time, so one
-    position still means that live binding. Binders that share an ancestor, or
-    are declared side by side, need distinct live values, so such a body keeps
-    name lookup. A body that declares no local keeps name lookup too: setting up
-    a slot frame costs more than the parameter reads it would replace. -}
+{-| Admit fixed positions for binders whose lifetimes never overlap via nested
+    shadowing and whose reads follow their introduction and lexical scope.
+    Disjoint sibling scopes (such as separate `match` arms or `if`/`else`
+    branches) safely share a slot for the same spelling, while nested shadowing
+    and uncertain captures retain name lookup. -}
 slotLayout :: [Text] -> FunctionBody -> Maybe (Map Text Int)
 slotLayout parameters body
-  | null declared = Nothing
+  | null placed = Nothing
   | Set.size parameterSet /= length parameters = Nothing
-  | not (Set.null (Set.intersection parameterSet otherNames)) = Nothing
-  | not (Set.null (Set.intersection framedSet placedSet)) = Nothing
-  | not (disjointScopes found) = Nothing
-  | not (validAccesses slots parameterSet found) = Nothing
-  | otherwise = Just (Map.fromList (zip (Set.toList slots) [0 ..]))
+  | not (Set.disjoint slottedSet framedSet) = Nothing
+  | not (noNestedShadow parameterSet found) = Nothing
+  | not (validAccesses slottedSet parameterSet found) = Nothing
+  | otherwise = Just (Map.fromList (zip (uniqueOrder (parameters <> placed)) [0 ..]))
  where
   found = case body of
     BlockBody block -> fromBlock block
@@ -38,48 +34,36 @@ slotLayout parameters body
   inventory = flattenBinders found
   declared = [name | Declared name <- inventory]
   placed = declared <> [name | Matched name <- inventory]
-  framedBound = [name | Framed name <- inventory]
-  slots = Set.fromList (parameters <> placed)
+  framedNames = [name | Framed name <- inventory]
   parameterSet = Set.fromList parameters
-  placedSet = Set.fromList placed
-  framedSet = Set.fromList framedBound
-  otherNames = Set.fromList (placed <> framedBound)
+  slottedSet = Set.fromList (parameters <> placed)
+  framedSet = Set.fromList framedNames
+
+  uniqueOrder = go Set.empty
+   where
+    go _ [] = []
+    go seen (n : rest)
+      | Set.member n seen = go seen rest
+      | otherwise = n : go (Set.insert n seen) rest
+
+{-| Reject nested shadowing where a binder reintroduces a name already active
+    in an enclosing scope, while allowing disjoint sibling scopes to reuse
+    the same name. -}
+noNestedShadow :: Set Text -> [Binder] -> Bool
+noNestedShadow active entries = case entries of
+  [] -> True
+  entry : rest -> case entry of
+    Scoped nested -> noNestedShadow active nested && noNestedShadow active rest
+    Used _ -> noNestedShadow active rest
+    Declared name -> not (Set.member name active) && noNestedShadow (Set.insert name active) rest
+    Matched name -> not (Set.member name active) && noNestedShadow (Set.insert name active) rest
+    Framed name -> not (Set.member name active) && noNestedShadow (Set.insert name active) rest
 
 {-| A name a body binds: by `let`, or by a pattern the compiled code matches
     (a `match` arm or an `if let`), each of which takes a slot; or by a pattern
     the tree walker binds through a frame of its own (`for`, `while let`,
     `let ... else`, a destructuring `let`), which is read by name. -}
 data Binder = Declared Text | Matched Text | Framed Text | Used Text | Scoped [Binder]
-
-{-| Whether every spelling that takes a slot is bound in scopes that never
-    overlap. Two occurrences are related when one's scope contains the other's,
-    or when both belong to the same scope; both mean two live values can exist
-    for one spelling, and a fixed position cannot tell them apart. Record and
-    parameter binders are left to `slotLayout`'s explicit checks. -}
-disjointScopes :: [Binder] -> Bool
-disjointScopes binders = all disjoint (Map.elems grouped)
- where
-  grouped =
-    Map.fromListWith (<>)
-      [(name, [path]) | (name, path) <- binderPaths [] binders]
-  disjoint [] = True
-  disjoint (path : rest) =
-    all (not . related path) rest && disjoint rest
-  related left right =
-    left `isPrefixOf` right || right `isPrefixOf` left
-
-{-| The scope path of every `let` and pattern binder, where each nested scope
-    adds the position of its `Scoped` entry. Two binders are in disjoint scopes
-    exactly when neither path is a prefix of the other. -}
-binderPaths :: [Int] -> [Binder] -> [(Text, [Int])]
-binderPaths path = concatMap at . zip [0 ..]
- where
-  at (index, binder) = case binder of
-    Declared name -> [(name, path)]
-    Matched name -> [(name, path)]
-    Scoped nested -> binderPaths (path <> [index]) nested
-    Framed _ -> []
-    Used _ -> []
 
 flattenBinders :: [Binder] -> [Binder]
 flattenBinders = walk []

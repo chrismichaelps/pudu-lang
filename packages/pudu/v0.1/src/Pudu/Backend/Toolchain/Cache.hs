@@ -18,12 +18,15 @@ import Control.Exception (IOException, onException, try)
 import Control.Monad (forM_, void, when)
 import Crypto.Hash (Blake2b_256, Digest, hash)
 import qualified Data.ByteString as ByteString
+import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.List (isSuffixOf, sortOn)
+import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified Data.Text.Encoding.Error as Encoding
 import Data.Time.Clock (getCurrentTime)
+import System.IO.Unsafe (unsafePerformIO)
 import Pudu.Cache.Location (cacheRoot, compilerIdentity, hexDigest)
 import System.Directory
   ( copyFileWithMetadata
@@ -132,13 +135,23 @@ readWarnings path = do
     Right bytes -> Encoding.decodeUtf8With Encoding.lenientDecode bytes
     Left (_ :: IOException) -> Text.empty
 
--- What the C compiler says its version is, asked through the same bounded
--- runner as a compile, or nothing when it fails, hangs or says nothing.
+{-# NOINLINE compilerVersionCache #-}
+compilerVersionCache :: IORef (Map.Map FilePath Text)
+compilerVersionCache = unsafePerformIO (newIORef Map.empty)
+
+-- What the C compiler says its version is, cached per process so repeated
+-- cache lookups avoid spawning the compiler subprocess.
 compilerVersion :: FilePath -> IO (Maybe Text)
 compilerVersion compiler = do
-  seconds <- timeoutSeconds
-  answered <- try (runTool compiler ["--version"] seconds)
-  pure $ case answered of
-    Right (Right said) | not (Text.null (Text.strip said)) -> Just said
-    Right _ -> Nothing
-    Left (_ :: IOException) -> Nothing
+  cached <- Map.lookup compiler <$> readIORef compilerVersionCache
+  case cached of
+    Just said -> pure (Just said)
+    Nothing -> do
+      seconds <- timeoutSeconds
+      answered <- try (runTool compiler ["--version"] seconds)
+      case answered of
+        Right (Right said) | not (Text.null (Text.strip said)) -> do
+          atomicModifyIORef' compilerVersionCache (\m -> (Map.insert compiler said m, ()))
+          pure (Just said)
+        Right _ -> pure Nothing
+        Left (_ :: IOException) -> pure Nothing

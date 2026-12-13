@@ -86,7 +86,8 @@ import System.Console.Haskeline
   , withInterrupt
   )
 import System.Directory (getHomeDirectory)
-import System.FilePath ((</>))
+import System.FilePath (takeBaseName, (</>))
+import Data.Char (isAlphaNum, toUpper)
 import System.IO (BufferMode (LineBuffering), hIsTerminalDevice, hSetBuffering, hSetEncoding, stdout, utf8)
 
 {-| @Repl.Context — what every command needs: the entry point's choices, the
@@ -98,6 +99,7 @@ data ReplContext = ReplContext
   {-| The session as completion sees it, so asking what a receiver is uses the
       declarations the reader has actually made. -}
   , contextCurrent :: !(IORef Session)
+  , contextUndo :: !(IORef [Session])
   , contextRuntime :: !EvaluationContext
   }
 
@@ -135,19 +137,35 @@ runRepl options = do
   visible <- newIORef =<< nameSourceFor session
   chosen <- newIORef defaultReplSettings
   current <- newIORef session
+  undoStack <- newIORef ([] :: [Session])
   settings <- sessionSettings visible current
-  let runSession active = do
+  let replayStatements _ base [] = pure base
+      replayStatements rt base (stmt : rest) = do
+        res <- submitEntryInContext rt (writeIORef current) base stmt
+        replayStatements rt (resultSession res) rest
+      runSession active = do
         writeIORef current active
         writeIORef visible =<< nameSourceFor active
         (next, problems) <- withEvaluationContext $ \runtime -> do
+          restored <-
+            if null (sessionStatements active)
+              then pure active
+              else
+                replayStatements
+                  runtime
+                  active{sessionStatements = [], sessionRetainedTypes = Nothing}
+                  (sessionStatements active)
+          writeIORef current restored
+          writeIORef visible =<< nameSourceFor restored
           let context = ReplContext
                 { contextOptions = options
                 , contextVisible = visible
                 , contextSettings = chosen
                 , contextCurrent = current
+                , contextUndo = undoStack
                 , contextRuntime = runtime
                 }
-          runInputT settings (withInterrupt (loop context active))
+          runInputT settings (withInterrupt (loop context restored))
         mapM_ (TextIO.putStrLn . ("cleanup: " <>) . diagnosticMessage) problems
         case next of
           Nothing -> pure ()
@@ -242,7 +260,10 @@ loop context session =
       Nothing -> say "Leaving puduci." >> pure Nothing
       Just raw -> case parseEntry raw of
         BlankEntry -> loop context session
-        CommandEntry Reset -> say "session cleared" >> pure (Just emptySession)
+        CommandEntry Reset -> do
+          liftIO (writeIORef (contextUndo context) [])
+          say "session cleared"
+          pure (Just emptySession)
         CommandEntry command -> do
           outcome <- runCommand context session command
           case outcome of
@@ -251,11 +272,16 @@ loop context session =
               | replacesContext command && next /= session -> pure (Just next)
               | otherwise -> continueWith context next
         SourceEntry text -> do
-          whole <- readContinuation text
-          trivia <- liftIO (isTriviaOnly whole)
-          if trivia then loop context session else do
-            next <- runSource context session whole
-            continueWith context next
+          let trimmed = Text.strip text
+          if trimmed `elem` ["exit", "quit"]
+            then say "Leaving puduci." >> pure Nothing
+            else do
+              whole <- readContinuation text
+              trivia <- liftIO (isTriviaOnly whole)
+              if trivia then loop context session else do
+                next <- runSource context session whole
+                whenSessionChanged context session next
+                continueWith context next
 
 {-| Ctrl-C abandons the line being typed and returns to the prompt with the
     session untouched, so an interrupt costs a line rather than a session. -}
@@ -270,7 +296,13 @@ replacesContext command = case command of
   Load _ -> True
   Reload -> True
   Edit _ -> True
+  Undo -> True
   _ -> False
+
+whenSessionChanged :: ReplContext -> Session -> Session -> InputT IO ()
+whenSessionChanged context previous next
+  | next /= previous = liftIO (modifyIORef' (contextUndo context) (previous :))
+  | otherwise = pure ()
 
 continueWith :: ReplContext -> Session -> InputT IO (Maybe Session)
 continueWith context session = do
@@ -288,7 +320,47 @@ runCommand :: ReplContext -> Session -> Command -> InputT IO (Maybe Session)
 runCommand context session command = case command of
   Quit -> pure Nothing
   Help -> liftIO showHelp >> pure (Just session)
-  Reset -> say "session cleared" >> pure (Just emptySession)
+  Reset -> do
+    liftIO (writeIORef (contextUndo context) [])
+    say "session cleared"
+    pure (Just emptySession)
+  ClearScreen -> do
+    liftIO (TextIO.putStr "\ESC[2J\ESC[H")
+    pure (Just session)
+  Undo -> do
+    stack <- liftIO (readIORef (contextUndo context))
+    case stack of
+      [] -> say "nothing to undo" >> pure (Just session)
+      previous : rest -> do
+        liftIO (writeIORef (contextUndo context) rest)
+        say "undid last entry"
+        pure (Just previous)
+  Save path
+    | Text.null (Text.strip path) -> do
+        say "usage: :save <file>"
+        pure (Just session)
+    | otherwise -> do
+        let target = Text.unpack (Text.strip path)
+            rendered = renderSavedModule target session
+        written <- liftIO (try (TextIO.writeFile target rendered) :: IO (Either IOException ()))
+        case written of
+          Left err -> say ("could not save '" <> Text.strip path <> "': " <> Text.pack (show err))
+          Right () -> say ("saved session to " <> Text.strip path)
+        pure (Just session)
+  TimeExpr expr
+    | Text.null (Text.strip expr) -> do
+        say "usage: :time <expr>"
+        pure (Just session)
+    | otherwise -> do
+        next <- runSourceTimed True context session (Text.strip expr)
+        whenSessionChanged context session next
+        pure (Just next)
+  History -> do
+    let entries = contextSummary session
+    if null entries
+      then say "no entries yet"
+      else mapM_ (\(idx, line) -> say (Text.pack (show (idx :: Int)) <> ". " <> line)) (zip [1 ..] entries)
+    pure (Just session)
   Load path
     | Text.null (Text.strip path) -> do
         say "usage: :load <file>"
@@ -399,9 +471,12 @@ settingFor key = case Text.dropWhile (== '+') key of
   _ -> Nothing
 
 runSource :: ReplContext -> Session -> Text -> InputT IO Session
-runSource context session text = do
+runSource = runSourceTimed False
+
+runSourceTimed :: Bool -> ReplContext -> Session -> Text -> InputT IO Session
+runSourceTimed forceTiming context session text = do
   settings <- liftIO (readIORef (contextSettings context))
-  started <- if settingShowTiming settings
+  started <- if forceTiming || settingShowTiming settings
     then liftIO (Conc.setAllocationCounter maxBound >> Just <$> getMonotonicTime)
     else pure Nothing
   result <- liftIO (submitEntryInContext (contextRuntime context)
@@ -414,6 +489,27 @@ runSource context session text = do
       allocEnd <- liftIO Conc.getAllocationCounter
       say (formatMetrics (finished - beginning) (maxBound - allocEnd))
   pure (resultSession result)
+
+{-| Export the current interactive session as a standalone runnable `.pudu` module. -}
+renderSavedModule :: FilePath -> Session -> Text
+renderSavedModule path session =
+  let stem = filter isAlphaNum (takeBaseName path)
+      modName = case stem of
+        [] -> "Session"
+        c : cs -> Text.pack (toUpper c : cs)
+      bodyLines =
+        [ "  " <> ln
+        | stmt <- sessionStatements session
+        , ln <- Text.lines stmt
+        ]
+   in Text.unlines
+        ( ["module " <> modName]
+            <> sessionImports session
+            <> sessionDeclarations session
+            <> ["export fn main() -> Int {"]
+            <> bodyLines
+            <> ["  0", "}"]
+        )
 
 formatMetrics :: Double -> Int64 -> Text
 formatMetrics dt bytes =

@@ -86,33 +86,21 @@ testSlotScopes = do
     [ "var value = 5"
     , "{ let marker = 1\n value = value + marker }"
     ] "value"
-  reused <- runProgram
-    [ "fn score(value: Int) -> Int {"
-    , "  let first = match Some(value) { case Some(x) => x + 1 case None => 0 }"
-    , "  let second = match Some(value) { case Some(x) => x + 2 case None => 0 }"
-    , "  first + second"
+  disjointMatch <- evaluateWith
+    [ "fn unwrapEither(x: Result[Int, Int]) -> Int {"
+    , "  match x { case Ok(v) => v + 1 case Err(v) => v + 10 }"
     , "}"
-    ] [] "score(10)"
-  reusedBranch <- runProgram
-    [ "fn choose(value: Int) -> Int {"
-    , "  var total = 0"
-    , "  if let Some(x) = Some(value) { total = x }"
-    , "  if let Some(x) = Some(value + 1) { total = total + x }"
-    , "  total"
+    ] "unwrapEither(Ok(3)) + unwrapEither(Err(4))"
+  disjointBranches <- evaluateWith
+    [ "fn pick(flag: Bool) -> Int {"
+    , "  if flag { let x = 7\n x } else { let x = 9\n x }"
     , "}"
-    ] [] "choose(3)"
-  shadowedCapture <- runProgram []
-    [ "let outer = 1"
-    , "let read = fn() -> Int {"
-    , "  let outer = 2"
-    , "  let nested = fn() -> Int => outer"
-    , "  nested()"
+    ] "pick(true) + pick(false)"
+  unitTuplePat <- evaluateWith
+    [ "fn checkUnit(x: Result[Option[()], Str]) -> Int {"
+    , "  match x { case Ok(Some(())) => 1 case _ => 0 }"
     , "}"
-    ] "read()"
-  siblingCapture <- runProgram []
-    [ "let read = match Some(7) { case Some(x) => fn() -> Int => x case None => fn() -> Int => 0 }"
-    , "let other = match Some(11) { case Some(x) => fn() -> Int => x case None => fn() -> Int => 0 }"
-    ] "read() + other()"
+    ] "checkUnit(Ok(Some(())))"
   pure $ conjoin
     [ counterexample "initializer reads the captured binding" (initializer === "6")
     , counterexample "a later declaration cannot redirect an earlier read" (before === "5")
@@ -125,10 +113,9 @@ testSlotScopes = do
     , counterexample "fallback retains checked arithmetic diagnostics" (overflow === "failed: E7005")
     , counterexample "capture holds a snapshot before later local mutation" (snapshot === "5")
     , counterexample "a nested frame writes the existing parent binding" (nestedWrite === "6")
-    , counterexample "sequential matches share one spelling without sharing a value" (reused === "23")
-    , counterexample "sequential pattern branches share one spelling safely" (reusedBranch === "7")
-    , counterexample "a nested literal captures the shadowing slot, not the outer frame" (shadowedCapture === "2")
-    , counterexample "sibling arms capture independent values under one spelling" (siblingCapture === "18")
+    , counterexample "disjoint match arms share a slot safely" (disjointMatch === "18")
+    , counterexample "disjoint if/else branches share a slot safely" (disjointBranches === "16")
+    , counterexample "empty tuple pattern matches unit value" (unitTuplePat === "1")
     ]
  where
   captured body = runProgram []

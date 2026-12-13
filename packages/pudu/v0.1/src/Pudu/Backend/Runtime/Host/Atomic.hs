@@ -11,7 +11,7 @@ hostAtomicParts =
       [ "#include <stdatomic.h>"
       , "typedef struct { _Atomic uint64_t value; } pudu_host_atomic;"
       , "PUDU_OPTIONAL static inline uint64_t pudu_atomic_bits(pudu_int value) {"
-      , "  return value.negative ? (~value.bits + UINT64_C(1)) : value.bits;"
+      , "  return value.bits;"
       , "}"
       ])
   , ("host_atomic_open", ["host_atomic", "kernel_int", "memory_failure"],
@@ -34,14 +34,14 @@ hostAtomicParts =
       , "  return pudu_kernel_int(pudu_host_register(5, atom));"
       , "}"
       ])
-  , ("host_atomic_load", ["host_atomic", "kernel_int", "host_done", "host_fail"],
+  , ("host_atomic_load", ["host_atomic", "kernel_int", "kernel_signed", "host_done", "host_fail"],
       [ "static pudu_int pudu_host_atomic_load(pudu_int token) {"
       , "  pudu_host_atomic *atom = pudu_host_find(5, token);"
       , "  uint64_t loaded;"
       , "  if (atom == NULL) { pudu_host_fail(\"no such atomic\"); return pudu_kernel_int(0); }"
       , "  loaded = atomic_load_explicit(&atom->value, memory_order_seq_cst);"
       , "  pudu_host_done(0);"
-      , "  return pudu_kernel_int((int64_t)loaded);"
+      , "  return pudu_kernel_int(pudu_kernel_signed(loaded));"
       , "}"
       ])
   , ("host_atomic_store", ["host_atomic", "host_done", "host_fail"],
@@ -53,24 +53,24 @@ hostAtomicParts =
       , "  return 1;"
       , "}"
       ])
-  , ("host_atomic_swap", ["host_atomic", "kernel_int", "host_done", "host_fail"],
+  , ("host_atomic_swap", ["host_atomic", "kernel_int", "kernel_signed", "host_done", "host_fail"],
       [ "static pudu_int pudu_host_atomic_swap(pudu_int token, pudu_int value) {"
       , "  pudu_host_atomic *atom = pudu_host_find(5, token);"
       , "  uint64_t previous;"
       , "  if (atom == NULL) { pudu_host_fail(\"no such atomic\"); return pudu_kernel_int(0); }"
       , "  previous = atomic_exchange_explicit(&atom->value, pudu_atomic_bits(value), memory_order_seq_cst);"
       , "  pudu_host_done(0);"
-      , "  return pudu_kernel_int((int64_t)previous);"
+      , "  return pudu_kernel_int(pudu_kernel_signed(previous));"
       , "}"
       ])
-  , ("host_atomic_fetch_add", ["host_atomic", "kernel_int", "host_done", "host_fail"],
+  , ("host_atomic_fetch_add", ["host_atomic", "kernel_int", "kernel_signed", "host_done", "host_fail"],
       [ "static pudu_int pudu_host_atomic_fetch_add(pudu_int token, pudu_int delta) {"
       , "  pudu_host_atomic *atom = pudu_host_find(5, token);"
       , "  uint64_t previous;"
       , "  if (atom == NULL) { pudu_host_fail(\"no such atomic\"); return pudu_kernel_int(0); }"
       , "  previous = atomic_fetch_add_explicit(&atom->value, pudu_atomic_bits(delta), memory_order_seq_cst);"
       , "  pudu_host_done(0);"
-      , "  return pudu_kernel_int((int64_t)previous);"
+      , "  return pudu_kernel_int(pudu_kernel_signed(previous));"
       , "}"
       ])
   , ("host_atomic_cas", ["host_atomic", "host_done", "host_fail"],

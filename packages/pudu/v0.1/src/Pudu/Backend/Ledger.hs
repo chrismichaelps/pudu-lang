@@ -111,7 +111,7 @@ appleLedger :: Ledger
 appleLedger = Ledger
   { ledgerPlatform = "iOS"
   , ledgerMinimumXcode = Release [26, 0]
-  , ledgerTestedXcode = Release [26, 6]
+  , ledgerTestedXcode = Release [27, 2]
   , ledgerDeployment = Release [15, 0]
   , ledgerRules =
       [ StoreRule

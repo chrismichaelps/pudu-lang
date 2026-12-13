@@ -187,3 +187,7 @@ inspection tree preserves trait spelling for :instances and :info; runtime uses 
 Resolved Grill Log: executable provider resolution must not leak internal canonical names into
 interactive descriptions. Keep error admission unchanged and retain the existing output oracle.
 See [[Bound Provider Delivery]].
+
+## Templates, post-binding imports, and transient expressions
+
+`classifyEntry` and `extractEntryName` recognize `template` declarations alongside `type` and `fn`. Bare expression entries are evaluated without appending to `sessionStatements` (preventing repeated `W3004` warnings on subsequent turns), and imports or declarations submitted after local bindings re-link module frames while preserving live locals when retained types remain compatible.

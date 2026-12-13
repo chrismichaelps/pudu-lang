@@ -16,7 +16,7 @@ import Foreign.StablePtr (castPtrToStablePtr, castStablePtrToPtr, deRefStablePtr
 import Pudu.Diagnostic (Diagnostic, Severity (..), diagnostic, diagnosticMessage, mkDiagnosticCode)
 import Pudu.Eval.Env
   ( Env (..), Eval (..), Evaluator (..), abortAt, currentCallbackAncestry, currentCallbackStore
-  , currentForeignStore, effectsAdmitted, runtimeIO, setFrameStack )
+  , currentForeignStore, effectsAdmitted, runtimeIO )
 import Pudu.Eval.Foreign.Binding (DelegateBinding (..), ForeignCallbackSlot (..))
 import Pudu.Eval.Foreign.Result (convertForeignValue)
 import Pudu.Eval.Value (ForeignClaim (..), Value (..))
@@ -160,12 +160,16 @@ withCallbackDispatch apply at tokens action = Evaluator $ \env -> do
           _ -> pure Nothing
 
 invocationEnv :: Env -> Env
-invocationEnv env = (setFrameStack (drop (max 0 (envFrameCount env - envModuleDepth env)) (envFrames env)) env)
-  { envDepth = 0
-  , envScopes = []
-  , envSlots = Nothing
-  , envCallbackAncestry = Set.empty
-  }
+invocationEnv env =
+  let kept = drop (max 0 (envFrameCount env - envModuleDepth env)) (envFrames env)
+   in env
+        { envFrames = kept
+        , envFrameCount = length kept
+        , envDepth = 0
+        , envScopes = []
+        , envSlots = Nothing
+        , envCallbackAncestry = Set.empty
+        }
 
 invokeHandler
   :: (Span -> Value -> [Value] -> Evaluator Value)

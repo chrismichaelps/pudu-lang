@@ -305,6 +305,7 @@ compileApkWithNative tools source exports label identity permissions cfg release
                         symbolRootArgs = ["-Wl,-u," <> Text.unpack sym | sym <- nativeAndroidSymbols nativeCfg]
                     ran <- step $
                       [ (toolClang tools, ["-std=c11", "-Os", "-fPIC", "-shared", "-Wl,--gc-sections", "-Wl,--strip-debug"
+                          , "-Wl,-z,max-page-size=16384"
                           , "-Wl,-u,pudu_ui_apply", "-Wl,-u,pudu_ui_wait", "-Wl,-u,pudu_ui_event_detail"
                           , "-Wl,-u,pudu_ui_event_word_count", "-Wl,-u,pudu_ui_event_word", "-Wl,-u,pudu_ui_event_text"]
                           <> symbolRootArgs

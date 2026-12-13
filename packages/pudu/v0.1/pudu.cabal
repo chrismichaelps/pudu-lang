@@ -115,6 +115,11 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     cbits/pudu_audio_stream.c
                     cbits/pudu_audio.h
                     cbits/pudu_audio_stream.h
+                    cbits/vm/pudu_vm_isa.h
+                    cbits/vm/pudu_vm_arena.h
+                    cbits/vm/pudu_vm_value.h
+                    cbits/vm/pudu_vm_ops.h
+                    cbits/vm/pudu_vm_frames.h
 data-files:         lib/Std/*.pudu
                     lib/Std/App/*.pudu
                     lib/Std/Audio/*.pudu
@@ -725,6 +730,15 @@ library
                    cbits/pudu_ffi_callback.c
                    cbits/pudu_ffi_objc.c
                    cbits/pudu_sqlite.c
+                   cbits/vm/pudu_vm_core.c
+                   cbits/vm/pudu_vm_jit.c
+                   cbits/vm/pudu_vm_html.c
+                   cbits/vm/pudu_vm_http.c
+                   cbits/vm/pudu_vm_json.c
+                   cbits/vm/pudu_vm_str.c
+                   cbits/vm/pudu_vm_checksum.c
+                   cbits/vm/pudu_vm_sort.c
+  cc-options:       -O3
   extra-libraries:  ffi
   build-depends:
     base >=4.20 && <4.23,
