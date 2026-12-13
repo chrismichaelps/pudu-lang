@@ -75,8 +75,9 @@ Links: [[Native Android Activity]] · [[Backend Toolchain App]] · [[Backend Too
   warnings:
   1. The embedded Android C JNI host (`pudu_android_host.c`) is compiled once per
      NDK clang/ABI into a cached object (`pudu_android_host.o`) via
-     [[Backend Toolchain Cache]], then linked with the static library and
-     `-llog -landroid` into `libpudu_app.so`.
+     [[Backend Toolchain Cache]], then linked with the static library,
+     `-Wl,-z,max-page-size=16384` (for 16 KB ELF page-size alignment on Android
+     15/16+ devices), and `-llog -landroid` into `libpudu_app.so`.
   2. `javac` and `d8` compile and dex the embedded `org.pudu.*` bridge classes once
      per JDK/SDK/build-tools combination into a cached `classes.dex`.
   3. `aapt2 link` builds the base package from the manifest against `android.jar`.
