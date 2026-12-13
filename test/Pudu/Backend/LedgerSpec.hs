@@ -162,7 +162,7 @@ doctor =
   conjoin
     [ report
         === [ "pudu doctor: native toolchain for iOS"
-            , "Xcode 26.6: minimum 26.0, tested 26.6"
+            , "Xcode 26.6: minimum 26.0, tested 27.2"
             , "iphoneos SDK 26.5"
             , "iphonesimulator SDK 26.5"
             , "deployment target: iOS 15.0"
