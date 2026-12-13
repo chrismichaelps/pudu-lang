@@ -299,161 +299,291 @@ int32_t pudu_vm_exec_tagged(
 
   const uint64_t * restrict p = code;
   uint32_t base = 0;
+  pudu_val_t * restrict fr = vals;
   int64_t iters = 0;
+  uint64_t insn;
 
+#if defined(__GNUC__) || defined(__clang__)
+  static const void * const dispatch[PUDU_OP_COUNT] = {
+    &&t_halt,        /* 0  */
+    &&t_load_imm,    /* 1  */
+    &&t_mov,         /* 2  */
+    &&t_add,         /* 3  */
+    &&t_sub,         /* 4  */
+    &&t_mul,         /* 5  */
+    &&t_div,         /* 6  */
+    &&t_rem,         /* 7  */
+    &&t_neg,         /* 8  */
+    &&t_cmp_lt,      /* 9  */
+    &&t_cmp_le,      /* 10 */
+    &&t_cmp_gt,      /* 11 */
+    &&t_cmp_ge,      /* 12 */
+    &&t_cmp_eq,      /* 13 */
+    &&t_cmp_ne,      /* 14 */
+    &&t_not,         /* 15 */
+    &&t_jz,          /* 16 */
+    &&t_jnz,         /* 17 */
+    &&t_jmp,         /* 18 */
+    &&t_loop_back,   /* 19 */
+    &&t_bit_and,     /* 20 */
+    &&t_bit_or,      /* 21 */
+    &&t_bit_xor,     /* 22 */
+    &&t_bit_not,     /* 23 */
+    &&t_shl,         /* 24 */
+    &&t_shr,         /* 25 */
+    &&t_fadd,        /* 26 */
+    &&t_fsub,        /* 27 */
+    &&t_fmul,        /* 28 */
+    &&t_fdiv,        /* 29 */
+    &&t_fneg,        /* 30 */
+    &&t_fcmp_lt,     /* 31 */
+    &&t_fcmp_le,     /* 32 */
+    &&t_fcmp_eq,     /* 33 */
+    &&t_call,        /* 34 */
+    &&t_tailcall,    /* 35 */
+    &&t_ret,         /* 36 */
+    &&t_make_record, /* 37 */
+    &&t_get_field,   /* 38 */
+    &&t_set_field,   /* 39 */
+    &&t_array_get,   /* 40 */
+    &&t_array_len,   /* 41 */
+    &&t_str_len,     /* 42 */
+    &&t_str_eq       /* 43 */
+  };
+
+#define TFAULT() ((int32_t)((p - code) - 1))
+#define TDISPATCH() do { \
+    insn = *p++; \
+    uint8_t op_ = PUDU_DECODE_OP(insn); \
+    if (PUDU_UNLIKELY(op_ >= PUDU_OP_COUNT)) { *fault_pc = TFAULT(); return PUDU_VM_BAD_OP; } \
+    goto *dispatch[op_]; \
+  } while (0)
+
+  TDISPATCH();
+
+t_halt: return PUDU_VM_OK;
+t_load_imm: fr[PUDU_DECODE_DST(insn)] = pudu_val_int((int64_t)(*p++)); TDISPATCH();
+t_mov: fr[PUDU_DECODE_DST(insn)] = fr[PUDU_DECODE_SRC1(insn)]; TDISPATCH();
+t_add: {
+  int64_t out;
+  if (PUDU_UNLIKELY(pudu_add64_checked(fr[PUDU_DECODE_SRC1(insn)].as.i, fr[PUDU_DECODE_SRC2(insn)].as.i, &out))) {
+    *fault_pc = TFAULT(); return PUDU_VM_OVERFLOW_ADD;
+  }
+  fr[PUDU_DECODE_DST(insn)] = pudu_val_int(out);
+  TDISPATCH();
+}
+t_sub: {
+  int64_t out;
+  if (PUDU_UNLIKELY(pudu_sub64_checked(fr[PUDU_DECODE_SRC1(insn)].as.i, fr[PUDU_DECODE_SRC2(insn)].as.i, &out))) {
+    *fault_pc = TFAULT(); return PUDU_VM_OVERFLOW_SUB;
+  }
+  fr[PUDU_DECODE_DST(insn)] = pudu_val_int(out);
+  TDISPATCH();
+}
+t_mul: {
+  int64_t out;
+  if (PUDU_UNLIKELY(pudu_mul64_checked(fr[PUDU_DECODE_SRC1(insn)].as.i, fr[PUDU_DECODE_SRC2(insn)].as.i, &out))) {
+    *fault_pc = TFAULT(); return PUDU_VM_OVERFLOW_MUL;
+  }
+  fr[PUDU_DECODE_DST(insn)] = pudu_val_int(out);
+  TDISPATCH();
+}
+t_div: {
+  int64_t a = fr[PUDU_DECODE_SRC1(insn)].as.i, b = fr[PUDU_DECODE_SRC2(insn)].as.i;
+  if (PUDU_UNLIKELY(b == 0)) { *fault_pc = TFAULT(); return PUDU_VM_DIV_ZERO; }
+  if (PUDU_UNLIKELY(a == INT64_MIN && b == -1)) { *fault_pc = TFAULT(); return PUDU_VM_OVERFLOW_DIV; }
+  fr[PUDU_DECODE_DST(insn)] = pudu_val_int(a / b);
+  TDISPATCH();
+}
+t_rem: {
+  int64_t a = fr[PUDU_DECODE_SRC1(insn)].as.i, b = fr[PUDU_DECODE_SRC2(insn)].as.i;
+  if (PUDU_UNLIKELY(b == 0)) { *fault_pc = TFAULT(); return PUDU_VM_DIV_ZERO; }
+  fr[PUDU_DECODE_DST(insn)] = pudu_val_int((a == INT64_MIN && b == -1) ? 0 : (a % b));
+  TDISPATCH();
+}
+t_neg: {
+  int64_t a = fr[PUDU_DECODE_SRC1(insn)].as.i;
+  if (PUDU_UNLIKELY(a == INT64_MIN)) { *fault_pc = TFAULT(); return PUDU_VM_OVERFLOW_NEG; }
+  fr[PUDU_DECODE_DST(insn)] = pudu_val_int(-a);
+  TDISPATCH();
+}
+t_cmp_lt: fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(fr[PUDU_DECODE_SRC1(insn)].as.i <  fr[PUDU_DECODE_SRC2(insn)].as.i); TDISPATCH();
+t_cmp_le: fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(fr[PUDU_DECODE_SRC1(insn)].as.i <= fr[PUDU_DECODE_SRC2(insn)].as.i); TDISPATCH();
+t_cmp_gt: fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(fr[PUDU_DECODE_SRC1(insn)].as.i >  fr[PUDU_DECODE_SRC2(insn)].as.i); TDISPATCH();
+t_cmp_ge: fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(fr[PUDU_DECODE_SRC1(insn)].as.i >= fr[PUDU_DECODE_SRC2(insn)].as.i); TDISPATCH();
+t_cmp_eq: fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(fr[PUDU_DECODE_SRC1(insn)].as.i == fr[PUDU_DECODE_SRC2(insn)].as.i); TDISPATCH();
+t_cmp_ne: fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(fr[PUDU_DECODE_SRC1(insn)].as.i != fr[PUDU_DECODE_SRC2(insn)].as.i); TDISPATCH();
+t_not:    fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(fr[PUDU_DECODE_SRC1(insn)].as.i == 0); TDISPATCH();
+t_jz:     if (fr[PUDU_DECODE_SRC1(insn)].as.i == 0) p = code + PUDU_DECODE_SRC2(insn); TDISPATCH();
+t_jnz:    if (fr[PUDU_DECODE_SRC1(insn)].as.i != 0) p = code + PUDU_DECODE_SRC2(insn); TDISPATCH();
+t_jmp:    p = code + PUDU_DECODE_SRC2(insn); TDISPATCH();
+t_loop_back:
+  if (PUDU_UNLIKELY(limit >= 0 && ++iters > limit)) { *fault_pc = TFAULT(); return PUDU_VM_STEP_LIMIT; }
+  p = code + PUDU_DECODE_SRC2(insn);
+  TDISPATCH();
+t_bit_and: fr[PUDU_DECODE_DST(insn)] = pudu_val_int(fr[PUDU_DECODE_SRC1(insn)].as.i & fr[PUDU_DECODE_SRC2(insn)].as.i); TDISPATCH();
+t_bit_or:  fr[PUDU_DECODE_DST(insn)] = pudu_val_int(fr[PUDU_DECODE_SRC1(insn)].as.i | fr[PUDU_DECODE_SRC2(insn)].as.i); TDISPATCH();
+t_bit_xor: fr[PUDU_DECODE_DST(insn)] = pudu_val_int(fr[PUDU_DECODE_SRC1(insn)].as.i ^ fr[PUDU_DECODE_SRC2(insn)].as.i); TDISPATCH();
+t_bit_not: fr[PUDU_DECODE_DST(insn)] = pudu_val_int(~fr[PUDU_DECODE_SRC1(insn)].as.i); TDISPATCH();
+t_shl:     fr[PUDU_DECODE_DST(insn)] = pudu_val_int((int64_t)((uint64_t)fr[PUDU_DECODE_SRC1(insn)].as.i << ((uint64_t)fr[PUDU_DECODE_SRC2(insn)].as.i & 63U))); TDISPATCH();
+t_shr:     fr[PUDU_DECODE_DST(insn)] = pudu_val_int(fr[PUDU_DECODE_SRC1(insn)].as.i >> ((uint64_t)fr[PUDU_DECODE_SRC2(insn)].as.i & 63U)); TDISPATCH();
+t_fadd:    fr[PUDU_DECODE_DST(insn)] = pudu_val_float(fr[PUDU_DECODE_SRC1(insn)].as.f + fr[PUDU_DECODE_SRC2(insn)].as.f); TDISPATCH();
+t_fsub:    fr[PUDU_DECODE_DST(insn)] = pudu_val_float(fr[PUDU_DECODE_SRC1(insn)].as.f - fr[PUDU_DECODE_SRC2(insn)].as.f); TDISPATCH();
+t_fmul:    fr[PUDU_DECODE_DST(insn)] = pudu_val_float(fr[PUDU_DECODE_SRC1(insn)].as.f * fr[PUDU_DECODE_SRC2(insn)].as.f); TDISPATCH();
+t_fdiv:    fr[PUDU_DECODE_DST(insn)] = pudu_val_float(fr[PUDU_DECODE_SRC1(insn)].as.f / fr[PUDU_DECODE_SRC2(insn)].as.f); TDISPATCH();
+t_fneg:    fr[PUDU_DECODE_DST(insn)] = pudu_val_float(-fr[PUDU_DECODE_SRC1(insn)].as.f); TDISPATCH();
+t_fcmp_lt: fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(fr[PUDU_DECODE_SRC1(insn)].as.f <  fr[PUDU_DECODE_SRC2(insn)].as.f); TDISPATCH();
+t_fcmp_le: fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(fr[PUDU_DECODE_SRC1(insn)].as.f <= fr[PUDU_DECODE_SRC2(insn)].as.f); TDISPATCH();
+t_fcmp_eq: fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(fr[PUDU_DECODE_SRC1(insn)].as.f == fr[PUDU_DECODE_SRC2(insn)].as.f); TDISPATCH();
+t_call: {
+  uint32_t new_base = base + (uint32_t)PUDU_DECODE_SRC1(insn);
+  if (PUDU_UNLIKELY(new_base >= val_cap)) { *fault_pc = TFAULT(); return PUDU_VM_STACK_OVERFLOW; }
+  pudu_vm_fault_t st = pudu_vm_stack_push(&stack, p, base, PUDU_DECODE_DST(insn));
+  if (PUDU_UNLIKELY(st != PUDU_VM_OK)) { *fault_pc = TFAULT(); return (int32_t)st; }
+  base = new_base;
+  fr = vals + base;
+  p = code + PUDU_DECODE_SRC2(insn);
+  TDISPATCH();
+}
+t_tailcall:
+  p = code + PUDU_DECODE_SRC2(insn);
+  TDISPATCH();
+t_ret: {
+  pudu_val_t rv = fr[PUDU_DECODE_SRC1(insn)];
+  pudu_vm_frame_t frame;
+  if (PUDU_UNLIKELY(!pudu_vm_stack_pop(&stack, &frame))) {
+    vals[0] = rv;
+    return PUDU_VM_OK;
+  }
+  base = frame.base_reg;
+  fr = vals + base;
+  fr[frame.dst_reg] = rv;
+  p = frame.return_pc;
+  TDISPATCH();
+}
+t_make_record: {
+  pudu_vm_fault_t st = pudu_val_record_make(&arena, &fr[PUDU_DECODE_SRC1(insn)], (uint32_t)PUDU_DECODE_SRC2(insn), &fr[PUDU_DECODE_DST(insn)]);
+  if (PUDU_UNLIKELY(st != PUDU_VM_OK)) { *fault_pc = TFAULT(); return (int32_t)st; }
+  TDISPATCH();
+}
+t_get_field: {
+  const pudu_val_t *rec = &fr[PUDU_DECODE_SRC1(insn)];
+  uint16_t idx = PUDU_DECODE_SRC2(insn);
+  if (PUDU_UNLIKELY((uint32_t)idx >= rec->len)) { *fault_pc = TFAULT(); return PUDU_VM_INDEX_OOB; }
+  fr[PUDU_DECODE_DST(insn)] = rec->as.items[idx];
+  TDISPATCH();
+}
+t_set_field: {
+  pudu_val_t *rec = &fr[PUDU_DECODE_DST(insn)];
+  uint16_t idx = PUDU_DECODE_SRC1(insn);
+  if (PUDU_UNLIKELY((uint32_t)idx >= rec->len)) { *fault_pc = TFAULT(); return PUDU_VM_INDEX_OOB; }
+  rec->as.items[idx] = fr[PUDU_DECODE_SRC2(insn)];
+  TDISPATCH();
+}
+t_array_get: {
+  pudu_vm_fault_t st = pudu_val_array_get(&fr[PUDU_DECODE_SRC1(insn)], fr[PUDU_DECODE_SRC2(insn)].as.i, &fr[PUDU_DECODE_DST(insn)]);
+  if (PUDU_UNLIKELY(st != PUDU_VM_OK)) { *fault_pc = TFAULT(); return (int32_t)st; }
+  TDISPATCH();
+}
+t_array_len:
+t_str_len:
+  fr[PUDU_DECODE_DST(insn)] = pudu_val_int((int64_t)fr[PUDU_DECODE_SRC1(insn)].len);
+  TDISPATCH();
+t_str_eq:
+  fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(pudu_val_str_eq(&fr[PUDU_DECODE_SRC1(insn)], &fr[PUDU_DECODE_SRC2(insn)]));
+  TDISPATCH();
+
+#undef TDISPATCH
+#undef TFAULT
+#else
   for (;;) {
-    uint64_t insn = *p++;
+    insn = *p++;
     uint8_t op = PUDU_DECODE_OP(insn);
     uint16_t dst = PUDU_DECODE_DST(insn);
     uint16_t s1  = PUDU_DECODE_SRC1(insn);
     uint16_t s2  = PUDU_DECODE_SRC2(insn);
+    fr = vals + base;
 
     switch (op) {
-      case PUDU_OP_HALT:
-        return PUDU_VM_OK;
-      case PUDU_OP_LOAD_IMM:
-        vals[base + dst] = pudu_val_int((int64_t)(*p++));
-        break;
-      case PUDU_OP_MOV:
-        vals[base + dst] = vals[base + s1];
-        break;
-      case PUDU_OP_ADD: {
-        int64_t out;
-        if (PUDU_UNLIKELY(pudu_add64_checked(vals[base + s1].as.i, vals[base + s2].as.i, &out))) {
-          *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_ADD;
-        }
-        vals[base + dst] = pudu_val_int(out);
-        break;
-      }
-      case PUDU_OP_SUB: {
-        int64_t out;
-        if (PUDU_UNLIKELY(pudu_sub64_checked(vals[base + s1].as.i, vals[base + s2].as.i, &out))) {
-          *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_SUB;
-        }
-        vals[base + dst] = pudu_val_int(out);
-        break;
-      }
-      case PUDU_OP_MUL: {
-        int64_t out;
-        if (PUDU_UNLIKELY(pudu_mul64_checked(vals[base + s1].as.i, vals[base + s2].as.i, &out))) {
-          *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_MUL;
-        }
-        vals[base + dst] = pudu_val_int(out);
-        break;
-      }
-      case PUDU_OP_DIV: {
-        int64_t a = vals[base + s1].as.i, b = vals[base + s2].as.i;
-        if (PUDU_UNLIKELY(b == 0)) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_DIV_ZERO; }
-        if (PUDU_UNLIKELY(a == INT64_MIN && b == -1)) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_DIV; }
-        vals[base + dst] = pudu_val_int(a / b);
-        break;
-      }
-      case PUDU_OP_REM: {
-        int64_t a = vals[base + s1].as.i, b = vals[base + s2].as.i;
-        if (PUDU_UNLIKELY(b == 0)) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_DIV_ZERO; }
-        vals[base + dst] = pudu_val_int((a == INT64_MIN && b == -1) ? 0 : (a % b));
-        break;
-      }
-      case PUDU_OP_NEG: {
-        int64_t a = vals[base + s1].as.i;
-        if (PUDU_UNLIKELY(a == INT64_MIN)) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_NEG; }
-        vals[base + dst] = pudu_val_int(-a);
-        break;
-      }
-      case PUDU_OP_FADD: vals[base + dst] = pudu_val_float(vals[base + s1].as.f + vals[base + s2].as.f); break;
-      case PUDU_OP_FSUB: vals[base + dst] = pudu_val_float(vals[base + s1].as.f - vals[base + s2].as.f); break;
-      case PUDU_OP_FMUL: vals[base + dst] = pudu_val_float(vals[base + s1].as.f * vals[base + s2].as.f); break;
-      case PUDU_OP_FDIV: vals[base + dst] = pudu_val_float(vals[base + s1].as.f / vals[base + s2].as.f); break;
-      case PUDU_OP_FNEG: vals[base + dst] = pudu_val_float(-vals[base + s1].as.f); break;
-      case PUDU_OP_FCMP_LT: vals[base + dst] = pudu_val_bool(vals[base + s1].as.f <  vals[base + s2].as.f); break;
-      case PUDU_OP_FCMP_LE: vals[base + dst] = pudu_val_bool(vals[base + s1].as.f <= vals[base + s2].as.f); break;
-      case PUDU_OP_FCMP_EQ: vals[base + dst] = pudu_val_bool(vals[base + s1].as.f == vals[base + s2].as.f); break;
-      case PUDU_OP_CMP_LT: vals[base + dst] = pudu_val_bool(vals[base + s1].as.i <  vals[base + s2].as.i); break;
-      case PUDU_OP_CMP_LE: vals[base + dst] = pudu_val_bool(vals[base + s1].as.i <= vals[base + s2].as.i); break;
-      case PUDU_OP_CMP_GT: vals[base + dst] = pudu_val_bool(vals[base + s1].as.i >  vals[base + s2].as.i); break;
-      case PUDU_OP_CMP_GE: vals[base + dst] = pudu_val_bool(vals[base + s1].as.i >= vals[base + s2].as.i); break;
-      case PUDU_OP_CMP_EQ: vals[base + dst] = pudu_val_bool(vals[base + s1].as.i == vals[base + s2].as.i); break;
-      case PUDU_OP_CMP_NE: vals[base + dst] = pudu_val_bool(vals[base + s1].as.i != vals[base + s2].as.i); break;
-      case PUDU_OP_NOT:    vals[base + dst] = pudu_val_bool(vals[base + s1].as.i == 0); break;
-      case PUDU_OP_JZ:     if (vals[base + s1].as.i == 0) p = code + s2; break;
-      case PUDU_OP_JNZ:    if (vals[base + s1].as.i != 0) p = code + s2; break;
+      case PUDU_OP_HALT: return PUDU_VM_OK;
+      case PUDU_OP_LOAD_IMM: fr[dst] = pudu_val_int((int64_t)(*p++)); break;
+      case PUDU_OP_MOV: fr[dst] = fr[s1]; break;
+      case PUDU_OP_ADD: { int64_t out; if (pudu_add64_checked(fr[s1].as.i, fr[s2].as.i, &out)) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_ADD; } fr[dst] = pudu_val_int(out); break; }
+      case PUDU_OP_SUB: { int64_t out; if (pudu_sub64_checked(fr[s1].as.i, fr[s2].as.i, &out)) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_SUB; } fr[dst] = pudu_val_int(out); break; }
+      case PUDU_OP_MUL: { int64_t out; if (pudu_mul64_checked(fr[s1].as.i, fr[s2].as.i, &out)) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_MUL; } fr[dst] = pudu_val_int(out); break; }
+      case PUDU_OP_DIV: { int64_t a = fr[s1].as.i, b = fr[s2].as.i; if (b == 0) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_DIV_ZERO; } if (a == INT64_MIN && b == -1) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_DIV; } fr[dst] = pudu_val_int(a / b); break; }
+      case PUDU_OP_REM: { int64_t a = fr[s1].as.i, b = fr[s2].as.i; if (b == 0) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_DIV_ZERO; } fr[dst] = pudu_val_int((a == INT64_MIN && b == -1) ? 0 : (a % b)); break; }
+      case PUDU_OP_NEG: { int64_t a = fr[s1].as.i; if (a == INT64_MIN) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OVERFLOW_NEG; } fr[dst] = pudu_val_int(-a); break; }
+      case PUDU_OP_FADD: fr[dst] = pudu_val_float(fr[s1].as.f + fr[s2].as.f); break;
+      case PUDU_OP_FSUB: fr[dst] = pudu_val_float(fr[s1].as.f - fr[s2].as.f); break;
+      case PUDU_OP_FMUL: fr[dst] = pudu_val_float(fr[s1].as.f * fr[s2].as.f); break;
+      case PUDU_OP_FDIV: fr[dst] = pudu_val_float(fr[s1].as.f / fr[s2].as.f); break;
+      case PUDU_OP_FNEG: fr[dst] = pudu_val_float(-fr[s1].as.f); break;
+      case PUDU_OP_FCMP_LT: fr[dst] = pudu_val_bool(fr[s1].as.f <  fr[s2].as.f); break;
+      case PUDU_OP_FCMP_LE: fr[dst] = pudu_val_bool(fr[s1].as.f <= fr[s2].as.f); break;
+      case PUDU_OP_FCMP_EQ: fr[dst] = pudu_val_bool(fr[s1].as.f == fr[s2].as.f); break;
+      case PUDU_OP_CMP_LT: fr[dst] = pudu_val_bool(fr[s1].as.i <  fr[s2].as.i); break;
+      case PUDU_OP_CMP_LE: fr[dst] = pudu_val_bool(fr[s1].as.i <= fr[s2].as.i); break;
+      case PUDU_OP_CMP_GT: fr[dst] = pudu_val_bool(fr[s1].as.i >  fr[s2].as.i); break;
+      case PUDU_OP_CMP_GE: fr[dst] = pudu_val_bool(fr[s1].as.i >= fr[s2].as.i); break;
+      case PUDU_OP_CMP_EQ: fr[dst] = pudu_val_bool(fr[s1].as.i == fr[s2].as.i); break;
+      case PUDU_OP_CMP_NE: fr[dst] = pudu_val_bool(fr[s1].as.i != fr[s2].as.i); break;
+      case PUDU_OP_NOT:    fr[dst] = pudu_val_bool(fr[s1].as.i == 0); break;
+      case PUDU_OP_JZ:     if (fr[s1].as.i == 0) p = code + s2; break;
+      case PUDU_OP_JNZ:    if (fr[s1].as.i != 0) p = code + s2; break;
       case PUDU_OP_JMP:    p = code + s2; break;
       case PUDU_OP_LOOP_BACK:
-        if (PUDU_UNLIKELY(limit >= 0 && ++iters > limit)) {
-          *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_STEP_LIMIT;
-        }
+        if (limit >= 0 && ++iters > limit) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_STEP_LIMIT; }
         p = code + s2;
         break;
       case PUDU_OP_CALL: {
         uint32_t new_base = base + (uint32_t)s1;
-        if (PUDU_UNLIKELY(new_base >= val_cap)) {
-          *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_STACK_OVERFLOW;
-        }
+        if (new_base >= val_cap) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_STACK_OVERFLOW; }
         pudu_vm_fault_t st = pudu_vm_stack_push(&stack, p, base, dst);
-        if (PUDU_UNLIKELY(st != PUDU_VM_OK)) {
-          *fault_pc = (int32_t)((p - code) - 1); return (int32_t)st;
-        }
+        if (st != PUDU_VM_OK) { *fault_pc = (int32_t)((p - code) - 1); return (int32_t)st; }
         base = new_base;
         p = code + s2;
         break;
       }
-      case PUDU_OP_TAILCALL:
-        p = code + s2;
-        break;
+      case PUDU_OP_TAILCALL: p = code + s2; break;
       case PUDU_OP_RET: {
-        pudu_val_t ret_val = vals[base + s1];
+        pudu_val_t ret_val = fr[s1];
         pudu_vm_frame_t frame;
-        if (!pudu_vm_stack_pop(&stack, &frame)) {
-          vals[0] = ret_val;
-          return PUDU_VM_OK;
-        }
+        if (!pudu_vm_stack_pop(&stack, &frame)) { vals[0] = ret_val; return PUDU_VM_OK; }
         base = frame.base_reg;
         vals[base + frame.dst_reg] = ret_val;
         p = frame.return_pc;
         break;
       }
       case PUDU_OP_MAKE_RECORD: {
-        pudu_vm_fault_t st = pudu_val_record_make(&arena, &vals[base + s1], (uint32_t)s2, &vals[base + dst]);
-        if (PUDU_UNLIKELY(st != PUDU_VM_OK)) {
-          *fault_pc = (int32_t)((p - code) - 1); return (int32_t)st;
-        }
+        pudu_vm_fault_t st = pudu_val_record_make(&arena, &fr[s1], (uint32_t)s2, &fr[dst]);
+        if (st != PUDU_VM_OK) { *fault_pc = (int32_t)((p - code) - 1); return (int32_t)st; }
         break;
       }
       case PUDU_OP_GET_FIELD: {
-        const pudu_val_t *rec = &vals[base + s1];
-        if (PUDU_UNLIKELY((uint32_t)s2 >= rec->len)) {
-          *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_INDEX_OOB;
-        }
-        vals[base + dst] = rec->as.items[s2];
+        const pudu_val_t *rec = &fr[s1];
+        if ((uint32_t)s2 >= rec->len) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_INDEX_OOB; }
+        fr[dst] = rec->as.items[s2];
         break;
       }
       case PUDU_OP_SET_FIELD: {
-        pudu_val_t *rec = &vals[base + dst];
-        if (PUDU_UNLIKELY((uint32_t)s1 >= rec->len)) {
-          *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_INDEX_OOB;
-        }
-        rec->as.items[s1] = vals[base + s2];
+        pudu_val_t *rec = &fr[dst];
+        if ((uint32_t)s1 >= rec->len) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_INDEX_OOB; }
+        rec->as.items[s1] = fr[s2];
         break;
       }
       case PUDU_OP_ARRAY_GET: {
-        pudu_vm_fault_t st = pudu_val_array_get(&vals[base + s1], vals[base + s2].as.i, &vals[base + dst]);
-        if (PUDU_UNLIKELY(st != PUDU_VM_OK)) {
-          *fault_pc = (int32_t)((p - code) - 1); return (int32_t)st;
-        }
+        pudu_vm_fault_t st = pudu_val_array_get(&fr[s1], fr[s2].as.i, &fr[dst]);
+        if (st != PUDU_VM_OK) { *fault_pc = (int32_t)((p - code) - 1); return (int32_t)st; }
         break;
       }
       case PUDU_OP_ARRAY_LEN:
-      case PUDU_OP_STR_LEN:
-        vals[base + dst] = pudu_val_int((int64_t)vals[base + s1].len);
-        break;
-      case PUDU_OP_STR_EQ:
-        vals[base + dst] = pudu_val_bool(pudu_val_str_eq(&vals[base + s1], &vals[base + s2]));
-        break;
-      default:
-        *fault_pc = (int32_t)((p - code) - 1);
-        return PUDU_VM_BAD_OP;
+      case PUDU_OP_STR_LEN: fr[dst] = pudu_val_int((int64_t)fr[s1].len); break;
+      case PUDU_OP_STR_EQ:  fr[dst] = pudu_val_bool(pudu_val_str_eq(&fr[s1], &fr[s2])); break;
+      default: *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_BAD_OP;
     }
   }
+#endif
 }
 
 /* Unboxed int64_t register-window recursive call engine with computed-goto
