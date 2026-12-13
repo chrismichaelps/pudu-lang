@@ -109,4 +109,4 @@ Command parsing recognizes single-line non-doc line comments (`//`) and closed s
 
 Resolved Grill Log: lexer tokens own syntax identity; do not infer it from textual word splitting. Existing source and compiler diagnostics remain authoritative. Closed block comment recognition preserves interactive prompt usability without evaluating trivia. No tests or reviews run.
 
-`:env` is accepted as an alias for `:context`.
+`:env` is accepted as an alias for `:context`, `:exit` for `:quit`, and `:undo`, `:clear`, `:save <file>`, `:time <expr>`, and `:history` support interactive session rollback, screen clearing, runnable module export, single-expression profiling, and history listing.
