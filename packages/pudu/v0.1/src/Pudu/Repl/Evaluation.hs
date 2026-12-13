@@ -18,7 +18,7 @@ import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
   ( Block (..), Declaration (..), Function (..), FunctionBody (..), Module (..) )
 import Pudu.Source (Span, spanStart, spanEnd, unOffset)
-import Pudu.Type (TypeInfo (..))
+import Pudu.Type (Type (..), TypeInfo (..))
 
 {-| Exact prior types are required; a fresh inference must not reinterpret a
     value produced by an earlier evaluation under a different type. -}
@@ -70,8 +70,27 @@ evaluateEntry context previous contextCompatible executesLocals reuseDeclaration
 compatible :: Maybe TypeInfo -> Maybe TypeInfo -> Bool
 compatible Nothing _ = True
 compatible (Just (TypeInfo previous _)) (Just (TypeInfo current _)) =
-  Map.isSubmapOfBy (==) previous current
+  Map.isSubmapOfBy specializes previous current
 compatible _ Nothing = False
+
+{-| Monotonic type specialization: an earlier unconstrained type variable
+    (e.g. `let ch = Channel.channel(2)` inferred as `Channel[?a]`) may be
+    refined to a concrete type (`Channel[Int]`) on a later line, while
+    incompatible concrete types are still refused. -}
+specializes :: Type -> Type -> Bool
+specializes old new = case (old, new) of
+  (VariableType _, _) -> True
+  (NominalType a argsA, NominalType b argsB) ->
+    a == b && length argsA == length argsB && and (zipWith specializes argsA argsB)
+  (TupleTypeValue xs, TupleTypeValue ys) ->
+    length xs == length ys && and (zipWith specializes xs ys)
+  (FunctionTypeValue asyncA psA rA, FunctionTypeValue asyncB psB rB) ->
+    asyncA == asyncB && length psA == length psB && and (zipWith specializes psA psB) && specializes rA rB
+  (ReferenceTypeValue mA a, ReferenceTypeValue mB b) ->
+    mA == mB && specializes a b
+  (RestrictedType cA a, RestrictedType cB b) ->
+    cA == cB && specializes a b
+  _ -> old == new
 
 {-| Keep only local expression spans, never the enclosing synthetic function
     whose result type and extent legitimately change on every submission. -}
@@ -97,6 +116,10 @@ declarationUpdateAllowed start width result = case compileModule result of
         allowed (Located _ declaration) = case declaration of
           FunctionDeclaration _ -> True
           BindingDeclaration {} -> True
+          TypeDeclaration _ -> True
+          TemplateDeclaration _ -> True
+          TraitDeclaration _ -> True
+          ImplDeclaration _ -> True
           _ -> False
      in not (null declarations) && all allowed declarations
 

@@ -85,6 +85,7 @@ build canonical argument = case canonical of
   "tokens" -> ShowTokens argument
   "ast" -> ShowAst argument
   "context" -> ShowContext
+  "env" -> ShowContext
   "info" -> ShowInfo argument
   "kind" -> ShowKind argument
   "instances" -> ShowInstances argument
@@ -113,7 +114,7 @@ commandNames =
   [ "quit", "help", "load", "reload", "reset"
   , "type", "info", "kind", "instances"
   , "doc", "search"
-  , "tokens", "ast", "browse", "context", "edit", "show", "set", "unset"
+  , "tokens", "ast", "browse", "context", "edit", "env", "show", "set", "unset"
   ]
 
 commandHelp :: [(Text, Text)]
@@ -125,7 +126,7 @@ commandHelp =
   , (":reset", "forget every binding and declaration entered here")
   , (":browse [module]", "list what a module or the session exports")
   , (":edit [file]", "open an editor and reload on exit")
-  , (":context", "show the declarations and bindings currently in scope")
+  , (":context, :env", "show the declarations and bindings currently in scope")
   , (":type <expr>", "report the type of an expression")
   , (":info <name>", "show how a name is declared and what implements it")
   , (":kind <type>", "show how many type arguments a type takes")

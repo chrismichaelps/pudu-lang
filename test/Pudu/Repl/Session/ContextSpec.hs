@@ -52,6 +52,13 @@ testInteractiveImports = do
   decimalUse <- submit (resultSession decimalImport) "D.rescale(1.239d, 2)"
 
   missing <- submit emptySession "import Std.NotAModule as X"
+
+  -- Template declarations and post-let imports
+  withLet <- submit emptySession "let base = 10"
+  withTemplate <- submit (resultSession withLet) "template Boxed[T] { { value: T } }"
+  withAlias <- submit (resultSession withTemplate) "type IntBox = Boxed[Int]"
+  withBox <- submit (resultSession withAlias) "let b = IntBox{value: base}"
+  boxVal <- submit (resultSession withBox) "b.value"
   pure $ conjoin
     [ counterexample "the import itself is accepted"
         (property (resultAccepted imported))
@@ -61,6 +68,10 @@ testInteractiveImports = do
         (valueOf decimalUse === "1.24")
     , counterexample "a module that is nowhere is reported"
         (codesOf missing === ["E2014"])
+    , counterexample "template is classified as DeclarationEntry"
+        (resultKind withTemplate === DeclarationEntry)
+    , counterexample "template declaration and alias evaluate cleanly in REPL"
+        (valueOf boxVal === "10")
     ]
 
 testPersistence :: IO Property

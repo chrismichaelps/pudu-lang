@@ -55,3 +55,7 @@ signatureHelpAt :: Analysis -> Int -> Json
 Strategy headers are explicitly non-callable in signature selection.
 
 Resolved Grill Log: a declaration header cannot supply arguments for a call.
+
+## Token-aware call scanning and imported parameter names
+
+`findCall` scans the lexed token stream across `()`, `[]`, and `{}` so commas inside strings or nested delimiters never skew `activeParameter`. Parameter names are resolved from `analysisCallableParams` (both local and imported modules) before falling back to local source slicing. `activeParamInfo` exposes the active parameter's optional name and expected type for call-site completion.

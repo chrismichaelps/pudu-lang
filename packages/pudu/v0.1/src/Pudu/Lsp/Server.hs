@@ -379,7 +379,7 @@ serverCapabilities =
           , ("documentFormattingProvider", JsonBool True)
           , ("codeActionProvider", JsonBool True)
           , ( "completionProvider"
-            , JsonObject [("triggerCharacters", JsonArray [JsonText ".", JsonText "{", JsonText ","])]
+            , JsonObject [("triggerCharacters", JsonArray [JsonText ".", JsonText "{", JsonText "(", JsonText ","])]
             )
           ]
       )

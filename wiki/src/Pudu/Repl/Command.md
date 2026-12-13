@@ -108,3 +108,5 @@ DEPTH 0.35 (SHALLOW by intent). It is a vocabulary and a parser for it; deepenin
 Command parsing recognizes single-line non-doc line comments (`//`) and closed single-line block comments (`/* ... */`) as blank entries. Unclosed block comments and multiline input are passed intact to the lexical trivia classifier. Prefix/suffix comment matching must not discard intervening program text.
 
 Resolved Grill Log: lexer tokens own syntax identity; do not infer it from textual word splitting. Existing source and compiler diagnostics remain authoritative. Closed block comment recognition preserves interactive prompt usability without evaluating trivia. No tests or reviews run.
+
+`:env` is accepted as an alias for `:context`.

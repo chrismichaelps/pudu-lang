@@ -101,3 +101,7 @@ rebased to the session block. Its transient TypeInfo has an empty complete-span
 map: retained values are compared across separately ingested snapshots, while
 compiler exact queries keep full identities. Resolved Grill Log: source Unique
 identity is not a cross-submission type-compatibility rule.
+
+## Monotonic specialization and declaration updates
+
+`compatible` checks monotonic specialization (`specializes`), allowing an earlier unconstrained type variable (such as `Channel[?a]`) to refine to a concrete type (`Channel[Int]`) on a later line while still rejecting conflicting concrete types. `declarationUpdateAllowed` admits `TypeDeclaration`, `TemplateDeclaration`, `TraitDeclaration`, and `ImplDeclaration` alongside functions and bindings.

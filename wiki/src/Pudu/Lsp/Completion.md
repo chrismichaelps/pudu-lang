@@ -136,3 +136,7 @@ source root; the catalog is run only when the cursor is at an import site.
 Strategy headers are excluded alongside member-only entries from file and selected-import binding candidates.
 
 Resolved Grill Log: documented strategies do not become value or type bindings.
+
+## Call-site argument completion
+
+Inside an open call (`(` or `,`), `scopeCompletions` queries `activeParamInfo` and boosts type-compatible bindings to the top (with `preselect: true` on exact type and name matches), synthesizing `&local` borrow suggestions whenever the active parameter expects `&T`.

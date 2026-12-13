@@ -93,6 +93,12 @@ data Analysis = Analysis
       `Alias.Name` (for qualified module imports), paired with the declaring
       module name and optional `///` documentation text. -}
   , analysisTemplates :: !(Map Text (Text, Template, Maybe Text))
+  {-| Parameter names (excluding leading `self`) for every callable declaration
+      visible to this document — local functions, impl methods, selectively
+      imported functions, and qualified `Alias.name` functions from imported
+      modules. Powers signature help, call-site parameter inlay hints, and
+      argument completion across module boundaries. -}
+  , analysisCallableParams :: !(Map Text [Text])
   }
 
 {-| A method's name, its scheme, and where its name is written. -}
