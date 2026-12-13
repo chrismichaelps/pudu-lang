@@ -61,6 +61,10 @@ evaluateInteractiveBlock :: Bool -> Map Span Text -> [(Text, Module)] -> Module 
   module's frames on the stack made a lookup that missed, which every field
   access does once, walk three frames per module linked before it; an import
   read every frame for its path where it now reads one ordered range.
+- **A rebuilt frame stack installs its height with its frames.** Linking replaces
+  whole stacks rather than pushing one frame at a time, so it records the new
+  length in the same step. A later local or module lookup then uses that count
+  instead of measuring the stack the linker just installed.
 - What inference settled on for each integer literal is a required argument, not
   a default. A caller that forgot it would get a program whose declared widths
   are not enforced, and nothing would say so.

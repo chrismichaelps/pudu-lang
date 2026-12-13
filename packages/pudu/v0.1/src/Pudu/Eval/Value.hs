@@ -332,9 +332,12 @@ instance Show Frame where
     its free names meaning has ended, so it carries its narrowed environment.
     A declaration is scoped to the module frames installed by the linker. The
     boundary travels with either capture so a nested literal can still tell
-    durable module bindings from transient call locals. -}
+    durable module bindings from transient call locals. The frame count travels
+    with them too, so entering the capture swaps a recorded height instead of
+    walking the retained stack. -}
 data Captured = Captured
   { capturedEnvironment :: ![Frame]
+  , capturedFrameCount :: !Int
   , capturedModuleDepth :: !Int
   }
   deriving stock (Show)

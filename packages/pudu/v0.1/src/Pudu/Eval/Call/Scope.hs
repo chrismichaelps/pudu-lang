@@ -35,7 +35,7 @@ scopeTo :: [Map Text Value] -> Value -> Value
 scopeTo environment = \value -> fromMaybe value (rescope value)
  where
   -- Built once for every declaration scoped to the same environment.
-  captured = Captured (map MapFrame environment) (length environment)
+  captured = Captured (map MapFrame environment) (length environment) (length environment)
 
   -- `Nothing` when the value holds no unattached function and stays shared.
   rescope value = case value of
