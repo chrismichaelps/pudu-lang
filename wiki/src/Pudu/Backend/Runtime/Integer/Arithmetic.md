@@ -53,4 +53,4 @@ precondition, keeps the deferred path, and uses no signed C overflow or narrowin
 The local wrapping regression motivated bits/sign storage; remaining checked
 kernel overhead is recorded in [[Exact Native Integer Carriers]].
 
-`pudu_sub` and `pudu_mul` share the same canonical signed-64 fast path (`((a ^ b) & (a ^ diff)) >> 63` for subtraction and `__builtin_mul_overflow` when available for multiplication, falling back to `pudu_multiply_math` on other compilers), eliminating the per-multiplication division in `pudu_multiply_math`.
+`pudu_sub`, `pudu_mul`, `pudu_div`, `pudu_rem`, and `pudu_neg` share the same canonical signed-64 fast path (`((a ^ b) & (a ^ diff)) >> 63` for subtraction, `__builtin_mul_overflow` when available for multiplication, and direct signed-64 hardware division/remainder/negation with explicit `b == 0` and `INT64_MIN / -1` / `INT64_MIN % -1` / `-INT64_MIN` guards).
