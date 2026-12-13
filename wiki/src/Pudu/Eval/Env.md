@@ -30,9 +30,18 @@ The exported signatures are the module header's export list; [[Evaluator]] is th
   is kept whole and by reference, because a name in it may be looked up by a key no syntax spells and
   because it is alive for the length of the program anyway. The frames a call pushed hold only names
   somebody wrote, so the literal is given the ones [[Eval Capture]] says it mentions, collapsed into
-  one frame. The result is forced rather than left as a thunk: an unforced restriction holds the
-  frames it was taken from, which is exactly what it exists to drop, and the leak would be invisible
-  because the answer is correct either way.
+  one frame. Each mentioned name is looked up directly in the local frames, innermost first, so the
+  work is proportional to the names the literal reaches rather than to every local alive beside it.
+  When no module boundary has been drawn yet, the whole stack is snapshotted instead, because nothing
+  can be classified as transient. The result is forced rather than left as a thunk: an unforced
+  restriction holds the frames it was taken from, which is exactly what it exists to drop, and the
+  leak would be invisible because the answer is correct either way.
+
+- The environment records how many frames the stack holds alongside the stack itself. Every push,
+  pop, replacement, and whole-stack installation keeps the count exact; `setFrameStack` is the one
+  place that measures a rebuilt stack. Local and module lookups then take the boundary offset from
+  the recorded count instead of walking the list to measure it, so a lookup does not pay for the
+  height of the stack it is already holding.
 
 - The environment carries a frame stack and, separately, the program's implementations. A name is found lexically first and among implementations second. They are separate because their scoping rules are opposite: a function belongs to the module that declared it, and an implementation belongs to the whole program.
 
@@ -45,9 +54,12 @@ The exported signatures are the module header's export list; [[Evaluator]] is th
 
 - An unwind carries what the transfer needs to find its owner. A break and a continue carry their optional label, so a loop can tell one addressed to it from one meant for a loop further out and re-raise the latter untouched; a break also carries the value its loop will produce, which is unit when none was written.
 - Lexical and captured frames are restored on both ordinary completion and control unwind. A `return`, `break`, or `continue` may cross any number of blocks without leaking their bindings into the construct that catches it; captured callbacks likewise restore the caller before forwarding an unwind.
-- Entering a captured closure replaces both its frames and `envModuleDepth`; leaving restores both.
+- Entering a captured closure replaces its frames, its recorded frame count, and `envModuleDepth`;
+  leaving restores all three.
   Swapping only the frames makes a dependency function inherit the root module's boundary, so a
   nested literal can retain an entire imported call stack instead of just the names it reaches.
+  Swapping only the frames and boundary leaves the count describing the caller's stack, so a local
+  or module lookup measures its offset against a height that is no longer there.
 - Data and mechanics only: nothing here decides program meaning that [[architecture/SEMANTICS]] assigns to another phase.
 - Failures are reported as `E7xxx` diagnostics through [[Eval Env]], never as host exceptions or partial values.
 - Every operation is defined for the value shapes the evaluator can produce, and says so explicitly for the shapes it cannot.
@@ -66,8 +78,9 @@ bindings, while module/parameter frames keep their existing representation.
 Assignment distinguishes an immutable rebuilt frame stack from an in-place
 cell/slot write; the latter returns the existing Env and frame stack.
 Resolved Grill Log: preserve missing-name search and all scope cleanup paths;
-do not copy unchanged state after a private storage write. Captures continue
-through frameSnapshot before retaining local bindings.
+do not copy unchanged state after a private storage write. A narrowed capture
+reads only reachable names from the local frames; an unmarked stack is still
+snapshotted through frameSnapshot before retaining local bindings.
 
 Environment combinators run the nested evaluator directly and normalize both `Done` and `Unwound` outcomes before returning them. Frame cleanup is therefore part of the combinator rather than a monadic continuation that an unwind can skip; there is no caching, mutation, or reflection.
 
@@ -94,6 +107,18 @@ DEPTH 0.45 (MEDIUM). It keeps one concern out of [[Evaluator]], which would othe
   depth classifies a different frame stack. _Rationale:_ `Captured` transports the boundary with the
   frames and `withCaptured` restores the caller's pair on both completion paths. _Rejected:_ frame-
   only capture switching.
+- **Q:** Snapshot every local frame before restricting a capture? **A:** No. Search only the names
+  the literal reaches, innermost frame first, and keep the first value found. _Rationale:_ a lookup
+  on the frame stack answers exactly what a snapshot of the whole stack followed by a restriction
+  would have kept, while a literal that mentions a few names no longer copies every local alive
+  beside it. Module scope stays whole because an unspelled key may still be needed. _Rejected:_
+  snapshotting the locals and filtering afterwards, which made capture cost grow with the number of
+  locals rather than the number of reached names.
+- **Q:** Measure the frame stack with `length` at every local or module lookup? **A:** No. Record the
+  height on the environment and update it at every stack mutation. _Rationale:_ the boundary lookup
+  only needs a count, and a deep call stack otherwise pays a list walk per lookup in addition to the
+  search it was already doing. _Rejected:_ caching a computed count outside the environment, where a
+  capture swap could leave it stale.
 - **Q:** Keep process-global resource tables? **A:** No. _Rationale:_ one evaluation's teardown could
   close another concurrently evaluated program's live resources. _Rejected:_ serializing all
   embedded evaluations behind one global lock.

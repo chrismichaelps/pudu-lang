@@ -134,10 +134,11 @@ testCapturedScope = do
         Just (FunctionValue Closure
           { closureCaptured = Just Captured
               { capturedEnvironment = frames
+              , capturedFrameCount = frameCount
               , capturedModuleDepth = moduleDepth
               }
           }) ->
-            let locals = take (length frames - moduleDepth) frames
+            let locals = take (frameCount - moduleDepth) frames
                 names = Map.keysSet (Map.unions [held | MapFrame held <- locals])
              in Just
                   ( length locals

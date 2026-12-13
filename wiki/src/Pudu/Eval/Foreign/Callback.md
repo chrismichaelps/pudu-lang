@@ -28,7 +28,9 @@ retains the evaluated handler, and unregistration returns its failure as
 
 Lease the registrations, install ABI pointers and scope the outbound
 call. Invocations use module frames and start with an independent call
-depth and task scope. Same-run nested calls preserve callback ancestry
+depth and task scope; dropping the caller's local frames also installs
+the remaining stack height, so a callback's first local lookup does not
+measure a stale count. Same-run nested calls preserve callback ancestry
 and a failure sink for the innermost foreign call.
 
 ## Resolved Grill Log for Objective-C blocks

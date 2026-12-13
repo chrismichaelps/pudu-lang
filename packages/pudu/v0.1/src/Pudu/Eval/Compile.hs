@@ -79,7 +79,8 @@ data Walker = Walker
   , walkSlots :: Maybe (Map Text Int)
   }
 
-{-| Compile a function body, on slots when every name it binds is distinct. -}
+{-| Compile a function body, on slots when its binders and accesses admit a
+    fixed layout. -}
 compileBody :: Walker -> [Text] -> FunctionBody -> Evaluator Code
 compileBody walker parameters body = case slotLayout parameters body of
   Just layout -> enterSlots layout <$> compileWith walker{walkSlots = Just layout}
