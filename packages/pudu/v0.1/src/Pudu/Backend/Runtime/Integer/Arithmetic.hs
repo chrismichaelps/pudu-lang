@@ -49,6 +49,11 @@ arithmeticRuntimeParts =
       ])
   , ("sub",
       [ "static inline pudu_int pudu_sub(pudu_int a, pudu_int b, pudu_int_kind kind, const pudu_site *site) {"
+      , "  if (kind.width == 64 && kind.is_signed && a.negative == (int)(a.bits >> 63) && b.negative == (int)(b.bits >> 63)) {"
+      , "    uint64_t bits = a.bits - b.bits;"
+      , "    if (((a.bits ^ b.bits) & (a.bits ^ bits)) >> 63) pudu_fail(site);"
+      , "    return (pudu_int){bits, (int)(bits >> 63)};"
+      , "  }"
       , "  b.bits = UINT64_C(0) - b.bits;"
       , "  b.negative = !b.negative;"
       , "  return pudu_checked_result(pudu_add_math(a, b), kind, site);"
@@ -56,6 +61,13 @@ arithmeticRuntimeParts =
       ])
   , ("mul",
       [ "static inline pudu_int pudu_mul(pudu_int a, pudu_int b, pudu_int_kind kind, const pudu_site *site) {"
+      , "#if defined(__GNUC__) || defined(__clang__)"
+      , "  if (kind.width == 64 && kind.is_signed && a.negative == (int)(a.bits >> 63) && b.negative == (int)(b.bits >> 63)) {"
+      , "    int64_t out;"
+      , "    if (__builtin_mul_overflow((int64_t)a.bits, (int64_t)b.bits, &out)) pudu_fail(site);"
+      , "    return (pudu_int){(uint64_t)out, out < 0};"
+      , "  }"
+      , "#endif"
       , "  return pudu_checked_result(pudu_multiply_math(a, b), kind, site);"
       , "}"
       ])

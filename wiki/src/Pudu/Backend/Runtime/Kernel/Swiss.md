@@ -13,7 +13,7 @@ The flat table over two stores, as `Pudu.Eval.SwissTable` answers it: the rounde
 
 ## Resolved Grill Log
 
-Arithmetic is the interpreter's 64-bit arithmetic, so a table record built by hand behaves alike. The stores stay persistent trees; the runtime is generic over their tree operations.
+Arithmetic is the interpreter's 64-bit arithmetic, so a table record built by hand behaves alike. The stores stay persistent trees; the runtime is generic over their tree operations. `pudu_swiss_capacity` clamps negative requested capacities directly to `16` instead of treating two's-complement `wanted.bits` as a large unsigned target.
 
 ## Referenced by
 

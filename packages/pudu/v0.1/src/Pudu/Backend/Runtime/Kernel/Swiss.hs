@@ -17,6 +17,7 @@ swissKernelParts =
   , ("swiss_capacity", ["make"],
       [ "/* Sixteen slots at least, then the next power of two. */"
       , "static pudu_int pudu_swiss_capacity(pudu_int wanted) {"
+      , "  if (wanted.negative) return pudu_make(16, 0);"
       , "  uint64_t capacity = 16;"
       , "  while (capacity < wanted.bits && capacity < (UINT64_C(1) << 62)) capacity *= 2;"
       , "  return pudu_make(capacity, 0);"
