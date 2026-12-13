@@ -35,7 +35,7 @@ import Pudu.Eval.Env
   , withFrame
   )
 import Pudu.Eval.Keyed (mapEntries, setMembers)
-import Pudu.Eval.Loop.Kernel (pureForRange, pureLoop)
+import Pudu.Eval.Loop.Kernel (pureForRange, pureInfiniteLoop, pureLoop)
 import Pudu.Eval.Match (matchPattern)
 import Pudu.Eval.DeclaredOwner (declaredOwner)
 import Pudu.Eval.Operator (nominalNameOf)
@@ -123,7 +123,12 @@ evaluateWhileLet needs spanValue label pattern' subject body = loop (0 :: Int)
               Finished -> loop (iterations + 1)
 
 evaluateLoop :: LoopNeeds -> Span -> Maybe Text -> Located Block -> Evaluator Value
-evaluateLoop needs spanValue label body = loop (0 :: Int)
+evaluateLoop needs spanValue label body = do
+  releasing <- dropping
+  kernel <- if releasing || label /= Nothing then pure Nothing else pureInfiniteLoop spanValue body
+  case kernel of
+    Just native -> native
+    Nothing -> loop (0 :: Int)
  where
   loop iterations = do
     stop <- exceededStepLimit iterations

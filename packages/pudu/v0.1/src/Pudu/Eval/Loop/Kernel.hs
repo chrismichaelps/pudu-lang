@@ -1,5 +1,5 @@
 {-| @Eval.Loop.Kernel — complete pure regions and bounded closed function calls. -}
-module Pudu.Eval.Loop.Kernel (pureForRange, pureLoop) where
+module Pudu.Eval.Loop.Kernel (pureForRange, pureInfiniteLoop, pureLoop) where
 
 import Data.Int (Int64)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -110,6 +110,38 @@ pureForRange spanValue mVar low high inclusive body
   rawNames = readsOfBlock body
   outerNames = maybe rawNames (`Set.delete` rawNames) mVar
   names = Set.toAscList outerNames
+  layout = Map.fromList (zip names [0 ..])
+  runUnboxedOnly region ints = Evaluator $ \env -> do
+    outcome <- Unboxed.executeRegion region env ints (not (envEffects env))
+    case outcome of
+      Left stopped -> pure stopped
+      Right finals -> do
+        let Evaluator commit = mapM_ (\(name, value) -> updateExisting name value) finals >> pure UnitValue
+        commit env
+  boundIn [] _ = pure False
+  boundIn (frame : rest) name = do
+    found <- frameLookup name frame
+    case found of
+      Just _ -> pure True
+      Nothing -> boundIn rest name
+
+{-| Plan and run a pure integer `loop { ... break ... }` region on the C11 VM. -}
+pureInfiniteLoop :: Span -> Located Block -> Evaluator (Maybe (Evaluator Value))
+pureInfiniteLoop spanValue body = do
+  unboxed <- Unboxed.planInfiniteLoop spanValue layout body
+  case unboxed of
+    Nothing -> pure Nothing
+    Just region -> do
+      values <- mapM lookupName names
+      case sequence values >>= traverse Unboxed.platformIntValue of
+        Just ints -> Evaluator $ \env -> do
+          writable <- mapM (boundIn (envFrames env)) (Set.toList (Unboxed.regionWrittenNames region))
+          if and writable
+            then pure (Done (Just (runUnboxedOnly region ints)) env)
+            else pure (Done Nothing env)
+        Nothing -> pure Nothing
+ where
+  names = Set.toAscList (readsOfBlock body)
   layout = Map.fromList (zip names [0 ..])
   runUnboxedOnly region ints = Evaluator $ \env -> do
     outcome <- Unboxed.executeRegion region env ints (not (envEffects env))

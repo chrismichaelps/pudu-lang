@@ -5,6 +5,7 @@ module Pudu.Eval.Loop.Unboxed
   ( Region
   , executeRegion
   , planForRange
+  , planInfiniteLoop
   , planRegion
   , platformIntValue
   , regionWrittenNames
@@ -47,6 +48,7 @@ import Pudu.Frontend.Syntax.Tree
   , Parameter (..)
   , Statement (..)
   )
+import qualified Pudu.Frontend.Syntax.Tree as Tree
 import Pudu.IntegerLiteral (IntegerKind (..))
 import Pudu.Source (Span)
 
@@ -57,7 +59,7 @@ foreign import ccall unsafe "pudu_vm_exec"
 opHalt, opMov, opAdd, opSub, opMul, opDiv, opRem, opNeg :: Word8
 opCmpLt, opCmpLe, opCmpGt, opCmpGe, opCmpEq, opCmpNe, opNot :: Word8
 opJz, opJnz, opJmp, opLoopBack :: Word8
-opBitAnd, opBitOr, opBitXor, opShl, opShr :: Word8
+opBitAnd, opBitOr, opBitXor, opBitNot, opShl, opShr :: Word8
 opHalt     = 0
 opMov      = 2
 opAdd      = 3
@@ -80,6 +82,7 @@ opLoopBack = 19
 opBitAnd   = 20
 opBitOr    = 21
 opBitXor   = 22
+opBitNot   = 23
 opShl      = 24
 opShr      = 25
 
@@ -97,6 +100,8 @@ data VmState = VmState
   , vmSpans :: !(Map Int Span)
   , vmWrites :: !(Set Text)
   , vmConsts :: !(Map Int64 Word16)
+  , vmBreaks :: ![Int]
+  , vmContinues :: ![Int]
   }
 
 data Region = Region
@@ -154,20 +159,24 @@ planRegion :: Span -> Map Text Int -> Located Expression -> Located Block -> Eva
 planRegion spanValue layout condition body = do
   let outerKeys = Map.keysSet layout
       baseRegs = Map.size layout
-      initSt = VmState [] 0 baseRegs Map.empty Set.empty Map.empty
+      initSt = VmState [] 0 baseRegs Map.empty Set.empty Map.empty [] []
   condRes <- emitBool maxInlineDepth outerKeys layout condition initSt
   case condRes of
     Nothing -> pure Nothing
     Just (rCond, st1) -> do
       let jzPc = vmPc st1
           st2 = emitAt Nothing opJz 0 rCond 0 st1
-      bodyRes <- emitBlock maxInlineDepth outerKeys layout body st2
+      bodyRes <- emitBlock maxInlineDepth True outerKeys layout body st2
       pure $ case bodyRes of
         Nothing -> Nothing
         Just (_, st3) ->
-          let st4 = emitAt (Just spanValue) opLoopBack 0 0 0 st3
+          let loopBackPc = vmPc st3
+              st4 = emitAt (Just spanValue) opLoopBack 0 0 0 st3
               exitPc = vmPc st4
-              st5 = emitAt Nothing opHalt 0 0 0 (patchJump jzPc opJz rCond exitPc st4)
+              stPatched =
+                patchMany (vmContinues st4) loopBackPc
+                  (patchMany (vmBreaks st4) exitPc (patchJump jzPc opJz rCond exitPc st4))
+              st5 = emitAt Nothing opHalt 0 0 0 stPatched
            in if exitPc >= 65535
                 then Nothing
                 else
@@ -185,6 +194,43 @@ planRegion spanValue layout condition body = do
                         , regionSpan = spanValue
                         }
 
+{-| Plan a pure integer `loop { ... break ... }` region into the C11 register VM. -}
+planInfiniteLoop :: Span -> Map Text Int -> Located Block -> Evaluator (Maybe Region)
+planInfiniteLoop spanValue layout body = do
+  let outerKeys = Map.keysSet layout
+      baseRegs = Map.size layout
+      initSt = VmState [] 0 baseRegs Map.empty Set.empty Map.empty [] []
+  bodyRes <- emitBlock maxInlineDepth True outerKeys layout body initSt
+  pure $ case bodyRes of
+    Nothing -> Nothing
+    Just (_, st1) ->
+      let loopBackPc = vmPc st1
+          st2 = emitAt (Just spanValue) opLoopBack 0 0 0 st1
+          exitPc = vmPc st2
+          stPatched =
+            patchMany (vmContinues st2) loopBackPc
+              (patchMany (vmBreaks st2) exitPc st2)
+          st3 = emitAt Nothing opHalt 0 0 0 stPatched
+       in if exitPc >= 65535
+            then Nothing
+            else
+              let allWritten = Set.intersection outerKeys (vmWrites st3)
+                  writtenByPos =
+                    [(pos, nm) | (nm, pos) <- Map.toList layout, nm `Set.member` allWritten]
+                  consts =
+                    [(fromIntegral r, imm) | (imm, r) <- Map.toList (vmConsts st3)]
+               in Just Region
+                    { regionCode = reverse (vmRevCode st3)
+                    , regionRegCount = vmNextReg st3
+                    , regionSpans = vmSpans st3
+                    , regionWritten = writtenByPos
+                    , regionConsts = consts
+                    , regionSpan = spanValue
+                    }
+
+patchMany :: [Int] -> Int -> VmState -> VmState
+patchMany pcs target st = foldl (\acc pc -> patchJump pc opJmp 0 target acc) st pcs
+
 {-| Plan a pure integer `for x in start..end` (or `start..=end`) range loop into
     the C11 register bytecode VM with zero list materialization or heap allocation. -}
 planForRange
@@ -195,7 +241,7 @@ planForRange spanValue outerLayout mVar startVal endVal inclusive body
   | otherwise = do
       let outerKeys = Map.keysSet outerLayout
           baseRegs = Map.size outerLayout
-          initSt0 = VmState [] 0 baseRegs Map.empty Set.empty Map.empty
+          initSt0 = VmState [] 0 baseRegs Map.empty Set.empty Map.empty [] []
       case do
         (rVar, st1) <- allocReg initSt0
         (rEnd, st2) <- allocConst endVal st1
@@ -210,14 +256,18 @@ planForRange spanValue outerLayout mVar startVal endVal inclusive body
               jzPc = vmPc st5
               st6 = emitAt Nothing opJz 0 rCond 0 st5
               bodyLayout = maybe outerLayout (\v -> Map.insert v (fromIntegral rVar) outerLayout) mVar
-          bodyRes <- emitBlock maxInlineDepth outerKeys bodyLayout body st6
+          bodyRes <- emitBlock maxInlineDepth True outerKeys bodyLayout body st6
           pure $ case bodyRes of
             Nothing -> Nothing
             Just (_, st7) ->
-              let st8 = emitAt Nothing opAdd rVar rVar rOne st7
+              let stepPc = vmPc st7
+                  st8 = emitAt Nothing opAdd rVar rVar rOne st7
                   st9 = emitAt (Just spanValue) opLoopBack 0 0 (fromIntegral loopTop) st8
                   exitPc = vmPc st9
-                  st10 = emitAt Nothing opHalt 0 0 0 (patchJump jzPc opJz rCond exitPc st9)
+                  stPatched =
+                    patchMany (vmContinues st9) stepPc
+                      (patchMany (vmBreaks st9) exitPc (patchJump jzPc opJz rCond exitPc st9))
+                  st10 = emitAt Nothing opHalt 0 0 0 stPatched
                in if exitPc >= 65535
                     then Nothing
                     else
@@ -238,6 +288,8 @@ planForRange spanValue outerLayout mVar startVal endVal inclusive body
 
 emitBool :: Int -> Set Text -> Map Text Int -> Located Expression -> VmState -> Evaluator (Maybe (Word16, VmState))
 emitBool depth outerKeys layout (Located _ expression) st = case expression of
+  LiteralExpression (Tree.BoolValue flag) -> pure $
+    allocConst (if flag then 1 else 0) st
   UnaryExpression "!" operand -> do
     res <- emitBool depth outerKeys layout operand st
     pure $ do
@@ -329,6 +381,7 @@ isFreshRegExpr :: Located Expression -> Bool
 isFreshRegExpr (Located _ expr) = case expr of
   LiteralExpression _ -> True
   UnaryExpression "-" _ -> True
+  UnaryExpression "~" _ -> True
   BinaryExpression _ op _ -> op /= "="
   IfExpression _ _ (Just _) -> True
   _ -> False
@@ -350,13 +403,17 @@ emitInt depth outerKeys layout (Located spanValue expression) st = case expressi
   NameExpression (name :| []) -> pure $ do
     pos <- Map.lookup name layout
     pure (fromIntegral pos, st)
-  UnaryExpression operator operand | operator `elem` ["&", "*", "-"] -> do
+  UnaryExpression operator operand | operator `elem` ["&", "*", "-", "~"] -> do
     res <- emitInt depth outerKeys layout operand st
     pure $ case operator of
       "-" -> do
         (rOp, st1) <- res
         (rDst, st2) <- allocReg st1
         pure (rDst, emitAt (Just spanValue) opNeg rDst rOp 0 st2)
+      "~" -> do
+        (rOp, st1) <- res
+        (rDst, st2) <- allocReg st1
+        pure (rDst, emitAt Nothing opBitNot rDst rOp 0 st2)
       _ -> res
   BinaryExpression left operator right
     | Just aOp <- arithOpcode operator -> do
@@ -372,7 +429,7 @@ emitInt depth outerKeys layout (Located spanValue expression) st = case expressi
                 (rDst, st3) <- allocReg st2
                 pure (rDst, emitAt (Just spanValue) aOp rDst rL rR st3)
   BlockExpression block -> do
-    res <- emitBlock depth outerKeys layout block st
+    res <- emitBlock depth False outerKeys layout block st
     pure $ do
       (Just rVal, st1) <- res
       pure (rVal, st1)
@@ -385,7 +442,7 @@ emitInt depth outerKeys layout (Located spanValue expression) st = case expressi
         Just (rDst, st2) -> do
           let jzPc = vmPc st2
               st3 = emitAt Nothing opJz 0 rCond 0 st2
-          taken <- emitBlock depth outerKeys layout thenBlk st3
+          taken <- emitBlock depth False outerKeys layout thenBlk st3
           case taken of
             Just (Just rT, st4) -> do
               let st5 = emitAt Nothing opMov rDst rT 0 st4
@@ -433,7 +490,7 @@ emitInlinedCall depth outerKeys layout fnName args st = do
                   case body of
                     ExpressionBody expr -> emitInt depth Set.empty innerLayout expr st1
                     BlockBody blk -> do
-                      res <- emitBlock depth Set.empty innerLayout blk st1
+                      res <- emitBlock depth False Set.empty innerLayout blk st1
                       pure $ do
                         (Just rVal, st2) <- res
                         pure (rVal, st2)
@@ -456,9 +513,9 @@ emitInlinedCall depth outerKeys layout fnName args st = do
               pure ((\(rs, cur4) -> (rSnap : rs, cur4)) <$> rest)
 
 emitBlock
-  :: Int -> Set Text -> Map Text Int -> Located Block -> VmState
+  :: Int -> Bool -> Set Text -> Map Text Int -> Located Block -> VmState
   -> Evaluator (Maybe (Maybe Word16, VmState))
-emitBlock depth outerKeys layout (Located _ block) st =
+emitBlock depth allowCtrl outerKeys layout (Located _ block) st =
   go layout st (blockStatements block)
  where
   go curLayout curSt [] = case blockResult block of
@@ -468,20 +525,28 @@ emitBlock depth outerKeys layout (Located _ block) st =
       case asInt of
         Just (rVal, st1) -> pure (Just (Just rVal, st1))
         Nothing -> do
-          asStmt <- emitStmtExpr depth outerKeys curLayout resExpr curSt
+          asStmt <- emitStmtExpr depth allowCtrl outerKeys curLayout resExpr curSt
           pure (fmap (Nothing,) asStmt)
   go curLayout curSt (stmt : rest) = do
-    stepped <- emitStatement depth outerKeys curLayout stmt curSt
+    stepped <- emitStatement depth allowCtrl outerKeys curLayout stmt curSt
     case stepped of
       Nothing -> pure Nothing
       Just (nextLayout, nextSt) -> go nextLayout nextSt rest
 
 emitStatement
-  :: Int -> Set Text -> Map Text Int -> Located Statement -> VmState
+  :: Int -> Bool -> Set Text -> Map Text Int -> Located Statement -> VmState
   -> Evaluator (Maybe (Map Text Int, VmState))
-emitStatement depth outerKeys layout (Located _ statement) st = case statement of
+emitStatement depth allowCtrl outerKeys layout (Located _ statement) st = case statement of
   ExpressionStatement expr ->
-    fmap (layout,) <$> emitStmtExpr depth outerKeys layout expr st
+    fmap (layout,) <$> emitStmtExpr depth allowCtrl outerKeys layout expr st
+  BreakStatement Nothing Nothing | allowCtrl ->
+    let brkPc = vmPc st
+        st1 = emitAt Nothing opJmp 0 0 0 st
+     in pure (Just (layout, st1{vmBreaks = brkPc : vmBreaks st1}))
+  ContinueStatement Nothing | allowCtrl ->
+    let contPc = vmPc st
+        st1 = emitAt Nothing opJmp 0 0 0 st
+     in pure (Just (layout, st1{vmContinues = contPc : vmContinues st1}))
   DeclarationStatement (Located _ (BindingDeclaration _ mutability (Located _ name) _ rhs _)) -> do
     res <- emitInt depth outerKeys layout rhs st
     pure $ do
@@ -495,9 +560,9 @@ emitStatement depth outerKeys layout (Located _ statement) st = case statement o
   _ -> pure Nothing
 
 emitStmtExpr
-  :: Int -> Set Text -> Map Text Int -> Located Expression -> VmState
+  :: Int -> Bool -> Set Text -> Map Text Int -> Located Expression -> VmState
   -> Evaluator (Maybe VmState)
-emitStmtExpr depth outerKeys layout located@(Located _ expression) st = case expression of
+emitStmtExpr depth allowCtrl outerKeys layout located@(Located _ expression) st = case expression of
   BinaryExpression (Located _ (NameExpression (name :| []))) "=" right
     | Just pos <- Map.lookup name layout -> do
         res <- emitInt depth outerKeys layout right st
@@ -513,7 +578,7 @@ emitStmtExpr depth outerKeys layout located@(Located _ expression) st = case exp
       Just (rCond, st1) -> do
         let jzPc = vmPc st1
             st2 = emitAt Nothing opJz 0 rCond 0 st1
-        taken <- emitBlock depth outerKeys layout thenBlk st2
+        taken <- emitBlock depth allowCtrl outerKeys layout thenBlk st2
         case taken of
           Nothing -> pure Nothing
           Just (_, st3) -> case mElse of
@@ -526,8 +591,8 @@ emitStmtExpr depth outerKeys layout located@(Located _ expression) st = case exp
                   elsePc = vmPc st4
                   st5 = patchJump jzPc opJz rCond elsePc st4
               alt <- case elseExpr of
-                Located _ (BlockExpression elseBlk) -> fmap snd <$> emitBlock depth outerKeys layout elseBlk st5
-                _ -> emitStmtExpr depth outerKeys layout elseExpr st5
+                Located _ (BlockExpression elseBlk) -> fmap snd <$> emitBlock depth allowCtrl outerKeys layout elseBlk st5
+                _ -> emitStmtExpr depth allowCtrl outerKeys layout elseExpr st5
               pure $ do
                 st6 <- alt
                 let endPc = vmPc st6
