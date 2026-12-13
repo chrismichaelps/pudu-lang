@@ -25,7 +25,7 @@ import Pudu.Eval.Record (recordConstructor)
 import Pudu.Eval.Value (Builtin (..), Closure (..), Value (..))
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
-  ( Block (..), Expression (..), FieldInit (..), Function (..), FunctionBody (..)
+  ( Block (..), Declaration (..), Expression (..), FieldInit (..), Function (..), FunctionBody (..)
   , Literal (IntegerValue), Parameter (..), Statement (..) )
 import Pudu.Source (Span)
 
@@ -38,26 +38,45 @@ type Invocation = Span -> Slots -> Env -> [Value] -> Step Value
 {-| Eligibility is all-or-nothing; planning reads bindings but executes no source. -}
 pureLoop :: Span -> Located Expression -> Located Block -> Evaluator (Maybe (Evaluator Value))
 pureLoop spanValue condition body = do
-  let names = Set.toAscList (readsOf condition <> readsOfBlock body)
-      layout = Map.fromList (zip names [0 ..])
-  test <- planExpression LoopRegion layout condition
-  turn <- planBlock LoopRegion layout body
   unboxed <- Unboxed.planRegion spanValue layout condition body
-  case (test, turn) of
-    (Just (Plan testCode _ testWrites testCallees testScratch),
-      Just (Plan bodyCode _ bodyWrites bodyCallees bodyScratch))
-      | Set.null ((testWrites <> bodyWrites) `Set.intersection` (testCallees <> bodyCallees)) -> do
-          values <- mapM lookupName names
-          case sequence values of
-            Nothing -> pure Nothing
-            Just initial -> Evaluator $ \env -> do
-              writable <- mapM (boundIn (envFrames env)) (Set.toList (testWrites <> bodyWrites))
-              pure (Done (if and writable
-                then Just (execute spanValue names initial (testWrites <> bodyWrites)
-                  (max testScratch bodyScratch) unboxed testCode bodyCode)
-                else Nothing) env)
-    _ -> pure Nothing
+  case unboxed of
+    Just region -> do
+      values <- mapM lookupName names
+      case sequence values >>= traverse Unboxed.platformIntValue of
+        Just ints -> Evaluator $ \env -> do
+          writable <- mapM (boundIn (envFrames env)) (Set.toList (Unboxed.regionWrittenNames region))
+          if and writable
+            then pure (Done (Just (runUnboxedOnly region ints)) env)
+            else pure (Done Nothing env)
+        Nothing -> planBoxedFallback
+    Nothing -> planBoxedFallback
  where
+  names = Set.toAscList (readsOf condition <> readsOfBlock body)
+  layout = Map.fromList (zip names [0 ..])
+  runUnboxedOnly region ints = Evaluator $ \env -> do
+    outcome <- Unboxed.executeRegion region env ints (not (envEffects env))
+    case outcome of
+      Left stopped -> pure stopped
+      Right finals -> do
+        let Evaluator commit = mapM_ (\(name, value) -> updateExisting name value) finals >> pure UnitValue
+        commit env
+  planBoxedFallback = do
+    test <- planExpression LoopRegion layout condition
+    turn <- planBlock LoopRegion layout body
+    case (test, turn) of
+      (Just (Plan testCode _ testWrites testCallees testScratch),
+        Just (Plan bodyCode _ bodyWrites bodyCallees bodyScratch))
+        | Set.null ((testWrites <> bodyWrites) `Set.intersection` (testCallees <> bodyCallees)) -> do
+            values <- mapM lookupName names
+            case sequence values of
+              Nothing -> pure Nothing
+              Just initial -> Evaluator $ \env -> do
+                writable <- mapM (boundIn (envFrames env)) (Set.toList (testWrites <> bodyWrites))
+                pure (Done (if and writable
+                  then Just (execute spanValue names initial (testWrites <> bodyWrites)
+                    (max testScratch bodyScratch) Nothing testCode bodyCode)
+                  else Nothing) env)
+      _ -> pure Nothing
   boundIn [] _ = pure False
   boundIn (frame : rest) name = do
     found <- frameLookup name frame
@@ -379,6 +398,14 @@ readsOf (Located _ expression) = case expression of
   _ -> Set.empty
 
 readsOfBlock :: Located Block -> Set Text
-readsOfBlock (Located _ block) = Set.unions
-  ([readsOf expression | Located _ (ExpressionStatement expression) <- blockStatements block]
-    <> maybe [] (\result -> [readsOf result]) (blockResult block))
+readsOfBlock (Located _ block) =
+  let (readsAcc, _) = foldl' step (Set.empty, Set.empty) (blockStatements block)
+      finalReads = maybe Set.empty (\result -> Set.difference (readsOf result) boundInBlock) (blockResult block)
+      boundInBlock = snd (foldl' step (Set.empty, Set.empty) (blockStatements block))
+   in readsAcc <> finalReads
+ where
+  step (acc, bound) (Located _ stmt) = case stmt of
+    ExpressionStatement expression -> (acc <> Set.difference (readsOf expression) bound, bound)
+    DeclarationStatement (Located _ (BindingDeclaration _ _ (Located _ name) _ rhs _)) ->
+      (acc <> Set.difference (readsOf rhs) bound, Set.insert name bound)
+    _ -> (acc, bound)

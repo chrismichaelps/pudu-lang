@@ -12,11 +12,16 @@ aliases: [Eval Loop Kernel]
 ## Purpose and interface
 
 `pureLoop` attempts a kernel for a pure while-expression subgraph.
-Captured, proven MultiMap forwarding closures, the two primitive builtin tags,
-and closed pure module functions are admitted calls; no call is required.
-Return Nothing for unsupported syntax; otherwise an Evaluator Value
-executes the kernel. This is a shared intrinsic optimization in both evaluation
-modes, not a mode override or use of the general compiled-body cache.
+It first offers eligible pure integer loops (including local `let` bindings,
+`if`/`else` expressions, and bounded inlineable pure `Int` calls) directly to
+[[Eval Loop Unboxed]] for zero-allocation C11 register-VM execution, falling
+back seamlessly to the boxed kernel when unsupported syntax or non-`Int`
+initial values appear. Captured, proven MultiMap forwarding closures, the two
+primitive builtin tags, and closed pure module functions are admitted calls in
+the boxed kernel; no call is required. Return Nothing for unsupported syntax;
+otherwise an Evaluator Value executes the kernel. This is a shared intrinsic
+optimization in both evaluation modes, not a mode override or use of the
+general compiled-body cache.
 
 ## Algorithm and invariants
 

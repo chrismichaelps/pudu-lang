@@ -7,6 +7,7 @@ tags: [changelog]
 
 ## 2026-12-13 — Interpreter frame/capture/slot optimizations, linearizable concurrency API, and Std.Types.Concurrent
 
+- [[Eval Loop Unboxed]] and [[Eval Loop Kernel]]: replace the per-iteration closure-dispatched unboxed loop evaluator with a computed-goto C11 64-bit register bytecode VM (`cbits/pudu_vm.c`) supporting local `let` bindings, `if`/`else` expressions, bounded pure `Int` function inlining, checked 64-bit arithmetic with exact `E7004`/`E7005`/`E7002` fault spans, and direct kernel admission.
 - [[Eval Env]]: maintain `envFrameCount` in O(1) across frame transitions (eliminating O(D) `length (envFrames env)` scans in `lookupLocal`, `lookupModule`, and `capturedFrames`) and replace full-frame snapshotting in `capturedFrames` with direct per-key lookup over `reachable`.
 - [[Eval Compile Layout]]: replace flat binder uniqueness with `noNestedShadow`, admitting disjoint sibling scopes (`match` arms, `if`/`else` branches) to share O(1) `SlotFrame` slots safely while still rejecting nested shadowing.
 - [[Std Channel]]: fix `Watch` torn-read/version race by storing `(version, value)` atomically under a single mutex-guarded cell; add `ChannelKind` and `createChannel` factory, `tryReceive`, fair alternating `selectTwo`/`selectTwoWithin`, fair N-channel `selectAny`/`selectAnyWithin`, `after` timer channels, `fanIn`, `pipeline`, `workerPool`, `fanOut`, and `take`.
