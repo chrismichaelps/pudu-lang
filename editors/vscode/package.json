@@ -1,8 +1,8 @@
 {
   "name": "pudu",
   "displayName": "Pudu",
-  "description": "Language support for Pudu: diagnostics, hover, go to definition across modules, references, rename, semantic tokens, inlay hints, signature help, outline, workspace symbols, completion of members, imports, match arms and record fields, code actions, and formatting.",
-  "version": "0.8.0",
+  "description": "Language support for Pudu: diagnostics, hover, go to definition across modules, references, rename, semantic tokens, type and parameter inlay hints, token-aware signature help, smart call-argument completion, outline, workspace symbols, completion of members, imports, match arms and record fields, code actions, and formatting.",
+  "version": "0.8.1",
   "publisher": "pudu-lang",
   "license": "MIT",
   "icon": "icon.png",

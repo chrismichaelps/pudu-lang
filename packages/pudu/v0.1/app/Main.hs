@@ -526,10 +526,10 @@ runCommand = do
     ("doc" : "--json" : paths) -> documentPaths JsonOutput paths
     ("doc" : "--html" : paths) -> documentPaths HtmlOutput paths
     ("doc" : paths) -> documentPaths TextOutput paths
-    ("--version" : _) -> TextIO.putStrLn versionLine
-    ("version" : _) -> TextIO.putStrLn versionLine
-    ("--help" : _) -> usage
-    ("help" : _) -> usage
+    (flag : _) | flag `elem` ["-v", "-V", "-version", "--version", "version"] ->
+      TextIO.putStrLn versionLine
+    (flag : _) | flag `elem` ["-h", "-help", "--help", "help"] ->
+      usage
     (unknown : _) -> do
       hPutStrLn stderr ("pudu: unknown command '" <> unknown <> "'")
       usage
