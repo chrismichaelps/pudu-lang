@@ -35,6 +35,10 @@ admission while the closer waits through the run gate. The owner's release
 retires the token and wakes the closer. Self-close is refused and leaves the
 owner able to release the mutex normally.
 
+## Channel ring buffer reuse
+
+An open channel keeps its backing ring buffer allocated when `count` drops to zero (resetting `first = 0`), eliminating per-message `malloc`/`free` churn on steady-state producer/consumer channels, and caps growth at `channel->limit`. Closing an empty channel or draining a closed channel frees `channel->items` immediately.
+
 ## Referenced by
 
 [[Native Host Runtime]] · [[Native Host Services]]

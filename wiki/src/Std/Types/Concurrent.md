@@ -19,7 +19,7 @@ Compile-time type templates for extracting channel, one-shot, watch, receive, se
 
 ## Interface
 
-Exports `ChannelItem`, `OneShotItem`, `WatchItem`, `ReceiveItem`, `SelectItemPayload`, `TaskPayload`, `WorkerFn`, `AsyncWorkerFn`, and `MessageEnvelope`.
+Exports `ChannelItem`, `OneShotItem`, `WatchItem`, `ReceiveItem`, `SelectItemPayload`, `TaskPayload`, `WorkerFn`, `AsyncWorkerFn`, `MessageEnvelope`, `BroadcastChannels`, and `ChannelMap`.
 
 ## Governance
 

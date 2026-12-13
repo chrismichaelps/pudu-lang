@@ -435,6 +435,95 @@ export fn pipeline[A, B](
   Ok(out)
 }
 
+/// Spawn `workers` (at least 1) concurrent workers pulling from `source`, applying
+/// `work`, and pushing into a bounded output channel that closes when all workers end.
+@since("0.1.5")
+export fn workerPool[A, B](
+  source: &Channel[A],
+  workers: Int,
+  capacity: Int,
+  work: fn(A) -> B,
+) -> Result[Channel[B], ChannelError] {
+  let count = if workers < 1 { 1 } else { workers }
+  let out: Channel[B] = channel(capacity)
+  let src = *source
+  let remaining = atomicOpen(count)
+  var i = 0
+  while i < count {
+    let _ = Result.mapErr(spawnThread(fn() -> () {
+          var going = true
+          while going {
+            match receive(&src) {
+              case Ok(Some(item)) => {
+                match send(&out, work(item)) {
+                  case Ok(_) => {}
+                  case Err(_) => { going = false }
+                }
+              }
+              case _ => { going = false }
+            }
+          }
+          match atomicFetchAdd(remaining, -1) {
+            case Ok(prev) => {
+              if prev == 1 {
+                let _ = close(&out)
+                let _ = atomicDispose(remaining)
+              }
+            }
+            case Err(_) => {}
+          }
+        }), causeOf)?
+    i = i + 1
+  }
+  Ok(out)
+}
+
+/// Broadcast every item from `source` to `count` (at least 1) independent bounded
+/// subscriber channels, closing every subscriber when `source` finishes.
+@since("0.1.5")
+export fn fanOut[T](
+  source: &Channel[T],
+  count: Int,
+  capacity: Int,
+) -> Result[Array[Channel[T]], ChannelError] {
+  let n = if count < 1 { 1 } else { count }
+  var outputs: Array[Channel[T]] = []
+  var i = 0
+  while i < n {
+    outputs = outputs.push(channel(capacity))
+    i = i + 1
+  }
+  let src = *source
+  let subs = outputs
+  let _ = Result.mapErr(spawnThread(fn() -> () {
+        var going = true
+        while going {
+          match receive(&src) {
+            case Ok(Some(item)) => {
+              for sub in subs { let _ = send(&sub, item) }
+            }
+            case _ => { going = false }
+          }
+        }
+        for sub in subs { let _ = close(&sub) }
+      }), causeOf)?
+  Ok(outputs)
+}
+
+/// Collect at most `limit` items from `source`, stopping early if `source` closes.
+@since("0.1.5")
+export fn take[T](source: &Channel[T], limit: Int) -> Result[Array[T], ChannelError] {
+  var items: Array[T] = []
+  if limit <= 0 { return Ok(items) }
+  while items.length() < limit {
+    match receive(source)? {
+      case Some(item) => { items = items.push(item) }
+      case None => { return Ok(items) }
+    }
+  }
+  Ok(items)
+}
+
 fn causeOf(message: Str) -> ChannelError {
   if message.contains("closed") { Closed } else {
     if message.contains("no such channel") { Missing } else { Other(message) }

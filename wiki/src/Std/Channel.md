@@ -37,4 +37,6 @@ closed channel is a typed error. Capacity is always positive.
 - **Q:** Make channels unbounded by default? **A:** No. _Rationale:_ a faster producer would turn a
   slower consumer into unbounded memory. _Rejected:_ dropping sends after close.
 ## Referenced by
+- Added `workerPool`, `fanOut`, and `take` for bounded multi-worker stages, broadcast fan-out, and bounded stream prefix collection.
+
 [[src/Std/_MOC]] · [[Eval Concurrent]] · [[architecture/STDLIB]]

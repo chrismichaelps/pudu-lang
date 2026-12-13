@@ -57,3 +57,15 @@ export template AsyncWorkerFn[In, Out] {
 export template MessageEnvelope[Kind, Payload] {
   { kind: Kind, payload: Payload }
 }
+
+/// Array of independent subscriber channels produced by `Channel.fanOut`.
+@since("0.1.5")
+export template BroadcastChannels[T] {
+  Array[Channel.Channel[T]]
+}
+
+/// Keyed routing table mapping keys of type `K` to typed channels carrying `V`.
+@since("0.1.5")
+export template ChannelMap[K, V] {
+  Map[K, Channel.Channel[V]]
+}

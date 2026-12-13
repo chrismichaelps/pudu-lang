@@ -93,6 +93,39 @@ export fn main() -> Int {
     case Err(_) => 0
   }
 
+  // 5b. workerPool + fanOut + take
+  let wpSrc: Channel.Channel[Int] = Channel.channel(4)
+  let _ = Channel.send(&wpSrc, 2)
+  let _ = Channel.send(&wpSrc, 3)
+  let _ = Channel.send(&wpSrc, 5)
+  let _ = Channel.close(&wpSrc)
+  let wpOut = match Channel.workerPool(&wpSrc, 2, 4, worker) {
+    case Ok(o) => o
+    case Err(_) => Channel.channel(1)
+  }
+  let wpSum = match Channel.fold(&wpOut, 0, fn(acc: Int, x: Int) -> Int { acc + x }) {
+    case Ok(total) => total
+    case Err(_) => 0
+  }
+  let bcSrc: Channel.Channel[Int] = Channel.channel(3)
+  let _ = Channel.send(&bcSrc, 10)
+  let _ = Channel.send(&bcSrc, 20)
+  let _ = Channel.close(&bcSrc)
+  let subs: CTypes.BroadcastChannels[Int] = match Channel.fanOut(&bcSrc, 2, 4) {
+    case Ok(arr) => arr
+    case Err(_) => []
+  }
+  let sub0 = subs.get(0)
+  let s0 = match Channel.take(&sub0, 1) {
+    case Ok(xs) => xs.length()
+    case Err(_) => 0
+  }
+  let sub1 = subs.get(1)
+  let s1 = match Channel.fold(&sub1, 0, fn(acc: Int, x: Int) -> Int { acc + x }) {
+    case Ok(total) => total
+    case Err(_) => 0
+  }
+
   // 6. WaitGroup non-positive add rejected + Semaphore acquire/release
   let wg = Coordinate.waitGroup()
   let badAdd = match Coordinate.add(&wg, 0) {
@@ -120,6 +153,6 @@ export fn main() -> Int {
   }
   let reply: OneShotReply = "done"
 
-  print("concurrency-v2-passed|" + show(emptyProbe) + "|" + show(gotFirst) + "|" + show(v1) + "|" + show(watchVer) + "|" + show(watchCount) + "|" + show(selTwo) + "|" + show(selAny) + "|" + show(timerOk) + "|" + show(pipeSum) + "|" + show(badAdd) + "|" + show(semOk) + "|" + env.kind + "|" + ml.label + "|" + show(fa.attempts) + "|" + show(plain) + "|" + reply)
+  print("concurrency-v2-passed|" + show(emptyProbe) + "|" + show(gotFirst) + "|" + show(v1) + "|" + show(watchVer) + "|" + show(watchCount) + "|" + show(selTwo) + "|" + show(selAny) + "|" + show(timerOk) + "|" + show(pipeSum) + "|" + show(wpSum) + "|" + show(s0) + "|" + show(s1) + "|" + show(badAdd) + "|" + show(semOk) + "|" + env.kind + "|" + ml.label + "|" + show(fa.attempts) + "|" + show(plain) + "|" + reply)
   0
 }
