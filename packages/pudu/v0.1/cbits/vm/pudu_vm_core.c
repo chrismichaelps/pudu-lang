@@ -32,6 +32,12 @@ extern int32_t pudu_vm_jit_exec_call(
     uint32_t arity,
     int32_t * restrict fault_pc);
 
+extern int32_t pudu_vm_jit_exec_tagged(
+    const uint64_t * restrict code,
+    void * restrict vals,
+    int64_t limit,
+    int32_t * restrict fault_pc);
+
 int32_t pudu_vm_exec(
     const uint64_t * restrict code,
     int64_t * restrict regs,
@@ -309,6 +315,9 @@ int32_t pudu_vm_exec_tagged(
     int64_t limit,
     int32_t * restrict fault_pc)
 {
+  int32_t jit_res = pudu_vm_jit_exec_tagged(code, (void *)vals, limit, fault_pc);
+  if (PUDU_LIKELY(jit_res >= 0)) return jit_res;
+
   pudu_arena_t arena;
   pudu_vm_stack_t stack;
   pudu_arena_init(&arena, arena_buf, arena_cap);

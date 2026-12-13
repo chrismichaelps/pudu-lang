@@ -39,6 +39,11 @@ classifyValue :: Value -> Maybe TaggedKind
 - Constants (`Int64`, `Double`, `Bool`) are hoisted into pre-populated constant
   slots before loop entry; `Float64` comparisons `>`, `>=`, and `!=` lower to
   operand-swapped `OP_FCMP_LT`, `OP_FCMP_LE`, and `OP_FCMP_EQ` + `OP_NOT`.
+- Execution enters `pudu_vm_exec_tagged` (`cbits/vm/pudu_vm_core.c`), which
+  dispatches eligible scalar `Float64`/`Int`/`Bool` loops directly to the
+  ARM64 hardware FP JIT (`pudu_vm_jit_exec_tagged` in `cbits/vm/pudu_vm_jit.c`,
+  backed by the thread-local content-hashed JIT code cache) and falls back
+  cleanly to the computed-goto C11 engine on non-ARM64 targets.
 - Checked 64-bit integer overflow, divide-by-zero, and constant step-limit
   faults map back to the exact `E7002`/`E7004`/`E7005` diagnostic and source
   span.

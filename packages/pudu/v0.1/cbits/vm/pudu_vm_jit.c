@@ -203,6 +203,42 @@ static inline uint32_t a64_movk(uint8_t rd, uint16_t imm16, uint8_t hw) {
   return 0xF2800000U | (((uint32_t)hw) << 21) | (((uint32_t)imm16) << 5) | rd;
 }
 
+/* Scalar double-precision (D-register) A64 encoders for tagged Float64 loops. */
+static inline uint32_t a64_ldr_d_x19_t(uint8_t dt, uint16_t vreg) {
+  uint32_t uimm = (uint32_t)vreg * 2U + 1U;
+  return 0xFD400260U | ((uimm & 0xFFFU) << 10) | (dt & 31U);
+}
+static inline uint32_t a64_str_d_x19_t(uint8_t dt, uint16_t vreg) {
+  uint32_t uimm = (uint32_t)vreg * 2U + 1U;
+  return 0xFD000260U | ((uimm & 0xFFFU) << 10) | (dt & 31U);
+}
+static inline uint32_t a64_ldr_x_x19_t(uint8_t rt, uint16_t vreg) {
+  uint32_t uimm = (uint32_t)vreg * 2U + 1U;
+  return 0xF9400260U | ((uimm & 0xFFFU) << 10) | (rt & 31U);
+}
+static inline uint32_t a64_str_x_x19_t(uint8_t rt, uint16_t vreg) {
+  uint32_t uimm = (uint32_t)vreg * 2U + 1U;
+  return 0xF9000260U | ((uimm & 0xFFFU) << 10) | (rt & 31U);
+}
+static inline uint32_t a64_fadd(uint8_t dd, uint8_t dn, uint8_t dm) {
+  return 0x1E602800U | ((uint32_t)dm << 16) | ((uint32_t)dn << 5) | dd;
+}
+static inline uint32_t a64_fsub(uint8_t dd, uint8_t dn, uint8_t dm) {
+  return 0x1E603800U | ((uint32_t)dm << 16) | ((uint32_t)dn << 5) | dd;
+}
+static inline uint32_t a64_fmul(uint8_t dd, uint8_t dn, uint8_t dm) {
+  return 0x1E600800U | ((uint32_t)dm << 16) | ((uint32_t)dn << 5) | dd;
+}
+static inline uint32_t a64_fdiv(uint8_t dd, uint8_t dn, uint8_t dm) {
+  return 0x1E601800U | ((uint32_t)dm << 16) | ((uint32_t)dn << 5) | dd;
+}
+static inline uint32_t a64_fneg(uint8_t dd, uint8_t dn) {
+  return 0x1E614000U | ((uint32_t)dn << 5) | dd;
+}
+static inline uint32_t a64_fcmp(uint8_t dn, uint8_t dm) {
+  return 0x1E602000U | ((uint32_t)dm << 16) | ((uint32_t)dn << 5);
+}
+
 static void emit_mov_imm64(jit_emit_t *e, uint8_t rd, uint64_t v) {
   emit32(e, a64_movz(rd, (uint16_t)(v & 0xFFFFU), 0));
   if ((v >> 16) & 0xFFFFU) emit32(e, a64_movk(rd, (uint16_t)((v >> 16) & 0xFFFFU), 1));
@@ -994,7 +1030,338 @@ int32_t pudu_vm_jit_exec_call(
   return fn(regs, reg_cap, max_depth, fault_pc, tls_jit_memo, gen);
 }
 
+/* Tagged Float64/Int/Bool loop JIT (`pudu_vm_jit_exec_tagged`) using AArch64 scalar FP. */
+typedef int32_t (*pudu_jit_tagged_fn)(void *vals, int64_t limit, int32_t *fault_pc);
+
+int32_t pudu_vm_jit_exec_tagged(
+    const uint64_t * restrict code,
+    void * restrict vals,
+    int64_t limit,
+    int32_t * restrict fault_pc)
+{
+  uint8_t is_target[JIT_MAX_BC];
+  uint8_t is_back_target[JIT_MAX_BC];
+  uint16_t read_count[64];
+  memset(is_target, 0, sizeof(is_target));
+  memset(is_back_target, 0, sizeof(is_back_target));
+  memset(read_count, 0, sizeof(read_count));
+
+  uint32_t bc_len = 0;
+  while (bc_len < JIT_MAX_BC) {
+    uint64_t w = code[bc_len++];
+    uint8_t op = PUDU_DECODE_OP(w);
+    if (op == PUDU_OP_HALT) break;
+    uint16_t d  = PUDU_DECODE_DST(w);
+    uint16_t s1 = PUDU_DECODE_SRC1(w);
+    uint16_t s2 = PUDU_DECODE_SRC2(w);
+    if (op == PUDU_OP_LOAD_IMM) {
+      bc_len++;
+      if (d >= 2047U) return -1;
+      continue;
+    }
+    if (op > PUDU_OP_FCMP_EQ) return -1;
+    if (d >= 2047U || s1 >= 2047U) return -1;
+    if (op == PUDU_OP_JZ || op == PUDU_OP_JNZ || op == PUDU_OP_JMP || op == PUDU_OP_LOOP_BACK) {
+      if (s2 < JIT_MAX_BC) {
+        is_target[s2] = 1;
+        if (op == PUDU_OP_LOOP_BACK) is_back_target[s2] = 1;
+      }
+      if ((op == PUDU_OP_JZ || op == PUDU_OP_JNZ) && s1 < 64U) read_count[s1]++;
+    } else {
+      if (s2 >= 2047U) return -1;
+      if (s1 < 64U) read_count[s1]++;
+      if (op != PUDU_OP_MOV && op != PUDU_OP_NEG && op != PUDU_OP_FNEG
+          && op != PUDU_OP_NOT && op != PUDU_OP_BIT_NOT && s2 < 64U) {
+        read_count[s2]++;
+      }
+    }
+  }
+  if (bc_len == 0 || bc_len >= JIT_MAX_BC) return -1;
+
+  uint32_t *arena = jit_acquire_arena();
+  if (!arena) return -1;
+
+  uint32_t mode = 0x200U | ((limit >= 0) ? 1U : 0U);
+  uint64_t hash = jit_hash_bc(code, bc_len, mode);
+  uint32_t slot_idx = (uint32_t)(hash & JIT_CACHE_MASK);
+  jit_cache_meta_t *meta = &tls_jit_cache.meta[slot_idx];
+  uint32_t *buf = arena + (size_t)slot_idx * JIT_SLOT_INSNS;
+
+  if (PUDU_LIKELY(meta->hash == hash && meta->bc_len == bc_len && meta->mode == mode
+      && memcmp(meta->bc_copy, code, (size_t)bc_len * sizeof(uint64_t)) == 0)) {
+    pudu_jit_tagged_fn fn = (pudu_jit_tagged_fn)(void *)buf;
+    return fn(vals, limit, fault_pc);
+  }
+
+  uint32_t bc_to_a64[JIT_MAX_BC];
+  jit_patch_t patches[JIT_MAX_BC];
+  uint32_t patch_count = 0;
+
+  jit_emit_t e = { buf, 0, 0 };
+  jit_begin_write();
+
+  emit32(&e, 0xA9BF7BFDU); /* STP x29, x30, [sp, #-16]! */
+  emit32(&e, 0xA9BF53F3U); /* STP x19, x20, [sp, #-16]! */
+  emit32(&e, 0xA9BF5BF5U); /* STP x21, x22, [sp, #-16]! */
+  emit32(&e, 0xA9BF73FBU); /* STP x27, x28, [sp, #-16]! */
+  emit32(&e, 0xAA0003F3U); /* MOV x19, x0 (vals) */
+  emit32(&e, 0xAA0103F4U); /* MOV x20, x1 (limit) */
+  emit32(&e, 0xAA0203F5U); /* MOV x21, x2 (fault_pc) */
+  emit32(&e, 0xD2800016U); /* MOV x22, #0 (iters) */
+
+  uint32_t pc = 0;
+  while (pc < bc_len && !e.oom) {
+    if (is_back_target[pc]) {
+      while ((e.len & 3U) != 0U) emit32(&e, a64_nop());
+    }
+    bc_to_a64[pc] = e.len;
+    uint64_t insn = code[pc];
+    uint8_t op = PUDU_DECODE_OP(insn);
+    uint16_t dst = PUDU_DECODE_DST(insn);
+    uint16_t s1  = PUDU_DECODE_SRC1(insn);
+    uint16_t s2  = PUDU_DECODE_SRC2(insn);
+
+    switch (op) {
+      case PUDU_OP_HALT:
+        emit32(&e, a64_movz(0, PUDU_VM_OK, 0));
+        emit_loop_epilogue(&e);
+        pc++;
+        break;
+      case PUDU_OP_LOAD_IMM:
+        emit_mov_imm64(&e, 9, code[pc + 1]);
+        emit32(&e, a64_str_x_x19_t(9, dst));
+        pc += 2;
+        break;
+      case PUDU_OP_MOV:
+        emit32(&e, a64_ldr_x_x19_t(9, s1));
+        emit32(&e, a64_str_x_x19_t(9, dst));
+        pc++;
+        break;
+      case PUDU_OP_ADD:
+        emit32(&e, a64_ldr_x_x19_t(9, s1));
+        emit32(&e, a64_ldr_x_x19_t(10, s2));
+        emit32(&e, a64_adds(11, 9, 10));
+        JIT_SKIP_IF(7 /* VC */, { emit_loop_fault_ret(&e, pc, PUDU_VM_OVERFLOW_ADD); });
+        emit32(&e, a64_str_x_x19_t(11, dst));
+        pc++;
+        break;
+      case PUDU_OP_SUB:
+        emit32(&e, a64_ldr_x_x19_t(9, s1));
+        emit32(&e, a64_ldr_x_x19_t(10, s2));
+        emit32(&e, a64_subs(11, 9, 10));
+        JIT_SKIP_IF(7 /* VC */, { emit_loop_fault_ret(&e, pc, PUDU_VM_OVERFLOW_SUB); });
+        emit32(&e, a64_str_x_x19_t(11, dst));
+        pc++;
+        break;
+      case PUDU_OP_MUL:
+        emit32(&e, a64_ldr_x_x19_t(9, s1));
+        emit32(&e, a64_ldr_x_x19_t(10, s2));
+        emit32(&e, a64_mul(11, 9, 10));
+        emit32(&e, a64_smulh(12, 9, 10));
+        emit32(&e, a64_cmp_asr63(12, 11));
+        JIT_SKIP_IF(0 /* EQ */, { emit_loop_fault_ret(&e, pc, PUDU_VM_OVERFLOW_MUL); });
+        emit32(&e, a64_str_x_x19_t(11, dst));
+        pc++;
+        break;
+      case PUDU_OP_DIV:
+        emit32(&e, a64_ldr_x_x19_t(9, s1));
+        emit32(&e, a64_ldr_x_x19_t(10, s2));
+        JIT_SKIP_CBNZ(10, { emit_loop_fault_ret(&e, pc, PUDU_VM_DIV_ZERO); });
+        emit32(&e, a64_cmn_imm1(10));
+        JIT_SKIP_IF(1 /* NE */, {
+          emit_mov_imm64(&e, 12, 0x8000000000000000ULL);
+          emit32(&e, a64_cmp(9, 12));
+          JIT_SKIP_IF(1 /* NE */, { emit_loop_fault_ret(&e, pc, PUDU_VM_OVERFLOW_DIV); });
+        });
+        emit32(&e, a64_sdiv(11, 9, 10));
+        emit32(&e, a64_str_x_x19_t(11, dst));
+        pc++;
+        break;
+      case PUDU_OP_REM: {
+        emit32(&e, a64_ldr_x_x19_t(9, s1));
+        emit32(&e, a64_ldr_x_x19_t(10, s2));
+        JIT_SKIP_CBNZ(10, { emit_loop_fault_ret(&e, pc, PUDU_VM_DIV_ZERO); });
+        emit32(&e, a64_cmn_imm1(10));
+        uint32_t br_ne = e.len; emit32(&e, 0);
+        emit32(&e, a64_movz(11, 0, 0));
+        uint32_t br_done = e.len; emit32(&e, 0);
+        e.buf[br_ne] = a64_b_cond(1 /* NE */, (int32_t)(e.len - br_ne));
+        emit32(&e, a64_sdiv(12, 9, 10));
+        emit32(&e, a64_msub(11, 12, 10, 9));
+        e.buf[br_done] = a64_b((int32_t)(e.len - br_done));
+        emit32(&e, a64_str_x_x19_t(11, dst));
+        pc++;
+        break;
+      }
+      case PUDU_OP_NEG:
+        emit32(&e, a64_ldr_x_x19_t(9, s1));
+        emit32(&e, a64_subs(11, 31, 9));
+        JIT_SKIP_IF(7 /* VC */, { emit_loop_fault_ret(&e, pc, PUDU_VM_OVERFLOW_NEG); });
+        emit32(&e, a64_str_x_x19_t(11, dst));
+        pc++;
+        break;
+      case PUDU_OP_FADD:
+        emit32(&e, a64_ldr_d_x19_t(0, s1)); emit32(&e, a64_ldr_d_x19_t(1, s2));
+        emit32(&e, a64_fadd(2, 0, 1)); emit32(&e, a64_str_d_x19_t(2, dst)); pc++; break;
+      case PUDU_OP_FSUB:
+        emit32(&e, a64_ldr_d_x19_t(0, s1)); emit32(&e, a64_ldr_d_x19_t(1, s2));
+        emit32(&e, a64_fsub(2, 0, 1)); emit32(&e, a64_str_d_x19_t(2, dst)); pc++; break;
+      case PUDU_OP_FMUL:
+        emit32(&e, a64_ldr_d_x19_t(0, s1)); emit32(&e, a64_ldr_d_x19_t(1, s2));
+        emit32(&e, a64_fmul(2, 0, 1)); emit32(&e, a64_str_d_x19_t(2, dst)); pc++; break;
+      case PUDU_OP_FDIV:
+        emit32(&e, a64_ldr_d_x19_t(0, s1)); emit32(&e, a64_ldr_d_x19_t(1, s2));
+        emit32(&e, a64_fdiv(2, 0, 1)); emit32(&e, a64_str_d_x19_t(2, dst)); pc++; break;
+      case PUDU_OP_FNEG:
+        emit32(&e, a64_ldr_d_x19_t(0, s1));
+        emit32(&e, a64_fneg(2, 0)); emit32(&e, a64_str_d_x19_t(2, dst)); pc++; break;
+      case PUDU_OP_FCMP_LT:
+      case PUDU_OP_FCMP_LE:
+      case PUDU_OP_FCMP_EQ: {
+        static const uint8_t fconds[3] = { 0x4 /* MI */, 0x9 /* LS */, 0x0 /* EQ */ };
+        uint8_t cond = fconds[op - PUDU_OP_FCMP_LT];
+        emit32(&e, a64_ldr_d_x19_t(0, s1));
+        emit32(&e, a64_ldr_d_x19_t(1, s2));
+        emit32(&e, a64_fcmp(0, 1));
+        if (pc + 1 < bc_len && !is_target[pc + 1] && dst < 64U && read_count[dst] == 1U) {
+          uint64_t nw = code[pc + 1];
+          uint8_t nop = PUDU_DECODE_OP(nw);
+          if ((nop == PUDU_OP_JZ || nop == PUDU_OP_JNZ) && PUDU_DECODE_SRC1(nw) == dst) {
+            uint8_t bcond = (nop == PUDU_OP_JZ) ? (uint8_t)(cond ^ 1U) : cond;
+            patches[patch_count++] = (jit_patch_t){ e.len, PUDU_DECODE_SRC2(nw), 4, bcond };
+            emit32(&e, 0);
+            pc += 2;
+            break;
+          }
+        }
+        emit32(&e, a64_cset(11, cond));
+        emit32(&e, a64_str_x_x19_t(11, dst));
+        pc++;
+        break;
+      }
+      case PUDU_OP_CMP_LT:
+      case PUDU_OP_CMP_LE:
+      case PUDU_OP_CMP_GT:
+      case PUDU_OP_CMP_GE:
+      case PUDU_OP_CMP_EQ:
+      case PUDU_OP_CMP_NE: {
+        static const uint8_t conds[6] = { 0xB, 0xD, 0xC, 0xA, 0x0, 0x1 };
+        uint8_t cond = conds[op - PUDU_OP_CMP_LT];
+        emit32(&e, a64_ldr_x_x19_t(9, s1));
+        emit32(&e, a64_ldr_x_x19_t(10, s2));
+        emit32(&e, a64_cmp(9, 10));
+        if (pc + 1 < bc_len && !is_target[pc + 1] && dst < 64U && read_count[dst] == 1U) {
+          uint64_t nw = code[pc + 1];
+          uint8_t nop = PUDU_DECODE_OP(nw);
+          if ((nop == PUDU_OP_JZ || nop == PUDU_OP_JNZ) && PUDU_DECODE_SRC1(nw) == dst) {
+            uint8_t bcond = (nop == PUDU_OP_JZ) ? (uint8_t)(cond ^ 1U) : cond;
+            patches[patch_count++] = (jit_patch_t){ e.len, PUDU_DECODE_SRC2(nw), 4, bcond };
+            emit32(&e, 0);
+            pc += 2;
+            break;
+          }
+        }
+        emit32(&e, a64_cset(11, cond));
+        emit32(&e, a64_str_x_x19_t(11, dst));
+        pc++;
+        break;
+      }
+      case PUDU_OP_NOT:
+        emit32(&e, a64_ldr_x_x19_t(9, s1));
+        emit32(&e, a64_cmp(9, 31));
+        emit32(&e, a64_cset(11, 0x0));
+        emit32(&e, a64_str_x_x19_t(11, dst));
+        pc++;
+        break;
+      case PUDU_OP_JZ:
+        emit32(&e, a64_ldr_x_x19_t(9, s1));
+        patches[patch_count++] = (jit_patch_t){ e.len, s2, 1, 9 };
+        emit32(&e, 0);
+        pc++;
+        break;
+      case PUDU_OP_JNZ:
+        emit32(&e, a64_ldr_x_x19_t(9, s1));
+        patches[patch_count++] = (jit_patch_t){ e.len, s2, 2, 9 };
+        emit32(&e, 0);
+        pc++;
+        break;
+      case PUDU_OP_JMP:
+        patches[patch_count++] = (jit_patch_t){ e.len, s2, 0, 0 };
+        emit32(&e, 0);
+        pc++;
+        break;
+      case PUDU_OP_LOOP_BACK:
+        if (limit >= 0) {
+          emit32(&e, a64_add_imm(22, 22, 1));
+          emit32(&e, a64_cmp(22, 20));
+          JIT_SKIP_IF(0xD /* LE */, { emit_loop_fault_ret(&e, pc, PUDU_VM_STEP_LIMIT); });
+        }
+        patches[patch_count++] = (jit_patch_t){ e.len, s2, 0, 0 };
+        emit32(&e, 0);
+        pc++;
+        break;
+      case PUDU_OP_BIT_AND:
+        emit32(&e, a64_ldr_x_x19_t(9, s1)); emit32(&e, a64_ldr_x_x19_t(10, s2));
+        emit32(&e, a64_and(11, 9, 10)); emit32(&e, a64_str_x_x19_t(11, dst)); pc++; break;
+      case PUDU_OP_BIT_OR:
+        emit32(&e, a64_ldr_x_x19_t(9, s1)); emit32(&e, a64_ldr_x_x19_t(10, s2));
+        emit32(&e, a64_orr(11, 9, 10)); emit32(&e, a64_str_x_x19_t(11, dst)); pc++; break;
+      case PUDU_OP_BIT_XOR:
+        emit32(&e, a64_ldr_x_x19_t(9, s1)); emit32(&e, a64_ldr_x_x19_t(10, s2));
+        emit32(&e, a64_eor(11, 9, 10)); emit32(&e, a64_str_x_x19_t(11, dst)); pc++; break;
+      case PUDU_OP_BIT_NOT:
+        emit32(&e, a64_ldr_x_x19_t(9, s1));
+        emit32(&e, a64_mvn(11, 9)); emit32(&e, a64_str_x_x19_t(11, dst)); pc++; break;
+      case PUDU_OP_SHL:
+        emit32(&e, a64_ldr_x_x19_t(9, s1)); emit32(&e, a64_ldr_x_x19_t(10, s2));
+        emit32(&e, a64_lslv(11, 9, 10)); emit32(&e, a64_str_x_x19_t(11, dst)); pc++; break;
+      case PUDU_OP_SHR:
+        emit32(&e, a64_ldr_x_x19_t(9, s1)); emit32(&e, a64_ldr_x_x19_t(10, s2));
+        emit32(&e, a64_asrv(11, 9, 10)); emit32(&e, a64_str_x_x19_t(11, dst)); pc++; break;
+      default:
+        e.oom = 1;
+        break;
+    }
+  }
+
+  if (e.oom) {
+    jit_end_write(buf, 4);
+    return -1;
+  }
+
+  for (uint32_t i = 0; i < patch_count; i++) {
+    uint32_t from = patches[i].insn_idx;
+    uint32_t tbc = patches[i].target_bc;
+    if (tbc >= bc_len) { jit_end_write(buf, 4); return -1; }
+    int32_t delta = (int32_t)bc_to_a64[tbc] - (int32_t)from;
+    if (patches[i].kind == 0) buf[from] = a64_b(delta);
+    else if (patches[i].kind == 1) buf[from] = a64_cbz(patches[i].reg, delta);
+    else if (patches[i].kind == 2) buf[from] = a64_cbnz(patches[i].reg, delta);
+    else if (patches[i].kind == 4) buf[from] = a64_b_cond(patches[i].reg, delta);
+  }
+
+  jit_end_write(buf, (size_t)e.len * 4U);
+
+  meta->hash = hash;
+  meta->bc_len = bc_len;
+  meta->mode = mode;
+  memcpy(meta->bc_copy, code, (size_t)bc_len * sizeof(uint64_t));
+
+  pudu_jit_tagged_fn fn = (pudu_jit_tagged_fn)(void *)buf;
+  return fn(vals, limit, fault_pc);
+}
+
 #else
+
+int32_t pudu_vm_jit_exec_tagged(
+    const uint64_t * restrict code,
+    void * restrict vals,
+    int64_t limit,
+    int32_t * restrict fault_pc)
+{
+  (void)code; (void)vals; (void)limit; (void)fault_pc;
+  return -1;
+}
 
 int32_t pudu_vm_jit_exec(
     const uint64_t * restrict code,
