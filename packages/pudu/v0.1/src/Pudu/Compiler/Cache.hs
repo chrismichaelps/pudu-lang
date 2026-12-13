@@ -118,8 +118,10 @@ openProductCacheAt root = do
   opened <- try $ do
     identity <- compilerIdentity
     let directory = root </> identity
-    createDirectoryIfMissing True directory
-    pruneOthers root identity
+    already <- doesDirectoryExist directory
+    when (not already) $ do
+      createDirectoryIfMissing True directory
+      pruneOthers root identity
     pure directory
   case opened :: Either IOException FilePath of
     Right directory -> do
