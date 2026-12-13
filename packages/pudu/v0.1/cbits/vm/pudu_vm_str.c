@@ -138,3 +138,33 @@ int64_t pudu_vm_ascii_upper(
   }
   return src_len;
 }
+
+/* Fast byte-sequence search using memchr anchor + memcmp verification.
+ * Returns 0 for empty needle, -1 when absent, else 0-based byte offset. */
+int64_t pudu_vm_memfind(
+    const uint8_t * restrict hay,
+    int64_t hay_len,
+    const uint8_t * restrict needle,
+    int64_t needle_len)
+{
+  if (needle_len <= 0) return 0;
+  if (hay_len < needle_len || !hay || !needle) return -1;
+  size_t hlen = (size_t)hay_len;
+  size_t nlen = (size_t)needle_len;
+  uint8_t first = needle[0];
+  if (nlen == 1) {
+    const uint8_t *hit = (const uint8_t *)memchr(hay, first, hlen);
+    return hit ? (int64_t)(hit - hay) : -1;
+  }
+  const uint8_t *cur = hay;
+  const uint8_t *limit = hay + (hlen - nlen) + 1;
+  while (cur < limit) {
+    const uint8_t *hit = (const uint8_t *)memchr(cur, first, (size_t)(limit - cur));
+    if (!hit) return -1;
+    if (memcmp(hit + 1, needle + 1, nlen - 1) == 0) {
+      return (int64_t)(hit - hay);
+    }
+    cur = hit + 1;
+  }
+  return -1;
+}
