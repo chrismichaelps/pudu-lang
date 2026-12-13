@@ -11,7 +11,7 @@ hostAtomicParts =
       [ "#include <stdatomic.h>"
       , "typedef struct { _Atomic uint64_t value; } pudu_host_atomic;"
       , "PUDU_OPTIONAL static inline uint64_t pudu_atomic_bits(pudu_int value) {"
-      , "  return value.negative ? (~value.bits + UINT64_C(1)) : value.bits;"
+      , "  return value.bits;"
       , "}"
       ])
   , ("host_atomic_open", ["host_atomic", "kernel_int", "memory_failure"],

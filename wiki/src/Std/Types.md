@@ -20,12 +20,12 @@ Top-level facade for Pudu's compile-time type algebra standard library. Provides
 ## Interface
 
 Exports compile-time `export template` declarations expanded before resolution (zero runtime footprint):
-- Record: `Pick`, `Omit`, `Merge`, `Merge3`, `Overwrite`, `Split`, `Patch`, `DeepPatch`, `OptionalKeys`, `RequiredKeys`, `Compact`, `At`, `MapTo`, `Staging`, `Committed`, `PublicView`, `FormErrors`, `BoolFlags`, `PickByType`, `OmitByType`, `NullableFields`, `NonNullableFields`
+- Record: `Pick`, `Omit`, `Merge`, `Merge3`, `Overwrite`, `Split`, `Patch`, `DeepPatch`, `OptionalKeys`, `RequiredKeys`, `MutableKeys`, `ReadonlyKeys`, `Compact`, `At`, `MapTo`, `Staging`, `Committed`, `PublicView`, `FormErrors`, `BoolFlags`, `PickByType`, `OmitByType`, `NullableFields`, `NonNullableFields`
 - Function: `FnParams`, `FnReturn`, `FnUnwrapAsync`, `FnReturnOk`, `FnReturnErr`, `FnReturnSome`, `FnAsyncReturnOk`, `FnAsyncReturnErr`, `FnFirstArg`, `FnSecondArg`
 - Tuple & Array: `Head2`, `Last2`, `Head3`, `Mid3`, `Last3`, `Swap`, `Prepend`, `Append`, `ArrayElem`, `FlattenArray`, `Concat`, `Zip`
 - Union & Option: `NonNullable`, `Nullable`, `PartialSum`, `UnwrapResult`, `UnwrapTask`, `FallbackIfNever`, `UnwrapOption`, `PickVariants`, `OmitVariants`, `PayloadOf`
 - Logic: `IfExtends`, `SamePair`, `OwnerOf`, `Identity`, `Envelope`
-- Web and Ui: the module header lists the Web and Ui submodules. Their templates are documented in [[Std Types Web]] and [[Std Types Ui]].
+- Web, Ui, and Concurrent: specialized templates are documented in [[Std Types Web]], [[Std Types Ui]], and [[Std Types Concurrent]].
 
 ## Governance
 
@@ -45,4 +45,4 @@ Exports compile-time `export template` declarations expanded before resolution (
 
 ## Referenced by
 
-[[Std Types Record]] · [[Std Types Function]] · [[Std Types Tuple]] · [[Std Types Union]] · [[Std Types Logic]] · [[ADR-0034-templates-and-extends]]
+[[Std Types Record]] · [[Std Types Function]] · [[Std Types Tuple]] · [[Std Types Union]] · [[Std Types Logic]] · [[Std Types Concurrent]] · [[ADR-0034-templates-and-extends]]

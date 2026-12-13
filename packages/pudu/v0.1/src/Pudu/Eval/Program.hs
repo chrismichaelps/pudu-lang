@@ -215,7 +215,7 @@ evaluateInteractiveBlock reuseDeclarations integerKinds dependencies moduleValue
   unless reuseDeclarations $ do
     locals <- currentFrame
     Evaluator $ \env -> pure (Done () env
-      { envFrames = [MapFrame Map.empty], envMethods = Map.empty, envVariantOwners = Map.empty
+      { envFrames = [MapFrame Map.empty], envFrameCount = 1, envMethods = Map.empty, envVariantOwners = Map.empty
       , envRecordFields = Map.empty })
     builtins <- linkDependencies dependencies
     pushFrame builtins
@@ -439,7 +439,7 @@ linkDependenciesFolded folded dependencies = do
     scopeMethodsDeclaredBy inherited (scoped : drop 1 outer)
     pure (Map.union (Map.mapKeysMonotonic ((path <> ".") <>) scoped) published)
 
-  setFrames frames = Evaluator $ \env -> pure (Done () env{envFrames = map MapFrame frames})
+  setFrames frames = Evaluator $ \env -> pure (Done () env{envFrames = map MapFrame frames, envFrameCount = length frames})
 
 {-| Give a declared function the environment of the module that declared it.
 
@@ -485,7 +485,7 @@ installImportAliases = mapM_ (installOne . locatedValue)
      in case envFrames env of
           MapFrame current : rest ->
             Done () env{envFrames = MapFrame (Map.union published current) : rest}
-          _ -> Done () env{envFrames = MapFrame published : envFrames env}
+          _ -> Done () env{envFrames = MapFrame published : envFrames env, envFrameCount = envFrameCount env + 1}
 
 
 

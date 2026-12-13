@@ -5,6 +5,17 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-13 — Interpreter frame/capture/slot optimizations, linearizable concurrency API, and Std.Types.Concurrent
+
+- [[Eval Env]]: maintain `envFrameCount` in O(1) across frame transitions (eliminating O(D) `length (envFrames env)` scans in `lookupLocal`, `lookupModule`, and `capturedFrames`) and replace full-frame snapshotting in `capturedFrames` with direct per-key lookup over `reachable`.
+- [[Eval Compile Layout]]: replace flat binder uniqueness with `noNestedShadow`, admitting disjoint sibling scopes (`match` arms, `if`/`else` branches) to share O(1) `SlotFrame` slots safely while still rejecting nested shadowing.
+- [[Std Channel]]: fix `Watch` torn-read/version race by storing `(version, value)` atomically under a single mutex-guarded cell; add `ChannelKind` and `createChannel` factory, `tryReceive`, fair alternating `selectTwo`/`selectTwoWithin`, fair N-channel `selectAny`/`selectAnyWithin`, `after` timer channels, `fanIn`, and `pipeline`.
+- [[Std Concurrent Coordinate]]: fix `Semaphore.acquire` race with `release` by accounting for `out` before taking a permit, and reject non-positive `WaitGroup.add` counts.
+- [[Std Types]] and [[Std Types Concurrent]]: add `MutableKeys`, `ReadonlyKeys`, `Nullable`, `NonNullable`, and the new `Std.Types.Concurrent` submodule (`ChannelItem`, `OneShotItem`, `WatchItem`, `ReceiveItem`, `SelectItemPayload`, `TaskPayload`, `WorkerFn`, `AsyncWorkerFn`, `MessageEnvelope`).
+- [[Backend Runtime Host Atomic]]: fix `pudu_atomic_bits` double-negating negative `pudu_int` values (`pudu_int.bits` is already two's complement), restoring negative deltas in `atomicFetchAdd`, `atomicStore`, `atomicSwap`, and `atomicCompareExchange` for native C11 builds.
+- [[Type Check Pattern]], [[Eval Match]], and [[Compiler Lower Match]]: unify, match, and lower `TuplePattern []` against unit values consistently across type checking, evaluation, and native C11 code generation.
+- [[Expand Template]]: support nominal generic head matching in `ConditionalTypeExpr` across import aliases and hygiene qualifiers via `envArgSyntax` fallback and declaration-identity comparison.
+
 ## 2026-12-10 — Directional Never checking, inferred alias parity, exported template privacy, and template formatting
 
 - #1162: [[Type Unify]] `expect` is now recursively directional for `Never` — a `Never` value fits any expected type, while a declared `Never` refuses inhabited values at top-level `const`, local `let`, block/expression bodies, `return` (including bare `return` in [[Type Check Statement]]), record fields, call arguments, and nested `Array[Never]`, `Option[Never]`, tuples, and function return types. Regression coverage in `test/Pudu/Type/Check/NeverSpec.hs`.

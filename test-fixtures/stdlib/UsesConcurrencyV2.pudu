@@ -1,0 +1,125 @@
+module UsesConcurrencyV2
+
+import Std.Channel as Channel
+import Std.Concurrent as Concurrent
+import Std.Concurrent.Coordinate as Coordinate
+import Std.Types.Concurrent as CTypes
+import Std.Types as Types
+
+type Job = { id: Int, mut attempts: Int, label: Str }
+type JobItem = CTypes.ChannelItem[Channel.Channel[Job]]
+type CountWatch = CTypes.WatchItem[Channel.Watch[Int]]
+type OneShotReply = CTypes.OneShotItem[Channel.OneShot[Str]]
+type JobWorker = CTypes.WorkerFn[Int, Int]
+type TaggedJob = CTypes.MessageEnvelope[Str, JobItem]
+type MutLabel = Types.MutableKeys[Job, #{label}]
+type FrozenAttempts = Types.ReadonlyKeys[Job, #{attempts}]
+type OptInt = Types.Nullable[Int]
+type PlainInt = Types.NonNullable[OptInt]
+
+fn doubleVal(n: Int) -> Int {
+  n * 2
+}
+
+export fn main() -> Int {
+  // 1. ChannelKind factory + tryReceive
+  let ch: Channel.Channel[Int] = Channel.createChannel(Channel.Bounded(4))
+  let single: Channel.Channel[Int] = Channel.createChannel(Channel.Single)
+  let _def: Channel.Channel[Int] = Channel.createChannel(Channel.BufferedDefault)
+  let emptyProbe = match Channel.tryReceive(&ch) {
+    case Ok(Channel.TimedOut) => 1
+    case _ => 0
+  }
+  let _ = Channel.send(&ch, 10)
+  let _ = Channel.send(&single, 20)
+  let gotFirst = match Channel.tryReceive(&ch) {
+    case Ok(Channel.Received(v)) => v
+    case _ => 0
+  }
+
+  // 2. Linearizable Watch
+  let w = Channel.watch(100)
+  let v1 = match Channel.watchUpdate(&w, 250) {
+    case Ok(v) => v
+    case Err(_) => 0
+  }
+  let (watchVer, watchVal) = match Channel.watchLatest(&w) {
+    case Ok(pair) => pair
+    case Err(_) => (0, 0)
+  }
+  let watchCount: CountWatch = watchVal
+
+  // 3. Fair selectTwo and selectAny
+  let selTwo = match Channel.selectTwo(&ch, &single) {
+    case Ok(Channel.Second(Channel.Received(v))) => v
+    case Ok(Channel.First(Channel.Received(v))) => v
+    case _ => 0
+  }
+  let a: Channel.Channel[Int] = Channel.createChannel(Channel.Single)
+  let b: Channel.Channel[Int] = Channel.createChannel(Channel.Single)
+  let _ = Channel.send(&b, 42)
+  let selAny = match Channel.selectAny(&[a, b], 0) {
+    case Ok(Channel.From(idx, Channel.Received(v))) => idx * 100 + v
+    case _ => 0
+  }
+
+  // 4. Timer channel `after`
+  let timerOk = match Channel.after(5) {
+    case Ok(t) => match Channel.receive(&t) {
+      case Ok(Some(())) => 1
+      case _ => 0
+    }
+    case Err(_) => 0
+  }
+
+  // 5. Concurrent fanIn + pipeline
+  let p1: Channel.Channel[Int] = Channel.channel(2)
+  let p2: Channel.Channel[Int] = Channel.channel(2)
+  let _ = Channel.send(&p1, 3)
+  let _ = Channel.send(&p2, 4)
+  let _ = Channel.close(&p1)
+  let _ = Channel.close(&p2)
+  let merged = match Channel.fanIn(&[p1, p2], 4) {
+    case Ok(m) => m
+    case Err(_) => Channel.channel(1)
+  }
+  let worker: JobWorker = doubleVal
+  let doubled = match Channel.pipeline(&merged, 4, worker) {
+    case Ok(d) => d
+    case Err(_) => Channel.channel(1)
+  }
+  let pipeSum = match Channel.fold(&doubled, 0, fn(acc: Int, x: Int) -> Int { acc + x }) {
+    case Ok(total) => total
+    case Err(_) => 0
+  }
+
+  // 6. WaitGroup non-positive add rejected + Semaphore acquire/release
+  let wg = Coordinate.waitGroup()
+  let badAdd = match Coordinate.add(&wg, 0) {
+    case Err(_) => 1
+    case Ok(_) => 0
+  }
+  let sem = Coordinate.semaphore(2)
+  let semOk = match Coordinate.acquire(&sem) {
+    case Ok(_) => match Coordinate.release(&sem) {
+      case Ok(_) => 1
+      case Err(_) => 0
+    }
+    case Err(_) => 0
+  }
+
+  // 7. Std.Types.Concurrent + Std.Types facade checks
+  let env = TaggedJob{kind: "run", payload: JobItem{id: 1, attempts: 0, label: "task"}}
+  var ml = MutLabel{id: 1, attempts: 0, label: "a"}
+  ml.label = "b"
+  let fa = FrozenAttempts{id: 1, attempts: 2, label: "c"}
+  let opt: OptInt = Some(9)
+  let plain: PlainInt = match opt {
+    case Some(n) => n
+    case None => 0
+  }
+  let reply: OneShotReply = "done"
+
+  print("concurrency-v2-passed|" + show(emptyProbe) + "|" + show(gotFirst) + "|" + show(v1) + "|" + show(watchVer) + "|" + show(watchCount) + "|" + show(selTwo) + "|" + show(selAny) + "|" + show(timerOk) + "|" + show(pipeSum) + "|" + show(badAdd) + "|" + show(semOk) + "|" + env.kind + "|" + ml.label + "|" + show(fa.attempts) + "|" + show(plain) + "|" + reply)
+  0
+}

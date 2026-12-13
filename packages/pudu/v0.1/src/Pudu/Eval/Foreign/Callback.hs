@@ -160,13 +160,16 @@ withCallbackDispatch apply at tokens action = Evaluator $ \env -> do
           _ -> pure Nothing
 
 invocationEnv :: Env -> Env
-invocationEnv env = env
-  { envFrames = drop (max 0 (length (envFrames env) - envModuleDepth env)) (envFrames env)
-  , envDepth = 0
-  , envScopes = []
-  , envSlots = Nothing
-  , envCallbackAncestry = Set.empty
-  }
+invocationEnv env =
+  let kept = drop (max 0 (envFrameCount env - envModuleDepth env)) (envFrames env)
+   in env
+        { envFrames = kept
+        , envFrameCount = length kept
+        , envDepth = 0
+        , envScopes = []
+        , envSlots = Nothing
+        , envCallbackAncestry = Set.empty
+        }
 
 invokeHandler
   :: (Span -> Value -> [Value] -> Evaluator Value)

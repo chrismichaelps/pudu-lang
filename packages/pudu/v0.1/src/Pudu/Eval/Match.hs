@@ -35,6 +35,10 @@ matchPattern (Located _ pattern') value = case pattern' of
   BindingPattern name -> Just [(locatedValue name, value)]
   LiteralPattern literal -> if sameValue (literalValue literal) value then Just [] else Nothing
   RangePattern lower inclusive upper -> matchRange (literalValue lower) inclusive (literalValue upper) value
+  TuplePattern [] -> case value of
+    UnitValue -> Just []
+    TupleValue [] -> Just []
+    _ -> Nothing
   TuplePattern members -> case value of
     TupleValue values | length values == length members ->
       concat <$> sequence (zipWith matchPattern members values)

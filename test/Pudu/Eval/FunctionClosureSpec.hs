@@ -86,6 +86,21 @@ testSlotScopes = do
     [ "var value = 5"
     , "{ let marker = 1\n value = value + marker }"
     ] "value"
+  disjointMatch <- evaluateWith
+    [ "fn unwrapEither(x: Result[Int, Int]) -> Int {"
+    , "  match x { case Ok(v) => v + 1 case Err(v) => v + 10 }"
+    , "}"
+    ] "unwrapEither(Ok(3)) + unwrapEither(Err(4))"
+  disjointBranches <- evaluateWith
+    [ "fn pick(flag: Bool) -> Int {"
+    , "  if flag { let x = 7\n x } else { let x = 9\n x }"
+    , "}"
+    ] "pick(true) + pick(false)"
+  unitTuplePat <- evaluateWith
+    [ "fn checkUnit(x: Result[Option[()], Str]) -> Int {"
+    , "  match x { case Ok(Some(())) => 1 case _ => 0 }"
+    , "}"
+    ] "checkUnit(Ok(Some(())))"
   pure $ conjoin
     [ counterexample "initializer reads the captured binding" (initializer === "6")
     , counterexample "a later declaration cannot redirect an earlier read" (before === "5")
@@ -98,6 +113,9 @@ testSlotScopes = do
     , counterexample "fallback retains checked arithmetic diagnostics" (overflow === "failed: E7005")
     , counterexample "capture holds a snapshot before later local mutation" (snapshot === "5")
     , counterexample "a nested frame writes the existing parent binding" (nestedWrite === "6")
+    , counterexample "disjoint match arms share a slot safely" (disjointMatch === "18")
+    , counterexample "disjoint if/else branches share a slot safely" (disjointBranches === "16")
+    , counterexample "empty tuple pattern matches unit value" (unitTuplePat === "1")
     ]
  where
   captured body = runProgram []

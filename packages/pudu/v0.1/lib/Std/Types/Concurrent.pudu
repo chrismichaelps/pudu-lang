@@ -1,0 +1,59 @@
+/** @Std.Types.Concurrent — compile-time type templates for channels, watch values, tasks, and worker stages */
+@since("0.1.5")
+module Std.Types.Concurrent
+
+import Std.Channel as Channel
+
+/// Extract the item type `T` carried by `Channel.Channel[T]`, or `Never`.
+@since("0.1.5")
+export template ChannelItem[C] {
+  C extends Channel.Channel[infer T] ? T : Never
+}
+
+/// Extract the payload type `T` carried by `Channel.OneShot[T]`, or `Never`.
+@since("0.1.5")
+export template OneShotItem[C] {
+  C extends Channel.OneShot[infer T] ? T : Never
+}
+
+/// Extract the observed state type `T` carried by `Channel.Watch[T]`, or `Never`.
+@since("0.1.5")
+export template WatchItem[W] {
+  W extends Channel.Watch[infer T] ? T : Never
+}
+
+/// Extract the payload type `T` from a `Channel.Receive[T]` outcome, or `Never`.
+@since("0.1.5")
+export template ReceiveItem[R] {
+  R extends Channel.Receive[infer T] ? T : Never
+}
+
+/// Extract the payload type `T` from a `Channel.SelectItem[T]` outcome, or `Never`.
+@since("0.1.5")
+export template SelectItemPayload[S] {
+  S extends Channel.SelectItem[infer T] ? T : Never
+}
+
+/// Extract the resolved value `R` of `Task[R]`, or `Never` for non-task types.
+@since("0.1.5")
+export template TaskPayload[T] {
+  T extends Task[infer R] ? R : Never
+}
+
+/// Build a synchronous stage function signature from `In` to `Out`.
+@since("0.1.5")
+export template WorkerFn[In, Out] {
+  fn(In) -> Out
+}
+
+/// Build an asynchronous stage function signature from `In` to `Out`.
+@since("0.1.5")
+export template AsyncWorkerFn[In, Out] {
+  async fn(In) -> Out
+}
+
+/// Wrap `Payload` in a tagged concurrent message record `{ kind: Kind, payload: Payload }`.
+@since("0.1.5")
+export template MessageEnvelope[Kind, Payload] {
+  { kind: Kind, payload: Payload }
+}

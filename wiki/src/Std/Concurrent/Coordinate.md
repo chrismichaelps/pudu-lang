@@ -25,15 +25,17 @@ Semaphores, latches, wait groups, reusable cyclic barriers, and run-once values.
 
 ## Semantics
 
-- A semaphore is a channel holding its free permits and a count of permits out. `release` lowers the
-  count first and refuses with `Overreleased` when nothing is out, so the channel always has room for
-  the permit it returns and a release never blocks.
+- A semaphore is a channel holding its free permits and a count of permits out. `acquire` increments
+  `out` before receiving a permit (and restores it on failure) while `release` lowers `out` first and
+  refuses with `Overreleased` when nothing is out, preventing false `Overreleased` races and ensuring a
+  release never blocks on a full channel.
 - `withPermit` runs its action on a thread of its own and releases the permit whether the action
   returned or crashed; a crash answers `Failed`.
 - A latch closes its channel when its count reaches zero, which wakes every waiter at once; counting
   down an open latch changes nothing.
 - A wait group closes when its count returns to zero, or at once when waited on with nothing added.
-  After that, `add` answers `Finished`; `done` without a matching `add` answers `Overreleased`.
+  `add` rejects non-positive counts (`count < 1`); after the group has been idle, `add` answers
+  `Finished`; `done` without a matching `add` answers `Overreleased`.
 - `resolve` runs `init` at most once to completion, under a lock, on a thread of its own: a crash
   answers `Failed`, releases the lock, and leaves the value unset for the next caller.
 

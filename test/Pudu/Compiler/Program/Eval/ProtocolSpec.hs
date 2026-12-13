@@ -26,6 +26,7 @@ testProtocolEvaluation = do
   appMeasurements <- runEntry "test-fixtures/stdlib/UsesAppMetricsConcurrent.pudu"
   disposedResources <- runEntry "test-fixtures/stdlib/UsesResourceDisposal.pudu"
   channelWait <- runEntry "test-fixtures/stdlib/UsesChannelWait.pudu"
+  concurrencyV2 <- runEntry "test-fixtures/stdlib/UsesConcurrencyV2.pudu"
   scopedSavepoints <- runEntry "test-fixtures/dbsavepoint/Main.pudu"
   preparedStatements <- runEntry "test-fixtures/dbprepare/Main.pudu"
   streamedRows <- runEntry "test-fixtures/dbstream/Main.pudu"
@@ -91,6 +92,7 @@ testProtocolEvaluation = do
     , counterexample "concurrent application requests retain every measurement" (appMeasurements === Just "0")
     , counterexample "explicit resource disposal preserves active owners" (disposedResources === Just "0")
     , counterexample "bounded channel waits preserve payloads and closure" (channelWait === Just "0")
+    , counterexample "concurrency v2 channels, fair select, watch, fanIn, pipeline, and concurrent types" (concurrencyV2 === Just "0")
     , counterexample "savepoint scopes release marks and preserve cleanup failures" (scopedSavepoints === Just "0")
     , counterexample "a connection plans a statement once and binds it after" (preparedStatements === Just "0")
     , counterexample "rows stream a bounded batch at a time on an open portal" (streamedRows === Just "0")

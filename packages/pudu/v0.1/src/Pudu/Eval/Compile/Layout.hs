@@ -6,7 +6,6 @@ module Pudu.Eval.Compile.Layout
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (mapMaybe)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -15,16 +14,19 @@ import Pudu.Frontend.Expand.Substitute (patternNames)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
 
-{-| Admit fixed positions only for unique binders whose reads follow their
-    introduction and lexical scope. Uncertain captures retain name lookup. -}
+{-| Admit fixed positions for binders whose lifetimes never overlap via nested
+    shadowing and whose reads follow their introduction and lexical scope.
+    Disjoint sibling scopes (such as separate `match` arms or `if`/`else`
+    branches) safely share a slot for the same spelling, while nested shadowing
+    and uncertain captures retain name lookup. -}
 slotLayout :: [Text] -> FunctionBody -> Maybe (Map Text Int)
 slotLayout parameters body
-  -- A body with no locals of its own reads only its parameters, and setting
-  -- up slots for a call costs more than it saves there.
-  | null declared = Nothing
-  | Set.size (Set.fromList everything) /= length everything = Nothing
-  | not (validAccesses (Set.fromList (parameters <> placed)) (Set.fromList parameters) found) = Nothing
-  | otherwise = Just (Map.fromList (zip (parameters <> placed) [0 ..]))
+  | null placed = Nothing
+  | Set.size parameterSet /= length parameters = Nothing
+  | not (Set.disjoint slottedSet framedSet) = Nothing
+  | not (noNestedShadow parameterSet found) = Nothing
+  | not (validAccesses slottedSet parameterSet found) = Nothing
+  | otherwise = Just (Map.fromList (zip (uniqueOrder (parameters <> placed)) [0 ..]))
  where
   found = case body of
     BlockBody block -> fromBlock block
@@ -32,13 +34,30 @@ slotLayout parameters body
   inventory = flattenBinders found
   declared = [name | Declared name <- inventory]
   placed = declared <> [name | Matched name <- inventory]
-  everything = parameters <> mapMaybe nameOf inventory
-  nameOf binder = case binder of
-    Declared name -> Just name
-    Matched name -> Just name
-    Framed name -> Just name
-    Used _ -> Nothing
-    Scoped _ -> Nothing
+  framedNames = [name | Framed name <- inventory]
+  parameterSet = Set.fromList parameters
+  slottedSet = Set.fromList (parameters <> placed)
+  framedSet = Set.fromList framedNames
+
+  uniqueOrder = go Set.empty
+   where
+    go _ [] = []
+    go seen (n : rest)
+      | Set.member n seen = go seen rest
+      | otherwise = n : go (Set.insert n seen) rest
+
+{-| Reject nested shadowing where a binder reintroduces a name already active
+    in an enclosing scope, while allowing disjoint sibling scopes to reuse
+    the same name. -}
+noNestedShadow :: Set Text -> [Binder] -> Bool
+noNestedShadow active entries = case entries of
+  [] -> True
+  entry : rest -> case entry of
+    Scoped nested -> noNestedShadow active nested && noNestedShadow active rest
+    Used _ -> noNestedShadow active rest
+    Declared name -> not (Set.member name active) && noNestedShadow (Set.insert name active) rest
+    Matched name -> not (Set.member name active) && noNestedShadow (Set.insert name active) rest
+    Framed name -> not (Set.member name active) && noNestedShadow (Set.insert name active) rest
 
 {-| A name a body binds: by `let`, or by a pattern the compiled code matches
     (a `match` arm or an `if let`), each of which takes a slot; or by a pattern

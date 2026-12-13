@@ -244,6 +244,7 @@ lowerPattern lower state kind bound (Located at shape) = case shape of
       | otherwise -> done after never bound
     ((after, Nothing), _) -> refused after
     (_, (after, Nothing)) -> refused after
+  TuplePattern [] | kind == CoreUnitType -> done state CoreWildcardPattern bound
   TuplePattern members -> case kind of
     CoreTupleType kinds | length kinds == length members -> sequenceOf CoreTuplePattern state bound (zip kinds members)
     _ -> done state never bound

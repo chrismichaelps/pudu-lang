@@ -1029,7 +1029,13 @@ evalTemplateExpr env sp expr = case expr of
     applyKeyFilter True sp base keys
   ConditionalTypeExpr subj pat thenTy elseTy -> do
     subjExp <- evalType env subj
-    case matchTypePat env pat subjExp Map.empty of
+    let subjArg = case locatedValue subj of
+          NamedType p [] -> ExpSyntax <$> Map.lookup (moduleNameText p) (envArgSyntax env)
+          _ -> Nothing
+        matched =
+          matchTypePat env pat subjExp Map.empty
+            <|> (subjArg >>= \argExp -> matchTypePat env pat argExp Map.empty)
+    case matched of
       Just inferred ->
         let env' = env{envBindings = Map.union inferred (envBindings env), envDepth = envDepth env + 1}
          in evalType env' thenTy
@@ -1909,7 +1915,7 @@ matchTypePat env (Located patSp pat) actual acc = case pat of
     _ -> Nothing
   NamedType path patArgs@(_ : _) -> case actual of
     ExpSyntax (Located _ (NamedType ap actArgs))
-      | moduleNameText path == moduleNameText ap, length patArgs == length actArgs ->
+      | sameNominalHead env path ap, length patArgs == length actArgs ->
           foldM (\m (p, t) -> matchTypePat env p (ExpSyntax t) m) acc (zip patArgs actArgs)
     _ -> Nothing
   NamedType path [] ->
@@ -1932,8 +1938,16 @@ matchTypePat env (Located patSp pat) actual acc = case pat of
   _ -> if expandedEq (ExpSyntax (Located patSp pat)) actual then Just acc else Nothing
  where
   matchExact path act m = case act of
-    ExpSyntax (Located _ (NamedType ap [])) | moduleNameText ap == moduleNameText path -> Just m
+    ExpSyntax (Located _ (NamedType ap [])) | sameNominalHead env path ap -> Just m
     _ -> Nothing
+
+  sameNominalHead e p1 p2 =
+    let n1 = moduleNameText p1
+        n2 = moduleNameText p2
+     in n1 == n2
+          || case (Map.lookup n1 (envTypes e), Map.lookup n2 (envTypes e)) of
+               (Just td1, Just td2) -> locatedSpan (typeName td1) == locatedSpan (typeName td2)
+               _ -> False
 
 matchFields
   :: EvalEnv
