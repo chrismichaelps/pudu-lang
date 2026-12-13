@@ -35,7 +35,7 @@ import Pudu.Eval.Env
   , withFrame
   )
 import Pudu.Eval.Keyed (mapEntries, setMembers)
-import Pudu.Eval.Loop.Kernel (pureLoop)
+import Pudu.Eval.Loop.Kernel (pureForRange, pureLoop)
 import Pudu.Eval.Match (matchPattern)
 import Pudu.Eval.DeclaredOwner (declaredOwner)
 import Pudu.Eval.Operator (nominalNameOf)
@@ -51,7 +51,7 @@ import Pudu.IntegerLiteral (defaultIntegerKind)
 import Pudu.Frontend.Syntax.Tree
   ( Block (..)
   , Expression (..)
-  , Pattern
+  , Pattern (..)
   )
 import Pudu.Source (Span)
 
@@ -152,29 +152,40 @@ evaluateLoop needs spanValue label body = loop (0 :: Int)
     it, so an iterator is an ordinary value in a language whose values are
     ordinary. -}
 evaluateFor :: LoopNeeds -> Span -> Maybe Text -> Located Pattern -> Value -> Located Block -> Evaluator Value
-evaluateFor needs spanValue label binder iterated body = case elements of
-  Just values -> step values
-  Nothing -> do
-    sequenced <- sequenceMethods iterated
-    case sequenced of
-      Just (begin, advance) -> do
-        start <- callClosureValue needs spanValue begin [iterated]
-        walk advance start (0 :: Int)
-      {-| Only once nothing implements the protocol does a sum fall back to the
-          payload its matched variant carries. The checker decides the binder's
-          type in exactly this order, and taking the payload first made the two
-          disagree: a program with its own `Sequence` type checked against the
-          implementation and then ran against the payload. -}
-      Nothing -> case variantElements of
-        Just values -> step values
-        Nothing ->
-          abortAt (Just spanValue) "E7001"
-            ("cannot iterate a " <> valueKind iterated)
-            ( Just
-                ( "implement Std.Iter.Sequence for it, which is begin and advance, "
-                    <> "or convert it to an array first"
+evaluateFor needs spanValue label binder iterated body = do
+  fast <- case (iterated, locatedValue binder) of
+    (RangeValue (Just low) inclusive (Just high), BindingPattern (Located _ name)) -> do
+      releasing <- dropping
+      if releasing then pure Nothing else pureForRange spanValue (Just name) low high inclusive body
+    (RangeValue (Just low) inclusive (Just high), WildcardPattern) -> do
+      releasing <- dropping
+      if releasing then pure Nothing else pureForRange spanValue Nothing low high inclusive body
+    _ -> pure Nothing
+  case fast of
+    Just native -> native
+    Nothing -> case elements of
+      Just values -> step values
+      Nothing -> do
+        sequenced <- sequenceMethods iterated
+        case sequenced of
+          Just (begin, advance) -> do
+            start <- callClosureValue needs spanValue begin [iterated]
+            walk advance start (0 :: Int)
+          {-| Only once nothing implements the protocol does a sum fall back to the
+              payload its matched variant carries. The checker decides the binder's
+              type in exactly this order, and taking the payload first made the two
+              disagree: a program with its own `Sequence` type checked against the
+              implementation and then ran against the payload. -}
+          Nothing -> case variantElements of
+            Just values -> step values
+            Nothing ->
+              abortAt (Just spanValue) "E7001"
+                ("cannot iterate a " <> valueKind iterated)
+                ( Just
+                    ( "implement Std.Iter.Sequence for it, which is begin and advance, "
+                        <> "or convert it to an array first"
+                    )
                 )
-            )
  where
   {-| Walk a sequence one item at a time, threading the state each `advance`
       answers with. The step limit is the loop's, because a sequence that never

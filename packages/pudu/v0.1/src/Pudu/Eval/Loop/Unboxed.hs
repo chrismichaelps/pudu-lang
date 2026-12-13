@@ -4,6 +4,7 @@
 module Pudu.Eval.Loop.Unboxed
   ( Region
   , executeRegion
+  , planForRange
   , planRegion
   , platformIntValue
   , regionWrittenNames
@@ -177,6 +178,57 @@ planRegion spanValue layout condition body = do
                         , regionConsts = consts
                         , regionSpan = spanValue
                         }
+
+{-| Plan a pure integer `for x in start..end` (or `start..=end`) range loop into
+    the C11 register bytecode VM with zero list materialization or heap allocation. -}
+planForRange
+  :: Span -> Map Text Int -> Maybe Text -> Int64 -> Int64 -> Bool -> Located Block
+  -> Evaluator (Maybe Region)
+planForRange spanValue outerLayout mVar startVal endVal inclusive body
+  | inclusive && endVal == maxBound = pure Nothing
+  | otherwise = do
+      let outerKeys = Map.keysSet outerLayout
+          baseRegs = Map.size outerLayout
+          initSt0 = VmState [] 0 baseRegs Map.empty Set.empty Map.empty
+      case do
+        (rVar, st1) <- allocReg initSt0
+        (rEnd, st2) <- allocConst endVal st1
+        (rOne, st3) <- allocConst 1 st2
+        (rCond, st4) <- allocReg st3
+        pure (rVar, rEnd, rOne, rCond, st4) of
+        Nothing -> pure Nothing
+        Just (rVar, rEnd, rOne, rCond, st4) -> do
+          let cmpOp = if inclusive then opCmpLe else opCmpLt
+              loopTop = vmPc st4
+              st5 = emitAt Nothing cmpOp rCond rVar rEnd st4
+              jzPc = vmPc st5
+              st6 = emitAt Nothing opJz 0 rCond 0 st5
+              bodyLayout = maybe outerLayout (\v -> Map.insert v (fromIntegral rVar) outerLayout) mVar
+          bodyRes <- emitBlock maxInlineDepth outerKeys bodyLayout body st6
+          pure $ case bodyRes of
+            Nothing -> Nothing
+            Just (_, st7) ->
+              let st8 = emitAt Nothing opAdd rVar rVar rOne st7
+                  st9 = emitAt (Just spanValue) opLoopBack 0 0 (fromIntegral loopTop) st8
+                  exitPc = vmPc st9
+                  st10 = emitAt Nothing opHalt 0 0 0 (patchJump jzPc opJz rCond exitPc st9)
+               in if exitPc >= 65535
+                    then Nothing
+                    else
+                      let allWritten = Set.intersection outerKeys (vmWrites st10)
+                          writtenByPos =
+                            [(pos, nm) | (nm, pos) <- Map.toList outerLayout, nm `Set.member` allWritten]
+                          consts =
+                            (fromIntegral rVar, startVal)
+                              : [(fromIntegral r, imm) | (imm, r) <- Map.toList (vmConsts st10)]
+                       in Just Region
+                            { regionCode = reverse (vmRevCode st10)
+                            , regionRegCount = vmNextReg st10
+                            , regionSpans = vmSpans st10
+                            , regionWritten = writtenByPos
+                            , regionConsts = consts
+                            , regionSpan = spanValue
+                            }
 
 emitBool :: Int -> Set Text -> Map Text Int -> Located Expression -> VmState -> Evaluator (Maybe (Word16, VmState))
 emitBool depth outerKeys layout (Located _ expression) st = case expression of

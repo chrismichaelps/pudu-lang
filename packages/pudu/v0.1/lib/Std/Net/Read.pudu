@@ -21,6 +21,12 @@ export fn until(connection: &Net.Connection, marker: &Bytes, limit: Int, expires
       case Some(bytes) => bytes
     }
     if piece.isEmpty() { return Err(Net.Closed) }
+    if held == 0 {
+      let direct = piece.indexOf(*marker)
+      if direct >= 0 {
+        return Ok((piece.take(direct), piece.drop(direct + marker.length())))
+      }
+    }
     let window = carry.concat(piece)
     let found = window.indexOf(*marker)
     pieces = pieces.push(piece)

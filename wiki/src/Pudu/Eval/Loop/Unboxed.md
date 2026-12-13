@@ -11,16 +11,19 @@ aliases: [Eval Loop Unboxed]
 
 ## Purpose and interface
 
-A computed-goto C11 register bytecode VM (`cbits/pudu_vm.c`) for proven pure
-while-regions whose condition, body, local `let` bindings, `if`/`else`
+A computed-goto C11 register bytecode VM (`cbits/pudu_vm.c`, compiled with
+`-O3`) for proven pure `while` loops and `for x in start..end` / `start..=end`
+range loops whose condition, body, local `let` bindings, `if`/`else`
 expressions, and bounded pure `Int` helper calls plan entirely into the
 platform-signed 64-bit integer grammar, and whose outer captured bindings are
-all platform `Int` values. [[Eval Loop Kernel]] offers the region directly to
-this module before the boxed kernel so loops with local `let` bindings and
-inlineable pure integer calls still execute inside the zero-allocation VM;
-otherwise the existing boxed kernel or general evaluator executes unchanged.
-Both execution paths share one admission discipline, one lexical commit, and
-one set of `E7002`/`E7004`/`E7005` diagnostics.
+all platform `Int` values. Constant literals are hoisted once into pre-populated
+constant registers before loop entry, and pure immutable `let` bindings and
+non-mutating call arguments bind directly without redundant moves. [[Eval Loop Kernel]]
+offers both `while` and bounded `for`-range regions directly to this module so
+eligible loops execute inside the zero-allocation VM; otherwise the existing
+boxed kernel or general evaluator executes unchanged. Both execution paths share
+one admission discipline, one lexical commit, and one set of
+`E7002`/`E7004`/`E7005` diagnostics.
 
 ## Algorithm and invariants
 

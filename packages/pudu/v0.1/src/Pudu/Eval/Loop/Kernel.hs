@@ -1,6 +1,7 @@
 {-| @Eval.Loop.Kernel — complete pure regions and bounded closed function calls. -}
-module Pudu.Eval.Loop.Kernel (pureLoop) where
+module Pudu.Eval.Loop.Kernel (pureForRange, pureLoop) where
 
+import Data.Int (Int64)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import Data.Set (Set)
@@ -77,6 +78,46 @@ pureLoop spanValue condition body = do
                     (max testScratch bodyScratch) Nothing testCode bodyCode)
                   else Nothing) env)
       _ -> pure Nothing
+  boundIn [] _ = pure False
+  boundIn (frame : rest) name = do
+    found <- frameLookup name frame
+    case found of
+      Just _ -> pure True
+      Nothing -> boundIn rest name
+
+{-| Plan and run a pure integer `for x in low..high` (or `low..=high`) range loop
+    directly on the C11 register VM when all captured outer bindings are platform `Int`s. -}
+pureForRange
+  :: Span -> Maybe Text -> Integer -> Integer -> Bool -> Located Block
+  -> Evaluator (Maybe (Evaluator Value))
+pureForRange spanValue mVar low high inclusive body
+  | low < toInteger (minBound :: Int64) || low > toInteger (maxBound :: Int64) = pure Nothing
+  | high < toInteger (minBound :: Int64) || high > toInteger (maxBound :: Int64) = pure Nothing
+  | otherwise = do
+      unboxed <- Unboxed.planForRange spanValue layout mVar (fromInteger low) (fromInteger high) inclusive body
+      case unboxed of
+        Nothing -> pure Nothing
+        Just region -> do
+          values <- mapM lookupName names
+          case sequence values >>= traverse Unboxed.platformIntValue of
+            Just ints -> Evaluator $ \env -> do
+              writable <- mapM (boundIn (envFrames env)) (Set.toList (Unboxed.regionWrittenNames region))
+              if and writable
+                then pure (Done (Just (runUnboxedOnly region ints)) env)
+                else pure (Done Nothing env)
+            Nothing -> pure Nothing
+ where
+  rawNames = readsOfBlock body
+  outerNames = maybe rawNames (`Set.delete` rawNames) mVar
+  names = Set.toAscList outerNames
+  layout = Map.fromList (zip names [0 ..])
+  runUnboxedOnly region ints = Evaluator $ \env -> do
+    outcome <- Unboxed.executeRegion region env ints (not (envEffects env))
+    case outcome of
+      Left stopped -> pure stopped
+      Right finals -> do
+        let Evaluator commit = mapM_ (\(name, value) -> updateExisting name value) finals >> pure UnitValue
+        commit env
   boundIn [] _ = pure False
   boundIn (frame : rest) name = do
     found <- frameLookup name frame

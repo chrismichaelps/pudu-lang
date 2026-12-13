@@ -149,19 +149,23 @@ fn readRequest(
     return Err(badRequest("this server does not read a chunked body"))
   }
   if needed > bodyLimit { return Err(tooLarge()) }
-  let carried = pair[1]
-  var payload = carried.take(needed)
-  if carried.length() < needed {
-    let more = Read.exactly(connection, needed - carried.length(), expires)
-    if let Err(_) = more { return Err(badRequest("the body did not arrive")) }
-    payload = carried.concat(Result.unwrapOr(more, ByteSeq.empty()))
-  }
-  // A body that is UTF-8 text arrives as text; any other body — an uploaded
-  // image, a compressed payload — arrives as its exact bytes, with the text body
-  // empty. `Route.bodyBytes` answers the bytes either way.
-  let whole = match ByteSeq.toText(&payload) {
-    case Ok(body) => Http.Request{..message, body: body, binaryBody: None}
-    case Err(_) => Http.Request{..message, body: "", binaryBody: Some(payload)}
+  let whole = if needed == 0 {
+    message
+  } else {
+    let carried = pair[1]
+    var payload = carried.take(needed)
+    if carried.length() < needed {
+      let more = Read.exactly(connection, needed - carried.length(), expires)
+      if let Err(_) = more { return Err(badRequest("the body did not arrive")) }
+      payload = carried.concat(Result.unwrapOr(more, ByteSeq.empty()))
+    }
+    // A body that is UTF-8 text arrives as text; any other body — an uploaded
+    // image, a compressed payload — arrives as its exact bytes, with the text body
+    // empty. `Route.bodyBytes` answers the bytes either way.
+    match ByteSeq.toText(&payload) {
+      case Ok(body) => Http.Request{..message, body: body, binaryBody: None}
+      case Err(_) => Http.Request{..message, body: "", binaryBody: Some(payload)}
+    }
   }
   let request = Route.Request {
     message: whole,
