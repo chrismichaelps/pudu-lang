@@ -18,12 +18,28 @@
 #include "pudu_vm_ops.h"
 #include "pudu_vm_value.h"
 
+extern int32_t pudu_vm_jit_exec(
+    const uint64_t * restrict code,
+    int64_t * restrict regs,
+    int64_t limit,
+    int32_t * restrict fault_pc);
+
+extern int32_t pudu_vm_jit_exec_call(
+    const uint64_t * restrict code,
+    int64_t * restrict regs,
+    uint32_t reg_cap,
+    uint32_t max_depth,
+    int32_t * restrict fault_pc);
+
 int32_t pudu_vm_exec(
     const uint64_t * restrict code,
     int64_t * restrict regs,
     int64_t limit,
     int32_t * restrict fault_pc)
 {
+  int32_t jit_res = pudu_vm_jit_exec(code, regs, limit, fault_pc);
+  if (PUDU_LIKELY(jit_res >= 0)) return jit_res;
+
   int64_t iters = 0;
   uint64_t insn;
 
@@ -595,9 +611,13 @@ int32_t pudu_vm_exec_call(
     uint32_t max_depth,
     int32_t * restrict fault_pc)
 {
+  if (max_depth > PUDU_VM_MAX_FRAMES) max_depth = PUDU_VM_MAX_FRAMES;
+
+  int32_t jit_res = pudu_vm_jit_exec_call(code, regs, reg_cap, max_depth, fault_pc);
+  if (PUDU_LIKELY(jit_res >= 0)) return jit_res;
+
   pudu_vm_stack_t stack;
   pudu_vm_stack_init(&stack);
-  if (max_depth > PUDU_VM_MAX_FRAMES) max_depth = PUDU_VM_MAX_FRAMES;
 
   const uint64_t * restrict p = code;
   uint32_t base = 0;

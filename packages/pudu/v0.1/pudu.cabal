@@ -731,6 +731,7 @@ library
                    cbits/pudu_ffi_objc.c
                    cbits/pudu_sqlite.c
                    cbits/vm/pudu_vm_core.c
+                   cbits/vm/pudu_vm_jit.c
                    cbits/vm/pudu_vm_html.c
                    cbits/vm/pudu_vm_http.c
                    cbits/vm/pudu_vm_json.c
