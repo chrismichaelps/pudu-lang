@@ -146,6 +146,50 @@ export foreign "pudu_sys" {
   fn ckdSubI64 symbol "ckd_sub_i64" (a: Int64, b: Int64, out result: Int64) -> Int32
   /// C23 checked signed 64-bit multiplication; returns 1 on overflow.
   fn ckdMulI64 symbol "ckd_mul_i64" (a: Int64, b: Int64, out result: Int64) -> Int32
+  /// C11 atomic 64-bit load with explicit memory order.
+  fn atomicLoadI64 symbol "atomic_load_i64" (addr: UInt64, order: Int32) -> Int64
+  /// C11 atomic 64-bit store with explicit memory order.
+  fn atomicStoreI64 symbol "atomic_store_i64" (addr: UInt64, val: Int64, order: Int32) -> ()
+  /// C11 atomic 64-bit exchange returning the previous value.
+  fn atomicExchangeI64 symbol "atomic_exchange_i64" (addr: UInt64, val: Int64, order: Int32) -> Int64
+  /// C11 atomic 64-bit fetch-add returning the previous value.
+  fn atomicFetchAddI64 symbol "atomic_fetch_add_i64" (addr: UInt64, delta: Int64, order: Int32) -> Int64
+  /// C11 atomic 64-bit fetch-sub returning the previous value.
+  fn atomicFetchSubI64 symbol "atomic_fetch_sub_i64" (addr: UInt64, delta: Int64, order: Int32) -> Int64
+  /// C11 atomic 64-bit fetch-and returning the previous value.
+  fn atomicFetchAndI64 symbol "atomic_fetch_and_i64" (addr: UInt64, mask: Int64, order: Int32) -> Int64
+  /// C11 atomic 64-bit fetch-or returning the previous value.
+  fn atomicFetchOrI64 symbol "atomic_fetch_or_i64" (addr: UInt64, mask: Int64, order: Int32) -> Int64
+  /// C11 atomic 64-bit fetch-xor returning the previous value.
+  fn atomicFetchXorI64 symbol "atomic_fetch_xor_i64" (addr: UInt64, mask: Int64, order: Int32) -> Int64
+  /// C11 atomic 64-bit strong compare-and-exchange returning 1 on success and actual value in out param.
+  fn atomicCasI64 symbol "atomic_cas_i64" (addr: UInt64, expected: Int64, desired: Int64, order: Int32, out actual: Int64) -> Int32
+  /// ISO C fused multiply-add `fma(a, b, c)`.
+  fn cFma symbol "c_fma" (a: Float64, b: Float64, c: Float64) -> Float64
+  /// ISO C Euclidean hypotenuse `hypot(a, b)`.
+  fn cHypot symbol "c_hypot" (a: Float64, b: Float64) -> Float64
+  /// ISO C cube root `cbrt(x)`.
+  fn cCbrt symbol "c_cbrt" (x: Float64) -> Float64
+  /// ISO C error function `erf(x)`.
+  fn cErf symbol "c_erf" (x: Float64) -> Float64
+  /// ISO C complementary error function `erfc(x)`.
+  fn cErfc symbol "c_erfc" (x: Float64) -> Float64
+  /// ISO C gamma function `tgamma(x)`.
+  fn cTgamma symbol "c_tgamma" (x: Float64) -> Float64
+  /// ISO C log-gamma function `lgamma(x)`.
+  fn cLgamma symbol "c_lgamma" (x: Float64) -> Float64
+  /// ISO C sign copy `copysign(x, y)`.
+  fn cCopysign symbol "c_copysign" (x: Float64, y: Float64) -> Float64
+  /// ISO C next representable float `nextafter(x, y)`.
+  fn cNextafter symbol "c_nextafter" (x: Float64, y: Float64) -> Float64
+  /// ISO C binary exponent scaling `scalbn(x, n)`.
+  fn cScalbn symbol "c_scalbn" (x: Float64, n: Int32) -> Float64
+  /// ISO C NaN predicate `isnan(x)`.
+  fn cIsnan symbol "c_isnan" (x: Float64) -> Int32
+  /// ISO C infinity predicate `isinf(x)`.
+  fn cIsinf symbol "c_isinf" (x: Float64) -> Int32
+  /// ISO C finiteness predicate `isfinite(x)`.
+  fn cIsfinite symbol "c_isfinite" (x: Float64) -> Int32
   /// Nonzero when POSIX.1-2024 APIs are available on this host.
   fn posixAvailable symbol "posix_available" () -> Int32
   /// Query a host POSIX constant by selector.

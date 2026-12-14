@@ -1,0 +1,137 @@
+@since("0.1.5")
+module Std.C.Stdatomic
+
+import Std.C.Types {RawPtr}
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError, InvalidArg}
+
+/// Result of a strong compare-and-exchange operation.
+export type CasResult = { exchanged: Bool, actual: Int }
+
+/// Relaxed memory ordering (`memory_order_relaxed`).
+export const ORDER_RELAXED: Int = 0
+
+/// Acquire memory ordering (`memory_order_acquire`).
+export const ORDER_ACQUIRE: Int = 1
+
+/// Release memory ordering (`memory_order_release`).
+export const ORDER_RELEASE: Int = 2
+
+/// Acquire-release memory ordering (`memory_order_acq_rel`).
+export const ORDER_ACQ_REL: Int = 3
+
+/// Sequentially consistent memory ordering (`memory_order_seq_cst`).
+export const ORDER_SEQ_CST: Int = 4
+
+/// Atomic 64-bit load at an 8-byte-aligned native pointer.
+export fn loadI64(ptr: RawPtr, order: Int) -> Result[Int, SysError] {
+  if ptr.address == 0u64 || (ptr.address & 7u64) != 0u64 {
+    Err(InvalidArg("atomic pointer must be non-null and 8-byte aligned"))
+  } else {
+    unsafe(foreign) {
+      Ok(Sys.i64ToInt(Sys.atomicLoadI64(ptr.address, Sys.intToI32(order))))
+    }
+  }
+}
+
+/// Atomic 64-bit store to an 8-byte-aligned native pointer.
+export fn storeI64(ptr: RawPtr, value: Int, order: Int) -> Result[(), SysError] {
+  if ptr.address == 0u64 || (ptr.address & 7u64) != 0u64 {
+    Err(InvalidArg("atomic pointer must be non-null and 8-byte aligned"))
+  } else {
+    unsafe(foreign) {
+      Sys.atomicStoreI64(ptr.address, Sys.intToI64(value), Sys.intToI32(order))
+      Ok(())
+    }
+  }
+}
+
+/// Atomic 64-bit exchange returning the previous value.
+export fn exchangeI64(ptr: RawPtr, value: Int, order: Int) -> Result[Int, SysError] {
+  if ptr.address == 0u64 || (ptr.address & 7u64) != 0u64 {
+    Err(InvalidArg("atomic pointer must be non-null and 8-byte aligned"))
+  } else {
+    unsafe(foreign) {
+      Ok(Sys.i64ToInt(Sys.atomicExchangeI64(ptr.address, Sys.intToI64(value), Sys.intToI32(order))))
+    }
+  }
+}
+
+/// Atomic 64-bit fetch-and-add returning the previous value.
+export fn fetchAddI64(ptr: RawPtr, delta: Int, order: Int) -> Result[Int, SysError] {
+  if ptr.address == 0u64 || (ptr.address & 7u64) != 0u64 {
+    Err(InvalidArg("atomic pointer must be non-null and 8-byte aligned"))
+  } else {
+    unsafe(foreign) {
+      Ok(Sys.i64ToInt(Sys.atomicFetchAddI64(ptr.address, Sys.intToI64(delta), Sys.intToI32(order))))
+    }
+  }
+}
+
+/// Atomic 64-bit fetch-and-subtract returning the previous value.
+export fn fetchSubI64(ptr: RawPtr, delta: Int, order: Int) -> Result[Int, SysError] {
+  if ptr.address == 0u64 || (ptr.address & 7u64) != 0u64 {
+    Err(InvalidArg("atomic pointer must be non-null and 8-byte aligned"))
+  } else {
+    unsafe(foreign) {
+      Ok(Sys.i64ToInt(Sys.atomicFetchSubI64(ptr.address, Sys.intToI64(delta), Sys.intToI32(order))))
+    }
+  }
+}
+
+/// Atomic 64-bit bitwise AND returning the previous value.
+export fn fetchAndI64(ptr: RawPtr, mask: Int, order: Int) -> Result[Int, SysError] {
+  if ptr.address == 0u64 || (ptr.address & 7u64) != 0u64 {
+    Err(InvalidArg("atomic pointer must be non-null and 8-byte aligned"))
+  } else {
+    unsafe(foreign) {
+      Ok(Sys.i64ToInt(Sys.atomicFetchAndI64(ptr.address, Sys.intToI64(mask), Sys.intToI32(order))))
+    }
+  }
+}
+
+/// Atomic 64-bit bitwise OR returning the previous value.
+export fn fetchOrI64(ptr: RawPtr, mask: Int, order: Int) -> Result[Int, SysError] {
+  if ptr.address == 0u64 || (ptr.address & 7u64) != 0u64 {
+    Err(InvalidArg("atomic pointer must be non-null and 8-byte aligned"))
+  } else {
+    unsafe(foreign) {
+      Ok(Sys.i64ToInt(Sys.atomicFetchOrI64(ptr.address, Sys.intToI64(mask), Sys.intToI32(order))))
+    }
+  }
+}
+
+/// Atomic 64-bit bitwise XOR returning the previous value.
+export fn fetchXorI64(ptr: RawPtr, mask: Int, order: Int) -> Result[Int, SysError] {
+  if ptr.address == 0u64 || (ptr.address & 7u64) != 0u64 {
+    Err(InvalidArg("atomic pointer must be non-null and 8-byte aligned"))
+  } else {
+    unsafe(foreign) {
+      Ok(Sys.i64ToInt(Sys.atomicFetchXorI64(ptr.address, Sys.intToI64(mask), Sys.intToI32(order))))
+    }
+  }
+}
+
+/// Atomic 64-bit strong compare-and-exchange (`atomic_compare_exchange_strong_explicit`).
+export fn compareExchangeI64(ptr: RawPtr, expected: Int, desired: Int, order: Int) -> Result[CasResult, SysError] {
+  if ptr.address == 0u64 || (ptr.address & 7u64) != 0u64 {
+    Err(InvalidArg("atomic pointer must be non-null and 8-byte aligned"))
+  } else {
+    unsafe(foreign) {
+      let (ok, actual) = Sys.atomicCasI64(
+        ptr.address,
+        Sys.intToI64(expected),
+        Sys.intToI64(desired),
+        Sys.intToI32(order)
+      )
+      Ok(CasResult{exchanged: ok != 0i32, actual: Sys.i64ToInt(actual)})
+    }
+  }
+}
+
+/// Emit an atomic thread fence with explicit ordering (`atomic_thread_fence`).
+export fn threadFence(order: Int) -> () {
+  unsafe(foreign) {
+    Sys.archFence(Sys.intToI32(order))
+  }
+}

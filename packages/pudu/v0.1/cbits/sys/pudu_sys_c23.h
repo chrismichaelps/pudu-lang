@@ -7,6 +7,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <math.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -319,5 +320,74 @@ static int32_t pudu_sys_ckd_mul_i64(int64_t a, int64_t b, int64_t *out_val) {
   return ((int64_t)res / a) != b ? 1 : 0;
 #endif
 }
+
+/* C11/C23 <stdatomic.h> atomic operations on aligned 64-bit native memory. */
+static memory_order pudu_sys_mem_order(int32_t order) {
+  switch (order) {
+  case 0: return memory_order_relaxed;
+  case 1: return memory_order_acquire;
+  case 2: return memory_order_release;
+  case 3: return memory_order_acq_rel;
+  default: return memory_order_seq_cst;
+  }
+}
+
+static int64_t pudu_sys_atomic_load_i64(uint64_t addr, int32_t order) {
+  return atomic_load_explicit((_Atomic(int64_t) *)(uintptr_t)addr, pudu_sys_mem_order(order));
+}
+
+static void pudu_sys_atomic_store_i64(uint64_t addr, int64_t val, int32_t order) {
+  atomic_store_explicit((_Atomic(int64_t) *)(uintptr_t)addr, val, pudu_sys_mem_order(order));
+}
+
+static int64_t pudu_sys_atomic_exchange_i64(uint64_t addr, int64_t val, int32_t order) {
+  return atomic_exchange_explicit((_Atomic(int64_t) *)(uintptr_t)addr, val, pudu_sys_mem_order(order));
+}
+
+static int64_t pudu_sys_atomic_fetch_add_i64(uint64_t addr, int64_t delta, int32_t order) {
+  return atomic_fetch_add_explicit((_Atomic(int64_t) *)(uintptr_t)addr, delta, pudu_sys_mem_order(order));
+}
+
+static int64_t pudu_sys_atomic_fetch_sub_i64(uint64_t addr, int64_t delta, int32_t order) {
+  return atomic_fetch_sub_explicit((_Atomic(int64_t) *)(uintptr_t)addr, delta, pudu_sys_mem_order(order));
+}
+
+static int64_t pudu_sys_atomic_fetch_and_i64(uint64_t addr, int64_t mask, int32_t order) {
+  return atomic_fetch_and_explicit((_Atomic(int64_t) *)(uintptr_t)addr, mask, pudu_sys_mem_order(order));
+}
+
+static int64_t pudu_sys_atomic_fetch_or_i64(uint64_t addr, int64_t mask, int32_t order) {
+  return atomic_fetch_or_explicit((_Atomic(int64_t) *)(uintptr_t)addr, mask, pudu_sys_mem_order(order));
+}
+
+static int64_t pudu_sys_atomic_fetch_xor_i64(uint64_t addr, int64_t mask, int32_t order) {
+  return atomic_fetch_xor_explicit((_Atomic(int64_t) *)(uintptr_t)addr, mask, pudu_sys_mem_order(order));
+}
+
+static int32_t pudu_sys_atomic_cas_i64(uint64_t addr, int64_t expected, int64_t desired, int32_t order, int64_t *out_actual) {
+  int64_t exp = expected;
+  memory_order succ = pudu_sys_mem_order(order);
+  memory_order fail = (succ == memory_order_release) ? memory_order_relaxed
+                    : (succ == memory_order_acq_rel) ? memory_order_acquire
+                    : succ;
+  int ok = atomic_compare_exchange_strong_explicit((_Atomic(int64_t) *)(uintptr_t)addr, &exp, desired, succ, fail) ? 1 : 0;
+  if (out_actual) *out_actual = exp;
+  return ok;
+}
+
+/* ISO C23 <math.h> transcendental and IEEE 754 classification functions. */
+static double pudu_sys_c_fma(double a, double b, double c) { return fma(a, b, c); }
+static double pudu_sys_c_hypot(double a, double b) { return hypot(a, b); }
+static double pudu_sys_c_cbrt(double x) { return cbrt(x); }
+static double pudu_sys_c_erf(double x) { return erf(x); }
+static double pudu_sys_c_erfc(double x) { return erfc(x); }
+static double pudu_sys_c_tgamma(double x) { return tgamma(x); }
+static double pudu_sys_c_lgamma(double x) { return lgamma(x); }
+static double pudu_sys_c_copysign(double x, double y) { return copysign(x, y); }
+static double pudu_sys_c_nextafter(double x, double y) { return nextafter(x, y); }
+static double pudu_sys_c_scalbn(double x, int32_t n) { return scalbn(x, (int)n); }
+static int32_t pudu_sys_c_isnan(double x) { return isnan(x) ? 1 : 0; }
+static int32_t pudu_sys_c_isinf(double x) { return isinf(x) ? 1 : 0; }
+static int32_t pudu_sys_c_isfinite(double x) { return isfinite(x) ? 1 : 0; }
 
 #endif
