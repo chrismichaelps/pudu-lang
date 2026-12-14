@@ -43,6 +43,12 @@ Depends on the JNI bridge of [[PuduBridge]] and the event queue of the Android e
 
 `INPUT_MODE` reads the correction flag and the limit. A flag above 1, or a limit past the signed 32-bit range, is a stream defect.
 
+## Text flow and covered scroll areas (#1193)
+
+- TEXT_FLOW (211) dispatches to `pudu_do_text_flow`, which refuses a node that is not a label, an ellipsis code above 3, a strictness code above 3, a break code above 1 and a limit past the signed 32-bit range. It calls `PuduBridge.textFlow` with the view and the four codes.
+- SCROLL_COVER (212) dispatches to `pudu_do_scroll_cover`, which refuses a node whose kind is neither a scroll viewport nor a list, with `covered a node that does not scroll:` followed by the id. It calls `PuduBridge.scrollCover` with the view and the cover in points.
+- The bound is `PUDU_UI_INSTRUCTIONS`, now 213.
+
 ## Referenced by
 
 [[src/cbits/_MOC]] · [[pudu-android-kinds]] · [[pudu-android-routes]] · [[PuduBridge]] · [[NATIVE-MOBILE]]

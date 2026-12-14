@@ -5,6 +5,17 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-14 — Text flow, visible borders and covered scroll areas (#1193)
+
+- [[Std Mobile Text]]: new module of label text flow (`Flow`, `Cut`, `Strictness`, `Breaks`, `BODY`, `SINGLE`, `HEADING`, `limited` and `flow`), written as one TEXT_FLOW (211) by [[Std Mobile Stream]].
+- [[Std Mobile Stream]]: add TEXT_FLOW (211) and SCROLL_COVER (212), with `textFlow` and `scrollCover` writers; the instruction bound is 213.
+- [[Std Mobile View]] and [[Std Mobile App]]: add the `Flowing` and `Covered` wrappers and the `flowing` and `covered` builders. Neither adds a node.
+- [[Std Mobile Essentials]]: `A11yInfo.showBorders` reads flag bit 8, the iOS button-shapes setting. Android answers false.
+- iOS host ([[pudu-ios-nodes]], [[pudu-ios-essentials]], [[pudu-ios-host]]): TEXT_FLOW sets the label's line limit, ellipsis and line-breaking strategy; SCROLL_COVER sets the scroll inset, and a scroll-to lands the row below the cover; the button-shapes setting is reported as flag 8.
+- Android host ([[pudu-android-kinds]], [[pudu-android-host]], [[PuduBridge]], [[PuduEssentials]]): SCROLL_COVER sets the scroll padding; TEXT_FLOW sets the label's line count and ellipsis, and line breaking from API 33; an animated `scrollTo` on a list now ends with the row at the top, as on iOS, instead of merely visible.
+- [[UsesMobileText Fixture]]: nine checks of the new encodings and diffs.
+- [[pudu-ios-nodes]] and [[pudu-android-kinds]]: the instruction bound is corrected to 213; both pages carried stale bounds.
+
 ## 2026-12-13 — Interpreter frame/capture/slot optimizations, linearizable concurrency API, and Std.Types.Concurrent
 
 - [[Std List]], [[Std Text]], [[Eval Vm Tagged]], [[Test Eval Vm Differential]], and `cbits/vm/`: add `rotateLeft`, `rotateRight`, `swap`, `dedupAdjacent`, `adjacentPairs`, `prefixSums`, `adjacentDifferences`, `findLast`, `findLastIndex`, and `nextPermutation` to `Std.List`; add `commonSuffix` and `levenshtein` to `Std.Text`; add `PUDU_OP_FSQRT`, `PUDU_OP_FABS`, `PUDU_OP_ARRAY_PUSH`, `PUDU_OP_MAKE_VARIANT`, `PUDU_OP_GET_TAG`, and `PUDU_OP_GET_PAYLOAD` opcodes with native ARM64 JIT emission, upgrade `pudu_vm_jit_exec_tagged` to frequency-ranked 32-register hardware allocation (`x0..x15` + `d0..d7,d16..d23`), add direct x86_64 Tier-2 loop JIT backend (`cbits/vm/pudu_vm_jit_x64.h`), lower `List.set(&arr, i, v)` and `arr = arr.push(v)` in `Pudu.Eval.Vm.Tagged`, and extend `Pudu.Eval.VmDifferentialSpec`.

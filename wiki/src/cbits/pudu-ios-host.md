@@ -145,3 +145,9 @@ The system restores state only after it ended the application. It discards saved
 ## Immersive mode (#1102)
 
 - IMMERSIVE (151) dispatches to `pudu_do_immersive` of [[pudu-ios-system]], which sets the flag held by [[pudu-ios-scene]] and asks the root controller to update the status bar, the home indicator and the deferred edges. The instruction bound is now 152. Code 151 is the last code.
+
+## Covered scroll areas and scroll-to (#1193)
+
+- TEXT_FLOW (211) dispatches to `pudu_do_text_flow` of [[pudu-ios-essentials]]. SCROLL_COVER (212) dispatches to `pudu_do_scroll_cover` in this file. The instruction bound is 213.
+- `pudu_do_scroll_cover` reads the node and the milli-points. It refuses a node that does not scroll, with `covered a node that does not scroll:` followed by the id. It sets the top of the scroll view's content inset and of its vertical scroll indicator inset to the cover. A view resting at its start, where its offset is at or above the negative inset, moves to the negative cover, so its first row starts below the header.
+- The scroll-to handler takes the target offset from the top inset: the offset is the target in points less the cover, clamped to the bottom, which is the larger of the negative cover and the content overflow. A row therefore lands below the cover, not beneath it.
