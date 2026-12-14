@@ -8,8 +8,9 @@ export type Dirs = { documents: Str, caches: Str, temp: Str }
 /// Device locale, region, currency, timezone, and 24-hour clock preference.
 export type LocaleInfo = { language: Str, region: Str, currency: Str, timeZone: Str, uses24Hour: Bool }
 
-/// Live platform accessibility state.
-export type A11yInfo = { reduceMotion: Bool, boldText: Bool, screenReader: Bool, fontScalePermille: Int32 }
+/// Live platform accessibility state. `showBorders` is whether controls should
+/// draw a visible edge; Android has no such setting and answers false.
+export type A11yInfo = { reduceMotion: Bool, boldText: Bool, screenReader: Bool, showBorders: Bool, fontScalePermille: Int32 }
 
 /// Default alphanumeric software keyboard.
 export const KB_DEFAULT: UInt32 = 0u32
@@ -98,6 +99,7 @@ export fn decodeA11y(flags: UInt32, fontScalePermille: Int32) -> A11yInfo {
     reduceMotion: (flags & 1u32) != 0u32,
     boldText: (flags & 2u32) != 0u32,
     screenReader: (flags & 4u32) != 0u32,
+    showBorders: (flags & 8u32) != 0u32,
     fontScalePermille: fontScalePermille
   }
 }

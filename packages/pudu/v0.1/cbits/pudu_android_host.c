@@ -342,6 +342,14 @@ static void pudu_do_scroll_to(JNIEnv *env, pudu_reader *reader) {
               (jboolean)(kind == PUDU_UI_LIST), (jint)target, (jboolean)(animated != 0));
 }
 
+/* SCROLL_COVER: node, milli-points a header hides at the top. */
+static void pudu_do_scroll_cover(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), milli = pudu_word(reader);
+  uint32_t kind = pudu_kinds[node];
+  if (kind != PUDU_UI_SCROLL && kind != PUDU_UI_LIST) pudu_stream_defect("covered a node that does not scroll:", node);
+  pudu_bridge(env, "scrollCover", "(Landroid/view/View;F)V", pudu_nodes[node], (jfloat)milli / 1000.0f);
+}
+
 static void pudu_do_toast(JNIEnv *env, pudu_reader *reader) {
   uint32_t tone = pudu_word(reader), durationMs = pudu_word(reader);
   jstring message = pudu_text(env, reader);
@@ -363,6 +371,19 @@ static void pudu_do_font(JNIEnv *env, pudu_reader *reader) {
   jstring pathOrName = pudu_text(env, reader);
   if (pudu_node_kind(node)->style == NULL) pudu_stream_defect("applied a font to a node that shows no text:", node);
   pudu_bridge(env, "font", "(Landroid/view/View;FLjava/lang/String;)V", pudu_nodes[node], sizeSp, pathOrName);
+}
+
+/* TEXT_FLOW: node, most lines (0 for none), ellipsis position, line-breaking
+   strictness, break opportunities. */
+static void pudu_do_text_flow(JNIEnv *env, pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), lines = pudu_word(reader), cut = pudu_word(reader);
+  uint32_t strictness = pudu_word(reader), breaks = pudu_word(reader);
+  if (pudu_kinds[node] != PUDU_UI_LABEL) pudu_stream_defect("set the text flow of a node that is not a label:", node);
+  if (lines > INT32_MAX) pudu_stream_defect("set a line limit past the platform's range:", lines);
+  if (cut > 3) pudu_stream_defect("used unknown ellipsis position", cut);
+  if (strictness > 3) pudu_stream_defect("used unknown line-breaking strictness", strictness);
+  if (breaks > 1) pudu_stream_defect("used unknown break opportunity", breaks);
+  pudu_bridge(env, "textFlow", "(Landroid/view/View;IIII)V", pudu_nodes[node], (jint)lines, (jint)cut, (jint)strictness, (jint)breaks);
 }
 
 static void pudu_do_pref(JNIEnv *env, pudu_reader *reader) {
@@ -799,6 +820,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(JNIEnv *, pudu
   [PUDU_UI_REMINDERS_COMPLETE] = pudu_do_reminders_complete,
   [PUDU_UI_PLUGIN_CALL] = pudu_do_plugin_call,
   [PUDU_UI_CUSTOM_PROP] = pudu_do_custom_prop,
+  [PUDU_UI_TEXT_FLOW] = pudu_do_text_flow, [PUDU_UI_SCROLL_COVER] = pudu_do_scroll_cover,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,
