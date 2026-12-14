@@ -41,6 +41,7 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     cbits/pudu_ios_feedback.h
                     cbits/pudu_ios_access.h
                     cbits/pudu_ios_scene.h
+                    cbits/pudu_ios_window_scene.h
                     cbits/pudu_ios_motion.h
                     cbits/pudu_ios_nodes.h
                     cbits/pudu_ios_navigation.h
