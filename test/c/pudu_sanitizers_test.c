@@ -1,4 +1,8 @@
 /* ASan + UBSan stress harness covering cbits/pudu_sys.c and cbits/vm/. */
+#if defined(__linux__) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE
+#endif
+
 #include <assert.h>
 #include <errno.h>
 #include <pthread.h>
