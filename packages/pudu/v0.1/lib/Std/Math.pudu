@@ -657,3 +657,78 @@ export fn branchlessAbs(n: Int) -> Int {
   let mask = n >> 63
   (n ^ mask) - mask
 }
+
+/// Fast modular exponentiation `(base ^ exponent) mod modulus`, or `None` when
+/// `exponent < 0` or `modulus <= 0`.
+@since("0.1.5")
+export fn powMod(base: Int, exponent: Int, modulus: Int) -> Option[Int] {
+  if exponent < 0 || modulus <= 0 { return None }
+  if modulus == 1 { return Some(0) }
+  var result = 1
+  var b = ((base % modulus) + modulus) % modulus
+  var e = exponent
+  while e > 0 {
+    if (e & 1) == 1 {
+      result = (result * b) % modulus
+    }
+    b = (b * b) % modulus
+    e = e >> 1
+  }
+  Some(result)
+}
+
+/// Extended Euclidean algorithm returning `(g, x, y)` such that `a * x + b * y == g`
+/// and `g >= 0`.
+@since("0.1.5")
+export fn extendedGcd(a: Int, b: Int) -> (Int, Int, Int) {
+  var oldR = a
+  var r = b
+  var oldS = 1
+  var s = 0
+  var oldT = 0
+  var t = 1
+  while r != 0 {
+    let q = oldR / r
+    let nextR = oldR - q * r
+    oldR = r
+    r = nextR
+    let nextS = oldS - q * s
+    oldS = s
+    s = nextS
+    let nextT = oldT - q * t
+    oldT = t
+    t = nextT
+  }
+  if oldR < 0 { (-oldR, -oldS, -oldT) } else { (oldR, oldS, oldT) }
+}
+
+/// Modular multiplicative inverse of `a` modulo `modulus`, or `None` when
+/// `modulus <= 1` or `gcd(a, modulus) != 1`.
+@since("0.1.5")
+export fn modInverse(a: Int, modulus: Int) -> Option[Int] {
+  if modulus <= 1 { return None }
+  let res = extendedGcd(a, modulus)
+  if res[0] != 1 { return None }
+  Some(((res[1] % modulus) + modulus) % modulus)
+}
+
+/// Binomial coefficient `C(n, k)`, or `None` when `n < 0` or `k < 0`.
+@since("0.1.5")
+export fn choose(n: Int, k: Int) -> Option[Int] {
+  if n < 0 || k < 0 { return None }
+  if k > n { return Some(0) }
+  let kk = if k > n - k { n - k } else { k }
+  var res = 1
+  var i = 1
+  while i <= kk {
+    res = (res * (n - kk + i)) / i
+    i = i + 1
+  }
+  Some(res)
+}
+
+/// Linear interpolation between `start` and `end` at factor `t`.
+@since("0.1.5")
+export fn lerp(start: Float, end: Float, t: Float) -> Float {
+  start + (end - start) * t
+}

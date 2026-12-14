@@ -80,6 +80,56 @@ export fn peek(rb: &RingBuffer) -> Option[Int] {
   rb.buffer[slot]
 }
 
+/// Peeks at the most recently enqueued item at the tail without removing it.
+@since("0.1.5")
+export fn peekBack(rb: &RingBuffer) -> Option[Int] {
+  if rb.count == 0 {
+    return None
+  }
+  let slot = (rb.tail &- 1) & rb.mask
+  rb.buffer[slot]
+}
+
+/// Remaining free slots before the buffer becomes full.
+@since("0.1.5")
+export fn remaining(rb: &RingBuffer) -> Int {
+  rb.capacity - rb.count
+}
+
+/// Enqueues an item, overwriting and advancing past the oldest element when full.
+@since("0.1.5")
+export fn pushOverwrite(rb: &RingBuffer, item: Int) -> RingBuffer {
+  let slot = rb.tail & rb.mask
+  let updatedBuffer = List.set(&rb.buffer, slot, Some(item))
+  let nextTail = (rb.tail &+ 1) & rb.mask
+  if rb.count >= rb.capacity {
+    let nextHead = (rb.head &+ 1) & rb.mask
+    RingBuffer {
+      buffer: updatedBuffer,
+      head: nextHead,
+      tail: nextTail,
+      count: rb.count,
+      capacity: rb.capacity,
+      mask: rb.mask,
+    }
+  } else {
+    RingBuffer {
+      buffer: updatedBuffer,
+      head: rb.head,
+      tail: nextTail,
+      count: rb.count + 1,
+      capacity: rb.capacity,
+      mask: rb.mask,
+    }
+  }
+}
+
+/// Drains all stored items in FIFO order and returns an empty buffer of the same capacity.
+@since("0.1.5")
+export fn drain(rb: &RingBuffer) -> (Array[Int], RingBuffer) {
+  (toArray(rb), clear(rb))
+}
+
 /// Enqueues an item at the tail of the buffer. Returns None if the buffer is full.
 export fn push(rb: &RingBuffer, item: Int) -> Option[RingBuffer] {
   if rb.count >= rb.capacity {
