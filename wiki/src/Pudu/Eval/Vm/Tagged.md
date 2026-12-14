@@ -33,20 +33,27 @@ classifyValue :: Value -> Maybe TaggedKind
   (`IntValue PlatformSigned`), `KindFloat` (`FloatValue Float64Width`),
   `KindBool` (`BoolValue`), `KindStr` (`StrValue`, read-only `==`/`!=`),
   `KindArray` (homogeneous `ArrayValue` of scalar elements, read-only
-  `.length()`, `.get(i)`, and `arr[i]`), or `KindRecord` (flat `RecordValue`
-  of scalar fields, read-only `rec.field`). Any other value kind rejects the
-  region at plan time so semantics remain identical to the general evaluator.
+  `.length()` and `arr[i]`; `.get(i)` returns `Option[T]` and stays on the
+  general evaluator), or `KindRecord` (flat `RecordValue` of scalar fields,
+  read-only `rec.field`). Any other value kind rejects the region at plan time
+  so semantics remain identical to the general evaluator.
+- Both unresolved `IntegerValue` and typechecked `ResolvedInteger` literals
+  lower into `KindInt` constants; `StringValue` literals lower into `KindStr`
+  constants (`CStr`) packed as zero-copy UTF-8 slices alongside outer string
+  bindings.
 - Each virtual register occupies one 16-byte `pudu_val_t` slot
   (`uint32_t kind`, `uint32_t len`, 8-byte `int64_t` / `double` payload) matching
   `cbits/vm/pudu_vm_value.h`.
-- Constants (`Int64`, `Double`, `Bool`) are hoisted into pre-populated constant
-  slots before loop entry; `Float64` comparisons `>`, `>=`, and `!=` lower to
-  operand-swapped `OP_FCMP_LT`, `OP_FCMP_LE`, and `OP_FCMP_EQ` + `OP_NOT`.
+- Constants (`Int64`, `Double`, `Bool`, `Text`) are hoisted into pre-populated
+  constant slots before loop entry; `Float64` comparisons `>`, `>=`, and `!=`
+  lower to operand-swapped `OP_FCMP_LT`, `OP_FCMP_LE`, and `OP_FCMP_EQ` +
+  `OP_NOT`.
 - Execution enters `pudu_vm_exec_tagged` (`cbits/vm/pudu_vm_core.c`), which
-  dispatches eligible scalar `Float64`/`Int`/`Bool` loops directly to the
-  ARM64 hardware FP JIT (`pudu_vm_jit_exec_tagged` in `cbits/vm/pudu_vm_jit.c`,
-  backed by the thread-local content-hashed JIT code cache) and falls back
-  cleanly to the computed-goto C11 engine on non-ARM64 targets.
+  dispatches eligible `Float64`/`Int`/`Bool`/`Array`/`Record`/`Str` loops
+  directly to the ARM64 hardware JIT (`pudu_vm_jit_exec_tagged` in
+  `cbits/vm/pudu_vm_jit.c`, backed by the thread-local content-hashed JIT code
+  cache) and falls back cleanly to the computed-goto C11 engine on non-ARM64
+  targets.
 - Checked 64-bit integer overflow, divide-by-zero, and constant step-limit
   faults map back to the exact `E7002`/`E7004`/`E7005` diagnostic and source
   span.

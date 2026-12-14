@@ -2,7 +2,8 @@
 {-| @Test.Eval.VmDifferentialSpec — differential (Tier-1 interpreter vs Tier-2 JIT),
     static bytecode verifier, and escape-buffer bounds properties for `cbits/vm/`. -}
 module Pudu.Eval.VmDifferentialSpec
-  ( testVmBytecodeVerifier
+  ( testVmAggregateDifferential
+  , testVmBytecodeVerifier
   , testVmCallDifferential
   , testVmEscapeBounds
   , testVmFloatDifferential
@@ -199,6 +200,82 @@ testVmBytecodeVerifier = pure $ ioProperty $ do
   c7 <- withArray [enc 2 0 1 0] $ \cp -> c_verify cp 1 8 43             -- no terminator -> 6
   c8 <- withArray [enc 1 0 0 0, 42, enc 0 0 0 0] $ \cp -> c_verify cp 3 8 43 -- valid -> 0
   pure ((c1, c2, c3, c4, c5, c6, c7, c8) === (1, 2, 3, 4, 5, 5, 6, 0))
+
+testVmAggregateDifferential :: IO Property
+testVmAggregateDifferential = pure $ forAll genAggCase $ \(arrElems, recInt, recFlt, idx, fIdx, sA, sB) -> ioProperty $ do
+  let code =
+        [ enc 43 7 8 9  -- r7 = (sA == sB)
+        , enc 41 2 0 0  -- r2 = arr.length()
+        , enc 40 3 0 5  -- r3 = arr[r5] (Int or OOB)
+        , enc 38 4 1 (fromIntegral fIdx) -- r4 = rec.field[fIdx] (Int/Float or OOB)
+        , enc 3 6 2 3   -- r6 = len + arr[idx]
+        , enc 0 0 0 0
+        ]
+  (fJit, pcJit, rJit) <- runAgg c_tagged_jit code arrElems recInt recFlt idx sA sB
+  (fInt, pcInt, rInt) <- runAgg c_tagged_interp code arrElems recInt recFlt idx sA sB
+  pure $ counterexample ("jit=" <> show (fJit, pcJit, rJit) <> " interp=" <> show (fInt, pcInt, rInt)) $
+    (fJit === fInt)
+      .&&. (if fJit == 0 then rJit === rInt else pcJit === pcInt)
+ where
+  genAggCase = do
+    n <- choose (1 :: Int, 6)
+    xs <- vectorOf n (choose (-1000 :: Int64, 1000))
+    ri <- choose (-500 :: Int64, 500)
+    rf <- elements [0.0, 1.5, -2.25, 1e12, -0.0 :: Double]
+    idx <- choose (-1 :: Int64, fromIntegral n + 1)
+    fIdx <- choose (0 :: Int, 2)
+    let strs = ["", "a", "pudu-vm", "pudu-vM", "pudu-vm!"]
+    sA <- elements strs
+    sB <- elements strs
+    pure (xs, ri, rf, idx, fIdx, sA, sB)
+  pokeIntVal ptr i v = do
+    let s = ptr `plusPtr` (i * 16)
+    poke (castPtr s :: Ptr Word32) (2 :: Word32)
+    poke (castPtr (s `plusPtr` 4) :: Ptr Word32) (0 :: Word32)
+    poke (castPtr (s `plusPtr` 8) :: Ptr Int64) v
+  pokeFltVal ptr i d = do
+    let s = ptr `plusPtr` (i * 16)
+    poke (castPtr s :: Ptr Word32) (3 :: Word32)
+    poke (castPtr (s `plusPtr` 4) :: Ptr Word32) (0 :: Word32)
+    poke (castPtr (s `plusPtr` 8) :: Ptr Double) d
+  pokeStrVal ptr i cptr len = do
+    let s = ptr `plusPtr` (i * 16)
+    poke (castPtr s :: Ptr Word32) (4 :: Word32)
+    poke (castPtr (s `plusPtr` 4) :: Ptr Word32) (fromIntegral len :: Word32)
+    poke (castPtr (s `plusPtr` 8) :: Ptr (Ptr Word8)) (castPtr cptr)
+  runAgg fn code xs ri rf idx sA sB =
+    withArray code $ \cp ->
+      allocaBytes (10 * 16) $ \vp ->
+        allocaBytes (max 1 (length xs) * 16) $ \ap ->
+          allocaBytes (2 * 16) $ \rp ->
+            allocaBytes 64 $ \arena ->
+              alloca $ \fp ->
+                ByteString.unsafeUseAsCStringLen (ByteString.pack (map (fromIntegral . fromEnum) sA)) $ \(pA, lA) ->
+                  ByteString.unsafeUseAsCStringLen (ByteString.pack (map (fromIntegral . fromEnum) sB)) $ \(pB, lB) -> do
+                    mapM_ (\(i, v) -> pokeIntVal ap i v) (zip [0 ..] xs)
+                    pokeIntVal rp 0 ri
+                    pokeFltVal rp 1 rf
+                    -- r0 = Array
+                    poke (castPtr vp :: Ptr Word32) (6 :: Word32)
+                    poke (castPtr (vp `plusPtr` 4) :: Ptr Word32) (fromIntegral (length xs) :: Word32)
+                    poke (castPtr (vp `plusPtr` 8) :: Ptr (Ptr Word8)) ap
+                    -- r1 = Record{ri, rf}
+                    let r1 = vp `plusPtr` 16
+                    poke (castPtr r1 :: Ptr Word32) (7 :: Word32)
+                    poke (castPtr (r1 `plusPtr` 4) :: Ptr Word32) (2 :: Word32)
+                    poke (castPtr (r1 `plusPtr` 8) :: Ptr (Ptr Word8)) rp
+                    -- r5 = idx, r8 = sA, r9 = sB
+                    pokeIntVal vp 5 idx
+                    pokeStrVal vp 8 pA lA
+                    pokeStrVal vp 9 pB lB
+                    f <- fn cp vp 10 arena 64 (-1) fp
+                    fpc <- peek fp
+                    r2 <- peek (castPtr (vp `plusPtr` (2 * 16 + 8)) :: Ptr Int64)
+                    r3 <- peek (castPtr (vp `plusPtr` (3 * 16 + 8)) :: Ptr Int64)
+                    r4 <- peek (castPtr (vp `plusPtr` (4 * 16 + 8)) :: Ptr Word64)
+                    r6 <- peek (castPtr (vp `plusPtr` (6 * 16 + 8)) :: Ptr Int64)
+                    r7 <- peek (castPtr (vp `plusPtr` (7 * 16 + 8)) :: Ptr Int64)
+                    pure (f, fpc, (r2, r3, r4, r6, r7))
 
 testVmEscapeBounds :: IO Property
 testVmEscapeBounds = pure $ ioProperty $ do

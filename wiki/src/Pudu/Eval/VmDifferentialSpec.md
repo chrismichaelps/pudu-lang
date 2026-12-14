@@ -22,6 +22,7 @@ equivalence on outputs, faults, and faulting PCs.
 ```haskell
 testVmIntDifferential :: IO Property
 testVmFloatDifferential :: IO Property
+testVmAggregateDifferential :: IO Property
 testVmCallDifferential :: IO Property
 testVmBytecodeVerifier :: IO Property
 testVmEscapeBounds :: IO Property

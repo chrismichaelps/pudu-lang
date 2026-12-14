@@ -153,6 +153,7 @@ data TaggedConst
   = CInt !Int64
   | CFloat !Double
   | CBool !Bool
+  | CStr !Text
   deriving stock (Eq, Ord)
 
 data TState = TState
@@ -318,6 +319,13 @@ emitExpr outerKeys layout (Located sp expr) st = case expr of
       (r, st1) <- tConst (CFloat d) st
       pure (r, KindFloat, st1)
     _ -> Nothing
+  LiteralExpression (Tree.StringValue txt) -> pure $ do
+    (r, st1) <- tConst (CStr txt) st
+    pure (r, KindStr, st1)
+  LiteralExpression (Tree.ResolvedInteger PlatformSigned n)
+    | n >= toInteger (minBound :: Int64), n <= toInteger (maxBound :: Int64) -> pure $ do
+        (r, st1) <- tConst (CInt (fromInteger n)) st
+        pure (r, KindInt, st1)
   LiteralExpression lit@(Tree.IntegerValue _) -> do
     selected <- integerKindAt sp
     pure $ case integerLiteralValue selected lit of
@@ -338,8 +346,6 @@ emitExpr outerKeys layout (Located sp expr) st = case expr of
         pure (rDst, fk, tEmit (Just sp) opGetField rDst rRec (fromIntegral idx) st2)
       _ -> Nothing
   IndexExpression arrExpr idxExpr -> emitArrayGet sp outerKeys layout arrExpr idxExpr st
-  CallExpression (Located _ (MemberExpression arrExpr (Located _ "get"))) [idxExpr] ->
-    emitArrayGet sp outerKeys layout arrExpr idxExpr st
   CallExpression (Located _ (MemberExpression arrExpr (Located _ "length"))) [] -> do
     base <- emitExpr outerKeys layout arrExpr st
     pure $ case base of
@@ -347,6 +353,8 @@ emitExpr outerKeys layout (Located sp expr) st = case expr of
         (rDst, st2) <- tAlloc st1
         pure (rDst, KindInt, tEmit (Just sp) opArrayLen rDst rArr 0 st2)
       _ -> Nothing
+  UnaryExpression "&" inner -> emitExpr outerKeys layout inner st
+  UnaryExpression "*" inner -> emitExpr outerKeys layout inner st
   UnaryExpression "!" inner -> do
     res <- emitExpr outerKeys layout inner st
     pure $ do
@@ -584,6 +592,7 @@ pokeTaggedConst base idx c = case c of
   CBool b  -> pokeTaggedSlot base idx (BoolValue b)
   CInt i   -> pokeTaggedSlot base idx (IntValue PlatformSigned (toInteger i))
   CFloat d -> pokeTaggedSlot base idx (FloatValue Float64Width d)
+  CStr _   -> pure ()
 
 peekTaggedSlot :: Ptr Word8 -> Int -> TaggedKind -> IO Value
 peekTaggedSlot base idx k = do
@@ -640,7 +649,7 @@ executeTaggedRegion region env initial limited =
     allocaBytes (regCount * 16) $ \valPtr ->
       allocaBytes 64 $ \arenaPtr ->
         alloca $ \faultPcPtr ->
-          withPackedValues valPtr (zip [0 ..] initial) $ do
+          withPackedValues valPtr (zip [0 ..] initial ++ strConsts) $ do
             mapM_ (\(i, c) -> pokeTaggedConst valPtr i c) (trConsts region)
             let limit = if limited then fromIntegral iterationLimit else (-1 :: Int64)
             fault <- c_pudu_vm_exec_tagged codePtr valPtr (fromIntegral regCount) arenaPtr 64 limit faultPcPtr
@@ -655,6 +664,7 @@ executeTaggedRegion region env initial limited =
                 pure (Left stopped)
  where
   regCount = max 1 (max (length initial) (trRegCount region))
+  strConsts = [(i, StrValue txt) | (i, CStr txt) <- trConsts region]
 
 faultToEval :: Env -> Span -> Int32 -> IO (Eval Value)
 faultToEval env sp code =
