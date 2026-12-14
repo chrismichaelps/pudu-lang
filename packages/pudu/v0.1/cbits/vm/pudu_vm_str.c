@@ -13,7 +13,7 @@
 #include "pudu_vm_ops.h"
 #include <string.h>
 
-static const char pudu_url_hex[16] = "0123456789ABCDEF";
+static const char pudu_url_hex[] = "0123456789ABCDEF";
 
 /* RFC 3986 unreserved byte table: ALPHA / DIGIT / "-" / "." / "_" / "~". */
 static const uint8_t pudu_url_unreserved[256] = {

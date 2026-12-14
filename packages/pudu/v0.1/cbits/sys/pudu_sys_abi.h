@@ -300,6 +300,16 @@ static int64_t pudu_sys_ptr_copy_from_bytes(uint64_t dst, const uint8_t *src, in
   return n;
 }
 
+/* Direct native copy from a native address into a caller-owned mutable UInt8 buffer. */
+static int64_t pudu_sys_ptr_copy_to_u8(uint64_t src, uint8_t *dst, int64_t n) {
+  if ((n > 0 && (src == 0 || !dst)) || n < 0) {
+    errno = EINVAL;
+    return -1;
+  }
+  if (n > 0) memcpy(dst, (const void *)(uintptr_t)src, (size_t)n);
+  return n;
+}
+
 /* Bounded thread-local hex chunk encoder (up to 4096 bytes per call) so
  * reading native memory never leaks heap storage when worker threads exit. */
 static int32_t pudu_sys_ptr_read_hex(uint64_t src, int64_t n, const char **out_hex) {

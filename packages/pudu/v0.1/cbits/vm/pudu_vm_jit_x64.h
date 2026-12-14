@@ -23,6 +23,7 @@
 #if defined(__x86_64__) && (defined(__APPLE__) || defined(__linux__))
 
 #include "pudu_vm_isa.h"
+#include "pudu_vm_value.h"
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -397,6 +398,339 @@ static int32_t pudu_vm_jit_exec_x64(
 
   pudu_x64_loop_fn fn = (pudu_x64_loop_fn)(void *)buf;
   return fn(regs, limit, fault_pc);
+}
+
+/* Tagged 16-byte pudu_val_t helpers: kind at +0, payload (i64/f64) at +8. */
+typedef int32_t (*pudu_x64_tagged_fn)(void *vals, int64_t limit, int32_t *fault_pc);
+
+static void x64_load_tval_q(x64_emit_t *e, uint8_t dst, uint16_t vreg, uint32_t field_off) {
+  uint32_t disp = (uint32_t)vreg * 16U + field_off;
+  uint8_t rex = 0x48U | ((dst >= 8U) ? 0x04U : 0U);
+  x64_u8(e, rex);
+  x64_u8(e, 0x8BU);
+  x64_u8(e, (uint8_t)(0x83U | ((dst & 7U) << 3)));
+  x64_u32(e, disp);
+}
+
+static void x64_store_tval_q(x64_emit_t *e, uint16_t vreg, uint32_t field_off, uint8_t src) {
+  uint32_t disp = (uint32_t)vreg * 16U + field_off;
+  uint8_t rex = 0x48U | ((src >= 8U) ? 0x04U : 0U);
+  x64_u8(e, rex);
+  x64_u8(e, 0x89U);
+  x64_u8(e, (uint8_t)(0x83U | ((src & 7U) << 3)));
+  x64_u32(e, disp);
+}
+
+static void x64_store_tval_kind(x64_emit_t *e, uint16_t vreg, uint32_t kind) {
+  uint32_t disp = (uint32_t)vreg * 16U;
+  /* mov dword ptr [rbx + disp], kind; mov dword ptr [rbx + disp + 4], 0 */
+  x64_u8(e, 0xC7U); x64_u8(e, 0x83U); x64_u32(e, disp); x64_u32(e, kind);
+  x64_u8(e, 0xC7U); x64_u8(e, 0x83U); x64_u32(e, disp + 4U); x64_u32(e, 0U);
+}
+
+static void x64_load_tval_f(x64_emit_t *e, uint8_t xmm, uint16_t vreg) {
+  uint32_t disp = (uint32_t)vreg * 16U + 8U;
+  /* movsd xmm, qword ptr [rbx + disp] */
+  x64_u8(e, 0xF2U); x64_u8(e, 0x0FU); x64_u8(e, 0x10U);
+  x64_u8(e, (uint8_t)(0x83U | ((xmm & 7U) << 3)));
+  x64_u32(e, disp);
+}
+
+static void x64_store_tval_f(x64_emit_t *e, uint16_t vreg, uint8_t xmm) {
+  uint32_t disp = (uint32_t)vreg * 16U + 8U;
+  x64_store_tval_kind(e, vreg, PUDU_VAL_FLOAT);
+  /* movsd qword ptr [rbx + disp], xmm */
+  x64_u8(e, 0xF2U); x64_u8(e, 0x0FU); x64_u8(e, 0x11U);
+  x64_u8(e, (uint8_t)(0x83U | ((xmm & 7U) << 3)));
+  x64_u32(e, disp);
+}
+
+static int32_t pudu_vm_jit_exec_tagged_x64(
+    const uint64_t * restrict code,
+    void * restrict vals,
+    int64_t limit,
+    int32_t * restrict fault_pc)
+{
+  if (!code || !vals) return -1;
+
+  uint32_t bc_len = 0;
+  uint8_t is_float_reg[256];
+  memset(is_float_reg, 0, sizeof(is_float_reg));
+
+  while (bc_len < X64_MAX_BC) {
+    uint64_t insn = code[bc_len];
+    uint8_t op = PUDU_DECODE_OP(insn);
+    uint16_t dst = PUDU_DECODE_DST(insn);
+    uint16_t s1 = PUDU_DECODE_SRC1(insn);
+    uint16_t s2 = PUDU_DECODE_SRC2(insn);
+    if (dst >= 256U || s1 >= 256U) return -1;
+    switch (op) {
+      case PUDU_OP_HALT:
+        bc_len++;
+        goto x64_tagged_scan_done;
+      case PUDU_OP_LOAD_IMM:
+        bc_len += 2U;
+        break;
+      case PUDU_OP_MOV:
+      case PUDU_OP_ADD: case PUDU_OP_SUB: case PUDU_OP_MUL:
+      case PUDU_OP_NEG:
+      case PUDU_OP_CMP_LT: case PUDU_OP_CMP_LE: case PUDU_OP_CMP_EQ:
+      case PUDU_OP_CMP_NE: case PUDU_OP_CMP_GT: case PUDU_OP_CMP_GE:
+      case PUDU_OP_JMP: case PUDU_OP_JZ: case PUDU_OP_JNZ:
+        bc_len++;
+        break;
+      case PUDU_OP_FADD: case PUDU_OP_FSUB: case PUDU_OP_FMUL: case PUDU_OP_FDIV:
+      case PUDU_OP_FNEG: case PUDU_OP_FSQRT: case PUDU_OP_FABS:
+        is_float_reg[dst] = 1;
+        is_float_reg[s1] = 1;
+        if (op != PUDU_OP_FNEG && op != PUDU_OP_FSQRT && op != PUDU_OP_FABS && s2 < 256U) {
+          is_float_reg[s2] = 1;
+        }
+        bc_len++;
+        break;
+      case PUDU_OP_FCMP_LT: case PUDU_OP_FCMP_LE: case PUDU_OP_FCMP_EQ:
+        is_float_reg[s1] = 1;
+        if (s2 < 256U) is_float_reg[s2] = 1;
+        bc_len++;
+        break;
+      default:
+        return -1;
+    }
+  }
+  return -1;
+
+x64_tagged_scan_done:
+  if (bc_len == 0U || bc_len > X64_MAX_BC) return -1;
+  if (!x64_acquire_arena()) return -1;
+
+  uint32_t mode = 2U;
+  uint64_t hash = x64_hash_bc(code, bc_len, mode);
+  uint32_t slot = (uint32_t)(hash & X64_CACHE_MASK);
+  x64_cache_meta_t *meta = &tls_x64_cache.meta[slot];
+  uint8_t *buf = tls_x64_cache.arena + (size_t)slot * X64_SLOT_BYTES;
+
+  if (meta->hash == hash && meta->bc_len == bc_len && meta->mode == mode &&
+      memcmp(meta->bc_copy, code, (size_t)bc_len * sizeof(uint64_t)) == 0) {
+    pudu_x64_tagged_fn fn = (pudu_x64_tagged_fn)(void *)buf;
+    return fn(vals, limit, fault_pc);
+  }
+
+  x64_emit_t e = { buf, 0, 0 };
+  uint32_t bc_to_off[X64_MAX_BC + 1U];
+  x64_patch_t patches[X64_MAX_BC];
+  uint32_t patch_count = 0;
+
+  /* Prologue: save rbx, r12, r13, r14; rbx=vals, r12=limit, r13=fault_pc, r14=0 */
+  x64_u8(&e, 0x53U);
+  x64_u8(&e, 0x41U); x64_u8(&e, 0x54U);
+  x64_u8(&e, 0x41U); x64_u8(&e, 0x55U);
+  x64_u8(&e, 0x41U); x64_u8(&e, 0x56U);
+  x64_u8(&e, 0x48U); x64_u8(&e, 0x89U); x64_u8(&e, 0xFBU);
+  x64_u8(&e, 0x49U); x64_u8(&e, 0x89U); x64_u8(&e, 0xF4U);
+  x64_u8(&e, 0x49U); x64_u8(&e, 0x89U); x64_u8(&e, 0xD5U);
+  x64_u8(&e, 0x4DU); x64_u8(&e, 0x31U); x64_u8(&e, 0xF6U);
+
+  uint32_t pc = 0;
+  while (pc < bc_len && !e.oom) {
+    bc_to_off[pc] = e.len;
+    uint64_t insn = code[pc];
+    uint8_t op = PUDU_DECODE_OP(insn);
+    uint16_t dst = PUDU_DECODE_DST(insn);
+    uint16_t s1 = PUDU_DECODE_SRC1(insn);
+    uint16_t s2 = PUDU_DECODE_SRC2(insn);
+
+    switch (op) {
+      case PUDU_OP_HALT:
+        x64_u8(&e, 0x31U); x64_u8(&e, 0xC0U);
+        x64_epilogue(&e);
+        pc++;
+        break;
+      case PUDU_OP_LOAD_IMM: {
+        uint64_t imm = code[pc + 1U];
+        x64_store_tval_kind(&e, dst, is_float_reg[dst] ? PUDU_VAL_FLOAT : PUDU_VAL_INT);
+        x64_u8(&e, 0x48U); x64_u8(&e, 0xB8U); x64_u64(&e, imm);
+        x64_store_tval_q(&e, dst, 8U, 0);
+        pc += 2U;
+        break;
+      }
+      case PUDU_OP_MOV:
+        x64_load_tval_q(&e, 0, s1, 0U);
+        x64_store_tval_q(&e, dst, 0U, 0);
+        x64_load_tval_q(&e, 0, s1, 8U);
+        x64_store_tval_q(&e, dst, 8U, 0);
+        pc++;
+        break;
+      case PUDU_OP_ADD:
+      case PUDU_OP_SUB:
+      case PUDU_OP_MUL: {
+        x64_load_tval_q(&e, 0, s1, 8U);
+        x64_load_tval_q(&e, 1, s2, 8U);
+        if (op == PUDU_OP_ADD) {
+          x64_u8(&e, 0x48U); x64_u8(&e, 0x01U); x64_u8(&e, 0xC8U);
+        } else if (op == PUDU_OP_SUB) {
+          x64_u8(&e, 0x48U); x64_u8(&e, 0x29U); x64_u8(&e, 0xC8U);
+        } else {
+          x64_u8(&e, 0x48U); x64_u8(&e, 0x0FU); x64_u8(&e, 0xAFU); x64_u8(&e, 0xC1U);
+        }
+        x64_u8(&e, 0x0FU); x64_u8(&e, 0x81U);
+        uint32_t jno = e.len; x64_u32(&e, 0);
+        uint32_t ovf_code = (op == PUDU_OP_ADD) ? PUDU_VM_OVERFLOW_ADD
+                          : (op == PUDU_OP_SUB) ? PUDU_VM_OVERFLOW_SUB
+                                                : PUDU_VM_OVERFLOW_MUL;
+        x64_fault_ret(&e, pc, ovf_code);
+        uint32_t rel = e.len - (jno + 4U); memcpy(e.buf + jno, &rel, 4);
+        x64_store_tval_kind(&e, dst, PUDU_VAL_INT);
+        x64_store_tval_q(&e, dst, 8U, 0);
+        pc++;
+        break;
+      }
+      case PUDU_OP_NEG: {
+        x64_load_tval_q(&e, 0, s1, 8U);
+        x64_u8(&e, 0x48U); x64_u8(&e, 0xF7U); x64_u8(&e, 0xD8U);
+        x64_u8(&e, 0x0FU); x64_u8(&e, 0x81U);
+        uint32_t jno = e.len; x64_u32(&e, 0);
+        x64_fault_ret(&e, pc, PUDU_VM_OVERFLOW_NEG);
+        uint32_t rel = e.len - (jno + 4U); memcpy(e.buf + jno, &rel, 4);
+        x64_store_tval_kind(&e, dst, PUDU_VAL_INT);
+        x64_store_tval_q(&e, dst, 8U, 0);
+        pc++;
+        break;
+      }
+      case PUDU_OP_CMP_LT: case PUDU_OP_CMP_LE: case PUDU_OP_CMP_EQ:
+      case PUDU_OP_CMP_NE: case PUDU_OP_CMP_GT: case PUDU_OP_CMP_GE: {
+        x64_load_tval_q(&e, 0, s1, 8U);
+        x64_load_tval_q(&e, 1, s2, 8U);
+        x64_u8(&e, 0x48U); x64_u8(&e, 0x39U); x64_u8(&e, 0xC8U);
+        uint8_t setcc = 0x9CU;
+        if (op == PUDU_OP_CMP_LE) setcc = 0x9EU;
+        else if (op == PUDU_OP_CMP_EQ) setcc = 0x94U;
+        else if (op == PUDU_OP_CMP_NE) setcc = 0x95U;
+        else if (op == PUDU_OP_CMP_GT) setcc = 0x9FU;
+        else if (op == PUDU_OP_CMP_GE) setcc = 0x9DU;
+        x64_u8(&e, 0x0FU); x64_u8(&e, setcc); x64_u8(&e, 0xC0U);
+        x64_u8(&e, 0x48U); x64_u8(&e, 0x0FU); x64_u8(&e, 0xB6U); x64_u8(&e, 0xC0U);
+        x64_store_tval_kind(&e, dst, PUDU_VAL_BOOL);
+        x64_store_tval_q(&e, dst, 8U, 0);
+        pc++;
+        break;
+      }
+      case PUDU_OP_JMP:
+        if (s1 <= pc) {
+          x64_u8(&e, 0x49U); x64_u8(&e, 0xFFU); x64_u8(&e, 0xC6U);
+          x64_u8(&e, 0x4DU); x64_u8(&e, 0x39U); x64_u8(&e, 0xE6U);
+          x64_u8(&e, 0x0FU); x64_u8(&e, 0x8EU);
+          uint32_t jle = e.len; x64_u32(&e, 0);
+          x64_fault_ret(&e, pc, PUDU_VM_STEP_LIMIT);
+          uint32_t rel = e.len - (jle + 4U); memcpy(e.buf + jle, &rel, 4);
+        }
+        x64_u8(&e, 0xE9U);
+        patches[patch_count++] = (x64_patch_t){ e.len, s1 };
+        x64_u32(&e, 0);
+        pc++;
+        break;
+      case PUDU_OP_JZ:
+      case PUDU_OP_JNZ: {
+        x64_load_tval_q(&e, 0, s1, 8U);
+        x64_u8(&e, 0x48U); x64_u8(&e, 0x85U); x64_u8(&e, 0xC0U);
+        x64_u8(&e, 0x0FU); x64_u8(&e, op == PUDU_OP_JZ ? 0x85U : 0x84U);
+        uint32_t skip = e.len; x64_u32(&e, 0);
+        if (s2 <= pc) {
+          x64_u8(&e, 0x49U); x64_u8(&e, 0xFFU); x64_u8(&e, 0xC6U);
+          x64_u8(&e, 0x4DU); x64_u8(&e, 0x39U); x64_u8(&e, 0xE6U);
+          x64_u8(&e, 0x0FU); x64_u8(&e, 0x8EU);
+          uint32_t jle = e.len; x64_u32(&e, 0);
+          x64_fault_ret(&e, pc, PUDU_VM_STEP_LIMIT);
+          uint32_t rel = e.len - (jle + 4U); memcpy(e.buf + jle, &rel, 4);
+        }
+        x64_u8(&e, 0xE9U);
+        patches[patch_count++] = (x64_patch_t){ e.len, s2 };
+        x64_u32(&e, 0);
+        uint32_t srel = e.len - (skip + 4U); memcpy(e.buf + skip, &srel, 4);
+        pc++;
+        break;
+      }
+      case PUDU_OP_FADD: case PUDU_OP_FSUB: case PUDU_OP_FMUL: case PUDU_OP_FDIV: {
+        x64_load_tval_f(&e, 0, s1);
+        x64_load_tval_f(&e, 1, s2);
+        uint8_t fop = 0x58U;
+        if (op == PUDU_OP_FSUB) fop = 0x5CU;
+        else if (op == PUDU_OP_FMUL) fop = 0x59U;
+        else if (op == PUDU_OP_FDIV) fop = 0x5EU;
+        x64_u8(&e, 0xF2U); x64_u8(&e, 0x0FU); x64_u8(&e, fop); x64_u8(&e, 0xC1U);
+        x64_store_tval_f(&e, dst, 0);
+        pc++;
+        break;
+      }
+      case PUDU_OP_FSQRT:
+        x64_load_tval_f(&e, 0, s1);
+        x64_u8(&e, 0xF2U); x64_u8(&e, 0x0FU); x64_u8(&e, 0x51U); x64_u8(&e, 0xC0U);
+        x64_store_tval_f(&e, dst, 0);
+        pc++;
+        break;
+      case PUDU_OP_FNEG:
+        x64_load_tval_q(&e, 0, s1, 8U);
+        x64_u8(&e, 0x48U); x64_u8(&e, 0xB9U); x64_u64(&e, 0x8000000000000000ULL);
+        x64_u8(&e, 0x48U); x64_u8(&e, 0x31U); x64_u8(&e, 0xC8U);
+        x64_store_tval_kind(&e, dst, PUDU_VAL_FLOAT);
+        x64_store_tval_q(&e, dst, 8U, 0);
+        pc++;
+        break;
+      case PUDU_OP_FABS:
+        x64_load_tval_q(&e, 0, s1, 8U);
+        x64_u8(&e, 0x48U); x64_u8(&e, 0xB9U); x64_u64(&e, 0x7FFFFFFFFFFFFFFFULL);
+        x64_u8(&e, 0x48U); x64_u8(&e, 0x21U); x64_u8(&e, 0xC8U);
+        x64_store_tval_kind(&e, dst, PUDU_VAL_FLOAT);
+        x64_store_tval_q(&e, dst, 8U, 0);
+        pc++;
+        break;
+      case PUDU_OP_FCMP_LT: case PUDU_OP_FCMP_LE: case PUDU_OP_FCMP_EQ: {
+        /* NaN-safe float comparisons using ucomisd xmm1, xmm0 (for LT/LE) or xmm0, xmm1 (EQ). */
+        x64_load_tval_f(&e, 0, s1);
+        x64_load_tval_f(&e, 1, s2);
+        if (op == PUDU_OP_FCMP_LT) {
+          /* s1 < s2 <=> ucomisd xmm1, xmm0 => seta al (CF=0 && ZF=0, false on NaN!) */
+          x64_u8(&e, 0x66U); x64_u8(&e, 0x0FU); x64_u8(&e, 0x2EU); x64_u8(&e, 0xC8U);
+          x64_u8(&e, 0x0FU); x64_u8(&e, 0x97U); x64_u8(&e, 0xC0U);
+        } else if (op == PUDU_OP_FCMP_LE) {
+          /* s1 <= s2 <=> ucomisd xmm1, xmm0 => setae al (CF=0, false on NaN!) */
+          x64_u8(&e, 0x66U); x64_u8(&e, 0x0FU); x64_u8(&e, 0x2EU); x64_u8(&e, 0xC8U);
+          x64_u8(&e, 0x0FU); x64_u8(&e, 0x93U); x64_u8(&e, 0xC0U);
+        } else {
+          /* s1 == s2 <=> ucomisd xmm0, xmm1 => sete al; setnp cl; and al, cl */
+          x64_u8(&e, 0x66U); x64_u8(&e, 0x0FU); x64_u8(&e, 0x2EU); x64_u8(&e, 0xC1U);
+          x64_u8(&e, 0x0FU); x64_u8(&e, 0x94U); x64_u8(&e, 0xC0U);
+          x64_u8(&e, 0x0FU); x64_u8(&e, 0x9BU); x64_u8(&e, 0xC1U);
+          x64_u8(&e, 0x20U); x64_u8(&e, 0xC8U);
+        }
+        x64_u8(&e, 0x48U); x64_u8(&e, 0x0FU); x64_u8(&e, 0xB6U); x64_u8(&e, 0xC0U);
+        x64_store_tval_kind(&e, dst, PUDU_VAL_BOOL);
+        x64_store_tval_q(&e, dst, 8U, 0);
+        pc++;
+        break;
+      }
+      default:
+        e.oom = 1;
+        break;
+    }
+  }
+
+  if (e.oom) return -1;
+
+  for (uint32_t i = 0; i < patch_count; i++) {
+    uint32_t off = patches[i].disp_off;
+    uint32_t tbc = patches[i].target_bc;
+    if (tbc >= bc_len) return -1;
+    int32_t rel = (int32_t)bc_to_off[tbc] - (int32_t)(off + 4U);
+    memcpy(buf + off, &rel, 4);
+  }
+
+  meta->hash = hash;
+  meta->bc_len = bc_len;
+  meta->mode = mode;
+  memcpy(meta->bc_copy, code, (size_t)bc_len * sizeof(uint64_t));
+
+  pudu_x64_tagged_fn fn = (pudu_x64_tagged_fn)(void *)buf;
+  return fn(vals, limit, fault_pc);
 }
 
 #endif

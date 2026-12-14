@@ -11,7 +11,7 @@
 #include "pudu_vm_ops.h"
 #include <string.h>
 
-static const char pudu_hex_digits[16] = "0123456789abcdef";
+static const char pudu_hex_digits[] = "0123456789abcdef";
 
 static inline uint64_t swar_has_json_special(uint64_t w) {
   return pudu_swar_has_ctrl(w)

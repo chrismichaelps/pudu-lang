@@ -1809,8 +1809,12 @@ int32_t pudu_vm_jit_exec_tagged(
     int64_t limit,
     int32_t * restrict fault_pc)
 {
+#if defined(__x86_64__) && (defined(__APPLE__) || defined(__linux__))
+  return pudu_vm_jit_exec_tagged_x64(code, vals, limit, fault_pc);
+#else
   (void)code; (void)vals; (void)limit; (void)fault_pc;
   return -1;
+#endif
 }
 
 int32_t pudu_vm_jit_exec(
