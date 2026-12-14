@@ -13,7 +13,7 @@ module Pudu.Eval.Vm.Tagged
   , taggedWrittenNames
   ) where
 
-import Data.Bits (shiftL, (.|.))
+import Data.Bits (shiftL, (.&.), (.|.))
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Unsafe as ByteString
 import Data.Foldable (toList)
@@ -123,7 +123,7 @@ opCmpLt, opCmpLe, opCmpGt, opCmpGe, opCmpEq, opCmpNe, opNot :: Word8
 opJz, opJnz, opJmp, opLoopBack :: Word8
 opBitAnd, opBitOr, opBitXor, opBitNot, opShl, opShr :: Word8
 opFadd, opFsub, opFmul, opFdiv, opFneg, opFcmpLt, opFcmpLe, opFcmpEq :: Word8
-opGetField, opArrayGet, opArrayLen, opStrLen, opStrEq, opArraySet :: Word8
+opGetField, opArrayGet, opArrayLen, opStrLen, opStrEq, opArraySet, opArrayPush :: Word8
 opHalt     = 0
 opMov      = 2
 opAdd      = 3
@@ -160,9 +160,10 @@ opFcmpEq   = 33
 opGetField = 38
 opArrayGet = 40
 opArrayLen = 41
-opStrLen   = 42
-opStrEq    = 43
-opArraySet = 44
+opStrLen      = 42
+opStrEq       = 43
+opArraySet    = 44
+opArrayPush   = 47
 
 encodeInsn :: Word8 -> Word16 -> Word16 -> Word16 -> Word64
 encodeInsn op dst s1 s2 =
@@ -205,6 +206,7 @@ data TaggedRegion = TaggedRegion
   , trWritten :: ![(Int, Text, TaggedKind)]
   , trWrittenNames :: !(Set Text)
   , trConsts :: ![(Int, TaggedConst)]
+  , trNeedsArena :: !Bool
   }
 
 taggedWrittenNames :: TaggedRegion -> Set Text
@@ -256,6 +258,7 @@ finishRegion sp layout st
             , trWritten = written
             , trWrittenNames = tWrites st
             , trConsts = consts
+            , trNeedsArena = any (\w -> fromIntegral (w .&. 0xFF) == opArrayPush) (tRevCode st)
             }
 
 planTaggedForArray
@@ -956,6 +959,16 @@ emitArraySetAssign sp outerKeys layout nm pos elemKind rhs st =
   case matchRemoveInsert nm rhs of
     Just (idxExpr, valExpr) -> lowerSet idxExpr valExpr
     Nothing -> case locatedValue rhs of
+      CallExpression (Located _ (MemberExpression (Located _ (NameExpression (recv :| []))) (Located _ "push"))) [valExpr]
+        | recv == nm -> do
+            vr <- emitExpr outerKeys layout valExpr st
+            pure $ case vr of
+              Just (rVal, kVal, st1)
+                | kVal == elemKind ->
+                    let st2 = tEmit (Just sp) opArrayPush (fromIntegral pos) rVal 0 st1
+                        w' = if Set.member nm outerKeys then Set.insert nm (tWrites st2) else tWrites st2
+                     in Just st2{tWrites = w'}
+              _ -> Nothing
       CallExpression (Located _ (MemberExpression (Located _ (NameExpression (_ :| []))) (Located _ "set")))
         [Located _ (UnaryExpression "&" (Located _ (NameExpression (argArr :| [])))), idxExpr, valExpr]
         | argArr == nm -> lowerSet idxExpr valExpr
@@ -1285,14 +1298,15 @@ withPackedValues valPtr ((idx, val) : rest) action = case val of
 
 executeTaggedRegion :: TaggedRegion -> Env -> [Value] -> Bool -> IO (Either (Eval Value) [(Text, Value)])
 executeTaggedRegion region env initial limited =
-  withArray (trCode region) $ \codePtr ->
+  let arenaSize = if trNeedsArena region then 262144 else 64
+   in withArray (trCode region) $ \codePtr ->
     allocaBytes (regCount * 16) $ \valPtr ->
-      allocaBytes 64 $ \arenaPtr ->
+      allocaBytes arenaSize $ \arenaPtr ->
         alloca $ \faultPcPtr ->
           withPackedValues valPtr (zip [0 ..] initial ++ strConsts) $ do
             mapM_ (\(i, c) -> pokeTaggedConst valPtr i c) (trConsts region)
             let limit = if limited then fromIntegral iterationLimit else (-1 :: Int64)
-            fault <- c_pudu_vm_exec_tagged codePtr valPtr (fromIntegral regCount) arenaPtr 64 limit faultPcPtr
+            fault <- c_pudu_vm_exec_tagged codePtr valPtr (fromIntegral regCount) arenaPtr (fromIntegral arenaSize) limit faultPcPtr
             case fault of
               0 -> do
                 finals <- mapM (\(pos, nm, k) -> (nm,) <$> peekTaggedSlot valPtr pos k) (trWritten region)

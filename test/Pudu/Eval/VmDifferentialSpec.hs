@@ -212,6 +212,10 @@ testVmAggregateDifferential = pure $ forAll genAggCase $ \(arrElems, recInt, rec
         , enc 3 6 2 3   -- r6 = len + arr[idx]
         , enc 44 0 5 6  -- arr[idx] = r6 (OP_ARRAY_SET)
         , enc 40 3 0 5  -- r3 = arr[idx] (read back mutated slot)
+        , enc 48 11 1 6 -- r11 = Variant(tag=1, payload=r6)
+        , enc 49 12 11 0 -- r12 = tag(r11)
+        , enc 50 13 11 0 -- r13 = payload(r11)
+        , enc 3 6 12 13 -- r6 = tag + payload
         , enc 0 0 0 0
         ]
   (fJit, pcJit, rJit) <- runAgg c_tagged_jit code arrElems recInt recFlt idx sA sB
@@ -252,7 +256,7 @@ testVmAggregateDifferential = pure $ forAll genAggCase $ \(arrElems, recInt, rec
     poke (castPtr (s `plusPtr` 8) :: Ptr (Ptr Word8)) (castPtr cptr)
   runAgg fn code xs ri rf idx sA sB =
     withArray code $ \cp ->
-      allocaBytes (11 * 16) $ \vp ->
+      allocaBytes (14 * 16) $ \vp ->
         allocaBytes (max 1 (length xs) * 16) $ \ap ->
           allocaBytes (2 * 16) $ \rp ->
             allocaBytes 64 $ \arena ->
@@ -275,7 +279,7 @@ testVmAggregateDifferential = pure $ forAll genAggCase $ \(arrElems, recInt, rec
                     pokeIntVal vp 5 idx
                     pokeStrVal vp 8 pA lA
                     pokeStrVal vp 9 pB lB
-                    f <- fn cp vp 11 arena 64 (-1) fp
+                    f <- fn cp vp 14 arena 64 (-1) fp
                     fpc <- peek fp
                     r2 <- peek (castPtr (vp `plusPtr` (2 * 16 + 8)) :: Ptr Int64)
                     r3 <- peek (castPtr (vp `plusPtr` (3 * 16 + 8)) :: Ptr Int64)

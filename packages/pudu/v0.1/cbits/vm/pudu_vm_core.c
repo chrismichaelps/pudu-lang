@@ -422,9 +422,13 @@ int32_t pudu_vm_exec_tagged_interp(
     &&t_array_len,   /* 41 */
     &&t_str_len,     /* 42 */
     &&t_str_eq,      /* 43 */
-    &&t_array_set,   /* 44 */
-    &&t_fsqrt,       /* 45 */
-    &&t_fabs         /* 46 */
+    &&t_array_set,    /* 44 */
+    &&t_fsqrt,        /* 45 */
+    &&t_fabs,         /* 46 */
+    &&t_array_push,   /* 47 */
+    &&t_make_variant, /* 48 */
+    &&t_get_tag,      /* 49 */
+    &&t_get_payload   /* 50 */
   };
 
 #define TFAULT() ((int32_t)((p - code) - 1))
@@ -584,6 +588,43 @@ t_fsqrt:
 t_fabs:
   fr[PUDU_DECODE_DST(insn)] = pudu_val_float(fabs(fr[PUDU_DECODE_SRC1(insn)].as.f));
   TDISPATCH();
+t_array_push: {
+  pudu_val_t *arr = &fr[PUDU_DECODE_DST(insn)];
+  if (PUDU_UNLIKELY(arr->kind != PUDU_VAL_ARRAY)) {
+    *fault_pc = TFAULT();
+    return PUDU_VM_BAD_OP;
+  }
+  uint32_t n = arr->len;
+  int in_arena = (arr->as.items != NULL &&
+    (const uint8_t *)arr->as.items >= arena.base &&
+    (const uint8_t *)arr->as.items < arena.base + arena.cap);
+  uint32_t is_pow2 = (n == 0U) || ((n & (n - 1U)) == 0U);
+  if (!in_arena || is_pow2 || n < 8U) {
+    uint32_t new_cap = (n < 8U) ? 8U : (n * 2U);
+    if (PUDU_UNLIKELY(new_cap <= n)) { *fault_pc = TFAULT(); return PUDU_VM_OOM; }
+    pudu_val_t *nbuf = (pudu_val_t *)pudu_arena_alloc(&arena, (size_t)new_cap * sizeof(pudu_val_t));
+    if (PUDU_UNLIKELY(!nbuf)) { *fault_pc = TFAULT(); return PUDU_VM_OOM; }
+    if (n > 0U && arr->as.items != NULL) memcpy(nbuf, arr->as.items, (size_t)n * sizeof(pudu_val_t));
+    arr->as.items = nbuf;
+  }
+  arr->as.items[n] = fr[PUDU_DECODE_SRC1(insn)];
+  arr->len = n + 1U;
+  TDISPATCH();
+}
+t_make_variant: {
+  pudu_val_t v;
+  v.kind = PUDU_VAL_VARIANT;
+  v.len  = (uint32_t)PUDU_DECODE_SRC1(insn);
+  v.as.i = fr[PUDU_DECODE_SRC2(insn)].as.i;
+  fr[PUDU_DECODE_DST(insn)] = v;
+  TDISPATCH();
+}
+t_get_tag:
+  fr[PUDU_DECODE_DST(insn)] = pudu_val_int((int64_t)fr[PUDU_DECODE_SRC1(insn)].len);
+  TDISPATCH();
+t_get_payload:
+  fr[PUDU_DECODE_DST(insn)] = pudu_val_int(fr[PUDU_DECODE_SRC1(insn)].as.i);
+  TDISPATCH();
 
 #undef TDISPATCH
 #undef TFAULT
@@ -684,6 +725,36 @@ t_fabs:
       }
       case PUDU_OP_FSQRT: fr[dst] = pudu_val_float(sqrt(fr[s1].as.f)); break;
       case PUDU_OP_FABS:  fr[dst] = pudu_val_float(fabs(fr[s1].as.f)); break;
+      case PUDU_OP_ARRAY_PUSH: {
+        pudu_val_t *arr = &fr[dst];
+        if (arr->kind != PUDU_VAL_ARRAY) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_BAD_OP; }
+        uint32_t n = arr->len;
+        int in_arena = (arr->as.items != NULL &&
+          (const uint8_t *)arr->as.items >= arena.base &&
+          (const uint8_t *)arr->as.items < arena.base + arena.cap);
+        uint32_t is_pow2 = (n == 0U) || ((n & (n - 1U)) == 0U);
+        if (!in_arena || is_pow2 || n < 8U) {
+          uint32_t new_cap = (n < 8U) ? 8U : (n * 2U);
+          if (new_cap <= n) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OOM; }
+          pudu_val_t *nbuf = (pudu_val_t *)pudu_arena_alloc(&arena, (size_t)new_cap * sizeof(pudu_val_t));
+          if (!nbuf) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_OOM; }
+          if (n > 0U && arr->as.items != NULL) memcpy(nbuf, arr->as.items, (size_t)n * sizeof(pudu_val_t));
+          arr->as.items = nbuf;
+        }
+        arr->as.items[n] = fr[s1];
+        arr->len = n + 1U;
+        break;
+      }
+      case PUDU_OP_MAKE_VARIANT: {
+        pudu_val_t v;
+        v.kind = PUDU_VAL_VARIANT;
+        v.len  = (uint32_t)s1;
+        v.as.i = fr[s2].as.i;
+        fr[dst] = v;
+        break;
+      }
+      case PUDU_OP_GET_TAG:     fr[dst] = pudu_val_int((int64_t)fr[s1].len); break;
+      case PUDU_OP_GET_PAYLOAD: fr[dst] = pudu_val_int(fr[s1].as.i); break;
       default: *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_BAD_OP;
     }
   }
