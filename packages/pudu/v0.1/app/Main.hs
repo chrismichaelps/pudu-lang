@@ -1394,6 +1394,7 @@ buildNativeProgram style path target emitCPath jsonOut requested = do
 toolchainDiagnostic :: Span -> ToolchainFailure -> Diagnostic
 toolchainDiagnostic spanValue failure = case failure of
   ToolchainNotFound searched -> Native.toolchainNotFound spanValue searched
+  ToolchainWrongTarget compiler target output -> Native.toolchainWrongTarget spanValue compiler target output
   ToolchainInvocation reason -> Native.toolchainInvocationFailed spanValue reason
   ToolchainTimedOut seconds -> Native.toolchainTimedOut spanValue seconds
   ToolchainRejected output -> Native.toolchainRejected spanValue output

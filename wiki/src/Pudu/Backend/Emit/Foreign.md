@@ -150,9 +150,10 @@ Validate aliases and receiver readiness while the run gate is held. Consume the 
 ## Settled constants (#1190)
 
 Before a wrapper is emitted, [[Backend Emit Foreign Settled]] answers whether a declaration
-of library `pudu_sys` is a constant of the target. A settled declaration emits a direct call to
-the inline function of [[Pudu Sys Constants]] in the runtime part `host_sys_constants`; no
-wrapper, no function pointer and no loader lookup is emitted for it. A program whose
+of library `pudu_sys` is a constant of the target. A settled declaration keeps its wrapper, and
+the wrapper calls the inline function of [[Pudu Sys Constants]] in the runtime part
+`host_sys_constants` where another declaration would take a function pointer from the loader.
+No function pointer, no function cache and no loader lookup is emitted for it. A program whose
 declarations are all settled needs neither the loader nor the system bridge unit.
 
 Resolved Grill Log: **Q:** Why not keep one call form for every constant? **A:** A constant

@@ -21,8 +21,9 @@
 #include <sys/resource.h>
 #endif
 
-/* A unit may use any subset. */
-#define PUDU_SYS_CONSTANT static inline __attribute__((unused))
+/* A unit may use any subset. The name's ending tells the unit splitter that
+ * every unit takes a copy. */
+#define PUDU_SYS_INLINE static inline __attribute__((unused))
 
 #if defined(_WIN32)
 #include <sys/types.h>
@@ -64,7 +65,7 @@ typedef socklen_t pudu_socklen_t;
 #define PUDU_ARCH_RISCV64 5
 #define PUDU_ARCH_RISCV32 6
 
-PUDU_SYS_CONSTANT int32_t pudu_sys_platform_os(void) {
+PUDU_SYS_INLINE int32_t pudu_sys_platform_os(void) {
 #if defined(__linux__)
   return PUDU_OS_LINUX;
 #elif defined(__APPLE__)
@@ -82,7 +83,7 @@ PUDU_SYS_CONSTANT int32_t pudu_sys_platform_os(void) {
 #endif
 }
 
-PUDU_SYS_CONSTANT int32_t pudu_sys_platform_arch(void) {
+PUDU_SYS_INLINE int32_t pudu_sys_platform_arch(void) {
 #if defined(__x86_64__) || defined(_M_X64)
   return PUDU_ARCH_X86_64;
 #elif defined(__aarch64__) || defined(_M_ARM64)
@@ -100,14 +101,14 @@ PUDU_SYS_CONSTANT int32_t pudu_sys_platform_arch(void) {
 #endif
 }
 
-PUDU_SYS_CONSTANT int32_t pudu_sys_is_little_endian(void) {
+PUDU_SYS_INLINE int32_t pudu_sys_is_little_endian(void) {
   const uint16_t probe = 0x0102U;
   const unsigned char *bytes = (const unsigned char *)&probe;
   return bytes[0] == 0x02U ? 1 : 0;
 }
 
 /* Query sizeof for target C and POSIX primitive types by selector id. */
-PUDU_SYS_CONSTANT int64_t pudu_sys_c_sizeof(int32_t kind) {
+PUDU_SYS_INLINE int64_t pudu_sys_c_sizeof(int32_t kind) {
   switch (kind) {
   case 0:  return (int64_t)sizeof(char);
   case 1:  return (int64_t)sizeof(short);
@@ -136,7 +137,7 @@ PUDU_SYS_CONSTANT int64_t pudu_sys_c_sizeof(int32_t kind) {
 }
 
 /* Query _Alignof for target C primitive types by selector id. */
-PUDU_SYS_CONSTANT int64_t pudu_sys_c_alignof(int32_t kind) {
+PUDU_SYS_INLINE int64_t pudu_sys_c_alignof(int32_t kind) {
   switch (kind) {
   case 0:  return (int64_t)_Alignof(char);
   case 1:  return (int64_t)_Alignof(short);
@@ -156,7 +157,7 @@ PUDU_SYS_CONSTANT int64_t pudu_sys_c_alignof(int32_t kind) {
 }
 
 /* Error codes by selector. */
-PUDU_SYS_CONSTANT int32_t pudu_sys_errno_const(int32_t which) {
+PUDU_SYS_INLINE int32_t pudu_sys_errno_const(int32_t which) {
   switch (which) {
   case 0:  return EPERM;
   case 1:  return ENOENT;
@@ -193,7 +194,7 @@ PUDU_SYS_CONSTANT int32_t pudu_sys_errno_const(int32_t which) {
   }
 }
 
-PUDU_SYS_CONSTANT int32_t pudu_sys_c_seek_const(int32_t which) {
+PUDU_SYS_INLINE int32_t pudu_sys_c_seek_const(int32_t which) {
   switch (which) {
   case 0: return SEEK_SET;
   case 1: return SEEK_CUR;
@@ -202,12 +203,12 @@ PUDU_SYS_CONSTANT int32_t pudu_sys_c_seek_const(int32_t which) {
   }
 }
 
-PUDU_SYS_CONSTANT int64_t pudu_sys_c_clocks_per_sec(void) {
+PUDU_SYS_INLINE int64_t pudu_sys_c_clocks_per_sec(void) {
   return (int64_t)CLOCKS_PER_SEC;
 }
 
 /* Target limits from <limits.h>. */
-PUDU_SYS_CONSTANT int64_t pudu_sys_c_limit(int32_t which) {
+PUDU_SYS_INLINE int64_t pudu_sys_c_limit(int32_t which) {
   switch (which) {
   case 0:  return (int64_t)CHAR_BIT;
   case 1:  return (int64_t)SCHAR_MIN;
@@ -227,7 +228,7 @@ PUDU_SYS_CONSTANT int64_t pudu_sys_c_limit(int32_t which) {
   }
 }
 
-PUDU_SYS_CONSTANT int32_t pudu_sys_posix_available(void) {
+PUDU_SYS_INLINE int32_t pudu_sys_posix_available(void) {
 #if !defined(_WIN32)
   return 1;
 #else
@@ -236,7 +237,7 @@ PUDU_SYS_CONSTANT int32_t pudu_sys_posix_available(void) {
 }
 
 /* POSIX constants by selector. */
-PUDU_SYS_CONSTANT int32_t pudu_sys_posix_const(int32_t which) {
+PUDU_SYS_INLINE int32_t pudu_sys_posix_const(int32_t which) {
 #if !defined(_WIN32)
   switch (which) {
   case 0:  return O_RDONLY;

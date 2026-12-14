@@ -10,15 +10,10 @@
 static _Thread_local void *pudu_ffi_scope;
 static _Thread_local int pudu_ffi_callback_faulted;
 
+/* A fault belongs to one foreign call, so a change of scope clears it. */
 void *pudu_ffi_swap_scope(void *scope) {
   void *previous = pudu_ffi_scope;
   pudu_ffi_scope = scope;
-  return previous;
-}
-
-/* Observe and clear the thread-local callback fault latch. */
-int pudu_ffi_callback_take_fault(void) {
-  int previous = pudu_ffi_callback_faulted;
   pudu_ffi_callback_faulted = 0;
   return previous;
 }
@@ -107,7 +102,7 @@ void pudu_ffi_dispatch_callback(const struct pudu_callback_adapter *adapter, voi
   if (adapter == NULL || result == NULL) return;
   int64_t integer = adapter->fallback_integer;
   double floating = adapter->fallback_double;
-  /* Once a callback faults on this thread, refuse cascading reentrant entries
+  /* Once a callback faults, refuse the rest of this foreign call's entries
    * and return the declared safe fallback without unwinding across C frames. */
   if (pudu_ffi_callback_faulted) {
     write_result(adapter->result_kind, result, integer, floating);

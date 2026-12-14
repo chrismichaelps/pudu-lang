@@ -12,7 +12,7 @@ aliases: [Backend Emit Foreign Settled]
 ## Purpose and interface
 
 Decides which foreign declarations of the system library `pudu_sys` are settled
-at compile time, and names the C expression that gives each one's value. A
+at compile time, and names the C function that gives each one's value. A
 settled declaration is a constant of the target platform: the native emitter
 writes a direct call to the inline function in
 [[Pudu Sys Constants]] instead of a loader lookup.
@@ -21,8 +21,9 @@ writes a direct call to the inline function in
 settledConstant :: CoreForeign -> Maybe Text
 ```
 
-`settledConstant` answers `Just` the C function call text for a declaration of
-library `pudu_sys` whose symbol is in the closed set, and `Nothing` otherwise.
+`settledConstant` answers `Just` the C function name, `pudu_sys_` followed by the
+symbol, for a declaration of library `pudu_sys` whose symbol is in the closed set,
+and `Nothing` otherwise.
 
 ## Algorithm and invariants
 
@@ -33,8 +34,9 @@ library `pudu_sys` whose symbol is in the closed set, and `Nothing` otherwise.
 - A declaration is settled only when its library is exactly `pudu_sys` and its
   symbol is one of those names. A symbol with the same name in another library
   is never settled.
-- The answer names the selector and its argument as written in the program's
-  declaration. No value is computed here; the value is the header's.
+- The answer is the C function name only. A selector is an ordinary argument of
+  the call, passed as the program wrote it; this module reads no argument. The
+  value is the header's.
 - A program whose foreign declarations are all settled reports no loader need,
   so the emitter omits the loader marker and the system bridge unit.
 
@@ -42,8 +44,9 @@ library `pudu_sys` whose symbol is in the closed set, and `Nothing` otherwise.
 
 - No table of values per platform. A value present here would drift from the
   headers, which the C compiler already reads.
-- No settling of a symbol that takes a handle, a pointer, or a value the
-  program computes at run time.
+- No settling of a symbol outside the closed set. A declaration with a
+  run-time selector is still settled: the selector is an ordinary argument, and
+  the C compiler folds the call only when the selector is a literal.
 - No prefix matching on symbol names.
 
 ## Dependencies and consumers

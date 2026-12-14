@@ -6,14 +6,17 @@
     Pure: no process, path or environment.
 -}
 module Pudu.Backend.Target.Desktop
-  ( DesktopArch (..)
+  ( CompilerCandidate (..)
+  , DesktopArch (..)
   , DesktopPlatform (..)
   , DesktopTarget (..)
   , compilerCandidates
-  , desktopGuard
   , desktopTargetNamed
   , desktopTargetNames
+  , hostCompiler
   , hostPlatform
+  , targetDescriber
+  , targetProbe
   ) where
 
 import Data.Map.Strict (Map)
@@ -130,27 +133,48 @@ hostPlatform system = Map.findWithDefault commonPlatform system hosts
  where
   hosts = Map.fromList [(platformSystem platform, platform) | platform <- [linuxGlibc, macOS, windows]]
 
-{-| Lines ending a unit that refuse a compiler building for something else.
-    They follow the unit's own headers, which name the C library. -}
-desktopGuard :: DesktopTarget -> Text
-desktopGuard target = Text.unlines
-  [ "#if !(" <> platformCondition (desktopPlatform target) <> " && " <> archCondition (desktopArch target) <> ")"
+{-| A unit only a compiler building for the target accepts. It includes a
+    library header, since that is what names the C library. -}
+targetProbe :: DesktopTarget -> Text
+targetProbe target = Text.unlines
+  [ "#include <stdlib.h>"
+  , "#if !(" <> platformCondition (desktopPlatform target) <> " && " <> archCondition (desktopArch target) <> ")"
   , "#error \"this C compiler does not build for " <> desktopTriple target <> "\""
   , "#endif"
   ]
 
-{-| The compilers to look for, in order, each with the arguments that select
-    the target, on a host of this system and architecture. -}
-compilerCandidates :: String -> String -> DesktopTarget -> [(String, [String])]
+{-| @Backend.Target.Desktop.CompilerCandidate — a compiler to look for, the
+    arguments that select the target, and the tool that describes the
+    libraries it links. -}
+data CompilerCandidate = CompilerCandidate
+  { candidateName :: !String
+  , candidateSelection :: ![String]
+  , candidateDescriber :: !String
+  }
+  deriving stock (Eq, Show)
+
+{-| The machine's own compiler, building for that machine. -}
+hostCompiler :: CompilerCandidate
+hostCompiler = CompilerCandidate{candidateName = "cc", candidateSelection = [], candidateDescriber = "pkg-config"}
+
+{-| The tool describing the libraries installed for a target. -}
+targetDescriber :: DesktopTarget -> String
+targetDescriber target = Text.unpack (desktopTriple target) <> "-pkg-config"
+
+{-| The compilers to look for, in order, on a host of this system and
+    architecture. The last may still build for another C library; the probe
+    decides. -}
+compilerCandidates :: String -> String -> DesktopTarget -> [CompilerCandidate]
 compilerCandidates system machine target =
-  [(Text.unpack (desktopTriple target) <> "-" <> tool, []) | tool <- ["gcc", "clang", "cc"]]
-    <> [("cc", selection) | system == platformSystem (desktopPlatform target), Just selection <- [native]]
+  [CompilerCandidate (Text.unpack (desktopTriple target) <> "-" <> tool) [] (targetDescriber target) | tool <- ["gcc", "clang", "cc"]]
+    <> [candidate | system == platformSystem (desktopPlatform target), Just candidate <- [native]]
  where
-  arch = archName (desktopArch target)
+  architecture = archName (desktopArch target)
   native
-    | system == "darwin" = Just ["-target", arch <> "-apple-macos" <> macOSMinimum]
-    | machine == arch = Just []
+    | machine == architecture = Just hostCompiler{candidateSelection = selection}
+    | system == "darwin" = Just hostCompiler{candidateSelection = selection, candidateDescriber = targetDescriber target}
     | otherwise = Nothing
+  selection = if system == "darwin" then ["-target", architecture <> "-apple-macos" <> macOSMinimum] else []
 
 {-| The first macOS release both architectures run. -}
 macOSMinimum :: String
