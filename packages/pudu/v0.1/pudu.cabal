@@ -714,6 +714,7 @@ library
     Pudu.Eval.Loop.Kernel
     Pudu.Eval.Loop.Step
     Pudu.Eval.Loop.Unboxed
+    Pudu.Eval.Vm.Tagged
     Pudu.Eval.WordMap
     Pudu.Runtime.Collection
     Pudu.Runtime.SeriesMap
@@ -820,7 +821,7 @@ executable pudu
   import:           warnings
   hs-source-dirs:   app
   main-is:          Main.hs
-  ghc-options:      -threaded -rtsopts "-with-rtsopts=-qn2 -AL32m"
+  ghc-options:      -threaded -rtsopts "-with-rtsopts=-qn2 -A16m -qg"
   build-depends:
     base >=4.20 && <4.23,
     containers >=0.6 && <0.8,

@@ -43,10 +43,12 @@ int64_t pudu_vm_json_escape(
   }
   if (i == len) return -1;
 
-  if (PUDU_UNLIKELY(!dst || dst_cap < src_len)) return -2;
+  if (PUDU_UNLIKELY(!dst || dst_cap <= 0 || dst_cap < src_len)) return -2;
+  size_t cap = (size_t)dst_cap;
 
   size_t out = 0;
   if (i > 0) {
+    if (PUDU_UNLIKELY(i > cap)) return -2;
     memcpy(dst, src, i);
     out = i;
   }
@@ -66,18 +68,20 @@ int64_t pudu_vm_json_escape(
       }
       if (i > run_start) {
         size_t chunk = i - run_start;
+        if (PUDU_UNLIKELY(chunk > cap - out)) return -2;
         memcpy(dst + out, src + run_start, chunk);
         out += chunk;
       }
       switch (c) {
-        case '\b': dst[out++] = '\\'; dst[out++] = 'b';  break;
-        case '\f': dst[out++] = '\\'; dst[out++] = 'f';  break;
-        case '\n': dst[out++] = '\\'; dst[out++] = 'n';  break;
-        case '\r': dst[out++] = '\\'; dst[out++] = 'r';  break;
-        case '\t': dst[out++] = '\\'; dst[out++] = 't';  break;
-        case '"':  dst[out++] = '\\'; dst[out++] = '"';  break;
-        case '\\': dst[out++] = '\\'; dst[out++] = '\\'; break;
+        case '\b': if (PUDU_UNLIKELY(2U > cap - out)) return -2; dst[out++] = '\\'; dst[out++] = 'b';  break;
+        case '\f': if (PUDU_UNLIKELY(2U > cap - out)) return -2; dst[out++] = '\\'; dst[out++] = 'f';  break;
+        case '\n': if (PUDU_UNLIKELY(2U > cap - out)) return -2; dst[out++] = '\\'; dst[out++] = 'n';  break;
+        case '\r': if (PUDU_UNLIKELY(2U > cap - out)) return -2; dst[out++] = '\\'; dst[out++] = 'r';  break;
+        case '\t': if (PUDU_UNLIKELY(2U > cap - out)) return -2; dst[out++] = '\\'; dst[out++] = 't';  break;
+        case '"':  if (PUDU_UNLIKELY(2U > cap - out)) return -2; dst[out++] = '\\'; dst[out++] = '"';  break;
+        case '\\': if (PUDU_UNLIKELY(2U > cap - out)) return -2; dst[out++] = '\\'; dst[out++] = '\\'; break;
         default:
+          if (PUDU_UNLIKELY(6U > cap - out)) return -2;
           dst[out++] = '\\';
           dst[out++] = 'u';
           dst[out++] = '0';
@@ -94,6 +98,7 @@ int64_t pudu_vm_json_escape(
 
   if (i > run_start) {
     size_t chunk = i - run_start;
+    if (PUDU_UNLIKELY(chunk > cap - out)) return -2;
     memcpy(dst + out, src + run_start, chunk);
     out += chunk;
   }

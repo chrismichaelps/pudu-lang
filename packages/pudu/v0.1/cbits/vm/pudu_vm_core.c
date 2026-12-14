@@ -17,6 +17,16 @@
 #include "pudu_vm_isa.h"
 #include "pudu_vm_ops.h"
 #include "pudu_vm_value.h"
+#include "pudu_vm_verify.h"
+
+int32_t pudu_vm_verify_chunk(
+    const uint64_t * restrict code,
+    uint32_t code_len,
+    uint32_t reg_cap,
+    uint32_t max_op)
+{
+  return pudu_vm_verify(code, code_len, reg_cap, max_op);
+}
 
 extern int32_t pudu_vm_jit_exec(
     const uint64_t * restrict code,
@@ -32,6 +42,18 @@ extern int32_t pudu_vm_jit_exec_call(
     uint32_t arity,
     int32_t * restrict fault_pc);
 
+extern int32_t pudu_vm_jit_exec_tagged(
+    const uint64_t * restrict code,
+    void * restrict vals,
+    int64_t limit,
+    int32_t * restrict fault_pc);
+
+int32_t pudu_vm_exec_interp(
+    const uint64_t * restrict code,
+    int64_t * restrict regs,
+    int64_t limit,
+    int32_t * restrict fault_pc);
+
 int32_t pudu_vm_exec(
     const uint64_t * restrict code,
     int64_t * restrict regs,
@@ -40,6 +62,15 @@ int32_t pudu_vm_exec(
 {
   int32_t jit_res = pudu_vm_jit_exec(code, regs, limit, fault_pc);
   if (PUDU_LIKELY(jit_res >= 0)) return jit_res;
+  return pudu_vm_exec_interp(code, regs, limit, fault_pc);
+}
+
+int32_t pudu_vm_exec_interp(
+    const uint64_t * restrict code,
+    int64_t * restrict regs,
+    int64_t limit,
+    int32_t * restrict fault_pc)
+{
 
   int64_t iters = 0;
   uint64_t insn;
@@ -300,6 +331,15 @@ op_shr: {
 #endif
 }
 
+int32_t pudu_vm_exec_tagged_interp(
+    const uint64_t * restrict code,
+    pudu_val_t * restrict vals,
+    uint32_t val_cap,
+    uint8_t * restrict arena_buf,
+    size_t arena_cap,
+    int64_t limit,
+    int32_t * restrict fault_pc);
+
 int32_t pudu_vm_exec_tagged(
     const uint64_t * restrict code,
     pudu_val_t * restrict vals,
@@ -309,6 +349,21 @@ int32_t pudu_vm_exec_tagged(
     int64_t limit,
     int32_t * restrict fault_pc)
 {
+  int32_t jit_res = pudu_vm_jit_exec_tagged(code, (void *)vals, limit, fault_pc);
+  if (PUDU_LIKELY(jit_res >= 0)) return jit_res;
+  return pudu_vm_exec_tagged_interp(code, vals, val_cap, arena_buf, arena_cap, limit, fault_pc);
+}
+
+int32_t pudu_vm_exec_tagged_interp(
+    const uint64_t * restrict code,
+    pudu_val_t * restrict vals,
+    uint32_t val_cap,
+    uint8_t * restrict arena_buf,
+    size_t arena_cap,
+    int64_t limit,
+    int32_t * restrict fault_pc)
+{
+
   pudu_arena_t arena;
   pudu_vm_stack_t stack;
   pudu_arena_init(&arena, arena_buf, arena_cap);
@@ -627,6 +682,14 @@ static inline uint32_t pudu_memo_hash2(int64_t k0, int64_t k1) {
 
 /* Unboxed int64_t register-window recursive call engine with computed-goto
  * dispatch, direct frame pointer `fr`, and generation-stamped pure memoization. */
+int32_t pudu_vm_exec_call_interp(
+    const uint64_t * restrict code,
+    int64_t * restrict regs,
+    uint32_t reg_cap,
+    uint32_t max_depth,
+    uint32_t arity,
+    int32_t * restrict fault_pc);
+
 int32_t pudu_vm_exec_call(
     const uint64_t * restrict code,
     int64_t * restrict regs,
@@ -639,6 +702,18 @@ int32_t pudu_vm_exec_call(
 
   int32_t jit_res = pudu_vm_jit_exec_call(code, regs, reg_cap, max_depth, arity, fault_pc);
   if (PUDU_LIKELY(jit_res >= 0)) return jit_res;
+  return pudu_vm_exec_call_interp(code, regs, reg_cap, max_depth, arity, fault_pc);
+}
+
+int32_t pudu_vm_exec_call_interp(
+    const uint64_t * restrict code,
+    int64_t * restrict regs,
+    uint32_t reg_cap,
+    uint32_t max_depth,
+    uint32_t arity,
+    int32_t * restrict fault_pc)
+{
+  if (max_depth > PUDU_VM_MAX_FRAMES) max_depth = PUDU_VM_MAX_FRAMES;
 
   uint64_t memo_gen = 0;
   if (arity == 1U || arity == 2U) {

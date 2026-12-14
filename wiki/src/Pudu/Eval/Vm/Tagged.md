@@ -1,0 +1,79 @@
+---
+type: module
+path: "@root/src/Pudu/Eval/Vm/Tagged.hs"
+fidelity: Active
+grammar: "[[grammar/haskell]]"
+tags: [module, runtime, performance]
+aliases: [Eval Vm Tagged]
+---
+
+# Eval Vm Tagged
+
+## Purpose and interface
+
+Layer 5 Haskell bridge for `pudu_vm_exec_tagged` (`cbits/vm/pudu_vm_core.c`),
+accelerating pure `while` and `for x in start..end` / `start..=end` loops that
+mix `Float64`, platform `Int`, and `Bool` values. When [[Eval Loop Unboxed]]
+declines a loop because it contains floating-point or boolean outer bindings or
+floating-point arithmetic, [[Eval Loop Kernel]] offers the region here before
+falling back to the boxed Haskell loop evaluator.
+
+```haskell
+data TaggedRegion
+taggedWrittenNames :: TaggedRegion -> Set Text
+planTaggedWhile :: Span -> Map Text (Int, TaggedKind) -> Located Expression -> Located Block -> Evaluator (Maybe TaggedRegion)
+planTaggedForRange :: Span -> Map Text (Int, TaggedKind) -> Maybe Text -> Int64 -> Int64 -> Bool -> Located Block -> Evaluator (Maybe TaggedRegion)
+executeTaggedRegion :: TaggedRegion -> Env -> [Value] -> Bool -> IO (Either (Eval Value) [(Text, Value)])
+classifyValue :: Value -> Maybe TaggedKind
+```
+
+## Algorithm and invariants
+
+- Outer bindings are classified by `classifyValue` into `KindInt`
+  (`IntValue PlatformSigned`), `KindFloat` (`FloatValue Float64Width`),
+  `KindBool` (`BoolValue`), `KindStr` (`StrValue`, read-only `==`/`!=`),
+  `KindArray` (homogeneous `ArrayValue` of scalar elements, read-only
+  `.length()` and `arr[i]`; `.get(i)` returns `Option[T]` and stays on the
+  general evaluator), or `KindRecord` (flat `RecordValue` of scalar fields,
+  read-only `rec.field`). Any other value kind rejects the region at plan time
+  so semantics remain identical to the general evaluator.
+- Both unresolved `IntegerValue` and typechecked `ResolvedInteger` literals
+  lower into `KindInt` constants; `StringValue` literals lower into `KindStr`
+  constants (`CStr`) packed as zero-copy UTF-8 slices alongside outer string
+  bindings.
+- Each virtual register occupies one 16-byte `pudu_val_t` slot
+  (`uint32_t kind`, `uint32_t len`, 8-byte `int64_t` / `double` payload) matching
+  `cbits/vm/pudu_vm_value.h`.
+- Constants (`Int64`, `Double`, `Bool`, `Text`) are hoisted into pre-populated
+  constant slots before loop entry; `Float64` comparisons `>`, `>=`, and `!=`
+  lower to operand-swapped `OP_FCMP_LT`, `OP_FCMP_LE`, and `OP_FCMP_EQ` +
+  `OP_NOT`.
+- Execution enters `pudu_vm_exec_tagged` (`cbits/vm/pudu_vm_core.c`), which
+  dispatches eligible `Float64`/`Int`/`Bool`/`Array`/`Record`/`Str` loops
+  directly to the ARM64 hardware JIT (`pudu_vm_jit_exec_tagged` in
+  `cbits/vm/pudu_vm_jit.c`, backed by the thread-local content-hashed JIT code
+  cache) and falls back cleanly to the computed-goto C11 engine on non-ARM64
+  targets.
+- Checked 64-bit integer overflow, divide-by-zero, and constant step-limit
+  faults map back to the exact `E7002`/`E7004`/`E7005` diagnostic and source
+  span.
+
+## Failures and negative logic
+
+Any unsupported expression, non-`Float64` float width, non-platform integer
+kind, `return`, nested loop, or function call rejects the region at plan time
+and falls back cleanly to the boxed kernel or general evaluator.
+
+## Dependencies and consumers
+
+Requires [[Eval Env]], [[Eval Value]], [[Float Literal]], [[Integer Literal]],
+[[Diagnostic Arithmetic]], [[Compile Time Limits]], and `pudu_vm_exec_tagged`
+in `cbits/vm/pudu_vm_core.c`. Consumed by [[Eval Loop Kernel]].
+
+## Resolved Grill Log
+
+- **Q:** Why a separate module instead of expanding `Unboxed.hs`? **A:**
+  `Unboxed.hs` owns the 8-byte unboxed `int64_t` register file and ARM64 JIT
+  loop/call engines; keeping the 16-byte `pudu_val_t` tagged planner separate
+  preserves strict file modularity and keeps both files concise. _Rejected:_
+  folding tagged `Float64`/`Bool` planning into `Unboxed.hs`.

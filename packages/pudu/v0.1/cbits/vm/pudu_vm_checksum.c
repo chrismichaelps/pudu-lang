@@ -10,6 +10,12 @@
 
 #include "pudu_vm_isa.h"
 
+#if defined(_WIN32)
+#include <windows.h>
+#else
+#include <pthread.h>
+#endif
+
 typedef enum {
   PUDU_CK_CRC32_IEEE       = 0,
   PUDU_CK_CRC32_CASTAGNOLI = 1,
@@ -21,10 +27,8 @@ typedef enum {
 static uint32_t crc32_ieee_table[256];
 static uint32_t crc32_cast_table[256];
 static uint64_t crc64_ecma_table[256];
-static volatile int tables_ready = 0;
 
-static void init_crc_tables(void) {
-  if (PUDU_LIKELY(tables_ready)) return;
+static void build_crc_tables(void) {
   for (uint32_t i = 0; i < 256U; i++) {
     uint32_t c1 = i;
     uint32_t c2 = i;
@@ -38,8 +42,24 @@ static void init_crc_tables(void) {
     crc32_cast_table[i] = c2;
     crc64_ecma_table[i] = c64;
   }
-  tables_ready = 1;
 }
+
+#if defined(_WIN32)
+static INIT_ONCE crc_tables_once = INIT_ONCE_STATIC_INIT;
+static BOOL CALLBACK init_crc_tables_win(PINIT_ONCE once, PVOID param, PVOID *ctx) {
+  (void)once; (void)param; (void)ctx;
+  build_crc_tables();
+  return TRUE;
+}
+static inline void init_crc_tables(void) {
+  InitOnceExecuteOnce(&crc_tables_once, init_crc_tables_win, NULL, NULL);
+}
+#else
+static pthread_once_t crc_tables_once = PTHREAD_ONCE_INIT;
+static inline void init_crc_tables(void) {
+  pthread_once(&crc_tables_once, build_crc_tables);
+}
+#endif
 
 uint64_t pudu_vm_checksum_update(
     int32_t kind,

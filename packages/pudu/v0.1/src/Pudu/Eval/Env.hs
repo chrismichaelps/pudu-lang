@@ -960,11 +960,11 @@ capturedFrames reachable = Evaluator $ \env -> do
     then do
       -- Mutable frames are snapshotted before they escape through a capture.
       kept <- mapM (fmap MapFrame . frameSnapshot) frames
-      pure (Done (Captured kept (envModuleDepth env)) env)
+      pure (Done (Captured kept (envFrameCount env) (envModuleDepth env)) env)
     else do
       let (locals, moduleScope) = splitAt localCount frames
       picked <- captureReachable locals reachable
-      let captured = Captured (MapFrame picked : moduleScope) (envModuleDepth env)
+      let captured = Captured (MapFrame picked : moduleScope) (envModuleDepth env + 1) (envModuleDepth env)
       pure (Map.size picked `seq` Done captured env)
  where
   {-| Read only the keys in `reachable` directly from local frames, innermost
@@ -997,7 +997,7 @@ withCaptured (Just captured) (Evaluator action) =
     let capFrames = capturedEnvironment captured
     outcome <- action env
       { envFrames = capFrames
-      , envFrameCount = length capFrames
+      , envFrameCount = capturedFrameCount captured
       , envModuleDepth = capturedModuleDepth captured
       }
     pure $ case outcome of
