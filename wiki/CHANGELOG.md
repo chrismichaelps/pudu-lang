@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-14 — Mobile builds carry the systems shim (#1192)
+
+- [[Backend Toolchain Shims]], [[Backend Toolchain Library]], [[Backend Toolchain Android]], [[Backend Toolchain Process]], [[Native Toolchain Host Sources]], and [[Backend Native Target Tests]]: move the portable C shims into a table of prebuilt records, each compiled to one object by the target's compiler and cached by content. Programs using the systems library link on iOS and Android, and Android static libraries carry the database shim. `invoke` is shared by the mobile builders, and `stageSources` writes packaged files at their relative paths.
+- [[Backend Toolchain Shims]]: the systems shim compiles at Android API level 24. The UTC timespec reads `clock_gettime(CLOCK_REALTIME)` and `getrandom` goes through `syscall(__NR_getrandom)` (`pudu_sys_c23.h`, `pudu_sys_platform.h`), replacing calls that need a higher level.
+
 ## 2026-12-14 — Desktop target triples and settled system constants (#1190)
 
 - [[Backend Desktop Target]], [[Backend Desktop Target Tests]], [[cross-targets]], and [[ADR-0035-desktop-target-triples]]: add the closed set of eight desktop triples with their aliases and four prebuilt platform records, a probe unit that only a compiler building for the triple accepts, and the compiler candidate records with the describer of their libraries. `pudu build --native --target <triple>` writes a desktop executable, with `.exe` for Windows.

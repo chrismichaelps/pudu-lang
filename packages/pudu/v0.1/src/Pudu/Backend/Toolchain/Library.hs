@@ -11,7 +11,6 @@ module Pudu.Backend.Toolchain.Library
   , LibraryRequest (..)
   , appleTools
   , compileLibrary
-  , invoke
   ) where
 
 import Control.Exception (finally, mask)
@@ -32,9 +31,9 @@ import Pudu.Backend.Ledger (Finding, Purpose (..), appleLedger, assess, isRefusa
 import Pudu.Backend.Target (AppleSdk (..), NativeTarget (..), TargetPlatform (..))
 import Pudu.Backend.Toolchain (compilerFlags)
 import Pudu.Backend.Toolchain.Cache (nativeKey, restoreNative, storeNative)
-import Pudu.Backend.Toolchain.HostSources (sqliteSourceMarker, sqliteSources)
 import Pudu.Backend.Toolchain.Probe (appleInstalled, findXcrun)
-import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), problemText, runTool, runToolOutput, timeoutSeconds, tryIO)
+import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), invoke, problemText, runToolOutput, timeoutSeconds, tryIO)
+import Pudu.Backend.Toolchain.Shims (compileShims)
 import System.Directory (doesDirectoryExist, doesFileExist, getHomeDirectory, listDirectory, removeDirectoryRecursive, renameFile)
 import System.Environment (lookupEnv)
 import System.FilePath (equalFilePath, takeDirectory, takeFileName, (</>))
@@ -93,20 +92,16 @@ compileApple request sdk = do
         optFlag = if devFast || (isSimulator && not optForce) then "-O0" else "-Os"
         sourcePath = directory </> "program.c"
         objectPath = directory </> "program.o"
-        sqlitePath = directory </> "pudu_sqlite.c"
-        sqliteObject = directory </> "sqlite.o"
-        needsSqlite = sqliteSourceMarker `Text.isInfixOf` librarySource request
         archivePath = directory </> "program.a"
         tlsFlags = maybe [] (\(include, _) -> ["-DPUDU_TLS_APPLE_TRUST", "-I", include]) tls
         archives = maybe [] snd tls
         targetFlags = ["-target", Text.unpack (appleTriple sdk), "-isysroot", root, optFlag, "-ffunction-sections", "-fdata-sections"]
-        sqliteFlags = ["-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-Os", "-ffunction-sections", "-fdata-sections"]
+        shimFlags = compilerFlags <> ["-target", Text.unpack (appleTriple sdk), "-isysroot", root, "-Os", "-ffunction-sections", "-fdata-sections"]
         frameworks = if null archives then [] else ["-framework", "Security", "-framework", "CoreFoundation"]
         links = ["-lz" | compressLibraryMarker `Text.isInfixOf` librarySource request] <> frameworks
-        objects = objectPath : [sqliteObject | needsSqlite]
         -- The device and simulator share an architecture. Linking verifies
         -- the provider's platform and minimum OS before publishing its archive.
-        checkProvider
+        checkProvider objects
           | null archives = pure (Right "")
           | otherwise = do
               linked <- invoke clang (targetFlags <> ["-dynamiclib", "-Wl,-fatal_warnings", "-o", directory </> "verify.dylib"]
@@ -116,11 +111,7 @@ compileApple request sdk = do
                   ("usable OpenSSL in PUDU_IOS_OPENSSL_PREFIX for this target:\n" <> detail))
                 other -> other
         archiveFlags = ["-no_warning_for_no_symbols" | not (null archives)]
-    written <- tryIO (do
-      ByteString.writeFile sourcePath (Encoding.encodeUtf8 (librarySource request))
-      if needsSqlite
-        then mapM_ (\(f, c) -> ByteString.writeFile (directory </> f) (Encoding.encodeUtf8 (Text.pack c))) sqliteSources
-        else pure ())
+    written <- tryIO (ByteString.writeFile sourcePath (Encoding.encodeUtf8 (librarySource request)))
     case written of
       Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
       Right () -> do
@@ -134,33 +125,20 @@ compileApple request sdk = do
             case res of
               Right w -> maybe (pure ()) (\k -> storeNative k objectPath w) progKey >> pure (Right w)
               Left err -> pure (Left err)
-        sqliteCompiled <- if not needsSqlite
-          then pure compiled
-          else either (pure . Left) (\w -> fmap (w <>) <$> compileSqliteObject clang (compilerFlags <> sqliteFlags) directory sqlitePath sqliteObject seconds) compiled
-        checked <- either (pure . Left) (\warnings -> fmap (warnings <>) <$> checkProvider) sqliteCompiled
-        archived <- either (pure . Left) (\warnings -> fmap (warnings,) <$> invoke archiver (["-static"] <> archiveFlags <> ["-o", archivePath] <> objects <> archives) seconds) checked
+        joined <- withShims clang shimFlags directory (librarySource request) seconds objectPath compiled
+        checked <- either (pure . Left) (\(objects, warnings) -> fmap (\extra -> (objects, warnings <> extra)) <$> checkProvider objects) joined
+        archived <- either (pure . Left) (\(objects, warnings) -> fmap (warnings,) <$> invoke archiver (["-static"] <> archiveFlags <> ["-o", archivePath] <> objects <> archives) seconds) checked
         case archived of
           Left failure -> pure (Left failure)
           Right (compilerOutput, archiverOutput) ->
             publishLibrary request archivePath directory links (libraryExports request)
               [compilerOutput, archiverOutput] findings
 
-{-| Compile the amalgamated SQLite object once per compiler, target flags, and
-    bundled source content, reusing the cached `.o` across subsequent builds. -}
-compileSqliteObject :: FilePath -> [String] -> FilePath -> FilePath -> FilePath -> Int -> IO (Either ToolchainFailure Text)
-compileSqliteObject clang flags directory sqlitePath sqliteObject seconds = do
-  let sourceKey = Text.intercalate "\0" [Text.pack f <> "\n" <> Text.pack c | (f, c) <- sqliteSources]
-  key <- nativeKey clang ("sqlite-obj" : flags) sourceKey
-  cached <- maybe (pure Nothing) (`restoreNative` sqliteObject) key
-  case cached of
-    Just warnings -> pure (Right warnings)
-    Nothing -> do
-      compiled <- invoke clang (flags <> ["-I", directory, "-c", sqlitePath, "-o", sqliteObject]) seconds
-      case compiled of
-        Left failure -> pure (Left failure)
-        Right warnings -> do
-          maybe (pure ()) (\k -> storeNative k sqliteObject warnings) key
-          pure (Right warnings)
+{-| The program's object followed by the objects of the shims it selects, once
+    the program itself compiled, with everything the compiles printed. -}
+withShims :: FilePath -> [String] -> FilePath -> Text -> Int -> FilePath -> Either ToolchainFailure Text -> IO (Either ToolchainFailure ([FilePath], Text))
+withShims clang flags directory source seconds objectPath = either (pure . Left) $ \warnings ->
+  fmap (\(shims, extra) -> (objectPath : shims, warnings <> extra)) <$> compileShims clang flags directory source seconds
 
 withLibraryStaging :: FilePath -> (FilePath -> IO (Either ToolchainFailure LibraryProducts)) -> IO (Either ToolchainFailure LibraryProducts)
 withLibraryStaging output build = mask $ \restore -> do
@@ -200,11 +178,6 @@ tlsProvider variable target source
  where
   missing = Left (ToolchainSdkMissing target
     ("OpenSSL for this target. Set " <> Text.pack variable <> " to its installation with include/openssl/ssl.h, lib/libssl.a, and lib/libcrypto.a"))
-
-invoke :: FilePath -> [String] -> Int -> IO (Either ToolchainFailure Text)
-invoke executable arguments seconds = do
-  ran <- tryIO (runTool executable arguments seconds)
-  pure (either (Left . ToolchainInvocation . problemText) id ran)
 
 {-| The system root, compiler and archiver of the target's SDK, each one line
     `xcrun` answers within the deadline, and the ledger's findings about the
@@ -302,29 +275,30 @@ compileAndroid request = do
           | null archives = []
           | otherwise = ["/* Call with the process JavaVM before running an Android TLS unit. */"
                         , "int pudu_program_android_enable_tls(void *vm);"]
-        combine
-          | null archives = pure (Right ("", objectPath))
+        combine objects
+          | null archives = pure (Right ("", objects))
           | otherwise = do
               -- The target link checks the provider's ABI and dependencies.
               -- The relocatable link folds its objects into the archive.
               let validation = directory </> "verify.so"
                   combined = directory </> "combined.o"
-              checked <- invoke clang (["-shared", "-Wl,--no-undefined", "-Wl,--fatal-warnings", "-o", validation, objectPath]
-                <> archives <> map Text.unpack links) seconds
+              checked <- invoke clang (["-shared", "-Wl,--no-undefined", "-Wl,--fatal-warnings", "-o", validation]
+                <> objects <> archives <> map Text.unpack links) seconds
               case checked of
                 Left (ToolchainRejected detail) -> pure (Left (ToolchainSdkMissing name
                   ("usable OpenSSL in PUDU_ANDROID_OPENSSL_PREFIX for this target:\n" <> detail)))
                 Left failure -> pure (Left failure)
-                Right warnings -> fmap (\extra -> (warnings <> extra, combined))
-                  <$> invoke clang (["-nostdlib", "-r", "-o", combined, objectPath, "-Wl,--whole-archive"]
+                Right warnings -> fmap (\extra -> (warnings <> extra, [combined]))
+                  <$> invoke clang (["-nostdlib", "-r", "-o", combined] <> objects <> ["-Wl,--whole-archive"]
                     <> archives <> ["-Wl,--no-whole-archive"]) seconds
     written <- tryIO (ByteString.writeFile sourcePath (Encoding.encodeUtf8 source))
     case written of
       Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
       Right () -> do
         compiled <- invoke clang (compilerFlags <> flags <> ["-fPIC", "-c", sourcePath, "-o", objectPath]) seconds
-        prepared <- either (pure . Left) (\warnings -> fmap (\(extra, object) -> (warnings <> extra, object)) <$> combine) compiled
-        archived <- either (pure . Left) (\(warnings, object) -> fmap (warnings <>) <$> invoke archiver ["rcs", archivePath, object] seconds) prepared
+        joined <- withShims clang (compilerFlags <> ["-fPIC"]) directory source seconds objectPath compiled
+        prepared <- either (pure . Left) (\(objects, warnings) -> fmap (\(extra, folded) -> (warnings <> extra, folded)) <$> combine objects) joined
+        archived <- either (pure . Left) (\(warnings, objects) -> fmap (warnings <>) <$> invoke archiver (["rcs", archivePath] <> objects) seconds) prepared
         case archived of
           Left failure -> pure (Left failure)
           Right warnings ->

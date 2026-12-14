@@ -47,6 +47,7 @@ aliases: [Backend Module Map]
   process is started.
 - [[Backend Ledger]] · [[Backend Ledger Spec]] — pure platform toolchain facts: Xcode floor and tested release, store rules, capabilities and triples (#926).
 - [[Backend Toolchain Probe]] — asks `xcrun` and `simctl` what is installed; pure parsers (#926).
+- [[Backend Toolchain Shims]] — portable C shim objects selected by a unit's markers and cached by content (#1192).
 
 - [[Compiler Lower]] — checked tree to [[Core IR]], with typed `E6001`
   refusals for everything the native subset does not carry.

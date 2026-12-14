@@ -29,6 +29,7 @@ data ToolchainFailure
 
 runToolOutput :: FilePath -> [String] -> Int -> IO (Either ToolchainFailure (Text, Text, Bool))
 runTool :: FilePath -> [String] -> Int -> IO (Either ToolchainFailure Text)
+invoke :: FilePath -> [String] -> Int -> IO (Either ToolchainFailure Text)
 timeoutSeconds :: IO Int
 tryIO :: IO a -> IO (Either IOException a)
 problemText :: IOException -> Text
@@ -43,6 +44,11 @@ list, no shell, its own process group, both pipes drained concurrently into one
 killed on POSIX when it expires, and bounded cleanup. Exit zero answers the
 captured output; nonzero is `ToolchainRejected` with it. `timeoutSeconds`
 reads `PUDU_CC_TIMEOUT` and defaults to 120.
+
+`invoke` is `runTool` with a start failure answered as `ToolchainInvocation`, so a
+missing or unstartable tool is a toolchain outcome rather than an exception. The mobile
+builders ([[Backend Toolchain Library]], [[Backend Toolchain Android]],
+[[Backend Toolchain Shims]]) share it.
 
 Resolved Grill Log: `runToolOutput` preserves stdout, stderr and truncation
 separately on success so SDK discovery can parse the path from stdout.

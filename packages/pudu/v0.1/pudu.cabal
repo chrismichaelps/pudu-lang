@@ -351,6 +351,7 @@ library
     Pudu.Backend.Permissions
     Pudu.Backend.Identity
     Pudu.Backend.Toolchain.Process
+    Pudu.Backend.Toolchain.Shims
     Pudu.Backend.Toolchain.Split
     Pudu.Compiler
     Pudu.Compiler.Constants

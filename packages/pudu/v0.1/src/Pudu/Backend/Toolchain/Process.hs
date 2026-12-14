@@ -11,6 +11,7 @@
 module Pudu.Backend.Toolchain.Process
   ( ToolchainFailure (..)
   , cleanup
+  , invoke
   , problemText
   , runTool
   , runToolOutput
@@ -73,6 +74,12 @@ data ToolchainFailure
 runTool :: FilePath -> [String] -> Int -> IO (Either ToolchainFailure Text)
 runTool executable arguments seconds =
   fmap renderToolOutput <$> runToolOutput executable arguments seconds
+
+{-| `runTool` with a failure to start answered as one of its outcomes. -}
+invoke :: FilePath -> [String] -> Int -> IO (Either ToolchainFailure Text)
+invoke executable arguments seconds = do
+  ran <- tryIO (runTool executable arguments seconds)
+  pure (either (Left . ToolchainInvocation . problemText) id ran)
 
 {-| Keep the output streams separate for callers that parse stdout. -}
 runToolOutput :: FilePath -> [String] -> Int -> IO (Either ToolchainFailure (Text, Text, Bool))
