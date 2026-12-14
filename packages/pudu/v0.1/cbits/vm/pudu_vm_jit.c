@@ -32,10 +32,10 @@
 
 #define JIT_CACHE_SLOTS  64U
 #define JIT_CACHE_MASK   (JIT_CACHE_SLOTS - 1U)
-#define JIT_SLOT_INSNS   2048U
+#define JIT_SLOT_INSNS   4096U
 #define JIT_SLOT_BYTES   (JIT_SLOT_INSNS * 4U)
 #define JIT_ARENA_BYTES  (JIT_CACHE_SLOTS * JIT_SLOT_BYTES)
-#define JIT_MAX_BC       512U
+#define JIT_MAX_BC       1024U
 #define JIT_MEMO_SLOTS   4096U
 
 typedef struct {
@@ -241,13 +241,27 @@ static inline uint32_t a64_str_x_hdr_x19_t(uint8_t rt, uint16_t vreg) {
 static inline uint32_t a64_ldr_x_off0(uint8_t rt, uint8_t rn) {
   return 0xF9400000U | (((uint32_t)(rn & 31U)) << 5) | (rt & 31U);
 }
+static inline uint32_t a64_str_x_off0(uint8_t rt, uint8_t rn) {
+  return 0xF9000000U | (((uint32_t)(rn & 31U)) << 5) | (rt & 31U);
+}
 static inline uint32_t a64_ldr_x_field(uint8_t rt, uint8_t rn, uint16_t idx) {
   uint32_t uimm = (uint32_t)idx * 2U + 1U;
   return 0xF9400000U | ((uimm & 0xFFFU) << 10) | (((uint32_t)(rn & 31U)) << 5) | (rt & 31U);
 }
+static inline uint32_t a64_str_x_field(uint8_t rt, uint8_t rn, uint16_t idx) {
+  uint32_t uimm = (uint32_t)idx * 2U + 1U;
+  return 0xF9000000U | ((uimm & 0xFFFU) << 10) | (((uint32_t)(rn & 31U)) << 5) | (rt & 31U);
+}
 static inline uint32_t a64_ldr_d_field(uint8_t dt, uint8_t rn, uint16_t idx) {
   uint32_t uimm = (uint32_t)idx * 2U + 1U;
   return 0xFD400000U | ((uimm & 0xFFFU) << 10) | (((uint32_t)(rn & 31U)) << 5) | (dt & 31U);
+}
+static inline uint32_t a64_str_d_field(uint8_t dt, uint8_t rn, uint16_t idx) {
+  uint32_t uimm = (uint32_t)idx * 2U + 1U;
+  return 0xFD000000U | ((uimm & 0xFFFU) << 10) | (((uint32_t)(rn & 31U)) << 5) | (dt & 31U);
+}
+static inline uint32_t a64_fmov_d_x(uint8_t dd, uint8_t rn) {
+  return 0x9E670000U | (((uint32_t)(rn & 31U)) << 5) | (dd & 31U);
 }
 static inline uint32_t a64_fadd(uint8_t dd, uint8_t dn, uint8_t dm) {
   return 0x1E602800U | ((uint32_t)dm << 16) | ((uint32_t)dn << 5) | dd;
@@ -1127,7 +1141,16 @@ int32_t pudu_vm_jit_exec_tagged(
     if (op == PUDU_OP_LOAD_IMM) {
       bc_len++;
       if (d >= 2047U) return -1;
-      if (d < 16U) { int_mask |= (1U << d); written_mask |= (1U << d); used_mask |= (1U << d); }
+      if (d < 16U) { written_mask |= (1U << d); used_mask |= (1U << d); }
+      continue;
+    }
+    if (op == PUDU_OP_ARRAY_SET) {
+      if (d >= 1024U || s1 >= 2047U || s2 >= 2047U) return -1;
+      if (d < 16U) agg_mask |= (1U << d);
+      if (s1 < 16U) { int_mask |= (1U << s1); used_mask |= (1U << s1); }
+      if (s1 < 64U) read_count[s1]++;
+      if (s2 < 16U && !(agg_mask & (1U << s2))) used_mask |= (1U << s2);
+      if (s2 < 64U) read_count[s2]++;
       continue;
     }
     if (op == PUDU_OP_GET_FIELD) {
@@ -1232,6 +1255,7 @@ int32_t pudu_vm_jit_exec_tagged(
       }
     }
   }
+  used_mask &= ~agg_mask;
   if ((float_mask & int_mask) != 0U || (agg_mask & (float_mask | int_mask)) != 0U) return -1;
 
   uint32_t *arena = jit_acquire_arena();
@@ -1296,9 +1320,14 @@ int32_t pudu_vm_jit_exec_tagged(
         pc++;
         break;
       case PUDU_OP_LOAD_IMM: {
-        uint8_t rd = dst_x_t(dst, 16);
-        emit_mov_imm64(&e, rd, code[pc + 1]);
-        commit_x_t(&e, dst, rd);
+        if (dst < 16U && (float_mask & (1U << dst))) {
+          emit_mov_imm64(&e, 16, code[pc + 1]);
+          emit32(&e, a64_fmov_d_x(hw_dreg(dst), 16));
+        } else {
+          uint8_t rd = dst_x_t(dst, 16);
+          emit_mov_imm64(&e, rd, code[pc + 1]);
+          commit_x_t(&e, dst, rd);
+        }
         pc += 2;
         break;
       }
@@ -1594,6 +1623,32 @@ int32_t pudu_vm_jit_exec_tagged(
         emit32(&e, a64_movz(rd, 0, 0));
         e.buf[br_done] = a64_b((int32_t)(e.len - br_done));
         commit_x_t(&e, dst, rd);
+        pc++;
+        break;
+      }
+      case PUDU_OP_ARRAY_SET: {
+        uint8_t rIdx = load_x_t(&e, s1, 16);
+        emit32(&e, a64_ldr_w_len_x19_t(17, dst));
+        emit32(&e, a64_cmp(rIdx, 17));
+        JIT_SKIP_IF(0x3 /* LO */, { emit_loop_fault_ret(&e, pc, PUDU_VM_INDEX_OOB); });
+        emit32(&e, a64_ldr_x_x19_t(17, dst));
+        emit32(&e, a64_add_lsl4(17, 17, rIdx));
+        if (s2 < 16U && (agg_mask & (1U << s2))) {
+          emit32(&e, a64_ldr_x_hdr_x19_t(28, s2));
+          emit32(&e, a64_str_x_off0(28, 17));
+          emit32(&e, a64_ldr_x_x19_t(28, s2));
+          emit32(&e, a64_str_x_field(28, 17, 0));
+        } else if (s2 < 16U && (float_mask & (1U << s2))) {
+          emit32(&e, a64_str_d_field(hw_dreg(s2), 17, 0));
+        } else if (s2 < 16U) {
+          emit32(&e, a64_str_x_field((uint8_t)s2, 17, 0));
+        } else {
+          emit32(&e, a64_ldr_x_hdr_x19_t(28, s2));
+          emit32(&e, a64_cmp_imm(28, 4));
+          JIT_SKIP_IF(0x3 /* LO */, { emit32(&e, a64_str_x_off0(28, 17)); });
+          emit32(&e, a64_ldr_x_x19_t(28, s2));
+          emit32(&e, a64_str_x_field(28, 17, 0));
+        }
         pc++;
         break;
       }

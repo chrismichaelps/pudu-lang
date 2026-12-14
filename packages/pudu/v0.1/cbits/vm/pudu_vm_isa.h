@@ -80,7 +80,7 @@ typedef enum {
   PUDU_OP_TAILCALL    = 35,
   PUDU_OP_RET         = 36,
 
-  /* Aggregate & string ops (37..43) */
+  /* Aggregate & string ops (37..44) */
   PUDU_OP_MAKE_RECORD = 37,
   PUDU_OP_GET_FIELD   = 38,
   PUDU_OP_SET_FIELD   = 39,
@@ -88,8 +88,9 @@ typedef enum {
   PUDU_OP_ARRAY_LEN   = 41,
   PUDU_OP_STR_LEN     = 42,
   PUDU_OP_STR_EQ      = 43,
+  PUDU_OP_ARRAY_SET   = 44,
 
-  PUDU_OP_COUNT       = 44
+  PUDU_OP_COUNT       = 45
 } pudu_vm_opcode_t;
 
 #define PUDU_DECODE_OP(w)   ((uint8_t)((w) & 0xFFU))

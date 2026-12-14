@@ -675,7 +675,7 @@ tryEvalPureIntFn closure bindings = Evaluator $ \env ->
               Done (Just (rRes, st1)) env1 ->
                 let st2 = recEmit Nothing opRet 0 rRes 0 st1
                     stride = recNextReg st2
-                    maxD = min 512 (callLimit - envDepth env1)
+                    maxD = min 4100 (callLimit - envDepth env1)
                     code = patchRecCalls stride (reverse (recRevCode st2)) (recCallSites st2)
                  in if stride <= 0 || stride > 64 || maxD <= 1 || recPc st2 >= 65535
                       then pure (Done Nothing env1)

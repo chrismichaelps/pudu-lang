@@ -35,17 +35,23 @@ classifyValue :: Value -> Maybe TaggedKind
   (`IntValue PlatformSigned`), `KindFloat` (`FloatValue Float64Width`),
   `KindBool` (`BoolValue`), `KindStr` (`StrValue`, read-only `==`/`!=`/`.isEmpty()`),
   `KindBytes` (`BytesValue`, read-only `.length()`, `.isEmpty()`, `==`/`!=`),
-  `KindArray` (homogeneous `ArrayValue` of scalar or `Str` elements, read-only
-  `.length()`, `.isEmpty()`, and `arr[i]`; `.get(i)` returns `Option[T]` and
-  stays on the general evaluator), `KindRecord` (flat `RecordValue` of scalar
-  fields carrying its nominal owner for method inlining, read-only `rec.field`),
-  or `KindTuple` (flat `TupleValue` of scalar elements, read-only `t[0]`, `t[1]`).
+  `KindArray` (homogeneous `ArrayValue` of scalar or `Str` elements, supporting
+  `.length()`, `.isEmpty()`, `arr[i]`, and in-place element update via
+  `OP_ARRAY_SET` for `arr = arr.remove(i).insert(i, v)` and direct 3-argument
+  setter wrappers; `.get(i)` returns `Option[T]` and stays on the general
+  evaluator), `KindRecord` (flat `RecordValue` of scalar fields carrying its
+  nominal owner for method inlining, read-only `rec.field`), or `KindTuple`
+  (flat `TupleValue` of scalar elements, read-only `t[0]`, `t[1]`).
   Any other value kind rejects the region at plan time so semantics remain
   identical to the general evaluator.
 - Pure non-async free helper functions and nominal record methods (`v.method(...)`)
-  inside tagged loops are inlined up to `maxInlineDepth = 4` when all argument
-  kinds classify cleanly, flattening helper and method calls directly into the
-  ARM64 loop body without allocating call frames.
+  inside tagged loops are inlined up to `maxInlineDepth = 4` (including early
+  `return expr` statements lowered to result-register moves and exit jumps)
+  when all argument kinds classify cleanly, flattening helper and method calls
+  directly into the ARM64 loop body without allocating call frames.
+- Non-empty homogeneous array literals (`[c1, c2, ...]`) lower into pre-packed
+  `CArray` constant slots (`KindArray`), enabling `for x in [c1, c2, ...]`
+  inside loops and inlined helpers.
 - Nested unlabeled `while`, `loop`, `for x in low..high` / `low..=high`, and
   `for x in arr` loops lower inline with scoped `break`/`continue` patch lists
   so multi-dimensional loops stay inside the ARM64 JIT without crossing the FFI

@@ -197,8 +197,8 @@ testVmBytecodeVerifier = pure $ ioProperty $ do
   c4 <- withArray [enc 2 8 0 0, enc 0 0 0 0] $ \cp -> c_verify cp 2 8 43  -- dst >= reg_cap -> 4
   c5 <- withArray [enc 18 0 0 5, enc 0 0 0 0] $ \cp -> c_verify cp 2 8 43 -- target OOB -> 5
   c6 <- withArray [enc 1 0 0 0, 42, enc 18 0 0 1, enc 0 0 0 0] $ \cp -> c_verify cp 4 8 43 -- jump into imm -> 5
-  c7 <- withArray [enc 2 0 1 0] $ \cp -> c_verify cp 1 8 43             -- no terminator -> 6
-  c8 <- withArray [enc 1 0 0 0, 42, enc 0 0 0 0] $ \cp -> c_verify cp 3 8 43 -- valid -> 0
+  c7 <- withArray [enc 2 0 1 0] $ \cp -> c_verify cp 1 8 44             -- no terminator -> 6
+  c8 <- withArray [enc 1 0 0 0, 42, enc 44 0 1 2, enc 0 0 0 0] $ \cp -> c_verify cp 4 8 44 -- valid -> 0
   pure ((c1, c2, c3, c4, c5, c6, c7, c8) === (1, 2, 3, 4, 5, 5, 6, 0))
 
 testVmAggregateDifferential :: IO Property
@@ -210,6 +210,8 @@ testVmAggregateDifferential = pure $ forAll genAggCase $ \(arrElems, recInt, rec
         , enc 40 3 0 5  -- r3 = arr[r5] (Int or OOB)
         , enc 38 4 1 (fromIntegral fIdx) -- r4 = rec.field[fIdx] (Int/Float or OOB)
         , enc 3 6 2 3   -- r6 = len + arr[idx]
+        , enc 44 0 5 6  -- arr[idx] = r6 (OP_ARRAY_SET)
+        , enc 40 3 0 5  -- r3 = arr[idx] (read back mutated slot)
         , enc 0 0 0 0
         ]
   (fJit, pcJit, rJit) <- runAgg c_tagged_jit code arrElems recInt recFlt idx sA sB

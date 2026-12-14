@@ -11,7 +11,7 @@
 #include "pudu_vm_isa.h"
 #include "pudu_vm_value.h"
 
-#define PUDU_VM_MAX_FRAMES 512U
+#define PUDU_VM_MAX_FRAMES 4100U
 
 typedef struct {
   const uint64_t *return_pc;

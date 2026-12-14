@@ -14,6 +14,7 @@ module Pudu.Eval.Vm.Tagged
   ) where
 
 import Data.Bits (shiftL, (.|.))
+import qualified Data.ByteString as BS
 import qualified Data.ByteString.Unsafe as ByteString
 import Data.Foldable (toList)
 import Data.Int (Int32, Int64)
@@ -122,7 +123,7 @@ opCmpLt, opCmpLe, opCmpGt, opCmpGe, opCmpEq, opCmpNe, opNot :: Word8
 opJz, opJnz, opJmp, opLoopBack :: Word8
 opBitAnd, opBitOr, opBitXor, opBitNot, opShl, opShr :: Word8
 opFadd, opFsub, opFmul, opFdiv, opFneg, opFcmpLt, opFcmpLe, opFcmpEq :: Word8
-opGetField, opArrayGet, opArrayLen, opStrLen, opStrEq :: Word8
+opGetField, opArrayGet, opArrayLen, opStrLen, opStrEq, opArraySet :: Word8
 opHalt     = 0
 opMov      = 2
 opAdd      = 3
@@ -161,6 +162,7 @@ opArrayGet = 40
 opArrayLen = 41
 opStrLen   = 42
 opStrEq    = 43
+opArraySet = 44
 
 encodeInsn :: Word8 -> Word16 -> Word16 -> Word16 -> Word64
 encodeInsn op dst s1 s2 =
@@ -174,6 +176,7 @@ data TaggedConst
   | CFloat !Double
   | CBool !Bool
   | CStr !Text
+  | CArray ![TaggedConst]
   deriving stock (Eq, Ord)
 
 data TState = TState
@@ -187,10 +190,12 @@ data TState = TState
   , tContinues :: ![Int]
   , tInlineDepth :: !Int
   , tAllowCtrl :: !Bool
+  , tReturnDst :: !(Maybe (Word16, Maybe TaggedKind))
+  , tReturnJumps :: ![Int]
   }
 
 initTState :: Int -> TState
-initTState baseRegs = TState [] 0 baseRegs Map.empty Set.empty Map.empty [] [] 4 True
+initTState baseRegs = TState [] 0 baseRegs Map.empty Set.empty Map.empty [] [] 4 True Nothing []
 
 data TaggedRegion = TaggedRegion
   { trCode :: ![Word64]
@@ -425,6 +430,13 @@ emitExpr outerKeys layout (Located sp expr) st = case expr of
             (r, st1) <- tConst (CInt (fromInteger n)) st
             pure (r, KindInt, st1)
       _ -> Nothing
+  ArrayExpression elems@(_ : _) -> do
+    mConstElems <- traverse evalConstElem elems
+    pure $ case sequence mConstElems of
+      Just ((c0, k0) : rest) | all ((== k0) . snd) rest -> do
+        (r, st1) <- tConst (CArray (c0 : map fst rest)) st
+        pure (r, KindArray k0, st1)
+      _ -> Nothing
   NameExpression (nm :| []) -> pure $ do
     (pos, k) <- Map.lookup nm layout
     pure (fromIntegral pos, k, st)
@@ -658,11 +670,31 @@ emitInlinedMethodCall outerKeys layout recvExpr methodName args st = do
                           innerLayout = Map.fromList (zip paramNames (map (\(r, k) -> (fromIntegral r, k)) allPairs))
                           prevDepth = tInlineDepth st1
                           prevCtrl = tAllowCtrl st1
-                          stCall = st1{tInlineDepth = prevDepth - 1, tAllowCtrl = False}
-                      res <- case body of
-                        ExpressionBody expr -> emitExpr Set.empty innerLayout expr stCall
-                        BlockBody blk -> emitBlockVal Set.empty innerLayout blk stCall
-                      pure $ (\(r, k, st2) -> (r, k, st2{tInlineDepth = prevDepth, tAllowCtrl = prevCtrl})) <$> res
+                          prevRetDst = tReturnDst st1
+                          prevRetJumps = tReturnJumps st1
+                      case body of
+                        ExpressionBody expr -> do
+                          let stCall = st1{tInlineDepth = prevDepth - 1, tAllowCtrl = False, tReturnDst = Nothing, tReturnJumps = []}
+                          res <- emitExpr Set.empty innerLayout expr stCall
+                          pure $ (\(r, k, st2) -> (r, k, st2{tInlineDepth = prevDepth, tAllowCtrl = prevCtrl, tReturnDst = prevRetDst, tReturnJumps = prevRetJumps})) <$> res
+                        BlockBody blk -> case tAlloc st1 of
+                          Nothing -> pure Nothing
+                          Just (rRet, st1') -> do
+                            let stCall = st1'{tInlineDepth = prevDepth - 1, tAllowCtrl = False, tReturnDst = Just (rRet, Nothing), tReturnJumps = []}
+                            res <- emitBlockVal Set.empty innerLayout blk stCall
+                            pure $ case res of
+                              Just (rFinal, kFinal, st2) ->
+                                let okKind = case tReturnDst st2 of
+                                      Just (_, Just kPrev) -> kPrev == kFinal
+                                      _ -> True
+                                 in if not okKind
+                                      then Nothing
+                                      else
+                                        let st3 = tEmit Nothing opMov rRet rFinal 0 st2
+                                            exitPc = tPc st3
+                                            st4 = foldl (\acc pc -> tPatchJump pc opJmp 0 exitPc acc) st3 (tReturnJumps st3)
+                                         in Just (rRet, kFinal, st4{tInlineDepth = prevDepth, tAllowCtrl = prevCtrl, tReturnDst = prevRetDst, tReturnJumps = prevRetJumps})
+                              Nothing -> Nothing
             _ -> pure Nothing
         _ -> pure Nothing
  where
@@ -709,11 +741,31 @@ emitInlinedCall outerKeys layout fnName args st = do
                       innerLayout = Map.fromList (zip paramNames (map (\(r, k) -> (fromIntegral r, k)) argPairs))
                       prevDepth = tInlineDepth st1
                       prevCtrl = tAllowCtrl st1
-                      stCall = st1{tInlineDepth = prevDepth - 1, tAllowCtrl = False}
-                  res <- case body of
-                    ExpressionBody expr -> emitExpr Set.empty innerLayout expr stCall
-                    BlockBody blk -> emitBlockVal Set.empty innerLayout blk stCall
-                  pure $ (\(r, k, st2) -> (r, k, st2{tInlineDepth = prevDepth, tAllowCtrl = prevCtrl})) <$> res
+                      prevRetDst = tReturnDst st1
+                      prevRetJumps = tReturnJumps st1
+                  case body of
+                    ExpressionBody expr -> do
+                      let stCall = st1{tInlineDepth = prevDepth - 1, tAllowCtrl = False, tReturnDst = Nothing, tReturnJumps = []}
+                      res <- emitExpr Set.empty innerLayout expr stCall
+                      pure $ (\(r, k, st2) -> (r, k, st2{tInlineDepth = prevDepth, tAllowCtrl = prevCtrl, tReturnDst = prevRetDst, tReturnJumps = prevRetJumps})) <$> res
+                    BlockBody blk -> case tAlloc st1 of
+                      Nothing -> pure Nothing
+                      Just (rRet, st1') -> do
+                        let stCall = st1'{tInlineDepth = prevDepth - 1, tAllowCtrl = False, tReturnDst = Just (rRet, Nothing), tReturnJumps = []}
+                        res <- emitBlockVal Set.empty innerLayout blk stCall
+                        pure $ case res of
+                          Just (rFinal, kFinal, st2) ->
+                            let okKind = case tReturnDst st2 of
+                                  Just (_, Just kPrev) -> kPrev == kFinal
+                                  _ -> True
+                             in if not okKind
+                                  then Nothing
+                                  else
+                                    let st3 = tEmit Nothing opMov rRet rFinal 0 st2
+                                        exitPc = tPc st3
+                                        st4 = foldl (\acc pc -> tPatchJump pc opJmp 0 exitPc acc) st3 (tReturnJumps st3)
+                                     in Just (rRet, kFinal, st4{tInlineDepth = prevDepth, tAllowCtrl = prevCtrl, tReturnDst = prevRetDst, tReturnJumps = prevRetJumps})
+                          Nothing -> Nothing
         _ -> pure Nothing
  where
   emitArgs cur [] = pure (Just ([], cur))
@@ -801,15 +853,29 @@ emitBlock outerKeys layout (Located _ (Block stmts mRes)) st =
       let pc = tPc cur
           st1 = tEmit Nothing opJmp 0 0 0 cur
        in go lay st1{tContinues = pc : tContinues st1} rest
+    ReturnStatement (Just retExpr)
+      | Just (rRet, mPrevKind) <- tReturnDst cur -> do
+          res <- emitExpr outerKeys lay retExpr cur
+          case res of
+            Just (rVal, kVal, st1)
+              | isScalarKind kVal, maybe True (== kVal) mPrevKind ->
+                  let st2 = tEmit Nothing opMov rRet rVal 0 st1
+                      jmpPc = tPc st2
+                      st3 = tEmit Nothing opJmp 0 0 0 st2
+                   in go lay st3{tReturnDst = Just (rRet, Just kVal), tReturnJumps = jmpPc : tReturnJumps st3} rest
+            _ -> pure Nothing
     DeclarationStatement (Located _ (BindingDeclaration _ _ (Located _ nm) _ rhs _)) -> do
       res <- emitExpr outerKeys lay rhs cur
       case res of
         Nothing -> pure Nothing
-        Just (rVal, k, st1) -> case tAlloc st1 of
-          Nothing -> pure Nothing
-          Just (rSlot, st2) ->
-            let st3 = tEmit Nothing opMov rSlot rVal 0 st2
-             in go (Map.insert nm (fromIntegral rSlot, k) lay) st3 rest
+        Just (rVal, k, st1)
+          | isScalarKind k -> case tAlloc st1 of
+              Nothing -> pure Nothing
+              Just (rSlot, st2) ->
+                let st3 = tEmit Nothing opMov rSlot rVal 0 st2
+                 in go (Map.insert nm (fromIntegral rSlot, k) lay) st3 rest
+          | otherwise ->
+              go (Map.insert nm (fromIntegral rVal, k) lay) st1 rest
     _ -> pure Nothing
 
 binderNameOf :: Located Pattern -> Maybe (Maybe Text)
@@ -839,6 +905,85 @@ compoundOp op = case op of
   "%=" -> Just "%"
   _    -> Nothing
 
+evalConstElem :: Located Expression -> Evaluator (Maybe (TaggedConst, TaggedKind))
+evalConstElem (Located sp e) = case e of
+  LiteralExpression (Tree.BoolValue b) -> pure (Just (CBool b, KindBool))
+  LiteralExpression (Tree.StringValue txt) -> pure (Just (CStr txt, KindStr))
+  LiteralExpression (Tree.FloatValue raw) -> pure $ case parseFloatLiteral raw of
+    Just ParsedFloat{parsedFloatFits = True, parsedFloatWidth = Float64Width, parsedFloatValue = d} ->
+      Just (CFloat d, KindFloat)
+    _ -> Nothing
+  LiteralExpression (Tree.ResolvedInteger PlatformSigned n)
+    | n >= toInteger (minBound :: Int64), n <= toInteger (maxBound :: Int64) ->
+        pure (Just (CInt (fromInteger n), KindInt))
+  LiteralExpression lit@(Tree.IntegerValue _) -> do
+    selected <- integerKindAt sp
+    pure $ case integerLiteralValue selected lit of
+      IntValue PlatformSigned n
+        | n >= toInteger (minBound :: Int64), n <= toInteger (maxBound :: Int64) ->
+            Just (CInt (fromInteger n), KindInt)
+      _ -> Nothing
+  _ -> pure Nothing
+
+matchRemoveInsert :: Text -> Located Expression -> Maybe (Located Expression, Located Expression)
+matchRemoveInsert target (Located _ expr) = case expr of
+  CallExpression
+    (Located _ (MemberExpression
+      (Located _ (CallExpression
+        (Located _ (MemberExpression (Located _ (NameExpression (recv :| []))) (Located _ "remove")))
+        [idx1]))
+      (Located _ "insert")))
+    [idx2, valExpr]
+    | recv == target, locatedValue idx1 == locatedValue idx2 -> Just (idx1, valExpr)
+  _ -> Nothing
+
+isSetHelperBody :: Text -> Text -> Text -> FunctionBody -> Bool
+isSetHelperBody pArr pIdx pVal body = case body of
+  ExpressionBody e -> matchesBody e
+  BlockBody (Located _ (Block [] (Just e))) -> matchesBody e
+  _ -> False
+ where
+  matchesBody e = case matchRemoveInsert pArr e of
+    Just (Located _ (NameExpression (i :| [])), Located _ (NameExpression (v :| []))) ->
+      i == pIdx && v == pVal
+    _ -> False
+
+emitArraySetAssign
+  :: Span -> Set Text -> Map Text (Int, TaggedKind)
+  -> Text -> Int -> TaggedKind -> Located Expression -> TState
+  -> Evaluator (Maybe TState)
+emitArraySetAssign sp outerKeys layout nm pos elemKind rhs st =
+  case matchRemoveInsert nm rhs of
+    Just (idxExpr, valExpr) -> lowerSet idxExpr valExpr
+    Nothing -> case locatedValue rhs of
+      CallExpression (Located _ (NameExpression (fnName :| []))) [Located _ (NameExpression (argArr :| [])), idxExpr, valExpr]
+        | argArr == nm, not (Map.member fnName layout) -> do
+            found <- lookupName fnName
+            case found of
+              Just (FunctionValue closure)
+                | let fn = closureFunction closure
+                , not (functionAsync fn)
+                , null (closureWitnesses closure)
+                , [p0, p1, p2] <- map (locatedValue . parameterName . locatedValue) (functionParameters fn)
+                , Just (Located _ body) <- functionBody fn
+                , isSetHelperBody p0 p1 p2 body -> lowerSet idxExpr valExpr
+              _ -> pure Nothing
+      _ -> pure Nothing
+ where
+  lowerSet idxExpr valExpr = do
+    ix <- emitExpr outerKeys layout idxExpr st
+    case ix of
+      Just (rIdx, KindInt, st1) -> do
+        vr <- emitExpr outerKeys layout valExpr st1
+        pure $ case vr of
+          Just (rVal, kVal, st2)
+            | kVal == elemKind ->
+                let st3 = tEmit (Just sp) opArraySet (fromIntegral pos) rIdx rVal st2
+                    w' = if Set.member nm outerKeys then Set.insert nm (tWrites st3) else tWrites st3
+                 in Just st3{tWrites = w'}
+          _ -> Nothing
+      _ -> pure Nothing
+
 emitStmtExpr
   :: Set Text -> Map Text (Int, TaggedKind) -> Located Expression -> TState
   -> Evaluator (Maybe TState)
@@ -867,6 +1012,9 @@ emitStmtExpr outerKeys layout located@(Located _ expr) st = case expr of
               let st2 = tEmit Nothing opMov (fromIntegral pos) rVal 0 st1
                   w' = if Set.member nm outerKeys then Set.insert nm (tWrites st2) else tWrites st2
                in Just st2{tWrites = w'}
+  BinaryExpression (Located _ (NameExpression (nm :| []))) "=" rhs
+    | Just (pos, KindArray elemKind) <- Map.lookup nm layout ->
+        emitArraySetAssign (locatedSpan located) outerKeys layout nm pos elemKind rhs st
   LoopExpression Nothing body -> do
     let prevBreaks = tBreaks st
         prevContinues = tContinues st
@@ -1040,10 +1188,20 @@ pokeTaggedConst base idx c = case c of
   CInt i   -> pokeTaggedSlot base idx (IntValue PlatformSigned (toInteger i))
   CFloat d -> pokeTaggedSlot base idx (FloatValue Float64Width d)
   CStr _   -> pure ()
+  CArray _ -> pure ()
+
+constToValue :: TaggedConst -> Value
+constToValue c = case c of
+  CBool b   -> BoolValue b
+  CInt i    -> IntValue PlatformSigned (toInteger i)
+  CFloat d  -> FloatValue Float64Width d
+  CStr txt  -> StrValue txt
+  CArray cs -> ArrayValue (Seq.fromList (map constToValue cs))
 
 peekTaggedSlot :: Ptr Word8 -> Int -> TaggedKind -> IO Value
 peekTaggedSlot base idx k = do
-  let payload = base `plusPtr` (idx * 16 + 8)
+  let slot = base `plusPtr` (idx * 16)
+      payload = slot `plusPtr` 8
   case k of
     KindBool -> do
       v <- peek (castPtr payload :: Ptr Int64)
@@ -1054,6 +1212,22 @@ peekTaggedSlot base idx k = do
     KindFloat -> do
       d <- peek (castPtr payload :: Ptr Double)
       pure (FloatValue Float64Width d)
+    KindStr -> do
+      len <- peek (castPtr (slot `plusPtr` 4) :: Ptr Word32)
+      ptr <- peek (castPtr payload :: Ptr (Ptr Word8))
+      if len == 0 || ptr == nullPtr
+        then pure (StrValue Text.empty)
+        else do
+          bs <- BS.packCStringLen (castPtr ptr, fromIntegral len)
+          pure (StrValue (Encoding.decodeUtf8 bs))
+    KindArray ek -> do
+      len <- peek (castPtr (slot `plusPtr` 4) :: Ptr Word32)
+      buf <- peek (castPtr payload :: Ptr (Ptr Word8))
+      if len == 0 || buf == nullPtr
+        then pure (ArrayValue Seq.empty)
+        else do
+          elems <- mapM (\i -> peekTaggedSlot buf i ek) [0 .. fromIntegral len - 1]
+          pure (ArrayValue (Seq.fromList elems))
     _ -> pure UnitValue
 
 withPackedValues :: Ptr Word8 -> [(Int, Value)] -> IO a -> IO a
@@ -1127,7 +1301,11 @@ executeTaggedRegion region env initial limited =
                 pure (Left stopped)
  where
   regCount = max 1 (max (length initial) (trRegCount region))
-  strConsts = [(i, StrValue txt) | (i, CStr txt) <- trConsts region]
+  strConsts =
+    [ (i, constToValue c)
+    | (i, c) <- trConsts region
+    , case c of CStr _ -> True; CArray _ -> True; _ -> False
+    ]
 
 faultToEval :: Env -> Span -> Int32 -> IO (Eval Value)
 faultToEval env sp code =
