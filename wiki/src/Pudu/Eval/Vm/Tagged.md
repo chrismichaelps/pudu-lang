@@ -30,9 +30,12 @@ classifyValue :: Value -> Maybe TaggedKind
 ## Algorithm and invariants
 
 - Outer bindings are classified by `classifyValue` into `KindInt`
-  (`IntValue PlatformSigned`), `KindFloat` (`FloatValue Float64Width`), or
-  `KindBool` (`BoolValue`). Any other value kind rejects the region at plan
-  time so semantics remain identical to the general evaluator.
+  (`IntValue PlatformSigned`), `KindFloat` (`FloatValue Float64Width`),
+  `KindBool` (`BoolValue`), `KindStr` (`StrValue`, read-only `==`/`!=`),
+  `KindArray` (homogeneous `ArrayValue` of scalar elements, read-only
+  `.length()`, `.get(i)`, and `arr[i]`), or `KindRecord` (flat `RecordValue`
+  of scalar fields, read-only `rec.field`). Any other value kind rejects the
+  region at plan time so semantics remain identical to the general evaluator.
 - Each virtual register occupies one 16-byte `pudu_val_t` slot
   (`uint32_t kind`, `uint32_t len`, 8-byte `int64_t` / `double` payload) matching
   `cbits/vm/pudu_vm_value.h`.

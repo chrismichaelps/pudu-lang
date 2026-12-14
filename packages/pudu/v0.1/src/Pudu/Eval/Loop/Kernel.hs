@@ -510,7 +510,12 @@ readsOf (Located _ expression) = case expression of
   NameExpression (name :| []) -> Set.singleton name
   UnaryExpression _ operand -> readsOf operand
   BinaryExpression left _ right -> readsOf left <> readsOf right
-  CallExpression _ arguments -> Set.unions (map readsOf arguments)
+  CallExpression callee arguments ->
+    let recv = case callee of
+          Located _ (MemberExpression target _) -> readsOf target
+          _ -> Set.empty
+     in recv <> Set.unions (map readsOf arguments)
+  MemberExpression target _ -> readsOf target
   IndexExpression target index -> readsOf target <> readsOf index
   MultiIndexExpression target indices -> foldMap readsOf (target : indices)
   BlockExpression block -> readsOfBlock block

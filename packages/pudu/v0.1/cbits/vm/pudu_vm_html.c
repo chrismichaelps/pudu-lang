@@ -45,10 +45,12 @@ int64_t pudu_vm_html_escape(
   }
   if (i == len) return -1; /* Clean input — zero-copy fast path! */
 
-  if (PUDU_UNLIKELY(!dst || dst_cap < src_len)) return -2;
+  if (PUDU_UNLIKELY(!dst || dst_cap <= 0 || dst_cap < src_len)) return -2;
+  size_t cap = (size_t)dst_cap;
 
   size_t out = 0;
   if (i > 0) {
+    if (PUDU_UNLIKELY(i > cap)) return -2;
     memcpy(dst, src, i);
     out = i;
   }
@@ -75,9 +77,11 @@ int64_t pudu_vm_html_escape(
       }
       if (i > run_start) {
         size_t chunk = i - run_start;
+        if (PUDU_UNLIKELY(chunk > cap - out)) return -2;
         memcpy(dst + out, src + run_start, chunk);
         out += chunk;
       }
+      if (PUDU_UNLIKELY(ent_len > cap - out)) return -2;
       memcpy(dst + out, ent, ent_len);
       out += ent_len;
       i++;
@@ -88,6 +92,7 @@ int64_t pudu_vm_html_escape(
 
   if (i > run_start) {
     size_t chunk = i - run_start;
+    if (PUDU_UNLIKELY(chunk > cap - out)) return -2;
     memcpy(dst + out, src + run_start, chunk);
     out += chunk;
   }

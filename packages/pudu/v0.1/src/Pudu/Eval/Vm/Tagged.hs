@@ -12,17 +12,21 @@ module Pudu.Eval.Vm.Tagged
   ) where
 
 import Data.Bits (shiftL, (.|.))
+import qualified Data.ByteString.Unsafe as ByteString
+import Data.Foldable (toList)
 import Data.Int (Int32, Int64)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
+import qualified Data.Sequence as Seq
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
+import qualified Data.Text.Encoding as Encoding
 import Data.Word (Word16, Word32, Word64, Word8)
 import Foreign.Marshal.Alloc (alloca, allocaBytes)
 import Foreign.Marshal.Array (withArray)
-import Foreign.Ptr (Ptr, castPtr, plusPtr)
+import Foreign.Ptr (Ptr, castPtr, nullPtr, plusPtr)
 import Foreign.Storable (peek, poke)
 import Pudu.Comptime.Limits (iterationLimit)
 import Pudu.Diagnostic.Arithmetic
@@ -52,15 +56,46 @@ foreign import ccall unsafe "pudu_vm_exec_tagged"
   c_pudu_vm_exec_tagged
     :: Ptr Word64 -> Ptr Word8 -> Word32 -> Ptr Word8 -> Word64 -> Int64 -> Ptr Int32 -> IO Int32
 
-data TaggedKind = KindBool | KindInt | KindFloat
+data TaggedKind
+  = KindBool
+  | KindInt
+  | KindFloat
+  | KindStr
+  | KindArray !TaggedKind
+  | KindRecord !(Map Text (Int, TaggedKind))
   deriving stock (Eq, Ord, Show)
 
-classifyValue :: Value -> Maybe TaggedKind
-classifyValue (BoolValue _) = Just KindBool
-classifyValue (IntValue PlatformSigned n)
+isScalarKind :: TaggedKind -> Bool
+isScalarKind k = case k of
+  KindBool -> True
+  KindInt -> True
+  KindFloat -> True
+  _ -> False
+
+classifyScalar :: Value -> Maybe TaggedKind
+classifyScalar (BoolValue _) = Just KindBool
+classifyScalar (IntValue PlatformSigned n)
   | n >= toInteger (minBound :: Int64), n <= toInteger (maxBound :: Int64) = Just KindInt
-classifyValue (FloatValue Float64Width _) = Just KindFloat
-classifyValue _ = Nothing
+classifyScalar (FloatValue Float64Width _) = Just KindFloat
+classifyScalar _ = Nothing
+
+classifyValue :: Value -> Maybe TaggedKind
+classifyValue v = case classifyScalar v of
+  Just k -> Just k
+  Nothing -> case v of
+    StrValue _ -> Just KindStr
+    ArrayValue sq -> case Seq.viewl sq of
+      Seq.EmptyL -> Nothing
+      first Seq.:< rest -> do
+        ek <- classifyScalar first
+        if all (\x -> classifyScalar x == Just ek) rest
+          then Just (KindArray ek)
+          else Nothing
+    RecordValue _ fields | not (null fields) -> do
+      classified <- traverse (\(nm, fv) -> (nm,) <$> classifyScalar fv) fields
+      let indexed = Map.fromList [(nm, (idx, fk)) | (idx, (nm, fk)) <- zip [0 ..] classified]
+      Just (KindRecord indexed)
+    _ -> Nothing
 
 -- Opcode table matching `cbits/vm/pudu_vm_isa.h`.
 opHalt, opMov, opAdd, opSub, opMul, opDiv, opRem, opNeg :: Word8
@@ -68,6 +103,7 @@ opCmpLt, opCmpLe, opCmpGt, opCmpGe, opCmpEq, opCmpNe, opNot :: Word8
 opJz, opJnz, opJmp, opLoopBack :: Word8
 opBitAnd, opBitOr, opBitXor, opBitNot, opShl, opShr :: Word8
 opFadd, opFsub, opFmul, opFdiv, opFneg, opFcmpLt, opFcmpLe, opFcmpEq :: Word8
+opGetField, opArrayGet, opArrayLen, opStrEq :: Word8
 opHalt     = 0
 opMov      = 2
 opAdd      = 3
@@ -101,6 +137,10 @@ opFneg     = 30
 opFcmpLt   = 31
 opFcmpLe   = 32
 opFcmpEq   = 33
+opGetField = 38
+opArrayGet = 40
+opArrayLen = 41
+opStrEq    = 43
 
 encodeInsn :: Word8 -> Word16 -> Word16 -> Word16 -> Word64
 encodeInsn op dst s1 s2 =
@@ -289,6 +329,24 @@ emitExpr outerKeys layout (Located sp expr) st = case expr of
   NameExpression (nm :| []) -> pure $ do
     (pos, k) <- Map.lookup nm layout
     pure (fromIntegral pos, k, st)
+  MemberExpression recExpr (Located _ field) -> do
+    base <- emitExpr outerKeys layout recExpr st
+    pure $ case base of
+      Just (rRec, KindRecord fields, st1) -> do
+        (idx, fk) <- Map.lookup field fields
+        (rDst, st2) <- tAlloc st1
+        pure (rDst, fk, tEmit (Just sp) opGetField rDst rRec (fromIntegral idx) st2)
+      _ -> Nothing
+  IndexExpression arrExpr idxExpr -> emitArrayGet sp outerKeys layout arrExpr idxExpr st
+  CallExpression (Located _ (MemberExpression arrExpr (Located _ "get"))) [idxExpr] ->
+    emitArrayGet sp outerKeys layout arrExpr idxExpr st
+  CallExpression (Located _ (MemberExpression arrExpr (Located _ "length"))) [] -> do
+    base <- emitExpr outerKeys layout arrExpr st
+    pure $ case base of
+      Just (rArr, KindArray _, st1) -> do
+        (rDst, st2) <- tAlloc st1
+        pure (rDst, KindInt, tEmit (Just sp) opArrayLen rDst rArr 0 st2)
+      _ -> Nothing
   UnaryExpression "!" inner -> do
     res <- emitExpr outerKeys layout inner st
     pure $ do
@@ -400,6 +458,31 @@ emitBinOp sp op KindBool rL rR st = case op of
   "==" -> do (rDst, st1) <- tAlloc st; pure (rDst, KindBool, tEmit (Just sp) opCmpEq rDst rL rR st1)
   "!=" -> do (rDst, st1) <- tAlloc st; pure (rDst, KindBool, tEmit (Just sp) opCmpNe rDst rL rR st1)
   _    -> Nothing
+emitBinOp sp op KindStr rL rR st = case op of
+  "==" -> do (rDst, st1) <- tAlloc st; pure (rDst, KindBool, tEmit (Just sp) opStrEq rDst rL rR st1)
+  "!=" -> do
+    (rEq, st1) <- tAlloc st
+    let st2 = tEmit (Just sp) opStrEq rEq rL rR st1
+    (rDst, st3) <- tAlloc st2
+    pure (rDst, KindBool, tEmit Nothing opNot rDst rEq 0 st3)
+  _    -> Nothing
+emitBinOp _ _ _ _ _ _ = Nothing
+
+emitArrayGet
+  :: Span -> Set Text -> Map Text (Int, TaggedKind)
+  -> Located Expression -> Located Expression -> TState
+  -> Evaluator (Maybe (Word16, TaggedKind, TState))
+emitArrayGet sp outerKeys layout arrExpr idxExpr st = do
+  base <- emitExpr outerKeys layout arrExpr st
+  case base of
+    Just (rArr, KindArray ek, st1) -> do
+      ix <- emitExpr outerKeys layout idxExpr st1
+      pure $ case ix of
+        Just (rIdx, KindInt, st2) -> do
+          (rDst, st3) <- tAlloc st2
+          pure (rDst, ek, tEmit (Just sp) opArrayGet rDst rArr rIdx st3)
+        _ -> Nothing
+    _ -> pure Nothing
 
 emitBlock
   :: Set Text -> Map Text (Int, TaggedKind) -> Located Block -> TState
@@ -444,7 +527,7 @@ emitStmtExpr
   -> Evaluator (Maybe TState)
 emitStmtExpr outerKeys layout located@(Located _ expr) st = case expr of
   BinaryExpression (Located _ (NameExpression (nm :| []))) "=" rhs
-    | Just (pos, kDst) <- Map.lookup nm layout -> do
+    | Just (pos, kDst) <- Map.lookup nm layout, isScalarKind kDst -> do
         res <- emitExpr outerKeys layout rhs st
         pure $ do
           (rVal, kVal, st1) <- res
@@ -515,26 +598,61 @@ peekTaggedSlot base idx k = do
     KindFloat -> do
       d <- peek (castPtr payload :: Ptr Double)
       pure (FloatValue Float64Width d)
+    _ -> pure UnitValue
+
+withPackedValues :: Ptr Word8 -> [(Int, Value)] -> IO a -> IO a
+withPackedValues _ [] action = action
+withPackedValues valPtr ((idx, val) : rest) action = case val of
+  StrValue txt ->
+    let bs = Encoding.encodeUtf8 txt
+        slot = valPtr `plusPtr` (idx * 16)
+     in ByteString.unsafeUseAsCStringLen bs $ \(cptr, len) -> do
+          poke (castPtr slot :: Ptr Word32) (4 :: Word32)
+          poke (castPtr (slot `plusPtr` 4) :: Ptr Word32) (fromIntegral len :: Word32)
+          poke (castPtr (slot `plusPtr` 8) :: Ptr (Ptr Word8)) (if len == 0 then nullPtr else castPtr cptr)
+          withPackedValues valPtr rest action
+  ArrayValue sq ->
+    let elems = toList sq
+        n = length elems
+        slot = valPtr `plusPtr` (idx * 16)
+     in allocaBytes (max 1 n * 16) $ \buf -> do
+          mapM_ (\(i, ev) -> pokeTaggedSlot buf i ev) (zip [0 ..] elems)
+          poke (castPtr slot :: Ptr Word32) (6 :: Word32)
+          poke (castPtr (slot `plusPtr` 4) :: Ptr Word32) (fromIntegral n :: Word32)
+          poke (castPtr (slot `plusPtr` 8) :: Ptr (Ptr Word8)) buf
+          withPackedValues valPtr rest action
+  RecordValue _ fields ->
+    let n = length fields
+        slot = valPtr `plusPtr` (idx * 16)
+     in allocaBytes (max 1 n * 16) $ \buf -> do
+          mapM_ (\(i, (_, fv)) -> pokeTaggedSlot buf i fv) (zip [0 ..] fields)
+          poke (castPtr slot :: Ptr Word32) (7 :: Word32)
+          poke (castPtr (slot `plusPtr` 4) :: Ptr Word32) (fromIntegral n :: Word32)
+          poke (castPtr (slot `plusPtr` 8) :: Ptr (Ptr Word8)) buf
+          withPackedValues valPtr rest action
+  _ -> do
+    pokeTaggedSlot valPtr idx val
+    withPackedValues valPtr rest action
 
 executeTaggedRegion :: TaggedRegion -> Env -> [Value] -> Bool -> IO (Either (Eval Value) [(Text, Value)])
 executeTaggedRegion region env initial limited =
   withArray (trCode region) $ \codePtr ->
     allocaBytes (regCount * 16) $ \valPtr ->
       allocaBytes 64 $ \arenaPtr ->
-        alloca $ \faultPcPtr -> do
-          mapM_ (\(i, v) -> pokeTaggedSlot valPtr i v) (zip [0 ..] initial)
-          mapM_ (\(i, c) -> pokeTaggedConst valPtr i c) (trConsts region)
-          let limit = if limited then fromIntegral iterationLimit else (-1 :: Int64)
-          fault <- c_pudu_vm_exec_tagged codePtr valPtr (fromIntegral regCount) arenaPtr 64 limit faultPcPtr
-          case fault of
-            0 -> do
-              finals <- mapM (\(pos, nm, k) -> (nm,) <$> peekTaggedSlot valPtr pos k) (trWritten region)
-              pure (Right finals)
-            code -> do
-              fpc <- fromIntegral <$> peek faultPcPtr
-              let sp = Map.findWithDefault (trSpan region) fpc (trSpans region)
-              stopped <- faultToEval env sp code
-              pure (Left stopped)
+        alloca $ \faultPcPtr ->
+          withPackedValues valPtr (zip [0 ..] initial) $ do
+            mapM_ (\(i, c) -> pokeTaggedConst valPtr i c) (trConsts region)
+            let limit = if limited then fromIntegral iterationLimit else (-1 :: Int64)
+            fault <- c_pudu_vm_exec_tagged codePtr valPtr (fromIntegral regCount) arenaPtr 64 limit faultPcPtr
+            case fault of
+              0 -> do
+                finals <- mapM (\(pos, nm, k) -> (nm,) <$> peekTaggedSlot valPtr pos k) (trWritten region)
+                pure (Right finals)
+              code -> do
+                fpc <- fromIntegral <$> peek faultPcPtr
+                let sp = Map.findWithDefault (trSpan region) fpc (trSpans region)
+                stopped <- faultToEval env sp code
+                pure (Left stopped)
  where
   regCount = max 1 (max (length initial) (trRegCount region))
 
@@ -547,6 +665,7 @@ faultToEval env sp code =
         4 -> overflow CheckedMultiply
         5 -> overflow CheckedDivide
         6 -> overflow CheckedNegate
+        9 -> abortAt (Just sp) "E7004" "index out of range" Nothing
         _ -> abortAt (Just sp) "E7002" "loop exceeded the evaluation step limit"
               (Just "a constant is folded while the compiler runs; restructure the loop")
    in action env
