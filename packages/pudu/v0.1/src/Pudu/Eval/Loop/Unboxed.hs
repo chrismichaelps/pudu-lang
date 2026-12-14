@@ -26,6 +26,7 @@ import Foreign.Marshal.Array (allocaArray, peekArray, pokeArray, withArray)
 import Foreign.Ptr (Ptr)
 import Foreign.Storable (peek, pokeElemOff)
 import Pudu.Comptime.Limits (iterationLimit)
+import Pudu.Diagnostic.Evaluation (callDepthCode, callDepthHelp, callDepthMessage)
 import Pudu.Diagnostic.Arithmetic
   ( CheckedOperation (..)
   , divideByZeroCode
@@ -644,6 +645,7 @@ faultToEval env sp code =
         4 -> overflow CheckedMultiply
         5 -> overflow CheckedDivide
         6 -> overflow CheckedNegate
+        8 -> abortAt (Just sp) callDepthCode callDepthMessage (Just callDepthHelp)
         _ -> abortAt (Just sp) "E7002" "loop exceeded the evaluation step limit"
               (Just "a constant is folded while the compiler runs; restructure the loop")
    in action env
@@ -688,7 +690,6 @@ tryEvalPureIntFn closure bindings = Evaluator $ \env ->
                                 0 -> do
                                   rv <- peek regPtr
                                   pure (Right (IntValue PlatformSigned (toInteger rv)))
-                                8 -> pure (Left Nothing) -- stack overflow -> fallback for exact diagnostic
                                 fcode -> do
                                   fpc <- fromIntegral <$> peek faultPcPtr
                                   let sp = Map.findWithDefault bodySpan fpc (recSpans st2)
