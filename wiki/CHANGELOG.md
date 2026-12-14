@@ -10,6 +10,10 @@ tags: [changelog]
 - [[pudu-ios-window-scene]] (new), [[iOS Host Adapter]], [[pudu-ios-system]], [[Backend Toolchain App]], [[Native Toolchain Host Sources]], [[pudu-cabal]], and [[Native App Tests]]: the iOS host adopts the scene life cycle, which UIKit requires of applications built with the iOS 27 SDK. `pudu_ios_window_scene.h` holds `pudu_open_link`, `pudu_open_activity`, `pudu_open_shortcut` and `PuduSceneDelegate`, with one window scene. Kept state is restored from the scene's restoration activity instead of the application delegate's coder methods. The generated `Info.plist` declares `UIApplicationSceneManifest` with one scene. The deployment target stays at iOS 15. Refs #1195.
 - [[pudu-ios-scene]]: `pudu_observe_lifecycle` reports FOREGROUND only after a BACKGROUND, because the scene life cycle posts will-enter-foreground at launch too. The launch announcement is not queued. Refs #1195.
 
+## 2026-12-14 — Callback faults end with their foreign call
+
+- #1191: [[Pudu FFI Callback Bridge]] clears the callback fault mark in `pudu_ffi_swap_scope`, so a failed callback faults only its own foreign call and the next call starts clean.
+
 ## 2026-12-13 — Interpreter frame/capture/slot optimizations, linearizable concurrency API, and Std.Types.Concurrent
 
 - [[Std List]], [[Std Text]], [[Eval Vm Tagged]], [[Test Eval Vm Differential]], and `cbits/vm/`: add `rotateLeft`, `rotateRight`, `swap`, `dedupAdjacent`, `adjacentPairs`, `prefixSums`, `adjacentDifferences`, `findLast`, `findLastIndex`, and `nextPermutation` to `Std.List`; add `commonSuffix` and `levenshtein` to `Std.Text`; add `PUDU_OP_FSQRT`, `PUDU_OP_FABS`, `PUDU_OP_ARRAY_PUSH`, `PUDU_OP_MAKE_VARIANT`, `PUDU_OP_GET_TAG`, and `PUDU_OP_GET_PAYLOAD` opcodes with native ARM64 JIT emission, upgrade `pudu_vm_jit_exec_tagged` to frequency-ranked 32-register hardware allocation (`x0..x15` + `d0..d7,d16..d23`), add direct x86_64 Tier-2 loop JIT backend (`cbits/vm/pudu_vm_jit_x64.h`), lower `List.set(&arr, i, v)` and `arr = arr.push(v)` in `Pudu.Eval.Vm.Tagged`, and extend `Pudu.Eval.VmDifferentialSpec`.
