@@ -81,6 +81,8 @@ static inline int32_t pudu_vm_verify(
       case PUDU_OP_NOT:
       case PUDU_OP_BIT_NOT:
       case PUDU_OP_FNEG:
+      case PUDU_OP_FSQRT:
+      case PUDU_OP_FABS:
       case PUDU_OP_ARRAY_LEN:
       case PUDU_OP_STR_LEN:
         if ((uint32_t)dst >= reg_cap || (uint32_t)s1 >= reg_cap) {

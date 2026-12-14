@@ -18,6 +18,7 @@
 #include "pudu_vm_ops.h"
 #include "pudu_vm_value.h"
 #include "pudu_vm_verify.h"
+#include <math.h>
 
 int32_t pudu_vm_verify_chunk(
     const uint64_t * restrict code,
@@ -421,7 +422,9 @@ int32_t pudu_vm_exec_tagged_interp(
     &&t_array_len,   /* 41 */
     &&t_str_len,     /* 42 */
     &&t_str_eq,      /* 43 */
-    &&t_array_set    /* 44 */
+    &&t_array_set,   /* 44 */
+    &&t_fsqrt,       /* 45 */
+    &&t_fabs         /* 46 */
   };
 
 #define TFAULT() ((int32_t)((p - code) - 1))
@@ -575,6 +578,12 @@ t_array_set: {
   arr->as.items[idx] = fr[PUDU_DECODE_SRC2(insn)];
   TDISPATCH();
 }
+t_fsqrt:
+  fr[PUDU_DECODE_DST(insn)] = pudu_val_float(sqrt(fr[PUDU_DECODE_SRC1(insn)].as.f));
+  TDISPATCH();
+t_fabs:
+  fr[PUDU_DECODE_DST(insn)] = pudu_val_float(fabs(fr[PUDU_DECODE_SRC1(insn)].as.f));
+  TDISPATCH();
 
 #undef TDISPATCH
 #undef TFAULT
@@ -673,6 +682,8 @@ t_array_set: {
         arr->as.items[idx] = fr[s2];
         break;
       }
+      case PUDU_OP_FSQRT: fr[dst] = pudu_val_float(sqrt(fr[s1].as.f)); break;
+      case PUDU_OP_FABS:  fr[dst] = pudu_val_float(fabs(fr[s1].as.f)); break;
       default: *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_BAD_OP;
     }
   }

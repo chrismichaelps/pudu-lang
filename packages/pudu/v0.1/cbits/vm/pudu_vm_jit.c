@@ -278,6 +278,12 @@ static inline uint32_t a64_fdiv(uint8_t dd, uint8_t dn, uint8_t dm) {
 static inline uint32_t a64_fneg(uint8_t dd, uint8_t dn) {
   return 0x1E614000U | ((uint32_t)dn << 5) | dd;
 }
+static inline uint32_t a64_fabs(uint8_t dd, uint8_t dn) {
+  return 0x1E60C000U | ((uint32_t)dn << 5) | dd;
+}
+static inline uint32_t a64_fsqrt(uint8_t dd, uint8_t dn) {
+  return 0x1E61C000U | ((uint32_t)dn << 5) | dd;
+}
 static inline uint32_t a64_fmov(uint8_t dd, uint8_t dn) {
   return 0x1E604000U | ((uint32_t)dn << 5) | dd;
 }
@@ -1179,6 +1185,13 @@ int32_t pudu_vm_jit_exec_tagged(
       if (d < 16U)  { int_mask |= (1U << d); written_mask |= (1U << d); used_mask |= (1U << d); }
       continue;
     }
+    if (op == PUDU_OP_FSQRT || op == PUDU_OP_FABS) {
+      if (d >= 2047U || s1 >= 2047U) return -1;
+      if (d < 16U)  { float_mask |= (1U << d);  written_mask |= (1U << d);  used_mask |= (1U << d); }
+      if (s1 < 16U) { float_mask |= (1U << s1); used_mask |= (1U << s1); }
+      if (s1 < 64U) read_count[s1]++;
+      continue;
+    }
     if (op > PUDU_OP_FCMP_EQ) return -1;
     if (d >= 2047U || s1 >= 2047U) return -1;
     if (op == PUDU_OP_JZ || op == PUDU_OP_JNZ || op == PUDU_OP_JMP || op == PUDU_OP_LOOP_BACK) {
@@ -1419,6 +1432,14 @@ int32_t pudu_vm_jit_exec_tagged(
       case PUDU_OP_FNEG: {
         uint8_t d1 = load_d_t(&e, s1, 24), dd = dst_d_t(dst, 26);
         emit32(&e, a64_fneg(dd, d1)); commit_d_t(&e, dst, dd); pc++; break;
+      }
+      case PUDU_OP_FSQRT: {
+        uint8_t d1 = load_d_t(&e, s1, 24), dd = dst_d_t(dst, 26);
+        emit32(&e, a64_fsqrt(dd, d1)); commit_d_t(&e, dst, dd); pc++; break;
+      }
+      case PUDU_OP_FABS: {
+        uint8_t d1 = load_d_t(&e, s1, 24), dd = dst_d_t(dst, 26);
+        emit32(&e, a64_fabs(dd, d1)); commit_d_t(&e, dst, dd); pc++; break;
       }
       case PUDU_OP_FCMP_LT:
       case PUDU_OP_FCMP_LE:

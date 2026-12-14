@@ -956,6 +956,9 @@ emitArraySetAssign sp outerKeys layout nm pos elemKind rhs st =
   case matchRemoveInsert nm rhs of
     Just (idxExpr, valExpr) -> lowerSet idxExpr valExpr
     Nothing -> case locatedValue rhs of
+      CallExpression (Located _ (MemberExpression (Located _ (NameExpression (_ :| []))) (Located _ "set")))
+        [Located _ (UnaryExpression "&" (Located _ (NameExpression (argArr :| [])))), idxExpr, valExpr]
+        | argArr == nm -> lowerSet idxExpr valExpr
       CallExpression (Located _ (NameExpression (fnName :| []))) [Located _ (NameExpression (argArr :| [])), idxExpr, valExpr]
         | argArr == nm, not (Map.member fnName layout) -> do
             found <- lookupName fnName

@@ -89,8 +89,10 @@ typedef enum {
   PUDU_OP_STR_LEN     = 42,
   PUDU_OP_STR_EQ      = 43,
   PUDU_OP_ARRAY_SET   = 44,
+  PUDU_OP_FSQRT       = 45,
+  PUDU_OP_FABS        = 46,
 
-  PUDU_OP_COUNT       = 45
+  PUDU_OP_COUNT       = 47
 } pudu_vm_opcode_t;
 
 #define PUDU_DECODE_OP(w)   ((uint8_t)((w) & 0xFFU))

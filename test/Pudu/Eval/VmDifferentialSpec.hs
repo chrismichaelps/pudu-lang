@@ -116,16 +116,16 @@ genFloatProgram = do
   initFloats <- vectorOf 6 genEdgeFloat
   nInsns <- choose (3 :: Int, 12)
   body <- vectorOf nInsns $ do
-    op <- elements [26, 27, 28, 29, 30, 31, 32, 33 :: Word8]
+    op <- elements [26, 27, 28, 29, 30, 31, 32, 33, 45, 46 :: Word8]
     s1 <- fromIntegral <$> choose (0 :: Int, 5)
     s2 <- fromIntegral <$> choose (0 :: Int, 5)
-    dst <- if op >= 31 then fromIntegral <$> choose (6 :: Int, 7) else fromIntegral <$> choose (0 :: Int, 5)
+    dst <- if op >= 31 && op <= 33 then fromIntegral <$> choose (6 :: Int, 7) else fromIntegral <$> choose (0 :: Int, 5)
     pure (enc op dst s1 s2)
   pure (body <> [enc 0 0 0 0], initFloats)
 
 testVmFloatDifferential :: IO Property
 testVmFloatDifferential = pure $ forAll genFloatProgram $ \(code, floats) -> ioProperty $ do
-  vstat <- withArray code $ \cp -> c_verify cp (fromIntegral (length code)) 8 33
+  vstat <- withArray code $ \cp -> c_verify cp (fromIntegral (length code)) 8 46
   (fJit, outJit) <- runTagged c_tagged_jit code floats
   (fInt, outInt) <- runTagged c_tagged_interp code floats
   pure $ counterexample ("verify=" <> show vstat) $
