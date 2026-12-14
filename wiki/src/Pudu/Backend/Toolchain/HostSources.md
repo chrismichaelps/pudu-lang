@@ -91,3 +91,17 @@ The iOS host sources also stage `pudu_ios_permission_location.h` ([[pudu-ios-per
 ## Services sources (#989)
 
 The iOS source list adds `pudu_ios_notify.h` and `pudu_ios_media.h`. The Android list adds `pudu_android_services.h` and the Java sources `PuduNotify.java`, `PuduAlarm.java`, `PuduAuth.java` and `PuduMedia.java`.
+
+## Desktop platform sources (#1190)
+
+Host sources and link flags are selected from the target platform record of
+[[Backend Desktop Target]], not from the machine running the compiler. A desktop
+executable for another system therefore never receives the sources of its host, and the
+staging directory is created only for a marker the target's platform accepts.
+
+## Relative paths (#1192)
+
+`stageSources` writes each packaged file at its relative path under the staging
+directory, so a translation unit includes its headers by the same relative names the
+packaged list gives them. Each file's bytes are written unchanged. The shim objects of
+[[Backend Toolchain Shims]] are staged this way before their compile.

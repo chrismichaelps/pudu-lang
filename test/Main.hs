@@ -58,6 +58,7 @@ import Pudu.Backend.AssetsSpec (assetProperties)
 import Pudu.Backend.PermissionsSpec (permissionProperties)
 import Pudu.Backend.IdentitySpec (identityProperties)
 import Pudu.Backend.LedgerSpec (ledgerProperties)
+import Pudu.Backend.DesktopTargetSpec (desktopTargetProperties)
 import Pudu.Backend.TargetSpec (backendTargetProperties)
 import Pudu.Backend.ExportSpec (exportProperties)
 import Pudu.Backend.AppSpec (appProperties)
@@ -170,7 +171,7 @@ runTests = do
   renderOutcomes <- traverse (uncurry check) renderProperties
   programOutcomes <- traverse (uncurry check) (programProperties <> authenticationProperties)
   persistOutcomes <- traverse (uncurry check) persistProperties
-  backendOutcomes <- traverse (uncurry check) (outputProperties <> memoryProperties <> floatRuntimeProperties <> floatValueProperties <> floatFormatProperties <> floatNaturalProperties <> wideFrameProperties <> textLeakProperties <> moveProperties <> textCaseProperties <> brokenPipeProperties <> wideRuntimeProperties <> wideOperationProperties <> wideValueProperties <> word128Properties <> frameRuntimeProperties <> frameEmitProperties <> frameProperties <> lowerTypesProperties <> backendEmitProperties <> backendNativeProperties <> backendToolchainProperties <> backendTargetProperties <> ledgerProperties <> assetProperties <> permissionProperties <> identityProperties <> exportProperties <> directCallProperties <> appProperties)
+  backendOutcomes <- traverse (uncurry check) (outputProperties <> memoryProperties <> floatRuntimeProperties <> floatValueProperties <> floatFormatProperties <> floatNaturalProperties <> wideFrameProperties <> textLeakProperties <> moveProperties <> textCaseProperties <> brokenPipeProperties <> wideRuntimeProperties <> wideOperationProperties <> wideValueProperties <> word128Properties <> frameRuntimeProperties <> frameEmitProperties <> frameProperties <> lowerTypesProperties <> backendEmitProperties <> backendNativeProperties <> backendToolchainProperties <> desktopTargetProperties <> backendTargetProperties <> ledgerProperties <> assetProperties <> permissionProperties <> identityProperties <> exportProperties <> directCallProperties <> appProperties)
   literalsOutcomes <- traverse (uncurry check) literalsProperties
   initOutcomes <- traverse (uncurry check) initProperties
   packageOutcomes <- traverse (uncurry check) packageProperties

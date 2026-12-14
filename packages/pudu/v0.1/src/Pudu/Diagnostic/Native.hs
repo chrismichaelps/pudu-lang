@@ -33,6 +33,7 @@ module Pudu.Diagnostic.Native
   , toolchainPublishFailed
   , toolchainRejected
   , toolchainTimedOut
+  , toolchainWrongTarget
   ) where
 
 import Data.Text (Text)
@@ -59,6 +60,13 @@ toolchainNotFound spanValue searched =
   buildDiagnostic "E6002" spanValue
     ("no C compiler found: looked for " <> searched)
     (Just "install a C11 compiler, or set PUDU_CC to the compiler to use")
+
+{-| The chosen C compiler does not build for the named target. -}
+toolchainWrongTarget :: Span -> Text -> Text -> Text -> Diagnostic
+toolchainWrongTarget spanValue compiler target output =
+  buildDiagnostic "E6002" spanValue
+    ("the C compiler " <> compiler <> " does not build for " <> target <> ":\n" <> output)
+    (Just ("set PUDU_CC to a C11 compiler for " <> target <> ", or unset it to look for one"))
 
 {-| The C compiler could not be started. -}
 toolchainInvocationFailed :: Span -> Text -> Diagnostic

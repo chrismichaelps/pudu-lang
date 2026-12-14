@@ -47,7 +47,7 @@ testDesktopSources = do
             , "int main(void) { return pudu_desktop_close(0) < 0 ? 0 : 1; }"
             ]
       built <- withEnvironment [("PUDU_CC", executable)] $
-        compileNative (ToolchainRequest source output)
+        compileNative (ToolchainRequest source output Nothing)
       case built of
         Left problem -> pure (counterexample (show problem) (property False))
         Right warnings -> do
@@ -115,7 +115,7 @@ withCompiler body action = do
     else withSystemTempDirectory "pudu-toolchain-lifetime" $ \root -> do
       let script = root </> "compiler"
           output = root </> "out"
-          request = ToolchainRequest "int main(void) { return 0; }" output
+          request = ToolchainRequest "int main(void) { return 0; }" output Nothing
       TextIO.writeFile script (scriptPrefix <> body)
       permissions <- getPermissions script
       setPermissions script (setOwnerExecutable True permissions)

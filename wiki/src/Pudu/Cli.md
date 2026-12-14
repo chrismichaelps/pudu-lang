@@ -399,3 +399,20 @@ stream there is a parse error standing where an outcome should be.
   discover the refusal from the exit status alone.
 
 Resolved Grill Log: [[Build JSON Gate]] covers every artifact, every failure path, and every refusal.
+## Desktop native targets (#1190)
+
+`pudu build <file> --native --target <triple>` writes a native executable for a desktop
+target ([[Backend Desktop Target]]). The accepted names are the eight canonical triples and their
+closed aliases; an unknown name is refused before any tool runs, listing the names. The default
+output name gains `.exe` for a Windows target. The compiler chooses the C compiler by
+[[Backend Toolchain]]'s candidate rules; `PUDU_CC` is used as given and guarded. Nothing installs a
+cross compiler or a system header. Without `--native`, `--target` still names a runtime pack, and
+mobile names keep building libraries and applications ([[Native Mobile Targets]]).
+
+### Resolved Grill Log
+
+- **Q:** Why does a Windows executable gain a suffix here but not for other targets? **A:** The
+  Windows loader requires the suffix to start the program; the other desktop systems do not.
+  The suffix is a platform record field, so no name is compared.
+- **Q:** Why no `--cc` flag? **A:** A compiler choice would become part of the build contract.
+  `PUDU_CC` already exists as the documented input, and the guard makes a wrong choice fail.
