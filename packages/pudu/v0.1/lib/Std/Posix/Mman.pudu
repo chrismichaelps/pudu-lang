@@ -1,0 +1,104 @@
+@since("0.1.5")
+module Std.Posix.Mman
+
+import Std.C.Types as CTypes
+import Std.C.Types {RawPtr}
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError, Unavailable}
+
+/// Pages may not be accessed (`PROT_NONE`).
+export fn protNone() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(20i32)) } }
+
+/// Pages may be read (`PROT_READ`).
+export fn protRead() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(21i32)) } }
+
+/// Pages may be written (`PROT_WRITE`).
+export fn protWrite() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(22i32)) } }
+
+/// Pages may be executed (`PROT_EXEC`).
+export fn protExec() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(23i32)) } }
+
+/// Share mapping updates across processes (`MAP_SHARED`).
+export fn mapShared() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(24i32)) } }
+
+/// Create a private copy-on-write mapping (`MAP_PRIVATE`).
+export fn mapPrivate() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(25i32)) } }
+
+/// Anonymous mapping not backed by any file (`MAP_ANONYMOUS` / `MAP_ANON`).
+export fn mapAnonymous() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(26i32)) } }
+
+/// Synchronous `msync` (`MS_SYNC`).
+export fn msSync() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(27i32)) } }
+
+/// Asynchronous `msync` (`MS_ASYNC`).
+export fn msAsync() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(28i32)) } }
+
+/// Invalidate cached copies (`MS_INVALIDATE`).
+export fn msInvalidate() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(29i32)) } }
+
+/// Map virtual memory pages via POSIX `mmap`. Release only with `munmap`.
+export fn mmap(addr: RawPtr, length: Int, prot: Int, flags: Int, fd: Int, offset: Int) -> Result[RawPtr, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX mmap"))
+    } else {
+      let p = Sys.posixMmap(addr.address, Sys.intToI64(length), Sys.intToI32(prot), Sys.intToI32(flags), Sys.intToI32(fd), Sys.intToI64(offset))
+      if p == 0u64 { Err(Sys.lastErrno()) } else { Ok(CTypes.fromAddr(p)) }
+    }
+  }
+}
+
+/// Unmap virtual memory pages via POSIX `munmap`.
+export fn munmap(addr: RawPtr, length: Int) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX munmap"))
+    } else {
+      if Sys.posixMunmap(addr.address, Sys.intToI64(length)) < 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+    }
+  }
+}
+
+/// Change protection on mapped pages via POSIX `mprotect`.
+export fn mprotect(addr: RawPtr, length: Int, prot: Int) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX mprotect"))
+    } else {
+      if Sys.posixMprotect(addr.address, Sys.intToI64(length), Sys.intToI32(prot)) < 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+    }
+  }
+}
+
+/// Synchronize mapped pages with storage via POSIX `msync`.
+export fn msync(addr: RawPtr, length: Int, flags: Int) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX msync"))
+    } else {
+      if Sys.posixMsync(addr.address, Sys.intToI64(length), Sys.intToI32(flags)) < 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+    }
+  }
+}
+
+/// Lock mapped pages into physical memory via POSIX `mlock`.
+export fn mlock(addr: RawPtr, length: Int) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX mlock"))
+    } else {
+      if Sys.posixMlock(addr.address, Sys.intToI64(length)) < 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+    }
+  }
+}
+
+/// Unlock mapped pages via POSIX `munlock`.
+export fn munlock(addr: RawPtr, length: Int) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX munlock"))
+    } else {
+      if Sys.posixMunlock(addr.address, Sys.intToI64(length)) < 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+    }
+  }
+}

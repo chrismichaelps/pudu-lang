@@ -1,0 +1,69 @@
+@since("0.1.5")
+module Std.C.Math
+
+import Std.Sys.Native as Sys
+
+/// IEEE 754 fused multiply-add `(a * b) + c` with a single rounding (`fma`).
+export fn fma(a: Float, b: Float, c: Float) -> Float {
+  unsafe(foreign) { Sys.cFma(a, b, c) }
+}
+
+/// Euclidean distance `sqrt(a*a + b*b)` without undue overflow (`hypot`).
+export fn hypot(a: Float, b: Float) -> Float {
+  unsafe(foreign) { Sys.cHypot(a, b) }
+}
+
+/// Real cube root (`cbrt`).
+export fn cbrt(x: Float) -> Float {
+  unsafe(foreign) { Sys.cCbrt(x) }
+}
+
+/// Gauss error function (`erf`).
+export fn erf(x: Float) -> Float {
+  unsafe(foreign) { Sys.cErf(x) }
+}
+
+/// Complementary Gauss error function (`erfc`).
+export fn erfc(x: Float) -> Float {
+  unsafe(foreign) { Sys.cErfc(x) }
+}
+
+/// Gamma function (`tgamma`).
+export fn tgamma(x: Float) -> Float {
+  unsafe(foreign) { Sys.cTgamma(x) }
+}
+
+/// Natural logarithm of the absolute value of the gamma function (`lgamma`).
+export fn lgamma(x: Float) -> Float {
+  unsafe(foreign) { Sys.cLgamma(x) }
+}
+
+/// Return a value with the magnitude of `x` and the sign of `y` (`copysign`).
+export fn copysign(x: Float, y: Float) -> Float {
+  unsafe(foreign) { Sys.cCopysign(x, y) }
+}
+
+/// Return the next representable floating-point value after `x` toward `y` (`nextafter`).
+export fn nextafter(x: Float, y: Float) -> Float {
+  unsafe(foreign) { Sys.cNextafter(x, y) }
+}
+
+/// Multiply `x` by `2^n` efficiently (`scalbn`).
+export fn scalbn(x: Float, n: Int) -> Float {
+  unsafe(foreign) { Sys.cScalbn(x, Sys.intToI32(n)) }
+}
+
+/// Whether `x` is NaN (`isnan`).
+export fn isNan(x: Float) -> Bool {
+  unsafe(foreign) { Sys.cIsnan(x) != 0i32 }
+}
+
+/// Whether `x` is positive or negative infinity (`isinf`).
+export fn isInf(x: Float) -> Bool {
+  unsafe(foreign) { Sys.cIsinf(x) != 0i32 }
+}
+
+/// Whether `x` is neither infinite nor NaN (`isfinite`).
+export fn isFinite(x: Float) -> Bool {
+  unsafe(foreign) { Sys.cIsfinite(x) != 0i32 }
+}

@@ -122,6 +122,7 @@ foreignNeeds layouts declarations = concat
       <> concat ["host_optional" : concatMap parameterNeeds (leaves kind) <> concatMap resultNeeds (leaves kind) <> recordNeeds layouts kind
                 | kind@(CoreRecordType _ _) <- crossingTypes declared]
       <> ["host_foreign_sqlite" | coreForeignLibrary declared == "pudu_sqlite"]
+      <> ["host_foreign_sys" | coreForeignLibrary declared == "pudu_sys"]
   | declared <- declarations ]
  where
   optionNeeds kind@(CoreSumType "Option" [_]) =

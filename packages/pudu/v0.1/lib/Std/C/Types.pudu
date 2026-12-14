@@ -1,0 +1,313 @@
+@since("0.1.5")
+module Std.C.Types
+
+import Std.Hex as Hex
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError, Errno, InvalidArg}
+
+/// Summary of the host target's C primitive type sizes and alignments.
+export type AbiInfo = {
+  charSize: Int,
+  shortSize: Int,
+  intSize: Int,
+  longSize: Int,
+  longLongSize: Int,
+  floatSize: Int,
+  doubleSize: Int,
+  longDoubleSize: Int,
+  pointerSize: Int,
+  sizeTSize: Int,
+  ptrdiffTSize: Int,
+  ssizeTSize: Int,
+  maxAlign: Int,
+  littleEndian: Bool
+}
+
+/// Explicit native memory pointer distinct from ordinary integer values.
+/// Native pointers carry target pointer width and have lifetimes independent
+/// of temporary interpreter arenas.
+export type RawPtr = { address: UInt64 }
+
+/// The null native pointer.
+export fn nullPtr() -> RawPtr {
+  RawPtr{address: 0u64}
+}
+
+/// Construct a native pointer from a raw unsigned address.
+export fn fromAddr(address: UInt64) -> RawPtr {
+  RawPtr{address: address}
+}
+
+/// Extract the raw unsigned address of a native pointer.
+export fn addr(ptr: RawPtr) -> UInt64 {
+  ptr.address
+}
+
+/// Whether a native pointer is null.
+export fn isNull(ptr: RawPtr) -> Bool {
+  ptr.address == 0u64
+}
+
+/// Advance a native pointer by a signed byte offset.
+export fn offset(ptr: RawPtr, bytes: Int) -> RawPtr {
+  if bytes >= 0 {
+    RawPtr{address: ptr.address + Sys.intToU64(bytes)}
+  } else {
+    RawPtr{address: ptr.address - Sys.intToU64(0 - bytes)}
+  }
+}
+
+/// Signed byte distance between two native pointers (`a - b`).
+export fn diff(a: RawPtr, b: RawPtr) -> Int {
+  if a.address >= b.address {
+    Sys.u64ToInt(a.address - b.address)
+  } else {
+    0 - Sys.u64ToInt(b.address - a.address)
+  }
+}
+
+/// Read an unsigned 8-bit integer at `ptr`.
+export fn readU8(ptr: RawPtr) -> Result[UInt8, SysError] {
+  unsafe(foreign) {
+    if isNull(ptr) { Err(InvalidArg("null pointer dereference")) } else { Ok(Sys.ptrReadU8(ptr.address)) }
+  }
+}
+
+/// Read an unsigned 16-bit integer at `ptr`.
+export fn readU16(ptr: RawPtr) -> Result[UInt16, SysError] {
+  unsafe(foreign) {
+    if isNull(ptr) { Err(InvalidArg("null pointer dereference")) } else { Ok(Sys.ptrReadU16(ptr.address)) }
+  }
+}
+
+/// Read an unsigned 32-bit integer at `ptr`.
+export fn readU32(ptr: RawPtr) -> Result[UInt32, SysError] {
+  unsafe(foreign) {
+    if isNull(ptr) { Err(InvalidArg("null pointer dereference")) } else { Ok(Sys.ptrReadU32(ptr.address)) }
+  }
+}
+
+/// Read an unsigned 64-bit integer at `ptr`.
+export fn readU64(ptr: RawPtr) -> Result[UInt64, SysError] {
+  unsafe(foreign) {
+    if isNull(ptr) { Err(InvalidArg("null pointer dereference")) } else { Ok(Sys.ptrReadU64(ptr.address)) }
+  }
+}
+
+/// Read a signed 64-bit integer at `ptr`.
+export fn readI64(ptr: RawPtr) -> Result[Int64, SysError] {
+  unsafe(foreign) {
+    if isNull(ptr) { Err(InvalidArg("null pointer dereference")) } else { Ok(Sys.ptrReadI64(ptr.address)) }
+  }
+}
+
+/// Read a 64-bit IEEE 754 float at `ptr`.
+export fn readF64(ptr: RawPtr) -> Result[Float64, SysError] {
+  unsafe(foreign) {
+    if isNull(ptr) { Err(InvalidArg("null pointer dereference")) } else { Ok(Sys.ptrReadF64(ptr.address)) }
+  }
+}
+
+/// Write an unsigned 8-bit integer to `ptr`.
+export fn writeU8(ptr: RawPtr, value: UInt8) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if isNull(ptr) {
+      Err(InvalidArg("null pointer write"))
+    } else {
+      Sys.ptrWriteU8(ptr.address, value)
+      Ok(())
+    }
+  }
+}
+
+/// Write an unsigned 16-bit integer to `ptr`.
+export fn writeU16(ptr: RawPtr, value: UInt16) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if isNull(ptr) {
+      Err(InvalidArg("null pointer write"))
+    } else {
+      Sys.ptrWriteU16(ptr.address, value)
+      Ok(())
+    }
+  }
+}
+
+/// Write an unsigned 32-bit integer to `ptr`.
+export fn writeU32(ptr: RawPtr, value: UInt32) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if isNull(ptr) {
+      Err(InvalidArg("null pointer write"))
+    } else {
+      Sys.ptrWriteU32(ptr.address, value)
+      Ok(())
+    }
+  }
+}
+
+/// Write an unsigned 64-bit integer to `ptr`.
+export fn writeU64(ptr: RawPtr, value: UInt64) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if isNull(ptr) {
+      Err(InvalidArg("null pointer write"))
+    } else {
+      Sys.ptrWriteU64(ptr.address, value)
+      Ok(())
+    }
+  }
+}
+
+/// Write a signed 64-bit integer to `ptr`.
+export fn writeI64(ptr: RawPtr, value: Int64) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if isNull(ptr) {
+      Err(InvalidArg("null pointer write"))
+    } else {
+      Sys.ptrWriteI64(ptr.address, value)
+      Ok(())
+    }
+  }
+}
+
+/// Write a 64-bit IEEE 754 float to `ptr`.
+export fn writeF64(ptr: RawPtr, value: Float64) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if isNull(ptr) {
+      Err(InvalidArg("null pointer write"))
+    } else {
+      Sys.ptrWriteF64(ptr.address, value)
+      Ok(())
+    }
+  }
+}
+
+/// Copy `bytes` into native memory starting at `dst`.
+export fn copyFromBytes(dst: RawPtr, bytes: Bytes) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if isNull(dst) {
+      Err(InvalidArg("null destination pointer"))
+    } else {
+      let n = Sys.ptrCopyFromBytes(dst.address, bytes, Sys.intToI64(bytes.length()))
+      if n < 0i64 { Err(Sys.lastErrno()) } else { Ok(Sys.i64ToInt(n)) }
+    }
+  }
+}
+
+/// Copy `count` bytes out of native memory starting at `src` into Pudu `Bytes`.
+export fn copyToBytes(src: RawPtr, count: Int) -> Result[Bytes, SysError] {
+  unsafe(foreign) {
+    if count < 0 || (count > 0 && isNull(src)) {
+      Err(InvalidArg("invalid native buffer read"))
+    } else {
+      let (rc, hex) = Sys.ptrReadHex(src.address, Sys.intToI64(count))
+      if rc != 0i32 {
+        Err(Sys.lastErrno())
+      } else {
+        match Hex.decode(Sys.optStr(hex)) {
+          case Some(b) => Ok(bytesOf(b))
+          case None => Err(Errno(0, "hex decode failed"))
+        }
+      }
+    }
+  }
+}
+
+/// Size in bytes of native C `char`.
+export fn sizeofChar() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cSizeof(0i32)) } }
+
+/// Size in bytes of native C `short`.
+export fn sizeofShort() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cSizeof(1i32)) } }
+
+/// Size in bytes of native C `int`.
+export fn sizeofInt() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cSizeof(2i32)) } }
+
+/// Size in bytes of native C `long`.
+export fn sizeofLong() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cSizeof(3i32)) } }
+
+/// Size in bytes of native C `long long`.
+export fn sizeofLongLong() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cSizeof(4i32)) } }
+
+/// Size in bytes of native C `float`.
+export fn sizeofFloat() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cSizeof(5i32)) } }
+
+/// Size in bytes of native C `double`.
+export fn sizeofDouble() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cSizeof(6i32)) } }
+
+/// Size in bytes of native C `long double`.
+export fn sizeofLongDouble() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cSizeof(7i32)) } }
+
+/// Size in bytes of native C `_Bool`.
+export fn sizeofBool() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cSizeof(8i32)) } }
+
+/// Size in bytes of native C `void *`.
+export fn sizeofPointer() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cSizeof(9i32)) } }
+
+/// Size in bytes of native C `size_t`.
+export fn sizeofSizeT() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cSizeof(10i32)) } }
+
+/// Size in bytes of native C `ptrdiff_t`.
+export fn sizeofPtrdiffT() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cSizeof(11i32)) } }
+
+/// Size in bytes of native C `intptr_t`.
+export fn sizeofIntptrT() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cSizeof(12i32)) } }
+
+/// Size in bytes of native POSIX `ssize_t`.
+export fn sizeofSsizeT() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cSizeof(14i32)) } }
+
+/// Size in bytes of native POSIX `off_t`.
+export fn sizeofOffT() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cSizeof(15i32)) } }
+
+/// Size in bytes of native C `time_t`.
+export fn sizeofTimeT() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cSizeof(16i32)) } }
+
+/// Alignment in bytes of native C `int`.
+export fn alignofInt() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cAlignof(2i32)) } }
+
+/// Alignment in bytes of native C `long`.
+export fn alignofLong() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cAlignof(3i32)) } }
+
+/// Alignment in bytes of native C `double`.
+export fn alignofDouble() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cAlignof(6i32)) } }
+
+/// Alignment in bytes of native C `void *`.
+export fn alignofPointer() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cAlignof(9i32)) } }
+
+/// Alignment in bytes of native C `max_align_t`.
+export fn alignofMax() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cAlignof(12i32)) } }
+
+/// Whether the host target is little-endian.
+export fn isLittleEndian() -> Bool { unsafe(foreign) { Sys.isLittleEndianRaw() != 0i32 } }
+
+/// Query the complete C primitive ABI layout of the host target.
+export fn abiInfo() -> AbiInfo {
+  AbiInfo {
+    charSize: sizeofChar(),
+    shortSize: sizeofShort(),
+    intSize: sizeofInt(),
+    longSize: sizeofLong(),
+    longLongSize: sizeofLongLong(),
+    floatSize: sizeofFloat(),
+    doubleSize: sizeofDouble(),
+    longDoubleSize: sizeofLongDouble(),
+    pointerSize: sizeofPointer(),
+    sizeTSize: sizeofSizeT(),
+    ptrdiffTSize: sizeofPtrdiffT(),
+    ssizeTSize: sizeofSsizeT(),
+    maxAlign: alignofMax(),
+    littleEndian: isLittleEndian()
+  }
+}
+
+/// Format the host target's C primitive ABI layout as a human-readable summary.
+export fn abiSummary() -> Str {
+  let info = abiInfo()
+  let endian = if info.littleEndian { "little-endian" } else { "big-endian" }
+  "char=" + info.charSize.toText()
+    + " short=" + info.shortSize.toText()
+    + " int=" + info.intSize.toText()
+    + " long=" + info.longSize.toText()
+    + " llong=" + info.longLongSize.toText()
+    + " ptr=" + info.pointerSize.toText()
+    + " size_t=" + info.sizeTSize.toText()
+    + " max_align=" + info.maxAlign.toText()
+    + " (" + endian + ")"
+}

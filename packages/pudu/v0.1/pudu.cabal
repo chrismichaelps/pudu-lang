@@ -120,11 +120,16 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     cbits/vm/pudu_vm_value.h
                     cbits/vm/pudu_vm_ops.h
                     cbits/vm/pudu_vm_frames.h
+                    cbits/sys/pudu_sys_abi.h
+                    cbits/sys/pudu_sys_c23.h
+                    cbits/sys/pudu_sys_posix.h
+                    cbits/sys/pudu_sys_platform.h
 data-files:         lib/Std/*.pudu
                     lib/Std/App/*.pudu
                     lib/Std/Audio/*.pudu
                     lib/Std/Archive/*.pudu
                     lib/Std/Bytes/*.pudu
+                    lib/Std/C/*.pudu
                     lib/Std/Compress/*.pudu
                     lib/Std/Db/*.pudu
                     lib/Std/Db/Query/*.pudu
@@ -138,7 +143,9 @@ data-files:         lib/Std/*.pudu
                     lib/Std/Math/*.pudu
                     lib/Std/Iter/*.pudu
                     lib/Std/MdSpan/*.pudu
+                    lib/Std/Posix/*.pudu
                     lib/Std/StringView/*.pudu
+                    lib/Std/Sys/*.pudu
                     lib/Std/Net/*.pudu
                     lib/Std/Test/*.pudu
                     lib/Std/Text/*.pudu
@@ -731,6 +738,7 @@ library
                    cbits/pudu_ffi_callback.c
                    cbits/pudu_ffi_objc.c
                    cbits/pudu_sqlite.c
+                   cbits/pudu_sys.c
                    cbits/vm/pudu_vm_core.c
                    cbits/vm/pudu_vm_jit.c
                    cbits/vm/pudu_vm_html.c

@@ -1,0 +1,35 @@
+@since("0.1.5")
+module Std.Bsd
+
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError, Unavailable}
+
+/// Whether BSD-family (FreeBSD, OpenBSD, NetBSD, DragonFly) interfaces are available.
+export fn isAvailable() -> Bool {
+  unsafe(foreign) {
+    Sys.bsdAvailable() != 0i32
+  }
+}
+
+/// Create a BSD kernel event queue descriptor via `kqueue`.
+export fn kqueue() -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.bsdAvailable() == 0i32 {
+      Err(Unavailable("BSD kqueue"))
+    } else {
+      let kq = Sys.bsdKqueue()
+      if kq < 0i32 { Err(Sys.lastErrno()) } else { Ok(Sys.i32ToInt(kq)) }
+    }
+  }
+}
+
+/// Generate a 32-bit random integer via BSD `arc4random`.
+export fn arc4random() -> Result[UInt32, SysError] {
+  unsafe(foreign) {
+    if Sys.bsdAvailable() == 0i32 {
+      Err(Unavailable("BSD arc4random"))
+    } else {
+      Ok(Sys.bsdArc4random())
+    }
+  }
+}

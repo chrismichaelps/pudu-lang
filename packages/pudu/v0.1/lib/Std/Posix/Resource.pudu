@@ -1,0 +1,41 @@
+@since("0.1.5")
+module Std.Posix.Resource
+
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError, Unavailable}
+
+/// Soft and hard resource limits returned by POSIX `getrlimit` (`-1` denotes infinity).
+export type Rlimit = { soft: Int, hard: Int }
+
+/// Maximum number of open file descriptors (`RLIMIT_NOFILE`).
+export fn rlimitNofile() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(80i32)) } }
+
+/// Maximum process stack size in bytes (`RLIMIT_STACK`).
+export fn rlimitStack() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(81i32)) } }
+
+/// Maximum virtual address space size in bytes (`RLIMIT_AS`).
+export fn rlimitAs() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(82i32)) } }
+
+/// Query soft and hard limits for `resource` via POSIX `getrlimit`.
+export fn getrlimit(resource: Int) -> Result[Rlimit, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX getrlimit"))
+    } else {
+      let (rc, cur, maxVal) = Sys.posixGetrlimit(Sys.intToI32(resource))
+      if rc < 0i32 { Err(Sys.lastErrno()) } else { Ok(Rlimit{soft: Sys.i64ToInt(cur), hard: Sys.i64ToInt(maxVal)}) }
+    }
+  }
+}
+
+/// Peak resident set size of the current process in bytes via POSIX `getrusage`.
+export fn maxRssBytes() -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX getrusage"))
+    } else {
+      let bytes = Sys.posixMaxRssBytes()
+      if bytes < 0i64 { Err(Sys.lastErrno()) } else { Ok(Sys.i64ToInt(bytes)) }
+    }
+  }
+}

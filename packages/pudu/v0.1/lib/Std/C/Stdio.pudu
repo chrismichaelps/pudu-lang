@@ -1,0 +1,99 @@
+@since("0.1.5")
+module Std.C.Stdio
+
+import Std.C.Types {RawPtr}
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError, InvalidArg}
+
+/// Native ISO C `FILE *` stream handle.
+export type FileStream = { handle: UInt64 }
+
+/// Seek origin: beginning of file (`SEEK_SET`).
+export fn seekSet() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.cSeekConst(0i32)) } }
+
+/// Seek origin: current file position (`SEEK_CUR`).
+export fn seekCur() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.cSeekConst(1i32)) } }
+
+/// Seek origin: end of file (`SEEK_END`).
+export fn seekEnd() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.cSeekConst(2i32)) } }
+
+/// Open a buffered C file stream via ISO C `fopen`.
+export fn fopen(path: Str, mode: Str) -> Result[FileStream, SysError] {
+  unsafe(foreign) {
+    let h = Sys.cFopen(path, mode)
+    if h == 0u64 { Err(Sys.lastErrno()) } else { Ok(FileStream{handle: h}) }
+  }
+}
+
+/// Close a buffered C file stream via ISO C `fclose`.
+export fn fclose(stream: FileStream) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if stream.handle == 0u64 {
+      Err(InvalidArg("closed or null FILE stream"))
+    } else {
+      let rc = Sys.cFclose(stream.handle)
+      if rc != 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+    }
+  }
+}
+
+/// Read up to `count` items of `size` bytes into `dst` via ISO C `fread`.
+export fn fread(dst: RawPtr, size: Int, count: Int, stream: FileStream) -> Int {
+  unsafe(foreign) {
+    Sys.i64ToInt(Sys.cFread(dst.address, Sys.intToI64(size), Sys.intToI64(count), stream.handle))
+  }
+}
+
+/// Write `count` items of `size` bytes from `src` via ISO C `fwrite`.
+export fn fwrite(src: RawPtr, size: Int, count: Int, stream: FileStream) -> Int {
+  unsafe(foreign) {
+    Sys.i64ToInt(Sys.cFwrite(src.address, Sys.intToI64(size), Sys.intToI64(count), stream.handle))
+  }
+}
+
+/// Flush buffered output on `stream` via ISO C `fflush`.
+export fn fflush(stream: FileStream) -> Result[(), SysError] {
+  unsafe(foreign) {
+    let rc = Sys.cFflush(stream.handle)
+    if rc != 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+  }
+}
+
+/// Reposition `stream` via ISO C `fseek` / `fseeko`.
+export fn fseek(stream: FileStream, offset: Int, whence: Int) -> Result[(), SysError] {
+  unsafe(foreign) {
+    let rc = Sys.cFseek(stream.handle, Sys.intToI64(offset), Sys.intToI32(whence))
+    if rc != 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+  }
+}
+
+/// Return the current byte position of `stream` via ISO C `ftell` / `ftello`.
+export fn ftell(stream: FileStream) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    let pos = Sys.cFtell(stream.handle)
+    if pos < 0i64 { Err(Sys.lastErrno()) } else { Ok(Sys.i64ToInt(pos)) }
+  }
+}
+
+/// Rewind `stream` to the beginning via ISO C `rewind`.
+export fn rewind(stream: FileStream) -> () {
+  unsafe(foreign) {
+    Sys.cRewind(stream.handle)
+  }
+}
+
+/// Remove a file path via ISO C `remove`.
+export fn remove(path: Str) -> Result[(), SysError] {
+  unsafe(foreign) {
+    let rc = Sys.cRemove(path)
+    if rc != 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+  }
+}
+
+/// Rename a file path via ISO C `rename`.
+export fn rename(oldPath: Str, newPath: Str) -> Result[(), SysError] {
+  unsafe(foreign) {
+    let rc = Sys.cRename(oldPath, newPath)
+    if rc != 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+  }
+}

@@ -1,0 +1,40 @@
+@since("0.1.5")
+module Std.Posix.Time
+
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError, Unavailable}
+
+/// System-wide wall-clock time (`CLOCK_REALTIME`).
+export fn clockRealtime() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(40i32)) } }
+
+/// Non-decreasing monotonic clock (`CLOCK_MONOTONIC`).
+export fn clockMonotonic() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(41i32)) } }
+
+/// High-resolution per-process CPU time clock (`CLOCK_PROCESS_CPUTIME_ID`).
+export fn clockProcessCputime() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(42i32)) } }
+
+/// High-resolution per-thread CPU time clock (`CLOCK_THREAD_CPUTIME_ID`).
+export fn clockThreadCputime() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(43i32)) } }
+
+/// Read a POSIX clock in nanoseconds via `clock_gettime`.
+export fn clockGettimeNanos(clockId: Int) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX clock_gettime"))
+    } else {
+      let ns = Sys.posixClockGettimeNs(Sys.intToI32(clockId))
+      if ns < 0i64 { Err(Sys.lastErrno()) } else { Ok(Sys.i64ToInt(ns)) }
+    }
+  }
+}
+
+/// Sleep for `nanos` nanoseconds via POSIX `nanosleep`.
+export fn nanosleep(nanos: Int) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX nanosleep"))
+    } else {
+      if Sys.posixNanosleep(Sys.intToI64(nanos)) < 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+    }
+  }
+}

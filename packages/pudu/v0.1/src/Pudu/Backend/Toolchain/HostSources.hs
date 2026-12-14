@@ -4,14 +4,15 @@
     selected by the generated program. -}
 module Pudu.Backend.Toolchain.HostSources
   ( androidHostSources, androidJavaSources, androidManifest, audioSourceMarker, desktopSourceMarker, iosHostSources
-  , loaderSourceLines, sqliteSourceMarker, sqliteSources, withHostSourceArguments ) where
+  , loaderSourceLines, sqliteSourceMarker, sqliteSources, sysSourceMarker, sysSources, withHostSourceArguments ) where
 
 import qualified Data.ByteString.Char8 as ByteString
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Language.Haskell.TH (runIO)
 import Language.Haskell.TH.Syntax (addDependentFile, lift, makeRelativeToProject)
-import System.FilePath ((</>), takeExtension)
+import System.Directory (createDirectoryIfMissing)
+import System.FilePath ((</>), takeDirectory, takeExtension)
 import System.Info (os)
 import System.IO.Temp (withSystemTempDirectory)
 
@@ -23,6 +24,9 @@ audioSourceMarker = "/* pudu host source: audio */"
 
 sqliteSourceMarker :: Text
 sqliteSourceMarker = "/* pudu host source: sqlite */"
+
+sysSourceMarker :: Text
+sysSourceMarker = "/* pudu host source: sys */"
 
 withHostSourceArguments :: Text -> ([String] -> IO a) -> IO a
 withHostSourceArguments source compile
@@ -38,12 +42,14 @@ withHostSourceArguments source compile
   audio = audioSourceMarker `Text.isInfixOf` source
   apple = os == "darwin"
   sqlite = sqliteSourceMarker `Text.isInfixOf` source
-  -- The desktop and audio hosts exist only on Apple platforms; the SQLite
-  -- binding is portable C.
+  sys = sysSourceMarker `Text.isInfixOf` source
+  -- The desktop and audio hosts exist only on Apple platforms; the SQLite and
+  -- systems shims are portable C.
   sources = (if apple && desktop then desktopSources else []) <> (if apple && audio then audioSources else [])
-    <> (if sqlite then sqliteSources else [])
+    <> (if sqlite then sqliteSources else []) <> (if sys then sysSources else [])
   frameworks = concat [["AppKit", "CoreGraphics"] | apple, desktop] <> ["AudioToolbox" | apple, audio]
-  write directory (file, contents) =
+  write directory (file, contents) = do
+    createDirectoryIfMissing True (takeDirectory (directory </> file))
     ByteString.writeFile (directory </> file) (ByteString.pack contents)
 
 desktopSources :: [(FilePath, String)]
@@ -62,6 +68,22 @@ desktopSources = $(do
 sqliteSources :: [(FilePath, String)]
 sqliteSources = $(do
   let files = ["pudu_sqlite.c", "pudu_loader.h"]
+  paths <- traverse (makeRelativeToProject . ("cbits" </>)) files
+  mapM_ addDependentFile paths
+  contents <- runIO (traverse ByteString.readFile paths)
+  lift (zip files (map ByteString.unpack contents)))
+
+{-| The native systems shim the interpreter links, compiled into a native
+    program whose foreign block names it. -}
+sysSources :: [(FilePath, String)]
+sysSources = $(do
+  let files =
+        [ "pudu_sys.c"
+        , "sys/pudu_sys_abi.h"
+        , "sys/pudu_sys_c23.h"
+        , "sys/pudu_sys_posix.h"
+        , "sys/pudu_sys_platform.h"
+        ]
   paths <- traverse (makeRelativeToProject . ("cbits" </>)) files
   mapM_ addDependentFile paths
   contents <- runIO (traverse ByteString.readFile paths)

@@ -1,0 +1,54 @@
+@since("0.1.5")
+module Std.Posix.Signal
+
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError, Unavailable}
+
+/// Hangup signal (`SIGHUP`).
+export fn sighup() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(50i32)) } }
+
+/// Interrupt signal (`SIGINT`).
+export fn sigint() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(51i32)) } }
+
+/// Quit signal (`SIGQUIT`).
+export fn sigquit() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(52i32)) } }
+
+/// Termination signal (`SIGTERM`).
+export fn sigterm() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(53i32)) } }
+
+/// Immediate kill signal (`SIGKILL`).
+export fn sigkill() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(54i32)) } }
+
+/// User-defined signal 1 (`SIGUSR1`).
+export fn sigusr1() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(55i32)) } }
+
+/// User-defined signal 2 (`SIGUSR2`).
+export fn sigusr2() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(56i32)) } }
+
+/// Broken pipe signal (`SIGPIPE`).
+export fn sigpipe() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(57i32)) } }
+
+/// Alarm clock signal (`SIGALRM`).
+export fn sigalrm() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(58i32)) } }
+
+/// Send signal `sig` to process `pid` via POSIX `kill`.
+export fn kill(pid: Int, sig: Int) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX kill"))
+    } else {
+      if Sys.posixKill(Sys.intToI32(pid), Sys.intToI32(sig)) < 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+    }
+  }
+}
+
+/// Send signal `sig` to the calling process via POSIX `raise`.
+export fn raise(sig: Int) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX raise"))
+    } else {
+      if Sys.posixRaise(Sys.intToI32(sig)) != 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+    }
+  }
+}

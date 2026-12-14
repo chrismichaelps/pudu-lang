@@ -1,0 +1,282 @@
+@since("0.1.5")
+module Std.Posix.Unistd
+
+import Std.C.Types {RawPtr}
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError, Unavailable}
+
+/// Pair of file descriptors returned by `pipe`.
+export type PipeFds = { readFd: Int, writeFd: Int }
+
+/// Open read-only flag (`O_RDONLY`).
+export fn oRdonly() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(0i32)) } }
+
+/// Open write-only flag (`O_WRONLY`).
+export fn oWronly() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(1i32)) } }
+
+/// Open read-write flag (`O_RDWR`).
+export fn oRdwr() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(2i32)) } }
+
+/// Create file if missing flag (`O_CREAT`).
+export fn oCreat() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(3i32)) } }
+
+/// Exclusive creation flag (`O_EXCL`).
+export fn oExcl() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(4i32)) } }
+
+/// Truncate file flag (`O_TRUNC`).
+export fn oTrunc() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(5i32)) } }
+
+/// Append mode flag (`O_APPEND`).
+export fn oAppend() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(6i32)) } }
+
+/// Non-blocking I/O flag (`O_NONBLOCK`).
+export fn oNonblock() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(7i32)) } }
+
+/// Close-on-exec flag (`O_CLOEXEC`).
+export fn oCloexec() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(8i32)) } }
+
+/// Existence test mode for `access` (`F_OK`).
+export fn fOk() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(10i32)) } }
+
+/// Read permission test mode for `access` (`R_OK`).
+export fn rOk() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(11i32)) } }
+
+/// Write permission test mode for `access` (`W_OK`).
+export fn wOk() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(12i32)) } }
+
+/// Execute permission test mode for `access` (`X_OK`).
+export fn xOk() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(13i32)) } }
+
+/// `sysconf` selector for system memory page size (`_SC_PAGESIZE`).
+export fn scPagesize() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(90i32)) } }
+
+/// `sysconf` selector for online processor count (`_SC_NPROCESSORS_ONLN`).
+export fn scNprocessorsOnln() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(91i32)) } }
+
+/// Open a file descriptor via POSIX `open`.
+export fn open(path: Str, flags: Int, mode: Int) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX open"))
+    } else {
+      let fd = Sys.posixOpen(path, Sys.intToI32(flags), Sys.intToI32(mode))
+      if fd < 0i32 { Err(Sys.lastErrno()) } else { Ok(Sys.i32ToInt(fd)) }
+    }
+  }
+}
+
+/// Close a file descriptor via POSIX `close`.
+export fn close(fd: Int) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX close"))
+    } else {
+      if Sys.posixClose(Sys.intToI32(fd)) < 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+    }
+  }
+}
+
+/// Read up to `count` bytes from `fd` into `buf` via POSIX `read`.
+export fn read(fd: Int, buf: RawPtr, count: Int) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX read"))
+    } else {
+      let n = Sys.posixRead(Sys.intToI32(fd), buf.address, Sys.intToI64(count))
+      if n < 0i64 { Err(Sys.lastErrno()) } else { Ok(Sys.i64ToInt(n)) }
+    }
+  }
+}
+
+/// Write up to `count` bytes from `buf` to `fd` via POSIX `write`.
+export fn write(fd: Int, buf: RawPtr, count: Int) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX write"))
+    } else {
+      let n = Sys.posixWrite(Sys.intToI32(fd), buf.address, Sys.intToI64(count))
+      if n < 0i64 { Err(Sys.lastErrno()) } else { Ok(Sys.i64ToInt(n)) }
+    }
+  }
+}
+
+/// Positional read at `offset` via POSIX `pread`.
+export fn pread(fd: Int, buf: RawPtr, count: Int, offset: Int) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX pread"))
+    } else {
+      let n = Sys.posixPread(Sys.intToI32(fd), buf.address, Sys.intToI64(count), Sys.intToI64(offset))
+      if n < 0i64 { Err(Sys.lastErrno()) } else { Ok(Sys.i64ToInt(n)) }
+    }
+  }
+}
+
+/// Positional write at `offset` via POSIX `pwrite`.
+export fn pwrite(fd: Int, buf: RawPtr, count: Int, offset: Int) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX pwrite"))
+    } else {
+      let n = Sys.posixPwrite(Sys.intToI32(fd), buf.address, Sys.intToI64(count), Sys.intToI64(offset))
+      if n < 0i64 { Err(Sys.lastErrno()) } else { Ok(Sys.i64ToInt(n)) }
+    }
+  }
+}
+
+/// Reposition file offset via POSIX `lseek`.
+export fn lseek(fd: Int, offset: Int, whence: Int) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX lseek"))
+    } else {
+      let pos = Sys.posixLseek(Sys.intToI32(fd), Sys.intToI64(offset), Sys.intToI32(whence))
+      if pos < 0i64 { Err(Sys.lastErrno()) } else { Ok(Sys.i64ToInt(pos)) }
+    }
+  }
+}
+
+/// Flush modified file data to storage via POSIX `fsync`.
+export fn fsync(fd: Int) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX fsync"))
+    } else {
+      if Sys.posixFsync(Sys.intToI32(fd)) < 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+    }
+  }
+}
+
+/// Truncate or extend an open file to `length` bytes via POSIX `ftruncate`.
+export fn ftruncate(fd: Int, length: Int) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX ftruncate"))
+    } else {
+      if Sys.posixFtruncate(Sys.intToI32(fd), Sys.intToI64(length)) < 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+    }
+  }
+}
+
+/// Duplicate a file descriptor via POSIX `dup`.
+export fn dup(fd: Int) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX dup"))
+    } else {
+      let outFd = Sys.posixDup(Sys.intToI32(fd))
+      if outFd < 0i32 { Err(Sys.lastErrno()) } else { Ok(Sys.i32ToInt(outFd)) }
+    }
+  }
+}
+
+/// Duplicate `oldFd` onto `newFd` via POSIX `dup2`.
+export fn dup2(oldFd: Int, newFd: Int) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX dup2"))
+    } else {
+      let outFd = Sys.posixDup2(Sys.intToI32(oldFd), Sys.intToI32(newFd))
+      if outFd < 0i32 { Err(Sys.lastErrno()) } else { Ok(Sys.i32ToInt(outFd)) }
+    }
+  }
+}
+
+/// Create an anonymous pipe via POSIX `pipe`.
+export fn pipe() -> Result[PipeFds, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX pipe"))
+    } else {
+      let (rc, rfd, wfd) = Sys.posixPipe()
+      if rc < 0i32 { Err(Sys.lastErrno()) } else { Ok(PipeFds{readFd: Sys.i32ToInt(rfd), writeFd: Sys.i32ToInt(wfd)}) }
+    }
+  }
+}
+
+/// Whether `fd` refers to a terminal via POSIX `isatty`.
+export fn isatty(fd: Int) -> Result[Bool, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX isatty"))
+    } else {
+      Ok(Sys.posixIsatty(Sys.intToI32(fd)) != 0i32)
+    }
+  }
+}
+
+/// Check file accessibility via POSIX `access`.
+export fn access(path: Str, mode: Int) -> Result[Bool, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX access"))
+    } else {
+      Ok(Sys.posixAccess(path, Sys.intToI32(mode)) == 0i32)
+    }
+  }
+}
+
+/// Remove a directory entry via POSIX `unlink`.
+export fn unlink(path: Str) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX unlink"))
+    } else {
+      if Sys.posixUnlink(path) < 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+    }
+  }
+}
+
+/// Current process ID via POSIX `getpid`.
+export fn getpid() -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 { Err(Unavailable("POSIX getpid")) } else { Ok(Sys.i32ToInt(Sys.posixGetpid())) }
+  }
+}
+
+/// Parent process ID via POSIX `getppid`.
+export fn getppid() -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 { Err(Unavailable("POSIX getppid")) } else { Ok(Sys.i32ToInt(Sys.posixGetppid())) }
+  }
+}
+
+/// Real user ID via POSIX `getuid`.
+export fn getuid() -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 { Err(Unavailable("POSIX getuid")) } else { Ok(Sys.i32ToInt(Sys.posixGetuid())) }
+  }
+}
+
+/// Effective user ID via POSIX `geteuid`.
+export fn geteuid() -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 { Err(Unavailable("POSIX geteuid")) } else { Ok(Sys.i32ToInt(Sys.posixGeteuid())) }
+  }
+}
+
+/// Real group ID via POSIX `getgid`.
+export fn getgid() -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 { Err(Unavailable("POSIX getgid")) } else { Ok(Sys.i32ToInt(Sys.posixGetgid())) }
+  }
+}
+
+/// Effective group ID via POSIX `getegid`.
+export fn getegid() -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 { Err(Unavailable("POSIX getegid")) } else { Ok(Sys.i32ToInt(Sys.posixGetegid())) }
+  }
+}
+
+/// Query a runtime configuration parameter via POSIX `sysconf`.
+export fn sysconf(name: Int) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX sysconf"))
+    } else {
+      let val = Sys.posixSysconf(Sys.intToI32(name))
+      if val < 0i64 { Err(Sys.lastErrno()) } else { Ok(Sys.i64ToInt(val)) }
+    }
+  }
+}
