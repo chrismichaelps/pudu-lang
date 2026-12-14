@@ -1,6 +1,10 @@
 /* Built-in native systems shim exported to Pudu foreign blocks as "pudu_sys".
  * Every symbol reachable from Std.Sys.Native is registered in pudu_sys_symbol. */
 
+#if defined(__linux__) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE
+#endif
+
 #include "sys/pudu_sys_abi.h"
 #include "sys/pudu_sys_c23.h"
 #include "sys/pudu_sys_posix.h"

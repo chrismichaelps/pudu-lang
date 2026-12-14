@@ -102,7 +102,7 @@ static int32_t pudu_sys_c_memcmp(uint64_t a, uint64_t b, int64_t n) {
 
 static uint64_t pudu_sys_c_memchr(uint64_t ptr, int32_t byte_val, int64_t n) {
   if (n <= 0 || ptr == 0) return 0;
-  void *found = memchr((const void *)(uintptr_t)ptr, (int)byte_val, (size_t)n);
+  const void *found = memchr((const void *)(uintptr_t)ptr, (int)byte_val, (size_t)n);
   return (uint64_t)(uintptr_t)found;
 }
 
