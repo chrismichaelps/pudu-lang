@@ -4,7 +4,7 @@
     selected by the generated program. -}
 module Pudu.Backend.Toolchain.HostSources
   ( androidHostSources, androidJavaSources, androidManifest, audioSourceMarker, desktopSourceMarker, iosHostSources
-  , loaderSourceLines, sqliteSourceMarker, sqliteSources, sysConstantLines, sysSourceMarker, sysSources, withHostSourceArguments ) where
+  , loaderSourceLines, sqliteSourceMarker, sqliteSources, stageSources, sysConstantLines, sysSourceMarker, sysSources, withHostSourceArguments ) where
 
 import qualified Data.ByteString.Char8 as ByteString
 import Data.Text (Text)
@@ -33,7 +33,7 @@ withHostSourceArguments :: String -> Text -> ([String] -> IO a) -> IO a
 withHostSourceArguments system source compile
   | null sources = compile []
   | otherwise = withSystemTempDirectory "pudu-host" $ \directory -> do
-      mapM_ (write directory) sources
+      stageSources directory sources
       compile
         (["-I", directory] <> ["-fobjc-arc" | apple, desktop]
           <> [directory </> file | (file, _) <- sources, takeExtension file /= ".h"]
@@ -49,9 +49,12 @@ withHostSourceArguments system source compile
   sources = (if apple && desktop then desktopSources else []) <> (if apple && audio then audioSources else [])
     <> (if sqlite then sqliteSources else []) <> (if sys then sysSources else [])
   frameworks = concat [["AppKit", "CoreGraphics"] | apple, desktop] <> ["AudioToolbox" | apple, audio]
-  write directory (file, contents) = do
-    createDirectoryIfMissing True (takeDirectory (directory </> file))
-    ByteString.writeFile (directory </> file) (ByteString.pack contents)
+
+{-| Packaged files written under `directory` at their own relative paths. -}
+stageSources :: FilePath -> [(FilePath, String)] -> IO ()
+stageSources directory = mapM_ $ \(file, contents) -> do
+  createDirectoryIfMissing True (takeDirectory (directory </> file))
+  ByteString.writeFile (directory </> file) (ByteString.pack contents)
 
 desktopSources :: [(FilePath, String)]
 desktopSources = $(do

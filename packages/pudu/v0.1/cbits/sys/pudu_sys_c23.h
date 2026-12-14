@@ -250,7 +250,12 @@ static int64_t pudu_sys_c_clock(void) {
 
 static int64_t pudu_sys_c_timespec_utc_ns(void) {
   struct timespec ts;
+#if defined(__ANDROID__)
+  /* timespec_get needs API level 29; clock_gettime answers on every level. */
+  if (clock_gettime(CLOCK_REALTIME, &ts) != 0) return -1;
+#else
   if (timespec_get(&ts, TIME_UTC) != TIME_UTC) return -1;
+#endif
   return (int64_t)ts.tv_sec * 1000000000LL + (int64_t)ts.tv_nsec;
 }
 
