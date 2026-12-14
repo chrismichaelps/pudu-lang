@@ -78,6 +78,7 @@ tags: [moc, module, foreign, ffi]
 - [[iOS Host Feedback]] — alerts presented one at a time, haptics, progress and activity indicators (#930).
 - [[iOS Host Access]] — accessibility traits, hints, values and context menus (#930).
 - [[iOS Host Scene]] — root controller, scene size and size classes, and lifecycle events (#930).
+- [[pudu-ios-window-scene]] — the single window scene, its scene delegate, links, universal links, quick actions and kept state restoration (#1195).
 - [[iOS Host Motion]] — animated groups and one spring per commit, honoring Reduce Motion (#930).
 - [[iOS Host Stream]] — view stream reader: words, text fields and stream defects (#930).
 - [[iOS Host Capability Test]] — self-test of the capability headers under the capability environment variable (#930).
