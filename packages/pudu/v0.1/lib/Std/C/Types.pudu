@@ -1,9 +1,8 @@
 @since("0.1.5")
 module Std.C.Types
 
-import Std.Hex as Hex
 import Std.Sys.Native as Sys
-import Std.Sys.Native {SysError, Errno, InvalidArg}
+import Std.Sys.Native {SysError, InvalidArg}
 
 /// Summary of the host target's C primitive type sizes and alignments.
 export type AbiInfo = {
@@ -192,7 +191,8 @@ export fn copyFromBytes(dst: RawPtr, bytes: Bytes) -> Result[Int, SysError] {
   }
 }
 
-/// Copy `count` bytes out of native memory starting at `src` into Pudu `Bytes`.
+/// Copy `count` bytes out of native memory starting at `src` into Pudu `Bytes`
+/// using a direct native memory copy without intermediate encoding.
 export fn copyToBytes(src: RawPtr, count: Int) -> Result[Bytes, SysError] {
   if count < 0 || (count > 0 && isNull(src)) {
     Err(InvalidArg("invalid native buffer read"))
@@ -201,21 +201,13 @@ export fn copyToBytes(src: RawPtr, count: Int) -> Result[Bytes, SysError] {
   } else {
     unsafe(foreign) {
       var out: Array[UInt8] = []
-      var done = 0
-      while done < count {
-        let rem = count - done
-        let step = if rem > 4096 { 4096 } else { rem }
-        let (rc, hex) = Sys.ptrReadHex(src.address + Sys.intToU64(done), Sys.intToI64(step))
-        if rc != 0i32 { return Err(Sys.lastErrno()) }
-        match Hex.decode(Sys.optStr(hex)) {
-          case Some(chunk) => {
-            for b in chunk { out = out.push(b) }
-          }
-          case None => { return Err(Errno(0, "hex decode failed")) }
-        }
-        done = done + step
+      var i = 0
+      while i < count {
+        out = out.push(0u8)
+        i = i + 1
       }
-      Ok(bytesOf(out))
+      let n = Sys.ptrCopyToU8(src.address, &mut out, Sys.intToI64(count))
+      if n < 0i64 { Err(Sys.lastErrno()) } else { Ok(bytesOf(out)) }
     }
   }
 }

@@ -176,6 +176,7 @@ static const pudu_sys_entry_t pudu_sys_table[] = {
   PUDU_SYS_SYM("posix_unlink", pudu_sys_posix_unlink),
   PUDU_SYS_SYM("posix_write", pudu_sys_posix_write),
   PUDU_SYS_SYM("ptr_copy_from_bytes", pudu_sys_ptr_copy_from_bytes),
+  PUDU_SYS_SYM("ptr_copy_to_u8", pudu_sys_ptr_copy_to_u8),
   PUDU_SYS_SYM("ptr_read_f64", pudu_sys_ptr_read_f64),
   PUDU_SYS_SYM("ptr_read_hex", pudu_sys_ptr_read_hex),
   PUDU_SYS_SYM("ptr_read_i64", pudu_sys_ptr_read_i64),

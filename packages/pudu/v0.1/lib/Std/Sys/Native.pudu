@@ -56,6 +56,8 @@ export foreign "pudu_sys" {
   fn ptrWriteF64 symbol "ptr_write_f64" (addr: UInt64, value: Float64) -> ()
   /// Copy bytes from a Pudu Bytes value into a native memory buffer.
   fn ptrCopyFromBytes symbol "ptr_copy_from_bytes" (dst: UInt64, src: Bytes, count: Int64) -> Int64
+  /// Copy bytes directly from a native memory buffer into a mutable UInt8 array.
+  fn ptrCopyToU8 symbol "ptr_copy_to_u8" (src: UInt64, dst: &mut Array[UInt8], count: Int64) -> Int64
   /// Read bytes from a native memory buffer encoded as lowercase hexadecimal text.
   fn ptrReadHex symbol "ptr_read_hex" (src: UInt64, count: Int64, out hex: Str) -> Int32
   /// Volatile 8-bit MMIO register load.
