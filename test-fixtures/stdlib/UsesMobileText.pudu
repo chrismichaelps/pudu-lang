@@ -1,0 +1,77 @@
+module UsesMobileText
+
+import Std.ByteOrder {readU32LE}
+import Std.Mobile.Essentials as Essentials
+import Std.Mobile.Text as Text
+import Std.Mobile.View as View
+
+// The words at `offset` onward, read as little-endian 32-bit values.
+fn wordsAt(bytes: &Array[UInt8], offset: Int, count: Int) -> Array[UInt32] {
+  var found = []
+  for index in 0..count {
+    match readU32LE(bytes, offset + index * 4) {
+      case Some(word) => { found = found.push(word) }
+      case None => { return [] }
+    }
+  }
+  found
+}
+
+fn built(view: &View.View) -> Array[UInt8] {
+  let (_, stream) = View.mount(view)
+  stream.toArray()
+}
+
+fn changed(shown: &View.View, next: &View.View) -> Array[UInt8] {
+  let (mounted, _) = View.mount(shown)
+  let (_, stream) = View.update(&mounted, next)
+  stream.toArray()
+}
+
+fn label() -> View.View { View.Label("A long heading") }
+
+fn list() -> View.View {
+  View.Recycled(View.Window{tag: 3u32, total: 1u32, first: 0u32, columns: 1u32, rows: [("a", View.Label("a"))]})
+}
+
+export fn main() -> Int {
+  var held = 0
+  let plain = built(&label())
+  // The TEXT_FLOW words follow the label's own instructions, before ROOT.
+  let at = plain.length() - 8
+
+  // A heading: two lines, an ellipsis at the end, strict breaks between phrases.
+  let heading = built(&View.Flowing(Text.HEADING, label()))
+  if heading.length() == plain.length() + 24 && wordsAt(&heading, at, 6) == [211u32, 0u32, 2u32, 3u32, 3u32, 1u32] { held = held + 1 }
+
+  // Body text carries no limit and the platform's own breaking.
+  let body = built(&View.Flowing(Text.BODY, label()))
+  if wordsAt(&body, at, 6) == [211u32, 0u32, 0u32, 0u32, 0u32, 0u32] { held = held + 1 }
+
+  // Every kind maps through its table to a distinct code.
+  let cuts = [Text.Clipped, Text.Start, Text.Middle, Text.End].map(|c: Text.Cut| Text.cutCode(c))
+  let strictnesses = [Text.Automatic, Text.Loose, Text.Normal, Text.Strict].map(|s: Text.Strictness| Text.strictnessCode(s))
+  let breaks = [Text.Characters, Text.Phrases].map(|b: Text.Breaks| Text.breaksCode(b))
+  if cuts == [0u32, 1u32, 2u32, 3u32] && strictnesses == [0u32, 1u32, 2u32, 3u32] && breaks == [0u32, 1u32] { held = held + 1 }
+
+  // An unchanged flow writes nothing; a changed one is a single TEXT_FLOW.
+  let single = View.Flowing(Text.SINGLE, label())
+  if changed(&single, &single).length() == 0 { held = held + 1 }
+  let relimited = changed(&single, &View.Flowing(Text.limited(3u32), label()))
+  if relimited.length() == 24 && wordsAt(&relimited, 0, 6) == [211u32, 0u32, 3u32, 3u32, 0u32, 0u32] { held = held + 1 }
+
+  // Dropping the wrapper replaces the node rather than leaving a stale limit.
+  let unlimited = changed(&single, &label())
+  if wordsAt(&unlimited, 0, 3) == [1u32, 1u32, 1u32] { held = held + 1 }
+
+  // A covered list says how much of its top a header hides, in milli-points.
+  let covered = View.Covered(44000u32, list())
+  if changed(&covered, &covered).length() == 0 { held = held + 1 }
+  let grown = changed(&covered, &View.Covered(60000u32, list()))
+  if grown.length() == 12 && wordsAt(&grown, 0, 3) == [212u32, 0u32, 60000u32] { held = held + 1 }
+
+  // Visible borders are their own flag beside the others.
+  let bordered = Essentials.decodeA11y(8u32, 1000i32)
+  if bordered.showBorders && !bordered.screenReader && !Essentials.decodeA11y(7u32, 1000i32).showBorders { held = held + 1 }
+  held
+}
