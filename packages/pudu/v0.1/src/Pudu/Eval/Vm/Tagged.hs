@@ -24,7 +24,9 @@ import qualified Data.Sequence as Seq
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
+import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
+import Text.Read (readMaybe)
 import Data.Word (Word16, Word32, Word64, Word8)
 import Foreign.Marshal.Alloc (alloca, allocaBytes)
 import Foreign.Marshal.Array (withArray)
@@ -52,6 +54,7 @@ import Pudu.Frontend.Syntax.Tree
   , Function (..)
   , FunctionBody (..)
   , Parameter (..)
+  , Pattern (..)
   , Statement (..)
   )
 import qualified Pudu.Frontend.Syntax.Tree as Tree
@@ -67,8 +70,10 @@ data TaggedKind
   | KindInt
   | KindFloat
   | KindStr
+  | KindBytes
   | KindArray !TaggedKind
   | KindRecord !Text !(Map Text (Int, TaggedKind))
+  | KindTuple ![TaggedKind]
   deriving stock (Eq, Ord, Show)
 
 isScalarKind :: TaggedKind -> Bool
@@ -94,6 +99,7 @@ classifyValue v = case classifyScalar v of
   Just k -> Just k
   Nothing -> case v of
     StrValue _ -> Just KindStr
+    BytesValue _ -> Just KindBytes
     ArrayValue sq -> case Seq.viewl sq of
       Seq.EmptyL -> Nothing
       first Seq.:< rest -> do
@@ -105,6 +111,9 @@ classifyValue v = case classifyScalar v of
       classified <- traverse (\(nm, fv) -> (nm,) <$> classifyScalar fv) fields
       let indexed = Map.fromList [(nm, (idx, fk)) | (idx, (nm, fk)) <- zip [0 ..] classified]
       Just (KindRecord owner indexed)
+    TupleValue elems | not (null elems) -> do
+      ks <- traverse classifyScalar elems
+      Just (KindTuple ks)
     _ -> Nothing
 
 -- Opcode table matching `cbits/vm/pudu_vm_isa.h`.
@@ -426,6 +435,13 @@ emitExpr outerKeys layout (Located sp expr) st = case expr of
         (idx, fk) <- Map.lookup field fields
         (rDst, st2) <- tAlloc st1
         pure (rDst, fk, tEmit (Just sp) opGetField rDst rRec (fromIntegral idx) st2)
+      Just (rTup, KindTuple ks, st1) -> do
+        idx <- readMaybe (Text.unpack field) :: Maybe Int
+        if idx >= 0 && idx < length ks
+          then do
+            (rDst, st2) <- tAlloc st1
+            pure (rDst, ks !! idx, tEmit (Just sp) opGetField rDst rTup (fromIntegral idx) st2)
+          else Nothing
       _ -> Nothing
   IndexExpression arrExpr idxExpr -> emitArrayGet sp outerKeys layout arrExpr idxExpr st
   CallExpression (Located _ (MemberExpression arrExpr (Located _ "length"))) [] -> do
@@ -434,6 +450,9 @@ emitExpr outerKeys layout (Located sp expr) st = case expr of
       Just (rArr, KindArray _, st1) -> do
         (rDst, st2) <- tAlloc st1
         pure (rDst, KindInt, tEmit (Just sp) opArrayLen rDst rArr 0 st2)
+      Just (rBytes, KindBytes, st1) -> do
+        (rDst, st2) <- tAlloc st1
+        pure (rDst, KindInt, tEmit (Just sp) opStrLen rDst rBytes 0 st2)
       _ -> Nothing
   CallExpression (Located _ (MemberExpression objExpr (Located _ "isEmpty"))) [] -> do
     base <- emitExpr outerKeys layout objExpr st
@@ -444,6 +463,11 @@ emitExpr outerKeys layout (Located sp expr) st = case expr of
         (rDst, st4) <- tAlloc st3
         pure (rDst, KindBool, tEmit Nothing opNot rDst rLen 0 st4)
       Just (rObj, KindStr, st1) -> do
+        (rLen, st2) <- tAlloc st1
+        let st3 = tEmit (Just sp) opStrLen rLen rObj 0 st2
+        (rDst, st4) <- tAlloc st3
+        pure (rDst, KindBool, tEmit Nothing opNot rDst rLen 0 st4)
+      Just (rObj, KindBytes, st1) -> do
         (rLen, st2) <- tAlloc st1
         let st3 = tEmit (Just sp) opStrLen rLen rObj 0 st2
         (rDst, st4) <- tAlloc st3
@@ -601,6 +625,7 @@ emitBinOp sp op KindStr rL rR st = case op of
     (rDst, st3) <- tAlloc st2
     pure (rDst, KindBool, tEmit Nothing opNot rDst rEq 0 st3)
   _    -> Nothing
+emitBinOp sp op KindBytes rL rR st = emitBinOp sp op KindStr rL rR st
 emitBinOp _ _ _ _ _ _ = Nothing
 
 emitInlinedMethodCall
@@ -721,6 +746,21 @@ emitArrayGet sp outerKeys layout arrExpr idxExpr st = do
           (rDst, st3) <- tAlloc st2
           pure (rDst, ek, tEmit (Just sp) opArrayGet rDst rArr rIdx st3)
         _ -> Nothing
+    Just (rTup, KindTuple ks, st1) -> case locatedValue idxExpr of
+      LiteralExpression (Tree.ResolvedInteger PlatformSigned n)
+        | n >= 0 && n < toInteger (length ks) -> pure $ do
+            let idx = fromInteger n :: Int
+            (rDst, st2) <- tAlloc st1
+            pure (rDst, ks !! idx, tEmit (Just sp) opGetField rDst rTup (fromIntegral idx) st2)
+      LiteralExpression lit@(Tree.IntegerValue _) -> do
+        selected <- integerKindAt (locatedSpan idxExpr)
+        pure $ case integerLiteralValue selected lit of
+          IntValue PlatformSigned n | n >= 0 && n < toInteger (length ks) -> do
+            let idx = fromInteger n :: Int
+            (rDst, st2) <- tAlloc st1
+            pure (rDst, ks !! idx, tEmit (Just sp) opGetField rDst rTup (fromIntegral idx) st2)
+          _ -> Nothing
+      _ -> pure Nothing
     _ -> pure Nothing
 
 emitBlockVal
@@ -772,6 +812,24 @@ emitBlock outerKeys layout (Located _ (Block stmts mRes)) st =
              in go (Map.insert nm (fromIntegral rSlot, k) lay) st3 rest
     _ -> pure Nothing
 
+binderNameOf :: Located Pattern -> Maybe (Maybe Text)
+binderNameOf (Located _ WildcardPattern) = Just Nothing
+binderNameOf (Located _ (BindingPattern (Located _ nm))) = Just (Just nm)
+binderNameOf _ = Nothing
+
+finishNestedArr
+  :: Span -> Int -> Int -> Word16 -> Word16 -> Word16 -> [Int] -> [Int] -> Bool
+  -> (Map Text (Int, TaggedKind), TState) -> TState
+finishNestedArr sp' loopHead' jzPc' rCmp' rIdx' rStep' prevB prevC prevCtrl (_, st4) =
+  let stepPc = tPc st4
+      st5 = tEmit (Just sp') opAdd rIdx' rIdx' rStep' st4
+      st6 = tEmit (Just sp') opLoopBack 0 0 (fromIntegral loopHead') st5
+      exitPc = tPc st6
+      st7 = tPatchJump jzPc' opJz rCmp' exitPc st6
+      st8 = foldl (\acc pc -> tPatchJump pc opJmp 0 exitPc acc) st7 (tBreaks st7)
+      st9 = foldl (\acc pc -> tPatchJump pc opJmp 0 stepPc acc) st8 (tContinues st8)
+   in st9{tBreaks = prevB, tContinues = prevC, tAllowCtrl = prevCtrl}
+
 compoundOp :: Text -> Maybe Text
 compoundOp op = case op of
   "+=" -> Just "+"
@@ -809,6 +867,109 @@ emitStmtExpr outerKeys layout located@(Located _ expr) st = case expr of
               let st2 = tEmit Nothing opMov (fromIntegral pos) rVal 0 st1
                   w' = if Set.member nm outerKeys then Set.insert nm (tWrites st2) else tWrites st2
                in Just st2{tWrites = w'}
+  LoopExpression Nothing body -> do
+    let prevBreaks = tBreaks st
+        prevContinues = tContinues st
+        prevCtrl = tAllowCtrl st
+        st0 = st{tBreaks = [], tContinues = [], tAllowCtrl = True}
+        loopHead = tPc st0
+    ran <- emitBlock outerKeys layout body st0
+    pure $ do
+      (_, st1) <- ran
+      let backPc = tPc st1
+          st2 = tEmit (Just (locatedSpan located)) opLoopBack 0 0 (fromIntegral loopHead) st1
+          exitPc = tPc st2
+          st3 = foldl (\acc pc -> tPatchJump pc opJmp 0 exitPc acc) st2 (tBreaks st2)
+          st4 = foldl (\acc pc -> tPatchJump pc opJmp 0 backPc acc) st3 (tContinues st3)
+      pure st4{tBreaks = prevBreaks, tContinues = prevContinues, tAllowCtrl = prevCtrl}
+  ForExpression Nothing binder (Located _ (RangeExpression (Just lowE) inclusive (Just highE))) body ->
+    case binderNameOf binder of
+      Nothing -> pure Nothing
+      Just mVar -> do
+        lowRes <- emitExpr outerKeys layout lowE st
+        case lowRes of
+          Just (rLow, KindInt, st1) -> do
+            highRes <- emitExpr outerKeys layout highE st1
+            case highRes of
+              Just (rHigh, KindInt, st2) -> case do
+                (rIdx, s1) <- tAlloc st2
+                let s2 = tEmit Nothing opMov rIdx rLow 0 s1
+                (rStep, s3) <- tConst (CInt 1) s2
+                (rCmp, s4) <- tAlloc s3
+                pure (rIdx, rStep, rCmp, s4) of
+                Nothing -> pure Nothing
+                Just (rIdx, rStep, rCmp, st3) -> do
+                  let prevBreaks = tBreaks st3
+                      prevContinues = tContinues st3
+                      prevCtrl = tAllowCtrl st3
+                      st4 = st3{tBreaks = [], tContinues = [], tAllowCtrl = True}
+                      loopHead = tPc st4
+                      cmpOp = if inclusive then opCmpLe else opCmpLt
+                      st5 = tEmit Nothing cmpOp rCmp rIdx rHigh st4
+                      jzPc = tPc st5
+                      st6 = tEmit Nothing opJz 0 rCmp 0 st5
+                      bodyLayout = maybe layout (\nm -> Map.insert nm (fromIntegral rIdx, KindInt) layout) mVar
+                  ran <- emitBlock outerKeys bodyLayout body st6
+                  pure $ do
+                    (_, st7) <- ran
+                    let stepPc = tPc st7
+                    (stEnd, exitPc) <- if inclusive
+                      then do
+                        (rAtEnd, s1) <- tAlloc st7
+                        let s2 = tEmit Nothing opCmpEq rAtEnd rIdx rHigh s1
+                            jnzEnd = tPc s2
+                            s3 = tEmit Nothing opJnz 0 rAtEnd 0 s2
+                            s4 = tEmit (Just (locatedSpan located)) opAdd rIdx rIdx rStep s3
+                            s5 = tEmit (Just (locatedSpan located)) opLoopBack 0 0 (fromIntegral loopHead) s4
+                            ep = tPc s5
+                        pure (tPatchJump jnzEnd opJnz rAtEnd ep s5, ep)
+                      else do
+                        let s1 = tEmit (Just (locatedSpan located)) opAdd rIdx rIdx rStep st7
+                            s2 = tEmit (Just (locatedSpan located)) opLoopBack 0 0 (fromIntegral loopHead) s1
+                        pure (s2, tPc s2)
+                    let st8 = tPatchJump jzPc opJz rCmp exitPc stEnd
+                        st9 = foldl (\acc pc -> tPatchJump pc opJmp 0 exitPc acc) st8 (tBreaks st8)
+                        st10 = foldl (\acc pc -> tPatchJump pc opJmp 0 stepPc acc) st9 (tContinues st9)
+                    pure st10{tBreaks = prevBreaks, tContinues = prevContinues, tAllowCtrl = prevCtrl}
+              _ -> pure Nothing
+          _ -> pure Nothing
+  ForExpression Nothing binder arrExpr body ->
+    case binderNameOf binder of
+      Nothing -> pure Nothing
+      Just mVar -> do
+        arrRes <- emitExpr outerKeys layout arrExpr st
+        case arrRes of
+          Just (rArr, KindArray elemKind, st1) -> case do
+            (rZero, s1) <- tConst (CInt 0) st1
+            (rIdx, s2) <- tAlloc s1
+            let s3 = tEmit Nothing opMov rIdx rZero 0 s2
+            (rLen, s4) <- tAlloc s3
+            let s5 = tEmit (Just (locatedSpan located)) opArrayLen rLen rArr 0 s4
+            (rStep, s6) <- tConst (CInt 1) s5
+            (rCmp, s7) <- tAlloc s6
+            pure (rIdx, rLen, rStep, rCmp, s7) of
+            Nothing -> pure Nothing
+            Just (rIdx, rLen, rStep, rCmp, st2) -> do
+              let prevBreaks = tBreaks st2
+                  prevContinues = tContinues st2
+                  prevCtrl = tAllowCtrl st2
+                  st3 = st2{tBreaks = [], tContinues = [], tAllowCtrl = True}
+                  loopHead = tPc st3
+                  st4 = tEmit Nothing opCmpLt rCmp rIdx rLen st3
+                  jzPc = tPc st4
+                  st5 = tEmit Nothing opJz 0 rCmp 0 st4
+              case mVar of
+                Nothing -> do
+                  ran <- emitBlock outerKeys layout body st5
+                  pure (finishNestedArr (locatedSpan located) loopHead jzPc rCmp rIdx rStep prevBreaks prevContinues prevCtrl <$> ran)
+                Just nm -> case tAlloc st5 of
+                  Nothing -> pure Nothing
+                  Just (rElem, st6) -> do
+                    let st7 = tEmit (Just (locatedSpan located)) opArrayGet rElem rArr rIdx st6
+                        bodyLayout = Map.insert nm (fromIntegral rElem, elemKind) layout
+                    ran <- emitBlock outerKeys bodyLayout body st7
+                    pure (finishNestedArr (locatedSpan located) loopHead jzPc rCmp rIdx rStep prevBreaks prevContinues prevCtrl <$> ran)
+          _ -> pure Nothing
   WhileExpression Nothing cond body -> do
     let prevBreaks = tBreaks st
         prevContinues = tContinues st
@@ -916,6 +1077,22 @@ withPackedValues valPtr ((idx, val) : rest) action = case val of
             poke (castPtr (slot `plusPtr` 4) :: Ptr Word32) (fromIntegral n :: Word32)
             poke (castPtr (slot `plusPtr` 8) :: Ptr (Ptr Word8)) buf
             withPackedValues valPtr rest action
+  BytesValue bs ->
+    let slot = valPtr `plusPtr` (idx * 16)
+     in ByteString.unsafeUseAsCStringLen bs $ \(cptr, len) -> do
+          poke (castPtr slot :: Ptr Word32) (5 :: Word32)
+          poke (castPtr (slot `plusPtr` 4) :: Ptr Word32) (fromIntegral len :: Word32)
+          poke (castPtr (slot `plusPtr` 8) :: Ptr (Ptr Word8)) (if len == 0 then nullPtr else castPtr cptr)
+          withPackedValues valPtr rest action
+  TupleValue elems ->
+    let n = length elems
+        slot = valPtr `plusPtr` (idx * 16)
+     in allocaBytes (max 1 n * 16) $ \buf -> do
+          mapM_ (\(i, ev) -> pokeTaggedSlot buf i ev) (zip [0 ..] elems)
+          poke (castPtr slot :: Ptr Word32) (7 :: Word32)
+          poke (castPtr (slot `plusPtr` 4) :: Ptr Word32) (fromIntegral n :: Word32)
+          poke (castPtr (slot `plusPtr` 8) :: Ptr (Ptr Word8)) buf
+          withPackedValues valPtr rest action
   RecordValue _ fields ->
     let n = length fields
         slot = valPtr `plusPtr` (idx * 16)

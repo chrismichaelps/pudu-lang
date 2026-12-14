@@ -28,7 +28,7 @@ import Pudu.Eval.Value (Builtin (..), Closure (..), Value (..))
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
   ( Block (..), Declaration (..), Expression (..), FieldInit (..), Function (..), FunctionBody (..)
-  , Literal (IntegerValue), Parameter (..), Statement (..) )
+  , Literal (IntegerValue), Parameter (..), Pattern (..), Statement (..) )
 import Pudu.Source (Span)
 
 type Slots = IOArray Int Value
@@ -586,6 +586,13 @@ readsOf (Located _ expression) = case expression of
   BlockExpression block -> readsOfBlock block
   IfExpression condition thenBlock elseBranch -> readsOf condition <> readsOfBlock thenBlock <> maybe Set.empty readsOf elseBranch
   WhileExpression _ condition body -> readsOf condition <> readsOfBlock body
+  LoopExpression _ body -> readsOfBlock body
+  ForExpression _ binder iterated body ->
+    let bodyReads = case locatedValue binder of
+          BindingPattern (Located _ nm) -> Set.delete nm (readsOfBlock body)
+          _ -> readsOfBlock body
+     in readsOf iterated <> bodyReads
+  RangeExpression mLow _ mHigh -> maybe Set.empty readsOf mLow <> maybe Set.empty readsOf mHigh
   _ -> Set.empty
 
 readsOfBlock :: Located Block -> Set Text

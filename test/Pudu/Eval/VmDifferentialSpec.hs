@@ -205,6 +205,7 @@ testVmAggregateDifferential :: IO Property
 testVmAggregateDifferential = pure $ forAll genAggCase $ \(arrElems, recInt, recFlt, idx, fIdx, sA, sB) -> ioProperty $ do
   let code =
         [ enc 43 7 8 9  -- r7 = (sA == sB)
+        , enc 42 10 8 0 -- r10 = sA.length (UTF-8 bytes)
         , enc 41 2 0 0  -- r2 = arr.length()
         , enc 40 3 0 5  -- r3 = arr[r5] (Int or OOB)
         , enc 38 4 1 (fromIntegral fIdx) -- r4 = rec.field[fIdx] (Int/Float or OOB)
@@ -249,7 +250,7 @@ testVmAggregateDifferential = pure $ forAll genAggCase $ \(arrElems, recInt, rec
     poke (castPtr (s `plusPtr` 8) :: Ptr (Ptr Word8)) (castPtr cptr)
   runAgg fn code xs ri rf idx sA sB =
     withArray code $ \cp ->
-      allocaBytes (10 * 16) $ \vp ->
+      allocaBytes (11 * 16) $ \vp ->
         allocaBytes (max 1 (length xs) * 16) $ \ap ->
           allocaBytes (2 * 16) $ \rp ->
             allocaBytes 64 $ \arena ->
@@ -272,14 +273,15 @@ testVmAggregateDifferential = pure $ forAll genAggCase $ \(arrElems, recInt, rec
                     pokeIntVal vp 5 idx
                     pokeStrVal vp 8 pA lA
                     pokeStrVal vp 9 pB lB
-                    f <- fn cp vp 10 arena 64 (-1) fp
+                    f <- fn cp vp 11 arena 64 (-1) fp
                     fpc <- peek fp
                     r2 <- peek (castPtr (vp `plusPtr` (2 * 16 + 8)) :: Ptr Int64)
                     r3 <- peek (castPtr (vp `plusPtr` (3 * 16 + 8)) :: Ptr Int64)
                     r4 <- peek (castPtr (vp `plusPtr` (4 * 16 + 8)) :: Ptr Word64)
                     r6 <- peek (castPtr (vp `plusPtr` (6 * 16 + 8)) :: Ptr Int64)
                     r7 <- peek (castPtr (vp `plusPtr` (7 * 16 + 8)) :: Ptr Int64)
-                    pure (f, fpc, (r2, r3, r4, r6, r7))
+                    r10 <- peek (castPtr (vp `plusPtr` (10 * 16 + 8)) :: Ptr Int64)
+                    pure (f, fpc, (r2, r3, r4, r6, r7, r10))
 
 testVmEscapeBounds :: IO Property
 testVmEscapeBounds = pure $ ioProperty $ do

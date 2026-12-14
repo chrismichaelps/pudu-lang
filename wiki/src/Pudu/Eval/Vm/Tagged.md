@@ -34,16 +34,22 @@ classifyValue :: Value -> Maybe TaggedKind
 - Outer bindings are classified by `classifyValue` into `KindInt`
   (`IntValue PlatformSigned`), `KindFloat` (`FloatValue Float64Width`),
   `KindBool` (`BoolValue`), `KindStr` (`StrValue`, read-only `==`/`!=`/`.isEmpty()`),
+  `KindBytes` (`BytesValue`, read-only `.length()`, `.isEmpty()`, `==`/`!=`),
   `KindArray` (homogeneous `ArrayValue` of scalar or `Str` elements, read-only
   `.length()`, `.isEmpty()`, and `arr[i]`; `.get(i)` returns `Option[T]` and
-  stays on the general evaluator), or `KindRecord` (flat `RecordValue` of
-  scalar fields carrying its nominal owner for method inlining, read-only
-  `rec.field`). Any other value kind rejects the region at plan time so
-  semantics remain identical to the general evaluator.
+  stays on the general evaluator), `KindRecord` (flat `RecordValue` of scalar
+  fields carrying its nominal owner for method inlining, read-only `rec.field`),
+  or `KindTuple` (flat `TupleValue` of scalar elements, read-only `t[0]`, `t[1]`).
+  Any other value kind rejects the region at plan time so semantics remain
+  identical to the general evaluator.
 - Pure non-async free helper functions and nominal record methods (`v.method(...)`)
   inside tagged loops are inlined up to `maxInlineDepth = 4` when all argument
   kinds classify cleanly, flattening helper and method calls directly into the
   ARM64 loop body without allocating call frames.
+- Nested unlabeled `while`, `loop`, `for x in low..high` / `low..=high`, and
+  `for x in arr` loops lower inline with scoped `break`/`continue` patch lists
+  so multi-dimensional loops stay inside the ARM64 JIT without crossing the FFI
+  boundary per outer iteration.
 - Both unresolved `IntegerValue` and typechecked `ResolvedInteger` literals
   lower into `KindInt` constants; `StringValue` literals lower into `KindStr`
   constants (`CStr`) packed as zero-copy UTF-8 slices alongside outer string
