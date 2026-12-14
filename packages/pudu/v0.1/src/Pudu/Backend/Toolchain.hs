@@ -19,13 +19,14 @@ import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (finally, mask)
 import Control.Monad (void)
 import qualified Data.ByteString as ByteString
-import Data.List (isPrefixOf)
+import Data.List (intercalate, isPrefixOf, nub)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import Pudu.Backend.Runtime.Host.Compress (compressLibraryMarker)
 import Pudu.Backend.Runtime.Host.Foreign (foreignLoaderMarker)
 import Pudu.Backend.Runtime.Host.Tls (tlsLibraryMarker)
+import Pudu.Backend.Target.Desktop (DesktopPlatform (..), DesktopTarget (..), compilerCandidates, desktopGuard, hostPlatform)
 import Pudu.Backend.Toolchain.Cache (nativeKey, restoreNative, storeNative)
 import Pudu.Backend.Toolchain.HostSources (withHostSourceArguments)
 import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), cleanup, problemText, runTool, timeoutSeconds, tryIO)
@@ -37,14 +38,16 @@ import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, takeFileName, (</>))
 import Text.Read (readMaybe)
 import System.IO (hClose, openTempFile)
-import System.Info (os)
+import System.Info (arch, os)
 import System.Process (readProcessWithExitCode)
 
-{-| @Backend.Toolchain.Request — the generated translation unit and where the
-    executable must end up. -}
+{-| @Backend.Toolchain.Request — the generated translation unit, where the
+    executable must end up, and the desktop target it runs on; no target is
+    the machine doing the build. -}
 data ToolchainRequest = ToolchainRequest
   { toolchainSource :: !Text
   , toolchainOutput :: !FilePath
+  , toolchainTarget :: !(Maybe DesktopTarget)
   }
   deriving stock (Eq, Show)
 
@@ -54,21 +57,26 @@ data ToolchainRequest = ToolchainRequest
     warning-free under the fixed policy. -}
 compileNative :: ToolchainRequest -> IO (Either ToolchainFailure Text)
 compileNative request = do
-  compiler <- discoverCompiler
+  compiler <- discoverCompiler (toolchainTarget request)
   case compiler of
     Left failure -> pure (Left failure)
-    Right executable -> do
-      libraries <- sourceLibraries (toolchainSource request)
-      key <- nativeKey executable (compilerFlags <> linkerFlags <> libraries) (toolchainSource request)
+    Right (executable, selection) -> do
+      libraries <- sourceLibraries (toolchainTarget request) platform source
+      let flags = selection <> compilerFlags
+      key <- nativeKey executable (flags <> linkerFlags <> libraries) source
       restored <- maybe (pure Nothing) (`restoreNative` output) key
       case restored of
         Just warnings -> pure (Right warnings)
-        Nothing -> withTemporary executable libraries key
+        Nothing -> withTemporary executable flags libraries key
 
  where
   output = toolchainOutput request
+  platform = maybe (hostPlatform os) desktopPlatform (toolchainTarget request)
+  linkerFlags = platformLinkFlags platform
+  -- A compiler that builds for something else stops at the guard.
+  source = toolchainSource request <> foldMap desktopGuard (toolchainTarget request)
 
-  withTemporary executable libraries key = mask $ \restore -> do
+  withTemporary executable flags libraries key = mask $ \restore -> do
     created <- tryIO (openTempFile (takeDirectory output) (takeFileName output <> ".pudu-tmp.c"))
     case created of
       Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
@@ -76,7 +84,7 @@ compileNative request = do
         let executablePath = sourcePath <> ".out"
         outcome <-
           restore (do
-             compiled <- runCompile executable libraries sourcePath sourceHandle executablePath
+             compiled <- runCompile executable flags libraries sourcePath sourceHandle executablePath
              case compiled of
                Left failure -> pure (Left failure)
                Right captured -> do
@@ -89,28 +97,28 @@ compileNative request = do
             `finally` (void (tryIO (hClose sourceHandle)) >> cleanup [sourcePath, executablePath])
         pure outcome
 
-  runCompile executable libraries sourcePath sourceHandle executablePath = do
+  runCompile executable flags libraries sourcePath sourceHandle executablePath = do
     written <- tryIO (do
-      ByteString.hPut sourceHandle (Encoding.encodeUtf8 (toolchainSource request))
+      ByteString.hPut sourceHandle (Encoding.encodeUtf8 source)
       hClose sourceHandle)
     case written of
       Left problem -> pure (Left (ToolchainPublishFailed (problemText problem)))
       Right () -> do
         seconds <- timeoutSeconds
-        plan <- unitPlan executable (toolchainSource request)
-        invoked <- tryIO $ withHostSourceArguments (toolchainSource request) $ \hostArguments -> case plan of
+        plan <- unitPlan platform executable source
+        invoked <- tryIO $ withHostSourceArguments (platformSystem platform) source $ \hostArguments -> case plan of
           Just (count, optimizing) | null hostArguments ->
-            compileUnits executable libraries seconds count optimizing sourcePath executablePath
-          _ -> runTool executable (compilerFlags <> ["-o", executablePath, sourcePath] <> linkerFlags <> libraries <> hostArguments) seconds
+            compileUnits executable flags libraries seconds count optimizing sourcePath executablePath
+          _ -> runTool executable (flags <> ["-o", executablePath, sourcePath] <> linkerFlags <> libraries <> hostArguments) seconds
         pure $ case invoked of
           Left problem -> Left (ToolchainInvocation (problemText problem))
           Right result -> result
 
   -- The units compile at the same time beside the source, then link; the
   -- compilers' output is returned in unit order.
-  compileUnits executable libraries seconds count optimizing sourcePath executablePath = do
+  compileUnits executable flags libraries seconds count optimizing sourcePath executablePath = do
     let directory = sourcePath <> ".units"
-        units = splitUnits count (toolchainSource request)
+        units = splitUnits count source
         sources = ("unit_data.c", splitData units) : zip ["unit_" <> show index <> ".c" | index <- [0 :: Int ..]] (splitFunctions units)
         objects = [directory </> name <> ".o" | (name, _) <- sources]
         -- A library's header search flags reach every unit; its link flags
@@ -122,12 +130,12 @@ compileNative request = do
        mapM_ (\(name, text) -> ByteString.writeFile (directory </> name) (Encoding.encodeUtf8 text)) sources
        compiled <- concurrently
          [ either (Left . ToolchainInvocation . problemText) id <$> tryIO
-             (runTool executable (compilerFlags <> optimizing <> searched <> ["-c", directory </> name, "-o", object]) seconds)
+             (runTool executable (flags <> optimizing <> searched <> ["-c", directory </> name, "-o", object]) seconds)
          | ((name, _), object) <- zip sources objects ]
        case sequence compiled of
          Left failure -> pure (Left failure)
          Right outputs -> do
-           linked <- runTool executable (["-O2"] <> optimizing <> ["-o", executablePath] <> objects <> linkerFlags <> libraries) seconds
+           linked <- runTool executable (flags <> optimizing <> ["-o", executablePath] <> objects <> linkerFlags <> libraries) seconds
            pure (fmap (Text.concat outputs <>) linked))
       `finally` void (tryIO (removeDirectoryRecursive directory))
 
@@ -137,8 +145,8 @@ compileNative request = do
     unit per processor when the compiler is one whose link optimizes across
     units, and a smaller source stays whole, where a split costs more than it
     saves. -}
-unitPlan :: FilePath -> Text -> IO (Maybe (Int, [String]))
-unitPlan executable source = do
+unitPlan :: DesktopPlatform -> FilePath -> Text -> IO (Maybe (Int, [String]))
+unitPlan platform executable source = do
   configured <- lookupEnv "PUDU_C_UNITS"
   -- A program that looks its own symbols up as it runs keeps one unit: the
   -- link would drop a function only such a lookup reaches.
@@ -147,7 +155,7 @@ unitPlan executable source = do
     Just count | count > 1 -> (\across -> Just (count, ["-flto=thin" | across])) <$> linkOptimizes executable
     Just _ -> pure Nothing
     Nothing
-      | os == "mingw32" || Text.length source < splitThreshold -> pure Nothing
+      | not (platformSplits platform) || Text.length source < splitThreshold -> pure Nothing
       | otherwise -> do
           across <- linkOptimizes executable
           processors <- getNumProcessors
@@ -176,45 +184,41 @@ concurrently actions = do
     pure slot) actions
   mapM takeMVar slots
 
-{-| `PUDU_CC` used as given when set, otherwise `cc` found on `PATH`. -}
-discoverCompiler :: IO (Either ToolchainFailure FilePath)
-discoverCompiler = do
+{-| The compiler and the arguments that select the target: `PUDU_CC` used as
+    given when set, otherwise the first candidate on `PATH`. -}
+discoverCompiler :: Maybe DesktopTarget -> IO (Either ToolchainFailure (FilePath, [String]))
+discoverCompiler target = do
   override <- lookupEnv "PUDU_CC"
   case override of
-    Just value | not (null value) -> pure (Right value)
-    _ -> do
-      found <- findExecutable "cc"
-      pure $ case found of
-        Just path -> Right path
-        Nothing -> Left (ToolchainNotFound "cc")
+    Just value | not (null value) -> pure (Right (value, []))
+    _ -> firstFound candidates
+ where
+  candidates = maybe [("cc", [])] (compilerCandidates os arch) target
+  firstFound [] = pure (Left (ToolchainNotFound (Text.pack (intercalate ", " (nub (map fst candidates))))))
+  firstFound ((name, selection) : rest) =
+    findExecutable name >>= maybe (firstFound rest) (\path -> pure (Right (path, selection)))
 
 {-| The fixed flag policy every native compile uses, mobile targets included. -}
 compilerFlags :: [String]
 compilerFlags = ["-std=c11", "-O2", "-Wall", "-Wextra"]
 
-{-| After the source, where a linker that reads left to right needs them: the
-    math library and the thread library the host parts call. -}
-linkerFlags :: [String]
-linkerFlags
-  | os == "mingw32" = []
-  | otherwise = ["-lm", "-pthread"]
-
 {-| The system libraries a program's own C asks for, each named by the line
     that includes its header. A program that never includes one links none.
     The TLS library's flags are the ones the machine's own package
     description gives, since its headers sit outside the default search path
-    on some systems; a machine without that description gets the plain names. -}
-sourceLibraries :: Text -> IO [String]
-sourceLibraries source = do
-  secured <- if tlsLibraryMarker `Text.isInfixOf` source then tlsLibraryFlags else pure []
+    on some systems; a machine without that description gets the plain names.
+    Another target's library is described by its own tool, never the host's. -}
+sourceLibraries :: Maybe DesktopTarget -> DesktopPlatform -> Text -> IO [String]
+sourceLibraries target platform source = do
+  secured <- if tlsLibraryMarker `Text.isInfixOf` source then tlsLibraryFlags describer else pure []
   pure (["-lz" | compressLibraryMarker `Text.isInfixOf` source] <> secured
-    -- A foreign block naming the C library reaches the program's own
-    -- symbols; Linux exports them only when asked.
-    <> concat [["-ldl", "-rdynamic"] | os == "linux", foreignLoaderMarker `Text.isInfixOf` source])
+    <> concat [platformLoaderFlags platform | foreignLoaderMarker `Text.isInfixOf` source])
+ where
+  describer = maybe "pkg-config" (\named -> Text.unpack (desktopTriple named) <> "-pkg-config") target
 
-tlsLibraryFlags :: IO [String]
-tlsLibraryFlags = do
-  described <- tryIO (readProcessWithExitCode "pkg-config" ["--cflags", "--libs", "openssl"] "")
+tlsLibraryFlags :: FilePath -> IO [String]
+tlsLibraryFlags describer = do
+  described <- tryIO (readProcessWithExitCode describer ["--cflags", "--libs", "openssl"] "")
   pure $ case described of
     Right (ExitSuccess, flags, _) | not (null (words flags)) -> words flags
     _ -> ["-lssl", "-lcrypto"]
