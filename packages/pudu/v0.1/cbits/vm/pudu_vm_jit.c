@@ -230,6 +230,17 @@ static inline uint32_t a64_cmp_imm(uint8_t rn, uint16_t imm12) {
 static inline uint32_t a64_add_lsl4(uint8_t rd, uint8_t rn, uint8_t rm) {
   return 0x8B001000U | (((uint32_t)(rm & 31U)) << 16) | (((uint32_t)(rn & 31U)) << 5) | (rd & 31U);
 }
+static inline uint32_t a64_ldr_x_hdr_x19_t(uint8_t rt, uint16_t vreg) {
+  uint32_t uimm = (uint32_t)vreg * 2U;
+  return 0xF9400260U | ((uimm & 0xFFFU) << 10) | (rt & 31U);
+}
+static inline uint32_t a64_str_x_hdr_x19_t(uint8_t rt, uint16_t vreg) {
+  uint32_t uimm = (uint32_t)vreg * 2U;
+  return 0xF9000260U | ((uimm & 0xFFFU) << 10) | (rt & 31U);
+}
+static inline uint32_t a64_ldr_x_off0(uint8_t rt, uint8_t rn) {
+  return 0xF9400000U | (((uint32_t)(rn & 31U)) << 5) | (rt & 31U);
+}
 static inline uint32_t a64_ldr_x_field(uint8_t rt, uint8_t rn, uint16_t idx) {
   uint32_t uimm = (uint32_t)idx * 2U + 1U;
   return 0xF9400000U | ((uimm & 0xFFFU) << 10) | (((uint32_t)(rn & 31U)) << 5) | (rt & 31U);
@@ -1130,7 +1141,6 @@ int32_t pudu_vm_jit_exec_tagged(
       if (s1 < 16U) agg_mask |= (1U << s1);
       if (s2 < 16U) { int_mask |= (1U << s2); used_mask |= (1U << s2); }
       if (s2 < 64U) read_count[s2]++;
-      if (d < 16U)  { written_mask |= (1U << d); used_mask |= (1U << d); }
       continue;
     }
     if (op == PUDU_OP_ARRAY_LEN || op == PUDU_OP_STR_LEN) {
@@ -1206,6 +1216,19 @@ int32_t pudu_vm_jit_exec_tagged(
             int_mask |= (1U << d) | (1U << s1);
           }
         }
+      }
+    }
+  }
+  /* Mark non-aggregate destinations of OP_ARRAY_GET as written/used. */
+  for (uint32_t i = 0; i < bc_len; i++) {
+    uint64_t w = code[i];
+    uint8_t op = PUDU_DECODE_OP(w);
+    if (op == PUDU_OP_LOAD_IMM) { i++; continue; }
+    if (op == PUDU_OP_ARRAY_GET) {
+      uint16_t d = PUDU_DECODE_DST(w);
+      if (d < 16U && !(agg_mask & (1U << d))) {
+        written_mask |= (1U << d);
+        used_mask |= (1U << d);
       }
     }
   }
@@ -1510,12 +1533,20 @@ int32_t pudu_vm_jit_exec_tagged(
         JIT_SKIP_IF(0x3 /* LO */, { emit_loop_fault_ret(&e, pc, PUDU_VM_INDEX_OOB); });
         emit32(&e, a64_ldr_x_x19_t(17, s1));
         emit32(&e, a64_add_lsl4(17, 17, rIdx));
-        if (dst < 16U && (float_mask & (1U << dst))) {
+        if (dst < 16U && (agg_mask & (1U << dst))) {
+          emit32(&e, a64_ldr_x_off0(28, 17));
+          emit32(&e, a64_str_x_hdr_x19_t(28, dst));
+          emit32(&e, a64_ldr_x_field(28, 17, 0));
+          emit32(&e, a64_str_x_x19_t(28, dst));
+        } else if (dst < 16U && (float_mask & (1U << dst))) {
           emit32(&e, a64_ldr_d_field(hw_dreg(dst), 17, 0));
+        } else if (dst < 16U) {
+          emit32(&e, a64_ldr_x_field((uint8_t)dst, 17, 0));
         } else {
-          uint8_t rd = dst_x_t(dst, 28);
-          emit32(&e, a64_ldr_x_field(rd, 17, 0));
-          commit_x_t(&e, dst, rd);
+          emit32(&e, a64_ldr_x_off0(28, 17));
+          emit32(&e, a64_str_x_hdr_x19_t(28, dst));
+          emit32(&e, a64_ldr_x_field(28, 17, 0));
+          emit32(&e, a64_str_x_x19_t(28, dst));
         }
         pc++;
         break;

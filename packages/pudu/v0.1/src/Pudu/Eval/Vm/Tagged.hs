@@ -39,7 +39,8 @@ import Pudu.Diagnostic.Arithmetic
   , overflowHelp
   , overflowMessage
   )
-import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), abortAt, callLimit, integerKindAt, lookupName)
+import Pudu.Eval.DeclaredOwner (declaredOwner)
+import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), abortAt, callLimit, integerKindAt, lookupMethod, lookupName)
 import Pudu.Eval.Match (integerLiteralValue)
 import Pudu.Eval.Value (Closure (..), Value (..))
 import Pudu.FloatLiteral (FloatWidth (..), ParsedFloat (..), parseFloatLiteral)
@@ -67,7 +68,7 @@ data TaggedKind
   | KindFloat
   | KindStr
   | KindArray !TaggedKind
-  | KindRecord !(Map Text (Int, TaggedKind))
+  | KindRecord !Text !(Map Text (Int, TaggedKind))
   deriving stock (Eq, Ord, Show)
 
 isScalarKind :: TaggedKind -> Bool
@@ -84,6 +85,10 @@ classifyScalar (IntValue PlatformSigned n)
 classifyScalar (FloatValue Float64Width _) = Just KindFloat
 classifyScalar _ = Nothing
 
+classifyElem :: Value -> Maybe TaggedKind
+classifyElem (StrValue _) = Just KindStr
+classifyElem v = classifyScalar v
+
 classifyValue :: Value -> Maybe TaggedKind
 classifyValue v = case classifyScalar v of
   Just k -> Just k
@@ -92,14 +97,14 @@ classifyValue v = case classifyScalar v of
     ArrayValue sq -> case Seq.viewl sq of
       Seq.EmptyL -> Nothing
       first Seq.:< rest -> do
-        ek <- classifyScalar first
-        if all (\x -> classifyScalar x == Just ek) rest
+        ek <- classifyElem first
+        if all (\x -> classifyElem x == Just ek) rest
           then Just (KindArray ek)
           else Nothing
-    RecordValue _ fields | not (null fields) -> do
+    RecordValue owner fields | not (null fields) -> do
       classified <- traverse (\(nm, fv) -> (nm,) <$> classifyScalar fv) fields
       let indexed = Map.fromList [(nm, (idx, fk)) | (idx, (nm, fk)) <- zip [0 ..] classified]
-      Just (KindRecord indexed)
+      Just (KindRecord owner indexed)
     _ -> Nothing
 
 -- Opcode table matching `cbits/vm/pudu_vm_isa.h`.
@@ -417,7 +422,7 @@ emitExpr outerKeys layout (Located sp expr) st = case expr of
   MemberExpression recExpr (Located _ field) -> do
     base <- emitExpr outerKeys layout recExpr st
     pure $ case base of
-      Just (rRec, KindRecord fields, st1) -> do
+      Just (rRec, KindRecord _ fields, st1) -> do
         (idx, fk) <- Map.lookup field fields
         (rDst, st2) <- tAlloc st1
         pure (rDst, fk, tEmit (Just sp) opGetField rDst rRec (fromIntegral idx) st2)
@@ -444,6 +449,9 @@ emitExpr outerKeys layout (Located sp expr) st = case expr of
         (rDst, st4) <- tAlloc st3
         pure (rDst, KindBool, tEmit Nothing opNot rDst rLen 0 st4)
       _ -> Nothing
+  CallExpression (Located _ (MemberExpression recvExpr (Located _ methodName))) args
+    | tInlineDepth st > 0 ->
+        emitInlinedMethodCall outerKeys layout recvExpr methodName args st
   CallExpression (Located _ (NameExpression (fnName :| []))) args
     | tInlineDepth st > 0, not (Map.member fnName layout) ->
         emitInlinedCall outerKeys layout fnName args st
@@ -595,6 +603,60 @@ emitBinOp sp op KindStr rL rR st = case op of
   _    -> Nothing
 emitBinOp _ _ _ _ _ _ = Nothing
 
+emitInlinedMethodCall
+  :: Set Text -> Map Text (Int, TaggedKind) -> Located Expression -> Text -> [Located Expression] -> TState
+  -> Evaluator (Maybe (Word16, TaggedKind, TState))
+emitInlinedMethodCall outerKeys layout recvExpr methodName args st = do
+  currentDepth <- Evaluator (\env -> pure (Done (envDepth env) env))
+  if currentDepth >= callLimit
+    then pure Nothing
+    else do
+      recvRes <- emitExpr outerKeys layout recvExpr st
+      case recvRes of
+        Just (rRecv, kRecv@(KindRecord owner _), st0) -> do
+          found <- lookupMethod (declaredOwner owner <> "." <> methodName)
+          case found of
+            Just (FunctionValue closure)
+              | let fn = closureFunction closure
+              , not (functionAsync fn)
+              , null (closureWitnesses closure)
+              , let params = map locatedValue (functionParameters fn)
+              , length params == length args + 1
+              , all (maybe True (const False) . parameterDefault) params
+              , Just (Located _ body) <- functionBody fn -> do
+                  argRes <- emitArgs st0 args
+                  case argRes of
+                    Nothing -> pure Nothing
+                    Just (argPairs, st1) -> do
+                      let paramNames = map (locatedValue . parameterName) params
+                          allPairs = (rRecv, kRecv) : argPairs
+                          innerLayout = Map.fromList (zip paramNames (map (\(r, k) -> (fromIntegral r, k)) allPairs))
+                          prevDepth = tInlineDepth st1
+                          prevCtrl = tAllowCtrl st1
+                          stCall = st1{tInlineDepth = prevDepth - 1, tAllowCtrl = False}
+                      res <- case body of
+                        ExpressionBody expr -> emitExpr Set.empty innerLayout expr stCall
+                        BlockBody blk -> emitBlockVal Set.empty innerLayout blk stCall
+                      pure $ (\(r, k, st2) -> (r, k, st2{tInlineDepth = prevDepth, tAllowCtrl = prevCtrl})) <$> res
+            _ -> pure Nothing
+        _ -> pure Nothing
+ where
+  emitArgs cur [] = pure (Just ([], cur))
+  emitArgs cur (e : es) = do
+    first <- emitExpr outerKeys layout e cur
+    case first of
+      Nothing -> pure Nothing
+      Just (r, k, cur1)
+        | isScalarKind k -> case tAlloc cur1 of
+            Nothing -> pure Nothing
+            Just (rCopy, cur2) -> do
+              let cur3 = tEmit Nothing opMov rCopy r 0 cur2
+              rest <- emitArgs cur3 es
+              pure ((\(rs, cur4) -> ((rCopy, k) : rs, cur4)) <$> rest)
+        | otherwise -> do
+            rest <- emitArgs cur1 es
+            pure ((\(rs, cur2) -> ((r, k) : rs, cur2)) <$> rest)
+
 emitInlinedCall
   :: Set Text -> Map Text (Int, TaggedKind) -> Text -> [Located Expression] -> TState
   -> Evaluator (Maybe (Word16, TaggedKind, TState))
@@ -710,10 +772,32 @@ emitBlock outerKeys layout (Located _ (Block stmts mRes)) st =
              in go (Map.insert nm (fromIntegral rSlot, k) lay) st3 rest
     _ -> pure Nothing
 
+compoundOp :: Text -> Maybe Text
+compoundOp op = case op of
+  "+=" -> Just "+"
+  "-=" -> Just "-"
+  "*=" -> Just "*"
+  "/=" -> Just "/"
+  "%=" -> Just "%"
+  _    -> Nothing
+
 emitStmtExpr
   :: Set Text -> Map Text (Int, TaggedKind) -> Located Expression -> TState
   -> Evaluator (Maybe TState)
 emitStmtExpr outerKeys layout located@(Located _ expr) st = case expr of
+  BinaryExpression (Located _ (NameExpression (nm :| []))) op rhs
+    | Just baseOp <- compoundOp op
+    , Just (pos, kDst) <- Map.lookup nm layout, isScalarKind kDst -> do
+        res <- emitExpr outerKeys layout rhs st
+        pure $ do
+          (rVal, kVal, st1) <- res
+          if kVal /= kDst
+            then Nothing
+            else do
+              (rRes, _, st2) <- emitBinOp (locatedSpan located) baseOp kDst (fromIntegral pos) rVal st1
+              let st3 = tEmit Nothing opMov (fromIntegral pos) rRes 0 st2
+                  w' = if Set.member nm outerKeys then Set.insert nm (tWrites st3) else tWrites st3
+              Just st3{tWrites = w'}
   BinaryExpression (Located _ (NameExpression (nm :| []))) "=" rhs
     | Just (pos, kDst) <- Map.lookup nm layout, isScalarKind kDst -> do
         res <- emitExpr outerKeys layout rhs st
@@ -804,12 +888,12 @@ withPackedValues valPtr ((idx, val) : rest) action = case val of
     let elems = toList sq
         n = length elems
         slot = valPtr `plusPtr` (idx * 16)
-     in allocaBytes (max 1 n * 16) $ \buf -> do
-          mapM_ (\(i, ev) -> pokeTaggedSlot buf i ev) (zip [0 ..] elems)
-          poke (castPtr slot :: Ptr Word32) (6 :: Word32)
-          poke (castPtr (slot `plusPtr` 4) :: Ptr Word32) (fromIntegral n :: Word32)
-          poke (castPtr (slot `plusPtr` 8) :: Ptr (Ptr Word8)) buf
-          withPackedValues valPtr rest action
+     in allocaBytes (max 1 n * 16) $ \buf ->
+          withPackedValues buf (zip [0 ..] elems) $ do
+            poke (castPtr slot :: Ptr Word32) (6 :: Word32)
+            poke (castPtr (slot `plusPtr` 4) :: Ptr Word32) (fromIntegral n :: Word32)
+            poke (castPtr (slot `plusPtr` 8) :: Ptr (Ptr Word8)) buf
+            withPackedValues valPtr rest action
   RecordValue _ fields ->
     let n = length fields
         slot = valPtr `plusPtr` (idx * 16)
