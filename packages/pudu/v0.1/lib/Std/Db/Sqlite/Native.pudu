@@ -195,10 +195,17 @@ export fn waitWhenBusy(session: &Session, millis: Int) -> Result[(), Driver.Erro
   }
 }
 
-/// WAL checkpoint modes matching `sqlite3_wal_checkpoint_v2`.
+/// WAL passive checkpoint mode: checkpoints as many frames as possible without waiting.
+@since("0.1.5")
 export const CHECKPOINT_PASSIVE: Int32 = 0i32
+/// WAL full checkpoint mode: waits for active writers and checkpoints all frames.
+@since("0.1.5")
 export const CHECKPOINT_FULL: Int32 = 1i32
+/// WAL restart checkpoint mode: checkpoints all frames and waits for readers to finish.
+@since("0.1.5")
 export const CHECKPOINT_RESTART: Int32 = 2i32
+/// WAL truncate checkpoint mode: restarts the log and truncates the WAL file to zero bytes.
+@since("0.1.5")
 export const CHECKPOINT_TRUNCATE: Int32 = 3i32
 
 /// Run one statement with its values bound by position.
@@ -208,6 +215,7 @@ export fn perform(session: &Session, sql: Str, values: &Array[Driver.Value]) -> 
 
 /// Run one prepared statement repeatedly over a batch of positional parameter rows,
 /// resolving the cached statement once and reusing it for every row.
+@since("0.1.5")
 export fn performMany(session: &Session, sql: Str, batches: &Array[Array[Driver.Value]]) -> Result[Int, Driver.Error] {
   let statement = statementFor(session, sql)?
   var executed = 0
@@ -243,6 +251,7 @@ export fn performMany(session: &Session, sql: Str, batches: &Array[Array[Driver.
 }
 
 /// Execute a multi-statement SQL script (e.g. migrations or DDL setup).
+@since("0.1.5")
 export fn execScript(session: &Session, sql: Str) -> Result[(), Driver.Error] {
   if sql.contains("\0") { return Err(problem("statement", "SQL script cannot contain NUL")) }
   unsafe(foreign) {
@@ -252,6 +261,7 @@ export fn execScript(session: &Session, sql: Str) -> Result[(), Driver.Error] {
 }
 
 /// Run a WAL checkpoint on `schema` (pass "" for all attached databases).
+@since("0.1.5")
 export fn walCheckpoint(session: &Session, schema: Str, mode: Int32) -> Result[(), Driver.Error] {
   if schema.contains("\0") { return Err(problem("parameter", "schema name cannot contain NUL")) }
   unsafe(foreign) {
@@ -261,6 +271,7 @@ export fn walCheckpoint(session: &Session, schema: Str, mode: Int32) -> Result[(
 }
 
 /// Whether the named schema (default "main") is read-only.
+@since("0.1.5")
 export fn isReadOnly(session: &Session, schema: Str) -> Result[Bool, Driver.Error] {
   if schema.contains("\0") { return Err(problem("parameter", "schema name cannot contain NUL")) }
   unsafe(foreign) {
@@ -273,6 +284,7 @@ export fn isReadOnly(session: &Session, schema: Str) -> Result[Bool, Driver.Erro
 }
 
 /// Release cached pager memory held by this SQLite connection.
+@since("0.1.5")
 export fn releaseMemory(session: &Session) -> Result[(), Driver.Error] {
   unsafe(foreign) {
     let status = dbReleaseMemoryRaw(session.database)
@@ -281,9 +293,11 @@ export fn releaseMemory(session: &Session) -> Result[(), Driver.Error] {
 }
 
 /// Flush and finalize all cached prepared statements on this session.
+@since("0.1.5")
 export fn clearStatementCache(session: &Session) -> () { dropStatements(session) }
 
 /// Serialize the named database schema ("main" when empty) into raw SQLite file bytes.
+@since("0.1.5")
 export fn serialize(session: &Session, schema: Str) -> Result[Bytes, Driver.Error] {
   if schema.contains("\0") { return Err(problem("parameter", "schema name cannot contain NUL")) }
   unsafe(foreign) {
@@ -297,6 +311,7 @@ export fn serialize(session: &Session, schema: Str) -> Result[Bytes, Driver.Erro
 }
 
 /// Deserialize raw SQLite file bytes into the named database schema ("main" when empty).
+@since("0.1.5")
 export fn deserialize(session: &Session, schema: Str, bytes: &Bytes, readOnly: Bool) -> Result[(), Driver.Error] {
   if schema.contains("\0") { return Err(problem("parameter", "schema name cannot contain NUL")) }
   let size = match convertInteger[Int32](bytes.length()) {
