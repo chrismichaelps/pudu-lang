@@ -57,6 +57,10 @@ The iOS simulator shares the loopback address of the developer machine, so the a
 
 Depends on [[Pudu CLI Watch]] for the loop, on [[pudu-live]] for the connection, on [[pudu-live-screen]] for the application's side, on the evaluator of [[Pudu CLI]], and on the platform tools `simctl` and `adb` for the launch.
 
+## Tests
+
+`test/live-run.mjs <path-to-pudu>` runs a live run end to end against `examples/mobile/Counter.pudu`, with the script as the screen: a stranger and a wrong token are turned away, a commit and the events it answers cross, and a program whose screen closed ends with status 75. It runs in CI and in `test/gates.sh`, beside `test/watch.mjs`.
+
 ## Resolved Grill Log
 
 - **Q:** Why run the program on the developer machine rather than send bytecode to the device? **A:** A device may not create executable memory, so it cannot run an evaluator unless one is packaged with the application. Packaging it would put the evaluator in every released application. Running here keeps the evaluator and its loop compiler where they already run, and the device only draws. _Rejected:_ packaging the evaluator with the application.

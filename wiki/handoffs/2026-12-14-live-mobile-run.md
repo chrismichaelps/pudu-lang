@@ -9,7 +9,7 @@ aliases: [Live Mobile Run]
 
 Issue 1202 adds `pudu ios run --live App.pudu` and `pudu android run --live App.pudu`. The program runs on the developer machine under `pudu run`. The installed application, the live screen, keeps one installed copy and only draws what the program sends. Saving the source starts the program again, and the open application shows the new screen, with no C emitted, no link, no install and no launch.
 
-The design pages are written. No implementation file exists yet. Each module page below has a resolved Grill Log, so the implementation may start from them.
+The design pages are written and the implementation is done. It was checked on an iPhone 18 Pro simulator and an Android emulator: first run, saves, three different programs in turn, a save with a compile error keeps the last screen, and the application closed and reopened.
 
 ## Scope
 
@@ -36,7 +36,7 @@ The design pages are written. No implementation file exists yet. Each module pag
 
 ## Exact next action
 
-implement the five modules, then measure save-to-screen time on both platforms
+review and merge the pull request
 
 ## Referenced by
 

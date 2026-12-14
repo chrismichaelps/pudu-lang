@@ -324,6 +324,10 @@ any library the host must link.
   name where the artifact runs; `--native` already says which kind of artifact.
   _Rejected:_ a second `--platform` flag.
 
+## Live mobile run
+
+`pudu ios run --live [file.pudu]` and `pudu android run --live [file.pudu]` run the program on this machine and show it on the installed application, which draws what the program sends; each save starts the program again. `--live` is refused on Windows, for a device application on iOS, and when given to a build rather than a run. See [[Pudu CLI Live]].
+
 ## Simulator application (#916)
 
 `pudu build <file> --native --target ios-simulator-arm64 --app [-o Name.app]` writes a

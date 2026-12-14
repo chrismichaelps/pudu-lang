@@ -29,11 +29,11 @@ The address is read from the `PUDU_LIVE` environment variable, which holds `port
 
 - The first call listens on the port of `PUDU_LIVE`, on the loopback address only. It accepts connections until one of them sends the token as its first bytes. Connections that send another first value, or that do not send the token in time, are closed without a reply. Once a connection has sent the token, further connections are refused.
 - `pudu_live_apply` sends the instruction bytes of one commit. The commit is a 4-byte little-endian length followed by the bytes. It returns after the bytes are written to the connection.
-- `pudu_live_wait` reads one event. An event is, in order:
-  1. an 8-byte packed value;
-  2. three 4-byte little-endian words: the detail, the word count and the text length;
-  3. the words, the word count giving how many follow, each as a 4-byte little-endian length and its bytes;
-  4. the text, of the text length.
+- `pudu_live_wait` reads one event. An event is, in order, all values little-endian:
+  1. an 8-byte value, the event tag: its low 4-byte word, then its high 4-byte word;
+  2. three 4-byte words: the detail, the word count and the text length;
+  3. the words, the word count giving how many follow, each a 4-byte word;
+  4. the text, of the text length, with no prefix of its own.
 - The detail, the words and the text of an event stay valid until the next call to `pudu_live_wait`. The accessors read those buffers and do not copy them.
 - When the screen closes the connection, or the connection fails for good, `pudu_live_wait` answers the stopped event, so the program ends as it does on a device.
 - After the stopped event the process exits with status 75. A program that calls `pudu_live_wait` again after that is ended at once with status 75, before any other work.
@@ -51,7 +51,7 @@ The address is read from the `PUDU_LIVE` environment variable, which holds `port
 
 - No acknowledgement of a commit. The connection keeps the order of bytes, and a reply for each commit would hold the program at the speed of the screen.
 - No reconnection by the program. The screen connects, and the program listens; a program never dials out.
-- No second listener. A program that calls the first function again reuses the listener it already has.
+- No second listener. A program that calls the first function again reuses the connection it already has; the listener is closed once a screen has connected.
 - No encryption. The connection carries only the loopback address and the token, and the module does not take any other network address.
 - No use of the environment after the first call. The address is read once, so a later change does not move the listener.
 
