@@ -11,8 +11,20 @@ aliases: [Pudu FFI Callback Bridge]
 Prepare one libffi trampoline per native callback declaration shape.
 Decode native arguments into the interpreter bridge's scalar channels.
 
+## Invariants
+
+- A callback failure marks the running foreign call as faulted. Remaining
+  callback entries of that call answer the declared fallback.
+- `pudu_ffi_swap_scope` opens and closes every foreign call and clears the
+  fault mark. A fault belongs to one foreign call, and the next call starts
+  clean (#1191).
+- No function reads the mark. The scope change is the only reset.
+
 ## Resolved Grill Log
 
+- Q: why clear on scope change rather than when the caller reads it?
+  A: every call already changes scope on entry and exit, so no caller can
+  forget. Rejected: a separate observe-and-clear function.
 - Cache immutable trampoline code and its fallback separately from live
   interpreter state. Libraries can invoke an old code pointer after run
   teardown, when it only returns the declared fallback.
