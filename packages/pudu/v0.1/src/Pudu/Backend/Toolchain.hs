@@ -18,6 +18,7 @@ import Control.Concurrent (forkFinally)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (finally, mask)
 import Control.Monad (void)
+import Data.Bifunctor (first)
 import qualified Data.ByteString as ByteString
 import Data.List (intercalate, isPrefixOf, nub)
 import Data.Text (Text)
@@ -26,7 +27,8 @@ import qualified Data.Text.Encoding as Encoding
 import Pudu.Backend.Runtime.Host.Compress (compressLibraryMarker)
 import Pudu.Backend.Runtime.Host.Foreign (foreignLoaderMarker)
 import Pudu.Backend.Runtime.Host.Tls (tlsLibraryMarker)
-import Pudu.Backend.Target.Desktop (DesktopPlatform (..), DesktopTarget (..), compilerCandidates, desktopGuard, hostPlatform)
+import Pudu.Backend.Target.Desktop (CompilerCandidate (..), DesktopPlatform (..), DesktopTarget (..), compilerCandidates,
+  hostCompiler, hostPlatform, targetDescriber, targetProbe)
 import Pudu.Backend.Toolchain.Cache (nativeKey, restoreNative, storeNative)
 import Pudu.Backend.Toolchain.HostSources (withHostSourceArguments)
 import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), cleanup, problemText, runTool, timeoutSeconds, tryIO)
@@ -40,6 +42,7 @@ import Text.Read (readMaybe)
 import System.IO (hClose, openTempFile)
 import System.Info (arch, os)
 import System.Process (readProcessWithExitCode)
+import System.Timeout (timeout)
 
 {-| @Backend.Toolchain.Request — the generated translation unit, where the
     executable must end up, and the desktop target it runs on; no target is
@@ -60,8 +63,8 @@ compileNative request = do
   compiler <- discoverCompiler (toolchainTarget request)
   case compiler of
     Left failure -> pure (Left failure)
-    Right (executable, selection) -> do
-      libraries <- sourceLibraries (toolchainTarget request) platform source
+    Right CompilerCandidate{candidateName = executable, candidateSelection = selection, candidateDescriber = describer} -> do
+      libraries <- sourceLibraries describer platform source
       let flags = selection <> compilerFlags
       key <- nativeKey executable (flags <> linkerFlags <> libraries) source
       restored <- maybe (pure Nothing) (`restoreNative` output) key
@@ -73,8 +76,7 @@ compileNative request = do
   output = toolchainOutput request
   platform = maybe (hostPlatform os) desktopPlatform (toolchainTarget request)
   linkerFlags = platformLinkFlags platform
-  -- A compiler that builds for something else stops at the guard.
-  source = toolchainSource request <> foldMap desktopGuard (toolchainTarget request)
+  source = toolchainSource request
 
   withTemporary executable flags libraries key = mask $ \restore -> do
     created <- tryIO (openTempFile (takeDirectory output) (takeFileName output <> ".pudu-tmp.c"))
@@ -184,19 +186,37 @@ concurrently actions = do
     pure slot) actions
   mapM takeMVar slots
 
-{-| The compiler and the arguments that select the target: `PUDU_CC` used as
-    given when set, otherwise the first candidate on `PATH`. -}
-discoverCompiler :: Maybe DesktopTarget -> IO (Either ToolchainFailure (FilePath, [String]))
+{-| The compiler to run: `PUDU_CC` used as given when set, otherwise the first
+    candidate on `PATH`. For a named target only a compiler that builds for it
+    is taken. -}
+discoverCompiler :: Maybe DesktopTarget -> IO (Either ToolchainFailure CompilerCandidate)
 discoverCompiler target = do
   override <- lookupEnv "PUDU_CC"
   case override of
-    Just value | not (null value) -> pure (Right (value, []))
+    Just value | not (null value) -> do
+      refused <- refusal (CompilerCandidate value [] (maybe (candidateDescriber hostCompiler) targetDescriber target))
+      pure (first (ToolchainWrongTarget (Text.pack value) (foldMap desktopTriple target)) refused)
     _ -> firstFound candidates
  where
-  candidates = maybe [("cc", [])] (compilerCandidates os arch) target
-  firstFound [] = pure (Left (ToolchainNotFound (Text.pack (intercalate ", " (nub (map fst candidates))))))
-  firstFound ((name, selection) : rest) =
-    findExecutable name >>= maybe (firstFound rest) (\path -> pure (Right (path, selection)))
+  candidates = maybe [hostCompiler] (compilerCandidates os arch) target
+  firstFound [] = pure (Left (ToolchainNotFound (Text.pack (intercalate ", " (nub (map candidateName candidates))))))
+  firstFound (candidate : rest) = do
+    located <- findExecutable (candidateName candidate)
+    accepted <- traverse (\path -> refusal candidate{candidateName = path}) located
+    maybe (firstFound rest) (either (const (firstFound rest)) (pure . Right)) accepted
+  refusal candidate = maybe (pure (Right candidate)) (probed candidate) target
+
+{-| The candidate, or what it printed on refusing the target's probe. A
+    compiler that cannot start, or does not answer within the compile's own
+    limit, passes, so the compile itself reports that. -}
+probed :: CompilerCandidate -> DesktopTarget -> IO (Either Text CompilerCandidate)
+probed candidate target = do
+  seconds <- timeoutSeconds
+  answered <- tryIO (timeout (seconds * 1000000) (readProcessWithExitCode (candidateName candidate)
+    (candidateSelection candidate <> ["-x", "c", "-fsyntax-only", "-"]) (Text.unpack (targetProbe target))))
+  pure $ case answered of
+    Right (Just (ExitFailure _, _, problem)) -> Left (Text.pack problem)
+    _ -> Right candidate
 
 {-| The fixed flag policy every native compile uses, mobile targets included. -}
 compilerFlags :: [String]
@@ -207,14 +227,12 @@ compilerFlags = ["-std=c11", "-O2", "-Wall", "-Wextra"]
     The TLS library's flags are the ones the machine's own package
     description gives, since its headers sit outside the default search path
     on some systems; a machine without that description gets the plain names.
-    Another target's library is described by its own tool, never the host's. -}
-sourceLibraries :: Maybe DesktopTarget -> DesktopPlatform -> Text -> IO [String]
-sourceLibraries target platform source = do
+    `describer` is the tool that describes the libraries the compiler links. -}
+sourceLibraries :: FilePath -> DesktopPlatform -> Text -> IO [String]
+sourceLibraries describer platform source = do
   secured <- if tlsLibraryMarker `Text.isInfixOf` source then tlsLibraryFlags describer else pure []
   pure (["-lz" | compressLibraryMarker `Text.isInfixOf` source] <> secured
     <> concat [platformLoaderFlags platform | foreignLoaderMarker `Text.isInfixOf` source])
- where
-  describer = maybe "pkg-config" (\named -> Text.unpack (desktopTriple named) <> "-pkg-config") target
 
 tlsLibraryFlags :: FilePath -> IO [String]
 tlsLibraryFlags describer = do
