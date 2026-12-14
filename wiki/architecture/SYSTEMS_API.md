@@ -43,7 +43,7 @@ Pudu separates native compatibility layers from portable abstractions so develop
   - **Public (`@since("0.1.5")`)**: `Std.C.*`, `Std.Posix.*`, `Std.Os`, `Std.Darwin`, `Std.Linux`, `Std.Bsd`, `Std.Windows`, `Std.Arch`, `Std.Embedded`.
   - **Internal ABI Bridge**: `Std.Sys.Native` — intended as the shared foreign bridge for `Std.*` modules rather than a direct user-facing API.
 - **Safety & Sanitizer Hardening**:
-  - `cbits/pudu_sys.c` resolves all 182 native symbols via binary search (`bsearch`) over a strictly sorted symbol table.
+  - `cbits/pudu_sys.c` resolves all 183 native symbols via binary search (`bsearch`) over a strictly sorted symbol table. The constant selectors of the system bridge (`platform_os` through `c_clocks_per_sec`) are settled by the target's headers in native builds and are not resolved through this table; the interpreter keeps resolving them here ([[Pudu Sys Constants]]).
   - `ptr_read_hex` uses a bounded `_Thread_local` 8 KB buffer (chunked in `Std.C.Types.copyToBytes`) so worker threads exit with zero heap leaks under ASan/LSan.
   - Volatile MMIO operations (`mmio_read_*`/`mmio_write_*` and `Std.Embedded.readU*Checked`/`writeU*Checked`) enforce strict natural alignment and non-null checks before dereferencing.
   - `Std.C.Stdlib.HeapBlock` and `Std.Os.MappedRegion` provide distinct, non-interchangeable ownership-tracked wrappers that reject use-after-free, double-free, and double-unmap.

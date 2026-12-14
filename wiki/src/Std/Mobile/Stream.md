@@ -217,7 +217,7 @@ Depends on no other module. Consumers: [[Std Mobile View]], which calls these fu
 
 ## Referenced by
  · [[Viewer Example]] · [[pudu-ios-web]] · [[PuduWeb]]
-[[src/Std/_MOC]] · [[Std Mobile View]] · [[Std Mobile Theme]] · [[Std Mobile Control]] · [[Native Keyed Lists Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Refresh Delivery]] · [[Std Mobile Request]] · [[Std Mobile Input]]
+[[src/Std/_MOC]] · [[Std Mobile View]] · [[Std Mobile Theme]] · [[Std Mobile Control]] · [[Native Keyed Lists Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Refresh Delivery]] · [[Std Mobile Request]] · [[Std Mobile Input]] · [[Std Mobile Text]]
 
 ## Named accessibility actions
 
@@ -239,3 +239,11 @@ Depends on no other module. Consumers: [[Std Mobile View]], which calls these fu
 
 - IMMERSIVE (151): one flag word, 1 to hide the system bars and 0 to restore them. Writer `immersive(out, on: Bool)` writes the code 151, then the word 1 or 0. Any other word is a stream defect. The host keeps the mode until a later IMMERSIVE changes it.
 - The instruction bound is now 152. Code 151 is the last code.
+
+## Text flow and covered scroll areas (#1193)
+
+- TEXT_FLOW (211): the node, the line limit (`UInt32`, `0` for none), the ellipsis code (`0..3`: Clipped, Start, Middle, End), the strictness code (`0..3`: Automatic, Loose, Normal, Strict) and the break code (`0..1`: Characters, Phrases). Six words, 24 bytes in all. Writer `textFlow(out, node, lines, cut, strictness, breaks)`. The values come from [[Std Mobile Text]].
+- A cut above 3, a strictness above 3 or a break above 1 is a stream defect. A node that is not a label is refused with `set the text flow of a node that is not a label:`, and a limit past the signed 32-bit range is refused as well.
+- SCROLL_COVER (212): the node and the milli-points a header hides at the top, as one `UInt32`. Three words, 12 bytes. Writer `scrollCover(out, node, heightMilli)`. A node that is neither a scroll viewport nor a list is refused with `covered a node that does not scroll:`.
+- The instruction bound is now 213. Code 212 is the last code.
+- Both are written by the wrappers of [[Std Mobile View]] only, and only when their value changed.

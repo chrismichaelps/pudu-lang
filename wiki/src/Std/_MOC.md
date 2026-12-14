@@ -312,6 +312,7 @@ STARTTLS use [[Std Tls]]. [[Std Compress Gzip]] delegates to [[Eval Compress]] a
 - [[Std Mobile Canvas]] — pure fixed-point 2D vector display-list builder for native GPU Canvas surfaces (#1057).
 - [[Std Mobile Essentials]] — typed helpers for sandboxed dirs, locale, custom fonts, fast prefs, keyboard input modes, and accessibility announcements/queries (#1065).
 - [[Std Mobile Input]] — typed keyboard, return key, capitalization, masking, correction and length limit for text controls (#1108).
+- [[Std Mobile Text]] — label text flow: line limit, ellipsis, line-breaking strictness and break opportunities as one TEXT_FLOW (#1193).
 - [[Std Mobile Permission]] — closed permission kinds and states, and the request commits for them (#976).
 
 ## Typed Web Styling & Client Scripting (#1075)

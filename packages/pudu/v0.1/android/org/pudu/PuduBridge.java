@@ -258,7 +258,7 @@ public final class PuduBridge {
     if (isList && view instanceof GridView) {
       GridView grid = (GridView) view;
       int idx = Math.max(0, target);
-      if (animated) grid.smoothScrollToPosition(idx);
+      if (animated) grid.smoothScrollToPositionFromTop(idx, 0);
       else grid.setSelection(idx);
     } else if (view instanceof ScrollView) {
       ScrollView scroll = (ScrollView) view;
@@ -267,6 +267,13 @@ public final class PuduBridge {
       if (animated) scroll.smoothScrollTo(0, y);
       else scroll.scrollTo(0, y);
     }
+  }
+
+  /** Padding the content scrolls through, so a target lands below the header. */
+  static void scrollCover(View view, float height) {
+    int top = Math.round(height * view.getResources().getDisplayMetrics().density);
+    ((ViewGroup) view).setClipToPadding(false);
+    view.setPadding(view.getPaddingLeft(), top, view.getPaddingRight(), view.getPaddingBottom());
   }
 
   static View activeToast;
@@ -306,6 +313,9 @@ public final class PuduBridge {
   static void dirs(int tag) { PuduEssentials.dirs(tag); }
   static void locale(int tag) { PuduEssentials.locale(tag); }
   static void font(View view, float sizeSp, String pathOrName) { PuduEssentials.font(view, sizeSp, pathOrName); }
+  static void textFlow(View view, int lines, int cut, int strictness, int breaks) {
+    PuduEssentials.textFlow((TextView) view, lines, cut, strictness, breaks);
+  }
   static void pref(int tag, int op, String key, String val) { PuduEssentials.pref(tag, op, key, val); }
   static void inputMode(View view, int kb, int ret, boolean secure, int autocap, boolean correct, int limit) {
     PuduEssentials.inputMode(view, kb, ret, secure, autocap, correct, limit);
@@ -518,7 +528,11 @@ public final class PuduBridge {
   /** Shows a node as the screen's content: filling the screen, or centered. */
   static void root(View view, boolean fill) {
     surface.removeAllViews();
-    if (view == null) return;
+    if (view == null) {
+      PuduTabs.close();
+      PuduNavigator.close();
+      return;
+    }
     detach(view);
     FrameLayout.LayoutParams placed = fill
         ? new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)

@@ -19,6 +19,7 @@ Entry points used by the adapter:
 - `pudu_tabs_show(root, desired)`: installs the tab bar over the root controller on first use, removing a single stack if one is shown, then hands `desired` to the bar.
 - `pudu_tabs_top()`: the body on top of the screen, the sheet's when one is shown, otherwise the selected tab's top page's.
 - `pudu_tabs_close()`: ends the tabs, for a NAVIGATE or a ROOT that replaces them.
+- `pudu_screens_close(root)`: dismisses any sheet on the root and ends the tabs and the navigation stack, so a RESET returns the screen to its starting state.
 - `pudu_test_tabs(done)`: the self-test of `PUDU_UI_TABS_TEST`.
 
 Types:

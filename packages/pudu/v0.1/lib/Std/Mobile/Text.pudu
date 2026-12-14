@@ -1,0 +1,66 @@
+@since("0.1.5")
+@unstable("mobile")
+module Std.Mobile.Text
+
+import Std.Mobile.Stream as Stream
+
+/// Where a label that runs out of lines shows its ellipsis. `Clipped` shows
+/// none. `Start` and `Middle` are for a label of one line.
+export type Cut = Clipped | Start | Middle | End
+
+/// How strictly a label refuses line breaks its language discourages, such as
+/// before a small kana. `Automatic` is the platform's own choice. iOS has no
+/// setting per language: `Loose` turns its strategies off and the others keep
+/// them.
+export type Strictness = Automatic | Loose | Normal | Strict
+
+/// Whether a line may end between any two characters a language allows, or
+/// only between phrases. `Phrases` reads better in short headings.
+export type Breaks = Characters | Phrases
+
+/// How a label lays out its text. `lines` is the most lines it shows, 0 for
+/// no limit. The line-breaking choices apply from Android 13; older releases
+/// keep the platform's own.
+export type Flow = { lines: UInt32, cut: Cut, strictness: Strictness, breaks: Breaks }
+
+/// Ellipsis position wire codes.
+const CUTS: Map[Cut, UInt32] = mapOf([(Clipped, 0u32), (Start, 1u32), (Middle, 2u32), (End, 3u32)])
+
+/// Line-breaking strictness wire codes.
+const STRICTNESSES: Map[Strictness, UInt32] = mapOf([(Automatic, 0u32), (Loose, 1u32), (Normal, 2u32), (Strict, 3u32)])
+
+/// Break opportunity wire codes.
+const BREAKS: Map[Breaks, UInt32] = mapOf([(Characters, 0u32), (Phrases, 1u32)])
+
+/// Every line shown, with the platform's own line breaking.
+export const BODY: Flow = Flow{lines: 0u32, cut: Clipped, strictness: Automatic, breaks: Characters}
+
+/// One line ending in an ellipsis.
+export const SINGLE: Flow = Flow{lines: 1u32, cut: End, strictness: Automatic, breaks: Characters}
+
+/// A heading of at most two lines that breaks between phrases.
+export const HEADING: Flow = Flow{lines: 2u32, cut: End, strictness: Strict, breaks: Phrases}
+
+/// At most `lines` lines, the last one ending in an ellipsis.
+export fn limited(lines: UInt32) -> Flow { Flow{..BODY, lines: lines, cut: End} }
+
+/// The ellipsis position's wire code.
+export fn cutCode(cut: Cut) -> UInt32 { coded(CUTS.get(cut)) }
+
+/// The strictness's wire code.
+export fn strictnessCode(strictness: Strictness) -> UInt32 { coded(STRICTNESSES.get(strictness)) }
+
+/// The break opportunity's wire code.
+export fn breaksCode(breaks: Breaks) -> UInt32 { coded(BREAKS.get(breaks)) }
+
+/// The TEXT_FLOW instruction that applies `flow` to label node `node`.
+export fn flow(out: Array[UInt8], node: UInt32, chosen: &Flow) -> Array[UInt8] {
+  Stream.textFlow(out, node, chosen.lines, cutCode(chosen.cut), strictnessCode(chosen.strictness), breaksCode(chosen.breaks))
+}
+
+fn coded(found: Option[UInt32]) -> UInt32 {
+  match found {
+    case Some(wire) => wire
+    case None => 0u32
+  }
+}

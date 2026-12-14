@@ -62,6 +62,29 @@ static void pudu_do_font(pudu_reader *reader) {
   kind->style(pudu_node_view(node), font);
 }
 
+/* TEXT_FLOW: node, most lines (0 for none), ellipsis position, line-breaking
+   strictness, break opportunities. The strategies have no strictness per
+   language, so loose turns them off and the others keep the platform's own. */
+enum { PUDU_CUTS = 4, PUDU_STRICTNESSES = 4, PUDU_STRICTNESS_LOOSE = 1, PUDU_BREAKS = 2, PUDU_BREAK_PHRASES = 1 };
+static const NSLineBreakMode pudu_cut_modes[PUDU_CUTS] = {
+  NSLineBreakByWordWrapping, NSLineBreakByTruncatingHead, NSLineBreakByTruncatingMiddle, NSLineBreakByTruncatingTail,
+};
+
+static void pudu_do_text_flow(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), lines = pudu_word(reader), cut = pudu_word(reader);
+  uint32_t strictness = pudu_word(reader), breaks = pudu_word(reader);
+  if (pudu_arena[node].kind != PUDU_UI_LABEL) pudu_stream_defect("set the text flow of a node that is not a label:", node);
+  if (lines > INT32_MAX) pudu_stream_defect("set a line limit past the platform's range:", lines);
+  if (cut >= PUDU_CUTS) pudu_stream_defect("used unknown ellipsis position", cut);
+  if (strictness >= PUDU_STRICTNESSES) pudu_stream_defect("used unknown line-breaking strictness", strictness);
+  if (breaks >= PUDU_BREAKS) pudu_stream_defect("used unknown break opportunity", breaks);
+  UILabel *label = (UILabel *)pudu_node_view(node);
+  label.numberOfLines = (NSInteger)lines;
+  label.lineBreakMode = pudu_cut_modes[cut];
+  label.lineBreakStrategy = (strictness == PUDU_STRICTNESS_LOOSE ? NSLineBreakStrategyNone : NSLineBreakStrategyStandard)
+    | (breaks == PUDU_BREAK_PHRASES ? NSLineBreakStrategyHangulWordPriority : NSLineBreakStrategyNone);
+}
+
 static void pudu_do_pref(pudu_reader *reader) {
   uint32_t tag = pudu_word(reader);
   uint32_t op = pudu_word(reader);
@@ -141,6 +164,7 @@ static void pudu_do_a11y_query(pudu_reader *reader) {
   if (UIAccessibilityIsReduceMotionEnabled()) flags |= 1u;
   if (UIAccessibilityIsBoldTextEnabled()) flags |= 2u;
   if (UIAccessibilityIsVoiceOverRunning()) flags |= 4u;
+  if (UIAccessibilityButtonShapesEnabled()) flags |= 8u;
   CGFloat bodyPt = [UIFont preferredFontForTextStyle:UIFontTextStyleBody].pointSize;
   int32_t scalePermille = (int32_t)lround((bodyPt / 17.0) * 1000.0);
   pudu_queue_words(PUDU_UI_A11Y_STATE, (NSInteger)tag, nil, flags, @[ @(scalePermille) ]);

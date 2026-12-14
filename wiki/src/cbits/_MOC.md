@@ -79,6 +79,9 @@ tags: [moc, module, foreign, ffi]
 - [[iOS Host Feedback]] — alerts presented one at a time, haptics, progress and activity indicators (#930).
 - [[iOS Host Access]] — accessibility traits, hints, values and context menus (#930).
 - [[iOS Host Scene]] — root controller, scene size and size classes, and lifecycle events (#930).
+- [[pudu-ios-window-scene]] — the single window scene, its scene delegate, links, universal links, quick actions and kept state restoration (#1195).
+- [[pudu-live]] — the command's end of the live mobile run: loopback listener, token check, commit send and event read (#1202).
+- [[pudu-live-screen]] — the live screen application source, its reader thread, RESET on the first commit and its address (#1202).
 - [[iOS Host Motion]] — animated groups and one spring per commit, honoring Reduce Motion (#930).
 - [[iOS Host Stream]] — view stream reader: words, text fields and stream defects (#930).
 - [[iOS Host Capability Test]] — self-test of the capability headers under the capability environment variable (#930).
@@ -88,3 +91,5 @@ tags: [moc, module, foreign, ffi]
 ## Referenced by
 
 [[src/_MOC]] · [[Foreign Call]] · [[ADR-0018 Calling a Library Written Elsewhere]]
+
+- [[Pudu Sys Constants]] — the constant tables of the system bridge as inline functions; settled by the target's headers in native builds (#1190).

@@ -184,11 +184,18 @@ static void pudu_do_root(pudu_reader *reader) {
   pudu_place_root(root, pudu_available, pudu_node_scrolls(node));
 }
 
+/* Back to the screen a program starts with: nothing shown, the platform's
+   own colors and appearance. */
 static void pudu_do_reset(pudu_reader *reader) {
   (void)reader;
+  pudu_screens_close(pudu_surface.window.rootViewController);
   [pudu_shown_root removeFromSuperview];
   pudu_shown_root = nil;
   pudu_arena_reset();
+  pudu_theme_reset();
+  pudu_surface.backgroundColor = pudu_roles[PUDU_ROLE_SURFACE];
+  pudu_surface.window.tintColor = pudu_roles[PUDU_ROLE_ACCENT];
+  pudu_surface.window.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
 }
 
 /* Replaces every role's tone, then repaints the surface, the tint and every
@@ -509,10 +516,28 @@ static void pudu_do_scroll_to(pudu_reader *reader) {
     }
   } else {
     UIScrollView *scroll = (UIScrollView *)pudu_node_view(node);
-    CGFloat maxY = MAX(0.0, scroll.contentSize.height - scroll.bounds.size.height);
-    CGFloat y = MIN((CGFloat)target / 1000.0, maxY);
+    CGFloat top = scroll.contentInset.top;
+    CGFloat maxY = MAX(-top, scroll.contentSize.height - scroll.bounds.size.height);
+    CGFloat y = MIN((CGFloat)target / 1000.0 - top, maxY);
     [scroll setContentOffset:CGPointMake(scroll.contentOffset.x, y) animated:animated != 0];
   }
+}
+
+/* SCROLL_COVER: node, milli-points a header hides at the top. A view resting at
+   its start stays there. */
+static void pudu_do_scroll_cover(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), milli = pudu_word(reader);
+  if (!pudu_node_scrolls(node)) pudu_stream_defect("covered a node that does not scroll:", node);
+  UIScrollView *scroll = (UIScrollView *)pudu_node_view(node);
+  CGFloat top = (CGFloat)milli / 1000.0;
+  UIEdgeInsets inset = scroll.contentInset;
+  BOOL resting = scroll.contentOffset.y <= -inset.top;
+  inset.top = top;
+  scroll.contentInset = inset;
+  UIEdgeInsets bars = scroll.verticalScrollIndicatorInsets;
+  bars.top = top;
+  scroll.verticalScrollIndicatorInsets = bars;
+  if (resting) scroll.contentOffset = CGPointMake(scroll.contentOffset.x, -top);
 }
 
 static UIView *pudu_active_toast;
@@ -668,6 +693,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_REMINDERS_COMPLETE] = pudu_do_reminders_complete,
   [PUDU_UI_PLUGIN_CALL] = pudu_do_plugin_call,
   [PUDU_UI_CUSTOM_PROP] = pudu_do_custom_prop,
+  [PUDU_UI_TEXT_FLOW] = pudu_do_text_flow, [PUDU_UI_SCROLL_COVER] = pudu_do_scroll_cover,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,
@@ -761,8 +787,10 @@ static const pudu_self_test pudu_self_tests[] = {
   { "PUDU_UI_WEB_TEST", pudu_test_web }, { "PUDU_UI_DEVICE_TEST", pudu_test_device },
 };
 
+#include "pudu_ios_window_scene.h"
+
 @interface PuduAppDelegate : UIResponder <UIApplicationDelegate>
-@property (strong, nonatomic) UIWindow *window;
+- (void)start;
 @end
 @implementation PuduAppDelegate
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
@@ -787,63 +815,15 @@ static const pudu_self_test pudu_self_tests[] = {
   /* Line-buffered output: a report reaches the console as soon as it is
      written, so a reader waiting on a line never waits on the buffer. */
   setvbuf(stdout, NULL, _IOLBF, 0);
-  self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
-  self.window.rootViewController = controller;
-  [self.window makeKeyAndVisible];
-  pudu_available = pudu_available_area(pudu_surface);
+  return YES;
+}
+/* Starts the program once its window is shown. */
+- (void)start {
   /* Immediate run-loop block (no afterDelay:0 timer stall, and not the main
      dispatch queue because Pudu's wait pumps CFRunLoop directly). */
   CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{ [self run]; });
   CFRunLoopWakeUp(CFRunLoopGetMain());
   if (getenv("PUDU_UI_SELFTEST") != NULL) [self performSelector:@selector(selfTest) withObject:nil afterDelay:0.5];
-  /* The link that launched the application, if one did, is its first report. */
-  NSURL *launched = options[UIApplicationLaunchOptionsURLKey];
-  if (launched != nil) pudu_queue(PUDU_UI_LINKED, 0, launched.absoluteString, 0);
-  if (pudu_restored != nil) pudu_queue(PUDU_UI_RESTORED, 0, pudu_restored, 0);
-  pudu_restored = nil;
-  return YES;
-}
-/* The system saves restorable state when the application leaves the
-   foreground and offers it back only after it ended the application itself;
-   a person quitting discards it. */
-- (BOOL)application:(UIApplication *)application shouldSaveSecureApplicationState:(NSCoder *)coder {
-  (void)application;
-  (void)coder;
-  return YES;
-}
-- (BOOL)application:(UIApplication *)application shouldRestoreSecureApplicationState:(NSCoder *)coder {
-  (void)application;
-  (void)coder;
-  return YES;
-}
-- (void)application:(UIApplication *)application willEncodeRestorableStateWithCoder:(NSCoder *)coder {
-  (void)application;
-  if (pudu_kept != nil) [coder encodeObject:pudu_kept forKey:@"pudu.kept"];
-}
-/* Decoded before launch finishes; reported once the event queue is ready. */
-- (void)application:(UIApplication *)application didDecodeRestorableStateWithCoder:(NSCoder *)coder {
-  (void)application;
-  pudu_restored = [coder decodeObjectOfClass:NSString.class forKey:@"pudu.kept"];
-}
-/* A link in one of the application's schemes, opened while it runs. */
-- (BOOL)application:(UIApplication *)application openURL:(NSURL *)url options:(NSDictionary<UIApplicationOpenURLOptionsKey, id> *)options {
-  (void)application;
-  (void)options;
-  if (url == nil) return NO;
-  pudu_plugin_dispatch_open_url(url.absoluteString);
-  pudu_queue(PUDU_UI_LINKED, 0, url.absoluteString, 0);
-  return YES;
-}
-/* A universal link: a web page under one of the associated domains, handed
-   over as a browsing activity rather than through openURL. */
-- (BOOL)application:(UIApplication *)application continueUserActivity:(NSUserActivity *)activity
-    restorationHandler:(void (^)(NSArray<id<UIUserActivityRestoring>> *))restorationHandler {
-  (void)application;
-  (void)restorationHandler;
-  if (![activity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb] || activity.webpageURL == nil) return NO;
-  pudu_plugin_dispatch_open_url(activity.webpageURL.absoluteString);
-  pudu_queue(PUDU_UI_LINKED, 0, activity.webpageURL.absoluteString, 0);
-  return YES;
 }
 - (void)application:(UIApplication *)application didRegisterForRemoteNotificationsWithDeviceToken:(NSData *)deviceToken {
   (void)application;
@@ -854,12 +834,6 @@ static const pudu_self_test pudu_self_tests[] = {
   (void)application;
   (void)error;
   pudu_push_did_fail();
-}
-- (void)application:(UIApplication *)application performActionForShortcutItem:(UIApplicationShortcutItem *)shortcutItem
-  completionHandler:(void (^)(BOOL))completionHandler {
-  (void)application;
-  pudu_queue(PUDU_UI_QUICK_ACTION, 0, shortcutItem.type ?: @"", 0);
-  completionHandler(YES);
 }
 - (void)run {
   pudu_program_started_ms = CACurrentMediaTime() * 1000.0;
@@ -903,6 +877,8 @@ static const pudu_self_test pudu_self_tests[] = {
   pudu_queue(PUDU_UI_STOPPED, 0, nil, 0);
 }
 @end
+
+static void pudu_program_start(void) { [(PuduAppDelegate *)UIApplication.sharedApplication.delegate start]; }
 
 int main(int argc, char **argv) {
   pudu_main_started_ms = (CACurrentMediaTime() * 1000.0);

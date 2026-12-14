@@ -41,6 +41,7 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     cbits/pudu_ios_feedback.h
                     cbits/pudu_ios_access.h
                     cbits/pudu_ios_scene.h
+                    cbits/pudu_ios_window_scene.h
                     cbits/pudu_ios_motion.h
                     cbits/pudu_ios_nodes.h
                     cbits/pudu_ios_navigation.h
@@ -123,6 +124,7 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     cbits/vm/pudu_vm_frames.h
                     cbits/sys/pudu_sys_abi.h
                     cbits/sys/pudu_sys_c23.h
+                    cbits/sys/pudu_sys_constants.h
                     cbits/sys/pudu_sys_posix.h
                     cbits/sys/pudu_sys_platform.h
 data-files:         lib/Std/*.pudu
@@ -189,6 +191,8 @@ library
   other-modules:     Paths_pudu
   exposed-modules:
     Pudu.Cli.Banner
+    Pudu.Cli.Live
+    Pudu.Cli.Watch
     Pudu.Cli.Api
     Pudu.Cli.Init
     Pudu.Cli.Package
@@ -247,6 +251,7 @@ library
     Pudu.Backend.Emit.Foreign.Callback
     Pudu.Backend.Emit.Foreign.Delegate
     Pudu.Backend.Emit.Foreign.Loan
+    Pudu.Backend.Emit.Foreign.Settled
     Pudu.Backend.Emit.ForeignAbi
     Pudu.Backend.Emit.Frame
     Pudu.Backend.Emit.Handle
@@ -337,6 +342,7 @@ library
     Pudu.Backend.Runtime.Text.Methods
     Pudu.Backend.Ledger
     Pudu.Backend.Target
+    Pudu.Backend.Target.Desktop
     Pudu.Backend.Toolchain
     Pudu.Backend.Toolchain.HostSources
     Pudu.Backend.Toolchain.Cache
@@ -349,6 +355,7 @@ library
     Pudu.Backend.Permissions
     Pudu.Backend.Identity
     Pudu.Backend.Toolchain.Process
+    Pudu.Backend.Toolchain.Shims
     Pudu.Backend.Toolchain.Split
     Pudu.Compiler
     Pudu.Compiler.Constants
@@ -546,6 +553,7 @@ library
     Pudu.Foreign.Call.Run
     Pudu.Foreign.Crossing
     Pudu.Foreign.Extent
+    Pudu.Foreign.Live
     Pudu.Foreign.Ownership
     Pudu.Frontend.Parser.Declaration.Foreign
     Pudu.Frontend.Parser.Declaration.Function
@@ -736,6 +744,7 @@ library
     Pudu.Eval.Column
 
   c-sources:        cbits/pudu_ffi.c
+                   cbits/pudu_live.c
                    cbits/pudu_ffi_callback.c
                    cbits/pudu_ffi_objc.c
                    cbits/pudu_sqlite.c

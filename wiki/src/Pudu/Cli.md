@@ -221,7 +221,7 @@ packaging logic of its own: the tool is a Pudu program using the standard librar
 
 ## Referenced by
 
-[[src/Pudu/_MOC]] · [[Pudu REPL]] · [[Diagnostic Render]] · [[Compiler Pipeline]] · [[Tooling]]
+[[src/Pudu/_MOC]] · [[Pudu REPL]] · [[Diagnostic Render]] · [[Compiler Pipeline]] · [[Tooling]] · [[Pudu CLI Watch]] · [[Pudu CLI Live]]
 
 ## Manifest string escaping
 
@@ -324,6 +324,10 @@ any library the host must link.
   name where the artifact runs; `--native` already says which kind of artifact.
   _Rejected:_ a second `--platform` flag.
 
+## Live mobile run
+
+`pudu ios run --live [file.pudu]` and `pudu android run --live [file.pudu]` run the program on this machine and show it on the installed application, which draws what the program sends; each save starts the program again. `--live` is refused on Windows, for a device application on iOS, and when given to a build rather than a run. See [[Pudu CLI Live]].
+
 ## Simulator application (#916)
 
 `pudu build <file> --native --target ios-simulator-arm64 --app [-o Name.app]` writes a
@@ -399,3 +403,20 @@ stream there is a parse error standing where an outcome should be.
   discover the refusal from the exit status alone.
 
 Resolved Grill Log: [[Build JSON Gate]] covers every artifact, every failure path, and every refusal.
+## Desktop native targets (#1190)
+
+`pudu build <file> --native --target <triple>` writes a native executable for a desktop
+target ([[Backend Desktop Target]]). The accepted names are the eight canonical triples and their
+closed aliases; an unknown name is refused before any tool runs, listing the names. The default
+output name gains `.exe` for a Windows target. The compiler chooses the C compiler by
+[[Backend Toolchain]]'s candidate rules; `PUDU_CC` is used as given and guarded. Nothing installs a
+cross compiler or a system header. Without `--native`, `--target` still names a runtime pack, and
+mobile names keep building libraries and applications ([[Native Mobile Targets]]).
+
+### Resolved Grill Log
+
+- **Q:** Why does a Windows executable gain a suffix here but not for other targets? **A:** The
+  Windows loader requires the suffix to start the program; the other desktop systems do not.
+  The suffix is a platform record field, so no name is compared.
+- **Q:** Why no `--cc` flag? **A:** A compiler choice would become part of the build contract.
+  `PUDU_CC` already exists as the documented input, and the guard makes a wrong choice fail.

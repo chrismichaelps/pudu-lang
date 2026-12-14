@@ -11,6 +11,7 @@
 module Pudu.Backend.Toolchain.Process
   ( ToolchainFailure (..)
   , cleanup
+  , invoke
   , problemText
   , runTool
   , runToolOutput
@@ -51,10 +52,12 @@ import Text.Read (readMaybe)
 {-| @Backend.Toolchain.Failure — every way building a native artifact can
     fail, kept as data so the caller owns the message vocabulary. The last two
     name a mobile target: its platform SDK was not found, or its output is
-    designed but not built. `ToolchainOutsideLedger` names a target whose
+    designed but not built. `ToolchainWrongTarget` names a chosen compiler, the
+    target it does not build for, and what it printed. `ToolchainOutsideLedger` names a target whose
     installed toolchain the platform ledger refuses. -}
 data ToolchainFailure
   = ToolchainNotFound !Text
+  | ToolchainWrongTarget !Text !Text !Text
   | ToolchainInvocation !Text
   | ToolchainTimedOut !Int
   | ToolchainRejected !Text
@@ -71,6 +74,12 @@ data ToolchainFailure
 runTool :: FilePath -> [String] -> Int -> IO (Either ToolchainFailure Text)
 runTool executable arguments seconds =
   fmap renderToolOutput <$> runToolOutput executable arguments seconds
+
+{-| `runTool` with a failure to start answered as one of its outcomes. -}
+invoke :: FilePath -> [String] -> Int -> IO (Either ToolchainFailure Text)
+invoke executable arguments seconds = do
+  ran <- tryIO (runTool executable arguments seconds)
+  pure (either (Left . ToolchainInvocation . problemText) id ran)
 
 {-| Keep the output streams separate for callers that parse stdout. -}
 runToolOutput :: FilePath -> [String] -> Int -> IO (Either ToolchainFailure (Text, Text, Bool))

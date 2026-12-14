@@ -43,8 +43,8 @@ import Pudu.Backend.Permissions (Permission, androidEntries, appleFlags, appleFr
 import Pudu.Backend.Toolchain.Assets (assetFiles, stageAssets)
 import Pudu.Backend.Toolchain.Cache (nativeKey, restoreNative, storeNative)
 import Pudu.Backend.Toolchain.HostSources (iosHostSources)
-import Pudu.Backend.Toolchain.Library (LibraryProducts (..), LibraryRequest (..), appleTools, compileLibrary, invoke)
-import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), problemText, timeoutSeconds, tryIO)
+import Pudu.Backend.Toolchain.Library (LibraryProducts (..), LibraryRequest (..), appleTools, compileLibrary)
+import Pudu.Backend.Toolchain.Process (ToolchainFailure (..), invoke, problemText, timeoutSeconds, tryIO)
 import Pudu.Backend.Toolchain.Release (ReleaseConfig (..), entitlementsPlist, iosIconPlistEntries, iosSigningOptions, stageIosIcon)
 import System.Directory (copyFile, createDirectory, doesDirectoryExist, doesFileExist, findExecutable, getFileSize, listDirectory, removeDirectoryRecursive)
 import System.FilePath (takeBaseName, takeDirectory, takeExtension, takeFileName, (</>))
@@ -537,6 +537,16 @@ bundleIdentifier name = identifierPrefix <> Text.map kept name
     | isAsciiLower c || isAsciiUpper c || isDigit c || c == '-' || c == '.' = c
     | otherwise = '-'
 
+{-| The one window scene of an application and the host class that runs it. -}
+sceneManifest :: Text
+sceneManifest = Text.concat
+  [ "<key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/>"
+  , "<key>UISceneConfigurations</key><dict><key>UIWindowSceneSessionRoleApplication</key><array><dict>"
+  , "<key>UISceneConfigurationName</key><string>Default</string>"
+  , "<key>UISceneDelegateClassName</key><string>PuduSceneDelegate</string>"
+  , "</dict></array></dict></dict>"
+  ]
+
 {-| The property list of a simulator application whose executable is `name`,
     with its `identity` and the permission `usage` keys with their reasons,
     over the default packaging settings, its text escaped for XML. -}
@@ -565,6 +575,7 @@ infoPlistWith name identity usage cfg hasIcon = Text.unlines $
       then "<key>UILaunchScreen</key><dict><key>UIImageName</key><string>LaunchIcon</string><key>UIImageRespectsSafeAreaInsets</key><true/></dict>"
       else "<key>UILaunchScreen</key><dict/>"
   , "<key>CADisableMinimumFrameDurationOnPhone</key><true/>"
+  , sceneManifest
   ]
   <> [entry key reason | (key, reason) <- usage]
   <> [line | line <- usageEntries (appConfigPermissions cfg) (appConfigUsageDescriptions cfg), not (any (\(key, _) -> ("<key>" <> key <> "</key>") `Text.isPrefixOf` line) usage)]

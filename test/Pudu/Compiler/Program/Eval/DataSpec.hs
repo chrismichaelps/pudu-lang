@@ -44,6 +44,7 @@ testDataEvaluation = do
   mobileThemes <- runEntry "test-fixtures/stdlib/UsesMobileTheme.pudu"
   oauthSessions <- runEntry "test-fixtures/stdlib/UsesOAuth.pudu"
   mobileInputs <- runEntry "test-fixtures/stdlib/UsesMobileInput.pudu"
+  mobileTexts <- runEntry "test-fixtures/stdlib/UsesMobileText.pudu"
   mobileLists <- runEntry "test-fixtures/stdlib/UsesMobileList.pudu"
   mobileMaterials <- runEntry "test-fixtures/stdlib/UsesMobileMaterial.pudu"
   mobileCapabilities <- runEntry "test-fixtures/stdlib/UsesMobileCapabilities.pudu"
@@ -262,6 +263,8 @@ testDataEvaluation = do
         (oauthSessions === Just "24")
     , counterexample "typed text input writes its mode, re-emits only on change, and decodes submit events"
         (mobileInputs === Just "11")
+    , counterexample "a label's text flow and a covered list write one instruction, re-emitted only on change"
+        (mobileTexts === Just "9")
     , counterexample "the native list stream windows rows, ranges, columns and reached events"
         (mobileLists === Just "8")
     , counterexample "the native material stream surfaces a child behind a system material"

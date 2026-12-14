@@ -9,6 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "pudu_sys_constants.h"
+
 #if !defined(_WIN32)
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -23,94 +25,6 @@
 #include <time.h>
 #include <unistd.h>
 #endif
-
-static int32_t pudu_sys_posix_available(void) {
-#if !defined(_WIN32)
-  return 1;
-#else
-  return 0;
-#endif
-}
-
-/* Host POSIX constant queries so Pudu never hardcodes platform-divergent flags. */
-static int32_t pudu_sys_posix_const(int32_t which) {
-#if !defined(_WIN32)
-  switch (which) {
-  case 0:  return O_RDONLY;
-  case 1:  return O_WRONLY;
-  case 2:  return O_RDWR;
-  case 3:  return O_CREAT;
-  case 4:  return O_EXCL;
-  case 5:  return O_TRUNC;
-  case 6:  return O_APPEND;
-  case 7:  return O_NONBLOCK;
-#ifdef O_CLOEXEC
-  case 8:  return O_CLOEXEC;
-#endif
-  case 10: return F_OK;
-  case 11: return R_OK;
-  case 12: return W_OK;
-  case 13: return X_OK;
-  case 20: return PROT_NONE;
-  case 21: return PROT_READ;
-  case 22: return PROT_WRITE;
-  case 23: return PROT_EXEC;
-  case 24: return MAP_SHARED;
-  case 25: return MAP_PRIVATE;
-#ifdef MAP_ANONYMOUS
-  case 26: return MAP_ANONYMOUS;
-#elif defined(MAP_ANON)
-  case 26: return MAP_ANON;
-#endif
-  case 27: return MS_SYNC;
-  case 28: return MS_ASYNC;
-  case 29: return MS_INVALIDATE;
-  case 30: return RTLD_LAZY;
-  case 31: return RTLD_NOW;
-  case 32: return RTLD_LOCAL;
-  case 33: return RTLD_GLOBAL;
-  case 40: return CLOCK_REALTIME;
-  case 41: return CLOCK_MONOTONIC;
-#ifdef CLOCK_PROCESS_CPUTIME_ID
-  case 42: return CLOCK_PROCESS_CPUTIME_ID;
-#endif
-#ifdef CLOCK_THREAD_CPUTIME_ID
-  case 43: return CLOCK_THREAD_CPUTIME_ID;
-#endif
-  case 50: return SIGHUP;
-  case 51: return SIGINT;
-  case 52: return SIGQUIT;
-  case 53: return SIGTERM;
-  case 54: return SIGKILL;
-  case 55: return SIGUSR1;
-  case 56: return SIGUSR2;
-  case 57: return SIGPIPE;
-  case 58: return SIGALRM;
-  case 60: return AF_INET;
-  case 61: return AF_INET6;
-  case 62: return AF_UNIX;
-  case 63: return SOCK_STREAM;
-  case 64: return SOCK_DGRAM;
-  case 65: return SHUT_RD;
-  case 66: return SHUT_WR;
-  case 67: return SHUT_RDWR;
-  case 68: return POLLIN;
-  case 69: return POLLOUT;
-  case 70: return POLLERR;
-  case 71: return POLLHUP;
-  case 80: return RLIMIT_NOFILE;
-  case 81: return RLIMIT_STACK;
-  case 82: return RLIMIT_AS;
-  case 90: return _SC_PAGESIZE;
-  case 91: return _SC_NPROCESSORS_ONLN;
-  default: return -1;
-  }
-#else
-  (void)which;
-  errno = ENOSYS;
-  return -1;
-#endif
-}
 
 /* File descriptor and unistd operations. */
 static int32_t pudu_sys_posix_open(const char *path, int32_t flags, int32_t mode) {

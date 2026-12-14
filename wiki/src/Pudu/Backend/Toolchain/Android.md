@@ -109,7 +109,7 @@ Links: [[Native Android Activity]] · [[Backend Toolchain App]] · [[Backend Too
   staging directory is removed on every path.
 - The manifest label is the identity's name, escaped for XML. When the identifier is not declared, the package segment is derived from the
   program's name: ASCII letters and digits only, lower-cased, a leading digit
-  prefixed with `p`, and `app` when nothing remains.
+  prefixed with `p`, and `app` when nothing remains. `applicationPackage label identity` is the only function that answers the package: the manifest and the command that installs and opens the application both take it from there.
 
 ## Negative Logic
 
@@ -135,6 +135,7 @@ activity that the package launches is described in [[Native Android Activity]].
 - **Q:** Why a fresh key per build? **A:** The package is for local and test use, so
   the keystore is created inside the staging directory and discarded with it.
   _Rejected:_ a stored signing key in the repository.
+- **Q:** Why one function for the package? **A:** Two derivations disagreed on capital letters and dashes: the manifest and the install and open command each derived the package, so `pudu android run` opened `org.pudu.Counter` while the manifest installed `org.pudu.counter` (#1203). One function answers both, so the installed and launched names cannot diverge.
 
 ## Referenced by
 
@@ -149,3 +150,18 @@ The `uses-permission` entries of the declared kinds are inserted before `<applic
 Each `applinks:<host>` entry of `[app] associated-domains` in `pudu.toml` becomes an `<intent-filter android:autoVerify="true">` in the package manifest. The filter has the actions VIEW, the categories DEFAULT and BROWSABLE, `<data android:scheme="https" />` and `<data android:host="<host>" />`. A `?mode=` suffix on the entry is dropped before the host is written. Other associated-domain services, such as `webcredentials` and `activitycontinuation`, produce no Android filter. The filters are built by `appLinkFilters` and applied by `compileApkWith` from the release configuration's associated domains.
 
 Resolved Grill Log: autoVerify lets Android open the application for a verified https link without showing a chooser. Only `applinks` entries describe links, so the other services are not turned into filters.
+
+## Shims (#1192)
+
+Android static libraries and application packages carry every shim their program
+selects through [[Backend Toolchain Shims]]. The shim objects are compiled with the
+NDK clang for the triple and archived beside the unit object by `llvm-ar rcs`, so an
+Android static library carries the database shim when its program selects it.
+
+The Android TLS provider check and its relocatable validation link include the shim
+objects, so a provider is validated in the same link that the archive is built from.
+The application build links the shim objects into `libpudu_app.so` with the host source
+and the static library, so a program using the systems library links on Android.
+
+Resolved Grill Log: the validation link and the published archive are built from the
+same object list, so a check cannot pass for a set of shims the archive does not hold.

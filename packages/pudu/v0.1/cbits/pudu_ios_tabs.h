@@ -187,6 +187,14 @@ static void pudu_tabs_close(void) {
   pudu_tabs = nil;
 }
 
+/* Ends the navigation and the tabs with any sheet over them, for a RESET. */
+static void pudu_screens_close(UIViewController *root) {
+  if (root.presentedViewController != nil) [root dismissViewControllerAnimated:NO completion:nil];
+  pudu_tabs_close();
+  pudu_detach_child(pudu_navigator.stack);
+  pudu_navigator = nil;
+}
+
 /* Reads a TABS whole and refuses what cannot be shown before anything changes. */
 static NSDictionary *pudu_tabs_read(pudu_reader *reader) {
   uint32_t count = pudu_word(reader);

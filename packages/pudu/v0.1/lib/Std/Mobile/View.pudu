@@ -13,6 +13,7 @@ import Std.Mobile.Permission as Permission
 import Std.Mobile.Pick as Pick
 import Std.Mobile.Scene as Scene
 import Std.Mobile.Stream as Stream
+import Std.Mobile.Text as Text
 import Std.Mobile.Theme as Theme
 
 /// One platform control and what it shows. `Named`, `Styled` and `Painted`
@@ -25,7 +26,10 @@ import Std.Mobile.Theme as Theme
 /// `Acting` gives the control it wraps named actions a screen reader offers;
 /// running one reports `Acted` with the tag and the action's index.
 /// `Typed` sets how the field, search field or text area it wraps takes
-/// text (Std.Mobile.Input) and adds no node.
+/// text (Std.Mobile.Input) and adds no node. `Flowing` sets how the label it
+/// wraps limits and breaks its lines (Std.Mobile.Text). `Covered` gives the
+/// scroll area or list it wraps the height, in milli-points, that a header
+/// drawn over it hides at the top.
 export type View
   = Label(Str)
   | Button(Str, UInt32)
@@ -38,6 +42,8 @@ export type View
   | Scroll(View)
   | Styled(Theme.TextStyle, View)
   | Typed(Input.Input, View)
+  | Flowing(Text.Flow, View)
+  | Covered(UInt32, View)
   | Painted(Theme.Role, View)
   | Recycled(Window)
   | Surfaced(Theme.Material, View)
@@ -347,6 +353,8 @@ fn built(work: Work, view: &View) -> (Work, Shown) {
     case Named(label, inner) => marked(work, view, &inner, |out: Array[UInt8], node: UInt32| Stream.name(out, node, label))
     case Styled(style, inner) => marked(work, view, &inner, |out: Array[UInt8], node: UInt32| Stream.style(out, node, Theme.styleCode(style)))
     case Typed(input, inner) => marked(work, view, &inner, |out: Array[UInt8], node: UInt32| Input.mode(out, node, &input))
+    case Flowing(chosen, inner) => marked(work, view, &inner, |out: Array[UInt8], node: UInt32| Text.flow(out, node, &chosen))
+    case Covered(height, inner) => marked(work, view, &inner, |out: Array[UInt8], node: UInt32| Stream.scrollCover(out, node, height))
     case Painted(role, inner) => marked(work, view, &inner, |out: Array[UInt8], node: UInt32| Stream.color(out, node, Theme.roleCode(role)))
   }
 }
@@ -492,6 +500,10 @@ fn reconciled(given: Work, shown: &Shown, next: &View) -> Outcome {
     rewrapped(work, shown, &beforeInner, &afterInner, next, beforeStyle == afterStyle, |out: Array[UInt8]| Stream.style(out, id, Theme.styleCode(afterStyle)))
     case (Typed(beforeInput, beforeInner), Typed(afterInput, afterInner)) =>
     rewrapped(work, shown, &beforeInner, &afterInner, next, Input.same(&beforeInput, &afterInput), |out: Array[UInt8]| Input.mode(out, id, &afterInput))
+    case (Flowing(beforeFlow, beforeInner), Flowing(afterFlow, afterInner)) =>
+    rewrapped(work, shown, &beforeInner, &afterInner, next, beforeFlow == afterFlow, |out: Array[UInt8]| Text.flow(out, id, &afterFlow))
+    case (Covered(beforeHeight, beforeInner), Covered(afterHeight, afterInner)) =>
+    rewrapped(work, shown, &beforeInner, &afterInner, next, beforeHeight == afterHeight, |out: Array[UInt8]| Stream.scrollCover(out, id, afterHeight))
     case (Painted(beforeRole, beforeInner), Painted(afterRole, afterInner)) =>
     rewrapped(work, shown, &beforeInner, &afterInner, next, beforeRole == afterRole, |out: Array[UInt8]| Stream.color(out, id, Theme.roleCode(afterRole)))
     case _ => Replaced(work)
