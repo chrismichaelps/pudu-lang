@@ -830,3 +830,7 @@ Resolved Grill Log: register [[Compiler Lower Arguments]] as an internal compile
 Resolved Grill Log: register [[Compiler Lower Array Loop]] as an
 internal compiler module. Its boundary is the held receiver and
 the evaluated traversal operands.
+
+## iOS window scene header (#1195)
+
+`cbits/pudu_ios_window_scene.h` ([[pudu-ios-window-scene]]) is listed in `extra-source-files` beside the other iOS headers, for the same reason: the host embedding reads it at compiler build time. It is staged with the host translation unit, which includes it after the application delegate's dependencies.

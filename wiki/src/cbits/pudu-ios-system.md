@@ -73,6 +73,8 @@ Depends on UIKit (the activity controller, the pasteboard, the status bar and th
 
 `pudu_test_link` opens the URL named by `PUDU_UI_LINK_TEST` with `openURL:options:completionHandler:`, prints `PUDU_SYSTEM link opened` or `refused` from the completion, and waits 1.5 seconds so the link can return to the program as LINKED. Then the done block queues STOPPED. The URL must use a scheme the application declares; [[Links Example]] passes `pudulinks://hello?from=test`. Hosted by [[iOS Host Adapter]].
 
+A https URL named by the same self-test is instead handed to `pudu_open_activity` of [[pudu-ios-window-scene]] as a constructed web-browsing activity, so the universal-link path is the one exercised.
+
 ## Referenced by
 
 [[src/cbits/_MOC]] · [[iOS Host Adapter]] · [[pudu-ios-scene]] · [[pudu-ios-kinds]] · [[Std Mobile System]] · [[Std Mobile Stream]] · [[Std Mobile Events]] · [[Services Example]] · [[Uses Mobile System]] · [[NATIVE-MOBILE]]

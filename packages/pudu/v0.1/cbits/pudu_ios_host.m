@@ -780,8 +780,10 @@ static const pudu_self_test pudu_self_tests[] = {
   { "PUDU_UI_WEB_TEST", pudu_test_web }, { "PUDU_UI_DEVICE_TEST", pudu_test_device },
 };
 
+#include "pudu_ios_window_scene.h"
+
 @interface PuduAppDelegate : UIResponder <UIApplicationDelegate>
-@property (strong, nonatomic) UIWindow *window;
+- (void)start;
 @end
 @implementation PuduAppDelegate
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
@@ -806,63 +808,15 @@ static const pudu_self_test pudu_self_tests[] = {
   /* Line-buffered output: a report reaches the console as soon as it is
      written, so a reader waiting on a line never waits on the buffer. */
   setvbuf(stdout, NULL, _IOLBF, 0);
-  self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
-  self.window.rootViewController = controller;
-  [self.window makeKeyAndVisible];
-  pudu_available = pudu_available_area(pudu_surface);
+  return YES;
+}
+/* Starts the program once its window is shown. */
+- (void)start {
   /* Immediate run-loop block (no afterDelay:0 timer stall, and not the main
      dispatch queue because Pudu's wait pumps CFRunLoop directly). */
   CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{ [self run]; });
   CFRunLoopWakeUp(CFRunLoopGetMain());
   if (getenv("PUDU_UI_SELFTEST") != NULL) [self performSelector:@selector(selfTest) withObject:nil afterDelay:0.5];
-  /* The link that launched the application, if one did, is its first report. */
-  NSURL *launched = options[UIApplicationLaunchOptionsURLKey];
-  if (launched != nil) pudu_queue(PUDU_UI_LINKED, 0, launched.absoluteString, 0);
-  if (pudu_restored != nil) pudu_queue(PUDU_UI_RESTORED, 0, pudu_restored, 0);
-  pudu_restored = nil;
-  return YES;
-}
-/* The system saves restorable state when the application leaves the
-   foreground and offers it back only after it ended the application itself;
-   a person quitting discards it. */
-- (BOOL)application:(UIApplication *)application shouldSaveSecureApplicationState:(NSCoder *)coder {
-  (void)application;
-  (void)coder;
-  return YES;
-}
-- (BOOL)application:(UIApplication *)application shouldRestoreSecureApplicationState:(NSCoder *)coder {
-  (void)application;
-  (void)coder;
-  return YES;
-}
-- (void)application:(UIApplication *)application willEncodeRestorableStateWithCoder:(NSCoder *)coder {
-  (void)application;
-  if (pudu_kept != nil) [coder encodeObject:pudu_kept forKey:@"pudu.kept"];
-}
-/* Decoded before launch finishes; reported once the event queue is ready. */
-- (void)application:(UIApplication *)application didDecodeRestorableStateWithCoder:(NSCoder *)coder {
-  (void)application;
-  pudu_restored = [coder decodeObjectOfClass:NSString.class forKey:@"pudu.kept"];
-}
-/* A link in one of the application's schemes, opened while it runs. */
-- (BOOL)application:(UIApplication *)application openURL:(NSURL *)url options:(NSDictionary<UIApplicationOpenURLOptionsKey, id> *)options {
-  (void)application;
-  (void)options;
-  if (url == nil) return NO;
-  pudu_plugin_dispatch_open_url(url.absoluteString);
-  pudu_queue(PUDU_UI_LINKED, 0, url.absoluteString, 0);
-  return YES;
-}
-/* A universal link: a web page under one of the associated domains, handed
-   over as a browsing activity rather than through openURL. */
-- (BOOL)application:(UIApplication *)application continueUserActivity:(NSUserActivity *)activity
-    restorationHandler:(void (^)(NSArray<id<UIUserActivityRestoring>> *))restorationHandler {
-  (void)application;
-  (void)restorationHandler;
-  if (![activity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb] || activity.webpageURL == nil) return NO;
-  pudu_plugin_dispatch_open_url(activity.webpageURL.absoluteString);
-  pudu_queue(PUDU_UI_LINKED, 0, activity.webpageURL.absoluteString, 0);
-  return YES;
 }
 - (void)application:(UIApplication *)application didRegisterForRemoteNotificationsWithDeviceToken:(NSData *)deviceToken {
   (void)application;
@@ -873,12 +827,6 @@ static const pudu_self_test pudu_self_tests[] = {
   (void)application;
   (void)error;
   pudu_push_did_fail();
-}
-- (void)application:(UIApplication *)application performActionForShortcutItem:(UIApplicationShortcutItem *)shortcutItem
-  completionHandler:(void (^)(BOOL))completionHandler {
-  (void)application;
-  pudu_queue(PUDU_UI_QUICK_ACTION, 0, shortcutItem.type ?: @"", 0);
-  completionHandler(YES);
 }
 - (void)run {
   pudu_program_started_ms = CACurrentMediaTime() * 1000.0;
@@ -922,6 +870,8 @@ static const pudu_self_test pudu_self_tests[] = {
   pudu_queue(PUDU_UI_STOPPED, 0, nil, 0);
 }
 @end
+
+static void pudu_program_start(void) { [(PuduAppDelegate *)UIApplication.sharedApplication.delegate start]; }
 
 int main(int argc, char **argv) {
   pudu_main_started_ms = (CACurrentMediaTime() * 1000.0);

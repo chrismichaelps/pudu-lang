@@ -353,6 +353,13 @@ foreignCallbackPrograms =
       , "  }"
       , "  0"
       , "}" ])
+  -- The interpreter runs both programs on one thread, after the one above.
+  , ("a callback answers after an earlier call's callback failed", program $ callbackBindings <>
+      [ "fn squared(index: Int64) -> Int64 { index * index }"
+      , "fn main() -> Int {"
+      , "  unsafe(foreign) { print(display(each(4i64, Visit(squared)))) }"
+      , "  0"
+      , "}" ])
   ]
 
 {-| A callback at the bridge's declared width, with the answer it must give:

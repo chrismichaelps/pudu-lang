@@ -71,10 +71,8 @@ static void pudu_do_share(pudu_reader *reader) {
   [presenter presentViewController:sheet animated:YES completion:nil];
 }
 
-/* The latest KEEP text, saved with the application's restorable state, and
-   the text decoded at launch, reported once as RESTORED. */
+/* The latest KEEP text, saved with the scene's restoration activity. */
 static NSString *pudu_kept;
-static NSString *pudu_restored;
 
 static void pudu_do_keep(pudu_reader *reader) { pudu_kept = pudu_text(reader); }
 
@@ -158,18 +156,16 @@ static void pudu_test_system(void (^done)(void)) {
 /* The link self-test: the application opens a URL in its own scheme, which
    the system hands back to it as a link, then stops once that has arrived.
    An https URL stands for a universal link: the system delivers those as a
-   browsing activity, so the test hands the delegate that activity. */
+   browsing activity, so the test opens that activity. */
+static BOOL pudu_open_activity(NSUserActivity *activity);
+
 static void pudu_test_link(void (^done)(void)) {
   const char *url = getenv("PUDU_UI_LINK_TEST");
   NSURL *link = [NSURL URLWithString:@(url)];
   if ([link.scheme isEqualToString:@"https"]) {
     NSUserActivity *activity = [[NSUserActivity alloc] initWithActivityType:NSUserActivityTypeBrowsingWeb];
     activity.webpageURL = link;
-    id<UIApplicationDelegate> delegate = UIApplication.sharedApplication.delegate;
-    BOOL continued = [delegate respondsToSelector:@selector(application:continueUserActivity:restorationHandler:)]
-      && [delegate application:UIApplication.sharedApplication continueUserActivity:activity
-             restorationHandler:^(NSArray<id<UIUserActivityRestoring>> *restoring) { (void)restoring; }];
-    printf("PUDU_SYSTEM link %s\n", continued ? "opened" : "refused");
+    printf("PUDU_SYSTEM link %s\n", pudu_open_activity(activity) ? "opened" : "refused");
     fflush(stdout);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1500 * NSEC_PER_MSEC), dispatch_get_main_queue(), done);
     return;
