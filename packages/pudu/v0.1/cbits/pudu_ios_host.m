@@ -184,11 +184,18 @@ static void pudu_do_root(pudu_reader *reader) {
   pudu_place_root(root, pudu_available, pudu_node_scrolls(node));
 }
 
+/* Back to the screen a program starts with: nothing shown, the platform's
+   own colors and appearance. */
 static void pudu_do_reset(pudu_reader *reader) {
   (void)reader;
+  pudu_screens_close(pudu_surface.window.rootViewController);
   [pudu_shown_root removeFromSuperview];
   pudu_shown_root = nil;
   pudu_arena_reset();
+  pudu_theme_reset();
+  pudu_surface.backgroundColor = pudu_roles[PUDU_ROLE_SURFACE];
+  pudu_surface.window.tintColor = pudu_roles[PUDU_ROLE_ACCENT];
+  pudu_surface.window.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
 }
 
 /* Replaces every role's tone, then repaints the surface, the tint and every

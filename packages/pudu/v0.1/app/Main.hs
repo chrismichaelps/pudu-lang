@@ -6,7 +6,7 @@ import Data.Bits (xor)
 import Data.Char (isAlpha, isAlphaNum, isAscii, toLower, toUpper)
 import Data.Word (Word64)
 import Numeric (showHex)
-import Control.Exception (IOException, bracket, evaluate, try)
+import Control.Exception (IOException, evaluate, try)
 import System.IO.Temp (withSystemTempDirectory)
 import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, sort, sortOn)
 import Data.Maybe (fromMaybe)
@@ -18,11 +18,11 @@ import Pudu.Cli.Banner (printHelp)
 import Pudu.Cli.Init (createProjectWith, renderInitError)
 import Pudu.Cli.Package (packageCommands, runPackageCommand)
 import Pudu.Cli.Publish (publishCommands, runPublishCommand)
-import Pudu.Cli.Terminate (interruptOnTerminate)
+import Pudu.Cli.Live (followLive, liveAndroidCommands, liveApplicationPath, liveSimulatorBinding, openLiveAddress)
+import Pudu.Cli.Watch (ordinaryWatch, watchOptions, watchProgram)
 import Pudu.Cli.Lint (LintCommandResult (..), lintCommand)
 import Data.Text (Text)
 import qualified Data.Map.Strict as Map
-import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
 import System.Directory
@@ -34,11 +34,9 @@ import System.Directory
   , setPermissions
   , getFileSize
   , getHomeDirectory
-  , getModificationTime
   , doesDirectoryExist
   , doesFileExist
   , doesPathExist
-  , makeAbsolute
   , listDirectory
   , renameFile
   )
@@ -82,6 +80,7 @@ import Pudu.Cli.Progress
   , startPipelineStep
   , writeBuildRefusal
   )
+import Pudu.Backend.Toolchain.HostSources (liveScreenSource)
 import Pudu.Backend.Toolchain.App (AppRequest (..), BuildPhase (..), bundleIdentifier, compileAppWith)
 import Pudu.Backend.Toolchain.Assets (assetDirectory)
 import Pudu.Backend.Permissions (PermissionProblem (..), requestedKinds, settlePermissions)
@@ -129,24 +128,18 @@ import Pudu.Diagnostic.Render
 import Pudu.Repl (ReplOptions (..), runRepl)
 import Pudu.Source (SourceName (..), Span, newSource, sourceName, spanSource)
 import GHC.IO.Encoding (setLocaleEncoding)
-import System.Environment (getArgs, getEnvironment, getExecutablePath, lookupEnv, withArgs)
+import System.Environment (getArgs, getEnvironment, lookupEnv, withArgs)
 import System.Process
   ( CreateProcess (env)
-  , ProcessHandle
   , createProcess
-  , getProcessExitCode
   , proc
-  , terminateProcess
   , waitForProcess
   )
-import Control.Concurrent (threadDelay)
-import Data.Time.Clock (UTCTime)
 import System.Exit (ExitCode (ExitFailure, ExitSuccess), exitFailure, exitSuccess, exitWith)
+import System.Info (os)
 import System.IO
-  ( BufferMode (LineBuffering)
-  , hIsTerminalDevice
+  ( hIsTerminalDevice
   , hPutStrLn
-  , hSetBuffering
   , hSetEncoding
   , stderr
   , stdout
@@ -204,223 +197,6 @@ useEveryCore = do
   chosen <- getNumCapabilities
   when (chosen <= 1) (setNumCapabilities =<< getNumProcessors)
 
-{-| Run a program, and run it again whenever a source under it changes.
-
-    The loop somebody writing a service actually wants: change a file, see the
-    change. Without it every edit costs a stop, a scroll back for the command,
-    and a start, which is small enough to tolerate and frequent enough to
-    dominate an afternoon.
-
-    The program runs as a separate process rather than on another thread of
-    this one. A service holds a socket, and the operating system is the only
-    thing that reliably lets go of one — a cancelled thread leaves the port
-    bound for long enough that the next start fails, and the failure looks like
-    a mistake in the program rather than in the reloading. Restarting a process
-    costs milliseconds and cannot leak a listener.
-
-    Every `.pudu` file under the program's own directory is watched rather than
-    only the ones it imports. Watching the import graph would miss the file
-    that is about to be imported: a new module is invisible until something
-    imports it, and the edit that adds the import is the one a reader most
-    expects to see picked up.
-
-    A program that stops on its own is not restarted, and the watch continues.
-    That is what makes the loop usable while a program is still crashing at
-    start-up: the failure is on screen, the fix is a save away, and nothing had
-    to be typed in between.
-
-    A program reads more than its source — a site its pages, its data, its
-    styles — and a change to any of those is one its author expects to see as
-    well. Each `--also` path is watched whole, every file in it whatever its
-    kind, so the program starts again for those too.
-
-    The program is told it is being watched, and what the watch saw: `PUDU_WATCH`
-    counts its starts from 1, and `PUDU_WATCH_CHANGED` names the files that
-    changed before this start, one per line. A service can answer a browser
-    with that — reload when the count moves, or swap in only a stylesheet when
-    a stylesheet is all that changed — with nothing to configure. -}
-watchProgram :: RenderStyle -> [FilePath] -> FilePath -> [String] -> IO ()
-watchProgram style given path carried = mapM makeAbsolute given >>= \also -> watchAbsolute style also path carried
-
-watchAbsolute :: RenderStyle -> [FilePath] -> FilePath -> [String] -> IO ()
-watchAbsolute _style also path carried = do
-  -- Stopped by a supervisor rather than by Ctrl-C, the program it started
-  -- must stop too, or it keeps the port the next start needs.
-  interruptOnTerminate
-  present <- doesFileExist path
-  unless present $ do
-    hPutStrLn stderr ("pudu run: cannot read " <> path)
-    exitFailure
-  missing <- filterM (fmap not . doesPathExist) also
-  unless (null missing) $ do
-    hPutStrLn stderr ("pudu run: cannot watch " <> unwords missing <> "; there is nothing there")
-    exitFailure
-  self <- getExecutablePath
-  root <- watchedRoot path
-  -- What this loop says is worth nothing late. Its output is a handful of
-  -- short lines between a save and a restart, and held in a buffer they
-  -- arrive after the thing they were meant to announce.
-  hSetBuffering stdout LineBuffering
-  TextIO.putStrLn (Text.pack ("watching " <> unwords (root : also)))
-  stamps <- watchedStamps root also
-  follow self root (1 :: Int) [] stamps
- where
-  follow self root generation changed stamps = do
-    settled <- bracket
-      (startWatched self path carried generation changed)
-      stopWatched
-      (\_ -> awaitChange root stamps)
-    follow self root (generation + 1) (changedNames stamps settled) settled
-
-  awaitChange root stamps = do
-    threadDelay pollMicroseconds
-    fresh <- watchedStamps root also
-    if fresh == stamps
-      then awaitChange root stamps
-      else do
-        settled <- settle root fresh
-        if settled == stamps
-          then awaitChange root stamps
-          else do
-            TextIO.putStrLn (Text.pack (changedLine (changedNames stamps settled)))
-            pure settled
-
-  settle root previous = do
-    threadDelay 100000
-    current <- watchedStamps root also
-    if current == previous then pure current else settle root current
-
-{-| The `--also` paths before the program's path, the path, and what follows
-    it, which is the program's. -}
-watchOptions :: [FilePath] -> [String] -> Either String ([FilePath], FilePath, [String])
-watchOptions also arguments = case arguments of
-  "--also" : watched : rest -> watchOptions (also <> [watched]) rest
-  ["--also"] -> Left "--also needs a path to watch"
-  path : carried -> Right (also, path, carried)
-  [] -> Left "--watch needs the program to run"
-
-{-| The sources under `root` and every file under each `--also` path. -}
-watchedStamps :: FilePath -> [FilePath] -> IO [(FilePath, (UTCTime, Integer))]
-watchedStamps root also = do
-  sources <- sourceStamps root
-  others <- mapM (fileStamps (const True)) also
-  pure (Map.toAscList (Map.fromList (sources <> concat others)))
-
-stopWatched :: ProcessHandle -> IO ()
-stopWatched running = do
-  stopped <- getProcessExitCode running
-  case stopped of
-    Just _ -> pure ()
-    Nothing -> do
-      terminateProcess running
-      _ <- waitForProcess running
-      pure ()
-
-{-| How long to wait between looks.
-
-    Short enough that a save feels answered and long enough that the loop is
-    not a program that spins. A quarter of a second is under what a person
-    notices between saving and looking. -}
-pollMicroseconds :: Int
-pollMicroseconds = 250000
-
-{-| Start the program, as this same executable running it without watching,
-    told which start this is and what changed before it. -}
-startWatched :: FilePath -> FilePath -> [String] -> Int -> [FilePath] -> IO ProcessHandle
-startWatched self path carried generation changed = do
-  inherited <- getEnvironment
-  let told = [("PUDU_WATCH", show generation), ("PUDU_WATCH_CHANGED", unlines changed)]
-      environment = told <> [binding | binding@(name, _) <- inherited, name `notElem` map fst told]
-  (_, _, _, handle) <- createProcess (proc self (["run", path] <> carried)) {env = Just environment}
-  pure handle
-
-{-| What was changed, said by name.
-
-    Named rather than counted, because the useful thing after a restart is
-    seeing that the file it noticed is the file that was saved — an editor that
-    writes a backup beside the source will otherwise restart a service for
-    reasons nobody can see. -}
-changedLine :: [FilePath] -> String
-changedLine [] = "a source changed, starting again"
-changedLine [one] = takeFileName one <> " changed, starting again"
-changedLine several =
-  show (length several) <> " files changed, starting again"
-
-changedNames :: [(FilePath, (UTCTime, Integer))] -> [(FilePath, (UTCTime, Integer))] -> [FilePath]
-changedNames before after =
-  Map.keys (Map.differenceWith unchanged (Map.fromList after) (Map.fromList before))
-    <> Map.keys (Map.difference (Map.fromList before) (Map.fromList after))
- where
-  unchanged current previous = if current == previous then Nothing else Just current
-
-{-| The directory whose sources are watched.
-
-    The project root when the program sits in one, so that a service in `src`
-    still notices a change to a module in `test` or to a sibling directory the
-    manifest names. The program's own directory otherwise. -}
-watchedRoot :: FilePath -> IO FilePath
-watchedRoot path = do
-  full <- canonicalizePath path
-  let here = takeDirectory full
-  found <- nearestManifest here
-  pure (fromMaybe here found)
-
-{-| The nearest directory at or above this one holding a manifest. -}
-nearestManifest :: FilePath -> IO (Maybe FilePath)
-nearestManifest directory = do
-  present <- doesFileExist (directory </> "pudu.toml")
-  if present
-    then pure (Just directory)
-    else do
-      let above = takeDirectory directory
-      if above == directory then pure Nothing else nearestManifest above
-
-{-| Every source under a directory, with when it was last written.
-
-    Sorted, so that two readings can be compared directly. Directories whose
-    contents are written by tools rather than by people are skipped: watching
-    `.pudu` files a build produced would restart the program in response to its
-    own output. -}
-sourceStamps :: FilePath -> IO [(FilePath, (UTCTime, Integer))]
-sourceStamps = fileStamps (\full -> takeExtension full == ".pudu" || takeFileName full == "pudu.toml")
-
-{-| Every file under a path that `wanted` admits, with when it was last written
-    and its size; a path that is a file is that file alone. -}
-fileStamps :: (FilePath -> Bool) -> FilePath -> IO [(FilePath, (UTCTime, Integer))]
-fileStamps wanted top = do
-  isFile <- doesFileExist top
-  if isFile then stampOf top else sort <$> walk Set.empty top
- where
-  walk ancestors directory = do
-    resolved <- try (canonicalizePath directory) :: IO (Either IOException FilePath)
-    case resolved of
-      Left _ -> pure []
-      Right canonical
-        | Set.member canonical ancestors -> pure []
-        | otherwise -> do
-            entries <- try (listDirectory directory) :: IO (Either IOException [FilePath])
-            case entries of
-              Left _ -> pure []
-              Right names -> concat <$> mapM (one (Set.insert canonical ancestors) directory) names
-  one ancestors directory name
-    | ignored name = pure []
-    | otherwise = do
-        let full = directory </> name
-        isDirectory <- doesDirectoryExist full
-        if isDirectory
-          then walk ancestors full
-          else if wanted full then stampOf full else pure []
-  stampOf full = do
-    stamp <- try ((,) <$> getModificationTime full <*> getFileSize full)
-      :: IO (Either IOException (UTCTime, Integer))
-    pure (either (const []) (\at -> [(full, at)]) stamp)
-  -- Directories whose contents tools write, and an editor's own files: a
-  -- restart in answer to the program's output, or to a swap file, is noise.
-  ignored name =
-    name `elem` [".git", ".pudu", "dist-newstyle", "node_modules", "target", ".vercel", ".DS_Store"]
-      || "~" `isSuffixOf` name
-      || ".swp" `isSuffixOf` name
-
 {-| Run the program attached to this executable.
 
     Nothing about the command line is consulted: a bundled executable is the
@@ -470,9 +246,9 @@ runCommand = do
     ["expand", path] -> expandProgram style path
     ("lint" : rest) -> runLint style rest
     ("run" : "--watch" : rest) -> case watchOptions [] rest of
-      Right (also, path, carried) -> watchProgram style also path carried
+      Right (also, path, carried) -> watchProgram (ordinaryWatch also path carried)
       Left problem -> hPutStrLn stderr ("pudu run: " <> problem) >> exitFailure
-    ("run" : path : "--watch" : carried) -> watchProgram style [] path carried
+    ("run" : path : "--watch" : carried) -> watchProgram (ordinaryWatch [] path carried)
     {-| What follows the program's path belongs to the program.
 
         A bundle is the program, so its arguments are its own and nothing
@@ -567,7 +343,7 @@ iosUsage =
     , "      Scaffold a ready-to-build iOS project (pudu.toml + starter App.pudu)"
     , "  pudu ios build [file.pudu] [-o Out.app] [--release] [--emit-c out.c]"
     , "      Build a native iOS application (simulator by default; --release for ios-arm64 device)"
-    , "  pudu ios run [file.pudu] [-o Out.app] [--udid <device>] [--emit-c out.c]"
+    , "  pudu ios run [file.pudu] [-o Out.app] [--udid <device>] [--emit-c out.c] [--live]"
     , "      Build, install, and launch the iOS application on a booted iOS Simulator"
     , "  pudu ios doctor"
     , "      Check Xcode, iOS Simulator SDK, and native toolchain readiness"
@@ -692,21 +468,25 @@ runMobileInit platformHint args = case parseInit Nothing Nothing Nothing args of
       | otherwise -> Left ("unexpected argument '" <> v <> "'")
 
 runIosAction :: RenderStyle -> Bool -> [String] -> IO ()
-runIosAction style launch rest = case parseIosArgs Nothing Nothing Nothing Nothing False False rest of
+runIosAction style launch rest = case liveOption launch rest >>= \(live, given) -> (live,) <$> parseIosArgs Nothing Nothing Nothing Nothing False False given of
   Left problem -> do
     hPutStrLn stderr ("pudu ios: " <> problem)
     -- The flags are read before the build begins, so a refused command line
     -- still owes the caller a document when it asked for one.
     when ("--json" `elem` rest) $ writeBuildRefusal (Text.pack problem)
     exitFailure
-  Right (mFile, mOut, mEmitC, mUdid, isRelease, jsonOut) -> do
+  Right (True, (_, _, _, _, True, _)) -> do
+    hPutStrLn stderr "pudu ios: --live runs on a simulator; a device application needs a signing identity"
+    exitFailure
+  Right (live, (mFile, mOut, mEmitC, mUdid, isRelease, jsonOut)) -> do
     entryPath <- case mFile of
       Just p -> pure p
       Nothing -> discoverIosEntry
     let chosenTarget = if isRelease && not launch then "ios-arm64" else "ios-simulator-arm64"
         appNameText = Text.pack (defaultTargetName entryPath)
-        outPath = fromMaybe (defaultTargetName entryPath <> ".app") mOut
-        req = BuildRequest
+    outPath <- packagePath live (defaultTargetName entryPath <> ".app") mOut
+    address <- if live then Just <$> openLiveAddress else pure Nothing
+    let req = BuildRequest
           { buildPath = entryPath
           , buildOutput = Just outPath
           , buildRuntime = Nothing
@@ -715,6 +495,7 @@ runIosAction style launch rest = case parseIosArgs Nothing Nothing Nothing Nothi
           , buildApp = True
           , buildEmitC = mEmitC
           , buildJson = jsonOut
+          , buildLive = live
           }
     runBuild style req
     when launch $ do
@@ -730,10 +511,14 @@ runIosAction style launch rest = case parseIosArgs Nothing Nothing Nothing Nothi
         hPutStrLn stderr "pudu ios run: failed to install app (is an iOS Simulator booted? Try: open -a Simulator)"
         exitFailure
       TextIO.hPutStrLn stderr ("▸ Launching " <> Text.pack bundleId <> "...")
-      launchCode <- runToolSync "xcrun" ["simctl", "launch", simTarget, bundleId]
+      inherited <- getEnvironment
+      (_, _, _, launching) <- createProcess (proc "xcrun" (["simctl", "launch"] <> ["--terminate-running-process" | live] <> [simTarget, bundleId]))
+        {env = (\chosen -> liveSimulatorBinding chosen : inherited) <$> address}
+      launchCode <- waitForProcess launching
       when (launchCode /= ExitSuccess) $ do
         hPutStrLn stderr ("pudu ios run: failed to launch " <> bundleId)
         exitFailure
+      mapM_ (`followLive` entryPath) address
  where
   parseIosArgs file out emitC udid rel js arguments = case arguments of
     [] -> Right (file, out, emitC, udid, rel, js)
@@ -793,7 +578,7 @@ androidUsage =
     , "      Scaffold a ready-to-build mobile project (pudu.toml + starter .pudu)"
     , "  pudu android build [file.pudu] [-o Out.apk] [--x86_64] [--emit-c out.c] [--json]"
     , "      Build a signed native Android APK (arm64-v8a by default; --x86_64 for x86_64)"
-    , "  pudu android run [file.pudu] [-o Out.apk] [--x86_64] [--serial <id>]"
+    , "  pudu android run [file.pudu] [-o Out.apk] [--x86_64] [--serial <id>] [--live]"
     , "      Build, install, and launch the Android APK on a connected device or emulator"
     , "  pudu android doctor"
     , "      Check ANDROID_HOME, NDK, adb, and connected Android devices/emulators"
@@ -811,21 +596,22 @@ runAndroidDoctor = do
   pure ()
 
 runAndroidAction :: RenderStyle -> Bool -> [String] -> IO ()
-runAndroidAction style launch rest = case parseAndroidArgs Nothing Nothing Nothing Nothing False False rest of
+runAndroidAction style launch rest = case liveOption launch rest >>= \(live, given) -> (live,) <$> parseAndroidArgs Nothing Nothing Nothing Nothing False False given of
   Left problem -> do
     hPutStrLn stderr ("pudu android: " <> problem)
     -- The flags are read before the build begins, so a refused command line
     -- still owes the caller a document when it asked for one.
     when ("--json" `elem` rest) $ writeBuildRefusal (Text.pack problem)
     exitFailure
-  Right (mFile, mOut, mEmitC, mSerial, isX86, jsonOut) -> do
+  Right (live, (mFile, mOut, mEmitC, mSerial, isX86, jsonOut)) -> do
     entryPath <- case mFile of
       Just p -> pure p
       Nothing -> discoverMobileEntry
     let chosenTarget = if isX86 then "android-x86_64" else "android-arm64"
         appNameText = Text.pack (defaultTargetName entryPath)
-        outPath = fromMaybe (defaultTargetName entryPath <> ".apk") mOut
-        req = BuildRequest
+    outPath <- packagePath live (defaultTargetName entryPath <> ".apk") mOut
+    address <- if live then Just <$> openLiveAddress else pure Nothing
+    let req = BuildRequest
           { buildPath = entryPath
           , buildOutput = Just outPath
           , buildRuntime = Nothing
@@ -834,6 +620,7 @@ runAndroidAction style launch rest = case parseAndroidArgs Nothing Nothing Nothi
           , buildApp = True
           , buildEmitC = mEmitC
           , buildJson = jsonOut
+          , buildLive = live
           }
     runBuild style req
     when launch $ do
@@ -854,10 +641,16 @@ runAndroidAction style launch rest = case parseAndroidArgs Nothing Nothing Nothi
         hPutStrLn stderr "pudu android run: failed to install APK (is an emulator/device connected? Run: adb devices)"
         exitFailure
       TextIO.hPutStrLn stderr ("▸ Launching " <> Text.pack bundleId <> "/org.pudu.PuduActivity...")
-      launchCode <- runToolSync "adb" (adbPrefix <> ["shell", "am", "start", "-n", bundleId <> "/org.pudu.PuduActivity"])
+      forM_ (maybe [] liveAndroidCommands address) $ \led -> do
+        done <- runToolSync "adb" (adbPrefix <> led)
+        when (done /= ExitSuccess) $ do
+          hPutStrLn stderr "pudu android run: the device could not be led to this machine's port"
+          exitFailure
+      launchCode <- runToolSync "adb" (adbPrefix <> ["shell", "am", "start"] <> ["-S" | live] <> ["-n", bundleId <> "/org.pudu.PuduActivity"])
       when (launchCode /= ExitSuccess) $ do
         hPutStrLn stderr ("pudu android run: failed to launch " <> bundleId)
         exitFailure
+      mapM_ (`followLive` entryPath) address
  where
   parseAndroidArgs file out emitC serial x86 js arguments = case arguments of
     [] -> Right (file, out, emitC, serial, x86, js)
@@ -887,6 +680,21 @@ runAndroidAction style launch rest = case parseAndroidArgs Nothing Nothing Nothi
           _ -> do
             hPutStrLn stderr "pudu android: pass the entry .pudu file (e.g. pudu android run src/Main.pudu)"
             exitFailure
+
+{-| `--live` read apart from a platform's own options. -}
+liveOption :: Bool -> [String] -> Either String (Bool, [String])
+liveOption launch given
+  | "--live" `notElem` given = Right (False, given)
+  | not launch = Left "--live runs the program; give it to `run`"
+  | os == "mingw32" = Left "--live is not available on Windows"
+  | otherwise = Right (True, filter (/= "--live") given)
+
+{-| Where a package is written: the chosen path, or beside the sources; a live
+    run's drawing application stays in the cache. -}
+packagePath :: Bool -> FilePath -> Maybe FilePath -> IO FilePath
+packagePath live file chosen = case chosen of
+  Just path -> pure path
+  Nothing -> if live then liveApplicationPath file else pure file
 
 listToPath :: [String] -> Maybe FilePath
 listToPath values = case values of
@@ -1071,6 +879,8 @@ data BuildRequest = BuildRequest
   , buildApp :: !Bool
   , buildEmitC :: !(Maybe FilePath)
   , buildJson :: !Bool
+  , buildLive :: !Bool
+  -- ^ Package the live screen in place of the compiled program.
   }
 
 {-| `--app` asks for an application bundle rather than a library; it is read
@@ -1093,6 +903,7 @@ buildArguments given = case length (filter (== "--app") given) of
             , buildRuntime = runtime
             , buildTarget = host
             , buildNative = native
+            , buildLive = False
             , buildApp = False
             , buildEmitC = emitC
             , buildJson = js
@@ -1164,11 +975,11 @@ runBuild style request
           | buildApp request ->
               buildNativeProgram style (buildPath request)
                 (maybe (defaultTargetName (buildPath request) <> appExtension value) id (buildOutput request))
-                (buildEmitC request) (buildJson request) (Just (platform, True))
+                (buildEmitC request) (buildJson request) (Just (platform, if buildLive request then LiveScreen else Application))
           | otherwise ->
               buildNativeProgram style (buildPath request)
                 (maybe ("lib" <> defaultTargetName (buildPath request) <> ".a") id (buildOutput request))
-                (buildEmitC request) (buildJson request) (Just (platform, False))
+                (buildEmitC request) (buildJson request) (Just (platform, Library))
         Nothing -> refusal ("--target with --native needs one of: " <> intercalate ", " (map Text.unpack nativeTargetNames))
   | otherwise = case (buildRuntime request, buildTarget request) of
       (Nothing, Nothing) -> buildBundle style request target Nothing
@@ -1227,12 +1038,18 @@ runProgramNative style path carried = do
   fnv1a64Text :: Text -> Word64
   fnv1a64Text = Text.foldl' (\h ch -> (h `xor` fromIntegral (fromEnum ch)) * 1099511628211) 14695981039346656037
 
-buildNativeProgram :: RenderStyle -> FilePath -> FilePath -> Maybe FilePath -> Bool -> Maybe (NativeTarget, Bool) -> IO ()
+{-| What a mobile build writes: the program's static library, its application,
+    or the application that draws for a live run of it. -}
+data Packaging = Library | Application | LiveScreen
+  deriving stock (Eq)
+
+buildNativeProgram :: RenderStyle -> FilePath -> FilePath -> Maybe FilePath -> Bool -> Maybe (NativeTarget, Packaging) -> IO ()
 buildNativeProgram style path target emitCPath jsonOut requested = do
   let programName = Text.pack (defaultTargetName path)
       targetLabel = maybe "native" (nativeTargetName . fst) requested
       totalSteps = case requested of
-        Just (chosen, True)
+        Just (chosen, package)
+          | package == Library -> 4
           | "ios" `Text.isPrefixOf` nativeTargetName chosen -> 7
           | otherwise -> 4
         _ -> 4
@@ -1298,12 +1115,12 @@ buildNativeProgram style path target emitCPath jsonOut requested = do
                             emitBuildWarning jsonOut warnings
                           unless jsonOut $
                             TextIO.putStrLn (Text.pack target <> ": a native executable")
-                    Just (chosen, app) -> case targetRefusals chosen (emittedParts unit) (emittedLibraries unit) of
+                    Just (chosen, package) -> case targetRefusals chosen (emittedParts unit) (emittedLibraries unit) of
                       refusals@(_ : _) ->
                         let name = nativeTargetName chosen
                          in failParsed
                               [Native.targetRefusal (moduleSpan parsed) name (refusedConstruct refused) (refusedReason refused) | refused <- refusals]
-                      [] | app -> do
+                      [] | package /= Library -> do
                         let name = programName
                         assets <- assetDirectory path
                         mRoot <- findManifestRoot (takeDirectory path)
@@ -1327,8 +1144,9 @@ buildNativeProgram style path target emitCPath jsonOut requested = do
                               PhaseDone detail -> finishPipelineStep pipeline detail
                               PhaseFail detail -> failPipelineStep pipeline detail
                         compiled <- compileAppWith onPhase AppRequest
-                          { appSource = src, appOutput = target, appTarget = chosen
-                          , appExports = emittedExports unit, appName = name, appAssets = assets
+                          { appSource = if package == LiveScreen then liveScreenSource else src
+                          , appOutput = target, appTarget = chosen
+                          , appExports = if package == LiveScreen then [] else emittedExports unit, appName = name, appAssets = assets
                           , appConfig = manifestApp manifest, appRelease = releaseCfg
                           , appIdentity = identity, appPermissions = permissions
                           , appNative = nativePlugins }

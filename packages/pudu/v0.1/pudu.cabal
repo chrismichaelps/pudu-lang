@@ -189,6 +189,8 @@ library
   other-modules:     Paths_pudu
   exposed-modules:
     Pudu.Cli.Banner
+    Pudu.Cli.Live
+    Pudu.Cli.Watch
     Pudu.Cli.Api
     Pudu.Cli.Init
     Pudu.Cli.Package
@@ -546,6 +548,7 @@ library
     Pudu.Foreign.Call.Run
     Pudu.Foreign.Crossing
     Pudu.Foreign.Extent
+    Pudu.Foreign.Live
     Pudu.Foreign.Ownership
     Pudu.Frontend.Parser.Declaration.Foreign
     Pudu.Frontend.Parser.Declaration.Function
@@ -736,6 +739,7 @@ library
     Pudu.Eval.Column
 
   c-sources:        cbits/pudu_ffi.c
+                   cbits/pudu_live.c
                    cbits/pudu_ffi_callback.c
                    cbits/pudu_ffi_objc.c
                    cbits/pudu_sqlite.c
