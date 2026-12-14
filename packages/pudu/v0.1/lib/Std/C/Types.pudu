@@ -296,3 +296,18 @@ export fn abiInfo() -> AbiInfo {
     littleEndian: isLittleEndian()
   }
 }
+
+/// Format the host target's C primitive ABI layout as a human-readable summary.
+export fn abiSummary() -> Str {
+  let info = abiInfo()
+  let endian = if info.littleEndian { "little-endian" } else { "big-endian" }
+  "char=" + info.charSize.toText()
+    + " short=" + info.shortSize.toText()
+    + " int=" + info.intSize.toText()
+    + " long=" + info.longSize.toText()
+    + " llong=" + info.longLongSize.toText()
+    + " ptr=" + info.pointerSize.toText()
+    + " size_t=" + info.sizeTSize.toText()
+    + " max_align=" + info.maxAlign.toText()
+    + " (" + endian + ")"
+}

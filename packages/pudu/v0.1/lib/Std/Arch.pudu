@@ -112,3 +112,21 @@ export fn fenceSeqCst() -> () { unsafe(foreign) { Sys.archFence(3i32) } }
 
 /// Emit a processor spin-wait hint (`pause` on x86, `yield` on AArch64).
 export fn cpuRelax() -> () { unsafe(foreign) { Sys.archCpuRelax() } }
+
+/// Format the target CPU architecture, pointer width, cache line size, and detected extensions.
+export fn featureSummary() -> Str {
+  let f = detectFeatures()
+  var tags = ""
+  if f.neon { tags = tags + " neon" }
+  if f.armCrc32 { tags = tags + " crc32" }
+  if f.armAes { tags = tags + " aes" }
+  if f.armSha2 { tags = tags + " sha2" }
+  if f.sse2 { tags = tags + " sse2" }
+  if f.sse42 { tags = tags + " sse4.2" }
+  if f.avx { tags = tags + " avx" }
+  if f.avx2 { tags = tags + " avx2" }
+  if f.aesNi { tags = tags + " aesni" }
+  if f.bmi1 { tags = tags + " bmi1" }
+  if f.bmi2 { tags = tags + " bmi2" }
+  archName() + " (" + pointerWidth().toText() + "-bit, cacheline=" + cacheLineSize().toText() + "B)" + tags
+}

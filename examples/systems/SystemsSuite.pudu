@@ -1,0 +1,149 @@
+module SystemsSuite
+
+import Std.Arch as Arch
+import Std.Bytes as Bytes
+import Std.C as C
+import Std.C.Errno as Errno
+import Std.C.Math as CMath
+import Std.C.Stdatomic as Atomic
+import Std.C.Stdlib as CStdlib
+import Std.C.String as CStr
+import Std.C.Types as CTypes
+import Std.Darwin as Darwin
+import Std.Embedded as Embedded
+import Std.Os as Os
+import Std.Posix.Dlfcn as Dlfcn
+import Std.Posix.Mman as Mman
+import Std.Posix as Posix
+import Std.Posix.Socket as PSocket
+import Std.Posix.Stat as PStat
+import Std.Posix.Unistd as Unistd
+
+fn assertTrue(cond: Bool, label: Str) -> () {
+  if !cond {
+    let _ = print("FAIL: " + label)
+    panic("assertion failed: " + label)
+  }
+}
+
+fn main() -> () {
+  let _ = print("OS:   " + Os.osName())
+  let _ = print("Arch: " + Arch.featureSummary())
+  let _ = print("ABI:  " + CTypes.abiSummary())
+
+  // 1. Native C23 heap, aligned memory, string ops, and atomic CAS
+  let cell = match CStdlib.alignedAlloc(8, 8) {
+    case Ok(p) => p
+    case Err(_) => panic("alignedAlloc failed")
+  }
+  let _ = Atomic.storeI64(cell, 10, Atomic.ORDER_SEQ_CST)
+  let prev = match Atomic.fetchAddI64(cell, 32, Atomic.ORDER_ACQ_REL) {
+    case Ok(v) => v
+    case Err(_) => 0
+  }
+  assertTrue(prev == 10, "atomic fetchAdd")
+  let cas = match Atomic.compareExchangeI64(cell, 42, 100, Atomic.ORDER_SEQ_CST) {
+    case Ok(r) => r.exchanged
+    case Err(_) => false
+  }
+  assertTrue(cas, "atomic CAS")
+  CStdlib.alignedFree(cell)
+
+  // 2. POSIX file descriptors, pipe, poll, mmap/mprotect/munmap, and dlopen/dlsym
+  if Posix.isAvailable() {
+    let pfds = match Unistd.pipe() {
+      case Ok(p) => p
+      case Err(_) => panic("pipe failed")
+    }
+    let buf = match CStdlib.calloc(1, 32) {
+      case Ok(p) => p
+      case Err(_) => panic("calloc failed")
+    }
+    let msg = Bytes.fromText("pudu-sys")
+    let _ = CTypes.copyFromBytes(buf, msg)
+    let _ = Unistd.write(pfds.writeFd, buf, msg.length())
+    let polled = match PSocket.pollFd(pfds.readFd, PSocket.pollin(), 50) {
+      case Ok(r) => r.readyCount == 1
+      case Err(_) => false
+    }
+    assertTrue(polled, "POSIX pollFd")
+    CStr.memset(buf, 0, 32)
+    let rn = match Unistd.read(pfds.readFd, buf, msg.length()) {
+      case Ok(n) => n
+      case Err(_) => 0
+    }
+    let back = match CTypes.copyToBytes(buf, rn) {
+      case Ok(b) => b
+      case Err(_) => Bytes.empty()
+    }
+    assertTrue(back == msg, "POSIX pipe roundtrip")
+    let _ = Unistd.close(pfds.readFd)
+    let _ = Unistd.close(pfds.writeFd)
+    CStdlib.free(buf)
+
+    let ps = match Posix.pageSize() {
+      case Ok(v) => v
+      case Err(_) => 4096
+    }
+    let mapped = match Mman.mmap(
+      CTypes.nullPtr(),
+      ps,
+      Mman.protRead() | Mman.protWrite(),
+      Mman.mapPrivate() | Mman.mapAnonymous(),
+      0 - 1,
+      0
+    ) {
+      case Ok(p) => p
+      case Err(_) => panic("mmap failed")
+    }
+    let _ = CTypes.writeU64(mapped, 3735928559u64)
+    let _ = Mman.mprotect(mapped, ps, Mman.protRead())
+    let _ = Mman.munmap(mapped, ps)
+
+    let selfLib = match Dlfcn.dlopen("", Dlfcn.rtldNow()) {
+      case Ok(h) => h
+      case Err(_) => panic("dlopen failed")
+    }
+    let hasMalloc = match Dlfcn.dlsym(selfLib, "malloc") {
+      case Ok(p) => !CTypes.isNull(p)
+      case Err(_) => false
+    }
+    assertTrue(hasMalloc, "dlsym malloc")
+    let _ = Dlfcn.dlclose(selfLib)
+
+    let _ = PStat.stat("/nonexistent_pudu_systems_suite_path")
+    assertTrue(Errno.get() == Errno.enoent(), "ENOENT preserved")
+  }
+
+  // 3. Darwin kqueue & mach_absolute_time (when running on Darwin)
+  if Darwin.isAvailable() {
+    let kq = match Darwin.kqueue() {
+      case Ok(fd) => fd
+      case Err(_) => panic("kqueue failed")
+    }
+    let _ = Unistd.close(kq)
+    let t = match Darwin.machAbsoluteTime() {
+      case Ok(v) => v
+      case Err(_) => 0u64
+    }
+    assertTrue(t > 0u64, "Darwin mach_absolute_time")
+  }
+
+  // 4. Embedded volatile MMIO register access & C23 math
+  let bank = match CStdlib.alignedAlloc(16, 32) {
+    case Ok(p) => p
+    case Err(_) => panic("alignedAlloc failed")
+  }
+  let reg = match Embedded.mmioAt(bank) {
+    case Ok(r) => r
+    case Err(_) => panic("mmioAt failed")
+  }
+  Embedded.writeU32(reg, 1u32)
+  Arch.fenceSeqCst()
+  assertTrue(Embedded.setBits32(reg, 2u32) == 3u32, "MMIO setBits32")
+  assertTrue(CMath.fma(2.0, 3.0, 4.0) == 10.0, "CMath.fma")
+  CStdlib.alignedFree(bank)
+
+  let _ = C.errno()
+  let _ = print("SYSTEMS_SUITE_OK")
+}
