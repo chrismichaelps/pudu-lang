@@ -18,13 +18,14 @@ vocabulary of the whole toolchain.
 ```haskell
 data ToolchainFailure
   = ToolchainNotFound !Text
+  | ToolchainWrongTarget !Text !Text !Text
   | ToolchainInvocation !Text
   | ToolchainTimedOut !Int
   | ToolchainRejected !Text
   | ToolchainPublishFailed !Text
   | ToolchainSdkMissing !Text !Text
   | ToolchainTargetUnbuilt !Text
-  | ToolchainOutsideLedger !Finding
+  | ToolchainOutsideLedger !Text !Finding
 
 runToolOutput :: FilePath -> [String] -> Int -> IO (Either ToolchainFailure (Text, Text, Bool))
 runTool :: FilePath -> [String] -> Int -> IO (Either ToolchainFailure Text)
@@ -46,6 +47,13 @@ reads `PUDU_CC_TIMEOUT` and defaults to 120.
 Resolved Grill Log: `runToolOutput` preserves stdout, stderr and truncation
 separately on success so SDK discovery can parse the path from stdout.
 `runTool` retains the combined compiler output contract.
+
+`ToolchainWrongTarget compiler target output` is the refusal of a chosen compiler
+by the target's probe: the program's name, the triple it does not build for, and
+what it printed. It is built by [[Backend Toolchain]], which runs the probe; the
+runner only starts and bounds the process. The probe alone runs outside this
+runner; it is bounded by `timeoutSeconds` through a Haskell `timeout` instead, and
+a probe past that limit is treated as a candidate that cannot start.
 
 `ToolchainSdkMissing target detail` and `ToolchainTargetUnbuilt target` belong
 to [[Backend Toolchain Library]]; they live here so one type covers every

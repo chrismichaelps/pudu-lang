@@ -25,15 +25,18 @@ the eight throws before any build.
   `Std.Sys.Native`; the others come from the settled constants of
   [[Pudu Sys Constants]].
 - Expected values are per system, not host values. Linux, macOS and Windows
-  each have a fixed row for the first six values (for example `EAGAIN` is 11 on
-  Linux and macOS and 11 on Windows, `MAP_ANONYMOUS` is -1 on Windows), and the
-  architecture id is 1 for `x86_64` and 2 for `aarch64`. Every run's output is
-  compared exactly with the expected line for its target.
-- Each target is built with
-  `pudu build Main.pudu --native --target <triple> -o <file>` in a temporary
-  directory that is removed at exit.
-- A non-zero build whose output contains `E6002` (no compiler found) is reported
-  as skipped, unless the triple is required; any other failed build fails.
+  each have a fixed row for the first six values: `EAGAIN` is 11 on Linux, 35 on
+  macOS and 11 on Windows, and `MAP_ANONYMOUS` is -1 on Windows. The architecture
+  id is 1 for `x86_64` and 2 for `aarch64`. Every run's output is compared
+  exactly with the expected line for its target.
+- Each target is built twice, in a temporary directory that is removed at exit:
+  `pudu build Main.pudu --native --target <triple> -o <file>` with
+  `PUDU_CACHE=off` and `PUDU_C_UNITS=1`, then the same with `PUDU_C_UNITS=3`. The
+  split build runs only when the single-unit build passed. Each build's file is
+  checked and run as below.
+- A non-zero build whose output contains `E6002` (no candidate found, or a
+  `PUDU_CC` that refuses the target) is reported as skipped, unless the triple is
+  required; any other failed build fails.
 - Any `warning:` in the build output fails the target.
 - The file header is checked for every built target, whether or not it runs:
   ELF `e_machine` for Linux, Mach-O `cputype` for macOS, PE machine for Windows.
@@ -44,6 +47,8 @@ the eight throws before any build.
   - a `linux-gnu` target on a Linux host, directly for the native architecture,
     or through `qemu-<arch>` with `-L /usr/<triple>` when that tool is present;
   - a `mingw32` target on a Windows host of the native architecture.
+- A required `linux-gnu` target on a Linux host with no runner fails, so a
+  required glibc target is always run, natively or through `qemu`.
 - Any other built target is reported as `ok <triple>: built` and passes on its
   format check alone. The musl targets are never run by the gate.
 - A run passes when its exit status is zero and its output equals the expected
@@ -54,7 +59,8 @@ the eight throws before any build.
 ## Negative Logic
 
 - A required target whose compiler is missing fails. A skip is never reported
-  for a required target.
+  for a required target. A required glibc target that no runner reaches on a
+  Linux host fails too.
 - A failed build, a compiler warning, a format mismatch or a failed run fails
   that target.
 - The gate exits non-zero when any target fails, and also when no target passes.

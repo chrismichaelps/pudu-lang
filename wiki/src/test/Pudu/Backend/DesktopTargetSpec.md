@@ -11,43 +11,64 @@ aliases: [Backend Desktop Target Tests]
 ## Purpose and interface
 
 `desktopTargetProperties :: [(String, IO Property)]` holds
-[[Backend Desktop Target]] to its contract. The pure policy runs without any
-compiler installed.
+[[Backend Desktop Target]] to its contract. The names, aliases, candidate lists
+and settled-constant checks are pure. Three cases build a desktop target through
+[[Backend Toolchain]] with a scratch `PATH`.
 
 ## Algorithm and invariants
 
 - Names: the eight canonical triples are each found by their own name, and
-  `desktopTargetNames` lists exactly them. A runtime-pack name, a partial name
-  and an architecture alone are not targets.
-- Aliases: each closed alias resolves to the same record as its canonical
-  triple. An unknown-vendor form, an `arm64` spelling and `pc-windows-gnu` are
-  accepted; a triple with an unlisted vendor or system is refused.
-- Candidates: for a Linux host and an Apple target, the list is the triple-prefixed
-  `gcc`, `clang` and `cc` only. For a host sharing the target's system and
-  architecture, the plain `cc` is appended. For a macOS host and macOS target,
-  the candidate is `cc` with `-target <arch>-apple-macos11.0`.
-- Guard: each platform's guard contains its system macro and architecture
-  macro, ends with `#error`, and the musl guard refuses the glibc macro.
-- Refusals: an unknown name is `Nothing`; a host outside the four platforms
-  has no platform record.
+  `desktopTargetNames` lists exactly them. Empty text, a system name, an
+  architecture alone, a name with a trailing space, `ios-arm64` and
+  `linux-musl-x86_64` are not targets.
+- Aliases: `arm64-apple-macos`, `x86_64-unknown-linux-musl` and
+  `x86_64-pc-windows-gnu` resolve to their canonical triples. The Windows triple's
+  suffix is `.exe`.
+- Host platforms: `hostPlatform "freebsd"` has the common platform's link flags,
+  `-lm -pthread`. A system outside the three named ones is not refused; it gets
+  the common platform.
+- Candidates: for a Linux host with an `x86_64` machine, `x86_64-linux-gnu` has
+  the triple-prefixed `gcc`, `clang` and `cc`, then `hostCompiler`, and
+  `aarch64-linux-gnu` has the prefixed names only. On a `darwin` host with an
+  `aarch64` machine, `x86_64-apple-darwin` has the prefixed names and then `cc`
+  with `-target x86_64-apple-macos11.0`, described by
+  `x86_64-apple-darwin-pkg-config`; `aarch64-apple-darwin` has the prefixed names
+  and then `hostCompiler` with the `aarch64` target flag. A MinGW target on that
+  host has the prefixed names only.
+- Missing compiler: with `PUDU_CC` unset and an empty `PATH` directory, a build
+  for a foreign-system triple fails with `ToolchainNotFound` naming the three
+  prefixed candidates, and publishes nothing.
+- Refused compiler: with `PUDU_CC` set to the host `cc`, a build for the foreign
+  triple fails with `ToolchainWrongTarget` naming that compiler, the triple and
+  non-empty probe output, and publishes nothing.
+- Passed over: with `PUDU_CC` unset and a link named `<foreign triple>-gcc` to the
+  host `cc` on `PATH`, the link is refused by the probe and the build fails with
+  `ToolchainNotFound`, since no other candidate exists on that `PATH`.
+- Settled constants: a program that calls only settled constants emits the
+  constant call and the `host_sys_constants` part; it carries no loader marker
+  and no `host_foreign_sys` part. A program that also calls a shim function keeps
+  the loader and the shim.
+- Skips: the two compiler cases run only where the host has a `cc`; without one
+  they hold trivially.
 
 ## Negative Logic
 
-- No test that installs a compiler or reads the host's `PATH`. Candidate
-  discovery is tested as a list of names only.
+- The compiler cases set `PATH` to a scratch directory and set `PUDU_CC` to the
+  host's `cc` or unset it. They depend only on a host `cc`.
 - No test that accepts a name by prefix or by partial match.
 
 ## Dependencies and consumers
 
-[[Backend Desktop Target]], [[Backend Toolchain]]. Consumed by
+[[Backend Desktop Target]], [[Backend Toolchain]], [[Backend Emit]]. Consumed by
 [[Repository Test Runner]].
 
 ## Resolved Grill Log
 
-- **Q:** Why test candidates as names rather than by running them? **A:** The
-  process path is covered by the toolchain tests with scripted compilers;
-  this spec holds only the pure list, so it runs on any machine. _Rejected:_
-  a spec that depends on which compilers the CI machine has installed.
+- **Q:** Why test candidate lists as names alongside real builds? **A:** The list
+  is pure and runs on any machine. The compiler cases build against a scratch
+  `PATH` so they show what discovery does with a compiler named for another
+  target. _Rejected:_ a spec that depends on which compilers the CI machine has
+  installed for the whole list.
 
 ## Referenced by
 

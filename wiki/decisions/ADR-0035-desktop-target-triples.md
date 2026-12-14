@@ -51,15 +51,15 @@ and its platform record. No code path dispatches on a platform name.
 ### Toolchain selection
 
 A toolchain request names an optional desktop target. Nothing means the host
-build, unchanged. `PUDU_CC` is used as given, and the guard catches a compiler
-that builds for something else. Without `PUDU_CC`, the candidates for the
-target are tried in order, and when none is found the build refuses with `E6002`
-naming every candidate it looked for. The guard is a set of preprocessor lines
-that end the unit with `#error` when the compiler does not build for the
-triple. Link flags, host sources and splitting follow the target platform, not
-the machine running the compiler. The TLS library of another target is asked of
-`<triple>-pkg-config`. Compiler arguments and the guard are part of the cache
-key.
+build, unchanged. `PUDU_CC` is probed for the target before the build, and a refusal is a
+`ToolchainWrongTarget` failure that names the compiler, the triple and the probe's output. The
+probe is a small C unit, `#error` unless the predefined macros match the triple, which a
+compiler accepts only when it builds for that triple. Without `PUDU_CC`, the candidates for
+the target are probed in order, and a refusing one is passed over. Link flags, host sources and splitting follow the
+target platform, not the machine running the compiler. The TLS library is asked of the chosen
+candidate's describer: `<triple>-pkg-config` for another architecture, the host's own for the
+machine's architecture. The compiler program, its arguments, the link flags, the libraries and
+the source are the cache key.
 
 ### Command line
 
@@ -74,8 +74,9 @@ and no system header.
 The sys-manifest check confirms that each selector in the `Std.C` and
 `Std.Posix` modules matches the constant its doc comment names in the C table.
 The cross-target gate builds a constants program for every target whose
-compiler is present, checks the binary format and machine, runs the binary
-where the machine can, and compares values that differ between systems.
+compiler is present, once as a single unit and once split into three, checks the binary format
+and machine, runs the binary where the machine can, and compares values that differ between
+systems. A required glibc target on a Linux host must run, natively or emulated.
 
 ## Rejected
 
@@ -83,8 +84,11 @@ where the machine can, and compares values that differ between systems.
   headers, and the C compiler already knows the values.
 - A target flag passed to every compiler. _Rationale:_ only some compilers
   accept one.
-- Trusting `PUDU_CC` without a guard. _Rationale:_ a host compiler would
+- Trusting `PUDU_CC` without a probe. _Rationale:_ a host compiler would
   silently produce a host binary.
+- Checking the macros inside the program's unit. _Rationale:_ the refusal would come after a
+  candidate was chosen, so a `PATH` compiler for another target would end the build instead of
+  being passed over.
 - One sum type shared with mobile targets. _Rationale:_ a library entered by a
   host application and an executable need different fields.
 
@@ -96,6 +100,10 @@ interpreter; native code does not reach the constants through that table. Discov
 another system either produces a binary for that system or refuses before any
 compiler runs. Mobile targets keep their own records, and the desktop and mobile
 paths share no dispatch.
+
+Limit: the network, process and TLS runtime C uses POSIX headers, so a program that reaches it
+does not build for the Windows triples. Constants, text, numbers and files of the C library do
+build for them.
 
 ## Referenced by
 
