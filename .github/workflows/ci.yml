@@ -343,6 +343,12 @@ jobs:
       # way a pack can be wrong.
       - name: Verify building for another host from a published runtime pack
         run: node test/runtime-pack.mjs "$PUDU"
+      # The other machine's program runs under an emulator, so the constants it
+      # prints come from its own headers and its own instructions.
+      - name: Install the compilers the target gate builds with
+        run: sudo apt-get install -y gcc-aarch64-linux-gnu gcc-mingw-w64-x86-64 qemu-user
+      - name: Verify a program builds for every desktop target with a compiler
+        run: node test/cross-targets.mjs --require x86_64-linux-gnu,aarch64-linux-gnu,x86_64-w64-mingw32
       - name: Verify the foreign boundary reaches third-party libraries
         run: node test/foreign-third-party.mjs "$PUDU"
       # A service that answers, measured end to end. The figures are not

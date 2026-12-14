@@ -154,6 +154,10 @@ the executable path and shares its bounded process runner. Callbacks into Pudu
 writes. The run's process-ending failures and single-run limit are recorded
 obligations.
 
+## Desktop triples
+
+Desktop executables use their own closed triple set; see [[ADR-0035-desktop-target-triples]].
+
 ## Referenced by
 
 [[decisions/_MOC]] · [[Native Emission Coverage]] · [[Deployment Targets]] ·

@@ -90,3 +90,5 @@ tags: [moc, module, foreign, ffi]
 ## Referenced by
 
 [[src/_MOC]] · [[Foreign Call]] · [[ADR-0018 Calling a Library Written Elsewhere]]
+
+- [[Pudu Sys Constants]] — the constant tables of the system bridge as inline functions; settled by the target's headers in native builds (#1190).

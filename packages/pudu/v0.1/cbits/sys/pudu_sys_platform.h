@@ -22,6 +22,7 @@
 #include <sys/eventfd.h>
 #include <sys/mman.h>
 #include <sys/random.h>
+#include <sys/syscall.h>
 #include <sys/sysinfo.h>
 #include <sys/timerfd.h>
 #endif
@@ -233,7 +234,12 @@ static int32_t pudu_sys_linux_timerfd_create(int32_t clockid, int32_t flags) {
 static int64_t pudu_sys_linux_getrandom(uint64_t buf, int64_t len, uint32_t flags) {
 #if defined(__linux__)
   if (len < 0 || (len > 0 && buf == 0)) { errno = EINVAL; return -1; }
+#if defined(__ANDROID__)
+  /* The C library wraps the call from API level 28; the kernel has it earlier. */
+  return (int64_t)syscall(__NR_getrandom, (void *)(uintptr_t)buf, (size_t)len, (unsigned int)flags);
+#else
   return (int64_t)getrandom((void *)(uintptr_t)buf, (size_t)len, (unsigned int)flags);
+#endif
 #else
   (void)buf; (void)len; (void)flags;
   errno = ENOSYS;

@@ -2,7 +2,7 @@
 module Pudu.Backend.Runtime.Host.Foreign (hostForeignParts, foreignLoaderMarker) where
 
 import Data.Text (Text)
-import Pudu.Backend.Toolchain.HostSources (loaderSourceLines, sqliteSourceMarker, sysSourceMarker)
+import Pudu.Backend.Toolchain.HostSources (loaderSourceLines, sqliteSourceMarker, sysConstantLines, sysSourceMarker)
 
 {-| The line whose presence in a program's C says the program needs the dynamic loader. -}
 foreignLoaderMarker :: Text
@@ -19,6 +19,7 @@ hostForeignParts =
       , "void *pudu_sqlite_symbol(const char *name);"
       , "static char pudu_foreign_sqlite_module;"
       ])
+  , ("host_sys_constants", [], sysConstantLines)
   , ("host_foreign_sys", [],
       [ sysSourceMarker
       , "/* The native systems shim is built into the program, as it is into"
