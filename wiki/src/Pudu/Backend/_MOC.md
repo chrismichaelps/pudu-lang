@@ -161,3 +161,9 @@ aliases: [Backend Module Map]
 - [[Pudu Backend Permissions]] — declared permissions settled against requested kinds, and per-kind platform declarations (#976).
 - [[PuduPermission]] — Android permission state by API level, first-request memory, and settings page (#976).
 - [[Pudu Backend Identity]] — application identity from the `[app]` table, checked before the platform declarations (#978).
+
+## Desktop targets (#1190)
+
+- [[Backend Desktop Target]] — the closed set of desktop triples, their aliases and platform records; no dispatch on a platform name.
+- [[Backend Desktop Target Tests]] — names, aliases, candidate lists, guards and refusals, with no compiler installed.
+- [[Backend Emit Foreign Settled]] — declarations of the system bridge that are compile-time constants of the target.

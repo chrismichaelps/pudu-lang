@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-14 — Desktop target triples and settled system constants (#1190)
+
+- [[Backend Desktop Target]], [[Backend Desktop Target Tests]], [[cross-targets]], and [[ADR-0035-desktop-target-triples]]: add the closed set of eight desktop triples with their aliases and four prebuilt platform records, a probe unit that only a compiler building for the triple accepts, and the compiler candidate records with the describer of their libraries. `pudu build --native --target <triple>` writes a desktop executable, with `.exe` for Windows.
+- [[Pudu Sys Constants]] and [[Backend Emit Foreign Settled]]: move the system constant tables into `cbits/sys/pudu_sys_constants.h` as inline functions, marked `PUDU_SYS_INLINE`. Native builds settle them from the target's headers, so a constants-only program needs no loader or bridge unit; the interpreter keeps the same functions through its 183-symbol table.
+- [[Backend Toolchain]], [[Backend Toolchain Process]], [[Diagnostic Native]], [[Native Toolchain Host Sources]], [[Backend Emit Foreign]], [[Pudu CLI]], [[Deployment Targets]], [[SYSTEMS_API]], and [[Native Mobile Targets]]: a toolchain request names an optional desktop target. Each candidate is probed for the target before the build; a refusing `PATH` candidate is passed over, a refusing `PUDU_CC` fails with `ToolchainWrongTarget` (`E6002`), and link flags, host sources and splitting follow the target platform. The cache key includes the compiler arguments, link flags, libraries and source.
+
 ## 2026-12-14 — Callback faults end with their foreign call
 
 - #1191: [[Pudu FFI Callback Bridge]] clears the callback fault mark in `pudu_ffi_swap_scope`, so a failed callback faults only its own foreign call and the next call starts clean.

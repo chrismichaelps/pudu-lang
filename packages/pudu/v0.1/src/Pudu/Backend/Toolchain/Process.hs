@@ -51,10 +51,12 @@ import Text.Read (readMaybe)
 {-| @Backend.Toolchain.Failure — every way building a native artifact can
     fail, kept as data so the caller owns the message vocabulary. The last two
     name a mobile target: its platform SDK was not found, or its output is
-    designed but not built. `ToolchainOutsideLedger` names a target whose
+    designed but not built. `ToolchainWrongTarget` names a chosen compiler, the
+    target it does not build for, and what it printed. `ToolchainOutsideLedger` names a target whose
     installed toolchain the platform ledger refuses. -}
 data ToolchainFailure
   = ToolchainNotFound !Text
+  | ToolchainWrongTarget !Text !Text !Text
   | ToolchainInvocation !Text
   | ToolchainTimedOut !Int
   | ToolchainRejected !Text

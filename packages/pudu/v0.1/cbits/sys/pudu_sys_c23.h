@@ -14,6 +14,8 @@
 #include <string.h>
 #include <time.h>
 
+#include "pudu_sys_constants.h"
+
 #if defined(_WIN32)
 #include <malloc.h>
 #endif
@@ -237,15 +239,6 @@ static int32_t pudu_sys_c_rename(const char *old_path, const char *new_path) {
   return (int32_t)rename(old_path, new_path);
 }
 
-static int32_t pudu_sys_c_seek_const(int32_t which) {
-  switch (which) {
-  case 0: return SEEK_SET;
-  case 1: return SEEK_CUR;
-  case 2: return SEEK_END;
-  default: return -1;
-  }
-}
-
 /* Time utilities from <time.h>. */
 static int64_t pudu_sys_c_time(void) {
   return (int64_t)time(NULL);
@@ -255,35 +248,10 @@ static int64_t pudu_sys_c_clock(void) {
   return (int64_t)clock();
 }
 
-static int64_t pudu_sys_c_clocks_per_sec(void) {
-  return (int64_t)CLOCKS_PER_SEC;
-}
-
 static int64_t pudu_sys_c_timespec_utc_ns(void) {
   struct timespec ts;
   if (timespec_get(&ts, TIME_UTC) != TIME_UTC) return -1;
   return (int64_t)ts.tv_sec * 1000000000LL + (int64_t)ts.tv_nsec;
-}
-
-/* Target limits from <limits.h>. */
-static int64_t pudu_sys_c_limit(int32_t which) {
-  switch (which) {
-  case 0:  return (int64_t)CHAR_BIT;
-  case 1:  return (int64_t)SCHAR_MIN;
-  case 2:  return (int64_t)SCHAR_MAX;
-  case 3:  return (int64_t)UCHAR_MAX;
-  case 4:  return (int64_t)SHRT_MIN;
-  case 5:  return (int64_t)SHRT_MAX;
-  case 6:  return (int64_t)USHRT_MAX;
-  case 7:  return (int64_t)INT_MIN;
-  case 8:  return (int64_t)INT_MAX;
-  case 9:  return (int64_t)UINT_MAX;
-  case 10: return (int64_t)LONG_MIN;
-  case 11: return (int64_t)LONG_MAX;
-  case 12: return (int64_t)LLONG_MIN;
-  case 13: return (int64_t)LLONG_MAX;
-  default: return 0;
-  }
 }
 
 /* C23 <stdckdint.h> checked signed 64-bit arithmetic. */
