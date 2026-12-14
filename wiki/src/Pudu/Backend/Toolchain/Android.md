@@ -149,3 +149,18 @@ The `uses-permission` entries of the declared kinds are inserted before `<applic
 Each `applinks:<host>` entry of `[app] associated-domains` in `pudu.toml` becomes an `<intent-filter android:autoVerify="true">` in the package manifest. The filter has the actions VIEW, the categories DEFAULT and BROWSABLE, `<data android:scheme="https" />` and `<data android:host="<host>" />`. A `?mode=` suffix on the entry is dropped before the host is written. Other associated-domain services, such as `webcredentials` and `activitycontinuation`, produce no Android filter. The filters are built by `appLinkFilters` and applied by `compileApkWith` from the release configuration's associated domains.
 
 Resolved Grill Log: autoVerify lets Android open the application for a verified https link without showing a chooser. Only `applinks` entries describe links, so the other services are not turned into filters.
+
+## Shims (#1192)
+
+Android static libraries and application packages carry every shim their program
+selects through [[Backend Toolchain Shims]]. The shim objects are compiled with the
+NDK clang for the triple and archived beside the unit object by `llvm-ar rcs`, so an
+Android static library carries the database shim when its program selects it.
+
+The Android TLS provider check and its relocatable validation link include the shim
+objects, so a provider is validated in the same link that the archive is built from.
+The application build links the shim objects into `libpudu_app.so` with the host source
+and the static library, so a program using the systems library links on Android.
+
+Resolved Grill Log: the validation link and the published archive are built from the
+same object list, so a check cannot pass for a set of shims the archive does not hold.
