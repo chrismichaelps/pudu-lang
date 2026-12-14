@@ -17,7 +17,7 @@ import Pudu.Compiler.Frame (lowerFrames)
 import Pudu.Compiler.Lower (LowerResult (..), lowerProgram, programNativeModules)
 import Pudu.Compiler.Program (compileProgram, programDiagnostics, programSources)
 import Pudu.Version (versionText)
-import System.Directory (doesFileExist, findExecutable)
+import System.Directory (createFileLink, doesFileExist, findExecutable)
 import System.Environment (lookupEnv, setEnv, unsetEnv)
 import System.FilePath ((</>))
 import System.Info (os)
@@ -30,6 +30,7 @@ desktopTargetProperties =
   , ("desktop targets look for their own compilers in order", pure (once candidates))
   , ("desktop builds name every compiler they looked for", once <$> missingCompiler)
   , ("desktop builds refuse a compiler for another target", once <$> wrongCompiler)
+  , ("desktop builds pass over a compiler for another target", once <$> passedOver)
   , ("systems constants settle without the foreign loader", once <$> settledWithoutLoader)
   ]
 
@@ -52,14 +53,16 @@ triples = conjoin
 candidates :: Property
 candidates = conjoin
   [ looked "linux" "x86_64" "aarch64-linux-gnu" === Just (prefixed "aarch64-linux-gnu")
-  , looked "linux" "x86_64" "x86_64-linux-gnu" === Just (prefixed "x86_64-linux-gnu" <> [("cc", [])])
+  , looked "linux" "x86_64" "x86_64-linux-gnu" === Just (prefixed "x86_64-linux-gnu" <> [hostCompiler])
   , looked "darwin" "aarch64" "x86_64-apple-darwin"
-      === Just (prefixed "x86_64-apple-darwin" <> [("cc", ["-target", "x86_64-apple-macos11.0"])])
+      === Just (prefixed "x86_64-apple-darwin" <> [CompilerCandidate "cc" ["-target", "x86_64-apple-macos11.0"] "x86_64-apple-darwin-pkg-config"])
+  , looked "darwin" "aarch64" "aarch64-apple-darwin"
+      === Just (prefixed "aarch64-apple-darwin" <> [hostCompiler{candidateSelection = ["-target", "aarch64-apple-macos11.0"]}])
   , looked "darwin" "aarch64" "x86_64-w64-mingw32" === Just (prefixed "x86_64-w64-mingw32")
   ]
  where
   looked system machine name = compilerCandidates system machine <$> desktopTargetNamed name
-  prefixed triple = [(triple <> "-" <> tool, []) | tool <- ["gcc", "clang", "cc"]]
+  prefixed triple = [CompilerCandidate (triple <> "-" <> tool) [] (triple <> "-pkg-config") | tool <- ["gcc", "clang", "cc"]]
 
 -- A host never carries a compiler for this one under an empty search path.
 missingCompiler :: IO Property
@@ -82,9 +85,24 @@ wrongCompiler = do
         built <- buildFor foreignTriple (root </> "out")
         published <- doesFileExist (root </> "out")
         let said = case built of
-              Left (ToolchainRejected output) -> ("does not build for " <> foreignTriple) `Text.isInfixOf` output
+              Left (ToolchainWrongTarget named triple output) ->
+                named == Text.pack executable && triple == foreignTriple && not (Text.null output)
               _ -> False
         pure (conjoin [counterexample (show built) said, published === False])
+
+-- The machine's own compiler under the target's name is not the target's.
+passedOver :: IO Property
+passedOver = do
+  compiler <- findExecutable "cc"
+  case compiler of
+    Nothing -> pure (property True)
+    Just executable -> withSystemTempDirectory "pudu-desktop-passed" $ \root -> do
+      createFileLink executable (root </> (Text.unpack foreignTriple <> "-gcc"))
+      withEnvironment [("PUDU_CC", Nothing), ("PATH", Just root)] $ do
+        built <- buildFor foreignTriple (root </> "out")
+        pure $ counterexample (show built) $ case built of
+          Left (ToolchainNotFound _) -> True
+          _ -> False
 
 -- A triple whose system this host is not.
 foreignTriple :: Text

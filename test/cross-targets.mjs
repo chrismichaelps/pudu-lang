@@ -1,6 +1,7 @@
 // @Test.CrossTargets — builds one constants program for every desktop target
 // whose compiler is present, checks the file it wrote, runs it where this
-// machine can, and compares the values that differ between systems.
+// machine can, and compares the values that differ between systems. Each
+// target builds twice: as one C unit and split into several.
 //
 //   node test/cross-targets.mjs [--require <triple>,<triple>]
 //
@@ -14,6 +15,7 @@ import { join } from 'node:path'
 const PUDU = process.env.PUDU ?? 'pudu'
 const BUILD_TIMEOUT = 300_000
 const RUN_TIMEOUT = 60_000
+const SPLIT_UNITS = 3
 
 const ELF_MACHINE = { aarch64: 183, x86_64: 62 }
 const PE_MACHINE = { aarch64: 0xaa64, x86_64: 0x8664 }
@@ -80,6 +82,10 @@ const runner = ({ triple, arch }, file) => {
   return null
 }
 
+// A Linux machine runs every glibc target it requires, natively or emulated.
+const mustRun = ({ triple }) =>
+  required.has(triple) && process.platform === 'linux' && triple.endsWith('linux-gnu')
+
 const readHead = (file) => {
   const head = Buffer.alloc(4096)
   const handle = openSync(file, 'r')
@@ -96,9 +102,13 @@ const root = mkdtempSync(join(tmpdir(), 'pudu-cross-'))
 const source = join(root, 'Main.pudu')
 writeFileSync(source, PROGRAM)
 
-const check = (chosen) => {
-  const file = join(root, chosen.triple)
-  const built = run(PUDU, ['build', source, '--native', '--target', chosen.triple, '-o', file], BUILD_TIMEOUT)
+const check = (chosen, units) => {
+  const file = join(root, `${chosen.triple}-${units}`)
+  const built = spawnSync(PUDU, ['build', source, '--native', '--target', chosen.triple, '-o', file], {
+    encoding: 'utf8',
+    timeout: BUILD_TIMEOUT,
+    env: { ...process.env, PUDU_CACHE: 'off', PUDU_C_UNITS: String(units) },
+  })
   const said = `${built.stdout}${built.stderr}`
   if (built.status !== 0) {
     if (said.includes('E6002') && !required.has(chosen.triple)) return { skipped: 'no compiler' }
@@ -107,7 +117,8 @@ const check = (chosen) => {
   if (/warning:/.test(said)) return { failure: `the C compiler warned\n${said}` }
   if (!chosen.format(readHead(file))) return { failure: 'the file is for another system or machine' }
   const command = runner(chosen, file)
-  if (command === null) return { passed: 'built' }
+  if (command === null)
+    return mustRun(chosen) ? { failure: 'no emulator runs this target' } : { passed: 'built' }
   const ran = run(command[0], command.slice(1), RUN_TIMEOUT)
   const answer = ran.stdout.trim()
   return ran.status === 0 && answer === chosen.expected
@@ -119,7 +130,8 @@ let failures = 0
 let passes = 0
 try {
   for (const chosen of TARGETS) {
-    const outcome = check(chosen)
+    const whole = check(chosen, 1)
+    const outcome = whole.passed ? check(chosen, SPLIT_UNITS) : whole
     if (outcome.failure) { failures += 1; console.error(`FAIL ${chosen.triple}: ${outcome.failure}`) }
     else if (outcome.passed) { passes += 1; console.log(`ok ${chosen.triple}: ${outcome.passed}`) }
     else console.log(`skip ${chosen.triple}: ${outcome.skipped}`)
