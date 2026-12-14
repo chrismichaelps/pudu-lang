@@ -1,8 +1,8 @@
 @since("0.1.0")
 module Std.List
 
-import Std.Num {Add, Mul, One, Zero}
-import Std.Order {Ord}
+import Std.Num {Add, Mul, One, Sub, Zero}
+import Std.Order {Eq, Ord}
 
 /// Whether the array has no elements.
 ///
@@ -2023,4 +2023,135 @@ export fn modify[T](items: &Array[T], position: Int, transform: fn(T) -> T) -> A
 /// Confine an index to the array's bounds, which is what every slice needs.
 fn clampIndex(index: Int, limit: Int) -> Int {
   if index < 0 { 0 } else { if index > limit { limit } else { index } }
+}
+
+/// Rotate elements left by `steps` positions (wrapping modulo length).
+@since("0.1.5")
+export fn rotateLeft[T](items: &Array[T], steps: Int) -> Array[T] {
+  let n = items.length()
+  if n <= 1 { return *items }
+  let shift = ((steps % n) + n) % n
+  if shift == 0 { return *items }
+  items.slice(shift, n).concat(items.slice(0, shift))
+}
+
+/// Rotate elements right by `steps` positions (wrapping modulo length).
+@since("0.1.5")
+export fn rotateRight[T](items: &Array[T], steps: Int) -> Array[T] {
+  let n = items.length()
+  if n <= 1 { return *items }
+  let shift = ((steps % n) + n) % n
+  if shift == 0 { return *items }
+  rotateLeft(items, n - shift)
+}
+
+/// Swap the elements at positions `i` and `j`, or `None` if either index is out of bounds.
+@since("0.1.5")
+export fn swap[T](items: &Array[T], i: Int, j: Int) -> Option[Array[T]] {
+  let n = items.length()
+  if i < 0 || i >= n || j < 0 || j >= n { return None }
+  if i == j { return Some(*items) }
+  let vi = items[i]
+  let vj = items[j]
+  let step1 = set(items, i, vj)
+  Some(set(&step1, j, vi))
+}
+
+/// Collapse consecutive equal elements, keeping one representative per run.
+@since("0.1.5")
+export fn dedupAdjacent[T: Eq](items: &Array[T]) -> Array[T] {
+  if items.length() <= 1 { return *items }
+  var out: Array[T] = [items[0]]
+  var i = 1
+  while i < items.length() {
+    if items[i] != items[i - 1] { out = out.push(items[i]) }
+    i = i + 1
+  }
+  out
+}
+
+/// Consecutive overlapping pairs `(items[i], items[i + 1])`.
+@since("0.1.5")
+export fn adjacentPairs[T](items: &Array[T]) -> Array[(T, T)] {
+  if items.length() < 2 { return [] }
+  var out: Array[(T, T)] = []
+  var i = 0
+  while i + 1 < items.length() {
+    out = out.push((items[i], items[i + 1]))
+    i = i + 1
+  }
+  out
+}
+
+/// Running cumulative sums `[a0, a0 + a1, a0 + a1 + a2, ...]`.
+@since("0.1.5")
+export fn prefixSums[T: Zero + Add](items: &Array[T]) -> Array[T] {
+  if items.length() == 0 { return [] }
+  var out: Array[T] = []
+  var acc = items[0].zero()
+  for x in *items {
+    acc = acc.plus(&x)
+    out = out.push(acc)
+  }
+  out
+}
+
+/// First-order differences `[a0, a1 - a0, a2 - a1, ...]`.
+@since("0.1.5")
+export fn adjacentDifferences[T: Sub](items: &Array[T]) -> Array[T] {
+  if items.length() == 0 { return [] }
+  var out: Array[T] = [items[0]]
+  var i = 1
+  while i < items.length() {
+    out = out.push(items[i].minus(&items[i - 1]))
+    i = i + 1
+  }
+  out
+}
+
+/// The last element matching `holds`, or `None`.
+@since("0.1.5")
+export fn findLast[T](items: &Array[T], holds: fn(T) -> Bool) -> Option[T] {
+  var i = items.length() - 1
+  while i >= 0 {
+    if holds(items[i]) { return Some(items[i]) }
+    i = i - 1
+  }
+  None
+}
+
+/// The last index whose element matches `holds`, or `None`.
+@since("0.1.5")
+export fn findLastIndex[T](items: &Array[T], holds: fn(T) -> Bool) -> Option[Int] {
+  var i = items.length() - 1
+  while i >= 0 {
+    if holds(items[i]) { return Some(i) }
+    i = i - 1
+  }
+  None
+}
+
+/// The lexicographically next permutation of `items`, or `None` when already
+/// in descending order.
+@since("0.1.5")
+export fn nextPermutation[T: Ord](items: &Array[T]) -> Option[Array[T]] {
+  let n = items.length()
+  if n < 2 { return None }
+  var i = n - 2
+  while i >= 0 && !(items[i] < items[i + 1]) { i = i - 1 }
+  if i < 0 { return None }
+  var j = n - 1
+  while !(items[i] < items[j]) { j = j - 1 }
+  var arr = swap(items, i, j)?
+  var lo = i + 1
+  var hi = n - 1
+  while lo < hi {
+    arr = match swap(&arr, lo, hi) {
+      case Some(swapped) => swapped
+      case None => arr
+    }
+    lo = lo + 1
+    hi = hi - 1
+  }
+  Some(arr)
 }

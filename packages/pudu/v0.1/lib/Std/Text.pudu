@@ -1236,3 +1236,51 @@ export fn parseUInt64(value: Str) -> Option[UInt64] {
 
 /// `UINT64_MAX / 10`, used for exact overflow-free `UInt64` parsing.
 const UINT64_CUTOFF: Int = 1844674407370955161
+
+/// The longest text both strings end with, paired with what precedes it in each.
+@since("0.1.5")
+export fn commonSuffix(left: Str, right: Str) -> (Str, Str, Str) {
+  let lc = left.chars()
+  let rc = right.chars()
+  let ln = lc.length()
+  let rn = rc.length()
+  let limit = if ln < rn { ln } else { rn }
+  var shared = 0
+  while shared < limit && lc[ln - 1 - shared] == rc[rn - 1 - shared] { shared = shared + 1 }
+  (left.take(ln - shared), right.take(rn - shared), left.drop(ln - shared))
+}
+
+/// Character-level Levenshtein edit distance between `left` and `right`.
+@since("0.1.5")
+export fn levenshtein(left: Str, right: Str) -> Int {
+  let a = left.chars()
+  let b = right.chars()
+  let m = a.length()
+  let n = b.length()
+  if m == 0 { return n }
+  if n == 0 { return m }
+  var prev: Array[Int] = []
+  var j = 0
+  while j <= n {
+    prev = prev.push(j)
+    j = j + 1
+  }
+  var i = 1
+  while i <= m {
+    var curr: Array[Int] = [i]
+    j = 1
+    while j <= n {
+      let cost = if a[i - 1] == b[j - 1] { 0 } else { 1 }
+      let del = prev[j] + 1
+      let ins = curr[j - 1] + 1
+      let sub = prev[j - 1] + cost
+      let m1 = if del < ins { del } else { ins }
+      let best = if m1 < sub { m1 } else { sub }
+      curr = curr.push(best)
+      j = j + 1
+    }
+    prev = curr
+    i = i + 1
+  }
+  prev[n]
+}
