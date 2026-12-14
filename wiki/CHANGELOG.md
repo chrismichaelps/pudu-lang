@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-14 — Package index retries on mirror refusal (#1207)
+
+- [[Pudu Continuous Verification]], [[Desktop Webview CI]], [[iOS Simulator CI]], and [[Raylib Integration CI]]: the `cabal update` step that reads the package index retries after 20 seconds and then 60 seconds when the mirror refuses a request with 403. A third refusal still fails the job. Signature checks on the index are unchanged. [[Raylib Integration CI]] has its own page now. refs #1207
+
 ## 2026-12-14 — Mobile builds carry the systems shim (#1192)
 
 - [[Backend Toolchain Shims]], [[Backend Toolchain Library]], [[Backend Toolchain Android]], [[Backend Toolchain Process]], [[Native Toolchain Host Sources]], and [[Backend Native Target Tests]]: move the portable C shims into a table of prebuilt records, each compiled to one object by the target's compiler and cached by content. Programs using the systems library link on iOS and Android, and Android static libraries carry the database shim. `invoke` is shared by the mobile builders, and `stageSources` writes packaged files at their relative paths.

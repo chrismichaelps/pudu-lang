@@ -246,6 +246,7 @@ tags: [moc, module]
 
 - [[iOS Simulator CI]] — arm64 simulator FFI conformance.
 - [[iOS App Builds]] — prebuilt, content-cached app builds for the simulator suite.
+- [[Raylib Integration CI]] — pinned Raylib shared library called through Pudu's FFI.
 - [[Desktop Presentation Test]] · [[Desktop Presentation Gate]] · [[Desktop Presentation CI]] — native row/channel conformance.
 - [[Desktop Window Test]] · [[Desktop Configure Gate]] · [[Desktop Configure Fixture]] — window records, density, limits and full screen.
 - [[Desktop Webview Gate]] · [[Desktop Window Loop Fixture]] · [[Desktop Application Isolation Fixture]] · [[Desktop Modules Fixture]] · [[Desktop Updates Fixture]] · [[Desktop Packages Fixture]] — desktop modules, updates over HTTP, and packages checked by their own tools.

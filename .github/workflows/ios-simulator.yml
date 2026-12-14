@@ -68,7 +68,9 @@ jobs:
           restore-keys: |
             ios-dist-O1-${{ runner.os }}-${{ github.ref }}-
             ios-dist-O1-${{ runner.os }}-refs/heads/dev-
-      - run: cabal update
+      - name: Read the package index, trying again when a mirror refuses
+        shell: bash
+        run: cabal update || (sleep 20 && cabal update) || (sleep 60 && cabal update)
       - name: Build Pudu once for all simulator shards
         run: |
           cabal build exe:pudu -O1 --ghc-options=-Werror
