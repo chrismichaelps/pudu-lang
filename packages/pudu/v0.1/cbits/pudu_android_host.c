@@ -1024,6 +1024,8 @@ JNIEXPORT void JNICALL Java_org_pudu_PuduBridge_start(JNIEnv *env, jclass type, 
   pudu_system_night = night != JNI_FALSE;
   pudu_self_testing = testing != JNI_FALSE;
   pudu_theme_reset();
+  /* A program that sets no theme still draws on the ground its ink assumes. */
+  pudu_repaint(env);
   setvbuf(stdout, NULL, _IOLBF, 0);
   setvbuf(stderr, NULL, _IONBF, 0);
   if (pipe(pudu_log_pipe) == 0) {

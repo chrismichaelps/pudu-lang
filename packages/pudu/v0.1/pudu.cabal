@@ -91,6 +91,7 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     android/org/pudu/PuduTests.java
                     android/org/pudu/PuduWell.java
                     android/org/pudu/PuduNavigator.java
+                    android/org/pudu/PuduChrome.java
                     android/org/pudu/PuduRefresh.java
                     android/org/pudu/PuduFetch.java
                     android/org/pudu/PuduImage.java

@@ -94,9 +94,10 @@ static void pudu_paint(JNIEnv *env, uint32_t node) {
   kind->paint(env, pudu_nodes[node], pudu_role_color(role == PUDU_ROLE_DEFAULT ? PUDU_ROLE_INK : role));
 }
 
-/* The surface, the accent and every shown node, after a theme or appearance change. */
+/* The surface, the accent, the ink of the host's own views and every shown node, after a theme or appearance change. */
 static void pudu_repaint(JNIEnv *env) {
-  pudu_bridge(env, "surface", "(II)V", pudu_role_color(PUDU_ROLE_SURFACE), pudu_role_color(PUDU_ROLE_ACCENT));
+  pudu_bridge(env, "surface", "(III)V", pudu_role_color(PUDU_ROLE_SURFACE), pudu_role_color(PUDU_ROLE_ACCENT),
+              pudu_role_color(PUDU_ROLE_INK));
   for (uint32_t node = 0; node < pudu_node_room; node++) {
     if (pudu_nodes[node] != NULL) pudu_paint(env, node);
   }

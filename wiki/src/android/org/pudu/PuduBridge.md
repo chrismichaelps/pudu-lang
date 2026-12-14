@@ -27,6 +27,7 @@ static void immersive(Activity activity, boolean on)
 ## Behavior
 
 - `navigate` and `tabs` take the sheet style code of [[Std Mobile Navigation]]: 0 none, 1 page sheet, 2 full screen, 3 form sheet, 4 half sheet. The code replaces the former boolean, so the JNI argument changes from `Z` to `I`. The code is passed unchanged to the navigator or the tab bar, which size the dialog through `PuduNavigator.styled`.
+- `surface(int color, int accent, int ink)` records the three colors in [[PuduChrome]] then calls `PuduSystem.restyle()` to set the status bar text, and repaints the navigator and the tabs, so the host's own views and the status bar follow the ground the nodes are painted on.
 - `follow(int tag, String url)` forwards to `PuduSystem.follow`, which starts the URL only in an installed application that claims it and sends OPENED with the tag. A URL with no scheme or no claiming application is answered false by [[PuduSystem]]. It is called from `pudu_do_follow` of [[pudu-android-routes]].
 
 ## Invariants

@@ -473,10 +473,14 @@ public final class PuduBridge {
   /** From API 35 the system draws content behind the status bar, which then
    *  shows the surface itself; earlier systems take its color directly. */
   @SuppressWarnings("deprecation")
-  static void surface(int color, int accent) {
+  static void surface(int color, int accent, int ink) {
     surface.setBackgroundColor(color);
     if (Build.VERSION.SDK_INT < 35) activity.getWindow().setStatusBarColor(color);
     PuduList.accent = accent;
+    PuduChrome.colors(color, ink);
+    PuduSystem.restyle();
+    PuduNavigator.repaint();
+    PuduTabs.repaint();
   }
 
   static void appearance(int code) {

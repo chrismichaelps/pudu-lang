@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-14 — Android bar colors follow the theme
+
+- #1205: Android toolbar titles, up arrows, tab labels and sheets follow the theme and appearance ([[PuduChrome]], [[PuduNavigator]], [[PuduTabs]]), and the ground is painted before the program's first screen ([[pudu-android-host]]). Automatic status bar text follows the Surface in effect rather than the device's night mode ([[PuduSystem]], [[PuduChrome]]), and the status bar text is restyled without changing a hidden bar. The activity requests the no-title window feature, so the surface is the whole window ([[PuduActivity]]).
+
 ## 2026-12-14 — Callback faults end with their foreign call
 
 - #1191: [[Pudu FFI Callback Bridge]] clears the callback fault mark in `pudu_ffi_swap_scope`, so a failed callback faults only its own foreign call and the next call starts clean.

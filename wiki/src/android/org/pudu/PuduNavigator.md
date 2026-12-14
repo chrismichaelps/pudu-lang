@@ -20,6 +20,7 @@ static void show(int[] ids, View[] views, boolean[] filling, String[] named, int
 static View top()
 static boolean shown()
 static boolean back()
+static void repaint()
 ```
 
 ## Behavior
@@ -34,6 +35,7 @@ static boolean back()
 - A sheet cancelled by the person reports DISMISSED with its route id. The cancel listener checks that the dialog is still the current sheet, so a late report about an earlier sheet cannot close its replacement. A sheet closed by the program is dismissed with `closeSheet`, which clears the record before calling `dismiss`, so no event is sent for it.
 - System back on API 33 and later: `track` registers an `OnBackInvokedCallback` at `PRIORITY_DEFAULT` only while there is no sheet and more than one route is accepted, and unregisters it when neither holds. Below API 33 the activity's `onBackPressed` calls `back` first and falls back to the platform when it returns false.
 - The toolbar's navigation click calls `back`.
+- `repaint` applies the current colors through [[PuduChrome]] to the toolbar and the shown sheet after a theme, appearance or system night change; newly shown ones are colored when they are made.
 
 ## Invariants
 
@@ -50,7 +52,7 @@ static boolean back()
 
 ## Dependencies and consumers
 
-Depends on the platform `android.widget.Toolbar`, `android.app.Dialog`, `android.window.OnBackInvokedDispatcher` and `android.os.Build`, on [[PuduBridge]] for the activity, the surface, `detach` and `event`, and on [[PuduActivity]] for `onBackPressed`. Realized by [[pudu_android_routes.h]], whose NAVIGATE handler calls `PuduBridge.navigate`. The iOS equivalent is [[pudu_ios_navigation.h]].
+Depends on the platform `android.widget.Toolbar`, `android.app.Dialog`, `android.window.OnBackInvokedDispatcher` and `android.os.Build`, on [[PuduBridge]] for the activity, the surface, `detach` and `event`, on [[PuduActivity]] for `onBackPressed`, and on [[PuduChrome]] for the colors of the toolbar and the sheet. Realized by [[pudu_android_routes.h]], whose NAVIGATE handler calls `PuduBridge.navigate`. The iOS equivalent is [[pudu_ios_navigation.h]].
 
 ## Resolved Grill Log
 
