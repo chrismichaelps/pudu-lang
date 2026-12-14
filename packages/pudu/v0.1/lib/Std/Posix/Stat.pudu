@@ -1,0 +1,81 @@
+@since("0.1.5")
+module Std.Posix.Stat
+
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError, Unavailable}
+
+/// POSIX file metadata returned by `stat` and `fstat`.
+export type FileStat = {
+  size: Int,
+  mode: Int,
+  mtime: Int
+}
+
+/// Query file metadata by path via POSIX `stat`.
+export fn stat(path: Str) -> Result[FileStat, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX stat"))
+    } else {
+      let (rc, sz, md, mt) = Sys.posixStat(path)
+      if rc < 0i32 {
+        Err(Sys.lastErrno())
+      } else {
+        Ok(FileStat{size: Sys.i64ToInt(sz), mode: Sys.i64ToInt(md), mtime: Sys.i64ToInt(mt)})
+      }
+    }
+  }
+}
+
+/// Query file metadata by open file descriptor via POSIX `fstat`.
+export fn fstat(fd: Int) -> Result[FileStat, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX fstat"))
+    } else {
+      let (rc, sz, md, mt) = Sys.posixFstat(Sys.intToI32(fd))
+      if rc < 0i32 {
+        Err(Sys.lastErrno())
+      } else {
+        Ok(FileStat{size: Sys.i64ToInt(sz), mode: Sys.i64ToInt(md), mtime: Sys.i64ToInt(mt)})
+      }
+    }
+  }
+}
+
+/// Create a directory via POSIX `mkdir`.
+export fn mkdir(path: Str, mode: Int) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX mkdir"))
+    } else {
+      if Sys.posixMkdir(path, Sys.intToI32(mode)) < 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+    }
+  }
+}
+
+/// Change file permission bits via POSIX `chmod`.
+export fn chmod(path: Str, mode: Int) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX chmod"))
+    } else {
+      if Sys.posixChmod(path, Sys.intToI32(mode)) < 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+    }
+  }
+}
+
+/// Whether `mode` indicates a regular file (`S_ISREG`).
+export fn isRegular(mode: Int) -> Bool {
+  (mode & 61440) == 32768
+}
+
+/// Whether `mode` indicates a directory (`S_ISDIR`).
+export fn isDir(mode: Int) -> Bool {
+  (mode & 61440) == 16384
+}
+
+/// Whether `mode` indicates a symbolic link (`S_ISLNK`).
+export fn isSymlink(mode: Int) -> Bool {
+  (mode & 61440) == 40960
+}

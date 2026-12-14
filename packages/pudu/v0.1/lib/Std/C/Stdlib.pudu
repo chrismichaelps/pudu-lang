@@ -1,0 +1,93 @@
+@since("0.1.5")
+module Std.C.Stdlib
+
+import Std.C.Types as CTypes
+import Std.C.Types {RawPtr}
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError, InvalidArg}
+
+/// Allocate `size` bytes via ISO C `malloc`. Release only with `free`.
+export fn malloc(size: Int) -> Result[RawPtr, SysError] {
+  unsafe(foreign) {
+    if size < 0 {
+      Err(InvalidArg("negative allocation size"))
+    } else {
+      let p = Sys.cMalloc(Sys.intToI64(size))
+      if p == 0u64 && size > 0 { Err(Sys.lastErrno()) } else { Ok(CTypes.fromAddr(p)) }
+    }
+  }
+}
+
+/// Allocate zero-initialized storage for `count` items of `size` bytes via ISO C `calloc`.
+export fn calloc(count: Int, size: Int) -> Result[RawPtr, SysError] {
+  unsafe(foreign) {
+    if count < 0 || size < 0 {
+      Err(InvalidArg("negative calloc argument"))
+    } else {
+      let p = Sys.cCalloc(Sys.intToI64(count), Sys.intToI64(size))
+      if p == 0u64 && count > 0 && size > 0 { Err(Sys.lastErrno()) } else { Ok(CTypes.fromAddr(p)) }
+    }
+  }
+}
+
+/// Resize a `malloc`/`calloc`/`realloc` allocation via ISO C `realloc`.
+export fn realloc(ptr: RawPtr, size: Int) -> Result[RawPtr, SysError] {
+  unsafe(foreign) {
+    if size < 0 {
+      Err(InvalidArg("negative realloc size"))
+    } else {
+      let p = Sys.cRealloc(ptr.address, Sys.intToI64(size))
+      if p == 0u64 && size > 0 { Err(Sys.lastErrno()) } else { Ok(CTypes.fromAddr(p)) }
+    }
+  }
+}
+
+/// Release a native allocation obtained from `malloc`, `calloc`, or `realloc`.
+export fn free(ptr: RawPtr) -> () {
+  unsafe(foreign) {
+    Sys.cFree(ptr.address)
+  }
+}
+
+/// Allocate `size` bytes aligned to `alignment` (power of two). Release only with `alignedFree`.
+export fn alignedAlloc(alignment: Int, size: Int) -> Result[RawPtr, SysError] {
+  unsafe(foreign) {
+    if alignment <= 0 || size < 0 {
+      Err(InvalidArg("invalid alignment or size"))
+    } else {
+      let p = Sys.cAlignedAlloc(Sys.intToI64(alignment), Sys.intToI64(size))
+      if p == 0u64 { Err(Sys.lastErrno()) } else { Ok(CTypes.fromAddr(p)) }
+    }
+  }
+}
+
+/// Release memory obtained from `alignedAlloc`.
+export fn alignedFree(ptr: RawPtr) -> () {
+  unsafe(foreign) {
+    Sys.cAlignedFree(ptr.address)
+  }
+}
+
+/// Read an environment variable via ISO C `getenv`.
+export fn getenv(name: Str) -> Option[Str] {
+  unsafe(foreign) {
+    let (found, val) = Sys.cGetenv(name)
+    if found == 1i32 { val } else { None }
+  }
+}
+
+/// Parse a signed integer in `base` (0 or 2..36) via ISO C `strtoll`.
+export fn strtol(text: Str, base: Int) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    let (rc, val) = Sys.cStrtol(text, Sys.intToI32(base))
+    if rc != 0i32 { Err(Sys.lastErrno()) } else { Ok(Sys.i64ToInt(val)) }
+  }
+}
+
+/// Parse an IEEE 754 floating-point number via ISO C `strtod`.
+export fn strtod(text: Str) -> Result[Float, SysError] {
+  unsafe(foreign) {
+    let (rc, val) = Sys.cStrtod(text)
+    if rc != 0i32 { Err(Sys.lastErrno()) } else { Ok(val) }
+  }
+}

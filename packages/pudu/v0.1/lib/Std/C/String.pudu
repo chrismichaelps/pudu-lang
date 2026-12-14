@@ -1,0 +1,63 @@
+@since("0.1.5")
+module Std.C.String
+
+import Std.C.Types as CTypes
+import Std.C.Types {RawPtr}
+import Std.Sys.Native as Sys
+
+/// Copy `count` bytes from `src` to non-overlapping `dst` via ISO C `memcpy`.
+export fn memcpy(dst: RawPtr, src: RawPtr, count: Int) -> RawPtr {
+  unsafe(foreign) {
+    CTypes.fromAddr(Sys.cMemcpy(dst.address, src.address, Sys.intToI64(count)))
+  }
+}
+
+/// Copy `count` bytes from `src` to possibly overlapping `dst` via ISO C `memmove`.
+export fn memmove(dst: RawPtr, src: RawPtr, count: Int) -> RawPtr {
+  unsafe(foreign) {
+    CTypes.fromAddr(Sys.cMemmove(dst.address, src.address, Sys.intToI64(count)))
+  }
+}
+
+/// Fill `count` bytes starting at `dst` with `byteVal` via ISO C `memset`.
+export fn memset(dst: RawPtr, byteVal: Int, count: Int) -> RawPtr {
+  unsafe(foreign) {
+    CTypes.fromAddr(Sys.cMemset(dst.address, Sys.intToI32(byteVal), Sys.intToI64(count)))
+  }
+}
+
+/// Compare `count` bytes of `a` and `b` via ISO C `memcmp`.
+export fn memcmp(a: RawPtr, b: RawPtr, count: Int) -> Int {
+  unsafe(foreign) {
+    Sys.i32ToInt(Sys.cMemcmp(a.address, b.address, Sys.intToI64(count)))
+  }
+}
+
+/// Search `count` bytes starting at `ptr` for `byteVal` via ISO C `memchr`.
+export fn memchr(ptr: RawPtr, byteVal: Int, count: Int) -> Option[RawPtr] {
+  unsafe(foreign) {
+    let found = Sys.cMemchr(ptr.address, Sys.intToI32(byteVal), Sys.intToI64(count))
+    if found == 0u64 { None } else { Some(CTypes.fromAddr(found)) }
+  }
+}
+
+/// Measure a null-terminated C string via ISO C `strlen`.
+export fn strlen(ptr: RawPtr) -> Int {
+  unsafe(foreign) {
+    Sys.i64ToInt(Sys.cStrlen(ptr.address))
+  }
+}
+
+/// Compare two null-terminated C strings via ISO C `strcmp`.
+export fn strcmp(a: RawPtr, b: RawPtr) -> Int {
+  unsafe(foreign) {
+    Sys.i32ToInt(Sys.cStrcmp(a.address, b.address))
+  }
+}
+
+/// Compare up to `count` bytes of two C strings via ISO C `strncmp`.
+export fn strncmp(a: RawPtr, b: RawPtr, count: Int) -> Int {
+  unsafe(foreign) {
+    Sys.i32ToInt(Sys.cStrncmp(a.address, b.address, Sys.intToI64(count)))
+  }
+}

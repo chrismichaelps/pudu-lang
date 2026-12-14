@@ -1,0 +1,96 @@
+@since("0.1.5")
+module Std.C.Errno
+
+import Std.Sys.Native as Sys
+
+/// Read the current thread's native `errno` value.
+export fn get() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoGet()) } }
+
+/// Set the current thread's native `errno` value.
+export fn set(code: Int) -> () { unsafe(foreign) { Sys.errnoSet(Sys.intToI32(code)) } }
+
+/// Reset the current thread's native `errno` to 0.
+export fn clear() -> () { unsafe(foreign) { Sys.errnoSet(0i32) } }
+
+/// Return the host error message string for a native `errno` code.
+export fn strerror(code: Int) -> Str {
+  unsafe(foreign) {
+    let (_, msg) = Sys.strerrorRaw(Sys.intToI32(code))
+    Sys.optStr(msg)
+  }
+}
+
+/// Operation not permitted (`EPERM`).
+export fn eperm() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(0i32)) } }
+
+/// No such file or directory (`ENOENT`).
+export fn enoent() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(1i32)) } }
+
+/// No such process (`ESRCH`).
+export fn esrch() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(2i32)) } }
+
+/// Interrupted function call (`EINTR`).
+export fn eintr() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(3i32)) } }
+
+/// Input/output error (`EIO`).
+export fn eio() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(4i32)) } }
+
+/// Bad file descriptor (`EBADF`).
+export fn ebadf() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(5i32)) } }
+
+/// Resource temporarily unavailable (`EAGAIN`).
+export fn eagain() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(6i32)) } }
+
+/// Not enough space / cannot allocate memory (`ENOMEM`).
+export fn enomem() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(7i32)) } }
+
+/// Permission denied (`EACCES`).
+export fn eacces() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(8i32)) } }
+
+/// Bad address (`EFAULT`).
+export fn efault() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(9i32)) } }
+
+/// Device or resource busy (`EBUSY`).
+export fn ebusy() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(10i32)) } }
+
+/// File exists (`EEXIST`).
+export fn eexist() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(11i32)) } }
+
+/// Not a directory (`ENOTDIR`).
+export fn enotdir() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(12i32)) } }
+
+/// Is a directory (`EISDIR`).
+export fn eisdir() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(13i32)) } }
+
+/// Invalid argument (`EINVAL`).
+export fn einval() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(14i32)) } }
+
+/// Too many open files (`EMFILE`).
+export fn emfile() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(15i32)) } }
+
+/// No space left on device (`ENOSPC`).
+export fn enospc() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(16i32)) } }
+
+/// Illegal seek (`ESPIPE`).
+export fn espipe() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(17i32)) } }
+
+/// Read-only file system (`EROFS`).
+export fn erofs() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(18i32)) } }
+
+/// Broken pipe (`EPIPE`).
+export fn epipe() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(19i32)) } }
+
+/// Result too large (`ERANGE`).
+export fn erange() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(20i32)) } }
+
+/// Function not implemented (`ENOSYS`).
+export fn enosys() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(21i32)) } }
+
+/// Connection timed out (`ETIMEDOUT`).
+export fn etimedout() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(22i32)) } }
+
+/// Connection refused (`ECONNREFUSED`).
+export fn econnrefused() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(23i32)) } }
+
+/// Address already in use (`EADDRINUSE`).
+export fn eaddrinuse() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.errnoConst(24i32)) } }

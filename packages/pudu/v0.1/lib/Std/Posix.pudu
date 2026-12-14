@@ -1,0 +1,35 @@
+@since("0.1.5")
+module Std.Posix
+
+import Std.Posix.Unistd as Unistd
+import Std.Posix.Utsname as Uts
+import Std.Posix.Utsname {Utsname}
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError}
+
+/// Whether POSIX.1-2024 system interfaces are available on the host platform.
+export fn isAvailable() -> Bool {
+  unsafe(foreign) {
+    Sys.posixAvailable() != 0i32
+  }
+}
+
+/// Return the current process ID via POSIX `getpid`.
+export fn getpid() -> Result[Int, SysError] {
+  Unistd.getpid()
+}
+
+/// Return the system memory page size in bytes via `sysconf(_SC_PAGESIZE)`.
+export fn pageSize() -> Result[Int, SysError] {
+  Unistd.sysconf(Unistd.scPagesize())
+}
+
+/// Return the number of online processors via `sysconf(_SC_NPROCESSORS_ONLN)`.
+export fn cpuCount() -> Result[Int, SysError] {
+  Unistd.sysconf(Unistd.scNprocessorsOnln())
+}
+
+/// Query host kernel and hardware identity via POSIX `uname`.
+export fn uname() -> Result[Utsname, SysError] {
+  Uts.uname()
+}

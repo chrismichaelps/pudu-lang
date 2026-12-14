@@ -1,0 +1,114 @@
+@since("0.1.5")
+module Std.Arch
+
+import Std.Sys.Native as Sys
+
+/// Detected CPU hardware instruction-set extensions for the running processor.
+export type CpuFeatures = {
+  neon: Bool,
+  armCrc32: Bool,
+  armAes: Bool,
+  armSha2: Bool,
+  sse2: Bool,
+  sse42: Bool,
+  avx: Bool,
+  avx2: Bool,
+  aesNi: Bool,
+  bmi1: Bool,
+  bmi2: Bool
+}
+
+/// Name of the target CPU architecture (`"x86_64"`, `"aarch64"`, `"riscv64"`, etc.).
+export fn archName() -> Str {
+  unsafe(foreign) {
+    match Sys.i32ToInt(Sys.platformArch()) {
+      case 1 => "x86_64"
+      case 2 => "aarch64"
+      case 3 => "x86"
+      case 4 => "arm"
+      case 5 => "riscv64"
+      case 6 => "riscv32"
+      case _ => "unknown"
+    }
+  }
+}
+
+/// Target native pointer width in bits (typically 64 or 32).
+export fn pointerWidth() -> Int {
+  unsafe(foreign) {
+    Sys.i64ToInt(Sys.cSizeof(9i32)) * 8
+  }
+}
+
+/// Whether the target CPU uses little-endian byte order.
+export fn isLittleEndian() -> Bool {
+  unsafe(foreign) {
+    Sys.isLittleEndianRaw() != 0i32
+  }
+}
+
+/// Estimated L1 data cache line size in bytes.
+export fn cacheLineSize() -> Int {
+  unsafe(foreign) {
+    Sys.i32ToInt(Sys.archCacheLineSize())
+  }
+}
+
+/// Detect runtime CPU SIMD, crypto, and bit-manipulation extensions.
+export fn detectFeatures() -> CpuFeatures {
+  unsafe(foreign) {
+    let m = Sys.archFeatures()
+    CpuFeatures {
+      neon: (m & 1u64) != 0u64,
+      armCrc32: (m & 2u64) != 0u64,
+      armAes: (m & 4u64) != 0u64,
+      armSha2: (m & 8u64) != 0u64,
+      sse2: (m & 256u64) != 0u64,
+      sse42: (m & 512u64) != 0u64,
+      avx: (m & 1024u64) != 0u64,
+      avx2: (m & 2048u64) != 0u64,
+      aesNi: (m & 4096u64) != 0u64,
+      bmi1: (m & 8192u64) != 0u64,
+      bmi2: (m & 16384u64) != 0u64
+    }
+  }
+}
+
+/// Count leading zero bits in a 64-bit unsigned integer.
+export fn clz(x: UInt64) -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.archClz64(x)) } }
+
+/// Count trailing zero bits in a 64-bit unsigned integer.
+export fn ctz(x: UInt64) -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.archCtz64(x)) } }
+
+/// Count set bits (population count) in a 64-bit unsigned integer.
+export fn popcnt(x: UInt64) -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.archPopcnt64(x)) } }
+
+/// Byte-swap a 16-bit unsigned integer.
+export fn bswap16(x: UInt16) -> UInt16 { unsafe(foreign) { Sys.archBswap16(x) } }
+
+/// Byte-swap a 32-bit unsigned integer.
+export fn bswap32(x: UInt32) -> UInt32 { unsafe(foreign) { Sys.archBswap32(x) } }
+
+/// Byte-swap a 64-bit unsigned integer.
+export fn bswap64(x: UInt64) -> UInt64 { unsafe(foreign) { Sys.archBswap64(x) } }
+
+/// Rotate a 64-bit unsigned integer left by `bits`.
+export fn rotl(x: UInt64, bits: Int) -> UInt64 { unsafe(foreign) { Sys.archRotl64(x, Sys.intToI32(bits)) } }
+
+/// Rotate a 64-bit unsigned integer right by `bits`.
+export fn rotr(x: UInt64, bits: Int) -> UInt64 { unsafe(foreign) { Sys.archRotr64(x, Sys.intToI32(bits)) } }
+
+/// Reverse all 64 bits of an unsigned integer.
+export fn bitReverse(x: UInt64) -> UInt64 { unsafe(foreign) { Sys.archBitrev64(x) } }
+
+/// Emit an acquire memory barrier (`atomic_thread_fence(memory_order_acquire)`).
+export fn fenceAcquire() -> () { unsafe(foreign) { Sys.archFence(0i32) } }
+
+/// Emit a release memory barrier (`atomic_thread_fence(memory_order_release)`).
+export fn fenceRelease() -> () { unsafe(foreign) { Sys.archFence(1i32) } }
+
+/// Emit a sequentially consistent full memory barrier.
+export fn fenceSeqCst() -> () { unsafe(foreign) { Sys.archFence(3i32) } }
+
+/// Emit a processor spin-wait hint (`pause` on x86, `yield` on AArch64).
+export fn cpuRelax() -> () { unsafe(foreign) { Sys.archCpuRelax() } }

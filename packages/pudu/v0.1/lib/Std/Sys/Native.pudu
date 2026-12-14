@@ -1,0 +1,384 @@
+@since("0.1.5")
+module Std.Sys.Native
+
+import Std.Option as Option
+
+/// Native error returned by low-level C, POSIX, and platform system APIs.
+export type SysError =
+  | Errno(Int, Str)
+  | Unavailable(Str)
+  | InvalidArg(Str)
+
+/// Built-in native systems shim shared by Std.C, Std.Posix, Std.Os,
+/// platform modules, Std.Arch, and Std.Embedded across interpreter and native builds.
+export foreign "pudu_sys" {
+  /// Target operating system identifier (1 Linux, 2 Darwin, 3-5 BSD, 6 Windows).
+  fn platformOs symbol "platform_os" () -> Int32
+  /// Target CPU architecture identifier (1 x86_64, 2 aarch64, 3 x86, 4 arm, 5 riscv64, 6 riscv32).
+  fn platformArch symbol "platform_arch" () -> Int32
+  /// Nonzero when the target uses little-endian byte order.
+  fn isLittleEndianRaw symbol "is_little_endian" () -> Int32
+  /// Query sizeof for a target C or POSIX primitive type selector.
+  fn cSizeof symbol "c_sizeof" (kind: Int32) -> Int64
+  /// Query alignof for a target C primitive type selector.
+  fn cAlignof symbol "c_alignof" (kind: Int32) -> Int64
+  /// Read the current thread's native errno value.
+  fn errnoGet symbol "errno_get" () -> Int32
+  /// Set the current thread's native errno value.
+  fn errnoSet symbol "errno_set" (code: Int32) -> ()
+  /// Query a host errno constant by selector.
+  fn errnoConst symbol "errno_const" (which: Int32) -> Int32
+  /// Format a native errno code into its host error message.
+  fn strerrorRaw symbol "strerror" (code: Int32, out text: Str) -> Int32
+  /// Read an unsigned 8-bit integer from a native memory address.
+  fn ptrReadU8 symbol "ptr_read_u8" (addr: UInt64) -> UInt8
+  /// Read an unsigned 16-bit integer from a native memory address.
+  fn ptrReadU16 symbol "ptr_read_u16" (addr: UInt64) -> UInt16
+  /// Read an unsigned 32-bit integer from a native memory address.
+  fn ptrReadU32 symbol "ptr_read_u32" (addr: UInt64) -> UInt32
+  /// Read an unsigned 64-bit integer from a native memory address.
+  fn ptrReadU64 symbol "ptr_read_u64" (addr: UInt64) -> UInt64
+  /// Read a signed 64-bit integer from a native memory address.
+  fn ptrReadI64 symbol "ptr_read_i64" (addr: UInt64) -> Int64
+  /// Read an IEEE 754 64-bit float from a native memory address.
+  fn ptrReadF64 symbol "ptr_read_f64" (addr: UInt64) -> Float64
+  /// Write an unsigned 8-bit integer to a native memory address.
+  fn ptrWriteU8 symbol "ptr_write_u8" (addr: UInt64, value: UInt8) -> ()
+  /// Write an unsigned 16-bit integer to a native memory address.
+  fn ptrWriteU16 symbol "ptr_write_u16" (addr: UInt64, value: UInt16) -> ()
+  /// Write an unsigned 32-bit integer to a native memory address.
+  fn ptrWriteU32 symbol "ptr_write_u32" (addr: UInt64, value: UInt32) -> ()
+  /// Write an unsigned 64-bit integer to a native memory address.
+  fn ptrWriteU64 symbol "ptr_write_u64" (addr: UInt64, value: UInt64) -> ()
+  /// Write a signed 64-bit integer to a native memory address.
+  fn ptrWriteI64 symbol "ptr_write_i64" (addr: UInt64, value: Int64) -> ()
+  /// Write an IEEE 754 64-bit float to a native memory address.
+  fn ptrWriteF64 symbol "ptr_write_f64" (addr: UInt64, value: Float64) -> ()
+  /// Copy bytes from a Pudu Bytes value into a native memory buffer.
+  fn ptrCopyFromBytes symbol "ptr_copy_from_bytes" (dst: UInt64, src: Bytes, count: Int64) -> Int64
+  /// Read bytes from a native memory buffer encoded as lowercase hexadecimal text.
+  fn ptrReadHex symbol "ptr_read_hex" (src: UInt64, count: Int64, out hex: Str) -> Int32
+  /// Volatile 8-bit MMIO register load.
+  fn mmioReadU8 symbol "mmio_read_u8" (addr: UInt64) -> UInt8
+  /// Volatile 16-bit MMIO register load.
+  fn mmioReadU16 symbol "mmio_read_u16" (addr: UInt64) -> UInt16
+  /// Volatile 32-bit MMIO register load.
+  fn mmioReadU32 symbol "mmio_read_u32" (addr: UInt64) -> UInt32
+  /// Volatile 64-bit MMIO register load.
+  fn mmioReadU64 symbol "mmio_read_u64" (addr: UInt64) -> UInt64
+  /// Volatile 8-bit MMIO register store.
+  fn mmioWriteU8 symbol "mmio_write_u8" (addr: UInt64, value: UInt8) -> ()
+  /// Volatile 16-bit MMIO register store.
+  fn mmioWriteU16 symbol "mmio_write_u16" (addr: UInt64, value: UInt16) -> ()
+  /// Volatile 32-bit MMIO register store.
+  fn mmioWriteU32 symbol "mmio_write_u32" (addr: UInt64, value: UInt32) -> ()
+  /// Volatile 64-bit MMIO register store.
+  fn mmioWriteU64 symbol "mmio_write_u64" (addr: UInt64, value: UInt64) -> ()
+  /// ISO C malloc returning a native address (0 on failure).
+  fn cMalloc symbol "c_malloc" (size: Int64) -> UInt64
+  /// ISO C calloc returning a zeroed native address (0 on failure).
+  fn cCalloc symbol "c_calloc" (count: Int64, size: Int64) -> UInt64
+  /// ISO C realloc resizing a native allocation (0 on failure).
+  fn cRealloc symbol "c_realloc" (addr: UInt64, size: Int64) -> UInt64
+  /// ISO C free releasing a malloc/calloc/realloc allocation.
+  fn cFree symbol "c_free" (addr: UInt64) -> ()
+  /// Aligned native heap allocation with power-of-two alignment.
+  fn cAlignedAlloc symbol "c_aligned_alloc" (alignment: Int64, size: Int64) -> UInt64
+  /// Release memory allocated by cAlignedAlloc.
+  fn cAlignedFree symbol "c_aligned_free" (addr: UInt64) -> ()
+  /// ISO C memcpy between non-overlapping native buffers.
+  fn cMemcpy symbol "c_memcpy" (dst: UInt64, src: UInt64, count: Int64) -> UInt64
+  /// ISO C memmove between possibly overlapping native buffers.
+  fn cMemmove symbol "c_memmove" (dst: UInt64, src: UInt64, count: Int64) -> UInt64
+  /// ISO C memset filling a native buffer with a byte value.
+  fn cMemset symbol "c_memset" (dst: UInt64, byteVal: Int32, count: Int64) -> UInt64
+  /// ISO C memcmp comparing two native buffers bytewise.
+  fn cMemcmp symbol "c_memcmp" (a: UInt64, b: UInt64, count: Int64) -> Int32
+  /// ISO C memchr locating a byte in a native buffer.
+  fn cMemchr symbol "c_memchr" (ptr: UInt64, byteVal: Int32, count: Int64) -> UInt64
+  /// ISO C strlen measuring a null-terminated native string.
+  fn cStrlen symbol "c_strlen" (ptr: UInt64) -> Int64
+  /// ISO C strcmp comparing two null-terminated native strings.
+  fn cStrcmp symbol "c_strcmp" (a: UInt64, b: UInt64) -> Int32
+  /// ISO C strncmp comparing at most count bytes of two native strings.
+  fn cStrncmp symbol "c_strncmp" (a: UInt64, b: UInt64, count: Int64) -> Int32
+  /// ISO C getenv reading a process environment variable.
+  fn cGetenv symbol "c_getenv" (name: Str, out value: Str) -> Int32
+  /// ISO C strtol parsing a signed 64-bit integer in the given base.
+  fn cStrtol symbol "c_strtol" (text: Str, base: Int32, out value: Int64) -> Int32
+  /// ISO C strtod parsing an IEEE 754 64-bit floating-point number.
+  fn cStrtod symbol "c_strtod" (text: Str, out value: Float64) -> Int32
+  /// ISO C fopen opening a buffered FILE stream.
+  fn cFopen symbol "c_fopen" (path: Str, mode: Str) -> UInt64
+  /// ISO C fclose closing a buffered FILE stream.
+  fn cFclose symbol "c_fclose" (stream: UInt64) -> Int32
+  /// ISO C fread reading items from a FILE stream into a native buffer.
+  fn cFread symbol "c_fread" (dst: UInt64, size: Int64, count: Int64, stream: UInt64) -> Int64
+  /// ISO C fwrite writing items from a native buffer to a FILE stream.
+  fn cFwrite symbol "c_fwrite" (src: UInt64, size: Int64, count: Int64, stream: UInt64) -> Int64
+  /// ISO C fflush flushing a FILE stream (0 flushes all open streams).
+  fn cFflush symbol "c_fflush" (stream: UInt64) -> Int32
+  /// ISO C fseek repositioning a FILE stream.
+  fn cFseek symbol "c_fseek" (stream: UInt64, offset: Int64, whence: Int32) -> Int32
+  /// ISO C ftell returning the current byte offset of a FILE stream.
+  fn cFtell symbol "c_ftell" (stream: UInt64) -> Int64
+  /// ISO C rewind resetting a FILE stream to offset 0.
+  fn cRewind symbol "c_rewind" (stream: UInt64) -> ()
+  /// ISO C remove deleting a file path.
+  fn cRemove symbol "c_remove" (path: Str) -> Int32
+  /// ISO C rename moving a file path.
+  fn cRename symbol "c_rename" (oldPath: Str, newPath: Str) -> Int32
+  /// Query SEEK_SET (0), SEEK_CUR (1), or SEEK_END (2).
+  fn cSeekConst symbol "c_seek_const" (which: Int32) -> Int32
+  /// ISO C time returning epoch seconds.
+  fn cTime symbol "c_time" () -> Int64
+  /// ISO C clock returning processor clock ticks.
+  fn cClock symbol "c_clock" () -> Int64
+  /// Host CLOCKS_PER_SEC constant.
+  fn cClocksPerSec symbol "c_clocks_per_sec" () -> Int64
+  /// ISO C timespec_get UTC timestamp in nanoseconds.
+  fn cTimespecUtcNs symbol "c_timespec_utc_ns" () -> Int64
+  /// Query host <limits.h> constant by selector.
+  fn cLimit symbol "c_limit" (which: Int32) -> Int64
+  /// C23 checked signed 64-bit addition; returns 1 on overflow.
+  fn ckdAddI64 symbol "ckd_add_i64" (a: Int64, b: Int64, out result: Int64) -> Int32
+  /// C23 checked signed 64-bit subtraction; returns 1 on overflow.
+  fn ckdSubI64 symbol "ckd_sub_i64" (a: Int64, b: Int64, out result: Int64) -> Int32
+  /// C23 checked signed 64-bit multiplication; returns 1 on overflow.
+  fn ckdMulI64 symbol "ckd_mul_i64" (a: Int64, b: Int64, out result: Int64) -> Int32
+  /// Nonzero when POSIX.1-2024 APIs are available on this host.
+  fn posixAvailable symbol "posix_available" () -> Int32
+  /// Query a host POSIX constant by selector.
+  fn posixConst symbol "posix_const" (which: Int32) -> Int32
+  /// POSIX open returning a file descriptor or -1 on error.
+  fn posixOpen symbol "posix_open" (path: Str, flags: Int32, mode: Int32) -> Int32
+  /// POSIX close releasing a file descriptor.
+  fn posixClose symbol "posix_close" (fd: Int32) -> Int32
+  /// POSIX read from a file descriptor into a native buffer.
+  fn posixRead symbol "posix_read" (fd: Int32, buf: UInt64, count: Int64) -> Int64
+  /// POSIX write from a native buffer to a file descriptor.
+  fn posixWrite symbol "posix_write" (fd: Int32, buf: UInt64, count: Int64) -> Int64
+  /// POSIX pread reading at an explicit offset without moving the file cursor.
+  fn posixPread symbol "posix_pread" (fd: Int32, buf: UInt64, count: Int64, offset: Int64) -> Int64
+  /// POSIX pwrite writing at an explicit offset without moving the file cursor.
+  fn posixPwrite symbol "posix_pwrite" (fd: Int32, buf: UInt64, count: Int64, offset: Int64) -> Int64
+  /// POSIX lseek repositioning a file descriptor.
+  fn posixLseek symbol "posix_lseek" (fd: Int32, offset: Int64, whence: Int32) -> Int64
+  /// POSIX fsync flushing file descriptor data to storage.
+  fn posixFsync symbol "posix_fsync" (fd: Int32) -> Int32
+  /// POSIX ftruncate resizing an open file.
+  fn posixFtruncate symbol "posix_ftruncate" (fd: Int32, length: Int64) -> Int32
+  /// POSIX dup duplicating a file descriptor.
+  fn posixDup symbol "posix_dup" (fd: Int32) -> Int32
+  /// POSIX dup2 duplicating a file descriptor to a target descriptor number.
+  fn posixDup2 symbol "posix_dup2" (oldFd: Int32, newFd: Int32) -> Int32
+  /// POSIX pipe creating an anonymous pipe pair.
+  fn posixPipe symbol "posix_pipe" (out readFd: Int32, out writeFd: Int32) -> Int32
+  /// POSIX isatty testing whether a descriptor refers to a terminal.
+  fn posixIsatty symbol "posix_isatty" (fd: Int32) -> Int32
+  /// POSIX access checking path permissions.
+  fn posixAccess symbol "posix_access" (path: Str, mode: Int32) -> Int32
+  /// POSIX unlink removing a directory entry.
+  fn posixUnlink symbol "posix_unlink" (path: Str) -> Int32
+  /// POSIX getpid returning the current process ID.
+  fn posixGetpid symbol "posix_getpid" () -> Int32
+  /// POSIX getppid returning the parent process ID.
+  fn posixGetppid symbol "posix_getppid" () -> Int32
+  /// POSIX getuid returning the real user ID.
+  fn posixGetuid symbol "posix_getuid" () -> Int32
+  /// POSIX geteuid returning the effective user ID.
+  fn posixGeteuid symbol "posix_geteuid" () -> Int32
+  /// POSIX getgid returning the real group ID.
+  fn posixGetgid symbol "posix_getgid" () -> Int32
+  /// POSIX getegid returning the effective group ID.
+  fn posixGetegid symbol "posix_getegid" () -> Int32
+  /// POSIX sysconf querying runtime system configuration values.
+  fn posixSysconf symbol "posix_sysconf" (name: Int32) -> Int64
+  /// POSIX mmap mapping virtual memory pages (0 on MAP_FAILED).
+  fn posixMmap symbol "posix_mmap" (addr: UInt64, length: Int64, prot: Int32, flags: Int32, fd: Int32, offset: Int64) -> UInt64
+  /// POSIX munmap unmapping virtual memory pages.
+  fn posixMunmap symbol "posix_munmap" (addr: UInt64, length: Int64) -> Int32
+  /// POSIX mprotect changing page protection flags.
+  fn posixMprotect symbol "posix_mprotect" (addr: UInt64, length: Int64, prot: Int32) -> Int32
+  /// POSIX msync synchronizing mapped memory with backing storage.
+  fn posixMsync symbol "posix_msync" (addr: UInt64, length: Int64, flags: Int32) -> Int32
+  /// POSIX mlock locking mapped pages in RAM.
+  fn posixMlock symbol "posix_mlock" (addr: UInt64, length: Int64) -> Int32
+  /// POSIX munlock unlocking mapped pages.
+  fn posixMunlock symbol "posix_munlock" (addr: UInt64, length: Int64) -> Int32
+  /// POSIX stat retrieving size, mode, and mtime for a path.
+  fn posixStat symbol "posix_stat" (path: Str, out size: Int64, out mode: Int64, out mtime: Int64) -> Int32
+  /// POSIX fstat retrieving size, mode, and mtime for an open descriptor.
+  fn posixFstat symbol "posix_fstat" (fd: Int32, out size: Int64, out mode: Int64, out mtime: Int64) -> Int32
+  /// POSIX mkdir creating a directory with mode bits.
+  fn posixMkdir symbol "posix_mkdir" (path: Str, mode: Int32) -> Int32
+  /// POSIX chmod changing file mode bits.
+  fn posixChmod symbol "posix_chmod" (path: Str, mode: Int32) -> Int32
+  /// POSIX dlopen opening a shared library (empty path opens the main process).
+  fn posixDlopen symbol "posix_dlopen" (path: Str, flags: Int32) -> UInt64
+  /// POSIX dlsym resolving a symbol address in an open shared library.
+  fn posixDlsym symbol "posix_dlsym" (handle: UInt64, symbol: Str) -> UInt64
+  /// POSIX dlclose releasing a shared library handle.
+  fn posixDlclose symbol "posix_dlclose" (handle: UInt64) -> Int32
+  /// POSIX dlerror retrieving the last dynamic loader error string.
+  fn posixDlerror symbol "posix_dlerror" (out message: Str) -> Int32
+  /// POSIX clock_gettime returning nanoseconds for the given clock ID.
+  fn posixClockGettimeNs symbol "posix_clock_gettime_ns" (clockId: Int32) -> Int64
+  /// POSIX nanosleep suspending the current thread for the given nanoseconds.
+  fn posixNanosleep symbol "posix_nanosleep" (nanos: Int64) -> Int32
+  /// POSIX uname field query (0 sysname, 1 nodename, 2 release, 3 version, 4 machine).
+  fn posixUnameField symbol "posix_uname_field" (field: Int32, out text: Str) -> Int32
+  /// POSIX kill delivering a signal to a process.
+  fn posixKill symbol "posix_kill" (pid: Int32, sig: Int32) -> Int32
+  /// POSIX raise delivering a signal to the calling process.
+  fn posixRaise symbol "posix_raise" (sig: Int32) -> Int32
+  /// POSIX socket creating a socket file descriptor.
+  fn posixSocket symbol "posix_socket" (domain: Int32, kind: Int32, protocol: Int32) -> Int32
+  /// POSIX shutdown disabling sends and/or receives on a socket.
+  fn posixShutdown symbol "posix_shutdown" (fd: Int32, how: Int32) -> Int32
+  /// POSIX poll on a single file descriptor.
+  fn posixPollFd symbol "posix_poll_fd" (fd: Int32, events: Int32, timeoutMs: Int32, out revents: Int32) -> Int32
+  /// POSIX getrlimit retrieving soft and hard resource limits (-1 for infinity).
+  fn posixGetrlimit symbol "posix_getrlimit" (resource: Int32, out cur: Int64, out maxVal: Int64) -> Int32
+  /// POSIX getrusage maximum resident set size in bytes.
+  fn posixMaxRssBytes symbol "posix_max_rss_bytes" () -> Int64
+  /// Nonzero on Apple Darwin platforms.
+  fn darwinAvailable symbol "darwin_available" () -> Int32
+  /// Darwin kqueue descriptor creation.
+  fn darwinKqueue symbol "darwin_kqueue" () -> Int32
+  /// Darwin kevent one-shot readability poll on a file descriptor.
+  fn darwinKeventPollRead symbol "darwin_kevent_poll_read" (kq: Int32, fd: Int32, timeoutMs: Int32) -> Int32
+  /// Darwin mach_absolute_time tick counter.
+  fn darwinMachAbsoluteTime symbol "darwin_mach_absolute_time" () -> UInt64
+  /// Darwin mach_timebase_info numerator and denominator.
+  fn darwinMachTimebase symbol "darwin_mach_timebase" (out numer: UInt32, out denom: UInt32) -> Int32
+  /// Darwin sysctlbyname reading an integer sysctl key.
+  fn darwinSysctlI64 symbol "darwin_sysctl_i64" (name: Str, out value: Int64) -> Int32
+  /// Darwin sysctlbyname reading a string sysctl key.
+  fn darwinSysctlStr symbol "darwin_sysctl_str" (name: Str, out text: Str) -> Int32
+  /// Darwin arc4random 32-bit cryptographically secure random integer.
+  fn darwinArc4random symbol "darwin_arc4random" () -> UInt32
+  /// Darwin arc4random_uniform unbiased random integer below upper.
+  fn darwinArc4randomUniform symbol "darwin_arc4random_uniform" (upper: UInt32) -> UInt32
+  /// Nonzero on Linux platforms.
+  fn linuxAvailable symbol "linux_available" () -> Int32
+  /// Linux epoll_create1 creating an epoll descriptor.
+  fn linuxEpollCreate1 symbol "linux_epoll_create1" (flags: Int32) -> Int32
+  /// Linux epoll_ctl registering, modifying, or removing a descriptor.
+  fn linuxEpollCtl symbol "linux_epoll_ctl" (epfd: Int32, op: Int32, fd: Int32, events: UInt32) -> Int32
+  /// Linux epoll_wait waiting for a single ready event.
+  fn linuxEpollWaitOne symbol "linux_epoll_wait_one" (epfd: Int32, timeoutMs: Int32, out fd: Int32, out events: UInt32) -> Int32
+  /// Linux eventfd creating an event notification descriptor.
+  fn linuxEventfd symbol "linux_eventfd" (initval: UInt32, flags: Int32) -> Int32
+  /// Linux timerfd_create creating a timer descriptor.
+  fn linuxTimerfdCreate symbol "linux_timerfd_create" (clockid: Int32, flags: Int32) -> Int32
+  /// Linux getrandom filling a native buffer with kernel entropy.
+  fn linuxGetrandom symbol "linux_getrandom" (buf: UInt64, len: Int64, flags: UInt32) -> Int64
+  /// Linux memfd_create creating an anonymous in-memory file descriptor.
+  fn linuxMemfdCreate symbol "linux_memfd_create" (name: Str, flags: UInt32) -> Int32
+  /// Linux sysinfo query (0 uptime, 1 totalram, 2 freeram).
+  fn linuxSysinfoField symbol "linux_sysinfo_field" (field: Int32) -> Int64
+  /// Nonzero on FreeBSD, OpenBSD, NetBSD, or DragonFly BSD.
+  fn bsdAvailable symbol "bsd_available" () -> Int32
+  /// BSD kqueue descriptor creation.
+  fn bsdKqueue symbol "bsd_kqueue" () -> Int32
+  /// BSD arc4random 32-bit random integer.
+  fn bsdArc4random symbol "bsd_arc4random" () -> UInt32
+  /// Nonzero on Microsoft Windows platforms.
+  fn winAvailable symbol "win_available" () -> Int32
+  /// Win32 VirtualAlloc reserving or committing virtual memory pages.
+  fn winVirtualAlloc symbol "win_virtual_alloc" (addr: UInt64, size: Int64, allocType: UInt32, protect: UInt32) -> UInt64
+  /// Win32 VirtualFree releasing virtual memory pages.
+  fn winVirtualFree symbol "win_virtual_free" (addr: UInt64, size: Int64, freeType: UInt32) -> Int32
+  /// Win32 VirtualProtect changing page protection flags.
+  fn winVirtualProtect symbol "win_virtual_protect" (addr: UInt64, size: Int64, newProtect: UInt32, out oldProtect: UInt32) -> Int32
+  /// Win32 GetLastError returning the thread's last error code.
+  fn winGetLastError symbol "win_get_last_error" () -> UInt32
+  /// Win32 GetCurrentProcessId returning the current process ID.
+  fn winGetPid symbol "win_get_pid" () -> UInt32
+  /// Win32 LoadLibraryA loading a dynamic library module.
+  fn winLoadLibrary symbol "win_load_library" (name: Str) -> UInt64
+  /// Win32 GetProcAddress resolving an exported symbol address.
+  fn winGetProcAddress symbol "win_get_proc_address" (handle: UInt64, symbol: Str) -> UInt64
+  /// Win32 FreeLibrary unloading a dynamic library module.
+  fn winFreeLibrary symbol "win_free_library" (handle: UInt64) -> Int32
+  /// Win32 QueryPerformanceCounter high-resolution counter tick.
+  fn winQpc symbol "win_qpc" () -> Int64
+  /// Win32 QueryPerformanceFrequency counter ticks per second.
+  fn winQpf symbol "win_qpf" () -> Int64
+  /// Count leading zero bits in a 64-bit unsigned integer.
+  fn archClz64 symbol "arch_clz64" (x: UInt64) -> Int32
+  /// Count trailing zero bits in a 64-bit unsigned integer.
+  fn archCtz64 symbol "arch_ctz64" (x: UInt64) -> Int32
+  /// Count set bits (population count) in a 64-bit unsigned integer.
+  fn archPopcnt64 symbol "arch_popcnt64" (x: UInt64) -> Int32
+  /// Reverse bytes of a 16-bit unsigned integer.
+  fn archBswap16 symbol "arch_bswap16" (x: UInt16) -> UInt16
+  /// Reverse bytes of a 32-bit unsigned integer.
+  fn archBswap32 symbol "arch_bswap32" (x: UInt32) -> UInt32
+  /// Reverse bytes of a 64-bit unsigned integer.
+  fn archBswap64 symbol "arch_bswap64" (x: UInt64) -> UInt64
+  /// Rotate a 64-bit unsigned integer left by r bits.
+  fn archRotl64 symbol "arch_rotl64" (x: UInt64, r: Int32) -> UInt64
+  /// Rotate a 64-bit unsigned integer right by r bits.
+  fn archRotr64 symbol "arch_rotr64" (x: UInt64, r: Int32) -> UInt64
+  /// Reverse all 64 bits of an unsigned integer.
+  fn archBitrev64 symbol "arch_bitrev64" (x: UInt64) -> UInt64
+  /// Emit an atomic memory fence (0 acquire, 1 release, 2 acq_rel, 3 seq_cst).
+  fn archFence symbol "arch_fence" (order: Int32) -> ()
+  /// Emit a processor spin-wait hint (pause on x86, yield on AArch64).
+  fn archCpuRelax symbol "arch_cpu_relax" () -> ()
+  /// Runtime CPU instruction-set feature bitmask.
+  fn archFeatures symbol "arch_features" () -> UInt64
+  /// Estimated L1 data cache line size in bytes for the target CPU.
+  fn archCacheLineSize symbol "arch_cache_line_size" () -> Int32
+}
+
+/// Convert a 32-bit signed integer to `Int`.
+export fn i32ToInt(x: Int32) -> Int {
+  Option.unwrapOr(convertInteger[Int](x), 0)
+}
+
+/// Convert `Int` to a 32-bit signed integer, saturating to 0 if out of range.
+export fn intToI32(x: Int) -> Int32 {
+  Option.unwrapOr(convertInteger[Int32](x), 0i32)
+}
+
+/// Convert a 64-bit signed integer to `Int`.
+export fn i64ToInt(x: Int64) -> Int {
+  Option.unwrapOr(convertInteger[Int](x), 0)
+}
+
+/// Convert `Int` to a 64-bit signed integer.
+export fn intToI64(x: Int) -> Int64 {
+  Option.unwrapOr(convertInteger[Int64](x), 0i64)
+}
+
+/// Convert a 32-bit unsigned integer to `Int`.
+export fn u32ToInt(x: UInt32) -> Int {
+  Option.unwrapOr(convertInteger[Int](x), 0)
+}
+
+/// Convert a 64-bit unsigned integer to `Int`.
+export fn u64ToInt(x: UInt64) -> Int {
+  Option.unwrapOr(convertInteger[Int](x), 0)
+}
+
+/// Convert `Int` to a 64-bit unsigned integer.
+export fn intToU64(x: Int) -> UInt64 {
+  Option.unwrapOr(convertInteger[UInt64](x), 0u64)
+}
+
+/// Unwrap an optional C string returned from an `out Str` foreign parameter.
+export fn optStr(x: Option[Str]) -> Str {
+  Option.unwrapOr(x, "")
+}
+
+/// Capture the current thread's native errno as a SysError.
+export fn lastErrno() -> SysError {
+  unsafe(foreign) {
+    let code = errnoGet()
+    let pair = strerrorRaw(code)
+    Errno(i32ToInt(code), Option.unwrapOr(pair[1], ""))
+  }
+}

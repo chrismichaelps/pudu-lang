@@ -1,0 +1,31 @@
+@since("0.1.5")
+module Std.C.Stdckdint
+
+import Std.Sys.Native as Sys
+
+/// Result of a C23 `<stdckdint.h>` checked integer arithmetic operation.
+export type CheckedInt = { value: Int, overflowed: Bool }
+
+/// Checked signed 64-bit addition (`ckd_add`).
+export fn ckdAdd(a: Int, b: Int) -> CheckedInt {
+  unsafe(foreign) {
+    let (ovf, res) = Sys.ckdAddI64(Sys.intToI64(a), Sys.intToI64(b))
+    CheckedInt{value: Sys.i64ToInt(res), overflowed: ovf != 0i32}
+  }
+}
+
+/// Checked signed 64-bit subtraction (`ckd_sub`).
+export fn ckdSub(a: Int, b: Int) -> CheckedInt {
+  unsafe(foreign) {
+    let (ovf, res) = Sys.ckdSubI64(Sys.intToI64(a), Sys.intToI64(b))
+    CheckedInt{value: Sys.i64ToInt(res), overflowed: ovf != 0i32}
+  }
+}
+
+/// Checked signed 64-bit multiplication (`ckd_mul`).
+export fn ckdMul(a: Int, b: Int) -> CheckedInt {
+  unsafe(foreign) {
+    let (ovf, res) = Sys.ckdMulI64(Sys.intToI64(a), Sys.intToI64(b))
+    CheckedInt{value: Sys.i64ToInt(res), overflowed: ovf != 0i32}
+  }
+}

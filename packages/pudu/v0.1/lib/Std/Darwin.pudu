@@ -1,0 +1,108 @@
+@since("0.1.5")
+module Std.Darwin
+
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError, Unavailable}
+
+/// Numerator and denominator ratio for `mach_absolute_time` tick conversion.
+export type MachTimebase = { numer: Int, denom: Int }
+
+/// Whether Apple Darwin / macOS system interfaces are available on this host.
+export fn isAvailable() -> Bool {
+  unsafe(foreign) {
+    Sys.darwinAvailable() != 0i32
+  }
+}
+
+/// Create a Darwin kernel event queue descriptor via `kqueue`.
+export fn kqueue() -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.darwinAvailable() == 0i32 {
+      Err(Unavailable("Darwin kqueue"))
+    } else {
+      let kq = Sys.darwinKqueue()
+      if kq < 0i32 { Err(Sys.lastErrno()) } else { Ok(Sys.i32ToInt(kq)) }
+    }
+  }
+}
+
+/// Poll a file descriptor for readability on `kq` via one-shot `kevent`.
+export fn keventPollRead(kq: Int, fd: Int, timeoutMs: Int) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.darwinAvailable() == 0i32 {
+      Err(Unavailable("Darwin kevent"))
+    } else {
+      let n = Sys.darwinKeventPollRead(Sys.intToI32(kq), Sys.intToI32(fd), Sys.intToI32(timeoutMs))
+      if n < 0i32 { Err(Sys.lastErrno()) } else { Ok(Sys.i32ToInt(n)) }
+    }
+  }
+}
+
+/// Read the Darwin monotonic tick counter via `mach_absolute_time`.
+export fn machAbsoluteTime() -> Result[UInt64, SysError] {
+  unsafe(foreign) {
+    if Sys.darwinAvailable() == 0i32 {
+      Err(Unavailable("Darwin mach_absolute_time"))
+    } else {
+      Ok(Sys.darwinMachAbsoluteTime())
+    }
+  }
+}
+
+/// Read the Mach timebase ratio via `mach_timebase_info`.
+export fn machTimebase() -> Result[MachTimebase, SysError] {
+  unsafe(foreign) {
+    if Sys.darwinAvailable() == 0i32 {
+      Err(Unavailable("Darwin mach_timebase_info"))
+    } else {
+      let (rc, num, den) = Sys.darwinMachTimebase()
+      if rc != 0i32 { Err(Sys.lastErrno()) } else { Ok(MachTimebase{numer: Sys.u32ToInt(num), denom: Sys.u32ToInt(den)}) }
+    }
+  }
+}
+
+/// Read a signed integer kernel parameter via Darwin `sysctlbyname`.
+export fn sysctlInt(name: Str) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.darwinAvailable() == 0i32 {
+      Err(Unavailable("Darwin sysctlbyname"))
+    } else {
+      let (rc, val) = Sys.darwinSysctlI64(name)
+      if rc != 0i32 { Err(Sys.lastErrno()) } else { Ok(Sys.i64ToInt(val)) }
+    }
+  }
+}
+
+/// Read a string kernel parameter via Darwin `sysctlbyname`.
+export fn sysctlStr(name: Str) -> Result[Str, SysError] {
+  unsafe(foreign) {
+    if Sys.darwinAvailable() == 0i32 {
+      Err(Unavailable("Darwin sysctlbyname"))
+    } else {
+      let (rc, text) = Sys.darwinSysctlStr(name)
+      if rc != 0i32 { Err(Sys.lastErrno()) } else { Ok(Sys.optStr(text)) }
+    }
+  }
+}
+
+/// Generate a 32-bit cryptographically secure random integer via `arc4random`.
+export fn arc4random() -> Result[UInt32, SysError] {
+  unsafe(foreign) {
+    if Sys.darwinAvailable() == 0i32 {
+      Err(Unavailable("Darwin arc4random"))
+    } else {
+      Ok(Sys.darwinArc4random())
+    }
+  }
+}
+
+/// Generate an unbiased random integer below `upperBound` via `arc4random_uniform`.
+export fn arc4randomUniform(upperBound: UInt32) -> Result[UInt32, SysError] {
+  unsafe(foreign) {
+    if Sys.darwinAvailable() == 0i32 {
+      Err(Unavailable("Darwin arc4random_uniform"))
+    } else {
+      Ok(Sys.darwinArc4randomUniform(upperBound))
+    }
+  }
+}
