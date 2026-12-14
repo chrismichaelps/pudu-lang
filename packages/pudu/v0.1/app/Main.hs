@@ -81,6 +81,7 @@ import Pudu.Cli.Progress
   , writeBuildRefusal
   )
 import Pudu.Backend.Toolchain.HostSources (liveScreenSource)
+import Pudu.Backend.Toolchain.Android (applicationPackage)
 import Pudu.Backend.Toolchain.App (AppRequest (..), BuildPhase (..), bundleIdentifier, compileAppWith)
 import Pudu.Backend.Toolchain.Assets (assetDirectory)
 import Pudu.Backend.Permissions (PermissionProblem (..), requestedKinds, settlePermissions)
@@ -628,7 +629,7 @@ runAndroidAction style launch rest = case liveOption launch rest >>= \(live, giv
       manifest <- maybe (pure emptyManifest) readManifest mRoot
       let fallback = defaultIdentity appNameText (bundleIdentifier appNameText)
           identified = settleIdentity fallback (manifestAppLines manifest)
-          bundleId = Text.unpack (identityIdentifier (either (const fallback) id identified))
+          bundleId = Text.unpack (applicationPackage appNameText (either (const fallback) id identified))
           adbPrefix = maybe [] (\s -> ["-s", s]) mSerial
       TextIO.hPutStrLn stderr ("▸ Installing " <> Text.pack outPath <> " on Android device...")
       installCode <- runToolSync "adb" (adbPrefix <> ["install", "-r", outPath])
