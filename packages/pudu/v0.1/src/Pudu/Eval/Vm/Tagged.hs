@@ -809,6 +809,28 @@ emitStmtExpr outerKeys layout located@(Located _ expr) st = case expr of
               let st2 = tEmit Nothing opMov (fromIntegral pos) rVal 0 st1
                   w' = if Set.member nm outerKeys then Set.insert nm (tWrites st2) else tWrites st2
                in Just st2{tWrites = w'}
+  WhileExpression Nothing cond body -> do
+    let prevBreaks = tBreaks st
+        prevContinues = tContinues st
+        prevCtrl = tAllowCtrl st
+        st0 = st{tBreaks = [], tContinues = [], tAllowCtrl = True}
+        loopHead = tPc st0
+    test <- emitExpr outerKeys layout cond st0
+    case test of
+      Just (rCond, KindBool, st1) -> do
+        let jzPc = tPc st1
+            st2 = tEmit Nothing opJz 0 rCond 0 st1
+        ran <- emitBlock outerKeys layout body st2
+        pure $ do
+          (_, st3) <- ran
+          let backPc = tPc st3
+              st4 = tEmit (Just (locatedSpan located)) opLoopBack 0 0 (fromIntegral loopHead) st3
+              exitPc = tPc st4
+              st5 = tPatchJump jzPc opJz rCond exitPc st4
+              st6 = foldl (\acc pc -> tPatchJump pc opJmp 0 exitPc acc) st5 (tBreaks st5)
+              st7 = foldl (\acc pc -> tPatchJump pc opJmp 0 backPc acc) st6 (tContinues st6)
+          pure st7{tBreaks = prevBreaks, tContinues = prevContinues, tAllowCtrl = prevCtrl}
+      _ -> pure Nothing
   IfExpression cond thenBlk mElse -> do
     test <- emitExpr outerKeys layout cond st
     case test of

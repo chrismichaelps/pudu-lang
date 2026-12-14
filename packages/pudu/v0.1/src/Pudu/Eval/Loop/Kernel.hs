@@ -585,6 +585,7 @@ readsOf (Located _ expression) = case expression of
   MultiIndexExpression target indices -> foldMap readsOf (target : indices)
   BlockExpression block -> readsOfBlock block
   IfExpression condition thenBlock elseBranch -> readsOf condition <> readsOfBlock thenBlock <> maybe Set.empty readsOf elseBranch
+  WhileExpression _ condition body -> readsOf condition <> readsOfBlock body
   _ -> Set.empty
 
 readsOfBlock :: Located Block -> Set Text

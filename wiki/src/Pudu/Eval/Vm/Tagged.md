@@ -73,8 +73,11 @@ classifyValue :: Value -> Maybe TaggedKind
 ## Failures and negative logic
 
 Any unsupported expression, non-`Float64` float width, non-platform integer
-kind, `return`, nested loop, or function call rejects the region at plan time
-and falls back cleanly to the boxed kernel or general evaluator.
+kind, `return`, labeled break/continue, or effectful call rejects the region
+at plan time and falls back cleanly to the boxed kernel or general evaluator.
+Nested unlabeled `while` loops inside a tagged region lower inline with scoped
+`break`/`continue` patch lists so multi-dimensional loops stay inside the ARM64
+JIT without crossing the FFI boundary per outer iteration.
 
 ## Dependencies and consumers
 
