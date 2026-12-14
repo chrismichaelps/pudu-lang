@@ -194,19 +194,28 @@ export fn copyFromBytes(dst: RawPtr, bytes: Bytes) -> Result[Int, SysError] {
 
 /// Copy `count` bytes out of native memory starting at `src` into Pudu `Bytes`.
 export fn copyToBytes(src: RawPtr, count: Int) -> Result[Bytes, SysError] {
-  unsafe(foreign) {
-    if count < 0 || (count > 0 && isNull(src)) {
-      Err(InvalidArg("invalid native buffer read"))
-    } else {
-      let (rc, hex) = Sys.ptrReadHex(src.address, Sys.intToI64(count))
-      if rc != 0i32 {
-        Err(Sys.lastErrno())
-      } else {
+  if count < 0 || (count > 0 && isNull(src)) {
+    Err(InvalidArg("invalid native buffer read"))
+  } else if count == 0 {
+    Ok(bytesOf([]))
+  } else {
+    unsafe(foreign) {
+      var out: Array[UInt8] = []
+      var done = 0
+      while done < count {
+        let rem = count - done
+        let step = if rem > 4096 { 4096 } else { rem }
+        let (rc, hex) = Sys.ptrReadHex(src.address + Sys.intToU64(done), Sys.intToI64(step))
+        if rc != 0i32 { return Err(Sys.lastErrno()) }
         match Hex.decode(Sys.optStr(hex)) {
-          case Some(b) => Ok(bytesOf(b))
-          case None => Err(Errno(0, "hex decode failed"))
+          case Some(chunk) => {
+            for b in chunk { out = out.push(b) }
+          }
+          case None => { return Err(Errno(0, "hex decode failed")) }
         }
+        done = done + step
       }
+      Ok(bytesOf(out))
     }
   }
 }

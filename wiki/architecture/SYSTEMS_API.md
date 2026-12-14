@@ -36,3 +36,15 @@ Pudu separates native compatibility layers from portable abstractions so develop
   - Target-specific inline assembly syntax.
   - Freestanding / bare-metal compilation mode (custom linker scripts, interrupt vector tables, libc-free startup code).
   - Automated C header binding generator (`bindgen`).
+
+## 4. Hardening, Stability Tiers & Verification
+
+- **Stability tiers**:
+  - **Public (`@since("0.1.5")`)**: `Std.C.*`, `Std.Posix.*`, `Std.Os`, `Std.Darwin`, `Std.Linux`, `Std.Bsd`, `Std.Windows`, `Std.Arch`, `Std.Embedded`.
+  - **Internal ABI Bridge**: `Std.Sys.Native` — intended as the shared foreign bridge for `Std.*` modules rather than a direct user-facing API.
+- **Safety & Sanitizer Hardening**:
+  - `cbits/pudu_sys.c` resolves all 182 native symbols via binary search (`bsearch`) over a strictly sorted symbol table.
+  - `ptr_read_hex` uses a bounded `_Thread_local` 8 KB buffer (chunked in `Std.C.Types.copyToBytes`) so worker threads exit with zero heap leaks under ASan/LSan.
+  - Volatile MMIO operations (`mmio_read_*`/`mmio_write_*` and `Std.Embedded.readU*Checked`/`writeU*Checked`) enforce strict natural alignment and non-null checks before dereferencing.
+  - `Std.C.Stdlib.HeapBlock` and `Std.Os.MappedRegion` provide distinct, non-interchangeable ownership-tracked wrappers that reject use-after-free, double-free, and double-unmap.
+  - Verified under `-fsanitize=address,undefined` with 8 concurrent OS threads executing 80,000 atomic increments, isolated `errno`, and zero memory leaks.

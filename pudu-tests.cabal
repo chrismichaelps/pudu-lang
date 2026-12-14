@@ -224,6 +224,7 @@ test-suite pudu-test
     Pudu.Eval.MutexSpec
     Pudu.Eval.TextViewSpec
     Pudu.Eval.VmDifferentialSpec
+    Pudu.Eval.SystemsApiSpec
     Pudu.DocSpec
     Pudu.Doc.LifecycleSpec
     Pudu.Repl.AnswerSpec

@@ -139,3 +139,69 @@ export fn clearBits32(reg: MmioReg, mask: UInt32) -> UInt32 {
     next
   }
 }
+
+/// Whether `reg` is aligned to `alignment` bytes (power of two).
+export fn isAligned(reg: MmioReg, alignment: Int) -> Bool {
+  if alignment <= 0 || (alignment & (alignment - 1)) != 0 {
+    false
+  } else {
+    (reg.address & Sys.intToU64(alignment - 1)) == 0u64
+  }
+}
+
+/// Alignment-checked volatile 16-bit MMIO register read.
+export fn readU16Checked(reg: MmioReg) -> Result[UInt16, SysError] {
+  if reg.address == 0u64 || (reg.address & 1u64) != 0u64 {
+    Err(InvalidArg("unaligned or null 16-bit MMIO address"))
+  } else {
+    Ok(readU16(reg))
+  }
+}
+
+/// Alignment-checked volatile 32-bit MMIO register read.
+export fn readU32Checked(reg: MmioReg) -> Result[UInt32, SysError] {
+  if reg.address == 0u64 || (reg.address & 3u64) != 0u64 {
+    Err(InvalidArg("unaligned or null 32-bit MMIO address"))
+  } else {
+    Ok(readU32(reg))
+  }
+}
+
+/// Alignment-checked volatile 64-bit MMIO register read.
+export fn readU64Checked(reg: MmioReg) -> Result[UInt64, SysError] {
+  if reg.address == 0u64 || (reg.address & 7u64) != 0u64 {
+    Err(InvalidArg("unaligned or null 64-bit MMIO address"))
+  } else {
+    Ok(readU64(reg))
+  }
+}
+
+/// Alignment-checked volatile 16-bit MMIO register write.
+export fn writeU16Checked(reg: MmioReg, value: UInt16) -> Result[(), SysError] {
+  if reg.address == 0u64 || (reg.address & 1u64) != 0u64 {
+    Err(InvalidArg("unaligned or null 16-bit MMIO address"))
+  } else {
+    writeU16(reg, value)
+    Ok(())
+  }
+}
+
+/// Alignment-checked volatile 32-bit MMIO register write.
+export fn writeU32Checked(reg: MmioReg, value: UInt32) -> Result[(), SysError] {
+  if reg.address == 0u64 || (reg.address & 3u64) != 0u64 {
+    Err(InvalidArg("unaligned or null 32-bit MMIO address"))
+  } else {
+    writeU32(reg, value)
+    Ok(())
+  }
+}
+
+/// Alignment-checked volatile 64-bit MMIO register write.
+export fn writeU64Checked(reg: MmioReg, value: UInt64) -> Result[(), SysError] {
+  if reg.address == 0u64 || (reg.address & 7u64) != 0u64 {
+    Err(InvalidArg("unaligned or null 64-bit MMIO address"))
+  } else {
+    writeU64(reg, value)
+    Ok(())
+  }
+}
