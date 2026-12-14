@@ -192,3 +192,33 @@ runner preserves the host executable's process and publication contracts.
   went from about 92–104 s to 50 s.
 
 The unit pass itself is [[Toolchain Split]].
+
+## Desktop targets (#1190)
+
+`ToolchainRequest` gains `toolchainTarget :: Maybe DesktopTarget` ([[Backend Desktop Target]]).
+`Nothing` is the host build, unchanged. A `Just` target names a triple and its platform
+record; the compiler is still started only here.
+
+- `PUDU_CC` is used as given. The desktop guard ([[Backend Desktop Target]]) ends the unit
+  with `#error` when that compiler does not build for the triple, so a host compiler named
+  for a foreign target fails the build rather than publishing a host executable.
+- Without `PUDU_CC`, the candidates of `compilerCandidates` are tried in order, each found
+  on `PATH`. When none is found the build refuses with `E6002`, naming every candidate
+  looked for. Nothing is installed and no package manager is consulted.
+- Link flags, host sources and unit splitting follow the target platform record, never the
+  machine running the compiler. A Windows target keeps the MinGW link without the math and
+  thread libraries.
+- The TLS library of another target is asked of `<triple>-pkg-config`; the host's
+  description is never read for it ([[Native Host TLS]]).
+- The compiler arguments and the guard are part of the cache key ([[Backend Toolchain Cache]]),
+  so a build for one triple never reuses an executable from another.
+
+### Resolved Grill Log
+
+- **Q:** Why guard a `PUDU_CC` the user set? **A:** The user named it, but the tool cannot
+  know which triple it builds for. A host compiler would silently produce a host binary, so
+  the guard is the check that turns a wrong compiler into a refusal. _Rejected:_ trusting
+  `PUDU_CC` without a guard ([[ADR-0035-desktop-target-triples]]).
+- **Q:** Why does discovery refuse instead of falling back to `cc`? **A:** A plain `cc` is
+  a candidate only when it shares the target's system and architecture. Otherwise it would
+  build for the host, so falling back to it is the silent wrong-binary case.

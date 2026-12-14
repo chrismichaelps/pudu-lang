@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-14 — Desktop target triples and settled system constants (#1190)
+
+- [[Backend Desktop Target]], [[Backend Desktop Target Tests]], [[cross-targets]], and [[ADR-0035-desktop-target-triples]]: add the closed set of eight desktop triples with their aliases and four prebuilt platform records, the guard that ends a unit when the compiler's predefined macros do not match its triple, and the compiler candidate list. `pudu build --native --target <triple>` writes a desktop executable, with `.exe` for Windows.
+- [[Pudu Sys Constants]] and [[Backend Emit Foreign Settled]]: move the system constant tables into `cbits/sys/pudu_sys_constants.h` as inline functions. Native builds settle them from the target's headers, so a constants-only program needs no loader or bridge unit; the interpreter keeps the same functions through its symbol table. The bridge resolves 183 symbols.
+- [[Backend Toolchain]], [[Native Toolchain Host Sources]], [[Backend Emit Foreign]], [[Pudu CLI]], [[Deployment Targets]], [[SYSTEMS_API]], and [[Native Mobile Targets]]: a toolchain request names an optional desktop target. `PUDU_CC` is guarded, no candidate is refused with `E6002`, link flags, host sources and splitting follow the target platform, and the cache key includes the compiler arguments and the guard.
+
 ## 2026-12-13 — Interpreter frame/capture/slot optimizations, linearizable concurrency API, and Std.Types.Concurrent
 
 - [[Std List]], [[Std Text]], [[Eval Vm Tagged]], [[Test Eval Vm Differential]], and `cbits/vm/`: add `rotateLeft`, `rotateRight`, `swap`, `dedupAdjacent`, `adjacentPairs`, `prefixSums`, `adjacentDifferences`, `findLast`, `findLastIndex`, and `nextPermutation` to `Std.List`; add `commonSuffix` and `levenshtein` to `Std.Text`; add `PUDU_OP_FSQRT`, `PUDU_OP_FABS`, `PUDU_OP_ARRAY_PUSH`, `PUDU_OP_MAKE_VARIANT`, `PUDU_OP_GET_TAG`, and `PUDU_OP_GET_PAYLOAD` opcodes with native ARM64 JIT emission, upgrade `pudu_vm_jit_exec_tagged` to frequency-ranked 32-register hardware allocation (`x0..x15` + `d0..d7,d16..d23`), add direct x86_64 Tier-2 loop JIT backend (`cbits/vm/pudu_vm_jit_x64.h`), lower `List.set(&arr, i, v)` and `arr = arr.push(v)` in `Pudu.Eval.Vm.Tagged`, and extend `Pudu.Eval.VmDifferentialSpec`.
