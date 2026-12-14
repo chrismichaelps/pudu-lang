@@ -6,6 +6,7 @@ module Pudu.Eval.Vm.Tagged
   , TaggedRegion
   , classifyValue
   , executeTaggedRegion
+  , planTaggedForArray
   , planTaggedForRange
   , planTaggedInfiniteLoop
   , planTaggedWhile
@@ -237,6 +238,54 @@ finishRegion sp layout st
             , trWrittenNames = tWrites st
             , trConsts = consts
             }
+
+planTaggedForArray
+  :: Span -> Map Text (Int, TaggedKind) -> Maybe Text -> TaggedKind -> Located Block
+  -> Evaluator (Maybe TaggedRegion)
+planTaggedForArray sp layout mVar elemKind body =
+  case setup of
+    Nothing -> pure Nothing
+    Just (rArr, rIdx, rLen, rStep, st0) -> do
+      let outerKeys = Map.keysSet layout
+          loopHead = tPc st0
+      case tAlloc st0 of
+        Nothing -> pure Nothing
+        Just (rCmp, st1) -> do
+          let st2 = tEmit Nothing opCmpLt rCmp rIdx rLen st1
+              jzPc = tPc st2
+              st3 = tEmit Nothing opJz 0 rCmp 0 st2
+          case mVar of
+            Nothing -> do
+              ran <- emitBlock outerKeys layout body st3
+              pure (finishForArray sp layout loopHead jzPc rCmp rIdx rStep =<< ran)
+            Just nm -> case tAlloc st3 of
+              Nothing -> pure Nothing
+              Just (rElem, st4) -> do
+                let st5 = tEmit (Just sp) opArrayGet rElem rArr rIdx st4
+                    bodyLayout = Map.insert nm (fromIntegral rElem, elemKind) layout
+                ran <- emitBlock outerKeys bodyLayout body st5
+                pure (finishForArray sp layout loopHead jzPc rCmp rIdx rStep =<< ran)
+ where
+  setup = do
+    let rArr = fromIntegral (Map.size layout) :: Word16
+        initSt = initTState (Map.size layout + 1)
+    (rZero, s1) <- tConst (CInt 0) initSt
+    (rIdx, s2) <- tAlloc s1
+    let s3 = tEmit Nothing opMov rIdx rZero 0 s2
+    (rLen, s4) <- tAlloc s3
+    let s5 = tEmit (Just sp) opArrayLen rLen rArr 0 s4
+    (rStep, s6) <- tConst (CInt 1) s5
+    pure (rArr, rIdx, rLen, rStep, s6)
+  finishForArray sp' lay' loopHead' jzPc' rCmp' rIdx' rStep' (_, st4) =
+    let stepPc = tPc st4
+        st5 = tEmit (Just sp') opAdd rIdx' rIdx' rStep' st4
+        st6 = tEmit (Just sp') opLoopBack 0 0 (fromIntegral loopHead') st5
+        haltPc = tPc st6
+        st7 = tEmit Nothing opHalt 0 0 0 st6
+        st8 = tPatchJump jzPc' opJz rCmp' haltPc st7
+        st9 = foldl (\acc pc -> tPatchJump pc opJmp 0 haltPc acc) st8 (tBreaks st8)
+        st10 = foldl (\acc pc -> tPatchJump pc opJmp 0 stepPc acc) st9 (tContinues st9)
+     in finishRegion sp' lay' st10
 
 planTaggedInfiniteLoop
   :: Span -> Map Text (Int, TaggedKind) -> Located Block

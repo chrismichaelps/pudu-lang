@@ -35,7 +35,7 @@ import Pudu.Eval.Env
   , withFrame
   )
 import Pudu.Eval.Keyed (mapEntries, setMembers)
-import Pudu.Eval.Loop.Kernel (pureForRange, pureInfiniteLoop, pureLoop)
+import Pudu.Eval.Loop.Kernel (pureForArray, pureForRange, pureInfiniteLoop, pureLoop)
 import Pudu.Eval.Match (matchPattern)
 import Pudu.Eval.DeclaredOwner (declaredOwner)
 import Pudu.Eval.Operator (nominalNameOf)
@@ -159,12 +159,18 @@ evaluateLoop needs spanValue label body = do
 evaluateFor :: LoopNeeds -> Span -> Maybe Text -> Located Pattern -> Value -> Located Block -> Evaluator Value
 evaluateFor needs spanValue label binder iterated body = do
   fast <- case (iterated, locatedValue binder) of
-    (RangeValue (Just low) inclusive (Just high), BindingPattern (Located _ name)) -> do
+    (RangeValue (Just low) inclusive (Just high), BindingPattern (Located _ name)) | label == Nothing -> do
       releasing <- dropping
       if releasing then pure Nothing else pureForRange spanValue (Just name) low high inclusive body
-    (RangeValue (Just low) inclusive (Just high), WildcardPattern) -> do
+    (RangeValue (Just low) inclusive (Just high), WildcardPattern) | label == Nothing -> do
       releasing <- dropping
       if releasing then pure Nothing else pureForRange spanValue Nothing low high inclusive body
+    (ArrayValue _, BindingPattern (Located _ name)) | label == Nothing -> do
+      releasing <- dropping
+      if releasing then pure Nothing else pureForArray spanValue (Just name) iterated body
+    (ArrayValue _, WildcardPattern) | label == Nothing -> do
+      releasing <- dropping
+      if releasing then pure Nothing else pureForArray spanValue Nothing iterated body
     _ -> pure Nothing
   case fast of
     Just native -> native

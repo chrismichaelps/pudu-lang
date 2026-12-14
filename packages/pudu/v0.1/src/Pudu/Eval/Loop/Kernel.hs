@@ -1,5 +1,5 @@
 {-| @Eval.Loop.Kernel — complete pure regions and bounded closed function calls. -}
-module Pudu.Eval.Loop.Kernel (pureForRange, pureInfiniteLoop, pureLoop) where
+module Pudu.Eval.Loop.Kernel (pureForArray, pureForRange, pureInfiniteLoop, pureLoop) where
 
 import Data.Int (Int64)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -160,6 +160,48 @@ pureForRange spanValue mVar low high inclusive body
         commit env
   runUnboxedOnly region ints = Evaluator $ \env -> do
     outcome <- Unboxed.executeRegion region env ints (not (envEffects env))
+    case outcome of
+      Left stopped -> pure stopped
+      Right finals -> do
+        let Evaluator commit = mapM_ (\(name, value) -> updateExisting name value) finals >> pure UnitValue
+        commit env
+  boundIn [] _ = pure False
+  boundIn (frame : rest) name = do
+    found <- frameLookup name frame
+    case found of
+      Just _ -> pure True
+      Nothing -> boundIn rest name
+
+{-| Plan and run a pure `for x in arr` loop directly on the C11/ARM64 tagged VM
+    when `arr` is a homogeneous scalar array and all outer bindings classify cleanly. -}
+pureForArray
+  :: Span -> Maybe Text -> Value -> Located Block
+  -> Evaluator (Maybe (Evaluator Value))
+pureForArray spanValue mVar arrVal body =
+  case Tagged.classifyValue arrVal of
+    Just (Tagged.KindArray elemKind) -> do
+      values <- mapM lookupName names
+      case sequence values of
+        Nothing -> pure Nothing
+        Just initial -> case traverse Tagged.classifyValue initial of
+          Nothing -> pure Nothing
+          Just kinds -> do
+            let tLayout = Map.fromList (zip names (zip [0 ..] kinds))
+            planned <- Tagged.planTaggedForArray spanValue tLayout mVar elemKind body
+            case planned of
+              Nothing -> pure Nothing
+              Just region -> Evaluator $ \env -> do
+                writable <- mapM (boundIn (envFrames env)) (Set.toList (Tagged.taggedWrittenNames region))
+                if and writable
+                  then pure (Done (Just (runTaggedOnly region (initial ++ [arrVal]))) env)
+                  else pure (Done Nothing env)
+    _ -> pure Nothing
+ where
+  rawNames = readsOfBlock body
+  outerNames = maybe rawNames (`Set.delete` rawNames) mVar
+  names = Set.toAscList outerNames
+  runTaggedOnly region initial = Evaluator $ \env -> do
+    outcome <- Tagged.executeTaggedRegion region env initial (not (envEffects env))
     case outcome of
       Left stopped -> pure stopped
       Right finals -> do
