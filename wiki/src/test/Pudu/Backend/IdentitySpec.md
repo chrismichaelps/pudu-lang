@@ -37,6 +37,7 @@ Depends on [[Pudu Backend Identity]], [[Backend Toolchain Android]] for `package
 
 - **Q:** Why check the refusals as one exact list with keys and lines? **A:** The diagnostic prints the key and the line, so a test that counted refusals would pass with the wrong line. Each refusal is a different rule, and the exact list shows each rule catches its own value.
 - **Q:** Why check the Android package by its text rather than by the identity alone? **A:** A declared identifier with a hyphen is not a legal Android package segment. The underscore rule is only visible in the written package, and the package is what the device installs under.
+- **Q:** Why check the package through the same function the install and open command use? **A:** Two derivations disagreed on capital letters and dashes, so the launched package differed from the installed one (#1203). Property 3 and property 4 pin the package that `applicationPackage` returns for both the manifest and the command.
 - **Q:** Why check that an undeclared application leaves no placeholder? **A:** The Android manifest is a template with `PUDU_` markers. A marker left in the output would install an application with a literal placeholder for its name or version, and the build would still succeed.
 
 ## Referenced by

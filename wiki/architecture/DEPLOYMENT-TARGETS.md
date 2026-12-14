@@ -112,6 +112,24 @@ program's bytes for ever. Building twice would double the file. So a bundle alre
 removed first, and building onto a bare runtime and onto a freshly built artefact answer the same
 bytes.
 
+## Building natively for another desktop system (#1190)
+
+`pudu build <file> --native --target <triple>` builds an executable for one of eight desktop triples
+(Linux glibc and musl, macOS and Windows, on arm64 and x86_64). The compiler probes each candidate
+with a small C unit that only a compiler building for the triple accepts. A candidate that refuses is
+passed over; a `PUDU_CC` that refuses fails the build and is named in the message. When no candidate is
+accepted the build refuses and lists what it looked for, so it never falls back to a host compiler that
+would build for the host. Nothing installs a cross compiler or a system header: the machine needs the
+target's compiler, and for TLS the pkg-config description of the target (the machine's own for its own
+architecture). Constants the system bridge provides are settled by the target's own headers, so a program
+that uses only them needs no loader.
+
+Limit: the network, process and TLS runtime C uses POSIX headers, so a program that reaches it does not
+build for the Windows triples. Constants, text, numbers and files of the C library do build for them.
+
+The names and their rules are in [[ADR-0035-desktop-target-triples]]. The runtime-pack path above remains the
+way to produce a Linux artefact from another machine without a cross compiler.
+
 ## What a bundle needs where it runs
 
 A bundle writes its modules — the standard library among them — to a temporary directory each time it

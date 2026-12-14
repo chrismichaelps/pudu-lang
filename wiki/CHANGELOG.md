@@ -21,6 +21,21 @@ tags: [changelog]
 - [[pudu-ios-window-scene]] (new), [[iOS Host Adapter]], [[pudu-ios-system]], [[Backend Toolchain App]], [[Native Toolchain Host Sources]], [[pudu-cabal]], and [[Native App Tests]]: the iOS host adopts the scene life cycle, which UIKit requires of applications built with the iOS 27 SDK. `pudu_ios_window_scene.h` holds `pudu_open_link`, `pudu_open_activity`, `pudu_open_shortcut` and `PuduSceneDelegate`, with one window scene. Kept state is restored from the scene's restoration activity instead of the application delegate's coder methods. The generated `Info.plist` declares `UIApplicationSceneManifest` with one scene. The deployment target stays at iOS 15. Refs #1195.
 - [[pudu-ios-scene]]: `pudu_observe_lifecycle` reports FOREGROUND only after a BACKGROUND, because the scene life cycle posts will-enter-foreground at launch too. The launch announcement is not queued. Refs #1195.
 
+## 2026-12-14 — Android package identity from one function
+
+- #1203: [[Backend Toolchain Android]] `applicationPackage label identity` derives the package for both the manifest and the command that installs and opens the application, so `pudu android run` opens the package the manifest installs (`org.pudu.counter`, not `org.pudu.Counter`). Covered by [[Identity Spec]].
+
+## 2026-12-14 — Mobile builds carry the systems shim (#1192)
+
+- [[Backend Toolchain Shims]], [[Backend Toolchain Library]], [[Backend Toolchain Android]], [[Backend Toolchain Process]], [[Native Toolchain Host Sources]], and [[Backend Native Target Tests]]: move the portable C shims into a table of prebuilt records, each compiled to one object by the target's compiler and cached by content. Programs using the systems library link on iOS and Android, and Android static libraries carry the database shim. `invoke` is shared by the mobile builders, and `stageSources` writes packaged files at their relative paths.
+- [[Backend Toolchain Shims]]: the systems shim compiles at Android API level 24. The UTC timespec reads `clock_gettime(CLOCK_REALTIME)` and `getrandom` goes through `syscall(__NR_getrandom)` (`pudu_sys_c23.h`, `pudu_sys_platform.h`), replacing calls that need a higher level.
+
+## 2026-12-14 — Desktop target triples and settled system constants (#1190)
+
+- [[Backend Desktop Target]], [[Backend Desktop Target Tests]], [[cross-targets]], and [[ADR-0035-desktop-target-triples]]: add the closed set of eight desktop triples with their aliases and four prebuilt platform records, a probe unit that only a compiler building for the triple accepts, and the compiler candidate records with the describer of their libraries. `pudu build --native --target <triple>` writes a desktop executable, with `.exe` for Windows.
+- [[Pudu Sys Constants]] and [[Backend Emit Foreign Settled]]: move the system constant tables into `cbits/sys/pudu_sys_constants.h` as inline functions, marked `PUDU_SYS_INLINE`. Native builds settle them from the target's headers, so a constants-only program needs no loader or bridge unit; the interpreter keeps the same functions through its 183-symbol table.
+- [[Backend Toolchain]], [[Backend Toolchain Process]], [[Diagnostic Native]], [[Native Toolchain Host Sources]], [[Backend Emit Foreign]], [[Pudu CLI]], [[Deployment Targets]], [[SYSTEMS_API]], and [[Native Mobile Targets]]: a toolchain request names an optional desktop target. Each candidate is probed for the target before the build; a refusing `PATH` candidate is passed over, a refusing `PUDU_CC` fails with `ToolchainWrongTarget` (`E6002`), and link flags, host sources and splitting follow the target platform. The cache key includes the compiler arguments, link flags, libraries and source.
+
 ## 2026-12-14 — Callback faults end with their foreign call
 
 - #1191: [[Pudu FFI Callback Bridge]] clears the callback fault mark in `pudu_ffi_swap_scope`, so a failed callback faults only its own foreign call and the next call starts clean.

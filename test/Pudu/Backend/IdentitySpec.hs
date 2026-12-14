@@ -4,7 +4,7 @@ module Pudu.Backend.IdentitySpec (identityProperties) where
 
 import qualified Data.Text as Text
 import Pudu.Backend.Identity (Identity (..), IdentityProblem (..), defaultIdentity, settleIdentity)
-import Pudu.Backend.Toolchain.Android (appLinkFilters, packageManifest)
+import Pudu.Backend.Toolchain.Android (appLinkFilters, applicationPackage, packageManifest)
 import Pudu.Backend.Toolchain.App (infoPlist)
 import Pudu.Compiler.Manifest (manifestAppLines, parseManifest)
 import Test.QuickCheck (Property, conjoin, counterexample, once, (===))
@@ -14,6 +14,7 @@ identityProperties =
   [ ("the manifest's [app] table settles over the defaults", pure (once settled))
   , ("identifiers, versions, builds and schemes a store would refuse are refused", pure (once refused))
   , ("the property list and package manifest carry the identity and the schemes", pure (once written))
+  , ("an application is opened under the package its manifest installs", pure (once opened))
   , ("associated applinks hosts become verified https filters and nothing else does", pure (once appLinks))
   ]
 
@@ -55,6 +56,13 @@ written =
             , "android:label=\"Pudu Links\"", "<data android:scheme=\"pudulinks\" />", "android:launchMode=\"singleTask\"" ])
         , counterexample (Text.unpack plain) ("package=\"org.pudu.counter\"" `Text.isInfixOf` plain && not ("PUDU_" `Text.isInfixOf` plain))
         ]
+
+opened :: Property
+opened = conjoin
+  [ counterexample (Text.unpack package) (Text.isInfixOf ("package=\"" <> package <> "\"") (packageManifest False label identity []))
+  | (label, identity) <- [("Counter", defaultIdentity "Counter" "org.pudu.Counter"), ("2048", defaultIdentity "2048" "org.pudu.2048"), ("Links", declared)]
+  , let package = applicationPackage label identity
+  ]
 
 appLinks :: Property
 appLinks =

@@ -4,7 +4,7 @@
     selected by the generated program. -}
 module Pudu.Backend.Toolchain.HostSources
   ( androidHostSources, androidJavaSources, androidManifest, audioSourceMarker, desktopSourceMarker, iosHostSources
-  , loaderSourceLines, sqliteSourceMarker, sqliteSources, sysSourceMarker, sysSources, withHostSourceArguments ) where
+  , loaderSourceLines, sqliteSourceMarker, sqliteSources, stageSources, sysConstantLines, sysSourceMarker, sysSources, withHostSourceArguments ) where
 
 import qualified Data.ByteString.Char8 as ByteString
 import Data.Text (Text)
@@ -13,7 +13,6 @@ import Language.Haskell.TH (runIO)
 import Language.Haskell.TH.Syntax (addDependentFile, lift, makeRelativeToProject)
 import System.Directory (createDirectoryIfMissing)
 import System.FilePath ((</>), takeDirectory, takeExtension)
-import System.Info (os)
 import System.IO.Temp (withSystemTempDirectory)
 
 desktopSourceMarker :: Text
@@ -28,11 +27,13 @@ sqliteSourceMarker = "/* pudu host source: sqlite */"
 sysSourceMarker :: Text
 sysSourceMarker = "/* pudu host source: sys */"
 
-withHostSourceArguments :: Text -> ([String] -> IO a) -> IO a
-withHostSourceArguments source compile
+{-| The packaged sources a unit's markers select, staged for a compile for
+    the platform named by `system`. -}
+withHostSourceArguments :: String -> Text -> ([String] -> IO a) -> IO a
+withHostSourceArguments system source compile
   | null sources = compile []
   | otherwise = withSystemTempDirectory "pudu-host" $ \directory -> do
-      mapM_ (write directory) sources
+      stageSources directory sources
       compile
         (["-I", directory] <> ["-fobjc-arc" | apple, desktop]
           <> [directory </> file | (file, _) <- sources, takeExtension file /= ".h"]
@@ -40,7 +41,7 @@ withHostSourceArguments source compile
  where
   desktop = desktopSourceMarker `Text.isInfixOf` source
   audio = audioSourceMarker `Text.isInfixOf` source
-  apple = os == "darwin"
+  apple = system == "darwin"
   sqlite = sqliteSourceMarker `Text.isInfixOf` source
   sys = sysSourceMarker `Text.isInfixOf` source
   -- The desktop and audio hosts exist only on Apple platforms; the SQLite and
@@ -48,9 +49,12 @@ withHostSourceArguments source compile
   sources = (if apple && desktop then desktopSources else []) <> (if apple && audio then audioSources else [])
     <> (if sqlite then sqliteSources else []) <> (if sys then sysSources else [])
   frameworks = concat [["AppKit", "CoreGraphics"] | apple, desktop] <> ["AudioToolbox" | apple, audio]
-  write directory (file, contents) = do
-    createDirectoryIfMissing True (takeDirectory (directory </> file))
-    ByteString.writeFile (directory </> file) (ByteString.pack contents)
+
+{-| Packaged files written under `directory` at their own relative paths. -}
+stageSources :: FilePath -> [(FilePath, String)] -> IO ()
+stageSources directory = mapM_ $ \(file, contents) -> do
+  createDirectoryIfMissing True (takeDirectory (directory </> file))
+  ByteString.writeFile (directory </> file) (ByteString.pack contents)
 
 desktopSources :: [(FilePath, String)]
 desktopSources = $(do
@@ -81,6 +85,7 @@ sysSources = $(do
         [ "pudu_sys.c"
         , "sys/pudu_sys_abi.h"
         , "sys/pudu_sys_c23.h"
+        , "sys/pudu_sys_constants.h"
         , "sys/pudu_sys_posix.h"
         , "sys/pudu_sys_platform.h"
         ]
@@ -92,6 +97,14 @@ sysSources = $(do
 loaderSourceLines :: [Text]
 loaderSourceLines = map Text.pack $(do
   path <- makeRelativeToProject ("cbits" </> "pudu_loader.h")
+  addDependentFile path
+  contents <- runIO (ByteString.readFile path)
+  lift (lines (ByteString.unpack contents)))
+
+{-| The constants header a generated unit carries itself. -}
+sysConstantLines :: [Text]
+sysConstantLines = map Text.pack $(do
+  path <- makeRelativeToProject ("cbits" </> "sys" </> "pudu_sys_constants.h")
   addDependentFile path
   contents <- runIO (ByteString.readFile path)
   lift (lines (ByteString.unpack contents)))
