@@ -113,8 +113,12 @@ const RESERVED_HANDLERS: Map[Str, ReservedHandler] = mapOf([
 /// How often, in milliseconds, development mode rescans the frontend.
 const SCAN_INTERVAL: Int = 300
 
-/// The longest single wait for platform events.
+/// The longest single wait for platform events when active timers or dev reload run.
 const PUMP_MILLISECONDS: Int = 250
+
+/// Longer idle wait when no tick callback, dev reload, or single-instance queue
+/// requires periodic polling, reducing idle CPU wakeups without delaying OS events.
+const IDLE_PUMP_MILLISECONDS: Int = 2000
 
 /// A view of `page` filling its window.
 export fn viewPlan(label: Str, page: Str) -> ViewPlan {
@@ -579,8 +583,10 @@ fn runLoop(app: &App, heldLock: &Option[Instance.InstanceLock], initialLinks: &A
   if dev {
     if let Some(root) = app.frontend { state = Loop{..state, stamps: Reload.snapshot(root), scanned: Env.elapsedMilliseconds()} }
   }
+  let needsPoll = dev || app.tick != None || *heldLock != None
+  let pumpWait = if needsPoll { PUMP_MILLISECONDS } else { IDLE_PUMP_MILLISECONDS }
   while !state.quit && (!state.open.isEmpty() || !app.quitOnLastWindowClosed) {
-    match Webview.pump(PUMP_MILLISECONDS) {
+    match Webview.pump(pumpWait) {
       case Ok(_) => ()
       case Err(problem) => { return Err(Platform(problem)) }
     }
@@ -588,23 +594,27 @@ fn runLoop(app: &App, heldLock: &Option[Instance.InstanceLock], initialLinks: &A
       case Ok(found) => found
       case Err(problem) => { return Err(Platform(problem)) }
     }
-    for event in events { state = handled(app, state, &event, dev)? }
+    if !events.isEmpty() {
+      for event in events { state = handled(app, state, &event, dev)? }
+    }
     if let Some(lock) = *heldLock {
       for url in Instance.drain(&lock) { state = handled(app, state, &Webview.DeepLinkOpened(url), dev)? }
     }
-    let now = Env.elapsedMilliseconds()
-    let ids: Array[Int] = state.views.keys()
-    if dev && now - state.scanned >= SCAN_INTERVAL {
-      if let Some(root) = app.frontend {
-        let stamps = Reload.snapshot(root)
-        send(&Reload.changed(&state.stamps, &stamps, &ids))?
-        state = Loop{..state, stamps: stamps, scanned: now}
+    if dev || app.tick != None {
+      let now = Env.elapsedMilliseconds()
+      let ids: Array[Int] = state.views.keys()
+      if dev && now - state.scanned >= SCAN_INTERVAL {
+        if let Some(root) = app.frontend {
+          let stamps = Reload.snapshot(root)
+          send(&Reload.changed(&state.stamps, &stamps, &ids))?
+          state = Loop{..state, stamps: stamps, scanned: now}
+        }
       }
-    }
-    if let Some(tick) = app.tick {
-      let windows: Array[Int] = state.open.toArray()
-      let produced = tick(&Session{dev: dev, windows: windows, views: ids, now: now})
-      state = sendLoop(&produced, state)?
+      if let Some(tick) = app.tick {
+        let windows: Array[Int] = state.open.toArray()
+        let produced = tick(&Session{dev: dev, windows: windows, views: ids, now: now})
+        state = sendLoop(&produced, state)?
+      }
     }
   }
   Ok(())

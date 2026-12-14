@@ -1,5 +1,5 @@
 {-| @Eval.Loop.Kernel — complete pure regions and bounded closed function calls. -}
-module Pudu.Eval.Loop.Kernel (pureForRange, pureInfiniteLoop, pureLoop) where
+module Pudu.Eval.Loop.Kernel (pureForArray, pureForRange, pureInfiniteLoop, pureLoop) where
 
 import Data.Int (Int64)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -28,7 +28,7 @@ import Pudu.Eval.Value (Builtin (..), Closure (..), Value (..))
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
   ( Block (..), Declaration (..), Expression (..), FieldInit (..), Function (..), FunctionBody (..)
-  , Literal (IntegerValue), Parameter (..), Statement (..) )
+  , Literal (IntegerValue), Parameter (..), Pattern (..), Statement (..) )
 import Pudu.Source (Span)
 
 type Slots = IOArray Int Value
@@ -172,12 +172,54 @@ pureForRange spanValue mVar low high inclusive body
       Just _ -> pure True
       Nothing -> boundIn rest name
 
-{-| Plan and run a pure integer `loop { ... break ... }` region on the C11 VM. -}
+{-| Plan and run a pure `for x in arr` loop directly on the C11/ARM64 tagged VM
+    when `arr` is a homogeneous scalar array and all outer bindings classify cleanly. -}
+pureForArray
+  :: Span -> Maybe Text -> Value -> Located Block
+  -> Evaluator (Maybe (Evaluator Value))
+pureForArray spanValue mVar arrVal body =
+  case Tagged.classifyValue arrVal of
+    Just (Tagged.KindArray elemKind) -> do
+      values <- mapM lookupName names
+      case sequence values of
+        Nothing -> pure Nothing
+        Just initial -> case traverse Tagged.classifyValue initial of
+          Nothing -> pure Nothing
+          Just kinds -> do
+            let tLayout = Map.fromList (zip names (zip [0 ..] kinds))
+            planned <- Tagged.planTaggedForArray spanValue tLayout mVar elemKind body
+            case planned of
+              Nothing -> pure Nothing
+              Just region -> Evaluator $ \env -> do
+                writable <- mapM (boundIn (envFrames env)) (Set.toList (Tagged.taggedWrittenNames region))
+                if and writable
+                  then pure (Done (Just (runTaggedOnly region (initial ++ [arrVal]))) env)
+                  else pure (Done Nothing env)
+    _ -> pure Nothing
+ where
+  rawNames = readsOfBlock body
+  outerNames = maybe rawNames (`Set.delete` rawNames) mVar
+  names = Set.toAscList outerNames
+  runTaggedOnly region initial = Evaluator $ \env -> do
+    outcome <- Tagged.executeTaggedRegion region env initial (not (envEffects env))
+    case outcome of
+      Left stopped -> pure stopped
+      Right finals -> do
+        let Evaluator commit = mapM_ (\(name, value) -> updateExisting name value) finals >> pure UnitValue
+        commit env
+  boundIn [] _ = pure False
+  boundIn (frame : rest) name = do
+    found <- frameLookup name frame
+    case found of
+      Just _ -> pure True
+      Nothing -> boundIn rest name
+
+{-| Plan and run a pure `loop { ... break ... }` region on the C11 VM. -}
 pureInfiniteLoop :: Span -> Located Block -> Evaluator (Maybe (Evaluator Value))
 pureInfiniteLoop spanValue body = do
   unboxed <- Unboxed.planInfiniteLoop spanValue layout body
   case unboxed of
-    Nothing -> pure Nothing
+    Nothing -> tryTaggedLoop
     Just region -> do
       values <- mapM lookupName names
       case sequence values >>= traverse Unboxed.platformIntValue of
@@ -186,10 +228,33 @@ pureInfiniteLoop spanValue body = do
           if and writable
             then pure (Done (Just (runUnboxedOnly region ints)) env)
             else pure (Done Nothing env)
-        Nothing -> pure Nothing
+        Nothing -> tryTaggedLoop
  where
   names = Set.toAscList (readsOfBlock body)
   layout = Map.fromList (zip names [0 ..])
+  tryTaggedLoop = do
+    values <- mapM lookupName names
+    case sequence values of
+      Nothing -> pure Nothing
+      Just initial -> case traverse Tagged.classifyValue initial of
+        Nothing -> pure Nothing
+        Just kinds -> do
+          let tLayout = Map.fromList (zip names (zip [0 ..] kinds))
+          planned <- Tagged.planTaggedInfiniteLoop spanValue tLayout body
+          case planned of
+            Nothing -> pure Nothing
+            Just region -> Evaluator $ \env -> do
+              writable <- mapM (boundIn (envFrames env)) (Set.toList (Tagged.taggedWrittenNames region))
+              if and writable
+                then pure (Done (Just (runTaggedOnly region initial)) env)
+                else pure (Done Nothing env)
+  runTaggedOnly region initial = Evaluator $ \env -> do
+    outcome <- Tagged.executeTaggedRegion region env initial (not (envEffects env))
+    case outcome of
+      Left stopped -> pure stopped
+      Right finals -> do
+        let Evaluator commit = mapM_ (\(name, value) -> updateExisting name value) finals >> pure UnitValue
+        commit env
   runUnboxedOnly region ints = Evaluator $ \env -> do
     outcome <- Unboxed.executeRegion region env ints (not (envEffects env))
     case outcome of
@@ -520,6 +585,14 @@ readsOf (Located _ expression) = case expression of
   MultiIndexExpression target indices -> foldMap readsOf (target : indices)
   BlockExpression block -> readsOfBlock block
   IfExpression condition thenBlock elseBranch -> readsOf condition <> readsOfBlock thenBlock <> maybe Set.empty readsOf elseBranch
+  WhileExpression _ condition body -> readsOf condition <> readsOfBlock body
+  LoopExpression _ body -> readsOfBlock body
+  ForExpression _ binder iterated body ->
+    let bodyReads = case locatedValue binder of
+          BindingPattern (Located _ nm) -> Set.delete nm (readsOfBlock body)
+          _ -> readsOfBlock body
+     in readsOf iterated <> bodyReads
+  RangeExpression mLow _ mHigh -> maybe Set.empty readsOf mLow <> maybe Set.empty readsOf mHigh
   _ -> Set.empty
 
 readsOfBlock :: Located Block -> Set Text

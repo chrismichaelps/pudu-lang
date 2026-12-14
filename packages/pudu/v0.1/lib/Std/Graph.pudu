@@ -57,6 +57,114 @@ export fn nodes[N: Ord](graph: &Graph[N]) -> Array[N] {
 /// How many nodes there are.
 export fn order[N: Ord](graph: &Graph[N]) -> Int { Set.size(&graph.nodes) }
 
+/// How many directed edges there are in the graph.
+@since("0.1.5")
+export fn edgeCount[N: Ord](graph: &Graph[N]) -> Int {
+  var total = 0
+  for from in nodes(graph) { total = total + neighbours(graph, from).length() }
+  total
+}
+
+/// The graph with one directed edge removed, leaving all nodes intact.
+@since("0.1.5")
+export fn removeEdge[N: Ord](graph: &Graph[N], from: N, to: N) -> Graph[N] {
+  var rebuilt = Graph{nodes: graph.nodes, edges: MultiMap.empty()}
+  for src in nodes(graph) {
+    for dst in neighbours(graph, src) {
+      if !(src == from && dst == to) {
+        rebuilt = Graph{nodes: rebuilt.nodes, edges: MultiMap.add(&rebuilt.edges, src, dst)}
+      }
+    }
+  }
+  rebuilt
+}
+
+/// The graph with a node and all incident edges removed.
+@since("0.1.5")
+export fn removeNode[N: Ord](graph: &Graph[N], node: N) -> Graph[N] {
+  var rebuilt = Graph{nodes: Set.remove(&graph.nodes, node), edges: MultiMap.empty()}
+  for src in nodes(&rebuilt) {
+    for dst in neighbours(graph, src) {
+      if dst != node {
+        rebuilt = Graph{nodes: rebuilt.nodes, edges: MultiMap.add(&rebuilt.edges, src, dst)}
+      }
+    }
+  }
+  rebuilt
+}
+
+/// A weighted directed graph with integer edge weights.
+@since("0.1.5")
+export type WeightedGraph[N] = { nodes: Set[N], edges: MultiMap.MultiMap[N, (N, Int)] }
+
+/// An empty weighted directed graph.
+@since("0.1.5")
+export fn weightedEmpty[N: Ord]() -> WeightedGraph[N] {
+  WeightedGraph{nodes: Set.empty(), edges: MultiMap.empty()}
+}
+
+/// Add a directed weighted edge from `from` to `to` with weight `weight`.
+@since("0.1.5")
+export fn addWeightedEdge[N: Ord](graph: &WeightedGraph[N], from: N, to: N, weight: Int) -> WeightedGraph[N] {
+  let known = Set.insert(&Set.insert(&graph.nodes, from), to)
+  WeightedGraph{nodes: known, edges: MultiMap.add(&graph.edges, from, (to, weight))}
+}
+
+/// Shortest path distances from `start` to all reachable nodes for non-negative
+/// edge weights (Dijkstra's algorithm).
+@since("0.1.5")
+export fn dijkstra[N: Ord](graph: &WeightedGraph[N], start: N) -> Map[N, Int] {
+  var dist = Map.insert(&Map.empty(), start, 0)
+  var settled = Set.empty()
+  let allNodes = Set.toArray(&graph.nodes)
+  var iter = 0
+  while iter < allNodes.length() {
+    var bestNode: Option[N] = None
+    var bestDist = 0
+    for node in allNodes {
+      if !Set.contains(&settled, node) {
+        match Map.get(&dist, node) {
+          case Some(d) => {
+            match bestNode {
+              case None => {
+                bestNode = Some(node)
+                bestDist = d
+              }
+              case Some(_) => {
+                if d < bestDist {
+                  bestNode = Some(node)
+                  bestDist = d
+                }
+              }
+            }
+          }
+          case None => {}
+        }
+      }
+    }
+    match bestNode {
+      case None => { iter = allNodes.length() }
+      case Some(u) => {
+        settled = Set.insert(&settled, u)
+        for edge in MultiMap.get(&graph.edges, u) {
+          let v = edge[0]
+          let w = edge[1]
+          if w >= 0 {
+            let cand = bestDist + w
+            let better = match Map.get(&dist, v) {
+              case None => true
+              case Some(cur) => cand < cur
+            }
+            if better { dist = Map.insert(&dist, v, cand) }
+          }
+        }
+      }
+    }
+    iter = iter + 1
+  }
+  dist
+}
+
 /// The nodes an edge leads to from here.
 export fn neighbours[N: Ord](graph: &Graph[N], node: N) -> Array[N] {
   MultiMap.get(&graph.edges, node)

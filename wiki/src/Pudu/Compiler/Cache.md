@@ -66,7 +66,7 @@ pruneProducts :: ProductCache -> IO ()
   [[Cache Location]], which combines the version and the executable path, size and time; a
   different compiler reads none of them and removes directories it cannot read.
 - **Bounded.** A compile that stored something prunes the directory to half of 4096 entries,
-  least recently read first; reading an entry marks it used.
+  oldest written first, avoiding per-read metadata writes on warm cache hits.
 - **In memory.** `openCollectingCache` holds entries in memory instead of a directory, seeded with
   the entries given. A default `pudu build` compiles through an empty one and carries
   `collectedEntries` in the bundle; a bundle starts from one seeded with them. A build with an

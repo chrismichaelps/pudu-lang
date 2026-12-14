@@ -58,9 +58,9 @@ export fn merge[T: Ord](left: &Heap[T], right: &Heap[T]) -> Heap[T] {
       case Empty => *left
       case Node(rightRoot, rightChildren) =>
       if leftRoot.before(&rightRoot) {
-        Node(leftRoot, [*right].concat(leftChildren))
+        Node(leftRoot, leftChildren.push(*right))
       } else {
-        Node(rightRoot, [*left].concat(rightChildren))
+        Node(rightRoot, rightChildren.push(*left))
       }
     }
   }
@@ -115,6 +115,31 @@ export fn pop[T: Ord](heap: &Heap[T]) -> Option[(T, Heap[T])] {
   match heap {
     case Empty => None
     case Node(root, children) => Some((root, mergePairs(&children)))
+  }
+}
+
+/// Push `value` and immediately return the smallest element and updated heap.
+/// Avoids restructuring the heap when `value` is already smaller than the root.
+@since("0.1.5")
+export fn pushPop[T: Ord](heap: &Heap[T], value: T) -> (T, Heap[T]) {
+  match heap {
+    case Empty => (value, Empty)
+    case Node(root, children) =>
+    if !root.before(&value) {
+      (value, *heap)
+    } else {
+      (root, push(&mergePairs(&children), value))
+    }
+  }
+}
+
+/// Pop the smallest element and insert `value` in a single operation, or `None`
+/// when the heap is empty.
+@since("0.1.5")
+export fn replace[T: Ord](heap: &Heap[T], value: T) -> Option[(T, Heap[T])] {
+  match heap {
+    case Empty => None
+    case Node(root, children) => Some((root, push(&mergePairs(&children), value)))
   }
 }
 

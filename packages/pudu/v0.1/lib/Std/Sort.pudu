@@ -107,3 +107,88 @@ export fn dedupSorted[T: Ord](items: &Array[T]) -> Array[T] {
   }
   out
 }
+
+/// The first index in a partitioned array where `pred` returns `false`,
+/// or `items.length()` when `pred` holds for every element.
+@since("0.1.5")
+export fn partitionPoint[T](items: &Array[T], pred: fn(T) -> Bool) -> Int {
+  var lo = 0
+  var hi = items.length()
+  while lo < hi {
+    let mid = lo + (hi - lo) / 2
+    if pred(items[mid]) {
+      lo = mid + 1
+    } else {
+      hi = mid
+    }
+  }
+  lo
+}
+
+/// The first index in an ascending array where `items[i] >= target`,
+/// or `items.length()` when every element is strictly smaller.
+@since("0.1.5")
+export fn lowerBound[T: Ord](items: &Array[T], target: T) -> Int {
+  var lo = 0
+  var hi = items.length()
+  while lo < hi {
+    let mid = lo + (hi - lo) / 2
+    if items[mid] < target {
+      lo = mid + 1
+    } else {
+      hi = mid
+    }
+  }
+  lo
+}
+
+/// The first index in an ascending array where `items[i] > target`,
+/// or `items.length()` when no element exceeds `target`.
+@since("0.1.5")
+export fn upperBound[T: Ord](items: &Array[T], target: T) -> Int {
+  var lo = 0
+  var hi = items.length()
+  while lo < hi {
+    let mid = lo + (hi - lo) / 2
+    if items[mid] <= target {
+      lo = mid + 1
+    } else {
+      hi = mid
+    }
+  }
+  lo
+}
+
+/// The half-open index range `(lowerBound, upperBound)` of all elements
+/// equal to `target` in an ascending array.
+@since("0.1.5")
+export fn equalRange[T: Ord](items: &Array[T], target: T) -> (Int, Int) {
+  (lowerBound(items, target), upperBound(items, target))
+}
+
+/// The index of an element equal to `target` in an ascending array, or `None`.
+@since("0.1.5")
+export fn binarySearch[T: Ord](items: &Array[T], target: T) -> Option[Int] {
+  let idx = lowerBound(items, target)
+  if idx < items.length() && items[idx] == target { Some(idx) } else { None }
+}
+
+/// The index of an element where `cmp(elem) == 0` in an array ordered consistently
+/// with `cmp` (negative for elements before the target, positive for elements after).
+@since("0.1.5")
+export fn binarySearchBy[T](items: &Array[T], cmp: fn(T) -> Int) -> Option[Int] {
+  var lo = 0
+  var hi = items.length()
+  while lo < hi {
+    let mid = lo + (hi - lo) / 2
+    let ord = cmp(items[mid])
+    if ord == 0 {
+      return Some(mid)
+    } else if ord < 0 {
+      lo = mid + 1
+    } else {
+      hi = mid
+    }
+  }
+  None
+}

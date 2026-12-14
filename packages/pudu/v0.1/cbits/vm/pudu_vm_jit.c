@@ -32,10 +32,10 @@
 
 #define JIT_CACHE_SLOTS  64U
 #define JIT_CACHE_MASK   (JIT_CACHE_SLOTS - 1U)
-#define JIT_SLOT_INSNS   2048U
+#define JIT_SLOT_INSNS   4096U
 #define JIT_SLOT_BYTES   (JIT_SLOT_INSNS * 4U)
 #define JIT_ARENA_BYTES  (JIT_CACHE_SLOTS * JIT_SLOT_BYTES)
-#define JIT_MAX_BC       512U
+#define JIT_MAX_BC       1024U
 #define JIT_MEMO_SLOTS   4096U
 
 typedef struct {
@@ -230,13 +230,38 @@ static inline uint32_t a64_cmp_imm(uint8_t rn, uint16_t imm12) {
 static inline uint32_t a64_add_lsl4(uint8_t rd, uint8_t rn, uint8_t rm) {
   return 0x8B001000U | (((uint32_t)(rm & 31U)) << 16) | (((uint32_t)(rn & 31U)) << 5) | (rd & 31U);
 }
+static inline uint32_t a64_ldr_x_hdr_x19_t(uint8_t rt, uint16_t vreg) {
+  uint32_t uimm = (uint32_t)vreg * 2U;
+  return 0xF9400260U | ((uimm & 0xFFFU) << 10) | (rt & 31U);
+}
+static inline uint32_t a64_str_x_hdr_x19_t(uint8_t rt, uint16_t vreg) {
+  uint32_t uimm = (uint32_t)vreg * 2U;
+  return 0xF9000260U | ((uimm & 0xFFFU) << 10) | (rt & 31U);
+}
+static inline uint32_t a64_ldr_x_off0(uint8_t rt, uint8_t rn) {
+  return 0xF9400000U | (((uint32_t)(rn & 31U)) << 5) | (rt & 31U);
+}
+static inline uint32_t a64_str_x_off0(uint8_t rt, uint8_t rn) {
+  return 0xF9000000U | (((uint32_t)(rn & 31U)) << 5) | (rt & 31U);
+}
 static inline uint32_t a64_ldr_x_field(uint8_t rt, uint8_t rn, uint16_t idx) {
   uint32_t uimm = (uint32_t)idx * 2U + 1U;
   return 0xF9400000U | ((uimm & 0xFFFU) << 10) | (((uint32_t)(rn & 31U)) << 5) | (rt & 31U);
 }
+static inline uint32_t a64_str_x_field(uint8_t rt, uint8_t rn, uint16_t idx) {
+  uint32_t uimm = (uint32_t)idx * 2U + 1U;
+  return 0xF9000000U | ((uimm & 0xFFFU) << 10) | (((uint32_t)(rn & 31U)) << 5) | (rt & 31U);
+}
 static inline uint32_t a64_ldr_d_field(uint8_t dt, uint8_t rn, uint16_t idx) {
   uint32_t uimm = (uint32_t)idx * 2U + 1U;
   return 0xFD400000U | ((uimm & 0xFFFU) << 10) | (((uint32_t)(rn & 31U)) << 5) | (dt & 31U);
+}
+static inline uint32_t a64_str_d_field(uint8_t dt, uint8_t rn, uint16_t idx) {
+  uint32_t uimm = (uint32_t)idx * 2U + 1U;
+  return 0xFD000000U | ((uimm & 0xFFFU) << 10) | (((uint32_t)(rn & 31U)) << 5) | (dt & 31U);
+}
+static inline uint32_t a64_fmov_d_x(uint8_t dd, uint8_t rn) {
+  return 0x9E670000U | (((uint32_t)(rn & 31U)) << 5) | (dd & 31U);
 }
 static inline uint32_t a64_fadd(uint8_t dd, uint8_t dn, uint8_t dm) {
   return 0x1E602800U | ((uint32_t)dm << 16) | ((uint32_t)dn << 5) | dd;
@@ -1116,7 +1141,16 @@ int32_t pudu_vm_jit_exec_tagged(
     if (op == PUDU_OP_LOAD_IMM) {
       bc_len++;
       if (d >= 2047U) return -1;
-      if (d < 16U) { int_mask |= (1U << d); written_mask |= (1U << d); used_mask |= (1U << d); }
+      if (d < 16U) { written_mask |= (1U << d); used_mask |= (1U << d); }
+      continue;
+    }
+    if (op == PUDU_OP_ARRAY_SET) {
+      if (d >= 1024U || s1 >= 2047U || s2 >= 2047U) return -1;
+      if (d < 16U) agg_mask |= (1U << d);
+      if (s1 < 16U) { int_mask |= (1U << s1); used_mask |= (1U << s1); }
+      if (s1 < 64U) read_count[s1]++;
+      if (s2 < 16U && !(agg_mask & (1U << s2))) used_mask |= (1U << s2);
+      if (s2 < 64U) read_count[s2]++;
       continue;
     }
     if (op == PUDU_OP_GET_FIELD) {
@@ -1130,10 +1164,9 @@ int32_t pudu_vm_jit_exec_tagged(
       if (s1 < 16U) agg_mask |= (1U << s1);
       if (s2 < 16U) { int_mask |= (1U << s2); used_mask |= (1U << s2); }
       if (s2 < 64U) read_count[s2]++;
-      if (d < 16U)  { written_mask |= (1U << d); used_mask |= (1U << d); }
       continue;
     }
-    if (op == PUDU_OP_ARRAY_LEN) {
+    if (op == PUDU_OP_ARRAY_LEN || op == PUDU_OP_STR_LEN) {
       if (d >= 2047U || s1 >= 1024U) return -1;
       if (s1 < 16U) agg_mask |= (1U << s1);
       if (d < 16U)  { int_mask |= (1U << d); written_mask |= (1U << d); used_mask |= (1U << d); }
@@ -1209,6 +1242,20 @@ int32_t pudu_vm_jit_exec_tagged(
       }
     }
   }
+  /* Mark non-aggregate destinations of OP_ARRAY_GET as written/used. */
+  for (uint32_t i = 0; i < bc_len; i++) {
+    uint64_t w = code[i];
+    uint8_t op = PUDU_DECODE_OP(w);
+    if (op == PUDU_OP_LOAD_IMM) { i++; continue; }
+    if (op == PUDU_OP_ARRAY_GET) {
+      uint16_t d = PUDU_DECODE_DST(w);
+      if (d < 16U && !(agg_mask & (1U << d))) {
+        written_mask |= (1U << d);
+        used_mask |= (1U << d);
+      }
+    }
+  }
+  used_mask &= ~agg_mask;
   if ((float_mask & int_mask) != 0U || (agg_mask & (float_mask | int_mask)) != 0U) return -1;
 
   uint32_t *arena = jit_acquire_arena();
@@ -1273,9 +1320,14 @@ int32_t pudu_vm_jit_exec_tagged(
         pc++;
         break;
       case PUDU_OP_LOAD_IMM: {
-        uint8_t rd = dst_x_t(dst, 16);
-        emit_mov_imm64(&e, rd, code[pc + 1]);
-        commit_x_t(&e, dst, rd);
+        if (dst < 16U && (float_mask & (1U << dst))) {
+          emit_mov_imm64(&e, 16, code[pc + 1]);
+          emit32(&e, a64_fmov_d_x(hw_dreg(dst), 16));
+        } else {
+          uint8_t rd = dst_x_t(dst, 16);
+          emit_mov_imm64(&e, rd, code[pc + 1]);
+          commit_x_t(&e, dst, rd);
+        }
         pc += 2;
         break;
       }
@@ -1480,7 +1532,8 @@ int32_t pudu_vm_jit_exec_tagged(
         uint8_t r1 = load_x_t(&e, s1, 16), r2 = load_x_t(&e, s2, 17), rd = dst_x_t(dst, 28);
         emit32(&e, a64_asrv(rd, r1, r2)); commit_x_t(&e, dst, rd); pc++; break;
       }
-      case PUDU_OP_ARRAY_LEN: {
+      case PUDU_OP_ARRAY_LEN:
+      case PUDU_OP_STR_LEN: {
         uint8_t rd = dst_x_t(dst, 28);
         emit32(&e, a64_ldr_w_len_x19_t(rd, s1));
         commit_x_t(&e, dst, rd);
@@ -1509,12 +1562,20 @@ int32_t pudu_vm_jit_exec_tagged(
         JIT_SKIP_IF(0x3 /* LO */, { emit_loop_fault_ret(&e, pc, PUDU_VM_INDEX_OOB); });
         emit32(&e, a64_ldr_x_x19_t(17, s1));
         emit32(&e, a64_add_lsl4(17, 17, rIdx));
-        if (dst < 16U && (float_mask & (1U << dst))) {
+        if (dst < 16U && (agg_mask & (1U << dst))) {
+          emit32(&e, a64_ldr_x_off0(28, 17));
+          emit32(&e, a64_str_x_hdr_x19_t(28, dst));
+          emit32(&e, a64_ldr_x_field(28, 17, 0));
+          emit32(&e, a64_str_x_x19_t(28, dst));
+        } else if (dst < 16U && (float_mask & (1U << dst))) {
           emit32(&e, a64_ldr_d_field(hw_dreg(dst), 17, 0));
+        } else if (dst < 16U) {
+          emit32(&e, a64_ldr_x_field((uint8_t)dst, 17, 0));
         } else {
-          uint8_t rd = dst_x_t(dst, 28);
-          emit32(&e, a64_ldr_x_field(rd, 17, 0));
-          commit_x_t(&e, dst, rd);
+          emit32(&e, a64_ldr_x_off0(28, 17));
+          emit32(&e, a64_str_x_hdr_x19_t(28, dst));
+          emit32(&e, a64_ldr_x_field(28, 17, 0));
+          emit32(&e, a64_str_x_x19_t(28, dst));
         }
         pc++;
         break;
@@ -1531,6 +1592,19 @@ int32_t pudu_vm_jit_exec_tagged(
         emit32(&e, a64_ldr_x_x19_t(17, s2));
         emit32(&e, a64_cmp(16, 17));
         uint32_t br_eq1 = e.len; emit32(&e, 0);
+        /* 8-byte SWAR loop for strings >= 8 bytes. */
+        uint32_t word_loop = e.len;
+        emit32(&e, a64_cmp_imm(27, 8));
+        uint32_t br_tail = e.len; emit32(&e, 0); /* B.LO byte_check */
+        emit32(&e, 0xF840861CU); /* LDR x28, [x16], #8 */
+        emit32(&e, 0xF840863EU); /* LDR x30, [x17], #8 */
+        emit32(&e, a64_cmp(28, 30));
+        uint32_t br_ne_w = e.len; emit32(&e, 0);
+        emit32(&e, a64_sub_imm(27, 27, 8));
+        emit32(&e, a64_b((int32_t)(word_loop - e.len)));
+        /* Tail byte loop for remaining 0..7 bytes. */
+        e.buf[br_tail] = a64_b_cond(0x3 /* LO */, (int32_t)(e.len - br_tail));
+        uint32_t br_eq2 = e.len; emit32(&e, 0); /* CBZ x27, is_eq */
         uint32_t loop_top = e.len;
         emit32(&e, 0x3840161CU); /* LDRB w28, [x16], #1 */
         emit32(&e, 0x3840163EU); /* LDRB w30, [x17], #1 */
@@ -1540,13 +1614,41 @@ int32_t pudu_vm_jit_exec_tagged(
         emit32(&e, a64_b_cond(1 /* NE */, (int32_t)(loop_top - e.len)));
         e.buf[br_eq0] = a64_cbz(16, (int32_t)(e.len - br_eq0));
         e.buf[br_eq1] = a64_b_cond(0 /* EQ */, (int32_t)(e.len - br_eq1));
+        e.buf[br_eq2] = a64_cbz(27, (int32_t)(e.len - br_eq2));
         emit32(&e, a64_movz(rd, 1, 0));
         uint32_t br_done = e.len; emit32(&e, 0);
-        e.buf[br_ne1] = a64_b_cond(1 /* NE */, (int32_t)(e.len - br_ne1));
-        e.buf[br_ne2] = a64_b_cond(1 /* NE */, (int32_t)(e.len - br_ne2));
+        e.buf[br_ne1]  = a64_b_cond(1 /* NE */, (int32_t)(e.len - br_ne1));
+        e.buf[br_ne_w] = a64_b_cond(1 /* NE */, (int32_t)(e.len - br_ne_w));
+        e.buf[br_ne2]  = a64_b_cond(1 /* NE */, (int32_t)(e.len - br_ne2));
         emit32(&e, a64_movz(rd, 0, 0));
         e.buf[br_done] = a64_b((int32_t)(e.len - br_done));
         commit_x_t(&e, dst, rd);
+        pc++;
+        break;
+      }
+      case PUDU_OP_ARRAY_SET: {
+        uint8_t rIdx = load_x_t(&e, s1, 16);
+        emit32(&e, a64_ldr_w_len_x19_t(17, dst));
+        emit32(&e, a64_cmp(rIdx, 17));
+        JIT_SKIP_IF(0x3 /* LO */, { emit_loop_fault_ret(&e, pc, PUDU_VM_INDEX_OOB); });
+        emit32(&e, a64_ldr_x_x19_t(17, dst));
+        emit32(&e, a64_add_lsl4(17, 17, rIdx));
+        if (s2 < 16U && (agg_mask & (1U << s2))) {
+          emit32(&e, a64_ldr_x_hdr_x19_t(28, s2));
+          emit32(&e, a64_str_x_off0(28, 17));
+          emit32(&e, a64_ldr_x_x19_t(28, s2));
+          emit32(&e, a64_str_x_field(28, 17, 0));
+        } else if (s2 < 16U && (float_mask & (1U << s2))) {
+          emit32(&e, a64_str_d_field(hw_dreg(s2), 17, 0));
+        } else if (s2 < 16U) {
+          emit32(&e, a64_str_x_field((uint8_t)s2, 17, 0));
+        } else {
+          emit32(&e, a64_ldr_x_hdr_x19_t(28, s2));
+          emit32(&e, a64_cmp_imm(28, 4));
+          JIT_SKIP_IF(0x3 /* LO */, { emit32(&e, a64_str_x_off0(28, 17)); });
+          emit32(&e, a64_ldr_x_x19_t(28, s2));
+          emit32(&e, a64_str_x_field(28, 17, 0));
+        }
         pc++;
         break;
       }

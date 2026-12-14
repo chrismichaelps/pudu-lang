@@ -197,18 +197,21 @@ testVmBytecodeVerifier = pure $ ioProperty $ do
   c4 <- withArray [enc 2 8 0 0, enc 0 0 0 0] $ \cp -> c_verify cp 2 8 43  -- dst >= reg_cap -> 4
   c5 <- withArray [enc 18 0 0 5, enc 0 0 0 0] $ \cp -> c_verify cp 2 8 43 -- target OOB -> 5
   c6 <- withArray [enc 1 0 0 0, 42, enc 18 0 0 1, enc 0 0 0 0] $ \cp -> c_verify cp 4 8 43 -- jump into imm -> 5
-  c7 <- withArray [enc 2 0 1 0] $ \cp -> c_verify cp 1 8 43             -- no terminator -> 6
-  c8 <- withArray [enc 1 0 0 0, 42, enc 0 0 0 0] $ \cp -> c_verify cp 3 8 43 -- valid -> 0
+  c7 <- withArray [enc 2 0 1 0] $ \cp -> c_verify cp 1 8 44             -- no terminator -> 6
+  c8 <- withArray [enc 1 0 0 0, 42, enc 44 0 1 2, enc 0 0 0 0] $ \cp -> c_verify cp 4 8 44 -- valid -> 0
   pure ((c1, c2, c3, c4, c5, c6, c7, c8) === (1, 2, 3, 4, 5, 5, 6, 0))
 
 testVmAggregateDifferential :: IO Property
 testVmAggregateDifferential = pure $ forAll genAggCase $ \(arrElems, recInt, recFlt, idx, fIdx, sA, sB) -> ioProperty $ do
   let code =
         [ enc 43 7 8 9  -- r7 = (sA == sB)
+        , enc 42 10 8 0 -- r10 = sA.length (UTF-8 bytes)
         , enc 41 2 0 0  -- r2 = arr.length()
         , enc 40 3 0 5  -- r3 = arr[r5] (Int or OOB)
         , enc 38 4 1 (fromIntegral fIdx) -- r4 = rec.field[fIdx] (Int/Float or OOB)
         , enc 3 6 2 3   -- r6 = len + arr[idx]
+        , enc 44 0 5 6  -- arr[idx] = r6 (OP_ARRAY_SET)
+        , enc 40 3 0 5  -- r3 = arr[idx] (read back mutated slot)
         , enc 0 0 0 0
         ]
   (fJit, pcJit, rJit) <- runAgg c_tagged_jit code arrElems recInt recFlt idx sA sB
@@ -224,7 +227,11 @@ testVmAggregateDifferential = pure $ forAll genAggCase $ \(arrElems, recInt, rec
     rf <- elements [0.0, 1.5, -2.25, 1e12, -0.0 :: Double]
     idx <- choose (-1 :: Int64, fromIntegral n + 1)
     fIdx <- choose (0 :: Int, 2)
-    let strs = ["", "a", "pudu-vm", "pudu-vM", "pudu-vm!"]
+    let strs =
+          [ "", "a", "pudu-vm", "pudu-vM", "pudu-vm!"
+          , "pudu-vm-swar-long-string-01234567"
+          , "pudu-vm-swar-long-string-01234568"
+          ]
     sA <- elements strs
     sB <- elements strs
     pure (xs, ri, rf, idx, fIdx, sA, sB)
@@ -245,7 +252,7 @@ testVmAggregateDifferential = pure $ forAll genAggCase $ \(arrElems, recInt, rec
     poke (castPtr (s `plusPtr` 8) :: Ptr (Ptr Word8)) (castPtr cptr)
   runAgg fn code xs ri rf idx sA sB =
     withArray code $ \cp ->
-      allocaBytes (10 * 16) $ \vp ->
+      allocaBytes (11 * 16) $ \vp ->
         allocaBytes (max 1 (length xs) * 16) $ \ap ->
           allocaBytes (2 * 16) $ \rp ->
             allocaBytes 64 $ \arena ->
@@ -268,14 +275,15 @@ testVmAggregateDifferential = pure $ forAll genAggCase $ \(arrElems, recInt, rec
                     pokeIntVal vp 5 idx
                     pokeStrVal vp 8 pA lA
                     pokeStrVal vp 9 pB lB
-                    f <- fn cp vp 10 arena 64 (-1) fp
+                    f <- fn cp vp 11 arena 64 (-1) fp
                     fpc <- peek fp
                     r2 <- peek (castPtr (vp `plusPtr` (2 * 16 + 8)) :: Ptr Int64)
                     r3 <- peek (castPtr (vp `plusPtr` (3 * 16 + 8)) :: Ptr Int64)
                     r4 <- peek (castPtr (vp `plusPtr` (4 * 16 + 8)) :: Ptr Word64)
                     r6 <- peek (castPtr (vp `plusPtr` (6 * 16 + 8)) :: Ptr Int64)
                     r7 <- peek (castPtr (vp `plusPtr` (7 * 16 + 8)) :: Ptr Int64)
-                    pure (f, fpc, (r2, r3, r4, r6, r7))
+                    r10 <- peek (castPtr (vp `plusPtr` (10 * 16 + 8)) :: Ptr Int64)
+                    pure (f, fpc, (r2, r3, r4, r6, r7, r10))
 
 testVmEscapeBounds :: IO Property
 testVmEscapeBounds = pure $ ioProperty $ do

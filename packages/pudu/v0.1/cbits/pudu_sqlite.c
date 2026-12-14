@@ -6,6 +6,11 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(_WIN32)
+#include <windows.h>
+#else
+#include <pthread.h>
+#endif
 
 typedef struct sqlite3 sqlite3;
 typedef struct sqlite3_stmt sqlite3_stmt;
@@ -61,6 +66,15 @@ struct sqlite_api {
   /* Present from SQLite 3.37; the 32-bit counts answer where it is absent. */
   int64_t (*changes64)(sqlite3 *);
   int64_t (*total_changes64)(sqlite3 *);
+  int (*exec)(sqlite3 *, const char *, int (*)(void *, int, char **, char **), void *, char **);
+  int (*wal_checkpoint_v2)(sqlite3 *, const char *, int, int *, int *);
+  int (*db_readonly)(sqlite3 *, const char *);
+  int (*db_release_memory)(sqlite3 *);
+  int (*stmt_busy)(sqlite3_stmt *);
+  int (*bind_zeroblob)(sqlite3_stmt *, int, int);
+  unsigned char *(*serialize)(sqlite3 *, const char *, int64_t *, unsigned int);
+  int (*deserialize)(sqlite3 *, const char *, unsigned char *, int64_t, int64_t, unsigned int);
+  void *(*malloc64)(uint64_t);
 };
 struct database {
   void *library;
@@ -99,7 +113,6 @@ struct blob {
 static void drop_database(struct database *db) {
   if (atomic_fetch_sub(&db->references, 1) != 1) return;
   if (db->native) db->api.close(db->native);
-  pudu_loader_close(db->library);
   free(db->scratch);
   free(db);
 }
@@ -117,37 +130,38 @@ static void release_blob(struct blob *blob) {
   free(blob);
 }
 
+/* Process-wide cached SQLite library handle and resolved API vtable. */
+static void *g_sqlite_library = NULL;
+static struct sqlite_api g_sqlite_api;
+static int32_t g_sqlite_init_status = -1;
+
 /* The platform loader supplies the function pointer representation. */
 #define BIND(field, symbol_name, required) do { \
-  void *symbol = pudu_loader_symbol(db->library, symbol_name); \
-  if (!symbol && (required)) { pudu_loader_close(db->library); free(db); return -2; } \
-  _Static_assert(sizeof(db->api.field) == sizeof(symbol), "loader function pointer size"); \
-  memcpy(&db->api.field, &symbol, sizeof(symbol)); \
+  void *symbol = pudu_loader_symbol(g_sqlite_library, symbol_name); \
+  if (!symbol && (required)) { pudu_loader_close(g_sqlite_library); g_sqlite_library = NULL; g_sqlite_init_status = -2; return; } \
+  _Static_assert(sizeof(g_sqlite_api.field) == sizeof(symbol), "loader function pointer size"); \
+  memcpy(&g_sqlite_api.field, &symbol, sizeof(symbol)); \
 } while (0)
 #define LOAD(field, symbol_name) BIND(field, symbol_name, 1)
 #define LOAD_OPTIONAL(field, symbol_name) BIND(field, symbol_name, 0)
 
-static int32_t open_with(const char *path, int32_t flags, struct database **out) {
-  *out = NULL;
-  if ((flags & ~OPEN_ALLOWED) != 0 || (flags & (OPEN_READONLY | OPEN_READWRITE)) == 0) return SQLITE_MISUSE;
-  struct database *db = calloc(1, sizeof(*db));
-  if (!db) return SQLITE_NOMEM;
+static void init_sqlite_library_once(void) {
 #if defined(_WIN32)
   const char *names[] = {"sqlite3.dll", "libsqlite3-0.dll", "libsqlite3.dll"};
 #else
   const char *names[] = {"libsqlite3.so.0", "libsqlite3.dylib", "libsqlite3.so"};
 #endif
   for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); ++i) {
-    db->library = pudu_loader_open(names[i], 1);
-    if (db->library) break;
+    g_sqlite_library = pudu_loader_open(names[i], 1);
+    if (g_sqlite_library) break;
   }
 #if defined(__ANDROID__)
   /* Android 7+ blocks dlopen of system libsqlite.so; fall back to statically linked sqlite3 in libpudu_app.so. */
-  if (!db->library) {
-    db->library = pudu_loader_open(NULL, 1);
+  if (!g_sqlite_library) {
+    g_sqlite_library = pudu_loader_open(NULL, 1);
   }
 #endif
-  if (!db->library) { free(db); return -1; }
+  if (!g_sqlite_library) { g_sqlite_init_status = -1; return; }
   LOAD(open, "sqlite3_open_v2"); LOAD(close, "sqlite3_close_v2");
   LOAD(prepare, "sqlite3_prepare_v2"); LOAD(finalize, "sqlite3_finalize");
   LOAD(reset, "sqlite3_reset"); LOAD(clear, "sqlite3_clear_bindings");
@@ -175,6 +189,46 @@ static int32_t open_with(const char *path, int32_t flags, struct database **out)
   LOAD(blob_close, "sqlite3_blob_close");
   LOAD_OPTIONAL(changes64, "sqlite3_changes64");
   LOAD_OPTIONAL(total_changes64, "sqlite3_total_changes64");
+  LOAD_OPTIONAL(exec, "sqlite3_exec");
+  LOAD_OPTIONAL(wal_checkpoint_v2, "sqlite3_wal_checkpoint_v2");
+  LOAD_OPTIONAL(db_readonly, "sqlite3_db_readonly");
+  LOAD_OPTIONAL(db_release_memory, "sqlite3_db_release_memory");
+  LOAD_OPTIONAL(stmt_busy, "sqlite3_stmt_busy");
+  LOAD_OPTIONAL(bind_zeroblob, "sqlite3_bind_zeroblob");
+  LOAD_OPTIONAL(serialize, "sqlite3_serialize");
+  LOAD_OPTIONAL(deserialize, "sqlite3_deserialize");
+  LOAD_OPTIONAL(malloc64, "sqlite3_malloc64");
+  g_sqlite_init_status = 0;
+}
+
+#if defined(_WIN32)
+static INIT_ONCE g_sqlite_once = INIT_ONCE_STATIC_INIT;
+static BOOL CALLBACK init_sqlite_win_cb(PINIT_ONCE once, PVOID param, PVOID *ctx) {
+  (void)once; (void)param; (void)ctx;
+  init_sqlite_library_once();
+  return TRUE;
+}
+static int32_t ensure_sqlite_loaded(void) {
+  InitOnceExecuteOnce(&g_sqlite_once, init_sqlite_win_cb, NULL, NULL);
+  return g_sqlite_init_status;
+}
+#else
+static pthread_once_t g_sqlite_once = PTHREAD_ONCE_INIT;
+static int32_t ensure_sqlite_loaded(void) {
+  pthread_once(&g_sqlite_once, init_sqlite_library_once);
+  return g_sqlite_init_status;
+}
+#endif
+
+static int32_t open_with(const char *path, int32_t flags, struct database **out) {
+  *out = NULL;
+  if ((flags & ~OPEN_ALLOWED) != 0 || (flags & (OPEN_READONLY | OPEN_READWRITE)) == 0) return SQLITE_MISUSE;
+  int32_t load_status = ensure_sqlite_loaded();
+  if (load_status != 0) return load_status;
+  struct database *db = calloc(1, sizeof(*db));
+  if (!db) return SQLITE_NOMEM;
+  db->library = g_sqlite_library;
+  db->api = g_sqlite_api;
   atomic_init(&db->references, 1);
   if ((flags & (OPEN_NOMUTEX | OPEN_FULLMUTEX)) == 0) flags |= OPEN_FULLMUTEX;
   int status = db->api.open(path, &db->native, flags, NULL);
@@ -259,6 +313,16 @@ static double column_real(struct statement *s, int32_t index) { return s->databa
    overlong form or surrogate, and no NUL, which would end the C string. */
 static int valid_text(const unsigned char *data, size_t size) {
   size_t i = 0;
+  while (size - i >= 8) {
+    uint64_t w;
+    memcpy(&w, data + i, 8);
+    if ((w & 0x8080808080808080ULL) == 0ULL &&
+        (((w - 0x0101010101010101ULL) & ~w & 0x8080808080808080ULL) == 0ULL)) {
+      i += 8;
+      continue;
+    }
+    break;
+  }
   while (i < size) {
     unsigned char lead = data[i];
     if (lead == 0) return 0;
@@ -421,6 +485,76 @@ static int32_t blob_write(struct blob *blob, const void *value, int32_t size, in
   return blob->database->api.blob_write(blob->native, value, size, offset);
 }
 
+/* Execute a multi-statement SQL script (e.g. schema migrations). */
+static int32_t exec_script(struct database *db, const char *sql) {
+  if (!db->api.exec) return -2;
+  char *errmsg = NULL;
+  int status = db->api.exec(db->native, sql, NULL, NULL, &errmsg);
+  if (errmsg) db->api.free(errmsg);
+  return status;
+}
+
+/* Checkpoint the WAL for `schema` (empty string means all attached schemas).
+   mode: 0 PASSIVE, 1 FULL, 2 RESTART, 3 TRUNCATE. */
+static int32_t wal_checkpoint(struct database *db, const char *schema, int32_t mode) {
+  if (!db->api.wal_checkpoint_v2) return -2;
+  if (mode < 0 || mode > 3) return SQLITE_MISUSE;
+  const char *target = (schema && schema[0]) ? schema : NULL;
+  return db->api.wal_checkpoint_v2(db->native, target, mode, NULL, NULL);
+}
+
+/* 1 if read-only, 0 if read-write, -1 if schema does not exist. */
+static int32_t db_readonly(struct database *db, const char *schema) {
+  if (!db->api.db_readonly) return -2;
+  const char *target = (schema && schema[0]) ? schema : "main";
+  return db->api.db_readonly(db->native, target);
+}
+
+/* Release cached pager memory held by this connection. */
+static int32_t db_release_memory(struct database *db) {
+  if (!db->api.db_release_memory) return -2;
+  return db->api.db_release_memory(db->native);
+}
+
+static int32_t stmt_busy(struct statement *s) {
+  if (!s->database->api.stmt_busy) return -2;
+  return s->database->api.stmt_busy(s->native);
+}
+
+static int32_t bind_zeroblob(struct statement *s, int32_t index, int32_t length) {
+  if (!s->database->api.bind_zeroblob) return -2;
+  if (length < 0) return SQLITE_MISUSE;
+  return s->database->api.bind_zeroblob(s->native, index, length);
+}
+
+/* Serialize an attached database to lowercase hex bytes. */
+static int32_t serialize_hex(struct database *db, const char *schema, const char **out) {
+  *out = NULL;
+  if (!db->api.serialize) return -2;
+  const char *target = (schema && schema[0]) ? schema : "main";
+  int64_t sz = 0;
+  unsigned char *buf = db->api.serialize(db->native, target, &sz, 0);
+  if (!buf) return db->api.errcode(db->native) ? db->api.errcode(db->native) : SQLITE_NOMEM;
+  int32_t status = encode_hex(&db->scratch, buf, (size_t)sz, out);
+  db->api.free(buf);
+  return status;
+}
+
+/* Deserialize raw SQLite database bytes into `schema` (default "main"). */
+static int32_t deserialize_bytes(struct database *db, const char *schema, const void *data, int32_t size, int32_t readonly_flag) {
+  if (!db->api.deserialize || !db->api.malloc64) return -2;
+  if (size < 0) return SQLITE_MISUSE;
+  const char *target = (schema && schema[0]) ? schema : "main";
+  unsigned char *copy = (unsigned char *)db->api.malloc64(size == 0 ? 1ULL : (uint64_t)size);
+  if (!copy) return SQLITE_NOMEM;
+  if (size > 0 && data) memcpy(copy, data, (size_t)size);
+  /* SQLITE_DESERIALIZE_FREEONCLOSE (1) | RESIZEABLE (2) when writable, or READONLY (4). */
+  unsigned int flags = readonly_flag ? (1U | 4U) : (1U | 2U);
+  int status = db->api.deserialize(db->native, target, copy, (int64_t)size, (int64_t)size, flags);
+  if (status != 0) db->api.free(copy);
+  return status;
+}
+
 /* The reserved module exports only this fixed ABI, never arbitrary SQLite symbols. */
 void *pudu_sqlite_symbol(const char *name) {
 #define SYMBOL(label, function) if (strcmp(name, label) == 0) return (void *)(function)
@@ -433,12 +567,16 @@ void *pudu_sqlite_symbol(const char *name) {
   SYMBOL("reset", reset); SYMBOL("clear_bindings", clear_bindings); SYMBOL("readonly", readonly);
   SYMBOL("parameters", parameter_count); SYMBOL("parameter_index", parameter_index);
   SYMBOL("bind_null", bind_null); SYMBOL("bind_integer", bind_integer); SYMBOL("bind_real", bind_real);
-  SYMBOL("bind_bytes", bind_bytes); SYMBOL("step", step);
+  SYMBOL("bind_bytes", bind_bytes); SYMBOL("bind_zeroblob", bind_zeroblob); SYMBOL("step", step);
   SYMBOL("columns", columns); SYMBOL("column_type", column_type);
   SYMBOL("column_integer", column_integer); SYMBOL("column_real", column_real);
   SYMBOL("column_text", column_text); SYMBOL("column_hex", column_hex); SYMBOL("expanded_sql", expanded_sql);
+  SYMBOL("stmt_busy", stmt_busy);
   SYMBOL("blob_open", blob_open); SYMBOL("blob_release", release_blob); SYMBOL("blob_size", blob_size);
   SYMBOL("blob_read", blob_read); SYMBOL("blob_write", blob_write);
+  SYMBOL("exec_script", exec_script); SYMBOL("wal_checkpoint", wal_checkpoint);
+  SYMBOL("db_readonly", db_readonly); SYMBOL("db_release_memory", db_release_memory);
+  SYMBOL("serialize_hex", serialize_hex); SYMBOL("deserialize_bytes", deserialize_bytes);
 #undef SYMBOL
   return NULL;
 }

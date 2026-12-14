@@ -420,7 +420,8 @@ int32_t pudu_vm_exec_tagged_interp(
     &&t_array_get,   /* 40 */
     &&t_array_len,   /* 41 */
     &&t_str_len,     /* 42 */
-    &&t_str_eq       /* 43 */
+    &&t_str_eq,      /* 43 */
+    &&t_array_set    /* 44 */
   };
 
 #define TFAULT() ((int32_t)((p - code) - 1))
@@ -564,6 +565,16 @@ t_str_len:
 t_str_eq:
   fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(pudu_val_str_eq(&fr[PUDU_DECODE_SRC1(insn)], &fr[PUDU_DECODE_SRC2(insn)]));
   TDISPATCH();
+t_array_set: {
+  pudu_val_t *arr = &fr[PUDU_DECODE_DST(insn)];
+  int64_t idx = fr[PUDU_DECODE_SRC1(insn)].as.i;
+  if (PUDU_UNLIKELY(arr->kind != PUDU_VAL_ARRAY || idx < 0 || (uint64_t)idx >= (uint64_t)arr->len)) {
+    *fault_pc = TFAULT();
+    return PUDU_VM_INDEX_OOB;
+  }
+  arr->as.items[idx] = fr[PUDU_DECODE_SRC2(insn)];
+  TDISPATCH();
+}
 
 #undef TDISPATCH
 #undef TFAULT
@@ -652,6 +663,16 @@ t_str_eq:
       case PUDU_OP_ARRAY_LEN:
       case PUDU_OP_STR_LEN: fr[dst] = pudu_val_int((int64_t)fr[s1].len); break;
       case PUDU_OP_STR_EQ:  fr[dst] = pudu_val_bool(pudu_val_str_eq(&fr[s1], &fr[s2])); break;
+      case PUDU_OP_ARRAY_SET: {
+        pudu_val_t *arr = &fr[dst];
+        int64_t idx = fr[s1].as.i;
+        if (arr->kind != PUDU_VAL_ARRAY || idx < 0 || (uint64_t)idx >= (uint64_t)arr->len) {
+          *fault_pc = (int32_t)((p - code) - 1);
+          return PUDU_VM_INDEX_OOB;
+        }
+        arr->as.items[idx] = fr[s2];
+        break;
+      }
       default: *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_BAD_OP;
     }
   }
