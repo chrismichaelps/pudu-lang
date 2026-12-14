@@ -57,10 +57,9 @@ import System.Directory
   , removeDirectoryRecursive
   , removeFile
   , renameFile
-  , setModificationTime
   )
 import Data.List (sortOn)
-import Data.Time.Clock (UTCTime, getCurrentTime)
+import Data.Time.Clock (UTCTime)
 import System.FilePath ((</>))
 import System.IO (Handle, hClose, openBinaryTempFile)
 
@@ -305,14 +304,7 @@ withEntry cache name decode = case (cacheMemory cache, cacheDirectory cache) of
   (Nothing, Just directory) -> do
     let path = directory </> name
     loaded <- try (ByteString.readFile path)
-    case verified loaded >>= decode of
-      Nothing -> pure Nothing
-      found -> do
-        {-| Reading an entry marks it used, so pruning removes what nothing
-            has asked for rather than what was written first. -}
-        now <- getCurrentTime
-        _ <- try (setModificationTime path now) :: IO (Either IOException ())
-        pure found
+    pure (verified loaded >>= decode)
  where
   verified :: Either IOException ByteString -> Maybe ByteString
   verified loaded = case loaded of

@@ -172,12 +172,12 @@ pureForRange spanValue mVar low high inclusive body
       Just _ -> pure True
       Nothing -> boundIn rest name
 
-{-| Plan and run a pure integer `loop { ... break ... }` region on the C11 VM. -}
+{-| Plan and run a pure `loop { ... break ... }` region on the C11 VM. -}
 pureInfiniteLoop :: Span -> Located Block -> Evaluator (Maybe (Evaluator Value))
 pureInfiniteLoop spanValue body = do
   unboxed <- Unboxed.planInfiniteLoop spanValue layout body
   case unboxed of
-    Nothing -> pure Nothing
+    Nothing -> tryTaggedLoop
     Just region -> do
       values <- mapM lookupName names
       case sequence values >>= traverse Unboxed.platformIntValue of
@@ -186,10 +186,33 @@ pureInfiniteLoop spanValue body = do
           if and writable
             then pure (Done (Just (runUnboxedOnly region ints)) env)
             else pure (Done Nothing env)
-        Nothing -> pure Nothing
+        Nothing -> tryTaggedLoop
  where
   names = Set.toAscList (readsOfBlock body)
   layout = Map.fromList (zip names [0 ..])
+  tryTaggedLoop = do
+    values <- mapM lookupName names
+    case sequence values of
+      Nothing -> pure Nothing
+      Just initial -> case traverse Tagged.classifyValue initial of
+        Nothing -> pure Nothing
+        Just kinds -> do
+          let tLayout = Map.fromList (zip names (zip [0 ..] kinds))
+          planned <- Tagged.planTaggedInfiniteLoop spanValue tLayout body
+          case planned of
+            Nothing -> pure Nothing
+            Just region -> Evaluator $ \env -> do
+              writable <- mapM (boundIn (envFrames env)) (Set.toList (Tagged.taggedWrittenNames region))
+              if and writable
+                then pure (Done (Just (runTaggedOnly region initial)) env)
+                else pure (Done Nothing env)
+  runTaggedOnly region initial = Evaluator $ \env -> do
+    outcome <- Tagged.executeTaggedRegion region env initial (not (envEffects env))
+    case outcome of
+      Left stopped -> pure stopped
+      Right finals -> do
+        let Evaluator commit = mapM_ (\(name, value) -> updateExisting name value) finals >> pure UnitValue
+        commit env
   runUnboxedOnly region ints = Evaluator $ \env -> do
     outcome <- Unboxed.executeRegion region env ints (not (envEffects env))
     case outcome of

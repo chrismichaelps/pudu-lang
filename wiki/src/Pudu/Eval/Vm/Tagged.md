@@ -23,6 +23,7 @@ data TaggedRegion
 taggedWrittenNames :: TaggedRegion -> Set Text
 planTaggedWhile :: Span -> Map Text (Int, TaggedKind) -> Located Expression -> Located Block -> Evaluator (Maybe TaggedRegion)
 planTaggedForRange :: Span -> Map Text (Int, TaggedKind) -> Maybe Text -> Int64 -> Int64 -> Bool -> Located Block -> Evaluator (Maybe TaggedRegion)
+planTaggedInfiniteLoop :: Span -> Map Text (Int, TaggedKind) -> Located Block -> Evaluator (Maybe TaggedRegion)
 executeTaggedRegion :: TaggedRegion -> Env -> [Value] -> Bool -> IO (Either (Eval Value) [(Text, Value)])
 classifyValue :: Value -> Maybe TaggedKind
 ```

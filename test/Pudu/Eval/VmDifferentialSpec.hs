@@ -224,7 +224,11 @@ testVmAggregateDifferential = pure $ forAll genAggCase $ \(arrElems, recInt, rec
     rf <- elements [0.0, 1.5, -2.25, 1e12, -0.0 :: Double]
     idx <- choose (-1 :: Int64, fromIntegral n + 1)
     fIdx <- choose (0 :: Int, 2)
-    let strs = ["", "a", "pudu-vm", "pudu-vM", "pudu-vm!"]
+    let strs =
+          [ "", "a", "pudu-vm", "pudu-vM", "pudu-vm!"
+          , "pudu-vm-swar-long-string-01234567"
+          , "pudu-vm-swar-long-string-01234568"
+          ]
     sA <- elements strs
     sB <- elements strs
     pure (xs, ri, rf, idx, fIdx, sA, sB)

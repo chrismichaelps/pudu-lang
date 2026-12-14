@@ -1133,7 +1133,7 @@ int32_t pudu_vm_jit_exec_tagged(
       if (d < 16U)  { written_mask |= (1U << d); used_mask |= (1U << d); }
       continue;
     }
-    if (op == PUDU_OP_ARRAY_LEN) {
+    if (op == PUDU_OP_ARRAY_LEN || op == PUDU_OP_STR_LEN) {
       if (d >= 2047U || s1 >= 1024U) return -1;
       if (s1 < 16U) agg_mask |= (1U << s1);
       if (d < 16U)  { int_mask |= (1U << d); written_mask |= (1U << d); used_mask |= (1U << d); }
@@ -1480,7 +1480,8 @@ int32_t pudu_vm_jit_exec_tagged(
         uint8_t r1 = load_x_t(&e, s1, 16), r2 = load_x_t(&e, s2, 17), rd = dst_x_t(dst, 28);
         emit32(&e, a64_asrv(rd, r1, r2)); commit_x_t(&e, dst, rd); pc++; break;
       }
-      case PUDU_OP_ARRAY_LEN: {
+      case PUDU_OP_ARRAY_LEN:
+      case PUDU_OP_STR_LEN: {
         uint8_t rd = dst_x_t(dst, 28);
         emit32(&e, a64_ldr_w_len_x19_t(rd, s1));
         commit_x_t(&e, dst, rd);
@@ -1531,6 +1532,19 @@ int32_t pudu_vm_jit_exec_tagged(
         emit32(&e, a64_ldr_x_x19_t(17, s2));
         emit32(&e, a64_cmp(16, 17));
         uint32_t br_eq1 = e.len; emit32(&e, 0);
+        /* 8-byte SWAR loop for strings >= 8 bytes. */
+        uint32_t word_loop = e.len;
+        emit32(&e, a64_cmp_imm(27, 8));
+        uint32_t br_tail = e.len; emit32(&e, 0); /* B.LO byte_check */
+        emit32(&e, 0xF840861CU); /* LDR x28, [x16], #8 */
+        emit32(&e, 0xF840863EU); /* LDR x30, [x17], #8 */
+        emit32(&e, a64_cmp(28, 30));
+        uint32_t br_ne_w = e.len; emit32(&e, 0);
+        emit32(&e, a64_sub_imm(27, 27, 8));
+        emit32(&e, a64_b((int32_t)(word_loop - e.len)));
+        /* Tail byte loop for remaining 0..7 bytes. */
+        e.buf[br_tail] = a64_b_cond(0x3 /* LO */, (int32_t)(e.len - br_tail));
+        uint32_t br_eq2 = e.len; emit32(&e, 0); /* CBZ x27, is_eq */
         uint32_t loop_top = e.len;
         emit32(&e, 0x3840161CU); /* LDRB w28, [x16], #1 */
         emit32(&e, 0x3840163EU); /* LDRB w30, [x17], #1 */
@@ -1540,10 +1554,12 @@ int32_t pudu_vm_jit_exec_tagged(
         emit32(&e, a64_b_cond(1 /* NE */, (int32_t)(loop_top - e.len)));
         e.buf[br_eq0] = a64_cbz(16, (int32_t)(e.len - br_eq0));
         e.buf[br_eq1] = a64_b_cond(0 /* EQ */, (int32_t)(e.len - br_eq1));
+        e.buf[br_eq2] = a64_cbz(27, (int32_t)(e.len - br_eq2));
         emit32(&e, a64_movz(rd, 1, 0));
         uint32_t br_done = e.len; emit32(&e, 0);
-        e.buf[br_ne1] = a64_b_cond(1 /* NE */, (int32_t)(e.len - br_ne1));
-        e.buf[br_ne2] = a64_b_cond(1 /* NE */, (int32_t)(e.len - br_ne2));
+        e.buf[br_ne1]  = a64_b_cond(1 /* NE */, (int32_t)(e.len - br_ne1));
+        e.buf[br_ne_w] = a64_b_cond(1 /* NE */, (int32_t)(e.len - br_ne_w));
+        e.buf[br_ne2]  = a64_b_cond(1 /* NE */, (int32_t)(e.len - br_ne2));
         emit32(&e, a64_movz(rd, 0, 0));
         e.buf[br_done] = a64_b((int32_t)(e.len - br_done));
         commit_x_t(&e, dst, rd);

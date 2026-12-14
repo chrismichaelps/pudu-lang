@@ -7,6 +7,7 @@ module Pudu.Eval.Vm.Tagged
   , classifyValue
   , executeTaggedRegion
   , planTaggedForRange
+  , planTaggedInfiniteLoop
   , planTaggedWhile
   , taggedWrittenNames
   ) where
@@ -103,7 +104,7 @@ opCmpLt, opCmpLe, opCmpGt, opCmpGe, opCmpEq, opCmpNe, opNot :: Word8
 opJz, opJnz, opJmp, opLoopBack :: Word8
 opBitAnd, opBitOr, opBitXor, opBitNot, opShl, opShr :: Word8
 opFadd, opFsub, opFmul, opFdiv, opFneg, opFcmpLt, opFcmpLe, opFcmpEq :: Word8
-opGetField, opArrayGet, opArrayLen, opStrEq :: Word8
+opGetField, opArrayGet, opArrayLen, opStrLen, opStrEq :: Word8
 opHalt     = 0
 opMov      = 2
 opAdd      = 3
@@ -140,6 +141,7 @@ opFcmpEq   = 33
 opGetField = 38
 opArrayGet = 40
 opArrayLen = 41
+opStrLen   = 42
 opStrEq    = 43
 
 encodeInsn :: Word8 -> Word16 -> Word16 -> Word16 -> Word64
@@ -227,6 +229,24 @@ finishRegion sp layout st
             , trWrittenNames = tWrites st
             , trConsts = consts
             }
+
+planTaggedInfiniteLoop
+  :: Span -> Map Text (Int, TaggedKind) -> Located Block
+  -> Evaluator (Maybe TaggedRegion)
+planTaggedInfiniteLoop sp layout body = do
+  let outerKeys = Map.keysSet layout
+      initSt = TState [] 0 (Map.size layout) Map.empty Set.empty Map.empty [] []
+      loopHead = 0 :: Int
+  ran <- emitBlock outerKeys layout body initSt
+  pure $ do
+    (_, st1) <- ran
+    let backPc = tPc st1
+        st2 = tEmit (Just sp) opLoopBack 0 0 (fromIntegral loopHead) st1
+        haltPc = tPc st2
+        st3 = tEmit Nothing opHalt 0 0 0 st2
+        st4 = foldl (\acc pc -> tPatchJump pc opJmp 0 haltPc acc) st3 (tBreaks st3)
+        st5 = foldl (\acc pc -> tPatchJump pc opJmp 0 backPc acc) st4 (tContinues st4)
+    finishRegion sp layout st5
 
 planTaggedWhile
   :: Span -> Map Text (Int, TaggedKind) -> Located Expression -> Located Block
@@ -353,6 +373,45 @@ emitExpr outerKeys layout (Located sp expr) st = case expr of
         (rDst, st2) <- tAlloc st1
         pure (rDst, KindInt, tEmit (Just sp) opArrayLen rDst rArr 0 st2)
       _ -> Nothing
+  CallExpression (Located _ (MemberExpression objExpr (Located _ "isEmpty"))) [] -> do
+    base <- emitExpr outerKeys layout objExpr st
+    pure $ case base of
+      Just (rObj, KindArray _, st1) -> do
+        (rLen, st2) <- tAlloc st1
+        let st3 = tEmit (Just sp) opArrayLen rLen rObj 0 st2
+        (rDst, st4) <- tAlloc st3
+        pure (rDst, KindBool, tEmit Nothing opNot rDst rLen 0 st4)
+      Just (rObj, KindStr, st1) -> do
+        (rLen, st2) <- tAlloc st1
+        let st3 = tEmit (Just sp) opStrLen rLen rObj 0 st2
+        (rDst, st4) <- tAlloc st3
+        pure (rDst, KindBool, tEmit Nothing opNot rDst rLen 0 st4)
+      _ -> Nothing
+  IfExpression cond thenBlk (Just elseExpr) -> do
+    test <- emitExpr outerKeys layout cond st
+    case test of
+      Just (rCond, KindBool, st1) -> case tAlloc st1 of
+        Nothing -> pure Nothing
+        Just (rDst, st2) -> do
+          let jzPc = tPc st2
+              st3 = tEmit Nothing opJz 0 rCond 0 st2
+          tRes <- emitBlockVal outerKeys layout thenBlk st3
+          case tRes of
+            Just (rThen, kThen, st4) | isScalarKind kThen -> do
+              let st5 = tEmit Nothing opMov rDst rThen 0 st4
+                  jmpPc = tPc st5
+                  st6 = tEmit Nothing opJmp 0 0 0 st5
+                  st7 = tPatchJump jzPc opJz rCond (tPc st6) st6
+              eRes <- case elseExpr of
+                Located _ (BlockExpression blk) -> emitBlockVal outerKeys layout blk st7
+                _ -> emitExpr outerKeys layout elseExpr st7
+              pure $ case eRes of
+                Just (rElse, kElse, st8) | kElse == kThen ->
+                  let st9 = tEmit Nothing opMov rDst rElse 0 st8
+                   in Just (rDst, kThen, tPatchJump jmpPc opJmp 0 (tPc st9) st9)
+                _ -> Nothing
+            _ -> pure Nothing
+      _ -> pure Nothing
   UnaryExpression "&" inner -> emitExpr outerKeys layout inner st
   UnaryExpression "*" inner -> emitExpr outerKeys layout inner st
   UnaryExpression "!" inner -> do
@@ -491,6 +550,17 @@ emitArrayGet sp outerKeys layout arrExpr idxExpr st = do
           pure (rDst, ek, tEmit (Just sp) opArrayGet rDst rArr rIdx st3)
         _ -> Nothing
     _ -> pure Nothing
+
+emitBlockVal
+  :: Set Text -> Map Text (Int, TaggedKind) -> Located Block -> TState
+  -> Evaluator (Maybe (Word16, TaggedKind, TState))
+emitBlockVal outerKeys layout (Located _ (Block stmts mRes)) st = case mRes of
+  Nothing -> pure Nothing
+  Just resExpr -> do
+    ran <- emitBlock outerKeys layout (Located (locatedSpan resExpr) (Block stmts Nothing)) st
+    case ran of
+      Nothing -> pure Nothing
+      Just (lay1, st1) -> emitExpr outerKeys lay1 resExpr st1
 
 emitBlock
   :: Set Text -> Map Text (Int, TaggedKind) -> Located Block -> TState
