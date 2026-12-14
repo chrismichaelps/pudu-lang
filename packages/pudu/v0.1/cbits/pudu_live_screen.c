@@ -29,7 +29,7 @@ extern uint32_t pudu_ui_event_word_count(void);
 extern uint32_t pudu_ui_event_word(uint32_t index);
 extern const char *pudu_ui_event_text(void);
 
-enum { PUDU_SCREEN_RESET = 6, PUDU_SCREEN_STOPPED = 2, PUDU_SCREEN_TOKEN = 32, PUDU_SCREEN_ADDRESS = 92, PUDU_SCREEN_PAUSE_US = 20000 };
+enum { PUDU_SCREEN_RESET = 6, PUDU_SCREEN_STOPPED = 2, PUDU_SCREEN_TOKEN = 32, PUDU_SCREEN_ADDRESS = 92, PUDU_SCREEN_PAUSE_US = 20000, PUDU_SCREEN_LARGEST = 64 << 20 };
 
 static pthread_mutex_t pudu_screen_lock = PTHREAD_MUTEX_INITIALIZER;
 /* The connection events go to, from its first commit on: the host may answer
@@ -130,6 +130,10 @@ static void pudu_screen_follow(int program) {
     uint8_t head[4];
     if (!pudu_screen_read(program, head, sizeof head)) return;
     size_t length = (size_t)head[0] | (size_t)head[1] << 8 | (size_t)head[2] << 16 | (size_t)head[3] << 24;
+    if (length > PUDU_SCREEN_LARGEST) {
+      puts("PUDU_LIVE a commit is larger than 64 MiB; it was not shown");
+      return;
+    }
     if (length + lead > room) {
       uint8_t *grown = realloc(commit, length + lead);
       if (grown == NULL) return;
