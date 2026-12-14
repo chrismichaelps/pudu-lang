@@ -28,6 +28,7 @@ data ToolchainRequest = ToolchainRequest
 
 data ToolchainFailure
   = ToolchainNotFound !Text
+  | ToolchainWrongTarget !Text !Text !Text
   | ToolchainInvocation !Text
   | ToolchainTimedOut !Int
   | ToolchainRejected !Text
@@ -45,11 +46,14 @@ the stored warnings without starting a process.
 
 ## Algorithm and invariants
 
-- Discovery: `PUDU_CC` when set (used as given), otherwise `cc` found on
-  `PATH`. Nothing is installed, guessed, or searched for in package managers.
+- Discovery: for the host build, `PUDU_CC` when set (used as given), otherwise
+  `cc` found on `PATH`. For a desktop target, see Desktop targets below.
+  Nothing is installed, guessed, or searched for in package managers.
 - The translation unit is written to a temporary `.c` beside the output; the
   compiler is invoked structurally — never through a shell — with exactly
-  `-std=c11 -O2 -Wall -Wextra -o <temporary> <source>`.
+  `-std=c11 -O2 -Wall -Wextra -o <temporary> <source>`, preceded by the
+  selection arguments of the chosen candidate (`-target` on macOS, none
+  otherwise).
 - Standard output and error are drained concurrently and retained up to a
   fixed bound (64 KiB combined); beyond it, capture continues but only the
   head is kept, marked as truncated. Process exit and both pipe drains share a
@@ -59,7 +63,8 @@ the stored warnings without starting a process.
   same-filesystem rename that makes publication atomic — and both temporary
   files are removed. On any failure the output path is untouched and both
   temporaries are removed.
-- Failure translation: missing compiler → `ToolchainNotFound`; start failure
+- Failure translation: no accepted compiler → `ToolchainNotFound`; a `PUDU_CC`
+  that refuses the target probe → `ToolchainWrongTarget`; start failure
   → `ToolchainInvocation`; expired process/capture deadline → the isolated compiler process group is
   killed on POSIX (the process is terminated on other platforms), cleanup is
   bounded, and
@@ -192,3 +197,43 @@ runner preserves the host executable's process and publication contracts.
   went from about 92–104 s to 50 s.
 
 The unit pass itself is [[Toolchain Split]].
+
+## Desktop targets (#1190)
+
+`ToolchainRequest` gains `toolchainTarget :: Maybe DesktopTarget` ([[Backend Desktop Target]]).
+`Nothing` is the host build, unchanged. A `Just` target names a triple and its platform
+record; the compiler is still started only here.
+
+- A desktop build runs each candidate on the target's probe (`targetProbe` in
+  [[Backend Desktop Target]]) with `-fsyntax-only`, reading the unit on standard input as
+  `-x c`. The probe is not run through the bounded runner; it is wrapped in a `timeout` of
+  `timeoutSeconds`, the same limit the compile itself uses. A candidate whose probe exits
+  nonzero is refused, and the probe's output is kept. A candidate that cannot start, or does
+  not answer within the limit, is not refused; the compile then reports the failure.
+- `PUDU_CC` set: that program is probed. A refusal fails the build with
+  `ToolchainWrongTarget` (`E6002`), naming the compiler, the triple and the probe output. The
+  output path is not written.
+- `PUDU_CC` unset: the candidates of `compilerCandidates` are tried in order. Each one found
+  on `PATH` is probed; a refusing candidate is passed over and the next is tried. When no
+  candidate is accepted the build refuses with `ToolchainNotFound` (`E6002`), naming every
+  candidate looked for. Nothing is installed and no package manager is consulted.
+- Link flags, host sources and unit splitting follow the target platform record, never the
+  machine running the compiler. A Windows target keeps the MinGW link without the math and
+  thread libraries.
+- The TLS library is asked of the chosen candidate's describer: `<triple>-pkg-config` for a
+  target of another architecture, and the host's own `pkg-config` when the machine's
+  architecture is the target's ([[Native Host TLS]]).
+- The compiler program, its arguments, the link flags, the libraries and the source are the
+  cache key ([[Backend Toolchain Cache]]), so builds that differ in any of them never share an
+  executable.
+
+### Resolved Grill Log
+
+- **Q:** Why probe a `PUDU_CC` the user set? **A:** The user named it, but the tool cannot
+  know which triple it builds for. A host compiler would silently produce a host binary, so
+  the probe turns a wrong compiler into a refusal. _Rejected:_ trusting `PUDU_CC` without a
+  check ([[ADR-0035-desktop-target-triples]]).
+- **Q:** Why does discovery pass over a refusing candidate instead of falling back to `cc`?
+  **A:** A plain `cc` is a candidate only when it shares the target's system and
+  architecture. Otherwise it would build for the host, so falling back to it is the silent
+  wrong-binary case. A `PATH` candidate that refuses is simply skipped.

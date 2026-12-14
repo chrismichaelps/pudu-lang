@@ -66,6 +66,7 @@ import Pudu.Core.Frame (FrameFault (..))
 import Pudu.Cli.Memory (withMemoryFailure)
 import Pudu.Compiler.Cache (ProductCache, collectedEntries, openCollectingCache, openProductCache)
 import Pudu.Backend.Emit (EmittedUnit (..), EntryForm (..), emitUnit)
+import Pudu.Backend.Target.Desktop (DesktopPlatform (..), DesktopTarget (..), desktopTargetNamed, desktopTargetNames)
 import Pudu.Backend.Target (NativeTarget (..), TargetRefusal (..), nativeTargetNamed, nativeTargetNames, targetRefusals)
 import Pudu.Cli.Api (apiCheck, apiIndex)
 import Pudu.Cli.Doctor (runDoctor)
@@ -82,6 +83,7 @@ import Pudu.Cli.Progress
   , startPipelineStep
   , writeBuildRefusal
   )
+import Pudu.Backend.Toolchain.Android (applicationPackage)
 import Pudu.Backend.Toolchain.App (AppRequest (..), BuildPhase (..), bundleIdentifier, compileAppWith)
 import Pudu.Backend.Toolchain.Assets (assetDirectory)
 import Pudu.Backend.Permissions (PermissionProblem (..), requestedKinds, settlePermissions)
@@ -841,7 +843,7 @@ runAndroidAction style launch rest = case parseAndroidArgs Nothing Nothing Nothi
       manifest <- maybe (pure emptyManifest) readManifest mRoot
       let fallback = defaultIdentity appNameText (bundleIdentifier appNameText)
           identified = settleIdentity fallback (manifestAppLines manifest)
-          bundleId = Text.unpack (identityIdentifier (either (const fallback) id identified))
+          bundleId = Text.unpack (applicationPackage appNameText (either (const fallback) id identified))
           adbPrefix = maybe [] (\s -> ["-s", s]) mSerial
       TextIO.hPutStrLn stderr ("▸ Installing " <> Text.pack outPath <> " on Android device...")
       installCode <- runToolSync "adb" (adbPrefix <> ["install", "-r", outPath])
@@ -1145,7 +1147,8 @@ buildArguments given = case length (filter (== "--app") given) of
 {-| Run the build a request names. Native compilation writes the program itself
     as one C11 translation unit and has no runtime to attach, so asking for
     both is refused rather than silently preferring one. With `--native`,
-    `--target` names a mobile platform; without it, a runtime pack. -}
+    `--target` names a desktop triple, built as an executable, or a mobile
+    platform; without it, a runtime pack. -}
 runBuild :: RenderStyle -> BuildRequest -> IO ()
 runBuild style request
   | maybe False (const True) (buildEmitC request) && not (buildNative request) =
@@ -1158,28 +1161,33 @@ runBuild style request
   | buildNative request && namesRuntime =
       refusal "--native compiles the program itself, so --runtime has nothing to attach; give --native alone"
   | buildNative request = case buildTarget request of
-      Nothing -> buildNativeProgram style (buildPath request) target (buildEmitC request) (buildJson request) Nothing
+      Nothing -> buildNativeProgram style (buildPath request) target (buildEmitC request) (buildJson request) (Executable Nothing)
+      Just value | Just desktop <- desktopTargetNamed (Text.pack value) ->
+        buildNativeProgram style (buildPath request)
+          (maybe (defaultTargetName (buildPath request) <> platformSuffix (desktopPlatform desktop)) id (buildOutput request))
+          (buildEmitC request) (buildJson request) (Executable (Just desktop))
       Just value -> case nativeTargetNamed (Text.pack value) of
         Just platform
           | buildApp request ->
               buildNativeProgram style (buildPath request)
                 (maybe (defaultTargetName (buildPath request) <> appExtension value) id (buildOutput request))
-                (buildEmitC request) (buildJson request) (Just (platform, True))
+                (buildEmitC request) (buildJson request) (Embedded platform True)
           | otherwise ->
               buildNativeProgram style (buildPath request)
                 (maybe ("lib" <> defaultTargetName (buildPath request) <> ".a") id (buildOutput request))
-                (buildEmitC request) (buildJson request) (Just (platform, False))
-        Nothing -> refusal ("--target with --native needs one of: " <> intercalate ", " (map Text.unpack nativeTargetNames))
+                (buildEmitC request) (buildJson request) (Embedded platform False)
+        Nothing -> refusal ("--target with --native needs one of: " <> nativeNames)
   | otherwise = case (buildRuntime request, buildTarget request) of
       (Nothing, Nothing) -> buildBundle style request target Nothing
       (Just runtime, Nothing) -> buildBundle style request target (Just runtime)
       (Nothing, Just value) -> case Pack.targetNamed value of
         Just host -> buildForHost style (buildPath request) (buildOutput request) host (buildJson request)
-        Nothing -> refusal ("--target needs one of: " <> intercalate ", " Pack.targetNames <> " (or, with --native, " <> intercalate ", " (map Text.unpack nativeTargetNames) <> ")")
+        Nothing -> refusal ("--target needs one of: " <> intercalate ", " Pack.targetNames <> " (or, with --native, " <> nativeNames <> ")")
       (Just _, Just _) -> refusal "--runtime and --target both name a runtime; give one"
  where
   target = maybe (defaultTargetName (buildPath request)) id (buildOutput request)
   namesRuntime = maybe False (const True) (buildRuntime request)
+  nativeNames = intercalate ", " (map Text.unpack (desktopTargetNames <> nativeTargetNames))
   simulatorTarget = "ios-simulator-arm64"
   androidTargets = ["android-arm64", "android-x86_64"]
   appTarget value = value == simulatorTarget || value `elem` androidTargets
@@ -1218,7 +1226,7 @@ runProgramNative style path carried = do
   unless hit $ do
     createDirectoryIfMissing True cacheDir
     let tmpExe = cachedExe <> ".tmp"
-    buildNativeProgram style path tmpExe Nothing True Nothing
+    buildNativeProgram style path tmpExe Nothing True (Executable Nothing)
     renameFile tmpExe cachedExe
   (_, _, _, handle) <- createProcess (proc cachedExe carried)
   code <- waitForProcess handle
@@ -1227,12 +1235,18 @@ runProgramNative style path carried = do
   fnv1a64Text :: Text -> Word64
   fnv1a64Text = Text.foldl' (\h ch -> (h `xor` fromIntegral (fromEnum ch)) * 1099511628211) 14695981039346656037
 
-buildNativeProgram :: RenderStyle -> FilePath -> FilePath -> Maybe FilePath -> Bool -> Maybe (NativeTarget, Bool) -> IO ()
+{-| What a native build writes: an executable, for this machine when it names
+    no target, or a mobile target's library, or its application. -}
+data NativeProduct = Executable !(Maybe DesktopTarget) | Embedded !NativeTarget !Bool
+
+buildNativeProgram :: RenderStyle -> FilePath -> FilePath -> Maybe FilePath -> Bool -> NativeProduct -> IO ()
 buildNativeProgram style path target emitCPath jsonOut requested = do
   let programName = Text.pack (defaultTargetName path)
-      targetLabel = maybe "native" (nativeTargetName . fst) requested
+      targetLabel = case requested of
+        Executable chosen -> maybe "native" desktopTriple chosen
+        Embedded chosen _ -> nativeTargetName chosen
       totalSteps = case requested of
-        Just (chosen, True)
+        Embedded chosen True
           | "ios" `Text.isPrefixOf` nativeTargetName chosen -> 7
           | otherwise -> 4
         _ -> 4
@@ -1286,9 +1300,9 @@ buildNativeProgram style path target emitCPath jsonOut requested = do
                         <> maybe "" (\p -> " -> " <> Text.pack p) emitCPath
                   finishPipelineStep pipeline (Just emitNote)
                   case requested of
-                    Nothing -> do
+                    Executable chosen -> do
                       startPipelineStep pipeline "Compile native executable"
-                      compiled <- compileNative ToolchainRequest{toolchainSource = src, toolchainOutput = target}
+                      compiled <- compileNative ToolchainRequest{toolchainSource = src, toolchainOutput = target, toolchainTarget = chosen}
                       case compiled of
                         Left failure -> failToolchain failure
                         Right warnings -> do
@@ -1297,8 +1311,8 @@ buildNativeProgram style path target emitCPath jsonOut requested = do
                           unless (Text.null (Text.strip warnings)) $
                             emitBuildWarning jsonOut warnings
                           unless jsonOut $
-                            TextIO.putStrLn (Text.pack target <> ": a native executable")
-                    Just (chosen, app) -> case targetRefusals chosen (emittedParts unit) (emittedLibraries unit) of
+                            TextIO.putStrLn (Text.pack target <> ": a native executable" <> maybe "" ((" for " <>) . desktopTriple) chosen)
+                    Embedded chosen app -> case targetRefusals chosen (emittedParts unit) (emittedLibraries unit) of
                       refusals@(_ : _) ->
                         let name = nativeTargetName chosen
                          in failParsed
@@ -1372,15 +1386,16 @@ buildNativeProgram style path target emitCPath jsonOut requested = do
                               unless (null (libraryLinks products)) $
                                 TextIO.putStrLn ("link the host with: " <> Text.unwords (libraryLinks products))
  where
-  platform = fst <$> requested
-  form = maybe ExecutableEntry (const EmbeddedEntry) platform
-  lowering = maybe lowerProgram (const lowerLibrary) platform
+  (form, lowering) = case requested of
+    Executable _ -> (ExecutableEntry, lowerProgram)
+    Embedded _ _ -> (EmbeddedEntry, lowerLibrary)
 
 {-| The native toolchain's failure as a diagnostic, spanned at the root module
     so the ordinary renderer shows the file being built. -}
 toolchainDiagnostic :: Span -> ToolchainFailure -> Diagnostic
 toolchainDiagnostic spanValue failure = case failure of
   ToolchainNotFound searched -> Native.toolchainNotFound spanValue searched
+  ToolchainWrongTarget compiler target output -> Native.toolchainWrongTarget spanValue compiler target output
   ToolchainInvocation reason -> Native.toolchainInvocationFailed spanValue reason
   ToolchainTimedOut seconds -> Native.toolchainTimedOut spanValue seconds
   ToolchainRejected output -> Native.toolchainRejected spanValue output

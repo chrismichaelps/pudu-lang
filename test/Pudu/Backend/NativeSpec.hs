@@ -766,6 +766,7 @@ buildAndRunLinking linked input root program = case programNativeModules program
               ToolchainRequest
                 { toolchainSource = emitted <> linked
                 , toolchainOutput = executable
+                , toolchainTarget = Nothing
                 }
         compiled <- compileNative request
         case compiled of
@@ -813,6 +814,7 @@ toolchainRequest root =
   ToolchainRequest
     { toolchainSource = "int main(void) { return 0; }"
     , toolchainOutput = root </> "out"
+    , toolchainTarget = Nothing
     }
 
 testToolchainNotFound :: IO Property

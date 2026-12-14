@@ -137,3 +137,16 @@ compiler fail and matching its output.
 reported, and the published header declares them. Resolved Grill Log: the
 header is generated from what was emitted, so it cannot name a function the
 archive lacks.
+
+## Shims (#1192)
+
+An iOS static library archives, beside the unit's object, every shim object
+[[Backend Toolchain Shims]] returns for the unit's markers. A unit with no shim
+marker archives its own object alone. The shim objects are built with the same
+Apple compiler and flags as the unit. The unit's object and the shim objects go
+to `libtool -static` in one run, so the archive keeps every symbol the selected
+shims define.
+
+Resolved Grill Log: a program that uses the systems library links on iOS
+because the systems shim is archived with it. _Rejected:_ linking the shim
+sources into the unit, which would compile them for every build.
