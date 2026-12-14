@@ -38,15 +38,18 @@ import Pudu.Diagnostic.Arithmetic
   , overflowHelp
   , overflowMessage
   )
-import Pudu.Eval.Env (Env, Eval (..), Evaluator (..), abortAt, integerKindAt)
+import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), abortAt, callLimit, integerKindAt, lookupName)
 import Pudu.Eval.Match (integerLiteralValue)
-import Pudu.Eval.Value (Value (..))
+import Pudu.Eval.Value (Closure (..), Value (..))
 import Pudu.FloatLiteral (FloatWidth (..), ParsedFloat (..), parseFloatLiteral)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
   ( Block (..)
   , Declaration (..)
   , Expression (..)
+  , Function (..)
+  , FunctionBody (..)
+  , Parameter (..)
   , Statement (..)
   )
 import qualified Pudu.Frontend.Syntax.Tree as Tree
@@ -167,7 +170,12 @@ data TState = TState
   , tConsts :: !(Map TaggedConst Word16)
   , tBreaks :: ![Int]
   , tContinues :: ![Int]
+  , tInlineDepth :: !Int
+  , tAllowCtrl :: !Bool
   }
+
+initTState :: Int -> TState
+initTState baseRegs = TState [] 0 baseRegs Map.empty Set.empty Map.empty [] [] 4 True
 
 data TaggedRegion = TaggedRegion
   { trCode :: ![Word64]
@@ -235,7 +243,7 @@ planTaggedInfiniteLoop
   -> Evaluator (Maybe TaggedRegion)
 planTaggedInfiniteLoop sp layout body = do
   let outerKeys = Map.keysSet layout
-      initSt = TState [] 0 (Map.size layout) Map.empty Set.empty Map.empty [] []
+      initSt = initTState (Map.size layout)
       loopHead = 0 :: Int
   ran <- emitBlock outerKeys layout body initSt
   pure $ do
@@ -253,7 +261,7 @@ planTaggedWhile
   -> Evaluator (Maybe TaggedRegion)
 planTaggedWhile sp layout cond body = do
   let outerKeys = Map.keysSet layout
-      initSt = TState [] 0 (Map.size layout) Map.empty Set.empty Map.empty [] []
+      initSt = initTState (Map.size layout)
       loopHead = 0 :: Int
   test <- emitExpr outerKeys layout cond initSt
   case test of
@@ -318,7 +326,7 @@ planTaggedForRange sp layout mVar low high inclusive body =
             finishRegion sp layout st8
  where
   setup = do
-    let initSt = TState [] 0 (Map.size layout) Map.empty Set.empty Map.empty [] []
+    let initSt = initTState (Map.size layout)
     (rLow, s1) <- tConst (CInt low) initSt
     (rIdx, s2) <- tAlloc s1
     let s3 = tEmit Nothing opMov rIdx rLow 0 s2
@@ -387,6 +395,9 @@ emitExpr outerKeys layout (Located sp expr) st = case expr of
         (rDst, st4) <- tAlloc st3
         pure (rDst, KindBool, tEmit Nothing opNot rDst rLen 0 st4)
       _ -> Nothing
+  CallExpression (Located _ (NameExpression (fnName :| []))) args
+    | tInlineDepth st > 0, not (Map.member fnName layout) ->
+        emitInlinedCall outerKeys layout fnName args st
   IfExpression cond thenBlk (Just elseExpr) -> do
     test <- emitExpr outerKeys layout cond st
     case test of
@@ -535,6 +546,56 @@ emitBinOp sp op KindStr rL rR st = case op of
   _    -> Nothing
 emitBinOp _ _ _ _ _ _ = Nothing
 
+emitInlinedCall
+  :: Set Text -> Map Text (Int, TaggedKind) -> Text -> [Located Expression] -> TState
+  -> Evaluator (Maybe (Word16, TaggedKind, TState))
+emitInlinedCall outerKeys layout fnName args st = do
+  currentDepth <- Evaluator (\env -> pure (Done (envDepth env) env))
+  if currentDepth >= callLimit
+    then pure Nothing
+    else do
+      found <- lookupName fnName
+      case found of
+        Just (FunctionValue closure)
+          | let fn = closureFunction closure
+          , not (functionAsync fn)
+          , null (closureWitnesses closure)
+          , closureSelf closure == Nothing
+          , let params = map locatedValue (functionParameters fn)
+          , length params == length args
+          , all (maybe True (const False) . parameterDefault) params
+          , Just (Located _ body) <- functionBody fn -> do
+              argRes <- emitArgs st args
+              case argRes of
+                Nothing -> pure Nothing
+                Just (argPairs, st1) -> do
+                  let paramNames = map (locatedValue . parameterName) params
+                      innerLayout = Map.fromList (zip paramNames (map (\(r, k) -> (fromIntegral r, k)) argPairs))
+                      prevDepth = tInlineDepth st1
+                      prevCtrl = tAllowCtrl st1
+                      stCall = st1{tInlineDepth = prevDepth - 1, tAllowCtrl = False}
+                  res <- case body of
+                    ExpressionBody expr -> emitExpr Set.empty innerLayout expr stCall
+                    BlockBody blk -> emitBlockVal Set.empty innerLayout blk stCall
+                  pure $ (\(r, k, st2) -> (r, k, st2{tInlineDepth = prevDepth, tAllowCtrl = prevCtrl})) <$> res
+        _ -> pure Nothing
+ where
+  emitArgs cur [] = pure (Just ([], cur))
+  emitArgs cur (e : es) = do
+    first <- emitExpr outerKeys layout e cur
+    case first of
+      Nothing -> pure Nothing
+      Just (r, k, cur1)
+        | isScalarKind k -> case tAlloc cur1 of
+            Nothing -> pure Nothing
+            Just (rCopy, cur2) -> do
+              let cur3 = tEmit Nothing opMov rCopy r 0 cur2
+              rest <- emitArgs cur3 es
+              pure ((\(rs, cur4) -> ((rCopy, k) : rs, cur4)) <$> rest)
+        | otherwise -> do
+            rest <- emitArgs cur1 es
+            pure ((\(rs, cur2) -> ((r, k) : rs, cur2)) <$> rest)
+
 emitArrayGet
   :: Span -> Set Text -> Map Text (Int, TaggedKind)
   -> Located Expression -> Located Expression -> TState
@@ -581,11 +642,11 @@ emitBlock outerKeys layout (Located _ (Block stmts mRes)) st =
       case stepped of
         Nothing -> pure Nothing
         Just st1 -> go lay st1 rest
-    BreakStatement Nothing Nothing ->
+    BreakStatement Nothing Nothing | tAllowCtrl cur ->
       let pc = tPc cur
           st1 = tEmit Nothing opJmp 0 0 0 cur
        in go lay st1{tBreaks = pc : tBreaks st1} rest
-    ContinueStatement Nothing ->
+    ContinueStatement Nothing | tAllowCtrl cur ->
       let pc = tPc cur
           st1 = tEmit Nothing opJmp 0 0 0 cur
        in go lay st1{tContinues = pc : tContinues st1} rest

@@ -49,6 +49,11 @@ classifyValue :: Value -> Maybe TaggedKind
   constant slots before loop entry; `Float64` comparisons `>`, `>=`, and `!=`
   lower to operand-swapped `OP_FCMP_LT`, `OP_FCMP_LE`, and `OP_FCMP_EQ` +
   `OP_NOT`.
+- Pure non-async helper function calls inside tagged loops are inlined up to
+  `maxInlineDepth = 4` when all argument kinds classify cleanly (`KindInt`,
+  `KindFloat`, `KindBool`, `KindStr`, `KindArray`, `KindRecord`), flattening
+  helper calls such as `dot(a, b)` directly into the ARM64 loop body without
+  allocating call frames.
 - Execution enters `pudu_vm_exec_tagged` (`cbits/vm/pudu_vm_core.c`), which
   dispatches eligible `Float64`/`Int`/`Bool`/`Array`/`Record`/`Str` loops
   directly to the ARM64 hardware JIT (`pudu_vm_jit_exec_tagged` in
