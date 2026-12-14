@@ -221,7 +221,7 @@ packaging logic of its own: the tool is a Pudu program using the standard librar
 
 ## Referenced by
 
-[[src/Pudu/_MOC]] · [[Pudu REPL]] · [[Diagnostic Render]] · [[Compiler Pipeline]] · [[Tooling]]
+[[src/Pudu/_MOC]] · [[Pudu REPL]] · [[Diagnostic Render]] · [[Compiler Pipeline]] · [[Tooling]] · [[Pudu CLI Watch]] · [[Pudu CLI Live]]
 
 ## Manifest string escaping
 

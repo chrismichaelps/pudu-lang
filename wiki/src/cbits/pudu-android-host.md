@@ -51,4 +51,4 @@ Depends on the JNI bridge of [[PuduBridge]] and the event queue of the Android e
 
 ## Referenced by
 
-[[src/cbits/_MOC]] · [[pudu-android-kinds]] · [[pudu-android-routes]] · [[PuduBridge]] · [[NATIVE-MOBILE]]
+[[src/cbits/_MOC]] · [[pudu-android-kinds]] · [[pudu-android-routes]] · [[PuduBridge]] · [[NATIVE-MOBILE]] · [[pudu-live-screen]]
