@@ -129,7 +129,7 @@ fn main() -> () {
     assertTrue(t > 0u64, "Darwin mach_absolute_time")
   }
 
-  // 4. Embedded volatile MMIO register access & C23 math
+  // 4. Embedded volatile MMIO register access (aligned + unaligned rejection) & C23 math
   let bank = match CStdlib.alignedAlloc(16, 32) {
     case Ok(p) => p
     case Err(_) => panic("alignedAlloc failed")
@@ -138,11 +138,76 @@ fn main() -> () {
     case Ok(r) => r
     case Err(_) => panic("mmioAt failed")
   }
-  Embedded.writeU32(reg, 1u32)
+  assertTrue(Embedded.isAligned(reg, 4), "MMIO 4-byte aligned")
+  let okWrite = match Embedded.writeU32Checked(reg, 1u32) {
+    case Ok(_) => true
+    case Err(_) => false
+  }
+  assertTrue(okWrite, "MMIO writeU32Checked aligned")
+  let badRead = match Embedded.readU32Checked(Embedded.mmioOffset(reg, 1)) {
+    case Err(_) => true
+    case Ok(_) => false
+  }
+  assertTrue(badRead, "MMIO unaligned read rejected")
   Arch.fenceSeqCst()
   assertTrue(Embedded.setBits32(reg, 2u32) == 3u32, "MMIO setBits32")
   assertTrue(CMath.fma(2.0, 3.0, 4.0) == 10.0, "CMath.fma")
   CStdlib.alignedFree(bank)
+
+  // 5. Ownership-tracked HeapBlock & MappedRegion (double-free & use-after-free rejection)
+  var blk = match CStdlib.allocBlock(5000) {
+    case Ok(b) => b
+    case Err(_) => panic("allocBlock failed")
+  }
+  let bptr = match CStdlib.blockPtr(&blk) {
+    case Ok(p) => p
+    case Err(_) => panic("blockPtr failed")
+  }
+  CStr.memset(bptr, 90, 5000)
+  let bigBytes = match CTypes.copyToBytes(bptr, 5000) {
+    case Ok(b) => b
+    case Err(_) => Bytes.empty()
+  }
+  assertTrue(bigBytes.length() == 5000, "chunked copyToBytes > 4096")
+  let freed1 = match CStdlib.freeBlock(&mut blk) {
+    case Ok(_) => true
+    case Err(_) => false
+  }
+  assertTrue(freed1 && !CStdlib.blockIsLive(&blk), "HeapBlock freed once")
+  let uafRejected = match CStdlib.blockPtr(&blk) {
+    case Err(_) => true
+    case Ok(_) => false
+  }
+  assertTrue(uafRejected, "HeapBlock use-after-free rejected")
+  let dfRejected = match CStdlib.freeBlock(&mut blk) {
+    case Err(_) => true
+    case Ok(_) => false
+  }
+  assertTrue(dfRejected, "HeapBlock double-free rejected")
+
+  let ps2 = match Os.pageSize() {
+    case Ok(v) => v
+    case Err(_) => 4096
+  }
+  var region = match Os.mapRegion(ps2) {
+    case Ok(r) => r
+    case Err(_) => panic("mapRegion failed")
+  }
+  let rptr = match Os.regionPtr(&region) {
+    case Ok(p) => p
+    case Err(_) => panic("regionPtr failed")
+  }
+  let _ = CTypes.writeU64(rptr, 42u64)
+  let unmapped1 = match Os.unmapRegion(&mut region) {
+    case Ok(_) => true
+    case Err(_) => false
+  }
+  assertTrue(unmapped1 && !Os.regionIsLive(&region), "MappedRegion unmapped once")
+  let doubleUnmapRejected = match Os.unmapRegion(&mut region) {
+    case Err(_) => true
+    case Ok(_) => false
+  }
+  assertTrue(doubleUnmapRejected, "MappedRegion double-unmap rejected")
 
   let _ = C.errno()
   let _ = print("SYSTEMS_SUITE_OK")

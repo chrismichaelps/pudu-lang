@@ -91,3 +91,54 @@ export fn strtod(text: Str) -> Result[Float, SysError] {
     if rc != 0i32 { Err(Sys.lastErrno()) } else { Ok(val) }
   }
 }
+
+/// Ownership-tracked native C heap allocation that rejects use-after-free and double-free.
+export type HeapBlock = {
+  mut ptr: RawPtr,
+  size: Int,
+  aligned: Bool,
+  mut live: Bool
+}
+
+/// Allocate an ownership-tracked C heap block via `calloc`. Release with `freeBlock`.
+export fn allocBlock(size: Int) -> Result[HeapBlock, SysError] {
+  let p = calloc(1, size)?
+  Ok(HeapBlock{ptr: p, size: size, aligned: false, live: true})
+}
+
+/// Allocate an ownership-tracked aligned heap block. Release with `freeBlock`.
+export fn alignedBlock(alignment: Int, size: Int) -> Result[HeapBlock, SysError] {
+  let p = alignedAlloc(alignment, size)?
+  Ok(HeapBlock{ptr: p, size: size, aligned: true, live: true})
+}
+
+/// Whether `block` has not yet been freed.
+export fn blockIsLive(block: &HeapBlock) -> Bool {
+  block.live
+}
+
+/// Borrow the underlying `RawPtr` of a live `HeapBlock`, rejecting use-after-free.
+export fn blockPtr(block: &HeapBlock) -> Result[RawPtr, SysError] {
+  if !block.live {
+    Err(InvalidArg("use after free on HeapBlock"))
+  } else {
+    Ok(block.ptr)
+  }
+}
+
+/// Byte size of a `HeapBlock`.
+export fn blockSize(block: &HeapBlock) -> Int {
+  block.size
+}
+
+/// Release a `HeapBlock` using its matching C allocator, rejecting double-free.
+export fn freeBlock(block: &mut HeapBlock) -> Result[(), SysError] {
+  if !block.live {
+    Err(InvalidArg("double free on HeapBlock"))
+  } else {
+    if block.aligned { alignedFree(block.ptr) } else { free(block.ptr) }
+    block.ptr = CTypes.nullPtr()
+    block.live = false
+    Ok(())
+  }
+}

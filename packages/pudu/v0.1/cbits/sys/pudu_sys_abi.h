@@ -221,60 +221,72 @@ static int32_t pudu_sys_strerror(int32_t code, const char **out_text) {
 /* Raw native pointer reads and writes. Addresses are carried as uint64_t and
  * converted through uintptr_t so pointer width is preserved on all targets. */
 static uint8_t pudu_sys_ptr_read_u8(uint64_t addr) {
+  if (addr == 0) { errno = EFAULT; return 0; }
   return *(const uint8_t *)(uintptr_t)addr;
 }
 
 static uint16_t pudu_sys_ptr_read_u16(uint64_t addr) {
+  if (addr == 0) { errno = EFAULT; return 0; }
   uint16_t v;
   memcpy(&v, (const void *)(uintptr_t)addr, sizeof(v));
   return v;
 }
 
 static uint32_t pudu_sys_ptr_read_u32(uint64_t addr) {
+  if (addr == 0) { errno = EFAULT; return 0; }
   uint32_t v;
   memcpy(&v, (const void *)(uintptr_t)addr, sizeof(v));
   return v;
 }
 
 static uint64_t pudu_sys_ptr_read_u64(uint64_t addr) {
+  if (addr == 0) { errno = EFAULT; return 0; }
   uint64_t v;
   memcpy(&v, (const void *)(uintptr_t)addr, sizeof(v));
   return v;
 }
 
 static int64_t pudu_sys_ptr_read_i64(uint64_t addr) {
+  if (addr == 0) { errno = EFAULT; return 0; }
   int64_t v;
   memcpy(&v, (const void *)(uintptr_t)addr, sizeof(v));
   return v;
 }
 
 static double pudu_sys_ptr_read_f64(uint64_t addr) {
+  if (addr == 0) { errno = EFAULT; return 0.0; }
   double v;
   memcpy(&v, (const void *)(uintptr_t)addr, sizeof(v));
   return v;
 }
 
 static void pudu_sys_ptr_write_u8(uint64_t addr, uint8_t v) {
+  if (addr == 0) { errno = EFAULT; return; }
   *(uint8_t *)(uintptr_t)addr = v;
 }
 
 static void pudu_sys_ptr_write_u16(uint64_t addr, uint16_t v) {
+  if (addr == 0) { errno = EFAULT; return; }
   memcpy((void *)(uintptr_t)addr, &v, sizeof(v));
 }
 
 static void pudu_sys_ptr_write_u32(uint64_t addr, uint32_t v) {
+  if (addr == 0) { errno = EFAULT; return; }
   memcpy((void *)(uintptr_t)addr, &v, sizeof(v));
 }
 
 static void pudu_sys_ptr_write_u64(uint64_t addr, uint64_t v) {
+  if (addr == 0) { errno = EFAULT; return; }
   memcpy((void *)(uintptr_t)addr, &v, sizeof(v));
 }
 
 static void pudu_sys_ptr_write_i64(uint64_t addr, int64_t v) {
+  if (addr == 0) { errno = EFAULT; return; }
   memcpy((void *)(uintptr_t)addr, &v, sizeof(v));
 }
 
 static void pudu_sys_ptr_write_f64(uint64_t addr, double v) {
+  if (addr == 0) { errno = EFAULT; return; }
   memcpy((void *)(uintptr_t)addr, &v, sizeof(v));
 }
 
@@ -288,23 +300,14 @@ static int64_t pudu_sys_ptr_copy_from_bytes(uint64_t dst, const uint8_t *src, in
   return n;
 }
 
+/* Bounded thread-local hex chunk encoder (up to 4096 bytes per call) so
+ * reading native memory never leaks heap storage when worker threads exit. */
 static int32_t pudu_sys_ptr_read_hex(uint64_t src, int64_t n, const char **out_hex) {
-  static _Thread_local char *hex_buf = NULL;
-  static _Thread_local size_t hex_cap = 0;
+  static _Thread_local char hex_buf[8193];
   static const char digits[] = "0123456789abcdef";
-  if (!out_hex || n < 0 || (n > 0 && src == 0)) {
+  if (!out_hex || n < 0 || n > 4096 || (n > 0 && src == 0)) {
     errno = EINVAL;
     return -1;
-  }
-  size_t need = (size_t)n * 2U + 1U;
-  if (need > hex_cap) {
-    char *grown = (char *)realloc(hex_buf, need);
-    if (!grown) {
-      errno = ENOMEM;
-      return -1;
-    }
-    hex_buf = grown;
-    hex_cap = need;
   }
   const uint8_t *p = (const uint8_t *)(uintptr_t)src;
   for (int64_t i = 0; i < n; ++i) {
@@ -316,36 +319,45 @@ static int32_t pudu_sys_ptr_read_hex(uint64_t src, int64_t n, const char **out_h
   return 0;
 }
 
-/* Volatile MMIO register loads and stores with explicit access widths. */
+/* Volatile MMIO register loads and stores with explicit access widths and
+ * strict alignment guards so unaligned addresses never trigger UB. */
 static uint8_t pudu_sys_mmio_read_u8(uint64_t addr) {
+  if (addr == 0) { errno = EINVAL; return 0; }
   return *(const volatile uint8_t *)(uintptr_t)addr;
 }
 
 static uint16_t pudu_sys_mmio_read_u16(uint64_t addr) {
+  if (addr == 0 || (addr & 1ULL) != 0) { errno = EINVAL; return 0; }
   return *(const volatile uint16_t *)(uintptr_t)addr;
 }
 
 static uint32_t pudu_sys_mmio_read_u32(uint64_t addr) {
+  if (addr == 0 || (addr & 3ULL) != 0) { errno = EINVAL; return 0; }
   return *(const volatile uint32_t *)(uintptr_t)addr;
 }
 
 static uint64_t pudu_sys_mmio_read_u64(uint64_t addr) {
+  if (addr == 0 || (addr & 7ULL) != 0) { errno = EINVAL; return 0; }
   return *(const volatile uint64_t *)(uintptr_t)addr;
 }
 
 static void pudu_sys_mmio_write_u8(uint64_t addr, uint8_t v) {
+  if (addr == 0) { errno = EINVAL; return; }
   *(volatile uint8_t *)(uintptr_t)addr = v;
 }
 
 static void pudu_sys_mmio_write_u16(uint64_t addr, uint16_t v) {
+  if (addr == 0 || (addr & 1ULL) != 0) { errno = EINVAL; return; }
   *(volatile uint16_t *)(uintptr_t)addr = v;
 }
 
 static void pudu_sys_mmio_write_u32(uint64_t addr, uint32_t v) {
+  if (addr == 0 || (addr & 3ULL) != 0) { errno = EINVAL; return; }
   *(volatile uint32_t *)(uintptr_t)addr = v;
 }
 
 static void pudu_sys_mmio_write_u64(uint64_t addr, uint64_t v) {
+  if (addr == 0 || (addr & 7ULL) != 0) { errno = EINVAL; return; }
   *(volatile uint64_t *)(uintptr_t)addr = v;
 }
 

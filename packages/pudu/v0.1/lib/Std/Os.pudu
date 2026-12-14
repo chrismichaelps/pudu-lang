@@ -8,7 +8,7 @@ import Std.Posix.Mman as Mman
 import Std.Posix as Posix
 import Std.Posix.Time as PosixTime
 import Std.Sys.Native as Sys
-import Std.Sys.Native {SysError, Unavailable}
+import Std.Sys.Native {SysError, Unavailable, InvalidArg}
 import Std.Windows as Win
 
 /// Identified host operating system family.
@@ -124,5 +124,45 @@ export fn unmap(ptr: RawPtr, length: Int) -> Result[(), SysError] {
     Win.virtualFree(ptr, 0, Win.MEM_RELEASE)
   } else {
     Err(Unavailable("Os.unmap"))
+  }
+}
+
+/// Ownership-tracked anonymous virtual memory region that rejects double-unmap
+/// and cannot be confused with C heap allocations.
+export type MappedRegion = {
+  mut ptr: RawPtr,
+  length: Int,
+  mut live: Bool
+}
+
+/// Map an ownership-tracked anonymous read/write region. Release with `unmapRegion`.
+export fn mapRegion(length: Int) -> Result[MappedRegion, SysError] {
+  let p = mapAnonymous(length)?
+  Ok(MappedRegion{ptr: p, length: length, live: true})
+}
+
+/// Whether `region` is still mapped.
+export fn regionIsLive(region: &MappedRegion) -> Bool {
+  region.live
+}
+
+/// Borrow the underlying `RawPtr` of a live `MappedRegion`, rejecting use-after-unmap.
+export fn regionPtr(region: &MappedRegion) -> Result[RawPtr, SysError] {
+  if !region.live {
+    Err(InvalidArg("use after unmap on MappedRegion"))
+  } else {
+    Ok(region.ptr)
+  }
+}
+
+/// Unmap a `MappedRegion`, rejecting double-unmap.
+export fn unmapRegion(region: &mut MappedRegion) -> Result[(), SysError] {
+  if !region.live {
+    Err(InvalidArg("double unmap on MappedRegion"))
+  } else {
+    unmap(region.ptr, region.length)?
+    region.ptr = CTypes.nullPtr()
+    region.live = false
+    Ok(())
   }
 }
