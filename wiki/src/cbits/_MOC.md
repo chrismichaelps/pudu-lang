@@ -30,6 +30,7 @@ tags: [moc, module, foreign, ffi]
 - [[pudu-ios-pick]] — iOS pickers, recording, badge, toast and the secure screen setting (#991).
 - [[pudu-ios-compose]] — iOS share sheet, review request, calendar editor, mail and message composers (#994).
 - [[pudu-android-kinds]] — Android kind and instruction table; FOLLOW 149 and the bound 150 (#1094).
+- [[pudu-android-nodes]] — Android node table and stream reader: each node's view, kind, color role and list window, and painting with the roles (#1205).
 - [[pudu-android-host]] — Android host translation unit; the dispatch table, FOLLOW row included (#1094).
 - [[pudu-android-services]] — Android handlers for the eleven service requests, forwarding through PuduBridge (#989).
 - [[pudu-android-capabilities]] — Android capability handlers: materials, gestures, alerts, values, haptics, accessibility, menus, motion, bounds, options, moments and the keychain, each handed to Java as typed values.

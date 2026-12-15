@@ -105,6 +105,12 @@ final class PuduNavigator {
     return bodies.length == 0 ? null : bodies[bodies.length - 1];
   }
 
+  /** Applies the colors in effect to the toolbar and the shown sheet. */
+  static void repaint() {
+    if (page != null) PuduChrome.bar(bar);
+    if (sheet != null) PuduChrome.sheet(sheet);
+  }
+
   /** Ends the navigation, for tabs that replace it. */
   static void close() {
     closeSheet();
@@ -154,6 +160,7 @@ final class PuduNavigator {
     bar.setTitle(titles[last]);
     bar.setNavigationIcon(last > 0 ? upArrow() : null);
     bar.setNavigationContentDescription(last > 0 ? titles[last - 1] : null);
+    PuduChrome.bar(bar);
     if (area.getChildCount() == 1 && area.getChildAt(0) == body) return;
     area.removeAllViews();
     PuduBridge.detach(body);
@@ -190,6 +197,7 @@ final class PuduNavigator {
       PuduBridge.event(DISMISSED, route, null, 0, null);
     });
     styled(made, style, fill);
+    PuduChrome.sheet(made);
     sheet = made;
     sheetRoute = route;
     sheetStyle = style;
