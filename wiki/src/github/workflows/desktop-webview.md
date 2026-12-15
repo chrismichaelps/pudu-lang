@@ -40,6 +40,8 @@ C adapter test cannot prove evaluator linkage, library routing or run-loop integ
 desktop library modules, examples, fixtures, runtime linkage or the package manifest trigger this
 workflow as well as native adapter changes. The application job uses its own SDK-enabled cache.
 
+- Both compiler application jobs (GTK and Windows) retry `cabal update` after 20 seconds and then 60 seconds when the package index mirror refuses a request with 403. A third refusal fails the job. Signature checks on the index are unchanged.
+
 The application job also requires [[Desktop Application Isolation Fixture]] to keep separate
 logical applications and delimiter-bearing store names isolated through actual page storage.
 

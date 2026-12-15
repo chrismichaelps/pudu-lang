@@ -136,7 +136,9 @@ jobs:
           path: ~/.local/state/cabal/store
           key: desktop-gtk-store-${{ runner.os }}-${{ hashFiles('**/*.cabal', 'cabal.project*') }}
           restore-keys: desktop-gtk-store-${{ runner.os }}-
-      - run: cabal update
+      - name: Read the package index, trying again when a mirror refuses
+        shell: bash
+        run: cabal update || (sleep 20 && cabal update) || (sleep 60 && cabal update)
       - name: Build the GTK-enabled compiler
         run: |
           cabal build exe:pudu --flags=webkitgtk --disable-tests --disable-optimization --ghc-options=-Werror
@@ -272,7 +274,9 @@ jobs:
           path: ${{ steps.windows-sdk.outputs.store }}
           key: desktop-windows-store-${{ runner.os }}-${{ hashFiles('**/*.cabal', 'cabal.project*') }}
           restore-keys: desktop-windows-store-${{ runner.os }}-
-      - run: cabal update
+      - name: Read the package index, trying again when a mirror refuses
+        shell: bash
+        run: cabal update || (sleep 20 && cabal update) || (sleep 60 && cabal update)
       - name: Build the Windows-enabled compiler
         shell: pwsh
         run: |

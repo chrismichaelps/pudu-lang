@@ -120,3 +120,7 @@ package interface stay enforced without compiling the whole library.
 
 Resolved Grill Log: catalogue batching is website infrastructure, so its test
 belongs with the website scripts, where the normalizer it covers lives.
+
+## Package index retries (#1207)
+
+- The `build` job's `cabal update` step retries after 20 seconds and then 60 seconds when the package index mirror refuses a request with 403. A third refusal fails the job. Signature checks on the index are unchanged.

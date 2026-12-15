@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-14 — Package index retries on mirror refusal (#1207)
+
+- [[Pudu Continuous Verification]], [[Desktop Webview CI]], [[iOS Simulator CI]], and [[Raylib Integration CI]]: the `cabal update` step that reads the package index retries after 20 seconds and then 60 seconds when the mirror refuses a request with 403. A third refusal still fails the job. Signature checks on the index are unchanged. [[Raylib Integration CI]] has its own page now. refs #1207
+
 ## 2026-12-14 — Live handshake deadline (#1210)
 
 - Fix: a live run's handshake now gives the whole token one second, so a connection that sends it slowly can no longer keep the screen out (#1210). See [[pudu-live]] and [[test/live-run]].

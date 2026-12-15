@@ -40,7 +40,9 @@ jobs:
         run: |
           sudo apt-get update || echo "some package indexes could not be read; continuing to the install"
           sudo apt-get install -y libffi-dev zlib1g-dev libssl-dev pkg-config
-      - run: cabal update
+      - name: Read the package index, trying again when a mirror refuses
+        shell: bash
+        run: cabal update || (sleep 20 && cabal update) || (sleep 60 && cabal update)
       # The store holds dependencies, keyed by what pins them; the build tree is
       # keyed by commit and restored from this branch's or dev's latest, so a
       # push recompiles only the modules it changed. Recompilation is decided by
