@@ -67,8 +67,10 @@ static UIInterfaceOrientationMask pudu_orientation_mask = UIInterfaceOrientation
 
 static void pudu_plugin_dispatch_lifecycle(int state);
 
-/* Lifecycle notifications and the code each reports. */
+/* Lifecycle notifications and the code each reports. The system announces the
+   foreground at launch as well; FOREGROUND reports a return from the background. */
 static void pudu_observe_lifecycle(void) {
+  __block BOOL away = NO;
   NSDictionary<NSNotificationName, NSNumber *> *phases = @{
     UIApplicationDidBecomeActiveNotification : @(PUDU_LIFECYCLE_ACTIVE),
     UIApplicationWillResignActiveNotification : @(PUDU_LIFECYCLE_INACTIVE),
@@ -79,6 +81,8 @@ static void pudu_observe_lifecycle(void) {
     uint32_t code = phases[name].unsignedIntValue;
     [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
       (void)note;
+      if (code == PUDU_LIFECYCLE_FOREGROUND && !away) return;
+      if (code == PUDU_LIFECYCLE_BACKGROUND || code == PUDU_LIFECYCLE_FOREGROUND) away = code == PUDU_LIFECYCLE_BACKGROUND;
       pudu_plugin_dispatch_lifecycle((int)code);
       pudu_queue(PUDU_UI_LIFECYCLE, 0, nil, code);
     }];

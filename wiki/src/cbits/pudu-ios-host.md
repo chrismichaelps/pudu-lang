@@ -46,7 +46,7 @@ Entry points the program depends on:
 - Kind 9 makes a material node: a visual-effect view whose content view holds a vertical stack, realized as glass or as a system blur by [[iOS Host Material]]. The kind table names its stack accessor, so placement and traversal share the group path.
 - Self-test `PUDU_UI_MATERIAL_TEST` runs the material check described in [[iOS Host Material]], prints `PUDU_MATERIAL glass` or `PUDU_MATERIAL blur` for the first material node, and then asks the program to stop.
 - Kind 10 makes a determinate progress bar and kind 11 an activity indicator; both are leaves. VALUE sets the bar's completion and STATE starts or stops the indicator ([[iOS Host Feedback]]).
-- The application's root controller is `PuduRootController`. It reports the scene's size and size classes as RESIZED from its layout pass, and only when they change ([[iOS Host Scene]]).
+- The application's root controller is `PuduRootController`. It reports the scene's size and size classes as RESIZED from its layout pass, and only when they change ([[iOS Host Scene]]). The window it is shown in belongs to the single window scene of [[pudu-ios-window-scene]]. The header is included after the application delegate's dependencies.
 - Lifecycle observation: the host queues LIFECYCLE for the four application notifications, in the order the platform posts them ([[iOS Host Scene]]).
 - Capability instructions GESTURES, ALERT, VALUE, HAPTIC, TRAITS, ACCESS_HINT, ACCESS_VALUE, MENU and ANIMATE dispatch to [[iOS Host Gesture]], [[iOS Host Feedback]], [[iOS Host Access]] and [[iOS Host Motion]]. An out-of-range mask, style, role, haptic code or trait mask is a stream defect.
 - Device instructions DEVICE, NETWORK and AWAKE dispatch to [[pudu-ios-device]]. The host includes `pudu_ios_device.h` with the other private headers and links the Network framework for reachability (#983).
@@ -63,7 +63,7 @@ Entry points the program depends on:
 - NAVIGATE (36) is read whole by `pudu_navigation_read` in [[pudu_ios_navigation.h]] before any controller changes; each route body is read through `pudu_node_id` and `pudu_node_scrolls` in [[pudu_ios_nodes.h]]. Only then is the shown root removed and the navigation shown over the root controller, which installs the platform stack on first use. Its user pop and sheet dismissal events are queued through [[iOS Host Events]].
 - Self-test `PUDU_UI_NAVIGATION_TEST` runs the stack and sheet check described in [[pudu_ios_navigation.h]] and then asks the program to stop. It prints `PUDU_NAV` lines.
 - When navigation is installed, the report walks the top page's body rather than the root's shown tree, so `PUDU_LABEL` lines name the labels the user sees.
-- Links (#978): the URL in the launch options, when the application was opened by a link, and each `application:openURL:options:` call queue LINKED (30) with the URL text. Self-test `PUDU_UI_LINK_TEST` opens the URL it names through [[pudu-ios-system]], prints `PUDU_SYSTEM link opened` or `refused`, and then asks the program to stop.
+- Links (#978): the URL the scene was opened with, and each URL opened while running, queue LINKED (30) with the URL text ([[pudu-ios-window-scene]]). Self-test `PUDU_UI_LINK_TEST` opens the URL it names through [[pudu-ios-system]], prints `PUDU_SYSTEM link opened` or `refused`, and then asks the program to stop.
 - Stdout is set line-buffered when the application finishes launching, so every `PUDU_` report reaches the console as soon as it is written.
 - The `PUDU_PROGRAM_STATUS` line is flushed whenever the program returns, with or without a self-test, so a reader waiting on it never waits on the buffer.
 
@@ -117,7 +117,7 @@ The dispatch row for FOLLOW (149) calls the handler of [[pudu-ios-system]], whic
 
 ## Incoming links (#978)
 
-This file queues exactly one LINKED (30) for each incoming link: the URL in the launch options when the application was opened by a link, each `application:openURL:options:` call for a scheme the application declares, and each universal link delivered through `application:continueUserActivity:restorationHandler:` with a web-browsing activity, read from its `webpageURL`. URL_OPENED is no longer queued by this file. The self-test `PUDU_UI_LINK_TEST` with an https URL delivers that URL through the same user-activity path, using a constructed web-browsing NSUserActivity. With a custom-scheme URL it opens the URL through [[pudu-ios-system]] as before.
+Incoming links are received by [[pudu-ios-window-scene]], not by this file. Each incoming URL queues one LINKED (30) through `pudu_open_link`: the URL the scene was opened with, each URL opened while running, and each web-browsing universal link handed over by `pudu_open_activity`. The self-test `PUDU_UI_LINK_TEST` with an https URL delivers that URL through the same activity path, using a constructed web-browsing NSUserActivity. With a custom-scheme URL it opens the URL through [[pudu-ios-system]] as before.
 
 Resolved Grill Log: one event per link keeps a program's handling in one place. Universal links arrive through user activities, not through openURL, so the associated-domains entitlement alone delivered nothing.
 
@@ -128,11 +128,7 @@ Resolved Grill Log: one event per link keeps a program's handling in one place. 
 
 ## State restoration (#1098)
 
-The host uses the classic application delegate and no scene delegate. Four delegate methods carry the kept text:
-
-- `application:shouldSaveSecureApplicationState:` and `application:shouldRestoreSecureApplicationState:` both return YES.
-- `application:willEncodeRestorableStateWithCoder:` encodes the text KEEP stored, under the key `pudu.kept`. It encodes nothing when no text is kept.
-- `application:didDecodeRestorableStateWithCoder:` reads the key and queues RESTORED (76) with the decoded text.
+The application delegate `PuduAppDelegate` creates the root controller and the observers in its launch callback, starts the program once through `start`, and keeps the push token callbacks. Kept state is carried by the window scene, not by the delegate's coder methods, because the system does not call those for scenes. The scene offers the kept text as its restoration activity and queues RESTORED (76) on the first connection, as described in [[pudu-ios-window-scene]].
 
 The system restores state only after it ended the application. It discards saved state when the person force-quits, so a program the person quit receives no RESTORED. KEEP (150) is one dispatch row, calling `pudu_do_keep` of [[pudu-ios-system]].
 

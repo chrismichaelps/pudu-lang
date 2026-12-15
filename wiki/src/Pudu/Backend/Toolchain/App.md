@@ -141,3 +141,9 @@ The iOS link adds the Network framework to `hostFrameworks`, for the path monito
 ## Service frameworks (#989)
 
 The iOS host always links LocalAuthentication, SafariServices, AVFoundation, PhotosUI, CoreMedia and CoreMotion, in `hostFrameworks`. No program needs to request them; the host sources decide their use. CoreMedia supplies the time constants of the video and audio host code (#990).
+
+## Window scene manifest (#1195)
+
+`infoPlistWith` writes a `UIApplicationSceneManifest` that declares one window scene: `UIApplicationSupportsMultipleScenes` is false, and one `UIWindowSceneSessionRoleApplication` configuration named `Default` names `PuduSceneDelegate` as its `UISceneDelegateClassName`. The delegate is in [[pudu-ios-window-scene]]. The deployment target stays at the ledger's iOS 15.0. An application built with the iOS 27 SDK must adopt the scene life cycle, since UIKit exits at launch without it.
+
+Resolved Grill Log: one scene keeps one root view and one event queue, so multiple scenes are declared off rather than supported.

@@ -92,6 +92,10 @@ The iOS host sources also stage `pudu_ios_permission_location.h` ([[pudu-ios-per
 
 The iOS source list adds `pudu_ios_notify.h` and `pudu_ios_media.h`. The Android list adds `pudu_android_services.h` and the Java sources `PuduNotify.java`, `PuduAlarm.java`, `PuduAuth.java` and `PuduMedia.java`.
 
+## Window scene source (#1195)
+
+The iOS source list adds `pudu_ios_window_scene.h` after `pudu_ios_host.m` and the other private headers, so it is staged with them and written unchanged before clang runs. The host translation unit includes it after the application delegate's dependencies. See [[pudu-ios-window-scene]].
+
 ## Desktop platform sources (#1190)
 
 Host sources and link flags are selected from the target platform record of

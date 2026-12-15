@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-14 — iOS window scene life cycle
+
+- [[pudu-ios-window-scene]] (new), [[iOS Host Adapter]], [[pudu-ios-system]], [[Backend Toolchain App]], [[Native Toolchain Host Sources]], [[pudu-cabal]], and [[Native App Tests]]: the iOS host adopts the scene life cycle, which UIKit requires of applications built with the iOS 27 SDK. `pudu_ios_window_scene.h` holds `pudu_open_link`, `pudu_open_activity`, `pudu_open_shortcut` and `PuduSceneDelegate`, with one window scene. Kept state is restored from the scene's restoration activity instead of the application delegate's coder methods. The generated `Info.plist` declares `UIApplicationSceneManifest` with one scene. The deployment target stays at iOS 15. Refs #1195.
+- [[pudu-ios-scene]]: `pudu_observe_lifecycle` reports FOREGROUND only after a BACKGROUND, because the scene life cycle posts will-enter-foreground at launch too. The launch announcement is not queued. Refs #1195.
+
 ## 2026-12-14 — Android package identity from one function
 
 - #1203: [[Backend Toolchain Android]] `applicationPackage label identity` derives the package for both the manifest and the command that installs and opens the application, so `pudu android run` opens the package the manifest installs (`org.pudu.counter`, not `org.pudu.Counter`). Covered by [[Identity Spec]].
