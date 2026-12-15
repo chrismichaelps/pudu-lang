@@ -105,10 +105,12 @@ runCounted :: Maybe (IORef (Map.Map Text Int)) -> Evaluator Value -> IO EvalOutc
 runCounted counters (Evaluator action) = do
   -- A program's run compiles its function bodies unless the tree walker is
   -- asked for by name; it is the reference the compiled bodies are held to.
+  -- `PUDU_VM=off` likewise keeps every loop off the register VMs.
   mode <- lookupEnv "PUDU_EVAL"
   bodies <- if mode == Just "tree" then pure Nothing else Just <$> newIORef Map.empty
+  vm <- lookupEnv "PUDU_VM"
   withRuntime $ \env ->
-    outcomeOf <$> action env{envEffects = True, envTally = counters, envCompiledBodies = bodies}
+    outcomeOf <$> action env{envEffects = True, envTally = counters, envCompiledBodies = bodies, envVm = vm /= Just "off"}
 
 {-| Run an evaluation, choosing whether the program may reach the world.
 
