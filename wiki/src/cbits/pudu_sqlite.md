@@ -23,7 +23,7 @@ Pudu storage is never retained. Column text/blob bytes are copied into checked h
 crossing as text, retaining embedded NUL and allowing Pudu UTF-8 validation. A statement accepts
 exactly one SQL command and an exact parameter count. Extra statements are refused before stepping.
 
-## Resolved Grill Log
+## Grill Log
 - **Q:** Declare sqlite3_close as a void release? **A:** No; the bridge owns a real void destructor.
 - **Q:** Require a system SQLite installation to start the compiler? **A:** No; load only on connect.
 - **Q:** Let a statement outlive its database wrapper? **A:** Retain a connection reference until finalization.

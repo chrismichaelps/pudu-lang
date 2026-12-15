@@ -92,7 +92,7 @@ The module imports [[Std Mobile Device]] for the `Facts` and `Link` types that `
 
 Depends on [[Std Mobile Stream]] for the instruction words, on [[Std Mobile Events]] for the event decoding, on [[Std Mobile Theme]] for the `TextStyle`, `Role` and `Material` sums, and on [[Std Mobile Gesture]], [[Std Mobile Scene]], [[Std Mobile Access]] and [[Std Mobile Feedback]] and [[Std Mobile Control]] for the values of the new variants, and on [[Std Mobile Permission]] for the `Permissioned` value, and on [[Std Mobile Input]] for the `Input` that `Typed` wraps, and on [[Std Mobile Text]] for the `Flow` that `Flowing` wraps. Consumers: [[Std Mobile Host]] (its `wait` decodes through [[Std Mobile Events]]), [[Std Mobile Navigation]] (which builds, reconciles and unmounts page bodies with `body`, `rebody` and `unmount`), [[Native Counter Example]], [[Native Form Example]], [[Native List Example]], [[Native Catalog Example]], and the fixtures [[Uses Mobile View]], [[Uses Mobile List]], [[Uses Mobile Capabilities]], [[Uses Mobile Refresh]], the example [[Native Showcase Example]], and [[Native Refresh Example]]. The keyed constructor of memos is [[Std Mobile Memo]], and its fixture is [[Uses Mobile Memo]]. The native presenter of FUI targets this module, as [[Native Application UI]] describes.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a single child? **A:** Columns and keyed lists already describe groups. The viewport owns scrolling and uses the same child placement instructions.
 

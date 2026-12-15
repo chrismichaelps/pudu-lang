@@ -69,7 +69,7 @@ Included by `pudu_sys_abi.h`, `pudu_sys_c23.h` and `pudu_sys_posix.h`. Called
 from generated units through [[Backend Emit Foreign Settled]], and from the
 interpreter through the interpreter's system bridge (`Std.Sys.Native`).
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why inline functions rather than macros? **A:** A function takes the
   selector as a typed argument, so a mistyped selector is a compile diagnostic

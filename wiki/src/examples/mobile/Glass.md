@@ -34,7 +34,7 @@ Both runs set `PUDU_UI_MATERIAL_TEST`. Each expects the label `Glass` in screen 
 
 Depends on [[Std Mobile View]] for `Surfaced`, `Column` and `Button`, and on [[Std Mobile Theme]] for `Regular`. Hosted by [[iOS Host Adapter]] with the material header [[iOS Host Material]]. Run by [[iOS Simulator Run]] on the newest and the oldest pre-26 runtime.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why run the example on two runtimes? **A:** Only the pair shows both realizations. A run on one runtime proves one branch; the glass branch and the blur branch are each reached only on their own runtime.
 - **Q:** Why skip the fallback run when no pre-26 runtime exists? **A:** The suite cannot create a runtime. It reports the skip, so a missing runtime is visible rather than a pass.

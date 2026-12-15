@@ -29,3 +29,7 @@ See [[architecture/PACKAGES]] · [[website Service Packages]] · [[website View 
 - **Q:** Render issue and pull request text as HTML from GitHub? **A:** No; parse their Markdown through the site's safe subset. _Rationale:_ a public repository owner controls that text.
 
 Resolved Grill Log: lists and details share the project frame and canonical paths; the snapshot's bound is visible to readers as “recent” records.
+
+## Referenced by
+
+[[Website Package Data States]] · [[Website source]] · [[src/website/public/packages-pagination]]

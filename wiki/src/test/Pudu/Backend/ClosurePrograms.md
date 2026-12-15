@@ -31,6 +31,11 @@ Resolved Grill Log (#828): the computed callee prints before its argument.
 Replacing a mutable function binding inside an argument affects the next
 call and leaves the in-flight call using its retained target. A transfer in\nthe callee skips its arguments, and a transfer in an argument skips invocation.
 
+## Grill Log
+
+- **Q:** Why does each program carry its own label? **A:** A failing closure case is reported by name, so a label identifies the program without reading its source.
+- **Q:** Why keep closure refusals in a separate list? **A:** A closure that captures an unavailable value must refuse, which is a different outcome from a successful call.
+
 ## Referenced by
 
 [[Native Closures]] · [[Backend Module Programs]] · [[Backend Text Leak Tests]]

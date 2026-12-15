@@ -14,6 +14,8 @@ aliases: [pudu-ios-compose, iOS Host Compose]
 
 The system sheets of the iOS host (#994): the share sheet for a file, the review request, the calendar event editor, and the mail and message composers. Included once by [[iOS Host Adapter]]. It implements the handlers of instructions SHARE_FILE (86), REVIEW (87), ADD_EVENT (88), COMPOSE_MAIL (89) and COMPOSE_MESSAGE (90) of [[Std Mobile Request]]. Its reports are SHARED (26), which is queued by [[pudu-ios-system]], and COMPLETED (47) of [[Std Mobile Events]], both queued through [[iOS Host Events]]. StoreKit, EventKit, EventKitUI and MessageUI are linked always.
 
+Also declared in the header, without a separate entry: `pudu_sheets_shared`, `pudu_present_sheet`, `pudu_date`, `pudu_do_share_file`, `pudu_do_review`, `pudu_do_add_event`, `pudu_do_compose_mail`, `pudu_do_compose_message`.
+
 ## Behavior
 
 - SHARE_FILE presents a UIActivityViewController with the file's URL. SHARED is queued from its completion with detail 1 when an activity completed and 0 when the sheet closed.
@@ -39,7 +41,7 @@ The system sheets of the iOS host (#994): the share sheet for a file, the review
 
 Depends on StoreKit (the review request), EventKit (EKEventStore and EKEvent), EventKitUI (EKEventEditViewController), MessageUI (MFMailComposeViewController and MFMessageComposeViewController), UIKit (UIActivityViewController), [[iOS Host Events]] for the queue, [[pudu-ios-system]] for SHARED, and [[pudu-ios-kinds]] for the instruction tables. Included by [[iOS Host Adapter]]. Program side: [[Std Mobile Compose]], [[Std Mobile System]], [[Std Mobile Request]] and [[Std Mobile Events]]. Its example is [[Outbox Example]]. Its Android counterpart is [[PuduCompose]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does the event editor need no calendar permission? **A:** EventKitUI runs the editor outside the application, and the person chooses where the event is saved. The application never reads the store.
 - **Q:** Why does REVIEW report nothing? **A:** StoreKit decides whether the prompt appears and never reports that decision. A reply would claim a state the host cannot know.

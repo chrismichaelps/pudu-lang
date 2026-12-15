@@ -23,3 +23,7 @@ See [[architecture/PACKAGES]].
 - **Q:** Hash `deps/` on every install? **A:** Only when its fingerprint changed. _Rationale:_ a second install of unchanged code should cost a directory walk; a touched but identical file is settled by hashing and kept. _Rejected:_ trusting presence, and hashing every time.
 
 Resolved Grill Log: behaviour covered by `test/Pudu/PackageSpec.hs`.
+
+## Referenced by
+
+[[src/Pudu/_MOC]]

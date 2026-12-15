@@ -18,7 +18,7 @@ restartability, nested empty sequences, lexicographic product ordering and map c
 Use a source with observable advance calls to prove constructors are lazy, bounded
 prefixes avoid later work, each input item is read once and completed states stop.
 
-## Resolved Grill Log
+## Grill Log
 Use explicit expected arrays and call counts; run tree and compiled modes and register
 through [[Program View Spec]]. No timing or host-specific allocation threshold.
 

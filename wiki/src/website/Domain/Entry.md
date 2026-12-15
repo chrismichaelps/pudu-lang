@@ -13,3 +13,12 @@ kinds all belong to the stable `fn` URL category, while type, trait, and constan
 
 Resolved Grill Log: preserve compiler-rendered signatures and provider labels as text; derive only
 the bounded route category needed to keep overload families together.
+
+## Grill Log
+
+- **Q:** Should signatures be re-rendered by the site? **A:** No; compiler-rendered signatures and provider labels are preserved as text.
+- **Q:** How are function kinds grouped in routes? **A:** Concrete and trait-qualified function kinds share the stable fn URL category, so overload families stay together.
+
+## Referenced by
+
+[[website Site]]

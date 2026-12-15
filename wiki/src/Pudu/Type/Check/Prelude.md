@@ -176,12 +176,12 @@ Wires type schemes for all 12 primitives into `preludeTypes`:
 - `bufferScanU64: fn(&Bytes, Int, Int, UInt64) -> Option[Int]`
 - `bufferCopy: fn(&Bytes, Int, &Bytes, Int, Int) -> Option[Bytes]`
 - `bufferSize: fn(&Bytes) -> Int`
-- `swissTableEmpty: fn[V](Int) -> FlatMap[V]`
+- `swissTableEmpty: fnV -> FlatMap[V]`
 - `swissTableLookup: fn[V](&FlatMap[V], UInt64) -> Option[V]`
 - `swissTableInsert: fn[V](&FlatMap[V], UInt64, V) -> FlatMap[V]`
 - `swissTableDelete: fn[V](&FlatMap[V], UInt64) -> FlatMap[V]`
-- `swissTableEntries: fn[V](&FlatMap[V]) -> Array[(UInt64, V)]`
-- `swissTableSize: fn[V](&FlatMap[V]) -> Int`
+- `swissTableEntries: fnV -> Array[(UInt64, V)]`
+- `swissTableSize: fnV -> Int`
 - `csvRecords: fn(Bytes, Str) -> Option[(Array[Array[Str]], Int, Int)]`, the native record scan
   [[Std Csv]] reads through ([[Eval Csv]])
 - `jsonDecode: fn(Str) -> Option[Std.Json.Json]`, the native decoder [[Std Json]] tries first

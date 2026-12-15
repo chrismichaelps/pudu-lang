@@ -21,6 +21,11 @@ nested in a record.
 Every expectation is what the interpreter prints for the same program. All
 success programs also run under the counted-allocation harness.
 
+## Grill Log
+
+- **Q:** Why are expectations taken from the interpreter output? **A:** The native result must match the interpreter for the same program, so the interpreter output is the expected text.
+- **Q:** Why does a refusal pin a single diagnostic code? **A:** Each refusal must fail with the same code every time, so the program pins E7013 rather than any failure.
+
 ## Referenced by
 
 [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[Native Type Abstractions]]

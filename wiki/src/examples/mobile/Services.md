@@ -44,7 +44,7 @@ The refusal `unknown status bar style` is expected in the host log when the case
 
 Depends on [[Std Mobile System]], [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Host]] and [[Std Env]]. Hosts: [[iOS Host Adapter]] with [[pudu-ios-system]] and [[pudu-ios-scene]]; and the Android host with [[PuduSystem]]. Its fixture-level counterpart is [[Uses Mobile System]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why paste what the program just copied? **A:** It proves both requests reach the platform and that the text returns intact, with one label to check.
 - **Q:** Why an unhandled URL rather than a web address? **A:** A web address opens a browser and depends on the network. An unhandled scheme answers false on every device without any outside service.
@@ -52,4 +52,4 @@ Depends on [[Std Mobile System]], [[Std Mobile View]], [[Std Mobile Events]], [[
 
 ## Referenced by
 
-[[src/examples/_MOC]] · [[Uses Mobile System]] · [[pudu-ios-system]] · [[PuduSystem]] · [[NATIVE-MOBILE]]
+src/examples/_MOC · [[Uses Mobile System]] · [[pudu-ios-system]] · [[PuduSystem]] · [[NATIVE-MOBILE]]

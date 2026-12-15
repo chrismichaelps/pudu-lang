@@ -26,3 +26,12 @@ replaces text and never structure. Failure or no script leaves the snapshot valu
 Resolved Grill Log: keep the result density close to a reference index while preserving touch targets.
 The result page delegates to the bounded dynamic view so static, local, test, and Lambda paths render
 one implementation.
+
+## Grill Log
+
+- **Q:** What does the home page show when the package snapshot is empty? **A:** The featured packages section is absent.
+- **Q:** Does live hydration change the page structure? **A:** No; hydration replaces only text, and failure or a missing script leaves the snapshot values.
+
+## Referenced by
+
+[[website Site]]

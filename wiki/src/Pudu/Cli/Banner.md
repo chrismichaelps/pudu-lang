@@ -20,7 +20,7 @@ escapes sampled directly from `website/public/assets/pudu-lang-full-logo.png`:
 Exports:
 - `renderLogo :: Bool -> [Text]` — renders the 7-row half-block pixelated `"P"` mark (TrueColor ANSI when `True`, plain Unicode blocks when `False`).
 - `renderHelp :: Bool -> Text -> [Text]` — renders the static CLI header (pixelated `"P"` side-by-side with title, version, and quickstart) plus grouped command sections.
-- `printHelp :: Bool -> Bool -> Text -> IO ()` — renders the CLI help screen; when both color and animation are enabled (interactive TTY without `NO_COLOR`, `CI`, or `PUDU_NO_ANIM`), plays a fast ~210 ms in-place diagonal pixel-sweep reveal of the `"P"` mark using `\ESC[?25l` / `\ESC[7A` / `\ESC[?25h` (cursor restored via `bracket_`) before printing the command sections.
+- `printHelp :: Bool -> Bool -> Text -> IO ()` — renders the CLI help screen; when animation is requested and stdout is a terminal, plays a fast ~210 ms in-place diagonal pixel-sweep reveal of the `"P"` mark using `\ESC[?25l` / `\ESC[7A` / `\ESC[?25h` (cursor restored via `bracket_`) before printing the command sections.
 - `printReplBanner :: Bool -> Bool -> Text -> IO ()` — plays the same pixelated `"P"` brand header beside `puduci` interactive session tips (`:?`, `:load`, `:type`, `:quit`) when running interactively in a TTY.
 
 ## Invariants and negative logic
@@ -30,7 +30,9 @@ Exports:
 - Animation never runs when stdout is non-TTY, `NO_COLOR` is set, `CI` is set, or `PUDU_NO_ANIM=1` is set; `bracket_` guarantees the terminal cursor is always restored even on interruption.
 - Does not change `pudu --version` single-line output.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does the banner use plain blocks when color is off? **A:** Yes. renderLogo answers TrueColor ANSI escapes when color is on and plain Unicode blocks when it is off.
 
 - **Q:** Why use Unicode half-block characters (`▀`, `▄`, `█`) for the `"P"` mark? **A:** Standard terminal cells are ~2× taller than wide; packing 2 vertical pixels per row produces true square pixels and faithfully preserves the rounded geometry and two-tone horizontal split of `pudu-lang-full-logo.png`.
 - **Q:** Should color escapes be emitted when stdout is piped? **A:** No, unless `PUDU_COLOR=1` is explicitly set; `NO_COLOR` always disables color.
@@ -38,3 +40,7 @@ Exports:
 ## Dependencies and consumers
 
 Uses `Data.Text`. Consumed by `app/Main.hs`. Registered in [[Pudu Cabal Manifest]].
+
+## Referenced by
+
+[[Pudu CLI]]

@@ -34,3 +34,12 @@ Resolved Grill Log: use supplied logos and a white reading surface; keep all req
 keep external destinations visible, fixed, and outside request-controlled data.
 Keep one search form in the page body, preserve logical keyboard order, announce the current page, and
 use native disclosure semantics so the mobile menu works without client JavaScript.
+
+## Grill Log
+
+- **Q:** Why are icon sizes multiples of 48 pixels? **A:** Search engine results require them, so the favicon and PNG icons use those sizes.
+- **Q:** How do browsers pick up a new stylesheet after a change? **A:** Static style references carry a revision that changes with the visual system.
+
+## Referenced by
+
+[[website Site]]

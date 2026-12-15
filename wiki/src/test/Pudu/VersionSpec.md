@@ -16,6 +16,11 @@ aliases: [Version Spec]
 and digest, and `digestIn` finding a literal inside other bytes, skipping a bare prefix for a
 later literal, and refusing a short digest, capitals, a missing terminator, and bytes with none.
 
+## Grill Log
+
+- **Q:** Is a short or uppercase digest accepted? **A:** No; a short digest, capitals, a missing terminator, and bytes with no digest are refused.
+- **Q:** Does a bare prefix stop the search? **A:** No; digestIn skips a bare prefix and finds a later literal.
+
 ## Referenced by
 
 [[Pudu Version]] · [[Version Digest]]

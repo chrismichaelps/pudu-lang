@@ -48,3 +48,7 @@ is served by both the local router and the dynamic function.
 
 `answer` is the suggestions JSON with the query and filter cut to their matching limit; the
 application's handlers answer it, and `reply` wraps it in a `200` for callers that want a response.
+
+## Referenced by
+
+[[src/website/Service/PackageSearch]] · [[src/website/Web/Routes]] · [[Website source]] · [[Package live search]] · [[src/website/test/PackageSearch]]

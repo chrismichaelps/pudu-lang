@@ -38,7 +38,7 @@ local closure module annotations. Unattributed rows remain unmatched. Reject
 unrecognized tables, malformed numeric rows, unsafe integers and non-finite values.
 Uninstrumented costs are unknown. Sum exclusive costs only within each module.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Traverse recursively? **A:** No; explicit stacks and condensation
   scheduling support long dependency chains without JavaScript stack overflow.

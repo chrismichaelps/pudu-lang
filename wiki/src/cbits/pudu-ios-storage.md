@@ -49,7 +49,7 @@ static NSMutableDictionary *pudu_keychain_item(NSString *key)
 
 Depends on Foundation (`NSUserDefaults`, `NSString`, `NSData`), Security (`SecItemCopyMatching`, `SecItemUpdate`, `SecItemAdd`, `SecItemDelete`), [[iOS Host Events]] for the queue, and [[pudu-ios-kinds]] for the instruction table. The application links the Security framework, which the host declares with the other system frameworks. Included by [[iOS Host Adapter]]. Program side: [[Std Mobile Storage]], [[Std Mobile Stream]] and [[Std Mobile Events]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why user defaults for Plain and the keychain for Secure? **A:** User defaults are the platform's settings store and are kept with the application. The keychain is the platform's protected store; its items are encrypted at rest. Using the keychain for settings would make ordinary values as hard to inspect and back up as secrets, for no gain.
 - **Q:** Why write updates and then adds? **A:** An update of an existing item keeps its attributes. Adding first would fail on an existing item, and a delete before every write would leave a gap in which a read answers absent.

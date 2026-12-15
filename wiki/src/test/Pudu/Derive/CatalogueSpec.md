@@ -39,3 +39,7 @@ defaults and refuse to construct a validated candidate after definition errors.
 
 Requires [[Derive Catalogue]], [[Compiler Pipeline]] and [[Source]]. Referenced
 by [[src/_MOC]] · [[Repository Test Runner]] · [[Pudu Test Cabal Manifest]].
+
+## Referenced by
+
+[[Module Map]] · [[Pudu Test Cabal Manifest]] · [[Repository Test Runner]] · [[Test Suite Map]]

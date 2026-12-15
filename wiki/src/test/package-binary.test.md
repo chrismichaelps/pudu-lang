@@ -26,7 +26,7 @@ The tests assert command and failure contracts; they measure no download size or
 Fresh optimized artifact checks, native foreign calls, SQLite execution, copied-bundle execution,
 and archive extraction provide the independent evidence those properties require.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Treat mocked subprocess success as proof the packaged executable runs? **A:** No. Dispatch
   tests prevent policy regressions; real artifact checks remain separate and use the built compiler.

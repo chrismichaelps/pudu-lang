@@ -3,7 +3,7 @@ type: decision
 status: Accepted
 date: 2026-08-25
 tags: [decision, numerics, decimal]
-aliases: [ADR-0007, Decimal Precision and Rounding]
+aliases: [ADR-0007, Decimal Precision and Rounding, "ADR-0007 What `Decimal` is, and when it is allowed to round"]
 ---
 
 # ADR-0007 — What `Decimal` is, and when it is allowed to round

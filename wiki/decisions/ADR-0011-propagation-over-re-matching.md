@@ -3,7 +3,7 @@ type: decision
 status: Accepted
 date: 2026-08-28
 tags: [decision, syntax, patterns, control-flow, failure]
-aliases: [ADR-0011, Propagation Over Re-Matching]
+aliases: [ADR-0011, Propagation Over Re-Matching, ADR-0011 Propagation over re-matching]
 ---
 
 # ADR-0011 — Propagation over re-matching
@@ -117,4 +117,4 @@ Each semantic phase gains one shallow dispatch case and delegates the pattern ru
 
 [[decisions/_MOC]] · [[grammar/pudu]] · [[architecture/SEMANTICS]] · [[ADR-0010]] ·
 [[Type Check Rule]] · [[Type Check Statement]] · [[Evaluator]] · [[Eval Operator]] ·
-[[Syntax Tree]] · [[Parser Declaration Block]]
+[[Syntax Tree]] · Parser Declaration Block

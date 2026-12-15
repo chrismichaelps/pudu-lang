@@ -44,6 +44,13 @@ Direct structural recursion over the shape being read or written; no caching and
 - No compilation, no analysis, and no decision about what a program means.
 - No acceptance of input the format does not admit.
 
+## Grill Log
+
+- **Q:** Why does the reader refuse a trailing comma?
+  **A:** A parser that accepts input the format does not allow disagrees with the client about what was sent, so the refusal keeps both sides on the same reading.
+- **Q:** Why is trailing content after a complete value an error?
+  **A:** A body carrying more than it declared is a framing bug, and accepting it would hide the bug.
+
 ## Referenced by
 
 [[src/Pudu/Lsp/_MOC]] · [[Language Server]] · [[Tooling]]

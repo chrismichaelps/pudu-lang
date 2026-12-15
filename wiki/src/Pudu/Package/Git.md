@@ -25,3 +25,7 @@ See [[architecture/PACKAGES]].
 - **Q:** Fetch a repository whose locked commit is cached? **A:** No. _Rationale:_ a lock and a warm cache must make no network request. _Rejected:_ fetching on every install.
 
 Resolved Grill Log: behaviour covered by `test/Pudu/PackageSpec.hs`.
+
+## Referenced by
+
+[[src/Pudu/_MOC]]

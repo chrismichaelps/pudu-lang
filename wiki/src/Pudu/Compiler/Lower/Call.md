@@ -23,6 +23,13 @@ represented value.
 
 A named call to main registers and calls its ordinary callable copy. Its real parameters and result are independent of the argument-free reporting entry. Direct calls use the admitted signature to decide whether to pass the hidden count.
 
+## Grill Log
+
+- **Q:** Why does a call with loaned parameters leave the ordinary path?
+  **A:** `lowerFunctionCall` tests `signatureLoaned` before collecting arguments. A non-empty list hands the call to `lowerLoanedCall`, which must hold the arguments until the write-back, so the ordinary capture never sees them.
+- **Q:** What happens to owned operands when an argument never returns?
+  **A:** Owned-operand capture is skipped. The arguments pass through with empty owner and prefix lists, so the call stops at the diverging operand without moving or emptying the earlier source locals.
+
 ## Referenced by
 
 [[Compiler Lower Body]]

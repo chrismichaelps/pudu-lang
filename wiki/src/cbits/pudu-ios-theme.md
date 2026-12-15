@@ -44,7 +44,7 @@ The header handles four instructions of [[Std Mobile Stream]]: THEME (20), APPEA
 
 Depends on UIKit. Included by [[iOS Host Adapter]]. Its instructions are encoded by [[Std Mobile Theme]] and [[Std Mobile View]] through [[Std Mobile Stream]]. Staged by [[Backend Toolchain App]] and listed in [[Native Toolchain Host Sources]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a separate header? **A:** The host file is near the 500-line budget; theming is its own responsibility, as layout is.
 - **Q:** Repaint on every THEME? **A:** Yes; themes change rarely and repainting the shown nodes is bounded by the screen. _Rejected:_ per-node color instructions for every themed control.

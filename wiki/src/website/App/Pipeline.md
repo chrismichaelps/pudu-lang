@@ -16,3 +16,12 @@ validation registrations of [[website App Rules]].
 Resolved Grill Log: an expected answer (`NotFound`, `Invalid`, a refused program) is not an error and
 is logged at warning by the recorder only; a fault is logged at error once by the alarm. _Rejected:_
 logging inside each handler (repeated, and easy to forget on a new route).
+
+## Grill Log
+
+- **Q:** Are expected answers such as NotFound logged as errors? **A:** No; they are logged at warning by the recorder, while only faults (crash, unhandled, mismatched route) are logged once at error by the alarm.
+- **Q:** Why not log inside each handler? **A:** It would repeat logging and be easy to forget on a new route, so the pipeline owns it.
+
+## Referenced by
+
+[[website Site]]

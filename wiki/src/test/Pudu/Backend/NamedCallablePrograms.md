@@ -20,6 +20,11 @@ excessive call's exact diagnostic span. Include zero/multiple/owned arguments,
 mixed lambda/named values, rendering, equality and owned returns. Every success
 has an independent stdout answer and exits zero. No oracle adjustment.
 
+## Grill Log
+
+- **Q:** Why are named callables given source and output as a triple? **A:** Each named callable has its own expected output, so the source, label and output stay together.
+- **Q:** Why are counted conformance programs included? **A:** The counted run checks the number of allocations, so a callable that allocates more than expected fails.
+
 ## Referenced by
 
 [[Native Named Callable Dispatch]] · [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[src/Pudu/Backend/_MOC]]

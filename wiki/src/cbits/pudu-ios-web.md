@@ -42,7 +42,7 @@ Web pages, video, audio, keyboard dismissal and the back gesture of the iOS host
 
 Depends on WebKit (WKWebView and its navigation delegate), AVFoundation (AVPlayer and AVPlayerLayer), the key window for keyboard dismissal, [[iOS Host Events]] for the queue, and [[pudu-ios-kinds]] for the kind and instruction tables. Included by [[iOS Host Adapter]]. Program side: [[Std Mobile Control]], [[Std Mobile Media]], [[Std Mobile System]], [[Std Mobile Stream]], [[Std Mobile Request]] and [[Std Mobile Events]]. Its example is [[Viewer Example]]. Its Android counterpart is [[PuduWeb]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does LOADED also report failure? **A:** A program shows progress until the answer. A page that fails must still release the wait, with detail 0 so the program can show the failure.
 - **Q:** Why is there one AVPlayer per sound and per video? **A:** Each sound and each video has its own tag and its own end. A shared player would merge their ends and lose the tag that each ENDED carries.

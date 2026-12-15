@@ -53,7 +53,7 @@ static void trim()
 
 Depends on `android.graphics.BitmapFactory`, `android.util.LruCache`, `android.widget.ImageView`, the application's asset manager, `HttpURLConnection` and the response cache installed by [[PuduFetch]]. Called by [[PuduBridge]] and [[PuduActivity]]. The iOS counterpart is [[pudu-ios-image]]. Asset packaging: [[Backend Toolchain Assets]], which stages the files this class reads.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a power-of-two sample size rather than an exact scale? **A:** BitmapFactory decodes at integer powers of two cheaply. The rule keeps the decoded longest side at or above the view's pixel size, so the image is sharp at the size it is shown.
 - **Q:** Why an eighth of the heap for the cache? **A:** It is the share the platform's own image caches use. A fixed byte size would be too large on small devices and too small on large ones.

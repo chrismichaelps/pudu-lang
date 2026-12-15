@@ -31,7 +31,7 @@ external assets, eval or network calls. Disabled metrics explicitly lack data.
 Native buttons/labels, visible focus and a table support keyboard use. Responsive
 layout retains a fixed-height map and scrollable details/table on small screens.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Draw all modules equally under an allocation label? **A:** No; expose
   a separate module-count metric, and never synthesize a measured cost.

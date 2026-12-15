@@ -11,7 +11,9 @@ Export the family's runtime parts and their prerequisites.
 
 The request to stop that arrives from outside the program: watching for it and reading whether it came, as `Pudu.Eval.Signal` answers them.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does the handler act on the stop request itself? **A:** No. The handler sets one flag, and the program reads it where it is ready to stop.
 
 - Act on the signal in the handler? No: the handler sets one flag, and the program reads it where it is ready to stop.
 - Install on every watch? No: the first watch installs both handlers; later ones answer true without installing.

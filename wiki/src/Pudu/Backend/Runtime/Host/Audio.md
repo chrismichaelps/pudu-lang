@@ -11,7 +11,9 @@ aliases: [Native Host Audio]
 Select the packaged AudioToolbox sources and emit host outcomes for playback
 and streams, including snapshot counters and device status.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Who serializes stream token lookup? **A:** The run gate does, and stream close detaches the token before it invokes the adapter.
 
 Use the adapter's public ABI. The run gate serializes stream token lookup
 and consumption. Stream close detaches the token before invoking the

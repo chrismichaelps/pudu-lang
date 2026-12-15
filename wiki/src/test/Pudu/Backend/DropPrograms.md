@@ -80,7 +80,7 @@ stored function value cover transfer positions beyond the old fixed mask and
 the closure-call argument offset; the handwritten trace also checks that all
 40 parameters drop once in reverse order.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a handwritten trace for success programs? **A:** A differential
   test alone would accept two engines that agree on the wrong order.

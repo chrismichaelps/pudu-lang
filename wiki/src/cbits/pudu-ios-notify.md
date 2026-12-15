@@ -12,7 +12,7 @@ aliases: [pudu-ios-notify, iOS Host Notify]
 
 ## Purpose and interface
 
-Local notifications of the iOS host (#989). Included once by [[iOS Host Adapter]] in the host translation unit, after the permission header. The compiler stages it with the other private headers ([[Native Toolchain Host Sources]]). It implements the handlers of instructions NOTIFY (63) and UNNOTIFY (64) of [[Std Mobile Stream]]. Its report is NOTIFIED (35) of [[Std Mobile Events]], queued through [[iOS Host Events]].
+Local notifications, device-owner authentication, and the APNs device token of the iOS host (#989). The header also defines AUTHENTICATE (the device-owner evaluation, answered once with AUTHENTICATED) and REGISTER_PUSH (the token, reported as PUSH_TOKEN). Included once by [[iOS Host Adapter]] in the host translation unit, after the permission header. The compiler stages it with the other private headers ([[Native Toolchain Host Sources]]). It implements the handlers of instructions NOTIFY (63) and UNNOTIFY (64) of [[Std Mobile Stream]]. Its report is NOTIFIED (35) of [[Std Mobile Events]], queued through [[iOS Host Events]].
 
 ## Behavior
 
@@ -36,7 +36,7 @@ Local notifications of the iOS host (#989). Included once by [[iOS Host Adapter]
 
 Depends on UserNotifications (the notification center and its delegate), Foundation, [[iOS Host Events]] for the queue, and [[pudu-ios-kinds]] for the instruction table. The framework is linked only when the notifications permission kind is declared. Included by [[iOS Host Adapter]]. Program side: [[Std Mobile Notify]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why is the identifier prefixed? **A:** The platform notification center is shared with the whole app. The prefix keeps the host's requests separate from any the app schedules itself.
 - **Q:** Why is a tap that launched the app queued? **A:** A program that starts from a notification must learn which one it was. Dropping that tap would lose the only signal of the launch.

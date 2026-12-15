@@ -37,7 +37,7 @@ strategies and generated/ordinary typed overlap. All failed graph products remai
 non-executable. Generic unrequested templates are still validated. Private helper
 mistakes must be attributed once before multiple generated callers.
 
-## Negative logic and Grill Log
+## Negative logic
 
 No timing threshold, benchmark-specific behavior or library-completion claim.
 **Q:** Are manual kernel transformations graph evidence? **A:** No; this suite
@@ -49,5 +49,14 @@ prove invalid concrete calls fail as well.
 ## Linkage and references
 
 Requires [[Compiler Program]], [[Derive Graph]], [[Eval Program]],
-[[Diagnostic Model]] and [[Source]]. Referenced by [[Test Main]] · [[Pudu Test Cabal Manifest]]
+[[Diagnostic Model]] and [[Source]]. Referenced by Test Main · [[Pudu Test Cabal Manifest]]
 · [[src/_MOC]] · [[Derive Design]].
+
+## Grill Log
+
+- **Q:** Are derived methods checked against stubs or generated text? **A:** No; they are compiled from real loaded programs and executed in tree and compiled modes using the actual Std.Meta facade.
+- **Q:** Must an empty payload do any work? **A:** No; empty payloads are expected to do no work.
+
+## Referenced by
+
+[[src/_MOC]]

@@ -62,6 +62,15 @@ checker spells types (`unformed`), so calls made from a copy specialize too.
 
 entryCopy registers the entry declaration under its internal instance key so the worklist can lower it against the original checked scheme. Recursive calls reuse that key.
 
+## Grill Log
+
+- **Q:** How are explicit type arguments matched to a generic function's parameters?
+  **A:** In the order the parameters are declared. Written arguments fill the parameters first, so a call names its instantiation directly.
+- **Q:** Why are a copy's facts translated back to its own rigid parameters?
+  **A:** So that a call made from inside the copy specializes too. Without the translation the inner call would see the outer instantiation and register a copy it cannot name.
+- **Q:** How is a constructor parameter bound?
+  **A:** To the constructor together with the arguments it already has, named as a record of that key, so the copy knows which constructor it stands for.
+
 ## Referenced by
 
 [[Compiler Lower Body]] · [[Compiler Lower Method]] · [[Native Generics]]

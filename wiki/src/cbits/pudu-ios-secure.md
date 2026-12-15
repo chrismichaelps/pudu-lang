@@ -18,7 +18,7 @@ Native iOS host handlers for `PUDU_UI_KEYCHAIN` (145), `PUDU_UI_POWER_QUERY` (14
 - `pudu_do_power_query` reads `UIDevice.currentDevice` battery percentage/state and `NSProcessInfo.processInfo` low-power and thermal state, posting `PUDU_UI_POWER_STATE` (73).
 - `pudu_do_media_pick` launches `PHPickerViewController` (no photo-library permission prompt required) or `UIDocumentPickerViewController` and posts `PUDU_UI_MEDIA_PICKED` (74).
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why use `PHPickerViewController` instead of `UIImagePickerController`?
   **A:** `PHPickerViewController` runs out-of-process with built-in privacy isolation and requires zero photo-library permission prompts on iOS 15+. _Rejected:_ legacy `UIImagePickerController`.

@@ -15,7 +15,7 @@ coverage ledger areas and comparison rows it reads, the drift it names, and
 the CLI's write, check and refusal of an unknown mode. CLI checks use
 temporary repository-shaped copies to avoid changing the checkout.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Merely compare the scan to itself? **A:** No; assert the recorded
   messages, the drift the audit names, and the CLI's exit status and file

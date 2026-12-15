@@ -26,7 +26,7 @@ Refusal fixture for [[Std Mobile Memo]], imported under the alias `M`. Its `main
 
 Depends on [[Std Mobile Memo]] and [[Std Mobile View]], and on the rule of [[Type Check Static]]. Asserted by the data spec [[Pudu Compiler Program Eval Data Spec]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why refuse a local that holds a module-level function? **A:** The checker cannot see through a binding what it was given; refusing every local keeps the rule exact.
 

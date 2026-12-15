@@ -2,8 +2,8 @@
 type: module
 path: "@root/lib/Std/Types/Web.pudu"
 fidelity: Active
-domain: "[[Pudu Standard Library]]"
-subsystem: "[[Std]]"
+domain: "Pudu Standard Library"
+subsystem: "Std"
 grammar: "[[grammar/pudu]]"
 depth_score: 0.78
 depth_status: DEEP

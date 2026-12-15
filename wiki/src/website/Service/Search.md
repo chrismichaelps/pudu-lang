@@ -35,3 +35,12 @@ neighbours, and examples it discusses, so scoring every line would rank a page t
 a term beside the page that defines it. The summary is also the only documentation the compact
 runtime index carries, so ranking on it keeps the deployed search and the local one from answering
 differently.
+
+## Grill Log
+
+- **Q:** Is the search index rebuilt per request? **A:** No; the index is prepared once when the site or the function loads, so a query lowers nothing per entry.
+- **Q:** Does the page text contribute its whole reference to ranking? **A:** No; only the summary line of documentation contributes, so a page that merely mentions a term does not outrank the page defining it.
+
+## Referenced by
+
+[[website Site]]

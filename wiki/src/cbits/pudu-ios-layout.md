@@ -37,7 +37,7 @@ and does not change the view stream or synthesize input events.
 
 Depends on UIKit. Consumed by [[iOS Host Adapter]] and staged by [[Backend Toolchain App]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Adjust the window from keyboard notifications? **A:** The platform layout guide
   supplies geometry in the surface's coordinate space. The scroll view responds to size changes

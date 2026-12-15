@@ -18,7 +18,7 @@ Walk source files in stable order, read module declarations through [[Applicatio
 and require each declared identity to match its library-relative path. Invalid arguments and
 source failures fail explicitly. The command reads library sources only and mutates nothing.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Depend on measured runtime costs to enforce imports? **A:** No; this gate is structural.
 - **Q:** Silently accept an empty source tree? **A:** No; require shipped module sources.

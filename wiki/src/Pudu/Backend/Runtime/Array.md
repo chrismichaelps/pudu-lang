@@ -14,7 +14,9 @@ owner), `array_offset` and `array_clamp` (index rules), `array_size`,
 `int_order` and `array_join`. These parts are written after the frame types,
 which they use.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does an array box move when its items grow? **A:** No. The box stays put, so slots holding it remain valid; only the item buffer is replaced.
 
 - The box never moves when its items grow, so slots holding it stay valid.
 - Small initial item buffers share the box allocation at an aligned offset.

@@ -58,3 +58,7 @@ and diagnostic order are deterministic; catalogue state never survives a graph.
 
 Requires [[Type Interface Graph]], [[Type Formation]], [[Syntax Tree]] and
 [[Diagnostic Model]]. Referenced by [[Derive Design]] · [[src/Pudu/_MOC]].
+
+## Referenced by
+
+[[Derive Graph Coherence]] · [[Validated Derive Definitions]] · [[Derive Graph]] · [[Derive Target Application]] · [[Pudu Module Map]] · [[Module Map]] · [[Pudu Cabal Manifest]] · [[Derive Catalogue Spec]] · [[Derive Target Spec]]

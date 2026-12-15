@@ -54,7 +54,7 @@ static void repaint()
 
 Depends on `android.app.Dialog`, the toolbar and button views of the platform, [[PuduChrome]] for their colors, `android.window.OnBackInvokedCallback` and `OnBackInvokedDispatcher` on API 33 and later, and the activity of [[PuduActivity]]. Called by [[PuduBridge]] after [[pudu-android-routes]] reads TABS. Program side: [[Std Mobile Navigation]] and [[Std Mobile Stream]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why titles only in the bottom bar? **A:** Android has no system symbol set that the program can name, so a symbol would need an asset per tab. The title alone is the one label every tab has.
 - **Q:** Why does back pop the selected stack and not leave the tabs? **A:** Back on a tab page is a pop inside that tab, the same as the up affordance. Leaving the application is the activity's own back, which runs only when no tab page can pop.

@@ -25,7 +25,7 @@ The program returns 9 when every check holds. Each check adds one to a count:
 8. A grown cover writes one 12-byte SCROLL_COVER with the new milli-points.
 9. Flag bit 8 decodes to `showBorders` without changing `screenReader`, and a flag word without bit 8 answers false.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** What does this fixture verify? **A:** The nine encodings and diffs above, through the stream the reconciler writes. It returns 9 when all hold.
 

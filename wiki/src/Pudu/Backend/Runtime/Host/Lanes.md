@@ -11,7 +11,9 @@ Export the family's runtime parts and their prerequisites.
 
 Packed binary64 lanes held in byte sequences. A kernel that finds its operands outside what it takes leaves the state that reads as None.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does a lane kernel allow floating contraction? **A:** No. Contraction is off so that sums and products round the same way as the interpreter's.
 
 Each kernel keeps the interpreter's operation order, so sums and products round the same way; floating contraction is off for them.
 

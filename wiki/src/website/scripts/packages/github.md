@@ -29,3 +29,7 @@ See [[Package snapshot generator]] · [[Package snapshot cache]] · [[Package to
 
 Resolved Grill Log: only GET requests to the configured API are cached, the token never enters the
 cache file, and a failed answer is never stored.
+
+## Referenced by
+
+[[Website source]] · [[Website Package Snapshot Generator]] · [[src/website/scripts/packages/cache]] · [[src/website/scripts/packages/discover]]

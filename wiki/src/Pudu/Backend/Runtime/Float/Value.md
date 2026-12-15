@@ -67,7 +67,9 @@ GHC flag window; larger-heap results match, but foreign-environment isolation
 remains an integration obligation. This does not weaken raw-value/predicate
 parity or authorize resetting the process floating environment.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** How are Float32 values stored at runtime? **A:** As normalized widened bits. Narrowing goes through a volatile float store, then widens back to double and encodes.
 
 - **Q:** Does volatile alone prove arbitrary target equivalence? **A:** No; require the ABI checks and actual target conformance, and keep unsupported targets explicit.
 - **Q:** Canonicalize NaNs because display hides payloads? **A:** No; bit transport and arithmetic tests retain raw encodings for later interop.

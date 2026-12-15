@@ -29,9 +29,9 @@ tags: [moc, module]
 - [[Website Linux Workflow]] · [[Hackage Transport Test]] — configured HTTPS index transport.
 - [[Qualified Variant Gate]] — typed constructor paths and runtime regression coverage.
 - [[Refresh Pudu Installation]] · [[Refresh Installation Test]] — optimized installation and exact executable verification.
-- [[test/shipped-namespaces]] — the compiler ships only the Std namespace; a planted module proves the refusal.
-- [[test/api-check]] · [[test/api-since]] · [[scripts/lifecycle-backfill]] — API compatibility classification gate, the undated-export gate, and the release-tag `since` backfill (#1084).
-- [[test/live-run]] — a live run of the counter program against a scripted screen: stranger, wrong and slow tokens refused, taps answered, closed screen ends with status 75.
+- test/shipped-namespaces — the compiler ships only the Std namespace; a planted module proves the refusal.
+- test/api-check · test/api-since · scripts/lifecycle-backfill — API compatibility classification gate, the undated-export gate, and the release-tag `since` backfill (#1084).
+- test/live-run — a live run of the counter program against a scripted screen: stranger, wrong and slow tokens refused, taps answered, closed screen ends with status 75.
 
 
 
@@ -222,7 +222,7 @@ tags: [moc, module]
 - [[src/Std/_MOC|Standard library modules]] — mirrored Pudu modules shipped under `Std`.
 - [[src/cbits/_MOC|Native boundary modules]] — the libffi bridge, private desktop target adapter,
   and test-only C++ conformance surface.
-- [[Package registry end-to-end suite]] — local GitHub, registry, CLI, and website snapshot integration flow.
+- Package registry end-to-end suite — local GitHub, registry, CLI, and website snapshot integration flow.
 - [[src/website/_MOC|Website modules]] — Pudu SSR, generated API search, views, SEO, tests, and Pudu-native deployment entries.
 - [[Website Linux Artifact Workflow]] — short-lived x86-64 Pudu website build for preview deployment.
 - [[Musl Runtime Workflow]] — portable x86-64 runtime proof across Alpine and Amazon Linux 2023.
@@ -460,7 +460,7 @@ tags: [moc, module]
 - [[PuduFiles]] — read-only provider sharing cache files with other applications (#994).
 - [[Uses Mobile Compose]] — stdlib fixture for the system sheet requests and COMPLETED answers (#994).
 - [[Outbox Example]] — share, review prompt, calendar, mail and message sheets on the simulator and device (#994).
-- [[Pudu Backend Toolchain Assets]] — application asset listing, refused names and links, staging (#973).
+- Pudu Backend Toolchain Assets — application asset listing, refused names and links, staging (#973).
 - [[Uses Mobile Controls]] — stdlib fixture for the value controls: build and change words, normalization and value events (#934).
 - [[Pudu Compiler Program Eval Data Spec]] — data evaluation spec, including the mobile fixture counts.
 - [[Uses Mobile Memo]] — stdlib fixture for memoized subtrees, render counters and site keys.
@@ -469,3 +469,19 @@ tags: [moc, module]
 - [[Permissions Spec]] · [[Uses Mobile Permission]] · [[Permissions Example]] — permission properties, stdlib fixture and example (#976).
 - [[Pudu Backend Identity]] · [[Identity Spec]] — application identity from the `[app]` table and its platform declarations (#978).
 - [[Links Example]] — incoming links: the LINKED event and the simulator link self-test (#978).
+
+## Source tree maps
+
+- [[Test Fixtures Map]] — fixture modules compiled and run by the test suite.
+- [[Test Suite Map]] — compiler, evaluator, and harness test modules.
+- [[Examples Map]] — example applications and programs.
+- [[Android Map]] — Android host sources.
+- [[Benchmark Map]] — benchmark harnesses.
+- [[Scripts Map]] — repository automation scripts.
+
+## Mirrored source pages
+
+### deploy
+
+- [[Playground Runner Image]]
+

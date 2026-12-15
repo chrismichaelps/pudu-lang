@@ -37,7 +37,7 @@ Checks, one per `if` of `main`:
 
 Depends on [[Std Mobile Location]], [[Std Mobile Stream]] and [[Std Mobile Events]], and on the byte reader of `Std.ByteOrder`. Its checks mirror the contract that [[pudu-ios-location]] and [[PuduLocation]] rely on.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does one check compare the whole position record rather than one field? **A:** A swapped latitude and longitude, or a dropped altitude, would pass a single-field check. The record comparison catches each word's position.
 - **Q:** Why is a negative distance checked as a write of 0? **A:** The stream carries an unsigned distance. A negative value written as is would reach the host as a huge distance and silently stop reports.

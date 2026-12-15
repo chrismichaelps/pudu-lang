@@ -45,7 +45,7 @@ Checks:
 Depends on [[Std Mobile View]] and [[Std Mobile Memo]]. Its checks state the cost contract of
 [[Native Render Skipping]] as exact numbers.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Check counters or only the screen? **A:** Both. The screen proves the output is right; the
   counters prove the skipping happened. A screen check alone would pass a build that renders everything.

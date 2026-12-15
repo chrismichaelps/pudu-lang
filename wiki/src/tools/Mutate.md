@@ -31,5 +31,10 @@ Resolved Grill Log:
   an assertion count, so a changed count or changed output is the failure. _Rejected:_ status-only
   verdicts, which let most mutants survive.
 
+## Grill Log
+
+- **Q:** Does a mutant that a fixture never sees count as survived? **A:** No; a file no fixture imports is reported as uncovered, a module the fixtures cannot see.
+- **Q:** Is a mutated file left in place? **A:** No; the file is restored after every mutant.
+
 ## Referenced by
 [[src/_MOC]] · [[Std Net]] · [[Std Url]]

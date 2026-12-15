@@ -16,3 +16,7 @@ Configures native scroll container behavior (paging snap, indicator visibility, 
 
 - **Q:** Should `Config` have a single `flagsOf` bitmask encoder?
   **A:** Resolved. `flagsOf(Config)` cleanly encodes the 3 boolean flags into a single `UInt32` word.
+
+## Referenced by
+
+[[src/Std/_MOC]]

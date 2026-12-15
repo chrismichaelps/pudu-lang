@@ -40,7 +40,7 @@ existing `Bytes` operations without conversion costs.
 ## Dependencies and consumers
 
 - **Requires:** [[Runtime Buffer Kernels]], [[Eval Env]], [[Eval Value]].
-- **Consumed by:** [[Eval Builtin]], [[Std Internal Buffer]].
+- **Consumed by:** [[Eval Builtin]], Std Internal Buffer.
 
 ## Referenced by
 

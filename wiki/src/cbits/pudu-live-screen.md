@@ -50,7 +50,7 @@ The entry returns 0 when the host reports a stop and 1 when the reader thread ca
 
 Depends on [[pudu-live]] for the wire format, on the device host of [[pudu-ios-host]] and [[pudu-android-host]] for `pudu_ui_apply`, `pudu_ui_wait` and the accessors, on [[pudu-ios-window-scene]] for the single window scene, and on the application build of [[Backend Toolchain App]], which packages this file in place of the compiled program. [[Pudu CLI Live]] sets the address.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why is the screen a program source and not a mode of the host? **A:** The host is the same code in a released application and in a live one. A mode inside it would ship with every release, and every release would carry a socket reader it never uses. Packaging the screen in place of the program keeps the host unchanged and keeps a released application free of the live code. _Rejected:_ a runtime flag in the host.
 - **Q:** Why do events wait for the first commit of the connection? **A:** The person may tap the old screen while the program is restarting. The old controls belong to the old program. If those events reached the new program, they would act on a control the new program did not draw. Dropping them until the first commit makes the new screen the only one that receives taps. _Rejected:_ holding the events until the commit, because a held tap would still reach the new program.

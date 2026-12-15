@@ -18,7 +18,7 @@ Parse actual command output and compare exact strategy metadata, signature, comm
 
 The API index read by the gate is schema 2 ([[Cli Api]]). Its export entries keep `module` and `name` top-level, so the gate compares only those two fields of non-derive exports. Strategy entries are compared whole, since they keep their documentation shape.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Test only the index encoder? **A:** No; graph elaboration can discard declarations before encoding.
 - **Q:** Treat strategies as ordinary symbol exports? **A:** No; verify additive metadata without introducing a binding or dependency re-export.

@@ -23,3 +23,7 @@ See [[architecture/PACKAGES]].
 - **Q:** Plain HTTP to a remote registry? **A:** Refused. _Rationale:_ tokens travel in headers. _Rejected:_ an opt-out flag.
 
 Resolved Grill Log: behaviour covered by `test/Pudu/PackageSpec.hs` and `test/package-registry.py`.
+
+## Referenced by
+
+[[Cli RuntimePack]]

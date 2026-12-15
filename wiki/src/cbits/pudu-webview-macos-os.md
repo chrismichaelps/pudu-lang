@@ -2,7 +2,7 @@
 type: module
 path: "@root/packages/pudu/v0.1/cbits/pudu_webview_macos_os.m"
 fidelity: Active
-grammar: "[[grammar/c11]]"
+grammar: "grammar/c11"
 aliases: [Pudu Webview macOS OS]
 ---
 # Pudu Webview macOS OS
@@ -18,11 +18,11 @@ macOS native OS integration unit for the `pudu_webview.h` record channel:
 - Native notifications (`system notify <ticket> <title> <body> <subtitle> <sound>`) dispatched via AppleScript/NSUserNotificationCenter bridge without requiring a signed bundle identifier in dev mode.
 - Deep links (`deep-link <url>`): registers an `NSAppleEventManager` handler for `kInternetEventClass`/`kAEGetURL` on initialization so custom URL scheme launches emit `["deep-link", url]` into the host event queue.
 
-Exports to `pudu_webview_macos.m` (declared in `pudu_webview_macos.h`):
-- `int32_t pudu_macos_tray_command(PuduWebHost *host, NSArray<NSString *> *fields);`
-- `int32_t pudu_macos_shortcut_command(PuduWebHost *host, NSArray<NSString *> *fields);`
-- `int32_t pudu_macos_system_command(PuduWebHost *host, NSArray<NSString *> *fields);`
-- `int32_t pudu_macos_window_vibrancy(PuduWebHost *host, PuduWindowRecord *window, NSString *material);`
+Command handlers in `pudu_webview_macos_os.m`, dispatched by the `pudu_webview_os_command` entry point:
+- `static int32_t pudu_tray_command(PuduWebHost *host, pudu_field *fields, int count);`
+- `static int32_t pudu_shortcut_command(PuduWebHost *host, pudu_field *fields, int count);`
+- `static int32_t pudu_system_command(PuduWebHost *host, pudu_field *fields, int count);`
+- `int32_t pudu_webview_window_vibrancy(PuduWebHost *host, PuduWebWindow *owner, NSString *kind);`
 
 ## Invariants and failures
 
@@ -31,7 +31,7 @@ Exports to `pudu_webview_macos.m` (declared in `pudu_webview_macos.h`):
 - Unknown tray ids return `PUDU_WEBVIEW_UNKNOWN`.
 - Window vibrancy installs or updates a single `NSVisualEffectView` behind content views (`NSVisualEffectBlendingModeBehindWindow`) and removes it cleanly on `none`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why keep OS integrations in their own `pudu_webview_macos_os.m` translation unit? **A:** `pudu_webview_macos.m` is already 498 lines (at the 500-line limit). Isolating tray, shortcuts, clipboard, displays, power, notifications, and vibrancy keeps every unit well under 500 lines with clear responsibility boundaries.
 
@@ -41,4 +41,8 @@ Exports to `pudu_webview_macos.m` (declared in `pudu_webview_macos.h`):
 
 ## Dependencies and consumers
 
-[[Pudu Webview macOS Adapter]] · [[Pudu Webview macOS Header]] · [[Std Desktop Tray]] · [[Std Desktop Shortcut]] · [[Std Desktop System]] · [[Std Desktop Window]] · [[src/_MOC]]
+[[Pudu Webview macOS Adapter]] · Pudu Webview macOS Header · [[Std Desktop Tray]] · [[Std Desktop Shortcut]] · [[Std Desktop System]] · [[Std Desktop Window]] · [[src/_MOC]]
+
+## Referenced by
+
+[[src/cbits/_MOC]]

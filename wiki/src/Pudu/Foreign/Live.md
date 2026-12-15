@@ -42,6 +42,13 @@ Depends on [[pudu-live]] for the addresses and on [[Foreign Call]] for symbol re
 - **Q:** Why answer only while the variable is set? **A:** A program run by `pudu run` without `--live` has no screen to connect to. Resolving the names there would let the program listen on a port nobody asked for. With the variable absent, the program behaves as an ordinary program and its calls to these names fail at resolution.
 - **Q:** Why ask this table before the process's symbols? **A:** The table holds the only correct binding for the six names during a live run. Asking it second would let a symbol of the same name, if one existed, take the call.
 
+## Grill Log
+
+- **Q:** Is the environment read on every lookup?
+  **A:** No. `PUDU_LIVE` is read once per lookup of a listed name, and the address table itself is built once when the module loads.
+- **Q:** What answers an unlisted name?
+  **A:** `Nothing`, whatever the environment holds. Only the six host function names resolve.
+
 ## Referenced by
 
 [[src/Pudu/Foreign/_MOC]] · [[pudu-live]] · [[Foreign Call]] · [[Pudu CLI Live]] · [[2026-12-14-live-mobile-run]]

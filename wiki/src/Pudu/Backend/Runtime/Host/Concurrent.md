@@ -17,7 +17,9 @@ A failure on a started thread runs the cleanup hook before the long jump, so sta
 
 The first cell opened arranges `pudu_host_cells_end` at exit. It releases every cell still registered exactly as `disposeCell` does (drop the held box, free the cell, forget its token), so a cell the program never disposes lives as long as the program and is then released (#1026). The exiting thread holds the run gate, so no other thread reaches a cell during the release.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** What runs when a started thread fails? **A:** The cleanup hook runs before the long jump, so the owned values of direct function frames are released first.
 
 A started thread's failure ends that thread, not the program. Threads take turns through the run gate.
 

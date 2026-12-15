@@ -34,6 +34,10 @@ export fn main() -> Int { 0 }
 
 Expected: one `E3104` diagnostic at `"hidden"` in the derive definition.
 
+## Grill Log
+
+- **Q:** Why refuse a read of an undeclared attribute at its name? **A:** A derive that answered false for every field would hide a misspelled or missing declaration. The refusal is reported where the read is written, with `E3104`.
+
 ## Referenced by
 
 [[Type Check Attribute]] · [[Derive Design]] · [[Declared Attributes Delivery]] · [[Program Attribute Spec]]

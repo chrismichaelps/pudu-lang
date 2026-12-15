@@ -72,3 +72,7 @@ Referenced by [[src/Pudu/Type/_MOC]] · [[Derive Design]].
 Contract-bound comparison substitutes both the subject and the full trait application, including the implicit target implementation application. Method bound formation includes the abstract target parameter.
 
 Resolved Grill Log: method-local alpha-renaming does not erase a trait parameter or allow a stronger application than the trait contract.
+
+## Referenced by
+
+[[Type Check]] · [[Type Check Derive Spec]] · [[Type Substitution]] · [[Type Module Map]] · [[Pudu Cabal Manifest]]

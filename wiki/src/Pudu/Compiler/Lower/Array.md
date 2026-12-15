@@ -9,8 +9,8 @@ aliases: [Compiler Lower Array]
 
 ## Purpose and interface
 
-Arrays under [[Native Arrays]]: `lowerArrayLiteral`, `lowerArrayIndex`,
-`lowerArrayMethod` and `takeReceiver`.
+Arrays under [[Native Arrays]]: `lowerArrayLiteral`, `lowerArrayMethod`,
+`lowerArrayLoop`, `reboxArray`, `literalElementCarrier` and `takeReceiver`.
 
 ## Methods
 
@@ -36,7 +36,9 @@ and it stays unrepresented.
 `x`. `takeReceiver` takes it only when the argument expressions can neither
 observe the cleared binding nor transfer before the assignment completes.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** What decides the element carrier of an array literal? **A:** literalElementCarrier chooses it from the lowered element types, so the literal's cells match what its elements hold.
 
 Array arity failures share the diagnostic used for a retained array method
 in [[Compiler Lower Arguments]].

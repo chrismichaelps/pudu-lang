@@ -16,7 +16,7 @@ test descriptor counts to exercise addition/multiplication overflow before any
 allocator invocation. No production fault-injection switch or source semantics
 change. Missing cc is visibly reported. Expected memory text/status is literal.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Test a separate runtime prototype? **A:** No; call the production emitter and instrument its allocator at C preprocessing boundaries.
 - **Q:** Rely on OS cleanup after exit? **A:** No; an atexit counter fails with status 97 on any live allocation.

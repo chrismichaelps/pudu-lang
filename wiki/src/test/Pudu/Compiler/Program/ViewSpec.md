@@ -18,6 +18,11 @@ The test process selects the evaluator mode, so focused runs execute both tree a
 ## Resolved Grill Log
 A fixture returning fewer successes must fail the property. Register the module in the Cabal manifest and Program Spec so full gates execute identical checks. No new dependencies or test-only interpreter.
 
+## Grill Log
+
+- **Q:** Why run the shipped view fixtures as IO properties? **A:** The fixtures are the real view code, so running them as properties checks the code users ship.
+- **Q:** Why keep a registry rather than one property? **A:** Each fixture is one entry, so a failing view is named by its fixture.
+
 ## Referenced by
 [[Program Spec]] · [[Pudu Test Cabal Manifest]] · [[UsesViewBoundaries]] · [[UsesStringViewSearch]]
 

@@ -19,6 +19,11 @@ bounds (counting bytes) and ending before they start.
 
 `strided` covers whole and short final groups, zero width, offsets at and past the end, every malformed shape, an oversized stride and empty bytes (#846).
 
+## Grill Log
+
+- **Q:** Why use accented text for the byte methods? **A:** Accented text has multi-byte UTF-8 sequences, so byte offsets differ from character offsets and the methods must handle both.
+- **Q:** Why are byte refusals listed as their own set? **A:** A byte method given an out-of-range index must refuse, which is a separate outcome from a successful read.
+
 ## Referenced by
 
 [[Backend Module Programs]] · [[Backend Text Leak Tests]] · [[Native Bytes Runtime]]

@@ -37,4 +37,4 @@ The module is pure: no I/O, no HTTP, no HTML.
 
 ## Referenced by
 
-[[website Service LiveFiles]] · [[website declarations suite]] · [[website/_MOC]]
+[[website Service LiveFiles]] · [[website declarations suite]] · website/_MOC

@@ -16,7 +16,12 @@ aliases: [Pudu CLI Live, Live Mobile Run]
 Owns `pudu ios run --live App.pudu` and `pudu android run --live App.pudu`. The program runs on the developer machine under the evaluator of `pudu run`. The installed application, the live screen of [[pudu-live-screen]], only draws what the program sends across the connection of [[pudu-live]]. Saving the source starts the program again, and the open application shows the new screen. Nothing is emitted as C, linked, installed or launched on a save.
 
 ```text
-runLive :: Platform -> FilePath -> IO ExitCode
+followLive :: LiveAddress -> FilePath -> IO ()
+liveBinding :: LiveAddress -> (String, String)
+liveSimulatorBinding :: LiveAddress -> (String, String)
+liveAndroidCommands :: LiveAddress -> [[String]]
+liveApplicationPath :: FilePath -> IO FilePath
+openLiveAddress :: IO LiveAddress
 ```
 
 The module picks a free loopback port and a random token, renders the environment of the program, runs the launch command of the platform, and follows the sources with [[Pudu CLI Watch]].
@@ -61,7 +66,9 @@ Depends on [[Pudu CLI Watch]] for the loop, on [[pudu-live]] for the connection,
 
 `test/live-run.mjs <path-to-pudu>` runs a live run end to end against `examples/mobile/Counter.pudu`, with the script as the screen: a stranger and a wrong token are turned away, a commit and the events it answers cross, and a program whose screen closed ends with status 75. It runs in CI and in `test/gates.sh`, beside `test/watch.mjs`.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** What does a live run bind into the program's environment? **A:** A loopback address under PUDU_LIVE for the host, and a simulator copy under the simulator's child prefix.
 
 - **Q:** Why run the program on the developer machine rather than send bytecode to the device? **A:** A device may not create executable memory, so it cannot run an evaluator unless one is packaged with the application. Packaging it would put the evaluator in every released application. Running here keeps the evaluator and its loop compiler where they already run, and the device only draws. _Rejected:_ packaging the evaluator with the application.
 - **Q:** Why watch at 50 ms and settle at 25 ms rather than the 250 ms and 100 ms of `--watch`? **A:** Starting the program takes about 110 ms. With the ordinary 350 ms of looking and settling, the look and settle would take more than three times the start, and they would dominate the save-to-screen time. The shorter times keep the start as the largest part of the wait.
@@ -70,4 +77,4 @@ Depends on [[Pudu CLI Watch]] for the loop, on [[pudu-live]] for the connection,
 
 ## Referenced by
 
-[[src/Pudu/_MOC]] · [[Pudu CLI Watch]] · [[Pudu CLI]] · [[pudu-live]] · [[pudu-live-screen]] · [[Pudu Foreign Live]] · [[2026-12-14-live-mobile-run]] · [[test/live-run]]
+[[src/Pudu/_MOC]] · [[Pudu CLI Watch]] · [[Pudu CLI]] · [[pudu-live]] · [[pudu-live-screen]] · [[Pudu Foreign Live]] · [[2026-12-14-live-mobile-run]] · test/live-run

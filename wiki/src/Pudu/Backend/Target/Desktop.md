@@ -134,7 +134,9 @@ toolchain request), [[Backend Toolchain Library]] (link flags and the TLS
 library query), [[Pudu CLI]] (the `--target` value with `--native`), and
 [[Backend Desktop Target Tests]].
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Do desktop and mobile target names share a type? **A:** No. The two catalogues share no type, so each keeps its own names.
 
 - **Q:** Why a record per platform rather than a sum type? **A:** The four
   platforms differ only in data; a sum type would make each consumer match on

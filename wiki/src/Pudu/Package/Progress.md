@@ -23,3 +23,7 @@ See [[architecture/PACKAGES]].
 - **Q:** Strings or typed events? **A:** Typed. _Rationale:_ a front end counts them (fetched, from cache, copied, up to date) without parsing text. _Rejected:_ free-form messages.
 
 Resolved Grill Log: behaviour covered by `test/Pudu/PackageSpec.hs`.
+
+## Referenced by
+
+[[src/Pudu/_MOC]]

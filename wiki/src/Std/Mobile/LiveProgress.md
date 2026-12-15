@@ -11,3 +11,7 @@ Displays, updates, and dismisses ongoing live progress notifications (Android on
 
 - **Q:** How is an ongoing progress indicator dismissed?
   **A:** Resolved. `dismiss(id)` sends `maxProgress = 0u32`, which cancels the matching notification identifier on both hosts.
+
+## Referenced by
+
+[[src/Std/_MOC]]

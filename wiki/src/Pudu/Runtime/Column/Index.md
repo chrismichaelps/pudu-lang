@@ -3,7 +3,7 @@ type: module
 path: "@root/src/Pudu/Runtime/Column/Index.hs"
 fidelity: Active
 domain: "[[Runtime]]"
-subsystem: "[[Performance]]"
+subsystem: "[[PERFORMANCE]]"
 grammar: "[[grammar/haskell]]"
 depth_score: 0.55
 depth_status: MEDIUM
@@ -51,3 +51,7 @@ columnGatherF64 :: ByteString -> ByteString -> ByteString -> Int -> (ByteString,
 ## Grill Log
 
 - **Q:** Why extract permutation indexing into `Pudu.Runtime.Column.Index`? **A:** Permutation sorting, binary search, and gather kernels represent an index-acceleration layer (~135 lines) distinct from base columnar aggregations and filtering, keeping `Pudu.Runtime.Column` well below 500 lines.
+
+## Referenced by
+
+[[Runtime Column Kernels]]

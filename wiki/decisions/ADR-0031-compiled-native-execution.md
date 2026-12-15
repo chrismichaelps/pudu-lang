@@ -3,7 +3,7 @@ type: decision
 status: PROPOSED
 date: 2026-11-14
 tags: [decision, native, performance, mobile, ui]
-aliases: [Compiled Native Execution, ADR-0031]
+aliases: [Compiled Native Execution, ADR-0031, "ADR-0031 Compiled native execution: direct calls, compiled views, one-crossing frames"]
 ---
 
 # ADR-0031 — Compiled native execution: direct calls, compiled views, one-crossing frames

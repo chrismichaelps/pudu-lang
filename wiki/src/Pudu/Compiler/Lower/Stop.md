@@ -20,6 +20,13 @@ The message and help text are the interpreter's, copied once here. Direct
 and value forms share these definitions. The result is Never; no Option is
 constructed for an untyped conversion. See [[Native Stopping Builtins]].
 
+## Grill Log
+
+- **Q:** Does `panic` add help text to its diagnostic?
+  **A:** No. `panic(message)` reports E7007 with the message as written and no help, so the program's own text is the whole report.
+- **Q:** When does an untyped `convertInteger` refuse?
+  **A:** Only after its value has run. The value is evaluated first, then E7012 is reported at the call, so a side effect in the value still happens.
+
 ## Referenced by
 
 [[Compiler Lower Body]] · [[Compiler Lower Intrinsic]] · [[src/Pudu/Compiler/_MOC]]

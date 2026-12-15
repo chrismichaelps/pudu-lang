@@ -17,11 +17,10 @@ never decides whether they are enough, which is [[Backend Ledger]]'s work.
 
 ```haskell
 data Runtime = Runtime { runtimeName :: !Text, runtimeRelease :: !Release }
-data DeviceFamily = IPhone | IPad | OtherFamily !Text
-data DeviceType = DeviceType { deviceTypeName :: !Text, deviceFamily :: !DeviceFamily }
-data Inventory = Inventory { inventoryRuntimes :: ![Runtime], inventoryDeviceTypes :: ![DeviceType] }
+data DeviceType = DeviceType { deviceName :: !Text, deviceFamily :: !Text }
+data Inventory = Inventory { inventoryRuntimes :: ![Runtime], inventoryDevices :: ![DeviceType] }
 
-appleInstalled :: FilePath -> AppleSdk -> Int -> IO (Either ToolchainFailure Installed)
+appleInstalled :: Text -> FilePath -> AppleSdk -> Int -> IO (Either ToolchainFailure Installed)
 simulatorInventory :: FilePath -> Int -> IO (Either ToolchainFailure Inventory)
 
 parseXcodeVersion :: Text -> Maybe Release
@@ -70,7 +69,9 @@ runs `xcrun simctl list runtimes` and `xcrun simctl list devicetypes`.
 [[Backend Ledger]], [[Backend Toolchain Process]], [[Backend Native Target]]. Consumed by
 [[Backend Toolchain Library]], [[Backend Toolchain App]] and [[Pudu CLI Doctor]].
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does the probe decide whether the installed tools are enough? **A:** No. It reports facts only, and the ledger decides whether they suffice.
 
 - **Q:** Why a separate module? **A:** Discovery and assessment are different
   responsibilities, and the library builder stays small. A probe that reports facts can be

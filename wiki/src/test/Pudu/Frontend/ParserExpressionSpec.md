@@ -16,7 +16,7 @@ hostile chains, budget latching and line-leading operators. Register `testFlatLi
 [[Expression Recovery Spec]] in parserExpressionProperties and its import/re-export surface.
 No production parser behavior or test framework dependency is introduced here.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Leave the new width regression only in a manually invoked helper? **A:** No; aggregate
   registration and focused execution use the same property.

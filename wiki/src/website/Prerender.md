@@ -52,3 +52,12 @@ would be a stale copy no route sends a reader to, so none is written.
 
 Renders through [[website App Static]], assembled once with the batch loggers of
 [[website App Logging]]: warnings and worse unless `PUDU_SITE_LOG_LEVEL` is set.
+
+## Grill Log
+
+- **Q:** What happens when a route does not answer with HTTP 200? **A:** The build fails instead of publishing an error page.
+- **Q:** Why is the file write delegated to the standard site builder? **A:** It writes eight pages at a time and leaves a file whose bytes are already current untouched, so a rebuild with no changes writes nothing.
+
+## Referenced by
+
+[[website Site]]

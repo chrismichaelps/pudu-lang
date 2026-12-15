@@ -23,7 +23,7 @@ no platform value, callback or memory rule crosses into Pudu.
 
 | Pillar | Module | Contract |
 | --- | --- | --- |
-| Native WebView embedding | [[Std Desktop Webview]], [[Pudu Webview Adapter]], [[Eval Webview]] | windows hold one or more WebViews; every operation is a typed result; an unsupported target answers `UnsupportedPlatform` |
+| Native WebView embedding | [[Std Desktop Webview]], Pudu Webview Adapter, [[Eval Webview]] | windows hold one or more WebViews; every operation is a typed result; an unsupported target answers `UnsupportedPlatform` |
 | Local assets | [[Std Desktop Protocol]] | the `pudu://app/` origin is served by the program from a directory or a packed archive, never from the file system directly |
 | Typed IPC | [[Std Desktop Ipc]], [[Std Desktop Shape]], [[Std Desktop Bridge]] | commands are typed Pudu functions; arguments decode or are refused with a path; TypeScript definitions are generated from the same types |
 | Security | [[Std Desktop Capability]] | deny by default; grants name WebViews, origins, commands and argument scopes; deny beats allow |
@@ -35,7 +35,7 @@ no platform value, callback or memory rule crosses into Pudu.
 
 ## The native boundary
 
-One adapter per platform implements a single C ABI ([[Pudu Webview Adapter]]). The ABI is a
+One adapter per platform implements a single C ABI (Pudu Webview Adapter). The ABI is a
 **record channel**, not a function per feature: the program sends batches of commands, pumps the
 platform loop, and drains events. Six entry points carry everything:
 

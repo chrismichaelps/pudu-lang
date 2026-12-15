@@ -33,7 +33,7 @@ Tables: `UNARY`, `UPDATES`, `ASSIGNMENTS`, `REGEX_FLAGS`, `TEMPLATE_ESCAPES`, `R
 
 Depends on `Std.Char`, `Std.Set`, and `Std.Option`. `quote` tests for an escape with `Std.Option.isNone`, the language's own presence test. Consumed by `[[Std Web Script]]`, `[[Std Web Script Emit]]`, `[[Std Web Script Page]]`, `[[Std Web Script Runtime]]`, and `[[UsesWebStyleScript]]`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why check names at render time through a reserved-word table instead of trusting the caller?
   **A:** Scripts run in strict mode, so a binding named `class` or `yield` is a syntax error that only appears in the browser. Checking at render time moves the failure to the build that wrote the name. _Rejected:_ validating names only in the editor, which does not cover generated programs.
@@ -46,4 +46,4 @@ Depends on `Std.Char`, `Std.Set`, and `Std.Option`. `quote` tests for an escape 
 
 ## Referenced by
 
-[[Std/_MOC]] · [[Std Web Script]] · [[Std Web Script Emit]] · [[Std Web Script Page]] · [[Std Web Script Runtime]] · [[UsesWebStyleScript]] · [[UsesWebScriptPort]]
+Std/_MOC · [[Std Web Script]] · [[Std Web Script Emit]] · [[Std Web Script Page]] · [[Std Web Script Runtime]] · [[UsesWebStyleScript]] · [[UsesWebScriptPort]]

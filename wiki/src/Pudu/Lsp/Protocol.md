@@ -61,6 +61,13 @@ Reading is framing first and content second, and the two fail differently. A bod
 - A frame whose body is not JSON, or whose JSON has no `method`, costs that frame and nothing more.
 - A frame with no readable `Content-Length`, or a body shorter than the length it declares, ends the session.
 
+## Grill Log
+
+- **Q:** Why is `Content-Length` counted in bytes rather than characters?
+  **A:** Counting characters would desynchronize the stream on the first non-ASCII message, so every length is a byte count.
+- **Q:** Are unknown headers refused?
+  **A:** No. Only `Content-Length` is acted on, and an unknown header is skipped so a newer client can still talk to an older server.
+
 ## Referenced by
 
 [[src/Pudu/Lsp/_MOC]] · [[Language Server]] · [[Tooling]]

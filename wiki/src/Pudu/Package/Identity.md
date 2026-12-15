@@ -22,3 +22,7 @@ See [[architecture/PACKAGES]].
 - **Q:** Prefix modules with the handle? **A:** No; a package owns a root. _Rationale:_ imports would change when a project changes hands. _Rejected:_ `Alice.JsonSchema.*`.
 
 Resolved Grill Log: behaviour covered by `test/Pudu/PackageSpec.hs`.
+
+## Referenced by
+
+[[Pudu CLI Init]]

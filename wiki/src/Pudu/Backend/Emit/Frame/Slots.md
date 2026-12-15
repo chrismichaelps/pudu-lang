@@ -12,7 +12,7 @@ their first and last operations. Slots outside a basic block's proven lifetime
 keep their own storage. Select the lowest available slot of the same type.
 Rewrite all parameters, instructions, terminators and physical descriptors.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** What lets an interval end for owned values? **A:** A move out
   already clears the source. Every path to subsequent reuse has executed

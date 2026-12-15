@@ -17,18 +17,18 @@ The watch loop behind `pudu run --watch`, moved out of the command's main module
 
 ```text
 data WatchPlan = WatchPlan
-  { watchExtraPaths :: [FilePath]
-  , watchProgram    :: FilePath
-  , watchArguments  :: [String]
-  , watchEnvironment :: [(String, String)]
-  , watchLookEvery  :: Int
-  , watchSettle     :: Int
-  , watchRestartOn  :: Maybe Int
+  { watchAlso :: [FilePath]
+  , watchPath :: FilePath
+  , watchCarried :: [String]
+  , watchBindings :: [(String, String)]
+  , watchLook :: Int
+  , watchSettle :: Int
+  , watchAgain :: Maybe ExitCode
   }
-runWatch :: WatchPlan -> IO ExitCode
+watchProgram :: WatchPlan -> IO ()
 ```
 
-The field names are those of the module when it is written. `watchLookEvery` and `watchSettle` are in milliseconds. `watchRestartOn` is the exit status that starts the program again without a change in any source.
+The field names are those of the module. `watchLook` and `watchSettle` are in microseconds. `watchAgain` is the optional exit status that starts the program again without a change in any source.
 
 ## Behavior
 
@@ -55,7 +55,9 @@ The field names are those of the module when it is written. `watchLookEvery` and
 
 Depends on the file system stamps of the sources and on the process runner of [[Pudu CLI]]. Consumers are the `run --watch` route of [[Pudu CLI]] and the live run of [[Pudu CLI Live]], which sets its own paths, environment and times.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** When does a saved program restart? **A:** Only after the sources have stayed still for the settle time, which is measured in microseconds.
 
 - **Q:** Why a plan record and not the loop's arguments? **A:** The live run needs the same loop with shorter times, an extra path and the address in the environment. A record keeps the loop to one definition, and the two callers differ only in the values they fill in. _Rejected:_ a second loop for the live run, which would drift from the watch behaviour.
 - **Q:** Why does the live run restart on status 75? **A:** Status 75 is the exit of a program whose screen closed. The screen is gone, so the program cannot run again until it is open. The next start therefore waits for the screen to open again. Restarting on that status makes the loop start the program at once when the screen is back, with no source change needed. The plan carries the status, so `--watch` has none and its behaviour is unchanged.

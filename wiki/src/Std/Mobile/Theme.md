@@ -27,6 +27,9 @@ Exports:
 - `stream(theme: &Theme) -> Bytes`: one THEME instruction with the seven tones in role order, then one APPEARANCE instruction.
 - `restyled(before: &Theme, after: &Theme) -> Bytes`: empty when the two encode identically, otherwise `stream(after)`.
 - `type Material = Thin | Regular | Thick`: wire codes 1, 2 and 3 in that order. Code 0 is never written.
+- `scaledFont(basePoints: Float64, scalePermille: Int, minPoints: Float64, maxPoints: Float64) -> Float64`: scales a point size by the accessibility font scale (1000 is 1.0x), clamped to `[minPoints, maxPoints]`. A non-positive scale leaves the size unchanged.
+- `hairline(densityPermille: Int) -> Float64`: the width of one physical pixel in points for a display density in permille.
+- `pixelSnap(points: Float64, densityPermille: Int) -> Float64`: rounds `points` to the nearest physical pixel boundary for that density.
 - `roleCode(role: Role) -> UInt32`, `styleCode(style: TextStyle) -> UInt32` and `materialCode(material: Material) -> UInt32`: the wire codes, read from constant tables. `materialCode` reads the constant table `MATERIALS`.
 
 ## Invariants
@@ -49,7 +52,7 @@ Exports:
 
 Depends on [[Std Mobile Stream]] for the instruction words. Consumers: [[Std Mobile View]], which uses `Role`, `TextStyle` and `Material` in its wrappers; the host [[iOS Host Theme]]; the host [[iOS Host Material]]; the fixtures [[Uses Mobile Theme]] and [[Uses Mobile Material]]; and the examples [[Native Themed Example]] and [[Native Glass Example]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Resolve light and dark in Pudu and resend on every appearance change? **A:** No. The host turns a fixed pair into a dynamic platform color, so an appearance change costs no Pudu work and no crossing. _Rejected:_ reporting each trait change and rebuilding the tree.
 - **Q:** Why keep a Platform tone? **A:** An app without a design system should look exactly like the platform, including accessibility contrast variants the platform colors carry. _Rejected:_ shipping hard-coded approximations of platform colors.

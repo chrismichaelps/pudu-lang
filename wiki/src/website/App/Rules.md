@@ -19,3 +19,12 @@ package filter still lists nothing, and suggestions still truncate to their own 
 Resolved Grill Log: bounds are enforced where messages enter the application, once for both routers.
 _Rejected:_ truncating silently (a reader would see results for a query they did not send); a bound
 inside each service (two places to keep in step).
+
+## Grill Log
+
+- **Q:** Does a bound silently truncate an oversized query? **A:** No; an oversized value is answered Invalid before any handler runs, so a reader never sees results for a query they did not send.
+- **Q:** Where are the bounds enforced? **A:** At message entry, once for both routers, rather than inside each service.
+
+## Referenced by
+
+[[website Site]]

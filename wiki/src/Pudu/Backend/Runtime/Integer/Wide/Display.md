@@ -21,7 +21,9 @@ flush; no allocation or string termination is needed. Status checks both words
 for zero/high magnitude before the bounded int conversion. Keep actual sign
 separate from stored high bits. Select only precise raw/value prerequisites.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Which imports may the wide display catalogue use? **A:** Data.Text only. It implements the printing and status helpers of the wide runtime integration.
 
 - **Q:** Is 40 bytes enough with newline? **A:** No; reserve 41 for the largest sign/magnitude/newline.
 - **Q:** Print a transient negative zero? **A:** No; explicit normalization renders zero canonically.

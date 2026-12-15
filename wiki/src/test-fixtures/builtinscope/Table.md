@@ -10,7 +10,7 @@ aliases: [Builtin Scope Table]
 
 Use built-in Map[Str, Int] for CODES and return Option[Int] from code(name).
 
-## Resolved Grill Log
+## Grill Log
 
 This module imports neither Grid nor ZGrid; their declarations cannot affect its map.
 

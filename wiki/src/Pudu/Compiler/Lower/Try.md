@@ -32,6 +32,11 @@ evaluator's `unwrapTry`.
 
 [[Compiler Lower State]] · [[Compiler Lower Control]] · [[Core IR]]
 
+## Grill Log
+
+- **Q:** What does `.await` share with `?`?
+  **A:** The same lowering on an already lowered value. A task that answers a failure leaves the awaiting function with that failure, exactly as `?` does on an operand.
+
 ## Referenced by
 
 [[Compiler Lower Body]]

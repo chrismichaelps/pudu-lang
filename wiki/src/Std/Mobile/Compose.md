@@ -46,7 +46,7 @@ Exports:
 
 Depends on [[Std Mobile Request]] for the ADD_EVENT, COMPOSE_MAIL and COMPOSE_MESSAGE instructions, and on [[Std Mobile Events]] for COMPLETED. Consumers: [[Std Mobile View]]; the iOS host [[pudu-ios-compose]]; the Android host [[PuduCompose]]; the fixture [[Uses Mobile Compose]]; and the example [[Outbox Example]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why are times sent as Unix seconds in two words? **A:** Two signed words are exact and need no platform type in the stream. Each host converts them to its own date type, so one stream serves both hosts.
 - **Q:** Why does one COMPLETED event cover the event editor, mail and messages? **A:** The program matches the answer by tag, so a new sheet needs no new event kind. Every finishable sheet has the same answer shape.

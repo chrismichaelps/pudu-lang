@@ -125,7 +125,7 @@ bare path, which names a directory of modules exactly as before.
 # Written by pudu install. Do not edit by hand.
 version = 1
 
-[[package]]
+[[Package]]
 name = "@alice/json-schema"
 version = "1.4.2"
 source = "github+https://github.com/alice/json-schema#9d0e4b1…"
@@ -133,7 +133,7 @@ checksum = "sha256:9f2c…"
 root = "JsonSchema"
 dependencies = ["@bob/text"]
 
-[[package]]
+[[Package]]
 name = "parser"
 version = "0.4.0"
 source = "git+https://github.com/carol/parser#3b1e07c…"

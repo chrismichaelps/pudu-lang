@@ -5,6 +5,8 @@ tags: [moc, handoff]
 
 # Handoff Map
 
+- [[2026-12-15-wiki-parity]] — restores the 1:1 source mirror under `wiki/src/` (#1214); the next action is a CI parity gate.
+
 - [[2026-12-14-live-mobile-run]] — `pudu ios run --live` and `pudu android run --live`: the program runs on the developer machine and the installed screen only draws; design pages written, implementation next (#1202).
 
 - [[2026-12-05-package-catalogue-dependencies]] — package catalogues install their locked dependencies before `pudu doc`; merged, deployed, and every package carries an API catalogue.
@@ -412,7 +414,7 @@ tags: [moc, handoff]
 
 - [[Runtime Witness Selection Delivery]] · [[Runtime Implementation Head]] · [[Eval Type Witness]] — structural implementation parameter binding (#735).
 
-- [[Water Validation Delivery]] — water test expansion with current-model limits.
+- Water Validation Delivery — water test expansion with current-model limits.
 
 - [[Builtin Scope Delivery]] — resumed #759 scope isolation; [[Builtin Scope Grid]], [[Builtin Scope Main]], [[Builtin Scope Reverse]], [[Builtin Scope Selected]], [[Builtin Scope Refusal]], [[Builtin Scope Table]].
 

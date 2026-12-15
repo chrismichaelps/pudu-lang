@@ -3,7 +3,7 @@ type: module
 path: "@root/src/Pudu/Ownership.hs"
 fidelity: Active
 domain: "[[Ownership]]"
-subsystem: "[[Type Checker]]"
+subsystem: "Type Checker"
 grammar: "[[grammar/haskell]]"
 tags: [module, ownership]
 aliases: [Ownership Marks]
@@ -65,6 +65,13 @@ behavior; `Type.Drop` decides that identity before any span is marked.
 - **Q:** Why is the operator not exposed as source syntax? **A:** Programs
   must not be able to spell a move the checker did not prove. _Rationale:_
   ownership validity would otherwise become advisory.
+
+## Grill Log
+
+- **Q:** How is a move recorded in the settled syntax?
+  **A:** `resolveLiterals` wraps a marked bare local in a `::move` unary expression. A field shorthand is rewritten to the same marked local, so both forms reach the engines identically.
+- **Q:** Why are owned spans stored with the integer kinds?
+  **A:** They are folded into `moduleIntegerKinds` beside the resolved literal kinds, so a cached module carries the same facts as a freshly checked one.
 
 ## Referenced by
 

@@ -44,7 +44,7 @@ static void sheet(Dialog sheet)
 
 Depends on the platform `android.widget.Toolbar`, `android.widget.Button` and `android.app.Dialog`. Consumers: [[PuduBridge]], [[PuduNavigator]], [[PuduTabs]], [[PuduSystem]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why not a night-aware theme in the manifest? **A:** The program can fix an appearance and its own tones, which a manifest theme cannot follow.
 - **Q:** Why tint the sheet's background rather than replace it? **A:** Replacing it drops the platform's rounded shape and inset.

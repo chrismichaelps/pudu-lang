@@ -21,6 +21,11 @@ focused labels. New cases supplement existing corpora; matching two implementati
 alone does not replace the independent answers. Public facade execution may depend
 on the imported-default integration in #824; do not hide such a dependency.
 
+## Grill Log
+
+- **Q:** Why check all six primitives over mixed-width UTF-8? **A:** Mixed-width text is where index arithmetic differs per character, so the primitives are run over that text.
+- **Q:** Why is there a facade program? **A:** The facade is the public entry that wraps the primitives, so one program checks the public path as well.
+
 ## Referenced by
 [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[Backend Module Programs]] · [[Native Text Views]]
 

@@ -36,7 +36,7 @@ Checks:
 
 Depends on [[Std Mobile View]] and [[Std Mobile Stream]]. Its checks mirror the window contract that [[Native Catalog Example]] uses.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Check bytes or summaries? **A:** Exact words, as for [[Uses Mobile View]]. A summary such as "contains a RANGE" would pass a wrong first index or a wrong node id.
 - **Q:** Why check the one-field changes separately? **A:** A change to only the total, or only the columns, must write exactly its own instruction; a combined check would hide a commit that rewrote both.

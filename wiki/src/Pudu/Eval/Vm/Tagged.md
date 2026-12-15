@@ -111,7 +111,7 @@ Requires [[Eval Env]], [[Eval Value]], [[Float Literal]], [[Integer Literal]], [
 [[Compile Time Limits]], and `pudu_vm_exec_tagged` in `cbits/vm/pudu_vm_core.c`. Consumed by
 [[Eval Loop Kernel]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a separate module instead of expanding `Unboxed.hs`? **A:**
   `Unboxed.hs` owns the 8-byte unboxed `int64_t` register file and ARM64 JIT
@@ -122,9 +122,10 @@ Requires [[Eval Env]], [[Eval Value]], [[Float Literal]], [[Integer Literal]], [
   lower layers, so the module graph is acyclic. The one cycle, between expressions and statements, is broken
   by the `Emitter` record in [[Eval Vm Tagged State]]. See the per-module Grill Logs for the other decisions.
 
-## Referenced by
-
-[[src/Pudu/Eval/_MOC]] · [[Eval Loop Kernel]] · [[VM-COVERAGE]]
+- **Q:** Which loops does the tagged bridge accept?
+  **A:** Only pure `while` loops and `for` loops over ranges that mix `Float64`, platform `Int` and `Bool` values. Other regions stay on the ordinary interpreter path.
+- **Q:** Where does the bridge hand control to native code?
+  **A:** At `pudu_vm_exec_tagged`, after a plan is built from the loop. A region that cannot be planned is not sent to native code at all.
 
 ## Range bounds and plan revalidation (#1212)
 
@@ -143,3 +144,8 @@ for it. The tier that chooses between them is [[Eval Loop Tier]].
 
 Resolved 2026-12-15, refs #1212: the facade exports these three names so the loop tier reaches a function
 region only through this module, as it reaches a loop region.
+
+## Referenced by
+
+[[src/Pudu/Eval/_MOC]] · [[Eval Loop Kernel]] · [[VM-COVERAGE]]
+

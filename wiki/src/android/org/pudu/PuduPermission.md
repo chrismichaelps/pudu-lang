@@ -74,7 +74,7 @@ static void settings()
 
 Depends on `android.Manifest.permission` names, `android.content.SharedPreferences`, the activity of [[PuduActivity]] and the status of [[PuduBridge]]. Called by [[PuduBridge]]. Build side: the manifest entries of [[Backend Toolchain Android]], written from [[Pudu Backend Permissions]]. The iOS counterpart is [[pudu-ios-permission]]. Program side: [[Std Mobile Permission]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why remember each kind's first request? **A:** Android reports a refused permission the same way whether the person refused once or twice with "don't ask again". The only signal is whether a rationale may be shown. A refusal with no rationale after an earlier ask is the never-ask-again case, so the host stores that a request was made. _Rejected:_ treating every refusal as Denied, which would leave the program prompting a permission that never shows.
 - **Q:** Why does background location wait for foreground location? **A:** The platform refuses the background permission unless the foreground location grant is already held. Asking both at once fails the background request silently. The host asks the background permission only after the foreground answer is Granted or Limited.

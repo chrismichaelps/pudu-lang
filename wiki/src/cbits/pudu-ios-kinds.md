@@ -75,7 +75,7 @@ the value factories and handlers, the image factory of [[pudu-ios-image]] (kind 
 reads `pudu_kind_table` for every CREATE, VALUE, BOUNDS, OPTIONS, COUNT and MOMENT. The program side is
 [[Std Mobile Control]] and [[Std Mobile Stream]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why move the table out of the host? **A:** The host main file reached its 500-line budget. The table is a
   separate responsibility from reading the stream, and the value controls add eleven entries. _Rejected:_ shrinking the

@@ -15,3 +15,7 @@ Queries cellular radio generation (`Unknown`, `Gen2`, `Gen3`, `Gen4`, `Gen5`), c
 
 - **Q:** What generation code is reported on Wi-Fi-only devices or simulators?
   **A:** Resolved. Code `0u32` (`Unknown`) with empty carrier/country strings.
+
+## Referenced by
+
+[[src/Std/_MOC]]

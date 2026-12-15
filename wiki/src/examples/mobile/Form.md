@@ -34,7 +34,7 @@ The Phase 2 application of [[Pudu Native]]: a form built only from Pudu and run 
 
 Depends on [[Std Mobile View]] and [[Std Mobile Host]]. Run by the simulator job described in [[iOS Simulator Run]] with `PUDU_UI_TYPE=Ada`, and its view is covered by the fixture [[Uses Mobile View]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a form for phase 2? **A:** It exercises named controls, text input, toggle state and the payload-carrying events with one model, so a failure points at the control path and not at the application. _Rejected:_ a list application, which needs keyed regions not yet defined.
 

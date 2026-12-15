@@ -12,7 +12,9 @@ Emits the desktop host outcomes and selects the packaged AppKit sources.
 The runtime translates typed cells to the existing adapter C ABI. Each
 window gets a token valid until explicit close or process teardown.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Are invalid window settings refused before the platform is consulted? **A:** Yes, on every platform, matching the interpreter's settings check. Only valid settings reach the unsupported outcome.
 
 Match the interpreter's validation and status order, preserve adapter
 main-thread checks, and keep the window registry serialized under the

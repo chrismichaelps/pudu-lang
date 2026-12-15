@@ -93,3 +93,7 @@ decorative either way (`aria-hidden`).
   the edge; a reference page's banner sits 36px under the masthead, so a stage adds its own margin.
 
 See [[website View Pudu]].
+
+## Referenced by
+
+[[src/website/View/Pudu]] · [[Website source]] · [[src/website/public/site]]

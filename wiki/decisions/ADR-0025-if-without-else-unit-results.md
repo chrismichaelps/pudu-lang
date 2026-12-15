@@ -4,7 +4,7 @@ status: Accepted
 date: 2026-10-17
 review_date: 2027-01-17
 tags: [decision, semantics, control-flow, conformance]
-aliases: [ADR-0025, If Without Else Unit Results]
+aliases: [ADR-0025, If Without Else Unit Results, ADR-0025 If without else yields unit]
 ---
 
 # ADR-0025 — If without else yields unit

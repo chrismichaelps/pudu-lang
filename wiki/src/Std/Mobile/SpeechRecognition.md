@@ -11,3 +11,7 @@ Streams live speech-to-text transcription using `SFSpeechRecognizer` + `AVAudioE
 
 - **Q:** How are partial and final transcripts distinguished?
   **A:** Resolved. `View.SpeechResult(reported, isFinal, transcript)` sets `isFinal = false` for interim results and `isFinal = true` on completion.
+
+## Referenced by
+
+[[src/Std/_MOC]]

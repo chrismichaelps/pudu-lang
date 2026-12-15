@@ -37,6 +37,15 @@ payloads. The writer uses a required box answer with E7001 when absent.
 The reader uses the host outcome channel to construct `Result[Node, Str]`.
 Direct calls and builtin values share those paths.
 
+## Grill Log
+
+- **Q:** Which codec entries depend on the program?
+  **A:** Only the codec entries. They need the program's own Json, Xml and Binary layouts; every other kernel entry has a fixed layout.
+- **Q:** How does a host kernel report failure?
+  **A:** It leaves a state code behind: 0 for done, 1 for failed, 2 for nothing there. Each variant is matched at its expected index, and no other index is accepted.
+- **Q:** How is a unit payload carried?
+  **A:** By a Bool the kernel answers and nothing reads, so unit never needs a separate representation.
+
 ## Referenced by
 
 [[Compiler Lower Primitive]] · [[Compiler Lower Intrinsic]] · [[Native Builtin Kernels]]

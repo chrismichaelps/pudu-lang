@@ -43,9 +43,9 @@ The iOS suite runs the program with `PUDU_UI_SERVICES_TEST` set. The simulator h
 
 ## Dependencies and consumers
 
-Depends on [[Std Mobile Notify]], [[Std Mobile Auth]], [[Std Mobile Media]], [[Std Mobile Device]], [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Host]] and [[Std Mobile Lifecycle]]. Hosts: [[iOS Host Adapter]] with [[pudu-ios-notify]], [[pudu-ios-media]] and the device services, and the Android host with [[PuduNotify]], [[PuduAuth]], [[PuduMedia]] and [[PuduDevice]]. Its fixture-level counterpart is [[Uses Mobile Services]].
+Depends on [[Std Mobile Notify]], [[Std Mobile Auth]], [[Std Mobile Media]], [[Std Mobile Device]], [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Host]] and Std Mobile Lifecycle. Hosts: [[iOS Host Adapter]] with [[pudu-ios-notify]], [[pudu-ios-media]] and the device services, and the Android host with [[PuduNotify]], [[PuduAuth]], [[PuduMedia]] and [[PuduDevice]]. Its fixture-level counterpart is [[Uses Mobile Services]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does the example ask for authentication on a simulator that has no passcode? **A:** The run checks the false path as well as the true one. A simulator answer of `false` proves the program is released when no confirmation is possible.
 - **Q:** Why are brightness and orientation set in one screen? **A:** The suite must read each standing setting's effect in the same run. One program shows all three results without a second launch.
@@ -53,4 +53,4 @@ Depends on [[Std Mobile Notify]], [[Std Mobile Auth]], [[Std Mobile Media]], [[S
 
 ## Referenced by
 
-[[src/examples/_MOC]] · [[Std Mobile Notify]] · [[Std Mobile Auth]] · [[Std Mobile Media]] · [[Std Mobile Device]] · [[pudu-ios-notify]] · [[PuduNotify]] · [[Uses Mobile Services]] · [[NATIVE-MOBILE]]
+src/examples/_MOC · [[Std Mobile Notify]] · [[Std Mobile Auth]] · [[Std Mobile Media]] · [[Std Mobile Device]] · [[pudu-ios-notify]] · [[PuduNotify]] · [[Uses Mobile Services]] · [[NATIVE-MOBILE]]

@@ -36,6 +36,13 @@ Policies that deliberately prohibit same-origin scripts also prohibit refresh.
 - **Q:** Broaden the security policy for development? **A:** No; use an external same-origin script.
 - **Q:** Promise preserved process state? **A:** No; the watcher recreates the process.
 
+## Grill Log
+
+- **Q:** Does a nonpositive or absent generation enable reload?
+  **A:** No. `forGeneration` returns no middleware, so reserved routes are not claimed when reload is off.
+- **Q:** Does a supervisor restart keep the revision?
+  **A:** No. A positive watched generation receives a fresh revision even when its supervisor restarted.
+
 ## Referenced by
 
 [[Std App]] · [[Uses App Reload]] · [[src/Std/_MOC]]

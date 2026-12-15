@@ -38,7 +38,7 @@ Expected stdout includes its final newline, preventing trimming from concealing
 an output regression. Tests use independent numeric RTS assertions rather than
 snapshots of the implementation.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Wait for real large evaluator workloads in focused tests? **A:** No;
   deterministic fake executables establish measurement and refusal contracts.

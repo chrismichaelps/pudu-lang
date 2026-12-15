@@ -33,7 +33,7 @@ Checks:
 
 Depends on [[Std Mobile View]], [[Std Mobile Stream]] and [[Std Mobile Theme]]. Its checks mirror the surface contract that [[iOS Host Material]] realizes.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Check bytes or summaries? **A:** Exact words, as for [[Uses Mobile List]]. A summary such as "contains a MATERIAL" would pass a wrong material code or a wrong node id.
 - **Q:** Why check a material change alone? **A:** A change to only the material must write exactly one MATERIAL instruction and nothing else; a combined check would hide a commit that rebuilt the surface.

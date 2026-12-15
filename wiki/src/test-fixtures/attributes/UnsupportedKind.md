@@ -20,6 +20,10 @@ export fn main() -> Int { 0 }
 
 Expected: one `E1069` diagnostic at `Array`.
 
+## Grill Log
+
+- **Q:** Why limit attribute parameters to literal kinds? **A:** An attribute argument is a literal written at the use site. A composite kind such as Array cannot be written that way, so the declaration is refused at the kind with `E1069`.
+
 ## Referenced by
 
 [[Declared Attributes Delivery]] · [[Program Attribute Spec]]

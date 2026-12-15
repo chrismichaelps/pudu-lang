@@ -46,7 +46,7 @@ static void settle(int[] queued)
 
 Depends on `MotionEvent`, `View.OnTouchListener`, `ProgressBar` and the view overlay, on [[PuduBridge]] for the main-thread handler and `event`, and on the density of the target's resources. Called through [[pudu_android_routes.h]]: `pudu_do_refresh` calls `PuduBridge.refresh` and installs the settle hook. The iOS counterpart is [[pudu_ios_refresh.h]], whose `UIRefreshControl` gives the same report and settle rules.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does the listener return false instead of taking the drag? **A:** A consumed touch would stop the scroll from following the finger and would break taps in the list. Watching the drag leaves the scroll and the touch targets as they are.
 - **Q:** Why an overlay and not a header inserted into the list? **A:** An inserted header moves the content when it appears and disappears. The overlay draws above the content without any layout change.

@@ -37,6 +37,15 @@ conversion execute through the existing block/declaration path.
 
 An optional primitive carries its declared payload type. Decimal division and text conversion can form their Option layouts without a result fact at the call span.
 
+## Grill Log
+
+- **Q:** Which Option does a Decimal primitive answer with: the one the checker recorded for the call, or its own?
+  **A:** Its own. The primitive fixes the answer's Option whatever facts the call kept, so the layout matches what `callDecimal` builds.
+- **Q:** What does division by zero answer?
+  **A:** `None`. Only a nonzero divisor yields `Some` of the division, so the zero case is a value, not a runtime failure.
+- **Q:** Why does a primitive used as a value share the direct call body?
+  **A:** Behaviour must not diverge between `Std.Decimal` calls and callable values. The reference span names a function type, which is why the callable form does not reuse the Option layout of the result.
+
 ## Referenced by
 
 [[Compiler Lower Body]] · [[Compiler Lower Text]] · [[src/Pudu/Compiler/_MOC]]

@@ -28,7 +28,7 @@ Platform access goes through [[Std Mobile Host]]. The example keeps all rows mou
 
 [[Std Mobile View]] constructs the view. [[iOS Simulator Run]] checks geometry, focus and output.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why place the field last? **A:** A field already visible could pass without any
   reveal behavior. A field below 40 rows must be scrolled into view.

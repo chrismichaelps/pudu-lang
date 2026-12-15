@@ -30,6 +30,15 @@ Why a closed call only: a call whose operand is a local changes with each evalua
 
 Why a size floor of four: a call of three expressions or fewer is cheap to build, and keeping it would only add a constant. Calls at the floor and above are the page-level blocks the constant is for.
 
+## Grill Log
+
+- **Q:** Why is a call kept only when it is closed?
+  **A:** A closed call depends on nothing the run computes, so its value can be built once and kept. A call that names any local would change from run to run and is left to build at each evaluation.
+- **Q:** Why must a kept call be at least four expressions?
+  **A:** A smaller call gains nothing from being kept, so the size threshold leaves it alone.
+- **Q:** Why is each kept constant keyed by its call site and result type?
+  **A:** Two sites with the same callee can build different markup, and the same callee at two result types has two layouts. One constant per site and type keeps each value its own.
+
 ## Referenced by
 
 [[Compiler Lower Body]] · [[Native HTML Kernel]]

@@ -48,6 +48,13 @@ there is an end.
 
 Bytes slice by written ranges and range values like arrays, counting bytes.
 
+## Grill Log
+
+- **Q:** Does the bracket syntax's checked type choose the slicing operation?
+  **A:** No. The operation is chosen from the retained key and receiver once the values have run, so a value whose runtime carrier differs from its checked type still takes the right path.
+- **Q:** In what order are the slice operands evaluated?
+  **A:** Receiver, then start, then end, matching the order `readIndex` reads them. The length is read once, before any bound is checked.
+
 ## Referenced by
 
 [[Compiler Lower Body]] · [[Native Arrays]] · [[src/Pudu/Compiler/_MOC]]

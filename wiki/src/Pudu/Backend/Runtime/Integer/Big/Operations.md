@@ -31,6 +31,10 @@ from the one- and two-word integer kinds.
 The parts come after the text parts in [[Backend Runtime]] because
 `pudu_text_display_big` returns text.
 
+## Grill Log
+
+- **Q:** Which integer kinds do BigInt conversions reach? **A:** Only the one- and two-word kinds, in both directions, so a BigInt value converts to them and back.
+
 ## Referenced by
 
 [[Native BigInt]] · [[Backend BigInt Values]] · [[src/Pudu/Backend/_MOC]]

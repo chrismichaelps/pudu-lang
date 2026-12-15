@@ -84,3 +84,7 @@ The same operation validates their count and reports at the original call span.
 `prepareStringMethodFast` owns that selection. The exported `callStringMethodFast`
 keeps its signature and applies the prepared operation to arguments already
 supplied, so existing callers see no change.
+
+## Referenced by
+
+[[Call Order Repair Delivery]] · [[Pudu CLI Live]] · [[Eval Builtin TextNumber]]

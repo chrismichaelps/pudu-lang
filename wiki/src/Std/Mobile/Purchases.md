@@ -11,3 +11,7 @@ Manages native StoreKit (iOS) and Google Play Billing (Android) product catalog 
 
 - **Q:** How are catalog entries formatted in `View.IapProducts`?
   **A:** Resolved. Newline-separated records of `productId\ttitle\tprice\tdescription`.
+
+## Referenced by
+
+[[src/Std/_MOC]]

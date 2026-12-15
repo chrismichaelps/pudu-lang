@@ -11,7 +11,7 @@ The forms that name a type without holding a value of it are native (#846).
 | --- | --- |
 | `T.member()` in a generic copy | the copy's bound type selects the implementation, with `Self` and the implementation's own parameters settled from that type |
 | `made[Point]()` | written type arguments bind parameters the function's type never mentions |
-| `Array.parse[Int](text)`, `Option[Str].decode(json)`, `Module.Type.member(...)` | the forms elaboration writes for a static call it selected |
+| `Array.parseInt`, `Option[Str].decode(json)`, `Module.Type.member(...)` | the forms elaboration writes for a static call it selected |
 | `dynamic Trait` | a sum over the trait's implementing types; widening, dispatch, rendering as the held value |
 | `F[_]`, `F[_, _]` | the parameter is bound to a constructor and applied when a type is formed |
 | `let [a, ..rest] = value` | a sequence pattern at any depth of a `let` pattern |

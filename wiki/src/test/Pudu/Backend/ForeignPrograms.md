@@ -7,7 +7,7 @@ aliases: [Backend Foreign Programs]
 ---
 # Backend Foreign Programs
 
-Export foreignSuccessPrograms and foreignRefusalPrograms (#850). The success
+Export foreignSuccessPrograms, foreignRefusalPrograms and foreignModulePrograms (#850), with the callback, optional-handle, wide-callback, crossing and objectiveC program lists and their libraries. The success
 program reaches the C library through `c` with Int32, Int64 and Float64
 crossings and a renamed symbol; the refusals stop with E7015 for a library that
 does not open (every candidate named, in order) and a symbol the library does
@@ -41,6 +41,11 @@ dispatch is observable without freeing libc-owned storage.
 ## Resolved Grill Log for Apple conformance
 
 Apple conformance cases cover an explicit pool drain, nested pools drained innermost first at exit, and a refused double drain. A block runs synchronously under `dispatch_sync`, and an escaping block runs under `dispatch_async` on a serial queue.
+
+## Grill Log
+
+- **Q:** Why reach the C library through the foreign call? **A:** The foreign path is the boundary most likely to mismatch types, so the program passes Int32, Int64 and Float64 values through it.
+- **Q:** Why keep callbacks and optional handles in separate programs? **A:** Each one has its own failure mode, so separate programs keep a failure traceable to one feature.
 
 ## Referenced by
 

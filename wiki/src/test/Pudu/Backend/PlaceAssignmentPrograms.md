@@ -23,6 +23,11 @@ ASan covers the self-assignment that retains before it releases.
 
 [[Backend Output Callable Programs]] · [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[Pudu Test Cabal Manifest]]
 
+## Grill Log
+
+- **Q:** Why assign nested elements and keep the old array? **A:** An assignment into a nested place must not disturb the array it was copied from, so the old value is checked.
+- **Q:** Why are assignment refusals kept? **A:** An assignment to an invalid place must refuse rather than write, so both outcomes are pinned.
+
 ## Referenced by
 
 [[Native Place Assignment]] · [[src/Pudu/Backend/_MOC]]

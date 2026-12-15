@@ -26,4 +26,4 @@ it, returning a stable success value for the manual macOS launch gate.
 
 ## Referenced by
 
-[[Std Ui Desktop]] · [[Eval Service Spec]]
+[[Std Ui Desktop]] · Eval Service Spec

@@ -16,7 +16,9 @@ Implement [[Native Word128 Kernel Contract]]: two-word zero/comparison,
 carry addition, modular subtraction, safe shifts, full-product overflow and
 bounded quotient/remainder. No headers, IO, allocation or language admission.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Which linkage do the two-word C definitions use? **A:** Static inline linkage, with definitions ordered before their consumers.
 
 - Both high-word carries contribute to addition overflow.
 - Four 32-bit limbs keep each multiplication accumulator within uint64_t.

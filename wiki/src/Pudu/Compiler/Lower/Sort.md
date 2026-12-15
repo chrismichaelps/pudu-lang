@@ -38,6 +38,13 @@ run out is carried to the next round as is.
 
 [[Compiler Lower State]] · [[Compiler Lower Control]] · [[Core IR]]
 
+## Grill Log
+
+- **Q:** Why must the sort ask its comparison in the same order as the evaluator?
+  **A:** The comparison is the program's own closure, so it can print or fail. Asking it the same questions in the same order makes output and failures match the interpreter.
+- **Q:** Which item goes first when two runs merge?
+  **A:** The right item goes first only when it comes before the left. Equal items keep their original order, so the sort is stable.
+
 ## Referenced by
 
 [[Compiler Lower Array]] · [[Native Arrays]] · [[src/Pudu/Compiler/_MOC]]

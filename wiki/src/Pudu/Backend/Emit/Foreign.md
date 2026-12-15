@@ -20,7 +20,7 @@ back to its cell.
 - `foreignsOf` — every declaration a module's frames call, each once.
 - `foreignWrappers` — their definitions.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Where does per-declaration C live? **A:** In the module, after the
   aggregate helpers, from the declarations the frames carry. A call site only

@@ -53,9 +53,9 @@ Each defect ends the process through `pudu_stream_defect`, naming the generation
 
 ## Dependencies and consumers
 
-Depends on Foundation for the URL session, timers and run loop, on [[pudu_ios_events.h]] for the queue and its kind constants, and on [[pudu_ios_stream.h]] for the reader and defects. Included by [[iOS Host Adapter]]. Listed in [[pudu-cabal]] and [[HostSources]], staged after [[pudu_ios_refresh.h]].
+Depends on Foundation for the URL session, timers and run loop, on pudu_ios_events.h for the queue and its kind constants, and on pudu_ios_stream.h for the reader and defects. Included by [[iOS Host Adapter]]. Listed in [[pudu-cabal]] and [[HostSources]], staged after [[pudu_ios_refresh.h]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does the header drop queued answers on cancel as well as ignoring late ones? **A:** A program that cancelled a request must not see its answer when it next reads an event, even if the answer was already queued.
 - **Q:** Why one wake timer? **A:** The program asks for the earliest retry only. A second timer would deliver a WOKE the program no longer needs.

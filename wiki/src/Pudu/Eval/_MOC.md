@@ -112,3 +112,11 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 - [[Eval Webview]] — the evaluator's end of the WebView record channel (#833).
 
 - [[Eval Http Headers]] — evaluator `httpHeaderPairs`, returning an empty array for a head the Pudu reader must read.
+
+## Mirrored source pages
+
+### Pudu/Eval
+
+- [[Eval Aead]]
+- [[Eval Child]]
+

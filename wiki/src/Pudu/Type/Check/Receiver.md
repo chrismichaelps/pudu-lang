@@ -55,3 +55,7 @@ and [[Type Check Rule]]. Referenced by [[src/Pudu/Type/_MOC]].
 Resolved Grill Log: expose the pure bare-owner substitution to
 [[Compiler Lower Method Value]] so native dispatch saturates the same
 canonical Self without repeating type checking.
+
+## Referenced by
+
+[[Compiler Lower Method Value]] · [[Type Check Call]] · [[Type Check Rule]] · [[Type Module Map]] · [[Pudu Cabal Manifest]]

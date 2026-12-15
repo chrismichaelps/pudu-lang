@@ -19,7 +19,9 @@ active variants, declaration-order fields, and ordered collection entries
 decide comparison. Integer kinds remain distinct for nested equality, and
 numeric ordering follows the interpreter's total order.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Is a type instantiation the key for a cross-layout helper? **A:** Yes. The held value's owner and contents decide equality and ordering, and the helper graph must terminate for recursive layouts.
 
 A type instantiation is a layout key. The held value's owner and contents
 decide equality and ordering. The helper graph must terminate for recursive

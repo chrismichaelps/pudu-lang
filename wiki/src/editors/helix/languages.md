@@ -7,7 +7,7 @@ aliases: [Helix Languages]
 ---
 # Helix Languages
 
-The Helix configuration fragment for Pudu. It holds one `[[language]]` table and one
+The Helix configuration fragment for Pudu. It holds one `[[LANGUAGE]]` table and one
 `[language-server.pudu]` table, meant to be copied into the user's Helix `languages.toml`. The
 language table maps `.pudu` files and the `pudu.toml` root marker to the `pudu` server, and sets
 comment tokens and two-space indentation. The server table starts `pudu lsp`.
@@ -19,7 +19,7 @@ help, rename, references, code actions, and formatting.
 
 ## Interface
 
-`[[language]]` keys:
+`[[LANGUAGE]]` keys:
 
 | Key | Value |
 | --- | --- |

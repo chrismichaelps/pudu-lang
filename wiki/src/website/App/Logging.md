@@ -16,3 +16,12 @@ search reads. Events carry `Application` = `pudu-lang.org` and the `SourceContex
 
 Resolved Grill Log: one logger is built at startup and handed down; nothing reads the environment per
 event. _Rejected:_ writing to standard output (corrupts the renderer's protocol).
+
+## Grill Log
+
+- **Q:** Where do log events go? **A:** Standard error, so standard output stays free for the renderer's response envelope.
+- **Q:** How often is configuration read? **A:** Once at startup; the logger is built once and handed down, and nothing reads the environment per event.
+
+## Referenced by
+
+[[website Site]]

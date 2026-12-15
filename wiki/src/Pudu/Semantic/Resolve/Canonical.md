@@ -59,3 +59,7 @@ Check imported variant suffixes only in value/member/constructor paths, preservi
 Resolved Grill Log: preserve complete declaring-owner ambiguity at uses across imports, lexical shadows and generated syntax. See [[Imported Variant Delivery]].
 
 Resolved type-head control: imported candidates retain an export-index TypeSpace flag; PathUse preserves C.First.Chosen qualification without admitting ambiguous value fields. Syntactically named member paths preserve head spans. See [[Imported Variant Delivery]].
+
+## Referenced by
+
+[[Imported Variant Delivery]] · [[Name Resolution]] · [[Resolve Ambiguity]] · [[Resolve Bindings]] · [[Resolve Context]] · [[Semantic Module Map]] · [[Module Map]] · [[Pudu Cabal Manifest]]

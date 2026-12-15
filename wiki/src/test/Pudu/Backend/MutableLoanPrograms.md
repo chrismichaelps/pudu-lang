@@ -30,6 +30,11 @@ Resolved Grill Log (#828): the computed loaned callee prints before its
 argument index. The final lent value and writeback are checked independently
 of the ordering trace.
 
+## Grill Log
+
+- **Q:** Why lend locals, fields, elements and nested elements? **A:** A mutable loan can target any of these places, and each place takes its own write-back path.
+- **Q:** Why do the refusal programs cover conflicting loans? **A:** Two live loans of one place must refuse, which is the rule the loan checks exist to enforce.
+
 ## Referenced by
 
 [[Native Mutable Loans]] · [[src/Pudu/Backend/_MOC]]

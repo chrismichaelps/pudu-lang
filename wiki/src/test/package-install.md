@@ -41,3 +41,7 @@ See [[architecture/PACKAGES]] · [[Package end-to-end suite]].
 - **Q:** Why assert that a refused command leaves the files byte-identical? **A:** A package manager
   that half-applies a failed command leaves a project that no longer matches its lock; the
   guarantee that a failure changes nothing is what makes retrying safe.
+
+## Referenced by
+
+[[Package System]] · [[Pudu CLI Package]] · [[Test Suite Map]] · [[src/test/package-registry]]

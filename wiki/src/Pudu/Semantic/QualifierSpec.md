@@ -24,6 +24,13 @@ Do not confuse opaque missing-interface recovery with valid compilation, or two 
 
 - **Q:** Infer semantic agreement from two failed executions? **A:** No. Assert failure identity independently and execute successful real loaded exports. Isolated lexical checks prove their own phase boundary; temporary sources remove ambient library dependence.
 
+## Grill Log
+
+- **Q:** Which diagnostic does a bare capture of a namespace name produce?
+  **A:** E2010, with an exact message, help text and span, for bare captures, returns, calls, arguments, collections and field shorthand alike.
+- **Q:** Is a failed compile treated as proof of agreement?
+  **A:** No. The spec does not read two failures as semantic agreement, so each refusal is checked against its own expected diagnostic.
+
 ## Referenced by
 
 [[src/Pudu/Semantic/_MOC]] · [[Scoped Import Design]] · [[Module Qualifier Delivery]]

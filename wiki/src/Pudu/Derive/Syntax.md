@@ -39,3 +39,7 @@ integer-kind or expression identity is shared between distinct generated nodes.
 
 Requires [[Derive Residual State]], [[Syntax Tree]] and [[Source]]. Referenced by
 [[Derive Record Residualizer]] · [[Derive Graph]] · [[src/_MOC]].
+
+## Referenced by
+
+[[Handoff — Frontend Foundation]] · [[Compiler Pipeline]] · [[Derive Record Residualizer]] · [[Derive Sum Residualizer]] · [[Parser]] · [[Syntax Located]] · [[Syntax Name]] · [[Syntax Tree]] · [[Syntax Internals Map]] · [[Frontend Module Map]] · [[src/Pudu/Lsp/ModuleCatalog]] · [[Module Map]] · [[Frontend]]

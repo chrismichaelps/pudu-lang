@@ -2,7 +2,7 @@
 type: module
 path: "@root/packages/pudu/v0.1/cbits/pudu_webview_win_tray.cpp"
 fidelity: Active
-grammar: "[[grammar/c11]]"
+grammar: "grammar/c11"
 aliases: [Pudu Webview Windows Tray]
 ---
 # Pudu Webview Windows Tray
@@ -26,7 +26,7 @@ Exports (declared in `pudu_webview_win.h`):
 - `tray <id> create` replaces any existing entry with the same `id` after removing its prior icon cleanly.
 - `tray <id> destroy` is idempotent for unknown ids.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why split tray and shell notifications into `pudu_webview_win_tray.cpp` instead of appending to `pudu_webview_win_os.cpp`? **A:** `pudu_webview_win_os.cpp` is near the 500-line module limit and owns clipboard, monitors, power, hotkeys, vibrancy, and Windows Hello; isolating `Shell_NotifyIconW` and popup menu state keeps both units cohesive and well below the limit. _Rejected:_ monolithic OS file.
 - **Q:** Why use `Shell_NotifyIconW` `NIF_INFO` for notifications instead of WinRT `ToastNotificationManager`? **A:** `Shell_NotifyIconW` works on both Windows 10 and Windows 11 with zero WinRT XML or AppUserModelID shortcut registration requirements, supports silent flags and click callbacks (`NIN_BALLOONUSERCLICK`), and compiles cleanly under both MSVC and MinGW. _Rejected:_ WinRT toast XML.
@@ -34,3 +34,7 @@ Exports (declared in `pudu_webview_win.h`):
 ## Dependencies and consumers
 
 [[Pudu Webview Windows OS]] · [[Pudu Webview Windows Adapter]] · [[Std Desktop Tray]] · [[Std Desktop System]] · [[src/_MOC]]
+
+## Referenced by
+
+[[src/cbits/_MOC]]

@@ -15,3 +15,7 @@ Applies GPU-composited linear gradient layers (`CAGradientLayer` on iOS, `Gradie
 
 - **Q:** How are colors encoded?
   **A:** Resolved. Packed `0xRRGGBBAA` `UInt32` words matching `Stream.box` and `Stream.imageTint`.
+
+## Referenced by
+
+[[src/Std/_MOC]]

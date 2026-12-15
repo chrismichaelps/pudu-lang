@@ -42,9 +42,9 @@ The iOS suite runs the program with no self-test interaction, and checks its lab
 
 ## Dependencies and consumers
 
-Depends on [[Std Mobile Pick]], [[Std Mobile System]], [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Host]] and [[Std Mobile Lifecycle]]. Hosts: [[iOS Host Adapter]] with [[pudu-ios-pick]], and the Android host with [[PuduPick]]. Its fixture-level counterpart is [[Uses Mobile Pick]].
+Depends on [[Std Mobile Pick]], [[Std Mobile System]], [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Host]] and Std Mobile Lifecycle. Hosts: [[iOS Host Adapter]] with [[pudu-ios-pick]], and the Android host with [[PuduPick]]. Its fixture-level counterpart is [[Uses Mobile Pick]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why is the camera and microphone declared in `pudu.toml` rather than only requested at run time? **A:** The platform's permission text must name the capability before the program asks for it. Declaring it in the manifest makes the prompt appear at the request, not as a failure.
 - **Q:** Why does the screen show `none` rather than hiding a label after a cancellation? **A:** A label that disappears looks like a lost answer. `none` shows that the host reported a cancellation.
@@ -52,4 +52,4 @@ Depends on [[Std Mobile Pick]], [[Std Mobile System]], [[Std Mobile View]], [[St
 
 ## Referenced by
 
-[[src/examples/_MOC]] · [[Std Mobile Pick]] · [[Std Mobile System]] · [[Std Mobile Events]] · [[pudu-ios-pick]] · [[PuduPick]] · [[Uses Mobile Pick]] · [[NATIVE-MOBILE]]
+src/examples/_MOC · [[Std Mobile Pick]] · [[Std Mobile System]] · [[Std Mobile Events]] · [[pudu-ios-pick]] · [[PuduPick]] · [[Uses Mobile Pick]] · [[NATIVE-MOBILE]]

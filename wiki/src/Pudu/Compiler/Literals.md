@@ -183,3 +183,7 @@ Literal rewriting has instances for delegate syntax, so delegate declarations pa
 `resolveLiterals` takes the checker's move-span set. A marked bare local is wrapped in `UnaryExpression "::move"`, and a field shorthand `{name}` becomes the same marked local, so the engines see the move where the reader wrote the use. The operator is not source syntax.
 
 Resolved Grill Log: rewriting the settled syntax keeps a cache hit identical to a fresh check; the traversal does not guess a move from a name or a call shape.
+
+## Referenced by
+
+[[Static Field Selection Repair]] · [[Std Views Delivery]] · [[Bound Provider Delivery]] · [[Canonical Runtime Owner Delivery]] · [[Constructor Pattern Owner Delivery]] · [[Qualified Record Method Delivery]] · [[Record Pattern Owner Delivery]] · [[Implementation Witness Delivery]] · [[Named Sum Publication]] · [[Cache Persist]] · [[Compiler Pipeline]] · [[Compiler Literals Spec]] · [[Compiler Lower Method]] · [[Program Compiler Module Map]] · [[Eval Match]] · [[Syntax Tree]] · [[Ownership Marks]] · [[Type Boundary]] · [[Type Check Subscript]] · [[Std Index]]

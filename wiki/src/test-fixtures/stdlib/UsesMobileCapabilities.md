@@ -36,7 +36,7 @@ The fixture runs interpreted and as native C11 code, and both must agree.
 
 Depends on [[Std Mobile View]], [[Std Mobile Stream]], [[Std Mobile Gesture]], [[Std Mobile Scene]], [[Std Mobile Access]] and [[Std Mobile Feedback]]. Its checks mirror the contracts that [[iOS Host Gesture]], [[iOS Host Feedback]], [[iOS Host Access]], [[iOS Host Scene]] and [[iOS Host Motion]] realize.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Check bytes or summaries? **A:** Exact words, as for [[Uses Mobile Material]]. A summary such as "contains a GESTURES" would pass a wrong mask or a wrong node id.
 - **Q:** Why check decoding of each kind here rather than only on the simulator? **A:** Decoding is pure, so it is checked where it runs fastest and without a platform. The simulator run checks that the host writes what this decoding expects.

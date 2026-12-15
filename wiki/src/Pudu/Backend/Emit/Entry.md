@@ -20,14 +20,14 @@ data EntryForm = ExecutableEntry | EmbeddedEntry
 data EmittedUnit = EmittedUnit
   { emittedSource :: !Text, emittedParts :: !(Set Text), emittedLibraries :: ![(Text, Maybe Text)] }
 
-entrySection :: EntryForm -> Bool -> Bool -> [Text] -> [Text]
-embeddedHeader :: [Text] -> Text
+entrySection :: EntryForm -> Bool -> Bool -> Bool -> [Text] -> [Text]
+embeddedHeader :: [Text] -> [Text] -> Text
 embeddedHeaderName :: FilePath
 ```
 
 ## Algorithm and invariants
 
-- `entrySection form arguments buffered body` wraps the entry's body lines
+- `entrySection form arguments buffered exported body` wraps the entry's body lines
   (hook installation and result reporting, each path ending in `return`).
 - `ExecutableEntry` is the desktop form: `int main(void)`, or
   `int main(int count, char **values)` storing the vector when the program
@@ -39,7 +39,7 @@ embeddedHeaderName :: FilePath
   the buffered output part is selected) and `stdout`/`stderr`, and returns the
   status.
 - The header includes `<stddef.h>` and `<stdint.h>` before the export declarations, since crossings use `size_t` and fixed-width integers.
-- `embeddedHeader links` is the guarded C header declaring
+- `embeddedHeader links exports` is the guarded C header declaring
   `pudu_program_run` inside `extern "C"` for C++ hosts, with a comment naming
   each system library the host must link. `embeddedHeaderName` is
   `pudu_program.h`.
@@ -55,7 +55,9 @@ embeddedHeaderName :: FilePath
 `containers`, `text`. Consumed by [[Backend Frame Program]],
 [[Backend Emit]] and [[Backend Toolchain Library]].
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Why does the embedded entry export only the run function? **A:** The host runs the program once per process and the run releases what it owns before returning, so no teardown export is needed.
 
 - **Q:** Why a static inner function instead of renaming `main`? **A:** Every
   reporting path ends in `return`; calling it lets the outer function flush once

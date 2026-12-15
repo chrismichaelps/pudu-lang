@@ -39,7 +39,7 @@ Private scene implementation of the iOS host, included once by [[iOS Host Adapte
 
 Depends on UIKit for the root controller, the trait collection and the notification centre, and on [[iOS Host Events]] for the queue. Included by [[iOS Host Adapter]]. Its values are decoded by [[Std Mobile Scene]] through [[Std Mobile View]], and its self-test is run by [[iOS Host Capability Test]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why report lifecycle as events rather than as state? **A:** Each transition is a one-shot change the program reacts to in order. A stored state would need the program to compare it with the last value it saw.
 - **Q:** Why is the launch announcement of will enter foreground not reported? **A:** With the scene life cycle, UIKit posts will enter foreground at launch as well. A program's first phase is active on every release, so the launch announcement carries no transition from the background. The observer therefore keeps an `away` flag set by entered background and clears it on will enter foreground; a foreground with the flag clear queues nothing.

@@ -24,4 +24,4 @@ while suites, examples, tools, a neighbouring root with the same prefix, and non
 
 ## Referenced by
 
-[[website Domain Declarations]] · [[website/_MOC]]
+[[website Domain Declarations]] · website/_MOC

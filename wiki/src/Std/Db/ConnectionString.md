@@ -10,6 +10,8 @@ aliases: [Std Db ConnectionString]
 ## Purpose
 PostgreSQL connection strings.
 
+`parse` reads connection settings without connecting.
+
 ## Interface and algorithm
 Parse postgres/postgresql URIs into Session.Config without opening a socket. Require explicit user, host, database and sslmode=disable; default port 5432. Decode percent bytes as UTF-8, preserve literal plus, reject NUL, fragments, duplicate/unknown options, multi-host lists and malformed ports. Support bracketed IPv6. Errors never include the source URI or credential values. connect and pool compose existing real socket/session APIs. TLS negotiation, libpq keyword strings and other database engines remain unsupported.
 
@@ -17,6 +19,15 @@ Parse postgres/postgresql URIs into Session.Config without opening a socket. Req
 - **Q:** Silently ignore unsupported connection settings? **A:** No; reject before network I/O.
 - **Q:** Let handlers interpolate values into SQL? **A:** No; query binds parameters separately.
 - **Q:** Claim live database conformance without execution? **A:** No; this delivery is unvalidated at the user's direction.
+
+## Grill Log
+
+- **Q:** Can a parse error reveal a secret?
+  **A:** No. Parsing connects to nothing and includes no secrets in its errors.
+- **Q:** Is there a bound on the connect timeout?
+  **A:** Yes, one hour, the longest value accepted.
+- **Q:** How are plus signs in the URI decoded?
+  **A:** They remain literal, and decoding happens before UTF-8 validation.
 
 ## Referenced by
 [[src/Std/_MOC]] · [[Std App]] · [[Std Db]] · [[Std Db Session]] · [[2026-09-05-database-framing]]

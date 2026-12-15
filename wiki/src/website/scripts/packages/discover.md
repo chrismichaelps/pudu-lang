@@ -26,3 +26,7 @@ See [[Package snapshot GitHub client]] · [[Package snapshot generator]].
 
 Resolved Grill Log: slices never overlap, merging deduplicates, and `website/scripts/packages/discover.test.mjs`
 lists 2,500 synthetic repositories through a search capped at 1,000.
+
+## Referenced by
+
+[[Package System]] · [[Website source]] · [[Website Package Snapshot Generator]] · [[src/website/scripts/packages/github]]

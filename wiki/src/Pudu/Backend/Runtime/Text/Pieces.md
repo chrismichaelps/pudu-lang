@@ -28,7 +28,9 @@ it breaks at `\n` only, a trailing newline ends the last line rather than
 opening an empty one, and empty text gives nothing. `chars` decodes each
 scalar.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Which Str methods does the pieces catalogue hold? **A:** Only the methods that answer an array.
 
 - **Q:** Copy each piece? **A:** No. A piece is a view of the receiver that
   retains its owner, as `Text` slices share their array, so splitting a large

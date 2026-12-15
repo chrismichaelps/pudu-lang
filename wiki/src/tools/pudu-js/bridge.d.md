@@ -11,7 +11,12 @@ The TypeScript surface of [[Pudu JS Bridge]]: `PuduErrorKind`, `PuduError`, `Cha
 `PuduEvent<T>`, `PuduBridge`, and the global `window.__pudu`. Every module `pudu desktop types`
 writes begins with these declarations. A call's `channel` option asks only for the channel's `id`,
 which is all the bridge reads, so a `Channel<number>` is accepted although `Channel` is invariant in
-its message type.
+its message type. The file also declares `PuduIpcRecord`, `PuduNetworkRecord`, `PuduDevtools`, `PuduOs`, `PuduWindowState`, `PuduWindow`, and `PuduDrop`, which describe the window controls, the operating-system verification, and the development records.
+
+## Grill Log
+
+- **Q:** Must a channel argument carry the full typed channel? **A:** No; a call's channel option asks only for the channel's id, so a Channel of number is accepted although Channel is invariant in its message type.
+- **Q:** Does state() return a live view? **A:** No; it documents last-observed snapshot semantics and requests a native refresh.
 
 ## Referenced by
 

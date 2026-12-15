@@ -20,7 +20,10 @@ Str needles, and the precise Bool/Int/UInt8/Char/Str result before reading slots
 Reject a mismatch at the FrameValue span. Render only already-saved operands.
 Select one helper root and let dependency closure provide shared kernels.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Why is the byte-view translator separate from the Value dispatcher? **A:** A bounded translator keeps the large dispatcher from growing, and the slot-rendering callback keeps the dependency one-way.
+
 Use one bounded translator for the byte-view methods rather than grow the
 large Value dispatcher. A slot-rendering callback keeps the dependency one-way;
 Nothing means unrecognized, while Left means a recognized malformed operation.

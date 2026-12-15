@@ -11,7 +11,9 @@ aliases: [Native Host Input]
 Exports the standard-input line part and the byte-sequence bounds and
 decoding diagnostics shared with [[Native Host Files]].
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** What does a read at end of input answer? **A:** Absence. A final line without a newline is still returned as one line.
 
 - Return one line with its terminal newline removed, including empty lines
   and an unterminated final line. End of input returns absence.

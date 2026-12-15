@@ -25,7 +25,7 @@ separately, including minimum/-1 versus minimum%-1. Minimal single-helper
 selections reject missing dependencies/unused functions. No production helper
 generates expected answers. Fixed IO corpora execute once, not 200 binaries.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Replace source parity with a C stub? **A:** No; this proves primitive routing only, full source parity remains pending.
 - **Q:** Check only successful arithmetic? **A:** No; exact failure identity is required for every invalid row.

@@ -28,7 +28,7 @@ aliases: [Eval SwissTable]
 ## Dependencies and consumers
 
 - **Requires:** [[Runtime SwissTable Kernels]], [[Eval Env]], [[Eval Value]].
-- **Consumed by:** [[Eval Builtin]], [[Std Internal FlatMap]].
+- **Consumed by:** [[Eval Builtin]], Std Internal FlatMap.
 
 ## Referenced by
 

@@ -29,7 +29,7 @@ Exports:
 - Packed RGBA matches [[Std Mobile Theme]] (red in low byte, alpha in high byte).
 - Zero allocations during platform `drawRect` / `onDraw`: both hosts execute the flat `uint32_t` / `int[]` display list directly.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a flat `uint32_t` display list instead of one stream instruction per shape? **A:** A single `DRAW` (125) commit atomically swaps the canvas's command buffer and triggers exactly one `setNeedsDisplay` / `invalidate()`, eliminating partial-frame flicker and minimizing JNI crossings on Android.
 

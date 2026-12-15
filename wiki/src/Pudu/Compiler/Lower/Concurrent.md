@@ -24,6 +24,15 @@ Operands run once in source order and stop on Never before later ones. A
 direct call and a callable body share one builder per builtin. Only an exact
 checked signature is admitted; anything else refuses where it is written.
 
+## Grill Log
+
+- **Q:** Why does a held value cross the runtime boundary as a box of one member?
+  **A:** The runtime stores every type the same way: `boxed` wraps the value in a single-member form, so cells, channels and thread entries need no per-type representation.
+- **Q:** What happens when an operand never returns?
+  **A:** `go` stops at that operand and returns the stopped expression with `CoreNeverType`. Later operands do not run, matching the source order rule.
+- **Q:** Is a `Result[(), Str]` call result accepted as an operand?
+  **A:** No. `expressionIsPrintValued` halts with a located refusal, because a print result has no value to pass to a concurrent primitive.
+
 ## Referenced by
 
 [[Compiler Lower Primitive]] · [[Compiler Lower Intrinsic]] · [[Native Host Services]]

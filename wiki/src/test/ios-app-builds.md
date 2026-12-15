@@ -61,7 +61,7 @@ the builds run in the background, and each launch waits for its own app.
 library come from the caller; the module reads no other environment variable beyond
 `PUDU_IOS_CACHE` and `PUDU_IOS_BUILD_JOBS`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why prebuild in parallel rather than run simulators in parallel? **A:** A Counter
   build costs about 46 s: about 24 s in the compiler, about 10 s in the program's C and about
@@ -73,3 +73,7 @@ library come from the caller; the module reads no other environment variable bey
   _Rejected:_ modification times, which change on every checkout.
 - **Q:** Why cache by content rather than by run? **A:** CI restores the cache per shard and
   per commit, so an example whose inputs did not change is not compiled again across runs.
+
+## Referenced by
+
+[[src/_MOC]]

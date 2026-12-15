@@ -3,7 +3,7 @@ type: decision
 status: ACCEPTED
 date: 2026-11-13
 tags: [decision, language, ffi, foreign, concurrency, native]
-aliases: [Foreign Callbacks and Thread Affinity, ADR-0028]
+aliases: [Foreign Callbacks and Thread Affinity, ADR-0028, ADR-0028 Foreign callbacks and thread affinity]
 ---
 
 # ADR-0028 — Foreign callbacks and thread affinity

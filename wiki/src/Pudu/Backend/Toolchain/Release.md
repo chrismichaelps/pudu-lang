@@ -27,7 +27,9 @@ Encapsulates store-release packaging helpers shared by [[Backend Toolchain App]]
 - Keeps secrets (signing identities, provisioning profiles, keystore passwords) strictly out of `pudu.toml` by reading them from environment variables at build time.
 - Falls back cleanly to ad-hoc `-` iOS signing and ephemeral Android debug keystores when release environment variables are unset.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** What does the entitlements builder answer for a configuration with no entitlements? **A:** Nothing. entitlementsPlist returns an optional text, so no entitlements file is produced.
 
 - **Q:** Why read signing identities and keystore passwords from environment variables instead of `pudu.toml`? **A:** `pudu.toml` is committed to version control; keeping credentials in environment variables prevents accidental secret leaks while allowing CI and release machines to sign deterministically. _Rejected:_ storing passwords in `pudu.toml`.
 

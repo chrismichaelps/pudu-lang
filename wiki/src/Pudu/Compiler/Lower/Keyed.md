@@ -9,8 +9,9 @@ aliases: [Compiler Lower Keyed]
 
 ## Purpose and interface
 
-`lowerMapOf`, `lowerSetOf`, `lowerSetLiteral`, `lowerKeyedMethod` and
-`setMembership`: maps and sets under [[Native Maps and Sets]].
+`lowerKeyedBuilder`, `keyedFromArray`, `keyedBuilderCarrier`, `lowerSetLiteral`,
+`lowerKeyedMethod` and `setMembership` (with `orderable`, `mayHoldFunction` and
+the `Blame` type): maps and sets under [[Native Maps and Sets]].
 
 ## Order and failures
 
@@ -33,6 +34,15 @@ array, at the call for `insert`. Where it couldn't, no test is emitted.
 ## Dependencies and consumers
 
 [[Compiler Lower Array]] · [[Compiler Lower State]] · [[Compiler Lower Types]] · [[Core IR]]
+
+## Grill Log
+
+- **Q:** Why are keys tested for orderability only in some types?
+  **A:** Only a type that could hold a function somewhere might be unorderable, so `mayHoldFunction` gates the test. Every other key is always orderable and needs no check.
+- **Q:** When is a literal's key checked?
+  **A:** After every member has run and all are in hand. The array is built first, then the tree is built from it, so a refusal names the key rather than an intermediate state.
+- **Q:** Why is the candidate of `in` evaluated before the set?
+  **A:** That is the order the interpreter evaluates the two operands in. The probe is the set's `contains`.
 
 ## Referenced by
 

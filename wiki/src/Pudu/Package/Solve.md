@@ -24,3 +24,7 @@ See [[architecture/PACKAGES]].
 - **Q:** Allow two versions of one package? **A:** No. _Rationale:_ module and type identity carry no package qualifier. _Rejected:_ nested copies.
 
 Resolved Grill Log: behaviour covered by `test/Pudu/PackageSpec.hs`.
+
+## Referenced by
+
+[[src/Pudu/_MOC]]

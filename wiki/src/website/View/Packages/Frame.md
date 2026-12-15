@@ -53,3 +53,7 @@ See [[architecture/PACKAGES]] · [[website Service Packages]] · [[Package live 
   and project pages must behave identically under the script and without it.
 
 Resolved Grill Log: a native disclosure keeps the install instructions available when script is unavailable; only published, non-yanked versions are selectable for new installs. Every search box submits to the full results page without script.
+
+## Referenced by
+
+[[Website Package Catalog]] · [[Website Package Discussion]] · [[Website Package Project]] · [[Website Package Reference]] · [[Website Package Suggestions]] · [[Website source]] · [[src/website/public/packages-avatars]] · [[src/website/public/packages-main]]

@@ -126,7 +126,7 @@ symbolText :: SymbolKind -> Text
 
 - `with` and `scope` are reserved for structured concurrency and round-trip like every other keyword.
 - `Module`, `WITH`, empty text, prefixes, and whitespace-padded text are not keywords.
-- Ambiguous symbol prefixes remain distinct exact values: `.`, `..`, `..=`, `-`, `->`, `=`, `==`, `<`, `<<`, `<=`, `>`, `>>`, and `>=`. The longest-match scanner in [[Lexer Symbol]] resolves `<` vs `<<` and `>` vs `>>` by consuming the longer spelling first.
+- Ambiguous symbol prefixes remain distinct exact values: `.`, `..`, `..=`, `-`, `->`, `=`, `==`, `<`, `<<`, `<=`, `>`, `>>`, and `>=`. The longest-match scanner in Lexer Symbol resolves `<` vs `<<` and `>` vs `>>` by consuming the longer spelling first.
 - `_` is not punctuation; the identifier scanner owns wildcard/underscore classification.
 - Semicolon is not canonical Pudu syntax and is not admitted as a symbol.
 - `Invalid` retains rejected text so later recovery can always advance without losing source fidelity.

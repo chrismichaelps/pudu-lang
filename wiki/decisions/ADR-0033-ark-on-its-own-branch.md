@@ -4,7 +4,7 @@ status: ACCEPTED
 date: 2026-12-04
 tracking: "#1116"
 tags: [decision, modules, packages, release]
-aliases: [ADR-0033, ADR-0033-ark-on-its-own-branch]
+aliases: [ADR-0033, ADR-0033-ark-on-its-own-branch, ADR-0033 Ark on its own branch]
 ---
 
 # ADR-0033 — Ark on its own branch
@@ -15,7 +15,7 @@ The next release must not ship the engine namespace or expose its API. The engin
 
 ## Decision
 
-The engine's library, examples, fixtures, tests, benches, layer scripts and wiki pages live on the long-lived `ark` branch, cut from dev at 2a75a6b66. Dev and main ship only `Std`. `test/shipped-namespaces.mjs` fails if a second namespace returns, as described in [[test/shipped-namespaces]].
+The engine's library, examples, fixtures, tests, benches, layer scripts and wiki pages live on the long-lived `ark` branch, cut from dev at 2a75a6b66. Dev and main ship only `Std`. `test/shipped-namespaces.mjs` fails if a second namespace returns, as described in test/shipped-namespaces.
 
 This supersedes [[ADR-0025-integrated-engine-namespace]].
 
@@ -38,4 +38,4 @@ This supersedes [[ADR-0025-integrated-engine-namespace]].
 
 ## Referenced by
 
-[[decisions/_MOC]] · [[test/shipped-namespaces]] · [[ADR-0025-integrated-engine-namespace]] · [[Compiler Library]]
+[[decisions/_MOC]] · test/shipped-namespaces · [[ADR-0025-integrated-engine-namespace]] · [[Compiler Library]]

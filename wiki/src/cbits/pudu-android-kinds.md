@@ -23,6 +23,8 @@ PUDU_UI_SCROLL_COVER = 212
 PUDU_UI_INSTRUCTIONS = 213
 ```
 
+Also declared in the header, without a separate entry: `pudu_no_list`, `pudu_make_image`, `pudu_make_canvas`, `pudu_make_web`, `pudu_make_video`, `pudu_make_custom`, `pudu_text_area_drive`, `pudu_search_drive`.
+
 ## Behavior
 
 - `PUDU_UI_FOLLOW` is 149, the code of FOLLOW: a URL opened only in an installed application (#1094).
@@ -46,7 +48,7 @@ PUDU_UI_INSTRUCTIONS = 213
 
 Included by [[pudu-android-host]], [[pudu-android-routes]] and [[pudu-android-services]]. Program side: [[Std Mobile Stream]]. Matching iOS table: [[pudu-ios-nodes]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why raise the bound instead of reusing a free low code? **A:** Codes are never reused; the table bound follows the highest code. A reused code would give an old stream a new meaning on one host only.
 

@@ -43,9 +43,9 @@ The iOS simulator run starts the application with `PUDU_UI_DEVICE_TEST=1` and ex
 
 ## Dependencies and consumers
 
-Depends on [[Std Mobile Device]], [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Host]] and [[Std Mobile Lifecycle]]. Hosts: [[iOS Host Adapter]] with [[pudu-ios-device]], and the Android host with [[PuduDevice]]. Its fixture-level counterpart is [[Uses Mobile Device]].
+Depends on [[Std Mobile Device]], [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Host]] and Std Mobile Lifecycle. Hosts: [[iOS Host Adapter]] with [[pudu-ios-device]], and the Android host with [[PuduDevice]]. Its fixture-level counterpart is [[Uses Mobile Device]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why ask for the facts again on each return to the foreground rather than once at launch? **A:** The language, time zone and text scale change while the app runs. The label should match the device at the moment the person looks at it.
 - **Q:** Why does the label show a link kind and also a boolean? **A:** The boolean is what most screens need; the kind is what a program deferring large transfers needs. The example shows both so a run reads the whole answer.

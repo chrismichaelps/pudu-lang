@@ -50,9 +50,9 @@ The two refusals of POWERED and SENSED are part of checks 16 and 17.
 
 ## Dependencies and consumers
 
-Depends on [[Std Mobile Notify]], [[Std Mobile Auth]], [[Std Mobile Media]], [[Std Mobile Device]], [[Std Mobile Stream]] and [[Std Mobile Events]], and on the byte reader of `Std.ByteOrder`. Its checks mirror the contract that [[pudu-ios-services]], [[pudu-android-services]] and their Java classes rely on.
+Depends on [[Std Mobile Notify]], [[Std Mobile Auth]], [[Std Mobile Media]], [[Std Mobile Device]], [[Std Mobile Stream]] and [[Std Mobile Events]], and on the byte reader of `Std.ByteOrder`. Its checks mirror the contract that [[pudu_ios_services]], [[pudu-android-services]] and their Java classes rely on.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why is each instruction checked for its exact words rather than for a round trip? **A:** A round trip would pass if a field were written and read in the same wrong order. The exact words fix the order the host expects.
 - **Q:** Why are the malformed POWERED and SENSED checked as refusals inside the event checks? **A:** Each is a host defect. Both must decode to `Stopped` for their own reason, rather than to a partial value.

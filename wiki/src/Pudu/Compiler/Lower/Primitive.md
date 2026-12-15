@@ -21,6 +21,13 @@ the order of the families in one place. No name is claimed twice.
 
 [[Compiler Lower Foreign]] is the last family tried: a bare name no prelude family claims may reach a foreign declaration.
 
+## Grill Log
+
+- **Q:** In what order are the primitive families tried?
+  **A:** In one fixed order: text, decimal, word map, store, kernel, Swiss table, concurrent, then foreign. The first family that claims a name answers it, so a name claimed by two families is resolved by this order.
+- **Q:** What does an unclaimed name do?
+  **A:** Nothing is returned, and the caller falls through to ordinary call lowering.
+
 ## Referenced by
 
 [[Compiler Lower Body]] · [[Native Builtin Kernels]]

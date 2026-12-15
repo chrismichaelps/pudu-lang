@@ -5,7 +5,7 @@ date: 2026-08-21
 decision_risk: 5.0
 review_date: 2026-10-01
 tags: [adr]
-aliases: [ADR-0002-compiler-pipeline]
+aliases: [ADR-0002-compiler-pipeline, ADR-0002 Compiler Pipeline]
 ---
 
 # ADR-0002 — Compiler Pipeline

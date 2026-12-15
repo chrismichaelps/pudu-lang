@@ -5,7 +5,7 @@ date: 2026-08-21
 decision_risk: 100.0
 review_date: 2026-11-01
 tags: [adr]
-aliases: [ADR-0003-ownership-and-resource-safety]
+aliases: [ADR-0003-ownership-and-resource-safety, ADR-0003 Ownership and Resource Safety]
 ---
 
 # ADR-0003 — Ownership and Resource Safety

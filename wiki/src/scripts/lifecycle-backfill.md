@@ -75,4 +75,4 @@ Medium: one tag walk over `git`, one per-file attribute planner, and an insert p
 
 ## Referenced by
 
-[[architecture/API-LIFECYCLE]] · [[Repository Gates]] · [[test/api-since]] · [[Lifecycle Settings]] · [[Lifecycle Use]]
+[[architecture/API-LIFECYCLE]] · [[Repository Gates]] · test/api-since · [[Lifecycle Settings]] · [[Lifecycle Use]]

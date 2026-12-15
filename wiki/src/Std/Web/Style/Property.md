@@ -28,7 +28,7 @@ Exports:
 
 Depends on `[[Std Web Style]]` for the declaration type. Consumed by `[[Std Web Style]]` callers that write property names through the typed enum, and by `[[UsesWebStyleScript]]` section 7.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why enumerate all 672 properties instead of the common ones?
   **A:** Completion is the point of the type: a partial list leaves an editor without a suggestion exactly where a page author needs one, and the user cannot tell which names are missing. The full list keeps the set checkable against the reference. _Rejected:_ a curated subset of common properties.
@@ -41,4 +41,4 @@ Depends on `[[Std Web Style]]` for the declaration type. Consumed by `[[Std Web 
 
 ## Referenced by
 
-[[Std/_MOC]] · [[Std Web Style]] · [[UsesWebStyleScript]]
+Std/_MOC · [[Std Web Style]] · [[UsesWebStyleScript]]

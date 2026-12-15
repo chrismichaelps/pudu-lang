@@ -10,7 +10,7 @@ aliases: [Builtin Scope Selected]
 
 Select Grid.Map into the entry while Table keeps its built-in map; main returns 0.
 
-## Resolved Grill Log
+## Grill Log
 
 An explicit selected declaration wins over built-ins only in the importing module.
 

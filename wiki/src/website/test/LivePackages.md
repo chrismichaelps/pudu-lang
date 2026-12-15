@@ -25,3 +25,12 @@ a request counter, and a clock the test moves. No test touches the network.
 
 Resolved Grill Log: the stand-in is an injected `Origin`, not a local server, because the cache and
 quiet-window policy are the behaviour under test and a clock value makes them deterministic.
+
+## Grill Log
+
+- **Q:** Does the suite touch the network? **A:** No; it checks against a stand-in GitHub with a request counter and a clock the test moves.
+- **Q:** What does a rebuild inside the listing's window do? **A:** It asks GitHub nothing.
+
+## Referenced by
+
+[[website Site]]

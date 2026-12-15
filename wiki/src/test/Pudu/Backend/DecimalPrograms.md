@@ -32,6 +32,11 @@ ordinary compiler matrix exercises these paths without a second harness.
 
 [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[Pudu Test Cabal Manifest]]
 
+## Grill Log
+
+- **Q:** Why do the success programs run every primitive of Std.Decimal? **A:** Each primitive has its own rounding and scale rules, so each one is run rather than only the common ones.
+- **Q:** Why is a leak check kept separate? **A:** A decimal value must not keep memory after use, which is a different property from the arithmetic results.
+
 ## Referenced by
 
 [[Native Decimal]] · [[src/Pudu/Backend/_MOC]]

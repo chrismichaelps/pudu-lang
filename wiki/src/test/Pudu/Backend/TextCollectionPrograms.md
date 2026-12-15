@@ -20,6 +20,11 @@ overflow to infinity, the largest double and one past it, denormals and
 underflow, and negative zero. The refusal indexes past a split's pieces. The
 interpreter's `show` leaves `\r` raw, and the expected text keeps that byte.
 
+## Grill Log
+
+- **Q:** Why test split with repeated, leading and trailing separators? **A:** Those separator positions are where a split most often drops or adds an empty piece, so each is checked.
+- **Q:** Why keep text collection refusals? **A:** A collection method on invalid input must refuse, which is distinct from a method that returns an empty result.
+
 ## Referenced by
 
 [[Backend Module Programs]] · [[Backend Text Leak Tests]] · [[Native Text Pieces]] · [[Native Text Number]]

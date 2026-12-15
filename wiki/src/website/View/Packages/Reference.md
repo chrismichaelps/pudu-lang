@@ -24,3 +24,7 @@ See [[architecture/PACKAGES]] · [[website Service Catalog]] · [[website Servic
   signatures down a column, and cards spent space and borders on every entry.
 
 Resolved Grill Log: absent generated documentation gets an explicit empty state; no declaration is invented from raw source text.
+
+## Referenced by
+
+[[Website source]]

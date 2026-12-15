@@ -28,7 +28,9 @@ The exact private ABI and operation boundary rules are specified in
 [[Exact Native Integer Carriers]]. Runtime selection supplies every prerequisite
 in emission order and omits unused static functions.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Can the arithmetic catalogue perform IO or depend on the evaluator? **A:** No. It is a pure ordered catalogue that imports Data.Text only.
 
 - **Q:** May internal storage truncate a deferred literal? **A:** No; retain its exact magnitude and sign until an operation applies its specified result policy.
 - **Q:** Are unsigned overflow and signed overflow interchangeable? **A:** No; only unsigned operations are used for potentially overflowing magnitude/bit calculations, with explicit carry/refusal/clamp decisions.

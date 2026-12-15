@@ -16,6 +16,11 @@ inside operator and call arguments (showing what runs before the return), and
 entries returning Result and Option that render the failure `?` returned. The
 refusal is an overflow after a `?` passed, which reports at its own source.
 
+## Grill Log
+
+- **Q:** Why cover both successful and refusing try programs? **A:** A try must return the value on success and the refusal on failure, so both paths are pinned.
+- **Q:** Why is each try given a label? **A:** A failing try is reported by label, so the failure points at one construct.
+
 ## Referenced by
 
 [[Backend Module Programs]] · [[Backend Text Leak Tests]]

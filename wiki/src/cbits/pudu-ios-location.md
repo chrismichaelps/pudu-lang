@@ -48,7 +48,7 @@ static void pudu_location_answer(uint32_t tag, CLLocation *location)
 
 Depends on CoreLocation (`CLLocationManager`, `CLLocation`), Foundation, [[iOS Host Events]] for the queue, and [[pudu-ios-kinds]] for the instruction table. The location framework is linked only when the location permission kind is declared. Included by [[iOS Host Adapter]]. Program side: [[Std Mobile Location]], [[Std Mobile Stream]] and [[Std Mobile Events]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does the host keep its own location manager rather than share the permission manager? **A:** The permission manager answers the permission state. A location request is a separate concern, and sharing one object would couple a prompt to every position request.
 - **Q:** Why are pending tags answered together? **A:** One location request can satisfy several waiting tags. Answering each from the same fix keeps every tag released at once.

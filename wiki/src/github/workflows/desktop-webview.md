@@ -22,7 +22,7 @@ display, run the records test, and link the harness with [[Pudu Webview GTK Adap
 
 ## Referenced by
 
-[[github/workflows/ci]] · [[architecture/DESKTOP-WEBVIEW]]
+github/workflows/ci · [[architecture/DESKTOP-WEBVIEW]]
 
 Resolved Grill Log: the macOS harness links the same window unit as the compiler.
 

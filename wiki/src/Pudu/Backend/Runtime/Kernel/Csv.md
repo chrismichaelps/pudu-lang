@@ -11,7 +11,9 @@ Export the family's runtime parts and their prerequisites.
 
 The delimiter test and the record scan as `Pudu.Eval.Csv` answers them: complete records at the front of a buffer, the bytes and characters they span, or nothing when a field is not valid text.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** When are CSV fields decoded? **A:** Once each field ends. A quote in the last byte leaves its record incomplete until more bytes arrive.
 
 Fields are decoded once when they end; a quote in the last byte leaves its record incomplete.
 An incomplete row releases its text fields and then uses the shared array

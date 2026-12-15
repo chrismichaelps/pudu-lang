@@ -34,7 +34,7 @@ through C entry points behaves the same interpreted and native. It is registered
 [[Swift Counter Fixture]], [[Foreign Ownership]], [[Native Foreign Handles Delivery]]. Gate
 entry: [[Repository Gates]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why compare native output against the interpreter rather than a fixed expectation alone?
   **A:** The expected values pin the arithmetic. The interpreter comparison pins that the native

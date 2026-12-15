@@ -11,12 +11,16 @@ aliases: [Static Collect Bind Fixture]
 
 Define a user capability and imported record derive that validates every field with collect before building. Generic container implementations call their selected element capability; reordered heads and method-local parameters prove the owner selection contract.
 
-## Algorithm and resolved Grill Log
+## Algorithm
 
 Exercise the same checked Pudu code in both evaluators and a built executable. Keep success,
 absence and typed failure outputs exact; retain the field-bound refusal checks in the existing
 suite. Select through complete owner syntax, not return-value inference or parameter positions.
 Every source file remains below the default size. No independent approval is claimed.
+
+## Grill Log
+
+- **Q:** Why keep the field-bound refusal checks in the existing suite? **A:** The fixture pins exact optional, nested and failure outputs. The refusal checks already live in the suite and are not duplicated here.
 
 ## Referenced by
 

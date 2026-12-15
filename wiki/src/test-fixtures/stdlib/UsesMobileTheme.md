@@ -40,7 +40,7 @@ Checks:
 
 Depends on [[Std Mobile Theme]], [[Std Mobile View]] and [[Std Mobile Stream]]. Its styled and painted checks mirror the wrappers that [[Native Themed Example]] uses.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Check bytes or summaries? **A:** Exact words, as for [[Uses Mobile View]]. A summary such as "contains a STYLE" would pass a wrong code or a wrong node id.
 

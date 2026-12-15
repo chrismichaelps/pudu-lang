@@ -13,7 +13,7 @@ expectations: area completion, partial status, rounding, empty/full bar, malform
 tables, duplicate areas, marker errors, preservation and idempotence. CLI checks
 use temporary repository-shaped copies to avoid changing the checkout.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Merely compare generated output to itself? **A:** No; assert literal counts,
   percentages and bars, plus CLI exit status and file contents.

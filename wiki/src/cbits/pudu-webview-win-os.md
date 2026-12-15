@@ -2,7 +2,7 @@
 type: module
 path: "@root/packages/pudu/v0.1/cbits/pudu_webview_win_os.cpp"
 fidelity: Active
-grammar: "[[grammar/c11]]"
+grammar: "grammar/c11"
 aliases: [Pudu Webview Windows OS]
 ---
 # Pudu Webview Windows OS
@@ -23,7 +23,7 @@ Exports (declared in `pudu_webview_win.h`):
 - `void pudu_win_hotkey_fired(int id);`
 - `void pudu_win_power_event(WPARAM wparam);`
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why dynamically load `DwmSetWindowAttribute` from `dwmapi.dll`? **A:** Avoids adding a mandatory `dwmapi` link dependency across MinGW/Wine toolchains and degrades cleanly to `PUDU_WEBVIEW_UNSUPPORTED` on pre-Windows-11 hosts.
 
@@ -53,3 +53,7 @@ Grill Log:
 ## Dependencies and consumers
 
 [[Pudu Webview Windows Adapter]] · [[Pudu Webview Windows Control]] · [[Std Desktop Tray]] · [[Std Desktop Shortcut]] · [[Std Desktop System]] · [[Std Desktop Window]] · [[src/_MOC]]
+
+## Referenced by
+
+[[src/cbits/_MOC]]

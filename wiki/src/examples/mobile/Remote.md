@@ -41,7 +41,7 @@ The self-test runs with `PUDU_UI_FETCH_TEST` set and `PUDU_UI_SELFTEST` set to 0
 
 Depends on [[Std Mobile Resource]], [[Std Mobile Memo]], [[Std Mobile View]], [[Std Mobile Host]], [[Std Mobile Events]] (through `Host.wait`), [[Std Env]], [[Std Time]] and [[Std Json]]. The host is [[iOS Host Adapter]] with [[pudu_ios_fetch.h]]. Its fixture-level counterpart is [[Uses Mobile Resource]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why describe the profile twice? **A:** It shows that two places of the screen that need the same key share one request.
 - **Q:** Why show a line as loading during a rate-limited wait? **A:** The loaded result is absent, so the status stays pending until the retry succeeds, and no failure is shown before the policy's retries.

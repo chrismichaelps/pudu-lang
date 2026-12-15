@@ -58,6 +58,15 @@ An authorization-code client for public applications: S256 PKCE, constant-time s
 
 Uses [[Std Bytes]], [[Std Crypto]], [[Std Http]], [[Std Json]], and [[Std Url]].
 
+## Grill Log
+
+- **Q:** Does a network failure end the session?
+  **A:** No. A `Network` failure leaves the session usable offline, and `Offline` keeps tokens a refresh could not renew.
+- **Q:** When are all tokens dropped?
+  **A:** When the server revokes or rejects the refresh token. `SignedOut` then keeps nothing.
+- **Q:** What happens when a refresh response omits the refresh token?
+  **A:** The existing refresh token survives it.
+
 ## Referenced by
 
 [[src/Std/_MOC]] · [[Std Desktop Session]] · [[Std Auth Jwt]]

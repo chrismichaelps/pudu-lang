@@ -11,7 +11,9 @@ Export the family's runtime parts and their prerequisites.
 
 What a host call leaves behind for the program to read: whether it was done, what the host said when it was not, and the run gate that lets one thread run at a time.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Is the host-call state shared between threads? **A:** No. The state is per thread and is read once, after the call that set it.
 
 The state is per thread, read once after the call that set it. The run gate keeps reference counts and the frame engine single-threaded, as the interpreter's own scheduler runs one evaluation at a time.
 

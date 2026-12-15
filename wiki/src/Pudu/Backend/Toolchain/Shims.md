@@ -70,7 +70,9 @@ has a marker, a translation unit and the packaged files that unit reads
 [[Native Toolchain Host Sources]]; `filepath`, `text`. Consumed by
 [[Backend Toolchain Library]] and [[Backend Toolchain Android]].
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** What does compiling the shims produce? **A:** One object per shim, each returned with its path and text, so the caller can link them into the unit.
 
 - **Q:** Why objects in the archive rather than sources passed to one compile, as
   desktop builds do? **A:** A mobile unit is archived, not linked, and an object

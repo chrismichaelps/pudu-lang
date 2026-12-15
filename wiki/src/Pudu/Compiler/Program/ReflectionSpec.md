@@ -44,3 +44,7 @@ proves residualization. Fixture generation is confined to temporary directories.
 
 Requires [[Pudu Program]], [[Std Meta]], [[Type Check Reflection]].
 Consumed by [[Program Spec]]. Referenced by [[src/Pudu/Compiler/_MOC]].
+
+## Referenced by
+
+[[Program Spec]] · [[Program Compiler Module Map]] · [[Std Meta]] · [[Pudu Test Cabal Manifest]]

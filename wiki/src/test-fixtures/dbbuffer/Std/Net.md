@@ -19,7 +19,7 @@ Each receive returns at most the requested bytes and configured fragment size. E
 Close is observable. The connection token is also the state-cell token so the production session
 record shape remains unchanged. It opens no sockets and supports no real connection startup.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Depend on transport packet boundaries? **A:** No; control exact fragmentation.
 - **Q:** Let a closed substitute keep delivering bytes? **A:** No; refuse closed admission.

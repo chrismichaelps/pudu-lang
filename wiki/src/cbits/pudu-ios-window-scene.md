@@ -56,7 +56,7 @@ Its reports are LINKED (30), QUICK_ACTION and RESTORED (76) of [[Std Mobile Even
 
 Depends on UIKit for the window scene, the window, the scene session, the shortcut item and the user activity; on [[iOS Host Events]] for the queue; on `pudu_kept`, the text stored by [[pudu-ios-system]]; and on `pudu_program_start` and the application delegate of [[pudu-ios-host]]. The `Info.plist` scene manifest is written by [[Backend Toolchain App]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why one window scene only? **A:** The program has one root view and one event queue. A second scene would need its own root and its own event stream, and the program has no means to address it. The manifest declares multiple scenes off. _Rejected:_ one program per scene.
 - **Q:** Why does a later connection not restart the program? **A:** The program runs once for the process. A second start would replay it from its initial state and lose the screen the person is on. The new window only shows the running root controller. _Rejected:_ restarting on each connection.

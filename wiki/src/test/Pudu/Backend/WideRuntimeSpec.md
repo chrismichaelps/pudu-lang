@@ -26,7 +26,7 @@ with warnings as errors, then run GCC, sanitizers and full repository gates.
 Fixed IO corpora run once; primitive runtime evidence does not admit source
 kinds or prove future frame/owned-value cleanup.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Keep using the failure stub? **A:** No; the actual renderer must compile and execute.
 - **Q:** Compare decimal output only below 64 bits? **A:** No; include both 128-bit extrema and full-width samples.

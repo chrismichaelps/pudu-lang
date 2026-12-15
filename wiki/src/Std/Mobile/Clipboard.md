@@ -11,3 +11,7 @@ Inspects clipboard content types (`hasText`, `hasUrl`, `hasImage`), reads clipbo
 
 - **Q:** Why separate `inspect` (`readImage = false`) from `readImage` (`readImage = true`)?
   **A:** Resolved. On iOS 16+, checking `hasStrings`/`hasURLs`/`hasImages` avoids triggering the paste permission banner until the user explicitly requests image content.
+
+## Referenced by
+
+[[src/Std/_MOC]]

@@ -5,7 +5,7 @@ date: 2026-08-21
 decision_risk: 10.0
 review_date: 2026-10-01
 tags: [adr]
-aliases: [ADR-0001-language-purpose-and-v1-scope]
+aliases: [ADR-0001-language-purpose-and-v1-scope, ADR-0001 Language Purpose and v1 Scope]
 ---
 
 # ADR-0001 — Language Purpose and v1 Scope
