@@ -45,7 +45,7 @@ simultaneously using SWAR (SIMD Within A Register) arithmetic:
 
 ## Dependencies and consumers
 
-Consumed by [[Eval SwissTable]], [[Std Internal FlatMap]], and [[Std HashMap]].
+Consumed by [[Eval SwissTable]], Std Internal FlatMap, and [[Std HashMap]].
 
 ## Referenced by
 

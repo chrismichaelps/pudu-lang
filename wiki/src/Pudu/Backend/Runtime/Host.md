@@ -12,7 +12,9 @@ asks of the machine it runs on. A family comes after the families its parts
 call: state, math, process, concurrency, input, files, handles, scopes, lanes, raster
 ([[Native Host Raster]]), signals, sockets, compression, child programs, and time rendering and reading.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does a program that asks nothing of the host carry host parts? **A:** No. Parts are selected by need like every runtime part, so host code is only emitted for programs that use it.
 
 Parts are selected by need like every runtime part, so a program that asks
 nothing of the host carries none of this. [[Native Host Input]] supplies decoding\nhelpers before [[Native Host Files]] uses them.

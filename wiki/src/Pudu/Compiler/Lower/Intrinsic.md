@@ -28,6 +28,13 @@ Their output/Result semantics are shared with direct calls. Refuse missing or
 unrepresented facts with an explicit located diagnostic; never infer a type.
 No source evaluator invocation, alternate output adapter or borrowed capture.
 
+## Grill Log
+
+- **Q:** What type does a `panic` value get when it is bound to a function-typed local?
+  **A:** Checking binds no type for `panic`, so its reference reads as an error type unless the binding names one. The lowering uses `fn(Str) -> Never`, the one signature every call through it accepts.
+- **Q:** Does a callable builtin accept any solved signature?
+  **A:** No. Nothing is built when the solved signature is not one this builtin supports, so an unsupported shape is refused rather than lowered incorrectly.
+
 ## Referenced by
 
 [[Native Output Callable Values]] · [[Compiler Lower Body]] · [[Compiler Lower Call]] · [[src/Pudu/Compiler/_MOC]]

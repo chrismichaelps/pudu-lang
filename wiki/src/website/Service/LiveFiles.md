@@ -41,6 +41,11 @@ Resolved Grill Log: the Docs tab must never depend on how a release was publishe
 requiring every package to attach `pudu-api.json`, which leaves any release made with an older
 tool, or whose upload failed, without a reference until the next site build.
 
+## Grill Log
+
+- **Q:** Why are files addressed by commit rather than by tag? **A:** A tag can be moved and a commit cannot, so the answer never changes and can be remembered as immutable.
+- **Q:** Why must the default file agree between two readers? **A:** The live body fetch and the Source view both use defaultFile; if they disagreed the Source route would have a file list but no preview body.
+
 ## Referenced by
 
-[[website declarations suite]] · [[website Service LivePackages]] · [[website live pages suite]] · [[website/_MOC]]
+[[website declarations suite]] · [[website Service LivePackages]] · [[website live pages suite]] · website/_MOC

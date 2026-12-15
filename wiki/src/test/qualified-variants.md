@@ -14,7 +14,7 @@ types require positioned E3001; missing variants, private types, local value sha
 named-field variants remain refused. Exact success output and deterministic diagnostic codes
 protect the public contract. Delete temporary programs on exit. CI/local gates run the same test.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Only test valid constructors? **A:** No; silent ErrorType previously accepted wrong result types.
 - **Q:** Accept any rejection? **A:** No; require the expected code and authored source location.

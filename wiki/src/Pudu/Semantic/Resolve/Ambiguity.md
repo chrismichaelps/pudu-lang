@@ -45,8 +45,15 @@ to the candidate registry, its read-only lexical selection and diagnostic append
 No scope mutation, symbol allocation or accumulator freezing belongs here.
 See [[Imported Variant Delivery]].
 
+## Grill Log
+
+- **Q:** Why does `PathUse` distinguish a value path from a qualifier path?
+  **A:** The same imported name may be valid as a qualifier and invalid as a value, so rejection depends on the position it is used in.
+- **Q:** Where does a candidate for an imported name get recorded?
+  **A:** By the lexical symbol it introduces, using the invocation-local state, so candidates from two imports never merge silently.
+
 ## Referenced by
 
-[[Resolve Context]] · [[Resolve Canonical]] · [[Name Resolution]] · [[Resolve State]] · [[Pudu Package Manifest]] · [[src/Pudu/Semantic/_MOC]]
+[[Resolve Context]] · [[Resolve Canonical]] · [[Name Resolution]] · [[Resolve State]] · Pudu Package Manifest · [[src/Pudu/Semantic/_MOC]]
 
 Resolved type-head control: imported candidates retain an export-index TypeSpace flag; PathUse preserves C.First.Chosen qualification without admitting ambiguous value fields. Syntactically named member paths preserve head spans. See [[Imported Variant Delivery]].

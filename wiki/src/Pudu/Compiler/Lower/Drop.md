@@ -37,8 +37,7 @@ checks `ownedAt` and then delegates to it. `ownedLocals` answers the ids of the
 bound locals whose binders checking marked owning, so a caller can hand that set
 to a lifted body. `adoptLocals` folds over a pattern's or a
 parameter list's binders. A named function's parameters and a closure's are
-both adopted this way; [[Compiler Lower Function Body]] and [[Compiler Lower
-Lambda]] each close the scope that holds them.
+both adopted this way; [[Compiler Lower Function Body]] and [[Compiler Lower Lambda]] each close the scope that holds them.
 
 `captureOwnedOperands` evaluates operand lists into held locals when at least
 one operand is an owned temporary. Because [[Compiler Lower Function Body]]
@@ -113,6 +112,15 @@ to it.
   underscores are sanitized (`M.A_B` versus `M_A.B`). _Rationale:_ glue
   identity must agree with type identity, regardless of the C spelling used
   for profiler labels.
+
+## Grill Log
+
+- **Q:** Why are call operands staged before their source owners are disarmed?
+  **A:** A later operand or projection may stop. Staging first means earlier arguments remain owned by the caller's drop table until the call actually happens; a call with no owning operand keeps the allocation-free path.
+- **Q:** In what order are scope locals dropped on a way out?
+  **A:** Newest first within a scope and innermost scope first, which is reverse declaration order. Each local is taken as it drops, so a later exit sees it empty.
+- **Q:** What makes a type need drop?
+  **A:** Either it has its own `drop` instance or it holds a part that needs drop. The glue function runs the type's `drop` with the whole value first, then its parts in declaration order.
 
 ## Referenced by
 

@@ -23,6 +23,8 @@ Function values under [[Native Closures]].
 - `lowerFunctionValue` answers a closure naming the actual module function
   without a forwarding frame; its ABI has no environment parameter (#568).
 - `lowerValueCall` calls through any value of function type.
+- `lowerLambdaWithInputs`, `lowerFunctionValueWithInputs`, `lowerTask`,
+  `specializeCallable` and `specializeTraversalCallback` are exported beside them.
 
 ## Lambdas
 
@@ -80,6 +82,15 @@ the call is emitted, including calls with a hidden default argument count.
 Resolved Grill Log (#828): value calls lower the target first, including
 function-valued members. The frame retains that target before reading any
 argument. A Never target emits no argument effects.
+
+## Grill Log
+
+- **Q:** Why does a closure's own parameter stop a capture of the same name?
+  **A:** The parameter shadows the enclosing binding. Capturing the enclosing copy would place it beside the parameter, and the body would read the copy rather than the argument.
+- **Q:** Who drops the parameters of an async lambda?
+  **A:** Its task. A synchronous lambda drops owned parameters when its body ends, but an async body ends as soon as its task is made, so the task owns them until it finishes.
+- **Q:** Why do named function values keep the target's own parameter ABI?
+  **A:** A value that names a module function is that function, so its ABI and call depth are the target's; no forwarding frame is added.
 
 ## Referenced by
 

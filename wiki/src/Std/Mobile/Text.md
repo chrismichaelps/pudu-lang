@@ -47,7 +47,7 @@ Exports:
 
 Depends on [[Std Mobile Stream]] for the TEXT_FLOW writer. Consumers: [[Std Mobile View]], which applies a flow through `Flowing`, and [[Std Mobile App]], whose `flowing` builds one.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** A wrapper or new `Label` fields? **A:** A `Flowing(Flow, View)` wrapper that adds no node, like `Typed`, so `Label` keeps its shape and the diff re-emits the flow only when it changes. _Rejected:_ four more fields on every label.
 - **Q:** One instruction or one per option? **A:** One. An ellipsis without a line limit has no meaning, so the limit, the ellipsis, the strictness and the breaks travel together in one TEXT_FLOW. _Rejected:_ a separate instruction per option, which could arrive without the others.

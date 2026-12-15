@@ -25,7 +25,7 @@ Refusals: charAt past the end, at the length, negative, on empty text, with
 operands that print first; Char arithmetic (`+`, `*`, `-`, `%`) and unary
 `-`, each after its operands run.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Where do the answers come from? **A:** Written by hand, so the
   exact trace pins text receiver effects before the index expression.

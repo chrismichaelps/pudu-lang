@@ -41,7 +41,7 @@ Each check adds one to the count; a failing check leaves the count short of `11`
 
 Depends on [[Std Mobile Stream]], [[Std Mobile Navigation]], [[Std Mobile Events]], [[Std Mobile View]] and `Std.ByteOrder` for the word reads. Its checks mirror the contract that [[pudu-ios-tabs]] and [[PuduTabs]] rely on. Its single-stack counterpart is [[Uses Mobile Navigation]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why check exact byte lengths rather than only that a stream is written? **A:** A wrong tab id or a swapped page count keeps the shape of the stream. Only the exact words and the total length catch it, as in [[Uses Mobile System]].
 - **Q:** Why is a pick the program already shows a no-op? **A:** A pick is observed into the model first. An update for the same bar then has nothing to tell the platform, so it writes nothing and does not flicker the bar.

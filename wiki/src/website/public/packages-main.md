@@ -14,3 +14,7 @@ See [[architecture/PACKAGES]] · [[website View Packages Frame]].
 ## Grill Log
 
 Resolved Grill Log: static instructions remain readable without JavaScript, and the script only copies visible commands from the page.
+
+## Referenced by
+
+[[Website source]] · [[src/website/public/packages-source-navigate]]

@@ -45,7 +45,7 @@ Exports:
 
 Depends on [[Std Mobile Stream]] for the INPUT_MODE writer and on [[Std Mobile Essentials]] for the wire constants. Consumers: [[Std Mobile View]], which applies an input through `Typed`, and [[Std Mobile App]], whose `typed` builds one.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** A new view kind per text option, or a wrapper? **A:** A `Typed(Input, View)` wrapper that adds no node, like `Named`, `Styled` and `Painted`, so `Field` keeps its shape and the diff re-emits only when the input's wire words differ. _Rejected:_ widening `Field` with six more parameters.
 - **Q:** Grow the existing INPUT_MODE instruction or add a second one? **A:** Grow it by two words, autocorrect and limit. Both hosts read all of them and report a stream defect for an unknown code or flag. _Rejected:_ a separate LIMIT instruction that could arrive without its mode.

@@ -16,7 +16,10 @@ invocation leases, transfer and teardown directly against the store.
 The property list is consumed by the repository test runner. Cleanup
 counters expose double release and lost cleanup without native destructors.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does a failed transfer leave ownership changed? **A:** No; a failure before native entry restores the original generation and ownership table.
+- **Q:** Do counted references share state when they share an address? **A:** No; they remain independent when several claims share one address.
 
 A transfer rejects a busy generation and prevents new leases. A failure
 before native entry restores the original generation and ownership table.
@@ -25,7 +28,7 @@ remain independent when several claims share an address.
 
 ## Referenced by
 
-[[Foreign Ownership]] · [[src/test/_MOC]]
+[[Foreign Ownership]] · src/test/_MOC
 
 ## Resolved Grill Log for loader ownership
 

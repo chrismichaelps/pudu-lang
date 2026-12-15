@@ -21,6 +21,11 @@ comparison. Runtime failures preserve prior output and exact source spans.
 The same corpus participates in counted lifetime checks where outputs are
 healthy. No unsupported refusal is treated as successful native coverage.
 
+## Grill Log
+
+- **Q:** Why are stdout and stderr checked separately? **A:** The two streams are written independently, so a message on the wrong stream must fail the check.
+- **Q:** Why are output refusals a separate list? **A:** A write that fails must refuse, which is distinct from a write that completes.
+
 ## Referenced by
 
 [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[Native Output Results]]

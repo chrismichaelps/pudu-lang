@@ -13,7 +13,9 @@ first-use name indexes, field order, integer and binary64 bits, and the
 512-level nesting limit. The reader builds `Record` and `Picked` using the
 typed `Map[Str, Node]` helpers supplied by [[Backend Emit Kernel]].
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** How deep may an encoded value nest? **A:** The writer and reader stop at a nesting limit of 512, as the interpreter does.
 
 Validate the name table, the tree and trailing bytes before allocating
 result boxes. Resolve duplicate field names by spelling even when the wire

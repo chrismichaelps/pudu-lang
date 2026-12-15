@@ -68,6 +68,13 @@ construction site, because the runtime value carries its variant.
   a program needs drop scopes at all, before any value is dropped. _Rationale:_
   a program without `Drop` keeps the old scope cost.
 
+## Grill Log
+
+- **Q:** In what order does a value's drop run relative to its parts?
+  **A:** The type's own `drop` runs first, with the value still whole, and then each part that needs drop, in declaration order. This matches the native glue order.
+- **Q:** Where does the own drop come from?
+  **A:** From the value's receiver owners, the first owner that declares a drop wins. A value without one drops only its parts.
+
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Type Ownership]] · [[Eval Env]] · [[Compiler Lower Drop]]

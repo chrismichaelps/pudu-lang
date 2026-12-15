@@ -16,3 +16,7 @@ Requests remote push notification registration from APNs (iOS) or FCM/installati
 
 - **Q:** Does `Push.register` request notification permission implicitly?
   **A:** Resolved. Permission prompts remain explicit via `Std.Mobile.Permissions` (`Notifications`); `Push.register` registers for the remote device token and reports `""` on failure.
+
+## Referenced by
+
+[[src/Std/_MOC]]

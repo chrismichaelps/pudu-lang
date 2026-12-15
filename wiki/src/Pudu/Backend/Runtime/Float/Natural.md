@@ -41,7 +41,9 @@ prerequisites. Keep below 500 lines. No extension integers, signed arithmetic
 overflow, unchecked array indices, allocation, libc floating formatting or
 unbounded work for out-of-domain exponents.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Why does the scratch number hold 1280 bits? **A:** Forty 32-bit limbs are enough for the later locked binary64 formatter, and the kernel allocates nothing.
 
 - **Q:** Treat capacity exhaustion as a wrapped natural? **A:** No; return failure and leave the caller's outputs unchanged.
 - **Q:** Break when an output aliases an input? **A:** Compute into bounded local scratch and publish only after success.

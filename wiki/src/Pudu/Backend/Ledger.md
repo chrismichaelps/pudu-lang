@@ -18,7 +18,7 @@ platform capabilities with the SDK each one needs ([[Native Platform Adoption]])
 Pure: no process, path, environment or clock. The caller supplies the day.
 
 ```haskell
-data Release = Release { releaseParts :: ![Int] }
+newtype Release = Release [Int]
 parseRelease :: Text -> Maybe Release
 renderRelease :: Release -> Text
 
@@ -98,7 +98,7 @@ no finding carries text.
   reported, however likely it is.
 - A capability absent from `ledgerCapabilities` is unavailable. Presence in the list is
   the only way a capability is known.
-- No message text, no diagnostic code and no span here. [[Diagnostic Native]] owns the
+- No message text, no diagnostic code and no span here. Diagnostic Native owns the
   codes and wording; this module decides only what holds.
 - No separate data file. A ledger read from disk at run time is refused by design, because
   the ledger must be the one the compiler was tested against.
@@ -109,14 +109,16 @@ no finding carries text.
 [[Backend Toolchain Library]], [[Backend Toolchain App]], [[Backend Native Target]],
 [[Pudu CLI Doctor]] and [[Backend Ledger Spec]].
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Why does the ledger take the day from its caller? **A:** It is pure: no clock, process or environment is read, so the caller supplies the day and the result is repeatable.
 
 - **Q:** Why data in a module rather than a file read at run time? **A:** The ledger
   ships with the compiler that was tested against it; a typed value cannot be malformed.
   _Rejected:_ a JSON or TOML file beside the compiler, which could drift from the tests
   and need a parser that can fail at run time.
 - **Q:** Why kinds rather than message text? **A:** Codes and wording belong to
-  [[Diagnostic Native]]; the ledger decides only what holds. _Rejected:_ findings that
+  Diagnostic Native; the ledger decides only what holds. _Rejected:_ findings that
   carry rendered text, which would couple the decision to the presentation.
 - **Q:** Why does the App Store deployment floor not appear as a store rule? **A:** A
   store rule here names the toolchain that must build the app. The deployment floor

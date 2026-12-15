@@ -19,6 +19,11 @@ Use independent handwritten output and the existing differential and counted
 allocation harnesses. Focused groups supplement the ordinary module corpora.
 Other accelerated families remain separate obligations.
 
+## Grill Log
+
+- **Q:** Why cover all eight operations on overlapping, disjoint and empty inputs? **A:** A word map operation behaves differently across those three input shapes, so each operation is run against each.
+- **Q:** Why check zero omission? **A:** A zero value must be left out of the map, so the programs check that a zero entry does not appear in the output.
+
 ## Referenced by
 
 [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[Backend Module Programs]]

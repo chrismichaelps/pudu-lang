@@ -38,7 +38,7 @@ Checks, one `held` increment each:
 
 Depends on [[Std Mobile Permission]], [[Std Mobile Events]], [[Std Mobile View]] for the `Permissioned` value, and the byte order reader of [[Std ByteOrder]]. Its checks mirror the contract that [[pudu-ios-permission]] and [[PuduPermission]] rely on.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why check the bytes of PERMISSIONS and not only its decoded value? **A:** A wrong count or kind code keeps the shape of the stream, so only the exact words catch it, as in [[Uses Mobile System]].
 - **Q:** Why does code 11 decode to nothing rather than to a default kind? **A:** No host writes a kind past 10. A default would turn a host defect into a kind the program never asked for.

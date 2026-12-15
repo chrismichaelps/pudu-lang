@@ -16,7 +16,10 @@ providers. Test tree and compiled evaluation with cache disabled, cold and warm;
 stdout, exit status and unchanged cache entry inode identities on the warm run. Check positioned
 E3013 ambiguity, E3001 wrong result and E3012 missing bound. Temporary sources and caches are removed.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Do two generic parameters that instantiate to the same runtime type share a provider? **A:** No; they retain different providers, so a basename-only key must fail.
+- **Q:** Is the provider cache left in place during the check? **A:** No; tree and compiled evaluation run with the cache disabled, cold and warm.
 
 - Literal receivers can hide provider typing defects; use annotated nominal values.
 - Merely checking a generic body is insufficient; execute and consume its result.

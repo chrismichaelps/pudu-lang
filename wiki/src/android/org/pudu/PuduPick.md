@@ -41,7 +41,7 @@ The contact, document and photo pickers, audio recording, the secure screen sett
 
 Depends on the system pickers (ACTION_PICK, ACTION_OPEN_DOCUMENT and ACTION_IMAGE_CAPTURE), MediaRecorder, WindowManager (FLAG_SECURE), android.widget.Toast, the request-code routing of [[PuduActivity]] and the content resolver, and [[PuduBridge]] for the call. Called by [[PuduBridge]]. Its counterpart on iOS is [[pudu-ios-pick]]. Program side: [[Std Mobile Pick]], [[Std Mobile System]] and [[Std Mobile Request]]. Example: [[Picker Example]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why are picked files copied into the cache directory? **A:** A grant on a returned URI can lapse when the activity ends. The copy belongs to the application, so the program can read it after the picker closes.
 - **Q:** Why is BADGE ignored on Android? **A:** Launchers show badges from posted notifications. There is no portable API that sets a count, so a count set here would not appear reliably.

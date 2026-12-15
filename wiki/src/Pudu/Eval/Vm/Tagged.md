@@ -104,3 +104,14 @@ in `cbits/vm/pudu_vm_core.c`. Consumed by [[Eval Loop Kernel]].
   loop/call engines; keeping the 16-byte `pudu_val_t` tagged planner separate
   preserves strict file modularity and keeps both files concise. _Rejected:_
   folding tagged `Float64`/`Bool` planning into `Unboxed.hs`.
+
+## Grill Log
+
+- **Q:** Which loops does the tagged bridge accept?
+  **A:** Only pure `while` loops and `for` loops over ranges that mix `Float64`, platform `Int` and `Bool` values. Other regions stay on the ordinary interpreter path.
+- **Q:** Where does the bridge hand control to native code?
+  **A:** At `pudu_vm_exec_tagged`, after a plan is built from the loop. A region that cannot be planned is not sent to native code at all.
+
+## Referenced by
+
+[[src/Pudu/Eval/_MOC]]

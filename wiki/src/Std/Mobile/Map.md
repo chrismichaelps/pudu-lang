@@ -15,3 +15,7 @@ Configures a native map viewport (`MKMapView` on iOS, native map surface on Andr
 
 - **Q:** Why microdegrees (`Int32`) instead of floating-point coordinates on the wire?
   **A:** Resolved. `Int32` microdegrees give ~11 cm precision across `[-180e6, +180e6]` with zero float serialization drift and match the word-aligned stream format.
+
+## Referenced by
+
+[[src/Std/_MOC]]

@@ -8,6 +8,8 @@ aliases: [Type Check Qualified]
 ---
 # Type Check Qualified
 
+Exports `qualifiedScheme`, `concreteOwner` and `traitOwner`.
+
 Resolve a type-qualified method scheme once for immediate calls and retained concrete methods.
 `qualifiedScheme` returns the canonical owner and uninstantiated scheme, or Nothing; callers
 instantiate through the existing rule. `concreteOwner` recognizes a complete name/member chain
@@ -27,6 +29,15 @@ path because its receiver dispatch differs from a concrete static owner.
 
 Requires [[Type Env]], [[Type Value]], [[Syntax Tree]]; consumed by [[Type Check Call]] and
 [[Type Check Rule]]. See [[Qualified Record Method Delivery]].
+
+## Grill Log
+
+- **Q:** Which owner paths does a type-qualified method accept?
+  **A:** A complete, declared, concrete owner. Ordinary qualified values are excluded, so `Type.member` never reads a value's field.
+- **Q:** Where does a trait alias used in a qualified path come from?
+  **A:** From the consumer's admission. Hidden names in the module graph are never used, so an alias must be authored where it is used.
+- **Q:** Is single-name qualification changed?
+  **A:** No. The legacy single-name form is preserved, and only concrete owner paths are extended.
 
 ## Referenced by
 

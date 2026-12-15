@@ -48,7 +48,7 @@ Any other OPENED or SHARED detail word decodes to `Stopped`; the fixture checks 
 
 Depends on [[Std Mobile System]], [[Std Mobile Stream]] and [[Std Mobile Events]]. Its checks mirror the contract that [[pudu-ios-system]] and [[PuduSystem]] rely on.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why check the bytes of each request rather than only that it runs? **A:** A wrong code or a swapped tag keeps the shape of the stream. Only the exact words catch it, as in [[Uses Mobile Image]].
 - **Q:** Why is an empty paste a separate check? **A:** The host answers an empty clipboard with an empty text, not with a missing event. The decoder must read it as a value, not as a refusal.

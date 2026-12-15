@@ -16,3 +16,12 @@ answered as `ApplicationInvalid` and stops startup. [[website Main]], [[website 
 Resolved Grill Log: handlers close over the site they were built with, so a suite that serves two
 sites builds two applications. _Rejected:_ reading the site from the message context (a lookup that
 can miss, on every message).
+
+## Grill Log
+
+- **Q:** Why do handlers close over the site instead of reading it from the message context? **A:** A context lookup can miss on every message; closing over the site builds the mediator once.
+- **Q:** What happens when the mediator cannot be built? **A:** The build problem is answered as ApplicationInvalid and stops startup.
+
+## Referenced by
+
+[[website Site]]

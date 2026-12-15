@@ -45,7 +45,7 @@ Exports:
 
 Depends on [[Std Mobile Events]] for `event`, `eventWithDetail`, `eventWithWords`, `signed`, `carriesText`, `carriesWords` and `carriesDetail`, and on [[Std Mobile View]] for the `Event` type. Consumers: [[Native Counter Example]], [[Native Form Example]], [[Native Catalog Example]] and [[Native Showcase Example]]. The host side is [[iOS Host Adapter]], which defines `pudu_ui_apply`, `pudu_ui_wait`, `pudu_ui_event_text` and `pudu_ui_event_detail`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does Pudu wait for events instead of the platform calling into Pudu? **A:** The model is a local of the entry's loop, and the language has no global mutable state. A blocking wait keeps every Pudu call on the one thread that owns the runtime and needs no reentry. _Rejected:_ platform callbacks into exported functions for events.
 - **Q:** Why one crossing per commit? **A:** A stream is one ordered batch, so the cost of the boundary does not grow with the size of the tree. _Rejected:_ one foreign call per control or per property.

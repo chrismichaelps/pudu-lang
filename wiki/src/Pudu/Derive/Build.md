@@ -16,8 +16,7 @@ aliases: [Derive Field Callbacks]
 `Meta.build`, `Meta.collect`, `variant.build` or `variant.collect`, once per
 field. `Gather` selects a construction (`Construct`) or an array (`Collect`).
 `Walkers` carries the residualizer's own block, expression, type and
-requirement walkers, so this module reaches back into [[Derive Record
-Residualizer]] without a cyclic import. `exitWith`, `propagateTo` and
+requirement walkers, so this module reaches back into [[Derive Record Residualizer]] without a cyclic import. `exitWith`, `propagateTo` and
 `answerNone` build the labelled breaks that lowered `return` and `?` use.
 
 ## Algorithm and invariants
@@ -55,6 +54,8 @@ code cannot write, so nested callbacks never capture each other's exits.
 
 ## References
 
-Requires [[Derive Residual Context]], [[Derive Residual State]], [[Derive Sum
-Residualizer]] and [[Syntax Tree]]. Referenced by [[Derive Record
-Residualizer]] · [[Derive Design]] · [[src/_MOC]].
+Requires [[Derive Residual Context]], [[Derive Residual State]], [[Derive Sum Residualizer]] and [[Syntax Tree]]. Referenced by [[Derive Record Residualizer]] · [[Derive Design]] · [[src/_MOC]].
+
+## Referenced by
+
+[[Derive Residual Context]] · [[Derive Record Residualizer]] · [[Pudu Module Map]] · [[Module Map]] · [[Derive Benchmark]] · [[Pudu Cabal Manifest]]

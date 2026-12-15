@@ -47,3 +47,14 @@ Exports:
 ## Dependencies and consumers
 
 Uses [[Std Env]], [[Std Fs]], [[Std Hex]], [[Std Io]], and [[Std Path]]. Consumed by [[Std Desktop App]].
+
+## Grill Log
+
+- **Q:** What does the single-instance lock guarantee?
+  **A:** It is acquired atomically, so a second process cannot take it while the first holds it. Releasing it also removes any unread handoff files.
+- **Q:** Which deep-link URLs are forwarded?
+  **A:** Only well-formed `scheme://` URLs free of control characters, with a fixed maximum length.
+
+## Referenced by
+
+[[src/Std/_MOC]]

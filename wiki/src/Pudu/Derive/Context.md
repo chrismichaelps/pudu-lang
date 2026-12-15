@@ -42,3 +42,7 @@ text, so `@default(0)` and `@default("0")` reach a text reader alike.
 
 Referenced by [[Derive Record Residualizer]] · [[Derive Field Callbacks]] ·
 [[src/_MOC]].
+
+## Referenced by
+
+[[Derive Field Callbacks]] · [[Derive Record Residualizer]] · [[Pudu Module Map]] · [[Module Map]] · [[Pudu Cabal Manifest]]

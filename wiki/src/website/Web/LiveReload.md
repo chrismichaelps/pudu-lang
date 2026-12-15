@@ -30,3 +30,12 @@ reads modification times; `Std.Fs` gives no modification time, so a site-side wa
 read and hash every input, the catalogue among them, on every look. _Rejected:_ a configuration
 file listing what to watch; the site finds out it is watched from the environment the watch gives
 it.
+
+## Grill Log
+
+- **Q:** Is live reload active on a deployed site? **A:** No; a site run any other way is not watched, so prerendered pages and the function never carry it.
+- **Q:** Where is the reload script served from? **A:** From website/dev/live-reload under a dedicated path, outside website/public which a deployment copies.
+
+## Referenced by
+
+[[website Site]]

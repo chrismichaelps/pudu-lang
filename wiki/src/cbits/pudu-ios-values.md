@@ -46,7 +46,7 @@ Controls:
 - UIDatePicker maps Day to the date mode, Time to the time mode and DayAndTime to the date-and-time mode. A user change
   reports DATED with the whole seconds since the epoch as two words, high then low.
 - PuduTextArea is the delegate of its text view. A text change reports CHANGED with the new text.
-- UISearchTextField uses the target of the field kind in [[pudu_ios_controls.h]], so its changes take the same report path.
+- UISearchTextField uses the target of the field kind in pudu_ios_controls.h, so its changes take the same report path.
 - UIImageView shows a system symbol, looked up by its name. A symbol reports nothing.
 - UIPageControl takes its page count from COUNT and its current page from VALUE. A user page change reports VALUED with
   the page index.
@@ -88,11 +88,11 @@ way a user would change it, and the report that comes back is checked. The test 
 ## Dependencies and consumers
 
 Depends on UIKit, on [[iOS Host Events]] for the queue of VALUED, COLORED, DATED and CHANGED, on [[pudu_ios_nodes.h]] for
-the node table, on [[pudu_ios_controls.h]] for the field target that search fields share, and on [[pudu-ios-kinds]] for
+the node table, on pudu_ios_controls.h for the field target that search fields share, and on [[pudu-ios-kinds]] for
 the table entries that name these factories and handlers. Included by [[iOS Host Adapter]]. Program side:
 [[Std Mobile Control]], [[Std Mobile Stream]] and [[Std Mobile Events]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why step indexes rather than values on the host? **A:** UISlider works in floating values. An index keeps every
   step exact, the program's integer is the only value on the stream, and the host computes `low + index * step` once
@@ -110,4 +110,4 @@ The text area applies the limit on each change through `pudu_limited`, so a past
 
 ## Referenced by
 
-[[src/cbits/_MOC]] · [[iOS Host Adapter]] · [[pudu-ios-kinds]] · [[pudu_ios_controls.h]] · [[Std Mobile Control]] · [[Std Mobile Stream]] · [[Std Mobile Events]] · [[Native Value Controls Delivery]]
+[[src/cbits/_MOC]] · [[iOS Host Adapter]] · [[pudu-ios-kinds]] · pudu_ios_controls.h · [[Std Mobile Control]] · [[Std Mobile Stream]] · [[Std Mobile Events]] · [[Native Value Controls Delivery]]

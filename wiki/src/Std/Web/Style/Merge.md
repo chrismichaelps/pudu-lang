@@ -28,7 +28,7 @@ Exports:
 
 Depends on `[[Std Web Style]]`. Consumed by `[[UsesWebStyleScript]]` and component libraries that compose sheets.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why keep the last copy of a repeated statement instead of the first?
   **A:** The cascade resolves by position, so for a sequence A, B, A the final A decides every property it sets. Keeping the first A moves it before B and changes the rendered result. _Rejected:_ first-occurrence dedupe, which is the common set-based approach and is wrong for CSS.
@@ -41,4 +41,4 @@ Depends on `[[Std Web Style]]`. Consumed by `[[UsesWebStyleScript]]` and compone
 
 ## Referenced by
 
-[[Std/_MOC]] · [[Std Web Style]] · [[UsesWebStyleScript]]
+Std/_MOC · [[Std Web Style]] · [[UsesWebStyleScript]]

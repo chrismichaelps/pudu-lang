@@ -55,7 +55,9 @@ Consumes the declaration type of the Core layer. Consumed by
 [[Backend Emit Foreign]], which calls it before it emits a wrapper, and by
 [[Backend Emit]], which chooses the runtime part `host_sys_constants`.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Why does the compiler not store the value of a settled constant? **A:** A per-platform table would drift from the headers, which the C compiler already reads, so the answer is only the name of the inline function.
 
 - **Q:** Why settle at the call site rather than at load time? **A:** The
   compiler then sees a constant expression and folds it; a load-time value

@@ -22,6 +22,10 @@ export fn main() -> Int { 0 }
 
 Expected: one `E3104` diagnostic at `skp`, help naming `skip`.
 
+## Grill Log
+
+- **Q:** Why refuse a misspelled attribute instead of ignoring it? **A:** A silently ignored `@skp` would drop the intent of the field. The refusal names the nearest declared attribute, `skip`, as help.
+
 ## Referenced by
 
 [[Type Check Attribute]] · [[Declared Attributes Delivery]] · [[Program Attribute Spec]]

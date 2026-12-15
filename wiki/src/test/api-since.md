@@ -12,7 +12,7 @@ aliases: [API Since Gate]
 
 Runs a supplied built Pudu executable with `api --json` over every `.pudu` file under `packages/pudu/v0.1/lib/Std`, and requires that every export carries an effective `since`. Usage: `node test/api-since.mjs <pudu-executable>`. Without the executable argument it prints the usage line and exits 2. On success it prints one JSON line with the export count and the undated count, which is 0.
 
-The gate runs in [[Repository Gates]] after the schema-2 lifecycle gate [[test/api-lifecycle]], against the same freshly built optimized executable.
+The gate runs in [[Repository Gates]] after the schema-2 lifecycle gate test/api-lifecycle, against the same freshly built optimized executable.
 
 ## Algorithm and invariants
 
@@ -28,7 +28,7 @@ Invariants: the check reads the index the compiler produces, not the source text
 
 A non-zero exit from the executable, or output that is not JSON, fails the gate through the thrown error. An undated export fails the assertion and lists each `module.name` in the message. A missing executable argument exits 2 before any file is read.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why check the compiler's index rather than the source text? **A:** The index is what documentation and the language server publish. It already applies module-header inheritance, so a declaration that inherits its `since` from its module passes, and the same rule the editor uses decides the result. A source scan would need its own copy of the inheritance rule.
 - **Q:** Why skip derive entries? **A:** A derive strategy is a documentation entry that names a generated implementation. It has no release of its own, so requiring `since` on it would fail every derive without adding a fact a user can act on.
@@ -36,4 +36,4 @@ A non-zero exit from the executable, or output that is not JSON, fails the gate 
 
 ## Referenced by
 
-[[Repository Gates]] · [[test/api-lifecycle]] · [[architecture/API-LIFECYCLE]] · [[scripts/lifecycle-backfill]]
+[[Repository Gates]] · test/api-lifecycle · [[architecture/API-LIFECYCLE]] · scripts/lifecycle-backfill

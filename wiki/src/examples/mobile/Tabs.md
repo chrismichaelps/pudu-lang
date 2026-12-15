@@ -42,9 +42,9 @@ The Android run on an emulator or device has not been recorded. The next action 
 
 ## Dependencies and consumers
 
-Depends on [[Std Mobile Navigation]], [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Host]] and [[Std Env]]. Hosts: [[iOS Host Adapter]] with [[pudu-ios-tabs]]; and the Android host with [[PuduTabs]]. Its single-stack counterpart is [[Pages Example]], and its fixture is [[Uses Mobile Tabs]].
+Depends on [[Std Mobile Navigation]], [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Host]] and [[Std Env]]. Hosts: [[iOS Host Adapter]] with [[pudu-ios-tabs]]; and the Android host with [[PuduTabs]]. Its single-stack counterpart is Pages Example, and its fixture is [[Uses Mobile Tabs]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a counter for pops and dismissals rather than only the current state? **A:** A counter shows that each report arrived once. A pop reported twice, or a dismissal the program never saw, would change the count, so the run can tell both from a correct result.
 - **Q:** Why does the Detail page live inside the Home tab? **A:** A pushed page must stay under its own tab so that a pick of Settings and back returns the person to it. The check on the pop then covers the per-tab stack, not only the bar.
@@ -52,4 +52,4 @@ Depends on [[Std Mobile Navigation]], [[Std Mobile View]], [[Std Mobile Events]]
 
 ## Referenced by
 
-[[src/examples/_MOC]] · [[Uses Mobile Tabs]] · [[pudu-ios-tabs]] · [[PuduTabs]] · [[Native Tabs]] · [[NATIVE-MOBILE]]
+src/examples/_MOC · [[Uses Mobile Tabs]] · [[pudu-ios-tabs]] · [[PuduTabs]] · [[Native Tabs]] · [[NATIVE-MOBILE]]

@@ -38,7 +38,7 @@ The Android host translation unit. It starts the program, applies the streams th
 
 Depends on the JNI bridge of [[PuduBridge]] and the event queue of the Android event queue. Consumers: the Android build, which embeds this file, and the program side [[Std Mobile Stream]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why raise the bound instead of reusing a free low code? **A:** Codes are never reused; the table bound follows the highest code. A reused code would give an old stream a new meaning on one host only.
 

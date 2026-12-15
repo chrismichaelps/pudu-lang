@@ -22,4 +22,4 @@ one E7003 diagnostic at the name `main`, and evaluation throws nothing.
 
 ## Referenced by
 
-[[Eval Program]] · [[test/Main]] · [[src/_MOC]]
+[[Eval Program]] · test/Main · [[src/_MOC]]

@@ -27,7 +27,7 @@ work evidence rather than a timing threshold. Loaded single-source cases prove
 Int16 outer operands survive Int8 if/match branches, nested branch inference and
 negative literals; wrong widths still report E3018.
 
-## Negative logic and Grill Log
+## Negative logic
 
 - **Q:** Assert checking takes less than one second in a property? **A:** No.
   _Rationale:_ wall time depends on the host; a poisoned unused suffix proves the
@@ -38,6 +38,11 @@ negative literals; wrong widths still report E3018.
 
 No golden refresh, implicit library cache or source mutation. The poison occurs
 only in tests; production functions are total over finite valid queues.
+
+## Grill Log
+
+- **Q:** Is the bounded-work claim checked by timing? **A:** No; a poisoned older tail proves the queries stop at the boundary, which is deterministic work evidence rather than a timing threshold.
+- **Q:** Are empty or reversed intervals special-cased? **A:** They retain the whole queue, which the properties check.
 
 ## Referenced by
 

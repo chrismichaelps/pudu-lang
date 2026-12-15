@@ -3,7 +3,7 @@ type: decision
 status: ACCEPTED
 date: 2026-11-13
 tags: [decision, native, backend, toolchain, mobile]
-aliases: [Native Mobile Targets]
+aliases: [Native Mobile Targets, ADR-0029 Native mobile targets build a library a host application enters]
 ---
 # ADR-0029 — Native mobile targets build a library a host application enters
 

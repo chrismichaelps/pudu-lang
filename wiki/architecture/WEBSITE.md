@@ -87,7 +87,7 @@ fail startup rather than publishing incomplete source pages.
 
 The archives `/download` offers are read from `website/data/releases.json`, which
 `website/scripts/generate-releases.mjs` writes from the published releases before a deployment.
-[[website Service Releases]] loads that document once, before any request, so the page is part of
+website Service Releases loads that document once, before any request, so the page is part of
 the static graph and answers from the CDN: a reader waits for no API, and a rate limit or an outage
 at the forge cannot take the download page down. A new release reaches the page on the next
 deployment, which is the trip its announcement takes anyway.

@@ -23,7 +23,7 @@ layout, and the locking and dispatch entries that both translation units call.
 - `pudu_ffi_dispatch_callback` is the single entry that hands a decoded
   invocation to the interpreter bridge.
 
-## Resolved Grill Log
+## Grill Log
 
 The header is the only place the layouts are declared. Both the general callback
 bridge and the Objective-C entries include it, so a block literal built on one

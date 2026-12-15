@@ -14,3 +14,12 @@ of the same blue family provides accessible text and button contrast.
 It also names the package install-control script directory used by the local router.
 
 Resolved Grill Log: no user input becomes CSS or a path; constants remain leaf data.
+
+## Grill Log
+
+- **Q:** Can user input reach CSS or a path? **A:** No; constants remain leaf data and no user input becomes CSS or a filesystem path.
+- **Q:** Where is the interactive accent colour derived from? **A:** From the blue upper bowl of the supplied Pudu mark, with a darker member of the same family for text contrast.
+
+## Referenced by
+
+[[website Site]]

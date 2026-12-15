@@ -36,3 +36,7 @@ variant payloads show their field names, which the prompt omits.
 ## References
 
 [[Derive Design]] · [[Std Meta]] · [[src/Std/_MOC]]
+
+## Referenced by
+
+[[Standard Library Module Map]]

@@ -39,7 +39,7 @@ Checks, one per `if` of `main`:
 
 Depends on [[Std Mobile Control]], [[Std Mobile Stream]], [[Std Mobile Request]], [[Std Mobile Events]] and the byte reader of `Std.ByteOrder`. Its checks mirror the contract that [[pudu-ios-web]] and [[PuduWeb]] rely on.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why is a control's change checked by its words and not by a round trip? **A:** A round trip passes if a field is written and read in the same wrong order. The exact words fix the order the host expects.
 - **Q:** Why does a tag change answer `None` rather than write a partial update? **A:** A tag names the node. A different tag is a different node, so the caller replaces it, and no instruction can express that change on the existing node.

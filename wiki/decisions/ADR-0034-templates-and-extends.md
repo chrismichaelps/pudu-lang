@@ -3,7 +3,7 @@ type: decision
 status: ACCEPTED
 date: 2026-12-08
 tags: [decision, language, templates, generics, extends]
-aliases: [ADR-0034, Templates and Extends]
+aliases: [ADR-0034, Templates and Extends, "ADR-0034 Compile-Time Type Templates, `extends`, `infer`, and Record Algebra"]
 ---
 
 # ADR-0034: Compile-Time Type Templates, `extends`, `infer`, and Record Algebra

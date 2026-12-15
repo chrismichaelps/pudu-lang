@@ -32,7 +32,7 @@ archive notice/extraction checks and complete repository gates. Fixed returned
 Properties are not independent repeated IO corpora. Public float source remains
 refused until the subsequent typed integration slice.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Round-trip equality alone? **A:** No; output bytes and locked GHC spellings must agree.
 - **Q:** Test only normal finite inputs? **A:** Include every exponent class, subnormals, signed zeros and exceptional encodings.

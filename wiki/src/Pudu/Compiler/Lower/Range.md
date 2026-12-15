@@ -13,7 +13,8 @@ shared array loop when a held range supplies its items.
 ## Purpose and interface
 
 `lowerRangeValue` builds a range from the ends written (start first), and
-`lowerRangeMethod` lowers a method call on a range value.
+`lowerRangeMethod` lowers a method call on a range value. `selectRangeEndpoint` and
+`selectRangeItems` are exported beside them.
 
 ## Methods
 
@@ -32,6 +33,13 @@ with the evaluator's message naming the method.
 ## Dependencies and consumers
 
 [[Compiler Lower Array]] · [[Compiler Lower State]] · [[Compiler Lower Types]] · [[Core IR]]
+
+## Grill Log
+
+- **Q:** When may a range's items be materialized as Int?
+  **A:** Only when every included member fits Int. The narrow materializer is valid under that condition alone; otherwise the wide form is used.
+- **Q:** In what order do a range method's operands run?
+  **A:** The receiver runs before the arguments, as the evaluator's range methods do.
 
 ## Referenced by
 

@@ -55,7 +55,7 @@ Types:
 
 Included by [[iOS Host Adapter]]. Uses [[iOS Host Layout]] for the available area and root placement, [[iOS Host Events]] for the queue and `pudu_unqueue`, [[iOS Host Controls]] and [[iOS Host Feedback]] for the page content and alerts, [[iOS Host Stream]] for the reader, and [[pudu_ios_nodes.h]] for the node table and the body reads. Its stream is written by [[Std Mobile Stream]] and its events are decoded by [[Std Mobile Events]]. The application shown in its self-test is [[Native Pages Example]]. Architecture: [[Native iOS Navigation]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Report a back when the swipe begins? **A:** No; only the final stack after completion counts, so a cancelled gesture reports nothing.
 - **Q:** How are programmatic updates kept from echoing? **A:** The accepted stack is updated before the platform animates, so its completion compares equal.

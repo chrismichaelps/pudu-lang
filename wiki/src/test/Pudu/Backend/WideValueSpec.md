@@ -57,6 +57,11 @@ execute once; 200 repeated properties are not 200 independent binaries.
 
 [[Backend Wide Integer Values]] · [[Backend Word128 Kernel]] · [[Repository Test Runner]] · [[Pudu Test Cabal Manifest]]
 
+## Grill Log
+
+- **Q:** Why compare against Integer answers? **A:** Arbitrary-precision arithmetic is an independent oracle for the wide values, so a shared error in the C kernel cannot pass.
+- **Q:** Why use full-width and endpoint values? **A:** Endpoint values are where wide arithmetic overflows, so they are checked in every ordering.
+
 ## Referenced by
 
 [[src/_MOC]] · [[Native Wide Value Publication]]

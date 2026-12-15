@@ -22,6 +22,10 @@ export fn main() -> Int { Tags.one() }
 
 Expected: one `E3106` diagnostic at the `tag` declaration in this module.
 
+## Grill Log
+
+- **Q:** Why refuse a second meaning for an imported attribute? **A:** An imported declaration must not be silently overridden. The later `attribute tag(Int)` is refused with `E3106`, and the earlier text parameter stands.
+
 ## Referenced by
 
 [[Type Formation]] · [[Declared Attributes Delivery]] · [[Program Attribute Spec]]

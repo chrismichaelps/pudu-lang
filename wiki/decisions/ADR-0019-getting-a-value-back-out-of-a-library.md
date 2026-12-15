@@ -3,7 +3,7 @@ type: decision
 status: ACCEPTED
 date: 2026-09-04
 tags: [decision, language, ffi, foreign, ownership]
-aliases: [ADR-0019-getting-a-value-back-out-of-a-library]
+aliases: [ADR-0019-getting-a-value-back-out-of-a-library, ADR-0019 Getting a Value Back Out of a Library]
 ---
 
 # ADR-0019: Getting a Value Back Out of a Library

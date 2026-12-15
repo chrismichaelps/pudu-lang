@@ -20,6 +20,10 @@ export fn one() -> Int { 1 }
 
 Expected: no diagnostic.
 
+## Grill Log
+
+- **Q:** Why does the exporting module carry no diagnostic? **A:** The conflict is written in the importing module, where the second meaning is declared. The exporter is valid on its own and supplies the earlier declaration.
+
 ## Referenced by
 
 [[Type Formation]] · [[Declared Attributes Delivery]] · [[Program Attribute Spec]]

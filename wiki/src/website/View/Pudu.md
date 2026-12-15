@@ -20,3 +20,7 @@ names the support link as the stage's target.
 
 - **Q:** A mode type with a match? **A:** String constants. _Rationale:_ the value only travels to
   the script as an attribute, and the constants are the whole vocabulary the script accepts.
+
+## Referenced by
+
+[[Website Donation View]] · [[Website Dynamic View]] · [[src/website/View/Home]] · [[Website source]] · [[src/website/public/pudu]]

@@ -15,7 +15,7 @@ End-to-end interpreter and native parity fixture for `Str.toIntRadix`, `Std.Bool
 (`wholeOf`, `countOf`, `parseInt`, `parseIntRadix`, `parseFloat`, `parseDecimal`, `parseBool`,
 `parseInt8`..`parseUInt64`), and `Std.Text.Parse` (`float`, `decimal`, `radix`).
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Cover `INT64_MIN` and `UINT64_MAX` boundaries in both engines? **A:** Yes, along with
   out-of-range radices, invalid digits, and overflow cases.

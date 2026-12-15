@@ -19,6 +19,11 @@ and `?` inside expression blocks, direct/mutual recursion, and exact runtime
 failure spans. Depth probes derive from the language callDepthLimit. Successful
 cleanup cases exit zero. No generated C or oracle adjustment occurs here.
 
+## Grill Log
+
+- **Q:** Why are expression bodies given complete sources? **A:** Each body is compiled as a whole program, so the expected output belongs to a runnable program.
+- **Q:** Why are refusals named sources? **A:** A runtime failure is reported by its name, so a refusal can be traced to one body.
+
 ## Referenced by
 
 [[Native Expression Bodies]] · [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[src/Pudu/Backend/_MOC]]

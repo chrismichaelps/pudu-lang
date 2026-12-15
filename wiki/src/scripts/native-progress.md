@@ -23,7 +23,7 @@ complete / total); the 20-cell bar fills floor(20 * complete / total) cells.
 Zero and full completion render exactly 0% and 100%. Preserve all bytes outside
 the block. --check fails on stale output; --write is idempotent.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Estimate partial credit? **A:** No; it creates an unauditable second ledger.
 - **Q:** Infer completion from passing tests? **A:** No; tests validate admitted surfaces only.

@@ -22,7 +22,7 @@ Extends `Std.Net` with UDP datagrams, owner-restricted (`0600`) Unix domain stre
 - `setNoDelay`, `setKeepAlive`
 - `isPublicIp(ip: Str) -> Bool`, `connectSafe(host: Str, port: Int, millis: Int) -> Result[Net.Connection, Net.NetError]`
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Resolve hostname once and connect to the validated numeric IP in `connectSafe`? **A:** Yes. _Rationale:_ Resolving twice introduces a DNS rebinding TOCTOU window (CVE-2025-69660 / CVE-2026-75583). Pinning the validated IP eliminates it.
 - **Q:** Restrict Unix socket file permissions on `listenUnix`? **A:** Yes (`0600` by default). _Rationale:_ Prevents local privilege escalation from other OS users connecting to an unauthenticated IPC socket.

@@ -50,7 +50,7 @@ static long retryAfter(String value)
 
 Depends on `java.net.HttpURLConnection`, `android.net.http.HttpResponseCache`, the application cache directory on [[PuduBridge]], and the main-thread handler. Called by [[pudu_android_routes.h]] for FETCH, CANCEL and WAKE through [[PuduBridge]]. The iOS counterpart is [[pudu_ios_fetch.h]], which uses a platform URL session with the same answer shape.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why are answers checked against the flight table on the main thread? **A:** A cancel arrives on the program thread and an answer on a worker. Checking the table on the main thread after the post gives one order: a generation cancelled before its answer posts is dropped, and a generation answered before a cancel is no longer in the table.
 - **Q:** Why a fixed pool of four workers? **A:** Requests from the program are bounded by the keyed list and the screens it shows. Four workers keep those requests moving without an unbounded number of threads.

@@ -15,3 +15,12 @@ Resolved Grill Log: recognize only `module:`, `kind:`, and `is:exact`; preserve 
 constructors, references, mutability, constraints, and arrow order; normalize only insignificant
 whitespace, search case, and single-letter generic placeholders; and keep unknown filters as ordinary
 terms instead of silently discarding user input.
+
+## Grill Log
+
+- **Q:** Which filters does the query parser recognise? **A:** Only module:, kind:, and is:exact; any other token stays an ordinary name term rather than being discarded.
+- **Q:** How much normalisation is applied to types? **A:** Only insignificant whitespace, search case, and single-letter generic placeholders; concrete constructors, references, mutability, and arrow order are preserved.
+
+## Referenced by
+
+[[website Site]]

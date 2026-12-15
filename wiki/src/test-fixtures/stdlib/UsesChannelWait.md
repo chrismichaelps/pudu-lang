@@ -14,7 +14,7 @@ closed-empty, closed-with-queued-value, nested optional payload and explicit inv
 Repeated timeout followed by send and receipt proves that expiry never removes future messages.
 Existing blocking receipt remains compatible. No external transport is used.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Represent timeout as closure? **A:** No; compare exact public variants and complete payloads.
 - **Q:** Accept any completed entry? **A:** No; register an exact zero result in the fixture runner.

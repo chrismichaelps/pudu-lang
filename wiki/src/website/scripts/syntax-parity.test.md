@@ -19,3 +19,7 @@ See [[website View Syntax]].
 
 - **Q:** Generate the fixture on every run? **A:** No; it is committed. _Rationale:_ a recorded
   answer is what makes a drift visible; regenerating would follow either painter silently.
+
+## Referenced by
+
+[[Website source]]

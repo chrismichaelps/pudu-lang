@@ -27,7 +27,9 @@ does, for `convertInteger`.
 included. Narrow kinds share one sign-and-bits form, so a narrow-to-narrow
 conversion is the same value; only the test differs by kind.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** How is a value that does not fit another kind handled? **A:** The fit query answers first, and the converted value is produced only for an integer that fits.
 
 - **Q:** Why a test and a conversion rather than one call? **A:** Lowering
   builds `Some`/`None` in Core, so the C code never needs an Option's layout,

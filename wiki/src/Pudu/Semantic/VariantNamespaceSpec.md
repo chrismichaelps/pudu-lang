@@ -35,6 +35,13 @@ Keep new logic outside the existing long resolution coordinator while executing
 it through the same real runner. Source input and structured diagnostics prove
 observable policy independently of candidate storage. See [[Variant Namespace Delivery]].
 
+## Grill Log
+
+- **Q:** What diagnostic is given for an ambiguous bare variant use?
+  **A:** E2012 at the bare use, naming both distinct candidate locations.
+- **Q:** Are same-labelled variants from different owners admitted?
+  **A:** Yes, when qualified. Their owners keep them distinct, so only the bare use is ambiguous.
+
 ## Referenced by
 
 [[src/Pudu/Semantic/_MOC]] · [[Variant Namespace Delivery]] · [[Name Resolution Spec]]

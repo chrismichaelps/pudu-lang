@@ -32,7 +32,7 @@ contract. Explicitly retain pending Windows pipe evidence; no false skip of
 output, closure or instrumentation properties. Run Clang/GCC, ASan/UBSan and
 full clean gates. Fixed returned properties are not repeated independent IO.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Test only the isolated formatter? **A:** Select actual RuntimePart entries via the production dependency facade.
 - **Q:** Infer line atomicity from matching stdout? **A:** Count write/flush calls and inspect the submitted bytes.

@@ -15,3 +15,7 @@ Launches native Sign in with Apple (`ASAuthorizationAppleIDProvider` / `ASAuthor
 
 - **Q:** How are the credential fields encoded in `View.AppleAuthed(tag, ok, payload)`?
   **A:** Resolved. Tab-separated `userId\tidentityToken\tauthCode\temail\tfullName`.
+
+## Referenced by
+
+[[src/Std/_MOC]]

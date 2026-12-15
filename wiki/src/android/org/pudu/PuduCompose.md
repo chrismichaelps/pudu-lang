@@ -38,7 +38,7 @@ The system sheets of the Android host (#994): sharing a cached file, the review 
 
 Depends on ACTION_SEND, ACTION_INSERT on CalendarContract.Events, ACTION_SENDTO for `mailto:` and `smsto:`, the package manager's check that an activity handles each intent, [[PuduFiles]] for the URI, and [[PuduBridge]] for the call. Called by [[PuduBridge]]. Its counterpart on iOS is [[pudu-ios-compose]]. Program side: [[Std Mobile Compose]], [[Std Mobile System]] and [[Std Mobile Request]]. Example: [[Outbox Example]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does COMPLETED 1 mean the editor opened? **A:** An intent handed to another application does not report its outcome to this one. The program that needs the saved event must not rely on that answer on this host.
 - **Q:** Why is the file shared through a provider and not a file URI? **A:** Android refuses file URIs across applications. A provider with a read grant lets the receiving application read one named file for the length of the share.

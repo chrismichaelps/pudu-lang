@@ -272,8 +272,7 @@ Text cells and the frame text metadata change the ABI, so the revision is 9.
 
 ## Runtime revision 10 (#518)
 
-The cell gains a `character` member, so the revision is 10. [[Native Char
-Runtime]] parts follow the case parts.
+The cell gains a `character` member, so the revision is 10. [[Native Char Runtime]] parts follow the case parts.
 
 ## Runtime revision 11 (#521)
 

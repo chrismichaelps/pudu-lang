@@ -11,7 +11,7 @@ aliases: [PuduAlarm]
 
 ## Purpose and interface
 
-The broadcast receiver that posts a scheduled local notification on the Android host (#989). AlarmManager starts it when an alarm set by [[PuduNotify]] fires. It is declared in the manifest, not exported, so no other application can start it.
+The broadcast receiver that posts a scheduled local notification on the Android host (#989). AlarmManager starts it when an alarm set by [[PuduNotify]] fires. The entry point is `onReceive(Context, Intent)`, the method AlarmManager calls on receipt. It is declared in the manifest, not exported, so no other application can start it.
 
 ## Behavior
 
@@ -34,11 +34,11 @@ The broadcast receiver that posts a scheduled local notification on the Android 
 
 Depends on BroadcastReceiver, NotificationManager and the intent extras. Started by AlarmManager on behalf of [[PuduNotify]]. Declared in the manifest beside [[PuduActivity]]. Program side: [[Std Mobile Notify]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why is the receiver not exported? **A:** Only the alarms the program set should post notifications. An exported receiver would let any application post into the program's channel.
 - **Q:** Why does the receiver post rather than the alarm itself? **A:** An alarm carries no notification. The receiver builds the notification from the alarm's extras at the moment it fires.
 
 ## Referenced by
 
-[[src/android/org/pudu/_MOC]] · [[PuduNotify]] · [[PuduActivity]] · [[pudu-android-services]] · [[NATIVE-MOBILE]]
+src/android/org/pudu/_MOC · [[PuduNotify]] · [[PuduActivity]] · [[pudu-android-services]] · [[NATIVE-MOBILE]]

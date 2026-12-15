@@ -12,6 +12,8 @@ aliases: [iOS Host Capability Test]
 
 Private self-test of the capability headers of the iOS host, included once by [[iOS Host Adapter]]. The compiler stages it with the other private headers ([[Native Toolchain Host Sources]]). It runs when the environment variable `PUDU_UI_CAPABILITY_TEST` is set, acts as a person and the system would, and reports what the program made of it. It is used by the Showcase run of [[Native Showcase Example]].
 
+Also declared in the header, without a separate entry: `pudu_test_capabilities`, `pudu_report_capabilities`.
+
 ## Behavior
 
 The test runs in one fixed order, through the same paths real input takes:
@@ -45,7 +47,7 @@ The haptic line `PUDU_HAPTIC` is printed by [[iOS Host Feedback]] only when `PUD
 
 Depends on UIKit and the Objective-C runtime, and on the headers [[iOS Host Access]], [[iOS Host Feedback]], [[iOS Host Gesture]] and [[iOS Host Motion]] for the functions it calls. Included by [[iOS Host Adapter]]. Run by [[Native Showcase Example]] and by the simulator suite [[iOS Simulator Run]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why post the notifications rather than rotate the device or background the app? **A:** The test runs headless in the simulator. The notifications are the same events the system posts, so the program sees the same sequence without a device action.
 - **Q:** Why one fixed order of steps? **A:** The expected report is a sequence. A fixed order makes a changed line point at one step, where a random order would make every line depend on the others.

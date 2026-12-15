@@ -48,7 +48,7 @@ Exports:
 
 Depends on [[Std Mobile Request]] for the PICK_CONTACT, PICK_DOCUMENT, TAKE_PHOTO and RECORD instructions, and on [[Std Mobile Events]] for CONTACT_PICKED and FILED. Consumers: [[Std Mobile View]]; the iOS host [[pudu-ios-pick]]; the Android host [[PuduPick]]; the fixture [[Uses Mobile Pick]]; and the example [[Picker Example]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does one FILED event cover documents, photos and recordings? **A:** All three answer with a file the program reads with the file library. The tag says which request the file answers, so a second event type would repeat the same shape.
 - **Q:** Why is the contact picker used rather than contacts access? **A:** The person shares one contact deliberately, so the request needs no permission prompt and the program never sees the rest of the address book.

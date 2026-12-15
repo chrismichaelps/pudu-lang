@@ -52,3 +52,12 @@ dispatched here. `answer` writes one [[website Web Access]] event per request.
 
 Resolved Grill Log: `edgeCached` became `fresh`, which reads freshness from the answer rather than
 from a view the router would otherwise have to fetch.
+
+## Grill Log
+
+- **Q:** Why are static pages not part of the function's routes? **A:** Vercel serves known pages and assets from static output first, and the bounded router refuses unknown paths rather than loading the full static graph into every cold start.
+- **Q:** What cache policy applies to live package listings? **A:** A live answer uses a five-minute shared cache with a day of stale-while-revalidate, while a snapshot answer uses one minute.
+
+## Referenced by
+
+[[website Site]]

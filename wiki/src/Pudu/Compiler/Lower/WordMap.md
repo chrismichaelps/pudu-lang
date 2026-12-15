@@ -17,6 +17,13 @@ Hold operands in declaration order before CoreKeyedMethod.
 Direct calls and callable bodies share this builder. Malformed facts refuse
 at the call/reference. Native keys retain their existing canonical order.
 
+## Grill Log
+
+- **Q:** How is a method name recognized as a sparse word operation?
+  **A:** Through one lookup table from prelude name to keyed method. A name absent from the table is not a word-map method, so the caller falls through to ordinary method lowering.
+- **Q:** Which operations does the table cover?
+  **A:** Union, intersection, difference, symmetric difference, subset, disjointness, population count and members. Each name maps to exactly one keyed method.
+
 ## Referenced by
 
 [[Compiler Lower Body]] · [[Compiler Lower Intrinsic]] · [[Core Keyed Operations]]

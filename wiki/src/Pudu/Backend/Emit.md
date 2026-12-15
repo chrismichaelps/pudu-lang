@@ -17,7 +17,7 @@ allocation or source inference occurs in this facade. Source/module version and
 sites remain inputs to pure generation. Failures return data, never partial C
 or a host exception. Old recursive C emission is removed from this module.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Keep emitProgram accepting structured Core? **A:** No; explicit frame IR is the backend contract for bounded C call depth.
 - **Q:** Fall back to recursive emission on a frame fault? **A:** No; callers render the existing typed native refusal.

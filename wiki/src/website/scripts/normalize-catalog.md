@@ -16,9 +16,9 @@ only the Node standard library.
 ## Interface
 
 - `normalize-catalog.mjs <docs> <public-api> <target>` normalizes one compiler pair, which is how
-  [[website/scripts/generate-packages]] builds a package catalogue.
+  website/scripts/generate-packages builds a package catalogue.
 - `normalize-catalog.mjs <batch-directory> <target>` reads paired `doc-N.json` and `api-N.json`
-  batches written by [[website/scripts/generate-catalog]].
+  batches written by website/scripts/generate-catalog.
 
 ## Contract
 
@@ -36,3 +36,12 @@ identity, omit compiler-only metadata, and fail rather than emit a catalogue whe
 shape is absent. Rejected: merging batches without checking their versions or their pairing, which
 would turn a failed compiler run into a smaller library. [[Catalogue Normalizer Tests]] covers the
 merge, both refusals, and the single-pair interface.
+
+## Grill Log
+
+- **Q:** Which compiler fields are kept in the website catalogue? **A:** Only module, kind, name, signature, and documentation; compiler type trees and source spans stay in compiler output.
+- **Q:** Which runtime does the normalizer need? **A:** Only the Node standard library.
+
+## Referenced by
+
+[[website Site]]

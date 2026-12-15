@@ -96,7 +96,9 @@ builder from #937 still needs to invoke the registration.
 [[Backend Ledger]], [[Backend Emit Entry]], [[Native Host Compression]]; `directory`, `filepath`, `process`, `temporary`.
 Consumed by [[Pudu CLI]] and [[Backend Native Target Tests]].
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** What does a library build produce? **A:** A static library and its header, with the embedded entry, for a mobile host project.
 
 - **Q:** Why compile to an object and archive rather than one compiler call?
   **A:** A static library is an archive of objects; the archiver is the tool

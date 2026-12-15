@@ -21,6 +21,8 @@ Exports:
 - Statement & rendering builders: `sheet`, `layerOrder`, `inLayer`, `rule`, `nestedRule`, `startingStyle`, `fontFace`, `registerProperty`, `viewTransitionNavigation`, `media`, `containerQuery`, `atScope`, `supports`, `keyframes`, `quoted`, `renderStatement`, `render`, `styleElement`.
 - Moved out of this module: selector builders (`Std.Web.Style.Select`), the `Props` record (`Std.Web.Style.Props`), and `compactDecls`, `mergeSheets`, `renderDedup` (`Std.Web.Style.Merge`).
 
+Also exported, named here without a separate entry: `ch`, `lh`, `svw`, `svh`.
+
 ## Algorithm and invariants
 
 - Linear chunk-buffer emitter: the `Array[Str]` of output chunks is joined once at the root, so large stylesheets are not built by repeated string concatenation.
@@ -36,7 +38,7 @@ Exports:
 
 Depends on `Std.Html`. Consumed by Pudu web applications, component libraries, and `[[UsesWebStyleScript]]`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why model CSS declarations and values as typed Pudu sum types and functions instead of a raw CSS string macro?
   **A:** Typed constructors and sum types immediately unlock full Pudu LSP autocompletion, hover documentation, refactoring, and compile-time type checking on every property, unit, color, and selector without extending the parser grammar or coupling the compiler to CSS syntax evolution. _Rejected:_ raw CSS string interpolation, which provides zero autocompletion and fails silently at runtime.
@@ -58,4 +60,4 @@ Depends on `Std.Html`. Consumed by Pudu web applications, component libraries, a
 
 ## Referenced by
 
-[[Std/_MOC]] · [[UsesWebStyleScript]] · [[Std Web Style Select]] · [[Std Web Style Merge]] · [[Std Web Style Props]] · [[Std Web Style Property]] · [[CHANGELOG]]
+Std/_MOC · [[UsesWebStyleScript]] · [[Std Web Style Select]] · [[Std Web Style Merge]] · [[Std Web Style Props]] · [[Std Web Style Property]] · [[CHANGELOG]]

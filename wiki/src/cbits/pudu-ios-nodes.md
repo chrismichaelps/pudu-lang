@@ -19,7 +19,7 @@ Entry points and state:
 - `PUDU_UI_*` control kinds, `LABEL` (1) through `ACTIVITY` (11). `PUDU_UI_KINDS` is 12, the bound of the kind table. Kind 0 is unused.
 - `pudu_arena`: flat contiguous C array of `pudu_node_slot` structs (`__strong UIView *view`, `uint32_t kind`, `uint32_t paint`, `uint32_t flags`, `uint64_t text_hash`, `uint32_t text_len`, `uint32_t style_code`) indexed directly by node id, with zero `NSNumber` boxing or `NSMutableArray` overhead. A removed or empty slot has `view == nil`.
 - `pudu_node_id(reader)`: reads one node id from the stream and returns it only when that node exists (`node < pudu_arena_cap && pudu_arena[node].view != nil`).
-- `pudu_node_view(node)` / `pudu_node_scrolls(node)`: O(1) direct C struct accessors for a live node's view and scroll status.
+- `pudu_node_view(node)` / `pudu_node_scrolls(node)`: direct C struct accessors for a live node's view and scroll status.
 - `pudu_nodes_snapshot()` / `pudu_kinds_snapshot()`: on-demand `NSArray` views used only by self-test helpers, never on the render hot path.
 
 ## Behavior
@@ -41,7 +41,7 @@ Entry points and state:
 
 Depends on UIKit for the node types, on [[iOS Host Stream]] for the reader, `pudu_word` and `pudu_stream_defect`, and on the instruction spelling of [[Std Mobile Stream]]. Included by [[iOS Host Adapter]], and by the capability headers [[pudu_ios_navigation.h]] and [[pudu_ios_refresh.h]], which read node ids and kinds for their own instructions. It is staged beside the host translation unit ([[Native Toolchain Host Sources]]) and listed in the Cabal source list ([[pudu-cabal]]).
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why move the codes and node table out of the host file? **A:** Capability headers need to read node ids and kinds for their own instructions; sharing them keeps each instruction's handler beside its capability and the host file under the size limit.
 - **Q:** Why do removed slots hold `NSNull` rather than being deleted? **A:** The node id is the index a later stream names. Keeping the slot lets a reference to a removed node be refused as never created, and lets CREATE reuse the same index.

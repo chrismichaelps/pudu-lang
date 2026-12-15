@@ -47,7 +47,9 @@ its sign; an infinite result is not a number.
   rounding, locale-independent) before falling back to a 128-byte stack buffer
   with `strtod` (allocating on the heap only for inputs longer than 119 bytes).
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Which radixes does reading an integer from text accept? **A:** Base 10 or any radix from 2 to 36.
 
 - **Q:** Why a validity test and a separate read? **A:** Lowering builds
   `Some`/`None` in Core from the two, so no C code has to know an Option's

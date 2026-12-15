@@ -22,7 +22,7 @@ essential instructions on Android:
 - `inputMode(view, keyboardKind, returnKey, secure, autocap)`: sets `InputType`, `EditorInfo.IME_ACTION_*`, and password transformation on `EditText`.
 - `announce(message)` & `a11yQuery(tag)`: calls `announceForAccessibility` and reports reduced-motion, bold-text, touch-exploration, and `fontScale` via event 64 (`A11Y_STATE`).
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a separate helper class instead of expanding `PuduBridge.java`? **A:** Keeps `PuduBridge.java` compact and isolates system-service imports (`SharedPreferences`, `AccessibilityManager`, `Currency`).
 

@@ -14,6 +14,11 @@ partial-value refusal of `fromBytes`; select with NaN masks, threshold masks, po
 accumulating scatter-add and its refusals, interleaving and its mismatch refusal, PCM16 clamping,
 rounding and NaN silence, and integer conversion with its refusals. Prints `lanes: ok`.
 
+## Grill Log
+
+- **Q:** Why golden values rather than tolerance checks? **A:** Each operation is pinned to exact expected values, including signed zeros and NaN behavior, so a change in lane semantics shows as a changed value.
+- **Q:** Why a single success line? **A:** The gate reads `lanes: ok` as the signal. Each refusal is asserted on its own, so the line is reached only when every check holds.
+
 ## Referenced by
 
 [[Lanes Gate]]

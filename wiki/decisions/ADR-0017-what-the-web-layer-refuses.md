@@ -3,7 +3,7 @@ type: decision
 status: ACCEPTED
 date: 2026-09-02
 tags: [decision, stdlib, http, security, web]
-aliases: [ADR-0017-what-the-web-layer-refuses]
+aliases: [ADR-0017-what-the-web-layer-refuses, ADR-0017 What the Web Layer Refuses]
 ---
 
 # ADR-0017: What the Web Layer Refuses

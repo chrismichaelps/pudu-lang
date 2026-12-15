@@ -74,6 +74,15 @@ Admit an array as the native-result component only when a returned-run contract 
 
 Lower checked bare None as a zero placeholder at the pointee type. Its explicit absence flag drives ABI pointer generation and avoids a mutable place read.
 
+## Grill Log
+
+- **Q:** Why does a handle result cross only when its declaration says what it transfers?
+  **A:** Ownership of a handle must be settled by the declaration. A handle result without a stated transfer is refused rather than guessed, so the lowering never decides who releases the handle.
+- **Q:** What limits a record crossing?
+  **A:** Its fields must be numbers, Bool, text, or such a record, and the record holds between one and thirty-two fields. Bytes and handles do not appear inside a crossing record.
+- **Q:** Why does a retained method capture the evaluated token?
+  **A:** It matches a retained ordinary member, which captures its receiver. The token is evaluated once when the method value is built, not on every call.
+
 ## Referenced by
 
 [[Compiler Lower Primitive]] · [[Native Foreign Call Sites]]
@@ -108,8 +117,7 @@ refusals.
 
 `lowerQualifiedForeignCall :: (LowerState -> Located Expression -> Lowered) -> LowerState -> Span -> Text -> Text -> [Located Expression] -> Maybe Lowered`
 
-Resolved Grill Log: **Q:** Resolve the qualifier here? **A:** No; [[Compiler
-Lower State]] owns qualifier scopes, and a local named like the qualifier
+Resolved Grill Log: **Q:** Resolve the qualifier here? **A:** No; [[Compiler Lower State]] owns qualifier scopes, and a local named like the qualifier
 shadows it before this module is asked. _Rejected:_ a second qualifier table.
 
 ### Split callback placement Grill Log resolved

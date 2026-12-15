@@ -3,7 +3,7 @@ type: module
 path: "@root/src/Pudu/Type/Check/Foreign.hs"
 fidelity: Active
 domain: "[[Pudu Type]]"
-subsystem: "[[Type System]]"
+subsystem: "Type System"
 grammar: "[[grammar/haskell]]"
 depth_score: 0.5
 depth_status: MEDIUM

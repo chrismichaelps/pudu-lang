@@ -17,20 +17,12 @@ methods; IPC dispatch for success, decode paths, handler failure, scope refusal,
 foreign origin, malformed JSON, preflight and unknown commands; generated TypeScript; event
 records; bridge configuration; Ed25519 signatures and key files; and patches.
 
+## Grill Log
+
+- **Q:** Why check window, capability and routing behavior without a native display? **A:** Window argument refusal, capability scopes, deny precedence, event folding and per-window routing are decided by the module itself. A late event for a released view produces no frontend command, and that is checked the same way.
+- **Q:** Why pin refusal words and the content-rule delta? **A:** Both refusal words must decode to their typed Refused errors, and an unknown word still decodes as a Platform refusal. The content-rule JSON fixes case-sensitive literal glob matching across native platforms, so its delta is inspected explicitly.
+- **Q:** Why exercise the OS integrations here? **A:** Tray, shortcut, system, window vibrancy and the IPC middleware and raw post are all reached by one check set, so a regression in any of them fails the same tally.
+
 ## Referenced by
 
 [[Desktop Webview Gate]]
-
-Resolved Grill Log: exercise window argument refusal, capabilities including scopes and deny
-precedence, event folding and per-window event routing without a native display.
-
-Resolved Grill Log: late inspector/drop events for a released view produce no frontend commands.
-
-Resolved Grill Log: assert data-clear success and asynchronous failure record decoding.
-
-Resolved Grill Log: inspect the content-rule JSON delta that explicitly fixes case-sensitive literal glob matching across native platforms.
-
-Resolved Grill Log: assert both refusal words decode to their typed `Refused` errors and an unknown
-word still decodes as a Platform refusal.
-
-Resolved Grill Log: exercise [[Std Desktop Tray]], [[Std Desktop Shortcut]], [[Std Desktop System]] (notifications, clipboard, power monitoring, multi-monitor display parsing), [[Std Desktop Window]] vibrancy, [[Std Desktop Ipc]] `withMiddleware` and `postRaw`, and all 8 OS integration events (135/135 assertions).

@@ -9,7 +9,7 @@ aliases: [Compiler Lower Convert]
 
 ## Purpose and interface
 
-`lowerConvertInteger` lowers `convertInteger[T](value)` when the name is the
+`lowerConvertInteger` lowers `convertIntegerT` when the name is the
 prelude's. The value runs into a local; then `CoreIntegerFits` picks
 `Some(CoreIntegerConvert value)` or `None`, at the Option type the checker gave
 the call.
@@ -36,6 +36,15 @@ the call.
 `lowerCharFromCode` puts the code in a local, tests 0 through 0x10FFFF outside
 the surrogates, and builds `Some(CoreCharOfCode code)` or `None`.
 
+## Grill Log
+
+- **Q:** Why is the operand bound to a local before the fit test?
+  **A:** The argument runs once. The fit test and the conversion both read the bound local, so the value is not evaluated twice.
+- **Q:** Is the fit test skipped when the source kind always fits the target?
+  **A:** Yes. `fitsWithin` lets `select` emit `Some` of the conversion directly, with no test and no `None` branch.
+- **Q:** How are runtime-carried alternatives handled?
+  **A:** `mapRuntimeChoice` dispatches over the held alternatives first and calls `select` on each, so the fit decision is made for the value actually held.
+
 ## Referenced by
 
 [[Compiler Lower Body]] · [[src/Pudu/Compiler/_MOC]]
@@ -56,5 +65,5 @@ existing bounds check yields None.
 ## Always-fitting conversions (#1004)
 
 - `fitsWithin source target` holds when every value of the source kind is a value of the target kind (an unbounded target holds every kind).
-- `convertInteger[T](value)` whose operand kind fits within `T` lowers to `Some` of the widened value, with no bounds test and no held local.
-- `lowerFittingUnwrap`: `Option.unwrapOr(convertInteger[T](value), fallback)`, called bare or through a module qualifier, lowers with no intermediate `Option` box whenever both operand and result are fixed integer types. When `fitsWithin source target` holds, it runs the operand, then the fallback, and answers the widened operand. When the conversion narrows, it runs the operand into a local, runs the fallback into a local, and uses `CoreIfValue (CoreIntegerFits target value) (CoreIntegerConvert target value) fallback`, preserving strict left-to-right evaluation without heap allocation.
+- `convertIntegerT` whose operand kind fits within `T` lowers to `Some` of the widened value, with no bounds test and no held local.
+- `lowerFittingUnwrap`: `Option.unwrapOr(convertIntegerT, fallback)`, called bare or through a module qualifier, lowers with no intermediate `Option` box whenever both operand and result are fixed integer types. When `fitsWithin source target` holds, it runs the operand, then the fallback, and answers the widened operand. When the conversion narrows, it runs the operand into a local, runs the fallback into a local, and uses `CoreIfValue (CoreIntegerFits target value) (CoreIntegerConvert target value) fallback`, preserving strict left-to-right evaluation without heap allocation.

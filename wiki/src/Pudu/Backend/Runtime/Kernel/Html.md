@@ -21,7 +21,9 @@ The walk uses an explicit heap stack of child-list frames rather than recursion,
 - The first capacity is the length the same thread rendered last plus an eighth, at least 256 bytes. At the end, a quarter or more of unused capacity is returned to the allocator.
 - Void elements are recognised by grouping the names by length, so no per-name length is computed.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Is page nesting limited by the C stack? **A:** No. The walk uses an explicit heap stack, so nesting depth is bounded by memory rather than by the C call stack.
 
 The tree stays the page's representation because the UI and bounded rendering modules build and match its variants; the kernel removes the per-piece strings and the final join instead. [[Native Aggregate Emission]]
 

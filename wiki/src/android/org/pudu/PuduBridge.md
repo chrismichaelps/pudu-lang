@@ -51,7 +51,7 @@ static void scrollCover(View view, float height)
 
 Called by [[pudu-android-host]], [[pudu-android-routes]], [[pudu-android-services]] and [[pudu-android-capabilities]]. Forwards to [[PuduSystem]], [[PuduNavigator]], [[PuduTabs]], [[PuduFetch]], [[PuduActivity]] and the service classes. Program side: [[Std Mobile Stream]], [[Std Mobile System]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does the bridge pass a style code and not a dialog? **A:** The bridge stays a thin JNI surface. The style's geometry belongs to the navigator, so one `styled` method serves the stack and the tabs.
 - **Q:** Why does the bridge not check the URL? **A:** The check belongs with the platform lookup in [[PuduSystem]], which knows whether an application claims the URL. A check here would duplicate that lookup.

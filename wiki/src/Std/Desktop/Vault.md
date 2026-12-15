@@ -41,3 +41,14 @@ Exports:
 ## Dependencies and consumers
 
 Uses [[Eval Vault]], [[Std Process]], [[Std Env]], [[Std Hex]], [[Std Path]], and [[Std Io]].
+
+## Grill Log
+
+- **Q:** Is the secure store used when the OS does not provide one?
+  **A:** The availability check reports it, so a caller can choose a fallback rather than assume encryption is present.
+- **Q:** What key identifies a stored secret?
+  **A:** The pair `(service, account)`, so one secret per application and identity.
+
+## Referenced by
+
+[[src/Std/_MOC]]

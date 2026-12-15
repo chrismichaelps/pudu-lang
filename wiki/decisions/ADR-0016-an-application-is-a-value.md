@@ -3,7 +3,7 @@ type: decision
 status: ACCEPTED
 date: 2026-09-02
 tags: [decision, stdlib, application, framework, wiring, lifecycle]
-aliases: [ADR-0016-an-application-is-a-value]
+aliases: [ADR-0016-an-application-is-a-value, ADR-0016 An Application Is a Value]
 ---
 
 # ADR-0016: An Application Is a Value

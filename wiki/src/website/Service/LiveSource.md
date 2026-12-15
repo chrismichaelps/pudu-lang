@@ -39,3 +39,7 @@ Revalidation is conditional (#369): the entity tag remembered with an answer is 
 
 Resolved Grill Log: 200, 304, and 404 speak for a repository; every other status is GitHub being
 unable to say and never replaces a remembered answer.
+
+## Referenced by
+
+[[src/website/Function]] · [[src/website/Service/LivePackages]] · [[Website source]] · [[src/website/test/LivePackages]]

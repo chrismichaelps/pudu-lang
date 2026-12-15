@@ -76,4 +76,4 @@ length at the foreign call site.
 
 ## Referenced by
 
-[[test gates]] · [[Pudu Lint Config]] · [[Pudu CLI Lint]]
+test gates · [[Pudu Lint Config]] · [[Pudu CLI Lint]]

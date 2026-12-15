@@ -15,6 +15,11 @@ window. The output is the same on every target because settings are checked befo
 is looked up. In a private temporary root, require `desktopConfigure` called with a Float density
 to fail type checking with a positioned E3001. Check the fixture's formatting.
 
+## Grill Log
+
+- **Q:** Does the refusal output depend on the target? **A:** No; settings are checked before any window is looked up, so the output is the same on every target.
+- **Q:** Is a Float density accepted by desktopConfigure? **A:** No; it must fail type checking with a positioned E3001.
+
 ## Referenced by
 
 [[Repository Gates]] · [[Eval Desktop]]

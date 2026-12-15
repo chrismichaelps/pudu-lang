@@ -39,3 +39,7 @@ sets and resolved reference identity through the compiler.
 
 Requires [[Compiler Pipeline]], [[Name Resolution]] and [[Resolve Reflection]].
 Referenced by [[src/Pudu/Semantic/_MOC]] and the full test runner.
+
+## Referenced by
+
+[[Semantic Module Map]]

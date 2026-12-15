@@ -43,3 +43,14 @@ Exports:
 ## Dependencies and consumers
 
 Uses [[Std Desktop Device]], [[Std Desktop Vault]], [[Std Fs]], [[Std Io]], [[Std Json]], and [[Std Path]]. Consumed by [[Std Desktop Lifecycle]] and desktop applications.
+
+## Grill Log
+
+- **Q:** Where is a preference kept?
+  **A:** In one of two places chosen per value: plain JSON preferences, or the encrypted OS vault. Each value is kept in exactly one of them.
+- **Q:** Does removing an absent key fail?
+  **A:** No. Removing a key that is already absent succeeds.
+
+## Referenced by
+
+[[src/Std/_MOC]]

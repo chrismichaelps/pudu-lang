@@ -11,7 +11,9 @@ Export the family's runtime parts and their prerequisites.
 
 SHA-256 and SHA-512 over a byte view with an incremental state, and the digest kernel that selects an algorithm by number.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** How is the digest algorithm chosen? **A:** The digest kernel selects SHA-256 or SHA-512 by number, sharing one incremental state.
 
 The incremental state serves the keyed digest and key derivation without copying messages.
 

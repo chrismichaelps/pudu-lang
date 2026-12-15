@@ -26,3 +26,7 @@ See [[website Web Routes]] · [[website Web Dynamic]] · [[src/website/_MOC]].
 
 Resolved Grill Log: the router decides which tab is asked for and renders views; where the data comes
 from is the caller's `detail`, so no GitHub or file-system policy lives here.
+
+## Referenced by
+
+[[Pudu Website Architecture]] · [[Website Dynamic Routes]] · [[src/website/Web/Routes]] · [[Website source]]

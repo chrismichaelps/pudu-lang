@@ -3,7 +3,7 @@ type: decision
 status: Withdrawn
 date: 2026-08-25
 tags: [decision, paradigm, proposal]
-aliases: [ADR-0008, Protocol Oriented Typestate, Typestate]
+aliases: [ADR-0008, Protocol Oriented Typestate, Typestate, "ADR-0008 Protocols, not classes: making a value's state part of its type"]
 ---
 
 # ADR-0008 — Protocols, not classes: making a value's state part of its type
@@ -396,4 +396,4 @@ answered.
 
 ## Referenced by
 
-[[decisions/_MOC]] · [[grammar/pudu]] · [[architecture/SEMANTICS]] · [[ADR-0003]] · [[Std Iter]]
+[[decisions/_MOC]] · [[grammar/pudu]] · [[architecture/SEMANTICS]] · [[ADR-0003 Ownership and Resource Safety]] · [[Std Iter]]

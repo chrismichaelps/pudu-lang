@@ -3,7 +3,7 @@ type: decision
 status: ACCEPTED
 date: 2026-09-19
 tags: [decision, language, ranges, diagnostics]
-aliases: [ADR-0023-bounded-range-extent]
+aliases: [ADR-0023-bounded-range-extent, ADR-0023 A Range Has an Extent Only When Bounded]
 ---
 
 # ADR-0023: A Range Has an Extent Only When Bounded

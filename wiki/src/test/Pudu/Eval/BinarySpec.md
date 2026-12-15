@@ -16,7 +16,7 @@ Check every strict truncation of a generated encoding, fixed malformed tags/flag
 name indices and duplicate fields, nesting at 512/513, trailing bytes and invalid writer inputs.
 Independent golden bytes pin the little-endian integer and floating representation.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Compare floating values with Eq? **A:** No; NaNs are unequal and signed zeros equal.
   Canonical bytes plus independent golden bit patterns protect the actual representation.

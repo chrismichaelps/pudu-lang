@@ -3,7 +3,7 @@ type: decision
 status: ACCEPTED
 date: 2026-09-15
 tags: [decision, language, ownership, mutation, references]
-aliases: [ADR-0022-lending-a-place]
+aliases: [ADR-0022-lending-a-place, ADR-0022 Lending a Place]
 ---
 
 # ADR-0022: Lending a Place

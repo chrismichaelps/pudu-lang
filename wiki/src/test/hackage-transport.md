@@ -18,7 +18,7 @@ augmentation. A repeated invocation must produce identical configuration.
 A missing configuration must be created correctly by Cabal. Temporary files are always removed.
 Malformed scalar configuration must fail without changing the original file.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Test a copied command? **A:** No; execute the exact workflow command so configuration
   syntax drift fails this focused test.

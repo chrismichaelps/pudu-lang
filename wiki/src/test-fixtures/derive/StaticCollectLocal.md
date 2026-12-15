@@ -12,11 +12,15 @@ aliases: [Static Collect Local Fixture]
 Define and request a local aggregate strategy whose collect discards a generic optional result.
 The selected element capability still runs. The entry returns an empty diagnostic string.
 
-## Algorithm and resolved Grill Log
+## Algorithm
 
 Run the derive, print its expansion, remove the local strategy and request, and compile that
 ordinary expanded Pudu source. Both evaluators must return the same value without diagnostics.
 This verifies generic owner selection survives printing without broadening index syntax.
+
+## Grill Log
+
+- **Q:** Why compile the expansion without the local strategy? **A:** The expansion must stand as ordinary source, so the derive output is checked on its own. Both evaluators must return the same value without diagnostics.
 
 ## Referenced by
 

@@ -15,3 +15,7 @@ Performs on-device image resizing, rotation, flipping, and JPEG/PNG compression 
 
 - **Q:** What happens when `width` or `height` is `0u32`?
   **A:** Resolved. `0u32` preserves the original dimension (or scales proportionally when the other axis is non-zero).
+
+## Referenced by
+
+[[src/Std/_MOC]]

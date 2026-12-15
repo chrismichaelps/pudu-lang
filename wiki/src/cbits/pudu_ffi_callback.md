@@ -20,7 +20,7 @@ Decode native arguments into the interpreter bridge's scalar channels.
   clean (#1191).
 - No function reads the mark. The scope change is the only reset.
 
-## Resolved Grill Log
+## Grill Log
 
 - Q: why clear on scope change rather than when the caller reads it?
   A: every call already changes scope on entry and exit, so no caller can

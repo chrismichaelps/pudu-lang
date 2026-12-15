@@ -34,7 +34,7 @@ Counts, as JSON: `port`, `profile`, `limited` and `revalidated`.
 
 Node built-ins only. Used by [[iOS Simulator Run]] through `withFetchServer`, and by the Remote example [[Native Remote Example]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why count revalidations on the server? **A:** The platform's protocol cache is the component that revalidates. Only the server can show that the conditional request was sent and answered 304.
 - **Q:** Why write the counts after every request? **A:** The simulator run reads the file after the app exits, so every served request must already be recorded.

@@ -91,4 +91,4 @@ session ownership.
 
 ## Referenced by
 
-[[Native Application UI]] · [[Std Ui Canvas]] · [[Stdlib MOC]] · [[Uses Ui Desktop]] · [[Launch Ui Desktop]] · [[Std Ui Accessible]]
+[[Native Application UI]] · [[Std Ui Canvas]] · Stdlib MOC · [[Uses Ui Desktop]] · [[Launch Ui Desktop]] · [[Std Ui Accessible]]

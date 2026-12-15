@@ -11,7 +11,9 @@ Export the family's runtime parts and their prerequisites.
 
 Stream endpoints behind their tokens: listening, accepting, connecting, sending every byte, receiving up to a count, ending the sending side, naming the peer and the local port, and closing, as `Pudu.Eval.Socket` answers them.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Do stream endpoints share the open-file token numbering? **A:** No. Endpoints are numbered from one in their own run, as the interpreter's socket store numbers them.
 
 - Share the open-file tokens? No: endpoints are numbered from one in their own run, as the interpreter's socket store numbers them.
 - Block the whole program while one endpoint waits? No: every descriptor is non-blocking and a wait gives up the run gate until the descriptor is ready or the budget ends.

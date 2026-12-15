@@ -24,6 +24,15 @@ and one expression shape per family.
 
 Resolved Grill Log: the `KernelUrlEncode` name is one closed kernel, so lowering and emission stay exhaustive for `urlEncodeComponent` (issue #1007).
 
+## Grill Log
+
+- **Q:** Why does a test kernel exist separately from value kernels?
+  **A:** A test kernel answers whether the read beside it may run, so a guard is itself a kernel. The read is only emitted when the test holds.
+- **Q:** How do the Json and Html kernels name their variants?
+  **A:** By the integer indexes of the variants, in declaration order, as the kernel's comment states. Reordering those variants in the source would change the kernel's meaning, so both sides must follow the same order.
+- **Q:** Why are the regex match test and the capture-slot kernel separate kernels?
+  **A:** A test needs only to know whether a match exists, while the capture form also reports the slots. Keeping them apart lets the test path skip slot bookkeeping.
+
 ## Referenced by
 
 [[Core IR]] · [[Core Frame IR]] · [[Compiler Lower Kernel]] · [[Backend Emit Kernel]] · [[Native Builtin Kernels]]

@@ -62,7 +62,7 @@ and settled-constant checks are pure. Three cases build a desktop target through
 [[Backend Desktop Target]], [[Backend Toolchain]], [[Backend Emit]]. Consumed by
 [[Repository Test Runner]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why test candidate lists as names alongside real builds? **A:** The list
   is pure and runs on any machine. The compiler cases build against a scratch

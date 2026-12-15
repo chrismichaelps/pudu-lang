@@ -27,7 +27,7 @@ HTML hostile labels cannot terminate embedded JSON or become executable markup.
 CLI success emits parsable JSON and offline HTML; invalid flags/profiles and
 source/profile destination collisions fail without replacing input files.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Test only implementation-shaped snapshots? **A:** No; independent
   small graph oracles and deliberately different allocation columns establish

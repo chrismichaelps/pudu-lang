@@ -37,7 +37,7 @@ Private accessibility and context-menu implementation of the iOS host, included 
 
 Depends on UIKit for the traits and the context-menu interaction, and on the Objective-C runtime for the associated menu. Depends on [[iOS Host Events]] for the PICKED queue. Included by [[iOS Host Adapter]]. Its instructions are encoded by [[Std Mobile Stream]] from [[Std Mobile Access]] and [[Std Mobile Feedback]], and its self-test is run by [[iOS Host Capability Test]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does a menu report a choice rather than run a closure? **A:** The program owns every effect. A choice returns as an event to the one loop that handles the program, the same path a tap takes.
 - **Q:** Why guard two traits on iOS 17? **A:** The traits are absent on earlier systems. An availability check keeps one stream valid on every version, where a missing trait would otherwise be a silent gap.

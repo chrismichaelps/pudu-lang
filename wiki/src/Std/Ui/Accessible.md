@@ -61,4 +61,4 @@ Integer fields of a record are read by `Std.Num.parseInt` with this module's own
   tree searched every seen node per record (#414). A set of seen nodes answers.
 ## Referenced by
 
-[[Std Ui Desktop]] · [[Std Ui Layout]] · [[Pudu Desktop Access]] · [[Uses Ui Accessible]] · [[Stdlib MOC]]
+[[Std Ui Desktop]] · [[Std Ui Layout]] · [[Pudu Desktop Access]] · [[Uses Ui Accessible]] · Stdlib MOC

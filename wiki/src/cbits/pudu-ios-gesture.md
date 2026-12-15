@@ -12,6 +12,8 @@ aliases: [iOS Host Gesture]
 
 Private gesture implementation of the iOS host, included once by [[iOS Host Adapter]]. The compiler stages it with the other private headers ([[Native Toolchain Host Sources]]). It owns the GESTURES instruction, the attachment of UIKit recognizers to a control, and the GESTURED event each recognizer reports. The header handles one instruction of [[Std Mobile Stream]], GESTURES (27), and the event kind GESTURED (9) of [[Std Mobile View]].
 
+Also declared in the header, without a separate entry: `pudu_gesture_fire`, `pudu_gesture_phase`, `pudu_gestures_attach`, `pudu_hit_slop_set`.
+
 ## Behavior
 
 - GESTURES names a node, the tag its events report, and a mask. The mask bits are 1 long press, 2 pan, 4 pinch, 8 rotation and 16 swipe, the bits of [[Std Mobile Gesture]].
@@ -38,7 +40,7 @@ Private gesture implementation of the iOS host, included once by [[iOS Host Adap
 
 Depends on UIKit and the Objective-C runtime for the attached recognizers, and on [[iOS Host Events]] for the queue. Included by [[iOS Host Adapter]]. Its instruction is encoded by [[Std Mobile Stream]], its values decoded by [[Std Mobile Gesture]] through [[Std Mobile View]], and its self-test is run by [[iOS Host Capability Test]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** How is recognition tested without synthetic touches? **A:** Recognizers and the self-test report through one fire path, so the test covers the queue and Pudu decoding; UIKit's own recognition is not re-tested. _Rejected:_ injecting touch events, which would test the simulator's input path rather than this header.
 - **Q:** Why round to whole points and thousandths here? **A:** The program reads integers. Rounding happens once at the host's edge, so no float crosses the boundary. See [[Std Mobile Gesture]].

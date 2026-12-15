@@ -20,6 +20,9 @@ Exports:
 - `speak(tag: UInt32, text: Str, language: Str, rate: Int) -> Bytes`: speaks the text. The rate is a percent where 100 is normal. An empty language tag selects the device's language. `SPOKE` answers when speech ends.
 - `hush() -> Bytes`: stops speech. The utterance that was interrupted answers `SPOKE` with `false`.
 - `pickImage(tag: UInt32) -> Bytes`: shows the platform photo picker. `IMAGE_PICKED` answers.
+- `play(tag: UInt32, source: Str, looping: Bool) -> Bytes` and `stop(tag: UInt32) -> Bytes`: sound playback, described under Web, video and audio below.
+- `seek(node: UInt32, millis: UInt32) -> Bytes`: seeks a video node to `millis` milliseconds.
+- `volume(node: UInt32, permille: UInt32) -> Bytes`: sets a video node's volume in permille, from `0u32` muted to `1000u32` full. Larger values are clamped to 1000.
 
 ## Behavior
 
@@ -50,7 +53,7 @@ Exports:
 
 Depends on [[Std Mobile Request]] for the BROWSE, SPEAK, HUSH and PICK_IMAGE instructions, and on [[Std Mobile Events]] for BROWSED, SPOKE and IMAGE_PICKED. Consumers: [[Std Mobile View]]; the iOS host [[pudu-ios-media]]; the Android host [[PuduMedia]]; the fixture [[Uses Mobile Services]]; and the example [[Toolbox Example]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why is the picked image a copied file path rather than bytes? **A:** Images are megabytes, and the stream carries words and short text. The copy lives in the temporary directory, which the platform may clear, so the program reads it promptly.
 - **Q:** Why does each request get exactly one answer? **A:** A program waiting on a tag must never wait forever. A browser that is dismissed, a speech that is interrupted, and a cancelled picker each answer.

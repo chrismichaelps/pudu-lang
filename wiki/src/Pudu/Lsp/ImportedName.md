@@ -47,6 +47,11 @@ importedEntry  :: Analysis -> ExportedName -> Maybe DocEntry
 - Do not answer a local, parameter, or declaration of this module that shares a name with an
   import.
 
+## Grill Log
+
+- **Q:** How is a qualifier matched to its module?
+  **A:** By the last segment of the import's path or by its alias, read from the parsed imports. A qualifier that binds nothing answers nothing.
+
 ## Referenced by
 
 [[src/Pudu/Lsp/_MOC]] · [[Lsp Definition]] · [[Lsp Hover]]

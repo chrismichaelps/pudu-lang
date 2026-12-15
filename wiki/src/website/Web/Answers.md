@@ -14,3 +14,12 @@ its own missing page.
 
 Resolved Grill Log: one translation from application failures to HTTP, so a new failure is handled
 everywhere at once. _Rejected:_ handlers answering responses (the application would depend on HTTP).
+
+## Grill Log
+
+- **Q:** Which outcome is an unknown server failure shown as? **A:** A 500 page that names no internals.
+- **Q:** Does the application decide on HTTP responses? **A:** No; one translation maps application failures to HTTP, so the application does not depend on HTTP.
+
+## Referenced by
+
+[[website Site]]

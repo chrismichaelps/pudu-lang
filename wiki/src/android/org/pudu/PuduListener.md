@@ -42,7 +42,7 @@ Kinds reported:
 
 Depends on [[PuduBridge]], which owns the `quiet` flag, the tag lookup `tagOf`, and the event sink `event`. The kinds mirror the event codes of [[Std Mobile Events]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Consume the editor action after reporting? **A:** No. Returning `false` keeps `Done` closing the keyboard and `Next` moving focus as the platform does. _Rejected:_ returning `true` and re-implementing keyboard dismissal.
 

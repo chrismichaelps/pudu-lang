@@ -17,15 +17,7 @@ trait methods, implementations, and overloads remain visible at one stable canon
 part of the path so `stage` the function and `Stage` the type cannot collide on a case-insensitive
 filesystem. Module and symbol pages also open with the shared page banner.
 
-Each declaration starts with its source-derived signature. A concise kind explanation and a
-conditional signature guide explain arrows, references, mutable references, type arguments,
-`Option`, and `Result` only when those forms occur. This teaches the notation without inventing
-parameter meaning that the current documentation schema does not carry.
-
-Both explanations read from module-scope constant tables: `KIND_EXPLANATIONS` maps a plainly
-written kind to its sentence, and `SIGNATURE_NOTES` pairs each signature marker with the note it
-earns, walked in the order a reader meets them. A method's kind names the type or trait it belongs
-to, so those two stay prefix tests rather than table entries.
+Each declaration starts with its source-derived signature, shown as `name: signature` when one exists. `lifecycleNote` adds the `since` version and stability as a metadata line, and `providerNote` adds a sentence only for trait-method kinds, chosen by prefix test on the kind: a trait's required method, or one implementation of a trait method for a type. Every other kind is written in full beside the signature and earns no sentence.
 
 Documentation prose is rendered by the shared Markdown pipeline (`View.Markdown`), which turns the
 exporter's untouched lines into paragraphs, examples, section headings, and cross-reference lists. The view adds no
@@ -44,3 +36,12 @@ Summaries and documentation lines are the source's Markdown and render through
 [[website View MarkdownInline]], so a code span written in a doc comment reads as code rather than as
 backticks; every piece is still a text node. A symbol page's description, which a search engine
 shows as text, takes the summary with its markup removed.
+
+## Grill Log
+
+- **Q:** Can a module disappear from the library map? **A:** No; a catalogue module no section reaches is listed under Other.
+- **Q:** Why is the kind part of the symbol path? **A:** So a function and a type with the same name cannot collide on a case-insensitive filesystem.
+
+## Referenced by
+
+[[website Site]]

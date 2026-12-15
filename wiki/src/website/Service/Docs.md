@@ -21,3 +21,12 @@ unreadable directory or an empty one is `DocsUnreadable` and stops the site from
 Resolved Grill Log: a table of contents file was rejected in favour of the ordering number, because
 two files that must agree drift and a page added without its table entry would be invisible.
 Parsing was kept out of the service so the dependency rule in [[architecture/WEBSITE]] holds.
+
+## Grill Log
+
+- **Q:** Why is there no table of contents file for the pages? **A:** Two files that must agree drift, and a page added without its entry would be invisible; the numeric prefix orders pages instead.
+- **Q:** Is the page address tied to its file name? **A:** No; the number is left out of the address, so a page can move without its address changing.
+
+## Referenced by
+
+[[website Site]]

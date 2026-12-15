@@ -24,6 +24,7 @@ Exports:
 - `copy(text: Str) -> Bytes`: a commit that places the text on the system clipboard. It reports nothing.
 - `paste(tag: UInt32) -> Bytes`: a commit that reads the system clipboard. The answer is `Pasted(tag, text)`.
 - `statusBar(style: Bar, hidden: Bool) -> Bytes`: a commit that sets the status bar style and whether it is hidden. It reports nothing.
+- `printHtml(jobName: Str, html: Str) -> Bytes`: a commit presenting the platform print sheet for `html` under `jobName`.
 
 ## Behavior
 
@@ -55,7 +56,7 @@ Exports:
 
 Depends on [[Std Mobile Stream]] for the OPEN, SHARE, COPY, PASTE and STATUS instructions. Consumers: [[Std Mobile View]], which decodes the `Opened`, `Shared` and `Pasted` events; the host [[iOS Host System]] and the Android host [[PuduSystem]]; the example [[Services Example]]; and the fixture [[Uses Mobile System]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why commits rather than view nodes? **A:** A system request is a one-shot effect with a reported outcome, as an alert is. A node would stay in the tree after the request finished, and a status bar setting has no place in a tree at all. _Rejected:_ a view node per request, which would need the program to remove each one after its answer.
 - **Q:** Why does Android report that a share was shown rather than that it was shared? **A:** The platform's chooser does not report which target the person picked or whether they finished, so the host cannot see the outcome. Android reports `Shared(tag, true)` once the chooser opens. iOS reports the completion of its share controller, which does carry the outcome. A program that needs the exact result must not rely on the Android answer.
@@ -91,7 +92,7 @@ Hosts for the sheets: [[pudu-ios-compose]] and [[PuduCompose]].
 - Programs keep the text small: a few kilobytes of ids and positions, not data. Android saves the text in the activity's saved state, which the platform limits in size.
 - The text is not written to [[Std Mobile Storage]]. Storage outlives a person quitting the program, and restoration must not.
 
-## Resolved Grill Log (#1098)
+### Grill Log (continued)
 
 - **Q:** Why not reuse Storage.write? **A:** Storage outlives a person quitting; restoration must not, so a fresh start stays fresh. The platform paths keep that distinction.
 - **Q:** Why a text and not structured state? **A:** The program owns its encoding; the host only carries bytes it never reads, as for links and pastes.
@@ -101,7 +102,7 @@ Hosts for the sheets: [[pudu-ios-compose]] and [[PuduCompose]].
 
 - `immersive(on: Bool) -> Bytes`: IMMERSIVE 151 with the flag. With `on` true the platform hides the system bars (the status bar, the home indicator and the navigation bar) and keeps edge gestures for the program: on iOS every edge is deferred, and on Android the transient bars return on a swipe. With `on` false the platform's bars come back and the status bar is the one the program last set with `statusBar` (STATUS 50). It reports nothing. It is a standing setting, like `keep` and `statusBar`.
 
-### Resolved Grill Log (#1102)
+### Grill Log (continued)
 
 - **Q:** Fold this into STATUS? **A:** No; STATUS styles the status bar and is shipped; immersive also covers the home indicator, navigation bar and edge gestures, and leaving it restores the STATUS choice.
 - **Q:** Defer every edge? **A:** Yes while immersive; a game owns the whole surface, and the system still answers a second swipe.

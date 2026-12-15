@@ -24,7 +24,9 @@ and keeps them; `pudu_mix_hash` xors the operand's low word with the seed,
 runs the three-step 64-bit finalizer the interpreter runs, and answers the
 unsigned word as an Int.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Where does the hash seed come from? **A:** It is read from the system random source on first use, kept for the process, and then mixed into every store index.
 
 Read `/dev/urandom` with the descriptor calls the runtime already includes;
 a short or failed read, and every Windows build, uses the interpreter's

@@ -26,3 +26,7 @@ C11 runtime kernels for `Std.Regex`: `pudu_regex_is_match` (generation-stamped T
   **A:** Modeled on Google RE2 (`prog.h`, `nfa.cc`, `dfa.cc`): flat bytecode eliminates ADT allocation and pointer chasing, generation-stamped sparse sets guarantee $O(N \cdot M)$ worst-case time (immune to `(a+)+$` ReDoS), and `memchr` literal prefix skipping reaches multi-GB/s on non-matching text.
 - **Q:** How does this stay identical to the Haskell interpreter?
   **A:** [[Pudu Eval Regex]] executes the exact same 3-word bytecode, class table, and leftmost-first PikeVM semantics.
+
+## Referenced by
+
+[[src/Pudu/Eval/Regex]]

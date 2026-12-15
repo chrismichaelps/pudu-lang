@@ -81,7 +81,7 @@ Entry points the program depends on:
 
 Implements the four symbols of [[Std Mobile Host]]. Its streams come from [[Std Mobile View]] and [[Std Mobile Theme]]. Includes [[iOS Host Events]], [[iOS Host Controls]], [[iOS Host Theme]], [[iOS Host List]], [[iOS Host Material]], [[iOS Host Gesture]], [[iOS Host Feedback]], [[iOS Host Access]], [[iOS Host Scene]], [[iOS Host Motion]], [[iOS Host Capability Test]], [[pudu_ios_nodes.h]], [[pudu_ios_navigation.h]], [[pudu_ios_refresh.h]] and [[pudu_ios_fetch.h]]. Used by the counter [[Native Counter Example]] and by the simulator run [[iOS Simulator Run]]. [[Pudu Native]] limits hand-written native code to this platform shim.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** How does a scroll viewport participate in the existing host protocol? **A:** The kind can return its inner stack, so placement and traversal share the group path. Root geometry uses the keyboard guide to shrink available space while the docked keyboard is visible.
 
@@ -133,7 +133,7 @@ The application delegate `PuduAppDelegate` creates the root controller and the o
 
 The system restores state only after it ended the application. It discards saved state when the person force-quits, so a program the person quit receives no RESTORED. KEEP (150) is one dispatch row, calling `pudu_do_keep` of [[pudu-ios-system]].
 
-## Resolved Grill Log (#1098)
+### Grill Log (continued)
 
 - **Q:** Why not reuse Storage.write? **A:** Storage outlives a person quitting; restoration must not, so a fresh start stays fresh. The platform paths keep that distinction.
 - **Q:** Why a text and not structured state? **A:** The program owns its encoding; the host only carries bytes it never reads, as for links and pastes.

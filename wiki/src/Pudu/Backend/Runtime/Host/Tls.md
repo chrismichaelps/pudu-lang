@@ -11,7 +11,9 @@ Export the family's runtime parts, their prerequisites and `tlsLibraryMarker`.
 
 Secured connections behind their tokens: connecting, securing a plain endpoint the application protocol agreed to secure, sending every byte, receiving one record, naming the proven host, and closing with the protocol's goodbye, as `Pudu.Eval.Tls` answers them, through the system's TLS library (OpenSSL's interface).
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Can a program turn peer verification off? **A:** No. One client configuration per run verifies the peer against the system's trust store.
 
 - Write the protocol in the runtime text? No: the part includes the system TLS library's header, and the toolchain links that library only for a program whose source includes it. Rejected: a protocol implementation of our own, where a skipped check is silent.
 - Can a program turn verification off? No: one client configuration per run verifies the peer against the system's trust store, checks the name the caller gave (an address literal as an address), and speaks nothing older than TLS 1.2. No operand reaches it.

@@ -19,6 +19,11 @@ Resolved Grill Log: assert observable output and refusal rather than a specific 
 Both static admission and runtime execution must succeed before a formerly rejected path ships.
 Requires the canonical record-owner partition; no independent trait-provider protocol.
 
+## Grill Log
+
+- **Q:** Why is the gate a separate node script? **A:** It runs against a built compiler binary across modules, which the in-process test suite cannot reach.
+- **Q:** Why cover both direct and retained method calls? **A:** A method called directly and one held in a value can resolve to different implementations, so both forms are checked.
+
 ## Referenced by
 
 [[src/_MOC]] · [[Qualified Record Method Delivery]] · [[Type Check Qualified]]

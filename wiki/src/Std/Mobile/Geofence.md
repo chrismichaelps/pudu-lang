@@ -15,3 +15,7 @@ Monitors circular geographic regions (`CLCircularRegion` on iOS, `LocationManage
 
 - **Q:** How is a geofence removed?
   **A:** Resolved. `remove(regionId)` sends `radiusMeters = 0u32`, which stops monitoring the matching region identifier on both hosts.
+
+## Referenced by
+
+[[src/Std/_MOC]]

@@ -60,6 +60,11 @@ including the one that skips nested names.
 - Never test against a running VS Code host from this suite. The stub is the only `vscode`
   surface it uses.
 
+## Grill Log
+
+- **Q:** Why stub the `vscode` module rather than run in the editor? **A:** `MarkdownString` exists only inside the editor host. The test intercepts `require("vscode")` with a stub, so the tests run under the Node built-in runner without VS Code.
+- **Q:** Why strict assertions on the Node runner? **A:** No extra test dependency is needed, and `node:assert/strict` fails on loose equality.
+
 ## Referenced by
 
 [[VS Code Doc Layout]] · [[VS Code Doc Render]] · [[src/_MOC]]

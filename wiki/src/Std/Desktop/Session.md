@@ -46,7 +46,14 @@ Exports:
 
 ## Dependencies and consumers
 
-Uses [[Std Auth OAuth]], [[Std Desktop Vault]], [[Std Desktop System]], [[Std Http]], [[Std Http Client]], [[Std Http Message]], [[Std Net]], [[Std Net Read]], [[Std Concurrent]], [[Std Concurrent Cancel]], and [[Std Concurrent Timer]].
+Uses [[Std Auth OAuth]], [[Std Desktop Vault]], [[Std Desktop System]], [[Std Http]], [[Std Http Client]], [[Std Http Message]], [[Std Net]], Std Net Read, [[Std Concurrent]], [[Std Concurrent Cancel]], and [[Std Concurrent Timer]].
+
+## Grill Log
+
+- **Q:** Where is the refresh token kept?
+  **A:** In the operating system's credential store, under one service and account per signed-in identity, not in a file.
+- **Q:** Can an idle browser connection stall the sign-in loop?
+  **A:** No. Each connection has a time limit for sending its request head, so an idle speculative connection is dropped.
 
 ## Referenced by
 

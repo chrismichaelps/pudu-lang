@@ -29,6 +29,11 @@ that points outside is refused; removing the base removes the link and leaves it
 scoped temporary directory is gone after its action succeeds and after it fails; a temporary directory in
 a missing parent is refused; and the fixture's own directory is removed at the end.
 
+## Grill Log
+
+- **Q:** Why run inside temporary directories the fixture creates and removes? **A:** The filesystem checks must not touch the user's files, and removal leaves nothing behind after the run.
+- **Q:** Why is replacement into a missing directory refused? **A:** Atomic replacement must not create the destination directory silently, so the call fails and creates nothing.
+
 ## Referenced by
 
 [[Std Fs]] · [[Runtime Evaluation Spec]]

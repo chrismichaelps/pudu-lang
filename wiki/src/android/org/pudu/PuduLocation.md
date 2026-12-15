@@ -48,7 +48,7 @@ static void track(boolean on, int accuracy, int distance)
 
 Depends on the location service of the platform (`LocationManager`, `Location`), `android.content.pm` and the activity permission check, and `android.os.Looper`. Called by [[PuduBridge]]; the activity is [[PuduActivity]]. Its iOS counterpart is [[pudu-ios-location]]. Program side: [[Std Mobile Location]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why is the last-known fix reused only when it is fresh? **A:** An old fix presented as current would mislead the program about where the device is. A fix under sixty seconds is close enough to answer at once.
 - **Q:** Why does a missing permission answer at once? **A:** The host cannot obtain a fix without the permission, and a waiting tag would otherwise wait for the timeout for no reason.
@@ -57,4 +57,4 @@ Depends on the location service of the platform (`LocationManager`, `Location`),
 
 ## Referenced by
 
-[[src/android/org/pudu/_MOC]] · [[PuduBridge]] · [[PuduActivity]] · [[pudu-ios-location]] · [[Std Mobile Location]] · [[Where Example]] · [[NATIVE-MOBILE]]
+src/android/org/pudu/_MOC · [[PuduBridge]] · [[PuduActivity]] · [[pudu-ios-location]] · [[Std Mobile Location]] · [[Where Example]] · [[NATIVE-MOBILE]]

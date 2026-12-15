@@ -19,3 +19,7 @@ Encodes 40,000 orders of two lines each with hand-written `Encode` implementatio
 ## References
 
 [[Derive Benchmark]]
+
+## Referenced by
+
+[[Module Map]] · [[Benchmark Map]]

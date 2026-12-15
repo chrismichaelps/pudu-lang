@@ -29,3 +29,7 @@ project's `stars` and `latest` from the JSON, and replaces only the `.home-packa
 Resolved Grill Log: one in-flight request per card, bounded to the showcase; stale answers cannot
 replace newer ones because each card is written once from its own response; package-author text is
 inserted as text only.
+
+## Referenced by
+
+[[src/website/View/Home]] · [[Website source]]

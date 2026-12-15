@@ -24,6 +24,11 @@ Adds `for` over accented text, a tuple, `Some`, `None` and one- and
 two-field variants, and `charFromCode` at 97, a surrogate, one past the last
 scalar, a negative, an emoji and NUL (which `show` writes raw).
 
+## Grill Log
+
+- **Q:** Why test the loop bounds at their edges? **A:** An off-by-one in a for loop shows only at the first and last index, so the edges are programmed explicitly.
+- **Q:** Why are loop refusals listed apart from successes? **A:** A loop that over-runs must refuse, which is a different outcome from a loop that completes.
+
 ## Referenced by
 
 [[Backend Module Programs]] · [[Backend Text Leak Tests]]

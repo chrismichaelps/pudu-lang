@@ -11,3 +11,7 @@ Reads NFC NDEF tags using `CoreNFC` (`NFCNDEFReaderSession`) on iOS and `NfcAdap
 
 - **Q:** What happens on devices or simulators without NFC hardware?
   **A:** Resolved. Both hosts immediately deliver `View.NfcRead(reported, false, "")`.
+
+## Referenced by
+
+[[src/Std/_MOC]]

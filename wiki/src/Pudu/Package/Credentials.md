@@ -22,3 +22,7 @@ See [[architecture/PACKAGES]].
 - **Q:** Store tokens in the manifest or lock? **A:** Never. _Rationale:_ both are committed. _Rejected:_ project-local credentials.
 
 Resolved Grill Log: behaviour covered by `test/Pudu/PackageSpec.hs` and `test/package-registry.py`.
+
+## Referenced by
+
+[[src/Pudu/_MOC]]

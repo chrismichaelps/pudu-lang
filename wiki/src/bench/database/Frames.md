@@ -19,7 +19,7 @@ A joined sender owns a local accepted connection. The consumer uses the shipped 
 and a fixed deadline, preserving the returned buffer after each message. Every resource is closed.
 Compare the same built runtime, payload, count and host before and after; retain multiple samples.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Treat local timing as a production capacity guarantee? **A:** No; it measures one workload.
 - **Q:** Report faster incomplete consumption? **A:** No; every frame must validate.

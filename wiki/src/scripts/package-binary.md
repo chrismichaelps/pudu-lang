@@ -51,7 +51,7 @@ archive checksum matches its `.sha256` sidecar.
 - An existing archive or checksum is never overwritten.
 - Strip failures propagate; no archive is published after a failed strip.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Strip in the build instead, with a linker flag? **A:** No. _Rationale:_ the local and test
   builds keep symbols for profiling and crash reports; only the distributed file is stripped.

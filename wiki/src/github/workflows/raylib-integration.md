@@ -22,4 +22,4 @@ The package index step runs `cabal update` and retries after 20 seconds and then
 
 ## Referenced by
 
-[[src/_MOC]] · [[github/workflows/ci]]
+[[src/_MOC]] · github/workflows/ci

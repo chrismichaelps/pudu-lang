@@ -58,3 +58,7 @@ See [[architecture/PACKAGES]] · [[website Service Packages]].
   files.
 
 Resolved Grill Log: covered by `test/package-registry.py`.
+
+## Referenced by
+
+[[Website source]] · [[src/website/scripts/packages/cache]] · [[src/website/scripts/packages/discover]] · [[src/website/scripts/packages/github]]

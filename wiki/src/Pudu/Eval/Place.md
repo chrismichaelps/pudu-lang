@@ -2,7 +2,7 @@
 type: module
 path: "@root/src/Pudu/Eval/Place.hs"
 fidelity: Active
-domain: "[[Pudu Eval]]"
+domain: "Pudu Eval"
 subsystem: "[[Evaluator]]"
 grammar: "[[grammar/haskell]]"
 depth_score: 0.6

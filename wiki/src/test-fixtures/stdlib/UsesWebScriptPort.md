@@ -22,7 +22,7 @@ The fixture imports `Std.Web.Script` as `Js` and `Std.Web.Script.Tree` as `T`. I
 4. Port equivalence: the rendered output was run side by side with the original script against the same recording DOM stub. Both produced identical effects in all 12 scenarios, and the emitted JavaScript parses.
 5. Flat style: the port is written with one named function per branch (confirmation, suggestion, prompt, postBubble, saveButton, onSubmit, onFilter, onColumns, mode). Each function returns a flat step list built from the dotted-path builders, so no branch nests inside another. The port still produced identical effects to the original in all 12 scenarios.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why port a real page script rather than write synthetic examples?
   **A:** A real script exercises the branch shapes, delegated events and attribute updates that the emitter must get right, and the original provides an oracle. Synthetic examples would show the constructors work and miss the combinations a page uses. _Rejected:_ synthetic snippets as the only evidence.

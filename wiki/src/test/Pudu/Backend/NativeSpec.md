@@ -95,8 +95,7 @@ discovery throw rather than answer. Colour is off in both capture paths, so
 the comparison is plain text by construction, and the exit-status clamp is
 checked at its boundaries rather than sampled.
 
-Uses [[Compiler Pipeline]], [[Evaluator]] entry evaluation, [[Diagnostic
-Render]], [[Compiler Lower]], [[Backend Emit]], [[Backend Toolchain]],
+Uses [[Compiler Pipeline]], [[Evaluator]] entry evaluation, [[Diagnostic Render]], [[Compiler Lower]], [[Backend Emit]], [[Backend Toolchain]],
 [[Backend Runtime]], [[Diagnostic Evaluation]], and the shared test
 coordinator.
 

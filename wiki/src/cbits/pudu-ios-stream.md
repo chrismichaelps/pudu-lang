@@ -42,7 +42,7 @@ The header provides:
 
 Depends on Foundation for the string type and on the C library for the output of a defect. Included by [[iOS Host Adapter]], which dispatches each instruction through its reader. Its wire format is written by [[Std Mobile Stream]]. The capability handlers of [[iOS Host Gesture]], [[iOS Host Feedback]] and [[iOS Host Access]] read through it.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why move the reader out of the host? **A:** Reading the wire format is a responsibility apart from dispatching it. The move keeps the host under its line budget as the capability handlers are added, and a reader that is tested alone cannot depend on the node table.
 - **Q:** Why abort on a defect rather than skip the instruction? **A:** A stream the encoder did not write is a program bug, and skipping part of it would leave the screen in a state no commit produced. The defect message names the problem, so the bug is found at its source.

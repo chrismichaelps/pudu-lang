@@ -60,7 +60,7 @@ The launch and running paths on Android are not covered by the harness. They are
 
 Depends on [[Std Mobile View]], [[Std Mobile Host]] and [[Std Mobile Events]] through the view and the host. Hosts: the iOS host ([[iOS Host Adapter]]) and the Android activity ([[Native Android Activity]]). Manifest check: [[Pudu Backend Identity]]. Platform text: [[Backend Toolchain App]] and [[Backend Toolchain Android]]. Harness entry: `test/ios-simulator.mjs`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does the self-test open the link from the application rather than from a second program? **A:** A second program would need its own identity and a person's tap in the system. The application opening its own scheme goes through the same system path as an outside link: the system calls back into the application with the URL. _Rejected:_ a launcher script that calls `simctl openurl`, which is not part of the application and would not show the label.
 - **Q:** Why keep only the last link rather than a list? **A:** The example shows the path a link takes into the program. A list would add a view that hides whether each event arrived. One label shows the most recent link and makes a missed event visible at once.

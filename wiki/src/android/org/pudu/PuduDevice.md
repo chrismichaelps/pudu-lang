@@ -49,7 +49,7 @@ static void keepAwake(boolean on)
 
 Depends on `android.os.Build`, `android.net.ConnectivityManager` and `NetworkCapabilities`, `android.content.res.Configuration`, `java.util.Locale`, `java.util.TimeZone`, and `android.view.WindowManager`. Called by [[PuduBridge]]; the activity is [[PuduActivity]]. Its iOS counterpart is [[pudu-ios-device]]. Program side: [[Std Mobile Device]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does the host report the link kind rather than connectivity alone? **A:** The transport is available from the same callback at no extra cost, and a program that defers large transfers to Wi-Fi needs it. A boolean would discard that information.
 - **Q:** Why is the network permission declared without a prompt? **A:** It is a normal permission, granted at install. Declaring it for every program costs nothing at run time and needs no user decision.
@@ -64,4 +64,4 @@ Depends on `android.os.Build`, `android.net.ConnectivityManager` and `NetworkCap
 
 ## Referenced by
 
-[[src/android/org/pudu/_MOC]] · [[PuduBridge]] · [[PuduActivity]] · [[pudu-ios-device]] · [[Std Mobile Device]] · [[About Example]] · [[NATIVE-MOBILE]]
+src/android/org/pudu/_MOC · [[PuduBridge]] · [[PuduActivity]] · [[pudu-ios-device]] · [[Std Mobile Device]] · [[About Example]] · [[NATIVE-MOBILE]]

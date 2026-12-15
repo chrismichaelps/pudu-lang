@@ -30,7 +30,9 @@ stride below one before it looks at the ends. `sum` computes the exact
 arithmetic progression and fails with E7005 only when the total does not fit. Two ranges compare by
 start, then end, then inclusiveness, an absent end sorting first.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Why does one set of range functions serve every program? **A:** Every range is Range[Int], so the layout is fixed and the same functions apply to all programs.
 
 - **Q:** Why a box rather than five loose values? **A:** A range is a value
   that is passed, stored in collections and compared; a box keeps it one cell

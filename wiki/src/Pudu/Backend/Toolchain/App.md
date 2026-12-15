@@ -21,10 +21,11 @@ signature. The compiler writes the bundle; it never runs on the device.
 ```haskell
 data AppRequest = AppRequest
   { appSource :: !Text, appOutput :: !FilePath, appTarget :: !NativeTarget
-  , appExports :: ![Text], appName :: !Text, appIdentifier :: !Text
-  , appIdentity :: !Identity }
+  , appExports :: ![Text], appName :: !Text, appAssets :: !(Maybe FilePath)
+  , appConfig :: !AppConfig, appRelease :: !ReleaseConfig, appIdentity :: !Identity
+  , appPermissions :: ![Permission], appNative :: !NativePluginConfig }
 
-compileApp :: AppRequest -> IO (Either ToolchainFailure Text)
+compileApp :: AppRequest -> IO (Either ToolchainFailure (Text, [Finding]))
 infoPlist :: Text -> Identity -> [(Text, Text)] -> Text
 bundleIdentifier :: Text -> Text
 ```
@@ -97,7 +98,9 @@ bundleIdentifier :: Text -> Text
 [[Backend Toolchain Process]]. Consumed by [[Pudu CLI]] through `pudu build --app`, and by
 the simulator run [[iOS Simulator Run]].
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does the compiler run the bundle it writes? **A:** No. It writes the bundle and never runs it on the device.
 
 - **Q:** Does bundle opt-in set a refresh rate? **A:** Core Animation still selects the rate
   for the display and content. This key permits higher-rate hints. See [[Pudu Native iOS UI]].

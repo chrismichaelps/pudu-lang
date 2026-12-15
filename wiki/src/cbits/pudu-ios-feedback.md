@@ -12,6 +12,8 @@ aliases: [iOS Host Feedback]
 
 Private feedback implementation of the iOS host, included once by [[iOS Host Adapter]]. The compiler stages it with the other private headers ([[Native Toolchain Host Sources]]). It owns the ALERT and HAPTIC instructions, the presentation of alerts one at a time, the haptic players, and the two indicators: a determinate progress bar and an activity indicator. The header handles the instructions ALERT (28), VALUE (29) and HAPTIC (30) of [[Std Mobile Stream]], and the kinds PROGRESS (10) and ACTIVITY (11).
 
+Also declared in the header, without a separate entry: `pudu_alert_next`, `pudu_alert_show`, `pudu_alert_choose`, `pudu_haptic_selection`, `pudu_haptic_impact`, `pudu_haptic_light`, `pudu_haptic_medium`, `pudu_haptic_heavy`, `pudu_haptic_outcome`, `pudu_haptic_success`, `pudu_haptic_warning`, `pudu_haptic_failure`, `pudu_haptic_play`, `pudu_make_progress`, `pudu_progress_value`, `pudu_make_activity`, `pudu_activity_state`.
+
 ## Behavior
 
 - ALERT queues an alert with its tag, a style code, a title, a message, and its choices. Style 0 is an alert and style 1 an action sheet. Each choice carries a role code and a label; role 0 is the default action, 1 the cancel action and 2 the destructive action.
@@ -39,7 +41,7 @@ Private feedback implementation of the iOS host, included once by [[iOS Host Ada
 
 Depends on UIKit for the alert controller, the feedback generators and the indicators, and on [[iOS Host Events]] for the CHOSE queue and the shown root. Included by [[iOS Host Adapter]]. Its instructions are encoded by [[Std Mobile Feedback]] and [[Std Mobile Stream]], and its self-test is run by [[iOS Host Capability Test]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why commands rather than views for alerts and haptics? **A:** They are one-shot effects with a reported outcome, not persistent state. See [[Std Mobile Feedback]].
 - **Q:** Why one alert at a time? **A:** The platform presents one modal presentation at a time. Queueing keeps the program's order and keeps every choice reachable, where a second presentation would cover or drop the first.

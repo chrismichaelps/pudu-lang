@@ -19,3 +19,7 @@ Derive Eq, Hash and Ord for a record, a generic record, a sum with every payload
 ## References
 
 [[Derive Library Spec]] · [[Derive Design]] · [[src/_MOC]]
+
+## Referenced by
+
+[[Module Map]] · [[Test Fixtures Map]]

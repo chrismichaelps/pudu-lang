@@ -50,7 +50,9 @@ branch of the direct cell entry in [[Backend Frame Program]].
 - Each generated prototype carries an assembler label naming the Pudu
   function, its role and its index. Calls keep the indexed names.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** What happens to a carrier whose width the typed path does not cover? **A:** The entry falls back to the ordinary cell path, so out-of-width or deferred carriers never reach the typed locals.
 
 The direct stack entry owns argument conversion and can execute a frame whose
 integers hold a deferred magnitude. Typed callees use int64_t after that

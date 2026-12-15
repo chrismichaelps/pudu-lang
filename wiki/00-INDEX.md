@@ -17,6 +17,12 @@ The vault is the source of truth for the [[Pudu Language]]. Implementation is a 
 - [[decisions/_MOC|Decisions]] — durable architectural decisions.
 - [[src/_MOC|Modules]] — 1:1 mirror of implementation source files.
 - [[handoffs/_MOC|Handoffs]] — zero-loss role and session continuity.
+- [[src/test-fixtures/_MOC|Test Fixtures]] — fixture modules compiled and run by the test suite.
+- [[src/test/_MOC|Test Suite]] — compiler, evaluator, and harness test modules.
+- [[src/examples/_MOC|Examples]] — example applications and programs.
+- [[src/android/_MOC|Android]] — Android host sources.
+- [[src/bench/_MOC|Benchmarks]] — benchmark harnesses.
+- [[src/scripts/_MOC|Scripts]] — repository automation scripts.
 - [[CHANGELOG|Changelog]] — temporal ledger of logic changes.
 
 ## Audits
@@ -25,7 +31,7 @@ The vault is the source of truth for the [[Pudu Language]]. Implementation is a 
 
 ## Private Input Boundary
 
-The original proposal, goal, and FMCF instruction files are local-only inputs and are intentionally ignored. This vault contains their distilled engineering decisions and is the shareable source of truth. Do not copy or quote private input text into repository history.
+The local governance inputs are private and intentionally ignored. This vault contains their distilled engineering decisions and is the shareable source of truth. Do not copy or quote private input text into repository history.
 
 ## Public Documentation
 

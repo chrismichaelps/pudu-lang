@@ -3,7 +3,7 @@ type: decision
 status: ACCEPTED
 date: 2026-09-04
 tags: [decision, language, ffi, foreign, ownership]
-aliases: [ADR-0021-a-value-the-library-owns]
+aliases: [ADR-0021-a-value-the-library-owns, ADR-0021 A Value the Library Owns]
 ---
 
 # ADR-0021: A Value the Library Owns

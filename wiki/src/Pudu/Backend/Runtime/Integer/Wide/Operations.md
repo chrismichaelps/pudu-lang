@@ -24,7 +24,9 @@ policy; zero normalization must not discard saturation direction. Count type
 is existing pudu_int. Dependencies include every raw/value/site/fail/count
 prerequisite. No heap, source admission or frame ABI change in this module.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Are the checked shifts a separate catalogue? **A:** Yes. Arithmetic, bitwise and checked shift operations are kept as separate ordered parts.
 
 - **Q:** Use host signed overflow or __int128? **A:** No; only the portable word kernel.
 - **Q:** A zero low product proves no overflow? **A:** No; preserve the kernel's upper-product flag.

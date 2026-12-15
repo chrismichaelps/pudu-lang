@@ -10,7 +10,7 @@ aliases: [Builtin Scope Refusal]
 
 Annotate Grid.make() as built-in Map[Str, Int]; reject with E3001 on line 6.
 
-## Resolved Grill Log
+## Grill Log
 
 The scope repair must retain nominal incompatibility rather than treating both Maps alike.
 

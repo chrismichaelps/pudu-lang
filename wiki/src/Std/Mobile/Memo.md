@@ -19,7 +19,8 @@ is the only way this module builds a memo; the memo node itself is `View.Memo`, 
 The module performs no I/O.
 
 Exports:
-- `@static_function export type Render[K] = Render(fn(K) -> View)`: the only accepted form of a memo's
+- `export type Build[K] = fn(K) -> View`: a function that builds a view from a key.
+- `@static_function export type Render[K] = Render(Build[K])`: the only accepted form of a memo's
   render function. The attribute makes the checker refuse any constructor argument that is not a
   module-level function's name, as [[Type Check Static]] describes.
 - `lazy[K: Json.Encode](site: Str, render: Render[K], key: K) -> View`: builds a `Memo` whose key
@@ -58,7 +59,7 @@ Depends on [[Std Mobile View]] for the `Memo` variant, on the `Json.Encode` trai
 [[Uses Mobile Memo]], and the refusal fixtures [[Memo Render Lambda]] and [[Memo Render Local]]. The examples
 that adopt memos are listed in [[Native Render Skipping]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does the site name go into the key? **A:** Two render functions can receive equal key
   values at the same place in the tree; the site name keeps their memos apart. _Rejected:_ comparing

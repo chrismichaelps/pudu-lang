@@ -51,3 +51,7 @@ Builders and Sum writes are separate integration work until explicitly admitted.
 Requires [[Derive Residual State]], [[Derive Syntax]], [[Derive Target Application]]
 and [[Syntax Tree]]. Referenced by [[Derive Record Residualizer]] · [[Derive Graph]]
 · [[src/_MOC]].
+
+## Referenced by
+
+[[Derive Field Callbacks]] · [[Derive Graph]] · [[Derive Record Residualizer]]

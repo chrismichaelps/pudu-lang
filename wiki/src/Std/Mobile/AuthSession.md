@@ -17,3 +17,7 @@ Implements RFC 7636 OAuth 2.0 + PKCE (`S256` / `plain`) browser authorization se
   **A:** Resolved. `sha256` produces 8 big-endian `UInt32` words (32 bytes), encoded into 43 URL-safe Base64 characters (`-` / `_`, no `=`).
 - **Q:** How are CSRF state mismatches handled?
   **A:** Resolved. `parseCallback` compares `state` against `expectedState` before accepting `code` and returns `StateMismatch` if absent or unequal.
+
+## Referenced by
+
+[[src/Std/_MOC]]

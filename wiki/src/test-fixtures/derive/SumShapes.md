@@ -24,3 +24,7 @@ The alias does not create a second nominal identity.
 ## References
 
 [[src/Pudu/Type/Check/DeriveSpec]] · [[Derive Design]] · [[src/_MOC]]
+
+## Referenced by
+
+[[Test Fixtures Map]]

@@ -54,7 +54,7 @@ reachableNames :: Function -> Set Text
 
 ### Linkage
 
-- **Requires:** [[Program Syntax Tree]].
+- **Requires:** Program Syntax Tree.
 - **Consumed by:** [[Evaluator]], through [[Eval Env]]'s `capturedFrames`.
 
 ## Algorithm

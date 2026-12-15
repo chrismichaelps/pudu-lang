@@ -64,3 +64,7 @@ See [[website View Packages Suggest]] · [[website View Packages Catalog]] · [[
 
 Resolved Grill Log: ranking is deterministic, bounded for suggestions, shared with the full page,
 and reads only the snapshot.
+
+## Referenced by
+
+[[Package Website Handoff]] · [[src/website/Service/Packages]] · [[Website Package Catalog]] · [[Website Package Suggestions]] · [[Website source]] · [[src/website/test/PackageSearch]]

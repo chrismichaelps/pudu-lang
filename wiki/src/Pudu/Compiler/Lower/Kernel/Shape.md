@@ -22,6 +22,13 @@ builtin are one builder over one row.
 box is absent. Lowering reads the held box once and uses the same direct-call
 or caller-blame rule as other guarded kernels.
 
+## Grill Log
+
+- **Q:** What does a kernel answer when its box is absent?
+  **A:** The call stops with the code and message the description gives. No value is invented for an answer that was not produced.
+- **Q:** Which answer forms does a host call take?
+  **A:** Four: a Result of the answer, a Result of an Option for calls that may find nothing, an Option for calls that cannot fail, and unit for calls run only for their effect.
+
 ## Referenced by
 
 [[Compiler Lower Kernel]] · [[Compiler Lower Kernel Host]] · [[Compiler Lower Kernel Lanes]]

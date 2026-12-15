@@ -68,9 +68,11 @@ Declaration table, per kind:
 
 ## Dependencies and consumers
 
-Depends on [[Core]] for the core IR types, which derive `Data`, and on [[Compiler Manifest]] for the parsed `[app.permissions]` entries. Consumers: [[Backend Toolchain App]], which writes the usage keys, flags and frameworks into the iOS build; [[Backend Toolchain Android]], which writes the manifest entries before `<application>`; the native diagnostics of [[Pudu Diagnostic]], which builds E6014, E6015, E6016 and W6017; the tests [[Permissions Spec]].
+Depends on [[Core]] for the core IR types, which derive `Data`, and on [[Compiler Manifest]] for the parsed `[app.permissions]` entries. Consumers: [[Backend Toolchain App]], which writes the usage keys, flags and frameworks into the iOS build; [[Backend Toolchain Android]], which writes the manifest entries before `<application>`; the native diagnostics of Pudu Diagnostic, which builds E6014, E6015, E6016 and W6017; the tests [[Permissions Spec]].
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does declaring a permission that no code requests refuse the build? **A:** No. It is listed in the third result and the build reports warning W6017, while a requested kind with no entry refuses the build.
 
 - **Q:** Why is reachability from `main` the source of truth for requests? **A:** A program can only request a kind it constructs, and lowering keeps only what `main` reaches. A kind that is declared but never reached is not requested, and the warning says so. Scanning the source text would count a kind in a comment or in an unused function. Review rejects a usage string with no request, so the build must be able to name the request that justifies each one. _Rejected:_ grepping the source for `Permission.` names, which misses a kind a library builds and counts one only written in a comment.
 - **Q:** Why are the permission module's own functions excluded? **A:** Its decode tables build every kind so that a host report can be read back as a kind. Those constructions are the module's own bookkeeping, not a request by the program. Excluding the module by name keeps the scan one rule with one exception, and the exception is documented here.
@@ -78,4 +80,4 @@ Depends on [[Core]] for the core IR types, which derive `Data`, and on [[Compile
 
 ## Referenced by
 
-[[src/Pudu/Backend/_MOC]] · [[Backend Toolchain App]] · [[Backend Toolchain Android]] · [[Compiler Manifest]] · [[Native Diagnostics]] · [[Std Mobile Permission]] · [[Permissions Spec]] · [[NATIVE-MOBILE]]
+[[src/Pudu/Backend/_MOC]] · [[Backend Toolchain App]] · [[Backend Toolchain Android]] · [[Compiler Manifest]] · Native Diagnostics · [[Std Mobile Permission]] · [[Permissions Spec]] · [[NATIVE-MOBILE]]

@@ -26,7 +26,7 @@ marker and code. Test the narrow-only ABI member/layout separately. Existing
 source lowering still refuses these kinds until the following admission slice;
 these Core-level tests must never be presented as public-source parity.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Skip source checking and claim source admission? **A:** No; this is a deliberate private Core/frame bridge test only.
 - **Q:** Compare only low words? **A:** Full decimal rendering and distinct signed/deferred boundaries expose high-word/sign loss.

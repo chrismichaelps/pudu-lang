@@ -23,4 +23,4 @@ and the unchanged IEEE scalar operators.
 
 ## Referenced by
 
-[[Eval Value]] · [[test/Main]] · [[src/_MOC]]
+[[Eval Value]] · test/Main · [[src/_MOC]]

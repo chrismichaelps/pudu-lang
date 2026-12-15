@@ -37,7 +37,7 @@ In-app browser, speech and image picking of the iOS host (#989). Included once b
 
 Depends on SafariServices, AVFoundation (AVSpeechSynthesizer), PhotosUI (PHPickerViewController), UIKit presentation, [[iOS Host Events]] for the queue, and [[pudu-ios-kinds]] for the instruction table. Included by [[iOS Host Adapter]]. Program side: [[Std Mobile Media]], [[Std Mobile Stream]] and [[Std Mobile Events]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why is the picked image copied rather than read into the stream? **A:** The stream carries words and short text. An image is megabytes, so the host writes a file and reports its path.
 - **Q:** Why does SPOKE carry a flag for an interrupted utterance? **A:** The program that started speech must be released either way. The flag tells it whether the phrase was finished.

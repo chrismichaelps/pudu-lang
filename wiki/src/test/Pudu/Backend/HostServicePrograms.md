@@ -7,7 +7,7 @@ aliases: [Backend Service Programs]
 ---
 # Backend Service Programs
 
-Export hostServicePrograms: stream endpoints, gzip and bare streams, child
+Export hostServicePrograms and standardInputPrograms: stream endpoints, gzip and bare streams, child
 programs, time rendering and reading with stop requests, and secured
 connections. Each is one program with the interpreter's output as its
 expectation.
@@ -21,8 +21,7 @@ that must run out is bounded by a short budget. Secured connections are
 checked without leaving the machine: closed tokens, spent budgets, a listener
 that never answers and one that hangs up mid-handshake. A handshake that
 succeeds needs a certificate the machine trusts, so it is evidence gathered
-by hand against public hosts and recorded in [[Native Remaining Emission
-Delivery]], not a property. Programs here are not counted for allocations:
+by hand against public hosts and recorded in [[Native Remaining Emission Delivery]], not a property. Programs here are not counted for allocations:
 the counted harness links no system library.
 
 The time-reading cases check both signs beyond the signed millisecond boundary, the largest
@@ -45,6 +44,11 @@ multibyte text, truncated encoding, and repeated refusal or end of input.
 The native conformance harness supplies each byte stream to both engines.
 
 Instants of magnitude 2^64 or more, from epoch seconds or a sixteen-digit year, refuse alike in both engines; zero-padded fields and long fractions read alike (#846).
+
+## Grill Log
+
+- **Q:** Why are stream endpoints and standard input read with stop requests? **A:** A stop request must end the read cleanly, so the programs check that a stopped read returns rather than hangs.
+- **Q:** Why are gzip and bare streams both covered? **A:** A compressed stream and a plain stream take different read paths, so each is run.
 
 ## Referenced by
 

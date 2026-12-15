@@ -17,6 +17,11 @@ Register through [[Repository Test Runner]] and [[src/pudu-tests-cabal|Pudu Test
 - **Q:** Treat hidden bare dependency declarations as shadows? **A:** No. Exercise an alias sharing such a name without a local declaration.
 - **Q:** Add generic receiver-method syntax implicitly? **A:** No. Explicit nominal selection remains valid; an ordinary receiver follows the existing E3028 refusal.
 
+## Grill Log
+
+- **Q:** When a bare name matches both a lexical value and a namespace member, which wins?
+  **A:** The lexical value. Namespace members are consulted only after lexical scope has no binding.
+
 ## Referenced by
 
 [[src/Pudu/Semantic/_MOC]] · [[Qualified Shadow Delivery]]

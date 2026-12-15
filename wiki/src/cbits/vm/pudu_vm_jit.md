@@ -1,0 +1,44 @@
+---
+type: module
+path: "@root/packages/pudu/v0.1/cbits/vm/pudu_vm_jit.c"
+fidelity: Active
+domain: "[[Backend Runtime]]"
+subsystem: "[[Backend Runtime]]"
+tags: [module, native, vm, jit, arm64]
+aliases: [VM ARM64 JIT]
+---
+
+# VM ARM64 JIT
+
+## Purpose and interface
+
+The second-tier native compiler for the bytecode virtual machine on 64-bit ARM. It turns bytecode
+into machine code in memory, and it is compiled only on macOS and Linux for ARM64. On other targets
+the file compiles to nothing.
+
+Features, as the file states them:
+
+- a code cache, local to each thread, keyed by a hash of the bytecode, so code is not emitted or
+  flushed again for code that already exists;
+- hardware registers for loop registers `v0` to `v15`, mapped to ARM64 `x0` to `x15`; the platform's
+  frame pointer and reserved register are left untouched;
+- an aligned loop back-edge target;
+- fusion of a compare followed by a conditional jump into a native compare and conditional branch;
+- a recursive call engine for pure functions with one or two integer arguments, with a
+  generation-stamped memo table.
+
+A tagged loop engine assigns the hottest integer and boolean registers to integer registers and the
+hottest floating point registers to floating point registers.
+
+The encoders for each instruction are static inline functions grouped by kind.
+
+## Grill Log
+
+- **Q:** Why is the code cache keyed by a hash of the bytecode? **A:** The same loop can be
+  compiled once and reused, which avoids repeating the expensive write and flush of machine code.
+- **Q:** Why map only the first sixteen loop registers to hardware registers? **A:** Those are the
+  registers the hot loops use; the rest stay in memory.
+
+## Referenced by
+
+[[Backend Runtime]]

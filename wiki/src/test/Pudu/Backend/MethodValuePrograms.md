@@ -25,6 +25,11 @@ allocation.
 
 `toText` taken as a value from Int, Float, Bool, Decimal, UInt8, tuples, records and sums renders `<method toText>`, calls render the receiver and equality compares receivers (#846).
 
+## Grill Log
+
+- **Q:** Why are methods checked as values as well as calls? **A:** A method held in a value is dispatched differently from a direct call, so both forms are run.
+- **Q:** Why do text, array, map, set, range, char and bytes all appear? **A:** Each receiver type has its own method table, so each one is covered as a value.
+
 ## Referenced by
 
 [[Native Method Values]] · [[src/Pudu/Backend/_MOC]]

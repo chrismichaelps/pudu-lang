@@ -11,7 +11,9 @@ operands have been captured. Map and filter accumulate an array,
 reduce threads its accumulator, and sort follows the existing run
 and merge order. Join walks selected text payloads.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does reduce keep its accumulator as a separate value? **A:** No. It threads the accumulator through the loop, while map and filter accumulate an array.
 
 The callback runs only on a visited item or comparison. Failure to
 call its held value follows the runtime protocol. An array predicate

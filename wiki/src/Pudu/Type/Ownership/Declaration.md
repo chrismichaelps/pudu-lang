@@ -3,7 +3,7 @@ type: module
 path: "@root/src/Pudu/Type/Ownership/Declaration.hs"
 fidelity: Active
 domain: "[[Ownership]]"
-subsystem: "[[Type Checker]]"
+subsystem: "Type Checker"
 grammar: "[[grammar/haskell]]"
 tags: [module, ownership, type]
 aliases: [Type Ownership Declaration]
@@ -58,6 +58,13 @@ whose values could be cleaned up.
 - **Q:** Why report at the target for a builtin implementation? **A:** The
   reader can point at the type that has no declaration to clean up.
   _Rationale:_ the member shape is not the first thing wrong.
+
+## Grill Log
+
+- **Q:** Which types may implement `Drop`?
+  **A:** Only a record or sum the program declares. A builtin type or a type parameter has no single declaration whose values the implementation could clean up.
+- **Q:** What shape must `drop` have?
+  **A:** Its only member takes `self: &mut Self` and returns unit, because `drop` runs with the value still whole and leaves nothing behind.
 
 ## Referenced by
 

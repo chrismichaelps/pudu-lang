@@ -20,6 +20,11 @@ worker and eight writing the same files; a Vercel build with its static director
 configuration with a fallback, a 404 page, and neither; defaults and host detection; and each
 refusal of unusable options.
 
+## Grill Log
+
+- **Q:** Why does the fixture run in a temporary directory? **A:** The site operations write files, so each run uses a fresh directory and leaves nothing behind.
+- **Q:** Why are 40 assertions held in one entry? **A:** One count pins every export of the site module, so a missing export changes the total and fails.
+
 ## Referenced by
 
 [[Std Site]] · [[Runtime Evaluation Spec]]

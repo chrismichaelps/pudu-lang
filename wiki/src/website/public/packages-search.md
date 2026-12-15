@@ -62,3 +62,7 @@ error leaves Enter submitting the form.
 
 Resolved Grill Log: the enhancement is optional, each request is bounded by the service, stale
 answers are discarded, and failure leaves form submission available.
+
+## Referenced by
+
+[[Website Package Catalog]] · [[Website Package Frame]] · [[Website source]] · [[src/website/public/packages-avatars]]

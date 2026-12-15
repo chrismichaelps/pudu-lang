@@ -17,6 +17,13 @@ Register through [[Repository Test Runner]] and [[src/pudu-tests-cabal|Pudu Test
 - **Q:** Use a fresh name for the export? **A:** No. The defect only appears where an export shares a prelude name the resolver already accepts, so the library reuses `show` and `display`.
 - **Q:** Treat the selected `{show}` arity error as a regression? **A:** No. Selection is the one form that binds a bare name, and shadowing the prelude there is what the program asked for.
 
+## Grill Log
+
+- **Q:** Does an import bind bare names of its exports unless it selects them?
+  **A:** No. Only a selected import binds bare names, so an unselected export is reachable only through its qualifier.
+- **Q:** Why does the fixture include exports named `show` and `display`?
+  **A:** They share names with the prelude's builtins, so the test checks that a qualified export never displaces the prelude binding of a bare name.
+
 ## Referenced by
 
 [[src/Pudu/Semantic/_MOC]] · [[Type Check Install]]

@@ -11,7 +11,7 @@ aliases: [Pudu Private FFI ABI]
 Share the checked kind codes, scalar reader and native record layout
 between [[Pudu FFI Bridge]] and [[Pudu FFI Callback Bridge]].
 
-## Resolved Grill Log
+## Grill Log
 
 Record layout and scalar widths come from the same libffi helpers in both
 directions. Function and context pointers have a private transport kind.

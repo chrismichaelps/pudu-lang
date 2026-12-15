@@ -28,7 +28,7 @@ Apple platforms; on every other platform each entry answers null.
   key in its indexed extra bytes.
 - `pudu_ffi_delegate_release` sends the release message to an instance.
 
-## Resolved Grill Log
+## Grill Log
 
 An instance keeps only the registration key. A method closure reads the key from
 `self`, looks up the member, and enters its trampoline with the member's

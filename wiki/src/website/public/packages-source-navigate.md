@@ -33,3 +33,7 @@ See [[website View Packages Source]] · [[Package install controls]].
 
 Resolved Grill Log: navigation stays same-origin and inside the project's source paths, falls back to
 a full page load on any doubt, and keeps the address bar canonical.
+
+## Referenced by
+
+[[Website Package Source]] · [[Website source]] · [[src/website/public/packages-main]]

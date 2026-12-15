@@ -13,7 +13,9 @@ pudu_wide_calculation (value/overflow). Supply magnitude, make, normal,
 from_bits, compare and limit helpers under [[Native Wide Value Contract]].
 Unknown names have no dependencies. Types precede consumers.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Do unknown helper names get dependencies? **A:** No. Unknown names have no dependencies, and types are ordered before their consumers.
 
 - Positive 2^127 retains its independent actual sign.
 - Make retains negative zero; normal clears it explicitly.

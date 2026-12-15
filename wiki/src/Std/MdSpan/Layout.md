@@ -28,6 +28,13 @@ logical elements merely to inspect their layout.
 
 [[Std MdSpan]] · [[C++ Inspired View Coverage]]
 
+## Grill Log
+
+- **Q:** Is a uniqueness result always definite?
+  **A:** No. A false `unique` may be inconclusive, so a caller must not treat false as proof of overlap.
+- **Q:** What happens to malformed metadata?
+  **A:** Negative, mismatched or unrepresentable metadata answers `None` rather than a guess.
+
 ## Referenced by
 
 [[src/Std/_MOC]] · [[Std Views Delivery]]

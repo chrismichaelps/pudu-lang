@@ -40,6 +40,13 @@ keeping the existing owner below 500 lines. The shared slot answers ambiguity;
 provider-specific slots answer explicit selection. Preserve key format and the
 existing Method re-export for consumers. See [[Imported Provider Delivery]].
 
+## Grill Log
+
+- **Q:** Does an explicit selection consult the shared receiver ambiguity slot?
+  **A:** No. Implementation keys are built from the owner, trait and member directly, so an explicit choice never depends on what else shares the receiver.
+- **Q:** Does registration choose between two providers?
+  **A:** No. Registration admits each formed provider scheme and stores it; choosing between providers is left to the caller.
+
 ## Referenced by
 
 [[Type Check Method]] · [[Type Env]] · [[Pudu Cabal Manifest]] · [[src/Pudu/Type/_MOC]] · [[Imported Provider Delivery]]

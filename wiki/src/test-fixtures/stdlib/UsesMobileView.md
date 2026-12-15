@@ -37,7 +37,7 @@ Checks:
 
 Depends on [[Std Mobile View]]. Its counter view matches [[Native Counter Example]]; its field and toggle checks mirror [[Native Form Example]]; its keyed checks mirror [[Native List Example]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Check the stream as bytes or as a summary? **A:** As words and bytes, because the host decodes the words; a summary such as "contains a TEXT" would pass a wrong length. _Rejected:_ golden snapshots, which would hide a semantic change behind an update.
 

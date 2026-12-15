@@ -99,9 +99,7 @@ Message contracts:
 
 ## Dependencies and consumers
 
-Requires [[Diagnostic Model]] and [[Source]] spans. Consumed by [[Compiler
-Lower]] and the `pudu build --native` path in [[Pudu CLI]]. [[Backend
-Runtime]] prints byte-compatible text for `E7004`/`E7005`, but those codes
+Requires [[Diagnostic Model]] and [[Source]] spans. Consumed by [[Compiler Lower]] and the `pudu build --native` path in [[Pudu CLI]]. [[Backend Runtime]] prints byte-compatible text for `E7004`/`E7005`, but those codes
 belong to [[Diagnostic Arithmetic]], not here.
 
 ## Grill Log

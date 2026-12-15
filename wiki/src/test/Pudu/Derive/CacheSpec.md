@@ -44,3 +44,7 @@ frozen values and actual execution through the compiler's normal cache boundary.
 Requires [[Compiler Cache]], [[Compiler Program]], [[Compile-Time Dependency Closure]]
 and [[Eval Program]]. Referenced by [[src/_MOC]] · [[Repository Test Runner]] ·
 [[Pudu Test Cabal Manifest]].
+
+## Referenced by
+
+[[Module Map]] · [[Pudu Test Cabal Manifest]] · [[Repository Test Runner]] · [[Test Suite Map]]

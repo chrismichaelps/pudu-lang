@@ -1,6 +1,6 @@
 ---
 type: module
-path: "@root/src/Pudu/Frontend/Parser/Declaration/Derive.md"
+path: "@root/src/Pudu/Frontend/Parser/Declaration/Derive.hs"
 fidelity: Active
 domain: "[[Pudu Program]]"
 subsystem: "[[Frontend]]"

@@ -59,3 +59,7 @@ literal implementation answers 1, so its reproduction expects 1; no assertion in
 
 [[Static Collect Local Fixture]] also recompiles and executes its printed expansion.
 Resolved Grill Log: a runtime-only repair cannot establish expansion parity.
+
+## Referenced by
+
+[[Static Field Selection Repair]] · [[Module Map]] · [[Pudu Test Cabal Manifest]] · [[Attribute Fallback Fixture]] · [[Derive BuildEscape Fixture]] · [[Derive Builders Fixture]] · [[Derive Expand Expected]] · [[Derive Expand Fixture]] · [[Static Collect Fixture]] · [[Static Collect Bind Fixture]] · [[Static Collect Local Fixture]] · [[Derive StaticMember Fixture]] · [[Derive StaticSelection Fixture]] · [[Derive StdJson Fixture]] · [[Derive StdOrder Fixture]] · [[Derive StdRow Fixture]] · [[Derive StdShow Fixture]] · [[Derive UnmetStdField Fixture]] · [[Repository Test Runner]] · [[Test Suite Map]]

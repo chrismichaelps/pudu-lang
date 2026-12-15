@@ -41,7 +41,7 @@ code. It was split from [[iOS Simulator Run]] so that both scripts stay under 50
 [[iOS Simulator Run]], [[Swift Counter Fixture]], [[Native Mobile Targets]]. Verified against
 iOS 26.4 on the development Mac, where the macOS check and the simulator run both pass.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Where do foreign-interface apps live? **A:** `test/ios-foreign-apps.mjs`; the smoke
   passes its run, launch and uninstall helpers so this script stays under 500 lines.

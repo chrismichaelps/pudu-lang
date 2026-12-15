@@ -39,3 +39,7 @@ See [[website View Markdown]] · [[website stylesheet]].
   until the fixture is updated deliberately.
 - **Q:** Why not reuse [[website View Packages Highlight]]? **A:** It colours package source with
   its own palette and fewer kinds; the documentation promises the playground's look.
+
+## Referenced by
+
+[[Handoff — Frontend Foundation]] · [[Compiler Pipeline]] · [[Parser]] · [[Syntax Located]] · [[Syntax Name]] · [[Syntax Tree]] · [[Syntax Internals Map]] · [[Frontend Module Map]] · [[src/Pudu/Lsp/ModuleCatalog]] · [[Module Map]] · [[src/website/View/Markdown]] · [[Website source]] · [[src/website/scripts/syntax-parity.test]] · [[src/website/test/Markdown]] · [[Frontend]]

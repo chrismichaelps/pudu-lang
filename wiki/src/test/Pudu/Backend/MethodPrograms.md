@@ -24,6 +24,11 @@ own source.
 [[Backend Module Programs]] runs them in its whole-program harness and
 [[Backend Text Leak Tests]] counts the successes' allocations.
 
+## Grill Log
+
+- **Q:** Why does every trait method get a success and a refusal? **A:** A method can succeed on one receiver and refuse on another, so both outcomes are pinned.
+- **Q:** Why are expected outputs printed rather than computed? **A:** The expected stdout is fixed text, so a changed method output fails the comparison.
+
 ## Referenced by
 
 [[Native Trait Methods]] · [[Backend Module Programs]] · [[Backend Text Leak Tests]]

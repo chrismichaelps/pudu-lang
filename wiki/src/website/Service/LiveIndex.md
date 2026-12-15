@@ -17,6 +17,11 @@ Resolved Grill Log: completeness is proven from GitHub's own counts rather than 
 count, because a repository updated while the pages are read moves between pages and would otherwise
 look removed. _Rejected:_ hiding a package on any search that omits it.
 
+## Grill Log
+
+- **Q:** How is a listing known to be complete? **A:** From GitHub's own counts: no page is marked incomplete and the distinct repositories read reach the stated total, not from an assumed page count.
+- **Q:** Does an incomplete listing remove packages? **A:** No; only a complete listing lets a package absent from it be treated as having left the topic.
+
 ## Referenced by
 
-[[website Service LivePackages]] · [[website/_MOC]]
+[[website Service LivePackages]] · website/_MOC

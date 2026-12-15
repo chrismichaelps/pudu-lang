@@ -39,7 +39,7 @@ restricts the run to programs whose path contains the substring.
 corpus this gate runs is shared with the fixture and example suites. It is also
 run by the repository gates, see [[Repository Gates]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Compare whole programs instead of adding assertions? **A:** Yes. A
   native lowering that computes a different answer for a construct no fixture
@@ -50,3 +50,7 @@ run by the repository gates, see [[Repository Gates]].
 - Known differences are listed with their issues rather than left failing, so the gate holds every other program now; the stale-entry failure keeps the list from outliving its fixes.
 
 Link: [[Native Emission Coverage]]
+
+## Referenced by
+
+[[src/_MOC]]

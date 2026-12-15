@@ -20,6 +20,11 @@ whose files cannot be read keeps the note that no reference exists.
 Resolved Grill Log: pages are rendered through the same routes the function serves, so the suite
 checks what a reader receives, headers included.
 
+## Grill Log
+
+- **Q:** Does a missing package answer as a cached 404? **A:** Yes, with a briefly cached 404 that is not indexed.
+- **Q:** What does a release without pudu-api.json use for its Docs tab? **A:** Its reference is read from its sources at the commit, unless the files cannot be read.
+
 ## Referenced by
 
-[[website/_MOC]]
+website/_MOC

@@ -10,11 +10,22 @@ aliases: [Std Db Driver]
 ## Purpose and interface
 Backend-neutral Value, Column, Rows, Error, Client and Driver records. A driver owns URI schemes, placeholders and opening a client; clients own bound-query, fixed-statement and close callbacks. Explicit connect selects exactly one matching driver from a caller-supplied array; zero matches or ambiguous matches fail. No global registry, fallback driver or SQL rewriting. Each driver declares an `engine` kind (`Postgresql`, `Sqlite` or `Custom(Str)`) and a `capabilities` record; `plainCapabilities()` states none. Code above the driver branches on a stated capability, never on a driver's name. Custom drivers can adapt SQL or other databases without PostgreSQL types. All callbacks propagate typed errors and own resource cleanup; clients must serialize or pool concurrent calls and close admission safely.
 
+Also exported: `Capabilities`, `Engine`, `Placeholders`, `ask`, `error` and `run`.
+
 ## Resolved Grill Log
 - **Q:** Make PostgreSQL session types mandatory for every database? **A:** No; the public driver seam uses independent values and callbacks.
 - **Q:** Rewrite SQL to pretend dialects are identical? **A:** No; the selected driver declares its placeholder convention, and the caller writes its dialect.
 - **Q:** Advertise drivers that have no implementation? **A:** No; third-party drivers are supported through the contract, but only concrete adapters are listed as bundled.
 - **Q:** Branch on a driver's name to decide behavior? **A:** No. Engines are dispatched by kind through a factory table, and behavior by stated capability, not by driver name.
+
+## Grill Log
+
+- **Q:** Why is a transaction a separate type from a client?
+  **A:** A client's query may run on any free connection, while everything asked of a transaction must stay on the one connection the transaction is running on.
+- **Q:** Do values keep their kind across the driver boundary?
+  **A:** Yes. Drivers receive typed values and bind them separately from the statement text.
+- **Q:** What does a driver do at shutdown?
+  **A:** It owns its own synchronization, closes admission first, and then releases its resources.
 
 ## Referenced by
 [[src/Std/_MOC]] · [[Std App Database]] · [[Std Db]] · [[architecture/STDLIB]]

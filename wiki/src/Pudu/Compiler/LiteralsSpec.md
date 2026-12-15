@@ -74,3 +74,7 @@ arguments while following a rigid constructor's bounds. Assert actual checker
 products, canonical implementation trait projection, authored syntax and spans;
 retain full existing dispatch, diagnostic, derive and cache gates.
 See [[Bound Receiver Evidence Delivery]].
+
+## Referenced by
+
+[[Implementation Witness Delivery]] · [[Bound Receiver Evidence Delivery]] · [[Program Compiler Module Map]]

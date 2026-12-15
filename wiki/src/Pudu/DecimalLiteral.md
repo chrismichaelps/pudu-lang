@@ -67,7 +67,7 @@ renderDecimal       :: Decimal -> Text
 ### Linkage
 
 - **Requires:** nothing beyond `Data.Text`.
-- **Consumed by:** [[Lexer Number]], [[Type Check Rule]], [[Eval Value]], [[Eval Operator]],
+- **Consumed by:** Lexer Number, [[Type Check Rule]], [[Eval Value]], [[Eval Operator]],
   [[Eval Match]], [[Eval Order]], [[Evaluator]].
 
 ## Algorithm

@@ -43,7 +43,7 @@ Every offset and length is validated by `spanFits`, which compares against the s
 
 ## Dependencies and consumers
 
-Consumed by [[Eval Buffer]], [[Std Internal Buffer]], and columnar database storage.
+Consumed by [[Eval Buffer]], Std Internal Buffer, and columnar database storage.
 
 ## Referenced by
 

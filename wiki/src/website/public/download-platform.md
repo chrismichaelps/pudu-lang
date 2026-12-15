@@ -26,3 +26,7 @@ See [[website View Download]].
 - **Q:** Guess Intel macOS as Apple silicon? **A:** A Mac reports no architecture to a page, and
   every Mac Pudu ships for is Apple silicon; `darwin-arm64` is the only macOS archive. _Rationale:_
   the guess only orders buttons, and the others stay one click away.
+
+## Referenced by
+
+[[Website Download View]] · [[Website source]]

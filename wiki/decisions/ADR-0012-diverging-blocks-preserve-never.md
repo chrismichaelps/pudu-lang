@@ -3,7 +3,7 @@ type: decision
 status: Accepted
 date: 2026-08-29
 tags: [decision, semantics, types, control-flow]
-aliases: [ADR-0012, Diverging Blocks Preserve Never]
+aliases: [ADR-0012, Diverging Blocks Preserve Never, ADR-0012 Diverging blocks preserve `Never`]
 ---
 
 # ADR-0012 — Diverging blocks preserve `Never`

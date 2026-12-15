@@ -93,3 +93,51 @@ tags: [moc, module, foreign, ffi]
 [[src/_MOC]] · [[Foreign Call]] · [[ADR-0018 Calling a Library Written Elsewhere]]
 
 - [[Pudu Sys Constants]] — the constant tables of the system bridge as inline functions; settled by the target's headers in native builds (#1190).
+
+## Mirrored source pages
+
+### cbits
+
+- [[Android Controls Header]]
+- [[Android Events Header]]
+- [[Android Platform Bridge Header]]
+- [[Android JNI Header]]
+- [[Android List Header]]
+- [[Android Theme Header]]
+- [[Android Value Controls Header]]
+- [[iOS Commerce Header]]
+- [[iOS Extended Header]]
+- [[iOS Hardware Header]]
+- [[iOS Plugin Header]]
+- [[iOS Scan Header]]
+- [[iOS Services Header]]
+- [[iOS Surface Header]]
+- [[iOS Tools Header]]
+- [[iOS Wave Six Header]]
+- [[Native Systems Shim]]
+
+### cbits/sys
+
+- [[Native Systems ABI Header]]
+- [[Native Standard Library Shim Header]]
+- [[Native Platform Shim Header]]
+- [[Native POSIX Shim Header]]
+
+### cbits/vm
+
+- [[VM Arena Header]]
+- [[VM Checksum Kernels]]
+- [[VM Core Engines]]
+- [[VM Call Frames Header]]
+- [[VM HTML Escaper]]
+- [[VM HTTP Header Parser]]
+- [[VM Instruction Set Header]]
+- [[VM ARM64 JIT]]
+- [[VM x86-64 JIT Header]]
+- [[VM JSON Escaper]]
+- [[VM Operations Header]]
+- [[VM Integer Sort]]
+- [[VM String Kernels]]
+- [[VM Value Header]]
+- [[VM Bytecode Verifier]]
+

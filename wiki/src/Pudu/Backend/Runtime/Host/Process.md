@@ -11,7 +11,9 @@ Export the family's runtime parts and their prerequisites.
 
 The clocks, the program's arguments and environment, the machine's directories and separators, leaving, sleeping and the system's random bytes.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does a program keep its arguments when it never reads them? **A:** No. A program keeps its arguments only when it reads them, so unread arguments add nothing to the output.
 
 A program keeps its arguments only when it reads them. Each refusal is worded as the interpreter words it.
 

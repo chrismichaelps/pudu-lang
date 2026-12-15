@@ -77,6 +77,15 @@ A range value, or a written range missing an end, walks its values through
 `RangeIterated`, which fails with E7001 "cannot iterate a range" when an end
 is missing, as `evaluateFor` does once nothing else applies.
 
+## Grill Log
+
+- **Q:** Why is an array's length read once rather than on every turn?
+  **A:** The array runs once and its length is read once; each turn reads the next item. This matches how the evaluator walks its list of items, so a mutation of the array during the loop cannot change the iteration.
+- **Q:** Why does the loop's value stay unit whatever its body answers?
+  **A:** `evaluateFor` answers unit, and the native loop follows it. The body's value is dropped after each turn.
+- **Q:** What decides how a general sequence is walked?
+  **A:** Its held layout. Ranges are the only sources read by their ends; other sources follow the layout of the value they hold.
+
 ## Referenced by
 
 [[Compiler Lower Body]]

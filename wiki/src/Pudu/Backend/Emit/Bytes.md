@@ -13,7 +13,9 @@ aliases: [Backend Emit Bytes]
 compare, comparable), and `bytesFunction` names the runtime function for one
 operation.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** How is the Bytes compare order chosen? **A:** By contents, the same byte order the text helpers already use, so the two stay consistent.
 
 - Bytes order and compare by their contents, the order text already uses for
   its bytes.

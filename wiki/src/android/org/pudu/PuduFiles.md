@@ -33,9 +33,9 @@ The read-only content provider through which the Android host shares files of th
 
 ## Dependencies and consumers
 
-Depends on the Android content provider base class, the cache directory of the application context, and the provider declaration in the application manifest (authority, not exported, grant URI permissions). Consumers: [[PuduCompose]], which builds the URI for SHARE_FILE. The program reaches it through [[Std Mobile System]] (`shareFile`). Its source is listed with the other Android sources in [[Pudu/Backend/Toolchain/HostSources]]. Example: [[Outbox Example]].
+Depends on the Android content provider base class, the cache directory of the application context, and the provider declaration in the application manifest (authority, not exported, grant URI permissions). Consumers: [[PuduCompose]], which builds the URI for SHARE_FILE. The program reaches it through [[Std Mobile System]] (`shareFile`). Its source is listed with the other Android sources in Pudu/Backend/Toolchain/HostSources. Example: [[Outbox Example]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a provider rather than a file URI? **A:** Android refuses file URIs across applications. A provider with a URI grant lets the receiving application read one named file for the duration of the share.
 - **Q:** Why only the cache directory? **A:** The cache directory holds files made for handing out, such as the copies the pickers make in [[PuduPick]]. Nothing else is shared, so a crafted path cannot expose other data of the application.

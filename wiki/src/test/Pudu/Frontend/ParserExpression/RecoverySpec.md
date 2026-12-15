@@ -21,7 +21,7 @@ One shared assertion family covers each form with and without trailing commas. M
 valid. Malformed/missing elements and EOF retain focused baseline recovery diagnostics.
 [[Expression Parser Spec]] registers this same family in the normal suite.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Increase the 512-depth limit to pass flat lists? **A:** No; distinguish width from
   actual expression nesting, retaining every genuinely deep-source refusal.

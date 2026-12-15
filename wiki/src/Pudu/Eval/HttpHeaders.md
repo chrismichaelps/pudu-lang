@@ -25,6 +25,11 @@ Why an empty array rather than an error: a head with an unusual line is still va
 
 Why the same rules in both engines: the fast path must never accept a head the line reader would refuse, nor refuse one it would accept. Sharing the token and trimming rules keeps the two answers identical.
 
+## Grill Log
+
+- **Q:** What does a folded continuation answer?
+  **A:** An empty array, so the caller reads the head itself. The builtin never reconstructs a folded header.
+
 ## Referenced by
 
 [[Native HTTP Header Kernel]] · [[Eval Builtin]] · [[Std Http Message]]

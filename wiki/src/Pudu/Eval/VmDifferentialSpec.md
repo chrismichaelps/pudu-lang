@@ -54,3 +54,14 @@ testVmEscapeBounds :: IO Property
   aliasing combination, IEEE-754 edge case, and malformed bytecode boundary
   without waiting for surface syntax to hit them. _Rejected:_ relying only on
   end-to-end Pudu program tests.
+
+## Grill Log
+
+- **Q:** Why are the C VM entry points tested directly as well as through Pudu source?
+  **A:** Direct bytecode testing reaches every opcode, register aliasing case, IEEE-754 edge and malformed bytecode boundary without depending on the surface syntax reaching them.
+- **Q:** What reference does the recursive `fib` case compare against?
+  **A:** The Tier-1 interpreter. The JIT result must match it for every `n` in the stated range.
+
+## Referenced by
+
+[[src/Pudu/Eval/_MOC]]

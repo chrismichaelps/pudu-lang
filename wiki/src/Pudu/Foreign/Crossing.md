@@ -81,7 +81,7 @@ foreignRecordFieldLimit :: Int
 
 ### Linkage
 
-- **Requires:** [[Pudu Type]], [[Pudu Syntax Tree]].
+- **Requires:** [[Pudu Type]], Pudu Syntax Tree.
 - **Used by:** [[Type Check Foreign]], [[Eval Foreign]], [[Foreign Call]], [[Eval Install]].
 
 ## Grill Log

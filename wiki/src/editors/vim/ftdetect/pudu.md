@@ -10,7 +10,7 @@ aliases: [Vim Filetype Detection]
 The filetype detection script for Vim and Neovim. It is one autocommand that sets the `pudu`
 filetype on every buffer whose name ends in `.pudu`, whether the buffer is read from disk or
 created new. Vim loads it from `ftdetect/` in the runtime path, which is why
-[[Vim Ftplugin]], [[Vim Indent]], and [[Vim Syntax]] activate once this runs.
+Vim Ftplugin, [[Vim Indent]], and [[Vim Syntax]] activate once this runs.
 
 ## Purpose
 
@@ -46,4 +46,4 @@ Content: a single autocommand in the ambient group, `autocmd BufRead,BufNewFile 
 
 ## Referenced by
 
-[[Vim Ftplugin]] · [[Vim Indent]] · [[Vim Syntax]] · [[src/_MOC]]
+Vim Ftplugin · [[Vim Indent]] · [[Vim Syntax]] · [[src/_MOC]]

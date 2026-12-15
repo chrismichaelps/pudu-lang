@@ -48,7 +48,7 @@ or fabricated unit literal. Traversal remains in Body; state remains in State.
 
 ## Dependencies and consumers
 
-[[Compiler Lower Body]] · [[Compiler Lower State]] · [[Pudu Core]] · [[Frontend Syntax]].
+[[Compiler Lower Body]] · [[Compiler Lower State]] · [[Pudu Core]] · Frontend Syntax.
 
 ## Grill Log
 

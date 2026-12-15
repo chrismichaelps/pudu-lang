@@ -11,5 +11,10 @@ Exercises public lock wrappers including Acquired(None), no callback on expiry, 
 
 Resolved Grill Log (#476): controlled admission and observed state prove ownership, with external deadlines preventing a regression from hanging the suite. Register explicitly in [[Repository Test Runner]] and [[src/pudu-tests-cabal|Pudu Test Manifest]].
 
+## Grill Log
+
+- **Q:** Why are the competing operations given an external deadline? **A:** A regression that stops a waiter would otherwise hang the suite, so each wait expires and the test fails instead.
+- **Q:** Why is ownership proven by observed state rather than by timing? **A:** Controlled admission and the observed state show who holds the lock, which does not depend on scheduling speed.
+
 ## Referenced by
 [[Database Mutex Delivery]] · [[src/Pudu/Eval/_MOC]] · [[src/_MOC]]

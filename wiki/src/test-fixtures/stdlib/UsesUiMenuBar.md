@@ -24,4 +24,4 @@ the platform's report must equal `Menu.native`'s records.
 
 ## Referenced by
 
-[[Std Ui Menu]] · [[Std Ui Desktop]] · [[Pudu Desktop Menu]] · [[Eval Service Spec]]
+[[Std Ui Menu]] · [[Std Ui Desktop]] · [[Pudu Desktop Menu]] · Eval Service Spec

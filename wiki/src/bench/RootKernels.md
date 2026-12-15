@@ -21,7 +21,7 @@ These timings include Pudu evaluator, loop and callback costs; they do not measu
 instruction or establish a uniform approximation guarantee. Private estimates accept only the
 benchmark's positive normalized domain and are not a general public engine API.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Reuse a binary32 constant for binary64 values? **A:** No; keep precision and representation explicit.
 - **Q:** Use raw pointer type punning? **A:** No; use the exact bit-cast kernels.

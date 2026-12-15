@@ -37,9 +37,9 @@ The iOS suite runs the program with `PUDU_UI_WEB_TEST` set. The label must read 
 
 ## Dependencies and consumers
 
-Depends on [[Std Mobile Control]], [[Std Mobile Media]], [[Std Mobile System]], [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Host]] and [[Std Mobile Lifecycle]]. Hosts: [[iOS Host Adapter]] with [[pudu-ios-web]], and the Android host with [[PuduWeb]]. Its fixture-level counterpart is [[Uses Mobile Web]].
+Depends on [[Std Mobile Control]], [[Std Mobile Media]], [[Std Mobile System]], [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Host]] and Std Mobile Lifecycle. Hosts: [[iOS Host Adapter]] with [[pudu-ios-web]], and the Android host with [[PuduWeb]]. Its fixture-level counterpart is [[Uses Mobile Web]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why is the page `about:blank` rather than a remote address? **A:** The run must not depend on the network. A page that loads without a connection makes LOADED a fact about the host, not about the network.
 - **Q:** Why is `Loaded` shown as `pending` before the answer? **A:** A label reading `false` before the answer would present a failure the host never reported.
@@ -47,4 +47,4 @@ Depends on [[Std Mobile Control]], [[Std Mobile Media]], [[Std Mobile System]], 
 
 ## Referenced by
 
-[[src/examples/_MOC]] · [[Std Mobile Control]] · [[Std Mobile Media]] · [[Std Mobile System]] · [[Std Mobile Events]] · [[pudu-ios-web]] · [[PuduWeb]] · [[Uses Mobile Web]] · [[NATIVE-MOBILE]]
+src/examples/_MOC · [[Std Mobile Control]] · [[Std Mobile Media]] · [[Std Mobile System]] · [[Std Mobile Events]] · [[pudu-ios-web]] · [[PuduWeb]] · [[Uses Mobile Web]] · [[NATIVE-MOBILE]]

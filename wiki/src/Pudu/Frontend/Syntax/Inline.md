@@ -30,3 +30,7 @@ introduces no binding cannot change scope or meaning. Blocks with `let`,
 
 Referenced by [[Derive Record Residualizer]] · [[Syntax Printer]] ·
 [[src/Pudu/Frontend/Syntax/_MOC]].
+
+## Referenced by
+
+[[Derive Record Residualizer]] · [[Syntax Printer]] · [[Syntax Internals Map]] · [[Module Map]] · [[Pudu Cabal Manifest]]

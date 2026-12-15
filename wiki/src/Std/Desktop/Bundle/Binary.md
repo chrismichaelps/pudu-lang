@@ -34,7 +34,7 @@ archive from `CpioEntry` values; `octal` and `hex8` write fixed-width numbers.
 
 ## Dependencies and consumers
 
-Uses [[Std Bytes]]. Consumed by [[Std Desktop Bundle Deb]] and [[Std Desktop Bundle Rpm]].
+Uses [[Std Bytes]]. Consumed by Std Desktop Bundle Deb and [[Std Desktop Bundle Rpm]].
 
 ## Referenced by
 

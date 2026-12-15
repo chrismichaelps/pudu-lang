@@ -69,3 +69,7 @@ largest value and the one past it.
 `None` otherwise, as its `Option[Int]` type promises; the same change is on
 dev through #803. Resolved Grill Log: native code cannot hold a larger
 `Int`, so both evaluators and native agree only with the check.
+
+## Referenced by
+
+[[Eval Builtin]] · [[Eval Call]] · [[Runtime Float Kernels]]

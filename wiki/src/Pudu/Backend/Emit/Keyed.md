@@ -33,7 +33,9 @@ array. Equality is sizes, then entries pairwise by `memberEqual`; ordering
 compares entries in order by key, then value, then size, as `compareEntries`
 does; a map or set is comparable when every key and value is.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Which maps gain a word-algebra helper? **A:** Only maps whose value kind is exactly UInt64. Other map kinds gain no word helper and keep the existing helper inventory.
 
 - **Q:** Why does each per-type function get its own helper? **A:** The
   emitter declares every helper's first function before any definition, so

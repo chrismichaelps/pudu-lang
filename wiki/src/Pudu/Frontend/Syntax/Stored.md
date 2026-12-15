@@ -38,6 +38,13 @@ tree's module holds its shapes alone.
 - **Requires:** [[Syntax Tree]], [[Cache Persist]].
 - **Consumed by:** [[Compiler Cache]].
 
+## Grill Log
+
+- **Q:** Why are module declarations and function bodies stored as deferred blocks?
+  **A:** They are read when first reached, so loading a cached tree does not decode bodies the program never uses.
+- **Q:** Why are the stored-form instances orphans?
+  **A:** The class knows nothing of syntax. Every module that stores or reads a tree must import this one, so a missing import fails to compile rather than changing the encoding silently.
+
 ## Referenced by
 
 [[src/Pudu/Frontend/Syntax/_MOC]] · [[Syntax Tree]] · [[Compiler Cache]]
