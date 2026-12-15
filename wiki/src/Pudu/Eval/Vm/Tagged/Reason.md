@@ -35,6 +35,16 @@ is lowered and is not a reason.
 covers every subexpression: calls, members, indices, tuples, arrays, records, branches, loops (`while let` included), and ranges.
 [[Eval Vm Tagged State]] uses it to decide whether an earlier operand must be held in a fresh register.
 
+## Walk and aliasing
+
+Assignment and read scans share one generic walk, `walkBlock` and `walkExpression`, driven by a `Visit`
+record. The record holds two collectors: what an assignment contributes, and what a binding's value contributes.
+`assignedNames` and `expressionAssigns` are that walk with the assigning visit.
+
+`aliasedNames :: Located Block -> Set (Text, Text)` returns the (holder, source) pairs a block may make share
+storage. It covers a whole `=` assignment of a name, field, or element to a name, and a binding that copies a
+whole name. [[Eval Vm Tagged Loops]] borrows these pairs for the body of each loop.
+
 ## Read sets
 
 `readsOf` and `readsOfBlock` are defined in this module. They were moved here from [[Eval Loop Kernel]], which
@@ -75,6 +85,13 @@ Resolved 2026-12-14, refs #1212.
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Loop Kernel]] · [[src/Pudu/Eval/_MOC]]
+
+## Resolved Grill Log (#1216)
+
+- **Q:** Why one generic walk for assignments and aliasing? **A:** The assignment scan and the alias scan visit the
+  same subexpressions. A single walk parameterised by a `Visit` record keeps them from drifting, and the
+  assignment scan is the walk with the assigning visit.
+  **Status:** resolved, refs #1216.
 
 ## Array methods (#1212)
 

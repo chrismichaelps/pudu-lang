@@ -17,8 +17,8 @@ import Data.Text (Text)
 import Data.Word (Word16, Word8)
 import Pudu.Eval.Env (Evaluator)
 import Pudu.Eval.Vm.Tagged.Isa
-import Pudu.Eval.Vm.Tagged.Kind (IntSpec (..), TaggedKind (..), intSpec)
-import Pudu.Eval.Vm.Tagged.Reason (assignedNames)
+import Pudu.Eval.Vm.Tagged.Kind (IntSpec (..), TaggedKind (..), intSpec, isCopiedKind)
+import Pudu.Eval.Vm.Tagged.Reason (aliasedNames, assignedNames)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree (Block (..), Expression (..), Pattern, Statement (..))
@@ -34,10 +34,24 @@ whileLetBody sp pattern subject body =
  where
   leave = Located sp (BlockExpression (Located sp (Block [Located sp (BreakStatement Nothing Nothing)] Nothing)))
 
+{-| A body that makes two names share an aggregate runs again after the
+    sharing, so every such name is borrowed for the whole body: no write in
+    it may land in storage another name still reads on a later turn. -}
+guardAliases :: Layout -> Located Block -> TState -> TState
+guardAliases layout body =
+  borrow
+    [ fromIntegral pos
+    | (holder, source) <- Set.toList (aliasedNames body)
+    , Just (_, held) <- [Map.lookup holder layout]
+    , not (isCopiedKind held)
+    , name <- [holder, source]
+    , Just (pos, _) <- [Map.lookup name layout]
+    ]
+
 emitLoop :: Emitter -> Layout -> Span -> Located Block -> TState -> Evaluator (Maybe TState)
 emitLoop em layout sp body st = withLoopScope st $ \st0 -> do
   let loopHead = tPc st0
-  ran <- emBlock em layout body st0
+  ran <- emBlock em layout body (guardAliases layout body st0)
   pure $ do
     (_, st1) <- ran
     let backPc = tPc st1
@@ -51,7 +65,7 @@ emitWhile em layout sp cond body st = withLoopScope st $ \st0 -> do
   case test of
     Just (rCond, KindBool, st1) -> do
       let jzPc = tPc st1
-      ran <- emBlock em layout body (tEmit Nothing opJz 0 rCond 0 st1)
+      ran <- emBlock em layout body (guardAliases layout body (tEmit Nothing opJz 0 rCond 0 st1))
       pure $ do
         (_, st2) <- ran
         let backPc = tPc st2
@@ -105,7 +119,7 @@ rangeLoop em layout sp mVar kind (ltOp, leOp, addOp) inclusive rIdx rHigh rStep 
         st1 = tEmit Nothing (if inclusive then leOp else ltOp) rCmp rIdx rHigh st0
         jzPc = tPc st1
         bodyLayout = maybe layout (\nm -> Map.insert nm (fromIntegral rIdx, kind) layout) mVar
-    ran <- emBlock em bodyLayout body (tEmit Nothing opJz 0 rCmp 0 st1)
+    ran <- emBlock em bodyLayout body (guardAliases bodyLayout body (tEmit Nothing opJz 0 rCmp 0 st1))
     pure $ do
       (_, st2) <- ran
       let stepPc = tPc st2
@@ -148,7 +162,7 @@ emitForArray em layout sp mVar arrExpr body st
             case bound of
               Nothing -> pure Nothing
               Just (bodyLayout, st6) -> do
-                ran <- emBlock em bodyLayout body st6
+                ran <- emBlock em bodyLayout body (guardAliases bodyLayout body st6)
                 pure $ do
                   (_, st7) <- ran
                   let stepPc = tPc st7

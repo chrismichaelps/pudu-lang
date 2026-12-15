@@ -166,9 +166,12 @@ emitBlock layout (Located _ (Block stmts mRes)) st = do
           | isCopiedKind k -> case tAlloc st1 of
               Nothing -> pure Nothing
               Just (rSlot, st2) -> go (Map.insert nm (fromIntegral rSlot, k) lay) (tEmit Nothing opMov rSlot rVal 0 st2) rest
-          | otherwise ->
-              let st2 = if isFresh rhs then st1 else borrow [rVal] st1
-               in go (Map.insert nm (fromIntegral rVal, k) lay) st2 rest
+          | isFresh rhs -> go (Map.insert nm (fromIntegral rVal, k) lay) st1 rest
+          | otherwise -> case tAlloc st1 of
+              Nothing -> pure Nothing
+              Just (rSlot, st2) ->
+                let st3 = borrow [rSlot, rVal] (tEmit Nothing opMov rSlot rVal 0 st2)
+                 in go (Map.insert nm (fromIntegral rSlot, k) lay) st3 rest
     _ -> pure Nothing
   jumpOut record cur = record (tEmit Nothing opJmp 0 0 0 cur) (tPc cur)
 

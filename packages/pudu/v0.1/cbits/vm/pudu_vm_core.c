@@ -445,6 +445,20 @@ static inline int32_t pudu_tagged_extended(uint64_t insn, pudu_val_t * restrict 
       fr[dst] = pudu_val_str(joined, (uint32_t)total);
       return PUDU_VM_OK;
     }
+    case PUDU_OP_ARRAY_COPY: {
+      pudu_val_t *arr = &fr[dst];
+      if (PUDU_UNLIKELY(arr->kind != PUDU_VAL_ARRAY)) return PUDU_VM_BAD_OP;
+      if (arr->len == 0U) return PUDU_VM_OK;
+      /* ARRAY_PUSH reads an arena array of length n >= 8 that is not a power
+         of two as holding room up to the next power of two. */
+      uint64_t cap = 8U;
+      while (cap < (uint64_t)arr->len) cap <<= 1;
+      pudu_val_t *items = (pudu_val_t *)pudu_arena_alloc(arena, (size_t)cap * sizeof(pudu_val_t));
+      if (PUDU_UNLIKELY(!items)) return PUDU_VM_OOM;
+      memcpy(items, arr->as.items, (size_t)arr->len * sizeof(pudu_val_t));
+      arr->as.items = items;
+      return PUDU_VM_OK;
+    }
     default:
       return PUDU_VM_BAD_OP;
   }
@@ -542,7 +556,7 @@ int32_t pudu_vm_exec_tagged_interp(
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 55..58 */
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 59..62 */
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 63..66 */
-    &&t_extended, &&t_extended                              /* 67..68 */
+    &&t_extended, &&t_extended, &&t_extended                /* 67..69 */
   };
   _Static_assert(sizeof dispatch / sizeof dispatch[0] == PUDU_OP_COUNT, "tagged dispatch covers every opcode");
 

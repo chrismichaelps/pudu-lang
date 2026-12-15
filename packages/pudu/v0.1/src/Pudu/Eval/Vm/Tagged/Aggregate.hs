@@ -215,8 +215,8 @@ storedAs slotKind (r, kind, st) = do
     _ -> isCopiedKind kind
 
 emitArrayAssign :: Emitter -> Layout -> Span -> Text -> Word16 -> TaggedKind -> Located Expression -> TState -> Evaluator (Maybe TState)
-emitArrayAssign em layout sp nm pos element rhs st
-  | not (isOwned pos st) = pure Nothing
+emitArrayAssign em layout sp nm pos element rhs st0
+  | isPinned pos st0 = pure Nothing
   | Just (idx, val) <- removeInsert nm rhs = lowerSet idx val
   | Just [] <- selfCall nm "pop" rhs = pure (Just (markWrite pos (tEmit (Just sp) opArrayPop pos 0 0 st)))
   | Just [val] <- selfCall nm "push" rhs = do
@@ -242,15 +242,26 @@ emitArrayAssign em layout sp nm pos element rhs st
               _ -> pure Nothing
       _ -> pure Nothing
  where
+  st = owning pos st0
   lowerSet idx val = emitIndexAssign em layout sp pos element idx "=" val st
 
--- | `nm[idx] = val` and its compound forms, on an owned array register.
+{-| An array register about to be written in place. A borrowed one is first
+    given storage of its own, so the write reaches no other name; it stays
+    borrowed, since a branch not taken leaves it shared. A pinned register is
+    never handed here. -}
+owning :: Word16 -> TState -> TState
+owning pos st
+  | isOwned pos st = st
+  | otherwise = tEmit Nothing opArrayCopy pos 0 0 st
+
+-- | `nm[idx] = val` and its compound forms; a borrowed array is copied first.
 emitIndexAssign
   :: Emitter -> Layout -> Span -> Word16 -> TaggedKind -> Located Expression -> Text -> Located Expression -> TState
   -> Evaluator (Maybe TState)
-emitIndexAssign em layout sp pos element idx op val st
-  | not (isOwned pos st) = pure Nothing
+emitIndexAssign em layout sp pos element idx op val st0
+  | isPinned pos st0 = pure Nothing
   | otherwise = do
+      let st = owning pos st0
       ix <- emExpr em layout idx st
       case ix of
         Just (rIdx, KindInt _, st1) -> do

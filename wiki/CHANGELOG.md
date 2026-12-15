@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Tagged VM aliasing (#1216)
+
+- Tagged VM: a `let` of an aggregate name gets its own register, and loop bodies borrow every aggregate they alias, so arrays rotated through a `let` no longer share writes (#1216). See [[Eval Vm Tagged Emit]], [[Eval Vm Tagged Loops]], and [[Eval Vm Tagged Reason]].
+- Tagged VM: a write to a borrowed array copies it first (`ARRAY_COPY`), so aliased arrays stay in the VM; registers other names read directly are pinned and still decline.
+
 ## 2026-12-15 — docs(wiki): restore the 1:1 source mirror refs #1214
 
 - 744 new mirrored pages under `wiki/src/` for fixtures, website, tests, Std, cbits, examples, android, bench and scripts, so every tracked source file has a page at its mirrored path. The new folders have maps of content: [[src/test-fixtures/_MOC|Test Fixtures]], [[src/test/_MOC|Test Suite]], [[src/examples/_MOC|Examples]], [[src/android/_MOC|Android]], [[src/bench/_MOC|Benchmarks]] and [[src/scripts/_MOC|Scripts]], and the existing maps list the new pages under their folders. refs #1214

@@ -46,6 +46,9 @@ described in [[Eval Vm Tagged Reason]].
   different arrays.
 - The range loop's index is bound to the loop variable in the body layout. The name is shadowed only inside
   the body.
+- `guardAliases` runs before every loop form. For each aliasing pair from `aliasedNames` in [[Eval Vm Tagged Reason]]
+  whose holder is an aggregate, the holder and its source are borrowed for the whole body. The body runs again
+  after the sharing, so an in-place write on the next turn would land in storage the other name still reads.
 - `while let P = s { body }` is built by `whileLetBody` as a block holding `if let P = s { body } else { break }`,
   and `emitLoop` lowers that block. Each turn re-tests the subject, `continue` returns to that test, and `break`
   leaves the loop. A labelled `while let` is not built here; the region refuses it (see [[Eval Vm Tagged Reason]]).
@@ -80,6 +83,11 @@ Requires [[Eval Vm Tagged Isa]] for opcodes, [[Eval Vm Tagged Kind]] for `intSpe
 - **Q:** Why desugar `while let` into `if let` inside a `loop` instead of emitting new VM code? **A:** The `loop`
   and `if let` lowerings already exist and already carry the meaning a `while let` needs. Desugaring keeps one
   meaning for both forms and adds no opcode or branch to the planner, so the VM and the evaluator read one program.
+
+- **Q:** Why borrow aliased aggregates for the whole body of a loop? **A:** A `let` or assignment inside a loop can
+  make two names share storage on one turn, and the next turn writes in place. Borrowing the holder and its source
+  for the whole body keeps every write on a copy, so the VM and the evaluator agree across turns.
+  **Status:** resolved, refs #1216.
 
 ## Referenced by
 

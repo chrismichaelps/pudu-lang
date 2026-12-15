@@ -29,9 +29,9 @@ Binary operands, index receivers, method receivers, and inlined call arguments g
 A non-empty `TupleExpression` lowers through `emitTuple` in [[Eval Vm Tagged Aggregate]]. An empty tuple
 does not lower here and the region is refused.
 
-`emitBlock` returns any kind for an inlined call, not only scalars. Its declaration case refuses a `let`
-whose value is an array or map name, because the copy would alias the storage
-(see [[Eval Vm Tagged Aggregate]]).
+`emitBlock` returns any kind for an inlined call, not only scalars. A `let` whose value is an aggregate name
+that is not freshly built takes its own register, filled with a MOV from the source. Both registers are
+borrowed, so neither name mutates the shared storage in place (see [[Eval Vm Tagged Aggregate]]).
 
 An unlabelled `while let` statement inside a region lowers through `whileLetBody` and `emitLoop`, both from
 [[Eval Vm Tagged Loops]]. A labelled `while let` has no lowering here, so the region is refused.
@@ -69,6 +69,12 @@ Requires [[Eval Vm Tagged State]], [[Eval Vm Tagged Arith]], [[Eval Vm Tagged Ca
 
 Resolved 2026-12-14, refs #1212. No design Grill Log entry is specific to this module. The aliasing rule
 it enforces is recorded in [[Eval Vm Tagged Aggregate]].
+
+- **Q:** Why does a `let` of an aggregate name get its own register instead of reusing the source's?
+  **A:** A shared register made the new name change when the source was reassigned, so arrays rotated through
+  a `let` shared writes. The copy gives each name a register, and both are borrowed so neither writes in place.
+  Loop bodies borrow the same pairs for the whole body (see [[Eval Vm Tagged Loops]]).
+  **Status:** resolved, refs #1216.
 
 ## Referenced by
 

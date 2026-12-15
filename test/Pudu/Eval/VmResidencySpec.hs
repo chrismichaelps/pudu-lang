@@ -242,6 +242,19 @@ corpus =
       , "var t = 0", "for e in es { t = t + e[0] * e[1] }"
       ]
       "t"
+  , Shape "arrays swapped through a let" []
+      [ "var prev: Array[Int] = [0, 0, 0]", "var cur: Array[Int] = [0, 0, 0]"
+      , "for i in 0..{N} {"
+      , "  cur[0] = prev[0] + i"
+      , "  let t = prev", "  prev = cur", "  cur = t"
+      , "}"
+      ]
+      "prev[0] * 1000000 + cur[0]"
+  , Shape "array shared then written" []
+      [ "var a: Array[Int] = [0, 0]", "var b: Array[Int] = [0, 0]"
+      , "for i in 0..{N} {", "  a[0] = a[0] + 1", "  if i == 3 { b = a }", "}"
+      ]
+      "a[0] * 1000 + b[0]"
   , Shape "string built in a loop" []
       ["var s = \"\"", "for i in 0..{N} { s = s + \"a\" }"]
       "s.length()"

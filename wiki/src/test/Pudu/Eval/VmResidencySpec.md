@@ -26,6 +26,9 @@ use `withVm` from [[Eval Vm Coverage Tests]] and the tallied program runner in [
 - The observed gaps are compared as one map with `knownGaps`. A shape that is not resident and has no entry
   fails. An entry whose shape has closed also fails until the entry is removed. The list only shrinks.
 
+The corpus includes two aliasing shapes, "arrays swapped through a let" and "array shared then written".
+Each checks that the VM's answer equals the evaluator's answer, so a write that reaches shared storage fails the property.
+
 ## Known gaps
 
 No known gaps are recorded. The corpus has no shape that escapes the register VMs, and `knownGaps` is empty.
@@ -60,6 +63,11 @@ Resolved 2026-12-15, refs #1212.
   the VM.
 - **Q:** Why compare the whole map? **A:** One failure reports every drift at once. Checking one shape at a time
   would hide the others. A closed gap failing until its entry is removed keeps the list honest.
+
+- **Q:** Why add aliasing shapes to a residency corpus? **A:** Residency alone does not catch wrong answers. A `let`
+  that shared a register let a later write reach the other name, and only a value comparison with the evaluator
+  shows it. The two shapes rotate arrays through a `let` and write a shared array, so both sides must agree.
+  **Status:** resolved, refs #1216.
 
 ## Referenced by
 

@@ -16,8 +16,10 @@ module Pudu.Eval.Vm.Tagged.State
   , holdAcross
   , initTState
   , isOwned
+  , isPinned
   , kindOf
   , markWrite
+  , pin
   , refine
   , tAlloc
   , tAllocRun
@@ -65,7 +67,8 @@ data TaggedConst
     the region assigns, written back on success. `tRefined` holds the kind a
     register reached after planning saw a pending part filled. `tBorrowed`
     registers share storage with another name or a constant and are never
-    mutated in place. `tChecks` maps an instruction to the integer kind and
+    mutated in place; `tPinned` registers are read by another name or a
+    constant directly, so their storage may not even be replaced. `tChecks` maps an instruction to the integer kind and
     operation its fault reports. `tInlined` lists each called name the plan
     inlined, with the body it found, so a kept plan can be checked against
     what the name holds on a later entry. `tSelf` is set while a function
@@ -86,6 +89,7 @@ data TState = TState
   , tReturnJumps :: ![Int]
   , tRefined :: !(Map Word16 TaggedKind)
   , tBorrowed :: !(Set Word16)
+  , tPinned :: !(Set Word16)
   , tChecks :: !(Map Int (IntegerKind, CheckedOperation))
   , tInlined :: ![(Text, Maybe Span)]
   , tSelf :: !(Maybe SelfCall)
@@ -148,6 +152,7 @@ initTState outer baseRegs =
     , tReturnJumps = []
     , tRefined = Map.empty
     , tBorrowed = Set.empty
+    , tPinned = Set.empty
     , tChecks = Map.empty
     , tInlined = []
     , tSelf = Nothing
@@ -177,7 +182,10 @@ tConst c st = case Map.lookup c (tConsts st) of
     let shared = case c of
           CArray _ -> Set.insert reg (tBorrowed st1)
           _ -> tBorrowed st1
-    pure (reg, st1{tConsts = Map.insert c reg (tConsts st1), tBorrowed = shared})
+        pinned = case c of
+          CArray _ -> Set.insert reg (tPinned st1)
+          _ -> tPinned st1
+    pure (reg, st1{tConsts = Map.insert c reg (tConsts st1), tBorrowed = shared, tPinned = pinned})
 
 tEmit :: Maybe Span -> Word8 -> Word16 -> Word16 -> Word16 -> TState -> TState
 tEmit mSp op dst s1 s2 st =
@@ -239,6 +247,14 @@ borrow regs st = st{tBorrowed = foldr Set.insert (tBorrowed st) regs}
 -- | Whether the register's storage may be changed in place.
 isOwned :: Word16 -> TState -> Bool
 isOwned reg st = not (Set.member reg (tBorrowed st))
+
+-- | Registers other names read directly: shared, and also never given new storage.
+pin :: [Word16] -> TState -> TState
+pin regs st = borrow regs st{tPinned = foldr Set.insert (tPinned st) regs}
+
+-- | Whether the register may be given storage of its own before a write.
+isPinned :: Word16 -> TState -> Bool
+isPinned reg st = Set.member reg (tPinned st)
 
 finishRegion :: Span -> Layout -> TState -> Maybe TaggedRegion
 finishRegion sp layout st

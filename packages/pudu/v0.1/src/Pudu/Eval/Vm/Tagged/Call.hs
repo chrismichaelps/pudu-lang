@@ -133,8 +133,9 @@ inline em closure pairs st
   params = map locatedValue (functionParameters fn)
   inner = Map.fromList (zip (map (locatedValue . parameterName) params) [(fromIntegral r, k) | (r, k) <- pairs])
   shared = [r | (r, k) <- pairs, not (isCopiedKind k), isOwned r st]
+  pinned = [r | (r, k) <- pairs, not (isCopiedKind k), not (isPinned r st)]
   enter returnDst cur =
-    (borrow shared cur){tInlineDepth = tInlineDepth st - 1, tAllowCtrl = False, tReturnDst = returnDst, tReturnJumps = []}
+    (pin pinned (borrow shared cur)){tInlineDepth = tInlineDepth st - 1, tAllowCtrl = False, tReturnDst = returnDst, tReturnJumps = []}
   leave cur =
     cur
       { tInlineDepth = tInlineDepth st
@@ -142,4 +143,5 @@ inline em closure pairs st
       , tReturnDst = tReturnDst st
       , tReturnJumps = tReturnJumps st
       , tBorrowed = foldr Set.delete (tBorrowed cur) shared
+      , tPinned = foldr Set.delete (tPinned cur) pinned
       }

@@ -48,6 +48,14 @@ Requires [[Eval Vm Tagged State]] and [[Eval Vm Tagged Kind]]. Consumed by [[Eva
 Resolved 2026-12-14, refs #1212. No design Grill Log entry is specific to this module. The exhaustiveness
 rule is an invariant of the design rather than a recorded decision.
 
+## Match binding pins (#1216)
+
+A pattern binding that names the scrutinee's register reads that register directly, so the register is pinned in
+[[Eval Vm Tagged State]] for the arm. A write to the scrutinee inside the arm then declines, rather than copying.
+
+Resolved 2026-12-15, refs #1216. The binding has no storage of its own, so the scrutinee's register must keep its
+storage while the arm can still read it.
+
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[src/Pudu/Eval/_MOC]]

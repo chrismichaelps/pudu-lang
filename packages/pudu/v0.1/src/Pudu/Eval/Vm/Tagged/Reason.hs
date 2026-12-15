@@ -3,7 +3,8 @@
     first construct that explains why. The scans run before planning and never
     evaluate anything. -}
 module Pudu.Eval.Vm.Tagged.Reason
-  ( assignedNames
+  ( aliasedNames
+  , assignedNames
   , expressionAssigns
   , fallbackReason
   , patternBinders
@@ -88,46 +89,75 @@ fieldBinders field = case fieldPatternValue field of
   Just nested -> patternBinders nested
   Nothing -> Set.singleton (locatedValue (fieldPatternName field))
 
+-- | What a walk collects from each assignment and from each binding's value.
+data Visit m = Visit
+  { onAssign :: Located Expression -> Text -> Located Expression -> m
+  , onBinding :: Located Expression -> m
+  }
+
 -- | Every name the block assigns, as a whole, by field, or by index, at any depth.
 assignedNames :: Located Block -> Set Text
-assignedNames (Located _ block) =
-  foldMap statementAssigns (blockStatements block) <> foldMap expressionAssigns (blockResult block)
- where
-  statementAssigns (Located _ statement) = case statement of
-    ExpressionStatement expression -> expressionAssigns expression
-    ReturnStatement (Just expression) -> expressionAssigns expression
-    DeclarationStatement (Located _ (BindingDeclaration _ _ _ _ rhs _)) -> expressionAssigns rhs
-    _ -> Set.empty
+assignedNames = walkBlock assigning
 
 -- | Every name the expression assigns, at any depth of its subexpressions.
 expressionAssigns :: Located Expression -> Set Text
-expressionAssigns (Located _ expression) = case expression of
-  BinaryExpression target operator right
-    | operator `elem` assignmentOperators -> foldMap Set.singleton (rootName target) <> expressionAssigns right
-  BinaryExpression left _ right -> expressionAssigns left <> expressionAssigns right
-  UnaryExpression _ operand -> expressionAssigns operand
-  CallExpression callee arguments -> foldMap expressionAssigns (callee : arguments)
-  MemberExpression target _ -> expressionAssigns target
-  IndexExpression target index -> expressionAssigns target <> expressionAssigns index
-  MultiIndexExpression target indices -> foldMap expressionAssigns (target : indices)
-  TupleExpression items -> foldMap expressionAssigns items
-  ArrayExpression items -> foldMap expressionAssigns items
-  RecordExpression _ fields -> foldMap (foldMap expressionAssigns . fieldInitValue . locatedValue) fields
-  BlockExpression inner -> assignedNames inner
-  IfExpression condition thenBlock elseBranch ->
-    expressionAssigns condition <> assignedNames thenBlock <> foldMap expressionAssigns elseBranch
-  IfLetExpression _ scrutinee inner elseBranch ->
-    expressionAssigns scrutinee <> assignedNames inner <> foldMap expressionAssigns elseBranch
-  MatchExpression scrutinee arms ->
-    expressionAssigns scrutinee
-      <> foldMap (\(Located _ arm) -> foldMap expressionAssigns (armGuard arm) <> expressionAssigns (armBody arm)) arms
-  WhileExpression _ condition body -> expressionAssigns condition <> assignedNames body
-  LoopExpression _ body -> assignedNames body
-  WhileLetExpression _ _ subject body -> expressionAssigns subject <> assignedNames body
-  ForExpression _ _ iterated body -> expressionAssigns iterated <> assignedNames body
-  RangeExpression low _ high -> foldMap expressionAssigns low <> foldMap expressionAssigns high
-  _ -> Set.empty
+expressionAssigns = walkExpression assigning
+
+assigning :: Visit (Set Text)
+assigning = Visit (\target _ _ -> foldMap Set.singleton (rootName target)) (const Set.empty)
+
+{-| The pairs a block may make share storage, as (holder, source): a whole
+    assignment of a name, field or element to a name, and a binding that
+    copies a whole name, which holds itself. The caller keeps the pairs whose
+    holder is an aggregate; across a loop's back edge either side can be
+    written after the other was read. -}
+aliasedNames :: Located Block -> Set (Text, Text)
+aliasedNames = walkBlock (Visit sharedByAssign sharedByBinding)
  where
+  sharedByAssign target operator right
+    | operator == "=", Located _ (NameExpression (holder :| [])) <- target, Just source <- rootName right =
+        Set.singleton (holder, source)
+    | otherwise = Set.empty
+  sharedByBinding (Located _ (NameExpression (source :| []))) = Set.singleton (source, source)
+  sharedByBinding _ = Set.empty
+
+walkBlock :: Monoid m => Visit m -> Located Block -> m
+walkBlock visit (Located _ block) =
+  foldMap statement (blockStatements block) <> foldMap (walkExpression visit) (blockResult block)
+ where
+  statement (Located _ stmt) = case stmt of
+    ExpressionStatement expression -> walkExpression visit expression
+    ReturnStatement (Just expression) -> walkExpression visit expression
+    DeclarationStatement (Located _ (BindingDeclaration _ _ _ _ rhs _)) -> onBinding visit rhs <> walkExpression visit rhs
+    _ -> mempty
+
+walkExpression :: Monoid m => Visit m -> Located Expression -> m
+walkExpression visit (Located _ expression) = case expression of
+  BinaryExpression target operator right
+    | operator `elem` assignmentOperators -> onAssign visit target operator right <> go right
+  BinaryExpression left _ right -> go left <> go right
+  UnaryExpression _ operand -> go operand
+  CallExpression callee arguments -> foldMap go (callee : arguments)
+  MemberExpression target _ -> go target
+  IndexExpression target index -> go target <> go index
+  MultiIndexExpression target indices -> foldMap go (target : indices)
+  TupleExpression items -> foldMap go items
+  ArrayExpression items -> foldMap go items
+  RecordExpression _ fields -> foldMap (foldMap go . fieldInitValue . locatedValue) fields
+  BlockExpression inner -> block inner
+  IfExpression condition thenBlock elseBranch -> go condition <> block thenBlock <> foldMap go elseBranch
+  IfLetExpression _ scrutinee inner elseBranch -> go scrutinee <> block inner <> foldMap go elseBranch
+  MatchExpression scrutinee arms ->
+    go scrutinee <> foldMap (\(Located _ arm) -> foldMap go (armGuard arm) <> go (armBody arm)) arms
+  WhileExpression _ condition body -> go condition <> block body
+  LoopExpression _ body -> block body
+  WhileLetExpression _ _ subject body -> go subject <> block body
+  ForExpression _ _ iterated body -> go iterated <> block body
+  RangeExpression low _ high -> foldMap go low <> foldMap go high
+  _ -> mempty
+ where
+  go = walkExpression visit
+  block = walkBlock visit
   assignmentOperators = ["=", "+=", "-=", "*=", "/=", "%="] :: [Text]
 
 rootName :: Located Expression -> Maybe Text

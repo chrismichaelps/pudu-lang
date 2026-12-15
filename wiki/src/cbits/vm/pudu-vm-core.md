@@ -88,3 +88,13 @@ the same test in the extended handler with its own base. A window that would pas
 Resolved 2026-12-15, refs #1212: the check is made on the whole window, not only on its first register, so a
 callee cannot write past the registers the run was given. The earlier test passed a call whose window started
 inside the registers and ran past them.
+
+## ARRAY_COPY handler (#1216)
+
+`PUDU_OP_ARRAY_COPY` runs in the extended handler. It copies the items of its array register into the arena, so
+the register no longer shares storage with another name. The copy's capacity is 8, or the next power of two at or
+above the length, matching how `PUDU_OP_ARRAY_PUSH` grows an arena array. The JIT backends decline a chunk that
+contains the opcode, as they do for other extended opcodes. See [[pudu-vm-isa]] and [[Eval Vm Tagged Aggregate]].
+
+Resolved 2026-12-15, refs #1216: the capacity follows the push growth rule so that a push after the copy stays
+inside the copy's storage.

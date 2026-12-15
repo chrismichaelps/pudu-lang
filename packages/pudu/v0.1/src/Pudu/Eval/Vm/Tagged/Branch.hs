@@ -222,7 +222,7 @@ armTest sp (rS, kS) (Located patternSpan pattern) st = case (pattern, kS) of
     | isCopiedKind kS -> pure $ do
         (rCopy, st1) <- tAlloc st
         pure ([], [(name, (fromIntegral rCopy, kS))], CoverAll, tEmit Nothing opMov rCopy rS 0 st1)
-    | otherwise -> pure (Just ([], [(name, (fromIntegral rS, kS))], CoverAll, borrow [rS] st))
+    | otherwise -> pure (Just ([], [(name, (fromIntegral rS, kS))], CoverAll, pin [rS] st))
   (ConstructorPattern (ModuleName segments) items, KindOption payload)
     | constructor segments == Just "Some", [Located _ inner] <- items -> pure $ do
         (exits, _, _, st1) <- tagTest True st

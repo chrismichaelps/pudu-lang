@@ -66,14 +66,19 @@ Index receivers and method receivers go through `holdAcross` ([[Eval Vm Tagged S
 
 ## Aliasing
 
-A `let` of an aggregate shares the register and marks both names borrowed, so neither is mutated in place,
-unless the value is a freshly built record. The VM's push, set, and insert write through to every register
-that shares the storage. The declaration case of [[Eval Vm Tagged Emit]] enforces the rule.
+A `let` of an aggregate copies it into a register of its own and marks both names borrowed, unless the value is
+a freshly built record or tuple, which keeps its register. Without a copy, the VM's push, set, and insert would write
+through to every register that shares the storage. The declaration case of [[Eval Vm Tagged Emit]] enforces the rule.
+
+A write to a borrowed but unpinned array (element set, compound element assignment, push, pop, or the set helper)
+first emits `ARRAY_COPY` ([[Eval Vm Tagged Isa]], code 69), which gives the array storage of its own. The write then
+stays in the VM. The register stays borrowed, because a branch not taken leaves it shared. A pinned register still
+declines; see [[Eval Vm Tagged State]].
 
 ## Invariants
 
 - An aggregate is mutated only through `a = a.op(...)` or `m = m.op(...)` on the same name.
-- No two names share an array or map register.
+- No two names share an array or map register that is written. A borrowed array is copied before its first write.
 - Records are immutable once built.
 - Tuples are immutable once built, and an array stores a tuple only by sharing its register.
 
@@ -98,6 +103,14 @@ Resolved 2026-12-15, refs #1212.
   built, so an array and the name it came from can share one tuple register and neither can observe a change.
   A record can be changed in place by a field assignment, which would reach an array holding the same register.
   Refusing records keeps the array's element fixed; the planner falls back to the evaluator for them.
+
+Resolved 2026-12-15, refs #1216.
+
+- **Q:** Why copy a borrowed array on write instead of declining to the evaluator? **A:** A decline sends the whole
+  loop to the evaluator for one shared name. `ARRAY_COPY` gives the register its own items, so the write reaches no
+  other register. The register stays borrowed, because a branch not taken leaves it shared.
+- **Q:** Why does a pinned register still decline? **A:** Another name or a constant reads a pinned register
+  directly, so its storage cannot be replaced by a copy. See [[Eval Vm Tagged State]].
 
 ## Referenced by
 

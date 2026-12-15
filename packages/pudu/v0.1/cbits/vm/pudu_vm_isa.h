@@ -127,7 +127,11 @@ typedef enum {
      arena's top, and is copied otherwise. */
   PUDU_OP_STR_CONCAT   = 68,
 
-  PUDU_OP_COUNT        = 69
+  /* Gives an array register storage of its own: its items are copied into
+     the arena, so a later write in place reaches no other register. */
+  PUDU_OP_ARRAY_COPY   = 69,
+
+  PUDU_OP_COUNT        = 70
 } pudu_vm_opcode_t;
 
 /* Range codes of CHECK_RANGE and WRAP, indexing pudu_range_table. */

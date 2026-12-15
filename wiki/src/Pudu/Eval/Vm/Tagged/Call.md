@@ -64,3 +64,11 @@ call's answer kind is the kind the plan assumed for the result.
 Resolved 2026-12-15, refs #1212: the arguments and the shared constants are moved in before the CALL, because
 the callee reads its parameters from the first registers of its own window and the constants from the same
 registers in each frame.
+
+## Pinned call arguments (#1216)
+
+An aggregate argument of an inlined call shares the caller's register. `emitInlinedCall` pins each such register
+through [[Eval Vm Tagged State]] while the body is lowered, and releases the pins on leave. A write inside the body to
+a pinned argument declines, because the caller's name reads the same storage.
+
+Resolved 2026-12-15, refs #1216: the pins end on leave, so the caller's later writes are planned as before.

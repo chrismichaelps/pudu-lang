@@ -98,3 +98,14 @@ Three fields serve a function that calls itself, planned by [[Eval Vm Tagged Fun
 Resolved 2026-12-15, refs #1212. A self call is a placeholder rather than an address because the stride is
 only known once the whole body is planned. Recording each call site in the state lets the planner patch every
 call after the body is planned, with the stride known.
+
+## Pinned registers (#1216)
+
+`tPinned :: Set Word16` holds the registers that another name or a constant reads directly. `pin` adds a register
+to the set, and `isPinned` tests it. A pinned register's storage may not be replaced, so a write to it declines
+rather than copying. Array constants are pinned. A `match` binding that names the scrutinee's register is pinned by
+[[Eval Vm Tagged Branch]]. The aggregate arguments of an inlined call share the caller's register, so
+[[Eval Vm Tagged Call]] pins them while the body is lowered and releases them on leave.
+
+Resolved 2026-12-15, refs #1216. Pinning is a separate set rather than a kind flag, because a register can be borrowed
+and still be safe to copy when no other name reads it directly.

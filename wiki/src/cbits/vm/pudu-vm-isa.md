@@ -90,3 +90,11 @@ new opcode. The verifier bound follows from the count. Its semantics match the t
 `PUDU_OP_STR_CONCAT` is code 68. `PUDU_OP_COUNT` is now 69. It joins two strings and is listed among the
 allocating opcodes, because it may write new bytes into the region's arena. The handler is described in
 [[pudu-vm-core]], and the arena rules in [[pudu-vm-arena]].
+
+## ARRAY_COPY (#1216)
+
+`PUDU_OP_ARRAY_COPY` is code 69. `PUDU_OP_COUNT` is now 70. It copies the items of an array register into the
+arena, with capacity 8 or the next power of two at or above the length. The handler is described in
+[[pudu-vm-core]]. Both JITs decline a chunk that contains it.
+
+Resolved 2026-12-15, refs #1216. The opcode is appended, so no earlier code moves.

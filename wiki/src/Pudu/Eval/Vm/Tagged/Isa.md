@@ -40,12 +40,14 @@ Codes 0 to 50 are unchanged. The codes below are appended.
 | 66 | MAP_SIZE | dst, s1 map | Int |
 | 67 | ARRAY_POP | dst array (in place) | drop the last item; an empty array stays empty |
 | 68 | STR_CONCAT | dst, s1, s2 | joins two strings; the left grows in place when it ends at the arena top |
+| 69 | ARRAY_COPY | dst array (in place) | gives a borrowed array storage of its own; see below |
 
 ## Allocating opcodes
 
 `allocatingOps` lists the instructions that may take memory from the region's arena: MAKE_RECORD, ARRAY_PUSH,
-MAP_GET, MAP_INSERT, MAP_CONTAINS, MAP_REMOVE, and STR_CONCAT (68). STR_CONCAT joins two strings and is
-listed because it may write new bytes at the arena top, which [[pudu-vm-arena]] describes.
+MAP_GET, MAP_INSERT, MAP_CONTAINS, MAP_REMOVE, STR_CONCAT (68), and ARRAY_COPY (69). STR_CONCAT joins two strings and is
+listed because it may write new bytes at the arena top, which [[pudu-vm-arena]] describes. ARRAY_COPY is listed for the
+same reason, since its copy is taken from the arena.
 
 ## Range codes
 
@@ -111,3 +113,14 @@ Resolved 2026-12-14, refs #1212.
 
 Code 67, `ARRAY_POP`, drops the last item of an owned array in place. Its one operand is the array register.
 It is declined by both native JIT backends, so it runs in the tagged interpreter. See [[pudu-vm-jit]].
+
+## Array copy (#1216)
+
+Code 69, `ARRAY_COPY`, gives an array register storage of its own. The items are copied into the arena, so a later
+in-place write reaches no other register. The copy's capacity is 8, or the next power of two at or above the length,
+because `ARRAY_PUSH` treats an arena array of length n at or above 8 that is not a power of two as having room up to
+the next power of two. It is emitted only before a write to a borrowed, unpinned array. Both native JIT backends
+decline a chunk that contains it, so it runs in the tagged interpreter. See [[pudu-vm-jit]].
+
+Resolved 2026-12-15, refs #1216. The capacity rule keeps the copy consistent with the push growth rule, so a push
+after the copy does not write past the copy's storage.
