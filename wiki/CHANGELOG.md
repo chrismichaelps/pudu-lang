@@ -8,6 +8,31 @@ tags: [changelog]
 ## 2026-12-14 — Package index retries on mirror refusal (#1207)
 
 - [[Pudu Continuous Verification]], [[Desktop Webview CI]], [[iOS Simulator CI]], and [[Raylib Integration CI]]: the `cabal update` step that reads the package index retries after 20 seconds and then 60 seconds when the mirror refuses a request with 403. A third refusal still fails the job. Signature checks on the index are unchanged. [[Raylib Integration CI]] has its own page now. refs #1207
+## 2026-12-14 — Live mobile run (#1202)
+
+- [[pudu-live]] (new), [[pudu-live-screen]] (new), [[Pudu Foreign Live]] (new), [[Pudu CLI Watch]] (new), and [[Pudu CLI Live]] (new): design pages for `pudu ios run --live App.pudu` and `pudu android run --live App.pudu`. The program runs under `pudu run` on the developer machine. The installed application, the live screen, draws only what the program sends over a loopback connection that carries the six host functions. A save restarts the program without emitting C, linking, installing or launching. No implementation exists yet; see [[2026-12-14-live-mobile-run]].
+- [[Pudu CLI Watch]]: specifies the watch loop of `pudu run --watch` as a module taking a plan record, so the live run shares it. The behaviour of `--watch` is to stay unchanged.
+- [[src/cbits/_MOC]], [[src/Pudu/_MOC]], [[src/Pudu/Foreign/_MOC]], and [[handoffs/_MOC]]: link the new pages and the handoff.
+
+## 2026-12-14 — Text flow, visible borders and covered scroll areas (#1193)
+
+- [[Std Mobile Text]]: new module of label text flow (`Flow`, `Cut`, `Strictness`, `Breaks`, `BODY`, `SINGLE`, `HEADING`, `limited` and `flow`), written as one TEXT_FLOW (211) by [[Std Mobile Stream]].
+- [[Std Mobile Stream]]: add TEXT_FLOW (211) and SCROLL_COVER (212), with `textFlow` and `scrollCover` writers; the instruction bound is 213.
+- [[Std Mobile View]] and [[Std Mobile App]]: add the `Flowing` and `Covered` wrappers and the `flowing` and `covered` builders. Neither adds a node.
+- [[Std Mobile Essentials]]: `A11yInfo.showBorders` reads flag bit 8, the iOS button-shapes setting. Android answers false.
+- iOS host ([[pudu-ios-nodes]], [[pudu-ios-essentials]], [[pudu-ios-host]]): TEXT_FLOW sets the label's line limit, ellipsis and line-breaking strategy; SCROLL_COVER sets the scroll inset, and a scroll-to lands the row below the cover; the button-shapes setting is reported as flag 8.
+- Android host ([[pudu-android-kinds]], [[pudu-android-host]], [[PuduBridge]], [[PuduEssentials]]): SCROLL_COVER sets the scroll padding; TEXT_FLOW sets the label's line count and ellipsis, and line breaking from API 33; an animated `scrollTo` on a list now ends with the row at the top, as on iOS, instead of merely visible.
+- [[UsesMobileText Fixture]]: nine checks of the new encodings and diffs.
+- [[pudu-ios-nodes]] and [[pudu-android-kinds]]: the instruction bound is corrected to 213; both pages carried stale bounds.
+
+## 2026-12-14 — iOS window scene life cycle
+
+- [[pudu-ios-window-scene]] (new), [[iOS Host Adapter]], [[pudu-ios-system]], [[Backend Toolchain App]], [[Native Toolchain Host Sources]], [[pudu-cabal]], and [[Native App Tests]]: the iOS host adopts the scene life cycle, which UIKit requires of applications built with the iOS 27 SDK. `pudu_ios_window_scene.h` holds `pudu_open_link`, `pudu_open_activity`, `pudu_open_shortcut` and `PuduSceneDelegate`, with one window scene. Kept state is restored from the scene's restoration activity instead of the application delegate's coder methods. The generated `Info.plist` declares `UIApplicationSceneManifest` with one scene. The deployment target stays at iOS 15. Refs #1195.
+- [[pudu-ios-scene]]: `pudu_observe_lifecycle` reports FOREGROUND only after a BACKGROUND, because the scene life cycle posts will-enter-foreground at launch too. The launch announcement is not queued. Refs #1195.
+
+## 2026-12-14 — Android package identity from one function
+
+- #1203: [[Backend Toolchain Android]] `applicationPackage label identity` derives the package for both the manifest and the command that installs and opens the application, so `pudu android run` opens the package the manifest installs (`org.pudu.counter`, not `org.pudu.Counter`). Covered by [[Identity Spec]].
 
 ## 2026-12-14 — Mobile builds carry the systems shim (#1192)
 

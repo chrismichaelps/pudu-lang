@@ -13,6 +13,7 @@ module Pudu.Backend.Toolchain.Android
   , androidAbi
   , androidTools
   , appLinkFilters
+  , applicationPackage
   , compileAndroidLibrary
   , compileApk
   , compileApkWith
@@ -595,16 +596,13 @@ packageManifestWith testing label identity permissions cfg
     Just "portrait" -> Text.replace "android:exported=\"true\"" "android:exported=\"true\"\n        android:screenOrientation=\"portrait\"" named
     Just "landscape" -> Text.replace "android:exported=\"true\"" "android:exported=\"true\"\n        android:screenOrientation=\"landscape\"" named
     _ -> named
-  package
-    | identityDeclared identity = Text.replace "-" "_" (identityIdentifier identity)
-    | otherwise = "org.pudu." <> packageName label
   -- Applied from the last pair to the first, so the name, the only free text,
   -- is placed after every other placeholder is gone and cannot be mistaken for one.
   named = foldr (uncurry Text.replace) (Text.pack androidManifest)
     [ ("PUDU_LABEL", escaped (identityName identity))
     , ("PUDU_VERSION", escaped (identityVersion identity))
     , ("PUDU_BUILD", Text.pack (show (identityBuild identity)))
-    , ("PUDU_PACKAGE", package)
+    , ("PUDU_PACKAGE", applicationPackage label identity)
     , ("PUDU_LINKS", Text.concat (map linkFilter (identitySchemes identity)))
     , ("  <application", Text.concat [entry <> "\n" | entry <- permissions <> listed] <> "  <application")
     ]
@@ -636,6 +634,14 @@ appLinkFilters domains manifest = case hosts of
 
 selfTestMarker :: Text
 selfTestMarker = "    <meta-data android:name=\"org.pudu.selftest\" android:value=\"true\" />"
+
+{-| The package an application is installed and opened under: the declared
+    identifier with the characters a package admits, or one derived from the
+    program's name. -}
+applicationPackage :: Text -> Identity -> Text
+applicationPackage label identity
+  | identityDeclared identity = Text.replace "-" "_" (identityIdentifier identity)
+  | otherwise = "org.pudu." <> packageName label
 
 {-| The package's last segment derived from the program's name: ASCII letters
     and digits kept, everything else dropped, a leading digit prefixed. -}

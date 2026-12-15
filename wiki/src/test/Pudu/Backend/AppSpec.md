@@ -20,6 +20,7 @@ derived from a program's name, and the property list written into the bundle.
 | --- | --- | --- |
 | application identifiers derive from the program's name | success | `Counter` gives `org.pudu.Counter`; `my-app.v2` keeps its hyphen and dot; `Café Lists` replaces the non-ASCII letter and the space with `-`, giving `org.pudu.Caf--Lists` |
 | application property lists name the bundle and escape their text | success, output | the identifier, the executable `A&amp;B` for the name `A&B`, package type `APPL`, minimum system `15.0`, the `iPhoneSimulator` platform, an empty launch screen, a true Boolean ProMotion opt-in, and no unescaped ampersand |
+| the property list declares one window scene | success, output | `UIApplicationSceneManifest` with `UIApplicationSupportsMultipleScenes` false, and one `UIWindowSceneSessionRoleApplication` configuration named `Default` whose `UISceneDelegateClassName` is `PuduSceneDelegate` ([[pudu-ios-window-scene]]) |
 
 ## Grill Log
 

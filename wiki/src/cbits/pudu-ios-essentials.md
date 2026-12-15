@@ -30,6 +30,16 @@ platform essential instructions on iOS:
 
 `INPUT_MODE` reads the correction flag and the limit, which are the sixth and seventh operands. The flag sets autocorrection and spell checking, and a flag above 1 is a stream defect. The limit is stored on the view through `pudu_set_limit`.
 
+## Text flow and visible borders (#1193)
+
+`pudu_do_text_flow` (211) reads the node, the line limit, the ellipsis code, the strictness code and the break code. It refuses a node that is not a label, a limit past the signed 32-bit range, and any code out of its table. It then sets:
+
+- `numberOfLines` to the limit, where `0` means no limit.
+- `lineBreakMode` from `pudu_cut_modes`, indexed by the ellipsis code. `Clipped` is word wrapping.
+- `lineBreakStrategy` to the standard strategy, or to none when strictness is loose. Breaks between phrases add the Hangul word-priority strategy.
+
+`pudu_do_a11y_query` sets flag bit 8 when `UIAccessibilityButtonShapesEnabled()` is true. That is the iOS setting the `showBorders` field of [[Std Mobile Essentials]] reads.
+
 ## Referenced by
 
-[[iOS Host Adapter]] · [[Std Mobile Essentials]] · [[Native Toolchain Host Sources]]
+[[iOS Host Adapter]] · [[Std Mobile Essentials]] · [[Std Mobile Text]] · [[Native Toolchain Host Sources]]

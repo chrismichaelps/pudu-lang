@@ -7,6 +7,7 @@ import android.os.Build;
 import android.provider.Settings;
 import android.text.InputFilter;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.text.format.DateFormat;
 import android.text.method.PasswordTransformationMethod;
 import android.view.View;
@@ -46,6 +47,22 @@ final class PuduEssentials {
     int is24 = DateFormat.is24HourFormat(PuduBridge.activity) ? 1 : 0;
     String payload = lang + "\t" + region + "\t" + currency + "\t" + tz + "\t" + is24;
     PuduBridge.event(62, tag, payload, 0, null);
+  }
+
+  /** The ellipsis of each TEXT_FLOW position code; none for a clipped label. */
+  private static final TextUtils.TruncateAt[] CUTS = {
+    null, TextUtils.TruncateAt.START, TextUtils.TruncateAt.MIDDLE, TextUtils.TruncateAt.END
+  };
+
+  /** The strictness and break codes are the platform's own line-break styles. */
+  static void textFlow(TextView label, int lines, int cut, int strictness, int breaks) {
+    label.setSingleLine(lines == 1);
+    if (lines != 1) label.setMaxLines(lines == 0 ? Integer.MAX_VALUE : lines);
+    label.setEllipsize(CUTS[cut]);
+    if (Build.VERSION.SDK_INT >= 33) {
+      label.setLineBreakStyle(strictness);
+      label.setLineBreakWordStyle(breaks);
+    }
   }
 
   static void font(View view, float sizeSp, String pathOrName) {

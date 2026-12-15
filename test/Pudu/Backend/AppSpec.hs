@@ -31,6 +31,8 @@ testPlist =
         , has "<key>MinimumOSVersion</key><string>15.0</string>"
         , has "<string>iPhoneSimulator</string>"
         , has "<key>UILaunchScreen</key><dict/>"
+        , has "<key>UIApplicationSupportsMultipleScenes</key><false/>"
+        , has "<key>UISceneDelegateClassName</key><string>PuduSceneDelegate</string>"
         , has "<key>CADisableMinimumFrameDurationOnPhone</key><true/>"
         , counterexample "an unescaped ampersand" (property (not ("A&B<" `Text.isInfixOf` plist)))
         ]

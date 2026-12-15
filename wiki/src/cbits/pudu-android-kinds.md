@@ -18,7 +18,9 @@ The kind and instruction code table of the Android host. It names the node kinds
 PUDU_UI_FOLLOW = 149
 PUDU_UI_KEEP = 150
 PUDU_UI_IMMERSIVE = 151
-PUDU_UI_INSTRUCTIONS = 152
+PUDU_UI_TEXT_FLOW = 211
+PUDU_UI_SCROLL_COVER = 212
+PUDU_UI_INSTRUCTIONS = 213
 ```
 
 ## Behavior
@@ -27,6 +29,7 @@ PUDU_UI_INSTRUCTIONS = 152
 - `PUDU_UI_INSTRUCTIONS` is the bound of the instruction table. It is raised from 149 to 150 so that code 149 is inside the table.
 - `PUDU_UI_KEEP` is 150, the code of KEEP: the text the program keeps for restoration (#1098). `PUDU_UI_INSTRUCTIONS` is raised from 150 to 151 so that code 150 is inside the table.
 - `PUDU_UI_IMMERSIVE` is 151, the code of IMMERSIVE (#1102), which hides the system bars. `PUDU_UI_INSTRUCTIONS` is raised from 151 to 152 so that code 151 is inside the table.
+- `PUDU_UI_TEXT_FLOW` is 211, the code of TEXT_FLOW (#1193). `PUDU_UI_SCROLL_COVER` is 212, the code of SCROLL_COVER (#1193). `PUDU_UI_INSTRUCTIONS` is raised to 213 so that code 212 is inside the table; codes 152 to 210 are unassigned.
 - The bound is the only sentinel: a code at or above it is refused as an unknown instruction by the dispatch of [[pudu-android-host]].
 
 ## Invariants

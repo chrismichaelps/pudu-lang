@@ -11,6 +11,7 @@ tags: [moc, module]
 - [[Foreign Callback Signature]] — allowed trampoline values, typed failure results, checked byte extents and native context placement.
 - [[Foreign Callback Native Adapter]] — C trampoline preparation, live context registration and inbound decoding.
 - [[Foreign Callback Store]] — per-run invocation admission, leases, retirement and retained failures.
+- [[Pudu Foreign Live]] — the six live host symbols, answered only while the live address is set (#1202).
 - [[Foreign Call]] — opening or closing a scoped library reference, resolving symbols and calling through an assembled signature, including copied scalar and record loans.
 - [[Foreign Ownership]] — per-evaluation native-resource claims, atomic call leases, release coordination, and teardown cleanup.
 
