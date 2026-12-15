@@ -425,6 +425,10 @@ static inline int32_t pudu_tagged_extended(uint64_t insn, pudu_val_t * restrict 
       if (PUDU_UNLIKELY(fr[s1].kind != PUDU_VAL_MAP)) return PUDU_VM_BAD_OP;
       fr[dst] = pudu_val_int((int64_t)fr[s1].as.map->count);
       return PUDU_VM_OK;
+    case PUDU_OP_ARRAY_POP:
+      if (PUDU_UNLIKELY(fr[dst].kind != PUDU_VAL_ARRAY)) return PUDU_VM_BAD_OP;
+      if (fr[dst].len > 0U) fr[dst].len -= 1U;
+      return PUDU_VM_OK;
     default:
       return PUDU_VM_BAD_OP;
   }
@@ -521,7 +525,8 @@ int32_t pudu_vm_exec_tagged_interp(
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 51..54 */
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 55..58 */
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 59..62 */
-    &&t_extended, &&t_extended, &&t_extended, &&t_extended  /* 63..66 */
+    &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 63..66 */
+    &&t_extended                                            /* 67 */
   };
   _Static_assert(sizeof dispatch / sizeof dispatch[0] == PUDU_OP_COUNT, "tagged dispatch covers every opcode");
 

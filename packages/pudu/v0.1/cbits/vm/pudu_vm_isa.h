@@ -120,7 +120,10 @@ typedef enum {
   PUDU_OP_MAP_REMOVE   = 65,
   PUDU_OP_MAP_SIZE     = 66,
 
-  PUDU_OP_COUNT        = 67
+  /* Drops the last item of an owned array; an empty array stays empty. */
+  PUDU_OP_ARRAY_POP    = 67,
+
+  PUDU_OP_COUNT        = 68
 } pudu_vm_opcode_t;
 
 /* Range codes of CHECK_RANGE and WRAP, indexing pudu_range_table. */

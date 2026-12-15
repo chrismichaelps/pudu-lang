@@ -49,3 +49,19 @@ run the focused VM specs, -Werror -O2 build and fmt check, then open the PR to d
 ## Referenced by
 
 [[handoffs/_MOC]] · [[VM-COVERAGE]] · [[Eval Vm Tagged]] · [[pudu-vm-core]] · [[pudu-vm-map]]
+
+## 2026-12-15
+
+Added in this pass, refs #1212:
+
+- Plan cache per run ([[Eval Loop Plan Cache]]): tagged plans and planner refusals are kept for the length of
+  one run, and a cached plan is reused only after its inlined callees still resolve to the same bodies.
+- Tier helpers moved out of the kernel into [[Eval Loop Tier]].
+- Range bounds are passed as `#low` and `#high` registers, so one plan serves any bounds.
+- Array classification takes the first settled element's kind; `xs = xs.pop()` lowers to `ARRAY_POP`
+  (code 67), declined by both JITs.
+- A failed JIT compile clears its cache slot's metadata.
+- The residency spec's `knownGaps` ([[Eval Vm Residency Tests]]) is the work list: close each gap and remove its entry.
+
+Exact next action: compile whole functions into the tagged VM (call, return, and recursion inside the VM), so
+recursive benchmarks stop paying a pack and unpack per loop entry.

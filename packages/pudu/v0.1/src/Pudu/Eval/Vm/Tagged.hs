@@ -14,25 +14,26 @@ module Pudu.Eval.Vm.Tagged
   , planTaggedWhile
   , readsOf
   , readsOfBlock
+  , taggedPlanHolds
   , taggedWrittenNames
+  , whileLetBody
   ) where
 
-import Data.Int (Int64)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import Data.Set (Set)
 import Data.Text (Text)
 import Pudu.Eval.Env (Evaluator)
+import Pudu.Eval.Vm.Tagged.Call (inlinedStill)
 import Pudu.Eval.Vm.Tagged.Emit (emitter)
 import Pudu.Eval.Vm.Tagged.Isa (opHalt)
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), classifyValue)
-import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), classifyValue, platformInt)
+import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile, whileLetBody)
 import Pudu.Eval.Vm.Tagged.Reason (fallbackReason, readsOf, readsOfBlock)
 import Pudu.Eval.Vm.Tagged.Run (executeTaggedRegion)
 import Pudu.Eval.Vm.Tagged.State (Layout, TState, TaggedRegion (..), finishRegion, initTState, tEmit)
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Tree (Block, Expression (..), Literal (..))
-import Pudu.IntegerLiteral (IntegerKind (..))
+import Pudu.Frontend.Syntax.Tree (Block, Expression (..))
 import Pudu.Source (Span)
 
 taggedWrittenNames :: TaggedRegion -> Set Text
@@ -50,12 +51,17 @@ planTaggedInfiniteLoop :: Span -> Layout -> Located Block -> Evaluator (Maybe Ta
 planTaggedInfiniteLoop sp layout body =
   halted sp layout <$> emitLoop emitter layout sp body (fresh layout 0)
 
-planTaggedForRange
-  :: Span -> Layout -> Maybe Text -> Int64 -> Int64 -> Bool -> Located Block -> Evaluator (Maybe TaggedRegion)
-planTaggedForRange sp layout mVar low high inclusive body =
-  halted sp layout <$> emitForRange emitter layout sp mVar (bound low) inclusive (bound high) body (fresh layout 0)
+{-| The bounds are packed after the outer bindings, under names no program
+    can spell, so one plan serves every entry whatever the bounds. -}
+planTaggedForRange :: Span -> Layout -> Maybe Text -> Bool -> Located Block -> Evaluator (Maybe TaggedRegion)
+planTaggedForRange sp layout mVar inclusive body =
+  halted sp layout <$> emitForRange emitter withBounds sp mVar (bound lowName) inclusive (bound highName) body (fresh layout 2)
  where
-  bound n = Located sp (LiteralExpression (ResolvedInteger PlatformSigned (toInteger n)))
+  lowName = "#low"
+  highName = "#high"
+  withBounds =
+    Map.insert highName (Map.size layout + 1, platformInt) (Map.insert lowName (Map.size layout, platformInt) layout)
+  bound name = Located sp (NameExpression (name :| []))
 
 {-| The iterated array is packed after the outer bindings, under a name no
     program can spell, so the nested-loop lowering reads it like any other. -}
@@ -69,3 +75,7 @@ planTaggedForArray sp layout mVar elemKind body =
 
 fresh :: Layout -> Int -> TState
 fresh layout extra = initTState (Map.size layout) (Map.size layout + extra)
+
+-- | Whether a plan kept from an earlier entry still inlines what its called names hold now.
+taggedPlanHolds :: TaggedRegion -> Evaluator Bool
+taggedPlanHolds region = inlinedStill (trInlined region)

@@ -73,3 +73,11 @@ Resolved 2026-12-14, refs #1212.
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[src/Pudu/Eval/_MOC]]
+
+## Inlined callees (#1212)
+
+`TState` has a field `tInlined` that lists each called name the plan inlined, paired with that closure's
+body span. The finished `TaggedRegion` carries the same list as `trInlined`. [[Eval Vm Tagged Call]] appends
+to the list when it inlines a call, and [[Eval Vm Tagged]] checks it when a cached plan is reused. Resolved
+2026-12-15, refs #1212: recording the body span, not only the name, lets the check reject a different
+closure bound to the same name.

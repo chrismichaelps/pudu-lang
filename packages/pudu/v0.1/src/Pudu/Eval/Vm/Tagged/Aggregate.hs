@@ -15,6 +15,7 @@ module Pudu.Eval.Vm.Tagged.Aggregate
   , emitNone
   , emitRecord
   , emitSome
+  , emitTuple
   ) where
 
 import Data.List (sort)
@@ -127,6 +128,24 @@ emitNone st = do
   (rZero, st1) <- tConst (CInt 0) st
   alloc1 (KindOption KindPending) (\d -> tEmit Nothing opMakeVariant d 0 rZero) st1
 
+{-| A tuple literal of copied items, evaluated left to right; each item is
+    held across the ones after it, as a call's arguments are. -}
+emitTuple :: Emitter -> Layout -> Span -> [Located Expression] -> TState -> Evaluator (Maybe Emitted)
+emitTuple em layout sp items st = build <$> emitItems items st
+ where
+  emitItems [] cur = pure (Just ([], cur))
+  emitItems (e : es) cur = do
+    emitted <- (>>= holdAcross es) <$> emExpr em layout e cur
+    case emitted of
+      Just (r, kind, cur1) | isCopiedKind kind -> fmap (\(vs, cur2) -> ((r, kind) : vs, cur2)) <$> emitItems es cur1
+      _ -> pure Nothing
+  build emitted = do
+    (values, st1) <- emitted
+    let count = length values
+    (base, st2) <- tAllocRun count st1
+    let st3 = foldl (\cur (i, (r, _)) -> tEmit Nothing opMov (base + i) r 0 cur) st2 (zip [0 ..] values)
+    alloc1 (KindTuple (map snd values)) (\d -> tEmit (Just sp) opMakeRecord d base (fromIntegral count)) st3
+
 {-| A record literal of a declared record, its fields evaluated in the order
     written and laid out in declaration order, as the evaluator stores them. -}
 emitRecord :: Emitter -> Layout -> Span -> ModuleName -> [Located FieldInit] -> TState -> Evaluator (Maybe Emitted)
@@ -187,12 +206,19 @@ isSetHelperBody pArr pIdx pVal body = case body of
 storedAs :: TaggedKind -> Emitted -> Maybe (Word16, TaggedKind, TState)
 storedAs slotKind (r, kind, st) = do
   joined <- joinKind slotKind kind
-  if isCopiedKind joined || joined == KindStr then Just (r, joined, st) else Nothing
+  if storable joined then Just (r, joined, st) else Nothing
+ where
+  -- A tuple is never changed in place, so an array may share its items.
+  storable held = case held of
+    KindStr -> True
+    KindTuple _ -> True
+    _ -> isCopiedKind kind
 
 emitArrayAssign :: Emitter -> Layout -> Span -> Text -> Word16 -> TaggedKind -> Located Expression -> TState -> Evaluator (Maybe TState)
 emitArrayAssign em layout sp nm pos element rhs st
   | not (isOwned pos st) = pure Nothing
   | Just (idx, val) <- removeInsert nm rhs = lowerSet idx val
+  | Just [] <- selfCall nm "pop" rhs = pure (Just (markWrite pos (tEmit (Just sp) opArrayPop pos 0 0 st)))
   | Just [val] <- selfCall nm "push" rhs = do
       emitted <- emExpr em layout val st
       pure $ do

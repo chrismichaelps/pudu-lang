@@ -61,3 +61,9 @@ No design Grill Log entry is specific to this file. The unsigned opcode split is
 ## Referenced by
 
 [[cbits/_MOC]] · [[Eval Vm Tagged Run]] · [[pudu-vm-isa]] · [[pudu-vm-jit]] · [[VM-COVERAGE]]
+
+## ARRAY_POP handler (#1212)
+
+`PUDU_OP_ARRAY_POP` runs in the extended handler, beside the map opcodes. It requires an array register and
+drops the last item in place; an empty array stays empty. The dispatch table is one entry longer, sized by
+`PUDU_OP_COUNT`. See [[pudu-vm-isa]].

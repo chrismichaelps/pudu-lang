@@ -26,10 +26,13 @@ When a region falls back, the kernel tallies `vm fallback: <reason>`. The reason
 
 The scan returns the first construct found in source order. It does not change the planner's result.
 
+A labelled `while let` is the one `while let` form the scan names, as `labelled loop`. An unlabelled `while let`
+is lowered and is not a reason.
+
 ## Assignment scan
 
 `expressionAssigns` is exported. It reports whether an expression assigns a name anywhere inside it. It
-covers every subexpression: calls, members, indices, tuples, arrays, records, branches, loops, and ranges.
+covers every subexpression: calls, members, indices, tuples, arrays, records, branches, loops (`while let` included), and ranges.
 [[Eval Vm Tagged State]] uses it to decide whether an earlier operand must be held in a fresh register.
 
 ## Read sets
@@ -46,6 +49,7 @@ They cover:
 | records | each field expression in a construction, and the base name of a field read |
 | `if let` | the subject expression, the then block, and the else branch when one is present |
 | `match` | the scrutinee, and each arm's guard and body |
+| `while let` | the subject expression, and the body's reads minus the pattern's binders |
 | `return` | the returned expression |
 
 A pattern's own binders are not reads in either case. A name introduced by a pattern is not an outer name,
@@ -71,3 +75,8 @@ Resolved 2026-12-14, refs #1212.
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Loop Kernel]] · [[src/Pudu/Eval/_MOC]]
+
+## Array methods (#1212)
+
+`pop` joins the lowered array methods. The assignment shape it accepts is described in
+[[Eval Vm Tagged Aggregate]].

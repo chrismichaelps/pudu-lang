@@ -11,6 +11,7 @@ module Pudu.Eval.Vm.Tagged.Isa
   , opMakeVariant, opGetTag, opGetPayload
   , opCheckRange, opWrap, opShiftCheck, opUadd, opUsub, opUmul, opUdiv, opUrem, opUcmpLt, opUcmpLe, opUshr
   , opMapGet, opMapInsert, opMapContains, opMapRemove, opMapSize
+  , opArrayPop
   , allocatingOps
   , faultDivideByZero, faultOverflowAdd, faultOverflowSubtract, faultOverflowMultiply
   , faultOverflowDivide, faultOverflowNegate, faultStepLimit, faultIndex, faultOutOfMemory
@@ -110,6 +111,10 @@ opMapInsert = 63
 opMapContains = 64
 opMapRemove = 65
 opMapSize = 66
+
+-- | Drops the last item of an owned array in place; an empty array stays empty.
+opArrayPop :: Word8
+opArrayPop = 67
 
 -- | Instructions that may take memory from the region's arena.
 allocatingOps :: Set Word8

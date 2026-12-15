@@ -7,6 +7,7 @@ module Pudu.Eval.Vm.Tagged.Loops
   , emitForRange
   , emitLoop
   , emitWhile
+  , whileLetBody
   ) where
 
 import Data.List.NonEmpty (NonEmpty (..))
@@ -20,8 +21,18 @@ import Pudu.Eval.Vm.Tagged.Kind (IntSpec (..), TaggedKind (..), intSpec)
 import Pudu.Eval.Vm.Tagged.Reason (assignedNames)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Tree (Block, Expression (..))
+import Pudu.Frontend.Syntax.Tree (Block (..), Expression (..), Pattern, Statement (..))
 import Pudu.Source (Span)
+
+{-| `while let P = s { body }` as the loop it means: each turn tests the
+    pattern again, and a subject that no longer matches leaves the loop.
+    `continue` reaches the test again and `break` leaves, as they do in the
+    `while let` itself. -}
+whileLetBody :: Span -> Located Pattern -> Located Expression -> Located Block -> Located Block
+whileLetBody sp pattern subject body =
+  Located sp (Block [Located sp (ExpressionStatement (Located sp (IfLetExpression pattern subject body (Just leave))))] Nothing)
+ where
+  leave = Located sp (BlockExpression (Located sp (Block [Located sp (BreakStatement Nothing Nothing)] Nothing)))
 
 emitLoop :: Emitter -> Layout -> Span -> Located Block -> TState -> Evaluator (Maybe TState)
 emitLoop em layout sp body st = withLoopScope st $ \st0 -> do

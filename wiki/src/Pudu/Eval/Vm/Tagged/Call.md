@@ -45,3 +45,10 @@ rule follows from the record-result rule in [[Eval Vm Tagged Aggregate]].
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[src/Pudu/Eval/_MOC]]
+
+## Recording and revalidating inlined callees (#1212)
+
+`emitInlinedCall` records the callee name and its body span in `tInlined` when it inlines a call. `inlinedStill`
+checks that each recorded name still resolves to the same non-recursive closure body. It runs when a cached
+plan is about to be reused, through [[Eval Vm Tagged]] `taggedPlanHolds`. A name that now resolves to another
+body fails the check, so the plan is rebuilt. See [[Eval Loop Plan Cache]].

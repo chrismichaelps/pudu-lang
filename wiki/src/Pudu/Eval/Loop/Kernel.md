@@ -83,6 +83,12 @@ Consumed only by [[Eval Loop]].
 
 [[src/Pudu/Eval/_MOC]] · [[src/_MOC]] · [[Eval Loop]] · [[Eval MultiMap]] · [[Eval Loop Unboxed]]
 
+## Tier record (#1212)
+
+`execute` records its tier before it runs: `MachineWordVm` when the machine-word region applies to every
+binding, and `BoxedKernel` otherwise. The record is taken before the run, so a region that ends in a
+diagnostic is still counted under the tier it ran on. See [[Eval Loop Tier]].
+
 ## Static dispatch allocation
 
 [[Eval Loop Step]] replaces boxed Yield/Stop outcomes inside the complete region
@@ -265,6 +271,17 @@ fall back. A `Nothing` declines the region as a whole, and [[Eval Loop]] runs th
 When a tagged plan is refused, the kernel tallies `vm fallback: <reason>` under `pudu explain`. The reason
 comes from [[Eval Vm Tagged Reason]].
 
+## Planners, refusal limits and tiers (#1212)
+
+Every planner is wrapped in the refusal limit of [[Eval Loop Plan Cache]], so a loop body the planner has
+refused too often in one run is skipped without planning again. The tagged tier sequence (whole-value
+checks, the tagged attempt, then the boxed kernel) lives in [[Eval Loop Tier]]; this module keeps the region
+proof and the boxed execution it falls back to.
+
+A range loop passes its bounds to the tagged planner as two extra registers, named `#low` and `#high`, after
+the names the loop reads. A plan therefore serves any bounds of the same kinds, instead of one plan per
+pair of bounds.
+
 ## Read sets
 
 `readsOf` and `readsOfBlock` are not defined in this module. The kernel imports them from
@@ -283,3 +300,16 @@ Resolved 2026-12-14, refs #1212.
   the emitters' `Maybe` contract and costs nothing outside `pudu explain`. See [[Eval Vm Tagged Reason]].
 - **Q:** Why count pattern binders as non-reads? **A:** A binder is introduced by the pattern, so an outer
   snapshot of the same name would be unused and could hide a real outer read.
+- **Q:** Why pass range bounds as registers instead of constants in the plan? **A:** A constant bound would
+  make the plan depend on the bound, so every new pair of bounds planned again and the cache would hold one
+  plan per pair. As registers the bounds are read at run time, and one plan serves any bounds of the same
+  kinds. See [[Eval Vm Tagged]].
+- **Q:** Where do the tier helpers live now? **A:** In [[Eval Loop Tier]], to keep this module under the source
+  size limit and to give the tier order one place. See also [[Eval Loop Plan Cache]] for the per-run plan
+  store. Resolved 2026-12-15, refs #1212.
+
+## While let (#1212)
+
+`pureWhileLet` runs a `while let` as the `loop` it means. It builds the desugared block with `whileLetBody`
+from [[Eval Vm Tagged Loops]] and passes it to `pureInfiniteLoop`, so the unboxed and tagged tiers apply in
+the same order as for `loop`. [[Eval Loop]] calls it only for an unlabelled `while let` when no drop is active.

@@ -38,6 +38,7 @@ Codes 0 to 50 are unchanged. The codes below are appended.
 | 64 | MAP_CONTAINS | dst, s1 map, s2 key | Bool |
 | 65 | MAP_REMOVE | dst map (in place), s1 key | remove when present |
 | 66 | MAP_SIZE | dst, s1 map | Int |
+| 67 | ARRAY_POP | dst array (in place) | drop the last item; an empty array stays empty |
 
 ## Range codes
 
@@ -86,3 +87,8 @@ Resolved 2026-12-14, refs #1212.
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-isa]]
+
+## Array pop (#1212)
+
+Code 67, `ARRAY_POP`, drops the last item of an owned array in place. Its one operand is the array register.
+It is declined by both native JIT backends, so it runs in the tagged interpreter. See [[pudu-vm-jit]].

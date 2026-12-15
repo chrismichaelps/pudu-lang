@@ -279,3 +279,9 @@ Resolved Grill Log: every way a scope ends drops what it still owns; a moved bin
 Aggregate expressions register consumed, droppable children while evaluating their members in written order. Once construction succeeds, the resulting value owns the children. A stop during a later member leaves prior children in the temporary scope so normal drop cleanup runs before the diagnostic.
 
 Resolved Grill Log: do not detach a child while a later member can still stop; transfer only when the aggregate value exists.
+
+## Run identity for loop caches (#1212)
+
+`runCounted` creates a fresh `Unique` for each program run and stores it in the environment's `envVmRun`
+field, as described in [[Eval Env]]. The loop plan store of [[Eval Loop Plan Cache]] keys its plans by this
+identity, so a run never reuses a plan made for another program.

@@ -15,6 +15,9 @@ Differential spec for the register VM coverage in [[VM-COVERAGE]]. It runs each 
 register VMs enabled, and once with `PUDU_VM=off`, which keeps every loop on the evaluator. It compares the
 two outcomes.
 
+The module exports `withVm`, which sets `PUDU_VM` for one action and restores it afterwards. [[Eval Vm Residency Tests]]
+reuses it to run each corpus shape with the register VMs on and off.
+
 ## Algorithm and invariants
 
 - The comparison is between a run with the VMs on and a run with `PUDU_VM=off`, both through `runCounted` in
@@ -48,3 +51,21 @@ the `PUDU_VM` variable through [[Evaluator]].
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[VM-COVERAGE]] · [[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]]
+
+## Array pop property (#1212)
+
+The property "stacks built with push and pop match the evaluator" builds arrays with pushes and pops in
+the same program, and compares the values with the evaluator. Its pops cross the arena's power-of-two growth
+points, and some run on an empty array. An empty pop must leave the array empty, as the evaluator does.
+
+## while let property (#1212)
+
+The property "vm coverage: while let with continue, break and nesting matches the evaluator" runs a `while let`
+whose body uses `continue`, `break`, and a nested `while let`, then compares the values with the evaluator. A
+`continue` must reach the subject test again, so the property fails if a turn skips that test.
+
+## tuples property (#1212)
+
+The property "vm coverage: tuples and arrays of tuples match the evaluator" builds tuples, pushes them onto an
+array, overwrites an element by index, iterates the array, and reads each tuple by position. Each result is
+compared with the evaluator under `PUDU_VM=off`.

@@ -116,6 +116,15 @@ static inline void jit_end_write(void *buf, size_t bytes) {
 #endif
 }
 
+/* A failed compile has already overwritten the slot's code, so the slot no
+   longer belongs to the region its metadata names; hash 0 never matches. */
+static int32_t jit_abandon(jit_cache_meta_t *meta, uint32_t *buf) {
+  meta->hash = 0;
+  meta->bc_len = 0;
+  jit_end_write(buf, 4);
+  return -1;
+}
+
 /* AArch64 (A64) 32-bit instruction encoders. */
 static inline uint32_t a64_nop(void) { return 0xD503201FU; }
 static inline uint32_t a64_ldr_x19(uint8_t rt, uint16_t reg) {
@@ -646,15 +655,12 @@ int32_t pudu_vm_jit_exec(
     }
   }
 
-  if (e.oom) {
-    jit_end_write(buf, 4);
-    return -1;
-  }
+  if (e.oom) return jit_abandon(meta, buf);
 
   for (uint32_t i = 0; i < patch_count; i++) {
     uint32_t from = patches[i].insn_idx;
     uint32_t tbc = patches[i].target_bc;
-    if (tbc >= bc_len) { jit_end_write(buf, 4); return -1; }
+    if (tbc >= bc_len) return jit_abandon(meta, buf);
     int32_t delta = (int32_t)bc_to_a64[tbc] - (int32_t)from;
     if (patches[i].kind == 0) buf[from] = a64_b(delta);
     else if (patches[i].kind == 1) buf[from] = a64_cbz(patches[i].reg, delta);
@@ -1058,15 +1064,12 @@ int32_t pudu_vm_jit_exec_call(
     }
   }
 
-  if (e.oom) {
-    jit_end_write(buf, 4);
-    return -1;
-  }
+  if (e.oom) return jit_abandon(meta, buf);
 
   for (uint32_t i = 0; i < patch_count; i++) {
     uint32_t from = patches[i].insn_idx;
     uint32_t tbc = patches[i].target_bc;
-    if (tbc >= bc_len) { jit_end_write(buf, 4); return -1; }
+    if (tbc >= bc_len) return jit_abandon(meta, buf);
     int32_t delta = (int32_t)bc_to_a64[tbc] - (int32_t)from;
     if (patches[i].kind == 0) buf[from] = a64_b(delta);
     else if (patches[i].kind == 1) buf[from] = a64_cbz(patches[i].reg, delta);
@@ -1836,15 +1839,12 @@ int32_t pudu_vm_jit_exec_tagged(
     }
   }
 
-  if (e.oom) {
-    jit_end_write(buf, 4);
-    return -1;
-  }
+  if (e.oom) return jit_abandon(meta, buf);
 
   for (uint32_t i = 0; i < patch_count; i++) {
     uint32_t from = patches[i].insn_idx;
     uint32_t tbc = patches[i].target_bc;
-    if (tbc >= bc_len) { jit_end_write(buf, 4); return -1; }
+    if (tbc >= bc_len) return jit_abandon(meta, buf);
     int32_t delta = (int32_t)bc_to_a64[tbc] - (int32_t)from;
     if (patches[i].kind == 0) buf[from] = a64_b(delta);
     else if (patches[i].kind == 1) buf[from] = a64_cbz(patches[i].reg, delta);

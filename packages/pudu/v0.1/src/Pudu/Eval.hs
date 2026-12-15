@@ -92,6 +92,7 @@ import Pudu.Frontend.Syntax.Tree
   )
 import Data.IORef (IORef, newIORef)
 import System.Environment (lookupEnv)
+import Data.Unique (newUnique)
 import Pudu.Source (Span)
 
 {-| @Eval.Outcome — a value or the diagnostic that stopped evaluation -}
@@ -109,8 +110,11 @@ runCounted counters (Evaluator action) = do
   mode <- lookupEnv "PUDU_EVAL"
   bodies <- if mode == Just "tree" then pure Nothing else Just <$> newIORef Map.empty
   vm <- lookupEnv "PUDU_VM"
+  run <- newUnique
   withRuntime $ \env ->
-    outcomeOf <$> action env{envEffects = True, envTally = counters, envCompiledBodies = bodies, envVm = vm /= Just "off"}
+    outcomeOf <$> action env
+      { envEffects = True, envTally = counters, envCompiledBodies = bodies
+      , envVm = vm /= Just "off", envVmRun = Just run }
 
 {-| Run an evaluation, choosing whether the program may reach the world.
 

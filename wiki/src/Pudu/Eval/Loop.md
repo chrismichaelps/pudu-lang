@@ -29,6 +29,7 @@ data LoopNeeds = LoopNeeds
   }
 
 evaluateWhile, evaluateLoop, evaluateFor :: LoopNeeds -> Span -> ...
+evaluateWhileLet :: LoopNeeds -> Span -> Maybe Text -> Located Pattern -> Located Expression -> Located Block -> Evaluator Value
 sequenceMethods :: Value -> Evaluator (Maybe (Value, Value))
 receiverOwners  :: Value -> Evaluator [Text]
 ```
@@ -117,6 +118,13 @@ compiler expansion and ordinary constant evaluation from drifting apart.
 ## Positional sum owners (#761)
 
 Owned positional sums dispatch only through the owner carried by the value. Legacy ownerless host values and named payloads retain their existing lookup path until the remaining #761 audit; a tag cannot override a carried owner.
+
+## Loop tier record (#1212)
+
+Each loop entry records the tier it ran on through [[Eval Loop Tier]]. An entry that the kernel or a register
+VM takes records that tier. An entry that falls to the tree walker records `TreeWalker`. `while`, `loop`, and
+`for` record it when no fast path takes the loop. `while let` tries [[Eval Loop Kernel]] first when no drop is active and the loop is unlabelled. A labelled
+`while let`, or one entered while drops are active, walks the tree and records `TreeWalker`.
 
 Resolved Grill Log: identity comes from the declaration or native ABI, not a global short-tag registry. Keep labels, evaluation order, effects and wire bytes stable. See [[Positional Sum Owner Delivery]].
 

@@ -64,7 +64,9 @@ data TaggedConst
     register reached after planning saw a pending part filled. `tBorrowed`
     registers share storage with another name or a constant and are never
     mutated in place. `tChecks` maps an instruction to the integer kind and
-    operation its fault reports. -}
+    operation its fault reports. `tInlined` lists each called name the plan
+    inlined, with the body it found, so a kept plan can be checked against
+    what the name holds on a later entry. -}
 data TState = TState
   { tRevCode :: ![Word64]
   , tPc :: !Int
@@ -82,6 +84,7 @@ data TState = TState
   , tRefined :: !(Map Word16 TaggedKind)
   , tBorrowed :: !(Set Word16)
   , tChecks :: !(Map Int (IntegerKind, CheckedOperation))
+  , tInlined :: ![(Text, Maybe Span)]
   }
 
 data Emitter = Emitter
@@ -101,6 +104,8 @@ data TaggedRegion = TaggedRegion
   , trConsts :: ![(Int, TaggedConst)]
   , trNeedsArena :: !Bool
   , trChecks :: !(Map Int (IntegerKind, CheckedOperation))
+    -- | Each called name the plan inlined, with the body it found there.
+  , trInlined :: ![(Text, Maybe Span)]
   }
 
 -- | A fresh state whose first `outer` registers hold the packed bindings.
@@ -123,6 +128,7 @@ initTState outer baseRegs =
     , tRefined = Map.empty
     , tBorrowed = Set.empty
     , tChecks = Map.empty
+    , tInlined = []
     }
 
 registerLimit :: Int
@@ -231,6 +237,7 @@ finishRegion sp layout st
               , trConsts = [(fromIntegral r, c) | (c, r) <- Map.toList (tConsts st)]
               , trNeedsArena = any (\w -> Set.member (fromIntegral (w .&. 0xFF)) allocatingOps) (tRevCode st)
               , trChecks = tChecks st
+              , trInlined = tInlined st
               }
 
 {-| An operand already evaluated, kept against the operands evaluated after it.

@@ -73,3 +73,15 @@ Resolved 2026-12-14, refs #1212.
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]]
+
+## Array classification (#1212)
+
+Classifying an array takes the kind of its first element when that kind is settled, meaning it has no
+pending part. Static typing makes the items of one array share a type, so the first element speaks for the
+rest. When the first kind is pending (for example a `None` item), every item is scanned and joined with
+`joinKind`. The scan keeps a mixed array unclassified, which the fallback then reports. Resolved 2026-12-15,
+refs #1212: a settled first element is enough to type every item, so the common case reads one item.
+
+An element is classified by `elementKindOf`. A non-empty tuple whose items are all copied kinds classifies as
+`KindTuple` of those kinds, so an array of tuples gets a kind and runs in the tagged VM. A tuple with a string
+or aggregate item does not classify as an element.

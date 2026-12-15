@@ -6,6 +6,7 @@
 module Pudu.Eval.Vm.Tagged.Call
   ( emitInlinedCall
   , emitInlinedMethod
+  , inlinedStill
   ) where
 
 import qualified Data.Map.Strict as Map
@@ -20,6 +21,7 @@ import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree (Expression, Function (..), FunctionBody (..), Parameter (..))
+import Pudu.Source (Span)
 
 emitInlinedCall :: Emitter -> Layout -> Text -> [Located Expression] -> TState -> Evaluator (Maybe Emitted)
 emitInlinedCall em layout fnName args st = guarded $ do
@@ -29,9 +31,24 @@ emitInlinedCall em layout fnName args st = guarded $ do
       | closureSelf closure == Nothing -> do
           prepared <- emitArgs em layout args st
           case prepared of
-            Just (pairs, st1) -> inline em closure pairs st1
+            Just (pairs, st1) -> inline em closure pairs st1{tInlined = (fnName, bodySpan closure) : tInlined st1}
             Nothing -> pure Nothing
     _ -> pure Nothing
+
+-- | The span of the body a closure runs, which names the function it is.
+bodySpan :: Closure -> Maybe Span
+bodySpan = fmap locatedSpan . functionBody . closureFunction
+
+{-| Whether every name the region inlined still holds the function whose body
+    was inlined. -}
+inlinedStill :: [(Text, Maybe Span)] -> Evaluator Bool
+inlinedStill inlined = and <$> mapM holds inlined
+ where
+  holds (name, expected) = do
+    found <- lookupName name
+    pure $ case found of
+      Just (FunctionValue closure) -> closureSelf closure == Nothing && bodySpan closure == expected
+      _ -> False
 
 emitInlinedMethod :: Emitter -> Layout -> Emitted -> Text -> [Located Expression] -> TState -> Evaluator (Maybe Emitted)
 emitInlinedMethod em layout (rRecv, kRecv, _) methodName args st = case kRecv of

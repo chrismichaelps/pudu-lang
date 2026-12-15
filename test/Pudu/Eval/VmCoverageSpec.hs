@@ -1,8 +1,9 @@
 {-| @Test.Eval.VmCoverageSpec — whole programs run with the register VMs on
     and off answer the same value and the same diagnostics: fixed-width
     integers, Options with `if let` and `match`, integer-keyed maps, records,
-    arrays that start empty, and every fault the VM reports. -}
-module Pudu.Eval.VmCoverageSpec (vmCoverageProperties) where
+    arrays that start empty, stacks that push and pop, `while let`, tuples and
+    arrays of them, and every fault the VM reports. -}
+module Pudu.Eval.VmCoverageSpec (vmCoverageProperties, withVm) where
 
 import Control.Exception (bracket)
 import Data.Text (Text)
@@ -21,6 +22,9 @@ vmCoverageProperties =
   , ("vm coverage: integer-keyed maps match the evaluator", agrees maps)
   , ("vm coverage: records match the evaluator", agrees records)
   , ("vm coverage: arrays that start empty match the evaluator", agrees arrays)
+  , ("vm coverage: stacks built with push and pop match the evaluator", agrees stacks)
+  , ("vm coverage: while let with continue, break and nesting matches the evaluator", agrees whileLets)
+  , ("vm coverage: tuples and arrays of tuples match the evaluator", agrees tuples)
   , ("vm coverage: faults report the evaluator's diagnostics", conjoin <$> mapM agrees faults)
   ]
 
@@ -34,6 +38,7 @@ observe (declarations, statements, final) = do
     Just value -> [renderValue value]
     Nothing -> [diagnosticCodeText (diagnosticCode d) <> ": " <> diagnosticMessage d | d <- outcomeDiagnostics outcome]
 
+-- | `action` with `PUDU_VM` set to `mode`, restoring the setting after.
 withVm :: String -> IO a -> IO a
 withVm mode action = bracket (lookupEnv "PUDU_VM") restore $ \_ -> setEnv "PUDU_VM" mode >> action
  where
@@ -168,6 +173,90 @@ arrays =
     , "}"
     ]
   , "(total, a.length(), a[29999])"
+  )
+
+-- | Pops cross the arena's power-of-two growth points and run on empty arrays.
+stacks :: Program
+stacks =
+  ( []
+  , [ "var st: Array[Int] = [0]"
+    , "var seen = 0"
+    , "var pops = 0"
+    , "while pops < 5000 {"
+    , "  if st.isEmpty() { st = st.push(pops % 13) }"
+    , "  let top = st[st.length() - 1]"
+    , "  st = st.pop()"
+    , "  seen = seen + top"
+    , "  if pops % 3 != 0 {"
+    , "    st = st.push(top + 1)"
+    , "    st = st.push(top % 7)"
+    , "  }"
+    , "  pops = pops + 1"
+    , "}"
+    , "var e: Array[Int] = []"
+    , "var k = 0"
+    , "while k < 5 {"
+    , "  e = e.pop()"
+    , "  k = k + 1"
+    , "}"
+    , "e = e.push(k)"
+    ]
+  , "(seen, st.length(), st[0], st[st.length() - 1], e)"
+  )
+
+-- | `while let` reads its subject again each turn, through `continue` and nesting.
+whileLets :: Program
+whileLets =
+  ( []
+  , [ "var cur: Option[Int] = Some(0)"
+    , "var t = 0"
+    , "var skipped = 0"
+    , "while let Some(v) = cur {"
+    , "  cur = if v < 3000 { Some(v + 1) } else { None }"
+    , "  if v % 5 == 0 {"
+    , "    skipped = skipped + 1"
+    , "    continue"
+    , "  }"
+    , "  if v == 2900 { break }"
+    , "  var inner: Option[Int] = Some(v % 4)"
+    , "  while let Some(k) = inner {"
+    , "    t = t + k"
+    , "    inner = if k > 0 { Some(k - 1) } else { None }"
+    , "  }"
+    , "}"
+    ]
+  , "(t, skipped, cur)"
+  )
+
+-- | Tuples built, pushed, overwritten by index, iterated and read by position.
+tuples :: Program
+tuples =
+  ( []
+  , [ "var es: Array[(Int, Int, Bool)] = []"
+    , "var i = 0"
+    , "while i < 2000 {"
+    , "  es = es.push((i, i % 7, i % 3 == 0))"
+    , "  i = i + 1"
+    , "}"
+    , "var k = 0"
+    , "while k < 2000 {"
+    , "  if k % 5 == 0 { es[k] = (es[k][1], k, false) }"
+    , "  k = k + 3"
+    , "}"
+    , "var t = 0"
+    , "var flagged = 0"
+    , "for e in es {"
+    , "  t = t + e[0] * 2 + e[1]"
+    , "  if e[2] { flagged = flagged + 1 }"
+    , "}"
+    , "var pair = (1, 2)"
+    , "var j = 0"
+    , "while j < 100 {"
+    , "  pair = (pair[1], pair[0] + pair[1] % 1000)"
+    , "  j = j + 1"
+    , "}"
+    ]
+  , "(t, flagged, pair, es[10], es.length())"
   )
 
 faults :: [Program]

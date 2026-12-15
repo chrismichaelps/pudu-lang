@@ -12,7 +12,7 @@ aliases: [Eval Vm Tagged Loops]
 
 ## Purpose and interface
 
-Layer 3 emitters for the loops nested inside a tagged region: `loop`, `while`, `for` over an integer range
+Layer 3 emitters for the loops nested inside a tagged region: `loop`, `while`, `while let`, `for` over an integer range
 (`low..high` and `low..=high`), and `for` over an array. Each emitter takes the [[Eval Vm Tagged State]] planner
 state and the [[Eval Vm Tagged Emit|Emitter]] record, so it can emit a body through the same expression and
 statement code the region uses, without importing [[Eval Vm Tagged Emit]] itself.
@@ -22,6 +22,7 @@ emitLoop :: Emitter -> Layout -> Span -> Located Block -> TState -> Evaluator (M
 emitWhile :: Emitter -> Layout -> Span -> Located Expression -> Located Block -> TState -> Evaluator (Maybe TState)
 emitForRange :: Emitter -> Layout -> Span -> Maybe Text -> Located Expression -> Bool -> Located Expression -> Located Block -> TState -> Evaluator (Maybe TState)
 emitForArray :: Emitter -> Layout -> Span -> Maybe Text -> Located Expression -> Located Block -> TState -> Evaluator (Maybe TState)
+whileLetBody :: Span -> Located Pattern -> Located Expression -> Located Block -> Located Block
 ```
 
 `Nothing` means the loop is not emitted and the whole region is refused. The caller then falls back as
@@ -45,6 +46,9 @@ described in [[Eval Vm Tagged Reason]].
   different arrays.
 - The range loop's index is bound to the loop variable in the body layout. The name is shadowed only inside
   the body.
+- `while let P = s { body }` is built by `whileLetBody` as a block holding `if let P = s { body } else { break }`,
+  and `emitLoop` lowers that block. Each turn re-tests the subject, `continue` returns to that test, and `break`
+  leaves the loop. A labelled `while let` is not built here; the region refuses it (see [[Eval Vm Tagged Reason]]).
 
 ## Failures and negative logic
 
@@ -73,6 +77,9 @@ Requires [[Eval Vm Tagged Isa]] for opcodes, [[Eval Vm Tagged Kind]] for `intSpe
   reassignment in the body would make the two runs disagree.
 - **Q:** Why scope `break` and `continue` per loop? **A:** Each loop owns its patch lists. Nested loops then
   stay inside the region and inside the ARM64 JIT, as described in [[Eval Vm Tagged]].
+- **Q:** Why desugar `while let` into `if let` inside a `loop` instead of emitting new VM code? **A:** The `loop`
+  and `if let` lowerings already exist and already carry the meaning a `while let` needs. Desugaring keeps one
+  meaning for both forms and adds no opcode or branch to the planner, so the VM and the evaluator read one program.
 
 ## Referenced by
 

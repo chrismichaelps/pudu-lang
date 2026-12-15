@@ -27,6 +27,7 @@ planTaggedForArray :: Span -> Map Text (Int, TaggedKind) -> Maybe Text -> Tagged
 planTaggedInfiniteLoop :: Span -> Map Text (Int, TaggedKind) -> Located Block -> Evaluator (Maybe TaggedRegion)
 executeTaggedRegion :: TaggedRegion -> Env -> [Value] -> Bool -> IO (Either (Eval Value) [(Text, Value)])
 classifyValue :: Value -> Maybe TaggedKind
+whileLetBody :: Span -> Located Pattern -> Located Expression -> Located Block -> Located Block
 ```
 
 When the arena would pass its 1 GiB cap, the runner returns `Nothing`, meaning "run the loop the ordinary
@@ -44,10 +45,12 @@ way"; [[Eval Loop]] then runs its own loop (see [[Eval Loop Kernel]] and [[Eval 
 | [[Eval Vm Tagged Run]] | 2 | execution, arena growth, fault diagnostics |
 | [[Eval Vm Tagged Call]] | 3 | inlined function and method calls |
 | [[Eval Vm Tagged Branch]] | 3 | `if`, `if let`, `match` |
-| [[Eval Vm Tagged Loops]] | 3 | `loop`, `while`, and `for` over a range or an array, nested inside a region |
+| [[Eval Vm Tagged Loops]] | 3 | `loop`, `while`, `while let`, and `for` over a range or an array, nested inside a region |
 | [[Eval Vm Tagged Aggregate]] | 3 | records, arrays, maps, options |
 | [[Eval Vm Tagged Emit]] | 4 | expression and statement emission; ties the `Emitter` knot |
 | [[Eval Vm Tagged Reason]] | 5 | syntactic scan for the `vm fallback` reason |
+
+The facade re-exports `whileLetBody`, which [[Eval Loop Kernel]] uses to build a `while let` as the `loop` it means.
 
 The C side is [[pudu-vm-isa]], [[pudu-vm-value]], [[pudu-vm-core]], [[pudu-vm-jit]], and the map table in
 [[pudu-vm-map]].
@@ -75,7 +78,7 @@ The C side is [[pudu-vm-isa]], [[pudu-vm-value]], [[pudu-vm-core]], [[pudu-vm-ji
   any kind, including a record. See [[Eval Vm Tagged Call]].
 - Non-empty homogeneous array literals lower into pre-packed `CArray` constant slots, enabling
   `for x in [c1, c2, ...]` inside loops and inlined helpers.
-- Nested unlabeled `while`, `loop`, `for x in low..high` / `low..=high`, and `for x in arr` loops lower inline
+- Nested unlabeled `while`, `while let`, `loop`, `for x in low..high` / `low..=high`, and `for x in arr` loops lower inline
   with scoped `break` and `continue` patch lists, so multi-dimensional loops stay inside the ARM64 JIT.
 - Both unresolved `IntegerValue` and typechecked `ResolvedInteger` literals lower into `KindInt` constants;
   `StringValue` literals lower into `KindStr` constants packed as zero-copy UTF-8 slices.
@@ -118,3 +121,11 @@ Requires [[Eval Env]], [[Eval Value]], [[Float Literal]], [[Integer Literal]], [
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Eval Loop Kernel]] · [[VM-COVERAGE]]
+
+## Range bounds and plan revalidation (#1212)
+
+`planTaggedForRange` reads the bounds of a range loop from the layout positions named `#low` and `#high`,
+which follow the names the loop reads. The plan therefore does not depend on the bound values. `taggedPlanHolds`
+is exported: it returns whether every callee the region inlined still resolves to the same closure body,
+and [[Eval Loop Plan Cache]] calls it before reusing a cached plan. See [[Eval Vm Tagged State]] for the
+recorded callees.

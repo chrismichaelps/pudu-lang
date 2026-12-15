@@ -1,0 +1,65 @@
+---
+type: module
+path: "@root/test/Pudu/Eval/VmResidencySpec.hs"
+fidelity: Active
+tags: [module, test, runtime, vm]
+aliases: [Eval Vm Residency Tests]
+---
+
+# Eval Vm Residency Tests
+
+## Purpose and interface
+
+`vmResidencyProperties` holds one property: "vm residency: every corpus loop runs inside a register VM". The
+corpus is a list of shapes. Each shape is a program whose loops repeat `{N}` times. A shape runs with the
+register VMs on at 200 and at 400 iterations, and once at 400 with `PUDU_VM=off` as the reference. The runs
+use `withVm` from [[Eval Vm Coverage Tests]] and the tallied program runner in [[Eval Program]].
+
+## Algorithm and invariants
+
+- A shape is resident when at least one loop entry ran on a register VM (`loop ran: machine-word vm` or
+  `loop ran: tagged vm`), no loop entry ran on the boxed kernel or the evaluator, and the evaluator's own
+  steps do not grow between the two counts. Evaluator steps are every tally except the `loop ran:` and
+  `vm fallback:` records.
+- Every program must answer a value, and the VM's answer must equal the evaluator's answer.
+- The observed gaps are compared as one map with `knownGaps`. A shape that is not resident and has no entry
+  fails. An entry whose shape has closed also fails until the entry is removed. The list only shrinks.
+
+## Known gaps
+
+| Shape | Tiers outside the VMs | Steps grow with the count | What it does today |
+| --- | --- | --- | --- |
+| recursion around a loop | none | yes | The loop runs on a register VM, but each call to the recursive function adds evaluator steps. |
+| string built in a loop | evaluator | no | The loop walks on the evaluator and no VM runs. |
+
+## Failures and negative logic
+
+- A program that compiles to nothing, or folds away before it runs, records no loop entry. The VM-run
+  requirement makes such a shape fail instead of pass.
+- A program that does not compile yields no value and no tallies, so it has no VM run and fails the
+  "answers a value" check.
+- A gap is never widened to pass. A new escape fails the property, and so does a closed gap whose entry
+  remains.
+
+## Dependencies and consumers
+
+Requires [[Eval Vm Coverage Tests]] for `withVm`, [[Eval Program]] for tallied runs, and [[Eval Loop Tier]]
+for the tier tally labels. The boxed kernel and tree walker labels come from [[Eval Loop Kernel]] and
+[[Eval Loop]].
+
+## Resolved Grill Log
+
+Resolved 2026-12-15, refs #1212.
+
+- **Q:** Why compare evaluator step growth and not fallback reasons alone? **A:** A loop can leave the VM with no
+  reason recorded. The boxed kernel and `while let` record a tier but no fallback, so a reason-only check would
+  pass them. Step growth catches work that scales with the count and runs outside the VM, whatever the reason.
+- **Q:** Why require a VM run? **A:** A program that compiled to nothing, or folded away at compile time, would
+  show no escapes and no steps, and would pass. Requiring at least one VM entry shows that the shape reached
+  the VM.
+- **Q:** Why compare the whole map? **A:** One failure reports every drift at once. Checking one shape at a time
+  would hide the others. A closed gap failing until its entry is removed keeps the list honest.
+
+## Referenced by
+
+[[src/Pudu/Eval/_MOC]] · [[Eval Vm Coverage Tests]] · [[Eval Loop Tier]] · [[VM-COVERAGE]]

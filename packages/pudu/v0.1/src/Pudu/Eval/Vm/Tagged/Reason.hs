@@ -45,6 +45,7 @@ readsOf (Located _ expression) = case expression of
   MatchExpression scrutinee arms -> readsOf scrutinee <> foldMap armReads arms
   WhileExpression _ condition body -> readsOf condition <> readsOfBlock body
   LoopExpression _ body -> readsOfBlock body
+  WhileLetExpression _ pattern subject body -> readsOf subject <> Set.difference (readsOfBlock body) (patternBinders pattern)
   ForExpression _ binder iterated body ->
     readsOf iterated <> Set.difference (readsOfBlock body) (patternBinders binder)
   RangeExpression low _ high -> foldMap readsOf low <> foldMap readsOf high
@@ -122,6 +123,7 @@ expressionAssigns (Located _ expression) = case expression of
       <> foldMap (\(Located _ arm) -> foldMap expressionAssigns (armGuard arm) <> expressionAssigns (armBody arm)) arms
   WhileExpression _ condition body -> expressionAssigns condition <> assignedNames body
   LoopExpression _ body -> assignedNames body
+  WhileLetExpression _ _ subject body -> expressionAssigns subject <> assignedNames body
   ForExpression _ _ iterated body -> expressionAssigns iterated <> assignedNames body
   RangeExpression low _ high -> foldMap expressionAssigns low <> foldMap expressionAssigns high
   _ -> Set.empty
@@ -181,7 +183,7 @@ expressionReason (Located _ expression) = case expression of
   WhileExpression (Just _) _ _ -> Just "labelled loop"
   LoopExpression (Just _) _ -> Just "labelled loop"
   ForExpression (Just _) _ _ _ -> Just "labelled loop"
-  WhileLetExpression {} -> Just "while let"
+  WhileLetExpression (Just _) _ _ _ -> Just "labelled loop"
   UnaryExpression _ operand -> expressionReason operand
   BinaryExpression left _ right -> firstOf [left, right]
   MemberExpression target _ -> expressionReason target
@@ -196,11 +198,12 @@ expressionReason (Located _ expression) = case expression of
   MatchExpression scrutinee arms -> firstOf (scrutinee : map (armBody . locatedValue) arms)
   WhileExpression Nothing condition body -> expressionReason condition `orElse` blockReason body
   LoopExpression Nothing body -> blockReason body
+  WhileLetExpression Nothing _ subject body -> expressionReason subject `orElse` blockReason body
   ForExpression Nothing _ iterated body -> expressionReason iterated `orElse` blockReason body
   _ -> Nothing
  where
   firstOf = listToMaybe . mapMaybe expressionReason
-  loweredMethods = ["length", "isEmpty", "size", "get", "containsKey", "insert", "remove", "push", "set"] :: [Text]
+  loweredMethods = ["length", "isEmpty", "size", "get", "containsKey", "insert", "remove", "push", "pop", "set"] :: [Text]
 
 orElse :: Maybe a -> Maybe a -> Maybe a
 orElse first second = maybe second Just first

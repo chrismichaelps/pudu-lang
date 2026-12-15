@@ -26,14 +26,23 @@ modules and ties the `Emitter` knot described in [[Eval Vm Tagged State]]. It im
 Binary operands, index receivers, method receivers, and inlined call arguments go through `holdAcross`
 ([[Eval Vm Tagged State]]).
 
+A non-empty `TupleExpression` lowers through `emitTuple` in [[Eval Vm Tagged Aggregate]]. An empty tuple
+does not lower here and the region is refused.
+
 `emitBlock` returns any kind for an inlined call, not only scalars. Its declaration case refuses a `let`
 whose value is an array or map name, because the copy would alias the storage
 (see [[Eval Vm Tagged Aggregate]]).
+
+An unlabelled `while let` statement inside a region lowers through `whileLetBody` and `emitLoop`, both from
+[[Eval Vm Tagged Loops]]. A labelled `while let` has no lowering here, so the region is refused.
 
 ## Assignment
 
 An assignment to a record-kinded name joins the assigned kind with the name's kind. Record assignment is
 accepted when the joined kind is a record.
+
+`isFresh` marks a record literal and a tuple literal as fresh aggregates. A `let` or an assignment of a fresh
+aggregate takes its register without a borrow mark, because the value is built anew on every run.
 
 ## Invariants
 

@@ -115,6 +115,7 @@ import Data.Set (Set)
 import qualified Data.Set as Set
 import Control.Monad (foldM, forM_, when)
 import Data.Maybe (listToMaybe)
+import Data.Unique (Unique)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Ownership (ownedBinderKind)
 import Pudu.Source (Span)
@@ -153,6 +154,9 @@ data Env = Env
   {-| Whether pure loop regions may run on the register VMs. Off, every loop
       runs in the evaluator, the reference the VMs are held to. -}
   , envVm :: !Bool
+  {-| This run's identity for caches that live across loop entries, such as
+      the tagged VM's plans. `Nothing` keeps nothing between entries. -}
+  , envVmRun :: !(Maybe Unique)
   {-| Function bodies compiled to closures, by the span of the body, when this
       run compiles them. `Nothing` runs every body through the tree walker,
       which is what compile-time evaluation and every other run does. -}
@@ -394,6 +398,7 @@ emptyEnv handles children sockets secured concurrent desktop audioStreams foreig
     , envScopes = []
     , envEffects = True
     , envVm = True
+    , envVmRun = Nothing
     , envCompiledBodies = Nothing
     , envSlots = Nothing
     , envHandleStore = handles

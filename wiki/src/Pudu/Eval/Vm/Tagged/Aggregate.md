@@ -24,10 +24,24 @@ program's declared record fields, then emits MAKE_RECORD. Member reads address t
 Records are never mutated in place. A record-kinded name may be assigned a record of the joined kind. Since
 no record is changed after construction, two names may share one register safely.
 
+## Tuples
+
+`emitTuple` lowers a non-empty tuple literal. Its items are evaluated left to right, and each item's register
+is held across the items after it, as call arguments are. Every item must be a copied kind. The items are then
+copied into consecutive registers and built with MAKE_RECORD into a `KindTuple` of their kinds. Member reads
+`t.0` and index reads `t[0]` address those registers directly; the index must be a literal.
+
+Tuples are never changed in place, so a tuple register may be shared by two names and by the slots of an
+array.
+
 ## Arrays
 
 `a = a.push(e)` and `a = a.set(...)` mutate the array in place. An array can start empty: its element
 kind is `KindPending` until the first push fixes it. Element kinds are any classified kind.
+
+The element of a push or set must pass `storedAs`. A copied kind is stored by value, a string is stored as
+its register, and a tuple is stored as its shared register. A record is not storable, because a field
+assignment changes a record in place and an array holding it would see the change. See the Grill Log.
 
 ## Maps
 
@@ -61,6 +75,7 @@ that shares the storage. The declaration case of [[Eval Vm Tagged Emit]] enforce
 - An aggregate is mutated only through `a = a.op(...)` or `m = m.op(...)` on the same name.
 - No two names share an array or map register.
 - Records are immutable once built.
+- Tuples are immutable once built, and an array stores a tuple only by sharing its register.
 
 ## Dependencies and consumers
 
@@ -77,6 +92,19 @@ Resolved 2026-12-14, refs #1212.
 - **Q:** Why may records share a register while arrays and maps may not? **A:** A record is never mutated
   after construction, so sharing cannot be observed. Arrays and maps are mutated, so they must not be shared.
 
+Resolved 2026-12-15, refs #1212.
+
+- **Q:** Why may tuples be stored in an array while records may not? **A:** A tuple is never changed after it is
+  built, so an array and the name it came from can share one tuple register and neither can observe a change.
+  A record can be changed in place by a field assignment, which would reach an array holding the same register.
+  Refusing records keeps the array's element fixed; the planner falls back to the evaluator for them.
+
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-map]]
+
+## Pop on owned arrays (#1212)
+
+`xs = xs.pop()` on an owned array lowers to `ARRAY_POP` ([[Eval Vm Tagged Isa]], code 67). The opcode drops
+the last item. An empty array stays empty, which matches the evaluator's pop on an empty array, returning it
+unchanged. A pop that does not have this exact assignment shape is not lowered and falls back.

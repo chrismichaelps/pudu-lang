@@ -50,3 +50,10 @@ a whole, so the engine remains the fallback for every new opcode outside the thr
 ## Referenced by
 
 [[cbits/_MOC]] · [[pudu-vm-core]] · [[Eval Vm Tagged]] · [[VM-COVERAGE]]
+
+## Failed compiles clear the slot (#1212)
+
+A compile that fails after it has begun writing a cache slot clears that slot's metadata: the hash is set to 0
+and the length to 0. The hash function never yields 0, so no later lookup matches the slot. The code was
+already overwritten, so its old owner would otherwise run mixed code. `ARRAY_POP` is declined by both JIT
+backends, like `ARRAY_PUSH`, and runs in the tagged interpreter. See [[Eval Vm Tagged Isa]].

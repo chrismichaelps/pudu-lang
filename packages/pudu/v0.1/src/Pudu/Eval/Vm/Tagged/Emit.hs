@@ -17,7 +17,7 @@ import Pudu.Eval.Vm.Tagged.Branch
 import Pudu.Eval.Vm.Tagged.Call (emitInlinedCall)
 import Pudu.Eval.Vm.Tagged.Isa (opJmp, opJnz, opJz, opMov)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), intSpec, isCopiedKind, joinKind)
-import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile)
+import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile, whileLetBody)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.FloatLiteral (FloatWidth (..), ParsedFloat (..), parseFloatLiteral)
 import Pudu.Frontend.Syntax.Located (Located (..))
@@ -79,6 +79,7 @@ emitExpr layout located@(Located sp expr) st = case expr of
   CallExpression (Located _ (NameExpression (fnName :| []))) args
     | tInlineDepth st > 0, not (Map.member fnName layout) -> emitInlinedCall emitter layout fnName args st
   RecordExpression path fields -> emitRecord emitter layout sp path fields st
+  TupleExpression items | not (null items) -> emitTuple emitter layout sp items st
   IfExpression cond thenBlk (Just elseExpr) -> emitIfValue emitter layout cond thenBlk elseExpr st
   MatchExpression scrutinee arms -> emitMatchValue emitter layout sp scrutinee arms st
   IfLetExpression pattern scrutinee body (Just other) -> emitIfLetValue emitter layout sp pattern scrutinee body other st
@@ -172,6 +173,7 @@ emitBlock layout (Located _ (Block stmts mRes)) st = do
 isFresh :: Located Expression -> Bool
 isFresh (Located _ expr) = case expr of
   RecordExpression _ _ -> True
+  TupleExpression _ -> True
   _ -> False
 
 assignmentOps :: [Text]
@@ -194,6 +196,7 @@ emitStmt layout located@(Located sp expr) st = case expr of
     , op `elem` assignmentOps ->
         emitIndexAssign emitter layout sp (fromIntegral pos) element idx op rhs st
   LoopExpression Nothing body -> emitLoop emitter layout sp body st
+  WhileLetExpression Nothing pattern subject body -> emitLoop emitter layout sp (whileLetBody sp pattern subject body) st
   WhileExpression Nothing cond body -> emitWhile emitter layout sp cond body st
   ForExpression Nothing binder (Located _ (RangeExpression (Just lowE) inclusive (Just highE))) body
     | Just mVar <- binderName binder -> emitForRange emitter layout sp mVar lowE inclusive highE body st

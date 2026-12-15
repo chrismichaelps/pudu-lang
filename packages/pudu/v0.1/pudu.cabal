@@ -729,6 +729,8 @@ library
     Pudu.Eval.Builtin.Lanes
     Pudu.Eval.MultiMap
     Pudu.Eval.Loop.Kernel
+    Pudu.Eval.Loop.PlanCache
+    Pudu.Eval.Loop.Tier
     Pudu.Eval.Loop.Step
     Pudu.Eval.Loop.Unboxed
     Pudu.Eval.Vm.Tagged

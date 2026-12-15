@@ -96,6 +96,7 @@ copiedKindOf value = case value of
 elementKindOf :: Value -> Maybe TaggedKind
 elementKindOf value = case value of
   StrValue _ -> Just KindStr
+  TupleValue items | not (null items) -> KindTuple <$> traverse copiedKindOf items
   _ -> copiedKindOf value
 
 classifyValue :: Value -> Maybe TaggedKind
@@ -119,13 +120,29 @@ classifyValue value = case copiedKindOf value of
     Just kind@(KindInt _) -> Just kind
     _ -> Nothing
 
--- | The one kind every item has, `KindPending` for none, `Nothing` when they differ.
+{-| The one kind every item has, `KindPending` for none, `Nothing` when they
+    differ. The items of one collection share a declared type, so a first item
+    whose kind is complete speaks for the rest; one with a pending part, such
+    as `None`, does not, and every item is read. -}
 uniform :: (a -> Maybe TaggedKind) -> [a] -> Maybe TaggedKind
 uniform kindOf items = case items of
   [] -> Just KindPending
   first : rest -> do
     kind <- kindOf first
-    if all ((== Just kind) . kindOf) rest then Just kind else Nothing
+    if settled kind || all ((== Just kind) . kindOf) rest
+      then Just kind
+      else foldr (\item acc -> acc >>= \k -> kindOf item >>= joinKind k) (Just kind) rest
+
+-- | Whether a kind has no pending part.
+settled :: TaggedKind -> Bool
+settled kind = case kind of
+  KindPending -> False
+  KindArray element -> settled element
+  KindOption payload -> settled payload
+  KindMap key value -> settled key && settled value
+  KindTuple items -> all settled items
+  KindRecord _ fields -> all (settled . snd) fields
+  _ -> True
 
 {-| The kind both sides describe, a pending part taking the other side's part;
     `Nothing` when they disagree. -}

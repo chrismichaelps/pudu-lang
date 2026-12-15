@@ -227,3 +227,10 @@ Resolved Grill Log: a scope owns bindings, not spellings; a stop during cleanup 
 An operand scope can hold values before they have a binding. `registerOwnedValue` records a marked value in that scope; `transferTemporaryDrops` hands its values to a newly built aggregate or callee; `withTemporaryDrops` drops anything still held on normal exit, control unwind, or abort. Cleanup retains the established newest-first order and continues after a drop stops.
 
 Resolved Grill Log: nested operand scopes isolate their owners. A successful child construction transfers into its parent scope; a later sibling failure therefore drops each value once, in reverse evaluation order.
+
+## Run identity for loop caches (#1212)
+
+The environment field `envVmRun :: Maybe Unique` names the program run that owns the cached loop plans
+([[Eval Loop Plan Cache]]). [[Evaluator]] sets it once per run in `runCounted`. A `Nothing` value keeps
+nothing: the caches are read and written only when a run identity is present. Resolved 2026-12-15, refs
+#1212: a `Unique` is used instead of a counter so that two runs in one process never share an identity.

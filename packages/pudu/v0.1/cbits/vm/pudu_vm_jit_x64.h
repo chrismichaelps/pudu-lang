@@ -59,6 +59,14 @@ typedef struct {
   uint32_t target_bc;
 } x64_patch_t;
 
+/* A failed compile has already overwritten the slot's code, so the slot no
+   longer belongs to the region its metadata names; hash 0 never matches. */
+static inline int32_t x64_abandon(x64_cache_meta_t *meta) {
+  meta->hash = 0;
+  meta->bc_len = 0;
+  return -1;
+}
+
 static inline void x64_u8(x64_emit_t *e, uint8_t b) {
   if (PUDU_UNLIKELY(e->len >= X64_SLOT_BYTES)) { e->oom = 1; return; }
   e->buf[e->len++] = b;
@@ -381,12 +389,12 @@ static int32_t pudu_vm_jit_exec_x64(
     }
   }
 
-  if (e.oom) return -1;
+  if (e.oom) return x64_abandon(meta);
 
   for (uint32_t i = 0; i < patch_count; i++) {
     uint32_t off = patches[i].disp_off;
     uint32_t tbc = patches[i].target_bc;
-    if (tbc >= bc_len) return -1;
+    if (tbc >= bc_len) return x64_abandon(meta);
     int32_t rel = (int32_t)bc_to_off[tbc] - (int32_t)(off + 4U);
     memcpy(buf + off, &rel, 4);
   }
@@ -714,12 +722,12 @@ x64_tagged_scan_done:
     }
   }
 
-  if (e.oom) return -1;
+  if (e.oom) return x64_abandon(meta);
 
   for (uint32_t i = 0; i < patch_count; i++) {
     uint32_t off = patches[i].disp_off;
     uint32_t tbc = patches[i].target_bc;
-    if (tbc >= bc_len) return -1;
+    if (tbc >= bc_len) return x64_abandon(meta);
     int32_t rel = (int32_t)bc_to_off[tbc] - (int32_t)(off + 4U);
     memcpy(buf + off, &rel, 4);
   }
