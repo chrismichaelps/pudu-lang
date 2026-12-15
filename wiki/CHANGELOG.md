@@ -9,6 +9,10 @@ tags: [changelog]
 
 - [[Pudu Continuous Verification]], [[Desktop Webview CI]], [[iOS Simulator CI]], and [[Raylib Integration CI]]: the `cabal update` step that reads the package index retries after 20 seconds and then 60 seconds when the mirror refuses a request with 403. A third refusal still fails the job. Signature checks on the index are unchanged. [[Raylib Integration CI]] has its own page now. refs #1207
 
+## 2026-12-14 — Live handshake deadline (#1210)
+
+- Fix: a live run's handshake now gives the whole token one second, so a connection that sends it slowly can no longer keep the screen out (#1210). See [[pudu-live]] and [[test/live-run]].
+
 ## 2026-12-14 — Android bar colors follow the theme
 
 - #1205: Android toolbar titles, up arrows, tab labels and sheets follow the theme and appearance ([[PuduChrome]], [[PuduNavigator]], [[PuduTabs]]), and the ground is painted before the program's first screen ([[pudu-android-host]]). Automatic status bar text follows the Surface in effect rather than the device's night mode ([[PuduSystem]], [[PuduChrome]]), and the status bar text is restyled without changing a hidden bar. The activity requests the no-title window feature, so the surface is the whole window ([[PuduActivity]]), and a RESET repaints the ground, the host's own views and the status bar so a program that sets no theme does not keep the previous one's tones ([[pudu-android-host]]).

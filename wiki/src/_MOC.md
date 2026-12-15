@@ -31,6 +31,7 @@ tags: [moc, module]
 - [[Refresh Pudu Installation]] · [[Refresh Installation Test]] — optimized installation and exact executable verification.
 - [[test/shipped-namespaces]] — the compiler ships only the Std namespace; a planted module proves the refusal.
 - [[test/api-check]] · [[test/api-since]] · [[scripts/lifecycle-backfill]] — API compatibility classification gate, the undated-export gate, and the release-tag `since` backfill (#1084).
+- [[test/live-run]] — a live run of the counter program against a scripted screen: stranger, wrong and slow tokens refused, taps answered, closed screen ends with status 75.
 
 
 
