@@ -130,8 +130,6 @@ final class PuduSystem {
     webView.loadDataWithBaseURL(null, html == null ? "" : html, "text/html", "UTF-8", null);
   }
 
-  /** Light text suits dark content and dark text light content; automatic
-   *  follows the night mode. */
   /** The status bar the program last chose, restored when immersive ends. */
   private static int chosenStyle = AUTOMATIC;
   private static boolean chosenHidden;
@@ -159,24 +157,37 @@ final class PuduSystem {
     status(chosenStyle, chosenHidden);
   }
 
-  static void status(int style, boolean hidden) {
-    chosenStyle = style;
-    chosenHidden = hidden;
+  /** Applies the chosen text color alone, so a hidden bar stays hidden. Light
+   *  text suits a dark ground and dark text a light one; automatic follows the
+   *  surface the bar is drawn over. */
+  static void restyle() {
     Window window = PuduBridge.activity.getWindow();
-    boolean night = (PuduBridge.activity.getResources().getConfiguration().uiMode
-        & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-    boolean darkText = style == DARK_TEXT || (style == AUTOMATIC && !night);
+    boolean darkText = chosenStyle == DARK_TEXT || (chosenStyle == AUTOMATIC && PuduChrome.lightGround());
     if (Build.VERSION.SDK_INT >= 30) {
       WindowInsetsController controller = window.getInsetsController();
       if (controller == null) return;
       int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
       controller.setSystemBarsAppearance(darkText ? light : 0, light);
+    } else {
+      View decor = window.getDecorView();
+      int flags = decor.getSystemUiVisibility();
+      decor.setSystemUiVisibility(darkText ? flags | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : flags & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+    }
+  }
+
+  static void status(int style, boolean hidden) {
+    chosenStyle = style;
+    chosenHidden = hidden;
+    restyle();
+    Window window = PuduBridge.activity.getWindow();
+    if (Build.VERSION.SDK_INT >= 30) {
+      WindowInsetsController controller = window.getInsetsController();
+      if (controller == null) return;
       if (hidden) controller.hide(WindowInsets.Type.statusBars());
       else controller.show(WindowInsets.Type.statusBars());
     } else {
       View decor = window.getDecorView();
       int flags = decor.getSystemUiVisibility();
-      flags = darkText ? flags | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : flags & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
       flags = hidden ? flags | View.SYSTEM_UI_FLAG_FULLSCREEN : flags & ~View.SYSTEM_UI_FLAG_FULLSCREEN;
       decor.setSystemUiVisibility(flags);
     }

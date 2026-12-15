@@ -5,6 +5,9 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-14 — Android bar colors follow the theme
+
+- #1205: Android toolbar titles, up arrows, tab labels and sheets follow the theme and appearance ([[PuduChrome]], [[PuduNavigator]], [[PuduTabs]]), and the ground is painted before the program's first screen ([[pudu-android-host]]). Automatic status bar text follows the Surface in effect rather than the device's night mode ([[PuduSystem]], [[PuduChrome]]), and the status bar text is restyled without changing a hidden bar. The activity requests the no-title window feature, so the surface is the whole window ([[PuduActivity]]), and a RESET repaints the ground, the host's own views and the status bar so a program that sets no theme does not keep the previous one's tones ([[pudu-android-host]]).
 ## 2026-12-14 — Live mobile run (#1202)
 
 - [[pudu-live]] (new), [[pudu-live-screen]] (new), [[Pudu Foreign Live]] (new), [[Pudu CLI Watch]] (new), and [[Pudu CLI Live]] (new): design pages for `pudu ios run --live App.pudu` and `pudu android run --live App.pudu`. The program runs under `pudu run` on the developer machine. The installed application, the live screen, draws only what the program sends over a loopback connection that carries the six host functions. A save restarts the program without emitting C, linking, installing or launching. No implementation exists yet; see [[2026-12-14-live-mobile-run]].
