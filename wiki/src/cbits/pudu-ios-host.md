@@ -22,6 +22,7 @@ Entry points the program depends on:
 
 ## Behavior
 
+- `pudu_do_reset` closes the sheet, tabs and navigation through `pudu_screens_close` of [[pudu-ios-tabs]], then clears the arena, theme, surface color, tint and appearance, so RESET returns the host to the screen a program starts with.
 - Starts `pudu_program_run` immediately on the first main run-loop turn via `CFRunLoopPerformBlock` + `CFRunLoopWakeUp` (avoiding the `performSelector:afterDelay:0` timer stall while still letting `didFinishLaunchingWithOptions:` return cleanly).
 - `pudu_ui_apply` wraps each commit in a single `[CATransaction begin]` / `[CATransaction setDisableActions:YES]` / `[CATransaction commit]` block, dispatches instructions through `pudu_instruction_table` against the flat C `pudu_arena` ([[pudu_ios_nodes.h]]), deduplicates unchanged non-editable text/style/color writes via FNV-1a hashing and a `UIFont` style cache, reloads stale lists, commits motion, and lays out once.
 - Always prints `PUDU_FIRST_FRAME_MS` (monotonic milliseconds from `main` to first laid-out frame) plus `PUDU_PERF uikit_boot_ms=... pudu_init_ms=... apply_ms=... nodes=...` separating OS/UIKit boot from Pudu's C-level startup and apply latency.
@@ -113,7 +114,7 @@ The dispatch row for FOLLOW (149) calls the handler of [[pudu-ios-system]], whic
 
 ## Referenced by
 
-[[Native Mobile Targets]] · [[Std Mobile Host]] · [[iOS Simulator Run]] · [[Backend Toolchain App]] · [[Native First Light Delivery]] · [[Native Controls Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Capabilities Delivery]] · [[Native iOS Refresh Delivery]]
+[[Native Mobile Targets]] · [[Std Mobile Host]] · [[pudu-live-screen]] · [[iOS Simulator Run]] · [[Backend Toolchain App]] · [[Native First Light Delivery]] · [[Native Controls Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Capabilities Delivery]] · [[Native iOS Refresh Delivery]]
 
 ## Incoming links (#978)
 

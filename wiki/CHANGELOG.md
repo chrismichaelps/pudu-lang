@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-14 — Live mobile run (#1202)
+
+- [[pudu-live]] (new), [[pudu-live-screen]] (new), [[Pudu Foreign Live]] (new), [[Pudu CLI Watch]] (new), and [[Pudu CLI Live]] (new): design pages for `pudu ios run --live App.pudu` and `pudu android run --live App.pudu`. The program runs under `pudu run` on the developer machine. The installed application, the live screen, draws only what the program sends over a loopback connection that carries the six host functions. A save restarts the program without emitting C, linking, installing or launching. No implementation exists yet; see [[2026-12-14-live-mobile-run]].
+- [[Pudu CLI Watch]]: specifies the watch loop of `pudu run --watch` as a module taking a plan record, so the live run shares it. The behaviour of `--watch` is to stay unchanged.
+- [[src/cbits/_MOC]], [[src/Pudu/_MOC]], [[src/Pudu/Foreign/_MOC]], and [[handoffs/_MOC]]: link the new pages and the handoff.
+
 ## 2026-12-14 — Text flow, visible borders and covered scroll areas (#1193)
 
 - [[Std Mobile Text]]: new module of label text flow (`Flow`, `Cut`, `Strictness`, `Breaks`, `BODY`, `SINGLE`, `HEADING`, `limited` and `flow`), written as one TEXT_FLOW (211) by [[Std Mobile Stream]].

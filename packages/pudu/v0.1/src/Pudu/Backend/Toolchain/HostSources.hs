@@ -4,7 +4,7 @@
     selected by the generated program. -}
 module Pudu.Backend.Toolchain.HostSources
   ( androidHostSources, androidJavaSources, androidManifest, audioSourceMarker, desktopSourceMarker, iosHostSources
-  , loaderSourceLines, sqliteSourceMarker, sqliteSources, stageSources, sysConstantLines, sysSourceMarker, sysSources, withHostSourceArguments ) where
+  , liveScreenSource, loaderSourceLines, sqliteSourceMarker, sqliteSources, stageSources, sysConstantLines, sysSourceMarker, sysSources, withHostSourceArguments ) where
 
 import qualified Data.ByteString.Char8 as ByteString
 import Data.Text (Text)
@@ -100,6 +100,14 @@ loaderSourceLines = map Text.pack $(do
   addDependentFile path
   contents <- runIO (ByteString.readFile path)
   lift (lines (ByteString.unpack contents)))
+
+{-| The program of an application that draws for a live run. -}
+liveScreenSource :: Text
+liveScreenSource = Text.pack $(do
+  path <- makeRelativeToProject ("cbits" </> "pudu_live_screen.c")
+  addDependentFile path
+  contents <- runIO (ByteString.readFile path)
+  lift (ByteString.unpack contents))
 
 {-| The constants header a generated unit carries itself. -}
 sysConstantLines :: [Text]

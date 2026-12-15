@@ -524,7 +524,11 @@ public final class PuduBridge {
   /** Shows a node as the screen's content: filling the screen, or centered. */
   static void root(View view, boolean fill) {
     surface.removeAllViews();
-    if (view == null) return;
+    if (view == null) {
+      PuduTabs.close();
+      PuduNavigator.close();
+      return;
+    }
     detach(view);
     FrameLayout.LayoutParams placed = fill
         ? new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)

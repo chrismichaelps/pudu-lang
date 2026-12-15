@@ -126,8 +126,12 @@ static void pudu_do_root(JNIEnv *env, pudu_reader *reader) {
   pudu_bridge(env, "root", "(Landroid/view/View;Z)V", pudu_shown_root, (jboolean)(kind == PUDU_UI_SCROLL || kind == PUDU_UI_LIST));
 }
 
+/* Back to the screen a program starts with: nothing shown, the platform's
+   own colors and appearance. */
 static void pudu_do_reset(JNIEnv *env, pudu_reader *reader) {
   (void)reader;
+  pudu_theme_reset();
+  pudu_bridge(env, "appearance", "(I)V", (jint)0);
   pudu_bridge(env, "root", "(Landroid/view/View;Z)V", (jobject)NULL, JNI_FALSE);
   pudu_shown_root = NULL;
   for (uint32_t node = 0; node < pudu_node_room; node++) {
