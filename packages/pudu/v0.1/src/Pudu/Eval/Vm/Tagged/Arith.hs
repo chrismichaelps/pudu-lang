@@ -96,7 +96,11 @@ emitBinOp sp op kind rL rR st = case kind of
     | op == "!=" -> negated opFcmpEq
     | otherwise -> Map.lookup op floatOps >>= lowered KindFloat
   KindBool -> Map.lookup op (Map.filter (\(Lowering _ toBool _) -> toBool) integerCommon) >>= lowered KindBool
-  KindStr -> strings
+  KindStr
+    | op == "+" -> do
+        (rDst, st1) <- tAlloc st
+        pure (rDst, KindStr, tEmit (Just sp) opStrConcat rDst rL rR st1)
+    | otherwise -> strings
   KindBytes -> strings
   _ -> Nothing
  where

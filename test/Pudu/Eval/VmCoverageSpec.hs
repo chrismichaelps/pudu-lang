@@ -2,7 +2,7 @@
     and off answer the same value and the same diagnostics: fixed-width
     integers, Options with `if let` and `match`, integer-keyed maps, records,
     arrays that start empty, stacks that push and pop, `while let`, tuples and
-    arrays of them, and every fault the VM reports. -}
+    arrays of them, strings joined in loops, and every fault the VM reports. -}
 module Pudu.Eval.VmCoverageSpec (vmCoverageProperties, withVm) where
 
 import Control.Exception (bracket)
@@ -25,6 +25,7 @@ vmCoverageProperties =
   , ("vm coverage: stacks built with push and pop match the evaluator", agrees stacks)
   , ("vm coverage: while let with continue, break and nesting matches the evaluator", agrees whileLets)
   , ("vm coverage: tuples and arrays of tuples match the evaluator", agrees tuples)
+  , ("vm coverage: strings joined in loops match the evaluator", agrees strings)
   , ("vm coverage: faults report the evaluator's diagnostics", conjoin <$> mapM agrees faults)
   ]
 
@@ -257,6 +258,33 @@ tuples =
     , "}"
     ]
   , "(t, flagged, pair, es[10], es.length())"
+  )
+
+{-| Strings joined in a loop, including two names that share a prefix and
+    then grow apart, so growing one in place must never show in the other. -}
+strings :: Program
+strings =
+  ( []
+  , [ "var s = \"\""
+    , "var t = \"\""
+    , "var shared = \"ab\""
+    , "var i = 0"
+    , "while i < 3000 {"
+    , "  s = s + \"x\""
+    , "  if i % 100 == 0 {"
+    , "    t = s"
+    , "    s = s + \"y\""
+    , "    t = t + \"z\""
+    , "  }"
+    , "  var other = shared"
+    , "  shared = shared + \"c\""
+    , "  other = other + \"d\""
+    , "  if other == shared { i = i + 1000000 }"
+    , "  s += \"\""
+    , "  i = i + 1"
+    , "}"
+    ]
+  , "(s.length(), t, shared.length(), s == t)"
   )
 
 faults :: [Program]

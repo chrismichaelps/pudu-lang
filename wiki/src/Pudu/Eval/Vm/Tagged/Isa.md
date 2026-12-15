@@ -39,6 +39,13 @@ Codes 0 to 50 are unchanged. The codes below are appended.
 | 65 | MAP_REMOVE | dst map (in place), s1 key | remove when present |
 | 66 | MAP_SIZE | dst, s1 map | Int |
 | 67 | ARRAY_POP | dst array (in place) | drop the last item; an empty array stays empty |
+| 68 | STR_CONCAT | dst, s1, s2 | joins two strings; the left grows in place when it ends at the arena top |
+
+## Allocating opcodes
+
+`allocatingOps` lists the instructions that may take memory from the region's arena: MAKE_RECORD, ARRAY_PUSH,
+MAP_GET, MAP_INSERT, MAP_CONTAINS, MAP_REMOVE, and STR_CONCAT (68). STR_CONCAT joins two strings and is
+listed because it may write new bytes at the arena top, which [[pudu-vm-arena]] describes.
 
 ## Range codes
 

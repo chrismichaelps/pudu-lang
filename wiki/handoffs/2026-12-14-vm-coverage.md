@@ -65,3 +65,6 @@ Added in this pass, refs #1212:
 
 Exact next action: compile whole functions into the tagged VM (call, return, and recursion inside the VM), so
 recursive benchmarks stop paying a pack and unpack per loop entry.
+
+The residency known-gap list is down to recursion around a loop; string built in a loop closed with STR_CONCAT
+(68). The exact next action is unchanged.

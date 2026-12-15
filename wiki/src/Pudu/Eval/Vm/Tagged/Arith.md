@@ -27,6 +27,10 @@ range checks and shift checks that the evaluator would apply. It imports [[Eval 
 | 64-bit unsigned | `< <=` | UCMP_LT, UCMP_LE |
 | 64-bit unsigned | `>>` | USHR |
 | width below 64, wrapping conversion | sign-extend or mask | WRAP to the width |
+| string `+` (and `+=`, through the same path) | join the two strings | STR_CONCAT (68) |
+
+Other string operators are unchanged. STR_CONCAT extends the left string in place when it ends at the arena
+top, and otherwise copies both into new bytes; see [[pudu-vm-core]].
 
 Widths below 64 bits cannot overflow a 64-bit operation, so one 64-bit operation followed by a range
 check reproduces the evaluator's result and its diagnostic exactly. Only 64-bit unsigned arithmetic

@@ -123,7 +123,11 @@ typedef enum {
   /* Drops the last item of an owned array; an empty array stays empty. */
   PUDU_OP_ARRAY_POP    = 67,
 
-  PUDU_OP_COUNT        = 68
+  /* Joins two strings; the left one grows in place when it ends at the
+     arena's top, and is copied otherwise. */
+  PUDU_OP_STR_CONCAT   = 68,
+
+  PUDU_OP_COUNT        = 69
 } pudu_vm_opcode_t;
 
 /* Range codes of CHECK_RANGE and WRAP, indexing pudu_range_table. */

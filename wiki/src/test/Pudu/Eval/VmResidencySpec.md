@@ -30,7 +30,6 @@ use `withVm` from [[Eval Vm Coverage Tests]] and the tallied program runner in [
 | Shape | Tiers outside the VMs | Steps grow with the count | What it does today |
 | --- | --- | --- | --- |
 | recursion around a loop | none | yes | The loop runs on a register VM, but each call to the recursive function adds evaluator steps. |
-| string built in a loop | evaluator | no | The loop walks on the evaluator and no VM runs. |
 
 ## Failures and negative logic
 

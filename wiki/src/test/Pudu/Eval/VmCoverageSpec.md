@@ -69,3 +69,10 @@ whose body uses `continue`, `break`, and a nested `while let`, then compares the
 The property "vm coverage: tuples and arrays of tuples match the evaluator" builds tuples, pushes them onto an
 array, overwrites an element by index, iterates the array, and reads each tuple by position. Each result is
 compared with the evaluator under `PUDU_VM=off`.
+
+## strings joined in loops property (#1212)
+
+The property "vm coverage: strings joined in loops match the evaluator" builds strings with `+` and `+=` inside
+loops, and compares the values with the evaluator under `PUDU_VM=off`. It includes two names that share a prefix
+and then grow apart. Growing one in place must never show in the other, because the shorter name keeps its own
+length and copies when it grows.

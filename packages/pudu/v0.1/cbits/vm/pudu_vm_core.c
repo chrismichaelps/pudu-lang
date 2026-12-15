@@ -429,6 +429,22 @@ static inline int32_t pudu_tagged_extended(uint64_t insn, pudu_val_t * restrict 
       if (PUDU_UNLIKELY(fr[dst].kind != PUDU_VAL_ARRAY)) return PUDU_VM_BAD_OP;
       if (fr[dst].len > 0U) fr[dst].len -= 1U;
       return PUDU_VM_OK;
+    case PUDU_OP_STR_CONCAT: {
+      pudu_val_t left = fr[s1], right = fr[s2];
+      if (PUDU_UNLIKELY(left.kind != PUDU_VAL_STR || right.kind != PUDU_VAL_STR)) return PUDU_VM_BAD_OP;
+      uint64_t total = (uint64_t)left.len + (uint64_t)right.len;
+      if (PUDU_UNLIKELY(total > UINT32_MAX)) return PUDU_VM_OOM;
+      if (left.len > 0U && pudu_arena_extend(arena, left.as.bytes + left.len, right.as.bytes, right.len)) {
+        fr[dst] = pudu_val_str(left.as.bytes, (uint32_t)total);
+        return PUDU_VM_OK;
+      }
+      uint8_t *joined = pudu_arena_bytes(arena, (size_t)total);
+      if (PUDU_UNLIKELY(!joined)) return PUDU_VM_OOM;
+      if (left.len > 0U) memcpy(joined, left.as.bytes, left.len);
+      if (right.len > 0U) memcpy(joined + left.len, right.as.bytes, right.len);
+      fr[dst] = pudu_val_str(joined, (uint32_t)total);
+      return PUDU_VM_OK;
+    }
     default:
       return PUDU_VM_BAD_OP;
   }
@@ -526,7 +542,7 @@ int32_t pudu_vm_exec_tagged_interp(
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 55..58 */
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 59..62 */
     &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 63..66 */
-    &&t_extended                                            /* 67 */
+    &&t_extended, &&t_extended                              /* 67..68 */
   };
   _Static_assert(sizeof dispatch / sizeof dispatch[0] == PUDU_OP_COUNT, "tagged dispatch covers every opcode");
 

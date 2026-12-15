@@ -48,7 +48,7 @@ in [[handoffs/2026-12-14-vm-coverage]]. Until those handlers land, no region may
 
 ## Dependencies and consumers
 
-Includes [[pudu-vm-isa]], [[pudu-vm-value]], and [[pudu-vm-map]]. Called by
+Includes [[pudu-vm-isa]], [[pudu-vm-value]], [[pudu-vm-map]], and [[pudu-vm-arena]]. Called by
 [[Eval Vm Tagged Run]] through `pudu_vm_exec_tagged`.
 
 ## Resolved Grill Log
@@ -67,3 +67,11 @@ No design Grill Log entry is specific to this file. The unsigned opcode split is
 `PUDU_OP_ARRAY_POP` runs in the extended handler, beside the map opcodes. It requires an array register and
 drops the last item in place; an empty array stays empty. The dispatch table is one entry longer, sized by
 `PUDU_OP_COUNT`. See [[pudu-vm-isa]].
+
+## STR_CONCAT handler (#1212)
+
+`PUDU_OP_STR_CONCAT` (68) joins two string registers into the destination. When the left string ends at the
+arena's top, the right bytes are appended in place through `pudu_arena_extend`, and the result shares the left
+bytes. Otherwise both strings are copied into new bytes from `pudu_arena_bytes`. A join longer than the 32-bit
+length reports out of memory, and so does a region whose arena has no room; that region runs again with twice
+the arena. See [[pudu-vm-arena]] and [[pudu-vm-isa]].

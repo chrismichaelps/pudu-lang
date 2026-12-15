@@ -84,3 +84,9 @@ Resolved 2026-12-14, refs #1212. The rationale for one 64-bit operation plus a r
 `PUDU_OP_ARRAY_POP` is code 67. `PUDU_OP_COUNT` is now 68, and the dispatch table has one more entry, for the
 new opcode. The verifier bound follows from the count. Its semantics match the tagged plan's opcode in
 [[Eval Vm Tagged Isa]].
+
+## STR_CONCAT (#1212)
+
+`PUDU_OP_STR_CONCAT` is code 68. `PUDU_OP_COUNT` is now 69. It joins two strings and is listed among the
+allocating opcodes, because it may write new bytes into the region's arena. The handler is described in
+[[pudu-vm-core]], and the arena rules in [[pudu-vm-arena]].

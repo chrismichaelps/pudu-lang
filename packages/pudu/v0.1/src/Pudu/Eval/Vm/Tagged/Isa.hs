@@ -11,7 +11,7 @@ module Pudu.Eval.Vm.Tagged.Isa
   , opMakeVariant, opGetTag, opGetPayload
   , opCheckRange, opWrap, opShiftCheck, opUadd, opUsub, opUmul, opUdiv, opUrem, opUcmpLt, opUcmpLe, opUshr
   , opMapGet, opMapInsert, opMapContains, opMapRemove, opMapSize
-  , opArrayPop
+  , opArrayPop, opStrConcat
   , allocatingOps
   , faultDivideByZero, faultOverflowAdd, faultOverflowSubtract, faultOverflowMultiply
   , faultOverflowDivide, faultOverflowNegate, faultStepLimit, faultIndex, faultOutOfMemory
@@ -116,10 +116,14 @@ opMapSize = 66
 opArrayPop :: Word8
 opArrayPop = 67
 
+-- | Joins two strings; the left grows in place when it ends at the arena's top.
+opStrConcat :: Word8
+opStrConcat = 68
+
 -- | Instructions that may take memory from the region's arena.
 allocatingOps :: Set Word8
 allocatingOps =
-  Set.fromList [opMakeRecord, opArrayPush, opMapGet, opMapInsert, opMapContains, opMapRemove]
+  Set.fromList [opMakeRecord, opArrayPush, opMapGet, opMapInsert, opMapContains, opMapRemove, opStrConcat]
 
 faultDivideByZero, faultOverflowAdd, faultOverflowSubtract, faultOverflowMultiply :: Int32
 faultDivideByZero = 1

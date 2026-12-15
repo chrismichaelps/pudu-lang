@@ -30,6 +30,7 @@ tags: [changelog]
 - Design and module pages: [[VM-COVERAGE]], [[Eval Vm Tagged]], and the handoff [[2026-12-14-vm-coverage]]. The C opcode handlers and the map table are in place; the focused specs and gates are the open step. refs #1212
 - `while let` runs on the register VMs. See [[Eval Vm Tagged Loops]] and [[Eval Loop Kernel]]. refs #1212
 - Tuples and arrays of tuples run in the tagged VM: a tuple literal builds a tuple of copied items, and an array of tuples classifies by its first element. See [[Eval Vm Tagged Aggregate]] and [[Eval Vm Tagged Kind]]. refs #1212
+- Strings joined with `+` and `+=` run in the tagged VM, growing in place at the arena's top when the left string ends there. See [[pudu-vm-arena]], [[pudu-vm-core]], and [[Eval Vm Tagged Arith]]. refs #1212
 
 ## 2026-12-14 — Package index retries on mirror refusal (#1207)
 

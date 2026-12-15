@@ -138,7 +138,6 @@ tallied shape count = do
 knownGaps :: Map.Map Text Gap
 knownGaps = Map.fromList
   [ ("recursion around a loop", Gap True [] True)
-  , ("string built in a loop", Gap False ["evaluator"] False)
   ]
 
 corpus :: [Shape]
