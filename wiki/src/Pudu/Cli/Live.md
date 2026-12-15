@@ -70,4 +70,4 @@ Depends on [[Pudu CLI Watch]] for the loop, on [[pudu-live]] for the connection,
 
 ## Referenced by
 
-[[src/Pudu/_MOC]] · [[Pudu CLI Watch]] · [[Pudu CLI]] · [[pudu-live]] · [[pudu-live-screen]] · [[Pudu Foreign Live]] · [[2026-12-14-live-mobile-run]]
+[[src/Pudu/_MOC]] · [[Pudu CLI Watch]] · [[Pudu CLI]] · [[pudu-live]] · [[pudu-live-screen]] · [[Pudu Foreign Live]] · [[2026-12-14-live-mobile-run]] · [[test/live-run]]

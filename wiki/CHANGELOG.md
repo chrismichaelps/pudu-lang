@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-14 — Live handshake deadline (#1210)
+
+- Fix: a live run's handshake now gives the whole token one second, so a connection that sends it slowly can no longer keep the screen out (#1210). See [[pudu-live]] and [[test/live-run]].
+
 ## 2026-12-14 — Live mobile run (#1202)
 
 - [[pudu-live]] (new), [[pudu-live-screen]] (new), [[Pudu Foreign Live]] (new), [[Pudu CLI Watch]] (new), and [[Pudu CLI Live]] (new): design pages for `pudu ios run --live App.pudu` and `pudu android run --live App.pudu`. The program runs under `pudu run` on the developer machine. The installed application, the live screen, draws only what the program sends over a loopback connection that carries the six host functions. A save restarts the program without emitting C, linking, installing or launching. No implementation exists yet; see [[2026-12-14-live-mobile-run]].

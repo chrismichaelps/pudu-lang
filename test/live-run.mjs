@@ -1,5 +1,5 @@
-// A live run end to end, with this script as the screen: a stranger and a
-// wrong token are turned away, a commit and the events it answers cross, and
+// A live run end to end, with this script as the screen: a stranger, a wrong
+// token and a token sent too slowly are turned away, a commit and the events it answers cross, and
 // a program whose screen closed ends with the status that starts it again.
 //
 // Usage: node test/live-run.mjs <path-to-pudu>
@@ -13,6 +13,7 @@ const ADD_ONE = 1;
 const CLOSED = 75;
 const TOKEN = "0123456789abcdef0123456789abcdef";
 const LIMIT_MS = 60_000;
+const TRICKLE_MS = 400;
 
 const pudu = process.argv[2] ?? "pudu";
 const program = fileURLToPath(new URL("../examples/mobile/Counter.pudu", import.meta.url));
@@ -64,6 +65,21 @@ function event(kind, tag) {
 
 const ended = (socket) => new Promise((done) => socket.once("close", done).on("error", () => {}).resume());
 
+// Sends the rest of the token a byte at a time, slower than the program waits
+// for it; true when every byte went out before the program closed the socket.
+async function trickle(socket) {
+  let closed = false;
+  socket.once("close", () => (closed = true)).on("error", () => {}).resume();
+  for (const byte of TOKEN.slice(1)) {
+    await pause(TRICKLE_MS);
+    if (closed) return false;
+    socket.write(byte);
+  }
+  await pause(TRICKLE_MS);
+  socket.destroy();
+  return !closed;
+}
+
 const port = await freePort();
 const running = spawn(pudu, ["run", program], {
   env: { ...process.env, PUDU_LIVE: `${port}:${TOKEN}` },
@@ -77,6 +93,7 @@ const watchdog = setTimeout(() => running.kill("SIGKILL"), LIMIT_MS);
 try {
   await ended(await join(port, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n"));
   await ended(await join(port, "f".repeat(TOKEN.length)));
+  assert.equal(await trickle(await join(port, TOKEN[0])), false, "a token sent too slowly is turned away");
 
   const screen = await join(port, TOKEN);
   const shown = commits(screen);
