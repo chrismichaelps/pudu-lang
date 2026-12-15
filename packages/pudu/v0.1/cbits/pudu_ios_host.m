@@ -509,10 +509,28 @@ static void pudu_do_scroll_to(pudu_reader *reader) {
     }
   } else {
     UIScrollView *scroll = (UIScrollView *)pudu_node_view(node);
-    CGFloat maxY = MAX(0.0, scroll.contentSize.height - scroll.bounds.size.height);
-    CGFloat y = MIN((CGFloat)target / 1000.0, maxY);
+    CGFloat top = scroll.contentInset.top;
+    CGFloat maxY = MAX(-top, scroll.contentSize.height - scroll.bounds.size.height);
+    CGFloat y = MIN((CGFloat)target / 1000.0 - top, maxY);
     [scroll setContentOffset:CGPointMake(scroll.contentOffset.x, y) animated:animated != 0];
   }
+}
+
+/* SCROLL_COVER: node, milli-points a header hides at the top. A view resting at
+   its start stays there. */
+static void pudu_do_scroll_cover(pudu_reader *reader) {
+  uint32_t node = pudu_node_id(reader), milli = pudu_word(reader);
+  if (!pudu_node_scrolls(node)) pudu_stream_defect("covered a node that does not scroll:", node);
+  UIScrollView *scroll = (UIScrollView *)pudu_node_view(node);
+  CGFloat top = (CGFloat)milli / 1000.0;
+  UIEdgeInsets inset = scroll.contentInset;
+  BOOL resting = scroll.contentOffset.y <= -inset.top;
+  inset.top = top;
+  scroll.contentInset = inset;
+  UIEdgeInsets bars = scroll.verticalScrollIndicatorInsets;
+  bars.top = top;
+  scroll.verticalScrollIndicatorInsets = bars;
+  if (resting) scroll.contentOffset = CGPointMake(scroll.contentOffset.x, -top);
 }
 
 static UIView *pudu_active_toast;
@@ -668,6 +686,7 @@ static void (*const pudu_instruction_table[PUDU_UI_INSTRUCTIONS])(pudu_reader *)
   [PUDU_UI_REMINDERS_COMPLETE] = pudu_do_reminders_complete,
   [PUDU_UI_PLUGIN_CALL] = pudu_do_plugin_call,
   [PUDU_UI_CUSTOM_PROP] = pudu_do_custom_prop,
+  [PUDU_UI_TEXT_FLOW] = pudu_do_text_flow, [PUDU_UI_SCROLL_COVER] = pudu_do_scroll_cover,
   [PUDU_UI_PERMISSIONS] = pudu_do_permissions, [PUDU_UI_PERMISSION] = pudu_do_permission,
   [PUDU_UI_SETTINGS] = pudu_do_settings, [PUDU_UI_TABS] = pudu_do_tabs,
   [PUDU_UI_STORE_READ] = pudu_do_store_read, [PUDU_UI_STORE_WRITE] = pudu_do_store_write, [PUDU_UI_STORE_REMOVE] = pudu_do_store_remove,

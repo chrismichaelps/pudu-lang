@@ -5,6 +5,17 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-14 — Text flow, visible borders and covered scroll areas (#1193)
+
+- [[Std Mobile Text]]: new module of label text flow (`Flow`, `Cut`, `Strictness`, `Breaks`, `BODY`, `SINGLE`, `HEADING`, `limited` and `flow`), written as one TEXT_FLOW (211) by [[Std Mobile Stream]].
+- [[Std Mobile Stream]]: add TEXT_FLOW (211) and SCROLL_COVER (212), with `textFlow` and `scrollCover` writers; the instruction bound is 213.
+- [[Std Mobile View]] and [[Std Mobile App]]: add the `Flowing` and `Covered` wrappers and the `flowing` and `covered` builders. Neither adds a node.
+- [[Std Mobile Essentials]]: `A11yInfo.showBorders` reads flag bit 8, the iOS button-shapes setting. Android answers false.
+- iOS host ([[pudu-ios-nodes]], [[pudu-ios-essentials]], [[pudu-ios-host]]): TEXT_FLOW sets the label's line limit, ellipsis and line-breaking strategy; SCROLL_COVER sets the scroll inset, and a scroll-to lands the row below the cover; the button-shapes setting is reported as flag 8.
+- Android host ([[pudu-android-kinds]], [[pudu-android-host]], [[PuduBridge]], [[PuduEssentials]]): SCROLL_COVER sets the scroll padding; TEXT_FLOW sets the label's line count and ellipsis, and line breaking from API 33; an animated `scrollTo` on a list now ends with the row at the top, as on iOS, instead of merely visible.
+- [[UsesMobileText Fixture]]: nine checks of the new encodings and diffs.
+- [[pudu-ios-nodes]] and [[pudu-android-kinds]]: the instruction bound is corrected to 213; both pages carried stale bounds.
+
 ## 2026-12-14 — iOS window scene life cycle
 
 - [[pudu-ios-window-scene]] (new), [[iOS Host Adapter]], [[pudu-ios-system]], [[Backend Toolchain App]], [[Native Toolchain Host Sources]], [[pudu-cabal]], and [[Native App Tests]]: the iOS host adopts the scene life cycle, which UIKit requires of applications built with the iOS 27 SDK. `pudu_ios_window_scene.h` holds `pudu_open_link`, `pudu_open_activity`, `pudu_open_shortcut` and `PuduSceneDelegate`, with one window scene. Kept state is restored from the scene's restoration activity instead of the application delegate's coder methods. The generated `Info.plist` declares `UIApplicationSceneManifest` with one scene. The deployment target stays at iOS 15. Refs #1195.

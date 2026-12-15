@@ -6,6 +6,7 @@ import Std.Bytes as Bytes
 import Std.Mobile.Control as Controls
 import Std.Mobile.Host as Host
 import Std.Mobile.Input as Input
+import Std.Mobile.Text as Text
 import Std.Mobile.Theme as Theme
 import Std.Mobile.View as View
 
@@ -105,6 +106,15 @@ export fn styled(style: Theme.TextStyle, inner: View.View) -> View.View { View.S
 /// Text entry wrapper: keyboard, return key, masking, correction and limit
 /// for the field it wraps, adding no layout node.
 export fn typed(input: Input.Input, inner: View.View) -> View.View { View.Typed(input, inner) }
+
+/// Label wrapper: line limit, ellipsis and line breaking, adding no layout node.
+@since("0.1.5")
+export fn flowing(chosen: Text.Flow, inner: View.View) -> View.View { View.Flowing(chosen, inner) }
+
+/// Scroll area or list wrapper: the milli-points a header drawn over it hides
+/// at the top, adding no layout node.
+@since("0.1.5")
+export fn covered(heightMilli: UInt32, inner: View.View) -> View.View { View.Covered(heightMilli, inner) }
 
 /// Color role wrapper adding no layout node.
 export fn painted(role: Theme.Role, inner: View.View) -> View.View { View.Painted(role, inner) }
