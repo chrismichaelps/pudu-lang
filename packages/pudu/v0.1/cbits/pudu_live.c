@@ -8,7 +8,9 @@
 #include <errno.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <poll.h>
 #include <sys/socket.h>
+#include <time.h>
 #include <unistd.h>
 #endif
 #include <stdint.h>
@@ -18,6 +20,9 @@
 
 /* The exit status of a program whose screen closed. */
 enum { PUDU_LIVE_CLOSED = 75, PUDU_LIVE_STOPPED = 2, PUDU_LIVE_TOKEN = 32, PUDU_LIVE_WORDS = 4096 };
+
+/* How long a connection has to send the whole token. */
+enum { PUDU_LIVE_PATIENCE_MS = 1000 };
 
 static void pudu_live_defect(const char *reason) {
   fprintf(stderr, "pudu live: %s\n", reason);
@@ -89,21 +94,44 @@ static void pudu_live_lost(void) {
   atexit(pudu_live_leave);
 }
 
-/* Accepts connections until one sends the token; a connection that stays
-   silent is closed after a second. */
+static int64_t pudu_live_now_ms(void) {
+  struct timespec now;
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+}
+
+/* Reads the whole token before one deadline, so a sender that trickles bytes
+   cannot hold the accept loop past it. */
+static int pudu_live_token(int screen, char *into) {
+  const int64_t deadline = pudu_live_now_ms() + PUDU_LIVE_PATIENCE_MS;
+  size_t have = 0;
+  while (have < PUDU_LIVE_TOKEN) {
+    struct pollfd wait = {screen, POLLIN, 0};
+    int64_t left = deadline - pudu_live_now_ms();
+    if (left <= 0) return 0;
+    int ready = poll(&wait, 1, (int)left);
+    if (ready < 0 && errno == EINTR) continue;
+    if (ready <= 0) return 0;
+    ssize_t got = read(screen, into + have, PUDU_LIVE_TOKEN - have);
+    if (got < 0 && errno == EINTR) continue;
+    if (got <= 0) return 0;
+    have += (size_t)got;
+  }
+  return 1;
+}
+
+/* Accepts connections until one sends the token within the patience; any
+   other connection is closed. */
 static int pudu_live_accept(int listener, const char *token) {
   for (;;) {
     char sent[PUDU_LIVE_TOKEN];
-    struct timeval patience = {1, 0}, none = {0, 0};
     int on = 1;
     int screen = accept(listener, NULL, NULL);
     if (screen < 0) {
       if (errno == EINTR || errno == ECONNABORTED) continue;
       pudu_live_defect("the screen's connection could not be accepted");
     }
-    setsockopt(screen, SOL_SOCKET, SO_RCVTIMEO, &patience, sizeof patience);
-    if (pudu_live_read(screen, sent, sizeof sent) && memcmp(sent, token, sizeof sent) == 0) {
-      setsockopt(screen, SOL_SOCKET, SO_RCVTIMEO, &none, sizeof none);
+    if (pudu_live_token(screen, sent) && memcmp(sent, token, sizeof sent) == 0) {
       setsockopt(screen, IPPROTO_TCP, TCP_NODELAY, &on, sizeof on);
 #if defined(SO_NOSIGPIPE)
       setsockopt(screen, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof on);
