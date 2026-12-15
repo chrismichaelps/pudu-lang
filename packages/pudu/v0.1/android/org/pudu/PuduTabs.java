@@ -62,6 +62,7 @@ final class PuduTabs {
       stacks[tab] = stack;
       Button item = new Button(PuduBridge.activity, null, android.R.attr.borderlessButtonStyle);
       item.setText(names[tab]);
+      PuduChrome.label(item);
       final int index = tab;
       item.setOnClickListener(pressed -> pick(index));
       buttons.addView(item, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -85,6 +86,15 @@ final class PuduTabs {
     if (stacks.length == 0) return null;
     Stack stack = stacks[selected];
     return stack.bodies[stack.bodies.length - 1];
+  }
+
+  /** Applies the colors in effect to the toolbar, the tab labels and the shown sheet. */
+  static void repaint() {
+    if (page != null) {
+      PuduChrome.bar(bar);
+      for (int tab = 0; tab < buttons.getChildCount(); tab++) PuduChrome.label((Button) buttons.getChildAt(tab));
+    }
+    if (sheet != null) PuduChrome.sheet(sheet);
   }
 
   /** Ends the tabs, for a navigation or root that replaces them. */
@@ -148,6 +158,7 @@ final class PuduTabs {
     View body = stack.bodies[last];
     bar.setTitle(stack.titles[last]);
     bar.setNavigationIcon(last > 0 ? upArrow() : null);
+    PuduChrome.bar(bar);
     for (int tab = 0; tab < buttons.getChildCount(); tab++) buttons.getChildAt(tab).setSelected(tab == selected);
     if (area.getChildCount() == 1 && area.getChildAt(0) == body) return;
     area.removeAllViews();
@@ -183,6 +194,7 @@ final class PuduTabs {
       PuduBridge.event(PuduNavigator.DISMISSED, route, null, 0, null);
     });
     PuduNavigator.styled(made, style, fill);
+    PuduChrome.sheet(made);
     sheet = made;
     sheetRoute = route;
     sheetStyle = style;

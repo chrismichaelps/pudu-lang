@@ -9,6 +9,10 @@ tags: [changelog]
 
 - Fix: a live run's handshake now gives the whole token one second, so a connection that sends it slowly can no longer keep the screen out (#1210). See [[pudu-live]] and [[test/live-run]].
 
+## 2026-12-14 — Android bar colors follow the theme
+
+- #1205: Android toolbar titles, up arrows, tab labels and sheets follow the theme and appearance ([[PuduChrome]], [[PuduNavigator]], [[PuduTabs]]), and the ground is painted before the program's first screen ([[pudu-android-host]]). Automatic status bar text follows the Surface in effect rather than the device's night mode ([[PuduSystem]], [[PuduChrome]]), and the status bar text is restyled without changing a hidden bar. The activity requests the no-title window feature, so the surface is the whole window ([[PuduActivity]]), and a RESET repaints the ground, the host's own views and the status bar so a program that sets no theme does not keep the previous one's tones ([[pudu-android-host]]).
+
 ## 2026-12-14 — Live mobile run (#1202)
 
 - [[pudu-live]] (new), [[pudu-live-screen]] (new), [[Pudu Foreign Live]] (new), [[Pudu CLI Watch]] (new), and [[Pudu CLI Live]] (new): design pages for `pudu ios run --live App.pudu` and `pudu android run --live App.pudu`. The program runs under `pudu run` on the developer machine. The installed application, the live screen, draws only what the program sends over a loopback connection that carries the six host functions. A save restarts the program without emitting C, linking, installing or launching. No implementation exists yet; see [[2026-12-14-live-mobile-run]].
@@ -377,6 +381,7 @@ A default parameter value is evaluated in the declaring function's environment. 
 - [[Backend Frame Runtime]] retains only owned parameters at frame entry (O(params * log owned) instead of O(owned * params)), skips zeroed cells in `pudu_release_slots`, early-returns `pudu_validate_transfers` on zero transfers, and raises `PUDU_CACHED_FRAME_CELLS` to 1024.
 - [[Compiler Lower Convert]] fuses narrowing `Option.unwrapOr(convertInteger[T](x), fallback)` without `Option` heap boxing; [[Std Mobile Stream]] uses this inline and adds `words3` for 3-word instructions.
 - Native macOS arm64 mobile view benchmark: 200 rows mount 28 ms → 1 ms, update 3 ms → < 1 ms/round; 2,000 rows mount 3,090 ms → 12 ms, update 85 ms → 8 ms/round; `words` 751 ns/pair → 134 ns/pair. [[NATIVE-OWNERSHIP]]
+
 ## 2026-12-02 — Pudu Desktop OS integration suite, vibrancy, middleware and binary streaming (#833)
 
 - [[Std Desktop Auth]] asks the operating system to verify the person — biometrics or the account password on macOS, Windows Hello on Windows, polkit on Linux — and reports Verified, Cancelled, Unavailable or Failed through `Webview.Verified` and the page's `pudu:verified` event.
@@ -456,6 +461,7 @@ A default parameter value is evaluated in the declaring function's environment. 
 - `pudu_permission_plain` and `pudu_permission_main` are `static inline`, so an application with no declared permission kinds compiles them without warnings. [[pudu-ios-permission]]
 - `test/ios-host-warnings.mjs` compiles the host for the simulator and device SDKs with `-Wall -Wextra -Werror`; the iOS workflow runs it. Application builds do not use `-Werror`, so a newer SDK's deprecation cannot fail them. [[iOS Host Warnings Gate]]
 >
+
 ## 2026-12-02 — Modal presentation styles for mobile sheets (#1096)
 
 - The sheet's marker word in NAVIGATE 36 and TABS 54 carries its style: 0 none, 1 page sheet, 2 full screen, 3 form sheet, 4 half sheet. A word above 4 is a stream defect; streams that wrote 1 still mean a page sheet. [[Std Mobile Stream]] [[Std Mobile Navigation]]
@@ -469,6 +475,7 @@ A default parameter value is evaluated in the declaring function's environment. 
 - The iOS host opens the URL with universal links only; the Android host starts a non-browser intent on API 30 and later, and compares the resolved handler with the default browser below API 30. [[pudu-ios-system]] [[PuduSystem]]
 - The instruction bound is 150 on both hosts. The fixture [[Uses Mobile System]] and the data spec expect 13 held checks. [[Uses Mobile System]]
 >
+
 ## 2026-12-01 — pudu api check classifies API changes (#1084)
 
 - pudu api check --baseline classifies export changes as patch, minor or breaking and refuses a rewritten since (E3112) (#1084). [[Lifecycle Compat]] [[Cli Api]] [[Lifecycle Constants]] [[test/api-check]]

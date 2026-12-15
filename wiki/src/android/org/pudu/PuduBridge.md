@@ -30,6 +30,7 @@ static void scrollCover(View view, float height)
 
 - `root(null, ...)` removes the surface's views and closes the tabs and the navigator; a RESET reaches it through `pudu_do_reset` of [[pudu-android-host]], so the host returns to its starting screen.
 - `navigate` and `tabs` take the sheet style code of [[Std Mobile Navigation]]: 0 none, 1 page sheet, 2 full screen, 3 form sheet, 4 half sheet. The code replaces the former boolean, so the JNI argument changes from `Z` to `I`. The code is passed unchanged to the navigator or the tab bar, which size the dialog through `PuduNavigator.styled`.
+- `surface(int color, int accent, int ink)` records the three colors in [[PuduChrome]] then calls `PuduSystem.restyle()` to set the status bar text, and repaints the navigator and the tabs, so the host's own views and the status bar follow the ground the nodes are painted on.
 - An animated `scrollTo` on a list uses `smoothScrollToPositionFromTop(index, 0)`, so the row ends at the top of the list, as on iOS, instead of merely being visible (#1193).
 - `scrollCover(view, height)` sets the view's top padding to the cover in pixels and turns clip-to-padding off, so content scrolls beneath the header and a row starts below it. Its height is in points and is converted with the display density (#1193).
 - `textFlow` forwards its four codes to `PuduEssentials.textFlow` (#1193).

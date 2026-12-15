@@ -22,6 +22,7 @@ static void share(Activity activity, int tag, String text)
 static void copy(Activity activity, String text)
 static void paste(Activity activity, int tag)
 static void status(Activity activity, int style, boolean hidden)
+static void restyle()
 static void keep(String text)
 static void immersive(Activity activity, boolean on)
 ```
@@ -33,7 +34,8 @@ static void immersive(Activity activity, boolean on)
 - `share` builds an `Intent.ACTION_SEND` of plain text and starts it through `Intent.createChooser`. SHARED is sent with 1 once the chooser is shown. The host cannot see which target the person chose or whether they finished, so the answer is not the outcome of the share.
 - `copy` places the text on the `ClipboardManager` as a plain text clip.
 - `paste` reads the primary clip and coerces its first item to text with `coerceToText`. When there is no clip the text is empty. PASTED is sent with the text.
-- `status` sets the status bar style through `WindowInsetsController`: automatic follows the night mode of the device, light text sets the appearance so the icons are light, and dark text sets them dark. Hiding and showing use the `statusBars` type of the controller on API 30 and later. Before API 30 the hidden state uses the system UI visibility flags, which hide the status bar through the fullscreen flag.
+- `status` records the style and the hidden flag, calls `restyle`, then shows or hides the status bar. Hiding and showing use the `statusBars` type of the controller on API 30 and later. Before API 30 the hidden state uses the system UI visibility flags, which hide the status bar through the fullscreen flag.
+- `restyle` applies the chosen status bar text color alone, so a hidden bar stays hidden. Dark text is set for the DARK_TEXT choice, and for AUTOMATIC when [[PuduChrome]] reports a light Surface; light text is used otherwise. On API 30 and later the appearance goes through `WindowInsetsController`; before that, through the light status bar flag of the system UI visibility. It is called from `PuduBridge.surface` after the colors are recorded, so the bar follows each repaint.
 - A style code outside 0 to 2 is refused with the same defect text as the iOS host.
 
 ## Invariants
@@ -53,12 +55,12 @@ static void immersive(Activity activity, boolean on)
 
 ## Dependencies and consumers
 
-Depends on `android.content.Intent`, `android.content.ClipboardManager`, `android.view.WindowInsetsController` and the system UI flags, and the activity of [[PuduActivity]]. Called by [[PuduBridge]]. Its iOS counterpart is [[pudu-ios-system]]. Program side: [[Std Mobile System]].
+Depends on `android.content.Intent`, `android.content.ClipboardManager`, `android.view.WindowInsetsController` and the system UI flags, the activity of [[PuduActivity]], and [[PuduChrome]] for the Surface luminance that automatic text color reads. Called by [[PuduBridge]]. Its iOS counterpart is [[pudu-ios-system]]. Program side: [[Std Mobile System]].
 
 ## Resolved Grill Log
 
 - **Q:** Why does Android's share answer differ from iOS? **A:** The chooser runs in another application and does not report the target or the outcome to the caller. The only fact the host has is that the chooser opened. The iOS controller reports completion, so the two answers are not the same measure, and the program is told this in [[Std Mobile System]].
-- **Q:** Why does automatic follow night mode? **A:** Automatic is the platform's own default. The host leaves the choice to the system so that the status bar matches the theme the person already has.
+- **Q:** Why does automatic follow the Surface and not the night mode? **A:** The program can fix its own appearance, and the status bar sits over that ground. Automatic reads the Surface in effect, so dark text goes on a light ground and light text on a dark one, whatever the device's night setting.
 - **Q:** Why two status bar paths? **A:** API 30 added the controller that hides and shows the status bar. Older versions need the visibility flags, so the host supports both rather than setting a minimum API for this feature.
 
 - **Q:** A new event for the answer? **A:** No; OPENED already says whether an application opened the URL, and FOLLOW's false means exactly that none claimed it.

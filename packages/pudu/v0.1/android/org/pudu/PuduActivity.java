@@ -9,6 +9,7 @@ import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.Window;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
 
@@ -32,6 +33,9 @@ public final class PuduActivity extends Activity {
     super.onCreate(saved);
     System.loadLibrary("pudu_app");
     FrameLayout surface = new FrameLayout(this);
+    /* The surface is the whole window: the theme's own title bar follows no
+       appearance and would sit between the surface and the status bar. */
+    requestWindowFeature(Window.FEATURE_NO_TITLE);
     setContentView(surface);
     PuduBridge.activity = this;
     PuduBridge.surface = surface;
