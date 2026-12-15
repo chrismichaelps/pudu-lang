@@ -1,0 +1,247 @@
+{-| @Eval.Vm.Tagged.State — Layer 1: the planner's state while it lowers a
+    region to tagged bytecode, the finished region, and the `Emitter` record
+    through which statement, branch, call and aggregate lowering reach each
+    other without importing each other. -}
+module Pudu.Eval.Vm.Tagged.State
+  ( Emitted
+  , Emitter (..)
+  , Layout
+  , TState (..)
+  , TaggedConst (..)
+  , TaggedRegion (..)
+  , borrow
+  , finishRegion
+  , holdAcross
+  , initTState
+  , isOwned
+  , kindOf
+  , markWrite
+  , refine
+  , tAlloc
+  , tAllocRun
+  , tChecked
+  , tConst
+  , tEmit
+  , tPatchAll
+  , tPatchJump
+  , withLoopScope
+  ) where
+
+import Data.Bits ((.&.))
+import Data.Int (Int64)
+import Data.Map.Strict (Map)
+import qualified Data.Map.Strict as Map
+import Data.Set (Set)
+import qualified Data.Set as Set
+import Data.Text (Text)
+import Data.Word (Word16, Word64, Word8)
+import Pudu.Diagnostic.Arithmetic (CheckedOperation)
+import Pudu.Eval.Env (Evaluator)
+import Pudu.Eval.Vm.Tagged.Isa (allocatingOps, encodeInsn, opJmp, opMov)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind)
+import Pudu.Eval.Vm.Tagged.Reason (expressionAssigns)
+import Pudu.Frontend.Syntax.Located (Located)
+import Pudu.Frontend.Syntax.Tree (Block, Expression)
+import Pudu.IntegerLiteral (IntegerKind)
+import Pudu.Source (Span)
+
+-- | Each name in scope, with its register and the kind it was planned at.
+type Layout = Map Text (Int, TaggedKind)
+
+-- | A lowered expression: the register holding it, its kind, the state after.
+type Emitted = (Word16, TaggedKind, TState)
+
+data TaggedConst
+  = CInt !Int64
+  | CFloat !Double
+  | CBool !Bool
+  | CStr !Text
+  | CArray ![TaggedConst]
+  deriving stock (Eq, Ord)
+
+{-| `tOuter` are the registers packed from outer bindings; `tWrites` the ones
+    the region assigns, written back on success. `tRefined` holds the kind a
+    register reached after planning saw a pending part filled. `tBorrowed`
+    registers share storage with another name or a constant and are never
+    mutated in place. `tChecks` maps an instruction to the integer kind and
+    operation its fault reports. -}
+data TState = TState
+  { tRevCode :: ![Word64]
+  , tPc :: !Int
+  , tNextReg :: !Int
+  , tSpans :: !(Map Int Span)
+  , tOuter :: !(Set Word16)
+  , tWrites :: !(Set Word16)
+  , tConsts :: !(Map TaggedConst Word16)
+  , tBreaks :: ![Int]
+  , tContinues :: ![Int]
+  , tInlineDepth :: !Int
+  , tAllowCtrl :: !Bool
+  , tReturnDst :: !(Maybe (Word16, Maybe TaggedKind))
+  , tReturnJumps :: ![Int]
+  , tRefined :: !(Map Word16 TaggedKind)
+  , tBorrowed :: !(Set Word16)
+  , tChecks :: !(Map Int (IntegerKind, CheckedOperation))
+  }
+
+data Emitter = Emitter
+  { emExpr :: Layout -> Located Expression -> TState -> Evaluator (Maybe Emitted)
+  , emBlock :: Layout -> Located Block -> TState -> Evaluator (Maybe (Layout, TState))
+  , emBlockVal :: Layout -> Located Block -> TState -> Evaluator (Maybe Emitted)
+  , emStmt :: Layout -> Located Expression -> TState -> Evaluator (Maybe TState)
+  }
+
+data TaggedRegion = TaggedRegion
+  { trCode :: ![Word64]
+  , trRegCount :: !Int
+  , trSpans :: !(Map Int Span)
+  , trSpan :: !Span
+  , trWritten :: ![(Int, Text, TaggedKind)]
+  , trWrittenNames :: !(Set Text)
+  , trConsts :: ![(Int, TaggedConst)]
+  , trNeedsArena :: !Bool
+  , trChecks :: !(Map Int (IntegerKind, CheckedOperation))
+  }
+
+-- | A fresh state whose first `outer` registers hold the packed bindings.
+initTState :: Int -> Int -> TState
+initTState outer baseRegs =
+  TState
+    { tRevCode = []
+    , tPc = 0
+    , tNextReg = baseRegs
+    , tSpans = Map.empty
+    , tOuter = Set.fromList (map fromIntegral [0 .. outer - 1])
+    , tWrites = Set.empty
+    , tConsts = Map.empty
+    , tBreaks = []
+    , tContinues = []
+    , tInlineDepth = 4
+    , tAllowCtrl = True
+    , tReturnDst = Nothing
+    , tReturnJumps = []
+    , tRefined = Map.empty
+    , tBorrowed = Set.empty
+    , tChecks = Map.empty
+    }
+
+registerLimit :: Int
+registerLimit = 4096
+
+tAlloc :: TState -> Maybe (Word16, TState)
+tAlloc st
+  | tNextReg st >= registerLimit = Nothing
+  | otherwise = Just (fromIntegral (tNextReg st), st{tNextReg = tNextReg st + 1})
+
+-- | `count` consecutive registers, as MAKE_RECORD reads its fields.
+tAllocRun :: Int -> TState -> Maybe (Word16, TState)
+tAllocRun count st
+  | tNextReg st + count > registerLimit = Nothing
+  | otherwise = Just (fromIntegral (tNextReg st), st{tNextReg = tNextReg st + count})
+
+-- | A shared register holding a constant; aggregate constants are borrowed.
+tConst :: TaggedConst -> TState -> Maybe (Word16, TState)
+tConst c st = case Map.lookup c (tConsts st) of
+  Just reg -> Just (reg, st)
+  Nothing -> do
+    (reg, st1) <- tAlloc st
+    let shared = case c of
+          CArray _ -> Set.insert reg (tBorrowed st1)
+          _ -> tBorrowed st1
+    pure (reg, st1{tConsts = Map.insert c reg (tConsts st1), tBorrowed = shared})
+
+tEmit :: Maybe Span -> Word8 -> Word16 -> Word16 -> Word16 -> TState -> TState
+tEmit mSp op dst s1 s2 st =
+  let pc = tPc st
+      spans = maybe (tSpans st) (\s -> Map.insert pc s (tSpans st)) mSp
+   in st{tRevCode = encodeInsn op dst s1 s2 : tRevCode st, tPc = pc + 1, tSpans = spans}
+
+-- | An instruction whose fault reports `kind` and `operation`.
+tChecked :: Span -> IntegerKind -> CheckedOperation -> Word8 -> Word16 -> Word16 -> Word16 -> TState -> TState
+tChecked sp kind operation op dst s1 s2 st =
+  let st1 = tEmit (Just sp) op dst s1 s2 st
+   in st1{tChecks = Map.insert (tPc st) (kind, operation) (tChecks st1)}
+
+tPatchJump :: Int -> Word8 -> Word16 -> Int -> TState -> TState
+tPatchJump patchPc op s1 targetPc st =
+  let idx = tPc st - 1 - patchPc
+      patched = encodeInsn op 0 s1 (fromIntegral targetPc)
+   in st{tRevCode = replaceAt idx patched (tRevCode st)}
+ where
+  replaceAt 0 v (_ : xs) = v : xs
+  replaceAt n v (x : xs) = x : replaceAt (n - 1 :: Int) v xs
+  replaceAt _ _ [] = []
+
+-- | Points every unconditional jump at `pcs` to `target`.
+tPatchAll :: [Int] -> Int -> TState -> TState
+tPatchAll pcs target st = foldl (\acc pc -> tPatchJump pc opJmp 0 target acc) st pcs
+
+{-| Plans a loop body with its own break and continue lists, then patches
+    them to `exitPc` and `continuePc` as `finish` reports them. -}
+withLoopScope
+  :: TState
+  -> (TState -> Evaluator (Maybe (TState, Int, Int)))
+  -> Evaluator (Maybe TState)
+withLoopScope st body = do
+  let prevBreaks = tBreaks st
+      prevContinues = tContinues st
+      prevCtrl = tAllowCtrl st
+  ran <- body st{tBreaks = [], tContinues = [], tAllowCtrl = True}
+  pure $ do
+    (st1, exitPc, continuePc) <- ran
+    let st2 = tPatchAll (tContinues st1) continuePc (tPatchAll (tBreaks st1) exitPc st1)
+    pure st2{tBreaks = prevBreaks, tContinues = prevContinues, tAllowCtrl = prevCtrl}
+
+-- | The kind a register holds now, after any refinement planning made.
+kindOf :: TState -> (Int, TaggedKind) -> TaggedKind
+kindOf st (pos, kind) = Map.findWithDefault kind (fromIntegral pos) (tRefined st)
+
+refine :: Word16 -> TaggedKind -> TState -> TState
+refine reg kind st = st{tRefined = Map.insert reg kind (tRefined st)}
+
+markWrite :: Word16 -> TState -> TState
+markWrite reg st
+  | Set.member reg (tOuter st) = st{tWrites = Set.insert reg (tWrites st)}
+  | otherwise = st
+
+borrow :: [Word16] -> TState -> TState
+borrow regs st = st{tBorrowed = foldr Set.insert (tBorrowed st) regs}
+
+-- | Whether the register's storage may be changed in place.
+isOwned :: Word16 -> TState -> Bool
+isOwned reg st = not (Set.member reg (tBorrowed st))
+
+finishRegion :: Span -> Layout -> TState -> Maybe TaggedRegion
+finishRegion sp layout st
+  | tPc st >= 65535 = Nothing
+  | otherwise =
+      let written =
+            [ (pos, nm, kindOf st (pos, k))
+            | (nm, (pos, k)) <- Map.toAscList layout
+            , Set.member (fromIntegral pos) (tWrites st)
+            ]
+       in Just
+            TaggedRegion
+              { trCode = reverse (tRevCode st)
+              , trRegCount = tNextReg st
+              , trSpans = tSpans st
+              , trSpan = sp
+              , trWritten = written
+              , trWrittenNames = Set.fromList [nm | (_, nm, _) <- written]
+              , trConsts = [(fromIntegral r, c) | (c, r) <- Map.toList (tConsts st)]
+              , trNeedsArena = any (\w -> Set.member (fromIntegral (w .&. 0xFF)) allocatingOps) (tRevCode st)
+              , trChecks = tChecks st
+              }
+
+{-| An operand already evaluated, kept against the operands evaluated after it.
+    When one of those assigns a name, the value moves to a fresh register
+    first, so rebinding its name leaves the operand as it was read. An
+    aggregate's source register is borrowed as well: the copy shares its
+    storage, which must then not be written in place. -}
+holdAcross :: [Located Expression] -> Emitted -> Maybe Emitted
+holdAcross later emitted@(r, kind, st)
+  | all (Set.null . expressionAssigns) later = Just emitted
+  | otherwise = do
+      (held, st1) <- tAlloc st
+      let st2 = tEmit Nothing opMov held r 0 st1
+      pure (held, kind, if isCopiedKind kind then st2 else borrow [r, held] st2)

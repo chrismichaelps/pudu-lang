@@ -64,7 +64,7 @@ foreign import ccall unsafe "pudu_vm_exec_call"
 opHalt, opLoadImm, opMov, opAdd, opSub, opMul, opDiv, opRem, opNeg :: Word8
 opCmpLt, opCmpLe, opCmpGt, opCmpGe, opCmpEq, opCmpNe, opNot :: Word8
 opJz, opJnz, opJmp, opLoopBack :: Word8
-opBitAnd, opBitOr, opBitXor, opBitNot, opShl, opShr :: Word8
+opBitAnd, opBitOr, opBitXor, opBitNot :: Word8
 opCall, opRet :: Word8
 opHalt     = 0
 opLoadImm  = 1
@@ -90,8 +90,6 @@ opBitAnd   = 20
 opBitOr    = 21
 opBitXor   = 22
 opBitNot   = 23
-opShl      = 24
-opShr      = 25
 opCall     = 34
 opRet      = 36
 
@@ -362,6 +360,7 @@ compareOpcode op = case op of
   "!=" -> Just opCmpNe
   _    -> Nothing
 
+-- | Shifts are absent: their count is checked, which the tagged VM does.
 arithOpcode :: Text -> Maybe Word8
 arithOpcode op = case op of
   "+"  -> Just opAdd
@@ -372,8 +371,6 @@ arithOpcode op = case op of
   "&"  -> Just opBitAnd
   "|"  -> Just opBitOr
   "^"  -> Just opBitXor
-  "<<" -> Just opShl
-  ">>" -> Just opShr
   _    -> Nothing
 
 mayMutateExpr :: Located Expression -> Bool

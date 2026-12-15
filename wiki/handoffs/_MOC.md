@@ -457,3 +457,4 @@ tags: [moc, handoff]
 - [[994-compose]] — share files, review prompt, calendar events, mail and messages (#994).
 - [[Native iOS Warnings]] — iOS host compiles without warnings at iOS 15.0, gated by a -Werror compile (#1099).
 - [[1096-modal-styles]] — modal presentation styles for mobile sheets: full screen, form sheet and half sheet (#1096).
+- [[2026-12-14-vm-coverage]] — tagged VM coverage (#1212); next action is the C opcode handlers in pudu_vm_core.c.

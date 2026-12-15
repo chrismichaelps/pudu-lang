@@ -135,3 +135,9 @@ A declared type whose name a built-in value also answers to is keyed by [[Eval D
 The pure loop-region path is skipped while drops are active, so a loop that owns a droppable value runs the ordinary evaluator. `while let` and `for` binders adopt their pattern bindings before the body.
 
 Resolved Grill Log: a region keeps its locals out of every scope, so it cannot run the drops a loop body owes. The tree loop keeps the ownership contract.
+
+## Kernel fallback to the ordinary loop (#1212)
+
+When a kernel runner returns `Nothing` (the VM arena would pass its 1 GiB cap, see [[Eval Loop Kernel]]),
+the loop falls back to its own loop: the ordinary condition and body evaluation described above. The
+fallback is whole-loop, so a partly executed region never leaks its writes.

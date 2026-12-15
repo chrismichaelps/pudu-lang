@@ -1,0 +1,57 @@
+---
+type: module
+path: "@root/packages/pudu/v0.1/src/Pudu/Eval/Vm/Tagged/Emit.hs"
+fidelity: Active
+layer: 4
+grammar: "[[grammar/haskell]]"
+tags: [module, runtime, performance, vm]
+aliases: [Eval Vm Tagged Emit]
+---
+
+# Eval Vm Tagged Emit
+
+## Purpose and interface
+
+Layer 4 expression and statement emission. It dispatches each construct to the layer-2 and layer-3
+modules and ties the `Emitter` knot described in [[Eval Vm Tagged State]]. It imports every layer below it.
+
+## Entry points
+
+| Function | Role |
+|---|---|
+| `emitExpr` | one expression to a register and kind |
+| `emitStmtExpr` | an expression used as a statement |
+| `emitBlock` | a block, including its return value and declarations |
+
+Binary operands, index receivers, method receivers, and inlined call arguments go through `holdAcross`
+([[Eval Vm Tagged State]]).
+
+`emitBlock` returns any kind for an inlined call, not only scalars. Its declaration case refuses a `let`
+whose value is an array or map name, because the copy would alias the storage
+(see [[Eval Vm Tagged Aggregate]]).
+
+## Assignment
+
+An assignment to a record-kinded name joins the assigned kind with the name's kind. Record assignment is
+accepted when the joined kind is a record.
+
+## Invariants
+
+- The emitters are the only place where constructs are dispatched. A construct outside the region grammar
+  returns `Nothing` and the planner reports it.
+- Every emitted expression has a kind, so a register's kind is known when it is read.
+
+## Dependencies and consumers
+
+Requires [[Eval Vm Tagged State]], [[Eval Vm Tagged Arith]], [[Eval Vm Tagged Call]],
+[[Eval Vm Tagged Branch]], [[Eval Vm Tagged Aggregate]], and [[Eval Vm Tagged Kind]]. Consumed by
+[[Eval Vm Tagged]].
+
+## Resolved Grill Log
+
+Resolved 2026-12-14, refs #1212. No design Grill Log entry is specific to this module. The aliasing rule
+it enforces is recorded in [[Eval Vm Tagged Aggregate]].
+
+## Referenced by
+
+[[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]]

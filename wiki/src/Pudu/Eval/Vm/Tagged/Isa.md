@@ -1,0 +1,88 @@
+---
+type: module
+path: "@root/packages/pudu/v0.1/src/Pudu/Eval/Vm/Tagged/Isa.hs"
+fidelity: Active
+layer: 0
+grammar: "[[grammar/haskell]]"
+tags: [module, runtime, performance, vm]
+aliases: [Eval Vm Tagged Isa]
+---
+
+# Eval Vm Tagged Isa
+
+## Purpose and interface
+
+Layer 0 constants of the tagged register VM: opcode numbers, instruction encoding, fault codes, and
+integer range codes. It depends on no other tagged module, so every layer above may import it. The C
+side of the same numbers is [[pudu-vm-isa]]; the two lists must match exactly.
+
+## Opcodes appended in #1212
+
+Codes 0 to 50 are unchanged. The codes below are appended.
+
+| Code | Name | Operands | Meaning |
+|---|---|---|---|
+| 51 | CHECK_RANGE | dst reg, s1 range code | fault RANGE when the value is outside the width's bounds |
+| 52 | WRAP | dst, s1 src, s2 range code | sign-extend or mask to the width |
+| 53 | SHIFT_CHECK | dst unsigned flag, s1 count, s2 width | fault SHIFT_NEGATIVE or SHIFT_WIDE |
+| 54 | UADD | dst, s1, s2 | 64-bit unsigned checked addition |
+| 55 | USUB | dst, s1, s2 | 64-bit unsigned checked subtraction |
+| 56 | UMUL | dst, s1, s2 | 64-bit unsigned checked multiplication |
+| 57 | UDIV | dst, s1, s2 | 64-bit unsigned division |
+| 58 | UREM | dst, s1, s2 | 64-bit unsigned remainder |
+| 59 | UCMP_LT | dst, s1, s2 | unsigned less than |
+| 60 | UCMP_LE | dst, s1, s2 | unsigned less or equal |
+| 61 | USHR | dst, s1, s2 | logical right shift |
+| 62 | MAP_GET | dst, s1 map, s2 key | `Some(value)` or `None` |
+| 63 | MAP_INSERT | dst map (in place), s1 key, s2 value | insert or replace |
+| 64 | MAP_CONTAINS | dst, s1 map, s2 key | Bool |
+| 65 | MAP_REMOVE | dst map (in place), s1 key | remove when present |
+| 66 | MAP_SIZE | dst, s1 map | Int |
+
+## Range codes
+
+| Code | Integer kind |
+|---|---|
+| 0 | Int8 |
+| 1 | Int16 |
+| 2 | Int32 |
+| 3 | UInt8 |
+| 4 | UInt16 |
+| 5 | UInt32 |
+
+A width of 64 bits has no range code; its results are checked by the 64-bit operation itself.
+
+## Fault codes appended in #1212
+
+| Code | Name | Raised by |
+|---|---|---|
+| 13 | RANGE | CHECK_RANGE |
+| 14 | SHIFT_NEGATIVE | SHIFT_CHECK |
+| 15 | SHIFT_WIDE | SHIFT_CHECK |
+
+Each checked instruction records its integer kind and checked operation in the region, so [[Eval Vm Tagged Run]] turns a fault into the diagnostic the evaluator would give for the same operation.
+
+## Invariants
+
+- The numeric values here are the ABI with the C interpreter and the JIT. Renumbering one side alone is a defect.
+- A new opcode is appended; no existing code is reused.
+- Range codes cover only widths below 64 bits.
+
+## Dependencies and consumers
+
+Requires nothing in the tagged modules. Consumed by [[Eval Vm Tagged Kind]], [[Eval Vm Tagged Arith]],
+[[Eval Vm Tagged Aggregate]], [[Eval Vm Tagged State]], and [[Eval Vm Tagged Run]].
+
+## Resolved Grill Log
+
+Resolved 2026-12-14, refs #1212.
+
+- **Q:** Why not give each integer width its own opcodes? **A:** A width below 64 bits cannot overflow a
+  64-bit operation (a 32-bit product fits), so one 64-bit operation plus a range check gives the exact
+  evaluator result. Only 64-bit unsigned arithmetic needs its own opcodes. See [[Eval Vm Tagged Arith]].
+- **Q:** Why append opcodes instead of renumbering? **A:** The C interpreter, the JIT, and the compiled
+  region records read the codes as numbers; appending keeps every earlier region valid.
+
+## Referenced by
+
+[[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-isa]]

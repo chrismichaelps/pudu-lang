@@ -1,0 +1,73 @@
+---
+type: module
+path: "@root/packages/pudu/v0.1/src/Pudu/Eval/Vm/Tagged/Reason.hs"
+fidelity: Active
+layer: 5
+grammar: "[[grammar/haskell]]"
+tags: [module, runtime, diagnostics, vm]
+aliases: [Eval Vm Tagged Reason]
+---
+
+# Eval Vm Tagged Reason
+
+## Purpose and interface
+
+Layer 5 syntactic scan that names the reason a region fell back to the evaluator. It is consulted only
+while `pudu explain` is counting, so ordinary runs pay nothing for it. It imports [[Eval Vm Tagged Kind]].
+
+## Reasons
+
+When a region falls back, the kernel tallies `vm fallback: <reason>`. The reason is one of two:
+
+| Reason | Source |
+|---|---|
+| a named binding whose value does not classify | the binding's kind, from classification |
+| the first construct outside the region grammar | a syntactic scan of the loop body |
+
+The scan returns the first construct found in source order. It does not change the planner's result.
+
+## Assignment scan
+
+`expressionAssigns` is exported. It reports whether an expression assigns a name anywhere inside it. It
+covers every subexpression: calls, members, indices, tuples, arrays, records, branches, loops, and ranges.
+[[Eval Vm Tagged State]] uses it to decide whether an earlier operand must be held in a fresh register.
+
+## Read sets
+
+`readsOf` and `readsOfBlock` are defined in this module. They were moved here from [[Eval Loop Kernel]], which
+imports them through the [[Eval Vm Tagged]] facade that re-exports them. They return the names an expression
+or block reads, which the kernel snapshots before a region runs.
+
+They cover:
+
+| Construct | Reads counted |
+|---|---|
+| tuples and arrays | each element expression |
+| records | each field expression in a construction, and the base name of a field read |
+| `if let` | the subject expression, the then block, and the else branch when one is present |
+| `match` | the scrutinee, and each arm's guard and body |
+| `return` | the returned expression |
+
+A pattern's own binders are not reads in either case. A name introduced by a pattern is not an outer name,
+so it is left out of the snapshot.
+
+## Invariants
+
+- The scan is a pure function of the syntax. It reads no runtime state.
+- The planner's `Maybe` result is the same with or without the scan.
+
+## Dependencies and consumers
+
+Requires [[Eval Vm Tagged Kind]]. Consumed by [[Eval Loop Kernel]] and [[Eval Vm Tagged]].
+
+## Resolved Grill Log
+
+Resolved 2026-12-14, refs #1212.
+
+- **Q:** Why a syntactic reason scan instead of threading reasons through every emitter? **A:** It keeps
+  the emitters' contract (`Maybe`) and costs nothing outside `pudu explain`. Threading reasons through
+  each emitter would change every return type for a diagnostic that most runs never read.
+
+## Referenced by
+
+[[Eval Vm Tagged]] · [[Eval Loop Kernel]] · [[src/Pudu/Eval/_MOC]]

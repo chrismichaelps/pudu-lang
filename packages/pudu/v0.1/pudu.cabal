@@ -120,6 +120,7 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     cbits/vm/pudu_vm_isa.h
                     cbits/vm/pudu_vm_arena.h
                     cbits/vm/pudu_vm_value.h
+                    cbits/vm/pudu_vm_map.h
                     cbits/vm/pudu_vm_ops.h
                     cbits/vm/pudu_vm_frames.h
                     cbits/sys/pudu_sys_abi.h
@@ -731,6 +732,18 @@ library
     Pudu.Eval.Loop.Step
     Pudu.Eval.Loop.Unboxed
     Pudu.Eval.Vm.Tagged
+    Pudu.Eval.Vm.Tagged.Aggregate
+    Pudu.Eval.Vm.Tagged.Arith
+    Pudu.Eval.Vm.Tagged.Branch
+    Pudu.Eval.Vm.Tagged.Call
+    Pudu.Eval.Vm.Tagged.Emit
+    Pudu.Eval.Vm.Tagged.Isa
+    Pudu.Eval.Vm.Tagged.Kind
+    Pudu.Eval.Vm.Tagged.Loops
+    Pudu.Eval.Vm.Tagged.Pack
+    Pudu.Eval.Vm.Tagged.Reason
+    Pudu.Eval.Vm.Tagged.Run
+    Pudu.Eval.Vm.Tagged.State
     Pudu.Eval.WordMap
     Pudu.Runtime.Collection
     Pudu.Runtime.SeriesMap

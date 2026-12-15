@@ -31,7 +31,10 @@ typedef enum {
   PUDU_VM_INDEX_OOB      = 9,
   PUDU_VM_OOM            = 10,
   PUDU_VM_BAD_OP         = 11,
-  PUDU_VM_HTTP_MALFORMED = 12
+  PUDU_VM_HTTP_MALFORMED = 12,
+  PUDU_VM_RANGE          = 13,
+  PUDU_VM_SHIFT_NEGATIVE = 14,
+  PUDU_VM_SHIFT_WIDE     = 15
 } pudu_vm_fault_t;
 
 typedef enum {
@@ -96,8 +99,65 @@ typedef enum {
   PUDU_OP_GET_TAG      = 49,
   PUDU_OP_GET_PAYLOAD  = 50,
 
-  PUDU_OP_COUNT        = 51
+  /* Fixed-width integers (51..61): widths below 64 bits run on the 64-bit
+     operations followed by CHECK_RANGE or WRAP; 64-bit unsigned has its own. */
+  PUDU_OP_CHECK_RANGE  = 51,
+  PUDU_OP_WRAP         = 52,
+  PUDU_OP_SHIFT_CHECK  = 53,
+  PUDU_OP_UADD         = 54,
+  PUDU_OP_USUB         = 55,
+  PUDU_OP_UMUL         = 56,
+  PUDU_OP_UDIV         = 57,
+  PUDU_OP_UREM         = 58,
+  PUDU_OP_UCMP_LT      = 59,
+  PUDU_OP_UCMP_LE      = 60,
+  PUDU_OP_USHR         = 61,
+
+  /* Integer-keyed maps (62..66). */
+  PUDU_OP_MAP_GET      = 62,
+  PUDU_OP_MAP_INSERT   = 63,
+  PUDU_OP_MAP_CONTAINS = 64,
+  PUDU_OP_MAP_REMOVE   = 65,
+  PUDU_OP_MAP_SIZE     = 66,
+
+  PUDU_OP_COUNT        = 67
 } pudu_vm_opcode_t;
+
+/* Range codes of CHECK_RANGE and WRAP, indexing pudu_range_table. */
+typedef enum {
+  PUDU_RANGE_I8  = 0,
+  PUDU_RANGE_I16 = 1,
+  PUDU_RANGE_I32 = 2,
+  PUDU_RANGE_U8  = 3,
+  PUDU_RANGE_U16 = 4,
+  PUDU_RANGE_U32 = 5,
+  PUDU_RANGE_COUNT = 6
+} pudu_range_code_t;
+
+typedef struct {
+  int64_t  lo;
+  int64_t  hi;
+  uint32_t bits;
+  uint32_t is_signed;
+} pudu_range_t;
+
+static const pudu_range_t pudu_range_table[PUDU_RANGE_COUNT] = {
+  { INT8_MIN,  INT8_MAX,   8, 1 },
+  { INT16_MIN, INT16_MAX, 16, 1 },
+  { INT32_MIN, INT32_MAX, 32, 1 },
+  { 0,         UINT8_MAX,  8, 0 },
+  { 0,         UINT16_MAX, 16, 0 },
+  { 0,         UINT32_MAX, 32, 0 }
+};
+
+/* The value a range's width reads `x` as: sign-extended or masked. */
+static inline int64_t pudu_range_wrap(uint32_t code, int64_t x) {
+  const pudu_range_t *r = &pudu_range_table[code];
+  uint64_t mask = (1ULL << r->bits) - 1ULL;
+  uint64_t low = (uint64_t)x & mask;
+  if (r->is_signed && (low >> (r->bits - 1U)) != 0ULL) return (int64_t)(low | ~mask);
+  return (int64_t)low;
+}
 
 #define PUDU_DECODE_OP(w)   ((uint8_t)((w) & 0xFFU))
 #define PUDU_DECODE_DST(w)  ((uint16_t)(((w) >> 8) & 0xFFFFU))
@@ -142,6 +202,25 @@ static inline int pudu_mul64_checked(int64_t a, int64_t b, int64_t *out) {
   if (p / b != a) return 1;
   *out = p;
   return 0;
+#endif
+}
+
+static inline int pudu_uadd64_checked(uint64_t a, uint64_t b, uint64_t *out) {
+  *out = a + b;
+  return *out < a;
+}
+
+static inline int pudu_usub64_checked(uint64_t a, uint64_t b, uint64_t *out) {
+  *out = a - b;
+  return b > a;
+}
+
+static inline int pudu_umul64_checked(uint64_t a, uint64_t b, uint64_t *out) {
+#if defined(__GNUC__) || defined(__clang__)
+  return __builtin_mul_overflow(a, b, out);
+#else
+  *out = a * b;
+  return a != 0U && *out / a != b;
 #endif
 }
 

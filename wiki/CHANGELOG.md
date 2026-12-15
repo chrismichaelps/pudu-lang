@@ -5,6 +5,26 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-14 — Interpreter VM coverage (#1212)
+
+- Fixed-width integers (Int8 to Int32, UInt8 to UInt32, 64-bit unsigned) classify and run in the tagged VM. Range checks and unsigned opcodes reproduce the evaluator's results and diagnostics. See [[Eval Vm Tagged Kind]], [[Eval Vm Tagged Arith]], and [[pudu-vm-isa]].
+- Arrays grow from empty: an empty array classifies with a pending element kind, which the first push fixes. See [[Eval Vm Tagged Aggregate]].
+- Records: construction, field assignment, and inlined calls that return records. See [[Eval Vm Tagged Aggregate]] and [[Eval Vm Tagged Call]].
+- `Option`, `if let`, and `match` over Option, Bool, and integers; `Some`, `None`, and an exhaustive `match` run in regions. See [[Eval Vm Tagged Branch]] and [[pudu-vm-value]].
+- Int-keyed maps: `get`, `insert`, `contains`, `remove`, and `size` run on an open-addressing table in the arena. See [[pudu-vm-map]] and [[Eval Vm Tagged Pack]].
+- Arena growth replaces the wrong step-limit report: the arena starts at 1 MiB and doubles up to 1 GiB, re-running the region from its packed inputs. Past the cap the loop runs in the evaluator. See [[Eval Vm Tagged Run]] and [[Eval Loop Kernel]].
+- Shift counts are checked like the evaluator: a negative count or a count at or above the width faults, instead of being masked to six bits. See [[Eval Vm Tagged Arith]].
+- A `let` of an aggregate shares the register and marks it borrowed, so neither name mutates it in place, unless the value is a freshly built record. See [[Eval Vm Tagged Aggregate]].
+- Shifts are no longer lowered into the unboxed integer VM, because its count must be checked and only the tagged VM checks it. A negative count that the unboxed VM accepted silently produced 0. See [[Eval Loop Unboxed]].
+- The ARM64 JIT copies the whole slot when it moves a register held in the frame, so an `Option`'s tag survives a move. Previously only the payload was copied, which turned `Some` into `None`. See [[pudu-vm-jit]].
+- Rewritten `Option` constructors (`::constructor::` paths) are recognised. `if let` with an else branch is lowered both as a statement and as a value. See [[Eval Vm Tagged Emit]] and [[Eval Vm Tagged Branch]].
+- Loop emission for `loop`, `while`, and `for` over a range or an array lives in [[Eval Vm Tagged Loops]]. Range loops choose their compare and add opcodes by integer kind; the inclusive form tests the end before incrementing.
+- Reference run: `PUDU_VM=off` keeps every loop on the evaluator (the `envVm` field, read in `runCounted` of [[Evaluator]]). The differential spec [[Eval Vm Coverage Tests]] runs programs under both settings and compares values or diagnostics. See [[Eval Env]].
+- `pudu explain` reports each fallback as `vm fallback: <reason>`. See [[Eval Vm Tagged Reason]] and [[Eval Loop Kernel]].
+- Operand order: evaluation is left to right, so a later operand that assigns a name no longer changes an operand read before it. The earlier operand is held in a fresh register (`holdAcross`). See [[Eval Vm Tagged State]].
+- Index span: an index read blames the index subexpression's span, as the evaluator does. See [[Eval Loop Kernel]].
+- Design and module pages: [[VM-COVERAGE]], [[Eval Vm Tagged]], and the handoff [[2026-12-14-vm-coverage]]. The C opcode handlers and the map table are in place; the focused specs and gates are the open step. refs #1212
+
 ## 2026-12-14 — Package index retries on mirror refusal (#1207)
 
 - [[Pudu Continuous Verification]], [[Desktop Webview CI]], [[iOS Simulator CI]], and [[Raylib Integration CI]]: the `cabal update` step that reads the package index retries after 20 seconds and then 60 seconds when the mirror refuses a request with 403. A third refusal still fails the job. Signature checks on the index are unchanged. [[Raylib Integration CI]] has its own page now. refs #1207

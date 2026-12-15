@@ -150,6 +150,9 @@ data Env = Env
   , envDepth :: !Int
   , envScopes :: ![[Value]]
   , envEffects :: !Bool
+  {-| Whether pure loop regions may run on the register VMs. Off, every loop
+      runs in the evaluator, the reference the VMs are held to. -}
+  , envVm :: !Bool
   {-| Function bodies compiled to closures, by the span of the body, when this
       run compiles them. `Nothing` runs every body through the tree walker,
       which is what compile-time evaluation and every other run does. -}
@@ -390,6 +393,7 @@ emptyEnv handles children sockets secured concurrent desktop audioStreams foreig
     , envDepth = 0
     , envScopes = []
     , envEffects = True
+    , envVm = True
     , envCompiledBodies = Nothing
     , envSlots = Nothing
     , envHandleStore = handles

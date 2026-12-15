@@ -1,0 +1,51 @@
+---
+type: handoff
+status: ACTIVE
+issue: 1212
+role: Implementer
+aliases: [VM Coverage Handoff]
+---
+
+# VM Coverage
+
+Issue 1212 widens the tagged VM so that more `pudu run` regions execute there. The design is in
+[[VM-COVERAGE]], and the module pages for the planner layers and the C files are linked from it.
+
+## State
+
+Implementation complete; the probes agree with the evaluator. The focused tests and the gates are pending.
+
+## FMCF role transitions
+
+- Architect: design written in the scratchpad design, mirrored into [[VM-COVERAGE]] and the module pages.
+- Implementer (current): owns the files listed below. The C opcode handlers and the map table are in place.
+
+## Owned files
+
+- `packages/pudu/v0.1/cbits/vm/pudu_vm_isa.h`
+- `packages/pudu/v0.1/cbits/vm/pudu_vm_value.h`
+- `packages/pudu/v0.1/cbits/vm/pudu_vm_core.c`
+- `packages/pudu/v0.1/cbits/vm/pudu_vm_jit.c`
+- `packages/pudu/v0.1/cbits/vm/pudu_vm_map.h` (new)
+- `packages/pudu/v0.1/src/Pudu/Eval/Vm/Tagged.hs` and `packages/pudu/v0.1/src/Pudu/Eval/Vm/Tagged/*.hs` (new modules)
+- `packages/pudu/v0.1/src/Pudu/Eval/Vm/Tagged/Loops.hs` (new)
+- `packages/pudu/v0.1/src/Pudu/Eval/Loop/Kernel.hs` and `packages/pudu/v0.1/src/Pudu/Eval/Loop.hs`
+- `packages/pudu/v0.1/src/Pudu/Eval/Loop/Unboxed.hs`
+- `packages/pudu/v0.1/src/Pudu/Eval/Env.hs`
+- `packages/pudu/v0.1/src/Pudu/Eval.hs`
+- `packages/pudu/v0.1/test/Pudu/Eval/VmCoverageSpec.hs` (new)
+
+## Exact next action
+
+run the focused VM specs, -Werror -O2 build and fmt check, then open the PR to dev
+
+## Not taken in this change
+
+- `Std.MultiMap` (a library record of a map of arrays plus a pair-count map; its boxed path already calls native builtins).
+- User-declared enums.
+- Strings as map keys.
+- The x86_64 JIT for the new opcodes (it declines all of them).
+
+## Referenced by
+
+[[handoffs/_MOC]] · [[VM-COVERAGE]] · [[Eval Vm Tagged]] · [[pudu-vm-core]] · [[pudu-vm-map]]

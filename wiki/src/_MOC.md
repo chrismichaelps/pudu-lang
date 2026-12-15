@@ -265,6 +265,9 @@ tags: [moc, module]
 - [[Eval Foreign Binding]] — native metadata extracted unchanged from runtime values.
 
 - [[Eval Loop Kernel]] — complete pure regions, ordered indexing and closed module functions.
+- [[Eval Vm Tagged]] and its layers [[Eval Vm Tagged Isa]], [[Eval Vm Tagged Kind]], [[Eval Vm Tagged State]], [[Eval Vm Tagged Pack]], [[Eval Vm Tagged Arith]], [[Eval Vm Tagged Run]], [[Eval Vm Tagged Call]], [[Eval Vm Tagged Branch]], [[Eval Vm Tagged Loops]], [[Eval Vm Tagged Aggregate]], [[Eval Vm Tagged Emit]], [[Eval Vm Tagged Reason]] — tagged VM planning and execution (#1212).
+- [[pudu-vm-isa]] · [[pudu-vm-value]] · [[pudu-vm-map]] · [[pudu-vm-core]] · [[pudu-vm-jit]] — tagged VM C engine, value layout, map table, and JIT (#1212).
+- [[VM-COVERAGE]] — which regions the tagged VM runs and what remains outside it (#1212).
 - [[Eval Loop Step]] · [[Eval Loop Step Tests]] — shared region execution without boxed intermediate result wrappers.
 - [[Eval Entry Arity Tests]] — an entry with parameters is a diagnostic, not a crash.
 - [[Eval Record Order Tests]] — records hold their declared field order in every evaluator.

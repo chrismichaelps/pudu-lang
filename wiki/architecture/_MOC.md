@@ -144,3 +144,4 @@ Pudu is a statically typed native systems language for developers who need predi
 - [[Native Text Views]] — byte-addressed UTF-8 reads and shared slices.
 
 - [[Native Platform Adoption]] — adopting platform releases through one toolchain ledger and a preflight (#926).
+- [[VM-COVERAGE]] — which regions the tagged VM runs: integer widths, arrays, records, options, maps, arena growth and fallback reasons (#1212).

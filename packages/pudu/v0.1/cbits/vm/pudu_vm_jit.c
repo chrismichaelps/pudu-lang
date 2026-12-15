@@ -227,6 +227,11 @@ static inline uint32_t a64_ldr_w_len_x19_t(uint8_t rt, uint16_t vreg) {
 static inline uint32_t a64_cmp_imm(uint8_t rn, uint16_t imm12) {
   return 0xF100001FU | (((uint32_t)(imm12 & 0xFFFU)) << 10) | (((uint32_t)(rn & 31U)) << 5);
 }
+/* SBFM/UBFM Xd, Xn, #0, #(bits-1): sign-extends or zero-extends the low bits. */
+static inline uint32_t a64_extend_low(uint8_t rd, uint8_t rn, uint32_t bits, uint32_t is_signed) {
+  uint32_t base = is_signed ? 0x93400000U : 0xD3400000U;
+  return base | ((bits - 1U) << 10) | (((uint32_t)(rn & 31U)) << 5) | (rd & 31U);
+}
 static inline uint32_t a64_add_lsl4(uint8_t rd, uint8_t rn, uint8_t rm) {
   return 0x8B001000U | (((uint32_t)(rm & 31U)) << 16) | (((uint32_t)(rn & 31U)) << 5) | (rd & 31U);
 }
@@ -1229,6 +1234,22 @@ int32_t pudu_vm_jit_exec_tagged(
       if (d < 64U) { written_mask |= (1ULL << d); used_mask |= (1ULL << d); use_weight[d]++; }
       continue;
     }
+    if (op == PUDU_OP_CHECK_RANGE) {
+      if (d >= 2047U || s1 >= PUDU_RANGE_COUNT) return -1;
+      if (d < 64U) { int_mask |= (1ULL << d); used_mask |= (1ULL << d); read_count[d]++; use_weight[d]++; }
+      continue;
+    }
+    if (op == PUDU_OP_WRAP) {
+      if (d >= 2047U || s1 >= 2047U || s2 >= PUDU_RANGE_COUNT) return -1;
+      if (d < 64U)  { int_mask |= (1ULL << d); written_mask |= (1ULL << d); used_mask |= (1ULL << d); }
+      if (s1 < 64U) { int_mask |= (1ULL << s1); used_mask |= (1ULL << s1); read_count[s1]++; use_weight[s1]++; }
+      continue;
+    }
+    if (op == PUDU_OP_SHIFT_CHECK) {
+      if (s1 >= 2047U || s2 > 64U) return -1;
+      if (s1 < 64U) { int_mask |= (1ULL << s1); used_mask |= (1ULL << s1); read_count[s1]++; use_weight[s1]++; }
+      continue;
+    }
     if (op == PUDU_OP_FSQRT || op == PUDU_OP_FABS) {
       if (d >= 2047U || s1 >= 2047U) return -1;
       if (d < 64U)  { float_mask |= (1ULL << d);  written_mask |= (1ULL << d);  used_mask |= (1ULL << d); }
@@ -1294,6 +1315,9 @@ int32_t pudu_vm_jit_exec_tagged(
           }
           if ((int_mask & (1ULL << d)) || (int_mask & (1ULL << s1))) {
             int_mask |= (1ULL << d) | (1ULL << s1);
+          }
+          if ((agg_mask & (1ULL << d)) || (agg_mask & (1ULL << s1))) {
+            agg_mask |= (1ULL << d) | (1ULL << s1);
           }
         }
       }
@@ -1397,6 +1421,13 @@ int32_t pudu_vm_jit_exec_tagged(
           uint8_t dd = dst_d_t(dmap, dst, 24);
           if (dd != d1) emit32(&e, a64_fmov(dd, d1));
           commit_d_t(&e, dmap, dst, dd);
+        } else if ((s1 >= 64U || xmap[s1] == 0xFFU) && (dst >= 64U || xmap[dst] == 0xFFU)) {
+          /* Both slots live in the frame: copy the header too, since an
+             aggregate's kind and length (a variant's tag) sit there. */
+          emit32(&e, a64_ldr_x_hdr_x19_t(16, s1));
+          emit32(&e, a64_ldr_x_x19_t(17, s1));
+          emit32(&e, a64_str_x_hdr_x19_t(16, dst));
+          emit32(&e, a64_str_x_x19_t(17, dst));
         } else {
           uint8_t r1 = load_x_t(&e, xmap, s1, 16);
           uint8_t rd = dst_x_t(xmap, dst, 16);
@@ -1752,6 +1783,39 @@ int32_t pudu_vm_jit_exec_tagged(
         uint8_t rd = dst_x_t(xmap, dst, 28);
         emit32(&e, a64_ldr_w_len_x19_t(rd, s1));
         commit_x_t(&e, xmap, dst, rd);
+        pc++;
+        break;
+      }
+      case PUDU_OP_CHECK_RANGE: {
+        const pudu_range_t *range = &pudu_range_table[s1];
+        uint8_t rv = load_x_t(&e, xmap, dst, 16);
+        if (range->is_signed) {
+          emit32(&e, a64_extend_low(17, rv, range->bits, 1U));
+          emit32(&e, a64_cmp(17, rv));
+        } else {
+          emit32(&e, 0xD340FC00U | (range->bits << 16) | ((uint32_t)rv << 5) | 17U); /* LSR x17, rv, #bits */
+          emit32(&e, a64_cmp_imm(17, 0));
+        }
+        JIT_SKIP_IF(0x0 /* EQ */, { emit_loop_fault_ret(&e, pc, PUDU_VM_RANGE); });
+        pc++;
+        break;
+      }
+      case PUDU_OP_WRAP: {
+        const pudu_range_t *range = &pudu_range_table[s2];
+        uint8_t r1 = load_x_t(&e, xmap, s1, 16), rd = dst_x_t(xmap, dst, 28);
+        emit32(&e, a64_extend_low(rd, r1, range->bits, range->is_signed));
+        commit_x_t(&e, xmap, dst, rd);
+        pc++;
+        break;
+      }
+      case PUDU_OP_SHIFT_CHECK: {
+        uint8_t rc = load_x_t(&e, xmap, s1, 16);
+        if (dst == 0U) {
+          emit32(&e, a64_cmp_imm(rc, 0));
+          JIT_SKIP_IF(0xA /* GE */, { emit_loop_fault_ret(&e, pc, PUDU_VM_SHIFT_NEGATIVE); });
+        }
+        emit32(&e, a64_cmp_imm(rc, s2));
+        JIT_SKIP_IF(0x3 /* LO */, { emit_loop_fault_ret(&e, pc, PUDU_VM_SHIFT_WIDE); });
         pc++;
         break;
       }

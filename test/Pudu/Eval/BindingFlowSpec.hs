@@ -445,7 +445,7 @@ testIndexBoundary = do
       , Just (Located _ (BlockBody (Located _ Block{blockResult = Just
           (Located loopSpan (WhileExpression _ condition body))}))) <- functionBody entry
       , Located _ Block{blockStatements = [Located _ (ExpressionStatement
-          (Located _ (BinaryExpression _ "=" (Located indexSpan IndexExpression{}))))]} <- body -> do
+          (Located _ (BinaryExpression _ "=" (Located _ (IndexExpression _ (Located indexSpan _))))))]} <- body -> do
           let values = ArrayValue (Seq.singleton (intOf 7))
               probe index = withFrame [("values", values), ("turns", intOf 0), ("index", index)] $ do
                 planned <- pureLoop loopSpan condition body

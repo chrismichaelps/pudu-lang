@@ -1,0 +1,153 @@
+{-| @Eval.Vm.Tagged.Isa — Layer 0: the tagged VM's opcode numbers, fault codes,
+    range codes and instruction word layout, matching `cbits/vm/pudu_vm_isa.h`. -}
+module Pudu.Eval.Vm.Tagged.Isa
+  ( encodeInsn
+  , opHalt, opMov, opAdd, opSub, opMul, opDiv, opRem, opNeg
+  , opCmpLt, opCmpLe, opCmpGt, opCmpGe, opCmpEq, opCmpNe, opNot
+  , opJz, opJnz, opJmp, opLoopBack
+  , opBitAnd, opBitOr, opBitXor, opBitNot, opShl, opShr
+  , opFadd, opFsub, opFmul, opFdiv, opFneg, opFcmpLt, opFcmpLe, opFcmpEq
+  , opMakeRecord, opGetField, opSetField, opArrayGet, opArrayLen, opStrLen, opStrEq, opArraySet, opArrayPush
+  , opMakeVariant, opGetTag, opGetPayload
+  , opCheckRange, opWrap, opShiftCheck, opUadd, opUsub, opUmul, opUdiv, opUrem, opUcmpLt, opUcmpLe, opUshr
+  , opMapGet, opMapInsert, opMapContains, opMapRemove, opMapSize
+  , allocatingOps
+  , faultDivideByZero, faultOverflowAdd, faultOverflowSubtract, faultOverflowMultiply
+  , faultOverflowDivide, faultOverflowNegate, faultStepLimit, faultIndex, faultOutOfMemory
+  , faultRange, faultShiftNegative, faultShiftWide
+  , valueBool, valueInt, valueFloat, valueStr, valueBytes, valueArray, valueRecord, valueVariant, valueMap
+  , slotBytes, mapSlotBytes, mapHeaderBytes
+  ) where
+
+import Data.Bits (shiftL, (.|.))
+import Data.Int (Int32)
+import Data.Set (Set)
+import qualified Data.Set as Set
+import Data.Word (Word16, Word32, Word64, Word8)
+
+encodeInsn :: Word8 -> Word16 -> Word16 -> Word16 -> Word64
+encodeInsn op dst s1 s2 =
+  fromIntegral op
+    .|. (fromIntegral dst `shiftL` 8)
+    .|. (fromIntegral s1 `shiftL` 24)
+    .|. (fromIntegral s2 `shiftL` 40)
+
+opHalt, opMov, opAdd, opSub, opMul, opDiv, opRem, opNeg :: Word8
+opHalt = 0
+opMov = 2
+opAdd = 3
+opSub = 4
+opMul = 5
+opDiv = 6
+opRem = 7
+opNeg = 8
+
+opCmpLt, opCmpLe, opCmpGt, opCmpGe, opCmpEq, opCmpNe, opNot :: Word8
+opCmpLt = 9
+opCmpLe = 10
+opCmpGt = 11
+opCmpGe = 12
+opCmpEq = 13
+opCmpNe = 14
+opNot = 15
+
+opJz, opJnz, opJmp, opLoopBack :: Word8
+opJz = 16
+opJnz = 17
+opJmp = 18
+opLoopBack = 19
+
+opBitAnd, opBitOr, opBitXor, opBitNot, opShl, opShr :: Word8
+opBitAnd = 20
+opBitOr = 21
+opBitXor = 22
+opBitNot = 23
+opShl = 24
+opShr = 25
+
+opFadd, opFsub, opFmul, opFdiv, opFneg, opFcmpLt, opFcmpLe, opFcmpEq :: Word8
+opFadd = 26
+opFsub = 27
+opFmul = 28
+opFdiv = 29
+opFneg = 30
+opFcmpLt = 31
+opFcmpLe = 32
+opFcmpEq = 33
+
+opMakeRecord, opGetField, opSetField, opArrayGet, opArrayLen, opStrLen, opStrEq, opArraySet, opArrayPush :: Word8
+opMakeRecord = 37
+opGetField = 38
+opSetField = 39
+opArrayGet = 40
+opArrayLen = 41
+opStrLen = 42
+opStrEq = 43
+opArraySet = 44
+opArrayPush = 47
+
+opMakeVariant, opGetTag, opGetPayload :: Word8
+opMakeVariant = 48
+opGetTag = 49
+opGetPayload = 50
+
+opCheckRange, opWrap, opShiftCheck, opUadd, opUsub, opUmul, opUdiv, opUrem, opUcmpLt, opUcmpLe, opUshr :: Word8
+opCheckRange = 51
+opWrap = 52
+opShiftCheck = 53
+opUadd = 54
+opUsub = 55
+opUmul = 56
+opUdiv = 57
+opUrem = 58
+opUcmpLt = 59
+opUcmpLe = 60
+opUshr = 61
+
+opMapGet, opMapInsert, opMapContains, opMapRemove, opMapSize :: Word8
+opMapGet = 62
+opMapInsert = 63
+opMapContains = 64
+opMapRemove = 65
+opMapSize = 66
+
+-- | Instructions that may take memory from the region's arena.
+allocatingOps :: Set Word8
+allocatingOps =
+  Set.fromList [opMakeRecord, opArrayPush, opMapGet, opMapInsert, opMapContains, opMapRemove]
+
+faultDivideByZero, faultOverflowAdd, faultOverflowSubtract, faultOverflowMultiply :: Int32
+faultDivideByZero = 1
+faultOverflowAdd = 2
+faultOverflowSubtract = 3
+faultOverflowMultiply = 4
+
+faultOverflowDivide, faultOverflowNegate, faultStepLimit, faultIndex, faultOutOfMemory :: Int32
+faultOverflowDivide = 5
+faultOverflowNegate = 6
+faultStepLimit = 7
+faultIndex = 9
+faultOutOfMemory = 10
+
+faultRange, faultShiftNegative, faultShiftWide :: Int32
+faultRange = 13
+faultShiftNegative = 14
+faultShiftWide = 15
+
+-- | Value kinds of `pudu_val_t`, as written into a slot's first word.
+valueBool, valueInt, valueFloat, valueStr, valueBytes, valueArray, valueRecord, valueVariant, valueMap :: Word32
+valueBool = 1
+valueInt = 2
+valueFloat = 3
+valueStr = 4
+valueBytes = 5
+valueArray = 6
+valueRecord = 7
+valueVariant = 8
+valueMap = 10
+
+-- | A tagged slot, a map table slot (key, padding, value) and a map header.
+slotBytes, mapSlotBytes, mapHeaderBytes :: Int
+slotBytes = 16
+mapSlotBytes = 32
+mapHeaderBytes = 24

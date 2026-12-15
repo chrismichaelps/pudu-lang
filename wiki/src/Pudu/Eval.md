@@ -188,6 +188,8 @@ primary diagnostic. Exceptional host termination may have no outcome to carry di
 - **Q:** Which evaluator runs a program? **A:** Compiled bodies, unless `PUDU_EVAL=tree` asks for
   the tree walker by name. _Rationale:_ the tree walker stays as the reference every fixture is run
   against in both modes ([[Eval Compile]]), and remains the evaluator for compile-time folding.
+- **Register VM switch.** `runCounted` reads `PUDU_VM` and sets `envVm`. `PUDU_VM=off` keeps every loop off the register VMs and on the evaluator. See [[Eval Env]].
+
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Pudu REPL]] · [[Syntax Tree]] · [[Diagnostic Model]] · [[Semantics]]

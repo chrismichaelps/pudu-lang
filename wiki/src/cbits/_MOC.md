@@ -93,3 +93,11 @@ tags: [moc, module, foreign, ffi]
 [[src/_MOC]] · [[Foreign Call]] · [[ADR-0018 Calling a Library Written Elsewhere]]
 
 - [[Pudu Sys Constants]] — the constant tables of the system bridge as inline functions; settled by the target's headers in native builds (#1190).
+
+## Tagged VM (cbits/vm)
+
+- [[pudu-vm-isa]] — opcodes 51 to 66, fault codes 13 to 15, range codes, and checked 64-bit arithmetic (#1212).
+- [[pudu-vm-value]] — the 16-byte tagged value and its kind factory, including the Option and map kinds (#1212).
+- [[pudu-vm-map]] — the map table: packed and indexed forms, splitmix64 probing, growth at 70 percent load (#1212).
+- [[pudu-vm-core]] — computed-goto engines for the integer, tagged, and call bytecodes; new handlers pending (#1212).
+- [[pudu-vm-jit]] — ARM64 JIT for CHECK_RANGE, WRAP, and SHIFT_CHECK; other new opcodes decline to the engine (#1212).

@@ -1,6 +1,6 @@
 ---
 type: module
-path: "@root/src/Pudu/Eval/Vm/Tagged.hs"
+path: "@root/packages/pudu/v0.1/src/Pudu/Eval/Vm/Tagged.hs"
 fidelity: Active
 grammar: "[[grammar/haskell]]"
 tags: [module, runtime, performance]
@@ -11,12 +11,12 @@ aliases: [Eval Vm Tagged]
 
 ## Purpose and interface
 
-Layer 5 Haskell bridge for `pudu_vm_exec_tagged` (`cbits/vm/pudu_vm_core.c`),
-accelerating pure `while` and `for x in start..end` / `start..=end` loops that
-mix `Float64`, platform `Int`, and `Bool` values. When [[Eval Loop Unboxed]]
-declines a loop because it contains floating-point or boolean outer bindings or
-floating-point arithmetic, [[Eval Loop Kernel]] offers the region here before
-falling back to the boxed Haskell loop evaluator.
+Facade of the tagged VM bridge for `pudu_vm_exec_tagged` (`cbits/vm/pudu_vm_core.c`). This module holds the
+region planners for pure `while`, `for x in start..end` / `start..=end`, `for x in arr`, and `loop` forms, and
+the public surface. The planning and execution machinery lives in the layered modules listed below, so this
+file imports them and re-exports the public functions. When [[Eval Loop Unboxed]] declines a loop, or a
+kernel runner asks for it, [[Eval Loop Kernel]] offers the region here before falling back to the ordinary
+loop evaluator.
 
 ```haskell
 data TaggedRegion
@@ -29,78 +29,92 @@ executeTaggedRegion :: TaggedRegion -> Env -> [Value] -> Bool -> IO (Either (Eva
 classifyValue :: Value -> Maybe TaggedKind
 ```
 
+When the arena would pass its 1 GiB cap, the runner returns `Nothing`, meaning "run the loop the ordinary
+way"; [[Eval Loop]] then runs its own loop (see [[Eval Loop Kernel]] and [[Eval Vm Tagged Run]]).
+
+## Module facade
+
+| Module | Layer | Role |
+|---|---|---|
+| [[Eval Vm Tagged Isa]] | 0 | opcodes, encoding, range codes, fault codes |
+| [[Eval Vm Tagged Kind]] | 0 | `TaggedKind`, `intSpecs`, classification, `joinKind` |
+| [[Eval Vm Tagged State]] | 1 | planner state, registers, jump patching, region record, `Emitter` |
+| [[Eval Vm Tagged Pack]] | 1 | packing values into slots and writeback |
+| [[Eval Vm Tagged Arith]] | 2 | operators per kind, checked and unsigned arithmetic, shift checks |
+| [[Eval Vm Tagged Run]] | 2 | execution, arena growth, fault diagnostics |
+| [[Eval Vm Tagged Call]] | 3 | inlined function and method calls |
+| [[Eval Vm Tagged Branch]] | 3 | `if`, `if let`, `match` |
+| [[Eval Vm Tagged Loops]] | 3 | `loop`, `while`, and `for` over a range or an array, nested inside a region |
+| [[Eval Vm Tagged Aggregate]] | 3 | records, arrays, maps, options |
+| [[Eval Vm Tagged Emit]] | 4 | expression and statement emission; ties the `Emitter` knot |
+| [[Eval Vm Tagged Reason]] | 5 | syntactic scan for the `vm fallback` reason |
+
+The C side is [[pudu-vm-isa]], [[pudu-vm-value]], [[pudu-vm-core]], [[pudu-vm-jit]], and the map table in
+[[pudu-vm-map]].
+
 ## Algorithm and invariants
 
-- Outer bindings are classified by `classifyValue` into `KindInt`
-  (`IntValue PlatformSigned`), `KindFloat` (`FloatValue Float64Width`),
-  `KindBool` (`BoolValue`), `KindStr` (`StrValue`, read-only `==`/`!=`/`.isEmpty()`),
-  `KindBytes` (`BytesValue`, read-only `.length()`, `.isEmpty()`, `==`/`!=`),
-  `KindArray` (homogeneous `ArrayValue` of scalar or `Str` elements, supporting
-  `.length()`, `.isEmpty()`, `arr[i]`, and in-place element update via
-  `OP_ARRAY_SET` for `arr = arr.remove(i).insert(i, v)` and direct 3-argument
-  setter wrappers; `.get(i)` returns `Option[T]` and stays on the general
-  evaluator), `KindRecord` (flat `RecordValue` of scalar fields carrying its
-  nominal owner for method inlining, read-only `rec.field`), or `KindTuple`
-  (flat `TupleValue` of scalar elements, read-only `t[0]`, `t[1]`).
-  Any other value kind rejects the region at plan time so semantics remain
-  identical to the general evaluator.
-- Pure non-async free helper functions and nominal record methods (`v.method(...)`)
-  inside tagged loops are inlined up to `maxInlineDepth = 4` (including early
-  `return expr` statements lowered to result-register moves and exit jumps)
-  when all argument kinds classify cleanly, flattening helper and method calls
-  directly into the ARM64 loop body without allocating call frames.
-- Non-empty homogeneous array literals (`[c1, c2, ...]`) lower into pre-packed
-  `CArray` constant slots (`KindArray`), enabling `for x in [c1, c2, ...]`
-  inside loops and inlined helpers.
-- Nested unlabeled `while`, `loop`, `for x in low..high` / `low..=high`, and
-  `for x in arr` loops lower inline with scoped `break`/`continue` patch lists
-  so multi-dimensional loops stay inside the ARM64 JIT without crossing the FFI
-  boundary per outer iteration.
-- Both unresolved `IntegerValue` and typechecked `ResolvedInteger` literals
-  lower into `KindInt` constants; `StringValue` literals lower into `KindStr`
-  constants (`CStr`) packed as zero-copy UTF-8 slices alongside outer string
-  bindings.
-- Each virtual register occupies one 16-byte `pudu_val_t` slot
-  (`uint32_t kind`, `uint32_t len`, 8-byte `int64_t` / `double` payload) matching
-  `cbits/vm/pudu_vm_value.h`.
-- Constants (`Int64`, `Double`, `Bool`, `Text`) are hoisted into pre-populated
-  constant slots before loop entry; `Float64` comparisons `>`, `>=`, and `!=`
-  lower to operand-swapped `OP_FCMP_LT`, `OP_FCMP_LE`, and `OP_FCMP_EQ` +
-  `OP_NOT`.
-- Pure non-async helper function calls inside tagged loops are inlined up to
-  `maxInlineDepth = 4` when all argument kinds classify cleanly (`KindInt`,
-  `KindFloat`, `KindBool`, `KindStr`, `KindArray`, `KindRecord`), flattening
-  helper calls such as `dot(a, b)` directly into the ARM64 loop body without
-  allocating call frames.
-- Execution enters `pudu_vm_exec_tagged` (`cbits/vm/pudu_vm_core.c`), which
-  dispatches eligible `Float64`/`Int`/`Bool`/`Array`/`Record`/`Str` loops
-  directly to the ARM64 hardware JIT (`pudu_vm_jit_exec_tagged` in
-  `cbits/vm/pudu_vm_jit.c`, backed by the thread-local content-hashed JIT code
-  cache) and falls back cleanly to the computed-goto C11 engine on non-ARM64
-  targets.
-- Checked 64-bit integer overflow, divide-by-zero, and constant step-limit
-  faults map back to the exact `E7002`/`E7004`/`E7005` diagnostic and source
-  span.
+- Outer bindings are classified by `classifyValue`:
+  - `KindInt` for any integer kind in the spec table of [[Eval Vm Tagged Kind]].
+  - `KindFloat` (`FloatValue Float64Width`), `KindBool` (`BoolValue`), `KindStr` (`StrValue`, read-only
+    `==`, `!=`, `.isEmpty()`), and `KindBytes` (`BytesValue`, read-only `.length()`, `.isEmpty()`, `==`, `!=`).
+  - `KindArray`: a homogeneous `ArrayValue` of scalar or `Str` elements. An empty array classifies, with
+    `KindPending` elements until the first push fixes the kind. Supports `.length()`, `.isEmpty()`, `arr[i]`,
+    `.push(e)`, `.set(...)`, and `arr = arr.remove(i).insert(i, v)`, which update in place. `.get(i)` returns
+    `Option[T]` and remains on the general evaluator.
+  - `KindRecord`: a `RecordValue` of scalar fields carrying its nominal owner. Reads are `rec.field`; record
+    construction and assignment are supported.
+  - `KindOption`: an `Option` of a classified payload, from `Some(e)`, `None`, `if let`, and `match`.
+  - `KindMap`: a map of classified integer keys to scalar values, with `get`, `insert`, `contains`, `remove`,
+    and `size`.
+  - `KindTuple`: a flat `TupleValue` of scalar elements, read-only `t[0]`, `t[1]`.
+  - Any other value kind rejects the region at plan time, so semantics remain identical to the general
+    evaluator.
+- Pure non-async free helper functions and nominal record methods (`v.method(...)`) inside tagged loops are
+  inlined up to `maxInlineDepth = 4`, including early `return expr` statements. An inlined call may return
+  any kind, including a record. See [[Eval Vm Tagged Call]].
+- Non-empty homogeneous array literals lower into pre-packed `CArray` constant slots, enabling
+  `for x in [c1, c2, ...]` inside loops and inlined helpers.
+- Nested unlabeled `while`, `loop`, `for x in low..high` / `low..=high`, and `for x in arr` loops lower inline
+  with scoped `break` and `continue` patch lists, so multi-dimensional loops stay inside the ARM64 JIT.
+- Both unresolved `IntegerValue` and typechecked `ResolvedInteger` literals lower into `KindInt` constants;
+  `StringValue` literals lower into `KindStr` constants packed as zero-copy UTF-8 slices.
+- Each virtual register occupies one 16-byte `pudu_val_t` slot, matching `cbits/vm/pudu_vm_value.h`.
+- Constants are hoisted into pre-populated constant slots before loop entry. `Float64` comparisons `>`,
+  `>=`, and `!=` lower to operand-swapped `OP_FCMP_LT`, `OP_FCMP_LE`, and `OP_FCMP_EQ` plus `OP_NOT`.
+- Assignment to an aggregate name must be `a = a.push(e)`, `a = a.set(...)`, or `m = m.insert(k, v)` on the
+  same name. a `let` of an aggregate shares the register and marks both names borrowed, so neither is mutated in place, unless the value is a freshly built record. See [[Eval Vm Tagged Aggregate]].
+- Execution enters `pudu_vm_exec_tagged`, which dispatches eligible loops to the ARM64 JIT in
+  `cbits/vm/pudu_vm_jit.c` and otherwise to the computed-goto engine in `cbits/vm/pudu_vm_core.c`. The JIT
+  declines regions that contain an opcode it does not compile. See [[pudu-vm-jit]].
+- Checked 64-bit integer overflow, divide-by-zero, range, shift, and constant step-limit faults map back to the
+  exact `E7002`, `E7004`, `E7005` diagnostic and source span. See [[Eval Vm Tagged Run]].
 
 ## Failures and negative logic
 
-Any unsupported expression, non-`Float64` float width, non-platform integer
-kind, `return`, labeled break/continue, or effectful call rejects the region
-at plan time and falls back cleanly to the boxed kernel or general evaluator.
-Nested unlabeled `while` loops inside a tagged region lower inline with scoped
-`break`/`continue` patch lists so multi-dimensional loops stay inside the ARM64
-JIT without crossing the FFI boundary per outer iteration.
+Any unsupported expression, integer kind outside the spec table, `return` outside an inlined call, labeled
+break or continue, or effectful call rejects the region at plan time and falls back cleanly to the boxed
+kernel or general evaluator. A `match` that is not exhaustive by construction is refused
+(see [[Eval Vm Tagged Branch]]). a `let` of an aggregate shares the register and marks both names borrowed, so neither is mutated in place, unless the value is a freshly built record. When a region falls back, the
+kernel tallies `vm fallback: <reason>` under `pudu explain` (see [[Eval Vm Tagged Reason]]).
 
 ## Dependencies and consumers
 
-Requires [[Eval Env]], [[Eval Value]], [[Float Literal]], [[Integer Literal]],
-[[Diagnostic Arithmetic]], [[Compile Time Limits]], and `pudu_vm_exec_tagged`
-in `cbits/vm/pudu_vm_core.c`. Consumed by [[Eval Loop Kernel]].
+Requires [[Eval Env]], [[Eval Value]], [[Float Literal]], [[Integer Literal]], [[Diagnostic Arithmetic]],
+[[Compile Time Limits]], and `pudu_vm_exec_tagged` in `cbits/vm/pudu_vm_core.c`. Consumed by
+[[Eval Loop Kernel]].
 
 ## Resolved Grill Log
 
 - **Q:** Why a separate module instead of expanding `Unboxed.hs`? **A:**
   `Unboxed.hs` owns the 8-byte unboxed `int64_t` register file and ARM64 JIT
   loop/call engines; keeping the 16-byte `pudu_val_t` tagged planner separate
-  preserves strict file modularity and keeps both files concise. _Rejected:_
-  folding tagged `Float64`/`Bool` planning into `Unboxed.hs`.
+  preserves strict file modularity and keeps both files concise. _Rejected:_ folding tagged `Float64`/`Bool`
+  planning into `Unboxed.hs`.
+- **Q:** Why split the planner into layers (#1212)? **A:** Each file stays under 500 lines and imports only
+  lower layers, so the module graph is acyclic. The one cycle, between expressions and statements, is broken
+  by the `Emitter` record in [[Eval Vm Tagged State]]. See the per-module Grill Logs for the other decisions.
+
+## Referenced by
+
+[[src/Pudu/Eval/_MOC]] · [[Eval Loop Kernel]] · [[VM-COVERAGE]]

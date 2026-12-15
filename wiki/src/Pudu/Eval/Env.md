@@ -163,6 +163,11 @@ to the active callback frame and follows that frame when it calls unregister.
 A new worker begins with an empty ancestry. The run's native context cache
 belongs to the same lifetime as the logical callback store.
 
+## Register VM flag
+
+`envVm` is set by `runCounted` in [[Evaluator]] from the `PUDU_VM` variable. Setting `PUDU_VM=off` makes it
+False, so every register VM is skipped and every loop stays on the evaluator.
+
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Evaluator]] · [[Diagnostic Evaluation]]
