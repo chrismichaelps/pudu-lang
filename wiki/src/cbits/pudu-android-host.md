@@ -17,7 +17,7 @@ The Android host translation unit. It starts the program, applies the streams th
 ## Behavior
 
 - The instruction table is a dispatch table keyed by code, bounded by `PUDU_UI_INSTRUCTIONS` of [[pudu-android-kinds]].
-- `pudu_do_reset` resets the theme, sets the appearance to 0 and calls `PuduBridge.root` with no view, which closes the tabs and the navigator, so RESET returns the host to the screen a program starts with.
+- `pudu_do_reset` resets the theme, sets the appearance to 0 and calls `PuduBridge.root` with no view, which closes the tabs and the navigator, so RESET returns the host to the screen a program starts with. It then repaints the ground, the host's own views and the status bar with the platform tones.
 - The FOLLOW row (149) calls `pudu_do_follow` of [[pudu-android-routes]], which passes the tag and the URL to `PuduBridge.follow`. The answer is reported as OPENED (25) by the Java side.
 - The KEEP row (150) calls `pudu_do_keep` of [[pudu-android-routes]], which passes the text to `PuduBridge.keep`. The IMMERSIVE row (151) calls `pudu_do_immersive` of [[pudu-android-routes]], which passes the flag to `PuduBridge.immersive`. The bound is `PUDU_UI_INSTRUCTIONS`, now 152.
 - A code outside the table is refused as an unknown instruction by the same path as the other instructions.
@@ -41,6 +41,8 @@ Depends on the JNI bridge of [[PuduBridge]] and the event queue of the Android e
 ## Resolved Grill Log
 
 - **Q:** Why raise the bound instead of reusing a free low code? **A:** Codes are never reused; the table bound follows the highest code. A reused code would give an old stream a new meaning on one host only.
+
+- **Q:** Why repaint on RESET? **A:** A program that sets no theme sends no THEME, so without it the previous program's ground stays.
 
 ## #1108 — text input
 

@@ -142,6 +142,8 @@ static void pudu_do_reset(JNIEnv *env, pudu_reader *reader) {
     pudu_rows_free(pudu_stores[node]);
     pudu_stores[node] = NULL;
   }
+  /* The next program may set no theme, and then nothing else paints its ground. */
+  pudu_repaint(env);
 }
 
 /* Every role's tone in role order: a kind, then a light and a dark color. */
