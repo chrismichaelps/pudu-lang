@@ -76,7 +76,9 @@ toolchain outcome.
 `Finding` type that `ToolchainOutsideLedger` carries. Consumed by
 [[Backend Toolchain]] and [[Backend Toolchain Library]].
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Can a native tool call run without a time limit? **A:** No. Every invocation takes an Int budget, so no call runs unbounded.
 
 - **Q:** Why split the runner out of the toolchain module? **A:** A mobile
   build runs two tools (the compiler and the archiver) under the same lifetime

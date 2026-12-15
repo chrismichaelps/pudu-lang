@@ -25,3 +25,14 @@ leading status tags (`not-found:`, `unavailable:`, `failed:`) matching the conve
 ## Dependencies and consumers
 
 Uses [[Pudu Native Vault]] and [[Eval Io]]. Consumed by [[Eval Effect]].
+
+## Grill Log
+
+- **Q:** Why are the four credential builtins listed in the effect table?
+  **A:** So confined mode refuses credential store access. A confined program cannot reach the OS store through them.
+- **Q:** How is a secret read sized?
+  **A:** The byte length is measured first, an exact buffer is allocated, the secret is copied, and it is decoded as UTF-8.
+
+## Referenced by
+
+[[src/Pudu/Eval/_MOC]]

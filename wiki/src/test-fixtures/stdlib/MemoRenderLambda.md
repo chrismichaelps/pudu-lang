@@ -26,7 +26,7 @@ Refusal fixture for [[Std Mobile Memo]]. Its `main` passes a lambda to `Memo.Ren
 
 Depends on [[Std Mobile Memo]] and [[Std Mobile View]], and on the rule of [[Type Check Static]]. Asserted by the data spec [[Pudu Compiler Program Eval Data Spec]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a lambda that reads a plain local rather than a mutable value? **A:** The stale-content case needs only a captured value; a plain local shows the capture with no other effect to confuse the diagnosis.
 

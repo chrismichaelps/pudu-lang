@@ -12,3 +12,12 @@ Chooses the runner from configuration — `off`, `local` (the sandbox on this ma
 Resolved Grill Log: the runner is a record of functions because each constructor closes over its own settings; calls go through a local binding so method dispatch cannot pick a same-named module function.
 
 `UNANSWERED_REASON` is what a reader is told when the site itself failed during a run or a question.
+
+## Grill Log
+
+- **Q:** Are question answers remembered? **A:** No; only repeatable run outcomes are kept, keyed by the SHA-256 of action and program, and questions are never remembered.
+- **Q:** Why is the runner a record of functions? **A:** Each constructor closes over its own settings, and calls go through a local binding so method dispatch cannot pick a same-named module function.
+
+## Referenced by
+
+[[website Site]]

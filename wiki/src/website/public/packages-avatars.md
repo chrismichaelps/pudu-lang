@@ -14,7 +14,7 @@ enhancement removes the failed image so the mark is fully visible. Suggestion ro
 [[Package live search]] remove a failed image the same way when they create it. It handles
 images that failed before the module ran and does not fetch or replace account imagery itself.
 
-See [[website View Packages Frame]] · [[website Package List Pagination]].
+See [[website View Packages Frame]] · website Package List Pagination.
 
 ## Grill Log
 
@@ -29,3 +29,7 @@ See [[website View Packages Frame]] · [[website Package List Pagination]].
 
 Resolved Grill Log: a successful local or GitHub-hosted avatar covers the placeholder; a failed
 image reveals the placeholder without leaving a broken-image glyph.
+
+## Referenced by
+
+[[Website source]]

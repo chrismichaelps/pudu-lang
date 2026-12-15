@@ -11,7 +11,7 @@ aliases: [Backend Ledger Spec]
 
 ## Purpose and interface
 
-`backendLedgerProperties :: [(String, IO Property)]` holds [[Backend Ledger]] and the pure
+`ledgerProperties :: [(String, IO Property)]` holds [[Backend Ledger]] and the pure
 parsers of [[Backend Toolchain Probe]] to their contracts. No platform tool runs: every
 check uses fixed values, a fixed day and recorded tool output.
 
@@ -53,7 +53,7 @@ check uses fixed values, a fixed day and recorded tool output.
 [[Backend Ledger]], [[Backend Toolchain Probe]], [[Pudu CLI Doctor]]. Consumed by
 [[Repository Test Runner]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why fixed days and recorded output? **A:** A test that reads the clock or the
   installed Xcode would pass or fail by machine. The day and the tool text are arguments,

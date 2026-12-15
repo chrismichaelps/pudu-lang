@@ -31,3 +31,7 @@ derived 0.96 tree / 0.78 compiled, handwritten 0.96 tree / 0.77 compiled.
 ## References
 
 [[Derive Design]] · [[Derive Field Callbacks]] · [[src/bench/README]]
+
+## Referenced by
+
+[[Module Map]] · [[Benchmark Guide]] · [[Benchmark Map]] · [[DerivedJson Benchmark Input]] · [[HandwrittenJson Benchmark Input]]

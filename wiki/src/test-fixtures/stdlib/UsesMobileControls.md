@@ -53,7 +53,7 @@ Checks:
 
 Depends on [[Std Mobile Control]], [[Std Mobile View]], [[Std Mobile Stream]] and [[Std Mobile Events]]. Its checks mirror the contract that [[Native Controls Example]] and [[pudu-ios-values]] rely on.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Check bytes or summaries? **A:** Exact words, as for [[Uses Mobile Refresh]]. A summary such as "contains a VALUE" would pass a wrong value or a wrong node id.
 - **Q:** Why check the normalization cases separately from the builds? **A:** A normalization bug changes the words without changing the shape, so only an exact check of the clamped and snapped value catches it.

@@ -44,3 +44,7 @@ already written; a cursor inside a member's body gets ordinary completion.
 ## References
 
 [[Lsp Completion]] · [[Lsp Code Action]] · [[Lsp Shapes]] · [[src/Pudu/Lsp/_MOC]]
+
+## Referenced by
+
+[[src/Pudu/Lsp/CodeAction]] · [[src/Pudu/Lsp/Completion]] · [[Language Server Map]] · [[Pudu Cabal Manifest]] · [[Lsp Impl Members Spec]]

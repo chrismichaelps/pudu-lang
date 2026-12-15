@@ -19,6 +19,13 @@ Escapes exactly the bytes that [[Native URL Kernel]] escapes, by the same rule: 
 
 Why a kernel: the library version pushed one escape text per byte into an array and joined it, about 7% of the website module page's CPU; returning unchanged text without allocating keeps the common case free. The builtin is pure, so it counts as a hashing builtin and constants may fold through it.
 
+## Grill Log
+
+- **Q:** Why is the escape a single kernel rather than a per-byte library call?
+  **A:** The earlier library form built one escape text per byte and joined them, which cost a measurable share of the website's CPU. The kernel writes the result in one pass.
+- **Q:** Which bytes are kept unescaped?
+  **A:** ASCII letters, digits, `-`, `_`, `.` and `~`. Every other UTF-8 byte is written as `%XX`.
+
 ## Referenced by
 
 [[Native URL Kernel]]

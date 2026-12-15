@@ -3,7 +3,7 @@ type: module
 path: "@root/packages/pudu/v0.1/lib/Std/Mobile/App.pudu"
 fidelity: Active
 domain: "[[Pudu Native]]"
-subsystem: "[[Std]]"
+subsystem: "Std"
 grammar: "[[grammar/pudu]]"
 tags: [module, stdlib, mobile, app, dx]
 aliases: [Std Mobile App]
@@ -28,7 +28,7 @@ Exports:
 - On `View.Stopped`, the loop terminates cleanly.
 - On every other event, `handle` produces the next state (and optional side-effect command bytes in `runWith`), `render` computes the next view tree, `View.update` emits only the minimal diff, and `Host.apply` commits the diff + command bytes in one native call.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Does `Std.Mobile.App` introduce a separate virtual DOM or runtime layer? **A:** No. Every fluent helper directly constructs a `Std.Mobile.View.View` value and `run` directly drives `View.mount`/`View.update`/`Host.apply`. _Rejected:_ a separate retained component tree.
 - **Q:** Why provide both `run` and `runWith`? **A:** Simple apps only need pure state transitions (`run`), while apps issuing platform commands (`Stream.netQuery`, `Stream.wsOpen`, `Stream.biometric`, etc.) attach command streams cleanly in `runWith` without breaking out of the declarative loop.

@@ -18,6 +18,11 @@ and are removed after every outcome.
 Resolved Grill Log: assert observable output and independent type refusal; do not assert a private
 owner encoding. Keep #761 open for named payloads and remaining evidence audits.
 
+## Grill Log
+
+- **Q:** Why check same-named sums across import orders? **A:** The owner of a sum must not depend on which module is imported first, so the gate runs both orders.
+- **Q:** Why check folded constants alongside calls? **A:** Constant folding can pick a different owner than a call does, so both paths are compared.
+
 ## Referenced by
 
 [[src/_MOC]] · [[Positional Sum Owner Delivery]] · [[Eval Value]]

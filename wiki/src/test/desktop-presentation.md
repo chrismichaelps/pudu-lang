@@ -13,7 +13,7 @@ graphics frameworks. Execute each, requiring exact stdout and success. Clean the
 executables on every exit. Other targets
 print a specific unsupported-platform skip. Local full gates and dedicated macOS CI run this test.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Accept any zero exit? **A:** No; require the authored exact output too.
 - **Q:** Pretend another target tested this adapter? **A:** No; report a skip explicitly.

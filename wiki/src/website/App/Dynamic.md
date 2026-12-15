@@ -15,3 +15,12 @@ missing-package cache.
 
 Resolved Grill Log: the same kinds as [[website App Static]] with different handlers, so one message
 vocabulary serves both hosts while each keeps its own data sources.
+
+## Grill Log
+
+- **Q:** Should the dynamic host register its own handlers or reuse the static host's kinds? **A:** It reuses the same kinds with its own handlers, so one message vocabulary serves both hosts while each keeps its own data sources (snapshot with GitHub laid over it).
+- **Q:** How is a missing package reported? **A:** A page past the last listing page is NotYetListed so the router can serve it with the short missing-package cache.
+
+## Referenced by
+
+[[website Site]]

@@ -54,7 +54,7 @@ parseForeign :: Visibility -> Parser (Located Declaration)
 
 ### Linkage
 
-- **Requires:** [[Parser State]], [[Parser Type]], [[Parser Declaration Function]].
+- **Requires:** [[Parser State]], [[Parser Type]], Parser Declaration Function.
 - **Used by:** [[Parser Declaration]].
 
 ## Grill Log

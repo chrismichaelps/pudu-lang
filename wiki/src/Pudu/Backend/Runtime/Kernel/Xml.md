@@ -11,7 +11,9 @@ Export the family's runtime parts and their prerequisites.
 
 Decode a document's root element into `Std.Xml.Tag` boxes, or nothing where the interpreter's reader answers nothing: prolog skipping, attributes, comments, CDATA, instructions, text with entity decoding and the 512 depth bound.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** What does the XML reader answer for input it cannot read? **A:** Nothing, where the interpreter's reader answers nothing.
 
 Field positions and variant indexes arrive as integers from lowering. A refusal releases what was built.
 

@@ -37,6 +37,13 @@ existing evaluation strategy. A dedicated pure boundary avoids duplicated
 canonical descriptor decoding and field-order logic. Sorting follows effects;
 canonical identity and display labels remain separate. See [[Named Sum Publication]].
 
+## Grill Log
+
+- **Q:** When is the field order of a constructed record fixed?
+  **A:** Before any initializer runs. Identity and storage order are chosen first, and sorting the completed fields never changes the order in which their effects ran.
+- **Q:** What happens to host fields the declaration does not name?
+  **A:** They stay after the declared fields. No field is dropped and no value is invented for a missing one.
+
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Named Sum Publication]] · [[Pudu Cabal Manifest]]

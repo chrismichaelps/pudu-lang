@@ -32,3 +32,12 @@ Resolved Grill Log: grouping by the first name segment alone was rejected, becau
 and `Std.Archive.Zip` have no parent module and belong beside the byte-level modules. Per-module
 sentences are written here rather than derived from the first documented declaration, whose line
 describes that declaration and not the module.
+
+## Grill Log
+
+- **Q:** Why are sections grouped by purpose rather than by the first name segment? **A:** The first segment alone misplaces modules such as Std.Compress.Gzip and Std.Archive.Zip, which have no parent module, so placement follows what a module is for.
+- **Q:** Should each child of a large family be listed individually? **A:** No; a listed family places its children automatically, so a new child is not left under Other until someone edits the list.
+
+## Referenced by
+
+[[website Site]]

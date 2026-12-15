@@ -61,6 +61,13 @@ The fixture [[Uses Mobile Services]] (`test-fixtures/stdlib/UsesMobileServices.p
 
 `UsesMobileCompose` ([[Uses Mobile Compose]]) expects 7 checks.
 
+## Grill Log
+
+- **Q:** Is it enough that each collection module runs?
+  **A:** No. Every export is checked against a stated answer, because a result with the right shape but wrong contents would otherwise pass.
+- **Q:** How is the recency-ordered map checked?
+  **A:** As a sequence, not a set. The sample is built out of alphabetical order so a sorting map cannot pass, and a write to an existing key leaves it in place; only `touch` moves it.
+
 ## Referenced by
 
 [[Uses Mobile Memo]] · [[Uses Mobile Navigation]] · [[Uses Mobile Refresh]] · [[Uses Mobile View]] · [[Eval Data Tests]]

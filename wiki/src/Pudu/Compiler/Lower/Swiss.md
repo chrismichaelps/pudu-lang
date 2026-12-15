@@ -7,7 +7,7 @@ aliases: [Compiler Lower Swiss]
 ---
 # Compiler Lower Swiss
 
-Export lowerSwissPrimitive and swissCallable for the six flat-table
+Export lowerSwissPrimitive, swissCallable and swissPrimitive for the six flat-table
 primitives. The table type must be laid out as `capacity: Int`, `count: Int`,
 `ctrl: Buckets[UInt64]`, `slots: Buckets[(UInt64, V)]`.
 
@@ -25,6 +25,13 @@ primitives. The table type must be laid out as `capacity: Int`, `count: Int`,
 Field reads, store reads and Option construction stay in Core; only probing,
 rehashing and the control words run in the runtime. A table of any other
 layout refuses at the call. Rejected: probing loops written as Core.
+
+## Grill Log
+
+- **Q:** What layout must a flat table have?
+  **A:** Capacity, count, the control store and the slot store, in that order. The slot store's value type is the table's value type.
+- **Q:** Where is a found value read from?
+  **A:** The find kernel answers the slot, and the pair stored in that slot holds the value. Lookup never scans the table again after the find.
 
 ## Referenced by
 

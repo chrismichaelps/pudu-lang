@@ -3,7 +3,7 @@ type: module
 path: "@root/src/Pudu/Type/Ownership/Pattern.hs"
 fidelity: Active
 domain: "[[Ownership]]"
-subsystem: "[[Type Checker]]"
+subsystem: "Type Checker"
 grammar: "[[grammar/haskell]]"
 tags: [module, ownership, type]
 aliases: [Type Ownership Pattern]
@@ -69,6 +69,13 @@ checks the inner pattern against the inner `Option`.
 - **Q:** Why substitute type arguments here? **A:** A payload written as `T`
   may be `Res` at the use. _Rationale:_ the decision must follow the value the
   program actually matched.
+
+## Grill Log
+
+- **Q:** Can a pattern leave a part of a droppable value unbound?
+  **A:** No. Every part that needs drop must be bound by name, because a part left behind would have no owner to drop it.
+- **Q:** Can a pattern take apart a value whose type implements `Drop`?
+  **A:** No. Its `drop` needs the whole value, so such a type is never destructured.
 
 ## Referenced by
 

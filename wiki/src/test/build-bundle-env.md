@@ -13,13 +13,18 @@ aliases: [Bundle Environment Gate]
 failures, including termination signals and launch errors. [[Bundle End-to-End Gate]] calls it for the current runtime and a source-only runtime.
 The program reports `PUDU_LIB` and reads a relative marker from the caller's working directory.
 
-## Algorithm and resolved Grill Log
+## Algorithm
 
 Run with the variable absent, empty, pointing at an unavailable directory and containing spaces.
 Compare exact option values, status and marker contents. Use an empty inherited environment and
 an unrelated run directory; release every temporary artifact in a finalizer.
 Resolved Grill Log: asserting restoration after exit misses the bug; assert what Pudu sees while
 it is running, through both cached and source-only bundle paths.
+
+## Grill Log
+
+- **Q:** Does the bundle depend on PUDU_LIB being set? **A:** The program runs with the variable absent, empty, pointing at an unavailable directory, and containing spaces, and each case is compared.
+- **Q:** Are termination signals and launch errors reported? **A:** Yes; they are returned as named failures.
 
 ## Referenced by
 

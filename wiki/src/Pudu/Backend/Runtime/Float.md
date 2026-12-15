@@ -26,7 +26,9 @@ Raw formatting/printing needs only integer bit operations and must not select
 host floating assertions or arithmetic. No source admission or representation
 change; the current runtime revision remains 7 until the frame bridge.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Can printing a float fail visibly? **A:** No. The printer ignores write and flush results under the same effect-only contract as the other printers, so no invented success Result is exposed.
 
 - **Q:** Print then append newline in a second write? **A:** Reserve its byte and write one whole line.
 - **Q:** Abort on ignored print failure? **A:** Preserve continuation and the existing process policy.

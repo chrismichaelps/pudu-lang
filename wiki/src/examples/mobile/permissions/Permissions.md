@@ -52,7 +52,7 @@ The run expects `Camera: Granted`, `Microphone: Blocked` and `Contacts: NotAsked
 
 Depends on [[Std Mobile Permission]], [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Host]] and [[Std Env]]. Hosts: [[iOS Host Adapter]] with [[pudu-ios-permission]], and the Android host with [[PuduPermission]]. Its fixture-level counterpart is [[Uses Mobile Permission]]. Build check: [[Pudu Backend Permissions]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why three kinds, with one requested? **A:** Three states cover the outcomes a run must tell apart: a granted kind, a revoked kind that only Settings can allow, and a kind never asked. Requesting one kind shows the prompt path; the other two show that a check does not prompt.
 - **Q:** Why does the run use `simctl privacy` rather than tapping the prompt? **A:** A prompt's answer depends on the person, and the run must produce the same state each time. Setting the privacy state before launch gives a fixed answer for each label.
@@ -60,4 +60,4 @@ Depends on [[Std Mobile Permission]], [[Std Mobile View]], [[Std Mobile Events]]
 
 ## Referenced by
 
-[[src/examples/_MOC]] · [[Uses Mobile Permission]] · [[pudu-ios-permission]] · [[PuduPermission]] · [[Std Mobile Permission]] · [[Pudu Backend Permissions]] · [[NATIVE-MOBILE]]
+src/examples/_MOC · [[Uses Mobile Permission]] · [[pudu-ios-permission]] · [[PuduPermission]] · [[Std Mobile Permission]] · [[Pudu Backend Permissions]] · [[NATIVE-MOBILE]]

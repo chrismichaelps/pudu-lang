@@ -10,6 +10,8 @@ tags: [module, runtime, traits]
 
 Own lexical witness construction, ordered explicit selection and structural matching of implementation targets, without inference or runtime element inspection.
 
+Exports `witnessOf`, `selectTypes`, `withSelf`, `selectImplementation` and `witnessMethod`.
+
 ## Structural implementation witnesses (#735)
 
 Installed methods retain one shared minimal ImplementationHead: ordered impl
@@ -34,6 +36,15 @@ do not change source syntax, infer from runtime elements or erase method-local
 arguments. Keep original Function/capture identity. This partition repairs
 witnessed static selection and prepares bounded receiver evidence; #735 remains
 open until the latter is integrated and all original cases pass.
+
+## Grill Log
+
+- **Q:** Does the matcher read type arguments from program data?
+  **A:** No. Structure is matched from the checked types, and erased type arguments are never recovered from values.
+- **Q:** Can a private structural tag collide with a declared nominal type?
+  **A:** No. The private tags are chosen so a checked nominal declaration cannot share their spelling.
+- **Q:** Which candidate wins when a qualified read and a retained read match?
+  **A:** The declared one. Both are candidates in one witnessed selection, and the declared candidate is tried first.
 
 ## Referenced by
 

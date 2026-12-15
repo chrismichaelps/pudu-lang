@@ -59,6 +59,11 @@ when the runner repeats the returned property.
 
 [[Backend Word128 Kernel]] · [[Pudu Test Cabal Manifest]] · [[Repository Test Runner]]
 
+## Grill Log
+
+- **Q:** Why compile the kernel with warnings as errors? **A:** The C kernel must build clean under the strict flags, so any warning fails the test.
+- **Q:** Why honor the PUDU_CC variable? **A:** The compiler choice is set by the environment, so the test uses the compiler the build selected.
+
 ## Referenced by
 
 [[src/_MOC]] · [[Native Word128 Publication]]

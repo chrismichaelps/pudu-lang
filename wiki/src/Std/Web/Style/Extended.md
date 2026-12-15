@@ -12,6 +12,8 @@ aliases: [Std Web Style Extended]
 
 Extended modern CSS declarations and selectors complementing `[[Std Web Style]]`: positioning & CSS anchor positioning, compositor-friendly motion & scroll-driven animations, `@starting-style` & discrete transitions, typography & multi-line clamping, `color-mix()` & perceptual gradients (`in oklab` / `in oklch`), visual effects, CSS containment (`content-visibility: auto`, `contain-intrinsic-size`), grid placement, and Web Component shadow-boundary selectors (`:host`, `::slotted`, `::part`, forgiving `:popover-open`).
 
+Also exported, named here without a separate entry: `Position`, `TextAlign`, `TextWrap`, `OverflowWrap`, `WhiteSpace`, `ContainMode`, `BlendMode`, `ColorSpace`, `position`, `inset`, `insetBlockStart`, `insetBlockEnd`, `insetInlineStart`, `insetInlineEnd`, `zIndex`, `anchorName`, `positionAnchor`, `positionArea`, `positionTryFallbacks`, `opacity`, `transform`, `translate`, `scale`, `rotateDeg`, `transitionBehaviorAllowDiscrete`, `animation`, `animationTimelineScroll`, `animationTimelineView`, `viewTransitionName`, `willChange`, `optInMotion`, `reducedMotion`, `textAlign`, `textWrap`, `overflowWrap`, `hyphensAuto`, `letterSpacing`, `fontVariantNumericTabular`, `whiteSpace`, `colorMixOklch`, `linearGradient`, `boxShadow`, `filter`, `backdropFilter`, `mixBlendMode`, `isolationIsolate`, `clipPath`, `maskImage`, `outline`, `outlineOffset`, `userSelect`, `pointerEvents`, `contentVisibilityAuto`, `containIntrinsicBlockSize`, `gridArea`, `gridColumn`, `gridRow`, `minBlockSize`, `maxInlineSize`, `boxSizingBorderBox`, `scrollbarColor`, `scrollbarWidthThin`, `hostIs`.
+
 ## Algorithm and invariants
 
 - Composes cleanly with `Std.Web.Style.Decl`, `Length`, `Color`, `Selector`, and `Statement`.
@@ -24,7 +26,7 @@ Extended modern CSS declarations and selectors complementing `[[Std Web Style]]`
 
 Depends on `Std.Web.Style`. Consumed by Pudu web apps, component systems, and `[[UsesWebStyleScript]]`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why split extended CSS APIs (anchor positioning, motion, typography, containment, shadow selectors) into `Std.Web.Style.Extended` instead of putting all 150+ functions in one file?
   **A:** Keeps both `Std/Web/Style.pudu` and `Std/Web/Style/Extended.pudu` well under the 500-line module limit while preserving full Pudu LSP autocompletion and clean import granularity. _Rejected:_ a monolithic 1,000-line style module.
@@ -34,4 +36,4 @@ Depends on `Std.Web.Style`. Consumed by Pudu web apps, component systems, and `[
 
 ## Referenced by
 
-[[Std/_MOC]] · [[Std Web Style]] · [[Std Web Style Select]] · [[UsesWebStyleScript]]
+Std/_MOC · [[Std Web Style]] · [[Std Web Style Select]] · [[UsesWebStyleScript]]

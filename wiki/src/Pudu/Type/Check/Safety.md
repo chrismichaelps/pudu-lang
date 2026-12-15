@@ -45,6 +45,13 @@ Do not infer types, walk expression bodies, evaluate callbacks, guess a module f
 
 Requires [[Type Env]], [[Type Check Rule]], [[Type Value]] and [[Syntax Tree]]. Consumed by [[Type Check]] and [[Type Check Expression]].
 
+## Grill Log
+
+- **Q:** Where is an impure compile-time function refused?
+  **A:** At its declaration. The shapes that could reach IO, environment, time, randomness or tasks are refused then, not discovered when the function runs.
+- **Q:** Is an unused unsafe grant reported?
+  **A:** Yes. A granted capability that the region never reached widens the audited surface without use, so leaving the region reports it.
+
 ## Referenced by
 
 [[src/Pudu/Type/_MOC]] · [[Type Check]] · [[Qualified Shadow Delivery]]

@@ -102,7 +102,7 @@ CompileResult, never an errored program. Missing facts refuse at the module span
 ## Failures and negative logic
 
 - One refusal per unsupported construct, with the construct's span, built by
-  [[Diagnostic Native]]; a program lowers only when nothing refused.
+  Diagnostic Native; a program lowers only when nothing refused.
 - Refused today, deliberately and explicitly: imports, a module with no entry
   function, parameters on the entry function, calls through local values,
   calls to the entry function, parameter types outside `Int`/`Bool`/unit, default
@@ -119,7 +119,7 @@ CompileResult, never an errored program. Missing facts refuse at the module span
 ## Dependencies and consumers
 
 Requires [[Compiler Lower Types]], [[Compiler Lower Body]], [[Compiler Lower Function Body]], [[Compiler Lower State]],
-[[Compiler Lower Signature]], [[Frontend Syntax]] trees, [[Source]] spans, [[Pudu Core]], and [[Diagnostic Native]].
+[[Compiler Lower Signature]], Frontend Syntax trees, [[Source]] spans, [[Pudu Core]], and Diagnostic Native.
 Consumed by the `pudu build --native` path in [[Pudu CLI]]. It may import
 frontend and semantic modules — that is its job — and no backend module
 imports it.
@@ -220,7 +220,7 @@ Retain the nullable qualifier when installing a foreign target.
 
 [[src/Pudu/Compiler/_MOC]] · [[src/Pudu/_MOC]] · [[Core IR]] · [[Pudu Core]] ·
 [[Compiler Lower Body]] · [[Compiler Lower State]] · [[Compiler Lower Signature]] ·
-[[Backend Emit]] · [[Diagnostic Native]] · [[Backend]]
+[[Backend Emit]] · Diagnostic Native · [[Backend]]
 
 Loop-control extension: [[Compiler Lower Control]] owns scalar/unit loop results,
 labelled transfers and Never joins under [[Native Emission Coverage]].
@@ -283,8 +283,7 @@ trait. `emptyContext` receives the implementation heads, so a parameter named
 only by a bound can settle through the head that provides it. The worklist
 then lowers tasks, scopes, host calls, dynamic values, constructor parameters,
 static members through a type parameter, generic methods checking left open,
-and sequence bindings through [[Native Host Services]] and [[Native Type
-Abstractions]].
+and sequence bindings through [[Native Host Services]] and [[Native Type Abstractions]].
 
 ## Foreign handles (#853)
 

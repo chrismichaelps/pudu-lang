@@ -20,6 +20,13 @@ ordered set of target indices.
 - Keep element counts and byte sizes distinct. The ABI supplies the size
   of a typed element when conversion to bytes is necessary.
 
+## Grill Log
+
+- **Q:** Which failure is reported when several extents are wrong?
+  **A:** The first one in declaration order, then target order. The reported failure therefore does not depend on evaluation order.
+- **Q:** What units do extents use?
+  **A:** Each extent names its unit explicitly through `ExtentUnit`, so a length in elements and a length in bytes are never confused.
+
 ## Referenced by
 
 [[src/Pudu/Foreign/_MOC]] · [[Foreign Pointers and Runs]] · [[Foreign Crossing]]

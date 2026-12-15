@@ -18,6 +18,13 @@ Require an actual compiled module, expected zero output and no error diagnostics
 - **Q:** Compare only the modes? **A:** No; each must answer the expected output without an error.
 - **Q:** Leave mode settings changed? **A:** No; restore them on every exit.
 
+## Grill Log
+
+- **Q:** Does each evaluator mode have to match the other mode, or the fixture's own answer?
+  **A:** Each mode must answer `0` with no error diagnostics. The two modes are checked against the expected answer independently, so a mode that disagrees with the fixture fails even when the other agrees with it.
+- **Q:** Does the test leave `PUDU_EVAL` changed?
+  **A:** No. The previous value is restored on every exit, through `finally`, and the variable is unset when none was set.
+
 ## Referenced by
 
 [[Repository Test Runner]] · [[src/pudu-tests-cabal|Pudu Test Manifest]] · [[Database Challenge Fixture]] · [[src/_MOC]]

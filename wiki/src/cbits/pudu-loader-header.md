@@ -19,7 +19,7 @@ error text cross the internal API in UTF-8.
 - `pudu_loader_close` releases that reference and reports whether release succeeded.
 - `pudu_loader_error` copies the platform error on the calling thread.
 
-## Resolved Grill Log
+## Grill Log
 
 Use the wide-character Windows APIs. Search approved loader directories for
 bare DLL names and allow an explicitly named path to resolve its own
@@ -29,4 +29,4 @@ representation. A cached symbol requires a still-open library.
 
 ## Referenced by
 
-[[Foreign Call Library]] · [[Native Host Foreign]] · [[Pudu SQLite Bridge]] · [[cbits/_MOC|Native Boundary Module Map]]
+[[Foreign Call Library]] · [[Native Host Foreign]] · [[Pudu SQLite Bridge]] · cbits/_MOC

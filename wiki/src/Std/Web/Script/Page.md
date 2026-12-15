@@ -35,7 +35,7 @@ Tables: `LOADING_ATTRS` maps each `Loading` to its attributes (`defer`, `async`,
 
 Depends on `Std.Html` (`element`, `trusted`) and `[[Std Web Script Text]]` (`quote`). Consumed by page builders that serve `[[Std Web Script]]` output and by `[[UsesWebStyleScript]]`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why escape JSON data in a `script` block instead of relying on `type="application/json"`?
   **A:** The browser does not run such a block, but its text is still parsed by the HTML parser, which ends the element at `</script` in any case and may treat `<!--` as a comment start. Writing `<`, `>` and `&` as `\u` escapes keeps the block's text inert and still decodes to the original data with `JSON.parse`. _Rejected:_ escaping only `</script`, which misses the other spellings.
@@ -48,4 +48,4 @@ Depends on `Std.Html` (`element`, `trusted`) and `[[Std Web Script Text]]` (`quo
 
 ## Referenced by
 
-[[Std/_MOC]] · [[Std Web Script]] · [[Std Web Script Text]] · [[UsesWebScriptPort]]
+Std/_MOC · [[Std Web Script]] · [[Std Web Script Text]] · [[UsesWebScriptPort]]

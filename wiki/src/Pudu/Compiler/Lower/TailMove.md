@@ -74,6 +74,15 @@ binding belongs to [[Compiler Lower Array]].
   body runs, so a read that is last within its arm is last on that path.
 - **Q:** Can a guard move a local? **A:** No; a guard that fails hands control to later arms, which may read the local, so a guard only adds what it mentions. (#1104)
 
+## Grill Log
+
+- **Q:** Why does a loop that jumps to another loop move nothing?
+  **A:** A jump to another loop can skip a reassignment, so a move inside that loop could be wrong. The loop is left unmoved and treated as hiding what precedes it.
+- **Q:** Can a guard hold a move?
+  **A:** No. A guard that fails hands control to later arms, so the walk never moves a value out of a guard.
+- **Q:** In what order are operands read by the walk?
+  **A:** Right to left. Operands run left to right, so the last read of a local is the rightmost operand that mentions it.
+
 ## Referenced by
 
 [[NATIVE-OWNERSHIP]] · [[Compiler Lower]]

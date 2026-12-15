@@ -63,7 +63,7 @@ report only after all requested samples validate. A partial run cannot masquerad
 as a completed report. Keep chronological sample order and use an even-count
 median average. Human output names milliseconds, min and median explicitly.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Trust a fast process exit? **A:** Verify output, status and RTS data.
   _Rationale:_ a rejected or wrong program can be faster. _Rejected:_ discard

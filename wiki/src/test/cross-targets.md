@@ -72,7 +72,7 @@ the eight throws before any build.
 [[Pudu Sys Constants]], [[Pudu CLI]]. CI runs the gate in the "runtime and
 tooling gates" job of `ci.yml` with `--require x86_64-linux-gnu,aarch64-linux-gnu,x86_64-w64-mingw32`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why compare against expected values per target rather than against the
   host? **A:** Some values differ by system and are the point of the check; the

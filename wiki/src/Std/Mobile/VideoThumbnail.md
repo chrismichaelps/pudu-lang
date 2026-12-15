@@ -11,3 +11,7 @@ Extracts a still JPEG thumbnail frame from a local or remote video at a specifie
 
 - **Q:** What happens when `quality` is omitted or out of range?
   **A:** Resolved. `0u32` defaults to `80u32` and values above `100u32` clamp to `100u32`.
+
+## Referenced by
+
+[[src/Std/_MOC]]

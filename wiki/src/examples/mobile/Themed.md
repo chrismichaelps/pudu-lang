@@ -34,7 +34,7 @@ On the simulator the app's executable was 264,720 bytes.
 
 Depends on [[Std Mobile Theme]], [[Std Mobile View]] and [[Std Mobile Host]]. Hosted by [[iOS Host Adapter]] with the theme header [[iOS Host Theme]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why check the resolved colors and the font size rather than the exit status only? **A:** A theme accepted by the host but never painted would still exit 0. The printed values are the evidence that the paint happened.
 

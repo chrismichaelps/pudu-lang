@@ -22,6 +22,13 @@ back. No execution, inference or C spelling.
 - The interpreter renders the value `<method toText>` and names it `text method`
   whatever the receiver; two are equal when their receivers are.
 
+## Grill Log
+
+- **Q:** How does a text method value recognize itself after it is stored?
+  **A:** Its site string begins with the `$text:` prefix. `isTextMethod` checks that prefix, so the value renders as the method and not as a plain closure.
+- **Q:** How is a constructor taken as a value kept distinct from other closures?
+  **A:** `constructorSite` writes the owner and label into the site as `$constructor:owner.label`. `constructorIdentity` reads the same two names back, so the identity survives storage.
+
 ## Referenced by
 
 [[Pudu Core IR Module]] · [[Compiler Lower Method Value]] · [[Native Aggregate Emission]]

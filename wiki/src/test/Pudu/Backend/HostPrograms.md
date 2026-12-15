@@ -36,6 +36,11 @@ scalar tail, signed zero and unordered comparisons.
 The mutex program checks immediate retirement, self-close, repeated close and
 rejection of new owners while a closer waits for another thread to release.
 
+## Grill Log
+
+- **Q:** Why separate counted and library host programs? **A:** Counted programs check allocation, and library programs check the host interface, so each has its own list.
+- **Q:** Why are host refusals checked as refusals? **A:** A host call that fails must refuse with its own diagnostic, not succeed with a default value.
+
 ## Referenced by
 
 [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[Native Host Services]]

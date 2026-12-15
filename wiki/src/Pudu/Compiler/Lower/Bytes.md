@@ -9,10 +9,12 @@ aliases: [Compiler Lower Bytes]
 
 ## Purpose and interface
 
-`lowerBytesOf` lowers `bytesOf(array)` and `lowerBytesMethod` the built-in
+`lowerBytesOf` lowers `bytesOf(array)` and `lowerBytesOn` the built-in
 methods of a byte sequence, receiver before arguments.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Is the receiver of a byte method lowered before its arguments? **A:** Yes. The receiver comes before the arguments, which keeps evaluation in source order.
 
 - `at` and `toText` answer `Option`, built in Core from a test and a read, so
   no C code needs an Option's layout. `at` tests the index against the length

@@ -67,4 +67,4 @@ look for the `Sequence` implementation's `advance` and read the item out of its 
 
 ## Referenced by
 
-[[src/Pudu/Type/Check/_MOC]] · [[Type Check]] · [[architecture/STDLIB]]
+src/Pudu/Type/Check/_MOC · [[Type Check]] · [[architecture/STDLIB]]

@@ -52,7 +52,7 @@ DEPTH 0.62 (DEEP). It crosses source discovery, interfaces, resolution, and type
 
 ## Referenced by
 
-[[src/Pudu/Compiler/Program/_MOC]] · [[Type Check Pattern]]
+src/Pudu/Compiler/Program/_MOC · [[Type Check Pattern]]
 
 ## Reading-number refusals (#349)
 

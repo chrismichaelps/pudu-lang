@@ -41,3 +41,12 @@ assets, the sitemap, robots, health, and avatars are still read here. `answer` w
 [[website Web Access]] event per request. `/packages/page/1` stays the listing's own address only.
 
 Resolved Grill Log: the router translates HTTP to messages and outcomes to HTTP and nothing else.
+
+## Grill Log
+
+- **Q:** Can /docs/:page capture a deeper documentation address? **A:** No; a route matches only a path with its own number of segments.
+- **Q:** Are package file parameters trusted as given? **A:** No; they are URL-decoded and admitted only when the snapshot's file listing contains them.
+
+## Referenced by
+
+[[website Site]]

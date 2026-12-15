@@ -39,6 +39,13 @@ cannot distinguish two editor versions. Test available, absent and stale sources
 independently, as well as the real CLI integration in [[Sum Owner Gate]].
 See [[Diagnostic Source Delivery]].
 
+## Grill Log
+
+- **Q:** Which rows does the alignment comparison examine?
+  **A:** Only the excerpt rows, which alone carry the `|` gutter. The headline and help line are ignored, so a change to either does not count as misalignment.
+- **Q:** Does the foreign-source check depend on the consumer's layout?
+  **A:** No. The test asserts that changes to the consumer's own layout cannot move the note that points at the producer's coordinates.
+
 ## Referenced by
 
 [[Diagnostic Render]] · [[Pudu Test Cabal Manifest]] · [[src/_MOC]] · [[Diagnostic Source Delivery]]

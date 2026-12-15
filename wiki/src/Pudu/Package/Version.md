@@ -23,3 +23,7 @@ See [[architecture/PACKAGES]].
 - **Q:** Let `^1.4` pick `1.5.0-beta`? **A:** No. _Rationale:_ asking for a compatible release is not asking for an unfinished one. _Rejected:_ plain ordering.
 
 Resolved Grill Log: behaviour covered by `test/Pudu/PackageSpec.hs`.
+
+## Referenced by
+
+[[src/Pudu/_MOC]]

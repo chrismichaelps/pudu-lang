@@ -32,3 +32,7 @@ After creating the GitHub release, `announce` attaches the package's API referen
 through [[Cli ReleaseCatalogue]], at the upload address the release names (or, when the release
 already exists, the address read from it by tag). A failure is reported and not fatal, like the
 release and topic steps (#369).
+
+## Referenced by
+
+[[Handoff — `pudu search` guard, `pudu build --json`, and catalogue batching]] · [[Pudu CLI]] · [[Cli ReleaseCatalogue]]

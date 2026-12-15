@@ -46,7 +46,7 @@ No host exceptions, semantic rechecking, global mutable state, or backend emissi
 
 ## Dependencies and consumers
 
-[[Compiler Lower State]] · [[Compiler Lower]] · [[Compiler Lower Body]] · [[Frontend Syntax]]. Only lowering modules consume this phase-owned module.
+[[Compiler Lower State]] · [[Compiler Lower]] · [[Compiler Lower Body]] · Frontend Syntax. Only lowering modules consume this phase-owned module.
 
 ## Grill Log
 

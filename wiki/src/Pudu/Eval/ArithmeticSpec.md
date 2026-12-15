@@ -27,6 +27,13 @@ arity or field types remain E3001. Operand effects stay left to right.
 - **Q:** Let an early differing field hide an unorderable payload? **A:** No; guard both whole tuples.
 - **Q:** Add only an uncalled property list? **A:** No; register with the executable coordinator.
 
+## Grill Log
+
+- **Q:** Does a tuple comparison stop at the first unequal field?
+  **A:** The properties check tied prefixes explicitly, so the ordering is exact across all four relations and not only for distinct tuples.
+- **Q:** Which error reports an unorderable payload?
+  **A:** E7001, with the comparison's own span and wording. A mismatched arity or field type is reported separately as E3001.
+
 ## Referenced by
 
 [[Eval Test Coordinator]] · [[Eval Operator]] · [[Uses Tuple Ordering]] · [[src/Pudu/Eval/_MOC]] · [[src/_MOC]]

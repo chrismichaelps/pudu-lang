@@ -60,7 +60,7 @@ The address is read from the `PUDU_LIVE` environment variable, which holds `port
 
 Depends on the sockets of the platform, on the environment, and on the process exit. The screen side is [[pudu-live-screen]]. The address is set by [[Pudu CLI Live]] and the watch loop that restarts the program is [[Pudu CLI Watch]]. The six host function names are resolved by [[Pudu Foreign Live]] when the program calls them through the library `c`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a token? **A:** Any process on the developer machine can reach a loopback port, and the port number is visible to them. The token limits the connection to the screen that the run started. A connection that does not present it is closed before any byte of an instruction is read. _Rejected:_ a fixed port with no check.
 - **Q:** Why does the program listen and the screen connect? **A:** The screen outlives many starts of the program. Each save starts the program again, and the screen is the one that keeps trying until a listener answers. If the program dialled out, every start would need the screen to know a new address. _Rejected:_ the program connecting to a port the screen opens.
@@ -71,4 +71,4 @@ Depends on the sockets of the platform, on the environment, and on the process e
 
 ## Referenced by
 
-[[src/cbits/_MOC]] · [[pudu-live-screen]] · [[Pudu Foreign Live]] · [[Pudu CLI Live]] · [[Pudu CLI Watch]] · [[2026-12-14-live-mobile-run]] · [[test/live-run]]
+[[src/cbits/_MOC]] · [[pudu-live-screen]] · [[Pudu Foreign Live]] · [[Pudu CLI Live]] · [[Pudu CLI Watch]] · [[2026-12-14-live-mobile-run]] · test/live-run

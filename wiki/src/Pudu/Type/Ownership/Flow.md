@@ -3,7 +3,7 @@ type: module
 path: "@root/src/Pudu/Type/Ownership/Flow.hs"
 fidelity: Active
 domain: "[[Ownership]]"
-subsystem: "[[Type Checker]]"
+subsystem: "Type Checker"
 grammar: "[[grammar/haskell]]"
 tags: [module, ownership, type]
 aliases: [Type Ownership Flow]
@@ -80,6 +80,13 @@ reach an outer loop.
   loop body's moves are discovered on the first pass; the second pass reports
   them against the joined head. _Rationale:_ one back edge is the whole
   language's loop shape, and two passes decide it without a solver.
+
+## Grill Log
+
+- **Q:** What does the walk record for a position?
+  **A:** Whether the position takes the value it is given (`Consume`) or only reads it (`Read`). Only consuming positions can move a value.
+- **Q:** How is a loop's exit shape modelled?
+  **A:** As `Conditional` when the loop can end by its condition failing, or `Unconditional` when only `break` leaves it. The walk uses this to decide whether code after the loop is reachable.
 
 ## Referenced by
 

@@ -23,7 +23,7 @@ Every successful command emits completion and ready messages. Receive respects t
 byte count. Closed transports refuse operations, opening is unsupported, and unread responses
 must be consumed before another command. The substitute opens no sockets.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Derive mark depth from the production helper? **A:** No; model protocol ownership independently.
 - **Q:** Treat duplicate names as one mark? **A:** No; the most recent occurrence owns each operation.

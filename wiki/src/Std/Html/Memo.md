@@ -58,3 +58,14 @@ fragment renders once, matches a direct render, and stops being kept when the ca
   the `Html` value would still require a walk on every request, and the saving would be the
   construction only, not the rendering that dominates the cost. _Rejected:_ keeping the view and
   rendering it on each request.
+
+## Grill Log
+
+- **Q:** When does a memoized fragment rebuild?
+  **A:** Only when its key is not already kept. Markup that depends on anything beyond its key must include that input in the key, or it renders stale.
+- **Q:** Why is a fragment safe to reuse?
+  **A:** Markup is immutable, so the same key renders the same text every time.
+
+## Referenced by
+
+[[src/Std/_MOC]]

@@ -11,3 +11,7 @@ Registers dynamic home-screen app icon shortcuts (`UIApplicationShortcutItem` on
 
 - **Q:** How are multiple shortcuts encoded on the wire?
   **A:** Resolved. Newline-separated records of `id\ttitle\tsubtitle\ticon`, with an empty string clearing all dynamic shortcuts.
+
+## Referenced by
+
+[[src/Std/_MOC]]

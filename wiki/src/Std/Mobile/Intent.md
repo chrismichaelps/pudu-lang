@@ -15,3 +15,7 @@ Opens native system settings screens (`AppSettings`, `Wifi`, `Bluetooth`, `Locat
 
 - **Q:** How does iOS handle settings targets that do not have a public per-pane URL scheme?
   **A:** Resolved. iOS opens `UIApplicationOpenNotificationSettingsURLString` (iOS 16+) for `Notifications` and `UIApplicationOpenSettingsURLString` for all other settings targets.
+
+## Referenced by
+
+[[src/Std/_MOC]]

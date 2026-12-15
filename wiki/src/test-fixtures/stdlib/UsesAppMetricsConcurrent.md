@@ -15,7 +15,7 @@ proves handlers still overlap. Verify exact rendered output, separate applicatio
 answers when a measurement cell is missing. A failed assertion names its invariant; success returns
 exactly zero through both protocol evaluators.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Serialize handlers to obtain correct totals? **A:** No; only snapshot updates hold the lock.
 - **Q:** Accept approximate totals because scheduling differs? **A:** No; every observation is retained.

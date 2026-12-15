@@ -55,7 +55,7 @@ The table is a set of parallel arrays indexed by node id: `pudu_nodes` (the Java
 
 Depends on the JNI helpers of the host for `pudu_string`, `pudu_bridge` and `pudu_role_color`, on the list rows of the list header, on the theme header for the color roles, and on [[pudu-android-kinds]] for the kind table and `PUDU_UI_KINDS`. Included by [[pudu-android-host]]. The route handlers of [[pudu-android-routes]] read node ids and node views from this table. The program side of the stream is [[Std Mobile Stream]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does a malformed stream abort rather than skip the instruction? **A:** The stream is produced by the program's own runtime, so a bad word is a defect in the producer. Skipping it would hide the defect and leave the node table in an unknown state.
 - **Q:** Why are the four arrays grown together? **A:** One node id indexes all four. A growth that left one array short would make a valid id read past its end.

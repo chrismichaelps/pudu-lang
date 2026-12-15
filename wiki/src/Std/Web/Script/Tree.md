@@ -32,7 +32,7 @@ Exports:
 
 No imports. Consumed by `[[Std Web Script]]` (type aliases `Expr`, `Stmt`, `Pattern`, `Listen`, `Program`), `[[Std Web Script Emit]]`, and `[[Std Web Script Page]]`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why split the tree out of `Std.Web.Script` into its own module?
   **A:** The public constructors, the renderer and the tree together exceeded the 500-line source limit, and the renderer needs the tree without needing the constructors. Tree-only layering removes the cycle: constructors depend on the tree and the renderer, and the renderer depends on the tree and text checks alone. _Rejected:_ one module with the renderer inside it, and a renderer that imports the constructors.
@@ -45,4 +45,4 @@ No imports. Consumed by `[[Std Web Script]]` (type aliases `Expr`, `Stmt`, `Patt
 
 ## Referenced by
 
-[[Std/_MOC]] · [[Std Web Script]] · [[Std Web Script Emit]] · [[Std Web Script Page]] · [[UsesWebScriptPort]]
+Std/_MOC · [[Std Web Script]] · [[Std Web Script Emit]] · [[Std Web Script Page]] · [[UsesWebScriptPort]]

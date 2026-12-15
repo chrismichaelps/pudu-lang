@@ -33,7 +33,7 @@ The Phase 1 application of [[Pudu Native]]: a counter built only from Pudu and r
 
 Depends on [[Std Mobile View]] and [[Std Mobile Host]]. Run by the simulator job described in [[iOS Simulator Run]] and checked by the fixture [[Uses Mobile View]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a counter for phase 1? **A:** It exercises build, change, wait and the stop path with one state value, so a failure points at the mobile stack and not at the application. _Rejected:_ a list application, which needs keyed regions not yet defined.
 

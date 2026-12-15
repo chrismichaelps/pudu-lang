@@ -36,7 +36,7 @@ a known double2Float/float2Double conversion without runtime Float32 rounding.
 External optimized constant/dynamic probes reproduce the discrepancy; fixed
 encodings calibrate runtime conversion rather than accepting changed goldens.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Compare display only? **A:** Compare raw bits, including NaN sign/payloads and both zeros, before source integration.
 - **Q:** Use only normalized finite inputs? **A:** Arithmetic operands are width-normalized; transport/normalization also exercise all raw encoding classes.

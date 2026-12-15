@@ -14,7 +14,9 @@ output buffer, raw-write retry/wait adapter, errno categories, and error
 formatting follow [[Native Output Results]]. Text inputs are borrowed.
 Temporary newline storage is released before formatting an error.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** What does an output write return on failure? **A:** An owned, nonempty rendering of the I/O error. Success returns empty text.
 
 - stdout and stderr keep separate static buffer bytes and published lengths.
 - A failed flush does not publish a reset or append that GHC never published.

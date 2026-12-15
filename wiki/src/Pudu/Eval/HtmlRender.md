@@ -19,6 +19,13 @@ Writes exactly what `Std.Html.render` (document false) and `Std.Html.document` (
 
 The builtin is pure, so it joins the builtins a constant may be folded through.
 
+## Grill Log
+
+- **Q:** Which attribute names are refused by the renderer?
+  **A:** Any name whose trimmed, lowered spelling begins with `on`, so event-handler attributes cannot be written through `htmlRender`.
+- **Q:** Which names are valid attribute names?
+  **A:** A letter, then letters, digits, `-`, `_`, `.` or `:`. Any other spelling is refused before it is written.
+
 ## Referenced by
 
 [[Native HTML Kernel]] · [[Std Html]]

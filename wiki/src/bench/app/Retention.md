@@ -14,7 +14,7 @@ Each request carries a distinct body and must receive its exact successful respo
 setting `PUDU_RETENTION_COUNT` selects 1..1000000 requests, defaulting to 100. Print the completed count
 and return zero. This isolates request containment from transport and production concurrency.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Claim capacity from this workload? **A:** No; compare retained-memory growth under identical
   handler loads. Startup, dependency linking and evaluator overhead remain in the measurement.

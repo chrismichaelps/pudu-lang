@@ -25,6 +25,11 @@ not in gaps or after the last end; an overlapping picture, a zero-duration pictu
 size, and an invalid timestamp are refused; and a picture beginning exactly where the previous one ends
 is accepted.
 
+## Grill Log
+
+- **Q:** Why check video timing as exact values? **A:** Timing is compared exactly so that a rounding change in the duration or track data fails the fixture.
+- **Q:** Why does the fixture count held assertions? **A:** The count is fixed at 20 so a removed assertion is visible as a changed total.
+
 ## Referenced by
 
 [[Std Video]] · [[Service Evaluation Spec]]

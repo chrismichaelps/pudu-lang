@@ -41,7 +41,7 @@ capabilityOf      :: TokenKind -> Maybe Capability
 ### Linkage
 
 - **Requires:** [[Parser State]].
-- **Used by:** [[Parser Declaration Function]], [[Parser Type]].
+- **Used by:** Parser Declaration Function, [[Parser Type]].
 
 ## Grill Log
 

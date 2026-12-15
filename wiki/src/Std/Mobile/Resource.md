@@ -62,7 +62,7 @@ Constants: first retry ceiling 500 ms, longest delay 30000 ms, `NEVER` -1, `NO_F
 
 Depends on [[Std Mobile Stream]] for the FETCH, CANCEL and WAKE words, on [[Std Mobile View]] for the `Event` type, and on `Random` for jitter. Consumers: the program, whose loop calls `observe`, `reconcile` and `written` after each event, and [[Std Mobile Events]] through the `Fetched` decoding. The example is [[Native Remote Example]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a pure table with commands? **A:** Every rule can be pinned by fixtures without a network, and the host only executes. _Rejected:_ a host that decides when to retry, which would leave the rules untestable outside a simulator.
 - **Q:** Why full jitter? **A:** Clients that failed together must not retry together.

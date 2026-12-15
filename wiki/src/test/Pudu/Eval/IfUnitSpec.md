@@ -49,7 +49,7 @@ part of this family. Diagnostics cannot stand in for successful evaluation.
 Output capture and evaluator-mode selection restore process state on exceptions.
 An if's checked unit type alone is not treated as proof of its runtime value.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Which behavior is normative? **A:** Ordinary no-else if yields unit on normal completion, matching its checked type and if-let. Branch control transfers and failures are not converted to unit.
 - **Q:** Is comparing tree and compiled results sufficient? **A:** No; both may share the same defect. Every assertion has an explicit expected value, diagnostic or output.

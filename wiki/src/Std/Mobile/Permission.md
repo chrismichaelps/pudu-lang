@@ -21,7 +21,16 @@ Exports:
 - `type Table = { states: Map[Kind, State] }`: the latest state reported for each kind.
 - `check(kinds: &Array[Kind]) -> Bytes`: a commit asking where the kinds stand, without prompting. Each answers `Permissioned(kind, state)`.
 - `request(kind: Kind) -> Bytes`: a commit asking the person to allow the kind. Answers `Permissioned(kind, state)`.
+- `requestMultiple(kinds: &Array[Kind]) -> Bytes`: one commit queueing a request for each kind in order. Hosts present each undecided prompt one at a time.
+- `allKinds() -> Array[Kind]`: every supported kind in declaration order.
 - `settings() -> Bytes`: a commit opening the application's page in the platform's settings.
+- `isBlocked(state: State) -> Bool`: true for Blocked.
+- `canRequest(state: State) -> Bool`: true for NotAsked and Denied, the states in which `request` can still prompt.
+- `isUnavailable(state: State) -> Bool`: true for Unavailable.
+- `allAllowed(held: &Table, kinds: &Array[Kind]) -> Bool`: true when every kind in `kinds` is allowed in `held`.
+- `anyBlocked(held: &Table, kinds: &Array[Kind]) -> Bool`: true when any kind in `kinds` is Blocked in `held`.
+- `missing(held: &Table, kinds: &Array[Kind]) -> Array[Kind]`: the kinds in `kinds` not yet allowed.
+- `blocked(held: &Table, kinds: &Array[Kind]) -> Array[Kind]`: the kinds in `kinds` currently Blocked.
 - `table() -> Table`: a table that knows nothing yet.
 - `recorded(held: Table, kind: Kind, state: State) -> Table`: the table after a report.
 - `status(held: &Table, kind: Kind) -> Option[State]`: the last reported state, or nothing.
@@ -68,7 +77,7 @@ Exports:
 
 Depends on [[Std Mobile Stream]] for the PERMISSIONS, PERMISSION and SETTINGS words. Consumers: [[Std Mobile Events]], which decodes PERMISSIONED with the kind and state tables; [[Std Mobile View]], which carries `Permissioned`; the fixture [[Uses Mobile Permission]]; the example [[Permissions Example]]; and the build check [[Pudu Backend Permissions]], which reads the kinds a program constructs.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why one closed state model across platforms rather than each platform's own names? **A:** A program branches on what it can do with the capability, not on how a platform spelled it. Blocked and Denied separate the two refusals that matter: Denied may be asked again, Blocked only in Settings. Limited covers the partial grants that look like a grant to a program but are not one: some photos or contacts, approximate location and a write-only calendar. Provisional is quiet notifications, which deliver without interrupting and so are usable. _Rejected:_ one boolean per platform, which would hide the difference between asking again and sending the person to Settings.
 - **Q:** Why does the event carry typed values while this module does not import the view? **A:** The event is a view event, so [[Std Mobile View]] must name `Permission.Kind` and `Permission.State`. This module owns the types and the words, so it sits below the view. Importing the view back would form a cycle between the two modules. _Rejected:_ carrying the raw codes in the event and decoding them in the program, which would move the table out of the module that owns it.

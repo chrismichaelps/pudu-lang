@@ -27,6 +27,15 @@ Admit only exact checked signatures; anything else refuses at the call or
 reference. Direct calls and callable bodies share one builder per primitive,
 so they cannot drift. No inference and no fallback to another collection.
 
+## Grill Log
+
+- **Q:** How is a key hashed?
+  **A:** Text, bytes and integers hash by their own bytes. Any other value hashes by the text it shows, so one rule covers every key kind.
+- **Q:** What does an empty store look like?
+  **A:** It is the store built from no pairs, the same value `storeOf` would build from an empty array.
+- **Q:** What happens when an operand never returns?
+  **A:** The call ends before later operands run, as with other direct builtin calls.
+
 ## Referenced by
 
 [[Compiler Lower Body]] · [[Compiler Lower Intrinsic]] · [[Native Indexed Stores]]

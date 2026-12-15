@@ -20,7 +20,9 @@ The kernel first counts the bytes that must be escaped, so the common case retur
 - Otherwise one buffer of the exact final length is allocated and filled in a single forward pass.
 - The part is named `url_encode`; `urlKernelParts` includes it only in programs that call the builtin.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does encoding allocate when nothing needs escaping? **A:** No. The kernel counts the bytes to escape first, so the common case returns the input itself.
 
 Why a kernel: the library version pushed one escape text per byte into an array and joined it, about 7% of the website module page's CPU; returning unchanged text without allocating keeps the common case free. The escape count is taken first, so the escaping case allocates once at its final length.
 

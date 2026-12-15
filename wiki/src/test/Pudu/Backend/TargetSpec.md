@@ -57,7 +57,7 @@ SDK is absent report an explicit skip, as the simulator check does.
 [[Compiler Frame Lowering]], [[Compiler Program]]. Consumed by
 [[Repository Test Runner]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** How do SDK diagnostics run on Linux CI? **A:** Scripted `xcrun` and
   environment control, as the host toolchain tests script `PUDU_CC`.

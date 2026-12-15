@@ -22,7 +22,7 @@ Two-engine parity fixture verifying `Std.Mobile.App` fluent view builders, `Std.
 - Decodes all 6 new events (`Keyboard`, `NetState`, `WsEvent`, `BiometricResult`, `NotifyResult`, `PermState`) and verifies every field.
 - Prints `NEXTGEN_OK` on success.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why verify both fluent builders and raw opcodes/events in one fixture? **A:** Guarantees end-to-end coherence between the high-level DX layer (`Std.Mobile.App`) and the low-level binary protocol (`Std.Mobile.Stream` / `Std.Mobile.Events`).
 

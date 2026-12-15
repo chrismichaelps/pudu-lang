@@ -23,3 +23,7 @@ Interpreter builtins `regexIsMatch` and `regexFindSlots` executing the same RE2-
 
 - **Q:** Why keep both the interpreter builtin and the C11 kernel?
   **A:** Both evaluators and native C11 builds execute `Std.Regex` with identical linear-time $O(N \cdot M)$ semantics and zero divergence.
+
+## Referenced by
+
+[[Pudu.Backend.Runtime.Kernel.Regex]]

@@ -17,3 +17,7 @@ Full-stack production showcase app exercising Pudu Native end-to-end on iOS Simu
 
 - **Q:** Does this app compile and link as a real `ios-simulator-arm64` `.app` bundle with custom icon and launch cleanly on iOS Simulator?
   **A:** Verified end-to-end via `pudu build --target ios-simulator-arm64` and `xcrun simctl install` / `launch`.
+
+## Referenced by
+
+[[Examples Map]]

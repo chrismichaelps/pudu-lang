@@ -3,7 +3,7 @@ type: decision
 status: ACCEPTED
 date: 2026-09-04
 tags: [decision, language, ffi, foreign, bytes]
-aliases: [ADR-0020-handing-a-library-a-run-of-bytes]
+aliases: [ADR-0020-handing-a-library-a-run-of-bytes, ADR-0020 Handing a Library a Run of Bytes]
 ---
 
 # ADR-0020: Handing a Library a Run of Bytes

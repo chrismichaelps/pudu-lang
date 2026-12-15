@@ -52,6 +52,13 @@ dispatch allocation, not a new language runtime or machine-code generator.
   workloads, allocations and diagnostic oracles; remove the experiment if it
   regresses the shared runtime.
 
+## Grill Log
+
+- **Q:** When may a region operation omit threading of the environment?
+  **A:** Only when the complete-region proof holds. Both alternatives keep the same strict outcome boundary, so the proof changes the cost, not the result.
+- **Q:** Does a stopped step run its next operation?
+  **A:** No. A stop is returned without running what follows it, and the success value and the stop are forced to weak head normal form to keep the original sequencing.
+
 ## Referenced by
 
 [[Eval Loop Kernel]] · [[src/Pudu/Eval/_MOC]] · [[Eval Binding Flow Tests]] ·

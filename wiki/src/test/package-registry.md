@@ -37,3 +37,7 @@ See [[architecture/PACKAGES]] · [[Package GitHubIndex]] · [[Package install su
 ## Grill Log
 
 Resolved Grill Log: git runs for real; only GitHub's HTTP API is stood in, so resolution and integrity are tested as shipped.
+
+## Referenced by
+
+[[Package System]] · [[Pudu CLI]] · [[Test Suite Map]] · [[src/test/package-install]]

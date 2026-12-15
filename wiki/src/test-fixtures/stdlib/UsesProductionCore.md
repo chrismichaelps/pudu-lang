@@ -17,7 +17,7 @@ End-to-end interpreter and native parity fixture exercising:
 - `Std.Concurrent.Timer` `sleepCancelable` and drift-free `Ticker`.
 - `Std.Channel` `OneShot`, `Watch`, and `selectTwoWithin`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Keep all outputs deterministic across runs? **A:** Yes — timing tests assert behavioral outcomes (cancelled vs elapsed, tick count) rather than raw wall-clock timestamps.
 

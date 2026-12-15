@@ -36,7 +36,7 @@ Checks, one per `if` of `main`:
 
 Depends on [[Std Mobile Request]], [[Std Mobile Compose]], [[Std Mobile System]], [[Std Mobile Events]] and the byte reader of `Std.ByteOrder`. Its checks mirror the contract that [[pudu-ios-compose]] and [[PuduCompose]] rely on.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why are the times checked as words and not as a round trip? **A:** A round trip passes when a field is written and read in the same wrong order. The exact words fix the high-first order the host expects.
 - **Q:** Why is a malformed COMPLETED detail checked as a stopped stream? **A:** A detail the host never sends means the stream is wrong. The decoder must stop rather than read the value as a cancellation.

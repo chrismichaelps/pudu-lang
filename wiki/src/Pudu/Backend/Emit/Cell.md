@@ -9,11 +9,12 @@ aliases: [Backend Emit Cell]
 
 How one value sits in a cell: its C type and union member, retaining and
 releasing it, rendering it inside an aggregate, member equality, ordering and
-comparability, and the names of per-type helpers. Split out of [[Backend Emit
-Aggregate]] (#556), which re-exports it, so [[Backend Emit Array]] can share it
+comparability, and the names of per-type helpers. Split out of Backend Emit Aggregate (#556), which re-exports it, so [[Backend Emit Array]] can share it
 without a cycle.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Why are the cell helpers kept apart from the aggregate module? **A:** Array can share them without an import cycle, since the aggregate module re-exports this one.
 
 - A move: the functions and their output are unchanged.
 
@@ -36,7 +37,7 @@ handler and owns registration lifetime.
 
 ## Referenced by
 
-[[Backend Emit Aggregate]] · [[Backend Emit Array]]
+Backend Emit Aggregate · [[Backend Emit Array]]
 
 ## BigInt (#800)
 

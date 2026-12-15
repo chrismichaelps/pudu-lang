@@ -4,7 +4,7 @@ path: "@root/packages/pudu/v0.1/android/org/pudu/PuduPlatform.java"
 fidelity: Active
 domain: "[[Pudu Native]]"
 subsystem: "[[Backend]]"
-grammar: "[[grammar/java]]"
+grammar: "grammar/java"
 tags: [module, android, platform, networking, biometrics]
 aliases: [Android Host Platform]
 ---
@@ -29,7 +29,7 @@ Android platform service module invoked from `PuduBridge.java` implementing full
 - Compiles directly against `android.jar` with zero third-party Gradle dependencies.
 - All JNI callbacks dispatch safely via `PuduBridge.deliver` / `PuduBridge.deliverWords`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why use only standard Android SDK classes? **A:** Preserves Pudu's zero-Gradle, single-command APK build pipeline (`javac` + `d8`).
 

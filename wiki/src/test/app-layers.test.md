@@ -14,7 +14,7 @@ modules, duplicate identities, self and multi-module cycles, masked comments and
 report order and long dependency chains. The actual shipped library passes the command's path
 and complete-graph checks. Temporary invalid library roots exercise unsuccessful command output.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Check only the current graph? **A:** No; deliberate defect fixtures prove every refusal.
 - **Q:** Accept a stable success code with missing files? **A:** No; exercise empty and invalid roots.

@@ -14,3 +14,7 @@ Renders Code of Conduct, Contributing, Security, Community, Privacy, and Brand f
 - **Q:** Copy the policies into the view? **A:** No; render the source documents. _Rationale:_ the repository document remains the one text maintainers edit and review.
 
 Resolved Grill Log: preserve one title and source link on every page; the banner contains only the page label, title, and summary.
+
+## Referenced by
+
+[[Website source]]

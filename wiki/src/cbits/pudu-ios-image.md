@@ -59,7 +59,7 @@ Self-test: `PUDU_UI_IMAGE_TEST` waits until every image in the tree has reported
 
 Depends on UIKit, ImageIO, Foundation's URL session, [[iOS Host Events]] for the IMAGED queue, [[pudu_ios_nodes.h]] for the node table, and [[pudu-ios-kinds]] for the kind entry. Included by [[iOS Host Adapter]]. Program side: [[Std Mobile Control]], [[Std Mobile Stream]] and [[Std Mobile Events]]. Asset packaging: [[Backend Toolchain Assets]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why decode at the view's pixel size rather than the file's size? **A:** A photo can be far larger than the screen. Decoding at full size costs memory the view can never show. The thumbnail call decodes straight to the target size, so the full bitmap is never built.
 - **Q:** Why round the size up to a power of two? **A:** A view that resizes by a few points would otherwise decode again for every size. Power-of-two buckets let neighbouring sizes share one cached image.

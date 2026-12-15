@@ -64,3 +64,7 @@ filesystem reads, coinductive proof, caller substitutions or first-wins dispatch
 Requires [[Derive Catalogue]], [[Trait Evidence Matching]], [[Compile Time Limits]],
 [[Type Formation]] and [[Diagnostic Model]]. Referenced by [[Derive Graph]] ·
 [[Type Check Coherence]] · [[Derive Design]] · [[src/_MOC]].
+
+## Referenced by
+
+[[Derive Graph]] · [[Type Check Coherence]] · [[Pudu Module Map]] · [[Module Map]] · [[Pudu Cabal Manifest]]

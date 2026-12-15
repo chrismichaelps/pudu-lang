@@ -46,7 +46,7 @@ false branch, so the differential runner cannot hang on intended divergence.
 Warnings such as W2002 for repeated labels are allowed; compiler errors never
 are. No handmade Core or generated C is used.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Does an if-without-else discard its branch effects? **A:** No; unit-valued bindings and returns run both taken and skipped branches through the interpreter oracle, retaining printing only from the taken branch. Branches end with a genuine unit expression and the repaired interpreter also discards ordinary scalar and Result trailing values.
 - **Q:** May a transfer in a scalar operand be lowered as unit? **A:** No; finite examples put break, continue, and return in scalar contexts and compare the independent interpreter result and output. Nested return operands must preserve the inner transfer before the enclosing return.

@@ -75,7 +75,7 @@ Use `--require-simulator` to make an unavailable simulator a failure, and option
 
 [[Native Mobile Targets]], [[Backend Toolchain Library]], [[iOS App Builds]]. Run on an Apple silicon Mac with an installed iOS runtime.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Use the two-minute tool timeout for a complete app build? **A:** The
   build includes Pudu compilation, SDK probing, C compilation, linking,

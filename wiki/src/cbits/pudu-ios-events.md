@@ -16,7 +16,7 @@ The header provides `pudu_queue(kind, tag, text, detail)`, which appends an even
 
 ## Behavior
 
-- Each queued event is stored in a flat contiguous C ring buffer (`pudu_event_slot`: packed 64-bit `(kind << 32) | tag`, `char *text`, `uint32_t detail`, `uint32_t word_count`, and `uint32_t words[4]`), eliminating per-event `NSArray`/`NSNumber` heap allocations and providing O(1) FIFO push/pop.
+- Each queued event is stored in a flat contiguous C ring buffer (`pudu_event_slot`: packed 64-bit `(kind << 32) | tag`, `char *text`, `uint32_t detail`, `uint32_t word_count`, and `uint32_t words[4]`), eliminating per-event `NSArray`/`NSNumber` heap allocations and providing FIFO push and pop.
 - `pudu_ui_wait` runs the main run loop in the default mode until an event is queued, then hands out the oldest from the ring head.
 - Each queued event holds its 64-bit value (kind in the high 32 bits, tag in the low 32 bits), the text it carries, its detail word, and its word channel. An event without text, detail or words stores an empty text, zero, and no words.
 - `pudu_ui_wait` runs the main run loop in the default mode until an event is queued, then hands out the oldest.
@@ -49,12 +49,12 @@ Measured events, gestured (9), resized (11), insets (17) and fetched (18), carry
 
 Depends on Foundation for the run loop. Included by [[iOS Host Adapter]]. Its values are decoded by [[Std Mobile View]] through [[Std Mobile Host]]. Staged by [[Backend Toolchain App]] and listed in [[Native Toolchain Host Sources]].
 
-## Resolved Grill Log for #935
+### Grill Log (continued)
 
 The list self-test inspects pending Reached events for its tag before it
 queues the stop. The host still delivers events in FIFO order.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a separate header? **A:** The queue is its own responsibility, and the host file must stay within its line budget as list support is added.
 

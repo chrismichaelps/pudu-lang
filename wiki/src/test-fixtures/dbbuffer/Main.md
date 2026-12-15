@@ -20,7 +20,7 @@ messages. Empty-body frames complete without an extra read. Oversized and malfor
 frames close without body reads. Invalid local limits refuse without touching the transport;
 incomplete EOF closes and reports the typed failure.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Gate on elapsed time? **A:** No; exact transport calls prove coalescing without timing noise.
 - **Q:** Substitute the reader too? **A:** No; the real session implementation is the subject.

@@ -45,7 +45,9 @@ drains owned claims by signed address, then counted claims by generation.
 `pudu_foreign_optional_handle` (#935) supplies the address for an optional handle parameter: a null
 pointer for `None`, and for `Some` the address after the same liveness refusal a bare handle receives.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** In what order are library names tried? **A:** The written name, then the versioned spellings when a version is written, then the plain spellings. The name c opens the program itself.
 
 - Resolve each destructor before the producing call, and cache its typed
   pointer so cleanup cannot fail to resolve it.

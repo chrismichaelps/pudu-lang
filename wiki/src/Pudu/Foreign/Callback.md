@@ -47,6 +47,13 @@ result is either void, or a scalar paired with a checked fallback value.
 
 A callback parameter written `work: block Work` crosses as one pointer to a block literal, with passing mode BlockPassing and placement BlockCallback. The block is a stack block (isa `_NSConcreteStackBlock`, no copy or dispose helpers) whose last field is the registration key, and it lives for the foreign call only. A callee that keeps the block copies it with `Block_copy`; the copy carries the key, which is how escaping blocks are copied. The block's invoke receives the block first, so the callback must declare its context first; the checker refuses otherwise with E3063 ("callback X must take its context first to cross as a block"). A late invocation after unregister finds the key retired and answers the fallback.
 
+## Grill Log
+
+- **Q:** Which signatures are checked before any dispatch path runs?
+  **A:** All callback groups are checked at declaration time through `checkCallbackGroups`, so the native and interpreter dispatch paths share one set of positions.
+- **Q:** How is a handle parameter crossed?
+  **A:** Always borrowed. The callback never takes ownership of a handle passed in from native code.
+
 ## Referenced by
 
 [[src/Pudu/Foreign/_MOC]] · [[Type Check Foreign]] · [[Foreign Callback Delivery]]

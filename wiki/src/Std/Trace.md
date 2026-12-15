@@ -21,7 +21,7 @@ W3C Trace Context Level 1 (`traceparent`) generation, parsing, formatting, and c
 - `newTrace(sampled: Bool) -> Result[Context, TraceError]` — CSPRNG trace & span IDs via `Random.secureBytes`.
 - `childSpan(parent: &Context) -> Result[Context, TraceError]`
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Accept uppercase hex in `traceparent`? **A:** No — W3C Trace Context §3.2 requires lowercase hex only.
 

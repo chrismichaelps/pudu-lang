@@ -56,7 +56,7 @@ The platform names are read from the const table `PLATFORMS` of type `Map[Str, P
 
 Depends on [[Std Mobile Stream]] for the DEVICE, NETWORK and AWAKE instructions, and on the event decoders of [[Std Mobile Events]] for DESCRIBED and NETWORKED. Consumers: [[Std Mobile View]], which carries the `Described(UInt32, Device.Facts)` and `Networked(Device.Link)` cases; the iOS host [[pudu-ios-device]]; the Android host [[PuduDevice]]; the example [[About Example]]; and the fixture [[Uses Mobile Device]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why one request for the facts rather than constants read at launch? **A:** The language, time zone and text scale change while the app runs. The program asks again when it returns to the foreground, so its view of the device is current without a watcher for each value.
 - **Q:** Why a text of lines plus a detail word rather than a new record encoding? **A:** The answer reuses the existing text and detail event channel. No field can contain a newline on either platform, so five lines split without ambiguity. _Rejected:_ a binary record, which would need a second decoder on each host.

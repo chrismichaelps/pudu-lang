@@ -24,6 +24,11 @@ Resolved Grill Log (#828): guarded lookup retains a map across argument
 rebinding. Guarded insertion checks the key after receiver, key and value
 effects finish in that order.
 
+## Grill Log
+
+- **Q:** Why are keyed refusals listed beside successes? **A:** A missing key must refuse rather than return a default, so both outcomes are pinned together.
+- **Q:** Why is the key order checked? **A:** A map or set must hold its keys in a defined order, so the programs print the keys in that order.
+
 ## Referenced by
 
 ## Cases

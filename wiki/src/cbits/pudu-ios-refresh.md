@@ -50,7 +50,7 @@ The header provides:
 
 Depends on UIKit for `UIRefreshControl` and the scroll view, on [[pudu_ios_nodes.h]] for `pudu_node_id`, `pudu_node_scrolls` and the node table, on [[iOS Host Events]] for the queue and the pre-wait hook, on [[Std Mobile Stream]] for the REFRESH spelling and on [[Std Mobile Events]] for REFRESHED. Included by [[iOS Host Adapter]], which dispatches REFRESH to `pudu_do_refresh`. The program side is [[Std Mobile View]], whose `Refreshing` wrapper writes REFRESH for its node.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why stop an unanswered pull at the next wait? **A:** That is the first moment the program has handled the report; if it did not ask to refresh, nothing else will ever end the indicator.
 - **Q:** Why does a flag of 0 not end a pull that is still unanswered? **A:** The program has not yet read the report that started it. Ending the indicator at once would hide the pull from the program before it can answer, so the hook ends it at the next wait instead.

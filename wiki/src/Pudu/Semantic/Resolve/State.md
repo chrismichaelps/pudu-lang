@@ -25,6 +25,13 @@ No source loading, global state, typing, import projection or diagnostics policy
 - **Q:** Grow the context beyond its size boundary? **A:** Extract this cohesive pure state/action responsibility while retaining the abstract facade. No new effect or state ownership is introduced.
 - **Q:** Store qualifier spellings? **A:** No; use resolved identities so ordinary shadows and selected exports remain values.
 
+## Grill Log
+
+- **Q:** Are symbol identities reused within one resolution?
+  **A:** No. Symbol IDs are monotonic, and the initial root frame is set once in `initialState`, so an identity always names one symbol.
+- **Q:** Does this state own diagnostic ordering?
+  **A:** No. Scope cleanup and diagnostic ordering stay with the resolve context; this record only holds the invocation's data.
+
 ## Referenced by
 
 [[Resolve Context]] · [[src/pudu-cabal|Pudu Package Manifest]] · [[src/Pudu/Semantic/_MOC]]

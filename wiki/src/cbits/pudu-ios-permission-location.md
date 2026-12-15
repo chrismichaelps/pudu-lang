@@ -64,7 +64,7 @@ static void pudu_location_always_request(pudu_answer answer) // PUDU_PERMISSION_
 
 Depends on CoreLocation, for `CLLocationManager`, its delegate protocol and the authorization and accuracy states, and on the answer and state codes that [[pudu-ios-permission]] defines before including this header. Included only by [[pudu-ios-permission]]. The location kinds' table entries live there. Program side: [[Std Mobile Permission]]. Build side: [[Pudu Backend Permissions]], which sets the compile flags and the CoreLocation framework for each kind.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does a fresh location manager's status wait for its first report or half a second? **A:** A new manager can read not-determined for a decision the person already made, until the location service loads its record. Reading the status earlier reports a prompt that will never appear, and the screen stays at checking. Waiting for the first report, with a half-second bound for a manager that never reports, gives an answer in both cases. _Rejected:_ reading the status at once, which gave the stale not-determined state.
 - **Q:** Why does a decided kind report at once, even when the application is not active? **A:** A system prompt left over from an earlier application can keep this application inactive. A request for a kind already decided never needs a prompt, so holding it for the active period left the request unanswered and the screen at checking. Only an undecided kind needs the prompt, so only it waits for the active period.

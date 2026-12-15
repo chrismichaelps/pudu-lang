@@ -3,7 +3,7 @@ type: decision
 status: ACCEPTED
 date: 2026-09-01
 tags: [decision, stdlib, hashing, collections]
-aliases: [ADR-0015-hash-contract-and-hash-map]
+aliases: [ADR-0015-hash-contract-and-hash-map, ADR-0015 Hash Contract and Hash Map]
 ---
 
 # ADR-0015: Hash Contract and Hash Map

@@ -20,7 +20,7 @@ the loaded state when the request resolves. An error keeps the next-page link av
 When the next-page link has keyboard focus, it stays visible during the request. On the last page,
 focus moves to the first appended result before the link is removed.
 
-See [[architecture/PACKAGES]] · [[website View Packages Catalog]] · [[website Package Discussion]].
+See [[architecture/PACKAGES]] · [[website View Packages Catalog]] · [[Website Package Discussion]].
 
 ## Grill Log
 
@@ -29,3 +29,7 @@ See [[architecture/PACKAGES]] · [[website View Packages Catalog]] · [[website 
 
 Resolved Grill Log: subsequent pages are ordinary URLs and the browser enhancement never owns
 the only route to more results.
+
+## Referenced by
+
+[[Website source]]

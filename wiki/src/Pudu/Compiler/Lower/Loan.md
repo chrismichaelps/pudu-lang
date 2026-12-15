@@ -13,7 +13,9 @@ specialization path as a runtime alternative.
 
 ## Purpose and interface
 
-Export lowerLoanedBody, loanedReturn, loanedValue and lowerLoanedCall.
+Export lowerLoanedBody, loanedReturn, loanedValue and lowerLoanedCall, together with
+`Callee`, `Operand`, `closeLoaned`, `loanedType`, `lowerLoanedOperands`, `valueSignature`
+and `withLoanedParameters`.
 lowerLoanedBody records the loaned parameter locals in the state, lowers the
 body through the lowerer it is given (plain or defaulted), and makes the
 trailing result the tuple of the result and each loaned local; the
@@ -83,6 +85,15 @@ Build foreign calls from the same held-operand traversal as language calls. The 
 ## Resolved Grill Log for #877 — Post-call settlement
 
 A foreign call checks its captured report after the ordered stores and before reading the result.
+
+## Grill Log
+
+- **Q:** How does a loaned parameter reach the caller?
+  **A:** By copy-in and copy-out. The argument is copied in, and the final value is stored back through the lent place after the call returns, in parameter order.
+- **Q:** What happens to the finals when the function's value never arrives?
+  **A:** Nothing answers. A value that never arrives leaves no value beside the finals, so a diverging body does not write back a stale copy.
+- **Q:** Where is a failure in a lent operand reported?
+  **A:** A lent receiver fails at the key that chose it, as reading that element as a value does. A lent argument fails at its root, as a store does.
 
 ## Referenced by
 

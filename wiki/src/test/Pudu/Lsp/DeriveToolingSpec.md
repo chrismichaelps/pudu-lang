@@ -25,3 +25,7 @@ completion after `variant.` and `field.` in the template offers the metadata mem
 ## References
 
 [[Lsp Analysis]] · [[src/_MOC]]
+
+## Referenced by
+
+[[Test Suite Map]]

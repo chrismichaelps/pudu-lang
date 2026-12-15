@@ -3,7 +3,7 @@ type: module
 path: "@root/src/Pudu/Semantic/ScopeIndex.hs"
 fidelity: Active
 domain: "[[Compilation Artifact]]"
-subsystem: "[[Semantic Analysis]]"
+subsystem: "Semantic Analysis"
 grammar: "[[grammar/haskell]]"
 depth_score: 0.6
 depth_status: MEDIUM

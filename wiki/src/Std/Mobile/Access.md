@@ -68,6 +68,11 @@ Depends on no other Std Mobile module. Consumers: [[Std Mobile View]], whose `Ac
 - **Q:** Why a trait set rather than one role? **A:** Platforms combine traits, so a control can be both a header and a button. A single role would lose one of them. _Rejected:_ one role sum.
 - **Q:** Why is the bit order fixed in the module? **A:** The mask is part of the wire, so the order is the contract between the program and the host. A reordering would change which trait each bit names, and the change would pass every check that compares a whole mask.
 
+## Grill Log
+
+- **Q:** Are newer accessibility traits applied on older systems?
+  **A:** No. `SupportsZoom` and `ToggleButton` are announced only on iOS 17 or later and are ignored on earlier systems.
+
 ## Referenced by
 
 [[src/Std/_MOC]] · [[Std Mobile View]] · [[Std Mobile Stream]] · [[iOS Host Access]] · [[Native iOS Capabilities Delivery]]

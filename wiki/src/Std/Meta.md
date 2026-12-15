@@ -30,7 +30,7 @@ runtime implementation. The complete integration must eliminate every descriptor
 and accessor before evaluation, implement rank-polymorphic build callbacks and
 Result construction, and refuse any surviving reflection.
 
-`collect[T](each)` and `variant.collect(each)` answer an array of what `each` answers per field, leaving out `None`. `Variant` also answers `positional`, true for positional and unit payloads.
+`collectT` and `variant.collect(each)` answer an array of what `each` answers per field, leaving out `None`. `Variant` also answers `positional`, true for positional and unit payloads.
 
 ## Algorithm and boundaries
 

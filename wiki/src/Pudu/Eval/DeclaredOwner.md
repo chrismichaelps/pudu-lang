@@ -20,3 +20,7 @@ Owns the method-key owner of a declared record or sum whose name a built-in valu
 - **Why its own module?** `Operator.Access`, `TypeWitness`, `Install`, `Loop` and `Call.Path` all use it. `TypeWitness` sits below `Operator.Access`, so the key has to live beneath both.
 
 Backlinks: [[Eval Install]], [[Eval Loop]], [[Eval Type Witness]].
+
+## Referenced by
+
+[[Eval Call Path]] · [[Eval Install]] · [[Eval Loop]] · [[Eval Operator Access]] · [[Eval Type Witness]] · [[Evaluator Module Map]]

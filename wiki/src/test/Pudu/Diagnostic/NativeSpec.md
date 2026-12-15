@@ -11,7 +11,10 @@ Export nativeDiagnosticProperties. All six failure constructors must preserve
 their code, Error severity, nonempty source span, complete caller detail and
 correct optional help. Plain rendering must retain the source column and code.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does the diagnostic contract need a compiler run? **A:** No; constructor values and their user-facing rendering are checked directly, and no native execution support is inferred.
+- **Q:** Is the E6001 guidance pinned? **A:** Yes; the interpreter command and the location-specific rewrite guidance are both pinned.
 
 Use one Unicode source and a nonzero span, plus multiline compiler output.
 Check values and user-facing rendering; do not run a compiler or infer native

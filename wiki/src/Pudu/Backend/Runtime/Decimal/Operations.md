@@ -25,7 +25,9 @@ display, and the helpers behind each `CoreDecimalMethod`.
 - `toInt` is offered only for a whole number an Int can hold (#803).
 - A rounding code 0 to 5 names its mode; any other is half-even.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** How is the nearest binary64 value chosen? **A:** It is built from its bits with round-half-to-even and a sticky bit, with no libm call.
 
 - **Q:** Evidence? **A:** 661 binary64 edge cases (exact 2^-1075 ties,
   halfway points, overflow) and 20,000 fuzzed parses against the port, under

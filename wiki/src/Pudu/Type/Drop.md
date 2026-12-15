@@ -3,7 +3,7 @@ type: module
 path: "@root/src/Pudu/Type/Drop.hs"
 fidelity: Active
 domain: "[[Ownership]]"
-subsystem: "[[Type Checker]]"
+subsystem: "Type Checker"
 grammar: "[[grammar/haskell]]"
 tags: [module, ownership, type]
 aliases: [Type Drop]
@@ -72,6 +72,13 @@ if no written constructor uses that variant.
   declaration's parts are written in its own parameters; only the use knows
   the arguments. _Rationale:_ one substitution rule serves patterns, fields
   and payloads.
+
+## Grill Log
+
+- **Q:** Which declaration of `Drop` runs at the end of ownership?
+  **A:** Only the prelude's. A module-local type named `Drop` is not the trait, so its implementation never runs as a destructor.
+- **Q:** Which nominal types count as needing drop?
+  **A:** A type that implements `Drop`, or one that stores a value whose type needs drop. Wired-in types are judged by their arguments, since those are what they store.
 
 ## Referenced by
 

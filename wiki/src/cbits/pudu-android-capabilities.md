@@ -71,7 +71,7 @@ hint, value and actions reach), [[Native Android Activity]] (the activity whose
 views these handlers reach through the bridge), [[Std Mobile Stream]] (the
 instruction numbering both hosts share).
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does the C side read the stream and hand typed arrays to Java instead of
   building the views itself?
@@ -84,3 +84,7 @@ instruction numbering both hosts share).
   **A:** A stream that carries an unknown material or haptic code comes from a program
   built against a different runtime. Ignoring the code would hide that mismatch, so
   the handler reports it as a stream defect, the same as the iOS host does.
+
+## Referenced by
+
+[[src/cbits/_MOC]] · [[Android Host]]

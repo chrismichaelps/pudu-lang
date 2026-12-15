@@ -47,7 +47,7 @@ typeArgumentName :: Located TypeSyntax -> Text
 
 ### Linkage
 
-- **Requires:** [[Eval Env]], [[Eval Value]], [[Eval Loop]], [[Eval Operator]], [[Eval Install]], [[Frontend Syntax Tree]].
+- **Requires:** [[Eval Env]], [[Eval Value]], [[Eval Loop]], [[Eval Operator]], [[Eval Install]], Frontend Syntax Tree.
 - **Consumed by:** [[Eval Call]].
 
 ## Algorithm

@@ -33,11 +33,11 @@ Property tests of [[Backend Toolchain Assets]]: which files an application carri
 
 Depends on [[Backend Toolchain Assets]] and the QuickCheck and temporary-directory packages. Run by the backend test group of [[Main]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why check each refusal separately? **A:** Each refusal is a different rule. A test with one bad name would pass if a different rule caught it, so each name and the link are checked alone.
 - **Q:** Why check the staged path as well as the listing? **A:** A listing can be right while staging writes the wrong name, which would load on one platform only.
 
 ## Referenced by
 
-[[src/test/_MOC]] · [[Backend Toolchain Assets]] · [[Native Images Delivery]]
+src/test/_MOC · [[Backend Toolchain Assets]] · [[Native Images Delivery]]

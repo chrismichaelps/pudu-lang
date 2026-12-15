@@ -40,6 +40,13 @@ quiescent counts must return to zero after both outcomes.
 - **Q:** Infer disposal from an operation refusing a token? **A:** No; also assert exact table counts.
 - **Q:** Register only an unused local property list? **A:** No; register with the executable coordinator.
 
+## Grill Log
+
+- **Q:** Is disposal allowed during constant evaluation?
+  **A:** No. The source cases require E7009 for disposal during constant evaluation, so a folded constant cannot release a resource.
+- **Q:** Does a passing test establish a lifetime guarantee?
+  **A:** No. The page's algorithm states that these tests infer no capacity or formal lifetime guarantee.
+
 ## Referenced by
 
 [[Eval Test Coordinator]] · [[Eval Concurrent]] · [[src/_MOC]]

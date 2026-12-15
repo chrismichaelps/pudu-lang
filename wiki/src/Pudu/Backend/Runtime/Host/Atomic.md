@@ -32,7 +32,9 @@ Exports `hostAtomicParts :: [(Text, [Text], [Text])]` providing:
   `pudu_host_wait` / `pudu_host_changed` so it never deadlocks with Pudu's cooperative run gate.
 - Both register `atexit` cleanup handlers so undisposed handles never leak in counted runs.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does the read-write lock favour readers? **A:** No. It is writer-preference, so a waiting writer blocks new readers.
 
 - **Q:** Use `pthread_rwlock_t` or gate-integrated writer-preference `RwLock`? **A:** Gate-integrated
   writer-preference `RwLock`, matching `pudu_host_mutex`, because blocking on an OS lock while
@@ -43,4 +45,4 @@ Exports `hostAtomicParts :: [(Text, [Text], [Text])]` providing:
 
 ## Referenced by
 
-[[Backend Runtime Host]] · [[Std Sync]]
+Backend Runtime Host · [[Std Sync]]

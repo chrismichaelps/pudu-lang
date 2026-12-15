@@ -3,7 +3,7 @@ type: decision
 status: ACCEPTED
 date: 2026-09-03
 tags: [decision, language, ffi, foreign, unsafe]
-aliases: [ADR-0018-calling-a-library-written-elsewhere]
+aliases: [ADR-0018-calling-a-library-written-elsewhere, ADR-0018 Calling a Library Written Elsewhere]
 ---
 
 # ADR-0018: Calling a Library Written Elsewhere

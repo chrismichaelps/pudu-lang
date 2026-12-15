@@ -19,3 +19,7 @@ A user derive builds records and sums through Result callbacks, with an early re
 ## References
 
 [[Derive Library Spec]] · [[Derive Design]] · [[src/_MOC]]
+
+## Referenced by
+
+[[Module Map]] · [[Test Fixtures Map]]

@@ -34,3 +34,7 @@ See [[architecture/PACKAGES]] · [[website View Packages Frame]].
   button needs no disclosure.
 
 Resolved Grill Log: release facts come from the immutable registry document; the view does not infer a version from a mutable GitHub tag.
+
+## Referenced by
+
+[[src/website/View/MarkdownHtml]] · [[Website source]]

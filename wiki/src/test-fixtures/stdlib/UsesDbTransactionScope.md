@@ -20,7 +20,7 @@ Saved handles after success and failure are refused as `expired`, including dire
 and the backend invocation count cannot change. Concurrent query and execute callbacks track active
 commands while yielding; their peak must be one and all commands must finish.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Count assertions without comparing exact results? **A:** No; assert results and counters.
 - **Q:** Require a live remote database for the scope test? **A:** No; the client seam isolates

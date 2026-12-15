@@ -13,7 +13,9 @@ missing standard descriptors into the locked runtime's queue/control-pipe
 endpoint types as resolved in Native Output Results. Descriptors and their
 flags belong to the process and the OS closes them on process exit.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Who closes the standard descriptors? **A:** The OS does, on process exit. The runtime projects missing descriptors but does not close them.
 
 - Check inherited descriptors with fcntl; only EBADF means missing. Preserve
   every valid inherited endpoint, including read-only output descriptors.

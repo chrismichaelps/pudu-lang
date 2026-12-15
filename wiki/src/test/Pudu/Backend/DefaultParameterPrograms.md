@@ -35,6 +35,11 @@ interpreter reads them in the caller's module.
 An omitted argument widens an implementing record to the declared dynamic
 parameter. The program calls the function directly and through its value.
 
+## Grill Log
+
+- **Q:** Why are only literal defaults covered? **A:** A default that names another module's constant is read in the caller's module by the interpreter, so only literals give one agreed result.
+- **Q:** Why are runtime failures listed separately? **A:** A default that cannot be used must refuse at the call, which is a separate outcome from a valid default.
+
 ## Referenced by
 
 [[Native Default Parameters]] · [[src/Pudu/Backend/_MOC]]

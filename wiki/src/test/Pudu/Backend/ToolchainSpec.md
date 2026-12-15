@@ -45,7 +45,7 @@ successful timeout assertion without an outer watchdog, and no swallowed
 cancellation. The watchdog exceeds the documented cleanup allowance while
 remaining short enough to expose the original indefinite wait regression.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does the compiler-exits test expect a timeout? **A:** Its child
   still owns stdout/stderr, so capture has not finished. Only process exit

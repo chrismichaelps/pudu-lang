@@ -9,8 +9,7 @@ aliases: [Backend Record Programs]
 
 ## Purpose and interface
 
-Export recordSuccessPrograms and recordRefusalPrograms, run by [[Backend
-Native Tests]] and, for successes, [[Backend Text Leak Tests]].
+Export recordSuccessPrograms and recordRefusalPrograms, run by [[Backend Native Tests]] and, for successes, [[Backend Text Leak Tests]].
 
 ## Coverage
 

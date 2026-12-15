@@ -13,7 +13,7 @@ row order with logical extent2x3, resized4x6 bounds and a2x device transform, an
 when no frame exists. Restore the previous graphics context and release owned buffers/context.
 No window server interaction or screen capture is needed for this deterministic test.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Test a copied transform? **A:** No; link and invoke the real native adapter/view.
 - **Q:** Use a symmetric image? **A:** No; distinct rows and columns expose reversal/channel errors.

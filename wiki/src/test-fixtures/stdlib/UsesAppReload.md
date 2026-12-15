@@ -15,7 +15,7 @@ validators and preserved protective headers. Unrelated, unsuccessful, binary, co
 and HEAD answers remain exact. Assert script polling and timeout behavior without a live socket.
 The protocol suite executes this fixture through both evaluators.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Infer success from a positive count? **A:** No; every failed invariant names itself.
 - **Q:** Treat middleware checks as a live-page proof? **A:** No; exercise watched saves separately.

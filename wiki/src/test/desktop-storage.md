@@ -14,7 +14,7 @@ root, invoke write and read phases in separate processes, retain their output lo
 phase-specific completion markers. Temporarily set LOCALAPPDATA for child admission only and
 restore the previous value in finally.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** What separates process reopening from browser memory reuse? **A:** Each successful
   harness phase proves that the browser processes hosting its views have exited. Require the

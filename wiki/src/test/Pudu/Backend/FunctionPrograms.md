@@ -33,7 +33,7 @@ The existing differential harness owns compiling, executing, and comparing
 stdout, stderr, status, and C warnings. The corpus exports only named programs
 and introduces no independent runner or skip path.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why split the corpus? **A:** The execution harness already approaches the 500-line ceiling. Data belongs in one bounded module, while compiler/toolchain control stays in its existing owner.
 - **Q:** Are depth constants duplicated? **A:** No; source recursion arguments derive from `callDepthLimit`, so a limit change still tests the boundary and its successor.

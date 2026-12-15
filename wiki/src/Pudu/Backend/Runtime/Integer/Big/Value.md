@@ -34,7 +34,9 @@ holds only the functions it reaches.
 A size that cannot be allocated, a magnitude whose limb count overflows a
 size, or a shift whose limb count does so ends in `pudu_memory_failure`.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Why is each BigInt function its own part? **A:** So a program holds only the functions it reaches, rather than the whole carrier.
 
 - **Q:** Sign-magnitude or two's complement? **A:** Sign-magnitude; only
   the bit operations need the pattern, and they build it for the operation.

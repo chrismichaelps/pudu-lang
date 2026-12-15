@@ -11,7 +11,9 @@ Export the family's runtime parts and their prerequisites.
 
 Open files behind their tokens: readers, writers and appenders, chunked reads and writes, flushing and closing.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does token numbering restart when the table empties? **A:** No. Numbering goes on, and a rebuilt table is sized for the next token rather than a fixed first size.
 
 A token names a slot; a closed or unknown token refuses with the interpreter's words.
 The table goes with its last open handle while the numbering goes on, so a

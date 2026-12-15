@@ -3,7 +3,7 @@ type: decision
 status: Accepted design; implementation pending
 date: 2026-11-05
 tags: [decision, semantics, calls, conformance]
-aliases: [Callee First Call Evaluation]
+aliases: [Callee First Call Evaluation, ADR-0026 Evaluate the callee before supplied arguments]
 ---
 # ADR-0026 — Evaluate the callee before supplied arguments
 

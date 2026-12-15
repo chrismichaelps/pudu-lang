@@ -70,6 +70,15 @@ existing reporting paths.
 A callback token can return from an ordinary lowered function as its nominal
 native scalar.
 
+## Grill Log
+
+- **Q:** Where does an argument-free entry invocation stop?
+  **A:** At the first required entry parameter. Only parameters with defaults may be omitted before that point.
+- **Q:** When are entry defaults bound?
+  **A:** Before the body or any task captures them, and each sees only the parameters before it.
+- **Q:** What does an async function return from its lowered body?
+  **A:** A task. Nothing runs until an await. Its owned parameters pass to the task, which drops them when it ends, so the caller does not drop them after the call.
+
 ## Referenced by
 
 [[Compiler Lower Body]] · [[src/Pudu/Compiler/_MOC]] · [[Pudu Cabal Manifest]]

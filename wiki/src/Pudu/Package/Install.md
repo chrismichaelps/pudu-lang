@@ -28,3 +28,7 @@ See [[architecture/PACKAGES]].
 - **Q:** Trust a cached checkout when copying? **A:** No; the copy's digest must equal the lock's. _Rationale:_ the cache is shared by every project and may be damaged. _Rejected:_ trusting the cache.
 
 Resolved Grill Log: behaviour covered by `test/Pudu/PackageSpec.hs`.
+
+## Referenced by
+
+[[src/Pudu/_MOC]]

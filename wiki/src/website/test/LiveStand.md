@@ -17,9 +17,14 @@ missing-catalogue state.
 Resolved Grill Log: entity tags are computed from the body rather than stored, so changing a body in
 a test changes its tag exactly as GitHub's would.
 
+## Grill Log
+
+- **Q:** How are entity tags produced by the stand-in? **A:** They are computed from each body rather than stored, so a changed body changes its tag as GitHub's would.
+- **Q:** Can a test remove the catalogue asset? **A:** Yes, to exercise the missing-catalogue state.
+
 ## Referenced by
 
-[[website live pages suite]] · [[website live packages suite]] · [[website/_MOC]]
+[[website live pages suite]] · [[website live packages suite]] · website/_MOC
 
 `edge` answers the function's quiet [[website App Dynamic]] application over an [[website Edge]], so the
 live pages suite renders through the mediator as the function does.

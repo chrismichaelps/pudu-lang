@@ -58,7 +58,7 @@ failDecode :: Decode a
 ## Linkage
 
 - **Requires:** [[Source]].
-- **Consumed by:** [[Syntax Tree]], [[Located Syntax]], [[Syntax Name]], [[Compiler Cache]].
+- **Consumed by:** [[Syntax Tree]], Located Syntax, [[Syntax Name]], [[Compiler Cache]].
 
 ## Negative Logic (Prohibited Paths)
 

@@ -12,7 +12,7 @@ Run nested by-value foreign calls against the C++ fixture. The entry returns
 the number of checks that hold. It covers homogeneous floating records, mixed
 alignment, nested tail padding in an argument and result, and output slots.
 
-## Resolved Grill Log
+## Grill Log
 
 Use a Float64 and UInt8 in the inner struct, with another UInt8 after it in
 the outer struct. The trailing field crosses at the end of the complete inner

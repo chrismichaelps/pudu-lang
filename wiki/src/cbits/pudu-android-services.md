@@ -14,6 +14,8 @@ aliases: [pudu-android-services]
 
 Private service handlers of the Android host (#989), included once by the Android host translation unit `pudu_android_host.c`. It realizes eleven instructions of [[Std Mobile Stream]]: NOTIFY (63), UNNOTIFY (64), AUTHENTICATE (65), BROWSE (66), SPEAK (67), HUSH (68), BATTERY (69), BRIGHTNESS (70), ORIENTATION (71), SENSE (72) and PICK_IMAGE (73). The numbering is shared with the iOS host ([[pudu-ios-notify]], [[pudu-ios-media]]). The platform work is done on the main thread by [[PuduNotify]], [[PuduAuth]], [[PuduMedia]] and [[PuduDevice]], each reached through [[PuduBridge]]. Routes are registered beside those of [[pudu-android-routes]].
 
+Also declared in the header, without a separate entry: `pudu_do_schedule_note`, `pudu_do_unnotify`, `pudu_do_authenticate`, `pudu_do_browse`, `pudu_do_speak`, `pudu_do_hush`, `pudu_do_battery`, `pudu_do_brightness`, `pudu_do_orientation`, `pudu_do_sense`, `pudu_do_pick_image`, `pudu_do_load`, `pudu_do_media`, `pudu_do_audio`, `pudu_do_dismiss_keyboard`, `pudu_do_back`, `pudu_do_pick_contact`, `pudu_do_pick_document`, `pudu_do_take_photo`, `pudu_do_record`, `pudu_do_badge`, `pudu_do_secure`, `pudu_do_brief_toast`, `pudu_seconds`, `pudu_do_share_file`, `pudu_do_review`, `pudu_do_add_event`, `pudu_do_compose_mail`, `pudu_do_compose_message`.
+
 ## Behavior
 
 - Each handler reads its request whole, checks it, and only then calls [[PuduBridge]]. A refused request never reaches the platform.
@@ -36,9 +38,9 @@ Private service handlers of the Android host (#989), included once by the Androi
 
 ## Dependencies and consumers
 
-Depends on [[pudu_android_events.h]] for the queue, on [[pudu_android_jni.h]] for `pudu_bridge`, `pudu_static` and `pudu_checked`, and on [[pudu-android-routes]] for the shared request conventions. Consumers: the Android host translation unit [[pudu_android_host.c]], which includes this header, and the Java classes [[PuduNotify]], [[PuduAuth]], [[PuduMedia]], [[PuduDevice]] and [[PuduBridge]]. The iOS counterparts are [[pudu-ios-notify]], [[pudu-ios-media]] and [[pudu-ios-device]].
+Depends on pudu_android_events.h for the queue, on pudu_android_jni.h for `pudu_bridge`, `pudu_static` and `pudu_checked`, and on [[pudu-android-routes]] for the shared request conventions. Consumers: the Android host translation unit [[pudu_android_host.c]], which includes this header, and the Java classes [[PuduNotify]], [[PuduAuth]], [[PuduMedia]], [[PuduDevice]] and [[PuduBridge]]. The iOS counterparts are [[pudu-ios-notify]], [[pudu-ios-media]] and [[pudu-ios-device]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why do the checks live in the header rather than in the platform class? **A:** A defect must be refused before anything changes. The platform side receives only values it can apply, so a refused request leaves the schedule, the window and the sensors as they were.
 - **Q:** Why is one request one answer on Android as on iOS? **A:** A program waiting on a tag must always be released. Each handler reports exactly one answer under its tag, including a cancelled prompt.

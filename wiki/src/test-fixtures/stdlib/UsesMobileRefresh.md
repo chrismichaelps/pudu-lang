@@ -37,7 +37,7 @@ Checks:
 
 Depends on [[Std Mobile View]], [[Std Mobile Stream]], [[Std Mobile Events]] and [[Std Mobile Scene]]. Its checks mirror the contract that [[Native Refresh Example]] and [[pudu_ios_refresh.h]] rely on.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Check bytes or summaries? **A:** Exact words, as for [[Uses Mobile View]]. A summary such as "contains a REFRESH" would pass a wrong node id or a wrong flag.
 - **Q:** Why check the flag and the tag separately? **A:** A change to only one of them must write exactly its own REFRESH; a combined check would hide a commit that rewrote both.

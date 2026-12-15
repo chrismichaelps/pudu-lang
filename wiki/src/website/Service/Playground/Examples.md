@@ -17,3 +17,12 @@ it can run: the HTTP example dispatches requests to its router without opening a
 `test/docs-examples.py` runs each one with `pudu run --confined`, exactly as the sandbox does.
 
 Resolved Grill Log: a directory with no examples stops the site from starting.
+
+## Grill Log
+
+- **Q:** Are examples whose work a confined run refuses shown? **A:** Yes, through what a confined run can execute; the HTTP example dispatches to its router without opening a port.
+- **Q:** Does a missing example directory stop the site? **A:** Yes; the site cannot start without its examples.
+
+## Referenced by
+
+[[website Site]]

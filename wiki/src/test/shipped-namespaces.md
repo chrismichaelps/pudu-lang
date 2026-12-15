@@ -28,7 +28,10 @@ Invariants: the gate reads the source policy lines and runs the compiler, and it
 
 A directory outside `SHIPPED`, a glob that installs an extra namespace, or a policy line that admits a second root fails the assertion and names the offending entry. If the setup import of `Std.Option` does not check cleanly, the gate fails before the refusal is tested, so a broken setup cannot pass as a refusal. A missing executable argument exits 2 before any file is read.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Can a directory alone ship a namespace? **A:** No; admitting one is an edit to SHIPPED and the two policy lines, made in review.
+- **Q:** Does a planted module prove the refusal? **A:** Yes; the policy refuses it, not merely that no directory exists.
 
 Resolved Grill Log: a directory alone must never ship a namespace; admitting one is an edit to `SHIPPED` and the two policy lines, made in review. The planted module proves the policy refuses it, not merely that no directory exists.
 

@@ -31,3 +31,7 @@ See [[Package snapshot generator]] · [[Package snapshot GitHub client]].
   to a branch change nothing a package page shows; a new or moved tag does.
 
 Resolved Grill Log: a missing or unreadable cache means a full build, never a failure.
+
+## Referenced by
+
+[[Package System]] · [[Website source]] · [[Website Package Snapshot Generator]] · [[src/website/scripts/packages/github]]

@@ -25,6 +25,12 @@ Exports:
 - `settled(state: &State, config: &Config) -> Bool`: whether position and velocity are both within `precision`
 - `milli(value: Float64) -> Int32`: rounds a `Float64` into fixed-point milli-units for `Stream.transform`
 - `permille(value: Float64) -> UInt32`: clamps `0.0..1.0` into `0u32..1000u32` for `Stream.opacity`
+- `type Curve = Linear | EaseIn | EaseOut | EaseInOut`: timing curve kinds for `ease`.
+- `type Extrapolate = Extend | Clamp | Identity`: how `interpolate` behaves outside its input range.
+- `type DecayState = { value: Float64, velocity: Float64 }`: live state of an inertial decay animation.
+- `ease(curve: Curve, t: Float64) -> Float64`: evaluates `curve` at progress `t`, clamped to `[0.0, 1.0]`.
+- `interpolate(value: Float64, inMin: Float64, inMax: Float64, outMin: Float64, outMax: Float64, mode: Extrapolate) -> Float64`: maps `value` from `[inMin, inMax]` to `[outMin, outMax]`, extrapolating outside the input range according to `mode`.
+- `stepDecay(state: &DecayState, deceleration: Float64, dtSeconds: Float64, precision: Float64) -> DecayState`: advances an inertial decay, snapping velocity to `0.0` once it is within `precision`.
 
 ## Invariants
 
@@ -41,7 +47,7 @@ Exports:
 
 Depends only on core arithmetic and integer conversion. Consumed by mobile applications animating GPU transforms and opacity through [[Std Mobile Stream]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why semi-implicit Euler with 120 Hz sub-stepping instead of a closed-form analytical solver? **A:** Sub-stepped semi-implicit Euler handles arbitrary stiffness/damping regimes (underdamped, critically damped, overdamped) with one tiny branchless loop, zero transcendental calls (`exp`/`cos`/`sin`) per frame, and exact velocity preservation on mid-flight retargeting.
 - **Q:** Why fixed-point milli-units (`Int32`) and permille (`UInt32`) for `Stream.transform` / `Stream.opacity`? **A:** Keeps the view stream 100% 32-bit little-endian integer words with zero IEEE-754 NaN/subnormal edge cases across C11/ObjC/JNI.

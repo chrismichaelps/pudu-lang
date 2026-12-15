@@ -15,6 +15,8 @@ query/fragment syntax are refused. Each client owns one serialized connection; c
 positive upper bound, so even a larger requested capacity uses one connection. The driver states
 engine `Sqlite` and plain capabilities (no advisory lock).
 
+Also exported: the defaults `DEFAULT_WAIT_MILLISECONDS`, `DEFAULT_BUSY_MILLISECONDS` and `DEFAULT_STATEMENT_CACHE`, and the names `Begin`, `Journal`, `Locator`, `Options`, `options` and `savepoint`.
+
 ## Algorithm and ownership
 A mutex covers complete prepare/bind/step/finalize operations and shutdown. An optional-handle cell
 closes admission before release. Typed failures finalize statements and preserve SQLite status.
@@ -30,6 +32,13 @@ cross-call transaction ownership are not promised by the shared Client API.
 - **Q:** Silently coerce exact Decimal to floating point? **A:** No; return unsupported.
 - **Q:** Drop statement ownership after a typed decode failure? **A:** No; always finalize before returning.
 - **Q:** Branch on a driver's name to decide behavior? **A:** No. Engines are dispatched by kind through a factory table, and behavior by stated capability, not by driver name.
+
+## Grill Log
+
+- **Q:** Why does a connection wait for another connection's lock instead of failing at once?
+  **A:** Without a busy wait SQLite refuses every other writer at the moment it is blocked, so two processes sharing a file fail on whichever request lands second. A bounded wait lets them share the file.
+- **Q:** How many prepared statements does a connection keep?
+  **A:** A default, `DEFAULT_STATEMENT_CACHE`, applies when no count is given.
 
 ## Referenced by
 

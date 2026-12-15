@@ -13,6 +13,11 @@ and a transport failure, listeners and `once`, a throwing listener that does not
 ordered channel delivery and closing with the channel in its header, `emit` as the reserved
 command, forwarded development errors with their position, and a frozen bridge without its key.
 
+## Grill Log
+
+- **Q:** Are authenticated native messages exposed with the view key? **A:** No; the test verifies that they carry the view key and origin without exposing the key on the public bridge.
+- **Q:** Is a failing listener allowed to stop the others? **A:** No; a throwing listener does not stop the other listeners.
+
 ## Referenced by
 
 [[Desktop Webview Gate]] · [[Desktop Webview CI]]

@@ -9,8 +9,7 @@ aliases: [Compiler Lower Constant]
 
 ## Purpose and interface
 
-Own native projection of module-folded plain data under [[Native Folded
-Constants]]. `lowerConstant` takes the expression lowerer, LowerState, the
+Own native projection of module-folded plain data under [[Native Folded Constants]]. `lowerConstant` takes the expression lowerer, LowerState, the
 complete reference Span and a written name path. The callback lets a constant
 without a product compile its initializer in its own module. It declines names
 that are not constants, or returns the ordinary lowering result with either
@@ -55,6 +54,15 @@ change Core/runtime ABI.
 ## Generic records (#552)
 
 Pattern update only: `CoreRecordType` has an argument list; behavior is unchanged.
+
+## Grill Log
+
+- **Q:** Which type decides the layout of a folded constant: the solved type or the frozen display name?
+  **A:** The solved type. `project` uses the canonical kind to choose identity and layout; a display name only verifies the selected shape and never selects another module's nominal type.
+- **Q:** When is an out-of-range integer literal accepted?
+  **A:** Only when the expected kind fits the value, or, for a positive magnitude, when its negation fits. This admits the most negative value of a signed kind written as a positive literal.
+- **Q:** Does an initializer fallback accept any result?
+  **A:** No. Its result is accepted only when its kind equals the kind the checker gave the span. The reader's scopes, loops and loans are restored afterwards, so the initializer sees only its own module.
 
 ## Referenced by
 

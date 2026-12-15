@@ -54,3 +54,7 @@ Unrelated ordinary body errors remain the ordinary phase's responsibility.
 Requires [[Name Resolution]], [[Symbol Model]], [[Source]] and [[Syntax Tree]].
 Referenced by [[Validated Derive Definitions]] · [[Type Check]] · [[Derive Graph]]
 · [[src/_MOC]].
+
+## Referenced by
+
+[[Validated Derive Definitions]] · [[Module Map]] · [[Pudu Cabal Manifest]]

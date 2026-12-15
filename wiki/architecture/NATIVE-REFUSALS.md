@@ -453,8 +453,7 @@ when the two disagree.
 
 ## Dependencies and consumers
 
-[[Native Emission Coverage]] · [[NATIVE-OWNERSHIP]] · [[Backend]] · [[Native
-Refusal Scanner]]
+[[Native Emission Coverage]] · [[NATIVE-OWNERSHIP]] · [[Backend]] · [[Native Refusal Scanner]]
 
 ## Referenced by
 

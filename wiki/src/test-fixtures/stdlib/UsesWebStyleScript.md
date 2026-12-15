@@ -26,7 +26,7 @@ The fixture imports the modules by their own names (`M`, `P`, `Sel`, `Text`). Th
 8. Section 7 builds declarations with `[[Std Web Style Property]]`, so each property name in the enum is checked against its CSS spelling.
 9. Prints `WEB_STYLE_SCRIPT_OK` and exits `0`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Should the fixture cover every exported symbol in `Std.Web.Style` and `Std.Web.Script`?
   **A:** Yes — `test/api-coverage.mjs` requires every new standard-library export to be both documented with `///` and reached by `test-fixtures/`. The moved builders in `Select`, `Merge` and `Props` are covered through their own module imports. _Rejected:_ partial smoke coverage.

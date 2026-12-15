@@ -68,7 +68,7 @@ Private helpers, shared by the single stack and the tabs: `stack` reconciles a l
 
 Depends on [[Std Mobile View]] for `View`, `Event`, `Shown`, `body`, `rebody` and `unmount`, and on [[Std Mobile Stream]] for NAVIGATE and TABS. Consumers: the application's presenter, which calls `mount` or `mountTabs` for the first commit, `update` or `updateTabs` for each later commit, and `observe` or `observeTabs` for each completion. The iOS hosts are [[pudu-ios-navigation]] and [[pudu-ios-tabs]]; the Android hosts are [[PuduNavigator]] and [[PuduTabs]]. The examples are [[Native Pages Example]] and [[Tabs Example]], and their fixtures are [[Uses Mobile Navigation]] and [[Uses Mobile Tabs]]. The architecture is [[Native iOS Navigation]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** A new instruction for styled sheets? **A:** No; the sheet's marker word already exists and only 0 and 1 were legal, so raising its range keeps every shipped stream valid.
 - **Q:** Keep the body when only the style changes? **A:** The body is kept; the platform cannot restyle a presented controller, so the host presents the same body again.

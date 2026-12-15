@@ -26,6 +26,11 @@ successes in counted cleanup. This requires neither a new Main coordinator nor
 more execution machinery in the already oversized NativeSpec. The actual
 runner-consumed lists and named property output must be checked.
 
+## Grill Log
+
+- **Q:** Why is the reference corpus bounded? **A:** A bounded corpus keeps the run fast and makes each failing program identifiable by its label.
+- **Q:** Why are shared references checked by output? **A:** Two names for one value must show the same result, so the output of each shared program is compared.
+
 ## Referenced by
 
 [[Native Shared References]] · [[Backend Module Programs]] · [[Backend Text Leak Tests]]

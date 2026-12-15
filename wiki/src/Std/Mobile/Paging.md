@@ -38,7 +38,7 @@ Exports:
 
 Depends on no other module. Consumers: the recycling catalog [[Native Catalog Example]] and the stdlib fixture [[Uses Mobile List]], which import `windowStart` from this module.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does this function live in its own module rather than in the view? **A:** The view reconciler must stay under the 500-line limit, and the helper is pure and has no use inside it. A separate module keeps the helper's checks with it. _Rejected:_ raising the limit for the view.
 - **Q:** Why is the function moved unchanged? **A:** Its behavior is already checked by the list fixture. A move with no change keeps those checks valid without a new expectation.

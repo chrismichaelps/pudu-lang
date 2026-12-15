@@ -48,3 +48,7 @@ one of its pages is asked for, so cold starts do not grow with the number of pac
 
 `Project.bodies` holds file bodies read live for a release the snapshot does not hold; `fileText` and
 `fileBytes` answer from it before reading the snapshot's directory (#369).
+
+## Referenced by
+
+[[Package Website Handoff]] · [[src/website/Service/LivePackages]] · [[src/website/Service/PackageSearch]] · [[Website Package Catalog]] · [[Website Package Discussion]] · [[Website Package Frame]] · [[Website Package Reference]] · [[Website Package Source]] · [[Website source]] · [[Website Package Snapshot Generator]]

@@ -24,10 +24,10 @@ across repeated calls.
 [[Lane Collection Gate]] checks that lane kernel buffers share collections rather than forcing
 one per call.
 Native executables agree with the interpreter across the corpus — [[Native Parity Gate]] (#956).
-Schema-2 API index carries lifecycle — [[test/api-lifecycle]] checks shape, stability, `since`, `deprecated` and member lifecycle on the lifecycle fixture.
-Every Std export carries since — [[test/api-since]] lists each non-derive export of the Std library that has no effective `since`, and fails on any.
-The compiler ships only the Std namespace — [[test/shipped-namespaces]] fails when a second namespace is shipped or an unshipped directory is admitted.
-`pudu api check` classifies changes against a baseline — [[test/api-check]] runs `api check --baseline` over the compat fixture and requires the exact findings and a failing verdict.
+Schema-2 API index carries lifecycle — test/api-lifecycle checks shape, stability, `since`, `deprecated` and member lifecycle on the lifecycle fixture.
+Every Std export carries since — test/api-since lists each non-derive export of the Std library that has no effective `since`, and fails on any.
+The compiler ships only the Std namespace — test/shipped-namespaces fails when a second namespace is shipped or an unshipped directory is admitted.
+`pudu api check` classifies changes against a baseline — test/api-check runs `api check --baseline` over the compat fixture and requires the exact findings and a failing verdict.
 
 ## Governance and algorithm
 
@@ -37,8 +37,7 @@ The compiler ships only the Std namespace — [[test/shipped-namespaces]] fails 
 before builds, rejecting cycles, missing identities and upward architectural dependencies.
 
 Build products are removed before the warning gate so Cabal cannot answer from an older object. The
-optimized executable path is resolved once and passed to behavioral scripts, including [[Generated
-Project Gate]]. Independent checks continue after one fails; the script exits unsuccessfully when
+optimized executable path is resolved once and passed to behavioral scripts, including [[Generated Project Gate]]. Independent checks continue after one fails; the script exits unsuccessfully when
 any gate failed.
 
 [[Streaming Residency Gate]] runs the file-streaming readers on a small and a ten-times-larger input

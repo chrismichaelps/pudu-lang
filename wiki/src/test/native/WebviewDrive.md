@@ -17,6 +17,11 @@ menu bar and requires a native surface to accept a frame of its size, refuse one
 and close. CI links it with the macOS
 adapter and with the WebKitGTK adapter under a virtual display.
 
+## Grill Log
+
+- **Q:** Is navigation outside the allowlist permitted? **A:** No; the harness requires navigation-blocked.
+- **Q:** Does a blocked fetch reach the program? **A:** No; a content rule blocks pudu://app/blocked before it reaches the program.
+
 ## Referenced by
 
 [[Desktop Webview CI]] · [[Pudu Webview macOS Adapter]] · [[Pudu Webview GTK Adapter]]

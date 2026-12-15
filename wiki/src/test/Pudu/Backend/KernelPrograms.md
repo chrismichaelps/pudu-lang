@@ -35,6 +35,11 @@ The library programs check canonical scalar wire bytes, recursive values,
 map construction, and corrupt input. The refusal program checks duplicate
 writer fields through a first-class builtin, including caller blame.
 
+## Grill Log
+
+- **Q:** Why are the kernel outputs handwritten? **A:** The buffer, column and kernel results are computed by hand, so a shared mistake in the kernel cannot pass the check.
+- **Q:** Why are library programs kept separate from success programs? **A:** Library calls depend on the linked code, so their failures are reported apart from the kernel's own results.
+
 ## Referenced by
 
 [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[Backend Module Programs]] · [[Native Builtin Kernels]]

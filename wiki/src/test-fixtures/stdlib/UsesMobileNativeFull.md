@@ -10,3 +10,7 @@ End-to-end verification fixture for the complete iOS/Android mobile native surfa
 
 - **Q:** Does this fixture verify both wire encoding and runtime semantics across all opcodes `157`–`171` and events `78`–`85`?
   **A:** Resolved. Every opcode word, event decode, RFC 7636 PKCE vector, sandboxed atomic filesystem round-trip, and sandboxed SQLite URI check is asserted and counted into the exit code (`34`).
+
+## Referenced by
+
+[[Test Fixtures Map]]

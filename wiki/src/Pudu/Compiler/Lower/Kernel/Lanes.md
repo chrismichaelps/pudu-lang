@@ -36,6 +36,15 @@ than guard every byte operand. _Rationale:_ an RGBA target of an odd pixel
 count is a valid target, and a guard there would refuse a call the interpreter
 draws.
 
+## Grill Log
+
+- **Q:** Why are lane operands checked for whole lanes only after every operand has run?
+  **A:** The interpreter performs the same check after all operands have run, so the order of failures matches the evaluator.
+- **Q:** Why are RGBA target and texel bytes exempt from the binary64 lane check?
+  **A:** They are not binary64 values. The interpreter does not check them as whole binary64 lanes, so the lowering follows the same rule.
+- **Q:** Where does a lane kernel's signature come from?
+  **A:** From the single list the checker reads, so each kernel's operands are written once and cannot disagree with the checker.
+
 ## Referenced by
 
 [[Compiler Lower Kernel]] · [[Native Host Lanes]] · [[Native Host Services]]

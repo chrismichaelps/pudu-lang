@@ -15,7 +15,7 @@ metadata and reference order.
 Resolved Grill Log: a variant switch rewrites only its subject slot. Tags
 and labels are independent of physical slot allocation.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Use a catch-all for standalone value shapes? **A:** Cover every
   constructor explicitly so a new shape with a slot becomes a compiler

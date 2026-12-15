@@ -40,6 +40,11 @@ status through a C descriptor launcher.
 - Focused registration does not modify test/gates.sh or weaken full-suite
   aggregation. Successful output/capture and allocation tests live beside it.
 
+## Grill Log
+
+- **Q:** Why classify readiness from kernel polling rather than the operating system name? **A:** A blocking output descriptor is measured by polling it with a zero timeout, so the result does not depend on the platform name.
+- **Q:** Why must both evaluator modes run each case? **A:** Probe classification is not proof of parity, so each actual case runs in both modes and must match.
+
 ## Referenced by
 
 [[Repository Test Runner]] · [[Pudu Test Cabal Manifest]] · [[Native Output Results]]

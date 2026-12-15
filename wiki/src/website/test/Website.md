@@ -15,7 +15,7 @@ compact catalogues.
 The shell checks one search landmark, icon-free header navigation, a labelled native mobile disclosure,
 current-page state, and the new code-first home sections.
 Invocation checks include Vercel's outer `Action: Invoke` envelope with its request encoded in `body`.
-Documentation checks load `website/docs` and require all 26 pages in order, Derives seventeenth, the index, a page's anchored
+Documentation checks load `website/docs` and require all 29 pages in order, Derives seventeenth, the index, a page's anchored
 sections, code blocks, contents, previous and next links, its sidebar mark, a 404 for an unknown page,
 the `/guide` canonical address, and sitemap coverage. A page must name its author and version, link
 its own Markdown source, label its code by language, and carry the folded narrow-screen page list.
@@ -64,3 +64,12 @@ latest/star spans, and the home page includes the hydration script.
 
 Renders through quiet [[website App Static]] and [[website App Dynamic]] applications, one per site
 variant, so every page passes the mediator's layers as it does in production.
+
+## Grill Log
+
+- **Q:** How many documentation pages are required? **A:** All 29 pages, in order, with the derives page seventeenth.
+- **Q:** Are the compact and full catalogues compared? **A:** Yes; ranked results from both must match.
+
+## Referenced by
+
+[[website Site]]

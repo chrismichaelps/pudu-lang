@@ -32,7 +32,9 @@ of an empty needle is 0 and of an absent one -1. UTF-8 is valid when every
 sequence is the shortest form of a scalar value: no overlong forms, no
 surrogates, nothing past U+10FFFF, nothing truncated.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Do byte slices copy their storage? **A:** No. Slicing, take and drop answer views that retain the same counted storage as the source.
 
 - **Q:** Why a box around a text view rather than a second text type? **A:**
   Ownership then follows the boxed path every other aggregate uses, and the

@@ -45,7 +45,7 @@ tags: [moc, module]
 - [[Diagnostic Render]] — human-readable diagnostics with source excerpts and carets.
 - [[Diagnostic Arithmetic]] — the one home of checked-arithmetic refusal text, shared by the evaluator, the unboxed loop path and the native runtime.
 - [[Diagnostic Evaluation]] — the call-depth (`E7002`) refusal text the interpreter and the native runtime both print.
-- [[Diagnostic Native]] — the `E6xxx` family: native-subset refusals and toolchain failures.
+- Diagnostic Native — the `E6xxx` family: native-subset refusals and toolchain failures.
 - [[Pudu CLI]] — the `pudu` executable and its exit-status contract.
 - [[Pudu CLI Doctor]] — `pudu doctor --native`: the native platform state, one line per item (#926).
 - [[Pudu CLI Watch]] — the source watch loop behind `pudu run --watch` and the live run, driven by a plan record (#1202).
@@ -68,3 +68,10 @@ tags: [moc, module]
 - [[Derive Graph Coherence]] — canonical request ownership and typed head overlap.
 
 [[src/_MOC]] · [[Frontend]]
+
+## Mirrored source pages
+
+### Pudu/Cli
+
+- [[Cli Terminate]]
+

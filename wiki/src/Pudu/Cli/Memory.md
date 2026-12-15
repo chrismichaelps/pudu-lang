@@ -14,7 +14,9 @@ flush and exit 1. Success returns unchanged. StackOverflow, UserInterrupt,
 ThreadKilled and all unrelated exceptions propagate. The evaluator-library API
 is unchanged. Bracket cleanup inside the action runs before the outer handler.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Which exceptions does the memory wrapper catch? **A:** Only heap overflow, at the executable boundary. Stack overflow, interrupts and unrelated exceptions propagate.
 
 - **Q:** Catch SomeException? **A:** No; only the exact heap-exhaustion constructor is selected.
 - **Q:** Turn cancellation into a memory failure? **A:** No; every other asynchronous exception propagates.

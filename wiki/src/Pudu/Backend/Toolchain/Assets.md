@@ -47,9 +47,11 @@ A refusal is `ToolchainAssetRefused`. It is reported as diagnostic E6013, `the a
 
 ## Dependencies and consumers
 
-Depends on the `directory` and `filepath` packages. Called by [[Backend Toolchain App]] when it builds an iOS bundle and by [[Backend Toolchain Android]] when it builds an application package. The refusal is built in [[Pudu Diagnostic Native]]. Runtime readers are [[pudu-ios-image]] on iOS and [[PuduImage]] on Android.
+Depends on the `directory` and `filepath` packages. Called by [[Backend Toolchain App]] when it builds an iOS bundle and by [[Backend Toolchain Android]] when it builds an application package. The refusal is built in Pudu Diagnostic Native. Runtime readers are [[pudu-ios-image]] on iOS and [[PuduImage]] on Android.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Where do application assets come from? **A:** An assets directory beside the entry file, checked before it is staged with the bundle.
 
 - **Q:** Why refuse a name rather than rename it? **A:** A renamed asset would no longer match the name the program uses. The program would load a file that exists under a different name on one platform and not another, and the failure would appear only on the device. A refusal names the file at build time, where the author can change it. _Rejected:_ silent renaming to a safe form.
 - **Q:** Why are symbolic links refused rather than followed? **A:** A link can point anywhere on the build machine. Following it would package content outside the application without the author placing it there. Refusing the link keeps the packaged set equal to the directory's contents. _Rejected:_ following links, and skipping them silently, which would hide a missing asset.
@@ -57,4 +59,4 @@ Depends on the `directory` and `filepath` packages. Called by [[Backend Toolchai
 
 ## Referenced by
 
-[[src/Pudu/Backend/_MOC]] · [[Backend Toolchain App]] · [[Backend Toolchain Android]] · [[Pudu Diagnostic Native]] · [[NATIVE-MOBILE]]
+[[src/Pudu/Backend/_MOC]] · [[Backend Toolchain App]] · [[Backend Toolchain Android]] · Pudu Diagnostic Native · [[NATIVE-MOBILE]]

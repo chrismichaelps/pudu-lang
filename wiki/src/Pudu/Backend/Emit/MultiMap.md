@@ -31,7 +31,9 @@ record.
 - The occurrence count cannot overflow. It never exceeds the number of values
   the map holds, and memory bounds that number below the Int limit.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** When is a MultiMap record updated in place? **A:** Only when the record count is one and its groups and occurrence maps are exclusive. A shared record yields a new record.
 
 Resolved Grill Log: values the program holds alone reach the tree and array in-place
 paths through [[NATIVE-OWNERSHIP]]; this helper is the MultiMap consumer of that ownership.

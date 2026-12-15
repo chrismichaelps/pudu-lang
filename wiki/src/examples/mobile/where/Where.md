@@ -44,9 +44,9 @@ The iOS simulator run starts the application with `PUDU_UI_LOCATION_TEST=1` afte
 
 ## Dependencies and consumers
 
-Depends on [[Std Mobile Location]], [[Std Mobile Permission]], [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Host]] and [[Std Mobile Lifecycle]]. Hosts: [[iOS Host Adapter]] with [[pudu-ios-location]], and the Android host with [[PuduLocation]]. Its fixture-level counterpart is [[Uses Mobile Location]].
+Depends on [[Std Mobile Location]], [[Std Mobile Permission]], [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Host]] and Std Mobile Lifecycle. Hosts: [[iOS Host Adapter]] with [[pudu-ios-location]], and the Android host with [[PuduLocation]]. Its fixture-level counterpart is [[Uses Mobile Location]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does the example locate once before tracking? **A:** A single precise fix gives the label a value at once. Tracking at approximate accuracy then keeps it current without the cost of precise updates.
 - **Q:** Why does the example show the permission state beside the position? **A:** A `none` coordinate has two causes: the permission was not granted, or no fix arrived. The state label tells the reader which one applies.
@@ -54,4 +54,4 @@ Depends on [[Std Mobile Location]], [[Std Mobile Permission]], [[Std Mobile View
 
 ## Referenced by
 
-[[src/examples/_MOC]] · [[Std Mobile Location]] · [[pudu-ios-location]] · [[PuduLocation]] · [[Uses Mobile Location]] · [[About Example]] · [[NATIVE-MOBILE]]
+src/examples/_MOC · [[Std Mobile Location]] · [[pudu-ios-location]] · [[PuduLocation]] · [[Uses Mobile Location]] · [[About Example]] · [[NATIVE-MOBILE]]

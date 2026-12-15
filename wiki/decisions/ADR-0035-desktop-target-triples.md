@@ -3,7 +3,7 @@ type: decision
 status: ACCEPTED
 date: 2026-12-14
 tags: [decision, native, backend, toolchain, desktop, cross-build]
-aliases: [Desktop Target Triples, ADR-0035]
+aliases: [Desktop Target Triples, ADR-0035, ADR-0035 A desktop target is a triple the C compiler proves]
 ---
 
 # ADR-0035 — A desktop target is a triple the C compiler proves

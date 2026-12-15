@@ -12,7 +12,9 @@ Select the packaged host translation units and link flags from a marker in
 the generated C. Write their exact contents into a temporary directory
 owned by [[Backend Toolchain]], and return compiler arguments.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** How are the host translation units chosen? **A:** From a marker in the generated C. Their exact contents are written to a temporary directory for the compiler.
 
 Embed the existing AppKit sources and headers at compiler build time and
 register each file as a compiler input. Materialize them only when a macOS

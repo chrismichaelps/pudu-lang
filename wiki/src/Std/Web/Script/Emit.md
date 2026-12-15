@@ -40,7 +40,7 @@ Tables (each a `const` `Map` keyed by a tree kind; a missing entry panics throug
 
 Depends on `[[Std Web Script Text]]`, `Std.List` (for `any` in the statement-start check), and `[[Std Web Script Tree]]`. Consumed by `[[Std Web Script]]`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why parenthesize every operator expression instead of computing precedence?
   **A:** A precedence table has to match the browser's parser exactly, and one mistake changes meaning without an error. Parenthesizing each operator expression is correct for any nesting, at the cost of a few bytes. _Rejected:_ a precedence-aware emitter that adds parentheses only where needed.
@@ -53,4 +53,4 @@ Depends on `[[Std Web Script Text]]`, `Std.List` (for `any` in the statement-sta
 
 ## Referenced by
 
-[[Std/_MOC]] · [[Std Web Script]] · [[Std Web Script Tree]] · [[Std Web Script Text]] · [[UsesWebScriptPort]]
+Std/_MOC · [[Std Web Script]] · [[Std Web Script Tree]] · [[Std Web Script Text]] · [[UsesWebScriptPort]]

@@ -14,7 +14,7 @@ Read the UIKit headers of the installed iOS simulator SDK and the iOS host sourc
 
 Names in each category are sorted. The rendered block records the SDK name it was measured against. `--write` rewrites the block. `--check` fails when the installed SDK is the recorded one and the block is stale; when the installed SDK differs it prints the classes and traits the recorded block does not know and succeeds, so a new Xcode shows its additions without breaking unrelated work. A missing SDK, a missing host directory, an empty category, or missing, duplicate or reversed markers fail without modifying files. All bytes outside the block are preserved.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Keep the inventory as a hand-written sentence? **A:** No; the table is measured from the SDK headers so a claim cannot outlive the code.
 - **Q:** Count a class covered because a Pudu view names the concept? **A:** No; only an identifier in the host sources counts, since that is where the platform class is created.

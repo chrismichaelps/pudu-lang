@@ -27,6 +27,15 @@ helpers without importing Body. A default widens to its parameter type through t
 conversion. A remaining type mismatch refuses with E6001; a Never default stops the prologue like any block. See
 [[Native Default Parameters]].
 
+## Grill Log
+
+- **Q:** How does a function with defaults know how many arguments were supplied?
+  **A:** Every such function takes one extra parameter, the supplied count. The body opens by giving each parameter the call did not reach its default, in order, so a default may read the parameters before it.
+- **Q:** Where is a default expression lowered?
+  **A:** In the callee, after the preceding parameters are in scope. A default cannot see the caller's locals.
+- **Q:** Why does the hidden count share an ordinary integer slot?
+  **A:** The slot is reused by every callable. The identity of the selected closure decides whether the slot belongs to the caller, so no separate calling convention is needed.
+
 ## Referenced by
 
 [[Compiler Lower]] · [[Compiler Lower Call]] · [[Compiler Lower Lambda]] · [[src/Pudu/Compiler/_MOC]]

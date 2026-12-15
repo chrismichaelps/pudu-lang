@@ -17,6 +17,12 @@ The runtime deliberately keeps musl's loader and named C dependencies dynamic so
 foreign-library and SQLite loading remain available. Lambda packaging carries the dependencies that
 the runtime itself reports.
 
-Resolved Grill Log: reject a runtime whose dependency inspection names glibc, and state the
-cross-architecture emulation cost before beginning a local build. Do not claim static linkage when
-the produced ELF records dynamic dependencies.
+## Grill Log
+
+- **Q:** Why does the build reject a runtime that names glibc? **A:** The point of the build is a runtime that runs on any Linux, and a glibc dependency reintroduces the version requirement that musl removes. The script inspects the built ELF inside the container and fails when it names glibc.
+- **Q:** Why state the emulation cost before a local build? **A:** On a host that is not x86_64 the container is emulated, and a GHC build under emulation takes hours. The script warns before it starts, so the build does not look hung.
+- **Q:** Why not describe the runtime as statically linked? **A:** A fully static binary cannot dlopen, so the foreign interface and the SQLite driver would silently be absent. The produced ELF records dynamic dependencies, and the page says so.
+
+## Referenced by
+
+[[Musl Toolchain Image]]

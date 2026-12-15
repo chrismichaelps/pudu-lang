@@ -15,6 +15,11 @@ failed. [[Public HTTP Integration Workflow]] runs it; the per-change suites use 
 Resolved Grill Log: one real package the project owns is the fixture, so the check cannot be broken by
 a stranger's repository changing.
 
+## Grill Log
+
+- **Q:** Why is a fixed package used for the real network check? **A:** A package the project owns cannot be broken by a stranger's repository changing.
+- **Q:** What does the check print when it fails? **A:** It names the step that failed and exits non-zero.
+
 ## Referenced by
 
-[[Public HTTP Integration Workflow]] · [[website/_MOC]]
+[[Public HTTP Integration Workflow]] · website/_MOC

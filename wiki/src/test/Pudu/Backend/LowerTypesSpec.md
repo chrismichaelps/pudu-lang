@@ -27,7 +27,7 @@ real checked compiler. Located E6001 is required when facts are unavailable.
 [[Compiler Lower Types]] · [[Compiler Lower]] · [[Type Boundary]] · [[Source]].
 Registered by [[Repository Test Runner]] and [[Pudu Test Cabal Manifest]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Can a same-spelling nominal Int select the scalar ABI? **A:** No; compare canonical identity. Reject tuple-empty as Unit too.
 - **Q:** Can equal offsets in another snapshot select facts? **A:** No; source and generated origin are part of the key. Test collisions directly.

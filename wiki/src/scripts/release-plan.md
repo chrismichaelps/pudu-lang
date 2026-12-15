@@ -28,6 +28,10 @@ as a pre-release; README, website, example, and wiki changes never build or rele
 is never released again; a release branch builds without publishing; `dev` does nothing; and missing
 notes refuse a release. CI and `test/gates.sh` run it.
 
-Resolved Grill Log: the decision is a pure function beside its command so it is tested without git
-or a runner, which is the only way a rule meant to stop an accidental publish can be checked before
-it is needed.
+## Grill Log
+
+- **Q:** Why is the release decision a pure function? **A:** `plan` takes the ref, the version, the existing tags, the changed paths and whether the notes exist as arguments. The rule that stops an accidental publish is therefore checked without git or a runner, before it is needed.
+
+## Referenced by
+
+[[00-INDEX]]

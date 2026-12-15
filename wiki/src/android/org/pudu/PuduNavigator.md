@@ -54,7 +54,7 @@ static void repaint()
 
 Depends on the platform `android.widget.Toolbar`, `android.app.Dialog`, `android.window.OnBackInvokedDispatcher` and `android.os.Build`, on [[PuduBridge]] for the activity, the surface, `detach` and `event`, on [[PuduActivity]] for `onBackPressed`, and on [[PuduChrome]] for the colors of the toolbar and the sheet. Realized by [[pudu_android_routes.h]], whose NAVIGATE handler calls `PuduBridge.navigate`. The iOS equivalent is [[pudu_ios_navigation.h]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why are the toolbar, dialog and back dispatcher platform classes rather than support library widgets? **A:** The APK carries no support libraries. The platform classes exist on the minimum API the package targets, and the back dispatcher is used only where it exists.
 - **Q:** Why does a user pop apply at once and report afterwards? **A:** The screen must answer the person's gesture without waiting for a round trip through the program. The program then decides with its answer whether the trimmed stack stands.

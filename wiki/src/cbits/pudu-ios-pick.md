@@ -41,7 +41,7 @@ Contact, document and photo pickers, audio recording, the application badge, the
 
 Depends on ContactsUI (CNContactPickerViewController), Contacts, UniformTypeIdentifiers (UTType), UIKit (UIDocumentPickerViewController and UIImagePickerController), AVFoundation (AVAudioRecorder and AVAudioSession), UserNotifications (badge), [[iOS Host Events]] for the queue, and [[pudu-ios-kinds]] for the instruction tables. Included by [[iOS Host Adapter]]. Program side: [[Std Mobile Pick]], [[Std Mobile System]], [[Std Mobile Request]] and [[Std Mobile Events]]. Its example is [[Picker Example]]. Its Android counterpart is [[PuduPick]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why is the badge ignored when notifications are not declared? **A:** The badge is drawn through the notification center, which needs the Notifications permission. Without it the platform has no badge to set, and the program is not refused.
 - **Q:** Why is the toast drawn by the host? **A:** iOS has no system toast. A fading label matches the platform's own transient messages and needs no permission.

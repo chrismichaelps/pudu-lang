@@ -38,8 +38,7 @@ excerptGeometry :: Source -> Span -> Maybe Excerpt
 ```
 
 `excerptGeometry` is the excerpt arithmetic — the expanded line, the caret's
-indent and width, and whether the span continues — exported so [[Backend
-Emit]] bakes exactly the interpreter's geometry into native diagnostic sites
+indent and width, and whether the span continues — exported so [[Backend Emit]] bakes exactly the interpreter's geometry into native diagnostic sites
 instead of re-deriving it. `renderExcerpt` itself is that function plus the
 gutter and paint.
 

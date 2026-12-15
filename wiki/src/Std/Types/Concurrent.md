@@ -2,8 +2,8 @@
 type: module
 path: "@root/lib/Std/Types/Concurrent.pudu"
 fidelity: Active
-domain: "[[Pudu Standard Library]]"
-subsystem: "[[Std]]"
+domain: "Pudu Standard Library"
+subsystem: "Std"
 grammar: "[[grammar/pudu]]"
 depth_score: 0.76
 depth_status: DEEP

@@ -32,3 +32,12 @@ serves the compact snapshot.
 Builds [[website Edge]] once per cold start, assembles [[website App Dynamic]] over it, and answers every
 invocation through it. Startup warnings and a stopped invocation loop are log events; the Vercel build
 sets `PUDU_SITE_LOG_FORMAT=json` so the platform's log search reads them.
+
+## Grill Log
+
+- **Q:** Must startup succeed when GitHub cannot be reached? **A:** Yes; nothing is fetched at start, and a cold start that cannot reach GitHub still serves the compact snapshot.
+- **Q:** Does the serverless graph include the static page modules? **A:** No; it contains only dynamic search and not-found handling, since static documentation is already emitted to the edge.
+
+## Referenced by
+
+[[website Site]]

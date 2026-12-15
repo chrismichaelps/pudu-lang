@@ -26,7 +26,7 @@ helpers are actually referenced, matching the pending production boundary.
 Reject unsupported integer descriptors with their original span as well as
 Text/Never and negative-identity slots.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Treat text matching as C portability evidence? **A:** No; compile the generated C with strict warnings as errors.
 - **Q:** Claim execution parity? **A:** No; these checks prove translation and helper selection only, with runtime integration still pending.

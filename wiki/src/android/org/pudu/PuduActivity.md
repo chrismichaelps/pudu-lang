@@ -86,7 +86,7 @@ The link path is not gated by the self-test marker: a released package also repo
 classes), [[Native Toolchain Host Sources]] (the host translation unit the bridge
 calls), [[Native Mobile Targets]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does the activity check the build's test marker before honoring extras?
   **A:** The launcher activity is exported, so a self-test switch that any application
@@ -120,7 +120,7 @@ Resolved Grill Log: a memory event is sent for every trim level from running low
 - `onSaveInstanceState` puts the text [[PuduSystem]] holds under `pudu.kept` when a text is kept. With no kept text it writes nothing under that key.
 - `onCreate`, given a saved bundle that holds `pudu.kept`, queues RESTORED (76) with that text. The manifest's `configChanges` lists the changes the activity handles itself, so rotation does not recreate the activity. A saved bundle therefore reaches `onCreate` only after the process was ended.
 
-## Resolved Grill Log (#1098)
+### Grill Log (continued)
 
 - **Q:** Why not reuse Storage.write? **A:** Storage outlives a person quitting; restoration must not, so a fresh start stays fresh. The platform paths keep that distinction.
 - **Q:** Why a text and not structured state? **A:** The program owns its encoding; the host only carries bytes it never reads, as for links and pastes.

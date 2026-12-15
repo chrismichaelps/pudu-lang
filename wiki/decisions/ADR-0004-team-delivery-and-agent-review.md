@@ -5,7 +5,7 @@ date: 2026-08-21
 decision_risk: 0.3
 review_date: 2026-10-01
 tags: [adr]
-aliases: [ADR-0004-team-delivery-and-agent-review]
+aliases: [ADR-0004-team-delivery-and-agent-review, ADR-0004 Team Delivery and Agent Review]
 ---
 
 # ADR-0004 — Team Delivery and Agent Review

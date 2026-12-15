@@ -18,6 +18,11 @@ repeated names within one branch so resolution still reports E2001. Do not
 concatenate alternative branches as though both ran. Shared by resolution and
 typing; no dependency beyond syntax and text.
 
+## Grill Log
+
+- **Q:** Which bindings does an alternative pattern expose?
+  **A:** Its first branch's bindings. Bindings from later branches stay visible to resolution so that a mismatch can be diagnosed rather than silently erased.
+
 ## Referenced by
 
 [[src/Pudu/Frontend/Syntax/_MOC]] · [[Resolve Bindings]] · [[Type Check Pattern]]

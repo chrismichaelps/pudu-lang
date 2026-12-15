@@ -11,7 +11,9 @@ Export the family's runtime parts and their prerequisites.
 
 The calendar arithmetic and an instant rendered with a pattern, as `Pudu.Eval.Clock` answers it. The pattern vocabulary is the platform's percent specifiers under the fixed English locale.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does the time formatter use the C library's formatter? **A:** No. Its vocabulary, padding and locale differ from the interpreter's, so the specifiers are rendered by the runtime itself.
 
 - Use the C library's own formatter? No: its vocabulary, padding and locale differ from the interpreter's; the specifiers are rendered here from the calendar fields.
 - Which calendar? The proleptic Gregorian one over 64-bit day counts, with the year unbounded by four digits.

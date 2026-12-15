@@ -3,7 +3,7 @@ type: decision
 status: PROPOSED
 date: 2026-11-13
 tags: [decision, language, ffi, foreign, ownership, native]
-aliases: [Foreign Pointers and Runs, ADR-0030]
+aliases: [Foreign Pointers and Runs, ADR-0030, "ADR-0030 Pointers, runs and function pointers across a foreign call"]
 ---
 
 # ADR-0030 — Pointers, runs and function pointers across a foreign call

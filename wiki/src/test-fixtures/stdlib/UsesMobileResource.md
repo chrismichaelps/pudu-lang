@@ -39,7 +39,7 @@ Checks:
 
 Depends on [[Std Mobile Resource]], and on `Std.Mobile.View` for the `Fetched` and `MemoryLow` events it constructs through `observe`. Its checks mirror the rules in [[Std Mobile Resource]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Check commands or summaries? **A:** Exact commands and statuses. A check of "a request was sent" would pass a wrong generation or URL.
 - **Q:** Why a retry check that accepts a range? **A:** Full jitter draws the delay, so only its bounds are fixed; the Retry-After check fixes the exact instant.

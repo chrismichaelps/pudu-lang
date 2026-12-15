@@ -127,7 +127,9 @@ Links: [[Native Android Activity]] · [[Backend Toolchain App]] · [[Backend Too
 (the Apple application counterpart). Consumed by [[Pudu CLI]] for Android builds. The
 activity that the package launches is described in [[Native Android Activity]].
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** What two products does an Android build produce? **A:** A static library with its header for a host project, and an application package that holds libpudu_app.so.
 
 - **Q:** Why build the shared library with the NDK clang rather than the host compiler?
   **A:** The NDK clang carries the system root and the API 24 triple. _Rejected:_ a host

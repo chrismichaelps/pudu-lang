@@ -30,7 +30,7 @@ Strict shell settings propagate a missing Node executable or harness failure.
 Paths and arguments remain quoted, including binaries whose paths contain
 spaces. The inherited PUDU_LIB is resolved and validated by the Node harness.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Preserve the Python wall-clock shell timer? **A:** Replace it with one
   monotonic Node process. _Rationale:_ extra Python processes and rounded seconds

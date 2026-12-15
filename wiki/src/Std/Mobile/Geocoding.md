@@ -11,3 +11,7 @@ Provides live compass heading updates (`WATCH_HEADING = 174` / `View.Heading`), 
 
 - **Q:** How are forward-geocoded coordinates formatted in `View.Geocoded`?
   **A:** Resolved. Tab-separated microdegree strings (`"latMicro\tlonMicro"`), matching `Std.Mobile.Map`.
+
+## Referenced by
+
+[[src/Std/_MOC]]

@@ -35,7 +35,7 @@ Local notifications on the Android host (#989). The class is called from [[PuduB
 
 Depends on NotificationManager, AlarmManager, the notification channel API and the activity intent. Called by [[PuduBridge]]; the alarm receiver is [[PuduAlarm]]; the activity is [[PuduActivity]]. Its iOS counterpart is [[pudu-ios-notify]]. Program side: [[Std Mobile Notify]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why is the alarm inexact? **A:** Exact alarms need a special permission on newer versions. A local reminder a few minutes late is acceptable, and the permission would be a cost to every program for no gain.
 - **Q:** Why does a tap carry the id as an extra? **A:** The activity must report which notification was tapped, including a tap that launched the app. The extra survives the launch and the new-intent path alike.
@@ -43,4 +43,4 @@ Depends on NotificationManager, AlarmManager, the notification channel API and t
 
 ## Referenced by
 
-[[src/android/org/pudu/_MOC]] · [[PuduBridge]] · [[PuduAlarm]] · [[PuduActivity]] · [[pudu-android-services]] · [[pudu-ios-notify]] · [[Std Mobile Notify]] · [[NATIVE-MOBILE]]
+src/android/org/pudu/_MOC · [[PuduBridge]] · [[PuduAlarm]] · [[PuduActivity]] · [[pudu-android-services]] · [[pudu-ios-notify]] · [[Std Mobile Notify]] · [[NATIVE-MOBILE]]

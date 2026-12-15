@@ -11,7 +11,9 @@ Export the family's runtime parts and their prerequisites.
 
 BLAKE2b at 32 and 64 bytes of output, unkeyed.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Is there a limit on the message length? **A:** Yes, implicitly. The message counter is one 64-bit word, so inputs past that size are not reachable.
 
 Message counter held as one 64-bit word; inputs past that are not reachable.
 

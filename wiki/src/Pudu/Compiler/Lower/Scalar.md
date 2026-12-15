@@ -49,7 +49,7 @@ a separate representation gap tracked in #498.
 ## Dependencies and consumers
 
 [[Compiler Lower State]] · [[Compiler Lower Types]] · [[Compiler Lower Control]] ·
-[[Diagnostic Evaluation]] · [[Pudu Core]] · [[Frontend Syntax]].
+[[Diagnostic Evaluation]] · [[Pudu Core]] · Frontend Syntax.
 Consumed by [[Compiler Lower Body]]; registered in [[Pudu Cabal Manifest]].
 
 ## Resolved Grill Log

@@ -22,7 +22,7 @@ platform essential instructions on iOS:
 - `pudu_do_input_mode` (133): configures `keyboardType`, `returnKeyType`, `secureTextEntry`, and `autocapitalizationType` on `UITextField` / `UITextView`.
 - `pudu_do_announce` (134) & `pudu_do_a11y_query` (135): posts `UIAccessibilityAnnouncementNotification` and reports `reduceMotion`, `boldText`, `voiceOverRunning`, and Dynamic Type font scale via `PUDU_UI_A11Y_STATE` (64).
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a dedicated header? **A:** Keeps `pudu_ios_host.m` below the 500-line ceiling while grouping all six platform-essential handlers in one cohesive unit.
 

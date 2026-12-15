@@ -23,7 +23,7 @@ Exports:
 
 - A schedule with an id that is already pending replaces the earlier notification with that id.
 - A cancel of an unknown or already delivered id has no effect on the program.
-- The delay is a count of seconds, not a wall-clock time. A program that holds a calendar time computes the delay from [[Std Mobile Time]] before the call.
+- The delay is a count of seconds, not a wall-clock time. A program that holds a calendar time computes the delay from Std Mobile Time before the call.
 - The request that makes the notifications permission available is made by the program. The build fails when the program uses this module and the permission is not declared in `pudu.toml`.
 
 ## Invariants
@@ -43,7 +43,7 @@ Exports:
 
 Depends on [[Std Mobile Request]] for the NOTIFY and UNNOTIFY instructions. Consumers: [[Std Mobile View]], which carries the `Notified(UInt32)` case; the iOS host [[pudu-ios-notify]]; the Android host [[PuduNotify]]; the fixture [[Uses Mobile Services]]; and the example [[Toolbox Example]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why is the delay a count of seconds rather than a wall-clock time? **A:** A delay has one meaning in every time zone. A program that starts from a calendar time converts it once, with the time library, and sends the delay.
 - **Q:** Why does the same id replace an earlier notification? **A:** A program that reschedules a reminder should not have to track whether the old one still exists. Replacement keeps one notification per id.

@@ -29,11 +29,11 @@ Exports:
 
 Consumed by Pudu mobile apps and `[[UsesMobileSecure]]`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why expose a dedicated `Std.Mobile.Secure` module instead of overloading plain `Prefs`?
   **A:** Plain preferences store unencrypted values in `UserDefaults` / `SharedPreferences`, whereas auth tokens and private keys require hardware-backed encryption (`Security.framework` Keychain on iOS and `AndroidKeyStore` AES-256-GCM on Android). _Rejected:_ storing secrets in plain preferences.
 
 ## Referenced by
 
-[[Std/_MOC]] · [[UsesMobileSecure]] · [[CHANGELOG]]
+Std/_MOC · [[UsesMobileSecure]] · [[CHANGELOG]]

@@ -4,7 +4,7 @@ status: PROPOSED
 date: 2026-12-01
 tracking: "#1084"
 tags: [decision, api, lifecycle, versioning, packages, tooling]
-aliases: [API Lifecycle Decision, ADR-0032, ADR-0032-api-lifecycle]
+aliases: [API Lifecycle Decision, ADR-0032, ADR-0032-api-lifecycle, "ADR-0032 API lifecycle: declared attributes, target versions and a removal ledger"]
 ---
 
 # ADR-0032 — API lifecycle: declared attributes, target versions and a removal ledger

@@ -86,3 +86,7 @@ A reused checked product has no shapes, like its other analysis fields.
 Resolved Grill Log: retain proven widenings in analysis products used
 by native lowering. Execution products already carry the executable
 syntax selected by checking and do not need the widening metadata.
+
+## Referenced by
+
+[[Compiler Program]] · [[Program Cache Spec]] · [[Program Compiler Module Map]] · [[Pudu Cabal Manifest]]

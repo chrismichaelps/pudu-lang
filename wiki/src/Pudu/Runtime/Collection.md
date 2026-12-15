@@ -25,6 +25,13 @@ no raw storage pointer escapes. Generic kernels expose INLINE boundaries for con
 - **Q:** Add a public unsafe capability to accelerate collections? **A:** No; persistent kernels remain pure and internal.
 - **Q:** Import `Data.List (foldl')` under GHC 9.10? **A:** No; `foldl'` is in Prelude; omit redundant import for -Werror compliance.
 
+## Grill Log
+
+- **Q:** Which value wins when a map key repeats?
+  **A:** The first representative of the key is kept with the latest payload, so the key's position is fixed by its first appearance while its value reflects the last write.
+- **Q:** Does a bulk build trust a sorted input?
+  **A:** Only a prefix the kernel proves strictly ascending enters the distinct-ascending builder. The scan establishes the precondition itself, so no caller can set an unchecked flag.
+
 ## Referenced by
 [[src/_MOC]] · [[Eval Keyed]] · [[Eval Hash Map]] · [[Pudu Cabal Manifest]]
 

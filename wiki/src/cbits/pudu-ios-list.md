@@ -45,7 +45,7 @@ The header handles two instructions of [[Std Mobile Stream]]: RANGE (24) and COL
 
 Depends on UIKit. Included by [[iOS Host Adapter]]. Its instructions are encoded by [[Std Mobile Stream]] and [[Std Mobile View]]. Reports through the event queue of [[iOS Host Events]]. Staged by [[Backend Toolchain App]] and listed in [[Native Toolchain Host Sources]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a hidden row store instead of a new placement instruction? **A:** The keyed reconciler already emits INSERT, MOVE and REMOVE; a store keeps them meaningful for a list. _Rejected:_ a second placement vocabulary.
 - **Q:** Why reload the whole list rather than single cells? **A:** A reload reconfigures only visible cells, and a commit already batches every change; per-item updates are a later optimization.

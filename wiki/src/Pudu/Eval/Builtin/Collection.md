@@ -47,3 +47,7 @@ callSetMethod :: Span -> SetMethod -> Value -> [Value] -> Evaluator Value
 ## Grill Log
 
 - **Q:** Why extract collections separately from primitives? **A:** Map and set constructor/method dispatch form a cohesive subsystem (~90 lines) governed by ordered key invariants and option-wrapped return semantics.
+
+## Referenced by
+
+[[Eval MultiMap]]

@@ -4,7 +4,7 @@ status: Accepted
 date: 2026-08-28
 review_date: 2026-11-28
 tags: [decision, syntax, patterns, control-flow]
-aliases: [ADR-0010, Refutable Pattern Conditions]
+aliases: [ADR-0010, Refutable Pattern Conditions, ADR-0010 Refutable pattern conditions]
 ---
 
 # ADR-0010 — Refutable pattern conditions

@@ -71,3 +71,7 @@ declarations and preliminary graph even though definition-view bodies are remove
 Requires [[Derive Catalogue]], [[Derive Reflection Facts]], [[Name Resolution]],
 [[Type Check]] and [[Type Interface Graph]]. Referenced by [[Derive Design]] ·
 [[src/_MOC]].
+
+## Referenced by
+
+[[Derive Graph]] · [[Derive Capture Inference]] · [[Pudu Module Map]] · [[Module Map]] · [[Pudu Cabal Manifest]]

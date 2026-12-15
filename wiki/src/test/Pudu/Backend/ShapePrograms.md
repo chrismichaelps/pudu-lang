@@ -15,6 +15,11 @@ without parentheses, arguments printing before the call; mutually recursive
 records in one module and across two; a record whose fields are another
 module's aliases; and assignments as match-arm, `if let` and binding values.
 
+## Grill Log
+
+- **Q:** Why call a function held in a record through its alias? **A:** The call must dispatch through the alias to the same function, so the program checks that call path.
+- **Q:** Why check the ordering of shapes? **A:** Shapes order by their structure rather than their names, so the set's printed output is compared.
+
 ## Referenced by
 
 [[Backend Module Programs]] · [[Backend Text Leak Tests]]

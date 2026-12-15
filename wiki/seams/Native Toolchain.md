@@ -37,8 +37,7 @@ EXPLORATORY — one production C11 compiler adapter on the native compilation pa
 
 ## Health
 
-DRIFT 0 (HEALTHY). One production adapter, exercised by [[Backend Native
-Tests]] on every suite run: discovery, bounded concurrent capture, timeout
+DRIFT 0 (HEALTHY). One production adapter, exercised by [[Backend Native Tests]] on every suite run: discovery, bounded concurrent capture, timeout
 termination, refusal translation, and atomic publication each have a focused
 test, and no caller bypasses the seam — [[Backend Emit]] returns text and
 never starts a process.

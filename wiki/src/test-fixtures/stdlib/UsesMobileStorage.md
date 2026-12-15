@@ -34,7 +34,7 @@ Checks, one per `if` of `main`:
 
 Depends on [[Std Mobile Storage]], [[Std Mobile Stream]] and [[Std Mobile Events]], and on the byte reader of `Std.ByteOrder`. Its checks mirror the contract that [[pudu-ios-storage]] and [[PuduStore]] rely on.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why check the bytes of each request rather than only that it runs? **A:** A wrong code or a swapped place keeps the shape of the stream. Only the exact words catch it, as in [[Uses Mobile System]].
 - **Q:** Why is an absent value a separate check? **A:** The host answers a missing key with an empty text and detail 0, not with a missing event. The decoder must read that as `None`, not as a refusal.

@@ -101,6 +101,11 @@ Includes [[Backend Bytes Programs]] in both lists.
 
 A function constant and an array of them are called through their values (#846).
 
+## Grill Log
+
+- **Q:** Why is a positional constructor retained through two import spellings? **A:** The same constructor can be imported two ways, and both spellings must produce the same value.
+- **Q:** Why is a constructor rendered by its bare tag? **A:** The rendering shows the tag alone, so the output does not depend on the import path.
+
 ## Referenced by
 
 [[Backend Native Tests]] · [[Native Emission Coverage]] · [[src/_MOC]]

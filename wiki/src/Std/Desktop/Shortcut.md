@@ -37,3 +37,12 @@ Exports:
 ## Dependencies and consumers
 
 [[Std Desktop Webview]] · [[Pudu Webview macOS OS]] · [[src/_MOC]]
+
+## Grill Log
+
+- **Q:** Is a shortcut chord stored as the person typed it?
+  **A:** No. A chord is validated and canonicalized to `cmd+ctrl+alt+shift+<key>`, so the same shortcut has one spelling however it was written.
+
+## Referenced by
+
+[[src/Std/_MOC]]

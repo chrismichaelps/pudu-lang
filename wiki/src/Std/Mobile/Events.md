@@ -99,7 +99,7 @@ Depends on [[Std Mobile View]] for the `Event` type and its constructors, on [[S
 
 - SUBMITTED (77): the tag is the field or search field whose return key was pressed, and the text is that control's text at the press. It decodes to `Submitted(tag, text)`, the `View.Submitted` event. Like CHANGED, its text is fetched before decoding and is not packed into the value. The host reports it once per press, and a text area never reports it.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a module apart from View? **A:** View holds the tree and its reconciliation; decoding the host's words is a separate boundary used only by Std.Mobile.Host, and keeping it apart keeps both modules under the size limit.
 - **Q:** Why does a pop carry both routes? **A:** The platform may pop several routes in one back action; the reducer needs the previous top and the destination to refuse a stale report.

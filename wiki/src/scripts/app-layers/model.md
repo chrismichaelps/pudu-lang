@@ -21,7 +21,7 @@ module headers, duplicate graph identities and unresolved imports. Preserve all 
 Select the complete transitive specialized dependency closure. Refuse unclassified specialized
 modules and imports that fail the explicit direction policy. Sort reports and findings.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Use recursive graph traversal? **A:** No; explicit stacks handle long chains.
 - **Q:** Hide unresolved imports as external edges? **A:** No; every shipped import must resolve.

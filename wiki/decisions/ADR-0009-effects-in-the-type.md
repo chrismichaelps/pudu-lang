@@ -3,7 +3,7 @@ type: decision
 status: Proposed
 date: 2026-08-25
 tags: [decision, paradigm, effects, proposal]
-aliases: [ADR-0009, Effects in the Type]
+aliases: [ADR-0009, Effects in the Type, "ADR-0009 One capability set, in the type"]
 ---
 
 # ADR-0009 — One capability set, in the type

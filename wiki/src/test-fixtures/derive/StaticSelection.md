@@ -19,3 +19,7 @@ Static trait calls through a generic function's parameter, a derived impl for a 
 ## References
 
 [[Derive Library Spec]] · [[Derive Design]] · [[src/_MOC]]
+
+## Referenced by
+
+[[Module Map]] · [[Test Fixtures Map]]

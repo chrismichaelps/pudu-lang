@@ -3,7 +3,7 @@ type: module
 path: "@root/src/Pudu/Type/Ownership.hs"
 fidelity: Active
 domain: "[[Ownership]]"
-subsystem: "[[Type Checker]]"
+subsystem: "Type Checker"
 grammar: "[[grammar/haskell]]"
 tags: [module, ownership, type]
 aliases: [Type Ownership]
@@ -177,6 +177,13 @@ when that scope ends.
 ## Multi-index places (#534)
 
 `value[i, j]` borrows its receiver as a place and reads every index in order, the same as single indexing. Resolved Grill Log: indices are ordinary operands; none moves the receiver.
+
+## Grill Log
+
+- **Q:** Does a pattern over a borrow move what it binds?
+  **A:** No. Nothing moves out of a borrow, because its owner still owns the value.
+- **Q:** Why does a consumed child that needs drop own itself until its parent commits?
+  **A:** So earlier operands stay live if a later sibling stops. Ownership is handed to the parent only once the whole expression commits.
 
 ## Referenced by
 

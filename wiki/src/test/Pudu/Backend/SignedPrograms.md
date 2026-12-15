@@ -23,7 +23,7 @@ snapshots, loop results, Never, deferred boundary propagation and literal bases.
 Failures cover each checked arithmetic boundary, division/remainder zero,
 nonliteral negation and invalid shift counts with observable output prefixes.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Merely compare native with an oracle sharing a bug? **A:** Independent Integer outputs also constrain success cases.
 - **Q:** Count repetitions as new random programs? **A:** No; each deterministic source runs once per IO corpus.

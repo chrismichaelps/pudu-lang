@@ -10,7 +10,7 @@ aliases: [Catalogue Normalizer Tests]
 ## Purpose and interface
 
 `node --test website/scripts/catalog.test.mjs` runs the batch merge and refusal contract of
-[[website/scripts/normalize-catalog]] without invoking the compiler. The test builds small
+website/scripts/normalize-catalog without invoking the compiler. The test builds small
 `doc-N.json` and `api-N.json` fixtures in a temporary directory.
 
 ## Contract
@@ -21,7 +21,7 @@ aliases: [Catalogue Normalizer Tests]
 - Batches that name different language versions are refused, and a document batch without its API
   pair is refused rather than silently dropped.
 - The single-pair interface still serves package catalogues built by
-  [[website/scripts/generate-packages]].
+  website/scripts/generate-packages.
 
 ## Grill Log
 
@@ -34,5 +34,5 @@ aliases: [Catalogue Normalizer Tests]
 
 ## Referenced by
 
-[[website/scripts/normalize-catalog]] · [[website/scripts/generate-catalog]] ·
+website/scripts/normalize-catalog · website/scripts/generate-catalog ·
 [[Pudu Continuous Verification]] · [[src/website/_MOC]]

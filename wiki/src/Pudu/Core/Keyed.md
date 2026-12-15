@@ -16,6 +16,13 @@ Extract the existing enum to keep Core.hs below 500 lines. Existing constructors
 retain their names; new word operations require Map[K, UInt64] operands/results.
 There is no persisted Core ordinal or change to the frame-cell layout.
 
+## Grill Log
+
+- **Q:** When does a lookup run?
+  **A:** Only after a successful contains test on the same key. Lookup therefore never reports a missing key as a failure of the read.
+- **Q:** Which spelling does an insert keep when the key is already held?
+  **A:** The new one. Insert replaces the spelling of an equal held key, so the most recent spelling is the one shown.
+
 ## Referenced by
 
 [[Pudu Core IR Module]] · [[Compiler Lower Word Map]] · [[Backend Frame Values]]

@@ -11,7 +11,9 @@ Export the family's runtime parts and their prerequisites.
 
 Text read as an instant with a pattern, as `Pudu.Eval.Clock` answers it, over the calendar of [[Native Host Time]].
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Are letters in a time pattern case-sensitive? **A:** No, neither in literals nor in names.
 
 - Is whitespace significant? One space in the pattern reads one or more; the text may begin and end with spaces.
 - Are letters case-sensitive? No, in literals and in names.

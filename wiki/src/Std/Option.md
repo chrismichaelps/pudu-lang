@@ -17,4 +17,4 @@ Absence propagates with `?` when no decision is made; explicit fallback and conv
 ## Grill Log
 - **Q:** Why are these module functions rather than methods? **A:** `Option` is an ordinary sum with no `impl`; the language contract makes that call shape explicit. _Rejected:_ compiler-only method magic.
 ## Referenced by
-[[src/Std/_MOC]] · [[ADR-0011 Propagation Over Re-Matching]]
+[[src/Std/_MOC]] · [[ADR-0011 Propagation over re-matching]]

@@ -33,7 +33,7 @@ Property tests of [[Pudu Backend Identity]] and the platform writers it feeds: t
 
 Depends on [[Pudu Backend Identity]], [[Backend Toolchain Android]] for `packageManifest`, [[Backend Toolchain App]] for `infoPlist`, and [[Compiler Manifest]] for `parseManifest` and `manifestApp`. Run by the backend test group of [[Main]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why check the refusals as one exact list with keys and lines? **A:** The diagnostic prints the key and the line, so a test that counted refusals would pass with the wrong line. Each refusal is a different rule, and the exact list shows each rule catches its own value.
 - **Q:** Why check the Android package by its text rather than by the identity alone? **A:** A declared identifier with a hyphen is not a legal Android package segment. The underscore rule is only visible in the written package, and the package is what the device installs under.

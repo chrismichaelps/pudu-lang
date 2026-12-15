@@ -28,7 +28,7 @@ Exports:
 
 Depends on `[[Std Web Style]]`. Consumed by component code and `[[UsesWebStyleScript]]`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why a flat record with every field optional instead of a list of declarations?
   **A:** A record literal gives the editor the full set of common properties in one completion list, and a missing field is a `None` the type checker sees. A list of declarations lets a misspelled property pass silently. _Rejected:_ free-form declaration lists as the primary API.
@@ -38,4 +38,4 @@ Depends on `[[Std Web Style]]`. Consumed by component code and `[[UsesWebStyleSc
 
 ## Referenced by
 
-[[Std/_MOC]] · [[Std Web Style]] · [[UsesWebStyleScript]]
+Std/_MOC · [[Std Web Style]] · [[UsesWebStyleScript]]

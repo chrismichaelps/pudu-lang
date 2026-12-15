@@ -20,7 +20,7 @@ The second process must not find the sentinel written by the earlier private ses
 that accidentally writes persistent data under changing private profile names can no longer pass
 by creating another fresh name.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why reach into native internals in a test? **A:** Fresh-session emptiness cannot establish
   private mode or absence of persisted data. Observe the actual SDK mode and deliberately reopen

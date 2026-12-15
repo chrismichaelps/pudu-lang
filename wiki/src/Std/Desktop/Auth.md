@@ -51,3 +51,14 @@ prompt. `Failed` is a verification that did not succeed.
 ## Dependencies and consumers
 
 [[Std Desktop System]] · [[Std Desktop Webview]] · [[Std Desktop App]] · [[Pudu Webview macOS OS]] · [[Pudu Webview GTK OS]] · [[Pudu Webview Windows OS]] · [[src/_MOC]]
+
+## Grill Log
+
+- **Q:** How is an unavailable verification treated?
+  **A:** As a distinct outcome. `Unavailable` means the device cannot verify and the application chooses its own fallback, so the library never substitutes one silently.
+- **Q:** What does an unknown outcome word from a host read as?
+  **A:** `Failed`, so an unrecognized answer never counts as success.
+
+## Referenced by
+
+[[src/Std/_MOC]]

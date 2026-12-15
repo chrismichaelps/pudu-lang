@@ -17,6 +17,11 @@ pixel size. With `PUDU_LIVE_DESKTOP=1` it also requires a `focus` record, miniat
 and leaves full screen, requiring the matching records within a bounded pump, since those
 transitions need an interactive window server.
 
+## Grill Log
+
+- **Q:** Are invalid configure arguments applied? **A:** No; each is refused with status -1 and the window is left as it was.
+- **Q:** Is a real window opened? **A:** Yes; the test opens a real window through the adapter's C entry points.
+
 ## Referenced by
 
 [[Desktop Presentation Gate]] · [[Pudu Desktop Adapter]] · [[Pudu Desktop Window]]

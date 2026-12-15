@@ -43,4 +43,4 @@ A missing executable argument exits 2 before any process starts. An exit status 
 
 ## Referenced by
 
-[[Repository Gates]] · [[test/gates]] · [[Lifecycle Compat]] · [[Cli Api]] · [[test/api-since]]
+[[Repository Gates]] · test/gates · [[Lifecycle Compat]] · [[Cli Api]] · test/api-since

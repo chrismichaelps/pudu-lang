@@ -11,7 +11,9 @@ arguments in source order before checking their held layouts.
 Compatible alternatives feed the operation through their exact slots.
 Incompatible alternatives produce the call's runtime diagnostic.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** What happens when an alternative's layout is incompatible with the operation? **A:** The call produces the runtime diagnostic for that call, while compatible alternatives feed the operation through their exact slots.
 
 An argument that transfers control prevents the call and its argument
 diagnostic. A wrong held type does not suppress effects in later

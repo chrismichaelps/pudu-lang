@@ -19,3 +19,7 @@ Derive Json.Encode and Json.Decode for records with @json, @skip and @default, a
 ## References
 
 [[Derive Library Spec]] · [[Derive Design]] · [[src/_MOC]]
+
+## Referenced by
+
+[[Module Map]] · [[Test Fixtures Map]]

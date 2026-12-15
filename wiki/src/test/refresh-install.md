@@ -17,7 +17,7 @@ different bytes must fail before verification. Build and installation failures m
 script and preserve their exit status. No compiler build, package download or real installation
 occurs. Run with `python3 test/refresh-install.py`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Match command text only? **A:** Execute the shell orchestration; a mock records exact
   arguments, so quoting, control flow and error propagation are exercised.

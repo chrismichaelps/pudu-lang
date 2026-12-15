@@ -39,7 +39,7 @@ Checks, one per `if` of `main`:
 
 Depends on [[Std Num]]. Its checks mirror the contract that [[Std Text]], [[Std Cron]], [[Std Ui Desktop]] and [[Std Ui Accessible]] rely on when they read numbers through the shared parser. The example that reads a stored count with the same parser is [[Vault Example]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why check both Int extremes one step past each end? **A:** A parser that accumulates in the wrong sign overflows silently at one of them. Checking the value and its neighbour outside the range shows both edges are exact.
 - **Q:** Why check the most negative value in hex? **A:** Its magnitude is one more than the largest positive value. A parser that negates after accumulating the magnitude fails there first, so it is the sharpest single check of the sign handling.

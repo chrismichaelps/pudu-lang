@@ -19,11 +19,11 @@ kernel loop, so lane work on several threads takes turns instead of overlapping.
 collections is deterministic where a timing comparison on a shared CI runner is not. The two
 worker counts in the benchmark must also agree on every result.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Assert a parallel speedup? **A:** No; CI runners have few, shared cores, so a ratio
   flakes. The collection count is the mechanism the speedup depends on and does not vary.
 
 ## Referenced by
 
-[[Repository Gates]] · [[Pudu Cabal]]
+[[Repository Gates]] · [[pudu-cabal]]

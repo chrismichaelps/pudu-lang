@@ -20,6 +20,15 @@ canonical alias-expanded head produced by checking. SelectedHead reserves later
 explicit arguments for method-local parameters. Eval Type Witness owns matching;
 this closed data boundary avoids a recursive Value/module dependency.
 
+## Grill Log
+
+- **Q:** In what order are binders recorded?
+  **A:** In declaration order, so a method's explicit arguments line up with the parameters as written.
+- **Q:** Is the target stored as written?
+  **A:** No. The target is already canonical and alias-expanded when the head is built, so every installed method compares the same spelling.
+- **Q:** How do method-local parameters take their positions?
+  **A:** A selected head reserves the later explicit argument positions for them, so the caller's arguments never collide with a method's own parameters.
+
 ## Referenced by
 
 [[Eval Value]] · [[Eval Install]] · [[Eval Type Witness]] · [[Pudu Cabal Manifest]] · [[Runtime Witness Selection Delivery]]

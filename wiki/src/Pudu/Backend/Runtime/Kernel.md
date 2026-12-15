@@ -12,7 +12,9 @@ in emission order and each part's prerequisites, gathered from the family
 modules under `Runtime/Kernel`. The parts use `pudu_cell`, so they are
 emitted after the frame types.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does a program carry kernels it never calls? **A:** No. Each kernel is its own part, so a program carries only the kernels it calls.
 
 One function per part: a program carries only the kernels it calls, and no
 unused static function is written.

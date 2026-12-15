@@ -87,7 +87,7 @@ Transform protocol values with deterministic array and string passes. Form encod
 
 ## Referenced by
 
-[[src/Std/_MOC]] · [[architecture/STDLIB]] · [[ADR-0010 Refutable Pattern Conditions]]
+[[src/Std/_MOC]] · [[architecture/STDLIB]] · [[ADR-0010 Refutable pattern conditions]]
 
 
 ## TLS and binary compression implementation contract

@@ -20,6 +20,8 @@ Exports:
 - Program & emission builders: `program`, `iife`, `moduleProgram`, `whileLoop`, `doWhile`, `ifElse`, `wire`, `onClick`, `onInput`, `onChange`, `toggleFlag`, `setFlag`, `putText`, `syncInputText`, `clearEl`, `emitEvent`, `program`, `iife`, `mergePrograms`, `render`, `renderExprStr`, `renderStmtStr`, `rawExpr`, `rawStmt`, `scriptElement`, `externalModule`.
 - Flat dotted-path builders: `path(dotted)` reads a dotted member path left to right (`"event.target.value"`); `callAt(dotted, args)` calls the method at the end of a path, and a one-part path calls that function; `run(dotted, args)` is the same call as a statement; `setAt(dotted, value)` assigns to a path. Short literals: `str`, `num`, `bool`. Control and functions: `when(cond, body)` for `if`, `func(params, body)` for an anonymous `function`, `varDecl(name, value)` for `var`. One-level operators: `eq`, `ne`, `lt`, `gt`, `and`, `or`.
 
+Also exported, named here without a separate entry: `newExpr`, `arrow`.
+
 ## Algorithm and invariants
 
 - Layering: `[[Std Web Script Tree]]` holds the data types, `[[Std Web Script Emit]]` renders them, `[[Std Web Script Text]]` checks names and literals, and `[[Std Web Script Page]]` builds page elements. This module holds the public constructors and the type aliases `Expr`, `Stmt`, `Pattern`, `Listen`, `Program`, which point at the tree types. Each layer depends only on the layers below it.
@@ -40,7 +42,7 @@ Exports:
 
 Depends on `Std.Html`, `Std.Set`, and the `Tree`, `Emit`, `Text` and `Page` layers. Consumed by Pudu web applications, progressive islands, component libraries, and `[[UsesWebStyleScript]]`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why split the module into Tree, Emit, Text and Page layers?
   **A:** Tree, the renderer and the constructors together passed the 500-line source limit, and each layer needs only the layers below it. The split also removes a cycle: the renderer cannot import the constructors. _Rejected:_ one module holding the tree, the renderer and the constructors.
@@ -70,4 +72,4 @@ Depends on `Std.Html`, `Std.Set`, and the `Tree`, `Emit`, `Text` and `Page` laye
 
 ## Referenced by
 
-[[Std/_MOC]] · [[UsesWebStyleScript]] · [[UsesWebScriptPort]] · [[Std Web Script Text]] · [[Std Web Script Tree]] · [[Std Web Script Emit]] · [[Std Web Script Page]] · [[CHANGELOG]]
+Std/_MOC · [[UsesWebStyleScript]] · [[UsesWebScriptPort]] · [[Std Web Script Text]] · [[Std Web Script Tree]] · [[Std Web Script Emit]] · [[Std Web Script Page]] · [[CHANGELOG]]

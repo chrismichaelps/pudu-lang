@@ -97,7 +97,7 @@ the stored warnings without starting a process.
 ## Dependencies and consumers
 
 Requires `process`, `directory`, and `filepath` (all already library
-dependencies) and [[Diagnostic Native]] through the caller for the message
+dependencies) and Diagnostic Native through the caller for the message
 vocabulary. Consumed by the `pudu build --native` path in [[Pudu CLI]];
 described by [[Native Toolchain]]. This is the seam's only production
 adapter, per [[ADR-0002-compiler-pipeline]].

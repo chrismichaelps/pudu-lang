@@ -24,6 +24,13 @@ Check bytes before decoding; require phase 11 or 12 and valid text. Required fir
 
 Three local optimized derivation samples per count use a 32-byte key, password pencil and salt salt, with elapsedMilliseconds surrounding deriveKey and the length check. Medians are 3 ms for 4096 rounds, 641 ms for 1000000 and 6257 ms for 10000000. Admission limits server-selected rounds tenfold; a larger count performs no derivation. This is finite work evidence, not a portable response deadline.
 
+## Grill Log
+
+- **Q:** Is key derivation performed before the first phase is checked?
+  **A:** No. A complete first phase is validated before any key derivation, and the server-selected work is bounded before it runs.
+- **Q:** How is the final proof compared?
+  **A:** Bytes are decoded only after admission and compared in constant time.
+
 ## Referenced by
 
 [[Std Db Session]] · [[Database Challenge Fixture]] · [[src/Std/_MOC]]

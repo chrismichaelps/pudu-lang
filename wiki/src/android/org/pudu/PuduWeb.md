@@ -37,7 +37,7 @@ The web pages, video, audio, keyboard dismissal and back gesture of the Android 
 
 Depends on WebView, VideoView, MediaPlayer, InputMethodManager, OnBackInvokedCallback (API 33 and later), the back press and resume path of [[PuduActivity]], [[PuduBridge]] for the call, and the INTERNET permission already declared in the manifest. Called by [[PuduBridge]]. Its counterpart on iOS is [[pudu-ios-web]]. Program side: [[Std Mobile Control]], [[Std Mobile Media]], [[Std Mobile System]] and [[Std Mobile Request]]. Example: [[Viewer Example]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does the back callback sit at overlay priority on API 33 and later? **A:** The program's answer must win over the platform's own back action. Overlay priority puts the callback ahead of the default handler, so BACKED replaces the action only while the program holds back.
 - **Q:** Why is a failed main frame answered with LOADED 0 rather than ignored? **A:** The program waits on the tag. A load that fails without an answer would hold that wait forever.

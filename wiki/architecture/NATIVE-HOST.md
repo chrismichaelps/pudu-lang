@@ -57,9 +57,7 @@ program's C includes that header.
 
 ## Host families added after the first slice
 
-[[Native Host Sockets]], [[Native Host TLS]], [[Native Host Child Programs]], [[Native Host
-Compression]], [[Native Host Time]], [[Native Host Time Reading]] and [[Native
-Host Signals]] each answer as the interpreter's own module does, including the
+[[Native Host Sockets]], [[Native Host TLS]], [[Native Host Child Programs]], [[Native Host Compression]], [[Native Host Time]], [[Native Host Time Reading]] and [[Native Host Signals]] each answer as the interpreter's own module does, including the
 words of a refusal. Three things cannot be the same in both engines and are
 kept out of every expectation:
 

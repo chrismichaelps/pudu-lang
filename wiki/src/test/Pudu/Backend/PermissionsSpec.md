@@ -34,11 +34,11 @@ Property tests of [[Pudu Backend Permissions]] and the manifest table it reads: 
 
 Depends on [[Pudu Backend Permissions]], [[Backend Toolchain Android]] for `packageManifest`, [[Backend Toolchain App]] for `infoPlist`, and [[Compiler Manifest]] for `parseManifest` and `manifestPermissions`. Run by the backend test group of [[Main]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why check the refusal problems as one exact list? **A:** Each refusal is a different rule. A test with one bad entry would pass if a different rule caught it, so the three problems are checked together and in order.
 - **Q:** Why check the platform text rather than only the declarations? **A:** A declaration can be right while its text is written wrong, such as an unescaped reason that breaks the plist. The writers are the last step before the bundle, so their text is checked.
 
 ## Referenced by
 
-[[src/test/_MOC]] · [[Pudu Backend Permissions]] · [[Assets Spec]] · [[NATIVE-MOBILE]]
+src/test/_MOC · [[Pudu Backend Permissions]] · [[Assets Spec]] · [[NATIVE-MOBILE]]

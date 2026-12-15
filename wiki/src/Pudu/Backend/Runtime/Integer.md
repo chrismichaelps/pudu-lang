@@ -36,7 +36,9 @@ sites. [[Exact Native Integer Carriers]] specifies the complete algorithms and
 phase contract. The current runtime revision is 7; an internal carrier is not a public
 Pudu type-width/FFI layout promise.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does every checked helper keep its renderer dependency? **A:** Yes. Each existing checked helper retains its renderer dependency, including the isolated runtime selection tests.
 
 - **Q:** Retain the old int64_t representation for a deferred positive boundary? **A:** No; unsigned magnitude and sign preserve it exactly.
 - **Q:** Add all helpers to every program? **A:** No; a fixed prerequisite graph and visited set select only required functions in deterministic order.
