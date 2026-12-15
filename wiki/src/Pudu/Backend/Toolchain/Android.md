@@ -109,7 +109,7 @@ Links: [[Native Android Activity]] · [[Backend Toolchain App]] · [[Backend Too
   staging directory is removed on every path.
 - The manifest label is the identity's name, escaped for XML. When the identifier is not declared, the package segment is derived from the
   program's name: ASCII letters and digits only, lower-cased, a leading digit
-  prefixed with `p`, and `app` when nothing remains.
+  prefixed with `p`, and `app` when nothing remains. `applicationPackage label identity` is the only function that answers the package: the manifest and the command that installs and opens the application both take it from there.
 
 ## Negative Logic
 
@@ -135,6 +135,7 @@ activity that the package launches is described in [[Native Android Activity]].
 - **Q:** Why a fresh key per build? **A:** The package is for local and test use, so
   the keystore is created inside the staging directory and discarded with it.
   _Rejected:_ a stored signing key in the repository.
+- **Q:** Why one function for the package? **A:** Two derivations disagreed on capital letters and dashes: the manifest and the install and open command each derived the package, so `pudu android run` opened `org.pudu.Counter` while the manifest installed `org.pudu.counter` (#1203). One function answers both, so the installed and launched names cannot diverge.
 
 ## Referenced by
 

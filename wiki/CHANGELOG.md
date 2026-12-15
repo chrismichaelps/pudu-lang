@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## 2026-12-14 — Android package identity from one function
+
+- #1203: [[Backend Toolchain Android]] `applicationPackage label identity` derives the package for both the manifest and the command that installs and opens the application, so `pudu android run` opens the package the manifest installs (`org.pudu.counter`, not `org.pudu.Counter`). Covered by [[Identity Spec]].
+
 ## 2026-12-14 — Mobile builds carry the systems shim (#1192)
 
 - [[Backend Toolchain Shims]], [[Backend Toolchain Library]], [[Backend Toolchain Android]], [[Backend Toolchain Process]], [[Native Toolchain Host Sources]], and [[Backend Native Target Tests]]: move the portable C shims into a table of prebuilt records, each compiled to one object by the target's compiler and cached by content. Programs using the systems library link on iOS and Android, and Android static libraries carry the database shim. `invoke` is shared by the mobile builders, and `stageSources` writes packaged files at their relative paths.
