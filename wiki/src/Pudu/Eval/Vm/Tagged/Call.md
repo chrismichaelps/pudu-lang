@@ -52,3 +52,15 @@ rule follows from the record-result rule in [[Eval Vm Tagged Aggregate]].
 checks that each recorded name still resolves to the same non-recursive closure body. It runs when a cached
 plan is about to be reused, through [[Eval Vm Tagged]] `taggedPlanHolds`. A name that now resolves to another
 body fails the check, so the plan is rebuilt. See [[Eval Loop Plan Cache]].
+
+## Self calls (#1212)
+
+`emitSelfCall` lowers a call to the function being planned. It checks that each argument's kind equals the
+kind of the frame's parameter, and refuses the call otherwise. It then allocates the answer register and emits
+placeholders: one move per argument, one move per shared constant, and the CALL. [[Eval Vm Tagged Function]]
+fills the placeholders once the frame width is known, so the callee's window starts at that width. The
+call's answer kind is the kind the plan assumed for the result.
+
+Resolved 2026-12-15, refs #1212: the arguments and the shared constants are moved in before the CALL, because
+the callee reads its parameters from the first registers of its own window and the constants from the same
+registers in each frame.

@@ -55,7 +55,8 @@ smallCount, largeCount :: Int
 smallCount = 200
 largeCount = 400
 
-{-| A resident shape runs at least one loop entry on a register VM, none
+{-| A resident shape runs at least one loop entry or function call on a
+    register VM, no loop entry
     elsewhere, and walks no more of the tree at twice the count; anything else
     is a gap, and the gaps observed must be exactly `knownGaps`. Comparing the
     whole map reports every drift in one failure. -}
@@ -98,9 +99,9 @@ measure shape = do
 noValue :: Text
 noValue = "no value"
 
--- | Loop tiers that are a register VM, by the tally they record.
+-- | The register VM tiers a loop entry or a function call runs on, by the tally they record.
 vmLabels :: [Text]
-vmLabels = ["loop ran: machine-word vm", "loop ran: tagged vm"]
+vmLabels = ["loop ran: machine-word vm", "loop ran: tagged vm", "function ran: tagged vm"]
 
 -- | Loop tiers that are not a register VM, by the tally they record.
 escapeLabels :: Map.Map Text Text
@@ -136,9 +137,7 @@ tallied shape count = do
     fails both when a shape's behaviour drifts from its entry and when a
     shape's gap closes while its entry remains. -}
 knownGaps :: Map.Map Text Gap
-knownGaps = Map.fromList
-  [ ("recursion around a loop", Gap True [] True)
-  ]
+knownGaps = Map.empty
 
 corpus :: [Shape]
 corpus =

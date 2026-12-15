@@ -2,7 +2,7 @@
 {-| @Eval.Vm.Tagged.Run — Layer 3: runs a planned region on `pudu_vm_exec_tagged`
     and turns its outcome into written-back bindings or the evaluator's
     diagnostic for the fault. -}
-module Pudu.Eval.Vm.Tagged.Run (executeTaggedRegion) where
+module Pudu.Eval.Vm.Tagged.Run (executeTaggedFunction, executeTaggedRegion) where
 
 import Data.Int (Int32, Int64)
 import qualified Data.Map.Strict as Map
@@ -20,8 +20,10 @@ import Pudu.Eval.Env (Env, Eval, Evaluator (..), abortAt)
 import Pudu.Eval.Value (Value)
 import Pudu.Eval.Vm.Tagged.Isa
   ( faultDivideByZero, faultIndex, faultOutOfMemory, faultOverflowAdd, faultOverflowDivide, faultOverflowMultiply
-  , faultOverflowNegate, faultOverflowSubtract, faultRange, faultShiftNegative, faultShiftWide, slotBytes )
+  , faultOverflowNegate, faultOverflowSubtract, faultRange, faultShiftNegative, faultShiftWide, faultStackOverflow
+  , slotBytes )
 import Pudu.Eval.Vm.Tagged.Pack (constToValue, peekSlot, pokeConst, withPacked)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind)
 import Pudu.Eval.Vm.Tagged.State (TaggedConst (..), TaggedRegion (..))
 import Pudu.IntegerLiteral (IntegerKind (..))
 import Pudu.Source (Span)
@@ -41,39 +43,78 @@ arenaCeiling = 1024 * 1024 * 1024
     runs the loop the ordinary way. -}
 executeTaggedRegion
   :: TaggedRegion -> Env -> [Value] -> Bool -> IO (Maybe (Either (Eval Value) [(Text, Value)]))
-executeTaggedRegion region env initial limited =
-  attempt (if trNeedsArena region then arenaStart else 64)
+executeTaggedRegion region env initial limited = attempt (firstArena region)
  where
   regCount = max 1 (max (length initial) (trRegCount region))
+  attempt arenaSize = do
+    outcome <- runCode region regCount arenaSize initial limited (\valPtr -> mapM (\(pos, nm, k) -> (nm,) <$> peekSlot valPtr pos k) (trWritten region))
+    case outcome of
+      Finished finals -> pure (Just (Right finals))
+      Faulted pc fault -> Just . Left <$> faultToEval env region pc fault
+      NeedsArena
+        | arenaSize * 2 <= arenaCeiling -> attempt (arenaSize * 2)
+        | otherwise -> pure Nothing
+      NeedsFrames -> pure Nothing
+
+{-| Runs a function region on `args`, with room for `firstFrames` frames at
+    first. A run that needs more frames runs again with four times as many,
+    up to `maxFrames`; past that, or past the arena ceiling, the answer is
+    `Nothing` and the caller runs the call the ordinary way, which reports
+    the depth the way every call does. -}
+executeTaggedFunction
+  :: TaggedRegion -> TaggedKind -> Int -> Env -> [Value] -> Bool -> IO (Maybe (Either (Eval Value) Value))
+executeTaggedFunction region kind maxFrames env args limited = attempt (firstArena region) (min firstFrames maxFrames)
+ where
+  stride = max 1 (trRegCount region)
+  attempt arenaSize frames = do
+    outcome <- runCode region (stride * (frames + 1)) arenaSize args limited (\valPtr -> peekSlot valPtr 0 kind)
+    case outcome of
+      Finished answer -> pure (Just (Right answer))
+      Faulted pc fault -> Just . Left <$> faultToEval env region pc fault
+      NeedsArena
+        | arenaSize * 2 <= arenaCeiling -> attempt (arenaSize * 2) frames
+        | otherwise -> pure Nothing
+      NeedsFrames
+        | frames < maxFrames -> attempt arenaSize (min maxFrames (frames * 4))
+        | otherwise -> pure Nothing
+
+-- | Frames a function region starts with.
+firstFrames :: Int
+firstFrames = 64
+
+firstArena :: TaggedRegion -> Int
+firstArena region = if trNeedsArena region then arenaStart else 64
+
+-- | How one run ended: its answer, a fault the program reports, or a want of room.
+data Outcome a = Finished a | Faulted Int Int32 | NeedsArena | NeedsFrames
+
+{-| One run over `regCount` registers and `arenaSize` bytes of arena, with
+    `initial` packed from register 0. Nothing it did is visible until `answer`
+    reads it, so a run short of room can simply run again with more. -}
+runCode :: TaggedRegion -> Int -> Int -> [Value] -> Bool -> (Ptr Word8 -> IO a) -> IO (Outcome a)
+runCode region regCount arenaSize initial limited answer =
+  withArray (trCode region) $ \codePtr ->
+    allocaBytes (regCount * slotBytes) $ \valPtr ->
+      allocaBytes arenaSize $ \arenaPtr ->
+        alloca $ \faultPcPtr ->
+          withPacked valPtr (zip [0 ..] initial ++ packedConsts) $ do
+            mapM_ (\(i, c) -> pokeConst valPtr i c) (trConsts region)
+            fault <- c_pudu_vm_exec_tagged codePtr valPtr (fromIntegral regCount) arenaPtr (fromIntegral arenaSize) limit faultPcPtr
+            case Map.lookup fault roomFaults of
+              _ | fault == 0 -> Finished <$> answer valPtr
+              Just short -> pure short
+              Nothing -> (\pc -> Faulted (fromIntegral pc) fault) <$> peek faultPcPtr
+ where
   packedConsts =
     [ (i, constToValue c)
     | (i, c) <- trConsts region
     , case c of CStr _ -> True; CArray _ -> True; _ -> False
     ]
   limit = if limited then fromIntegral iterationLimit else (-1 :: Int64)
-  attempt arenaSize = do
-    outcome <- runOnce arenaSize
-    case outcome of
-      Nothing
-        | arenaSize * 2 <= arenaCeiling -> attempt (arenaSize * 2)
-        | otherwise -> pure Nothing
-      Just answer -> pure (Just answer)
-  runOnce arenaSize =
-    withArray (trCode region) $ \codePtr ->
-      allocaBytes (regCount * slotBytes) $ \valPtr ->
-        allocaBytes arenaSize $ \arenaPtr ->
-          alloca $ \faultPcPtr ->
-            withPacked valPtr (zip [0 ..] initial ++ packedConsts) $ do
-              mapM_ (\(i, c) -> pokeConst valPtr i c) (trConsts region)
-              fault <- c_pudu_vm_exec_tagged codePtr valPtr (fromIntegral regCount) arenaPtr (fromIntegral arenaSize) limit faultPcPtr
-              if fault == 0
-                then Just . Right <$> mapM (\(pos, nm, k) -> (nm,) <$> peekSlot valPtr pos k) (trWritten region)
-                else
-                  if fault == faultOutOfMemory
-                    then pure Nothing
-                    else do
-                      fpc <- fromIntegral <$> peek faultPcPtr
-                      Just . Left <$> faultToEval env region fpc fault
+
+-- | The faults that only say the run was given too little room, by code.
+roomFaults :: Map.Map Int32 (Outcome a)
+roomFaults = Map.fromList [(faultOutOfMemory, NeedsArena), (faultStackOverflow, NeedsFrames)]
 
 faultToEval :: Env -> TaggedRegion -> Int -> Int32 -> IO (Eval Value)
 faultToEval env region pc code =

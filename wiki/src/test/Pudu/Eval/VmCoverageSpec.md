@@ -76,3 +76,25 @@ The property "vm coverage: strings joined in loops match the evaluator" builds s
 loops, and compares the values with the evaluator under `PUDU_VM=off`. It includes two names that share a prefix
 and then grow apart. Growing one in place must never show in the other, because the shorter name keeps its own
 length and copies when it grows.
+
+## self-calling functions property (#1212)
+
+The property "vm coverage: functions that call themselves match the evaluator" runs each program in `recursions`
+with the register VMs on and off, and compares the answers. The programs cover:
+
+- answers of each kind: Int (`fib`, `ack`, `deep`), Float (`half`), Bool (`even`), and Str (`word`);
+- calls nested in arguments (`ack(m - 1, ack(m, n - 1))`), and both early returns and fall-through tails;
+- loops with `continue` inside a self-calling body (`loops`);
+- an array read through every frame (`total`);
+- recursion within the call depth limit (`fib(20)`, `deep(3000)`) and past it (`deep(9000)`, where the limit is
+  4096), so the evaluator reports the depth as it does for every call;
+- faults deep inside the recursion: an Int sum that passes the maximum on the way back up (`grow`), and a divide
+  by zero five calls down (`split`).
+
+Each answer must match the evaluator's, including the diagnostic and span for the faulting case. A property that
+only checks the answer would miss a fault reported at the wrong frame, so the faulting cases compare the
+diagnostics as well.
+
+Resolved 2026-12-15, refs #1212: the depth-limit case is in the property because a function region's frames are
+bounded by the evaluator's remaining depth. Past that bound the answer must come from the evaluator, not from a
+partial run, so the property checks both sides of the bound.

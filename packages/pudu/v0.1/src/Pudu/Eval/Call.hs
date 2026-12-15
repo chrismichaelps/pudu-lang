@@ -68,6 +68,7 @@ import Pudu.Eval.Call.Path
   , witnessOf
   )
 import Pudu.Eval.HashMap (callBucketsMethod, callBucketsOf)
+import Pudu.Eval.Loop.Tier (tryTaggedFunction)
 import Pudu.Eval.Loop.Unboxed (tryEvalPureIntFn)
 import Pudu.Eval.Concurrent (threadRegister)
 import Pudu.Eval.Foreign (callForeign)
@@ -411,7 +412,8 @@ evaluateScope needs spanValue body = do
 runClosure :: CallNeeds -> Closure -> [(Text, Value)] -> Maybe Span -> Evaluator Value
 runClosure needs closure bindings callSpan = do
   fast <- tryEvalPureIntFn closure bindings
-  case fast of
+  tagged <- maybe (tryTaggedFunction closure bindings) (pure . Just) fast
+  case tagged of
     Just result -> pure result
     Nothing -> do
       deeper <- descend callSpan

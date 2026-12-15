@@ -631,8 +631,10 @@ t_fcmp_lt: fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(fr[PUDU_DECODE_SRC1(insn)].
 t_fcmp_le: fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(fr[PUDU_DECODE_SRC1(insn)].as.f <= fr[PUDU_DECODE_SRC2(insn)].as.f); TDISPATCH();
 t_fcmp_eq: fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(fr[PUDU_DECODE_SRC1(insn)].as.f == fr[PUDU_DECODE_SRC2(insn)].as.f); TDISPATCH();
 t_call: {
-  uint32_t new_base = base + (uint32_t)PUDU_DECODE_SRC1(insn);
-  if (PUDU_UNLIKELY(new_base >= val_cap)) { *fault_pc = TFAULT(); return PUDU_VM_STACK_OVERFLOW; }
+  /* Every frame is `stride` registers wide, so the callee's window must fit whole. */
+  uint32_t stride = (uint32_t)PUDU_DECODE_SRC1(insn);
+  uint32_t new_base = base + stride;
+  if (PUDU_UNLIKELY(new_base + stride > val_cap)) { *fault_pc = TFAULT(); return PUDU_VM_STACK_OVERFLOW; }
   pudu_vm_fault_t st = pudu_vm_stack_push(&stack, p, base, PUDU_DECODE_DST(insn));
   if (PUDU_UNLIKELY(st != PUDU_VM_OK)) { *fault_pc = TFAULT(); return (int32_t)st; }
   base = new_base;
@@ -791,7 +793,7 @@ t_extended: {
         break;
       case PUDU_OP_CALL: {
         uint32_t new_base = base + (uint32_t)s1;
-        if (new_base >= val_cap) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_STACK_OVERFLOW; }
+        if (new_base + (uint32_t)s1 > val_cap) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_STACK_OVERFLOW; }
         pudu_vm_fault_t st = pudu_vm_stack_push(&stack, p, base, dst);
         if (st != PUDU_VM_OK) { *fault_pc = (int32_t)((p - code) - 1); return (int32_t)st; }
         base = new_base;

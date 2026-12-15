@@ -65,13 +65,26 @@ Requires [[Eval Env]], [[Eval Frame]], [[Eval Loop Plan Cache]], [[Eval Loop Unb
 
 ## Tier record (#1212)
 
-`LoopTier` names the four tiers a loop entry can run on: `MachineWordVm`, `TaggedVm`, `BoxedKernel`, and
-`TreeWalker`. The const table `tierLabels` gives each tier its tally text: "loop ran: machine-word vm",
-"loop ran: tagged vm", "loop ran: boxed kernel", and "loop ran: evaluator".
+`LoopTier` names the tiers a loop entry or a function call can run on: `MachineWordVm`, `TaggedVm`,
+`TaggedVmFunction`, `BoxedKernel`, and `TreeWalker`. The const table `tierLabels` gives each tier its tally text:
+"loop ran: machine-word vm", "loop ran: tagged vm", "function ran: tagged vm", "loop ran: boxed kernel", and
+"loop ran: evaluator".
 
 `ranOn` records one loop entry on a tier. It costs nothing unless the run is tallied. `runTagged` records
 `TaggedVm`, and `runUnboxed` records `MachineWordVm`, before the region runs. The boxed kernel records its own
 tier in [[Eval Loop Kernel]], and the tree walker records `TreeWalker` in [[Eval Loop]].
+
+## Function tier (#1212)
+
+`tryTaggedFunction` runs a call of a closed module function that calls itself, whole, on the tagged VM. It
+applies when all of these hold: the closure has no receiver (`closureSelf`) and no type witnesses, it is not
+async, the call depth is below `callLimit`, the run has a plan cache (`envVmRun`), and every argument
+classifies. The plan comes from [[Eval Vm Tagged Function]] through [[Eval Loop Plan Cache]], keyed by the body
+span and the argument kinds. A refused body is kept as refused. Otherwise the tier returns `Nothing` and
+[[Eval Call]] runs the call the ordinary way.
+
+A run tallies `function ran: tagged vm`. [[Eval Call]] tries this tier after the machine-word call engine
+and before the evaluator.
 
 ## Resolved Grill Log
 
@@ -88,6 +101,10 @@ Resolved 2026-12-15, refs #1212.
   such as the boxed kernel or a `while let`, was invisible to `pudu explain` and to the tests. A
   `vm fallback:` reason is written only when a tagged attempt declines, so a loop that never tried the VM left
   no trace. The tier tally shows where each entry ran, and the residency spec reads it.
+- **Q:** Why keep a refused body's answer in the plan cache rather than planning it on each call? **A:** A
+  function called from the evaluator many times would otherwise be planned at every entry. The cache keeps the
+  refusal per body span and argument kinds, so a body that never calls itself is planned once and then left to
+  the evaluator. Resolved 2026-12-15, refs #1212.
 
 ## Referenced by
 

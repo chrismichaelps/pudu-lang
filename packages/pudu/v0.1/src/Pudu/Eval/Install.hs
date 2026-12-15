@@ -20,6 +20,7 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.IntMap.Strict as IntMap
+import Pudu.Eval.Capture (callsItself)
 import Pudu.Eval.ImplementationHead (HeadSelection (..), ImplementationHead (..))
 import Pudu.FloatKernel (floatKernelName, floatKernels)
 import Pudu.LaneKernel (laneKernelName, laneKernels)
@@ -144,7 +145,7 @@ defaultKey traitText member = "#" <> traitText <> "." <> member
 
 declaredClosure :: Located Function -> Closure
 declaredClosure (Located _ method) =
-  Closure (locatedValue (functionName method)) method Nothing Nothing Nothing [] Nothing
+  Closure (locatedValue (functionName method)) method Nothing Nothing Nothing [] Nothing (callsItself method)
 
 {-| Trait members by trait name, so an implementation inherits the defaults it
     does not override. -}
@@ -288,7 +289,7 @@ installDeclaration
 installDeclaration namespace traits layouts declared (Located _ declaration) = case declaration of
   FunctionDeclaration value ->
     bind (locatedValue (functionName value))
-      (FunctionValue (Closure (locatedValue (functionName value)) value Nothing Nothing Nothing [] Nothing))
+      (FunctionValue (Closure (locatedValue (functionName value)) value Nothing Nothing Nothing [] Nothing (callsItself value)))
   TypeDeclaration value ->
     installVariants namespace (locatedValue (typeName value)) (typeDefinition value)
   ImplDeclaration value -> installMethods traits declared value

@@ -37,10 +37,47 @@ identifies the checked instruction, and the region maps that record to the diagn
 
 | Fault | Source | Meaning |
 |---|---|---|
-| 10 | step limit | the constant step limit was exceeded |
+| 7 | step limit | the constant step limit was exceeded |
+| 10 | allocating instruction | the arena has no room; the arena doubles and the region runs again |
+| 8 | CALL | the callee window passes the run's registers; a function run adds frames |
 | 13 RANGE | CHECK_RANGE | a value left the bounds of its width |
 | 14 SHIFT_NEGATIVE | SHIFT_CHECK | a negative shift count |
 | 15 SHIFT_WIDE | SHIFT_CHECK | a shift count at or above the width |
+
+## Shared runner and function runs (#1212)
+
+`runCode` is the one place that calls the engine. It packs the inputs and the constants, runs the code, and
+classifies the run as one of four outcomes:
+
+| Outcome | Meaning |
+|---|---|
+| `Finished` | the run halted, and the answer was read from the registers |
+| `Faulted pc fault` | the program reported a fault at a checked instruction |
+| `NeedsArena` | the arena ran out (fault 10): the caller doubles it |
+| `NeedsFrames` | a CALL found no room for its window (fault 8): the caller adds frames |
+
+`executeTaggedRegion` runs a loop region and reads its writeback. `executeTaggedFunction` runs a function
+region on its arguments, and reads the answer from register 0 with the kind the plan gave.
+
+A function run starts with `firstFrames` (64) frames of the stride. A `NeedsFrames` outcome runs again with
+four times as many frames, up to `maxFrames`. The caller passes `maxFrames` as the frames the evaluator could
+still reach: the call depth limit minus the current depth minus 2. Past that bound the runner answers
+`Nothing`, and the call runs the ordinary way, so the evaluator reports the depth itself. An arena that
+runs out doubles as before, up to the 1 GiB cap.
+
+A region that never allocates starts with a 64-byte arena. A region that allocates starts with 1 MiB.
+
+Resolved 2026-12-15, refs #1212.
+
+- **Q:** Why one runner for both loop and function regions? **A:** Both need the same packing, the same engine
+  call, and the same fault mapping. A second copy would let the two paths drift, for example in how a fault
+  reaches the diagnostic.
+- **Q:** Why does a short run of frames rerun instead of growing in place? **A:** The registers point into the
+  frames, so growth would move them. A run commits nothing until it halts, so a rerun from the packed inputs is
+  exact, as for the arena.
+- **Q:** Why answer `Nothing` past the depth bound instead of raising the error here? **A:** A call past the
+  limit must report the depth the way every call does. The evaluator owns that diagnostic, so the runner only
+  declines.
 
 ## Invariants
 

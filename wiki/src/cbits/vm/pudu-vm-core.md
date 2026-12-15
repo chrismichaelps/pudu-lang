@@ -75,3 +75,16 @@ arena's top, the right bytes are appended in place through `pudu_arena_extend`, 
 bytes. Otherwise both strings are copied into new bytes from `pudu_arena_bytes`. A join longer than the 32-bit
 length reports out of memory, and so does a region whose arena has no room; that region runs again with twice
 the arena. See [[pudu-vm-arena]] and [[pudu-vm-isa]].
+
+## CALL window check (#1212)
+
+The tagged CALL handler, `t_call`, and the CALL case of the extended handler both check the whole callee window
+before they push a frame. Every frame of a function region is `stride` registers wide, so the callee's window
+is `base + 2 × stride` registers long. The check is `base + stride + stride > val_cap` in the tagged handler, and
+the same test in the extended handler with its own base. A window that would pass the registers given returns
+`PUDU_VM_STACK_OVERFLOW` (8) and sets the fault pc, with no frame pushed. The run then reports code 8, which
+[[Eval Vm Tagged Run]] reads as a want of frames.
+
+Resolved 2026-12-15, refs #1212: the check is made on the whole window, not only on its first register, so a
+callee cannot write past the registers the run was given. The earlier test passed a call whose window started
+inside the registers and ran past them.

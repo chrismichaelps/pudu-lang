@@ -7,6 +7,7 @@ module Pudu.Eval.Vm.Tagged.Isa
   , opJz, opJnz, opJmp, opLoopBack
   , opBitAnd, opBitOr, opBitXor, opBitNot, opShl, opShr
   , opFadd, opFsub, opFmul, opFdiv, opFneg, opFcmpLt, opFcmpLe, opFcmpEq
+  , opCall, opRet
   , opMakeRecord, opGetField, opSetField, opArrayGet, opArrayLen, opStrLen, opStrEq, opArraySet, opArrayPush
   , opMakeVariant, opGetTag, opGetPayload
   , opCheckRange, opWrap, opShiftCheck, opUadd, opUsub, opUmul, opUdiv, opUrem, opUcmpLt, opUcmpLe, opUshr
@@ -15,7 +16,7 @@ module Pudu.Eval.Vm.Tagged.Isa
   , allocatingOps
   , faultDivideByZero, faultOverflowAdd, faultOverflowSubtract, faultOverflowMultiply
   , faultOverflowDivide, faultOverflowNegate, faultStepLimit, faultIndex, faultOutOfMemory
-  , faultRange, faultShiftNegative, faultShiftWide
+  , faultStackOverflow, faultRange, faultShiftNegative, faultShiftWide
   , valueBool, valueInt, valueFloat, valueStr, valueBytes, valueArray, valueRecord, valueVariant, valueMap
   , slotBytes, mapSlotBytes, mapHeaderBytes
   ) where
@@ -75,6 +76,13 @@ opFneg = 30
 opFcmpLt = 31
 opFcmpLe = 32
 opFcmpEq = 33
+
+{-| CALL moves to a window `src1` registers further on, which every frame of
+    the region is wide, and jumps to `src2`; RET hands `src1` back to the
+    caller's `dst`, or ends the run with it in register 0. -}
+opCall, opRet :: Word8
+opCall = 34
+opRet = 36
 
 opMakeRecord, opGetField, opSetField, opArrayGet, opArrayLen, opStrLen, opStrEq, opArraySet, opArrayPush :: Word8
 opMakeRecord = 37
@@ -137,6 +145,10 @@ faultOverflowNegate = 6
 faultStepLimit = 7
 faultIndex = 9
 faultOutOfMemory = 10
+
+-- | A call whose window would pass the registers the run was given.
+faultStackOverflow :: Int32
+faultStackOverflow = 8
 
 faultRange, faultShiftNegative, faultShiftWide :: Int32
 faultRange = 13

@@ -3,9 +3,11 @@
     through which statement, branch, call and aggregate lowering reach each
     other without importing each other. -}
 module Pudu.Eval.Vm.Tagged.State
-  ( Emitted
+  ( CallSite (..)
+  , Emitted
   , Emitter (..)
   , Layout
+  , SelfCall (..)
   , TState (..)
   , TaggedConst (..)
   , TaggedRegion (..)
@@ -66,7 +68,8 @@ data TaggedConst
     mutated in place. `tChecks` maps an instruction to the integer kind and
     operation its fault reports. `tInlined` lists each called name the plan
     inlined, with the body it found, so a kept plan can be checked against
-    what the name holds on a later entry. -}
+    what the name holds on a later entry. `tSelf` is set while a function
+    body is planned, and `tCallSites` gathers its calls to itself. -}
 data TState = TState
   { tRevCode :: ![Word64]
   , tPc :: !Int
@@ -85,7 +88,23 @@ data TState = TState
   , tBorrowed :: !(Set Word16)
   , tChecks :: !(Map Int (IntegerKind, CheckedOperation))
   , tInlined :: ![(Text, Maybe Span)]
+  , tSelf :: !(Maybe SelfCall)
+  , tCallSites :: ![CallSite]
   }
+
+{-| The function a region is the body of: calls to its name run the region
+    again in a new frame. `selfShared` are the registers every frame holds
+    the same constant in; a call copies them into the new frame. -}
+data SelfCall = SelfCall
+  { selfName :: !Text
+  , selfParams :: ![TaggedKind]
+  , selfResult :: !TaggedKind
+  , selfShared :: ![Word16]
+  }
+
+{-| A call whose argument moves and CALL wait for the frame width: the pc of
+    the CALL, the register taking the answer, and the arguments in order. -}
+data CallSite = CallSite !Int !Word16 ![Word16]
 
 data Emitter = Emitter
   { emExpr :: Layout -> Located Expression -> TState -> Evaluator (Maybe Emitted)
@@ -106,6 +125,8 @@ data TaggedRegion = TaggedRegion
   , trChecks :: !(Map Int (IntegerKind, CheckedOperation))
     -- | Each called name the plan inlined, with the body it found there.
   , trInlined :: ![(Text, Maybe Span)]
+    -- | A function body's answer kind, read from register 0; a loop has none.
+  , trResult :: !(Maybe TaggedKind)
   }
 
 -- | A fresh state whose first `outer` registers hold the packed bindings.
@@ -129,6 +150,8 @@ initTState outer baseRegs =
     , tBorrowed = Set.empty
     , tChecks = Map.empty
     , tInlined = []
+    , tSelf = Nothing
+    , tCallSites = []
     }
 
 registerLimit :: Int
@@ -238,6 +261,7 @@ finishRegion sp layout st
               , trNeedsArena = any (\w -> Set.member (fromIntegral (w .&. 0xFF)) allocatingOps) (tRevCode st)
               , trChecks = tChecks st
               , trInlined = tInlined st
+              , trResult = Nothing
               }
 
 {-| An operand already evaluated, kept against the operands evaluated after it.

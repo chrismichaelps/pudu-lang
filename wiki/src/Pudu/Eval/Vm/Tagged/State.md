@@ -81,3 +81,20 @@ body span. The finished `TaggedRegion` carries the same list as `trInlined`. [[E
 to the list when it inlines a call, and [[Eval Vm Tagged]] checks it when a cached plan is reused. Resolved
 2026-12-15, refs #1212: recording the body span, not only the name, lets the check reject a different
 closure bound to the same name.
+
+## Function regions (#1212)
+
+Three fields serve a function that calls itself, planned by [[Eval Vm Tagged Function]]:
+
+- `tSelf :: Maybe SelfCall` is set while the body is planned. `SelfCall` holds `selfName` (the function's
+  name), `selfParams` (the parameter kinds of the frame), `selfResult` (the answer kind assumed in this
+  attempt), and `selfShared` (the registers of the shared constants, in order).
+- `tCallSites :: [CallSite]` gathers each self call. A `CallSite` holds the pc of its CALL, the register that
+  takes the answer, and the argument registers in order. The moves and the CALL are patched once the stride is
+  known.
+- `trResult :: Maybe TaggedKind` on the `TaggedRegion` record holds a function's answer kind,
+  read from register 0. A loop region has none and sets `Nothing`.
+
+Resolved 2026-12-15, refs #1212. A self call is a placeholder rather than an address because the stride is
+only known once the whole body is planned. Recording each call site in the state lets the planner patch every
+call after the body is planned, with the stride known.

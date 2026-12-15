@@ -67,4 +67,11 @@ Exact next action: compile whole functions into the tagged VM (call, return, and
 recursive benchmarks stop paying a pack and unpack per loop entry.
 
 The residency known-gap list is down to recursion around a loop; string built in a loop closed with STR_CONCAT
-(68). The exact next action is unchanged.
+(68).
+
+Functions that call themselves now run whole on the tagged VM, planned by [[Eval Vm Tagged Function]] and tried
+by [[Eval Loop Tier]] after the machine-word call engine. The residency known gaps are empty (see
+[[Eval Vm Residency Tests]]), and "function ran: tagged vm" counts as a VM run.
+
+Exact next action: let aggregate parameters be written (copy on write) so array-recursive searches such as N-Queens
+and Sudoku plan.

@@ -14,7 +14,7 @@ import Pudu.Eval.Value (Value (..))
 import Pudu.Eval.Vm.Tagged.Aggregate
 import Pudu.Eval.Vm.Tagged.Arith (emitBinOp, emitShift, emitUnary)
 import Pudu.Eval.Vm.Tagged.Branch
-import Pudu.Eval.Vm.Tagged.Call (emitInlinedCall)
+import Pudu.Eval.Vm.Tagged.Call (emitInlinedCall, emitSelfCall)
 import Pudu.Eval.Vm.Tagged.Isa (opJmp, opJnz, opJz, opMov)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), intSpec, isCopiedKind, joinKind)
 import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile, whileLetBody)
@@ -76,6 +76,9 @@ emitExpr layout located@(Located sp expr) st = case expr of
   RecordExpression (ModuleName ("::constructor::" :| ["Option", "None"])) [] -> pure (emitNone st)
   CallExpression (Located _ (MemberExpression target (Located _ method))) args ->
     emitMethodCall emitter layout sp target method args st
+  CallExpression (Located _ (NameExpression (fnName :| []))) args
+    | Just self <- tSelf st, selfName self == fnName, not (Map.member fnName layout) ->
+        emitSelfCall emitter layout sp self args st
   CallExpression (Located _ (NameExpression (fnName :| []))) args
     | tInlineDepth st > 0, not (Map.member fnName layout) -> emitInlinedCall emitter layout fnName args st
   RecordExpression path fields -> emitRecord emitter layout sp path fields st

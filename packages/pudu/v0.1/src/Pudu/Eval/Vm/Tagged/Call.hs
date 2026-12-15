@@ -6,6 +6,7 @@
 module Pudu.Eval.Vm.Tagged.Call
   ( emitInlinedCall
   , emitInlinedMethod
+  , emitSelfCall
   , inlinedStill
   ) where
 
@@ -16,7 +17,7 @@ import Data.Word (Word16)
 import Pudu.Eval.DeclaredOwner (declaredOwner)
 import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupMethod, lookupName)
 import Pudu.Eval.Value (Closure (..), Value (..))
-import Pudu.Eval.Vm.Tagged.Isa (opMov)
+import Pudu.Eval.Vm.Tagged.Isa (opCall, opMov)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Frontend.Syntax.Located (Located (..))
@@ -34,6 +35,23 @@ emitInlinedCall em layout fnName args st = guarded $ do
             Just (pairs, st1) -> inline em closure pairs st1{tInlined = (fnName, bodySpan closure) : tInlined st1}
             Nothing -> pure Nothing
     _ -> pure Nothing
+
+{-| A call of the function being planned: its arguments must have the kinds
+    its frame was planned with. The argument moves and the CALL are left as
+    placeholders until the frame width is known, one move per argument and
+    per shared constant. -}
+emitSelfCall :: Emitter -> Layout -> Span -> SelfCall -> [Located Expression] -> TState -> Evaluator (Maybe Emitted)
+emitSelfCall em layout sp self args st = do
+  prepared <- emitArgs em layout args st
+  pure $ do
+    (pairs, st1) <- prepared
+    if map snd pairs /= selfParams self then Nothing else Just ()
+    (rDst, st2) <- tAlloc st1
+    let moves = length pairs + length (selfShared self)
+        st3 = iterate (tEmit Nothing opMov 0 0 0) st2 !! moves
+        site = CallSite (tPc st3) rDst (map fst pairs)
+        st4 = tEmit (Just sp) opCall rDst 0 0 st3
+    pure (rDst, selfResult self, st4{tCallSites = site : tCallSites st4})
 
 -- | The span of the body a closure runs, which names the function it is.
 bodySpan :: Closure -> Maybe Span

@@ -1,6 +1,7 @@
 {-| @Eval.Vm.Tagged — Layer 5: the tagged VM as the loop kernel sees it.
-    Plans a pure `while`, `loop`, range `for` or array `for` into bytecode for
-    `pudu_vm_exec_tagged`, and runs the plan. A region that does not plan is
+    Plans a pure `while`, `loop`, range `for` or array `for`, or a whole
+    function that calls itself, into bytecode for `pudu_vm_exec_tagged`, and
+    runs the plan. A region that does not plan is
     left to the evaluator. -}
 module Pudu.Eval.Vm.Tagged
   ( TaggedKind (..)
@@ -8,13 +9,16 @@ module Pudu.Eval.Vm.Tagged
   , classifyValue
   , executeTaggedRegion
   , fallbackReason
+  , executeTaggedFunction
   , planTaggedForArray
+  , planTaggedFunction
   , planTaggedForRange
   , planTaggedInfiniteLoop
   , planTaggedWhile
   , readsOf
   , readsOfBlock
   , taggedPlanHolds
+  , taggedResult
   , taggedWrittenNames
   , whileLetBody
   ) where
@@ -30,11 +34,16 @@ import Pudu.Eval.Vm.Tagged.Isa (opHalt)
 import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), classifyValue, platformInt)
 import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile, whileLetBody)
 import Pudu.Eval.Vm.Tagged.Reason (fallbackReason, readsOf, readsOfBlock)
-import Pudu.Eval.Vm.Tagged.Run (executeTaggedRegion)
+import Pudu.Eval.Vm.Tagged.Function (planTaggedFunction)
+import Pudu.Eval.Vm.Tagged.Run (executeTaggedFunction, executeTaggedRegion)
 import Pudu.Eval.Vm.Tagged.State (Layout, TState, TaggedRegion (..), finishRegion, initTState, tEmit)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree (Block, Expression (..))
 import Pudu.Source (Span)
+
+-- | The answer kind of a function region; a loop region has none.
+taggedResult :: TaggedRegion -> Maybe TaggedKind
+taggedResult = trResult
 
 taggedWrittenNames :: TaggedRegion -> Set Text
 taggedWrittenNames = trWrittenNames

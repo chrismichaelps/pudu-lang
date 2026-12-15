@@ -7,6 +7,7 @@ module Pudu.Eval.Loop.Tier
   ( LoopTier (..)
   , ranOn
   , tryTagged
+  , tryTaggedFunction
   , tryUnboxed
   , whenVm
   , writable
@@ -17,17 +18,17 @@ import qualified Data.Map.Strict as Map
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
-import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), lookupName, tally, updateExisting)
+import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupName, tally, updateExisting)
 import Pudu.Eval.Frame (frameLookup)
 import Pudu.Eval.Loop.PlanCache (Planner (..), cachedPlan, unlessRefused)
 import qualified Pudu.Eval.Loop.Unboxed as Unboxed
-import Pudu.Eval.Value (Value (..))
+import Pudu.Eval.Value (Closure (..), Value (..))
 import qualified Pudu.Eval.Vm.Tagged as Tagged
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Tree (Block)
+import Pudu.Frontend.Syntax.Tree (Block, Function (..), Parameter (..))
 
 -- | Where one entry of a loop ran.
-data LoopTier = MachineWordVm | TaggedVm | BoxedKernel | TreeWalker
+data LoopTier = MachineWordVm | TaggedVm | TaggedVmFunction | BoxedKernel | TreeWalker
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The tally each tier records, one per loop entry.
@@ -35,6 +36,7 @@ tierLabels :: Map.Map LoopTier Text
 tierLabels = Map.fromList
   [ (MachineWordVm, "loop ran: machine-word vm")
   , (TaggedVm, "loop ran: tagged vm")
+  , (TaggedVmFunction, "function ran: tagged vm")
   , (BoxedKernel, "loop ran: boxed kernel")
   , (TreeWalker, "loop ran: evaluator")
   ]
@@ -81,6 +83,47 @@ tryTagged names extra body plan = unlessRefused TaggedPlanner (locatedSpan body)
   declined carried = do
     tally ("vm fallback: " <> Tagged.fallbackReason carried body)
     pure Nothing
+
+{-| A call of a module function that calls itself, run whole on the tagged
+    VM when its arguments classify and its body plans; `Nothing` leaves the
+    call to the evaluator. The plan is kept per body and argument kinds, and
+    a body that never calls itself is refused once and then left alone. A
+    run with no plan cache leaves every call to the evaluator, since every
+    call would plan again. Whether the body calls itself is read from the
+    closure, where it was worked out once. -}
+tryTaggedFunction :: Closure -> [(Text, Value)] -> Evaluator (Maybe Value)
+tryTaggedFunction closure bindings = whenVm $ Evaluator $ \env -> case selfCalling of
+  Just (name, Located bodySpan body, names)
+    | envDepth env < callLimit
+    , isJust (envVmRun env)
+    , Just args <- traverse (`lookup` bindings) names
+    , Just kinds <- traverse Tagged.classifyValue args ->
+        let Evaluator attempt = unlessRefused TaggedPlanner bodySpan $ do
+              planned <- cachedPlan bodySpan kinds (Tagged.planTaggedFunction name bodySpan (zip names kinds) body)
+              case planned of
+                Just region | Just kind <- Tagged.taggedResult region -> runFunction region kind args
+                _ -> pure Nothing
+         in attempt env
+  _ -> pure (Done Nothing env)
+ where
+  fn = closureFunction closure
+  selfCalling = do
+    body <- functionBody fn
+    let name = locatedValue (functionName fn)
+        names = map (locatedValue . parameterName . locatedValue) (functionParameters fn)
+    if closureCallsItself closure && closureSelf closure == Nothing && null (closureWitnesses closure)
+        && not (functionAsync fn)
+      then Just (name, body, names)
+      else Nothing
+
+runFunction :: Tagged.TaggedRegion -> Tagged.TaggedKind -> [Value] -> Evaluator (Maybe Value)
+runFunction region kind args = ranOn TaggedVmFunction >> Evaluator (\env -> do
+  let frames = callLimit - envDepth env - 2
+  outcome <- Tagged.executeTaggedFunction region kind frames env args (not (envEffects env))
+  pure $ case outcome of
+    Nothing -> Done Nothing env
+    Just (Left stopped) -> stoppedAs stopped
+    Just (Right answer) -> Done (Just answer) env)
 
 -- | `action` when every name it writes is bound in a frame it can update.
 writable :: Set Text -> Evaluator (Maybe Value) -> Evaluator (Maybe (Evaluator (Maybe Value)))

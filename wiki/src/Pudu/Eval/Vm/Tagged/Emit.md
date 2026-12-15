@@ -36,6 +36,15 @@ whose value is an array or map name, because the copy would alias the storage
 An unlabelled `while let` statement inside a region lowers through `whileLetBody` and `emitLoop`, both from
 [[Eval Vm Tagged Loops]]. A labelled `while let` has no lowering here, so the region is refused.
 
+## Calls to the function being planned (#1212)
+
+A call whose single-segment name equals `selfName` in `tSelf`, and that does not shadow a layout name, lowers
+through `emitSelfCall` in [[Eval Vm Tagged Call]]. That check runs before inlining is tried, so the recursive
+call is never inlined into its own body. Other calls keep the order described above.
+
+Resolved 2026-12-15, refs #1212: the self-call case comes first so that a recursive call becomes a new frame
+of the region, not a copy of the body inlined into it.
+
 ## Assignment
 
 An assignment to a record-kinded name joins the assigned kind with the name's kind. Record assignment is

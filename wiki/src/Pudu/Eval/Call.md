@@ -321,3 +321,9 @@ Resolved Grill Log: parameters are ordinary owned binders of the callee's frame;
 `evaluateCall` opens a temporary owner scope before preparing a by-value receiver and supplied arguments. Each marked operand is registered immediately after evaluation. Once the callable or constructor is selected and every argument has arrived, ownership transfers at the invocation boundary. An argument failure or a noncallable target leaves the temporary scope responsible for cleanup.
 
 Resolved Grill Log: do not transfer before operand evaluation or runtime callability checks. After transfer, the callee's parameter scope owns the values even if the body stops.
+
+## Function tiers (#1212)
+
+`runClosure` tries three engines in order. First `tryEvalPureIntFn`, the machine-word call engine for a pure self-recursive platform-Int function. Then `tryTaggedFunction` in [[Eval Loop Tier]], which runs a closed module function that calls itself whole on the tagged VM, planned by [[Eval Vm Tagged Function]]. A call neither takes goes to the evaluator as before, through the depth check and the body's own evaluation.
+
+Resolved 2026-12-15, refs #1212: the machine-word engine stays first because it covers the narrower case without allocation. That engine accepts platform-Int functions only, so the tagged function tier takes the calls it refuses, such as Float, Bool, and Str answers and array parameters.

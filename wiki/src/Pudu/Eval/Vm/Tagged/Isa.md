@@ -67,6 +67,18 @@ A width of 64 bits has no range code; its results are checked by the 64-bit oper
 | 13 | RANGE | CHECK_RANGE |
 | 14 | SHIFT_NEGATIVE | SHIFT_CHECK |
 | 15 | SHIFT_WIDE | SHIFT_CHECK |
+| 8 | STACK_OVERFLOW | CALL, when the callee window would pass the registers the run was given |
+
+## CALL and RET (#1212)
+
+CALL is code 34 and RET is code 36, the same numbers the shared interpreter header defines. CALL moves the
+window `src1` registers further on, and jumps to `src2`. RET hands `src1` back to the caller's `dst`, or, in
+the outermost frame, ends the run with the answer in register 0. The tagged planner emits both only for a
+function region ([[Eval Vm Tagged Function]]). Code 35 (TAILCALL) is not emitted.
+
+Resolved 2026-12-15, refs #1212. Code 8 is reported by the interpreter only when a CALL's window would pass
+the run's registers. The run treats that fault as a want of frames, not as a program error, so the function
+tier can run again with more frames (see [[Eval Vm Tagged Run]]).
 
 Each checked instruction records its integer kind and checked operation in the region, so [[Eval Vm Tagged Run]] turns a fault into the diagnostic the evaluator would give for the same operation.
 

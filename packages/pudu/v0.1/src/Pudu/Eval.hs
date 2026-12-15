@@ -70,7 +70,7 @@ import Pudu.Eval.Keyed (setContains, setFromMembers)
 import Pudu.Eval.Operator (applyUnary, combine, readIndex, readMember, unwrapTry)
 import Pudu.Eval.Order (comparableValue)
 import Pudu.Eval.Place (placeOf, storeName, storePlace)
-import Pudu.Eval.Capture (reachableNames)
+import Pudu.Eval.Capture (callsItself, reachableNames)
 import Pudu.Eval.Render (renderValue, valueKind)
 import Pudu.Eval.Value
   ( Closure (..)
@@ -358,7 +358,7 @@ evaluateHere (Located spanValue expression) = case expression of
         whole stack kept every value that happened to be in scope alive for as
         long as the literal was. -}
     captured <- capturedFrames (reachableNames value)
-    pure (FunctionValue (Closure lambdaName value Nothing Nothing (Just captured) [] Nothing))
+    pure (FunctionValue (Closure lambdaName value Nothing Nothing (Just captured) [] Nothing (callsItself value)))
   ScopeExpression body -> evaluateScope callNeeds spanValue body
   RecordExpression path fields -> do
     withTemporaryDrops $ do

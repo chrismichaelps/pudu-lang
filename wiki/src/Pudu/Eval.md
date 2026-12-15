@@ -285,3 +285,9 @@ Resolved Grill Log: do not detach a child while a later member can still stop; t
 `runCounted` creates a fresh `Unique` for each program run and stores it in the environment's `envVmRun`
 field, as described in [[Eval Env]]. The loop plan store of [[Eval Loop Plan Cache]] keys its plans by this
 identity, so a run never reuses a plan made for another program.
+
+## Closure self-call flag (#1212)
+
+Every `Closure` built here (function declarations through [[Eval Install]], and function literals) carries `closureCallsItself`, computed by `callsItself` from [[Eval Capture]]. The field is lazy in [[Eval Value]], so the scan runs at most once per closure, on its first call. The call path offers only closures whose flag is `True` to the tagged-VM whole-function tier (`tryTaggedFunction` in [[Eval Loop Tier]]).
+
+- **Q:** Why compute the flag once per closure rather than per call? **A:** Because a per-call answer pays a plan-cache lookup on every ordinary call, while a lazy field pays one scan per closure and nothing when a closure is never called. _Rejected:_ a per-call check, which taxes the common path to serve the rare one.

@@ -25,7 +25,10 @@ planTaggedWhile :: Span -> Map Text (Int, TaggedKind) -> Located Expression -> L
 planTaggedForRange :: Span -> Map Text (Int, TaggedKind) -> Maybe Text -> Int64 -> Int64 -> Bool -> Located Block -> Evaluator (Maybe TaggedRegion)
 planTaggedForArray :: Span -> Map Text (Int, TaggedKind) -> Maybe Text -> TaggedKind -> Located Block -> Evaluator (Maybe TaggedRegion)
 planTaggedInfiniteLoop :: Span -> Map Text (Int, TaggedKind) -> Located Block -> Evaluator (Maybe TaggedRegion)
+planTaggedFunction :: Text -> Span -> [(Text, TaggedKind)] -> FunctionBody -> Evaluator (Maybe TaggedRegion)
 executeTaggedRegion :: TaggedRegion -> Env -> [Value] -> Bool -> IO (Either (Eval Value) [(Text, Value)])
+executeTaggedFunction :: TaggedRegion -> TaggedKind -> Int -> Env -> [Value] -> Bool -> IO (Maybe (Either (Eval Value) Value))
+taggedResult :: TaggedRegion -> Maybe TaggedKind
 classifyValue :: Value -> Maybe TaggedKind
 whileLetBody :: Span -> Located Pattern -> Located Expression -> Located Block -> Located Block
 ```
@@ -48,6 +51,7 @@ way"; [[Eval Loop]] then runs its own loop (see [[Eval Loop Kernel]] and [[Eval 
 | [[Eval Vm Tagged Loops]] | 3 | `loop`, `while`, `while let`, and `for` over a range or an array, nested inside a region |
 | [[Eval Vm Tagged Aggregate]] | 3 | records, arrays, maps, options |
 | [[Eval Vm Tagged Emit]] | 4 | expression and statement emission; ties the `Emitter` knot |
+| [[Eval Vm Tagged Function]] | 5 | a whole function that calls itself, planned as one region with frames of one width (#1212) |
 | [[Eval Vm Tagged Reason]] | 5 | syntactic scan for the `vm fallback` reason |
 
 The facade re-exports `whileLetBody`, which [[Eval Loop Kernel]] uses to build a `while let` as the `loop` it means.
@@ -129,3 +133,13 @@ which follow the names the loop reads. The plan therefore does not depend on the
 is exported: it returns whether every callee the region inlined still resolves to the same closure body,
 and [[Eval Loop Plan Cache]] calls it before reusing a cached plan. See [[Eval Vm Tagged State]] for the
 recorded callees.
+
+## Function regions (#1212)
+
+`planTaggedFunction`, `executeTaggedFunction`, and `taggedResult` serve a closed module function that calls
+itself. The plan is made by [[Eval Vm Tagged Function]], the run by [[Eval Vm Tagged Run]], and the answer kind
+is read from the region with `taggedResult`. A loop region has no answer kind, so `taggedResult` is `Nothing`
+for it. The tier that chooses between them is [[Eval Loop Tier]].
+
+Resolved 2026-12-15, refs #1212: the facade exports these three names so the loop tier reaches a function
+region only through this module, as it reaches a loop region.

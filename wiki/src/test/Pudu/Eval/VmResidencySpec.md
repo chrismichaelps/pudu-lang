@@ -17,8 +17,9 @@ use `withVm` from [[Eval Vm Coverage Tests]] and the tallied program runner in [
 
 ## Algorithm and invariants
 
-- A shape is resident when at least one loop entry ran on a register VM (`loop ran: machine-word vm` or
-  `loop ran: tagged vm`), no loop entry ran on the boxed kernel or the evaluator, and the evaluator's own
+- A shape is resident when at least one loop entry or function call ran on a register VM (`loop ran: machine-word
+  vm`, `loop ran: tagged vm`, or `function ran: tagged vm`), no loop entry ran on the boxed kernel or the evaluator,
+  and the evaluator's own
   steps do not grow between the two counts. Evaluator steps are every tally except the `loop ran:` and
   `vm fallback:` records.
 - Every program must answer a value, and the VM's answer must equal the evaluator's answer.
@@ -27,9 +28,10 @@ use `withVm` from [[Eval Vm Coverage Tests]] and the tallied program runner in [
 
 ## Known gaps
 
-| Shape | Tiers outside the VMs | Steps grow with the count | What it does today |
-| --- | --- | --- | --- |
-| recursion around a loop | none | yes | The loop runs on a register VM, but each call to the recursive function adds evaluator steps. |
+No known gaps are recorded. The corpus has no shape that escapes the register VMs, and `knownGaps` is empty.
+
+Resolved 2026-12-15, refs #1212: the recursion-around-a-loop shape closed when a function that calls itself ran
+whole on the tagged VM (`function ran: tagged vm`), so its entry was removed.
 
 ## Failures and negative logic
 

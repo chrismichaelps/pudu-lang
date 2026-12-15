@@ -9,7 +9,7 @@ tags: [changelog]
 
 - Loop entries record their tier (machine-word VM, tagged VM, boxed kernel, or evaluator), and a residency spec fails when a corpus loop leaves the register VMs. See [[Eval Loop Tier]] and [[Eval Vm Residency Tests]]. refs #1212
 
-- Loop plans are kept per run with inlined-callee revalidation and refusal limits; range bounds ride in registers so one plan serves any bounds; arrays classify by their first element; `xs = xs.pop()` lowers to `ARRAY_POP`; a failed JIT compile clears its cache slot. See [[Eval Loop Plan Cache]], [[Eval Loop Tier]], and [[Eval Vm Tagged Aggregate]]. refs #1212
+- Loop plans are kept per run with inlined-callee revalidation and refusal limits; range bounds ride in registers so one plan serves any bounds; arrays classify by their first element; `xs = xs.pop()` lowers to `ARRAY_POP`; a failed JIT compile clears its cache slot. See [[Eval Loop Plan Cache]], [[Eval Loop Tier]], and [[Eval Vm Tagged Aggregate]]. Closures carry a lazy `closureCallsItself` flag, forced by the first call, so only self-calling functions reach the whole-function tier without a per-call plan lookup. See [[Eval Value]], [[Eval Capture]], and [[Eval Loop Tier]]. refs #1212
 
 - Fixed-width integers (Int8 to Int32, UInt8 to UInt32, 64-bit unsigned) classify and run in the tagged VM. Range checks and unsigned opcodes reproduce the evaluator's results and diagnostics. See [[Eval Vm Tagged Kind]], [[Eval Vm Tagged Arith]], and [[pudu-vm-isa]].
 - Arrays grow from empty: an empty array classifies with a pending element kind, which the first push fixes. See [[Eval Vm Tagged Aggregate]].
@@ -28,6 +28,8 @@ tags: [changelog]
 - Operand order: evaluation is left to right, so a later operand that assigns a name no longer changes an operand read before it. The earlier operand is held in a fresh register (`holdAcross`). See [[Eval Vm Tagged State]].
 - Index span: an index read blames the index subexpression's span, as the evaluator does. See [[Eval Loop Kernel]].
 - Design and module pages: [[VM-COVERAGE]], [[Eval Vm Tagged]], and the handoff [[2026-12-14-vm-coverage]]. The C opcode handlers and the map table are in place; the focused specs and gates are the open step. refs #1212
+
+- Functions that call themselves run whole on the tagged VM. The body is planned once with its parameters in the first registers; each self call moves its arguments and the shared constants into the next window and calls it, and the answer returns through register 0. Recursion past the call depth limit is answered by the evaluator. See [[Eval Vm Tagged Function]], [[Eval Loop Tier]], and [[Eval Call]]. refs #1212
 - `while let` runs on the register VMs. See [[Eval Vm Tagged Loops]] and [[Eval Loop Kernel]]. refs #1212
 - Tuples and arrays of tuples run in the tagged VM: a tuple literal builds a tuple of copied items, and an array of tuples classifies by its first element. See [[Eval Vm Tagged Aggregate]] and [[Eval Vm Tagged Kind]]. refs #1212
 - Strings joined with `+` and `+=` run in the tagged VM, growing in place at the arena's top when the left string ends there. See [[pudu-vm-arena]], [[pudu-vm-core]], and [[Eval Vm Tagged Arith]]. refs #1212

@@ -2,7 +2,8 @@
     and off answer the same value and the same diagnostics: fixed-width
     integers, Options with `if let` and `match`, integer-keyed maps, records,
     arrays that start empty, stacks that push and pop, `while let`, tuples and
-    arrays of them, strings joined in loops, and every fault the VM reports. -}
+    arrays of them, strings joined in loops, functions that call themselves, and every fault
+    the VM reports. -}
 module Pudu.Eval.VmCoverageSpec (vmCoverageProperties, withVm) where
 
 import Control.Exception (bracket)
@@ -26,6 +27,7 @@ vmCoverageProperties =
   , ("vm coverage: while let with continue, break and nesting matches the evaluator", agrees whileLets)
   , ("vm coverage: tuples and arrays of tuples match the evaluator", agrees tuples)
   , ("vm coverage: strings joined in loops match the evaluator", agrees strings)
+  , ("vm coverage: functions that call themselves match the evaluator", conjoin <$> mapM agrees recursions)
   , ("vm coverage: faults report the evaluator's diagnostics", conjoin <$> mapM agrees faults)
   ]
 
@@ -286,6 +288,40 @@ strings =
     ]
   , "(s.length(), t, shared.length(), s == t)"
   )
+
+{-| Functions that call themselves: answers of each kind, calls nested in
+    arguments, loops and early returns inside, an array read through every
+    frame, recursion past the call depth limit, and a fault deep inside. -}
+recursions :: [Program]
+recursions =
+  [ called ["fn fib(n: Int) -> Int {", "  if n < 2 { return n }", "  fib(n - 1) + fib(n - 2)", "}"] "fib(20)"
+  , called ["fn ack(m: Int, n: Int) -> Int {", "  if m == 0 { return n + 1 }", "  if n == 0 { return ack(m - 1, 1) }", "  ack(m - 1, ack(m, n - 1))", "}"] "ack(2, 3)"
+  , called ["fn half(x: Float, d: Int) -> Float {", "  if d == 0 { x } else { half(x / 2.0, d - 1) + 1.0 }", "}"] "half(10.0, 6)"
+  , called ["fn even(n: Int) -> Bool {", "  if n == 0 { true } else { !even(n - 1) }", "}"] "even(301)"
+  , called ["fn word(n: Int) -> Str {", "  if n == 0 { return \"\" }", "  word(n - 1) + \"ab\"", "}"] "word(40)"
+  , called
+      [ "fn loops(n: Int) -> Int {"
+      , "  if n <= 0 { return 0 }"
+      , "  var t = 0"
+      , "  for k in 0..n { if k % 3 == 0 { continue } t = t + k }"
+      , "  t + loops(n - 2)"
+      , "}"
+      ]
+      "loops(60)"
+  , called
+      [ "fn total(xs: Array[Int], i: Int) -> Int {"
+      , "  if i >= xs.length() { return 0 }"
+      , "  xs[i] + total(xs, i + 1)"
+      , "}"
+      ]
+      "total([3, 1, 4, 1, 5, 9, 2, 6], 0)"
+  , called ["fn deep(n: Int) -> Int {", "  if n == 0 { 0 } else { 1 + deep(n - 1) }", "}"] "deep(3000)"
+  , called ["fn deep(n: Int) -> Int {", "  if n == 0 { 0 } else { 1 + deep(n - 1) }", "}"] "deep(9000)"
+  , called ["fn grow(n: Int) -> Int {", "  if n == 0 { return 9223372036854775000 }", "  grow(n - 1) + 100", "}"] "grow(20)"
+  , called ["fn split(n: Int) -> Int {", "  if n == 0 { return 10 / n }", "  split(n - 1)", "}"] "split(5)"
+  ]
+ where
+  called declarations final = (declarations, [], final)
 
 faults :: [Program]
 faults =
