@@ -58,3 +58,7 @@ public surface. Names and shapes come from [[Float Kernel Identity]].
 ## Referenced by
 
 [[src/_MOC]] · [[Std Math Float]] · [[Square Root Delivery]]
+
+## Rounding and absolute value kernels (#1218)
+
+`KernelRoundEven` runs the platform nearest-even rounding and `KernelAbs` runs the platform absolute value; both are unary binary64 operations. Their identities are in [[Float Kernel Identity]]. The Float64 methods `roundTiesEven` and `abs` use them.

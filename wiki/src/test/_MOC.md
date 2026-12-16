@@ -276,3 +276,7 @@ Compiler, evaluator, and harness test modules.
 ## Referenced by
 
 [[src/_MOC]]
+
+## Numeric method programs (#1218)
+
+- [[Backend Numeric Method Programs]] — success and refusal programs for the built-in Int and Float64 methods.

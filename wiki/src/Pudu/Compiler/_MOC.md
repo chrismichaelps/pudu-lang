@@ -97,3 +97,7 @@ Dependency direction: Library → Program. Only [[Compiler Program]] reads files
 - [[Program Attribute Spec]] — declared attribute uses and their refusals, one exact-code property (#965).
 
 - [[Compiler Lower Markup]] — kept closed `Std.Html` calls, built once per run.
+
+## Numeric method modules (#1218)
+
+- [[Lower Kernel Numeric]] — native primitives for the built-in Int and Float64 methods that are not float kernels.

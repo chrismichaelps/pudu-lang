@@ -48,7 +48,8 @@ import Pudu.Eval.Value
   , Value (..)
   )
 import Pudu.FloatLiteral (FloatWidth (..))
-import Pudu.IntegerLiteral (integerKindName)
+import Pudu.IntegerLiteral (IntegerKind (PlatformSigned), integerKindName)
+import Pudu.NumericMethod (NumericReceiver (..), numericMethod, numericMethodNames)
 import Pudu.Source (Span)
 
 {-| Read one element, or the stretch a range names.
@@ -127,6 +128,8 @@ readMember spanValue value member = case value of
       from the value's own type, which is why an integer had to start carrying
       one. Without this an implementation for a built-in type checked and then
       failed at run time. -}
+  IntValue PlatformSigned _ | Just method <- numericMethod IntReceiver member -> pure (NumericMethodValue method value)
+  FloatValue Float64Width _ | Just method <- numericMethod FloatReceiver member -> pure (NumericMethodValue method value)
   _ -> case nominalNameOf value of
     Just owner -> readMethod spanValue value owner member
     Nothing
@@ -192,6 +195,8 @@ builtinMethodNamesFor owner = case owner of
   "Bytes" -> map fst bytesMethods
   "Buckets" -> map fst bucketsMethods <> [textMember]
   "Char" -> ["code", "toText"]
+  "Int" -> numericMethodNames IntReceiver <> [textMember]
+  "Float64" -> numericMethodNames FloatReceiver <> [textMember]
   _ -> [textMember]
 
 mapMethods :: [(Text, MapMethod)]
