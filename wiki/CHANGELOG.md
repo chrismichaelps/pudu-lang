@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Native text append in place (#1225)
+
+- Native: appending to a text whose view ends at its owner's written bytes writes into the owner's spare room; a full owner is copied into one with room to double. Building a string with `s = s + x` in a loop no longer recopies everything built so far. Measured natively, 200,000 appends of two bytes went from 1.12 s to 0.00 s. See [[Native Text Runtime]].
+
 ## Unreleased — Built-in numeric methods (#1218)
 
 - `Int` gains `toFloat`, `abs`, `signum`, `min`, `max`, `clamp`, `pow` and `toTextRadix`. `abs` refuses the least Int and `pow` refuses overflow with the checked arithmetic report. `toTextRadix` clamps the radix to 2 through 36 and writes lower-case digits. See [[Numeric Method Identity]] and [[Eval Builtin Numeric Method]].

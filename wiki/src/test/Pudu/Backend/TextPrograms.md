@@ -39,6 +39,10 @@ and mutate before it fires.
   past it both sides stop with E7002, which the function corpus already covers.
 - **Q:** Why no methods here? **A:** Str methods are the next slice; their
   results need Char, Option and Array.
+- **Q:** What does "appends from one prefix never see each other" check?
+  **A:** A text with spare room is extended twice from the same prefix, and each result keeps only its
+  own suffix; snapshots taken during a loop of appends keep their values; and 20,000 appends produce
+  the right length. The leak suite runs the same program and checks every owner is released.
 
 ## Referenced by
 

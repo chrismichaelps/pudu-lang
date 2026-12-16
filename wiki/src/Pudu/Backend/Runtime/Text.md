@@ -14,7 +14,7 @@ Text -> [Text], published through [[Backend Runtime]] and
 [[Native Runtime Dependencies]].
 
 `pudu_text` is `{const unsigned char *bytes; size_t length; pudu_text_owner *owner;}`.
-An owner is `{size_t count; unsigned char bytes[];}`. Parts:
+An owner is `{size_t count, used, capacity; unsigned char bytes[];}`. Parts:
 
 | Part | Provides |
 | --- | --- |
@@ -32,6 +32,10 @@ An owner is `{size_t count; unsigned char bytes[];}`. Parts:
 Every function returning `pudu_text` returns a reference the caller owns;
 arguments are borrowed. Size arithmetic is checked before allocating, and an
 allocation failure is `pudu_memory_failure`, the interpreter's message.
+
+A text owner records `count`, `used` and `capacity`: its first `used` bytes are written and the rest
+up to `capacity` is free for the view that ends at `used` to grow into. `pudu_text_try_reserve`
+allocates with spare capacity; `pudu_text_try_allocate` reserves exactly the length.
 
 ## Negative logic
 
@@ -73,6 +77,21 @@ once and extends the view. Empty views keep no reference to their source.
 - **Q:** Why does `print_text` ignore write errors? **A:** It remains a legacy
   printer for isolated IR paths. Source output uses the Result-valued adapter
   in [[Native Output Results]]; entry output uses its separate builder path.
+
+- **Q:** Why can an append write into an owner that other views share?
+  **A:** Every view stops at or before `used`, so the bytes past it belong to no one. Only a left side
+  that ends exactly at `used` grows into them, and it moves `used` forward, so a second append from the
+  same left side finds the mark moved and copies instead of overwriting.
+
+- **Q:** Why is the owner never reallocated to grow?
+  **A:** Other views hold pointers into it and release through it; moving it would leave them pointing
+  at freed memory. A full owner is copied into a new one instead.
+
+- **Q:** Why does only a growing text get spare capacity?
+  **A:** A one-off concatenation keeps its exact size. A left side that ends at its owner's `used` mark
+  is being built up, so the copy reserves twice the new length and later appends write in place,
+  copying each byte a bounded number of times. 200,000 appends of two bytes took 1.14 s natively before,
+  longer than the interpreter's 0.32 s; after the change the same run is recorded in the CHANGELOG entry.
 
 ## Dependencies and consumers
 
