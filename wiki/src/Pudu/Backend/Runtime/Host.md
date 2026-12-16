@@ -34,3 +34,7 @@ Resolved Grill Log: Register [[Native Host Desktop]] after its shared outcome, c
 ## Native audio (#857)
 
 Resolved Grill Log: Select [[Native Host Audio]] after the shared outcome and array helpers.
+
+## Numeric method parts (#1218)
+
+`hostRuntimeParts` includes `hostNumericParts` from [[Backend Runtime Host Numeric]], placed after the math parts and before the process parts, because the numeric parts depend on the math parts.

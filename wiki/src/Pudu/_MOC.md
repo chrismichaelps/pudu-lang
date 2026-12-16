@@ -75,3 +75,10 @@ tags: [moc, module]
 
 - [[Cli Terminate]]
 
+
+## Numeric method modules (#1218)
+
+- [[Numeric Method Identity]] — the built-in methods of Int and Float64, named once for the checker, evaluator and native lowering.
+- [[Eval Builtin Numeric Method]] — applies those methods to values, with overflow refusals and the fixed-digit text.
+- [[Lower Kernel Numeric]] — native primitives for the non-kernel numeric methods, with their overflow guards.
+- [[Backend Runtime Host Numeric]] — native runtime parts for the non-kernel numeric methods.

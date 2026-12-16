@@ -25,7 +25,8 @@ detection, and documentation lookup. The spec checks that:
 - completion offers commands only at the start of a line, keywords, wired-in types, prelude names, session
   declarations, filenames after load and edit, show topics, setting flags, and standard module names
 - member completion takes the receiver before the dot and types it; a receiver that does not type offers nothing
-- each standard collection carries the methods dispatch knows, and every table includes the shared conversion
+- each standard collection carries the methods dispatch knows, and every table includes the shared conversion;
+  `Int` carries its numeric methods, and a type with no table (`Bool`) offers only `toText`
 - trivia detection distinguishes comments and whitespace from statements, expressions, and unclosed comments
 - documentation lookup matches a name unqualified and qualified by its module
 
@@ -38,6 +39,8 @@ Exports the listed test functions and `commandProperties`.
 - **Q:** Why is a prefix of a command resolved to the first match? **A:** Command names are chosen so the
   shortest useful abbreviation is unambiguous, and the order of the table decides the rest. The test pins the
   order so a reordering shows up as a failure.
+- **Q:** Which type stands for one with no method table of its own? **A:** `Bool`. `Int` and `Float64` carry
+  the built-in numeric methods, so they no longer serve as the empty case.
 
 ## Referenced by
 

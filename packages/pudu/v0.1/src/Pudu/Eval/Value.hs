@@ -55,6 +55,7 @@ import GHC.IOArray (IOArray)
 import Pudu.Eval.ImplementationHead (ImplementationHead)
 import Pudu.Eval.Rope (Rope, ropeOf, ropeText)
 import Pudu.Eval.Method
+import Pudu.NumericMethod (NumericMethod)
 import Pudu.IntegerLiteral (IntegerKind, defaultIntegerKind)
 import Pudu.Eval.Builtin.Definition (Builtin (..), builtinName)
 import qualified Data.Map.Strict as Map
@@ -123,6 +124,7 @@ data Value
   | ArrayMethodValue !ArrayMethod !Value
   | StringMethodValue !StringMethod !Value
   | CharMethodValue !CharMethod !Value
+  | NumericMethodValue !NumericMethod !Value
   | MapMethodValue !MapMethod !Value
   | SetMethodValue !SetMethod !Value
   | RangeMethodValue !RangeMethod !Value
@@ -229,7 +231,7 @@ coreVariantOwner name = case name of
   "Err" -> "Result"
   _ -> ""
 
-{-# COMPLETE IntValue, FloatValue, DecimalValue, StrValue, BytesValue, BucketsValue, RangeValue, CharValue, BoolValue, NullValue, UnitValue, TupleValue, ArrayValue, MapValue, SetValue, RecordValue, VariantValue, NamedSumValue, FunctionValue, TraitMethodValue, TaskValue, BuiltinValue, ArrayMethodValue, StringMethodValue, CharMethodValue, MapMethodValue, SetMethodValue, RangeMethodValue, BytesMethodValue, BucketsMethodValue, TextMethodValue, ForeignValue, ForeignCallbackValue, ForeignHandleValue, TypeWitnessValue #-}
+{-# COMPLETE IntValue, FloatValue, DecimalValue, StrValue, BytesValue, BucketsValue, RangeValue, CharValue, BoolValue, NullValue, UnitValue, TupleValue, ArrayValue, MapValue, SetValue, RecordValue, VariantValue, NamedSumValue, FunctionValue, TraitMethodValue, TaskValue, BuiltinValue, ArrayMethodValue, StringMethodValue, CharMethodValue, NumericMethodValue, MapMethodValue, SetMethodValue, RangeMethodValue, BytesMethodValue, BucketsMethodValue, TextMethodValue, ForeignValue, ForeignCallbackValue, ForeignHandleValue, TypeWitnessValue #-}
 
 {-| Aggregate equality follows numeric Decimal equality without changing the
     retained scale or the identity of closures and foreign handle claims. -}
@@ -261,6 +263,7 @@ instance Eq Value where
     (ArrayMethodValue tagA a, ArrayMethodValue tagB b) -> tagA == tagB && a == b
     (StringMethodValue tagA a, StringMethodValue tagB b) -> tagA == tagB && a == b
     (CharMethodValue tagA a, CharMethodValue tagB b) -> tagA == tagB && a == b
+    (NumericMethodValue tagA a, NumericMethodValue tagB b) -> tagA == tagB && a == b
     (MapMethodValue tagA a, MapMethodValue tagB b) -> tagA == tagB && a == b
     (SetMethodValue tagA a, SetMethodValue tagB b) -> tagA == tagB && a == b
     (RangeMethodValue tagA a, RangeMethodValue tagB b) -> tagA == tagB && a == b
@@ -530,3 +533,4 @@ shapeRank value = case value of
   NamedSumValue{} -> 31
   TraitMethodValue{} -> 32
   ForeignCallbackValue{} -> 33
+  NumericMethodValue _ _ -> 34

@@ -20,6 +20,8 @@ data FloatKernel
   | KernelCeil
   | KernelTrunc
   | KernelRound
+  | KernelRoundEven
+  | KernelAbs
   | KernelSin
   | KernelCos
   | KernelTan
@@ -60,6 +62,8 @@ floatKernelName kernel = case kernel of
   KernelCeil -> "floatCeil"
   KernelTrunc -> "floatTrunc"
   KernelRound -> "floatRound"
+  KernelRoundEven -> "floatRoundEven"
+  KernelAbs -> "floatAbs"
   KernelSin -> "floatSin"
   KernelCos -> "floatCos"
   KernelTan -> "floatTan"

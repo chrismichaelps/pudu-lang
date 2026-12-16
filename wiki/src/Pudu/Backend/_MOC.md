@@ -168,3 +168,7 @@ aliases: [Backend Module Map]
 - [[Backend Desktop Target]] — the closed set of desktop triples, their aliases and platform records; no dispatch on a platform name.
 - [[Backend Desktop Target Tests]] — names, aliases, candidate lists, guards and refusals, with no compiler installed.
 - [[Backend Emit Foreign Settled]] — declarations of the system bridge that are compile-time constants of the target.
+
+## Numeric method modules (#1218)
+
+- [[Backend Runtime Host Numeric]] — native runtime parts for the built-in Int and Float64 methods that are not float kernels.

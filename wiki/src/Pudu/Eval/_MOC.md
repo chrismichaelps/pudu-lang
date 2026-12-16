@@ -120,3 +120,7 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 - [[Eval Aead]]
 - [[Eval Child]]
 
+
+## Numeric method modules (#1218)
+
+- [[Eval Builtin Numeric Method]] — applies the built-in Int and Float64 methods to values, and refuses overflow through checked arithmetic.
