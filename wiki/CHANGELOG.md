@@ -9,6 +9,10 @@ tags: [changelog]
 
 - Native programs build `value[i, j, k]` and `value[i, j, k] = x` on types implementing Std.Index.Index / IndexMut; the grammar page now says naming the traits needs an import; E3115 names the receiver without an unsolved element type. refs #1237
 
+## Unreleased — License statements say what the exception is for
+
+- README and the brand page describe the Apache License 2.0 exception as one for compiled programs rather than naming a dependency the compiler does not have; the website footer links "License"; the website manifest states the full SPDX expression; the VS Code extension ships its MIT license text and packages without skipping it.
+
 ## Unreleased — Field array writes in place (#1236)
 
 - Native: writing an element of a record's array field, directly or through a `&mut` parameter, updates it in place instead of copying the array per write; 64k writes 2.35 s to 0.01 s, and a 1M-cell triple loop over 120 s to 0.39 s. refs #1236
