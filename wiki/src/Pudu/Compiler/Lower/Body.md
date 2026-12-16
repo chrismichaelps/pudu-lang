@@ -213,6 +213,12 @@ handler once, before dispatch.
 
 A `MultiIndexExpression` that reaches lowering was never accepted by checking, which rewrites every accepted one into an `Std.Index` call; lowering refuses it, as the evaluators answer E7001. Resolved Grill Log: lowering a surviving multi-index directly would bypass the trait selection checking owns.
 
+## Index subscript lowering
+
+A call named `#index(target, key)` or `#setIndex(&mut target, key, item)`, which is what `[]` becomes on a type implementing Std.Index, lowers as the receiver's own `index` or `setIndex` method call. The method name is found through the const table `subscriptMembers`. `subscriptReceiver` strips the `&mut` from the target, because the method lends its own receiver.
+
+Resolved Grill Log: Why lower `#index` as a method call instead of a new primitive? The explicit method call already resolves the impl and lends the receiver for `setIndex`; the subscript is that call, so it takes the same path and cannot drift from it.
+
 ## Referenced by
 
 [[src/Pudu/Compiler/_MOC]] · [[src/Pudu/_MOC]] · [[Compiler Lower]] ·
