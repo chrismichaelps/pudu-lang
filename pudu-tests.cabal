@@ -224,6 +224,8 @@ test-suite pudu-test
     Pudu.Eval.SystemSpec
     Pudu.Eval.MutexSpec
     Pudu.Eval.TextViewSpec
+    Pudu.Eval.VmCoverageSpec
+    Pudu.Eval.VmResidencySpec
     Pudu.Eval.VmDifferentialSpec
     Pudu.Eval.SystemsApiSpec
     Pudu.DocSpec

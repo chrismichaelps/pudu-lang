@@ -35,7 +35,8 @@ import Pudu.Eval.Env
   , withFrame
   )
 import Pudu.Eval.Keyed (mapEntries, setMembers)
-import Pudu.Eval.Loop.Kernel (pureForArray, pureForRange, pureInfiniteLoop, pureLoop)
+import Pudu.Eval.Loop.Kernel (pureForArray, pureForRange, pureInfiniteLoop, pureLoop, pureWhileLet)
+import Pudu.Eval.Loop.Tier (LoopTier (TreeWalker), ranOn)
 import Pudu.Eval.Match (matchPattern)
 import Pudu.Eval.DeclaredOwner (declaredOwner)
 import Pudu.Eval.Operator (nominalNameOf)
@@ -70,9 +71,8 @@ evaluateWhile needs spanValue label condition body = do
   -- A region keeps its locals out of every scope, so none runs while drops do.
   releasing <- dropping
   kernel <- if releasing then pure Nothing else pureLoop spanValue condition body
-  case kernel of
-    Just native -> native
-    Nothing -> loop (0 :: Int)
+  ran <- maybe (pure Nothing) id kernel
+  maybe (ranOn TreeWalker >> loop (0 :: Int)) pure ran
  where
   loop iterations = do
     stop <- exceededStepLimit iterations
@@ -102,7 +102,11 @@ evaluateWhile needs spanValue label condition body = do
 evaluateWhileLet
   :: LoopNeeds -> Span -> Maybe Text -> Located Pattern -> Located Expression
   -> Located Block -> Evaluator Value
-evaluateWhileLet needs spanValue label pattern' subject body = loop (0 :: Int)
+evaluateWhileLet needs spanValue label pattern' subject body = do
+  releasing <- dropping
+  kernel <- if releasing || label /= Nothing then pure Nothing else pureWhileLet spanValue pattern' subject body
+  ran <- maybe (pure Nothing) id kernel
+  maybe (ranOn TreeWalker >> loop (0 :: Int)) pure ran
  where
   loop iterations = do
     stop <- exceededStepLimit iterations
@@ -126,9 +130,8 @@ evaluateLoop :: LoopNeeds -> Span -> Maybe Text -> Located Block -> Evaluator Va
 evaluateLoop needs spanValue label body = do
   releasing <- dropping
   kernel <- if releasing || label /= Nothing then pure Nothing else pureInfiniteLoop spanValue body
-  case kernel of
-    Just native -> native
-    Nothing -> loop (0 :: Int)
+  ran <- maybe (pure Nothing) id kernel
+  maybe (ranOn TreeWalker >> loop (0 :: Int)) pure ran
  where
   loop iterations = do
     stop <- exceededStepLimit iterations
@@ -172,9 +175,10 @@ evaluateFor needs spanValue label binder iterated body = do
       releasing <- dropping
       if releasing then pure Nothing else pureForArray spanValue Nothing iterated body
     _ -> pure Nothing
-  case fast of
-    Just native -> native
-    Nothing -> case elements of
+  ran <- maybe (pure Nothing) id fast
+  case ran of
+    Just finished -> pure finished
+    Nothing -> ranOn TreeWalker >> case elements of
       Just values -> step values
       Nothing -> do
         sequenced <- sequenceMethods iterated

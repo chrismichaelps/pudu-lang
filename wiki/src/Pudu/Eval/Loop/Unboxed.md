@@ -14,7 +14,7 @@ aliases: [Eval Loop Unboxed]
 A computed-goto C11 register bytecode VM (`cbits/vm/`, compiled with `-O3`) for
 proven pure `while` loops and `for x in start..end` / `start..=end` range loops
 whose condition, body, local `let` bindings, `if`/`else` expressions, bitwise
-and shift operations, and bounded pure `Int` helper calls plan entirely into the
+and bitwise operations, and bounded pure `Int` helper calls plan entirely into the
 platform-signed 64-bit integer grammar, and whose outer captured bindings are
 all platform `Int` values. Constant literals are hoisted once into pre-populated
 constant registers before loop entry, and pure immutable `let` bindings whose
@@ -56,7 +56,8 @@ and checks `envDepth < callLimit` before inlining calls. Exactly one
 
 ## Failures and negative logic
 
-Any unsupported syntax, non-platform integer kind (suffix widths, BigInt),
+Shift operators (`<<`, `>>`) are not lowered into this VM; a region that contains one falls back, because the
+count must be checked and only the tagged VM checks it. Any unsupported syntax, non-platform integer kind (suffix widths, BigInt),
 float, index, member, record, effect, transfer, `break`/`return`, nested loop,
 recursive call beyond inline depth `4`, or call-depth boundary violation rejects
 the region at plan time and falls back to the boxed kernel or general

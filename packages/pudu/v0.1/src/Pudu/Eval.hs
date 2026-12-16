@@ -70,7 +70,7 @@ import Pudu.Eval.Keyed (setContains, setFromMembers)
 import Pudu.Eval.Operator (applyUnary, combine, readIndex, readMember, unwrapTry)
 import Pudu.Eval.Order (comparableValue)
 import Pudu.Eval.Place (placeOf, storeName, storePlace)
-import Pudu.Eval.Capture (reachableNames)
+import Pudu.Eval.Capture (callsItself, reachableNames)
 import Pudu.Eval.Render (renderValue, valueKind)
 import Pudu.Eval.Value
   ( Closure (..)
@@ -92,6 +92,7 @@ import Pudu.Frontend.Syntax.Tree
   )
 import Data.IORef (IORef, newIORef)
 import System.Environment (lookupEnv)
+import Data.Unique (newUnique)
 import Pudu.Source (Span)
 
 {-| @Eval.Outcome — a value or the diagnostic that stopped evaluation -}
@@ -105,10 +106,15 @@ runCounted :: Maybe (IORef (Map.Map Text Int)) -> Evaluator Value -> IO EvalOutc
 runCounted counters (Evaluator action) = do
   -- A program's run compiles its function bodies unless the tree walker is
   -- asked for by name; it is the reference the compiled bodies are held to.
+  -- `PUDU_VM=off` likewise keeps every loop off the register VMs.
   mode <- lookupEnv "PUDU_EVAL"
   bodies <- if mode == Just "tree" then pure Nothing else Just <$> newIORef Map.empty
+  vm <- lookupEnv "PUDU_VM"
+  run <- newUnique
   withRuntime $ \env ->
-    outcomeOf <$> action env{envEffects = True, envTally = counters, envCompiledBodies = bodies}
+    outcomeOf <$> action env
+      { envEffects = True, envTally = counters, envCompiledBodies = bodies
+      , envVm = vm /= Just "off", envVmRun = Just run }
 
 {-| Run an evaluation, choosing whether the program may reach the world.
 
@@ -352,7 +358,7 @@ evaluateHere (Located spanValue expression) = case expression of
         whole stack kept every value that happened to be in scope alive for as
         long as the literal was. -}
     captured <- capturedFrames (reachableNames value)
-    pure (FunctionValue (Closure lambdaName value Nothing Nothing (Just captured) [] Nothing))
+    pure (FunctionValue (Closure lambdaName value Nothing Nothing (Just captured) [] Nothing (callsItself value)))
   ScopeExpression body -> evaluateScope callNeeds spanValue body
   RecordExpression path fields -> do
     withTemporaryDrops $ do

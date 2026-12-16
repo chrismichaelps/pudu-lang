@@ -21,7 +21,7 @@ Own runtime values, including retained floating precision, foreign bindings and 
 builtin functions, and the total order the keyed collections are held in. How a value prints
 belongs to [[Eval Render]].
 
-`TypeWitnessValue owner arguments` is the type a call selected for a parameter. `Closure` carries `closureWitnesses`, bound in the body's frame beside its parameters.
+`TypeWitnessValue owner arguments` is the type a call selected for a parameter. `Closure` carries `closureWitnesses`, bound in the body's frame beside its parameters. `closureCallsItself :: ~Bool` records whether the body can reach its own name ([[Eval Capture]]'s `callsItself`); it is lazy and forced once by the first call, so the call path can offer only self-calling functions to the tagged-VM whole-function tier without a plan-cache lookup per call.
 
 ## Interface
 
@@ -91,6 +91,8 @@ Direct structural recursion over the value or syntax shape; no caching, no mutat
 DEPTH 0.45 (MEDIUM). It keeps one concern out of [[Evaluator]], which would otherwise exceed the size the delivery rules allow.
 
 ## Grill Log
+
+- **Q:** Why is `closureCallsItself` lazy rather than a strict `Bool` computed at construction? **A:** Because the scan of the body is only needed when the closure is first called, and a closure that is never called (a literal passed on and dropped, a declaration that is never invoked) should cost nothing beyond the thunk. The field is forced once by the first call and then read as a constant, so ordinary calls do not pay a plan-cache lookup to learn the answer again.
 
 - **Q:** Copy a binding map and Env on every block-local assignment? **A:** Use
   `CellFrame`, a name map of private value cells, for lexical block frames.

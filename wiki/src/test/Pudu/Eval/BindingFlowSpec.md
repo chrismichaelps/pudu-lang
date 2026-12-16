@@ -31,7 +31,8 @@ check the caller's binding after break/return. Loop tests cover counted while,
 break and tuple iteration, plus pure-region condition writes, short-circuit,
 checked overflow and compile-time step refusal.
 Indexed pure loops additionally cover receiver/index evaluation order, snapshots,
-short-circuit skips, scalar bounds refusal and an explicit admission probe.
+short-circuit skips, scalar bounds refusal and an explicit admission probe. The index
+boundary property compares the error span with the index subexpression's span.
 
 Uses the shared `Pudu.Eval.Common` runners, [[Evaluator]], [[Eval Loop Kernel]],
 [[grammar/pudu]] and [[architecture/SEMANTICS]]. Properties are registered in
