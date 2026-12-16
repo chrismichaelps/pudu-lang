@@ -5,12 +5,16 @@ module Std.FlatMap
 ///
 /// Slots are indexed using 1-byte control metadata with 7-bit hash fingerprints
 /// to eliminate pointer chasing and false key equality comparisons. Collisions
-/// are resolved via linear probing, and tables automatically rehash at 75% load factor.
+/// are resolved via linear probing. Removed slots count toward the load: a new
+/// key that would leave fewer than a quarter of the slots empty first rebuilds
+/// the table, doubling it when live pairs pass half, otherwise clearing the
+/// removed slots at the same capacity.
 export type FlatMap[V] = {
   capacity: Int,
   count: Int,
   ctrl: Buckets[UInt64],
-  slots: Buckets[(UInt64, V)]
+  slots: Buckets[(UInt64, V)],
+  deleted: Int
 }
 
 /// Creates an empty flat hash table with the requested minimum capacity.
@@ -56,8 +60,9 @@ export fn containsKey[V](target: &FlatMap[V], key: UInt64) -> Bool {
 
 /// Inserts or replaces a key-value pairing in the table.
 ///
-/// If the addition causes the load factor to exceed 75%, the table automatically
-/// doubles in capacity and rehashes all active entries.
+/// Replacing a key's value never changes the capacity. A new key that would fill
+/// more than three quarters of the slots, removed ones included, first rebuilds
+/// the table.
 export fn insert[V](target: &FlatMap[V], key: UInt64, value: V) -> FlatMap[V] {
   swissTableInsert(target, key, value)
 }

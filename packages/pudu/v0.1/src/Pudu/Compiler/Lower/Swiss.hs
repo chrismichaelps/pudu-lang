@@ -38,8 +38,9 @@ lowerSwissPrimitive lower state at name arguments
     (after, Just (core, _)) -> go after (core : done) rest
 
 {-| The body for an exact signature over operands already in hand. The table
-    must be laid out as capacity, count, the control store and the slot
-    store; the slot store's value type is the table's. -}
+    must be laid out as capacity, count, the control store, the slot store
+    and the count of removed slots; the slot store's value type is the
+    table's. -}
 swissCallable :: Blame -> LowerTypes -> Text -> CoreType -> Maybe (LowerState -> Span -> [CoreExpression] -> Lowered)
 swissCallable blame types name signature = case (name, signature) of
   ("swissTableEmpty", CoreFunctionType [capacity] table)
@@ -63,8 +64,8 @@ swissCallable blame types name signature = case (name, signature) of
   word = CoreIntegerType (UnsignedKind 64)
   slotOf held = CoreTupleType [word, held]
   valueOf table = case recordFields types table of
-    Just [("capacity", capacity), ("count", count), ("ctrl", CoreStoreType control), ("slots", CoreStoreType (CoreTupleType [key, held]))]
-      | capacity == intType, count == intType, control == word, key == word -> Just held
+    Just [("capacity", capacity), ("count", count), ("ctrl", CoreStoreType control), ("slots", CoreStoreType (CoreTupleType [key, held])), ("deleted", deleted)]
+      | capacity == intType, count == intType, deleted == intType, control == word, key == word -> Just held
     _ -> Nothing
   field kind label operand = CoreExpression (coreExpressionSpan operand) kind (CoreField label operand)
   keyed kind method receiver operands = CoreExpression (coreExpressionSpan receiver) kind (CoreKeyedMethod method receiver operands)
@@ -92,7 +93,7 @@ swissCallable blame types name signature = case (name, signature) of
           (CoreBlock [CoreStatement at (CoreEvaluate failure)] Nothing) Nothing)
      in ([guard], expression table (CoreRecord
           [ ("capacity", expression intType (CoreKernel KernelSwissCapacity [] [capacity]))
-          , ("count", number 0), ("ctrl", store word), ("slots", store (slotOf held)) ]))
+          , ("count", number 0), ("ctrl", store word), ("slots", store (slotOf held)), ("deleted", number 0) ]))
   -- The find kernel answers the slot; the pair there holds the value.
   looked result held state at cores =
     let (withSlot, slot) = bindLocal state "" intType
