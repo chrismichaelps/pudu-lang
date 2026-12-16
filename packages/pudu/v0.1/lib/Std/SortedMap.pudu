@@ -160,15 +160,49 @@ export fn containsKey[K, V](map: &SortedMap[K, V], key: K) -> Bool {
 /// SortedMap.size(&replaced)    // 2
 /// ```
 export fn insert[K, V](map: &SortedMap[K, V], key: K, held: V) -> SortedMap[K, V] {
+  stored(map, locate(map, key), key, held)
+}
+
+/// The map with a pairing stored at the position `locate` found for its key:
+/// replacing the pairing there when it holds the key, inserted before it
+/// otherwise.
+fn stored[K, V](map: &SortedMap[K, V], at: Int, key: K, held: V) -> SortedMap[K, V] {
+  var entries = map.entries
+  if holdsAt(map, at, key) {
+    entries[at] = (key, held)
+  } else {
+    entries = entries.insert(at, (key, held))
+  }
+  SortedMap{entries: entries, before: map.before}
+}
+
+/// The value a key held before, and the map with the new pairing stored.
+///
+/// One search serves both answers.
+@since("0.1.5")
+export fn exchange[K, V](map: &SortedMap[K, V], key: K, held: V) -> (Option[V], SortedMap[K, V]) {
+  let at = locate(map, key)
+  let before = if holdsAt(map, at, key) { Some(map.entries[at][1]) } else { None }
+  (before, stored(map, at, key, held))
+}
+
+/// The value a key held, and the map without it; `None` and the same map when
+/// the key is absent.
+@since("0.1.5")
+export fn take[K, V](map: &SortedMap[K, V], key: K) -> (Option[V], SortedMap[K, V]) {
   let at = locate(map, key)
   if holdsAt(map, at, key) {
-    SortedMap {
-      entries: map.entries.remove(at).insert(at, (key, held)),
-      before: map.before
-    }
+    (Some(map.entries[at][1]), SortedMap{entries: map.entries.remove(at), before: map.before})
   } else {
-    SortedMap{entries: map.entries.insert(at, (key, held)), before: map.before}
+    (None, *map)
   }
+}
+
+/// The value under a key, storing `held` there first when the key has none.
+@since("0.1.5")
+export fn getOrInsert[K, V](map: &SortedMap[K, V], key: K, held: V) -> (V, SortedMap[K, V]) {
+  let at = locate(map, key)
+  if holdsAt(map, at, key) { (map.entries[at][1], *map) } else { (held, stored(map, at, key, held)) }
 }
 
 /// The map with a key's entry removed, or unchanged when there is none.
@@ -373,9 +407,19 @@ export fn fromPairs[K, V](
   entries: &Array[(K, V)],
   before: fn(K, K) -> Bool
 ) -> SortedMap[K, V] {
-  var out = empty(before)
-  for pair in entries { out = insert(&out, pair[0], pair[1]) }
-  out
+  // The sort is stable, so pairs with one key stay in input order and the last
+  // of each run is the one kept.
+  let sorted = List.sortBy(entries, fn(left: (K, V), right: (K, V)) -> Bool => before(left[0], right[0]))
+  var out: Array[(K, V)] = []
+  for pair in sorted {
+    let end = out.length() - 1
+    if end >= 0 && !before(out[end][0], pair[0]) {
+      out[end] = pair
+    } else {
+      out = out.push(pair)
+    }
+  }
+  SortedMap{entries: out, before: before}
 }
 
 /// An entry added only when its key has none.
@@ -481,9 +525,43 @@ export fn merge[K, V](
   left: &SortedMap[K, V],
   right: &SortedMap[K, V]
 ) -> SortedMap[K, V] {
-  var out = *left
-  for pair in right.entries { out = insert(&out, pair[0], pair[1]) }
-  out
+  let before = left.before
+  if !ascending(&right.entries, before) {
+    var out = *left
+    for pair in right.entries { out = insert(&out, pair[0], pair[1]) }
+    return out
+  }
+  var out: Array[(K, V)] = []
+  var i = 0
+  var j = 0
+  while i < left.entries.length() && j < right.entries.length() {
+    let mine = left.entries[i]
+    let theirs = right.entries[j]
+    if before(mine[0], theirs[0]) {
+      out = out.push(mine)
+      i = i + 1
+    } else {
+      if !before(theirs[0], mine[0]) { i = i + 1 }
+      out = out.push(theirs)
+      j = j + 1
+    }
+  }
+  if i < left.entries.length() { out = out.concat(left.entries.slice(i, left.entries.length())) }
+  if j < right.entries.length() { out = out.concat(right.entries.slice(j, right.entries.length())) }
+  SortedMap{entries: out, before: before}
+}
+
+/// Whether pairings are in strictly increasing key order under `before`.
+///
+/// The other map may have been built with a different comparison, and a
+/// linear merge is only sound when both follow the same one.
+fn ascending[K, V](entries: &Array[(K, V)], before: fn(K, K) -> Bool) -> Bool {
+  var at = 1
+  while at < entries.length() {
+    if !before(entries[at - 1][0], entries[at][0]) { return false }
+    at = at + 1
+  }
+  true
 }
 
 /// The map with its entries in the reverse of its order.

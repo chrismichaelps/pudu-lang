@@ -104,6 +104,7 @@ Compiler, evaluator, and harness test modules.
 - [[Backend Foreign Programs]]
 - [[Native Frame Body Tests]]
 - [[Native Frame Runtime Tests]]
+- [[Native Threaded Array Tests]]
 - [[Native Frame Lowering Tests]]
 - [[Backend Function Programs]]
 - [[Backend Generic Programs]]

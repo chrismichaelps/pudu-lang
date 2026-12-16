@@ -25,7 +25,8 @@ A map that also remembers the order its keys were first inserted in, and iterate
 surface (`get`, `getOr`, `containsKey`, `insert`, `remove`, `size`, `isEmpty`, `insertIfAbsent`,
 `upsert`, `mapValues`, `filter`, `fold`, `merge`, `all`, `any`), order-aware reads (`keys`,
 `values`, `pairs`, `oldest`, `newest`, `removeOldest`, `reversed`), the recency form (`touch`), and
-`toMap`.
+`toMap`. `exchange`, `take` and `getOrInsert` (since 0.1.5); the order is now a `Map[Int, K]` from stamp
+to key plus a `head` stamp.
 
 ### Governance
 
@@ -100,6 +101,16 @@ ascending, so a key's place is found by halving on its stamp and removed from th
   8,000 operations took 209.6 s on the development build; with the key's stamp found by halving the
   stamped order it takes 2.8 s and doubles with the work. _Rejected:_ a linked list through the map,
   which a persistent value cannot update in place.
+- **Q:** Why is the order an ordered map from stamp to key rather than an array?
+  **A:** Every value is shared, so changing one place in an array copied all of it, and removing shifted
+  the rest. A tree changes one path. An LRU cache of 4,096 entries serving 100,000 lookups ran 3.30 s
+  before and 0.55 s after, natively, with identical answers.
+- **Q:** How do `oldest` and `newest` stay cheap?
+  **A:** `head` is the oldest live stamp, moved forward by the removal that takes it. `newest` walks back
+  from the last stamp issued over the gaps removals left.
+- **Q:** Why are stamps dealt out again from nought?
+  **A:** Once removed stamps outnumber the live entries (with a margin of 16), the stamps are renumbered
+  in order, so the gaps a walk can cross stay fewer than the entries.
 ## Referenced by
 
 [[src/Std/_MOC]] · [[architecture/STDLIB]] · [[Eval Keyed]]

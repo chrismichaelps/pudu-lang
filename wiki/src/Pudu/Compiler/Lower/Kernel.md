@@ -43,6 +43,10 @@ payloads. The writer uses a required box answer with E7001 when absent.
 The reader uses the host outcome channel to construct `Result[Node, Str]`.
 Direct calls and builtin values share those paths.
 
+## Regex all-matches entry (#1233)
+
+`regexFindAllSlots` is a monomorphic kernel primitive with six operands (code, class data, groups, prefix, anchored flag and subject). It answers the array of slots of every match, laid end to end, with no guard.
+
 ## Grill Log
 
 - **Q:** Which codec entries depend on the program?

@@ -56,6 +56,8 @@ effectSignatures           :: [(Text, Scheme)]
 
 Resolved Grill Log: the checker binds `urlEncodeComponent` (issue #1007) as a function from Str to Str with no effect.
 
+`regexFindAllSlots` takes six operands and answers an `Array[Int]` holding the slots of every match.
+
 ## Cryptographic primitive signatures
 
 SHA3-256/512 and BLAKE2b-256/512 each have `fn(Bytes) -> Bytes`; HMAC-SHA512 has

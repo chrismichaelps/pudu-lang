@@ -9,6 +9,29 @@ tags: [changelog]
 
 - Native: writing an element of a record's array field, directly or through a `&mut` parameter, updates it in place instead of copying the array per write; 64k writes 2.35 s to 0.01 s, and a 1M-cell triple loop over 120 s to 0.39 s. refs #1236
 
+## Unreleased — Regex finds every match in one pass (#1233)
+
+- Cause: `Regex.findAll` and `Regex.count` called the one-match kernel once per match, and each call re-read the whole subject, so the work grew with matches times subject length. Native, 20,000 rows: 4.83 s before, 0.10 s after.
+- The new kernel `regexFindAllSlots` returns every non-overlapping match's slots in one array, and both backends run every search over one decoded subject and one set of state tables. Native uses a shared `regex_search` part; the interpreter builds the subject once with `subjectOf`. See [[Backend Runtime Kernel Regex]] and [[Pudu Eval Regex]].
+- Tests added: UsesRegex cases 34 (empty matches advance), 35 (captures and offsets on a non-ASCII subject) and 36 (4,000 matches agree between `findAll` and `count`), total 36; ProtocolSpec expects 36, and NativeSpec gains the native-matches-interpreter conformance check.
+
+
+## Unreleased — Native text append in place (#1225)
+
+- Native: appending to a text whose view ends at its owner's written bytes writes into the owner's spare room; a full owner is copied into one with room to double. Building a string with `s = s + x` in a loop no longer recopies everything built so far. Measured natively, 200,000 appends of two bytes went from 1.12 s to 0.00 s. See [[Native Text Runtime]].
+## Unreleased — Container hardening (#1224)
+
+- `Std.HashMap`, `Std.Map`, `Std.SortedMap` and `Std.LinkedMap` gain `exchange`, `take` and `getOrInsert`; `Std.HashMap` also gains `insertIfAbsent`. Each answers the previous value from one search. See [[Std HashMap]], [[Std SortedMap]], [[Std LinkedMap]].
+- `Std.SortedMap`: replacing a present key writes its slot, `fromPairs` sorts once, and `merge` walks both maps when they share an order (21.9 s to 3.1 s on the measured workload).
+- `Std.LinkedMap` keeps its order as a stamp-to-key map with an oldest-stamp field, so touching a key no longer copies the order; an LRU cache workload went from 3.30 s to 0.55 s.
+- `Std.Heap` carries its size; `contains` prunes subtrees. `Std.Graph.dijkstra` settles nodes from a heap.
+- `Std.BloomFilter` forces the second hash odd and counts distinct items only.
+- `Std.List.set`, `Std.RadixSort`, `Std.DisjointSet`, `Std.BitVector` and `Std.Glob` write array slots in place.
+## Unreleased — Moves through branches and nested loops (#1229)
+
+- The tail-move walk counts only jumps that leave a shape, so arrays built by loops inside returned branches or around nested loops move instead of copying each iteration. `Std.Bytes.decodeHex` of 200 KB goes from 12.7 s to 0.02 s, `decodeBase64` of 200 KB from 15.8 s to 0.04 s, and 400 KB from 87 s to 0.08 s natively. See [[Pudu/Compiler/Lower/TailMove]].
+- `Std.Hex` delegates whole buffers to `Std.Bytes` and reads its digits from constant tables; 1 MB encode plus decode goes from 0.30 s to 0.18 s natively. See [[Std Hex]].
+- The threaded-array properties move to their own spec, [[test/Pudu/Backend/ThreadedArraySpec]], which shares the compiled-program helpers exported by [[test/Pudu/Backend/FrameRuntimeSpec]]. refs #1229
 ## Unreleased — README refresh (#1230)
 
 - The README drops the finished C11 progress bar and the example code block, and names 0.1.4 as the pre-release. The coverage ledger stays in [[architecture/NATIVE-EMISSION]].

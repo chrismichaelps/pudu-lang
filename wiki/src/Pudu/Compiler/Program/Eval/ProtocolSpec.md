@@ -49,6 +49,8 @@ and exact typed failures at physical line numbers.
 [[Uses Yaml Block]] compares complete scalar/list/mapping trees and checks literal/folded
 paragraphs, indentation, physical final newlines, chomping modes and malformed indentation.
 
+[[Uses Regex]] returns exactly 36 assertions, and the protocol spec expects that exact count. Cases 34 through 36 exercise `Regex.findAll` and `Regex.count`, so a change in how many matches either reports fails the count.
+
 ## Grill Log
 
 - **Q:** Accept any positive fixture count? **A:** No. _Rationale:_ a skipped branch could still look
@@ -56,6 +58,8 @@ paragraphs, indentation, physical final newlines, chomping modes and malformed i
 - **Q:** Use the public internet for framing regressions? **A:** No. _Rationale:_ a deterministic
   loopback peer controls both bytes and connection lifetime. _Rejected:_ provider availability in the
   release-blocking suite.
+- **Q:** Why does the Bloom filter fixture expect 12?
+  **A:** Two checks were added, for distinct counting and distinct probes.
 
 Resolved Grill Log: exact counts make every protocol assertion visible; the persistent-connection
 case proves the production Lambda failure cannot regress silently.

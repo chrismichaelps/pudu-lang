@@ -236,7 +236,7 @@ testProtocolEvaluation = do
         (intSet === Just "20")
     , counterexample
         "BloomFilter creates, optimally sizes, guarantees zero false negatives, merges, intersects, and estimates count"
-        (bloomFilter === Just "10")
+        (bloomFilter === Just "12")
     , counterexample
         "Diff Myers O(ND) line/token differences, unified diff headers and hunks, and Levenshtein metrics"
         (diffOps === Just "14")
@@ -299,7 +299,7 @@ testProtocolEvaluation = do
         up and says so rather than running. -}
     , counterexample
         "patterns compile, match, capture, replace, and finish in linear time"
-        (regexEngine === Just "33")
+        (regexEngine === Just "36")
     {-| What can be checked from inside one process: that the platform can hear
         a request to stop, and that a program nobody has asked to stop says so.
         Whether an actual signal reaches a running program is checked by

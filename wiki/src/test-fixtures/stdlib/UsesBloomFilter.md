@@ -18,6 +18,9 @@ Executable fixture for `Std.BloomFilter`. It checks the raw constructor, the opt
 ## Grill Log
 
 - **Q:** Why is the absent-item check a set of specific strings rather than a rate? **A:** The file comment places the guarantee on inserted items. Absent answers are checked only for the named strings, because a filter may report a false positive for any other value.
+- **Q:** What do checks 11 and 12 cover?
+  **A:** an item put in twice is counted once, and on a 64-bit filter each of eight items sets exactly as
+  many bits as it hashes; 12 checks.
 
 ## Referenced by
 

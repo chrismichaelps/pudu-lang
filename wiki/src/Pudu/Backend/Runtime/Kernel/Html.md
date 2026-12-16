@@ -33,6 +33,10 @@ Writing into the text owner removes the final copy, and the per-thread length hi
 
 **Q:** How is the void element lookup kept in step with `Std.Html`? **A:** The names are grouped by length; the four-letter group once omitted `base`, so native output closed it while the interpreter did not (#1014). A parity program now renders every void element, lists, and a wide set of attributes natively, in the interpreter, and through the library writer, and requires all three to agree.
 
+- **Q:** What does a rendered page's owner record?
+  **A:** Its `used` is the rendered length and its `capacity` what the writer kept after trimming, so
+  text appended to a page grows in place like any other built text.
+
 ## Referenced by
 
 [[Native Kernel Runtime]] · [[Eval Html Render]]

@@ -95,6 +95,7 @@ test-suite pudu-test
     Pudu.Backend.IdentitySpec
     Pudu.Backend.DesktopTargetSpec
     Pudu.Backend.TargetSpec
+    Pudu.Backend.ThreadedArraySpec
     Pudu.Backend.ExportSpec
     Pudu.Backend.AppSpec
     Pudu.Backend.DirectCallSpec
