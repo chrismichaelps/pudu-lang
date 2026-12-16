@@ -41,7 +41,7 @@ textRuntimeParts =
       , "  return text;"
       , "}"
       ])
-  , ("text_try_allocate",
+  , ("text_try_reserve",
       [ "/* Room for length bytes, filled by the caller before the text is read,"
       , "   and capacity bytes in all. */"
       , "static pudu_text pudu_text_try_reserve(size_t length, size_t capacity, unsigned char **bytes) {"
@@ -60,7 +60,9 @@ textRuntimeParts =
       , "  text.owner = owner;"
       , "  return text;"
       , "}"
-      , "static pudu_text pudu_text_try_allocate(size_t length, unsigned char **bytes) {"
+      ])
+  , ("text_try_allocate",
+      [ "static pudu_text pudu_text_try_allocate(size_t length, unsigned char **bytes) {"
       , "  return pudu_text_try_reserve(length, length, bytes);"
       , "}"
       ])
@@ -258,10 +260,11 @@ textRuntimeDependencies name = maybe [] id (lookup name
   , ("text_retain", ["text"])
   , ("text_slot_store", ["text"])
   , ("text_slot_move", ["text_slot_store"])
-  , ("text_try_allocate", ["text"])
+  , ("text_try_reserve", ["text"])
+  , ("text_try_allocate", ["text_try_reserve"])
   , ("text_allocate", ["text_try_allocate", "memory_failure"])
   , ("text_digit_pair", ["text"])
-  , ("text_concat", ["text_allocate", "text_retain", "text_digit_pair"])
+  , ("text_concat", ["text_try_reserve", "memory_failure", "text_retain", "text_digit_pair"])
   , ("text_compare", ["text"])
   , ("text_show", ["text_allocate"])
   , ("text_copy", ["text_allocate", "text_digit_pair"])
