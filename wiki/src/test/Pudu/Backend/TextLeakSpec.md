@@ -16,7 +16,7 @@ balanced result trees must all return live allocations to zero.
 Export textLeakProperties. Each [[Backend Text Programs]] success program is
 lowered, emitted and built with `malloc`, `calloc` and `free` replaced by
 counting wrappers; an `atexit` check fails the process if any block is still
-live. Output must still equal the expected answer.
+live. A case's setup can also set `test_budget`; when it is nonzero, the check fails with status 96 if more blocks were opened in all than it allows, which catches copies that are freed and so never show as leaks. Output must still equal the expected answer.
 
 ## Grill Log
 
@@ -26,6 +26,11 @@ live. Output must still equal the expected answer.
   leave the counting `malloc` unused; the generated program itself is still
   checked warning-free by the native harness.
 - **Q:** Why not compare every library case's stdout here? **A:** The flat-table and codec programs have no written answer; NativeSpec already compares them byte for byte with the interpreter, so this run owns only the allocation claim.
+- **Q:** Why does the harness count every block opened, as well as the live ones?
+  **A:** A copy that is freed later leaks nothing, so a live count cannot see it. A nonzero
+  `test_budget` set by a case's setup fails the run with status 96 when more blocks were opened in
+  all; the loaned write case allows 6,000 for 4,000 calls, where an in-place write opens about 4,000
+  and a copy per call about 12,000.
 
 ## Library mode
 

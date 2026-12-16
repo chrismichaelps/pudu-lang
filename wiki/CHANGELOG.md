@@ -9,6 +9,11 @@ tags: [changelog]
 
 - Native: appending to a text whose view ends at its owner's written bytes writes into the owner's spare room; a full owner is copied into one with room to double. Building a string with `s = s + x` in a loop no longer recopies everything built so far. Measured natively, 200,000 appends of two bytes went from 1.12 s to 0.00 s. See [[Native Text Runtime]].
 
+## Unreleased — Loaned writes in place (#1222)
+
+- Native: after a call with `&mut` arguments, the caller reads the result out and releases the returned tuple once the loaned values are written back, so a loaned array has one holder and the next write through it lands in place (1.08 s to 0.02 s for 400,000 writes). See [[Compiler Lower Loan]].
+- The text leak harness can cap the blocks a program opens in all; a loop of loaned writes runs under that cap.
+
 ## Unreleased — FlatMap removed-slot accounting (#1220)
 
 - `Std.FlatMap` records removed slots in a fifth field, `deleted: Int`. A new key rebuilds the table when fewer than a quarter of slots would stay empty, counting removed slots as used, so churn no longer fills the table and drops keys. See [[Std FlatMap]].
