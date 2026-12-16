@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Native indexing through Std.Index (#1237)
+
+- Native programs build `value[i, j, k]` and `value[i, j, k] = x` on types implementing Std.Index.Index / IndexMut; the grammar page now says naming the traits needs an import; E3115 names the receiver without an unsolved element type. refs #1237
+
 ## Unreleased — Regex finds every match in one pass (#1233)
 
 - Cause: `Regex.findAll` and `Regex.count` called the one-match kernel once per match, and each call re-read the whole subject, so the work grew with matches times subject length. Native, 20,000 rows: 4.83 s before, 0.10 s after.

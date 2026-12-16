@@ -52,6 +52,17 @@ lowerArrayLiteral lower state at members = case arrayAt state at members of
                         then (settled, Just (CoreExpression at arrayType (CoreArray projected), arrayType))
                         else halt at "an array literal whose items have different types" settled
                 else halt at "an array literal whose items have different types" ready
+  -- A key array built for `[]` through `Std.Index` has no span of its own; its
+  -- members were each unified with the key's element type.
+  _ | not (null members) -> case collect lower state members of
+      (after, Nothing) -> refused after
+      (after, Just written)
+        | any stops written -> (after, Just (stopped at written, CoreNeverType))
+        | element : rest <- map coreExpressionType written
+        , nativeValueType element, all (== element) rest ->
+            let kind = CoreArrayType element
+             in (after, Just (CoreExpression at kind (CoreArray written), kind))
+        | otherwise -> halt at "an array without a native element type" after
   _ -> halt at "an array without a native element type" state
 
 literalElementCarrier :: LowerTypes -> CoreType -> [CoreType] -> CoreType
