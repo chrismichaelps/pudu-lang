@@ -864,17 +864,18 @@ export fn findAt(compiled: &Regex, subject: Str, start: Int) -> Option[Match] {
     return None
   }
   let chars = subject.chars()
-  Some(matchOf(compiled, &chars, &slots))
+  Some(matchOf(compiled, &chars, &slots, 0))
 }
 
-fn matchOf(compiled: &Regex, chars: &Array[Char], slots: &Array[Int]) -> Match {
-  let from = slots[0]
-  let to = slots[1]
+/// The match whose slots start at `base`.
+fn matchOf(compiled: &Regex, chars: &Array[Char], slots: &Array[Int], base: Int) -> Match {
+  let from = slots[base]
+  let to = slots[base + 1]
   var captures: Array[Option[Str]] = []
   var group = 1
   while group <= compiled.groups {
-    let low = slots[group * 2]
-    let high = slots[group * 2 + 1]
+    let low = slots[base + group * 2]
+    let high = slots[base + group * 2 + 1]
     if low >= 0 && high >= low {
       captures = captures.push(Some(sliceChars(chars, low, high)))
     } else {
@@ -919,22 +920,14 @@ export fn isExact(compiled: &Regex, subject: Str) -> Bool {
 /// A pattern that can match nothing — `a*` against `bbb` — still advances one
 /// character per answer, so this cannot fail to terminate.
 export fn findAll(compiled: &Regex, subject: Str) -> Array[Match] {
+  let slots = regexFindAllSlots(compiled.code, compiled.classData, compiled.groups, compiled.prefix, compiled.anchoredStart, subject)
+  let width = (compiled.groups + 1) * 2
   let chars = subject.chars()
-  let limit = chars.length()
   var found: Array[Match] = []
-  var from = 0
-  while from <= limit {
-    let slots = regexFindSlots(compiled.code, compiled.classData, compiled.groups, compiled.prefix, compiled.anchoredStart, subject, from)
-    if slots.length() < 2 {
-      return found
-    }
-    let here = matchOf(compiled, &chars, &slots)
-    found = found.push(here)
-    if here.end > here.start {
-      from = here.end
-    } else {
-      from = here.start + 1
-    }
+  var base = 0
+  while base < slots.length() {
+    found = found.push(matchOf(compiled, &chars, &slots, base))
+    base = base + width
   }
   found
 }
@@ -942,24 +935,7 @@ export fn findAll(compiled: &Regex, subject: Str) -> Array[Match] {
 /// Number of non-overlapping matches in `subject`.
 @since("0.1.4")
 export fn count(compiled: &Regex, subject: Str) -> Int {
-  let limit = subject.chars().length()
-  var total = 0
-  var from = 0
-  while from <= limit {
-    let slots = regexFindSlots(compiled.code, compiled.classData, 0, compiled.prefix, compiled.anchoredStart, subject, from)
-    if slots.length() < 2 {
-      return total
-    }
-    total = total + 1
-    let start = slots[0]
-    let end = slots[1]
-    if end > start {
-      from = end
-    } else {
-      from = start + 1
-    }
-  }
-  total
+  regexFindAllSlots(compiled.code, compiled.classData, 0, compiled.prefix, compiled.anchoredStart, subject).length() / 2
 }
 
 /// One group of a match, by number. Group 0 is the whole match.

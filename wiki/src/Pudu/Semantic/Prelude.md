@@ -21,6 +21,8 @@ signature or execution policy here; the typed channel wrapper remains the applic
 `cellDispose`, `mutexDispose` and `forgetThread` are discoverable primitive names consumed by typed
 resource wrappers. Resolved Grill Log: keep type signatures and execution in their owning phases.
 
+`regexFindAllSlots` is a discoverable primitive name consumed by `Std.Regex`'s `findAll` and `count`. Resolved Grill Log: naming adds no execution policy here.
+
 ## Purpose
 
 Separate the types the compiler wires in from the names an implicitly imported prelude module supplies, so the prelude stays replaceable while the primitives stay inviolable.

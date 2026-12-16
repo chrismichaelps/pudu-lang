@@ -4,6 +4,7 @@
 module Pudu.Eval.Regex
   ( callRegexIsMatch
   , callRegexFindSlots
+  , callRegexFindAllSlots
   ) where
 
 import Data.Char (ord)
@@ -34,6 +35,15 @@ callRegexFindSlots spanValue arguments = case arguments of
     let result = runFindSlots codeLen code clsLen cls (fromIntegral groups) anchored subject (fromIntegral startChar)
     pure (ArrayValue (Seq.fromList (map (intOf . toInteger) result)))
   _ -> abortAt (Just spanValue) "E7012" "wrong arguments for regexFindSlots" Nothing
+
+callRegexFindAllSlots :: Span -> [Value] -> Evaluator Value
+callRegexFindAllSlots spanValue arguments = case arguments of
+  [ArrayValue codeSeq, ArrayValue clsSeq, IntValue _ groups, StrValue _prefix, BoolValue anchored, StrValue subject] -> do
+    (codeLen, code) <- expectInts spanValue "regexFindAllSlots" codeSeq
+    (clsLen, cls) <- expectInts spanValue "regexFindAllSlots" clsSeq
+    let result = runFindAllSlots codeLen code clsLen cls (fromIntegral groups) anchored subject
+    pure (ArrayValue (Seq.fromList (map (intOf . toInteger) result)))
+  _ -> abortAt (Just spanValue) "E7012" "wrong arguments for regexFindAllSlots" Nothing
 
 expectInts :: Span -> Text -> Seq.Seq Value -> Evaluator (Int, IntMap Int)
 expectInts spanValue name values = do
@@ -137,8 +147,33 @@ runIsMatch codeLen code clsLen cls anchored subject
                     else closeNfa seen' rest acc
                 _ -> closeNfa seen' rest (pc : acc)
 
+{-| A subject's length in characters and its code points by index, built
+    once for every search over it. -}
+data Subject = Subject !Int !(IntMap Int)
+
+subjectOf :: Text -> Subject
+subjectOf subject = Subject (length charList) (IntMap.fromList (zip [0 ..] charList))
+ where
+  charList = map ord (Text.unpack subject)
+
 runFindSlots :: Int -> IntMap Int -> Int -> IntMap Int -> Int -> Bool -> Text -> Int -> [Int]
-runFindSlots codeLen code clsLen cls groups anchored subject startChar
+runFindSlots codeLen code clsLen cls groups anchored subject =
+  searchFrom codeLen code clsLen cls groups anchored (subjectOf subject)
+
+{-| Every non-overlapping match, slots end to end; an empty match moves the
+    next search one character on. -}
+runFindAllSlots :: Int -> IntMap Int -> Int -> IntMap Int -> Int -> Bool -> Text -> [Int]
+runFindAllSlots codeLen code clsLen cls groups anchored subject = collect 0
+ where
+  prepared@(Subject clen _) = subjectOf subject
+  collect from
+    | from > clen = []
+    | otherwise = case searchFrom codeLen code clsLen cls groups anchored prepared from of
+        found@(first : end : _) -> found <> collect (if end > first then end else first + 1)
+        _ -> []
+
+searchFrom :: Int -> IntMap Int -> Int -> IntMap Int -> Int -> Bool -> Subject -> Int -> [Int]
+searchFrom codeLen code clsLen cls groups anchored (Subject clen cps) startChar
   | ninst == 0 || groups < 0 || startPos > clen = []
   | otherwise = case go startPos [] Nothing of
       Nothing -> []
@@ -146,9 +181,6 @@ runFindSlots codeLen code clsLen cls groups anchored subject startChar
  where
   ninst = codeLen `div` 3
   nslots = (groups + 1) * 2
-  charList = map ord (Text.unpack subject)
-  clen = length charList
-  cps = IntMap.fromList (zip [0 ..] charList)
   startPos = max 0 startChar
   go pos cur best
     | pos > clen = best

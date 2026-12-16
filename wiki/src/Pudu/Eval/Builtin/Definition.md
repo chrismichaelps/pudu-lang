@@ -21,6 +21,8 @@ constructor to preserve existing packed tag identities; typed wrappers own publi
 `CellDisposeBuiltin`, `MutexDisposeBuiltin` and `ForgetThreadBuiltin` append explicit disposal tags
 with names `cellDispose`, `mutexDispose` and `forgetThread`. Resolved Grill Log: preserve existing tags.
 
+`RegexFindAllSlotsBuiltin` names the builtin `regexFindAllSlots`, with one entry in the total `builtinName` match.
+
 ## Purpose
 
 Name the evaluator's closed set of wired-in functions and provide the one canonical mapping from

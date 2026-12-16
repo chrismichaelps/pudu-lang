@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Regex finds every match in one pass (#1233)
+
+- Cause: `Regex.findAll` and `Regex.count` called the one-match kernel once per match, and each call re-read the whole subject, so the work grew with matches times subject length. Native, 20,000 rows: 4.83 s before, 0.10 s after.
+- The new kernel `regexFindAllSlots` returns every non-overlapping match's slots in one array, and both backends run every search over one decoded subject and one set of state tables. Native uses a shared `regex_search` part; the interpreter builds the subject once with `subjectOf`. See [[Backend Runtime Kernel Regex]] and [[Pudu Eval Regex]].
+- Tests added: UsesRegex cases 34 (empty matches advance), 35 (captures and offsets on a non-ASCII subject) and 36 (4,000 matches agree between `findAll` and `count`), total 36; ProtocolSpec expects 36, and NativeSpec gains the native-matches-interpreter conformance check.
+
 ## Unreleased — README refresh (#1230)
 
 - The README drops the finished C11 progress bar and the example code block, and names 0.1.4 as the pre-release. The coverage ledger stays in [[architecture/NATIVE-EMISSION]].
