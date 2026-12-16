@@ -1,8 +1,6 @@
 @since("0.1.0")
 module Std.RadixSort
 
-import Std.List as List
-
 fn fillZeros256() -> Array[Int] {
   var arr: Array[Int] = []
   var i = 0
@@ -38,7 +36,7 @@ fn radixPass(current: &Array[UInt64], shift: Int, isSignedMsb: Bool) -> Array[UI
     if isSignedMsb {
       b = b ^ 0x80
     }
-    counts = List.set(&counts, b, counts[b] + 1)
+    counts[b] = counts[b] + 1
     i = i + 1
   }
 
@@ -46,7 +44,7 @@ fn radixPass(current: &Array[UInt64], shift: Int, isSignedMsb: Bool) -> Array[UI
   var sum = 0
   var bIdx = 0
   while bIdx < 256 {
-    offsets = List.set(&offsets, bIdx, sum)
+    offsets[bIdx] = sum
     sum = sum + counts[bIdx]
     bIdx = bIdx + 1
   }
@@ -63,8 +61,8 @@ fn radixPass(current: &Array[UInt64], shift: Int, isSignedMsb: Bool) -> Array[UI
       b = b ^ 0x80
     }
     let pos = offsets[b]
-    output = List.set(&output, pos, val)
-    offsets = List.set(&offsets, b, pos + 1)
+    output[pos] = val
+    offsets[b] = pos + 1
     i = i + 1
   }
   output

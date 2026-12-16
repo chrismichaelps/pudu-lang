@@ -17,6 +17,8 @@ Checks every export of the map module against a stated answer. Keys come back in
 ## Grill Log
 
 - **Q:** Why ask the empty map the same questions? **A:** The empty case is the first a caller reaches and the last a test writer tries.
+- **Q:** What do the added checks cover?
+  **A:** `exchange`, `take` and `getOrInsert` on present and absent keys; the fixture now holds 66 checks.
 
 ## Referenced by
 

@@ -143,6 +143,29 @@ export fn main() -> Int {
   if !HashMap.equals(&forwards, &HashMap.fromArray(&[("a", 1)])) { held = held + 1 }
   if !HashMap.equals(&forwards, &HashMap.fromArray(&[("a", 1), ("b", 3)])) { held = held + 1 }
 
+  // One lookup answers the previous value and the updated map.
+  let swapped = HashMap.exchange(&ages, "alan", 42)
+  if swapped[0] == Some(41) && HashMap.keys(&swapped[1]) == ["ada", "alan", "grace"] { held = held + 1 }
+  if HashMap.exchange(&ages, "linus", 30)[0] == None { held = held + 1 }
+  let taken = HashMap.take(&ages, &"ada")
+  if taken[0] == Some(36) && HashMap.keys(&taken[1]) == ["alan", "grace"] { held = held + 1 }
+  let missed = HashMap.take(&ages, &"nobody")
+  if missed[0] == None && HashMap.size(&missed[1]) == 3 { held = held + 1 }
+  if HashMap.get(&HashMap.insertIfAbsent(&ages, "ada", 99), &"ada") == Some(36) { held = held + 1 }
+  if HashMap.keys(&HashMap.insertIfAbsent(&ages, "barbara", 50)) == ["ada", "alan", "grace", "barbara"] {
+    held = held + 1
+  }
+  let hit = HashMap.getOrInsert(&ages, "grace", 0)
+  if hit[0] == 45 && HashMap.size(&hit[1]) == 3 { held = held + 1 }
+  let miss = HashMap.getOrInsert(&ages, "edsger", 72)
+  if miss[0] == 72 && HashMap.keys(&miss[1]) == ["ada", "alan", "grace", "edsger"] { held = held + 1 }
+
+  // Filtering everything away leaves no bucket behind, and the filtered map
+  // still equals one built from its pairings.
+  let none = HashMap.filter(&ages, fn(_name: Str, _age: Int) -> Bool { false })
+  if HashMap.size(&none) == 0 && HashMap.bucketCount(&none) == 0 { held = held + 1 }
+  if HashMap.equals(&older, &HashMap.fromArray(&[("grace", 45), ("alan", 41)])) { held = held + 1 }
+
   // Over many keys the map agrees with the ordered map it is an alternative
   // to, which is the check that the buckets are bookkeeping rather than
   // meaning.

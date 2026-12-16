@@ -203,9 +203,9 @@ fn closed(pieces: &Array[Piece], reached: Reach) -> Reach {
   while at < pieces.length() {
     if fresh[at] || looped[at] {
       match pieces[at] {
-        case Star => { fresh = List.set(&fresh, at + 1, true) }
+        case Star => { fresh[at + 1] = true }
         case GlobStar(beforeSeparator) => {
-          fresh = List.set(&fresh, at + 1, true)
+          fresh[at + 1] = true
           if beforeSeparator && fresh[at] { fresh = List.set(&fresh, at + 2, true) }
         }
         case _ => {}
@@ -230,17 +230,17 @@ fn advanced(
     if reached.fresh[at] || reached.looped[at] {
       match pieces[at] {
         case Star => {
-          if character != '/' { looped = List.set(&looped, at, true) }
+          if character != '/' { looped[at] = true }
         }
-        case GlobStar(_) => { looped = List.set(&looped, at, true) }
+        case GlobStar(_) => { looped[at] = true }
         case One => {
-          if character != '/' { fresh = List.set(&fresh, at + 1, true) }
+          if character != '/' { fresh[at + 1] = true }
         }
         case Literal(expected) => {
-          if character == expected { fresh = List.set(&fresh, at + 1, true) }
+          if character == expected { fresh[at + 1] = true }
         }
         case Class(open) => {
-          if matchSet(pattern, open, character)[0] { fresh = List.set(&fresh, at + 1, true) }
+          if matchSet(pattern, open, character)[0] { fresh[at + 1] = true }
         }
       }
     }

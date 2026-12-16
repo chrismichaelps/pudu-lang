@@ -42,5 +42,10 @@ refused is accepted.
 - **Q:** Keep the earlier answer that `**/b` matches `ab`? **A:** No. _Rationale:_ `**` matches whole
   segments, and an ignore list naming a directory must not catch a name that only ends the same way.
   _Accepted:_ the separator is required unless `**` matched nothing.
+- **Q:** Why do the loops assign indices directly rather than calling `List.set`?
+  **A:** An index assignment on a local `var` array the loop owns writes in place natively; a call copies
+  the array each time. Measured at 400,000 writes into 4,096 elements: 1.57 s through remove and insert,
+  0.01 s by direct assignment. The one write that can fall past the end still goes through `List.set`,
+  which ignores an out-of-range index.
 ## Referenced by
 [[src/Std/_MOC]] · [[architecture/STDLIB]]

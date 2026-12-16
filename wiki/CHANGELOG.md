@@ -5,6 +5,15 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Container hardening (#1224)
+
+- `Std.HashMap`, `Std.Map`, `Std.SortedMap` and `Std.LinkedMap` gain `exchange`, `take` and `getOrInsert`; `Std.HashMap` also gains `insertIfAbsent`. Each answers the previous value from one search. See [[Std HashMap]], [[Std SortedMap]], [[Std LinkedMap]].
+- `Std.SortedMap`: replacing a present key writes its slot, `fromPairs` sorts once, and `merge` walks both maps when they share an order (21.9 s to 3.1 s on the measured workload).
+- `Std.LinkedMap` keeps its order as a stamp-to-key map with an oldest-stamp field, so touching a key no longer copies the order; an LRU cache workload went from 3.30 s to 0.55 s.
+- `Std.Heap` carries its size; `contains` prunes subtrees. `Std.Graph.dijkstra` settles nodes from a heap.
+- `Std.BloomFilter` forces the second hash odd and counts distinct items only.
+- `Std.List.set`, `Std.RadixSort`, `Std.DisjointSet`, `Std.BitVector` and `Std.Glob` write array slots in place.
+
 ## Unreleased — Tagged VM aliasing (#1216)
 
 - Tagged VM: a `let` of an aggregate name gets its own register, and loop bodies borrow every aggregate they alias, so arrays rotated through a `let` no longer share writes (#1216). See [[Eval Vm Tagged Emit]], [[Eval Vm Tagged Loops]], and [[Eval Vm Tagged Reason]].

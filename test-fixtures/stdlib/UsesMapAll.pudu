@@ -151,5 +151,19 @@ export fn main() -> Int {
     held = held + 1
   }
 
+  // Storing and removing that also answer what was there.
+  let pair = Map.fromPairs(&[("a", 1), ("b", 2)])
+  let swapped = Map.exchange(&pair, "a", 10)
+  if swapped[0] == Some(1) && Map.pairs(&swapped[1]) == [("a", 10), ("b", 2)] { held = held + 1 }
+  if Map.exchange(&pair, "c", 3)[0] == None { held = held + 1 }
+  let taken = Map.take(&pair, "b")
+  if taken[0] == Some(2) && Map.keys(&taken[1]) == ["a"] { held = held + 1 }
+  let missed = Map.take(&pair, "z")
+  if missed[0] == None && Map.size(&missed[1]) == 2 { held = held + 1 }
+  let hit = Map.getOrInsert(&pair, "a", 9)
+  if hit[0] == 1 && Map.size(&hit[1]) == 2 { held = held + 1 }
+  let miss = Map.getOrInsert(&pair, "c", 9)
+  if miss[0] == 9 && Map.get(&miss[1], "c") == Some(9) { held = held + 1 }
+
   held
 }
