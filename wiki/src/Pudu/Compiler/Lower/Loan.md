@@ -37,6 +37,10 @@ returning `?`. lowerLoanedCall lowers a call to a function with loans.
   place is read at the root span. Any other argument is an ordinary value
   with no writeback.
 - After the call the tuple is held while each final is stored through its place, in parameter order, reading the root again. When any argument is loaned, the tuple's first member is then bound to a local as the call's value and the tuple is released, so a loaned buffer has its place as its only holder before the next write through it. A loaned parameter a call left to its default is not written anywhere.
+- `lendWhole`: a whole local lent with `&mut x` is taken, so it is passed by move, when
+  nothing after that argument in the same call names it. The call's write-back stores it
+  again. A local lent twice, or lent through a field or element, keeps its read. The
+  temporary local that carries a whole lent value into the call is passed by move too.
 - An argument that stops leaves the call unmade.
 - A consumed temporary moves into an adopted operand local. Projected call
   arguments are staged and adopted before the source owner is released, so
@@ -100,6 +104,8 @@ A foreign call checks its captured report after the ordered stores and before re
   s after.
 - **Q:** Why is a call with no loaned arguments left unchanged?
   **A:** Its answer is the result itself, not a tuple, so there is nothing to release.
+- **Q:** Why was a write through a `&mut` parameter a full copy?
+  **A:** The caller kept its own reference to the value for the whole call, so the callee never held it alone.
 
 ## Referenced by
 

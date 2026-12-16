@@ -79,7 +79,37 @@ textLeakProperties =
   , ("native Decimal programs release every allocation", testLeaksFor decimalLeakPrograms)
   , ("native foreign handles release each claim exactly once", testForeignHandleLeaks)
   , ("native loaned writes reuse the caller's buffer", testLeaksWithSetup "  test_budget = 6000;" loanedWrites)
+  , ("native record field writes reuse the field's array", testLeaksWithSetup "  test_budget = 14000;" [fieldWrite])
+  , ("native writes through a loaned record reuse the field's array", testLeaksWithSetup "  test_budget = 18000;" [loanedFieldWrite])
   ]
+
+{-| 4,000 element writes into a record's array field. In place, each opens
+    the rebuilt record and the placeholder left in the field while the array
+    is written, about 12,000 blocks; a copy of the array per write opens two
+    more each, past the budget. Through a `&mut` record each call also opens
+    the pair it answers with, about 16,000 blocks. -}
+fieldWrite, loanedFieldWrite :: (String, Text, Text, Text)
+fieldWrite = ("a record's array field is written in place", fieldProgram
+  [ "  while i < 4000 {", "    grid.cells[(i * 7) % 64] = i", "    i = i + 1", "  }" ], "3969 3977\n", "")
+loanedFieldWrite = ("a loaned record's array field is written in place", fieldProgram
+  [ "  while i < 4000 {", "    put(&mut grid, i * 7, i)", "    i = i + 1", "  }" ], "3969 3977\n", "")
+
+fieldProgram :: [Text] -> Text
+fieldProgram loop = Text.unlines $
+  [ "module Main", ""
+  , "type Grid = { size: Int, mut cells: Array[Int] }", ""
+  , "fn put(grid: &mut Grid, position: Int, value: Int) -> () {"
+  , "  grid.cells[position % grid.size] = value"
+  , "}", ""
+  , "fn main() -> Int {"
+  , "  var cells: Array[Int] = []"
+  , "  for i in 0..64 { cells = cells.push(i) }"
+  , "  var grid = Grid{size: 64, cells: cells}"
+  , "  var i = 0" ]
+  <> loop <>
+  [ "  print(display(grid.cells[7]) + \" \" + display(grid.cells[63]))"
+  , "  return 0"
+  , "}" ]
 
 {-| Writes through a `&mut` parameter in a loop of 4,000 calls. Each call
     opens one block, the pair it answers with, and hands the array back to a

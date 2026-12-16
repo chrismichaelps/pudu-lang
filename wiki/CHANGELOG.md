@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Field array writes in place (#1236)
+
+- Native: writing an element of a record's array field, directly or through a `&mut` parameter, updates it in place instead of copying the array per write; 64k writes 2.35 s to 0.01 s, and a 1M-cell triple loop over 120 s to 0.39 s. refs #1236
+
 ## Unreleased — Regex finds every match in one pass (#1233)
 
 - Cause: `Regex.findAll` and `Regex.count` called the one-match kernel once per match, and each call re-read the whole subject, so the work grew with matches times subject length. Native, 20,000 rows: 4.83 s before, 0.10 s after.

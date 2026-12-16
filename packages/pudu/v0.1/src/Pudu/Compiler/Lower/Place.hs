@@ -104,11 +104,14 @@ lowerPlaceAssignment lower state at target value = do
             let (withHeld, local) = bindLocal ready "$assigned" kind
                 root = heldRoot found
                 replacement = CoreExpression at kind (CoreReadLocal local)
-                statements = declarations <> [CoreStatement at (CoreDeclare local core)]
                 stops = kind == CoreNeverType || any ((== CoreNeverType) . coreLocalType) [l | CoreStatement _ (CoreDeclare l _) <- declarations]
+                (withStore, detaching, stored)
+                  | stops = (withHeld, [], storedValue (types after) found replacement)
+                  | otherwise = detachedStore withHeld found replacement
+                statements = declarations <> [CoreStatement at (CoreDeclare local core)] <> detaching
                 blockKind = if stops then CoreNeverType else coreLocalType root
-             in (withHeld, Just (CoreStatement at (CoreAssign root (CoreExpression at blockKind
-                  (CoreBlockValue (CoreBlock statements (Just (storedValue (types after) found replacement))))))))
+             in (withStore, Just (CoreStatement at (CoreAssign root (CoreExpression at blockKind
+                  (CoreBlockValue (CoreBlock statements (Just stored)))))))
         where
           (ready, core) = projectRuntimeValue (types after) after (heldType found) replacementValue
           kind = coreExpressionType core
@@ -296,18 +299,56 @@ storedValue types found replacement = case heldSteps found of
   _ -> whole
  where
   root = heldRoot found
+  whole = rebuiltFrom types found (rootRead found) (heldSteps found) replacement
+
+{-| The root's new value when the place's first step is a record field that
+    holds an array: the record is taken from the root and the array detached
+    from it before the element is replaced, so neither is shared when it is
+    written. The statements run before the value. Any other place is
+    `storedValue`. -}
+detachedStore :: LowerState -> HeldPlace -> CoreExpression -> (LowerState, [CoreStatement], CoreExpression)
+detachedStore state found replacement = case heldSteps found of
+  Left field : rest@(Right _ : _)
+    | Just fields <- recordFields types recordType
+    , Just held@CoreArrayType{} <- lookup field fields ->
+        let (withWhole, whole) = bindLocal state "$whole" recordType
+            (withPart, part) = bindLocal withWhole "$part" held
+            (withRest, remainder) = bindLocal withPart "$rest" recordType
+            (withWritten, written) = bindLocal withRest "$written" held
+            readOf local = CoreExpression at (coreLocalType local) (CoreReadLocal local)
+            takeOf local = CoreExpression at (coreLocalType local) (CoreTakeLocal local)
+            emptied = CoreExpression at held (CoreArray [])
+            replaced = takeReceiver part (rebuiltFrom types found (readOf part) rest replacement)
+            -- Each intermediate is a taken local, so its slot lets go of the
+            -- array as soon as the next step holds it.
+            statements =
+              [ CoreStatement at (CoreDeclare whole (takeOf root))
+              , CoreStatement at (CoreDeclare part (CoreExpression at held (CoreField field (readOf whole))))
+              , CoreStatement at (CoreDeclare remainder (CoreExpression at recordType (CoreRecordUpdate (takeOf whole) [(field, emptied)])))
+              , CoreStatement at (CoreDeclare written replaced)
+              ]
+         in (withWritten, statements, CoreExpression at recordType (CoreRecordUpdate (takeOf remainder) [(field, takeOf written)]))
+  _ -> (state, [], storedValue types found replacement)
+ where
+  types = contextTypes (lowerContext state)
+  root = heldRoot found
   at = heldSpan found
-  whole = rebuilt (rootRead found) (heldSteps found)
-  rebuilt current remaining = case remaining of
-    [] -> replacement
-    Left field : rest ->
-      let inner = CoreExpression at (fieldType types current field) (CoreField field current)
-       in CoreExpression at (coreExpressionType current) (CoreRecordUpdate current [(field, rebuilt inner rest)])
-    Right index : rest ->
-      let message = "an element of a " <> coreStaticRuntimeKind (coreExpressionType current) <> " cannot be assigned"
-       in useIndex at message index current $ \key ->
-            let inner = CoreExpression at (elementType current) (CoreArrayMethod ArrayGetAt current [key])
-             in CoreExpression at (coreExpressionType current) (CoreArrayMethod ArrayReplaceAt current [key, rebuilt inner rest])
+  recordType = coreLocalType root
+
+{-| `current` with the place's remaining steps replaced by `replacement`. -}
+rebuiltFrom :: LowerTypes -> HeldPlace -> CoreExpression -> [Either Text HeldIndex] -> CoreExpression -> CoreExpression
+rebuiltFrom types found current remaining replacement = case remaining of
+  [] -> replacement
+  Left field : rest ->
+    let inner = CoreExpression at (fieldType types current field) (CoreField field current)
+     in CoreExpression at (coreExpressionType current) (CoreRecordUpdate current [(field, rebuiltFrom types found inner rest replacement)])
+  Right index : rest ->
+    let message = "an element of a " <> coreStaticRuntimeKind (coreExpressionType current) <> " cannot be assigned"
+     in useIndex at message index current $ \key ->
+          let inner = CoreExpression at (elementType current) (CoreArrayMethod ArrayGetAt current [key])
+           in CoreExpression at (coreExpressionType current) (CoreArrayMethod ArrayReplaceAt current [key, rebuiltFrom types found inner rest replacement])
+ where
+  at = heldSpan found
 
 rootRead :: HeldPlace -> CoreExpression
 rootRead found = CoreExpression (heldSpan found) (coreLocalType (heldRoot found)) (CoreReadLocal (heldRoot found))
