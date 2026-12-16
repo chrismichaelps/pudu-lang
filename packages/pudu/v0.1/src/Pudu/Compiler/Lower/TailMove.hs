@@ -7,7 +7,7 @@
     as a loop, moves nothing inside it and counts as reading every local it
     mentions. Values are counted boxes with no pointer into a binding, so every
     access to a local names it, and the mentioned set covers the reads. -}
-module Pudu.Compiler.Lower.TailMove (moveTailReads) where
+module Pudu.Compiler.Lower.TailMove (mentioned, moveTailReads, movable) where
 
 import Data.Data (Data, gmapQ)
 import qualified Data.Set as Set

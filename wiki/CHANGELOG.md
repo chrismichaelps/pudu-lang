@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Field array writes in place (#1236)
+
+- Native: writing an element of a record's array field, directly or through a `&mut` parameter, updates it in place instead of copying the array per write; 64k writes 2.35 s to 0.01 s, and a 1M-cell triple loop over 120 s to 0.39 s. refs #1236
+
 ## Unreleased — README refresh (#1230)
 
 - The README drops the finished C11 progress bar and the example code block, and names 0.1.4 as the pre-release. The coverage ledger stays in [[architecture/NATIVE-EMISSION]].

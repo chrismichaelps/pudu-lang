@@ -18,6 +18,13 @@ lowered, emitted and built with `malloc`, `calloc` and `free` replaced by
 counting wrappers; an `atexit` check fails the process if any block is still
 live. A case's setup can also set `test_budget`; when it is nonzero, the check fails with status 96 if more blocks were opened in all than it allows, which catches copies that are freed and so never show as leaks. Output must still equal the expected answer.
 
+Two properties check that a record's array field is written in place, and both build
+their source with the shared `fieldProgram` builder. "native record field writes reuse the
+field's array" has a budget of 14000 blocks: in place writes open about 12,000 blocks for
+4,000 writes, while a copy per write would open about 20,000. "native writes through a
+loaned record reuse the field's array" has a budget of 18000: about 16,000 blocks in place
+against about 24,000 when each write copies the array.
+
 ## Grill Log
 
 - **Q:** Why count blocks instead of using LeakSanitizer? **A:** LeakSanitizer
@@ -31,6 +38,8 @@ live. A case's setup can also set `test_budget`; when it is nonzero, the check f
   `test_budget` set by a case's setup fails the run with status 96 when more blocks were opened in
   all; the loaned write case allows 6,000 for 4,000 calls, where an in-place write opens about 4,000
   and a copy per call about 12,000.
+- **Q:** Why share one source builder between the two field-write properties?
+  **A:** The plain and the loaned case must differ only in whether the record passes through a `&mut` parameter, so their budgets compare like with like.
 
 ## Library mode
 

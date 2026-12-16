@@ -76,7 +76,7 @@ lowerExpression expression@(CoreExpression at kind shape) = case shape of
   CoreIntegerConvert kind' operand -> rendered (FrameIntegerConvert kind') operand
   CoreTuple members -> do
     operands <- lowerOperands members
-    maybe (pure Stopped) (value . FrameAggregate) operands
+    maybe (pure Stopped) (\slots -> assembled slots (FrameAggregate slots)) operands
   CoreTupleIndex position operand -> rendered (FrameMember position) operand
   CoreRecord written -> do
     operands <- lowerOperands (map snd written)
@@ -88,7 +88,7 @@ lowerExpression expression@(CoreExpression at kind shape) = case shape of
         let byName = zip (map fst written) slots
         case traverse (\(name, _) -> lookup name byName) fields of
           Just ordered
-            | map frameSlotType ordered == map snd fields -> value (FrameAggregate ordered)
+            | map frameSlotType ordered == map snd fields -> assembled ordered (FrameAggregate ordered)
             | otherwise -> fault (Just at) "a record literal with incompatible field layouts"
           Nothing -> fault (Just at) "a record literal without every declared field"
       _ -> fault (Just at) "a record literal without a record type"
@@ -101,7 +101,7 @@ lowerExpression expression@(CoreExpression at kind shape) = case shape of
         let byName = zip (map fst written) slots
         case traverse (\(field, _) -> lookup field byName) (coreVariantFields variant) of
           Just ordered
-            | map frameSlotType ordered == map snd (coreVariantFields variant) -> value (FrameConstruct index ordered)
+            | map frameSlotType ordered == map snd (coreVariantFields variant) -> assembled ordered (FrameConstruct index ordered)
             | otherwise -> fault (Just at) "a variant with incompatible payload layouts"
           Nothing -> fault (Just at) "a variant without every payload member"
       _ -> fault (Just at) "a variant outside its sum"
@@ -149,7 +149,7 @@ lowerExpression expression@(CoreExpression at kind shape) = case shape of
                   _ -> fault (Just at) "a record update with an incompatible retained field")
               declaredFields
             when (frameSlotName source == takenSlotName) (emit (FrameRelease source))
-            result <- value (FrameAggregate (map fst members))
+            result <- assembled (map fst members) (FrameAggregate (map fst members))
             forM_ members $ \(slot, copiedOwned) ->
               when copiedOwned (emit (FrameRelease slot))
             pure result
@@ -247,7 +247,7 @@ lowerExpression expression@(CoreExpression at kind shape) = case shape of
       _ -> fault (Just at) "a call through a value that is not a function"
   CoreArray members -> do
     operands <- lowerOperands members
-    maybe (pure Stopped) (value . FrameArray) operands
+    maybe (pure Stopped) (\slots -> assembled slots (FrameArray slots)) operands
   CoreArrayMethod name receiver arguments -> do
     operands <- lowerOperands (receiver : arguments)
     case operands of
@@ -358,6 +358,13 @@ lowerExpression expression@(CoreExpression at kind shape) = case shape of
       pure (Completed destination)
   where
     value node = Completed . Just <$> saveValue (FrameValue at kind node)
+    -- An aggregate keeps its own reference to every member, so an operand
+    -- taken from a local lets go of its slot once the aggregate holds it.
+    assembled operands node = do
+      result <- value node
+      forM_ operands $ \slot ->
+        when (frameSlotName slot == takenSlotName && releasableType (frameSlotType slot)) (emit (FrameRelease slot))
+      pure result
     rendered shapeOf operand = do
       result <- lowerBorrowed operand
       case result of
