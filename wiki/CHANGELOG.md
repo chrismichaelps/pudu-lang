@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Err from main fails the run (#1245)
+
+- A `main` that ends with `Err(...)` now writes the rendered value to standard error followed by a newline and exits with status 1, in both `pudu run` and native executables. Previously it was printed on standard output with status 0. `Ok(())` stays silent and `Ok(value)` still prints on standard output with status 0. See [[Pudu CLI]] and [[Backend Frame Program]]. The native async entry follows the same contract, and the host and shape failure corpora check it. refs #1245
+
 ## Unreleased — Completed Ok(()) entries print nothing
 
 - A `main` that completes with `Ok(())` reports nothing, exactly like a unit `main`. Previously `pudu run` and native executables printed a trailing `Ok(())` line after a `main` whose last statement was `print(...)`. `Err(...)` and `Ok(value)` with a non-unit payload are still printed, with exit status 0 as before. The native entry tail selects Ok's tag index from the sum's layout, and see [[Pudu CLI]] and [[Backend Frame Program]]. refs #1241

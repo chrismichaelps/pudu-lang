@@ -86,9 +86,11 @@ pudu help            print usage
 - `main`'s answer decides what the run does. A whole number becomes the exit status, because that is
   what a shell reads and a program returning one meant it as a status. Unit prints nothing, and so
   does a completed `Ok(())`: a `main` whose last statement is `print(...)` ends with a `Result[(), Str]`
-  that carries nothing for the reader. `Err(...)` and `Ok(value)` with a non-unit payload are still
-  printed, and the exit status stays 0 for them. Anything else is printed, so a program that answers
-  with a value can be run and read without writing its own output call.
+  that carries nothing for the reader. `Err(...)` is a failure: its rendered value goes to standard
+  error followed by a newline, and the exit status is 1, so scripts and continuous integration see the
+  failure. `Ok(value)` with a non-unit payload is still printed on standard output with exit status 0.
+  Anything else is printed, so a program that answers with a value can be run and read without writing
+  its own output call.
 
 - `pudu run` links the program's dependencies and calls `main` in the root module. A program with
   errors is not run: evaluating a module whose meaning was never established produces a second, less
@@ -99,16 +101,17 @@ pudu help            print usage
 ## Successful result reporting
 
 `reportResult` in `app/Main.hs` matches `SumValue "Result" "Ok" [UnitValue]` and exits successfully
-without output. The native entry tail in [[Backend Frame Program]] makes the same decision: a sum whose
-variants are exactly `Ok` and `Err`, with `Ok` carrying unit, answers `Ok`'s layout index, and a box
-whose tag equals that index returns 0 without reporting. Every other box falls through to the shared
-report, so `Err(...)` and a non-unit `Ok` still print with exit status 0.
+without output. A `SumValue "Result" "Err"` value is rendered to standard error and exits with status 1.
+The native entry tail in [[Backend Frame Program]] makes the same decisions: a sum whose variants are
+exactly `Ok` and `Err` answers both layout indices, a box whose tag equals Ok's index returns 0 without
+reporting, and a box whose tag equals Err's index writes the rendered value to standard error and returns
+1. Every other box falls through to the shared report on standard output with status 0.
 
 Resolved Grill Log: **Q:** Why should a completed `Ok(())` print nothing? **A:** It carries no
 value for the reader; the only thing the line would tell them is that `print` succeeded, which a
-silent run already implies. **Q:** Why does `Err` stay printed with exit status 0? **A:** The
-failure is information the reader needs, and changing the status is a separate decision this change
-does not make. **Q:** Why look up the tag index from the layout instead of assuming it? **A:** The
+silent run already implies. **Q:** Why does `Err` now exit with status 1 and write to standard error?
+**A:** An `Err` from `main` is a failure, so scripts and continuous integration must see a non-zero
+status, and the error text belongs where errors go (#1245). **Q:** Why look up the tag index from the layout instead of assuming it? **A:** The
 layout is the only place that fixes which variant index `Ok` occupies for a given sum, so an
 assumed index would break on any sum that orders its variants differently.
 

@@ -62,6 +62,7 @@ runOutputOracle path = do
           Nothing -> exitFailure
           Just UnitValue -> exitSuccess
           Just (SumValue "Result" "Ok" [UnitValue]) -> exitSuccess
+          Just value@(SumValue "Result" "Err" _) -> TextIO.hPutStrLn stderr (renderValue value) >> exitWith (ExitFailure 1)
           Just (IntValue _ number)
             | number == 0 -> exitSuccess
             | otherwise -> exitWith (ExitFailure (fromInteger (max 1 (min 255 number))))

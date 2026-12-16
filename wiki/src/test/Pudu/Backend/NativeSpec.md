@@ -195,6 +195,12 @@ The full gate and multi-module corpus remain intact.
 
 Resolved Grill Log: Register output success/refusal properties using Backend Output Programs. Capture stderr along with stdout for the interpreter, then append rendered runtime diagnostics, preserving healthy source stderr as observed native output.
 
+## Failing output entries (#1245)
+
+Register `testOutputFailures` over `outputFailurePrograms` in [[Backend Output Programs]], expecting exit status 1 with the rendered `Err` on standard error. The interpreter oracle treats an `Err` entry as stderr text plus status 1, matching the native entry tail. Resolved Grill Log: an `Err` from `main` is a failure, so native and interpreter runs must agree on status 1 and must not print it on standard output.
+
+The native async entry follows the same contract. The property "native async entries that fail report on standard error as the interpreter does" runs `hostFailurePrograms` and `shapeFailurePrograms`, comparing standard output, standard error and status 1 with the interpreter for each program.
+
 ## Expression bodies (#567)
 
 Resolved Grill Log: Register focused expression-body explicit-output and runtime diagnostic properties from Backend Expression Body Programs, using the existing differential harness.

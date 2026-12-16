@@ -163,18 +163,24 @@ A record entry is shown, printed and released like a tuple entry.
 
 Resolved Grill Log: Route all rendered noninteger/nonunit entry values through pudu_output_report. Rendered text and the original owned entry value are released after reporting; return the report status. Select text renderers and output_report instead of the legacy scalar printer for these entry paths.
 
-## Successful Result entry tail
+## Result entry tail
 
-The entry tail for a `CoreSumType` first asks `quietSuccess` whether the sum's
-layout has exactly the variants `Ok` and `Err`, with `Ok` carrying a single
-`CoreUnitType` payload. When it does, `quietBox` emits a check of the box's tag
-against Ok's layout index, releases the entry and returns 0. Any other box goes
-through the shared `shownFrom` report, which `shownBox` also uses.
+The entry tail for a `CoreSumType` first asks `resultOutcome` whether the sum's
+layout has exactly the variants `Ok` and `Err`. It returns a `ResultOutcome`
+record: `resultQuiet` is Ok's position when Ok's one payload is `CoreUnitType`,
+and `resultFailure` is Err's position. When `resultQuiet` is present, `resultBox`
+emits a check of the box's tag against it, releases the entry and returns 0.
+The `resultFailure` check writes the shown Err to standard error through
+`pudu_output_write(2, 1, ...)`, releases the entry and returns 1. Any other box
+goes through the shared `shownFrom` report on standard output, which `shownBox`
+also uses. Result entries add the `output_error` runtime part to the frame.
 
 Resolved Grill Log: a completed `Ok(())` carries nothing for the reader, so it
-is not printed; `Err` and non-unit `Ok` keep their report and exit status 0.
-The tag index is read from the sum's `CoreSumLayout` rather than assumed, since
-the layout alone fixes each variant's position.
+is not printed. An `Err` from `main` is a failure, so it is written to standard
+error and the entry exits with status 1, letting scripts and CI see it (#1245).
+Non-unit `Ok` keeps its report with status 0. Both tag indices are read from the
+sum's `CoreSumLayout` rather than assumed, since the layout alone fixes each
+variant's position.
 
 ## Named callable dispatch (#568)
 

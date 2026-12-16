@@ -1451,6 +1451,7 @@ reportResult :: Value -> IO ()
 reportResult value = case value of
   UnitValue -> exitSuccess
   SumValue "Result" "Ok" [UnitValue] -> exitSuccess
+  SumValue "Result" "Err" _ -> TextIO.hPutStrLn stderr (renderValue value) >> exitWith (ExitFailure 1)
   IntValue _ status
     | status == 0 -> exitSuccess
     | otherwise -> exitWith (ExitFailure (fromInteger (max 1 (min 255 status))))

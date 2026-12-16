@@ -44,7 +44,7 @@ status through a C descriptor launcher.
 
 - **Q:** Why classify readiness from kernel polling rather than the operating system name? **A:** A blocking output descriptor is measured by polling it with a zero timeout, so the result does not depend on the platform name.
 - **Q:** Why must both evaluator modes run each case? **A:** Probe classification is not proof of parity, so each actual case runs in both modes and must match.
-- **Q:** Why does a completed `Ok(())` entry expect an empty report? **A:** It carries nothing for the reader, so the oracle must treat the silent native exit as the answer, and a failed or valued Result still expects its report.
+- **Q:** Why does a completed `Ok(())` entry expect an empty report? **A:** It carries nothing for the reader, so the oracle must treat the silent native exit as the answer. An `Err` entry expects its rendered text on stderr with status 1, and a valued Result still expects its report on stdout.
 
 ## Referenced by
 

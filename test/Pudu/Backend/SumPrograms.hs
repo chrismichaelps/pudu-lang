@@ -283,7 +283,7 @@ sumSuccessPrograms =
       [ ("of a unit variant", "Shape", "Dot", "Dot")
       , ("of a record variant", "Shape", "Box{w: 2, h: 3}", "Box{w: 2, h: 3}")
       , ("of an option", "Option[Str]", "Some(\"q\")", "Some(\"q\")")
-      , ("of a result", "Result[Int, Str]", "Err(\"no\")", "Err(\"no\")") ]
+      , ("of a result", "Result[Int, Str]", "Ok(3)", "Ok(3)") ]
   ]
  where
   printing label expressions answers =

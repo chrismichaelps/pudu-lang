@@ -84,7 +84,7 @@ emitFrameUnit form version sources logical = do
     kind@(CoreTupleType _) -> Right (shownBox kind)
     kind@(CoreRecordType _ _) -> Right (shownBox kind)
     kind@(CoreSumType _ _)
-      | Just success <- quietSuccess (frameModuleLayouts source) kind -> Right (quietBox success kind)
+      | Just outcome <- resultOutcome (frameModuleLayouts source) kind -> Right (resultBox outcome kind)
       | otherwise -> Right (shownBox kind)
     kind@(CoreFunctionType _ _) -> Right (shownBox kind)
     kind@(CoreArrayType _) -> Right (shownBox kind)
@@ -134,6 +134,7 @@ emitFrameUnit form version sources logical = do
         kind@(CoreTupleType _) -> [aggregateNeed "show" kind, "output_report"]
         kind@(CoreRecordType _ _) -> [aggregateNeed "show" kind, "output_report"]
         kind@(CoreSumType _ _) -> [aggregateNeed "show" kind, "output_report"]
+          <> ["output_error" | Just _ <- [resultOutcome (frameModuleLayouts source) kind]]
         kind@(CoreFunctionType _ _) -> [aggregateNeed "show" kind, "output_report"]
         kind@(CoreArrayType _) -> [aggregateNeed "show" kind, "output_report"]
         kind@(CoreMapType _ _) -> [aggregateNeed "show" kind, "output_report"]
@@ -209,13 +210,23 @@ emitFrameUnit form version sources logical = do
     shownBox kind =
       [ "  pudu_box *pudu_entry = pudu_run_frames(" <> textOfInt entryId' <> ").box;" ]
         <> shownFrom kind
-    -- A completed `Ok(())` has nothing to report, as unit has nothing.
-    quietBox success kind =
-      [ "  pudu_box *pudu_entry = pudu_run_frames(" <> textOfInt entryId' <> ").box;"
-      , "  if (pudu_entry->fields[0].scalar == " <> textOfInt success <> ") {"
-      , "    " <> released kind "pudu_entry"
-      , "    return 0;"
-      , "  }" ]
+    -- A completed `Ok(())` reports nothing; an `Err` is reported on standard
+    -- error and ends the process with status 1.
+    resultBox outcome kind =
+      [ "  pudu_box *pudu_entry = pudu_run_frames(" <> textOfInt entryId' <> ").box;" ]
+        <> concat
+          [ [ "  if (pudu_entry->fields[0].scalar == " <> textOfInt success <> ") {"
+            , "    " <> released kind "pudu_entry"
+            , "    return 0;"
+            , "  }" ]
+          | Just success <- [resultQuiet outcome] ]
+        <> [ "  if (pudu_entry->fields[0].scalar == " <> textOfInt (resultFailure outcome) <> ") {"
+           , "    pudu_text pudu_shown = " <> aggregateHelper "show" kind <> "(pudu_entry);"
+           , "    pudu_text_release(pudu_output_write(2, 1, pudu_shown));"
+           , "    pudu_text_release(pudu_shown);"
+           , "    " <> released kind "pudu_entry"
+           , "    return 1;"
+           , "  }" ]
         <> shownFrom kind
     shownFrom kind =
       [ "  pudu_text pudu_shown = " <> aggregateHelper "show" kind <> "(pudu_entry);"
@@ -359,13 +370,24 @@ constantRelease cells =
        | (index, (_, kind)) <- zip [0 :: Int ..] cells ]
     <> ["}", ""]
 
-{-| The variant of a `Result[(), E]` entry that answers success with nothing
-    to report: the layout position of `Ok` when its one payload is unit. -}
-quietSuccess :: Map CoreType CoreLayout -> CoreType -> Maybe Int
-quietSuccess layouts kind = case Map.lookup kind layouts of
+{-| Where a `Result` entry's outcomes sit in its layout: the `Ok` position
+    when its one payload is unit, which reports nothing, and the `Err`
+    position, which is reported as a failure. -}
+data ResultOutcome = ResultOutcome
+  { resultQuiet :: Maybe Int
+  , resultFailure :: Int
+  }
+
+resultOutcome :: Map CoreType CoreLayout -> CoreType -> Maybe ResultOutcome
+resultOutcome layouts kind = case Map.lookup kind layouts of
   Just (CoreSumLayout variants)
-    | map coreVariantName variants == ["Ok", "Err"] ->
-        lookup "Ok" [ (coreVariantName variant, index)
-                    | (index, variant) <- zip [0 ..] variants
-                    , map snd (coreVariantFields variant) == [CoreUnitType] ]
+    | map coreVariantName variants == ["Ok", "Err"] -> do
+        let indexed = zip [0 ..] variants
+        failure <- lookup "Err" [ (coreVariantName variant, index) | (index, variant) <- indexed ]
+        Just ResultOutcome
+          { resultQuiet = lookup "Ok" [ (coreVariantName variant, index)
+                                      | (index, variant) <- indexed
+                                      , map snd (coreVariantFields variant) == [CoreUnitType] ]
+          , resultFailure = failure
+          }
   _ -> Nothing

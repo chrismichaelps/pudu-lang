@@ -48,9 +48,9 @@ expressionBodySuccessPrograms =
       , "  print(display(descend(" <> number (callDepthLimit - 1) <> ")))"
       , "  descend(" <> number (callDepthLimit - 1) <> ")", "}" ]
     , "0\n")
-  , ("expression entry preserves an output Result", program
+  , ("expression entry ending in Ok(()) reports nothing more", program
       ["fn main() -> Result[(), Str] = print(\"entry\")"]
-    , "entry\nOk(())\n")
+    , "entry\n")
   , ("unit expression entry remains silent", program
       ["fn main() -> () = ()"]
     , "")
