@@ -537,7 +537,7 @@ parseUnary recovery blockParser operatorToken operator = do
     Named rather than written as a number where it is used, so a new operator
     added to the table below cannot leave the prefix rule behind. -}
 highestBinaryPrecedence :: Int
-highestBinaryPrecedence = 8
+highestBinaryPrecedence = 11
 
 
 parseBinaryTail
@@ -616,9 +616,9 @@ rangeInfo kind = case kind of
   Symbol SymRangeInclusive -> Just True
   _ -> Nothing
 
-{-| Where a range binds. Between the bitwise operators and comparison, so
-    `0..n + 1` runs to `n + 1` and `x in 0..n` compares the range rather than
-    ranging over the comparison. -}
+{-| Where a range binds: below every bitwise and arithmetic operator and above
+    comparison, so `0..n + 1` and `0..n ^ m` run to the whole end and
+    `x in 0..n` compares the range rather than ranging over the comparison. -}
 rangePrecedence :: Int
 rangePrecedence = 5
 
@@ -701,6 +701,7 @@ parseBinaryOperator recovery blockParser minimumPrecedence mayReportAmbiguity cr
         let combined = Located (mergedOrLeft (locatedSpan left) (locatedSpan right))
               (BinaryExpression left operator right)
             crossed = crossedLeading || newLine || rightCrossedLeading
+        refuseChainedComparison precedence
         parseBinaryTail recovery blockParser minimumPrecedence mayReportAmbiguity crossed combined
       pure (maybe (left, crossedLeading) id bounded)
     Just (_, precedence, _)
@@ -713,6 +714,29 @@ parseBinaryOperator recovery blockParser minimumPrecedence mayReportAmbiguity cr
         RecoverOwner -> recoverOwnerTail blockParser
       pure (left, crossedLeading)
     _ -> pure (left, crossedLeading)
+
+{-| Where equality and ordering bind. Neither level chains: `a < b < c` and
+    `a == b == c` name no single comparison, and reading them left to right
+    compares a `Bool` with the next operand. -}
+equalityPrecedence, orderingPrecedence :: Int
+equalityPrecedence = 3
+orderingPrecedence = 4
+
+{-| A second comparison from the level just closed is refused where it stands;
+    the parse goes on left to right so later diagnostics still point at the
+    source as written. -}
+refuseChainedComparison :: Int -> Parser ()
+refuseChainedComparison precedence
+  | precedence `notElem` [equalityPrecedence, orderingPrecedence] = pure ()
+  | otherwise = do
+      following <- peekKind
+      newLine <- peekStartsLine
+      case binaryInfo following of
+        Just (_, next, _) | next == precedence, not newLine -> do
+          token <- peekToken
+          emitParseError "E1076" (tokenSpan token) "comparisons do not chain"
+            (Just "join the comparisons with &&, as in a < b && b < c, or parenthesize one of them")
+        _ -> pure ()
 
 recoverOwnerTail :: BlockParser -> Parser ()
 recoverOwnerTail blockParser = do
@@ -728,36 +752,36 @@ recoverOwnerTail blockParser = do
 binaryInfo :: TokenKind -> Maybe (Text, Int, Bool)
 binaryInfo kind = case kind of
   Symbol symbol -> operatorInfo symbol
-  Keyword KwIn -> Just ("in", 4, False)
+  Keyword KwIn -> Just ("in", orderingPrecedence, False)
   _ -> Nothing
 
 operatorInfo :: SymbolKind -> Maybe (Text, Int, Bool)
 operatorInfo symbol = case symbol of
   SymAssign -> binary 0 True
   SymLogicalOr -> binary 1 False
-  SymPipe -> binary 1 False
   SymLogicalAnd -> binary 2 False
-  SymEqual -> binary 3 False
-  SymNotEqual -> binary 3 False
-  SymLess -> binary 4 False
-  SymLessEqual -> binary 4 False
-  SymGreater -> binary 4 False
-  SymGreaterEqual -> binary 4 False
-  SymCaret -> binary 5 False
-  SymLeftShift -> binary 6 False
-  SymRightShift -> binary 6 False
-  SymAmpersand -> binary 6 False
-  SymPlus -> binary 7 False
-  SymMinus -> binary 7 False
-  SymWrapAdd -> binary 7 False
-  SymWrapSubtract -> binary 7 False
-  SymSaturatingAdd -> binary 7 False
-  SymSaturatingSubtract -> binary 7 False
-  SymStar -> binary 8 False
-  SymSlash -> binary 8 False
-  SymPercent -> binary 8 False
-  SymWrapMultiply -> binary 8 False
-  SymSaturatingMultiply -> binary 8 False
+  SymEqual -> binary equalityPrecedence False
+  SymNotEqual -> binary equalityPrecedence False
+  SymLess -> binary orderingPrecedence False
+  SymLessEqual -> binary orderingPrecedence False
+  SymGreater -> binary orderingPrecedence False
+  SymGreaterEqual -> binary orderingPrecedence False
+  SymPipe -> binary 6 False
+  SymCaret -> binary 7 False
+  SymAmpersand -> binary 8 False
+  SymLeftShift -> binary 9 False
+  SymRightShift -> binary 9 False
+  SymPlus -> binary 10 False
+  SymMinus -> binary 10 False
+  SymWrapAdd -> binary 10 False
+  SymWrapSubtract -> binary 10 False
+  SymSaturatingAdd -> binary 10 False
+  SymSaturatingSubtract -> binary 10 False
+  SymStar -> binary 11 False
+  SymSlash -> binary 11 False
+  SymPercent -> binary 11 False
+  SymWrapMultiply -> binary 11 False
+  SymSaturatingMultiply -> binary 11 False
   _ -> Nothing
  where
   binary precedence rightAssociative = Just (symbolText symbol, precedence, rightAssociative)

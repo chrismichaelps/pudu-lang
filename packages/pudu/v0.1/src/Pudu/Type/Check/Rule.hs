@@ -47,6 +47,7 @@ import Pudu.Type.Check.Qualified (qualifiedScheme, concreteOwner, traitOwner)
 import Pudu.Type.Formation (builtinTypeNames)
 import Pudu.Type.Substitute (substituteRigid)
 import Pudu.Type.Check.Receiver (bindReceiver)
+import Pudu.Type.Check.Bitwise (bitwiseOperators, bitwiseType)
 import Pudu.Type.Check.Method (methodScheme)
 import Pudu.Type.Env
   ( Checker
@@ -573,6 +574,7 @@ binaryType spanValue operator left right
   | operator `elem` ["<<", ">>"] = do
       _ <- unify spanValue integerType right
       pure left
+  | Set.member operator bitwiseOperators = bitwiseType spanValue operator left right
   | otherwise = unify spanValue left right
 
 callType :: Span -> Type -> [Type] -> Checker Type
