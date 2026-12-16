@@ -15,11 +15,13 @@ aliases: [Std Heap]
 
 A priority structure whose smallest element is always available at the root.
 
-- `type Heap[T] = Empty | Node(T, Array[Heap[T]])`.
+- `type Heap[T] = { tree: Pairing[T], count: Int }` over `type Pairing[T] = Empty | Node(T, Array[Pairing[T]])`.
 - Construction: `empty`, `one`, `fromArray`.
 - Operations: `push`, `peek`, `pop`, `dropMin`, `pushPop`, `replace`, `merge`, `union`.
 - Bulk reads: `toSortedArray`, `smallest(count)`, `toArray`, `size`, `isEmpty`, `contains`.
 - Transforms: `filter`, `map`.
+- `Heap[T]` is now a record `{ tree: Pairing[T], count: Int }`; the tree type is `Pairing[T]`.
+  `contains` requires `Ord + Eq`.
 
 Each node holds a value no larger than its children.
 
@@ -36,6 +38,13 @@ Each node holds a value no larger than its children.
 - **Q:** Why are `filter` and `map` rebuilt rather than carried over?
   **A:** A transform may not respect the ordering the old heap was arranged by, so the result is built
   again from its elements.
+- **Q:** Why does the heap carry its count?
+  **A:** The size was a walk of every node; every operation knows how the count changes, so carrying it
+  makes `size` and `isEmpty` field reads.
+- **Q:** How does `contains` avoid visiting every node?
+  **A:** Nothing beneath a node is smaller than it, so a subtree whose root comes strictly after the
+  wanted element is skipped, and the walk stops at the first match. `toArray` and `contains` use an
+  explicit stack rather than recursion.
 
 ## Referenced by
 

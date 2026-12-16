@@ -1998,7 +1998,9 @@ export fn get[T](items: &Array[T], position: Int) -> Option[T] {
 /// ```
 export fn set[T](items: &Array[T], position: Int, value: T) -> Array[T] {
   if position < 0 || position >= items.length() { *items } else {
-    items.remove(position).insert(position, value)
+    var copy = *items
+    copy[position] = value
+    copy
   }
 }
 

@@ -17,6 +17,9 @@ Checks the hash map with a key type whose hash tells nothing apart, so every loo
 ## Grill Log
 
 - **Q:** Why use a key whose hash never differs? **A:** A hash map that answers from the hash alone would pass ordinary keys, so only a key where the hash cannot decide shows the equality check is consulted.
+- **Q:** What do the added checks cover?
+  **A:** `exchange`, `insertIfAbsent`, `getOrInsert` and `take` on present and absent keys; the fixture
+  now holds 53 checks.
 
 ## Referenced by
 

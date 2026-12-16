@@ -236,7 +236,7 @@ testProtocolEvaluation = do
         (intSet === Just "20")
     , counterexample
         "BloomFilter creates, optimally sizes, guarantees zero false negatives, merges, intersects, and estimates count"
-        (bloomFilter === Just "10")
+        (bloomFilter === Just "12")
     , counterexample
         "Diff Myers O(ND) line/token differences, unified diff headers and hunks, and Levenshtein metrics"
         (diffOps === Just "14")

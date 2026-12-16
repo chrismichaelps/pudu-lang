@@ -131,5 +131,31 @@ export fn main() -> Int {
     held = held + 1
   }
 
+  // 11. An item put in again is counted once
+  var repeated = BloomFilter.create(1024, 4)
+  repeated = BloomFilter.insert(&repeated, "same")
+  repeated = BloomFilter.insert(&repeated, "same")
+  repeated = BloomFilter.insert(&repeated, "other")
+  if repeated.itemCount == 2 {
+    held = held + 1
+  }
+
+  // 12. On a power-of-two bit count, one item sets as many bits as it hashes,
+  // for every item tried
+  var distinct = true
+  for word in ["a", "b", "key", "bloom", "pudu", "zz", "0", "longer item"] {
+    let single = BloomFilter.insert(&BloomFilter.create(64, 8), word)
+    var bits = 0
+    var rest = single.words[0]
+    while rest != 0u64 {
+      rest = rest & (rest - 1u64)
+      bits = bits + 1
+    }
+    if bits != 8 { distinct = false }
+  }
+  if distinct {
+    held = held + 1
+  }
+
   held
 }
