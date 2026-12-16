@@ -5,6 +5,14 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Built-in numeric methods (#1218)
+
+- `Int` gains `toFloat`, `abs`, `signum`, `min`, `max`, `clamp`, `pow` and `toTextRadix`. `abs` refuses the least Int and `pow` refuses overflow with the checked arithmetic report. `toTextRadix` clamps the radix to 2 through 36 and writes lower-case digits. See [[Numeric Method Identity]] and [[Eval Builtin Numeric Method]].
+- `Float64` gains `toInt` and `roundToInt` (both `Option` of Int), `floor`, `ceil`, `round` (half away from zero), `roundTiesEven`, `trunc`, `abs`, `isNan`, `isFinite` and `toTextFixed`. `toTextFixed` clamps the digits to 0 through 64 and rounds the exact binary value half to even.
+- The float kernel set gains `KernelRoundEven` (`floatRoundEven`) and `KernelAbs` (`floatAbs`), which back `roundTiesEven` and `abs`. See [[Float Kernel Identity]].
+- The checker types these methods from one table, the evaluator and native lowering answer them from the same names, and an Int or Float64 receiver resolves a numeric method before any user implementation. See [[Lower Kernel Numeric]] and [[Backend Runtime Host Numeric]].
+- Tests: [[Backend Numeric Method Programs]] covers success and refusal programs for every method above, including the least Int, inverted clamp bounds, radix clamps, ties and negative zero. refs #1218
+
 ## 2026-12-15 — docs(wiki): restore the 1:1 source mirror refs #1214
 
 - 744 new mirrored pages under `wiki/src/` for fixtures, website, tests, Std, cbits, examples, android, bench and scripts, so every tracked source file has a page at its mirrored path. The new folders have maps of content: [[src/test-fixtures/_MOC|Test Fixtures]], [[src/test/_MOC|Test Suite]], [[src/examples/_MOC|Examples]], [[src/android/_MOC|Android]], [[src/bench/_MOC|Benchmarks]] and [[src/scripts/_MOC|Scripts]], and the existing maps list the new pages under their folders. refs #1214

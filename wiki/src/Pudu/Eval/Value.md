@@ -270,3 +270,7 @@ to [[Eval Type Witness]], not Value; keep this value owner below 500 lines.
 ## Resolved Grill Log for Objective-C delegates
 
 `DelegateConstructor` is the value a delegate name evaluates to. It holds the class and the group whose registration a construction leases.
+
+## Numeric method value (#1218)
+
+`NumericMethodValue` pairs a method from [[Numeric Method Identity]] with its receiver. It has ordinal 34 and equals only another numeric method value with the same method and receiver.

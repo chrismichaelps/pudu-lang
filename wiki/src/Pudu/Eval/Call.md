@@ -321,3 +321,7 @@ Resolved Grill Log: parameters are ordinary owned binders of the callee's frame;
 `evaluateCall` opens a temporary owner scope before preparing a by-value receiver and supplied arguments. Each marked operand is registered immediately after evaluation. Once the callable or constructor is selected and every argument has arrived, ownership transfers at the invocation boundary. An argument failure or a noncallable target leaves the temporary scope responsible for cleanup.
 
 Resolved Grill Log: do not transfer before operand evaluation or runtime callability checks. After transfer, the callee's parameter scope owns the values even if the body stops.
+
+## Numeric method calls (#1218)
+
+A call on a numeric method value goes to `callNumericMethod` in [[Eval Builtin Numeric Method]], on both the direct call path and the dynamic call path, so the two cannot answer differently.

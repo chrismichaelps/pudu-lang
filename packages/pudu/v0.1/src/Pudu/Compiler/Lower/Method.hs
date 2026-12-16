@@ -32,6 +32,9 @@ import Pudu.Frontend.Syntax
   ( Declaration (..), Expression (..), Constraint (..), Function (..), Impl (..), Located (..), Module (..), Parameter (..), Trait (..), TypeParam (..), TypeSyntax (..) )
 import Pudu.Frontend.Syntax.Name (ModuleName (..))
 import Pudu.Source (Span)
+import Pudu.FloatLiteral (FloatWidth (Float64Width))
+import Pudu.IntegerLiteral (IntegerKind (PlatformSigned))
+import Pudu.NumericMethod (NumericReceiver (..), numericMethodNames)
 import Pudu.Type.Value (NominalId (..), Scheme (..), Type (..), nominalKey)
 
 type LowerExpression = LowerState -> Located Expression -> (LowerState, Maybe (CoreExpression, CoreType))
@@ -234,6 +237,8 @@ builtinFirst :: Text -> CoreType -> Bool
 builtinFirst member kind = case kind of
   CoreTextType -> member `elem` map fst stringMethods
   CoreCharType -> member `elem` ["code", "toText"]
+  CoreIntegerType PlatformSigned -> member `elem` numericMethodNames IntReceiver
+  CoreFloatType Float64Width -> member `elem` numericMethodNames FloatReceiver
   CoreArrayType _ -> member `elem` map fst arrayMethods
   CoreMapType _ _ -> member `elem` map fst mapMethods
   CoreSetType _ -> member `elem` map fst setMethods

@@ -20,3 +20,7 @@ The functions are the ones the interpreter calls, so results agree to the bit on
 ## Referenced by
 
 [[Native Host Runtime]] · [[Native Host Services]]
+
+## Numeric method parts (#1218)
+
+The parts in this module are unchanged. The numeric method parts in [[Backend Runtime Host Numeric]] depend on the math part and the float decoding part defined here, for `isNan`, `isFinite` and the rounding conversion behind `roundToInt`.

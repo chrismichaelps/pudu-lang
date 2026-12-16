@@ -6,6 +6,7 @@ module Pudu.Compiler.Lower.Kernel.Host (hostPrimitives) where
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Compiler.Lower.Kernel.Lanes (lanePrimitives)
+import Pudu.Compiler.Lower.Kernel.Numeric (numericPrimitives)
 import Pudu.Compiler.Lower.Kernel.Shape
 import Pudu.Core
 import Pudu.FloatKernel (KernelShape (..), floatKernelName, floatKernelShape, floatKernels)
@@ -13,7 +14,7 @@ import Pudu.FloatLiteral (FloatWidth (..))
 import Pudu.IntegerLiteral (IntegerKind (..))
 
 hostPrimitives :: [(Text, Primitive)]
-hostPrimitives = mathPrimitives <> processPrimitives <> concurrentPrimitives <> filePrimitives <> netPrimitives <> tlsPrimitives <> compressPrimitives <> childPrimitives <> lanePrimitives <> desktopPrimitives <> audioPrimitives
+hostPrimitives = mathPrimitives <> numericPrimitives <> processPrimitives <> concurrentPrimitives <> filePrimitives <> netPrimitives <> tlsPrimitives <> compressPrimitives <> childPrimitives <> lanePrimitives <> desktopPrimitives <> audioPrimitives
 
 {-| A host kernel over every operand in order. -}
 host :: Text -> Int -> Call

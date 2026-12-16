@@ -35,3 +35,7 @@ convert between Int and Float64; the rest take one Float64.
 ## Referenced by
 
 [[Runtime Float Kernels]] · [[Eval Builtin Definition]] · [[Type Check Prelude]] · [[Semantic Prelude]]
+
+## Rounding and absolute value kernels (#1218)
+
+Two unary kernels join the set: `KernelRoundEven` under `floatRoundEven`, which rounds to the nearest integer with ties to even, and `KernelAbs` under `floatAbs`. Both take one Float64. They back the Float64 methods `roundTiesEven` and `abs` in [[Numeric Method Identity]]. The other names and shapes are unchanged.

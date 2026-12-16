@@ -122,6 +122,7 @@ test-suite pudu-test
     Pudu.Backend.ArrayPrograms
     Pudu.Backend.ArrayPatternPrograms
     Pudu.Backend.TextCollectionPrograms
+    Pudu.Backend.NumericMethodPrograms
     Pudu.Backend.ConvertPrograms
     Pudu.Backend.KeyedPrograms
     Pudu.Backend.LedgerAuditPrograms

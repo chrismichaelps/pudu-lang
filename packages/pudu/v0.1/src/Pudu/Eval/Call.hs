@@ -47,6 +47,7 @@ import Pudu.Eval.Builtin
   , isHashingBuiltin
   )
 import Pudu.Eval.Builtin.Lanes (callLaneKernel)
+import Pudu.Eval.Builtin.NumericMethod (callNumericMethod)
 import Control.Concurrent (forkIO)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar)
 import Control.Exception (SomeException, try)
@@ -295,6 +296,7 @@ dispatchCall needs spanValue lent target values =
     RangeMethodValue method receiver ->
       callRangeMethod (applyFunction needs) spanValue method receiver values
     CharMethodValue method receiver -> callCharMethod spanValue method receiver values
+    NumericMethodValue method receiver -> callNumericMethod spanValue method receiver values
     BytesMethodValue method receiver -> callBytesMethod spanValue method receiver values
     BucketsMethodValue method receiver -> callBucketsMethod spanValue method receiver values
     TextMethodValue receiver -> callDisplay spanValue (receiver : values)
@@ -481,6 +483,7 @@ applyFunction needs spanValue function arguments = case function of
   RangeMethodValue method receiver ->
     callRangeMethod (applyFunction needs) spanValue method receiver arguments
   CharMethodValue method receiver -> callCharMethod spanValue method receiver arguments
+  NumericMethodValue method receiver -> callNumericMethod spanValue method receiver arguments
   BytesMethodValue method receiver -> callBytesMethod spanValue method receiver arguments
   BucketsMethodValue method receiver -> callBucketsMethod spanValue method receiver arguments
   TextMethodValue receiver -> callDisplay spanValue (receiver : arguments)

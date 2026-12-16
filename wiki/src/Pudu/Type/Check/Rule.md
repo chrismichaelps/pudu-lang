@@ -239,3 +239,7 @@ Resolved Grill Log. A value-frame prefix cannot establish the existence
 of a type-only module. The checker already records whole-module imports
 and can give the same export diagnostic for empty and populated namespaces.
 [[Program Graph Spec]]
+
+## Numeric method typing (#1218)
+
+`memberType` types a member of Int or Float64 from the method table through its signature, so arguments and answers are checked the same way for both receivers. `builtinMethodNames` lists the Int and Float64 method names from the table.
