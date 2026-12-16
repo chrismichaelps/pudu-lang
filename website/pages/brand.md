@@ -45,6 +45,7 @@ and the short mark where there is not.
 
 ## Licence
 
-The compiler, the standard library, and the documentation are licensed under
-[Apache-2.0](https://github.com/chrismichaelps/pudu-lang/blob/dev/LICENSE). That licence covers the
-code, not the name or the logo, which these rules cover instead.
+The compiler, the standard library, and the documentation are licensed under the
+[Apache License 2.0 with an exception for compiled programs](https://github.com/chrismichaelps/pudu-lang/blob/dev/LICENSE):
+programs built with Pudu need not carry its notices. That licence covers the code, not the name
+or the logo, which these rules cover instead.
