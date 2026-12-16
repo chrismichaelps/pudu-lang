@@ -121,6 +121,10 @@ Foreign calls are compared with the interpreter's bridge in two properties: [[Ba
 
 The differential corpus executes a recursive source main with a defaulted parameter and prints a one-member tuple.
 
+## Native indexing through Std.Index
+
+The property "native indexing through Std.Index answers as the interpreter does" runs `test-fixtures/language/MultiIndex.pudu` through both evaluators and compares the compiled executable byte for byte. The fixture covers tuple keys, mixed key types, twelve indices, array keys, generic bounds, evaluation order and `MdSpan` views.
+
 ## Referenced by
 
 [[Repository Test Runner]] · [[src/_MOC]] · [[src/Pudu/Backend/_MOC]] · [[Backend Toolchain]] ·

@@ -73,6 +73,12 @@ receiver retained before the arguments. Conversion to items runs after
 all operands, which is how a range's values feed the same loops.
 `receiverOperands` and `arrayMethodWith` hold what the two share.
 
+## Key array fallback
+
+An array literal with no array type recorded by the checker at its span falls back to the members' type when every member has the same native type. This covers the key array built for `[]` through Std.Index, which has no span of its own.
+
+Resolved Grill Log: Why not record the key array's type in the checker? A one-index array key shares the index's own span, which already holds the index's type; the members are each unified with the key's element type, so their common type is the checked one.
+
 ## Referenced by
 
 [[Compiler Lower Body]] · [[Compiler Lower For]] · [[Native Arrays]]

@@ -66,13 +66,26 @@ builtinMultiIndex spanValue target count = do
     VariableType _ -> pure ErrorType
     held -> do
       report "E3115" spanValue
-        ("a " <> renderType held <> " takes one index, and this gives it " <> Text.pack (show count))
+        (described held <> " takes one index, and this gives it " <> Text.pack (show count))
         ( Just
             ( "a[i, j] is one indexing with two indices; to index an element again, write a[i][j], "
                 <> "or implement Std.Index.Index for a type that takes several"
             )
         )
       pure ErrorType
+
+{-| A built-in receiver as a diagnostic names it: its full type once settled,
+    its type's name while an element is still being solved. -}
+described :: Type -> Text.Text
+described held = case held of
+  NominalType identity arguments | any unsettled arguments -> nominalName identity
+  _ -> renderType held
+ where
+  unsettled kind = case kind of
+    VariableType _ -> True
+    NominalType _ inner -> any unsettled inner
+    TupleTypeValue inner -> any unsettled inner
+    _ -> False
 
 {-| `target[...] = item` through `setIndex`, whose key takes the same indices
     as the read did and whose value takes the item. -}
