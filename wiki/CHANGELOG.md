@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Moves through branches and nested loops (#1229)
+
+- The tail-move walk counts only jumps that leave a shape, so arrays built by loops inside returned branches or around nested loops move instead of copying each iteration. `Std.Bytes.decodeHex` of 200 KB goes from 12.7 s to 0.02 s, `decodeBase64` of 200 KB from 15.8 s to 0.04 s, and 400 KB from 87 s to 0.08 s natively. See [[Pudu/Compiler/Lower/TailMove]].
+- `Std.Hex` delegates whole buffers to `Std.Bytes` and reads its digits from constant tables; 1 MB encode plus decode goes from 0.30 s to 0.18 s natively. See [[Std Hex]].
+- The threaded-array properties move to their own spec, [[test/Pudu/Backend/ThreadedArraySpec]], which shares the compiled-program helpers exported by [[test/Pudu/Backend/FrameRuntimeSpec]]. refs #1229
+
 ## Unreleased — FlatMap removed-slot accounting (#1220)
 
 - `Std.FlatMap` records removed slots in a fifth field, `deleted: Int`. A new key rebuilds the table when fewer than a quarter of slots would stay empty, counting removed slots as used, so churn no longer fills the table and drops keys. See [[Std FlatMap]].
