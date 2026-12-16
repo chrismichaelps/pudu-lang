@@ -158,7 +158,7 @@ textRefusalPrograms =
       [ "fn main() -> Int {", "  print(\"start\")", "  let x = " <> expression, "  print(display(x))", "  return 0", "}" ])
   | (label, expression) <-
       [ ("text subtraction", "\"a\" - \"b\""), ("text multiplication", "\"a\" * \"b\"")
-      , ("text remainder", "\"a\" % \"b\""), ("text bit and", "\"a\" & \"b\"")
+      , ("text remainder", "\"a\" % \"b\"")
       , ("text wrapping add", "\"a\" &+ \"b\""), ("text negation", "-\"a\"")
       , ("text complement", "~\"a\""), ("text shift", "\"a\" << 1") ]
   ] <>

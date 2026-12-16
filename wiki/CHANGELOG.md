@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Operator table regrouped and comparisons stop chaining
+
+- The binary operator table is regrouped: bitwise operators bind tighter than comparisons, with `|` above `^` above `&`, and ranges bind looser than all of them. `1 | 2 == 3` now means `(1 | 2) == 3`. See [[grammar/pudu]].
+- Comparisons no longer chain: `a < b < c`, `a == b == c` and `a < b in c` are refused with `E1076`, whose help joins the comparisons with `&&` or parenthesizes one of them. See [[Parser Expression]].
+- Bitwise operators (`|`, `&`, `^`) refuse non-integer operands with `E3119`, including `Bool`, which gets a hint naming `||`, `&&` or `!=`. A type parameter is left to its use. See [[Type Check Bitwise]] and [[Type Check Rule]]. refs #1239, #1240
+
 ## Unreleased — Field array writes in place (#1236)
 
 - Native: writing an element of a record's array field, directly or through a `&mut` parameter, updates it in place instead of copying the array per write; 64k writes 2.35 s to 0.01 s, and a 1M-cell triple loop over 120 s to 0.39 s. refs #1236
