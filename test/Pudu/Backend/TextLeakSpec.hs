@@ -78,6 +78,33 @@ textLeakProperties =
   , ("native folded constants release every allocation", testLeaksFor constantPrograms)
   , ("native Decimal programs release every allocation", testLeaksFor decimalLeakPrograms)
   , ("native foreign handles release each claim exactly once", testForeignHandleLeaks)
+  , ("native loaned writes reuse the caller's buffer", testLeaksWithSetup "  test_budget = 6000;" loanedWrites)
+  ]
+
+{-| Writes through a `&mut` parameter in a loop of 4,000 calls. Each call
+    opens one block, the pair it answers with, and hands the array back to a
+    caller that is its only holder, so the next write lands in place: about
+    4,000 blocks in all. Copying the array on each call opens three times as
+    many, past the budget. -}
+loanedWrites :: [(String, Text, Text, Text)]
+loanedWrites =
+  [ ("a loaned array is written in place on every call", Text.unlines
+      [ "module Main", ""
+      , "fn put(items: &mut Array[Int], position: Int, value: Int) -> () {"
+      , "  items[position] = value"
+      , "}", ""
+      , "fn main() -> Int {"
+      , "  var xs: Array[Int] = []"
+      , "  for i in 0..64 { xs = xs.push(i) }"
+      , "  var i = 0"
+      , "  while i < 4000 {"
+      , "    put(&mut xs, (i * 7) % 64, i)"
+      , "    i = i + 1"
+      , "  }"
+      , "  print(display(xs[7]) + \" \" + display(xs[63]))"
+      , "  return 0"
+      , "}" ]
+    , "3969 3977\n", "")
   ]
 
 testLeaks :: IO Property
@@ -386,22 +413,27 @@ testCountedWith emit linkerFlags fixture setup programs = do
                 <> [Text.pack out === answer | Just answer <- [expected]]
 
 {-| Counts every live heap block, frames and text alike, and fails the process
-    at exit if any is still held. A reallocation from null opens a block; one
+    at exit if any is still held, or if more blocks were opened in all than a
+    nonzero budget allows. A reallocation from null opens a block; one
     that moves an existing block keeps the count. -}
 instrument :: Text
 instrument = Text.unlines
   [ "#if defined(__linux__)", "#define _DEFAULT_SOURCE 1", "#define _POSIX_C_SOURCE 200809L", "#endif"
   , "#include <stdlib.h>", "#include <stdio.h>"
   , "static size_t test_live = 0;"
+  , "static size_t test_opened = 0;"
+  , "static size_t test_budget = 0;"
   , "static void *test_malloc(size_t bytes) {"
-  , "  void *answer = malloc(bytes); if(answer != NULL) ++test_live; return answer; }"
+  , "  void *answer = malloc(bytes); if(answer != NULL) { ++test_live; ++test_opened; } return answer; }"
   , "static void *test_calloc(size_t count, size_t bytes) {"
-  , "  void *answer = calloc(count,bytes); if(answer != NULL) ++test_live; return answer; }"
+  , "  void *answer = calloc(count,bytes); if(answer != NULL) { ++test_live; ++test_opened; } return answer; }"
   , "static void *test_realloc(void *pointer, size_t bytes) {"
-  , "  void *answer = realloc(pointer, bytes); if(pointer == NULL && answer != NULL) ++test_live; return answer; }"
+  , "  void *answer = realloc(pointer, bytes); if(pointer == NULL && answer != NULL) { ++test_live; ++test_opened; } return answer; }"
   , "static void test_free(void *pointer) {"
   , "  if(pointer != NULL) { if(test_live == 0) _Exit(98); --test_live; } free(pointer); }"
-  , "static void test_check(void) { if(test_live != 0) { fprintf(stderr, \"leaked %zu blocks\\n\", test_live); _Exit(97); } }"
+  , "static void test_check(void) {"
+  , "  if(test_live != 0) { fprintf(stderr, \"leaked %zu blocks\\n\", test_live); _Exit(97); }"
+  , "  if(test_budget != 0 && test_opened > test_budget) { fprintf(stderr, \"opened %zu blocks\\n\", test_opened); _Exit(96); } }"
   , "#define malloc test_malloc", "#define calloc test_calloc", "#define realloc test_realloc", "#define free test_free"
   , "#define main pudu_test_program"
   ]

@@ -292,10 +292,17 @@ lowerLoanedOperands lower state at callee signature defaulted operands = case ca
                 else case storeThroughRangeKey after found source of
                   Just (written, statement) -> (written, Just statement)
                   Nothing -> (observeHeldLayout after found (coreExpressionType projected), Nothing)
-        (final, stores) = mapAccumL publish bound finals
-        result
-          | null (signatureLoaned exact) = answered
-          | otherwise = CoreExpression at (signatureResult exact) (CoreTupleIndex 0 answered)
+        (published, stores) = mapAccumL publish bound finals
+        -- The answer is read out and the tuple released before the block ends,
+        -- so a loaned buffer is held only by its place when the next write
+        -- through it runs.
+        (final, result, release)
+          | null (signatureLoaned exact) = (published, answered, [])
+          | otherwise =
+              let (kept, resultLocal) = bindLocal published "" (signatureResult exact)
+                  first = CoreExpression at (signatureResult exact) (CoreTupleIndex 0 answered)
+               in ( kept, reading at resultLocal
+                  , [ CoreStatement at (CoreDeclare resultLocal first), CoreStatement at (CoreRelease answer) ] )
         settle = case callee of
           ForeignCrossing _ -> [CoreStatement at (CoreEvaluate (CoreExpression at CoreUnitType CoreForeignSettle))]
           _ -> []
@@ -306,7 +313,7 @@ lowerLoanedOperands lower state at callee signature defaulted operands = case ca
           else case sequence stores of
             Nothing -> halt at "a loaned call with incompatible writeback layouts" final
             Just writes ->
-              let whole = CoreBlock ([called] <> writes <> settle) (Just result)
+              let whole = CoreBlock ([called] <> writes <> release <> settle) (Just result)
                in (final, Just (CoreExpression at (signatureResult exact) (CoreBlockValue whole), signatureResult exact))
 
   -- Only a call that is made reaches its callee.

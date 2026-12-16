@@ -50,7 +50,6 @@ Compiler, evaluator, and harness test modules.
 - [[LSP Robustness Script]]
 - [[LSP Session Script]]
 - [[Native Parity Gate]]
-- [[Native Progress Tests]]
 - [[Native Refusal Tests]]
 - [[Package Binary Tests]]
 - [[Package install suite]]

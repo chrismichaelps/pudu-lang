@@ -20,7 +20,7 @@ tags: [moc, module]
 
 - [[Core Frame IR]] · [[Compiler Frame Lowering]] · [[Compiler Frame State]] · [[Compiler Frame Body]] · [[Native Frame Lowering Tests]] — pure native continuation lowering (#499).
 
-- [[Repository README]] · [[Native Progress Generator]] · [[Native Progress Tests]] · [[Native Progress Workflow]] — auditable C11 completion publishing.
+- [[Repository README]] — repository entry point, installation and public links.
 - [[Native Refusal Scanner]] · [[Native Refusal Tests]] · [[Native Refusal Audit]] — every native refusal branch classified against the coverage ledger.
 - [[UIKit Coverage Inventory]] · [[UIKit Coverage Tests]] — measured platform class and trait coverage of the iOS host.
 
