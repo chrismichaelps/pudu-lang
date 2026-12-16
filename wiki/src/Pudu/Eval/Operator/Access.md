@@ -118,3 +118,7 @@ unbound member requires the matching owner token as its argument.
 ## Referenced by
 
 [[Named Sum Value Delivery]] · [[Eval Function Closure Tests]] · [[Eval Operator]] · [[Eval Range]] · [[Module Map]] · [[Uses Decimal Dispatch]] · [[Uses To Text]]
+
+## Numeric method access (#1218)
+
+An Int or Float64 receiver answers its numeric method names before any user implementation. Member access yields a numeric method value for the receiver. The names come from `numericMethodNames`.

@@ -16,6 +16,15 @@ and [[Compiler Lower Kernel Lanes]] build their tables from it.
 The description is data, so the direct call and the callable body of a
 builtin are one builder over one row.
 
+## Guards
+
+`Guard` has two constructors. `Guard` holds a refusal and a code and message
+pair; a refusal with no help line stops the call with that code and message
+alone. `HelpedGuard` also carries a help text. Its refusal stops the call with
+the same code, message and help that the interpreter prints, so the native
+refusal ends with the same "= help:" line. Only refusals that mirror checked
+arithmetic use `HelpedGuard`; every other guard keeps `Guard`.
+
 ## Required answers (#935)
 
 `Required` holds the kernel call and the diagnostic to raise if its return
@@ -28,6 +37,8 @@ or caller-blame rule as other guarded kernels.
   **A:** The call stops with the code and message the description gives. No value is invented for an answer that was not produced.
 - **Q:** Which answer forms does a host call take?
   **A:** Four: a Result of the answer, a Result of an Option for calls that may find nothing, an Option for calls that cannot fail, and unit for calls run only for their effect.
+- **Q:** Why a separate constructor rather than a help field on every guard?
+  **A:** Existing guards have no interpreter help line. A separate constructor keeps them unchanged and lets only refusals that mirror checked arithmetic carry help.
 
 ## Referenced by
 

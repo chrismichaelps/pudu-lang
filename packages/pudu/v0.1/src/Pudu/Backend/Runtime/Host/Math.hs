@@ -10,7 +10,7 @@ import qualified Data.Text as Text
 hostMathFunctions :: [(Text, Text, Int)]
 hostMathFunctions =
   [ ("sqrt", "sqrt", 1), ("cbrt", "cbrt", 1), ("floor", "floor", 1), ("ceil", "ceil", 1), ("trunc", "trunc", 1)
-  , ("round", "round", 1), ("sin", "sin", 1), ("cos", "cos", 1), ("tan", "tan", 1), ("asin", "asin", 1)
+  , ("round", "round", 1), ("roundeven", "nearbyint", 1), ("abs", "fabs", 1), ("sin", "sin", 1), ("cos", "cos", 1), ("tan", "tan", 1), ("asin", "asin", 1)
   , ("acos", "acos", 1), ("atan", "atan", 1), ("atan2", "atan2", 2), ("exp", "exp", 1), ("ln", "log", 1)
   , ("log2", "log2", 1), ("log10", "log10", 1), ("pow", "pow", 2), ("hypot", "hypot", 2), ("sinh", "sinh", 1)
   , ("cosh", "cosh", 1), ("tanh", "tanh", 1), ("fma", "fma", 3) ]
@@ -18,7 +18,7 @@ hostMathFunctions =
 {-| The kernels every IEEE 754 platform rounds correctly, so a compiler
     that works one out ahead of the run reaches the library's own bits. -}
 exactMathFunctions :: [Text]
-exactMathFunctions = ["sqrt", "floor", "ceil", "trunc", "round", "fma"]
+exactMathFunctions = ["sqrt", "floor", "ceil", "trunc", "round", "roundeven", "abs", "fma"]
 
 {-| Each part: its name, the parts it needs, and its lines. A kernel whose
     accuracy belongs to the library reads its operands through volatile

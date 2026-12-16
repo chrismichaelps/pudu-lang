@@ -177,3 +177,7 @@ The explicit output is 5.
 Resolved Grill Log. Exercise construction, matching, and the alias's
 canonical type through the existing whole-program conformance harness.
 [[Program Graph Spec]]
+
+## Numeric method programs (#1218)
+
+Built-in numeric method programs are checked by [[Backend Numeric Method Programs]], a separate corpus. This module corpus is unchanged by them.

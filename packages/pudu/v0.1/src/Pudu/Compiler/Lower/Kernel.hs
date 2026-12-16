@@ -1,7 +1,7 @@
 {-| @Compiler.Lower.Kernel — the monomorphic kernel builtins, as direct calls
     and as callable bodies: buffers, columns, digests, checksums, sealing,
     signature checks, audio bytes and the codecs. -}
-module Pudu.Compiler.Lower.Kernel (lowerKernelPrimitive, kernelCallable, kernelPrimitive, Primitive) where
+module Pudu.Compiler.Lower.Kernel (lowerKernelPrimitive, kernelApplied, kernelCallable, kernelPrimitive, Primitive) where
 
 import Data.Text (Text)
 import Pudu.Compiler.Lower.Array (stopped)
@@ -40,6 +40,13 @@ lowerKernelPrimitive lower state at name arguments = do
       | otherwise -> halt (locatedSpan argument) ("a " <> name <> " argument of type " <> coreTypeName kind) after
 
 {-| The builtin as a value: its function type and its body over parameters. -}
+{-| The builtin applied in place to operands already lowered: a refusal
+    points at this call, as a direct call's does. -}
+kernelApplied :: LowerTypes -> Text -> Maybe (CoreType, LowerState -> Span -> [CoreExpression] -> Lowered)
+kernelApplied types name = do
+  primitive@(Primitive parameters result _ _) <- kernelPrimitive types name
+  pure (CoreFunctionType parameters result, answered AtCall primitive)
+
 kernelCallable :: LowerTypes -> Text -> Maybe (CoreType, LowerState -> Span -> [CoreExpression] -> Lowered)
 kernelCallable types name = do
   primitive@(Primitive parameters result _ _) <- kernelPrimitive types name
@@ -78,7 +85,7 @@ answered blame (Primitive parameters result guards answer) state at cores
         let (after, local) = bindLocal held "" result
             found = expression result (CoreReadLocal local)
             missing = expression CoreBoolType (CoreNot (expression CoreBoolType (CoreKernel KernelPresent [] [found])))
-            stop = CoreStatement at (CoreIf missing (CoreBlock [CoreStatement at (CoreEvaluate (failure code message))] Nothing) Nothing)
+            stop = CoreStatement at (CoreIf missing (CoreBlock [CoreStatement at (CoreEvaluate (failure code Nothing message))] Nothing) Nothing)
          in finish after [CoreStatement at (CoreDeclare local (kernel result call)), stop] found
  where
   (held, locals) = foldl' hold (state, []) cores
@@ -114,17 +121,20 @@ answered blame (Primitive parameters result guards answer) state at cores
     _ -> halt at "an Option result without a native form" state
   finish current extra value =
     (current, Just (expression result (CoreBlockValue (CoreBlock (declarations <> map guarded guards <> extra) (Just value))), result))
-  guarded (Guard refusal code message) = CoreStatement at (CoreIf (condition refusal)
-    (CoreBlock [CoreStatement at (CoreEvaluate (failure code message))] Nothing) Nothing)
+  guarded guard = case guard of
+    Guard refusal code message -> stopWhen refusal (failure code Nothing message)
+    HelpedGuard refusal code message help -> stopWhen refusal (failure code (Just help) message)
+  stopWhen refusal stop = CoreStatement at (CoreIf (condition refusal)
+    (CoreBlock [CoreStatement at (CoreEvaluate stop)] Nothing) Nothing)
   condition refusal = case refusal of
     Below position bound -> expression CoreBoolType (CoreBinary CoreLess (given !! position) (number bound))
     Above position bound -> expression CoreBoolType (CoreBinary CoreGreater (given !! position) (number bound))
     Unless call -> expression CoreBoolType (CoreNot (kernel CoreBoolType call))
-  failure code message =
+  failure code help message =
     let text = expression CoreTextType (CoreTextLiteral message)
      in expression CoreNeverType $ case blame of
-          AtCall -> CoreFailText code Nothing text Nothing
-          AtCaller -> CoreFailCaller code Nothing text
+          AtCall -> CoreFailText code help text Nothing
+          AtCaller -> CoreFailCaller code help text
 
 {-| The codec entries need the program's own Json, Xml and Binary layouts; every
     other entry is fixed. -}
