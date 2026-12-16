@@ -106,13 +106,21 @@ testPrecedence = do
   subtraction <- parse "a - b - c"
   mixed <- parse "a + b * c"
   membership <- parse "a in b == c"
-  comparisonMembership <- parse "a < b in c"
+  bitwiseOr <- parse "a | b == c"
+  bitwiseAnd <- parse "a & b == c"
+  bitwiseFamily <- parse "a | b ^ c & d"
+  logicalOverBitwise <- parse "a || b | c"
   pure $ conjoin
     [ validShape assignment === "(a=(b=c))"
     , validShape subtraction === "((a-b)-c)"
     , validShape mixed === "(a+(b*c))"
     , validShape membership === "((ainb)==c)"
-    , validShape comparisonMembership === "((a<b)inc)"
+    , counterexample "every bitwise operator binds tighter than equality"
+        (map validShape [bitwiseOr, bitwiseAnd] === ["((a|b)==c)", "((a&b)==c)"])
+    , counterexample "or, exclusive or, and and nest in that order"
+        (validShape bitwiseFamily === "(a|(b^(c&d)))")
+    , counterexample "the logical operators stay below the bitwise ones"
+        (validShape logicalOverBitwise === "(a||(b|c))")
     ]
 
 testBinaryVocabulary :: IO Property
@@ -125,20 +133,33 @@ testBinaryVocabulary = do
 testPrecedenceBands :: IO Property
 testPrecedenceBands = do
   let bands :: [Text]
-      bands = ["*", "+", "<<", "^", "<", "==", "&&", "||"]
+      bands = ["*", "+", "<<", "&", "^", "|", "<", "==", "&&", "||"]
+      chaining = filter (`notElem` comparisons) bands
+      comparisons = ["<", "<=", ">", ">=", "in", "==", "!="]
       adjacent = zip bands (drop 1 bands)
   tighter <- traverse (\(t, l) -> parse ("a " <> t <> " b " <> l <> " c")) adjacent
   let expected = ["((a" <> t <> "b)" <> l <> "c)" | (t, l) <- adjacent]
-  associativity <- traverse (\op -> parse ("a " <> op <> " b " <> op <> " c")) bands
-  let leftAssociative = ["((a" <> op <> "b)" <> op <> "c)" | op <- bands]
+  associativity <- traverse (\op -> parse ("a " <> op <> " b " <> op <> " c")) chaining
+  let leftAssociative = ["((a" <> op <> "b)" <> op <> "c)" | op <- chaining]
+  chained <- traverse parse ["a < b < c", "a <= b > c", "a < b in c", "a == b == c", "a == b != c"]
+  grouped <- traverse parse ["(a < b) == c", "a < b && b < c"]
   assignment <- parse "a = b = c"
   unaryBinding <- parse "-a * -b"
   postfixBinding <- parse "-f(a)"
   pure $ conjoin
     [ counterexample "each band binds tighter than the next"
         (map validShape tighter === expected)
-    , counterexample "every binary band is left-associative"
+    , counterexample "every chaining binary band is left-associative"
         (map validShape associativity === leftAssociative)
+    , counterexample "a second comparison from the same level is refused"
+        (map codes chained === replicate 5 ["E1076"])
+    , counterexample "the refusal points at the second operator"
+        (map diagnosticOffsets chained === [[6], [7], [6], [7], [7]])
+    , counterexample "and names the two spellings that are meant"
+        (map helps (take 1 chained)
+          === [["join the comparisons with &&, as in a < b && b < c, or parenthesize one of them"]])
+    , counterexample "a parenthesized or joined comparison is not a chain"
+        (map validShape grouped === ["((a<b)==c)", "((a<b)&&(b<c))"])
     , counterexample "assignment is right-associative"
         (validShape assignment === "(a=(b=c))")
     , counterexample "a prefix operator binds tighter than every binary one"

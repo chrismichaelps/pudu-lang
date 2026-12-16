@@ -27,7 +27,7 @@ Transport: loop accumulation, calls, a call whose later argument assigns the
 earlier one (snapshot order), if values, negation and loop break values.
 Entries: Float64, Float32 and Bool results print and exit zero.
 
-Refusals: %, &, |, ^, &+, *| on floats (`unsupported operator`), `<<` with an
+Refusals: %, &+, *| on floats (`unsupported operator`), `<<` with an
 Int count and `~` (`cannot apply`), a Float32 remainder, and a case whose
 operands print before the trap.
 
@@ -49,6 +49,8 @@ widened value.
   Infinity when narrowing.
 - **Q:** Why do most programs end with `return 0`? **A:** A `main` whose last
   expression is `print` returns `Result[(), Str]`, which native still refuses.
+
+- **Q:** Why are the float bit operators no longer in the refusal corpus? **A:** `&`, `|` and `^` on floats are refused by the checker with `E3119` before any backend runs, so a runtime refusal program for them could never reach the evaluator or the native build. Their coverage moved to the checker's bitwise tests. _Rejected:_ keeping them here as checker-bypassing programs, which would test a path no real program can take.
 
 ## Referenced by
 
