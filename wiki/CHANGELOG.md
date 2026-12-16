@@ -9,6 +9,13 @@ tags: [changelog]
 
 - Native: appending to a text whose view ends at its owner's written bytes writes into the owner's spare room; a full owner is copied into one with room to double. Building a string with `s = s + x` in a loop no longer recopies everything built so far. Measured natively, 200,000 appends of two bytes went from 1.12 s to 0.00 s. See [[Native Text Runtime]].
 
+## Unreleased — FlatMap removed-slot accounting (#1220)
+
+- `Std.FlatMap` records removed slots in a fifth field, `deleted: Int`. A new key rebuilds the table when fewer than a quarter of slots would stay empty, counting removed slots as used, so churn no longer fills the table and drops keys. See [[Std FlatMap]].
+- The rebuild doubles only when the live count needs it, otherwise it keeps the capacity and clears removed slots; the capacity is always a power of two of at least sixteen. Replacing a held key never rebuilds. See [[Runtime SwissTable Kernels]], [[Eval SwissTable]], and [[Native Flat Table Kernels]].
+- The interpreter and the native runtime share one hash, one linear probe and one rebuild order, so slots and `entries()` order agree.
+- Hand-written `FlatMap{...}` literals now need `deleted: 0`; the table layout check refuses a flat table without it.
+
 ## Unreleased — Built-in numeric methods (#1218)
 
 - `Int` gains `toFloat`, `abs`, `signum`, `min`, `max`, `clamp`, `pow` and `toTextRadix`. `abs` refuses the least Int and `pow` refuses overflow with the checked arithmetic report. `toTextRadix` clamps the radix to 2 through 36 and writes lower-case digits. See [[Numeric Method Identity]] and [[Eval Builtin Numeric Method]].
