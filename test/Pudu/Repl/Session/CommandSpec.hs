@@ -195,7 +195,9 @@ testMemberCompletion = do
     , counterexample "and the two sets are not the same"
         (("toUpper" `elem` builtinMethodNamesFor "Array") === False)
     , counterexample "a type with no table of its own offers only what every value answers"
-        (builtinMethodNamesFor "Int" === ["toText"])
+        (builtinMethodNamesFor "Bool" === ["toText"])
+    , counterexample "an integer offers its numeric methods"
+        (all (`elem` builtinMethodNamesFor "Int") ["abs", "pow", "toFloat", "toText"] === True)
     , counterexample "every table offers toText beside its own"
         (all (elem "toText" . builtinMethodNamesFor) ["Array", "Str", "Map", "Set", "Range"] === True)
     ]
