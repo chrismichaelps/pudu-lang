@@ -14,13 +14,17 @@ methods must retain defining-module captures. Printed record labels and checked 
 stable. Folded record constants dispatch like fresh constructions. Cache-off, cold and warm
 runs agree, and warm product inode identities remain stable.
 Wrong-type fixtures retain positioned static diagnostics. Native record
-factories must compare equal to source reconstructions of their own fields.
+factories must compare equal to source reconstructions of their own fields. The FlatMap copy
+literal includes the fifth field `deleted: Int`, so a native factory's record matches a
+source reconstruction field for field.
 
 ## Grill Log
 
 - **Q:** Why assert externally visible output rather than internal key encodings? **A:** The output is what a program depends on, and key encodings can change without a behavior change. Malformed fixtures stay independent of successful output, subprocess deadlines are enforced, and scratch files are removed on every exit.
 - **Q:** Why must canonical identity and subject-sensitive refutability agree before evaluation? **A:** A record pattern is refutable or not according to the identity the checker uses; if the two disagreed, evaluation would proceed on a pattern classified differently. See [[Record Pattern Owner Delivery]].
 - **Q:** What decides a named record pattern's classification? **A:** The checked declaration, not a global basename, so an unrelated module declaring a sum variant named Item cannot make a static Item record pattern refutable.
+
+- **Q:** Why must the FlatMap copy literal carry `deleted`? **A:** The record has five fields, and a literal that omits one is refused by the checker. Including it keeps the copy comparable with native factory output.
 
 ## Referenced by
 

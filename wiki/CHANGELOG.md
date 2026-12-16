@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — FlatMap removed-slot accounting (#1220)
+
+- `Std.FlatMap` records removed slots in a fifth field, `deleted: Int`. A new key rebuilds the table when fewer than a quarter of slots would stay empty, counting removed slots as used, so churn no longer fills the table and drops keys. See [[Std FlatMap]].
+- The rebuild doubles only when the live count needs it, otherwise it keeps the capacity and clears removed slots; the capacity is always a power of two of at least sixteen. Replacing a held key never rebuilds. See [[Runtime SwissTable Kernels]], [[Eval SwissTable]], and [[Native Flat Table Kernels]].
+- The interpreter and the native runtime share one hash, one linear probe and one rebuild order, so slots and `entries()` order agree.
+- Hand-written `FlatMap{...}` literals now need `deleted: 0`; the table layout check refuses a flat table without it.
+
 ## Unreleased — Tagged VM aliasing (#1216)
 
 - Tagged VM: a `let` of an aggregate name gets its own register, and loop bodies borrow every aggregate they alias, so arrays rotated through a `let` no longer share writes (#1216). See [[Eval Vm Tagged Emit]], [[Eval Vm Tagged Loops]], and [[Eval Vm Tagged Reason]].

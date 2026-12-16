@@ -165,7 +165,7 @@ try {
     'import Std.Xml as Xml', 'export fn main() -> Int {',
     '  let flat: FlatMap.FlatMap[Int] = FlatMap.empty(16)',
     '  let flatCopy: FlatMap.FlatMap[Int] = FlatMap.FlatMap{',
-    '    capacity: flat.capacity, count: flat.count, ctrl: flat.ctrl, slots: flat.slots', '  }',
+    '    capacity: flat.capacity, count: flat.count, ctrl: flat.ctrl, slots: flat.slots, deleted: flat.deleted', '  }',
     '  if flat != flatCopy { panic("flat owner") }',
     '  let initial: MultiMap.MultiMap[Int, Int] = MultiMap.empty()',
     '  let many = MultiMap.add(&initial, 1, 2)',
