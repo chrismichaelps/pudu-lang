@@ -36,10 +36,7 @@ returning `?`. lowerLoanedCall lowers a call to a function with loans.
   through [[Compiler Lower Place]]: its indices run there, once, and the
   place is read at the root span. Any other argument is an ordinary value
   with no writeback.
-- After the call the tuple is held; each final is stored through its place,
-  in parameter order, reading the root again; the call's value is the
-  tuple's first member. A loaned parameter a call left to its default is
-  not written anywhere.
+- After the call the tuple is held while each final is stored through its place, in parameter order, reading the root again. When any argument is loaned, the tuple's first member is then bound to a local as the call's value and the tuple is released, so a loaned buffer has its place as its only holder before the next write through it. A loaned parameter a call left to its default is not written anywhere.
 - An argument that stops leaves the call unmade.
 - A consumed temporary moves into an adopted operand local. Projected call
   arguments are staged and adopted before the source owner is released, so
@@ -94,6 +91,15 @@ A foreign call checks its captured report after the ordered stores and before re
   **A:** Nothing answers. A value that never arrives leaves no value beside the finals, so a diverging body does not write back a stale copy.
 - **Q:** Where is a failure in a lent operand reported?
   **A:** A lent receiver fails at the key that chose it, as reading that element as a value does. A lent argument fails at its root, as a store does.
+- **Q:** Why is a loaned call's answer read out and its tuple released before the block ends?
+  **A:** The callee answers with its result and the final values of its loaned arguments. Writing a
+  final value back retains it, so while the tuple stays alive the loaned array has two holders and
+  the next write through it copies the whole array. Binding the result to a local and releasing the
+  tuple right after the write-back leaves the caller's place as the only holder. A loop of 400,000
+  writes into a 4,096-element array through a `&mut` parameter took 1.08 s natively before and 0.02
+  s after.
+- **Q:** Why is a call with no loaned arguments left unchanged?
+  **A:** Its answer is the result itself, not a tuple, so there is nothing to release.
 
 ## Referenced by
 
