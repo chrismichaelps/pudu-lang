@@ -206,6 +206,8 @@ htmlKernelParts =
       , "  /* A quarter or more left unused goes back to the allocator. */"
       , "  if (out.capacity - out.length > out.capacity / 4) pudu_html_grow(&out, out.length == 0 ? 1 : out.length);"
       , "  out.owner->count = 1;"
+      , "  out.owner->used = out.length;"
+      , "  out.owner->capacity = out.capacity;"
       , "  text.bytes = out.owner->bytes;"
       , "  text.length = out.length;"
       , "  text.owner = out.owner;"
