@@ -29,6 +29,10 @@ The binary reader takes type-specific tree operations and a map constructor
 for `Map[Str, Node]`. Variant indexes arrive from lowering. The writer reads
 the checked boxes through their existing C cell carriers.
 
+## Regex all-matches kernel (#1233)
+
+`KernelRegexFindAllSlots` emits `pudu_regex_find_all_slots`, which the shared regex part defines beside `regex_search`. The part depends on `regex_search`, so the all-matches and one-match kernels share one search implementation.
+
 ## Referenced by
 
 [[Backend Frame Values]] · [[Native Builtin Kernels]]

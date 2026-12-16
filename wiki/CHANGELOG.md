@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Regex finds every match in one pass (#1233)
+
+- Cause: `Regex.findAll` and `Regex.count` called the one-match kernel once per match, and each call re-read the whole subject, so the work grew with matches times subject length. Native, 20,000 rows: 4.83 s before, 0.10 s after.
+- The new kernel `regexFindAllSlots` returns every non-overlapping match's slots in one array, and both backends run every search over one decoded subject and one set of state tables. Native uses a shared `regex_search` part; the interpreter builds the subject once with `subjectOf`. See [[Backend Runtime Kernel Regex]] and [[Pudu Eval Regex]].
+- Tests added: UsesRegex cases 34 (empty matches advance), 35 (captures and offsets on a non-ASCII subject) and 36 (4,000 matches agree between `findAll` and `count`), total 36; ProtocolSpec expects 36, and NativeSpec gains the native-matches-interpreter conformance check.
+
+
 ## Unreleased — Native text append in place (#1225)
 
 - Native: appending to a text whose view ends at its owner's written bytes writes into the owner's spare room; a full owner is copied into one with room to double. Building a string with `s = s + x` in a loop no longer recopies everything built so far. Measured natively, 200,000 appends of two bytes went from 1.12 s to 0.00 s. See [[Native Text Runtime]].

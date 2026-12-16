@@ -208,6 +208,7 @@ backendNativeProperties =
   , ("a compiler that hangs past the timeout is E6004", testToolchainTimeout)
   , ("a compiler that rejects the C is E6005", testToolchainRejected)
   , ("an output that cannot be published is E6006", testToolchainPublish)
+  , ("native regex program answers as the interpreter does", fixtureConformance "test-fixtures/stdlib/UsesRegex.pudu")
   ]
   -- One property per database fixture, so the parallel runner spreads them.
   <> [ ("native database program " <> path <> " answers as the interpreter does", fixtureConformance path)

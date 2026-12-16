@@ -49,6 +49,8 @@ and exact typed failures at physical line numbers.
 [[Uses Yaml Block]] compares complete scalar/list/mapping trees and checks literal/folded
 paragraphs, indentation, physical final newlines, chomping modes and malformed indentation.
 
+[[Uses Regex]] returns exactly 36 assertions, and the protocol spec expects that exact count. Cases 34 through 36 exercise `Regex.findAll` and `Regex.count`, so a change in how many matches either reports fails the count.
+
 ## Grill Log
 
 - **Q:** Accept any positive fixture count? **A:** No. _Rationale:_ a skipped branch could still look

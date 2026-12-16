@@ -234,6 +234,7 @@ installBuiltinConstructors = do
   bind "urlEncodeComponent" (BuiltinValue UrlEncodeBuiltin)
   bind "regexIsMatch" (BuiltinValue RegexIsMatchBuiltin)
   bind "regexFindSlots" (BuiltinValue RegexFindSlotsBuiltin)
+  bind "regexFindAllSlots" (BuiltinValue RegexFindAllSlotsBuiltin)
   bind "binaryEncode" (BuiltinValue BinaryEncodeBuiltin)
   bind "binaryDecode" (BuiltinValue BinaryDecodeBuiltin)
   bind "xmlDecode" (BuiltinValue XmlDecodeBuiltin)

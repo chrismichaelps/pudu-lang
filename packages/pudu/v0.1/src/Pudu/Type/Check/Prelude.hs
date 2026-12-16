@@ -375,6 +375,7 @@ declareBuiltinConstructors = do
   {-| Linear-time regex kernels; see `Pudu.Eval.Regex`. -}
   bindName "regexIsMatch" (monotype (FunctionTypeValue False [NominalType "Array" [NominalType "Int" []], NominalType "Array" [NominalType "Int" []], NominalType "Str" [], NominalType "Bool" [], NominalType "Str" []] (NominalType "Bool" [])))
   bindName "regexFindSlots" (monotype (FunctionTypeValue False [NominalType "Array" [NominalType "Int" []], NominalType "Array" [NominalType "Int" []], NominalType "Int" [], NominalType "Str" [], NominalType "Bool" [], NominalType "Str" [], NominalType "Int" []] (NominalType "Array" [NominalType "Int" []])))
+  bindName "regexFindAllSlots" (monotype (FunctionTypeValue False [NominalType "Array" [NominalType "Int" []], NominalType "Array" [NominalType "Int" []], NominalType "Int" [], NominalType "Str" [], NominalType "Bool" [], NominalType "Str" []] (NominalType "Array" [NominalType "Int" []])))
   {-| A request head's header pairs, or none for the caller to read; see
       `Pudu.Eval.HttpHeaders`. -}
   bindName "httpHeaderPairs" (monotype (FunctionTypeValue False [NominalType "Str" []] (NominalType "Array" [TupleTypeValue [NominalType "Str" [], NominalType "Str" []]])))

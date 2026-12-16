@@ -32,6 +32,8 @@ Resolved Grill Log: the `KernelUrlEncode` name is one closed kernel, so lowering
   **A:** By the integer indexes of the variants, in declaration order, as the kernel's comment states. Reordering those variants in the source would change the kernel's meaning, so both sides must follow the same order.
 - **Q:** Why are the regex match test and the capture-slot kernel separate kernels?
   **A:** A test needs only to know whether a match exists, while the capture form also reports the slots. Keeping them apart lets the test path skip slot bookkeeping.
+- **Q:** Why does the all-matches kernel exist beside the capture-slot kernel?
+  **A:** `KernelRegexFindAllSlots` answers the slots of every non-overlapping match in one array, so a find-all does not re-read the subject once per match.
 
 ## Referenced by
 

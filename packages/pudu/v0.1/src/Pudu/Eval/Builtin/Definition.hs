@@ -257,6 +257,7 @@ data Builtin
   | UrlEncodeBuiltin
   | RegexIsMatchBuiltin
   | RegexFindSlotsBuiltin
+  | RegexFindAllSlotsBuiltin
   | BinaryEncodeBuiltin
   | BinaryDecodeBuiltin
   | XmlDecodeBuiltin
@@ -553,6 +554,7 @@ builtinName value = case value of
   UrlEncodeBuiltin -> "urlEncodeComponent"
   RegexIsMatchBuiltin -> "regexIsMatch"
   RegexFindSlotsBuiltin -> "regexFindSlots"
+  RegexFindAllSlotsBuiltin -> "regexFindAllSlots"
   BinaryEncodeBuiltin -> "binaryEncode"
   BinaryDecodeBuiltin -> "binaryDecode"
   XmlDecodeBuiltin -> "xmlDecode"

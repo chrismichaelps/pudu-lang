@@ -30,6 +30,10 @@ invoking the toolchain. The unchanged observable conformance assertions include
 the wide recursion regression. Resolved Grill Log: faults fail the test before
 compiling, with no recursive-emitter fallback or relaxed oracle comparison.
 
+## Regex conformance (#1233)
+
+The native regex program answers as the interpreter does: [[Uses Regex]] runs through both evaluators and the compiled executable must match the interpreter on all 36 cases, including the find-all cases that advance past empty matches and the non-ASCII capture offsets.
+
 ## Entry defaults
 
 The exit-status corpus compares default order, earlier parameter scope,

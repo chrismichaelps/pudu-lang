@@ -92,6 +92,8 @@ data CoreKernelName
   | KernelRegexIsMatch
   {-| Linear-time PikeVM leftmost-first regex capture slots. -}
   | KernelRegexFindSlots
+  {-| Every non-overlapping match of one subject, its slots laid end to end. -}
+  | KernelRegexFindAllSlots
   {-| The integers are the `Std.Binary.Node` variants' indexes: Whole, Real,
       Flag, Text, Raw, Reals, Items, Absent, Present, Fields, Choice, Record,
       Picked. -}
