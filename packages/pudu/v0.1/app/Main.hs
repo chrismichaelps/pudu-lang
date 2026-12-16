@@ -59,6 +59,7 @@ import Pudu.Bundle
   )
 import Pudu.Compiler (CompileResult (..))
 import Pudu.Compiler.Frame (lowerFrames)
+import Pudu.Compiler.Entry (entryName, entryRefusals)
 import Pudu.Compiler.Library (libraryRoots)
 import Pudu.Core.Frame (FrameFault (..))
 import Pudu.Cli.Memory (withMemoryFailure)
@@ -97,7 +98,7 @@ import Pudu.Backend.Toolchain
 import Pudu.Compiler.Lower (LowerResult (..), lowerLibrary, lowerProgram, programNativeModules)
 import Pudu.Compiler.Manifest (Manifest (..), NativePluginConfig (..), collectNativePluginsFor, emptyManifest, emptyNativePluginConfig, findManifestRoot, manifestAppEntries, readManifest)
 import qualified Pudu.Diagnostic.Native as Native
-import Pudu.Frontend.Syntax (moduleSpan)
+import Pudu.Frontend.Syntax (Module, moduleSpan)
 import Pudu.Compiler.Program
   ( ProgramResult (..)
   , compileProgram
@@ -786,12 +787,13 @@ explainProgram style path = do
         hPutStrLn stderr "pudu explain: the program produced no module"
         exitFailure
       Just parsed -> do
+        requireEntry style program parsed
         (outcome, counted) <-
           evaluateProgramTalliedFolded
             (programFolded program)
             (programIntegerKinds program)
             (programDependencies program)
-            entryPointName
+            entryName
             parsed
         mapM_ (TextIO.putStrLn . renderRuntime style program) (outcomeDiagnostics outcome)
         TextIO.putStrLn (renderTally counted)
@@ -841,12 +843,13 @@ runCompiledProgram style program = do
         hPutStrLn stderr "pudu run: the program produced no module"
         exitFailure
       Just parsed -> do
+        requireEntry style program parsed
         outcome <-
           evaluateProgramEntryFolded
             (programFolded program)
             (programIntegerKinds program)
             (programDependencies program)
-            entryPointName
+            entryName
             parsed
         mapM_ (TextIO.hPutStrLn stderr . renderRuntime style program) (outcomeDiagnostics outcome)
         case outcomeValue outcome of
@@ -1093,8 +1096,14 @@ buildNativeProgram style path target emitCPath jsonOut requested = do
           let failParsed reported = failBuild reported
               failToolchain failure =
                 failParsed [toolchainDiagnostic (moduleSpan parsed) failure]
+          let entryNeeded = case requested of
+                Embedded _ Library -> False
+                _ -> True
+          when entryNeeded $ case entryRefusals parsed of
+            [] -> pure ()
+            refusals -> failParsed refusals
           startPipelineStep pipeline "Lower core & monomorphize"
-          lowered <- evaluate (lowering entryPointName (maybe [] id (programNativeModules program)))
+          lowered <- evaluate (lowering entryName (maybe [] id (programNativeModules program)))
           case lowered of
             LowerRefused refusals -> failParsed refusals
             Lowered core -> do
@@ -1276,6 +1285,12 @@ buildProgram style path target runtime pipeline = do
         hPutStrLn stderr "pudu build: the program produced no module"
         failBuild "Build failed"
       Just entry -> do
+        forM_ (rootCompileResult program >>= compileModule) $ \parsed ->
+          case entryRefusals parsed of
+            [] -> pure ()
+            refusals -> do
+              emitBuildDiagnostics jsonOut style program refusals
+              () <$ failBuild "Build failed"
         finishStep (Just (Text.pack (show (length (programNamedSources program))) <> " modules"))
         -- Products go wherever they will be read as they were written: onto
         -- this compiler, or onto a named runtime built from the same sources.
@@ -1436,9 +1451,14 @@ defaultTargetName path =
   let stem = takeBaseName path
    in if null stem then "program" else stem
 
-{-| The entry point every runnable program declares. -}
-entryPointName :: Text
-entryPointName = "main"
+{-| Stops a command that executes a module which is not a program, before
+    any of it runs. -}
+requireEntry :: RenderStyle -> ProgramResult -> Module -> IO ()
+requireEntry style program parsed = case entryRefusals parsed of
+  [] -> pure ()
+  refusals -> do
+    TextIO.hPutStrLn stderr (renderProgramDiagnostics style program refusals)
+    exitFailure
 
 {-| What a run does with `main`'s answer.
 
@@ -1577,7 +1597,11 @@ testPaths style paths = do
   when (null files) $ do
     hPutStrLn stderr "pudu test: no test files found"
     exitFailure
-  results <- mapM (runTestFile style) (sort files)
+  ran <- mapM (uncurry (runTestFile style)) (sortOn fst files)
+  let results = [result | Just result <- ran]
+  when (null results) $ do
+    hPutStrLn stderr "pudu test: no test programs found; every file found is a library without main"
+    exitFailure
   let passed = length (filter fst results)
       total  = length results
       assertions = sum (map snd results)
@@ -1594,18 +1618,22 @@ testPaths style paths = do
 
     When no path is given the runner looks in `test`, `tests`, and
     `test-fixtures` — the three a project might use — and collects every
-    `.pudu` file beneath them. -}
-discoverTestFiles :: [FilePath] -> IO [FilePath]
+    `.pudu` file beneath them.
+
+    Each file is paired with whether it was named. A named file must be a
+    program; a file found by walking a directory may be a helper library the
+    tests import, and is skipped when it has no entry. -}
+discoverTestFiles :: [FilePath] -> IO [(FilePath, Bool)]
 discoverTestFiles explicit
   | not (null explicit) = concat <$> mapM fileOrDirectory explicit
-  | otherwise = concat <$> mapM collectPuduFiles standardTestDirs
+  | otherwise = map (, False) . concat <$> mapM collectPuduFiles standardTestDirs
 
 {-| The `.pudu` files a path stands for: those beneath it when it is a
-    directory, and the path itself when it is not. -}
-fileOrDirectory :: FilePath -> IO [FilePath]
+    directory, and the path itself, named, when it is not. -}
+fileOrDirectory :: FilePath -> IO [(FilePath, Bool)]
 fileOrDirectory path = do
   isDirectory <- doesDirectoryExist path
-  if isDirectory then collectPuduFiles path else pure [path]
+  if isDirectory then map (, False) <$> collectPuduFiles path else pure [(path, True)]
 
 standardTestDirs :: [FilePath]
 standardTestDirs = ["test", "tests", "test-fixtures"]
@@ -1640,9 +1668,10 @@ isPuduFile path = takeExtension path == ".pudu"
 {-| Compile and evaluate one test file, printing progress as it goes.
 
     A test passes when it compiles without errors, evaluates to an `IntValue`,
-    and produces no runtime diagnostics. The integer is the assertion count. -}
-runTestFile :: RenderStyle -> FilePath -> IO (Bool, Int)
-runTestFile style path = do
+    and produces no runtime diagnostics. The integer is the assertion count.
+    A library found by walking a directory is skipped and counts as nothing. -}
+runTestFile :: RenderStyle -> FilePath -> Bool -> IO (Maybe (Bool, Int))
+runTestFile style path named = do
   program <- compileReusing path
   let diagnostics = programDiagnostics program
   unless (null diagnostics) $
@@ -1650,21 +1679,30 @@ runTestFile style path = do
   if hasErrors diagnostics
     then do
       TextIO.putStrLn (testFileLine path "FAIL" "compilation errors")
-      pure (False, 0)
+      pure (Just (False, 0))
     else case rootCompileResult program >>= compileModule of
       Nothing -> do
         TextIO.putStrLn (testFileLine path "FAIL" "no module produced")
-        pure (False, 0)
-      Just parsed -> do
-        outcome <-
-          evaluateProgramEntryFolded
-            (programFolded program)
-            (programIntegerKinds program)
-            (programDependencies program)
-            entryPointName
-            parsed
-        mapM_ (TextIO.putStrLn . renderRuntime style program) (outcomeDiagnostics outcome)
-        classifyOutcome path outcome
+        pure (Just (False, 0))
+      Just parsed -> case entryRefusals parsed of
+        refusals@(_ : _)
+          | named -> do
+              TextIO.putStrLn (renderProgramDiagnostics style program refusals)
+              TextIO.putStrLn (testFileLine path "FAIL" "not a program")
+              pure (Just (False, 0))
+          | otherwise -> do
+              TextIO.putStrLn (testFileLine path "SKIP" "a library without main")
+              pure Nothing
+        [] -> Just <$> do
+          outcome <-
+            evaluateProgramEntryFolded
+              (programFolded program)
+              (programIntegerKinds program)
+              (programDependencies program)
+              entryName
+              parsed
+          mapM_ (TextIO.putStrLn . renderRuntime style program) (outcomeDiagnostics outcome)
+          classifyOutcome path outcome
 
 {-| What a suite's answer says about it.
 

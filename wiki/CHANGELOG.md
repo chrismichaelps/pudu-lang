@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A module without main is a library (#1247)
+
+- `pudu check`, `fmt`, import and publishing accept a module without `main`. `pudu run`, `pudu explain`, `pudu test` and the bundle and native builds refuse it first with E2020 at the module name, and a `main` with parameters with E2021 at its name. Before, `run` exited 0 silently, the native build reported an unrelated E6001, and `test` printed PASS. The rules live in one shared module, [[Compiler Entry]]. See [[Pudu CLI]]. `pudu test` skips a library without `main` when it is found by walking a directory, and fails a file named on the command line.
+
 ## Unreleased — License statements say what the exception is for
 
 - README and the brand page describe the Apache License 2.0 exception as one for compiled programs rather than naming a dependency the compiler does not have; the website footer links "License"; the website manifest states the full SPDX expression; the VS Code extension ships its MIT license text and packages without skipping it.
