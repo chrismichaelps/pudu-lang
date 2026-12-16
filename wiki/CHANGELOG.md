@@ -8,6 +8,11 @@ tags: [changelog]
 ## Unreleased — Native text append in place (#1225)
 
 - Native: appending to a text whose view ends at its owner's written bytes writes into the owner's spare room; a full owner is copied into one with room to double. Building a string with `s = s + x` in a loop no longer recopies everything built so far. Measured natively, 200,000 appends of two bytes went from 1.12 s to 0.00 s. See [[Native Text Runtime]].
+## Unreleased — README refresh (#1230)
+
+- The README drops the finished C11 progress bar and the example code block, and names 0.1.4 as the pre-release. The coverage ledger stays in [[architecture/NATIVE-EMISSION]].
+- The native-progress workflow, its script and test are retired because they only maintained that bar.
+- The install commands name the 0.1.4 archives.
 
 ## Unreleased — Loaned writes in place (#1222)
 
@@ -2758,7 +2763,7 @@ See [[Native Refutable Binding Delivery]].
 ## 2026-10-17 — Auditable native progress publishing (#496)
 
 - [[Repository README]] shows a generated 20-cell C11 emission bar and completed/total coverage areas, currently 4/14 (28%). Partial work counts zero; this is an area measure, not a language-construct percentage.
-- [[Native Progress Generator]] and [[Native Progress Tests]] enforce deterministic counts, malformed-input refusal, preservation, idempotence and CLI behavior. [[Native Progress Workflow]] validates PRs and refreshes only README on current dev after integration, with serialized non-force push retries. Five local Node tests and actual publishing-shell checks against a local bare remote pass, including idempotence and a concurrent integration retry. Hosted workflow execution and independent review remain pending.
+- Native Progress Generator and Native Progress Tests enforce deterministic counts, malformed-input refusal, preservation, idempotence and CLI behavior. Native Progress Workflow validates PRs and refreshes only README on current dev after integration, with serialized non-force push retries. Five local Node tests and actual publishing-shell checks against a local bare remote pass, including idempotence and a concurrent integration retry. Hosted workflow execution and independent review remain pending.
 
 ## 2026-10-17 — Native scalar runtime refusals (#494)
 

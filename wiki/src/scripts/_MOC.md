@@ -17,7 +17,6 @@ Repository automation scripts: packaging, release, lifecycle, and checks.
 - [[Desktop Bridge Generator]]
 - [[Lifecycle Backfill Script]]
 - [[Linguist Submission]]
-- [[Native Progress Generator]]
 - [[Native Refusal Scanner]]
 - [[Package Binary]]
 - [[Package Info Script]]
