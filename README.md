@@ -64,4 +64,6 @@ design decisions) lives in [`wiki/`](wiki).
 
 ## License
 
-Apache License 2.0 with the LLVM exception. See [LICENSE](LICENSE).
+Pudu is licensed under the Apache License 2.0 with an exception for compiled programs (SPDX `Apache-2.0 WITH LLVM-exception`). Native executables carry parts of Pudu's runtime; the exception lets you ship them under any terms you choose, without Pudu's license notices. See [LICENSE](LICENSE).
+
+The editor integrations in [`editors/vscode`](editors/vscode) and [`editors/kate`](editors/kate) are MIT-licensed, so editors can adopt them into their own collections.
