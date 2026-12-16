@@ -8,7 +8,8 @@ aliases: [Native Frame Runtime Tests]
 
 ## Purpose and interface
 
-Export frameRuntimeProperties. Compile actual production frame executables under
+Export frameRuntimeProperties, `execute` and `withCompiler`; the last two serve
+[[test/Pudu/Backend/ThreadedArraySpec]]. Compile actual production frame executables under
 strict C11, injecting counted calloc/free wrappers and an atexit leak assertion.
 Verify normal nested returns, failed entry/callee allocations and correct output
 prefixes. Source arithmetic/depth panics must also leave no live frame. Corrupt
@@ -98,14 +99,6 @@ This keeps exact computed-help/source-span validation in the focused lane.
 
 ## Array threading budgets (#1104)
 
-Two allocation-budget properties cover arrays passed through a call and
-assigned back to the caller's binding.
-
-- An array threaded through a call grows in place: 2,000 calls with a local
-  values array, at most 16 boxes.
-- A literal argument does not stop the caller's move: 2,000 calls with an array
-  literal argument, at most 2,100 boxes. A copy per call would need at least
-  4,000.
-
-Resolved Grill Log: the budget counts boxes, so a copy of the receiver on every
-call fails the property without depending on timing.
+The threaded-array budget properties moved to [[test/Pudu/Backend/ThreadedArraySpec]]
+so this module stays under the line limit. The module now exports `execute` and
+`withCompiler`, which that spec reuses with the same compiled-program harness.

@@ -8,6 +8,11 @@ tags: [changelog]
 ## Unreleased — Native text append in place (#1225)
 
 - Native: appending to a text whose view ends at its owner's written bytes writes into the owner's spare room; a full owner is copied into one with room to double. Building a string with `s = s + x` in a loop no longer recopies everything built so far. Measured natively, 200,000 appends of two bytes went from 1.12 s to 0.00 s. See [[Native Text Runtime]].
+## Unreleased — Moves through branches and nested loops (#1229)
+
+- The tail-move walk counts only jumps that leave a shape, so arrays built by loops inside returned branches or around nested loops move instead of copying each iteration. `Std.Bytes.decodeHex` of 200 KB goes from 12.7 s to 0.02 s, `decodeBase64` of 200 KB from 15.8 s to 0.04 s, and 400 KB from 87 s to 0.08 s natively. See [[Pudu/Compiler/Lower/TailMove]].
+- `Std.Hex` delegates whole buffers to `Std.Bytes` and reads its digits from constant tables; 1 MB encode plus decode goes from 0.30 s to 0.18 s natively. See [[Std Hex]].
+- The threaded-array properties move to their own spec, [[test/Pudu/Backend/ThreadedArraySpec]], which shares the compiled-program helpers exported by [[test/Pudu/Backend/FrameRuntimeSpec]]. refs #1229
 ## Unreleased — README refresh (#1230)
 
 - The README drops the finished C11 progress bar and the example code block, and names 0.1.4 as the pre-release. The coverage ledger stays in [[architecture/NATIVE-EMISSION]].
