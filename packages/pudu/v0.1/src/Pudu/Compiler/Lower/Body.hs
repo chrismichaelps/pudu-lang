@@ -3,6 +3,7 @@
 module Pudu.Compiler.Lower.Body (lowerEntryBody, lowerFunctionBody, lowerExpression) where
 
 import Data.List.NonEmpty (NonEmpty (..))
+import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Pudu.Compiler.Lower.Scalar (lowerUnary, lowerBinary)
 import Pudu.Compiler.Lower.Types (ownerKeyOf, recordFields, selectedMember, typeForSpan, nativeIntegerKind, nativeValueType, treeType, unformed, withFacts, writtenLabel)
@@ -426,6 +427,16 @@ lowerAwaited state at task
  where
   kind = coreExpressionType task
 
+-- | The method each `Std.Index` call name stands for.
+subscriptMembers :: Map.Map Text.Text Text.Text
+subscriptMembers = Map.fromList [("#index", "index"), ("#setIndex", "setIndex")]
+
+-- | A `#setIndex` target is lent as `&mut target`; the method lends its own receiver.
+subscriptReceiver :: Located Expression -> Located Expression
+subscriptReceiver target = case locatedValue target of
+  UnaryExpression "&mut" inner -> inner
+  _ -> target
+
 lowerExpression :: LowerState -> Located Expression -> (LowerState, Maybe (CoreExpression, CoreType))
 lowerExpression state located@(Located spanValue _) = case lowerExpressionRaw state located of
   (after, Just (core, kind))
@@ -501,6 +512,12 @@ lowerExpressionRaw state (Located spanValue expression) = case expression of
     lowerValueCall lowerExpression lowerBlock state spanValue callee arguments
   CallExpression (Located application (TypeApplication inner written)) arguments ->
     lowerExpression (writtenTypeArguments state application inner written) (Located spanValue (CallExpression inner arguments))
+  -- `[]` on a type implementing `Std.Index` arrives as `#index(target, key)` or
+  -- `#setIndex(&mut target, key, item)`: the receiver's own method.
+  CallExpression (Located callee (NameExpression (name :| []))) (target : arguments)
+    | Just member <- Map.lookup name subscriptMembers ->
+        lowerExpression state (Located spanValue (CallExpression
+          (Located callee (MemberExpression (subscriptReceiver target) (Located callee member))) arguments))
   CallExpression (Located callee (NameExpression (name :| []))) arguments
     | Just _ <- lookupLocal state name -> lowerValueCall lowerExpression lowerBlock state spanValue (Located callee (NameExpression (name :| []))) arguments
     | Just _ <- lookupConstant state [name] -> lowerValueCall lowerExpression lowerBlock state spanValue (Located callee (NameExpression (name :| []))) arguments

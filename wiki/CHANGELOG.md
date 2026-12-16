@@ -11,6 +11,10 @@ tags: [changelog]
 - Comparisons no longer chain: `a < b < c`, `a == b == c` and `a < b in c` are refused with `E1076`, whose help joins the comparisons with `&&` or parenthesizes one of them. See [[Parser Expression]].
 - Bitwise operators (`|`, `&`, `^`) refuse non-integer operands with `E3119`, including `Bool`, which gets a hint naming `||`, `&&` or `!=`. A type parameter is left to its use. See [[Type Check Bitwise]] and [[Type Check Rule]]. refs #1239, #1240
 
+## Unreleased — Native indexing through Std.Index (#1237)
+
+- Native programs build `value[i, j, k]` and `value[i, j, k] = x` on types implementing Std.Index.Index / IndexMut; the grammar page now says naming the traits needs an import; E3115 names the receiver without an unsolved element type. refs #1237
+
 ## Unreleased — License statements say what the exception is for
 
 - README and the brand page describe the Apache License 2.0 exception as one for compiled programs rather than naming a dependency the compiler does not have; the website footer links "License"; the website manifest states the full SPDX expression; the VS Code extension ships its MIT license text and packages without skipping it.
