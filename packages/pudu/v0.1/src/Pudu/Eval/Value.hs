@@ -354,6 +354,8 @@ data Closure = Closure
   , closureWitnesses :: ![(Text, Value)]
   {-| Proven after immutable capture; forced once by the first invocation. -}
   , closureMultiMap :: ~(Maybe (Span, Builtin))
+  {-| Whether the body can reach its own name; forced once by the first call. -}
+  , closureCallsItself :: ~Bool
   }
   deriving stock (Show)
 

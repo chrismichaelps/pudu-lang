@@ -1,0 +1,147 @@
+{-| @Eval.Vm.Tagged.Call — Layer 3: calls to closed module functions and
+    record methods, lowered by inlining their bodies a bounded number of levels
+    deep. Scalar arguments are copied into fresh registers; aggregate arguments
+    share the caller's register, borrowed while the body is lowered so the
+    callee never changes the caller's value in place. -}
+module Pudu.Eval.Vm.Tagged.Call
+  ( emitInlinedCall
+  , emitInlinedMethod
+  , emitSelfCall
+  , inlinedStill
+  ) where
+
+import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
+import Data.Text (Text)
+import Data.Word (Word16)
+import Pudu.Eval.DeclaredOwner (declaredOwner)
+import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupMethod, lookupName)
+import Pudu.Eval.Value (Closure (..), Value (..))
+import Pudu.Eval.Vm.Tagged.Isa (opCall, opMov)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind)
+import Pudu.Eval.Vm.Tagged.State
+import Pudu.Frontend.Syntax.Located (Located (..))
+import Pudu.Frontend.Syntax.Tree (Expression, Function (..), FunctionBody (..), Parameter (..))
+import Pudu.Source (Span)
+
+emitInlinedCall :: Emitter -> Layout -> Text -> [Located Expression] -> TState -> Evaluator (Maybe Emitted)
+emitInlinedCall em layout fnName args st = guarded $ do
+  found <- lookupName fnName
+  case found of
+    Just (FunctionValue closure)
+      | closureSelf closure == Nothing -> do
+          prepared <- emitArgs em layout args st
+          case prepared of
+            Just (pairs, st1) -> inline em closure pairs st1{tInlined = (fnName, bodySpan closure) : tInlined st1}
+            Nothing -> pure Nothing
+    _ -> pure Nothing
+
+{-| A call of the function being planned: its arguments must have the kinds
+    its frame was planned with. The argument moves and the CALL are left as
+    placeholders until the frame width is known, one move per argument and
+    per shared constant. -}
+emitSelfCall :: Emitter -> Layout -> Span -> SelfCall -> [Located Expression] -> TState -> Evaluator (Maybe Emitted)
+emitSelfCall em layout sp self args st = do
+  prepared <- emitArgs em layout args st
+  pure $ do
+    (pairs, st1) <- prepared
+    if map snd pairs /= selfParams self then Nothing else Just ()
+    (rDst, st2) <- tAlloc st1
+    let moves = length pairs + length (selfShared self)
+        st3 = iterate (tEmit Nothing opMov 0 0 0) st2 !! moves
+        site = CallSite (tPc st3) rDst (map fst pairs)
+        st4 = tEmit (Just sp) opCall rDst 0 0 st3
+    pure (rDst, selfResult self, st4{tCallSites = site : tCallSites st4})
+
+-- | The span of the body a closure runs, which names the function it is.
+bodySpan :: Closure -> Maybe Span
+bodySpan = fmap locatedSpan . functionBody . closureFunction
+
+{-| Whether every name the region inlined still holds the function whose body
+    was inlined. -}
+inlinedStill :: [(Text, Maybe Span)] -> Evaluator Bool
+inlinedStill inlined = and <$> mapM holds inlined
+ where
+  holds (name, expected) = do
+    found <- lookupName name
+    pure $ case found of
+      Just (FunctionValue closure) -> closureSelf closure == Nothing && bodySpan closure == expected
+      _ -> False
+
+emitInlinedMethod :: Emitter -> Layout -> Emitted -> Text -> [Located Expression] -> TState -> Evaluator (Maybe Emitted)
+emitInlinedMethod em layout (rRecv, kRecv, _) methodName args st = case kRecv of
+  KindRecord owner _ -> guarded $ do
+    found <- lookupMethod (declaredOwner owner <> "." <> methodName)
+    case found of
+      Just (FunctionValue closure) -> do
+        prepared <- emitArgs em layout args st
+        case prepared of
+          Just (pairs, st1) -> inline em closure ((rRecv, kRecv) : pairs) st1
+          Nothing -> pure Nothing
+      _ -> pure Nothing
+  _ -> pure Nothing
+
+guarded :: Evaluator (Maybe a) -> Evaluator (Maybe a)
+guarded body = do
+  depth <- Evaluator (\env -> pure (Done (envDepth env) env))
+  if depth >= callLimit then pure Nothing else body
+
+emitArgs :: Emitter -> Layout -> [Located Expression] -> TState -> Evaluator (Maybe ([(Word16, TaggedKind)], TState))
+emitArgs _ _ [] st = pure (Just ([], st))
+emitArgs em layout (e : es) st = do
+  first <- (>>= holdAcross es) <$> emExpr em layout e st
+  case first of
+    Nothing -> pure Nothing
+    Just (r, k, st1)
+      | isCopiedKind k -> case tAlloc st1 of
+          Nothing -> pure Nothing
+          Just (rCopy, st2) -> continue (rCopy, k) (tEmit Nothing opMov rCopy r 0 st2)
+      | otherwise -> continue (r, k) st1
+ where
+  continue pair st' = fmap (\(rest, st'') -> (pair : rest, st'')) <$> emitArgs em layout es st'
+
+{-| Lowers the closure's body with its parameters bound to `pairs`. A block
+    body's `return`s jump to one exit that moves the answer into a fresh
+    register; every return must agree on the kind. -}
+inline :: Emitter -> Closure -> [(Word16, TaggedKind)] -> TState -> Evaluator (Maybe Emitted)
+inline em closure pairs st
+  | functionAsync fn
+      || not (null (closureWitnesses closure))
+      || length params /= length pairs
+      || any (maybe False (const True) . parameterDefault) params
+      || tInlineDepth st <= 0 =
+      pure Nothing
+  | otherwise = case functionBody fn of
+      Just (Located _ (ExpressionBody expr)) -> do
+        res <- emExpr em inner expr (enter Nothing st)
+        pure (fmap (\(r, k, st1) -> (r, k, leave st1)) res)
+      Just (Located _ (BlockBody blk)) -> case tAlloc st of
+        Nothing -> pure Nothing
+        Just (rRet, st1) -> do
+          res <- emBlockVal em inner blk (enter (Just (rRet, Nothing)) st1)
+          pure $ do
+            (rFinal, kFinal, st2) <- res
+            case tReturnDst st2 of
+              Just (_, Just kPrev) | kPrev /= kFinal -> Nothing
+              _ -> do
+                let st3 = tEmit Nothing opMov rRet rFinal 0 st2
+                    st4 = tPatchAll (tReturnJumps st3) (tPc st3) st3
+                pure (rRet, kFinal, leave st4)
+      Nothing -> pure Nothing
+ where
+  fn = closureFunction closure
+  params = map locatedValue (functionParameters fn)
+  inner = Map.fromList (zip (map (locatedValue . parameterName) params) [(fromIntegral r, k) | (r, k) <- pairs])
+  shared = [r | (r, k) <- pairs, not (isCopiedKind k), isOwned r st]
+  pinned = [r | (r, k) <- pairs, not (isCopiedKind k), not (isPinned r st)]
+  enter returnDst cur =
+    (pin pinned (borrow shared cur)){tInlineDepth = tInlineDepth st - 1, tAllowCtrl = False, tReturnDst = returnDst, tReturnJumps = []}
+  leave cur =
+    cur
+      { tInlineDepth = tInlineDepth st
+      , tAllowCtrl = tAllowCtrl st
+      , tReturnDst = tReturnDst st
+      , tReturnJumps = tReturnJumps st
+      , tBorrowed = foldr Set.delete (tBorrowed cur) shared
+      , tPinned = foldr Set.delete (tPinned cur) pinned
+      }

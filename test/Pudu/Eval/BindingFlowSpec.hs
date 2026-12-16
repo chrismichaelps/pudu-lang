@@ -445,7 +445,7 @@ testIndexBoundary = do
       , Just (Located _ (BlockBody (Located _ Block{blockResult = Just
           (Located loopSpan (WhileExpression _ condition body))}))) <- functionBody entry
       , Located _ Block{blockStatements = [Located _ (ExpressionStatement
-          (Located _ (BinaryExpression _ "=" (Located indexSpan IndexExpression{}))))]} <- body -> do
+          (Located _ (BinaryExpression _ "=" (Located _ (IndexExpression _ (Located indexSpan _))))))]} <- body -> do
           let values = ArrayValue (Seq.singleton (intOf 7))
               probe index = withFrame [("values", values), ("turns", intOf 0), ("index", index)] $ do
                 planned <- pureLoop loopSpan condition body
@@ -479,7 +479,7 @@ testPureCallBoundary = do
           (Located loopSpan (WhileExpression _ condition body))}))) <- functionBody entry
       , Located _ Block{blockStatements = [Located _ (ExpressionStatement
           (Located _ (BinaryExpression _ "=" (Located callSpan (CallExpression _ _)))))]} <- body -> do
-          let closure = Closure "bump" function Nothing Nothing (Just (Captured [] 0 0)) [] Nothing
+          let closure = Closure "bump" function Nothing Nothing (Just (Captured [] 0 0)) [] Nothing False
               modules = Map.singleton "bump" (FunctionValue closure)
               atDepth depth (Evaluator action) = Evaluator $ \env -> action env
                 { envDepth = depth, envFrames = [MapFrame modules], envFrameCount = 1, envModuleDepth = 1 }

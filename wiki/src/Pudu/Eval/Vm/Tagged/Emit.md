@@ -1,0 +1,81 @@
+---
+type: module
+path: "@root/packages/pudu/v0.1/src/Pudu/Eval/Vm/Tagged/Emit.hs"
+fidelity: Active
+layer: 4
+grammar: "[[grammar/haskell]]"
+tags: [module, runtime, performance, vm]
+aliases: [Eval Vm Tagged Emit]
+---
+
+# Eval Vm Tagged Emit
+
+## Purpose and interface
+
+Layer 4 expression and statement emission. It dispatches each construct to the layer-2 and layer-3
+modules and ties the `Emitter` knot described in [[Eval Vm Tagged State]]. It imports every layer below it.
+
+## Entry points
+
+| Function | Role |
+|---|---|
+| `emitExpr` | one expression to a register and kind |
+| `emitStmtExpr` | an expression used as a statement |
+| `emitBlock` | a block, including its return value and declarations |
+
+Binary operands, index receivers, method receivers, and inlined call arguments go through `holdAcross`
+([[Eval Vm Tagged State]]).
+
+A non-empty `TupleExpression` lowers through `emitTuple` in [[Eval Vm Tagged Aggregate]]. An empty tuple
+does not lower here and the region is refused.
+
+`emitBlock` returns any kind for an inlined call, not only scalars. A `let` whose value is an aggregate name
+that is not freshly built takes its own register, filled with a MOV from the source. Both registers are
+borrowed, so neither name mutates the shared storage in place (see [[Eval Vm Tagged Aggregate]]).
+
+An unlabelled `while let` statement inside a region lowers through `whileLetBody` and `emitLoop`, both from
+[[Eval Vm Tagged Loops]]. A labelled `while let` has no lowering here, so the region is refused.
+
+## Calls to the function being planned (#1212)
+
+A call whose single-segment name equals `selfName` in `tSelf`, and that does not shadow a layout name, lowers
+through `emitSelfCall` in [[Eval Vm Tagged Call]]. That check runs before inlining is tried, so the recursive
+call is never inlined into its own body. Other calls keep the order described above.
+
+Resolved 2026-12-15, refs #1212: the self-call case comes first so that a recursive call becomes a new frame
+of the region, not a copy of the body inlined into it.
+
+## Assignment
+
+An assignment to a record-kinded name joins the assigned kind with the name's kind. Record assignment is
+accepted when the joined kind is a record.
+
+`isFresh` marks a record literal and a tuple literal as fresh aggregates. A `let` or an assignment of a fresh
+aggregate takes its register without a borrow mark, because the value is built anew on every run.
+
+## Invariants
+
+- The emitters are the only place where constructs are dispatched. A construct outside the region grammar
+  returns `Nothing` and the planner reports it.
+- Every emitted expression has a kind, so a register's kind is known when it is read.
+
+## Dependencies and consumers
+
+Requires [[Eval Vm Tagged State]], [[Eval Vm Tagged Arith]], [[Eval Vm Tagged Call]],
+[[Eval Vm Tagged Branch]], [[Eval Vm Tagged Aggregate]], and [[Eval Vm Tagged Kind]]. Consumed by
+[[Eval Vm Tagged]].
+
+## Resolved Grill Log
+
+Resolved 2026-12-14, refs #1212. No design Grill Log entry is specific to this module. The aliasing rule
+it enforces is recorded in [[Eval Vm Tagged Aggregate]].
+
+- **Q:** Why does a `let` of an aggregate name get its own register instead of reusing the source's?
+  **A:** A shared register made the new name change when the source was reassigned, so arrays rotated through
+  a `let` shared writes. The copy gives each name a register, and both are borrowed so neither writes in place.
+  Loop bodies borrow the same pairs for the whole body (see [[Eval Vm Tagged Loops]]).
+  **Status:** resolved, refs #1216.
+
+## Referenced by
+
+[[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]]

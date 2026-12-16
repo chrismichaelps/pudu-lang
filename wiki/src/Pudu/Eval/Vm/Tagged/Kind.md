@@ -1,0 +1,87 @@
+---
+type: module
+path: "@root/packages/pudu/v0.1/src/Pudu/Eval/Vm/Tagged/Kind.hs"
+fidelity: Active
+layer: 0
+grammar: "[[grammar/haskell]]"
+tags: [module, runtime, performance, vm]
+aliases: [Eval Vm Tagged Kind]
+---
+
+# Eval Vm Tagged Kind
+
+## Purpose and interface
+
+Layer 0 description of the value kinds a tagged region can hold: the `TaggedKind` type, the integer
+spec table, value classification, and the join that merges two kinds. It imports only [[Eval Vm Tagged Isa]].
+
+| Name | Kind | Role |
+|---|---|---|
+| `TaggedKind` | type | the kind of a register |
+| `KindInt IntegerKind` | constructor | any classified integer kind; replaces the platform-only `KindInt` |
+| `KindOption TaggedKind` | constructor | `Option` of a payload kind |
+| `KindMap TaggedKind TaggedKind` | constructor | map of key kind to value kind |
+| `KindPending` | constructor | a part whose kind has not been seen yet |
+| `intSpecs` | const table | integer kind to prebuilt spec |
+| `joinKind` | function | merges two kinds where they must agree |
+
+Existing kinds `KindFloat`, `KindBool`, `KindStr`, `KindBytes`, `KindArray`, `KindRecord`, and `KindTuple`
+are unchanged.
+
+## Integer specs
+
+`intSpecs :: Map IntegerKind IntSpec` is a const table keyed by integer kind. Each spec holds the width,
+signedness, the range code for widths below 64 (none at 64), and whether arithmetic uses the unsigned
+opcodes. Integer kinds outside the table (arbitrary precision, 128-bit, exact) do not classify, so a
+region that touches them is refused at plan time.
+
+## Pending kinds
+
+`KindPending` marks a part whose kind is still open: the element of an empty array, the payload of
+`None`, and the key and value of an empty map. The first push, insert, or assignment that fixes the part
+replaces it through `joinKind`.
+
+## Join
+
+`joinKind :: TaggedKind -> TaggedKind -> Maybe TaggedKind` replaces kind equality wherever two kinds must
+agree: assignment, branches, returns, push, and insert. A pending part takes the other side's part. A
+join that fails rejects the region.
+
+## Invariants
+
+- The kind of every register is decided at plan time and never changes at run time.
+- Kinds that are not in the integer table never reach the VM.
+- `joinKind` is the only place where two kinds are reconciled.
+
+## Dependencies and consumers
+
+Requires [[Eval Vm Tagged Isa]]. Consumed by [[Eval Vm Tagged State]], [[Eval Vm Tagged Pack]],
+[[Eval Vm Tagged Arith]], [[Eval Vm Tagged Aggregate]], and [[Eval Vm Tagged]].
+
+## Resolved Grill Log
+
+Resolved 2026-12-14, refs #1212.
+
+- **Q:** Why a const table keyed by integer kind? **A:** Each spec is built once and read by kind, so
+  classification and emission do not rebuild widths or range codes per expression. Kinds outside the
+  table are not admitted. _Rejected:_ a chain of conditionals per kind, which would repeat the width
+  rules in every emitter.
+- **Q:** Why keep `KindPending` instead of requiring full kinds up front? **A:** An empty array, `None`,
+  and an empty map carry no element to classify. Refusing them would leave the common start of a
+  build-up loop on the evaluator.
+
+## Referenced by
+
+[[Eval Vm Tagged]] · [[src/Pudu/Eval/_MOC]]
+
+## Array classification (#1212)
+
+Classifying an array takes the kind of its first element when that kind is settled, meaning it has no
+pending part. Static typing makes the items of one array share a type, so the first element speaks for the
+rest. When the first kind is pending (for example a `None` item), every item is scanned and joined with
+`joinKind`. The scan keeps a mixed array unclassified, which the fallback then reports. Resolved 2026-12-15,
+refs #1212: a settled first element is enough to type every item, so the common case reads one item.
+
+An element is classified by `elementKindOf`. A non-empty tuple whose items are all copied kinds classifies as
+`KindTuple` of those kinds, so an array of tuples gets a kind and runs in the tagged VM. A tuple with a string
+or aggregate item does not classify as an element.

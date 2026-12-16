@@ -1,0 +1,99 @@
+---
+type: module
+path: "@root/packages/pudu/v0.1/src/Pudu/Eval/Vm/Tagged/Reason.hs"
+fidelity: Active
+layer: 5
+grammar: "[[grammar/haskell]]"
+tags: [module, runtime, diagnostics, vm]
+aliases: [Eval Vm Tagged Reason]
+---
+
+# Eval Vm Tagged Reason
+
+## Purpose and interface
+
+Layer 5 syntactic scan that names the reason a region fell back to the evaluator. It is consulted only
+while `pudu explain` is counting, so ordinary runs pay nothing for it. It imports [[Eval Vm Tagged Kind]].
+
+## Reasons
+
+When a region falls back, the kernel tallies `vm fallback: <reason>`. The reason is one of two:
+
+| Reason | Source |
+|---|---|
+| a named binding whose value does not classify | the binding's kind, from classification |
+| the first construct outside the region grammar | a syntactic scan of the loop body |
+
+The scan returns the first construct found in source order. It does not change the planner's result.
+
+A labelled `while let` is the one `while let` form the scan names, as `labelled loop`. An unlabelled `while let`
+is lowered and is not a reason.
+
+## Assignment scan
+
+`expressionAssigns` is exported. It reports whether an expression assigns a name anywhere inside it. It
+covers every subexpression: calls, members, indices, tuples, arrays, records, branches, loops (`while let` included), and ranges.
+[[Eval Vm Tagged State]] uses it to decide whether an earlier operand must be held in a fresh register.
+
+## Walk and aliasing
+
+Assignment and read scans share one generic walk, `walkBlock` and `walkExpression`, driven by a `Visit`
+record. The record holds two collectors: what an assignment contributes, and what a binding's value contributes.
+`assignedNames` and `expressionAssigns` are that walk with the assigning visit.
+
+`aliasedNames :: Located Block -> Set (Text, Text)` returns the (holder, source) pairs a block may make share
+storage. It covers a whole `=` assignment of a name, field, or element to a name, and a binding that copies a
+whole name. [[Eval Vm Tagged Loops]] borrows these pairs for the body of each loop.
+
+## Read sets
+
+`readsOf` and `readsOfBlock` are defined in this module. They were moved here from [[Eval Loop Kernel]], which
+imports them through the [[Eval Vm Tagged]] facade that re-exports them. They return the names an expression
+or block reads, which the kernel snapshots before a region runs.
+
+They cover:
+
+| Construct | Reads counted |
+|---|---|
+| tuples and arrays | each element expression |
+| records | each field expression in a construction, and the base name of a field read |
+| `if let` | the subject expression, the then block, and the else branch when one is present |
+| `match` | the scrutinee, and each arm's guard and body |
+| `while let` | the subject expression, and the body's reads minus the pattern's binders |
+| `return` | the returned expression |
+
+A pattern's own binders are not reads in either case. A name introduced by a pattern is not an outer name,
+so it is left out of the snapshot.
+
+## Invariants
+
+- The scan is a pure function of the syntax. It reads no runtime state.
+- The planner's `Maybe` result is the same with or without the scan.
+
+## Dependencies and consumers
+
+Requires [[Eval Vm Tagged Kind]]. Consumed by [[Eval Loop Kernel]] and [[Eval Vm Tagged]].
+
+## Resolved Grill Log
+
+Resolved 2026-12-14, refs #1212.
+
+- **Q:** Why a syntactic reason scan instead of threading reasons through every emitter? **A:** It keeps
+  the emitters' contract (`Maybe`) and costs nothing outside `pudu explain`. Threading reasons through
+  each emitter would change every return type for a diagnostic that most runs never read.
+
+## Referenced by
+
+[[Eval Vm Tagged]] · [[Eval Loop Kernel]] · [[src/Pudu/Eval/_MOC]]
+
+## Resolved Grill Log (#1216)
+
+- **Q:** Why one generic walk for assignments and aliasing? **A:** The assignment scan and the alias scan visit the
+  same subexpressions. A single walk parameterised by a `Visit` record keeps them from drifting, and the
+  assignment scan is the walk with the assigning visit.
+  **Status:** resolved, refs #1216.
+
+## Array methods (#1212)
+
+`pop` joins the lowered array methods. The assignment shape it accepts is described in
+[[Eval Vm Tagged Aggregate]].

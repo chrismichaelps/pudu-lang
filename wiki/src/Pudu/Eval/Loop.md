@@ -29,6 +29,7 @@ data LoopNeeds = LoopNeeds
   }
 
 evaluateWhile, evaluateLoop, evaluateFor :: LoopNeeds -> Span -> ...
+evaluateWhileLet :: LoopNeeds -> Span -> Maybe Text -> Located Pattern -> Located Expression -> Located Block -> Evaluator Value
 sequenceMethods :: Value -> Evaluator (Maybe (Value, Value))
 receiverOwners  :: Value -> Evaluator [Text]
 ```
@@ -118,6 +119,13 @@ compiler expansion and ordinary constant evaluation from drifting apart.
 
 Owned positional sums dispatch only through the owner carried by the value. Legacy ownerless host values and named payloads retain their existing lookup path until the remaining #761 audit; a tag cannot override a carried owner.
 
+## Loop tier record (#1212)
+
+Each loop entry records the tier it ran on through [[Eval Loop Tier]]. An entry that the kernel or a register
+VM takes records that tier. An entry that falls to the tree walker records `TreeWalker`. `while`, `loop`, and
+`for` record it when no fast path takes the loop. `while let` tries [[Eval Loop Kernel]] first when no drop is active and the loop is unlabelled. A labelled
+`while let`, or one entered while drops are active, walks the tree and records `TreeWalker`.
+
 Resolved Grill Log: identity comes from the declaration or native ABI, not a global short-tag registry. Keep labels, evaluation order, effects and wire bytes stable. See [[Positional Sum Owner Delivery]].
 
 ## Named sum value foundation (#761)
@@ -135,3 +143,9 @@ A declared type whose name a built-in value also answers to is keyed by [[Eval D
 The pure loop-region path is skipped while drops are active, so a loop that owns a droppable value runs the ordinary evaluator. `while let` and `for` binders adopt their pattern bindings before the body.
 
 Resolved Grill Log: a region keeps its locals out of every scope, so it cannot run the drops a loop body owes. The tree loop keeps the ownership contract.
+
+## Kernel fallback to the ordinary loop (#1212)
+
+When a kernel runner returns `Nothing` (the VM arena would pass its 1 GiB cap, see [[Eval Loop Kernel]]),
+the loop falls back to its own loop: the ordinary condition and body evaluation described above. The
+fallback is whole-loop, so a partly executed region never leaks its writes.

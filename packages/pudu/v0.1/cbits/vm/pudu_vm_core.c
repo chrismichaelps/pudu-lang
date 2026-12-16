@@ -15,6 +15,7 @@
 #include "pudu_vm_arena.h"
 #include "pudu_vm_frames.h"
 #include "pudu_vm_isa.h"
+#include "pudu_vm_map.h"
 #include "pudu_vm_ops.h"
 #include "pudu_vm_value.h"
 #include "pudu_vm_verify.h"
@@ -341,6 +342,128 @@ int32_t pudu_vm_exec_tagged_interp(
     int64_t limit,
     int32_t * restrict fault_pc);
 
+static inline pudu_val_t pudu_val_option(const pudu_map_slot_t *found) {
+  pudu_val_t v;
+  v.kind = PUDU_VAL_VARIANT;
+  v.len  = found ? 1U : 0U;
+  v.as.i = found ? found->val.as.i : 0;
+  return v;
+}
+
+/* Fixed-width integer and map instructions (51..66), shared by both
+   dispatch forms of the tagged engine. */
+static inline int32_t pudu_tagged_extended(uint64_t insn, pudu_val_t * restrict fr, pudu_arena_t *arena) {
+  uint16_t dst = PUDU_DECODE_DST(insn), s1 = PUDU_DECODE_SRC1(insn), s2 = PUDU_DECODE_SRC2(insn);
+  switch (PUDU_DECODE_OP(insn)) {
+    case PUDU_OP_CHECK_RANGE: {
+      if (PUDU_UNLIKELY(s1 >= PUDU_RANGE_COUNT)) return PUDU_VM_BAD_OP;
+      int64_t v = fr[dst].as.i;
+      if (PUDU_UNLIKELY(v < pudu_range_table[s1].lo || v > pudu_range_table[s1].hi)) return PUDU_VM_RANGE;
+      return PUDU_VM_OK;
+    }
+    case PUDU_OP_WRAP:
+      if (PUDU_UNLIKELY(s2 >= PUDU_RANGE_COUNT)) return PUDU_VM_BAD_OP;
+      fr[dst] = pudu_val_int(pudu_range_wrap(s2, fr[s1].as.i));
+      return PUDU_VM_OK;
+    case PUDU_OP_SHIFT_CHECK: {
+      int64_t count = fr[s1].as.i;
+      if (dst == 0U && count < 0) return PUDU_VM_SHIFT_NEGATIVE;
+      if ((uint64_t)count >= (uint64_t)s2) return PUDU_VM_SHIFT_WIDE;
+      return PUDU_VM_OK;
+    }
+    case PUDU_OP_UADD: {
+      uint64_t out;
+      if (pudu_uadd64_checked((uint64_t)fr[s1].as.i, (uint64_t)fr[s2].as.i, &out)) return PUDU_VM_OVERFLOW_ADD;
+      fr[dst] = pudu_val_int((int64_t)out);
+      return PUDU_VM_OK;
+    }
+    case PUDU_OP_USUB: {
+      uint64_t out;
+      if (pudu_usub64_checked((uint64_t)fr[s1].as.i, (uint64_t)fr[s2].as.i, &out)) return PUDU_VM_OVERFLOW_SUB;
+      fr[dst] = pudu_val_int((int64_t)out);
+      return PUDU_VM_OK;
+    }
+    case PUDU_OP_UMUL: {
+      uint64_t out;
+      if (pudu_umul64_checked((uint64_t)fr[s1].as.i, (uint64_t)fr[s2].as.i, &out)) return PUDU_VM_OVERFLOW_MUL;
+      fr[dst] = pudu_val_int((int64_t)out);
+      return PUDU_VM_OK;
+    }
+    case PUDU_OP_UDIV:
+    case PUDU_OP_UREM: {
+      uint64_t a = (uint64_t)fr[s1].as.i, b = (uint64_t)fr[s2].as.i;
+      if (b == 0U) return PUDU_VM_DIV_ZERO;
+      fr[dst] = pudu_val_int((int64_t)(PUDU_DECODE_OP(insn) == PUDU_OP_UDIV ? a / b : a % b));
+      return PUDU_VM_OK;
+    }
+    case PUDU_OP_UCMP_LT: fr[dst] = pudu_val_bool((uint64_t)fr[s1].as.i <  (uint64_t)fr[s2].as.i); return PUDU_VM_OK;
+    case PUDU_OP_UCMP_LE: fr[dst] = pudu_val_bool((uint64_t)fr[s1].as.i <= (uint64_t)fr[s2].as.i); return PUDU_VM_OK;
+    case PUDU_OP_USHR:
+      fr[dst] = pudu_val_int((int64_t)((uint64_t)fr[s1].as.i >> ((uint64_t)fr[s2].as.i & 63U)));
+      return PUDU_VM_OK;
+    case PUDU_OP_MAP_GET:
+    case PUDU_OP_MAP_CONTAINS: {
+      if (PUDU_UNLIKELY(fr[s1].kind != PUDU_VAL_MAP)) return PUDU_VM_BAD_OP;
+      pudu_map_slot_t *found;
+      pudu_vm_fault_t st = pudu_map_lookup(arena, fr[s1].as.map, fr[s2].as.i, &found);
+      if (PUDU_UNLIKELY(st != PUDU_VM_OK)) return st;
+      fr[dst] = PUDU_DECODE_OP(insn) == PUDU_OP_MAP_GET ? pudu_val_option(found) : pudu_val_bool(found != NULL);
+      return PUDU_VM_OK;
+    }
+    case PUDU_OP_MAP_INSERT:
+    case PUDU_OP_MAP_REMOVE: {
+      pudu_val_t *m = &fr[dst];
+      if (PUDU_UNLIKELY(m->kind != PUDU_VAL_MAP)) return PUDU_VM_BAD_OP;
+      pudu_vm_fault_t st = PUDU_DECODE_OP(insn) == PUDU_OP_MAP_INSERT
+        ? pudu_map_insert(arena, m->as.map, fr[s1].as.i, fr[s2])
+        : pudu_map_remove(arena, m->as.map, fr[s1].as.i);
+      if (PUDU_UNLIKELY(st != PUDU_VM_OK)) return st;
+      m->len = m->as.map->count;
+      return PUDU_VM_OK;
+    }
+    case PUDU_OP_MAP_SIZE:
+      if (PUDU_UNLIKELY(fr[s1].kind != PUDU_VAL_MAP)) return PUDU_VM_BAD_OP;
+      fr[dst] = pudu_val_int((int64_t)fr[s1].as.map->count);
+      return PUDU_VM_OK;
+    case PUDU_OP_ARRAY_POP:
+      if (PUDU_UNLIKELY(fr[dst].kind != PUDU_VAL_ARRAY)) return PUDU_VM_BAD_OP;
+      if (fr[dst].len > 0U) fr[dst].len -= 1U;
+      return PUDU_VM_OK;
+    case PUDU_OP_STR_CONCAT: {
+      pudu_val_t left = fr[s1], right = fr[s2];
+      if (PUDU_UNLIKELY(left.kind != PUDU_VAL_STR || right.kind != PUDU_VAL_STR)) return PUDU_VM_BAD_OP;
+      uint64_t total = (uint64_t)left.len + (uint64_t)right.len;
+      if (PUDU_UNLIKELY(total > UINT32_MAX)) return PUDU_VM_OOM;
+      if (left.len > 0U && pudu_arena_extend(arena, left.as.bytes + left.len, right.as.bytes, right.len)) {
+        fr[dst] = pudu_val_str(left.as.bytes, (uint32_t)total);
+        return PUDU_VM_OK;
+      }
+      uint8_t *joined = pudu_arena_bytes(arena, (size_t)total);
+      if (PUDU_UNLIKELY(!joined)) return PUDU_VM_OOM;
+      if (left.len > 0U) memcpy(joined, left.as.bytes, left.len);
+      if (right.len > 0U) memcpy(joined + left.len, right.as.bytes, right.len);
+      fr[dst] = pudu_val_str(joined, (uint32_t)total);
+      return PUDU_VM_OK;
+    }
+    case PUDU_OP_ARRAY_COPY: {
+      pudu_val_t *arr = &fr[dst];
+      if (PUDU_UNLIKELY(arr->kind != PUDU_VAL_ARRAY)) return PUDU_VM_BAD_OP;
+      if (arr->len == 0U) return PUDU_VM_OK;
+      /* ARRAY_PUSH reads an arena array of length n >= 8 that is not a power
+         of two as holding room up to the next power of two. */
+      uint64_t cap = 8U;
+      while (cap < (uint64_t)arr->len) cap <<= 1;
+      pudu_val_t *items = (pudu_val_t *)pudu_arena_alloc(arena, (size_t)cap * sizeof(pudu_val_t));
+      if (PUDU_UNLIKELY(!items)) return PUDU_VM_OOM;
+      memcpy(items, arr->as.items, (size_t)arr->len * sizeof(pudu_val_t));
+      arr->as.items = items;
+      return PUDU_VM_OK;
+    }
+    default:
+      return PUDU_VM_BAD_OP;
+  }
+}
+
 int32_t pudu_vm_exec_tagged(
     const uint64_t * restrict code,
     pudu_val_t * restrict vals,
@@ -428,8 +551,14 @@ int32_t pudu_vm_exec_tagged_interp(
     &&t_array_push,   /* 47 */
     &&t_make_variant, /* 48 */
     &&t_get_tag,      /* 49 */
-    &&t_get_payload   /* 50 */
+    &&t_get_payload,  /* 50 */
+    &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 51..54 */
+    &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 55..58 */
+    &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 59..62 */
+    &&t_extended, &&t_extended, &&t_extended, &&t_extended, /* 63..66 */
+    &&t_extended, &&t_extended, &&t_extended                /* 67..69 */
   };
+  _Static_assert(sizeof dispatch / sizeof dispatch[0] == PUDU_OP_COUNT, "tagged dispatch covers every opcode");
 
 #define TFAULT() ((int32_t)((p - code) - 1))
 #define TDISPATCH() do { \
@@ -516,8 +645,10 @@ t_fcmp_lt: fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(fr[PUDU_DECODE_SRC1(insn)].
 t_fcmp_le: fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(fr[PUDU_DECODE_SRC1(insn)].as.f <= fr[PUDU_DECODE_SRC2(insn)].as.f); TDISPATCH();
 t_fcmp_eq: fr[PUDU_DECODE_DST(insn)] = pudu_val_bool(fr[PUDU_DECODE_SRC1(insn)].as.f == fr[PUDU_DECODE_SRC2(insn)].as.f); TDISPATCH();
 t_call: {
-  uint32_t new_base = base + (uint32_t)PUDU_DECODE_SRC1(insn);
-  if (PUDU_UNLIKELY(new_base >= val_cap)) { *fault_pc = TFAULT(); return PUDU_VM_STACK_OVERFLOW; }
+  /* Every frame is `stride` registers wide, so the callee's window must fit whole. */
+  uint32_t stride = (uint32_t)PUDU_DECODE_SRC1(insn);
+  uint32_t new_base = base + stride;
+  if (PUDU_UNLIKELY(new_base + stride > val_cap)) { *fault_pc = TFAULT(); return PUDU_VM_STACK_OVERFLOW; }
   pudu_vm_fault_t st = pudu_vm_stack_push(&stack, p, base, PUDU_DECODE_DST(insn));
   if (PUDU_UNLIKELY(st != PUDU_VM_OK)) { *fault_pc = TFAULT(); return (int32_t)st; }
   base = new_base;
@@ -625,6 +756,11 @@ t_get_tag:
 t_get_payload:
   fr[PUDU_DECODE_DST(insn)] = pudu_val_int(fr[PUDU_DECODE_SRC1(insn)].as.i);
   TDISPATCH();
+t_extended: {
+  int32_t st = pudu_tagged_extended(insn, fr, &arena);
+  if (PUDU_UNLIKELY(st != PUDU_VM_OK)) { *fault_pc = TFAULT(); return st; }
+  TDISPATCH();
+}
 
 #undef TDISPATCH
 #undef TFAULT
@@ -671,7 +807,7 @@ t_get_payload:
         break;
       case PUDU_OP_CALL: {
         uint32_t new_base = base + (uint32_t)s1;
-        if (new_base >= val_cap) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_STACK_OVERFLOW; }
+        if (new_base + (uint32_t)s1 > val_cap) { *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_STACK_OVERFLOW; }
         pudu_vm_fault_t st = pudu_vm_stack_push(&stack, p, base, dst);
         if (st != PUDU_VM_OK) { *fault_pc = (int32_t)((p - code) - 1); return (int32_t)st; }
         base = new_base;
@@ -755,7 +891,11 @@ t_get_payload:
       }
       case PUDU_OP_GET_TAG:     fr[dst] = pudu_val_int((int64_t)fr[s1].len); break;
       case PUDU_OP_GET_PAYLOAD: fr[dst] = pudu_val_int(fr[s1].as.i); break;
-      default: *fault_pc = (int32_t)((p - code) - 1); return PUDU_VM_BAD_OP;
+      default: {
+        int32_t st = pudu_tagged_extended(insn, fr, &arena);
+        if (st != PUDU_VM_OK) { *fault_pc = (int32_t)((p - code) - 1); return st; }
+        break;
+      }
     }
   }
 #endif

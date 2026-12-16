@@ -20,7 +20,8 @@ typedef enum {
   PUDU_VAL_ARRAY   = 6,
   PUDU_VAL_RECORD  = 7,
   PUDU_VAL_VARIANT = 8,
-  PUDU_VAL_CLOSURE = 9
+  PUDU_VAL_CLOSURE = 9,
+  PUDU_VAL_MAP     = 10
 } pudu_val_kind_t;
 
 typedef struct pudu_val pudu_val_t;
@@ -30,6 +31,7 @@ typedef union {
   double         f;
   const uint8_t *bytes;
   pudu_val_t    *items;
+  struct pudu_map *map;
   uint32_t       pc;
 } pudu_val_payload_t;
 

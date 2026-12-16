@@ -1,0 +1,105 @@
+---
+type: module
+path: "@root/packages/pudu/v0.1/src/Pudu/Eval/Vm/Tagged/Run.hs"
+fidelity: Active
+layer: 2
+grammar: "[[grammar/haskell]]"
+tags: [module, runtime, performance, vm]
+aliases: [Eval Vm Tagged Run]
+---
+
+# Eval Vm Tagged Run
+
+## Purpose and interface
+
+Layer 2 execution of a finished region. It packs the inputs, runs the C engine, grows the arena when
+needed, writes the results back, and turns faults into diagnostics. It imports [[Eval Vm Tagged Pack]]
+and [[Eval Vm Tagged State]].
+
+## Arena growth
+
+The arena starts at 1 MiB when a region first allocates. A push, a record construction, or a map growth
+can all allocate. On an out-of-memory fault the arena doubles, up to 1 GiB. The region is then run again
+from its packed inputs, because a region writes nothing back until it halts and the registers point into
+the arena (moving it mid-run would invalidate them).
+
+Past the 1 GiB cap the region reports that it could not run. The runner returns `Nothing`, meaning
+"run the loop the ordinary way", and [[Eval Loop]] runs its own loop.
+
+Before #1212 an arena that ran out reported "loop exceeded the evaluation step limit". That message was
+wrong. The out-of-memory fault now takes the growth path or the ordinary-loop path, and the step-limit
+message is reserved for the step limit.
+
+## Fault diagnostics
+
+The region keeps, for each checked instruction, the integer kind and the checked operation. A fault
+identifies the checked instruction, and the region maps that record to the diagnostic the evaluator would give.
+
+| Fault | Source | Meaning |
+|---|---|---|
+| 7 | step limit | the constant step limit was exceeded |
+| 10 | allocating instruction | the arena has no room; the arena doubles and the region runs again |
+| 8 | CALL | the callee window passes the run's registers; a function run adds frames |
+| 13 RANGE | CHECK_RANGE | a value left the bounds of its width |
+| 14 SHIFT_NEGATIVE | SHIFT_CHECK | a negative shift count |
+| 15 SHIFT_WIDE | SHIFT_CHECK | a shift count at or above the width |
+
+## Shared runner and function runs (#1212)
+
+`runCode` is the one place that calls the engine. It packs the inputs and the constants, runs the code, and
+classifies the run as one of four outcomes:
+
+| Outcome | Meaning |
+|---|---|
+| `Finished` | the run halted, and the answer was read from the registers |
+| `Faulted pc fault` | the program reported a fault at a checked instruction |
+| `NeedsArena` | the arena ran out (fault 10): the caller doubles it |
+| `NeedsFrames` | a CALL found no room for its window (fault 8): the caller adds frames |
+
+`executeTaggedRegion` runs a loop region and reads its writeback. `executeTaggedFunction` runs a function
+region on its arguments, and reads the answer from register 0 with the kind the plan gave.
+
+A function run starts with `firstFrames` (64) frames of the stride. A `NeedsFrames` outcome runs again with
+four times as many frames, up to `maxFrames`. The caller passes `maxFrames` as the frames the evaluator could
+still reach: the call depth limit minus the current depth minus 2. Past that bound the runner answers
+`Nothing`, and the call runs the ordinary way, so the evaluator reports the depth itself. An arena that
+runs out doubles as before, up to the 1 GiB cap.
+
+A region that never allocates starts with a 64-byte arena. A region that allocates starts with 1 MiB.
+
+Resolved 2026-12-15, refs #1212.
+
+- **Q:** Why one runner for both loop and function regions? **A:** Both need the same packing, the same engine
+  call, and the same fault mapping. A second copy would let the two paths drift, for example in how a fault
+  reaches the diagnostic.
+- **Q:** Why does a short run of frames rerun instead of growing in place? **A:** The registers point into the
+  frames, so growth would move them. A run commits nothing until it halts, so a rerun from the packed inputs is
+  exact, as for the arena.
+- **Q:** Why answer `Nothing` past the depth bound instead of raising the error here? **A:** A call past the
+  limit must report the depth the way every call does. The evaluator owns that diagnostic, so the runner only
+  declines.
+
+## Invariants
+
+- A region commits nothing until it halts. A re-run therefore starts from the same inputs.
+- Re-running is bounded by the 1 GiB cap, so growth always ends.
+- A fault is reported with the evaluator's diagnostic and source span.
+
+## Dependencies and consumers
+
+Requires [[Eval Vm Tagged Pack]], [[Eval Vm Tagged State]], and `pudu_vm_exec_tagged` in
+[[pudu-vm-core]]. Consumed by [[Eval Vm Tagged]].
+
+## Resolved Grill Log
+
+Resolved 2026-12-14, refs #1212.
+
+- **Q:** Why re-run on arena exhaustion instead of growing during the run? **A:** Registers point into the
+  arena, so moving it would invalidate them. Re-running from the packed inputs is correct because a region
+  commits nothing until it halts.
+- **Q:** Why a cap at 1 GiB? **A:** Past the cap the ordinary loop is the correct result, not an error.
+  The region then reports that it could not run, and the loop is evaluated normally.
+
+## Referenced by
+
+[[Eval Vm Tagged]] · [[Eval Vm Tagged Pack]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-core]]

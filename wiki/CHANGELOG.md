@@ -13,6 +13,11 @@ tags: [changelog]
 - The checker types these methods from one table, the evaluator and native lowering answer them from the same names, and an Int or Float64 receiver resolves a numeric method before any user implementation. See [[Lower Kernel Numeric]] and [[Backend Runtime Host Numeric]].
 - Tests: [[Backend Numeric Method Programs]] covers success and refusal programs for every method above, including the least Int, inverted clamp bounds, radix clamps, ties and negative zero. refs #1218
 
+## Unreleased — Tagged VM aliasing (#1216)
+
+- Tagged VM: a `let` of an aggregate name gets its own register, and loop bodies borrow every aggregate they alias, so arrays rotated through a `let` no longer share writes (#1216). See [[Eval Vm Tagged Emit]], [[Eval Vm Tagged Loops]], and [[Eval Vm Tagged Reason]].
+- Tagged VM: a write to a borrowed array copies it first (`ARRAY_COPY`), so aliased arrays stay in the VM; registers other names read directly are pinned and still decline.
+
 ## 2026-12-15 — docs(wiki): restore the 1:1 source mirror refs #1214
 
 - 744 new mirrored pages under `wiki/src/` for fixtures, website, tests, Std, cbits, examples, android, bench and scripts, so every tracked source file has a page at its mirrored path. The new folders have maps of content: [[src/test-fixtures/_MOC|Test Fixtures]], [[src/test/_MOC|Test Suite]], [[src/examples/_MOC|Examples]], [[src/android/_MOC|Android]], [[src/bench/_MOC|Benchmarks]] and [[src/scripts/_MOC|Scripts]], and the existing maps list the new pages under their folders. refs #1214
@@ -21,6 +26,35 @@ tags: [changelog]
 - [[Testing]] domain page added, and ADR pages carry aliases so they can be linked by title.
 - Duplicate Std Mobile pages removed; their links now point at the surviving `Std.Mobile` pages.
 - Broken wikilinks repaired in the changelog history and the maps: split links joined, and targets that no longer exist rewritten to a surviving page or left as plain text. The handoff for this work is [[2026-12-15-wiki-parity]].
+
+## 2026-12-14 — Interpreter VM coverage (#1212)
+
+- Loop entries record their tier (machine-word VM, tagged VM, boxed kernel, or evaluator), and a residency spec fails when a corpus loop leaves the register VMs. See [[Eval Loop Tier]] and [[Eval Vm Residency Tests]]. refs #1212
+
+- Loop plans are kept per run with inlined-callee revalidation and refusal limits; range bounds ride in registers so one plan serves any bounds; arrays classify by their first element; `xs = xs.pop()` lowers to `ARRAY_POP`; a failed JIT compile clears its cache slot. See [[Eval Loop Plan Cache]], [[Eval Loop Tier]], and [[Eval Vm Tagged Aggregate]]. Closures carry a lazy `closureCallsItself` flag, forced by the first call, so only self-calling functions reach the whole-function tier without a per-call plan lookup. See [[Eval Value]], [[Eval Capture]], and [[Eval Loop Tier]]. refs #1212
+
+- Fixed-width integers (Int8 to Int32, UInt8 to UInt32, 64-bit unsigned) classify and run in the tagged VM. Range checks and unsigned opcodes reproduce the evaluator's results and diagnostics. See [[Eval Vm Tagged Kind]], [[Eval Vm Tagged Arith]], and [[pudu-vm-isa]].
+- Arrays grow from empty: an empty array classifies with a pending element kind, which the first push fixes. See [[Eval Vm Tagged Aggregate]].
+- Records: construction, field assignment, and inlined calls that return records. See [[Eval Vm Tagged Aggregate]] and [[Eval Vm Tagged Call]].
+- `Option`, `if let`, and `match` over Option, Bool, and integers; `Some`, `None`, and an exhaustive `match` run in regions. See [[Eval Vm Tagged Branch]] and [[pudu-vm-value]].
+- Int-keyed maps: `get`, `insert`, `contains`, `remove`, and `size` run on an open-addressing table in the arena. See [[pudu-vm-map]] and [[Eval Vm Tagged Pack]].
+- Arena growth replaces the wrong step-limit report: the arena starts at 1 MiB and doubles up to 1 GiB, re-running the region from its packed inputs. Past the cap the loop runs in the evaluator. See [[Eval Vm Tagged Run]] and [[Eval Loop Kernel]].
+- Shift counts are checked like the evaluator: a negative count or a count at or above the width faults, instead of being masked to six bits. See [[Eval Vm Tagged Arith]].
+- A `let` of an aggregate shares the register and marks it borrowed, so neither name mutates it in place, unless the value is a freshly built record. See [[Eval Vm Tagged Aggregate]].
+- Shifts are no longer lowered into the unboxed integer VM, because its count must be checked and only the tagged VM checks it. A negative count that the unboxed VM accepted silently produced 0. See [[Eval Loop Unboxed]].
+- The ARM64 JIT copies the whole slot when it moves a register held in the frame, so an `Option`'s tag survives a move. Previously only the payload was copied, which turned `Some` into `None`. See [[pudu-vm-jit]].
+- Rewritten `Option` constructors (`::constructor::` paths) are recognised. `if let` with an else branch is lowered both as a statement and as a value. See [[Eval Vm Tagged Emit]] and [[Eval Vm Tagged Branch]].
+- Loop emission for `loop`, `while`, and `for` over a range or an array lives in [[Eval Vm Tagged Loops]]. Range loops choose their compare and add opcodes by integer kind; the inclusive form tests the end before incrementing.
+- Reference run: `PUDU_VM=off` keeps every loop on the evaluator (the `envVm` field, read in `runCounted` of [[Evaluator]]). The differential spec [[Eval Vm Coverage Tests]] runs programs under both settings and compares values or diagnostics. See [[Eval Env]].
+- `pudu explain` reports each fallback as `vm fallback: <reason>`. See [[Eval Vm Tagged Reason]] and [[Eval Loop Kernel]].
+- Operand order: evaluation is left to right, so a later operand that assigns a name no longer changes an operand read before it. The earlier operand is held in a fresh register (`holdAcross`). See [[Eval Vm Tagged State]].
+- Index span: an index read blames the index subexpression's span, as the evaluator does. See [[Eval Loop Kernel]].
+- Design and module pages: [[VM-COVERAGE]], [[Eval Vm Tagged]], and the handoff [[2026-12-14-vm-coverage]]. The C opcode handlers and the map table are in place; the focused specs and gates are the open step. refs #1212
+
+- Functions that call themselves run whole on the tagged VM. The body is planned once with its parameters in the first registers; each self call moves its arguments and the shared constants into the next window and calls it, and the answer returns through register 0. Recursion past the call depth limit is answered by the evaluator. See [[Eval Vm Tagged Function]], [[Eval Loop Tier]], and [[Eval Call]]. refs #1212
+- `while let` runs on the register VMs. See [[Eval Vm Tagged Loops]] and [[Eval Loop Kernel]]. refs #1212
+- Tuples and arrays of tuples run in the tagged VM: a tuple literal builds a tuple of copied items, and an array of tuples classifies by its first element. See [[Eval Vm Tagged Aggregate]] and [[Eval Vm Tagged Kind]]. refs #1212
+- Strings joined with `+` and `+=` run in the tagged VM, growing in place at the arena's top when the left string ends there. See [[pudu-vm-arena]], [[pudu-vm-core]], and [[Eval Vm Tagged Arith]]. refs #1212
 
 ## 2026-12-14 — Package index retries on mirror refusal (#1207)
 

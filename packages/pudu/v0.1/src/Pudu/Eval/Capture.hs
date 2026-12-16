@@ -18,7 +18,8 @@
     record field written without a value takes the binding of its own name, so
     that name is a key too. -}
 module Pudu.Eval.Capture
-  ( reachableNames
+  ( callsItself
+  , reachableNames
   ) where
 
 import Data.List (inits)
@@ -31,6 +32,12 @@ import qualified Data.Text as Text
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName, moduleNameSegments)
 import Pudu.Frontend.Syntax.Tree
+
+{-| Whether a function's body could look up its own name: the names
+    collected over-approximate, so a body that calls itself always answers
+    `True`. -}
+callsItself :: Function -> Bool
+callsItself function = Set.member (locatedValue (functionName function)) (reachableNames function)
 
 {-| Every name a function literal's body could look up. -}
 reachableNames :: Function -> Set Text

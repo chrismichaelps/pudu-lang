@@ -325,3 +325,9 @@ Resolved Grill Log: do not transfer before operand evaluation or runtime callabi
 ## Numeric method calls (#1218)
 
 A call on a numeric method value goes to `callNumericMethod` in [[Eval Builtin Numeric Method]], on both the direct call path and the dynamic call path, so the two cannot answer differently.
+
+## Function tiers (#1212)
+
+`runClosure` tries three engines in order. First `tryEvalPureIntFn`, the machine-word call engine for a pure self-recursive platform-Int function. Then `tryTaggedFunction` in [[Eval Loop Tier]], which runs a closed module function that calls itself whole on the tagged VM, planned by [[Eval Vm Tagged Function]]. A call neither takes goes to the evaluator as before, through the depth check and the body's own evaluation.
+
+Resolved 2026-12-15, refs #1212: the machine-word engine stays first because it covers the narrower case without allocation. That engine accepts platform-Int functions only, so the tagged function tier takes the calls it refuses, such as Float, Bool, and Str answers and array parameters.
