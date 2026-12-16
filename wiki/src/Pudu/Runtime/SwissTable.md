@@ -11,37 +11,31 @@ aliases: [Runtime SwissTable Kernels]
 
 ## Purpose, interface and invariants
 
-`Pudu.Runtime.SwissTable` implements a high-performance flat hash table using control-byte metadata and SIMD group probing.
-It uses 1-byte control metadata per slot to eliminate pointer chasing and avoid false key equality comparisons.
+`Pudu.Runtime.SwissTable` is the shared identity of the flat table: the key hash, the control-byte values, and the rebuild rule. The evaluator table and the native runtime both take these definitions from here, so their slot layout, probe order and growth agree.
 
-Key operations:
-- `emptyTable :: Int -> SwissTable v` initializes a table with power-of-two capacity (minimum 16 slots).
-- `lookupTable :: Word64 -> SwissTable v -> Maybe v` locates a value by key using 7-bit fingerprint matching.
-- `insertTable :: Word64 -> v -> SwissTable v -> SwissTable v` inserts or updates an entry, resizing at 75% load factor.
-- `deleteTable :: Word64 -> SwissTable v -> SwissTable v` marks a slot as a tombstone (`0xFE`).
-- `entriesTable :: SwissTable v -> [(Word64, v)]` extracts all live entries.
-- `sizeTable :: SwissTable v -> Int` returns the count of live entries in $O(1)$.
+Exports:
+- `ctrlEmpty`: the control byte of a slot that has never held a pair. A probe ends there.
+- `ctrlDeleted`: the control byte of a removed slot. A probe passes it, and a new pair may take it.
+- `h2Fingerprint`: the seven-bit fingerprint stored in the control byte of a live slot (`hash >> 57`).
+- `hashWord64`: the hash both runtimes apply to a 64-bit key.
+- `needsRebuild capacity count deleted -> Bool`: true when a new key must first rebuild the table, that is when `(count + deleted + 1) * 4 > capacity * 3`.
+- `rebuiltCapacity capacity count -> Int`: the capacity a rebuild produces. It doubles when `(count + 1) * 2 > capacity`, otherwise it keeps the capacity. The result is always a power of two of at least sixteen.
 
-## Control group design & SWAR parallel probing
+The group-probing table record and its insert, lookup and delete helpers were removed because nothing used them. Probing and table updates live in [[Eval SwissTable]] and in the native flat table kernels.
 
-Control metadata is packed into 64-bit words (`IntMap Word64`), storing 8 one-byte tags per machine word:
-- `0xFF`: Empty slot (terminates probe sequence).
-- `0xFE`: Deleted slot / tombstone (probe sequence continues; reusable on insert).
-- `0x00 .. 0x7F`: 7-bit hash fingerprint ($H2 = \text{hash} \gg 57$).
+## Control bytes, hash and rebuild rule
 
-Rather than inspecting slots individually, lookups, insertions, and deletions evaluate an entire 8-slot group
-simultaneously using SWAR (SIMD Within A Register) arithmetic:
-- `matchByte h2 w`: Computes `(diff - 0x0101010101010101) .&. complement diff .&. 0x8080808080808080`, where `diff = w ^ (h2 * 0x0101010101010101)`.
-  This sets the MSB of every matching byte in a single instruction cycle.
-- `matchEmpty w`: Evaluates `(complement w - 0x0101010101010101) .&. w .&. 0x8080808080808080` to locate `0xFF` bytes in parallel.
-- `countTrailingZeros` extracts matching byte offsets in $O(1)$ hardware instructions (`rbit` / `bsf`), jumping directly to candidate slot addresses.
+- A table is sound only at a power-of-two capacity of at least sixteen. `rebuiltCapacity` sanitizes a hand-built table with capacity zero or three.
+- A new key rebuilds first when fewer than a quarter of slots would stay empty, with removed slots counted as used. This keeps an empty slot for every probe to end on.
+- The rebuild copies live pairs in slot order. Doubling happens only when the live count needs it; otherwise the table keeps its capacity and only clears removed slots.
+- Replacing a key the table already holds never rebuilds.
 
 ## Grill Log
 
-- **Q:** Why use SWAR group probing over single-slot linear probing? **A:** Single-slot probing performs repeated map lookups and shifts. SWAR tests 8 control tags simultaneously with integer ALU operations, reducing probe loop iterations by up to 8x.
-- **Q:** Why use SwissTable control bytes instead of traditional bucket lists? **A:** Bucket lists allocate separate heap nodes and require pointer dereferences. Control bytes allow testing slots in parallel, avoiding 99% of key comparisons and cache misses.
-- **Q:** How are collisions and deletions handled? **A:** Group probing continues across tombstones (`0xFE`), and tombstones are recycled during insertions and eliminated during rehash.
-- **Q:** When does rehashing occur? **A:** When live entries exceed 75% of capacity, the table doubles in size to preserve $O(1)$ constant-time operations.
+- **Q:** Why use a shared hash and control-byte module instead of one per runtime? **A:** The interpreter and the native runtime must place each key in the same slot and return `entries()` in the same order. One definition keeps the hash, the sentinel bytes and the rebuild threshold from drifting apart.
+- **Q:** Why count removed slots toward the rebuild threshold? **A:** Under insert and remove churn, removed slots fill the table. If only live pairs counted, the table could reach a state with no empty slot, and an insert would then return the table unchanged and lose its key. Counting removed slots keeps at least a quarter of slots empty.
+- **Q:** Why does replacing an existing key never rebuild? **A:** A replacement uses no new slot, so growing at the threshold only doubled memory without any benefit.
+- **Q:** Why are the group-probing record and its helpers gone? **A:** No caller used them. Keeping unused probe code in the shared module would invite a second, untested path to the same table.
 
 ## Dependencies and consumers
 

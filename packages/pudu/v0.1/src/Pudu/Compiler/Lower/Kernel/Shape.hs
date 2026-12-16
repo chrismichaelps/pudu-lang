@@ -35,6 +35,8 @@ data Answer
     or a test kernel that fails. -}
 data Refusal = Below !Int !Integer | Above !Int !Integer | Unless !Call
 
-data Guard = Guard !Refusal !Text !Text
+{-| A refusal with its code and message; a helped guard also carries the
+    help line the interpreter prints for the same refusal. -}
+data Guard = Guard !Refusal !Text !Text | HelpedGuard !Refusal !Text !Text !Text
 
 data Primitive = Primitive ![CoreType] !CoreType ![Guard] !Answer

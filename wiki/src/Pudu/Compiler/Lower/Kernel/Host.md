@@ -48,3 +48,7 @@ Resolved Grill Log: Lower the monomorphic desktop builtins through the host outc
 ## Native audio (#857)
 
 Resolved Grill Log: Lower monomorphic audio builtins through the host outcome carrier.
+
+## Numeric method primitives (#1218)
+
+`hostPrimitives` includes `numericPrimitives` from [[Lower Kernel Numeric]], placed after the math primitives. Float kernel methods are covered by the math primitives under their prelude names.

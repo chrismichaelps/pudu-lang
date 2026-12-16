@@ -39,6 +39,7 @@ import Pudu.Frontend.Syntax.Located (locatedValue)
 import Pudu.Semantic.Prelude (preludeTypeNames, preludeValueNames)
 import Pudu.IntegerLiteral
   ( ParsedInteger (..), integerKindName, integerSuffixType, parseIntegerLiteral )
+import Pudu.NumericMethod (NumericMethod, NumericReceiver (..), Operand (..), numericMethod, numericMethodNames, numericMethodSignature)
 import Pudu.Frontend.Syntax.Tree (Capability (..))
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -386,6 +387,8 @@ builtinMethodNames =
   , "map", "filter", "reduce", "sortBy", "at", "toArray", "toText", "toBytes", "join"
   , "toInt", "toIntRadix", "toFloat", "toDecimal"
   ]
+    <> numericMethodNames IntReceiver
+    <> numericMethodNames FloatReceiver
 
 {-| The key the enclosing function's return type is filed under.
 
@@ -728,6 +731,8 @@ memberType spanValue targetType member = do
     NominalType owner _
       | member == textMember, owner `elem` ["Array", "Str", "Map", "Set", "Range", "Buckets"] ->
           pure textMethodType
+    NominalType "Int" [] | Just method <- numericMethod IntReceiver member -> pure (numericMethodType method)
+    NominalType "Float64" [] | Just method <- numericMethod FloatReceiver member -> pure (numericMethodType method)
     NominalType "Array" [element] -> arrayMethodType spanValue member element
     NominalType "Str" [] -> stringMethodType spanValue member
     NominalType "Bytes" [] -> bytesMethodType spanValue member
@@ -910,6 +915,18 @@ charMethodType spanValue member = case member of
     report "E3005" spanValue ("Char has no method " <> member)
       (Just "a character answers for its code; ask Std.Char about its kind")
     pure ErrorType
+
+{-| A built-in `Int` or `Float64` method, typed from the shared table. -}
+numericMethodType :: NumericMethod -> Type
+numericMethodType method = FunctionTypeValue False (map operandType arguments) (operandType answer)
+ where
+  (arguments, answer) = numericMethodSignature method
+  operandType operand = case operand of
+    OperandInt -> integerType
+    OperandFloat -> floatType
+    OperandBool -> boolType
+    OperandText -> stringType
+    OperandOptionInt -> NominalType "Option" [integerType]
 
 {-| Built-in text methods, typed exactly.
 

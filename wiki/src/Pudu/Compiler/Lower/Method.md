@@ -365,3 +365,7 @@ copy the caller reached, and a variant pattern would be matched against a
 value that has no variants. A choice names its alternatives by position, so
 the variants are found through the payload each alternative carries rather
 than through the trait's own tags.
+
+## Numeric method names first (#1218)
+
+`builtinFirst` covers the Int and Float64 method names from [[Numeric Method Identity]]. A member named by an Int or Float64 method resolves to the built-in before any user implementation, as the array and map built-ins already do.

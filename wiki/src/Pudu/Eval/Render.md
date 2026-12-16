@@ -124,3 +124,7 @@ Resolved Grill Log: represent named sums independently of ordinary records and p
 ## Resolved Grill Log for Objective-C delegates
 
 A delegate value renders with its class label, so a constructor result reads as the class it instantiates in diagnostics.
+
+## Numeric method rendering (#1218)
+
+A numeric method value renders as its method name in angle brackets. Its type name in a rendered type is `number method`.

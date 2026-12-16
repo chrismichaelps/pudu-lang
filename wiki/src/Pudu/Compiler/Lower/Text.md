@@ -119,3 +119,7 @@ before selecting its builtin family. Carry its optional place into
 nominal fallback. Builtins use the retained value without writeback.
 
 Resolved Grill Log: builtin lookup uses the unqualified member while the missing-member diagnostic reports the written name.
+
+## Numeric method dispatch (#1218)
+
+`lowerMemberOn` dispatches the methods of Int and Float64 through the numeric table. The primitive name from `numericMethodPrimitive` is applied through `kernelApplied` to the already-lowered receiver and arguments, so a guard's refusal reports at the method call. Float kernel methods and the dot-named primitives share this path.

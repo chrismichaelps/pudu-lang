@@ -31,6 +31,7 @@ comparableValue value = case value of
   ArrayMethodValue _ _ -> False
   StringMethodValue _ _ -> False
   CharMethodValue _ _ -> False
+  NumericMethodValue _ _ -> False
   {-| A partially applied method of any receiver is refused, not only of the
       three that were listed. A map method reaching a key was accepted here and
       ordered by a shape rank it shared with another kind, so two unrelated

@@ -720,6 +720,10 @@ library
     Pudu.Runtime.Word
     Pudu.Runtime.FloatKernel
     Pudu.FloatKernel
+    Pudu.NumericMethod
+    Pudu.Eval.Builtin.NumericMethod
+    Pudu.Compiler.Lower.Kernel.Numeric
+    Pudu.Backend.Runtime.Host.Numeric
     Pudu.LaneKernel
     Pudu.Runtime.Lanes
     Pudu.Runtime.Raster
