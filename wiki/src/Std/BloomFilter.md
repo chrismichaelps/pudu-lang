@@ -50,6 +50,15 @@ False negative rate is strictly 0.0%: a query returning `false` guarantees with 
   **A:** Cryptographic hashes (SHA-256) are orders of magnitude slower and unnecessary for probabilistic set membership. Double hashing provides uniform bit distribution with minimal CPU cycles.
 - **Q:** Why immutable filter return values?
   **A:** Preserves Pudu's functional value semantics and guarantees thread-safe, race-free sharing across concurrent workers.
+- **Q:** Why is the second hash forced odd?
+  **A:** The probe positions are `h1 + i * h2` modulo the bit count. An odd step shares no factor with a
+  power-of-two bit count, so one item's probes stay distinct there; an even step revisits positions.
+- **Q:** What does `itemCount` count?
+  **A:** Distinct items: an insert whose every bit was already set adds nothing to it, so putting one
+  item in twice counts once (give or take false positives).
+- **Q:** Why use `Float.fromInt` and `Float.toInt`?
+  **A:** They are the runtime's own conversions, replacing a digit-by-digit loop and a ladder of
+  comparisons that did the same work by hand.
 
 ## Referenced by
 

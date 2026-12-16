@@ -90,6 +90,47 @@ export fn getOr[K: Eq + Hash, V](target: &HashMap[K, V], key: &K, fallback: V) -
   Option.unwrapOr(get(target, key), fallback)
 }
 
+/// The map with a pairing placed at a bucket position: replacing the entry
+/// at `at`, or appended to the bucket when `at` is negative.
+fn placed[K: Eq + Hash, V](
+  target: &HashMap[K, V],
+  index: Int,
+  bucket: &Array[Entry[K, V]],
+  at: Int,
+  key: K,
+  value: V
+) -> HashMap[K, V] {
+  if at < 0 {
+    HashMap {
+      buckets: target.buckets.insert(index, bucket.push(Entry{key: key, value: value, placed: target.placed})),
+      count: target.count + 1,
+      placed: target.placed + 1
+    }
+  } else {
+    var replaced = *bucket
+    replaced[at] = Entry{key: key, value: value, placed: bucket[at].placed}
+    HashMap{buckets: target.buckets.insert(index, replaced), count: target.count, placed: target.placed}
+  }
+}
+
+/// The map without the entry at a bucket position.
+fn without[K: Eq + Hash, V](
+  target: &HashMap[K, V],
+  index: Int,
+  bucket: &Array[Entry[K, V]],
+  at: Int
+) -> HashMap[K, V] {
+  let left = bucket.remove(at)
+  // A bucket with nothing left is dropped rather than stored empty, so a map
+  // that filled and emptied does not keep a bucket for every key it ever saw.
+  let buckets = if left.length() == 0 {
+    target.buckets.remove(index)
+  } else {
+    target.buckets.insert(index, left)
+  }
+  HashMap{buckets: buckets, count: target.count - 1, placed: target.placed}
+}
+
 /// A map with a pairing added, replacing any value already under the key.
 ///
 /// Replacing keeps the position the key already had, so a value corrected
@@ -98,22 +139,54 @@ export fn getOr[K: Eq + Hash, V](target: &HashMap[K, V], key: &K, fallback: V) -
 export fn insert[K: Eq + Hash, V](target: &HashMap[K, V], key: K, value: V) -> HashMap[K, V] {
   let index = bucketOf[K, V](&key)
   let bucket = bucketAt(target, index)
+  placed(target, index, &bucket, positionIn(&bucket, &key), key, value)
+}
+
+/// The value a key held before and the map with the new pairing stored.
+///
+/// One lookup serves both answers, where `get` followed by `insert` hashes
+/// and searches the bucket twice.
+@since("0.1.5")
+export fn exchange[K: Eq + Hash, V](
+  target: &HashMap[K, V],
+  key: K,
+  value: V
+) -> (Option[V], HashMap[K, V]) {
+  let index = bucketOf[K, V](&key)
+  let bucket = bucketAt(target, index)
+  let at = positionIn(&bucket, &key)
+  let before = if at < 0 { None } else { Some(bucket[at].value) }
+  (before, placed(target, index, &bucket, at, key, value))
+}
+
+/// A map with a pairing added only when the key has none.
+///
+/// The value already held wins, and the map comes back unchanged.
+@since("0.1.5")
+export fn insertIfAbsent[K: Eq + Hash, V](target: &HashMap[K, V], key: K, value: V) -> HashMap[K, V] {
+  let index = bucketOf[K, V](&key)
+  let bucket = bucketAt(target, index)
+  let at = positionIn(&bucket, &key)
+  if at < 0 { placed(target, index, &bucket, at, key, value) } else { *target }
+}
+
+/// The value under a key, storing `value` there first when the key has none.
+///
+/// The answer is the value the map holds afterwards, so a cache filled on a
+/// miss reads the same way as one that hit.
+@since("0.1.5")
+export fn getOrInsert[K: Eq + Hash, V](
+  target: &HashMap[K, V],
+  key: K,
+  value: V
+) -> (V, HashMap[K, V]) {
+  let index = bucketOf[K, V](&key)
+  let bucket = bucketAt(target, index)
   let at = positionIn(&bucket, &key)
   if at < 0 {
-    let added = bucket.push(Entry{key: key, value: value, placed: target.placed})
-    HashMap {
-      buckets: target.buckets.insert(index, added),
-      count: target.count + 1,
-      placed: target.placed + 1
-    }
+    (value, placed(target, index, &bucket, at, key, value))
   } else {
-    let kept = bucket[at].placed
-    let replaced = bucket.remove(at).insert(at, Entry{key: key, value: value, placed: kept})
-    HashMap {
-      buckets: target.buckets.insert(index, replaced),
-      count: target.count,
-      placed: target.placed
-    }
+    (bucket[at].value, *target)
   }
 }
 
@@ -127,11 +200,11 @@ export fn insertWith[K: Eq + Hash, V](
   value: V,
   combine: fn(V, V) -> V
 ) -> HashMap[K, V] {
-  if let Some(held) = get(target, &key) {
-    insert(target, key, combine(held, value))
-  } else {
-    insert(target, key, value)
-  }
+  let index = bucketOf[K, V](&key)
+  let bucket = bucketAt(target, index)
+  let at = positionIn(&bucket, &key)
+  let stored = if at < 0 { value } else { combine(bucket[at].value, value) }
+  placed(target, index, &bucket, at, key, stored)
 }
 
 /// A map with a key removed, or the same map when it held none.
@@ -139,19 +212,16 @@ export fn remove[K: Eq + Hash, V](target: &HashMap[K, V], key: &K) -> HashMap[K,
   let index = bucketOf[K, V](key)
   let bucket = bucketAt(target, index)
   let at = positionIn(&bucket, key)
-  if at < 0 {
-    *target
-  } else {
-    let left = bucket.remove(at)
-    // A bucket with nothing left is dropped rather than stored empty, so a map
-    // that filled and emptied does not keep a bucket for every key it ever saw.
-    let buckets = if left.length() == 0 {
-      target.buckets.remove(index)
-    } else {
-      target.buckets.insert(index, left)
-    }
-    HashMap{buckets: buckets, count: target.count - 1, placed: target.placed}
-  }
+  if at < 0 { *target } else { without(target, index, &bucket, at) }
+}
+
+/// The value a key held and the map without it, or nothing and the same map.
+@since("0.1.5")
+export fn take[K: Eq + Hash, V](target: &HashMap[K, V], key: &K) -> (Option[V], HashMap[K, V]) {
+  let index = bucketOf[K, V](key)
+  let bucket = bucketAt(target, index)
+  let at = positionIn(&bucket, key)
+  if at < 0 { (None, *target) } else { (Some(bucket[at].value), without(target, index, &bucket, at)) }
 }
 
 /// Every pairing, in the order the keys were first put in.
@@ -199,25 +269,46 @@ export fn singleton[K: Eq + Hash, V](key: K, value: V) -> HashMap[K, V] {
 }
 
 /// A map with every value transformed, keeping keys and their order.
+///
+/// Each entry keeps its bucket and its position, so nothing is hashed again
+/// and nothing is sorted. The transform sees the values in no particular order.
 export fn map[K: Eq + Hash, V, W](
   target: &HashMap[K, V],
   transform: fn(V) -> W
 ) -> HashMap[K, W] {
-  var built: HashMap[K, W] = empty()
-  for pair in entries(target) { built = insert(&built, pair[0], transform(pair[1])) }
-  built
+  var buckets: Buckets[Array[Entry[K, W]]] = bucketsOf()
+  for index in target.buckets.keys() {
+    var moved: Array[Entry[K, W]] = []
+    for entry in bucketAt(target, index) {
+      moved = moved.push(Entry{key: entry.key, value: transform(entry.value), placed: entry.placed})
+    }
+    buckets = buckets.insert(index, moved)
+  }
+  HashMap{buckets: buckets, count: target.count, placed: target.placed}
 }
 
 /// A map holding only the pairings a test accepts.
+///
+/// Kept entries stay in their buckets with their positions, so the result
+/// enumerates in the order the source did. The test sees the pairings in no
+/// particular order.
 export fn filter[K: Eq + Hash, V](
   target: &HashMap[K, V],
   accept: fn(K, V) -> Bool
 ) -> HashMap[K, V] {
-  var built: HashMap[K, V] = empty()
-  for pair in entries(target) {
-    if accept(pair[0], pair[1]) { built = insert(&built, pair[0], pair[1]) }
+  var buckets: Buckets[Array[Entry[K, V]]] = bucketsOf()
+  var count = 0
+  for index in target.buckets.keys() {
+    var kept: Array[Entry[K, V]] = []
+    for entry in bucketAt(target, index) {
+      if accept(entry.key, entry.value) { kept = kept.push(entry) }
+    }
+    if kept.length() > 0 {
+      count = count + kept.length()
+      buckets = buckets.insert(index, kept)
+    }
   }
-  built
+  HashMap{buckets: buckets, count: count, placed: target.placed}
 }
 
 /// Every pairing combined into one value, in insertion order.
@@ -261,19 +352,14 @@ export fn equals[K: Eq + Hash, V: Eq](
   left: &HashMap[K, V],
   right: &HashMap[K, V]
 ) -> Bool {
-  if left.count != right.count {
-    false
-  } else {
-    var same = true
-    for pair in entries(left) {
-      if let Some(held) = get(right, &pair[0]) {
-        if !held.equals(&pair[1]) { same = false }
-      } else {
-        same = false
-      }
+  if left.count != right.count { return false }
+  for bucket in left.buckets.values() {
+    for entry in bucket {
+      let Some(held) = get(right, &entry.key) else { return false }
+      if !held.equals(&entry.value) { return false }
     }
-    same
   }
+  true
 }
 
 /// How many buckets the map is currently spread across.

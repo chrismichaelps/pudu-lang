@@ -29,5 +29,8 @@ first array whole, duplicates included, as documented.
 - **Q:** Keep `union` dropping duplicates of the first array? **A:** No. _Rationale:_ its
   documentation and example promised the first array unchanged; the code ran `distinct` over it.
   _Rejected:_ changing the documentation to fit the code, which callers already read.
+- **Q:** How does `set` change one element?
+  **A:** It copies the array into a local once and assigns the index, rather than removing and inserting,
+  which shifted the tail twice.
 ## Referenced by
 [[src/Std/_MOC]] · [[architecture/STDLIB]]

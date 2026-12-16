@@ -24,6 +24,9 @@ Imports:
 ## Grill Log
 
 - **Q:** Why does this fixture check the behaviour it states? **A:** Built in order, whatever order the pairs came in.
+- **Q:** What do the added checks cover?
+  **A:** a merge with a map ordered the other way (the insert fallback), `fromPairs` keeping the last value
+  of a repeated key, and `exchange`, `take` and `getOrInsert`; the fixture now holds 53 checks.
 
 ## Referenced by
 

@@ -56,6 +56,8 @@ paragraphs, indentation, physical final newlines, chomping modes and malformed i
 - **Q:** Use the public internet for framing regressions? **A:** No. _Rationale:_ a deterministic
   loopback peer controls both bytes and connection lifetime. _Rejected:_ provider availability in the
   release-blocking suite.
+- **Q:** Why does the Bloom filter fixture expect 12?
+  **A:** Two checks were added, for distinct counting and distinct probes.
 
 Resolved Grill Log: exact counts make every protocol assertion visible; the persistent-connection
 case proves the production Lambda failure cannot regress silently.

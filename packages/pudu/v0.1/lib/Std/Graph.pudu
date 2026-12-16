@@ -2,6 +2,7 @@
 module Std.Graph
 
 import Std.Deque as Deque
+import Std.Heap as Heap
 import Std.List as List
 import Std.Map as Map
 import Std.MultiMap as MultiMap
@@ -110,57 +111,47 @@ export fn addWeightedEdge[N: Ord](graph: &WeightedGraph[N], from: N, to: N, weig
   WeightedGraph{nodes: known, edges: MultiMap.add(&graph.edges, from, (to, weight))}
 }
 
+/// A node waiting to be settled at a distance, ordered by distance and then by
+/// node, so equal distances leave the frontier in one fixed order.
+type Frontier[N] = { distance: Int, node: N }
+
+impl [N: Ord] Ord for Frontier[N] {
+  fn before(self: &Self, other: &Self) -> Bool {
+    if self.distance != other.distance { self.distance < other.distance } else { self.node.before(&other.node) }
+  }
+}
+
 /// Shortest path distances from `start` to all reachable nodes for non-negative
 /// edge weights (Dijkstra's algorithm).
+///
+/// The next node to settle comes off a heap of the distances found so far, so
+/// each step costs a heap removal rather than a scan of every node. A node is
+/// pushed again whenever a shorter distance to it is found; the stale entries
+/// left behind are skipped when they surface, because the node is already
+/// settled by then. Negative weights are ignored.
 @since("0.1.5")
 export fn dijkstra[N: Ord](graph: &WeightedGraph[N], start: N) -> Map[N, Int] {
   var dist = Map.insert(&Map.empty(), start, 0)
   var settled = Set.empty()
-  let allNodes = Set.toArray(&graph.nodes)
-  var iter = 0
-  while iter < allNodes.length() {
-    var bestNode: Option[N] = None
-    var bestDist = 0
-    for node in allNodes {
-      if !Set.contains(&settled, node) {
-        match Map.get(&dist, node) {
-          case Some(d) => {
-            match bestNode {
-              case None => {
-                bestNode = Some(node)
-                bestDist = d
-              }
-              case Some(_) => {
-                if d < bestDist {
-                  bestNode = Some(node)
-                  bestDist = d
-                }
-              }
-            }
-          }
-          case None => {}
+  var frontier = Heap.one(Frontier{distance: 0, node: start})
+  while !Heap.isEmpty(&frontier) {
+    let Some(step) = Heap.pop(&frontier) else { return dist }
+    frontier = step[1]
+    let reached = step[0]
+    if !Set.contains(&settled, reached.node) {
+      settled = Set.insert(&settled, reached.node)
+      for edge in MultiMap.get(&graph.edges, reached.node) {
+        let candidate = reached.distance + edge[1]
+        let better = match Map.get(&dist, edge[0]) {
+          case None => true
+          case Some(current) => candidate < current
+        }
+        if edge[1] >= 0 && better {
+          dist = Map.insert(&dist, edge[0], candidate)
+          frontier = Heap.push(&frontier, Frontier{distance: candidate, node: edge[0]})
         }
       }
     }
-    match bestNode {
-      case None => { iter = allNodes.length() }
-      case Some(u) => {
-        settled = Set.insert(&settled, u)
-        for edge in MultiMap.get(&graph.edges, u) {
-          let v = edge[0]
-          let w = edge[1]
-          if w >= 0 {
-            let cand = bestDist + w
-            let better = match Map.get(&dist, v) {
-              case None => true
-              case Some(cur) => cand < cur
-            }
-            if better { dist = Map.insert(&dist, v, cand) }
-          }
-        }
-      }
-    }
-    iter = iter + 1
   }
   dist
 }

@@ -23,5 +23,10 @@ node count, so a malformed graph cannot loop forever.
 - **Q:** Answer `roots` by asking `inDegree` of each node? **A:** No. _Rationale:_ `inDegree` walks
   every edge, so `roots` walked every edge once per node. _Rejected:_ storing reverse edges, which
   doubles every insertion to serve one query.
+- **Q:** How does `dijkstra` choose the next node to settle?
+  **A:** From a heap of `(distance, node)` entries ordered by distance and then by node. A shorter
+  distance pushes the node again; stale entries are skipped because the node is already settled when
+  they surface. It replaced a scan of every node per step, and gave identical distances to it on a
+  1,500-node random graph with negative weights present (which are ignored).
 ## Referenced by
 [[src/Std/_MOC]] · [[architecture/STDLIB]]
