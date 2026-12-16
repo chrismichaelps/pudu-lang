@@ -30,8 +30,8 @@ Pre-release archives for Linux x86-64 and macOS on Apple silicon are attached to
 the standard library beside it:
 
 ```bash
-tar -xzf pudu-0.1.3-darwin-arm64.tar.gz
-export PATH="$PWD/pudu-0.1.3-darwin-arm64/bin:$PATH"
+tar -xzf pudu-0.1.4-darwin-arm64.tar.gz
+export PATH="$PWD/pudu-0.1.4-darwin-arm64/bin:$PATH"
 pudu version
 ```
 

@@ -9,6 +9,7 @@ tags: [changelog]
 
 - The README drops the finished C11 progress bar and the example code block, and names 0.1.4 as the pre-release. The coverage ledger stays in [[architecture/NATIVE-EMISSION]].
 - The native-progress workflow, its script and test are retired because they only maintained that bar.
+- The install commands name the 0.1.4 archives.
 
 ## Unreleased — Loaned writes in place (#1222)
 
