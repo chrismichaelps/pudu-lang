@@ -83,7 +83,9 @@ emitFrameUnit form version sources logical = do
       , "  return pudu_report_status;" ]
     kind@(CoreTupleType _) -> Right (shownBox kind)
     kind@(CoreRecordType _ _) -> Right (shownBox kind)
-    kind@(CoreSumType _ _) -> Right (shownBox kind)
+    kind@(CoreSumType _ _)
+      | Just success <- quietSuccess (frameModuleLayouts source) kind -> Right (quietBox success kind)
+      | otherwise -> Right (shownBox kind)
     kind@(CoreFunctionType _ _) -> Right (shownBox kind)
     kind@(CoreArrayType _) -> Right (shownBox kind)
     kind@(CoreMapType _ _) -> Right (shownBox kind)
@@ -205,8 +207,18 @@ emitFrameUnit form version sources logical = do
       _ -> True
     -- Keep the owned entry value alive until reporting finishes.
     shownBox kind =
+      [ "  pudu_box *pudu_entry = pudu_run_frames(" <> textOfInt entryId' <> ").box;" ]
+        <> shownFrom kind
+    -- A completed `Ok(())` has nothing to report, as unit has nothing.
+    quietBox success kind =
       [ "  pudu_box *pudu_entry = pudu_run_frames(" <> textOfInt entryId' <> ").box;"
-      , "  pudu_text pudu_shown = " <> aggregateHelper "show" kind <> "(pudu_entry);"
+      , "  if (pudu_entry->fields[0].scalar == " <> textOfInt success <> ") {"
+      , "    " <> released kind "pudu_entry"
+      , "    return 0;"
+      , "  }" ]
+        <> shownFrom kind
+    shownFrom kind =
+      [ "  pudu_text pudu_shown = " <> aggregateHelper "show" kind <> "(pudu_entry);"
       , "  int pudu_report_status = pudu_output_report(pudu_shown);"
       , "  pudu_text_release(pudu_shown);"
       , "  " <> released kind "pudu_entry"
@@ -346,3 +358,14 @@ constantRelease cells =
     <> [ "  if (pudu_constants_ready[" <> textOfInt index <> "]) { " <> released kind ("pudu_constants[" <> textOfInt index <> "]." <> cellName kind) <> " pudu_constants_ready[" <> textOfInt index <> "] = 0; }"
        | (index, (_, kind)) <- zip [0 :: Int ..] cells ]
     <> ["}", ""]
+
+{-| The variant of a `Result[(), E]` entry that answers success with nothing
+    to report: the layout position of `Ok` when its one payload is unit. -}
+quietSuccess :: Map CoreType CoreLayout -> CoreType -> Maybe Int
+quietSuccess layouts kind = case Map.lookup kind layouts of
+  Just (CoreSumLayout variants)
+    | map coreVariantName variants == ["Ok", "Err"] ->
+        lookup "Ok" [ (coreVariantName variant, index)
+                    | (index, variant) <- zip [0 ..] variants
+                    , map snd (coreVariantFields variant) == [CoreUnitType] ]
+  _ -> Nothing

@@ -710,6 +710,7 @@ interpret captureRoot program
   isIntOrUnit value = case value of
     IntValue{} -> True
     UnitValue -> True
+    SumValue "Result" "Ok" [UnitValue] -> True
     _ -> False
 
 {-| The CLI's own diagnostic rendering, for a program's sources, in plain

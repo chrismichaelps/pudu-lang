@@ -32,6 +32,8 @@ compiling, with no recursive-emitter fallback or relaxed oracle comparison.
 
 ## Regex conformance (#1233)
 
+The interpreter mirror `isIntOrUnit` treats a completed `Ok(())` entry as nothing to report, matching the native entry tail in [[Backend Frame Program]]; `Err` and non-unit `Ok` values are still reported.
+
 The native regex program answers as the interpreter does: [[Uses Regex]] runs through both evaluators and the compiled executable must match the interpreter on all 36 cases, including the find-all cases that advance past empty matches and the non-ASCII capture offsets.
 
 ## Entry defaults
@@ -110,6 +112,7 @@ coordinator.
 
 ## Grill Log
 
+- **Q:** Why does the interpreter mirror `isIntOrUnit` accept a completed `Ok(())` as silent? **A:** The native entry tail prints nothing for it, so the mirror must agree or parity fails on a healthy program; `Err` and non-unit `Ok` remain reported.
 - **Q:** How are programs of several modules tested? **A:** `conformanceWith` writes each module beside `Main.pudu`, and every program, one module or many, is built through whole-program lowering (#539).
 
 Foreign calls are compared with the interpreter's bridge in two properties: [[Backend Foreign Programs]] success programs and E7015 refusals (#850).

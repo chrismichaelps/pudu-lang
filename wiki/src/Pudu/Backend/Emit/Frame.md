@@ -163,6 +163,19 @@ A record entry is shown, printed and released like a tuple entry.
 
 Resolved Grill Log: Route all rendered noninteger/nonunit entry values through pudu_output_report. Rendered text and the original owned entry value are released after reporting; return the report status. Select text renderers and output_report instead of the legacy scalar printer for these entry paths.
 
+## Successful Result entry tail
+
+The entry tail for a `CoreSumType` first asks `quietSuccess` whether the sum's
+layout has exactly the variants `Ok` and `Err`, with `Ok` carrying a single
+`CoreUnitType` payload. When it does, `quietBox` emits a check of the box's tag
+against Ok's layout index, releases the entry and returns 0. Any other box goes
+through the shared `shownFrom` report, which `shownBox` also uses.
+
+Resolved Grill Log: a completed `Ok(())` carries nothing for the reader, so it
+is not printed; `Err` and non-unit `Ok` keep their report and exit status 0.
+The tag index is read from the sum's `CoreSumLayout` rather than assumed, since
+the layout alone fixes each variant's position.
+
 ## Named callable dispatch (#568)
 
 Resolved Grill Log: Append explicit environment metadata from frameModuleClosures to each function descriptor; nonclosure/direct named functions have no hidden environment.

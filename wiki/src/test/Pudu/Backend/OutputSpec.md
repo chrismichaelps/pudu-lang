@@ -44,6 +44,7 @@ status through a C descriptor launcher.
 
 - **Q:** Why classify readiness from kernel polling rather than the operating system name? **A:** A blocking output descriptor is measured by polling it with a zero timeout, so the result does not depend on the platform name.
 - **Q:** Why must both evaluator modes run each case? **A:** Probe classification is not proof of parity, so each actual case runs in both modes and must match.
+- **Q:** Why does a completed `Ok(())` entry expect an empty report? **A:** It carries nothing for the reader, so the oracle must treat the silent native exit as the answer, and a failed or valued Result still expects its report.
 
 ## Referenced by
 
@@ -69,6 +70,8 @@ Entry failure cases also include hung-up terminals and /dev/full on hosts
 that provide it, plus multibyte text at the newline-reservation boundary.
 
 ## Fatal output readiness (#566)
+
+The `runOutputOracle` expectation for a completed `Ok(())` entry is an empty report, so a trailing unit Result is compared with the native executable's silent exit.
 
 Resolved Grill Log: Reporting probes include a source E7004 after prior output, failed stderr channels, and all missing-descriptor masks. Compare prefixes for expected blocking and require the same terminal outcomes, including SIGPIPE when fatal stderr output fails.
 

@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Completed Ok(()) entries print nothing
+
+- A `main` that completes with `Ok(())` reports nothing, exactly like a unit `main`. Previously `pudu run` and native executables printed a trailing `Ok(())` line after a `main` whose last statement was `print(...)`. `Err(...)` and `Ok(value)` with a non-unit payload are still printed, with exit status 0 as before. The native entry tail selects Ok's tag index from the sum's layout, and see [[Pudu CLI]] and [[Backend Frame Program]]. refs #1241
+
 ## Unreleased — Field array writes in place (#1236)
 
 - Native: writing an element of a record's array field, directly or through a `&mut` parameter, updates it in place instead of copying the array per write; 64k writes 2.35 s to 0.01 s, and a 1M-cell triple loop over 120 s to 0.39 s. refs #1236

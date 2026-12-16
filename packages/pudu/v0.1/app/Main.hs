@@ -1444,11 +1444,13 @@ entryPointName = "main"
 
     A whole number becomes the exit status, because that is what a shell reads
     and a program returning one meant it as a status rather than as output.
-    Unit prints nothing. Anything else is printed, so a program that answers
-    with a value can be run and read without writing its own output call. -}
+    Unit prints nothing, and neither does a completed `Ok(())`. Anything else
+    is printed, so a program that answers with a value can be run and read
+    without writing its own output call. -}
 reportResult :: Value -> IO ()
 reportResult value = case value of
   UnitValue -> exitSuccess
+  SumValue "Result" "Ok" [UnitValue] -> exitSuccess
   IntValue _ status
     | status == 0 -> exitSuccess
     | otherwise -> exitWith (ExitFailure (fromInteger (max 1 (min 255 status))))

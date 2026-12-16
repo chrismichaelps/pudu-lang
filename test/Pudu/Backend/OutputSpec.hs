@@ -61,6 +61,7 @@ runOutputOracle path = do
         [] -> case outcomeValue outcome of
           Nothing -> exitFailure
           Just UnitValue -> exitSuccess
+          Just (SumValue "Result" "Ok" [UnitValue]) -> exitSuccess
           Just (IntValue _ number)
             | number == 0 -> exitSuccess
             | otherwise -> exitWith (ExitFailure (fromInteger (max 1 (min 255 number))))

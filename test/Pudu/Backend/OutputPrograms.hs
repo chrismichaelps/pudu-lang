@@ -38,10 +38,19 @@ outputSuccessPrograms =
     , "body\nOk(())\nassigned\nOk(())\n")
   , ("a trailing output Result is the entry result", program
       ["fn main() -> Result[(), Str] { print(\"entry\") }"]
-    , "entry\nOk(())\n")
+    , "entry\n")
   , ("an explicit output Result is the entry result", program
       ["fn main() -> Result[(), Str] { return printPart(\"entry:\") }"]
-    , "entry:Ok(())\n")
+    , "entry:")
+  , ("an entry whose last statement prints reports nothing more", program
+      ["fn main() {", "  print(\"first\")", "  print(\"second\")", "}"]
+    , "first\nsecond\n")
+  , ("a failed entry Result is still reported", program
+      ["fn main() -> Result[(), Str] { Err(\"refused\") }"]
+    , "Err(\"refused\")\n")
+  , ("an entry Result carrying a value is still reported", program
+      ["fn main() -> Result[Int, Str] { Ok(3) }"]
+    , "Ok(3)\n")
   , ("a large Str entry crosses the report buffer without losing ownership", program
       ["fn main() -> Str { \"x\".repeat(20000) }"]
     , "\"" <> Text.replicate 20000 "x" <> "\"\n")
