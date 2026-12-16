@@ -5,6 +5,14 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Container hardening (#1224)
+
+- `Std.HashMap`, `Std.Map`, `Std.SortedMap` and `Std.LinkedMap` gain `exchange`, `take` and `getOrInsert`; `Std.HashMap` also gains `insertIfAbsent`. Each answers the previous value from one search. See [[Std HashMap]], [[Std SortedMap]], [[Std LinkedMap]].
+- `Std.SortedMap`: replacing a present key writes its slot, `fromPairs` sorts once, and `merge` walks both maps when they share an order (21.9 s to 3.1 s on the measured workload).
+- `Std.LinkedMap` keeps its order as a stamp-to-key map with an oldest-stamp field, so touching a key no longer copies the order; an LRU cache workload went from 3.30 s to 0.55 s.
+- `Std.Heap` carries its size; `contains` prunes subtrees. `Std.Graph.dijkstra` settles nodes from a heap.
+- `Std.BloomFilter` forces the second hash odd and counts distinct items only.
+- `Std.List.set`, `Std.RadixSort`, `Std.DisjointSet`, `Std.BitVector` and `Std.Glob` write array slots in place.
 ## Unreleased — Moves through branches and nested loops (#1229)
 
 - The tail-move walk counts only jumps that leave a shape, so arrays built by loops inside returned branches or around nested loops move instead of copying each iteration. `Std.Bytes.decodeHex` of 200 KB goes from 12.7 s to 0.02 s, `decodeBase64` of 200 KB from 15.8 s to 0.04 s, and 400 KB from 87 s to 0.08 s natively. See [[Pudu/Compiler/Lower/TailMove]].

@@ -25,6 +25,8 @@ a new map and leaves its input unchanged.
 - Transform and filter: `mapValues`, `mapKeys`, `filterValues`, `filterKeys`, `partition`,
   `invert`, `fold`, `findKey`, `all`, `any`, `countValues`.
 - Views: `keys`, `values`, `pairs`, `toArray`, `keySet`.
+- Previous value: `exchange`, `take` and `getOrInsert` (since 0.1.5) return the previous value alongside
+  the updated map.
 
 ## Grill Log
 
@@ -37,6 +39,9 @@ a new map and leaves its input unchanged.
 - **Q:** Why does `upsert` apply the transform to the starting value when the key is absent?
   **A:** The transform runs exactly once on either path, so a counter started at zero and incremented
   on each call needs no separate branch.
+- **Q:** Why return a pair rather than offering a separate lookup?
+  **A:** A caller that needs both the old value and the new map would otherwise search twice; the pair
+  answers both from one call.
 
 ## Referenced by
 

@@ -57,7 +57,7 @@ export fn create(bitLength: Int, initVal: Bool) -> BitVector {
   if initVal && (bitLength % 64 != 0) {
     let lastIdx = numWords - 1
     let masked = w[lastIdx] & lastWordMask(bitLength)
-    w = List.set(&w, lastIdx, masked)
+    w[lastIdx] = masked
   }
   BitVector{words: w, length: bitLength}
 }
@@ -65,20 +65,16 @@ export fn create(bitLength: Int, initVal: Bool) -> BitVector {
 /// Constructs a bit-vector from an array of boolean flags.
 export fn fromBits(bits: &Array[Bool]) -> BitVector {
   let len = bits.length()
-  var vec = create(len, false)
+  var words = create(len, false).words
   var i = 0
   while i < len {
     if bits[i] {
       let wordIdx = i >> 6
-      let bitPos = i & 63
-      let mask = 1u64 << bitPos
-      let cur = vec.words[wordIdx]
-      let updatedWords = List.set(&vec.words, wordIdx, cur | mask)
-      vec = BitVector{words: updatedWords, length: len}
+      words[wordIdx] = words[wordIdx] | (1u64 << (i & 63))
     }
     i = i + 1
   }
-  vec
+  BitVector{words: words, length: len}
 }
 
 /// Converts the bit-vector to an array of booleans.

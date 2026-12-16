@@ -1,8 +1,6 @@
 @since("0.1.0")
 module Std.DisjointSet
 
-import Std.List as List
-
 /// A low-level, flat-array Disjoint-Set (Union-Find) with path halving and union-by-rank.
 export type DisjointSet = {
   parent: Array[Int],
@@ -53,7 +51,7 @@ export fn find(ds: &DisjointSet, x: Int) -> (DisjointSet, Option[Int]) {
   while curr != p[curr] {
     let parentNode = p[curr]
     let grandParent = p[parentNode]
-    p = List.set(&p, curr, grandParent)
+    p[curr] = grandParent
     curr = grandParent
   }
   let updated = DisjointSet {
@@ -90,15 +88,15 @@ export fn union(ds: &DisjointSet, x: Int, y: Int) -> Option[DisjointSet] {
   var s = ds2.size
 
   if rank1 < rank2 {
-    p = List.set(&p, root1, root2)
-    s = List.set(&s, root2, combinedSize)
+    p[root1] = root2
+    s[root2] = combinedSize
   } else if rank1 > rank2 {
-    p = List.set(&p, root2, root1)
-    s = List.set(&s, root1, combinedSize)
+    p[root2] = root1
+    s[root1] = combinedSize
   } else {
-    p = List.set(&p, root2, root1)
-    r = List.set(&r, root1, rank1 + 1)
-    s = List.set(&s, root1, combinedSize)
+    p[root2] = root1
+    r[root1] = rank1 + 1
+    s[root1] = combinedSize
   }
 
   Some(DisjointSet {
