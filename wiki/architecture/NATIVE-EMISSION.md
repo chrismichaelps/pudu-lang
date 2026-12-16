@@ -437,10 +437,7 @@ floor(20 × completed / total) filled cells. Broad areas have equal weight; chan
 this inventory can decrease the percentage. A 100% area count still requires the
 completion evidence matrix below before claiming full production coverage.
 
-[[Native Progress Generator]] derives the README marker block from this table;
-[[Native Progress Workflow]] refreshes it on every dev push, including PR merges.
 Update row states only with matching implementation and evidence in the same PR.
-[[Native Progress Tests]] rejects malformed inventory and ambiguous output markers.
 
 Resolved Grill Log: no subjective partial credit or test-count proxy. The count and
 denominator stay visible so readers can audit the coarse measure.

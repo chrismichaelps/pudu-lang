@@ -12,12 +12,6 @@
 
 # Pudu
 
-<!-- native-progress:start -->
-**C11 emission progress:** [████████████████████] **100%** (14/14 coverage areas complete)
-
-Counts completed areas in the [native coverage ledger](wiki/architecture/NATIVE-EMISSION.md). Partial areas count as incomplete; this is not a percentage of language constructs. Updated automatically after merges into `dev`.
-<!-- native-progress:end -->
-
 Pudu is a statically typed, expression-oriented language for services, tools, and native
 applications. Failure is a value, absence is explicit, and every `match` is exhaustive.
 
@@ -25,31 +19,7 @@ This repository holds the compiler, the standard library, and the tooling: one `
 that checks, runs, tests, formats, lints, documents, and bundles programs, and serves editors over
 the Language Server Protocol.
 
-```pudu
-module Shapes
-
-import Std.Io as Io
-
-type Shape
-  = Circle(Float)
-  | Rectangle(Float, Float)
-
-fn area(shape: Shape) -> Float {
-  match shape {
-    case Circle(radius) => 3.14159 * radius * radius
-    case Rectangle(width, height) => width * height
-  }
-}
-
-export fn main() -> Result[(), Str] {
-  for shape in [Circle(1.0), Rectangle(3.0, 4.0)] {
-    Io.writeLine(show(area(shape))) ?
-  }
-  Ok(())
-}
-```
-
-> **Pudu is pre-release (0.1.3).** Programs are interpreted, dependencies are GitHub packages or
+> **Pudu is pre-release (0.1.4).** Programs are interpreted, dependencies are GitHub packages or
 > local directories, and the language may change before 1.0. Open work is tracked in
 > [RELEASE-READINESS.md](wiki/architecture/RELEASE-READINESS.md).
 

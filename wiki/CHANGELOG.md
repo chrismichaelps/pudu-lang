@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — README refresh (#1230)
+
+- The README drops the finished C11 progress bar and the example code block, and names 0.1.4 as the pre-release. The coverage ledger stays in [[architecture/NATIVE-EMISSION]].
+- The native-progress workflow, its script and test are retired because they only maintained that bar.
+
 ## Unreleased — Loaned writes in place (#1222)
 
 - Native: after a call with `&mut` arguments, the caller reads the result out and releases the returned tuple once the loaned values are written back, so a loaned array has one holder and the next write through it lands in place (1.08 s to 0.02 s for 400,000 writes). See [[Compiler Lower Loan]].
@@ -2754,7 +2759,7 @@ See [[Native Refutable Binding Delivery]].
 ## 2026-10-17 — Auditable native progress publishing (#496)
 
 - [[Repository README]] shows a generated 20-cell C11 emission bar and completed/total coverage areas, currently 4/14 (28%). Partial work counts zero; this is an area measure, not a language-construct percentage.
-- [[Native Progress Generator]] and [[Native Progress Tests]] enforce deterministic counts, malformed-input refusal, preservation, idempotence and CLI behavior. [[Native Progress Workflow]] validates PRs and refreshes only README on current dev after integration, with serialized non-force push retries. Five local Node tests and actual publishing-shell checks against a local bare remote pass, including idempotence and a concurrent integration retry. Hosted workflow execution and independent review remain pending.
+- Native Progress Generator and Native Progress Tests enforce deterministic counts, malformed-input refusal, preservation, idempotence and CLI behavior. Native Progress Workflow validates PRs and refreshes only README on current dev after integration, with serialized non-force push retries. Five local Node tests and actual publishing-shell checks against a local bare remote pass, including idempotence and a concurrent integration retry. Hosted workflow execution and independent review remain pending.
 
 ## 2026-10-17 — Native scalar runtime refusals (#494)
 
