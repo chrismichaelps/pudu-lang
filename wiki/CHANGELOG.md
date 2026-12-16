@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Loaned writes in place (#1222)
+
+- Native: after a call with `&mut` arguments, the caller reads the result out and releases the returned tuple once the loaned values are written back, so a loaned array has one holder and the next write through it lands in place (1.08 s to 0.02 s for 400,000 writes). See [[Compiler Lower Loan]].
+- The text leak harness can cap the blocks a program opens in all; a loop of loaned writes runs under that cap.
+
 ## Unreleased — Tagged VM aliasing (#1216)
 
 - Tagged VM: a `let` of an aggregate name gets its own register, and loop bodies borrow every aggregate they alias, so arrays rotated through a `let` no longer share writes (#1216). See [[Eval Vm Tagged Emit]], [[Eval Vm Tagged Loops]], and [[Eval Vm Tagged Reason]].
