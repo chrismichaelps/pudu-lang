@@ -14,6 +14,8 @@ move. A value the function holds alone then reaches the next call or update
 with no extra reference. It runs on each lowered function before frame
 lowering. The module owns that pass only; the receiver move of a replaced
 binding belongs to [[Compiler Lower Array]].
+`mentioned` and `movable` are exported for the loan lowering in [[Compiler Lower Loan]],
+which decides from them whether a lent local can be passed by move.
 
 ## Contract
 
@@ -86,6 +88,8 @@ binding belongs to [[Compiler Lower Array]].
   **A:** No. A guard that fails hands control to later arms, so the walk never moves a value out of a guard.
 - **Q:** In what order are operands read by the walk?
   **A:** Right to left. Operands run left to right, so the last read of a local is the rightmost operand that mentions it.
+- **Q:** Why export `mentioned` and `movable` rather than duplicate them in the loan lowering?
+  **A:** One definition is what a move gains and what a shape names. A second copy could name a shape differently, moving a local the tail pass keeps or keeping one it moves.
 
 ## Referenced by
 
