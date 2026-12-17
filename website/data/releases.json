@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.4",
-  "tag": "v0.1.4",
-  "url": "https://github.com/chrismichaelps/pudu-lang/releases/tag/v0.1.4",
-  "published": "2026-12-05",
+  "version": "0.1.5",
+  "tag": "v0.1.5",
+  "url": "https://github.com/chrismichaelps/pudu-lang/releases/tag/v0.1.5",
+  "published": "2026-12-17",
   "prerelease": true,
   "releasesUrl": "https://github.com/chrismichaelps/pudu-lang/releases",
   "downloads": [
@@ -12,33 +12,33 @@
       "arch": "x86-64",
       "note": "Intel or AMD 64-bit",
       "target": "linux-amd64",
-      "file": "pudu-0.1.4-linux-amd64.tar.gz",
-      "bytes": 11313001,
-      "size": "11.3 MB",
-      "url": "https://github.com/chrismichaelps/pudu-lang/releases/download/v0.1.4/pudu-0.1.4-linux-amd64.tar.gz",
-      "checksum": "8af72f2130b201fc255bb51071653031e42d8c6678bb07765b879cc482aeef86"
+      "file": "pudu-0.1.5-linux-amd64.tar.gz",
+      "bytes": 12270648,
+      "size": "12.3 MB",
+      "url": "https://github.com/chrismichaelps/pudu-lang/releases/download/v0.1.5/pudu-0.1.5-linux-amd64.tar.gz",
+      "checksum": "63fcecd4bbb2d37dafb27a98f10ed5b418fb0ad961b57bb1a4b229f8592bd8cd"
     },
     {
       "os": "macOS",
       "arch": "ARM64",
       "note": "Apple silicon",
       "target": "darwin-arm64",
-      "file": "pudu-0.1.4-darwin-arm64.tar.gz",
-      "bytes": 20856013,
-      "size": "20.9 MB",
-      "url": "https://github.com/chrismichaelps/pudu-lang/releases/download/v0.1.4/pudu-0.1.4-darwin-arm64.tar.gz",
-      "checksum": "b2b9deb3dcc210802f4cb75496c4dd09d9deb6991873a96e50aca4dd884d7652"
+      "file": "pudu-0.1.5-darwin-arm64.tar.gz",
+      "bytes": 22007594,
+      "size": "22.0 MB",
+      "url": "https://github.com/chrismichaelps/pudu-lang/releases/download/v0.1.5/pudu-0.1.5-darwin-arm64.tar.gz",
+      "checksum": "0d3498bfe68a9153c1312e882ab23e7888353aade7cff9bed656e327d48a0ec0"
     },
     {
       "os": "Windows",
       "arch": "x86-64",
       "note": "Intel or AMD 64-bit",
       "target": "windows-amd64",
-      "file": "pudu-0.1.4-windows-amd64.tar.gz",
-      "bytes": 20259345,
-      "size": "20.3 MB",
-      "url": "https://github.com/chrismichaelps/pudu-lang/releases/download/v0.1.4/pudu-0.1.4-windows-amd64.tar.gz",
-      "checksum": "2b58b8a838bd51d81971d6fbb1bbc9e5f5862bf40df33ba402bc68bcdcbfb1f6"
+      "file": "pudu-0.1.5-windows-amd64.tar.gz",
+      "bytes": 21287469,
+      "size": "21.3 MB",
+      "url": "https://github.com/chrismichaelps/pudu-lang/releases/download/v0.1.5/pudu-0.1.5-windows-amd64.tar.gz",
+      "checksum": "ae33acddb4b6b96b29d1b8932bd0645748eec4e3897408c8b100773e617f81a8"
     }
   ]
 }
