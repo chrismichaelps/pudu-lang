@@ -11,6 +11,8 @@ tags: [changelog]
 - `packages/pudu/v0.1/release-notes/0.1.5.md` records the release.
 - The README, the website version copy and the API catalogue name 0.1.5.
 - The release branch carries main's 0.1.4 release edits, native playground runs (#1129) and package catalogue dependencies (#1131) back into dev's history.
+- The website library page gains a Native systems section for the layered systems modules (Std.Os, Std.C, Std.Posix and the platform families beneath them), so every library module has a section.
+- The website suite expects the larger List module: its List-module search checks now expect 107 `Std.List` declarations.
 
 ## Unreleased — Documentation examples rewritten
 

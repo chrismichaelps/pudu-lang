@@ -20,7 +20,8 @@ sections, code blocks, contents, previous and next links, its sidebar mark, a 40
 the `/guide` canonical address, and sitemap coverage. A page must name its author and version, link
 its own Markdown source, label its code by language, and carry the folded narrow-screen page list.
 The library index must be sectioned, say what a module is for, show child modules beneath their family,
-and leave no module unplaced; home must link a new reader to the introduction. The Markdown renderer is checked directly: the
+and leave no module unplaced, so the native systems modules have their own section;
+the List-module search checks expect 107 `Std.List` declarations, because the standard library's List module grew in this release; home must link a new reader to the introduction. The Markdown renderer is checked directly: the
 title stays out of the body, a script in prose is escaped, a `javascript:` target is not a link,
 repeated headings get distinct anchors, and tables render.
 
