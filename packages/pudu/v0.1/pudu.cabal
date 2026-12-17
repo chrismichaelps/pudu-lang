@@ -365,6 +365,7 @@ library
     Pudu.Compiler.Literals
     Pudu.Compiler.Library
     Pudu.Compiler.Lower
+    Pudu.Compiler.Entry
     Pudu.Compiler.Frame
     Pudu.Compiler.Frame.Body
     Pudu.Compiler.Frame.Match

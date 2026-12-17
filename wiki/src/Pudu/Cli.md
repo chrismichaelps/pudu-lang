@@ -31,6 +31,38 @@ directory. The temporary materialization root belongs only to resolution and rem
 Resolved Grill Log: preserve absent, empty and supplied environment values during execution;
 changing and restoring a variable afterward cannot preserve what the running program observes.
 
+## Program entry check (#1247)
+
+A module without `main` is a library and is valid for `pudu check`, `fmt`, import and publishing.
+The commands that execute a module ask first whether the checked root is a program: `pudu run`,
+`pudu explain`, `pudu test` and `pudu build` (bundle, native executable or mobile application).
+The shared rules come from [[Compiler Entry]] (`entryRefusals`, `entryName`); the entry point only
+renders them.
+
+- `pudu run` and `pudu explain` print each refusal on standard error through `requireEntry` and exit 1
+  before anything runs. Before this change a missing `main` ran as one that answered unit, exit 0.
+- `pudu test` distinguishes how a file was found. `discoverTestFiles` pairs each path with whether it was
+  named on the command line. A named file that is not a program prints its E2020/E2021 diagnostics and a
+  FAIL line "not a program". A file found by walking a directory (including the default `test`, `tests`
+  and `test-fixtures` directories) that has no `main` prints `SKIP  <file>  a library without main`, and
+  is not counted in the passed/total summary. `runTestFile` takes the named flag and answers
+  `Maybe (Bool, Int)`, with Nothing for a skipped library. If every file found is skipped, the run prints
+  "pudu test: no test programs found; every file found is a library without main" and exits 1.
+- The native build calls `entryRefusals` before lowering, so a missing `main` no longer surfaces as an
+  unrelated E6001 about another function. A native mobile static-library package is not checked.
+- The bundle build refuses before writing its output.
+- Refusals are E2020 (no `main`) and E2021 (`main` takes parameters). Parameters are read through
+  `Std.Env`, not passed to `main`.
+
+Resolved Grill Log: walked libraries are skipped but named files fail, because a directory of tests holds
+the helper modules those tests import, and a helper has no entry by design. A file a reader names on the
+command line is a request to run it, so a missing entry there is a failure with its diagnostics.
+
+Resolved Grill Log: one function serves every executing command, so the interpreter, the native build
+and the test runner cannot disagree about whether a file can run. The check sits after type checking
+and before evaluation, lowering or bundling; a checker rule would reject libraries. See
+[[Compiler Entry]] and [[Compiler Entry Spec]].
+
 ## Purpose
 
 Provide the `pudu` executable: start `puduci`, check files, and report version and usage.

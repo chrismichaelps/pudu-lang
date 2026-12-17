@@ -158,6 +158,7 @@ test-suite pudu-test
     Pudu.Backend.ControlPrograms
     Pudu.Backend.ToolchainSpec
     Pudu.Lsp.SchedulerSpec
+    Pudu.Compiler.EntrySpec
     Pudu.Compiler.LiteralsSpec
     Pudu.Compiler.ProgramSpec
     Pudu.Compiler.Program.AuthenticationSpec

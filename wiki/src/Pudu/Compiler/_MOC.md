@@ -37,6 +37,8 @@ aliases: [Program Compiler Module Map]
 - [[Compiler Library]] — where a module is looked for, and how `Std` resolves from the distribution.
 - [[Compiler Literals]] — integer literals resolved to their kind and value once, after checking.
 - [[Compiler Literals Spec]] — resolved and preserved literal regressions.
+- [[Compiler Entry]] — the program entry rules (E2020, E2021) shared by every executing command (#1247).
+- [[Compiler Entry Spec]] — entry refusals, library acceptance and the exact E2020 text.
 - [[Compiler Cache]] — compiled products kept across runs under content and interface keys.
 - [[Cache Location]] — cache root, compiler identity and hex digests shared by the product and native caches.
 - [[Compiler Manifest]] — one-read project snapshots, ordered dependency roots, version diagnostics,
