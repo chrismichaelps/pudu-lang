@@ -11,6 +11,13 @@ Controlled competing owners prove zero/positive waits, eventual acquisition, sel
 
 Resolved Grill Log (#476): controlled admission and observed state prove ownership, with external deadlines preventing a regression from hanging the suite. Register explicitly in [[Repository Test Runner]] and [[src/pudu-tests-cabal|Pudu Test Manifest]].
 
+## Grill Log
+
+- **Q:** Does this spec use a mock for the Database refusal?
+  **A:** No. It exercises a real local Database refusal, so the expected failure comes from the same path a program would take.
+- **Q:** Is the mutex admission controlled?
+  **A:** Yes. The admission is driven by the spec's own controlled inputs, so the outcome is deterministic.
+
 ## Referenced by
 [[Database Mutex Delivery]] · [[src/Pudu/Eval/_MOC]] · [[src/_MOC]]
 

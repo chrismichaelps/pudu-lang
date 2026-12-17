@@ -246,3 +246,4 @@ declarationShape (Located _ declaration) = case declaration of
   ForeignDeclaration value -> "foreign " <> locatedValue (foreignLibrary value)
   InvalidDeclaration -> "invalid"
   AttributeDeclaration value -> attributeSignature value
+  TemplateDeclaration _ -> "template"

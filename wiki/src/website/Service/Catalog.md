@@ -20,3 +20,12 @@ Resolved Grill Log: reject an unknown outer schema before reading declarations, 
 individual records only after the outer document is valid, and fail when no usable declarations
 remain. Transform and flatten records through array primitives so catalogue startup stays linear.
 The compact reader rejects malformed headers or records instead of silently serving a partial index.
+
+## Grill Log
+
+- **Q:** Is an unknown outer schema accepted? **A:** No; it is rejected before any declaration is read, and the outer document must carry schema version 1 and a language version.
+- **Q:** Are malformed individual records fatal? **A:** No; they are skipped only after the outer document is valid, and loading fails only when no usable declarations remain.
+
+## Referenced by
+
+[[website Site]]

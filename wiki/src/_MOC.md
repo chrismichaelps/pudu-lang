@@ -20,7 +20,7 @@ tags: [moc, module]
 
 - [[Core Frame IR]] · [[Compiler Frame Lowering]] · [[Compiler Frame State]] · [[Compiler Frame Body]] · [[Native Frame Lowering Tests]] — pure native continuation lowering (#499).
 
-- [[Repository README]] · [[Native Progress Generator]] · [[Native Progress Tests]] · [[Native Progress Workflow]] — auditable C11 completion publishing.
+- [[Repository README]] — repository entry point, installation and public links.
 - [[Native Refusal Scanner]] · [[Native Refusal Tests]] · [[Native Refusal Audit]] — every native refusal branch classified against the coverage ledger.
 - [[UIKit Coverage Inventory]] · [[UIKit Coverage Tests]] — measured platform class and trait coverage of the iOS host.
 
@@ -29,8 +29,9 @@ tags: [moc, module]
 - [[Website Linux Workflow]] · [[Hackage Transport Test]] — configured HTTPS index transport.
 - [[Qualified Variant Gate]] — typed constructor paths and runtime regression coverage.
 - [[Refresh Pudu Installation]] · [[Refresh Installation Test]] — optimized installation and exact executable verification.
-- [[test/shipped-namespaces]] — the compiler ships only the Std namespace; a planted module proves the refusal.
-- [[test/api-check]] · [[test/api-since]] · [[scripts/lifecycle-backfill]] — API compatibility classification gate, the undated-export gate, and the release-tag `since` backfill (#1084).
+- test/shipped-namespaces — the compiler ships only the Std namespace; a planted module proves the refusal.
+- test/api-check · test/api-since · scripts/lifecycle-backfill — API compatibility classification gate, the undated-export gate, and the release-tag `since` backfill (#1084).
+- test/live-run — a live run of the counter program against a scripted screen: stranger, wrong and slow tokens refused, taps answered, closed screen ends with status 75.
 
 
 
@@ -169,6 +170,28 @@ tags: [moc, module]
 - [[Std Mutation Harness]] — internal operator-mutation audit of Std against its fixtures.
 - [[Pudu Cabal Manifest]] — package components and explicit runtime module registration.
 - [[VS Code Grammar]] — the editor extension's TextMate grammar, interpolations included.
+- [[VS Code Extension]] — the extension's server start, binary resolution, status bar, and restart rules.
+- [[VS Code Doc Layout]] — doc comment tags laid out as sections in hover, completion, and signature help (folder entry point).
+- [[VS Code Doc Tags]] — the tag table, synonyms, and section order that the layout reads.
+- [[VS Code Doc Inline]] — inline link tags and author mail links rendered as markdown.
+- [[VS Code Doc Parse]] — doc block lines read into a description and typed tags.
+- [[VS Code Doc Render]] — parsed tags laid out as sections, and parameter text matched to signatures.
+- [[VS Code Doc Layout Tests]] — unit tests for the documentation layout, run with `npm test`.
+- [[Grammar Copies Test]] — fails when the Sublime Text grammar copy is stale against the VS Code grammar.
+- [[Sublime Grammar Generator]] — writes the Sublime grammar from the VS Code grammar, with a `--check` mode.
+- [[Sublime Grammar]] — the generated Sublime Text grammar for `source.pudu`.
+- [[Sublime Comments]] — Sublime comment markers for line and block comments.
+- [[Sublime LSP Settings]] — the LSP package entry that starts `pudu lsp` in Sublime Text.
+- [[Vim Filetype Detection]] — marks `.pudu` buffers with the `pudu` filetype in Vim and Neovim.
+- [[Vim Filetype Plugin]] — two-space indentation and comment forms for Pudu buffers, undone on filetype change.
+- [[Vim Indent]] — indentation by bracket depth for Pudu buffers.
+- [[Vim Syntax]] — keyword, literal, and comment highlighting shared by Vim and Neovim.
+- [[Vim Plugin]] — registers `pudu lsp` with yegappan/lsp or vim-lsp when installed.
+- [[Neovim LSP Config]] — the Neovim 0.11 server configuration started by `vim.lsp.enable`.
+- [[Emacs Pudu Mode]] — the Emacs major mode, with indentation, imenu, and eglot and lsp-mode registration.
+- [[Helix Languages]] — the Helix language and server tables for Pudu, without tree-sitter colouring.
+- [[Kate Syntax]] — the KSyntaxHighlighting definition for Pudu, which names the mode the LSP Client keys on.
+- [[Kate LSP Settings]] — the Kate LSP Client server entry gated on the Pudu highlighting mode.
 - [[Pudu Cabal Project]] · [[Pudu Test Cabal Manifest]] — self-contained compiler packaging and the
   repository-only regression package that preserves `cabal test all`.
 - [[Pudu Package Project]] · [[Package Binary]] — the release build plan (split sections) and the
@@ -199,7 +222,7 @@ tags: [moc, module]
 - [[src/Std/_MOC|Standard library modules]] — mirrored Pudu modules shipped under `Std`.
 - [[src/cbits/_MOC|Native boundary modules]] — the libffi bridge, private desktop target adapter,
   and test-only C++ conformance surface.
-- [[Package registry end-to-end suite]] — local GitHub, registry, CLI, and website snapshot integration flow.
+- Package registry end-to-end suite — local GitHub, registry, CLI, and website snapshot integration flow.
 - [[src/website/_MOC|Website modules]] — Pudu SSR, generated API search, views, SEO, tests, and Pudu-native deployment entries.
 - [[Website Linux Artifact Workflow]] — short-lived x86-64 Pudu website build for preview deployment.
 - [[Musl Runtime Workflow]] — portable x86-64 runtime proof across Alpine and Amazon Linux 2023.
@@ -224,6 +247,7 @@ tags: [moc, module]
 
 - [[iOS Simulator CI]] — arm64 simulator FFI conformance.
 - [[iOS App Builds]] — prebuilt, content-cached app builds for the simulator suite.
+- [[Raylib Integration CI]] — pinned Raylib shared library called through Pudu's FFI.
 - [[Desktop Presentation Test]] · [[Desktop Presentation Gate]] · [[Desktop Presentation CI]] — native row/channel conformance.
 - [[Desktop Window Test]] · [[Desktop Configure Gate]] · [[Desktop Configure Fixture]] — window records, density, limits and full screen.
 - [[Desktop Webview Gate]] · [[Desktop Window Loop Fixture]] · [[Desktop Application Isolation Fixture]] · [[Desktop Modules Fixture]] · [[Desktop Updates Fixture]] · [[Desktop Packages Fixture]] — desktop modules, updates over HTTP, and packages checked by their own tools.
@@ -241,6 +265,9 @@ tags: [moc, module]
 - [[Eval Foreign Binding]] — native metadata extracted unchanged from runtime values.
 
 - [[Eval Loop Kernel]] — complete pure regions, ordered indexing and closed module functions.
+- [[Eval Vm Tagged]] and its layers [[Eval Vm Tagged Isa]], [[Eval Vm Tagged Kind]], [[Eval Vm Tagged State]], [[Eval Vm Tagged Pack]], [[Eval Vm Tagged Arith]], [[Eval Vm Tagged Run]], [[Eval Vm Tagged Call]], [[Eval Vm Tagged Branch]], [[Eval Vm Tagged Loops]], [[Eval Vm Tagged Aggregate]], [[Eval Vm Tagged Emit]], [[Eval Vm Tagged Reason]] — tagged VM planning and execution (#1212).
+- [[pudu-vm-isa]] · [[pudu-vm-value]] · [[pudu-vm-map]] · [[pudu-vm-core]] · [[pudu-vm-jit]] — tagged VM C engine, value layout, map table, and JIT (#1212).
+- [[VM-COVERAGE]] — which regions the tagged VM runs and what remains outside it (#1212).
 - [[Eval Loop Step]] · [[Eval Loop Step Tests]] — shared region execution without boxed intermediate result wrappers.
 - [[Eval Entry Arity Tests]] — an entry with parameters is a diagnostic, not a crash.
 - [[Eval Record Order Tests]] — records hold their declared field order in every evaluator.
@@ -419,7 +446,8 @@ tags: [moc, module]
 - [[PuduMedia]] — Android in-app browser, speech and image picking (#989).
 - [[Uses Mobile Web]] — stdlib fixture for the web, video, audio, keyboard and back requests and their answers (#990).
 - [[Viewer Example]] — web page, looping video, sound, keyboard and back on the simulator and device (#990).
-- [[PuduBridge]] — Android JNI bridge; `follow` forwards FOLLOW 149 to PuduSystem (#1094).
+- [[PuduBridge]] — Android JNI bridge; `follow` forwards FOLLOW 149 to PuduSystem (#1094), and `surface` records the colors in PuduChrome before repainting.
+- [[PuduChrome]] — Android colors of the toolbar, tab labels and sheet ground, following the appearance in effect (#1205).
 - [[PuduWeb]] — Android web pages, video, audio, keyboard dismissal and back (#990).
 - [[Std Mobile Pick]] — contact, document and photo pickers, recording, badge, secure screen and toasts (#991).
 - [[pudu-ios-pick]] — iOS pickers, recording, badge, toast and the secure screen setting (#991).
@@ -432,7 +460,7 @@ tags: [moc, module]
 - [[PuduFiles]] — read-only provider sharing cache files with other applications (#994).
 - [[Uses Mobile Compose]] — stdlib fixture for the system sheet requests and COMPLETED answers (#994).
 - [[Outbox Example]] — share, review prompt, calendar, mail and message sheets on the simulator and device (#994).
-- [[Pudu Backend Toolchain Assets]] — application asset listing, refused names and links, staging (#973).
+- Pudu Backend Toolchain Assets — application asset listing, refused names and links, staging (#973).
 - [[Uses Mobile Controls]] — stdlib fixture for the value controls: build and change words, normalization and value events (#934).
 - [[Pudu Compiler Program Eval Data Spec]] — data evaluation spec, including the mobile fixture counts.
 - [[Uses Mobile Memo]] — stdlib fixture for memoized subtrees, render counters and site keys.
@@ -441,3 +469,19 @@ tags: [moc, module]
 - [[Permissions Spec]] · [[Uses Mobile Permission]] · [[Permissions Example]] — permission properties, stdlib fixture and example (#976).
 - [[Pudu Backend Identity]] · [[Identity Spec]] — application identity from the `[app]` table and its platform declarations (#978).
 - [[Links Example]] — incoming links: the LINKED event and the simulator link self-test (#978).
+
+## Source tree maps
+
+- [[Test Fixtures Map]] — fixture modules compiled and run by the test suite.
+- [[Test Suite Map]] — compiler, evaluator, and harness test modules.
+- [[Examples Map]] — example applications and programs.
+- [[Android Map]] — Android host sources.
+- [[Benchmark Map]] — benchmark harnesses.
+- [[Scripts Map]] — repository automation scripts.
+
+## Mirrored source pages
+
+### deploy
+
+- [[Playground Runner Image]]
+

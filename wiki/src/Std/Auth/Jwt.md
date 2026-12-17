@@ -13,6 +13,8 @@ aliases: [Std Auth Jwt]
 
 Hardened RFC 7519 HS256 JWT signing and verification, immune to `alg: none` bypass, algorithm confusion, and signature timing attacks.
 
+`defaultVerifyOptions(nowSeconds: Int) -> VerifyOptions` builds the strict default verification policy: `exp` is required and the leeway is zero.
+
 ## Interface
 
 - `Claims`, `VerifyOptions`, `JwtError`
@@ -22,6 +24,15 @@ Hardened RFC 7519 HS256 JWT signing and verification, immune to `alg: none` bypa
 ## Resolved Grill Log
 
 - **Q:** Allow dynamic algorithm dispatch from the JWT header? **A:** Never. Algorithm is fixed in the function signature (`verifyHs256`), and any other `alg` value (including `"none"` or `"RS256"`) is rejected before claims are trusted.
+
+## Grill Log
+
+- **Q:** Is any part of the token trusted before the header is validated?
+  **A:** No. The header is decoded and strictly validated first, as RFC 8725 requires, and nothing else is read until it passes.
+- **Q:** Are critical extensions and unencoded payloads accepted?
+  **A:** No. Unknown critical extensions and `b64: false` payloads are rejected.
+- **Q:** How is the signature compared?
+  **A:** In constant time, through `Crypto.bytesMatch`.
 
 ## Referenced by
 

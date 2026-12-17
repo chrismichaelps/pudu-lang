@@ -34,9 +34,9 @@ Device-owner confirmation on the Android host (#989). The class is called from [
 
 ## Dependencies and consumers
 
-Depends on BiometricPrompt, KeyguardManager, the activity result path of [[PuduActivity]] and the permission declaration for biometrics. Called by [[PuduBridge]]. Its counterpart on iOS is the authentication handler of [[pudu-ios-services]]. Program side: [[Std Mobile Auth]].
+Depends on BiometricPrompt, KeyguardManager, the activity result path of [[PuduActivity]] and the permission declaration for biometrics. Called by [[PuduBridge]]. Its counterpart on iOS is the authentication handler of [[pudu_ios_services]]. Program side: [[Std Mobile Auth]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why is a device with no lock answered `false` without a prompt? **A:** No confirmation can be made, so a prompt would only fail. Answering `false` at once releases the waiting tag.
 - **Q:** Why is the credential allowed on API 29 and later? **A:** A person without biometrics can still confirm with the device passcode. Restricting the prompt to biometrics would refuse them with no route through.
@@ -44,4 +44,4 @@ Depends on BiometricPrompt, KeyguardManager, the activity result path of [[PuduA
 
 ## Referenced by
 
-[[src/android/org/pudu/_MOC]] · [[PuduBridge]] · [[PuduActivity]] · [[pudu-android-services]] · [[Std Mobile Auth]] · [[NATIVE-MOBILE]]
+src/android/org/pudu/_MOC · [[PuduBridge]] · [[PuduActivity]] · [[pudu-android-services]] · [[Std Mobile Auth]] · [[NATIVE-MOBILE]]

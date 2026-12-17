@@ -22,6 +22,11 @@ sun disc, back-facing normals, the specular highlight, the ambient floor under g
 refusal of malformed uniforms and normal lanes.
 Run by [[Lanes Gate]]. Prints `raster: ok`.
 
+## Grill Log
+
+- **Q:** Why check that two triangles sharing a diagonal cover the target exactly once? **A:** A shared edge must not be drawn twice or skipped, so the cover check pins the rasterizer's edge rule.
+- **Q:** Why check depth order against submission order? **A:** Depth decides visibility, so the result must not depend on the order triangles were submitted.
+
 ## Referenced by
 
 [[Lanes Gate]]

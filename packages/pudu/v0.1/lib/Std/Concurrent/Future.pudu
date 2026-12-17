@@ -28,7 +28,7 @@ const POLL_MILLIS: Int = 10
 /// Run an action on a thread and answer the future of its value.
 export fn start[T](action: fn() -> T) -> Result[Future[T], Concurrent.ConcurrentError] {
   let pending: Future[T] = promise()
-  launch(pending, action, fn() -> () { () }) ?
+  launch(pending, action, fn() -> () { () })?
   Ok(pending)
 }
 
@@ -123,7 +123,7 @@ export fn firstSuccess[T](parent: &Cancel.Token, actions: &Array[fn(Cancel.Token
 /// answers once the work has stopped.
 export fn within[T](millis: Int, action: fn(Cancel.Token) -> T) -> Result[Option[T], Concurrent.ConcurrentError] {
   let stop = Cancel.expiring(millis)
-  let pending = start(fn() -> T { action(stop) }) ?
+  let pending = start(fn() -> T { action(stop) })?
   loop {
     if Cancel.stopped(&stop) {
       let _finished = wait(&pending)

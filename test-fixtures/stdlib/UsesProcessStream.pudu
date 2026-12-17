@@ -8,7 +8,7 @@ import Std.Process as Process
 /// once: what each check is about is what it does with the program, not how it
 /// began.
 fn shell(command: Str) -> Result[Process.Started, Str] {
-  let running = Process.start("/bin/sh", &["-c", command]) ?
+  let running = Process.start("/bin/sh", &["-c", command])?
   let _closed = Process.closeInput(&running)
   Ok(running)
 }
@@ -18,19 +18,19 @@ fn sleeping() -> Result[Process.Started, Str] { shell("sleep 5") }
 
 /// What a shell command wrote to its output.
 fn outputOf(command: Str) -> Result[Str, Str] {
-  Process.drain(&shell(command) ?)
+  Process.drain(&shell(command)?)
 }
 
 /// The status a shell command left.
 fn statusOf(command: Str) -> Result[Int, Str] {
-  Process.wait(&shell(command) ?)
+  Process.wait(&shell(command)?)
 }
 
 /// What a program gives back when handed text on its input.
 fn echoed(text: Str) -> Result[Str, Str] {
-  let running = Process.start("/bin/cat", &[]) ?
-  let _written = Process.writeText(&running, text) ?
-  let _closed = Process.closeInput(&running) ?
+  let running = Process.start("/bin/cat", &[])?
+  let _written = Process.writeText(&running, text)?
+  let _closed = Process.closeInput(&running)?
   Process.drain(&running)
 }
 

@@ -11,3 +11,7 @@ Provides sandbox-rooted file access for iOS (`NSDocumentDirectory`, `NSCachesDir
 
 - **Q:** How are path traversal attempts (`../secret`) blocked?
   **A:** Resolved. `resolve` rejects absolute paths and any `..` segment before joining onto the sandbox root, returning `Err(Fs.OutsideBase(relativePath))`.
+
+## Referenced by
+
+[[src/Std/_MOC]]

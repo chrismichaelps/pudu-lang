@@ -30,6 +30,7 @@ tags: [moc, module, foreign, ffi]
 - [[pudu-ios-pick]] — iOS pickers, recording, badge, toast and the secure screen setting (#991).
 - [[pudu-ios-compose]] — iOS share sheet, review request, calendar editor, mail and message composers (#994).
 - [[pudu-android-kinds]] — Android kind and instruction table; FOLLOW 149 and the bound 150 (#1094).
+- [[pudu-android-nodes]] — Android node table and stream reader: each node's view, kind, color role and list window, and painting with the roles (#1205).
 - [[pudu-android-host]] — Android host translation unit; the dispatch table, FOLLOW row included (#1094).
 - [[pudu-android-services]] — Android handlers for the eleven service requests, forwarding through PuduBridge (#989).
 - [[pudu-android-capabilities]] — Android capability handlers: materials, gestures, alerts, values, haptics, accessibility, menus, motion, bounds, options, moments and the keychain, each handed to Java as typed values.
@@ -78,6 +79,9 @@ tags: [moc, module, foreign, ffi]
 - [[iOS Host Feedback]] — alerts presented one at a time, haptics, progress and activity indicators (#930).
 - [[iOS Host Access]] — accessibility traits, hints, values and context menus (#930).
 - [[iOS Host Scene]] — root controller, scene size and size classes, and lifecycle events (#930).
+- [[pudu-ios-window-scene]] — the single window scene, its scene delegate, links, universal links, quick actions and kept state restoration (#1195).
+- [[pudu-live]] — the command's end of the live mobile run: loopback listener, token check, commit send and event read (#1202).
+- [[pudu-live-screen]] — the live screen application source, its reader thread, RESET on the first commit and its address (#1202).
 - [[iOS Host Motion]] — animated groups and one spring per commit, honoring Reduce Motion (#930).
 - [[iOS Host Stream]] — view stream reader: words, text fields and stream defects (#930).
 - [[iOS Host Capability Test]] — self-test of the capability headers under the capability environment variable (#930).
@@ -87,3 +91,61 @@ tags: [moc, module, foreign, ffi]
 ## Referenced by
 
 [[src/_MOC]] · [[Foreign Call]] · [[ADR-0018 Calling a Library Written Elsewhere]]
+
+- [[Pudu Sys Constants]] — the constant tables of the system bridge as inline functions; settled by the target's headers in native builds (#1190).
+
+## Tagged VM (cbits/vm)
+
+- [[pudu-vm-isa]] — opcodes 51 to 66, fault codes 13 to 15, range codes, and checked 64-bit arithmetic (#1212).
+- [[pudu-vm-value]] — the 16-byte tagged value and its kind factory, including the Option and map kinds (#1212).
+- [[pudu-vm-map]] — the map table: packed and indexed forms, splitmix64 probing, growth at 70 percent load (#1212).
+- [[pudu-vm-arena]] — the bump arena: 8-byte aligned blocks, exact-end string bytes, and in-place extension at the top (#1212).
+- [[pudu-vm-core]] — computed-goto engines for the integer, tagged, and call bytecodes; new handlers pending (#1212).
+- [[pudu-vm-jit]] — ARM64 JIT for CHECK_RANGE, WRAP, and SHIFT_CHECK; other new opcodes decline to the engine (#1212).
+
+## Mirrored source pages
+
+### cbits
+
+- [[Android Controls Header]]
+- [[Android Events Header]]
+- [[Android Platform Bridge Header]]
+- [[Android JNI Header]]
+- [[Android List Header]]
+- [[Android Theme Header]]
+- [[Android Value Controls Header]]
+- [[iOS Commerce Header]]
+- [[iOS Extended Header]]
+- [[iOS Hardware Header]]
+- [[iOS Plugin Header]]
+- [[iOS Scan Header]]
+- [[iOS Services Header]]
+- [[iOS Surface Header]]
+- [[iOS Tools Header]]
+- [[iOS Wave Six Header]]
+- [[Native Systems Shim]]
+
+### cbits/sys
+
+- [[Native Systems ABI Header]]
+- [[Native Standard Library Shim Header]]
+- [[Native Platform Shim Header]]
+- [[Native POSIX Shim Header]]
+
+### cbits/vm
+
+- [[VM Arena Header]]
+- [[VM Checksum Kernels]]
+- [[VM Core Engines]]
+- [[VM Call Frames Header]]
+- [[VM HTML Escaper]]
+- [[VM HTTP Header Parser]]
+- [[VM Instruction Set Header]]
+- [[VM ARM64 JIT]]
+- [[VM x86-64 JIT Header]]
+- [[VM JSON Escaper]]
+- [[VM Operations Header]]
+- [[VM Integer Sort]]
+- [[VM String Kernels]]
+- [[VM Value Header]]
+- [[VM Bytecode Verifier]]

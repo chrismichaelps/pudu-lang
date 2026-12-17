@@ -53,7 +53,7 @@ export fn polyline(target: &Canvas.Canvas, points: &Array[Canvas.Point], width: 
   var held = *target
   var index = 1
   while index < points.length() {
-    held = line(&held, points[index - 1], points[index], width, color) ?
+    held = line(&held, points[index - 1], points[index], width, color)?
     index = index + 1
   }
   Ok(held)

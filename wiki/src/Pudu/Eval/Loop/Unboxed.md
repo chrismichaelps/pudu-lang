@@ -11,56 +11,66 @@ aliases: [Eval Loop Unboxed]
 
 ## Purpose and interface
 
-A machine-word fast path for a proven pure while-region whose condition and body
-plan entirely into the platform-signed integer grammar, and whose initial
-bindings are all platform `Int` values. [[Eval Loop Kernel]] offers the planned
-region to this module and uses it only when every eligibility condition holds;
-otherwise the existing boxed kernel executes unchanged. Both computation paths
-share one admission proof, one commit, and one set of diagnostics, so the
-unboxed path is an execution-representation choice inside the kernel, never a
-semantic mode or a workload recognition.
+A computed-goto C11 register bytecode VM (`cbits/vm/`, compiled with `-O3`) for
+proven pure `while` loops and `for x in start..end` / `start..=end` range loops
+whose condition, body, local `let` bindings, `if`/`else` expressions, bitwise
+and bitwise operations, and bounded pure `Int` helper calls plan entirely into the
+platform-signed 64-bit integer grammar, and whose outer captured bindings are
+all platform `Int` values. Constant literals are hoisted once into pre-populated
+constant registers before loop entry, and pure immutable `let` bindings whose
+right-hand side produces a fresh register bind directly without redundant moves.
+[[Eval Loop Kernel]] offers both `while` and bounded `for`-range regions
+directly to this module so eligible loops execute inside the zero-allocation VM;
+otherwise the existing boxed kernel or general evaluator executes unchanged.
+Both execution paths share one admission discipline, one lexical commit, and
+one set of `E7002`/`E7004`/`E7005` diagnostics.
 
-Measured on GHC 9.10.3/aarch64: the Loop workload drops from 560/555 ms
-(tree/compiled) to 245/246 ms with allocation from 2,334 MB to 2 MB and no
-other workload, output or suite check changed. The remaining cost is closure
-dispatch per iteration, so the cut is real but native-parity millisecond
-performance still requires native emission and no promotion is claimed.
+The C11 VM is organized into strict acyclic dependency layers under `cbits/vm/`:
+Layer 0 (`pudu_vm_isa.h`), Layer 1 (`pudu_vm_arena.h`, `pudu_vm_value.h`, `pudu_vm_verify.h`),
+Layer 2 (`pudu_vm_ops.h`, `pudu_vm_frames.h`, `pudu_vm_jit.c`), Layer 3 (`pudu_vm_core.c`),
+and Layer 4 domain kernels (`pudu_vm_html.c`, `pudu_vm_http.c`, `pudu_vm_json.c`, `pudu_vm_str.c`, `pudu_vm_checksum.c`, `pudu_vm_sort.c`).
+On ARM64 hosts, `pudu_vm_jit.c` compiles Layer 0 loop and self-recursive call bytecode directly to native machine code backed by a thread-local content-hashed JIT code cache: loops pin virtual registers `v0..v15` directly into AArch64 hardware registers `x0..x15` with 16-byte loop header alignment and single-use comparison-branch fusion, while pure 1-arg and 2-arg self-recursive calls use hoisted register-window depth bounds and generation-stamped L1 memoization (mirrored in `pudu_vm_core.c` for non-ARM64 targets). Layer 4 `pudu_vm_sort.c` pairs adaptive 8-bit LSD radix sort (using sign-bit XOR keys) with an in-place introsort fallback.
 
 ## Algorithm and invariants
 
-Region bindings live in a single unboxed `MutableByteArray#` with 64-bit
-element-indexed `readInt64Array#`/`writeInt64Array#` access; the planner never
-reads binding values, only their positions. Integer arithmetic uses checked
-machine carry flags (`addIntC#`, `subIntC#`), a wrapped-product/divisor
-roundtrip check for multiplication, and pinned `quotInt#`/`remInt#` with
-explicit zero and minBound/-1 refusals, so every refusal reproduces the boxed
-helper's E7004/E7005 text and span through the shared `abortAt` builder.
-Comparisons and
-negation read as `Int#` 0/1 conditions via `Int64#` comparisons; logical
-operators keep short-circuiting. Evaluation is strictly left to right; each
-step's refusal ends the region immediately with no state exposed. Exactly one
-`IntValue PlatformSigned` is boxed per written binding at exit, committed in
-the same names/positions order as the boxed kernel, and only after a fully
-successful exit. The constant step-limit boundary (E7002) uses the same
-threshold and loop span, checked once per iteration at the loop top.
+Outer loop bindings occupy registers `0..N-1` in a flat `Int64` register file;
+local `let` bindings, inlined helper parameters, and expression temporaries
+occupy distinct registers `>= N` allocated sequentially. Instructions are
+bit-packed into 64-bit words (`bits 0..7` opcode `0..19`, `bits 8..23` `dst`,
+`bits 24..39` `src1`, `bits 40..55` `src2` or jump target PC; `OP_LOAD_IMM`
+consumes the following 64-bit word as a signed `int64_t`). The VM executes via
+a single `foreign import ccall unsafe "pudu_vm_exec"` call into
+`cbits/pudu_vm.c`, which dispatches with computed-goto (`goto *dispatch[op]`)
+and a portable `switch` fallback.
+
+Checked 64-bit arithmetic uses compiler overflow builtins
+(`__builtin_add_overflow`, `__builtin_sub_overflow`, `__builtin_mul_overflow`)
+with portable bit-level fallbacks and explicit `b == 0` and `INT64_MIN / -1`
+guards, returning a fault code and faulting PC so `Unboxed.hs` reconstructs the
+exact `E7004`/`E7005` diagnostic and original source span via `abortAt`.
+`OP_LOOP_BACK` enforces the constant step-limit boundary (`E7002`) once per
+iteration on the back-edge. Left-to-right argument and binary-operand
+evaluation snapshots mutable registers before side-effecting sub-expressions
+and checks `envDepth < callLimit` before inlining calls. Exactly one
+`IntValue PlatformSigned` is boxed per written outer binding on clean exit.
 
 ## Failures and negative logic
 
-Any unsupported syntax, non-platform integer kind (suffix widths, BigInt),
-float, index, member, record, call, effect, transfer, declaration, break/return
-or nested loop rejects the entire region at plan time and the boxed kernel runs
-instead; a runtime initialization mismatch (any binding not a platform `Int`)
-demotes to the boxed execution after the same admission checks. No source name,
-benchmark size, or trip count enables or steers the path. Failure diagnostics
-are produced by the same shared abort helpers with the original spans, so an
-aborting program sees byte-identical codes, messages and help.
+Shift operators (`<<`, `>>`) are not lowered into this VM; a region that contains one falls back, because the
+count must be checked and only the tagged VM checks it. Any unsupported syntax, non-platform integer kind (suffix widths, BigInt),
+float, index, member, record, effect, transfer, `break`/`return`, nested loop,
+recursive call beyond inline depth `4`, or call-depth boundary violation rejects
+the region at plan time and falls back to the boxed kernel or general
+evaluator; a runtime initialization mismatch (any outer binding not a platform
+`Int`) likewise falls back before executing any VM instruction. No source name,
+benchmark size, or trip count enables or steers the path.
 
 ## Dependencies and consumers
 
-Requires [[Eval Env]] spans and kind lookup, [[Eval Match]] literal decoding,
-[[Integer Literal]] kind names, [[Diagnostic Arithmetic]] for the shared
-`E7004`/`E7005` refusal text, [[Compile Time Limits]] for the iteration
-boundary, and GHC unboxed primops. Consumed only by [[Eval Loop Kernel]].
+Requires [[Eval Env]] spans, depth, and kind lookup, [[Eval Match]] literal
+decoding, [[Integer Literal]] kind names, [[Diagnostic Arithmetic]] for the
+shared `E7004`/`E7005` refusal text, [[Compile Time Limits]] for the iteration
+boundary, and `cbits/pudu_vm.c`. Consumed only by [[Eval Loop Kernel]].
 
 ## Grill Log
 

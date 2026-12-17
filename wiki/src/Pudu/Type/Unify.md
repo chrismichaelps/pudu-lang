@@ -41,7 +41,7 @@ The exported signatures are the module header's export list.
 - A mismatch whose two types differ only by a borrow names the operator that closes the gap: `*` to read the value, `&` to pass a reference. The language converts in neither direction on its own, so the reader has to know which way to write it.
 
 - Nominal types are equal by declaration identity and equal arguments; tuples, functions, and references are structural, matching [[architecture/SEMANTICS]].
-- `Never` unifies with every type, which is the rule it is given for unreachable control-flow joins, and the error type absorbs so one mistake never cascades.
+- `Never` unifies symmetrically in `unify` for unreachable control-flow joins, while directional `expect` enforces that a `Never` value fits any expected type but a declared `Never` admits only `Never` (recursing covariantly into `NominalType`, `AppliedType`, `TupleTypeValue`, `ReferenceTypeValue`, `RestrictedType`, and function returns, and contravariantly into function parameters). The error type absorbs so one mistake never cascades.
 - An absent annotation becomes a fresh inference variable rather than a default, because defaulting would decide something the reader did not write.
 - A type alias expands transparently; a declared generic parameter stays rigid inside the declaration that introduced it.
 - Diagnostics use the `E3xxx` family and name the expected type first, because that is the one the reader declared.
@@ -52,7 +52,7 @@ The exported signatures are the module header's export list.
 
 ### Linkage
 
-- **Requires:** [[Type Value]], [[Syntax Tree]], [[Diagnostic Model]].
+- **Requires:** [[Type Value]], [[Type Readable]], [[Syntax Tree]], [[Diagnostic Model]].
 - **Consumed by:** [[Type Check]].
 
 ## Algorithm
@@ -85,6 +85,7 @@ DEPTH 0.6 (MEDIUM). It keeps one concern out of [[Type Check]], which the delive
 ## Grill Log
 
 - **Q:** Why a separate module? **A:** Because the checking walk is already deep, and formation, unification, and state are independently testable concerns. _Rationale:_ the split follows a real seam rather than a line count alone. _Rejected:_ one large checker file.
+- **Q:** How are generated record names shown in a type mismatch? **A:** Through [[Readable]], as their fields. Refs #1173.
 
 ## Resolved Grill Log for #877 — Direct nullable loans
 

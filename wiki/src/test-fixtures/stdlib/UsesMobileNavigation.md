@@ -46,7 +46,7 @@ Checks, each comparing an exact word sequence or byte length:
 
 Depends on [[Std Mobile Navigation]], [[Std Mobile Events]], [[Std Mobile View]] and the byte-order helper of `Std.ByteOrder`. Consumer: the data spec [[Pudu Compiler Program Eval Data Spec]]. Its page-level counterpart is [[Native Pages Example]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Check the stream as words and bytes or as a summary? **A:** As words and bytes, because the host decodes the words. A length alone would pass a wrong instruction.
 - **Q:** Why check the stale pop and the stale dismissal? **A:** A report about a presentation the program no longer shows must change nothing, and the next update must restore the navigation the program holds.

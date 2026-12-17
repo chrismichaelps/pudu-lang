@@ -21,7 +21,7 @@ to its starting value and peak depth remains bounded. Also refuse initial marks,
 release independently; check skipped callbacks, exact error variants, cause order and absence
 of commands after failed rollback. Direct and packed execution must agree.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Count any positive result as success? **A:** No; every assertion is mandatory and the result is zero.
 - **Q:** Only inspect whether an error occurred? **A:** No; compare error values and command order.

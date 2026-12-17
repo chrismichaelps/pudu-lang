@@ -57,7 +57,7 @@ export fn timestamp(ticks: Int, scale: Int) -> Result[Timestamp, VideoError] {
 
 /// The time a frame begins, reduced to its smallest exact scale.
 export fn timeOfFrame(pace: &Rate, frame: Int) -> Result[Timestamp, VideoError] {
-  admittedRate(pace) ?
+  admittedRate(pace)?
   if frame < 0 {
     Err(NegativeFrame(frame))
   } else {
@@ -67,8 +67,8 @@ export fn timeOfFrame(pace: &Rate, frame: Int) -> Result[Timestamp, VideoError] 
 
 /// The frame being shown at a time: the last frame beginning at or before it.
 export fn frameAt(pace: &Rate, time: &Timestamp) -> Result[Int, VideoError] {
-  admittedRate(pace) ?
-  admittedTime(time) ?
+  admittedRate(pace)?
+  admittedTime(time)?
   let exact = time.ticks.toBigInt() * pace.frames.toBigInt() /
   (time.scale.toBigInt() * pace.seconds.toBigInt())
   Option.okOr(convertInteger[Int](exact), OutOfRange)
@@ -76,8 +76,8 @@ export fn frameAt(pace: &Rate, time: &Timestamp) -> Result[Int, VideoError] {
 
 /// Two timestamps added exactly, reduced.
 export fn add(first: &Timestamp, second: &Timestamp) -> Result[Timestamp, VideoError] {
-  admittedTime(first) ?
-  admittedTime(second) ?
+  admittedTime(first)?
+  admittedTime(second)?
   let numerator = first.ticks.toBigInt() * second.scale.toBigInt() +
   second.ticks.toBigInt() * first.scale.toBigInt()
   reduced(numerator, first.scale.toBigInt() * second.scale.toBigInt())
@@ -102,14 +102,14 @@ export fn track(pace: Rate) -> Track { Track{rate: pace, pictures: []} }
 /// positive duration, and match the size of the pictures already present, so a
 /// presenter never has to choose between two pictures for one instant.
 export fn appended(target: &Track, picture: Picture) -> Result[Track, VideoError] {
-  admittedTime(&picture.presentation) ?
-  admittedTime(&picture.duration) ?
+  admittedTime(&picture.presentation)?
+  admittedTime(&picture.duration)?
   let index = target.pictures.length()
   if picture.duration.ticks == 0 {
     Err(EmptyDuration(index))
   } else if index > 0 {
     let previous = target.pictures[index - 1]
-    let previousEnd = add(&previous.presentation, &previous.duration) ?
+    let previousEnd = add(&previous.presentation, &previous.duration)?
     if compare(&picture.presentation, &previousEnd) < 0 {
       Err(Overlapping(index))
     } else if previous.surface.size != picture.surface.size {
@@ -152,7 +152,7 @@ export fn pictureAt(target: &Track, time: &Timestamp) -> Option[Int] {
 /// The audio frame that plays at a video timestamp, so sound and picture are
 /// aligned by exact arithmetic rather than by two clocks drifting together.
 export fn audioFrameAt(time: &Timestamp, shape: &Audio.Format) -> Result[Int, VideoError] {
-  admittedTime(time) ?
+  admittedTime(time)?
   match Audio.framesAt(shape, time.ticks, time.scale) {
     case Ok(frame) => Ok(frame)
     case Err(reason) => Err(Sync(reason))
@@ -161,12 +161,12 @@ export fn audioFrameAt(time: &Timestamp, shape: &Audio.Format) -> Result[Int, Vi
 
 /// A rate built as a record rather than by `rate` is checked before it divides.
 fn admittedRate(pace: &Rate) -> Result[(), VideoError] {
-  rate(pace.frames, pace.seconds) ?
+  rate(pace.frames, pace.seconds)?
   Ok(())
 }
 
 fn admittedTime(time: &Timestamp) -> Result[(), VideoError] {
-  timestamp(time.ticks, time.scale) ?
+  timestamp(time.ticks, time.scale)?
   Ok(())
 }
 
@@ -179,8 +179,8 @@ fn reduced(numerator: BigInt, denominator: BigInt) -> Result[Timestamp, VideoErr
     b = rest
   }
   let divisor = if a == 0.toBigInt() { denominator } else { a }
-  let ticks = Option.okOr(convertInteger[Int](numerator / divisor), OutOfRange) ?
-  let scale = Option.okOr(convertInteger[Int](denominator / divisor), OutOfRange) ?
+  let ticks = Option.okOr(convertInteger[Int](numerator / divisor), OutOfRange)?
+  let scale = Option.okOr(convertInteger[Int](denominator / divisor), OutOfRange)?
   if scale > MAX_SCALE { Err(OutOfRange) } else { Ok(Timestamp{ticks: ticks, scale: scale}) }
 }
 

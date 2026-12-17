@@ -145,7 +145,7 @@ export fn control(config: &Config.Config, inputs: &Config.Inputs, installedBytes
 fn signedBeside(config: &Config.Config, path: Str, format: Str) -> Result[(), BundleError] {
   match config.linux.gpgKey {
     case Some(key) => {
-      Config.tool(format, "gpg", &["--batch", "--yes", "--armor", "--local-user", key, "--detach-sign", path]) ?
+      Config.tool(format, "gpg", &["--batch", "--yes", "--armor", "--local-user", key, "--detach-sign", path])?
       Ok(())
     }
     case None => Ok(())
@@ -165,8 +165,8 @@ export fn deb(config: &Config.Config, inputs: &Config.Inputs, out: Str) -> Resul
       ("data.tar.gz", Gzip.compress(&data, &Gzip.config()))
     ])
   let path = Path.join(out, "{Config.packageName(config)}_{config.version}_{debArch(inputs.arch)}.deb")
-  Config.writeFile(path, &package) ?
-  signedBeside(config, path, ".deb") ?
+  Config.writeFile(path, &package)?
+  signedBeside(config, path, ".deb")?
   Ok(path)
 }
 
@@ -197,15 +197,15 @@ export fn appImage(config: &Config.Config, inputs: &Config.Inputs, out: Str) -> 
         case Err(why) => { return Err(Config.WriteFailed(target, show(why))) }
       }
       case None => {
-        Config.writeFile(target, &entry.data) ?
-        if entry.mode == 493 { executableFile(target) ? }
+        Config.writeFile(target, &entry.data)?
+        if entry.mode == 493 { executableFile(target)? }
       }
     }
   }
   let run = Path.join(root, "AppRun")
-  Config.writeFile(run, &("#!/bin/sh\nHERE=\"$(dirname \"$(readlink -f \"$0\")\")\"\nexec \"$HERE/usr/lib/" + name + "/" + name + "\" \"$@\"\n").toBytes()) ?
-  executableFile(run) ?
-  Config.writeFile(Path.join(root, name + ".desktop"), &desktopEntry(config).toBytes()) ?
+  Config.writeFile(run, &("#!/bin/sh\nHERE=\"$(dirname \"$(readlink -f \"$0\")\")\"\nexec \"$HERE/usr/lib/" + name + "/" + name + "\" \"$@\"\n").toBytes())?
+  executableFile(run)?
+  Config.writeFile(Path.join(root, name + ".desktop"), &desktopEntry(config).toBytes())?
   let png = match inputs.iconPath {
     case Some(path) => path.endsWith(".png")
     case None => false
@@ -217,10 +217,10 @@ export fn appImage(config: &Config.Config, inputs: &Config.Inputs, out: Str) -> 
       case Err(_) => bytesOf([])
     }
   }
-  Config.writeFile(Path.join(root, name + ".png"), &icon) ?
+  Config.writeFile(Path.join(root, name + ".png"), &icon)?
   let image = Path.join(out, "{config.name}-{config.version}-{inputs.arch}.AppImage")
-  Config.tool("AppImage", "env", &["ARCH=" + inputs.arch, "appimagetool", "--no-appstream", root, image]) ?
+  Config.tool("AppImage", "env", &["ARCH=" + inputs.arch, "appimagetool", "--no-appstream", root, image])?
   let _ = Fs.removeTree(Path.join(out, ".pudu-appdir"))
-  signedBeside(config, image, "AppImage") ?
+  signedBeside(config, image, "AppImage")?
   Ok(image)
 }

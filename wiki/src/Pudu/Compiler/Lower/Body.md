@@ -90,7 +90,7 @@ inference, semantic rechecking and C emission are outside this module.
 
 ## Dependencies and consumers
 
-Requires [[Compiler Lower Control]], [[Compiler Lower State]], [[Compiler Lower Signature]], [[Frontend Syntax]],
+Requires [[Compiler Lower Control]], [[Compiler Lower State]], [[Compiler Lower Signature]], Frontend Syntax,
 [[Pudu Core]], and [[Integer Literal]]. Consumed by [[Compiler Lower]].
 
 ## Always-fitting conversions (#1004)
@@ -129,8 +129,7 @@ bindings and restores the caller's afterwards.
 
 ## Generic calls and stopping (#552)
 
-Resolved Grill Log: a call passes its callee's span to [[Compiler Lower
-Generic]], which names the function or its copy. A statement or result that
+Resolved Grill Log: a call passes its callee's span to [[Compiler Lower Generic]], which names the function or its copy. A statement or result that
 stops without a recorded refusal is refused as `this construct`, so no
 branch can drop code silently.
 
@@ -150,8 +149,7 @@ entry may return a function value.
 
 ## Arrays (#556)
 
-Resolved Grill Log: literals, indexing and array methods go to [[Compiler
-Lower Array]], and assignments pass through `takeReceiver`. Direct calls and
+Resolved Grill Log: literals, indexing and array methods go to [[Compiler Lower Array]], and assignments pass through `takeReceiver`. Direct calls and
 `print`/`display`/`show` moved to [[Compiler Lower Call]].
 
 ## Range indexing (#558)
@@ -214,6 +212,12 @@ handler once, before dispatch.
 ## Multi-index refusal (#534)
 
 A `MultiIndexExpression` that reaches lowering was never accepted by checking, which rewrites every accepted one into an `Std.Index` call; lowering refuses it, as the evaluators answer E7001. Resolved Grill Log: lowering a surviving multi-index directly would bypass the trait selection checking owns.
+
+## Index subscript lowering
+
+A call named `#index(target, key)` or `#setIndex(&mut target, key, item)`, which is what `[]` becomes on a type implementing Std.Index, lowers as the receiver's own `index` or `setIndex` method call. The method name is found through the const table `subscriptMembers`. `subscriptReceiver` strips the `&mut` from the target, because the method lends its own receiver.
+
+Resolved Grill Log: Why lower `#index` as a method call instead of a new primitive? The explicit method call already resolves the impl and lends the receiver for `setIndex`; the subscript is that call, so it takes the same path and cannot drift from it.
 
 ## Referenced by
 
@@ -496,8 +500,7 @@ Dispatch `bucketsOf`, `hashOf`, `mixHash`, `multiMapAdd` and `multiMapContains` 
 An async function answers the task of its body: its Core body is the lifted
 task, and nothing runs until an await. An async entry is awaited immediately,
 with a Result unwrapped into the entry's own answer and a failure printed or
-turned into the exit status. `async with scope` delegates to [[Compiler Lower
-Scope]], and every `return`, failure, `break` and `continue` joins the scopes
+turned into the exit status. `async with scope` delegates to [[Compiler Lower Scope]], and every `return`, failure, `break` and `continue` joins the scopes
 it leaves.
 
 Values widen to a `dynamic` expectation at every place a literal or operand is
@@ -511,8 +514,7 @@ callback lets an unrepresented initializer lower where it is read.
 
 ## Function-boundary split (#846)
 
-The entry and named-function shaping now live in [[Compiler Lower Function
-Body]]; this module passes `lowerExpression` and `lowerBlock` to it and keeps
+The entry and named-function shaping now live in [[Compiler Lower Function Body]]; this module passes `lowerExpression` and `lowerBlock` to it and keeps
 the single block/expression traversal. Resolved Grill Log: the traversal and
 the function boundary are separate responsibilities, so the split removes
 dispatch growth from this module instead of adding another concern. The module

@@ -22,7 +22,7 @@ export type Board = {
 /// round trips and, worse, three moments — a task completed between them would
 /// produce a page whose own numbers disagree.
 export fn board(db: &Database.Database) -> Result[Board, Tasks.StoreError] {
-  let tasks = Tasks.all(db) ?
+  let tasks = Tasks.all(db)?
   var done = 0
   for entry in tasks {
     if entry.done { done = done + 1 }

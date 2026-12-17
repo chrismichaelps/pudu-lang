@@ -24,6 +24,11 @@ No program prints a mixed hash: the seed differs between the interpreter
 and the native process. The corpus joins the existing differential and
 counted-allocation harnesses rather than adding a runner.
 
+## Grill Log
+
+- **Q:** Why does every store get independent handwritten output? **A:** A store's result is written by hand, so a shared mistake in the store cannot pass the check.
+- **Q:** Why are store refusals separate from module programs? **A:** A store refusal is a runtime outcome, and the module programs check the store across imports.
+
 ## Referenced by
 
 [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[Backend Module Programs]] · [[Native Indexed Stores]]

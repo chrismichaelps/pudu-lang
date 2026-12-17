@@ -45,6 +45,7 @@ typeShape written = case written of
   FunctionType async inputs result -> FunctionShape async (map recurse inputs) (recurse result)
   UnsafeType capabilities target -> UnsafeShape (map locatedValue capabilities) (recurse target)
   UnitType -> UnitShape
+  TemplateType _ -> InvalidShape
   InvalidType -> InvalidShape
  where
   recurse = typeShape . locatedValue

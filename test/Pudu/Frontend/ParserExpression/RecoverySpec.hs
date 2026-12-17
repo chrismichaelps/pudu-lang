@@ -8,6 +8,7 @@ module Pudu.Frontend.ParserExpression.RecoverySpec
   , testHostileConditionals
   , testRecovery
   , testReservedKeywords
+  , testFamiliarSyntaxGuidance
   ) where
 
 import Data.Text (Text)
@@ -29,6 +30,7 @@ recoveryProperties :: [(String, IO Property)]
 recoveryProperties =
   [ ("expression recovery emits exact diagnostics", testRecovery)
   , ("reserved keywords produce E1041 with guidance", testReservedKeywords)
+  , ("unsupported familiar syntax emits actionable guidance", testFamiliarSyntaxGuidance)
   , ("hostile postfix and binary chains share the nesting budget", testHostileChains)
   , ("hostile ambiguous tails share the nesting budget", testHostileAmbiguousTails)
   , ("hostile else-if chains share the nesting budget", testHostileConditionals)
@@ -87,6 +89,36 @@ testReservedKeywords = do
     , counterexample "spawn recovers without cascade" (resultKind spawnKw === EndOfFile)
     , counterexample "module recovers without cascade" (resultKind moduleKw === EndOfFile)
     , counterexample "mut recovers without cascade" (resultKind mutKw === EndOfFile)
+    ]
+
+testFamiliarSyntaxGuidance :: IO Property
+testFamiliarSyntaxGuidance = do
+  plusEq <- parse "x += 4"
+  inc <- parse "i++"
+  dec <- parse "i--"
+  tupleDot <- parse "t.0"
+  arrowLambda <- parse "(x) => x + 1"
+  subNeg <- parse "a - -b"
+  matchGuard <- parse "match v { case x if (x > 0) => x }"
+  pure $ conjoin
+    [ counterexample "compound assignment produces E1040" (codes plusEq === ["E1040"])
+    , counterexample "compound assignment help shows explicit update"
+        (helps plusEq === ["write the update explicitly, as in x = x + value"])
+    , counterexample "compound assignment consumes rhs without cascade" (resultKind plusEq === EndOfFile)
+    , counterexample "postfix ++ produces E1040" (codes inc === ["E1040"])
+    , counterexample "postfix ++ help shows explicit increment"
+        (helps inc === ["write the update explicitly, as in x = x + 1"])
+    , counterexample "postfix -- produces E1040" (codes dec === ["E1040"])
+    , counterexample "postfix -- help shows explicit decrement"
+        (helps dec === ["write the update explicitly, as in x = x - 1"])
+    , counterexample "tuple dot-index produces E1040" (codes tupleDot === ["E1040"])
+    , counterexample "tuple dot-index help points to brackets"
+        (helps tupleDot === ["write [0] instead of .0"])
+    , counterexample "arrow lambda produces E1040" (codes arrowLambda === ["E1040"])
+    , counterexample "arrow lambda help points to |x| and fn(x) =>"
+        (helps arrowLambda === ["write a function literal as |x| ... or fn(x) => ..."])
+    , counterexample "spaced subtraction of negated value stays valid" (codes subNeg === [])
+    , counterexample "match arm guard followed by => stays valid" (codes matchGuard === [])
     ]
 
 testHostileChains :: IO Property

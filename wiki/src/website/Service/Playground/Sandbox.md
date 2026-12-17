@@ -13,4 +13,12 @@ A `Native` submission is refused here before the sandbox starts unless the setti
 
 Resolved Grill Log: the sandbox exit status 125 means isolation was impossible and is reported as unavailable, never as the reader's failure.
 
-Resolved Grill Log (#1129): the native guard lives in the sandbox rather than the shell script because the runner owes the reader a sentence about what was refused and why; the script repeats it as defense in depth for callers that bypass this module.
+## Grill Log
+
+- **Q:** How is exit status 125 reported? **A:** As unavailable, because it means isolation was impossible, never as the reader's failure.
+- **Q:** Does a run keep its files after it finishes? **A:** No; the program's directory is removed, and the library's resolved directory is removed from every diagnostic.
+- **Q/A (#1129):** the native guard lives in the sandbox rather than the shell script because the runner owes the reader a sentence about what was refused and why; the script repeats it as defense in depth for callers that bypass this module.
+
+## Referenced by
+
+[[website Site]]

@@ -37,6 +37,9 @@ peekToken :: Parser Token
 peekKind :: Parser TokenKind
 peekStartsLine :: Parser Bool
 lookaheadKind :: Int -> Parser TokenKind
+lookaheadToken :: Int -> Parser Token
+inMatchGuard :: Parser Bool
+withMatchGuard :: Parser a -> Parser a
 isAtEnd :: Parser Bool
 advanceToken :: Parser Token
 matchKind :: (TokenKind -> Bool) -> Parser (Maybe Token)

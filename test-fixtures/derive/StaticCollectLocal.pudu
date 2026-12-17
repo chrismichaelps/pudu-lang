@@ -4,7 +4,7 @@ import Std.Meta
 
 trait Make { fn make() -> Result[Self, Str] }
 impl Make for Int { fn make() -> Result[Self, Str] = Ok(1) }
-impl [A: Make] Make for Option[A] { fn make() -> Result[Self, Str] = Ok(Some(A.make() ?)) }
+impl [A: Make] Make for Option[A] { fn make() -> Result[Self, Str] = Ok(Some(A.make()?)) }
 trait Inspect { fn inspect() -> Str }
 derive Inspect for T: Record {
   fn inspect() -> Str {

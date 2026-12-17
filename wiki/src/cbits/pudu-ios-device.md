@@ -50,7 +50,7 @@ static uint32_t pudu_link_code(nw_path_t path)
 
 Depends on Foundation (`NSLocale`, `NSTimeZone`, `NSString`), UIKit (`UIDevice`, `UIApplication`, `UIFontMetrics`), Network (`nw_path_monitor`, `nw_path_get_status`, `nw_path_uses_interface_type`), [[iOS Host Events]] for the queue, and [[pudu-ios-kinds]] for the instruction table. The Network framework joins the host frameworks declared in the toolchain. Included by [[iOS Host Adapter]]. Program side: [[Std Mobile Device]], [[Std Mobile Stream]] and [[Std Mobile Events]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does the model come from the simulator environment on the simulator? **A:** The machine name reports the host processor when the app runs in the simulator, so a program would read the wrong hardware. The environment value names the simulated device.
 - **Q:** Why does the monitor report only on a change of link kind? **A:** Path updates for the same interface kind carry no new information for the program. Reporting them would only wake the program.

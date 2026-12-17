@@ -21,6 +21,8 @@ The workflow path filters include `test/ios-app-builds.mjs`, `test/ios-foreign-a
 
 Build steps restore two caches before `cabal update`. The first holds the cabal store (`~/.local/state/cabal/store` and `~/.cabal/store`), keyed on the hashes of `*.cabal` and `cabal.project*`. The second holds `dist-newstyle`, keyed `ios-dist-<os>-<ref>-<sha>`, restoring from the same ref and then from `refs/heads/dev`. Recompilation is decided by source hashes, so only changed modules compile again.
 
+- The `cabal update` step retries after 20 seconds and then 60 seconds when the package index mirror refuses a request with 403. A third refusal fails the job. Signature checks on the index are unchanged.
+
 The run step sets `PUDU_IOS_BUILD_JOBS=2` and `PUDU_CC_TIMEOUT=600`. A hosted runner has few cores, two builds at a time keep the simulator responsive, and the C compiler gets time to finish.
 
 ## Resolved Grill Log
@@ -29,6 +31,7 @@ The run step sets `PUDU_IOS_BUILD_JOBS=2` and `PUDU_CC_TIMEOUT=600`. A hosted ru
 - Use a runner image whose default Xcode meets the floor in [[Native Platform Adoption]], and its installed simulator runtimes. An older Xcode or a missing runtime fails the job so every successful run proves the C foreign call executed.
 - Feature pushes run the gate before stacked pull requests target dev.
 - **Q:** Why 75 minutes? **A:** The device matrix (iPhone and iPad, with the capability run) exceeded 40 minutes on a contended hosted runner while every check passed; caching the cabal store and build tree removes most of the twelve-minute compile. _Rejected:_ dropping the iPad from CI.
+- **Q:** Why retry instead of continuing without the index? **A:** A stale or missing index could resolve different dependencies, so the job still fails after the third refusal.
 
 ## Referenced by
 

@@ -248,9 +248,9 @@ export fn mapResult[A, B, E](
   tree: &Tree[A],
   transform: fn(A) -> Result[B, E]
 ) -> Result[Tree[B], E] {
-  let here = transform(tree.value) ?
+  let here = transform(tree.value)?
   var out = []
-  for child in tree.children { out = out.push(mapResult(&child, transform) ?) }
+  for child in tree.children { out = out.push(mapResult(&child, transform)?) }
   Ok(Tree{value: here, children: out})
 }
 
@@ -296,9 +296,9 @@ export fn flatMap[A, B](tree: &Tree[A], grow: fn(A) -> Tree[B]) -> Tree[B] {
 /// The first absence is the answer, for the reason `mapResult` stops at the
 /// first failure: a tree missing a node is not the tree that was asked for.
 export fn mapOption[A, B](tree: &Tree[A], transform: fn(A) -> Option[B]) -> Option[Tree[B]] {
-  let here = transform(tree.value) ?
+  let here = transform(tree.value)?
   var out = []
-  for child in tree.children { out = out.push(mapOption(&child, transform) ?) }
+  for child in tree.children { out = out.push(mapOption(&child, transform)?) }
   Some(Tree{value: here, children: out})
 }
 
@@ -328,9 +328,9 @@ export fn unfoldResult[S, T, E](
   seed: S,
   grow: fn(S) -> Result[(T, Array[S]), E]
 ) -> Result[Tree[T], E] {
-  let step = grow(seed) ?
+  let step = grow(seed)?
   var out = []
-  for next in step[1] { out = out.push(unfoldResult(next, grow) ?) }
+  for next in step[1] { out = out.push(unfoldResult(next, grow)?) }
   Ok(Tree{value: step[0], children: out})
 }
 
@@ -382,7 +382,7 @@ fn pathFrom[T](
 /// What a breadcrumb trail is: the headings above the thing that was found,
 /// the found one last.
 export fn trailTo[T](tree: &Tree[T], holds: fn(T) -> Bool) -> Option[Array[T]] {
-  let path = pathTo(tree, holds) ?
+  let path = pathTo(tree, holds)?
   var out = [tree.value]
   var here = *tree
   for step in path {

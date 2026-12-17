@@ -2,6 +2,7 @@
 module Std.Graph
 
 import Std.Deque as Deque
+import Std.Heap as Heap
 import Std.List as List
 import Std.Map as Map
 import Std.MultiMap as MultiMap
@@ -56,6 +57,104 @@ export fn nodes[N: Ord](graph: &Graph[N]) -> Array[N] {
 
 /// How many nodes there are.
 export fn order[N: Ord](graph: &Graph[N]) -> Int { Set.size(&graph.nodes) }
+
+/// How many directed edges there are in the graph.
+@since("0.1.5")
+export fn edgeCount[N: Ord](graph: &Graph[N]) -> Int {
+  var total = 0
+  for from in nodes(graph) { total = total + neighbours(graph, from).length() }
+  total
+}
+
+/// The graph with one directed edge removed, leaving all nodes intact.
+@since("0.1.5")
+export fn removeEdge[N: Ord](graph: &Graph[N], from: N, to: N) -> Graph[N] {
+  var rebuilt = Graph{nodes: graph.nodes, edges: MultiMap.empty()}
+  for src in nodes(graph) {
+    for dst in neighbours(graph, src) {
+      if !(src == from && dst == to) {
+        rebuilt = Graph{nodes: rebuilt.nodes, edges: MultiMap.add(&rebuilt.edges, src, dst)}
+      }
+    }
+  }
+  rebuilt
+}
+
+/// The graph with a node and all incident edges removed.
+@since("0.1.5")
+export fn removeNode[N: Ord](graph: &Graph[N], node: N) -> Graph[N] {
+  var rebuilt = Graph{nodes: Set.remove(&graph.nodes, node), edges: MultiMap.empty()}
+  for src in nodes(&rebuilt) {
+    for dst in neighbours(graph, src) {
+      if dst != node {
+        rebuilt = Graph{nodes: rebuilt.nodes, edges: MultiMap.add(&rebuilt.edges, src, dst)}
+      }
+    }
+  }
+  rebuilt
+}
+
+/// A weighted directed graph with integer edge weights.
+@since("0.1.5")
+export type WeightedGraph[N] = { nodes: Set[N], edges: MultiMap.MultiMap[N, (N, Int)] }
+
+/// An empty weighted directed graph.
+@since("0.1.5")
+export fn weightedEmpty[N: Ord]() -> WeightedGraph[N] {
+  WeightedGraph{nodes: Set.empty(), edges: MultiMap.empty()}
+}
+
+/// Add a directed weighted edge from `from` to `to` with weight `weight`.
+@since("0.1.5")
+export fn addWeightedEdge[N: Ord](graph: &WeightedGraph[N], from: N, to: N, weight: Int) -> WeightedGraph[N] {
+  let known = Set.insert(&Set.insert(&graph.nodes, from), to)
+  WeightedGraph{nodes: known, edges: MultiMap.add(&graph.edges, from, (to, weight))}
+}
+
+/// A node waiting to be settled at a distance, ordered by distance and then by
+/// node, so equal distances leave the frontier in one fixed order.
+type Frontier[N] = { distance: Int, node: N }
+
+impl [N: Ord] Ord for Frontier[N] {
+  fn before(self: &Self, other: &Self) -> Bool {
+    if self.distance != other.distance { self.distance < other.distance } else { self.node.before(&other.node) }
+  }
+}
+
+/// Shortest path distances from `start` to all reachable nodes for non-negative
+/// edge weights (Dijkstra's algorithm).
+///
+/// The next node to settle comes off a heap of the distances found so far, so
+/// each step costs a heap removal rather than a scan of every node. A node is
+/// pushed again whenever a shorter distance to it is found; the stale entries
+/// left behind are skipped when they surface, because the node is already
+/// settled by then. Negative weights are ignored.
+@since("0.1.5")
+export fn dijkstra[N: Ord](graph: &WeightedGraph[N], start: N) -> Map[N, Int] {
+  var dist = Map.insert(&Map.empty(), start, 0)
+  var settled = Set.empty()
+  var frontier = Heap.one(Frontier{distance: 0, node: start})
+  while !Heap.isEmpty(&frontier) {
+    let Some(step) = Heap.pop(&frontier) else { return dist }
+    frontier = step[1]
+    let reached = step[0]
+    if !Set.contains(&settled, reached.node) {
+      settled = Set.insert(&settled, reached.node)
+      for edge in MultiMap.get(&graph.edges, reached.node) {
+        let candidate = reached.distance + edge[1]
+        let better = match Map.get(&dist, edge[0]) {
+          case None => true
+          case Some(current) => candidate < current
+        }
+        if edge[1] >= 0 && better {
+          dist = Map.insert(&dist, edge[0], candidate)
+          frontier = Heap.push(&frontier, Frontier{distance: candidate, node: edge[0]})
+        }
+      }
+    }
+  }
+  dist
+}
 
 /// The nodes an edge leads to from here.
 export fn neighbours[N: Ord](graph: &Graph[N], node: N) -> Array[N] {

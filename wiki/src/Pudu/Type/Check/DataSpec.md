@@ -40,6 +40,7 @@ Compile small complete Pudu modules or isolated expressions, then compare ordere
 
 - Qualified constructor patterns treat the qualifier as authoritative. A missing exported module constructor is `E3033`; a missing variant on a known type is `E3034`; neither may fall back to an unrelated bare constructor.
 - Positional and named-field patterns receive the same qualified-name protection.
+- A record is constructed through a type alias: plain, applied generic and generic aliases build their target; fields are checked against the alias's arguments (E3001), every field is required (E3008), and an alias of a non-record is E3007. Refs #1174.
 
 ## Depth
 

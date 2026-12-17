@@ -43,13 +43,21 @@ dependency diagnostic and the absence of published artifacts.
   header with no warnings, the archive defines `_pudu_program_run` and no
   `_main`; elsewhere this check reports an explicit skip.
 
+## Mobile shim selection (#1192)
+
+Property "mobile libraries carry the shims their program selects and no other".
+For every target whose SDK is present, it builds four selections of the marker
+set: none, the database marker only, the systems marker only, and both. Each
+archive must hold exactly the shim objects its selection names. Targets whose
+SDK is absent report an explicit skip, as the simulator check does.
+
 ## Dependencies and consumers
 
 [[Backend Native Target]], [[Backend Toolchain Library]], [[Backend Emit]],
 [[Compiler Frame Lowering]], [[Compiler Program]]. Consumed by
 [[Repository Test Runner]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** How do SDK diagnostics run on Linux CI? **A:** Scripted `xcrun` and
   environment control, as the host toolchain tests script `PUDU_CC`.

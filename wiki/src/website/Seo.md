@@ -41,3 +41,7 @@ stays one file while the catalogue remains below 50,000 URLs.
 
 Resolved Grill Log: metadata describes visible content, canonical URLs agree with the sitemap, and
 generated records—not request text—define indexable API pages.
+
+## Referenced by
+
+[[Website source]]

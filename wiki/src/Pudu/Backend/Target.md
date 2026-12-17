@@ -63,7 +63,9 @@ The TLS part is admitted on the iOS and Android library targets.
 `containers`, `text`. Consumed by [[Backend Toolchain Library]], [[Pudu CLI]]
 and [[Backend Native Target Tests]].
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does the mobile target catalogue read the environment? **A:** No. It is pure, with no process, path or environment access.
 
 - **Q:** Why refuse by runtime part rather than by source construct? **A:**
   The part set is exactly what the C would need; a construct list would have

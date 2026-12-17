@@ -14,7 +14,7 @@ it the platform's own layout. Each record has a pack function (a record box to
 its struct, text fields copied into the call's held copies after validation) and an unpack function (a struct to a new box through the record's
 constructor, prevalidated text fields copied out, temporaries released).
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Flatten nested records? **A:** Preserve each nested struct. The
   interpreter's libffi description now preserves the same tail padding (#863).

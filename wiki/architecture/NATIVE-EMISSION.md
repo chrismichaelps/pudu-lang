@@ -112,8 +112,7 @@ calls widen implementing values to their declared dynamic carriers.
 Array, map, set and store methods use the same projection for their
 arguments. A contextual set literal records its resolved member carrier
 before lowering. Dynamic method dispatch forwards an exclusive parameter
-named in a loaned position. [[Backend Abstraction Programs]] and [[Backend
-Mutable Loan Programs]] cover writeback, direct and stored calls, and
+named in a loaned position. [[Backend Abstraction Programs]] and [[Backend Mutable Loan Programs]] cover writeback, direct and stored calls, and
 keyed lookup after insertion.
 
 ## Dynamic control-flow carriers (#956)
@@ -121,8 +120,7 @@ keyed lookup after insertion.
 Loop exits use the checked result carrier of their lexical destination.
 Conditional and match results widen dynamic members inside the checked
 aggregate carrier. Named record and sum patterns on dynamic values first
-test the canonical owner, then match the payload. [[Backend Abstraction
-Programs]] and [[Backend Shape Programs]] cover labelled exits, nested
+test the canonical owner, then match the payload. [[Backend Abstraction Programs]] and [[Backend Shape Programs]] cover labelled exits, nested
 narrowing, guards, and same-named declarations across modules.
 
 ## Dynamic dispatch identity and transfers (#956)
@@ -130,8 +128,7 @@ narrowing, guards, and same-named declarations across modules.
 Dynamic method calls preserve the selected trait's canonical identity
 through checking, execution, and native lowering. The held type selects
 the owner independently of the variant tag. A receiver or argument
-that transfers control skips invocation and writeback. [[Backend Shape
-Programs]] and [[Backend Control Programs]] exercise both behaviors.
+that transfers control skips invocation and writeback. [[Backend Shape Programs]] and [[Backend Control Programs]] exercise both behaviors.
 
 ## Proven generic dynamic payloads (#956)
 
@@ -200,8 +197,7 @@ set probes with selected values.
 
 Internal async functions and stored async callables retain native
 input and result layouts. Await and scope joins use the selected
-payload, including failures carried back to the async entry. [[Backend
-Shape Programs]] covers deferred execution and selected child failures.
+payload, including failures carried back to the async entry. [[Backend Shape Programs]] covers deferred execution and selected child failures.
 Mutable loans use the native layout of the held place. Direct and
 indirect calls settle the ordinary result separately from loan finals
 and publish the finals in parameter order. [[Backend Shape Programs]]
@@ -210,12 +206,10 @@ also settles its physical layout from later writes, including a
 named mutable-loan final and changes through a nested field or element.
 Lifted and bound loan bodies can demand wider parameter layouts
 without changing the stored environment. Function copies retain stable
-body identities while their final layouts settle. [[Backend Shape
-Programs]] covers writeback into initially narrow places. Native
+body identities while their final layouts settle. [[Backend Shape Programs]] covers writeback into initially narrow places. Native
 text and byte receiver selection keeps the held layout for methods,
 bound methods and indexing. An absent member and an invalid index
-preserve their different evaluation order. [[Backend Rendering Callable
-Programs]] covers the selected access and diagnostics. Selected
+preserve their different evaluation order. [[Backend Rendering Callable Programs]] covers the selected access and diagnostics. Selected
 argument layouts, other intrinsic families and fixed external
 boundaries remain open.
 
@@ -298,8 +292,7 @@ Execution evidence is pending.
 
 Callbacks use the held callable profile to pass the supplied count
 and omitted slots. The default prologue reports a missing required
-parameter at invocation after earlier defaults. [[Compiler Lower
-Array Loop]] · [[Compiler Lower Default]]. Execution evidence is pending.
+parameter at invocation after earlier defaults. [[Compiler Lower Array Loop]] · [[Compiler Lower Default]]. Execution evidence is pending.
 
 ## Held declared method calls (#956)
 
@@ -313,8 +306,7 @@ argument effects. [[Compiler Lower Method]] · [[Compiler Lower Body]] ·
 
 Reading a member selects the held field or method at capture time.
 The method closure keeps the receiver and selected callable layout,
-and a missing member fails at the read. [[Compiler Lower Method
-Value]] · [[Backend Rendering Callable Programs]]. Execution evidence
+and a missing member fails at the read. [[Compiler Lower Method Value]] · [[Backend Rendering Callable Programs]]. Execution evidence
 is pending.
 
 ## Held builtin method values (#956)
@@ -323,9 +315,7 @@ A field or method read can select a builtin from the held receiver.
 Its closure uses that receiver's signature, including the checked
 result or accumulator fact for a generic traversal when available.
 When a saved method receives the wrong number of arguments, its
-own diagnostic follows all supplied argument effects. [[Compiler Lower
-Method Value]] · [[Compiler Lower Default]] · [[Backend Rendering
-Callable Programs]]. Native execution evidence is pending.
+own diagnostic follows all supplied argument effects. [[Compiler Lower Method Value]] · [[Compiler Lower Default]] · [[Backend Rendering Callable Programs]]. Native execution evidence is pending.
 
 An open `map` or `reduce` can be captured without a checked callable
 fact. A later indirect invocation, including through a traversal,
@@ -447,10 +437,7 @@ floor(20 × completed / total) filled cells. Broad areas have equal weight; chan
 this inventory can decrease the percentage. A 100% area count still requires the
 completion evidence matrix below before claiming full production coverage.
 
-[[Native Progress Generator]] derives the README marker block from this table;
-[[Native Progress Workflow]] refreshes it on every dev push, including PR merges.
 Update row states only with matching implementation and evidence in the same PR.
-[[Native Progress Tests]] rejects malformed inventory and ambiguous output markers.
 
 Resolved Grill Log: no subjective partial credit or test-count proxy. The count and
 denominator stay visible so readers can audit the coarse measure.
@@ -472,8 +459,7 @@ scope` joins, shared cells/locks/channels/threads, process and file services,
 binary64 math and packed lanes. [[Native Type Abstractions]] owns `dynamic`
 values, constructor parameters, static members through a type parameter,
 generic methods whose type arguments checking left to the call, and sequence
-patterns in `let`. [[Backend Host Programs]] and [[Backend Abstraction
-Programs]] hold the differential and counted-allocation corpus. [[Backend Service Programs]] holds the corpus for sockets, child programs,
+patterns in `let`. [[Backend Host Programs]] and [[Backend Abstraction Programs]] hold the differential and counted-allocation corpus. [[Backend Service Programs]] holds the corpus for sockets, child programs,
 compression, time, signals and TLS. Foreign functions stay refused at their
 written site.
 
@@ -688,16 +674,14 @@ endsWith, indexOf, spanOf, spanNotOf, drop, take, slice, repeat, reverse,
 escapeHtml and replace on Str receivers, evaluating arguments before the
 receiver as the evaluator does (#514). [[Native Text Methods]] implements
 them by scalar; drop/take/slice return views that retain the source, and
-E7004 refusals carry the evaluator's messages. Evidence: [[Backend Text
-Method Programs]] against hand-written answers and the interpreter, with
+E7004 refusals carry the evaluator's messages. Evidence: [[Backend Text Method Programs]] against hand-written answers and the interpreter, with
 counted-leak runs. Progress stays 4/14 (28%).
 
 ## Trim and case mapping (#517)
 
 [[Native Text Case]] reads its case and whitespace tables from the text
 library linked into pudu (text-2.1.4) when C is emitted, so native follows
-the interpreter's Unicode version by construction. [[Backend Text Case
-Tests]] compares every scalar and re-checks that the linked library has no
+the interpreter's Unicode version by construction. [[Backend Text Case Tests]] compares every scalar and re-checks that the linked library has no
 context rules. Progress stays 4/14 (28%).
 
 ## Char values (#518)
@@ -810,8 +794,7 @@ aggregates, transfers, failure provenance and borrows of reassigned variables.
 an implementation's own member, or the trait member it inherits with `Self`
 bound to the owner. A receiver's checked type picks the method; arguments run
 before the receiver, which is passed first. Str and Char keep their built-in
-members first, and `toText()` falls back to `display`. [[Backend Method
-Programs]] holds the evidence. Generic implementations and `&mut self` refuse.
+members first, and `toText()` falls back to `display`. [[Backend Method Programs]] holds the evidence. Generic implementations and `&mut self` refuse.
 
 ## Generics (#552)
 

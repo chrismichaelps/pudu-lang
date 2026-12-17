@@ -15,11 +15,11 @@ aliases: [pudu_ios_nodes.h, iOS Host Nodes]
 The shared vocabulary of the iOS host: the instruction codes and control kinds of the view stream, and the host's node table. The header is included by [[iOS Host Adapter]] and by every capability header that handles an instruction naming a node, so each instruction's handler sits beside its capability while the codes, kinds and table stay in one place. Its codes match [[Std Mobile Stream]]; its kinds match the kind table of the host.
 
 Entry points and state:
-- `PUDU_UI_*` instruction codes, `CREATE` (1) through `WAKE` (40), with the network codes `FETCH` (38), `CANCEL` (39) and `WAKE` (40) handled by [[pudu_ios_fetch.h]]. `PUDU_UI_INSTRUCTIONS` is 63, the bound of the instruction table. DEVICE (58), NETWORK (59) and AWAKE (60) follow STORE_REMOVE (57) in the same table (#983), and LOCATE (61) and TRACK (62) follow AWAKE (60) (#986).
+- `PUDU_UI_*` instruction codes, `CREATE` (1) through `WAKE` (40), with the network codes `FETCH` (38), `CANCEL` (39) and `WAKE` (40) handled by [[pudu_ios_fetch.h]]. `PUDU_UI_INSTRUCTIONS` is 213, the bound of the instruction table. DEVICE (58), NETWORK (59) and AWAKE (60) follow STORE_REMOVE (57) in the same table (#983), and LOCATE (61) and TRACK (62) follow AWAKE (60) (#986).
 - `PUDU_UI_*` control kinds, `LABEL` (1) through `ACTIVITY` (11). `PUDU_UI_KINDS` is 12, the bound of the kind table. Kind 0 is unused.
 - `pudu_arena`: flat contiguous C array of `pudu_node_slot` structs (`__strong UIView *view`, `uint32_t kind`, `uint32_t paint`, `uint32_t flags`, `uint64_t text_hash`, `uint32_t text_len`, `uint32_t style_code`) indexed directly by node id, with zero `NSNumber` boxing or `NSMutableArray` overhead. A removed or empty slot has `view == nil`.
 - `pudu_node_id(reader)`: reads one node id from the stream and returns it only when that node exists (`node < pudu_arena_cap && pudu_arena[node].view != nil`).
-- `pudu_node_view(node)` / `pudu_node_scrolls(node)`: O(1) direct C struct accessors for a live node's view and scroll status.
+- `pudu_node_view(node)` / `pudu_node_scrolls(node)`: direct C struct accessors for a live node's view and scroll status.
 - `pudu_nodes_snapshot()` / `pudu_kinds_snapshot()`: on-demand `NSArray` views used only by self-test helpers, never on the render hot path.
 
 ## Behavior
@@ -41,7 +41,7 @@ Entry points and state:
 
 Depends on UIKit for the node types, on [[iOS Host Stream]] for the reader, `pudu_word` and `pudu_stream_defect`, and on the instruction spelling of [[Std Mobile Stream]]. Included by [[iOS Host Adapter]], and by the capability headers [[pudu_ios_navigation.h]] and [[pudu_ios_refresh.h]], which read node ids and kinds for their own instructions. It is staged beside the host translation unit ([[Native Toolchain Host Sources]]) and listed in the Cabal source list ([[pudu-cabal]]).
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why move the codes and node table out of the host file? **A:** Capability headers need to read node ids and kinds for their own instructions; sharing them keeps each instruction's handler beside its capability and the host file under the size limit.
 - **Q:** Why do removed slots hold `NSNull` rather than being deleted? **A:** The node id is the index a later stream names. Keeping the slot lets a reference to a removed node be refused as never created, and lets CREATE reuse the same index.
@@ -73,3 +73,8 @@ PUDU_UI_FOLLOW (149) is dispatched to [[pudu-ios-system]]. The instruction bound
 ## Immersive mode (#1102)
 
 - `PUDU_UI_IMMERSIVE` is 151, the code of IMMERSIVE, dispatched to [[pudu-ios-system]]. `PUDU_UI_INSTRUCTIONS` is 152, so 151 is the last code of the table.
+
+## Text flow and covered scroll areas (#1193)
+
+- `PUDU_UI_TEXT_FLOW` is 211, the code of TEXT_FLOW, dispatched to `pudu_do_text_flow` of [[pudu-ios-essentials]]. `PUDU_UI_SCROLL_COVER` is 212, the code of SCROLL_COVER, dispatched to `pudu_do_scroll_cover` of [[pudu-ios-host]].
+- `PUDU_UI_INSTRUCTIONS` is 213, so 212 is the last code of the table. This is the current bound; the bounds in the sections above are the bounds at the time of each change.

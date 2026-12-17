@@ -9,8 +9,7 @@ aliases: [Backend Sum Programs]
 
 ## Purpose and interface
 
-Export sumSuccessPrograms and sumRefusalPrograms, run by [[Backend Native
-Tests]] and, for successes, [[Backend Text Leak Tests]].
+Export sumSuccessPrograms and sumRefusalPrograms, run by [[Backend Native Tests]] and, for successes, [[Backend Text Leak Tests]].
 
 ## Coverage
 
@@ -39,6 +38,10 @@ body and a `while let` subject.
 ## Referenced by
 
 [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[Native Emission Coverage]] · [[src/_MOC]]
+
+## Result entry success
+
+The "of a result" case answers `Ok(3)`, so it remains a success case: the value prints on standard output with status 0. A failing answer would now go to standard error with status 1 and belongs to the failure corpora (#1245).
 
 ## Refutable binding coverage
 

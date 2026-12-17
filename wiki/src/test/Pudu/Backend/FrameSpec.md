@@ -16,7 +16,7 @@ jump/call destinations exist. Passing these tests does not imply native dispatch
 Pin nested call destinations across two suspensions and outer-loop transfers
 inside while conditions and break operands against literal expected graphs.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Compare only with the pass itself? **A:** No; assert concrete ordering and destinations from independently constructed Core inputs.
 - **Q:** Skip checked input? **A:** No; reuse the native corpus without executing its pressure program.

@@ -17,7 +17,15 @@ function save() {
   writeFileSync(`${record}.next`, JSON.stringify(counts));
   renameSync(`${record}.next`, record);
 }
-const counts = { port: 0, profile: 0, limited: 0, revalidated: 0, photo: 0, slow: 0 };
+const counts = { port: 0, resets: 0, profile: 0, limited: 0, revalidated: 0, photo: 0, slow: 0 };
+
+/* SIGUSR2 starts the counts over for a relaunched app, so each launch attempt
+   is judged by its own requests; `resets` tells the test the signal landed. */
+process.on("SIGUSR2", () => {
+  for (const key of ["profile", "limited", "revalidated", "photo", "slow"]) counts[key] = 0;
+  counts.resets += 1;
+  save();
+});
 const photo = readFileSync(new URL("../website/public/assets/pudu-lang-icon-96.png", import.meta.url));
 
 const server = createServer((request, response) => {

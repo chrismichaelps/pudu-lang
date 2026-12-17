@@ -49,7 +49,7 @@ Exports:
 
 Depends on [[Std Mobile Stream]] for the LOCATE and TRACK instructions, and on the event decoders of [[Std Mobile Events]] for LOCATED. Consumers: [[Std Mobile View]], which carries the `Located(UInt32, Option[Location.Position])` case; the iOS host [[pudu-ios-location]]; the Android host [[PuduLocation]]; the fixture [[Uses Mobile Location]]; and the example [[Where Example]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why integer ten-millionths of a degree rather than floating degrees? **A:** The value is exact and identical on every platform, and it fits a signed 32-bit word, since longitude reaches at most 1,800,000,000. The resolution is about one centimeter, finer than any phone fix. _Rejected:_ floating degrees, whose encoding differs between hosts.
 - **Q:** Why must every locate request get an answer? **A:** A program that waits on a tag must always be released. No position is an answer, so the program can show that state instead of waiting.

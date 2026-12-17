@@ -15,3 +15,12 @@ or view decisions in command tooling.
 
 Renders through [[website App Static]] with the batch loggers of [[website App Logging]], whose events
 go to standard error so the response envelope on standard output stays intact.
+
+## Grill Log
+
+- **Q:** Does the render command duplicate routing or view decisions? **A:** No; it renders through the same application and Web.Routes used by the server and tests.
+- **Q:** Where do its log events go? **A:** To standard error, so the response envelope on standard output stays intact.
+
+## Referenced by
+
+[[website Site]]

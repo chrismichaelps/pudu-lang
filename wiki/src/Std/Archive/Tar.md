@@ -53,7 +53,7 @@ Decoding terminates when encountering two consecutive 512-byte blocks of zeroes 
   silently renames the file. _Rejected:_ GNU long-name headers, which other USTAR readers do not know.
 
 - **Q:** Why POSIX USTAR format over GNU or PAX formats?
-  **A:** USTAR is universally supported by `tar(1)`, standard Unix utilities, Go/Rust/Java/Python tar libraries, and requires no arbitrary extended headers for standard file paths.
+  **A:** USTAR is universally supported by `tar(1)`, standard Unix utilities, common tar readers, and requires no arbitrary extended headers for standard file paths.
 - **Q:** How is `Std.Archive.Tar` integrated with `Std.Compress.Gzip`?
   **A:** `Tar.writeArchive` emits pure `Bytes`, which is compressed by `Gzip.compress` to produce `.tar.gz`. Conversely, `Gzip.decompress` decompresses `.tar.gz` bytes directly into `Tar.readArchive`.
 

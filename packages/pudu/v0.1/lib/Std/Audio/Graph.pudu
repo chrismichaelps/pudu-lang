@@ -76,7 +76,7 @@ export fn render(
   start: Int,
   frames: Int
 ) -> Result[Audio.Pcm, GraphError] {
-  refused(Audio.format(shape.sampleRate, shape.channels)) ?
+  refused(Audio.format(shape.sampleRate, shape.channels))?
   if start < 0 {
     Err(Refused(Audio.NegativeFrames(start)))
   } else if start > MAX_POSITION {
@@ -86,7 +86,7 @@ export fn render(
   } else if frames > MAX_SLICE_FRAMES {
     Err(Refused(Audio.SliceTooLarge(frames, MAX_SLICE_FRAMES)))
   } else {
-    admitted(graph, shape, 0) ?
+    admitted(graph, shape, 0)?
     rendered(graph, shape, start, frames)
   }
 }
@@ -118,7 +118,7 @@ fn admitted(graph: &Node, shape: &Audio.Format, depth: Int) -> Result[(), GraphE
       onlyChild(&children, shape, depth)
     }
     case Mixed(children) => {
-      for child in children { admitted(&child, shape, depth + 1) ? }
+      for child in children { admitted(&child, shape, depth + 1)? }
       Ok(())
     }
     case Ramp(children, fromFrame, fromGain, toFrame, toGain) => {
@@ -149,19 +149,19 @@ fn rendered(
     case Clip(audio, offset) => clipped(&audio, shape, offset, start, frames)
     case Tone(wave, period, amplitude) => toned(wave, period, amplitude, shape, start, frames)
     case Gained(children, amount) => {
-      let inner = rendered(&children[0], shape, start, frames) ?
+      let inner = rendered(&children[0], shape, start, frames)?
       refused(Audio.gain(&inner, amount))
     }
     case Mixed(children) => {
-      var held = refused(Audio.silence(shape, frames)) ?
+      var held = refused(Audio.silence(shape, frames))?
       for child in children {
-        let inner = rendered(&child, shape, start, frames) ?
-        held = refused(Audio.mix(&held, &inner)) ?
+        let inner = rendered(&child, shape, start, frames)?
+        held = refused(Audio.mix(&held, &inner))?
       }
       Ok(held)
     }
     case Ramp(children, fromFrame, fromGain, toFrame, toGain) => {
-      let inner = rendered(&children[0], shape, start, frames) ?
+      let inner = rendered(&children[0], shape, start, frames)?
       ramped(&inner, start, fromFrame, fromGain, toFrame, toGain)
     }
   }
@@ -179,8 +179,8 @@ fn clipped(
   } else if start >= offset {
     refused(Audio.slice(audio, start - offset, frames))
   } else {
-    let lead = refused(Audio.silence(shape, offset - start)) ?
-    let body = refused(Audio.slice(audio, 0, frames - (offset - start))) ?
+    let lead = refused(Audio.silence(shape, offset - start))?
+    let body = refused(Audio.slice(audio, 0, frames - (offset - start)))?
     refused(Audio.append(&lead, &body))
   }
 }

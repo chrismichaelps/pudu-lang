@@ -15,6 +15,7 @@ import qualified Numeric
 import Pudu.DecimalLiteral (renderDecimal)
 import Pudu.IntegerLiteral (integerKindName)
 import Pudu.Eval.Value
+import Pudu.NumericMethod (numericMethodName)
 import Pudu.Eval.Foreign.Binding (DelegateBinding (..))
 
 {-| Render a value the way the session prints it. Strings and characters show
@@ -64,6 +65,7 @@ renderValue value = case value of
   ArrayMethodValue method _ -> "<array method " <> arrayMethodName method <> ">"
   StringMethodValue method _ -> "<text method " <> stringMethodName method <> ">"
   CharMethodValue method _ -> "<character method " <> charMethodName method <> ">"
+  NumericMethodValue method _ -> "<number method " <> numericMethodName method <> ">"
   BytesMethodValue method _ -> "<byte method " <> bytesMethodName method <> ">"
   BucketsMethodValue method _ -> "<store method " <> bucketsMethodName method <> ">"
   TextMethodValue _ -> "<method toText>"
@@ -140,6 +142,7 @@ valueKind value = case value of
   ArrayMethodValue _ _ -> "array method"
   StringMethodValue _ _ -> "text method"
   CharMethodValue _ _ -> "character method"
+  NumericMethodValue _ _ -> "number method"
   BytesMethodValue _ _ -> "byte method"
   BucketsMethodValue _ _ -> "store method"
   TextMethodValue _ -> "text method"

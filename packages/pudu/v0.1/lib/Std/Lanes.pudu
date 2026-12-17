@@ -10,13 +10,13 @@ export type Lanes = { bytes: Bytes }
 
 /// `length` copies of a value, or None for a negative length.
 export fn filled(length: Int, value: Float64) -> Option[Lanes] {
-  let bytes = lanesFill(length, value) ?
+  let bytes = lanesFill(length, value)?
   Some(Lanes{bytes})
 }
 
 /// `start + i * step` for i in 0..length, or None for a negative length.
 export fn ramp(length: Int, start: Float64, step: Float64) -> Option[Lanes] {
-  let bytes = lanesRamp(length, start, step) ?
+  let bytes = lanesRamp(length, start, step)?
   Some(Lanes{bytes})
 }
 
@@ -52,13 +52,13 @@ export fn get(lanes: &Lanes, index: Int) -> Option[Float64] {
 
 /// A copy with one value replaced, or None outside the lanes.
 export fn set(lanes: &Lanes, index: Int, value: Float64) -> Option[Lanes] {
-  let bytes = lanesSet(lanes.bytes, index, value) ?
+  let bytes = lanesSet(lanes.bytes, index, value)?
   Some(Lanes{bytes})
 }
 
 /// `length` values from `start`, or None when the range leaves the lanes.
 export fn slice(lanes: &Lanes, start: Int, length: Int) -> Option[Lanes] {
-  let bytes = lanesSlice(lanes.bytes, start, length) ?
+  let bytes = lanesSlice(lanes.bytes, start, length)?
   Some(Lanes{bytes})
 }
 
@@ -69,50 +69,50 @@ export fn concat(first: &Lanes, second: &Lanes) -> Lanes {
 
 /// The values at each index in order, or None for an index outside the lanes.
 export fn gather(lanes: &Lanes, indices: &Array[Int]) -> Option[Lanes] {
-  let bytes = lanesGather(lanes.bytes, *indices) ?
+  let bytes = lanesGather(lanes.bytes, *indices)?
   Some(Lanes{bytes})
 }
 
 /// A copy with `values[i]` written at `indices[i]`; a later index wins on repeats.
 /// None when the counts differ or an index is outside the lanes.
 export fn scatter(lanes: &Lanes, indices: &Array[Int], values: &Lanes) -> Option[Lanes] {
-  let bytes = lanesScatter(lanes.bytes, *indices, values.bytes) ?
+  let bytes = lanesScatter(lanes.bytes, *indices, values.bytes)?
   Some(Lanes{bytes})
 }
 
 /// Elementwise sum, or None when the counts differ.
 export fn add(left: &Lanes, right: &Lanes) -> Option[Lanes] {
-  let bytes = lanesAdd(left.bytes, right.bytes) ?
+  let bytes = lanesAdd(left.bytes, right.bytes)?
   Some(Lanes{bytes})
 }
 
 /// Elementwise difference, or None when the counts differ.
 export fn subtract(left: &Lanes, right: &Lanes) -> Option[Lanes] {
-  let bytes = lanesSub(left.bytes, right.bytes) ?
+  let bytes = lanesSub(left.bytes, right.bytes)?
   Some(Lanes{bytes})
 }
 
 /// Elementwise product, or None when the counts differ.
 export fn multiply(left: &Lanes, right: &Lanes) -> Option[Lanes] {
-  let bytes = lanesMul(left.bytes, right.bytes) ?
+  let bytes = lanesMul(left.bytes, right.bytes)?
   Some(Lanes{bytes})
 }
 
 /// Elementwise IEEE quotient, or None when the counts differ.
 export fn divide(left: &Lanes, right: &Lanes) -> Option[Lanes] {
-  let bytes = lanesDiv(left.bytes, right.bytes) ?
+  let bytes = lanesDiv(left.bytes, right.bytes)?
   Some(Lanes{bytes})
 }
 
 /// Elementwise smaller value, NaN losing to a number; None when the counts differ.
 export fn minimum(left: &Lanes, right: &Lanes) -> Option[Lanes] {
-  let bytes = lanesMin(left.bytes, right.bytes) ?
+  let bytes = lanesMin(left.bytes, right.bytes)?
   Some(Lanes{bytes})
 }
 
 /// Elementwise larger value, NaN losing to a number; None when the counts differ.
 export fn maximum(left: &Lanes, right: &Lanes) -> Option[Lanes] {
-  let bytes = lanesMax(left.bytes, right.bytes) ?
+  let bytes = lanesMax(left.bytes, right.bytes)?
   Some(Lanes{bytes})
 }
 
@@ -133,13 +133,13 @@ export fn clamp(lanes: &Lanes, low: Float64, high: Float64) -> Lanes {
 
 /// `y + factor * x` elementwise, or None when the counts differ.
 export fn axpy(y: &Lanes, factor: Float64, x: &Lanes) -> Option[Lanes] {
-  let bytes = lanesAxpy(y.bytes, factor, x.bytes) ?
+  let bytes = lanesAxpy(y.bytes, factor, x.bytes)?
   Some(Lanes{bytes})
 }
 
 /// `a * b + c` elementwise with two roundings, or None when the counts differ.
 export fn fma(a: &Lanes, b: &Lanes, c: &Lanes) -> Option[Lanes] {
-  let bytes = lanesFma(a.bytes, b.bytes, c.bytes) ?
+  let bytes = lanesFma(a.bytes, b.bytes, c.bytes)?
   Some(Lanes{bytes})
 }
 
@@ -186,7 +186,7 @@ export fn largest(lanes: &Lanes) -> Option[Float64] {
 /// Apply a column-major 3x4 affine matrix to x/y/z lanes; None unless the matrix has
 /// twelve entries and the lanes have equal counts.
 export fn affine3(matrix: &Array[Float64], xs: &Lanes, ys: &Lanes, zs: &Lanes) -> Option[(Lanes, Lanes, Lanes)] {
-  let (rx, ry, rz) = lanesAffine3(*matrix, xs.bytes, ys.bytes, zs.bytes) ?
+  let (rx, ry, rz) = lanesAffine3(*matrix, xs.bytes, ys.bytes, zs.bytes)?
   Some((Lanes{bytes: rx}, Lanes{bytes: ry}, Lanes{bytes: rz}))
 }
 
@@ -198,7 +198,7 @@ export fn overlapPairs(minX: &Lanes, maxX: &Lanes, minY: &Lanes, maxY: &Lanes, m
 
 /// `a` where `mask` is positive, else `b`; a NaN mask chooses `b`. None when counts differ.
 export fn select(mask: &Lanes, a: &Lanes, b: &Lanes) -> Option[Lanes] {
-  let bytes = lanesSelect(mask.bytes, a.bytes, b.bytes) ?
+  let bytes = lanesSelect(mask.bytes, a.bytes, b.bytes)?
   Some(Lanes{bytes})
 }
 
@@ -215,7 +215,7 @@ export fn positions(mask: &Lanes) -> Array[Int] {
 /// A copy with each value added at its index; repeats accumulate in order. None when the
 /// counts differ or an index is outside the lanes.
 export fn scatterAdd(lanes: &Lanes, indices: &Array[Int], values: &Lanes) -> Option[Lanes] {
-  let bytes = lanesScatterAdd(lanes.bytes, *indices, values.bytes) ?
+  let bytes = lanesScatterAdd(lanes.bytes, *indices, values.bytes)?
   Some(Lanes{bytes})
 }
 
@@ -232,7 +232,7 @@ export fn toInts(lanes: &Lanes) -> Option[Array[Int]] {
 /// Two equally long lanes alternated element by element, as interleaved stereo frames are.
 /// None when the counts differ.
 export fn interleave(first: &Lanes, second: &Lanes) -> Option[Lanes] {
-  let bytes = lanesInterleave(first.bytes, second.bytes) ?
+  let bytes = lanesInterleave(first.bytes, second.bytes)?
   Some(Lanes{bytes})
 }
 

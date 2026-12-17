@@ -50,7 +50,7 @@ const ACTIONS: Map[Str, ActionFactory] = mapOf([
         if values.length() == 1 && values[0] in TITLE_BARS { Some(["window", "{window}", "titlebar", values[0]]) } else { None }
       }),
     ("attention", fn(window: Int, values: &Array[Str]) -> Option[Array[Str]] {
-        let parsed = flagged(window, "attention", values) ?
+        let parsed = flagged(window, "attention", values)?
         Some(requestAttention(window, parsed[3] == "1"))
       }),
     ("badge", fn(window: Int, values: &Array[Str]) -> Option[Array[Str]] { if values.length() == 1 { Some(setBadge(window, values[0])) } else { None } }),
@@ -72,14 +72,14 @@ fn whole(text: Str) -> Option[Int] {
 
 fn pair(window: Int, verb: Str, values: &Array[Str]) -> Option[Array[Str]] {
   if values.length() != 2 { return None }
-  let first = whole(values[0]) ?
-  let second = whole(values[1]) ?
+  let first = whole(values[0])?
+  let second = whole(values[1])?
   Some(["window", "{window}", verb, "{first}", "{second}"])
 }
 
 fn flagged(window: Int, verb: Str, values: &Array[Str]) -> Option[Array[Str]] {
   if values.length() != 1 { return None }
-  let spelled = FLAGS.get(values[0].toLower()) ?
+  let spelled = FLAGS.get(values[0].toLower())?
   Some(["window", "{window}", verb, spelled])
 }
 

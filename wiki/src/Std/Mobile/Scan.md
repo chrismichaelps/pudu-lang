@@ -21,3 +21,7 @@ Opens the native camera barcode and QR code scanner for a selected set of symbol
 
 - **Q:** What should `scan(out, tag, [])` send?
   **A:** Resolved. An empty list defaults to `ALL_FORMATS` (`0x7Fu32`) so callers cannot accidentally request a scanner that accepts nothing.
+
+## Referenced by
+
+[[src/Std/_MOC]]

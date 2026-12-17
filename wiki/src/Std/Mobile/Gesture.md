@@ -53,7 +53,7 @@ Units of each value:
 
 Depends on no other Std Mobile module. Consumers: [[Std Mobile View]], which carries `Gesture.Kind` in `Recognizing` and `Gesture.Gesture` in `Gestured`; [[Std Mobile Stream]], which receives the mask; the host [[iOS Host Gesture]]; the example [[Native Showcase Example]]; and the fixture [[Uses Mobile Capabilities]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why fixed-point integers on the wire? **A:** Exact, platform-neutral values; no floating rounding crosses the boundary. The host rounds once, at its edge, and the program never sees a float.
 - **Q:** Why report phases rather than only the final value? **A:** A continuous gesture changes many times. The program needs to know when it began and when it ended, so that work started by a press can be cancelled or completed. _Rejected:_ one event per gesture at its end.

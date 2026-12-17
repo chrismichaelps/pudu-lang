@@ -83,7 +83,7 @@ unbound part, not the whole value. The borrowed fixtures borrow a value and
 then try to take a part of it, so the refusal is about the borrow and not
 about the borrower's own owner.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why both code-level and full-contract properties? **A:** The code
   list catches a new refusal appearing; the contract catches a refusal moving

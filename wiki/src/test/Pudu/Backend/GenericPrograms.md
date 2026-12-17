@@ -20,6 +20,11 @@ inside a default reached through a bound, each at its own source.
 [[Backend Module Programs]] runs them and [[Backend Text Leak Tests]] counts
 the successes' allocations.
 
+## Grill Log
+
+- **Q:** Why are generic successes compared with stdout? **A:** A generic that resolves to the wrong instance prints a different value, so the output is the check.
+- **Q:** Why are generic refusals a separate list? **A:** An unsatisfied constraint must refuse at compile time or run time, which is a separate outcome from a satisfied one.
+
 ## Referenced by
 
 [[Native Generics]] · [[Backend Module Programs]] · [[Backend Text Leak Tests]]

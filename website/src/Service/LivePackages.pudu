@@ -147,7 +147,7 @@ fn advanced(source: &Source.Source, project: &Packages.Project, newer: &Option[R
 
 /// Search facts come from the same release catalogue as the Docs tab.
 fn declarations(source: &Source.Source, path: Str, tag: Str) -> Option[Array[Packages.PublicDeclaration]] {
-  let catalog = Files.catalogue(source, path, tag) ?
+  let catalog = Files.catalogue(source, path, tag)?
   Some(catalog.entries.map(|entry| Packages.PublicDeclaration{moduleName: entry.moduleName, kind: entry.kind, name: entry.name, signature: entry.signature}))
 }
 
@@ -249,7 +249,7 @@ fn answerFor(answers: &Array[(Str, Option[Release.Releases])], path: Str) -> Opt
 
 /// The release the project's pages describe: its latest.
 fn newestRelease(project: &Packages.Project) -> Option[Packages.Release] {
-  let version = project.latest ?
+  let version = project.latest?
   let found = project.releases.filter(|release: Packages.Release| release.version == version)
   if found.isEmpty() { None } else { Some(found[0]) }
 }

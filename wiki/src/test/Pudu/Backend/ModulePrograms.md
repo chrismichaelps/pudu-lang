@@ -101,6 +101,11 @@ Includes [[Backend Bytes Programs]] in both lists.
 
 A function constant and an array of them are called through their values (#846).
 
+## Grill Log
+
+- **Q:** Why is a positional constructor retained through two import spellings? **A:** The same constructor can be imported two ways, and both spellings must produce the same value.
+- **Q:** Why is a constructor rendered by its bare tag? **A:** The rendering shows the tag alone, so the output does not depend on the import path.
+
 ## Referenced by
 
 [[Backend Native Tests]] · [[Native Emission Coverage]] · [[src/_MOC]]
@@ -172,3 +177,7 @@ The explicit output is 5.
 Resolved Grill Log. Exercise construction, matching, and the alias's
 canonical type through the existing whole-program conformance harness.
 [[Program Graph Spec]]
+
+## Numeric method programs (#1218)
+
+Built-in numeric method programs are checked by [[Backend Numeric Method Programs]], a separate corpus. This module corpus is unchanged by them.

@@ -109,12 +109,12 @@ export fn command[A: Decode + Describe, R: Encode + Describe](name: Str, handler
     result: R.describe(),
     message: None,
     run: fn(body: &Bytes, call: &Call) -> Result[Bytes, Failure] {
-      let json = argumentJson(body) ?
+      let json = argumentJson(body)?
       let arguments = match A.decode(&json) {
         case Ok(value) => value
         case Err(problem) => { return Err(decodeFailure(&problem)) }
       }
-      let answer = handler(arguments, call) ?
+      let answer = handler(arguments, call)?
       Ok(Json.encode(&answer.encode()).toBytes())
     }
   }
@@ -141,7 +141,7 @@ export fn query[R: Encode + Describe](name: Str, handler: fn(&Call) -> Result[R,
     result: R.describe(),
     message: None,
     run: fn(body: &Bytes, call: &Call) -> Result[Bytes, Failure] {
-      let answer = handler(call) ?
+      let answer = handler(call)?
       Ok(Json.encode(&answer.encode()).toBytes())
     }
   }
@@ -163,12 +163,12 @@ export fn streamCommand[A: Decode + Describe, M: Encode + Describe, R: Encode + 
         case Some(found) => found
         case None => { return Err(Failure{kind: InvalidArguments, message: "{call.command} streams; pass a channel", path: ""}) }
       }
-      let json = argumentJson(body) ?
+      let json = argumentJson(body)?
       let arguments = match A.decode(&json) {
         case Ok(value) => value
         case Err(problem) => { return Err(decodeFailure(&problem)) }
       }
-      let answer = handler(arguments, &Stream{view: call.view, id: id}, call) ?
+      let answer = handler(arguments, &Stream{view: call.view, id: id}, call)?
       Ok(Json.encode(&answer.encode()).toBytes())
     }
   }
@@ -187,13 +187,13 @@ fn checkedName(name: Str) -> Result[(), RegistryError] {
 export fn registry(commands: &Array[Command], events: &Array[EventKind]) -> Result[Registry, RegistryError] {
   var table: Map[Str, Command] = mapOf([])
   for held in *commands {
-    checkedName(held.name) ?
+    checkedName(held.name)?
     if table.get(held.name) != None { return Err(DuplicateName(held.name)) }
     table = table.insert(held.name, held)
   }
   var names: Set[Str] = setOf([])
   for held in *events {
-    checkedName(held.name) ?
+    checkedName(held.name)?
     if held.name in names { return Err(DuplicateName(held.name)) }
     names = names.insert(held.name)
   }

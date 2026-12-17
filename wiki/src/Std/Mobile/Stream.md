@@ -55,6 +55,8 @@ Exports:
 - `pageCount(out, node, count: UInt32) -> Array[UInt8]`: COUNT (43), the node and the page count.
 - `moment(out, node, mode: UInt32, seconds: Int64) -> Array[UInt8]`: MOMENT (44), the node, the mode code (0 day, 1 time, 2 day and time), then the seconds high word and low word.
 
+Also exported, named here without a separate entry: `CUSTOM_VIEW`, `progress`, `hitSlop`, `prefetchImage`, `imageTint`, `vibrate`, `printHtml`, `sensorWatch`, `scanCode`, `registerPush`, `gradient`, `scrollConfig`, `mapRegion`, `mediaSeek`, `mediaVolume`, `appInfo`, `screenCapture`, `cellular`, `systemUi`, `splashHide`, `appleAuth`, `saveToLibrary`, `imageEdit`, `videoThumb`, `watchHeading`, `geocode`, `reverseGeocode`, `bgTask`, `launchIntent`, `clipQuery`, `clipSetImage`, `torch`, `quickActions`, `speechListen`, `geofence`, `bleScan`, `nfcScan`, `iapQuery`, `iapPurchase`, `iapRestore`, `audioSession`, `audioRecord`, `diagQuery`, `liveProgress`, `keepAwake`, `contactsQuery`, `contactsAdd`, `contactsDelete`, `calendarQuery`, `calendarDelete`, `hapticPlay`, `localeQuery`, `fontLoad`, `netDetails`, `downloadFile`, `uploadFile`, `remindersQuery`, `remindersAdd`, `remindersComplete`, `pluginCall`, `customProp`, `netQuery`, `wsOpen`, `wsSend`, `wsClose`, `biometric`, `notify`, `screenCfg`, `permQuery`, `keychain`, `powerQuery`, `mediaPick`.
+
 ## Images (#973)
 
 - IMAGE (kind 22): an image node. Its CREATE is the kind word, as for the other kinds.
@@ -171,7 +173,7 @@ Exports:
 
 Depends on no other module. Consumers: [[Std Mobile View]], which calls these functions to build the stream of each mount and update, and [[Std Mobile Feedback]], which encodes alerts and haptics.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Add a separate scroll instruction? **A:** CREATE identifies the viewport as a kind. APPEND, INSERT and REMOVE maintain its child.
 
@@ -217,7 +219,7 @@ Depends on no other module. Consumers: [[Std Mobile View]], which calls these fu
 
 ## Referenced by
  · [[Viewer Example]] · [[pudu-ios-web]] · [[PuduWeb]]
-[[src/Std/_MOC]] · [[Std Mobile View]] · [[Std Mobile Theme]] · [[Std Mobile Control]] · [[Native Keyed Lists Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Refresh Delivery]] · [[Std Mobile Request]] · [[Std Mobile Input]]
+[[src/Std/_MOC]] · [[Std Mobile View]] · [[Std Mobile Theme]] · [[Std Mobile Control]] · [[Native Keyed Lists Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Refresh Delivery]] · [[Std Mobile Request]] · [[Std Mobile Input]] · [[Std Mobile Text]]
 
 ## Named accessibility actions
 
@@ -226,7 +228,7 @@ Depends on no other module. Consumers: [[Std Mobile View]], which calls these fu
 
 ## Allocation-free word encoding (#1104)
 
-- `words` and the private `words3` helper (used by `create`, `tag`, `append`, and `texted`) convert each byte inline with `Option.unwrapOr(convertInteger[UInt8](...), 0u8)`, which [[Compiler Lower Convert]] lowers without `Option` boxing, and `words3` avoids allocating a temporary 3-element `Array[UInt32]` on every 3-word instruction.
+- `words` and the private `words3` helper (used by `create`, `tag`, `append`, and `texted`) convert each byte inline with `Option.unwrapOr(convertIntegerUInt8, 0u8)`, which [[Compiler Lower Convert]] lowers without `Option` boxing, and `words3` avoids allocating a temporary 3-element `Array[UInt32]` on every 3-word instruction.
 - `signedWord`, `unsignedWord`, `narrowed`, and `count` likewise use `Option.unwrapOr(convertInteger[...], ...)` so integer conversions stay box-free.
 
 ## State restoration (#1098)
@@ -239,3 +241,11 @@ Depends on no other module. Consumers: [[Std Mobile View]], which calls these fu
 
 - IMMERSIVE (151): one flag word, 1 to hide the system bars and 0 to restore them. Writer `immersive(out, on: Bool)` writes the code 151, then the word 1 or 0. Any other word is a stream defect. The host keeps the mode until a later IMMERSIVE changes it.
 - The instruction bound is now 152. Code 151 is the last code.
+
+## Text flow and covered scroll areas (#1193)
+
+- TEXT_FLOW (211): the node, the line limit (`UInt32`, `0` for none), the ellipsis code (`0..3`: Clipped, Start, Middle, End), the strictness code (`0..3`: Automatic, Loose, Normal, Strict) and the break code (`0..1`: Characters, Phrases). Six words, 24 bytes in all. Writer `textFlow(out, node, lines, cut, strictness, breaks)`. The values come from [[Std Mobile Text]].
+- A cut above 3, a strictness above 3 or a break above 1 is a stream defect. A node that is not a label is refused with `set the text flow of a node that is not a label:`, and a limit past the signed 32-bit range is refused as well.
+- SCROLL_COVER (212): the node and the milli-points a header hides at the top, as one `UInt32`. Three words, 12 bytes. Writer `scrollCover(out, node, heightMilli)`. A node that is neither a scroll viewport nor a list is refused with `covered a node that does not scroll:`.
+- The instruction bound is now 213. Code 212 is the last code.
+- Both are written by the wrappers of [[Std Mobile View]] only, and only when their value changed.

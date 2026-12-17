@@ -77,8 +77,8 @@ fn initCommand(rest: &Array[Str]) -> Result[(), Str] {
   let identifier = optionOr("--identifier", "dev.pudu." + name.toLower().replace(" ", "-"))
   for (relative, content) in Template.files(name, identifier) {
     let path = Path.join(directory, relative)
-    Io.makeDirectory(Path.directoryOf(path)) ?
-    Io.write(path, content) ?
+    Io.makeDirectory(Path.directoryOf(path))?
+    Io.write(path, content)?
   }
   let _ = print("created {name} in {directory}; run `pudu desktop dev` there")
   Ok(())
@@ -104,21 +104,21 @@ fn forward(running: &Process.Started) -> () {
 }
 
 fn devCommand(rest: &Array[Str]) -> Result[(), Str] {
-  let config = configured() ?
-  let plan = Process.launch(compiler() ?, &["run", "--watch", config.entry])
+  let config = configured()?
+  let plan = Process.launch(compiler()?, &["run", "--watch", config.entry])
     .withVariable("PUDU_DESKTOP_DEV", "1")
     .withVariable("PUDU_DESKTOP_ASSETS", config.frontend)
-  let running = Process.begin(&plan) ?
+  let running = Process.begin(&plan)?
   forward(&running)
-  let status = Process.wait(&running) ?
+  let status = Process.wait(&running)?
   if status == 0 { Ok(()) } else { Err("the application exited with status {status}") }
 }
 
 fn typesCommand(rest: &Array[Str]) -> Result[(), Str] {
-  let config = configured() ?
+  let config = configured()?
   let target = optionOr("--out", Path.join(config.frontend, "pudu.ts"))
-  let plan = Process.launch(compiler() ?, &["run", config.entry]).withVariable("PUDU_DESKTOP_TYPES", target)
-  let finished = Process.runLaunch(&plan, "") ?
+  let plan = Process.launch(compiler()?, &["run", config.entry]).withVariable("PUDU_DESKTOP_TYPES", target)
+  let finished = Process.runLaunch(&plan, "")?
   if finished.status != 0 { return Err(Process.describe(&finished)) }
   let _ = print("wrote {target}")
   Ok(())
@@ -170,15 +170,15 @@ fn stripped(runtime: &Bytes, scratch: Str) -> Bytes {
 /// Build the entry into one executable under the output directory; answers its path.
 fn built(config: &Config.Config) -> Result[Str, Str] {
   let output = Path.join(config.out, Config.packageName(config))
-  Io.makeDirectory(config.out) ?
-  let finished = Process.run(compiler() ?, &["build", config.entry, "-o", output]) ?
+  Io.makeDirectory(config.out)?
+  let finished = Process.run(compiler()?, &["build", config.entry, "-o", output])?
   if finished.status != 0 { return Err(Process.describe(&finished)) }
   Ok(output)
 }
 
 fn buildCommand(rest: &Array[Str]) -> Result[(), Str] {
-  let config = configured() ?
-  let output = built(&config) ?
+  let config = configured()?
+  let output = built(&config)?
   let _ = print("built {output}")
   Ok(())
 }
@@ -197,25 +197,25 @@ fn signingKey() -> Result[Option[Sign.KeyPair], Str] {
     case Some(found) => found
     case None => { return Ok(None) }
   }
-  match Sign.decodeSecret(Io.read(path) ?) {
+  match Sign.decodeSecret(Io.read(path)?) {
     case Ok(pair) => Ok(Some(pair))
     case Err(problem) => Err(Sign.explain(&problem))
   }
 }
 
 fn bundleCommand(rest: &Array[Str]) -> Result[(), Str] {
-  let config = configured() ?
+  let config = configured()?
   let executablePath = match Env.option("--executable") {
     case Some(given) => given
-    case None => built(&config) ?
+    case None => built(&config)?
   }
-  let (runtime, program) = split(&ioStep(Io.readAllBytes(executablePath), executablePath) ?) ?
+  let (runtime, program) = split(&ioStep(Io.readAllBytes(executablePath), executablePath)?)?
   let assets = match Protocol.pack(config.frontend, config.keepSourceMaps) {
     case Ok(found) => found
     case Err(problem) => { return Err(Protocol.explain(&problem)) }
   }
   let icon = match config.icon {
-    case Some(path) => Some(ioStep(Io.readAllBytes(path), path) ?)
+    case Some(path) => Some(ioStep(Io.readAllBytes(path), path)?)
     case None => None
   }
   let inputs = Config.Inputs {
@@ -232,15 +232,15 @@ fn bundleCommand(rest: &Array[Str]) -> Result[(), Str] {
     case Err(problem) => { return Err(Config.explainBundle(&problem)) }
   }
   for held in produced { let _ = print("{held.target}: {held.path}") }
-  if let Some(pair) = signingKey() ? {
+  if let Some(pair) = signingKey()? {
     let platform = optionOr("--platform", hostPlatform())
     let archive = Bundle.updateArchive(&config, &inputs, platform, 1700000000)
     let packed = Path.join(Path.join(config.out, "updates"), "{Config.packageName(&config)}-{config.version}-{platform}-{inputs.arch}.tar.gz")
-    Io.makeDirectory(Path.directoryOf(packed)) ?
+    Io.makeDirectory(Path.directoryOf(packed))?
     let artifact = Gzip.compress(&archive, &Gzip.config())
-    ioStep(Io.writeAllBytes(packed, &artifact), packed) ?
-    ioStep(Io.writeAllBytes(packed.replace(".tar.gz", ".tar"), &archive), packed) ?
-    Io.write(packed + ".sig", Sign.encodeSignature(&pair.public, &Sign.sign(&pair, &artifact))) ?
+    ioStep(Io.writeAllBytes(packed, &artifact), packed)?
+    ioStep(Io.writeAllBytes(packed.replace(".tar.gz", ".tar"), &archive), packed)?
+    Io.write(packed + ".sig", Sign.encodeSignature(&pair.public, &Sign.sign(&pair, &artifact)))?
     let _ = print("update: {packed}")
   }
   Ok(())
@@ -253,7 +253,7 @@ fn keygenCommand(rest: &Array[Str]) -> Result[(), Str] {
     case Ok(found) => found
     case Err(problem) => { return Err(Sign.explain(&problem)) }
   }
-  Io.write(target, Sign.encodeSecret(&pair)) ?
+  Io.write(target, Sign.encodeSecret(&pair))?
   match Fs.setPermissions(target, &Fs.Permissions{readable: true, writable: true, executable: false, searchable: false}) {
     case Ok(_) => ()
     case Err(why) => { return Err(show(why)) }
@@ -269,29 +269,29 @@ fn signCommand(rest: &Array[Str]) -> Result[(), Str] {
     case None => { return Err("usage: pudu desktop sign <file> [--key path]") }
   }
   let keyPath = optionOr("--key", Env.variableOr("PUDU_DESKTOP_SIGNING_KEY", "pudu-desktop.key"))
-  let pair = match Sign.decodeSecret(Io.read(keyPath) ?) {
+  let pair = match Sign.decodeSecret(Io.read(keyPath)?) {
     case Ok(found) => found
     case Err(problem) => { return Err(Sign.explain(&problem)) }
   }
-  let content = ioStep(Io.readAllBytes(file), file) ?
-  Io.write(file + ".sig", Sign.encodeSignature(&pair.public, &Sign.sign(&pair, &content))) ?
+  let content = ioStep(Io.readAllBytes(file), file)?
+  Io.write(file + ".sig", Sign.encodeSignature(&pair.public, &Sign.sign(&pair, &content)))?
   let _ = print("signed {file}")
   Ok(())
 }
 
 fn deltaCommand(rest: &Array[Str]) -> Result[(), Str] {
   if rest.length() != 3 { return Err("usage: pudu desktop delta <old.tar> <new.tar> <patch>") }
-  let old = ioStep(Io.readAllBytes(rest[0]), rest[0]) ?
-  let new = ioStep(Io.readAllBytes(rest[1]), rest[1]) ?
+  let old = ioStep(Io.readAllBytes(rest[0]), rest[0])?
+  let new = ioStep(Io.readAllBytes(rest[1]), rest[1])?
   let patch = Delta.diff(&old, &new)
-  ioStep(Io.writeAllBytes(rest[2], &patch), rest[2]) ?
+  ioStep(Io.writeAllBytes(rest[2], &patch), rest[2])?
   let _ = print("{rest[2]}: {patch.length()} bytes for {new.length()}")
   Ok(())
 }
 
 fn manifestCommand(rest: &Array[Str]) -> Result[(), Str] {
-  let config = configured() ?
-  let pair = match signingKey() ? {
+  let config = configured()?
+  let pair = match signingKey()? {
     case Some(found) => found
     case None => { return Err("set PUDU_DESKTOP_SIGNING_KEY to the secret key file") }
   }
@@ -303,10 +303,10 @@ fn manifestCommand(rest: &Array[Str]) -> Result[(), Str] {
     case Some(found) => found
     case None => { return Err("--url names where the archive is published") }
   }
-  let artifact = ioStep(Io.readAllBytes(artifactPath), artifactPath) ?
+  let artifact = ioStep(Io.readAllBytes(artifactPath), artifactPath)?
   var patches: Array[Update.Patch] = []
   if let Some(patchPath) = Env.option("--patch") {
-    let patch = ioStep(Io.readAllBytes(patchPath), patchPath) ?
+    let patch = ioStep(Io.readAllBytes(patchPath), patchPath)?
     patches = patches.push(Update.Patch {
         from: optionOr("--from", ""),
         url: optionOr("--patch-url", ""),
@@ -323,7 +323,7 @@ fn manifestCommand(rest: &Array[Str]) -> Result[(), Str] {
   let entry = Update.manifestEntry(&pair, url, &artifact, &patches)
   let text = Update.manifest(config.version, optionOr("--notes", ""), "", &track, &[(platform, entry)])
   match Env.option("--out") {
-    case Some(target) => Io.write(target, text) ?
+    case Some(target) => Io.write(target, text)?
     case None => { let _ = print(text) }
   }
   Ok(())

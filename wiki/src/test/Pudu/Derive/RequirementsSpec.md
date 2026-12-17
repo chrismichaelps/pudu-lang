@@ -38,3 +38,7 @@ inference does not mutate caller assumptions. Duplicate requirements collapse.
 
 Requires [[Type Trait Proof]], [[Trait Evidence Matching]] and [[Type Env]].
 Referenced by [[src/_MOC]] · [[Repository Test Runner]] · [[Pudu Test Cabal Manifest]].
+
+## Referenced by
+
+[[Module Map]] · [[Pudu Test Cabal Manifest]] · [[Repository Test Runner]] · [[Test Suite Map]]

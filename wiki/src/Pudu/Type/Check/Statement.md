@@ -29,10 +29,11 @@ data StatementNeeds = StatementNeeds
   , statementFunction    :: FunctionRole -> DeclaredTypes -> [Text] -> [(Text, [Type])] -> Maybe NominalId -> Function -> Checker ()
   }
 
-checkBlock        :: StatementNeeds -> DeclaredTypes -> [Text] -> Located Block -> Checker Type
-checkAgainst      :: StatementNeeds -> DeclaredTypes -> [Text] -> Type -> Located Expression -> Checker Type
-checkBlockAgainst :: StatementNeeds -> DeclaredTypes -> [Text] -> Type -> Located Block -> Checker Type
-checkMember       :: StatementNeeds -> DeclaredTypes -> [Text] -> [(Text, [Type])] -> Maybe NominalId -> Located Function -> Checker ()
+checkBlock          :: StatementNeeds -> DeclaredTypes -> [Text] -> Located Block -> Checker Type
+checkDiscardedBlock :: StatementNeeds -> DeclaredTypes -> [Text] -> Located Block -> Checker Type
+checkAgainst        :: StatementNeeds -> DeclaredTypes -> [Text] -> Type -> Located Expression -> Checker Type
+checkBlockAgainst   :: StatementNeeds -> DeclaredTypes -> [Text] -> Type -> Located Block -> Checker Type
+checkMember         :: StatementNeeds -> DeclaredTypes -> [Text] -> [(Text, [Type])] -> Maybe NominalId -> Located Function -> Checker ()
 ```
 
 ### Governance
@@ -57,6 +58,7 @@ checkMember       :: StatementNeeds -> DeclaredTypes -> [Text] -> [(Text, [Type]
   anything else is left to inference.
 - A pushed expectation reaches both present ordinary `if` branches only when
   else exists. A no-else `if` falls back to inference and unifies its unit result
+- A bare `return` checks `UnitTypeValue` against the enclosing return type via `expect`, so `return` in a `-> Never` (or non-unit) function is refused with `E3001`.
   against the expectation; the discarded then value receives no dynamic widening.
 - A pushed expectation reaches both present `if let` branches. A form without `else` falls back to
   ordinary inference so its required unit result is still checked. Its subject is read through a borrow as for
@@ -170,3 +172,18 @@ type records its expected collection carrier and checks each member
 against that type, as an array literal does. Preserve ordinary inference
 when no dynamic expectation exists and retain the empty-set diagnostic
 when the member type cannot be inferred.
+
+## Discarded block results (#1145)
+
+`checkDiscardedBlock` checks a block whose trailing result expression nothing
+reads — a `for`, `while`, `while let`, or `loop` body, or the only branch of
+an `if` / `if let` without `else`. Its trailing expression runs
+`reportDiscardedResult` inside the block's scope so a discarded non-mutating
+collection call (such as `xs.push(n)`) reports `W3002` the same way a
+standalone statement does.
+
+Resolved Grill Log: check inside the block's own scope rather than after
+`checkBlock` returns, because `reportDiscardedResult` re-checks the receiver
+and names bound inside the block must still be in scope. Rejected: warning on
+every pure trailing expression (`W3004`) inside discarded blocks, which would
+flag deliberate unit-discarding `if` blocks.

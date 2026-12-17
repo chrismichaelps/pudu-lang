@@ -86,6 +86,7 @@ typeText home (Located _ written) = case written of
     (if async then "async " else "") <> "fn(" <> commaSeparated (map (typeText home) inputs) <> ") -> " <> typeText home result
   UnsafeType capabilities target -> "unsafe(" <> capabilityList capabilities <> ") " <> typeText home target
   UnitType -> "()"
+  TemplateType _ -> "_"
   InvalidType -> "_"
 
 capabilityList :: [Located Capability] -> Text

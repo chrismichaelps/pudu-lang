@@ -15,7 +15,7 @@ aliases: [Std Desktop Ipc]
 
 Typed calls between the frontend and the program. `command(name, handler)` makes a `Command` from a
 handler `fn(A, &Call) -> Result[R, Failure]` whose argument decodes from JSON and whose result
-encodes to it; `rawCommand` takes and answers `Bytes`; `query` takes no arguments; `streamCommand` also receives a `Stream[M]` it `post`s messages to. `event[T](name)` declares an event the program
+encodes to it; `rawCommand` takes and answers `Bytes`; `query` takes no arguments; `streamCommand` also receives a `Stream[M]` it `post`s messages to. `eventT` declares an event the program
 emits. `registry(commands, events)` validates them; `dispatch` answers one bridge request;
 `emit`/`emitTo` build the records that deliver an event; `post` and `finish` drive a `Stream[M]`;
 `typescript(registry)` writes the frontend module.

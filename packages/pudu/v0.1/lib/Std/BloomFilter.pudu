@@ -2,7 +2,6 @@
 module Std.BloomFilter
 
 import Std.Bytes as Bytes
-import Std.List as List
 import Std.Math.Float as Float
 
 /// An immutable space-efficient probabilistic set filter.
@@ -27,50 +26,13 @@ fn toInt(x: UInt64) -> Int {
   }
 }
 
-fn floatToInt(x: Float) -> Int {
-  if x <= 0.0 { return 0 }
-  var n = x
-  var step = 1
-  var fStep = 1.0
-  while fStep * 2.0 <= n {
-    step = step * 2
-    fStep = fStep * 2.0
+/// The non-negative whole part of a float, nought for a negative or
+/// non-finite one.
+fn wholePart(x: Float) -> Int {
+  match Float.toInt(x) {
+    case Some(whole) => if whole < 0 { 0 } else { whole }
+    case None => 0
   }
-  var result = 0
-  while step >= 1 {
-    if fStep <= n {
-      result = result + step
-      n = n - fStep
-    }
-    step = step / 2
-    fStep = fStep / 2.0
-  }
-  result
-}
-
-fn intToFloat(x: Int) -> Float {
-  if x == 0 { return 0.0 }
-  if x < 0 { return -intToFloat(-x) }
-  var remaining = x
-  var result = 0.0
-  var base = 1.0
-  while remaining > 0 {
-    let digit = remaining % 10
-    var d = 0.0
-    if digit == 1 { d = 1.0 }
-      else if digit == 2 { d = 2.0 }
-      else if digit == 3 { d = 3.0 }
-      else if digit == 4 { d = 4.0 }
-      else if digit == 5 { d = 5.0 }
-      else if digit == 6 { d = 6.0 }
-      else if digit == 7 { d = 7.0 }
-      else if digit == 8 { d = 8.0 }
-      else if digit == 9 { d = 9.0 }
-    result = result + d * base
-    base = base * 10.0
-    remaining = remaining / 10
-  }
-  result
 }
 
 fn popCount64(x: UInt64) -> Int {
@@ -109,8 +71,9 @@ fn hashPair(bytes: &Bytes) -> (UInt64, UInt64) {
   h2 = h2 ^ (h2 >> 30)
   h2 = h2 &* 13787848793156543929u64
   h2 = h2 ^ (h2 >> 27)
-  if h2 == 0u64 { h2 = 1u64 }
-  (h1, h2)
+  // An odd step shares no factor with a power-of-two bit count, so the probes
+  // of one item stay distinct there; an even step would revisit positions.
+  (h1, h2 | 1u64)
 }
 
 /// Constructs a raw BloomFilter with specified bit capacity and hash function count.
@@ -136,16 +99,16 @@ export fn create(numBits: Int, numHashes: Int) -> BloomFilter {
 export fn optimal(expectedItems: Int, falsePositiveRate: Float) -> BloomFilter {
   let n = if expectedItems <= 0 { 1 } else { expectedItems }
   let p = if falsePositiveRate <= 0.0 { 0.0000001 } else if falsePositiveRate >= 1.0 { 0.5 } else { falsePositiveRate }
-  let fnVal = intToFloat(n)
+  let fnVal = Float.fromInt(n)
   let lnP = match Float.ln(p) {
     case Some(val) => val
     case None => -4.60517
   }
   let fM = Float.ceil(-(fnVal * lnP) / 0.4804530139182014)
-  var mInt = floatToInt(fM)
+  var mInt = wholePart(fM)
   if mInt < 64 { mInt = 64 }
-  let fK = Float.round((intToFloat(mInt) / fnVal) * 0.6931471805599453)
-  var kInt = floatToInt(fK)
+  let fK = Float.round((Float.fromInt(mInt) / fnVal) * 0.6931471805599453)
+  var kInt = wholePart(fK)
   if kInt < 1 { kInt = 1 }
   if kInt > 30 { kInt = 30 }
   create(mInt, kInt)
@@ -159,22 +122,26 @@ export fn insertBytes(filter: &BloomFilter, item: &Bytes) -> BloomFilter {
   let m = toUInt64(filter.bitCapacity)
   let k = filter.hashCount
   var newWords = filter.words
+  var fresh = false
   var i = 0
   while i < k {
     let uI = toUInt64(i)
     let pos = toInt((h1 &+ uI &* h2) % m)
     let wordIdx = pos >> 6
-    let bitPos = pos & 63
-    let mask = 1u64 << bitPos
-    let cur = newWords[wordIdx]
-    newWords = List.set(&newWords, wordIdx, cur | mask)
+    let mask = 1u64 << (pos & 63)
+    if (newWords[wordIdx] & mask) == 0u64 {
+      newWords[wordIdx] = newWords[wordIdx] | mask
+      fresh = true
+    }
     i = i + 1
   }
+  // An item whose every bit was already set is counted as seen before: the
+  // count is of distinct items, give or take the false positives.
   BloomFilter {
     words: newWords,
     bitCapacity: filter.bitCapacity,
     hashCount: filter.hashCount,
-    itemCount: filter.itemCount + 1
+    itemCount: if fresh { filter.itemCount + 1 } else { filter.itemCount }
   }
 }
 
@@ -270,14 +237,14 @@ export fn estimatedCount(filter: &BloomFilter) -> Int {
   if setBits == 0 { return 0 }
   let m = filter.bitCapacity
   if setBits >= m { return filter.itemCount }
-  let fM = intToFloat(m)
-  let fK = intToFloat(filter.hashCount)
-  let fX = intToFloat(setBits)
+  let fM = Float.fromInt(m)
+  let fK = Float.fromInt(filter.hashCount)
+  let fX = Float.fromInt(setBits)
   let ratio = 1.0 - (fX / fM)
   if ratio <= 0.000001 { return filter.itemCount }
   match Float.ln(ratio) {
     case Some(l) => {
-      let est = floatToInt(Float.round(-(fM / fK) * l))
+      let est = wholePart(Float.round(-(fM / fK) * l))
       if est < 0 { 0 } else { est }
     }
     case None => filter.itemCount

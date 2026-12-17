@@ -20,7 +20,9 @@ from the module's frame operations before emitting their helpers.
 - `callbackOperation`, `callbackTrampolines`, and `callbackNeeds` supply
   the generated operations, helpers, and runtime dependencies.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Where does a trampoline get its registration context? **A:** From the call's token. The trampoline uses that context to look up the generation before entering Pudu.
 
 A trampoline address is fixed by its typed callback owner. A registration
 context comes from the call's token. The trampoline uses that context to

@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "pudu": {
+      "command": ["pudu", "lsp"],
+      "rootIndicationFileNames": ["pudu.toml"],
+      "highlightingModeRegex": "^Pudu$"
+    }
+  }
+}

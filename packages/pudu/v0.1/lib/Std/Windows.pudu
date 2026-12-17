@@ -1,0 +1,156 @@
+@since("0.1.5")
+module Std.Windows
+
+import Std.C.Types as CTypes
+import Std.C.Types {RawPtr}
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError, Errno, Unavailable}
+
+/// Win32 `MEM_COMMIT` allocation flag.
+export const MEM_COMMIT: UInt32 = 4096u32
+
+/// Win32 `MEM_RESERVE` allocation flag.
+export const MEM_RESERVE: UInt32 = 8192u32
+
+/// Win32 `MEM_RELEASE` deallocation flag.
+export const MEM_RELEASE: UInt32 = 32768u32
+
+/// Win32 `PAGE_READONLY` protection flag.
+export const PAGE_READONLY: UInt32 = 2u32
+
+/// Win32 `PAGE_READWRITE` protection flag.
+export const PAGE_READWRITE: UInt32 = 4u32
+
+/// Win32 `PAGE_EXECUTE_READ` protection flag.
+export const PAGE_EXECUTE_READ: UInt32 = 32u32
+
+/// Whether Win32 native interfaces are available on this host.
+export fn isAvailable() -> Bool {
+  unsafe(foreign) {
+    Sys.winAvailable() != 0i32
+  }
+}
+
+/// Reserve or commit virtual memory pages via Win32 `VirtualAlloc`. Release only with `virtualFree`.
+export fn virtualAlloc(addr: RawPtr, size: Int, allocType: UInt32, protect: UInt32) -> Result[RawPtr, SysError] {
+  unsafe(foreign) {
+    if Sys.winAvailable() == 0i32 {
+      Err(Unavailable("Win32 VirtualAlloc"))
+    } else {
+      let p = Sys.winVirtualAlloc(addr.address, Sys.intToI64(size), allocType, protect)
+      if p == 0u64 {
+        Err(Errno(Sys.u32ToInt(Sys.winGetLastError()), "VirtualAlloc failed"))
+      } else {
+        Ok(CTypes.fromAddr(p))
+      }
+    }
+  }
+}
+
+/// Release virtual memory pages via Win32 `VirtualFree`.
+export fn virtualFree(addr: RawPtr, size: Int, freeType: UInt32) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.winAvailable() == 0i32 {
+      Err(Unavailable("Win32 VirtualFree"))
+    } else {
+      if Sys.winVirtualFree(addr.address, Sys.intToI64(size), freeType) == 0i32 {
+        Err(Errno(Sys.u32ToInt(Sys.winGetLastError()), "VirtualFree failed"))
+      } else {
+        Ok(())
+      }
+    }
+  }
+}
+
+/// Change virtual memory page protection via Win32 `VirtualProtect`, returning the previous protection flags.
+export fn virtualProtect(addr: RawPtr, size: Int, newProtect: UInt32) -> Result[UInt32, SysError] {
+  unsafe(foreign) {
+    if Sys.winAvailable() == 0i32 {
+      Err(Unavailable("Win32 VirtualProtect"))
+    } else {
+      let (ok, oldProtect) = Sys.winVirtualProtect(addr.address, Sys.intToI64(size), newProtect)
+      if ok == 0i32 {
+        Err(Errno(Sys.u32ToInt(Sys.winGetLastError()), "VirtualProtect failed"))
+      } else {
+        Ok(oldProtect)
+      }
+    }
+  }
+}
+
+/// Read the calling thread's Win32 error code via `GetLastError`.
+export fn getLastError() -> Result[UInt32, SysError] {
+  unsafe(foreign) {
+    if Sys.winAvailable() == 0i32 { Err(Unavailable("Win32 GetLastError")) } else { Ok(Sys.winGetLastError()) }
+  }
+}
+
+/// Return the current Windows process ID via `GetCurrentProcessId`.
+export fn getCurrentProcessId() -> Result[UInt32, SysError] {
+  unsafe(foreign) {
+    if Sys.winAvailable() == 0i32 { Err(Unavailable("Win32 GetCurrentProcessId")) } else { Ok(Sys.winGetPid()) }
+  }
+}
+
+/// Load a DLL module via Win32 `LoadLibraryA`.
+export fn loadLibrary(name: Str) -> Result[RawPtr, SysError] {
+  unsafe(foreign) {
+    if Sys.winAvailable() == 0i32 {
+      Err(Unavailable("Win32 LoadLibraryA"))
+    } else {
+      let h = Sys.winLoadLibrary(name)
+      if h == 0u64 { Err(Errno(Sys.u32ToInt(Sys.winGetLastError()), "LoadLibraryA failed")) } else { Ok(CTypes.fromAddr(h)) }
+    }
+  }
+}
+
+/// Resolve an exported symbol from a DLL handle via Win32 `GetProcAddress`.
+export fn getProcAddress(handle: RawPtr, symbol: Str) -> Result[RawPtr, SysError] {
+  unsafe(foreign) {
+    if Sys.winAvailable() == 0i32 {
+      Err(Unavailable("Win32 GetProcAddress"))
+    } else {
+      let p = Sys.winGetProcAddress(handle.address, symbol)
+      if p == 0u64 { Err(Errno(Sys.u32ToInt(Sys.winGetLastError()), "GetProcAddress failed")) } else { Ok(CTypes.fromAddr(p)) }
+    }
+  }
+}
+
+/// Unload a DLL handle via Win32 `FreeLibrary`.
+export fn freeLibrary(handle: RawPtr) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.winAvailable() == 0i32 {
+      Err(Unavailable("Win32 FreeLibrary"))
+    } else {
+      if Sys.winFreeLibrary(handle.address) == 0i32 {
+        Err(Errno(Sys.u32ToInt(Sys.winGetLastError()), "FreeLibrary failed"))
+      } else {
+        Ok(())
+      }
+    }
+  }
+}
+
+/// Read the high-resolution Win32 performance counter via `QueryPerformanceCounter`.
+export fn queryPerformanceCounter() -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.winAvailable() == 0i32 {
+      Err(Unavailable("Win32 QueryPerformanceCounter"))
+    } else {
+      let v = Sys.winQpc()
+      if v < 0i64 { Err(Errno(Sys.u32ToInt(Sys.winGetLastError()), "QueryPerformanceCounter failed")) } else { Ok(Sys.i64ToInt(v)) }
+    }
+  }
+}
+
+/// Read the Win32 performance counter frequency in ticks per second via `QueryPerformanceFrequency`.
+export fn queryPerformanceFrequency() -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.winAvailable() == 0i32 {
+      Err(Unavailable("Win32 QueryPerformanceFrequency"))
+    } else {
+      let v = Sys.winQpf()
+      if v < 0i64 { Err(Errno(Sys.u32ToInt(Sys.winGetLastError()), "QueryPerformanceFrequency failed")) } else { Ok(Sys.i64ToInt(v)) }
+    }
+  }
+}

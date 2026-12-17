@@ -35,6 +35,13 @@ LowerState/optional CoreExpression-and-type result.
 [[Compiler Lower Types]] · [[Compiler Lower Control]] · [[Compiler Lower State]] ·
 [[Compiler Lower Scalar]] · [[Core IR]] · [[Native Shared References]]
 
+## Grill Log
+
+- **Q:** Why is a Never operand's transfer kept rather than dropped?
+  **A:** Borrowing itself cannot fail, but taking the value to borrow may already transfer control or report a diagnostic, so the operand's provenance is kept as the call's transfer.
+- **Q:** Why does a specialized copy read through its reference unchanged?
+  **A:** A copy may hold a concrete layout other than the checked one, and reading through the reference passes that carrier on as it is.
+
 ## Referenced by
 
 [[Native Shared References]] · [[Compiler Lower Scalar]]

@@ -146,8 +146,9 @@ import Pudu.Source (Span)
 import Pudu.IntegerLiteral (fitsIntegerType)
 import Pudu.Type.Frontier (splitSince, splitBetween)
 import Pudu.Type.Implementation (ImplementationRule)
+import Pudu.Type.Readable (readableTypeWith)
 import Pudu.Type.Value
-  ( ProviderSelection (..), OwnerSelection (..), NominalId (..), Scheme (..), Type (..), TypeVar (..), integerType, nominalKey, nominalName, renderType )
+  ( ProviderSelection (..), OwnerSelection (..), NominalId (..), Scheme (..), Type (..), TypeVar (..), integerType, nominalKey, nominalName )
 
 {-| @Type.Env.Declared — what the module's declarations contribute.
 
@@ -755,8 +756,9 @@ finalizeIntegerConstraint constraint = do
     _ -> nonInteger spanValue variable selected
  where
   nonInteger spanValue variable selected = do
+    selectedText <- readableTypeWith lookupField selected
     report "E3001" spanValue
-      ("expected " <> renderType selected <> ", found Int")
+      ("expected " <> selectedText <> ", found Int")
       (Just "change the value, or change the declared type it must match")
     setVariable variable ErrorType
 

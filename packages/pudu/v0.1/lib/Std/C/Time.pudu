@@ -1,0 +1,39 @@
+@since("0.1.5")
+module Std.C.Time
+
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError}
+
+/// Current calendar time in seconds since the Unix epoch via ISO C `time`.
+export fn time() -> Int {
+  unsafe(foreign) {
+    Sys.i64ToInt(Sys.cTime())
+  }
+}
+
+/// Processor clock ticks consumed by the program via ISO C `clock`.
+export fn clock() -> Int {
+  unsafe(foreign) {
+    Sys.i64ToInt(Sys.cClock())
+  }
+}
+
+/// Host `CLOCKS_PER_SEC` tick frequency.
+export fn clocksPerSec() -> Int {
+  unsafe(foreign) {
+    Sys.i64ToInt(Sys.cClocksPerSec())
+  }
+}
+
+/// Difference in seconds between two epoch timestamps (`end - start`).
+export fn difftime(endSec: Int, startSec: Int) -> Int {
+  endSec - startSec
+}
+
+/// High-resolution UTC timestamp in nanoseconds via ISO C11/C23 `timespec_get`.
+export fn timespecUtcNanos() -> Result[Int, SysError] {
+  unsafe(foreign) {
+    let ns = Sys.cTimespecUtcNs()
+    if ns < 0i64 { Err(Sys.lastErrno()) } else { Ok(Sys.i64ToInt(ns)) }
+  }
+}

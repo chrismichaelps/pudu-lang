@@ -39,3 +39,12 @@ A general Markdown engine was rejected; the documentation needs a known subset,
 and a parser that accepts everything also accepts raw HTML, which would reopen escaping. The parser
 reads each line once and closes pending paragraphs, lists, and quotations when a line of another
 kind arrives.
+
+## Grill Log
+
+- **Q:** Which Markdown forms does the documentation subset accept? **A:** Headings, paragraphs, fenced code with a language, lists, quotations, pipe tables with a separator row, and rules; anything else is outside the subset.
+- **Q:** Is the first level-one heading kept in the article body? **A:** No; it becomes the page title shown above the article rather than a block.
+
+## Referenced by
+
+[[website Site]]

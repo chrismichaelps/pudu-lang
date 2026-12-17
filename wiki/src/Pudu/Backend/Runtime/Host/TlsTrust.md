@@ -12,7 +12,9 @@ OpenSSL keeps the handshake and socket. The callback checks the configured
 DNS name or IP against the leaf and asks the mobile platform to validate
 the certificate chain. Its result becomes OpenSSL's verification result.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** How does iOS verify a server certificate chain? **A:** It creates a Security trust object from the received chain and checks the server policy with network fetching disabled.
 
 - iOS creates a Security trust object from the received chain and checks the
   server policy with network fetching disabled.

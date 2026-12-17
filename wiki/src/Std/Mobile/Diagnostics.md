@@ -15,3 +15,7 @@ Queries native device thermal state (`Nominal | Fair | Serious | Critical`), fre
 
 - **Q:** Why report disk and memory in megabytes inside the payload string?
   **A:** Resolved. Integer megabytes avoid 32-bit overflow on 1 TB devices while keeping the wire payload compact and human-readable (`"freeDiskMb\ttotalRamMb"`).
+
+## Referenced by
+
+[[src/Std/_MOC]]

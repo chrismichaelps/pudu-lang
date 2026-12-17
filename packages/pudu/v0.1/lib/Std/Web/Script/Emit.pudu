@@ -91,8 +91,8 @@ fn emitParams(out: Array[Str], params: &Array[T.Pattern]) -> Array[Str] {
 fn emitMember(out: Array[Str], name: Str, optional: Bool) -> Array[Str] {
   let dot = if optional { "?." } else { "." }
   if Text.isIdentifierName(name) || Text.isPrivateName(name) { out.push(dot).push(name) }
-    else if optional { out.push("?.[").push(Text.quote(name)).push("]") }
-    else { out.push("[").push(Text.quote(name)).push("]") }
+  else if optional { out.push("?.[").push(Text.quote(name)).push("]") }
+  else { out.push("[").push(Text.quote(name)).push("]") }
 }
 
 fn emitTemplate(out: Array[Str], chunks: &Array[Str], values: &Array[T.Expr]) -> Array[Str] {
@@ -187,7 +187,7 @@ fn emitExpr(out: Array[Str], expr: &T.Expr) -> Array[Str] {
     case T.UnaryNot(inner) => emitExpr(out.push("!("), &inner).push(")")
     case T.Update(op, inner, prefix) =>
     if prefix { emitExpr(out.push("(").push(Text.update(op)), &inner).push(")") }
-      else { emitExpr(out.push("("), &inner).push(Text.update(op)).push(")") }
+    else { emitExpr(out.push("("), &inner).push(Text.update(op)).push(")") }
     case T.AssignTo(op, target, value) => emitExpr(emitExpr(out.push("("), &target).push(Text.assignment(op)), &value).push(")")
     case T.Ternary(c, t, f) => emitExpr(emitExpr(emitExpr(out.push("("), &c).push(" ? "), &t).push(" : "), &f).push(")")
     case T.Sequence(items) => emitList(out.push("("), &items).push(")")
@@ -337,8 +337,8 @@ fn emitStmt(out: Array[Str], stmt: &T.Stmt) -> Array[Str] {
       let tried = emitBody(out.push("try"), &body)
       // A try needs a catch or a finally, so an empty catch is left out only beside a finally.
       let caught = if errName.isEmpty() && onError.isEmpty() && !always.isEmpty() { tried }
-        else if errName.isEmpty() { emitBody(tried.push("catch"), &onError) }
-        else { emitBody(tried.push("catch(").push(Text.binding(errName, "error name")).push(")"), &onError) }
+      else if errName.isEmpty() { emitBody(tried.push("catch"), &onError) }
+      else { emitBody(tried.push("catch(").push(Text.binding(errName, "error name")).push(")"), &onError) }
       if always.isEmpty() { caught } else { emitBody(caught.push("finally"), &always) }
     }
     case T.ThrowStmt(value) => emitExpr(out.push("throw "), &value).push(";")

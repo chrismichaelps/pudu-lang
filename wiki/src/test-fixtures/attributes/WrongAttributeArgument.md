@@ -22,6 +22,10 @@ export fn main() -> Int { 0 }
 
 Expected: one `E3105` diagnostic at `1`, expecting a `Str` argument.
 
+## Grill Log
+
+- **Q:** Why check an attribute argument against its declared kind at the use? **A:** `@json` takes the key as text, so an integer is refused at the argument with `E3105`, before any derive reads it.
+
 ## Referenced by
 
 [[Type Check Attribute]] · [[Declared Attributes Delivery]] · [[Program Attribute Spec]]

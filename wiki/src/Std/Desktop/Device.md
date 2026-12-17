@@ -39,3 +39,12 @@ Exports:
 ## Dependencies and consumers
 
 Uses [[Std Env]] and [[Std Path]]. Consumed by [[Std Desktop Storage]] and desktop applications.
+
+## Grill Log
+
+- **Q:** How is the locale reported?
+  **A:** Normalized to a BCP 47 tag, and the time zone falls back to `"UTC"` when none is configured.
+
+## Referenced by
+
+[[src/Std/_MOC]]

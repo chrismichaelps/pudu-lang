@@ -7,16 +7,18 @@ aliases: [Native Diagnostic Contracts]
 ---
 # Native Diagnostic Contracts
 
-Export nativeRefusal, toolchainNotFound, toolchainInvocationFailed,
-toolchainTimedOut, toolchainRejected and toolchainPublishFailed. They own
-E6001 through E6006 respectively and return ordinary Diagnostic errors with
+Export nativeRefusal, toolchainNotFound, toolchainWrongTarget,
+toolchainInvocationFailed, toolchainTimedOut, toolchainRejected and
+toolchainPublishFailed. They own E6001 through E6006, and toolchainWrongTarget
+shares E6002 with toolchainNotFound. They return ordinary Diagnostic errors with
 the caller's source span. No native command or process execution is added.
 
-E6001 names the unsupported construct; E6002 names the compiler search;
-E6003 preserves the start failure; E6004 reports the wait bound in seconds;
-E6005 preserves the caller-supplied captured output; E6006 preserves the
-publication failure. E6001/E6002/E6004/E6005 carry actionable help. None adds
-related spans. This projects the existing completion branch's wording.
+E6001 names the unsupported construct; E6002 names the compiler search, or a
+chosen compiler that does not build for the target; E6003 preserves the start
+failure; E6004 reports the wait bound in seconds; E6005 preserves the
+caller-supplied captured output; E6006 preserves the publication failure.
+E6001/E6002/E6004/E6005 carry actionable help. None adds related spans. This
+projects the existing completion branch's wording.
 
 ## Resolved Grill Log
 
@@ -51,6 +53,7 @@ other diagnostic.
 ```haskell
 nativeRefusal :: Span -> Text -> Diagnostic            -- E6001
 toolchainNotFound :: Span -> Text -> Diagnostic        -- E6002
+toolchainWrongTarget :: Span -> Text -> Text -> Text -> Diagnostic -- E6002
 toolchainInvocationFailed :: Span -> Text -> Diagnostic -- E6003
 toolchainTimedOut :: Span -> Int -> Diagnostic         -- E6004
 toolchainRejected :: Span -> Text -> Diagnostic        -- E6005
@@ -62,7 +65,10 @@ Message contracts:
 - `E6001` — `the native backend does not support <construct> yet`, help gives `pudu run`
   and points to the reported construct as the place to adapt the source.
 - `E6002` — the C compiler could not be found, naming what was searched
-  (`PUDU_CC` or `cc`) and how to point at one.
+  (`PUDU_CC` or `cc`) and how to point at one. For a chosen compiler
+  (`toolchainWrongTarget`), the message names the compiler and the triple it does
+  not build for, followed by the probe's output; help names the triple and
+  offers unsetting `PUDU_CC`.
 - `E6003` — the compiler could not be started, with the operating system's
   reason.
 - `E6004` — the compiler did not finish within the bounded wait, naming the
@@ -93,9 +99,7 @@ Message contracts:
 
 ## Dependencies and consumers
 
-Requires [[Diagnostic Model]] and [[Source]] spans. Consumed by [[Compiler
-Lower]] and the `pudu build --native` path in [[Pudu CLI]]. [[Backend
-Runtime]] prints byte-compatible text for `E7004`/`E7005`, but those codes
+Requires [[Diagnostic Model]] and [[Source]] spans. Consumed by [[Compiler Lower]] and the `pudu build --native` path in [[Pudu CLI]]. [[Backend Runtime]] prints byte-compatible text for `E7004`/`E7005`, but those codes
 belong to [[Diagnostic Arithmetic]], not here.
 
 ## Grill Log

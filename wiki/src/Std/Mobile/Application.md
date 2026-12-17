@@ -11,3 +11,7 @@ Queries native application bundle metadata (`CFBundleIdentifier`, `CFBundleShort
 
 - **Q:** What delimiter separates the four metadata fields?
   **A:** Resolved. Tab-separated (`bundleId\tversion\tbuild\tname`), matching `View.Dirs` and `View.Localized`.
+
+## Referenced by
+
+[[src/Std/_MOC]]

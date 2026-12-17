@@ -9,8 +9,7 @@ aliases: [Backend Tuple Programs]
 
 ## Purpose and interface
 
-Export tupleSuccessPrograms and tupleRefusalPrograms, run by [[Backend Native
-Tests]] and, for successes, [[Backend Text Leak Tests]].
+Export tupleSuccessPrograms and tupleRefusalPrograms, run by [[Backend Native Tests]] and, for successes, [[Backend Text Leak Tests]].
 
 ## Coverage
 

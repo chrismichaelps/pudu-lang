@@ -49,7 +49,7 @@ static void remove(int place, String key)
 
 Depends on `android.content.SharedPreferences`, `android.security.keystore.KeyGenParameterSpec` and `KeyProperties`, `android.util.Base64`, and the `javax.crypto` cipher classes. Called by [[PuduBridge]]; the activity is [[PuduActivity]]. Its iOS counterpart is [[pudu-ios-storage]]. Program side: [[Std Mobile Storage]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why AES-GCM with a Keystore key rather than a password? **A:** The key is held by the platform and never exported, so the application holds no secret of its own that could be read from its files. GCM authenticates the ciphertext, so a changed entry is unreadable rather than wrong.
 - **Q:** Why store the nonce with the ciphertext? **A:** The nonce is not secret but must be unique per encryption. Keeping it beside the value means one entry holds everything needed to decrypt it, and no second file must stay in step with the first.
@@ -58,4 +58,4 @@ Depends on `android.content.SharedPreferences`, `android.security.keystore.KeyGe
 
 ## Referenced by
 
-[[src/android/org/pudu/_MOC]] · [[PuduBridge]] · [[PuduActivity]] · [[pudu-ios-storage]] · [[Std Mobile Storage]] · [[Vault Example]] · [[NATIVE-MOBILE]]
+src/android/org/pudu/_MOC · [[PuduBridge]] · [[PuduActivity]] · [[pudu-ios-storage]] · [[Std Mobile Storage]] · [[Vault Example]] · [[NATIVE-MOBILE]]

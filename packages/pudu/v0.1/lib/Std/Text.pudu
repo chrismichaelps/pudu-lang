@@ -1164,49 +1164,49 @@ export fn parseBool(value: Str) -> Option[Bool] {
 /// Strictly parses a signed 8-bit integer (`-128..127`).
 @since("0.1.4")
 export fn parseInt8(value: Str) -> Option[Int8] {
-  let n = value.toInt() ?
+  let n = value.toInt()?
   convertInteger[Int8](n)
 }
 
 /// Strictly parses a signed 16-bit integer (`-32768..32767`).
 @since("0.1.4")
 export fn parseInt16(value: Str) -> Option[Int16] {
-  let n = value.toInt() ?
+  let n = value.toInt()?
   convertInteger[Int16](n)
 }
 
 /// Strictly parses a signed 32-bit integer (`-2147483648..2147483647`).
 @since("0.1.4")
 export fn parseInt32(value: Str) -> Option[Int32] {
-  let n = value.toInt() ?
+  let n = value.toInt()?
   convertInteger[Int32](n)
 }
 
 /// Strictly parses a signed 64-bit integer.
 @since("0.1.4")
 export fn parseInt64(value: Str) -> Option[Int64] {
-  let n = value.toInt() ?
+  let n = value.toInt()?
   convertInteger[Int64](n)
 }
 
 /// Strictly parses an unsigned 8-bit integer (`0..255`).
 @since("0.1.4")
 export fn parseUInt8(value: Str) -> Option[UInt8] {
-  let n = value.toInt() ?
+  let n = value.toInt()?
   convertInteger[UInt8](n)
 }
 
 /// Strictly parses an unsigned 16-bit integer (`0..65535`).
 @since("0.1.4")
 export fn parseUInt16(value: Str) -> Option[UInt16] {
-  let n = value.toInt() ?
+  let n = value.toInt()?
   convertInteger[UInt16](n)
 }
 
 /// Strictly parses an unsigned 32-bit integer (`0..4294967295`).
 @since("0.1.4")
 export fn parseUInt32(value: Str) -> Option[UInt32] {
-  let n = value.toInt() ?
+  let n = value.toInt()?
   convertInteger[UInt32](n)
 }
 
@@ -1223,12 +1223,12 @@ export fn parseUInt64(value: Str) -> Option[UInt64] {
       if len < 2 { return None }
       let prefixText = body.slice(0, len - 1)
       let lastText = body.slice(len - 1, len)
-      let prefix = prefixText.toInt() ?
-      let tailDigit = lastText.toInt() ?
+      let prefix = prefixText.toInt()?
+      let tailDigit = lastText.toInt()?
       if prefix < 0 || tailDigit < 0 || tailDigit > 9 { return None }
       if prefix > UINT64_CUTOFF || (prefix == UINT64_CUTOFF && tailDigit > 5) { return None }
-      let high = convertInteger[UInt64](prefix) ?
-      let low = convertInteger[UInt64](tailDigit) ?
+      let high = convertInteger[UInt64](prefix)?
+      let low = convertInteger[UInt64](tailDigit)?
       Some(high * 10u64 + low)
     }
   }
@@ -1236,3 +1236,51 @@ export fn parseUInt64(value: Str) -> Option[UInt64] {
 
 /// `UINT64_MAX / 10`, used for exact overflow-free `UInt64` parsing.
 const UINT64_CUTOFF: Int = 1844674407370955161
+
+/// The longest text both strings end with, paired with what precedes it in each.
+@since("0.1.5")
+export fn commonSuffix(left: Str, right: Str) -> (Str, Str, Str) {
+  let lc = left.chars()
+  let rc = right.chars()
+  let ln = lc.length()
+  let rn = rc.length()
+  let limit = if ln < rn { ln } else { rn }
+  var shared = 0
+  while shared < limit && lc[ln - 1 - shared] == rc[rn - 1 - shared] { shared = shared + 1 }
+  (left.take(ln - shared), right.take(rn - shared), left.drop(ln - shared))
+}
+
+/// Character-level Levenshtein edit distance between `left` and `right`.
+@since("0.1.5")
+export fn levenshtein(left: Str, right: Str) -> Int {
+  let a = left.chars()
+  let b = right.chars()
+  let m = a.length()
+  let n = b.length()
+  if m == 0 { return n }
+  if n == 0 { return m }
+  var prev: Array[Int] = []
+  var j = 0
+  while j <= n {
+    prev = prev.push(j)
+    j = j + 1
+  }
+  var i = 1
+  while i <= m {
+    var curr: Array[Int] = [i]
+    j = 1
+    while j <= n {
+      let cost = if a[i - 1] == b[j - 1] { 0 } else { 1 }
+      let del = prev[j] + 1
+      let ins = curr[j - 1] + 1
+      let sub = prev[j - 1] + cost
+      let m1 = if del < ins { del } else { ins }
+      let best = if m1 < sub { m1 } else { sub }
+      curr = curr.push(best)
+      j = j + 1
+    }
+    prev = curr
+    i = i + 1
+  }
+  prev[n]
+}

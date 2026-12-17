@@ -25,6 +25,11 @@ answer one document, including the multi-file function directory; an unreachable
 `status: "error"` document instead of human text. Builds run asynchronously because the server
 answers from the gate's own process.
 
+## Grill Log
+
+- **Q:** Is the served runtime checked against its source digest? **A:** Yes; it is the compiler itself, which carries the digest any runtime built from its sources carries.
+- **Q:** Are assets resolved through redirects? **A:** Yes; every asset is served through a redirect, and the pack must still be fetched, verified, attached, and run.
+
 ## Referenced by
 
 [[Cli RuntimePack]] · [[Pudu CLI]]

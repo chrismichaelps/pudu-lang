@@ -44,6 +44,7 @@ testDataEvaluation = do
   mobileThemes <- runEntry "test-fixtures/stdlib/UsesMobileTheme.pudu"
   oauthSessions <- runEntry "test-fixtures/stdlib/UsesOAuth.pudu"
   mobileInputs <- runEntry "test-fixtures/stdlib/UsesMobileInput.pudu"
+  mobileTexts <- runEntry "test-fixtures/stdlib/UsesMobileText.pudu"
   mobileLists <- runEntry "test-fixtures/stdlib/UsesMobileList.pudu"
   mobileMaterials <- runEntry "test-fixtures/stdlib/UsesMobileMaterial.pudu"
   mobileCapabilities <- runEntry "test-fixtures/stdlib/UsesMobileCapabilities.pudu"
@@ -74,7 +75,7 @@ testDataEvaluation = do
         empty set is a subset of everything and shares a member with nothing. -}
     , counterexample
         "every map operation answers what it says it answers"
-        (mapAll === Just "60")
+        (mapAll === Just "66")
     , counterexample
         "every set operation answers what it says it answers"
         (setAll === Just "53")
@@ -89,7 +90,7 @@ testDataEvaluation = do
         `floor` differs from `lower` and `ceiling` from `higher`. -}
     , counterexample
         "a sorted map answers its neighbours on either side of a key"
-        (sortedMapAll === Just "45")
+        (sortedMapAll === Just "53")
     {-| Every export of the map that remembers the order its keys were first
         put in, checked as a sequence rather than as a set: a function keeping
         the right entries in the wrong order would pass every check that only
@@ -100,7 +101,7 @@ testDataEvaluation = do
         recency. -}
     , counterexample
         "a map that keeps its insertion order keeps it through every operation"
-        (linkedMapAll === Just "42")
+        (linkedMapAll === Just "49")
     {-| Every export of the two-way map and the map over a settled domain. A
         pairing is asked in both directions everywhere, since a map whose two
         directions disagreed would answer correctly for whichever one a
@@ -187,7 +188,7 @@ testDataEvaluation = do
         answer exactly what the ordered map answers. -}
     , counterexample
         "a hash map settles identity by equality and order by insertion"
-        (hashed === Just "43")
+        (hashed === Just "53")
     , counterexample "the collection module sorts, maps, filters, and joins"
         (collections === Just "41")
     , counterexample "maps, sets, and bit work link together"
@@ -262,6 +263,8 @@ testDataEvaluation = do
         (oauthSessions === Just "24")
     , counterexample "typed text input writes its mode, re-emits only on change, and decodes submit events"
         (mobileInputs === Just "11")
+    , counterexample "a label's text flow and a covered list write one instruction, re-emitted only on change"
+        (mobileTexts === Just "9")
     , counterexample "the native list stream windows rows, ranges, columns and reached events"
         (mobileLists === Just "8")
     , counterexample "the native material stream surfaces a child behind a system material"

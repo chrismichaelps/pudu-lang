@@ -33,7 +33,7 @@ The simulator run sets `PUDU_UI_LIST_TEST` and expects these lines, as described
 
 Depends on [[Std Mobile View]] for `Recycled` and `Reached`, [[Std Mobile Paging]] for `windowStart`, [[Std Mobile Host]] for `apply` and `wait`. Hosted by [[iOS Host Adapter]] with the list header [[iOS Host List]] and the event header [[iOS Host Events]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why 1,000 items? **A:** The count must be well above one screen, so the self-test can show that the cells are reused: fewer cells are made than a fifth of the items. The count is the test's reach, not a limit of the list. Measured on an iPhone 17 simulator (iOS 26.4), a jump from the first item to the last made 100 cells for 1,000 items.
 - **Q:** Why a window of 120 rather than the whole list? **A:** A window bounded by the screen keeps each commit proportional to what can be seen; see [[Std Mobile View]]. It holds at least twice one screen, so scrolling reaches the window edge rarely.

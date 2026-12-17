@@ -37,7 +37,7 @@ Checks, one per `if` of `main`:
 
 Depends on [[Std Mobile Request]], [[Std Mobile Pick]], [[Std Mobile System]], [[Std Mobile Events]] and the byte reader of `Std.ByteOrder`. Its checks mirror the contract that [[pudu-ios-pick]] and [[PuduPick]] rely on.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why is a cancelled contact checked as `None` and not as an empty contact? **A:** An empty contact is a valid value a program might display. A cancellation has no contact, so the decoder must not invent one.
 - **Q:** Why is a negative badge count checked as 0? **A:** The host clears the badge for 0, so a negative count is written as 0 and clears it, rather than sending a value the host would have to reject.

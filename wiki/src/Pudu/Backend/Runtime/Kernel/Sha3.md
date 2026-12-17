@@ -11,7 +11,9 @@ Export the family's runtime parts and their prerequisites.
 
 SHA3-256 and SHA3-512: the Keccak permutation and the sponge with the SHA-3 domain byte.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** What distinguishes SHA-3 from the raw permutation? **A:** The sponge is run with the SHA-3 domain byte over the Keccak permutation.
 
 One permutation, two rates.
 

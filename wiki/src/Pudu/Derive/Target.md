@@ -55,3 +55,7 @@ This module publishes no implementation and proves no field capability.
 Requires [[Derive Catalogue]], [[Derive Residual State]], [[Type Formation]],
 [[Type Substitution]] and [[Syntax Tree]]. Referenced by [[Derive Design]] ·
 [[src/_MOC]].
+
+## Referenced by
+
+[[Derive Graph]] · [[Derive Sum Residualizer]] · [[Pudu Module Map]] · [[Module Map]] · [[Pudu Cabal Manifest]] · [[Derive Target Spec]]

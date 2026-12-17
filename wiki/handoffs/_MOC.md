@@ -5,6 +5,10 @@ tags: [moc, handoff]
 
 # Handoff Map
 
+- [[2026-12-15-wiki-parity]] — restores the 1:1 source mirror under `wiki/src/` (#1214); the next action is a CI parity gate.
+
+- [[2026-12-14-live-mobile-run]] — `pudu ios run --live` and `pudu android run --live`: the program runs on the developer machine and the installed screen only draws; design pages written, implementation next (#1202).
+
 - [[2026-12-05-playground-native-runs]] — the playground offers native runs only behind bubblewrap; merged and deployed, runner-image native evidence pending.
 - [[2026-12-05-package-catalogue-dependencies]] — package catalogues install their locked dependencies before `pudu doc`; merged, deployed, and every package carries an API catalogue.
 - [[2026-12-05-build-json-refusal]] — a build refused before it began answers with a document too, so a JSON reader never finds an empty stream.
@@ -411,7 +415,7 @@ tags: [moc, handoff]
 
 - [[Runtime Witness Selection Delivery]] · [[Runtime Implementation Head]] · [[Eval Type Witness]] — structural implementation parameter binding (#735).
 
-- [[Water Validation Delivery]] — water test expansion with current-model limits.
+- Water Validation Delivery — water test expansion with current-model limits.
 
 - [[Builtin Scope Delivery]] — resumed #759 scope isolation; [[Builtin Scope Grid]], [[Builtin Scope Main]], [[Builtin Scope Reverse]], [[Builtin Scope Selected]], [[Builtin Scope Refusal]], [[Builtin Scope Table]].
 
@@ -456,3 +460,4 @@ tags: [moc, handoff]
 - [[994-compose]] — share files, review prompt, calendar events, mail and messages (#994).
 - [[Native iOS Warnings]] — iOS host compiles without warnings at iOS 15.0, gated by a -Werror compile (#1099).
 - [[1096-modal-styles]] — modal presentation styles for mobile sheets: full screen, form sheet and half sheet (#1096).
+- [[2026-12-14-vm-coverage]] — tagged VM coverage (#1212); next action is the C opcode handlers in pudu_vm_core.c.

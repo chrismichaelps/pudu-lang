@@ -26,7 +26,10 @@ those and not everything that happened to be in scope beside them.
 
 ```haskell
 reachableNames :: Function -> Set Text
+callsItself    :: Function -> Bool
 ```
+
+`callsItself` is `True` when the function's own name is among its `reachableNames`. Because those names over-approximate, a body that calls itself always answers `True`; the converse may hold for a body that merely spells its own name. [[Eval Value]] stores the answer in the lazy `closureCallsItself` field.
 
 ### Governance
 
@@ -54,7 +57,7 @@ reachableNames :: Function -> Set Text
 
 ### Linkage
 
-- **Requires:** [[Program Syntax Tree]].
+- **Requires:** Program Syntax Tree.
 - **Consumed by:** [[Evaluator]], through [[Eval Env]]'s `capturedFrames`.
 
 ## Algorithm
@@ -96,6 +99,7 @@ Closure capture does nothing with an attribute declaration; an attribute carries
 - **Q:** Should the walk be cached per literal? **A:** Not yet. _Rationale:_ a literal's body is
   small and the measured cost of the walk is inside the noise of the calls around it. _Deferred:_
   revisit if a profile ever shows it.
+- **Q:** Should `callsItself` be a separate walk? **A:** No; it reads the set `reachableNames` already collects, so the self-call answer costs one set membership on top of the walk every literal already pays. _Rejected:_ a second traversal that looks only for direct calls, which would miss a self-reference spelled as a value and duplicate the walk's path rules.
 
 ## Referenced by
 

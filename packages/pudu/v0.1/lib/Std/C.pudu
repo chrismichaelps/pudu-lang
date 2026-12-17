@@ -1,0 +1,33 @@
+@since("0.1.5")
+module Std.C
+
+import Std.C.Errno as Errno
+import Std.C.Stdlib as Stdlib
+import Std.C.Types {AbiInfo, RawPtr}
+import Std.C.Types as Types
+import Std.Sys.Native {SysError}
+
+/// Query the host target's ISO C primitive type ABI sizes and alignments.
+export fn abi() -> AbiInfo {
+  Types.abiInfo()
+}
+
+/// Read the current thread's native `errno` code.
+export fn errno() -> Int {
+  Errno.get()
+}
+
+/// Format a native `errno` code as a host error message.
+export fn strerror(code: Int) -> Str {
+  Errno.strerror(code)
+}
+
+/// Allocate `size` bytes on the native C heap via `malloc`.
+export fn malloc(size: Int) -> Result[RawPtr, SysError] {
+  Stdlib.malloc(size)
+}
+
+/// Release native C heap memory allocated by `malloc`, `calloc`, or `realloc`.
+export fn free(ptr: RawPtr) -> () {
+  Stdlib.free(ptr)
+}

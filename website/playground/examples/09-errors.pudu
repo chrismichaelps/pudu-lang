@@ -31,7 +31,7 @@ fn percentage(text: Str) -> Result[Int, ParseError] {
 fn average(texts: &Array[Str]) -> Result[Int, ParseError] {
   var total = 0
   for text in *texts {
-    total = total + percentage(text) ?
+    total = total + percentage(text)?
   }
   Ok(total / texts.length())
 }

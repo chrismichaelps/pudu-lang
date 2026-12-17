@@ -2,6 +2,7 @@
 module Pudu.Compiler.Program.LanguageSpec
   ( testBuiltinOwnerNames
   , testCapturedScope
+  , testConstantFunctionScope
   , testImportedDefaults
   , testMultiIndex
   , testDestructuringBindings
@@ -109,6 +110,14 @@ testImportedDefaults = do
   answer <- runEntry "test-fixtures/importeddefaults/Main.pudu"
   pure (counterexample "every imported default answers for the importing type" (answer === Just "6"))
 
+{-| A function read out of an imported constant — a map entry, a tuple slot, an
+    array element, a record field, an option — runs in the module that declared
+    it: its import aliases resolve and its private helper is the one it calls. -}
+testConstantFunctionScope :: IO Property
+testConstantFunctionScope = do
+  answer <- runEntry "test-fixtures/consttablescope/Main.pudu"
+  pure (counterexample "every function held in a constant runs in its declaring module" (answer === Just "7"))
+
 {-| `[]` with any number of indices on types implementing `Std.Index`: reads,
     writes, evaluation order, tuple and array keys, generics, views, and the
     difference from indexing twice. -}
@@ -125,10 +134,11 @@ testCapturedScope = do
         Just (FunctionValue Closure
           { closureCaptured = Just Captured
               { capturedEnvironment = frames
+              , capturedFrameCount = frameCount
               , capturedModuleDepth = moduleDepth
               }
           }) ->
-            let locals = take (length frames - moduleDepth) frames
+            let locals = take (frameCount - moduleDepth) frames
                 names = Map.keysSet (Map.unions [held | MapFrame held <- locals])
              in Just
                   ( length locals

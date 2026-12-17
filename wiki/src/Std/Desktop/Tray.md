@@ -41,3 +41,12 @@ Exports:
 ## Dependencies and consumers
 
 [[Std Desktop Native]] · [[Std Bytes]] · [[Std Desktop Webview]] · [[Pudu Webview macOS OS]] · [[src/_MOC]]
+
+## Grill Log
+
+- **Q:** When are menu items checked?
+  **A:** Before the tray record is built. An invalid menu is refused at creation, not when the icon is shown.
+
+## Referenced by
+
+[[src/Std/_MOC]]

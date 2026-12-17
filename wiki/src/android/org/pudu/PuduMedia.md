@@ -37,7 +37,7 @@ The in-app browser, speech and image picking of the Android host (#989). The cla
 
 Depends on TextToSpeech, the ACTION_VIEW and ACTION_GET_CONTENT intents, the activity result and resume path of [[PuduActivity]], and the cache directory of the app. Called by [[PuduBridge]]. Its counterpart on iOS is [[pudu-ios-media]]. Program side: [[Std Mobile Media]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does BROWSED wait for the activity to resume? **A:** The browser is a separate activity. The program's page is shown again only when it returns, so that moment is the close the program waits for.
 - **Q:** Why are utterances held until the engine is ready? **A:** The engine starts asynchronously. Dropping a speech request made before it was ready would release the tag with a false answer for a phrase that was never tried.
@@ -45,4 +45,4 @@ Depends on TextToSpeech, the ACTION_VIEW and ACTION_GET_CONTENT intents, the act
 
 ## Referenced by
 
-[[src/android/org/pudu/_MOC]] · [[PuduBridge]] · [[PuduActivity]] · [[pudu-android-services]] · [[pudu-ios-media]] · [[Std Mobile Media]] · [[NATIVE-MOBILE]]
+src/android/org/pudu/_MOC · [[PuduBridge]] · [[PuduActivity]] · [[pudu-android-services]] · [[pudu-ios-media]] · [[Std Mobile Media]] · [[NATIVE-MOBILE]]

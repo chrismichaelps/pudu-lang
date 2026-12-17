@@ -16,6 +16,7 @@ import Pudu.Diagnostic
   , withHelp
   )
 import Pudu.Frontend.Expand.Substitute (substituteExpression)
+import Pudu.Frontend.Expand.Template (expandTemplates)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Tree
   ( Block (..)
@@ -46,14 +47,15 @@ import Pudu.Source (Span)
     defect a second time. -}
 expandModule :: Module -> (Module, [Diagnostic])
 expandModule moduleValue =
-  let macros = collectMacros (moduleDeclarations moduleValue)
+  let (templated, templateFindings) = expandTemplates moduleValue
+      macros = collectMacros (moduleDeclarations templated)
       state = ExpandState{stateNext = 0, stateChanged = False, stateDiagnosticsRev = []}
       (declarations, finalState) =
-        runExpand (mapM (expandDeclaration macros 0) (moduleDeclarations moduleValue)) state
-      findings = sortDiagnostics (reverse (stateDiagnosticsRev finalState))
+        runExpand (mapM (expandDeclaration macros 0) (moduleDeclarations templated)) state
+      findings = sortDiagnostics (templateFindings <> reverse (stateDiagnosticsRev finalState))
       expanded
-        | not (stateChanged finalState) && null findings = moduleValue
-        | otherwise = moduleValue{moduleDeclarations = declarations}
+        | not (stateChanged finalState) && null findings = templated
+        | otherwise = templated{moduleDeclarations = declarations}
    in (expanded, findings)
 
 collectMacros :: [Located Declaration] -> Map Text Macro

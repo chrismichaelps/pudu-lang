@@ -90,8 +90,8 @@ export fn ordered(available: &Array[Migration]) -> Array[Migration] {
 /// a connection.
 export fn plan(available: &Array[Migration], record: &Array[Applied]) -> Result[Plan, MigrationError] {
   let sorted = ordered(available)
-  numbered(&sorted) ?
-  repeatedVersion(&sorted) ?
+  numbered(&sorted)?
+  repeatedVersion(&sorted)?
   let highest = highestApplied(record)
   var pending: Array[Migration] = []
   var index = 0
@@ -157,15 +157,15 @@ export fn apply(
 ) -> Result[Int, MigrationError] {
   let guard = lockFor(driver)
   let made = Driver.transaction(client, fn(open: Driver.Tx) -> Result[Driver.Rows, Driver.Error] {
-      locked(&open, &guard) ?
+      locked(&open, &guard)?
       Driver.run(&open, RECORD_SCHEMA)
     })
-  let _record = refusedBy("the migration record", made) ?
-  let recorded = refusedBy("the migration record", Driver.execute(client, RECORD_READ)) ?
-  let decided = plan(available, &appliedIn(&recorded)) ?
+  let _record = refusedBy("the migration record", made)?
+  let recorded = refusedBy("the migration record", Driver.execute(client, RECORD_READ))?
+  let decided = plan(available, &appliedIn(&recorded))?
   var done = 0
   for step in decided.pending {
-    if applyThrough(client, driver, &guard, &step) ? { done = done + 1 }
+    if applyThrough(client, driver, &guard, &step)? { done = done + 1 }
   }
   Ok(done)
 }
@@ -187,8 +187,8 @@ fn applyThrough(
   // failure so the driver rolls back; the reason travels beside it.
   let refusal: Sync.Cell[Option[MigrationError]] = Sync.cell(None)
   let outcome = Driver.transaction(client, fn(open: Driver.Tx) -> Result[Driver.Rows, Driver.Error] {
-      locked(&open, &lock) ?
-      let current = appliedIn(&Driver.run(&open, RECORD_READ) ?)
+      locked(&open, &lock)?
+      let current = appliedIn(&Driver.run(&open, RECORD_READ)?)
       if let Some(ran) = appliedAt(&current, held.version) {
         if ran.digest == digestOf(&held) { return Ok(marker(SKIPPED)) }
         return refuse(&refusal, Changed(held.version, held.name))
@@ -196,13 +196,13 @@ fn applyThrough(
       let highest = highestApplied(&current)
       if held.version <= highest { return refuse(&refusal, ArrivedLate(held.version, highest)) }
       for statement in held.statements {
-        let _ran = Driver.run(&open, statement) ?
+        let _ran = Driver.run(&open, statement)?
       }
       let _noted = Driver.ask(
           &open,
         noting,
           &[IntegerValue(Option.unwrapOr(convertInteger[Int64](held.version), 0i64)), TextValue(held.name), TextValue(digestOf(&held))]
-      ) ?
+      )?
       Ok(marker(APPLIED))
     })
   match outcome {
@@ -224,7 +224,7 @@ fn lockFor(driver: &Driver.Driver) -> Option[Str] {
 
 fn locked(open: &Driver.Tx, guard: &Option[Str]) -> Result[(), Driver.Error] {
   if let Some(statement) = *guard {
-    let _taken = Driver.run(open, statement) ?
+    let _taken = Driver.run(open, statement)?
   }
   Ok(())
 }
@@ -286,8 +286,8 @@ fn textIn(cell: &Driver.Value) -> Str {
 export fn recordOf(
   stream: Session.Connection
 ) -> Result[(Array[Applied], Session.Connection), Session.DbError] {
-  let made = Db.simple(stream, RECORD_SCHEMA) ?
-  let read = Db.simple(made[1], RECORD_READ) ?
+  let made = Db.simple(stream, RECORD_SCHEMA)?
+  let read = Db.simple(made[1], RECORD_READ)?
   Ok((asApplied(&read[0]), read[1]))
 }
 
@@ -305,10 +305,10 @@ export fn migrate(
   stream: Session.Connection,
   available: &Array[Migration]
 ) -> Result[(Int, Session.Connection), MigrationError] {
-  let taken = lockTaken(stream) ?
+  let taken = lockTaken(stream)?
   let worked = underLock(taken, available)
   let released = release(worked[1])
-  let done = worked[0] ?
+  let done = worked[0]?
   match released {
     case Err(problem) => Err(Refused("the migration lock", show(problem)))
     case Ok(after) => Ok((done, after))
@@ -393,7 +393,7 @@ fn lockTaken(stream: Session.Connection) -> Result[Session.Connection, Migration
 }
 
 fn release(stream: Session.Connection) -> Result[Session.Connection, Session.DbError] {
-  let freed = Db.simple(stream, "select pg_advisory_unlock(" + show(LOCK_KEY) + ")") ?
+  let freed = Db.simple(stream, "select pg_advisory_unlock(" + show(LOCK_KEY) + ")")?
   Ok(freed[1])
 }
 
@@ -466,6 +466,6 @@ export fn explain(problem: &MigrationError) -> Str {
 
 /// A column that holds a count, when it is there and is one.
 fn countOf(digits: Option[Str]) -> Option[Int] {
-  let held = digits ?
+  let held = digits?
   Text.countOf(held)
 }

@@ -56,10 +56,10 @@ parseScrutinee :: BlockParser -> Parser (Located Expression)
 - A type-argument list and an index both open with `[`, and two things tell them apart: the closing
   bracket is followed by `(`, and the first token inside could begin a **type** — which for an
   identifier means it is capitalised, as [[grammar/pudu]] requires of every type name and forbids of
-  every value name. So `handlers[index](value)` reads an element and calls it while
-  `convert[UInt8](value)` names a type, and neither reader has to think about it.
+  every value name. So `handlersindex` reads an element and calls it while
+  `convertUInt8` names a type, and neither reader has to think about it.
 - What remains ambiguous is an index by a *capitalised constant* that is immediately called —
-  `handlers[DEFAULT](value)` — which parentheses settle. Deciding by content alone was rejected: the
+  `handlersDEFAULT` — which parentheses settle. Deciding by content alone was rejected: the
   naming rule separates `Int` from `index` but not a single-letter parameter `T` from a constant `N`.
 
 - A prefix operator binds tighter than **every** binary one. Its operand was parsed at the
@@ -77,7 +77,7 @@ parseScrutinee :: BlockParser -> Parser (Located Expression)
 - The future declaration parser injects its block parser, avoiding a module cycle.
 - Prefix parses literals, single-segment names, parentheses/grouping, blocks, array literals `[a, b, c]`, `if`, and `!`/`-`/`&`/`&mut`/`~` unary forms.
 - The postfix family is call, member, index, `?` failure propagation, and `.await`; every member of it binds tighter than every unary and binary operator, matching [[grammar/pudu]]'s precedence table.
-- Binary precedence bands (tightest to loosest): multiplicative `* / % &* *|` (8); additive `+ - &+ &- +| -|` (7); shift and bitwise AND `<< >> &` (6); range and XOR `.. ..= ^` (5); comparison `< <= > >=` (4); equality `== !=` (3); `&&` (2); `||` and `|` (1); assignment `=` (0, right-associative). Shifts are left-associative and bind between additive and range, following the C/Rust convention that shifts are looser than arithmetic but tighter than comparison. `&` shares the shift band because bitwise AND is tighter than XOR and OR but looser than additive, matching C. `^` shares the range band so `a ^ b..c` parses as `(a ^ b)..c`; `|` shares the logical-or band because bitwise OR is looser than every arithmetic and comparison operator.
+- Binary precedence levels (tightest to loosest): multiplicative `* / % &* *|` (11); additive `+ - &+ &- +| -|` (10); shift `<< >>` (9); bitwise AND `&` (8); bitwise XOR `^` (7); bitwise OR `|` (6); range `.. ..=` (5); comparison `< <= > >= in` (4); equality `== !=` (3); `&&` (2); `||` (1); assignment `=` (0, right-associative). Prefix operators bind above level 11 (`highestBinaryPrecedence = 11`). `equalityPrecedence` and `orderingPrecedence` name levels 3 and 4. Ranges and comparisons do not chain: `refuseChainedComparison` reports a second operator from the same comparison level on the same line as `E1076` and parsing continues left to right, so `a < b < c` is refused and `(a < b) == c` is not. Bitwise operators sit above comparisons, so `1 | 2 == 3` is `(1 | 2) == 3`.
 - A loop may be prefixed by `@name`, which parses as part of that loop rather than as an expression of its own. The sigil is required: with bare names, `break outer` could equally name a label or carry the value of a binding called `outer`, and no amount of lookahead settles which.
 - `comptime` followed by `for` opens a compile-time loop; any other `comptime` in expression position keeps its existing diagnostic, because `comptime` alone starts no expression.
 - Both function literal spellings accept a `where` clause between the return type and the body, so a compile-time callback states its bounds the way any generic function does.
@@ -138,6 +138,8 @@ DEPTH 0.82 (DEEP). It hides precedence, postfix chaining, recursion safety, span
 
 - **Q:** How is `Name {` told apart from a block? **A:** By position: a record construction is not admitted where a block may follow, and parentheses reinstate it. _Rationale:_ `if READY { ... }` is genuinely ambiguous, and a lookahead cannot resolve it because `{ value }` is both a plausible block and a plausible record shorthand. _Rejected:_ lookahead heuristics; requiring a keyword before every record; dropping the shorthand.
 
+- **Q:** Should `a < b < c` chain, or be read left to right without comment? **A:** Refuse it. _Rationale:_ a chain would define a range check the language does not have, and a silent left-to-right reading would compare a `Bool` with an integer, which fails far from the spelling that caused it. The refusal is parse-time, `E1076`, and its help names the `&&` join and the parenthesized form. Bitwise operators move above the comparisons for the same reason a bit test reads as an operand: `1 | 2 == 3` is `(1 | 2) == 3`. _Rejected:_ chained comparison semantics; silent left association; keeping `|` below equality, which forced a parenthesis around every bit test.
+
 ## Variants
 
 - Match/loop/await/range nodes extend prefix/postfix tables in their semantic slices.
@@ -157,3 +159,21 @@ lowering that reads a type by span, such as a module constant, sees it.
 Resolved Grill Log: widen the wrapper instead of relabelling the inner
 expression, so diagnostics inside the hole keep pointing at what was
 written; a failure of the wrapper itself points at the braces.
+
+## Targeted guidance for unsupported familiar syntax
+
+`parseOperatorTail` recognises three common cross-language mistakes and emits
+`E1040` with concrete Pudu replacements instead of generic operator or
+two-statements-on-one-line cascades:
+
+- Compound assignment (`+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=`,
+  `>>=`) points to explicit `x = x <op> value`.
+- Adjacent postfix `++` and `--` (requiring no intervening trivia so `a - -b`
+  stays valid subtraction of a negated value) point to `x = x + 1` / `x = x - 1`.
+- Arrow-function `=>` following an expression outside a `match` arm guard
+  (gated by `inMatchGuard` in [[Parser State]]) points to `|x| ...` or
+  `fn(x) => ...`.
+
+Resolved Grill Log: check `null (tokenLeadingTrivia second)` on `--` so valid
+`a - -b` is never misclassified as postfix decrement; gate `=>` on
+`inMatchGuard` so `case v if guard => body` is unaffected.

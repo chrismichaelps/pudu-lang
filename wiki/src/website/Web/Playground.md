@@ -17,3 +17,12 @@ Resolved Grill Log: the site's server and the serverless function differ only in
 [[website App Playground]] commands, whose admission behaviors decide whether the reader waits; the
 routes keep their status codes, `retry-after`, and `no-store`. A failure of the site itself is answered
 as the playground being unavailable.
+
+## Grill Log
+
+- **Q:** What differs between the site's server and the serverless function? **A:** Only the reader rule, the gates, and the missing-page answer, which Serving carries.
+- **Q:** Are answers about a reader's program cached? **A:** No; every such answer is no-store and noindex.
+
+## Referenced by
+
+[[website Site]]

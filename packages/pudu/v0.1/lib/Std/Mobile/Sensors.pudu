@@ -50,6 +50,6 @@ export fn stop(out: Array[UInt8], kind: Kind) -> Array[UInt8] { Stream.sensorWat
 
 /// Decodes a `View.SensorRead(code, x, y, z)` event payload.
 export fn decode(code: UInt32, x: Int32, y: Int32, z: Int32) -> Option[Reading] {
-  let kind = kindFromCode(code) ?
+  let kind = kindFromCode(code)?
   Some(Reading{kind: kind, x: x, y: y, z: z})
 }

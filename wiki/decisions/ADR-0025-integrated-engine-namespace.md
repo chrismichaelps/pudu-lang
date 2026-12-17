@@ -2,7 +2,7 @@
 type: decision
 status: "Superseded by [[ADR-0033-ark-on-its-own-branch]]"
 date: 2026-10-27
-aliases: [ADR-0025-integrated-engine-namespace]
+aliases: [ADR-0025-integrated-engine-namespace, ADR-0025 An Integrated Engine Namespace]
 tags: [decision, modules]
 ---
 # ADR-0025: An Integrated Engine Namespace

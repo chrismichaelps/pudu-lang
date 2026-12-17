@@ -73,6 +73,8 @@ compileProgramSourceOver :: Map FilePath Text -> FilePath -> Source -> IO Progra
 - Dependency order is deterministic and published as `programOrder` for tooling/test evidence. `Data.Graph.stronglyConnComp` classifies cycles and orders SCCs; modules inside an SCC are ordered by canonical module name.
 - Cycles are allowed for declaration signatures. Interface skeletons for an SCC are available before bodies in that SCC are checked; no module-scope runtime initialization is introduced.
 - The graph compiles through [[Semantic Interface]] and [[Type Interface]]. It never concatenates ASTs or pretends dependency declarations belong to the root module.
+- `expandImportedTemplates` runs the import pass over each module that imports templates or types, and also over any module whose `hasPendingTemplateWork` reports deferred template work, so a declaration deferred by [[Expand Template]] is resolved even when its module imports no templates itself.
+- `expandImportedTemplates` maps each import to the refinement type names it brings into scope (selective items, or `Qualifier.Name` for whole-module imports) and runs the import pass when that set is non-empty, so direct construction of an imported refinement type is rejected with `E1075`.
 - Diagnostics retain their original source identities and are stable-sorted once across the program.
 - `compileProgramCached` reuses stored products from the [[Compiler Cache]]: a module whose text
   was parsed before is not lexed or parsed, and one checked before in a program presenting the
@@ -198,9 +200,18 @@ stayed unchanged; no timestamps, direct-callee guess or global state.
 
 The lifecycle settings are read once per program by `lifecycleSettingsFor` from [[Lifecycle Settings]], in `discoverFrom` after the module walk and before `finish`. The root's source path selects the manifest above it. The settings (accepted features and the release target) are then carried in the compile context, so no module of the program reads the manifest again and every module is judged against one set. A program whose root cannot be read, parsed, or whose module header disagrees with its path uses `noSettings`.
 
+## Template hygiene wiring (#1153)
+
+- `finish` makes each exported template and type hygienic for its declaring module before any importer receives it, using [[Template Hygiene]].
+- `expandImportedTemplates` follows the dependency closure of what an importer receives. It adds the dependencies' exported templates and types under their qualifiers and appends the hidden dependency imports for them. The importer itself is never added.
+- Hidden dependency imports never name the importer, so an importer's own aliases cannot change what an exported declaration resolves to.
+- Importers receive only the exported refinements: `frontendRefinements` is filtered by the module's exported types. The import pass also receives the module's own `frontendRefinements` so shape naming never lets a refinement own a generated shape ([[Expand Template]]).
+
+Resolved Grill Log: rewrite at export rather than resolving template bodies in the declaring module's scope at expansion time. A rewritten name carries its meaning with it, and the import pass only adds the hidden imports. _Rejected:_ requiring every Std.Types caller to import std modules under fixed aliases.
+
 ## Referenced by
 
-[[src/Pudu/Compiler/_MOC]] · [[Compiler Pipeline]] · [[Pudu CLI]] · [[Repl Session]] · [[Type Interface]] · [[Semantic Interface]] · [[Type Interface Graph]] · [[Compiler Cache]] · [[Lifecycle Settings]]
+[[src/Pudu/Compiler/_MOC]] · [[Compiler Pipeline]] · [[Template Hygiene]] · [[Pudu CLI]] · [[Repl Session]] · [[Type Interface]] · [[Semantic Interface]] · [[Type Interface Graph]] · [[Compiler Cache]] · [[Lifecycle Settings]]
 
 ## Dependency-aware folding (#373)
 

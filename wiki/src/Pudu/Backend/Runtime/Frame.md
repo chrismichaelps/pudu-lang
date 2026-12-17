@@ -8,7 +8,7 @@ aliases: [Backend Frame Runtime]
 
 ## Purpose and interface
 
-Export frameTypes :: Bool -> [Text] and frameEngine :: [Text] as embedded C11. Types define
+Export frameTypes, frameEngine and frameCallbackEngine as embedded C11. frameTypes and frameEngine take flags selecting the parts a program needs, and frameCallbackEngine is the callback engine. Types define
 pudu_cell, pudu_frame, pudu_step and pudu_function. A frame owns a flexible
 array of typed cells, split into slots and argument scratch; links point to
 its live parent. The descriptor holds counts, parameter slot indices, entry
@@ -64,7 +64,9 @@ array before publishing the frame. Install the same cleanup and blame
 hooks, count entry at depth one, and release owned slots before process
 cleanup. The dispatcher owns entries that need heap frames.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** How is call depth bounded? **A:** A call checks the depth against callDepthLimit before allocating, so the engine keeps a bounded C stack however deep the program recurses.
 
 - **Q:** Use automatic storage proportional to source size/depth? **A:** No; each payload is heap-owned and callbacks have constant arity.
 - **Q:** Free the child before reading its return? **A:** The step already owns a value copy; transfer to the live parent before freeing the child.

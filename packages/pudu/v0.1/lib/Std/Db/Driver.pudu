@@ -108,7 +108,7 @@ export fn select(drivers: &Array[Driver], uri: Str) -> Result[Driver, Error] {
 
 /// Open a client for a connection string, using the first driver that knows the scheme.
 export fn connect(drivers: &Array[Driver], uri: Str, size: Int) -> Result[Client, Error] {
-  let driver = select(drivers, uri) ?
+  let driver = select(drivers, uri)?
   if size < 1 { return Err(error(driver.name, "configuration", "connection capacity must be positive")) }
   (driver.open)(uri, size)
 }
@@ -174,7 +174,7 @@ fn admitted(gate: &Sync.Mutex, live: &Sync.Cell[Bool], action: fn() -> Result[Ro
   let lock = *gate
   let state = *live
   match Sync.withLock(&lock, fn() -> Result[Rows, Error] {
-      if !Result.mapErr(Sync.get(&state), synchronization) ? { return Err(scopeEnded()) }
+      if !Result.mapErr(Sync.get(&state), synchronization)? { return Err(scopeEnded()) }
       action()
     }) {
     case Ok(answer) => answer

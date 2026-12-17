@@ -60,10 +60,10 @@ fn appendEscaped(text: Str, initial: Rendered, maximum: Int) -> Result[Rendered,
     let value = rest.charAt(0)
     if escaped(value) {
       if runCharacters > 0 {
-        state = appendSized(run.take(runCharacters), runBytes, state, maximum) ?
+        state = appendSized(run.take(runCharacters), runBytes, state, maximum)?
       }
       let written = Html.escapeScalar(value)
-      state = appendSized(written, written.length(), state, maximum) ?
+      state = appendSized(written, written.length(), state, maximum)?
       rest = rest.drop(1)
       run = rest
       runCharacters = 0
@@ -77,7 +77,7 @@ fn appendEscaped(text: Str, initial: Rendered, maximum: Int) -> Result[Rendered,
     }
   }
   if runCharacters > 0 {
-    state = appendSized(run.take(runCharacters), runBytes, state, maximum) ?
+    state = appendSized(run.take(runCharacters), runBytes, state, maximum)?
   }
   Ok(state)
 }
@@ -88,15 +88,15 @@ fn appendElementStart(
   initial: Rendered,
   maximum: Int
 ) -> Result[Rendered, RenderError] {
-  var state = appendSized("<", 1, initial, maximum) ?
-  state = appendRaw(name, state, maximum) ?
+  var state = appendSized("<", 1, initial, maximum)?
+  state = appendRaw(name, state, maximum)?
   for entry in attributes {
     if !Html.isHandler(entry[0]) && Html.isName(entry[0]) {
-      state = appendSized(" ", 1, state, maximum) ?
-      state = appendRaw(entry[0], state, maximum) ?
-      state = appendSized("=\"", 2, state, maximum) ?
-      state = appendEscaped(entry[1], state, maximum) ?
-      state = appendSized("\"", 1, state, maximum) ?
+      state = appendSized(" ", 1, state, maximum)?
+      state = appendRaw(entry[0], state, maximum)?
+      state = appendSized("=\"", 2, state, maximum)?
+      state = appendEscaped(entry[1], state, maximum)?
+      state = appendSized("\"", 1, state, maximum)?
     }
   }
   if Html.isVoidElement(name) {
@@ -124,9 +124,9 @@ export fn render(view: &Html.Html, maximum: Int) -> Result[Rendered, RenderError
           index = next
         }
         case CloseAndResume(name, parent, next) => {
-          state = appendSized("</", 2, state, maximum) ?
-          state = appendRaw(name, state, maximum) ?
-          state = appendSized(">", 1, state, maximum) ?
+          state = appendSized("</", 2, state, maximum)?
+          state = appendRaw(name, state, maximum)?
+          state = appendSized(">", 1, state, maximum)?
           current = parent
           index = next
         }
@@ -135,8 +135,8 @@ export fn render(view: &Html.Html, maximum: Int) -> Result[Rendered, RenderError
       let node = current[index]
       index = index + 1
       match node {
-        case Html.Text(content) => { state = appendEscaped(content, state, maximum) ? }
-        case Html.Trusted(markup) => { state = appendRaw(markup, state, maximum) ? }
+        case Html.Text(content) => { state = appendEscaped(content, state, maximum)? }
+        case Html.Trusted(markup) => { state = appendRaw(markup, state, maximum)? }
         case Html.Fragment(children) => {
           if children.length() > 0 {
             pending = pending.push(Resume(current, index))
@@ -152,12 +152,12 @@ export fn render(view: &Html.Html, maximum: Int) -> Result[Rendered, RenderError
           }
         }
         case Html.Element(name, attributes, children) => {
-          state = appendElementStart(name, &attributes, state, maximum) ?
+          state = appendElementStart(name, &attributes, state, maximum)?
           if !Html.isVoidElement(name) {
             if children.length() == 0 {
-              state = appendSized("</", 2, state, maximum) ?
-              state = appendRaw(name, state, maximum) ?
-              state = appendSized(">", 1, state, maximum) ?
+              state = appendSized("</", 2, state, maximum)?
+              state = appendRaw(name, state, maximum)?
+              state = appendSized(">", 1, state, maximum)?
             } else {
               pending = pending.push(CloseAndResume(name, current, index))
               current = children

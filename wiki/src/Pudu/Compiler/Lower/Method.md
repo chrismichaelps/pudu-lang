@@ -18,6 +18,8 @@ Lowers method calls to ordinary Core calls of a method instance, under
 - `lowerMethodCall` handles `receiver.member(arguments)` and the universal
   `toText()`, or declines so the built-in Str/Char lowering runs.
 - `lowerQualifiedMethod` handles `Owner.member(arguments)`.
+- `lowerHeldMethod`, `lowerOwnedMethod`, `callInstance`, `invokeLent` and `unselected`
+  are exported beside them.
 
 ## Selection
 
@@ -106,6 +108,15 @@ When any held operand owns a temporary, its dispatch local is adopted by the
 current scope. The selected arm stages and validates the actual call arguments
 before releasing those owners; an unmatched receiver or a failed projection
 leaves the values available to unwind cleanup.
+
+## Grill Log
+
+- **Q:** Why are a trait body's bindings and an implementation's bindings held in separate namespaces?
+  **A:** Both scopes may use the same spelling for a parameter. The matched body bindings stay unformed until the implementation's parameters settle, so one scope cannot capture a name from the other.
+- **Q:** Where does a default inherited from an imported trait lower?
+  **A:** In the trait's own module, where its names resolve, as the evaluator runs it in that module's scope. Its spans name their source, so one declaration gives one answer.
+- **Q:** Can a trait member be resolved against a receiver that lacks the implementation?
+  **A:** No. A checked trait member stays with its trait, so a receiver whose type lacks the implementation has no such member to select.
 
 ## Referenced by
 
@@ -354,3 +365,7 @@ copy the caller reached, and a variant pattern would be matched against a
 value that has no variants. A choice names its alternatives by position, so
 the variants are found through the payload each alternative carries rather
 than through the trait's own tags.
+
+## Numeric method names first (#1218)
+
+`builtinFirst` covers the Int and Float64 method names from [[Numeric Method Identity]]. A member named by an Int or Float64 method resolves to the built-in before any user implementation, as the array and map built-ins already do.

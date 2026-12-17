@@ -21,7 +21,8 @@ implementations over built-in values. Decimal dispatch regressions cover issue #
 `functionClosureProperties` registers `testFunctions`, `testClosures`, `testBuiltinImpls`, and
 `testDecimalImpls` for the shared evaluator suite. Each action returns a QuickCheck `Property`.
 `testSlotScopes` registers binding-order, lexical-scope and capture admission
-regressions, including shorthand fields and retained checked overflow.
+regressions, including shorthand fields, retained checked overflow, repeated spellings in disjoint
+scopes, and captures made in sibling pattern arms.
 
 ## Governance
 
@@ -49,6 +50,11 @@ regressions, including shorthand fields and retained checked overflow.
   scope, early captures and record shorthand. Compare exact values and retained
   runtime failures in both evaluator modes. _Rejected:_ only checking that slot
   construction returned a map or exercising a single self-shadowing spelling.
+- **Q:** Does one spelling in disjoint scopes need one test or several? **A:** Several shapes:
+  sequential matches, sequential `if let` branches, and sibling arms whose closures each capture
+  their own binder. _Rationale:_ the admission decision is about lifetimes, while the values prove
+  that reusing one position did not let one arm observe another's binding. _Rejected:_ a single
+  match pair, which would not cover the branch or capture path.
 
 - **Q:** Is a single direct Decimal call sufficient? **A:** No; a generic receiver and the two
   qualified forms discover the same runtime owner through distinct call paths. _Rationale:_ the

@@ -77,13 +77,15 @@ capability record's expression parser, with records reinstated inside the parent
   expression depth is charged. _Resolved:_ sibling iteration occurs after its scope ends.
 
 - **Q:** Why must a type argument's bracket be followed by `(`? **A:** Because indexing is the
-  commoner reading. _Rationale:_ `values[index]` and `name[Type](x)` open identically, and without
+  commoner reading. _Rationale:_ `values[index]` and `nameType` open identically, and without
   the second half of the test every index on a generic-looking name would be a parse error.
   _Rejected:_ a turbofish sigil; deciding by the case of the first token alone.
 - **Q:** Why is a line-initial `(` not a call? **A:** Because a newline ends a statement.
   _Rationale:_ admitting it would let a statement beginning with a parenthesis silently become an
   argument list for the line above. _Rejected:_ requiring a terminator; whitespace-sensitive call
   syntax.
+
+- **Tuple dot-indexing guidance:** an integer literal immediately after `.` (such as `t.0`) reports `E1040` explaining that tuple elements are indexed with brackets (`[0]`) instead of `.0`, rather than a generic missing-identifier error.
 
 ## Referenced by
 

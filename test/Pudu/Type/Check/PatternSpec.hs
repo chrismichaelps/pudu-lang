@@ -3,6 +3,7 @@ module Pudu.Type.Check.PatternSpec
   ( patternProperties
   , testExhaustiveness
   , testTupleCoverage
+  , testSequenceCoverage
   , testNestedConstructorNamespaces
   , testMatchThroughBorrow
   , testAlternativeBindings
@@ -26,6 +27,7 @@ patternProperties =
   [ ("a match reads through a borrow", testMatchThroughBorrow)
   , ("matches are checked for coverage and reachability", testExhaustiveness)
   , ("tuple coverage retains correlated Option combinations", testTupleCoverage)
+  , ("array coverage follows the lengths sequence patterns name", testSequenceCoverage)
   , ("nested coverage follows canonical constructor owners", testNestedConstructorNamespaces)
   , ("alternative patterns share names at one compatible type", testAlternativeBindings)
   ]
@@ -322,23 +324,23 @@ testMatchThroughBorrow = do
     must never stand in for coverage of every combination. -}
 testTupleCoverage :: IO Property
 testTupleCoverage = do
-  complete <- codes (program "(Option[Int], Option[Int])"
+  complete <- codes (coverageProgram "(Option[Int], Option[Int])"
     ["(Some(_), Some(_))", "(Some(_), None)", "(None, Some(_))", "(None, None)"])
-  grouped <- codes (program "(Option[Int], Option[Int])"
+  grouped <- codes (coverageProgram "(Option[Int], Option[Int])"
     ["(Some(_), _)", "(None, Some(_))", "(None, None)"])
-  diagonal <- codes (program "(Option[Int], Option[Int])"
+  diagonal <- codes (coverageProgram "(Option[Int], Option[Int])"
     ["(Some(_), Some(_))", "(None, None)"])
-  guarded <- codes (program "(Option[Int], Option[Int])"
+  guarded <- codes (coverageProgram "(Option[Int], Option[Int])"
     ["(Some(_), _)", "(None, Some(_))", "(None, None) if true"])
-  payload <- codes (program "(Option[Int], Option[Int])"
+  payload <- codes (coverageProgram "(Option[Int], Option[Int])"
     ["(Some(1), _)", "(None, _)"])
-  booleans <- codes (program "(Bool, Bool)"
+  booleans <- codes (coverageProgram "(Bool, Bool)"
     ["(true, true)", "(true, false)", "(false, true)", "(false, false)"])
-  diagonalBool <- codes (program "(Bool, Bool)" ["(true, true)", "(false, false)"])
-  nested <- codes (program "((Option[Int], Bool), Option[Int])"
+  diagonalBool <- codes (coverageProgram "(Bool, Bool)" ["(true, true)", "(false, false)"])
+  nested <- codes (coverageProgram "((Option[Int], Bool), Option[Int])"
     ["((Some(_), _), _)", "((None, true), _)", "((None, false), _)"])
-  alternatives <- codes (program "(Bool, Bool)" ["(true | false, true)", "(_, false)"])
-  let source = Text.unlines (program "(Option[Int], Option[Int])"
+  alternatives <- codes (coverageProgram "(Bool, Bool)" ["(true | false, true)", "(_, false)"])
+  let source = Text.unlines (coverageProgram "(Option[Int], Option[Int])"
         ["(Some(_), _)", "(None, Some(_))"])
   missing <- compile source
   pure $ conjoin
@@ -355,12 +357,41 @@ testTupleCoverage = do
         "match on (Option[Int], Option[Int]) does not cover every value"
         (Just "add a wildcard case for the values the arms do not name") missing
     ]
- where
-  program :: Text -> [Text] -> [Text]
-  program subject patterns =
-    ["module M", "fn run(value: " <> subject <> ") -> Int {", "  match value {"]
-      <> ["    case " <> held <> " => 0" | held <- patterns]
-      <> ["  }", "}"]
+
+{-| An array match is decided by the lengths its sequence patterns name: up to
+    one past the longest fixed pattern, and as long as the widest `..` pattern. -}
+testSequenceCoverage :: IO Property
+testSequenceCoverage = do
+  emptyOrMore <- codes (coverageProgram "Array[Int]" ["[]", "[_, ..]"])
+  lastOrEmpty <- codes (coverageProgram "Array[Int]" ["[..front, last]", "[]"])
+  byLength <- codes (coverageProgram "Array[Int]" ["[]", "[_]", "[_, _]", "[_, _, _, ..]"])
+  elements <- codes (coverageProgram "Array[Option[Int]]" ["[Some(_), ..]", "[None, ..]", "[]"])
+  borrowed <- codes (coverageProgram "&Array[Int]" ["[]", "[_, ..rest]"])
+  fixedOnly <- codes (coverageProgram "Array[Int]" ["[]", "[_]"])
+  restOnly <- codes (coverageProgram "Array[Int]" ["[_, ..]"])
+  gap <- codes (coverageProgram "Array[Int]" ["[]", "[_, _, ..]"])
+  missingElement <- codes (coverageProgram "Array[Option[Int]]" ["[Some(_), ..]", "[]"])
+  literal <- codes (coverageProgram "Array[Int]" ["[1, ..]", "[]"])
+  guarded <- codes (coverageProgram "Array[Int]" ["[x] if x > 0", "[]", "[_, _, ..]"])
+  pure $ conjoin
+    [ counterexample "empty and one-or-more cover every array" (emptyOrMore === [])
+    , counterexample "a suffix pattern and empty cover every array" (lastOrEmpty === [])
+    , counterexample "fixed lengths and a longer rest cover every array" (byLength === [])
+    , counterexample "element variants under a rest cover every array" (elements === [])
+    , counterexample "a borrowed array is covered the same way" (borrowed === [])
+    , counterexample "fixed lengths leave longer arrays" (fixedOnly === ["E5001"])
+    , counterexample "one-or-more leaves the empty array" (restOnly === ["E5001"])
+    , counterexample "a skipped length is missing" (gap === ["E5001"])
+    , counterexample "a missing element variant is missing" (missingElement === ["E5001"])
+    , counterexample "a literal element covers nothing" (literal === ["E5001"])
+    , counterexample "a guarded length does not cover" (guarded === ["E5001"])
+    ]
+
+coverageProgram :: Text -> [Text] -> [Text]
+coverageProgram subject patterns =
+  ["module M", "fn run(value: " <> subject <> ") -> Int {", "  match value {"]
+    <> ["    case " <> held <> " => 0" | held <- patterns]
+    <> ["  }", "}"]
 
 {-| An unrelated dependency's constructors must neither remove nor supply
     coverage for the canonical type actually carried by an Option. -}

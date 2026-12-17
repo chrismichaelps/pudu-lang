@@ -28,13 +28,13 @@ export fn empty(app: Str) -> Preferences {
 /// `<app>/preferences.json` beneath it.
 export fn pathFor(app: Str) -> Result[Str, PreferencesError] {
   if !validApp(app) { return Err(InvalidApp(app)) }
-  let base = baseDirectory() ?
+  let base = baseDirectory()?
   Ok(base + "/" + app + "/preferences.json")
 }
 
 /// The settings saved for `app`, or empty settings when none are saved yet.
 export fn load(app: Str) -> Result[Preferences, PreferencesError] {
-  loadFrom(app, pathFor(app) ?)
+  loadFrom(app, pathFor(app)?)
 }
 
 /// The settings saved at `path`, or empty settings when the file is absent.
@@ -57,14 +57,14 @@ export fn loadFrom(app: Str, path: Str) -> Result[Preferences, PreferencesError]
 
 /// Saves the settings where `load` finds them.
 export fn save(held: &Preferences) -> Result[(), PreferencesError] {
-  saveTo(held, pathFor(held.app) ?)
+  saveTo(held, pathFor(held.app)?)
 }
 
 /// Saves the settings at `path`, creating its directories. The file is
 /// replaced in one step, so a crash leaves the old settings or the new ones.
 export fn saveTo(held: &Preferences, path: Str) -> Result[(), PreferencesError] {
   let cut = lastSlash(path)
-  if cut > 0 { directories(path.take(cut)) ? }
+  if cut > 0 { directories(path.take(cut))? }
   let body = Json.encodePretty(&toJson(held))
   match Fs.writeTextAtomically(path, body + "\n") {
     case Ok(_) => Ok(())
@@ -162,7 +162,7 @@ fn baseDirectory() -> Result[Str, PreferencesError] {
 fn directories(path: Str) -> Result[(), PreferencesError] {
   if path.length() == 0 || directoryExists(path) { return Ok(()) }
   let cut = lastSlash(path)
-  if cut > 0 { directories(path.take(cut)) ? }
+  if cut > 0 { directories(path.take(cut))? }
   match createDirectory(path) {
     case Ok(_) => Ok(())
     case Err(reason) => {

@@ -22,7 +22,7 @@ The host includes the four private headers that carry the iOS 15 fixes: [[pudu-i
 - No run on Linux CI. The gate needs the Apple SDKs and is skipped elsewhere.
 - No `-Werror` in the application build. A newer SDK's deprecation cannot fail a person's build.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Add -Werror to the application build? **A:** No; a newer SDK can deprecate an API the host still needs on its minimum version, and that must not fail a person's build. The gate compiles the host with -Werror instead.
 - **Q:** Why keep the deprecated call at all? **A:** The minimum is iOS 15, where the replacement does not exist; the call is fenced by availability and silenced only there.

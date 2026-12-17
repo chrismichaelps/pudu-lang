@@ -306,7 +306,7 @@ frame, peak resident memory, and binary size on named devices, in line with
 
 ## Application assets (#973)
 
-An application's `assets` directory, beside its entry module, is packaged under the same relative names on every platform. A program names an asset as a relative path such as `icons/a-1.png`. Names are restricted to ASCII letters, digits, dots, dashes and underscores, with no hidden segment; a link is refused. A refusal is E6013 ([[Pudu Diagnostic Native]]). iOS copies assets into the bundle's `assets` directory; Android passes them to aapt2 with `-A`.
+An application's `assets` directory, beside its entry module, is packaged under the same relative names on every platform. A program names an asset as a relative path such as `icons/a-1.png`. Names are restricted to ASCII letters, digits, dots, dashes and underscores, with no hidden segment; a link is refused. A refusal is E6013 (Pudu Diagnostic Native). iOS copies assets into the bundle's `assets` directory; Android passes them to aapt2 with `-A`.
 
 ## System requests (#974)
 

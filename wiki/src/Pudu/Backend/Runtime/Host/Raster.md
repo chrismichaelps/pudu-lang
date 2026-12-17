@@ -40,7 +40,9 @@ fill rule, depth testing, sampling and shading.
 - The sRGB decode table is built per textured call from the same transfer
   function, so no shared mutable state crosses threads.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Why are the raster kernels emitted as generated C? **A:** So compiled programs render without the interpreter, with each kernel answering as the matching runtime module does.
 
 - **Q:** One part per kernel or one entry with a mode? **A:** One per kernel.
   _Rationale:_ the kernels take different operand counts, and the lane kernel

@@ -15,3 +15,7 @@ Configures the native root window background color and Android system navigation
 
 - **Q:** What happens when `rootBgRgba` or `navBarRgba` is `0u32`?
   **A:** Resolved. `0u32` leaves that surface's color unchanged so callers can update only the root background or only the navigation bar.
+
+## Referenced by
+
+[[src/Std/_MOC]]

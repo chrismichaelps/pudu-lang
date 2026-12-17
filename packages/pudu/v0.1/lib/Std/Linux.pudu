@@ -1,0 +1,149 @@
+@since("0.1.5")
+module Std.Linux
+
+import Std.C.Types {RawPtr}
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError, Unavailable}
+
+/// Event returned by `epollWaitOne`.
+export type EpollEvent = { readyCount: Int, fd: Int, events: UInt32 }
+
+/// Linux `EPOLL_CTL_ADD` operation code.
+export const EPOLL_CTL_ADD: Int = 1
+
+/// Linux `EPOLL_CTL_DEL` operation code.
+export const EPOLL_CTL_DEL: Int = 2
+
+/// Linux `EPOLL_CTL_MOD` operation code.
+export const EPOLL_CTL_MOD: Int = 3
+
+/// Linux `EPOLLIN` readiness flag.
+export const EPOLLIN: UInt32 = 1u32
+
+/// Linux `EPOLLOUT` readiness flag.
+export const EPOLLOUT: UInt32 = 4u32
+
+/// Linux `EPOLLET` edge-triggered flag.
+export const EPOLLET: UInt32 = 2147483648u32
+
+/// Whether Linux UAPI system interfaces are available on this host.
+export fn isAvailable() -> Bool {
+  unsafe(foreign) {
+    Sys.linuxAvailable() != 0i32
+  }
+}
+
+/// Create a Linux epoll instance via `epoll_create1`.
+export fn epollCreate1(flags: Int) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.linuxAvailable() == 0i32 {
+      Err(Unavailable("Linux epoll_create1"))
+    } else {
+      let fd = Sys.linuxEpollCreate1(Sys.intToI32(flags))
+      if fd < 0i32 { Err(Sys.lastErrno()) } else { Ok(Sys.i32ToInt(fd)) }
+    }
+  }
+}
+
+/// Register, modify, or remove a file descriptor on an epoll instance via `epoll_ctl`.
+export fn epollCtl(epfd: Int, op: Int, fd: Int, events: UInt32) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.linuxAvailable() == 0i32 {
+      Err(Unavailable("Linux epoll_ctl"))
+    } else {
+      if Sys.linuxEpollCtl(Sys.intToI32(epfd), Sys.intToI32(op), Sys.intToI32(fd), events) < 0i32 {
+        Err(Sys.lastErrno())
+      } else {
+        Ok(())
+      }
+    }
+  }
+}
+
+/// Wait for one ready event on an epoll instance via `epoll_wait`.
+export fn epollWaitOne(epfd: Int, timeoutMs: Int) -> Result[EpollEvent, SysError] {
+  unsafe(foreign) {
+    if Sys.linuxAvailable() == 0i32 {
+      Err(Unavailable("Linux epoll_wait"))
+    } else {
+      let (rc, fd, ev) = Sys.linuxEpollWaitOne(Sys.intToI32(epfd), Sys.intToI32(timeoutMs))
+      if rc < 0i32 {
+        Err(Sys.lastErrno())
+      } else {
+        Ok(EpollEvent{readyCount: Sys.i32ToInt(rc), fd: Sys.i32ToInt(fd), events: ev})
+      }
+    }
+  }
+}
+
+/// Create a Linux event notification descriptor via `eventfd`.
+export fn eventfd(initVal: UInt32, flags: Int) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.linuxAvailable() == 0i32 {
+      Err(Unavailable("Linux eventfd"))
+    } else {
+      let fd = Sys.linuxEventfd(initVal, Sys.intToI32(flags))
+      if fd < 0i32 { Err(Sys.lastErrno()) } else { Ok(Sys.i32ToInt(fd)) }
+    }
+  }
+}
+
+/// Create a Linux timer descriptor via `timerfd_create`.
+export fn timerfdCreate(clockId: Int, flags: Int) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.linuxAvailable() == 0i32 {
+      Err(Unavailable("Linux timerfd_create"))
+    } else {
+      let fd = Sys.linuxTimerfdCreate(Sys.intToI32(clockId), Sys.intToI32(flags))
+      if fd < 0i32 { Err(Sys.lastErrno()) } else { Ok(Sys.i32ToInt(fd)) }
+    }
+  }
+}
+
+/// Fill a native buffer with kernel entropy via Linux `getrandom`.
+export fn getrandom(buf: RawPtr, length: Int, flags: UInt32) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.linuxAvailable() == 0i32 {
+      Err(Unavailable("Linux getrandom"))
+    } else {
+      let n = Sys.linuxGetrandom(buf.address, Sys.intToI64(length), flags)
+      if n < 0i64 { Err(Sys.lastErrno()) } else { Ok(Sys.i64ToInt(n)) }
+    }
+  }
+}
+
+/// Create an anonymous in-memory file descriptor via Linux `memfd_create`.
+export fn memfdCreate(name: Str, flags: UInt32) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.linuxAvailable() == 0i32 {
+      Err(Unavailable("Linux memfd_create"))
+    } else {
+      let fd = Sys.linuxMemfdCreate(name, flags)
+      if fd < 0i32 { Err(Sys.lastErrno()) } else { Ok(Sys.i32ToInt(fd)) }
+    }
+  }
+}
+
+/// Return Linux system uptime in seconds via `sysinfo`.
+export fn uptimeSeconds() -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.linuxAvailable() == 0i32 {
+      Err(Unavailable("Linux sysinfo"))
+    } else {
+      let v = Sys.linuxSysinfoField(0i32)
+      if v < 0i64 { Err(Sys.lastErrno()) } else { Ok(Sys.i64ToInt(v)) }
+    }
+  }
+}
+
+/// Return Linux total physical RAM in bytes via `sysinfo`.
+export fn totalRamBytes() -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.linuxAvailable() == 0i32 {
+      Err(Unavailable("Linux sysinfo"))
+    } else {
+      let v = Sys.linuxSysinfoField(1i32)
+      if v < 0i64 { Err(Sys.lastErrno()) } else { Ok(Sys.i64ToInt(v)) }
+    }
+  }
+}

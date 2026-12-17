@@ -206,19 +206,19 @@ export fn chunks(plan: &Plan, values: &Map[Str, Html.Html]) -> Result[Array[Str]
 
 /// The page as one piece of text.
 export fn render(plan: &Plan, values: &Map[Str, Html.Html]) -> Result[Str, RenderError] {
-  let output = chunks(plan, values) ?
+  let output = chunks(plan, values)?
   Ok(output.join(""))
 }
 
 /// The page with its length in bytes, which is what a response header needs.
 export fn finish(plan: &Plan, values: &Map[Str, Html.Html]) -> Result[Rendered, RenderError] {
-  Ok(completed(render(plan, values) ?))
+  Ok(completed(render(plan, values)?))
 }
 
 /// The page, refused if it would exceed the given number of bytes.
 export fn renderWithin(plan: &Plan, values: &Map[Str, Html.Html], maxBytes: Int) -> Result[Rendered, RenderError] {
   if maxBytes < 0 { return Err(InvalidLimit(maxBytes)) }
-  let output = assembleWithin(plan, values, maxBytes) ?
+  let output = assembleWithin(plan, values, maxBytes)?
   Ok(Rendered{body: output.parts.join(""), byteLength: output.byteLength})
 }
 
@@ -255,8 +255,8 @@ export fn byteSegments(
   plan: &EncodedPlan,
   values: &Map[Str, Html.Html]
 ) -> Result[EncodedSegments, Buffer.AssembleError] {
-  let encoded = encodeValues(plan, values) ?
-  let segments = Buffer.segmentsCompactChecked(&plan.bytes, &encoded) ?
+  let encoded = encodeValues(plan, values)?
+  let segments = Buffer.segmentsCompactChecked(&plan.bytes, &encoded)?
   Ok(EncodedSegments{parts: segments.parts, byteLength: segments.byteLength})
 }
 
@@ -266,8 +266,8 @@ export fn finishBytes(
   plan: &EncodedPlan,
   values: &Map[Str, Html.Html]
 ) -> Result[EncodedResponse, Buffer.AssembleError] {
-  let encoded = encodeValues(plan, values) ?
-  let body = Buffer.renderCompactChecked(&plan.bytes, &encoded) ?
+  let encoded = encodeValues(plan, values)?
+  let body = Buffer.renderCompactChecked(&plan.bytes, &encoded)?
   Ok(EncodedResponse{body: body, byteLength: body.length()})
 }
 
@@ -411,7 +411,7 @@ export fn finishIncremental(
   var output: Array[Bytes] = []
   var finished = false
   while !finished {
-    match flushIncremental(&state) ? {
+    match flushIncremental(&state)? {
       case IncrementalOutput(bytes, next) => {
         output = output.push(bytes)
         state = next
@@ -479,7 +479,7 @@ fn assembleWithin(
     match part {
       case Markup(fragments) => {
         for piece in fragments {
-          let rendered = bounded(&Html.trusted(piece), maximum - total, maximum) ?
+          let rendered = bounded(&Html.trusted(piece), maximum - total, maximum)?
           output = appendParts(output, &rendered.parts)
           total = total + rendered.byteLength
         }
@@ -495,7 +495,7 @@ fn assembleWithin(
               case Some(held) => held
               case None => { return Err(MissingSlot(name)) }
             }
-            let held = bounded(&view, maximum - total, maximum) ?
+            let held = bounded(&view, maximum - total, maximum)?
             cached = cached.insert(name, held)
             held
           }

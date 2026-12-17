@@ -29,4 +29,4 @@ kernel's closed region.
 
 ## Referenced by
 
-[[Eval Env]] · [[test/Main]] · [[src/_MOC]]
+[[Eval Env]] · test/Main · [[src/_MOC]]

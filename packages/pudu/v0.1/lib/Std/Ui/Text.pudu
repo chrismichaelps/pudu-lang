@@ -165,7 +165,7 @@ export fn hasGlyph(character: Char) -> Bool {
 /// The width is the widest line without the space after its last glyph; the
 /// height runs from the top of the first line to the bottom of the last.
 export fn measure(target: &Face, text: Str) -> Result[Canvas.Size, TextError] {
-  let characters = admitted(text) ?
+  let characters = admitted(text)?
   var widest = 0
   var current = 0
   var lineCount = 1
@@ -188,7 +188,7 @@ export fn measure(target: &Face, text: Str) -> Result[Canvas.Size, TextError] {
 /// broken between characters, and at least one character is placed per line
 /// so a width narrower than one glyph still makes progress.
 export fn wrapped(target: &Face, text: Str, width: Int) -> Result[Array[Str], TextError] {
-  admitted(text) ?
+  admitted(text)?
   if width < 0 {
     Err(NegativeWidth(width))
   } else {
@@ -265,7 +265,7 @@ fn drawn(
   color: Canvas.Color,
   window: Option[Canvas.Rect]
 ) -> Result[Canvas.Canvas, TextError] {
-  let characters = admitted(text) ?
+  let characters = admitted(text)?
   var held = *onto
   var column = 0
   var line = 0
@@ -276,7 +276,7 @@ fn drawn(
     } else {
       let x = origin.x + column * ADVANCE_UNITS * target.scale
       let y = origin.y + line * LINE_UNITS * target.scale
-      held = glyphDrawn(target, &held, glyphOf(character), x, y, color, window) ?
+      held = glyphDrawn(target, &held, glyphOf(character), x, y, color, window)?
       column = column + 1
     }
   }

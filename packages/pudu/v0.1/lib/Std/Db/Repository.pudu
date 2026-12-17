@@ -112,7 +112,7 @@ export fn optionalText(
     case None => Err(NoColumn(named))
     case Some(NullValue) => Ok(None)
     case Some(held) => {
-      let written = asText(named, held) ?
+      let written = asText(named, held)?
       Ok(Some(written))
     }
   }
@@ -131,7 +131,7 @@ export fn whole(result: &Driver.Rows, row: Int, named: Str) -> Result[Int, RowEr
       case None => Err(NotWhole(named))
     }
     case Some(other) => {
-      let held = asText(named, other) ?
+      let held = asText(named, other)?
       if let Some(number) = Text.wholeOf(held) { Ok(number) } else { Err(NotWhole(named)) }
     }
   }
@@ -139,7 +139,7 @@ export fn whole(result: &Driver.Rows, row: Int, named: Str) -> Result[Int, RowEr
 
 /// One column as a count, which may not.
 export fn count(result: &Driver.Rows, row: Int, named: Str) -> Result[Int, RowError] {
-  let held = whole(result, row, named) ?
+  let held = whole(result, row, named)?
   if held < 0 { Err(NotCount(named)) } else { Ok(held) }
 }
 
@@ -150,7 +150,7 @@ export fn count(result: &Driver.Rows, row: Int, named: Str) -> Result[Int, RowEr
 /// opposite of what it holds is worse than one that stops the program.
 export fn truth(result: &Driver.Rows, row: Int, named: Str) -> Result[Bool, RowError] {
   if let Some(BooleanValue(held)) = cellAt(result, row, named) { return Ok(held) }
-  let held = text(result, row, named) ?
+  let held = text(result, row, named)?
   let word = held.trim().toLower()
   if TRUE_WORDS.contains(word) {
     Ok(true)
@@ -161,7 +161,7 @@ export fn truth(result: &Driver.Rows, row: Int, named: Str) -> Result[Bool, RowE
 
 /// One column as a whole number, or a fallback when it holds nothing.
 export fn wholeOr(result: &Driver.Rows, row: Int, named: Str, fallback: Int) -> Result[Int, RowError] {
-  let held = optionalText(result, row, named) ?
+  let held = optionalText(result, row, named)?
   if let Some(written) = held {
     if let Some(number) = Text.wholeOf(written) { Ok(number) } else { Err(NotWhole(named)) }
   } else {
@@ -177,7 +177,7 @@ export fn all[T](result: &Driver.Rows, mapper: Mapper[T]) -> Result[Array[T], Ro
   var found: Array[T] = []
   var index = 0
   while index < result.rows.length() {
-    let mapped = mapper(*result, index) ?
+    let mapped = mapper(*result, index)?
     found = found.push(mapped)
     index = index + 1
   }
@@ -210,7 +210,7 @@ export fn optional[T](result: &Driver.Rows, mapper: Mapper[T]) -> Result[Option[
     if rows > 1 {
       Err(ManyRows(rows))
     } else {
-      let mapped = mapper(*result, 0) ?
+      let mapped = mapper(*result, 0)?
       Ok(Some(mapped))
     }
   }
@@ -221,7 +221,7 @@ export fn first[T](result: &Driver.Rows, mapper: Mapper[T]) -> Result[Option[T],
   if result.rows.length() == 0 {
     Ok(None)
   } else {
-    let mapped = mapper(*result, 0) ?
+    let mapped = mapper(*result, 0)?
     Ok(Some(mapped))
   }
 }
@@ -236,7 +236,7 @@ export fn column[T](
   var found: Array[T] = []
   var index = 0
   while index < result.rows.length() {
-    let held = text(result, index, named) ?
+    let held = text(result, index, named)?
     if let Some(mapped) = read(held) {
       found = found.push(mapped)
     } else {

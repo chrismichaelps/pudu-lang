@@ -15,12 +15,13 @@ compact catalogues.
 The shell checks one search landmark, icon-free header navigation, a labelled native mobile disclosure,
 current-page state, and the new code-first home sections.
 Invocation checks include Vercel's outer `Action: Invoke` envelope with its request encoded in `body`.
-Documentation checks load `website/docs` and require all 26 pages in order, Derives seventeenth, the index, a page's anchored
+Documentation checks load `website/docs` and require all 29 pages in order, Derives seventeenth, the index, a page's anchored
 sections, code blocks, contents, previous and next links, its sidebar mark, a 404 for an unknown page,
 the `/guide` canonical address, and sitemap coverage. A page must name its author and version, link
 its own Markdown source, label its code by language, and carry the folded narrow-screen page list.
 The library index must be sectioned, say what a module is for, show child modules beneath their family,
-and leave no module unplaced; home must link a new reader to the introduction. The Markdown renderer is checked directly: the
+and leave no module unplaced, so the native systems modules have their own section;
+the List-module search checks expect 107 `Std.List` declarations, because the standard library's List module grew in this release; home must link a new reader to the introduction. The Markdown renderer is checked directly: the
 title stays out of the body, a script in prose is escaped, a `javascript:` target is not a link,
 repeated headings get distinct anchors, and tables render.
 
@@ -64,3 +65,12 @@ latest/star spans, and the home page includes the hydration script.
 
 Renders through quiet [[website App Static]] and [[website App Dynamic]] applications, one per site
 variant, so every page passes the mediator's layers as it does in production.
+
+## Grill Log
+
+- **Q:** How many documentation pages are required? **A:** All 29 pages, in order, with the derives page seventeenth.
+- **Q:** Are the compact and full catalogues compared? **A:** Yes; ranked results from both must match.
+
+## Referenced by
+
+[[website Site]]

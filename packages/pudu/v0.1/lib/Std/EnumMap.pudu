@@ -107,7 +107,7 @@ export fn get[K, V](map: &EnumMap[K, V], key: K) -> V {
 /// off a request — where being outside the domain is an input to handle rather
 /// than a defect to stop for.
 export fn find[K, V](map: &EnumMap[K, V], key: K) -> Option[V] {
-  Some(map.slots[List.indexOf(&map.domain, key) ?])
+  Some(map.slots[List.indexOf(&map.domain, key)?])
 }
 
 /// The map with a key's value replaced, unchanged when the key is outside the

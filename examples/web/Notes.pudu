@@ -18,7 +18,7 @@ import Std.Result as Result
 type Note = { title: Str, body: Str }
 
 fn readNote(rows: Driver.Rows, index: Int) -> Result[Note, Row.RowError] {
-  Ok(Note{title: Row.text(&rows, index, "title") ?, body: Row.text(&rows, index, "body") ?})
+  Ok(Note{title: Row.text(&rows, index, "title")?, body: Row.text(&rows, index, "body")?})
 }
 
 fn notes(database: &Database.Database) -> Result[Array[Note], Database.QueryError] {
@@ -80,8 +80,8 @@ export fn main() -> Result[Int, Str] {
   let settings = Result.mapErr(Config.discover(&[
         ("database.url", "sqlite:notes.db"), ("server.host", "127.0.0.1"),
         ("server.port", "8080"), ("server.connections", "0")
-      ], "app.toml"), fn(problem: Config.ConfigError) -> Str { Config.explain(&problem) }) ?
-  let database = Result.mapErr(Database.fromConfig(&settings, "database.url", 4), describe) ?
+      ], "app.toml"), fn(problem: Config.ConfigError) -> Str { Config.explain(&problem) })?
+  let database = Result.mapErr(Database.fromConfig(&settings, "database.url", 4), describe)?
   let insertSql = match database.driver.placeholders {
     case Driver.DollarNumber => "INSERT INTO pudu_notes (title, body) VALUES ($1, $2)"
     case Driver.QuestionMark => "INSERT INTO pudu_notes (title, body) VALUES (?, ?)"

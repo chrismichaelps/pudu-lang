@@ -19,12 +19,13 @@ The smallest Pudu program is one file. Save this as `Hello.pudu`:
 ```pudu
 module Hello
 
-import Std.Io as Io
-
-fn main() -> Int {
-  let _written = Io.writeLine("Hello from Pudu!")
-  0
+fn main() {
+  print("Hello from Pudu!")
 }
+```
+
+```output
+Hello from Pudu!
 ```
 
 Run it:
@@ -36,10 +37,10 @@ pudu run Hello.pudu
 Three things are worth noticing already:
 
 - The file's first line names its module, and the name must match the file name: `module Hello` lives in `Hello.pudu`.
-- Nothing is available until it is imported. `Io.writeLine` works because of `import Std.Io as Io`.
-- `main` returns a whole number, and that number becomes the program's exit status. `0` means success.
+- `print` writes a line of text, and it needs no import to be used.
+- `main` declares no return type. It runs its statements in order, and each `print` shows one line of the output.
 
-Writing a line can fail — the output may be closed — so `Io.writeLine` returns a `Result`. Binding it to a name that starts with `_` says, visibly, that the program received the result and chose not to act on it. The [errors](/docs/errors) chapter shows how to act on it instead.
+Some operations can fail, such as writing to a closed output. The [errors](/docs/errors) chapter shows how a program handles a failure instead of ignoring it.
 
 ## Checking without running
 
@@ -49,7 +50,7 @@ Writing a line can fail — the output may be closed — so `Io.writeLine` retur
 pudu check Hello.pudu
 ```
 
-A mistake is reported with a code, the place it happened, and a suggestion. Change `Io.writeLine` to `Io.writeLne` and check again: the compiler answers with `E3033`, points at the name, and says what the module does export.
+A mistake is reported with a code, the place it happened, and a suggestion. Change `print` to `prnt` and check again: the compiler reports the unknown name with a code and points at the place it occurs.
 
 ## Start a project
 
@@ -91,12 +92,18 @@ module Greeting
 
 /// A greeting for somebody, or for the world when nobody was named.
 export fn forName(name: Str) -> Str {
-  if name.isEmpty() { "Hello, world." } else { "Hello, " + name + "." }
+  if name.isEmpty() { "Hello, world." } else { "Hello, {name}." }
 }
 
-fn main() -> Int {
-  if forName("") == "Hello, world." && forName("Ada") == "Hello, Ada." { 0 } else { 1 }
+fn main() {
+  print(forName(""))
+  print(forName("Ada"))
 }
+```
+
+```output
+Hello, world.
+Hello, Ada.
 ```
 
 `export` makes `forName` visible to other modules; everything else stays private. A comment that starts with `///` documents the declaration below it, and editors show it when you hover over a use.
@@ -108,13 +115,18 @@ Open `src/Domain/Greeting.pudu` and add a second function beside `forName`:
 ```pudu
 module Farewell
 
+/// A farewell for somebody, or for nobody in particular.
 export fn farewell(name: Str) -> Str {
   if name.isEmpty() { "Goodbye." } else { "Goodbye, {name}." }
 }
 
-fn main() -> Int {
-  if farewell("Grace") == "Goodbye, Grace." { 0 } else { 1 }
+fn main() {
+  print(farewell("Grace"))
 }
+```
+
+```output
+Goodbye, Grace.
 ```
 
 `"Goodbye, {name}."` is text with a value placed inside it; the [text](/docs/text) chapter covers it in full. Then add a check for the new function to `test/App/GreetingTest.pudu`, inside the list the suite already has:
@@ -123,15 +135,12 @@ fn main() -> Int {
 module FarewellTest
 
 import Std.Test as Test
-
-fn farewell(name: Str) -> Str {
-  if name.isEmpty() { "Goodbye." } else { "Goodbye, {name}." }
-}
+import Farewell
 
 export fn main() -> Int {
   let checks = Test.suite("farewell", &[
-      Test.equals("names somebody", &farewell("Grace"), &"Goodbye, Grace."),
-      Test.equals("says goodbye to nobody in particular", &farewell(""), &"Goodbye.")
+      Test.equals("names somebody", &Farewell.farewell("Grace"), &"Goodbye, Grace."),
+      Test.equals("says goodbye to nobody in particular", &Farewell.farewell(""), &"Goodbye.")
     ])
   Test.report(&Test.run(&checks))
 }
@@ -147,16 +156,19 @@ A program reads its arguments through `Std.Env`. `Env.at(0)` is the first argume
 module Greet
 
 import Std.Env as Env
-import Std.Io as Io
-import Std.Option as Option
 
-export fn main() -> Int {
-  let name = Option.unwrapOr(Env.at(0), "world")
-  match Io.writeLine("Hello, {name}!") {
-    case Ok(_) => 0
-    case Err(_) => 1
+/// Greets whoever the first command-line argument names.
+fn main() {
+  let name = match Env.at(0) {
+    case Some(given) => given
+    case None => "world"
   }
+  print("Hello, {name}!")
 }
+```
+
+```output
+Hello, world!
 ```
 
 ## The everyday loop

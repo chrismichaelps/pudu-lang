@@ -20,6 +20,11 @@ Resolved Grill Log: conversations are read live for every package, known ones in
 change by the minute and belong to no release. _Rejected:_ reading them only for packages the build
 has not seen, which left known packages' tabs a build behind.
 
+## Grill Log
+
+- **Q:** Are conversations cached as part of the package snapshot? **A:** No; they are read live for every package, including known ones, because they change by the minute and belong to no release.
+- **Q:** What happens when GitHub cannot answer? **A:** The result is None and the snapshot's conversations are kept.
+
 ## Referenced by
 
-[[website Service LivePackages]] · [[website live pages suite]] · [[website/_MOC]]
+[[website Service LivePackages]] · [[website live pages suite]] · website/_MOC

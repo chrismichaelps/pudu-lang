@@ -25,9 +25,7 @@ static final int MAX_TAPS = 100;
 
 ## Algorithm and invariants
 
-- `onCreate` loads `pudu_app`, installs a `FrameLayout` as the content view, and
-  hands the activity, the surface, the display density and the night-mode flag to
-  `PuduBridge.start`.
+- `onCreate` loads `pudu_app`, requests `Window.FEATURE_NO_TITLE` so the theme's own title bar is not shown, installs a `FrameLayout` as the content view, and hands the activity, the surface, the display density and the night-mode flag to `PuduBridge.start`. The surface is the whole window: the theme's bar follows no appearance, repeats the title of the navigator's toolbar, and from API 35 sits behind the status bar.
 - Size reporting: on each layout change the width and height are converted to points
   by density. The size class per axis is 2 (regular) at 600 points or more in width
   and 500 points or more in height, else 1 (compact). The four values are sent as a
@@ -88,7 +86,7 @@ The link path is not gated by the self-test marker: a released package also repo
 classes), [[Native Toolchain Host Sources]] (the host translation unit the bridge
 calls), [[Native Mobile Targets]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does the activity check the build's test marker before honoring extras?
   **A:** The launcher activity is exported, so a self-test switch that any application
@@ -122,8 +120,12 @@ Resolved Grill Log: a memory event is sent for every trim level from running low
 - `onSaveInstanceState` puts the text [[PuduSystem]] holds under `pudu.kept` when a text is kept. With no kept text it writes nothing under that key.
 - `onCreate`, given a saved bundle that holds `pudu.kept`, queues RESTORED (76) with that text. The manifest's `configChanges` lists the changes the activity handles itself, so rotation does not recreate the activity. A saved bundle therefore reaches `onCreate` only after the process was ended.
 
-## Resolved Grill Log (#1098)
+### Grill Log (continued)
 
 - **Q:** Why not reuse Storage.write? **A:** Storage outlives a person quitting; restoration must not, so a fresh start stays fresh. The platform paths keep that distinction.
 - **Q:** Why a text and not structured state? **A:** The program owns its encoding; the host only carries bytes it never reads, as for links and pastes.
 - **Q:** Deliver RESTORED before or after the first render? **A:** It is queued at launch like LINKED; the program reads it with its first events and redraws.
+
+## Window title (#1205)
+
+- **Q:** Why hide the theme's title bar instead of styling it? **A:** The bar follows the manifest theme, not the appearance the program fixes, and it repeats the navigator's toolbar title. From API 35 it also sits behind the status bar where the surface should reach. Hiding it leaves the toolbar as the only title.

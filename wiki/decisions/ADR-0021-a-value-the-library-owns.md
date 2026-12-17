@@ -3,7 +3,7 @@ type: decision
 status: ACCEPTED
 date: 2026-09-04
 tags: [decision, language, ffi, foreign, ownership]
-aliases: [ADR-0021-a-value-the-library-owns]
+aliases: [ADR-0021-a-value-the-library-owns, ADR-0021 A Value the Library Owns]
 ---
 
 # ADR-0021: A Value the Library Owns
@@ -237,9 +237,8 @@ OpenGL name, a POSIX file descriptor and a Windows `HANDLE` are all integers too
 this decision refused a pointer-free layout as "an ordinary record" — which would have made every one
 of these a value nothing owns, free to copy and to close twice with nothing said.
 
-**A resource counted rather than owned.** cairo pairs `cairo_reference` with `cairo_destroy`, GObject
-pairs `g_object_ref` with `g_object_unref`, and CoreFoundation, COM and the Python C API all work
-this way. Two references are bitwise equal and each owes a release. The first draft's rule — two
+**A resource counted rather than owned.** cairo pairs `cairo_reference` with `cairo_destroy`, and GObject
+pairs `g_object_ref` with `g_object_unref`. Two references are bitwise equal and each owes a release. The first draft's rule — two
 values whose pointers agree are one resource, and releasing either releases it — turns every second
 reference into a leak, or worse, releases an object another reference is still holding.
 

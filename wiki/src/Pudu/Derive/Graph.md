@@ -88,5 +88,9 @@ is inferred from kernel or graph tests.
 
 Requires [[Derive Catalogue]], [[Validated Derive Definitions]],
 [[Derive Target Application]], [[Derive Record Residualizer]], [[Derive Graph Coherence]],
-[[Trait Proof]], [[Type Interface Graph]] and [[Macro Expander]]. Referenced by
+Trait Proof, [[Type Interface Graph]] and Macro Expander. Referenced by
 [[Compiler Program]] · [[Derive Design]] · [[src/_MOC]].
+
+## Referenced by
+
+[[Compiler Program]] · [[Derive Graph Coherence]] · [[Derive Capture Inference]] · [[Derive Record Residualizer]] · [[Derive Sum Residualizer]] · [[Derive Syntax]] · [[Pudu Module Map]] · [[Module Map]] · [[Pudu Cabal Manifest]] · [[Derive Graph Spec]]

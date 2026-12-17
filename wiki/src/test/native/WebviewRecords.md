@@ -12,6 +12,11 @@ characters, every malformed shape (no length, short data, missing comma, untermi
 record, overlong length, too many fields), buffer measuring and short-capacity drains, NUL refusal,
 and URL patterns including a wildcard that would otherwise cross a slash, a query or user-info.
 
+## Grill Log
+
+- **Q:** Is a record without a length accepted? **A:** No; every malformed shape is refused, including overlong lengths and too many fields.
+- **Q:** Can a URL wildcard cross a slash, query, or user-info? **A:** No; such a wildcard is tested and refused.
+
 ## Referenced by
 
 [[Desktop Webview Gate]] · [[Desktop Webview CI]]

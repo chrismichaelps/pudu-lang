@@ -48,6 +48,14 @@ module Pudu.Frontend.Syntax.Tree
   , Parameter (..)
   , Pattern (..)
   , Statement (..)
+  , Template (..)
+  , TemplateBody (..)
+  , TemplateFieldFilter (..)
+  , TemplateKeyTarget (..)
+  , TemplateMatchArm (..)
+  , TemplateParam (..)
+  , TemplatePattern (..)
+  , TemplateTypeExpr (..)
   , Trait (..)
   , TypeDeclarationValue (..)
   , TypeDefinition (..)
@@ -137,6 +145,9 @@ data Declaration
   {-| An attribute a module gives meaning to. Last, so stored interfaces keep
       the tags of every earlier form. -}
   | AttributeDeclaration !AttributeDeclarationValue
+  {-| A compile-time type template declaration (`template Name[params] { ... }`).
+      Expanded into ordinary record, sum, or alias declarations before resolution. -}
+  | TemplateDeclaration !Template
   deriving stock (Eq, Show, Generic)
 
 {-| @Program.Syntax.AttributeDeclaration — the name `@name` writes and the
@@ -245,6 +256,10 @@ data TypeDefinition
   | SumDefinition ![Located Variant]
   | AliasDefinition !(Located TypeSyntax)
   | InvalidDefinition
+  {-| `type User extends Entity = { ... }`, flattened into `RecordDefinition`
+      by template expansion before name resolution. -}
+  | ExtendedRecordDefinition !(Located TypeSyntax) ![Located FieldDeclaration]
+  | RefinedDefinition !(Located TypeSyntax) !(Located Expression)
   deriving stock (Eq, Show, Generic)
 
 {-| @Type.Syntax.Field — one record field and its declared mutability -}
@@ -351,6 +366,76 @@ data TypeSyntax
   | UnsafeType ![Located Capability] !(Located TypeSyntax)
   | UnitType
   | InvalidType
+  {-| Compile-time type algebra (`{ ... }`, `only`, `without`, `extends ? :`,
+      `infer`, `{ for K in keyof T => ... }`, variadic `fn(.._) -> ...`),
+      expanded into ordinary `TypeSyntax` before resolution. -}
+  | TemplateType !TemplateTypeExpr
+  deriving stock (Eq, Show, Generic)
+
+{-| @Program.Syntax.Template — pure compile-time type transformer declaration -}
+data Template = Template
+  { templateVisibility :: !Visibility
+  , templateName :: !(Located Text)
+  , templateParams :: ![Located TemplateParam]
+  , templateBody :: !(Located TemplateBody)
+  , templateAttributes :: ![Located Attribute]
+  }
+  deriving stock (Eq, Show, Generic)
+
+data TemplateParam = TemplateParam
+  { templateParamName :: !(Located Text)
+  , templateParamExtends :: !(Maybe (Located TypeSyntax))
+  , templateParamDefault :: !(Maybe (Located TypeSyntax))
+  }
+  deriving stock (Eq, Show, Generic)
+
+data TemplateBody
+  = TemplateTypeBody !(Located TypeSyntax)
+  | TemplateMatchBody !(Located TypeSyntax) ![Located TemplateMatchArm]
+  deriving stock (Eq, Show, Generic)
+
+data TemplateMatchArm = TemplateMatchArm
+  { templateArmPattern :: !(Located TemplatePattern)
+  , templateArmBody :: !(Located TypeSyntax)
+  }
+  deriving stock (Eq, Show, Generic)
+
+data TemplatePattern
+  = TemplateRecordPat !(Located Text)
+  | TemplateSumPat !(Located Text)
+  | TemplateOptionPat !(Located Text)
+  | TemplateArrayPat !(Located Text)
+  | TemplateFnPat !(Located Text) !(Located Text)
+  | TemplateAsyncFnPat !(Located Text) !(Located Text)
+  | TemplateWildPat !(Located Text)
+  deriving stock (Eq, Show, Generic)
+
+data TemplateFieldFilter
+  = FilterExtends !Bool !(Located TypeSyntax) !(Located TypeSyntax)
+  | FilterMutable !Bool !(Located Text)
+  deriving stock (Eq, Show, Generic)
+
+data TemplateKeyTarget
+  = KeyParamTarget !(Located Text)
+  | KeyListTarget ![Located Text]
+  deriving stock (Eq, Show, Generic)
+
+{-| @Type.Syntax.TemplateExpr — compile-time type algebra expressions -}
+data TemplateTypeExpr
+  = RecordShapeExpr ![Located FieldDeclaration]
+  | ConditionalTypeExpr !(Located TypeSyntax) !(Located TypeSyntax) !(Located TypeSyntax) !(Located TypeSyntax)
+  | InferTypeExpr !(Located Text) !(Maybe (Located TypeSyntax))
+  | WithoutTypeExpr !(Located TypeSyntax) !TemplateKeyTarget
+  | OnlyTypeExpr !(Located TypeSyntax) !TemplateKeyTarget
+  | KeySetTypeExpr ![Located Text]
+  | MapFieldsTypeExpr !(Located Text) !(Located TypeSyntax) !(Maybe TemplateFieldFilter) !(Located TypeSyntax)
+  | FieldLookupTypeExpr !(Located TypeSyntax) !(Located Text)
+  | VariadicFnTypeExpr !Bool !(Maybe (Located Text)) !(Located TypeSyntax)
+  | ExtendsBoundExpr !(Located TypeSyntax)
+  | TypeOfExpr !(Located Text)
+  | MergeTypeExpr !(Located TypeSyntax) !(Located TypeSyntax)
+  | StringLiteralTypeExpr !Text
+  | SpreadTypeExpr !(Located TypeSyntax)
   deriving stock (Eq, Show, Generic)
 
 {-| @Program.Syntax.FunctionBody — distinguishes block and expression bodies -}

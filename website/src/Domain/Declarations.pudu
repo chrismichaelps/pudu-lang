@@ -24,7 +24,7 @@ const ANCHOR_DASH: Str = " — "
 export fn read(text: Str) -> Option[Declared] {
   let lines = text.split("\n")
   let moduleLine = List.find(&lines, |line: Str| line.startsWith("module "))
-  let moduleName = Text.stripPrefix(moduleLine ?, "module ").trim()
+  let moduleName = Text.stripPrefix(moduleLine?, "module ").trim()
   if moduleName.isEmpty() { return None }
   var entries: Array[Domain.Entry] = []
   var notes: Array[Str] = []

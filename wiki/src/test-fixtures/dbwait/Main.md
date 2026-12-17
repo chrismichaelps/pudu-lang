@@ -17,7 +17,7 @@ Prove zero and finite expiry, invalid wait refusal before dequeue, no callback o
 
 Watchdog result channels bound fixture observation. Every worker is released by pool closure or an explicit gate, then joined and forgotten before failure is asserted. A deliberately altered wait must fail while retiring the worker. The initial baseline records a still-waiting borrower and uses closure to release it.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Assert elapsed milliseconds exactly? **A:** No; distinguish typed outcomes, callback counts and conserved slots with generous observation bounds.
 - **Q:** Leave the stalled control's worker alive? **A:** No; close admission and join before reporting failure.

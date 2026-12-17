@@ -24,8 +24,9 @@ import Pudu.Type.Value (NominalId, Type (..), nominalName, renderType)
 
     A guarded arm never contributes to coverage: its guard may be false, which
     is exactly the rule [[architecture/SEMANTICS]] states. Coverage is decided
-    only where it is decidable — closed sums, booleans, and tuples — and an open domain
-    such as `Int` is covered only by an irrefutable arm. -}
+    only where it is decidable — closed sums, booleans, tuples, and the lengths
+    sequence patterns name — and an open domain such as `Int` is covered only
+    by an irrefutable arm. -}
 checkExhaustive :: DeclaredTypes -> Span -> Type -> [Located MatchArm] -> Checker ()
 checkExhaustive declared spanValue subjectType arms = do
   resolved <- zonk subjectType
@@ -40,12 +41,8 @@ checkExhaustive declared spanValue subjectType arms = do
       variants <- lookupOwnerVariants owner
       case variants of
         Just names -> checkClosed isTest spanValue owner arguments names arms
-        Nothing -> checkOpen isTest spanValue resolved arms
-    TupleTypeValue _ -> do
-      covered <- coversRows isTest [resolved]
-        [[armPattern arm] | Located _ arm <- arms, armGuard arm == Nothing]
-      if covered then pure () else checkOpen isTest spanValue resolved arms
-    _ -> checkOpen isTest spanValue resolved arms
+        Nothing -> checkRows isTest spanValue resolved arms
+    _ -> checkRows isTest spanValue resolved arms
 
 {-| A closed domain is covered when every constructor is covered by the
     unguarded arms, or when an irrefutable arm covers what remains. -}
@@ -127,6 +124,10 @@ coversRows isTest types rows
               coversRows isTest (members <> restTypes) (specialize (length members) tupleMembers)
             NominalType "Bool" [] ->
               and <$> mapM (\flag -> coversRows isTest restTypes (specialize 0 (boolean flag))) [True, False]
+            NominalType "Array" [element] ->
+              and <$> mapM
+                (\size -> coversRows isTest (replicate size element <> restTypes) (specialize size (sequenceAt size)))
+                [0 .. sequenceBound]
             NominalType owner arguments -> do
               variants <- lookupOwnerVariants owner
               case variants of
@@ -148,6 +149,22 @@ coversRows isTest types rows
     ]
   tupleMembers (Located _ (TuplePattern members)) = Just members
   tupleMembers _ = Nothing
+  {-| Lengths past the longest fixed pattern and the most elements a `..`
+      pattern names cannot be told apart by any arm, so this one length stands
+      for all of them. -}
+  sequenceBound =
+    maximum
+      ( 0
+          : [length prefix + length suffix + 1 | Located _ (ArrayPattern prefix Nothing suffix) <- heads]
+          <> [length prefix + length suffix | Located _ (ArrayPattern prefix (Just _) suffix) <- heads]
+      )
+  sequenceAt size (Located heldSpan pattern') = case pattern' of
+    ArrayPattern prefix Nothing suffix
+      | length prefix + length suffix == size -> Just (prefix <> suffix)
+    ArrayPattern prefix (Just _) suffix
+      | length prefix + length suffix <= size ->
+          Just (prefix <> replicate (size - length prefix - length suffix) (Located heldSpan WildcardPattern) <> suffix)
+    _ -> Nothing
   boolean flag (Located _ (LiteralPattern (Tree.BoolValue actual)))
     | flag == actual = Just []
   boolean _ _ = Nothing
@@ -167,6 +184,15 @@ coversRows isTest types rows
         let payload = map (substituteRigid (zip parameters arguments)) declaredPayload
         coversRows isTest (payload <> restTypes)
           (specialize (length payload) (constructor name (length payload)))
+
+{-| A subject that is not a closed sum is covered when its unguarded rows cover
+    it — a tuple's members, a sequence's lengths — and otherwise only by an
+    irrefutable arm. -}
+checkRows :: (Span -> Bool) -> Span -> Type -> [Located MatchArm] -> Checker ()
+checkRows isTest spanValue resolved arms = do
+  covered <- coversRows isTest [resolved]
+    [[armPattern arm] | Located _ arm <- arms, armGuard arm == Nothing]
+  if covered then pure () else checkOpen isTest spanValue resolved arms
 
 {-| An open domain cannot be enumerated, so only an irrefutable arm covers it. -}
 checkOpen :: (Span -> Bool) -> Span -> Type -> [Located MatchArm] -> Checker ()

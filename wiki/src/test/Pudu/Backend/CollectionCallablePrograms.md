@@ -29,6 +29,11 @@ allocation wrappers through the shared callable corpus.
 
 [[Backend Output Callable Programs]] · [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[Pudu Test Cabal Manifest]]
 
+## Grill Log
+
+- **Q:** Why must a refusal point at the call made through the value? **A:** The error should name the call site the program wrote, not the place where the builtin was named.
+- **Q:** Why are explicit stdout and stderr compared? **A:** Some collection callables write to both streams, so each stream is compared with its own expected answer.
+
 ## Referenced by
 
 [[Native Collection Callables]] · [[src/Pudu/Backend/_MOC]]

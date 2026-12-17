@@ -54,3 +54,7 @@ to preserve a cache hit. No cache latency guarantee is made for invalidated grap
 
 Requires [[Syntax Tree]] and [[Syntax Name]]. Referenced by [[Compiler Program]],
 [[Compiler Cache]] · [[src/Pudu/Compiler/_MOC]].
+
+## Referenced by
+
+[[Compiler Cache]] · [[Compiler Program]] · [[Program Compiler Module Map]] · [[Pudu Cabal Manifest]] · [[Derive Cache Spec]]

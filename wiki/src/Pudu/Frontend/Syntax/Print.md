@@ -51,3 +51,7 @@ Referenced by [[Derive Expansion Output]] · [[src/Pudu/Frontend/Syntax/_MOC]].
 `printType :: ModuleName -> Located TypeSyntax -> Text` exposes the existing total type renderer to [[Doc Index]], preserving trait arguments and qualified paths in strategy headers.
 
 Resolved Grill Log: reuse one type renderer rather than reconstructing declaration types in consumers.
+
+## Referenced by
+
+[[Derive Index Delivery]] · [[Derive Expansion Output]] · [[Doc Index]] · [[Statement Inlining]] · [[Syntax Internals Map]] · [[Module Map]] · [[Pudu Cabal Manifest]]

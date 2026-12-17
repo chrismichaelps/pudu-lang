@@ -14,6 +14,12 @@ download signed by an untrusted key is refused, a background worker reports the 
 and then ready with the verified archive, the install swaps the version, the first start is
 pending and the second, unconfirmed, rolls back to the previous version.
 
+## Grill Log
+
+- **Q:** Why run the update path over a real local endpoint? **A:** The subscriber, signature, background download and rollback behavior exists only across the actual download and install path, so the fixture exercises that path.
+- **Q:** Why must a download signed by an untrusted key be refused? **A:** An archive is installed only when its signature verifies against a trusted key.
+- **Q:** Why is an unconfirmed start rolled back? **A:** A new version must confirm itself on start. The first start is pending, and the second unconfirmed start restores the previous version.
+
 ## Referenced by
 
 [[Desktop Webview Gate]] · [[Std Desktop Update]]

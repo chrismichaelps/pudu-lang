@@ -13,6 +13,8 @@ aliases: [Std Io Stream]
 
 Composable byte stream traits (`Reader`, `Writer`) and zero-copy/bypass-copy adapters (`MemoryReader`, `MemoryWriter`, `BufReader`, `BufWriter`, `LimitReader`, `TeeReader`, `copy`, `copyN`, `readAll`).
 
+Also exported: `DEFAULT_CHUNK_SIZE` (64 KiB), and the helpers `bufReader`, `bufWriter`, `limitReader`, `teeReader`, `memoryReader`, `memoryWriter`, `memoryRemaining`, `writtenBytes`, `copyChunked`, `intoBytes` and `intoInnerWriter`.
+
 ## Interface
 
 - `trait Reader`: `read(self: &mut Self, maxBytes: Int) -> Result[Bytes, Str]` (empty `Bytes` signals EOF).
@@ -25,7 +27,14 @@ Composable byte stream traits (`Reader`, `Writer`) and zero-copy/bypass-copy ada
 
 ## Resolved Grill Log
 
-- **Q:** Why bypass the internal buffer on large reads/writes (`>= capacity`)? **A:** Matches Go `bufio` and Rust `BufReader`/`BufWriter`: avoids an extra memory copy when the caller's request already fills or exceeds the buffer.
+- **Q:** Why bypass the internal buffer on large reads/writes (`>= capacity`)? **A:** Avoids an extra memory copy when the caller's request already fills or exceeds the buffer.
+
+## Grill Log
+
+- **Q:** How does a reader signal end of stream?
+  **A:** By returning empty bytes, so no separate end flag is needed.
+- **Q:** Why does an in-memory writer concatenate only once?
+  **A:** It gathers chunks and joins them on `intoBytes`, so writing many small chunks does not copy the buffer each time.
 
 ## Referenced by
 

@@ -39,13 +39,13 @@ fn main() -> Result[(), Str] {
         ..Capability.capability("isolation"), views: ["main", "B|main"],
         allow: [Capability.permit("checkpoint"), Capability.permit("window:close")]
       }] }
-  let bytes = secureRandomBytes(16) ?
+  let bytes = secureRandomBytes(16)?
   let marker = Hex.encode(&bytes.toArray())
-  application("PuduIsolationWriter", "main", true, true, marker, &commands, &grants) ?
-  application("PuduIsolationReader", "main", false, false, marker, &commands, &grants) ?
-  application("PuduIsolationWriter", "main", false, true, marker, &commands, &grants) ?
-  application("PuduIsolation|B", "main", true, true, marker, &commands, &grants) ?
-  application("PuduIsolation", "B|main", false, false, marker, &commands, &grants) ?
+  application("PuduIsolationWriter", "main", true, true, marker, &commands, &grants)?
+  application("PuduIsolationReader", "main", false, false, marker, &commands, &grants)?
+  application("PuduIsolationWriter", "main", false, true, marker, &commands, &grants)?
+  application("PuduIsolation|B", "main", true, true, marker, &commands, &grants)?
+  application("PuduIsolation", "B|main", false, false, marker, &commands, &grants)?
   let _ = print("application isolation completed")
   Ok(())
 }

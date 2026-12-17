@@ -32,8 +32,12 @@ The generated entry has no ABI parameters and passes shared function admission. 
 entry reports the admitted carrier of its body: integer, Bool, float, Str,
 Char, tuple, record, sum, function, array, tree, range, bytes, Decimal,
 foreign handle, unit or Never's unit ABI. An async entry is awaited immediately: the body is
-lifted as a task, then a Result success becomes the entry's answer while a
-failure is printed and becomes the exit status.
+lifted as a task, then its answer is presented by `presentAsync`. A failed
+`Err` is written to standard error and the entry exits with status 1, in the
+interpreter and in native executables alike. Standard output keeps whatever
+the body printed before the failure. A success that is already the entry's
+integer status is returned as that status, unit exits with status 0, and any
+other success value is printed on standard output and exits with status 0.
 
 ## Foreign handle entry (#853)
 
@@ -69,6 +73,17 @@ existing reporting paths.
 
 A callback token can return from an ordinary lowered function as its nominal
 native scalar.
+
+## Grill Log
+
+- **Q:** Where does an argument-free entry invocation stop?
+  **A:** At the first required entry parameter. Only parameters with defaults may be omitted before that point.
+- **Q:** When are entry defaults bound?
+  **A:** Before the body or any task captures them, and each sees only the parameters before it.
+- **Q:** How does an async entry report a failed answer?
+  **A:** Through the same contract as a plain entry: the rendered error goes to standard error and the status is 1. Standard output keeps what was printed before, and `Ok(())` stays quiet with status 0 (#1245).
+- **Q:** What does an async function return from its lowered body?
+  **A:** A task. Nothing runs until an await. Its owned parameters pass to the task, which drops them when it ends, so the caller does not drop them after the call.
 
 ## Referenced by
 

@@ -9,7 +9,7 @@ aliases: [Std SipHash]
 
 ## Purpose
 
-Provide a high-speed, cryptographically strong keyed PRF / hash function implementing SipHash-2-4, inspired by Haskell `siphash` (Hoogle / Hackage) and Linux kernel/Rust standard hash maps.
+Provide a high-speed, cryptographically strong keyed PRF / hash function implementing SipHash-2-4.
 Operates on four 64-bit state words using fast Add-Rotate-Xor (ARX) rounds in CPU registers, delivering high throughput while protecting hash tables and network tokens against HashDoS collision attacks.
 
 ## Interface

@@ -18,33 +18,25 @@ import Std.Order {Eq, Ord}
 /// rejoined in two passes — pairing them up, then folding the pairs together —
 /// which is what keeps the tree from degenerating into a list under repeated
 /// removal.
-export type Heap[T] = Empty | Node(T, Array[Heap[T]])
+///
+/// The heap carries its element count beside the tree, so asking its size
+/// does not walk every node.
+export type Heap[T] = { tree: Pairing[T], count: Int }
+
+/// The tree a heap keeps: every node smaller than the nodes beneath it.
+export type Pairing[T] = Empty | Node(T, Array[Pairing[T]])
 
 /// A heap with nothing in it.
-export fn empty[T]() -> Heap[T] { Empty }
+export fn empty[T]() -> Heap[T] { Heap{tree: Empty, count: 0} }
 
 /// A heap of one element.
-export fn one[T](value: T) -> Heap[T] { Node(value, []) }
+export fn one[T](value: T) -> Heap[T] { Heap{tree: Node(value, []), count: 1} }
 
 /// Whether the heap holds nothing.
-export fn isEmpty[T](heap: &Heap[T]) -> Bool {
-  match heap {
-    case Empty => true
-    case Node(_, _) => false
-  }
-}
+export fn isEmpty[T](heap: &Heap[T]) -> Bool { heap.count == 0 }
 
 /// How many elements the heap holds.
-export fn size[T](heap: &Heap[T]) -> Int {
-  match heap {
-    case Empty => 0
-    case Node(_, children) => {
-      var total = 1
-      for child in children { total = total + size(&child) }
-      total
-    }
-  }
-}
+export fn size[T](heap: &Heap[T]) -> Int { heap.count }
 
 /// Two heaps joined into one.
 ///
@@ -52,15 +44,20 @@ export fn size[T](heap: &Heap[T]) -> Int {
 /// its child. This is the single operation the rest is built from — adding is
 /// joining a heap of one, and removing is joining what the root left behind.
 export fn merge[T: Ord](left: &Heap[T], right: &Heap[T]) -> Heap[T] {
+  Heap{tree: joined(&left.tree, &right.tree), count: left.count + right.count}
+}
+
+/// Two trees joined under the smaller root.
+fn joined[T: Ord](left: &Pairing[T], right: &Pairing[T]) -> Pairing[T] {
   match left {
     case Empty => *right
     case Node(leftRoot, leftChildren) => match right {
       case Empty => *left
       case Node(rightRoot, rightChildren) =>
       if leftRoot.before(&rightRoot) {
-        Node(leftRoot, [*right].concat(leftChildren))
+        Node(leftRoot, leftChildren.push(*right))
       } else {
-        Node(rightRoot, [*left].concat(rightChildren))
+        Node(rightRoot, rightChildren.push(*left))
       }
     }
   }
@@ -73,7 +70,7 @@ export fn push[T: Ord](heap: &Heap[T], value: T) -> Heap[T] {
 
 /// The smallest element, or `None` for an empty heap.
 export fn peek[T](heap: &Heap[T]) -> Option[T] {
-  match heap {
+  match heap.tree {
     case Empty => None
     case Node(root, _) => Some(root)
   }
@@ -85,24 +82,24 @@ export fn peek[T](heap: &Heap[T]) -> Option[T] {
 /// would leave a tree as deep as the number of children, and the next removal
 /// would walk all of it. Pairing them first, then folding the pairs, keeps the
 /// depth in hand — this is the step that makes repeated removal affordable.
-fn mergePairs[T: Ord](heaps: &Array[Heap[T]]) -> Heap[T] {
+fn mergePairs[T: Ord](heaps: &Array[Pairing[T]]) -> Pairing[T] {
   let count = heaps.length()
   if count == 0 { Empty } else {
     if count == 1 { heaps[0] } else {
       var paired = []
       var index = 0
       while index + 1 < count {
-        paired = paired.push(merge(&heaps[index], &heaps[index + 1]))
+        paired = paired.push(joined(&heaps[index], &heaps[index + 1]))
         index = index + 2
       }
       if index < count { paired = paired.push(heaps[index]) }
-      var joined = paired[paired.length() - 1]
+      var whole = paired[paired.length() - 1]
       var back = paired.length() - 2
       while back >= 0 {
-        joined = merge(&paired[back], &joined)
+        whole = joined(&paired[back], &whole)
         back = back - 1
       }
-      joined
+      whole
     }
   }
 }
@@ -112,9 +109,34 @@ fn mergePairs[T: Ord](heaps: &Array[Heap[T]]) -> Heap[T] {
 /// Both together, because a caller taking the next item almost always wants
 /// the rest as well, and rejoining the children is work worth doing once.
 export fn pop[T: Ord](heap: &Heap[T]) -> Option[(T, Heap[T])] {
-  match heap {
+  match heap.tree {
     case Empty => None
-    case Node(root, children) => Some((root, mergePairs(&children)))
+    case Node(root, children) => Some((root, Heap{tree: mergePairs(&children), count: heap.count - 1}))
+  }
+}
+
+/// Push `value` and immediately return the smallest element and updated heap.
+/// Avoids restructuring the heap when `value` is already smaller than the root.
+@since("0.1.5")
+export fn pushPop[T: Ord](heap: &Heap[T], value: T) -> (T, Heap[T]) {
+  match heap.tree {
+    case Empty => (value, empty())
+    case Node(root, children) =>
+    if !root.before(&value) {
+      (value, *heap)
+    } else {
+      (root, push(&Heap{tree: mergePairs(&children), count: heap.count - 1}, value))
+    }
+  }
+}
+
+/// Pop the smallest element and insert `value` in a single operation, or `None`
+/// when the heap is empty.
+@since("0.1.5")
+export fn replace[T: Ord](heap: &Heap[T], value: T) -> Option[(T, Heap[T])] {
+  match heap.tree {
+    case Empty => None
+    case Node(root, children) => Some((root, push(&Heap{tree: mergePairs(&children), count: heap.count - 1}, value)))
   }
 }
 
@@ -122,13 +144,13 @@ export fn pop[T: Ord](heap: &Heap[T]) -> Option[(T, Heap[T])] {
 export fn dropMin[T: Ord](heap: &Heap[T]) -> Heap[T] {
   match pop(heap) {
     case Some(step) => step[1]
-    case None => Empty
+    case None => empty()
   }
 }
 
 /// A heap holding every element of an array.
 export fn fromArray[T: Ord](values: &Array[T]) -> Heap[T] {
-  var built = Empty
+  var built = empty()
   for value in values { built = push(&built, value) }
   built
 }
@@ -147,7 +169,7 @@ export fn toSortedArray[T: Ord](heap: &Heap[T]) -> Array[T] {
         out = out.push(step[0])
         rest = step[1]
       }
-      case None => rest = Empty
+      case None => rest = empty()
     }
   }
   out
@@ -167,7 +189,7 @@ export fn smallest[T: Ord](heap: &Heap[T], count: Int) -> Array[T] {
         out = out.push(step[0])
         rest = step[1]
       }
-      case None => rest = Empty
+      case None => rest = empty()
     }
     taken = taken + 1
   }
@@ -176,19 +198,40 @@ export fn smallest[T: Ord](heap: &Heap[T], count: Int) -> Array[T] {
 
 /// Every element, in no particular order beyond the smallest being reachable.
 export fn toArray[T](heap: &Heap[T]) -> Array[T] {
-  match heap {
-    case Empty => []
-    case Node(root, children) => {
-      var out = [root]
-      for child in children { out = out.concat(toArray(&child)) }
-      out
+  var out: Array[T] = []
+  var pending = [heap.tree]
+  while pending.length() > 0 {
+    let tree = pending[pending.length() - 1]
+    pending = pending.pop()
+    match tree {
+      case Empty => {}
+      case Node(root, children) => {
+        out = out.push(root)
+        pending = pending.concat(children)
+      }
     }
   }
+  out
 }
 
 /// Whether an element is present.
-export fn contains[T: Eq](heap: &Heap[T], wanted: T) -> Bool {
-  toArray(heap).contains(wanted)
+///
+/// The walk stops at the first match and skips every subtree whose root comes
+/// strictly after the element, since nothing beneath a node is smaller than it.
+export fn contains[T: Ord + Eq](heap: &Heap[T], wanted: T) -> Bool {
+  var pending = [heap.tree]
+  while pending.length() > 0 {
+    let tree = pending[pending.length() - 1]
+    pending = pending.pop()
+    match tree {
+      case Empty => {}
+      case Node(root, children) => {
+        if root.equals(&wanted) { return true }
+        if !wanted.before(&root) { pending = pending.concat(children) }
+      }
+    }
+  }
+  false
 }
 
 /// Two heaps' elements in one heap.

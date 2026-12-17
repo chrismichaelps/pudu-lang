@@ -12,6 +12,7 @@ module Pudu.Compiler.Lower.Loan
 
 import Data.List (elemIndex, mapAccumL, sortOn)
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import Pudu.Compiler.Lower.Arguments (argumentFailure, argumentFailureWith, methodArgumentBlame)
@@ -22,6 +23,7 @@ import Pudu.Compiler.Lower.Dynamic (mapRuntimeChoice, preserveRuntimeResult, pro
 import Pudu.Compiler.Lower.Generic (runtimeCallSignature)
 import Pudu.Compiler.Lower.Place (HeldPlace (..), holdPlace, observeHeldLayout, readHeld, readHeldAtKeys, storeHeld, storeThroughRangeKey)
 import Pudu.Compiler.Lower.State (CoreSignature (..), Instance (..), LowerContext (..), LowerState (..), MutableSite (MutableParameterSite), bindLocal, halt, refused)
+import Pudu.Compiler.Lower.TailMove (mentioned, movable)
 import Pudu.Compiler.Lower.Types (nativeValueType)
 import Pudu.Core
 import Pudu.Frontend.Syntax (Expression (..), Function, Located (..))
@@ -196,7 +198,7 @@ lowerLoanedOperands lower state at callee signature defaulted operands = case ca
     | blockType statements Nothing == CoreNeverType = stopped current statements
     | otherwise = case prepareCall current (sortOn (\(_, _, index) -> index) held) owners of
         (ready, Just (call, kind)) ->
-          (ready, Just (CoreExpression at kind (CoreBlockValue (CoreBlock statements (Just call))), kind))
+          (ready, Just (CoreExpression at kind (CoreBlockValue (CoreBlock (lendWhole loaned held statements) (Just call))), kind))
         (ready, Nothing) -> refused ready
 
   stopped current statements =
@@ -266,7 +268,12 @@ lowerLoanedOperands lower state at callee signature defaulted operands = case ca
   preserve (value, _) =
     let carried = preserveRuntimeResult (signatureResult signature) value
      in (carried, coreExpressionType carried)
-  values held = [reading at local | (local, _, _) <- held]
+  -- A lent argument's local exists only to carry it into the call.
+  values held = [passing local kept index | (local, kept, index) <- held]
+  passing local kept index = case kept of
+    Just found | index `elem` loaned, null (heldSteps found), movable (coreLocalType local) ->
+      CoreExpression at (coreLocalType local) (CoreTakeLocal local)
+    _ -> reading at local
 
   made current takesCount held owners operands' exact call =
     let wanted = parameterTypes exact
@@ -292,10 +299,17 @@ lowerLoanedOperands lower state at callee signature defaulted operands = case ca
                 else case storeThroughRangeKey after found source of
                   Just (written, statement) -> (written, Just statement)
                   Nothing -> (observeHeldLayout after found (coreExpressionType projected), Nothing)
-        (final, stores) = mapAccumL publish bound finals
-        result
-          | null (signatureLoaned exact) = answered
-          | otherwise = CoreExpression at (signatureResult exact) (CoreTupleIndex 0 answered)
+        (published, stores) = mapAccumL publish bound finals
+        -- The answer is read out and the tuple released before the block ends,
+        -- so a loaned buffer is held only by its place when the next write
+        -- through it runs.
+        (final, result, release)
+          | null (signatureLoaned exact) = (published, answered, [])
+          | otherwise =
+              let (kept, resultLocal) = bindLocal published "" (signatureResult exact)
+                  first = CoreExpression at (signatureResult exact) (CoreTupleIndex 0 answered)
+               in ( kept, reading at resultLocal
+                  , [ CoreStatement at (CoreDeclare resultLocal first), CoreStatement at (CoreRelease answer) ] )
         settle = case callee of
           ForeignCrossing _ -> [CoreStatement at (CoreEvaluate (CoreExpression at CoreUnitType CoreForeignSettle))]
           _ -> []
@@ -306,7 +320,7 @@ lowerLoanedOperands lower state at callee signature defaulted operands = case ca
           else case sequence stores of
             Nothing -> halt at "a loaned call with incompatible writeback layouts" final
             Just writes ->
-              let whole = CoreBlock ([called] <> writes <> settle) (Just result)
+              let whole = CoreBlock ([called] <> writes <> release <> settle) (Just result)
                in (final, Just (CoreExpression at (signatureResult exact) (CoreBlockValue whole), signatureResult exact))
 
   -- Only a call that is made reaches its callee.
@@ -317,6 +331,31 @@ loanedType :: CoreSignature -> CoreType
 loanedType signature = case loanedLocals signature of
   [] -> signatureResult signature
   locals -> CoreTupleType (signatureResult signature : map coreLocalType locals)
+
+{-| A whole local lent by `&mut` is stored again once the call answers, so
+    when nothing after its argument reads it, the argument takes it and the
+    callee holds the value alone. A local lent twice, or through a field or
+    element, keeps its read, as does a place held for a position the callee
+    takes by value, which nothing stores again. -}
+lendWhole :: [Int] -> [(CoreLocal, Maybe HeldPlace, Int)] -> [CoreStatement] -> [CoreStatement]
+lendWhole loaned held statements = foldr lend statements whole
+ where
+  roots = [coreLocalId (heldRoot found) | (_, Just found, _) <- held]
+  whole =
+    [ root
+    | (_, Just found, index) <- held, index `elem` loaned, null (heldSteps found)
+    , let root = heldRoot found
+    , movable (coreLocalType root)
+    , length (filter (== coreLocalId root) roots) == 1 ]
+  lend root current = case break (readsWhole root) current of
+    (before, CoreStatement at (CoreDeclare local value) : after)
+      | Set.notMember (coreLocalId root) (mentioned after) ->
+          before <> [CoreStatement at (CoreDeclare local value{coreExpressionShape = CoreTakeLocal root})] <> after
+    _ -> current
+  readsWhole root (CoreStatement _ (CoreDeclare _ value)) = case coreExpressionShape value of
+    CoreReadLocal read' -> coreLocalId read' == coreLocalId root
+    _ -> False
+  readsWhole _ _ = False
 
 loanedLocals :: CoreSignature -> [CoreLocal]
 loanedLocals signature =

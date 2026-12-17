@@ -20,7 +20,7 @@ derive Parse for T: Record {
     let source = mapOf([("a", text), ("b", "bee"), ("c", "x")])
     Meta.build[T](fn(field: Meta.Field[T, F]) -> Result[F, Str] where F: Parse {
         if field.has("fixed") { return F.parse(field.attributeOr("fixed", "")) }
-        let raw = lookup(source, field.name) ?
+        let raw = lookup(source, field.name)?
         F.parse(raw)
       })
   }

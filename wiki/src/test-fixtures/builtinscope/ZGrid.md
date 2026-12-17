@@ -10,7 +10,7 @@ aliases: [Builtin Scope Late Grid]
 
 Export the same user Map and make() under a late-sorting module name.
 
-## Resolved Grill Log
+## Grill Log
 
 Reverse loads Table before ZGrid; this changes traversal while keeping formatted imports.
 

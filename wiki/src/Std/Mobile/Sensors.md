@@ -23,3 +23,7 @@ Streams hardware motion and environmental sensors beyond the base accelerometer:
   **A:** Resolved. `intervalMs == 0` stops the named sensor cleanly; `Sensors.watch` clamps minimum interval to `10u32` ms so active watches never collide with stop (`0u32`).
 - **Q:** How are 1-axis (barometer/pedometer) and 3-axis (gyro/magnetometer) readings represented?
   **A:** Resolved. All readings share `View.SensorRead(kindCode, x, y, z)` (`Int32` fixed-point units), zeroing unused axes for 1- or 2-value sensors.
+
+## Referenced by
+
+[[src/Std/_MOC]]

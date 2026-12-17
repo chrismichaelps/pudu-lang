@@ -13,7 +13,9 @@ kernel's integers. `KernelPresent` is a null test on the held box. The
 flat-table kernels also pass the tree operations of the control store and
 the slot store, named from the table's value type.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Can a kernel be emitted without its runtime function? **A:** No. The kernel table is total over the kernel names, so every kernel maps to a runtime function and its part.
 
 The table is total over CoreKernelName, so a new kernel cannot be emitted
 without a runtime function. Operand and result carriers are those the frame
@@ -26,6 +28,10 @@ Resolved Grill Log: `pudu_url_encode` (issue #1007) is emitted for `KernelUrlEnc
 The binary reader takes type-specific tree operations and a map constructor
 for `Map[Str, Node]`. Variant indexes arrive from lowering. The writer reads
 the checked boxes through their existing C cell carriers.
+
+## Regex all-matches kernel (#1233)
+
+`KernelRegexFindAllSlots` emits `pudu_regex_find_all_slots`, which the shared regex part defines beside `regex_search`. The part depends on `regex_search`, so the all-matches and one-match kernels share one search implementation.
 
 ## Referenced by
 

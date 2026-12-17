@@ -21,10 +21,11 @@ signature. The compiler writes the bundle; it never runs on the device.
 ```haskell
 data AppRequest = AppRequest
   { appSource :: !Text, appOutput :: !FilePath, appTarget :: !NativeTarget
-  , appExports :: ![Text], appName :: !Text, appIdentifier :: !Text
-  , appIdentity :: !Identity }
+  , appExports :: ![Text], appName :: !Text, appAssets :: !(Maybe FilePath)
+  , appConfig :: !AppConfig, appRelease :: !ReleaseConfig, appIdentity :: !Identity
+  , appPermissions :: ![Permission], appNative :: !NativePluginConfig }
 
-compileApp :: AppRequest -> IO (Either ToolchainFailure Text)
+compileApp :: AppRequest -> IO (Either ToolchainFailure (Text, [Finding]))
 infoPlist :: Text -> Identity -> [(Text, Text)] -> Text
 bundleIdentifier :: Text -> Text
 ```
@@ -97,7 +98,9 @@ bundleIdentifier :: Text -> Text
 [[Backend Toolchain Process]]. Consumed by [[Pudu CLI]] through `pudu build --app`, and by
 the simulator run [[iOS Simulator Run]].
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does the compiler run the bundle it writes? **A:** No. It writes the bundle and never runs it on the device.
 
 - **Q:** Does bundle opt-in set a refresh rate? **A:** Core Animation still selects the rate
   for the display and content. This key permits higher-rate hints. See [[Pudu Native iOS UI]].
@@ -141,3 +144,9 @@ The iOS link adds the Network framework to `hostFrameworks`, for the path monito
 ## Service frameworks (#989)
 
 The iOS host always links LocalAuthentication, SafariServices, AVFoundation, PhotosUI, CoreMedia and CoreMotion, in `hostFrameworks`. No program needs to request them; the host sources decide their use. CoreMedia supplies the time constants of the video and audio host code (#990).
+
+## Window scene manifest (#1195)
+
+`infoPlistWith` writes a `UIApplicationSceneManifest` that declares one window scene: `UIApplicationSupportsMultipleScenes` is false, and one `UIWindowSceneSessionRoleApplication` configuration named `Default` names `PuduSceneDelegate` as its `UISceneDelegateClassName`. The delegate is in [[pudu-ios-window-scene]]. The deployment target stays at the ledger's iOS 15.0. An application built with the iOS 27 SDK must adopt the scene life cycle, since UIKit exits at launch without it.
+
+Resolved Grill Log: one scene keeps one root view and one event queue, so multiple scenes are declared off rather than supported.

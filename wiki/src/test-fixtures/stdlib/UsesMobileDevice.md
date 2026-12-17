@@ -38,7 +38,7 @@ Checks, one per `if` of `main`:
 
 Depends on [[Std Mobile Device]], [[Std Mobile Stream]] and [[Std Mobile Events]], and on the byte reader of `Std.ByteOrder`. Its checks mirror the contract that [[pudu-ios-device]] and [[PuduDevice]] rely on.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why are the platform names and link codes checked as a round trip? **A:** The tables are the only place a code is written and read. A round trip catches a table entry that maps to a neighbouring value, which a single decode would not.
 - **Q:** Why is a four-line text a separate check from an unknown platform? **A:** The two are different defects. A short text means the host dropped a line; an unknown platform means the host named a platform the program does not know. Each must decode to `Stopped` for its own reason.

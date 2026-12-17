@@ -63,7 +63,7 @@ DEPTH 0.6 (DEEP). It crosses manifest reading, root resolution, and whole-progra
 
 ## Referenced by
 
-[[src/Pudu/Compiler/Program/_MOC]] · [[Compiler Manifest]]
+src/Pudu/Compiler/Program/_MOC · [[Compiler Manifest]]
 
 ## Type-only module qualifiers (#993)
 

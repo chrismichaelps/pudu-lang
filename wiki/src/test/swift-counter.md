@@ -27,6 +27,7 @@ Swift library and the Pudu program that calls it. The fixture has no run mode of
   points in a `foreign` block against the given library, using the given symbol prefix. The
   `releases` argument selects which handles the program releases, so the same fixture can be
   reused for the refused double release.
+- `swiftSource` holds the Swift library text and `swiftExpected` the expected output `4`, `14` and `11`; both are exported alongside `swiftProgram`.
 - The program prints `4`, `14` and `11`, in that order, when run.
 
 ## Algorithm and invariants
@@ -43,7 +44,7 @@ Swift library and the Pudu program that calls it. The fixture has no run mode of
 [[Foreign Ownership]], [[Foreign Callback Signature]]. Consumers: [[Swift Entry Points Test]],
 [[iOS Foreign Apps Test]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why return an owned handle rather than a borrowed one? **A:** A borrowed handle has no
   point at which Pudu must release it, so the release path would go untested. The owned form

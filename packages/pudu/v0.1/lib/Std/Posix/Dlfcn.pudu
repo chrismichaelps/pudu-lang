@@ -1,0 +1,85 @@
+@since("0.1.5")
+module Std.Posix.Dlfcn
+
+import Std.C.Types as CTypes
+import Std.C.Types {RawPtr}
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError, Errno, Unavailable}
+
+/// Handle to a dynamically loaded shared library from `dlopen`.
+export type SharedLib = { handle: UInt64 }
+
+/// Perform lazy symbol resolution (`RTLD_LAZY`).
+export fn rtldLazy() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(30i32)) } }
+
+/// Resolve all undefined symbols immediately (`RTLD_NOW`).
+export fn rtldNow() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(31i32)) } }
+
+/// Keep loaded symbols private to this handle (`RTLD_LOCAL`).
+export fn rtldLocal() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(32i32)) } }
+
+/// Make loaded symbols globally visible (`RTLD_GLOBAL`).
+export fn rtldGlobal() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(33i32)) } }
+
+/// Retrieve the last dynamic loader error string via POSIX `dlerror`.
+export fn dlerror() -> Option[Str] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      None
+    } else {
+      let (has, msg) = Sys.posixDlerror()
+      if has == 1i32 { msg } else { None }
+    }
+  }
+}
+
+/// Open a shared library via POSIX `dlopen`. Pass `""` to inspect the main process.
+export fn dlopen(path: Str, flags: Int) -> Result[SharedLib, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX dlopen"))
+    } else {
+      let h = Sys.posixDlopen(path, Sys.intToI32(flags))
+      if h == 0u64 {
+        let msg = match dlerror() {
+          case Some(m) => m
+          case None => "dlopen failed"
+        }
+        Err(Errno(0, msg))
+      } else {
+        Ok(SharedLib{handle: h})
+      }
+    }
+  }
+}
+
+/// Resolve an exported symbol address via POSIX `dlsym`.
+export fn dlsym(lib: SharedLib, symbol: Str) -> Result[RawPtr, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX dlsym"))
+    } else {
+      let p = Sys.posixDlsym(lib.handle, symbol)
+      if p == 0u64 {
+        let msg = match dlerror() {
+          case Some(m) => m
+          case None => "symbol not found"
+        }
+        Err(Errno(0, msg))
+      } else {
+        Ok(CTypes.fromAddr(p))
+      }
+    }
+  }
+}
+
+/// Close a dynamically loaded shared library via POSIX `dlclose`.
+export fn dlclose(lib: SharedLib) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX dlclose"))
+    } else {
+      if Sys.posixDlclose(lib.handle) != 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+    }
+  }
+}

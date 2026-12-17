@@ -37,7 +37,7 @@ Checks, one per `if` of `main`:
 
 Depends on [[Std Mobile Control]], [[Std Mobile View]], [[Std Mobile Stream]] and [[Std Mobile Events]]. Its checks mirror the contract that [[pudu-ios-image]] and [[PuduImage]] rely on.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why check the bytes of a source change rather than the event alone? **A:** A wrong scaling code or origin keeps the length and shape of the stream. Only the exact words catch it.
 - **Q:** Why is the same source a no-op? **A:** A redraw of an unchanged image must not restart its load. The host would otherwise cancel and decode again on every frame.

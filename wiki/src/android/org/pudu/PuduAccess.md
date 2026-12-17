@@ -69,7 +69,7 @@ TOGGLE (17). The host refuses a mask of 2^19 or more before it reaches this clas
 [[pudu-android-capabilities]] (the handlers that call the entry points above),
 [[pudu-ios-access]] (the iOS counterpart that reads the same trait order).
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why do custom action ids start at `0x7f0f1000` rather than at zero?
   **A:** The platform's own actions use small ids. Starting past every platform id

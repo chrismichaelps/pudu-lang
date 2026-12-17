@@ -17,8 +17,8 @@ const SHEET: Str = "name,team,points\nada,red,12\ngrace,blue,30\n\"lin, jr\",red
 
 // Each ? leaves with None when a field is missing or has the wrong kind.
 fn userFrom(value: &Json.Json) -> Option[User] {
-  let name = Json.asText(&Json.field(value, "name") ?) ?
-  let age = Json.asInt(&Json.field(value, "age") ?) ?
+  let name = Json.asText(&Json.field(value, "name")?)?
+  let age = Json.asInt(&Json.field(value, "age")?)?
   Some(User{name: name, age: age})
 }
 

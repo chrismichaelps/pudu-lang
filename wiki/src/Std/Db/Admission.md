@@ -25,6 +25,13 @@ Validate before touching the channel. Delegate atomic selection to [[Std Channel
 
 Requires [[Std Channel]] and [[Std Db Session]]. Consumed by [[Std Db]] and [[Std Db Postgres]]. Layer five precedes pool ownership at layer six.
 
+## Grill Log
+
+- **Q:** Does an expired capacity wait transfer a slot?
+  **A:** No. Expiry transfers nothing and performs no work, so a timed-out borrower never holds a slot it did not receive.
+- **Q:** Which wait values are valid?
+  **A:** From zero, an immediate probe, through one hour.
+
 ## Referenced by
 
 [[src/Std/_MOC]] · [[Std Db]] · [[Application Dependency Layers]] · [[Database Admission Fixture]]

@@ -13,4 +13,12 @@ Renders the workspace page: toolbar (Run, Format, Run natively when offered, Res
 
 Resolved Grill Log: Reset is a link to the example's page, so it works without a script and the script restores the program in place.
 
-Resolved Grill Log (#1129): the native control is server-rendered beside the others rather than injected by the script, so the no-script form fallback and the island share one control and one action name.
+## Grill Log
+
+- **Q:** Does Reset work without a script? **A:** Yes; Reset is a link to the example's page, and the script restores the program in place.
+- **Q:** Is the workspace rendered as an island? **A:** Yes; the form is the fallback of the playground island, hydrated eagerly.
+- **Q/A (#1129):** the native control is server-rendered beside the others rather than injected by the script, so the no-script form fallback and the island share one control and one action name.
+
+## Referenced by
+
+[[website Site]]

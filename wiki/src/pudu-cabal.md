@@ -69,8 +69,7 @@ modules. The macOS desktop adapter and Cocoa/CoreGraphics framework linkage are 
 `os(osx)`; other targets compile the typed unsupported implementation in [[Eval Desktop]].
 The framework-neutral desktop header is an explicit source-distribution input.
 The framework-neutral audio header is likewise distributed explicitly. On macOS the private audio
-adapter and AudioToolbox linkage are conditional on `os(osx)`; other targets compile [[Eval Audio
-Device]] with a stable unsupported result and no Apple headers.
+adapter and AudioToolbox linkage are conditional on `os(osx)`; other targets compile [[Eval Audio Device]] with a stable unsupported result and no Apple headers.
 
 [[Pudu CLI Init]] is a compiler-library module so both the executable and repository tests exercise
 one initialization contract. Its filesystem and text needs are already production dependencies; no
@@ -271,7 +270,7 @@ in `pudu.cabal` library exposed-modules.
 
 ## Columnar runtime integration
 
-Registers [[Pudu/Runtime/Column]] and [[Pudu/Eval/Column]] in `pudu.cabal` library exposed-modules for vectorized columnar aggregations and filtering.
+Registers Pudu/Runtime/Column and Pudu/Eval/Column in `pudu.cabal` library exposed-modules for vectorized columnar aggregations and filtering.
 
 ### Resolved Grill Log
 - **Q:** Implement columnar operations through dynamic interpreted loops? **A:** No; expose compiled native Haskell runtime kernels and evaluator primitives with strict bounds validation.
@@ -395,8 +394,7 @@ Register [[Runtime Series Map]] without dependencies or flags. Resolved Grill Lo
 internal persistent numeric compression belongs to a pure storage module; ordinary
 compiler/evaluator modes and public library interfaces remain unchanged.
 
-Register [[Derive Field Callbacks]], [[Derive Residual Context]], [[Derive
-Expansion Output]], [[Syntax Printer]] and [[Statement Inlining]] without new
+Register [[Derive Field Callbacks]], [[Derive Residual Context]], [[Derive Expansion Output]], [[Syntax Printer]] and [[Statement Inlining]] without new
 dependencies. Resolved Grill Log: callback unrolling and the shared context
 split the residualizer below 500 lines; printing and inlining are pure syntax
 passes the CLI and the residualizer share.
@@ -406,9 +404,8 @@ Register [[Lsp Impl Members]] without new dependencies. Resolved Grill Log: comp
 ## Native backend modules
 
 Register [[Pudu Core]], [[Compiler Lower]], [[Backend Emit]], [[Backend Runtime]],
-[[Backend Toolchain]], [[Diagnostic Arithmetic]] and [[Diagnostic Native]] in the
-library's exposed modules; register [[Backend Emit Tests]] and [[Backend Native
-Tests]] in the test suite. Resolved Grill Log: the toolchain uses only the
+[[Backend Toolchain]], [[Diagnostic Arithmetic]] and Diagnostic Native in the
+library's exposed modules; register [[Backend Emit Tests]] and [[Backend Native Tests]] in the test suite. Resolved Grill Log: the toolchain uses only the
 existing `process`, `directory` and `filepath` dependencies; the runtime is
 Haskell text, so no data files or extra-library linkage are added; the emitter
 imports no frontend or semantic module.
@@ -830,3 +827,7 @@ Resolved Grill Log: register [[Compiler Lower Arguments]] as an internal compile
 Resolved Grill Log: register [[Compiler Lower Array Loop]] as an
 internal compiler module. Its boundary is the held receiver and
 the evaluated traversal operands.
+
+## iOS window scene header (#1195)
+
+`cbits/pudu_ios_window_scene.h` ([[pudu-ios-window-scene]]) is listed in `extra-source-files` beside the other iOS headers, for the same reason: the host embedding reads it at compiler build time. It is staged with the host translation unit, which includes it after the application delegate's dependencies.

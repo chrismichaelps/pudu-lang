@@ -67,8 +67,8 @@ Every `Meta` function is compile-time only; naming one from code that runs is re
 | `Meta.variants[T]()` | for a sum, one `Variant[T]` per variant, in declaration order |
 | `field.name`, `field.get(&value)`, `field.set(&value, held)` | the field's name and access to it |
 | `field.has(name)`, `field.attributeOr(name, fallback)` | the field's attributes |
-| `Meta.build[T](each)` | a record of `T`, with `each` applied to every field |
-| `Meta.collect[T](each)` | an array of what `each` answers per field, leaving out `None` |
+| `Meta.buildT` | a record of `T`, with `each` applied to every field |
+| `Meta.collectT` | an array of what `each` answers per field, leaving out `None` |
 | `variant.name`, `variant.fields()`, `variant.matches(&value)`, `variant.build(each)` | a variant's name, payload fields, test, and construction |
 | `variant.collect(each)`, `variant.positional` | an array over the payload fields; whether the payload is positional or unit |
 

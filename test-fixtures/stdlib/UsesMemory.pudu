@@ -95,11 +95,11 @@ fn throughTheTrait() -> Bool {
 /// Blocks are offsets into storage the caller owns.
 fn blocksAddressABuffer() -> Option[Bool] {
   var scratch = Memory.arena(32)
-  let first = scratch.allocate(8, 8) ?
-  let second = scratch.allocate(8, 8) ?
+  let first = scratch.allocate(8, 8)?
+  let second = scratch.allocate(8, 8)?
   let empty = Buffer.alloc(32)
-  let written = Buffer.writeU64(&empty, first.offset, 7u64) ?
-  let both = Buffer.writeU64(&written, second.offset, 9u64) ?
+  let written = Buffer.writeU64(&empty, first.offset, 7u64)?
+  let both = Buffer.writeU64(&written, second.offset, 9u64)?
   Some(Buffer.readU64(&both, first.offset) == Some(7u64) && Buffer.readU64(&both, second.offset) == Some(9u64))
 }
 

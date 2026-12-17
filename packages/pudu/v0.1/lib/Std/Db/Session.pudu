@@ -158,7 +158,7 @@ export fn nextMessageLimited(
 ) -> Result[(Wire.Message, Connection), DbError] {
   if maxBytes < 5 { return Err(Other("the database message budget must be at least five bytes")) }
   var held = stream
-  if held.buffer.length() < 5 { held = fill(held, 5, 5) ? }
+  if held.buffer.length() < 5 { held = fill(held, 5, 5)? }
   let required = match Wire.messageSize(&held.buffer) {
     case Err(problem) => { return failedRead(&held, Malformed(show(problem))) }
     case Ok(total) => total
@@ -166,7 +166,7 @@ export fn nextMessageLimited(
   if required > maxBytes {
     return failedRead(&held, Malformed("the database message exceeds its byte budget"))
   }
-  if held.buffer.length() < required { held = fill(held, required, maxBytes) ? }
+  if held.buffer.length() < required { held = fill(held, required, maxBytes)? }
   match Wire.readMessage(&held.buffer) {
     case Err(problem) => failedRead(&held, Malformed(show(problem)))
     case Ok(pair) => Ok((pair[0], Connection{..held, buffer: pair[1]}))
@@ -207,7 +207,7 @@ fn failedRead[T](stream: &Connection, primary: DbError) -> Result[T, DbError] {
 
 /// Send bytes to the server.
 export fn write(stream: &Connection, payload: &Bytes) -> Result[(), DbError] {
-  live(stream) ?
+  live(stream)?
   Result.mapErr(Net.send(&stream.socket, payload), fn(problem: Net.NetError) -> DbError {
       Other(show(problem))
     })
@@ -374,12 +374,12 @@ fn authenticate(
   settings: &Config,
   payload: &Bytes
 ) -> Result[Connection, DbError] {
-  let kind = Result.mapErr(Wire.authenticationKind(payload), asWire) ?
+  let kind = Result.mapErr(Wire.authenticationKind(payload), asWire)?
   if kind == 0 {
     Ok(stream)
   } else {
     if kind == 3 {
-      write(&stream, &Wire.password(settings.password)) ?
+      write(&stream, &Wire.password(settings.password))?
       Ok(stream)
     } else {
       if kind == 10 {
@@ -407,31 +407,31 @@ fn authenticate(
 /// the server.
 fn scram(start: Connection, settings: &Config) -> Result[Connection, DbError] {
   var stream = start
-  let clientNonce = nonce() ?
+  let clientNonce = nonce()?
   let firstBare = "n=,r=" + clientNonce
-  write(&stream, &Wire.saslInitial("SCRAM-SHA-256", "n,," + firstBare)) ?
+  write(&stream, &Wire.saslInitial("SCRAM-SHA-256", "n,," + firstBare))?
 
-  let continued = nextMessageLimited(stream, Challenge.PAYLOAD_BYTES + 5) ?
+  let continued = nextMessageLimited(stream, Challenge.PAYLOAD_BYTES + 5)?
   stream = continued[1]
   if continued[0].kind == "E" { return Err(serverFailure(&continued[0].payload)) }
   if continued[0].kind != "R" { return Err(Auth("the server did not continue the challenge")) }
-  let admitted = Result.mapErr(Challenge.first(&continued[0].payload, clientNonce), asAuth) ?
-  openingLive(&stream) ?
+  let admitted = Result.mapErr(Challenge.first(&continued[0].payload, clientNonce), asAuth)?
+  openingLive(&stream)?
   let salted = deriveKey(settings.password.toBytes(), admitted.salt, admitted.rounds, 32)
-  openingLive(&stream) ?
+  openingLive(&stream)?
   let clientKey = hmacSha256Of(salted, "Client Key".toBytes())
   let storedKey = sha256Of(clientKey)
   let finalBare = "c=biws,r=" + admitted.nonce
   let authMessage = (firstBare + "," + admitted.text + "," + finalBare).toBytes()
   let clientSignature = hmacSha256Of(storedKey, authMessage)
   let proof = ByteSeq.xorWith(&clientKey, &clientSignature)
-  write(&stream, &Wire.saslResponse(finalBare + ",p=" + ByteSeq.encodeBase64(&proof))) ?
+  write(&stream, &Wire.saslResponse(finalBare + ",p=" + ByteSeq.encodeBase64(&proof)))?
 
-  let finished = nextMessageLimited(stream, Challenge.PAYLOAD_BYTES + 5) ?
+  let finished = nextMessageLimited(stream, Challenge.PAYLOAD_BYTES + 5)?
   stream = finished[1]
   if finished[0].kind == "E" { return Err(serverFailure(&finished[0].payload)) }
   if finished[0].kind != "R" { return Err(Auth("the server did not finish the challenge")) }
-  let signature = Result.mapErr(Challenge.signature(&finished[0].payload), asAuth) ?
+  let signature = Result.mapErr(Challenge.signature(&finished[0].payload), asAuth)?
   let serverKey = hmacSha256Of(salted, "Server Key".toBytes())
   let expected = hmacSha256Of(serverKey, authMessage)
   if !constantTimeEqual(expected, signature) {
@@ -454,7 +454,7 @@ fn openingLive(stream: &Connection) -> Result[(), DbError] {
 /// Reused or predictable text weakens the challenge binding. Authentication
 /// fails closed when the operating system cannot provide fresh entropy.
 fn nonce() -> Result[Str, DbError] {
-  let bytes = Result.mapErr(Random.secureBytes(24), fn(problem: Str) -> DbError { Auth(problem) }) ?
+  let bytes = Result.mapErr(Random.secureBytes(24), fn(problem: Str) -> DbError { Auth(problem) })?
   Ok(ByteSeq.encodeBase64(&bytes))
 }
 

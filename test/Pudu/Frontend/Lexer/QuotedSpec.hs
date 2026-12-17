@@ -2,7 +2,7 @@ module Pudu.Frontend.Lexer.QuotedSpec (quotedProperties) where
 
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Pudu.Diagnostic (diagnosticCode, diagnosticCodeText, diagnosticMessage)
+import Pudu.Diagnostic (diagnosticCode, diagnosticCodeText, diagnosticHelp, diagnosticMessage)
 import Pudu.Frontend.Lexer.Cursor
   ( completeCursor, newCursor, outputDiagnostics, outputTokens )
 import Pudu.Frontend.Lexer.Identifier (scanIdentifier)
@@ -20,6 +20,7 @@ quotedProperties :: [(String, IO Property)]
 quotedProperties =
   [ ("quoted literals decode admitted escapes", conjoin <$> traverse validCase validFixtures)
   , ("quoted failures retain exact diagnostics", conjoin <$> traverse invalidCase invalidFixtures)
+  , ("single-quoted strings point to double quotes", testSingleQuotedStringHelp)
   , ("unterminated quoted input stops before newline", testNewlineBoundary)
   , ("long quoted input stays exact and non-matches stay inert", testStructuralBoundaries)
   ]
@@ -104,3 +105,17 @@ reconstruct = Text.concat . map (\token -> Text.concat (map triviaText (tokenLea
 
 rejects :: Maybe value -> Bool
 rejects result = case result of Nothing -> True; Just _ -> False
+
+testSingleQuotedStringHelp :: IO Property
+testSingleQuotedStringHelp = do
+  multi <- newSource (SourceName "single-str.pudu") "'text'"
+  empty <- newSource (SourceName "empty-char.pudu") "''"
+  let helpOf source = case scanQuoted scanOne (newCursor source) >>= completeCursor of
+        Just output -> map diagnosticHelp (outputDiagnostics output)
+        Nothing -> []
+  pure $ conjoin
+    [ counterexample "'text' help points to double quotes"
+        (helpOf multi === [Just "use double quotes for strings, as in \"text\"; single quotes are for a single character"])
+    , counterexample "'' help explains single vs empty string"
+        (helpOf empty === [Just "single quotes hold one character, as in 'a'; use \"\" for an empty string"])
+    ]

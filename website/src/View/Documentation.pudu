@@ -106,7 +106,7 @@ fn fencedAsPudu(lines: &Array[Str]) -> Array[Str] {
   var painted: Array[Str] = []
   for line in lines {
     if line.trim() == "```" { painted = painted.push("```pudu") }
-      else { painted = painted.push(line) }
+    else { painted = painted.push(line) }
   }
   painted
 }
@@ -116,7 +116,7 @@ export fn symbols(siteUrl: Str, entries: &Array[Domain.Entry]) -> Html.Html {
   var declarations: Array[H.Node] = []
   for entry in entries {
     let shownSignature = if entry.signature.isEmpty() { entry.name }
-      else { entry.name + ": " + entry.signature }
+    else { entry.name + ": " + entry.signature }
     var content: Array[H.Node] = [
       H.h2().class("declaration-title").says(entry.kind),
       H.code().class("signature").says(shownSignature)
@@ -143,8 +143,8 @@ export fn symbols(siteUrl: Str, entries: &Array[Domain.Entry]) -> Html.Html {
 /// signature, so it earns no sentence of its own.
 fn providerNote(kind: Str) -> Str {
   if kind.startsWith("fn (trait ") { "Required by this trait. A type that implements the trait supplies the body." }
-    else if kind.startsWith("fn (") { "One implementation of a trait method, for this type." }
-    else { "" }
+  else if kind.startsWith("fn (") { "One implementation of a trait method, for this type." }
+  else { "" }
 }
 
 export fn missing(siteUrl: Str, path: Str) -> Html.Html {
@@ -159,8 +159,8 @@ fn metaLine(entry: &Domain.Entry) -> Str {
 fn lifecycleNote(entry: &Domain.Entry) -> Str {
   let sincePart = if entry.since.isEmpty() { "" } else { "since " + entry.since }
   if sincePart.isEmpty() { entry.stability }
-    else if entry.stability.isEmpty() { sincePart }
-    else { sincePart + " · " + entry.stability }
+  else if entry.stability.isEmpty() { sincePart }
+  else { sincePart + " · " + entry.stability }
 }
 
 fn symbolPath(entry: &Domain.Entry) -> Str {

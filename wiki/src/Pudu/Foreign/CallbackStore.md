@@ -36,6 +36,17 @@ failures before returning over the C stack.
   function pointer and must preserve that fallback path independently
   of the run's captures.
 
+## Grill Log
+
+- **Q:** Is lease admission made piece by piece?
+  **A:** No. Admission is atomic over the whole call, and repeated appearances of one token share a single lease for that dispatch.
+- **Q:** Can a retired entry still run its handler?
+  **A:** No. Only an admitted invocation runs the handler; a retired entry keeps its identity and failure, so a late call returns the recorded callback failure.
+- **Q:** What happens to a waiter that is cancelled during retirement?
+  **A:** Retirement is published before the wait, so the token stays retired even if the waiter is cancelled. An unregister made inside its own invocation never waits on itself.
+- **Q:** How does teardown avoid racing in-flight calls?
+  **A:** It closes admission first and then bounds the wait for calls already running, so no new invocation can start during teardown.
+
 ## Referenced by
 
 [[src/Pudu/Foreign/_MOC]] · [[Eval Runtime]] · [[Eval Env]] · [[Foreign Callback Delivery]]

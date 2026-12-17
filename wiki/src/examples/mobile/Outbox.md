@@ -37,9 +37,9 @@ The iOS suite runs the program with no self-test interaction, and checks its lab
 
 ## Dependencies and consumers
 
-Depends on [[Std Mobile Compose]], [[Std Mobile System]], [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Host]] and [[Std Mobile Lifecycle]]. Hosts: [[iOS Host Adapter]] with [[pudu-ios-compose]] and [[pudu-ios-system]], and the Android host with [[PuduCompose]] and [[PuduFiles]]. Its fixture-level counterpart is [[Uses Mobile Compose]].
+Depends on [[Std Mobile Compose]], [[Std Mobile System]], [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Host]] and Std Mobile Lifecycle. Hosts: [[iOS Host Adapter]] with [[pudu-ios-compose]] and [[pudu-ios-system]], and the Android host with [[PuduCompose]] and [[PuduFiles]]. Its fixture-level counterpart is [[Uses Mobile Compose]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why are the labels checked at rest only? **A:** Each sheet needs a person to complete it, and the simulator suite runs without interaction. Only the starting state is fixed.
 - **Q:** Why does the example declare no permissions? **A:** The event editor, the composers and the share sheet need none, so the platform asks nothing at first use.
@@ -47,4 +47,4 @@ Depends on [[Std Mobile Compose]], [[Std Mobile System]], [[Std Mobile View]], [
 
 ## Referenced by
 
-[[src/examples/_MOC]] · [[Std Mobile Compose]] · [[Std Mobile System]] · [[Std Mobile Events]] · [[pudu-ios-compose]] · [[PuduCompose]] · [[PuduFiles]] · [[Uses Mobile Compose]] · [[NATIVE-MOBILE]]
+src/examples/_MOC · [[Std Mobile Compose]] · [[Std Mobile System]] · [[Std Mobile Events]] · [[pudu-ios-compose]] · [[PuduCompose]] · [[PuduFiles]] · [[Uses Mobile Compose]] · [[NATIVE-MOBILE]]

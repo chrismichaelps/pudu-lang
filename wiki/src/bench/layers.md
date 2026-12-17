@@ -10,8 +10,8 @@ aliases: [Dependency Layer Report]
 
 ## Purpose and interface
 
-Generate an offline, reusable HTML treemap and companion JSON for the Haskell
-compiler's source import graph, optionally joined to measured GHC costs.
+Generate an offline, reusable HTML treemap and companion JSON for the compiler's
+source import graph, optionally joined to measured GHC costs.
 `node bench/layers.mjs --root packages/pudu/v0.1 --profile run.ticky
 --out /tmp/pudu-layers.html --label "MultiMap tree"` selects explicit inputs.
 Profile is optional; no profile means structural module/coupling views only.
@@ -36,10 +36,10 @@ Invalid options, missing/empty roots, unsupported or malformed profiles, duplica
 modules and unsafe output collisions fail with actionable stderr and nonzero
 status. Missing CPU/entry measures stay null, not zero. A graph cycle is a source
 import cycle, including SOURCE imports, not proof of a runtime bug. Profiling
-allocation is cumulative allocation, not RSS or retained heap. Haskell bootstrap
+allocation is cumulative allocation, not RSS or retained heap. bootstrap compiler
 latency and native code generation are outside this tool's measurements.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Infer resource costs from dependency count? **A:** No; structural
   metrics are separate and measured cost columns require a supplied profile.

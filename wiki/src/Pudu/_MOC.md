@@ -45,9 +45,11 @@ tags: [moc, module]
 - [[Diagnostic Render]] — human-readable diagnostics with source excerpts and carets.
 - [[Diagnostic Arithmetic]] — the one home of checked-arithmetic refusal text, shared by the evaluator, the unboxed loop path and the native runtime.
 - [[Diagnostic Evaluation]] — the call-depth (`E7002`) refusal text the interpreter and the native runtime both print.
-- [[Diagnostic Native]] — the `E6xxx` family: native-subset refusals and toolchain failures.
+- Diagnostic Native — the `E6xxx` family: native-subset refusals and toolchain failures.
 - [[Pudu CLI]] — the `pudu` executable and its exit-status contract.
 - [[Pudu CLI Doctor]] — `pudu doctor --native`: the native platform state, one line per item (#926).
+- [[Pudu CLI Watch]] — the source watch loop behind `pudu run --watch` and the live run, driven by a plan record (#1202).
+- [[Pudu CLI Live]] — `pudu ios run --live` and `pudu android run --live`: the program runs on the developer machine and the screen only draws (#1202).
 - [[Pudu Version]] — Cabal-derived version reporting, language constraints, and semver checking.
 - [[Cli RuntimePack]] — the release's musl runtime, fetched, verified, and kept for `pudu build --target`.
 - [[Cli ReleaseCatalogue]] — the API reference `pudu release` attaches to a GitHub release as `pudu-api.json`.
@@ -66,3 +68,17 @@ tags: [moc, module]
 - [[Derive Graph Coherence]] — canonical request ownership and typed head overlap.
 
 [[src/_MOC]] · [[Frontend]]
+
+## Mirrored source pages
+
+### Pudu/Cli
+
+- [[Cli Terminate]]
+
+
+## Numeric method modules (#1218)
+
+- [[Numeric Method Identity]] — the built-in methods of Int and Float64, named once for the checker, evaluator and native lowering.
+- [[Eval Builtin Numeric Method]] — applies those methods to values, with overflow refusals and the fixed-digit text.
+- [[Lower Kernel Numeric]] — native primitives for the non-kernel numeric methods, with their overflow guards.
+- [[Backend Runtime Host Numeric]] — native runtime parts for the non-kernel numeric methods.

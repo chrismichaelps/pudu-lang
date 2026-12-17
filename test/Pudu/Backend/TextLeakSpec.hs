@@ -25,12 +25,12 @@ import Pudu.Backend.ArrayPatternPrograms (arrayPatternSuccessPrograms)
 import Pudu.Backend.TextCollectionPrograms (textCollectionSuccessPrograms)
 import Pudu.Backend.ConvertPrograms (convertSuccessPrograms)
 import Pudu.Backend.KeyedPrograms (keyedSuccessPrograms)
-import Pudu.Backend.ShapePrograms (shapeSuccessPrograms)
+import Pudu.Backend.ShapePrograms (shapeFailurePrograms, shapeSuccessPrograms)
 import Pudu.Backend.RangePrograms (rangeSuccessPrograms)
 import Pudu.Backend.OutputCallablePrograms (outputCallableSuccessPrograms, outputCallableFailureCleanup)
 import Pudu.Backend.NamedCallablePrograms (namedCallableSuccessPrograms)
 import Pudu.Backend.ExpressionBodyPrograms (expressionBodySuccessPrograms)
-import Pudu.Backend.OutputPrograms (outputSuccessPrograms, outputStreamPrograms)
+import Pudu.Backend.OutputPrograms (outputSuccessPrograms, outputStreamPrograms, outputFailurePrograms)
 import Pudu.Backend.BytesPrograms (bytesSuccessPrograms)
 import Pudu.Backend.WordMapPrograms (wordMapSuccessPrograms)
 import Pudu.Backend.StorePrograms (storeSuccessPrograms)
@@ -38,7 +38,7 @@ import Pudu.Backend.KernelPrograms (kernelSuccessPrograms, kernelLibraryPrograms
 import Pudu.Backend.KernelCountedPrograms (kernelCountedLibraryPrograms)
 import Pudu.Backend.DropPrograms (dropSuccessPrograms)
 import Pudu.Backend.AbstractionPrograms (abstractionSuccessPrograms)
-import Pudu.Backend.HostPrograms (hostCountedPrograms)
+import Pudu.Backend.HostPrograms (hostCountedPrograms, hostFailurePrograms)
 import Pudu.Backend.CryptoPrograms (cryptoSuccessPrograms)
 import Pudu.Backend.TextPrograms (textSuccessPrograms)
 import Pudu.Compiler (CompileResult (..), runCompile)
@@ -61,6 +61,8 @@ textLeakProperties =
   [ ("native text programs release every allocation", testLeaks)
   , ("native output Results release every allocation", testLeaksWithStreams
       ([(label, source, output, "") | (label, source, output) <- outputSuccessPrograms] <> outputStreamPrograms <> outputCallableSuccessPrograms))
+  , ("native entries that fail release every allocation", testCountedPrograms [] "" ""
+      [(label, source, output, errors, ExitFailure 1) | (label, source, output, errors) <- outputFailurePrograms <> hostFailurePrograms <> shapeFailurePrograms])
   , ("native output callables release failed Results", testFailedOutputLeaks)
   , ("native output callables release every allocation", testLeaksWithStreams outputCallableSuccessPrograms)
   , ("native named callables release every allocation", testLeaksFor (namedCallableSuccessPrograms <> closureSuccessPrograms))
@@ -78,6 +80,63 @@ textLeakProperties =
   , ("native folded constants release every allocation", testLeaksFor constantPrograms)
   , ("native Decimal programs release every allocation", testLeaksFor decimalLeakPrograms)
   , ("native foreign handles release each claim exactly once", testForeignHandleLeaks)
+  , ("native loaned writes reuse the caller's buffer", testLeaksWithSetup "  test_budget = 6000;" loanedWrites)
+  , ("native record field writes reuse the field's array", testLeaksWithSetup "  test_budget = 14000;" [fieldWrite])
+  , ("native writes through a loaned record reuse the field's array", testLeaksWithSetup "  test_budget = 18000;" [loanedFieldWrite])
+  ]
+
+{-| 4,000 element writes into a record's array field. In place, each opens
+    the rebuilt record and the placeholder left in the field while the array
+    is written, about 12,000 blocks; a copy of the array per write opens two
+    more each, past the budget. Through a `&mut` record each call also opens
+    the pair it answers with, about 16,000 blocks. -}
+fieldWrite, loanedFieldWrite :: (String, Text, Text, Text)
+fieldWrite = ("a record's array field is written in place", fieldProgram
+  [ "  while i < 4000 {", "    grid.cells[(i * 7) % 64] = i", "    i = i + 1", "  }" ], "3969 3977\n", "")
+loanedFieldWrite = ("a loaned record's array field is written in place", fieldProgram
+  [ "  while i < 4000 {", "    put(&mut grid, i * 7, i)", "    i = i + 1", "  }" ], "3969 3977\n", "")
+
+fieldProgram :: [Text] -> Text
+fieldProgram loop = Text.unlines $
+  [ "module Main", ""
+  , "type Grid = { size: Int, mut cells: Array[Int] }", ""
+  , "fn put(grid: &mut Grid, position: Int, value: Int) -> () {"
+  , "  grid.cells[position % grid.size] = value"
+  , "}", ""
+  , "fn main() -> Int {"
+  , "  var cells: Array[Int] = []"
+  , "  for i in 0..64 { cells = cells.push(i) }"
+  , "  var grid = Grid{size: 64, cells: cells}"
+  , "  var i = 0" ]
+  <> loop <>
+  [ "  print(display(grid.cells[7]) + \" \" + display(grid.cells[63]))"
+  , "  return 0"
+  , "}" ]
+
+{-| Writes through a `&mut` parameter in a loop of 4,000 calls. Each call
+    opens one block, the pair it answers with, and hands the array back to a
+    caller that is its only holder, so the next write lands in place: about
+    4,000 blocks in all. Copying the array on each call opens three times as
+    many, past the budget. -}
+loanedWrites :: [(String, Text, Text, Text)]
+loanedWrites =
+  [ ("a loaned array is written in place on every call", Text.unlines
+      [ "module Main", ""
+      , "fn put(items: &mut Array[Int], position: Int, value: Int) -> () {"
+      , "  items[position] = value"
+      , "}", ""
+      , "fn main() -> Int {"
+      , "  var xs: Array[Int] = []"
+      , "  for i in 0..64 { xs = xs.push(i) }"
+      , "  var i = 0"
+      , "  while i < 4000 {"
+      , "    put(&mut xs, (i * 7) % 64, i)"
+      , "    i = i + 1"
+      , "  }"
+      , "  print(display(xs[7]) + \" \" + display(xs[63]))"
+      , "  return 0"
+      , "}" ]
+    , "3969 3977\n", "")
   ]
 
 testLeaks :: IO Property
@@ -386,22 +445,27 @@ testCountedWith emit linkerFlags fixture setup programs = do
                 <> [Text.pack out === answer | Just answer <- [expected]]
 
 {-| Counts every live heap block, frames and text alike, and fails the process
-    at exit if any is still held. A reallocation from null opens a block; one
+    at exit if any is still held, or if more blocks were opened in all than a
+    nonzero budget allows. A reallocation from null opens a block; one
     that moves an existing block keeps the count. -}
 instrument :: Text
 instrument = Text.unlines
   [ "#if defined(__linux__)", "#define _DEFAULT_SOURCE 1", "#define _POSIX_C_SOURCE 200809L", "#endif"
   , "#include <stdlib.h>", "#include <stdio.h>"
   , "static size_t test_live = 0;"
+  , "static size_t test_opened = 0;"
+  , "static size_t test_budget = 0;"
   , "static void *test_malloc(size_t bytes) {"
-  , "  void *answer = malloc(bytes); if(answer != NULL) ++test_live; return answer; }"
+  , "  void *answer = malloc(bytes); if(answer != NULL) { ++test_live; ++test_opened; } return answer; }"
   , "static void *test_calloc(size_t count, size_t bytes) {"
-  , "  void *answer = calloc(count,bytes); if(answer != NULL) ++test_live; return answer; }"
+  , "  void *answer = calloc(count,bytes); if(answer != NULL) { ++test_live; ++test_opened; } return answer; }"
   , "static void *test_realloc(void *pointer, size_t bytes) {"
-  , "  void *answer = realloc(pointer, bytes); if(pointer == NULL && answer != NULL) ++test_live; return answer; }"
+  , "  void *answer = realloc(pointer, bytes); if(pointer == NULL && answer != NULL) { ++test_live; ++test_opened; } return answer; }"
   , "static void test_free(void *pointer) {"
   , "  if(pointer != NULL) { if(test_live == 0) _Exit(98); --test_live; } free(pointer); }"
-  , "static void test_check(void) { if(test_live != 0) { fprintf(stderr, \"leaked %zu blocks\\n\", test_live); _Exit(97); } }"
+  , "static void test_check(void) {"
+  , "  if(test_live != 0) { fprintf(stderr, \"leaked %zu blocks\\n\", test_live); _Exit(97); }"
+  , "  if(test_budget != 0 && test_opened > test_budget) { fprintf(stderr, \"opened %zu blocks\\n\", test_opened); _Exit(96); } }"
   , "#define malloc test_malloc", "#define calloc test_calloc", "#define realloc test_realloc", "#define free test_free"
   , "#define main pudu_test_program"
   ]

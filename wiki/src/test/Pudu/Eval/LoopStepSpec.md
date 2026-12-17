@@ -25,7 +25,7 @@ Check exact event traces and structured ordinary-evaluator diagnostic equality.
 Requires IORef, the shared runtime/Env, Value, Source and QuickCheck; no new
 dependencies, partial failures or synthetic timing thresholds.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Accept only a normal final value? **A:** No; success, typed refusal and
   transfer each establish ordered actions, skipped continuations and cleanup.

@@ -45,10 +45,11 @@ renderTypeSyntax :: Map Text Type -> Located TypeSyntax -> Text
 - A receiver's type is resolved by the checker, which expands aliases and whose references are
   unwrapped by the caller, so an alias or `&Box` reaches the record it names.
 - Shapes are completion metadata only; typing remains authoritative for what a program means.
+- Rendered type names pass through `readableName` from [[Template Hygiene]], both in `renderTypeSyntaxUnfolding` (named and dynamic types) and in `unfoldSyntheticInText`. A hover over a type an imported template produced shows module names such as `Std.Http.Method`, not dependency qualifiers.
 
 ### Linkage
 
-- **Requires:** [[Syntax Tree]], [[Compiler Program]], [[Type Interface]], [[Type Value]].
+- **Requires:** [[Syntax Tree]], [[Compiler Program]], [[Type Interface]], [[Type Value]], [[Template Hygiene]] (`Pudu.Frontend.Expand.Hygiene`).
 - **Consumed by:** [[Lsp Server]] (builds them per analysis), [[Lsp Pattern Completion]],
   [[Lsp Completion]].
 

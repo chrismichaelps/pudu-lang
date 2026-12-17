@@ -12,7 +12,7 @@ aliases: [Uses Web Security Math]
 
 End-to-end interpreter and native parity fixture exercising both happy paths and security refusal vectors for `Std.Http.WebSocket`, `Std.Http.Sse`, `Std.Auth.Jwt`, `Std.Trace`, `Std.Random` (`float`, `floatBetween`, `normal`), `Std.Math.Float` (`approxEqual`, `log`, `sign`, `smoothstep`, `remap`), and `Std.Concurrent.Coordinate` (`Barrier`).
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Test every CVE mitigation explicitly in the fixture? **A:** Yes — CSWSH origin rejection, WS smuggling (`Transfer-Encoding`), unmasked client frame rejection, oversized frame rejection, micro-fragment OOM cap, SSE CRLF/NUL injection, SSE max-line DoS, JWT `alg: none` bypass, JWT wrong secret, JWT expiry, and W3C all-zero trace/span IDs.
 

@@ -82,7 +82,7 @@ const MAX_DEPTH: Int = 512
 export fn decode(source: Str) -> Result[Json, JsonError] {
   if let Some(value) = jsonDecode(source) { return Ok(value) }
   if source.trim().isEmpty() { Err(Empty) } else {
-    let read = readValue(Cursor{rest: source, at: 0}, 0) ?
+    let read = readValue(Cursor{rest: source, at: 0}, 0)?
     let after = skipSpace(read[1])
     if !after.rest.isEmpty() { Err(Trailing(after.at)) } else { Ok(read[0]) }
   }
@@ -214,7 +214,7 @@ export fn at(value: &Json, index: Int) -> Option[Json] {
 export fn path(value: &Json, steps: &Array[Str]) -> Option[Json] {
   var current = *value
   for key in steps {
-    current = field(&current, key) ?
+    current = field(&current, key)?
   }
   Some(current)
 }
@@ -532,7 +532,7 @@ fn readText(open: &Cursor) -> Result[(Json, Cursor), JsonError] {
     }
     if character != '\\' { return Err(Unexpected(offset + run, "an escaped control character")) }
     let slash = Cursor{rest: stop, at: offset + run}
-    let escaped = readEscape(&slash) ?
+    let escaped = readEscape(&slash)?
     pieces = pieces.push(rest.take(run)).push(escaped[0])
     rest = escaped[1].rest
     offset = escaped[1].at
@@ -613,7 +613,7 @@ fn readList(open: &Cursor, depth: Int) -> Result[(Json, Cursor), JsonError] {
   var members = []
   if cursor.rest.startsWith("]") { return Ok((List(members), advanced(&cursor, 1))) }
   while !cursor.rest.isEmpty() {
-    let pair = readValue(cursor, depth) ?
+    let pair = readValue(cursor, depth)?
     members = members.push(pair[0])
     cursor = skipSpace(pair[1])
     if cursor.rest.isEmpty() { return Err(Unterminated("list")) }
@@ -634,13 +634,13 @@ fn readObject(open: &Cursor, depth: Int) -> Result[(Json, Cursor), JsonError] {
   }
   while !cursor.rest.isEmpty() {
     if cursor.rest.charAt(0) != '"' { return Err(Unexpected(cursor.at, "a key")) }
-    let keyPair = readText(&cursor) ?
+    let keyPair = readText(&cursor)?
     let Text(key) = keyPair[0] else { return Err(Unexpected(cursor.at, "a key")) }
     let afterKey = skipSpace(keyPair[1])
     if afterKey.rest.isEmpty() || afterKey.rest.charAt(0) != ':' {
       return Err(Unexpected(afterKey.at, "a colon"))
     }
-    let valuePair = readValue(advanced(&afterKey, 1), depth) ?
+    let valuePair = readValue(advanced(&afterKey, 1), depth)?
     entries = entries.push((key, valuePair[0]))
     cursor = skipSpace(valuePair[1])
     if cursor.rest.isEmpty() { return Err(Unterminated("object")) }
@@ -799,7 +799,7 @@ impl Decode for Decimal {
 
 impl Decode for Float64 {
   fn decode(json: &Json) -> Result[Self, DecodeError] {
-    Ok(decimalToFloat(Decimal.decode(json) ?))
+    Ok(decimalToFloat(Decimal.decode(json)?))
   }
 }
 
@@ -810,7 +810,7 @@ impl [A: Decode] Decode for Array[A] {
         var decoded: Array[A] = []
         var index = 0
         for member in members {
-          decoded = decoded.push(within(Index(index), A.decode(&member)) ?)
+          decoded = decoded.push(within(Index(index), A.decode(&member))?)
           index = index + 1
         }
         Ok(decoded)
@@ -825,7 +825,7 @@ impl [A: Decode] Decode for Option[A] {
   fn decode(json: &Json) -> Result[Self, DecodeError] {
     match json {
       case Null => Ok(None)
-      case _ => Ok(Some(A.decode(json) ?))
+      case _ => Ok(Some(A.decode(json)?))
     }
   }
 }
@@ -869,12 +869,12 @@ export derive Encode for T: Sum {
 /// refuses absence. A `@skip` field never reads the object.
 export derive Decode for T: Record {
   fn decode(json: &Json) -> Result[T, DecodeError] {
-    let entries = objectEntries(json) ?
+    let entries = objectEntries(json)?
     Meta.build[T](fn(member: Meta.Field[T, F]) -> Result[F, DecodeError] where F: Decode {
         let key = member.attributeOr("json", member.name)
         let fallback = if member.has("default") { defaulted(member.attributeOr("default", "null")) } else { Null }
         if member.has("skip") { return within(Key(key), F.decode(&fallback)) }
-        match consumed(&entries, key) ? {
+        match consumed(&entries, key)? {
           case Some(found) => within(Key(key), F.decode(&found))
           case None => absent(key, F.decode(&fallback))
         }
@@ -886,11 +886,11 @@ export derive Decode for T: Record {
 /// by wire name and reading its payload by position or by name.
 export derive Decode for T: Sum {
   fn decode(json: &Json) -> Result[T, DecodeError] {
-    let (tag, payload) = soleEntry(json) ?
+    let (tag, payload) = soleEntry(json)?
     comptime for variant: Meta.Variant[T] in Meta.variants[T]() {
       if tag == variant.attributeOr("json", variant.name) {
         return within(Key(tag), variant.build(fn(member: Meta.Field[T, F]) -> Result[F, DecodeError] where F: Decode {
-              let (step, found) = payloadMember(&payload, member.attributeOr("json", member.name)) ?
+              let (step, found) = payloadMember(&payload, member.attributeOr("json", member.name))?
               match found {
                 case Some(held) => within(step, F.decode(&held))
                 case None => absent(member.name, F.decode(&Null))
@@ -985,7 +985,7 @@ fn payloadMember(payload: &Json, name: Str) -> Result[(DecodeStep, Option[Json])
       }
       case None => mismatch("an object", payload)
     }
-    case Object(entries) => Ok((Key(name), consumed(&entries, name) ?))
+    case Object(entries) => Ok((Key(name), consumed(&entries, name)?))
     case _ => mismatch("a list or an object", payload)
   }
 }

@@ -93,9 +93,9 @@ fn allOf(family: Family) -> UInt128 {
 export fn parse(text: Str) -> Result[Address, IpError] {
   if text.isEmpty() { return Err(Empty) }
   if text.contains(":") {
-    Ok(Address{family: V6, bits: parseV6(text) ?})
+    Ok(Address{family: V6, bits: parseV6(text)?})
   } else {
-    Ok(Address{family: V4, bits: parseV4(text) ?})
+    Ok(Address{family: V4, bits: parseV4(text)?})
   }
 }
 
@@ -104,7 +104,7 @@ fn parseV4(text: Str) -> Result[UInt128, IpError] {
   if parts.length() != 4 { return Err(WrongPartCount(parts.length())) }
   var total = 0
   for part in parts {
-    total = (total << 8) | (octetOf(part) ?)
+    total = (total << 8) | (octetOf(part)?)
   }
   Ok(widen(total))
 }
@@ -123,8 +123,8 @@ fn octetOf(part: Str) -> Result[Int, IpError] {
 fn parseV6(text: Str) -> Result[UInt128, IpError] {
   let halves = text.split("::")
   if halves.length() > 2 { return Err(MisplacedCompression) }
-  let front = groupsOf(halves[0], halves.length() == 1) ?
-  let back = if halves.length() == 2 { groupsOf(halves[1], true) ? } else { [] }
+  let front = groupsOf(halves[0], halves.length() == 1)?
+  let back = if halves.length() == 2 { groupsOf(halves[1], true)? } else { [] }
   let written = front.length() + back.length()
   if halves.length() == 1 && written != 8 { return Err(WrongPartCount(written)) }
   if halves.length() == 2 && written > 7 { return Err(MisplacedCompression) }
@@ -153,11 +153,11 @@ fn groupsOf(text: Str, endsAddress: Bool) -> Result[Array[UInt128], IpError] {
   while index < parts.length() {
     let part = parts[index]
     if endsAddress && index == parts.length() - 1 && part.contains(".") {
-      let quad = parseV4(part) ?
+      let quad = parseV4(part)?
       out = out.push(quad >> 16)
       out = out.push(quad & 0xffffu128)
     } else {
-      out = out.push(groupOf(part) ?)
+      out = out.push(groupOf(part)?)
     }
     index = index + 1
   }
@@ -431,10 +431,10 @@ export fn networkOf(address: &Address, prefix: Int) -> Option[Network] {
 export fn parseNetwork(text: Str) -> Result[Network, IpError] {
   let slash = text.indexOf("/")
   if slash < 0 {
-    let address = parse(text) ?
+    let address = parse(text)?
     return Ok(Network{base: address, prefix: width(&address)})
   }
-  let address = parse(text.take(slash)) ?
+  let address = parse(text.take(slash))?
   let written = text.drop(slash + 1)
   if written.isEmpty() || written.length() > 3 || (written.length() > 1 && written.startsWith("0")) {
     return Err(BadPrefix(written))

@@ -28,7 +28,9 @@ The exact private ABI and operation boundary rules are specified in
 [[Exact Native Integer Carriers]]. Runtime selection supplies every prerequisite
 in emission order and omits unused static functions.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Can the arithmetic catalogue perform IO or depend on the evaluator? **A:** No. It is a pure ordered catalogue that imports Data.Text only.
 
 - **Q:** May internal storage truncate a deferred literal? **A:** No; retain its exact magnitude and sign until an operation applies its specified result policy.
 - **Q:** Are unsigned overflow and signed overflow interchangeable? **A:** No; only unsigned operations are used for potentially overflowing magnitude/bit calculations, with explicit carry/refusal/clamp decisions.
@@ -52,3 +54,5 @@ at its kind. Resolved Grill Log: the optimization has an explicit canonical
 precondition, keeps the deferred path, and uses no signed C overflow or narrowing.
 The local wrapping regression motivated bits/sign storage; remaining checked
 kernel overhead is recorded in [[Exact Native Integer Carriers]].
+
+`pudu_sub`, `pudu_mul`, `pudu_div`, `pudu_rem`, and `pudu_neg` share the same canonical signed-64 fast path (`((a ^ b) & (a ^ diff)) >> 63` for subtraction, `__builtin_mul_overflow` when available for multiplication, and direct signed-64 hardware division/remainder/negation with explicit `b == 0` and `INT64_MIN / -1` / `INT64_MIN % -1` / `-INT64_MIN` guards).

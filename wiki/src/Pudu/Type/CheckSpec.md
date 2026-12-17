@@ -10,7 +10,7 @@ aliases: [Type Test Coordinator]
 
 ## Purpose and interface
 
-Register primitive, pattern, control-flow, generic, trait, and system checker properties. The exported property list is consumed by `test/Main.hs`.
+Register primitive, pattern, control-flow, generic, trait, system, and bitwise operator checker properties. The exported property list is consumed by `test/Main.hs`.
 
 The constructor-namespace regression compiles complete module graphs with Std.Json and
 same-named local variants, preserving imported nominal identity and instantiated payloads.
@@ -32,6 +32,7 @@ No implementation semantics or broad exception suppression belong in the coordin
 
 - **Q:** Trust an unused per-file property list? **A:** No; the executable runner consumes this
   coordinator, so each new regression must be listed here. _Rejected:_ silently skipped tests.
+- **Q:** Where does the bitwise operator property register? **A:** Beside the system properties, in this coordinator, as the `bitwiseProperties` list from [[Type Check Bitwise Spec]]. _Rationale:_ the same executable runner consumes it, so a property outside this list would never run. _Rejected:_ a separate runner for operator properties.
 
 ## Referenced by
 

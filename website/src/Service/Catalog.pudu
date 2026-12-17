@@ -100,26 +100,26 @@ export fn readSearchIndex(source: Str) -> Result[Catalog, SiteError.SiteError] {
   let header = "PUDU-SEARCH-1\n"
   if !source.startsWith(header) { return Err(SiteError.CatalogueInvalid) }
   var at = header.length()
-  let versionField = readField(source, at) ?
+  let versionField = readField(source, at)?
   let version = versionField[0]
-  at = newlineAfter(source, versionField[1]) ?
-  let countField = readField(source, at) ?
+  at = newlineAfter(source, versionField[1])?
+  let countField = readField(source, at)?
   let count = match Text.wholeOf(countField[0]) {
     case Some(value) => value
     case None => { return Err(SiteError.CatalogueInvalid) }
   }
   if count <= 0 { return Err(SiteError.CatalogueEmpty) }
-  at = newlineAfter(source, countField[1]) ?
+  at = newlineAfter(source, countField[1])?
 
   var entries: Array[Domain.Entry] = []
   var index = 0
   while index < count {
-    let moduleField = readField(source, at) ?
-    let nameField = readField(source, moduleField[1]) ?
-    let kindField = readField(source, nameField[1]) ?
-    let signatureField = readField(source, kindField[1]) ?
-    let summaryField = readField(source, signatureField[1]) ?
-    at = newlineAfter(source, summaryField[1]) ?
+    let moduleField = readField(source, at)?
+    let nameField = readField(source, moduleField[1])?
+    let kindField = readField(source, nameField[1])?
+    let signatureField = readField(source, kindField[1])?
+    let summaryField = readField(source, signatureField[1])?
+    at = newlineAfter(source, summaryField[1])?
     let documentation = if summaryField[0].isEmpty() { [] } else { [summaryField[0]] }
     entries = entries.push(Domain.Entry {
         moduleName: moduleField[0],
@@ -147,10 +147,10 @@ export fn findAll(catalog: &Catalog, moduleName: Str, kind: Str, name: Str) -> A
 }
 
 fn readEntry(value: &Json.Json) -> Option[Domain.Entry] {
-  let name = textField(value, "name") ?
-  let kind = textField(value, "kind") ?
-  let moduleName = textField(value, "module") ?
-  let signature = textField(value, "signature") ?
+  let name = textField(value, "name")?
+  let kind = textField(value, "kind")?
+  let moduleName = textField(value, "module")?
+  let signature = textField(value, "signature")?
   let documentation = match Json.field(value, "doc") {
     case Some(held) => textList(&held)
     case None => []
@@ -169,7 +169,7 @@ fn readEntry(value: &Json.Json) -> Option[Domain.Entry] {
 }
 
 fn textField(value: &Json.Json, name: Str) -> Option[Str] {
-  let held = Json.field(value, name) ?
+  let held = Json.field(value, name)?
   Json.asText(&held)
 }
 

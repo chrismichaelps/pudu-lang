@@ -45,7 +45,7 @@ Exports:
 
 Depends on [[Std Mobile Stream]] for the STORE_READ, STORE_WRITE and STORE_REMOVE instructions. Consumers: [[Std Mobile View]], which decodes the `Stored` event; the host [[pudu-ios-storage]] and the Android host [[PuduStore]]; the example [[Vault Example]]; and the fixture [[Uses Mobile Storage]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why two places rather than one store? **A:** Settings and secrets differ in what must be protected. Settings are kept with the application and may appear in backups. Secrets are encrypted at rest and kept off backups. One store would force every value to the stricter rule or to the looser one. _Rejected:_ one store with a per-key flag, which would let a secret be written to the looser place by mistake.
 - **Q:** Why does the answer carry the tag and not the key? **A:** The program matches an answer to the request it sent by its tag, as it does for every system request in [[Std Mobile System]]. The key is the program's own text, so the host has no need to echo it, and a tag keeps the event one fixed-size word of identity.

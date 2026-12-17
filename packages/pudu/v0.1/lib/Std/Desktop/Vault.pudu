@@ -52,8 +52,8 @@ export fn isAvailable() -> Bool {
 
 /// Stores or replaces `secret` under `(service, account)` in the OS credential store.
 export fn store(service: Str, account: Str, secret: Str) -> Result[(), VaultError] {
-  validateKey("service", service) ?
-  validateKey("account", account) ?
+  validateKey("service", service)?
+  validateKey("account", account)?
   if hasNativeVault() {
     match vaultStore(service, account, secret) {
       case Ok(_) => { return Ok(()) }
@@ -97,8 +97,8 @@ export fn store(service: Str, account: Str, secret: Str) -> Result[(), VaultErro
 
 /// Reads the stored secret for `(service, account)` from the OS credential store.
 export fn read(service: Str, account: Str) -> Result[Str, VaultError] {
-  validateKey("service", service) ?
-  validateKey("account", account) ?
+  validateKey("service", service)?
+  validateKey("account", account)?
   if hasNativeVault() {
     match vaultRead(service, account) {
       case Ok(found) => { return Ok(found) }
@@ -140,8 +140,8 @@ export fn read(service: Str, account: Str) -> Result[Str, VaultError] {
 
 /// Removes the stored secret for `(service, account)` from the OS credential store.
 export fn delete(service: Str, account: Str) -> Result[(), VaultError] {
-  validateKey("service", service) ?
-  validateKey("account", account) ?
+  validateKey("service", service)?
+  validateKey("account", account)?
   if hasNativeVault() {
     match vaultDelete(service, account) {
       case Ok(_) => { return Ok(()) }

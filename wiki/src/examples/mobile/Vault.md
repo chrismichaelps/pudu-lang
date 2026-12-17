@@ -40,7 +40,7 @@ The iOS simulator run launches the application twice. The first launch shows `La
 
 Depends on [[Std Mobile Storage]], [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Host]] and [[Std Num]]. Hosts: [[iOS Host Adapter]] with [[pudu-ios-storage]], and the Android host with [[PuduStore]]. Its fixture-level counterpart is [[Uses Mobile Storage]]; the parser is checked by [[Uses Num Parse]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why count launches rather than store a timestamp? **A:** A count is one integer that the program reads and writes with no clock. It shows that plain storage kept a value across a relaunch, which is the claim the example makes.
 - **Q:** Why read the token in the same launch that wrote it? **A:** The read answers after the write, as the stream order promises. The label proves the write reached the store before the read, not only that an earlier launch wrote it.

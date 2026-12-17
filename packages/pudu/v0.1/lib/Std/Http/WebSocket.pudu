@@ -244,7 +244,7 @@ export fn decodeFrame(
   let b1 = byteInt(raw, 1)
   if (b0 & 112) != 0 { return Err(ProtocolError("non-zero RSV bits without negotiated extension")) }
   let fin = (b0 & 128) != 0
-  let op = parseOpcode(b0 & 15) ?
+  let op = parseOpcode(b0 & 15)?
   let masked = (b1 & 128) != 0
   if requireMask && !masked {
     return Err(ProtocolError("client-to-server frame must be masked"))

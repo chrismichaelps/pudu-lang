@@ -7,13 +7,13 @@ module Pudu.Type.Unify
 
 import Data.Text (Text)
 import Pudu.Source (Span)
-import Pudu.Type.Env (Checker, addDynamicObligation, report, resolveVariable, setVariable)
+import Pudu.Type.Env (Checker, addDynamicObligation, lookupField, report, resolveVariable, setVariable)
+import Pudu.Type.Readable (readableTypeWith)
 import Pudu.Type.Value
   ( Type (..)
   , TypeVar
   , nominalKey
   , nominalName
-  , renderType
   , requiredCount
   )
 
@@ -109,9 +109,63 @@ unify spanValue expected actual = do
     _ -> mismatch spanValue left right
 
 {-| Check an actual type against an expected one. The message names the
-    expected type first, because that is the one the reader declared. -}
+    expected type first, because that is the one the reader declared.
+
+    `Never` is the bottom type: a `Never` value fits any expectation, but a
+    declared `Never` admits only a value that never arrives. `expect` recurses
+    directionally through type constructors (covariant in `NominalType` /
+    `AppliedType` / `TupleTypeValue` / `ReferenceTypeValue` / `RestrictedType`
+    and function returns; contravariant in function parameters) so nested
+    `Array[Never]`, `Option[Never]`, `(Int, Never)`, and `fn(Int) -> Never`
+    refuse inhabited values. `unify` keeps the
+    symmetric rule because a join has no declared side. -}
 expect :: Span -> Type -> Type -> Checker Type
-expect = unify
+expect spanValue expected actual = do
+  left <- shallow expected
+  right <- shallow actual
+  case (left, right) of
+    (NeverType, NeverType) -> pure NeverType
+    (NeverType, ErrorType) -> pure ErrorType
+    (NeverType, VariableType variable) -> bindVariable spanValue variable NeverType
+    (NeverType, _) -> mismatch spanValue left right
+    (NominalType leftId leftArgs, NominalType rightId rightArgs)
+      | leftId == rightId, length leftArgs == length rightArgs ->
+          NominalType leftId <$> expectAll spanValue leftArgs rightArgs
+    (AppliedType leftHead leftArgs, AppliedType rightHead rightArgs)
+      | length leftArgs == length rightArgs -> do
+          head' <- expect spanValue leftHead rightHead
+          AppliedType head' <$> expectAll spanValue leftArgs rightArgs
+    (TupleTypeValue leftMembers, TupleTypeValue rightMembers)
+      | length leftMembers == length rightMembers ->
+          TupleTypeValue <$> expectAll spanValue leftMembers rightMembers
+    (ReferenceTypeValue leftMut leftTarget, ReferenceTypeValue rightMut rightTarget)
+      | leftMut == rightMut ->
+          ReferenceTypeValue leftMut <$> expect spanValue leftTarget rightTarget
+    (RestrictedType leftCaps leftInner, RestrictedType rightCaps rightInner)
+      | leftCaps == rightCaps ->
+          RestrictedType leftCaps <$> expect spanValue leftInner rightInner
+    ( FunctionTypeRequiring leftAsync leftInputs leftRequired leftResult
+      , FunctionTypeRequiring rightAsync rightInputs rightRequired rightResult
+      )
+      | leftAsync == rightAsync && leftRequired == rightRequired
+      , length leftInputs == length rightInputs -> do
+          inputs <- expectAll spanValue rightInputs leftInputs
+          result <- expect spanValue leftResult rightResult
+          let required =
+                if requiredCount leftRequired <= requiredCount rightRequired
+                  then leftRequired
+                  else rightRequired
+          pure (FunctionTypeRequiring leftAsync inputs required result)
+    _ -> unify spanValue expected actual
+
+expectAll :: Span -> [Type] -> [Type] -> Checker [Type]
+expectAll spanValue expected actual = case (expected, actual) of
+  ([], []) -> pure []
+  (left : leftRest, right : rightRest) -> do
+    checked <- expect spanValue left right
+    rest <- expectAll spanValue leftRest rightRest
+    pure (checked : rest)
+  _ -> pure []
 
 unifyAll :: Span -> [Type] -> [Type] -> Checker [Type]
 unifyAll spanValue expected actual = case (expected, actual) of
@@ -166,7 +220,9 @@ mismatch :: Span -> Type -> Type -> Checker Type
 mismatch spanValue expected actual = do
   resolvedExpected <- zonk expected
   resolvedActual <- zonk actual
-  let (expectedText, actualText) = collisionAware resolvedExpected resolvedActual
+  (expectedText, actualText) <- case collisionAware resolvedExpected resolvedActual of
+    Just keys -> pure keys
+    Nothing -> (,) <$> readableType resolvedExpected <*> readableType resolvedActual
   report "E3001" spanValue ("expected " <> expectedText <> ", found " <> actualText)
     (borrowGuidance resolvedExpected resolvedActual)
   pure ErrorType
@@ -187,15 +243,18 @@ borrowGuidance expected actual = case (expected, actual) of
 sameShape :: Type -> Type -> Bool
 sameShape = (==)
 
-collisionAware :: Type -> Type -> (Text, Text)
+collisionAware :: Type -> Type -> Maybe (Text, Text)
 collisionAware expected actual = case (expected, actual) of
   (NominalType left _, NominalType right _)
     | left /= right && nominalName left == nominalName right ->
-        (nominalKey left, nominalKey right)
-  _ -> (renderType expected, renderType actual)
+        Just (nominalKey left, nominalKey right)
+  _ -> Nothing
 
 renderResolved :: Type -> Checker Text
-renderResolved typeValue = renderType <$> zonk typeValue
+renderResolved typeValue = zonk typeValue >>= readableType
+
+readableType :: Type -> Checker Text
+readableType = readableTypeWith lookupField
 
 {-| Replace every solved inference variable throughout a type. -}
 zonk :: Type -> Checker Type

@@ -15,6 +15,7 @@ formatProperties =
   , ("formatting is idempotent", testIdempotent)
   , ("formatting preserves every comment", testCommentsPreserved)
   , ("indentation follows brace depth", testIndentation)
+  , ("a standalone else line stays aligned with its if or let", testStandaloneElseIndent)
   , ("a wrapped parameter list belongs to its declaration", testWrappedParameters)
   , ("a list written one item to a line keeps its items level", testLeadingCommas)
   , ("a statement opening with a prefix operator starts its own line", testPrefixStatements)
@@ -30,6 +31,7 @@ formatProperties =
   , ("a record written as a change to another lines its fields up", testUpdateIndent)
   , ("a function literal holds its bars against its parameters", testLiteralBars)
   , ("a range holds its ends and a pattern holds its fields", testRangeAndPatternSpacing)
+  , ("template bounds and conditional types keep spaces around extends and ternary colons", testTemplateSpacing)
   ]
 
 {-| The property that makes the formatter safe to run on anything.
@@ -191,6 +193,53 @@ testIndentation = do
     , "    inner"
     , "  } else {"
     , "    0"
+    , "  }"
+    , "}"
+    ]
+
+testStandaloneElseIndent :: IO Property
+testStandaloneElseIndent = do
+  once <- formatOf written
+  twice <- formatOf once
+  pure $ conjoin
+    [ counterexample (Text.unpack once) (Text.lines once === expected)
+    , counterexample "formatting standalone else is idempotent" (twice === once)
+    ]
+ where
+  written =
+    Text.unlines
+      [ "module M"
+      , "fn pick(a: Bool, b: Bool, x: Option[Int]) -> Int {"
+      , "let Some(v) = x"
+      , "else {"
+      , "return 0"
+      , "}"
+      , "if a {"
+      , "v"
+      , "}"
+      , "else if b {"
+      , "1"
+      , "}"
+      , "else {"
+      , "2"
+      , "}"
+      , "}"
+      ]
+  expected =
+    [ "module M"
+    , "fn pick(a: Bool, b: Bool, x: Option[Int]) -> Int {"
+    , "  let Some(v) = x"
+    , "  else {"
+    , "    return 0"
+    , "  }"
+    , "  if a {"
+    , "    v"
+    , "  }"
+    , "  else if b {"
+    , "    1"
+    , "  }"
+    , "  else {"
+    , "    2"
     , "  }"
     , "}"
     ]
@@ -622,4 +671,30 @@ testUpdateIndent = do
     , "    c: 30"
     , "  }"
     , "}"
+    ]
+
+testTemplateSpacing :: IO Property
+testTemplateSpacing = do
+  formatted <- formatOf source
+  pure
+    ( counterexample (Text.unpack formatted)
+        (Text.lines formatted === expected)
+    )
+ where
+  source =
+    Text.unlines
+      [ "module M"
+      , "template Element[T] { T extends Array[infer E] ? E: Never }"
+      , "template OwnerOf[T extends{owner: infer O extends{id: Int}}] { O }"
+      , "template Pair[T extends(Int, Str)] { T }"
+      , "fn pair(a: Result[Int, Str], b: Result[Int, Str]) -> Result[Box, Str] { Ok(Box{first: a?, second: b?}) }"
+      , "fn run(x: Result[Int, Str]) -> Result[Int, Str] { Ok(text() ? + x ?) }"
+      ]
+  expected =
+    [ "module M"
+    , "template Element[T] { T extends Array[infer E] ? E : Never }"
+    , "template OwnerOf[T extends { owner: infer O extends { id: Int } }] { O }"
+    , "template Pair[T extends (Int, Str)] { T }"
+    , "fn pair(a: Result[Int, Str], b: Result[Int, Str]) -> Result[Box, Str] { Ok(Box{first: a?, second: b?}) }"
+    , "fn run(x: Result[Int, Str]) -> Result[Int, Str] { Ok(text()? + x?) }"
     ]

@@ -88,6 +88,11 @@ Do not infer full builtin coverage from rendering support.
 
 [[Backend Output Callable Programs]] · [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[Pudu Test Cabal Manifest]]
 
+## Grill Log
+
+- **Q:** Why read a held named payload and render it? **A:** The rendered text shows the payload's declared shape, so a wrong field read changes the output.
+- **Q:** Why is the file long? **A:** Each rendering case is a separate held program, so one failure names one feature.
+
 ## Referenced by
 
 [[Native Rendering Callables]] · [[src/Pudu/Backend/_MOC]]

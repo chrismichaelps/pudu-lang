@@ -61,8 +61,8 @@ export fn facts(text: Str, scale: UInt32) -> Option[Facts] {
   if lines.length() != 5 {
     return None
   }
-  let platform = PLATFORMS.get(lines[0]) ?
-  let percent = convertInteger[Int](scale) ?
+  let platform = PLATFORMS.get(lines[0])?
+  let percent = convertInteger[Int](scale)?
   Some(Facts{platform: platform, version: lines[1], model: lines[2], locale: lines[3], zone: lines[4], textScale: percent})
 }
 
@@ -106,8 +106,8 @@ export fn power(state: UInt32, values: &Array[Int32]) -> Option[Power] {
   if values.length() != 1 {
     return None
   }
-  let charge = CHARGES.get(state) ?
-  let level = convertInteger[Int](values[0]) ?
+  let charge = CHARGES.get(state)?
+  let level = convertInteger[Int](values[0])?
   Some(Power{level: level, charge: charge})
 }
 
@@ -116,9 +116,9 @@ export fn motion(values: &Array[Int32]) -> Option[Motion] {
   if values.length() != 3 {
     return None
   }
-  let x = convertInteger[Int](values[0]) ?
-  let y = convertInteger[Int](values[1]) ?
-  let z = convertInteger[Int](values[2]) ?
+  let x = convertInteger[Int](values[0])?
+  let y = convertInteger[Int](values[1])?
+  let z = convertInteger[Int](values[2])?
   Some(Motion{x: x, y: y, z: z})
 }
 

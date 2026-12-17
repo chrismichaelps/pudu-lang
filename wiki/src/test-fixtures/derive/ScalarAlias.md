@@ -21,3 +21,7 @@ aggregate shape to reflect and no generated implementation or executable product
 ## References
 
 [[src/Pudu/Type/Check/DeriveSpec]] · [[Derive Design]] · [[src/_MOC]]
+
+## Referenced by
+
+[[Test Fixtures Map]]

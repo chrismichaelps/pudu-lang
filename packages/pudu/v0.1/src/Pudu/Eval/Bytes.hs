@@ -1,4 +1,4 @@
-{-# LANGUAGE BangPatterns #-}
+{-# LANGUAGE BangPatterns, ForeignFunctionInterface #-}
 
 {-| @Eval.Bytes.Module — a sequence of bytes as one runtime value -}
 module Pudu.Eval.Bytes
@@ -15,9 +15,11 @@ import qualified Data.Sequence as Seq
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
+import Data.Int (Int64)
 import Data.Word (Word8)
 import Foreign.Marshal.Utils (copyBytes)
-import Foreign.Ptr (plusPtr)
+import Foreign.Ptr (Ptr, castPtr, plusPtr)
+import System.IO.Unsafe (unsafeDupablePerformIO)
 import Pudu.Eval.Env (Evaluator, abortAt)
 import Pudu.Eval.Value
   ( BytesMethod (..)
@@ -214,11 +216,14 @@ callBytesMethod spanValue method receiver arguments = case receiver of
   indexOfBytes :: ByteString.ByteString -> ByteString.ByteString -> Integer
   indexOfBytes haystack needle
     | ByteString.null needle = 0
-    | otherwise =
-        let (before, found) = ByteString.breakSubstring needle haystack
-         in if ByteString.null found
-              then -1
-              else fromIntegral (ByteString.length before)
+    | ByteString.length haystack < ByteString.length needle = -1
+    | otherwise = fromIntegral $ unsafeDupablePerformIO $
+        Unsafe.unsafeUseAsCStringLen haystack $ \(hPtr, hLen) ->
+          Unsafe.unsafeUseAsCStringLen needle $ \(nPtr, nLen) ->
+            c_pudu_vm_memfind (castPtr hPtr) (fromIntegral hLen) (castPtr nPtr) (fromIntegral nLen)
 
   someValue value = VariantValue "Some" [value]
   noneValue = VariantValue "None" []
+
+foreign import ccall unsafe "pudu_vm_memfind"
+  c_pudu_vm_memfind :: Ptr Word8 -> Int64 -> Ptr Word8 -> Int64 -> IO Int64

@@ -138,7 +138,7 @@ export fn walk(root: Str) -> Result[Array[Str], AssetError] {
 /// A frontend directory as one gzip tar archive; source maps are dropped unless `keepMaps`.
 export fn pack(root: Str, keepMaps: Bool) -> Result[Bytes, AssetError] {
   var entries: Array[Tar.TarEntry] = []
-  for path in walk(root) ? {
+  for path in walk(root)? {
     if !keepMaps && path.endsWith(".map") { continue }
     match Io.readAllBytes(Path.join(root, path)) {
       case Ok(content) => { entries = entries.push(Tar.entry(path, content)) }
@@ -161,7 +161,7 @@ export fn unpack(archive: &Bytes) -> Result[Assets, AssetError] {
   var files: Map[Str, Bytes] = mapOf([])
   for entry in entries {
     if entry.typeFlag != Tar.File { continue }
-    let path = resolveAsset(entry.path) ?
+    let path = resolveAsset(entry.path)?
     files = files.insert(path, entry.data)
   }
   Ok(Packed(files))

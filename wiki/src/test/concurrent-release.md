@@ -14,7 +14,7 @@ For each path of [[Concurrent Release Fixture]] (`ok`, `fail`, `parallel`), run 
 to hold less than twice the smaller one plus 4 MB. Before the fix the `ok` path held 191 MB at
 2,000 rounds and 2.3 GB at 20,000, so a leak of even a few hundred bytes per round fails.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Inspect the runtime's store size directly? **A:** No; nothing exposes it, and live
   bytes catch every retained structure, including thread stacks a forgotten record would keep.

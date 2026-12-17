@@ -127,8 +127,8 @@ fn mergeClass(node: &Node, value: Str) -> (Str, Str) {
     if pair[0] == "class" { existing = pair[1] }
   }
   if existing.isEmpty() { ("class", value) }
-    else if value.isEmpty() { ("class", existing) }
-    else { ("class", existing + " " + value) }
+  else if value.isEmpty() { ("class", existing) }
+  else { ("class", existing + " " + value) }
 }
 
 impl Building for Node {
@@ -137,7 +137,7 @@ impl Building for Node {
   }
 
   fn atChecked(self: &Self, name: Str, value: Str) -> Result[Self, Html.Unsafe] {
-    let attribute = Html.attribute(name, value) ?
+    let attribute = Html.attribute(name, value)?
     Ok(putAttribute(self, attribute))
   }
 
@@ -174,17 +174,17 @@ impl Building for Node {
   }
 
   fn hrefChecked(self: &Self, value: Str) -> Result[Self, Html.Unsafe] {
-    let destination = Html.destination(value) ?
+    let destination = Html.destination(value)?
     Ok(self.hrefTo(&destination))
   }
 
   fn srcChecked(self: &Self, value: Str) -> Result[Self, Html.Unsafe] {
-    let destination = Html.destination(value) ?
+    let destination = Html.destination(value)?
     Ok(self.srcFrom(&destination))
   }
 
   fn actionChecked(self: &Self, value: Str) -> Result[Self, Html.Unsafe] {
-    let destination = Html.destination(value) ?
+    let destination = Html.destination(value)?
     Ok(self.actionTo(&destination))
   }
 

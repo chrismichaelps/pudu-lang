@@ -11,7 +11,9 @@ Export the family's runtime parts and their prerequisites.
 
 Bounded conversion to and from the gzip wrapper and the bare compressed stream, through the system's zlib, as `Pudu.Eval.Compress` answers them.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does the caller's chunk size change the compressed bytes? **A:** No. The chunk size only sizes the buffers, so the output is the same for any chunk size.
 
 - Carry a compressor in the runtime text? No: the part includes the system's zlib header, and the toolchain links that library only for a program whose source includes it.
 - Which stream settings? The library's own defaults under the interpreter: the widest window, memory level eight, the default strategy; the gzip wrapper adds sixteen to the window and the bare stream negates it.

@@ -11,3 +11,7 @@ Controls screenshot and screen-recording protection (`FLAG_SECURE` on Android; s
 
 - **Q:** Should protection and screenshot observation be independent flags?
   **A:** Resolved. Bit 0 controls capture prevention and bit 1 controls screenshot event observation (`View.Screenshot`).
+
+## Referenced by
+
+[[src/Std/_MOC]]

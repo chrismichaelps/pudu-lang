@@ -57,15 +57,16 @@ exclusively opened node exactly once. Removing a node frees any storage that
 does not back a surviving entry. Tree order, duplicate policy and height
 updates follow the same balancing rules.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Why does every map and set share one balanced tree? **A:** One structure means one set of tree operations, and the ops table alone supplies the key order and the retain and release rules.
 
 - **Q:** Why a tree rather than a sorted array or a hash table? **A:** The
   evaluator's maps are persistent balanced trees: every update is logarithmic
   and leaves the old map intact. A sorted array makes building a map quadratic,
   and a hash table loses the key order that rendering, iteration and equality
   depend on.
-- **Q:** Which balancing? **A:** Heights may differ by two, as in OCaml's
-  `Map`: fewer rotations, the same logarithmic bound. The shape is invisible to
+- **Q:** Which balancing? **A:** Heights may differ by two: fewer rotations, the same logarithmic bound. The shape is invisible to
   programs; only the order is observable.
 - **Q:** Recursion depth? **A:** Bounded by the height, under a hundred for any
   map that fits in memory.

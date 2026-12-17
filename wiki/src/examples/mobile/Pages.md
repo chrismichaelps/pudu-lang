@@ -47,7 +47,7 @@ The simulator run waits for the labels `Pops: 1` and `Dismissals: 1` and compare
 
 Depends on [[Std Mobile Navigation]], [[Std Mobile View]] and [[Std Mobile Host]]. The host is [[iOS Host Adapter]] with [[pudu_ios_navigation.h]]. Run as described in [[iOS Simulator Run]]. Its fixture-level counterpart is [[Uses Mobile Navigation]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does the program apply the user's pop rather than ignore it? **A:** The program owns the stack. Applying the pop through `kept` makes the next update send nothing, so the self-test shows that a completed user action changes state once and echoes nothing.
 - **Q:** Why a scroll body for each item? **A:** A scroll body fills the page, so the page's layout and its scrolling are both exercised under the navigation bar.

@@ -21,8 +21,8 @@ Declarations are private unless they are marked `export`. An exported function w
 ```pudu
 module Shapes.Area
 
-/// The ratio of a circle's circumference to its diameter, to five places.
-export const PI: Float64 = 3.14159
+/// The ratio of a circle's circumference to its diameter.
+export const PI: Float64 = 3.141592653589793
 
 /// The area of a circle.
 export fn circle(radius: Float64) -> Float64 {
@@ -34,11 +34,18 @@ export fn rectangle(width: Float64, height: Float64) -> Float64 {
   width * height
 }
 
+/// A number multiplied by itself; private to this module.
 fn square(value: Float64) -> Float64 = value * value
 
-fn main() -> Int {
-  if rectangle(2.0, 3.0) == 6.0 && circle(1.0) == PI { 0 } else { 1 }
+fn main() {
+  print("rectangle(2.0, 3.0) = {rectangle(2.0, 3.0)}")
+  print("circle(1.0)         = {circle(1.0)}")
 }
+```
+
+```output
+rectangle(2.0, 3.0) = 6.0
+circle(1.0)         = 3.141592653589793
 ```
 
 `square` has no `export`, so it is an implementation detail other modules cannot call.
@@ -50,16 +57,16 @@ A second file imports the first by its full name:
 ```pudu
 module Main
 
-import Std.Io as Io
 import Shapes.Area as Area
 
-export fn main() -> Int {
+fn main() {
   let total = Area.rectangle(2.0, 3.0) + Area.circle(1.0)
-  match Io.writeLine("total area: {total}") {
-    case Ok(_) => 0
-    case Err(_) => 1
-  }
+  print("total area = {total}")
 }
+```
+
+```output
+total area = 9.141592653589793
 ```
 
 Imports are always absolute — there is no importing relative to the current file — and there are three forms:
@@ -75,13 +82,15 @@ The alias form is the one most code uses: it is short, and every use still says 
 ```pudu
 module Selected
 
-import Std.Option {unwrapOr}
 import Std.Text {wholeOf}
 
-fn main() -> Int {
-  let port = unwrapOr(wholeOf("8080"), 80)
-  if port == 8080 { 0 } else { 1 }
+fn main() {
+  print("wholeOf(\"8080\") = {wholeOf("8080")}")
 }
+```
+
+```output
+wholeOf("8080") = Some(8080)
 ```
 
 There are no wildcard imports, so the answer to "where does this name come from?" is always in the import list at the top of the file.
@@ -93,22 +102,36 @@ A `const` is a value computed while the program is compiled. It can use arithmet
 ```pudu
 module Limits
 
-const KILOBYTE: Int = 1024
+/// The number of bytes in a kibibyte.
+const KIBIBYTE: Int = 1024
 
-const UPLOAD_LIMIT: Int = 8 * KILOBYTE * KILOBYTE
+/// The largest upload accepted, in bytes.
+const UPLOAD_LIMIT: Int = 8 * KIBIBYTE * KIBIBYTE
 
-const SUPPORTED: Array[Str] = ["png", "jpeg", "webp"]
+/// File extensions an upload may have.
+const SUPPORTED: Set[Str] = #{"png", "jpeg", "webp"}
 
-const LABELS: Map[Str, Str] = mapOf([("png", "PNG image"), ("webp", "WebP image")])
+/// A human-readable name for each supported format.
+const LABELS: Map[Str, Str] = mapOf([("png", "PNG image"), ("jpeg", "JPEG image"), ("webp", "WebP image")])
 
+/// Whether an upload of this kind and size is accepted.
 fn accepts(extension: Str, size: Int) -> Bool {
-  SUPPORTED.contains(extension) && size <= UPLOAD_LIMIT
+  extension in SUPPORTED && size <= UPLOAD_LIMIT
 }
 
-fn main() -> Int {
-  let labelled = LABELS.get("png") == Some("PNG image")
-  if accepts("png", 4096) && !accepts("gif", 10) && labelled { 0 } else { 1 }
+fn main() {
+  print("UPLOAD_LIMIT            = {UPLOAD_LIMIT}")
+  print("accepts(\"png\", 4096)    = {accepts("png", 4096)}")
+  print("accepts(\"gif\", 10)      = {accepts("gif", 10)}")
+  print("LABELS.get(\"webp\")      = {LABELS.get("webp")}")
 }
+```
+
+```output
+UPLOAD_LIMIT            = 8388608
+accepts("png", 4096)    = true
+accepts("gif", 10)      = false
+LABELS.get("webp")      = Some("WebP image")
 ```
 
 A constant table like `LABELS` is often the clearest way to write a lookup: the data is in one place, and the code that reads it stays short.

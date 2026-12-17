@@ -63,6 +63,8 @@ compileFrontendWithDependencies
 runCompileWith :: CompileContext -> Source -> IO CompileResult
 ```
 
+`FrontendResult` also carries `frontendRefinements`, every refinement type the module declares, read from the parsed module before expansion like `frontendTemplates`, so importers can reject direct construction of those types (`E1075`) per [[Expand Template]]. Visibility is applied by [[Compiler Program]], not here.
+
 ### Governance
 
 - `compileFolded` holds the constants folding computed that are plain data; linking binds them

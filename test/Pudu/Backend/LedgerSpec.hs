@@ -77,10 +77,10 @@ findings :: Property
 findings =
   conjoin
     [ ledgerRules appleLedger === [appStore]
-    , counterexample "the tested toolchain earns nothing" (assess appleLedger today Development (installed [26, 6] [26, 5]) === [])
-    , assess appleLedger today Distribution (installed [26, 6] [26, 5]) === []
-    , counterexample "a patch release is still tested" (assess appleLedger today Development (installed [26, 6, 1] [26, 5]) === [])
-    , assess appleLedger today Development (installed [27, 0] [27, 0]) === [XcodeUntested (release [27, 0]) (release [26, 6])]
+    , counterexample "the tested toolchain earns nothing" (assess appleLedger today Development (installed [27, 2] [27, 2]) === [])
+    , assess appleLedger today Distribution (installed [27, 2] [27, 2]) === []
+    , counterexample "a patch release is still tested" (assess appleLedger today Development (installed [27, 2, 1] [27, 2]) === [])
+    , assess appleLedger today Development (installed [28, 0] [28, 0]) === [XcodeUntested (release [28, 0]) (release [27, 2])]
     , assess appleLedger today Development old === [XcodeBelowMinimum (release [25, 4]) (release [26, 0]), StoreRuleMissed Development appStore]
     , map isRefusal (assess appleLedger today Development old) === [True, False]
     , map isRefusal (assess appleLedger today Distribution old) === [True, True]
@@ -162,7 +162,7 @@ doctor =
   conjoin
     [ report
         === [ "pudu doctor: native toolchain for iOS"
-            , "Xcode 26.6: minimum 26.0, tested 26.6"
+            , "Xcode 26.6: minimum 26.0, tested 27.2"
             , "iphoneos SDK 26.5"
             , "iphonesimulator SDK 26.5"
             , "deployment target: iOS 15.0"

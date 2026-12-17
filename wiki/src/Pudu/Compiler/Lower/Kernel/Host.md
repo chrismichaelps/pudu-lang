@@ -30,6 +30,13 @@ budget is an operand and the unbounded form has none. A host call that can fail 
 second result, so one description serves every such builtin. Each table row
 is the builtin's own checked signature; nothing is inferred.
 
+## Grill Log
+
+- **Q:** How is a float kernel's prelude name derived?
+  **A:** Each float kernel is registered under its prelude name, and the part it names is the name without its `float` prefix. The table cannot drift from the prelude names it serves.
+- **Q:** In what order are operands evaluated for a host kernel?
+  **A:** In order, over every operand. A kernel with one fixed integer after its operands reads that integer last.
+
 ## Referenced by
 
 [[Compiler Lower Kernel]] · [[Native Host Services]]
@@ -41,3 +48,7 @@ Resolved Grill Log: Lower the monomorphic desktop builtins through the host outc
 ## Native audio (#857)
 
 Resolved Grill Log: Lower monomorphic audio builtins through the host outcome carrier.
+
+## Numeric method primitives (#1218)
+
+`hostPrimitives` includes `numericPrimitives` from [[Lower Kernel Numeric]], placed after the math primitives. Float kernel methods are covered by the math primitives under their prelude names.

@@ -26,7 +26,7 @@ language bar and code highlighting can name `.pudu` files the day Linguist lists
 as generated. Linguist ignores an override naming a language it does not list, so the line is inert
 until the listing ships and effective from then on without another commit.
 
-Resolved Grill Log:
+## Grill Log
 
 - **Q:** Open the Linguist pull request now? **A:** No. _Rationale:_ Linguist closes submissions
   below its usage bar unreviewed, and `usage` measured 378 files in one repository. _Rejected:_ an
@@ -40,3 +40,7 @@ Resolved Grill Log:
 - **Q:** Re-sort `languages.yml` after adding the entry? **A:** No. _Rationale:_ a whole-file sort
   with a different collation rewrote 2,600 lines in a trial run. _Rejected:_ any change outside the
   seven lines the entry is.
+
+## Referenced by
+
+[[00-INDEX]]

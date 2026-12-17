@@ -14,7 +14,7 @@ generic-bound control and execute exact nominal-provider text/integer results. R
 bound selection is separately reproduced and tracked in issue #743. Scratch files are isolated and
 removed; compiler invocation time is bounded.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Use a literal receiver only? **A:** No; deferred integer inference masked the bug.
 - **Q:** Let both traits return Str? **A:** No; distinct result types expose the wrong scheme.

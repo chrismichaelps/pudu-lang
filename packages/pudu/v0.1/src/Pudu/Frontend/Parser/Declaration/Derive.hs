@@ -333,6 +333,7 @@ deriveKey syntax = case syntax of
     FunctionKey asynchronous (map recurse inputs) (recurse result)
   UnsafeType capabilities target -> UnsafeKey (map locatedValue capabilities) (recurse target)
   UnitType -> UnitKey
+  TemplateType _ -> InvalidKey
   InvalidType -> InvalidKey
  where
   recurse = deriveKey . locatedValue

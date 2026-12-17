@@ -38,7 +38,7 @@ export fn request(query: &Map[Str, Str], defaultSize: Int, maxSize: Int) -> Resu
   if size < 1 || size > maxSize { return Err(SizeOutOfRange(size, maxSize)) }
   let after = match query.get("cursor") {
     case None => None
-    case Some(token) => Some(decodeCursor(token) ?)
+    case Some(token) => Some(decodeCursor(token)?)
   }
   Ok(Request{size: size, after: after})
 }
@@ -101,7 +101,7 @@ export fn fromFetched[T](fetched: &Array[T], keyOf: fn(T) -> Str, wanted: &Reque
 /// The `Link` header (RFC 8288) pointing at the next page, carrying the
 /// request's size; absent on the last page.
 export fn linkHeader[T](base: Str, page: &Page[T], wanted: &Request) -> Option[(Str, Str)] {
-  let token = page.next ?
+  let token = page.next?
   let separator = if base.contains("?") { "&" } else { "?" }
   let target = base + separator + "limit=" + show(wanted.size) + "&cursor="
     + Url.encodeComponent(token)

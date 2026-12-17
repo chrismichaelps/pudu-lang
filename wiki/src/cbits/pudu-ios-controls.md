@@ -44,7 +44,7 @@ The header holds the toggle, a title label beside a platform switch, and one fac
 
 Depends on UIKit and on the event queue of [[iOS Host Events]]. Included by [[iOS Host Adapter]], which also includes [[iOS Host List]] for the list factory's cells. Staged by [[Backend Toolchain App]] and listed in [[Native Toolchain Host Sources]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why move the controls out of the host? **A:** The host had reached its 500-line budget. Controls are a separate responsibility from reading the stream, and gesture and navigation work will grow them further. _Rejected:_ shrinking the host by deleting blank lines.
 

@@ -18,6 +18,11 @@ members; and lengths at the Int limit. The refusals are each method's
 failure on a missing end, `length` and `sum` past Int, zero and negative
 steps, iterating an unbounded range, and slices out of bounds or reversed.
 
+## Grill Log
+
+- **Q:** Why cover empty and reversed ranges? **A:** A range with no elements or with its ends reversed is where iteration bounds go wrong, so these are explicit programs.
+- **Q:** Why are range refusals kept? **A:** An out-of-range step must refuse, which is distinct from a range that yields no values.
+
 ## Referenced by
 
 [[Native Range Values]] · [[Backend Module Programs]] · [[Backend Text Leak Tests]]

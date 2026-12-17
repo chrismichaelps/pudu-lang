@@ -16,6 +16,11 @@ target, at their extremes; conversions inside `match`, `if let` and a
 function using `?`; and generic functions called with written type
 arguments. The refusal overflows a converted UInt8.
 
+## Grill Log
+
+- **Q:** Why test convertInteger at and past its bounds? **A:** A conversion is most likely to fail at the edges, so the value at each bound and one past it are checked.
+- **Q:** Why keep out-of-range conversions as refusals? **A:** An out-of-range value must refuse rather than wrap, so the refusal list pins that outcome.
+
 ## Referenced by
 
 [[Backend Module Programs]] · [[Backend Text Leak Tests]] · [[Compiler Lower Convert]]

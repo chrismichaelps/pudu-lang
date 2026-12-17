@@ -34,7 +34,7 @@ The keyed-list application of [[Pudu Native]]: a list built only from Pudu and r
 
 Depends on [[Std Mobile View]] and [[Std Mobile Host]]. Run by the simulator job described in [[iOS Simulator Run]] with `PUDU_UI_TYPE=Milk`, pressing each button in rounds: each of three rounds presses Add, then Reverse. The expected labels are `3 items`, `Milk 3`, `Milk 1`, `Milk 2`, in screen order.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why key rows by item id instead of position? **A:** Reversing moves every row, and a position key would rebuild each one; an id key moves each row once. _Rejected:_ position keys.
 - **Q:** Why a list for this phase? **A:** It exercises keyed insertion and reorder with one model, so a failure points at the reconciler and not at the application. _Rejected:_ a counter with more buttons, which never changes shape.

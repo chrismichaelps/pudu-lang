@@ -25,6 +25,13 @@ Hardened WHATWG Server-Sent Events (SSE) serializer and bounded parser, defendin
 
 - **Q:** Strip or reject `\r`/`\n`/`\0` in `formatEvent` metadata? **A:** Reject with `Err(InvalidField(...))` so callers never silently emit altered IDs or event names.
 
+## Grill Log
+
+- **Q:** Why are event id and event name checked for line breaks?
+  **A:** A carriage return, line feed or NUL in `id` or `event` would let a value split the response, so those characters are refused when encoding.
+- **Q:** What parser limits apply?
+  **A:** Per-line (64 KiB), per-event (1 MiB) and event-count caps, so a peer cannot grow the buffer without bound.
+
 ## Referenced by
 
 [[src/Std/_MOC]] · [[Std Http]] · [[architecture/STDLIB]]

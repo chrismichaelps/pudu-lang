@@ -3,7 +3,7 @@ type: decision
 status: ACCEPTED
 date: 2026-11-12
 tags: [decision, native, foreign, backend]
-aliases: [Native Foreign Call Sites]
+aliases: [Native Foreign Call Sites, ADR-0027 Native foreign calls are typed call sites]
 ---
 # ADR-0027 — Native foreign calls are typed call sites
 

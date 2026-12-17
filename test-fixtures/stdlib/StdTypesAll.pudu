@@ -1,0 +1,343 @@
+/** @StdTypesAll — production verification covering every exported template across `Std.Types` and all seven submodules */
+module StdTypesAll
+
+import Std.Html as Html
+import Std.Http as Http
+import Std.Http.Server.Guard as Guard
+import Std.Http.Server.Route as Route
+import Std.Http.Server as Server
+import Std.Http.Sse as Sse
+import Std.Types.Function as Fn
+import Std.Types.Logic as Log
+import Std.Types {Pick, Omit, Merge, Overwrite, Split, Simplify}
+import Std.Types.Record as Rec
+import Std.Types.Tuple as Tup
+import Std.Types.Ui as UiTypes
+import Std.Types.Union as Uni
+import Std.Types.Web as WebTypes
+import Std.Ui as Ui
+import Std.Web.Style as Style
+
+// Domain fixtures
+type Base = { id: Int, createdAt: Int }
+type AccountExtra = { mut name: Str, email: Str, secret: Str, dead: Never }
+type MetaA = { region: Str }
+type MetaB = { tier: Int }
+type Inner = { code: Int, active: Bool }
+type Nested = { title: Str, inner: Inner }
+
+// 1. Std.Types.Record (all 40 templates)
+type Account = Rec.Compact[Merge[Base, AccountExtra]]
+type Account3 = Rec.Merge3[Base, MetaA, MetaB]
+type Account4 = Rec.Merge4[Base, MetaA, MetaB, {flag: Bool}]
+type PublicAcc = Omit[Account, #{secret}]
+type ShortAcc = Pick[PublicAcc, #{id, name}]
+type OverAcc = Overwrite[ShortAcc, #{id}, {id: Str}]
+type SplitAcc = Split[ShortAcc, #{id}]
+type OptAcc = Rec.Optional[ShortAcc]
+type OptName = Rec.OptionalKeys[ShortAcc, #{name}]
+type ReqAcc = Rec.Required[OptAcc]
+type ReqName = Rec.RequiredKeys[OptName, #{name}]
+type RoAcc = Rec.ReadonlyFields[ShortAcc]
+type MutAcc = Rec.MutableFields[RoAcc]
+type DeepOptNested = Rec.DeepOpt[Nested]
+type DeepReqNested = Rec.DeepReq[DeepOptNested]
+type DeepOmitNested = Rec.DeepOmitKeys[Nested, #{title}]
+type DeepPickNested = Rec.DeepPickKeys[Nested, #{title}]
+type NameType = Rec.At[ShortAcc, #{name}]
+type StrMapAcc = Rec.MapTo[ShortAcc, Str]
+type NullAcc = Rec.NullableFields[ShortAcc]
+type ErrAcc = Rec.FormErrors[ShortAcc]
+type FlagAcc = Rec.BoolFlags[ShortAcc]
+type PatchAcc = Rec.Patch[PublicAcc, #{id, createdAt}]
+type DeepPatchAcc = Rec.DeepPatch[PublicAcc, #{id, createdAt}]
+type StagedAcc = Rec.Staging[ShortAcc]
+type CommittedAcc = Rec.Committed[StagedAcc]
+type PubViewAcc = Rec.PublicView[Account, #{secret}]
+type CreateAcc = Rec.CreateDto[Account]
+type UpdateAcc = Rec.UpdateDto[Account]
+type SoftAcc = Rec.SoftDeletable[PublicAcc]
+type VerAcc = Rec.Versioned[PublicAcc]
+type TenAcc = Rec.TenantScoped[PublicAcc]
+type SetOptAcc = Rec.SetOptional[ShortAcc, #{name}]
+type SetReqAcc = Rec.SetRequired[SetOptAcc, #{name}]
+type SetMutAcc = Rec.SetMutableFields[RoAcc, #{name}]
+type SetRoAcc = Rec.SetReadonlyFields[MutAcc, #{name}]
+type DeepRoNested = Rec.ReadonlyDeep[Nested]
+type DeepMutNested = Rec.WritableDeep[DeepRoNested]
+type SimpAcc = Simplify[ShortAcc]
+
+// 2. Std.Types.Function (all 10 templates)
+fn step1(a: Int, b: Str, c: Bool) -> Result[Int, Str] {
+  Ok(a)
+}
+
+fn step2(x: Int) -> Str {
+  "done"
+}
+
+fn step3(s: Str) -> Bool {
+  true
+}
+
+type S1Params = Fn.Parameters[typeof step1]
+type S1Ret = Fn.Return[typeof step1]
+type AsyncUnwrapped = Fn.UnwrapAsync[async fn(Int) -> Str]
+type S1Ok = Fn.ReturnOk[typeof step1]
+type S1Err = Fn.ReturnErr[typeof step1]
+type S1Arg1 = Fn.FirstArg[fn(Int, Str) -> Bool]
+type S1Arg2 = Fn.SecondArg[fn(Int, Str) -> Bool]
+type S1Arg3 = Fn.ThirdArg[typeof step1]
+type Pipe2Out = Fn.Pipe2Return[typeof step1, typeof step2]
+type Pipe3Out = Fn.Pipe3Return[typeof step1, typeof step2, typeof step3]
+
+// 3. Std.Types.Tuple (all 20 templates)
+type H2 = Tup.Head2[(Int, Str)]
+type L2 = Tup.Last2[(Int, Str)]
+type H3 = Tup.Head3[(Int, Str, Bool)]
+type M3 = Tup.Mid3[(Int, Str, Bool)]
+type L3 = Tup.Last3[(Int, Str, Bool)]
+type H4 = Tup.Head4[(Int, Str, Bool, Int)]
+type L4 = Tup.Last4[(Int, Str, Bool, Str)]
+type Swapped = Tup.Swap[(Int, Str)]
+type RotL = Tup.RotateLeft3[(Int, Str, Bool)]
+type RotR = Tup.RotateRight3[(Int, Str, Bool)]
+type Prep = Tup.Prepend[Bool, (Int, Str)]
+type App = Tup.Append[(Int, Str), Bool]
+type Zipped = Tup.Zip2[(Int, Str), (Bool, Int)]
+type ArrEl = Tup.ArrayElem[Array[Int]]
+type Flat1 = Tup.FlattenArray[Array[Array[Int]]]
+type Flat2 = Tup.FlattenArray2[Array[Array[Array[Int]]]]
+type Rev3 = Tup.Reverse3[(Int, Str, Bool)]
+type Rev4 = Tup.Reverse4[(Int, Str, Bool, Int)]
+type T3 = Tup.Tail3[(Int, Str, Bool)]
+type I3 = Tup.Init3[(Int, Str, Bool)]
+
+// 4. Std.Types.Union (all 8 templates)
+type Shape = Circle{r: Int} | Box{w: Int, h: Option[Int]}
+type NonNull = Uni.NonNullable[Option[Int]]
+type NullWrap = Uni.Nullable[Int]
+type PartShape = Uni.PartialSum[Shape]
+type UnwOpt = Uni.UnwrapOption[Option[Str], Int]
+type UnwRes = Uni.UnwrapResult[Result[Int, Str], Bool]
+type UnwErr = Uni.UnwrapResultErr[Result[Int, Str], Bool]
+type UnwTask = Uni.UnwrapTask[Task[Int]]
+type RecovNever = Uni.FallbackIfNever[Never, Int]
+
+// 5. Std.Types.Logic (all 7 templates)
+type IdInt = Log.Identity[Int]
+type CondInt = Log.IfExtends[PublicAcc, {id: Int}, Int, Str]
+type HasIdAcc = Log.HasId[PublicAcc]
+type SameInt = Log.SamePair[{a: Int, b: Int}]
+type Doc = { title: Str, owner: PublicAcc }
+type DocOwner = Log.OwnerOf[Doc]
+type BoxedInt = Log.Boxed[Int]
+type AccEvent = Log.Envelope[PublicAcc]
+
+// 6. Std.Types.Ui (aligned with Std.Ui, Std.Html, Std.Web.Style)
+type BtnProps = { label: Str, disabled: Bool, size: Str }
+fn renderBtn(p: BtnProps) -> Html.Html {
+  Html.text(p.label)
+}
+
+fn selectId(a: PublicAcc) -> Int {
+  a.id
+}
+
+type CounterComp = { state: Int, view: UiTypes.ComponentViewFn[Int], update: UiTypes.ComponentUpdateFn[Int, Str] }
+type CompState = UiTypes.ComponentState[CounterComp]
+type CompEv = UiTypes.ComponentEvent[CounterComp]
+type CProps = UiTypes.ComponentProps[typeof renderBtn]
+type CView = UiTypes.ComponentView[typeof renderBtn]
+type WithKids = UiTypes.PropsWithChildren[{title: Str}]
+type WithSlot = UiTypes.PropsWithSlot[{title: Str}]
+type WithAttrs = UiTypes.PropsWithAttributes[{title: Str}]
+type WithPath = UiTypes.PropsWithPath[{title: Str}]
+type WithSty = UiTypes.PropsWithStyle[{title: Str}]
+type NoSize = UiTypes.PropsWithout[BtnProps, #{size}]
+type PolyBtn = UiTypes.PolymorphicProps[BtnProps, {href: Html.Destination, size: Int}, #{size}]
+type ClickEv = { x: Int, y: Int }
+type OnClick = UiTypes.EventHandler[ClickEv]
+type OnClickAsync = UiTypes.AsyncEventHandler[ClickEv]
+type EvData = UiTypes.EventPayload[OnClick]
+type CtrlStr = UiTypes.ControlledValue[Str]
+type UnctrlStr = UiTypes.UncontrolledValue[Str]
+type LoginModel = { email: Str, active: Bool }
+type LoginErrs = UiTypes.FieldErrorMap[LoginModel]
+type LoginFlags = UiTypes.FieldFlagMap[LoginModel]
+type LoginForm = UiTypes.FormState[LoginModel]
+type AccAsyncView = UiTypes.AsyncViewState[PublicAcc]
+type AccStatePatch = UiTypes.StatePatch[PublicAcc]
+type SelId = UiTypes.SelectorOutput[typeof selectId]
+
+// 7. Std.Types.Web (aligned with Std.Html, Std.Http, Std.Web.Style)
+type HtmlCard = WebTypes.WithHtmlAttributes[WebTypes.WithHtmlChildren[{title: Str}]]
+type LinkEl = WebTypes.WithDestination[{text: Str}]
+type StyledEl = WebTypes.WithStyleDecls[{text: Str}]
+type SheetEl = WebTypes.WithStyleSheet[{name: Str}]
+type SelEl = WebTypes.WithSelector[{name: Str}]
+type HeaderEl = WebTypes.WithHeaders[{body: Str}]
+type Req = WebTypes.RouteRequest[{id: Int}, {name: Str}]
+type Res = WebTypes.RouteResponse[PublicAcc]
+type Page = WebTypes.PagedResponse[PublicAcc]
+type Cursor = WebTypes.CursorResponse[PublicAcc]
+async fn routeHandler(req: Req) -> Res {
+  Res{status: Http.Status{code: 200, reason: "OK"}, headers: [], data: None, error: None}
+}
+
+type HReq = WebTypes.HandlerRequest[typeof routeHandler]
+type HRes = WebTypes.HandlerResponse[typeof routeHandler]
+type EpIn = WebTypes.EndpointInput[{id: Int}, {limit: Int}]
+type RawLogin = WebTypes.SerializedRecord[LoginModel]
+type SafeApiAcc = WebTypes.PublicPayload[Account, #{secret}]
+type HttpReqP = WebTypes.HttpRequestPatch[Http.Request]
+type HttpResP = WebTypes.HttpResponsePatch[Http.Response]
+type TxtRes = WebTypes.TextResponse
+type BinRes = WebTypes.BinaryResponse
+type SetCookieP = WebTypes.CookiePatch[Http.SetCookie]
+type SyncH = WebTypes.RouteHandler
+type AsyncH = WebTypes.AsyncRouteHandler
+type MwFn = WebTypes.RouteMiddleware
+type RtEntry = WebTypes.RouteEntry
+type RtrTbl = WebTypes.RouterTable
+type SessionCtx = { userId: Int, role: Str }
+type CtxReq = WebTypes.WithRouteContext[SessionCtx, Route.Request]
+type AuthReq = WebTypes.WithAuthContext[Str, Route.Request]
+type RouteReqP = WebTypes.RouteRequestPatch[Route.Request]
+type RealHReq = WebTypes.HandlerRequest[Route.Handler]
+type RealHRes = WebTypes.HandlerResponse[Route.Handler]
+type RealMwReq = WebTypes.MiddlewareRequest[Route.Middleware]
+type RealMwNext = WebTypes.MiddlewareNext[Route.Middleware]
+type SrvLim = WebTypes.ServerLimits[Server.Server]
+type SrvLimP = WebTypes.ServerLimitsPatch[Server.Server]
+type SrvCfgP = WebTypes.ServerConfigPatch[Server.Server]
+type RoSrv = WebTypes.ReadonlyServer[Server.Server]
+type RunStat = WebTypes.RunningStatus[Server.Running]
+type CorsP = WebTypes.SharingPatch[Guard.Sharing]
+type SseEvP = WebTypes.SseEventPatch[Sse.Event]
+type IntFieldsOnly = Rec.PickByType[PublicAcc, Int]
+type NonIntFields = Rec.OmitByType[PublicAcc, Int]
+type MutOnly = Rec.MutFieldsOnly[PublicAcc]
+type ImmOnly = Rec.ImmutableFieldsOnly[PublicAcc]
+type OptOnly = Rec.OptionalFieldsOnly[OptName]
+type ReqOnly = Rec.RequiredFieldsOnly[OptName]
+type InnerSoA = Rec.SoA[Inner]
+type InnerRes = Rec.ResultFields[Inner]
+type InnerTask = Rec.TaskFields[Inner]
+type SyncRouteFn = Fn.ToSync[typeof routeHandler]
+type AsyncStep2Fn = Fn.ToAsync[typeof step2]
+type PureIoFn = Fn.ToPure[unsafe(foreign) fn(Int) -> Str]
+type PostParams = WebTypes.RouteParamsOf["/users/:userId/posts/:postId"]
+type PostRoute = WebTypes.TypedRoute["/users/:userId/posts/:postId", {title: Str}]
+type EnvBase = Rec.PrefixRecordKeys[Base, "env_"]
+type RawBase = Rec.SuffixRecordKeys[Base, "_raw"]
+type SnakeBase = Rec.SnakeCaseKeys[Base]
+type CamelBack = Rec.CamelCaseKeys[SnakeBase]
+type PageQuery = WebTypes.QueryParamsOf["page,limit,sort"]
+type CatTup = Tup.Concat[(Int, Str), (Bool, Int)]
+type RevAny = Tup.Reverse[(Int, Str, Bool)]
+type PushAny = Tup.Push[(Int, Str), Bool]
+type UnshiftAny = Tup.Unshift[Bool, (Int, Str)]
+type ZipAny = Tup.Zip[(Int, Str), (Bool, Int)]
+type CircleOnly = Uni.PickVariants[Shape, #{Circle}]
+type NoCircle = Uni.OmitVariants[Shape, #{Circle}]
+type CircleData = Uni.PayloadOf[Shape, #{Circle}]
+type UnpackedRec = { flag1: Bool, id: Int, flag2: Bool, name: Str }
+type PackedRec = Rec.PackedLayout[UnpackedRec]
+type Port = Int where self >= 1 && self <= 65535
+
+fn assertEq(actual: Int, expected: Int, label: Str) -> Int {
+  if actual != expected {
+    panic("assertion failed for {label}")
+  }
+  1
+}
+
+export fn main() -> Int {
+  let acc = PublicAcc{id: 10, createdAt: 100, name: "Ada", email: "ada@pudu.dev"}
+  let over = OverAcc{name: "Ada", id: "usr_10"}
+  let a4 = Account4{id: 1, createdAt: 2, region: "us", tier: 3, flag: true}
+  let ver = VerAcc{id: 10, createdAt: 100, name: "Ada", email: "ada@pudu.dev", version: 4, updatedBy: "sys"}
+  let soft = SoftAcc{id: 10, createdAt: 100, name: "Ada", email: "ada@pudu.dev", deletedAt: None}
+  let ten = TenAcc{id: 10, createdAt: 100, name: "Ada", email: "ada@pudu.dev", tenantId: "t1"}
+  let simp = SimpAcc{id: 5, name: "Ada"}
+  let s1ok: S1Ok = 7
+  let p2: Pipe2Out = step2(1)
+  let p3: Pipe3Out = step3(p2)
+  let a1: S1Arg1 = 2
+  let a3: S1Arg3 = true
+  let h2: H2 = 3
+  let l2: L2 = "ok"
+  let sw: Swapped = ("s", 4)
+  let rl: RotL = ("r", true, 5)
+  let rr: RotR = (false, 6, "r")
+  let pr: Prep = (true, 7, "p")
+  let ap: App = (8, "a", false)
+  let zp: Zipped = ((1, true), ("z", 2))
+  let r3: Rev3 = (true, "x", 9)
+  let r4: Rev4 = (10, false, "y", 11)
+  let t3: T3 = ("t", true)
+  let i3: I3 = (12, "i")
+  let f2: Flat2 = [1, 2, 3]
+  let nn: NonNull = 13
+  let nw: NullWrap = Some(14)
+  let ps = PartShape.Circle{r: Some(15)}
+  let ur: UnwRes = 16
+  let ut: UnwTask = 17
+  let rn: RecovNever = 18
+  let ii: IdInt = 19
+  let ci: CondInt = 20
+  let si: SameInt = 21
+  let bx = BoxedInt{value: 22}
+  let cs: CompState = 1
+  let bp: CProps = BtnProps{label: "Save", disabled: false, size: "md"}
+  let bv: CView = renderBtn(bp)
+  let dest = Html.Destination{written: "/docs"}
+  let pb = PolyBtn{label: "Go", disabled: false, href: dest, size: 23}
+  let ev: EvData = ClickEv{x: 24, y: 25}
+  let sel: SelId = selectId(acc)
+  let hc = HtmlCard{title: "Card", children: [bv], attributes: [("role", "region")]}
+  let ln = LinkEl{text: "Docs", href: dest}
+  let rlq = RawLogin{email: "ada@pudu.dev", active: "true"}
+  let safe = SafeApiAcc{id: 10, createdAt: 100, name: "Ada", email: "ada@pudu.dev"}
+  let srvLim = SrvLim{headLimit: 65536, bodyLimit: 1048576, readMillis: 5000, writeMillis: 5000, drainMillis: 3000, workers: 4, queueCapacity: 128}
+  let runStat = RunStat{port: 8080}
+  let txtRes = TxtRes{status: Http.Status{code: 200, reason: "OK"}, headers: [], body: "ok"}
+  let corsP = CorsP{origins: Some(["https://pudu.dev"]), methods: None, headers: None, credentials: Some(true)}
+  let sseP = SseEvP{id: None, event: Some("ping"), data: Some("ok"), retry: Some(1000)}
+  let ints = IntFieldsOnly{id: 10, createdAt: 100}
+  let muts = MutOnly{name: "Ada"}
+  let imms = ImmOnly{id: 10, createdAt: 100, email: "ada@pudu.dev"}
+  let optOnly = OptOnly{name: Some("Ada")}
+  let reqOnly = ReqOnly{id: 10}
+  let soa = InnerSoA{code: [1, 2, 3], active: [true, false, true]}
+  let postParams = PostParams{userId: "u_1", postId: "p_9"}
+  let envBase = EnvBase{env_id: 1, env_createdAt: 2}
+  let snakeBase = SnakeBase{id: 3, created_at: 4}
+  let camelBack = CamelBack{id: 5, createdAt: 6}
+  let pq = PageQuery{page: Some("1"), limit: Some("20"), sort: None}
+  let catT: CatTup = (1, "a", true, 2)
+  let revT: RevAny = (true, "b", 3)
+  let circ = CircleOnly.Circle{r: 9}
+  let cdata = CircleData{r: 9}
+  let packed = PackedRec{id: 7, name: "p", flag1: true, flag2: false}
+  let portOk = match tryPort(8080) {
+    case Ok(p) => p.value
+    case Err(_) => 0
+  }
+  let portBad = match tryPort(70000) {
+    case Ok(_) => 1
+    case Err(_) => 0
+  }
+  let checks =
+  assertEq(acc.id + a4.tier + ver.version + simp.id, 22, "record")
+    + assertEq(s1ok + a1, 9, "function")
+    + assertEq(h2 + sw[1] + rl[2] + rr[1] + pr[1] + ap[0] + r3[2] + r4[0] + i3[0], 64, "tuple")
+    + assertEq(nn + ur + ut + rn, 64, "union")
+    + assertEq(ii + ci + si + bx.value, 82, "logic")
+    + assertEq(cs + pb.size + ev.x + ev.y + sel, 83, "ui")
+    + assertEq(safe.id + srvLim.workers + runStat.port + txtRes.status.code + ints.id + reqOnly.id + soa.code[2], 8317, "web")
+    + assertEq(envBase.env_id + snakeBase.created_at + camelBack.createdAt + catT[3] + revT[2] + cdata.r + packed.id + portOk + portBad, 8112, "phase345")
+  print("std-types-all-passed|checks={checks}|over={over.id}|card={hc.title}|link={ln.href.written}|raw={rlq.email}|route={postParams.userId}:{postParams.postId}|port={portOk}")
+  0
+}

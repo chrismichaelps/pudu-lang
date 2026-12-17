@@ -6,8 +6,8 @@ impl Parse for Int { fn parse(text: Str) -> Result[Self, Str] = Ok(text.length()
 impl Parse for Str { fn parse(text: Str) -> Result[Self, Str] = Ok(text) }
 impl [A: Parse] Parse for Array[A] {
   fn parse(text: Str) -> Result[Self, Str] {
-    let first = A.parse(text) ?
-    let second = A.parse(text + "!") ?
+    let first = A.parse(text)?
+    let second = A.parse(text + "!")?
     Ok([first, second])
   }
 }
@@ -20,7 +20,7 @@ derive Parse for T: Record {
 type Pair[A] = { left: A, right: A } derives Parse
 type Outer = { items: Array[Int], pair: Pair[Str] } derives Parse
 
-fn twice[A: Parse](text: Str) -> Result[(A, A), Str] = Ok((A.parse(text) ?, A.parse(text) ?))
+fn twice[A: Parse](text: Str) -> Result[(A, A), Str] = Ok((A.parse(text)?, A.parse(text)?))
 
 export fn main() -> Str {
   let n: Result[(Int, Int), Str] = twice("ab")

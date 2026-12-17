@@ -1,0 +1,168 @@
+@since("0.1.5")
+module Std.Os
+
+import Std.C.Stdlib as CStdlib
+import Std.C.Types as CTypes
+import Std.C.Types {RawPtr}
+import Std.Posix.Mman as Mman
+import Std.Posix as Posix
+import Std.Posix.Time as PosixTime
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError, Unavailable, InvalidArg}
+import Std.Windows as Win
+
+/// Identified host operating system family.
+export type OsKind =
+  | OsLinux
+  | OsDarwin
+  | OsFreeBsd
+  | OsOpenBsd
+  | OsNetBsd
+  | OsWindows
+  | OsUnknown
+
+/// Identify the host operating system at runtime.
+export fn currentOs() -> OsKind {
+  unsafe(foreign) {
+    match Sys.i32ToInt(Sys.platformOs()) {
+      case 1 => OsLinux
+      case 2 => OsDarwin
+      case 3 => OsFreeBsd
+      case 4 => OsOpenBsd
+      case 5 => OsNetBsd
+      case 6 => OsWindows
+      case _ => OsUnknown
+    }
+  }
+}
+
+/// Return the portable host operating system name.
+export fn osName() -> Str {
+  match currentOs() {
+    case OsLinux => "linux"
+    case OsDarwin => "darwin"
+    case OsFreeBsd => "freebsd"
+    case OsOpenBsd => "openbsd"
+    case OsNetBsd => "netbsd"
+    case OsWindows => "windows"
+    case OsUnknown => "unknown"
+  }
+}
+
+/// Return the current process ID across POSIX and Windows hosts.
+export fn pid() -> Result[Int, SysError] {
+  if Posix.isAvailable() {
+    Posix.getpid()
+  } else if Win.isAvailable() {
+    Ok(Sys.u32ToInt(Win.getCurrentProcessId()?))
+  } else {
+    Err(Unavailable("Os.pid"))
+  }
+}
+
+/// Return the virtual memory page size in bytes.
+export fn pageSize() -> Result[Int, SysError] {
+  if Posix.isAvailable() {
+    Posix.pageSize()
+  } else if Win.isAvailable() {
+    Ok(4096)
+  } else {
+    Err(Unavailable("Os.pageSize"))
+  }
+}
+
+/// Return the number of online logical CPUs.
+export fn cpuCount() -> Result[Int, SysError] {
+  if Posix.isAvailable() {
+    Posix.cpuCount()
+  } else {
+    Err(Unavailable("Os.cpuCount"))
+  }
+}
+
+/// Read a monotonic high-resolution timestamp in nanoseconds.
+export fn monotonicNanos() -> Result[Int, SysError] {
+  if Posix.isAvailable() {
+    PosixTime.clockGettimeNanos(PosixTime.clockMonotonic())
+  } else if Win.isAvailable() {
+    let ticks = Win.queryPerformanceCounter()?
+    let freq = Win.queryPerformanceFrequency()?
+    if freq <= 0 { Err(Unavailable("Os.monotonicNanos")) } else { Ok((ticks * 1000000000) / freq) }
+  } else {
+    Err(Unavailable("Os.monotonicNanos"))
+  }
+}
+
+/// Allocate `size` bytes aligned to `alignment` (power of two). Release with `freeAligned`.
+export fn allocAligned(alignment: Int, size: Int) -> Result[RawPtr, SysError] {
+  CStdlib.alignedAlloc(alignment, size)
+}
+
+/// Release memory obtained from `allocAligned`.
+export fn freeAligned(ptr: RawPtr) -> () {
+  CStdlib.alignedFree(ptr)
+}
+
+/// Map `length` bytes of anonymous private read/write virtual memory. Release with `unmap`.
+export fn mapAnonymous(length: Int) -> Result[RawPtr, SysError] {
+  if Posix.isAvailable() {
+    let prot = Mman.protRead() | Mman.protWrite()
+    let flags = Mman.mapPrivate() | Mman.mapAnonymous()
+    Mman.mmap(CTypes.nullPtr(), length, prot, flags, 0 - 1, 0)
+  } else if Win.isAvailable() {
+    Win.virtualAlloc(CTypes.nullPtr(), length, Win.MEM_COMMIT | Win.MEM_RESERVE, Win.PAGE_READWRITE)
+  } else {
+    Err(Unavailable("Os.mapAnonymous"))
+  }
+}
+
+/// Unmap memory obtained from `mapAnonymous`.
+export fn unmap(ptr: RawPtr, length: Int) -> Result[(), SysError] {
+  if Posix.isAvailable() {
+    Mman.munmap(ptr, length)
+  } else if Win.isAvailable() {
+    Win.virtualFree(ptr, 0, Win.MEM_RELEASE)
+  } else {
+    Err(Unavailable("Os.unmap"))
+  }
+}
+
+/// Ownership-tracked anonymous virtual memory region that rejects double-unmap
+/// and cannot be confused with C heap allocations.
+export type MappedRegion = {
+  mut ptr: RawPtr,
+  length: Int,
+  mut live: Bool
+}
+
+/// Map an ownership-tracked anonymous read/write region. Release with `unmapRegion`.
+export fn mapRegion(length: Int) -> Result[MappedRegion, SysError] {
+  let p = mapAnonymous(length)?
+  Ok(MappedRegion{ptr: p, length: length, live: true})
+}
+
+/// Whether `region` is still mapped.
+export fn regionIsLive(region: &MappedRegion) -> Bool {
+  region.live
+}
+
+/// Borrow the underlying `RawPtr` of a live `MappedRegion`, rejecting use-after-unmap.
+export fn regionPtr(region: &MappedRegion) -> Result[RawPtr, SysError] {
+  if !region.live {
+    Err(InvalidArg("use after unmap on MappedRegion"))
+  } else {
+    Ok(region.ptr)
+  }
+}
+
+/// Unmap a `MappedRegion`, rejecting double-unmap.
+export fn unmapRegion(region: &mut MappedRegion) -> Result[(), SysError] {
+  if !region.live {
+    Err(InvalidArg("double unmap on MappedRegion"))
+  } else {
+    unmap(region.ptr, region.length)?
+    region.ptr = CTypes.nullPtr()
+    region.live = false
+    Ok(())
+  }
+}

@@ -305,12 +305,12 @@ fn orStopped(found: Option[View.Event]) -> View.Event {
 }
 
 fn gestured(reported: UInt32, found: Option[Gesture.Gesture]) -> Option[View.Event] {
-  let gesture = found ?
+  let gesture = found?
   Some(View.Gestured(reported, gesture))
 }
 
 fn resized(found: Option[Scene.Size]) -> Option[View.Event] {
-  let size = found ?
+  let size = found?
   Some(View.Resized(size))
 }
 
@@ -356,12 +356,12 @@ fn described(reported: UInt32, found: Option[Device.Facts]) -> View.Event {
 }
 
 fn powered(reported: UInt32, found: Option[Device.Power]) -> Option[View.Event] {
-  let power = found ?
+  let power = found?
   Some(View.Powered(reported, power))
 }
 
 fn sensed(found: Option[Device.Motion]) -> Option[View.Event] {
-  let motion = found ?
+  let motion = found?
   Some(View.Sensed(motion))
 }
 
@@ -407,12 +407,12 @@ fn chosen(reported: UInt32, done: UInt32, text: Str) -> View.Event {
 }
 
 fn located(reported: UInt32, found: Option[Option[Location.Position]]) -> Option[View.Event] {
-  let position = found ?
+  let position = found?
   Some(View.Located(reported, position))
 }
 
 fn networked(found: Option[Device.Link]) -> Option[View.Event] {
-  let link = found ?
+  let link = found?
   Some(View.Networked(link))
 }
 
@@ -422,8 +422,8 @@ fn dated(reported: UInt32, values: &Array[Int32]) -> Option[View.Event] {
   if values.length() != 2 {
     return None
   }
-  let high = convertInteger[Int64](values[0]) ?
-  let raw = convertInteger[Int64](values[1]) ?
+  let high = convertInteger[Int64](values[0])?
+  let raw = convertInteger[Int64](values[1])?
   let low = if raw < 0i64 { raw + 4294967296i64 } else { raw }
   Some(View.Dated(reported, high * 4294967296i64 + low))
 }
@@ -432,19 +432,19 @@ fn ticked(dtMicros: UInt32, values: &Array[Int32]) -> Option[View.Event] {
   if values.length() != 2 {
     return None
   }
-  let high = convertInteger[Int64](values[0]) ?
-  let raw = convertInteger[Int64](values[1]) ?
+  let high = convertInteger[Int64](values[0])?
+  let raw = convertInteger[Int64](values[1])?
   let low = if raw < 0i64 { raw + 4294967296i64 } else { raw }
   Some(View.Tick(dtMicros, high * 4294967296i64 + low))
 }
 
 fn inset(found: Option[Scene.Insets]) -> Option[View.Event] {
-  let insets = found ?
+  let insets = found?
   Some(View.SafeArea(insets))
 }
 
 fn lifecycle(found: Option[Scene.Phase]) -> Option[View.Event] {
-  let phase = found ?
+  let phase = found?
   Some(View.Lifecycle(phase))
 }
 

@@ -33,7 +33,7 @@ Effects, reads before mutation, short circuit, abrupt operands, macros, Unicode
 and tabbed source diagnostic spans remain observable. Separate helper-isolation
 programs catch missing prerequisites and unused static functions.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Only compare two implementations sharing a mistake? **A:** Include explicit expected mathematical stdout for generated samples, not only differential equality.
 - **Q:** Compile every pair in a separate executable? **A:** Group matrices in ordinary helper functions to keep validation bounded while preserving runtime evaluation.

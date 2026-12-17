@@ -50,7 +50,7 @@ The haptic line is printed only when `PUDU_UI_SELFTEST` is also set. The run set
 
 Depends on the Std Mobile modules listed above and on the host headers [[iOS Host Gesture]], [[iOS Host Feedback]], [[iOS Host Access]], [[iOS Host Scene]], [[iOS Host Motion]] and [[iOS Host Capability Test]], through [[iOS Host Adapter]]. Run as described in [[iOS Simulator Run]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why one program for all capabilities rather than one example each? **A:** One screen takes the path a real application takes, so a run tests the stream, the decoding and the host together. Separate examples would each prove one header and never the order they meet in.
 - **Q:** Why a self-test rather than real touches? **A:** Real input needs a person or a simulator input path. The self-test drives the same queue and decoding, so its report is repeatable from run to run.

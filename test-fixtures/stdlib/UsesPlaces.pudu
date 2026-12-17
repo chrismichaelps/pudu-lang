@@ -48,7 +48,7 @@ fn check(ok: Bool) -> Result[Int, Str] {
 
 fn guarded(n: &mut Int, ok: Bool) -> Result[Int, Str] {
   *n = *n + 1
-  let _passed = check(ok) ?
+  let _passed = check(ok)?
   *n = *n + 100
   Ok(*n)
 }

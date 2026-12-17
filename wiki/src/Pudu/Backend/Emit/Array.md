@@ -13,7 +13,9 @@ comparable. Each answers with a new reference. An update changes the buffer in
 place only when the box has one owner (it grows the buffer and retains the
 box), and copies it otherwise.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does an update to a shared array box copy before changing it? **A:** No. The buffer changes in place only when the box has one owner; otherwise the update copies it first.
 
 - The edge cases are `Eval.Array`'s: insert and slice clamp, `pop` of nothing
   and `remove` out of range answer the array unchanged, `indexOf` answers -1.
@@ -24,7 +26,7 @@ box), and copies it otherwise.
 
 ## Referenced by
 
-[[Backend Emit Aggregate]] · [[Native Arrays]]
+Backend Emit Aggregate · [[Native Arrays]]
 
 ## Element replace (#649)
 

@@ -1,6 +1,6 @@
 cabal-version:      3.12
 name:               pudu
-version:            0.1.4
+version:            0.1.5
 synopsis:           Pudu language compiler and tools
 description:        A statically typed native systems language compiler with explicit safety and performance semantics.
 category:           Language
@@ -41,6 +41,7 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     cbits/pudu_ios_feedback.h
                     cbits/pudu_ios_access.h
                     cbits/pudu_ios_scene.h
+                    cbits/pudu_ios_window_scene.h
                     cbits/pudu_ios_motion.h
                     cbits/pudu_ios_nodes.h
                     cbits/pudu_ios_navigation.h
@@ -91,6 +92,7 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     android/org/pudu/PuduTests.java
                     android/org/pudu/PuduWell.java
                     android/org/pudu/PuduNavigator.java
+                    android/org/pudu/PuduChrome.java
                     android/org/pudu/PuduRefresh.java
                     android/org/pudu/PuduFetch.java
                     android/org/pudu/PuduImage.java
@@ -115,11 +117,23 @@ extra-source-files: cbits/pudu_ffi_internal.h
                     cbits/pudu_audio_stream.c
                     cbits/pudu_audio.h
                     cbits/pudu_audio_stream.h
+                    cbits/vm/pudu_vm_isa.h
+                    cbits/vm/pudu_vm_arena.h
+                    cbits/vm/pudu_vm_value.h
+                    cbits/vm/pudu_vm_map.h
+                    cbits/vm/pudu_vm_ops.h
+                    cbits/vm/pudu_vm_frames.h
+                    cbits/sys/pudu_sys_abi.h
+                    cbits/sys/pudu_sys_c23.h
+                    cbits/sys/pudu_sys_constants.h
+                    cbits/sys/pudu_sys_posix.h
+                    cbits/sys/pudu_sys_platform.h
 data-files:         lib/Std/*.pudu
                     lib/Std/App/*.pudu
                     lib/Std/Audio/*.pudu
                     lib/Std/Archive/*.pudu
                     lib/Std/Bytes/*.pudu
+                    lib/Std/C/*.pudu
                     lib/Std/Compress/*.pudu
                     lib/Std/Db/*.pudu
                     lib/Std/Db/Query/*.pudu
@@ -133,7 +147,9 @@ data-files:         lib/Std/*.pudu
                     lib/Std/Math/*.pudu
                     lib/Std/Iter/*.pudu
                     lib/Std/MdSpan/*.pudu
+                    lib/Std/Posix/*.pudu
                     lib/Std/StringView/*.pudu
+                    lib/Std/Sys/*.pudu
                     lib/Std/Net/*.pudu
                     lib/Std/Test/*.pudu
                     lib/Std/Text/*.pudu
@@ -176,6 +192,8 @@ library
   other-modules:     Paths_pudu
   exposed-modules:
     Pudu.Cli.Banner
+    Pudu.Cli.Live
+    Pudu.Cli.Watch
     Pudu.Cli.Api
     Pudu.Cli.Init
     Pudu.Cli.Package
@@ -234,6 +252,7 @@ library
     Pudu.Backend.Emit.Foreign.Callback
     Pudu.Backend.Emit.Foreign.Delegate
     Pudu.Backend.Emit.Foreign.Loan
+    Pudu.Backend.Emit.Foreign.Settled
     Pudu.Backend.Emit.ForeignAbi
     Pudu.Backend.Emit.Frame
     Pudu.Backend.Emit.Handle
@@ -324,6 +343,7 @@ library
     Pudu.Backend.Runtime.Text.Methods
     Pudu.Backend.Ledger
     Pudu.Backend.Target
+    Pudu.Backend.Target.Desktop
     Pudu.Backend.Toolchain
     Pudu.Backend.Toolchain.HostSources
     Pudu.Backend.Toolchain.Cache
@@ -336,6 +356,7 @@ library
     Pudu.Backend.Permissions
     Pudu.Backend.Identity
     Pudu.Backend.Toolchain.Process
+    Pudu.Backend.Toolchain.Shims
     Pudu.Backend.Toolchain.Split
     Pudu.Compiler
     Pudu.Compiler.Constants
@@ -344,6 +365,7 @@ library
     Pudu.Compiler.Literals
     Pudu.Compiler.Library
     Pudu.Compiler.Lower
+    Pudu.Compiler.Entry
     Pudu.Compiler.Frame
     Pudu.Compiler.Frame.Body
     Pudu.Compiler.Frame.Match
@@ -448,6 +470,7 @@ library
     Pudu.Eval.Call.Argument
     Pudu.Eval.Call.Needs
     Pudu.Eval.Call.Path
+    Pudu.Eval.Call.Scope
     Pudu.Eval.Clock
     Pudu.Eval.Concurrent
     Pudu.Eval.Desktop
@@ -506,6 +529,9 @@ library
     Pudu.Eval.TypeWitness
     Pudu.Frontend.Expand
     Pudu.Frontend.Expand.Substitute
+    Pudu.Frontend.Expand.Hygiene
+    Pudu.Frontend.Expand.ShapeKey
+    Pudu.Frontend.Expand.Template
     Pudu.Frontend.Lexer
     Pudu.Frontend.Lexer.Cursor
     Pudu.Frontend.Lexer.Identifier
@@ -529,6 +555,7 @@ library
     Pudu.Foreign.Call.Run
     Pudu.Foreign.Crossing
     Pudu.Foreign.Extent
+    Pudu.Foreign.Live
     Pudu.Foreign.Ownership
     Pudu.Frontend.Parser.Declaration.Foreign
     Pudu.Frontend.Parser.Declaration.Function
@@ -537,6 +564,7 @@ library
     Pudu.Frontend.Parser.Declaration.Type
     Pudu.Frontend.Parser.Declaration.Import
     Pudu.Frontend.Parser.Declaration.Macro
+    Pudu.Frontend.Parser.Declaration.Template
     Pudu.Frontend.Parser.Expression
     Pudu.Frontend.Parser.Expression.Aggregate
     Pudu.Frontend.Parser.Expression.Control
@@ -621,6 +649,7 @@ library
     Pudu.Type.Check.Coherence
     Pudu.Type.Check.Derive
     Pudu.Type.Check.Iteration
+    Pudu.Type.Check.Bitwise
     Pudu.Type.Check.Subscript
     Pudu.Type.Check.Safety
     Pudu.Type.Check.Static
@@ -659,6 +688,7 @@ library
     Pudu.Type.Proof.Match
     Pudu.Type.Interface
     Pudu.Type.Interface.Graph
+    Pudu.Type.Readable
     Pudu.Type.Unify
     Pudu.Type.Value
     Pudu.Type.Substitute
@@ -692,6 +722,10 @@ library
     Pudu.Runtime.Word
     Pudu.Runtime.FloatKernel
     Pudu.FloatKernel
+    Pudu.NumericMethod
+    Pudu.Eval.Builtin.NumericMethod
+    Pudu.Compiler.Lower.Kernel.Numeric
+    Pudu.Backend.Runtime.Host.Numeric
     Pudu.LaneKernel
     Pudu.Runtime.Lanes
     Pudu.Runtime.Raster
@@ -701,8 +735,24 @@ library
     Pudu.Eval.Builtin.Lanes
     Pudu.Eval.MultiMap
     Pudu.Eval.Loop.Kernel
+    Pudu.Eval.Loop.PlanCache
+    Pudu.Eval.Loop.Tier
     Pudu.Eval.Loop.Step
     Pudu.Eval.Loop.Unboxed
+    Pudu.Eval.Vm.Tagged
+    Pudu.Eval.Vm.Tagged.Aggregate
+    Pudu.Eval.Vm.Tagged.Arith
+    Pudu.Eval.Vm.Tagged.Branch
+    Pudu.Eval.Vm.Tagged.Call
+    Pudu.Eval.Vm.Tagged.Emit
+    Pudu.Eval.Vm.Tagged.Function
+    Pudu.Eval.Vm.Tagged.Isa
+    Pudu.Eval.Vm.Tagged.Kind
+    Pudu.Eval.Vm.Tagged.Loops
+    Pudu.Eval.Vm.Tagged.Pack
+    Pudu.Eval.Vm.Tagged.Reason
+    Pudu.Eval.Vm.Tagged.Run
+    Pudu.Eval.Vm.Tagged.State
     Pudu.Eval.WordMap
     Pudu.Runtime.Collection
     Pudu.Runtime.SeriesMap
@@ -716,9 +766,20 @@ library
     Pudu.Eval.Column
 
   c-sources:        cbits/pudu_ffi.c
+                   cbits/pudu_live.c
                    cbits/pudu_ffi_callback.c
                    cbits/pudu_ffi_objc.c
                    cbits/pudu_sqlite.c
+                   cbits/pudu_sys.c
+                   cbits/vm/pudu_vm_core.c
+                   cbits/vm/pudu_vm_jit.c
+                   cbits/vm/pudu_vm_html.c
+                   cbits/vm/pudu_vm_http.c
+                   cbits/vm/pudu_vm_json.c
+                   cbits/vm/pudu_vm_str.c
+                   cbits/vm/pudu_vm_checksum.c
+                   cbits/vm/pudu_vm_sort.c
+  cc-options:       -O3
   extra-libraries:  ffi
   build-depends:
     base >=4.20 && <4.23,
@@ -800,7 +861,7 @@ executable pudu
   import:           warnings
   hs-source-dirs:   app
   main-is:          Main.hs
-  ghc-options:      -threaded -rtsopts "-with-rtsopts=-qn2 -AL32m"
+  ghc-options:      -threaded -rtsopts "-with-rtsopts=-qn2 -A16m -qg"
   build-depends:
     base >=4.20 && <4.23,
     containers >=0.6 && <0.8,

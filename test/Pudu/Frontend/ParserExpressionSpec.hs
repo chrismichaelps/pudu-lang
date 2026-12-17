@@ -41,6 +41,7 @@ import Pudu.Frontend.ParserExpression.RecoverySpec
   , testHostileConditionals
   , testRecovery
   , testReservedKeywords
+  , testFamiliarSyntaxGuidance
   )
 
 parserExpressionProperties :: [(String, IO Property)]
@@ -55,6 +56,7 @@ parserExpressionProperties =
   , ("if let binds one refutable pattern", testIfLet)
   , ("expression recovery emits exact diagnostics", testRecovery)
   , ("reserved keywords produce E1041 with guidance", testReservedKeywords)
+  , ("unsupported familiar syntax emits actionable guidance", testFamiliarSyntaxGuidance)
   , ("index failure-propagation and await postfix forms parse", testPostfixForms)
   , ("match while loop and for parse as expressions", testControlExpressions)
   , ("control owners survive mixed-chain recovery", testControlRecovery)

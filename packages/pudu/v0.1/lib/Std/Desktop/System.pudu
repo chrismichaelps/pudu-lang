@@ -160,31 +160,31 @@ fn boolFieldOr(body: &Json.Json, key: Str, fallback: Bool) -> Bool {
 
 const OS_ACTION_FACTORIES: Map[Str, OsActionFactory] = mapOf([
     ("notify", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
-        let ticket = textField(body, "id") ?
-        let title = textField(body, "title") ?
+        let ticket = textField(body, "id")?
+        let title = textField(body, "title")?
         let message = textFieldOr(body, "body", "")
         let subtitle = textFieldOr(body, "subtitle", "")
         let sound = boolFieldOr(body, "sound", true)
         Ok(Some(notify(ticket, title, message, subtitle, sound)))
       }),
     ("clipboard-read", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
-        let ticket = textField(body, "id") ?
+        let ticket = textField(body, "id")?
         Ok(Some(readClipboard(ticket)))
       }),
     ("verify", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
-        let ticket = textField(body, "id") ?
-        let reason = textField(body, "reason") ?
+        let ticket = textField(body, "id")?
+        let reason = textField(body, "reason")?
         if reason.trim().isEmpty() || reason.length() > VERIFY_REASON_LIMIT {
           return Err("reason must be 1 to {VERIFY_REASON_LIMIT} characters")
         }
         Ok(Some(verify(ticket, reason)))
       }),
     ("clipboard-write", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
-        let text = textField(body, "text") ?
+        let text = textField(body, "text")?
         Ok(Some(writeClipboard(text)))
       }),
     ("clipboard-write-html", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
-        let html = textField(body, "html") ?
+        let html = textField(body, "html")?
         let fallback = textFieldOr(body, "text", "")
         Ok(Some(writeClipboardHtml(html, fallback)))
       }),
@@ -192,7 +192,7 @@ const OS_ACTION_FACTORIES: Map[Str, OsActionFactory] = mapOf([
         Ok(Some(clearClipboard()))
       }),
     ("displays", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
-        let ticket = textField(body, "id") ?
+        let ticket = textField(body, "id")?
         Ok(Some(queryDisplays(ticket)))
       }),
     ("power-watch", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
@@ -200,7 +200,7 @@ const OS_ACTION_FACTORIES: Map[Str, OsActionFactory] = mapOf([
         Ok(Some(watchPower(enabled)))
       }),
     ("open-external", fn(body: &Json.Json) -> Result[Option[Array[Str]], Str] {
-        let url = textField(body, "url") ?
+        let url = textField(body, "url")?
         if !openExternal(url) { return Err("refused external url: only http:// and https:// URLs of URI characters are allowed") }
         Ok(None)
       }),

@@ -77,9 +77,9 @@ export fn main() -> Int {
 
   // A savepoint undoes only its own work; the transaction around it commits.
   let saved = Driver.transaction(&client, fn(tx: Driver.Tx) -> Result[Driver.Rows, Driver.Error] {
-      let _kept = Driver.ask(&tx, "INSERT INTO notes (title) VALUES (?)", &[TextValue("kept")]) ?
+      let _kept = Driver.ask(&tx, "INSERT INTO notes (title) VALUES (?)", &[TextValue("kept")])?
       let undone = Sqlite.savepoint(&tx, "inner", fn() -> Result[(), Driver.Error] {
-          let _lost = Driver.ask(&tx, "INSERT INTO notes (title) VALUES (?)", &[TextValue("lost")]) ?
+          let _lost = Driver.ask(&tx, "INSERT INTO notes (title) VALUES (?)", &[TextValue("lost")])?
           Err(Driver.error("sqlite", "test", "undo"))
         })
       if Result.isOk(&undone) { return Err(Driver.error("sqlite", "test", "savepoint kept a failure")) }

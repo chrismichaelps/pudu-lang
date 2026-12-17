@@ -50,3 +50,14 @@ Exports:
 ## Dependencies and consumers
 
 [[Std Desktop Webview]] · [[Std Desktop Auth]] · [[Pudu Webview macOS OS]] · [[src/_MOC]]
+
+## Grill Log
+
+- **Q:** Does verification report success directly?
+  **A:** No. The answer arrives later as a `Webview.Verified` event carrying an outcome, so a caller never treats the request itself as a verification.
+- **Q:** Are clipboard and notification results delivered asynchronously?
+  **A:** Yes. Each is answered later by an event keyed to its ticket, so a reply is matched to the request that asked for it.
+
+## Referenced by
+
+[[src/Std/_MOC]]

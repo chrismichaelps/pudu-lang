@@ -54,7 +54,7 @@ The photo is requested once. The slow source for tag 4 is never shown.
 
 Depends on [[Std Mobile Control]], [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Host]] and [[Std Env]]. The host is [[iOS Host Adapter]] with [[pudu-ios-image]]. Its fixture-level counterpart is [[Uses Mobile Image]]. Assets are packaged by [[Backend Toolchain Assets]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why move an image off a slow source rather than only show the slow one? **A:** It shows that a late answer for a replaced source is dropped and that a source change cancels the load in flight. Without a move there is nothing to check.
 - **Q:** Why one bundled asset shared by every example? **A:** The examples in one directory share one asset set, so the packaging path is exercised once and every example reads the same file name.

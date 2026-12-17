@@ -32,7 +32,7 @@ settleIdentity    :: Identity -> [(Text, Text, Int)] -> Either [IdentityProblem]
 - `schemes` is one value or a list in brackets. Each scheme is a letter followed by letters, digits, `+`, `.` or `-`. A scheme is stored lowercased. Empty list items are dropped.
 - Values may be quoted with double or single quotes. Quotes are removed before checking.
 - An unknown key is a problem, with the message that lists the five keys.
-- A problem's text is the reason only. The build joins it to the key and line in E6018 of [[Pudu Diagnostic]].
+- A problem's text is the reason only. The build joins it to the key and line in E6018 of Pudu Diagnostic.
 
 ## Invariants
 
@@ -49,9 +49,11 @@ settleIdentity    :: Identity -> [(Text, Text, Int)] -> Either [IdentityProblem]
 
 ## Dependencies and consumers
 
-Depends on [[Compiler Manifest]] only through its caller: the module takes the entries as plain values and does not read the manifest itself. Consumers: [[Backend Toolchain App]], which writes the identity into `Info.plist`; [[Backend Toolchain Android]], which writes it into the package manifest; [[Native Diagnostics]] and [[Pudu Diagnostic]], which build E6018 from each problem; the program build in `app/Main.hs`; the tests [[Identity Spec]] and `test/Pudu/Backend/AppSpec.hs`.
+Depends on [[Compiler Manifest]] only through its caller: the module takes the entries as plain values and does not read the manifest itself. Consumers: [[Backend Toolchain App]], which writes the identity into `Info.plist`; [[Backend Toolchain Android]], which writes it into the package manifest; Native Diagnostics and Pudu Diagnostic, which build E6018 from each problem; the program build in `app/Main.hs`; the tests [[Identity Spec]] and `test/Pudu/Backend/AppSpec.hs`.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** What does an unknown key in the app table do? **A:** It is a problem that lists the five accepted keys, so a misspelled key cannot be silently ignored.
 
 - **Q:** Why refuse an identifier, version, build or scheme instead of normalizing it? **A:** A store would reject the value at upload, after the bundle is built and signed. Normalizing it silently would ship a value the person did not write, such as an identifier that installs over a different application. The build should say so first, with the line that holds the value, so the person changes the manifest. _Rejected:_ rewriting an identifier or lowercasing a version without telling the person.
 - **Q:** Why a `declared` flag? **A:** Android keeps deriving its package from the label unless the identifier is named, so an existing application keeps the package it already has. Without the flag, adding the identifier later would silently change the package of an application that already shipped. The flag is false for an application with no `[app]` table or with no identifier.
@@ -59,4 +61,4 @@ Depends on [[Compiler Manifest]] only through its caller: the module takes the e
 
 ## Referenced by
 
-[[src/Pudu/Backend/_MOC]] · [[Backend Toolchain App]] · [[Backend Toolchain Android]] · [[Compiler Manifest]] · [[Native Diagnostics]] · [[Identity Spec]] · [[Links Example]] · [[Native App Identity]] · [[NATIVE-MOBILE]]
+[[src/Pudu/Backend/_MOC]] · [[Backend Toolchain App]] · [[Backend Toolchain Android]] · [[Compiler Manifest]] · Native Diagnostics · [[Identity Spec]] · [[Links Example]] · [[Native App Identity]] · [[NATIVE-MOBILE]]

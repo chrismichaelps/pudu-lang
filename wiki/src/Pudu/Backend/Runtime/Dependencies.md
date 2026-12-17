@@ -16,7 +16,7 @@ Keep the old integer API intact for integer-only callers and tests. The facade
 owns no ordering, closure state, IO or RuntimePart type; catalogues supply ordered
 parts and callers perform their existing cycle-safe visited-set closure.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Hide floating dependencies in the integer catalogue? **A:** Use a general facade and retain the existing integer contract.
 - **Q:** Import Runtime to compute prerequisites? **A:** No; avoid a catalogue/type cycle.

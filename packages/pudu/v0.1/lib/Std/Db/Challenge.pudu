@@ -16,8 +16,8 @@ export type First = { text: Str, nonce: Str, salt: Bytes, rounds: Int }
 
 /// Validate a complete first phase before performing any key derivation.
 export fn first(payload: &Bytes, clientNonce: Str) -> Result[First, Str] {
-  let text = phase(payload, 11) ?
-  let fields = attributes(text) ?
+  let text = phase(payload, 11)?
+  let fields = attributes(text)?
   if fields.length() < 3 || !fields[0].startsWith("r=") ||
   !fields[1].startsWith("s=") || !fields[2].startsWith("i=") {
     return Err("the challenge must begin with nonce, salt and rounds")
@@ -31,21 +31,21 @@ export fn first(payload: &Bytes, clientNonce: Str) -> Result[First, Str] {
       return Err("the challenge nonce is not printable")
     }
   }
-  let salt = decoded(fields[1].drop(2)) ?
+  let salt = decoded(fields[1].drop(2))?
   if salt.isEmpty() { return Err("the challenge salt is empty") }
-  let rounds = iterations(fields[2].drop(2)) ?
+  let rounds = iterations(fields[2].drop(2))?
   Ok(First{text: text, nonce: nonce, salt: salt, rounds: rounds})
 }
 
 /// Decode an admitted final proof for constant-time byte comparison.
 export fn signature(payload: &Bytes) -> Result[Bytes, Str] {
-  let fields = attributes(phase(payload, 12) ?) ?
+  let fields = attributes(phase(payload, 12)?)?
   if fields[0].startsWith("e=") { return Err("the server refused the authentication proof") }
   if !fields[0].startsWith("v=") { return Err("the challenge carried no server proof") }
   for field in fields {
     if field.startsWith("e=") { return Err("the challenge carries conflicting proof results") }
   }
-  let proof = decoded(fields[0].drop(2)) ?
+  let proof = decoded(fields[0].drop(2))?
   if proof.length() != 32 { return Err("the server proof must contain 32 bytes") }
   Ok(proof)
 }
@@ -54,7 +54,7 @@ fn phase(payload: &Bytes, expected: Int) -> Result[Str, Str] {
   if payload.length() > PAYLOAD_BYTES { return Err("the challenge exceeds its byte budget") }
   let kind = Result.mapErr(Wire.authenticationKind(payload), fn(_problem: Wire.ProtocolError) -> Str {
       "the challenge phase is truncated"
-    }) ?
+    })?
   if kind != expected { return Err("the challenge has an unexpected phase") }
   match payload.drop(4).toText() {
     case None => Err("the challenge text is malformed")
@@ -98,7 +98,7 @@ fn iterations(text: Str) -> Result[Int, Str] {
 fn decoded(text: Str) -> Result[Bytes, Str] {
   let bytes = Result.mapErr(ByteSeq.decodeBase64(text), fn(_problem: ByteSeq.BytesError) -> Str {
       "the challenge byte encoding is malformed"
-    }) ?
+    })?
   if ByteSeq.encodeBase64(&bytes) != text { return Err("the challenge byte encoding is not canonical") }
   Ok(bytes)
 }

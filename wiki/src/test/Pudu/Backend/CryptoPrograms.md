@@ -16,6 +16,11 @@ refusals of forged, truncated and malformed inputs.
 Vectors come from the algorithms' specifications, so the native runtime and
 the interpreter's library are checked against a third answer.
 
+## Grill Log
+
+- **Q:** Why check digests against published vectors? **A:** A published vector is an independent answer, so a digest that matches the vector is correct by an outside reference.
+- **Q:** Why are sealed messages and verdicts included? **A:** Sealing and signature checks depend on the same primitives, so a broken primitive shows in both.
+
 ## Referenced by
 
 [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[Native Builtin Kernels]]

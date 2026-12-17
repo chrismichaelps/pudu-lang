@@ -3,7 +3,7 @@ module Pudu.Diagnostic.NativeSpec (nativeDiagnosticProperties) where
 import Pudu.Diagnostic (Severity (Error), diagnosticCode, diagnosticCodeText,
   diagnosticHelp, diagnosticMessage, diagnosticRelated, diagnosticSeverity, diagnosticSpan)
 import Pudu.Diagnostic.Native (nativeRefusal, toolchainNotFound, toolchainInvocationFailed,
-  toolchainTimedOut, toolchainRejected, toolchainPublishFailed, platformSdkMissing, targetRefusal)
+  toolchainTimedOut, toolchainRejected, toolchainPublishFailed, toolchainWrongTarget, platformSdkMissing, targetRefusal)
 import Pudu.Diagnostic.Render (RenderStyle (PlainStyle), defaultRenderConfig, renderDiagnosticsWith)
 import Pudu.Source (SourceName (SourceName), mkSpan, newSource, offsetFromInt)
 import qualified Data.Text as Text
@@ -35,6 +35,8 @@ testContracts = do
               Just "run this program with the tree interpreter (`pudu run`), or rewrite the construct at this location in a form the native backend carries")
           , ("E6002", toolchainNotFound at "PUDU_CC=/missing/cc", "no C compiler found: looked for PUDU_CC=/missing/cc",
               Just "install a C11 compiler, or set PUDU_CC to the compiler to use")
+          , ("E6002", toolchainWrongTarget at "/usr/bin/cc" "aarch64-linux-gnu" "refused", "the C compiler /usr/bin/cc does not build for aarch64-linux-gnu:\nrefused",
+              Just "set PUDU_CC to a C11 compiler for aarch64-linux-gnu, or unset it to look for one")
           , ("E6003", toolchainInvocationFailed at "permission denied", "the C compiler could not be started: permission denied", Nothing)
           , ("E6004", toolchainTimedOut at 3, "the C compiler did not finish within 3 seconds and was stopped",
               Just "set PUDU_CC_TIMEOUT to wait longer when a slow machine needs it")

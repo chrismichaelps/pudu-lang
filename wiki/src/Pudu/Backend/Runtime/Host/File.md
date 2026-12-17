@@ -11,7 +11,9 @@ Export the family's runtime parts and their prerequisites.
 
 Files, directories and links, each refusal worded as the interpreter's runtime words it.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** What does a failed file operation report? **A:** The host's message for the failure, never a partial result.
 
 Operations are the portable POSIX ones behind feature-test macros; a failure answers the host message, never a partial result.
 

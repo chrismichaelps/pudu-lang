@@ -42,3 +42,12 @@ Resolved Grill Log: rendering a page's contents in the article itself was reject
 where a separate column lets a reader jump without scrolling back to the top. One `<details>` that
 starts open was replaced by two elements because an open disclosure cannot start closed on one screen
 width and open on another without a script, and a closed one hides its list on every width.
+
+## Grill Log
+
+- **Q:** Does the sidebar need a script on narrow screens? **A:** No; below 760 pixels it becomes a closed disclosure holding the same links, so the page being read comes first.
+- **Q:** Does the copy button need the asynchronous clipboard? **A:** No; where it is missing or refused the view falls back to selecting hidden text and copying it the older way.
+
+## Referenced by
+
+[[website Site]]

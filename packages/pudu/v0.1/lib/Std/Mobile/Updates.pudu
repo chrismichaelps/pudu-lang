@@ -112,8 +112,8 @@ export fn stageUpdate(dirs: &FileSystem.Directories, release: &Release, payload:
     return Err("SHA-256 checksum mismatch for update " + release.version)
   }
   let bundleName = "pudu_update_" + release.version + ".bundle"
-  writeStep(FileSystem.writeText(dirs, FileSystem.Cache, bundleName, payload), "failed to write update bundle") ?
-  writeStep(FileSystem.writeText(dirs, FileSystem.Cache, PENDING_FILE, release.version), "failed to record pending update version") ?
+  writeStep(FileSystem.writeText(dirs, FileSystem.Cache, bundleName, payload), "failed to write update bundle")?
+  writeStep(FileSystem.writeText(dirs, FileSystem.Cache, PENDING_FILE, release.version), "failed to record pending update version")?
   Ok(bundleName)
 }
 

@@ -32,9 +32,10 @@ In derive checking, a call whose callee is a field callback is checked by `check
 
 ```haskell
 data CheckSurroundings = CheckSurroundings
-  { aroundBlock     :: DeclaredTypes -> [(Text, Int)] -> Located Block -> Checker Type
-  , aroundAgainst   :: DeclaredTypes -> [(Text, Int)] -> Type -> Located Expression -> Checker Type
-  , aroundParameter :: DeclaredTypes -> [(Text, Int)] -> Located Parameter -> Checker Type
+  { aroundBlock          :: DeclaredTypes -> [(Text, Int)] -> Located Block -> Checker Type
+  , aroundDiscardedBlock :: DeclaredTypes -> [(Text, Int)] -> Located Block -> Checker Type
+  , aroundAgainst        :: DeclaredTypes -> [(Text, Int)] -> Type -> Located Expression -> Checker Type
+  , aroundParameter      :: DeclaredTypes -> [(Text, Int)] -> Located Parameter -> Checker Type
   }
 
 checkExpression :: CheckSurroundings -> DeclaredTypes -> [(Text, Int)] -> Located Expression -> Checker Type
@@ -203,3 +204,9 @@ source-position lookups and leaves every existing selection unchanged.
 ## Resolved Grill Log for a group constructor
 
 Check a group argument as a nominal record and project the required handler types in declaration order. Retain the actual record type for lowering.
+
+## Discarded block routing (#1145)
+
+`CheckSurroundings` carries `aroundDiscardedBlock` beside `aroundBlock`. Loop bodies (`while`, `while let`, `loop`, `for`) and the `then` branch of an `if` / `if let` without `else` route through `aroundDiscardedBlock` so a trailing non-mutating collection call reports `W3002`. An `if` / `if let` with `else` continues to use `aroundBlock` because its branch value is read.
+
+Resolved Grill Log: keep discarded-block routing in `CheckSurroundings` rather than inspecting the AST after `aroundBlock`, so the warning fires inside the block's scope without duplicating scope handling.

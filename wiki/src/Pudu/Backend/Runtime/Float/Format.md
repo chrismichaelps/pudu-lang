@@ -53,7 +53,9 @@ package metadata, emitted adapted C and binary archives. Embed the notice as
 compiler text, with no runtime file lookup; tests reject drift from the notice
 artifact. The project's own license remains unchanged.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Why does the formatter avoid host floating formatting? **A:** Its output must match the interpreter's spelling from explicit IEEE encodings, independent of host arithmetic and locale.
 
 - **Q:** Substitute another round-trip formatter? **A:** No; strict-margin choices and layout are observable.
 - **Q:** Select GHC code without its notice? **A:** Adapted roots depend on float_notice, and archives retain the same artifact.

@@ -11,7 +11,7 @@ Shared native UI for package data lists. Empty results use a bordered banner wit
 explanation. A next-page control includes a hidden live loading status that the scroll enhancement
 shows during a request. Populated lists retain their content while more rows load.
 
-See [[architecture/PACKAGES]] · [[website View Packages Catalog]] · [[website Package Discussion]].
+See [[architecture/PACKAGES]] · [[website View Packages Catalog]] · [[Website Package Discussion]].
 
 ## Grill Log
 
@@ -21,3 +21,7 @@ See [[architecture/PACKAGES]] · [[website View Packages Catalog]] · [[website 
 
 Resolved Grill Log: every list has an accessible empty, loading, or loaded presentation, and a
 normal next-page link remains available without script.
+
+## Referenced by
+
+[[Website source]]

@@ -11,7 +11,9 @@ Export the family's runtime parts and their prerequisites.
 
 The fourteen buffer primitives as `Pudu.Runtime.Buffer` answers them: allocation, fixed-width little-endian reads and writes, fill, compare, copy and the word scan. A write answers a new buffer; the operand is never changed.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Why are the bounds checks separate tests? **A:** So lowering can build the Option. Writing in place is rejected because another holder of the bytes would see the change.
 
 Bounds are separate tests so lowering builds the Option. Rejected: writing in place, which another holder of the bytes would see.
 

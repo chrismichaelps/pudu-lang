@@ -28,7 +28,7 @@ Private `widenInteger` treats refusal to widen an integer as an implementation d
 - `parseIntIn(text: Str, radix: Int) -> Option[Int]`: the same shape for radix 2 to 36, with letters `a` to `z` read in either case. A radix outside 2 to 36 answers `None`.
 - One pass over the characters. Each digit is folded into the magnitude as it is read, and the bound is checked before each step.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why answer `None` instead of stopping on overflow or bad text? **A:** The text comes from outside the program, so a malformed value is an ordinary answer, not a defect. Callers decide what a missing number means.
 - **Q:** How is the most negative `Int` reached without overflow? **A:** The magnitude is accumulated as a negative value. For a radix `r` and `INT_MAX = q·r + r0`, the largest magnitude is `q` then `r0 + 1` on the last digit, or `q + 1` then `0` when `r0 + 1` equals the radix. Both bounds fit, so the negative accumulation never passes the minimum.
@@ -45,3 +45,7 @@ the capabilities it uses. Overflow and operator behavior remain governed by [[Se
 
 Built-in numeric operations only. [[src/Std/_MOC]] · [[src/_MOC]] · [[Std Order]] ·
 [[2026-10-07-derive-documentation]]
+
+## Referenced by
+
+[[src/Std/_MOC]]

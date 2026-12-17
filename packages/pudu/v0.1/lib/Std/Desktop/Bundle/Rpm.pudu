@@ -240,9 +240,9 @@ export fn rpm(config: &Config.Config, inputs: &Config.Inputs, out: Str, buildTim
       payload
     ])
   let path = Path.join(out, "{name}-{config.version}-{release}.{inputs.arch}.rpm")
-  Config.writeFile(path, &package) ?
+  Config.writeFile(path, &package)?
   if let Some(key) = config.linux.gpgKey {
-    Config.tool(".rpm", "gpg", &["--batch", "--yes", "--armor", "--local-user", key, "--detach-sign", path]) ?
+    Config.tool(".rpm", "gpg", &["--batch", "--yes", "--armor", "--local-user", key, "--detach-sign", path])?
   }
   Ok(path)
 }

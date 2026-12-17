@@ -42,3 +42,12 @@ The function bundle carries the snapshot's `files/`, `docs/`, and `discussions/`
 `packages.json`, because the function now answers every package page.
 
 Resolved Grill Log: avatars stay static files; everything a package page reads travels with the function.
+
+## Grill Log
+
+- **Q:** Is the complete JSON catalogue parsed during a cold start? **A:** No; the function uses a compact search index derived at build time, and the full catalogue is used only for static generation.
+- **Q:** Is a JavaScript adapter used for the function? **A:** No; the function is the Lambda-targeted musl runtime with its loader.
+
+## Referenced by
+
+[[website Site]]

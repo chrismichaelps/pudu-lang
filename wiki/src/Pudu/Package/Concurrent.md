@@ -23,3 +23,7 @@ See [[architecture/PACKAGES]].
 - **Q:** Cancel the rest on the first failure? **A:** No, wait for all. _Rationale:_ a half-written checkout is discarded by its staging rename anyway, and waiting keeps the call free of stray threads. _Rejected:_ async cancellation.
 
 Resolved Grill Log: behaviour covered by `test/Pudu/PackageSpec.hs`.
+
+## Referenced by
+
+[[src/Pudu/_MOC]]

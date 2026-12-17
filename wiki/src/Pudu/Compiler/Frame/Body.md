@@ -21,6 +21,9 @@ Blocks, branches and loops preserve normal joins and abrupt paths. Loop targets
 use CoreLoopId, with break values assigned only after their operands complete.
 Stop after a terminator, preserving the earliest error/transfer. Do not render
 source diagnostics or allocate runtime frames here.
+Tuple, record, record-update, variant and array construction go through `assembled`,
+which emits a `FrameRelease` for each operand slot that was taken from a local, once the
+aggregate holds its own reference to the operand.
 
 ## Invariants and failures
 
@@ -53,6 +56,8 @@ limit, larger host stack, permanent refusal or interpreted fallback repairs
 ## Grill Log
 
 - **Q:** How are constructions and run-time failures lowered? **A:** A variant becomes `FrameConstruct` with its index and payload in declaration order; `CoreFailText` evaluates its message into a slot and ends the block with `FrameFailText`; `match` is lent to [[Compiler Frame Match]] (#525).
+- **Q:** Why release taken operands after building an aggregate?
+  **A:** The aggregate retains every member. A taken operand's slot still held its reference, so the member stayed shared until the slot was next overwritten, and the next write copied it.
 
 ## Generic records (#552)
 

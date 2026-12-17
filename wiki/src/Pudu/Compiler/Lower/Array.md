@@ -9,8 +9,8 @@ aliases: [Compiler Lower Array]
 
 ## Purpose and interface
 
-Arrays under [[Native Arrays]]: `lowerArrayLiteral`, `lowerArrayIndex`,
-`lowerArrayMethod` and `takeReceiver`.
+Arrays under [[Native Arrays]]: `lowerArrayLiteral`, `lowerArrayMethod`,
+`lowerArrayLoop`, `reboxArray`, `literalElementCarrier` and `takeReceiver`.
 
 ## Methods
 
@@ -36,7 +36,9 @@ and it stays unrepresented.
 `x`. `takeReceiver` takes it only when the argument expressions can neither
 observe the cleared binding nor transfer before the assignment completes.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** What decides the element carrier of an array literal? **A:** literalElementCarrier chooses it from the lowered element types, so the literal's cells match what its elements hold.
 
 Array arity failures share the diagnostic used for a retained array method
 in [[Compiler Lower Arguments]].
@@ -70,6 +72,12 @@ Resolved Grill Log: `lowerArrayLoop` runs `map`, `filter` and `reduce` over a
 receiver retained before the arguments. Conversion to items runs after
 all operands, which is how a range's values feed the same loops.
 `receiverOperands` and `arrayMethodWith` hold what the two share.
+
+## Key array fallback
+
+An array literal with no array type recorded by the checker at its span falls back to the members' type when every member has the same native type. This covers the key array built for `[]` through Std.Index, which has no span of its own.
+
+Resolved Grill Log: Why not record the key array's type in the checker? A one-index array key shares the index's own span, which already holds the index's type; the members are each unified with the key's element type, so their common type is the checked one.
 
 ## Referenced by
 

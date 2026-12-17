@@ -1,0 +1,207 @@
+@since("0.1.5")
+module Std.Embedded
+
+import Std.C.Types {RawPtr}
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError, InvalidArg}
+
+/// A memory-mapped hardware register at a fixed native address.
+/// Volatile accesses are never a substitute for atomic synchronization.
+export type MmioReg = { address: UInt64 }
+
+/// Direction mode for a GPIO pin.
+export type PinMode =
+  | PinInput
+  | PinOutput
+  | PinOpenDrain
+  | PinAlternate(Int)
+
+/// Internal pull-resistor configuration for a GPIO pin.
+export type PinPull =
+  | PullNone
+  | PullUp
+  | PullDown
+
+/// Logic level of a GPIO pin.
+export type PinLevel =
+  | Low
+  | High
+
+/// Hardware-independent GPIO pin descriptor.
+export type GpioPin = {
+  chip: Int,
+  line: Int,
+  mode: PinMode,
+  pull: PinPull
+}
+
+/// Hardware-independent UART serial port configuration.
+export type UartConfig = {
+  baudRate: Int,
+  dataBits: Int,
+  stopBits: Int,
+  parityEven: Bool,
+  parityEnabled: Bool
+}
+
+/// SPI clock polarity and phase mode (0..3).
+export type SpiMode =
+  | SpiMode0
+  | SpiMode1
+  | SpiMode2
+  | SpiMode3
+
+/// Hardware-independent SPI bus configuration.
+export type SpiConfig = {
+  bus: Int,
+  chipSelect: Int,
+  clockHz: Int,
+  mode: SpiMode,
+  bitsPerWord: Int
+}
+
+/// Hardware-independent I2C bus transaction configuration.
+export type I2cConfig = {
+  bus: Int,
+  address7Bit: Int,
+  clockHz: Int
+}
+
+/// Hardware-independent PWM channel configuration.
+export type PwmConfig = {
+  channel: Int,
+  frequencyHz: Int,
+  dutyPermille: Int,
+  enabled: Bool
+}
+
+/// Standard or extended CAN bus frame (up to 8 bytes for Classic CAN, 64 for CAN FD).
+export type CanFrame = {
+  id: UInt32,
+  extended: Bool,
+  fd: Bool,
+  payload: Bytes
+}
+
+/// Construct an `MmioReg` view over a native pointer.
+export fn mmioAt(ptr: RawPtr) -> Result[MmioReg, SysError] {
+  if ptr.address == 0u64 {
+    Err(InvalidArg("null MMIO register address"))
+  } else {
+    Ok(MmioReg{address: ptr.address})
+  }
+}
+
+/// Advance an `MmioReg` by `byteOffset` bytes.
+export fn mmioOffset(reg: MmioReg, byteOffset: Int) -> MmioReg {
+  MmioReg{address: reg.address + Sys.intToU64(byteOffset)}
+}
+
+/// Perform a volatile 8-bit MMIO register read.
+export fn readU8(reg: MmioReg) -> UInt8 { unsafe(foreign) { Sys.mmioReadU8(reg.address) } }
+
+/// Perform a volatile 16-bit MMIO register read.
+export fn readU16(reg: MmioReg) -> UInt16 { unsafe(foreign) { Sys.mmioReadU16(reg.address) } }
+
+/// Perform a volatile 32-bit MMIO register read.
+export fn readU32(reg: MmioReg) -> UInt32 { unsafe(foreign) { Sys.mmioReadU32(reg.address) } }
+
+/// Perform a volatile 64-bit MMIO register read.
+export fn readU64(reg: MmioReg) -> UInt64 { unsafe(foreign) { Sys.mmioReadU64(reg.address) } }
+
+/// Perform a volatile 8-bit MMIO register write.
+export fn writeU8(reg: MmioReg, value: UInt8) -> () { unsafe(foreign) { Sys.mmioWriteU8(reg.address, value) } }
+
+/// Perform a volatile 16-bit MMIO register write.
+export fn writeU16(reg: MmioReg, value: UInt16) -> () { unsafe(foreign) { Sys.mmioWriteU16(reg.address, value) } }
+
+/// Perform a volatile 32-bit MMIO register write.
+export fn writeU32(reg: MmioReg, value: UInt32) -> () { unsafe(foreign) { Sys.mmioWriteU32(reg.address, value) } }
+
+/// Perform a volatile 64-bit MMIO register write.
+export fn writeU64(reg: MmioReg, value: UInt64) -> () { unsafe(foreign) { Sys.mmioWriteU64(reg.address, value) } }
+
+/// Read-modify-write a 32-bit MMIO register, setting all bits in `mask`.
+export fn setBits32(reg: MmioReg, mask: UInt32) -> UInt32 {
+  unsafe(foreign) {
+    let next = Sys.mmioReadU32(reg.address) | mask
+    Sys.mmioWriteU32(reg.address, next)
+    next
+  }
+}
+
+/// Read-modify-write a 32-bit MMIO register, clearing all bits in `mask`.
+export fn clearBits32(reg: MmioReg, mask: UInt32) -> UInt32 {
+  unsafe(foreign) {
+    let cur = Sys.mmioReadU32(reg.address)
+    let next = cur & (4294967295u32 - mask)
+    Sys.mmioWriteU32(reg.address, next)
+    next
+  }
+}
+
+/// Whether `reg` is aligned to `alignment` bytes (power of two).
+export fn isAligned(reg: MmioReg, alignment: Int) -> Bool {
+  if alignment <= 0 || (alignment & (alignment - 1)) != 0 {
+    false
+  } else {
+    (reg.address & Sys.intToU64(alignment - 1)) == 0u64
+  }
+}
+
+/// Alignment-checked volatile 16-bit MMIO register read.
+export fn readU16Checked(reg: MmioReg) -> Result[UInt16, SysError] {
+  if reg.address == 0u64 || (reg.address & 1u64) != 0u64 {
+    Err(InvalidArg("unaligned or null 16-bit MMIO address"))
+  } else {
+    Ok(readU16(reg))
+  }
+}
+
+/// Alignment-checked volatile 32-bit MMIO register read.
+export fn readU32Checked(reg: MmioReg) -> Result[UInt32, SysError] {
+  if reg.address == 0u64 || (reg.address & 3u64) != 0u64 {
+    Err(InvalidArg("unaligned or null 32-bit MMIO address"))
+  } else {
+    Ok(readU32(reg))
+  }
+}
+
+/// Alignment-checked volatile 64-bit MMIO register read.
+export fn readU64Checked(reg: MmioReg) -> Result[UInt64, SysError] {
+  if reg.address == 0u64 || (reg.address & 7u64) != 0u64 {
+    Err(InvalidArg("unaligned or null 64-bit MMIO address"))
+  } else {
+    Ok(readU64(reg))
+  }
+}
+
+/// Alignment-checked volatile 16-bit MMIO register write.
+export fn writeU16Checked(reg: MmioReg, value: UInt16) -> Result[(), SysError] {
+  if reg.address == 0u64 || (reg.address & 1u64) != 0u64 {
+    Err(InvalidArg("unaligned or null 16-bit MMIO address"))
+  } else {
+    writeU16(reg, value)
+    Ok(())
+  }
+}
+
+/// Alignment-checked volatile 32-bit MMIO register write.
+export fn writeU32Checked(reg: MmioReg, value: UInt32) -> Result[(), SysError] {
+  if reg.address == 0u64 || (reg.address & 3u64) != 0u64 {
+    Err(InvalidArg("unaligned or null 32-bit MMIO address"))
+  } else {
+    writeU32(reg, value)
+    Ok(())
+  }
+}
+
+/// Alignment-checked volatile 64-bit MMIO register write.
+export fn writeU64Checked(reg: MmioReg, value: UInt64) -> Result[(), SysError] {
+  if reg.address == 0u64 || (reg.address & 7u64) != 0u64 {
+    Err(InvalidArg("unaligned or null 64-bit MMIO address"))
+  } else {
+    writeU64(reg, value)
+    Ok(())
+  }
+}

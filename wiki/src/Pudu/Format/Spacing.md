@@ -30,6 +30,8 @@ data Shape = Shape
   { shapeBrace  :: !BraceStyle
   , shapePrefix :: !Bool
   , shapeClosingBar :: !Bool
+  , shapeTernaryQuestion :: !Bool
+  , shapeTernaryColon :: !Bool
   }
 
 data BraceStyle = Record | Selection | Block
@@ -97,3 +99,7 @@ spaced         :: [Piece] -> Text
 ## Grill Log
 
 - **Q:** Why extract piece classification and spacing into `Pudu.Format.Spacing`? **A:** The token spacing rules, brace style disambiguation, and operator classification form an independent, pure decision boundary (~260 lines), reducing `Pudu.Format` to a concise coordinator (~240 lines) focused on line layout and indentation.
+
+## Referenced by
+
+[[src/Pudu/Format]]

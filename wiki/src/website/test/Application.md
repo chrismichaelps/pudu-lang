@@ -21,3 +21,12 @@ starts [[website Platform Render]] with three wrong settings and requires all of
 
 Resolved Grill Log: settings are tested through a real start because a program cannot set its own
 environment; the renderer stops before loading anything, so the check is fast.
+
+## Grill Log
+
+- **Q:** Does the access log record a query string? **A:** No; every access event is written without its query string.
+- **Q:** Does a playground run record the reader's address? **A:** No; a run is audited without the reader's address.
+
+## Referenced by
+
+[[website Site]]

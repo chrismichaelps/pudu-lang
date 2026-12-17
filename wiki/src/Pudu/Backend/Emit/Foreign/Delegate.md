@@ -21,7 +21,9 @@ delegate class.
   signature and one `pudu_delegate_new_<class>(uintptr_t key)` constructor per
   delegate class.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Where does a delegate method's type encoding come from? **A:** From the core types of the member signature, not the selector text. The selector is checked to have one colon-terminated segment per argument, so the two agree.
 
 The constructor leases the group registration for its key, defines the runtime
 class on first use, creates the instance, and claims that instance through

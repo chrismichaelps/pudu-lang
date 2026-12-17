@@ -13,8 +13,7 @@ with the coverage ledger. Node core APIs only. The CLI accepts `--check` or
 `--write`, resolves repository files from the script location, and fails
 without modifying files when the page and the sources disagree. Export the
 pure `scan`, `inventory`, `renderInventory`, `ledgerAreas`, `comparison`,
-`findings`, `familiesByArea` and `audit` functions for [[Native Refusal
-Tests]].
+`findings`, `familiesByArea` and `audit` functions for [[Native Refusal Tests]].
 
 ## Contract and failure behavior
 
@@ -42,7 +41,7 @@ disagrees with the comparison table it is read from. One area name,
 regenerates the inventory between the page's markers and leaves the comparison
 and findings tables alone.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** How does the scan find a message inside an interpolated refusal?
   **A:** It reads the first string literal of the branch's own call, so a
@@ -69,8 +68,7 @@ and findings tables alone.
 
 ## Dependencies and consumers
 
-[[Native Refusal Audit]] · [[Native Emission Coverage]] · [[Native Refusal
-Tests]]
+[[Native Refusal Audit]] · [[Native Emission Coverage]] · [[Native Refusal Tests]]
 
 ## Referenced by
 

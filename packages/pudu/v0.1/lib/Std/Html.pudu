@@ -271,7 +271,7 @@ export fn attribute(name: Str, value: Str) -> Result[(Str, Str), Unsafe] {
       Err(Control(name))
     } else {
       if lowered == "href" || lowered == "src" || lowered == "action" {
-        let held = destination(value) ?
+        let held = destination(value)?
         Ok((name, held.written))
       } else {
         Ok((name, value))

@@ -82,3 +82,7 @@ shared loan and an exclusive loan of the same place conflict.
 ## Resolved Grill Log for #877 — Direct nullable loans
 
 Skip absent nullable loans during overlap checking. Present shared and mutable arguments retain their usual place checks.
+
+## Referenced by
+
+[[Places, Lending, and the Documentation Book]] · [[Type Check]] · [[Type Check Call]] · [[Type Check Expression]] · [[Type Check Expression Control]] · [[Type Check Receiver]] · [[Type Check Statement]] · [[Type Check Subscript]] · [[Type Env]] · [[Type Module Map]]

@@ -25,3 +25,12 @@ Resolved Grill Log: requests carry only what a reader sent; the state a handler 
 packages, playground) is captured when the mediator is built, so a request cannot ask for another
 site's data. _Rejected:_ the HTTP request itself as the message (the application layer would depend
 on transport details).
+
+## Grill Log
+
+- **Q:** Can a request choose which site's data it reads? **A:** No; requests carry only what a reader sent, and handler state is captured when the mediator is built.
+- **Q:** Why not use the HTTP request as the message? **A:** The application layer would depend on transport details, so messages are typed kinds instead.
+
+## Referenced by
+
+[[website Site]]

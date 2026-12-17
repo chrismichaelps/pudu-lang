@@ -3,8 +3,10 @@ module Pudu.Frontend.Parser.Declaration.Type
   ( parseTypeDeclaration
   ) where
 
+import Pudu.Frontend.Parser.Declaration.Block (parseBlock)
 import Pudu.Frontend.Parser.Declaration.Derive (parseAttributes, parseDerivesClause, peekDerivesClause)
 import Pudu.Frontend.Parser.Declaration.Generic (parseTypeParams)
+import Pudu.Frontend.Parser.Expression (parseExpression)
 import Pudu.Frontend.Parser.Name (expectUpperIdentifier, expectValueIdentifier)
 import Pudu.Frontend.Parser.State
   ( Parser
@@ -29,11 +31,12 @@ import Pudu.Frontend.Syntax.Tree
   , FieldDeclaration (..)
   , TypeDeclarationValue (..)
   , TypeDefinition (..)
+  , TypeSyntax
   , Variant (..)
   , VariantPayload (..)
   , Visibility
   )
-import Pudu.Frontend.Token (Keyword (KwMut, KwType), Token (..), TokenKind (..))
+import Pudu.Frontend.Token (Keyword (KwMut, KwType, KwWhere), Token (..), TokenKind (..))
 import Pudu.Source (Span, mergeSpans)
 
 {-| Parse `type Name[params] = definition` with leading attributes. Visibility
@@ -44,8 +47,11 @@ parseTypeDeclaration attributes visibility = do
   keyword <- expectKeyword KwType "to start a type declaration"
   name <- expectUpperIdentifier "after type"
   typeParams <- parseTypeParams
+  baseExtends <- parseOptionalTypeExtends
   _ <- expectSymbol "=" "before the type definition"
-  definition <- parseDefinition
+  definition <- case baseExtends of
+    Nothing -> parseDefinition
+    Just base -> parseExtendedRecord base
   clause <- parseDerivesClause
   let endSpan = case clause of
         Nothing -> locatedSpan definition
@@ -70,6 +76,23 @@ parseTypeDeclaration attributes visibility = do
         )
     )
 
+parseOptionalTypeExtends :: Parser (Maybe (Located TypeSyntax))
+parseOptionalTypeExtends = do
+  kind <- peekKind
+  case kind of
+    Identifier "extends" -> do
+      _ <- advanceToken
+      Just <$> parseTypeSyntax
+    _ -> pure Nothing
+
+parseExtendedRecord :: Located TypeSyntax -> Parser (Located TypeDefinition)
+parseExtendedRecord base = do
+  recordDef <- parseRecordDefinition
+  let fields = case locatedValue recordDef of
+        RecordDefinition fs -> fs
+        _ -> []
+  pure (Located (mergedOrLeft (locatedSpan base) (locatedSpan recordDef)) (ExtendedRecordDefinition base fields))
+
 {-| A `{` opens a record, a leading `|` opens a sum, and an uppercase name is a
     sum exactly when a `|` follows its first variant at bracket depth zero.
     Everything else is an alias for one type reference. -}
@@ -87,7 +110,12 @@ parseDefinition = do
 parseAlias :: Parser (Located TypeDefinition)
 parseAlias = do
   aliased <- parseTypeSyntax
-  pure (Located (locatedSpan aliased) (AliasDefinition aliased))
+  whereKw <- matchKeyword KwWhere
+  case whereKw of
+    Nothing -> pure (Located (locatedSpan aliased) (AliasDefinition aliased))
+    Just _ -> do
+      predicate <- parseExpression parseBlock
+      pure (Located (mergedOrLeft (locatedSpan aliased) (locatedSpan predicate)) (RefinedDefinition aliased predicate))
 
 {-| Scan ahead at bracket depth zero for the `|` that separates variants. The
     scan is bounded and stops at the next declaration start, so a malformed

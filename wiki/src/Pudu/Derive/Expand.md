@@ -45,3 +45,7 @@ library module, whose private helpers it may call.
 
 Requires [[Syntax Printer]] and [[Compiler Program]]. Referenced by [[Pudu CLI]]
 · [[Derive Design]] · [[src/_MOC]].
+
+## Referenced by
+
+[[Pudu CLI]] · [[Syntax Printer]] · [[Pudu Module Map]] · [[Module Map]] · [[Pudu Cabal Manifest]]

@@ -26,6 +26,11 @@ export fn main() -> Int { 0 }
 
 Expected: no diagnostic.
 
+## Grill Log
+
+- **Q:** Why is an integer literal accepted for a Float attribute parameter? **A:** The argument is matched against the declared kind, and an integer literal is a valid Float, so `@weight(2)` is accepted.
+- **Q:** Why are attributes declared in the module rather than built in? **A:** Each use is checked against a declaration in scope, so `@tag`, `@weight` and `@flag` mean only what this module says. The standard library's `json` attribute is reached through its import.
+
 ## Referenced by
 
 [[Type Check Attribute]] · [[Declared Attributes Delivery]] · [[Program Attribute Spec]]

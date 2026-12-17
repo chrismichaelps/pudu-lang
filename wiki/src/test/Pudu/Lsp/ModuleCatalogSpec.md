@@ -18,7 +18,7 @@ Library-owned ordinary modules stay absent. Catalog output is sorted and unique.
 [[Repository Test Runner]] and [[Pudu Test Cabal Manifest]] register this same focused family.
 Use temporary source declarations and a local lock without network or package installation.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Test the directory walker alone? **A:** No; exercise full root discovery and namespace
   admission, because the defect is the disagreement between ordinary and shipped root lists.

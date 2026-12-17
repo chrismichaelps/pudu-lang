@@ -100,7 +100,7 @@ evidence the property holds.
 
 Depends on [[Std Mobile View]] for the view tree and the `measured` reconcile, on [[Std Mobile Memo]]
 for the keyed constructor, and on [[Std Mobile Stream]] for the instruction words. Part 3 depends
-on [[Native IOS Refresh Delivery]] for the refresh state and on the host scheduling in
+on [[Native iOS Refresh Delivery]] for the refresh state and on the host scheduling in
 [[Pudu Native iOS UI]]. Frame pacing rules are in the ProMotion section of [[Pudu Native iOS UI]].
 
 ## Resolved Grill Log

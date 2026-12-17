@@ -193,3 +193,8 @@ is in hand.
 
 Resolved Grill Log: an arm's bindings live in the arm, not in the enclosing
 block, so they are dropped with the arm.
+
+## Unit tuple pattern
+
+`TuplePattern []` against `CoreUnitType` lowers directly to `CoreWildcardPattern` instead of
+falling through to the impossible pattern, matching the type checker and evaluator.

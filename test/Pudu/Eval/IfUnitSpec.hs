@@ -163,7 +163,7 @@ testBoxedKernel = conjoin <$> mapM probe ["true", "false"]
                   result <- code
                   token <- lookupName "token"
                   index <- lookupName "index"
-                  pure (BoolValue (result == UnitValue && token == Just UnitValue && index == Just (intOf 1)))
+                  pure (BoolValue (result == Just UnitValue && token == Just UnitValue && index == Just (intOf 1)))
             pure $ counterexample ("boxed kernel " <> Text.unpack flag) $ conjoin
               [ outcomeValue outcome === Just (BoolValue True)
               , outcomeDiagnostics outcome === []

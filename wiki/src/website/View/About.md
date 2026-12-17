@@ -20,3 +20,12 @@ Resolved Grill Log: describe implemented identity and provenance in direct langu
 comparative superiority, future-release, or unverifiable biography claims. The earlier text called
 0.1 the first stable version, which contradicted the pre-release notice in the documentation; it now
 says pre-release.
+
+## Grill Log
+
+- **Q:** Are comparative or future-release claims made on the about page? **A:** No; it describes implemented identity and provenance in direct language, and states the version as pre-release.
+- **Q:** How is the author credited? **A:** By name with profile links labelled by their site, rather than repeating the name in each link.
+
+## Referenced by
+
+[[website Site]]

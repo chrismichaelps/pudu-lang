@@ -114,8 +114,24 @@ classifyIdentifier value content sp name =
               | startsWithUpper name -> spanTuple content sp 0 mods
               | otherwise -> spanTuple content sp 4 mods
     Nothing
+      | isTemplateKeyword name -> spanTuple content sp 7 0
+      | isBuiltinTemplate name -> spanTuple content sp 0 8
       | startsWithUpper name -> spanTuple content sp 0 0
       | otherwise -> spanTuple content sp 4 0
+
+isTemplateKeyword :: Text -> Bool
+isTemplateKeyword word =
+  word `elem` ["template", "extends", "infer", "only", "without", "keyof", "typeof"]
+
+isBuiltinTemplate :: Text -> Bool
+isBuiltinTemplate word =
+  word `elem`
+    [ "Partial", "WrapOption", "DeepOptional", "DeepRequired"
+    , "MakeOptional", "MakeRequired", "Readonly", "Mutable"
+    , "DeepReadonly", "DeepMutable", "SetReadonly", "SetMutable"
+    , "FieldOf", "Merge"
+    , "OmitNever", "DeepOmit", "DeepPick", "ReturnType", "Params"
+    ]
 
 startsWithUpper :: Text -> Bool
 startsWithUpper text = case Text.uncons text of

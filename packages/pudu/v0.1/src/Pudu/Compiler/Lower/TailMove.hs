@@ -7,7 +7,7 @@
     as a loop, moves nothing inside it and counts as reading every local it
     mentions. Values are counted boxes with no pointer into a binding, so every
     access to a local names it, and the mentioned set covers the reads. -}
-module Pudu.Compiler.Lower.TailMove (moveTailReads) where
+module Pudu.Compiler.Lower.TailMove (mentioned, moveTailReads, movable) where
 
 import Data.Data (Data, gmapQ)
 import qualified Data.Set as Set
@@ -135,13 +135,19 @@ opaque shape later
   | null (jumps shape) = Set.union (mentioned shape) <$> later
   | otherwise = Nothing
 
--- | The loops a shape's breaks and continues leave or restart.
+-- | The loops outside a shape that its breaks and continues leave or restart.
+--   A jump to a loop the shape itself contains stays inside it.
 jumps :: Data shape => shape -> [CoreLoopId]
 jumps value = case cast value of
   Just (CoreBreak loop _) -> [loop]
   Just (CoreContinue loop) -> [loop]
   Just other -> concat (gmapQ jumps other)
-  Nothing -> concat (gmapQ jumps value)
+  Nothing -> case cast value of
+    Just (CoreWhileValue loop _ _) -> filter (/= loop) inner
+    Just (CoreLoopValue loop _) -> filter (/= loop) inner
+    _ -> inner
+ where
+  inner = concat (gmapQ jumps value)
 
 -- | Every local a shape names, whether it reads, writes or declares it.
 mentioned :: Data shape => shape -> Set.Set Int

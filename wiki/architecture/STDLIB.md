@@ -429,7 +429,7 @@ And two whose shape is about what a collection refuses to do rather than what it
   one section are the questions; `Map` answers them by testing every key.
 
 **`Std.HashMap`** is the last of them, and it needed a language decision before a
-container: [[ADR-0015]] settles that `Hash` sits beside `Eq` and `Ord`, that equal values must
+container: [[ADR-0015 Hash Contract and Hash Map]] settles that `Hash` sits beside `Eq` and `Ord`, that equal values must
 hash alike while alike hashes need not be equal, and that identity is always decided by `Eq`.
 The buckets are reached through a runtime store keyed by a number rather than by comparison,
 because buckets held in the ordered `Map` would pay an ordered lookup for every hashed one —
@@ -737,7 +737,7 @@ dependencies are its own files plus the compiler it is built with, and that is t
 The cross-cutting release order is maintained in [[First Release Readiness]]. It distinguishes
 missing modules from existing surfaces that still lack lifetime, limit, or validation evidence.
 
-- ~~**`Std.HashMap` and `Hash`.**~~ Shipped; see [[ADR-0015]]. The remaining note is kept only as
+- ~~**`Std.HashMap` and `Hash`.**~~ Shipped; see [[ADR-0015 Hash Contract and Hash Map]]. The remaining note is kept only as
   the record of what had to be settled first: equality/hash coherence and a
   constant-time indexed bucket representation must be specified beside `Eq` and `Ord` before the
   public map is written. A tree of buckets would still be an ordered map plus hashing and is refused.

@@ -130,7 +130,7 @@ export fn send(base: &Exporter, spans: &Array[Trace.Span]) -> Result[Int, Export
     binaryBody: None
   }
   let limits = Client.limits().within(base.deadlineMillis)
-  let answer = Result.mapErr(Client.send(&request, &limits), unreachable) ?
+  let answer = Result.mapErr(Client.send(&request, &limits), unreachable)?
   if answer.status.code >= 200 && answer.status.code < 300 {
     Ok(sendable.length())
   } else {

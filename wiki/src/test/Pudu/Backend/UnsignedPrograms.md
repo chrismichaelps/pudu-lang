@@ -17,7 +17,7 @@ context-selected literals and suffix/base forms, aliases/inference, mutation,
 Never/loops and preserved high values. Runtime failures pin overflow, underflow,
 division/remainder zero, nonzero negation and invalid shift counts.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Use signed host arithmetic for golden answers? **A:** No; arbitrary Integer and the explicit nonnegative interval define expectations.
 - **Q:** Test UInt64 only below 2^63? **A:** No; include its high bit and maximum everywhere.

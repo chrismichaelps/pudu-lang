@@ -63,6 +63,11 @@ Depends on [[Type Env]] for `DeclaredTypes`, the local-binding lookup and the di
 - **Q:** Why refuse a local that holds a module-level function? **A:** The checker cannot see through a binding what it was given; refusing every local keeps the rule exact.
 - **Q:** Why an attribute on a type rather than on a parameter? **A:** Attributes annotate type declarations, and a type's identity survives any import alias, so the rule cannot be bypassed by renaming.
 
+## Grill Log
+
+- **Q:** What may a `#[static_function]` constructor argument name?
+  **A:** Only a module-level function. Each argument is checked against the call's own result type, which names the constructor's type.
+
 ## Referenced by
 
 [[src/Pudu/Type/_MOC]] · [[Native Render Skipping]] · [[Std Mobile Memo]] · [[Memo Render Lambda]] · [[Memo Render Local]]

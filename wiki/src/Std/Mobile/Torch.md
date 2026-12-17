@@ -11,3 +11,7 @@ Controls the rear camera LED torch on/off and brightness permille (`0..1000`) vi
 
 - **Q:** What happens when `levelPermille` exceeds `1000u32`?
   **A:** Resolved. `setLevel` clamps to `1000u32`; `levelPermille == 0u32` turns the torch off cleanly.
+
+## Referenced by
+
+[[src/Std/_MOC]]

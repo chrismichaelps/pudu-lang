@@ -31,4 +31,4 @@ nothing adds no record.
 
 ## Referenced by
 
-[[cbits/_MOC]] · [[Pudu Desktop Adapter]] · [[Desktop Window Test]]
+cbits/_MOC · [[Pudu Desktop Adapter]] · [[Desktop Window Test]]

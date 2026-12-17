@@ -22,10 +22,10 @@ Runs a supplied built Pudu executable with `api --json` on `test-fixtures/lifecy
 
 A failing assertion or a non-zero exit fails the gate. The output line is the schema and the export count, printed only on success.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Compare the whole output to a stored golden file? **A:** No. Each assertion names one declaration and one field, so a failure states which lifecycle value changed. A golden file would report only that the document differs.
 
 ## Referenced by
 
-[[Repository Gates]] · [[Cli Api]] · [[test/derive-index]] · [[architecture/API-LIFECYCLE]]
+[[Repository Gates]] · [[Cli Api]] · test/derive-index · [[architecture/API-LIFECYCLE]]

@@ -18,8 +18,8 @@ import Pudu.Frontend.Parser.State
   )
 import Pudu.Frontend.Parser.Type (parseTypeSyntax)
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Tree (Constraint (..), TypeParam (..), TypeSyntax)
-import Pudu.Frontend.Token (Keyword (KwWhere), TokenKind (..))
+import Pudu.Frontend.Syntax.Tree (Constraint (..), TemplateTypeExpr (ExtendsBoundExpr), TypeParam (..), TypeSyntax (TemplateType))
+import Pudu.Frontend.Token (Keyword (KwWhere), Token (..), TokenKind (..))
 import Pudu.Source (Span, mergeSpans)
 
 {-| Parse `[T, U: Bound + Other]`. Generic parameters are optional everywhere
@@ -105,16 +105,25 @@ matchHole = do
       pure True
     _ -> pure False
 
-{-| Bounds are nominal trait references joined by `+`; their meaning is a
-    semantic rule, so parsing preserves the spelling only. -}
+{-| Bounds are either a structural `extends Bound` constraint, nominal trait
+    references `: Trait + Other`, or both (`T extends { id: Int }: Show`). -}
 parseBounds :: Parser [Located TypeSyntax]
 parseBounds = do
+  kind <- peekKind
+  extBounds <- case kind of
+    Identifier "extends" -> do
+      extTok <- advanceToken
+      bound <- parseTypeSyntax
+      let sp = maybe (tokenSpan extTok) id (mergeSpans (tokenSpan extTok) (locatedSpan bound))
+      pure [Located sp (TemplateType (ExtendsBoundExpr bound))]
+    _ -> pure []
   colon <- matchSymbol ":"
-  case colon of
+  traitBounds <- case colon of
     Nothing -> pure []
     Just _ -> do
       first <- parseTypeSyntax
       parseBoundTail [first]
+  pure (extBounds <> traitBounds)
 
 parseBoundTail :: [Located TypeSyntax] -> Parser [Located TypeSyntax]
 parseBoundTail reversed = do

@@ -1,0 +1,336 @@
+{-| @Test.Eval.VmCoverageSpec — whole programs run with the register VMs on
+    and off answer the same value and the same diagnostics: fixed-width
+    integers, Options with `if let` and `match`, integer-keyed maps, records,
+    arrays that start empty, stacks that push and pop, `while let`, tuples and
+    arrays of them, strings joined in loops, functions that call themselves, and every fault
+    the VM reports. -}
+module Pudu.Eval.VmCoverageSpec (vmCoverageProperties, withVm) where
+
+import Control.Exception (bracket)
+import Data.Text (Text)
+import System.Environment (lookupEnv, setEnv, unsetEnv)
+import Test.QuickCheck (Property, conjoin, counterexample, (===))
+
+import Pudu.Diagnostic (diagnosticCode, diagnosticCodeText, diagnosticMessage)
+import Pudu.Eval (EvalOutcome (..))
+import Pudu.Eval.Common (outcomeOf)
+import Pudu.Eval.Render (renderValue)
+
+vmCoverageProperties :: [(String, IO Property)]
+vmCoverageProperties =
+  [ ("vm coverage: fixed-width integers match the evaluator", agrees widths)
+  , ("vm coverage: Option, if let and match match the evaluator", agrees options)
+  , ("vm coverage: integer-keyed maps match the evaluator", agrees maps)
+  , ("vm coverage: records match the evaluator", agrees records)
+  , ("vm coverage: arrays that start empty match the evaluator", agrees arrays)
+  , ("vm coverage: stacks built with push and pop match the evaluator", agrees stacks)
+  , ("vm coverage: while let with continue, break and nesting matches the evaluator", agrees whileLets)
+  , ("vm coverage: tuples and arrays of tuples match the evaluator", agrees tuples)
+  , ("vm coverage: strings joined in loops match the evaluator", agrees strings)
+  , ("vm coverage: functions that call themselves match the evaluator", conjoin <$> mapM agrees recursions)
+  , ("vm coverage: faults report the evaluator's diagnostics", conjoin <$> mapM agrees faults)
+  ]
+
+type Program = ([Text], [Text], Text)
+
+-- | What a run answers: its rendered value, or its diagnostics' codes and messages.
+observe :: Program -> IO [Text]
+observe (declarations, statements, final) = do
+  outcome <- outcomeOf declarations statements final
+  pure $ case outcomeValue outcome of
+    Just value -> [renderValue value]
+    Nothing -> [diagnosticCodeText (diagnosticCode d) <> ": " <> diagnosticMessage d | d <- outcomeDiagnostics outcome]
+
+-- | `action` with `PUDU_VM` set to `mode`, restoring the setting after.
+withVm :: String -> IO a -> IO a
+withVm mode action = bracket (lookupEnv "PUDU_VM") restore $ \_ -> setEnv "PUDU_VM" mode >> action
+ where
+  restore = maybe (unsetEnv "PUDU_VM") (setEnv "PUDU_VM")
+
+agrees :: Program -> IO Property
+agrees program = do
+  reference <- withVm "off" (observe program)
+  checked <- withVm "on" (observe program)
+  pure (counterexample (show reference) (checked === reference))
+
+widths :: Program
+widths =
+  ( []
+  , [ "var a: Int32 = 7"
+    , "var b: UInt8 = 3"
+    , "var c: UInt64 = 1"
+    , "var d: Int8 = -5"
+    , "var e: UInt32 = 1"
+    , "var i = 0"
+    , "while i < 1000 {"
+    , "  a = (a * 3 + 1) % 1000003"
+    , "  b = (b + 7) % 200"
+    , "  c = c * 3 % 1000000007"
+    , "  d = (d + 3) % 100"
+    , "  e = (e << 3) ^ (e >> 2)"
+    , "  e = e % 4000000000"
+    , "  i = i + 1"
+    , "}"
+    , "var big: UInt64 = 18446744073709551000"
+    , "var j = 0"
+    , "while j < 10 { big = big + 50"
+    , "  j = j + 1 }"
+    , "var top: UInt64 = 0"
+    , "if big > 100 { top = big / 7 }"
+    ]
+  , "(a, b, c, d, e, big, top)"
+  )
+
+options :: Program
+options =
+  ( []
+  , [ "var best: Option[Int] = None"
+    , "var total = 0"
+    , "var flags = 0"
+    , "var i = 0"
+    , "while i < 2000 {"
+    , "  let candidate = if i % 7 == 3 { Some(i * 2) } else { None }"
+    , "  match candidate {"
+    , "    case Some(v) => { total = total + v }"
+    , "    case None => { total = total + 1 }"
+    , "  }"
+    , "  if let Some(v) = candidate { best = Some(v) }"
+    , "  let kind = match i % 3 {"
+    , "    case 0 => 10"
+    , "    case 1 => 20"
+    , "    case _ => 30"
+    , "  }"
+    , "  total = total + kind"
+    , "  let even = i % 2 == 0"
+    , "  flags = flags + match even {"
+    , "    case true => 1"
+    , "    case false => 2"
+    , "  }"
+    , "  i = i + 1"
+    , "}"
+    ]
+  , "(total, flags, best)"
+  )
+
+maps :: Program
+maps =
+  ( []
+  , [ "var m: Map[Int, Int] = mapOf([])"
+    , "var i = 0"
+    , "while i < 5000 {"
+    , "  m = m.insert(i % 700, i)"
+    , "  if i % 11 == 0 { m = m.remove(i % 350) }"
+    , "  i = i + 1"
+    , "}"
+    , "var total = 0"
+    , "var hits = 0"
+    , "i = 0"
+    , "while i < 1000 {"
+    , "  match m.get(i) {"
+    , "    case Some(v) => { total = total + v }"
+    , "    case None => { total = total - 1 }"
+    , "  }"
+    , "  if m.containsKey(i * 3) { hits = hits + 1 }"
+    , "  i = i + 1"
+    , "}"
+    ]
+  , "(total, hits, m.size(), m.get(5), m)"
+  )
+
+records :: Program
+records =
+  ( [ "type Point = { x: Int, y: Int }"
+    , "type Body = { pos: Float64, vel: Float64, alive: Bool }"
+    , "fn step(p: Point, k: Int) -> Point { Point{x: p.x + k, y: p.y - k} }"
+    ]
+  , [ "var p = Point{x: 0, y: 0}"
+    , "var b = Body{pos: 0.0, vel: 1.5, alive: true}"
+    , "var i = 0"
+    , "while i < 10000 {"
+    , "  p = step(p, i % 5)"
+    , "  b.pos = b.pos + b.vel"
+    , "  b.vel = b.vel * 0.999"
+    , "  if b.pos > 1000.0 { b.alive = false }"
+    , "  i = i + 1"
+    , "}"
+    ]
+  , "(p, b)"
+  )
+
+arrays :: Program
+arrays =
+  ( []
+  , [ "var a: Array[Int] = []"
+    , "var i = 0"
+    , "while i < 30000 {"
+    , "  a = a.push(i % 97)"
+    , "  i = i + 1"
+    , "}"
+    , "var total = 0"
+    , "for v in a { total = total + v }"
+    , "var copy = a"
+    , "var k = 0"
+    , "while k < 10 {"
+    , "  total = total + copy[k] + a.length()"
+    , "  k = k + 1"
+    , "}"
+    ]
+  , "(total, a.length(), a[29999])"
+  )
+
+-- | Pops cross the arena's power-of-two growth points and run on empty arrays.
+stacks :: Program
+stacks =
+  ( []
+  , [ "var st: Array[Int] = [0]"
+    , "var seen = 0"
+    , "var pops = 0"
+    , "while pops < 5000 {"
+    , "  if st.isEmpty() { st = st.push(pops % 13) }"
+    , "  let top = st[st.length() - 1]"
+    , "  st = st.pop()"
+    , "  seen = seen + top"
+    , "  if pops % 3 != 0 {"
+    , "    st = st.push(top + 1)"
+    , "    st = st.push(top % 7)"
+    , "  }"
+    , "  pops = pops + 1"
+    , "}"
+    , "var e: Array[Int] = []"
+    , "var k = 0"
+    , "while k < 5 {"
+    , "  e = e.pop()"
+    , "  k = k + 1"
+    , "}"
+    , "e = e.push(k)"
+    ]
+  , "(seen, st.length(), st[0], st[st.length() - 1], e)"
+  )
+
+-- | `while let` reads its subject again each turn, through `continue` and nesting.
+whileLets :: Program
+whileLets =
+  ( []
+  , [ "var cur: Option[Int] = Some(0)"
+    , "var t = 0"
+    , "var skipped = 0"
+    , "while let Some(v) = cur {"
+    , "  cur = if v < 3000 { Some(v + 1) } else { None }"
+    , "  if v % 5 == 0 {"
+    , "    skipped = skipped + 1"
+    , "    continue"
+    , "  }"
+    , "  if v == 2900 { break }"
+    , "  var inner: Option[Int] = Some(v % 4)"
+    , "  while let Some(k) = inner {"
+    , "    t = t + k"
+    , "    inner = if k > 0 { Some(k - 1) } else { None }"
+    , "  }"
+    , "}"
+    ]
+  , "(t, skipped, cur)"
+  )
+
+-- | Tuples built, pushed, overwritten by index, iterated and read by position.
+tuples :: Program
+tuples =
+  ( []
+  , [ "var es: Array[(Int, Int, Bool)] = []"
+    , "var i = 0"
+    , "while i < 2000 {"
+    , "  es = es.push((i, i % 7, i % 3 == 0))"
+    , "  i = i + 1"
+    , "}"
+    , "var k = 0"
+    , "while k < 2000 {"
+    , "  if k % 5 == 0 { es[k] = (es[k][1], k, false) }"
+    , "  k = k + 3"
+    , "}"
+    , "var t = 0"
+    , "var flagged = 0"
+    , "for e in es {"
+    , "  t = t + e[0] * 2 + e[1]"
+    , "  if e[2] { flagged = flagged + 1 }"
+    , "}"
+    , "var pair = (1, 2)"
+    , "var j = 0"
+    , "while j < 100 {"
+    , "  pair = (pair[1], pair[0] + pair[1] % 1000)"
+    , "  j = j + 1"
+    , "}"
+    ]
+  , "(t, flagged, pair, es[10], es.length())"
+  )
+
+{-| Strings joined in a loop, including two names that share a prefix and
+    then grow apart, so growing one in place must never show in the other. -}
+strings :: Program
+strings =
+  ( []
+  , [ "var s = \"\""
+    , "var t = \"\""
+    , "var shared = \"ab\""
+    , "var i = 0"
+    , "while i < 3000 {"
+    , "  s = s + \"x\""
+    , "  if i % 100 == 0 {"
+    , "    t = s"
+    , "    s = s + \"y\""
+    , "    t = t + \"z\""
+    , "  }"
+    , "  var other = shared"
+    , "  shared = shared + \"c\""
+    , "  other = other + \"d\""
+    , "  if other == shared { i = i + 1000000 }"
+    , "  s += \"\""
+    , "  i = i + 1"
+    , "}"
+    ]
+  , "(s.length(), t, shared.length(), s == t)"
+  )
+
+{-| Functions that call themselves: answers of each kind, calls nested in
+    arguments, loops and early returns inside, an array read through every
+    frame, recursion past the call depth limit, and a fault deep inside. -}
+recursions :: [Program]
+recursions =
+  [ called ["fn fib(n: Int) -> Int {", "  if n < 2 { return n }", "  fib(n - 1) + fib(n - 2)", "}"] "fib(20)"
+  , called ["fn ack(m: Int, n: Int) -> Int {", "  if m == 0 { return n + 1 }", "  if n == 0 { return ack(m - 1, 1) }", "  ack(m - 1, ack(m, n - 1))", "}"] "ack(2, 3)"
+  , called ["fn half(x: Float, d: Int) -> Float {", "  if d == 0 { x } else { half(x / 2.0, d - 1) + 1.0 }", "}"] "half(10.0, 6)"
+  , called ["fn even(n: Int) -> Bool {", "  if n == 0 { true } else { !even(n - 1) }", "}"] "even(301)"
+  , called ["fn word(n: Int) -> Str {", "  if n == 0 { return \"\" }", "  word(n - 1) + \"ab\"", "}"] "word(40)"
+  , called
+      [ "fn loops(n: Int) -> Int {"
+      , "  if n <= 0 { return 0 }"
+      , "  var t = 0"
+      , "  for k in 0..n { if k % 3 == 0 { continue } t = t + k }"
+      , "  t + loops(n - 2)"
+      , "}"
+      ]
+      "loops(60)"
+  , called
+      [ "fn total(xs: Array[Int], i: Int) -> Int {"
+      , "  if i >= xs.length() { return 0 }"
+      , "  xs[i] + total(xs, i + 1)"
+      , "}"
+      ]
+      "total([3, 1, 4, 1, 5, 9, 2, 6], 0)"
+  , called ["fn deep(n: Int) -> Int {", "  if n == 0 { 0 } else { 1 + deep(n - 1) }", "}"] "deep(3000)"
+  , called ["fn deep(n: Int) -> Int {", "  if n == 0 { 0 } else { 1 + deep(n - 1) }", "}"] "deep(9000)"
+  , called ["fn grow(n: Int) -> Int {", "  if n == 0 { return 9223372036854775000 }", "  grow(n - 1) + 100", "}"] "grow(20)"
+  , called ["fn split(n: Int) -> Int {", "  if n == 0 { return 10 / n }", "  split(n - 1)", "}"] "split(5)"
+  ]
+ where
+  called declarations final = (declarations, [], final)
+
+faults :: [Program]
+faults =
+  [ ([], ["var x: Int8 = 100", "var i = 0", "while i < 10 { x = x + 10", "  i = i + 1 }"], "x")
+  , ([], ["var x: UInt32 = 3", "var i = 0", "while i < 10 { x = x - 1", "  i = i + 1 }"], "x")
+  , ([], ["var x: Int32 = 1", "var n = 0", "while n < 40 { x = x << n", "  n = n + 8 }"], "x")
+  , ([], ["var x = 1", "var n = 3", "while n > -5 { x = x << n", "  n = n - 2 }"], "x")
+  , ([], ["var x: UInt64 = 18446744073709551000", "var i = 0", "while i < 10 { x = x + 100", "  i = i + 1 }"], "x")
+  , ([], ["var x: Int16 = 30000", "var i = 0", "while i < 10 { x = x * 2", "  i = i + 1 }"], "x")
+  , ([], ["var a: Array[Int] = []", "var i = 0", "while i < 10 { a = a.push(i)", "  i = i + 1 }", "var t = 0", "var j = 0", "while j < 20 { t = t + a[j]", "  j = j + 1 }"], "t")
+  , ([], ["var x: Int8 = 1", "var d: Int8 = 3", "while d > -2 { x = 100 / d", "  d = d - 1 }"], "x")
+  ]

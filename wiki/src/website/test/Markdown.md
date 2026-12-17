@@ -39,3 +39,7 @@ See [[website regression suite]] · [[website View Markdown]].
 - **Q:** How is "fits any phone" checked without a browser? **A:** By asserting the rules that
   guarantee it. A page sweep in a browser at 280–884px was done by hand for #308; the suite pins
   the rules that sweep depended on, so removing one fails here first.
+
+## Referenced by
+
+[[src/website/View/Syntax]] · [[Website source]] · [[src/website/scripts/syntax-parity.test]]

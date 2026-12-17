@@ -24,3 +24,7 @@ See [[architecture/PACKAGES]].
 - **Q:** Prune deleted tags from the clone? **A:** No; filter by `ls-remote`. _Rationale:_ pruning leaves the commit unreachable, and a lock may still name it.
 
 Resolved Grill Log: behaviour covered by `test/Pudu/PackageSpec.hs` and `test/package-registry.py`.
+
+## Referenced by
+
+[[Pudu CLI Package]] · [[Pudu CLI Publish]] · [[src/test/package-registry]]

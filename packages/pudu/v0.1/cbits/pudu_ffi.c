@@ -32,9 +32,12 @@ union pudu_storage {
 
 void *pudu_sqlite_symbol(const char *name);
 static char sqlite_module;
+void *pudu_sys_symbol(const char *name);
+static char sys_module;
 
 void *pudu_ffi_open(const char *path, char *error, size_t capacity) {
   if (path && strcmp(path, "pudu_sqlite") == 0) return &sqlite_module;
+  if (path && strcmp(path, "pudu_sys") == 0) return &sys_module;
   void *handle = pudu_loader_open(path, 0);
   if (handle == NULL) pudu_loader_error(error, capacity);
   return handle;
@@ -42,11 +45,12 @@ void *pudu_ffi_open(const char *path, char *error, size_t capacity) {
 
 void *pudu_ffi_symbol(void *handle, const char *name) {
   if (handle == &sqlite_module) return pudu_sqlite_symbol(name);
+  if (handle == &sys_module) return pudu_sys_symbol(name);
   return pudu_loader_symbol(handle, name);
 }
 
 int pudu_ffi_close(void *handle, char *error, size_t capacity) {
-  if (handle == &sqlite_module || pudu_loader_close(handle)) return 1;
+  if (handle == &sqlite_module || handle == &sys_module || pudu_loader_close(handle)) return 1;
   pudu_loader_error(error, capacity);
   return 0;
 }

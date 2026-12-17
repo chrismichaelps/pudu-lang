@@ -34,6 +34,15 @@ one keyed MultiMap add over the record, key and value, in that order.
 or pair that may hold a function keeps the step-by-step form, which checks
 orderability first.
 
+## Grill Log
+
+- **Q:** In what order does an add fail?
+  **A:** The key is tested first, then the pair, then the count is incremented with a checked add. This is the order the interpreter fails in, so the reported refusal is the same.
+- **Q:** Which spelling is stored when a key is new?
+  **A:** The new key's spelling. Both maps take it, so the groups and the occurrences agree.
+- **Q:** What record layout is required?
+  **A:** `groups: Map[K, Array[V]]` and `occurrences: Map[(K, V), Int]`. Any other layout is refused rather than guessed.
+
 ## Referenced by
 
 [[Compiler Lower Store]] · [[Native Indexed Stores]]

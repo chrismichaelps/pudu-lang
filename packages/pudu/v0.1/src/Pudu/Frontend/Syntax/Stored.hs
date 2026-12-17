@@ -110,6 +110,14 @@ instance Persist DeriveRequest
 instance Persist ComptimeFor
 instance Persist Parameter
 instance Persist TypeSyntax
+instance Persist Template
+instance Persist TemplateParam
+instance Persist TemplateBody
+instance Persist TemplateFieldFilter
+instance Persist TemplateKeyTarget
+instance Persist TemplateMatchArm
+instance Persist TemplatePattern
+instance Persist TemplateTypeExpr
 instance Persist FunctionBody
 instance Persist Block
 instance Persist Statement

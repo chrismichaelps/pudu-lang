@@ -13,6 +13,11 @@ commands; a `saved` event; a capability in code that grants exactly those comman
 `NOTES_SELF_TEST` set, the page exercises every IPC path and the process exits with the result,
 which the gate and the packaged app both use as their live check.
 
+## Grill Log
+
+- **Q:** Why grant exactly the listed commands and deny `admin:*`? **A:** The frontend gets least privilege: only the declared commands are granted, and the admin namespace is denied explicitly.
+- **Q:** Why a self-test mode? **A:** With `NOTES_SELF_TEST` set, the process exits with the result of every IPC path. The gate and the packaged app both use that as their live check.
+
 ## Referenced by
 
 [[Desktop Webview Gate]] · [[architecture/DESKTOP-WEBVIEW]]

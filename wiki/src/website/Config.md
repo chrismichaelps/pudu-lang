@@ -29,4 +29,12 @@ place of running one unisolated.
 
 Resolved Grill Log: an operator fixes a deployment in one pass rather than one variable per restart.
 
-Resolved Grill Log (#1129): the native offer is a setting rather than a fact the site asks the runner for, because a wrong answer to a capability question is an unsafe default and the sandbox refuses natively on any host that cannot isolate — the setting only decides whether the control is offered, never whether a program runs.
+## Grill Log
+
+- **Q:** What happens to malformed settings? **A:** Startup fails with SettingsInvalid naming every wrong setting together, rather than silently disabling a bound.
+- **Q:** Is the playground enabled by default? **A:** No; the runner is off unless set, because the machine it runs on is the one programs reach.
+- **Q/A (#1129):** the native offer is a setting rather than a fact the site asks the runner for, because a wrong answer to a capability question is an unsafe default and the sandbox refuses natively on any host that cannot isolate — the setting only decides whether the control is offered, never whether a program runs.
+
+## Referenced by
+
+[[website Site]]

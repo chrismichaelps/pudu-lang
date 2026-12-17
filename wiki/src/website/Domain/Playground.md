@@ -13,4 +13,12 @@ A `Native` action asks for the program compiled to machine code rather than inte
 
 Resolved Grill Log: a program's own status is reported only when no diagnostic explains it; a question about a program that does not yet declare its module is still answered, written as `Main`.
 
-Resolved Grill Log (#1129): native is an action rather than a flag on `run` because the wire, the form, the admission gate, and the cache key all key on the action already — a flag would have to be threaded through four places that already agree on this one.
+## Grill Log
+
+- **Q:** Can a submitted module name reach the file system unchecked? **A:** No; accept reads the module name through the module grammar so only a module path can reach a file.
+- **Q:** How is a failed run told apart from a program that did not compile? **A:** failureOf reads the leading digit of the first diagnostic code, where E7 marks an evaluator stop.
+- **Q/A (#1129):** native is an action rather than a flag on `run` because the wire, the form, the admission gate, and the cache key all key on the action already — a flag would have to be threaded through four places that already agree on this one.
+
+## Referenced by
+
+[[website Site]]

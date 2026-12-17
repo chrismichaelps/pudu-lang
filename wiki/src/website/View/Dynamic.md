@@ -26,3 +26,12 @@ code span in a doc comment reads as code in search results too.
 `invalid` is the no-index `400` page naming each refused field without echoing what was sent, and
 `failed` the `500` page that names nothing of how the site failed. Both are answered through
 [[website Web Answers]].
+
+## Grill Log
+
+- **Q:** Can a hostile search query inject markup? **A:** No; the query text is escaped by the HTML builder, and the invalid page names refused fields without echoing what was sent.
+- **Q:** Is the result list bounded? **A:** Yes; the bound keeps every declaration in the largest standard module visible while placing a ceiling on response size.
+
+## Referenced by
+
+[[website Site]]

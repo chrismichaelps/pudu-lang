@@ -66,9 +66,9 @@ fn icon(inputs: &Config.Inputs, resources: Str, scratch: Str) -> Result[(), Bund
     case Err(why) => { return Err(Config.WriteFailed(set, why)) }
   }
   for (name, size) in ICON_SIZES {
-    Config.tool(".app icon", "sips", &["-z", "{size}", "{size}", source, "--out", Path.join(set, name)]) ?
+    Config.tool(".app icon", "sips", &["-z", "{size}", "{size}", source, "--out", Path.join(set, name)])?
   }
-  Config.tool(".app icon", "iconutil", &["-c", "icns", set, "-o", target]) ?
+  Config.tool(".app icon", "iconutil", &["-c", "icns", set, "-o", target])?
   Ok(())
 }
 
@@ -77,11 +77,11 @@ fn signed(config: &Config.Config, path: Str, format: Str) -> Result[(), BundleEr
     case Some(identity) => {
       var arguments = ["--force", "--deep", "--options", "runtime", "--timestamp", "--sign", identity]
       if let Some(entitlements) = config.mac.entitlements { arguments = arguments.concat(["--entitlements", entitlements]) }
-      Config.tool(format, "codesign", &arguments.push(path)) ?
+      Config.tool(format, "codesign", &arguments.push(path))?
       Ok(())
     }
     case None => {
-      Config.tool(format, "codesign", &["--force", "--deep", "--sign", "-", path]) ?
+      Config.tool(format, "codesign", &["--force", "--deep", "--sign", "-", path])?
       Ok(())
     }
   }
@@ -93,9 +93,9 @@ fn notarized(config: &Config.Config, bundle: Str, scratch: Str) -> Result[(), Bu
     case None => { return Ok(()) }
   }
   let archive = Path.join(scratch, "notarize.zip")
-  Config.tool("notarization", "ditto", &["-c", "-k", "--keepParent", bundle, archive]) ?
-  Config.tool("notarization", "xcrun", &["notarytool", "submit", archive, "--keychain-profile", profile, "--wait"]) ?
-  Config.tool("notarization", "xcrun", &["stapler", "staple", bundle]) ?
+  Config.tool("notarization", "ditto", &["-c", "-k", "--keepParent", bundle, archive])?
+  Config.tool("notarization", "xcrun", &["notarytool", "submit", archive, "--keychain-profile", profile, "--wait"])?
+  Config.tool("notarization", "xcrun", &["stapler", "staple", bundle])?
   Ok(())
 }
 
@@ -111,19 +111,19 @@ export fn app(config: &Config.Config, inputs: &Config.Inputs, out: Str) -> Resul
   let executable = Config.packageName(config)
   let contents = Path.join(bundle, "Contents")
   let binary = Path.joinAll(&[contents, "MacOS", executable])
-  Config.writeFile(binary, &inputs.runtime) ?
+  Config.writeFile(binary, &inputs.runtime)?
   match Fs.setPermissions(binary, &Fs.Permissions{readable: true, writable: true, executable: true, searchable: true}) {
     case Ok(_) => ()
     case Err(why) => { return Err(Config.WriteFailed(binary, show(why))) }
   }
-  Config.writeFile(Path.join(contents, "Info.plist"), &infoPlist(config, executable).toBytes()) ?
+  Config.writeFile(Path.join(contents, "Info.plist"), &infoPlist(config, executable).toBytes())?
   let resources = Path.join(contents, "Resources")
-  Config.writeFile(Path.join(resources, "app.tar.gz"), &inputs.assets) ?
-  Config.writeFile(Path.join(resources, executable + ".pudub"), &inputs.program) ?
+  Config.writeFile(Path.join(resources, "app.tar.gz"), &inputs.assets)?
+  Config.writeFile(Path.join(resources, executable + ".pudub"), &inputs.program)?
   let scratch = Path.join(out, ".pudu-mac")
-  icon(inputs, resources, scratch) ?
-  signed(config, bundle, ".app") ?
-  notarized(config, bundle, scratch) ?
+  icon(inputs, resources, scratch)?
+  signed(config, bundle, ".app")?
+  notarized(config, bundle, scratch)?
   let _ = Fs.removeTree(scratch)
   Ok(bundle)
 }
@@ -136,15 +136,15 @@ export fn dmg(config: &Config.Config, bundle: Str, out: Str) -> Result[Str, Bund
     case Ok(_) => ()
     case Err(why) => { return Err(Config.WriteFailed(staging, why)) }
   }
-  Config.tool(".dmg", "ditto", &[bundle, Path.join(staging, Path.nameOf(bundle))]) ?
+  Config.tool(".dmg", "ditto", &[bundle, Path.join(staging, Path.nameOf(bundle))])?
   match Fs.linkTo("/Applications", Path.join(staging, "Applications")) {
     case Ok(_) => ()
     case Err(why) => { return Err(Config.WriteFailed(staging, show(why))) }
   }
   let image = Path.join(out, "{config.name}-{config.version}.dmg")
   let _ = Io.remove(image)
-  Config.tool(".dmg", "hdiutil", &["create", "-volname", config.name, "-srcfolder", staging, "-ov", "-format", "UDZO", image]) ?
+  Config.tool(".dmg", "hdiutil", &["create", "-volname", config.name, "-srcfolder", staging, "-ov", "-format", "UDZO", image])?
   let _ = Fs.removeTree(staging)
-  if config.mac.signingIdentity != None { signed(config, image, ".dmg") ? }
+  if config.mac.signingIdentity != None { signed(config, image, ".dmg")? }
   Ok(image)
 }

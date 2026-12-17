@@ -65,27 +65,27 @@ export fn unlock(target: &Mutex) -> Result[(), SyncError] {
 /// Run an action with a lock held, and release it after the action returns.
 /// Runtime abort and cancellation do not run this normal-return cleanup.
 export fn withLock[T](target: &Mutex, action: fn() -> T) -> Result[T, SyncError] {
-  lock(target) ?
+  lock(target)?
   let outcome = action()
-  unlock(target) ?
+  unlock(target)?
   Ok(outcome)
 }
 
 /// Acquire within a finite wait; zero probes immediately and expiry owns nothing.
 @since("0.1.4")
 export fn lockWithin(target: &Mutex, millis: Int) -> Result[LockAttempt[()], SyncError] {
-  let acquired = Result.mapErr(mutexAcquireWithin(target.token, millis), causeOf) ?
+  let acquired = Result.mapErr(mutexAcquireWithin(target.token, millis), causeOf)?
   Ok(if acquired { Acquired(()) } else { LockExpired })
 }
 
 /// Bound acquisition only; run no action on expiry and release after normal return.
 @since("0.1.4")
 export fn withLockWithin[T](target: &Mutex, millis: Int, action: fn() -> T) -> Result[LockAttempt[T], SyncError] {
-  match lockWithin(target, millis) ? {
+  match lockWithin(target, millis)? {
     case LockExpired => Ok(LockExpired)
     case Acquired(_) => {
       let outcome = action()
-      unlock(target) ?
+      unlock(target)?
       Ok(Acquired(outcome))
     }
   }
@@ -125,11 +125,11 @@ export fn counter(start: Int) -> Counter { Counter{lock: mutex(), holder: cell(s
 /// and write the same number, losing an addition.
 export fn increment(target: &Counter, amount: Int) -> Result[Int, SyncError] {
   withLock(&target.lock, fn() -> Result[Int, SyncError] {
-      let held = get(&target.holder) ?
+      let held = get(&target.holder)?
       let next = held + amount
-      set(&target.holder, next) ?
+      set(&target.holder, next)?
       Ok(next)
-    }) ?
+    })?
 }
 
 /// What a counter holds.
@@ -257,18 +257,18 @@ export fn writeUnlock(target: &RwLock) -> Result[(), SyncError] {
 /// Run `action` while holding a shared read lock, always releasing it afterwards.
 @since("0.1.4")
 export fn withReadLock[T](target: &RwLock, action: fn() -> T) -> Result[T, SyncError] {
-  readLock(target) ?
+  readLock(target)?
   let answer = action()
-  readUnlock(target) ?
+  readUnlock(target)?
   Ok(answer)
 }
 
 /// Run `action` while holding an exclusive write lock, always releasing it afterwards.
 @since("0.1.4")
 export fn withWriteLock[T](target: &RwLock, action: fn() -> T) -> Result[T, SyncError] {
-  writeLock(target) ?
+  writeLock(target)?
   let answer = action()
-  writeUnlock(target) ?
+  writeUnlock(target)?
   Ok(answer)
 }
 

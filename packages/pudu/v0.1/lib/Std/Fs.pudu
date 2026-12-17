@@ -115,7 +115,7 @@ export fn temporaryFileIn(directory: Str, prefix: Str) -> Result[Str, FsError] {
 export fn temporaryDirectoryIn(parent: Str, prefix: Str) -> Result[Str, FsError] {
   var attempt = 0
   while attempt < NAME_ATTEMPTS {
-    let candidate = Path.join(parent, prefix + randomDigits() ?)
+    let candidate = Path.join(parent, prefix + randomDigits()?)
     match createDirectoryExclusive(candidate) {
       case Ok(_) => { return Ok(candidate) }
       case Err(message) =>
@@ -147,11 +147,11 @@ export fn withTemporaryDirectory[T](
   prefix: Str,
   action: fn(Str) -> Result[T, FsError]
 ) -> Result[T, FsError] {
-  let directory = temporaryDirectoryIn(Env.temporaryDirectory(), prefix) ?
+  let directory = temporaryDirectoryIn(Env.temporaryDirectory(), prefix)?
   let outcome = action(directory)
   let cleared = removeTree(directory)
-  let value = outcome ?
-  cleared ?
+  let value = outcome?
+  cleared?
   Ok(value)
 }
 
@@ -171,10 +171,10 @@ export fn withTemporaryDirectory[T](
 /// })
 /// ```
 export fn removeTree(path: Str) -> Result[(), FsError] {
-  let link = refused(pathIsSymbolicLink(path), path) ?
+  let link = refused(pathIsSymbolicLink(path), path)?
   if !link && directoryExists(path) {
-    let names = refused(listDirectory(path), path) ?
-    for name in names { removeTree(Path.join(path, name)) ? }
+    let names = refused(listDirectory(path), path)?
+    for name in names { removeTree(Path.join(path, name))? }
     refused(removeEmptyDirectory(path), path)
   } else {
     refused(removeFile(path), path)
@@ -200,7 +200,7 @@ export fn removeTree(path: Str) -> Result[(), FsError] {
 /// })
 /// ```
 export fn permissions(path: Str) -> Result[Permissions, FsError] {
-  let mask = refused(permissionsOf(path), path) ?
+  let mask = refused(permissionsOf(path), path)?
   Ok(Permissions {
       readable: mask % 2 == 1,
       writable: (mask / 2) % 2 == 1,
@@ -250,10 +250,10 @@ export fn setPermissions(path: Str, wanted: &Permissions) -> Result[(), FsError]
 /// })
 /// ```
 export fn metadata(path: Str) -> Result[Metadata, FsError] {
-  let link = refused(pathIsSymbolicLink(path), path) ?
+  let link = refused(pathIsSymbolicLink(path), path)?
   let directory = directoryExists(path)
-  let size = if directory { 0 } else { refused(fileSize(path), path) ? }
-  let allowed = permissions(path) ?
+  let size = if directory { 0 } else { refused(fileSize(path), path)? }
+  let allowed = permissions(path)?
   Ok(Metadata{size: size, isDirectory: directory, isSymbolicLink: link, permissions: allowed})
 }
 
@@ -321,8 +321,8 @@ export fn canonical(path: Str) -> Result[Str, FsError] {
 /// })
 /// ```
 export fn resolveInside(base: Str, path: Str) -> Result[Str, FsError] {
-  let realBase = canonical(base) ?
-  let realTarget = canonical(Path.resolve(base, path)) ?
+  let realBase = canonical(base)?
+  let realTarget = canonical(Path.resolve(base, path))?
   if Path.isInside(realBase, realTarget) { Ok(realTarget) } else { Err(OutsideBase(path)) }
 }
 
@@ -341,7 +341,7 @@ export type WalkEntry = { path: Str, depth: Int, isDirectory: Bool }
 /// `maxDepth` bound (`maxDepth < 0` means unlimited).
 @since("0.1.4")
 export fn walkDir(root: Str, maxDepth: Int) -> Result[Array[WalkEntry], FsError] {
-  let rootMeta = metadata(root) ?
+  let rootMeta = metadata(root)?
   if !rootMeta.isDirectory {
     return Ok([WalkEntry{path: root, depth: 0, isDirectory: false}])
   }
@@ -358,12 +358,12 @@ export fn walkDir(root: Str, maxDepth: Int) -> Result[Array[WalkEntry], FsError]
     let dirPath = current[0]
     let depth = current[1]
     if maxDepth >= 0 && depth >= maxDepth { continue }
-    let names = refused(listDirectory(dirPath), dirPath) ?
+    let names = refused(listDirectory(dirPath), dirPath)?
     let sorted = names.sortBy(|a: Str, b: Str| a < b)
     var subdirs: Array[(Str, Int)] = []
     for name in sorted {
       let childPath = Path.join(dirPath, name)
-      let childMeta = metadata(childPath) ?
+      let childMeta = metadata(childPath)?
       results = results.push(WalkEntry{path: childPath, depth: depth + 1, isDirectory: childMeta.isDirectory})
       if childMeta.isDirectory {
         if let Ok(realChild) = canonical(childPath) {
@@ -391,7 +391,7 @@ fn refused[T](outcome: Result[T, Str], path: Str) -> Result[T, FsError] {
 }
 
 fn randomDigits() -> Result[Str, FsError] {
-  let entropy = refused(secureRandomBytes(8), "") ?
+  let entropy = refused(secureRandomBytes(8), "")?
   var text = ""
   for octet in Bytes.toArray(&entropy) {
     let value = convertInteger[Int](octet)

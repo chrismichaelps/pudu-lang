@@ -70,9 +70,9 @@ export fn streamChunks(
   chunks: &Array[Bytes],
   millis: Int
 ) -> Result[(), Net.NetError] {
-  sendHead(connection, status, headers, millis) ?
+  sendHead(connection, status, headers, millis)?
   for chunk in chunks {
-    sendChunk(connection, &chunk, millis) ?
+    sendChunk(connection, &chunk, millis)?
   }
   finishChunked(connection, millis)
 }

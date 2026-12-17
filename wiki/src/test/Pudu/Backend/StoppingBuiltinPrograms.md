@@ -28,6 +28,11 @@ rather than compile.
 
 [[Backend Output Callable Programs]] · [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[Pudu Test Cabal Manifest]]
 
+## Grill Log
+
+- **Q:** Why compare runtime failures with the interpreter? **A:** A stopping builtin must fail the same way in both evaluators, so the failure text is compared with the interpreter's.
+- **Q:** Why are explicit stdout and stderr given? **A:** A stopping builtin writes its output before it stops, so the output up to the stop is part of the expected answer.
+
 ## Referenced by
 
 [[Native Stopping Builtins]] · [[src/Pudu/Backend/_MOC]]

@@ -86,6 +86,7 @@ formBoundType declared rigid (Located _ syntax) = case syntax of
     (Map.findWithDefault (NominalId Nothing (moduleNameText path)) (moduleNameText path) (declaredNames declared))
   UnitType -> UnitTypeValue
   InvalidType -> ErrorType
+  TemplateType _ -> ErrorType
  where
   form = formBoundType declared rigid
 
@@ -146,6 +147,7 @@ formTypeWith valuePosition declared rigid (Located typeSpan syntax) = case synta
       <*> formTypeWith valuePosition declared rigid result
   UnitType -> pure UnitTypeValue
   InvalidType -> pure ErrorType
+  TemplateType _ -> pure ErrorType
 
 {-| A type parameter stands for a type, not for a type constructor, so it
     cannot be applied to arguments.
@@ -466,6 +468,8 @@ collectOne owner declared (Located _ declaration) = case declaration of
                 Map.insert (moduleNameText owner <> "." <> name) entry
                   (Map.insert name entry (declaredAliases declared))
             }
+      ExtendedRecordDefinition _ _ -> pure declared
+      RefinedDefinition _ _ -> pure declared
       InvalidDefinition -> pure declared
   _ -> pure declared
 

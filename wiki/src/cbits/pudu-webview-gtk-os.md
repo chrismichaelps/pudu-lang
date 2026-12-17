@@ -2,7 +2,7 @@
 type: module
 path: "@root/packages/pudu/v0.1/cbits/pudu_webview_gtk_os.c"
 fidelity: Active
-grammar: "[[grammar/c11]]"
+grammar: "grammar/c11"
 aliases: [Pudu Webview GTK OS]
 ---
 # Pudu Webview GTK OS
@@ -21,7 +21,7 @@ Exports (declared in `pudu_webview_gtk.h`):
 - `int32_t pudu_gtk_os_command(pudu_field *fields, int count);`
 - `int32_t pudu_gtk_window_vibrancy(PuduWindow *owner, const char *kind);`
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why keep GTK OS integrations in a separate C unit? **A:** Matches the macOS (`pudu_webview_macos_os.m`) and Windows (`pudu_webview_win_os.cpp`) decomposition and keeps every translation unit well under 500 lines.
 - **Q:** Check the stock exec action? **A:** No: it is commonly `auth_admin_keep`, so a cached administrator authorization (or running as root) answers without challenging anyone. _Rejected:_ `org.freedesktop.policykit.exec`.
@@ -32,4 +32,8 @@ Exports (declared in `pudu_webview_gtk.h`):
 
 ## Dependencies and consumers
 
-[[Pudu Webview GTK Adapter]] · [[Pudu Webview GTK Header]] · [[Std Desktop System]] · [[Std Desktop Window]] · [[src/_MOC]]
+[[Pudu Webview GTK Adapter]] · Pudu Webview GTK Header · [[Std Desktop System]] · [[Std Desktop Window]] · [[src/_MOC]]
+
+## Referenced by
+
+[[src/cbits/_MOC]]

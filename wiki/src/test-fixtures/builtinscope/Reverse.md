@@ -10,7 +10,7 @@ aliases: [Builtin Scope Reverse]
 
 Load Table before ZGrid, aliased as Grid, and exercise both maps; main returns 0.
 
-## Resolved Grill Log
+## Grill Log
 
 Late-sorting ZGrid reverses traversal without defeating normal import formatting.
 

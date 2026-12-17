@@ -29,6 +29,7 @@ import Foreign.C.Types (CInt (..), CSize (..))
 import Foreign.Marshal.Alloc (allocaBytes)
 import Foreign.Ptr (FunPtr, Ptr, castPtrToFunPtr, nullPtr)
 import Pudu.Foreign.Crossing (ObjectiveCMethod (..))
+import Pudu.Foreign.Live (liveSymbol)
 import System.Info (arch, os)
 import System.IO.Unsafe (unsafePerformIO)
 
@@ -199,19 +200,19 @@ resolveSymbol library version symbol = do
   case Map.lookup key remembered of
     Just found -> pure (Right found)
     Nothing -> do
-      opened <- cachedLibrary library version
-      case opened of
+      live <- if library == "c" then liveSymbol symbol else pure Nothing
+      found <- maybe load (pure . Right) live
+      case found of
         Left problem -> pure (Left problem)
-        Right handle -> do
-          found <- findSymbol handle symbol
-          case found of
-            Left problem -> pure (Left problem)
-            Right address -> do
-              atomicModifyIORef' resolvedSymbols
-                (\table -> (Map.insert key address table, ()))
-              pure (Right address)
+        Right address -> do
+          atomicModifyIORef' resolvedSymbols
+            (\table -> (Map.insert key address table, ()))
+          pure (Right address)
  where
   key = (library, version, symbol)
+  load = do
+    opened <- cachedLibrary library version
+    either (pure . Left) (`findSymbol` symbol) opened
 
 objectiveCTargets :: MVar (Map.Map (Text, Maybe Text, ObjectiveCMethod) ForeignCallee)
 objectiveCTargets = unsafePerformIO (newMVar Map.empty)

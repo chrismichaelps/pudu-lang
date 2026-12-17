@@ -82,7 +82,7 @@ export fn accept(
   if let Some(cl) = Route.header(request, "content-length") {
     if cl.trim() != "0" { return Err(NotAnUpgrade) }
   }
-  originAllowed(request, permittedOrigins) ?
+  originAllowed(request, permittedOrigins)?
   let offered = Route.header(request, "sec-websocket-key")
   if let Some(key) = offered {
     Ok(

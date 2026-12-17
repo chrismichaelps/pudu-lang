@@ -42,6 +42,7 @@ serverProperties =
   , ("document highlight covers identifier occurrences", testHighlight)
   , ("semantic tokens classifies syntax and symbols", testSemanticTokens)
   , ("inlay hints show inferred types for bindings", testInlayHints)
+  , ("call assistance provides parameter inlay hints, token-aware signature help, and smart arg completion", testCallAssist)
   , ("the outline lists what the file declares", testSymbols)
   , ("completion offers every documented name", testCompletion)
   , ("completion follows pattern and type syntax", testSyntaxDirectedCompletion)
@@ -232,9 +233,67 @@ testInlayHints = do
             )
           ]
       hints = request "textDocument/inlayHint" rangeParam documents
+      labels = case hints of
+        Just (JsonArray items) -> [lbl | item <- items, Just (JsonText lbl) <- [lookupField "label" item]]
+        _ -> []
   pure $ conjoin
     [ counterexample "inlay hints returns array"
         (property (case hints of Just (JsonArray _) -> True; _ -> False))
+    , counterexample "call-site parameter hints include a: and b: for add(1, 2)"
+        (property ("a:" `elem` labels && "b:" `elem` labels))
+    ]
+
+testCallAssist :: IO Property
+testCallAssist = do
+  let sourceText =
+        Text.unlines
+          [ "module CallAssist"
+          , "import Std.Channel as Channel"
+          , ""
+          , "fn combine(label: Str, nums: Array[Int], count: Int) -> Int { count }"
+          , ""
+          , "fn probe(count: Int) -> Int {"
+          , "  let ch: Channel.Channel[Int] = Channel.channel(2)"
+          , "  let _ = Channel.send(&ch, 1)"
+          , "  let _ = combine(\"a, b\", [1, 2], count)"
+          , "  count"
+          , "}"
+          ]
+  documents <- opened sourceText
+  let rangeParam =
+        JsonObject
+          [ ("textDocument", JsonObject [("uri", JsonText uri)])
+          , ( "range"
+            , JsonObject
+                [ ("start", JsonObject [("line", JsonNumber 0), ("character", JsonNumber 0)])
+                , ("end", JsonObject [("line", JsonNumber 12), ("character", JsonNumber 0)])
+                ]
+            )
+          ]
+      hints = request "textDocument/inlayHint" rangeParam documents
+      hintLabels = case hints of
+        Just (JsonArray items) -> [lbl | item <- items, Just (JsonText lbl) <- [lookupField "label" item]]
+        _ -> []
+      -- Cursor inside `combine("a, b", [1, 2], count)` right at `count` (arg index 2, NOT miscounted by commas inside string/array)
+      sigCombine = request "textDocument/signatureHelp" (atPosition 8 35) documents
+      -- Cursor inside `Channel.send(&ch, 1)` right at `1` (arg index 1)
+      sigSend = request "textDocument/signatureHelp" (atPosition 7 28) documents
+      sendSigLabel = case sigSend >>= lookupField "signatures" of
+        Just (JsonArray (firstSig : _)) -> lookupField "label" firstSig >>= textOf
+        _ -> Nothing
+      -- Cursor inside `Channel.send(` right at `&ch` — smart arg completion suggests `&ch`
+      compSend = completionLabels (request "textDocument/completion" (atPosition 7 23) documents)
+  pure $ conjoin
+    [ counterexample "parameter inlay hint shown for literal/array args"
+        (property ("label:" `elem` hintLabels && "nums:" `elem` hintLabels))
+    , counterexample "parameter inlay hint suppressed when arg identifier matches parameter name"
+        (property ("count:" `notElem` hintLabels))
+    , counterexample "signatureHelp ignores commas inside string and array literals"
+        ((sigCombine >>= lookupField "activeParameter") === Just (JsonNumber 2))
+    , counterexample "signatureHelp shows imported Std.Channel parameter names"
+        (property (maybe False (Text.isInfixOf "target:") sendSigLabel))
+    , counterexample "smart arg completion synthesizes &ch for &Channel[Int] parameter"
+        (property ("&ch" `elem` compSend))
     ]
 
 {-| The editor sees exactly what `pudu check` prints, because it is the same

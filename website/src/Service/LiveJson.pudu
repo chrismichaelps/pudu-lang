@@ -30,7 +30,7 @@ export fn at(value: &Json.Json, path: &Array[Str]) -> Str {
 export fn items(value: &Json.Json) -> Array[Json.Json] { Option.unwrapOr(Json.asList(value), []) }
 
 export fn decoded(source: Option[Str]) -> Option[Json.Json] {
-  let body = source ?
+  let body = source?
   match Json.decode(body) {
     case Ok(held) => Some(held)
     case Err(_) => None

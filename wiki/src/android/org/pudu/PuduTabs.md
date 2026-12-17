@@ -21,6 +21,7 @@ static void show(int[] ids, String[] names, int[] counts, int[] routes, View[] b
 static boolean shown()
 static View top()
 static void close()
+static void repaint()
 ```
 
 ## Behavior
@@ -33,6 +34,7 @@ static void close()
 - The sheet is a `Dialog` over everything. The tab bar's sheet uses the same placement as the navigator's sheet, through `PuduNavigator.styled`, so it is sized like the navigator's sheet in each style. A same-id sheet with the same body and style is kept; a style change re-presents it. A changed sheet cancels the current dialog and shows the replacement. A dismissal of the current sheet ends it and sends DISMISSED with the route id as its tag. A dismissal of an earlier sheet is ignored.
 - `close` ends the tabs when a NAVIGATE or a ROOT replaces them. It cancels any sheet, unregisters the back callback, and clears the stacks. A pending SELECTED, POPPED or DISMISSED is unqueued by the routes before the tabs are closed.
 - The tabs and the single-stack navigator close each other. Showing tabs closes the navigator, and showing the navigator closes the tabs.
+- `repaint` applies the current colors through [[PuduChrome]] to the toolbar, every tab label and the shown sheet after a theme, appearance or system night change; newly shown ones are colored when they are made.
 
 ## Invariants
 
@@ -50,9 +52,9 @@ static void close()
 
 ## Dependencies and consumers
 
-Depends on `android.app.Dialog`, the toolbar and button views of the platform, `android.window.OnBackInvokedCallback` and `OnBackInvokedDispatcher` on API 33 and later, and the activity of [[PuduActivity]]. Called by [[PuduBridge]] after [[pudu-android-routes]] reads TABS. Program side: [[Std Mobile Navigation]] and [[Std Mobile Stream]].
+Depends on `android.app.Dialog`, the toolbar and button views of the platform, [[PuduChrome]] for their colors, `android.window.OnBackInvokedCallback` and `OnBackInvokedDispatcher` on API 33 and later, and the activity of [[PuduActivity]]. Called by [[PuduBridge]] after [[pudu-android-routes]] reads TABS. Program side: [[Std Mobile Navigation]] and [[Std Mobile Stream]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why titles only in the bottom bar? **A:** Android has no system symbol set that the program can name, so a symbol would need an asset per tab. The title alone is the one label every tab has.
 - **Q:** Why does back pop the selected stack and not leave the tabs? **A:** Back on a tab page is a pop inside that tab, the same as the up affordance. Leaving the application is the activity's own back, which runs only when no tab page can pop.

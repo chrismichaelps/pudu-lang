@@ -48,7 +48,6 @@ Depends on the shared runner in `Pudu.Compiler.Program.Common` and on the fixtur
 
 - **Q:** Why one spec for every mobile fixture? **A:** The fixtures share the same runner and the same exact-count contract, so one place states the expected count of each.
 - **Q:** Should the refusal tests filter lifecycle warnings? **A:** No; the fixtures do not accept the feature, so W3006 is the correct observable output and is asserted exactly.
-
 ## Services (#989)
 
 The fixture [[Uses Mobile Services]] (`test-fixtures/stdlib/UsesMobileServices.pudu`) expects 18 checks: the words of each of the eleven requests, the decoding of each of the seven events, and the refusal of a malformed POWERED and a malformed SENSED.
@@ -60,6 +59,16 @@ The fixture [[Uses Mobile Services]] (`test-fixtures/stdlib/UsesMobileServices.p
 ## System sheets (#994)
 
 `UsesMobileCompose` ([[Uses Mobile Compose]]) expects 7 checks.
+
+## Grill Log
+
+- **Q:** Is it enough that each collection module runs?
+  **A:** No. Every export is checked against a stated answer, because a result with the right shape but wrong contents would otherwise pass.
+- **Q:** How is the recency-ordered map checked?
+  **A:** As a sequence, not a set. The sample is built out of alphabetical order so a sorting map cannot pass, and a write to an existing key leaves it in place; only `touch` moves it.
+
+- **Q:** Why did the HashMap, Map, SortedMap and LinkedMap counts change?
+  **A:** Their fixtures gained checks for the entry operations; the expected counts are 53, 66, 53 and 49.
 
 ## Referenced by
 

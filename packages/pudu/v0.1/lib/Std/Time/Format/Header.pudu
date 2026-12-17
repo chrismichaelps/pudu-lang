@@ -101,9 +101,9 @@ export fn fieldsOf(text: Str) -> Result[Array[Int], Str] {
 fn fixedFields(text: Str) -> Option[Array[Int]] {
   if text.length() != 29 || !WEEKDAY_NAMES.contains(text.take(3)) { return None }
   if !marked(text, &[(3, ", "), (7, " "), (11, " "), (16, " "), (25, " GMT")]) { return None }
-  let month = MONTH_NUMBERS.get(text.slice(8, 11)) ?
-  let clock = clockAt(text, 17) ?
-  Some([digitsAt(text, 12, 4) ?, month, digitsAt(text, 5, 2) ?, clock[0], clock[1], clock[2]])
+  let month = MONTH_NUMBERS.get(text.slice(8, 11))?
+  let clock = clockAt(text, 17)?
+  Some([digitsAt(text, 12, 4)?, month, digitsAt(text, 5, 2)?, clock[0], clock[1], clock[2]])
 }
 
 fn obsoleteFields(text: Str, comma: Int) -> Option[Array[Int]] {
@@ -111,26 +111,26 @@ fn obsoleteFields(text: Str, comma: Int) -> Option[Array[Int]] {
   let rest = text.drop(comma)
   if rest.length() != 24 { return None }
   if !marked(rest, &[(0, ", "), (4, "-"), (8, "-"), (11, " "), (20, " GMT")]) { return None }
-  let month = MONTH_NUMBERS.get(rest.slice(5, 8)) ?
-  let short = digitsAt(rest, 9, 2) ?
+  let month = MONTH_NUMBERS.get(rest.slice(5, 8))?
+  let short = digitsAt(rest, 9, 2)?
   let year = if short < CENTURY_PIVOT { 2000 + short } else { 1900 + short }
-  let clock = clockAt(rest, 12) ?
-  Some([year, month, digitsAt(rest, 2, 2) ?, clock[0], clock[1], clock[2]])
+  let clock = clockAt(rest, 12)?
+  Some([year, month, digitsAt(rest, 2, 2)?, clock[0], clock[1], clock[2]])
 }
 
 fn asctimeFields(text: Str) -> Option[Array[Int]] {
   if text.length() != 24 || !WEEKDAY_NAMES.contains(text.take(3)) { return None }
   if !marked(text, &[(3, " "), (7, " "), (10, " "), (19, " ")]) { return None }
-  let month = MONTH_NUMBERS.get(text.slice(4, 7)) ?
-  let day = if text.slice(8, 9) == " " { digitsAt(text, 9, 1) ? } else { digitsAt(text, 8, 2) ? }
-  let clock = clockAt(text, 11) ?
-  Some([digitsAt(text, 20, 4) ?, month, day, clock[0], clock[1], clock[2]])
+  let month = MONTH_NUMBERS.get(text.slice(4, 7))?
+  let day = if text.slice(8, 9) == " " { digitsAt(text, 9, 1)? } else { digitsAt(text, 8, 2)? }
+  let clock = clockAt(text, 11)?
+  Some([digitsAt(text, 20, 4)?, month, day, clock[0], clock[1], clock[2]])
 }
 
 /// `HH:MM:SS` at a position, as three numbers.
 fn clockAt(text: Str, at: Int) -> Option[Array[Int]] {
   if !marked(text, &[(at + 2, ":"), (at + 5, ":")]) { return None }
-  Some([digitsAt(text, at, 2) ?, digitsAt(text, at + 3, 2) ?, digitsAt(text, at + 6, 2) ?])
+  Some([digitsAt(text, at, 2)?, digitsAt(text, at + 3, 2)?, digitsAt(text, at + 6, 2)?])
 }
 
 /// Whether each literal piece sits at its position.

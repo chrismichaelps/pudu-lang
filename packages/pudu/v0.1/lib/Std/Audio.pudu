@@ -3,6 +3,7 @@ module Std.Audio
 
 import Std.Buffer as Buffer
 import Std.Bytes as Bytes
+import Std.Math.Float as FMath
 import Std.Num {Integer}
 import Std.Option as Option
 
@@ -109,7 +110,7 @@ export fn format(sampleRate: Int, channels: Int) -> Result[Format, AudioError] {
 
 /// Silent audio of a whole number of frames.
 export fn silence(shape: &Format, frames: Int) -> Result[Pcm, AudioError] {
-  formatAdmitted(shape) ?
+  formatAdmitted(shape)?
   if frames < 0 {
     Err(NegativeFrames(frames))
   } else if frames > DEFAULT_SAMPLE_BUDGET / shape.channels {
@@ -122,7 +123,7 @@ export fn silence(shape: &Format, frames: Int) -> Result[Pcm, AudioError] {
 /// Audio from interleaved samples, refusing a partial frame or a sample that
 /// does not fit in 16 bits.
 export fn fromSamples(shape: &Format, values: Array[Int]) -> Result[Pcm, AudioError] {
-  formatAdmitted(shape) ?
+  formatAdmitted(shape)?
   let count = values.length()
   if count % shape.channels != 0 {
     Err(MisalignedSamples(count, shape.channels))
@@ -183,7 +184,7 @@ export fn sampleAt(source: &Pcm, frame: Int, channel: Int) -> Option[Int] {
 /// after hours of playback is exactly where it should be rather than where
 /// repeated binary fractions of a second drifted to.
 export fn seconds(shape: &Format, frames: Int) -> Result[Seconds, AudioError] {
-  formatAdmitted(shape) ?
+  formatAdmitted(shape)?
   if frames < 0 {
     Err(NegativeFrames(frames))
   } else {
@@ -194,7 +195,7 @@ export fn seconds(shape: &Format, frames: Int) -> Result[Seconds, AudioError] {
 
 /// The frame at a time given in seconds as a fraction, rounded down.
 export fn framesAt(shape: &Format, numerator: Int, denominator: Int) -> Result[Int, AudioError] {
-  formatAdmitted(shape) ?
+  formatAdmitted(shape)?
   if denominator <= 0 || numerator < 0 {
     Err(InvalidTime(numerator, denominator))
   } else {
@@ -213,7 +214,7 @@ export fn framesAt(shape: &Format, numerator: Int, denominator: Int) -> Result[I
 /// gain is symmetric for positive and negative samples and never wraps. Unity
 /// and zero gain touch no samples.
 export fn gain(source: &Pcm, amount: Int) -> Result[Pcm, AudioError] {
-  admitted(source) ?
+  admitted(source)?
   if amount < 0 || amount > MAX_GAIN {
     Err(InvalidGain(amount))
   } else if amount == UNITY_GAIN {
@@ -245,8 +246,8 @@ export fn gain(source: &Pcm, amount: Int) -> Result[Pcm, AudioError] {
 /// sound into a long bed keeps the bed's length; the bed's remaining bytes are
 /// carried without visiting their samples.
 export fn mix(first: &Pcm, second: &Pcm) -> Result[Pcm, AudioError] {
-  admitted(first) ?
-  admitted(second) ?
+  admitted(first)?
+  admitted(second)?
   if first.format != second.format {
     Err(FormatMismatch)
   } else {
@@ -279,7 +280,7 @@ export fn mix(first: &Pcm, second: &Pcm) -> Result[Pcm, AudioError] {
 /// This is the pull contract a render slice keeps: the caller receives the
 /// number of frames it asked for, never fewer, and the request is bounded.
 export fn slice(source: &Pcm, start: Int, frames: Int) -> Result[Pcm, AudioError] {
-  admitted(source) ?
+  admitted(source)?
   if start < 0 {
     Err(NegativeFrames(start))
   } else if frames < 0 {
@@ -300,8 +301,8 @@ export fn slice(source: &Pcm, start: Int, frames: Int) -> Result[Pcm, AudioError
 
 /// One stream followed by another of the same format.
 export fn append(first: &Pcm, second: &Pcm) -> Result[Pcm, AudioError] {
-  admitted(first) ?
-  admitted(second) ?
+  admitted(first)?
+  admitted(second)?
   let total = (Bytes.length(&first.data) + Bytes.length(&second.data)) / 2
   if first.format != second.format {
     Err(FormatMismatch)
@@ -317,7 +318,7 @@ export fn append(first: &Pcm, second: &Pcm) -> Result[Pcm, AudioError] {
 /// Forty-four header bytes followed by the sample bytes, with every size field
 /// derived from the samples so the document cannot disagree with itself.
 export fn encodeWav(source: &Pcm) -> Result[Bytes, AudioError] {
-  admitted(source) ?
+  admitted(source)?
   let channels = source.format.channels
   let dataBytes = Bytes.length(&source.data)
   Ok(Bytes.join(&[
@@ -371,7 +372,7 @@ export fn decodeWavWithin(document: &Bytes, maxSamples: Int) -> Result[Pcm, Audi
       let blockAlign = word16At(document, body + 12)
       let bits = word16At(document, body + 14)
       if tag != 1 || bits != 16 { return Err(UnsupportedWav(tag, bits)) }
-      let admittedShape = format(rate, channels) ?
+      let admittedShape = format(rate, channels)?
       if blockAlign != channels * 2 || byteRate != rate * channels * 2 {
         return Err(MalformedWav(InconsistentFormat))
       }
@@ -400,8 +401,8 @@ export fn decodeWavWithin(document: &Bytes, maxSamples: Int) -> Result[Pcm, Audi
 /// holds the last sample. Every host produces the same samples, and converting
 /// to the same rate returns the audio unchanged.
 export fn resample(source: &Pcm, sampleRate: Int) -> Result[Pcm, AudioError] {
-  admitted(source) ?
-  let target = format(sampleRate, source.format.channels) ?
+  admitted(source)?
+  let target = format(sampleRate, source.format.channels)?
   if sampleRate == source.format.sampleRate {
     Ok(*source)
   } else {
@@ -435,9 +436,9 @@ export fn resample(source: &Pcm, sampleRate: Int) -> Result[Pcm, AudioError] {
 
 /// Mono audio averaging every channel of each frame, rounded half away from zero.
 export fn downmix(source: &Pcm) -> Result[Pcm, AudioError] {
-  admitted(source) ?
+  admitted(source)?
   let channels = source.format.channels
-  let mono = format(source.format.sampleRate, 1) ?
+  let mono = format(source.format.sampleRate, 1)?
   if channels == 1 {
     Ok(*source)
   } else {
@@ -460,8 +461,8 @@ export fn downmix(source: &Pcm) -> Result[Pcm, AudioError] {
 
 /// Mono audio copied into every channel of a wider format.
 export fn upmix(source: &Pcm, channels: Int) -> Result[Pcm, AudioError] {
-  admitted(source) ?
-  let wide = format(source.format.sampleRate, channels) ?
+  admitted(source)?
+  let wide = format(source.format.sampleRate, channels)?
   if source.format.channels != 1 {
     Err(FormatMismatch)
   } else {
@@ -480,9 +481,9 @@ export fn upmix(source: &Pcm, channels: Int) -> Result[Pcm, AudioError] {
 /// Audio whose channel `k` is the source's channel `order[k]`, so channels are
 /// reordered, duplicated, or dropped by naming them.
 export fn remap(source: &Pcm, order: &Array[Int]) -> Result[Pcm, AudioError] {
-  admitted(source) ?
+  admitted(source)?
   let channels = source.format.channels
-  let shape = format(source.format.sampleRate, order.length()) ?
+  let shape = format(source.format.sampleRate, order.length())?
   for picked in order {
     if picked < 0 || picked >= channels { return Err(InvalidChannelMap(picked)) }
   }
@@ -505,12 +506,12 @@ fn roundedRatio(numerator: Int, denominator: Int) -> Int {
 }
 
 fn formatAdmitted(shape: &Format) -> Result[(), AudioError] {
-  format(shape.sampleRate, shape.channels) ?
+  format(shape.sampleRate, shape.channels)?
   Ok(())
 }
 
 fn admitted(source: &Pcm) -> Result[(), AudioError] {
-  formatAdmitted(&source.format) ?
+  formatAdmitted(&source.format)?
   let length = Bytes.length(&source.data)
   if length % (2 * source.format.channels) != 0 {
     Err(MisalignedSamples(length / 2, source.format.channels))
@@ -583,4 +584,312 @@ fn word32At(document: &Bytes, index: Int) -> Int {
 fn fourcc(document: &Bytes, index: Int, expected: Str) -> Bool {
   index + 4 <= Bytes.length(document) &&
   Bytes.slice(document, index, index + 4) == Bytes.fromText(expected)
+}
+
+fn floatToSample(v: Float) -> Int {
+  let clamped = FMath.clamp(v, -32768.0, 32767.0)
+  saturated(Option.unwrapOr(FMath.toInt(FMath.round(clamped)), 0))
+}
+
+/// Synthesize a pure sine wave at `frequencyHz` with peak `amplitude` (`0..32767`).
+@since("0.1.5")
+export fn sine(shape: &Format, frequencyHz: Float, amplitude: Int, frames: Int) -> Result[Pcm, AudioError] {
+  formatAdmitted(shape)?
+  if frames < 0 { return Err(NegativeFrames(frames)) }
+  if frames > DEFAULT_SAMPLE_BUDGET / shape.channels {
+    return Err(TooManySamples(frames * shape.channels, DEFAULT_SAMPLE_BUDGET))
+  }
+  let amp = FMath.fromInt(if amplitude < 0 { 0 } else if amplitude > 32767 { 32767 } else { amplitude })
+  let step = FMath.tau() * frequencyHz / FMath.fromInt(shape.sampleRate)
+  var out: Array[Int] = []
+  var i = 0
+  while i < frames {
+    let sample = floatToSample(FMath.sin(step * FMath.fromInt(i)) * amp)
+    var ch = 0
+    while ch < shape.channels {
+      out = out.push(sample)
+      ch = ch + 1
+    }
+    i = i + 1
+  }
+  fromSamples(shape, out)
+}
+
+/// Synthesize deterministic white noise with peak `amplitude` (`0..32767`) from `seed`.
+@since("0.1.5")
+export fn whiteNoise(shape: &Format, amplitude: Int, seed: Int, frames: Int) -> Result[Pcm, AudioError] {
+  formatAdmitted(shape)?
+  if frames < 0 { return Err(NegativeFrames(frames)) }
+  if frames > DEFAULT_SAMPLE_BUDGET / shape.channels {
+    return Err(TooManySamples(frames * shape.channels, DEFAULT_SAMPLE_BUDGET))
+  }
+  let amp = if amplitude < 0 { 0 } else if amplitude > 32767 { 32767 } else { amplitude }
+  var state = if seed == 0 { 0x5E3779B97F4A7C15 } else { seed }
+  let total = frames * shape.channels
+  var out: Array[Int] = []
+  var i = 0
+  while i < total {
+    state = state ^ (state << 13)
+    state = state ^ (state >> 7)
+    state = state ^ (state << 17)
+    let raw = ((state >> 16) & 65535) - 32768
+    out = out.push(saturated((raw * amp) / 32768))
+    i = i + 1
+  }
+  fromSamples(shape, out)
+}
+
+/// Peak absolute sample amplitude across all channels (`0..32768`).
+@since("0.1.5")
+export fn peak(source: &Pcm) -> Int {
+  let all = samples(source)
+  var best = 0
+  for s in all {
+    let mag = if s < 0 { 0 - s } else { s }
+    if mag > best { best = mag }
+  }
+  best
+}
+
+/// Root-mean-square loudness normalized to `0.0..1.0`.
+@since("0.1.5")
+export fn rms(source: &Pcm) -> Float {
+  let all = samples(source)
+  if all.length() == 0 { return 0.0 }
+  var sumSq = 0.0
+  for s in all {
+    let f = FMath.fromInt(s) / 32768.0
+    sumSq = sumSq + f * f
+  }
+  Option.unwrapOr(FMath.sqrt(sumSq / FMath.fromInt(all.length())), 0.0)
+}
+
+/// Scale `source` so its peak amplitude reaches `targetPeak` (`1..32767`).
+@since("0.1.5")
+export fn normalize(source: &Pcm, targetPeak: Int) -> Result[Pcm, AudioError] {
+  let curPeak = peak(source)
+  if curPeak == 0 || targetPeak <= 0 { return Ok(*source) }
+  let clampedTarget = if targetPeak > 32767 { 32767 } else { targetPeak }
+  let factor = FMath.fromInt(clampedTarget) / FMath.fromInt(curPeak)
+  let all = samples(source)
+  var out: Array[Int] = []
+  for s in all { out = out.push(floatToSample(FMath.fromInt(s) * factor)) }
+  fromSamples(&source.format, out)
+}
+
+/// Linear fade-in over the first `fadeFrames` frames.
+@since("0.1.5")
+export fn fadeIn(source: &Pcm, fadeFrames: Int) -> Result[Pcm, AudioError] {
+  if fadeFrames <= 0 { return Ok(*source) }
+  let ch = source.format.channels
+  let all = samples(source)
+  let totalFrames = all.length() / ch
+  var out: Array[Int] = []
+  var f = 0
+  while f < totalFrames {
+    let scale = if f < fadeFrames { FMath.fromInt(f) / FMath.fromInt(fadeFrames) } else { 1.0 }
+    var c = 0
+    while c < ch {
+      out = out.push(floatToSample(FMath.fromInt(all[f * ch + c]) * scale))
+      c = c + 1
+    }
+    f = f + 1
+  }
+  fromSamples(&source.format, out)
+}
+
+/// Linear fade-out over the last `fadeFrames` frames.
+@since("0.1.5")
+export fn fadeOut(source: &Pcm, fadeFrames: Int) -> Result[Pcm, AudioError] {
+  if fadeFrames <= 0 { return Ok(*source) }
+  let ch = source.format.channels
+  let all = samples(source)
+  let totalFrames = all.length() / ch
+  let startFade = if totalFrames > fadeFrames { totalFrames - fadeFrames } else { 0 }
+  var out: Array[Int] = []
+  var f = 0
+  while f < totalFrames {
+    let scale = if f >= startFade { FMath.fromInt(totalFrames - 1 - f) / FMath.fromInt(fadeFrames) } else { 1.0 }
+    var c = 0
+    while c < ch {
+      out = out.push(floatToSample(FMath.fromInt(all[f * ch + c]) * scale))
+      c = c + 1
+    }
+    f = f + 1
+  }
+  fromSamples(&source.format, out)
+}
+
+/// Apply an Attack-Decay-Sustain-Release amplitude envelope (`sustainGain` in Q15 `0..32768`).
+@since("0.1.5")
+export fn envelopeAdsr(
+  source: &Pcm,
+  attackFrames: Int,
+  decayFrames: Int,
+  sustainGain: Int,
+  releaseFrames: Int
+) -> Result[Pcm, AudioError] {
+  let ch = source.format.channels
+  let all = samples(source)
+  let totalFrames = all.length() / ch
+  let sus = FMath.clamp(FMath.fromInt(sustainGain) / 32768.0, 0.0, 1.0)
+  let relStart = if totalFrames > releaseFrames { totalFrames - releaseFrames } else { 0 }
+  var out: Array[Int] = []
+  var f = 0
+  while f < totalFrames {
+    var env = sus
+    if attackFrames > 0 && f < attackFrames {
+      env = FMath.fromInt(f) / FMath.fromInt(attackFrames)
+    } else if decayFrames > 0 && f < attackFrames + decayFrames {
+      let t = FMath.fromInt(f - attackFrames) / FMath.fromInt(decayFrames)
+      env = 1.0 - (1.0 - sus) * t
+    }
+    if releaseFrames > 0 && f >= relStart {
+      let rt = FMath.fromInt(totalFrames - 1 - f) / FMath.fromInt(releaseFrames)
+      env = env * FMath.clamp(rt, 0.0, 1.0)
+    }
+    var c = 0
+    while c < ch {
+      out = out.push(floatToSample(FMath.fromInt(all[f * ch + c]) * env))
+      c = c + 1
+    }
+    f = f + 1
+  }
+  fromSamples(&source.format, out)
+}
+
+/// Apply a Direct Form II Transposed 2nd-order IIR biquad filter independently to each channel.
+@since("0.1.5")
+export fn biquad(
+  source: &Pcm,
+  b0: Float,
+  b1: Float,
+  b2: Float,
+  a1: Float,
+  a2: Float
+) -> Result[Pcm, AudioError] {
+  let ch = source.format.channels
+  let all = samples(source)
+  let totalFrames = all.length() / ch
+  var out: Array[Int] = []
+  var i = 0
+  while i < all.length() {
+    out = out.push(0)
+    i = i + 1
+  }
+  var c = 0
+  while c < ch {
+    var z1 = 0.0
+    var z2 = 0.0
+    var f = 0
+    while f < totalFrames {
+      let idx = f * ch + c
+      let x = FMath.fromInt(all[idx])
+      let y = b0 * x + z1
+      z1 = b1 * x - a1 * y + z2
+      z2 = b2 * x - a2 * y
+      out = out.remove(idx).insert(idx, floatToSample(y))
+      f = f + 1
+    }
+    c = c + 1
+  }
+  fromSamples(&source.format, out)
+}
+
+/// 2nd-order resonant low-pass biquad filter at `cutoffHz` with quality factor `q`.
+@since("0.1.5")
+export fn lowPass(source: &Pcm, cutoffHz: Float, q: Float) -> Result[Pcm, AudioError] {
+  let sr = FMath.fromInt(source.format.sampleRate)
+  let freq = FMath.clamp(cutoffHz, 1.0, sr * 0.49)
+  let qq = if q <= 0.01 { 0.70710678 } else { q }
+  let w0 = FMath.tau() * freq / sr
+  let cosW = FMath.cos(w0)
+  let alpha = FMath.sin(w0) / (2.0 * qq)
+  let a0 = 1.0 + alpha
+  biquad(source, ((1.0 - cosW) * 0.5) / a0, (1.0 - cosW) / a0, ((1.0 - cosW) * 0.5) / a0, (-2.0 * cosW) / a0, (1.0 - alpha) / a0)
+}
+
+/// 2nd-order resonant high-pass biquad filter at `cutoffHz` with quality factor `q`.
+@since("0.1.5")
+export fn highPass(source: &Pcm, cutoffHz: Float, q: Float) -> Result[Pcm, AudioError] {
+  let sr = FMath.fromInt(source.format.sampleRate)
+  let freq = FMath.clamp(cutoffHz, 1.0, sr * 0.49)
+  let qq = if q <= 0.01 { 0.70710678 } else { q }
+  let w0 = FMath.tau() * freq / sr
+  let cosW = FMath.cos(w0)
+  let alpha = FMath.sin(w0) / (2.0 * qq)
+  let a0 = 1.0 + alpha
+  biquad(source, ((1.0 + cosW) * 0.5) / a0, (-(1.0 + cosW)) / a0, ((1.0 + cosW) * 0.5) / a0, (-2.0 * cosW) / a0, (1.0 - alpha) / a0)
+}
+
+/// 2nd-order band-pass biquad filter centered at `centerHz` with quality factor `q`.
+@since("0.1.5")
+export fn bandPass(source: &Pcm, centerHz: Float, q: Float) -> Result[Pcm, AudioError] {
+  let sr = FMath.fromInt(source.format.sampleRate)
+  let freq = FMath.clamp(centerHz, 1.0, sr * 0.49)
+  let qq = if q <= 0.01 { 0.70710678 } else { q }
+  let w0 = FMath.tau() * freq / sr
+  let cosW = FMath.cos(w0)
+  let alpha = FMath.sin(w0) / (2.0 * qq)
+  let a0 = 1.0 + alpha
+  biquad(source, alpha / a0, 0.0, (-alpha) / a0, (-2.0 * cosW) / a0, (1.0 - alpha) / a0)
+}
+
+/// Feedback delay / echo effect (`feedbackGain` and `wetGain` in Q15 `0..32768`).
+@since("0.1.5")
+export fn delay(source: &Pcm, delayFrames: Int, feedbackGain: Int, wetGain: Int) -> Result[Pcm, AudioError] {
+  if delayFrames <= 0 { return Ok(*source) }
+  let ch = source.format.channels
+  let all = samples(source)
+  let delaySamples = delayFrames * ch
+  let fb = FMath.clamp(FMath.fromInt(feedbackGain) / 32768.0, 0.0, 0.95)
+  let wet = FMath.clamp(FMath.fromInt(wetGain) / 32768.0, 0.0, 1.0)
+  var out: Array[Int] = []
+  var i = 0
+  while i < all.length() {
+    let dry = FMath.fromInt(all[i])
+    let delayed = if i >= delaySamples { FMath.fromInt(out[i - delaySamples]) } else { 0.0 }
+    out = out.push(floatToSample(dry + delayed * wet * fb + delayed * wet * (1.0 - fb)))
+    i = i + 1
+  }
+  fromSamples(&source.format, out)
+}
+
+/// Dynamic range compressor reducing peaks above `threshold` (`1..32767`) by `ratio` (`>= 1.0`).
+@since("0.1.5")
+export fn compress(source: &Pcm, threshold: Int, ratio: Float) -> Result[Pcm, AudioError] {
+  if threshold <= 0 || ratio <= 1.0 { return Ok(*source) }
+  let thr = FMath.fromInt(threshold)
+  let all = samples(source)
+  var out: Array[Int] = []
+  for s in all {
+    let x = FMath.fromInt(s)
+    let ax = FMath.abs(x)
+    if ax <= thr {
+      out = out.push(s)
+    } else {
+      let reduced = thr + (ax - thr) / ratio
+      out = out.push(floatToSample(if x < 0.0 { -reduced } else { reduced }))
+    }
+  }
+  fromSamples(&source.format, out)
+}
+
+/// Constant-power stereo panning (`position` in `-1.0` full left to `+1.0` full right).
+/// Requires a 2-channel stereo PCM buffer.
+@since("0.1.5")
+export fn pan(source: &Pcm, position: Float) -> Result[Pcm, AudioError] {
+  if source.format.channels != 2 { return Err(InvalidChannels(source.format.channels)) }
+  let angle = (FMath.clamp(position, -1.0, 1.0) + 1.0) * (FMath.pi() * 0.25)
+  let gainL = FMath.cos(angle)
+  let gainR = FMath.sin(angle)
+  let all = samples(source)
+  var out: Array[Int] = []
+  var i = 0
+  while i + 1 < all.length() {
+    out = out.push(floatToSample(FMath.fromInt(all[i]) * gainL))
+    out = out.push(floatToSample(FMath.fromInt(all[i + 1]) * gainR))
+    i = i + 2
+  }
+  fromSamples(&source.format, out)
 }

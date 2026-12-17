@@ -47,6 +47,15 @@ import Pudu.Eval.SystemSpec
   )
 import Pudu.Eval.LoopStepSpec (testLoopSteps)
 import Pudu.Eval.TextViewSpec (testTextView, testTextByteBoundary)
+import Pudu.Eval.SystemsApiSpec (testSystemsApiAbiAndGuards)
+import Pudu.Eval.VmDifferentialSpec
+  ( testVmAggregateDifferential
+  , testVmBytecodeVerifier
+  , testVmCallDifferential
+  , testVmEscapeBounds
+  , testVmFloatDifferential
+  , testVmIntDifferential
+  )
 import Pudu.Runtime.SeriesMapSpec (testSeriesMaps)
 
 evalProperties :: [(String, IO Property)]
@@ -86,4 +95,11 @@ evalProperties = namedSumProperties <>
   , ("runtime resource stores isolate concurrent evaluations", testResourceIsolation)
   , ("explicit disposal removes completed runtime resources", testResourceDisposal)
   , ("bounded channel waits preserve atomic admission and timer lifetime", testChannelWait)
+  , ("VM integer JIT matches Tier-1 interpreter across random verified programs", testVmIntDifferential)
+  , ("VM float64 JIT matches Tier-1 interpreter across IEEE-754 edge cases", testVmFloatDifferential)
+  , ("VM aggregate JIT matches Tier-1 interpreter across array and record bounds", testVmAggregateDifferential)
+  , ("VM recursive call JIT matches Tier-1 interpreter with memoization", testVmCallDifferential)
+  , ("VM bytecode verifier rejects malformed opcodes registers targets and immediates", testVmBytecodeVerifier)
+  , ("VM HTML and JSON escapers never write past destination capacity", testVmEscapeBounds)
+  , ("native systems shim preserves target C ABI, overflow checks, MMIO alignment, and atomics", testSystemsApiAbiAndGuards)
   ]

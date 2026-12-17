@@ -28,7 +28,7 @@ export fn page(siteUrl: Str) -> Html.Html {
             H.span().says(".")
           ]),
         H.h2().says("Where Pudu stands"),
-        H.p().says("Pudu is pre-release, at version 0.1.4. Programs can be interpreted or built natively, dependencies are GitHub packages or local directories, and the language and its standard library may still change before 1.0. macOS, Linux x86-64, and Windows x86-64 are tested."),
+        H.p().says("Pudu is pre-release, at version 0.1.5. Programs run on a bytecode virtual machine with a just-in-time compiler or are built natively, dependencies are GitHub packages or local directories, and the language and its standard library may still change before 1.0. macOS, Linux x86-64, and Windows x86-64 are tested."),
         H.h2().says("Why Haskell matters"),
         H.p().holding([
             H.a().href(Constants.HASKELL_URL).at("rel", "external noopener noreferrer").says("Haskell"),

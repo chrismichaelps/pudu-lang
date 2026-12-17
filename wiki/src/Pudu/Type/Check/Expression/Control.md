@@ -55,7 +55,7 @@ literalIndex :: Located Expression -> Maybe Integer
 
 ### Linkage
 
-- **Requires:** [[Type Env]], [[Type Unify]], [[Type Value]], [[Type Formation]], [[Type Check Pattern]], [[Frontend Syntax Tree]].
+- **Requires:** [[Type Env]], [[Type Unify]], [[Type Value]], [[Type Formation]], [[Type Check Pattern]], Frontend Syntax Tree.
 - **Consumed by:** [[Type Check Expression]].
 
 ## Algorithm

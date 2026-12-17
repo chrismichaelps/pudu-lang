@@ -46,19 +46,19 @@ export fn at(result: &Driver.Rows, row: Int, column: Int) -> Result[Driver.Value
 
 /// The value in a named column of a row, whatever its kind.
 export fn value(result: &Driver.Rows, row: Int, name: Str) -> Result[Driver.Value, RowError] {
-  at(result, row, indexOf(result, name) ?)
+  at(result, row, indexOf(result, name)?)
 }
 
 /// None means a present SQL NULL, never a missing column or malformed row.
 export fn nullable(result: &Driver.Rows, row: Int, name: Str) -> Result[Option[Driver.Value], RowError] {
-  match value(result, row, name) ? {
+  match value(result, row, name)? {
     case Driver.NullValue => Ok(None)
     case held => Ok(Some(held))
   }
 }
 
 fn required(result: &Driver.Rows, row: Int, name: Str) -> Result[Driver.Value, RowError] {
-  match value(result, row, name) ? {
+  match value(result, row, name)? {
     case Driver.NullValue => Err(NullColumn(name))
     case held => Ok(held)
   }
@@ -66,7 +66,7 @@ fn required(result: &Driver.Rows, row: Int, name: Str) -> Result[Driver.Value, R
 
 /// A named column read as text. A null is an error, not an empty string.
 export fn text(result: &Driver.Rows, row: Int, name: Str) -> Result[Str, RowError] {
-  match required(result, row, name) ? {
+  match required(result, row, name)? {
     case Driver.TextValue(held) => Ok(held)
     case _ => Err(WrongKind(name, "text"))
   }
@@ -74,7 +74,7 @@ export fn text(result: &Driver.Rows, row: Int, name: Str) -> Result[Str, RowErro
 
 /// A named column read as a whole number.
 export fn integer(result: &Driver.Rows, row: Int, name: Str) -> Result[Int64, RowError] {
-  match required(result, row, name) ? {
+  match required(result, row, name)? {
     case Driver.IntegerValue(held) => Ok(held)
     case _ => Err(WrongKind(name, "Int64"))
   }
@@ -82,7 +82,7 @@ export fn integer(result: &Driver.Rows, row: Int, name: Str) -> Result[Int64, Ro
 
 /// A named column read as an exact decimal.
 export fn decimal(result: &Driver.Rows, row: Int, name: Str) -> Result[Decimal, RowError] {
-  match required(result, row, name) ? {
+  match required(result, row, name)? {
     case Driver.DecimalValue(held) => Ok(held)
     case _ => Err(WrongKind(name, "Decimal"))
   }
@@ -90,7 +90,7 @@ export fn decimal(result: &Driver.Rows, row: Int, name: Str) -> Result[Decimal, 
 
 /// A named column read as a binary floating number.
 export fn real(result: &Driver.Rows, row: Int, name: Str) -> Result[Float64, RowError] {
-  match required(result, row, name) ? {
+  match required(result, row, name)? {
     case Driver.RealValue(held) => Ok(held)
     case _ => Err(WrongKind(name, "Float64"))
   }
@@ -98,7 +98,7 @@ export fn real(result: &Driver.Rows, row: Int, name: Str) -> Result[Float64, Row
 
 /// A named column read as a truth value.
 export fn truth(result: &Driver.Rows, row: Int, name: Str) -> Result[Bool, RowError] {
-  match required(result, row, name) ? {
+  match required(result, row, name)? {
     case Driver.BooleanValue(held) => Ok(held)
     case _ => Err(WrongKind(name, "Bool"))
   }
@@ -106,7 +106,7 @@ export fn truth(result: &Driver.Rows, row: Int, name: Str) -> Result[Bool, RowEr
 
 /// A named column read as raw bytes.
 export fn bytes(result: &Driver.Rows, row: Int, name: Str) -> Result[Bytes, RowError] {
-  match required(result, row, name) ? {
+  match required(result, row, name)? {
     case Driver.BytesValue(held) => Ok(held)
     case _ => Err(WrongKind(name, "Bytes"))
   }
@@ -117,7 +117,7 @@ export fn map[T](result: &Driver.Rows, mapper: Mapper[T]) -> Result[Array[T], Ro
   var mapped: Array[T] = []
   var index = 0
   while index < result.rows.length() {
-    mapped = mapped.push(mapper(*result, index) ?)
+    mapped = mapped.push(mapper(*result, index)?)
     index = index + 1
   }
   Ok(mapped)
@@ -136,7 +136,7 @@ export fn optional[T](result: &Driver.Rows, mapper: Mapper[T]) -> Result[Option[
   let count = result.rows.length()
   if count == 0 { return Ok(None) }
   if count > 1 { return Err(TooManyRows(count)) }
-  Ok(Some(mapper(*result, 0) ?))
+  Ok(Some(mapper(*result, 0)?))
 }
 
 /// A type one named column of a row reads as, through the strict readers
@@ -158,7 +158,7 @@ impl Column for Int64 {
 /// A platform integer reads a whole-number column it can hold.
 impl Column for Int {
   fn fromColumn(rows: &Driver.Rows, row: Int, name: Str) -> Result[Self, RowError] {
-    match convertInteger[Int](integer(rows, row, name) ?) {
+    match convertInteger[Int](integer(rows, row, name)?) {
       case Some(held) => Ok(held)
       case None => Err(WrongKind(name, "Int"))
     }
@@ -184,9 +184,9 @@ impl Column for Bytes {
 /// A null column is `None`; anything else must read as the content.
 impl [A: Column] Column for Option[A] {
   fn fromColumn(rows: &Driver.Rows, row: Int, name: Str) -> Result[Self, RowError] {
-    match nullable(rows, row, name) ? {
+    match nullable(rows, row, name)? {
       case None => Ok(None)
-      case Some(_) => Ok(Some(A.fromColumn(rows, row, name) ?))
+      case Some(_) => Ok(Some(A.fromColumn(rows, row, name)?))
     }
   }
 }

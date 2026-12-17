@@ -4,6 +4,7 @@ module Pudu.Backend.TargetSpec (backendTargetProperties) where
 
 import Pudu.Backend.Identity (defaultIdentity)
 import Control.Exception (bracket)
+import qualified Data.ByteString.Char8 as Char8
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -12,6 +13,7 @@ import Pudu.Backend.Emit (EmittedUnit (..), EntryForm (..), emitUnit)
 import Pudu.Backend.Target (NativeTarget, TargetRefusal (..), nativeTargetNamed, nativeTargetNames, targetRefusals)
 import Pudu.Backend.Toolchain (ToolchainFailure (..))
 import Pudu.Backend.Toolchain.Android (packageLinkFlags, packageManifest)
+import Pudu.Backend.Toolchain.HostSources (sqliteSourceMarker, sysSourceMarker)
 import Pudu.Backend.Toolchain.Library (LibraryProducts (..), LibraryRequest (..), compileLibrary)
 import Pudu.Compiler.Frame (lowerFrames)
 import Pudu.Compiler.Lower (LowerResult (..), lowerProgram, programNativeModules)
@@ -34,6 +36,7 @@ backendTargetProperties =
   , ("mobile SDK discovery diagnoses absence without publishing", once <$> sdkFailures)
   , ("mobile TLS requests each target provider before publishing", once <$> missingTlsProvider)
   , ("mobile Apple SDK builds export only the host entry on both slices", once <$> appleArchives)
+  , ("mobile libraries carry the shims their program selects and no other", once <$> shimArchives)
   , ("Android release packages are neither debuggable nor marked for self-tests", pure (once androidTestBuilds))
   ]
 
@@ -214,6 +217,36 @@ checkAppleArchive xcrun (name, sdk, platform) = do
                 , counterexample info (any ((== ["platform", platform]) . words) (lines info) === True)
                 ]
     _ -> putStrLn ("SKIP Apple archive: " <> sdk <> " SDK unavailable") >> pure (property True)
+
+{-| Every target whose SDK is present builds a unit that selects each shim, and
+    the archive lists the selected objects as members. -}
+shimArchives :: IO Property
+shimArchives = conjoin <$> traverse checkTarget nativeTargetNames
+ where
+  selections =
+    [ ([], [])
+    , ([sqliteSourceMarker], ["pudu_sqlite.o"])
+    , ([sysSourceMarker], ["pudu_sys.o"])
+    , ([sqliteSourceMarker, sysSourceMarker], ["pudu_sqlite.o", "pudu_sys.o"])
+    ]
+  checkTarget name = case nativeTargetNamed name of
+    Nothing -> pure (counterexample ("missing target " <> show name) False)
+    Just target -> conjoin <$> traverse (checkSelection name target) selections
+  checkSelection name target (markers, expected) = withSystemTempDirectory "pudu-mobile-shims" $ \root -> do
+    let archive = root </> "libMain.a"
+        unit = Text.unlines (markers <> ["int pudu_program_run(void);", "int pudu_program_run(void) { return 0; }"])
+    built <- compileLibrary (LibraryRequest unit archive target [])
+    case built of
+      Left (ToolchainSdkMissing _ _) -> do
+        putStrLn ("SKIP shims: " <> Text.unpack name <> " SDK unavailable")
+        pure (property True)
+      Left problem -> pure (counterexample (show (name, problem)) False)
+      Right products -> do
+        contents <- Char8.readFile archive
+        pure $ counterexample (Text.unpack name) $ conjoin
+          [ libraryWarnings products === ""
+          , [member | member <- ["pudu_sqlite.o", "pudu_sys.o"], Char8.pack member `Char8.isInfixOf` contents] === expected
+          ]
 
 withEnvironment :: String -> Maybe String -> IO a -> IO a
 withEnvironment name value action =

@@ -43,7 +43,7 @@ export fn find(db: &Database.Database, reader: Str, id: Int) -> Result[Option[Po
     db,
     withCounts(" WHERE p.id = ?"),
       &[Driver.TextValue(reader), Driver.IntegerValue(big(id))]
-  ) ?
+  )?
   if found.length() == 0 { Ok(None) } else { Ok(Some(found[0])) }
 }
 
@@ -65,7 +65,7 @@ export fn add(db: &Database.Database, author: Str, body: Str, at: Int) -> Result
     case Ok(held) => Option.unwrapOr(convertInteger[Int](held), 0)
     case Err(_) => { return Err(PostError{message: "the post was written and its identifier could not be read"}) }
   }
-  match find(db, author, id) ? {
+  match find(db, author, id)? {
     case None => Err(PostError{message: "the post was written and could not be read back"})
     case Some(post) => Ok(post)
   }
@@ -73,7 +73,7 @@ export fn add(db: &Database.Database, author: Str, body: Str, at: Int) -> Result
 
 /// Remove a post, and say whether there was one to remove.
 export fn remove(db: &Database.Database, id: Int) -> Result[Bool, PostError] {
-  let existing = find(db, "", id) ?
+  let existing = find(db, "", id)?
   match existing {
     case None => Ok(false)
     case Some(_) => {
@@ -85,8 +85,8 @@ export fn remove(db: &Database.Database, id: Int) -> Result[Bool, PostError] {
       // first would leave a post whose approvals and replies are already gone.
       let key = [Driver.IntegerValue(big(id))]
       let removed = Database.transaction(db, fn(open: Driver.Tx) -> Result[Driver.Rows, Driver.Error] {
-          let _approvals = Driver.ask(&open, "DELETE FROM approval WHERE post = ?", &key) ?
-          let _comments = Driver.ask(&open, "DELETE FROM comment WHERE post = ?", &key) ?
+          let _approvals = Driver.ask(&open, "DELETE FROM approval WHERE post = ?", &key)?
+          let _comments = Driver.ask(&open, "DELETE FROM comment WHERE post = ?", &key)?
           Driver.ask(&open, "DELETE FROM post WHERE id = ?", &key)
         })
       match removed {
@@ -119,13 +119,13 @@ fn read(db: &Database.Database, sql: Str, values: &Array[Driver.Value]) -> Resul
       let mapped = Row.map(&rows, fn(found: Driver.Rows, index: Int) -> Result[Post, Row.RowError] {
           Ok(
             Post {
-              id: small(Row.integer(&found, index, "id") ?),
-              author: Row.text(&found, index, "author") ?,
-              body: Row.text(&found, index, "body") ?,
-              written: small(Row.integer(&found, index, "written") ?),
-              approvals: small(Row.integer(&found, index, "approvals") ?),
-              replies: small(Row.integer(&found, index, "replies") ?),
-              approvedByReader: small(Row.integer(&found, index, "mine") ?) > 0
+              id: small(Row.integer(&found, index, "id")?),
+              author: Row.text(&found, index, "author")?,
+              body: Row.text(&found, index, "body")?,
+              written: small(Row.integer(&found, index, "written")?),
+              approvals: small(Row.integer(&found, index, "approvals")?),
+              replies: small(Row.integer(&found, index, "replies")?),
+              approvedByReader: small(Row.integer(&found, index, "mine")?) > 0
             }
           )
         })

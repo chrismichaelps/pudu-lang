@@ -24,6 +24,11 @@ compiled evaluator; healthy programs also run under counted allocation.
 
 [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[Pudu Test Cabal Manifest]]
 
+## Grill Log
+
+- **Q:** Why include literals past 128 bits? **A:** Values past the machine word width exercise the multi-word path that narrow values never reach.
+- **Q:** Why cover every operator on mixed signs? **A:** Sign handling differs per operator, so each one is run with both signs.
+
 ## Referenced by
 
 [[Native BigInt]] · [[src/Pudu/Backend/_MOC]]

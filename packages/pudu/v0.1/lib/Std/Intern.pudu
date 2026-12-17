@@ -17,8 +17,8 @@ export fn resolve(pool: &Pool, id: Int) -> Option[Str] {
 
 /// Look up a spelling and check that the indexed ID still names that spelling.
 export fn lookup(pool: &Pool, spelling: Str) -> Option[Int] {
-  let id = pool.indices.get(spelling) ?
-  let held = resolve(pool, id) ?
+  let id = pool.indices.get(spelling)?
+  let held = resolve(pool, id)?
   if held == spelling { Some(id) } else { None }
 }
 

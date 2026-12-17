@@ -11,3 +11,7 @@ Controls holding and smoothly dismissing the native launch splash overlay over `
 
 - **Q:** What happens if `hide` is called when no splash overlay is active?
   **A:** Resolved. Both hosts treat `hide` as an idempotent no-op when already hidden.
+
+## Referenced by
+
+[[src/Std/_MOC]]

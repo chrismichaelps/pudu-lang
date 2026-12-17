@@ -2,7 +2,7 @@
 module Pudu.Backend.Runtime.Host.Foreign (hostForeignParts, foreignLoaderMarker) where
 
 import Data.Text (Text)
-import Pudu.Backend.Toolchain.HostSources (loaderSourceLines, sqliteSourceMarker)
+import Pudu.Backend.Toolchain.HostSources (loaderSourceLines, sqliteSourceMarker, sysConstantLines, sysSourceMarker)
 
 {-| The line whose presence in a program's C says the program needs the dynamic loader. -}
 foreignLoaderMarker :: Text
@@ -18,6 +18,15 @@ hostForeignParts =
       , "#define PUDU_HOST_SQLITE 1"
       , "void *pudu_sqlite_symbol(const char *name);"
       , "static char pudu_foreign_sqlite_module;"
+      ])
+  , ("host_sys_constants", [], sysConstantLines)
+  , ("host_foreign_sys", [],
+      [ sysSourceMarker
+      , "/* The native systems shim is built into the program, as it is into"
+      , "   the interpreter, and answers its own symbols. */"
+      , "#define PUDU_HOST_SYS 1"
+      , "void *pudu_sys_symbol(const char *name);"
+      , "static char pudu_foreign_sys_module;"
       ])
   , ("host_foreign", ["fail", "memory_failure", "host_math"],
       [foreignLoaderMarker] <> loaderSourceLines <>
@@ -65,6 +74,9 @@ hostForeignParts =
       , "  void *handle;"
       , "#ifdef PUDU_HOST_SQLITE"
       , "  if (strcmp(library, \"pudu_sqlite\") == 0) return &pudu_foreign_sqlite_module;"
+      , "#endif"
+      , "#ifdef PUDU_HOST_SYS"
+      , "  if (strcmp(library, \"pudu_sys\") == 0) return &pudu_foreign_sys_module;"
       , "#endif"
       , "  if (strcmp(library, \"c\") == 0) {"
       , "    handle = pudu_loader_open(NULL, 0);"
@@ -143,11 +155,14 @@ hostForeignParts =
       , "  function = pudu_foreign_cached(cache);"
       , "  if (function == NULL) {"
       , "    void *handle = pudu_foreign_module(site, library, version, symbol, producer);"
+      , "    void *address = NULL;"
       , "#ifdef PUDU_HOST_SQLITE"
-      , "    void *address = handle == &pudu_foreign_sqlite_module ? pudu_sqlite_symbol(symbol) : pudu_loader_symbol(handle, symbol);"
-      , "#else"
-      , "    void *address = pudu_loader_symbol(handle, symbol);"
+      , "    if (handle == &pudu_foreign_sqlite_module) address = pudu_sqlite_symbol(symbol);"
       , "#endif"
+      , "#ifdef PUDU_HOST_SYS"
+      , "    if (address == NULL && handle == &pudu_foreign_sys_module) address = pudu_sys_symbol(symbol);"
+      , "#endif"
+      , "    if (address == NULL) address = pudu_loader_symbol(handle, symbol);"
       , "    if (address == NULL) {"
       , "      char problem[600];"
       , "      snprintf(problem, sizeof problem, \"the library exports no %s\", symbol);"

@@ -141,15 +141,15 @@ fn forged() -> Int {
 }
 
 fn blank() -> Result[Canvas.Surface, Canvas.CanvasError] {
-  let drawing = Canvas.canvas(200, 104, Canvas.rgb(240u8, 240u8, 240u8)) ?
+  let drawing = Canvas.canvas(200, 104, Canvas.rgb(240u8, 240u8, 240u8))?
   Canvas.render(&drawing)
 }
 
 /// Opens a real window, exposes the form, and reads back what the platform
 /// reports: the same nodes with the platform's roles, names, frames, and focus.
 fn live(layout: &Layout.Layout) -> Result[Int, Desktop.DesktopError] {
-  let plan = Desktop.plan("Pudu Accessibility", 200, 104, false, 20800) ?
-  let session = Desktop.open(&plan) ?
+  let plan = Desktop.plan("Pudu Accessibility", 200, 104, false, 20800)?
+  let session = Desktop.open(&plan)?
   var held = 0
   if let Ok(frame) = blank() {
     let _shown = Desktop.present(&session, &frame)
@@ -172,7 +172,7 @@ fn live(layout: &Layout.Layout) -> Result[Int, Desktop.DesktopError] {
       if same { held = held + 1 }
     }
   }
-  Desktop.close(&session) ?
+  Desktop.close(&session)?
   Ok(held)
 }
 

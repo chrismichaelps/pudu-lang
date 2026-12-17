@@ -48,7 +48,7 @@ The header handles one instruction of [[Std Mobile Stream]]: MATERIAL (26), and 
 
 Depends on UIKit and, when the SDK declares iOS 26, on the glass effect of UIKit. Included by [[iOS Host Adapter]]. Its instruction is encoded by [[Std Mobile Stream]] and its node is placed by [[Std Mobile View]] through the `Surfaced` wrapper. Staged by [[Backend Toolchain App]] and listed in [[Native Toolchain Host Sources]]. The self-test is run by [[iOS Simulator Run]] through [[Native Glass Example]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why fall back to blur instead of refusing? **A:** Glass and blur are the same capability, a material behind content; an older system degrades appearance, not function. A material the host cannot realize at all is a defect, never a silent no-op.
 - **Q:** Why both gates? **A:** The build-time gate keeps an older SDK compiling; the run-time gate keeps an app built with the new SDK working on older systems.

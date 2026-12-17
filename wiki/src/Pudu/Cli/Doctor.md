@@ -15,11 +15,12 @@ aliases: [Pudu CLI Doctor]
 
 Own `pudu doctor --native`: one report of the native platform state, from the ledger
 ([[Backend Ledger]]) and the installed tools ([[Backend Toolchain Probe]]). The entry
-returns the report and its exit status; the executable prints and exits.
+prints the report. `doctorReport` is the pure function that builds its lines and says whether they pass.
 
 ```haskell
-doctorNative :: [Text] -> IO DoctorRun
-data DoctorRun = DoctorRun { doctorLines :: ![Text], doctorStatus :: !Int }
+runDoctor :: [String] -> IO ()
+doctorReport :: Ledger -> Day -> DoctorFacts -> ([Text], Bool)
+data DoctorFacts = DoctorFacts { factsDevice :: !(Either Text Installed), factsSimulator :: !(Either Text Installed), factsInventory :: !(Either Text Inventory) }
 ```
 
 The only accepted argument is `--native`. Any other argument list prints usage and exits 2.
@@ -39,7 +40,7 @@ The report prints one line per item, each finding with its code:
 
 - The report is built from [[Backend Ledger]]'s `assess` for the device purpose and the
   simulator purpose, so the doctor and the builds never disagree.
-- Findings from `assess` print with the codes of [[Diagnostic Native]]: `E6009`, `E6010`,
+- Findings from `assess` print with the codes of Diagnostic Native: `E6009`, `E6010`,
   `W6011`, `W6012`.
 - The exit status is 1 when any finding refuses a Development build, or when no Xcode is
   found. Otherwise it is 0. A warning never raises the status.
@@ -55,10 +56,12 @@ The report prints one line per item, each finding with its code:
 
 ## Dependencies and consumers
 
-[[Backend Ledger]], [[Backend Toolchain Probe]], [[Diagnostic Native]], [[Pudu CLI]].
+[[Backend Ledger]], [[Backend Toolchain Probe]], Diagnostic Native, [[Pudu CLI]].
 The assessment it prints is tested by [[Backend Ledger Spec]].
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does the doctor report only what blocks a build? **A:** No. It shows the whole native state, so a toolchain upgrade or a new platform release is judged before a release.
 
 - **Q:** Why a doctor command when builds already check? **A:** A build reports only what
   blocks it; the doctor shows the whole state before a release or a toolchain upgrade.

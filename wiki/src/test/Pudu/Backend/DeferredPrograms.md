@@ -27,7 +27,7 @@ conformance evidence. Test checked result overflows,
 division/shift refusals and exact source geometry through the existing native
 failure harness. Keep the oracle unchanged; invalid source is a test failure.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Remove refusals and count admission alone as success? **A:** No; actual native output/status must equal tree execution and independent expected results.
 - **Q:** Reuse production formulas for expected output? **A:** No; explicit mathematical values are the oracle alongside interpreted execution.

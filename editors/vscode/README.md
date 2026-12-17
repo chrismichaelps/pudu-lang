@@ -40,10 +40,11 @@ saturating forms, which are three different operators and read as three.
 Inside a string, an interpolation's `{expression}` is coloured as the code it
 is, braces and all, while `\{` and `\}` stay escapes of the text around it.
 
-`derive` and `derives` are coloured as keywords where a declaration uses them
-and nowhere else, since both stay ordinary names elsewhere. An `@name` before a
+`derive`, `derives`, and `attribute` are coloured as keywords where a declaration uses them
+and nowhere else, since they stay ordinary names elsewhere. An `@name` before a
 loop or after `break` and `continue` is a label; any other `@name`, such as
-`@json("id")`, is an attribute.
+`@json("id")` or `@since("0.1.0")`, is an attribute. Both `///` and `/** ... */`
+documentation comments are scoped separately from ordinary comments.
 
 ## Implementing a trait
 
@@ -85,11 +86,11 @@ it is filled in.
 | Feature | Comes from |
 |---|---|
 | Diagnostics as you type | the ordinary compile — same codes, spans, and help as `pudu check` |
-| Hover | the signature the checker *inferred*, plus the doc comment; an imported name shows its module's documentation |
+| Hover | the signature the checker *inferred*, plus the doc comment with its `@param`, `@returns`, `@field`, `@throws`, `@example`, and `@see` tags laid out as sections; an imported name shows its module's documentation |
 | Go to definition | the resolver's symbol identity, into the imported module's file for an imported name or an import path |
 | References, rename, highlights | the resolver's symbol identity, never spelling |
 | Completion | members of the receiver's type, a module's exports after `Q.`, whole module paths and selections in imports, a match arm's variants, a record literal's unset fields, and the names in scope |
-| Signature help | the called function's parameters, with the active one marked |
+| Signature help | the called function's parameters, with the active one marked and its `@param` text shown |
 | Inlay hints | the types the checker inferred for bindings |
 | Semantic tokens | the lexer and resolver, so a name is coloured by what it is |
 | Outline, breadcrumbs, workspace symbols | every documented declaration, with its signature |
@@ -109,8 +110,10 @@ is offered there until asked for.
 
 - **Pudu: Restart Language Server** stops the running server and starts the
   configured one — what you want after rebuilding the compiler. Changing
-  `pudu.serverPath` restarts it too.
-- `pudu.serverPath` — the compiler to run as `<path> lsp`.
+  `pudu.serverPath`, `pudu.toml`, or `pudu.lock` restarts it automatically too.
+- `pudu.serverPath` — the compiler to run as `<path> lsp`. When left as `pudu`,
+  the extension checks `PATH` and then common install locations such as
+  `~/.local/bin/pudu` and `~/.pudu/bin/pudu`.
 - `pudu.trace.server` — `messages` or `verbose` logs the traffic between the
   editor and the server to the **Pudu** output channel.
 

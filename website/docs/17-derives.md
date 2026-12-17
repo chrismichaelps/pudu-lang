@@ -9,36 +9,44 @@ Put `derives` after a record or sum and list the traits it should implement. Att
 ```pudu
 module Orders
 
-import Std.Io as Io
 import Std.Json
 import Std.Order {Eq, Hash}
 import Std.Show {Show}
 
+/// One line of an order, written as "qty" in JSON.
 type Line = { sku: Str, @json("qty") quantity: Int } derives Eq, Hash, Show, Json.Encode, Json.Decode
 
+/// An order; its note never leaves the program.
 type Order = {
   @json("order_id") id: Int,
   lines: Array[Line],
   @skip note: Option[Str],
 } derives Eq, Hash, Show, Json.Encode, Json.Decode
 
-fn main() -> Int {
-  let order = Order{id: 7, lines: [Line{sku: "tea", quantity: 2}], note: Some("gift")}
-  let text = Json.encode(&order.encode())
-  let _written = Io.writeLine(text)
-  let _shown = Io.writeLine(order.show())
-  let back: Result[Order, Json.DecodeError] = match Json.decode(text) {
+/// The order read back from JSON text.
+fn decoded(text: Str) -> Result[Order, Json.DecodeError] {
+  match Json.decode(text) {
     case Ok(json) => Order.decode(&json)
     case Err(_) => Err(Json.DecodeError{path: [], expected: "JSON", found: "text"})
   }
-  match back {
-    case Ok(read) => if read.id == 7 && read.lines.equals(&order.lines) && read.note == None { 0 } else { 1 }
-    case Err(problem) => {
-      let _failed = Io.writeLine(Json.explainDecode(&problem))
-      1
-    }
+}
+
+fn main() {
+  let order = Order{id: 7, lines: [Line{sku: "tea", quantity: 2}], note: Some("gift")}
+  let text = Json.encode(&order.encode())
+  print("encoded: {text}")
+  print("shown:   {order.show()}")
+  match decoded(text) {
+    case Ok(read) => print("decoded: {read.show()}")
+    case Err(problem) => print(Json.explainDecode(&problem))
   }
 }
+```
+
+```output
+encoded: {"order_id":7,"lines":[{"sku":"tea","qty":2}]}
+shown:   Order{id: 7, lines: [Line{sku: "tea", quantity: 2}], note: Some("gift")}
+decoded: Order{id: 7, lines: [Line{sku: "tea", quantity: 2}], note: None}
 ```
 
 That prints:
@@ -65,13 +73,20 @@ module Shapes
 import Std.Order {Eq, Ord}
 import Std.Show {Show}
 
+/// Shapes ordered first by variant, in the order written, then by contents.
 type Shape = Dot | Circle(Int) | Rect{w: Int, h: Int} derives Eq, Ord, Show
 
-fn main() -> Int {
-  let shapes = [Rect{w: 2, h: 3}, Dot, Circle(4)]
-  let first = shapes[1]
-  if first.before(&shapes[2]) && Circle(4).show() == "Circle(4)" && !Dot.equals(&Circle(1)) { 0 } else { 1 }
+fn main() {
+  print("Dot before Circle(4)    = {Dot.before(&Circle(4))}")
+  print("Circle(1) == Circle(1)  = {Circle(1).equals(&Circle(1))}")
+  print("Rect.show()             = {Rect{w: 2, h: 3}.show()}")
 }
+```
+
+```output
+Dot before Circle(4)    = true
+Circle(1) == Circle(1)  = true
+Rect.show()             = Rect{w: 2, h: 3}
 ```
 
 ## When a field cannot be derived
@@ -95,10 +110,13 @@ module Describe
 import Std.Meta
 import Std.Show {Show}
 
-/// Attributes the derive below reads.
+/// A field's name in a description, when it differs from the field's own.
 attribute label(Str)
+
+/// A field a description leaves out.
 attribute secret
 
+/// Something that can describe its own fields.
 trait Describe {
   fn describe(self: &Self) -> Str
 }
@@ -117,10 +135,13 @@ derive Describe for T: Record {
 
 type User = { @label("user") name: Str, age: Int, @secret password: Str } derives Describe
 
-fn main() -> Int {
-  let user = User{name: "ada", age: 36, password: "hunter2"}
-  if user.describe() == "User user=\"ada\" age=36" { 0 } else { 1 }
+fn main() {
+  print(User{name: "ada", age: 36, password: "hunter2"}.describe())
 }
+```
+
+```output
+User user="ada" age=36
 ```
 
 A derive's attributes are declared with `attribute name(...)`; writing or reading an undeclared one is an error.
@@ -146,6 +167,7 @@ module Defaults
 
 import Std.Meta
 
+/// Values built from a piece of text.
 trait Fill {
   fn filled(text: Str) -> Self
 }
@@ -161,10 +183,13 @@ derive Fill for T: Record {
 
 type Pair = { label: Str, size: Int } derives Fill
 
-fn main() -> Int {
-  let pair = Pair.filled("x")
-  if pair.label == "x:label" && pair.size == 6 { 0 } else { 1 }
+fn main() {
+  print("Pair.filled(\"x\") = {Pair.filled("x")}")
 }
+```
+
+```output
+Pair.filled("x") = Pair{label: "x:label", size: 6}
 ```
 
 ## Nothing happens at run time

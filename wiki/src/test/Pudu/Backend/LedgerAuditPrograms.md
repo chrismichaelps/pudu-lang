@@ -45,6 +45,11 @@ Why both engines: a Partial claim is one the native backend covers only in part.
 
 Why the module properties: the qualified-call claim needs a second module, and the module properties already supply module lists. Each success program carries its own modules, so no new property is added.
 
+## Grill Log
+
+- **Q:** Why are the audit programs tied to the module properties? **A:** The ledger audit checks the same invariants as the module properties, so both must agree on the same program.
+- **Q:** Why are the refusals named separately? **A:** An audit that fails must refuse with its own name, so a broken invariant is reported where it occurs.
+
 ## Referenced by
 
 [[Backend Keyed Programs]] · [[Native Maps and Sets]]

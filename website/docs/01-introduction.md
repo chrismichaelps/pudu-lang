@@ -2,22 +2,39 @@
 
 Pudu is a statically typed programming language for programs that are easy to read, safe to change, and honest about failure. What a function takes, what it gives back, whether it can fail, and whether it changes what it was given are all written in its signature, so a reader can tell what code promises without reading its body.
 
-> Pudu is pre-release (0.1.4). Programs can be interpreted or built natively, dependencies are GitHub packages or local directories, and the language and its standard library may still change before a stable release.
+> Pudu is pre-release (0.1.5). Programs run on a bytecode virtual machine with a just-in-time compiler or are built natively, dependencies are GitHub packages or local directories, and the language and its standard library may still change before a stable release.
 
 ## What Pudu looks like
 
 ```pudu
-module Hello
+module Taste
 
-import Std.Io as Io
+/// A figure in the plane.
+type Shape =
+  | Circle(Float64)
+  | Rectangle(Float64, Float64)
 
-fn main() -> Int {
-  let _written = Io.writeLine("Hello from Pudu!")
-  0
+/// The area a shape encloses.
+fn area(shape: &Shape) -> Float64 {
+  match shape {
+    case Circle(radius) => 3.141592653589793 * radius * radius
+    case Rectangle(width, height) => width * height
+  }
+}
+
+fn main() {
+  for shape in [Circle(1.0), Rectangle(2.0, 3.0)] {
+    print("area({shape}) = {area(&shape)}")
+  }
 }
 ```
 
-Every file names its module, imports what it uses, and declares what it exports. A program starts at `main`, and the whole number `main` returns is the program's exit status.
+```output
+area(Circle(1.0)) = 3.141592653589793
+area(Rectangle(2.0, 3.0)) = 6.0
+```
+
+Every file names its module, imports what it uses, and declares what it exports. A program starts at `main`, and `main` runs its statements from top to bottom, so what it prints is what a reader sees.
 
 ## Install
 
@@ -67,4 +84,4 @@ The chapters are written to be read in order, each building on the ones before i
 4. **Building real software** — [testing](/docs/testing), [files and the system](/docs/files), [data formats](/docs/data-formats), [HTTP](/docs/http), [concurrency](/docs/concurrency), and [unsafe and foreign code](/docs/foreign-code).
 5. **Reference** — the [standard library](/docs/standard-library) map and [tooling](/docs/tooling).
 
-Every example is a complete program. Copy one into a file named after its module, run it with `pudu run`, and change it to see what happens. If you already know what you are looking for, the [API reference](/modules) lists everything a program can import.
+Every example is a complete program, followed by the output it prints. Copy one into a file named after its module, run it with `pudu run`, and change it to see what happens. If you already know what you are looking for, the [API reference](/modules) lists everything a program can import.

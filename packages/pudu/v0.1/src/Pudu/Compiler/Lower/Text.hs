@@ -18,6 +18,8 @@ import Pudu.FloatLiteral (FloatWidth (..))
 import Pudu.Frontend.Syntax (Expression, Located (..))
 import Pudu.IntegerLiteral (IntegerKind (PlatformSigned, UnsignedKind))
 import Pudu.Source (Span)
+import Pudu.Compiler.Lower.Kernel (kernelApplied)
+import Pudu.NumericMethod (NumericReceiver (..), numericMethod, numericMethodPrimitive)
 
 type LowerExpression = LowerState -> Located Expression -> (LowerState, Maybe (CoreExpression, CoreType))
 
@@ -61,6 +63,7 @@ lowerMemberOn lower fallback state at callee written arguments initiallySelected
     | kind == CoreCharType, member == "code" =
         checked "wrong arguments for a character method" [] current held
           (\ready receiver' _ -> built ready (CoreCharCode receiver') intType)
+    | Just method <- numericOf kind = numeric method current held
     | kind == CoreCharType, member == "toText" = displayWith "wrong arguments for a character method" current held
     | member == "toText", selected, Just implementation <- fallback current held = implementation
     | member == "toText" = displayWith "display expects one value" current held
@@ -108,6 +111,15 @@ lowerMemberOn lower fallback state at callee written arguments initiallySelected
              in built current (CoreIfValue oversized (CoreBlock [] (Just fallback')) (expression result applied)) result
           _ -> built current applied result
   call = checked ("wrong arguments for " <> member)
+  numericOf kind = case kind of
+    CoreIntegerType PlatformSigned -> numericMethod IntReceiver member
+    CoreFloatType Float64Width -> numericMethod FloatReceiver member
+    _ -> Nothing
+  -- A built-in Int or Float64 method is a primitive taking the receiver first.
+  numeric method current held = case kernelApplied (contextTypes (lowerContext current)) (numericMethodPrimitive method) of
+    Just (CoreFunctionType (_ : parameters) _, invoke) ->
+      call parameters current held (\ready receiver' operands -> invoke ready at (receiver' : operands))
+    _ -> halt at ("the method '" <> member <> "' on " <> coreTypeName (coreExpressionType held)) current
   displayWith message current held = checked message [] current held
     (\ready receiver' _ -> built ready (CoreDisplay receiver') CoreTextType)
   checked message expected current held invoke = case collectArguments lower current arguments of

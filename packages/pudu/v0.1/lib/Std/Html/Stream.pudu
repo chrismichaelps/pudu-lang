@@ -141,7 +141,7 @@ export fn renderSuspended(
 /// A typed fallback inside a validated suspense boundary.
 @since("0.1.1")
 export fn placeholder(boundaryId: Str, fallback: &Html.Html) -> Result[Bytes, BoundaryError] {
-  let _checked = checkBoundary(boundaryId) ?
+  let _checked = checkBoundary(boundaryId)?
   let rendered = Html.render(fallback).toBytes()
   Ok(suspensePlaceholder(boundaryId, &rendered))
 }
@@ -149,7 +149,7 @@ export fn placeholder(boundaryId: Str, fallback: &Html.Html) -> Result[Bytes, Bo
 /// Typed resolved content for a validated suspense boundary.
 @since("0.1.1")
 export fn replacement(boundaryId: Str, content: &Html.Html) -> Result[Bytes, BoundaryError] {
-  let _checked = checkBoundary(boundaryId) ?
+  let _checked = checkBoundary(boundaryId)?
   let rendered = Html.render(content).toBytes()
   Ok(suspenseReplacement(boundaryId, &rendered))
 }
@@ -160,7 +160,7 @@ export fn errorReplacement(
   boundaryId: Str,
   fallback: &Html.Html
 ) -> Result[Bytes, BoundaryError] {
-  let _checked = checkBoundary(boundaryId) ?
+  let _checked = checkBoundary(boundaryId)?
   let rendered = Html.render(fallback).toBytes()
   Ok(suspenseError(boundaryId, &rendered))
 }
@@ -172,8 +172,8 @@ export fn suspended(
   fallback: &Html.Html,
   content: &Html.Html
 ) -> Result[(Bytes, Bytes), BoundaryError] {
-  let first = placeholder(boundaryId, fallback) ?
-  let second = replacement(boundaryId, content) ?
+  let first = placeholder(boundaryId, fallback)?
+  let second = replacement(boundaryId, content)?
   Ok((first, second))
 }
 
@@ -184,7 +184,7 @@ export fn defer(
   fallback: &Html.Html,
   producer: fn() -> Result[Html.Html, Str]
 ) -> Result[Deferred, BoundaryError] {
-  let initial = placeholder(boundaryId, fallback) ?
+  let initial = placeholder(boundaryId, fallback)?
   Ok(Deferred{initial: initial, boundaryId: boundaryId, producer: producer})
 }
 
@@ -195,7 +195,7 @@ export fn deferredInitial(deferred: &Deferred) -> Bytes { deferred.initial }
 /// Requests deferred typed content and produces its replacement chunk.
 @since("0.1.1")
 export fn resolveDeferred(deferred: &Deferred) -> Result[Bytes, Str] {
-  let content = deferred.producer() ?
+  let content = deferred.producer()?
   match replacement(deferred.boundaryId, &content) {
     case Ok(bytes) => { Ok(bytes) }
     case Err(_) => { Err("a validated suspense boundary became invalid") }

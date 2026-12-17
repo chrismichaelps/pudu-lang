@@ -11,7 +11,9 @@ aliases: [Backend Emit Foreign Handle]
 ordering helpers for each nominal foreign handle. The box stores an address
 and a generation. Generation zero represents a borrowed result.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Does dropping the last box reference release the foreign object? **A:** No. It frees the box only; the separate release obligation is drained at entry completion or fatal failure.
 
 - Dropping the last box reference frees the box. [[Native Host Foreign]] owns
   the separate release obligation and drains it at entry completion or fatal

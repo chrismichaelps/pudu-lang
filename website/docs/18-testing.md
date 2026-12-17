@@ -9,19 +9,20 @@ module PriceTest
 
 import Std.Test as Test
 
+/// A price in cents with a percentage tax added, rounding down.
 fn withTax(price: Int, percent: Int) -> Int = price + price * percent / 100
 
 export fn main() -> Int {
-  let suite = Test.suite("prices", &[
-      Test.equals("adds the tax", &withTax(200, 10), &220),
-      Test.equals("no tax changes nothing", &withTax(200, 0), &200),
-      Test.that("tax never lowers a price", withTax(50, 5) >= 50)
+  let suite = Test.suite("withTax", &[
+      Test.equals("adds ten percent", &withTax(200, 10), &220),
+      Test.equals("leaves an untaxed price alone", &withTax(200, 0), &200),
+      Test.that("never lowers a price", withTax(50, 5) >= 50),
     ])
   Test.report(&Test.run(&suite))
 }
 ```
 
-Run it with `pudu test PriceTest.pudu`, or run every test under a directory with `pudu test test`. The report counts the checks that held, and a failing check prints its name with what it expected and what it found. `Test.report` answers the program's exit status, which is `0` only when every check held.
+Run it with `pudu test PriceTest.pudu`, or run every test under a directory with `pudu test test`. The report counts the checks that held, and a failing check prints its name with what it expected and what it found. `Test.report` answers the program's exit status, which is `0` only when every check held. When `pudu test` is given a directory, it skips helper libraries that have no `main`, since those have nothing to run.
 
 ## Kinds of check
 
@@ -46,11 +47,12 @@ Prefer `equals` to `that(name, a == b)`: when it fails, it shows both values rat
 Code that returns a `Result` is tested on both paths:
 
 ```pudu
-module ParseTest
+module AgeTest
 
 import Std.Test as Test
 import Std.Text as Text
 
+/// An age read from text: a whole number from 0 to 149.
 fn parseAge(text: Str) -> Result[Int, Str] {
   match Text.wholeOf(text.trim()) {
     case Some(age) if age >= 0 && age < 150 => Ok(age)
@@ -60,10 +62,10 @@ fn parseAge(text: Str) -> Result[Int, Str] {
 }
 
 export fn main() -> Int {
-  let suite = Test.suite("ages", &[
-      Test.equals("reads a number", &parseAge(" 36 "), &Ok(36)),
-      Test.errored("refuses text", &parseAge("thirty")),
-      Test.equals("says why", &parseAge("400"), &Err("out of range"))
+  let suite = Test.suite("parseAge", &[
+      Test.equals("reads a number between spaces", &parseAge(" 36 "), &Ok(36)),
+      Test.errored("refuses words", &parseAge("thirty")),
+      Test.equals("says why it refused", &parseAge("400"), &Err("out of range")),
     ])
   Test.report(&Test.run(&suite))
 }
@@ -78,17 +80,21 @@ module LeapTest
 
 import Std.Test as Test
 
+/// The Gregorian rule: every fourth year, except centuries not divisible by 400.
 fn isLeap(year: Int) -> Bool {
   (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
 }
 
+/// Years the rule must call leap years.
+const LEAP: Array[Int] = [1996, 2000, 2024]
+
+/// Years the rule must call common years.
+const COMMON: Array[Int] = [1900, 2023, 2100]
+
 export fn main() -> Int {
-  let leap = [1996, 2000, 2024]
-  let common = [1900, 2023, 2100]
-  let leapChecks = Test.each(&leap, fn(year: Int) => "{year} is leap", isLeap)
-  let commonChecks = Test.each(&common, fn(year: Int) => "{year} is not leap", fn(year: Int) => !isLeap(year))
-  let suite = Test.suite("leap years", &leapChecks.concat(commonChecks))
-  Test.report(&Test.run(&suite))
+  let leap = Test.each(&LEAP, |year: Int| "{year} is a leap year", isLeap)
+  let common = Test.each(&COMMON, |year: Int| "{year} is a common year", |year: Int| !isLeap(year))
+  Test.report(&Test.run(&Test.suite("isLeap", &leap.concat(common))))
 }
 ```
 
@@ -101,16 +107,16 @@ module ShopTest
 
 import Std.Test as Test
 
+/// A ten percent discount on orders of 100 or more.
 fn discount(total: Int) -> Int = if total >= 100 { total / 10 } else { 0 }
 
 export fn main() -> Int {
-  let small = Test.suite("small orders", &[Test.equals("no discount", &discount(99), &0)])
-  let large = Test.suite("large orders", &[
-      Test.equals("ten percent", &discount(100), &10),
-      Test.equals("scales", &discount(250), &25)
+  let small = Test.suite("below the threshold", &[Test.equals("no discount at 99", &discount(99), &0)])
+  let large = Test.suite("at or above the threshold", &[
+      Test.equals("ten percent at 100", &discount(100), &10),
+      Test.equals("ten percent at 250", &discount(250), &25),
     ])
-  let everything = Test.group("shop", &[small, large])
-  Test.report(&Test.run(&everything))
+  Test.report(&Test.run(&Test.group("discount", &[small, large])))
 }
 ```
 
@@ -124,6 +130,7 @@ module PropertyTest
 import Std.Test as Test
 import Std.Test.Property as Property
 
+/// The elements of an array in the opposite order.
 fn reverse(items: Array[Int]) -> Array[Int] {
   var reversed: Array[Int] = []
   for item in items {
@@ -132,11 +139,14 @@ fn reverse(items: Array[Int]) -> Array[Int] {
   reversed
 }
 
+/// |n|, the distance of n from zero.
+fn absolute(n: Int) -> Int = if n < 0 { -n } else { n }
+
 export fn main() -> Int {
   let suite = Test.suite("properties", &[
-      Property.forAllInts("doubling is adding a number to itself", 42u64, 200, 1000, fn(n: Int) => n * 2 == n + n),
-      Property.forAllInts("absolute values are never negative", 7u64, 200, 1000, fn(n: Int) => (if n < 0 { -n } else { n }) >= 0),
-      Test.equals("reversing twice gives the original", &reverse(reverse([1, 2, 3])), &[1, 2, 3])
+      Property.forAllInts("2n = n + n", 42u64, 200, 1000, |n: Int| n * 2 == n + n),
+      Property.forAllInts("|n| >= 0", 7u64, 200, 1000, |n: Int| absolute(n) >= 0),
+      Test.equals("reverse(reverse(xs)) = xs", &reverse(reverse([1, 2, 3])), &[1, 2, 3]),
     ])
   Test.report(&Test.run(&suite))
 }

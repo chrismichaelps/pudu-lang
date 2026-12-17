@@ -1,0 +1,11 @@
+// Merge this "clients" entry into Preferences > Package Settings > LSP > Settings.
+// It needs the LSP package from Package Control.
+{
+  "clients": {
+    "pudu": {
+      "enabled": true,
+      "command": ["pudu", "lsp"],
+      "selector": "source.pudu"
+    }
+  }
+}

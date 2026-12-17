@@ -19,7 +19,7 @@ hand in C with the same checked arithmetic. Build with the optimized runtime, at
 
 Recorded timings are in [[Native Direct Calls Delivery]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Time the first call? **A:** No; the warmup runs the same loop first so the timed run measures
   steady calls rather than startup.

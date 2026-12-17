@@ -11,16 +11,19 @@ module Report
 
 import Std.Io as Io
 
-fn main() -> Int {
-  let lines = ["name   score", "ada       95", "grace    100"]
-  match Io.writeLines(&lines) {
-    case Ok(_) => 0
-    case Err(problem) => {
-      let _reported = Io.writeErrorLine("could not write the report: {problem}")
-      1
-    }
-  }
+/// A score table, one line per row.
+const REPORT: Array[Str] = ["name   score", "ada       95", "grace    100"]
+
+fn main() -> Result[(), Str] {
+  Io.writeLines(&REPORT)?
+  Ok(())
 }
+```
+
+```output
+name   score
+ada       95
+grace    100
 ```
 
 | Function | Writes |
@@ -40,22 +43,25 @@ module Notes
 import Std.Env as Env
 import Std.Io as Io
 
-fn keepNotes(path: Str) -> Result[Int, Str] {
-  Io.write(path, "first note\n") ?
-  Io.appendLine(path, "second note") ?
-  let lines = Io.readLines(path) ?
-  let text = Io.read(path) ?
-  Io.remove(path) ?
-  if text.contains("second") { Ok(lines.length()) } else { Err("the note was not kept") }
+/// Writes two notes to a file, reads them back, and removes the file.
+fn keepNotes(path: Str) -> Result[Array[Str], Str] {
+  Io.write(path, "first note\n")?
+  Io.appendLine(path, "second note")?
+  let lines = Io.readLines(path)?
+  Io.remove(path)?
+  Ok(lines)
 }
 
-fn main() -> Int {
+fn main() {
   let path = Io.join(Env.temporaryDirectory(), "pudu-notes-example.txt")
-  match keepNotes(path) {
-    case Ok(count) => if count == 2 && !Io.exists(path) { 0 } else { 1 }
-    case Err(_) => 1
-  }
+  print("keepNotes(path) = {keepNotes(path)}")
+  print("exists(path)    = {Io.exists(path)}")
 }
+```
+
+```output
+keepNotes(path) = Ok(["first note", "second note"])
+exists(path)    = false
 ```
 
 Because every call answers a `Result`, `?` gives a function a straight line through the steps that stops at the first one that fails.
@@ -72,14 +78,24 @@ import Std.Io as Io
 import Std.Option as Option
 import Std.Text as Text
 
-fn main() -> Int {
+/// Adds a line's whole number to a running total; other lines add nothing.
+fn addLine(total: Int, line: Str) -> Int = total + Option.unwrapOr(Text.wholeOf(line), 0)
+
+fn main() {
   let path = Io.join(Env.temporaryDirectory(), "pudu-totals-example.txt")
-  let prepared = Io.writeFileLines(path, &["10", "20", "not a number", "12"])
-  if prepared != Ok(()) { return 1 }
-  let summed = Io.foldLines(path, 0, fn(total: Int, line: Str) => total + Option.unwrapOr(Text.wholeOf(line), 0))
-  let _removed = Io.remove(path)
-  if summed == Ok(42) { 0 } else { 1 }
+  match Io.writeFileLines(path, &["10", "20", "not a number", "12"]) {
+    case Ok(_) => {
+      let total = Io.foldLines(path, 0, addLine)
+      let _removed = Io.remove(path)
+      print("foldLines(path, 0, addLine) = {total}")
+    }
+    case Err(problem) => print("could not prepare the file: {problem}")
+  }
 }
+```
+
+```output
+foldLines(path, 0, addLine) = Ok(42)
 ```
 
 `Io.forEachLine` does the same when there is nothing to accumulate, and `Std.Json.foldLines` and `Std.Csv.foldRows` read structured files the same way.
@@ -93,17 +109,22 @@ module Paths
 
 import Std.Path as Path
 
-fn main() -> Int {
+fn main() {
   let report = Path.joinAll(&["reports", "2026", "summary.csv"])
-  let checks = [
-    Path.nameOf(report) == "summary.csv",
-    Path.stemOf(report) == "summary",
-    Path.extensionOf(report) == Some("csv"),
-    Path.withExtension(report, "json").endsWith("summary.json"),
-    Path.normalize("reports/./2026/../2027") == Path.join("reports", "2027")
-  ]
-  if checks.filter(fn(held: Bool) => !held).isEmpty() { 0 } else { 1 }
+  print("nameOf          = {Path.nameOf(report)}")
+  print("stemOf          = {Path.stemOf(report)}")
+  print("extensionOf     = {Path.extensionOf(report)}")
+  print("withExtension   = {Path.nameOf(Path.withExtension(report, "json"))}")
+  print("normalize       = {Path.normalize("reports/./2026/../2027") == Path.join("reports", "2027")}")
 }
+```
+
+```output
+nameOf          = summary.csv
+stemOf          = summary
+extensionOf     = Some("csv")
+withExtension   = summary.json
+normalize       = true
 ```
 
 ## Directories
@@ -129,16 +150,20 @@ import Std.Env as Env
 import Std.Option as Option
 import Std.Text as Text
 
+/// The port named by PUDU_EXAMPLE_PORT, or 8080.
 fn portSetting() -> Int {
-  let written = Env.variableOr("PUDU_EXAMPLE_PORT", "8080")
-  Option.unwrapOr(Text.wholeOf(written), 8080)
+  Option.unwrapOr(Text.wholeOf(Env.variableOr("PUDU_EXAMPLE_PORT", "8080")), 8080)
 }
 
-fn main() -> Int {
-  let verbose = Env.hasFlag("--verbose")
-  let started = Env.elapsedMilliseconds()
-  if portSetting() > 0 && (verbose || !verbose) && started >= 0 { 0 } else { 1 }
+fn main() {
+  print("port    = {portSetting()}")
+  print("verbose = {Env.hasFlag("--verbose")}")
 }
+```
+
+```output
+port    = 8080
+verbose = false
 ```
 
 | Function | Answers |

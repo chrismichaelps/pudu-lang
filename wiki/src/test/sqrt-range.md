@@ -24,7 +24,7 @@ and the smallest subnormal, and every `Option` domain refusal. A checked call of
 an integer must be refused. Temporary files always disappear. [[Pudu Continuous Verification]] registers the correctness
 check; benchmarking stays explicit. No full gate invocation or C11 build.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Assert only a relative tolerance at ordinary values? **A:** No; bit-distance goldens
   cover exponent boundaries and subnormals, where the old initial guess failed catastrophically.

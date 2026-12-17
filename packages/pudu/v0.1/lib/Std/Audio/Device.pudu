@@ -92,7 +92,7 @@ export fn plan(
 /// within a few milliseconds rather than after the clip or its deadline; the
 /// queue is stopped at once and released before this answers.
 export fn play(target: &Plan, source: &Audio.Pcm) -> Result[Playback, DeviceError] {
-  validatePlan(target) ?
+  validatePlan(target)?
   match Audio.format(source.format.sampleRate, source.format.channels) {
     case Err(problem) => { return Err(InvalidFormat(problem)) }
     case Ok(_) => {}
@@ -154,7 +154,7 @@ export fn streamPlan(
 
 /// Open the default output and return the format accepted by its queue.
 export fn openStream(target: &StreamPlan) -> Result[Stream, DeviceError] {
-  streamPlan(target.format, target.framesPerBuffer, target.buffers, target.writeTimeoutMilliseconds) ?
+  streamPlan(target.format, target.framesPerBuffer, target.buffers, target.writeTimeoutMilliseconds)?
   match audioStreamOpen(
     target.format.sampleRate,
     target.format.channels,
@@ -241,7 +241,7 @@ export fn snapshot(stream: &Stream) -> Result[StreamSnapshot, DeviceError] {
       {
         return Err(PlatformFailure("audio stream returned malformed telemetry"))
       }
-      let state = stateOf(answer[8]) ?
+      let state = stateOf(answer[8])?
       Ok(StreamSnapshot {
           submittedFrames: answer[0],
           acquiredFrames: answer[1],
@@ -305,20 +305,20 @@ fn classified(message: Str) -> DeviceError {
 
 fn stateOf(state: Int) -> Result[StreamState, DeviceError] {
   if state == 0 { Ok(Ready) }
-    else if state == 1 { Ok(Running) }
-    else if state == 2 { Ok(Paused) }
-    else if state == 3 { Ok(Starved) }
-    else if state == 4 { Ok(Interrupted) }
-    else { Err(PlatformFailure("audio stream returned an unknown state")) }
+  else if state == 1 { Ok(Running) }
+  else if state == 2 { Ok(Paused) }
+  else if state == 3 { Ok(Starved) }
+  else if state == 4 { Ok(Interrupted) }
+  else { Err(PlatformFailure("audio stream returned an unknown state")) }
 }
 
 fn streamStatus(status: Int) -> Str {
   if status == -1 { "audio stream received an invalid argument" }
-    else if status == -3 { "audio output stream could not be created" }
-    else if status == -4 { "audio output stream buffers could not be allocated" }
-    else if status == -5 { "audio output stream buffer could not be enqueued" }
-    else if status == -6 { "audio output stream control failed" }
-    else if status == -7 { "audio output stream could not be released cleanly" }
-    else if status == -8 { "audio output stream timeline is unavailable" }
-    else { "audio stream failed in the platform adapter" }
+  else if status == -3 { "audio output stream could not be created" }
+  else if status == -4 { "audio output stream buffers could not be allocated" }
+  else if status == -5 { "audio output stream buffer could not be enqueued" }
+  else if status == -6 { "audio output stream control failed" }
+  else if status == -7 { "audio output stream could not be released cleanly" }
+  else if status == -8 { "audio output stream timeline is unavailable" }
+  else { "audio stream failed in the platform adapter" }
 }

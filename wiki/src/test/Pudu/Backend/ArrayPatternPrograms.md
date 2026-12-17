@@ -20,6 +20,11 @@ slice of a slice and side-effecting ends. The refusals are a slice past the
 end, an end before the start, a Str slice counting characters, a negative
 start on an empty array, and a Str index past the end.
 
+## Grill Log
+
+- **Q:** Why are sequence patterns checked at each length? **A:** A pattern that matches only one length can hide an off-by-one in the length test, so each length is a separate program.
+- **Q:** Why are refusals kept beside the successes? **A:** A pattern of the wrong length must refuse rather than match, so both outcomes are pinned together.
+
 ## Referenced by
 
 [[Native Arrays]] · [[Backend Module Programs]] · [[Backend Text Leak Tests]]

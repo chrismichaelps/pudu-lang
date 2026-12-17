@@ -2,8 +2,8 @@
 type: module
 path: "@root/src/Pudu/Backend/Runtime/Host/NetExtra.hs"
 fidelity: Active
-domain: "[[Compiler Backend]]"
-subsystem: "[[architecture/BACKEND]]"
+domain: "Compiler Backend"
+subsystem: "architecture/BACKEND"
 tags: [module, backend, runtime, host, net, udp, unix, dns, security]
 aliases: [Backend Runtime Host NetExtra]
 ---
@@ -19,10 +19,12 @@ C11 host runtime extensions for UDP datagram sockets (`udp_bind`, `udp_send_to`,
 - **UDP datagrams**: Caps per-receive buffer to 65535 bytes and uses `poll()` with monotonic deadline budgets so `recvfrom` never hangs indefinitely.
 - **DNS resolution**: Returns deduplicated numeric IPv4/IPv6 addresses so callers can validate IPs once and connect directly to the pinned IP (preventing DNS rebinding TOCTOU).
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** What does DNS resolution answer to the caller? **A:** Deduplicated numeric IPv4 and IPv6 addresses, so the caller validates each address once and connects to it directly.
 
 - **Q:** Reuse the existing `pudu_host_socket_table` for UDP and Unix sockets? **A:** Yes. _Rationale:_ Accepted Unix connections immediately work with `socketSend`, `socketReceive`, `socketClose`, and `socketPort` without duplicating fd lifecycle management.
 
 ## Referenced by
 
-[[Backend Runtime Host]] · [[Std Net]]
+Backend Runtime Host · [[Std Net]]

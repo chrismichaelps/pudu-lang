@@ -30,12 +30,12 @@ export type Site = {
 
 /// The site the settings describe, or the first thing that stopped it loading.
 export fn load(settings: &Config.Config) -> Result[Site, SiteError.SiteError] {
-  let catalog = Catalog.load(settings.cataloguePath) ?
-  let packages = Packages.load(settings.packagesPath) ?
-  let docs = Docs.load(settings.docsPath) ?
-  let release = Releases.load(settings.releasesPath, settings.releaseNotesPath) ?
-  let documents = Documents.load(settings.documentsPath) ?
-  let examples = Examples.load(settings.playground.examplesPath) ?
+  let catalog = Catalog.load(settings.cataloguePath)?
+  let packages = Packages.load(settings.packagesPath)?
+  let docs = Docs.load(settings.docsPath)?
+  let release = Releases.load(settings.releasesPath, settings.releaseNotesPath)?
+  let documents = Documents.load(settings.documentsPath)?
+  let examples = Examples.load(settings.playground.examplesPath)?
   Ok(Site {
       siteUrl: settings.siteUrl,
       catalog: catalog,

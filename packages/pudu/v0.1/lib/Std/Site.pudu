@@ -199,7 +199,7 @@ fn writeIfChanged(target: Str, contents: &Bytes) -> Result[Bool, Str] {
     case Ok(existing) => { if existing == *contents { return Ok(false) } }
     case Err(_) => {}
   }
-  Io.makeDirectory(Io.directoryOf(target)) ?
+  Io.makeDirectory(Io.directoryOf(target))?
   match Io.writeAllBytes(target, contents) {
     case Ok(_) => Ok(true)
     case Err(problem) => Err(show(problem))
@@ -230,10 +230,10 @@ fn renderOne(root: Str, path: Str, render: fn(Str) -> Http.Response) -> Outcome 
 fn filesUnder(root: Str, relative: Str) -> Result[Array[Str], Str] {
   let here = if relative.isEmpty() { root } else { root + "/" + relative }
   var found: Array[Str] = []
-  for name in Io.list(here) ? {
+  for name in Io.list(here)? {
     let child = if relative.isEmpty() { name } else { relative + "/" + name }
     if directoryExists(root + "/" + child) {
-      for nested in filesUnder(root, child) ? { found = found.push(nested) }
+      for nested in filesUnder(root, child)? { found = found.push(nested) }
     } else {
       found = found.push(child)
     }
@@ -307,7 +307,7 @@ fn routeJson(route: &Route, fallback: Option[Str]) -> Option[Str] {
     case Redirect{pattern, location, permanent} =>
     Some("\{ \"src\": " + jsonText(patternRegex(pattern)) + ", \"status\": " + (if permanent { "308" } else { "307" }) + ", \"headers\": \{ \"Location\": " + jsonText(location) + " \} \}")
     case ToFunction{pattern, methods} => {
-      let name = fallback ?
+      let name = fallback?
       let methodsJson = if methods.isEmpty() { "" } else { ", \"methods\": [" + methods.map(jsonText).join(", ") + "]" }
       Some("\{ \"src\": " + jsonText(patternRegex(pattern)) + methodsJson + ", \"dest\": " + jsonText("/" + name) + " \}")
     }
@@ -441,7 +441,7 @@ fn validate(settings: &Options) -> Result[(), SiteError] {
 /// are already on disk is left alone and counted as `unchanged`. The build
 /// fails outright only when it cannot write its output at all.
 export fn build(settings: &Options, paths: &Array[Str], render: fn(Str) -> Http.Response) -> Result[Report, SiteError] {
-  validate(settings) ?
+  validate(settings)?
   let root = pagesDirectory(settings)
   match Io.makeDirectory(root) {
     case Ok(_) => {}
@@ -463,15 +463,15 @@ export fn build(settings: &Options, paths: &Array[Str], render: fn(Str) -> Http.
     }
     index = index + 1
   }
-  let copied = copyPublic(settings, root) ?
+  let copied = copyPublic(settings, root)?
   match settings.target {
     case Vercel => {
       let config = vercelConfig(settings.fallback, Io.exists(root + "/404.html"), &settings.routes)
-      writeConfig(settings.output + "/config.json", config) ?
+      writeConfig(settings.output + "/config.json", config)?
     }
     case Netlify | CloudflarePages => {
-      writeConfig(root + "/_headers", headersFile(&settings.routes)) ?
-      writeConfig(root + "/_redirects", redirectsFile(&settings.routes)) ?
+      writeConfig(root + "/_headers", headersFile(&settings.routes))?
+      writeConfig(root + "/_redirects", redirectsFile(&settings.routes))?
     }
     case Static => {}
   }

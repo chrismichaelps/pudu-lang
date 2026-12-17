@@ -14,6 +14,7 @@ import Pudu.Frontend.Parser.State
   ( BlockParser
   , Parser
   , advanceToken
+  , emitParseError
   , expectIdentifier
   , expectSymbol
   , isSymbol
@@ -91,11 +92,20 @@ parsePostfixStep parsers blockParser expression kind await
           parsePostfix parsers blockParser call
         Nothing -> pure (Located (callRecoverySpan expression arguments) InvalidExpression)
   | otherwise = do
-      _ <- advanceToken
-      member <- expectIdentifier "after ."
-      let selection = Located (mergedOrLeft (locatedSpan expression) (locatedSpan member))
-            (MemberExpression expression member)
-      parsePostfix parsers blockParser selection
+      dot <- advanceToken
+      next <- peekToken
+      case tokenKind next of
+        IntegerLiteral _ -> do
+          _ <- advanceToken
+          emitParseError "E1040" (mergedOrLeft (tokenSpan dot) (tokenSpan next))
+            "tuple elements are indexed with brackets, not with ."
+            (Just ("write [" <> tokenLexeme next <> "] instead of ." <> tokenLexeme next))
+          pure (Located (mergedOrLeft (locatedSpan expression) (tokenSpan next)) InvalidExpression)
+        _ -> do
+          member <- expectIdentifier "after ."
+          let selection = Located (mergedOrLeft (locatedSpan expression) (locatedSpan member))
+                (MemberExpression expression member)
+          parsePostfix parsers blockParser selection
 
 {-| Whether the `[` here opens a type-argument list rather than an index.
 

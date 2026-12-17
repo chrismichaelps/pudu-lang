@@ -14,7 +14,7 @@ ThreadKilled and UserInterrupt. The shared text is also asserted literally,
 so two equally wrong renderers cannot pass. Tests inject the exact exception;
 real limited-heap CLI execution is separate evidence.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Catch cancellation to simplify assertions? **A:** No; prove each constructor propagates.
 - **Q:** Leave stderr redirected? **A:** Restore/close handles with bracket/finally.

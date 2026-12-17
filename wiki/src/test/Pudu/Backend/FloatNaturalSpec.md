@@ -26,7 +26,7 @@ inputs must terminate without undefined C operations or proportional work.
 Compile every individual root with exactly the declared prerequisite closure.
 Use strict Clang/GCC C11 and ASan/UBSan, followed by complete repository gates.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Use the production kernel to calculate expected words? **A:** No; arbitrary Integer arithmetic defines success, capacity and expected outputs.
 - **Q:** Compare only low limbs? **A:** Check all 1280 bits and normalized length, including unchanged sentinels on failure.

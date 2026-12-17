@@ -94,7 +94,7 @@ export fn table(rows: &Array[Array[Str]]) -> Str {
     while column < row.length() {
       let width = row[column].length()
       if column >= widths.length() { widths = widths.push(width) }
-        else {
+      else {
         if width > widths[column] { widths = widths.remove(column).insert(column, width) }
       }
       column = column + 1

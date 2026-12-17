@@ -15,10 +15,13 @@ Decide whether a compiled body runs on slots, and where each of its parameters a
 `slotLayout parameters body` answers a position for each parameter, each `let`, and each name a
 `match` arm or an `if let` binds, or nothing.
 ## Governance and algorithm
-A body gets slots when it declares a local and every name it binds anywhere — parameters, `let`s,
-and every pattern — is distinct. Then nothing in it shadows anything else, so a name in the layout
-means its slot wherever it is written, and pattern names, which bind through frames above, never
-collide with one. A function literal inside the body is its own body and is not looked into.
+A body gets slots when it binds at least one `let`, `match`, or `if let` local, parameters are distinct,
+no framed binder (`for`, `while let`, `let ... else`, destructuring `let`) shares a name with a slotted
+binder, and `noNestedShadow` proves no inner scope reintroduces a name already active in an enclosing
+scope. Lexically disjoint sibling scopes (such as separate `match` arms or `if`/`else` branches) safely
+share the same slot index for a reused spelling, avoiding unnecessary fallback to name-based `MapFrame`
+lookup while nested shadowing retains safe name lookup. A function literal inside the body is its own
+body and is not looked into.
 Unique spelling alone is insufficient: ordered access events must also prove
 each slotted reference occurs after its binder and inside that binder's lexical
 scope. Initializers precede their declarations. Branch, arm and block scopes

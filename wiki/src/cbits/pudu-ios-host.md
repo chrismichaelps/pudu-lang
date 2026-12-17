@@ -22,6 +22,7 @@ Entry points the program depends on:
 
 ## Behavior
 
+- `pudu_do_reset` closes the sheet, tabs and navigation through `pudu_screens_close` of [[pudu-ios-tabs]], then clears the arena, theme, surface color, tint and appearance, so RESET returns the host to the screen a program starts with.
 - Starts `pudu_program_run` immediately on the first main run-loop turn via `CFRunLoopPerformBlock` + `CFRunLoopWakeUp` (avoiding the `performSelector:afterDelay:0` timer stall while still letting `didFinishLaunchingWithOptions:` return cleanly).
 - `pudu_ui_apply` wraps each commit in a single `[CATransaction begin]` / `[CATransaction setDisableActions:YES]` / `[CATransaction commit]` block, dispatches instructions through `pudu_instruction_table` against the flat C `pudu_arena` ([[pudu_ios_nodes.h]]), deduplicates unchanged non-editable text/style/color writes via FNV-1a hashing and a `UIFont` style cache, reloads stale lists, commits motion, and lays out once.
 - Always prints `PUDU_FIRST_FRAME_MS` (monotonic milliseconds from `main` to first laid-out frame) plus `PUDU_PERF uikit_boot_ms=... pudu_init_ms=... apply_ms=... nodes=...` separating OS/UIKit boot from Pudu's C-level startup and apply latency.
@@ -46,7 +47,7 @@ Entry points the program depends on:
 - Kind 9 makes a material node: a visual-effect view whose content view holds a vertical stack, realized as glass or as a system blur by [[iOS Host Material]]. The kind table names its stack accessor, so placement and traversal share the group path.
 - Self-test `PUDU_UI_MATERIAL_TEST` runs the material check described in [[iOS Host Material]], prints `PUDU_MATERIAL glass` or `PUDU_MATERIAL blur` for the first material node, and then asks the program to stop.
 - Kind 10 makes a determinate progress bar and kind 11 an activity indicator; both are leaves. VALUE sets the bar's completion and STATE starts or stops the indicator ([[iOS Host Feedback]]).
-- The application's root controller is `PuduRootController`. It reports the scene's size and size classes as RESIZED from its layout pass, and only when they change ([[iOS Host Scene]]).
+- The application's root controller is `PuduRootController`. It reports the scene's size and size classes as RESIZED from its layout pass, and only when they change ([[iOS Host Scene]]). The window it is shown in belongs to the single window scene of [[pudu-ios-window-scene]]. The header is included after the application delegate's dependencies.
 - Lifecycle observation: the host queues LIFECYCLE for the four application notifications, in the order the platform posts them ([[iOS Host Scene]]).
 - Capability instructions GESTURES, ALERT, VALUE, HAPTIC, TRAITS, ACCESS_HINT, ACCESS_VALUE, MENU and ANIMATE dispatch to [[iOS Host Gesture]], [[iOS Host Feedback]], [[iOS Host Access]] and [[iOS Host Motion]]. An out-of-range mask, style, role, haptic code or trait mask is a stream defect.
 - Device instructions DEVICE, NETWORK and AWAKE dispatch to [[pudu-ios-device]]. The host includes `pudu_ios_device.h` with the other private headers and links the Network framework for reachability (#983).
@@ -63,7 +64,7 @@ Entry points the program depends on:
 - NAVIGATE (36) is read whole by `pudu_navigation_read` in [[pudu_ios_navigation.h]] before any controller changes; each route body is read through `pudu_node_id` and `pudu_node_scrolls` in [[pudu_ios_nodes.h]]. Only then is the shown root removed and the navigation shown over the root controller, which installs the platform stack on first use. Its user pop and sheet dismissal events are queued through [[iOS Host Events]].
 - Self-test `PUDU_UI_NAVIGATION_TEST` runs the stack and sheet check described in [[pudu_ios_navigation.h]] and then asks the program to stop. It prints `PUDU_NAV` lines.
 - When navigation is installed, the report walks the top page's body rather than the root's shown tree, so `PUDU_LABEL` lines name the labels the user sees.
-- Links (#978): the URL in the launch options, when the application was opened by a link, and each `application:openURL:options:` call queue LINKED (30) with the URL text. Self-test `PUDU_UI_LINK_TEST` opens the URL it names through [[pudu-ios-system]], prints `PUDU_SYSTEM link opened` or `refused`, and then asks the program to stop.
+- Links (#978): the URL the scene was opened with, and each URL opened while running, queue LINKED (30) with the URL text ([[pudu-ios-window-scene]]). Self-test `PUDU_UI_LINK_TEST` opens the URL it names through [[pudu-ios-system]], prints `PUDU_SYSTEM link opened` or `refused`, and then asks the program to stop.
 - Stdout is set line-buffered when the application finishes launching, so every `PUDU_` report reaches the console as soon as it is written.
 - The `PUDU_PROGRAM_STATUS` line is flushed whenever the program returns, with or without a self-test, so a reader waiting on it never waits on the buffer.
 
@@ -80,7 +81,7 @@ Entry points the program depends on:
 
 Implements the four symbols of [[Std Mobile Host]]. Its streams come from [[Std Mobile View]] and [[Std Mobile Theme]]. Includes [[iOS Host Events]], [[iOS Host Controls]], [[iOS Host Theme]], [[iOS Host List]], [[iOS Host Material]], [[iOS Host Gesture]], [[iOS Host Feedback]], [[iOS Host Access]], [[iOS Host Scene]], [[iOS Host Motion]], [[iOS Host Capability Test]], [[pudu_ios_nodes.h]], [[pudu_ios_navigation.h]], [[pudu_ios_refresh.h]] and [[pudu_ios_fetch.h]]. Used by the counter [[Native Counter Example]] and by the simulator run [[iOS Simulator Run]]. [[Pudu Native]] limits hand-written native code to this platform shim.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** How does a scroll viewport participate in the existing host protocol? **A:** The kind can return its inner stack, so placement and traversal share the group path. Root geometry uses the keyboard guide to shrink available space while the docked keyboard is visible.
 
@@ -113,11 +114,11 @@ The dispatch row for FOLLOW (149) calls the handler of [[pudu-ios-system]], whic
 
 ## Referenced by
 
-[[Native Mobile Targets]] · [[Std Mobile Host]] · [[iOS Simulator Run]] · [[Backend Toolchain App]] · [[Native First Light Delivery]] · [[Native Controls Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Capabilities Delivery]] · [[Native iOS Refresh Delivery]]
+[[Native Mobile Targets]] · [[Std Mobile Host]] · [[pudu-live-screen]] · [[iOS Simulator Run]] · [[Backend Toolchain App]] · [[Native First Light Delivery]] · [[Native Controls Delivery]] · [[Native iOS Scrolling Delivery]] · [[Native iOS Theming Delivery]] · [[Native iOS Recycling Delivery]] · [[Native iOS Materials Delivery]] · [[Native iOS Capabilities Delivery]] · [[Native iOS Refresh Delivery]]
 
 ## Incoming links (#978)
 
-This file queues exactly one LINKED (30) for each incoming link: the URL in the launch options when the application was opened by a link, each `application:openURL:options:` call for a scheme the application declares, and each universal link delivered through `application:continueUserActivity:restorationHandler:` with a web-browsing activity, read from its `webpageURL`. URL_OPENED is no longer queued by this file. The self-test `PUDU_UI_LINK_TEST` with an https URL delivers that URL through the same user-activity path, using a constructed web-browsing NSUserActivity. With a custom-scheme URL it opens the URL through [[pudu-ios-system]] as before.
+Incoming links are received by [[pudu-ios-window-scene]], not by this file. Each incoming URL queues one LINKED (30) through `pudu_open_link`: the URL the scene was opened with, each URL opened while running, and each web-browsing universal link handed over by `pudu_open_activity`. The self-test `PUDU_UI_LINK_TEST` with an https URL delivers that URL through the same activity path, using a constructed web-browsing NSUserActivity. With a custom-scheme URL it opens the URL through [[pudu-ios-system]] as before.
 
 Resolved Grill Log: one event per link keeps a program's handling in one place. Universal links arrive through user activities, not through openURL, so the associated-domains entitlement alone delivered nothing.
 
@@ -128,15 +129,11 @@ Resolved Grill Log: one event per link keeps a program's handling in one place. 
 
 ## State restoration (#1098)
 
-The host uses the classic application delegate and no scene delegate. Four delegate methods carry the kept text:
-
-- `application:shouldSaveSecureApplicationState:` and `application:shouldRestoreSecureApplicationState:` both return YES.
-- `application:willEncodeRestorableStateWithCoder:` encodes the text KEEP stored, under the key `pudu.kept`. It encodes nothing when no text is kept.
-- `application:didDecodeRestorableStateWithCoder:` reads the key and queues RESTORED (76) with the decoded text.
+The application delegate `PuduAppDelegate` creates the root controller and the observers in its launch callback, starts the program once through `start`, and keeps the push token callbacks. Kept state is carried by the window scene, not by the delegate's coder methods, because the system does not call those for scenes. The scene offers the kept text as its restoration activity and queues RESTORED (76) on the first connection, as described in [[pudu-ios-window-scene]].
 
 The system restores state only after it ended the application. It discards saved state when the person force-quits, so a program the person quit receives no RESTORED. KEEP (150) is one dispatch row, calling `pudu_do_keep` of [[pudu-ios-system]].
 
-## Resolved Grill Log (#1098)
+### Grill Log (continued)
 
 - **Q:** Why not reuse Storage.write? **A:** Storage outlives a person quitting; restoration must not, so a fresh start stays fresh. The platform paths keep that distinction.
 - **Q:** Why a text and not structured state? **A:** The program owns its encoding; the host only carries bytes it never reads, as for links and pastes.
@@ -145,3 +142,9 @@ The system restores state only after it ended the application. It discards saved
 ## Immersive mode (#1102)
 
 - IMMERSIVE (151) dispatches to `pudu_do_immersive` of [[pudu-ios-system]], which sets the flag held by [[pudu-ios-scene]] and asks the root controller to update the status bar, the home indicator and the deferred edges. The instruction bound is now 152. Code 151 is the last code.
+
+## Covered scroll areas and scroll-to (#1193)
+
+- TEXT_FLOW (211) dispatches to `pudu_do_text_flow` of [[pudu-ios-essentials]]. SCROLL_COVER (212) dispatches to `pudu_do_scroll_cover` in this file. The instruction bound is 213.
+- `pudu_do_scroll_cover` reads the node and the milli-points. It refuses a node that does not scroll, with `covered a node that does not scroll:` followed by the id. It sets the top of the scroll view's content inset and of its vertical scroll indicator inset to the cover. A view resting at its start, where its offset is at or above the negative inset, moves to the negative cover, so its first row starts below the header.
+- The scroll-to handler takes the target offset from the top inset: the offset is the target in points less the cover, clamped to the bottom, which is the larger of the negative cover and the content overflow. A row therefore lands below the cover, not beneath it.

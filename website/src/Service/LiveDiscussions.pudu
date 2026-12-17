@@ -31,7 +31,7 @@ export fn read(source: &Source.Source, repository: Str, kind: Str) -> Option[Arr
   if path.isEmpty() { return None }
   let endpoint = if kind == "tickets" { "issues" } else { "pulls" }
   let address = API + path + "/" + endpoint + "?state=all&sort=updated&direction=desc&per_page=" + show(LIMIT)
-  let listed = J.decoded(Source.text(source, address, &Source.conversation())) ?
+  let listed = J.decoded(Source.text(source, address, &Source.conversation()))?
   let webPath = if kind == "tickets" { "issues" } else { "pull" }
   var found: Array[Packages.Discussion] = []
   for item in J.items(&listed) {

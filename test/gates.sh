@@ -130,6 +130,8 @@ run 'the language server survives what an editor sends it' \
   bash -c 'node test/lsp-robustness.mjs "$PUDU"'
 run 'a watched program starts again for its sources and its --also paths' \
   bash -c 'node test/watch.mjs "$PUDU"'
+run 'a live run answers its screen and turns strangers away' \
+  bash -c 'node test/live-run.mjs "$PUDU"'
 run 'the documentation site keeps its contract' \
   bash -c '"$PUDU" doc --html test-fixtures/stdlib/UsesAll.pudu | node test/doc-site-parity.mjs'
 

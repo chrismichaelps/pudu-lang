@@ -11,7 +11,7 @@ A record derives Binary.Encode/Binary.Decode and JSON Encode/Decode and executes
 Checks framed binary round trips, malformed-magic typed refusal, CRC refusal, a node round trip,
 and a sum payload whose skipped cache must ignore a supplied wire value. Emits `binary facade: ok`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Check the derive names only through compilation? **A:** No; execute both protocols on
   one record, and exercise native encode/decode and the framing error path through the real CLI.

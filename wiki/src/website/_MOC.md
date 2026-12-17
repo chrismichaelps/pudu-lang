@@ -24,3 +24,179 @@ Delivery surfaces: [[Vercel output builder]] · [[Linux Pudu renderer builder]] 
 [[Package topic discovery]] · [[Package snapshot cache]] · [[website playground suite]].
 
 All modules follow [[architecture/WEBSITE]].
+
+## Mirrored source pages
+
+### website/dev/live-reload
+
+- [[Live Reload Constants]]
+- [[Live Reload Page]]
+
+### website/playground/examples
+
+- [[Playground Example Hello]]
+- [[Playground Example Functions]]
+- [[Playground Example Shapes]]
+- [[Playground Example Numbers]]
+- [[Playground Example Text]]
+- [[Playground Example Words]]
+- [[Playground Example Collections]]
+- [[Playground Example Control Flow]]
+- [[Playground Example Errors]]
+- [[Playground Example Ownership]]
+- [[Playground Example Traits]]
+- [[Playground Example Generics]]
+- [[Playground Example Compile Time]]
+- [[Playground Example Testing]]
+- [[Playground Example Data Formats]]
+- [[Playground Example HTML]]
+- [[Playground Example HTTP]]
+- [[Playground Example Concurrency]]
+- [[Playground Example Time and Randomness]]
+- [[Playground Example Derives]]
+
+### website/public/assets/docs
+
+- [[Docs Page Constants]]
+- [[Docs Contents Marker]]
+- [[Docs Code Copy]]
+
+### website/public/assets/download
+
+- [[Download Buttons]]
+- [[Download Constants]]
+- [[Download Page Entry]]
+- [[Download Platform Tabs]]
+
+### website/public/assets/packages/clipboard
+
+- [[Package Copy Buttons]]
+
+### website/public/assets/packages
+
+- [[Package Page Constants]]
+
+### website/public/assets/packages/install
+
+- [[Install Version Picker]]
+
+### website/public/assets/packages/search
+
+- [[Package Search Box]]
+- [[Package Suggestion Client]]
+- [[Package Search Constants]]
+- [[Package Search Placement]]
+- [[Package Search Text]]
+- [[Package Search View]]
+
+### website/public/assets/packages/source
+
+- [[Source Tree Filter]]
+
+### website/public/assets/playground/config
+
+- [[Playground Constants]]
+- [[Playground Messages]]
+
+### website/public/assets/playground/dom
+
+- [[Playground Floating Panels]]
+- [[Playground Markdown Nodes]]
+- [[Playground Page Nodes]]
+
+### website/public/assets/playground/editor
+
+- [[Playground Editing]]
+- [[Playground Geometry]]
+- [[Playground Keys]]
+- [[Playground Editor View]]
+
+### website/public/assets/playground/features
+
+- [[Playground Examples]]
+- [[Playground Output]]
+- [[Playground Runner]]
+- [[Playground Share]]
+- [[Playground Splitter]]
+- [[Playground Status]]
+
+### website/public/assets/playground/lsp
+
+- [[Playground Assist]]
+- [[Playground Completion List]]
+- [[Playground Completion Ranking]]
+- [[Playground Completion]]
+- [[Playground Diagnostics]]
+- [[Playground Hover]]
+- [[Playground Assist Session]]
+- [[Playground Signature Help]]
+
+### website/public/assets/playground/model
+
+- [[Playground Problems]]
+
+### website/public/assets/playground/net
+
+- [[Playground Request Errors]]
+- [[Playground Requests]]
+
+### website/public/assets/playground/text
+
+- [[Playground Text Positions]]
+- [[Playground Text Scan]]
+- [[Playground Syntax Colouring]]
+
+### website/public/assets/pudu/art
+
+- [[Pudu Drawing]]
+
+### website/public/assets/pudu/config
+
+- [[Pudu Mascot Constants]]
+
+### website/public/assets/pudu/modes
+
+- [[Pudu Ask Mode]]
+- [[Pudu Blinking]]
+- [[Pudu Fawn Mode]]
+- [[Pudu Roam Mode]]
+- [[Pudu Shy Mode]]
+
+### website/public/assets/pudu/motion
+
+- [[Pudu Moves]]
+- [[Pudu Timing]]
+
+### website/public/assets/pudu/stage
+
+- [[Pudu Herd]]
+- [[Pudu Place]]
+- [[Pudu Visibility]]
+
+### website/scripts
+
+- [[Website Dev Script]]
+- [[Generate Releases]]
+
+### website/scripts/packages
+
+- [[Package Discovery Tests]]
+
+### website/src/Service
+
+- [[Documents Service]]
+- [[Releases Service]]
+
+### website/src/Test
+
+- [[Playground Test]]
+
+### website/test/fixtures/packages/files/@alice/json-kit/2.0.0/assets
+
+- [[JSON Kit Icon Fixture]]
+
+### website/test/fixtures/packages/files/@alice/json-kit/2.0.0/src/JsonKit
+
+- [[JSON Kit Parse]]
+- [[JSON Kit Value]]
+

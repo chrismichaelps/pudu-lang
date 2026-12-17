@@ -80,7 +80,7 @@ fn identifier(request: &Route.Request) -> Option[Int] {
 /// means nothing and answering it as `/tasks/0/delete` would be answering a
 /// question nobody asked.
 fn numberOf(given: Option[Str]) -> Option[Int] {
-  let text = given ?
+  let text = given?
   let chars = text.chars()
   if chars.length() == 0 {
     return None

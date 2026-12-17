@@ -37,7 +37,7 @@ fn buildDmg(config: &Config.Config, inputs: &Config.Inputs, out: Str, time: Int,
   for held in *earlier {
     if held.target == "app" { return Mac.dmg(config, held.path, out) }
   }
-  let written = Mac.app(config, inputs, out) ?
+  let written = Mac.app(config, inputs, out)?
   Mac.dmg(config, written, out)
 }
 
@@ -50,7 +50,7 @@ export fn bundle(config: &Config.Config, inputs: &Config.Inputs, buildTime: Int)
       case Some(found) => found
       case None => { return Err(Config.Unsupported("{target} is not a package format")) }
     }
-    let path = builder(config, inputs, Path.join(config.out, platform), buildTime, &produced) ?
+    let path = builder(config, inputs, Path.join(config.out, platform), buildTime, &produced)?
     produced = produced.push(Produced{target: target, path: path})
   }
   Ok(produced)

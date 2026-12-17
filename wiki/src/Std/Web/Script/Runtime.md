@@ -12,6 +12,8 @@ aliases: [Std Web Script Runtime]
 
 Extended modern ES2023+ and Web Platform builders complementing `[[Std Web Script]]`: control flow (`while`, `for..of`, `try/catch/finally`, `throw new Error(msg, { cause })`, async functions, `await`, dynamic `import()`), non-mutating array methods (`toSorted`, `toReversed`, `toSpliced`, `with`, `findLast`, `findLastIndex`), `Object.groupBy` / `Map.groupBy` / `Object.hasOwn`, `Promise.withResolvers()`, `AbortSignal.any()`, `TextEncoder` / `TextDecoder`, `scheduler.yield()` main-thread yielding, `fetch`, `matchMedia` dark-mode listeners, safe `localStorage` wrappers, `Trusted Types` policy/tinyfill helpers, `<dialog>`/`popover` native overlay controls, MDN `HTMLElement.style` (`CSSStyleDeclaration`) & `classList` helpers, and open-mode Web Component / Declarative Shadow DOM helpers.
 
+Also exported, named here without a separate entry: `whileStmt`, `forOf`, `tryCatch`, `tryCatchFinally`, `throwError`, `fnDecl`, `asyncFnDecl`, `arrowFn`, `asyncArrowFn`, `awaitExpr`, `dynamicImport`, `arrayWith`, `objectGroupBy`, `mapGroupBy`, `objectHasOwn`, `promiseWithResolvers`, `abortSignalAny`, `textEncode`, `textDecode`, `fetchExpr`, `matchMediaDark`, `onColorSchemeChange`, `storageGet`, `storageSet`, `storageRemove`, `setTimer`, `clearTimer`, `trustedTypesTinyfill`, `createTrustedPolicy`, `showModal`, `closeDialog`, `togglePopover`, `declarativeShadowDom`, `jsonParse`, `jsonStringify`, `consoleLog`, `consoleWarn`, `consoleError`, `setStyleProp`, `removeStyleProp`, `getStyleProp`, `getComputedStyleProp`, `classAdd`, `classRemove`, `classToggle`, `classContains`.
+
 ## Algorithm and invariants
 
 - Every builder produces typed `Std.Web.Script` nodes rather than raw strings: loops, `try`/`throw`, functions, arrows, `await`, dynamic `import()`, text encode and decode, `yieldToMain`, Trusted Types tinyfill and policy. Names are checked through `[[Std Web Script Text]]`.
@@ -24,7 +26,7 @@ Extended modern ES2023+ and Web Platform builders complementing `[[Std Web Scrip
 
 Depends on `Std.Html`, `[[Std Web Script]]`, and `[[Std Web Script Text]]`. Consumed by Pudu web apps, islands, and `[[UsesWebStyleScript]]`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why keep `Std.Web.Script.Runtime` separate from `Std.Web.Script`?
   **A:** Separates core AST/DOM behavior primitives from higher-level async, storage, Trusted Types, and Custom Elements runtime patterns, keeping every source module compact (about 260 lines here) and easy to navigate in LSP completion. _Rejected:_ a single monolithic script module.
@@ -40,4 +42,4 @@ Depends on `Std.Html`, `[[Std Web Script]]`, and `[[Std Web Script Text]]`. Cons
 
 ## Referenced by
 
-[[Std/_MOC]] · [[Std Web Script]] · [[Std Web Script Text]] · [[UsesWebStyleScript]]
+Std/_MOC · [[Std Web Script]] · [[Std Web Script Text]] · [[UsesWebStyleScript]]

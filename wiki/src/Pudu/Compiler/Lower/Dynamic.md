@@ -39,6 +39,15 @@ contributes the concrete payloads established by proven widenings.
 A value that is not a literal and holds an implementing type inside another
 type is not converted.
 
+## Grill Log
+
+- **Q:** Which implementation does a ground payload join?
+  **A:** The implementation head that already names one concrete type. A payload widened from a checked value therefore never needs a separate registry entry.
+- **Q:** How does a receiver held as a choice of concrete types dispatch?
+  **A:** Each alternative answers as the variant of the type it carries, so the dispatch match still reads the trait's own sum rather than a runtime tag.
+- **Q:** How is the result layout of a match with several returning arms chosen?
+  **A:** One native layout is selected per returning arm, and an empty match still produces the result the caller expects.
+
 ## Referenced by
 
 [[Compiler Lower]] · [[Compiler Lower Body]] · [[Compiler Lower Method]] · [[Compiler Lower Generic]] · [[Compiler Lower Array]] · [[Compiler Lower Record]] · [[Compiler Lower Sum]] · [[Compiler Lower Match]] · [[Compiler Lower Call]] · [[Native Type Abstractions]]

@@ -19,6 +19,7 @@ Entry points used by the adapter:
 - `pudu_tabs_show(root, desired)`: installs the tab bar over the root controller on first use, removing a single stack if one is shown, then hands `desired` to the bar.
 - `pudu_tabs_top()`: the body on top of the screen, the sheet's when one is shown, otherwise the selected tab's top page's.
 - `pudu_tabs_close()`: ends the tabs, for a NAVIGATE or a ROOT that replaces them.
+- `pudu_screens_close(root)`: dismisses any sheet on the root and ends the tabs and the navigation stack, so a RESET returns the screen to its starting state.
 - `pudu_test_tabs(done)`: the self-test of `PUDU_UI_TABS_TEST`.
 
 Types:
@@ -63,9 +64,9 @@ Types:
 
 ## Dependencies and consumers
 
-Depends on UIKit (`UITabBarController`, `UINavigationController`, the bar item, the page sheet presentation and `UIImage systemImageNamed`), [[iOS Host Events]] for the queue and `pudu_unqueue`, [[pudu-ios-navigation]] for the page class and the route id helper, [[pudu-ios-nodes.h]] for the node table and body reads, [[iOS Host Stream]] for the reader, and [[pudu-ios-kinds]] for the instruction table. Included by [[iOS Host Adapter]]. Program side: [[Std Mobile Navigation]], [[Std Mobile Stream]] and [[Std Mobile Events]]. The application shown in its self-test is [[Tabs Example]]. Android counterpart: [[PuduTabs]] and [[pudu-android-routes]].
+Depends on UIKit (`UITabBarController`, `UINavigationController`, the bar item, the page sheet presentation and `UIImage systemImageNamed`), [[iOS Host Events]] for the queue and `pudu_unqueue`, [[pudu-ios-navigation]] for the page class and the route id helper, [[pudu_ios_nodes.h]] for the node table and body reads, [[iOS Host Stream]] for the reader, and [[pudu-ios-kinds]] for the instruction table. Included by [[iOS Host Adapter]]. Program side: [[Std Mobile Navigation]], [[Std Mobile Stream]] and [[Std Mobile Events]]. The application shown in its self-test is [[Tabs Example]]. Android counterpart: [[PuduTabs]] and [[pudu-android-routes]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why one navigation controller per tab rather than one stack that changes on a pick? **A:** Each tab keeps its own pages, so a pick returns the person to the page they left. One shared stack would lose the tab's place on every switch.
 - **Q:** Why report a pick but not a programmatic selection? **A:** A pick is the person's input, which the program must see to keep its model. A selection the program made is already in its model, so a report would echo it back.

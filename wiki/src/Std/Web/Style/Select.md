@@ -29,7 +29,7 @@ Exports:
 
 Depends on `[[Std Web Style]]`. Consumed by `[[Std Web Style Extended]]`, `[[Std Web Style Props]]`, and `[[UsesWebStyleScript]]`.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why build selectors as records with a `raw` text field instead of plain strings?
   **A:** A record type lets the editor complete the builder names and keeps every selector distinct from a bare `Str` argument, so a property value cannot be passed where a selector is expected. _Rejected:_ `Str` selectors, which accept any text.
@@ -42,4 +42,4 @@ Depends on `[[Std Web Style]]`. Consumed by `[[Std Web Style Extended]]`, `[[Std
 
 ## Referenced by
 
-[[Std/_MOC]] · [[Std Web Style]] · [[Std Web Style Extended]] · [[UsesWebStyleScript]]
+Std/_MOC · [[Std Web Style]] · [[Std Web Style Extended]] · [[UsesWebStyleScript]]

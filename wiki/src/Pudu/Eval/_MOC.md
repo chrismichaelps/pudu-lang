@@ -84,11 +84,20 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 - [[Eval Foreign Binding]] — native metadata extracted unchanged from runtime values.
 
 - [[Eval Loop Kernel]] — complete pure regions, proven MultiMap calls and closed module functions.
+- [[Eval Loop Plan Cache]] — per-run cache of tagged plans and planner refusals, with inlined callee revalidation (#1212).
+- [[Eval Loop Tier]] — tier sequence that chooses the machine-word VM, the tagged VM, or the boxed kernel (#1212).
+- [[Eval Vm Tagged]] — facade of the tagged VM region planners and public surface (#1212).
+- [[Eval Vm Tagged Isa]] · [[Eval Vm Tagged Kind]] · [[Eval Vm Tagged State]] · [[Eval Vm Tagged Pack]] — VM opcodes, kinds, planner state, and slot packing (#1212).
+- [[Eval Vm Tagged Arith]] · [[Eval Vm Tagged Run]] · [[Eval Vm Tagged Call]] · [[Eval Vm Tagged Branch]] · [[Eval Vm Tagged Loops]] · [[Eval Vm Tagged Aggregate]] · [[Eval Vm Tagged Emit]] · [[Eval Vm Tagged Reason]] — operators, execution, inlined calls, branches, aggregates, emission, and fallback reasons (#1212).
+- [[Eval Vm Tagged Function]] — a whole function that calls itself, planned as one region with frames of one width (#1212).
 - [[Eval Loop Step]] · [[Eval Loop Step Tests]] — strict unboxed region outcomes, structured refusal/transfer and scratch cleanup.
+- [[Eval Vm Coverage Tests]] — each program run with the register VMs on and with `PUDU_VM=off`, values and diagnostics compared.
+- [[Eval Vm Residency Tests]] — every corpus loop runs inside a register VM; shapes that do not are listed in `knownGaps` (#1212).
 - [[Eval Loop Unboxed]] — machine-word integer fast path for proven kernel regions, exact refusal parity with the boxed kernel.
 
 - [[Eval Call Argument]] — argument values and receiver lending places.
 - [[Eval Call Needs]] — evaluator callbacks shared by call dispatch and argument discovery.
+- [[Eval Call Scope]] — attaching a module's environment to the functions it declared, including functions held in constants (#1137).
 
 - [[Mutex Admission Spec]] — bounded admission, ownership and timer retirement.
 
@@ -103,3 +112,15 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 - [[Eval Webview]] — the evaluator's end of the WebView record channel (#833).
 
 - [[Eval Http Headers]] — evaluator `httpHeaderPairs`, returning an empty array for a head the Pudu reader must read.
+
+## Mirrored source pages
+
+### Pudu/Eval
+
+- [[Eval Aead]]
+- [[Eval Child]]
+
+
+## Numeric method modules (#1218)
+
+- [[Eval Builtin Numeric Method]] — applies the built-in Int and Float64 methods to values, and refuses overflow through checked arithmetic.

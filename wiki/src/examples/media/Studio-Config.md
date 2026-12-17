@@ -17,8 +17,7 @@ slice lengths, waits, rates, amplitudes, periods, empty captions, and unsafe art
 window or media resource is acquired.
 
 The audio section also chooses whether to reach the default device and supplies its frames-per-buffer,
-preallocated buffer count, and total playback deadline. These use the same bounds as [[Std Audio
-Device]] and are validated before audio generation begins.
+preallocated buffer count, and total playback deadline. These use the same bounds as [[Std Audio Device]] and are validated before audio generation begins.
 
 The public `Configuration` is made from `Window`, `AudioPlan`, `VideoPlan`, and `ReportPlan` records.
 Waveform selection is an exhaustive `Waveform` sum rather than an unchecked string after decoding.

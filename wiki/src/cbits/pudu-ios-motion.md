@@ -38,7 +38,7 @@ Private motion implementation of the iOS host, included once by [[iOS Host Adapt
 
 Depends on UIKit for the spring animation and the Reduce Motion setting, and on the Objective-C runtime for the group mark. Included by [[iOS Host Adapter]]. Its instruction is encoded by [[Std Mobile Stream]] from [[Std Mobile View]]'s `Animated` wrapper, and its self-test is run by [[iOS Host Capability Test]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why animate per commit rather than per instruction? **A:** One spring per commit keeps ordered placements consistent and honors Reduce Motion in one place. A spring per instruction would stagger rows that were inserted together and would repeat the Reduce Motion check for each one.
 - **Q:** Why mark a group rather than animate every commit? **A:** Most of the screen does not move as a unit. Only the groups the program marked should move with a spring; the rest change at once.

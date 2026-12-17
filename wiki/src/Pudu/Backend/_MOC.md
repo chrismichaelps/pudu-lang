@@ -47,6 +47,7 @@ aliases: [Backend Module Map]
   process is started.
 - [[Backend Ledger]] · [[Backend Ledger Spec]] — pure platform toolchain facts: Xcode floor and tested release, store rules, capabilities and triples (#926).
 - [[Backend Toolchain Probe]] — asks `xcrun` and `simctl` what is installed; pure parsers (#926).
+- [[Backend Toolchain Shims]] — portable C shim objects selected by a unit's markers and cached by content (#1192).
 
 - [[Compiler Lower]] — checked tree to [[Core IR]], with typed `E6001`
   refusals for everything the native subset does not carry.
@@ -161,3 +162,13 @@ aliases: [Backend Module Map]
 - [[Pudu Backend Permissions]] — declared permissions settled against requested kinds, and per-kind platform declarations (#976).
 - [[PuduPermission]] — Android permission state by API level, first-request memory, and settings page (#976).
 - [[Pudu Backend Identity]] — application identity from the `[app]` table, checked before the platform declarations (#978).
+
+## Desktop targets (#1190)
+
+- [[Backend Desktop Target]] — the closed set of desktop triples, their aliases and platform records; no dispatch on a platform name.
+- [[Backend Desktop Target Tests]] — names, aliases, candidate lists, guards and refusals, with no compiler installed.
+- [[Backend Emit Foreign Settled]] — declarations of the system bridge that are compile-time constants of the target.
+
+## Numeric method modules (#1218)
+
+- [[Backend Runtime Host Numeric]] — native runtime parts for the built-in Int and Float64 methods that are not float kernels.

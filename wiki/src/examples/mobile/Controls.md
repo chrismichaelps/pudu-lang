@@ -44,7 +44,7 @@ The example uses [[Std Mobile Control]] for the control values, [[Std Mobile Vie
 
 Depends on [[Std Mobile Control]], [[Std Mobile View]], [[Std Mobile Events]] and [[Std Mobile Host]]. The host is [[iOS Host Adapter]] with [[pudu-ios-kinds]] and [[pudu-ios-values]]. Its fixture-level counterpart is [[Uses Mobile Controls]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why show the last event value rather than the model? **A:** The self-test checks what the platform reports back, so each label must show the report, not a value the program assumed.
 - **Q:** Why a fixed label for the symbol? **A:** A symbol reports nothing, so no event could change its label.

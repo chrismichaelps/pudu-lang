@@ -6,6 +6,8 @@ import System.Directory (doesDirectoryExist, setCurrentDirectory)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.DecimalLiteralSpec (decimalProperties)
+import Pudu.Eval.VmCoverageSpec (vmCoverageProperties)
+import Pudu.Eval.VmResidencySpec (vmResidencyProperties)
 import Pudu.Eval.EntryAritySpec (entryArityProperties)
 import Pudu.Eval.RecordOrderSpec (recordOrderProperties)
 import Pudu.Eval.FloatOrderSpec (floatOrderProperties)
@@ -37,6 +39,7 @@ import Pudu.Backend.LowerTypesSpec (lowerTypesProperties)
 import Pudu.Backend.FrameSpec (frameProperties)
 import Pudu.Backend.FrameEmitSpec (frameEmitProperties)
 import Pudu.Backend.FrameRuntimeSpec (frameRuntimeProperties)
+import Pudu.Backend.ThreadedArraySpec (threadedArrayProperties)
 import Pudu.Backend.Word128Spec (word128Properties)
 import Pudu.Backend.WideValueSpec (wideValueProperties)
 import Pudu.Backend.WideOperationsSpec (wideOperationProperties)
@@ -58,11 +61,13 @@ import Pudu.Backend.AssetsSpec (assetProperties)
 import Pudu.Backend.PermissionsSpec (permissionProperties)
 import Pudu.Backend.IdentitySpec (identityProperties)
 import Pudu.Backend.LedgerSpec (ledgerProperties)
+import Pudu.Backend.DesktopTargetSpec (desktopTargetProperties)
 import Pudu.Backend.TargetSpec (backendTargetProperties)
 import Pudu.Backend.ExportSpec (exportProperties)
 import Pudu.Backend.AppSpec (appProperties)
 import Pudu.Backend.DirectCallSpec (directCallProperties)
 import Pudu.Backend.ToolchainSpec (backendToolchainProperties)
+import Pudu.Compiler.EntrySpec (entryProperties)
 import Pudu.Compiler.LiteralsSpec (literalsProperties)
 import Pudu.Compiler.ProgramSpec (programProperties)
 import Pudu.Compiler.Program.AuthenticationSpec (authenticationProperties)
@@ -76,6 +81,12 @@ import Pudu.Eval.IfUnitSpec (ifUnitProperties)
 import Pudu.Eval.Foreign.ResultSpec (resultProperties)
 import Pudu.Frontend.Lexer.CursorSpec (cursorProperties)
 import Pudu.Frontend.ExpandSpec (expandProperties)
+import Pudu.Frontend.RefinementSpec (refinementProperties)
+import Pudu.Frontend.DeepTemplateSpec (deepTemplateProperties)
+import Pudu.Frontend.StdTypesGapsSpec (stdTypesGapsProperties)
+import Pudu.Frontend.MutFieldPatternSpec (mutFieldPatternProperties)
+import Pudu.Frontend.TemplateScopeSpec (templateScopeProperties)
+import Pudu.Frontend.TemplateSpec (templateProperties)
 import Pudu.Frontend.LexerSpec (lexerProperties)
 import Pudu.Frontend.Lexer.NumberSymbolSpec (numberSymbolProperties)
 import Pudu.Frontend.Lexer.QuotedSpec (quotedProperties)
@@ -164,8 +175,9 @@ runTests = do
   renderOutcomes <- traverse (uncurry check) renderProperties
   programOutcomes <- traverse (uncurry check) (programProperties <> authenticationProperties)
   persistOutcomes <- traverse (uncurry check) persistProperties
-  backendOutcomes <- traverse (uncurry check) (outputProperties <> memoryProperties <> floatRuntimeProperties <> floatValueProperties <> floatFormatProperties <> floatNaturalProperties <> wideFrameProperties <> textLeakProperties <> moveProperties <> textCaseProperties <> brokenPipeProperties <> wideRuntimeProperties <> wideOperationProperties <> wideValueProperties <> word128Properties <> frameRuntimeProperties <> frameEmitProperties <> frameProperties <> lowerTypesProperties <> backendEmitProperties <> backendNativeProperties <> backendToolchainProperties <> backendTargetProperties <> ledgerProperties <> assetProperties <> permissionProperties <> identityProperties <> exportProperties <> directCallProperties <> appProperties)
+  backendOutcomes <- traverse (uncurry check) (outputProperties <> memoryProperties <> floatRuntimeProperties <> floatValueProperties <> floatFormatProperties <> floatNaturalProperties <> wideFrameProperties <> textLeakProperties <> moveProperties <> textCaseProperties <> brokenPipeProperties <> wideRuntimeProperties <> wideOperationProperties <> wideValueProperties <> word128Properties <> frameRuntimeProperties <> threadedArrayProperties <> frameEmitProperties <> frameProperties <> lowerTypesProperties <> backendEmitProperties <> backendNativeProperties <> backendToolchainProperties <> desktopTargetProperties <> backendTargetProperties <> ledgerProperties <> assetProperties <> permissionProperties <> identityProperties <> exportProperties <> directCallProperties <> appProperties)
   literalsOutcomes <- traverse (uncurry check) literalsProperties
+  entryOutcomes <- traverse (uncurry check) entryProperties
   initOutcomes <- traverse (uncurry check) initProperties
   packageOutcomes <- traverse (uncurry check) packageProperties
   lintCommandOutcomes <- traverse (uncurry check) lintCommandProperties
@@ -176,6 +188,9 @@ runTests = do
   numberSymbolOutcomes <- traverse (uncurry check) numberSymbolProperties
   quotedOutcomes <- traverse (uncurry check) quotedProperties
   expandOutcomes <- traverse (uncurry check) expandProperties
+  templateOutcomes <- traverse (uncurry check) (templateProperties <> refinementProperties <> templateScopeProperties <> deepTemplateProperties
+      <> stdTypesGapsProperties
+      <> mutFieldPatternProperties)
   lexerOutcomes <- traverse (uncurry check) lexerProperties
   syntaxOutcomes <- traverse (uncurry check) syntaxProperties
   parserStateNameOutcomes <- traverse (uncurry check) parserStateNameProperties
@@ -188,7 +203,7 @@ runTests = do
   parserPatternOutcomes <- traverse (uncurry check) parserPatternProperties
   parserTypeDeclarationOutcomes <- traverse (uncurry check) parserTypeDeclarationProperties
   resolveOutcomes <- traverse (uncurry check) (resolveProperties <> reflectionProperties <> qualifierProperties <> qualifiedShadowProperties <> qualifiedImportProperties)
-  evalOutcomes <- traverse (uncurry check) (evalProperties <> mutexProperties <> ifUnitProperties <> recordOrderProperties <> floatOrderProperties <> binaryProperties <> entryArityProperties)
+  evalOutcomes <- traverse (uncurry check) (evalProperties <> mutexProperties <> ifUnitProperties <> vmCoverageProperties <> vmResidencyProperties <> recordOrderProperties <> floatOrderProperties <> binaryProperties <> entryArityProperties)
   typeOutcomes <- traverse (uncurry check) typeProperties
   importTypeOutcomes <- traverse (uncurry check) importTypeProperties
   interfaceOutcomes <- traverse (uncurry check) interfaceProperties
@@ -201,7 +216,7 @@ runTests = do
   slotOutcomes <- traverse (uncurry check) slotProperties
   ownershipOutcomes <- traverse (uncurry check) ownershipProperties
   resultOutcomes <- traverse (uncurry check) resultProperties
-  unless (and (sourceOutcomes <> generatedOutcomes <> decimalOutcomes <> coreOutcomes <> versionOutcomes <> diagnosticOutcomes <> formatOutcomes <> jsonOutcomes <> lspOutcomes <> schedulerOutcomes <> renderOutcomes <> programOutcomes <> persistOutcomes <> backendOutcomes <> literalsOutcomes <> initOutcomes <> packageOutcomes <> lintCommandOutcomes <> lintOutcomes <> tokenOutcomes <> cursorOutcomes <> scannerOutcomes <> numberSymbolOutcomes <> quotedOutcomes <> lexerOutcomes <> expandOutcomes <> syntaxOutcomes <> parserStateNameOutcomes <> parserImportOutcomes <> parserBindingOutcomes <> parserBlockOutcomes <> parserFunctionOutcomes <> parserModuleOutcomes <> parserDeriveOutcomes <> parserPatternOutcomes <> parserTypeDeclarationOutcomes <> resolveOutcomes <> evalOutcomes <> typeOutcomes <> importTypeOutcomes <> interfaceOutcomes <> frontierOutcomes <> replOutcomes <> answerOutcomes <> docOutcomes <> parserTypeOutcomes <> parserExpressionOutcomes <> slotOutcomes <> ownershipOutcomes <> resultOutcomes)) exitFailure
+  unless (and (sourceOutcomes <> generatedOutcomes <> decimalOutcomes <> coreOutcomes <> versionOutcomes <> diagnosticOutcomes <> formatOutcomes <> jsonOutcomes <> lspOutcomes <> schedulerOutcomes <> renderOutcomes <> programOutcomes <> persistOutcomes <> backendOutcomes <> literalsOutcomes <> entryOutcomes <> initOutcomes <> packageOutcomes <> lintCommandOutcomes <> lintOutcomes <> tokenOutcomes <> cursorOutcomes <> scannerOutcomes <> numberSymbolOutcomes <> quotedOutcomes <> lexerOutcomes <> expandOutcomes <> templateOutcomes <> syntaxOutcomes <> parserStateNameOutcomes <> parserImportOutcomes <> parserBindingOutcomes <> parserBlockOutcomes <> parserFunctionOutcomes <> parserModuleOutcomes <> parserDeriveOutcomes <> parserPatternOutcomes <> parserTypeDeclarationOutcomes <> resolveOutcomes <> evalOutcomes <> typeOutcomes <> importTypeOutcomes <> interfaceOutcomes <> frontierOutcomes <> replOutcomes <> answerOutcomes <> docOutcomes <> parserTypeOutcomes <> parserExpressionOutcomes <> slotOutcomes <> ownershipOutcomes <> resultOutcomes)) exitFailure
 {-| Runs one property, or skips it when `PUDU_TEST_MATCH` is set and the label
     does not contain it: a focused run of the few properties a change touches,
     without building a second suite. `PUDU_TEST_LIST` prints every label and

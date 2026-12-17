@@ -7,6 +7,13 @@ aliases: [Compiler Lower Method Value]
 ---
 # Compiler Lower Method Value
 
+## Purpose and interface
+
+Methods taken as values. Exports: `lowerMethodValue`, `lowerTraitMethodValue`,
+`lowerDynamicTextCall`, `registerMethodValue`, `boundMemberFact`,
+`declaredMemberType`, `lowerHeldMethodValue`, `isBuiltinTraversal` and
+`specializeTraversalMethod`.
+
 Resolved Grill Log. When a field-checked read selects a declared
 method, derive its bound signature from the held receiver and use
 ordinary method-value registration.
@@ -37,6 +44,15 @@ the interpreter does.
 Resolved Grill Log: decide by the same owner lookup [[Compiler Lower Method]]
 makes for a written `toText()` call. _Rejected:_ admitting every scalar member
 (only `toText` exists on them).
+
+## Grill Log
+
+- **Q:** Why is a receiver put back into its variant before a dispatch match?
+  **A:** A runtime copy of a function may hold a concrete argument where the body's facts still name the dynamic type. The dispatch match reads the trait's sum, so the receiver must be wrapped in its variant first.
+- **Q:** What does `toText` answer for a type that declares none?
+  **A:** It renders the receiver. The evaluator names the same value a text method, so both paths agree.
+- **Q:** Why does an open template keep its receiver independent of the unit instantiation?
+  **A:** A call with a different callback or seed then selects a copy of the template. The receiver is not rebuilt for each instantiation.
 
 ## Referenced by
 

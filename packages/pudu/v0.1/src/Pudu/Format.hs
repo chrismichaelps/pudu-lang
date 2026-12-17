@@ -161,10 +161,12 @@ indentLines = go [] []
   {-| Whether a line continues the statement above it rather than starting one.
 
       A line opening with something that cannot begin a statement — `=`, `|`,
-      `else`, a binary operator, `.` — is the previous line carried on, and it
+      a binary operator, `.` — is the previous line carried on, and it
       is indented one level past what it continues. Brace depth alone would put
       a sum type's variants hard against the margin, which says the opposite of
-      what they are. -}
+      what they are. `else` is excluded: on its own line it is a sibling branch
+      of its `if` or `let`, and indenting it as a continuation puts `else {`
+      flush with the statements inside its own body. -}
   continues statementLevel pieces = case dropWhile isComment pieces of
     TokenPiece token : _ -> case tokenKind token of
       {-| A label opens a loop; it never continues the line above. -}
@@ -197,7 +199,6 @@ indentLines = go [] []
       Symbol symbol
         | statementLevel && symbol `elem` [SymMinus, SymAmpersand, SymStar] -> False
         | otherwise -> symbol `notElem` (openers <> closers <> [SymBang, SymTilde])
-      Keyword KwElse -> True
       _ -> False
     _ -> False
 

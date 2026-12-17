@@ -134,7 +134,7 @@ export fn encodeSleb128(value: Int) -> Array[UInt8] {
 
 /// Decodes a signed 64-bit integer from ZigZag LEB128 bytes starting at `offset`.
 export fn decodeSleb128(bytes: &Array[UInt8], offset: Int) -> Option[SignedVarintDecodeResult] {
-  let res = decodeUleb128(bytes, offset) ?
+  let res = decodeUleb128(bytes, offset)?
   Some(SignedVarintDecodeResult {
       value: fromZigZag(res.value),
       bytesRead: res.bytesRead,

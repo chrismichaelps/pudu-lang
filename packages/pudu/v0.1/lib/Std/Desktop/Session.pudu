@@ -43,8 +43,8 @@ const WAKE_CONNECT_MILLIS: Int = 1000
 /// verifier, and the refresh token is kept under `keeper`. The listener
 /// answers exactly one matching redirect and closes; other paths get 404.
 export fn signIn(provider: &OAuth.Provider, keeper: &Keeper, millis: Int) -> Result[OAuth.Tokens, SessionError] {
-  let _secure = flowed(OAuth.checked(provider)) ?
-  let listener = listened(Net.listenLocal(0)) ?
+  let _secure = flowed(OAuth.checked(provider))?
+  let listener = listened(Net.listenLocal(0))?
   let port = match Net.portOf(&listener) {
     case Ok(found) => found
     case Err(_) => { return closedWith(&listener, Listen("the loopback port could not be read")) }
@@ -58,9 +58,9 @@ export fn signIn(provider: &OAuth.Provider, keeper: &Keeper, millis: Int) -> Res
   }
   let redirected = redirect(&listener, port, &attempt, millis)
   let _closed = Net.closeListener(&listener)
-  let code = flowed(redirected) ?
-  let granted = flowed(exchange(&OAuth.exchangeRequest(provider, &attempt, code), None)) ?
-  kept(keeper, &granted) ?
+  let code = flowed(redirected)?
+  let granted = flowed(exchange(&OAuth.exchangeRequest(provider, &attempt, code), None))?
+  kept(keeper, &granted)?
   Ok(granted)
 }
 

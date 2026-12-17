@@ -18,7 +18,9 @@ the source result followed by the loan finals in source input order.
 - `foreignCallName` selects the caller-facing symbol.
 - `loanResult` and input queries describe the tuple and native parameters.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Where do the scratch locals of a loan wrapper live? **A:** In the outer wrapper, because the inner protected boundary may return after C has changed them, and their values must stay defined.
 
 - Keep scratch locals in the outer wrapper. The inner jump boundary may
   return after C has changed those locals, and their values remain defined.

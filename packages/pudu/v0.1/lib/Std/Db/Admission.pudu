@@ -18,7 +18,7 @@ export fn takeWithin(
 ) -> Result[Option[Session.Connection], Session.DbError] {
   if !validWait(waitMillis) { return Err(Session.Other("pool wait must be from 0 to 3600000 milliseconds")) }
   let taken = Result.mapErr(Channel.receiveWithin(ready, waitMillis),
-    fn(problem: Channel.ChannelError) -> Session.DbError { Session.Other(show(problem)) }) ?
+    fn(problem: Channel.ChannelError) -> Session.DbError { Session.Other(show(problem)) })?
   match taken {
     case Channel.Received(slot) => Ok(slot)
     case Channel.Finished => Err(Session.Closed)

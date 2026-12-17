@@ -43,3 +43,14 @@ Exports:
 ## Dependencies and consumers
 
 Uses [[Std Desktop Storage]], [[Std Desktop System]], and [[Std Desktop Webview]]. Consumed by desktop applications.
+
+## Grill Log
+
+- **Q:** What happens when a notification is scheduled under an existing id?
+  **A:** The new one replaces the pending notification with that id, so an id never has two pending entries.
+- **Q:** When are scheduled notifications delivered?
+  **A:** Popping returns every notification due at the supplied time, and the scheduler keeps the rest pending.
+
+## Referenced by
+
+[[src/Std/_MOC]]

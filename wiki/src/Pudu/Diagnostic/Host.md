@@ -23,6 +23,13 @@ The process boundary writes one newline to stderr and exits 1.
 
 [[CLI Memory Failure]] · [[Backend Runtime]] · [[Native Execution Frames]]
 
+## Grill Log
+
+- **Q:** Why is the exhaustion message a fixed string?
+  **A:** The CLI and emitted executables print the same headline, so one constant keeps them identical without a formatting step.
+- **Q:** Does a host failure carry a diagnostic code?
+  **A:** No. The message is plain text written at the process boundary, outside Pudu source semantics.
+
 ## Referenced by
 
 [[src/_MOC]] · [[Native Frame Pressure Repair]]

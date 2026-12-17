@@ -26,7 +26,9 @@ Decimal carrier as C11 runtime parts, one per function.
   seven modes, as `roundedQuotient` does.
 - Digits show exactly the scale's fractional places.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** How is a zero decimal's scale kept? **A:** A NULL value is zero at scale 0. Any other zero keeps its scale so that rendering shows the written fractional places.
 
 - **Q:** Evidence? **A:** Differentially tested against a port of
   `Pudu.DecimalLiteral`: 45,000 random operations of every kind, all seven

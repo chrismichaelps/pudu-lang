@@ -312,6 +312,7 @@ STARTTLS use [[Std Tls]]. [[Std Compress Gzip]] delegates to [[Eval Compress]] a
 - [[Std Mobile Canvas]] — pure fixed-point 2D vector display-list builder for native GPU Canvas surfaces (#1057).
 - [[Std Mobile Essentials]] — typed helpers for sandboxed dirs, locale, custom fonts, fast prefs, keyboard input modes, and accessibility announcements/queries (#1065).
 - [[Std Mobile Input]] — typed keyboard, return key, capitalization, masking, correction and length limit for text controls (#1108).
+- [[Std Mobile Text]] — label text flow: line limit, ellipsis, line-breaking strictness and break opportunities as one TEXT_FLOW (#1193).
 - [[Std Mobile Permission]] — closed permission kinds and states, and the request commits for them (#976).
 
 ## Typed Web Styling & Client Scripting (#1075)
@@ -329,3 +330,92 @@ STARTTLS use [[Std Tls]]. [[Std Compress Gzip]] delegates to [[Eval Compress]] a
 - [[Std Web Style Select]] — selector builders: attribute values quoted and escaped, `:where`, `:is`, `:has`, `:not`, and focus and disabled states.
 - [[Std Web Style Merge]] — stylesheet deduplication that keeps the last copy of a repeated statement and preserves fallback declarations.
 - [[Std Web Style Props]] — flat optional-field record of common properties, rendered in a fixed field order.
+
+## Mirrored source pages
+
+### Std
+
+- [[Std Android]]
+- [[Std Arch]]
+- [[Std Args]]
+- [[Std Bsd]]
+- [[Std C]]
+- [[Std Char]]
+- [[Std Darwin]]
+- [[Std Decimal]]
+- [[Std Deque]]
+- [[Std Embedded]]
+- [[Std Function]]
+- [[Std Heap]]
+- [[Std Lifecycle]]
+- [[Std Linux]]
+- [[Std Map]]
+- [[Std NonEmpty]]
+- [[Std Os]]
+- [[Std Posix]]
+- [[Std Set]]
+- [[Std Signal]]
+- [[Std Tuple]]
+- [[Std Windows]]
+
+### Std/App
+
+- [[Std App Otlp]]
+
+### Std/Archive
+
+- [[Std Archive Zip]]
+
+### Std/C
+
+- [[Std C Errno]]
+- [[Std C Limits]]
+- [[Std C Math]]
+- [[Std C Stdatomic]]
+- [[Std C Stdbit]]
+- [[Std C Stdckdint]]
+- [[Std C Stdio]]
+- [[Std C Stdlib]]
+- [[Std C String]]
+- [[Std C Time]]
+- [[Std C Types]]
+
+### Std/Db/Sqlite
+
+- [[Std Db Sqlite Native]]
+
+### Std/Http
+
+- [[Std Http Retry]]
+
+### Std/Mobile
+
+- [[Std Mobile Calendar]]
+- [[Std Mobile Contacts]]
+- [[Std Mobile FileTransfer]]
+- [[Std Mobile Font]]
+- [[Std Mobile Haptics]]
+- [[Std Mobile KeepAwake]]
+- [[Std Mobile Localization]]
+- [[Std Mobile Network]]
+- [[Std Mobile Plugin]]
+- [[Std Mobile Reminders]]
+- [[Std Mobile Style]]
+- [[Std Mobile Updates]]
+
+### Std/Posix
+
+- [[Std Posix Dlfcn]]
+- [[Std Posix Mman]]
+- [[Std Posix Resource]]
+- [[Std Posix Signal]]
+- [[Std Posix Socket]]
+- [[Std Posix Stat]]
+- [[Std Posix Time]]
+- [[Std Posix Unistd]]
+- [[Std Posix Utsname]]
+
+### Std/Sys
+
+- [[Std Sys Native]]
+

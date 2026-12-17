@@ -3,7 +3,7 @@
     kernels, clocks and surroundings, files and handles, cells, locks,
     channels and threads, tasks and scopes, and tables of functions. Every
     expectation is what the interpreter prints for the same program. -}
-module Pudu.Backend.HostPrograms (hostSuccessPrograms, hostCountedPrograms, hostLibraryPrograms, hostRefusalPrograms) where
+module Pudu.Backend.HostPrograms (hostSuccessPrograms, hostCountedPrograms, hostFailurePrograms, hostLibraryPrograms, hostRefusalPrograms) where
 
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -344,8 +344,14 @@ hostCountedPrograms =
       , "  0"
       , "}"
       ]
-    , "Ok(())Err(\"ROOT: createDirectory: already exists (File exists)\")\nOk(())Ok(\"hello\\nworld\\n\")Err(\"ROOT: openFile: inappropriate type (is a directory)\")Err(\"ROOT/none: openFile: does not exist (No such file or directory)\")Err(\"ROOT/a.txt/x: openFile: inappropriate type (Not a directory)\")\nOk(())Ok(16)Err(\"ROOT: withFile: inappropriate type (Is a directory)\")Err(\"ROOT/none/x: withFile: does not exist (No such file or directory)\")\ntruetruefalsetruefalse\nOk(())Err(\"ROOT/bad.txt: hGetContents: invalid argument (cannot decode byte sequence starting from 255)\")Err(\"ROOT/none: openBinaryTempFile: does not exist (No such file or directory)\")\nOk(())Ok(())Err(\"ROOT/a.txt/no: createDirectory: inappropriate type (Not a directory)\")Err(\"ROOT/a.txt: createDirectory: already exists (File exists)\")\nOk([\"er\"])Err(\"ROOT/a.txt: getDirectoryContents:openDirStream: inappropriate type (Not a directory)\")Err(\"ROOT/none: getDirectoryContents:openDirStream: does not exist (No such file or directory)\")\nErr(\"ROOT/deep: removeDirectory: unsatisfied constraints (Directory not empty)\")Ok(())Err(\"ROOT/none: removeDirectory: does not exist (No such file or directory)\")Err(\"ROOT/a.txt: removeDirectory: inappropriate type (Not a directory)\")\nOk(())Err(\"renamePath:rename 'ROOT/a.txt' to 'ROOT/c.txt': does not exist (No such file or directory)\")Ok(())\nOk(3)Ok(11)Ok(())Ok(1)Ok(())Err(\"ROOT/none: setPermissions:getFileStatus: does not exist (No such file or directory)\")Err(\"ROOT/none: getPermissions:getFileStatus: does not exist (No such file or directory)\")\nOk(())Err(\"createFileLink:createSymbolicLink 'a.txt' to 'ROOT/link': already exists (File exists)\")Ok(true)Ok(false)Err(\"ROOT/none: pathIsSymbolicLink:getSymbolicLinkStatus: does not exist (No such file or directory)\")\nErr(\"ROOT/none: canonicalPath: does not exist\")trueErr(\"ROOT/none: getFileSize:getFileStatus: does not exist (No such file or directory)\")\ntruetruetrueOk(0)Ok(())\nErr(\"ROOT/none: openBinaryTempFile: does not exist (No such file or directory)\")\nOk(1)\nOk(())Err(\"the handle was opened for writing\")Ok(())Ok(3)Ok(())Ok(())Err(\"the handle is closed\")Err(\"the handle is closed\")\n2Ok(())Ok(())\n3Ok(Some(0x414243))Ok(Some(0x))Ok(Some(0x))Ok(Some(0x44))Ok(None)Err(\"the handle was opened for reading\")Ok(())Ok(())Err(\"the handle is closed\")\nErr(\"ROOT: openFile: inappropriate type (is a directory)\")Err(\"ROOT: openFile: inappropriate type (Is a directory)\")Err(\"ROOT/none/x: openFile: does not exist (No such file or directory)\")Err(\"ROOT/none: openFile: does not exist (No such file or directory)\")\nOk(\"hello\\nworld\\nmore\")true<builtin readFile>\nOk(())\nOk(())\nOk(())\nOk(())\nErr(\"ROOT/deep: removeLink\nOk(())Ok(())Ok(())false\n" )
-  , ( "cold tasks, awaits, async lambdas and an async entry answering a failure", program
+    , "Ok(())Err(\"ROOT: createDirectory: already exists (File exists)\")\nOk(())Ok(\"hello\\nworld\\n\")Err(\"ROOT: openFile: inappropriate type (is a directory)\")Err(\"ROOT/none: openFile: does not exist (No such file or directory)\")Err(\"ROOT/a.txt/x: openFile: inappropriate type (Not a directory)\")\nOk(())Ok(16)Err(\"ROOT: withFile: inappropriate type (Is a directory)\")Err(\"ROOT/none/x: withFile: does not exist (No such file or directory)\")\ntruetruefalsetruefalse\nOk(())Err(\"ROOT/bad.txt: hGetContents: invalid argument (cannot decode byte sequence starting from 255)\")Err(\"ROOT/none: openBinaryTempFile: does not exist (No such file or directory)\")\nOk(())Ok(())Err(\"ROOT/a.txt/no: createDirectory: inappropriate type (Not a directory)\")Err(\"ROOT/a.txt: createDirectory: already exists (File exists)\")\nOk([\"er\"])Err(\"ROOT/a.txt: getDirectoryContents:openDirStream: inappropriate type (Not a directory)\")Err(\"ROOT/none: getDirectoryContents:openDirStream: does not exist (No such file or directory)\")\nErr(\"ROOT/deep: removeDirectory: unsatisfied constraints (Directory not empty)\")Ok(())Err(\"ROOT/none: removeDirectory: does not exist (No such file or directory)\")Err(\"ROOT/a.txt: removeDirectory: inappropriate type (Not a directory)\")\nOk(())Err(\"renamePath:rename 'ROOT/a.txt' to 'ROOT/c.txt': does not exist (No such file or directory)\")Ok(())\nOk(3)Ok(11)Ok(())Ok(1)Ok(())Err(\"ROOT/none: setPermissions:getFileStatus: does not exist (No such file or directory)\")Err(\"ROOT/none: getPermissions:getFileStatus: does not exist (No such file or directory)\")\nOk(())Err(\"createFileLink:createSymbolicLink 'a.txt' to 'ROOT/link': already exists (File exists)\")Ok(true)Ok(false)Err(\"ROOT/none: pathIsSymbolicLink:getSymbolicLinkStatus: does not exist (No such file or directory)\")\nErr(\"ROOT/none: canonicalPath: does not exist\")trueErr(\"ROOT/none: getFileSize:getFileStatus: does not exist (No such file or directory)\")\ntruetruetrueOk(0)Ok(())\nErr(\"ROOT/none: openBinaryTempFile: does not exist (No such file or directory)\")\nOk(1)\nOk(())Err(\"the handle was opened for writing\")Ok(())Ok(3)Ok(())Ok(())Err(\"the handle is closed\")Err(\"the handle is closed\")\n2Ok(())Ok(())\n3Ok(Some(0x414243))Ok(Some(0x))Ok(Some(0x))Ok(Some(0x44))Ok(None)Err(\"the handle was opened for reading\")Ok(())Ok(())Err(\"the handle is closed\")\nErr(\"ROOT: openFile: inappropriate type (is a directory)\")Err(\"ROOT: openFile: inappropriate type (Is a directory)\")Err(\"ROOT/none/x: openFile: does not exist (No such file or directory)\")Err(\"ROOT/none: openFile: does not exist (No such file or directory)\")\nOk(\"hello\\nworld\\nmore\")true<builtin readFile>\nOk(())\nOk(())\nOk(())\nOk(())\nErr(\"ROOT/deep: removeLink\nOk(())Ok(())Ok(())false\n" ) ]
+
+{-| Programs whose async entry ends in a failure: standard output keeps what
+    was printed, the failure is reported on standard error, and the exit
+    status is 1. -}
+hostFailurePrograms :: [(String, Text, Text, Text)]
+hostFailurePrograms =
+  [ ( "cold tasks, awaits, async lambdas and an async entry answering a failure", program
       [ "async fn add(left: Int, right: Int) -> Int {"
       , "  print(\"adding \" + display(left))"
       , "  left + right"
@@ -387,7 +393,7 @@ hostCountedPrograms =
       , "  Ok(0)"
       , "}"
       ]
-    , "left\nright\nbefore <task add>\nadding 1\nadding 1\n6\n23<task <fn>><task both>\nmade\nchecked 3\nchecked 4\n14\nmade\nchecked 3\nErr(\"negative -4\")\n" )
+    , "left\nright\nbefore <task add>\nadding 1\nadding 1\n6\n23<task <fn>><task both>\nmade\nchecked 3\nchecked 4\n14\nmade\nchecked 3\n", "Err(\"negative -4\")\n" )
   , ( "scopes join their children on every way out", program
       [ "async fn step(label: Str, value: Int) -> Int {"
       , "  print(\"step \" + label)"
@@ -460,7 +466,7 @@ hostCountedPrograms =
       , "  Ok(0)"
       , "}"
       ]
-    , "made\nstep b\ngot 2\nstep a\nstep c\nafter 12\n12\nstep early-a\nfell through\nstep early-a\nstep early-b\n56\nend of turn\nstep turn 0\nstep turn 1\nstep turn 2\n3\nchildren made\nrisky one\nrisky two\nrisky three\nall joined\n9\nchildren made\nrisky one\nErr(\"failed one\")\n" )
+    , "made\nstep b\ngot 2\nstep a\nstep c\nafter 12\n12\nstep early-a\nfell through\nstep early-a\nstep early-b\n56\nend of turn\nstep turn 0\nstep turn 1\nstep turn 2\n3\nchildren made\nrisky one\nrisky two\nrisky three\nall joined\n9\nchildren made\nrisky one\n", "Err(\"failed one\")\n" )
   , ( "a failed child of an inner scope leaves through the outer one", program
       [ "async fn step(label: Str, value: Int) -> Int {"
       , "  print(\"step \" + label)"
@@ -485,7 +491,7 @@ hostCountedPrograms =
       , "  Ok(1)"
       , "}"
       ]
-    , "inner made\nrisky inner\nrisky outer\nErr(\"failed inner\")\n" )
+    , "inner made\nrisky inner\nrisky outer\n", "Err(\"failed inner\")\n" )
   , ( "a failed await inside a loop joins the scope it leaves", program
       [ "async fn step(label: Str, value: Int) -> Int {"
       , "  print(\"step \" + label)"
@@ -513,7 +519,7 @@ hostCountedPrograms =
       , "  Ok(2)"
       , "}"
       ]
-    , "risky held 0\nrisky tried\nrisky held 1\nErr(\"failed tried\")\n" ) ]
+    , "risky held 0\nrisky tried\nrisky held 1\n", "Err(\"failed tried\")\n" ) ]
 
 hostRefusalPrograms :: [(String, Text)]
 hostRefusalPrograms =

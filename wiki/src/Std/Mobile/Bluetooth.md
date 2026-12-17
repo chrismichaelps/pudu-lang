@@ -11,3 +11,7 @@ Scans for nearby Bluetooth Low Energy (BLE) peripherals using `CoreBluetooth` (`
 
 - **Q:** How are peripheral fields delivered in `View.BleDevice(rssi, payload)`?
   **A:** Resolved. `rssi` is the signed signal strength in dBm and `payload` is tab-separated `"id\tname"`.
+
+## Referenced by
+
+[[src/Std/_MOC]]

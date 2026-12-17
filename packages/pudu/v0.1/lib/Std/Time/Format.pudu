@@ -124,18 +124,18 @@ export fn fromRfc3339(text: Str) -> Result[Int, FormatError] {
   let rest = text.drop(19)
   let width = fractionWidth(rest)
   if width == 1 { return Err(Malformed(rest)) }
-  let offset = offsetOf(rest.drop(width)) ?
+  let offset = offsetOf(rest.drop(width))?
   let atZero = checkedMillis(
       &Parts {
-      year: digitsAt(text, 0, 4) ?,
-      month: digitsAt(text, 5, 2) ?,
-      day: digitsAt(text, 8, 2) ?,
-      hour: digitsAt(text, 11, 2) ?,
-      minute: digitsAt(text, 14, 2) ?,
-      second: digitsAt(text, 17, 2) ?,
+      year: digitsAt(text, 0, 4)?,
+      month: digitsAt(text, 5, 2)?,
+      day: digitsAt(text, 8, 2)?,
+      hour: digitsAt(text, 11, 2)?,
+      minute: digitsAt(text, 14, 2)?,
+      second: digitsAt(text, 17, 2)?,
       milli: millisOfFraction(rest.slice(1, width))
     }
-  ) ?
+  )?
   Ok(atZero - offset)
 }
 
@@ -172,10 +172,10 @@ fn offsetOf(tail: Str) -> Result[Int, FormatError] {
   if tail.length() != 6 || (marker != "+" && marker != "-") || tail.slice(3, 4) != ":" {
     return Err(Malformed(tail))
   }
-  let hours = digitsAt(tail, 1, 2) ?
-  let minutes = digitsAt(tail, 4, 2) ?
-  checkRange("offset hour", hours, 0, 23) ?
-  checkRange("offset minute", minutes, 0, 59) ?
+  let hours = digitsAt(tail, 1, 2)?
+  let minutes = digitsAt(tail, 4, 2)?
+  checkRange("offset hour", hours, 0, 23)?
+  checkRange("offset minute", minutes, 0, 59)?
   let size = hours * 3600000 + minutes * 60000
   Ok(if marker == "-" { 0 - size } else { size })
 }
@@ -183,11 +183,11 @@ fn offsetOf(tail: Str) -> Result[Int, FormatError] {
 /// The moment named by parts whose calendar and clock fields are in range. A
 /// second of 60 is admitted for a leap second and read as the next second.
 fn checkedMillis(parts: &Parts) -> Result[Int, FormatError] {
-  checkRange("month", parts.month, 1, 12) ?
-  checkRange("day", parts.day, 1, daysInMonth(parts.year, parts.month)) ?
-  checkRange("hour", parts.hour, 0, 23) ?
-  checkRange("minute", parts.minute, 0, 59) ?
-  checkRange("second", parts.second, 0, 60) ?
+  checkRange("month", parts.month, 1, 12)?
+  checkRange("day", parts.day, 1, daysInMonth(parts.year, parts.month))?
+  checkRange("hour", parts.hour, 0, 23)?
+  checkRange("minute", parts.minute, 0, 59)?
+  checkRange("second", parts.second, 0, 60)?
   Ok(millisOf(parts))
 }
 

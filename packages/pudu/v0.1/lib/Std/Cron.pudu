@@ -88,11 +88,11 @@ export fn parse(text: Str) -> Result[Schedule, CronError] {
   }
   let fields = expanded.split(" ").filter(|part| part.length() > 0)
   if fields.length() != 5 { return Err(FieldCount(fields.length())) }
-  let minutes = field("minute", fields[0], 0, 59, &NO_NAMES) ?
-  let hours = field("hour", fields[1], 0, 23, &NO_NAMES) ?
-  let days = field("day", fields[2], 1, 31, &NO_NAMES) ?
-  let months = field("month", fields[3], 1, 12, &MONTH_NAMES) ?
-  let rawWeekdays = field("weekday", fields[4], 0, 7, &WEEKDAY_NAMES) ?
+  let minutes = field("minute", fields[0], 0, 59, &NO_NAMES)?
+  let hours = field("hour", fields[1], 0, 23, &NO_NAMES)?
+  let days = field("day", fields[2], 1, 31, &NO_NAMES)?
+  let months = field("month", fields[3], 1, 12, &MONTH_NAMES)?
+  let rawWeekdays = field("weekday", fields[4], 0, 7, &WEEKDAY_NAMES)?
   var weekdays = rawWeekdays.slice(0, 7)
   if rawWeekdays[7] { weekdays[0] = true }
   Ok(Schedule {
@@ -196,15 +196,15 @@ fn field(
 ) -> Result[Array[Bool], CronError] {
   var table = replicated(high + 1)
   for item in text.split(",") {
-    let (range, step) = stepped(name, item) ?
+    let (range, step) = stepped(name, item)?
     let (first, last) = if range == "*" {
       (low, high)
     } else {
       let bounds = range.split("-")
       if bounds.length() > 2 { return Err(Malformed(name, item)) }
-      let start = value(name, bounds[0], names) ?
+      let start = value(name, bounds[0], names)?
       let finish = if bounds.length() == 2 {
-        value(name, bounds[1], names) ?
+        value(name, bounds[1], names)?
       } else {
         if step > 1 { high } else { start }
       }

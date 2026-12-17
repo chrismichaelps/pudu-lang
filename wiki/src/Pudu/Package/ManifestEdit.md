@@ -22,3 +22,7 @@ See [[architecture/PACKAGES]].
 - **Q:** Reformat the manifest on write? **A:** No. _Rationale:_ it is written by people. _Rejected:_ rendering from a parsed value.
 
 Resolved Grill Log: behaviour covered by `test/Pudu/PackageSpec.hs`.
+
+## Referenced by
+
+[[src/Pudu/_MOC]]

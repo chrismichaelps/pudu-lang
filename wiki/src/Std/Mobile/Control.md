@@ -34,6 +34,10 @@ Exports:
   - `Symbol`: system symbol name. It has no tag and reports nothing.
   - `Pages`: page count, current page, tag.
   - `Well`: RGBA color with red in the high byte, tag.
+- `shaped(bounds: &Bounds) -> Bounds`: the bounds as the platform takes them, with a step of at least 1 and a high no lower than the low.
+- `snapped(bounds: &Bounds, value: Int32) -> Int32`: the value clamped into the bounds and snapped down to a step above the low.
+- `chosen(total: Int, index: UInt32) -> UInt32`: an index brought inside a list of `total` labels; past the end, the last label.
+- `modeCode(mode: DateMode) -> UInt32` and `scalingCode(scaling: Scaling) -> UInt32`: the stream codes of a date mode and an image scaling.
 - `built(out: Array[UInt8], id: UInt32, control: &Control) -> Array[UInt8]`: appends CREATE for node `id` and every
   instruction that shows the control's normalized state.
 - `changed(out: Array[UInt8], id: UInt32, before: &Control, after: &Control) -> Option[Array[UInt8]]`: appends only the
@@ -133,7 +137,7 @@ side is [[pudu-ios-kinds]], which dispatches kinds 12 to 21, and [[pudu-ios-valu
 Kept as a separate module because [[Std Mobile View]] stays under its file limit, and one wrapper case in the view
 reconciles all ten controls. The control set changes independently of the reconciler.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why are values exact integers on the stream? **A:** The stream carries the snapped value itself, a whole number on
   the step grid, so the host's conversion to its index is exact and the report back is `low + index * step`. _Rejected:_ floating values on the stream, which the

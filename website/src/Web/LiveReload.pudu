@@ -34,7 +34,7 @@ export type Watch = { start: Str, changed: Array[Str] }
 
 /// The watch the site is running under, when it is running under one.
 export fn fromEnvironment() -> Option[Watch] {
-  let start = Env.variable("PUDU_WATCH") ?
+  let start = Env.variable("PUDU_WATCH")?
   var changed: Array[Str] = []
   for line in Env.variableOr("PUDU_WATCH_CHANGED", "").split("\n") {
     if !line.trim().isEmpty() { changed = changed.push(line.trim()) }

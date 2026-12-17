@@ -87,7 +87,7 @@ fail startup rather than publishing incomplete source pages.
 
 The archives `/download` offers are read from `website/data/releases.json`, which
 `website/scripts/generate-releases.mjs` writes from the published releases before a deployment.
-[[website Service Releases]] loads that document once, before any request, so the page is part of
+website Service Releases loads that document once, before any request, so the page is part of
 the static graph and answers from the CDN: a reader waits for no API, and a rate limit or an outage
 at the forge cannot take the download page down. A new release reaches the page on the next
 deployment, which is the trip its announcement takes anyway.
@@ -158,8 +158,7 @@ XML sitemap covers the current catalogue while it remains below the protocol's 5
 ## Grill Log
 
 - **Q:** Reimplement requests or search in JavaScript for Vercel? **A:** No. _Rationale:_ the product
-  is evidence that Pudu can serve its own production documentation surface. _Rejected:_ a Node or
-  React adapter with duplicate routing, ranking, or rendering.
+  is evidence that Pudu can serve its own production documentation surface. _Rejected:_ a separate client-side adapter with duplicate routing, ranking, or rendering.
 - **Q:** Load the catalogue for every invocation? **A:** No. _Rationale:_ the Pudu function loads it
   before entering the Lambda invocation loop, so warm invocations reuse the same values. _Rejected:_
   repeated catalogue decoding inside the request callback.

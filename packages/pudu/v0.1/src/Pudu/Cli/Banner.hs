@@ -13,7 +13,7 @@ import Control.Exception (bracket_)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
-import System.IO (hFlush, stdout)
+import System.IO (hFlush, hIsTerminalDevice, stdin, stdout)
 
 -- | Exact 14x14 pixel mask sampled from website/public/assets/pudu-lang-full-logo.png.
 -- 'T' is the top rounded pill (#6786FC), 'B' is the sky-blue stem (#BADDFC), '.' is transparent.
@@ -212,10 +212,11 @@ renderHelp useColor version =
 -- | Print the CLI help screen, playing a snappy ~210ms diagonal pixel-reveal animation
 -- of the pixelated "P" logo when running interactively with color enabled.
 printHelp :: Bool -> Bool -> Text -> IO ()
-printHelp useColor animate version
-  | not (useColor && animate) =
-      mapM_ TextIO.putStrLn (renderHelp useColor version)
-  | otherwise = do
+printHelp useColor animate version = do
+  isTty <- hIsTerminalDevice stdout
+  if not (useColor && animate && isTty)
+    then mapM_ TextIO.putStrLn (renderHelp (useColor && isTty) version)
+    else do
       let waves = [2, 6, 10, 14, 18, 22, 99]
           drawFrame isFirst w = do
             if isFirst
@@ -236,38 +237,42 @@ printHelp useColor animate version
 
 -- | Print the interactive REPL welcome banner with the animated pixelated "P" mark.
 printReplBanner :: Bool -> Bool -> Text -> IO ()
-printReplBanner useColor animate version =
-  let sideInfo =
-        [ paint useColor fgBoldWhite "puduci" <> " " <> paint useColor fgTop ("v" <> version)
-        , paint useColor fgDim "Pudu interactive session"
-        , paint useColor fgDim (Text.replicate 42 "─")
-        , paint useColor fgCmd ":?          " <> paint useColor fgDim "show commands"
-        , paint useColor fgCmd ":load <f>   " <> paint useColor fgDim "load a .pudu module"
-        , paint useColor fgCmd ":type <e>   " <> paint useColor fgDim "inspect expression type"
-        , paint useColor fgCmd ":quit       " <> paint useColor fgDim "exit puduci"
+printReplBanner useColor animate version = do
+  inTty <- hIsTerminalDevice stdin
+  outTty <- hIsTerminalDevice stdout
+  let isTty = inTty && outTty
+      color = useColor && isTty
+      sideInfo =
+        [ paint color fgBoldWhite "puduci" <> " " <> paint color fgTop ("v" <> version)
+        , paint color fgDim "Pudu interactive session"
+        , paint color fgDim (Text.replicate 42 "─")
+        , paint color fgCmd ":?          " <> paint color fgDim "show commands"
+        , paint color fgCmd ":load <f>   " <> paint color fgDim "load a .pudu module"
+        , paint color fgCmd ":type <e>   " <> paint color fgDim "inspect expression type"
+        , paint color fgCmd ":quit       " <> paint color fgDim "exit puduci"
         ]
       frameLines w =
-        zipWith (\l r -> "  " <> l <> "   " <> r) (renderLogoFrame useColor w) sideInfo
-  in if not (useColor && animate)
-       then do
-         TextIO.putStrLn ""
-         mapM_ TextIO.putStrLn (frameLines 99)
-         TextIO.putStrLn ""
-       else do
-         let waves = [2, 6, 10, 14, 18, 22, 99]
-             drawFrame isFirst w = do
-               if isFirst
-                 then TextIO.putStrLn ""
-                 else TextIO.putStr "\ESC[7A\r"
-               mapM_ TextIO.putStrLn (frameLines w)
-               hFlush stdout
-         bracket_
-           (TextIO.putStr "\ESC[?25l" >> hFlush stdout)
-           (TextIO.putStr "\ESC[?25h" >> hFlush stdout)
-           (sequence_
-             [ do drawFrame (idx == (0 :: Int)) w
-                  if w < 99 then threadDelay 32000 else pure ()
-             | (idx, w) <- zip [0 ..] waves
-             ])
-         TextIO.putStrLn ""
-         hFlush stdout
+        zipWith (\l r -> "  " <> l <> "   " <> r) (renderLogoFrame color w) sideInfo
+  if not (color && animate)
+    then do
+      TextIO.putStrLn ""
+      mapM_ TextIO.putStrLn (frameLines 99)
+      TextIO.putStrLn ""
+    else do
+      let waves = [2, 6, 10, 14, 18, 22, 99]
+          drawFrame isFirst w = do
+            if isFirst
+              then TextIO.putStrLn ""
+              else TextIO.putStr "\ESC[7A\r"
+            mapM_ TextIO.putStrLn (frameLines w)
+            hFlush stdout
+      bracket_
+        (TextIO.putStr "\ESC[?25l" >> hFlush stdout)
+        (TextIO.putStr "\ESC[?25h" >> hFlush stdout)
+        (sequence_
+          [ do drawFrame (idx == (0 :: Int)) w
+               if w < 99 then threadDelay 32000 else pure ()
+          | (idx, w) <- zip [0 ..] waves
+          ])
+      TextIO.putStrLn ""
+      hFlush stdout

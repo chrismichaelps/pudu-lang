@@ -20,7 +20,7 @@ import Pudu.Backend.ClosurePrograms (closureSuccessPrograms, closureRefusalProgr
 import Pudu.Backend.OutputCallablePrograms (outputCallableSuccessPrograms, outputCallableRefusalPrograms)
 import Pudu.Backend.NamedCallablePrograms (namedCallableSuccessPrograms, namedCallableRefusalPrograms)
 import Pudu.Backend.ExpressionBodyPrograms (expressionBodySuccessPrograms, expressionBodyRefusalPrograms)
-import Pudu.Backend.OutputPrograms (outputSuccessPrograms, outputStreamPrograms, outputRefusalPrograms)
+import Pudu.Backend.OutputPrograms (outputSuccessPrograms, outputStreamPrograms, outputFailurePrograms, outputRefusalPrograms)
 import Pudu.Backend.BytesPrograms (bytesSuccessPrograms, bytesRefusalPrograms)
 import Pudu.Backend.ControlPrograms (controlSuccessPrograms, controlRefusalPrograms)
 import Pudu.Backend.Emit (emitProgram)
@@ -37,7 +37,8 @@ import Pudu.Backend.ForeignPrograms (callbackCaller, wideCallbackCaller, optiona
 import Pudu.Backend.KernelPrograms (kernelSuccessPrograms, kernelLibraryPrograms, kernelRefusalPrograms)
 import Pudu.Backend.DropPrograms (dropStopPrograms, dropSuccessPrograms)
 import Pudu.Backend.AbstractionPrograms (abstractionSuccessPrograms, abstractionRefusalPrograms)
-import Pudu.Backend.HostPrograms (hostLibraryPrograms, hostSuccessPrograms, hostRefusalPrograms)
+import Pudu.Backend.ShapePrograms (shapeFailurePrograms)
+import Pudu.Backend.HostPrograms (hostFailurePrograms, hostLibraryPrograms, hostSuccessPrograms, hostRefusalPrograms)
 import Pudu.Backend.HostServicePrograms (hostServicePrograms, standardInputPrograms)
 import Pudu.Backend.CryptoPrograms (cryptoSuccessPrograms)
 import Pudu.Backend.CharPrograms (charSuccessPrograms, charRefusalPrograms)
@@ -164,6 +165,8 @@ backendNativeProperties =
       (uncurry (conformanceLinking optionalHandleLibrary)) optionalHandlePrograms)
   , ("native host services, tasks and scopes match the interpreter's own answers", conjoin <$> mapM
       (\(label, source, expected) -> conformanceExpecting (Just (expected, "", 0)) label source) hostSuccessPrograms)
+  , ("native async entries that fail report on standard error as the interpreter does", conjoin <$> mapM
+      (\(label, source, output, errors) -> conformanceExpecting (Just (output, errors, 1)) label source) (hostFailurePrograms <> shapeFailurePrograms))
   , ("native endpoints, secured connections, compression, child programs and time match the interpreter's own answers", conjoin <$> mapM
       (\(label, source, expected) -> conformanceExpecting (Just (expected, "", 0)) label source) hostServicePrograms)
   , ("native standard input preserves line boundaries, EOF and decoding refusals", testStandardInput)
@@ -187,6 +190,7 @@ backendNativeProperties =
   , ("native expression bodies match explicit answers and the interpreter", testExpressionBodyConformance)
   , ("native expression bodies retain interpreter failures", testExpressionBodyRefusals)
   , ("native output Results match explicit answers and the interpreter", testOutputConformance)
+  , ("native output entries that fail report on standard error", testOutputFailures)
   , ("native output Result operators retain interpreter refusals", testOutputRefusals)
   , ("native Bytes match hand-written answers and the interpreter", testBytesConformance)
   , ("native Bytes failures retain interpreter refusals", testBytesRefusals)
@@ -208,6 +212,8 @@ backendNativeProperties =
   , ("a compiler that hangs past the timeout is E6004", testToolchainTimeout)
   , ("a compiler that rejects the C is E6005", testToolchainRejected)
   , ("an output that cannot be published is E6006", testToolchainPublish)
+  , ("native regex program answers as the interpreter does", fixtureConformance "test-fixtures/stdlib/UsesRegex.pudu")
+  , ("native indexing through Std.Index answers as the interpreter does", fixtureConformance "test-fixtures/language/MultiIndex.pudu")
   ]
   -- One property per database fixture, so the parallel runner spreads them.
   <> [ ("native database program " <> path <> " answers as the interpreter does", fixtureConformance path)
@@ -483,6 +489,11 @@ testOutputConformance = conjoin <$> mapM run
  where
   run (label, source, output, errors) = conformanceExpecting (Just (output, errors, 0)) label source
 
+testOutputFailures :: IO Property
+testOutputFailures = conjoin <$> mapM run outputFailurePrograms
+ where
+  run (label, source, output, errors) = conformanceExpecting (Just (output, errors, 1)) label source
+
 testOutputRefusals :: IO Property
 testOutputRefusals = conjoin <$> mapM (uncurry conformance) outputRefusalPrograms
 
@@ -689,14 +700,20 @@ interpret captureRoot program
             "main"
             parsed
         let reported = outcomeDiagnostics outcome
+            failure = case outcomeValue outcome of
+              Just value@(SumValue "Result" "Err" _) | null reported -> Just value
+              _ -> Nothing
             runtimeText = Text.concat [renderLikeCli program value <> "\n" | value <- reported]
+              <> maybe "" (\value -> renderValue value <> "\n") failure
             resultText = case outcomeValue outcome of
               Just value
                 | null reported
+                , Nothing <- failure
                 , not (isIntOrUnit value) -> captured <> renderValue value <> "\n"
               _ -> captured
             status
               | not (null reported) = 1
+              | Just _ <- failure = 1
               | otherwise = case outcomeValue outcome of
                   Nothing -> 1
                   Just UnitValue -> 0
@@ -709,6 +726,7 @@ interpret captureRoot program
   isIntOrUnit value = case value of
     IntValue{} -> True
     UnitValue -> True
+    SumValue "Result" "Ok" [UnitValue] -> True
     _ -> False
 
 {-| The CLI's own diagnostic rendering, for a program's sources, in plain
@@ -766,6 +784,7 @@ buildAndRunLinking linked input root program = case programNativeModules program
               ToolchainRequest
                 { toolchainSource = emitted <> linked
                 , toolchainOutput = executable
+                , toolchainTarget = Nothing
                 }
         compiled <- compileNative request
         case compiled of
@@ -813,6 +832,7 @@ toolchainRequest root =
   ToolchainRequest
     { toolchainSource = "int main(void) { return 0; }"
     , toolchainOutput = root </> "out"
+    , toolchainTarget = Nothing
     }
 
 testToolchainNotFound :: IO Property

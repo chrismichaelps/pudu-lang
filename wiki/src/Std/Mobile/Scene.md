@@ -42,7 +42,7 @@ Exports:
 
 Depends on no other Std Mobile module. Consumers: [[Std Mobile View]], which carries `Size` in `Resized`, `Phase` in `Lifecycle` and `Insets` in `SafeArea`; the host [[iOS Host Scene]]; the example [[Native Showcase Example]]; and the fixture [[Uses Mobile Capabilities]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why report size classes instead of device models? **A:** New devices then need no release; layout follows the scene. A program that reads a size class runs on a device that did not exist when it was written.
 - **Q:** Why report a size only when it changes? **A:** A layout pass repeats for reasons that do not change the scene. Reporting only changes keeps the program's events to real transitions. _Rejected:_ one report per layout pass.

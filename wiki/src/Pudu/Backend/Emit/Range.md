@@ -14,7 +14,7 @@ aliases: [Backend Emit Range]
 [[Native Range Runtime]], and `rangeMethodCall` writes the call for one range
 operation with its failure sites.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why go through aggregate helpers at all? **A:** Tuples, records,
   arrays, maps and sets holding ranges reach them by name, as they reach every

@@ -7,7 +7,7 @@ aliases: [website View Download]
 ---
 # Website Download View
 
-Renders the current release's download page. Release facts come from [[website Service Releases]];
+Renders the current release's download page. Release facts come from website Service Releases;
 the view only arranges them.
 
 - **Hero.** The home page's banner (`hero-banner download-hero`) carries a link pill naming the
@@ -42,3 +42,7 @@ the view only arranges them.
   file can be copied and run as they stand, where a placeholder must be edited first.
 
 Resolved Grill Log: retain the visible archive checksum and source-owned release metadata; the view only arranges it.
+
+## Referenced by
+
+[[Website source]] · [[src/website/public/download-platform]]

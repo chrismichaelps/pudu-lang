@@ -3,9 +3,11 @@ module Pudu.Type.CheckSpec (typeProperties) where
 
 import Test.QuickCheck (Property)
 
+import Pudu.Type.Check.DiscardSpec (testDiscardedBlockResults)
 import Pudu.Type.Check.DataSpec
   ( testDiscardedResult
   , testKeyedTypes
+  , testAliasConstruction
   , testNamedVariants
   , testPreludeData
   , testRecords
@@ -30,6 +32,7 @@ import Pudu.Type.Check.ControlFlowSpec
   , testPhaseOrder
   , testTry
   )
+import Pudu.Type.Check.NeverSpec (neverProperties)
 import Pudu.Type.Check.PatternSpec
   ( testNestedConstructorNamespaces
   , testTupleCoverage
@@ -47,6 +50,7 @@ import Pudu.Type.Check.PrimitiveSpec
   , testOperators
   , testTextMethods
   )
+import Pudu.Type.Check.BitwiseSpec (bitwiseProperties)
 import Pudu.Type.Check.SystemSpec
   ( testAsync
   , testComptime
@@ -94,6 +98,7 @@ typeProperties =
   , ("a match reads through a borrow", testMatchThroughBorrow)
   , ("built-in text methods are typed exactly", testTextMethods)
   , ("a discarded collection result is reported", testDiscardedResult)
+  , ("a discarded collection result in a loop or no-else branch is reported", testDiscardedBlockResults)
   , ("literals and operators take their declared types", testOperators)
   , ("integer literals select every width and enforce exact bounds", testIntegerLiterals)
   , ("floating suffixes select honest precision and reject overflow", testFloatLiterals)
@@ -125,6 +130,7 @@ typeProperties =
   , ("trait default bodies call other trait methods on Self", testTraitDefaultCalls)
   , ("matches are checked for coverage and reachability", testExhaustiveness)
   , ("a variant may name its payload", testNamedVariants)
+  , ("a record is constructed through a type alias", testAliasConstruction)
   , ("trait bounds are proved at the call site", testBounds)
   , ("ambiguous trait method dispatch reports E3013", testAmbiguousMethod)
   , ("duplicate trait implementation heads are rejected", testCoherence)
@@ -145,3 +151,5 @@ typeProperties =
   , ("expression types are recorded for tooling", testRecordedTypes)
   , ("places are written and lent only where the language allows", testPlaces)
   ]
+    <> neverProperties
+    <> bitwiseProperties

@@ -270,7 +270,7 @@ export trait Sequence[S, T] {
   /// Iter.range(4, 9).first()  // Some(4)
   /// ```
   fn first(self: &Self) -> Option[T] {
-    let pair = self.advance(self.begin()) ?
+    let pair = self.advance(self.begin())?
     Some(pair[1])
   }
 
@@ -506,7 +506,7 @@ export fn isEmpty[S, T, Q: Sequence[S, T]](source: &Q) -> Bool { source.isEmpty(
 /// ```
 export fn sum[S, N: Add, Q: Sequence[S, N]](source: &Q) -> Option[N] {
   var state = Sequence.begin(source)
-  let first = Sequence.advance(source, state) ?
+  let first = Sequence.advance(source, state)?
   state = first[0]
   var total = first[1]
   loop {
@@ -550,7 +550,7 @@ impl [S, A, B, Q: Sequence[S, A]] Sequence[S, B] for Mapped[Q, A, B] {
   fn begin(self: &Self) -> S { self.source.begin() }
   fn advance(self: &Self, state: S) -> Option[(S, B)] {
     let transform = self.transform
-    let (next, item) = self.source.advance(state) ?
+    let (next, item) = self.source.advance(state)?
     Some((next, transform(item)))
   }
 }
@@ -629,7 +629,7 @@ impl [S, T, Q: Sequence[S, T]] Sequence[(S, Int), T] for Taken[Q, T] {
     if taken >= self.limit {
       None
     } else {
-      let (next, item) = self.source.advance(at) ?
+      let (next, item) = self.source.advance(at)?
       Some(((next, taken + 1), item))
     }
   }
@@ -704,8 +704,8 @@ impl [S, U, A, B, P: Sequence[S, A], Q: Sequence[U, B]] Sequence[(S, U), (A, B)]
   fn begin(self: &Self) -> (S, U) { (self.left.begin(), self.right.begin()) }
   fn advance(self: &Self, state: (S, U)) -> Option[((S, U), (A, B))] {
     let (leftAt, rightAt) = state
-    let (leftNext, leftItem) = self.left.advance(leftAt) ?
-    let (rightNext, rightItem) = self.right.advance(rightAt) ?
+    let (leftNext, leftItem) = self.left.advance(leftAt)?
+    let (rightNext, rightItem) = self.right.advance(rightAt)?
     Some(((leftNext, rightNext), (leftItem, rightItem)))
   }
 }
@@ -726,7 +726,7 @@ impl [S, T, Q: Sequence[S, T]] Sequence[S, T] for TakenWhile[Q, T] {
   fn begin(self: &Self) -> S { self.source.begin() }
   fn advance(self: &Self, state: S) -> Option[(S, T)] {
     let keep = self.keep
-    let pair = self.source.advance(state) ?
+    let pair = self.source.advance(state)?
     if keep(pair[1]) { Some(pair) } else { None }
   }
 }
@@ -778,8 +778,8 @@ export type Strided[Q, T] = { source: Q, step: Int }
 impl [S, T, Q: Sequence[S, T]] Sequence[Option[S], T] for Strided[Q, T] {
   fn begin(self: &Self) -> Option[S] { Some(self.source.begin()) }
   fn advance(self: &Self, state: Option[S]) -> Option[(Option[S], T)] {
-    let start = state ?
-    let pair = self.source.advance(start) ?
+    let start = state?
+    let pair = self.source.advance(start)?
     var at = pair[0]
     var ended = false
     var skipped = 1
@@ -817,7 +817,7 @@ impl [S, U, T, P: Sequence[S, T], Q: Sequence[U, T]] Sequence[ChainState[S, U], 
         case None => self.advance(InSecond(self.second.begin()))
       }
       case InSecond(at) => {
-        let pair = self.second.advance(at) ?
+        let pair = self.second.advance(at)?
         Some((InSecond(pair[0]), pair[1]))
       }
     }
@@ -837,7 +837,7 @@ export type Enumerated[Q, T] = { source: Q }
 impl [S, T, Q: Sequence[S, T]] Sequence[(S, Int), (Int, T)] for Enumerated[Q, T] {
   fn begin(self: &Self) -> (S, Int) { (self.source.begin(), 0) }
   fn advance(self: &Self, state: (S, Int)) -> Option[((S, Int), (Int, T))] {
-    let pair = self.source.advance(state[0]) ?
+    let pair = self.source.advance(state[0])?
     Some(((pair[0], state[1] + 1), (state[1], pair[1])))
   }
 }

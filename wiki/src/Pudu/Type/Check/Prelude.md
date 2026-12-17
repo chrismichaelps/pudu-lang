@@ -56,6 +56,8 @@ effectSignatures           :: [(Text, Scheme)]
 
 Resolved Grill Log: the checker binds `urlEncodeComponent` (issue #1007) as a function from Str to Str with no effect.
 
+`regexFindAllSlots` takes six operands and answers an `Array[Int]` holding the slots of every match.
+
 ## Cryptographic primitive signatures
 
 SHA3-256/512 and BLAKE2b-256/512 each have `fn(Bytes) -> Bytes`; HMAC-SHA512 has
@@ -176,12 +178,12 @@ Wires type schemes for all 12 primitives into `preludeTypes`:
 - `bufferScanU64: fn(&Bytes, Int, Int, UInt64) -> Option[Int]`
 - `bufferCopy: fn(&Bytes, Int, &Bytes, Int, Int) -> Option[Bytes]`
 - `bufferSize: fn(&Bytes) -> Int`
-- `swissTableEmpty: fn[V](Int) -> FlatMap[V]`
+- `swissTableEmpty: fnV -> FlatMap[V]`
 - `swissTableLookup: fn[V](&FlatMap[V], UInt64) -> Option[V]`
 - `swissTableInsert: fn[V](&FlatMap[V], UInt64, V) -> FlatMap[V]`
 - `swissTableDelete: fn[V](&FlatMap[V], UInt64) -> FlatMap[V]`
-- `swissTableEntries: fn[V](&FlatMap[V]) -> Array[(UInt64, V)]`
-- `swissTableSize: fn[V](&FlatMap[V]) -> Int`
+- `swissTableEntries: fnV -> Array[(UInt64, V)]`
+- `swissTableSize: fnV -> Int`
 - `csvRecords: fn(Bytes, Str) -> Option[(Array[Array[Str]], Int, Int)]`, the native record scan
   [[Std Csv]] reads through ([[Eval Csv]])
 - `jsonDecode: fn(Str) -> Option[Std.Json.Json]`, the native decoder [[Std Json]] tries first

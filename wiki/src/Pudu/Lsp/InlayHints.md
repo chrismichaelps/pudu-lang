@@ -44,6 +44,7 @@ inlayHintsAt :: Analysis -> Range -> Json
 ## Grill Log
 
 - **Q:** Why restrict hints to unannotated bindings? **A:** Repeating an explicit type annotation creates visual noise. Inlay hints are valuable specifically for compiler-inferred types.
+- **Q:** When should call-site parameter hints (`kind = 2`) be suppressed? **A:** Suppress when the parameter is `_` or the argument is already an identifier (`x`) or borrow (`&x`) matching the parameter name, keeping hints focused on literals and non-obvious expressions.
 
 ## Referenced by
 

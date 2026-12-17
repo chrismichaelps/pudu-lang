@@ -15,7 +15,7 @@ Source-local network substitution for [[Database Admission Fixture]]. Connection
 
 A startup is admitted once. Ordinary commands require the previous response to be consumed; begin and commit report their matching status and complete command boundaries. Termination and explicit close preserve observable closed state. Reads return at most the requested bytes and preserve surplus. Unexpected commands or unread response state are typed refusals rather than fabricated success.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Mock the bounded channel primitive? **A:** No; only network bytes are controlled.
 - **Q:** Ignore command ordering? **A:** No; command history and complete ready replies expose adapter misuse.

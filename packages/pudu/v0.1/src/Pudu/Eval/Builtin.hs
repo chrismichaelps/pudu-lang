@@ -34,7 +34,7 @@ import qualified Pudu.Eval.Binary as Binary
 import Pudu.Eval.HtmlRender (callHtmlRender)
 import Pudu.Eval.HttpHeaders (callHttpHeaders)
 import Pudu.Eval.UrlEncode (callUrlEncode)
-import Pudu.Eval.Regex (callRegexFindSlots, callRegexIsMatch)
+import Pudu.Eval.Regex (callRegexFindAllSlots, callRegexFindSlots, callRegexIsMatch)
 import qualified Pudu.Eval.Json as Json
 import Pudu.Eval.MultiMap (callMultiMapAdd, callMultiMapContains)
 import qualified Pudu.Eval.Xml as Xml
@@ -296,6 +296,7 @@ callHashing spanValue builtin arguments = case (builtin, arguments) of
   (UrlEncodeBuiltin, values) -> callUrlEncode spanValue values
   (RegexIsMatchBuiltin, values) -> callRegexIsMatch spanValue values
   (RegexFindSlotsBuiltin, values) -> callRegexFindSlots spanValue values
+  (RegexFindAllSlotsBuiltin, values) -> callRegexFindAllSlots spanValue values
   (BinaryEncodeBuiltin, values) -> Binary.callBinaryEncode spanValue values
   (BinaryDecodeBuiltin, values) -> Binary.callBinaryDecode spanValue values
   (XmlDecodeBuiltin, values) -> Xml.callXmlDecode spanValue values
@@ -401,6 +402,7 @@ isHashingBuiltin builtin = case builtin of
   UrlEncodeBuiltin -> True
   RegexIsMatchBuiltin -> True
   RegexFindSlotsBuiltin -> True
+  RegexFindAllSlotsBuiltin -> True
   BinaryEncodeBuiltin -> True
   BinaryDecodeBuiltin -> True
   XmlDecodeBuiltin -> True

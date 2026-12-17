@@ -120,6 +120,10 @@ collectType value local =
           local{localNominals = Set.insert name (localNominals local)}
         SumDefinition _ ->
           local{localNominals = Set.insert name (localNominals local)}
+        ExtendedRecordDefinition _ _ ->
+          local{localNominals = Set.insert name (localNominals local)}
+        RefinedDefinition _ _ ->
+          local{localNominals = Set.insert name (localNominals local)}
         InvalidDefinition -> local
 
 checkOwnership :: LocalDeclarations -> Impl -> Checker ()
@@ -170,6 +174,7 @@ substituteType bindings syntax = case syntax of
   UnsafeType capabilities target ->
     UnsafeType capabilities (mapLocated (substituteType bindings) target)
   UnitType -> UnitType
+  TemplateType _ -> syntax
   InvalidType -> InvalidType
 
 unqualifiedName :: ModuleName -> Maybe Text
@@ -203,6 +208,7 @@ typeKey parameters syntax = case syntax of
   UnsafeType capabilities target ->
     RestrictedKey (map locatedValue capabilities) (typeKey parameters (locatedValue target))
   UnitType -> UnitKey
+  TemplateType _ -> InvalidKey
   InvalidType -> InvalidKey
 
 parameterIndex :: Map.Map Text Int -> ModuleName -> [Located TypeSyntax] -> Maybe Int

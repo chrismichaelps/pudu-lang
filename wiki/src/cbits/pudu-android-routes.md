@@ -59,9 +59,9 @@ The enumeration `PUDU_FETCH_SENT`, `PUDU_FETCH_REPEATED` and `PUDU_FETCH_UNREADA
 
 ## Dependencies and consumers
 
-Depends on [[pudu_android_events.h]] for the queue, its unread drop and tag scan, on [[pudu_android_jni.h]] for `pudu_bridge`, `pudu_static` and `pudu_checked`, on [[pudu_android_nodes.h]] for node ids and node views, and on [[pudu_android_kinds.h]] for node kinds. Consumers are the Android host translation unit [[pudu_android_host.c]], which includes this header, and the Java classes [[PuduNavigator]], [[PuduRefresh]], [[PuduFetch]] and [[PuduBridge]]. The iOS counterparts are [[pudu_ios_navigation.h]], [[pudu_ios_refresh.h]] and [[pudu_ios_fetch.h]]; the messages and checks follow them.
+Depends on pudu_android_events.h for the queue, its unread drop and tag scan, on pudu_android_jni.h for `pudu_bridge`, `pudu_static` and `pudu_checked`, on [[pudu_android_nodes.h]] for node ids and node views, and on [[pudu_android_kinds.h]] for node kinds. Consumers are the Android host translation unit [[pudu_android_host.c]], which includes this header, and the Java classes [[PuduNavigator]], [[PuduRefresh]], [[PuduFetch]] and [[PuduBridge]]. The iOS counterparts are [[pudu_ios_navigation.h]], [[pudu_ios_refresh.h]] and [[pudu_ios_fetch.h]]; the messages and checks follow them.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why do the checks live in C rather than in the Java side? **A:** A defect must be refused before anything changes. Java receives only arrays it can apply; a refused instruction never reaches the platform, so the screen and the request table keep their previous state. Java only does platform work.
 - **Q:** Why does the settle hook run on the program thread? **A:** The program has handled its last event exactly when it waits again. Reading the queue at that point gives a complete answer to "has the program read this pull". Running it at any other time would end a pull the program has not yet seen.

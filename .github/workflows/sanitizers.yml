@@ -1,0 +1,36 @@
+name: C Sanitizers and Sys Manifest
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev]
+
+concurrency:
+  group: sanitizers-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  asan-ubsan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify pudu_sys manifest parity and sort order
+        run: python3 scripts/check-sys-manifest.py
+
+      - name: Build and run ASan + UBSan harness over pudu_sys and VM kernels
+        run: |
+          cc -std=c11 -D_GNU_SOURCE -O1 -g -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I packages/pudu/v0.1/cbits \
+            test/c/pudu_sanitizers_test.c \
+            packages/pudu/v0.1/cbits/vm/pudu_vm_core.c \
+            packages/pudu/v0.1/cbits/vm/pudu_vm_jit.c \
+            packages/pudu/v0.1/cbits/vm/pudu_vm_html.c \
+            packages/pudu/v0.1/cbits/vm/pudu_vm_json.c \
+            packages/pudu/v0.1/cbits/vm/pudu_vm_str.c \
+            packages/pudu/v0.1/cbits/vm/pudu_vm_sort.c \
+            packages/pudu/v0.1/cbits/vm/pudu_vm_checksum.c \
+            -lpthread -lm -o /tmp/pudu_sanitizers_test
+          /tmp/pudu_sanitizers_test

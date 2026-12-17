@@ -19,3 +19,7 @@ See [[website View Packages Source]].
 - **Q:** Parse the file with the compiler? **A:** No; a line tokenizer. _Rationale:_ it colours what a reader scans and cannot fail on a file the compiler would reject. _Rejected:_ embedding the front end in the site.
 
 Resolved Grill Log: per-line lexical colouring; no semantic claims.
+
+## Referenced by
+
+[[Website Package Source]] · [[src/website/View/Syntax]] · [[Website source]]

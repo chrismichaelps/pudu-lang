@@ -18,6 +18,11 @@ returning an array. The refusals are `get` past the end (at the call), a
 negative index (at the index), ordering arrays (E7001) and an overflow inside a
 callback.
 
+## Grill Log
+
+- **Q:** Why does every runtime method get boundary cases? **A:** Clamping and empty inputs are where array methods diverge from their intent, so each method is run at its limits.
+- **Q:** Why are the expected outputs written by hand? **A:** A hand-written answer does not share a bug with the implementation it checks.
+
 ## Referenced by
 
 [[Native Arrays]] · [[Backend Module Programs]] · [[Backend Text Leak Tests]]

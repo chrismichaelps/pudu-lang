@@ -21,7 +21,6 @@ module Pudu.Eval.Call
   , scopeTo
   ) where
 
-import Data.Map.Strict (Map)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -48,6 +47,7 @@ import Pudu.Eval.Builtin
   , isHashingBuiltin
   )
 import Pudu.Eval.Builtin.Lanes (callLaneKernel)
+import Pudu.Eval.Builtin.NumericMethod (callNumericMethod)
 import Control.Concurrent (forkIO)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar)
 import Control.Exception (SomeException, try)
@@ -55,6 +55,7 @@ import Pudu.Diagnostic (diagnosticMessage)
 import Pudu.Eval.Bytes (callBytesMethod, callBytesOf)
 import Pudu.Eval.Call.Argument (argumentOf, receiverOf)
 import Pudu.Eval.Call.Needs (CallNeeds (..))
+import Pudu.Eval.Call.Scope (scopeTo)
 import Pudu.Eval.Call.Path
   ( qualifiedPath
   , lastPathSegment
@@ -68,6 +69,8 @@ import Pudu.Eval.Call.Path
   , witnessOf
   )
 import Pudu.Eval.HashMap (callBucketsMethod, callBucketsOf)
+import Pudu.Eval.Loop.Tier (tryTaggedFunction)
+import Pudu.Eval.Loop.Unboxed (tryEvalPureIntFn)
 import Pudu.Eval.Concurrent (threadRegister)
 import Pudu.Eval.Foreign (callForeign)
 import Pudu.Eval.Foreign.Callback (callCallbackValue)
@@ -111,15 +114,13 @@ import Pudu.Eval.Place
   , storePlace
   , withFrameKeeping
   )
-import Pudu.Eval.MultiMap (multiMapPrimitive, multiMapWrapper)
+import Pudu.Eval.MultiMap (multiMapWrapper)
 import Pudu.Ownership (moveOperator)
 import Pudu.Eval.Range (callRangeMethod)
 import Pudu.Eval.Render (valueKind)
 import Pudu.Eval.TypeWitness (selectImplementation)
 import Pudu.Eval.Value
   ( Builtin (..)
-  , Captured (..)
-  , Frame (..)
   , Closure (..)
   , intOf
   , Value (..)
@@ -296,6 +297,7 @@ dispatchCall needs spanValue lent target values =
     RangeMethodValue method receiver ->
       callRangeMethod (applyFunction needs) spanValue method receiver values
     CharMethodValue method receiver -> callCharMethod spanValue method receiver values
+    NumericMethodValue method receiver -> callNumericMethod spanValue method receiver values
     BytesMethodValue method receiver -> callBytesMethod spanValue method receiver values
     BucketsMethodValue method receiver -> callBucketsMethod spanValue method receiver values
     TextMethodValue receiver -> callDisplay spanValue (receiver : values)
@@ -407,30 +409,21 @@ evaluateScope needs spanValue body = do
     Right value -> pure value
     Left transfer -> unwind transfer
 
-{-| Join one child. A child that already failed propagates its failure, which is
-    what keeps a scope from reporting success while a task it owned did not. -}
-
-scopeTo :: [Map Text Value] -> Value -> Value
-scopeTo environment = \value -> case value of
-  FunctionValue closure@Closure{closureCaptured = Nothing} ->
-    let scoped = closure{closureCaptured = Just captured}
-     in FunctionValue scoped{closureMultiMap = multiMapPrimitive scoped}
-  other -> other
- where
-  -- Built once for every declaration scoped to the same environment.
-  captured = Captured (map MapFrame environment) (length environment)
-
-
 {-| Start a prepared closure body. Async calls retain these bindings in a cold
     task; ordinary calls enter here immediately. -}
 runClosure :: CallNeeds -> Closure -> [(Text, Value)] -> Maybe Span -> Evaluator Value
 runClosure needs closure bindings callSpan = do
-  deeper <- descend callSpan
-  transferTemporaryDrops
-  outcome <- withCaptured (closureCaptured closure) $ withFrame bindings $
-    adoptParameters closure >> closureOutcome needs closure
-  ascend deeper
-  settled callSpan outcome
+  fast <- tryEvalPureIntFn closure bindings
+  tagged <- maybe (tryTaggedFunction closure bindings) (pure . Just) fast
+  case tagged of
+    Just result -> pure result
+    Nothing -> do
+      deeper <- descend callSpan
+      transferTemporaryDrops
+      outcome <- withCaptured (closureCaptured closure) $ withFrame bindings $
+        adoptParameters closure >> closureOutcome needs closure
+      ascend deeper
+      settled callSpan outcome
 
 {-| Run a body the same way, answering the final values of the named parameters
     as well. The frame is read after `return` and `?` have been caught, so every
@@ -492,6 +485,7 @@ applyFunction needs spanValue function arguments = case function of
   RangeMethodValue method receiver ->
     callRangeMethod (applyFunction needs) spanValue method receiver arguments
   CharMethodValue method receiver -> callCharMethod spanValue method receiver arguments
+  NumericMethodValue method receiver -> callNumericMethod spanValue method receiver arguments
   BytesMethodValue method receiver -> callBytesMethod spanValue method receiver arguments
   BucketsMethodValue method receiver -> callBucketsMethod spanValue method receiver arguments
   TextMethodValue receiver -> callDisplay spanValue (receiver : arguments)

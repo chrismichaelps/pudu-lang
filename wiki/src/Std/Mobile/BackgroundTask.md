@@ -11,3 +11,7 @@ Schedules and cancels periodic OS-managed background tasks (`BGTaskScheduler` on
 
 - **Q:** What minimum interval is enforced?
   **A:** Resolved. `schedule` clamps `minIntervalSec` to at least `900u32` (15 minutes, matching iOS `BGAppRefreshTaskRequest` and Android `JobInfo` minimums), while `cancel` sends `0u32`.
+
+## Referenced by
+
+[[src/Std/_MOC]]

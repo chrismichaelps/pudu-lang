@@ -11,7 +11,9 @@ aliases: [Native Host Callbacks]
 Emit the active run's native callback registrations and foreign-call failure
 scope. Typed trampolines supply their own ABI conversion and fallback.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Can a retired callback still be invoked? **A:** No. Retirement blocks new invocations at once, while a registration stays pinned for any native call or trampoline already using it.
 
 - All mutation uses the run gate. Callback contexts carry unique generations
   and equal nominal type identities.

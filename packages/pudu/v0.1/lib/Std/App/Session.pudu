@@ -90,7 +90,7 @@ export fn none() -> Sessions { Sessions{held: Map.empty()} }
 /// basket or a chosen language. It carries no identity, and gaining one is the
 /// thing that issues a new name.
 export fn anonymous(now: Int) -> Result[Session, SessionError] {
-  let name = freshName() ?
+  let name = freshName()?
   Ok(Session{name: name, identity: "", began: now, seen: now})
 }
 
@@ -103,14 +103,14 @@ export fn anonymous(now: Int) -> Result[Session, SessionError] {
 /// same name. Every defence amounts to issuing a new name at this moment, so
 /// here it is not a step to remember.
 export fn signedIn(previous: &Session, identity: Str, now: Int) -> Result[Session, SessionError] {
-  let name = freshName() ?
+  let name = freshName()?
   Ok(Session{name: name, identity: identity, began: now, seen: now})
 }
 
 /// A session for somebody who has just proved who they are, with nothing
 /// before it.
 export fn started(identity: Str, now: Int) -> Result[Session, SessionError] {
-  let name = freshName() ?
+  let name = freshName()?
   Ok(Session{name: name, identity: identity, began: now, seen: now})
 }
 
@@ -119,7 +119,7 @@ export fn started(identity: Str, now: Int) -> Result[Session, SessionError] {
 /// A new name again, so a name seen while signed in is worth nothing
 /// afterwards.
 export fn signedOut(previous: &Session, now: Int) -> Result[Session, SessionError] {
-  let name = freshName() ?
+  let name = freshName()?
   Ok(Session{name: name, identity: "", began: now, seen: now})
 }
 

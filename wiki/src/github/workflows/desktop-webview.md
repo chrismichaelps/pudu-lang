@@ -22,7 +22,7 @@ display, run the records test, and link the harness with [[Pudu Webview GTK Adap
 
 ## Referenced by
 
-[[github/workflows/ci]] · [[architecture/DESKTOP-WEBVIEW]]
+github/workflows/ci · [[architecture/DESKTOP-WEBVIEW]]
 
 Resolved Grill Log: the macOS harness links the same window unit as the compiler.
 
@@ -39,6 +39,8 @@ run the two-window lifecycle fixture and Notes in development mode under a windo
 C adapter test cannot prove evaluator linkage, library routing or run-loop integration. Changes to
 desktop library modules, examples, fixtures, runtime linkage or the package manifest trigger this
 workflow as well as native adapter changes. The application job uses its own SDK-enabled cache.
+
+- Both compiler application jobs (GTK and Windows) retry `cabal update` after 20 seconds and then 60 seconds when the package index mirror refuses a request with 403. A third refusal fails the job. Signature checks on the index are unchanged.
 
 The application job also requires [[Desktop Application Isolation Fixture]] to keep separate
 logical applications and delimiter-bearing store names isolated through actual page storage.

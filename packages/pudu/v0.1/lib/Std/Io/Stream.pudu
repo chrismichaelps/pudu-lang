@@ -110,7 +110,7 @@ impl [R: Reader] Reader for BufReader[R] {
     if maxBytes >= self.capacity {
       return self.inner.read(maxBytes)
     }
-    let filled = self.inner.read(self.capacity) ?
+    let filled = self.inner.read(self.capacity)?
     if filled.isEmpty() { return Ok(B.empty()) }
     let takeCount = if maxBytes < filled.length() { maxBytes } else { filled.length() }
     let out = filled.slice(0, takeCount)
@@ -140,7 +140,7 @@ export fn bufWriter[W: Writer](inner: W, capacity: Int) -> BufWriter[W] {
 
 /// Access the underlying writer after flushing.
 export fn intoInnerWriter[W: Writer](writer: &mut BufWriter[W]) -> Result[W, Str] {
-  writer.flush() ?
+  writer.flush()?
   Ok(writer.inner)
 }
 
@@ -152,7 +152,7 @@ impl [W: Writer] Writer for BufWriter[W] {
       return self.inner.write(data)
     }
     if self.pendingBytes + n >= self.capacity {
-      self.flush() ?
+      self.flush()?
       if n >= self.capacity {
         return self.inner.write(data)
       }
@@ -167,7 +167,7 @@ impl [W: Writer] Writer for BufWriter[W] {
       let combined = B.join(&self.pending)
       self.pending = []
       self.pendingBytes = 0
-      let _ = self.inner.write(&combined) ?
+      let _ = self.inner.write(&combined)?
     }
     self.inner.flush()
   }
@@ -186,7 +186,7 @@ impl [R: Reader] Reader for LimitReader[R] {
   fn read(self: &mut Self, maxBytes: Int) -> Result[Bytes, Str] {
     if maxBytes <= 0 || self.remaining <= 0 { return Ok(B.empty()) }
     let ask = if maxBytes < self.remaining { maxBytes } else { self.remaining }
-    let chunk = self.inner.read(ask) ?
+    let chunk = self.inner.read(ask)?
     self.remaining = self.remaining - chunk.length()
     Ok(chunk)
   }
@@ -202,9 +202,9 @@ export fn teeReader[R: Reader, W: Writer](inner: R, tap: W) -> TeeReader[R, W] {
 
 impl [R: Reader, W: Writer] Reader for TeeReader[R, W] {
   fn read(self: &mut Self, maxBytes: Int) -> Result[Bytes, Str] {
-    let chunk = self.inner.read(maxBytes) ?
+    let chunk = self.inner.read(maxBytes)?
     if !chunk.isEmpty() {
-      let _ = self.tap.write(&chunk) ?
+      let _ = self.tap.write(&chunk)?
     }
     Ok(chunk)
   }
@@ -220,12 +220,12 @@ export fn copyChunked[R: Reader, W: Writer](src: &mut R, dst: &mut W, chunkSize:
   let step = if chunkSize <= 0 { DEFAULT_CHUNK_SIZE } else { chunkSize }
   var total = 0
   loop {
-    let chunk = src.read(step) ?
+    let chunk = src.read(step)?
     if chunk.isEmpty() { break }
-    let _ = dst.write(&chunk) ?
+    let _ = dst.write(&chunk)?
     total = total + chunk.length()
   }
-  dst.flush() ?
+  dst.flush()?
   Ok(total)
 }
 
@@ -236,14 +236,14 @@ export fn copyN[R: Reader, W: Writer](src: &mut R, dst: &mut W, limit: Int) -> R
   var total = 0
   while remaining > 0 {
     let ask = if remaining < DEFAULT_CHUNK_SIZE { remaining } else { DEFAULT_CHUNK_SIZE }
-    let chunk = src.read(ask) ?
+    let chunk = src.read(ask)?
     if chunk.isEmpty() { break }
-    let _ = dst.write(&chunk) ?
+    let _ = dst.write(&chunk)?
     let n = chunk.length()
     total = total + n
     remaining = remaining - n
   }
-  dst.flush() ?
+  dst.flush()?
   Ok(total)
 }
 
@@ -251,7 +251,7 @@ export fn copyN[R: Reader, W: Writer](src: &mut R, dst: &mut W, limit: Int) -> R
 export fn readAll[R: Reader](src: &mut R) -> Result[Bytes, Str] {
   var chunks: Array[Bytes] = []
   loop {
-    let chunk = src.read(DEFAULT_CHUNK_SIZE) ?
+    let chunk = src.read(DEFAULT_CHUNK_SIZE)?
     if chunk.isEmpty() { break }
     chunks = chunks.push(chunk)
   }

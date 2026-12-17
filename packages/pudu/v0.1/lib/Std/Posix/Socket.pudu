@@ -1,0 +1,79 @@
+@since("0.1.5")
+module Std.Posix.Socket
+
+import Std.Sys.Native as Sys
+import Std.Sys.Native {SysError, Unavailable}
+
+/// Result of polling a single file descriptor via POSIX `poll`.
+export type PollResult = { readyCount: Int, revents: Int }
+
+/// IPv4 address family (`AF_INET`).
+export fn afInet() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(60i32)) } }
+
+/// IPv6 address family (`AF_INET6`).
+export fn afInet6() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(61i32)) } }
+
+/// Unix domain socket address family (`AF_UNIX`).
+export fn afUnix() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(62i32)) } }
+
+/// Stream socket type (`SOCK_STREAM`).
+export fn sockStream() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(63i32)) } }
+
+/// Datagram socket type (`SOCK_DGRAM`).
+export fn sockDgram() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(64i32)) } }
+
+/// Disable further receptions (`SHUT_RD`).
+export fn shutRd() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(65i32)) } }
+
+/// Disable further transmissions (`SHUT_WR`).
+export fn shutWr() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(66i32)) } }
+
+/// Disable further sends and receives (`SHUT_RDWR`).
+export fn shutRdwr() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(67i32)) } }
+
+/// Data available to read (`POLLIN`).
+export fn pollin() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(68i32)) } }
+
+/// Writing will not block (`POLLOUT`).
+export fn pollout() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(69i32)) } }
+
+/// Error condition (`POLLERR`).
+export fn pollerr() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(70i32)) } }
+
+/// Hang up (`POLLHUP`).
+export fn pollhup() -> Int { unsafe(foreign) { Sys.i32ToInt(Sys.posixConst(71i32)) } }
+
+/// Create an endpoint for communication via POSIX `socket`.
+export fn socket(domain: Int, kind: Int, protocol: Int) -> Result[Int, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX socket"))
+    } else {
+      let fd = Sys.posixSocket(Sys.intToI32(domain), Sys.intToI32(kind), Sys.intToI32(protocol))
+      if fd < 0i32 { Err(Sys.lastErrno()) } else { Ok(Sys.i32ToInt(fd)) }
+    }
+  }
+}
+
+/// Shut down part or all of a full-duplex connection via POSIX `shutdown`.
+export fn shutdown(fd: Int, how: Int) -> Result[(), SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX shutdown"))
+    } else {
+      if Sys.posixShutdown(Sys.intToI32(fd), Sys.intToI32(how)) < 0i32 { Err(Sys.lastErrno()) } else { Ok(()) }
+    }
+  }
+}
+
+/// Wait for events on a single file descriptor via POSIX `poll`.
+export fn pollFd(fd: Int, events: Int, timeoutMs: Int) -> Result[PollResult, SysError] {
+  unsafe(foreign) {
+    if Sys.posixAvailable() == 0i32 {
+      Err(Unavailable("POSIX poll"))
+    } else {
+      let (rc, rev) = Sys.posixPollFd(Sys.intToI32(fd), Sys.intToI32(events), Sys.intToI32(timeoutMs))
+      if rc < 0i32 { Err(Sys.lastErrno()) } else { Ok(PollResult{readyCount: Sys.i32ToInt(rc), revents: Sys.i32ToInt(rev)}) }
+    }
+  }
+}

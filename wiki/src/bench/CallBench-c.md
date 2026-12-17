@@ -15,7 +15,7 @@ multiplication and addition (overflow aborts), `run` marked non-inlinable, and t
 warmup and timed sections measured on the monotonic clock. It prints the same line shape.
 It is the floor that a compiled Pudu call is measured against, not a competitor.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Drop the checked arithmetic to match C idioms? **A:** No; the overflow checks are part of
   what a Pudu call must pay, so removing them would flatter the floor.

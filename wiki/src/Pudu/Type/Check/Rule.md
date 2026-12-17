@@ -89,12 +89,15 @@ immediate calls do: self unifies before it is removed, and default arity survive
 
 - **A variant that named its payload is refused where a value was wanted** (`E3034`). Its constructor stays bound so the name still resolves — the reader gets this message rather than `undefined name` — but every use of it as a value is the mistake, whether written bare, written through its type, or stored in a binding and called later.
 - The refusal is asked once, by `namedVariantAsValue`, using the resolved binding or constructor type. Bare names and namespace bindings check here; complete qualified sum constructors check in [[Type Check Pattern]]. Callee short-circuiting preserves one E3034.
+- `namesType`, `declaresVariant` and `typeMemberHelp` are exported so record construction reports a missing variant the same way (refs #1172).
 
 - **This is over the 500-line default deliberately.** It is a table of closed rules — the operator types, the built-in method types, the literal types — thirty-seven of them, none over about forty lines, sharing nothing but the shape of the answer. Cutting it in half puts half a table in each of two files, which is harder to read than one table and no easier to change. The limit is there to stop a module holding several subjects; this one holds a list.
 
+- **Bitwise operators are typed apart.** `|`, `&` and `^` dispatch to [[Type Check Bitwise]] before the shared unify fallthrough, so a `Bool` or other non-integer operand is `E3119` and never reaches the backends, which previously stopped at run time with `E7001`.
+
 ### Linkage
 
-- **Requires:** [[Float Literal]], [[Integer Literal]], [[Semantic Prelude]], [[Type Env]], [[Type Unify]], [[Type Value]], [[Syntax Tree]].
+- **Requires:** [[Float Literal]], [[Integer Literal]], [[Semantic Prelude]], [[Type Env]], [[Type Unify]], [[Type Value]], [[Syntax Tree]], [[Type Check Bitwise]].
 - **Consumed by:** [[Type Check]].
 
 `instantiate` is `instantiateAs True`. `instantiateAs :: Bool -> Span -> Scheme -> Checker Type` records the instantiation when its Bool is True, keyed by the reference's span, with the type chosen for each parameter in the scheme's order. `instantiateWith`, which takes caller-written type arguments, records too. The constructor branch of `bindingType` calls `instantiateAs False`, so a constructor records nothing. `chosenTypes` leaves out the `Self` parameter, which is a trait member's receiver and is handled by the receiver move rules.
@@ -165,6 +168,8 @@ DEPTH 0.50 (MEDIUM). It isolates the closed rules from the walk that applies the
   suggested a name the resolver then refused (#415). Only a prelude value is suggested.
 - **Q:** Record a trait member's `Self`? **A:** No; the owner the call names settles it.
 - **Q:** Why are constructors and `Self` not recorded? **A:** A constructor keeps what it is given whole, so the instantiation does not discard a value needing drop. `Self` is the receiver, which the move rules already track. _Rationale:_ recording either would ask the instantiation check to decide something the move rules decide at the use.
+
+- **Q:** Why is `|`, `&` or `^` on two `Bool` values refused rather than admitted as logic? **A:** Bitwise operators take integers only, and the refusal is a typed `E3119` at the operator. _Rationale:_ the checker admitted `Bool` before and both backends then stopped at run time with `E7001`, so a program checked and failed later. The help names the logical operator to write (`||`, `&&`, or `!=` for exclusive or). The rule lives in [[Type Check Bitwise]] because this module is over the reviewable size. _Rejected:_ admitting `Bool` in the bitwise table; a generic operator-overloading hook.
 
 ## Carrier of `?` in function literals (#678)
 
@@ -238,3 +243,7 @@ Resolved Grill Log. A value-frame prefix cannot establish the existence
 of a type-only module. The checker already records whole-module imports
 and can give the same export diagnostic for empty and populated namespaces.
 [[Program Graph Spec]]
+
+## Numeric method typing (#1218)
+
+`memberType` types a member of Int or Float64 from the method table through its signature, so arguments and answers are checked the same way for both receivers. `builtinMethodNames` lists the Int and Float64 method names from the table.

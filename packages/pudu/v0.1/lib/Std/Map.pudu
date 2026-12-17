@@ -251,6 +251,60 @@ export fn upsert[K, V](value: &Map[K, V], key: K, start: V, transform: fn(V) -> 
   }
 }
 
+/// The value a key held before, and the map with the new entry stored.
+///
+/// `insert` that also reports what it replaced, so a caller tracking changes
+/// does not read the key first.
+///
+/// ## Examples
+///
+/// ```
+/// Map.exchange(&Map.fromPairs(&[("a", 1)]), "a", 2)[0]  // Some(1)
+/// Map.exchange(&Map.fromPairs(&[("a", 1)]), "b", 2)[0]  // None
+/// ```
+@since("0.1.5")
+export fn exchange[K, V](value: &Map[K, V], key: K, held: V) -> (Option[V], Map[K, V]) {
+  (value.get(key), value.insert(key, held))
+}
+
+/// The value a key held, and the map without it.
+///
+/// `remove` that also hands back what it removed. An absent key answers `None`
+/// and the map unchanged.
+///
+/// ## Examples
+///
+/// ```
+/// Map.take(&Map.fromPairs(&[("a", 1)]), "a")[0]  // Some(1)
+/// Map.take(&Map.fromPairs(&[("a", 1)]), "z")[0]  // None
+/// ```
+@since("0.1.5")
+export fn take[K, V](value: &Map[K, V], key: K) -> (Option[V], Map[K, V]) {
+  match value.get(key) {
+    case Some(found) => (Some(found), value.remove(key))
+    case None => (None, *value)
+  }
+}
+
+/// The value under a key, storing `held` there first when the key has none.
+///
+/// The answer is what the map holds afterwards, which is the shape a cache
+/// filled on a miss wants.
+///
+/// ## Examples
+///
+/// ```
+/// Map.getOrInsert(&Map.fromPairs(&[("a", 1)]), "a", 9)[0]  // 1
+/// Map.getOrInsert(&Map.fromPairs(&[("a", 1)]), "b", 9)[0]  // 9
+/// ```
+@since("0.1.5")
+export fn getOrInsert[K, V](value: &Map[K, V], key: K, held: V) -> (V, Map[K, V]) {
+  match value.get(key) {
+    case Some(found) => (found, *value)
+    case None => (held, value.insert(key, held))
+  }
+}
+
 /// Every value transformed.
 ///
 /// Keys are untouched, so the map's size and order are unchanged and no entry can
@@ -600,7 +654,7 @@ export fn partition[K, V](
   var rejected = mapOf([])
   for pair in value.entries() {
     if keep(pair[0], pair[1]) { kept = kept.insert(pair[0], pair[1]) }
-      else { rejected = rejected.insert(pair[0], pair[1]) }
+    else { rejected = rejected.insert(pair[0], pair[1]) }
   }
   (kept, rejected)
 }

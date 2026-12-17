@@ -80,6 +80,8 @@ against it, then evaluate each constant in declaration order.
 
 ## Grill Log
 
+- **Q:** Where does the self-call flag come from for installed functions and declared methods? **A:** Both `FunctionDeclaration` and `declaredClosure` pass `callsItself` of the function as the final `Closure` field, so every construction site here agrees with the one in [[Evaluator]] for function literals. _Rationale:_ a closure built without the flag would silently drop a self-calling function from the whole-function tier. _Rejected:_ defaulting the field to `True` at install time, which would offer every declared function to the tier and pay the lookup on calls that can never use it.
+
 - **Q:** Where are `#index` and `#setIndex` bound? **A:** With the other builtins, under names no program can write (#534).
 
 - **Q:** How does an implementation inherit a default from a trait its module imports? **A:** Each module publishes its traits' defaults while it loads, under `#Trait.member` keys (`#` cannot begin a written name). They are scoped to that module like every method it adds, so an inherited body resolves names where the trait was written: `Lib`'s private `shout`, not the importer's. An implementation of a trait its own module declares takes the members directly; otherwise it copies the published closures, scope and all, with its own type parameters leading (#530). Trait names are bare here, as method owners are.

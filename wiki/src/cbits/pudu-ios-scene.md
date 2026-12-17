@@ -18,7 +18,7 @@ Private scene implementation of the iOS host, included once by [[iOS Host Adapte
 - RESIZED carries four words: width, height, horizontal class, vertical class. The class codes are 1 compact and 2 regular, the codes of [[Std Mobile Scene]].
 - RESIZED is queued only when the size or a class changed since the last report, and only once the view has a positive width.
 - INSETS carries four words, the top, left, bottom and right safe-area insets, rounded to whole points. The root controller reports them once its view is laid out and whenever they change, as RESIZED does.
-- LIFECYCLE is observed for four application notifications: became active (1), will resign active (2, inactive), entered background (3) and will enter foreground (4). Each queues a LIFECYCLE event with its code as the detail word, in the order the platform posts them.
+- LIFECYCLE is observed for four application notifications: became active (1), will resign active (2, inactive), entered background (3) and will enter foreground (4). Each queues a LIFECYCLE event with its code as the detail word, in the order the platform posts them, except will enter foreground: it queues FOREGROUND only after a BACKGROUND has been queued and not yet followed by a FOREGROUND. The launch announcement of will enter foreground is not reported.
 - STATUS (50) sets the status bar style and hidden state of the root controller. The root controller does not defer the style to a child, so the scene keeps one setting. The handler is in [[pudu-ios-system]].
 - Immersive mode (#1102) is held by the static `pudu_immersive` declared in this header. `prefersStatusBarHidden` answers `pudu_status_hidden || pudu_immersive`, `prefersHomeIndicatorAutoHidden` answers `pudu_immersive`, and `preferredScreenEdgesDeferringSystemGestures` answers all edges while immersive and none otherwise. A program that is not immersive keeps the platform's edge gestures.
 
@@ -26,7 +26,7 @@ Private scene implementation of the iOS host, included once by [[iOS Host Adapte
 
 - The reported size is the size of the root view's bounds, rounded to whole points.
 - A RESIZED event is never queued with a zero or negative width.
-- Each lifecycle notification queues exactly one event.
+- Each lifecycle notification queues exactly one event, except a will-enter-foreground notification with no preceding background transition, which queues none.
 - An INSETS event is never queued before the root view has been laid out.
 
 ## Negative Logic
@@ -39,9 +39,10 @@ Private scene implementation of the iOS host, included once by [[iOS Host Adapte
 
 Depends on UIKit for the root controller, the trait collection and the notification centre, and on [[iOS Host Events]] for the queue. Included by [[iOS Host Adapter]]. Its values are decoded by [[Std Mobile Scene]] through [[Std Mobile View]], and its self-test is run by [[iOS Host Capability Test]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why report lifecycle as events rather than as state? **A:** Each transition is a one-shot change the program reacts to in order. A stored state would need the program to compare it with the last value it saw.
+- **Q:** Why is the launch announcement of will enter foreground not reported? **A:** With the scene life cycle, UIKit posts will enter foreground at launch as well. A program's first phase is active on every release, so the launch announcement carries no transition from the background. The observer therefore keeps an `away` flag set by entered background and clears it on will enter foreground; a foreground with the flag clear queues nothing.
 - **Q:** Why report a size only when it changes? **A:** A layout pass repeats for reasons that leave the scene unchanged, and the program lays out again on every event. See [[Std Mobile Scene]].
 
 ## Services (#989)

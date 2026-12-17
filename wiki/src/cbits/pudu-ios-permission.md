@@ -18,10 +18,12 @@ Each kind's code is compiled only when the application declares it: `#if PUDU_PE
 
 ```text
 static void pudu_permission_report(uint32_t kind, uint32_t state)
-static void pudu_permission_check(uint32_t count, const uint32_t *kinds)
-static void pudu_permission_request(uint32_t kind)
-static void pudu_permission_settings(void)
-static void pudu_ui_permission_test(void)
+static void pudu_permission_next(void)
+static void pudu_permission_observe(void)
+static void pudu_do_permissions(pudu_reader *reader)   // PERMISSIONS
+static void pudu_do_permission(pudu_reader *reader)    // PERMISSION
+static void pudu_do_settings(pudu_reader *reader)      // SETTINGS
+static void pudu_test_permissions(void (^done)(void))  // self-test
 ```
 
 Kind and state codes match [[Std Mobile Permission]]: kinds 0 to 10 in declaration order, states 0 to 6 as NotAsked, Granted, Limited, Provisional, Denied, Blocked, Unavailable.
@@ -63,7 +65,7 @@ Self-test: `PUDU_UI_PERMISSION_TEST` asks each declared kind once, waits for eve
 
 Depends on AVFoundation, Photos, CoreLocation, UserNotifications, Contacts, EventKit, CoreBluetooth and CoreMotion, each only for the kinds the application declares; on [[iOS Host Events]] for the queue; and on [[pudu-ios-kinds]] for the instruction table. Included by [[iOS Host Adapter]]. Program side: [[Std Mobile Permission]], [[Std Mobile Stream]] and [[Std Mobile Events]]. Build side: [[Pudu Backend Permissions]], which sets the compile flags and frameworks for each kind.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why compile each kind under its own flag? **A:** A kind's framework is linked only when it is declared. Without the flag the host would link every framework and carry every capability, and an application's binary would ask for access it never requests. The flag is set by [[Pudu Backend Permissions]] from the manifest, so the code and the declaration cannot disagree.
 - **Q:** Why is Denied reported as Blocked on iOS? **A:** iOS asks once. A refusal is final from the program's view, because the platform will not prompt again and only Settings can allow the kind. Reporting Denied would invite a request that the platform silently ignores. _Rejected:_ Denied after a first refusal, which would leave the program retrying a prompt that never appears.

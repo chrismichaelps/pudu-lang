@@ -55,3 +55,7 @@ See [[architecture/PACKAGES]].
 - **Q:** Redraw when stderr is not a terminal? **A:** No. _Rationale:_ carriage returns fill a CI log. _Rejected:_ always animating.
 
 Resolved Grill Log: install progress behaviour is covered by `test/Pudu/PackageSpec.hs`; build document shape and failure output are covered by [[Build JSON Gate]] and [[Runtime Pack Gate]].
+
+## Referenced by
+
+[[Handoff — `pudu search` guard, `pudu build --json`, and catalogue batching]] · [[Handoff — A refused `pudu build --json` answers with a document]] · [[Pudu CLI]] · [[Build JSON Gate]]

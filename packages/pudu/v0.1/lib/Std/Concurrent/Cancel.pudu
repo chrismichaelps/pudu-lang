@@ -50,10 +50,10 @@ export fn childExpiring(parent: &Token, millis: Int) -> Token {
 /// The first reason given is kept; a later cancel changes nothing.
 export fn cancel(target: &Token, why: Str) -> Result[(), Sync.SyncError] {
   Sync.withLock(&target.guard, fn() -> Result[(), Sync.SyncError] {
-      let held = Sync.get(&target.own) ?
-      if Option.isNone(&held) { Sync.set(&target.own, Some(Requested(why))) ? }
+      let held = Sync.get(&target.own)?
+      if Option.isNone(&held) { Sync.set(&target.own, Some(Requested(why)))? }
       Ok(())
-    }) ?
+    })?
 }
 
 /// Why the token fired, or `None` while it has not. An ancestor's reason is
@@ -90,7 +90,7 @@ export fn remaining(source: &Token) -> Option[Int] {
 export fn pause(source: &Token, millis: Int) -> Result[(), Reason] {
   let until = clock() + atLeastZero(millis)
   loop {
-    check(source) ?
+    check(source)?
     let left = until - clock()
     if left <= 0 { return Ok(()) }
     var slice = if left < POLL_MILLIS { left } else { POLL_MILLIS }

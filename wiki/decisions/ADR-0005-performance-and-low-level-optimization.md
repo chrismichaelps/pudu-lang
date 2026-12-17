@@ -5,7 +5,7 @@ date: 2026-08-21
 decision_risk: 10.0
 review_date: 2026-11-01
 tags: [adr]
-aliases: [ADR-0005-performance-and-low-level-optimization]
+aliases: [ADR-0005-performance-and-low-level-optimization, ADR-0005 Performance and Low-Level Optimization]
 ---
 
 # ADR-0005 — Performance and Low-Level Optimization

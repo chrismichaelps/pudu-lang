@@ -57,10 +57,9 @@ import System.Directory
   , removeDirectoryRecursive
   , removeFile
   , renameFile
-  , setModificationTime
   )
 import Data.List (sortOn)
-import Data.Time.Clock (UTCTime, getCurrentTime)
+import Data.Time.Clock (UTCTime)
 import System.FilePath ((</>))
 import System.IO (Handle, hClose, openBinaryTempFile)
 
@@ -118,8 +117,10 @@ openProductCacheAt root = do
   opened <- try $ do
     identity <- compilerIdentity
     let directory = root </> identity
-    createDirectoryIfMissing True directory
-    pruneOthers root identity
+    already <- doesDirectoryExist directory
+    when (not already) $ do
+      createDirectoryIfMissing True directory
+      pruneOthers root identity
     pure directory
   case opened :: Either IOException FilePath of
     Right directory -> do
@@ -185,13 +186,19 @@ lookupFrontend cache source = do
     Just (key, parsed) -> recordKey cache source key >> pure (Just parsed)
     Nothing -> pure Nothing
 
-{-| Store a parse that produced no diagnostic, with its interface key. -}
+{-| Store a parse that produced no diagnostic, with its interface key.
+
+    The key is always recorded; the tree is written only when every span in
+    it belongs to the source, the same rule as 'storeChecked'. Declarations
+    the expander generates carry spans with an origin, and a stored function
+    body holding one could not be read back when it is first called. -}
 storeFrontend :: ProductCache -> Source -> Module -> IO ()
 storeFrontend cache source parsed = case interfaceFingerprint cache parsed of
   Nothing -> pure ()
   Just key -> do
     recordKey cache source key
-    writeEntry cache (entryName "frontend" [sourceFingerprint source]) (encodeFor source (key, parsed))
+    when (cacheableModule source parsed) $
+      writeEntry cache (entryName "frontend" [sourceFingerprint source]) (encodeFor source (key, parsed))
 
 recordKey :: ProductCache -> Source -> ByteString -> IO ()
 recordKey cache source key =
@@ -297,14 +304,7 @@ withEntry cache name decode = case (cacheMemory cache, cacheDirectory cache) of
   (Nothing, Just directory) -> do
     let path = directory </> name
     loaded <- try (ByteString.readFile path)
-    case verified loaded >>= decode of
-      Nothing -> pure Nothing
-      found -> do
-        {-| Reading an entry marks it used, so pruning removes what nothing
-            has asked for rather than what was written first. -}
-        now <- getCurrentTime
-        _ <- try (setModificationTime path now) :: IO (Either IOException ())
-        pure found
+    pure (verified loaded >>= decode)
  where
   verified :: Either IOException ByteString -> Maybe ByteString
   verified loaded = case loaded of

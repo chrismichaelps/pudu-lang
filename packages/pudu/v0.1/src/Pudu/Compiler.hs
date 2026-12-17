@@ -20,12 +20,13 @@ import Pudu.Frontend.Parser (ParseResult (..), parseModule)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Tree (Declaration (..), Module (..) )
+import Pudu.Frontend.Syntax.Tree (Declaration (..), Module (..), Template)
 import Pudu.Frontend.Token (Token)
 import Pudu.Eval (EvalOutcome (..))
 import Pudu.Eval.Frozen (Frozen)
 import Pudu.Eval.Program (foldModuleWith)
 import Pudu.Frontend.Expand (expandModule)
+import Pudu.Frontend.Expand.Template (collectExportedTemplates, collectRefinements, expandTemplates)
 import Pudu.Semantic
   ( ExportIndex
   , Resolution
@@ -38,6 +39,7 @@ import Pudu.Doc (DocIndex, buildIndex)
 import Pudu.Type (DeclaredShapes, ModuleTypes (..), TypeInfo, checkTypesDetailed)
 import Pudu.Type.Value (NominalId, Scheme, Type)
 import Pudu.Type.Interface.Graph (ImportTypes (..), InterfaceGraph, emptyInterfaceGraph, importsFor)
+import Data.Set (Set)
 import qualified Data.Set as Set
 import Pudu.Lifecycle.Settings (LifecycleSettings, noSettings)
 import Data.Text (Text)
@@ -48,6 +50,11 @@ data FrontendResult = FrontendResult
   { frontendTokens :: ![Token]
   , frontendModule :: !(Maybe Module)
   , frontendDiagnostics :: ![Diagnostic]
+  , frontendTemplates :: !(Map Text Template)
+  , frontendRefinements :: !(Set Text)
+  -- ^ The refinement types the module declares, as written: importers may
+  -- not build the exported ones directly, and the import pass must not let
+  -- any of them name a generated shape after the local pass lowered them.
   }
   deriving stock (Eq, Show)
 
@@ -255,10 +262,29 @@ runFrontend :: Source -> FrontendResult
 runFrontend source =
   let LexResult{lexTokens, lexDiagnostics} = lexSource source
       ParseResult{parseModuleValue, parseDiagnostics} = parseModule source lexTokens
-      diagnostics = sortDiagnostics (lexDiagnostics <> parseDiagnostics)
-      validModule = if hasErrors diagnostics then Nothing else parseModuleValue
+      frontDiagnostics = sortDiagnostics (lexDiagnostics <> parseDiagnostics)
+      exportedTemplates =
+        if hasErrors frontDiagnostics
+          then Map.empty
+          else maybe Map.empty collectExportedTemplates parseModuleValue
+      refinements =
+        if hasErrors frontDiagnostics
+          then Set.empty
+          else maybe Set.empty collectRefinements parseModuleValue
+      (expandedModule, templateDiagnostics) =
+        if hasErrors frontDiagnostics
+          then (Nothing, [])
+          else case parseModuleValue of
+            Nothing -> (Nothing, [])
+            Just parsed ->
+              let (expanded, tDiags) = expandTemplates parsed
+               in (Just expanded, tDiags)
+      diagnostics = sortDiagnostics (frontDiagnostics <> templateDiagnostics)
+      validModule = if hasErrors diagnostics then Nothing else expandedModule
    in FrontendResult
         { frontendTokens = lexTokens
         , frontendModule = validModule
         , frontendDiagnostics = diagnostics
+        , frontendTemplates = exportedTemplates
+        , frontendRefinements = refinements
         }

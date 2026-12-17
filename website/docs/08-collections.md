@@ -19,19 +19,29 @@ module Arrays
 
 import Std.List as List
 
-fn main() -> Int {
-  let primes = [2, 3, 5, 7]
-  let first = primes[0]
-  let missing = List.get(&primes, 9)
-  let longer = primes.push(11)
-  let front = longer.slice(0, 2)
-  let both = primes.concat([13, 17])
-  let ok = first == 2 && missing == None && primes.length() == 4 && longer.length() == 5
-  if ok && front == [2, 3] && both.length() == 6 && primes.contains(5) { 0 } else { 1 }
+/// The first four primes.
+const PRIMES: Array[Int] = [2, 3, 5, 7]
+
+fn main() {
+  print("PRIMES[0]               = {PRIMES[0]}")
+  print("List.get(PRIMES, 9)     = {List.get(&PRIMES, 9)}")
+  print("PRIMES.push(11)         = {PRIMES.push(11)}")
+  print("PRIMES.concat([11, 13]) = {PRIMES.concat([11, 13])}")
+  print("PRIMES.contains(5)      = {PRIMES.contains(5)}")
+  print("PRIMES.length()         = {PRIMES.length()}")
 }
 ```
 
-`push` answered a new array, so `primes` still has four elements. Reading a position that is not there stops the program, whether it is written `items[i]` or `items.get(i)`. When a position might be missing, `List.get(&items, i)` from `Std.List` answers an `Option` instead: `None` for a position past the end.
+```output
+PRIMES[0]               = 2
+List.get(PRIMES, 9)     = None
+PRIMES.push(11)         = [2, 3, 5, 7, 11]
+PRIMES.concat([11, 13]) = [2, 3, 5, 7, 11, 13]
+PRIMES.contains(5)      = true
+PRIMES.length()         = 4
+```
+
+`push` answered a new array, so `PRIMES` still has four elements. Reading a position that is not there stops the program, whether it is written `items[i]` or `items.get(i)`. When a position might be missing, `List.get(&items, i)` from `Std.List` answers an `Option` instead: `None` for a position past the end.
 
 ## Ranges and slices
 
@@ -42,28 +52,23 @@ a range over millions of values costs the same as a range over three:
 ```pudu
 module Ranges
 
-fn main() -> Int {
-  let span = 1..4
-  let inclusive = 1..=4
-
-  var total = 0
-  for n in 0..1000 {
-    total = total + n
-  }
-
-  if span.length() == 3
-    && inclusive.length() == 4
-    && span.contains(2)
-    && span.toArray() == [1, 2, 3]
-    && span.map(|n| n * n) == [1, 4, 9]
-    && span.sum() == 6
-    && total == 499500
-  {
-    0
-  } else {
-    1
-  }
+fn main() {
+  let halfOpen = 1..4
+  let closed = 1..=4
+  print("1..4                  = {halfOpen.toArray()}")
+  print("1..=4                 = {closed.toArray()}")
+  print("(1..4).map(|n| n * n) = {halfOpen.map(|n| n * n)}")
+  print("(1..=4).sum()         = {closed.sum()}")
+  print("(0..1000).sum()       = {(0..1000).sum()}")
 }
+```
+
+```output
+1..4                  = [1, 2, 3]
+1..=4                 = [1, 2, 3, 4]
+(1..4).map(|n| n * n) = [1, 4, 9]
+(1..=4).sum()         = 10
+(0..1000).sum()       = 499500
 ```
 
 Indexing with a range reads a stretch rather than one value. Either end may be left off, and the
@@ -72,29 +77,26 @@ value being indexed supplies the one that is missing:
 ```pudu
 module Slices
 
-fn main() -> Int {
-  let primes = [2, 3, 5, 7, 11]
-  let middle = primes[1..3]
-  let tail = primes[2..]
-  let front = primes[..2]
-  let whole = primes[..]
-  let upToAndIncluding = primes[1..=3]
+/// The first five primes: the sequence every slice below is taken from.
+const PRIMES: Array[Int] = [2, 3, 5, 7, 11]
 
-  let text = "hello world"
-  let greeting = text[0..5]
-
-  if middle == [3, 5]
-    && tail == [5, 7, 11]
-    && front == [2, 3]
-    && whole.length() == 5
-    && upToAndIncluding == [3, 5, 7]
-    && greeting == "hello"
-  {
-    0
-  } else {
-    1
-  }
+fn main() {
+  print("PRIMES[1..3]  = {PRIMES[1..3]}")
+  print("PRIMES[1..=3] = {PRIMES[1..=3]}")
+  print("PRIMES[..2]   = {PRIMES[..2]}")
+  print("PRIMES[2..]   = {PRIMES[2..]}")
+  print("PRIMES[..]    = {PRIMES[..]}")
+  print("\"hello world\"[0..5] = {"hello world"[0..5]}")
 }
+```
+
+```output
+PRIMES[1..3]  = [3, 5]
+PRIMES[1..=3] = [3, 5, 7]
+PRIMES[..2]   = [2, 3]
+PRIMES[2..]   = [5, 7, 11]
+PRIMES[..]    = [2, 3, 5, 7, 11]
+"hello world"[0..5] = hello
 ```
 
 A slice that reaches past the end stops the program, the same way reading a position that is not
@@ -113,7 +115,7 @@ refused with `E3115`, whose help names `grid[0][1]` for indexing the inner array
 A type joins `[]` by implementing `Std.Index.Index[K, V]`, whose `index(self: &Self, key: K) -> V`
 answers what `value[...]` reads, and `Std.Index.IndexMut[K, V]`, whose
 `setIndex(self: &mut Self, key: K, value: V)` performs `value[...] = item`. These two traits work
-wherever the type is used, without an import. The key holds the indices:
+wherever the type is used, without an import. The same reads and writes work in the interpreter and in native builds. The key holds the indices:
 
 | `K` | `value[i]` | `value[i, j, ...]` |
 | --- | --- | --- |
@@ -125,37 +127,43 @@ A tuple lets each position have its own type and fixes how many there are. An ar
 container whose number of dimensions is only known when it runs, such as `Std.MdSpan`:
 
 ```pudu
-module Grids
+module Matrices
 
 import Std.Index {Index, IndexMut}
 import Std.MdSpan as MdSpan
 
-type Grid = { columns: Int, mut cells: Array[Int] }
+/// A matrix of whole numbers, stored row by row.
+type Matrix = { columns: Int, mut cells: Array[Int] }
 
-impl Index[(Int, Int), Int] for Grid {
+impl Index[(Int, Int), Int] for Matrix {
   fn index(self: &Self, key: (Int, Int)) -> Int {
     let (row, column) = key
     self.cells[row * self.columns + column]
   }
 }
 
-impl IndexMut[(Int, Int), Int] for Grid {
+impl IndexMut[(Int, Int), Int] for Matrix {
   fn setIndex(self: &mut Self, key: (Int, Int), value: Int) -> () {
     let (row, column) = key
     self.cells[row * self.columns + column] = value
   }
 }
 
-fn main() -> Int {
-  var grid = Grid{columns: 2, cells: [1, 2, 3, 4]}
-  grid[0, 1] = grid[1, 0] + 10
-  let nested = [[1, 2], [3, 4]]
-  let cube = match MdSpan.rowMajor([1, 2, 3, 4, 5, 6, 7, 8], [2, 2, 2]) {
-    case Some(view) => view[1, 0, 1]
-    case None => 0
+fn main() {
+  var m = Matrix{columns: 2, cells: [1, 2, 3, 4]}
+  m[0, 1] = m[1, 0] + 10
+  print("m.cells = {m.cells}")
+
+  match MdSpan.rowMajor([1, 2, 3, 4, 5, 6, 7, 8], [2, 2, 2]) {
+    case Some(cube) => print("cube[1, 0, 1] = {cube[1, 0, 1]}")
+    case None => print("the shape does not fit the data")
   }
-  if grid.cells == [1, 13, 3, 4] && nested[1][0] == 3 && cube == 6 { 0 } else { 1 }
 }
+```
+
+```output
+m.cells = [1, 13, 3, 4]
+cube[1, 0, 1] = 6
 ```
 
 The target runs first, then each index from left to right, then the assigned value, each once.
@@ -174,6 +182,7 @@ A `var` holding an array grows one value at a time:
 ```pudu
 module Building
 
+/// The perfect squares below a limit, in increasing order.
 fn squaresBelow(limit: Int) -> Array[Int] {
   var squares: Array[Int] = []
   var n = 1
@@ -184,9 +193,13 @@ fn squaresBelow(limit: Int) -> Array[Int] {
   squares
 }
 
-fn main() -> Int {
-  if squaresBelow(30) == [1, 4, 9, 16, 25] { 0 } else { 1 }
+fn main() {
+  print("squaresBelow(30) = {squaresBelow(30)}")
 }
+```
+
+```output
+squaresBelow(30) = [1, 4, 9, 16, 25]
 ```
 
 An empty array needs its type written, `Array[Int]`, because there is nothing in it for the compiler to learn the type from.
@@ -198,19 +211,30 @@ An empty array needs its type written, `Array[Int]`, because there is nothing in
 ```pudu
 module Transforming
 
-type Order = { item: Str, price: Int, quantity: Int }
+/// One line of a café bill.
+type Line = { item: Str, price: Int, quantity: Int }
 
-fn main() -> Int {
-  let orders = [
-    Order{item: "tea", price: 4, quantity: 3},
-    Order{item: "cake", price: 6, quantity: 1},
-    Order{item: "coffee", price: 5, quantity: 2}
+/// What one line costs.
+fn cost(line: Line) -> Int = line.price * line.quantity
+
+fn main() {
+  let bill = [
+    Line{item: "tea", price: 4, quantity: 3},
+    Line{item: "cake", price: 6, quantity: 1},
+    Line{item: "coffee", price: 5, quantity: 2},
   ]
-  let totals = orders.map(fn(order: Order) => order.price * order.quantity)
-  let large = orders.filter(fn(order: Order) => order.quantity > 1)
-  let revenue = totals.reduce(fn(sum: Int, total: Int) => sum + total, 0)
-  if totals == [12, 6, 10] && large.length() == 2 && revenue == 28 { 0 } else { 1 }
+  let costs = bill.map(cost)
+  let shared = bill.filter(|line| line.quantity > 1).map(|line| line.item)
+  print("costs   = {costs}")
+  print("shared  = {shared}")
+  print("total   = {costs.reduce(|sum, c| sum + c, 0)}")
 }
+```
+
+```output
+costs   = [12, 6, 10]
+shared  = ["tea", "coffee"]
+total   = 28
 ```
 
 ## Std.List
@@ -221,18 +245,25 @@ fn main() -> Int {
 module Lists
 
 import Std.List as List
-import Std.Option as Option
 
-fn main() -> Int {
-  let scores = [72, 95, 88, 61, 95]
-  let ranked = List.sorted(&scores)
-  let best = Option.unwrapOr(List.maximum(&scores), 0)
-  let passing = List.countWhere(&scores, fn(score: Int) => score >= 70)
-  let unique = List.distinct(&scores)
-  let named = List.zip(&["ada", "grace"], &[95, 88])
-  let ok = ranked == [61, 72, 88, 95, 95] && best == 95 && passing == 4
-  if ok && unique.length() == 4 && named[1] == ("grace", 88) { 0 } else { 1 }
+/// Examination marks, in the order they were handed in.
+const MARKS: Array[Int] = [72, 95, 88, 61, 95]
+
+fn main() {
+  print("sorted       = {List.sorted(&MARKS)}")
+  print("maximum      = {List.maximum(&MARKS)}")
+  print("passing (70) = {List.countWhere(&MARKS, |m| m >= 70)}")
+  print("distinct     = {List.distinct(&MARKS)}")
+  print("zip          = {List.zip(&["Ada", "Grace"], &[95, 88])}")
 }
+```
+
+```output
+sorted       = [61, 72, 88, 95, 95]
+maximum      = Some(95)
+passing (70) = 4
+distinct     = [72, 95, 88, 61]
+zip          = [("Ada", 95), ("Grace", 88)]
 ```
 
 | Function | Answers |
@@ -252,18 +283,23 @@ A map stores a value under each key. `get` answers an `Option`, because the key 
 module Maps
 
 import Std.Map as Map
-import Std.Option as Option
 
-fn main() -> Int {
-  let ages = mapOf([("ada", 36), ("grace", 85)])
-  let withAlan = ages.insert("alan", 41)
-  let adaAge = Option.unwrapOr(withAlan.get("ada"), 0)
-  let missing = withAlan.get("linus")
-  let withoutGrace = withAlan.remove("grace")
-  let names = withAlan.keys()
-  let ok = adaAge == 36 && missing == None && withoutGrace.size() == 2
-  if ok && names == ["ada", "alan", "grace"] && Map.getOr(&ages, "linus", 0) == 0 { 0 } else { 1 }
+fn main() {
+  let born = mapOf([("Ada", 1815), ("Grace", 1906)]).insert("Alan", 1912)
+  print("born.get(\"Ada\")      = {born.get("Ada")}")
+  print("born.get(\"Linus\")    = {born.get("Linus")}")
+  print("getOr(\"Linus\", 0)    = {Map.getOr(&born, "Linus", 0)}")
+  print("keys()               = {born.keys()}")
+  print("remove(\"Grace\")      = {born.remove("Grace").keys()}")
 }
+```
+
+```output
+born.get("Ada")      = Some(1815)
+born.get("Linus")    = None
+getOr("Linus", 0)    = 0
+keys()               = ["Ada", "Alan", "Grace"]
+remove("Grace")      = ["Ada", "Alan"]
 ```
 
 Keys are kept in order, so `keys()` and a `for` loop visit them sorted. A `for` loop over a map walks `(key, value)` pairs:
@@ -272,26 +308,33 @@ Keys are kept in order, so `keys()` and a `for` loop visit them sorted. A `for` 
 module Counting
 
 import Std.Map as Map
-import Std.Option as Option
 
-fn wordCounts(text: Str) -> Map[Str, Int] {
+/// How many times each word occurs in a sentence.
+fn frequencies(sentence: Str) -> Map[Str, Int] {
   var counts: Map[Str, Int] = mapOf([])
-  for word in text.split(" ") {
-    let seen = Option.unwrapOr(counts.get(word), 0)
-    counts = counts.insert(word, seen + 1)
+  for word in sentence.split(" ") {
+    counts = counts.insert(word, Map.getOr(&counts, word, 0) + 1)
   }
   counts
 }
 
-fn main() -> Int {
-  let counts = wordCounts("the cat saw the other cat")
-  var lines: Array[Str] = []
-  for (word, count) in counts {
-    lines = lines.push("{word}: {count}")
+/// The sentence whose words are counted.
+const SENTENCE: Str = "the cat saw the other cat"
+
+fn main() {
+  for (word, count) in frequencies(SENTENCE) {
+    print("{word}: {count}")
   }
-  let same = counts == Map.tally(&"the cat saw the other cat".split(" "))
-  if lines[0] == "cat: 2" && lines.length() == 4 && same { 0 } else { 1 }
+  print("same as Map.tally: {frequencies(SENTENCE) == Map.tally(&SENTENCE.split(" "))}")
 }
+```
+
+```output
+cat: 2
+other: 1
+saw: 1
+the: 2
+same as Map.tally: true
 ```
 
 ## Sets
@@ -301,16 +344,25 @@ A set holds each value at most once. `in` asks whether a value is a member:
 ```pudu
 module Sets
 
-fn main() -> Int {
-  let warm = #{"red", "orange", "yellow"}
-  let flag = #{"red", "white", "blue"}
-  let both = warm.intersect(flag)
-  let either = warm.union(flag)
-  let onlyWarm = warm.difference(flag)
-  let grown = warm.insert("red").insert("pink")
-  let ok = "red" in both && both.size() == 1 && either.size() == 5
-  if ok && onlyWarm.size() == 2 && grown.size() == 4 && !("green" in warm) { 0 } else { 1 }
+/// Colours of a sunset.
+const WARM: Set[Str] = #{"red", "orange", "yellow"}
+
+/// Colours of a flag.
+const FLAG: Set[Str] = #{"red", "white", "blue"}
+
+fn main() {
+  print("WARM ∩ FLAG = {WARM.intersect(FLAG)}")
+  print("WARM ∪ FLAG = {WARM.union(FLAG)}")
+  print("WARM ∖ FLAG = {WARM.difference(FLAG)}")
+  print("\"green\" in WARM = {"green" in WARM}")
 }
+```
+
+```output
+WARM ∩ FLAG = #{"red"}
+WARM ∪ FLAG = #{"blue", "orange", "red", "white", "yellow"}
+WARM ∖ FLAG = #{"orange", "yellow"}
+"green" in WARM = false
 ```
 
 ## Choosing a collection

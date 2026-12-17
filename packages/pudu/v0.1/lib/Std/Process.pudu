@@ -51,7 +51,7 @@ export fn withInput(
   arguments: &Array[Str],
   standardInput: Str
 ) -> Result[Finished, Str] {
-  let triple = runProgram(program, *arguments, standardInput) ?
+  let triple = runProgram(program, *arguments, standardInput)?
   Ok(Finished{status: triple[0], output: triple[1], errors: triple[2]})
 }
 
@@ -59,7 +59,7 @@ export fn withInput(
 /// failure carrying whatever it wrote to its error stream.
 /// The form to reach for when the program is a step that must work.
 export fn output(program: Str, arguments: &Array[Str]) -> Result[Str, Str] {
-  let finished = run(program, arguments) ?
+  let finished = run(program, arguments)?
   if finished.status == 0 { Ok(finished.output) } else { Err(describe(&finished)) }
 }
 
@@ -75,7 +75,7 @@ export fn output(program: Str, arguments: &Array[Str]) -> Result[Str, Str] {
 /// }
 /// ```
 export fn lines(program: Str, arguments: &Array[Str]) -> Result[Array[Str], Str] {
-  Ok(output(program, arguments) ?.lines())
+  Ok(output(program, arguments)?.lines())
 }
 
 /// Run a program only for its status.
@@ -90,7 +90,7 @@ export fn lines(program: Str, arguments: &Array[Str]) -> Result[Array[Str], Str]
 /// }
 /// ```
 export fn status(program: Str, arguments: &Array[Str]) -> Result[Int, Str] {
-  Ok(run(program, arguments) ?.status)
+  Ok(run(program, arguments)?.status)
 }
 
 /// Whether a program ran and reported success.
@@ -194,7 +194,7 @@ export fn chunkSize() -> Int { 65536 }
 /// }
 /// ```
 export fn start(program: Str, arguments: &Array[Str]) -> Result[Started, Str] {
-  let token = spawnProgram(program, *arguments) ?
+  let token = spawnProgram(program, *arguments)?
   Ok(Started{token: token})
 }
 
@@ -372,7 +372,7 @@ fn collect(running: &Started, next: Chunks) -> Result[Str, Str] {
   var pending = "".toBytes()
   var reading = true
   while reading {
-    match next(running) ? {
+    match next(running)? {
       case Some(piece) => {
         let buffered = pending.concat(piece)
         let whole = buffered.length() - unfinishedTail(&buffered)
@@ -405,7 +405,7 @@ export fn within(
   arguments: &Array[Str],
   millis: Int
 ) -> Result[Option[Finished], Str] {
-  let running = start(program, arguments) ?
+  let running = start(program, arguments)?
   let _closed = closeInput(&running)
 
   // Read while waiting, not before it. Reading first would wait for the
@@ -423,7 +423,7 @@ export fn within(
       }
     })
 
-  match waitWithin(&running, millis) ? {
+  match waitWithin(&running, millis)? {
     case None => {
       // Stopping ends its output, which is what lets the reader finish.
       let _stopped = stop(&running)
@@ -458,8 +458,8 @@ fn joined(reader: &Result[Concurrent.Task, Concurrent.ConcurrentError]) -> Bool 
 fn forward(from: &Started, into: &Started) -> Result[(), Str] {
   var moving = true
   while moving {
-    match read(from) ? {
-      case Some(piece) => { let _written = write(into, &piece) ? }
+    match read(from)? {
+      case Some(piece) => { let _written = write(into, &piece)? }
       case None => { moving = false }
     }
   }
@@ -487,8 +487,8 @@ export fn pipe(
   second: Str,
   secondArguments: &Array[Str]
 ) -> Result[Finished, Str] {
-  let upstream = start(first, firstArguments) ?
-  let downstream = start(second, secondArguments) ?
+  let upstream = start(first, firstArguments)?
+  let downstream = start(second, secondArguments)?
   let _closedUpstream = closeInput(&upstream)
 
   let from = upstream
@@ -498,8 +498,8 @@ export fn pipe(
       let _closed = closeInput(&into)
     })
 
-  let written = drain(&downstream) ?
-  let left = wait(&downstream) ?
+  let written = drain(&downstream)?
+  let left = wait(&downstream)?
   let _upstreamStatus = wait(&upstream)
   let errors = readAllErrors(&downstream)
   Ok(Finished{status: left, output: written, errors: errors})
@@ -589,7 +589,7 @@ export fn begin(plan: &Launch) -> Result[Started, Str] {
     }
   }
   let token =
-  spawnProgramWith(plan.program, plan.arguments, plan.variables, plan.inherits, plan.directory) ?
+  spawnProgramWith(plan.program, plan.arguments, plan.variables, plan.inherits, plan.directory)?
   Ok(Started{token: token})
 }
 
@@ -611,16 +611,16 @@ export fn begin(plan: &Launch) -> Result[Started, Str] {
 /// }
 /// ```
 export fn runLaunch(plan: &Launch, standardInput: Str) -> Result[Finished, Str] {
-  let running = begin(plan) ?
-  if !standardInput.isEmpty() { writeText(&running, standardInput) ? }
-  closeInput(&running) ?
+  let running = begin(plan)?
+  if !standardInput.isEmpty() { writeText(&running, standardInput)? }
+  closeInput(&running)?
   let held = running
   let gathered = Sync.cell("")
   let reader = Concurrent.start(fn() -> () {
       let _kept = Sync.set(&gathered, readAllErrors(&held))
     })
-  let written = drain(&running) ?
-  let left = wait(&running) ?
+  let written = drain(&running)?
+  let left = wait(&running)?
   let _joined = joined(&reader)
   Ok(Finished{status: left, output: written, errors: Result.unwrapOr(Sync.get(&gathered), "")})
 }
@@ -644,7 +644,7 @@ export fn runLaunch(plan: &Launch, standardInput: Str) -> Result[Finished, Str] 
 /// // read is Ok("abc"), and the program is already stopped by the time it returns
 /// ```
 export fn withStarted[T](plan: &Launch, action: fn(&Started) -> Result[T, Str]) -> Result[T, Str] {
-  let running = begin(plan) ?
+  let running = begin(plan)?
   let outcome = action(&running)
   let _stopped = stop(&running)
   outcome

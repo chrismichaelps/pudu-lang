@@ -157,11 +157,11 @@ export fn signed(config: &Config.Config, path: Str, format: Str) -> Result[(), B
   }
   let password = Env.variableOr("PUDU_DESKTOP_CERTIFICATE_PASSWORD", "")
   if Process.isAvailable("signtool") {
-    Config.tool(format, "signtool", &["sign", "/f", certificate, "/p", password, "/fd", "sha256", "/tr", config.windows.timestampUrl, "/td", "sha256", path]) ?
+    Config.tool(format, "signtool", &["sign", "/f", certificate, "/p", password, "/fd", "sha256", "/tr", config.windows.timestampUrl, "/td", "sha256", path])?
     return Ok(())
   }
   let output = path + ".signed"
-  Config.tool(format, "osslsigncode", &["sign", "-pkcs12", certificate, "-pass", password, "-h", "sha256", "-ts", config.windows.timestampUrl, "-in", path, "-out", output]) ?
+  Config.tool(format, "osslsigncode", &["sign", "-pkcs12", certificate, "-pass", password, "-h", "sha256", "-ts", config.windows.timestampUrl, "-in", path, "-out", output])?
   match Fs.rename(output, path) {
     case Ok(_) => Ok(())
     case Err(why) => Err(Config.WriteFailed(path, show(why)))
@@ -172,32 +172,32 @@ fn staged(inputs: &Config.Inputs, out: Str) -> Result[(Str, Str, Str), BundleErr
   let executable = Path.join(out, ".pudu-windows/app.exe")
   let program = Path.join(out, ".pudu-windows/app.exe.pudub")
   let assets = Path.join(out, ".pudu-windows/app.tar.gz")
-  Config.writeFile(executable, &inputs.runtime) ?
-  Config.writeFile(program, &inputs.program) ?
-  Config.writeFile(assets, &inputs.assets) ?
+  Config.writeFile(executable, &inputs.runtime)?
+  Config.writeFile(program, &inputs.program)?
+  Config.writeFile(assets, &inputs.assets)?
   Ok((executable, program, assets))
 }
 
 /// Write `<Name>-<version>-setup.exe` under `out`; answers its path.
 export fn nsis(config: &Config.Config, inputs: &Config.Inputs, out: Str) -> Result[Str, BundleError] {
-  let (executable, program, assets) = staged(inputs, out) ?
-  signed(config, executable, "NSIS") ?
+  let (executable, program, assets) = staged(inputs, out)?
+  signed(config, executable, "NSIS")?
   let installer = Path.join(out, "{config.name}-{config.version}-setup.exe")
   let script = Path.join(out, ".pudu-windows/installer.nsi")
-  Config.writeFile(script, &nsisScript(config, executable, program, assets, installer).toBytes()) ?
-  Config.tool("NSIS", "makensis", &["-NOCD", "-V2", script]) ?
-  signed(config, installer, "NSIS") ?
+  Config.writeFile(script, &nsisScript(config, executable, program, assets, installer).toBytes())?
+  Config.tool("NSIS", "makensis", &["-NOCD", "-V2", script])?
+  signed(config, installer, "NSIS")?
   Ok(installer)
 }
 
 /// Write `<Name>-<version>.msi` under `out`; answers its path.
 export fn msi(config: &Config.Config, inputs: &Config.Inputs, out: Str) -> Result[Str, BundleError] {
-  let (executable, program, assets) = staged(inputs, out) ?
-  signed(config, executable, "MSI") ?
+  let (executable, program, assets) = staged(inputs, out)?
+  signed(config, executable, "MSI")?
   let source = Path.join(out, ".pudu-windows/installer.wxs")
-  Config.writeFile(source, &wixSource(config, executable, program, assets).toBytes()) ?
+  Config.writeFile(source, &wixSource(config, executable, program, assets).toBytes())?
   let installer = Path.join(out, "{config.name}-{config.version}.msi")
-  Config.tool("MSI", "wix", &["build", source, "-o", installer]) ?
-  signed(config, installer, "MSI") ?
+  Config.tool("MSI", "wix", &["build", source, "-o", installer])?
+  signed(config, installer, "MSI")?
   Ok(installer)
 }

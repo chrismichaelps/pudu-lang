@@ -24,3 +24,14 @@ mutexAcquireWithin is admitted beside ordinary acquisition. Resolved Grill Log (
 ## Joined scope retirement (#480)
 
 Admit mutexClose alongside evaluation-owned lock creation and disposal. Resolved Grill Log: closing grants no new external capability and cannot escape effect admission.
+
+## Grill Log
+
+- **Q:** Can a running program turn confinement off?
+  **A:** No. The switch is set once for the process before the program starts, and nothing resets it, so no code the program runs can lift it.
+- **Q:** How is a newly added runtime effect treated under confinement?
+  **A:** It is refused until it is listed by name. Confinement keeps an allow-list rather than a deny-list, so a new effect is blocked by default.
+
+## Referenced by
+
+[[src/Pudu/Eval/_MOC]]

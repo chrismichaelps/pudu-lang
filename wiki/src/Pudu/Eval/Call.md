@@ -60,8 +60,10 @@ readPath       :: CallNeeds -> ...
 - Built-in string methods on `StrValue` receivers are fast-dispatched directly in
   `evaluateCall` via `callStringMethodFast`, bypassing `receiverOwners` queries and
   avoiding intermediate `StringMethodValue` heap closure allocations.
-- `scopeTo` classifies every frame it attaches to a linked declaration as module scope. Calls then
-  carry that exact boundary into nested literals instead of inheriting the calling module's depth.
+- `scopeTo` is defined in [[src/Pudu/Eval/Call/Scope]] and re-exported here. It attaches the declaring
+  module's frames to every unattached function a linked declaration holds, including functions nested in
+  constants, and classifies those frames as module scope. Calls then carry that exact boundary into nested
+  literals instead of inheriting the calling module's depth.
 
 ### Linkage
 
@@ -101,7 +103,8 @@ constructor.
 - **Q:** Why does `scopeTo` store `length environment` beside the frames? **A:** A linked
   declaration's scoped environment is wholly module scope. _Rationale:_ recording that fact once
   keeps nested literal capture correct across root, dependency, and interactive callers.
-  _Rejected:_ relying on whatever boundary the caller currently has.
+  _Rejected:_ relying on whatever boundary the caller currently has. The rescoping rules, including
+  functions nested in constants (#1137), are recorded in [[src/Pudu/Eval/Call/Scope]].
 
 - **Q:** Run a body through the tree walker on every call? **A:** Not when the run compiles bodies.
   _Rationale:_ `closureOutcome` takes the body's compiled code from [[Eval Compile Cache]], compiling
@@ -151,7 +154,7 @@ Forward the places already resolved by argument evaluation to foreign dispatch. 
 
 ## Referenced by
 
-[[src/Pudu/Eval/_MOC]] · [[Evaluator]] · [[Eval Program]] · [[Eval Loop]]
+[[src/Pudu/Eval/_MOC]] · [[Evaluator]] · [[Eval Program]] · [[Eval Loop]] · [[src/Pudu/Eval/Call/Scope]]
 
 ## Word-map cardinality kernel
 
@@ -274,7 +277,7 @@ Resolved Grill Log: resolving the callee before applying the proof keeps caller
 shadowing intact. Keep the existing argument/place refactor and all fallback
 paths; no general closure inlining or evaluator mode substitution is introduced.
 
-`scopeTo` computes a lazy MultiMap forwarding proof once when it attaches the
+[[src/Pudu/Eval/Call/Scope]] computes a lazy MultiMap forwarding proof once when `scopeTo` attaches the
 module capture. Dispatch reads that cached proof, preserving the original closure
 identity and retained body. Calls with invalid arity keep ordinary binding errors.
 
@@ -318,3 +321,13 @@ Resolved Grill Log: parameters are ordinary owned binders of the callee's frame;
 `evaluateCall` opens a temporary owner scope before preparing a by-value receiver and supplied arguments. Each marked operand is registered immediately after evaluation. Once the callable or constructor is selected and every argument has arrived, ownership transfers at the invocation boundary. An argument failure or a noncallable target leaves the temporary scope responsible for cleanup.
 
 Resolved Grill Log: do not transfer before operand evaluation or runtime callability checks. After transfer, the callee's parameter scope owns the values even if the body stops.
+
+## Numeric method calls (#1218)
+
+A call on a numeric method value goes to `callNumericMethod` in [[Eval Builtin Numeric Method]], on both the direct call path and the dynamic call path, so the two cannot answer differently.
+
+## Function tiers (#1212)
+
+`runClosure` tries three engines in order. First `tryEvalPureIntFn`, the machine-word call engine for a pure self-recursive platform-Int function. Then `tryTaggedFunction` in [[Eval Loop Tier]], which runs a closed module function that calls itself whole on the tagged VM, planned by [[Eval Vm Tagged Function]]. A call neither takes goes to the evaluator as before, through the depth check and the body's own evaluation.
+
+Resolved 2026-12-15, refs #1212: the machine-word engine stays first because it covers the narrower case without allocation. That engine accepts platform-Int functions only, so the tagged function tier takes the calls it refuses, such as Float, Bool, and Str answers and array parameters.

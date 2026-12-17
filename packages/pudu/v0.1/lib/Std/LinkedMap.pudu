@@ -1,8 +1,6 @@
 @since("0.1.0")
 module Std.LinkedMap
 
-import Std.Option as Option
-
 /// A map that also remembers the order its keys were first put in.
 ///
 /// `Map` deliberately does not. Two maps with the same entries are the same
@@ -23,14 +21,20 @@ import Std.Option as Option
 /// move to the bottom of the file because it was edited.
 ///
 /// Each key carries a stamp from a counter that only grows, and the order is
-/// the keys paired with their stamps, ascending. Finding a key's place is then
-/// a search by stamp rather than a walk, so removing or moving one key never
-/// visits the others.
+/// an ordered map from stamp to key. Removing or moving one key touches one
+/// path of that tree and never the others, so a map that is shared, as every
+/// value is, does not copy its whole order to change one place in it.
+///
+/// `head` is the oldest live stamp, kept current by every removal, so the
+/// oldest entry is one lookup away. Stamps left behind by removals are counted
+/// against the live entries; once they outnumber them the stamps are dealt out
+/// again from nought, which keeps the walk back to the newest entry short.
 export type LinkedMap[K, V] = {
-  order: Array[(Int, K)],
+  order: Map[Int, K],
   stamps: Map[K, Int],
   entries: Map[K, V],
-  next: Int
+  next: Int,
+  head: Int
 }
 
 /// A map with no entries.
@@ -42,7 +46,7 @@ export type LinkedMap[K, V] = {
 /// LinkedMap.isEmpty(&m)  // true
 /// ```
 export fn empty[K, V]() -> LinkedMap[K, V] {
-  LinkedMap{order: [], stamps: mapOf([]), entries: mapOf([]), next: 0}
+  LinkedMap{order: mapOf([]), stamps: mapOf([]), entries: mapOf([]), next: 0, head: 0}
 }
 
 /// How many entries the map holds.
@@ -159,14 +163,16 @@ export fn touch[K, V](map: &LinkedMap[K, V], key: K, held: V) -> LinkedMap[K, V]
 /// LinkedMap.size(&LinkedMap.remove(&m, 9))  // 2
 /// ```
 export fn remove[K, V](map: &LinkedMap[K, V], key: K) -> LinkedMap[K, V] {
-  if !map.entries.containsKey(key) { *map } else {
-    LinkedMap {
-      ..*map,
-      order: map.order.remove(positionOf(&map.order, Option.unwrapOr(map.stamps.get(key), -1))),
+  let Some(stamp) = map.stamps.get(key) else { return *map }
+  let order = map.order.remove(stamp)
+  let head = if stamp == map.head { firstLive(&order, stamp + 1, map.next) } else { map.head }
+  settled(LinkedMap {
+      order: order,
       stamps: map.stamps.remove(key),
-      entries: map.entries.remove(key)
-    }
-  }
+      entries: map.entries.remove(key),
+      next: map.next,
+      head: head
+    })
 }
 
 /// Every key, in insertion order.
@@ -178,9 +184,7 @@ export fn remove[K, V](map: &LinkedMap[K, V], key: K) -> LinkedMap[K, V] {
 /// LinkedMap.keys(&m)  // [2, 1]
 /// ```
 export fn keys[K, V](map: &LinkedMap[K, V]) -> Array[K] {
-  var out: Array[K] = []
-  for pair in map.order { out = out.push(pair[1]) }
-  out
+  map.order.values()
 }
 
 /// Every value, in the insertion order of its key.
@@ -193,12 +197,8 @@ export fn keys[K, V](map: &LinkedMap[K, V]) -> Array[K] {
 /// ```
 export fn values[K, V](map: &LinkedMap[K, V]) -> Array[V] {
   var out = []
-  for pair in map.order {
-    let key = pair[1]
-    match map.entries.get(key) {
-      case Some(found) => { out = out.push(found) }
-      case None => {}
-    }
+  for key in map.order.values() {
+    if let Some(found) = map.entries.get(key) { out = out.push(found) }
   }
   out
 }
@@ -213,12 +213,8 @@ export fn values[K, V](map: &LinkedMap[K, V]) -> Array[V] {
 /// ```
 export fn pairs[K, V](map: &LinkedMap[K, V]) -> Array[(K, V)] {
   var out = []
-  for pair in map.order {
-    let key = pair[1]
-    match map.entries.get(key) {
-      case Some(found) => { out = out.push((key, found)) }
-      case None => {}
-    }
+  for key in map.order.values() {
+    if let Some(found) = map.entries.get(key) { out = out.push((key, found)) }
   }
   out
 }
@@ -233,10 +229,8 @@ export fn pairs[K, V](map: &LinkedMap[K, V]) -> Array[(K, V)] {
 /// LinkedMap.oldest(&LinkedMap.fromPairs(&[(2, "b"), (1, "a")]))  // Some((2, "b"))
 /// ```
 export fn oldest[K, V](map: &LinkedMap[K, V]) -> Option[(K, V)] {
-  if map.order.length() == 0 { None } else {
-    let key = map.order[0][1]
-    Some((key, map.entries.get(key) ?))
-  }
+  let key = map.order.get(map.head)?
+  Some((key, map.entries.get(key)?))
 }
 
 /// The most recently added entry, or `None`.
@@ -248,11 +242,11 @@ export fn oldest[K, V](map: &LinkedMap[K, V]) -> Option[(K, V)] {
 /// LinkedMap.newest(&m)  // Some((1, "a"))
 /// ```
 export fn newest[K, V](map: &LinkedMap[K, V]) -> Option[(K, V)] {
-  let total = map.order.length()
-  if total == 0 { None } else {
-    let key = map.order[total - 1][1]
-    Some((key, map.entries.get(key) ?))
-  }
+  if map.entries.isEmpty() { return None }
+  var stamp = map.next - 1
+  while stamp > map.head && !map.order.containsKey(stamp) { stamp = stamp - 1 }
+  let key = map.order.get(stamp)?
+  Some((key, map.entries.get(key)?))
 }
 
 /// The map without its oldest entry, unchanged when it is empty.
@@ -319,6 +313,33 @@ export fn upsert[K, V](
   match get(map, key) {
     case Some(found) => insert(map, key, transform(found))
     case None => insert(map, key, start)
+  }
+}
+
+/// The value a key held before, and the map with the new value stored.
+///
+/// A key already here keeps its place, as with `insert`.
+@since("0.1.5")
+export fn exchange[K, V](map: &LinkedMap[K, V], key: K, held: V) -> (Option[V], LinkedMap[K, V]) {
+  (map.entries.get(key), insert(map, key, held))
+}
+
+/// The value a key held, and the map without it; `None` and the same map when
+/// the key is absent.
+@since("0.1.5")
+export fn take[K, V](map: &LinkedMap[K, V], key: K) -> (Option[V], LinkedMap[K, V]) {
+  match map.entries.get(key) {
+    case Some(found) => (Some(found), remove(map, key))
+    case None => (None, *map)
+  }
+}
+
+/// The value under a key, putting `held` last first when the key has none.
+@since("0.1.5")
+export fn getOrInsert[K, V](map: &LinkedMap[K, V], key: K, held: V) -> (V, LinkedMap[K, V]) {
+  match map.entries.get(key) {
+    case Some(found) => (found, *map)
+    case None => (held, appended(map, key, held))
   }
 }
 
@@ -406,10 +427,10 @@ export fn merge[K, V](
 /// ```
 export fn reversed[K, V](map: &LinkedMap[K, V]) -> LinkedMap[K, V] {
   var out: LinkedMap[K, V] = empty()
-  var index = map.order.length() - 1
+  let ordered = map.order.values()
+  var index = ordered.length() - 1
   while index >= 0 {
-    let key = map.order[index][1]
-    if let Some(held) = map.entries.get(key) { out = appended(&out, key, held) }
+    if let Some(held) = map.entries.get(ordered[index]) { out = appended(&out, ordered[index], held) }
     index = index - 1
   }
   out
@@ -418,22 +439,36 @@ export fn reversed[K, V](map: &LinkedMap[K, V]) -> LinkedMap[K, V] {
 /// The map with a key it does not hold put last.
 fn appended[K, V](map: &LinkedMap[K, V], key: K, held: V) -> LinkedMap[K, V] {
   LinkedMap {
-    order: map.order.push((map.next, key)),
+    order: map.order.insert(map.next, key),
     stamps: map.stamps.insert(key, map.next),
     entries: map.entries.insert(key, held),
-    next: map.next + 1
+    next: map.next + 1,
+    head: if map.entries.isEmpty() { map.next } else { map.head }
   }
 }
 
-/// Where the pair carrying a stamp sits in the order, found by halving.
-fn positionOf[K](order: &Array[(Int, K)], stamp: Int) -> Int {
-  var low = 0
-  var high = order.length()
-  while low < high {
-    let middle = (low + high) / 2
-    if order[middle][0] < stamp { low = middle + 1 } else { high = middle }
+/// The first stamp from `from` that still names a key, or `next` when none does.
+fn firstLive[K](order: &Map[Int, K], from: Int, next: Int) -> Int {
+  var stamp = from
+  while stamp < next && !order.containsKey(stamp) { stamp = stamp + 1 }
+  stamp
+}
+
+/// The map with its stamps dealt out again from nought once removed stamps
+/// outnumber the live entries, so the gaps a walk can cross stay fewer than
+/// the entries themselves.
+fn settled[K, V](map: LinkedMap[K, V]) -> LinkedMap[K, V] {
+  let live = map.entries.size()
+  if map.next - map.head <= 2 * live + 16 { return map }
+  var order: Map[Int, K] = mapOf([])
+  var stamps: Map[K, Int] = mapOf([])
+  var stamp = 0
+  for key in map.order.values() {
+    order = order.insert(stamp, key)
+    stamps = stamps.insert(key, stamp)
+    stamp = stamp + 1
   }
-  low
+  LinkedMap{order: order, stamps: stamps, entries: map.entries, next: stamp, head: 0}
 }
 
 /// The map with its order forgotten, as an ordinary map.

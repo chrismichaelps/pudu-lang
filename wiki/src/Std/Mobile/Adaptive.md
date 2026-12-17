@@ -29,10 +29,14 @@ Exports:
 - `columns` guarantees at least `1u32` column.
 - `contentWidth` never exceeds `size.width` or `maxWidth`, and returns `0i32` for non-positive inputs.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why layer size-class policy in pure Pudu over `Scene.Size`? **A:** Both iOS and Android already deliver `Scene.Size` and `Scene.Insets` via `Resized` and `SafeArea`; keeping policy pure guarantees deterministic layout across phone, tablet, and split-screen windows. _Rejected:_ platform-specific breakpoint tables.
 
 ## Dependencies and consumers
 
 Uses [[Std Mobile Scene]] and [[Std Mobile View]]. Consumed by mobile applications.
+
+## Referenced by
+
+[[src/Std/_MOC]] · [[Std Mobile View]]

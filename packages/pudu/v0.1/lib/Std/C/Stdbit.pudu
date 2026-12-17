@@ -1,0 +1,98 @@
+@since("0.1.5")
+module Std.C.Stdbit
+
+import Std.Sys.Native as Sys
+
+/// Whether the host target byte order is little-endian (`__STDC_ENDIAN_LITTLE__`).
+export fn isLittleEndian() -> Bool {
+  unsafe(foreign) {
+    Sys.isLittleEndianRaw() != 0i32
+  }
+}
+
+/// Whether the host target byte order is big-endian (`__STDC_ENDIAN_BIG__`).
+export fn isBigEndian() -> Bool {
+  unsafe(foreign) {
+    Sys.isLittleEndianRaw() == 0i32
+  }
+}
+
+/// Count leading zero bits in a 64-bit unsigned integer (`stdc_leading_zeros_ull`).
+export fn leadingZeros(x: UInt64) -> Int {
+  unsafe(foreign) {
+    Sys.i32ToInt(Sys.archClz64(x))
+  }
+}
+
+/// Count leading one bits in a 64-bit unsigned integer (`stdc_leading_ones_ull`).
+export fn leadingOnes(x: UInt64) -> Int {
+  unsafe(foreign) {
+    Sys.i32ToInt(Sys.archClz64(18446744073709551615u64 - x))
+  }
+}
+
+/// Count trailing zero bits in a 64-bit unsigned integer (`stdc_trailing_zeros_ull`).
+export fn trailingZeros(x: UInt64) -> Int {
+  unsafe(foreign) {
+    Sys.i32ToInt(Sys.archCtz64(x))
+  }
+}
+
+/// Count trailing one bits in a 64-bit unsigned integer (`stdc_trailing_ones_ull`).
+export fn trailingOnes(x: UInt64) -> Int {
+  unsafe(foreign) {
+    Sys.i32ToInt(Sys.archCtz64(18446744073709551615u64 - x))
+  }
+}
+
+/// Count set bits in a 64-bit unsigned integer (`stdc_count_ones_ull`).
+export fn countOnes(x: UInt64) -> Int {
+  unsafe(foreign) {
+    Sys.i32ToInt(Sys.archPopcnt64(x))
+  }
+}
+
+/// Count zero bits in a 64-bit unsigned integer (`stdc_count_zeros_ull`).
+export fn countZeros(x: UInt64) -> Int {
+  unsafe(foreign) {
+    64 - Sys.i32ToInt(Sys.archPopcnt64(x))
+  }
+}
+
+/// Whether `x` is a power of two (`stdc_has_single_bit_ull`).
+export fn hasSingleBit(x: UInt64) -> Bool {
+  unsafe(foreign) {
+    Sys.archPopcnt64(x) == 1i32
+  }
+}
+
+/// Minimum bit width required to represent `x` (`stdc_bit_width_ull`).
+export fn bitWidth(x: UInt64) -> Int {
+  unsafe(foreign) {
+    if x == 0u64 { 0 } else { 64 - Sys.i32ToInt(Sys.archClz64(x)) }
+  }
+}
+
+/// Largest power of two not greater than `x`, or 0 when `x == 0` (`stdc_bit_floor_ull`).
+export fn bitFloor(x: UInt64) -> UInt64 {
+  unsafe(foreign) {
+    if x == 0u64 {
+      0u64
+    } else {
+      let shift = 63 - Sys.i32ToInt(Sys.archClz64(x))
+      1u64 << shift
+    }
+  }
+}
+
+/// Smallest power of two not less than `x` (`stdc_bit_ceil_ull`).
+export fn bitCeil(x: UInt64) -> UInt64 {
+  unsafe(foreign) {
+    if x <= 1u64 {
+      1u64
+    } else {
+      let shift = 64 - Sys.i32ToInt(Sys.archClz64(x - 1u64))
+      if shift >= 64 { 0u64 } else { 1u64 << shift }
+    }
+  }
+}

@@ -9,8 +9,7 @@ A function declared `comptime fn` can be run by the compiler. A constant whose v
 ```pudu
 module Tables
 
-import Std.Io as Io
-
+/// 2 raised to a power, evaluated while compiling.
 comptime fn powerOfTwo(exponent: Int) -> Int {
   var value = 1
   for _ in 0..exponent {
@@ -19,6 +18,7 @@ comptime fn powerOfTwo(exponent: Int) -> Int {
   value
 }
 
+/// The first squares, evaluated while compiling.
 comptime fn squares(count: Int) -> Array[Int] {
   var found: Array[Int] = []
   for n in 0..count {
@@ -27,13 +27,21 @@ comptime fn squares(count: Int) -> Array[Int] {
   found
 }
 
+/// A buffer of 2^12 bytes; the program carries the number, not the loop.
 const BUFFER_SIZE: Int = powerOfTwo(12)
+
+/// The squares of 0 through 5.
 const SQUARES: Array[Int] = squares(6)
 
-fn main() -> Int {
-  let _written = Io.writeLine("buffer {BUFFER_SIZE}, squares {SQUARES}")
-  if BUFFER_SIZE == 4096 && SQUARES[5] == 25 { 0 } else { 1 }
+fn main() {
+  print("BUFFER_SIZE = {BUFFER_SIZE}")
+  print("SQUARES     = {SQUARES}")
 }
+```
+
+```output
+BUFFER_SIZE = 4096
+SQUARES     = [0, 1, 4, 9, 16, 25]
 ```
 
 A compile-time function is still an ordinary function: `main` may call `powerOfTwo(3)` at run time too. What `comptime` adds is a promise the compiler checks — the function does only work that gives the same answer on every machine, every time.
@@ -56,35 +64,49 @@ A macro writes code where it is called. Its parameters say what kind of syntax e
 ```pudu
 module Macros
 
-import Std.Io as Io
-
+/// An expression added to itself.
 macro twice(value: expr) = value + value
 
+/// An expression squared, evaluated once.
 macro squared(value: expr) = {
   let held = value
   held * held
 }
 
+/// Exchanges two variables.
 macro swap(left: ident, right: ident) = {
   let held = left
   left = right
   right = held
 }
 
+/// Runs a block after announcing it.
 macro announced(body: block) = {
-  let _written = Io.writeLine("starting")
+  print("starting")
   body
 }
 
-fn main() -> Int {
+fn main() {
   let held = "mine"
   var first = 3
   var second = 4
   swap!(first, second)
   let sum = announced!({ first + second })
-  let _written = Io.writeLine("{twice!(21)} {squared!(1 + 2)} {first} {second} {held}")
-  if twice!(21) == 42 && squared!(1 + 2) == 9 && first == 4 && sum == 7 && held == "mine" { 0 } else { 1 }
+  print("twice!(21)       = {twice!(21)}")
+  print("squared!(1 + 2)  = {squared!(1 + 2)}")
+  print("after swap!      = ({first}, {second})")
+  print("announced! sum   = {sum}")
+  print("held (untouched) = {held}")
 }
+```
+
+```output
+starting
+twice!(21)       = 42
+squared!(1 + 2)  = 9
+after swap!      = (4, 3)
+announced! sum   = 7
+held (untouched) = mine
 ```
 
 | Parameter kind | Accepts | Example argument |

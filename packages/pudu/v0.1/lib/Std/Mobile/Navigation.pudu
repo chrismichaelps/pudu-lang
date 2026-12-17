@@ -276,8 +276,8 @@ fn dropped(work: Work, body: &View.Shown) -> Work {
 
 // The mounted sheet's id and body node with the style the program asked for.
 fn sheetShown(sheet: Option[Page], wanted: &Option[Sheet]) -> Option[(UInt32, UInt32, UInt32)] {
-  let page = sheet ?
-  let asked = (*wanted) ?
+  let page = sheet?
+  let asked = (*wanted)?
   Some((page.id, page.body.id, presentingCode(asked.style)))
 }
 

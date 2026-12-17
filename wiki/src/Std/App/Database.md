@@ -22,6 +22,15 @@ closes the newly opened client. No global registration or implicit schema synchr
 - **Q:** Branch on a driver's name to decide behavior? **A:** No. Engines are dispatched by kind through a factory table, and behavior by stated capability, not by driver name.
 - **Q:** Claim live database conformance without execution? **A:** No; this delivery is unvalidated at the user's direction.
 
+## Grill Log
+
+- **Q:** Are the bundled connectors fixed?
+  **A:** No. Built-in connectors are ordinary values, so an application can extend the set with its own connector, and an engine is one table entry plus its driver module.
+- **Q:** What happens when the database is stopped twice?
+  **A:** Admission is cleared before the connections close, and a repeated stop does nothing harmful.
+- **Q:** Are values spliced into SQL text?
+  **A:** No. SQL and placeholders follow the selected driver, and values are always passed separately.
+
 ## Referenced by
 [[src/Std/_MOC]] · [[Std App]] · [[Std Db]] · [[Std Db Session]] · [[2026-09-05-database-framing]]
 

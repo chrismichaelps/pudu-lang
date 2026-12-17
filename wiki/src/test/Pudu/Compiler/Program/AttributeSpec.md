@@ -26,7 +26,7 @@ Compile six fixtures with the shared complete-program runner [[Program Test Comm
 
 Each fixture must produce exactly its listed codes, so a missing or extra diagnostic fails the property.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Compare exact code lists or only presence? **A:** Exact lists. An extra diagnostic is as wrong as a missing one, so each fixture is pinned to its single refusal.
 - **Q:** One property for six checks? **A:** One registry entry per attribute feature; the fixtures share the declaration rules and run through one runner.

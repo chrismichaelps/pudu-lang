@@ -101,7 +101,7 @@ export fn canvasWithinLimits(
     maxCommands: maxCommands,
     commands: []
   }
-  validate(&target) ?
+  validate(&target)?
   Ok(target)
 }
 
@@ -110,7 +110,7 @@ export fn canvasWithinLimits(
 /// A zero-area rectangle is a no-op. Negative extents are refused because
 /// interpreting them by flipping an edge would hide a layout defect.
 export fn fill(target: &Canvas, area: Rect, color: Color) -> Result[Canvas, CanvasError] {
-  validate(target) ?
+  validate(target)?
   if area.width < 0 || area.height < 0 {
     Err(NegativeExtent(area.width, area.height))
   } else if area.width == 0 || area.height == 0 || color.alpha == 0u8 {
@@ -139,8 +139,8 @@ export fn commandCount(target: &Canvas) -> Int { target.commands.length() }
 /// runs in 0.10s at -O2, the same as one that renders nothing, against 4.35s
 /// and 2.8 times the resident memory when each pixel is written into the buffer.
 export fn render(target: &Canvas) -> Result[Surface, CanvasError] {
-  validate(target) ?
-  admittedCommands(target) ?
+  validate(target)?
+  admittedCommands(target)?
   let whole = Rect{x: 0, y: 0, width: target.size.width, height: target.size.height}
   Ok(Surface{size: target.size, pixels: Buffer.fromBytes(rasterized(target, &whole))})
 }
@@ -156,9 +156,9 @@ export fn repaint(
   previous: &Surface,
   regions: &Array[Rect]
 ) -> Result[Surface, CanvasError] {
-  validate(target) ?
-  admittedCommands(target) ?
-  validateSurface(previous) ?
+  validate(target)?
+  admittedCommands(target)?
+  validateSurface(previous)?
   if previous.size != target.size {
     Err(SurfaceMismatch(previous.size.width, previous.size.height))
   } else {
@@ -178,19 +178,19 @@ export fn repaint(
 
 /// The logical dimensions of a rendered surface.
 export fn surfaceSize(target: &Surface) -> Result[Size, CanvasError] {
-  validateSurface(target) ?
+  validateSurface(target)?
   Ok(target.size)
 }
 
 /// The exact row-major RGBA bytes of a rendered surface.
 export fn rgbaBytes(target: &Surface) -> Result[Bytes, CanvasError] {
-  validateSurface(target) ?
+  validateSurface(target)?
   Ok(Buffer.toBytes(&target.pixels))
 }
 
 /// The color of one pixel, or nothing outside the surface.
 export fn pixelAt(target: &Surface, location: Point) -> Result[Option[Color], CanvasError] {
-  validateSurface(target) ?
+  validateSurface(target)?
   if location.x < 0 || location.y < 0 ||
   location.x >= target.size.width || location.y >= target.size.height
   {
@@ -202,7 +202,7 @@ export fn pixelAt(target: &Surface, location: Point) -> Result[Option[Color], Ca
       if let Some(value) = Buffer.readU32(&target.pixels, narrowed) {
         Ok(Some(unpacked(value)))
       } else {
-        let expected = expectedSurfaceBytes(&target.size) ?
+        let expected = expectedSurfaceBytes(&target.size)?
         Err(MalformedSurface(expected, Buffer.size(&target.pixels)))
       }
     } else {
@@ -215,7 +215,7 @@ fn validateSurface(target: &Surface) -> Result[(), CanvasError] {
   if target.size.width <= 0 || target.size.height <= 0 {
     Err(InvalidSize(target.size.width, target.size.height))
   } else {
-    let expected = expectedSurfaceBytes(&target.size) ?
+    let expected = expectedSurfaceBytes(&target.size)?
     let actual = Buffer.size(&target.pixels)
     if expected != actual { Err(MalformedSurface(expected, actual)) } else { Ok(()) }
   }

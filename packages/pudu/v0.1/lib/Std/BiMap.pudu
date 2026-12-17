@@ -277,7 +277,7 @@ export fn fromPairs[L, R](entries: &Array[(L, R)]) -> BiMap[L, R] {
 /// ```
 export fn fromPairsChecked[L, R](entries: &Array[(L, R)]) -> Option[BiMap[L, R]] {
   var out = empty()
-  for pair in entries { out = insertChecked(&out, pair[0], pair[1]) ? }
+  for pair in entries { out = insertChecked(&out, pair[0], pair[1])? }
   Some(out)
 }
 

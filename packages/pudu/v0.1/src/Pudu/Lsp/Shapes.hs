@@ -9,7 +9,10 @@ module Pudu.Lsp.Shapes
   , programTraits
   , recordShapes
   , renderTypeSyntax
+  , renderTypeSyntaxUnfolding
   , sumShapes
+  , syntheticRecords
+  , unfoldSyntheticInText
   ) where
 
 import qualified Data.List.NonEmpty as NonEmpty
@@ -20,12 +23,16 @@ import qualified Data.Text as Text
 import Pudu.Compiler (CompileContext (..), CompileResult (..))
 import Pudu.Compiler.Program (ProgramResult (..), rootCompileResult)
 import Pudu.Frontend.Syntax.Located (Located (..))
+import Pudu.Frontend.Expand.Hygiene (readableName)
 import Pudu.Frontend.Syntax.Name (ModuleName, moduleNameSegments, moduleNameText)
 import Pudu.Frontend.Syntax.Tree
   ( Declaration (..)
   , FieldDeclaration (..)
   , Function (..)
   , Module (..)
+  , TemplateFieldFilter (..)
+  , TemplateKeyTarget (..)
+  , TemplateTypeExpr (..)
   , Trait (..)
   , TypeDeclarationValue (..)
   , TypeDefinition (..)
@@ -158,26 +165,137 @@ programShapes shapes program =
            ]
     )
 
+{-| Collect compiler-hoisted anonymous record types (`__PuduTemplate_N`) declared
+    in a module so LSP hover and completion render them inline as `{ f: T, ... }`
+    rather than leaking internal synthetic names. -}
+syntheticRecords :: Module -> Map Text [Located FieldDeclaration]
+syntheticRecords parsed =
+  Map.fromList
+    [ (nm, fs)
+    | Located _ (TypeDeclaration td) <- moduleDeclarations parsed
+    , let nm = locatedValue (typeName td)
+    , "__PuduTemplate_" `Text.isPrefixOf` nm
+    , RecordDefinition fs <- [locatedValue (typeDefinition td)]
+    ]
+
+{-| Replace any occurrences of compiler-hoisted `__PuduTemplate_N` names inside a
+    rendered type or doc string with their inline `{ f: T, ... }` record shape. -}
+unfoldSyntheticInText :: Map Text [Located FieldDeclaration] -> Text -> Text
+unfoldSyntheticInText synth raw
+  | Map.null synth || not ("__PuduTemplate_" `Text.isInfixOf` txt) = txt
+  | otherwise =
+      -- Replace longest names first so `__PuduTemplate_10` is not shadowed by `__PuduTemplate_1`.
+      foldl' replaceOne txt (Map.toDescList rendered)
+ where
+  rendered =
+    Map.mapWithKey
+      (\nm fs -> renderFields (Set.singleton nm) synth Map.empty fs)
+      synth
+  txt = readableName raw
+  replaceOne acc (nm, body) = Text.replace nm body acc
+
 {-| A written type as a reader would write it, with the declaration's
     parameters replaced by the types a use supplied. -}
 renderTypeSyntax :: Map Text Type -> Located TypeSyntax -> Text
-renderTypeSyntax substitutions (Located _ syntax) = case syntax of
-  NamedType path arguments ->
-    case (moduleNameSegments path, arguments) of
-      (name NonEmpty.:| [], []) -> maybe (moduleNameText path) renderType (Map.lookup name substitutions)
-      _ -> moduleNameText path <> typeArguments arguments
-  DynamicType path -> "dynamic " <> moduleNameText path
-  ReferenceType mutable target -> (if mutable then "&mut " else "&") <> renderTypeSyntax substitutions target
-  TupleType members -> "(" <> Text.intercalate ", " (map (renderTypeSyntax substitutions) members) <> ")"
-  FunctionType asynchronous inputs result ->
-    (if asynchronous then "async fn(" else "fn(")
-      <> Text.intercalate ", " (map (renderTypeSyntax substitutions) inputs)
-      <> ") -> " <> renderTypeSyntax substitutions result
-  UnsafeType capabilities target ->
-    "unsafe(" <> Text.intercalate ", " (map (capabilityName . locatedValue) capabilities)
-      <> ") " <> renderTypeSyntax substitutions target
-  UnitType -> "()"
-  InvalidType -> "?"
+renderTypeSyntax = renderTypeSyntaxUnfolding Map.empty
+
+{-| Render a `TypeSyntax` while recursively unfolding compiler-hoisted
+    `__PuduTemplate_N` record references back into inline `{ f: T, ... }` syntax. -}
+renderTypeSyntaxUnfolding
+  :: Map Text [Located FieldDeclaration]
+  -> Map Text Type
+  -> Located TypeSyntax
+  -> Text
+renderTypeSyntaxUnfolding synth substitutions = go Set.empty
  where
-  typeArguments [] = ""
-  typeArguments arguments = "[" <> Text.intercalate ", " (map (renderTypeSyntax substitutions) arguments) <> "]"
+  go seen (Located _ syntax) = case syntax of
+    NamedType path arguments ->
+      case (moduleNameSegments path, arguments) of
+        (name NonEmpty.:| [], []) ->
+          case Map.lookup name substitutions of
+            Just t -> unfoldSyntheticInText synth (renderType t)
+            Nothing ->
+              case Map.lookup name synth of
+                Just fs | not (Set.member name seen) ->
+                  renderFields (Set.insert name seen) synth substitutions fs
+                _ -> readableName (moduleNameText path)
+        _ -> readableName (moduleNameText path) <> typeArguments seen arguments
+    DynamicType path -> "dynamic " <> readableName (moduleNameText path)
+    ReferenceType mutable target -> (if mutable then "&mut " else "&") <> go seen target
+    TupleType members -> "(" <> Text.intercalate ", " (map (go seen) members) <> ")"
+    FunctionType asynchronous inputs result ->
+      (if asynchronous then "async fn(" else "fn(")
+        <> Text.intercalate ", " (map (go seen) inputs)
+        <> ") -> " <> go seen result
+    UnsafeType capabilities target ->
+      "unsafe(" <> Text.intercalate ", " (map (capabilityName . locatedValue) capabilities)
+        <> ") " <> go seen target
+    UnitType -> "()"
+    TemplateType expr -> renderTemplateExpr (go seen) expr
+    InvalidType -> "?"
+  typeArguments _ [] = ""
+  typeArguments seen arguments = "[" <> Text.intercalate ", " (map (go seen) arguments) <> "]"
+
+renderFields
+  :: Set.Set Text
+  -> Map Text [Located FieldDeclaration]
+  -> Map Text Type
+  -> [Located FieldDeclaration]
+  -> Text
+renderFields seen synth subs fs =
+  "{ "
+    <> Text.intercalate ", "
+        [ (if fieldMutable f then "mut " else "")
+            <> locatedValue (fieldName f)
+            <> ": "
+            <> renderWithSeen (fieldType f)
+        | Located _ f <- fs
+        ]
+    <> " }"
+ where
+  renderWithSeen loc@(Located _ syn) = case syn of
+    NamedType path [] ->
+      let nm = moduleNameText path
+       in case Map.lookup nm synth of
+            Just inner | not (Set.member nm seen) -> renderFields (Set.insert nm seen) synth subs inner
+            _ -> renderTypeSyntaxUnfolding synth subs loc
+    _ -> renderTypeSyntaxUnfolding synth subs loc
+
+renderTemplateExpr :: (Located TypeSyntax -> Text) -> TemplateTypeExpr -> Text
+renderTemplateExpr renderSub expr = case expr of
+  RecordShapeExpr fs ->
+    "{ "
+      <> Text.intercalate ", "
+          [ (if fieldMutable f then "mut " else "") <> locatedValue (fieldName f) <> ": " <> renderSub (fieldType f)
+          | Located _ f <- fs
+          ]
+      <> " }"
+  WithoutTypeExpr t ks -> renderSub t <> " without " <> renderKeyTarget ks
+  OnlyTypeExpr t ks -> renderSub t <> " only " <> renderKeyTarget ks
+  KeySetTypeExpr ks -> "#{" <> Text.intercalate ", " (map locatedValue ks) <> "}"
+  InferTypeExpr (Located _ nm) mBound ->
+    "infer " <> nm <> maybe "" (\b -> " extends " <> renderSub b) mBound
+  ConditionalTypeExpr subj pat t e ->
+    renderSub subj <> " extends " <> renderSub pat
+      <> " ? " <> renderSub t <> " : " <> renderSub e
+  MapFieldsTypeExpr (Located _ k) t mFilter v ->
+    "{ for " <> k <> " in keyof " <> renderSub t <> renderFilter mFilter <> " => " <> k <> ": " <> renderSub v <> " }"
+  FieldLookupTypeExpr t (Located _ k) ->
+    renderSub t <> "[" <> k <> "]"
+  VariadicFnTypeExpr isAsync mParam r ->
+    (if isAsync then "async fn(" else "fn(")
+      <> maybe ".._" (\(Located _ p) -> "..infer " <> p) mParam
+      <> ") -> " <> renderSub r
+  ExtendsBoundExpr b -> "extends " <> renderSub b
+  TypeOfExpr (Located _ nm) -> "typeof " <> nm
+  MergeTypeExpr a b -> renderSub a <> " & " <> renderSub b
+  StringLiteralTypeExpr txt -> "\"" <> txt <> "\""
+  SpreadTypeExpr inner -> ".." <> renderSub inner
+ where
+  renderFilter Nothing = ""
+  renderFilter (Just (FilterMutable True (Located _ k))) = " when mut " <> k
+  renderFilter (Just (FilterMutable False (Located _ k))) = " when !mut " <> k
+  renderFilter (Just (FilterExtends True s p)) = " when " <> renderSub s <> " extends " <> renderSub p
+  renderFilter (Just (FilterExtends False s p)) = " when !(" <> renderSub s <> " extends " <> renderSub p <> ")"
+  renderKeyTarget (KeyParamTarget (Located _ p)) = p
+  renderKeyTarget (KeyListTarget ks) = "{ " <> Text.intercalate ", " (map locatedValue ks) <> " }"

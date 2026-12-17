@@ -30,8 +30,8 @@ export fn watched() -> Result[Array[Route.Middleware], Str] {
 export fn forGeneration(generation: Str) -> Result[Array[Route.Middleware], Str] {
   let number = Option.unwrapOr(Text.wholeOf(generation), 0)
   if number < 1 { return Ok([]) }
-  let octets = Random.secureBytes(16) ?
-  let step = middleware(ByteSeq.encodeHex(&octets)) ?
+  let octets = Random.secureBytes(16)?
+  let step = middleware(ByteSeq.encodeHex(&octets))?
   Ok([step])
 }
 

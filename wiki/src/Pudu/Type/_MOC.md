@@ -41,6 +41,7 @@ tags: [moc, module]
 - [[Type Interface Graph]] — interface facts prepared once per module graph, and each consumer's overlay.
 - [[Type Check Install]] — declaring one interface's shared and consumer-specific signatures.
 - [[Type Unify]] — making two types equal, or explaining why they are not.
+- [[Type Readable]] — rendering a checker type as a reader writes it, with generated record shapes shown as their fields.
 - [[Type Check]] — checking declarations, statements, and expressions.
 - [[Type Check Rule]] — the closed operator, call, member, and index rules.
 - [[Type Check Collection]] — post-inference collection-literal boundary diagnostics.
@@ -53,6 +54,7 @@ tags: [moc, module]
 - [[Type Check Iteration]] — what a `for` loop's binder takes, from the value beside it.
 - [[Type Check Method]] — trait and implementation methods, `Self`, and inherited defaults.
 - [[Type Check Subscript]] — `[]` through `Std.Index`, key shapes, and the refusal of several indices on a built-in.
+- [[Type Check Bitwise]] — `|`, `&` and `^` on two integers of one type; `Bool` gets a logical-operator hint (E3119).
 - [[Type Check Inherit]] — which defaults an implementation inherits, `Self`'s arguments, and renaming a default's parameters apart.
 - [[Type Check Import]] — body-free canonical interface installation and trait-scope filtering.
 - [[Type Check Prelude]] — wired-in constructors and the signatures of runtime-provided effects.

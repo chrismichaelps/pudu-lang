@@ -21,6 +21,11 @@ builtin call at the deepest source frame must succeed; a user function in the
 same typed slot must still observe E7002. Failure spans come from actual checked
 source, and constants derive from the shared callDepthLimit.
 
+## Grill Log
+
+- **Q:** Why are the output callables compared with explicit answers? **A:** Output reaches the streams in a fixed order, so the expected stdout and stderr are written out.
+- **Q:** Why are runtime failures named sources? **A:** A failing output call is reported by its source name, which ties the refusal to one program.
+
 ## Referenced by
 
 [[Native Output Callable Values]] · [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[src/Pudu/Backend/_MOC]]

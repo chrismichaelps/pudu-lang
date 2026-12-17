@@ -41,5 +41,12 @@ No new compiler syntax, runtime builtin or allocation policy is required.
 ## Dependencies and consumers
 [[Std Iter]] · [[C++ Inspired View Coverage]] · [[UsesIterViews]]
 
+## Grill Log
+
+- **Q:** Does constructing a view walk its source?
+  **A:** No. Construction does not walk the source; items are read when the view is consumed.
+- **Q:** What happens to a width below one?
+  **A:** It clamps to one, so a view never has an empty or negative window.
+
 ## Referenced by
 [[src/Std/_MOC]] · [[Std Views Delivery]]

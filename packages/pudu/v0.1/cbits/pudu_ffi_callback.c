@@ -8,10 +8,13 @@
 #include <string.h>
 
 static _Thread_local void *pudu_ffi_scope;
+static _Thread_local int pudu_ffi_callback_faulted;
 
+/* A fault belongs to one foreign call, so a change of scope clears it. */
 void *pudu_ffi_swap_scope(void *scope) {
   void *previous = pudu_ffi_scope;
   pudu_ffi_scope = scope;
+  pudu_ffi_callback_faulted = 0;
   return previous;
 }
 
@@ -96,8 +99,15 @@ static int decode_arguments(const struct pudu_callback_adapter *adapter, void **
 
 void pudu_ffi_dispatch_callback(const struct pudu_callback_adapter *adapter, void *result,
                               void **arguments, uintptr_t key) {
+  if (adapter == NULL || result == NULL) return;
   int64_t integer = adapter->fallback_integer;
   double floating = adapter->fallback_double;
+  /* Once a callback faults, refuse the rest of this foreign call's entries
+   * and return the declared safe fallback without unwinding across C frames. */
+  if (pudu_ffi_callback_faulted) {
+    write_result(adapter->result_kind, result, integer, floating);
+    return;
+  }
   struct pudu_callback_entry *entry = acquire_entry(adapter, key);
   if (entry != NULL) {
     size_t count = (size_t)adapter->leaf_count;
@@ -115,6 +125,8 @@ void pudu_ffi_dispatch_callback(const struct pudu_callback_adapter *adapter, voi
                         valid ? doubles : NULL, &returned_integer, &returned_double)) {
       integer = returned_integer;
       floating = returned_double;
+    } else {
+      pudu_ffi_callback_faulted = 1;
     }
     if (allocate) {
       free(doubles);

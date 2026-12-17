@@ -1,0 +1,39 @@
+---
+type: module
+path: "@root/packages/pudu/v0.1/cbits/vm/pudu_vm_isa.h"
+fidelity: Active
+domain: "[[Backend Runtime]]"
+subsystem: "[[Backend Runtime]]"
+tags: [module, native, vm, isa]
+aliases: [VM Instruction Set Header]
+---
+
+# VM Instruction Set Header
+
+## Purpose and interface
+
+The base layer of the Pudu bytecode virtual machine. It defines the instruction word, the fault
+codes, and checked 64-bit signed integer arithmetic. It has no dependencies beyond the standard C
+headers.
+
+An instruction is one 64-bit word:
+
+| Bits | Field |
+|---|---|
+| 0 to 7 | opcode, 8 bits |
+| 8 to 23 | `dst`, a 16-bit register index |
+| 24 to 39 | `src1`, a 16-bit register index |
+| 40 to 55 | `src2`, a 16-bit register index or a jump target |
+
+The result type `PUDU_VM_OK` is 0; the other fault codes name the failure the engine reports.
+
+## Grill Log
+
+- **Q:** Why pack the instruction into one 64-bit word? **A:** Each instruction is read with a
+  single load, and the field positions are fixed.
+- **Q:** Why are overflow checks part of the base layer? **A:** Every engine and the JIT need the same
+  checked arithmetic, so it is defined once here.
+
+## Referenced by
+
+[[Backend Runtime]]

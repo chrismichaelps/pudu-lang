@@ -16,6 +16,9 @@
       "include": "#derives"
     },
     {
+      "include": "#attributes"
+    },
+    {
       "include": "#declarations"
     },
     {
@@ -47,6 +50,11 @@
         {
           "name": "comment.line.double-slash.pudu",
           "match": "//.*$"
+        },
+        {
+          "name": "comment.block.documentation.pudu",
+          "begin": "/\\*\\*",
+          "end": "\\*/"
         },
         {
           "name": "comment.block.pudu",
@@ -121,7 +129,7 @@
       "patterns": [
         {
           "name": "keyword.control.pudu",
-          "match": "\\b(module|import|export|as|let|var|const|mut|fn|async|return|if|else|match|case|for|in|while|loop|break|continue|type|enum|struct|trait|impl|where|await|task|spawn|comptime|macro|unsafe|with|scope|dynamic)\\b"
+          "match": "\\b(module|import|export|as|let|var|const|mut|fn|async|return|if|else|match|case|for|in|while|loop|break|continue|type|enum|struct|trait|impl|where|await|task|spawn|comptime|macro|unsafe|with|scope|dynamic|template|extends|infer|only|without|keyof|typeof)\\b"
         }
       ]
     },
@@ -178,7 +186,7 @@
           }
         },
         {
-          "match": "\\b(type|trait|enum|struct)\\s+([A-Z][A-Za-z0-9_]*)",
+          "match": "\\b(type|trait|enum|struct|template)\\s+([A-Z][A-Za-z0-9_]*)",
           "captures": {
             "1": {
               "name": "keyword.control.pudu"
@@ -330,6 +338,24 @@
           "captures": {
             "1": {
               "name": "keyword.control.derive.pudu"
+            }
+          }
+        }
+      ]
+    },
+    "attributes": {
+      "patterns": [
+        {
+          "match": "^\\s*(?:(export)\\s+)?(attribute)\\s+([a-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.pudu"
+            },
+            "2": {
+              "name": "keyword.control.attribute.pudu"
+            },
+            "3": {
+              "name": "entity.name.function.decorator.pudu"
             }
           }
         }

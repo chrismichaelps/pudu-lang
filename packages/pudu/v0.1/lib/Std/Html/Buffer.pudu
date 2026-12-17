@@ -208,7 +208,7 @@ fn resolve(plan: &BytePlan, values: &Map[Str, Bytes]) -> Result[Segments, Assemb
   for part in plan.parts {
     match part {
       case Static(bytes) => {
-        actualStaticBytes = checkedLength(actualStaticBytes, bytes.length()) ?
+        actualStaticBytes = checkedLength(actualStaticBytes, bytes.length())?
         parts = parts.push(bytes)
       }
       case Dynamic(name) => {
@@ -224,7 +224,7 @@ fn resolve(plan: &BytePlan, values: &Map[Str, Bytes]) -> Result[Segments, Assemb
             }
           }
         }
-        totalLength = checkedLength(totalLength, held.length()) ?
+        totalLength = checkedLength(totalLength, held.length())?
         parts = parts.push(held)
       }
     }
@@ -256,7 +256,7 @@ fn resolveCompact(
         if declaredLength != actualLength {
           return Err(InvalidStaticSize(declaredLength, actualLength))
         }
-        actualStaticBytes = checkedLength(actualStaticBytes, actualLength) ?
+        actualStaticBytes = checkedLength(actualStaticBytes, actualLength)?
         parts = parts.push(bytes)
       }
       case DynamicBlock(name) => {
@@ -272,7 +272,7 @@ fn resolveCompact(
             }
           }
         }
-        totalLength = checkedLength(totalLength, held.length()) ?
+        totalLength = checkedLength(totalLength, held.length())?
         parts = parts.push(held)
       }
     }
@@ -331,7 +331,7 @@ export fn renderChecked(
   plan: &BytePlan,
   values: &Map[Str, Bytes]
 ) -> Result[Bytes, AssembleError] {
-  let resolved = segmentsChecked(plan, values) ?
+  let resolved = segmentsChecked(plan, values)?
   writeResolved(resolved)
 }
 
@@ -341,7 +341,7 @@ export fn renderCompactChecked(
   plan: &CompactBytePlan,
   values: &Map[Str, Bytes]
 ) -> Result[Bytes, AssembleError] {
-  let resolved = segmentsCompactChecked(plan, values) ?
+  let resolved = segmentsCompactChecked(plan, values)?
   writeResolved(resolved)
 }
 

@@ -49,3 +49,7 @@ and deterministically ordered by the snapshot. Declaration order is the search s
 shared with the suggestion box.
 The most-starred group renders from `Packages.featured`, the same selector the home showcase uses,
 so both agree on the same snapshot. Live counts converge through the home hydration script.
+
+## Referenced by
+
+[[src/website/Service/PackageSearch]] · [[Website Package Data States]] · [[Website source]] · [[src/website/public/packages-pagination]]

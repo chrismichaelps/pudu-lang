@@ -26,3 +26,12 @@ Completion is asked for after a name's character and `.`, after the space that f
 Resolved Grill Log: the trigger check for `{` and `,` is made in the page before asking, because each question starts a language server in the sandbox; the server's own check is what decides. Modules are served individually from `/assets/playground/*module` with `no-cache`, because relative imports carry no version; only lower-case dashed names ending in `.js` are served.
 
 The page names every module with a `modulepreload` link (`View.Playground.SCRIPT_MODULES`, which the playground suite checks against this folder), so all of them are fetched at once beside `main.js` instead of one import level per round trip. The page also draws the splitter column and Run's shortcut hint; `bindSplitter` adopts the drawn handle and gives it its role and keys, and `showShortcut` corrects the keys for the platform, so mounting the island changes no element's size or position.
+
+## Grill Log
+
+- **Q:** Can the script decide what a name means? **A:** No; the language server is the only source of meaning, and the script decides only when to ask and whether an answer still applies.
+- **Q:** Are script modules layered? **A:** Yes; a lower layer never imports a higher one, and the composition root is main.js.
+
+## Referenced by
+
+[[website Site]]

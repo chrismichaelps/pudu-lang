@@ -37,7 +37,7 @@ The self-test is the refresh check of [[pudu_ios_refresh.h]]. It runs with `PUDU
 
 Depends on [[Std Mobile View]], [[Std Mobile Events]], [[Std Mobile Scene]] and [[Std Mobile Host]]. The host is [[iOS Host Adapter]] with [[pudu_ios_refresh.h]]. Run as described in [[iOS Simulator Run]]. Its fixture-level counterpart is [[Uses Mobile Refresh]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Who owns the refreshing state? **A:** The program; a pull only reports, and the indicator follows the program's value.
 - **Q:** Why report the top inset as true or false rather than its value? **A:** Inset values differ by screen, so a label that printed them would make the simulator comparison depend on the device. The sign still shows that the status bar area was reported.

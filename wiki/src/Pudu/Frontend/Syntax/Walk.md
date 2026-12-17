@@ -2,7 +2,7 @@
 type: module
 path: "@root/packages/pudu/v0.1/src/Pudu/Frontend/Syntax/Walk.hs"
 fidelity: Active
-domain: "[[Pudu Syntax]]"
+domain: "Pudu Syntax"
 subsystem: "[[Semantics]]"
 grammar: "[[grammar/haskell]]"
 depth_score: 0.5

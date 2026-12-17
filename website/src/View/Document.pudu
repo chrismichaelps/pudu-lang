@@ -27,7 +27,7 @@ fn describe(slug: Str) -> (Str, Str, Str) {
 
 /// One published document, rendered from the file the repository keeps.
 export fn page(siteUrl: Str, documents: &Documents.Documents, slug: Str) -> Option[Html.Html] {
-  let found = Documents.find(documents, slug) ?
+  let found = Documents.find(documents, slug)?
   let read = Markdown.parse(&found.lines)
   let described = describe(slug)
   let title = described[0]

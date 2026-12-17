@@ -21,7 +21,7 @@ Own runtime values, including retained floating precision, foreign bindings and 
 builtin functions, and the total order the keyed collections are held in. How a value prints
 belongs to [[Eval Render]].
 
-`TypeWitnessValue owner arguments` is the type a call selected for a parameter. `Closure` carries `closureWitnesses`, bound in the body's frame beside its parameters.
+`TypeWitnessValue owner arguments` is the type a call selected for a parameter. `Closure` carries `closureWitnesses`, bound in the body's frame beside its parameters. `closureCallsItself :: ~Bool` records whether the body can reach its own name ([[Eval Capture]]'s `callsItself`); it is lazy and forced once by the first call, so the call path can offer only self-calling functions to the tagged-VM whole-function tier without a plan-cache lookup per call.
 
 ## Interface
 
@@ -53,10 +53,11 @@ body.
   differently. Other scalar tags, closure identities, and foreign ownership claims retain their
   established equality.
 - A closure is equal to another when it is the same closure: same name, same receiver, same function. What it captured is deliberately not compared, because a captured environment reaches the scope the closure was made in, and that scope holds the closure — so a comparison that followed captures would not end. Equality on closures exists to answer identity, which is what removing one from a list of the tasks a scope started is asking.
-- `Captured` retains the lexical frames together with their module-depth boundary. The boundary is
-  part of the capture because a function called through an imported module may create another
-  literal; that nested literal must narrow call locals without mistaking the imported module frames
-  for transient data.
+- `Captured` retains the lexical frames, the height of that stack, and the module-depth boundary.
+  The boundary is part of the capture because a function called through an imported module may create
+  another literal; that nested literal must narrow call locals without mistaking the imported module
+  frames for transient data. The height travels with the frames so entering the capture installs a
+  recorded count instead of measuring the retained stack.
 - `OrdValue` and `compareValues` are declared here, not in [[Eval Order]], because `MapValue` and `SetValue` are keyed by that order and the value type cannot be declared without it. `Value` itself still has no `Ord` instance: a function is a value and no order on functions is meaningful, so the wrapper keeps every keyed use visible.
 - Original network builtins and separately named timeout variants remain distinct constructors, so
   adding an operation budget does not change the arity of an existing prelude value.
@@ -91,6 +92,8 @@ DEPTH 0.45 (MEDIUM). It keeps one concern out of [[Evaluator]], which would othe
 
 ## Grill Log
 
+- **Q:** Why is `closureCallsItself` lazy rather than a strict `Bool` computed at construction? **A:** Because the scan of the body is only needed when the closure is first called, and a closure that is never called (a literal passed on and dropped, a declaration that is never invoked) should cost nothing beyond the thunk. The field is forced once by the first call and then read as a constant, so ordinary calls do not pay a plan-cache lookup to learn the answer again.
+
 - **Q:** Copy a binding map and Env on every block-local assignment? **A:** Use
   `CellFrame`, a name map of private value cells, for lexical block frames.
   _Rationale:_ the measured tree Loop allocates repeatedly for otherwise unchanged
@@ -116,6 +119,12 @@ DEPTH 0.45 (MEDIUM). It keeps one concern out of [[Evaluator]], which would othe
   may belong to another module or the interactive session, so its boundary describes the wrong
   stack. _Rationale:_ frames and the boundary that classifies them form one captured environment.
   _Rejected:_ replacing only `envFrames` in `withCaptured`.
+- **Q:** Carry the frame height in `Captured`? **A:** Yes. The capture already owns the exact stack,
+  so its height is known when the capture is taken and does not need to be measured again on entry.
+  _Rationale:_ a closure entered in a loop should swap a recorded count with its frames rather than
+  walk the retained stack, and a capture that replaced the frames without their count would leave
+  local and module lookups measuring against the caller's height. _Rejected:_ recomputing the count
+  from the capture on every call.
 - **Q:** Does moving the order in push this file past the size target? **A:** It did — 522 lines, measured rather than estimated — so rendering moved out to [[Eval Render]]. Later value and builtin growth took the file to 686 lines; the closed tag vocabulary and its name table then moved to [[Eval Builtin Definition]]. Foreign handles then took it to 548, and the built-in method vocabulary moved to [[Eval Method]], leaving 328. Each extraction followed the same seam — a closed tag set and its name table, depending on no runtime value — and each is re-exported here, so no call site learned that anything moved. _Rationale:_ size accounting must describe the current source honestly, and a limit is worth keeping only if the split follows the code rather than the line count. _Rejected:_ claiming an old measurement is current; splitting the file arbitrarily to fit.
 - **Q:** Represent a witness as a record or text? **A:** No; a distinct value cannot be confused with program data.
 
@@ -263,3 +272,7 @@ to [[Eval Type Witness]], not Value; keep this value owner below 500 lines.
 ## Resolved Grill Log for Objective-C delegates
 
 `DelegateConstructor` is the value a delegate name evaluates to. It holds the class and the group whose registration a construction leases.
+
+## Numeric method value (#1218)
+
+`NumericMethodValue` pairs a method from [[Numeric Method Identity]] with its receiver. It has ordinal 34 and equals only another numeric method value with the same method and receiver.

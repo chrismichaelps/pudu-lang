@@ -45,13 +45,13 @@ fn childAt[V](trie: &PrefixTrie[V], step: Char) -> PrefixTrie[V] {
 /// so what it costs is the length of the key rather than the size of the trie.
 fn descend[V](trie: &PrefixTrie[V], key: Str) -> Option[PrefixTrie[V]] {
   var here = *trie
-  for step in key.chars() { here = here.children.get(step) ? }
+  for step in key.chars() { here = here.children.get(step)? }
   Some(here)
 }
 
 /// The value stored under a key, or `None`.
 export fn get[V](trie: &PrefixTrie[V], key: Str) -> Option[V] {
-  descend(trie, key) ?.value
+  descend(trie, key)?.value
 }
 
 /// The value stored under a key, or a fallback.

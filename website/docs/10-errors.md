@@ -9,11 +9,12 @@ A function that can fail returns `Result[T, E]`: `Ok(value)` when it succeeded a
 ```pudu
 module Settings
 
-import Std.Io as Io
 import Std.Text as Text
 
+/// What can be wrong with a setting.
 type SettingError = | Missing(Str) | NotANumber(Str)
 
+/// The port a setting names.
 fn portFrom(text: Str) -> Result[Int, SettingError] {
   if text.isEmpty() { return Err(Missing("port")) }
   match Text.wholeOf(text) {
@@ -22,27 +23,32 @@ fn portFrom(text: Str) -> Result[Int, SettingError] {
   }
 }
 
+/// The address a service listens on, failing with its port's error.
 fn address(host: Str, port: Str) -> Result[Str, SettingError] {
-  let number = portFrom(port) ?
+  let number = portFrom(port)?
   Ok("{host}:{number}")
 }
 
-fn main() -> Int {
-  match address("127.0.0.1", "8080") {
-    case Ok(text) => {
-      let _written = Io.writeLine(text)
-      0
-    }
-    case Err(Missing(name)) => {
-      let _written = Io.writeLine("missing {name}")
-      1
-    }
-    case Err(NotANumber(text)) => {
-      let _written = Io.writeLine("not a number: {text}")
-      1
-    }
+/// A sentence for each outcome.
+fn explain(outcome: Result[Str, SettingError]) -> Str {
+  match outcome {
+    case Ok(at) => "listening on {at}"
+    case Err(Missing(name)) => "missing setting: {name}"
+    case Err(NotANumber(text)) => "not a number: {text}"
   }
 }
+
+fn main() {
+  for port in ["8080", "", "http"] {
+    print(explain(address("127.0.0.1", port)))
+  }
+}
+```
+
+```output
+listening on 127.0.0.1:8080
+missing setting: port
+not a number: http
 ```
 
 ## The ? operator
@@ -56,15 +62,22 @@ module Chains
 
 import Std.Text as Text
 
+/// The sum of two whole numbers written as text, if both are whole numbers.
 fn sum(left: Str, right: Str) -> Option[Int] {
-  let a = Text.wholeOf(left) ?
-  let b = Text.wholeOf(right) ?
+  let a = Text.wholeOf(left)?
+  let b = Text.wholeOf(right)?
   Some(a + b)
 }
 
-fn main() -> Int {
-  if sum("2", "40") == Some(42) && sum("2", "x") == None { 0 } else { 1 }
+fn main() {
+  print("sum(\"2\", \"40\") = {sum("2", "40")}")
+  print("sum(\"2\", \"x\")  = {sum("2", "x")}")
 }
+```
+
+```output
+sum("2", "40") = Some(42)
+sum("2", "x")  = None
 ```
 
 ## Working with results
@@ -80,7 +93,7 @@ fn main() -> Int {
 
 ## Effects return results too
 
-Reading a file, writing output, reading an environment variable, and every other effect answers a `Result` rather than stopping the program. That is why the examples in these pages write `let _written = Io.writeLine(...)`: the name makes it visible that the result of writing was received and deliberately set aside.
+Reading a file, reading an environment variable, and every other effect that can fail answers a `Result` rather than stopping the program. The caller decides what a failure means, and a `match` or the `?` operator makes that decision visible in the code.
 
 ## Panics
 

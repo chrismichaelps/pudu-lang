@@ -269,6 +269,7 @@ These obligations require executable property/conformance tests now and mechaniz
 - Later phases do not duplicate diagnostics caused solely by an earlier error node.
 - Recovery nodes preserve spans and suppress cascades through explicit poison types/symbols.
 - Diagnostic codes are exactly five ASCII characters: `E0xxx` source/lexing, `E1xxx` parsing, `E2xxx` names, `E3xxx` types, `E4xxx` ownership, `E5xxx` exhaustiveness/effects, `E6xxx` lowering/backend, `E7xxx` runtime/toolchain, with each `x` an ASCII digit; warnings use matching `W` groups. `Error` requires an `E` code, `Warning` requires `W`, and explanatory `Note` diagnostics may retain either family without changing error gating.
+- A program is a module with a parameterless `main` in its root. A module without `main` is a library: it checks, formats, imports and publishes. Commands that execute a module (run, explain, test, and the executable and bundle builds) refuse a missing entry with E2020 at the module name, and a `main` with parameters with E2021 at its name, before anything runs. Arguments are read through `Std.Env`, never passed to `main`.
 
 ## Semantic Compatibility and History
 
@@ -335,7 +336,7 @@ These obligations require executable property/conformance tests now and mechaniz
 ## Variants
 
 - A future effect row may replace explicit `Result` plumbing only after diagnostics and public signature readability are proven better.
-- A formal Coq/Lean model may mechanize the ownership/core fragment after the executable semantics stabilizes.
+- A formal model may mechanize the ownership/core fragment after the executable semantics stabilizes.
 - A future `throws`-style surface could elaborate to the same failure judgement but is not admitted without an RFC and migration analysis.
 
 ## Referenced by

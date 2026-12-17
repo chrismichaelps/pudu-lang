@@ -1,0 +1,46 @@
+@since("0.1.5")
+module Std.C.Limits
+
+import Std.Sys.Native as Sys
+
+/// Number of bits in a `char` (`CHAR_BIT`).
+export fn charBit() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cLimit(0i32)) } }
+
+/// Minimum value of `signed char` (`SCHAR_MIN`).
+export fn scharMin() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cLimit(1i32)) } }
+
+/// Maximum value of `signed char` (`SCHAR_MAX`).
+export fn scharMax() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cLimit(2i32)) } }
+
+/// Maximum value of `unsigned char` (`UCHAR_MAX`).
+export fn ucharMax() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cLimit(3i32)) } }
+
+/// Minimum value of `short` (`SHRT_MIN`).
+export fn shrtMin() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cLimit(4i32)) } }
+
+/// Maximum value of `short` (`SHRT_MAX`).
+export fn shrtMax() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cLimit(5i32)) } }
+
+/// Maximum value of `unsigned short` (`USHRT_MAX`).
+export fn ushrtMax() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cLimit(6i32)) } }
+
+/// Minimum value of `int` (`INT_MIN`).
+export fn intMin() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cLimit(7i32)) } }
+
+/// Maximum value of `int` (`INT_MAX`).
+export fn intMax() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cLimit(8i32)) } }
+
+/// Maximum value of `unsigned int` (`UINT_MAX`).
+export fn uintMax() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cLimit(9i32)) } }
+
+/// Minimum value of `long` (`LONG_MIN`).
+export fn longMin() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cLimit(10i32)) } }
+
+/// Maximum value of `long` (`LONG_MAX`).
+export fn longMax() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cLimit(11i32)) } }
+
+/// Minimum value of `long long` (`LLONG_MIN`).
+export fn llongMin() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cLimit(12i32)) } }
+
+/// Maximum value of `long long` (`LLONG_MAX`).
+export fn llongMax() -> Int { unsafe(foreign) { Sys.i64ToInt(Sys.cLimit(13i32)) } }

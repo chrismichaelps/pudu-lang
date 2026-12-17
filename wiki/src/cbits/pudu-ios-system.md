@@ -15,14 +15,17 @@ aliases: [iOS Host System, pudu-ios-system]
 System requests of the iOS host: opening a URL, the share sheet, the clipboard and the status bar. Included once by [[iOS Host Adapter]]. The compiler stages it with the other private headers ([[Native Toolchain Host Sources]]). It implements the handlers of instructions OPEN (46), SHARE (47), COPY (48), PASTE (49), STATUS (50) and FOLLOW (149) of [[Std Mobile Stream]]. Its reports are OPENED (25), SHARED (26) and PASTED (27) of [[Std Mobile Events]], queued through [[iOS Host Events]]. The status bar style is drawn by the root controller of [[pudu-ios-scene]].
 
 ```text
-static void pudu_system_open(uint32_t tag, NSString *url)
-static void pudu_system_share(uint32_t tag, NSString *text)
-static void pudu_system_copy(NSString *text)
-static void pudu_system_paste(uint32_t tag)
-static void pudu_system_status(uint32_t style, uint32_t hidden)
-static void pudu_do_keep(NSString *text)
-static void pudu_do_immersive(uint32_t on)
-static void pudu_ui_system_test(void)
+static void pudu_do_open(pudu_reader *reader)        // OPEN
+static void pudu_do_share(pudu_reader *reader)       // SHARE
+static void pudu_do_copy(pudu_reader *reader)        // COPY
+static void pudu_do_paste(pudu_reader *reader)       // PASTE
+static void pudu_do_status(pudu_reader *reader)      // STATUS
+static void pudu_do_follow(pudu_reader *reader)      // FOLLOW: a universal link the app claims
+static void pudu_do_keep(pudu_reader *reader)        // keeps the text for state restoration
+static void pudu_do_immersive(pudu_reader *reader)   // IMMERSIVE: status bar and home indicator
+static BOOL pudu_open_activity(NSUserActivity *activity)  // opens a link activity
+static void pudu_test_system(void (^done)(void))     // system self-test
+static void pudu_test_link(void (^done)(void))       // link self-test
 ```
 
 ## Behavior
@@ -55,7 +58,7 @@ Self-test: `PUDU_UI_SYSTEM_TEST` presents the share sheet once and sets the stat
 
 Depends on UIKit (the activity controller, the pasteboard, the status bar and the popover presentation), Foundation's URL and the shared application's `openURL`, [[iOS Host Events]] for the queue, and [[pudu-ios-kinds]] for the instruction table. Included by [[iOS Host Adapter]]. Program side: [[Std Mobile System]], [[Std Mobile Stream]] and [[Std Mobile Events]]. Status bar drawing: [[pudu-ios-scene]].
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Why does SHARE report completion rather than "presented"? **A:** The iOS controller reports whether the person completed an activity, so the outcome is known. Presenting is only the start of the request.
 - **Q:** Why anchor the popover at the screen centre? **A:** An iPad presents a share sheet as a popover, which needs an anchor. The request names no view, so the centre is the one anchor that is always on screen.
@@ -72,6 +75,8 @@ Depends on UIKit (the activity controller, the pasteboard, the status bar and th
 ## Link self-test (#978)
 
 `pudu_test_link` opens the URL named by `PUDU_UI_LINK_TEST` with `openURL:options:completionHandler:`, prints `PUDU_SYSTEM link opened` or `refused` from the completion, and waits 1.5 seconds so the link can return to the program as LINKED. Then the done block queues STOPPED. The URL must use a scheme the application declares; [[Links Example]] passes `pudulinks://hello?from=test`. Hosted by [[iOS Host Adapter]].
+
+A https URL named by the same self-test is instead handed to `pudu_open_activity` of [[pudu-ios-window-scene]] as a constructed web-browsing activity, so the universal-link path is the one exercised.
 
 ## Referenced by
 

@@ -23,6 +23,10 @@ and report typed failures.
 Cancellation, deadlines, and crash containment are covered by [[Uses Concurrent Futures]] and
 [[Uses Concurrent Coordination]], over the modules under [[Std Concurrent]].
 
+## Grill Log
+
+- **Q:** Why must each check's answer be independent of which thread finishes first? **A:** An assertion that depended on scheduling would be flaky. Each check is written so its result holds for any interleaving.
+
 ## Referenced by
 
 [[Std Concurrent]] · [[Runtime Evaluation Spec]]

@@ -204,12 +204,12 @@ fn published(app: &StaticApp.App, slug: Str, path: Str) -> Http.Response {
 
 /// The page a shown outcome holds; this router serves every page as fixed.
 fn shownPage(outcome: Messaging.Outcome[Messages.Shown, Messages.Problem]) -> Messaging.Outcome[Html.Html, Messages.Problem] {
-  Ok(outcome ?.page)
+  Ok(outcome?.page)
 }
 
 /// The JSON a suggestions outcome holds.
 fn suggestions(outcome: Messaging.Outcome[Messages.Suggested, Messages.Problem]) -> Messaging.Outcome[Json.Json, Messages.Problem] {
-  Ok(outcome ?.body)
+  Ok(outcome?.body)
 }
 
 /// How this router answers a failure at `path`.

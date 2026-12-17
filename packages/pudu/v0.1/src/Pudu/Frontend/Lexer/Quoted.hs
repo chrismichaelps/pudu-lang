@@ -238,8 +238,13 @@ finishClosed kind opening state =
               Just (scalar, remaining)
                 | Text.null remaining -> emitToken opening (CharLiteral scalar) closed
               _ -> do
-                diagnosed <- recordAt opening closed "E0007"
+                let help =
+                      if Text.null decoded
+                        then "single quotes hold one character, as in 'a'; use \"\" for an empty string"
+                        else "use double quotes for strings, as in \"" <> decoded <> "\"; single quotes are for a single character"
+                diagnosed <- recordAtWithHelp opening closed "E0007"
                   "character literal must contain exactly one Unicode scalar value"
+                  (Just help)
                 emitInvalid opening diagnosed
 
 finishUnterminated :: QuoteKind -> CursorMark -> LexerCursor -> Maybe LexerCursor

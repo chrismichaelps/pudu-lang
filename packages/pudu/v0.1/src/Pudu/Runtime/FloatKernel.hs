@@ -22,6 +22,8 @@ applyFloatUnary kernel x = case kernel of
   KernelCeil -> c_ceil x
   KernelTrunc -> c_trunc x
   KernelRound -> c_round x
+  KernelRoundEven -> c_nearbyint x
+  KernelAbs -> c_fabs x
   KernelSin -> c_sin x
   KernelCos -> c_cos x
   KernelTan -> c_tan x
@@ -57,6 +59,8 @@ foreign import ccall unsafe "math.h floor" c_floor :: Double -> Double
 foreign import ccall unsafe "math.h ceil" c_ceil :: Double -> Double
 foreign import ccall unsafe "math.h trunc" c_trunc :: Double -> Double
 foreign import ccall unsafe "math.h round" c_round :: Double -> Double
+foreign import ccall unsafe "math.h nearbyint" c_nearbyint :: Double -> Double
+foreign import ccall unsafe "math.h fabs" c_fabs :: Double -> Double
 foreign import ccall unsafe "math.h sin" c_sin :: Double -> Double
 foreign import ccall unsafe "math.h cos" c_cos :: Double -> Double
 foreign import ccall unsafe "math.h tan" c_tan :: Double -> Double

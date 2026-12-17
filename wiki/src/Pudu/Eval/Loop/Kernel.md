@@ -12,18 +12,24 @@ aliases: [Eval Loop Kernel]
 ## Purpose and interface
 
 `pureLoop` attempts a kernel for a pure while-expression subgraph.
-Captured, proven MultiMap forwarding closures, the two primitive builtin tags,
-and closed pure module functions are admitted calls; no call is required.
-Return Nothing for unsupported syntax; otherwise an Evaluator Value
-executes the kernel. This is a shared intrinsic optimization in both evaluation
-modes, not a mode override or use of the general compiled-body cache.
+It first offers eligible pure integer loops (including local `let` bindings,
+`if`/`else` expressions, and bounded inlineable pure `Int` calls) directly to
+[[Eval Loop Unboxed]] for zero-allocation C11 register-VM execution, falling
+back seamlessly to the boxed kernel when unsupported syntax or non-`Int`
+initial values appear. Captured, proven MultiMap forwarding closures, the two
+primitive builtin tags, and closed pure module functions are admitted calls in
+the boxed kernel; no call is required. Return Nothing for unsupported syntax;
+otherwise an Evaluator Value executes the kernel. This is a shared intrinsic
+optimization in both evaluation modes, not a mode override or use of the
+general compiled-body cache.
 
 ## Algorithm and invariants
 
 Plan literals, bare names, identity borrow, unary/binary scalar operations,
 assignment to bare bindings, blocks with expression statements only, and if.
 Index expressions evaluate their receiver before their index and delegate to the
-shared readIndex boundary. They cannot call user code or observe deferred writes.
+shared readIndex boundary. An index read blames the index subexpression's span, as the
+evaluator does. They cannot call user code or observe deferred writes.
 Operators delegate to existing applyUnary/combine/expectBool helpers; logical
 operators preserve short-circuiting. MultiMap calls require the existing proof
 and exactly three arguments. A bare module function may instead pass the closed
@@ -76,6 +82,12 @@ Consumed only by [[Eval Loop]].
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[src/_MOC]] · [[Eval Loop]] · [[Eval MultiMap]] · [[Eval Loop Unboxed]]
+
+## Tier record (#1212)
+
+`execute` records its tier before it runs: `MachineWordVm` when the machine-word region applies to every
+binding, and `BoxedKernel` otherwise. The record is taken before the run, so a region that ends in a
+diagnostic is still counted under the tier it ran on. See [[Eval Loop Tier]].
 
 ## Static dispatch allocation
 
@@ -235,3 +247,69 @@ Resolved Grill Log: carry checked owner and field order through syntax; preserve
 
 The kernel's record builder orders the constructed value with
 `inDeclaredRecord` against the table read from the environment.
+
+## VM runners and fallback (#1212)
+
+The tagged runners ([[Eval Vm Tagged]]) and the unboxed runner may return `Nothing` for "run the loop the
+ordinary way". A runner returns it when the region's arena would pass 1 GiB. The kernel then declines the
+region as a whole, and [[Eval Loop]] runs its own loop. No partial result is committed, because a region
+writes nothing back until it halts.
+
+## Fallback reason in `pudu explain`
+
+When a region falls back, the kernel tallies `vm fallback: <reason>` while `pudu explain` is counting. The
+reason is either a named binding whose value does not classify, or the first construct outside the region
+grammar found by the syntactic scan in [[Eval Vm Tagged Reason]]. Outside `pudu explain` the tally and the
+scan are not run.
+
+## Register VM gating
+
+Every register VM is skipped when the environment's `envVm` field is off. That field is set from `PUDU_VM`
+(see [[Eval Env]]). The kernel's runners, the unboxed runner and the tagged runners, each return `Nothing` to
+fall back. A `Nothing` declines the region as a whole, and [[Eval Loop]] runs the loop the ordinary way.
+
+When a tagged plan is refused, the kernel tallies `vm fallback: <reason>` under `pudu explain`. The reason
+comes from [[Eval Vm Tagged Reason]].
+
+## Planners, refusal limits and tiers (#1212)
+
+Every planner is wrapped in the refusal limit of [[Eval Loop Plan Cache]], so a loop body the planner has
+refused too often in one run is skipped without planning again. The tagged tier sequence (whole-value
+checks, the tagged attempt, then the boxed kernel) lives in [[Eval Loop Tier]]; this module keeps the region
+proof and the boxed execution it falls back to.
+
+A range loop passes its bounds to the tagged planner as two extra registers, named `#low` and `#high`, after
+the names the loop reads. A plan therefore serves any bounds of the same kinds, instead of one plan per
+pair of bounds.
+
+## Read sets
+
+`readsOf` and `readsOfBlock` are not defined in this module. The kernel imports them from
+[[Eval Vm Tagged Reason]], through the [[Eval Vm Tagged]] facade, which re-exports them. They cover tuples,
+arrays, records, `if let` with its else branch, `match`, and `return`. The definitions are described in
+[[Eval Vm Tagged Reason]].
+
+Pattern binders of `match` and `if let` are excluded from the read set, so a name bound by a pattern is not
+mistaken for an outer name that the region must snapshot.
+
+## Resolved Grill Log
+
+Resolved 2026-12-14, refs #1212.
+
+- **Q:** Why report fallback reasons from a separate scan instead of from each emitter? **A:** The scan keeps
+  the emitters' `Maybe` contract and costs nothing outside `pudu explain`. See [[Eval Vm Tagged Reason]].
+- **Q:** Why count pattern binders as non-reads? **A:** A binder is introduced by the pattern, so an outer
+  snapshot of the same name would be unused and could hide a real outer read.
+- **Q:** Why pass range bounds as registers instead of constants in the plan? **A:** A constant bound would
+  make the plan depend on the bound, so every new pair of bounds planned again and the cache would hold one
+  plan per pair. As registers the bounds are read at run time, and one plan serves any bounds of the same
+  kinds. See [[Eval Vm Tagged]].
+- **Q:** Where do the tier helpers live now? **A:** In [[Eval Loop Tier]], to keep this module under the source
+  size limit and to give the tier order one place. See also [[Eval Loop Plan Cache]] for the per-run plan
+  store. Resolved 2026-12-15, refs #1212.
+
+## While let (#1212)
+
+`pureWhileLet` runs a `while let` as the `loop` it means. It builds the desugared block with `whileLetBody`
+from [[Eval Vm Tagged Loops]] and passes it to `pureInfiniteLoop`, so the unboxed and tagged tiers apply in
+the same order as for `loop`. [[Eval Loop]] calls it only for an unlabelled `while let` when no drop is active.

@@ -55,8 +55,7 @@ code — [[Backend Native Tests]] owns execution.
   symbol portability, and operand/argument sequencing through compilation
   without warnings and observable differential execution.
 - Diagnostics: `E7004`/`E7005` site entries carry the message and help text
-  of [[Diagnostic Arithmetic]] verbatim and call sites carry [[Diagnostic
-  Evaluation]]'s `E7002` text verbatim, so the native and interpreted texts
+  of [[Diagnostic Arithmetic]] verbatim and call sites carry [[Diagnostic Evaluation]]'s `E7002` text verbatim, so the native and interpreted texts
   are equal by construction and the differential tests then prove the
   renderers agree.
 
@@ -71,10 +70,10 @@ runtime edit into a test rewrite. Emission stability is asserted by
 re-emission, and shape by targeted containment.
 
 Uses [[Compiler Lower]], [[Compiler Lower Body]], [[Backend Emit]],
-[[Diagnostic Arithmetic]], [[Diagnostic Evaluation]], [[Diagnostic Native]],
+[[Diagnostic Arithmetic]], [[Diagnostic Evaluation]], Diagnostic Native,
 [[Compiler Pipeline]] and the shared test coordinator.
 
-## Resolved Grill Log
+## Grill Log
 
 - Standard-input lowering now executes in [[Backend Native Tests]]. Remove its stale refusal expectation and retain the exact span checks for unsupported device calls.
 

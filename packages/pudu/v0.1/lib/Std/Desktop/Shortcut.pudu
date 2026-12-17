@@ -53,13 +53,13 @@ export fn normalize(chord: Str) -> Result[Str, ShortcutError] {
 
 /// Registers an OS-wide global shortcut; pressing it emits `Webview.ShortcutPressed(canonical)`.
 export fn register(chord: Str) -> Result[Array[Str], ShortcutError] {
-  let canonical = normalize(chord) ?
+  let canonical = normalize(chord)?
   Ok(["shortcut", "register", canonical])
 }
 
 /// Unregisters a previously registered global shortcut.
 export fn unregister(chord: Str) -> Result[Array[Str], ShortcutError] {
-  let canonical = normalize(chord) ?
+  let canonical = normalize(chord)?
   Ok(["shortcut", "unregister", canonical])
 }
 

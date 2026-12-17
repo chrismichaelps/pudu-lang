@@ -16,6 +16,7 @@ import Pudu.Backend.Emit.Foreign.Loan
   ( byValueInputs, extentChecks, foreignCallName, foreignCellType, hasLiveRunInputs, hasMutableInputs, hasRunInputs
   , inputParameter, loanPointer, loanResult, loanWrapper, mutableInputs, needsLoanProtection
   , pointeeType, unpackNativeRun )
+import Pudu.Backend.Emit.Foreign.Settled (settledConstant)
 import Pudu.Backend.Emit.ForeignAbi
   ( Layouts, abiType, foreignHandleType, fromAbi, isOptionalHandle, mangle
   , recordDefinitions, recordNeeds, recordsIn, textLeaves, toAbi )
@@ -64,7 +65,7 @@ foreignCall state at declared cells =
         [noughts, missing, invalid, dead, none, owned, resultExtent, extent])
    in ( s9
       , foreignCallName (wrapperName declared) declared <> "(" <> Text.intercalate ", " (sites <> cells) <> ")"
-      , ["host_foreign"] )
+      , [maybe "host_foreign" (const "host_sys_constants") (settledConstant declared)] )
  where
   result = coreForeignResult declared
   nativeResult = maybe result fst (slotResult declared)
@@ -122,6 +123,7 @@ foreignNeeds layouts declarations = concat
       <> concat ["host_optional" : concatMap parameterNeeds (leaves kind) <> concatMap resultNeeds (leaves kind) <> recordNeeds layouts kind
                 | kind@(CoreRecordType _ _) <- crossingTypes declared]
       <> ["host_foreign_sqlite" | coreForeignLibrary declared == "pudu_sqlite"]
+      <> [maybe "host_foreign_sys" (const "host_sys_constants") (settledConstant declared) | coreForeignLibrary declared == "pudu_sys"]
   | declared <- declarations ]
  where
   optionNeeds kind@(CoreSumType "Option" [_]) =
@@ -254,6 +256,7 @@ foreignWrappers layouts declarations signatures results =
             [] -> []
           Nothing -> crossed
   functionCache declared = case coreForeignObjectiveC declared of
+    _ | Just _ <- settledConstant declared -> "  (void)site;"
     Nothing -> "  static pudu_foreign_cache cache = {NULL};"
     Just _ -> "  static pudu_objc_cache objc = {0};"
   resolveFunction declared result =
@@ -265,6 +268,7 @@ foreignWrappers layouts declarations signatures results =
           CoreRecordType{} -> "sizeof(" <> abiType result <> ")"
           _ -> "0"
      in case coreForeignObjectiveC declared of
+          _ | Just constant <- settledConstant declared -> constant
           Nothing -> "pudu_foreign_function(site, &cache, " <> identity <> ", NULL)"
           Just method -> "pudu_objc_prepare(site, &objc, " <> identity <> ", "
             <> maybe "NULL" cString (objectiveCClass method) <> ", " <> structure <> ")"

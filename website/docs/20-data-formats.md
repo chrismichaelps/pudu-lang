@@ -26,27 +26,33 @@ module ReadJson
 import Std.Json as Json
 import Std.Option as Option
 
+/// A user as the JSON below describes one.
 type User = { name: Str, age: Int, admin: Bool }
 
+/// The user a JSON object describes; "admin" may be left out.
 fn userFrom(value: &Json.Json) -> Option[User] {
-  let name = Json.asText(&Json.field(value, "name") ?) ?
-  let age = Json.asInt(&Json.field(value, "age") ?) ?
-  let admin = Option.unwrapOr(Option.andThen(Json.field(value, "admin"), fn(held: Json.Json) -> Option[Bool] { Json.asBool(&held) }), false)
+  let name = Json.asText(&Json.field(value, "name")?)?
+  let age = Json.asInt(&Json.field(value, "age")?)?
+  let admin = match Json.field(value, "admin") {
+    case Some(flag) => Option.unwrapOr(Json.asBool(&flag), false)
+    case None => false
+  }
   Some(User{name: name, age: age, admin: admin})
 }
 
-fn main() -> Int {
-  let text = "\{\"name\": \"Ada\", \"age\": 36, \"languages\": [\"English\", \"French\"]\}"
-  let value = match Json.decode(text) {
-    case Ok(held) => held
-    case Err(problem) => { return 1 }
-  }
-  let languages = Option.unwrapOr(Option.andThen(Json.field(&value, "languages"), fn(held: Json.Json) -> Option[Array[Json.Json]] { Json.asList(&held) }), [])
-  match userFrom(&value) {
-    case Some(user) => if user.name == "Ada" && user.age == 36 && !user.admin && languages.length() == 2 { 0 } else { 1 }
-    case None => 1
+/// A user record as a service might send it.
+const TEXT: Str = "\{\"name\": \"Ada\", \"age\": 36, \"languages\": [\"English\", \"French\"]\}"
+
+fn main() {
+  match Json.decode(TEXT) {
+    case Ok(value) => print("userFrom(value) = {userFrom(&value)}")
+    case Err(problem) => print("not JSON: {problem}")
   }
 }
+```
+
+```output
+userFrom(value) = Some(User{name: "Ada", age: 36, admin: false})
 ```
 
 `userFrom` uses `?` on each `Option`: if any field is missing or has the wrong kind, the whole function answers `None`. When a document does not decode, `Json.explain(&problem)` describes where and why in words a person can act on.
@@ -60,23 +66,30 @@ module WriteJson
 
 import Std.Json as Json
 
+/// One item on a task list.
 type Task = { title: Str, done: Bool, estimate: Int }
 
+/// A task as a JSON object.
 fn taskJson(item: Task) -> Json.Json {
   Json.object(&[
       ("title", Json.Text(item.title)),
       ("done", Json.Boolean(item.done)),
-      ("estimate", Json.Number(item.estimate))
+      ("estimate", Json.Number(item.estimate)),
     ])
 }
 
-fn main() -> Int {
+fn main() {
   let tasks = [Task{title: "write", done: true, estimate: 3}, Task{title: "review", done: false, estimate: 1}]
   let document = Json.object(&[("tasks", Json.list(&tasks.map(taskJson)))])
-  let compact = Json.encode(&document)
-  let readBack = Json.decode(compact)
-  if compact.startsWith("\{\"tasks\":[\{\"title\":\"write\"") && readBack == Ok(document) { 0 } else { 1 }
+  let text = Json.encode(&document)
+  print(text)
+  print("round trip: {Json.decode(text) == Ok(document)}")
 }
+```
+
+```output
+{"tasks":[{"title":"write","done":true,"estimate":3},{"title":"review","done":false,"estimate":1}]}
+round trip: true
 ```
 
 Text is escaped on the way out, and reading what was written gives back an equal value.
@@ -98,22 +111,37 @@ import Std.Map as Map
 import Std.Option as Option
 import Std.Text as Text
 
-fn main() -> Int {
-  let text = "name,team,points\nada,red,12\ngrace,blue,30\n\"lin, jr\",red,8\n"
-  let table = match Csv.parseTable(text) {
-    case Ok(held) => held
-    case Err(_) => { return 1 }
-  }
-  var redPoints = 0
-  for row in Csv.records(&table) {
-    if Map.getOr(&row, "team", "") == "red" {
-      redPoints = redPoints + Option.unwrapOr(Text.wholeOf(Map.getOr(&row, "points", "0")), 0)
+/// A table of players, one quoted name containing a comma.
+const TEXT: Str = "name,team,points\nada,red,12\ngrace,blue,30\n\"lin, jr\",red,8\n"
+
+/// The points a team's players scored together.
+fn teamPoints(table: &Csv.Table, team: Str) -> Int {
+  var total = 0
+  for row in Csv.records(table) {
+    if Map.getOr(&row, "team", "") == team {
+      total = total + Option.unwrapOr(Text.wholeOf(Map.getOr(&row, "points", "0")), 0)
     }
   }
-  let names = Option.unwrapOr(Csv.column(&table, "name"), [])
-  let written = Csv.render(&[["name", "note"], ["ada", "said \"hello\""]])
-  if redPoints == 20 && names[2] == "lin, jr" && written.contains("\"said \"\"hello\"\"\"") { 0 } else { 1 }
+  total
 }
+
+fn main() {
+  match Csv.parseTable(TEXT) {
+    case Ok(table) => {
+      print("names            = {Csv.column(&table, "name")}")
+      print("teamPoints(red)  = {teamPoints(&table, "red")}")
+    }
+    case Err(problem) => print("not CSV: {problem}")
+  }
+  print(Csv.render(&[["name", "note"], ["ada", "said \"hello\""]]))
+}
+```
+
+```output
+names            = Some(["ada", "grace", "lin, jr"])
+teamPoints(red)  = 20
+name,note
+ada,"said ""hello"""
 ```
 
 Quoted fields, commas inside quotes, and doubled quotes are handled in both directions. For a file too large to hold, `Csv.foldRows(path, start, step)` reads it one row at a time.
@@ -129,25 +157,39 @@ import Std.Option as Option
 import Std.Toml as Toml
 import Std.Toml.Read as TomlRead
 
+/// A server's settings, with a default for each one left out.
 type Settings = { host: Str, port: Int, debug: Bool }
 
+/// The settings a TOML document gives.
 fn settingsFrom(document: &Toml.Toml) -> Settings {
-  let host = Option.unwrapOr(Option.andThen(Toml.path(document, "server.host"), fn(held: Toml.Toml) -> Option[Str] { Toml.asText(&held) }), "127.0.0.1")
-  let port = Option.unwrapOr(Option.andThen(Toml.path(document, "server.port"), fn(held: Toml.Toml) -> Option[Int] { Toml.asWhole(&held) }), 8080)
-  let debug = Option.unwrapOr(Option.andThen(Toml.path(document, "debug"), fn(held: Toml.Toml) -> Option[Bool] { Toml.asBoolean(&held) }), false)
+  let host = match Toml.path(document, "server.host") {
+    case Some(value) => Option.unwrapOr(Toml.asText(&value), "127.0.0.1")
+    case None => "127.0.0.1"
+  }
+  let port = match Toml.path(document, "server.port") {
+    case Some(value) => Option.unwrapOr(Toml.asWhole(&value), 8080)
+    case None => 8080
+  }
+  let debug = match Toml.path(document, "debug") {
+    case Some(value) => Option.unwrapOr(Toml.asBoolean(&value), false)
+    case None => false
+  }
   Settings{host: host, port: port, debug: debug}
 }
 
-fn main() -> Int {
-  let text = "debug = true\n\n[server]\nhost = \"0.0.0.0\"\nport = 9000\n"
-  match TomlRead.read(text) {
-    case Ok(document) => {
-      let settings = settingsFrom(&document)
-      if settings.host == "0.0.0.0" && settings.port == 9000 && settings.debug { 0 } else { 1 }
-    }
-    case Err(_) => 1
+/// A configuration file.
+const TEXT: Str = "debug = true\n\n[server]\nhost = \"0.0.0.0\"\nport = 9000\n"
+
+fn main() {
+  match TomlRead.read(TEXT) {
+    case Ok(document) => print("{settingsFrom(&document)}")
+    case Err(problem) => print("not TOML: {problem}")
   }
 }
+```
+
+```output
+Settings{host: "0.0.0.0", port: 9000, debug: true}
 ```
 
 Every setting in `settingsFrom` has a default, so a configuration file only needs to name what it changes.

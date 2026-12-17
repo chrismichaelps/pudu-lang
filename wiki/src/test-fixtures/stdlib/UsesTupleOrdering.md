@@ -13,7 +13,7 @@ Exercise tuple ordering through constants, ordinary calls, generic calls and sta
 sorting by two-part keys. Assert all four ordering relations, equal boundaries, nested tuples,
 comparable aggregate fields and unchanged equality. Successful execution returns exactly zero.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Normalize Decimal scale to compare? **A:** No; numeric order preserves representation.
 - **Q:** Leave duplicate sort keys untested? **A:** No; inspect their original order in the result.

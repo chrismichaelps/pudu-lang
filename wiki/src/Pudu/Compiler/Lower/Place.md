@@ -7,19 +7,40 @@ aliases: [Compiler Lower Place]
 ---
 # Compiler Lower Place
 
-Export lowerPlaceAssignment. Parse a target into a root local and field and
+Export lowerPlaceAssignment, together with `HeldPlace`, `declareLocal`, `holdPlace`,
+`withMemberReceiver`, `observeHeldLayout`, `readHeld`, `readHeldAtKeys`, `storeHeld`
+and `storeThroughRangeKey`. Parse a target into a root local and field and
 index steps; hold each index, then the value, in temporaries; assign the
 root the rebuilt value. Field steps use CoreRecordUpdate, index steps read
 with ArrayGetAt and write with ArrayReplaceAt, both at the root span.
 Failures of an assignment or a lent `&mut` argument report at the root name; a
 lent receiver reads its elements with readHeldAtKeys (see Held places).
 Nothing for a target that is not a place of a local.
+A target whose place starts at a record field holding an array (`r.cells[i] = v`,
+or any deeper element path) goes through `detachedStore`. The record is taken out of
+its local, the array is read from it, and the record is rebuilt with an empty array in
+that field. The element is written on the detached array, which is taken so it has one
+holder and is written in place, and the record is then rebuilt with the written array.
+`storedValue` builds through a top-level `rebuiltFrom`.
 
 ## Resolved Grill Log
 
 Moved here from Compiler Lower Record's field assignment, which it now
 covers. Index temporaries make each index run once, in the evaluator's
 order. See [[Native Place Assignment]].
+
+## Grill Log
+
+- **Q:** Why are a place's indices and value held in temporaries before the store?
+  **A:** The order is root to leaf, then the value, then the store. Effects and transfers occur before member selection, so an index that transfers control never leaves a half-built place.
+- **Q:** Why does a store through a range key always fail?
+  **A:** A value read through a held range key never widens the element slot, because the store path has no valid element layout for that key kind.
+- **Q:** What does assigning through `*value` change?
+  **A:** Only the place named by the path. `*value = x` assigns the local through the place rather than rebinding it.
+- **Q:** Why did a field's array get copied on every write?
+  **A:** The rebuild read the root twice, so the record and its array each had two holders when written, forcing a copy of the whole array per element write.
+- **Q:** Why leave an empty array in the field?
+  **A:** So the record no longer holds the array while the element is replaced. The placeholder is released when the record is rebuilt.
 
 ## Referenced by
 

@@ -82,3 +82,7 @@ A nullable reference input that evaluates to the built-in absent case crosses a 
 ### Split callback placement Grill Log resolved
 
 Split trampolines reserve a pointer slot without consuming a source argument.
+
+## Referenced by
+
+[[Eval Foreign]]

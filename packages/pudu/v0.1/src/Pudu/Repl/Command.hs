@@ -17,6 +17,11 @@ data Command
   | Load !Text
   | Reload
   | Reset
+  | ClearScreen
+  | Undo
+  | Save !Text
+  | TimeExpr !Text
+  | History
   | Browse !(Maybe Text)
   | Edit !(Maybe Text)
   | ShowType !Text
@@ -76,15 +81,22 @@ build :: Text -> Text -> Command
 build canonical argument = case canonical of
   "help" -> Help
   "quit" -> Quit
+  "exit" -> Quit
   "load" -> Load argument
   "reload" -> Reload
   "reset" -> Reset
+  "clear" -> ClearScreen
+  "undo" -> Undo
+  "save" -> Save argument
+  "time" -> TimeExpr argument
+  "history" -> History
   "browse" -> Browse (if Text.null argument then Nothing else Just argument)
   "edit" -> Edit (if Text.null argument then Nothing else Just argument)
   "type" -> ShowType argument
   "tokens" -> ShowTokens argument
   "ast" -> ShowAst argument
   "context" -> ShowContext
+  "env" -> ShowContext
   "info" -> ShowInfo argument
   "kind" -> ShowKind argument
   "instances" -> ShowInstances argument
@@ -113,19 +125,26 @@ commandNames =
   [ "quit", "help", "load", "reload", "reset"
   , "type", "info", "kind", "instances"
   , "doc", "search"
-  , "tokens", "ast", "browse", "context", "edit", "show", "set", "unset"
+  , "tokens", "ast", "browse", "context", "edit", "env", "exit"
+  , "clear", "undo", "save", "time", "history"
+  , "show", "set", "unset"
   ]
 
 commandHelp :: [(Text, Text)]
 commandHelp =
   [ (":help, :?", "show this message")
-  , (":quit", "leave the session")
+  , (":quit, :exit", "leave the session (or type exit / quit)")
   , (":load <file>", "compile a file and use it as the session context")
   , (":reload", "recompile the loaded file")
   , (":reset", "forget every binding and declaration entered here")
+  , (":undo", "revert the last accepted binding, declaration, or import")
+  , (":clear", "clear the terminal screen without resetting the session")
+  , (":save <file>", "export the session as a runnable .pudu module")
+  , (":time <expr>", "evaluate an expression and report elapsed time and heap")
+  , (":history", "list accepted imports, declarations, and bindings in order")
   , (":browse [module]", "list what a module or the session exports")
   , (":edit [file]", "open an editor and reload on exit")
-  , (":context", "show the declarations and bindings currently in scope")
+  , (":context, :env", "show the declarations and bindings currently in scope")
   , (":type <expr>", "report the type of an expression")
   , (":info <name>", "show how a name is declared and what implements it")
   , (":kind <type>", "show how many type arguments a type takes")

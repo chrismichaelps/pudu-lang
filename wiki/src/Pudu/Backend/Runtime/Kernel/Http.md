@@ -20,7 +20,9 @@ The part is `http_header_pairs`. It needs the array, text, text view, text trim 
 - A head with no header line also answers an empty array.
 - The lines are walked twice: a first pass only counts them, then the array is allocated at that count and a second pass writes the pairs into it.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Which parts does the header splitter depend on? **A:** Only the array, text, text view, text trim and memory failure parts.
 
 Why an empty array as the refusal: the kernel never decides that a head is malformed. A head it cannot take whole goes back to the Pudu reader in `Std.Http.Message`, which reports the bad line, so the kernel and the reader cannot disagree about what counts as a valid header.
 

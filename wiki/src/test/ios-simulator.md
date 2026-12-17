@@ -75,7 +75,7 @@ Use `--require-simulator` to make an unavailable simulator a failure, and option
 
 [[Native Mobile Targets]], [[Backend Toolchain Library]], [[iOS App Builds]]. Run on an Apple silicon Mac with an installed iOS runtime.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Use the two-minute tool timeout for a complete app build? **A:** The
   build includes Pudu compilation, SDK probing, C compilation, linking,
@@ -238,6 +238,15 @@ of device names, which would miss families the list does not name.
 Resolved Grill Log:
 - **Q:** Why split on any run of carriage returns rather than one optional `\r`? **A:** Through `simctl launch --console-pty` a host line ending in `\r\n` can arrive as `\r\r\n`. Splitting on a single optional `\r` left one on every line, so label checks failed while the log, which drops carriage returns, showed matching text.
   _Rejected:_ retrying the launch, which would hide the mismatch rather than read the text the host printed.
+
+## Launch exit status (#1155)
+
+`launch` accepts any launch whose output carries the app's status line, even when `simctl launch` exits non-zero. An app that prints its status and returns can be gone before the simulator finishes the launch, and `simctl` then exits 3 ("the process did launch, but has since exited"). Only a launch that timed out or printed no status line is retried; a non-zero exit is reported with its code and output.
+
+Resolved Grill Log:
+- **Q:** Why not trust simctl's exit code? **A:** It reports whether the launch request completed, not whether the app ran; the status line the app prints is the proof (refs #1155).
+- **Q:** What limit does the smoke test give its own compiles? **A:** `appBuildTimeout`, like every other native build in the harness. The first native build on a cold runner compiles the runtime with an empty object cache, and the 120 s default of `run` killed it intermittently. Refs #1175.
+- **Q:** How are the Remote and Gallery request counts kept to one launch? **A:** `launch` runs an optional `beforeAttempt` before each try, and those runs pass the fetch server's `reset`, which signals it (SIGUSR2) and waits for its `resets` count to rise. A retried launch starts from zero, so its `/limited` answers 429 again and `/profile` is counted once. Refs #1176.
 
 ## Referenced by
 

@@ -6,24 +6,37 @@
     binding, because the checker has already worked out which of those the
     callee is. The documentation index adds what the type cannot say: the
     parameters' names, when the file declares the function, and its comment. -}
-module Pudu.Lsp.SignatureHelp (signatureHelpAt, signatureHelpRepaired) where
+module Pudu.Lsp.SignatureHelp
+  ( Call (..)
+  , activeParamInfo
+  , calleeType
+  , findCall
+  , signatureHelpAt
+  , signatureHelpRepaired
+  ) where
 
+import Control.Applicative ((<|>))
 import Data.Char (isAlphaNum, isSpace)
+import qualified Data.Map.Strict as Map
 import Data.Maybe (isJust)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Doc (DocEntry (..), DocIndex (..), DocKind (..))
 import Pudu.Doc.Signature (Signature (..), renderSigType, renderSignature)
+import Pudu.Frontend.Token (Token (..), TokenKind (..), symbolText)
 import Pudu.Lsp.Documents (Analysis (..))
 import Pudu.Lsp.Json (Json (..))
 import Pudu.Lsp.Repair (Repair (..), closedPrefix, lineBounds, mostComplete, withoutRange)
+import Pudu.Source (spanEnd, spanStart, unOffset)
 import Pudu.Type (narrowestAt, renderType)
 import Pudu.Type.Value (Type (..))
 
-{-| Where a call is being written: the callee's name, where that name ends,
-    and how many arguments precede the cursor. -}
+{-| Where a call is being written: the callee's unqualified name, its optional
+    qualified path (e.g. `Channel.workerPool`), where the callee ends, and how
+    many arguments precede the cursor. -}
 data Call = Call
   { callName :: !Text
+  , callQualified :: !Text
   , callNameEnd :: !Int
   , callArgument :: !Int
   }
@@ -38,7 +51,7 @@ signatureHelpAt value = signatureHelpFrom value value
     program with the call closed at the cursor or, failing that, without the
     line being written. -}
 signatureHelpRepaired :: (Text -> IO Analysis) -> Analysis -> Int -> IO Json
-signatureHelpRepaired analyse value offset = case findCall content offset of
+signatureHelpRepaired analyse value offset = case findCall (analysisTokens value) content offset of
   Nothing -> pure JsonNull
   Just call
     | isJust (calleeType value call) -> pure (signatureHelpAt value offset)
@@ -55,11 +68,25 @@ signatureHelpRepaired analyse value offset = case findCall content offset of
   (lineStart, lineEnd) = lineBounds content offset
 
 signatureHelpFrom :: Analysis -> Analysis -> Int -> Json
-signatureHelpFrom written known offset = case findCall (analysisText written) offset of
+signatureHelpFrom written known offset = case findCall (analysisTokens written) (analysisText written) offset of
   Nothing -> JsonNull
   Just call -> case calleeType known call of
     Just (inputs, result) -> answer call (fromType known call inputs result)
     Nothing -> maybe JsonNull (answer call) (fromDocs known call)
+
+{-| Return the active parameter's optional name and expected type when the cursor
+    is inside an open call whose callee type is known. -}
+activeParamInfo :: Analysis -> Analysis -> Int -> Maybe (Maybe Text, Type)
+activeParamInfo written known offset = do
+  call <- findCall (analysisTokens written) (analysisText written) offset
+  (inputs, _) <- calleeType known call
+  let idx = callArgument call
+  if idx < 0 || idx >= length inputs
+    then Nothing
+    else
+      let names = resolveParamNames known call (length inputs) (declared known (callName call))
+          mName = if idx < length names then Just (names !! idx) else Nothing
+       in Just (mName, inputs !! idx)
 
 {-| The function type the checker gave the callee, when it gave one. -}
 calleeType :: Analysis -> Call -> Maybe ([Type], Type)
@@ -83,7 +110,7 @@ data Shown = Shown
 fromType :: Analysis -> Call -> [Type] -> Type -> Shown
 fromType value call inputs result =
   let entry = declared value (callName call)
-      names = maybe [] (parameterNames value (length inputs)) entry
+      names = resolveParamNames value call (length inputs) entry
       pieces = zipWith written (map Just names <> repeat Nothing) (map renderType inputs)
       written name rendered = maybe rendered (\given -> given <> ": " <> rendered) name
    in laidOut (callName call) pieces (renderType result) (maybe [] docComment entry)
@@ -93,13 +120,27 @@ fromDocs value call = do
   entry <- declared value (callName call)
   sig <- docSignature entry
   let arguments = map renderSigType (signatureArguments sig)
-      names = parameterNames value (length arguments) entry
+      names = resolveParamNames value call (length arguments) (Just entry)
       pieces = zipWith (\name rendered -> maybe rendered (<> (": " <> rendered)) name) (map Just names <> repeat Nothing) arguments
   pure
     ( if null arguments
         then Shown (docName entry <> ": " <> renderSignature sig) [] (docComment entry)
         else laidOut (docName entry) pieces (renderSigType (signatureResult sig)) (docComment entry)
     )
+
+{-| Look up parameter names from the program-wide callable parameter table
+    (covering both local and imported modules) before falling back to local
+    source slicing. -}
+resolveParamNames :: Analysis -> Call -> Int -> Maybe DocEntry -> [Text]
+resolveParamNames value call count entry =
+  case exactMatch (Map.lookup (callQualified call) params) <|> exactMatch (Map.lookup (callName call) params) of
+    Just found -> found
+    Nothing -> maybe [] (parameterNames value count) entry
+ where
+  params = analysisCallableParams value
+  exactMatch mNames = case mNames of
+    Just ns | length ns == count -> Just ns
+    _ -> Nothing
 
 {-| `name(first, second) -> result`, with the range of each parameter. -}
 laidOut :: Text -> [Text] -> Text -> [Text] -> Shown
@@ -197,21 +238,37 @@ splitTopLevel = filter (not . Text.all isSpace) . map Text.pack . go (0 :: Int) 
 isNameScalar :: Char -> Bool
 isNameScalar scalar = isAlphaNum scalar || scalar == '_'
 
-{-| The call the cursor is inside: the nearest parenthesis before it that is
-    not closed before it, and the name written just before that parenthesis. -}
-findCall :: Text -> Int -> Maybe Call
-findCall content offset = do
-  let before = Text.take offset content
-  (arguments, opened) <- scan (0 :: Int) (0 :: Int) (Text.length before - 1) (reverse (Text.unpack before))
-  let trimmed = Text.dropWhileEnd isSpace (Text.take opened before)
+{-| The call the cursor is inside: the nearest unclosed `(` in the token stream
+    before `offset` (tracking `()`, `[]`, and `{}` while ignoring commas/parens
+    inside strings and comments), together with the callee name and optional
+    qualifier written immediately before `(`. -}
+findCall :: [Token] -> Text -> Int -> Maybe Call
+findCall tokens content offset = do
+  let beforeTokens =
+        [ tok
+        | tok <- tokens
+        , tokenKind tok /= EndOfFile
+        , unOffset (spanEnd (tokenSpan tok)) <= offset
+        ]
+  (arguments, openedOffset) <- scanTokens (0 :: Int) (0 :: Int) (0 :: Int) (0 :: Int) (reverse beforeTokens)
+  let trimmed = Text.dropWhileEnd isSpace (Text.take openedOffset content)
       name = Text.takeWhileEnd isNameScalar trimmed
-  if Text.null name then Nothing else Just (Call name (Text.length trimmed) arguments)
+      qualified = Text.takeWhileEnd (\c -> isNameScalar c || c == '.') trimmed
+  if Text.null name then Nothing else Just (Call name qualified (Text.length trimmed) arguments)
  where
-  scan _ _ _ [] = Nothing
-  scan depth commas index (scalar : rest) = case scalar of
-    ')' -> scan (depth + 1) commas (index - 1) rest
-    '('
-      | depth == 0 -> Just (commas, index)
-      | otherwise -> scan (depth - 1) commas (index - 1) rest
-    ',' | depth == 0 -> scan depth (commas + 1) (index - 1) rest
-    _ -> scan depth commas (index - 1) rest
+  scanTokens _ _ _ _ [] = Nothing
+  scanTokens pDepth bDepth cDepth commas (tok : rest) = case tokenKind tok of
+    Symbol sym -> case symbolText sym of
+      ")" -> scanTokens (pDepth + 1) bDepth cDepth commas rest
+      "("
+        | pDepth == 0 && bDepth == 0 && cDepth == 0 -> Just (commas, unOffset (spanStart (tokenSpan tok)))
+        | otherwise -> scanTokens (max 0 (pDepth - 1)) bDepth cDepth commas rest
+      "]" -> scanTokens pDepth (bDepth + 1) cDepth commas rest
+      "[" -> scanTokens pDepth (max 0 (bDepth - 1)) cDepth commas rest
+      "}" -> scanTokens pDepth bDepth (cDepth + 1) commas rest
+      "{" -> scanTokens pDepth bDepth (max 0 (cDepth - 1)) commas rest
+      ","
+        | pDepth == 0 && bDepth == 0 && cDepth == 0 -> scanTokens pDepth bDepth cDepth (commas + 1) rest
+        | otherwise -> scanTokens pDepth bDepth cDepth commas rest
+      _ -> scanTokens pDepth bDepth cDepth commas rest
+    _ -> scanTokens pDepth bDepth cDepth commas rest

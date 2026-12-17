@@ -38,6 +38,13 @@ owner-plus-tag text. Direct runtime laws make the representation partition
 reviewable before the checker publishes named values. Use existing evaluator
 and persistence harnesses; structured failures retain source provenance.
 
+## Grill Log
+
+- **Q:** Are a named sum's owner and tag both checked for equality?
+  **A:** Yes. Equality is checked on both, so two variants with the same tag from different owners are distinct values.
+- **Q:** Does a frozen nested named value round-trip?
+  **A:** Yes, and every strict stored prefix is rejected, as are fields that contain nonportable builtins.
+
 ## Referenced by
 
 [[src/Pudu/Eval/_MOC]] · [[Named Sum Value Delivery]] · [[Eval Value]]

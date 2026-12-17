@@ -28,13 +28,22 @@ retains the evaluated handler, and unregistration returns its failure as
 
 Lease the registrations, install ABI pointers and scope the outbound
 call. Invocations use module frames and start with an independent call
-depth and task scope. Same-run nested calls preserve callback ancestry
+depth and task scope; dropping the caller's local frames also installs
+the remaining stack height, so a callback's first local lookup does not
+measure a stale count. Same-run nested calls preserve callback ancestry
 and a failure sink for the innermost foreign call.
 
 ## Resolved Grill Log for Objective-C blocks
 
 A callback parameter written `work: block Work` crosses as one pointer to a block literal, with passing mode BlockPassing and placement BlockCallback. The block is a stack block (isa `_NSConcreteStackBlock`, no copy or dispose helpers) whose last field is the registration key, and it lives for the foreign call only. A callee that keeps the block copies it with `Block_copy`; the copy carries the key, which is how escaping blocks are copied. The block's invoke receives the block first, so the callback must declare its context first; the checker refuses otherwise with E3063 ("callback X must take its context first to cross as a block"). A late invocation after unregister finds the key retired and answers the fallback.
 Interpreter: each libffi adapter lazily builds a second closure (`pudu_ffi_callback_block_code`) that reads the key from the block. `pudu_ffi_block_fill` writes the literal into storage allocated for the call.
+
+## Grill Log
+
+- **Q:** Which registration does a callback group use?
+  **A:** The one a foreign call crossing that token would use. The object carries its context and owns a release, so the group and the call share one path.
+- **Q:** What happens to a foreign thread that calls back with no scope?
+  **A:** It enters independently. Only a scoped native call carries the same-run failure sink and the callback ancestry.
 
 ## Referenced by
 

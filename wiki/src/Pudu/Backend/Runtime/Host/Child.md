@@ -11,7 +11,9 @@ Export the family's runtime parts and their prerequisites.
 
 Programs started and still running behind their tokens: starting with three pipes, a stated environment and a working directory, reading what a program wrote and what it reported, writing to and closing its input, waiting with and without a bound, stopping; and a program run to its end with its status and both streams collected, as `Pudu.Eval.Child` and `Pudu.Eval.Clock` answer them.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Which environment variables does a started program see? **A:** The given ones first, then inherited ones that no given name replaces. Without inheritance only the given ones are passed.
 
 - Fork and replace, or ask the system to spawn? Spawn with a path search, the call the interpreter's runtime makes, so what the system accepts and refuses is the same on each machine.
 - A working directory that does not exist? The spawn refuses; the refusal names the program, as the interpreter's does.

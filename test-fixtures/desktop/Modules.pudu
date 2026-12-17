@@ -41,7 +41,7 @@ fn check(tally: Tally, name: Str, held: Bool) -> Tally {
 
 fn add(point: Point, call: &Ipc.Call) -> Result[Total, Ipc.Failure] {
   if point.x < 0 { return Err(Ipc.failed("x must not be negative")) }
-  Ipc.within(call, "/data/{point.x}") ?
+  Ipc.within(call, "/data/{point.x}")?
   Ok(Total{total: point.x + 1})
 }
 

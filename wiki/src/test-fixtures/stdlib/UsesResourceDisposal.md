@@ -15,7 +15,7 @@ Failed completed tasks retain their failure until forgetting; unknown task and l
 disposal through their typed Missing result.
 Every assertion names its invariant and success is exactly zero through both evaluators.
 
-## Resolved Grill Log
+## Grill Log
 
 - **Q:** Hide an active thread by forgetting it? **A:** No; wait for its outcome first.
 - **Q:** Discard a lock's owner? **A:** No; disposal requires an unowned lock.

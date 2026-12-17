@@ -21,7 +21,9 @@ The walk uses an explicit heap stack of child-list frames rather than recursion,
 - The first capacity is the length the same thread rendered last plus an eighth, at least 256 bytes. At the end, a quarter or more of unused capacity is returned to the allocator.
 - Void elements are recognised by grouping the names by length, so no per-name length is computed.
 
-## Resolved Grill Log
+## Grill Log
+
+- **Q:** Is page nesting limited by the C stack? **A:** No. The walk uses an explicit heap stack, so nesting depth is bounded by memory rather than by the C call stack.
 
 The tree stays the page's representation because the UI and bounded rendering modules build and match its variants; the kernel removes the per-piece strings and the final join instead. [[Native Aggregate Emission]]
 
@@ -30,6 +32,10 @@ The walk keeps an explicit heap stack of child-list frames instead of recursing,
 Writing into the text owner removes the final copy, and the per-thread length hint makes growth rare on repeated pages; RenderBench went from 0.07 s to 0.05 s, and an address and undefined-behavior sanitizer run of the parity program was clean.
 
 **Q:** How is the void element lookup kept in step with `Std.Html`? **A:** The names are grouped by length; the four-letter group once omitted `base`, so native output closed it while the interpreter did not (#1014). A parity program now renders every void element, lists, and a wide set of attributes natively, in the interpreter, and through the library writer, and requires all three to agree.
+
+- **Q:** What does a rendered page's owner record?
+  **A:** Its `used` is the rendered length and its `capacity` what the writer kept after trimming, so
+  text appended to a page grows in place like any other built text.
 
 ## Referenced by
 
