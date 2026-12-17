@@ -25,13 +25,20 @@ A record type names its fields. A record is built by naming the type and every f
 ```pudu
 module Records
 
-type User = { id: Int, name: Str, email: Str }
+/// A member of a library, identified by number.
+type Member = { id: Int, name: Str, email: Str }
 
-fn main() -> Int {
-  let ada = User{id: 1, name: "Ada", email: "ada@example.com"}
-  let renamed = User{..ada, name: "Ada Lovelace"}
-  if renamed.id == ada.id && renamed.name != ada.name { 0 } else { 1 }
+fn main() {
+  let ada = Member{id: 1, name: "Ada", email: "ada@example.com"}
+  let renamed = Member{..ada, name: "Ada Lovelace"}
+  print("ada     = {ada}")
+  print("renamed = {renamed}")
 }
+```
+
+```output
+ada     = Member{id: 1, name: "Ada", email: "ada@example.com"}
+renamed = Member{id: 1, name: "Ada Lovelace", email: "ada@example.com"}
 ```
 
 `User{..ada, name: n}` builds a copy of `ada` with one field replaced, so changing one field never means writing out all the others. Fields are immutable unless the type marks them `mut`.
@@ -43,29 +50,35 @@ A sum type lists the shapes a value can take. Each variant may carry values:
 ```pudu
 module Shapes
 
-import Std.Io as Io
-
+/// A point in the Euclidean plane.
 type Point = { x: Float64, y: Float64 }
 
+/// A circle by centre and radius, or an axis-aligned rectangle by two corners.
 type Shape =
   | Circle(Point, Float64)
   | Rectangle(Point, Point)
 
+const PI: Float64 = 3.141592653589793
+
+/// The area each kind of shape encloses.
 fn area(shape: &Shape) -> Float64 {
   match shape {
-    case Circle(_, radius) => 3.14159 * radius * radius
+    case Circle(_, radius) => PI * radius * radius
     case Rectangle(low, high) => (high.x - low.x) * (high.y - low.y)
   }
 }
 
-fn main() -> Int {
+fn main() {
   let origin = Point{x: 0.0, y: 0.0}
-  let shapes = [Circle(origin, 1.0), Rectangle(origin, Point{x: 2.0, y: 3.0})]
-  for shape in shapes {
-    let _written = Io.writeLine("area: {area(&shape)}")
+  for shape in [Circle(origin, 1.0), Rectangle(origin, Point{x: 2.0, y: 3.0})] {
+    print("area({shape}) = {area(&shape)}")
   }
-  0
 }
+```
+
+```output
+area(Circle(Point{x: 0.0, y: 0.0}, 1.0)) = 3.141592653589793
+area(Rectangle(Point{x: 0.0, y: 0.0}, Point{x: 2.0, y: 3.0})) = 6.0
 ```
 
 A variant can also name what it carries, written `Circle{ radius: Float64 }`. It is then built as `Circle{radius: 2.0}` and matched as `case Circle{radius}`.
@@ -84,18 +97,24 @@ Because they are ordinary sum types, their helpers are module functions rather t
 A type may take type parameters, in square brackets:
 
 ```pudu
-module Boxes
+module Pairs
 
+/// Two values of possibly different types.
 type Pair[A, B] = { first: A, second: B }
 
+/// The same two values in the other order.
 fn swap[A, B](pair: Pair[A, B]) -> Pair[B, A] {
   Pair{first: pair.second, second: pair.first}
 }
 
-fn main() -> Int {
-  let swapped = swap(Pair{first: 1, second: "one"})
-  if swapped.first == "one" { 0 } else { 1 }
+fn main() {
+  let pair = Pair{first: 1, second: "one"}
+  print("swap({pair}) = {swap(pair)}")
 }
+```
+
+```output
+swap(Pair{first: 1, second: "one"}) = Pair{first: "one", second: 1}
 ```
 
 ## Tuples
@@ -115,13 +134,21 @@ Arrays, maps, and sets never change in place: every operation answers a new valu
 ```pudu
 module Collections
 
-fn main() -> Int {
-  let numbers = [1, 2, 3, 4]
-  let evens = numbers.filter(fn(n: Int) => n % 2 == 0)
-  let ages = mapOf([("ada", 36), ("grace", 45)])
-  let older = ages.insert("alan", 41)
-  let seen = #{"ada", "grace"}
-  let counted = evens.length() == 2 && older.size() == 3 && ages.size() == 2
-  if counted && ages.containsKey("ada") && "grace" in seen { 0 } else { 1 }
+fn main() {
+  let squares = [1, 4, 9, 16]
+  let born = mapOf([("Ada", 1815), ("Grace", 1906)])
+  let primes = #{2, 3, 5, 7}
+
+  print("squares         = {squares}")
+  print("born[\"Ada\"]     = {born.get("Ada")}")
+  print("born + Alan     = {born.insert("Alan", 1912).size()} entries")
+  print("5 in primes     = {5 in primes}")
 }
+```
+
+```output
+squares         = [1, 4, 9, 16]
+born["Ada"]     = Some(1815)
+born + Alan     = 3 entries
+5 in primes     = true
 ```

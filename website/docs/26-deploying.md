@@ -13,18 +13,26 @@ import Std.Env as Env
 import Std.Http as Http
 import Std.Site as Site
 
+/// The page for a path: a heading naming it.
 fn render(path: Str) -> Http.Response {
   let body = if path == "/" { "<h1>Home</h1>" } else { "<h1>{path}</h1>" }
   Http.Response{status: Http.status(200), headers: [("content-type", "text/html; charset=utf-8")], body: body, binaryBody: None}
 }
 
-fn main() -> Int {
+/// The paths the site is built from.
+const PATHS: Array[Str] = ["/", "/about", "/robots.txt"]
+
+fn main() {
   let settings = Site.Options{..Site.options(), output: Env.temporaryDirectory() + "/pudu-docs-site", publicDirectory: "", target: Site.Static}
-  match Site.build(&settings, &["/", "/about", "/robots.txt"], render) {
-    case Ok(report) => { if Site.succeeded(&report) { 0 } else { 1 } }
-    case Err(_) => 1
+  match Site.build(&settings, &PATHS, render) {
+    case Ok(report) => print("built {PATHS.length()} pages: {Site.succeeded(&report)}")
+    case Err(problem) => print("could not build: {problem}")
   }
 }
+```
+
+```output
+built 3 pages: true
 ```
 
 `/` becomes `index.html` and `/about` becomes `about/index.html`, which every static host serves for `/about`. A response that is not HTML, such as `/robots.txt`, is written at exactly its path. Pages render on several threads at once, and a file whose bytes have not changed is left alone, so rebuilding an unchanged site writes nothing and a deployment uploads only what changed. A page that does not answer `200`, or a path that could leave the output directory, is reported and not written.
@@ -35,7 +43,7 @@ fn main() -> Int {
 
 Some requests are not for files. An API, a form post, or a search goes to the function; an old address
 redirects; a directory of fingerprinted assets gets a long cache policy. These are rules, and each
-host spells them differently. `Options.routes` states them once, and the build writes each host's
+host spells them differently. A constant table of `Site.Route` values, such as `ROUTES` below, states them once, and the build writes each host's
 form: entries in Vercel's Build Output configuration, or `_headers` and `_redirects` for Netlify and
 Cloudflare Pages.
 
@@ -44,17 +52,25 @@ module SiteRoutes
 
 import Std.Site as Site
 
-fn main() -> Int {
-  let rules = [
-    Site.Redirect{pattern: "/guide", location: "/docs", permanent: true},
-    Site.Header{pattern: "/assets/*", name: "cache-control", value: "public, max-age=31536000, immutable"},
-    Site.ToFunction{pattern: "/api/*", methods: []},
-    Site.ToFunction{pattern: "/contact", methods: ["POST"]}
-  ]
-  let _ = print(Site.redirectsFile(&rules))
-  let _ = print(Site.headersFile(&rules))
-  if Site.vercelConfig(Some("dynamic"), true, &rules).contains("\"status\": 308") { 0 } else { 1 }
+/// The rules every host's configuration is written from.
+const ROUTES: Array[Site.Route] = [
+  Site.Redirect{pattern: "/guide", location: "/docs", permanent: true},
+  Site.Header{pattern: "/assets/*", name: "cache-control", value: "public, max-age=31536000, immutable"},
+  Site.ToFunction{pattern: "/api/*", methods: []},
+  Site.ToFunction{pattern: "/contact", methods: ["POST"]},
+]
+
+fn main() {
+  print(Site.redirectsFile(&ROUTES))
+  print(Site.headersFile(&ROUTES))
 }
+```
+
+```output
+/guide /docs 308
+
+/assets/*
+  cache-control: public, max-age=31536000, immutable
 ```
 
 A pattern is a path, optionally ending in `*` to match everything beneath it. Redirects are answered

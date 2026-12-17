@@ -9,18 +9,21 @@ Every file begins with exactly one `module` declaration, and the name matches th
 ```pudu
 module Greeting
 
-import Std.Io as Io
+/// The salutation every greeting opens with.
+const SALUTATION: Str = "Hello"
 
-const GREETING: Str = "Hello"
-
+/// A greeting addressed to one name.
 export fn greet(name: Str) -> Str {
-  "{GREETING}, {name}!"
+  "{SALUTATION}, {name}!"
 }
 
-fn main() -> Int {
-  let _written = Io.writeLine(greet("Pudu"))
-  0
+fn main() {
+  print(greet("Pudu"))
 }
+```
+
+```output
+Hello, Pudu!
 ```
 
 ## Imports
@@ -50,13 +53,23 @@ Declarations are private to their module unless they are marked `export`. Export
 ```pudu
 module Values
 
-fn main() -> Int {
-  let language = "Pudu"
-  var lessons = 1
-  lessons = lessons + 1
-  let summary = "{language} has {lessons} lessons"
-  if summary.isEmpty() { 1 } else { 0 }
+/// How far the sum below runs.
+const N: Int = 10
+
+fn main() {
+  let n = N
+  var sum = 0
+  for k in 1..=n {
+    sum = sum + k
+  }
+  print("1 + 2 + ... + {n} = {sum}")
+  print("n(n + 1) / 2     = {n * (n + 1) / 2}")
 }
+```
+
+```output
+1 + 2 + ... + 10 = 55
+n(n + 1) / 2     = 55
 ```
 
 At module scope only `const` is allowed, so a program has no global mutable state. A `const` initialiser runs at compile time and cannot read files, the clock, or anything else outside the program.
@@ -70,34 +83,38 @@ elements did not take:
 ```pudu
 module Apart
 
+/// A point on the integer lattice.
 type Point = { x: Int, y: Int }
 
-fn main() -> Int {
+/// Examination marks, highest first.
+const MARKS: Array[Int] = [95, 82, 61, 47]
+
+fn main() {
   let point = Point{x: 3, y: 4}
   let {x, y} = point
-  let {x: across} = point
+  let {x: abscissa} = point
+  print("x = {x}, y = {y}, abscissa = {abscissa}")
 
-  let pair = (10, 20)
-  let (left, right) = pair
+  let (quotient, remainder) = (17 / 5, 17 % 5)
+  print("17 = 5 * {quotient} + {remainder}")
 
-  let scores = [95, 82, 47, 61]
-  let [best, second, ..rest] = scores
-  let [..earlier, worst] = scores
+  let [best, second, ..rest] = MARKS
+  let [..others, lowest] = MARKS
+  print("best = {best}, second = {second}, rest = {rest}")
+  print("lowest = {lowest}, after {others.length()} others")
 
-  var {y: movable} = point
-  movable = movable + 1
-
-  if x == 3 && y == 4 && across == 3
-    && left == 10 && right == 20
-    && best == 95 && second == 82 && rest == [47, 61]
-    && earlier.length() == 3 && worst == 61
-    && movable == 5
-  {
-    0
-  } else {
-    1
-  }
+  var {y: height} = point
+  height = height + 1
+  print("height = {height}, point.y = {point.y}")
 }
+```
+
+```output
+x = 3, y = 4, abscissa = 3
+17 = 5 * 3 + 2
+best = 95, second = 82, rest = [61, 47]
+lowest = 47, after 3 others
+height = 5, point.y = 4
 ```
 
 `var` binds parts that may be assigned again. A pattern here has to be one that always applies: one
@@ -112,16 +129,23 @@ A function names its parameters and their types, and writes its result type afte
 ```pudu
 module Arithmetic
 
-fn double(number: Int) -> Int = number * 2
+/// Twice a number, written as a single expression.
+fn double(n: Int) -> Int = n * 2
 
-fn describe(number: Int) -> Str {
-  let doubled = double(number)
-  "{number} doubled is {doubled}"
+/// The greatest common divisor, by Euclid's algorithm.
+fn gcd(a: Int, b: Int) -> Int {
+  if b == 0 { a } else { gcd(b, a % b) }
 }
 
-fn main() -> Int {
-  if describe(21) == "21 doubled is 42" { 0 } else { 1 }
+fn main() {
+  print("double(21)     = {double(21)}")
+  print("gcd(1071, 462) = {gcd(1071, 462)}")
 }
+```
+
+```output
+double(21)     = 42
+gcd(1071, 462) = 21
 ```
 
 Generic functions take type parameters in square brackets:
@@ -129,16 +153,25 @@ Generic functions take type parameters in square brackets:
 ```pudu
 module Generics
 
+/// The first element of a sequence, if it has one.
 fn first[T](items: &Array[T]) -> Option[T] {
   if items.length() == 0 { None } else { Some(items[0]) }
 }
 
-fn main() -> Int {
-  match first(&[3, 1, 2]) {
-    case Some(value) => value - 3
-    case None => 1
-  }
+fn main() {
+  let primes = [2, 3, 5]
+  let names = ["Ada", "Grace"]
+  let none: Array[Int] = []
+  print("first(primes) = {first(&primes)}")
+  print("first(names)  = {first(&names)}")
+  print("first(none)   = {first(&none)}")
 }
+```
+
+```output
+first(primes) = Some(2)
+first(names)  = Some("Ada")
+first(none)   = None
 ```
 
 ## Text
@@ -148,12 +181,16 @@ Strings are UTF-8. An expression in braces inside a string is interpolated, and 
 ```pudu
 module Text
 
-fn main() -> Int {
+fn main() {
   let name = "Ada"
-  let line = "Hello, {name}! There are {name.length()} letters."
-  let braces = "\{ not interpolated \}"
-  if line.contains("Ada") && braces.startsWith("\{") { 0 } else { 1 }
+  print("Hello, {name}! Your name has {name.length()} letters.")
+  print("Braces are written \{like this\}.")
 }
+```
+
+```output
+Hello, Ada! Your name has 3 letters.
+Braces are written {like this}.
 ```
 
 ## Comments
@@ -168,14 +205,60 @@ A statement ends at the end of its line; there are no semicolons. Two statements
 ```pudu
 module Lines
 
-fn main() -> Int {
+fn main() {
   let total = 1 +
     2 +
     3
   let shouted = "quiet"
     .toUpper()
-  if total == 6 && shouted == "QUIET" { 0 } else { 1 }
+  print("total = {total}, shouted = {shouted}")
 }
 ```
 
+```output
+total = 6, shouted = QUIET
+```
+
 A block's value is its last expression. `if` and `match` are expressions, so both can produce a value directly.
+
+## Operators
+
+Operators bind in the order of this table, tightest first. Parentheses override it.
+
+| Level | Operators | Associativity |
+| --- | --- | --- |
+| postfix | calls, indexing, member access, `?`, `.await` | left |
+| prefix | `!` `-` `&` `&mut` `~` `*` | prefix |
+| multiplicative | `*` `/` `%` `&*` `*\|` | left |
+| additive | `+` `-` `&+` `&-` `+\|` `-\|` | left |
+| shifts | `<<` `>>` | left |
+| bitwise and | `&` | left |
+| bitwise xor | `^` | left |
+| bitwise or | `\|` | left |
+| range | `..` `..=` | none |
+| relational | `<` `<=` `>` `>=` `in` | none (does not chain) |
+| equality | `==` `!=` | none (does not chain) |
+| logical and | `&&` | left |
+| logical or | `\|\|` | left |
+| assignment | `=` | right |
+
+Bitwise operators sit above the comparisons, so `1 | 2 == 3` reads as `(1 | 2) == 3`. A second comparison in one expression, such as `a < b < c`, `a == b == c` or `a < b in c`, is refused with `E1076`; join the comparisons with `&&` or parenthesize one of them instead.
+
+Bitwise operands must be integers of one type. Any other operand, including `Bool`, is refused with `E3119`, whose help names the logical operator to use. `&*`, `&+` and `&-` are wrapping arithmetic, and `*|`, `+|` and `-|` are saturating arithmetic.
+
+## Entry points and exit status
+
+A module that declares `main` is a program, and a module without `main` is a library. A library checks, formats and imports like any other module, but running it is refused: `pudu run`, `pudu explain`, `pudu test` and `pudu build` answer `E2020` with the message that the module has no `main` function, so there is nothing to run. `pudu test` on a directory skips helper libraries that have no `main` and runs the test programs it finds.
+
+A `main` that declares parameters is refused with `E2021`. Command-line arguments are read through `Std.Env` instead, as described in [getting started](/docs/getting-started).
+
+The value `main` produces becomes the program's exit status:
+
+| `main` answers | What it writes | Exit status |
+| --- | --- | --- |
+| unit, or `Ok(())` | nothing | `0` |
+| `Int` | nothing | the integer |
+| `Err(e)` | the rendered value of `e` on standard error; anything printed before it stays on standard output | `1` |
+| any other value | the rendered value on standard output | `0` |
+
+`print` answers `Result[(), Str]`, so a `main` whose last statement is a `print` exits quietly with status `0`.

@@ -7,6 +7,7 @@ A trait names behavior that types can provide. An implementation provides it for
 ```pudu
 module Animals
 
+/// Something that makes a sound.
 trait Speak {
   fn sound(self: &Self) -> Str
 }
@@ -23,10 +24,15 @@ impl Speak for Cat {
   fn sound(self: &Self) -> Str { "{self.name} says meow" }
 }
 
-fn main() -> Int {
-  let rex = Dog{name: "Rex"}
-  if rex.sound() == "Rex says woof" { 0 } else { 1 }
+fn main() {
+  print(Dog{name: "Rex"}.sound())
+  print(Cat{name: "Tom"}.sound())
 }
+```
+
+```output
+Rex says woof
+Tom says meow
 ```
 
 Inside an implementation, `Self` is the type being implemented. An implementation must live in the module that declares the trait or the module that declares the type, so two libraries can never provide conflicting implementations of the same pair.
@@ -49,20 +55,27 @@ A method can also be called through the type or the trait, with the receiver as 
 ```pudu
 module Qualified
 
-trait Speak {
+/// Something with a printable label.
+trait Labelled {
   fn label(self: &Self) -> Str
 }
 
-type Bot = { id: Int }
+type Robot = { id: Int }
 
-impl Speak for Bot {
-  fn label(self: &Self) -> Str { "bot {self.id}" }
+impl Labelled for Robot {
+  fn label(self: &Self) -> Str { "robot {self.id}" }
 }
 
-fn main() -> Int {
-  let bot = Bot{id: 7}
-  if Speak.label(&bot) == bot.label() { 0 } else { 1 }
+fn main() {
+  let robot = Robot{id: 7}
+  print("robot.label()           = {robot.label()}")
+  print("Labelled.label(&robot)  = {Labelled.label(&robot)}")
 }
+```
+
+```output
+robot.label()           = robot 7
+Labelled.label(&robot)  = robot 7
 ```
 
 ## Generic bounds
@@ -72,23 +85,29 @@ A type parameter can require traits, so a generic function can use what those tr
 ```pudu
 module Bounds
 
+/// Something that can describe itself in a phrase.
 trait Describe {
   fn describe(self: &Self) -> Str
 }
 
-type Planet = { name: Str }
+type Planet = { name: Str, moons: Int }
 
 impl Describe for Planet {
-  fn describe(self: &Self) -> Str { "the planet {self.name}" }
+  fn describe(self: &Self) -> Str { "{self.name}, with {self.moons} moons" }
 }
 
+/// An announcement for anything that can describe itself.
 fn announce[T: Describe](thing: &T) -> Str {
-  "Here is {thing.describe()}"
+  "Here is {thing.describe()}."
 }
 
-fn main() -> Int {
-  if announce(&Planet{name: "Mars"}) == "Here is the planet Mars" { 0 } else { 1 }
+fn main() {
+  print(announce(&Planet{name: "Mars", moons: 2}))
 }
+```
+
+```output
+Here is Mars, with 2 moons.
 ```
 
 ## Mixing types behind a trait
@@ -98,6 +117,7 @@ fn main() -> Int {
 ```pudu
 module Chorus
 
+/// Something that makes a sound.
 trait Speak {
   fn sound(self: &Self) -> Str
 }
@@ -114,14 +134,14 @@ impl Speak for Cat {
   fn sound(self: &Self) -> Str { "meow" }
 }
 
-fn main() -> Int {
-  let pets: Array[dynamic Speak] = [Dog{name: "Rex"}, Cat{name: "Tom"}]
-  var sounds: Array[Str] = []
-  for pet in pets {
-    sounds = sounds.push(pet.sound())
-  }
-  if sounds == ["woof", "meow"] { 0 } else { 1 }
+fn main() {
+  let pets: Array[dynamic Speak] = [Dog{name: "Rex"}, Cat{name: "Tom"}, Dog{name: "Ace"}]
+  print(pets.map(|pet| pet.sound()).join(", "))
 }
+```
+
+```output
+woof, meow, woof
 ```
 
 A concrete value becomes a `dynamic` one wherever that is what the context expects. Going the other way — from a `dynamic` value back to a concrete type — is never automatic.

@@ -9,13 +9,22 @@ Pudu's control flow is made of expressions: `if` and `match` produce values, and
 ```pudu
 module Grades
 
-fn letter(score: Int) -> Str {
-  if score >= 90 { "A" } else if score >= 80 { "B" } else { "C" }
+/// The letter grade a mark out of 100 earns.
+fn letter(mark: Int) -> Str {
+  if mark >= 90 { "A" } else if mark >= 80 { "B" } else { "C" }
 }
 
-fn main() -> Int {
-  if letter(95) == "A" && letter(70) == "C" { 0 } else { 1 }
+fn main() {
+  for mark in [95, 84, 70] {
+    print("letter({mark}) = {letter(mark)}")
+  }
 }
+```
+
+```output
+letter(95) = A
+letter(84) = B
+letter(70) = C
 ```
 
 ## match
@@ -25,17 +34,26 @@ fn main() -> Int {
 ```pudu
 module Matching
 
-fn describe(value: Option[Int]) -> Str {
-  match value {
-    case Some(score) if score >= 90 => "excellent"
-    case Some(score) => "scored {score}"
-    case None => "no score"
+/// A description of a mark that may not have been recorded.
+fn describe(mark: Option[Int]) -> Str {
+  match mark {
+    case Some(m) if m >= 90 => "excellent"
+    case Some(m) => "scored {m}"
+    case None => "no mark recorded"
   }
 }
 
-fn main() -> Int {
-  if describe(Some(95)) == "excellent" && describe(None) == "no score" { 0 } else { 1 }
+fn main() {
+  for mark in [Some(95), Some(70), None] {
+    print("describe({mark}) = {describe(mark)}")
+  }
 }
+```
+
+```output
+describe(Some(95)) = excellent
+describe(Some(70)) = scored 70
+describe(None) = no mark recorded
 ```
 
 Patterns include literals, ranges such as `1..=9`, alternatives joined with `|`, tuples, records, and variants. `_` matches anything and binds nothing.
@@ -47,20 +65,25 @@ Patterns include literals, ranges such as `1..=9`, alternatives joined with `|`,
 ```pudu
 module Lookup
 
-fn firstFailing(scores: &Array[Int]) -> Option[Int] {
-  for score in *scores {
-    if score < 60 { return Some(score) }
+/// The first mark below the pass line, if any.
+fn firstFailing(marks: &Array[Int]) -> Option[Int] {
+  for mark in *marks {
+    if mark < 60 { return Some(mark) }
   }
   None
 }
 
-fn main() -> Int {
-  if let Some(failing) = firstFailing(&[95, 82, 47]) {
-    failing - 47
+fn main() {
+  if let Some(mark) = firstFailing(&[95, 82, 47, 30]) {
+    print("first failing mark: {mark}")
   } else {
-    1
+    print("everyone passed")
   }
 }
+```
+
+```output
+first failing mark: 47
 ```
 
 ## let … else
@@ -72,14 +95,21 @@ module Early
 
 import Std.Text as Text
 
-fn portOf(text: Str) -> Int {
-  let Some(port) = Text.wholeOf(text) else { return 0 }
+/// The port written in a setting, or 0 when it is not a whole number.
+fn portOf(setting: Str) -> Int {
+  let Some(port) = Text.wholeOf(setting) else { return 0 }
   port
 }
 
-fn main() -> Int {
-  if portOf("8080") == 8080 && portOf("http") == 0 { 0 } else { 1 }
+fn main() {
+  print("portOf(\"8080\") = {portOf("8080")}")
+  print("portOf(\"http\") = {portOf("http")}")
 }
+```
+
+```output
+portOf("8080") = 8080
+portOf("http") = 0
 ```
 
 ## Loops
@@ -94,20 +124,39 @@ fn main() -> Int {
 `for` walks arrays, text (one `Char` at a time), sets, maps (as `(key, value)` pairs), and any type that implements `Std.Iter.Sequence`. A `loop` is an expression whose value is what its `break` carries:
 
 ```pudu
-module Search
+module Collatz
 
-fn main() -> Int {
-  var total = 0
-  for score in [95, 82, 47] {
-    total = total + score
+/// The number of steps the Collatz map takes to reach 1 from n.
+fn collatzSteps(n: Int) -> Int {
+  var value = n
+  var steps = 0
+  while value != 1 {
+    value = if value % 2 == 0 { value / 2 } else { 3 * value + 1 }
+    steps = steps + 1
   }
-  var remaining = total
-  let found = loop {
-    remaining = remaining - 10
-    if remaining < 100 { break remaining }
-  }
-  if found < 100 { 0 } else { 1 }
+  steps
 }
+
+fn main() {
+  for n in [1, 6, 7, 27] {
+    print("collatzSteps({n}) = {collatzSteps(n)}")
+  }
+
+  var power = 1
+  let firstAboveThousand = loop {
+    power = power * 2
+    if power > 1000 { break power }
+  }
+  print("first power of two above 1000 = {firstAboveThousand}")
+}
+```
+
+```output
+collatzSteps(1) = 0
+collatzSteps(6) = 8
+collatzSteps(7) = 16
+collatzSteps(27) = 111
+first power of two above 1000 = 1024
 ```
 
 ## Labels
@@ -117,16 +166,27 @@ fn main() -> Int {
 ```pudu
 module Labels
 
-fn main() -> Int {
-  var found = 0
-  @rows for row in [1, 2, 3] {
-    for column in [1, 2, 3] {
-      if row * column == 6 {
-        found = row * 10 + column
+/// The first pair (row, column) of a multiplication table whose product is the target.
+fn firstFactorPair(target: Int, size: Int) -> Option[(Int, Int)] {
+  var found = None
+  @rows for row in 1..=size {
+    for column in 1..=size {
+      if row * column == target {
+        found = Some((row, column))
         break @rows
       }
     }
   }
-  if found == 23 { 0 } else { 1 }
+  found
 }
+
+fn main() {
+  print("firstFactorPair(6, 9)  = {firstFactorPair(6, 9)}")
+  print("firstFactorPair(97, 9) = {firstFactorPair(97, 9)}")
+}
+```
+
+```output
+firstFactorPair(6, 9)  = Some((1, 6))
+firstFactorPair(97, 9) = None
 ```

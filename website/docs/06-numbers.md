@@ -28,14 +28,20 @@ When wrapping around or stopping at the limit is what the program means, it says
 ```pudu
 module Arithmetic
 
-fn main() -> Int {
+fn main() {
   let level: UInt8 = 250u8
-  let wrapped = level &+ 10u8
-  let saturated = level +| 10u8
-  let floor = 3u8 -| 5u8
-  let hashed = 4000000000u32 &* 3u32
-  if wrapped == 4u8 && saturated == 255u8 && floor == 0u8 && hashed == 3410065408u32 { 0 } else { 1 }
+  print("250u8 &+ 10u8         = {level &+ 10u8}")
+  print("250u8 +| 10u8         = {level +| 10u8}")
+  print("3u8 -| 5u8            = {3u8 -| 5u8}")
+  print("4000000000u32 &* 3u32 = {4000000000u32 &* 3u32}")
 }
+```
+
+```output
+250u8 &+ 10u8         = 4
+250u8 +| 10u8         = 255
+3u8 -| 5u8            = 0
+4000000000u32 &* 3u32 = 3410065408
 ```
 
 | Operation | Checked | Wrapping | Saturating |
@@ -55,13 +61,16 @@ module Widths
 
 import Std.Num {Integer}
 
-fn main() -> Int {
-  let reading = 300
-  let wide = reading.toBigInt()
-  let asByte = 0u8.fromBigInt(wide)
-  let asShort = 0i16.fromBigInt(wide)
-  if asByte == None && asShort == Some(300i16) { 0 } else { 1 }
+fn main() {
+  let reading = 300.toBigInt()
+  print("300 as UInt8 = {0u8.fromBigInt(reading)}")
+  print("300 as Int16 = {0i16.fromBigInt(reading)}")
 }
+```
+
+```output
+300 as UInt8 = None
+300 as Int16 = Some(300)
 ```
 
 The receiver of `fromBigInt` only names the type wanted — `0u8` asks for a `UInt8` — so generic code can keep its caller's type.
@@ -75,14 +84,27 @@ module Prices
 
 import Std.Decimal as D
 
-fn main() -> Int {
-  let items = [19.99d, 5.01d, 0.10d]
-  let subtotal = D.sum(items)
-  let tax = D.round(subtotal * 0.0825d, 2, D.HalfEven)
-  let total = subtotal + tax
-  let exact = 0.1d + 0.2d == 0.3d
-  if exact && subtotal == 25.10d && tax == 2.07d && D.toText(total) == "27.17" { 0 } else { 1 }
+/// The prices on one receipt.
+const ITEMS: Array[Decimal] = [19.99d, 5.01d, 0.10d]
+
+/// The sales tax rate, as an exact fraction.
+const TAX_RATE: Decimal = 0.0825d
+
+fn main() {
+  let subtotal = D.sum(ITEMS)
+  let tax = D.round(subtotal * TAX_RATE, 2, D.HalfEven)
+  print("subtotal = {subtotal}")
+  print("tax      = {tax}")
+  print("total    = {subtotal + tax}")
+  print("0.1d + 0.2d == 0.3d is {0.1d + 0.2d == 0.3d}")
 }
+```
+
+```output
+subtotal = 25.10
+tax      = 2.07
+total    = 27.17
+0.1d + 0.2d == 0.3d is true
 ```
 
 Division is the one operation that may not terminate in base ten. `D.divide(value, divisor, digits, rule)` says how many digits to keep and how to round the last one, and answers `None` only for a divisor of nought.
@@ -94,8 +116,7 @@ A `BigInt` grows as it needs to. It is what a program reaches for when a factori
 ```pudu
 module Factorials
 
-import Std.Io as Io
-
+/// n!, as a whole number of any size.
 fn factorial(n: BigInt) -> BigInt {
   var product: BigInt = 1
   var step: BigInt = 2
@@ -106,11 +127,13 @@ fn factorial(n: BigInt) -> BigInt {
   product
 }
 
-fn main() -> Int {
-  let big = factorial(30)
-  let _written = Io.writeLine("30! = {big}")
-  if "{big}" == "265252859812191058636308480000000" { 0 } else { 1 }
+fn main() {
+  print("30! = {factorial(30)}")
 }
+```
+
+```output
+30! = 265252859812191058636308480000000
 ```
 
 ## Numeric helpers

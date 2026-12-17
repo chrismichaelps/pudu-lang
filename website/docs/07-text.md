@@ -23,13 +23,17 @@ An expression between braces inside text is evaluated and written in its place. 
 ```pudu
 module Interpolation
 
-fn main() -> Int {
+fn main() {
   let name = "Ada"
   let year = 1843
-  let sentence = "{name} published her notes in {year}, {2024 - year} years ago."
-  let braces = "a set is written \{1, 2, 3\}"
-  if sentence == "Ada published her notes in 1843, 181 years ago." && braces.startsWith("a set") { 0 } else { 1 }
+  print("{name} published her notes in {year}, {2024 - year} years before 2024.")
+  print("A set is written \{1, 2, 3\}.")
 }
+```
+
+```output
+Ada published her notes in 1843, 181 years before 2024.
+A set is written {1, 2, 3}.
 ```
 
 Text can also be joined with `+`, which is handy when the pieces are already values: `first + " " + last`.
@@ -41,15 +45,22 @@ Every value has a `toText()` method that answers it as text, the same text inter
 ```pudu
 module ToText
 
+/// A point on the integer lattice.
 type Point = { x: Int, y: Int }
 
-fn main() -> Int {
+fn main() {
   let count = 3
   let ratio = 0.5
-  let label = count.toText() + " of " + [1, 2, 3].length().toText() + " at " + ratio.toText()
-  let spot = Point{x: 1, y: 2}.toText()
-  if label == "3 of 3 at 0.5" && spot == "Point\{x: 1, y: 2\}" && true.toText() == "true" { 0 } else { 1 }
+  print(count.toText() + " of " + [1, 2, 3].length().toText() + " at " + ratio.toText())
+  print(Point{x: 1, y: 2}.toText())
+  print(true.toText())
 }
+```
+
+```output
+3 of 3 at 0.5
+Point{x: 1, y: 2}
+true
 ```
 
 Text inside a collection or a record keeps its quotes, so `["a"].toText()` is `["a"]`. A type that wants to be written its own way implements a `toText` method, and that implementation is used instead. Bytes are the one exception: `bytes.toText()` answers an `Option`, because not every run of bytes is valid text.
@@ -59,19 +70,28 @@ Text inside a collection or a record keeps its quotes, so `["a"].toText()` is `[
 ```pudu
 module Questions
 
-fn main() -> Int {
-  let title = "The Analytical Engine"
-  let checks = [
-    title.length() == 21,
-    !title.isEmpty(),
-    title.contains("Engine"),
-    title.startsWith("The"),
-    title.endsWith("Engine"),
-    title.indexOf("Analytical") == 4,
-    title.indexOf("Difference") == -1
-  ]
-  if checks.filter(fn(held: Bool) => !held).isEmpty() { 0 } else { 1 }
+/// The title every question below is asked of.
+const TITLE: Str = "The Analytical Engine"
+
+fn main() {
+  print("length()              = {TITLE.length()}")
+  print("isEmpty()             = {TITLE.isEmpty()}")
+  print("contains(\"Engine\")    = {TITLE.contains("Engine")}")
+  print("startsWith(\"The\")     = {TITLE.startsWith("The")}")
+  print("endsWith(\"Engine\")    = {TITLE.endsWith("Engine")}")
+  print("indexOf(\"Analytical\") = {TITLE.indexOf("Analytical")}")
+  print("indexOf(\"Difference\") = {TITLE.indexOf("Difference")}")
 }
+```
+
+```output
+length()              = 21
+isEmpty()             = false
+contains("Engine")    = true
+startsWith("The")     = true
+endsWith("Engine")    = true
+indexOf("Analytical") = 4
+indexOf("Difference") = -1
 ```
 
 `length()` counts characters, not bytes, so `"héllo".length()` is `5`. `indexOf` answers `-1` when the text does not occur.
@@ -83,19 +103,28 @@ Text never changes in place. Every operation answers new text and leaves the ori
 ```pudu
 module Changes
 
-fn main() -> Int {
-  let raw = "  Hello, World  "
-  let tidy = raw.trim()
-  let shouted = tidy.toUpper()
-  let quiet = tidy.toLower()
-  let swapped = tidy.replace("World", "Pudu")
-  let first = tidy.take(5)
-  let rest = tidy.drop(7)
-  let middle = tidy.slice(2, 5)
-  let echo = "ha".repeat(3)
-  let ok = tidy == "Hello, World" && shouted == "HELLO, WORLD" && quiet == "hello, world"
-  if ok && swapped == "Hello, Pudu" && first == "Hello" && rest == "World" && middle == "llo" && echo == "hahaha" { 0 } else { 1 }
+fn main() {
+  let tidy = "  Hello, World  ".trim()
+  print("trim()                    = {tidy}")
+  print("toUpper()                 = {tidy.toUpper()}")
+  print("toLower()                 = {tidy.toLower()}")
+  print("replace(\"World\", \"Pudu\")  = {tidy.replace("World", "Pudu")}")
+  print("take(5)                   = {tidy.take(5)}")
+  print("drop(7)                   = {tidy.drop(7)}")
+  print("slice(2, 5)               = {tidy.slice(2, 5)}")
+  print("\"ha\".repeat(3)            = {"ha".repeat(3)}")
 }
+```
+
+```output
+trim()                    = Hello, World
+toUpper()                 = HELLO, WORLD
+toLower()                 = hello, world
+replace("World", "Pudu")  = Hello, Pudu
+take(5)                   = Hello
+drop(7)                   = World
+slice(2, 5)               = llo
+"ha".repeat(3)            = hahaha
 ```
 
 ## Splitting and joining
@@ -107,15 +136,20 @@ module Splitting
 
 import Std.Text as Text
 
-fn main() -> Int {
-  let csvRow = "ada,grace,alan"
-  let names = csvRow.split(",")
-  let joined = names.join(" and ")
-  let poem = "roses are red\nviolets are blue"
-  let words = Text.words("the quick  brown fox")
-  let ok = names.length() == 3 && joined == "ada and grace and alan"
-  if ok && poem.lines().length() == 2 && words == ["the", "quick", "brown", "fox"] { 0 } else { 1 }
+fn main() {
+  let names = "ada,grace,alan".split(",")
+  print("split(\",\")    = {names}")
+  print("join(\" and \") = {names.join(" and ")}")
+  print("lines()       = {"roses are red\nviolets are blue".lines()}")
+  print("Text.words    = {Text.words("the quick  brown fox")}")
 }
+```
+
+```output
+split(",")    = ["ada", "grace", "alan"]
+join(" and ") = ada and grace and alan
+lines()       = ["roses are red", "violets are blue"]
+Text.words    = ["the", "quick", "brown", "fox"]
 ```
 
 ## Characters
@@ -125,20 +159,29 @@ fn main() -> Int {
 ```pudu
 module Characters
 
-fn isVowel(letter: Char) -> Bool {
-  letter == 'a' || letter == 'e' || letter == 'i' || letter == 'o' || letter == 'u'
-}
+/// The vowels of the English alphabet.
+const VOWELS: Set[Char] = #{'a', 'e', 'i', 'o', 'u'}
 
-fn main() -> Int {
+/// Whether a character is a decimal digit.
+fn isDigit(c: Char) -> Bool = c >= '0' && c <= '9'
+
+fn main() {
   var vowels = 0
   var digits = 0
-  for letter in "pudu 2026" {
-    if isVowel(letter) { vowels = vowels + 1 }
-    if letter >= '0' && letter <= '9' { digits = digits + 1 }
+  for c in "pudu 2026" {
+    if c in VOWELS { vowels = vowels + 1 }
+    if isDigit(c) { digits = digits + 1 }
   }
-  let letters = "abc".chars()
-  if vowels == 2 && digits == 4 && letters.length() == 3 && 'A'.code() == 65 { 0 } else { 1 }
+  print("\"pudu 2026\" has {vowels} vowels and {digits} digits")
+  print("\"abc\".chars() = {"abc".chars()}")
+  print("'A'.code()    = {'A'.code()}")
 }
+```
+
+```output
+"pudu 2026" has 2 vowels and 4 digits
+"abc".chars() = ['a', 'b', 'c']
+'A'.code()    = 65
 ```
 
 ## Reading numbers from text
@@ -146,18 +189,30 @@ fn main() -> Int {
 Text that should be a number is read with `Std.Text`. The answer is an `Option`, because the text may not be a number at all:
 
 ```pudu
-module Numbers
+module Ports
 
-import Std.Option as Option
 import Std.Text as Text
 
+/// The port a service listens on when none is configured.
+const DEFAULT_PORT: Int = 8080
+
+/// The port written in a setting, or the default when it is not a whole number.
 fn portFrom(written: Str) -> Int {
-  Option.unwrapOr(Text.wholeOf(written.trim()), 8080)
+  match Text.wholeOf(written.trim()) {
+    case Some(port) => port
+    case None => DEFAULT_PORT
+  }
 }
 
-fn main() -> Int {
-  if portFrom(" 3000 ") == 3000 && portFrom("http") == 8080 { 0 } else { 1 }
+fn main() {
+  print("portFrom(\" 3000 \") = {portFrom(" 3000 ")}")
+  print("portFrom(\"http\")   = {portFrom("http")}")
 }
+```
+
+```output
+portFrom(" 3000 ") = 3000
+portFrom("http")   = 8080
 ```
 
 Text also reads itself as a number. `toInt()`, `toFloat()`, and `toDecimal()` each answer an `Option`, and each reads the whole text: a sign, the digits, and nothing more, so trim first when the text may carry spaces.
@@ -165,13 +220,19 @@ Text also reads itself as a number. `toInt()`, `toFloat()`, and `toDecimal()` ea
 ```pudu
 module ReadingNumbers
 
-fn main() -> Int {
-  let ratio = "0.25".toFloat()
-  let limit = "1e3".toFloat()
-  let price = "19.90".toDecimal()
-  let refused = "12 apples".toInt()
-  if ratio == Some(0.25) && limit == Some(1000.0) && price == Some(19.90d) && refused == None { 0 } else { 1 }
+fn main() {
+  print("\"0.25\".toFloat()      = {"0.25".toFloat()}")
+  print("\"1e3\".toFloat()       = {"1e3".toFloat()}")
+  print("\"19.90\".toDecimal()   = {"19.90".toDecimal()}")
+  print("\"12 apples\".toInt()   = {"12 apples".toInt()}")
 }
+```
+
+```output
+"0.25".toFloat()      = Some(0.25)
+"1e3".toFloat()       = Some(1000.0)
+"19.90".toDecimal()   = Some(19.90)
+"12 apples".toInt()   = None
 ```
 
 Going the other way, any value placed inside text is written as text: `"{3000}"` is `"3000"`.
@@ -194,12 +255,18 @@ module Formatting
 
 import Std.Text as Text
 
+/// One row of a score table: the name dotted out to eight columns, the score right-aligned in four.
 fn row(name: Str, score: Int) -> Str {
   Text.padRight(Text.capitalize(name), 8, ".") + Text.padLeft("{score}", 4, " ")
 }
 
-fn main() -> Int {
-  let table = [row("ada", 95), row("grace", 100)]
-  if table[0] == "Ada.....  95" && table[1] == "Grace... 100" { 0 } else { 1 }
+fn main() {
+  print(row("ada", 95))
+  print(row("grace", 100))
 }
+```
+
+```output
+Ada.....  95
+Grace... 100
 ```

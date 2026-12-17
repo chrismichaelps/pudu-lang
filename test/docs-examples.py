@@ -6,7 +6,8 @@ written, so each fenced `pudu` block in `website/docs/` is written to a file
 named for its module and put through the compiler, then run. Each program in
 `website/playground/examples/` is a whole example of its own and is held to the
 same promise, run confined as the playground runs it: it is what a reader
-runs first. Every example is expected to finish on its own: the one that can
+runs first. An `output` block that directly follows an example is the output the
+reader is promised, and the run must print exactly it. Every example is expected to finish on its own: the one that can
 listen for requests asks for a flag before it does, so nothing here is excused
 from running and an example that begins to hang is a failure rather than an
 exception someone has to maintain.
@@ -25,23 +26,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "website" / "docs"
 PLAYGROUND = ROOT / "website" / "playground" / "examples"
-BLOCK = re.compile(r"^```pudu\n(.*?)^```", re.S | re.M)
+BLOCK = re.compile(r"^```pudu\n(.*?)^```\n(?:[ \t]*\n)*(?:^```output\n(.*?)^```)?", re.S | re.M)
 MODULE = re.compile(r"^module\s+([A-Za-z_][A-Za-z0-9_.]*)", re.M)
 TEST_IMPORT = re.compile(r"^import\s+Std\.Test\b", re.M)
 
 
 def examples():
-  """Every example, as (chapter, index, module name, source).
+  """Every example, as (chapter, index, module name, source, expected output).
 
   A playground example is its own chapter, so it is never laid out beside
   another program that declares the same module."""
   found = []
   for chapter in sorted(DOCS.glob("*.md")):
     for index, match in enumerate(BLOCK.finditer(chapter.read_text()), start=1):
-      found.append((chapter.name, index, module_of(match.group(1)), match.group(1)))
+      found.append((chapter.name, index, module_of(match.group(1)), match.group(1), match.group(2)))
   for program in sorted(PLAYGROUND.glob("*.pudu")):
     source = program.read_text()
-    found.append(("playground/" + program.name, 1, module_of(source), source))
+    found.append(("playground/" + program.name, 1, module_of(source), source, None))
   return found
 
 
@@ -58,7 +59,7 @@ def place(directory, module, source):
   return program
 
 
-def verify(pudu, chapter, index, module, source, run, chaptermates):
+def verify(pudu, chapter, index, module, source, expected, run, chaptermates):
   """Check one example, and run it when it is expected to finish.
 
   A chapter may build a project across several examples, so the others are laid
@@ -103,7 +104,12 @@ def verify(pudu, chapter, index, module, source, run, chaptermates):
     if ran.returncode != 0:
       detail = (ran.stderr or ran.stdout).strip() or f"exit status {ran.returncode} with no output"
       return where, False, f"{command} failed\n" + detail
-    return where, True, command + "ran"
+    if expected is not None and ran.stdout.rstrip("\n") != expected.rstrip("\n"):
+      return where, False, (
+        "printed output differs\n--- promised\n" + expected.rstrip("\n")
+        + "\n--- printed\n" + ran.stdout.rstrip("\n")
+      )
+    return where, True, command + " ran"
   finally:
     shutil.rmtree(directory, ignore_errors=True)
 
@@ -121,16 +127,17 @@ def main():
     return 1
 
   siblings = {}
-  for chapter, _, module, source in found:
+  for chapter, _, module, source, _ in found:
     siblings.setdefault(chapter, []).append((module, source))
 
   failures = []
   with concurrent.futures.ThreadPoolExecutor(max_workers=arguments.jobs) as pool:
     work = [
       pool.submit(
-        verify, arguments.pudu, chapter, index, module, source, arguments.run, siblings[chapter]
+        verify, arguments.pudu, chapter, index, module, source, expected, arguments.run,
+        siblings[chapter]
       )
-      for chapter, index, module, source in found
+      for chapter, index, module, source, expected in found
     ]
     for done in concurrent.futures.as_completed(work):
       where, ok, detail = done.result()

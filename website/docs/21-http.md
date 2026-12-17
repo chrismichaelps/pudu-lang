@@ -14,11 +14,13 @@ import Std.Http.Server.Reply as Reply
 import Std.Http.Server.Route as Route
 import Std.Option as Option
 
+/// Greets the name in the query, or the world.
 fn hello(request: Route.Request) -> Http.Response {
   let name = Option.unwrapOr(Route.queryParam(&request, "name"), "world")
   Reply.text(200, "Hello, {name}!")
 }
 
+/// Names the user whose id the path carries.
 fn user(request: Route.Request) -> Http.Response {
   match Route.param(&request, "id") {
     case Some(id) => Reply.text(200, "user {id}")
@@ -26,32 +28,31 @@ fn user(request: Route.Request) -> Http.Response {
   }
 }
 
-fn routes() -> Route.Router {
-  Route.routing(&[
-      Route.get("/hello", hello),
-      Route.get("/users/:id", user)
-    ])
-}
-
-fn ask(router: &Route.Router, target: Str) -> Http.Response {
-  let request = Route.Request{
+/// A GET request for a target, as the server would hand it to the router.
+fn requestFor(target: Str) -> Route.Request {
+  Route.Request{
     message: Http.Request{method: Http.Get, target: target, headers: [], body: "", binaryBody: None},
     path: Route.pathOf(target),
     params: mapOf([]),
     query: Route.queryOf(target),
-    peer: "example"
+    peer: "example",
   }
-  Route.dispatch(router, request)
 }
 
-fn main() -> Int {
-  let router = routes()
-  let greeted = ask(&router, "/hello?name=Ada")
-  let found = ask(&router, "/users/7")
-  let missing = ask(&router, "/nowhere")
-  let ok = greeted.body == "Hello, Ada!" && found.body == "user 7"
-  if ok && missing.status.code == 404 { 0 } else { 1 }
+fn main() {
+  let router = Route.routing(&[Route.get("/hello", hello), Route.get("/users/:id", user)])
+  for target in ["/hello?name=Ada", "/hello", "/users/7", "/nowhere"] {
+    let response = Route.dispatch(&router, requestFor(target))
+    print("GET {target} -> {response.status.code} {response.body}")
+  }
 }
+```
+
+```output
+GET /hello?name=Ada -> 200 Hello, Ada!
+GET /hello -> 200 Hello, world!
+GET /users/7 -> 200 user 7
+GET /nowhere -> 404 no route for /nowhere
 ```
 
 `:id` in a pattern captures one piece of the path, read with `Route.param`. `Route.queryParam` reads the query string. A request nothing matches is answered `404`.
@@ -85,13 +86,16 @@ import Std.Http.Server.Route as Route
 import Std.Json as Json
 import Std.Option as Option
 
+/// Creates a task from a JSON body with a non-empty "title".
 fn create(request: Route.Request) -> Http.Response {
-  let decoded = Json.decode(Route.body(&request))
-  let value = match decoded {
+  let value = match Json.decode(Route.body(&request)) {
     case Ok(held) => held
     case Err(_) => { return Reply.text(400, "the body is not JSON") }
   }
-  let title = Option.andThen(Json.field(&value, "title"), fn(held: Json.Json) -> Option[Str] { Json.asText(&held) })
+  let title = match Json.field(&value, "title") {
+    case Some(field) => Json.asText(&field)
+    case None => None
+  }
   match title {
     case Some(text) if !text.trim().isEmpty() =>
       Reply.jsonValue(201, Json.object(&[("title", Json.Text(text)), ("done", Json.Boolean(false))]))
@@ -99,25 +103,30 @@ fn create(request: Route.Request) -> Http.Response {
   }
 }
 
-fn post(router: &Route.Router, body: Str) -> Http.Response {
-  let request = Route.Request{
+/// A POST to /tasks carrying a body.
+fn postRequest(body: Str) -> Route.Request {
+  Route.Request{
     message: Http.Request{method: Http.Post, target: "/tasks", headers: [], body: body, binaryBody: None},
     path: "/tasks",
     params: mapOf([]),
     query: mapOf([]),
-    peer: "example"
+    peer: "example",
   }
-  Route.dispatch(router, request)
 }
 
-fn main() -> Int {
+fn main() {
   let router = Route.routing(&[Route.post("/tasks", create)])
-  let made = post(&router, "\{\"title\": \"write the docs\"\}")
-  let refused = post(&router, "\{\"title\": \"\"\}")
-  let broken = post(&router, "not json")
-  let ok = made.status.code == 201 && made.body.contains("write the docs")
-  if ok && refused.status.code == 422 && broken.status.code == 400 { 0 } else { 1 }
+  for body in ["\{\"title\": \"write the docs\"\}", "\{\"title\": \"\"\}", "not json"] {
+    let response = Route.dispatch(&router, postRequest(body))
+    print("POST {body} -> {response.status.code}")
+  }
 }
+```
+
+```output
+POST {"title": "write the docs"} -> 201
+POST {"title": ""} -> 422
+POST not json -> 400
 ```
 
 ## Serving
@@ -132,24 +141,27 @@ import Std.Http as Http
 import Std.Http.Server as Server
 import Std.Http.Server.Reply as Reply
 import Std.Http.Server.Route as Route
-import Std.Io as Io
 
+/// The only page this server has.
 fn home(_request: Route.Request) -> Http.Response {
   Reply.text(200, "Served by Pudu")
 }
 
-export fn main() -> Int {
-  let router = Route.routing(&[Route.get("/", home)])
-  let server = Server.server(&router)
-  if !Env.hasFlag("--serve") {
-    let _written = Io.writeLine("run with --serve to listen on http://127.0.0.1:8080")
-    return 0
-  }
-  match Server.listenAndServe(&server, "127.0.0.1", 8080, 0) {
-    case Ok(_) => 0
-    case Err(_) => 1
+fn main() {
+  let server = Server.server(&Route.routing(&[Route.get("/", home)]))
+  if Env.hasFlag("--serve") {
+    match Server.listenAndServe(&server, "127.0.0.1", 8080, 0) {
+      case Ok(_) => print("stopped")
+      case Err(problem) => print("could not serve: {problem}")
+    }
+  } else {
+    print("run with --serve to listen on http://127.0.0.1:8080")
   }
 }
+```
+
+```output
+run with --serve to listen on http://127.0.0.1:8080
 ```
 
 The server reads requests with limits on their size and on how long they may take, runs a fixed pool of workers, and stops cleanly when the program is asked to stop. [Std.App](/module/Std.App) builds on it with configuration, health checks, and graceful shutdown for a complete service.
@@ -163,24 +175,21 @@ module Fetch
 
 import Std.Env as Env
 import Std.Http.Client as Client
-import Std.Io as Io
 
-export fn main() -> Int {
-  if !Env.hasFlag("--fetch") {
-    let _written = Io.writeLine("run with --fetch to request https://example.com")
-    return 0
-  }
-  match Client.fetch("https://example.com", &Client.limits()) {
-    case Ok(response) => {
-      let _written = Io.writeLine("status {response.status.code}, {response.body.length()} characters")
-      0
+fn main() {
+  if Env.hasFlag("--fetch") {
+    match Client.fetch("https://example.com", &Client.limits()) {
+      case Ok(response) => print("status {response.status.code}, {response.body.length()} characters")
+      case Err(problem) => print(Client.explain(&problem))
     }
-    case Err(problem) => {
-      let _written = Io.writeErrorLine(Client.explain(&problem))
-      1
-    }
+  } else {
+    print("run with --fetch to request https://example.com")
   }
 }
+```
+
+```output
+run with --fetch to request https://example.com
 ```
 
 A failed request is a value: the network being down, a timeout, and a response larger than the limit each arrive as a `ClientError` the program decides what to do with.

@@ -15,38 +15,51 @@ A top-level `type X = Template[...]` declares `X` as a type of its own. It is no
 ```pudu
 module TypeShapes
 
-import Std.Io as Io
 import Std.Types {Pick, Omit, Merge, Patch}
 import Std.Types.Record {CreateDto}
 
 type User = { id: Int, createdAt: Int, name: Str, email: Str, mut visits: Int }
 type Audit = { by: Str, at: Int }
 
+/// Only the fields needed to write to a user.
 type Contact = Pick[User, #{name, email}]
+/// A user with the email withheld.
 type Listing = Omit[User, #{email}]
+/// A contact together with who audited it and when.
 type AuditedContact = Merge[Contact, Audit]
+/// Any subset of the changeable fields.
 type UserPatch = Patch[User, #{id, createdAt}]
+/// The fields a client supplies when creating a user.
 type NewUser = CreateDto[User]
 
 type Admin extends User = { level: Int }
 
-fn rename(patch: UserPatch, current: Str) -> Str {
+/// The name after a patch: the new one if given, otherwise the current one.
+fn renamed(patch: UserPatch, current: Str) -> Str {
   match patch.name {
     case Some(name) => name
     case None => current
   }
 }
 
-fn main() -> Int {
+fn main() {
   let contact = Contact{name: "Ada", email: "ada@example.com"}
   let audited = AuditedContact{name: contact.name, email: contact.email, by: "ops", at: 1}
   let fresh = NewUser{name: "Lin", email: "lin@example.com", visits: 0}
   let listing = Listing{id: 2, createdAt: 0, name: "Bo", visits: 1}
   let root = Admin{id: 1, createdAt: 0, name: "Root", email: "root@example.com", visits: 0, level: 9}
-  let patch = UserPatch{name: Some("Grace"), email: None, visits: None}
-  let _shown = Io.writeLine("{audited.name} audited by {audited.by}; renamed to {rename(patch, fresh.name)}")
-  if root.level == 9 && listing.visits == 1 { 0 } else { 1 }
+  print("audited = {audited}")
+  print("listing = {listing}")
+  print("renamed = {renamed(UserPatch{name: Some("Grace"), email: None, visits: None}, fresh.name)}")
+  print("root    = {root.name}, level {root.level}")
 }
+```
+
+```output
+audited = AuditedContact{name: "Ada", email: "ada@example.com", by: "ops", at: 1}
+listing = Listing{id: 2, createdAt: 0, name: "Bo", visits: 1}
+renamed = Grace
+root    = Root, level 9
 ```
 
 The example builds one value from each derived type, then reads a field from the patch and the admin record.
@@ -71,33 +84,40 @@ A record that contains itself stops the walk. In the example, `Menu` holds `item
 ```pudu
 module DeepShapes
 
-import Std.Io as Io
-
 type Address = { city: Str, zip: Option[Str] }
 type Profile = { name: Str, addresses: Array[Address] }
+
+/// A profile any part of which may still be missing, at every depth.
 type Draft = DeepOptional[Profile]
+/// A draft with every part filled in.
 type Complete = DeepRequired[Draft]
 
+/// A menu whose items are menus.
 type Menu = { title: Str, items: Array[Menu] }
 type MenuDraft = DeepOptional[Menu]
 
-fn cityCount(draft: Draft) -> Int {
+/// How many addresses a draft has so far.
+fn addressCount(draft: Draft) -> Int {
   match draft.addresses {
     case Some(addresses) => addresses.length()
     case None => 0
   }
 }
 
-fn main() -> Int {
+fn main() {
   let draft = Draft{name: Some("Ada"), addresses: None}
   let done = Complete{name: "Ada", addresses: []}
   let menu = MenuDraft{title: Some("Root"), items: Some([Menu{title: "Leaf", items: []}])}
-  let _shown = Io.writeLine("{done.name} has {cityCount(draft)} drafted addresses")
-  match menu.items {
-    case Some(items) => if items.length() == 1 { 0 } else { 1 }
-    case None => 1
-  }
+  print("draft    = {draft}  ({addressCount(draft)} addresses)")
+  print("complete = {done}")
+  print("menu     = {menu}")
 }
+```
+
+```output
+draft    = Draft{name: Some("Ada"), addresses: None}  (0 addresses)
+complete = Complete{name: "Ada", addresses: []}
+menu     = MenuDraft{title: Some("Root"), items: Some([Menu{title: "Leaf", items: []}])}
 ```
 
 ## Writing templates
@@ -121,10 +141,13 @@ A name used inside a template resolves where the template is declared, not where
 ```pudu
 module OwnTemplates
 
-import Std.Io as Io
-
+/// The element type of an array type.
 template Element[T] { T extends Array[infer E] ? E : Never }
+
+/// The type of a record's owner, which must have an id.
 template OwnerOf[T extends { owner: infer O extends { id: Int } }] { O }
+
+/// A named record with a label added.
 template Labelled[T extends { name: Str }] { T & { label: Str } }
 
 type Author = { id: Int, name: Str }
@@ -134,13 +157,15 @@ type Writer = OwnerOf[Article]
 type Tag = Element[Array[Str]]
 type LabelledAuthor = Labelled[Author]
 
-fn main() -> Int {
+fn main() {
   let writer: Writer = Author{id: 7, name: "Ada"}
   let tag: Tag = "draft"
-  let labelled = LabelledAuthor{id: writer.id, name: writer.name, label: tag}
-  let _shown = Io.writeLine("{labelled.name} ({labelled.label})")
-  if labelled.id == 7 { 0 } else { 1 }
+  print("{LabelledAuthor{id: writer.id, name: writer.name, label: tag}}")
 }
+```
+
+```output
+LabelledAuthor{id: 7, name: "Ada", label: "draft"}
 ```
 
 ## The Std.Types modules

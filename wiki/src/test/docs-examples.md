@@ -17,8 +17,13 @@ Checks that every Pudu example in the documentation and the playground is a comp
 The script:
 
 - extracts each fenced `pudu` block from the documentation pages, and treats each playground example as its own program
+- pairs each documentation block with the fenced `output` block that directly follows it; blank lines between the two are allowed
+- records every example as a tuple of chapter, index, module name, source and expected output, where playground programs have no expected output
 - takes the module name from each program and writes it to a file named for that module
 - compiles and runs each program through the compiler, with a concurrency option for parallel runs
+- with `--run`, compares the standard output of each example that has an `output` block with that block exactly, ignoring trailing newlines
+
+When the printed text differs from the promised text, the example fails with `printed output differs` and the report shows both the promised and the printed text. An example without an `output` block is checked and run, but its output is not compared.
 
 An example that does not finish is a failure, not an exception to maintain. An example that listens for requests must ask for a flag first.
 
@@ -28,6 +33,7 @@ Usage: `docs-examples.py [--pudu <executable>] [--run] [--jobs N]`
 
 - **Q:** Why are playground examples held to the same rule as documentation blocks? **A:** A reader runs the playground example first, so it is the one most likely to be copied and run unchanged. Holding it to the same promise keeps the first thing a reader runs working.
 - **Q:** Why is a hanging example a failure rather than skipped? **A:** A skip would let an example that never finishes stay in the documentation unnoticed, so the run treats a hang as a failed check.
+- **Q:** Why is the promised output checked, not only compilation and exit status? **A:** A documentation example that compiles but prints something other than what the page shows misleads the reader as much as one that does not compile. The reader copies the code and compares the result with the page, so the page's promise is part of the example and the run enforces it.
 
 ## Referenced by
 

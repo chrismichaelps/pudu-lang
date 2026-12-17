@@ -48,12 +48,13 @@ module MathTest
 
 import Std.Test as Test
 
+/// A number added to itself.
 fn double(n: Int) -> Int = n * 2
 
 export fn main() -> Int {
-  let suite = Test.suite("math", &[
-      Test.that("doubling adds a number to itself", double(21) == 42),
-      Test.not("doubling is not squaring", double(3) == 9)
+  let suite = Test.suite("double", &[
+      Test.that("double(21) = 42", double(21) == 42),
+      Test.not("double(3) is not 3²", double(3) == 9),
     ])
   Test.report(&Test.run(&suite))
 }
@@ -80,6 +81,10 @@ A build refused before it began answers too. Asking for `--native` and `--runtim
 ## Diagnostics
 
 Every diagnostic has a code, such as `E3033` for calling a member a module does not export. The code names one kind of mistake, and the message says where it happened and how to fix it.
+
+## Execution engine
+
+`pudu run` executes a program on the bytecode virtual machine, which includes a just-in-time compiler, and that is the default. Setting the environment variable `PUDU_VM=off` selects the tree interpreter instead, which is useful for comparing the two or for diagnosing a difference in behaviour.
 
 ## Watching a program
 

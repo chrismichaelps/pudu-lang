@@ -9,21 +9,34 @@ A type parameter is a name for a type the caller chooses. It is written in squar
 ```pudu
 module Stacks
 
+/// A last-in, first-out sequence of values of one type.
 type Stack[T] = { items: Array[T] }
 
+/// A stack holding nothing.
 fn empty[T]() -> Stack[T] = Stack{items: []}
 
+/// The stack with one more item on top.
 fn push[T](stack: Stack[T], item: T) -> Stack[T] = Stack{items: stack.items.push(item)}
 
+/// The top item, if the stack holds any.
 fn peek[T](stack: &Stack[T]) -> Option[T] {
   if stack.items.isEmpty() { None } else { Some(stack.items[stack.items.length() - 1]) }
 }
 
-fn main() -> Int {
+fn main() {
   let numbers: Stack[Int] = push(push(empty(), 1), 2)
   let words = push(empty(), "top")
-  if peek(&numbers) == Some(2) && peek(&words) == Some("top") { 0 } else { 1 }
+  let nothing: Stack[Bool] = empty()
+  print("peek(numbers) = {peek(&numbers)}")
+  print("peek(words)   = {peek(&words)}")
+  print("peek(nothing) = {peek(&nothing)}")
 }
+```
+
+```output
+peek(numbers) = Some(2)
+peek(words)   = Some("top")
+peek(nothing) = None
 ```
 
 `Stack[Int]` and `Stack[Str]` are different types. A function that takes a `Stack[Int]` does not accept a `Stack[Str]`, and nothing is checked at run time to make that true.
@@ -33,19 +46,22 @@ fn main() -> Int {
 A declaration can take as many type parameters as it needs:
 
 ```pudu
-module Pairs
+module Entries
 
+/// A key paired with the value filed under it.
 type Entry[K, V] = { key: K, value: V }
 
-fn entry[K, V](key: K, value: V) -> Entry[K, V] = Entry{key: key, value: value}
+/// The entry read the other way round.
+fn inverse[K, V](entry: Entry[K, V]) -> Entry[V, K] = Entry{key: entry.value, value: entry.key}
 
-fn swap[K, V](held: Entry[K, V]) -> Entry[V, K] = Entry{key: held.value, value: held.key}
-
-fn main() -> Int {
-  let age = entry("ada", 36)
-  let flipped = swap(age)
-  if flipped.key == 36 && flipped.value == "ada" { 0 } else { 1 }
+fn main() {
+  let born = Entry{key: "Ada", value: 1815}
+  print("inverse({born}) = {inverse(born)}")
 }
+```
+
+```output
+inverse(Entry{key: "Ada", value: 1815}) = Entry{key: 1815, value: "Ada"}
 ```
 
 ## Bounds
@@ -57,12 +73,14 @@ module Ranking
 
 import Std.List as List
 
+/// Something with a score that orders it against its peers.
 trait Scored {
   fn score(self: &Self) -> Int
 }
 
 type Player = { name: Str, points: Int }
 
+/// A team scores three points for each win.
 type Team = { name: Str, wins: Int }
 
 impl Scored for Player {
@@ -73,18 +91,22 @@ impl Scored for Team {
   fn score(self: &Self) -> Int { self.wins * 3 }
 }
 
+/// The highest-scoring entrant, if there are any.
 fn best[T: Scored](entrants: &Array[T]) -> Option[T] {
-  List.maximumOn(entrants, fn(entrant: T) => entrant.score())
+  List.maximumOn(entrants, |entrant| entrant.score())
 }
 
-fn main() -> Int {
-  let players = [Player{name: "ada", points: 12}, Player{name: "grace", points: 30}]
-  let teams = [Team{name: "red", wins: 4}, Team{name: "blue", wins: 7}]
-  let topPlayer = best(&players)
-  let topTeam = best(&teams)
-  let named = match topPlayer { case Some(player) => player.name case None => "" }
-  if named == "grace" && topTeam == Some(Team{name: "blue", wins: 7}) { 0 } else { 1 }
+fn main() {
+  let players = [Player{name: "Ada", points: 12}, Player{name: "Grace", points: 30}]
+  let teams = [Team{name: "Red", wins: 4}, Team{name: "Blue", wins: 7}]
+  print("best(players) = {best(&players)}")
+  print("best(teams)   = {best(&teams)}")
 }
+```
+
+```output
+best(players) = Some(Player{name: "Grace", points: 30})
+best(teams)   = Some(Team{name: "Blue", wins: 7})
 ```
 
 The bound is checked where `best` is called: calling it with an array of a type that does not implement `Scored` is a compile error at that call, naming the missing implementation.
@@ -109,19 +131,26 @@ A few traits appear in almost every generic signature. Three are part of the lan
 When bounds get long, they can move after the signature:
 
 ```pudu
-module Wheres
+module Medians
 
 import Std.List as List
 import Std.Order {Ord}
 
-fn middle[T](items: &Array[T]) -> Option[T] where T: Ord {
+/// The middle element once sorted: the median of an odd-length sequence.
+fn median[T](items: &Array[T]) -> Option[T] where T: Ord {
   let ordered = List.sorted(items)
   if ordered.isEmpty() { None } else { Some(ordered[ordered.length() / 2]) }
 }
 
-fn main() -> Int {
-  if middle(&[9, 1, 5]) == Some(5) && middle(&["b", "c", "a"]) == Some("b") { 0 } else { 1 }
+fn main() {
+  print("median([9, 1, 5])       = {median(&[9, 1, 5])}")
+  print("median([\"b\", \"c\", \"a\"]) = {median(&["b", "c", "a"])}")
 }
+```
+
+```output
+median([9, 1, 5])       = Some(5)
+median(["b", "c", "a"]) = Some("b")
 ```
 
 ## Parameters that stand for a container
@@ -131,10 +160,12 @@ A type parameter usually stands for a type, like `Int` or `Str`. A parameter wri
 ```pudu
 module Containers
 
+/// A shape of container whose elements can each be transformed.
 trait Container[F[_]] {
   fn transformed[A, B](self: &F[A], change: fn(A) -> B) -> F[B]
 }
 
+/// Exactly two values of one type.
 type Pair[T] = { left: T, right: T }
 
 impl Container[Pair] for Pair {
@@ -149,15 +180,20 @@ impl Container[Array] for Array {
   }
 }
 
+/// The length of every text in any container, keeping the container's shape.
 fn lengths[F[_]](texts: &F[Str]) -> F[Int] where F: Container {
-  texts.transformed(fn(text: Str) => text.length())
+  texts.transformed(|text: Str| text.length())
 }
 
-fn main() -> Int {
-  let sized = lengths(&Pair{left: "pudu", right: "deer"})
-  let many = lengths(&["forest", "fern"])
-  if sized.left == 4 && sized.right == 4 && many == [6, 4] { 0 } else { 1 }
+fn main() {
+  print("lengths(Pair)  = {lengths(&Pair{left: "pudu", right: "huemul"})}")
+  print("lengths(Array) = {lengths(&["forest", "fern", "moss"])}")
 }
+```
+
+```output
+lengths(Pair)  = Pair{left: 4, right: 6}
+lengths(Array) = [6, 4, 4]
 ```
 
 `F[_]` declares that `F` takes exactly one argument; `F[_, _]` would take two. An implementation names the bare constructor, `impl Container[Pair] for Pair`, and `lengths` then works for anything that implements `Container`, keeping the caller's container: a `Pair` in, a `Pair` out. [Std.Mappable](/module/Std.Mappable) is the standard library's trait of this kind.
@@ -169,27 +205,37 @@ An alias gives a type a shorter or more meaningful name. It stands for exactly t
 ```pudu
 module Aliases
 
-type Scores = Map[Str, Int]
+/// Marks by student.
+type Marks = Map[Str, Int]
 
+/// Values that each carry a label.
 type Labelled[T] = Array[(Str, T)]
 
-fn total(scores: &Scores) -> Int {
+/// The sum of every mark.
+fn total(marks: &Marks) -> Int {
   var sum = 0
-  for (_, points) in *scores {
+  for (_, points) in *marks {
     sum = sum + points
   }
   sum
 }
 
+/// The labels, in order.
 fn labels[T](items: &Labelled[T]) -> Array[Str] {
-  items.map(fn(pair: (Str, T)) => pair[0])
+  items.map(|pair: (Str, T)| pair[0])
 }
 
-fn main() -> Int {
-  let scores: Scores = mapOf([("ada", 3), ("grace", 4)])
-  let tagged: Labelled[Bool] = [("done", true), ("open", false)]
-  if total(&scores) == 7 && labels(&tagged) == ["done", "open"] { 0 } else { 1 }
+fn main() {
+  let marks: Marks = mapOf([("Ada", 3), ("Grace", 4)])
+  let tasks: Labelled[Bool] = [("done", true), ("open", false)]
+  print("total(marks)  = {total(&marks)}")
+  print("labels(tasks) = {labels(&tasks)}")
 }
+```
+
+```output
+total(marks)  = 7
+labels(tasks) = ["done", "open"]
 ```
 
 ## Generic code is checked once

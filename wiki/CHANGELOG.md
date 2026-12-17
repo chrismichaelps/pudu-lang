@@ -5,6 +5,14 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Documentation examples rewritten
+
+- Every documentation chapter's examples are rewritten as named, documented constants and labelled output in an academic style, each followed by the output it prints.
+- The docs checker verifies each printed output against its `output` block, 133 examples in all. A mismatch fails the run and shows the promised and printed text.
+- The basics chapter gains entry points and exit status: E2020 and E2021 cover them, and an `Err` is written to standard error with status 1. It also gains an operator precedence table that matches the grammar (E1076, E3119).
+- The collections chapter notes that `value[i, j, k]` goes through `Std.Index` in the interpreter and native builds.
+- The tooling chapter describes the bytecode VM with JIT as the default engine, and `PUDU_VM=off` selects the other engine.
+
 ## Unreleased — Field array writes in place (#1236)
 
 - Native: writing an element of a record's array field, directly or through a `&mut` parameter, updates it in place instead of copying the array per write; 64k writes 2.35 s to 0.01 s, and a 1M-cell triple loop over 120 s to 0.39 s. refs #1236

@@ -9,18 +9,26 @@ An `async fn` returns a task. `.await` runs the task and gives its value, and it
 ```pudu
 module Tasks
 
-import Std.Io as Io
-
+/// A score derived from a name, or an error for an empty one.
 async fn scoreFor(name: Str) -> Result[Int, Str] {
   if name.isEmpty() { Err("no name") } else { Ok(name.length() * 10) }
 }
 
-export async fn main() -> Result[Int, Str] {
-  let first = scoreFor("ada").await
-  let second = scoreFor("grace").await
-  let _written = Io.writeLine("total {first + second}")
-  Ok(0)
+/// The combined score of two names; awaiting a failed result returns its error.
+async fn combined(first: Str, second: Str) -> Result[Int, Str] {
+  let a = scoreFor(first).await
+  let b = scoreFor(second).await
+  Ok(a + b)
 }
+
+async fn main() -> Result[(), Str] {
+  print("combined(\"ada\", \"grace\") = {combined("ada", "grace").await}")
+  Ok(())
+}
+```
+
+```output
+combined("ada", "grace") = 80
 ```
 
 When an async function's declared result is `Result[T, E]`, awaiting it gives the `T`. A failure leaves the enclosing function through its own `Result`, so there is no error to unwrap at each `await`.

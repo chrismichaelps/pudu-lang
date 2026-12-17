@@ -11,18 +11,25 @@ Values are owned by default. Assigning a value, or passing it to a function by v
 A `let` binding never changes. A `var` binding may be assigned again:
 
 ```pudu
-module Totals
+module Bindings
 
-fn main() -> Int {
-  let limit = 3
+/// How many terms of the series below are summed.
+const TERMS: Int = 5
+
+fn main() {
+  let terms = TERMS
   var total = 0
-  var round = 0
-  while round < limit {
-    total = total + round
-    round = round + 1
+  var k = 0
+  while k < terms {
+    total = total + k * k
+    k = k + 1
   }
-  if total == 3 { 0 } else { 1 }
+  print("0² + 1² + 2² + 3² + 4² = {total}")
 }
+```
+
+```output
+0² + 1² + 2² + 3² + 4² = 30
 ```
 
 Assigning to a `let`, a parameter, or a name bound by a pattern is refused with `E3078`. To work with a changing copy of a parameter, bind it again: `var remaining = count`.
@@ -37,22 +44,28 @@ Assigning to a `let`, a parameter, or a name bound by a pattern is refused with 
 A borrow is written at the call as well as in the signature, and `*` reads or writes through a reference:
 
 ```pudu
-module Scores
+module Borrowing
 
-fn read(score: &Int) -> Int { *score }
+/// Reads a mark through a shared reference.
+fn read(mark: &Int) -> Int { *mark }
 
-fn award(score: &mut Int, points: Int) -> () {
-  *score = *score + points
+/// Adds bonus points to a mark through an exclusive reference.
+fn award(mark: &mut Int, points: Int) {
+  *mark = *mark + points
 }
 
-fn main() -> Int {
-  var score = 40
-  award(&mut score, 2)
-  if read(&score) == 42 { 0 } else { 1 }
+fn main() {
+  var mark = 40
+  award(&mut mark, 2)
+  print("read(&mark) = {read(&mark)}")
 }
 ```
 
-`award(&mut score, 2)` lends the variable `score` to the call. Whatever `award` stores through its parameter is in `score` when the call returns — whether the function finished normally, left early with `return`, or left through `?`.
+```output
+read(&mark) = 42
+```
+
+`award(&mut mark, 2)` lends the variable `mark` to the call. Whatever `award` stores through its parameter is in `mark` when the call returns — whether the function finished normally, left early with `return`, or left through `?`.
 
 There is no implicit conversion between a value and a reference in either direction: a value where a reference is wanted must be borrowed, and a reference where a value is wanted must be dereferenced. A field reached through a reference needs no `*`, so `user.name` works whether `user` is a `User` or a `&User`.
 
@@ -63,8 +76,10 @@ A record field changes only when its type declares it `mut`, and only through a 
 ```pudu
 module Counters
 
+/// A labelled tally whose count may change in place.
 type Counter = { mut count: Int, label: Str }
 
+/// Something that advances by one step.
 trait Tick {
   fn tick(self: &mut Self) -> ()
 }
@@ -75,13 +90,17 @@ impl Tick for Counter {
   }
 }
 
-fn main() -> Int {
+fn main() {
   var clicks = Counter{count: 0, label: "clicks"}
   clicks.tick()
   clicks.tick()
   clicks.count = clicks.count + 1
-  if clicks.count == 3 && clicks.label == "clicks" { 0 } else { 1 }
+  print("{clicks.label}: {clicks.count}")
 }
+```
+
+```output
+clicks: 3
 ```
 
 `label` is not declared `mut`, so `clicks.label = "taps"` is refused with `E3079`. A whole new value can always be built instead, with `Counter{..clicks, label: "taps"}`.
@@ -93,20 +112,23 @@ An element of an array is a place too:
 ```pudu
 module Scaling
 
-fn double(values: &mut Array[Int]) -> () {
-  var index = 0
-  while index < values.length() {
-    values[index] = values[index] * 2
-    index = index + 1
+/// Multiplies every element of an array by a factor, in place.
+fn scale(values: &mut Array[Int], factor: Int) {
+  for i in 0..values.length() {
+    values[i] = values[i] * factor
   }
 }
 
-fn main() -> Int {
+fn main() {
   var prices = [10, 20, 30]
-  double(&mut prices)
+  scale(&mut prices, 2)
   prices[0] = 1
-  if prices[0] == 1 && prices[2] == 60 { 0 } else { 1 }
+  print("prices = {prices}")
 }
+```
+
+```output
+prices = [1, 40, 60]
 ```
 
 The methods on a collection still answer new values: `prices.push(40)` gives a longer array and leaves `prices` as it was, so writing it as a statement on its own does nothing and is reported as a warning. Text, tuples, and maps have no element places; `counts = counts.insert(key, value)` is how a map changes.
@@ -118,26 +140,32 @@ A call may be lent several places, but not the same one twice, and not a place t
 ```pudu
 module Swaps
 
+/// Two whole numbers, each of which may change in place.
 type Pair = { mut left: Int, mut right: Int }
 
-fn exchange(first: &mut Int, second: &mut Int) -> () {
+/// Exchanges the values two places hold.
+fn exchange(first: &mut Int, second: &mut Int) {
   let held = *first
   *first = *second
   *second = held
 }
 
-fn main() -> Int {
+fn main() {
   var pair = Pair{left: 1, right: 2}
   exchange(&mut pair.left, &mut pair.right)
-  if pair.left == 2 && pair.right == 1 { 0 } else { 1 }
+  print("pair = {pair}")
 }
+```
+
+```output
+pair = Pair{left: 2, right: 1}
 ```
 
 `exchange(&mut pair.left, &mut pair.left)` is refused with `E3082`, and so is lending `&mut pair` beside `&mut pair.left`.
 
 ## Where &mut may appear
 
-An exclusive borrow lasts exactly as long as the call it was lent to. So `&mut T` is only ever the type of a parameter, and `&mut place` is only ever written as an argument. It is refused as a function's result, in a binding, in a record field or variant, inside another type such as `Option[&mut Int]`, as a parameter of an `async fn`, and in a closure that captures one. A function that holds a `&mut` parameter may lend it on by name: `award(score, 1)`.
+An exclusive borrow lasts exactly as long as the call it was lent to. So `&mut T` is only ever the type of a parameter, and `&mut place` is only ever written as an argument. It is refused as a function's result, in a binding, in a record field or variant, inside another type such as `Option[&mut Int]`, as a parameter of an `async fn`, and in a closure that captures one. A function that holds a `&mut` parameter may lend it on by name: `award(mark, 1)`.
 
 | Code | Refused |
 | --- | --- |
@@ -158,11 +186,16 @@ A function literal captures the bindings around it by copying them. Assigning to
 ```pudu
 module Capture
 
-fn main() -> Int {
-  let base = 10
-  let addBase = fn(n: Int) => n + base
-  if addBase(32) == 42 { 0 } else { 1 }
+fn main() {
+  var base = 10
+  let addBase = |n: Int| n + base
+  base = 1000
+  print("addBase(32) = {addBase(32)}  (captured when made)")
 }
+```
+
+```output
+addBase(32) = 42  (captured when made)
 ```
 
 ## Resources

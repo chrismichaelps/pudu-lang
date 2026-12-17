@@ -24,22 +24,29 @@ A function can be declared unsafe when calling it correctly depends on something
 ```pudu
 module Contracts
 
-/// Reads the item at `index`. The caller has already checked that the index
-/// is in range; this function trusts it.
+/// The item at index, which the caller has already checked is in range.
 unsafe(unchecked) fn itemAt(items: &Array[Int], index: Int) -> Int {
   items[index]
 }
 
-/// The safe wrapper: it makes the check, so its own callers need no region.
+/// The item at index, or a fallback; it makes the check, so callers need no region.
 fn itemOr(items: &Array[Int], index: Int, fallback: Int) -> Int {
   if index < 0 || index >= items.length() { return fallback }
   unsafe(unchecked) { itemAt(items, index) }
 }
 
-fn main() -> Int {
-  let items = [10, 20, 30]
-  if itemOr(&items, 1, 0) == 20 && itemOr(&items, 9, -1) == -1 { 0 } else { 1 }
+/// The values every lookup below reads.
+const ITEMS: Array[Int] = [10, 20, 30]
+
+fn main() {
+  print("itemOr(ITEMS, 1, 0)  = {itemOr(&ITEMS, 1, 0)}")
+  print("itemOr(ITEMS, 9, -1) = {itemOr(&ITEMS, 9, -1)}")
 }
+```
+
+```output
+itemOr(ITEMS, 1, 0)  = 20
+itemOr(ITEMS, 9, -1) = -1
 ```
 
 Calling `itemAt` outside a region, or inside one that does not grant `unchecked`, is error `E3023`, and the message names the missing capability. This is the shape unsafe code should take: a small unsafe function with its contract written beside it, and a safe function around it that upholds the contract, so the rest of the program never sees the region.
@@ -57,14 +64,22 @@ foreign "c" version "1" {
   fn sqrt(value: Float64) -> Float64
 }
 
+/// The number of bytes in a text, as the C library counts them.
 fn byteLength(text: Str) -> Int64 {
   unsafe(foreign) { strlen(text) }
 }
 
-fn main() -> Int {
-  let ok = unsafe(foreign) { absolute(-42i32) == 42i32 && sqrt(144.0) == 12.0 }
-  if ok && byteLength("pudu") == 4i64 { 0 } else { 1 }
+fn main() {
+  print("byteLength(\"pudú\") = {byteLength("pudú")}")
+  print("abs(-42)           = {unsafe(foreign) { absolute(-42i32) }}")
+  print("sqrt(144.0)        = {unsafe(foreign) { sqrt(144.0) }}")
 }
+```
+
+```output
+byteLength("pudú") = 5
+abs(-42)           = 42
+sqrt(144.0)        = 12.0
 ```
 
 - `symbol "abs"` calls the library's `abs` under a Pudu name, when the library's name is unclear or clashes with one of the program's.
