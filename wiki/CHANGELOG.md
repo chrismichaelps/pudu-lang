@@ -9,6 +9,7 @@ tags: [changelog]
 
 - The compiler and the test package are 0.1.5.
 - `packages/pudu/v0.1/release-notes/0.1.5.md` records the release.
+- The download page offers the 0.1.5 pre-release archives and checksums, and the site was built with 0.1.5 and its musl runtime pack and deployed to https://www.pudu-lang.org.
 - The README, the website version copy and the API catalogue name 0.1.5.
 - The release branch carries main's 0.1.4 release edits, native playground runs (#1129) and package catalogue dependencies (#1131) back into dev's history.
 - The website library page gains a Native systems section for the layered systems modules (Std.Os, Std.C, Std.Posix and the platform families beneath them), so every library module has a section.
