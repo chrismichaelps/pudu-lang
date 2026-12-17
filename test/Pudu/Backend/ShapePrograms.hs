@@ -1,6 +1,6 @@
 {-| @Test.Backend.ShapePrograms — record shapes across modules, calls
     through function-valued fields, and assignments used as values. -}
-module Pudu.Backend.ShapePrograms (shapeSuccessPrograms, shapeModulePrograms) where
+module Pudu.Backend.ShapePrograms (shapeFailurePrograms, shapeSuccessPrograms, shapeModulePrograms) where
 
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -151,26 +151,6 @@ shapeSuccessPrograms =
       , "  print(third.await)"
       , "  Ok(0)", "}" ]
     , "made\nexecuting\nSome(\"λ\")\nexecuting\nSome(\"λ\")\nNone\n")
-  , ("scope joins keep the selected native error and skip the remaining body", program
-      [ "trait View { fn size(self: &Self) -> Int }"
-      , "impl View for Bytes { fn size(self: &Self) -> Int { 0 } }"
-      , "fn decode(value: dynamic View) -> Str { value.toText() }"
-      , "async fn child() -> Result[Int, Str] {"
-      , "  print(\"child\")"
-      , "  Err(decode(\"λ\".toBytes()))"
-      , "}"
-      , "async fn parent() -> Result[Int, Str] {"
-      , "  async with scope {"
-      , "    let pending = child()"
-      , "    print(\"scope\")"
-      , "  }"
-      , "  print(\"unreached\")"
-      , "  Ok(1)"
-      , "}"
-      , "async fn main() -> Result[Int, Str] {"
-      , "  let result = parent().await"
-      , "  Ok(result)", "}" ]
-    , "scope\nchild\nErr(Some(\"λ\"))\n")
   , ("mutable loan final layouts follow the held field and indexed place", program
       [ "trait View { fn size(self: &Self) -> Int }"
       , "impl View for Bytes { fn size(self: &Self) -> Int { 0 } }"
@@ -406,6 +386,32 @@ shapeSuccessPrograms =
   ]
 
 {-| Programs of several modules, each with the files beside its root. -}
+{-| Programs whose entry ends in a failure: standard output keeps what was
+    printed, the failure is reported on standard error, and the exit status
+    is 1. -}
+shapeFailurePrograms :: [(String, Text, Text, Text)]
+shapeFailurePrograms =
+  [ ("scope joins keep the selected native error and skip the remaining body", program
+      [ "trait View { fn size(self: &Self) -> Int }"
+      , "impl View for Bytes { fn size(self: &Self) -> Int { 0 } }"
+      , "fn decode(value: dynamic View) -> Str { value.toText() }"
+      , "async fn child() -> Result[Int, Str] {"
+      , "  print(\"child\")"
+      , "  Err(decode(\"λ\".toBytes()))"
+      , "}"
+      , "async fn parent() -> Result[Int, Str] {"
+      , "  async with scope {"
+      , "    let pending = child()"
+      , "    print(\"scope\")"
+      , "  }"
+      , "  print(\"unreached\")"
+      , "  Ok(1)"
+      , "}"
+      , "async fn main() -> Result[Int, Str] {"
+      , "  let result = parent().await"
+      , "  Ok(result)", "}" ]
+    , "scope\nchild\n", "Err(Some(\"λ\"))\n") ]
+
 shapeModulePrograms :: [(String, [(FilePath, Text)], Text, Text)]
 shapeModulePrograms =
   [ ( "records that reach each other across two modules"

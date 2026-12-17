@@ -39,11 +39,6 @@ trySuccessPrograms =
       , "  print(show(joined(\"ab\", \"c\")))", "  print(show(joined(\"a\", \"bad\")))"
       , "  return 0", "}" ]
     , "Some(9) None\n2\n1\nOk(\"21\")\n1\nErr(\"cannot read bad\")\n")
-  , ("an entry returning Result renders the failure ? returned", program $ parse <>
-      [ "fn main() -> Result[Int, Str] {"
-      , "  let n = parse(\"xyz\")?", "  print(display(n))"
-      , "  let m = parse(\"bad\")?", "  print(\"never\")", "  Ok(m)", "}" ]
-    , "3\nErr(\"cannot read bad\")\n")
   , ("an entry returning Option renders None", program
       [ "fn main() -> Option[Int] {", "  let first: Option[Int] = Some(2)"
       , "  let missing: Option[Int] = None", "  let a = first?", "  print(display(a))"

@@ -13,6 +13,32 @@ tags: [changelog]
 - The collections chapter notes that `value[i, j, k]` goes through `Std.Index` in the interpreter and native builds.
 - The tooling chapter describes the bytecode VM with JIT as the default engine, and `PUDU_VM=off` selects the other engine.
 
+## Unreleased — A module without main is a library (#1247)
+
+- `pudu check`, `fmt`, import and publishing accept a module without `main`. `pudu run`, `pudu explain`, `pudu test` and the bundle and native builds refuse it first with E2020 at the module name, and a `main` with parameters with E2021 at its name. Before, `run` exited 0 silently, the native build reported an unrelated E6001, and `test` printed PASS. The rules live in one shared module, [[Compiler Entry]]. See [[Pudu CLI]]. `pudu test` skips a library without `main` when it is found by walking a directory, and fails a file named on the command line.
+
+## Unreleased — Err from main fails the run (#1245)
+
+- A `main` that ends with `Err(...)` now writes the rendered value to standard error followed by a newline and exits with status 1, in both `pudu run` and native executables. Previously it was printed on standard output with status 0. `Ok(())` stays silent and `Ok(value)` still prints on standard output with status 0. See [[Pudu CLI]] and [[Backend Frame Program]]. The native async entry follows the same contract, and the host and shape failure corpora check it. refs #1245
+
+## Unreleased — Completed Ok(()) entries print nothing
+
+- A `main` that completes with `Ok(())` reports nothing, exactly like a unit `main`. Previously `pudu run` and native executables printed a trailing `Ok(())` line after a `main` whose last statement was `print(...)`. `Err(...)` and `Ok(value)` with a non-unit payload are still printed, with exit status 0 as before. The native entry tail selects Ok's tag index from the sum's layout, and see [[Pudu CLI]] and [[Backend Frame Program]]. refs #1241
+
+## Unreleased — Operator table regrouped and comparisons stop chaining
+
+- The binary operator table is regrouped: bitwise operators bind tighter than comparisons, with `|` above `^` above `&`, and ranges bind looser than all of them. `1 | 2 == 3` now means `(1 | 2) == 3`. See [[grammar/pudu]].
+- Comparisons no longer chain: `a < b < c`, `a == b == c` and `a < b in c` are refused with `E1076`, whose help joins the comparisons with `&&` or parenthesizes one of them. See [[Parser Expression]].
+- Bitwise operators (`|`, `&`, `^`) refuse non-integer operands with `E3119`, including `Bool`, which gets a hint naming `||`, `&&` or `!=`. A type parameter is left to its use. See [[Type Check Bitwise]] and [[Type Check Rule]]. refs #1239, #1240
+
+## Unreleased — Native indexing through Std.Index (#1237)
+
+- Native programs build `value[i, j, k]` and `value[i, j, k] = x` on types implementing Std.Index.Index / IndexMut; the grammar page now says naming the traits needs an import; E3115 names the receiver without an unsolved element type. refs #1237
+
+## Unreleased — License statements say what the exception is for
+
+- README and the brand page describe the Apache License 2.0 exception as one for compiled programs rather than naming a dependency the compiler does not have; the website footer links "License"; the website manifest states the full SPDX expression; the VS Code extension ships its MIT license text and packages without skipping it.
+
 ## Unreleased — Field array writes in place (#1236)
 
 - Native: writing an element of a record's array field, directly or through a `&mut` parameter, updates it in place instead of copying the array per write; 64k writes 2.35 s to 0.01 s, and a 1M-cell triple loop over 120 s to 0.39 s. refs #1236

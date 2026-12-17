@@ -7,8 +7,8 @@ aliases: [Backend Host Programs]
 ---
 # Backend Host Programs
 
-Export hostSuccessPrograms, hostCountedPrograms, hostLibraryPrograms and
-hostRefusalPrograms: the
+Export hostSuccessPrograms, hostCountedPrograms, hostFailurePrograms,
+hostLibraryPrograms and hostRefusalPrograms: the
 float and lane kernels, clocks and surroundings, files and handles, cells,
 locks, channels and threads, tasks and scopes, and tables of functions.
 Counted programs also run under the counted-allocation harness; refusal
@@ -31,6 +31,16 @@ Resolved Grill Log: use an odd number of lanes and non-finite operands in
 each zip operation, so a vectorized implementation must also preserve the
 scalar tail, signed zero and unordered comparisons.
 
+## Failing async entries (#1245)
+
+`hostFailurePrograms` holds the async-entry programs that end in a failure, as
+(label, source, expected stdout, expected stderr) tuples: cold tasks, awaits and
+async lambdas, scopes joining their children on every way out, a failed child of
+an inner scope leaving through the outer one, and a failed await inside a loop
+joining the scope it leaves. Each expects status 1 and the rendered error on
+standard error. They moved out of the counted list, and
+[[Backend Native Tests]] and [[Backend Text Leak Tests]] run them.
+
 ## Mutex close (#935)
 
 The mutex program checks immediate retirement, self-close, repeated close and
@@ -39,6 +49,7 @@ rejection of new owners while a closer waits for another thread to release.
 ## Grill Log
 
 - **Q:** Why separate counted and library host programs? **A:** Counted programs check allocation, and library programs check the host interface, so each has its own list.
+- **Q:** Why do the failing async-entry programs have their own list? **A:** A failing entry exits with status 1 and writes its error to standard error, which the success and counted lists do not express, so the failure corpus carries the stderr expectation beside stdout (#1245).
 - **Q:** Why are host refusals checked as refusals? **A:** A host call that fails must refuse with its own diagnostic, not succeed with a default value.
 
 ## Referenced by

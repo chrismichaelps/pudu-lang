@@ -29,7 +29,7 @@ loop break values, a discarded text call, and owned text returned up 4000
 frames. A module `fn display` returning Str. Str entry results, quoted and
 empty.
 
-Refusals: subtraction, multiplication, remainder, bit and, wrapping add,
+Refusals: subtraction, multiplication, remainder, wrapping add,
 negation, complement and shift on text, plus a trap whose operands print
 and mutate before it fires.
 
@@ -43,6 +43,8 @@ and mutate before it fires.
   **A:** A text with spare room is extended twice from the same prefix, and each result keeps only its
   own suffix; snapshots taken during a loop of appends keep their values; and 20,000 appends produce
   the right length. The leak suite runs the same program and checks every owner is released.
+
+- **Q:** Why is text bit and no longer in the refusal corpus? **A:** `&` on text is refused by the checker with `E3119` before any backend runs, so the program never reaches the evaluator or the native build. Its coverage is in the bitwise checker tests. _Rejected:_ keeping it here, where it would only pass by a path the checker now closes.
 
 ## Referenced by
 

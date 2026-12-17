@@ -38,6 +38,7 @@ and introduces no independent runner or skip path.
 - **Q:** Why split the corpus? **A:** The execution harness already approaches the 500-line ceiling. Data belongs in one bounded module, while compiler/toolchain control stays in its existing owner.
 - **Q:** Are depth constants duplicated? **A:** No; source recursion arguments derive from `callDepthLimit`, so a limit change still tests the boundary and its successor.
 - **Q:** Can ordering be tested by final values alone? **A:** No; printed helper effects and mutable operand snapshots make sequencing visible to byte-for-byte comparison.
+- **Q:** Why do the unit and Boolean operator refusals no longer include `&`, `|` and `^`? **A:** Those operators on `()` and `Bool` are refused by the checker with `E3119` before any backend runs, so the runtime refusal corpus cannot reach them. Their coverage is in the bitwise checker tests. _Rejected:_ keeping them as runtime cases, which would test a path that compile time now closes.
 
 Named, blanket and nested `unsafe` regions run their bodies, and capability-typed functions travel as values and through parameters (#858).
 

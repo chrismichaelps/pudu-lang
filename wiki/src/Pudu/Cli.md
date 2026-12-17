@@ -31,6 +31,38 @@ directory. The temporary materialization root belongs only to resolution and rem
 Resolved Grill Log: preserve absent, empty and supplied environment values during execution;
 changing and restoring a variable afterward cannot preserve what the running program observes.
 
+## Program entry check (#1247)
+
+A module without `main` is a library and is valid for `pudu check`, `fmt`, import and publishing.
+The commands that execute a module ask first whether the checked root is a program: `pudu run`,
+`pudu explain`, `pudu test` and `pudu build` (bundle, native executable or mobile application).
+The shared rules come from [[Compiler Entry]] (`entryRefusals`, `entryName`); the entry point only
+renders them.
+
+- `pudu run` and `pudu explain` print each refusal on standard error through `requireEntry` and exit 1
+  before anything runs. Before this change a missing `main` ran as one that answered unit, exit 0.
+- `pudu test` distinguishes how a file was found. `discoverTestFiles` pairs each path with whether it was
+  named on the command line. A named file that is not a program prints its E2020/E2021 diagnostics and a
+  FAIL line "not a program". A file found by walking a directory (including the default `test`, `tests`
+  and `test-fixtures` directories) that has no `main` prints `SKIP  <file>  a library without main`, and
+  is not counted in the passed/total summary. `runTestFile` takes the named flag and answers
+  `Maybe (Bool, Int)`, with Nothing for a skipped library. If every file found is skipped, the run prints
+  "pudu test: no test programs found; every file found is a library without main" and exits 1.
+- The native build calls `entryRefusals` before lowering, so a missing `main` no longer surfaces as an
+  unrelated E6001 about another function. A native mobile static-library package is not checked.
+- The bundle build refuses before writing its output.
+- Refusals are E2020 (no `main`) and E2021 (`main` takes parameters). Parameters are read through
+  `Std.Env`, not passed to `main`.
+
+Resolved Grill Log: walked libraries are skipped but named files fail, because a directory of tests holds
+the helper modules those tests import, and a helper has no entry by design. A file a reader names on the
+command line is a request to run it, so a missing entry there is a failure with its diagnostics.
+
+Resolved Grill Log: one function serves every executing command, so the interpreter, the native build
+and the test runner cannot disagree about whether a file can run. The check sits after type checking
+and before evaluation, lowering or bundling; a checker rule would reject libraries. See
+[[Compiler Entry]] and [[Compiler Entry Spec]].
+
 ## Purpose
 
 Provide the `pudu` executable: start `puduci`, check files, and report version and usage.
@@ -84,15 +116,36 @@ pudu help            print usage
   suppression, and applies only source-verified safe edits before recompiling.
 
 - `main`'s answer decides what the run does. A whole number becomes the exit status, because that is
-  what a shell reads and a program returning one meant it as a status. Unit prints nothing. Anything
-  else is printed, so a program that answers with a value can be run and read without writing its
-  own output call.
+  what a shell reads and a program returning one meant it as a status. Unit prints nothing, and so
+  does a completed `Ok(())`: a `main` whose last statement is `print(...)` ends with a `Result[(), Str]`
+  that carries nothing for the reader. `Err(...)` is a failure: its rendered value goes to standard
+  error followed by a newline, and the exit status is 1, so scripts and continuous integration see the
+  failure. `Ok(value)` with a non-unit payload is still printed on standard output with exit status 0.
+  Anything else is printed, so a program that answers with a value can be run and read without writing
+  its own output call.
 
 - `pudu run` links the program's dependencies and calls `main` in the root module. A program with
   errors is not run: evaluating a module whose meaning was never established produces a second, less
   useful account of the same defect.
-- A run prints its result only when there is one, so a `main` returning unit prints nothing and a
-  shell pipeline stays usable.
+- A run prints its result only when there is one, so a `main` returning unit, or a completed `Ok(())`,
+  prints nothing and a shell pipeline stays usable.
+
+## Successful result reporting
+
+`reportResult` in `app/Main.hs` matches `SumValue "Result" "Ok" [UnitValue]` and exits successfully
+without output. A `SumValue "Result" "Err"` value is rendered to standard error and exits with status 1.
+The native entry tail in [[Backend Frame Program]] makes the same decisions: a sum whose variants are
+exactly `Ok` and `Err` answers both layout indices, a box whose tag equals Ok's index returns 0 without
+reporting, and a box whose tag equals Err's index writes the rendered value to standard error and returns
+1. Every other box falls through to the shared report on standard output with status 0.
+
+Resolved Grill Log: **Q:** Why should a completed `Ok(())` print nothing? **A:** It carries no
+value for the reader; the only thing the line would tell them is that `print` succeeded, which a
+silent run already implies. **Q:** Why does `Err` now exit with status 1 and write to standard error?
+**A:** An `Err` from `main` is a failure, so scripts and continuous integration must see a non-zero
+status, and the error text belongs where errors go (#1245). **Q:** Why look up the tag index from the layout instead of assuming it? **A:** The
+layout is the only place that fixes which variant index `Ok` occupies for a given sum, so an
+assumed index would break on any sum that orders its variants differently.
 
 - `search` names two commands. When every argument after the query is an existing path it is the
   declaration search over those sources; otherwise the words search published packages. The

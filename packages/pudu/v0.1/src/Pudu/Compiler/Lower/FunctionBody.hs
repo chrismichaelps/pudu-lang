@@ -19,6 +19,7 @@ import Pudu.Compiler.Lower.Types (formedCoreTypeIn, lookupScheme, nativeIntegerK
 import Pudu.Core
 import Pudu.Frontend.Syntax
   ( Block (..), Expression, Function (..), FunctionBody (..), Located (..), Parameter (..) )
+import Pudu.IntegerLiteral (IntegerKind (PlatformSigned))
 import Pudu.Type.Value (Scheme (..), Type (FunctionTypeRequiring, RestrictedType))
 
 type LowerExpression = LowerState -> Located Expression -> (LowerState, Maybe (CoreExpression, CoreType))
@@ -88,7 +89,7 @@ lowerEntryBodyWith lowerExpression lowerBlock located state
                   status = case success of
                     CoreIntegerType kind | nativeIntegerKind kind -> Just success
                     _ -> Nothing
-                  answer = maybe CoreUnitType id status
+                  answer = maybe (CoreIntegerType PlatformSigned) id status
                   ran = expression answered (CoreCallValue task [])
                in case presentAsync at answer after ran of
                     (ready, Just presented) -> built ready (CoreBlock [] (Just presented)) answer
@@ -137,18 +138,21 @@ lowerEntryBodyWith lowerExpression lowerBlock located state
               (withOutcome, outcome) = bindLocal current "" (coreExpressionType result)
               (bound, held) = bindLocal withOutcome "" success
               reading local = expression (coreLocalType local) (CoreReadLocal local)
-              zero = case answer of
-                CoreIntegerType kind -> Just (expression answer (CoreIntegerLiteral kind 0))
+              status code = case answer of
+                CoreIntegerType kind -> Just (expression answer (CoreIntegerLiteral kind code))
                 _ -> Nothing
-              printed prior value = case outputResult prior at "print"
+              -- A failure is reported on standard error and answers 1; any
+              -- other success than unit or the status itself is shown.
+              printed output code prior value = case outputResult prior at output
                 (expression CoreTextType (CoreShow value)) (CoreSumType "Result" [CoreUnitType, CoreTextType]) of
                   (afterOutput, Just (written, _)) ->
-                    (afterOutput, expression answer (CoreBlockValue (CoreBlock [CoreStatement at (CoreEvaluate written)] zero)))
-                  (afterOutput, Nothing) -> (afterOutput, expression answer (CoreBlockValue (CoreBlock [] zero)))
+                    (afterOutput, expression answer (CoreBlockValue (CoreBlock [CoreStatement at (CoreEvaluate written)] (status code))))
+                  (afterOutput, Nothing) -> (afterOutput, expression answer (CoreBlockValue (CoreBlock [] (status code))))
               (withGood, good)
                 | success == answer = (bound, reading held)
-                | otherwise = printed bound (reading held)
-              (ready, bad) = printed withGood (reading outcome)
+                | success == CoreUnitType = (bound, expression answer (CoreBlockValue (CoreBlock [] (status 0))))
+                | otherwise = printed "print" 0 bound (reading held)
+              (ready, bad) = printed "printError" 1 withGood (reading outcome)
               chosen = expression answer (CoreMatch (reading outcome)
                 [ CoreArm at (CoreVariantPattern "Ok" [CoreBindPattern held]) Nothing good
                 , CoreArm at (CoreVariantPattern "Err" [CoreWildcardPattern]) Nothing bad ])

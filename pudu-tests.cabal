@@ -158,6 +158,7 @@ test-suite pudu-test
     Pudu.Backend.ControlPrograms
     Pudu.Backend.ToolchainSpec
     Pudu.Lsp.SchedulerSpec
+    Pudu.Compiler.EntrySpec
     Pudu.Compiler.LiteralsSpec
     Pudu.Compiler.ProgramSpec
     Pudu.Compiler.Program.AuthenticationSpec
@@ -256,6 +257,7 @@ test-suite pudu-test
     Pudu.Type.Check.PlaceSpec
     Pudu.Type.Check.FunctionGenericSpec
     Pudu.Type.Check.TraitSpec
+    Pudu.Type.Check.BitwiseSpec
     Pudu.Type.Check.SystemSpec
     Pudu.Type.Check.OwnershipSpec
     Pudu.Type.Check.ImportSpec

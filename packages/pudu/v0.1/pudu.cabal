@@ -365,6 +365,7 @@ library
     Pudu.Compiler.Literals
     Pudu.Compiler.Library
     Pudu.Compiler.Lower
+    Pudu.Compiler.Entry
     Pudu.Compiler.Frame
     Pudu.Compiler.Frame.Body
     Pudu.Compiler.Frame.Match
@@ -648,6 +649,7 @@ library
     Pudu.Type.Check.Coherence
     Pudu.Type.Check.Derive
     Pudu.Type.Check.Iteration
+    Pudu.Type.Check.Bitwise
     Pudu.Type.Check.Subscript
     Pudu.Type.Check.Safety
     Pudu.Type.Check.Static

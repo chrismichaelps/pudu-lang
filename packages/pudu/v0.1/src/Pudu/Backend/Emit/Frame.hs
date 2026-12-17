@@ -83,7 +83,9 @@ emitFrameUnit form version sources logical = do
       , "  return pudu_report_status;" ]
     kind@(CoreTupleType _) -> Right (shownBox kind)
     kind@(CoreRecordType _ _) -> Right (shownBox kind)
-    kind@(CoreSumType _ _) -> Right (shownBox kind)
+    kind@(CoreSumType _ _)
+      | Just outcome <- resultOutcome (frameModuleLayouts source) kind -> Right (resultBox outcome kind)
+      | otherwise -> Right (shownBox kind)
     kind@(CoreFunctionType _ _) -> Right (shownBox kind)
     kind@(CoreArrayType _) -> Right (shownBox kind)
     kind@(CoreMapType _ _) -> Right (shownBox kind)
@@ -132,6 +134,7 @@ emitFrameUnit form version sources logical = do
         kind@(CoreTupleType _) -> [aggregateNeed "show" kind, "output_report"]
         kind@(CoreRecordType _ _) -> [aggregateNeed "show" kind, "output_report"]
         kind@(CoreSumType _ _) -> [aggregateNeed "show" kind, "output_report"]
+          <> ["output_error" | Just _ <- [resultOutcome (frameModuleLayouts source) kind]]
         kind@(CoreFunctionType _ _) -> [aggregateNeed "show" kind, "output_report"]
         kind@(CoreArrayType _) -> [aggregateNeed "show" kind, "output_report"]
         kind@(CoreMapType _ _) -> [aggregateNeed "show" kind, "output_report"]
@@ -205,8 +208,28 @@ emitFrameUnit form version sources logical = do
       _ -> True
     -- Keep the owned entry value alive until reporting finishes.
     shownBox kind =
-      [ "  pudu_box *pudu_entry = pudu_run_frames(" <> textOfInt entryId' <> ").box;"
-      , "  pudu_text pudu_shown = " <> aggregateHelper "show" kind <> "(pudu_entry);"
+      [ "  pudu_box *pudu_entry = pudu_run_frames(" <> textOfInt entryId' <> ").box;" ]
+        <> shownFrom kind
+    -- A completed `Ok(())` reports nothing; an `Err` is reported on standard
+    -- error and ends the process with status 1.
+    resultBox outcome kind =
+      [ "  pudu_box *pudu_entry = pudu_run_frames(" <> textOfInt entryId' <> ").box;" ]
+        <> concat
+          [ [ "  if (pudu_entry->fields[0].scalar == " <> textOfInt success <> ") {"
+            , "    " <> released kind "pudu_entry"
+            , "    return 0;"
+            , "  }" ]
+          | Just success <- [resultQuiet outcome] ]
+        <> [ "  if (pudu_entry->fields[0].scalar == " <> textOfInt (resultFailure outcome) <> ") {"
+           , "    pudu_text pudu_shown = " <> aggregateHelper "show" kind <> "(pudu_entry);"
+           , "    pudu_text_release(pudu_output_write(2, 1, pudu_shown));"
+           , "    pudu_text_release(pudu_shown);"
+           , "    " <> released kind "pudu_entry"
+           , "    return 1;"
+           , "  }" ]
+        <> shownFrom kind
+    shownFrom kind =
+      [ "  pudu_text pudu_shown = " <> aggregateHelper "show" kind <> "(pudu_entry);"
       , "  int pudu_report_status = pudu_output_report(pudu_shown);"
       , "  pudu_text_release(pudu_shown);"
       , "  " <> released kind "pudu_entry"
@@ -346,3 +369,25 @@ constantRelease cells =
     <> [ "  if (pudu_constants_ready[" <> textOfInt index <> "]) { " <> released kind ("pudu_constants[" <> textOfInt index <> "]." <> cellName kind) <> " pudu_constants_ready[" <> textOfInt index <> "] = 0; }"
        | (index, (_, kind)) <- zip [0 :: Int ..] cells ]
     <> ["}", ""]
+
+{-| Where a `Result` entry's outcomes sit in its layout: the `Ok` position
+    when its one payload is unit, which reports nothing, and the `Err`
+    position, which is reported as a failure. -}
+data ResultOutcome = ResultOutcome
+  { resultQuiet :: Maybe Int
+  , resultFailure :: Int
+  }
+
+resultOutcome :: Map CoreType CoreLayout -> CoreType -> Maybe ResultOutcome
+resultOutcome layouts kind = case Map.lookup kind layouts of
+  Just (CoreSumLayout variants)
+    | map coreVariantName variants == ["Ok", "Err"] -> do
+        let indexed = zip [0 ..] variants
+        failure <- lookup "Err" [ (coreVariantName variant, index) | (index, variant) <- indexed ]
+        Just ResultOutcome
+          { resultQuiet = lookup "Ok" [ (coreVariantName variant, index)
+                                      | (index, variant) <- indexed
+                                      , map snd (coreVariantFields variant) == [CoreUnitType] ]
+          , resultFailure = failure
+          }
+  _ -> Nothing

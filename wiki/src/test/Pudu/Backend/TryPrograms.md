@@ -10,6 +10,8 @@ aliases: [Backend Try Programs]
 Exports trySuccessPrograms (label, source, expected stdout) and
 tryRefusalPrograms (label, source).
 
+The case that uses `?` directly in the entry moved to `outputFailurePrograms` in [[Backend Output Programs]], because a failure returned from the entry is now a failing run with its error on standard error and status 1 (#1245).
+
 Resolved Grill Log: chained `?` across functions with different success
 types, `?` on Option with effects before and after it, `?` inside a loop and
 inside operator and call arguments (showing what runs before the return), and

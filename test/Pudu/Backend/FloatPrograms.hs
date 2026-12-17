@@ -93,8 +93,8 @@ floatRefusalPrograms =
   [ (label <> " refuses at run time", program
       [ "fn main() {", "  print(\"start\")", "  let x = " <> expression, "  print(display(x))", "}" ])
   | (label, expression) <-
-      [ ("float remainder", "1.5 % 2.0"), ("float bit and", "1.5 & 2.0"), ("float bit or", "1.5 | 2.0")
-      , ("float xor", "1.5 ^ 2.0"), ("float wrapping add", "1.5 &+ 2.0"), ("float saturating multiply", "1.5 *| 2.0")
+      [ ("float remainder", "1.5 % 2.0")
+      , ("float wrapping add", "1.5 &+ 2.0"), ("float saturating multiply", "1.5 *| 2.0")
       , ("float shift", "1.5 << 2"), ("float complement", "~1.5"), ("float32 remainder", "1.5f32 % 2.0f32") ]
   ] <>
   [ ("float operands finish before unsupported operators fail", program

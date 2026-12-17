@@ -234,12 +234,31 @@ comptime_for_expr = "comptime", "for", lower_ident, ":", type_ref, "in", express
 
 ## Expression Grammar and Precedence
 
-From tightest to loosest: postfix calls/index/member/`?`/`.await`; unary `! - & &mut ~ *`; multiplicative `* / % &* *|`; additive `+ - &+ &- +| -|`; shift and bitwise AND `<< >> &`; range and bitwise XOR `.. ..= ^`; comparison `< <= > >= in`; equality `== !=`; boolean `&&`; boolean `||` and bitwise OR `|`; assignment; control expressions.
+Operators bind in the following order, from the tightest level at the top to the loosest at the bottom. Binary levels carry a number that the parser names in its precedence table.
+
+| Level | Operators | Associativity |
+| --- | --- | --- |
+| postfix | calls, indexing, member access, `?`, `.await` | left |
+| prefix | `! - & &mut ~ *` | prefix |
+| 11 | `*` `/` `%` `&*` `*\|` | left |
+| 10 | `+` `-` `&+` `&-` `+\|` `-\|` | left |
+| 9 | `<<` `>>` | left |
+| 8 | `&` | left |
+| 7 | `^` | left |
+| 6 | `\|` | left |
+| 5 | `..` `..=` (a range never chains) | none |
+| 4 | `<` `<=` `>` `>=` `in` | none (does not chain) |
+| 3 | `==` `!=` | none (does not chain) |
+| 2 | `&&` | left |
+| 1 | `\|\|` | left |
+| 0 | `=` | right |
+
+Bitwise operators sit above the comparisons, so `1 | 2 == 3` is `(1 | 2) == 3`, and `a || b | c` is `a || (b | c)`. Comparisons do not chain: a second comparison on the same line, as in `a < b < c`, `a == b == c`, or `a < b in c`, is refused with `E1076`, whose help says to join the comparisons with `&&` or to parenthesize one of them. Bitwise operators combine the bits of two integers of one type; any other operand, including `Bool`, is `E3119`, whose help names the logical operator to write instead.
 
 - A range is not an operator on two values but a form with two optional ends, so it sits at its band rather than in the binary table: `0..n + 1` runs to `n + 1` and `x in 0..n` compares the range. Whether an end is written is decided by the token that follows, and only a token that could begin an expression is read as one — which is what lets `items[2..]` read the bracket as the range ending. `..` and `..=` have a prefix form, so a line beginning with one starts a statement rather than continuing the line above, exactly as `-`, `&`, and `*` do.
-- **Indexing takes one or more comma-separated indices**: `a[i]`, `a[i, j]`, `a[i, j, k, ...]`, with no limit on the count and no trailing comma. `a[i, j]` is one indexing with two indices and is distinct from `a[i][j]`, which indexes twice. Built-in arrays, strings and tuples take one index (`E3115`). Any other type is indexed through its `index` member from `Std.Index.Index[K, V]` and assigned through `setIndex` from `Std.Index.IndexMut[K, V]`; both traits are visible without an import. The indices form the key: an array of them when `K` is `Array[I]`, otherwise the one index itself, or a tuple of exactly as many as `K` has members (`E3116`). The target runs first, then the indices left to right, then an assigned value. An element read through `index` is a copy: it may be replaced whole, but a part of it may not be assigned or lent (`E3117`); a type without `setIndex` cannot be assigned through `[]` (`E3118`) (#534).
+- **Indexing takes one or more comma-separated indices**: `a[i]`, `a[i, j]`, `a[i, j, k, ...]`, with no limit on the count and no trailing comma. `a[i, j]` is one indexing with two indices and is distinct from `a[i][j]`, which indexes twice. Built-in arrays, strings and tuples take one index (`E3115`). Any other type is indexed through its `index` member from `Std.Index.Index[K, V]` and assigned through `setIndex` from `Std.Index.IndexMut[K, V]`; indexing with `[]` on such a type needs no import, but naming the traits (for example to write `impl Index[K, V] for T` or a bound `T: Index[K, V]`) needs `import Std.Index {Index, IndexMut}`; without it the name is `E2011`, an unresolved type name. The indices form the key: an array of them when `K` is `Array[I]`, otherwise the one index itself, or a tuple of exactly as many as `K` has members (`E3116`). The target runs first, then the indices left to right, then an assigned value. An element read through `index` is a copy: it may be replaced whole, but a part of it may not be assigned or lent (`E3117`); a type without `setIndex` cannot be assigned through `[]` (`E3118`) (#534).
 
-- Assignment is right-associative. Every other admitted binary band is left-associative; semantic typing rejects operator chains whose intermediate result cannot serve as the next operand.
+- Assignment is right-associative. The arithmetic, shift, bitwise and boolean levels are left-associative; ranges and comparisons never chain, and the parser refuses a second operator from the same comparison level (`E1076`). Semantic typing rejects operator chains whose intermediate result cannot serve as the next operand.
 - Assignment is a statement-like expression of type `()` and requires a mutable place.
 - Function calls evaluate callee then arguments left-to-right.
 - Blocks evaluate statements left-to-right and yield the final unterminated expression. Without one, a final direct control transfer yields `Never`; any fallthrough ending yields `()`.

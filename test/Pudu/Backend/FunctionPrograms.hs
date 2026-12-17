@@ -314,10 +314,10 @@ functionRefusalPrograms = operatorRefusals <>
 operatorRefusals :: [(String, Text)]
 operatorRefusals =
   [ ("unit operator " <> Text.unpack operator, fault ("() " <> operator <> " ()"))
-  | operator <- ["+", "-", "*", "/", "%", "<", "<=", ">", ">=", "&", "|", "^", "&+", "+|"]
+  | operator <- ["+", "-", "*", "/", "%", "<", "<=", ">", ">=", "&+", "+|"]
   ] <>
   [ ("Boolean operator " <> Text.unpack operator, fault ("true " <> operator <> " false"))
-  | operator <- ["+", "-", "*", "/", "%", "&", "|", "^", "&+", "+|"]
+  | operator <- ["+", "-", "*", "/", "%", "&+", "+|"]
   ] <>
   [ ("unary or shift " <> Text.unpack expression, fault expression)
   | expression <- ["-()", "-true", "~()", "~false", "() << 1", "true << 1"]

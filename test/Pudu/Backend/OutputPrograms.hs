@@ -1,6 +1,6 @@
 {-| @Test.Backend.OutputPrograms — output results remain ordinary values. -}
 module Pudu.Backend.OutputPrograms
-  ( outputSuccessPrograms, outputStreamPrograms, outputRefusalPrograms ) where
+  ( outputSuccessPrograms, outputStreamPrograms, outputFailurePrograms, outputRefusalPrograms ) where
 
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -38,10 +38,16 @@ outputSuccessPrograms =
     , "body\nOk(())\nassigned\nOk(())\n")
   , ("a trailing output Result is the entry result", program
       ["fn main() -> Result[(), Str] { print(\"entry\") }"]
-    , "entry\nOk(())\n")
+    , "entry\n")
   , ("an explicit output Result is the entry result", program
       ["fn main() -> Result[(), Str] { return printPart(\"entry:\") }"]
-    , "entry:Ok(())\n")
+    , "entry:")
+  , ("an entry whose last statement prints reports nothing more", program
+      ["fn main() {", "  print(\"first\")", "  print(\"second\")", "}"]
+    , "first\nsecond\n")
+  , ("an entry Result carrying a value is still reported", program
+      ["fn main() -> Result[Int, Str] { Ok(3) }"]
+    , "Ok(3)\n")
   , ("a large Str entry crosses the report buffer without losing ownership", program
       ["fn main() -> Str { \"x\".repeat(20000) }"]
     , "\"" <> Text.replicate 20000 "x" <> "\"\n")
@@ -61,6 +67,29 @@ outputStreamPrograms =
       , "  print(show(errorPart) + \" \" + show(errorLine))"
       , "  return 0", "}" ]
     , "out:é\0\nOk(()) Ok(())\n", "err:é\0\n")
+  ]
+
+{-| Entries that end in `Err`: standard output keeps what was printed, the
+    error is reported on standard error, and the exit status is 1. -}
+outputFailurePrograms :: [(String, Text, Text, Text)]
+outputFailurePrograms =
+  [ ("a failed entry Result is reported on standard error", program
+      ["fn main() -> Result[(), Str] { Err(\"refused\") }"]
+    , "", "Err(\"refused\")\n")
+  , ("a failed entry keeps the output printed before it", program
+      [ "fn main() -> Result[(), Str] {", "  print(\"partial\")?", "  Err(\"refused\")", "}" ]
+    , "partial\n", "Err(\"refused\")\n")
+  , ("? in the entry ends it with the failure it returned", program
+      [ "fn parse(text: Str) -> Result[Int, Str] {"
+      , "  if text == \"bad\" { return Err(\"cannot read \" + text) }"
+      , "  Ok(text.length())", "}"
+      , "fn main() -> Result[Int, Str] {"
+      , "  let n = parse(\"xyz\")?", "  print(display(n))"
+      , "  let m = parse(\"bad\")?", "  print(\"never\")", "  Ok(m)", "}" ]
+    , "3\n", "Err(\"cannot read bad\")\n")
+  , ("a failed entry whose success carries a value is reported on standard error", program
+      ["fn main() -> Result[Int, Str] { Err(\"no value\") }"]
+    , "", "Err(\"no value\")\n")
   ]
 
 outputRefusalPrograms :: [(String, Text)]
