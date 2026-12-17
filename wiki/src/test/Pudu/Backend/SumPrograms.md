@@ -39,6 +39,10 @@ body and a `while let` subject.
 
 [[Backend Native Tests]] · [[Backend Text Leak Tests]] · [[Native Emission Coverage]] · [[src/_MOC]]
 
+## Result entry success
+
+The "of a result" case answers `Ok(3)`, so it remains a success case: the value prints on standard output with status 0. A failing answer would now go to standard error with status 1 and belongs to the failure corpora (#1245).
+
 ## Refutable binding coverage
 
 Resolved Grill Log: add hand-written expected outputs for a subject evaluated

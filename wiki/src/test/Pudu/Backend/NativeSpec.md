@@ -32,6 +32,8 @@ compiling, with no recursive-emitter fallback or relaxed oracle comparison.
 
 ## Regex conformance (#1233)
 
+The interpreter mirror `isIntOrUnit` treats a completed `Ok(())` entry as nothing to report, matching the native entry tail in [[Backend Frame Program]]; `Err` and non-unit `Ok` values are still reported.
+
 The native regex program answers as the interpreter does: [[Uses Regex]] runs through both evaluators and the compiled executable must match the interpreter on all 36 cases, including the find-all cases that advance past empty matches and the non-ASCII capture offsets.
 
 ## Entry defaults
@@ -110,6 +112,7 @@ coordinator.
 
 ## Grill Log
 
+- **Q:** Why does the interpreter mirror `isIntOrUnit` accept a completed `Ok(())` as silent? **A:** The native entry tail prints nothing for it, so the mirror must agree or parity fails on a healthy program; `Err` and non-unit `Ok` remain reported.
 - **Q:** How are programs of several modules tested? **A:** `conformanceWith` writes each module beside `Main.pudu`, and every program, one module or many, is built through whole-program lowering (#539).
 
 Foreign calls are compared with the interpreter's bridge in two properties: [[Backend Foreign Programs]] success programs and E7015 refusals (#850).
@@ -195,6 +198,12 @@ The full gate and multi-module corpus remain intact.
 ## Output Results (#566)
 
 Resolved Grill Log: Register output success/refusal properties using Backend Output Programs. Capture stderr along with stdout for the interpreter, then append rendered runtime diagnostics, preserving healthy source stderr as observed native output.
+
+## Failing output entries (#1245)
+
+Register `testOutputFailures` over `outputFailurePrograms` in [[Backend Output Programs]], expecting exit status 1 with the rendered `Err` on standard error. The interpreter oracle treats an `Err` entry as stderr text plus status 1, matching the native entry tail. Resolved Grill Log: an `Err` from `main` is a failure, so native and interpreter runs must agree on status 1 and must not print it on standard output.
+
+The native async entry follows the same contract. The property "native async entries that fail report on standard error as the interpreter does" runs `hostFailurePrograms` and `shapeFailurePrograms`, comparing standard output, standard error and status 1 with the interpreter for each program.
 
 ## Expression bodies (#567)
 

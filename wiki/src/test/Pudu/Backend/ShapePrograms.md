@@ -7,7 +7,12 @@ aliases: [Backend Shape Programs]
 ---
 # Backend Shape Programs
 
-Exports shapeSuccessPrograms and shapeModulePrograms.
+Exports shapeSuccessPrograms, shapeFailurePrograms and shapeModulePrograms.
+
+`shapeFailurePrograms` has the same (label, source, expected stdout, expected
+stderr) shape as the host failure corpus. Its one program, "scope joins keep the
+selected native error and skip the remaining body", expects status 1 and the
+selected error on standard error, and no output from the body after the join.
 
 Resolved Grill Log: a record of aliases holding a function, called through its
 field; a trait method of a field's name winning over the field, with and
@@ -18,6 +23,7 @@ module's aliases; and assignments as match-arm, `if let` and binding values.
 ## Grill Log
 
 - **Q:** Why call a function held in a record through its alias? **A:** The call must dispatch through the alias to the same function, so the program checks that call path.
+- **Q:** Why does the scope-join program sit in a failure list? **A:** Its async entry answers a failure, so the native and interpreter runs must agree on standard error and status 1 rather than on a printed success (#1245).
 - **Q:** Why check the ordering of shapes? **A:** Shapes order by their structure rather than their names, so the set's printed output is compared.
 
 ## Referenced by
