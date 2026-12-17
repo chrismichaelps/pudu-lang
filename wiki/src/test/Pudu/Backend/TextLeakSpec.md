@@ -41,6 +41,14 @@ against about 24,000 when each write copies the array.
 - **Q:** Why share one source builder between the two field-write properties?
   **A:** The plain and the loaned case must differ only in whether the record passes through a `&mut` parameter, so their budgets compare like with like.
 
+## Failing entries (#1245)
+
+The property "native entries that fail release every allocation" runs
+`outputFailurePrograms`, `hostFailurePrograms` and `shapeFailurePrograms` under
+the counting harness, with the expected exit status 1. A failing entry must
+still release every block it opened before the error is written, so the live
+count returns to zero.
+
 ## Library mode
 
 `testLibraryLeaks` writes Main.pudu to the temp directory and loads it with
