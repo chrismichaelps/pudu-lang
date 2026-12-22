@@ -40,11 +40,12 @@ suggestionsFor :: CompletionSource -> Session -> Text -> IO Suggestions
 - The argument of `:type` and `:time` completes as an expression.
 - The name after `import` and the argument of `:browse` complete from the module catalog ([[Lsp Module Catalog]]), so every module an import can reach is offered.
 - Elsewhere the engine's answer is joined with the session's name pool from [[Repl Complete]].
+- Quoted text offers nothing. [[Lsp Quotation]] finds whether the cursor stands in a string; an interpolation's hole completes as the expression in it, read from the assembled buffer.
 - Commands, `:show` topics, `:set` flags and filename positions are not decided here; they remain with [[Repl Complete]], which needs no compiler to answer them.
 
 ### Linkage
 
-- **Requires:** [[Repl Complete]], [[Repl Session]], [[Lsp Completion]], [[Lsp Analysis]], [[Lsp Module Catalog]].
+- **Requires:** [[Repl Complete]], [[Repl Session]], [[Lsp Completion]], [[Lsp Analysis]], [[Lsp Module Catalog]], [[Lsp Quotation]].
 - **Consumed by:** [[Pudu REPL]].
 - **Verified by:** [[Repl Suggest Spec]].
 
@@ -61,7 +62,7 @@ Classify the line before the cursor by the unfinished entry it ends. Where the p
 ## Edge Cases
 
 - At a continuation prompt only the current line is seen, so names bound on earlier lines of the same unfinished entry are not offered.
-- A word that matches nothing yields an empty suggestion list and an empty replacement word.
+- A word that matches nothing yields an empty suggestion list and the typed word as the replaced word.
 
 ## Depth
 

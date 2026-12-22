@@ -31,8 +31,9 @@ import Pudu.Lsp.Json (Json (..), lookupField, textOf)
 import Pudu.Lsp.MethodOwner (declaredOn, receiverOwners)
 import Pudu.Lsp.PatternCompletion (PatternCandidate (..), patternCandidates)
 import Pudu.Lsp.Protocol (positionOf)
+import Pudu.Lsp.Quotation (Quotation (..), quotationAt, unquoted)
 import Pudu.Lsp.Receiver (MemberSite (..), memberSiteAt, receiverType)
-import Pudu.Lsp.Repair (Repair (..), closedPrefix, closedPrefixWith, elsewhereBlanked, lineBounds, mostComplete, withoutRange)
+import Pudu.Lsp.Repair (Repair (..), aloneOnLine, closedPrefix, closedPrefixWith, elsewhereBlanked, lineBounds, mostComplete, withoutRange)
 import Pudu.Lsp.Shapes (RecordShape (..), renderTypeSyntaxUnfolding, syntheticRecords, unfoldSyntheticInText)
 import Pudu.Lsp.SignatureHelp (activeParamInfo, findCall)
 import Pudu.Semantic.Prelude (wiredInTypeNames)
@@ -230,10 +231,19 @@ distinctItems = go Set.empty
 completionRepaired :: (Text -> IO Analysis) -> IO [Text] -> Documents -> Json -> IO Json
 completionRepaired analyse modules documents parameters = case located documents parameters of
   Nothing -> pure (completionAt documents parameters)
-  Just (value, offset)
+  Just (value, offset) | SuppressedContext <- syntaxContext value offset -> pure (JsonArray [])
+  -- Text holds no name; an interpolation completes as the expression in it.
+  Just (value, offset) -> case quotationAt (analysisText value) offset of
+    Just QuotedText -> pure (JsonArray [])
+    Just (QuotedHole quote hole) -> do
+      bare <- analyse (unquoted (analysisText value) quote hole offset)
+      completeAt bare offset
+    Nothing -> completeAt value offset
+ where
+  completeAt value offset
     | Just typed <- triggeredBy parameters
     , typed `elem` ["{", ",", "("]
-    , not (listsNames (syntaxContext value offset)) ->
+    , not (listsNames (syntaxContext value offset)) =
         if typed `elem` ["(", ","] && isJust (findCall (analysisTokens value) (analysisText value) offset)
           then do
             -- Inside a call, only auto-popup crisp type/borrow-matched arguments
@@ -241,18 +251,17 @@ completionRepaired analyse modules documents parameters = case located documents
             let smart = smartCallCompletions value value offset offset
             pure (JsonArray (inOrder smart))
           else pure (JsonArray [])
-  Just (value, offset) -> case syntaxContext value offset of
-    ImportContext site@(ImportSelection path _) -> do
-      -- The document does not parse while a selection is written, so its
-      -- program never reached the module; a two-line program that imports
-      -- it does.
-      probe <- analyse ("module ImportProbe\nimport " <> path <> "\n")
-      pure (JsonArray (importCompletions [] value probe offset site))
-    ImportContext site -> do
-      catalog <- modules
-      pure (JsonArray (importCompletions catalog value value offset site))
-    context -> repaired value offset context
- where
+    | otherwise = case syntaxContext value offset of
+        ImportContext site@(ImportSelection path _) -> do
+          -- The document does not parse while a selection is written, so its
+          -- program never reached the module; a two-line program that imports
+          -- it does.
+          probe <- analyse ("module ImportProbe\nimport " <> path <> "\n")
+          pure (JsonArray (importCompletions [] value probe offset site))
+        ImportContext site -> do
+          catalog <- modules
+          pure (JsonArray (importCompletions catalog value value offset site))
+        context -> repaired value offset context
   complete written (known, agrees) offset = completionFrom [] written known agrees offset
   repaired value offset context =
     let content = analysisText value
@@ -266,7 +275,7 @@ completionRepaired analyse modules documents parameters = case located documents
           Just blanked -> [Repair blanked offset, finish blanked]
           Nothing -> []
      in case (memberSiteAt tokens offset, context) of
-          (Just site@(MemberSite dotOffset _), _)
+          (Just site@(MemberSite dotOffset receiver), _)
             | typesReceiver value -> pure (complete value (value, offset) offset)
             | otherwise ->
                 attempt typesReceiver
@@ -274,6 +283,7 @@ completionRepaired analyse modules documents parameters = case located documents
                     , Repair (Text.take dotOffset content <> Text.drop lineEnd content) dotOffset
                     , closedPrefix tokens content dotOffset
                     ]
+                      <> aloneOnLine tokens content receiver
                       <> elsewhere (\blanked -> closedPrefix tokens blanked dotOffset)
                   )
            where

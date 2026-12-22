@@ -15,6 +15,8 @@ suggestProperties =
   , ("Tab offers a record's fields and an implementation's methods", testRecords)
   , ("Tab offers names, modules and an imported module's exports", testNames)
   , ("Tab offers nothing for a receiver with no known type", testUnknown)
+  , ("Tab completes an interpolation's expression and nothing in quoted text", testQuoted)
+  , ("Tab offers a receiver's members in a construct not yet finished", testUnfinished)
   ]
 
 after :: [Text] -> IO Session
@@ -91,4 +93,33 @@ testUnknown = do
     [ exactly session "nowhere." []
     , exactly session ".len" []
     , exactly session "xs.zzz" []
+    ]
+
+testQuoted :: IO Property
+testQuoted = do
+  session <- after ["let xs = [1, 2, 4]"]
+  conjoin <$> sequence
+    [ exactly session "print(\"total {xs.le" ["length"]
+    , offers session "print(\"total {xs." "" ["join", "length"]
+    , exactly session "\"{xs.le" ["length"]
+    , exactly session "\"{xs.length()} of {xs.jo" ["join"]
+    , exactly session "\"{xs.reverse().jo" ["join"]
+    , exactly session "\"{\"-\".toUp" ["toUpper"]
+    , exactly session "print('\"', xs.jo" ["join"]
+    , exactly session ":type \"{xs.jo" ["join"]
+    , exactly session "\"xs.le" []
+    , exactly session "\"see xs.wh" []
+    , exactly session "print(\"wh" []
+    , exactly session "\"a \\\"xs.le" []
+    , exactly session "\"\\{xs.le" []
+    , exactly session "\"{xs.length()} xs.le" []
+    , exactly session "xs.length() // xs.le" []
+    ]
+
+testUnfinished :: IO Property
+testUnfinished = do
+  session <- after ["let xs = [1, 2, 4]", "let ready = Some(true)"]
+  conjoin <$> sequence
+    [ exactly session (before <> "xs.jo") ["join"]
+    | before <- ["(", "let t = (", "if ", "match ", "for x in ", "while ", "if ready.isSome() && ", "[1, "]
     ]

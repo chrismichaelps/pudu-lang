@@ -19,6 +19,8 @@ Tests for the REPL's Tab completion of program entries through [[Repl Suggest]].
 - a record's fields and an implementation's methods are offered as members
 - names, modules, and an imported module's exports are offered where an entry names them
 - nothing is offered for a receiver with no known type
+- Tab completes an interpolation's expression and nothing in quoted text
+- Tab offers a receiver's members in a construct not yet finished
 
 Exports the listed test functions.
 

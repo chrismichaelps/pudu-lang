@@ -14,6 +14,7 @@ import Pudu.Lsp.Feature (positionAt)
 import Pudu.Lsp.Json (Json (..), lookupField, textOf)
 import Pudu.Lsp.ModuleCatalog (moduleCatalog)
 import Pudu.Lsp.Protocol (positionJson)
+import Pudu.Lsp.Quotation (Quotation (..), quotationAt)
 import Pudu.Repl.Command (Command (..), Entry (..), parseEntry)
 import Pudu.Repl.Complete (CompletionSource, completionsFor, isNameCharacter)
 import Pudu.Repl.Session (LoadedModule (..), Session (..), entryBuffer)
@@ -40,6 +41,7 @@ suggestionsFor source session line = case wantedBy line of
   WantsModule -> do
     root <- sessionRoot session
     offered lineWord <$> moduleCatalog root
+  WantsExpression entry | Just QuotedText <- quotationAt entry (Text.length entry) -> pure (offered "" [])
   WantsExpression entry -> do
     let member = Text.takeWhileEnd isMemberCharacter entry
         beforeMember = Text.stripEnd (Text.dropEnd (Text.length member) entry)
