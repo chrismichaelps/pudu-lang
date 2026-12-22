@@ -5,6 +5,16 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Release 0.1.5 (#1250)
+
+- The compiler and the test package are 0.1.5.
+- `packages/pudu/v0.1/release-notes/0.1.5.md` records the release.
+- The download page offers the 0.1.5 pre-release archives and checksums, and the site was built with 0.1.5 and its musl runtime pack and deployed to https://www.pudu-lang.org.
+- The README, the website version copy and the API catalogue name 0.1.5.
+- The release branch carries main's 0.1.4 release edits, native playground runs (#1129) and package catalogue dependencies (#1131) back into dev's history.
+- The website library page gains a Native systems section for the layered systems modules (Std.Os, Std.C, Std.Posix and the platform families beneath them), so every library module has a section.
+- The website suite expects the larger List module: its List-module search checks now expect 107 `Std.List` declarations.
+
 ## Unreleased — Documentation examples rewritten
 
 - Every documentation chapter's examples are rewritten as named, documented constants and labelled output in an academic style, each followed by the output it prints.
@@ -331,6 +341,8 @@ tags: [changelog]
 - `PUDU_PLAYGROUND_NATIVE` (`on`/`off`, default `off`) decides whether the site offers the native control; wrong values fail startup beside the other wrong settings. [[website Config]] · [[website View Playground]]
 - `deploy/playground-runner.Dockerfile` carries a C compiler so the bubblewrap runner can honour the mode. website playground suite
 - Merged as #1130 and deployed to production on 2026-12-05; the deployment's function is `confined` and leaves `PUDU_PLAYGROUND_NATIVE` off, so the live site carries the code without offering the control. Playground Native Runs
+- `deploy/playground-runner.Dockerfile` carries a C compiler so the bubblewrap runner can honour the mode. [[website playground suite]]
+- Merged as #1130 and deployed to production on 2026-12-05; the deployment's function is `confined` and leaves `PUDU_PLAYGROUND_NATIVE` off, so the live site carries the code without offering the control. [[Playground Native Runs]]
 
 ## 2026-12-05 — Package catalogues install their dependencies
 
