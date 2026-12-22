@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Header breaks and token characters checked in one step (#1287)
+
+- `Std.Http.Safe` searches a header name or value for carriage return, line feed and the zero character in one step, through `HEADER_BREAKS`, and refuses each the same way as before. See [[Std Http Safe]].
+- `Std.Http.Message` holds a token to one text of its characters, `TOKEN_CHARACTERS`, so `isToken` is one span test. Header names and request methods accept and refuse the same characters as before. See [[Std Http Message]].
+- The `UsesGuard` fixture gains header cases for breaks at each position, allowed spaces and multi-byte characters, empty names and values, token characters, and refused separators. See [[Uses Guard]]. refs #1287
+
 ## Unreleased — Documentation examples rewritten
 
 - Every documentation chapter's examples are rewritten as named, documented constants and labelled output in an academic style, each followed by the output it prints.
