@@ -93,6 +93,9 @@ module Pudu.Type.Env
   , rigidBoundsOf
   , rigidSatisfies
   , takeObligations
+  , MemberWait (..)
+  , addMemberWait
+  , takeMemberWaits
   , TraitObligation (..)
   , ObligationKind (..)
   , warn
@@ -239,6 +242,17 @@ schemeOf binding = case binding of
     The checker keeps its own name frames rather than reusing the resolver's
     symbol table: the two phases walk the same tree in the same order, and a
     shared resolved representation is the slice that removes this duplication. -}
+{-| A member read on a value whose type is still open. `waitReceiver` is the span
+    of the value when the member is called, and `waitResult` the type the use of
+    the member has been given meanwhile. -}
+data MemberWait = MemberWait
+  { waitSpan :: !Span
+  , waitReceiver :: !(Maybe Span)
+  , waitType :: !Type
+  , waitMember :: !Text
+  , waitResult :: !Type
+  }
+
 data CheckerState = CheckerState
   { stateNext :: !Int
   , stateSubstitution :: !(IntMap Type)
@@ -288,6 +302,8 @@ data CheckerState = CheckerState
       the previous setting on exit. -}
   , stateInDeriveChecking :: !Bool
   , stateObligations :: ![TraitObligation]
+  {-| Members whose receiver was open when they were read, latest first. -}
+  , stateMemberWaits :: ![MemberWait]
   , stateIntegerLiterals :: ![IntegerConstraint]
   , stateIntegerKinds :: ![(Span, Text)]
   , stateRigidBounds :: !(Map Text [Type])
@@ -487,6 +503,7 @@ initialState =
     , stateInComptime = False
     , stateInDeriveChecking = False
     , stateObligations = []
+    , stateMemberWaits = []
     , stateIntegerLiterals = []
     , stateIntegerKinds = []
     , stateRigidBounds = Map.empty
@@ -1116,6 +1133,12 @@ queueObligation :: ObligationKind -> Span -> Type -> Type -> Checker ()
 queueObligation kind spanValue typeValue traitText =
   Checker $ \state ->
     ((), state{stateObligations = TraitObligation kind spanValue typeValue traitText : stateObligations state})
+
+addMemberWait :: MemberWait -> Checker ()
+addMemberWait wait = Checker $ \state -> ((), state{stateMemberWaits = wait : stateMemberWaits state})
+
+takeMemberWaits :: Checker [MemberWait]
+takeMemberWaits = Checker $ \state -> (reverse (stateMemberWaits state), state{stateMemberWaits = []})
 
 takeObligations :: Checker [TraitObligation]
 takeObligations =

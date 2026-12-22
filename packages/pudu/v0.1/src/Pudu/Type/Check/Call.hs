@@ -41,7 +41,7 @@ import Pudu.Type.Env
 import Pudu.Type.Check.Rule
   ( instantiateWith
   , instantiate
-  , memberType
+  , calledMemberType
   , qualifiedMemberType
   , localValueHead
   )
@@ -110,7 +110,7 @@ checkCalleeLending checker declared rigid located@(Located calleeSpan expression
               again, and each call in a chain would double the work and the
               diagnostics of every call before it. -}
           Nothing -> do
-            found <- memberType calleeSpan targetType (locatedValue member)
+            found <- calledMemberType (Just (locatedSpan target)) calleeSpan targetType (locatedValue member)
             resolvedMember <- zonk found
             recordExpression calleeSpan resolvedMember
             pure (found, Nothing)

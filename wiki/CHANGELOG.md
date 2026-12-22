@@ -5,6 +5,12 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Members are checked once their receiver's type is known (#1255, #1256)
+
+- A member read on a value whose type is still open waits for that type and is then checked as an immediate lookup would check it. A member whose type never settles is `E3120` at the end of its declaration.
+- A function literal passed to a call takes its unwritten parameter types from the callee's declared input types, so `ws.map(fn(w) => w.length())` knows `w` is `Str`.
+- `join` requires `Str` elements or `dynamic` elements. A `dynamic` element is accepted because it may hold text; if it does not hold text at run time, `join` stops with `E7001`. Any other element type, an empty array of a non-text type included, is `E3121`, whose help is to write `.map(fn(each) => each.toText())` first. A program that joined an empty array of a non-text type is now refused.
+
 ## Unreleased — Documentation examples rewritten
 
 - Every documentation chapter's examples are rewritten as named, documented constants and labelled output in an academic style, each followed by the output it prints.

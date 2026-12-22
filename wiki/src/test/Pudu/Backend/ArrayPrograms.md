@@ -37,10 +37,12 @@ index that reassigns the source to check the retained receiver snapshot.
 
 ## Join and unary failures (#956)
 
-Exercise direct and bound joins over empty typed arrays, and fail after both
-operands finish for nonempty non-text arrays. A unit member receives the same
-diagnostic as any other invalid member. Dynamic members join when they all
-hold text and refuse when a member holds another implementation.
+Exercise direct and bound joins over empty typed arrays. Dynamic members join
+when they all hold text and refuse when a member holds another implementation,
+failing after both operands finish. The join programs use arrays of `dynamic`
+elements, because the checker refuses every other non-text element type before
+a program runs, so those cases never reach the runtime. The unit-member program
+is removed for the same reason.
 An array unary refusal also preserves
 its operand output.
 

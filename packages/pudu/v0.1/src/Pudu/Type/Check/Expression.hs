@@ -19,7 +19,7 @@ import Pudu.Frontend.Syntax.Tree
   ( Block (..)
   , ComptimeFor (..)
   , Constraint (..)
-  , Expression (..)
+  , Expression (..), Function
   , Parameter
   )
 import Data.List.NonEmpty (NonEmpty (..))
@@ -92,7 +92,9 @@ import Pudu.Type.Check.Rule
   , unaryType
   )
 import Pudu.Type.Check.Propagation (reportRedundantPropagation)
+import Pudu.Type.Check.Argument (checkArguments)
 import Pudu.Type.Check.Attribute (checkAttributeRead)
+import Pudu.Type.Check.Deferred (settleMembers)
 import Pudu.Type.Check.Static (checkStaticArguments)
 import Pudu.Type.Check.Place
   ( admitLending
@@ -209,6 +211,24 @@ callbackGroupInput names at actual = do
       (Just ("supply " <> Text.intercalate ", " names))
     pure ErrorType
 
+functionLiteral
+  :: CheckSurroundings -> DeclaredTypes -> [(Text, Int)] -> [Type] -> Function -> Checker Type
+functionLiteral around declared rigid =
+  lambdaType
+    (aroundParameter around declared rigid)
+    (aroundBlock around declared rigid)
+    (checkExpression around declared rigid)
+    declared
+    rigid
+
+{-| A function literal checked with the input types its context gives. -}
+literalAgainst
+  :: CheckSurroundings -> DeclaredTypes -> [(Text, Int)] -> [Type] -> Span -> Function -> Checker Type
+literalAgainst around declared rigid given at value = do
+  typeValue <- functionLiteral around declared rigid given value
+  recordExpression at =<< zonk typeValue
+  pure typeValue
+
 inferExpression
   :: CheckSurroundings -> DeclaredTypes -> [(Text, Int)] -> Span -> Expression -> Checker Type
 inferExpression around declared rigid spanValue expression = case expression of
@@ -261,9 +281,10 @@ inferExpression around declared rigid spanValue expression = case expression of
             checkBuildCall (checkExpression around) declared rigid spanValue shape callback
           _ -> do
             let nullable = nullableLoanInputs calleeType
-            argumentTypes <- if null nullable
-              then mapM (checkExpression around declared rigid) arguments
-              else mapM (checkNullableArgument around declared rigid nullable) (zip [0 ..] arguments)
+            argumentTypes <- checkArguments
+              (checkNullableArgument around declared rigid nullable)
+              (literalAgainst around declared rigid)
+              calleeType arguments
             case (callbackRecordMembers calleeType, arguments, argumentTypes) of
               (Just members, [argument], [actual]) -> do
                 handlers <- callbackGroupInput members (locatedSpan argument) actual
@@ -357,14 +378,7 @@ inferExpression around declared rigid spanValue expression = case expression of
         report "E3090" spanValue "a compile-time loop outside a derive needs derive instantiation"
           (Just "move the loop into a derive definition")
         pure ErrorType
-  LambdaExpression value ->
-    lambdaType
-      (aroundParameter around declared rigid)
-      (aroundBlock around declared rigid)
-      (checkExpression around declared rigid)
-      declared
-      rigid
-      value
+  LambdaExpression value -> functionLiteral around declared rigid [] value
   ScopeExpression body -> do
     (asynchronous, _) <- enclosingFunctionType selfName
     unless asynchronous $
@@ -574,6 +588,7 @@ checkComptimeLoop around declared rigid (Located _ loop) = do
     recordExpression (locatedSpan (comptimeForElement loop)) element
     bindName (locatedValue (comptimeForElement loop)) (monotype element)
     _ <- aroundBlock around declared rigidHere (comptimeForBody loop)
+    settleMembers
     dischargeObligations
     pure ()
   pure UnitTypeValue

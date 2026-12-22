@@ -16,7 +16,7 @@ import Pudu.Frontend.Syntax.Tree
   , Function (..)
   , FunctionBody (..)
   , MatchArm (..)
-  , Parameter
+  , Parameter (..)
   )
 import Pudu.Source (Span)
 import Pudu.Type.Env
@@ -89,18 +89,25 @@ checkArms checkExpr declared rigid spanValue subjectType arms = case arms of
 
     The literal is checked exactly like a declaration's body — its parameters
     bound, its result unified with what the body produced — and answers with the
-    function type a caller sees. -}
+    function type a caller sees. `given` holds the input types its context
+    states, which a parameter without a written type takes. -}
 lambdaType
   :: (Located Parameter -> Checker Type)
   -> (Located Block -> Checker Type)
   -> (Located Expression -> Checker Type)
   -> DeclaredTypes
   -> [(Text, Int)]
+  -> [Type]
   -> Function
   -> Checker Type
-lambdaType checkParam checkBlock checkExpr declared rigid value =
+lambdaType checkParam checkBlock checkExpr declared rigid given value =
   withoutLoops $ insideClosure $ inTypeScopeWith $ do
     inputs <- mapM checkParam (functionParameters value)
+    sequence_
+      [ unify at input context
+      | (Located at parameter, input, context) <- zip3 (functionParameters value) inputs given
+      , Nothing <- [parameterType parameter]
+      ]
     checkParameterTypes value
     noteUnwrittenParameters value inputs
     result <- formOptionalType declared rigid (functionReturn value)

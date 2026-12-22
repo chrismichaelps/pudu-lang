@@ -95,6 +95,7 @@ import Pudu.Type.Check.Propagation (markBodyResult)
 import Pudu.Type.Check.Rule
   ( selfName
   )
+import Pudu.Type.Check.Deferred (requireMembers, settleMembers)
 import Pudu.Type.Check.Method
   ( declareBounds
   , declareBoundsWith
@@ -246,7 +247,7 @@ checkUnit scope imported moduleValue = do
   mapM_
     (\declaration -> do
       admitted <- checkDeclarationBounds declared declaration
-      when admitted (checkDeclaration declared layouts declaration >> requireWrittenExclusive))
+      when admitted (checkDeclaration declared layouts declaration >> requireMembers >> requireWrittenExclusive))
     (selectedDeclarations (moduleDeclarations moduleValue))
   finalizeIntegerLiterals
   dischargeObligations
@@ -442,7 +443,9 @@ checkFunctionWith role declared enclosing enclosingBounds selfBound value = do
         _ <- expect bodySpan result actual
         pure ()
     checkAnswer value result
+    settleMembers
     finalizeIntegerLiterals
+    settleMembers
     dischargeObligations
 
 bindParameter :: DeclaredTypes -> [(Text, Int)] -> Located Parameter -> Checker Type

@@ -309,3 +309,9 @@ continues to answer the same types and diagnostics.
 After `finalizeIntegerLiterals` and `dischargeObligations`, `checkUnit` runs `checkOwnership` for the whole module and records its `(moves, owned)` pair with the other detailed products. The diagnostics-only entry point keeps its types and diagnostics contract.
 
 Resolved Grill Log: ownership is checked once, over the whole module, after every expression's type and every selected receiver is settled. A body is never walked on partial facts.
+
+## Member settling order (#1255, #1256)
+
+Members are settled before and after integer literals are finalized, then required at each top-level declaration. A member waiting after the last settling is reported there rather than at its use.
+
+Resolved Grill Log. Settling runs on both sides of literal finalization because a literal's type can be what gives a receiver its type, and the requirement waits for the whole declaration so that a later argument can still settle it.

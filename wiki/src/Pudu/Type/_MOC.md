@@ -18,6 +18,8 @@ tags: [moc, module]
 
 - [[Type Check Reflection]] — owner-specific heterogeneous metadata iteration.
 - [[Type Check Receiver]] — specialization shared by called and captured methods.
+- [[Type Check Argument]] — argument order for calls, with function literals checked after the arguments that give their parameter types.
+- [[Type Check Deferred]] — member reads on open receivers, settled later and required at each top-level declaration.
 
 - [[Type Literal Frontier]] · [[Type Literal Frontier Spec]] — bounded deferred-literal selection.
 
