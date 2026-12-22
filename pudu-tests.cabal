@@ -190,6 +190,7 @@ test-suite pudu-test
     Pudu.Frontend.DeepTemplateSpec
     Pudu.Frontend.StdTypesGapsSpec
     Pudu.Frontend.MutFieldPatternSpec
+    Pudu.Frontend.TemplatePatternSpec
     Pudu.Frontend.TemplateScopeSpec
     Pudu.Frontend.TemplateSpec
     Pudu.Frontend.LexerSpec

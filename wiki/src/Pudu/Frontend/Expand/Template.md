@@ -97,4 +97,15 @@ A refinement type (`type Port = Int where self >= 1 && self <= 65535`) can be bu
 
 When a `ConditionalTypeExpr` checks a type parameter bound to a generic nominal application (such as `Channel.Channel[T]`), `matchTypePat` falls back to `envArgSyntax` when the evaluated value expanded into a record and compares nominal heads by declaration identity (`locatedSpan (typeName td)`), so import aliases and hygiene-qualified references resolve to the same generic head.
 
-[[src/Pudu/Frontend/_MOC]] · [[ADR-0034-templates-and-extends]] · [[Parser Declaration Template]] · [[Template Hygiene]] · [[Shape Key]] · [[Deep Template Spec]]
+## Rest and reference patterns (#1267)
+
+- A tuple pattern in a template condition may hold one `..infer R`. It binds the elements that the patterns before and after it leave, and it may bind none. The split is described in [[Expand Template Rest]].
+- A pattern `&(P)` matches a reference whose `mut` agrees with the reference's own `mut`, and then matches the referenced type against `P`.
+- An `infer` name hides a template parameter of the same name everywhere in the chosen branch, so the branch sees the inferred type.
+- `FieldOf` accepts a field whose type is a record, so lookups nest.
+
+Grill Log, #1267:
+
+- **Q:** Why does an `infer` name hide a parameter instead of conflicting with it? **A:** The branch is written against the inferred type, so the parameter it shadows is not the one the branch means. _Rejected:_ reporting a duplicate name, which rejects a condition that is well formed.
+
+[[src/Pudu/Frontend/_MOC]] · [[ADR-0034-templates-and-extends]] · [[Parser Declaration Template]] · [[Template Hygiene]] · [[Shape Key]] · [[Deep Template Spec]] · [[Expand Template Rest]] · [[Template Pattern Spec]]

@@ -191,6 +191,7 @@ Compiler, evaluator, and harness test modules.
 - [[Foreign Slot Tests]]
 - [[Format Spec]]
 - [[Deep Template Spec]]
+- [[Template Pattern Spec]]
 - [[Macro Expansion Spec]]
 - [[Lexer Cursor Spec]]
 - [[Number Symbol Spec]]
