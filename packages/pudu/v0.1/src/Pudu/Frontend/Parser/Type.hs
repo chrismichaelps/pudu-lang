@@ -24,7 +24,7 @@ import Pudu.Frontend.Parser.State
   , withRecursionBudget
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Name (ModuleName (..))
+import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText)
 import Pudu.Frontend.Syntax.Tree
   ( FieldDeclaration (..)
   , TemplateFieldFilter (..)
@@ -451,8 +451,13 @@ parseParenthesized openingSpan = do
     between them undecided. -}
 inferredRest :: Located TypeSyntax -> Maybe Span
 inferredRest element = case locatedValue element of
-  TemplateType (SpreadTypeExpr (Located _ (TemplateType (InferTypeExpr _ _)))) -> Just (locatedSpan element)
+  TemplateType (SpreadTypeExpr (Located _ taken)) | bindsAny taken -> Just (locatedSpan element)
   _ -> Nothing
+ where
+  bindsAny taken = case taken of
+    TemplateType (InferTypeExpr _ _) -> True
+    NamedType path [] -> moduleNameText path == "_"
+    _ -> False
 
 parseTypeOfType :: Parser (Located TypeSyntax)
 parseTypeOfType = do

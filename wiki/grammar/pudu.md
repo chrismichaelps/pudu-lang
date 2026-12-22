@@ -140,7 +140,8 @@ constraint       = upper_ident, ":", type_ref, ("+", type_ref)* ;
 - `Array[T, N]` requires non-negative compile-time `N`.
 - Generic type arguments use square brackets consistently.
 - `()` is unit, `(T)` groups one type without adding structure, and a comma forms a tuple; type lists admit one trailing comma.
-- In a template condition a tuple pattern may hold one `..infer R`, which binds the elements the other patterns leave; it may bind none, and a second one is `E1077`.
+- In a template condition a tuple pattern may hold one `..infer R`, which binds the elements the other patterns leave; it may bind none, and a second `..infer` or `.._` is `E1077`.
+- In a template `match`, an arm names what it matched with a type name starting uppercase, as `infer` does: `case Option(U) => U`. `case _` takes any type and names nothing. `Record(R)` and `Sum(S)` take a declared record or sum and name the type itself; `Option(U)` and `Array(U)` name the element; `Fn(P, R)` and `AsyncFn(P, R)` name the parameters as a tuple and the result; a plain name takes any type. A name an arm binds hides a template parameter of the same name in that arm. A type no arm takes is `E1079`, and a lowercase name is `E1011`.
 - Generic constraints are nominal trait bounds; v1 has no specialization, implicit arguments, or default generic type parameters on functions.
 - A type parameter states how many type arguments it takes. A bare `T` takes none and stands for a type; `F[_]` takes one and stands for a constructor of one argument; `F[_, _]` takes two. The arity is written in the declaration and never inferred from use, so the declaration says what the parameter is and a wrong application is reported where it is written.
 - A parameter may be applied to exactly the number of arguments its declaration takes, and `E3038` reports every other case — a bare parameter given arguments, and one of higher kind given the wrong number.

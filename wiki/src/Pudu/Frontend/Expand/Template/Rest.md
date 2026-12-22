@@ -18,10 +18,17 @@ Pure helpers for a `..` inside a tuple pattern of a template condition. They spl
 ## Interface
 
 ```haskell
-alignRest :: [Located Pattern] -> [Type] -> Maybe ([Type], [Type], [Type])
-elementsOf :: Type -> Maybe [Type]
-packed :: [Type] -> Type
-written :: Type -> Type
+data Alignment = Alignment
+  { alignedElements :: ![(Located TypeSyntax, Located TypeSyntax)]
+  , alignedRest :: !(Maybe (Located TypeSyntax, [Located TypeSyntax]))
+  }
+
+alignRest :: [Located TypeSyntax] -> [Located TypeSyntax] -> Maybe Alignment
+elementsOf :: TypeSyntax -> Maybe [Located TypeSyntax]
+holdsSpread :: [Located TypeSyntax] -> Bool
+isPacked :: TypeSyntax -> Bool
+packed :: Span -> [Located TypeSyntax] -> Located TypeSyntax
+written :: Located TypeSyntax -> Located TypeSyntax
 ```
 
 ## Governance
@@ -32,6 +39,7 @@ written :: Type -> Type
 - **Tuples only:** `elementsOf` reads a tuple's own elements, reads the unit type as no elements, and returns nothing for any other type, so a non-tuple never matches a tuple pattern.
 - **Packed while in flight:** `packed` keeps a list of elements as a tuple whatever its length. A rest is carried in that form while templates are evaluated.
 - **Written at the boundary:** `written` turns a one-element tuple into its element, because a tuple of one type is written as the type. The rest is written only where a type leaves the evaluation.
+- **One element in flight:** A packed list of one element is compared as that element. Every pattern except a tuple pattern and `infer` reads it through `written`, and so do bound values and a repeated `infer`. A packed rest is never re-read through the argument as written, because that would split a tuple held as its only element.
 
 ## Grill Log
 

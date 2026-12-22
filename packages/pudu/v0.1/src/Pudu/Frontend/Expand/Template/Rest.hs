@@ -4,6 +4,7 @@ module Pudu.Frontend.Expand.Template.Rest
   , alignRest
   , elementsOf
   , holdsSpread
+  , isPacked
   , packed
   , written
   ) where
@@ -52,6 +53,12 @@ isSpread (Located _ syntax) = case syntax of
     stays apart from that tuple's own elements. -}
 packed :: Span -> [Located TypeSyntax] -> Located TypeSyntax
 packed at elements = Located at (if null elements then UnitType else TupleType elements)
+
+{-| Whether a type is a list of one element still in flight. -}
+isPacked :: TypeSyntax -> Bool
+isPacked syntax = case syntax of
+  TupleType [_] -> True
+  _ -> False
 
 {-| The type a program reads: a tuple of one element is that element. -}
 written :: Located TypeSyntax -> Located TypeSyntax

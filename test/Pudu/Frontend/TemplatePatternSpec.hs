@@ -12,11 +12,14 @@ import Test.QuickCheck (Property, conjoin, counterexample, (===))
 templatePatternProperties :: [(String, IO Property)]
 templatePatternProperties =
   [ ("a rest pattern takes the elements the others leave", computes rests)
+  , ("a rest of one element is compared as that element", computes singles)
   , ("a recursion over a rest reaches every element, a tuple among them", computes recursions)
   , ("a reference pattern matches a reference of the same kind", computes references)
   , ("an inferred name hides the parameter of that name in its branch", computes hidden)
   , ("a field lookup nests when the field is a record", computes lookups)
   , ("a tuple pattern with two rests is refused where it is written", testTwoRests)
+  , ("a match arm names what it matched", computes arms)
+  , ("a match no arm takes is reported, and an arm's name is a type's", testArms)
   ]
 
 {-| Templates, then each application with the type it must be. -}
@@ -53,6 +56,33 @@ rests =
     , ("Whole[(Int, Str)]", "(Int, Str)")
     , ("Exact[(Int, Str)]", "Str")
     , ("Exact[(Str, Int)]", "Bool")
+    ]
+  )
+
+singles :: Computation
+singles =
+  ( [ "type User = { id: Int }"
+    , "template Same[A, B] { A extends B ? Int : Bool }"
+    , "template Id[T] { TupleTail[T] extends { id: infer I } ? I : Bool }"
+    , "template Result[T] { TupleTail[T] extends fn(..infer P) -> infer Q ? Q : Bool }"
+    , "template Bounded[A, B extends A] { Int }"
+    , "template RestId[T] { T extends (infer H, ..infer R) ? (R extends { id: infer I } ? I : Bool) : Char }"
+    , "template Twice[T] { T extends (infer A, ..infer A) ? Int : Bool }"
+    , "template Count[T] { T extends (infer A, infer B, ..infer R) ? (Int, ..Count[R]) : () }"
+    , "template Opened[T] { match T { case Option(U) => U case Other => Other } }"
+    ]
+  , [ ("Same[Str, TupleTail[(Int, Str)]]", "Int")
+    , ("Same[TupleTail[(Int, Str)], TupleTail[(Int, Str)]]", "Int")
+    , ("Same[Int, TupleTail[(Int, Str)]]", "Bool")
+    , ("Id[(Int, User)]", "Int")
+    , ("Result[(Int, fn(Int) -> Str)]", "Str")
+    , ("Bounded[TupleTail[(Int, Str)], Str]", "Int")
+    , ("RestId[(Int, User)]", "Int")
+    , ("Twice[(Int, Int)]", "Int")
+    , ("Twice[(Int, Str)]", "Bool")
+    , ("Count[(Int, Str, (Char, Bool))]", "Int")
+    , ("Count[(Int, Str, Char, Bool)]", "(Int, Int)")
+    , ("Opened[TupleTail[(Int, Option[Str])]]", "Str")
     ]
   )
 
@@ -97,10 +127,54 @@ lookups =
     ]
   )
 
+arms :: Computation
+arms =
+  ( [ "type User = { id: Int }"
+    , "type Shape = | Dot | Line{ size: Int }"
+    , "template Of[T] { match T {"
+    , "  case Record(R) => (Int, R)"
+    , "  case Sum(S) => (Str, S)"
+    , "  case Option(U) => Array[U]"
+    , "  case Array(U) => Option[U]"
+    , "  case Fn(P, R) => (P, R)"
+    , "  case AsyncFn(P, R) => (R, P)"
+    , "  case _ => Bool"
+    , "} }"
+    , "template Same[T] { match T { case Option(T) => T case Other => (Other, Int) } }"
+    , "template Arity[T] { match T { case Fn(P, R) => P extends (infer A, ..infer B) ? A : R case _ => Bool } }"
+    ]
+  , [ ("Of[User]", "(Int, User)")
+    , ("Of[Shape]", "(Str, Shape)")
+    , ("Of[Option[Str]]", "Array[Str]")
+    , ("Of[Array[User]]", "Option[User]")
+    , ("Of[fn(Int, Str) -> Char]", "((Int, Str), Char)")
+    , ("Of[fn() -> Char]", "((), Char)")
+    , ("Of[async fn(Int, Str) -> Char]", "(Char, (Int, Str))")
+    , ("Of[Int]", "Bool")
+    , ("Of[(Int, Str)]", "Bool")
+    , ("Same[Option[Str]]", "Str")
+    , ("Same[Option[Option[Str]]]", "Option[Str]")
+    , ("Same[Str]", "(Str, Int)")
+    , ("Arity[fn((Int, Str)) -> Char]", "(Int, Str)")
+    , ("Arity[fn() -> Char]", "Char")
+    ]
+  )
+
+testArms :: IO Property
+testArms = do
+  untaken <- codesOf (optional <> ["type A = { a: Only[Int] }"])
+  taken <- codesOf (optional <> ["type A = { a: Only[Option[Int]] }"])
+  empty <- codesOf ["template None[T] { match T { } }", "type A = { a: None[Int] }"]
+  lowercase <- codesOf ["template Low[T] { match T { case Option(u) => Int case _ => Bool } }"]
+  pure (conjoin [untaken === ["E1079"], taken === [], empty === ["E1079"], lowercase === ["E1011"]])
+ where
+  optional = ["template Only[T] { match T { case Option(U) => U } }"]
+
 testTwoRests :: IO Property
 testTwoRests = do
-  codes <- codesOf ["template Split[T] { T extends (..infer A, infer X, ..infer B) ? A : B }"]
-  pure (codes === ["E1077"])
+  named <- codesOf ["template Split[T] { T extends (..infer A, infer X, ..infer B) ? A : B }"]
+  unnamed <- codesOf ["template Middle[T] { T extends (.._, infer X, .._) ? X : Bool }"]
+  pure (conjoin [named === ["E1077"], unnamed === ["E1077"]])
 
 codesOf :: [Text] -> IO [Text]
 codesOf declarations = do
