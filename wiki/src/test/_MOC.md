@@ -158,6 +158,7 @@ Compiler, evaluator, and harness test modules.
 - [[Persist Spec]]
 - [[CLI Memory Tests]]
 - [[Cli Options Spec]]
+- [[Cli Replace Spec]]
 - [[Program Attribute Spec]]
 - [[Compiled Spec]]
 - [[Program Evaluation Tests]]

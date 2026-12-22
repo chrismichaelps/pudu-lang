@@ -11,6 +11,8 @@ tags: [changelog]
 - `--name=value` on an option that takes no value is refused with the new `ArgsError` variant `UnwantedValue(Str)`. Before, the value was discarded and the option was set. refs #1254
 - `pudu check`, `pudu lint` and `pudu fmt` read their options through [[Cli Options]]; `-/-name` switches a long option off and still checks its name and value. `pudu fmt` accepts `--check` and `--stdout` after a path and refuses both together. refs #1254
 - `pudu fmt` exits with a failure when a file could not be read as Pudu and leaves that file as it was; it replaces a file by renaming a finished copy into place ([[Cli Replace]]). refs #1259
+- File replacement keeps the file's whole permission set, and a symbolic link stays a link while the file it names is replaced. A file that may not be written is refused before a copy is made, and other hard links keep the old text. [[Cli Replace]]
+- `pudu fmt` reports a file that cannot be read or decoded, still formats the other files, and exits with status 1.
 
 ## Unreleased — Documentation examples rewritten
 

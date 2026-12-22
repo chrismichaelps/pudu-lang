@@ -480,5 +480,6 @@ mobile names keep building libraries and applications ([[Native Mobile Targets]]
 switches a long option off and still checks its name and value. `pudu fmt` accepts `--check` and
 `--stdout` after a path, and refuses both together. Resolved Grill Log: an option kept on a command
 line is validated when it is written, so the error appears then and not when it is switched on.
-`pudu fmt` exits with a failure when a file could not be read as Pudu and leaves that file as it was;
-it replaces a file by renaming a finished copy into place ([[Cli Replace]]). Cited as #1259.
+`pudu fmt` reports a file that cannot be read or decoded, still formats the other files, and exits
+with status 1; that file is left as it was. It replaces a file by renaming a finished copy into place
+([[Cli Replace]]). Cited as #1259.

@@ -1490,17 +1490,6 @@ data FormatOutcome = Unchanged | Changed | Unreadable
 data FormatMode = InPlace | CheckOnly | ToStdout
   deriving stock (Eq, Show)
 
-{-| Format every named file.
-
-    A directory names every `.pudu` file beneath it, so a whole tree is
-    formatted by naming the tree rather than by expanding it in the shell,
-    where the expansion differs between shells and silently produces nothing
-    when it matches nothing.
-
-    A file that does not lex is left exactly as it was and reported, because a
-    formatter that rewrites text it could not read is a formatter that loses
-    work. `--check` changes nothing and exits non-zero when any file would
-    change, which is the shape a continuous-integration step needs. -}
 formatOptions :: [String] -> Either Text.Text (FormatMode, [FilePath])
 formatOptions arguments = do
   (modes, paths) <- readOptions "pudu fmt" formatModes arguments
@@ -1520,6 +1509,17 @@ withOptions parsed run = case parsed of
   Left problem -> TextIO.hPutStrLn stderr problem >> exitFailure
   Right found -> run found
 
+{-| Format every named file.
+
+    A directory names every `.pudu` file beneath it, so a whole tree is
+    formatted by naming the tree rather than by expanding it in the shell,
+    where the expansion differs between shells and silently produces nothing
+    when it matches nothing.
+
+    A file that does not lex is left exactly as it was and reported, because a
+    formatter that rewrites text it could not read is a formatter that loses
+    work. `--check` changes nothing and exits non-zero when any file would
+    change, which is the shape a continuous-integration step needs. -}
 formatPaths :: FormatMode -> [FilePath] -> IO ()
 formatPaths mode paths
   | null paths = do
@@ -1547,7 +1547,11 @@ formatPaths mode paths
         isFile <- doesFileExist path
         pure (if isFile then Right [path] else Left path)
   formatOne path = do
-    contents <- TextIO.readFile path
+    loaded <- try (TextIO.readFile path) :: IO (Either IOException Text.Text)
+    case loaded of
+      Left problem -> Unreadable <$ hPutStrLn stderr ("pudu fmt: cannot read " <> path <> ": " <> show problem)
+      Right contents -> formatText path contents
+  formatText path contents = do
     source <- newSource (SourceName (Text.pack path)) contents
     let result = formatSource source
         changed = formatChanged result
