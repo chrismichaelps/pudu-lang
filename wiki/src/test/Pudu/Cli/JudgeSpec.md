@@ -14,6 +14,10 @@ Specifies [[Cli Judge]]. Three properties are checked:
 - Answers keep the order of the files given, whatever order their work finishes in.
 - A file with a standing verdict is not worked on.
 - A failure in one file's work reaches the caller.
+- Files before a failure are presented: a file whose work fails does not discard the output of the
+  files given before it, and nothing after the failing file is presented.
+- Each file is presented as soon as it and every file before it are settled, so a long check prints
+  as it goes.
 
 ## Grill Log
 

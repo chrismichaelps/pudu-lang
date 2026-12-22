@@ -29,6 +29,15 @@ Each of the following misses, and is then recorded fresh:
 
 A program with a warning is never recorded, so a later run produces the warning again.
 
+A project file above the source root is part of the verdict. Changing a `pudu.toml` or `pudu.lock`
+in a directory above the file, including one above the source root, misses on the next run.
+
+A file is compared with its own text whatever its extension: editing `Main.txt` misses although
+`Main.pudu` beside it has not changed.
+
+A project file that changes while the work is running leaves no verdict: the program may have been
+judged from either text, so nothing is stored and the next run judges the file again.
+
 Filling the cache directory past its bound on products and removing the oldest leaves a recorded
 verdict standing: the next run still answers from it.
 

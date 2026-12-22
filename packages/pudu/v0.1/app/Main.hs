@@ -735,8 +735,7 @@ checkPaths style paths
       exitFailure
   | otherwise = do
       verdicts <- openVerdicts
-      judged <- judgeFiles verdicts checkPurpose paths (checkOne style verdicts)
-      results <- mapM reportChecked judged
+      results <- judgeFiles verdicts checkPurpose paths (checkOne style verdicts) reportChecked
       if or results then exitFailure else exitSuccess
 
 {-| Print the implementations the file's derive requests generate, or its
@@ -762,8 +761,8 @@ checkOne style verdicts path = do
       shown = if null diagnostics then "" else renderProgramDiagnostics style program diagnostics <> "\n"
   pure (Checked (shown <> summaryLine path (renderSummary diagnostics)) (hasErrors diagnostics))
 
-reportChecked :: (FilePath, Maybe Checked) -> IO Bool
-reportChecked (path, checked) = case checked of
+reportChecked :: FilePath -> Maybe Checked -> IO Bool
+reportChecked path checked = case checked of
   Nothing -> False <$ TextIO.putStr (summaryLine path (renderSummary []))
   Just (Checked shown failed) -> failed <$ TextIO.putStr shown
 

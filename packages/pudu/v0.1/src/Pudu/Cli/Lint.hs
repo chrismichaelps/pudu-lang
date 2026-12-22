@@ -9,7 +9,7 @@ import Control.Monad (foldM, when)
 import Data.List (sort, sortOn)
 import qualified Data.Map.Strict as Map
 import Pudu.Lifecycle.Constants (deprecatedUse, sinceMissing, unstableUse)
-import Data.Maybe (mapMaybe)
+import Data.Maybe (catMaybes, mapMaybe)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -204,7 +204,7 @@ ignoredDirectories = [".git", ".pudu", "dist-newstyle", "node_modules", "target"
 
 analyzePaths :: Verdicts -> Options -> [FilePath] -> IO Analysis
 analyzePaths verdicts options paths = do
-  judged <- mapMaybe snd <$> judgeFiles verdicts purpose paths analyzeOne
+  judged <- catMaybes <$> judgeFiles verdicts purpose paths analyzeOne (const pure)
   pure Analysis
     { analysisReports = normalizeReports (concatMap analysisReports judged)
     , analysisIssues = concatMap analysisIssues judged

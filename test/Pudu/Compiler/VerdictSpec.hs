@@ -15,6 +15,9 @@ import Test.QuickCheck (Property, conjoin, counterexample, (===))
 verdictProperties :: [(String, IO Property)]
 verdictProperties =
   [ ("a clean file is answered from its verdict until something it was judged from changes", testMisses)
+  , ("a clean file is judged again when a project file above its source root changes", testProjectFiles)
+  , ("a file is answered from its own text whatever its name", testNamedFile)
+  , ("a project file that changes during the work leaves no verdict", testChangedDuring)
   , ("removing old products keeps the verdicts", testPruned)
   , ("a file with a warning and a disabled cache record no verdict", testUnrecorded)
   ]
@@ -80,6 +83,49 @@ testMisses = do
     TextIO.writeFile (root </> path) contents
     after <- asked cache "check" entry
     pure (counterexample what ((held, after) === (True, False)))
+
+{-| The entry is nested below a manifest of its own, so the project's files
+    govern its modules' directory and not the entry. -}
+testProjectFiles :: IO Property
+testProjectFiles = conjoin <$> mapM missesAfter
+  [ ("a lock file that names a missing package", "pudu.lock", "[[package]]\nname = \"@a/b\"\nversion = \"1.0.0\"\n")
+  , ("a lock file that cannot be read", "pudu.lock", "<<<<<<< HEAD\n")
+  , ("the outer manifest", "pudu.toml", "[package]\nname = \"outer\"\nversion = \"0.1.0\"\nlanguage = \">=9.0\"\n")
+  ]
+ where
+  missesAfter (what, path, contents) = withSystemTempDirectory "pudu-verdict" $ \root -> do
+    let entry = root </> "src" </> "App" </> "Main.pudu"
+    createDirectoryIfMissing True (root </> "src" </> "App")
+    TextIO.writeFile (root </> "pudu.toml") "[package]\nname = \"outer\"\nversion = \"0.1.0\"\n"
+    TextIO.writeFile (root </> "src/App/pudu.toml") "[package]\nname = \"inner\"\nversion = \"0.1.0\"\n"
+    TextIO.writeFile entry "module App.Main\nfn main() -> Int { 0 }\n"
+    cache <- openProductCacheAt (root </> "cache")
+    _ <- judge cache entry
+    held <- asked cache "check" entry
+    TextIO.writeFile (root </> path) contents
+    after <- asked cache "check" entry
+    pure (counterexample what ((held, after) === (True, False)))
+
+testNamedFile :: IO Property
+testNamedFile = inProject $ \root entry -> do
+  cache <- openProductCacheAt (root </> "cache")
+  let copy = root </> "app" </> "Main.txt"
+  TextIO.readFile entry >>= TextIO.writeFile copy
+  _ <- judge cache copy
+  TextIO.writeFile copy "module Main\nfn main() -> Int { missing }\n"
+  after <- asked cache "check" copy
+  pure (counterexample "the copy changed and the module of its name did not" (after === False))
+
+testChangedDuring :: IO Property
+testChangedDuring = inProject $ \root entry -> do
+  cache <- openProductCacheAt (root </> "cache")
+  verdicts <- openVerdictsWith cache
+  _ <- cleanBefore verdicts "check" entry
+  program <- compileProgramCached cache entry
+  TextIO.writeFile (root </> "pudu.toml") "[package]\nname = \"sample\"\nversion = \"0.3.0\"\n"
+  recordClean verdicts "check" entry program
+  after <- asked cache "check" entry
+  pure (counterexample "the program may have been judged from either text" (after === False))
 
 {-| Fill the directory past the bound on products, then remove the oldest. -}
 testPruned :: IO Property

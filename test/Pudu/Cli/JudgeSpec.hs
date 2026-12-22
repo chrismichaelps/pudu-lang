@@ -29,10 +29,12 @@ testOrder = withSystemTempDirectory "pudu-judge" $ \root -> do
   recordClean verdicts "check" clean program
   worked <- newIORef (0 :: Int)
   let paths = ["a", clean, "bb", "ccc", "dddd"]
-  answers <- judgeFiles verdicts "check" paths $ \path -> do
-    threadDelay (20000 `div` length path)
-    atomicModifyIORef' worked (\count -> (count + 1, ()))
-    pure (length path)
+  answers <- judgeFiles verdicts "check" paths
+    (\path -> do
+      threadDelay (20000 `div` length path)
+      atomicModifyIORef' worked (\count -> (count + 1, ()))
+      pure (length path))
+    (\path answer -> pure (path, answer))
   count <- readIORef worked
   pure $ conjoin
     [ counterexample "in the order given" (answers === zip paths [Just 1, Nothing, Just 2, Just 3, Just 4])
@@ -42,6 +44,12 @@ testOrder = withSystemTempDirectory "pudu-judge" $ \root -> do
 testFailure :: IO Property
 testFailure = do
   verdicts <- openVerdictsWith disabledCache
-  outcome <- try (judgeFiles verdicts "check" ["a", "b"] $ \path ->
-    if path == "b" then ioError (userError "stopped") else pure path)
-  pure (counterexample "the failure is not swallowed" (either (const True) (const False) (outcome :: Either IOException [(FilePath, Maybe FilePath)]) === True))
+  presented <- newIORef []
+  outcome <- try (judgeFiles verdicts "check" ["a", "b", "c"]
+    (\path -> if path == "b" then ioError (userError "stopped") else pure path)
+    (\path _ -> atomicModifyIORef' presented (\earlier -> (path : earlier, ()))))
+  before <- readIORef presented
+  pure $ conjoin
+    [ counterexample "the failure is not swallowed" (either (const True) (const False) (outcome :: Either IOException [()]) === True)
+    , counterexample "the files before it were presented" (before === ["a"])
+    ]
