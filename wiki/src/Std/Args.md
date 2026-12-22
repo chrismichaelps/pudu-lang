@@ -22,10 +22,22 @@ Command-line parsing against a declared spec, read in one pass.
 - `fromCommandLine(spec)`, `parse(spec, given)`.
 - Readers: `isSet`, `valueOf`, `valueOr`, `numberOf`, `numberChecked`, `allOf`, `rest`.
 - `usage(spec)` builds the help text from the same spec used for parsing.
-- `type ArgsError = Unknown(Str) | MissingValue(Str) | Missing(Str) | NotANumber(Str, Str)`.
+- `type ArgsError = Unknown(Str) | MissingValue(Str) | Missing(Str) | NotANumber(Str, Str) | UnwantedValue(Str)`.
 
 Accepted forms are `--name value`, `--name=value`, `-n value`, `-nvalue`, and `-abc` for clustered
 flags. A bare `--` ends the options. A lone `-` is a value.
+
+### Disabled options
+
+An option is switched off in place by a `/` placed after its first dash: `-/-out x`, `-/-out=x`,
+`-/o x`, `-/ox`, and `-/abc`, where the slash applies to every flag in the cluster. A disabled option
+is read and checked as if it were enabled, consumes the same arguments, and records nothing, so its
+value must still be well formed. A disabled required option is still missing. A disabled repetition
+leaves the other occurrences in place. After a bare `--`, and as an option's value, `-/x` is ordinary
+text.
+
+`--name=value` on an option that takes no value is refused with `UnwantedValue(name)`. Before this,
+the value was discarded and the option was set.
 
 ## Grill Log
 
@@ -38,6 +50,16 @@ flags. A bare `--` ends the options. A lone `-` is a value.
 - **Q:** Why is a lone `-` a value and not an option?
   **A:** Most programs that take a file read `-` as standard input, and treating it as an option
   would remove that.
+- **Q:** Why validate an option that has no effect? **A:** A disabled option is there to be switched
+  back on, and a mistake in it should show now rather than when it is enabled. _Rationale:_ the
+  parser reads the disabled argument in full, so its value is checked like any other. _Rejected:_
+  skipping the disabled argument unread, which cannot know whether the next argument is its value.
+- **Q:** Why one spelling for a disabled option? **A:** The option as written is kept and one character
+  is inserted after its first dash. _Rationale:_ a single rule covers every form, including clusters.
+  _Rejected:_ a separate prefix per form.
+- **Q:** Why refuse `--flag=value`? **A:** `--verbose=false` turned the option on, because the value
+  was discarded and the option was set. _Rationale:_ a value given to an option that takes none is a
+  mistake the parser can name, so it is refused. _Rejected:_ discarding the value.
 
 ## Referenced by
 

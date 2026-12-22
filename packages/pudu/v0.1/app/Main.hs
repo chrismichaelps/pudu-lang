@@ -8,7 +8,8 @@ import Data.Word (Word64)
 import Numeric (showHex)
 import Control.Exception (IOException, evaluate, try)
 import System.IO.Temp (withSystemTempDirectory)
-import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, sort, sortOn)
+import Data.Either (isRight)
+import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, nub, sort, sortOn)
 import Data.Maybe (fromMaybe)
 import GHC.Conc (getNumCapabilities, getNumProcessors, setNumCapabilities)
 import Pudu.Eval.Confinement (confine)
@@ -99,6 +100,8 @@ import Pudu.Compiler.Lower (LowerResult (..), lowerLibrary, lowerProgram, progra
 import Pudu.Compiler.Manifest (Manifest (..), NativePluginConfig (..), collectNativePluginsFor, emptyManifest, emptyNativePluginConfig, findManifestRoot, manifestAppEntries, readManifest)
 import qualified Pudu.Diagnostic.Native as Native
 import Pudu.Frontend.Syntax (Module, moduleSpan)
+import Pudu.Cli.Options (OptionForm (..), readOptions)
+import Pudu.Cli.Replace (replaceFile)
 import Pudu.Compiler.Program
   ( ProgramResult (..)
   , compileProgram
@@ -244,7 +247,7 @@ runCommand = do
   case arguments of
     [] -> startRepl style Nothing
     ("repl" : rest) -> startRepl style (listToPath rest)
-    ("check" : paths) -> checkPaths style paths
+    ("check" : rest) -> withOptions (readOptions "pudu check" noOptions rest) (checkPaths style . snd)
     ("doctor" : rest) -> runDoctor rest
     ["expand", path] -> expandProgram style path
     ("lint" : rest) -> runLint style rest
@@ -304,9 +307,7 @@ runCommand = do
           Just name -> runPluginCommand ["init", name]
           Nothing -> hPutStrLn stderr "pudu init --plugin: provide a plugin name (e.g. pudu init --plugin my-plugin)" >> exitFailure
     ("lsp" : _) -> runServer
-    ("fmt" : "--check" : paths) -> formatPaths CheckOnly paths
-    ("fmt" : "--stdout" : paths) -> formatPaths ToStdout paths
-    ("fmt" : paths) -> formatPaths InPlace paths
+    ("fmt" : rest) -> withOptions (formatOptions rest) (uncurry formatPaths)
     ("api" : "--json" : paths) -> apiPaths paths
     ("api" : "check" : "--baseline" : baseline : paths) -> apiCheckPaths baseline paths
     ("doc" : "--json" : paths) -> documentPaths JsonOutput paths
@@ -1480,6 +1481,11 @@ reportResult value = case value of
 renderRuntime :: RenderStyle -> ProgramResult -> Diagnostic -> Text
 renderRuntime style program value = renderProgramDiagnostics style program [value]
 
+{-| What formatting one file came to. A file that could not be read as Pudu, or
+    could not be replaced, fails the command in every mode. -}
+data FormatOutcome = Unchanged | Changed | Unreadable
+  deriving stock (Eq, Show)
+
 {-| @Program.Cli.FormatMode — what `pudu fmt` does with what it produced. -}
 data FormatMode = InPlace | CheckOnly | ToStdout
   deriving stock (Eq, Show)
@@ -1495,6 +1501,25 @@ data FormatMode = InPlace | CheckOnly | ToStdout
     formatter that rewrites text it could not read is a formatter that loses
     work. `--check` changes nothing and exits non-zero when any file would
     change, which is the shape a continuous-integration step needs. -}
+formatOptions :: [String] -> Either Text.Text (FormatMode, [FilePath])
+formatOptions arguments = do
+  (modes, paths) <- readOptions "pudu fmt" formatModes arguments
+  case nub modes of
+    [] -> Right (InPlace, paths)
+    [mode] -> Right (mode, paths)
+    _ -> Left "pudu fmt: --check and --stdout cannot be used together"
+
+formatModes :: Map.Map Text.Text (OptionForm FormatMode)
+formatModes = Map.fromList [("--check", Switch CheckOnly), ("--stdout", Switch ToStdout)]
+
+noOptions :: Map.Map Text.Text (OptionForm ())
+noOptions = Map.empty
+
+withOptions :: Either Text.Text a -> (a -> IO ()) -> IO ()
+withOptions parsed run = case parsed of
+  Left problem -> TextIO.hPutStrLn stderr problem >> exitFailure
+  Right found -> run found
+
 formatPaths :: FormatMode -> [FilePath] -> IO ()
 formatPaths mode paths
   | null paths = do
@@ -1510,7 +1535,8 @@ formatPaths mode paths
       outcomes <- mapM formatOne (sort files)
       case mode of
         _ | not (null missing) -> exitFailure
-        CheckOnly | or outcomes -> exitFailure
+        _ | Unreadable `elem` outcomes -> exitFailure
+        CheckOnly | Changed `elem` outcomes -> exitFailure
         _ -> pure ()
  where
   expand path = do
@@ -1527,14 +1553,17 @@ formatPaths mode paths
         changed = formatChanged result
     unless (null (formatDiagnostics result)) $
       hPutStrLn stderr (Text.unpack (Text.pack path <> ": " <> renderSummary (formatDiagnostics result)))
-    case mode of
-      ToStdout -> TextIO.putStr (formatText' result)
-      CheckOnly ->
-        when changed (hPutStrLn stderr (path <> ": not formatted"))
-      InPlace -> do
-        when changed (TextIO.writeFile path (formatText' result))
-        when changed (putStrLn path)
-    pure changed
+    if hasErrors (formatDiagnostics result) then pure Unreadable else do
+      replaced <- case mode of
+        ToStdout -> Right () <$ TextIO.putStr (formatText' result)
+        CheckOnly -> Right () <$ when changed (hPutStrLn stderr (path <> ": not formatted"))
+        InPlace | changed -> do
+          written <- replaceFile path (formatText' result)
+          written <$ when (isRight written) (putStrLn path)
+        InPlace -> pure (Right ())
+      case replaced of
+        Left problem -> Unreadable <$ hPutStrLn stderr ("pudu fmt: cannot replace " <> path <> ": " <> show problem)
+        Right () -> pure (if changed then Changed else Unchanged)
 
 {-| @Program.Cli.DocOutput — who the index is being written for.
 

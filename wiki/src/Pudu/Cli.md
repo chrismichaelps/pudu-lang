@@ -473,3 +473,12 @@ mobile names keep building libraries and applications ([[Native Mobile Targets]]
   The suffix is a platform record field, so no name is compared.
 - **Q:** Why no `--cc` flag? **A:** A compiler choice would become part of the build contract.
   `PUDU_CC` already exists as the documented input, and the guard makes a wrong choice fail.
+
+## Options switched off (#1254)
+
+`pudu check`, `pudu lint` and `pudu fmt` read their options through [[Cli Options]], so `-/-name`
+switches a long option off and still checks its name and value. `pudu fmt` accepts `--check` and
+`--stdout` after a path, and refuses both together. Resolved Grill Log: an option kept on a command
+line is validated when it is written, so the error appears then and not when it is switched on.
+`pudu fmt` exits with a failure when a file could not be read as Pudu and leaves that file as it was;
+it replaces a file by renaming a finished copy into place ([[Cli Replace]]). Cited as #1259.

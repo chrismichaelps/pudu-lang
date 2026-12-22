@@ -1,7 +1,7 @@
 module UsesArgs
 
 import Std.Args as Args
-import Std.Args {Missing, MissingValue, NotANumber, Unknown}
+import Std.Args {Missing, MissingValue, NotANumber, Unknown, UnwantedValue}
 import Std.Option as Option
 
 /// The options a plausible tool takes: a flag, a value, a required value, a
@@ -179,6 +179,48 @@ fn main() -> Int {
   let written = Args.usage(&tool())
   if written.contains("--include") && written.contains("a directory to search")
     && written.contains("-v, --verbose") {
+    held = held + 1
+  }
+
+  // 21. An option switched off in place takes its value with it and records
+  //     neither, however it is written
+  let plainly = ok(&["--target", "app", "one"])
+  if ok(&["--target", "app", "-/-out", "x", "one"]) == plainly
+    && ok(&["--target", "app", "-/-out=x", "one"]) == plainly
+    && ok(&["--target", "app", "-/o", "x", "one"]) == plainly
+    && ok(&["--target", "app", "-/ox", "one"]) == plainly
+    && ok(&["--target", "app", "-/-verbose", "one"]) == plainly
+    && ok(&["--target", "app", "-/vq", "one"]) == plainly
+    && ok(&["--target", "app", "-/vqo", "x", "one"]) == plainly {
+    held = held + 1
+  }
+
+  // 22. A mistake in one is refused as it would be switched on
+  let unknown = parsed(&["--target", "app", "-/-nonsense"])
+  let unfinished = parsed(&["--target", "app", "-/-out"])
+  let cluster = parsed(&["--target", "app", "-/vz"])
+  if unknown == Err(Unknown("--nonsense")) && unfinished == Err(MissingValue("out"))
+    && cluster == Err(Unknown("-z")) && parsed(&["-/"]) == Err(Unknown("-/")) {
+    held = held + 1
+  }
+
+  // 23. A required option switched off is missing, and a repeated one leaves
+  //     the others
+  let some = ok(&["--target", "app", "-I", "one", "-/I", "two", "-I", "three"])
+  if parsed(&["-/-target", "app"]) == Err(Missing("target"))
+    && Args.allOf(&some, "include") == ["one", "three"] {
+    held = held + 1
+  }
+
+  // 24. As a value, and after `--`, the same text is only text
+  let asValue = ok(&["--target", "-/x", "--", "-/-verbose"])
+  if Args.valueOf(&asValue, "target") == Some("-/x") && Args.rest(&asValue) == ["-/-verbose"] {
+    held = held + 1
+  }
+
+  // 25. A flag given a value is refused, not set
+  if parsed(&["--target", "app", "--verbose=false"]) == Err(UnwantedValue("verbose"))
+    && parsed(&["--target", "app", "-/-verbose=false"]) == Err(UnwantedValue("verbose")) {
     held = held + 1
   }
 

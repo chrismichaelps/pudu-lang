@@ -217,6 +217,8 @@ library
     Pudu.Cli.Terminate
     Pudu.Cli.Doctor
     Pudu.Cli.Lint
+    Pudu.Cli.Options
+    Pudu.Cli.Replace
     Pudu.Lint
     Pudu.Lint.Config
     Pudu.Lint.Constants

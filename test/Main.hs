@@ -74,6 +74,7 @@ import Pudu.Compiler.Program.AuthenticationSpec (authenticationProperties)
 import Pudu.Cli.InitSpec (initProperties)
 import Pudu.PackageSpec (packageProperties)
 import Pudu.Cli.LintSpec (lintCommandProperties)
+import Pudu.Cli.OptionsSpec (optionProperties)
 import Pudu.LintSpec (lintProperties)
 import Pudu.Foreign.SlotSpec (slotProperties)
 import Pudu.Foreign.OwnershipSpec (ownershipProperties)
@@ -180,7 +181,7 @@ runTests = do
   entryOutcomes <- traverse (uncurry check) entryProperties
   initOutcomes <- traverse (uncurry check) initProperties
   packageOutcomes <- traverse (uncurry check) packageProperties
-  lintCommandOutcomes <- traverse (uncurry check) lintCommandProperties
+  lintCommandOutcomes <- traverse (uncurry check) (lintCommandProperties <> optionProperties)
   lintOutcomes <- traverse (uncurry check) lintProperties
   tokenOutcomes <- traverse (uncurry check) tokenProperties
   cursorOutcomes <- traverse (uncurry check) cursorProperties

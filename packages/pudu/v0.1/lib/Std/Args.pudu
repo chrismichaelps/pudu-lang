@@ -74,6 +74,8 @@ export type Args = {
 export type ArgsError
   = Unknown(Str)
   | MissingValue(Str)
+/// A value written with `=` for an option that takes none.
+  | UnwantedValue(Str)
   | Missing(Str)
   | NotANumber(Str, Str)
 
@@ -129,6 +131,10 @@ export fn fromCommandLine(base: &Spec) -> Result[Args, ArgsError] {
 /// `-n value`, `-nvalue`, and `-abc` for three flags at once. A bare `--` ends
 /// the options, so a value that looks like one — a file called `-`, a pattern
 /// beginning with a dash — can still be given.
+///
+/// A `/` after an option's first dash switches it off in place: `-/-name value`,
+/// `-/n value`, `-/abc`. It is read and refused as the option it names would be,
+/// takes the same arguments, and records nothing.
 export fn parse(base: &Spec, given: &Array[Str]) -> Result[Args, ArgsError] {
   var found = Args{flags: setOf([]), values: mapOf([]), lists: mapOf([]), rest: []}
   var index = 0
@@ -149,14 +155,19 @@ export fn parse(base: &Spec, given: &Array[Str]) -> Result[Args, ArgsError] {
       index = index + 1
       continue
     }
-    if argument.startsWith("--") {
-      let step = readLong(base, &found, given, index)?
-      found = step[0]
-      index = step[1]
-      continue
+    let off = argument.startsWith(SWITCHED_OFF)
+    let written = if off { "-" + Text.drop(argument, 2) } else { argument }
+    if written == "-" {
+      return Err(Unknown(argument))
     }
-    let step = readShort(base, &found, given, index)?
-    found = step[0]
+    let step = if written.startsWith("--") {
+      readLong(base, &found, written, given, index)?
+    } else {
+      readShort(base, &found, written, given, index)?
+    }
+    if !off {
+      found = step[0]
+    }
     index = step[1]
   }
 
@@ -166,6 +177,9 @@ export fn parse(base: &Spec, given: &Array[Str]) -> Result[Args, ArgsError] {
     case None => Ok(found)
   }
 }
+
+/// What an option switched off in place begins with.
+const SWITCHED_OFF: Str = "-/"
 
 /// Whether an argument names an option rather than being a value.
 ///
@@ -179,11 +193,11 @@ fn isOption(argument: Str) -> Bool {
 fn readLong(
   base: &Spec,
   found: &Args,
+  written: Str,
   given: &Array[Str],
   index: Int
 ) -> Result[(Args, Int), ArgsError] {
-  let argument = given[index]
-  let body = Text.drop(argument, 2)
+  let body = Text.drop(written, 2)
   let split = body.indexOf("=")
   let name = if split < 0 { body } else { Text.take(body, split) }
   let attached = if split < 0 { None } else { Some(Text.drop(body, split + 1)) }
@@ -199,10 +213,11 @@ fn readLong(
 fn readShort(
   base: &Spec,
   found: &Args,
+  written: Str,
   given: &Array[Str],
   index: Int
 ) -> Result[(Args, Int), ArgsError] {
-  let letters = Text.drop(given[index], 1).chars()
+  let letters = Text.drop(written, 1).chars()
   var carried = *found
   var position = 0
   while position < letters.length() {
@@ -215,7 +230,7 @@ fn readShort(
     }
     // A value option ends the cluster: whatever follows it in the same
     // argument is its value, and if nothing does, the next argument is.
-    let trailing = Text.drop(given[index], position + 2)
+    let trailing = Text.drop(written, position + 2)
     let attached = if trailing.isEmpty() { None } else { Some(trailing) }
     return applyOption(base, &carried, &held, given, index, attached)
   }
@@ -240,6 +255,9 @@ fn applyOption(
   attached: Option[Str]
 ) -> Result[(Args, Int), ArgsError] {
   if held.arity == Flag {
+    if Option.isSome(&attached) {
+      return Err(UnwantedValue(held.long))
+    }
     return Ok((withFlag(found, held.long), index + 1))
   }
   match attached {
@@ -401,6 +419,7 @@ export fn explain(reason: &ArgsError) -> Str {
   match *reason {
     case Unknown(written) => written + " is not an option this program takes"
     case MissingValue(name) => "--" + name + " needs a value after it"
+    case UnwantedValue(name) => "--" + name + " takes no value"
     case Missing(name) => "--" + name + " is required"
     case NotANumber(name, text) => "--" + name + " needs a number, and was given `" + text + "`"
   }
