@@ -13,25 +13,39 @@ aliases: [Type Check Deferred]
 
 ## Purpose and interface
 
-A member read on a value whose type is still open is queued rather than answered. Each queued
-entry keeps its span, receiver, member name, and result type.
+A read of a value whose type is still open is queued rather than answered. Each queued entry
+keeps its span, receiver, the operands of the read, and its result type. The kinds of queued
+read are `member`, `index`, `iteration` and `join`. Each kind has one rule, `waitRule`, a factory
+from the kind to what to do when the receiver settles and what to do when nothing settles it.
 
 ## Algorithm
 
-`settleMembers` looks again at every queued member. A member whose receiver has settled is typed
-exactly as an immediate lookup would type it, and the arguments already given to it are compared
-with its parameters. The pass repeats while any member settles.
+`settleWaits` types every queued read whose receiver has settled, using the rule for its kind,
+and repeats while any settles. A settled member is typed exactly as an immediate lookup would type
+it, and the arguments already given to it are compared with its parameters. A queued call is checked
+as a call written in place would be. An integer literal used by a queued read is not defaulted to
+`Int` until that read settles. An integer literal beside a queued read is also not settled early by
+a member read on it.
 
-`requireMembers` runs at the end of each top-level declaration. Each member still waiting is
-reported with `E3120`, whose help asks for the parameter's or binding's type.
+`settleWaits` runs at the end of every function body and every declaration. It runs again at the
+end of the module, because a declaration's unwritten result or parameter type may be settled by a
+later declaration.
 
-A queued method that takes `self: &mut Self` is refused with `E3083`, because the receiver's place
-is no longer at hand when the member settles.
+`finishWaits` runs once, at the end of the module. It settles and finalizes integer literals until
+nothing changes, then applies the assumptions: an open index is `Int`, and an open joined element is
+`Str`. It then reports `E3120` for each member still open. `E3120` is not reported when the module
+already has an error, because the earlier error is usually why the type is open.
+
+A queued read keeps where it was written: the names, closures and unsafe regions around it. A queued
+method that takes `self: &mut Self` is judged there, with the same place rule as a method whose
+receiver is known, so a local declared with `var` may be changed and a parameter or captured name
+may not (`E3078`, `E3076`). Reading such a method without calling it is `E3083`.
 
 ## Negative logic
 
-- A queued member is never answered with a guessed receiver type.
-- A member still waiting at the end of a top-level declaration is not accepted silently.
+- A queued read is never answered with a guessed receiver type.
+- A member still waiting at the end of the module is not accepted silently. The only exception is a
+  module that already has an error.
 
 ## Grill Log
 
@@ -39,9 +53,13 @@ is no longer at hand when the member settles.
   when it is looked at later, since settling only fills open variables.
 - **Q:** Why report instead of accepting? **A:** An open receiver has settlings that have the
   member and settlings that do not. Accepting it would pick one without evidence.
-- **Q:** Why at the top-level declaration rather than each nested function? **A:** A nested
-  function may use an enclosing function's value whose type settles later.
+- **Q:** Why at the end of the module rather than each declaration? **A:** A declaration's unwritten
+  result or parameter type may be settled by a later declaration, so `E3120` waits until no later
+  declaration can settle it.
+- **Q:** Why are the assumptions applied only in `finishWaits`? **A:** `Int` for an open index and
+  `Str` for an open joined element are the last resort. They run after integer literals have
+  settled, so they cannot decide a type that a later read would have settled.
 
 ## Referenced by
 
-[[Type Check]] · [[Type Check Argument]] · [[Type Check Member Spec]] · [[src/Pudu/Type/_MOC]]
+[[Type Check]] · [[Type Check Argument]] · [[Type Check Hint]] · [[Type Check Member Spec]] · [[src/Pudu/Type/_MOC]]

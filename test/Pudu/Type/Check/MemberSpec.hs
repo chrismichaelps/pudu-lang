@@ -14,6 +14,10 @@ memberProperties =
   , ("a member read early is typed once its receiver settles", testSettledMembers)
   , ("a wrong use of a member read early is reported", testRefusedMembers)
   , ("join needs text elements", testJoinedElements)
+  , ("a read of an open value is typed by a later declaration", testLaterDeclarations)
+  , ("elements of an open value are typed once it settles", testOpenElements)
+  , ("a literal's hint decides nothing its call would decide otherwise", testHintsAreHints)
+  , ("a queued read is judged where it was written", testReadInPlace)
   ]
 
 inMain :: [Text] -> [Text]
@@ -83,7 +87,7 @@ testRefusedMembers = do
     , counterexample "the type has no such member" (missing === ["E3005"])
     , counterexample "the arguments disagree" (arity === ["E3003"])
     , counterexample "a receiver that never settles" (open === ["E3120"])
-    , counterexample "a method that changes its receiver" (changing === ["E3083"])
+    , counterexample "a method that changes its receiver" (changing === ["E3078"])
     ]
 
 testJoinedElements :: IO Property
@@ -92,6 +96,7 @@ testJoinedElements = do
   rendered <- codes (inMain ["  let joined: Str = [1].map(fn(n) => n.toText()).join(\",\")"])
   empty <- codes (inMain ["  let joined: Str = [].join(\",\")"])
   numbers <- codes (inMain ["  let xs = [1, 2]", "  let joined = xs.join(\",\")"])
+  borrowed <- codes (inMain ["  let glue = fn(xs) => xs.join(\",\")", "  let word = \"a\"", "  let joined: Str = glue([&word])"])
   generic <- codes ["module M", "fn glue[T](xs: Array[T]) -> Str { xs.join(\",\") }"]
   typedEmpty <- codes (inMain ["  let xs: Array[Int] = []", "  let joined = xs.join(\",\")"])
   dynamicText <- codes
@@ -102,9 +107,89 @@ testJoinedElements = do
     [ counterexample "text joins to text" (text === "Str")
     , counterexample "elements turned into text join" (rendered === [])
     , counterexample "an empty array joins" (empty === [])
+    , counterexample "borrowed text joins" (borrowed === [])
     , counterexample "numbers do not" (numbers === ["E3121"])
     , counterexample "nor does a type parameter" (generic === ["E3121"])
     , counterexample "nor does an empty array of numbers" (typedEmpty === ["E3121"])
     , counterexample "a dynamic element is decided when it runs" (dynamicText === [])
     , counterexample "the separator is text" (separator === ["E3001"])
+    ]
+
+testLaterDeclarations :: IO Property
+testLaterDeclarations = do
+  result <- codes ["module M", "fn main() -> Int { names().length() }", "fn names() { [\"a\"] }"]
+  constant <- codes ["module M", "fn main() -> Int { NAMES.length() }", "const NAMES = [\"a\"]"]
+  parameter <- codes ["module M", "fn size(w) -> Int { w.length() }", "fn main() -> Int { size(\"abc\") }"]
+  wrong <- codes ["module M", "fn main() -> Int { NAMES.missing() }", "const NAMES = [\"a\"]"]
+  after <- codes (inMain ["  let first: Option[Int] = 1", "  let size = fn(w) => w.length()"])
+  pure $ conjoin
+    [ counterexample "an unwritten result" (result === [])
+    , counterexample "a constant" (constant === [])
+    , counterexample "an unwritten parameter" (parameter === [])
+    , counterexample "a wrong member is still reported" (wrong === ["E3005"])
+    , counterexample "an open receiver after another error is not" (after === ["E3001"])
+    ]
+
+testOpenElements :: IO Property
+testOpenElements = do
+  element <- codes (inMain ["  let read = fn(xs) => xs[0].length()", "  let found: Int = read([\"abc\"])"])
+  slice <- codes (inMain ["  let read = fn(xs) => xs[0..1].length()", "  let found: Int = read([\"abc\"])"])
+  position <- codes (inMain ["  let read = fn(pair) => pair[1].length()", "  let found: Int = read((1, \"abc\"))"])
+  loop <- codes (inMain
+    [ "  let read = fn(xs) => {", "    var total = 0", "    for x in xs { total = total + x.length() }"
+    , "    total", "  }", "  let found: Int = read([\"abc\"])" ])
+  wrong <- codes (inMain ["  let read = fn(xs) => xs[0]", "  let found: Str = read([1])"])
+  pure $ conjoin
+    [ counterexample "an element" (element === [])
+    , counterexample "a slice" (slice === [])
+    , counterexample "a tuple position" (position === [])
+    , counterexample "what a loop binds" (loop === [])
+    , counterexample "a wrong element type is refused" (wrong === ["E3001"])
+    ]
+
+testHintsAreHints :: IO Property
+testHintsAreHints = do
+  exclusive <- codes
+    [ "module M", "fn change[T](x: T, g: fn(Int) -> Int) -> Int { g(1) }"
+    , "fn main() -> Int {", "  var n = 1", "  change(&mut n, fn(i) => i + 1)", "}" ]
+  widened <- codes
+    [ "module M"
+    , "trait Named { fn name(self: &Self) -> Str }"
+    , "type A = { n: Int }"
+    , "type B = { n: Int }"
+    , "impl Named for A { fn name(self: &Self) -> Str { \"a\" } }"
+    , "impl Named for B { fn name(self: &Self) -> Str { \"b\" } }"
+    , "fn asNamed(n: Int) -> dynamic Named { A{n: n} }"
+    , "fn pick[T](f: fn(Int) -> T, fallback: T, use: Bool) -> T { if use { f(1) } else { fallback } }"
+    , "fn main() -> Int {"
+    , "  let p = pick(fn(i) => asNamed(i), B{n: 2}, false)"
+    , "  print(p.name())"
+    , "  0"
+    , "}" ]
+  pure $ conjoin
+    [ counterexample "an exclusive reference still needs a &mut parameter" (exclusive === ["E3084"])
+    , counterexample "a result still widens" (widened === [])
+    ]
+
+testReadInPlace :: IO Property
+testReadInPlace = do
+  let raw = ["module M", "type R = { poke: unsafe(raw) fn(Int) -> Int }", "unsafe(raw) fn next(n: Int) -> Int { n + 1 }"
+        , "fn main() -> Int {"]
+  inside <- codes (raw <> ["  let read = fn(x) => unsafe(raw) { x.poke(1) }", "  read(R{poke: next})", "}"])
+  outside <- codes (raw <> ["  let read = fn(x) => x.poke(1)", "  read(R{poke: next})", "}"])
+  local <- codes (withBox
+    ["  let grown = fn(b) => {", "    var own = b", "    own.grow()", "    own.held", "  }"
+    , "  let found: Int = grown(Box{held: 1})"])
+  captured <- codes (withBox
+    ["  var own = Box{held: 1}", "  let grow = fn(by) => own.grow()", "  grow(1)"])
+  wide <- codes
+    [ "module M", "type W = { n: Int64 }", "fn main() -> Int {"
+    , "  let next = fn(w) => { let ok = if w.n == 1 { w.n + 2 } else { 5 }", "    ok }"
+    , "  let shown = next(W{n: 1}).toText()", "  shown.length()", "}" ]
+  pure $ conjoin
+    [ counterexample "inside its unsafe region" (inside === [])
+    , counterexample "outside one" (outside === ["E3023"])
+    , counterexample "a local declared with var may change" (local === [])
+    , counterexample "a captured one may not" (captured === ["E3076"])
+    , counterexample "literals beside it take its type" (wide === [])
     ]

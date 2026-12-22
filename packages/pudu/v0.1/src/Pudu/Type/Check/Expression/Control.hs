@@ -31,6 +31,7 @@ import Pudu.Type.Env
   , integerLiteralCheckpoint
   , leaveLoop
   , validateIntegerLiteralsSince
+  , withInputHints
   , withoutLoops
   )
 import Pudu.Type.Check.Pattern (bindPattern)
@@ -90,7 +91,7 @@ checkArms checkExpr declared rigid spanValue subjectType arms = case arms of
     The literal is checked exactly like a declaration's body — its parameters
     bound, its result unified with what the body produced — and answers with the
     function type a caller sees. `given` holds the input types its context
-    states, which a parameter without a written type takes. -}
+    states, which are hints for the parameters written without a type. -}
 lambdaType
   :: (Located Parameter -> Checker Type)
   -> (Located Block -> Checker Type)
@@ -103,11 +104,11 @@ lambdaType
 lambdaType checkParam checkBlock checkExpr declared rigid given value =
   withoutLoops $ insideClosure $ inTypeScopeWith $ do
     inputs <- mapM checkParam (functionParameters value)
-    sequence_
-      [ unify at input context
-      | (Located at parameter, input, context) <- zip3 (functionParameters value) inputs given
-      , Nothing <- [parameterType parameter]
-      ]
+    let hints =
+          [ (input, context)
+          | (Located _ parameter, input, context) <- zip3 (functionParameters value) inputs given
+          , Nothing <- [parameterType parameter]
+          ]
     checkParameterTypes value
     noteUnwrittenParameters value inputs
     result <- formOptionalType declared rigid (functionReturn value)
@@ -117,7 +118,7 @@ lambdaType checkParam checkBlock checkExpr declared rigid given value =
       Nothing -> pure ()
       Just (Located bodySpan body) -> do
         markBodyResult body
-        actual <- case body of
+        actual <- withInputHints hints $ case body of
           BlockBody block -> checkBlock block
           ExpressionBody expression -> checkExpr expression
         _ <- unify bodySpan result actual

@@ -12,7 +12,7 @@ import Pudu.Frontend.Syntax.Tree
 import Pudu.Semantic.Prelude (wiredInTypeNames)
 import Pudu.Source (Span)
 import Pudu.Type.Check.Bound (checkBounds)
-import Pudu.Type.Check.Deferred (settleMembers)
+import Pudu.Type.Check.Deferred (settleWaits)
 import Pudu.Type.Check.Method (dischargeObligations)
 import Pudu.Type.Env
   ( Checker, DeclaredTypes (..), report, withAdditionalRigidBounds, withLocalObligations )
@@ -104,7 +104,7 @@ checkBuildCall check declared rigid at shape callback = case locatedValue callba
         if not admitted then pure ErrorType else do
           found <- withAdditionalRigidBounds bounds $ withLocalObligations $ do
             typed <- check declared rigidHere callback
-            settleMembers
+            settleWaits
             dischargeObligations
             pure typed
           resolved <- zonk found

@@ -664,6 +664,7 @@ library
     Pudu.Type.Check.Reflection
     Pudu.Type.Check.Argument
     Pudu.Type.Check.Deferred
+    Pudu.Type.Check.Hint
     Pudu.Type.Check.Receiver
     Pudu.Type.Check.Prelude
     Pudu.Type.Check.Record

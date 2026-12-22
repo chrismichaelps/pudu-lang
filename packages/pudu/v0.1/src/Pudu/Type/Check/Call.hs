@@ -45,6 +45,7 @@ import Pudu.Type.Check.Rule
   , qualifiedMemberType
   , localValueHead
   )
+import Pudu.Type.Check.Hint (knownType)
 import Pudu.Type.Check.Method
   ( methodScheme
   , staticMethodScheme
@@ -102,7 +103,7 @@ checkCalleeLending checker declared rigid located@(Located calleeSpan expression
         pure (instantiated, Nothing)
       Nothing -> do
         targetType <- runCheck checker declared rigid target
-        resolved <- throughBorrow =<< zonk targetType
+        resolved <- throughBorrow calleeSpan targetType
         method <- methodScheme calleeSpan resolved (locatedValue member)
         case method of
           {-| Not a method, so a field, typed from the receiver just checked.
@@ -110,7 +111,7 @@ checkCalleeLending checker declared rigid located@(Located calleeSpan expression
               again, and each call in a chain would double the work and the
               diagnostics of every call before it. -}
           Nothing -> do
-            found <- calledMemberType (Just (locatedSpan target)) calleeSpan targetType (locatedValue member)
+            found <- calledMemberType (Just target) calleeSpan targetType (locatedValue member)
             resolvedMember <- zonk found
             recordExpression calleeSpan resolvedMember
             pure (found, Nothing)
@@ -239,7 +240,7 @@ checkTraitCall selected checker declared rigid (Located calleeSpan callee) argum
       -- member's first argument is ordinary data, so its owner is inferred.
       if not (maybe False (takesSelf . schemeType) declaredMember) then pure Nothing else do
           receiverType <- runCheck checker declared rigid receiver
-          resolved <- throughBorrow =<< zonk receiverType
+          resolved <- throughBorrow calleeSpan receiverType
           case targetName resolved of
             Nothing -> do
               found <- traitMethodScheme calleeSpan resolved traitIdentity (locatedValue member)
@@ -281,9 +282,9 @@ notReference held = case held of
 
     A `&&T` is unusual but writable, and stopping after one would report a
     confusing mismatch against a type the reader never intended to match on. -}
-throughBorrow :: Type -> Checker Type
-throughBorrow typeValue = do
-  resolved <- zonk typeValue
+throughBorrow :: Span -> Type -> Checker Type
+throughBorrow at typeValue = do
+  resolved <- knownType at typeValue
   case resolved of
-    ReferenceTypeValue _ referent -> throughBorrow referent
+    ReferenceTypeValue _ referent -> throughBorrow at referent
     _ -> pure resolved

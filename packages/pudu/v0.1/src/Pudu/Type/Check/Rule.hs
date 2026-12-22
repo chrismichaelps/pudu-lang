@@ -7,6 +7,7 @@ module Pudu.Type.Check.Rule
   , elementType
   , rangeType
   , sliceType
+  , joinedElement
   , enclosingFunctionType
   , enclosingReturnType
   , instantiate
@@ -36,12 +37,12 @@ import qualified Pudu.Frontend.Syntax.Tree as Tree
 import Pudu.FloatLiteral
   ( ParsedFloat (..), floatWidthType, parseFloatLiteral )
 import Pudu.Source (Span)
-import Pudu.Frontend.Syntax.Located (locatedValue)
+import Pudu.Frontend.Syntax.Located (Located, locatedValue)
 import Pudu.Semantic.Prelude (preludeTypeNames, preludeValueNames)
 import Pudu.IntegerLiteral
   ( ParsedInteger (..), integerKindName, integerSuffixType, parseIntegerLiteral )
 import Pudu.NumericMethod (NumericMethod, NumericReceiver (..), Operand (..), numericMethod, numericMethodNames, numericMethodSignature)
-import Pudu.Frontend.Syntax.Tree (Capability (..))
+import Pudu.Frontend.Syntax.Tree (Capability (..), Expression)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Pudu.Type.Check.Qualified (qualifiedScheme, concreteOwner, traitOwner)
@@ -49,6 +50,7 @@ import Pudu.Type.Formation (builtinTypeNames)
 import Pudu.Type.Substitute (substituteRigid)
 import Pudu.Type.Check.Receiver (bindReceiver)
 import Pudu.Type.Check.Bitwise (bitwiseOperators, bitwiseType)
+import Pudu.Type.Check.Hint (knownType)
 import Pudu.Type.Check.Method (methodScheme)
 import Pudu.Type.Env
   ( Checker
@@ -64,8 +66,8 @@ import Pudu.Type.Env
   , insideUnsafe
   , useUnsafeRegion
   , addObligation
-  , MemberWait (..)
-  , addMemberWait
+  , WaitKind (..)
+  , addWait
   , constrainIntegerLiteral
   , freshVariable
   , ambiguousProviders
@@ -719,11 +721,11 @@ tshow = Text.pack . show
 memberType :: Span -> Type -> Text -> Checker Type
 memberType = calledMemberType Nothing
 
-{-| The type of a member read from a value written at the given span, which a
-    queued method needs to record how it takes that value. -}
-calledMemberType :: Maybe Span -> Span -> Type -> Text -> Checker Type
+{-| The type of a member of a value, with the expression of that value when the
+    member is called: a queued method needs it to say how it takes the value. -}
+calledMemberType :: Maybe (Located Expression) -> Span -> Type -> Text -> Checker Type
 calledMemberType receiver spanValue targetType member = do
-  resolved <- zonk targetType
+  resolved <- knownType spanValue targetType
   case resolved of
     ErrorType -> pure ErrorType
     {-| An integer literal is settled before its member is looked up, so the
@@ -733,10 +735,8 @@ calledMemberType receiver spanValue targetType member = do
       settled <- settleIntegerLiteral variable
       if settled
         then memberType spanValue integerType member
-        else if member == textMember then pure textMethodType else do
-          result <- freshVariable
-          addMemberWait (MemberWait spanValue receiver resolved member result)
-          pure result
+        else if member == textMember then pure textMethodType else
+          addWait (MemberWait member receiver) spanValue resolved
     {-| Every value answers `toText`. The built-in collections and text have
         closed method tables with no such entry, so it is answered here, before
         them; `Char` and `Bytes` keep their own, and `Bytes` answers `Option`
@@ -1085,8 +1085,8 @@ arrayMethodType spanValue member element = case member of
   arrayType = NominalType "Array" [element]
   arrayOf t = NominalType "Array" [t]
 
-{-| `join` reads its elements as text. An open element type becomes `Str`, the
-    only type it can have here. A `dynamic` element may hold text, which only
+{-| `join` reads its elements as text. An open element type is judged once it
+    settles, and is `Str` when nothing settles it. A `dynamic` element may hold text, which only
     the running program knows, so `join` itself decides there. -}
 joinedElement :: Span -> Type -> Checker ()
 joinedElement spanValue element = do
@@ -1099,7 +1099,7 @@ joinedElement spanValue element = do
     ReferenceTypeValue _ inner -> joinedElement spanValue inner
     VariableType variable -> do
       number <- settleIntegerLiteral variable
-      if number then refuse integerType else () <$ unify spanValue stringType resolved
+      if number then refuse integerType else () <$ addWait JoinWait spanValue resolved
     _ -> refuse resolved
  where
   refuse held = report "E3121" spanValue

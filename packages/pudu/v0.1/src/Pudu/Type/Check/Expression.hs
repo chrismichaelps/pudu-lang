@@ -52,7 +52,7 @@ import Pudu.Type.Check.Reflection
   ( checkBuildCall, checkSequenceElement, fieldCallee, reflectedParameters )
 import Pudu.Type.Check.Bound (checkBounds)
 import Pudu.Type.Check.Iteration (iterationElement)
-import Pudu.Type.Check.Subscript (builtinMultiIndex, indexedByMember, subscriptType)
+import Pudu.Type.Check.Subscript (indexedType, multiIndexedType)
 import Pudu.Type.Check.Safety
   ( checkComptimeCall
   , dottedName
@@ -78,9 +78,7 @@ import Pudu.Type.Check.Rule
   , enclosingReturnType
   , instantiateWith
   , callType
-  , elementType
   , rangeType
-  , sliceType
   , literalType
   , memberType
   , nameType
@@ -94,7 +92,7 @@ import Pudu.Type.Check.Rule
 import Pudu.Type.Check.Propagation (reportRedundantPropagation)
 import Pudu.Type.Check.Argument (checkArguments)
 import Pudu.Type.Check.Attribute (checkAttributeRead)
-import Pudu.Type.Check.Deferred (settleMembers)
+import Pudu.Type.Check.Deferred (settleWaits)
 import Pudu.Type.Check.Static (checkStaticArguments)
 import Pudu.Type.Check.Place
   ( admitLending
@@ -118,7 +116,6 @@ import Pudu.Type.Value
   ( Type (..)
   , boolType
   , callbackRecordMembers
-  , integerType
   , monotype
   , nullableLoanInputs
   )
@@ -322,22 +319,11 @@ inferExpression around declared rigid spanValue expression = case expression of
   IndexExpression target index -> do
     targetType <- checkExpression around declared rigid target
     indexType <- checkExpression around declared rigid index
-    resolvedTarget <- zonk targetType
-    resolvedIndex <- zonk indexType
-    if indexedByMember resolvedTarget
-      then subscriptType spanValue resolvedTarget [(locatedSpan index, indexType)]
-      else case resolvedIndex of
-        NominalType "Range" _ -> sliceType spanValue targetType
-        _ -> do
-          _ <- unify (locatedSpan index) integerType indexType
-          elementType spanValue (literalIndex index) targetType
+    indexedType spanValue targetType (locatedSpan index, indexType) (literalIndex index)
   MultiIndexExpression target indices -> do
     targetType <- checkExpression around declared rigid target
     indexTypes <- mapM (checkExpression around declared rigid) indices
-    resolvedTarget <- zonk targetType
-    if indexedByMember resolvedTarget
-      then subscriptType spanValue resolvedTarget (zip (map locatedSpan indices) indexTypes)
-      else builtinMultiIndex spanValue resolvedTarget (length indices)
+    multiIndexedType spanValue targetType (zip (map locatedSpan indices) indexTypes)
   TryExpression target -> do
     checkpoint <- integerLiteralCheckpoint
     targetType <- checkExpression around declared rigid target
@@ -418,7 +404,7 @@ inferExpression around declared rigid spanValue expression = case expression of
   IfLetExpression pattern' subject thenBlock elseBranch -> do
     subjectCheckpoint <- integerLiteralCheckpoint
     borrowed <- checkExpression around declared rigid subject
-    subjectType <- throughBorrow borrowed
+    subjectType <- throughBorrow (locatedSpan subject) borrowed
     subjectEnd <- integerLiteralCheckpoint
     branchCheckpoint <- integerLiteralCheckpoint
     thenType <- inTypeScopeWith $ do
@@ -447,7 +433,7 @@ inferExpression around declared rigid spanValue expression = case expression of
         pattern that binds by value from a borrowed subject is an ownership
         question, and ownership checking is where it belongs — not here, where
         the only available answer would be to refuse the match entirely. -}
-    subjectType <- throughBorrow borrowed
+    subjectType <- throughBorrow (locatedSpan scrutinee) borrowed
     subjectEnd <- integerLiteralCheckpoint
     result <- checkArms (checkExpression around declared rigid) declared rigid spanValue subjectType arms
     finalizeIntegerLiteralsBetween subjectCheckpoint subjectEnd
@@ -462,7 +448,7 @@ inferExpression around declared rigid spanValue expression = case expression of
   WhileLetExpression label pattern' subject body -> do
     subjectCheckpoint <- integerLiteralCheckpoint
     borrowed <- checkExpression around declared rigid subject
-    subjectType <- throughBorrow borrowed
+    subjectType <- throughBorrow (locatedSpan subject) borrowed
     subjectEnd <- integerLiteralCheckpoint
     _ <- inTypeScopeWith $ do
       bindPattern declared rigid pattern' subjectType
@@ -499,8 +485,7 @@ inferExpression around declared rigid spanValue expression = case expression of
     iteratedCheckpoint <- integerLiteralCheckpoint
     iteratedType <- checkExpression around declared rigid iterated
     finalizeIntegerLiteralsSince iteratedCheckpoint
-    resolved <- zonk iteratedType
-    element <- iterationElement spanValue resolved
+    element <- iterationElement spanValue iteratedType
     _ <- inTypeScope $ do
       bindPattern declared rigid binder element
       aroundLoop label UnitTypeValue False (aroundDiscardedBlock around declared rigid body)
@@ -588,7 +573,7 @@ checkComptimeLoop around declared rigid (Located _ loop) = do
     recordExpression (locatedSpan (comptimeForElement loop)) element
     bindName (locatedValue (comptimeForElement loop)) (monotype element)
     _ <- aroundBlock around declared rigidHere (comptimeForBody loop)
-    settleMembers
+    settleWaits
     dischargeObligations
     pure ()
   pure UnitTypeValue

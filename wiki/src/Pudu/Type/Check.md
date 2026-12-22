@@ -315,3 +315,5 @@ Resolved Grill Log: ownership is checked once, over the whole module, after ever
 Members are settled before and after integer literals are finalized, then required at each top-level declaration. A member waiting after the last settling is reported there rather than at its use.
 
 Resolved Grill Log. Settling runs on both sides of literal finalization because a literal's type can be what gives a receiver its type, and the requirement waits for the whole declaration so that a later argument can still settle it.
+
+A module binding without a written type is checked against the type its signature was given, so a use in an earlier declaration and the value agree.
