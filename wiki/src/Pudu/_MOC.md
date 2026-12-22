@@ -74,6 +74,8 @@ tags: [moc, module]
 ### Pudu/Cli
 
 - [[Cli Terminate]]
+- [[CLI Usage]] — the one table of commands and forms behind the help screen and per-command help (#1275).
+- [[Pudu CLI Banner]] — the help screen header and the command sections read from [[CLI Usage]].
 
 
 ## Numeric method modules (#1218)

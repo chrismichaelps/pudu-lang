@@ -157,6 +157,7 @@ Compiler, evaluator, and harness test modules.
 - [[Backend Word Map Programs]]
 - [[Persist Spec]]
 - [[CLI Memory Tests]]
+- [[CLI Usage Tests]]
 - [[Program Attribute Spec]]
 - [[Compiled Spec]]
 - [[Program Evaluation Tests]]

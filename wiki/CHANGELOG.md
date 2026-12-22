@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Commands answer `--help` (#1275)
+
+- `pudu <command> --help` and `-h` print that command's help on standard output with status 0. The help screen and each command's help are read from one table, [[CLI Usage]], so they cannot disagree. An unknown command names the nearest command instead of printing the whole help screen. A known command given no argument prints its help on standard error with status 1. See [[Pudu CLI]].
+
 ## Unreleased — Documentation examples rewritten
 
 - Every documentation chapter's examples are rewritten as named, documented constants and labelled output in an academic style, each followed by the output it prints.

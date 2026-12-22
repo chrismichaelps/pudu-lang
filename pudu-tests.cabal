@@ -88,6 +88,7 @@ test-suite pudu-test
     Pudu.Backend.WideFrameSpec
     Pudu.Backend.BrokenPipeSpec
     Pudu.Cli.MemorySpec
+    Pudu.Cli.UsageSpec
     Pudu.Backend.NativeSpec
     Pudu.Backend.LedgerSpec
     Pudu.Backend.AssetsSpec
