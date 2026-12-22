@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Prompt entries reuse unchanged imported modules (#1273)
+
+- A prompt submission in a session with imports reuses the imported modules its last compile kept when their names and texts are unchanged. The root is checked again; a root that declares an `impl` or uses derive is elaborated with the whole graph, so a generated implementation that conflicts with one still fails. See [[Compiler Program]], [[Compiler Program Kept]] and [[Repl Session]]. Edits, additions and removals of imported files are still seen on every submission.
+
 ## Unreleased — Documentation examples rewritten
 
 - Every documentation chapter's examples are rewritten as named, documented constants and labelled output in an academic style, each followed by the output it prints.
