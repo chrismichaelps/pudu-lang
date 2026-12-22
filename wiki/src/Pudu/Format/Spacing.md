@@ -80,6 +80,8 @@ spaced         :: [Piece] -> Text
   list, `mut`, or a field name means attribute; a loop keyword means label, which keeps block
   spacing.
 
+- `&-` and `&*` attach to what follows when no operand precedes them, so `&-x` and `&*x` are written tight. Between two operands they are the wrapping operators and keep their spaces.
+
 - **Two adjacencies tokens alone cannot decide:**
   1. Record construction (`User{id: 1}`, tight) vs block (`if ready { 1 }`, padded) vs import selection list (`import Std.Num {Add}`, detached, unpadded).
   2. Ambiguous unary prefix operators (`!`, `-`, `&`, `~`, `*`, `..`) vs binary operators.

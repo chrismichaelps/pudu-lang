@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Reference to a prefixed operand (#1280)
+
+- `&-x` is a reference to `-x` and `&*x` a reference to `*x` where an expression starts. Between two operands `&-` and `&*` remain the wrapping operators. The parser reads the pair, see [[Parser Expression]] and [[Parser Expression Recovery]]. The formatter attaches them to what follows when no operand precedes them, see [[Format Spacing]]. The language rules are in [[grammar/pudu]].
+
 ## Unreleased — Documentation examples rewritten
 
 - Every documentation chapter's examples are rewritten as named, documented constants and labelled output in an academic style, each followed by the output it prints.

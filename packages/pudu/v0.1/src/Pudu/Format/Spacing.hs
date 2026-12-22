@@ -189,7 +189,9 @@ endsOperand previous = case previous of
     is what `lambdaBars` does. -}
 unaryOperators :: [SymbolKind]
 unaryOperators =
-  [SymBang, SymMinus, SymAmpersand, SymTilde, SymStar, SymRangeExclusive]
+  [ SymBang, SymMinus, SymAmpersand, SymTilde, SymStar, SymRangeExclusive
+  , SymWrapSubtract, SymWrapMultiply
+  ]
 
 {-| Which bars belong to a function literal's parameter list, and which end of
     one each is.
