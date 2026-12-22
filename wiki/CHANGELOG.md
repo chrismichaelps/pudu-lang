@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Unchanged files keep their clean verdict (#1258)
+
+- A file that was clean before is answered from its stored verdict while nothing it was judged from has changed. Replay resolves every module name through the present search roots, so a new shadowing file is noticed.
+- `pudu check` and `pudu lint` use the verdict; a program with any diagnostic or finding, warnings included, is never recorded and is always produced fresh.
+- `PUDU_CACHE=off` disables the verdicts, and another compiler build reads none of them. See [[Compiler Verdict]].
+- Files without a clean verdict are compiled concurrently through [[Cli Judge]], with a bounded number at once, and their results print in the order the files were given.
+
 ## Unreleased — Documentation examples rewritten
 
 - Every documentation chapter's examples are rewritten as named, documented constants and labelled output in an academic style, each followed by the output it prints.

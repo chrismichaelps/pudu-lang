@@ -4,8 +4,8 @@ module Pudu.Cli.Lint
   , lintCommand
   ) where
 
-import Control.Exception (IOException, bracketOnError, try)
-import Control.Monad (foldM)
+import Control.Exception (IOException, bracketOnError, evaluate, try)
+import Control.Monad (foldM, when)
 import Data.List (sort, sortOn)
 import qualified Data.Map.Strict as Map
 import Pudu.Lifecycle.Constants (deprecatedUse, sinceMissing, unstableUse)
@@ -21,6 +21,8 @@ import Pudu.Compiler.Program
   , compileProgram
   , rootCompileResult
   )
+import Pudu.Cli.Judge (judgeFiles)
+import Pudu.Compiler.Verdict (Verdicts, openVerdicts, recordClean)
 import Pudu.Diagnostic
   ( Diagnostic
   , Severity (..)
@@ -114,14 +116,16 @@ lintCommand style arguments = case parseOptions arguments of
       Left problem -> pure (failed problem)
       Right [] -> pure (failed "pudu lint: no .pudu files found")
       Right paths -> do
-        first <- analyzePaths options paths
+        verdicts <- openVerdicts
+        first <- analyzePaths verdicts options paths
         if optionFix options && null (analysisIssues first) && not (analysisHasErrors first)
           then do
             changed <- persistFixes (analysisReports first)
             case changed of
               Left problem -> pure (failed problem)
               Right files -> do
-                final <- analyzePaths options paths
+                fixed <- openVerdicts
+                final <- analyzePaths fixed options paths
                 pure (renderResult style options files final)
           else pure (renderResult style options [] first)
  where
@@ -198,30 +202,34 @@ discoverDirectory root = do
 ignoredDirectories :: [FilePath]
 ignoredDirectories = [".git", ".pudu", "dist-newstyle", "node_modules", "target"]
 
-analyzePaths :: Options -> [FilePath] -> IO Analysis
-analyzePaths options paths = do
-  analyzed <- foldM analyzeOne (Analysis [] [] False) paths
-  pure analyzed{analysisReports = normalizeReports (analysisReports analyzed)}
+analyzePaths :: Verdicts -> Options -> [FilePath] -> IO Analysis
+analyzePaths verdicts options paths = do
+  judged <- mapMaybe snd <$> judgeFiles verdicts purpose paths analyzeOne
+  pure Analysis
+    { analysisReports = normalizeReports (concatMap analysisReports judged)
+    , analysisIssues = concatMap analysisIssues judged
+    , analysisHasErrors = any analysisHasErrors judged
+    }
  where
-  analyzeOne accumulated path = do
+  purpose = Text.unwords ("lint" : Set.toAscList (optionAllowed options))
+  unremarked = Analysis [] [] False
+  analyzeOne path = do
     policy <- projectAllowances path
     case policy of
-      Left problem -> pure accumulated{analysisIssues = analysisIssues accumulated <> [problem]}
+      Left problem -> pure unremarked{analysisIssues = [problem]}
       Right projectAllowed -> do
         program <- compileProgram path
         let errors = filter ((== Error) . diagnosticSeverity) (programDiagnostics program)
             compilerReports = mapMaybe (reportDiagnostic program "compiler" Nothing) errors
             hasCompilerErrors = not (null errors)
         case rootParts program of
-          Nothing -> pure accumulated
-            { analysisReports = analysisReports accumulated <> compilerReports
-            , analysisHasErrors = analysisHasErrors accumulated || hasCompilerErrors
-            }
+          Nothing -> pure unremarked
+            { analysisReports = compilerReports, analysisHasErrors = hasCompilerErrors }
           Just (source, compiled) -> case sourceAllowances source of
-              Left problem -> pure accumulated
-                { analysisReports = analysisReports accumulated <> compilerReports
-                , analysisIssues = analysisIssues accumulated <> [problem]
-                , analysisHasErrors = analysisHasErrors accumulated || hasCompilerErrors
+              Left problem -> pure Analysis
+                { analysisReports = compilerReports
+                , analysisIssues = [problem]
+                , analysisHasErrors = hasCompilerErrors
                 }
               Right sourceAllowed -> do
                 let allowed = optionAllowed options <> projectAllowed
@@ -239,11 +247,10 @@ analyzePaths options paths = do
                       | finding <- native
                       , not (suppressed sourceAllowed allowed source (lintDiagnostic finding))
                       ]
-                pure accumulated
-                  { analysisReports = analysisReports accumulated <> compilerReports
-                      <> compilerWarnings <> nativeReports
-                  , analysisHasErrors = analysisHasErrors accumulated || hasCompilerErrors
-                  }
+                    reports = compilerReports <> compilerWarnings <> nativeReports
+                evaluate (foldr seq () reports)
+                when (null reports) (recordClean verdicts purpose path program)
+                pure unremarked{analysisReports = reports, analysisHasErrors = hasCompilerErrors}
 
 rootParts :: ProgramResult -> Maybe (Source, CompileResult)
 rootParts program = do

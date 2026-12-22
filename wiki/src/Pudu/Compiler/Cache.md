@@ -118,7 +118,7 @@ See [[2026-09-21-product-cache]].
 
 ## Referenced by
 
-[[src/Pudu/Compiler/_MOC]] · [[Compiler Program]] · [[Cache Persist]] · [[Bundle End-to-End Gate]] · [[Refined Cache Fixture]]
+[[src/Pudu/Compiler/_MOC]] · [[Compiler Program]] · [[Compiler Verdict]] · [[Cache Persist]] · [[Bundle End-to-End Gate]] · [[Refined Cache Fixture]]
 
 ## Deferred generated provenance fence
 
@@ -150,3 +150,19 @@ the existing syntax codec and detached positions; do not hash every runtime body
 discard private compile-time dependencies, lose provenance or serialize diagnostics.
 The conservative closure may safely miss after relocation; only interface keys
 themselves promise position independence.
+
+## Clean verdicts (#1258)
+
+Resolved Grill Log: `lookupVerdict` and `storeVerdict` keep verdict entries under their own kind
+beside frontends and checked products, digest-checked like them; a verdict is replayed by
+[[Compiler Verdict]] and never stands in for a product. _Rationale:_ one store, one integrity rule
+and one compiler identity cover every reusable result. _Rejected:_ a separate verdict directory,
+or a verdict that carries diagnostics.
+
+Verdict entries are named with their own prefix and have their own, larger bound, `verdictLimit`,
+apart from products, which are bounded by `entryLimit`. Removing the oldest products never removes
+a verdict.
+
+- **Q:** Why a separate bound? **A:** A check of a large project writes several products for every
+  file, enough to pass the bound on products, and one shared bound would remove the verdicts that
+  same run had just reached. _Rejected:_ one shared bound over products and verdicts.

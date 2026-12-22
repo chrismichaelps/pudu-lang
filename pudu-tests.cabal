@@ -46,6 +46,7 @@ test-suite pudu-test
     Pudu.Compiler.Program.LifecycleSpec
     Pudu.Cli.InitSpec
     Pudu.PackageSpec
+    Pudu.Cli.JudgeSpec
     Pudu.Cli.LintSpec
     Pudu.LintSpec
     Pudu.DecimalLiteralSpec
@@ -161,6 +162,7 @@ test-suite pudu-test
     Pudu.Compiler.EntrySpec
     Pudu.Compiler.LiteralsSpec
     Pudu.Compiler.ProgramSpec
+    Pudu.Compiler.VerdictSpec
     Pudu.Compiler.Program.AuthenticationSpec
     Pudu.Compiler.Program.Common
     Pudu.Compiler.Program.CacheSpec

@@ -26,4 +26,4 @@ Resolved Grill Log: behaviour covered by `test/Pudu/PackageSpec.hs`.
 
 ## Referenced by
 
-[[src/Pudu/_MOC]]
+[[Cli Judge]] · [[src/Pudu/_MOC]]
