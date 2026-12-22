@@ -634,6 +634,7 @@ library
     Pudu.Repl.Complete
     Pudu.Repl.Outline
     Pudu.Repl.Session
+    Pudu.Repl.Suggest
     Pudu.Repl.Evaluation
     Pudu.Semantic
     Pudu.Semantic.Interface
