@@ -157,43 +157,107 @@ fn piecesOf(path: Str) -> Array[Str] {
   found
 }
 
-/// Whether a pattern matches a path, and what it captured.
+/// What may follow one place in a pattern: the literal pieces, the place after a
+/// `:name`, the routes that end here, and the routes whose `*rest` begins here.
+/// A route is its position in the router, and a place is its position in the tree.
+type Place = {
+  literals: Map[Str, Int],
+  capture: Option[Int],
+  ending: Array[Int],
+  remaining: Array[Int]
+}
+
+/// The routes of a router with their patterns taken apart once.
+type Arranged = {
+  places: Array[Place],
+  patterns: Array[Array[Str]],
+  routes: Array[Route],
+  fallback: Handler
+}
+
+fn emptyPlace() -> Place { Place{literals: mapOf([]), capture: None, ending: [], remaining: []} }
+
+fn arranged(target: &Router) -> Arranged {
+  var places = [emptyPlace()]
+  var patterns: Array[Array[Str]] = []
+  for route in target.routes {
+    let pieces = piecesOf(route.pattern)
+    places = placed(places, &pieces, patterns.length())
+    patterns = patterns.push(pieces)
+  }
+  Arranged{places: places, patterns: patterns, routes: target.routes, fallback: target.fallback}
+}
+
+/// The tree with one more route in it. What a pattern holds after `*rest` is
+/// never read, since the rest takes every piece that is left.
+fn placed(tree: Array[Place], pieces: &Array[Str], route: Int) -> Array[Place] {
+  var places = tree
+  var at = 0
+  for piece in pieces {
+    let here = places[at]
+    if piece.startsWith("*") {
+      places[at] = Place{..here, remaining: here.remaining.push(route)}
+      return places
+    }
+    let captures = piece.startsWith(":")
+    match if captures { here.capture } else { here.literals.get(piece) } {
+      case Some(next) => { at = next }
+      case None => {
+        let next = places.length()
+        places[at] = if captures {
+          Place{..here, capture: Some(next)}
+        } else {
+          Place{..here, literals: here.literals.insert(piece, next)}
+        }
+        places = places.push(emptyPlace())
+        at = next
+      }
+    }
+  }
+  places[at] = Place{..places[at], ending: places[at].ending.push(route)}
+  places
+}
+
+/// Every route whose pattern takes the path. A literal and a capture may both
+/// lead on from one place, so every place the path can be at is followed.
+fn matching(places: &Array[Place], given: &Array[Str]) -> Array[Int] {
+  var found: Array[Int] = []
+  var reached = [0]
+  for piece in given {
+    var following: Array[Int] = []
+    for at in reached {
+      let here = places[at]
+      if here.remaining.length() > 0 { found = found.concat(here.remaining) }
+      if let Some(next) = here.literals.get(piece) { following = following.push(next) }
+      if let Some(next) = here.capture { following = following.push(next) }
+    }
+    if following.length() == 0 { return found }
+    reached = following
+  }
+  for at in reached { found = found.concat(places[at].remaining).concat(places[at].ending) }
+  found
+}
+
+/// What a pattern captures from a path it takes.
 ///
-/// A piece written `:name` matches one piece and captures it with its percent
-/// escapes read back, so `/users/Ana%20Paz` captures `Ana Paz`. A piece written
-/// `*name` matches every remaining piece and captures them joined exactly as
-/// written: read back, an escaped slash would become a separator, and a caller
-/// serving files would see `..` it never matched. Anything else matches itself.
-fn matchPattern(pattern: Str, path: Str) -> Option[Map[Str, Str]] {
-  let wanted = piecesOf(pattern)
-  let given = piecesOf(path)
+/// A piece written `:name` captures one piece with its percent escapes read
+/// back, so `/users/Ana%20Paz` captures `Ana Paz`. A piece written `*name`
+/// captures every remaining piece joined exactly as written: read back, an
+/// escaped slash would become a separator, and a caller serving files would see
+/// `..` it never matched.
+fn capturedBy(wanted: &Array[Str], given: &Array[Str]) -> Map[Str, Str] {
   var captured: Array[(Str, Str)] = []
   var index = 0
-  var matched = true
-  var rest = false
-  while index < wanted.length() && matched && !rest {
-    let piece = wanted[index]
+  for piece in wanted {
     if piece.startsWith("*") {
-      captured = captured.push((piece.drop(1), joinFrom(&given, index)))
-      rest = true
-    } else {
-      if index >= given.length() {
-        matched = false
-      } else {
-        if piece.startsWith(":") {
-          captured = captured.push((piece.drop(1), Url.decodeSegment(given[index])))
-        } else {
-          if piece != given[index] { matched = false }
-        }
-      }
+      return mapOf(captured.push((piece.drop(1), joinFrom(given, index))))
+    }
+    if piece.startsWith(":") {
+      captured = captured.push((piece.drop(1), Url.decodeSegment(given[index])))
     }
     index = index + 1
   }
-  if matched && (rest || wanted.length() == given.length()) {
-    Some(mapOf(captured))
-  } else {
-    None
-  }
+  mapOf(captured)
 }
 
 fn joinFrom(pieces: &Array[Str], from: Int) -> Str {
@@ -219,33 +283,39 @@ export fn queryOf(target: Str) -> Map[Str, Str] {
   if mark < 0 { mapOf([]) } else { mapOf(Url.parseQuery(target.drop(mark + 1))) }
 }
 
-/// Send a request through a router.
+/// Send one request through a router.
 ///
 /// A path that matches a route written for another method answers that the
 /// method is not allowed rather than that the path is not there. The two are
 /// different to a client: one is a mistake in the request, and the other says
-/// the thing does not exist.
+/// the thing does not exist. A caller with many requests asks `dispatching`
+/// once instead.
 export fn dispatch(target: &Router, request: Request) -> Http.Response {
-  var answer: Option[Http.Response] = None
-  var pathExists = false
-  var index = 0
-  while index < target.routes.length() && Option.isNone(&answer) {
-    let candidate = target.routes[index]
-    let captured = matchPattern(candidate.pattern, request.path)
-    if let Some(params) = captured {
-      if candidate.method == request.message.method {
-        answer = Some(candidate.handler(withParams(&request, params)))
-      } else {
-        pathExists = true
-      }
-    }
-    index = index + 1
+  answered(&arranged(target), request)
+}
+
+/// The handler that sends every request through a router.
+///
+/// The routes are arranged here, once, so a request reads the pieces of its own
+/// path whatever the number of routes.
+@since("0.1.5")
+export fn dispatching(target: &Router) -> Handler {
+  let held = arranged(target)
+  fn(request: Request) -> Http.Response => answered(&held, request)
+}
+
+fn answered(held: &Arranged, request: Request) -> Http.Response {
+  let given = piecesOf(request.path)
+  let found = matching(&held.places, &given)
+  var first = held.routes.length()
+  for index in found {
+    if index < first && held.routes[index].method == request.message.method { first = index }
   }
-  if let Some(response) = answer {
-    response
-  } else {
-    if pathExists { methodNotAllowed() } else { target.fallback(request) }
+  if first < held.routes.length() {
+    let params = capturedBy(&held.patterns[first], &given)
+    return held.routes[first].handler(withParams(&request, params))
   }
+  if found.length() > 0 { methodNotAllowed() } else { held.fallback(request) }
 }
 
 fn withParams(request: &Request, params: Map[Str, Str]) -> Request {
