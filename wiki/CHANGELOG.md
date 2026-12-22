@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Std.Math answers every result that fits (#1274, 2026-12-22)
+
+- Std.Math answers every result that fits its type. No step on the way leaves the type: `pow`, `choose`, `powMod`, `isqrt`, `gcd`, `binaryGcd`, `digitCount` and the branchless functions each avoid an intermediate overflow. A result that does not fit still stops with E7005, except `branchlessAbs`, which wraps for the most negative value as documented. See [[Std Math]].
+- `isPrime` now asks for `Integer` and answers exactly, including for large primes; it is no longer bounded by arithmetic traits alone. See [[Std Math]].
+
 ## Unreleased — Documentation examples rewritten
 
 - Every documentation chapter's examples are rewritten as named, documented constants and labelled output in an academic style, each followed by the output it prints.

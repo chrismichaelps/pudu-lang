@@ -1,8 +1,25 @@
 @since("0.1.0")
 module Std.Math
 
-import Std.Num {Add, Div, Mul, One, Rem, Sub, Zero, small, two}
+import Std.Num {Add, Div, Integer, Mul, One, Rem, Sub, Zero, small, two}
 import Std.Order {Ord}
+
+/// The largest modulus whose residues multiply within an `Int`.
+const NARROW_MODULUS: Int = 3037000500
+
+/// The first thirteen primes: divisors to rule out first, then the bases of the
+/// strong probable prime test.
+const WITNESSES: Array[BigInt] = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41]
+
+/// Below this value the first `FEW_WITNESSES` bases decide primality exactly.
+const FEW_LIMIT: BigInt = 3215031751
+const FEW_WITNESSES: Int = 4
+
+/// Below this value all the `WITNESSES` decide primality exactly.
+const EXACT_LIMIT: BigInt = 3317044064679887385961981
+
+/// The first divisor to try beyond the `WITNESSES`.
+const NEXT_DIVISOR: BigInt = 43
 
 /// The smaller of two values.
 ///
@@ -276,8 +293,8 @@ export fn pow[T: One + Mul](base: T, exponent: Int) -> T {
   var factor = base
   while remaining > 0 {
     if remaining % 2 == 1 { result = result.times(&factor) }
-    factor = factor.times(&factor)
     remaining = remaining / 2
+    if remaining > 0 { factor = factor.times(&factor) }
   }
   result
 }
@@ -311,18 +328,18 @@ export fn checkedPow[T: One + Mul](base: T, exponent: Int) -> Option[T] {
 /// Math.gcd(0, 5)    // 5
 /// ```
 export fn gcd[T: Ord + Zero + One + Add + Sub + Rem](left: T, right: T) -> T {
-  var remaining = abs(right)
-  var current = abs(left)
+  var remaining = right
+  var current = left
   while !isZero(&remaining) {
     match current.remainderOf(&remaining) {
       case Some(next) => {
         current = remaining
         remaining = next
       }
-      case None => { return current }
+      case None => { return abs(current) }
     }
   }
-  current
+  abs(current)
 }
 
 /// The least common multiple.
@@ -384,8 +401,9 @@ export fn factorial[T: Ord + Zero + One + Add + Mul](value: T) -> T {
 export fn isqrt[T: Ord + Zero + One + Add + Div](value: T) -> Option[T] {
   if value.before(&value.zero()) { None } else {
     if value.before(&two(&value)) { Some(value) } else {
+      if value.before(&small(&value, 4)) { return Some(value.one()) }
       var guess = value
-      var next = halve(value.plus(&value.one()))
+      var next = halve(value)
       while next.before(&guess) {
         guess = next
         match value.dividedBy(&guess) {
@@ -406,24 +424,62 @@ export fn isqrt[T: Ord + Zero + One + Add + Div](value: T) -> Option[T] {
 /// ## Examples
 ///
 /// ```
-/// Math.isPrime(7)  // true
-/// Math.isPrime(1)  // false
+/// Math.isPrime(7)                    // true
+/// Math.isPrime(1)                    // false
+/// Math.isPrime(9223372036854775783)  // true
 /// ```
-export fn isPrime[T: Ord + Zero + One + Add + Mul + Rem](value: T) -> Bool {
-  let one = value.one()
-  let twoOf = two(&value)
-  if value.before(&twoOf) { false } else {
-    if value.before(&small(&value, 4)) { true } else {
-      if divides(twoOf, value) { false } else {
-        var divisor = small(&value, 3)
-        while !value.before(&divisor.times(&divisor)) {
-          if divides(divisor, value) { return false }
-          divisor = divisor.plus(&twoOf)
-        }
-        true
-      }
-    }
+export fn isPrime[T: Integer](value: T) -> Bool {
+  let number = value.toBigInt()
+  if number < 2 { return false }
+  for prime in WITNESSES {
+    if number == prime { return true }
+    if number % prime == 0 { return false }
   }
+  let bases = if number < FEW_LIMIT { FEW_WITNESSES } else { WITNESSES.length() }
+  for index in 0..bases {
+    if !passes(number, WITNESSES[index]) { return false }
+  }
+  number < EXACT_LIMIT || !hasDivisor(number)
+}
+
+/// Whether an odd number above every base is a strong probable prime to `base`.
+fn passes(number: BigInt, base: BigInt) -> Bool {
+  let last = number - 1
+  var odd = last
+  var halvings = 0
+  while odd % 2 == 0 {
+    odd = odd / 2
+    halvings = halvings + 1
+  }
+  var power = powerModulo(base, odd, number)
+  if power == 1 || power == last { return true }
+  for _ in 1..halvings {
+    power = power * power % number
+    if power == last { return true }
+  }
+  false
+}
+
+fn powerModulo(base: BigInt, exponent: BigInt, modulus: BigInt) -> BigInt {
+  var result: BigInt = 1
+  var factor = base % modulus
+  var remaining = exponent
+  while remaining > 0 {
+    if remaining % 2 == 1 { result = result * factor % modulus }
+    remaining = remaining / 2
+    factor = factor * factor % modulus
+  }
+  result
+}
+
+/// Whether an odd divisor beyond the `WITNESSES` divides the number.
+fn hasDivisor(number: BigInt) -> Bool {
+  var divisor = NEXT_DIVISOR
+  while divisor * divisor <= number {
+    if number % divisor == 0 { return true }
+    divisor = divisor + 2
+  }
+  false
 }
 
 /// The number of decimal digits, counting a lone nought as one and ignoring a
@@ -441,8 +497,16 @@ export fn isPrime[T: Ord + Zero + One + Add + Mul + Rem](value: T) -> Bool {
 /// ```
 export fn digitCount[T: Ord + Zero + One + Add + Sub + Div](value: T) -> Int {
   let ten = small(&value, 10)
-  var remaining = abs(value)
+  var remaining = value
   var total = 1
+  if value.before(&value.zero()) {
+    if value.zero().minus(&ten).before(&value) { return 1 }
+    match value.dividedBy(&ten) {
+      case Some(next) => { remaining = abs(next) }
+      case None => { return total }
+    }
+    total = 2
+  }
   while !remaining.before(&ten) {
     match remaining.dividedBy(&ten) {
       case Some(next) => { remaining = next }
@@ -505,10 +569,10 @@ fn halve[T: Zero + One + Add + Div](value: T) -> T {
 /// Math.binaryGcd(12, 18)  // 6
 /// ```
 export fn binaryGcd(u: Int, v: Int) -> Int {
-  var a = if u < 0 { -u } else { u }
-  var b = if v < 0 { -v } else { v }
-  if a == 0 { return b }
-  if b == 0 { return a }
+  if u == 0 { return abs(v) }
+  if v == 0 { return abs(u) }
+  var a = u
+  var b = v
 
   var shift = 0
   while (a & 1) == 0 && (b & 1) == 0 {
@@ -518,6 +582,9 @@ export fn binaryGcd(u: Int, v: Int) -> Int {
   }
 
   while (a & 1) == 0 { a = a >> 1 }
+  while (b & 1) == 0 { b = b >> 1 }
+  a = abs(a)
+  b = abs(b)
 
   while b != 0 {
     while (b & 1) == 0 { b = b >> 1 }
@@ -625,8 +692,7 @@ export fn ilog2(n: Int) -> Option[Int] {
 /// Math.branchlessMin(3, 7)  // 3
 /// ```
 export fn branchlessMin(a: Int, b: Int) -> Int {
-  let diff = a - b
-  b + (diff & (diff >> 63))
+  b ^ ((a ^ b) & belowMask(a, b))
 }
 
 /// The larger of two integers, without a branch.
@@ -639,8 +705,16 @@ export fn branchlessMin(a: Int, b: Int) -> Int {
 /// Math.branchlessMax(3, 7)  // 7
 /// ```
 export fn branchlessMax(a: Int, b: Int) -> Int {
-  let diff = a - b
-  a - (diff & (diff >> 63))
+  a ^ ((a ^ b) & belowMask(a, b))
+}
+
+/// Every bit set when `a` is below `b`, and none otherwise.
+///
+/// The sign of the wrapped difference, corrected where the subtraction crossed
+/// the edge of the type.
+fn belowMask(a: Int, b: Int) -> Int {
+  let difference = a &- b
+  (difference ^ ((a ^ b) & (difference ^ a))) >> 63
 }
 
 /// The distance of an integer from zero, without a branch.
@@ -655,7 +729,7 @@ export fn branchlessMax(a: Int, b: Int) -> Int {
 /// ```
 export fn branchlessAbs(n: Int) -> Int {
   let mask = n >> 63
-  (n ^ mask) - mask
+  (n ^ mask) &- mask
 }
 
 /// Fast modular exponentiation `(base ^ exponent) mod modulus`, or `None` when
@@ -664,8 +738,12 @@ export fn branchlessAbs(n: Int) -> Int {
 export fn powMod(base: Int, exponent: Int, modulus: Int) -> Option[Int] {
   if exponent < 0 || modulus <= 0 { return None }
   if modulus == 1 { return Some(0) }
+  if modulus > NARROW_MODULUS {
+    let wide = powerModulo(residue(base, modulus).toBigInt(), exponent.toBigInt(), modulus.toBigInt())
+    return convertInteger[Int](wide)
+  }
   var result = 1
-  var b = ((base % modulus) + modulus) % modulus
+  var b = residue(base, modulus)
   var e = exponent
   while e > 0 {
     if (e & 1) == 1 {
@@ -675,6 +753,12 @@ export fn powMod(base: Int, exponent: Int, modulus: Int) -> Option[Int] {
     e = e >> 1
   }
   Some(result)
+}
+
+/// The remainder of `value` that is never negative, for a positive modulus.
+fn residue(value: Int, modulus: Int) -> Int {
+  let left = value % modulus
+  if left < 0 { left + modulus } else { left }
 }
 
 /// Extended Euclidean algorithm returning `(g, x, y)` such that `a * x + b * y == g`
@@ -709,7 +793,7 @@ export fn modInverse(a: Int, modulus: Int) -> Option[Int] {
   if modulus <= 1 { return None }
   let res = extendedGcd(a, modulus)
   if res[0] != 1 { return None }
-  Some(((res[1] % modulus) + modulus) % modulus)
+  Some(residue(res[1], modulus))
 }
 
 /// Binomial coefficient `C(n, k)`, or `None` when `n < 0` or `k < 0`.
@@ -721,7 +805,8 @@ export fn choose(n: Int, k: Int) -> Option[Int] {
   var res = 1
   var i = 1
   while i <= kk {
-    res = (res * (n - kk + i)) / i
+    let common = gcd(res, i)
+    res = (res / common) * ((n - kk + i) / (i / common))
     i = i + 1
   }
   Some(res)
