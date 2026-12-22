@@ -12,6 +12,7 @@ reference must be built without the compiler. `read` takes the `module` line, th
 top-level `export fn`, `export async fn`, `export type`, `export trait`, and `export const`, each
 as a [[website Domain Entry]] of that module:
 
+- **Template:** an `export template` is read with its header only, the text before its body, so the entry's signature is the header without the body.
 - **Signature:** a function's header as declared after its name — type parameters, parameters,
   and result, joined across lines while brackets are open and cut before the body's `{`; a
   constant's declared type; nothing for a type or trait.
@@ -25,6 +26,9 @@ The module is pure: no I/O, no HTTP, no HTML.
 
 ## Grill Log
 
+- **Q:** Why does a template keep its header but not its body? **A:** The body is the expansion, which
+  a reader of the API does not need; the header is what the author wrote and what a caller reads.
+  _Rejected:_ showing the body, which would expose the expansion rather than the declared shape.
 - **Q:** Why read sources instead of running the compiler in the function? **A:** The API reference
   must appear as soon as a package is listed, whatever tool released it. Reading text is bounded
   and predictable on a cold function, needs nothing beyond the files the Source tab already reads,

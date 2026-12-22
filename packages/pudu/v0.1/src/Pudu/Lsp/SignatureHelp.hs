@@ -21,7 +21,8 @@ import qualified Data.Map.Strict as Map
 import Data.Maybe (isJust)
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Pudu.Doc (DocEntry (..), DocIndex (..), DocKind (..))
+import Pudu.Doc (DocEntry (..), DocIndex (..))
+import Pudu.Doc.Kind (KindFacts (..), kindFacts)
 import Pudu.Doc.Signature (Signature (..), renderSigType, renderSignature)
 import Pudu.Frontend.Token (Token (..), TokenKind (..), symbolText)
 import Pudu.Lsp.Documents (Analysis (..))
@@ -182,17 +183,11 @@ answer call shown =
     dependency's, so a local function is found before an imported one. -}
 declared :: Analysis -> Text -> Maybe DocEntry
 declared value name =
-  case [entry | entry <- entries, docName entry == name, callable (docKind entry)] of
+  case [entry | entry <- entries, docName entry == name, factCallable (kindFacts (docKind entry))] of
     entry : _ -> Just entry
     [] -> Nothing
  where
   entries = indexEntries (analysisFileIndex value) <> indexEntries (analysisProgramIndex value)
-  callable kind = case kind of
-    DocType -> False
-    DocTrait -> False
-    DocDerive _ -> False
-    DocConstant -> False
-    _ -> True
 
 {-| The parameter names a declaration in this file writes, when there are as
     many as the call takes. A method's `self` is not one of the call's. -}

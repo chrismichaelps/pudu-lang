@@ -81,24 +81,6 @@ fn avatarLoading(profile: &Option[Packages.Profile], handle: Str, size: Str, eag
   H.span().class("package-avatar package-avatar-fallback").at("data-tone", show(tone(handle))).at("aria-hidden", "true").at("style", "width:" + size + "px;height:" + size + "px").holding(image)
 }
 
-/// The mark a declaration row carries for its kind. A method's kind is
-/// `fn (Owner)`, so the word before the owner selects the mark.
-const KIND_MARKS: Map[Str, Str] = mapOf([
-    ("fn", "ƒ"),
-    ("type", "T"),
-    ("trait", "◇"),
-    ("const", "="),
-    ("macro", "!"),
-    ("foreign", "↗")
-  ])
-
-export fn kindMark(kind: Str) -> Str {
-  match KIND_MARKS.get(kind.split(" ")[0]) {
-    case Some(mark) => mark
-    case None => "·"
-  }
-}
-
 /// The address of the full package search script, which also serves every
 /// search box's suggestions.
 export const SEARCH_SCRIPT_PATH: Str = "/assets/packages/search.js?v=8"

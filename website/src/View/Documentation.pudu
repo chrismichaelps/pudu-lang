@@ -115,11 +115,9 @@ export fn symbols(siteUrl: Str, entries: &Array[Domain.Entry]) -> Html.Html {
   let primary = entries[0]
   var declarations: Array[H.Node] = []
   for entry in entries {
-    let shownSignature = if entry.signature.isEmpty() { entry.name }
-    else { entry.name + ": " + entry.signature }
     var content: Array[H.Node] = [
       H.h2().class("declaration-title").says(entry.kind),
-      H.code().class("signature").says(shownSignature)
+      H.code().class("signature").says(Domain.declared(&entry))
     ]
     let lifecycle = lifecycleNote(&entry)
     if !lifecycle.isEmpty() { content = content.push(H.p().class("meta").says(lifecycle)) }

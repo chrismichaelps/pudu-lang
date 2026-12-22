@@ -7,6 +7,8 @@ aliases: [Doc Module Map]
 # Documentation Module Map
 
 - [[Doc Index]] — what a module declares, with the type the checker inferred for it.
+- [[Doc Kind]] — the forms a documented declaration takes, and the facts each form answers.
+- [[Doc Kind Spec]] — kind records, template entries, API exports and the built-in catalogue.
 - [[Doc Signature]] — the searchable shape of an inferred type.
 - [[Doc Query]] — parses a search query into a name or a type shape.
 - [[Doc Search]] — ranks index entries against a query.

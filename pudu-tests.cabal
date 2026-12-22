@@ -233,6 +233,7 @@ test-suite pudu-test
     Pudu.Eval.SystemsApiSpec
     Pudu.DocSpec
     Pudu.Doc.LifecycleSpec
+    Pudu.Doc.KindSpec
     Pudu.Repl.AnswerSpec
     Pudu.Repl.SessionSpec
     Pudu.Repl.Session.Common

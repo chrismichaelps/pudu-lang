@@ -18,10 +18,11 @@ module Pudu.Lsp.Feature
 
 import Data.Char (isAlphaNum)
 import Data.List (sortOn)
-import Data.Maybe (isJust)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Pudu.Doc (DocEntry (..), DocIndex (..), DocKind (..), deriveSignature, entrySignature)
+import Pudu.Doc (DocEntry (..), DocIndex (..), entrySignature)
+import Pudu.Doc.Kind (DocKind (..), KindFacts (..), kindFacts, kindHeader, kindOwner)
 import Pudu.Doc.Signature (Signature (..), renderSignature)
 import Pudu.Lifecycle.Constants (completionDeprecatedTag)
 import Pudu.Lifecycle.Json (lifecycleSummary)
@@ -165,40 +166,27 @@ hoverContents entry =
   Text.intercalate "\n\n" ([signatureBlock] <> lifecycleLine <> documentation <> [origin])
  where
   signatureBlock =
-    "```pudu\n" <> (case docKind entry of
-      DocDerive metadata -> deriveSignature metadata
-      _ -> docName entry <> signatureSuffix) <> "\n```"
+    "```pudu\n" <> fromMaybe (docName entry <> signatureSuffix) (kindHeader (docKind entry)) <> "\n```"
   signatureSuffix = case docSignature entry of
     Nothing -> Text.empty
     Just value -> " : " <> takesNothing value <> renderSignature value
   {-| A callable with no arguments shows it takes none, so `main` does not read
       as a constant of its result type. -}
   takesNothing value
-    | callable (docKind entry) && null (signatureArguments value) = "() -> "
+    | factCallable (kindFacts (docKind entry)) && null (signatureArguments value) = "() -> "
     | otherwise = Text.empty
-  callable kind = case kind of
-    DocFunction -> True
-    DocTraitMethod _ -> True
-    DocMethod _ -> True
-    DocForeign _ -> True
-    _ -> False
   documentation =
     [Text.intercalate "\n" (docComment entry) | not (null (docComment entry))]
   origin = "*" <> kindText (docKind entry) <> " in `" <> docModule entry <> "`*"
   lifecycleLine = [summary | let summary = lifecycleSummary (docLifecycle entry), not (Text.null summary)]
 
 kindText :: DocKind -> Text
-kindText kind = case kind of
-  DocFunction -> "function"
-  DocTraitMethod owner -> "method of trait " <> owner
-  DocMethod owner -> "method of " <> owner
-  DocConstant -> "constant"
-  DocType -> "type"
-  DocTrait -> "trait"
-  DocDerive _ -> "derive strategy"
-  DocMacro -> "macro"
-  DocForeign library -> "foreign function from " <> library <> ", asserted rather than proved"
-  DocAttribute _ -> "attribute"
+kindText kind =
+  factNoun (kindFacts kind) <> maybe Text.empty (" of " <>) (kindOwner kind) <> provenance
+ where
+  provenance = case kind of
+    DocForeign library -> " from " <> library <> ", asserted rather than proved"
+    _ -> Text.empty
 
 locationOf :: Text -> Text -> DocEntry -> Json
 locationOf uri content entry =
@@ -234,17 +222,7 @@ detailOf entry = maybe Text.empty id (entrySignature entry)
 {-| The protocol's symbol numbers. A method is reported as a method rather than
     a function so an editor's outline groups it the way the reader wrote it. -}
 symbolKind :: DocKind -> Int
-symbolKind kind = case kind of
-  DocFunction -> 12
-  DocTraitMethod _ -> 6
-  DocMethod _ -> 6
-  DocConstant -> 14
-  DocType -> 23
-  DocTrait -> 11
-  DocDerive _ -> 11
-  DocMacro -> 12
-  DocForeign _ -> 12
-  DocAttribute _ -> 7
+symbolKind = factSymbol . kindFacts
 
 {-| Everything the file declares, offered as completions.
 
@@ -253,11 +231,7 @@ symbolKind kind = case kind of
     Ordering is left to the client, which knows what the reader has typed. -}
 completionItems :: DocIndex -> Json
 completionItems index = JsonArray
-  [completionItem entry | entry <- indexEntries index, bindable (docKind entry)]
- where
-  bindable (DocDerive _) = False
-  bindable (DocAttribute _) = False
-  bindable _ = True
+  [completionItem entry | entry <- indexEntries index, factOffered (kindFacts (docKind entry))]
 
 {-| One declaration as a completion: its name, its kind, its signature, and its
     documentation. -}
@@ -280,14 +254,4 @@ completionItem entry =
   isDeprecated = isJust (lifecycleDeprecation (docLifecycle entry))
 
 completionKind :: DocKind -> Int
-completionKind kind = case kind of
-  DocFunction -> 3
-  DocTraitMethod _ -> 2
-  DocMethod _ -> 2
-  DocConstant -> 21
-  DocType -> 22
-  DocTrait -> 8
-  DocDerive _ -> 8
-  DocMacro -> 3
-  DocForeign _ -> 3
-  DocAttribute _ -> 10
+completionKind = factCompletion . kindFacts

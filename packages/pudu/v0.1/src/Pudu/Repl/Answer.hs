@@ -23,11 +23,13 @@ import Data.IORef (IORef, readIORef)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
+import qualified Data.List as List
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
 import Pudu.Compiler.Program (compileProgramSource, programDiagnostics, programDocs)
 import Pudu.Diagnostic (Diagnostic, hasErrors)
-import Pudu.Doc (DocEntry (..), DocIndex (..), DocKind (..), renderEntry)
+import Pudu.Doc (DocEntry (..), DocIndex (..), renderEntry)
+import Pudu.Doc.Kind (KindFacts (..), formFacts, kindFacts)
 import Pudu.Repl.Options (ReplOptions (..), ReplSettings (..))
 import Pudu.Diagnostic.Render
   (defaultRenderConfig
@@ -230,20 +232,10 @@ browseExternalModule options _ modName = do
 renderCategorizedModule :: Text -> [DocEntry] -> IO ()
 renderCategorizedModule modName entries = do
   TextIO.putStrLn ("-- Module " <> modName <> " --")
-  renderGroup "Constants" [e | e <- entries, docKind e == DocConstant]
-  renderGroup "Types" [e | e <- entries, docKind e == DocType]
-  renderGroup "Traits" [e | e <- entries, docKind e == DocTrait]
-  renderGroup "Derives" [e | e <- entries, DocDerive _ <- [docKind e]]
-  renderGroup "Functions" [e | e <- entries, isFuncKind (docKind e)]
-  renderGroup "Foreign" [e | e <- entries, isForeignKind (docKind e)]
+  mapM_ section (List.nub (map (factSection . formFacts) [minBound .. maxBound]))
  where
-  isFuncKind DocFunction = True
-  isFuncKind (DocTraitMethod _) = True
-  isFuncKind (DocMethod _) = True
-  isFuncKind _ = False
-
-  isForeignKind (DocForeign _) = True
-  isForeignKind _ = False
+  section title =
+    renderGroup title [e | e <- entries, factSection (kindFacts (docKind e)) == title]
 
   renderGroup _ [] = pure ()
   renderGroup title items = do

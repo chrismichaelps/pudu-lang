@@ -26,6 +26,7 @@ only the Node standard library.
   than silently dropping the unpaired half.
 - Every API batch must name the same language version; a mixed run is refused instead of writing a
   catalogue whose version describes only some of its entries.
+- An entry marked as not exported is dropped even when an exported declaration shares its name, so a private declaration cannot add a second record to a public name.
 - The first complete public record for each module/kind/name/signature identity is kept. Entries the
   public API does not export, and entries missing a module, kind, or name, are omitted.
 - The result is sorted by module, name, kind, and signature, so reordering batches cannot reorder the

@@ -10,7 +10,8 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Compiler (CompileResult (..))
 import Pudu.Compiler.Program (ProgramResult (..), programDocs, rootCompileResult)
-import Pudu.Doc (DeriveDoc (..), DocEntry (..), DocKind (..), indexEntries)
+import Pudu.Doc (DocEntry (..), indexEntries)
+import Pudu.Doc.Kind (DeriveDoc (..), DocKind (..), HeaderDoc (..), KindFacts (..), headerOnly, kindFacts)
 import Pudu.Doc.Json (encodeEntry, escapeJson)
 import Pudu.Lifecycle.Json (jsonObject, jsonText, lifecycleFields)
 import Pudu.Frontend.Syntax.Located (Located (..))
@@ -34,13 +35,14 @@ exportsOf program = case (programRoot program, rootCompileResult program) of
   (Just name, Just compiled) ->
     let owner = moduleNameText name
         entries = [entry | entry <- indexEntries (programDocs program), docModule entry == owner]
-        shapes = Map.fromList [(docName entry, entry) | entry <- entries]
+        shapes = Map.fromList [(docName entry, entry) | entry <- entries, not (factMember (kindFacts (docKind entry)))]
         table = maybe Map.empty
           (\parsed -> lifecycleTable (locatedValue (moduleName parsed)) (moduleAttributes parsed) (moduleDeclarations parsed))
           (compileModule compiled)
         symbols = maybe [] resolutionExports (compileResolution compiled)
         exported =
-          [ export owner (symbolName symbol) (Map.lookup (symbolName symbol) shapes) table
+          [ export owner (symbolName symbol) (Map.lookup (symbolName symbol) shapes)
+              (fromMaybe unannotated (Map.lookup (TopKey (symbolName symbol)) table)) (members (symbolName symbol) table)
           | symbol <- symbols
           ]
         strategies =
@@ -49,18 +51,26 @@ exportsOf program = case (programRoot program, rootCompileResult program) of
           , DocDerive metadata <- [docKind entry]
           , docDeriveExported metadata
           ]
-     in exported <> strategies
+        {-| A template or an attribute binds no symbol, so its export is read
+            from the documentation index. -}
+        unbound =
+          [ export owner (docName entry) (Just entry) (docLifecycle entry) []
+          | entry <- entries
+          , Just described <- [headerOnly (docKind entry)]
+          , headerExported described
+          ]
+     in exported <> unbound <> strategies
   _ -> []
 
-export :: Text -> Text -> Maybe DocEntry -> Map.Map LifecycleKey Lifecycle -> Text
-export owner name shape table =
+export :: Text -> Text -> Maybe DocEntry -> Lifecycle -> [Text] -> Text
+export owner name shape lifecycle held =
   jsonObject
     ( [ ("module", jsonText owner)
       , ("name", jsonText name)
       ]
         <> maybe [] (\entry -> [("shape", encodeEntry entry)]) shape
-        <> lifecycleFields (fromMaybe unannotated (Map.lookup (TopKey name) table))
-        <> [("members", "[" <> Text.intercalate "," (members name table) <> "]")]
+        <> lifecycleFields lifecycle
+        <> [("members", "[" <> Text.intercalate "," held <> "]")]
     )
 
 members :: Text -> Map.Map LifecycleKey Lifecycle -> [Text]

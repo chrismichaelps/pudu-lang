@@ -1,0 +1,28 @@
+module Domain.Kinds
+
+import Std.Option as Option
+
+/// Every declaration kind the site knows, with the mark its rows carry.
+export const MARKS: Map[Str, Str] = mapOf([
+    ("fn", "ƒ"),
+    ("type", "T"),
+    ("template", "⟨⟩"),
+    ("trait", "◇"),
+    ("const", "="),
+    ("macro", "!"),
+    ("derive", "∂"),
+    ("foreign", "↗"),
+    ("attribute", "@")
+  ])
+
+/// The mark of a kind the site does not know.
+const UNKNOWN_MARK: Str = "·"
+
+/// A kind without the owner a method names: `fn (Array)` is `fn`.
+export fn base(kind: Str) -> Str { kind.split(" ")[0] }
+
+/// Whether a word names a declaration kind, compared without case.
+export fn known(kind: Str) -> Bool { MARKS.get(kind.toLower()) != None }
+
+/// The mark a declaration row carries for its kind.
+export fn mark(kind: Str) -> Str { Option.unwrapOr(MARKS.get(base(kind)), UNKNOWN_MARK) }

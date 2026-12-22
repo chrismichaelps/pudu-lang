@@ -12,7 +12,7 @@ Renders the latest release's generated public API catalogue by module and declar
 The tab opens with the shared tab heading, then a two-column layout: a sticky module index with a
 left rule (module names in monospace) beside the modules. Each module is a monospace heading over a
 ledger of declarations; a row shows the kind mark shared with search ([[website View Packages Frame]]
-`kindMark`), the name and signature as one linked line, the kind word, and the documentation beneath.
+`mark` from [[website Domain Kinds]]), the name and signature as one linked line, the kind word, and the documentation beneath.
 A targeted declaration is tinted with a blue left edge. Below 900px the index becomes a wrapping row
 of links above the modules.
 

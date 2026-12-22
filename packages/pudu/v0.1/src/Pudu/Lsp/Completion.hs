@@ -9,8 +9,10 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Pudu.Doc (DocEntry (..), DocIndex (..), DocKind (..))
+import Pudu.Doc (DocEntry (..), DocIndex (..))
+import Pudu.Doc.Kind (KindFacts (..), kindFacts)
 import Pudu.Eval.Operator (builtinMethodNamesFor)
+import Pudu.Frontend.Expand.Template.Builtin (BuiltinTemplate (..), builtinTemplates)
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName, moduleNameText, moduleQualifier)
 import Pudu.Frontend.Syntax.Tree
@@ -151,7 +153,7 @@ typeCompletions known parsed parameters =
            , null (importItems imported)
            , let qualifier = maybe (moduleQualifier (locatedValue (importModule imported))) locatedValue (importAlias imported)
            ]
-        <> [simpleItem name 22 detail | (name, detail) <- builtinTemplateItems]
+        <> builtinTemplateItems
         <> [simpleItem name 22 "type" | name <- wiredInTypeNames, name `notElem` ["Copy", "Never", "Buckets"]]
         <> map keywordItem ["extends", "infer", "only", "without", "keyof", "typeof"]
     )
@@ -164,48 +166,9 @@ typeCompletions known parsed parameters =
       <> Text.intercalate ", " [locatedValue (templateParamName p) | Located _ p <- templateParams tmpl]
       <> "]"
 
-builtinTemplateItems :: [(Text, Text)]
+builtinTemplateItems :: [Json]
 builtinTemplateItems =
-  [ ("Partial", "template Partial[T]")
-  , ("WrapOption", "template WrapOption[T]")
-  , ("DeepOptional", "template DeepOptional[T]")
-  , ("DeepRequired", "template DeepRequired[T]")
-  , ("MakeOptional", "template MakeOptional[T, #{keys}]")
-  , ("MakeRequired", "template MakeRequired[T, #{keys}]")
-  , ("Readonly", "template Readonly[T]")
-  , ("Mutable", "template Mutable[T]")
-  , ("DeepReadonly", "template DeepReadonly[T]")
-  , ("DeepMutable", "template DeepMutable[T]")
-  , ("SetReadonly", "template SetReadonly[T, #{keys}]")
-  , ("SetMutable", "template SetMutable[T, #{keys}]")
-  , ("FieldOf", "template FieldOf[T, #{field}]")
-  , ("Merge", "template Merge[A, B]")
-  , ("OmitNever", "template OmitNever[T]")
-  , ("DeepOmit", "template DeepOmit[T, #{keys}]")
-  , ("DeepPick", "template DeepPick[T, #{keys}]")
-  , ("ReturnType", "template ReturnType[F]")
-  , ("Params", "template Params[F]")
-  , ("SyncFn", "template SyncFn[F]")
-  , ("AsyncFn", "template AsyncFn[F]")
-  , ("PureFn", "template PureFn[F]")
-  , ("RouteParams", "template RouteParams[\"/path/:param\"]")
-  , ("PrefixKeys", "template PrefixKeys[T, \"prefix_\"]")
-  , ("SuffixKeys", "template SuffixKeys[T, \"_suffix\"]")
-  , ("SnakeKeys", "template SnakeKeys[T]")
-  , ("CamelKeys", "template CamelKeys[T]")
-  , ("QueryParams", "template QueryParams[\"a,b\"]")
-  , ("TupleConcat", "template TupleConcat[A, B]")
-  , ("TuplePush", "template TuplePush[T, X]")
-  , ("TupleUnshift", "template TupleUnshift[X, T]")
-  , ("TupleReverse", "template TupleReverse[T]")
-  , ("TupleHead", "template TupleHead[T]")
-  , ("TupleTail", "template TupleTail[T]")
-  , ("TupleInit", "template TupleInit[T]")
-  , ("TupleLast", "template TupleLast[T]")
-  , ("TupleZip", "template TupleZip[A, B]")
-  , ("Packed", "template Packed[T]")
-  , ("VariantPayload", "template VariantPayload[S, #{Variant}]")
-  ]
+  [simpleItem name 22 (builtinHeader found) | (name, found) <- Map.toList builtinTemplates]
 
 distinctItems :: [Json] -> [Json]
 distinctItems = go Set.empty
@@ -344,7 +307,7 @@ scopeCompletions written known agrees before cursorOffset =
         <> imported
         <> map preludeItem preludeItems
         <> map keywordItem keywords
-        <> [simpleItem name 22 detail | (name, detail) <- builtinTemplateItems]
+        <> builtinTemplateItems
         <> [simpleItem name 22 "type" | name <- wiredInTypeNames, name `notElem` ["Copy", "Never", "Buckets"]]
     )
  where
@@ -376,7 +339,7 @@ scopeCompletions written known agrees before cursorOffset =
   fileEntries =
     [ entry
     | entry <- indexEntries (analysisFileIndex known)
-    , not (isMember (docKind entry))
+    , not (factMember (kindFacts (docKind entry)))
     , not ("__PuduTemplate_" `Text.isPrefixOf` docName entry)
     ]
   declared = Set.fromList (map docName fileEntries)
@@ -405,7 +368,7 @@ scopeCompletions written known agrees before cursorOffset =
     , entry <- indexEntries (analysisProgramIndex known)
     , docModule entry == owner
     , docName entry == name
-    , not (isMember (docKind entry))
+    , not (factMember (kindFacts (docKind entry)))
     ]
 
 {-| Smart call-argument suggestions: when the cursor is inside a function call
@@ -468,13 +431,6 @@ labelOf :: Json -> Maybe Text
 labelOf item = case lookupField "label" item of
   Just (JsonText label) -> Just label
   _ -> Nothing
-
-isMember :: DocKind -> Bool
-isMember kind = case kind of
-  DocDerive _ -> True
-  DocMethod _ -> True
-  DocTraitMethod _ -> True
-  _ -> False
 
 simpleItem :: Text -> Int -> Text -> Json
 simpleItem label kind detail =

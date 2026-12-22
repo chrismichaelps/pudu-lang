@@ -14,6 +14,14 @@ export type Hit = { entry: Entry, score: Int }
 
 export fn qualifiedName(entry: &Entry) -> Str { entry.moduleName + "." + entry.name }
 
+/// How a declaration is written on its own page. A signature that opens with
+/// its kind already carries the name.
+export fn declared(entry: &Entry) -> Str {
+  if entry.signature.isEmpty() { entry.name }
+  else if entry.signature.startsWith(entry.kind + " ") { entry.signature }
+  else { entry.name + ": " + entry.signature }
+}
+
 export fn category(entry: &Entry) -> Str {
   if entry.kind.startsWith("fn") { "fn" } else { entry.kind }
 }

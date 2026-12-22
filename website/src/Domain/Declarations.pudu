@@ -11,7 +11,7 @@ import Domain.Entry as Domain
 export type Declared = { moduleName: Str, entries: Array[Domain.Entry] }
 
 /// The words that open an exported declaration, and the kind each one names.
-const OPENERS: Array[(Str, Str)] = [("export fn ", "fn"), ("export async fn ", "fn"), ("export type ", "type"), ("export trait ", "trait"), ("export const ", "const")]
+const OPENERS: Array[(Str, Str)] = [("export fn ", "fn"), ("export async fn ", "fn"), ("export type ", "type"), ("export template ", "template"), ("export trait ", "trait"), ("export const ", "const")]
 
 /// The separator between an anchor's name and its intent in `/** @A.B — intent */`.
 const ANCHOR_DASH: Str = " — "
@@ -19,7 +19,8 @@ const ANCHOR_DASH: Str = " — "
 /// The public declarations of one Pudu source file, read from its text as
 /// written: the `module` line, then every top-level `export` with the `///`
 /// lines above it. A function's signature is its header as declared, a
-/// constant's is its type, and a type or trait has none. `None` when the text
+/// constant's is its type, a template's names its parameters, and a type or
+/// trait has none. `None` when the text
 /// declares no module.
 export fn read(text: Str) -> Option[Declared] {
   let lines = text.split("\n")
@@ -41,7 +42,7 @@ export fn read(text: Str) -> Option[Declared] {
       let rest = header.drop(opener.length())
       let name = nameOf(rest)
       if !name.isEmpty() {
-        entries = entries.push(Domain.Entry{name: name, kind: kind, moduleName: moduleName, signature: signatureOf(kind, rest.drop(name.length())), documentation: paragraphs(&notes), since: "", stability: ""})
+        entries = entries.push(Domain.Entry{name: name, kind: kind, moduleName: moduleName, signature: signatureOf(kind, name, rest.drop(name.length())), documentation: paragraphs(&notes), since: "", stability: ""})
       }
       notes = []
       index = last
@@ -90,8 +91,9 @@ fn nameOf(rest: Str) -> Str {
 }
 
 /// The signature shown for a declaration, from its header after the name.
-fn signatureOf(kind: Str, afterName: Str) -> Str {
+fn signatureOf(kind: Str, name: Str, afterName: Str) -> Str {
   if kind == "fn" { return beforeBody(afterName).trim() }
+  if kind == "template" { return "template " + name + beforeBody(afterName).trim() }
   if kind == "const" {
     let typed = Text.stripPrefix(afterName.trim(), ":").trim()
     return Option.unwrapOr(List.first(&typed.split(" = ")), typed).trim()

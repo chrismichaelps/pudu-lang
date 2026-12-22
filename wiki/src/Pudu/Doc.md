@@ -29,7 +29,7 @@ names as the checked one: the editor indexes the authored text, whose `derive` d
 elaboration removed before checking.
 
 ```haskell
-data DocKind = DocFunction | DocTraitMethod !Text | DocMethod !Text | DocConstant | DocType | DocTrait | DocMacro | DocForeign !Text | DocDerive !DeriveDoc
+-- DocKind is defined in Doc Kind: every form an entry can take, including DocTemplate !TemplateDoc.
 data DocEntry = DocEntry { docName, docModule :: !Text, docKind :: !DocKind
                          , docSignature :: !(Maybe Signature), docComment :: ![Text]
                          , docSpan :: !(Int, Int), docLifecycle :: !Lifecycle }
@@ -75,6 +75,12 @@ renderEntryLinesWith :: Bool -> DocEntry -> [Text]
 - A foreign block contributes its opaque handle declarations as types and its functions as foreign
   functions. The latter retain the library name so hover can state that their signature is asserted
   rather than proved, including at a call site.
+- Every `template` declaration is indexed with a `DocTemplate` entry, in source order beside the checked
+  declarations. A template has no callable signature: its header is rendered from its declaration, and
+  `docTemplateExported` records whether it is exported. Expansion removes templates before checking, so
+  the frontend keeps the authored template declarations and the index is built from the checked
+  declarations and those together. Each template entry carries its comment, span and lifecycle, as any
+  other entry does ([[Lifecycle Collect]] covers templates like other exported declarations).
 - `docLifecycle` is the effective lifecycle of the documented name, after inheritance. The module
   builds one lifecycle table per module from its attributes and declarations ([[Lifecycle Collect]]),
   then keys each entry by kind: a trait or implementation method is looked up as a member of its
@@ -86,7 +92,7 @@ renderEntryLinesWith :: Bool -> DocEntry -> [Text]
 
 ### Linkage
 
-- **Requires:** [[Syntax Printer]], [[Doc Signature]], [[Syntax Tree]], [[Token]], [[Type Boundary]],
+- **Requires:** [[Syntax Printer]], [[Doc Signature]], [[Doc Kind]], [[Syntax Tree]], [[Token]], [[Type Boundary]],
   [[Lifecycle Collect]], [[Lifecycle Value]].
 - **Consumed by:** [[Compiler Pipeline]], [[Doc Search]], [[Doc Json]], [[Pudu REPL]], [[Pudu CLI]].
 
@@ -145,13 +151,24 @@ The doc generator lists exported attribute declarations with their parameter kin
   expensive to maintain. The implementation already names its trait, so `(trait, member)` is a
   precise fallback key. _Rejected:_ copying comments into every implementation; inheriting by
   member name alone; replacing a direct implementation-specific comment.
+- **Q:** Should the index keep the whole authored tree, so templates and everything else come from
+  one source? **A:** No, only the template declarations. _Rationale:_ the checked tree is authoritative
+  for everything else, and retaining both would hold every module twice. _Rejected:_ keeping the full
+  authored tree beside the checked tree.
 
 Resolved Grill Log: trait documentation is inherited only through the implementation's explicit
 trait identity, while direct implementation documentation remains authoritative.
 
+Template entries: the index reads `frontendAuthoredTemplates` ([[Compiler Pipeline]]) for the template
+declarations, which expansion would otherwise discard. The checked tree remains the source of every
+other declaration.
+
+Resolved Grill Log: a template keeps its own entry with its authored header, because it binds no symbol that
+the checked tree could describe.
+
 ## Referenced by
 
-[[src/Pudu/Doc/_MOC]] · [[Compiler Pipeline]] · [[Doc Search]]
+[[src/Pudu/Doc/_MOC]] · [[Compiler Pipeline]] · [[Doc Search]] · [[Doc Kind]]
 
 ## Derive index contract (#458)
 

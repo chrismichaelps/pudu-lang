@@ -6,6 +6,7 @@ import Std.Json as Json
 import Std.Option as Option
 import Std.Url as Url
 import Domain.Entry as Domain
+import Domain.Kinds as Kinds
 import Seo as Seo
 import Service.PackageSearch as PackageSearch
 import Service.Packages as Packages
@@ -52,7 +53,7 @@ fn declaration(found: &PackageSearch.Found) -> Json.Json {
       ("name", text(found.entry.name)),
       ("module", text(found.entry.moduleName)),
       ("kind", text(found.entry.kind)),
-      ("mark", text(Frame.kindMark(found.entry.kind))),
+      ("mark", text(Kinds.mark(found.entry.kind))),
       ("signature", text(found.entry.signature)),
       ("project", text(found.projectName)),
       ("version", text(found.version)),
@@ -65,7 +66,7 @@ fn libraryEntry(hit: &PackageSearch.LibraryHit) -> Json.Json {
       ("name", text(hit.entry.name)),
       ("module", text(hit.entry.moduleName)),
       ("kind", text(hit.entry.kind)),
-      ("mark", text(Frame.kindMark(hit.entry.kind))),
+      ("mark", text(Kinds.mark(hit.entry.kind))),
       ("signature", text(hit.entry.signature)),
       ("href", text(Seo.symbolPath(&hit.entry)))
     ])

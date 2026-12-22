@@ -12,6 +12,9 @@ export const SECTIONS: Array[Section] = [
   Section{id: "core", title: "Core values", lead: "The types every program uses: optional values, results, characters, comparisons, and the traits behind them.", modules: [
       "Std.Option", "Std.Result", "Std.Bool", "Std.Char", "Std.Tuple", "Std.Function", "Std.Order", "Std.Show", "Std.Meta", "Std.Num", "Std.Mappable", "Std.Index"
     ] },
+  Section{id: "types", title: "Types from types", lead: "Templates that compute one type from another, and the attributes that record when a declaration arrived and whether it is stable.", modules: [
+      "Std.Types", "Std.Lifecycle"
+    ] },
   Section{id: "text", title: "Text", lead: "Searching, building, parsing, and formatting text.", modules: [
       "Std.Text", "Std.Fmt", "Std.Regex", "Std.Glob", "Std.Diff", "Std.Intern", "Std.Semver", "Std.Uuid", "Std.Validate", "Std.Human", "Std.StringView"
     ] },
@@ -62,6 +65,8 @@ export const SUMMARIES: Map[Str, Str] = mapOf([
     ("Std.Show", "Rendering values as text."),
     ("Std.Meta", "Reading a type's fields and variants while compiling, for writing derives."),
     ("Std.Num", "The traits behind arithmetic."),
+    ("Std.Types", "Templates that pick, merge, and reshape record, sum, tuple, and function types."),
+    ("Std.Lifecycle", "Attributes recording a declaration's first release, stability, and replacement."),
     ("Std.Mappable", "Containers whose values can be replaced."),
     ("Std.Index", "The traits behind `[]`: reading and writing a container by key."),
     ("Std.Text", "Searching, splitting, trimming, and reading numbers from text."),

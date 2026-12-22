@@ -29,6 +29,7 @@ import Pudu.Frontend.Syntax.Tree
   , Impl (..)
   , Literal (..)
   , Macro (..)
+  , Template (..)
   , Trait (..)
   , TypeDeclarationValue (..)
   , TypeDefinition (..)
@@ -115,6 +116,8 @@ shapeOf home (Located _ declaration) = case declaration of
   TraitDeclaration value ->
     [top (traitVisibility value) (locatedValue (traitName value)) (traitAttributes value) (functions (traitMembers value)) False]
   MacroDeclaration value -> [top (macroVisibility value) (locatedValue (macroName value)) (macroAttributes value) [] False]
+  TemplateDeclaration value ->
+    [top (templateVisibility value) (locatedValue (templateName value)) (templateAttributes value) [] False]
   ForeignDeclaration value ->
     top (foreignVisibility value) (locatedValue (foreignLibrary value)) (foreignAttributes value) [] False
       : [ top (foreignVisibility value) name [] [] False

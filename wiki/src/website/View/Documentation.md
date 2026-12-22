@@ -17,7 +17,7 @@ trait methods, implementations, and overloads remain visible at one stable canon
 part of the path so `stage` the function and `Stage` the type cannot collide on a case-insensitive
 filesystem. Module and symbol pages also open with the shared page banner.
 
-Each declaration starts with its source-derived signature, shown as `name: signature` when one exists. `lifecycleNote` adds the `since` version and stability as a metadata line, and `providerNote` adds a sentence only for trait-method kinds, chosen by prefix test on the kind: a trait's required method, or one implementation of a trait method for a type. Every other kind is written in full beside the signature and earns no sentence.
+Each declaration starts with its source-derived signature, shown through `declared` ([[website Domain Entry]]): a signature that already opens with its kind is shown alone, and otherwise the kind follows the name. `lifecycleNote` adds the `since` version and stability as a metadata line, and `providerNote` adds a sentence only for trait-method kinds, chosen by prefix test on the kind: a trait's required method, or one implementation of a trait method for a type. Every other kind is written in full beside the signature and earns no sentence.
 
 Documentation prose is rendered by the shared Markdown pipeline (`View.Markdown`), which turns the
 exporter's untouched lines into paragraphs, examples, section headings, and cross-reference lists. The view adds no

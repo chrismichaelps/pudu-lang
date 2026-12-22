@@ -65,6 +65,8 @@ for (const document of documents) {
   for (const entry of document.entries) {
     if (![entry.module, entry.kind, entry.name].every((value) => typeof value === "string")) continue;
     if (!exported.has(`${entry.module}\u0000${entry.name}`)) continue;
+    // A private template, attribute or derive can share its name with an exported declaration.
+    if ((entry.template ?? entry.attribute ?? entry.derive)?.exported === false) continue;
     const lifecycle = entry.lifecycle && typeof entry.lifecycle === "object" ? entry.lifecycle : null;
     const since = lifecycle && typeof lifecycle.since === "string" ? lifecycle.since : "";
     let stability = "";

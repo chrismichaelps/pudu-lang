@@ -7,6 +7,7 @@ export type SiteError
   | CatalogueEmpty
   | PackagesInvalid(Str)
   | DocsUnreadable(Str)
+  | DocsAddressTaken(Str)
   | DocumentUnreadable(Str)
   | ReleasesUnreadable(Str)
   | ReleaseNotesUnreadable(Str)
@@ -25,6 +26,7 @@ export fn explain(problem: &SiteError) -> Str {
     case CatalogueEmpty => "the API catalogue contains no public declarations"
     case PackagesInvalid(path) => "the package pages' data at " + path + " is not a valid package snapshot"
     case DocsUnreadable(path) => "the documentation pages could not be read at " + path
+    case DocsAddressTaken(slug) => "two documentation pages share the address /docs/" + slug
     case DocumentUnreadable(path) => "a published document could not be read at " + path
     case ReleasesUnreadable(path) => "the published releases could not be read at " + path
     case ReleaseNotesUnreadable(version) => "the release notes for " + version + " could not be read"

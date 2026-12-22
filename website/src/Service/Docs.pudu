@@ -17,7 +17,8 @@ export type Docs = { pages: Array[Page] }
 /// orders the pages and is left out of the address, so a page can move without
 /// its address changing. The title is the page's first `# ` heading. Pages are
 /// read once, before any request, so a page that cannot be read stops the site
-/// from starting rather than answering a reader with nothing.
+/// from starting rather than answering a reader with nothing. Two files with
+/// one address stop it as well, because only the first could be reached.
 export fn load(directory: Str) -> Result[Docs, SiteError.SiteError] {
   let names = match Io.list(directory) {
     case Ok(found) => found
@@ -37,6 +38,7 @@ export fn load(directory: Str) -> Result[Docs, SiteError.SiteError] {
     }
     let lines = text.split("\n")
     let slug = slugOf(name)
+    if List.any(&pages, |page: Page| page.slug == slug) { return Err(SiteError.DocsAddressTaken(slug)) }
     pages = pages.push(Page{slug: slug, file: name, title: titleOf(&lines, slug), lines: lines})
   }
   if pages.length() == 0 { return Err(SiteError.DocsUnreadable(directory)) }

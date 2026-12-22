@@ -37,7 +37,7 @@ frontendFor AnalysisProducts _ source = pure (runFrontend source)
 frontendFor ExecutionProducts cache source = do
   stored <- lookupFrontend cache source
   case stored of
-    Just parsed -> pure (FrontendResult [] (Just parsed) [] Map.empty Set.empty)
+    Just parsed -> pure (FrontendResult [] (Just parsed) [] Map.empty Set.empty [])
     Nothing -> do
       let frontend = runFrontend source
       case frontendModule frontend of

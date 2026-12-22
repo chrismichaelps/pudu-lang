@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Template declarations are documented and exported (#1252)
+
+- `template` declarations appear in `pudu doc --json` and the documentation index with their header, comment, span and lifecycle. An exported template is listed by `pudu api --json` as an export. The documentation kinds are held in one table, [[Doc Kind]], so a new form cannot be misclassified by a consumer that has a catch-all case.
+- A test reads every standard library module's exported names from its source tokens, so a name missing from either output fails the run without a list being edited. See [[Cli Api]].
+- Template declarations are read by the site and the compiler index with the same header rules: the documentation index keeps each template's authored header, and the site reads an `export template` as its header without the body. Kinds are held in one table on the site, [[website Domain Kinds]], which the `kind:` search filter, the row marks and the source reader all read. Two documentation files with one address now stop the site at startup with `DocsAddressTaken`. Catalogue normalization drops a private entry that shares an exported name. The language chapter is `/docs/types`; `29-types-from-types.md` is served at `/docs/types-from-types`.
+- The compiler's built-in templates are catalogued once, in [[Builtin Templates]]. Twenty of the thirty-nine built-in templates had no template highlighting in an editor before this change. The expander, completion, hover and semantic tokens read that catalogue, and a test checks that each catalogued name is highlighted, completed and documented on hover.
+
 ## Unreleased — Documentation examples rewritten
 
 - Every documentation chapter's examples are rewritten as named, documented constants and labelled output in an academic style, each followed by the output it prints.

@@ -36,7 +36,7 @@ hint, a `?` disclosure listing the query forms and keys, and a submit button. Wi
 carries a hidden `filter` field and, unless fixed, a clear link; a fixed box (`data-filter-fixed`) is
 a project's own. `tabHeading` is the heading every tab opens with (title, lead, optional action, closed by an ink
 rule), and `copyable` is the command line with a copy button used by the install panel, the overview,
-and releases. `kindMark` is the one table of declaration kind marks, shared by the results page and
+and releases. The declaration kind marks come from [[website Domain Kinds]] (`mark`), shared by the results page and
 the suggestion JSON.
 
 See [[architecture/PACKAGES]] · [[website Service Packages]] · [[Package live search]].
@@ -49,6 +49,7 @@ See [[architecture/PACKAGES]] · [[website Service Packages]] · [[Package live 
   profile sizes, and invents no initials or illustration.
 - **Q:** Give the project its own header style? **A:** No; the site banner, as on every page.
   _Rationale:_ one header across the site; the facts line and install control fit inside it.
+- **Q:** Where do the declaration kind marks live? **A:** In [[website Domain Kinds]]. _Rationale:_ the frame and the reference page draw the same mark, and one table keeps them agreeing. _Rejected:_ a mark table in the frame, which the reference page would have to import.
 - **Q:** One search form per page type? **A:** No; one builder. _Rationale:_ the catalogue, results,
   and project pages must behave identically under the script and without it.
 

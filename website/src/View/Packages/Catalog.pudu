@@ -4,6 +4,7 @@ import Std.Html.Build as H
 import Std.Html as Html
 import Std.Option as Option
 import Std.Url as Url
+import Domain.Kinds as Kinds
 import Service.PackageSearch as PackageSearch
 import Service.Packages as Packages
 import View.Layout as Layout
@@ -90,7 +91,7 @@ fn declarationRow(found: &PackageSearch.Found) -> H.Node {
   let entry = found.entry
   H.li().class("package-symbol-row").holding([
       H.a().href("/" + found.projectName + "/docs#" + Reference.anchorOf(entry.moduleName, entry.kind, entry.name)).holding([
-          H.span().class("package-symbol-mark").at("title", entry.kind).at("aria-hidden", "true").says(Frame.kindMark(entry.kind)),
+          H.span().class("package-symbol-mark").at("title", entry.kind).at("aria-hidden", "true").says(Kinds.mark(entry.kind)),
           H.span().class("package-symbol-identity").holding([
               H.strong().holding([H.span().class("package-symbol-module").says(entry.moduleName + "."), H.span().says(entry.name)]),
               H.small().says(found.projectName + " " + found.version)

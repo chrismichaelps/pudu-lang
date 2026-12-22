@@ -13,7 +13,8 @@ import Pudu.Lifecycle.Value (unannotated)
 import qualified Data.Text as Text
 import Test.QuickCheck (Property, conjoin, counterexample, property, (===))
 
-import Pudu.Doc (DocEntry (..), DocIndex (..), DocKind (..), entriesFor)
+import Pudu.Doc (DocEntry (..), DocIndex (..), entriesFor)
+import Pudu.Doc.Kind (DocKind (..))
 import Pudu.Eval.Operator (builtinMethodNamesFor)
 import Pudu.Repl.Command (Command (..), Entry (..), parseEntry)
 import Pudu.Repl.Complete
