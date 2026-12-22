@@ -12,11 +12,13 @@ import Test.QuickCheck (Property, conjoin, counterexample, (===))
 templatePatternProperties :: [(String, IO Property)]
 templatePatternProperties =
   [ ("a rest pattern takes the elements the others leave", computes rests)
+  , ("a rest of one element is compared as that element", computes singles)
   , ("a recursion over a rest reaches every element, a tuple among them", computes recursions)
   , ("a reference pattern matches a reference of the same kind", computes references)
   , ("an inferred name hides the parameter of that name in its branch", computes hidden)
   , ("a field lookup nests when the field is a record", computes lookups)
   , ("a tuple pattern with two rests is refused where it is written", testTwoRests)
+  , ("a condition on an open parameter is answered only when every type agrees", testOpenParameters)
   ]
 
 {-| Templates, then each application with the type it must be. -}
@@ -53,6 +55,32 @@ rests =
     , ("Whole[(Int, Str)]", "(Int, Str)")
     , ("Exact[(Int, Str)]", "Str")
     , ("Exact[(Str, Int)]", "Bool")
+    ]
+  )
+
+singles :: Computation
+singles =
+  ( [ "type User = { id: Int }"
+    , "template Same[A, B] { A extends B ? Int : Bool }"
+    , "template Id[T] { TupleTail[T] extends { id: infer I } ? I : Bool }"
+    , "template Result[T] { TupleTail[T] extends fn(..infer P) -> infer Q ? Q : Bool }"
+    , "template Bounded[A, B extends A] { Int }"
+    , "template RestId[T] { T extends (infer H, ..infer R) ? (R extends { id: infer I } ? I : Bool) : Char }"
+    , "template Twice[T] { T extends (infer A, ..infer A) ? Int : Bool }"
+    , "template Count[T] { T extends (infer A, infer B, ..infer R) ? (Int, ..Count[R]) : () }"
+    , "template Opened[T] { match T { case Option(U) => U case Other => Other } }"
+    ]
+  , [ ("Same[Str, TupleTail[(Int, Str)]]", "Int")
+    , ("Same[TupleTail[(Int, Str)], TupleTail[(Int, Str)]]", "Int")
+    , ("Same[Int, TupleTail[(Int, Str)]]", "Bool")
+    , ("Id[(Int, User)]", "Int")
+    , ("Result[(Int, fn(Int) -> Str)]", "Str")
+    , ("Bounded[TupleTail[(Int, Str)], Str]", "Int")
+    , ("RestId[(Int, User)]", "Int")
+    , ("Twice[(Int, Int)]", "Int")
+    , ("Twice[(Int, Str)]", "Bool")
+    , ("Count[(Int, Str, (Char, Bool))]", "(Int, ())")
+    , ("Opened[TupleTail[(Int, Option[Str])]]", "Str")
     ]
   )
 
@@ -99,8 +127,36 @@ lookups =
 
 testTwoRests :: IO Property
 testTwoRests = do
-  codes <- codesOf ["template Split[T] { T extends (..infer A, infer X, ..infer B) ? A : B }"]
-  pure (codes === ["E1077"])
+  named <- codesOf ["template Split[T] { T extends (..infer A, infer X, ..infer B) ? A : B }"]
+  unnamed <- codesOf ["template Middle[T] { T extends (.._, infer X, .._) ? X : Bool }"]
+  pure (conjoin [named === ["E1077"], unnamed === ["E1077"]])
+
+testOpenParameters :: IO Property
+testOpenParameters = conjoin <$> mapM verdict
+  [ ("a match that names the parameter", [], ["fn f[T](x: Inner[Option[T]]) -> T { x }"])
+  , ("a refusal by the outer type", [], ["fn f[T](x: Inner[Array[T]]) -> Bool { x }"])
+  , ("a parameter compared with itself", [], ["fn f[T](x: Same[(T, T)]) -> Int { x }"])
+  , ("a function built for each type", [], ["fn f[T extends _](x: Whole[T]) -> Whole[T] { x }", "fn main() -> Int { f[Int](1) }"])
+  , ("a whole parameter", undecided, ["fn f[T](x: Whole[T]) -> Int { 1 }"])
+  , ("a parameter inside a type", undecided, ["fn f[T](x: Inner[T]) -> Int { 1 }"])
+  , ("two parameters", undecided, ["fn f[A, B](x: Same[(A, B)]) -> Int { 1 }"])
+  , ("a type declaration", undecided, ["type Held[T] = { value: Whole[T] }"])
+  , ("Self in a trait", undecided, ["trait Put { fn put(self: &Self, x: Whole[Self]) -> Int }"])
+  , ("a filter", undecided, ["type Row[T] = { a: T, b: Int }", "fn f[T](x: Numbers[Row[T]]) -> Int { 1 }"])
+  , ("a match arm", undecided, ["fn f[T](x: Opened[T]) -> Int { 1 }"])
+  ]
+ where
+  undecided = ["E1078"]
+  verdict (name, expected, declarations) = do
+    codes <- codesOf (templates <> declarations)
+    pure (counterexample name (codes === expected))
+  templates =
+    [ "template Whole[T] { T extends Int ? Int : Str }"
+    , "template Inner[T] { T extends Option[infer U] ? U : Bool }"
+    , "template Same[T] { T extends (infer A, infer A) ? Int : Str }"
+    , "template Numbers[T] { { for K in keyof T when T[K] extends Int => K: T[K] } }"
+    , "template Opened[T] { match T { case Option(U) => U case Other => Other } }"
+    ]
 
 codesOf :: [Text] -> IO [Text]
 codesOf declarations = do

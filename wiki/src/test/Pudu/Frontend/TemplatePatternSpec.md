@@ -30,6 +30,9 @@ templatePatternProperties :: [(String, IO Property)]
 - A reference pattern `&(P)` matches a reference with the same `mut` and does not match a reference with the other `mut`.
 - An `infer` name hides a template parameter of the same name in the chosen branch.
 - `FieldOf` reads a field whose type is a record, and a second `FieldOf` reads a field of that record.
+- Open parameters (#1269): `Option[T] extends Option[infer U]` is answered yes; `Option[T] extends Array[_]` is answered no; `T extends Int` inside `fn f[T]` is `E1078`.
+- Undecided results are checked in each open position: a function, a type, a trait's `Self`, a comprehension filter (`when T[K] extends P`) and a `match` arm each report `E1078` for an open parameter that is not decided.
+- `fn f[T extends _]` is built for each type, so the same condition is answered there and reports no diagnostic.
 
 ## Algorithm
 

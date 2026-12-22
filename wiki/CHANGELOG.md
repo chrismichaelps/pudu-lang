@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Open parameters in template conditions (#1269)
+
+- A template condition, comprehension filter or `match` arm that compares a type holding an open type parameter is answered only when every type the parameter can stand for gives the same answer. Otherwise it reports `E1078`. A program that relied on such a condition being answered for one arbitrary type is now refused. See [[Expand Template]] and [[Template Pattern Spec]].
+
 ## Unreleased — Rest patterns match in templates (#1267)
 
 - A tuple pattern in a template condition may hold one `..infer R`, which binds the elements the other patterns leave. See [[Expand Template]] and [[Expand Template Rest]].

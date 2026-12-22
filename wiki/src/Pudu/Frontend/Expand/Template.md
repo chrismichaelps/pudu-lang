@@ -91,6 +91,14 @@ A refinement type (`type Port = Int where self >= 1 && self <= 65535`) can be bu
 - **Q:** What does `CamelKeys` do with underscores at the start or end of a name? **A:** It keeps them as written; only an underscore run between two characters is removed, and the next letter is capitalized. `_id` stays `_id` and `user__id` becomes `userId`. _Rejected:_ capitalizing after every underscore, which turned `_id` into `Id`, a field name that cannot be declared (E1012). Refs #1170.
 - **Q:** How is an unknown key in `only`/`without` on a sum reported? **A:** As `unknown variant` in a sum type, with help pointing at the declared variants; a record's unknown key stays `unknown field`. Refs #1171.
 
+## Open parameters in conditions (#1269)
+
+A template condition (`T extends P ? A : B`), a comprehension filter (`when T[K] extends P`) and a `match` arm are answered during expansion. When a compared type holds a parameter that is still open (of the function, type, trait or implementation around the use, or `Self`), the names of those open parameters are carried as `envOpen`, and `envRelaxed` records whether an open parameter answers every pattern. `answerPattern` is the one place that decides, with three results: matched, refused, or undecided. A match found with the parameter standing for itself holds for every type it can stand for, so it is matched. A refusal holds only if a second match, run with `envRelaxed` set, also refuses; in that relaxed match an open parameter answers every pattern and equals every type. Any other result is undecided and reports `E1078`. `Option[T] extends Option[infer U]` is matched, `Option[T] extends Array[_]` is refused, and `T extends Int` inside `fn f[T]` is undecided.
+
+Grill Log, #1269:
+
+- **Q:** Why not answer no when the parameter's name differs from the pattern? **A:** The caller may pass exactly the type the pattern names, and the signature would then say the other branch. _Rejected:_ carrying the condition into the checker, which would make every type comparison depend on template expansion.
+
 ## Referenced by
 
 ## Nominal generic conditional matching
