@@ -140,7 +140,7 @@ settledMember name called wait receiver = do
  where
   at = waitSpan wait
   unwrittenChange =
-    report "E3083" at (name <> " changes the value it is read from, whose type is not written")
+    report "E3122" at (name <> " changes the value it is read from, whose type is not written")
       (Just "write the type of the parameter or binding that holds it")
   byValue self = case self of
     ReferenceTypeValue _ _ -> False

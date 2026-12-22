@@ -33,7 +33,7 @@ the `join` method on collections. The properties check that:
   settles is `E3120` at the end of the module. `E3120` is not reported after another error in the
   module, since that error is usually why the type is open. A called method that changes an unwritten
   parameter is `E3078`, and a captured name is `E3076`; a local `var` is accepted. Reading such a
-  method without calling it is `E3083`. The cases also cover an exclusive reference to a generic parameter.
+  method without calling it is `E3122`. The cases also cover an exclusive reference to a generic parameter.
 - `testJoinedElements`: `join` on a collection whose elements are not `Str` or `dynamic` is `E3121`.
   This covers `Int` literals, a type parameter, and an empty `Array[Int]`. A `dynamic` element is
   accepted, since it may hold text known only at run time. A separator that is not text is `E3001`.

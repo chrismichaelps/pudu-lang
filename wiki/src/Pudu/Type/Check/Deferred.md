@@ -39,7 +39,7 @@ already has an error, because the earlier error is usually why the type is open.
 A queued read keeps where it was written: the names, closures and unsafe regions around it. A queued
 method that takes `self: &mut Self` is judged there, with the same place rule as a method whose
 receiver is known, so a local declared with `var` may be changed and a parameter or captured name
-may not (`E3078`, `E3076`). Reading such a method without calling it is `E3083`.
+may not (`E3078`, `E3076`). Reading such a method without calling it is `E3122`.
 
 ## Negative logic
 

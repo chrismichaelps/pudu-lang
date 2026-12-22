@@ -7,7 +7,7 @@ tags: [changelog]
 
 ## Unreleased — Members are checked once their receiver's type is known (#1255, #1256)
 
-- A member, index, iteration or join read on a value whose type is still open waits for that type and is then checked as an immediate lookup would check it. A member whose type never settles is `E3120` at the end of the module, unless the module already has an error.
+- A member, index, iteration or join read on a value whose type is still open waits for that type and is then checked as an immediate lookup would check it. A member whose type never settles is `E3120` at the end of the module, unless the module already has an error. Reading a receiver-changing method without calling it, on a receiver whose type settles late, is `E3122`.
 - A function literal passed to a call takes its unwritten parameter types from the callee's declared input types when its body reads them, so `ws.map(fn(w) => w.length())` knows `w` is `Str`. The other arguments supply these types only to reads; the call still checks every argument once.
 - `join` requires `Str` elements or `dynamic` elements. A `dynamic` element is accepted because it may hold text; if it does not hold text at run time, `join` stops with `E7001`. Any other element type, an empty array of a non-text type included, is `E3121`, whose help is to write `.map(fn(each) => each.toText())` first. A program that joined an empty array of a non-text type is now refused.
 - A constant used before its declaration is now checked against the constant's value type.
