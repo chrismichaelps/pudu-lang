@@ -198,6 +198,7 @@ library
   exposed-modules:
     Pudu.Cli.Banner
     Pudu.Cli.Live
+    Pudu.Cli.Usage
     Pudu.Cli.Watch
     Pudu.Cli.Api
     Pudu.Cli.Init

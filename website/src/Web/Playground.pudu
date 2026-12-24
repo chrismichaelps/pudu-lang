@@ -78,6 +78,7 @@ fn shared(serving: &Serving, asked: &Route.Request) -> Http.Response {
   let source = Play.normalized(Option.unwrapOr(Route.queryParam(asked, "code"), ""))
   let screen = View.Screen {
     source: source,
+    arguments: Option.unwrapOr(Route.queryParam(asked, "arguments"), "").take(Play.ARGUMENT_CHARACTERS),
     example: exampleWith(&serving.playground.examples, source),
     outcome: None,
     shared: true
@@ -116,7 +117,8 @@ fn submitted(serving: &Serving, asked: &Route.Request) -> Http.Response {
   let fields = Route.fieldsOf(asked)
   let source = Play.normalized(Option.unwrapOr(fields.get("code"), ""))
   let action = Option.unwrapOr(Play.actionFrom(Option.unwrapOr(fields.get("action"), "run")), Play.Run)
-  let ran = run(serving, asked, source, action)
+  let line = Option.unwrapOr(fields.get("arguments"), "")
+  let ran = run(serving, asked, &Wire.Asked{source: source, action: action, arguments: line})
   let outcome = ran.outcome
   let wait = ran.wait
   let shown = match outcome {
@@ -125,6 +127,7 @@ fn submitted(serving: &Serving, asked: &Route.Request) -> Http.Response {
   }
   let screen = View.Screen {
     source: shown,
+    arguments: line,
     example: exampleWith(&serving.playground.examples, shown),
     outcome: Some(outcome),
     shared: false
@@ -146,7 +149,7 @@ fn runApi(serving: &Serving, asked: &Route.Request) -> Http.Response {
       return private(&Reply.jsonValue(400, Wire.outcomeValue(&Play.Refused("The request body is not \{\"source\": \"...\", \"action\": \"run\"\}."))))
     }
   }
-  let ran = run(serving, asked, requested[0], requested[1])
+  let ran = run(serving, asked, &requested)
   let outcome = ran.outcome
   let wait = ran.wait
   let described = Json.withField(
@@ -195,8 +198,8 @@ fn carriesJson(asked: &Route.Request) -> Bool {
 /// What a run answered and how long the reader must wait, through the
 /// application's run command. A failure of the site itself is answered as the
 /// playground being unavailable, which a client may retry.
-fn run(serving: &Serving, asked: &Route.Request, source: Str, action: Play.Action) -> Messages.Ran {
-  let command = Messages.RunProgram{source: source, action: action, reader: readerOf(serving, asked)}
+fn run(serving: &Serving, asked: &Route.Request, program: &Wire.Asked) -> Messages.Ran {
+  let command = Messages.RunProgram{source: program.source, action: program.action, arguments: program.arguments, reader: readerOf(serving, asked)}
   match Mediator.send(&serving.mediator, &serving.kinds.run, command) {
     case Ok(ran) => ran
     case Err(_) => Messages.Ran{outcome: Play.Unavailable(Playground.UNANSWERED_REASON), wait: 0}

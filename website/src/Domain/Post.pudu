@@ -1,0 +1,85 @@
+module Domain.Post
+
+import Std.Option as Option
+import Std.Order {Ord}
+import Std.Show {Show}
+import Domain.Article as Articles
+
+/// What a post is about.
+export type CategoryKind = News | Releases | Multiplatform | Ecosystem derives Show, Ord
+
+/// A category as it is written: its name in a post's header and in addresses,
+/// its name on a page, and the sentence that says what is filed in it.
+export type Category = { slug: Str, label: Str, says: Str }
+
+/// One post: the article it is, what it is about, the day it was published as
+/// `2026-12-17`, the few words on its cover, and how long it takes to read.
+export type Post = { article: Articles.Article, category: CategoryKind, date: Str, cover: Str, minutes: Int }
+
+/// Where the blog begins.
+export const PATH: Str = "/blog"
+
+/// Every category, in the order the blog offers them.
+export const CATEGORIES: Array[CategoryKind] = [News, Releases, Multiplatform, Ecosystem]
+
+const DESCRIBED: Map[CategoryKind, Category] = mapOf([
+    (News, Category{slug: "news", label: "News", says: "What is happening around the language and its community."}),
+    (Releases, Category{slug: "releases", label: "Releases", says: "What each version of Pudu brings, and what it changes for you."}),
+    (Multiplatform, Category{slug: "multiplatform", label: "Multiplatform", says: "One language across phones, desktops, the web, and servers."}),
+    (Ecosystem, Category{slug: "ecosystem", label: "Ecosystem", says: "Packages, tools, and projects built with Pudu."})
+  ])
+
+const BY_SLUG: Map[Str, CategoryKind] = mapOf(CATEGORIES.map(|kind: CategoryKind| (describe(kind).slug, kind)))
+
+export fn describe(kind: CategoryKind) -> Category {
+  match DESCRIBED.get(kind) {
+    case Some(found) => found
+    case None => Category{slug: "", label: "", says: ""}
+  }
+}
+
+/// The category a slug names, when there is one.
+export fn categoryOf(slug: Str) -> Option[CategoryKind] { BY_SLUG.get(slug) }
+
+/// The address of a category's page.
+export fn categoryPath(kind: CategoryKind) -> Str { PATH + "/category/" + describe(kind).slug }
+
+/// The address of a post.
+export fn path(post: &Post) -> Str { "/" + post.article.address }
+
+const MONTHS: Array[Str] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+/// How many characters of a month's name the feed's dates keep.
+const SHORT_MONTH: Int = 3
+
+/// A day, taken apart: the year, the month's name, and the day of the month.
+type Day = { year: Str, month: Str, day: Int }
+
+/// The day a post's date names, or nothing when it is not written `2026-12-17`.
+fn dayOf(date: Str) -> Option[Day] {
+  let parts = date.split("-")
+  if parts.length() != 3 || parts[0].length() != 4 || parts[1].length() != 2 || parts[2].length() != 2 { return None }
+  let month = parts[1].toInt()?
+  let day = parts[2].toInt()?
+  if month < 1 || month > MONTHS.length() || day < 1 || day > 31 { return None }
+  Some(Day{year: parts[0], month: MONTHS[month - 1], day: day})
+}
+
+/// Whether a date is written as the blog reads it.
+export fn isDate(date: Str) -> Bool { Option.isSome(&dayOf(date)) }
+
+/// A date as a reader sees it, `December 17, 2026`.
+export fn written(date: Str) -> Str {
+  match dayOf(date) {
+    case Some(found) => found.month + " " + show(found.day) + ", " + found.year
+    case None => date
+  }
+}
+
+/// A date as a feed carries it, `17 Dec 2026 00:00:00 GMT`.
+export fn stamped(date: Str) -> Str {
+  match dayOf(date) {
+    case Some(found) => (if found.day < 10 { "0" } else { "" }) + show(found.day) + " " + found.month.take(SHORT_MONTH) + " " + found.year + " 00:00:00 GMT"
+    case None => date
+  }
+}
