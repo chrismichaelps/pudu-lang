@@ -36,7 +36,7 @@ import Pudu.Diagnostic.Arithmetic
   , overflowMessage
   )
 import Pudu.Eval.Env
-  ( Env (..), Eval (..), Evaluator (..), abortAt, callLimit, integerKindAt, lookupName )
+  ( Env (..), envTally, Eval (..), Evaluator (..), abortAt, callLimit, integerKindAt, lookupName )
 import Pudu.Eval.Match (integerLiteralValue)
 import Pudu.Eval.Value (Closure (..), Value (..))
 import Pudu.Frontend.Syntax.Located (Located (..))
@@ -659,8 +659,8 @@ tryEvalPureIntFn closure bindings = Evaluator $ \env ->
     then pure (Done Nothing env)
     else case (closureSelf closure, closureWitnesses closure, functionAsync fn, functionBody fn, traverse (platformIntValue . snd) bindings) of
       (Nothing, [], False, Just (Located bodySpan body), Just argInts)
-        | length params == length argInts
-        , hasSelfCall fnName body -> do
+        | closureCallsItself closure
+        , length params == length argInts -> do
             let paramNames = map (locatedValue . parameterName) params
                 layout = Map.fromList (zip paramNames [0 ..])
                 initSt = RecState [] 0 (length paramNames) Map.empty []
@@ -750,25 +750,6 @@ patchRecCalls stride code sites = foldl patchOne code sites
   replaceSlice start vals xs =
     let (pre, rest) = splitAt start xs
      in pre <> vals <> drop (length vals) rest
-
-hasSelfCall :: Text -> FunctionBody -> Bool
-hasSelfCall name body = case body of
-  ExpressionBody e -> exprCalls e
-  BlockBody (Located _ (Block stmts mRes)) -> any stmtCalls stmts || maybe False exprCalls mRes
- where
-  stmtCalls (Located _ s) = case s of
-    ExpressionStatement e -> exprCalls e
-    ReturnStatement (Just e) -> exprCalls e
-    DeclarationStatement (Located _ (BindingDeclaration _ _ _ _ e _)) -> exprCalls e
-    _ -> False
-  exprCalls (Located _ e) = case e of
-    CallExpression (Located _ (NameExpression (f :| []))) args -> f == name || any exprCalls args
-    UnaryExpression _ a -> exprCalls a
-    BinaryExpression a _ b -> exprCalls a || exprCalls b
-    IfExpression c (Located _ (Block ss mr)) me ->
-      exprCalls c || any stmtCalls ss || maybe False exprCalls mr || maybe False exprCalls me
-    BlockExpression (Located _ (Block ss mr)) -> any stmtCalls ss || maybe False exprCalls mr
-    _ -> False
 
 emitRecBool :: Text -> Int -> Map Text Int -> Located Expression -> RecState -> Evaluator (Maybe (Word16, RecState))
 emitRecBool fnName arity layout (Located _ expr) st = case expr of

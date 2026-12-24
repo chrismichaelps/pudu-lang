@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A function call builds less of the environment (#1291)
+
+- A call enters and leaves its body with one environment update each, where it made four to six. The environment keeps only the fields that change while a body runs; the 22 stores and tables a call never writes sit in one shared record, reached through the same accessor names. A one-line function called from a loop runs from 77 ms to 58 ms. See [[Eval Env]] and [[Eval Call]].
+- The recursive loop plan is tried only for a closure that calls itself. See [[Eval Loop Unboxed]].
+
 ## Unreleased — Release 0.1.5 (#1250)
 
 - The compiler and the test package are 0.1.5.

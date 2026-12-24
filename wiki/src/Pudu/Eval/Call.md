@@ -60,6 +60,7 @@ readPath       :: CallNeeds -> ...
 - Built-in string methods on `StrValue` receivers are fast-dispatched directly in
   `evaluateCall` via `callStringMethodFast`, bypassing `receiverOwners` queries and
   avoiding intermediate `StringMethodValue` heap closure allocations.
+- **A call enters and leaves its body with one environment update each.** `enterCall captured bindings body` runs a body with one update on entry and one on return. The separate steps it replaces (depth, captured scope, frame, catch, restore) made four to six updates. `admitCall` is the depth check on its own. When drops are active the separate steps still run. The short form equals the separate steps only while two conditions hold, and both must stay true: adopting parameters never raises a control transfer, and handing over temporaries neither reads nor writes the depth. Measured on a one-line function called from a loop: 77 ms to 58 ms.
 - `scopeTo` is defined in [[src/Pudu/Eval/Call/Scope]] and re-exported here. It attaches the declaring
   module's frames to every unattached function a linked declaration holds, including functions nested in
   constants, and classifies those frames as module scope. Calls then carry that exact boundary into nested
@@ -110,6 +111,8 @@ constructor.
   _Rationale:_ `closureOutcome` takes the body's compiled code from [[Eval Compile Cache]], compiling
   it through `callCompile` on the first call; a run without a cache keeps the tree walker.
 - **Q:** Keep witnesses in a dynamic stack? **A:** No; in the frame, so a function literal created inside sees the right ones.
+- **Q:** Why is the short call form allowed? **A:** Its result equals the separate steps only when adopting parameters never raises a control transfer and handing over temporaries neither reads nor writes the depth. Under both conditions the steps have no order between them that anything can observe, so one update gives the same environment. _Rationale:_ four to six environment updates per call become two, and no result changes. _Rejected:_ a short form used unconditionally, including while drops are active.
+- **Q:** What breaks if adopting parameters could raise a control transfer? **A:** The transfer would end the call instead of leaving it, because the short form has no separate return step at which the caller's scope is restored for a transfer raised during adoption. _Rationale:_ the condition is part of the form, so a transfer raised while adopting parameters must stay impossible.
 
 ## Binary64 kernels
 

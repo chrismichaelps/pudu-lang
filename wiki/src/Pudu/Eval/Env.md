@@ -43,6 +43,7 @@ The exported signatures are the module header's export list; [[Evaluator]] is th
   the recorded count instead of walking the list to measure it, so a lookup does not pay for the
   height of the stack it is already holding.
 
+- The environment keeps only the fields that change while a body runs. The 22 stores and tables that a call never writes live in one record `Shared`, reached through accessor functions that keep the old names, and changed with `withShared`.
 - The environment carries a frame stack and, separately, the program's implementations. A name is found lexically first and among implementations second. They are separate because their scoping rules are opposite: a function belongs to the module that declared it, and an implementation belongs to the whole program.
 
 - The environment also carries one runtime resource set allocated for the evaluation. Foreign
@@ -119,6 +120,7 @@ DEPTH 0.45 (MEDIUM). It keeps one concern out of [[Evaluator]], which would othe
   only needs a count, and a deep call stack otherwise pays a list walk per lookup in addition to the
   search it was already doing. _Rejected:_ caching a computed count outside the environment, where a
   capture swap could leave it stale.
+- **Q:** Why two records instead of one? **A:** A call changes a few fields and never writes the 22 stores and tables, so one wide record rewrote fields no call changes on every entry and return. _Rationale:_ the changing fields stay in `Env`, the unchanging ones move to `Shared`, and the accessors keep every reader's spelling. _Rejected:_ one record holding every field, updated per call.
 - **Q:** Keep process-global resource tables? **A:** No. _Rationale:_ one evaluation's teardown could
   close another concurrently evaluated program's live resources. _Rejected:_ serializing all
   embedded evaluations behind one global lock.
