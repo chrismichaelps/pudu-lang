@@ -1012,15 +1012,16 @@ evalNamedType env sp path args =
     A lookup or an `infer` answers a declared type by its name, so the name is
     followed to its declaration here. -}
 evalOpened :: EvalEnv -> Located TypeSyntax -> Eval Expanded
-evalOpened env target = do
-  expanded <- evalType env target
-  case expanded of
-    ExpSyntax carried
-      | Located at (NamedType path args) <- written carried
-      , Map.member (moduleNameText path) (envTypes env) ->
-          evalNamedType env{envBindings = Map.empty, envArgSyntax = Map.empty} at path args
-      | otherwise -> pure (ExpSyntax (written carried))
-    _ -> pure expanded
+evalOpened env target = evalType env target >>= openExpanded env
+
+openExpanded :: EvalEnv -> Expanded -> Eval Expanded
+openExpanded env expanded = case expanded of
+  ExpSyntax carried
+    | Located at (NamedType path args) <- written carried
+    , Map.member (moduleNameText path) (envTypes env) ->
+        evalNamedType env{envBindings = Map.empty, envArgSyntax = Map.empty} at path args
+    | otherwise -> pure (ExpSyntax (written carried))
+  _ -> pure expanded
 
 resolveNominalDef :: EvalEnv -> Span -> Text -> TypeDeclarationValue -> Eval Expanded
 resolveNominalDef env sp name td = case locatedValue (typeDefinition td) of
@@ -1347,39 +1348,53 @@ evalTemplateBody env (Located sp body) = case body of
   TemplateTypeBody syn -> evalType env syn
   TemplateMatchBody subj arms -> do
     subjExp <- evalType env subj
-    matchArms env sp subjExp arms
+    opened <- openExpanded env subjExp
+    matchArms env sp subjExp opened arms
 
-matchArms :: EvalEnv -> Span -> Expanded -> [Located TemplateMatchArm] -> Eval Expanded
-matchArms _ sp _ [] = pure (ExpSyntax (Located sp InvalidType))
-matchArms env sp subj (Located _ arm : rest) = do
-  answer <- answerPattern env (locatedSpan (templateArmPattern arm)) (\e -> matchTemplateArm e sp (locatedValue (templateArmPattern arm)) subj)
+{-| The first arm that takes the type. A type already reported as invalid takes
+    no arm and is not reported again. -}
+matchArms :: EvalEnv -> Span -> Expanded -> Expanded -> [Located TemplateMatchArm] -> Eval Expanded
+matchArms _ sp (ExpSyntax (Located _ InvalidType)) _ _ = pure (ExpSyntax (Located sp InvalidType))
+matchArms _ sp _ _ [] = do
+  reportErr "E1079" sp "no arm of this template match takes the type it was given"
+    (Just "add `case _ => ...` for the types the other arms leave")
+  pure (ExpSyntax (Located sp InvalidType))
+matchArms env sp subj opened (Located _ arm : rest) = do
+  answer <- answerPattern env (locatedSpan (templateArmPattern arm)) $ \asked ->
+    matchTemplateArm asked (locatedValue (templateArmPattern arm)) subj opened
   case answer of
     Undecided -> pure (ExpSyntax (Located sp InvalidType))
-    Matched bindings ->
-      evalType env{envBindings = Map.union bindings (envBindings env), envDepth = envDepth env + 1}
-        (templateArmBody arm)
-    Refused -> matchArms env sp subj rest
+    Matched bindings -> evalArmBody bindings arm
+    Refused -> matchArms env sp subj opened rest
+ where
+  evalArmBody bindings taken =
+    evalType env
+      { envBindings = Map.union bindings (envBindings env)
+      , envArgSyntax = Map.withoutKeys (envArgSyntax env) (Map.keysSet bindings)
+      , envDepth = envDepth env + 1
+      }
+      (templateArmBody taken)
 
-matchTemplateArm :: EvalEnv -> Span -> TemplatePattern -> Expanded -> Maybe (Map Text Expanded)
-matchTemplateArm env sp pat subj = case (pat, subj) of
-  (TemplateRecordPat (Located _ b), ExpRecord rSp fs) ->
-    Just (Map.singleton b (ExpRecord rSp fs))
-  (TemplateSumPat (Located _ b), ExpSum sSp vs) ->
-    Just (Map.singleton b (ExpSum sSp vs))
+{-| What an arm names when it takes a type. A declared record or sum is matched
+    by its definition and bound under its own name. -}
+matchTemplateArm :: EvalEnv -> TemplatePattern -> Expanded -> Expanded -> Maybe (Map Text Expanded)
+matchTemplateArm env pat subj opened = case (pat, opened) of
+  (TemplateWildPat (Located _ b), _) -> Just (Map.singleton b subj)
+  (TemplateRecordPat (Located _ b), ExpRecord _ _) -> Just (Map.singleton b subj)
+  (TemplateSumPat (Located _ b), ExpSum _ _) -> Just (Map.singleton b subj)
   (TemplateOptionPat (Located _ b), ExpSyntax (Located _ (NamedType path [inner])))
     | moduleNameText path == "Option" -> Just (Map.singleton b (ExpSyntax inner))
   (TemplateArrayPat (Located _ b), ExpSyntax (Located _ (NamedType path [elemTy])))
     | moduleNameText path == "Array" -> Just (Map.singleton b (ExpSyntax elemTy))
-  (TemplateFnPat (Located _ pb) (Located _ rb), ExpSyntax (Located fsp (FunctionType False ps ret))) ->
-    Just (Map.fromList [(pb, ExpSyntax (Located fsp (TupleType ps))), (rb, ExpSyntax ret)])
-  (TemplateAsyncFnPat (Located _ pb) (Located _ rb), ExpSyntax (Located fsp (FunctionType True ps ret))) ->
-    Just (Map.fromList [(pb, ExpSyntax (Located fsp (TupleType ps))), (rb, ExpSyntax ret)])
-  (TemplateWildPat (Located _ b), other) ->
-    Just (Map.singleton b other)
-  (_, ExpSyntax (Located _ carried)) | isPacked carried ->
-    matchTemplateArm env sp pat (writtenExpanded subj)
+  (TemplateFnPat params result, ExpSyntax (Located at (FunctionType False ps ret))) ->
+    Just (functionParts at params ps result ret)
+  (TemplateAsyncFnPat params result, ExpSyntax (Located at (FunctionType True ps ret))) ->
+    Just (functionParts at params ps result ret)
   _ | answersAll env subj -> Just Map.empty
   _ -> Nothing
+ where
+  functionParts at (Located _ params) ps (Located _ result) ret =
+    Map.fromList [(params, ExpSyntax (packed at ps)), (result, ExpSyntax ret)]
 
 {-| Built-in standard templates: `Partial`, `WrapOption`, `DeepOptional`,
     `DeepRequired`, `OmitNever`, `DeepOmit`, `DeepPick`, `ReturnType`, `Params`. -}

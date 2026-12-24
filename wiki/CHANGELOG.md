@@ -9,6 +9,11 @@ tags: [changelog]
 
 - A template condition, comprehension filter or `match` arm that compares a type holding an open type parameter is answered only when every type the parameter can stand for gives the same answer. Otherwise it reports `E1078`. A program that relied on such a condition being answered for one arbitrary type is now refused. See [[Expand Template]] and [[Template Pattern Spec]].
 
+## Unreleased — Template match arms name the type they match (#1290)
+
+- An arm of a template's `match` names what it matched with an uppercase type name, as `infer` does: `case Option(U) => U`. `Record(R)` and `Sum(S)` name the declared type itself, `Option(U)` and `Array(U)` name the element, `Fn(P, R)` and `AsyncFn(P, R)` name the parameters as a tuple and the result, and a plain name takes any type. `case _` takes any type and names nothing. A name an arm binds hides a template parameter of the same name in that arm.
+- A type no arm takes is `E1079`, and a lowercase arm name is `E1011`. See [[Expand Template]], [[Parser Declaration Template]] and [[Template Pattern Spec]]. The rules are in [[Pudu Grammar]] under template conditions.
+
 ## Unreleased — Rest patterns match in templates (#1267)
 
 - A tuple pattern in a template condition may hold one `..infer R`, which binds the elements the other patterns leave. See [[Expand Template]] and [[Expand Template Rest]].

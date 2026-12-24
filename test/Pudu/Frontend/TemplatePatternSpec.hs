@@ -18,6 +18,8 @@ templatePatternProperties =
   , ("an inferred name hides the parameter of that name in its branch", computes hidden)
   , ("a field lookup nests when the field is a record", computes lookups)
   , ("a tuple pattern with two rests is refused where it is written", testTwoRests)
+  , ("a match arm names what it matched", computes arms)
+  , ("a match no arm takes is reported, and an arm's name is a type's", testArms)
   , ("a condition on an open parameter is answered only when every type agrees", testOpenParameters)
   ]
 
@@ -79,7 +81,8 @@ singles =
     , ("RestId[(Int, User)]", "Int")
     , ("Twice[(Int, Int)]", "Int")
     , ("Twice[(Int, Str)]", "Bool")
-    , ("Count[(Int, Str, (Char, Bool))]", "(Int, ())")
+    , ("Count[(Int, Str, (Char, Bool))]", "Int")
+    , ("Count[(Int, Str, Char, Bool)]", "(Int, Int)")
     , ("Opened[TupleTail[(Int, Option[Str])]]", "Str")
     ]
   )
@@ -124,6 +127,49 @@ lookups =
     , ("FieldOf[Copy[FieldOf[Outer, #{a}]], #{z}]", "Int")
     ]
   )
+
+arms :: Computation
+arms =
+  ( [ "type User = { id: Int }"
+    , "type Shape = | Dot | Line{ size: Int }"
+    , "template Of[T] { match T {"
+    , "  case Record(R) => (Int, R)"
+    , "  case Sum(S) => (Str, S)"
+    , "  case Option(U) => Array[U]"
+    , "  case Array(U) => Option[U]"
+    , "  case Fn(P, R) => (P, R)"
+    , "  case AsyncFn(P, R) => (R, P)"
+    , "  case _ => Bool"
+    , "} }"
+    , "template Same[T] { match T { case Option(T) => T case Other => (Other, Int) } }"
+    , "template Arity[T] { match T { case Fn(P, R) => P extends (infer A, ..infer B) ? A : R case _ => Bool } }"
+    ]
+  , [ ("Of[User]", "(Int, User)")
+    , ("Of[Shape]", "(Str, Shape)")
+    , ("Of[Option[Str]]", "Array[Str]")
+    , ("Of[Array[User]]", "Option[User]")
+    , ("Of[fn(Int, Str) -> Char]", "((Int, Str), Char)")
+    , ("Of[fn() -> Char]", "((), Char)")
+    , ("Of[async fn(Int, Str) -> Char]", "(Char, (Int, Str))")
+    , ("Of[Int]", "Bool")
+    , ("Of[(Int, Str)]", "Bool")
+    , ("Same[Option[Str]]", "Str")
+    , ("Same[Option[Option[Str]]]", "Option[Str]")
+    , ("Same[Str]", "(Str, Int)")
+    , ("Arity[fn((Int, Str)) -> Char]", "(Int, Str)")
+    , ("Arity[fn() -> Char]", "Char")
+    ]
+  )
+
+testArms :: IO Property
+testArms = do
+  untaken <- codesOf (optional <> ["type A = { a: Only[Int] }"])
+  taken <- codesOf (optional <> ["type A = { a: Only[Option[Int]] }"])
+  empty <- codesOf ["template None[T] { match T { } }", "type A = { a: None[Int] }"]
+  lowercase <- codesOf ["template Low[T] { match T { case Option(u) => Int case _ => Bool } }"]
+  pure (conjoin [untaken === ["E1079"], taken === [], empty === ["E1079"], lowercase === ["E1011"]])
+ where
+  optional = ["template Only[T] { match T { case Option(U) => U } }"]
 
 testTwoRests :: IO Property
 testTwoRests = do
