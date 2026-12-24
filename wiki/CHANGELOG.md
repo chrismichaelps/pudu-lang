@@ -12,7 +12,7 @@ tags: [changelog]
 
 ## Unreleased — Rest patterns match in templates (#1267)
 
-- A tuple pattern in a template condition may hold one `..infer R`, which binds the elements the other patterns leave. See [[Expand Template]] and [[Expand Template Rest]].
+- A tuple pattern in a template condition may hold one `..infer R`, which binds the elements the other patterns leave, and a repeated `infer` name requires equal types. See [[Expand Template]] and [[Expand Template Rest]].
 - A reference pattern `&(P)` matches a reference with the same `mut`, an `infer` name hides a parameter of the same name in its branch, and `FieldOf` reads fields whose type is a record, so lookups nest.
 - The grammar notes the rest pattern in template conditions. Coverage is in [[Template Pattern Spec]].
 ## Unreleased — Std reading and regex diagnostics (#1279)

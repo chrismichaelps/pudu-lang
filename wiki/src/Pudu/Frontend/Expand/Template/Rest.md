@@ -45,6 +45,7 @@ written :: Located TypeSyntax -> Located TypeSyntax
 
 - **Q:** Why not write a rest of one element at once? **A:** The list holding a pair and the list of the pair's two elements would then be the same type, and no later step could tell them apart, so a recursion would stop early or enter the last element. The rest stays packed until it leaves the evaluation.
 - **Q:** Why at most one `..`? **A:** A second one would leave the boundary between the two rests undecided, so the same tuple could split in more than one way.
+- **Q:** What does `T extends (infer A, ..infer A)` answer for `(Int, Int)`? **A:** It matches, so `Twice[(Int, Int)]` is the first branch. A repeated name is two names and a comparison: `(infer A, ..infer A)` answers what `(infer A, ..infer B)` followed by "A and B are the same type" answers, for every tuple. The rest of one element is compared as that element, as `Same[Str, TupleTail[(Int, Str)]]` already is. _Rejected:_ comparing the rest as a tuple only when a name repeats, which would make the two spellings of one question disagree.
 
 ## Referenced by
 
