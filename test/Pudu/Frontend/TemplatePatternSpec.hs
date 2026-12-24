@@ -199,6 +199,17 @@ testOpenParameters = conjoin <$> mapM verdict
   , ("two parameters", undecided, ["fn f[A, B](x: Same[(A, B)]) -> Int { 1 }"])
   , ("a type declaration", undecided, ["type Held[T] = { value: Whole[T] }"])
   , ("Self in a trait", undecided, ["trait Put { fn put(self: &Self, x: Whole[Self]) -> Int }"])
+  , ("Self in an implementation", [],
+      [ "type Point = { x: Int }", "template Named[T] { T extends Point ? Int : Str }"
+      , "trait Tell { fn tell(self: &Self) -> Str }"
+      , "impl Tell for Point { fn tell(self: &Self) -> Str { let held: Named[Self] = self.x let _ = held \"\" } }" ])
+  , ("Self inside a type in an implementation", [],
+      [ "trait Tell { fn tell(self: &Self) -> Int }"
+      , "impl Tell for Int { fn tell(self: &Self) -> Int { let held: Inner[Option[Self]] = 3 held } }" ])
+  , ("Self in an implementation for a parameter", undecided,
+      [ "type Box[T] = { value: T }", "template Whole2[T] { T extends Box[Int] ? Int : Str }"
+      , "trait Tell { fn tell(self: &Self) -> Int }"
+      , "impl[T] Tell for Box[T] { fn tell(self: &Self) -> Int { let held: Whole2[Self] = 1 1 } }" ])
   , ("a filter", undecided, ["type Row[T] = { a: T, b: T, c: Int }", "fn f[T](x: Numbers[Row[T]]) -> Int { 1 }"])
   , ("a match arm", undecided, ["fn f[T](x: Opened[T]) -> Int { 1 }"])
   ]

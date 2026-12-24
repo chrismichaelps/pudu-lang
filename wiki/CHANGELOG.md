@@ -9,6 +9,7 @@ tags: [changelog]
 
 - A template condition, comprehension filter or `match` arm that compares a type holding an open type parameter is answered only when every type the parameter can stand for gives the same answer. Otherwise it reports `E1078`. A program that relied on such a condition being answered for one arbitrary type is now refused. See [[Expand Template]] and [[Template Pattern Spec]].
 - A comprehension's field type is held under a name carrying its key, so a comprehension nested inside another over a different key keeps both field types. A diagnostic at one place is reported once. See [[Expand Template]].
+- In an implementation, `Self` in a template names the type the implementation is for, so a condition on it is answered rather than reported. In a trait `Self` stays open, and a target that holds the implementation's own type parameter keeps that parameter open. Signatures keep the `Self` they were written with. See [[Expand Template]] and [[Template Pattern Spec]].
 
 ## Unreleased — Template match arms name the type they match (#1290)
 

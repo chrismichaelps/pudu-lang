@@ -34,6 +34,8 @@ templatePatternProperties :: [(String, IO Property)]
 - `FieldOf` reads a field whose type is a record, and a second `FieldOf` reads a field of that record.
 - Open parameters (#1269): `Option[T] extends Option[infer U]` is answered yes; `Option[T] extends Array[_]` is answered no; `T extends Int` inside `fn f[T]` is `E1078`.
 - Undecided results are checked in each open position: a function, a type, a trait's `Self`, a comprehension filter (`when T[K] extends P`) and a `match` arm each report `E1078` for an open parameter that is not decided.
+- `Self` in an implementation names the target type: a template condition on `Self` for `impl Tell for Point` is answered with no diagnostic, and so is one nested inside a type (`Inner[Option[Self]]`) for `impl Tell for Int`.
+- In an implementation for `Box[T]`, a condition on `Self` whose target holds the implementation's own parameter `T` is undecided and reports `E1078`.
 - `fn f[T extends _]` is built for each type, so the same condition is answered there and reports no diagnostic.
 - Property "a match arm names what it matched": `Option(U)`, `Array(U)`, `Record(R)`, `Sum(S)`, `Fn(P, R)` and `AsyncFn(P, R)` arms each bind the stated type, and a plain name binds any type.
 - Property "a match no arm takes is reported, and an arm's name is a type's": a type no arm takes reports `E1079`, a lowercase arm name reports `E1011`, and an arm's name hides a template parameter of the same name in that arm only.

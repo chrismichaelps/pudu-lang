@@ -96,12 +96,21 @@ A refinement type (`type Port = Int where self >= 1 && self <= 65535`) can be bu
 
 ## Open parameters in conditions (#1269)
 
-A template condition (`T extends P ? A : B`), a comprehension filter (`when T[K] extends P`) and a `match` arm are answered during expansion. When a compared type holds a parameter that is still open (of the function, type, trait or implementation around the use, or `Self`), the names of those open parameters are carried as `envOpen`, and `envRelaxed` records whether an open parameter answers every pattern. `answerPattern` is the one place that decides, with three results: matched, refused, or undecided. A match found with the parameter standing for itself holds for every type it can stand for, so it is matched. A refusal holds only if a second match, run with `envRelaxed` set, also refuses; in that relaxed match an open parameter answers every pattern and equals every type. Any other result is undecided and reports `E1078`. `Option[T] extends Option[infer U]` is matched, `Option[T] extends Array[_]` is refused, and `T extends Int` inside `fn f[T]` is undecided.
+A template condition (`T extends P ? A : B`), a comprehension filter (`when T[K] extends P`) and a `match` arm are answered during expansion. When a compared type holds a parameter that is still open (of the function, type, trait or implementation around the use, or `Self` in a trait), the names of those open parameters are carried as `envOpen`, and `envRelaxed` records whether an open parameter answers every pattern. `answerPattern` is the one place that decides, with three results: matched, refused, or undecided. A match found with the parameter standing for itself holds for every type it can stand for, so it is matched. A refusal holds only if a second match, run with `envRelaxed` set, also refuses; in that relaxed match an open parameter answers every pattern and equals every type. Any other result is undecided and reports `E1078`. `Option[T] extends Option[infer U]` is matched, `Option[T] extends Array[_]` is refused, and `T extends Int` inside `fn f[T]` is undecided.
+
+`Self` is open only in a trait. In an implementation it is the type the implementation is for. The
+implementation branch of `expandAllDecls` sets `envSelf` to the implementation's target, and
+`evalType` binds `Self` to that target with `bindSelf` before it evaluates any template type in the
+implementation. `bindSelf` sets both the value and its syntax under `Self`, so the template reads the
+target. A parameter the target holds stays open, and a condition that compares it is answered as
+before. Signatures keep the `Self` they were written with, because the binding exists only while a
+template is evaluated.
 
 Grill Log, #1269:
 
 - **Q:** Why not answer no when the parameter's name differs from the pattern? **A:** The caller may pass exactly the type the pattern names, and the signature would then say the other branch. _Rejected:_ carrying the condition into the checker, which would make every type comparison depend on template expansion.
 - **Q:** May the field's type be substituted into the comprehension value as text? **A:** No, because the field's type was written in another scope, the record where it is declared, so its names would resolve against the template's bindings and a caller's `T` would be read as the template's `T`. The type is held under its own name and read without the template's bindings. Refs #1269.
+- **Q:** Why bind `Self` where a template is evaluated rather than rewriting the signatures? **A:** Resolved 2026-12-24. A signature keeps the `Self` it was written with, so the declared surface and the diagnostics that quote it read as written. The binding is needed only while a template in the implementation expands, so it is set there and nowhere else. _Rejected:_ replacing `Self` in each signature, which would change the text the program reports for every method.
 
 ## Referenced by
 

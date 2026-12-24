@@ -96,6 +96,8 @@ data EvalEnv = EvalEnv
   -- ^ Type parameters around the declaration, which stand for any type.
   , envRelaxed :: !Bool
   -- ^ Whether an open parameter answers every pattern while matching.
+  , envSelf :: !(Maybe (Located TypeSyntax))
+  -- ^ The type an implementation is for, which `Self` names in a template.
   }
 
 data EvalState = EvalState
@@ -626,7 +628,7 @@ expandAllDecls importLayer templates importedTypes extTypes extFns valTypes decl
     else pure ()
   pure (if anyDeferred then expanded <> filter isGenericDecl decls else expanded)
  where
-  mkEnv tm = EvalEnv tm extTypes extFns valTypes templates Map.empty Map.empty Set.empty 0 importLayer Set.empty False
+  mkEnv tm = EvalEnv tm extTypes extFns valTypes templates Map.empty Map.empty Set.empty 0 importLayer Set.empty False Nothing
   isGenericDecl (Located _ decl) = case decl of
     TemplateDeclaration _ -> True
     TypeDeclaration td -> hasExtendsTypeParams (typeTypeParams td)
@@ -666,7 +668,7 @@ expandAllDecls importLayer templates importedTypes extTypes extFns valTypes decl
       members' <- mapM (\(Located msp fn) -> Located msp <$> expandFunction env fn) (traitMembers tr)
       pure (typeMap, Located sp (TraitDeclaration tr{traitMembers = members'}))
     ImplDeclaration im -> step typeMap acc rest loc $ do
-      let env = withSelf (withOpen (implTypeParams im) (mkEnv typeMap))
+      let env = (withSelf (withOpen (implTypeParams im) (mkEnv typeMap))){envSelf = Just (implTarget im)}
       fns' <- mapM (\(Located fsp fn) -> Located fsp <$> expandFunction env fn) (implFunctions im)
       pure (typeMap, Located sp (ImplDeclaration im{implFunctions = fns'}))
     _ -> go typeMap (loc : acc) rest
@@ -676,8 +678,8 @@ withOpen :: [Located TypeParam] -> EvalEnv -> EvalEnv
 withOpen params env =
   env{envOpen = Set.union (Set.fromList [locatedValue (typeParamName p) | Located _ p <- params]) (envOpen env)}
 
-{-| `Self` is written by name in a trait and in an implementation, so it is
-    compared as an open parameter in both. -}
+{-| `Self` stands for any type in a trait. In an implementation it is the
+    target, bound by `bindSelf`, and only what is read from it stays open. -}
 withSelf :: EvalEnv -> EvalEnv
 withSelf env = env{envOpen = Set.insert "Self" (envOpen env)}
 
@@ -905,6 +907,9 @@ mergeRecordFields _ base extra = do
     (`extends ? :`), and field comprehensions. -}
 evalType :: EvalEnv -> Located TypeSyntax -> Eval Expanded
 evalType env loc@(Located sp syn)
+  | Just target <- envSelf env = do
+      bound <- bindSelf env{envSelf = Nothing} target
+      evalType bound loc
   | envDepth env > maxTemplateDepth = do
       reportErr "E1074" sp "template expansion depth limit exceeded"
         (Just "simplify recursive template nesting or break the cycle with a nominal type")
@@ -928,6 +933,17 @@ evalType env loc@(Located sp syn)
         markChanged
         evalTemplateExpr env sp expr
       _ -> pure (ExpSyntax loc)
+
+{-| Read `Self` as an implementation's target. It is bound where a template is
+    evaluated, so a signature keeps the `Self` it was written with. -}
+bindSelf :: EvalEnv -> Located TypeSyntax -> Eval EvalEnv
+bindSelf env target = do
+  value <- evalType env target
+  syntax <- evalToSyntax env target
+  pure env
+    { envBindings = Map.insert "Self" value (envBindings env)
+    , envArgSyntax = Map.insert "Self" syntax (envArgSyntax env)
+    }
 
 evalToSyntax :: EvalEnv -> Located TypeSyntax -> Eval (Located TypeSyntax)
 evalToSyntax env loc@(Located sp syn) = case syn of
