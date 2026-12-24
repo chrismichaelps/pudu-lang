@@ -130,7 +130,8 @@ data Failure = Failure
 
     A fixed want — a repository or a directory — arrives as one package with its
     own dependencies already read, because fetching one does not depend on
-    what else is chosen.
+    what else is chosen. Fixed wants are taken before every release is chosen,
+    so a package held by one is never first chosen from the registry.
 
     The releases of every package a choice asks for are requested at once and
     awaited in a fixed order, so the answer does not depend on which arrives
@@ -160,7 +161,7 @@ solve registry preference roots = do
             let node = Node package version source root [dependency | (_, dependency, _) <- childWants]
                 childWants = [(Asker (renderPackageId package) (Just package), dependency, w) | (name, w) <- dependencies, Right dependency <- [parsePackageId name]]
             expect childWants
-            go (Map.insert package node chosen) asked (rest <> childWants)
+            go (Map.insert package node chosen) asked (fixedFirst (rest <> childWants))
         WantRelease text -> case parseRequirement text of
           Left problem -> refuse (askerText who <> " asks for " <> renderPackageId package <> " " <> text <> ": " <> problem) (askersOf who [])
           Right requirement -> do
@@ -190,31 +191,30 @@ solve registry preference roots = do
       fromList package choice wanted earlier = do
         listed <- await askReleases package
         case listed of
-          Left problem -> pure (Left (exhausted package (choiceInvolves choice) (fromMaybe (Failure problem Set.empty) earlier)))
+          Left problem ->
+            pure (Left (exhausted package (choiceInvolves choice) (maybe (Failure problem Set.empty) (alsoFailed problem) earlier)))
           Right releases -> do
             let locked = lockedVersion package
                 isLocked r = Just (renderVersion (releaseVersion r)) == locked
-                named r = any (\(_, req) -> Exactly (releaseVersion r) `elem` requirementBounds req) (choiceAsked choice)
+                -- Only the project may name a recent release: its requirements
+                -- are all known here, and a package may not admit one for it.
+                named r = or [Exactly (releaseVersion r) `elem` requirementBounds req | (Asker _ Nothing, req) <- choiceAsked choice]
                 fitting = filter (\r -> fits choice r && (not (releaseYanked r) || isLocked r)) releases
                 (unusable, usable) = partition ((/= Nothing) . releaseProblem) fitting
                 (early, ready) = partition (\r -> releaseRecent r && not (isLocked r) && not (named r)) usable
                 ordered = sortBy (comparing (\r -> (not (isLocked r), Down (releaseVersion r)))) (filter wanted ready)
-                -- A requirement naming a recent release exactly would admit
-                -- it, so any choice may repair this failure.
-                involved
-                  | null early = choiceInvolves choice
-                  | otherwise = Set.union (choiceInvolves choice) (Map.keysSet (choiceChosen choice))
-                unmet = conflict package (choiceAsked choice) <> available releases <> unusableText package unusable <> tooRecent package early
-            inTurn package choice involved (fromMaybe (Failure unmet Set.empty) earlier) ordered
+                unmet = conflict package (choiceAsked choice) <> available releases <> unusableText package unusable
+                withheld failure = failure{failureText = failureText failure <> tooRecent package early}
+            inTurn package choice withheld (fromMaybe (Failure unmet Set.empty) earlier) ordered
       -- Each release in turn, until one leads to an answer or fails for a
       -- reason that this package has no part in.
-      inTurn package _ involved failure [] = pure (Left (exhausted package involved failure))
-      inTurn package choice involved failure (release : others) = do
+      inTurn package choice withheld failure [] = pure (Left (exhausted package (choiceInvolves choice) (withheld failure)))
+      inTurn package choice withheld failure (release : others) = do
         outcome <- attempt package release choice
         case outcome of
           Left next
             | package `Set.member` failureInvolves next ->
-                inTurn package choice involved next{failureInvolves = Set.union (failureInvolves failure) (failureInvolves next)} others
+                inTurn package choice withheld next{failureInvolves = Set.union (failureInvolves failure) (failureInvolves next)} others
           _ -> pure outcome
       attempt package release choice = do
         let who = Asker (renderPackageId package <> " " <> renderVersion (releaseVersion release)) (Just package)
@@ -227,13 +227,18 @@ solve registry preference roots = do
         expect childWants
         go (Map.insert package node (choiceChosen choice)) (choiceRequirements choice) (choiceRest choice <> childWants)
       wants = [(Asker who Nothing, package, want) | (who, package, want) <- roots]
-  result <- (expect wants >> go Map.empty Map.empty wants) `finally` (stop askLocked >> stop askReleases)
+  result <- (expect wants >> go Map.empty Map.empty (fixedFirst wants)) `finally` (stop askLocked >> stop askReleases)
   pure (bimap failureText Map.elems result)
  where
   -- Every release of a package failed: whoever took part in any of those
   -- failures, or asked for the package, took part in this one.
   exhausted package involved failure =
     failure{failureInvolves = Set.delete package (Set.union involved (failureInvolves failure))}
+  alsoFailed problem failure = failure{failureText = failureText failure <> "\n  " <> problem}
+  fixedFirst queue = let (fixed, open) = partition isFixed queue in fixed <> open
+  isFixed (_, _, want) = case want of
+    WantFixed{} -> True
+    WantRelease _ -> False
   refuse text involved = pure (Left (Failure text involved))
   askersOf who everyone = Set.fromList [p | Just p <- askerPackage who : map (askerPackage . fst) everyone]
   fits choice r = all (\(_, req) -> satisfies req (releaseVersion r)) (choiceAsked choice)

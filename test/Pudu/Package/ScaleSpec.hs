@@ -19,6 +19,7 @@ import Pudu.Package.Install (Options (..), Outcome (..), defaultOptions, synchro
 import Pudu.Package.Lock (Lock (..), LockEntry (..), emptyLock)
 import Pudu.Package.Solve
   ( Node (..)
+  , NodeSource (..)
   , Preference (..)
   , Registry (..)
   , ReleaseInfo (..)
@@ -42,6 +43,8 @@ packageScaleProperties =
   , ("packages unrelated to a conflict add no work to the package solver", testUnrelated)
   , ("a locked release that fits is used without listing its package", testLockedFirst)
   , ("a package release that cannot be followed is refused by name", testUnusable)
+  , ("only the project may name a recent package release", testRecentByProject)
+  , ("a package held by a repository answers release requirements in any order", testFixedAnyOrder)
   , ("a package lock checksum that differs stops the install", testChecksumHolds)
   , ("path packages that share a third are one package", testSharedPath)
   , ("a cycle of path packages names its members", testPathCycle)
@@ -176,6 +179,29 @@ testUnusable = do
     [ counterexample (show refused) (leftWith "@a/kit 1.1.0 cannot be installed: its dependency other is named by its repository" refused)
     , fmap Map.elems (chosenIn older) === Just ["1.0.0"]
     ]
+
+testRecentByProject :: IO Property
+testRecentByProject = do
+  let recently release = release{releaseRecent = releaseVersion release `notElem` settled}
+      settled = map releaseVersion (releasesIn [("1.0.0", [])])
+      held = [("@a/kit", [("1.0.0", []), ("2.0.0", [])]), ("@a/user", [("1.0.0", [("@a/kit", "=2.0.0")])])]
+      registry = noRegistry{registryReleases = \package -> pure (Right (map recently (maybe [] releasesIn (lookup (renderPackageId package) held))))}
+  byPackage <- forM [["@a/kit", "@a/user"], ["@a/user", "@a/kit"]] $ \order -> solve registry fresh (rootWants [(name, "*") | name <- order])
+  byProject <- solve registry fresh (rootWants [("@a/kit", "=2.0.0"), ("@a/user", "*")])
+  pure $ conjoin
+    [ conjoin [counterexample (show refused) (leftWith "@a/kit@2.0.0" refused) | refused <- byPackage]
+    , fmap (Map.lookup "@a/kit") (chosenIn byProject) === Just (Just "2.0.0")
+    ]
+
+testFixedAnyOrder :: IO Property
+testFixedAnyOrder = do
+  let registry = registryOf [("@a/kit", [("1.5.0", [])]), ("@a/user", [("1.0.0", [("@a/kit", "^1.0")])])]
+      kit = Registered "a" "kit"
+      source = FromPath "/kit"
+      near = ("pudu.toml", LocalName "near", WantFixed (FromPath "/near") "0.1.0" "Near" [("@a/kit", WantFixed source "1.2.0" "Kit" [])])
+      registered = rootWants [("@a/user", "*"), ("@a/kit", "^1.0")]
+  answers <- forM [near : registered, registered <> [near]] (solve registry fresh)
+  pure (conjoin [counterexample (show answer) (either (const []) (\nodes -> [nodeSource n | n <- nodes, nodeId n == kit]) answer === [source]) | answer <- answers])
 
 leftWith :: Text -> Either Text a -> Bool
 leftWith needle = either (needle `Text.isInfixOf`) (const False)

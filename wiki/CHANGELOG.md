@@ -18,6 +18,9 @@ tags: [changelog]
 - A failed choice returns to the latest package that took part in the conflict.
 - Path dependencies that share a third dependency are one package, and a cycle of path dependencies is reported with its members.
 - A requirement that a locked release does not meet makes the install look for newer releases.
+- A dependency's requirement no longer admits a release younger than the minimum release age, exact or not; only the project's own requirement does, and the message names the exact install.
+- A package named by a repository or directory is settled before any release is chosen, so a registry requirement on it is checked against that source whichever is written first.
+- A lock written on a machine whose git converts line endings may now report a checksum that does not match; `pudu update <package>` records it anew.
 - Measured against local repositories: 100 packages install into an empty cache in 5.0 s (12.6 s before), an unchanged project in 0.08 s (2.7 s before), and a conflict beside five unrelated packages of twenty releases is reported in 0.4 s (45 s before).
 
 ## Unreleased — Std reading and regex diagnostics (#1279)

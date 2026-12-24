@@ -27,6 +27,9 @@ trusted, verified, and reused. The spec checks that:
 - a machine's line-ending setting does not change a digest
 - a damaged clone is replaced
 - several installs sharing an empty cache all succeed
+- only the project may name a recent package release; a dependency's requirement is refused a release
+  younger than the minimum release age, exact or not
+- a package held by a repository answers release requirements in any order
 
 ## Grill Log
 

@@ -302,6 +302,12 @@ tags that still exist, so a deleted tag stops being chosen for new resolutions; 
 commit still installs from it on any machine while the commit exists. A locked version keeps its locked
 commit even when its tag has moved.
 
+A release younger than the minimum release age is chosen only for the project's own requirement. A
+requirement from a dependency, exact or not, does not admit one, and the failure names the exact
+`pudu install` that would. A package named by a repository or directory is settled before any release is
+chosen: a registry requirement on it is checked against that source's version whichever is written first.
+Two different repositories or directories for one package remain a conflict.
+
 Without the network (`--offline`) or when a package's locked version is already in the bare clone,
 nothing is fetched. `git` runs with prompts disabled, so a repository needing credentials fails with
 git's reason rather than waiting on a terminal; private repositories use the machine's git
