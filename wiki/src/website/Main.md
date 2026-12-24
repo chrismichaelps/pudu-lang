@@ -7,8 +7,25 @@ aliases: [website Main]
 ---
 # Website Main
 
-Loads configuration, the generated catalogue, and the Markdown documentation pages, constructs routes,
-starts `Std.Http.Server`, and owns listener cleanup. It contains composition only; search and HTML remain below the web edge.
+The local server's entry point. `main` loads configuration with `Config.load`. A configuration that
+cannot build a logger is reported as one line on standard error (`unconfigured`) and returns `1`.
+Otherwise the logs are built from the log settings, `Site.load` runs, and `StaticApp.assemble` builds the
+application from the loaded site. A load or assembly failure is written through the request logger as a
+fatal "site could not start" line and returns `1`.
+
+`serve` binds the listener with `Server.start` and logs the bound address. When the playground is
+enabled it also logs the runner in use. The router is built from `Web.routes` with a request limit of
+`65536` bytes and a body limit of `settings.playground.sourceBytes * 4 + 65536`. It is wrapped with the
+asset middleware, which names the site's assets with `app.site.assetVersion`, and the access-log
+middleware of [[website Web Access]].
+
+When `LiveReload.fromEnvironment` finds a watch, the server logs the start it is serving and adds
+[[website Web LiveReload]] middleware. Without a watch the routed server is served unchanged. The
+server runs with `settings.connections`. When it stops, the listener is stopped and the request logger
+is closed, and the result is `0` on a clean stop or `1` on an error.
+
+`fail` and `unconfigured` are the only places a startup problem is printed, so every problem reaches the
+operator through one [[website Error]] line.
 
 Resolved Grill Log: fail before binding when catalogue or configuration is invalid; always stop a
 listener that started.

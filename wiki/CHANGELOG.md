@@ -8,6 +8,33 @@ tags: [changelog]
 ## Unreleased — Commands answer `--help` (#1275)
 
 - `pudu <command> --help` and `-h` print that command's help on standard output with status 0. The help screen and each command's help are read from one table, [[CLI Usage]], so they cannot disagree. Arguments that no command takes name the nearest command, or list the forms of a known command, instead of printing the whole help screen. A `.pudu` file named alone opens the prompt only when it exists; otherwise the command prints "pudu: cannot find <file>" and exits with status 1. A known command given no argument prints its help on standard error with status 1. See [[Pudu CLI]].
+## Unreleased — Website redesign
+
+- The home page banner holds the name, a short lead, the release, and one action, on the `Field` pattern: a grid of blue tiles that a diagonal wave crosses every nine seconds. [[website Art Motif]] computes the tiles at compile time and writes them as `art/field.svg` and `art/panel.svg`. The wave is an animation declared only for readers without a reduced-motion preference, so those readers see the still pattern.
+- Animated tile pattern: dark containers (the banner and the tiled panels) share the one `art/panel.svg` ground, with a gradient that keeps their text legible. [[website Art Mark]] holds the logo's outlines and [[website Art Icon]] seventeen line icons.
+- Multiplatform page at `/multiplatform` ([[website View Multiplatform]]): a choice of how much to share and a choice of where to run, each a group of radio buttons with no script; a sample program with its phone drawing ([[website Art Device]]); a terminal window of the commands; and questions in disclosure elements.
+- Playground layout ([[website View Playground]]): a toolbar over the editor and output panes, with a program arguments field of up to 1000 characters. The arguments travel with the request, into the share link, and into the sandbox, where they follow `--` for `run`.
+- Assets are versioned by content: [[website Service Assets]] joins and compacts the layered stylesheets, [[website Web Assets]] serves every asset from one route with plain-name checks, and [[website AssetBuild]] writes the versioned asset folder. Every asset address is immutable and cached for a year.
+- The search dialog ([[website View Finder]], [[website View Suggest]], [[website public finder]]) runs [[website Browser]] in the browser, compiled natively to C11 and then to WebAssembly over [[website browser runtime]] and [[website browser build]].
+- The compact search index is one line per entry with tab-parted fields, headed `PUDU-SEARCH-2` ([[website Service Catalog]]).
+- New shared frame and page parts: [[website View Banner]], [[website View Masthead]], and [[website View Footer]]. The home page carries the runnable examples of [[website View Home Try]].
+- The masthead and footer show the logo in its own colours. The footer holds the project channels, including a link to X ([[website View Channels]]), one row of links, and the licence.
+- The search box hangs under the masthead ([[website View Finder]]). Type is Inter with JetBrains Mono for code, both under the Open Font License, self-hosted and preloaded ([[website public fonts]]).
+- The API reference has a library bar (name, version, search), and a tighter tree: its open branch shows the section's modules and the module's declarations, with a letter mark for each kind ([[website View LibraryNav]], [[website Domain Declaration]]). It keeps tabs for each kind of declaration, bordered rows with painted signatures, and links to the source at the documented version.
+- Static pages, the dynamic function, and the in-browser program share one ranking and one view ([[architecture/WEBSITE]]).
+- Shared page and text widths: the page width (`--max`) and the one prose measure (`--measure`) are set once in the tokens, so documents, docs and release notes share a measure. Documents and release notes open with the same Stage banner ([[website View Document]], [[website View Releases]], [[website public styles]]).
+- The playground's runtime takes no option from a program's arguments: `--RTS` precedes the first argument in the sandbox, so a reader's words cannot raise the memory bound or name a file to write ([[website playground sandbox]], [[website test Playground]]).
+
+- The pudu, an inline drawing that holds the edge of the last story in the news section ([[website Art Pudu]]). Its parts move on one nine-second clock in the `pudu` layer of [[website public styles]]: it pops up, looks each way, waves, hops, and drops out of sight; readers who ask for less motion see it standing and waving.
+- The documentation has an "On this page" contents list beside each chapter from 1000px wide, and folds it above the chapter on a narrower screen ([[website View Docs]]).
+- The download page has three numbered steps per system, each with its own shell: `shasum` on macOS, `sha256sum` on Linux, PowerShell on Windows, with cards for what to do next and a panel to the playground ([[website View Download]]).
+- The link preview image is 1200 by 630 pixels, with the home page's tile pattern, the P mark, the name and the tagline, so a shared link keeps the home page's ground ([[website Service Assets]]).
+- Word-to-value lookups are const maps that name each word once: talk kinds and their `mixed` and `drafts` flags ([[website Domain ProjectTab]]), owner types ([[website Service LiveIndex]]), declaration openers ([[website Domain Declarations]]), playground outcome and answer words ([[website Service Playground Wire]]), and the listing a project holds per talk kind ([[website View Packages Discussion]]).
+- The blog at `/blog`: posts are Markdown files in `website/blog/`, each with a header for its date, category and cover. There is a page for each of the four categories, a page for each post with a "Read next" block, and an RSS feed at `/blog/feed.xml` ([[website View Blog]], [[website Service Blog]], [[website Service Feed]]).
+- The community page at `/community` is a view of cards and bands rather than a document ([[website View Community]]).
+- The PUDA panel introduces the machine learning library on the home and community pages. Its banner is drawn as a small SVG of cells ([[website View Puda]], [[website Art Puda]]).
+- Sections are spaced by one token, `--space-section`: 64px, and 44px on a phone ([[website public styles]]).
+- Post headers move like the home page's opening: a post's cover is its category's moving drawing, while the category cards stay still ([[website Art Motif]], [[website public styles]]).
 
 ## Unreleased — Std reading and regex diagnostics (#1279)
 

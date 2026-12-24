@@ -53,6 +53,16 @@ export const SECTIONS: Array[Section] = [
     ] }
 ]
 
+/// The section a module belongs to: its own, or its nearest family's.
+export fn sectionOf(moduleName: Str) -> Option[Section] {
+  let parts = moduleName.split(".")
+  for shorter in 0..parts.length() {
+    let family = parts.slice(0, parts.length() - shorter).join(".")
+    for section in SECTIONS { if section.modules.contains(family) { return Some(section) } }
+  }
+  None
+}
+
 /// One sentence for each module a section opens with.
 export const SUMMARIES: Map[Str, Str] = mapOf([
     ("Std.Option", "A value that may be absent: Some(value) or None."),

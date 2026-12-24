@@ -11,6 +11,8 @@ Places each program in its own directory, runs `sandbox.sh` with arguments only,
 
 A `Native` submission is refused here before the sandbox starts unless the settings isolate with bubblewrap: a native binary performs real system calls, and only bubblewrap's namespaces confine machine code — the interpreter runtime's refusals do not travel with it. Under bwrap the sandbox asks for the action `run-native`, which builds and runs the binary inside one namespace.
 
+The submission's arguments line is split into words by `Play.argumentsOf` and passed to the sandbox after its own options, following `--`, so the program receives them as its argv and the sandbox reads none of them. The sandbox's options are never taken from the reader's words.
+
 Resolved Grill Log: the sandbox exit status 125 means isolation was impossible and is reported as unavailable, never as the reader's failure.
 
 ## Grill Log

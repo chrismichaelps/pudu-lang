@@ -1,0 +1,32 @@
+module View.SectionBar
+
+import Std.Html.Build as H
+
+/// Pages that belong together: what they are called as a group, and each one's
+/// address and name in it. `classes` set the bar on its pages' own ground.
+type Group = { title: Str, classes: Str, pages: Array[(Str, Str)] }
+
+const GROUPS: Array[Group] = [
+  Group{title: "Community", classes: "", pages: [("/community", "Overview"), ("/contributing", "Contributing"), ("/conduct", "Code of Conduct"), ("/security", "Security")]},
+  Group{title: "About", classes: "", pages: [("/about", "Overview"), ("/brand", "Brand"), ("/privacy", "Privacy"), ("/donate", "Support")]},
+  Group{title: "Download", classes: "", pages: [("/download", "Latest release"), ("/releases", "Release notes")]},
+  Group{title: "Multiplatform", classes: " section-bar-stage on-dark", pages: [("/multiplatform", "Overview"), ("/multiplatform#share", "What to share"), ("/multiplatform#run", "Where to run"), ("/multiplatform#code", "Code"), ("/multiplatform#questions", "Questions")]}
+]
+
+/// The bar that opens a page of a group, or nothing for a page outside them.
+export fn bar(path: Str) -> H.Node {
+  for group in GROUPS {
+    if group.pages.map(|page: (Str, Str)| page[0]).contains(path) { return opened(&group, path) }
+  }
+  H.nothing()
+}
+
+fn opened(group: &Group, path: Str) -> H.Node {
+  H.div().class("section-bar" + group.classes).holding([
+      H.p().class("section-bar-title").says(group.title),
+      H.nav().label(group.title).holding(group.pages.map(fn(page: (Str, Str)) -> H.Node {
+            let link = H.a().href(page[0]).says(page[1])
+            if page[0] == path { link.at("aria-current", "page") } else { link }
+          }))
+    ])
+}

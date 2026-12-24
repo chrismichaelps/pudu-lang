@@ -23,6 +23,11 @@ as a [[website Domain Entry]] of that module:
 
 The module is pure: no I/O, no HTTP, no HTML.
 
+`OPENERS` is a const table of `Opener` records. Each holds its `words`, the text that opens the
+declaration; its `kind`; and its `signature` reader, a function from the header after the name to the
+signature shown. Functions read their header, constants their declared type, and types and traits
+read nothing.
+
 ## Grill Log
 
 - **Q:** Why read sources instead of running the compiler in the function? **A:** The API reference

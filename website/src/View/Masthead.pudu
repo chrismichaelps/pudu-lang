@@ -1,0 +1,102 @@
+module View.Masthead
+
+import Std.Html.Build as H
+import Std.Html as Html
+import Std.Order {Ord}
+import Std.Show {Show}
+import Art.Icon as Icon
+import Service.Assets as Assets
+
+/// The part of the site a page belongs to. `Elsewhere` is a page the
+/// navigation does not name.
+type SectionKind = Elsewhere | Solutions | Docs | Api | Packages | Community | Download | Play derives Show, Ord
+
+/// One entry of the navigation: a link, and the links its menu opens to. An
+/// entry with no menu is the link alone.
+type Entry = { section: SectionKind, path: Str, label: Str, menu: Array[(Str, Str)] }
+
+/// Where a reader new to the language begins.
+export const START_PATH: Str = "/docs/introduction"
+
+/// The entries of the navigation, in order.
+const ENTRIES: Array[Entry] = [
+  Entry{section: Solutions, path: "/docs/http", label: "Solutions", menu: [("/multiplatform", "Multiplatform"), ("/docs/http", "Web services"), ("/docs/mobile", "Mobile applications"), ("/docs/data-formats", "Data formats"), ("/docs/files", "Files and processes"), ("/docs/foreign-code", "Native code"), ("/blog/meet-puda", "Machine learning")]},
+  Entry{section: Docs, path: "/docs", label: "Docs", menu: [("/docs", "Documentation"), (START_PATH, "Introduction"), ("/docs/getting-started", "Getting started"), ("/docs/tooling", "Tooling"), ("/docs/deploying", "Deploying")]},
+  Entry{section: Api, path: "/modules", label: "API", menu: [("/modules", "Standard library"), ("/module/Std.List", "Lists"), ("/module/Std.Text", "Text"), ("/module/Std.Json", "JSON"), ("/module/Std.Http.Server", "HTTP server"), ("/module/Std.Concurrent", "Concurrency"), ("/module/Std.Test", "Testing"), ("/search", "Search by name or type")]},
+  Entry{section: Packages, path: "/packages", label: "Packages", menu: []},
+  Entry{section: Community, path: "/community", label: "Community", menu: [("/community", "Get involved"), ("/blog", "Blog"), ("/contributing", "Contributing"), ("/about", "About Pudu"), ("/donate", "Support Pudu")]},
+  Entry{section: Download, path: "/download", label: "Download", menu: []},
+  Entry{section: Play, path: "/playground", label: "Play", menu: [("/playground", "Playground"), ("/playground/shapes", "Shapes example"), ("/playground/errors", "Errors example"), ("/playground/concurrency", "Concurrency example")]}
+]
+
+/// The pages that belong to a section by their own path.
+const PATHS: Map[Str, SectionKind] = mapOf(ENTRIES.map(|entry: Entry| (entry.path, entry.section)).concat([("/multiplatform", Solutions), ("/guide", Docs), ("/search", Api), ("/releases", Download), ("/contributing", Community), ("/conduct", Community), ("/security", Community), ("/about", Community), ("/donate", Community), ("/blog", Community)]))
+
+/// The prefixes whose pages sit under a section.
+const PREFIXES: Array[(Str, SectionKind)] = [("/module/", Api), ("/playground/", Play), ("/packages/", Packages), ("/blog/", Community), ("/@", Packages)]
+
+/// What a chapter and a declaration both begin with. They are told apart by
+/// depth: a chapter is one segment below it, a declaration three.
+const REFERENCE_PREFIX: Str = "/docs/"
+const CHAPTER_SEGMENTS: Int = 3
+
+/// The masthead of each section. It differs between pages only in which
+/// section is current, so each form is rendered once, while the site is
+/// compiled.
+const FORMS: Map[SectionKind, Str] = mapOf([Elsewhere].concat(ENTRIES.map(|entry: Entry| entry.section)).map(|section: SectionKind| (section, Html.render(&form(section).html()))))
+
+/// The bar every page opens with: the logo, the navigation, and the search.
+export fn masthead(path: Str) -> H.Node {
+  match FORMS.get(sectionOf(path)) {
+    case Some(markup) => H.nothing().raw(markup)
+    case None => H.nothing()
+  }
+}
+
+fn form(current: SectionKind) -> H.Node {
+  H.header().class("masthead on-dark").holding([
+      H.div().class("masthead-inner").holding([
+          H.a().class("brand").href("/").holding([
+              H.img().src(Assets.path("pudu-lang-logo.webp")).alt("Pudu programming language").at("width", "168").at("height", "56")
+            ]),
+          navigation(current, "top-nav desktop-nav"),
+          H.a().class("finder-open").href("/search").at("data-finder-open", "").label("Search the API").holding([
+              H.nothing().raw(Icon.icon(Icon.Search))
+            ]),
+          H.a().class("button button-primary masthead-start").href(START_PATH).says("Get started"),
+          H.tag("details").class("mobile-nav").holding([
+              H.tag("summary").class("menu-toggle").at("aria-label", "Navigation menu").holding([
+                  H.nothing().raw(Icon.icon(Icon.Menu)),
+                  H.span().class("skip").says("Menu")
+                ]),
+              navigation(current, "top-nav mobile-nav-links")
+            ])
+        ])
+    ])
+}
+
+fn navigation(current: SectionKind, classes: Str) -> H.Node {
+  H.nav().class(classes).label("Main navigation").holding(ENTRIES.map(fn(entry: Entry) -> H.Node {
+        let here = entry.section == current
+        if entry.menu.isEmpty() { linked(&entry, here) } else { H.div().class("nav-group").holding([linked(&entry, here), menu(&entry)]) }
+      }))
+}
+
+fn linked(entry: &Entry, here: Bool) -> H.Node {
+  let link = H.a().class("nav-entry").href(entry.path).holding([H.span().says(entry.label), if entry.menu.isEmpty() { H.nothing() } else { H.nothing().raw(Icon.icon(Icon.Expand)) }])
+  if here { link.at("aria-current", "page") } else { link }
+}
+
+/// The links an entry opens to, shown while the pointer or the focus is on the
+/// entry or inside them.
+fn menu(entry: &Entry) -> H.Node {
+  H.ul().class("nav-menu").at("aria-label", entry.label).holding(entry.menu.map(|link: (Str, Str)| H.li().holding([H.a().href(link[0]).says(link[1])])))
+}
+
+/// The section a path belongs to.
+fn sectionOf(path: Str) -> SectionKind {
+  if let Some(found) = PATHS.get(path) { return found }
+  if path.startsWith(REFERENCE_PREFIX) { return if path.split("/").length() == CHAPTER_SEGMENTS { Docs } else { Api } }
+  for (prefix, section) in PREFIXES { if path.startsWith(prefix) { return section } }
+  Elsewhere
+}
