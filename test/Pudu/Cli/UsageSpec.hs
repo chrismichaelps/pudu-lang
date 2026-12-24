@@ -48,10 +48,11 @@ testUnknownCommand = conjoin
   , suggested "frobnicate" === ""
   , suggested "" === ""
   , suggested "z" === ""
+  , Text.takeWhile (/= '\n') (refusedCommand "expand") === "pudu expand: the arguments fit none of its forms"
   ]
  where
   suggested :: Text -> Text
-  suggested name = Text.drop (Text.length ("pudu: unknown command '" <> name <> "'")) (Text.takeWhile (/= '\n') (unknownCommand name))
+  suggested name = Text.drop (Text.length ("pudu: unknown command '" <> name <> "'")) (Text.takeWhile (/= '\n') (refusedCommand name))
 
 testUnknownOption :: Property
 testUnknownOption = conjoin

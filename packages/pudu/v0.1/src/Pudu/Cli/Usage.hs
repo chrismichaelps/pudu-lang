@@ -4,7 +4,7 @@
 module Pudu.Cli.Usage
   ( UsageRow (..)
   , commandHelp
-  , unknownCommand
+  , refusedCommand
   , unknownOption
   , usageSections
   ) where
@@ -140,10 +140,13 @@ columns rows = ["  " <> Text.justifyLeft width ' ' left <> "  " <> right | (left
  where
   width = maximum (0 : map (Text.length . fst) rows)
 
-{-| The report for a name that is no command, with the nearest one when a
-    single slip separates them. -}
-unknownCommand :: Text -> Text
-unknownCommand name = "pudu: unknown command '" <> name <> "'" <> suggestion <> "\n'pudu help' lists every command"
+{-| The report for arguments no command takes. A known command is shown with
+    its forms; any other name with the nearest command when a single slip
+    separates them. -}
+refusedCommand :: Text -> Text
+refusedCommand name = case commandHelp name of
+  Just help -> "pudu " <> name <> ": the arguments fit none of its forms\n" <> help
+  Nothing -> "pudu: unknown command '" <> name <> "'" <> suggestion <> "\n'pudu help' lists every command"
  where
   suggestion = case sortOn fst [(distance name known, known) | known <- commandNames] of
     (apart, known) : _ | apart <= furthestSlip, apart < Text.length name -> "; did you mean '" <> known <> "'?"

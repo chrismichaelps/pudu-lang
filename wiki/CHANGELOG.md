@@ -7,7 +7,7 @@ tags: [changelog]
 
 ## Unreleased — Commands answer `--help` (#1275)
 
-- `pudu <command> --help` and `-h` print that command's help on standard output with status 0. The help screen and each command's help are read from one table, [[CLI Usage]], so they cannot disagree. An unknown command names the nearest command instead of printing the whole help screen. A known command given no argument prints its help on standard error with status 1. See [[Pudu CLI]].
+- `pudu <command> --help` and `-h` print that command's help on standard output with status 0. The help screen and each command's help are read from one table, [[CLI Usage]], so they cannot disagree. Arguments that no command takes name the nearest command, or list the forms of a known command, instead of printing the whole help screen. A `.pudu` file named alone opens the prompt only when it exists; otherwise the command prints "pudu: cannot find <file>" and exits with status 1. A known command given no argument prints its help on standard error with status 1. See [[Pudu CLI]].
 
 ## Unreleased — Documentation examples rewritten
 

@@ -19,7 +19,7 @@ import Pudu.Cli.Init (createProjectWith, renderInitError)
 import Pudu.Cli.Package (packageCommands, runPackageCommand)
 import Pudu.Cli.Publish (publishCommands, runPublishCommand)
 import Pudu.Cli.Live (followLive, liveAndroidCommands, liveApplicationPath, liveSimulatorBinding, openLiveAddress)
-import Pudu.Cli.Usage (commandHelp, unknownCommand, unknownOption)
+import Pudu.Cli.Usage (commandHelp, refusedCommand, unknownOption)
 import Pudu.Cli.Watch (ordinaryWatch, watchOptions, watchProgram)
 import Pudu.Cli.Lint (LintCommandResult (..), lintCommand)
 import Data.Text (Text)
@@ -246,7 +246,7 @@ runCommand = do
     [] -> startRepl style Nothing
     (command : asked : _)
       | asked `elem` helpOptions, Just help <- commandHelp (Text.pack command) -> TextIO.putStrLn help
-    [path] | takeExtension path == ".pudu" -> startRepl style (Just path)
+    [path] | takeExtension path == ".pudu" -> openInRepl style path
     ("repl" : rest) -> startRepl style (listToPath rest)
     ("check" : paths) -> takesPaths "check" paths (checkPaths style)
     ("doctor" : rest) -> runDoctor rest
@@ -318,7 +318,7 @@ runCommand = do
       TextIO.putStrLn versionLine
     (flag : _) | flag `elem` ("help" : "-help" : helpOptions) ->
       usage
-    (unknown : _) -> TextIO.hPutStrLn stderr (unknownCommand (Text.pack unknown)) >> exitFailure
+    (unknown : _) -> TextIO.hPutStrLn stderr (refusedCommand (Text.pack unknown)) >> exitFailure
 
 helpOptions :: [String]
 helpOptions = ["-h", "--help"]
@@ -731,6 +731,15 @@ runLint style arguments = do
   unless (Text.null (lintCommandStderr result))
     (TextIO.hPutStr stderr (lintCommandStderr result))
   if lintCommandSuccess result then exitSuccess else exitFailure
+
+{-| A file named alone opens in the session. One that is not there is refused,
+    so a mistyped name fails instead of opening an empty session. -}
+openInRepl :: RenderStyle -> FilePath -> IO ()
+openInRepl style path = do
+  exists <- doesFileExist path
+  if exists
+    then startRepl style (Just path)
+    else hPutStrLn stderr ("pudu: cannot find " <> path) >> exitFailure
 
 startRepl :: RenderStyle -> Maybe FilePath -> IO ()
 startRepl style initial =

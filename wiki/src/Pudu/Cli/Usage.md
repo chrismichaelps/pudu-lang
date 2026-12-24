@@ -19,7 +19,7 @@ Exports:
 - `data UsageRow = UsageRow { usageCommands :: ![Text], usageForm :: !Text, usageSummary :: !Text }` — one line of help. `usageCommands` lists the names the line answers to, `usageForm` is the invocation shown, and `usageSummary` is the one-line description.
 - `usageSections :: [(Text, [UsageRow])]` — the command groups of the help screen, in display order, each with a heading.
 - `commandHelp :: Text -> Maybe Text` — the forms of a command, then its options. `Nothing` for a name the table does not have.
-- `unknownCommand :: Text -> Text` — the message for an unrecognised command name. It names the nearest command when one is close.
+- `refusedCommand :: Text -> Text` — the message for arguments that no command takes. A known command name is answered with "the arguments fit none of its forms" and its forms. Any other name names the nearest command when one is close.
 - `unknownOption :: Text -> [Text] -> Maybe Text` — the report for the first argument that starts with `-` and is not a file path. `Nothing` when every argument is acceptable.
 
 ## Behaviour
@@ -27,15 +27,15 @@ Exports:
 - `--help` or `-h` directly after a command prints that command's help on standard output and exits with status 0.
 - After a program path, `--help` and `-h` belong to the program being run, not to `pudu`.
 - A known command given no argument where one is required says so, prints its help on standard error and exits with status 1.
-- A single argument ending in `.pudu` opens the prompt on that file. The help screen states this as `pudu [repl] [file]`.
+- A single argument ending in `.pudu` opens the prompt on that file only when the file exists. Otherwise the command prints "pudu: cannot find <file>" and exits with status 1. The help screen states this as `pudu [repl] [file]`.
 - A lone `--` or `-` is not an option. It is passed through as an ordinary argument.
-- An unknown command prints the message from `unknownCommand` and exits with status 1. It does not print the whole help screen.
+- Arguments that no command takes print the message from `refusedCommand` and exit with status 1. They do not print the whole help screen.
 
 ## Invariants and negative logic
 
 - The table is the only text source for command help. No command module carries its own help string.
 - Every command the table names has a `commandHelp` entry, and every form it lists appears on the help screen.
-- `commandHelp` and `unknownCommand` are pure. Writing to standard output or standard error and choosing the exit status stay in `app/Main.hs`.
+- `commandHelp` and `refusedCommand` are pure. Writing to standard output or standard error and choosing the exit status stay in `app/Main.hs`.
 - `unknownOption` never reports a path. A file that exists on disk, or an argument that does not begin with `-`, is never an option error.
 
 ## Grill Log
