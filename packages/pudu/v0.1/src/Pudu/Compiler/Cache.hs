@@ -16,6 +16,8 @@ module Pudu.Compiler.Cache
   , sourceFingerprint
   , storeChecked
   , storeFrontend
+  , lookupVerdict
+  , storeVerdict
   ) where
 
 import Control.Exception (IOException, mask, onException, try)
@@ -58,7 +60,7 @@ import System.Directory
   , removeFile
   , renameFile
   )
-import Data.List (sortOn)
+import Data.List (isPrefixOf, partition, sortOn)
 import Data.Time.Clock (UTCTime)
 import System.FilePath ((</>))
 import System.IO (Handle, hClose, openBinaryTempFile)
@@ -289,6 +291,24 @@ storeChecked cache graph source stored = case (cacheMemory cache, cacheDirectory
         )
       )
 
+{-| What a clean verdict was judged from, under the key of what was judged. -}
+lookupVerdict :: ProductCache -> [ByteString] -> IO (Maybe (ByteString, [(Text, ByteString)]))
+lookupVerdict cache key = case cacheDetached cache of
+  Nothing -> pure Nothing
+  Just detached -> withEntry cache (verdictName key) (decodeWith detached)
+
+storeVerdict :: ProductCache -> [ByteString] -> (ByteString, [(Text, ByteString)]) -> IO ()
+storeVerdict cache key judged = case cacheDetached cache of
+  Nothing -> pure ()
+  Just detached -> writeEntry cache (verdictName key) (encodeFor detached judged)
+
+{-| Verdicts are named apart from products, so each kind has its own bound. -}
+verdictName :: [ByteString] -> String
+verdictName key = verdictPrefix <> entryName "verdict" [ByteString.intercalate "\0" key]
+
+verdictPrefix :: String
+verdictPrefix = "verdict-"
+
 entryName :: Text -> [ByteString] -> String
 entryName kind parts =
   hexDigest (hash (ByteString.concat (Encoding.encodeUtf8 kind : "\0" : parts)) :: Digest Blake2b_256)
@@ -359,12 +379,16 @@ pruneProducts cache = case (cacheDirectory cache, cacheStored cache) of
     listed <- try (listDirectory directory)
     case listed :: Either IOException [FilePath] of
       Left _ -> pure ()
-      Right entries -> when (length entries > entryLimit) $ do
-        dated <- mapM (dateOf directory) entries
-        let known = sortOn snd [(entry, time) | (entry, Just time) <- dated]
-        forM_ (take (length known - entryLimit `div` 2) known) $ \(entry, _) -> do
-          _ <- try (removeFile (directory </> entry)) :: IO (Either IOException ())
-          pure ()
+      Right entries -> do
+        let (verdicts, products) = partition (verdictPrefix `isPrefixOf`) entries
+        pruneTo directory entryLimit products
+        pruneTo directory verdictLimit verdicts
+  pruneTo directory limit entries = when (length entries > limit) $ do
+    dated <- mapM (dateOf directory) entries
+    let known = sortOn snd [(entry, time) | (entry, Just time) <- dated]
+    forM_ (take (length known - limit `div` 2) known) $ \(entry, _) -> do
+      _ <- try (removeFile (directory </> entry)) :: IO (Either IOException ())
+      pure ()
   dateOf directory entry = do
     dated <- try (getModificationTime (directory </> entry))
     pure (entry, either (const Nothing) Just (dated :: Either IOException UTCTime))
@@ -373,6 +397,12 @@ pruneProducts cache = case (cacheDirectory cache, cacheStored cache) of
     take; halved when exceeded, so pruning is rare. -}
 entryLimit :: Int
 entryLimit = 4096
+
+{-| A verdict holds only names and digests, so many more of them are kept than
+    products: checking a large project writes several products for every file
+    and must not remove the verdicts it has just reached. -}
+verdictLimit :: Int
+verdictLimit = 32768
 
 checksum :: ByteString -> ByteString
 checksum payload = ByteArray.convert (hash payload :: Digest Blake2b_256)
