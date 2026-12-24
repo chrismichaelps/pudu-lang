@@ -29,6 +29,7 @@ import Pudu.Type.Env
   , report
   , requeueWait
   , takeWaits
+  , warn
   )
 import Pudu.Type.Unify (unify, zonk)
 import Pudu.Type.Value (Type (..), integerType, stringType)
@@ -118,7 +119,7 @@ givenTo wait found = do
 
 unknownReceiver :: Text -> TypeWait -> Checker ()
 unknownReceiver name wait =
-  report "E3120" (waitSpan wait)
+  warn "W3008" (waitSpan wait)
     ("the type of the value " <> name <> " is read from is not known")
     (Just "write the type of the parameter or binding that holds it")
 

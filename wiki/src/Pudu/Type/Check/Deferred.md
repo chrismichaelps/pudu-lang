@@ -33,8 +33,9 @@ later declaration.
 
 `finishWaits` runs once, at the end of the module. It settles and finalizes integer literals until
 nothing changes, then applies the assumptions: an open index is `Int`, and an open joined element is
-`Str`. It then reports `E3120` for each member still open. `E3120` is not reported when the module
-already has an error, because the earlier error is usually why the type is open.
+`Str`. It then reports the warning `W3008` (rule `unknown-receiver`) for each member still open. `W3008`
+is not reported when the module already has an error, because the earlier error is usually why the
+type is open.
 
 A queued read keeps where it was written: the names, closures and unsafe regions around it. A queued
 method that takes `self: &mut Self` is judged there, with the same place rule as a method whose
@@ -44,17 +45,18 @@ may not (`E3078`, `E3076`). Reading such a method without calling it is `E3122`.
 ## Negative logic
 
 - A queued read is never answered with a guessed receiver type.
-- A member still waiting at the end of the module is not accepted silently. The only exception is a
-  module that already has an error.
+- A member still waiting at the end of the module is flagged with the warning `W3008` rather than
+  accepted silently. The only exception is a module that already has an error.
 
 ## Grill Log
 
 - **Q:** Can queueing change an answer? **A:** No. A member typed immediately gets the same type
   when it is looked at later, since settling only fills open variables.
-- **Q:** Why report instead of accepting? **A:** An open receiver has settlings that have the
-  member and settlings that do not. Accepting it would pick one without evidence.
+- **Q:** Why a warning rather than an error? **A:** a function nothing calls, or a library helper with
+  an unwritten parameter, has no use that settles the receiver, and it runs correctly for the values
+  it is later given; the warning names what is unchecked and writing the type settles it.
 - **Q:** Why at the end of the module rather than each declaration? **A:** A declaration's unwritten
-  result or parameter type may be settled by a later declaration, so `E3120` waits until no later
+  result or parameter type may be settled by a later declaration, so `W3008` waits until no later
   declaration can settle it.
 - **Q:** Why are the assumptions applied only in `finishWaits`? **A:** `Int` for an open index and
   `Str` for an open joined element are the last resort. They run after integer literals have

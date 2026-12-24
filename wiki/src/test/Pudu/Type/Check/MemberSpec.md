@@ -30,8 +30,9 @@ the `join` method on collections. The properties check that:
   tuple position of an open value are accepted. A dynamic result of a reducer is accepted.
 - `testRefusedMembers`: a wrong use of such a member is reported. A result type that disagrees is
   `E3001`, a missing member is `E3005`, and disagreeing arguments are `E3003`. A receiver that never
-  settles is `E3120` at the end of the module. `E3120` is not reported after another error in the
-  module, since that error is usually why the type is open. A called method that changes an unwritten
+  settles is the warning `W3008` at the end of the module. `W3008` is not reported after another
+  error in the module, since that error is usually why the type is open. A function literal nothing
+  calls is also `W3008`. A called method that changes an unwritten
   parameter is `E3078`, and a captured name is `E3076`; a local `var` is accepted. Reading such a
   method without calling it is `E3122`. The cases also cover an exclusive reference to a generic parameter.
 - `testJoinedElements`: `join` on a collection whose elements are not `Str` or `dynamic` is `E3121`.

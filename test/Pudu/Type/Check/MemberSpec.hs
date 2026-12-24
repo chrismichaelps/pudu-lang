@@ -81,13 +81,15 @@ testRefusedMembers = do
   missing <- codes (inMain ["  let size = fn(w) => w.missing()", "  let found: Int = size(\"abc\")"])
   arity <- codes (inMain ["  let size = fn(w) => w.length(3)", "  let found: Int = size(\"abc\")"])
   open <- codes ["module M", "fn size(w) { w.length() }"]
+  unused <- codes (inMain ["  let size = fn(w) => w.length()"])
   changing <- codes (withBox ["  let grow = fn(b) => b.grow()", "  grow(Box{held: 1})"])
   uncalled <- codes (withBox ["  let grow = fn(b) => b.grow", "  let held = grow(Box{held: 1})"])
   pure $ conjoin
     [ counterexample "the result disagrees" (result === ["E3001"])
     , counterexample "the type has no such member" (missing === ["E3005"])
     , counterexample "the arguments disagree" (arity === ["E3003"])
-    , counterexample "a receiver that never settles" (open === ["E3120"])
+    , counterexample "a receiver that never settles" (open === ["W3008"])
+    , counterexample "a function literal nothing calls" (unused === ["W3008"])
     , counterexample "a method that changes its receiver" (changing === ["E3078"])
     , counterexample "one read without a call" (uncalled === ["E3122"])
     ]
