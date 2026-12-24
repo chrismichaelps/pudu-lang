@@ -28,6 +28,9 @@ The header depends only on the instruction set header of the virtual machine.
 - **Q:** Why report a fault through a pointer argument? **A:** The compiled loop cannot return a
   program counter directly, so the caller reads the fault location from the pointer it supplied.
 
+Resolved 2026-12-24, refs #1325: the compiled loop follows the same three modes as the ARM64 compiler, no bound,
+counted, and watched, and a watched loop reads the `running` word at each back edge. See [[pudu-vm-jit]].
+
 ## Referenced by
 
 [[Backend Runtime]]

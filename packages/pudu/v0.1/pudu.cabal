@@ -741,6 +741,7 @@ library
     Pudu.Eval.Loop.Tier
     Pudu.Eval.Loop.Step
     Pudu.Eval.Loop.Unboxed
+    Pudu.Eval.Vm.Engine
     Pudu.Eval.Vm.Tagged
     Pudu.Eval.Vm.Tagged.Aggregate
     Pudu.Eval.Vm.Tagged.Arith

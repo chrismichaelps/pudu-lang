@@ -25,7 +25,9 @@ Features, as the file states them:
 - an aligned loop back-edge target;
 - fusion of a compare followed by a conditional jump into a native compare and conditional branch;
 - a recursive call engine for pure functions with one or two integer arguments, with a
-  generation-stamped memo table.
+  generation-stamped memo table;
+- three modes, no bound, counted, and watched; a watched run reads the `running` word at each back edge and
+  call, and the mode is part of the cache key (#1325).
 
 A tagged loop engine assigns the hottest integer and boolean registers to integer registers and the
 hottest floating point registers to floating point registers.
@@ -38,6 +40,9 @@ The encoders for each instruction are static inline functions grouped by kind.
   compiled once and reused, which avoids repeating the expensive write and flush of machine code.
 - **Q:** Why map only the first sixteen loop registers to hardware registers? **A:** Those are the
   registers the hot loops use; the rest stay in memory.
+
+Resolved 2026-12-24, refs #1325: the code cache key includes the mode. Code compiled to watch the stop word
+must not serve a run that has no stop word, and the reverse.
 
 ## Referenced by
 
