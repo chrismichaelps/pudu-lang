@@ -18,8 +18,9 @@ const FEW_WITNESSES: Int = 4
 /// Below this value all the `WITNESSES` decide primality exactly.
 const EXACT_LIMIT: BigInt = 3317044064679887385961981
 
-/// The first divisor to try beyond the `WITNESSES`.
-const NEXT_DIVISOR: BigInt = 43
+/// How many discriminants a Lucas test tries before it asks whether the number
+/// is a perfect square, for which none would ever do.
+const SQUARE_CHECK: BigInt = 21
 
 /// The smaller of two values.
 ///
@@ -418,8 +419,10 @@ export fn isqrt[T: Ord + Zero + One + Add + Div](value: T) -> Option[T] {
 
 /// Whether a value is prime. Values below two are not.
 ///
-/// Trial division by two and then by odd values up to the square root, so the work
-/// rises with the square root of the value rather than the value itself.
+/// The answer is exact below 3317044064679887385961981, which covers every
+/// fixed-width integer up to 64 bits. A larger value is prime when it passes the
+/// same tests and a strong Lucas test besides. No composite number is known to
+/// pass both, and none has been proved not to exist.
 ///
 /// ## Examples
 ///
@@ -439,7 +442,7 @@ export fn isPrime[T: Integer](value: T) -> Bool {
   for index in 0..bases {
     if !passes(number, WITNESSES[index]) { return false }
   }
-  number < EXACT_LIMIT || !hasDivisor(number)
+  number < EXACT_LIMIT || passesLucas(number)
 }
 
 /// Whether an odd number above every base is a strong probable prime to `base`.
@@ -472,14 +475,103 @@ fn powerModulo(base: BigInt, exponent: BigInt, modulus: BigInt) -> BigInt {
   result
 }
 
-/// Whether an odd divisor beyond the `WITNESSES` divides the number.
-fn hasDivisor(number: BigInt) -> Bool {
-  var divisor = NEXT_DIVISOR
-  while divisor * divisor <= number {
-    if number % divisor == 0 { return true }
-    divisor = divisor + 2
+/// Whether an odd number above every base is a strong Lucas probable prime,
+/// for the first discriminant of 5, -7, 9, -11 and so on that is not a square
+/// modulo the number.
+fn passesLucas(number: BigInt) -> Bool {
+  var step: BigInt = 5
+  var discriminant: BigInt = 5
+  loop {
+    let symbol = jacobi(discriminant, number)
+    if symbol == 0 { return false }
+    if symbol < 0 { break }
+    if step == SQUARE_CHECK && isSquare(number) { return false }
+    step = step + 2
+    discriminant = if discriminant > 0 { 0 - step } else { step }
+  }
+  let product = (1 - discriminant) / 4
+  var odd = number + 1
+  var halvings = 0
+  while odd % 2 == 0 {
+    odd = odd / 2
+    halvings = halvings + 1
+  }
+  let reached = lucas(odd, discriminant, product, number)
+  if reached[0] == 0 || reached[1] == 0 { return true }
+  var companion = reached[1]
+  var power = reached[2]
+  for _ in 1..halvings {
+    companion = wideResidue(companion * companion - 2 * power, number)
+    if companion == 0 { return true }
+    power = power * power % number
   }
   false
+}
+
+/// The Lucas pair at `index` for a first parameter of one, and the second
+/// parameter raised to `index`, all modulo an odd number.
+fn lucas(index: BigInt, discriminant: BigInt, product: BigInt, modulus: BigInt) -> (BigInt, BigInt, BigInt) {
+  var bits: Array[Bool] = []
+  var remaining = index
+  while remaining > 1 {
+    bits = bits.push(remaining % 2 == 1)
+    remaining = remaining / 2
+  }
+  var first: BigInt = 1
+  var second: BigInt = 1
+  var power = wideResidue(product, modulus)
+  for position in 0..bits.length() {
+    first = first * second % modulus
+    second = wideResidue(second * second - 2 * power, modulus)
+    power = power * power % modulus
+    if bits[bits.length() - 1 - position] {
+      let next = halfModulo(first + second, modulus)
+      second = halfModulo(wideResidue(discriminant * first + second, modulus), modulus)
+      first = next
+      power = wideResidue(power * product, modulus)
+    }
+  }
+  (first, second, power)
+}
+
+/// Half of a value modulo an odd number.
+fn halfModulo(value: BigInt, modulus: BigInt) -> BigInt {
+  let even = if value % 2 == 0 { value } else { value + modulus }
+  even / 2 % modulus
+}
+
+/// The remainder that is never negative.
+fn wideResidue(value: BigInt, modulus: BigInt) -> BigInt {
+  let left = value % modulus
+  if left < 0 { left + modulus } else { left }
+}
+
+/// The Jacobi symbol of a value over a positive odd number: 1, -1, or 0 when
+/// they share a factor.
+fn jacobi(value: BigInt, over: BigInt) -> Int {
+  var top = wideResidue(value, over)
+  var bottom = over
+  var symbol = 1
+  while top != 0 {
+    while top % 2 == 0 {
+      top = top / 2
+      let eighth = bottom % 8
+      if eighth == 3 || eighth == 5 { symbol = 0 - symbol }
+    }
+    let held = top
+    top = bottom
+    bottom = held
+    if top % 4 == 3 && bottom % 4 == 3 { symbol = 0 - symbol }
+    top = top % bottom
+  }
+  if bottom == 1 { symbol } else { 0 }
+}
+
+fn isSquare(number: BigInt) -> Bool {
+  match isqrt(number) {
+    case Some(root) => root * root == number
+    case None => false
+  }
 }
 
 /// The number of decimal digits, counting a lone nought as one and ignoring a

@@ -58,6 +58,25 @@ fn extremes() -> Int {
     + differs(Math.branchlessAbs(SMALLEST), SMALLEST)
 }
 
+/// Two raised to a power, exactly.
+fn twoTo(power: Int) -> BigInt {
+  var value: BigInt = 1
+  for _ in 0..power { value = value * 2 }
+  value
+}
+
+/// Values past the bound below which the first tests alone are exact.
+fn widePrimes() -> Int {
+  let bound: BigInt = 3317044064679887385961981
+  let factor = twoTo(89) - 1
+  differs(Math.isPrime(factor), true)
+    + differs(Math.isPrime(twoTo(521) - 1), true)
+    + differs(Math.isPrime(bound), false)
+    + differs(Math.isPrime(twoTo(101) - 1), false)
+    + differs(Math.isPrime(factor * factor), false)
+    + differs(Math.isPrime(factor * (twoTo(61) - 1)), false)
+}
+
 fn primes() -> Int {
   var found = 0
   for candidate in 0..2000 {
@@ -73,4 +92,4 @@ fn primes() -> Int {
 }
 
 /// The mistakes of every group, in order: powers, roots, divisors, extremes, primes.
-export fn main() -> Array[Int] { [powers(), roots(), divisors(), extremes(), primes()] }
+export fn main() -> Array[Int] { [powers(), roots(), divisors(), extremes(), primes() + widePrimes()] }
