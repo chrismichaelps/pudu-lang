@@ -89,13 +89,16 @@ import Pudu.Eval.Env
   , releaseChild
   , transferTemporaryDrops
   , withTemporaryDrops
-  , Env (envCallbackAncestry)
+  , Shared (sharedCallbackAncestry)
+  , withShared
   , Eval (..)
   , Evaluator (..)
   , abortAt
   , effectsAdmitted
+  , admitCall
   , ascend
   , catchUnwind
+  , enterCall
   , descend
   , lookupMethod
   , unwind
@@ -418,11 +421,10 @@ runClosure needs closure bindings callSpan = do
   case tagged of
     Just result -> pure result
     Nothing -> do
-      deeper <- descend callSpan
+      admitCall callSpan
       transferTemporaryDrops
-      outcome <- withCaptured (closureCaptured closure) $ withFrame bindings $
-        adoptParameters closure >> closureOutcome needs closure
-      ascend deeper
+      outcome <- enterCall (closureCaptured closure) bindings
+        (adoptParameters closure >> closureBody needs closure)
       settled callSpan outcome
 
 {-| Run a body the same way, answering the final values of the named parameters
@@ -435,7 +437,7 @@ runClosureKeeping needs closure bindings kept callSpan = do
   transferTemporaryDrops
   (outcome, finals) <-
     withCaptured (closureCaptured closure) $ withFrameKeeping bindings kept $
-      adoptParameters closure >> closureOutcome needs closure
+      adoptParameters closure >> catchUnwind (closureBody needs closure)
   ascend deeper
   result <- settled callSpan outcome
   pure (result, finals)
@@ -445,8 +447,8 @@ adoptParameters :: Closure -> Evaluator ()
 adoptParameters closure =
   adoptNames (map (parameterName . locatedValue) (functionParameters (closureFunction closure)))
 
-closureOutcome :: CallNeeds -> Closure -> Evaluator (Either Unwind Value)
-closureOutcome needs closure = catchUnwind $ case functionBody (closureFunction closure) of
+closureBody :: CallNeeds -> Closure -> Evaluator Value
+closureBody needs closure = case functionBody (closureFunction closure) of
   Nothing -> pure UnitValue
   Just (Located bodySpan body) -> do
     cache <- compiledBodies
@@ -592,7 +594,7 @@ callSpawnThread apply spanValue arguments = case arguments of
           slot <- newEmptyMVar
           let Evaluator body = apply spanValue action []
           threadId <- forkIO $ do
-            outcome <- try (body env{envCallbackAncestry = Set.empty}) :: IO (Either SomeException (Eval Value))
+            outcome <- try (body (withShared (\shared -> shared{sharedCallbackAncestry = Set.empty}) env)) :: IO (Either SomeException (Eval Value))
             putMVar slot (reported outcome)
           token <- threadRegister concurrent threadId slot
           pure (Done (VariantValue "Ok" [intOf (fromIntegral token)]) env)
@@ -622,7 +624,7 @@ callAttemptAction apply spanValue arguments = case arguments of
           (Just "a compile-time constant is folded while the compiler runs, so it cannot run an action apart")
       else Evaluator $ \env -> do
         let Evaluator body = apply spanValue action []
-        outcome <- try (body env{envCallbackAncestry = Set.empty}) :: IO (Either SomeException (Eval Value))
+        outcome <- try (body (withShared (\shared -> shared{sharedCallbackAncestry = Set.empty}) env)) :: IO (Either SomeException (Eval Value))
         pure $ Done (case threadReport outcome of
           Just message -> VariantValue "Err" [StrValue message]
           Nothing -> VariantValue "Ok" [UnitValue]) env

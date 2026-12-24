@@ -9,7 +9,7 @@ module Pudu.Eval.Loop.PlanCache (Planner (..), cachedPlan, unlessRefused) where
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import qualified Data.Map.Strict as Map
 import Data.Unique (Unique)
-import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit)
+import Pudu.Eval.Env (Env (..), envVmRun, Eval (..), Evaluator (..), callLimit)
 import Pudu.Eval.Vm.Tagged (TaggedKind, TaggedRegion, taggedPlanHolds)
 import Pudu.Source (Span)
 import System.IO.Unsafe (unsafePerformIO)

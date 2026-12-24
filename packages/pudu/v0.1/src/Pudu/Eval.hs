@@ -23,8 +23,9 @@ import qualified Data.Sequence as Seq
 import Data.Text (Text)
 import Pudu.Diagnostic (Diagnostic)
 import Pudu.Eval.Env
-  ( declaredOrder
-  , Env (..)
+  ( Env, declaredOrder
+  , Shared (..)
+  , withShared
   , integerKindAt
   , tally
   , Eval (..)
@@ -112,9 +113,9 @@ runCounted counters (Evaluator action) = do
   vm <- lookupEnv "PUDU_VM"
   run <- newUnique
   withRuntime $ \env ->
-    outcomeOf <$> action env
-      { envEffects = True, envTally = counters, envCompiledBodies = bodies
-      , envVm = vm /= Just "off", envVmRun = Just run }
+    outcomeOf <$> action (withShared (\shared -> shared
+      { sharedEffects = True, sharedTally = counters, sharedCompiledBodies = bodies
+      , sharedVm = vm /= Just "off", sharedVmRun = Just run }) env)
 
 {-| Run an evaluation, choosing whether the program may reach the world.
 
@@ -124,7 +125,7 @@ runCounted counters (Evaluator action) = do
     nobody asked for. -}
 runWithEffects :: Bool -> Evaluator Value -> IO EvalOutcome
 runWithEffects effects (Evaluator action) =
-  withRuntime $ \env -> outcomeOf <$> action env{envEffects = effects}
+  withRuntime $ \env -> outcomeOf <$> action (withShared (\shared -> shared{sharedEffects = effects}) env)
 
 {-| Allocate one resource set for a run and close it on every exit path.
 

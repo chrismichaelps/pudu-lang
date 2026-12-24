@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — A function call builds less of the environment (#1291)
+
+- A call enters and leaves its body with one environment update each, where it made four to six. The environment keeps only the fields that change while a body runs; the 22 stores and tables a call never writes sit in one shared record, reached through the same accessor names. A one-line function called from a loop runs from 77 ms to 58 ms. See [[Eval Env]] and [[Eval Call]].
+- The recursive loop plan is tried only for a closure that calls itself. See [[Eval Loop Unboxed]].
+
 ## Unreleased — Std reading and regex diagnostics (#1279)
 
 - `Std.Time.fromRfc3339` accepts a fraction of a second and an offset, applies the offset and drops digits past the millisecond. Text with a space before or after the timestamp is refused, where it was accepted before; one space may stand in place of the `T`; `-00:00` reads as offset zero; `:60` seconds is accepted as the instant that follows the minute. `toRfc3339` still writes whole seconds, and the new `toRfc3339Millis` always writes three digits. See [[Std Time]] and [[Std Time Format]].

@@ -1,6 +1,30 @@
 {-| @Eval.Env.Module — owns evaluation state and abort diagnostics -}
 module Pudu.Eval.Env
   ( Env (..)
+  , Shared (..)
+  , withShared
+  , envMethods
+  , envVariantOwners
+  , envRecordFields
+  , envIntegerKinds
+  , envTally
+  , envScopes
+  , envEffects
+  , envVm
+  , envVmRun
+  , envCompiledBodies
+  , envHandleStore
+  , envChildStore
+  , envSocketStore
+  , envTlsStore
+  , envConcurrentStore
+  , envDesktopStore
+  , envAudioStreamStore
+  , envForeignStore
+  , envCallbackAncestry
+  , envNativeCallbacks
+  , envCallbackStore
+  , envDropValue
   , Evaluator (..)
   , Eval (..)
   , Unwind (..)
@@ -32,7 +56,9 @@ module Pudu.Eval.Env
   , currentChildStore
   , currentSocketStore
   , currentTlsStore
+  , enterCall
   , withCaptured
+  , admitCall
   , descend
   , effectsAdmitted
   , emptyEnv
@@ -124,20 +150,6 @@ import Pudu.Source (Span)
 data Env = Env
   { envFrames :: ![Frame]
   , envFrameCount :: !Int
-  , envMethods :: !(Map Text Value)
-  , envVariantOwners :: !(Map Text Text)
-  {-| Each record type's fields, and each record-payload variant's, in the
-      order the declaration lists them. A record value holds its fields in
-      this order whatever order the literal wrote them in, so equality,
-      ordering and rendering see one shape per value. -}
-  , envRecordFields :: !(Map Text [Text])
-  , envIntegerKinds :: !(Map Span Text)
-  {-| Where to tally the work, when someone asked to see it.
-
-      `Nothing` is the ordinary case and costs one comparison. A tally is not
-      free, and a program that nobody asked to explain should not pay for the
-      explanation. -}
-  , envTally :: !(Maybe (IORef (Map Text Int)))
   {-| How many frames at the bottom of the stack belong to the program rather
       than to a call.
 
@@ -149,41 +161,133 @@ data Env = Env
       pushed by a call or a block and holds only names somebody wrote. -}
   , envModuleDepth :: !Int
   , envDepth :: !Int
-  , envScopes :: ![[Value]]
-  , envEffects :: !Bool
-  {-| Whether pure loop regions may run on the register VMs. Off, every loop
-      runs in the evaluator, the reference the VMs are held to. -}
-  , envVm :: !Bool
-  {-| This run's identity for caches that live across loop entries, such as
-      the tagged VM's plans. `Nothing` keeps nothing between entries. -}
-  , envVmRun :: !(Maybe Unique)
-  {-| Function bodies compiled to closures, by the span of the body, when this
-      run compiles them. `Nothing` runs every body through the tree walker,
-      which is what compile-time evaluation and every other run does. -}
-  , envCompiledBodies :: !(Maybe (IORef (Map Span (Evaluator Value))))
   {-| The slots of the compiled body now running, which its code reads and
       writes by position. Each call sets its own and restores its caller's. -}
   , envSlots :: !(Maybe (IOArray Int Value))
-  , envHandleStore :: !HandleStore
-  , envChildStore :: !ChildStore
-  , envSocketStore :: !SocketStore
-  , envTlsStore :: !TlsStore
-  , envConcurrentStore :: !ConcurrentStore
-  , envDesktopStore :: !DesktopStore
-  , envAudioStreamStore :: !AudioStreamStore
-  , envForeignStore :: !ForeignStore
-  , envCallbackAncestry :: !(Set CallbackKey)
-  , envNativeCallbacks :: !NativeCallbackCache
-  , envCallbackStore :: !(CallbackStore Value Diagnostic)
-  {-| How a value that needs drop is dropped, once the program implements
-      `Drop`. `Nothing` keeps every scope free of drop bookkeeping. -}
-  , envDropValue :: !(Maybe (Value -> Evaluator ()))
   {-| What each open scope owns, innermost first, newest entry first. -}
   , envDropScopes :: ![IORef [Held]]
   {-| Temporary operand scopes, innermost first. A call clears only its own
       operands when it hands them to a validated callee. -}
   , envTemporaryDrops :: ![IORef [Held]]
+  {-| What the run shares, reached by one step. -}
+  , envShared :: !Shared
   }
+
+{-| @Eval.Shared — what a call neither changes nor restores: the program's
+    tables, the run's settings and its resource stores. The environment points
+    to it, so entering a call copies only the fields a call changes. -}
+data Shared = Shared
+  { sharedMethods :: !(Map Text Value)
+  , sharedVariantOwners :: !(Map Text Text)
+  {-| Each record type's fields, and each record-payload variant's, in the
+      order the declaration lists them. A record value holds its fields in
+      this order whatever order the literal wrote them in, so equality,
+      ordering and rendering see one shape per value. -}
+  , sharedRecordFields :: !(Map Text [Text])
+  , sharedIntegerKinds :: !(Map Span Text)
+  {-| Where to tally the work, when someone asked to see it.
+
+      `Nothing` is the ordinary case and costs one comparison. A tally is not
+      free, and a program that nobody asked to explain should not pay for the
+      explanation. -}
+  , sharedTally :: !(Maybe (IORef (Map Text Int)))
+  , sharedScopes :: ![[Value]]
+  , sharedEffects :: !Bool
+  {-| Whether pure loop regions may run on the register VMs. Off, every loop
+      runs in the evaluator, the reference the VMs are held to. -}
+  , sharedVm :: !Bool
+  {-| This run's identity for caches that live across loop entries, such as
+      the tagged VM's plans. `Nothing` keeps nothing between entries. -}
+  , sharedVmRun :: !(Maybe Unique)
+  {-| Function bodies compiled to closures, by the span of the body, when this
+      run compiles them. `Nothing` runs every body through the tree walker,
+      which is what compile-time evaluation and every other run does. -}
+  , sharedCompiledBodies :: !(Maybe (IORef (Map Span (Evaluator Value))))
+  , sharedHandleStore :: !HandleStore
+  , sharedChildStore :: !ChildStore
+  , sharedSocketStore :: !SocketStore
+  , sharedTlsStore :: !TlsStore
+  , sharedConcurrentStore :: !ConcurrentStore
+  , sharedDesktopStore :: !DesktopStore
+  , sharedAudioStreamStore :: !AudioStreamStore
+  , sharedForeignStore :: !ForeignStore
+  , sharedCallbackAncestry :: !(Set CallbackKey)
+  , sharedNativeCallbacks :: !NativeCallbackCache
+  , sharedCallbackStore :: !(CallbackStore Value Diagnostic)
+  {-| How a value that needs drop is dropped, once the program implements
+      `Drop`. `Nothing` keeps every scope free of drop bookkeeping. -}
+  , sharedDropValue :: !(Maybe (Value -> Evaluator ()))
+  }
+
+{-| The environment with what the run shares changed. -}
+withShared :: (Shared -> Shared) -> Env -> Env
+withShared change env = env{envShared = change (envShared env)}
+
+envMethods :: Env -> Map Text Value
+envMethods = sharedMethods . envShared
+
+envVariantOwners :: Env -> Map Text Text
+envVariantOwners = sharedVariantOwners . envShared
+
+envRecordFields :: Env -> Map Text [Text]
+envRecordFields = sharedRecordFields . envShared
+
+envIntegerKinds :: Env -> Map Span Text
+envIntegerKinds = sharedIntegerKinds . envShared
+
+envTally :: Env -> Maybe (IORef (Map Text Int))
+envTally = sharedTally . envShared
+
+envScopes :: Env -> [[Value]]
+envScopes = sharedScopes . envShared
+
+envEffects :: Env -> Bool
+envEffects = sharedEffects . envShared
+
+envVm :: Env -> Bool
+envVm = sharedVm . envShared
+
+envVmRun :: Env -> Maybe Unique
+envVmRun = sharedVmRun . envShared
+
+envCompiledBodies :: Env -> Maybe (IORef (Map Span (Evaluator Value)))
+envCompiledBodies = sharedCompiledBodies . envShared
+
+envHandleStore :: Env -> HandleStore
+envHandleStore = sharedHandleStore . envShared
+
+envChildStore :: Env -> ChildStore
+envChildStore = sharedChildStore . envShared
+
+envSocketStore :: Env -> SocketStore
+envSocketStore = sharedSocketStore . envShared
+
+envTlsStore :: Env -> TlsStore
+envTlsStore = sharedTlsStore . envShared
+
+envConcurrentStore :: Env -> ConcurrentStore
+envConcurrentStore = sharedConcurrentStore . envShared
+
+envDesktopStore :: Env -> DesktopStore
+envDesktopStore = sharedDesktopStore . envShared
+
+envAudioStreamStore :: Env -> AudioStreamStore
+envAudioStreamStore = sharedAudioStreamStore . envShared
+
+envForeignStore :: Env -> ForeignStore
+envForeignStore = sharedForeignStore . envShared
+
+envCallbackAncestry :: Env -> Set CallbackKey
+envCallbackAncestry = sharedCallbackAncestry . envShared
+
+envNativeCallbacks :: Env -> NativeCallbackCache
+envNativeCallbacks = sharedNativeCallbacks . envShared
+
+envCallbackStore :: Env -> CallbackStore Value Diagnostic
+envCallbackStore = sharedCallbackStore . envShared
+
+envDropValue :: Env -> Maybe (Value -> Evaluator ())
+envDropValue = sharedDropValue . envShared
 
 {-| An owned binding of a scope: a name read from the scope's frame when it
     ends, or the value of an earlier binding the same name shadowed. -}
@@ -222,7 +326,7 @@ currentForeignStore = Evaluator $ \env -> pure (Done (envForeignStore env) env)
 {-| Open a structured task scope. Every child started inside it is recorded so
     the scope can join them before it yields. -}
 openScope :: Evaluator ()
-openScope = Evaluator $ \env -> pure (Done () env{envScopes = [] : envScopes env})
+openScope = Evaluator $ \env -> pure (Done () (withShared (\shared -> shared{sharedScopes = [] : envScopes env}) env))
 
 {-| Close the innermost scope, returning the children it started in the order
     they were started. Deterministic order is what makes failure selection
@@ -231,7 +335,7 @@ closeScope :: Evaluator [Value]
 closeScope =
   Evaluator $ \env -> pure $ case envScopes env of
     [] -> Done [] env
-    children : rest -> Done (reverse children) env{envScopes = rest}
+    children : rest -> Done (reverse children) (withShared (\shared -> shared{sharedScopes = rest}) env)
 
 {-| Record a child in the innermost open scope, if any. A task started outside
     every scope stays cold, which is what keeps a detached task impossible. -}
@@ -239,7 +343,7 @@ adoptChild :: Value -> Evaluator ()
 adoptChild child =
   Evaluator $ \env -> pure $ case envScopes env of
     [] -> Done () env
-    children : rest -> Done () env{envScopes = (child : children) : rest}
+    children : rest -> Done () (withShared (\shared -> shared{sharedScopes = (child : children) : rest}) env)
 
 {-| Drop a child from the innermost scope because it was awaited explicitly, so
     the scope does not run it a second time at exit. -}
@@ -247,7 +351,7 @@ releaseChild :: Value -> Evaluator ()
 releaseChild child =
   Evaluator $ \env -> pure $ case envScopes env of
     [] -> Done () env
-    children : rest -> Done () env{envScopes = filter (/= child) children : rest}
+    children : rest -> Done () (withShared (\shared -> shared{sharedScopes = filter (/= child) children : rest}) env)
 
 insideScope :: Evaluator Bool
 insideScope = Evaluator $ \env -> pure (Done (not (null (envScopes env))) env)
@@ -351,10 +455,10 @@ effectsAdmitted = Evaluator $ \env -> pure (Done (envEffects env) env)
 withoutEffects :: Evaluator a -> Evaluator a
 withoutEffects (Evaluator action) =
   Evaluator $ \env -> do
-    outcome <- action env{envEffects = False}
+    outcome <- action (withShared (\shared -> shared{sharedEffects = False}) env)
     pure $ case outcome of
-      Done value next -> Done value next{envEffects = envEffects env}
-      Unwound transfer next -> Unwound transfer next{envEffects = envEffects env}
+      Done value next -> Done value (withShared (\shared -> shared{sharedEffects = envEffects env}) next)
+      Unwound transfer next -> Unwound transfer (withShared (\shared -> shared{sharedEffects = envEffects env}) next)
       Aborted stop -> Aborted stop
 
 {-| Start a control transfer. It travels outward until a construct catches it. -}
@@ -388,33 +492,35 @@ emptyEnv handles children sockets secured concurrent desktop audioStreams foreig
   Env
     { envFrames = [MapFrame Map.empty]
     , envFrameCount = 1
-    , envMethods = Map.empty
-    , envVariantOwners = Map.empty
-    , envRecordFields = Map.empty
-    , envIntegerKinds = Map.empty
-    , envTally = Nothing
     , envModuleDepth = 0
     , envDepth = 0
-    , envScopes = []
-    , envEffects = True
-    , envVm = True
-    , envVmRun = Nothing
-    , envCompiledBodies = Nothing
     , envSlots = Nothing
-    , envHandleStore = handles
-    , envChildStore = children
-    , envSocketStore = sockets
-    , envTlsStore = secured
-    , envConcurrentStore = concurrent
-    , envDesktopStore = desktop
-    , envAudioStreamStore = audioStreams
-    , envForeignStore = foreignStore
-    , envCallbackAncestry = Set.empty
-    , envNativeCallbacks = nativeCallbacks
-    , envCallbackStore = callbackStore
-    , envDropValue = Nothing
     , envDropScopes = []
     , envTemporaryDrops = []
+    , envShared = Shared
+        { sharedMethods = Map.empty
+        , sharedVariantOwners = Map.empty
+        , sharedRecordFields = Map.empty
+        , sharedIntegerKinds = Map.empty
+        , sharedTally = Nothing
+        , sharedScopes = []
+        , sharedEffects = True
+        , sharedVm = True
+        , sharedVmRun = Nothing
+        , sharedCompiledBodies = Nothing
+        , sharedHandleStore = handles
+        , sharedChildStore = children
+        , sharedSocketStore = sockets
+        , sharedTlsStore = secured
+        , sharedConcurrentStore = concurrent
+        , sharedDesktopStore = desktop
+        , sharedAudioStreamStore = audioStreams
+        , sharedForeignStore = foreignStore
+        , sharedCallbackAncestry = Set.empty
+        , sharedNativeCallbacks = nativeCallbacks
+        , sharedCallbackStore = callbackStore
+        , sharedDropValue = Nothing
+        }
     }
 
 bind :: Text -> Value -> Evaluator ()
@@ -605,7 +711,7 @@ lookupMethod name = Evaluator $ \env -> pure (Done (Map.lookup selected (envMeth
 {-| Record an implementation's method, where every module can reach it. -}
 bindMethod :: Text -> Value -> Evaluator ()
 bindMethod name value =
-  Evaluator $ \env -> pure (Done () env{envMethods = Map.insert name value (envMethods env)})
+  Evaluator $ \env -> pure (Done () (withShared (\shared -> shared{sharedMethods = Map.insert name value (envMethods env)}) env))
 
 {-| Every implementation the program has so far.
 
@@ -623,7 +729,7 @@ currentMethods = Evaluator $ \env -> pure (Done (envMethods env) env)
     environment its body reads names in. -}
 replaceMethods :: Map Text Value -> Evaluator ()
 replaceMethods methods =
-  Evaluator $ \env -> pure (Done () env{envMethods = methods})
+  Evaluator $ \env -> pure (Done () (withShared (\shared -> shared{sharedMethods = methods}) env))
 
 {-| Record which sum a variant belongs to.
 
@@ -634,7 +740,7 @@ replaceMethods methods =
 recordVariantOwner :: Text -> Text -> Evaluator ()
 recordVariantOwner variant owner =
   Evaluator $ \env ->
-    pure (Done () env{envVariantOwners = Map.insert variant owner (envVariantOwners env)})
+    pure (Done () (withShared (\shared -> shared{sharedVariantOwners = Map.insert variant owner (envVariantOwners env)}) env))
 
 {-| What inference settled on for the literal written at this span.
 
@@ -661,11 +767,11 @@ withTally :: Evaluator a -> Evaluator (a, Map Text Int)
 withTally (Evaluator action) =
   Evaluator $ \env -> do
     counters <- newIORef Map.empty
-    outcome <- action env{envTally = Just counters}
+    outcome <- action (withShared (\shared -> shared{sharedTally = Just counters}) env)
     collected <- readIORef counters
     pure $ case outcome of
-      Done value next -> Done (value, collected) next{envTally = envTally env}
-      Unwound transfer next -> Unwound transfer next{envTally = envTally env}
+      Done value next -> Done (value, collected) (withShared (\shared -> shared{sharedTally = envTally env}) next)
+      Unwound transfer next -> Unwound transfer (withShared (\shared -> shared{sharedTally = envTally env}) next)
       {-| An abort carries a diagnostic and no environment, so there is nothing
           to restore and nothing to count. Leaving it out made this a crash
           rather than the diagnostic the reader was owed. -}
@@ -673,11 +779,11 @@ withTally (Evaluator action) =
 
 withIntegerKinds :: Map Span Text -> Evaluator ()
 withIntegerKinds kinds =
-  Evaluator $ \env -> pure (Done () env{envIntegerKinds = kinds})
+  Evaluator $ \env -> pure (Done () (withShared (\shared -> shared{sharedIntegerKinds = kinds}) env))
 
 {-| Run drops at the end of every scope from here on. -}
 installDrops :: (Value -> Evaluator ()) -> Evaluator ()
-installDrops release = Evaluator $ \env -> pure (Done () env{envDropValue = Just release})
+installDrops release = Evaluator $ \env -> pure (Done () (withShared (\shared -> shared{sharedDropValue = Just release}) env))
 
 dropping :: Evaluator Bool
 dropping = Evaluator $ \env -> pure (Done (maybe False (const True) (envDropValue env)) env)
@@ -866,7 +972,7 @@ integerKindAt spanValue =
 recordFieldOrder :: Text -> [Text] -> Evaluator ()
 recordFieldOrder owner fields =
   Evaluator $ \env ->
-    pure (Done () env{envRecordFields = Map.insert owner fields (envRecordFields env)})
+    pure (Done () (withShared (\shared -> shared{sharedRecordFields = Map.insert owner fields (envRecordFields env)}) env))
 
 declaredFieldOrder :: Text -> Evaluator (Maybe [Text])
 declaredFieldOrder owner =
@@ -1022,6 +1128,47 @@ withCaptured (Just captured) (Evaluator action) =
         }
       Aborted stop -> Aborted stop
 
+{-| Run a function's body where the function was written, its parameters bound
+    in a frame of their own and the call depth one deeper, answering how the
+    body ended. The environment is updated once on entry and once on return. -}
+enterCall :: Maybe Captured -> [(Text, Value)] -> Evaluator a -> Evaluator (Either Unwind a)
+enterCall captured bindings body@(Evaluator action) = Evaluator $ \env -> case envDropValue env of
+  Just _ ->
+    let Evaluator run = do
+          depth <- currentDepth
+          setDepth (depth + 1)
+          outcome <- withCaptured captured (withFrame bindings (catchUnwind body))
+          setDepth depth
+          pure outcome
+     in run env
+  Nothing -> do
+    let parameters = MapFrame (Map.fromList bindings)
+        entered = case captured of
+          Just scope -> env
+            { envFrames = parameters : capturedEnvironment scope
+            , envFrameCount = capturedFrameCount scope + 1
+            , envModuleDepth = capturedModuleDepth scope
+            , envDepth = envDepth env + 1
+            }
+          Nothing -> env
+            { envFrames = parameters : envFrames env
+            , envFrameCount = envFrameCount env + 1
+            , envDepth = envDepth env + 1
+            }
+        returned next = case captured of
+          Just _ -> next
+            { envFrames = envFrames env
+            , envFrameCount = envFrameCount env
+            , envModuleDepth = envModuleDepth env
+            , envDepth = envDepth env
+            }
+          Nothing -> (dropInnermostFrame next){envDepth = envDepth env}
+    outcome <- action entered
+    pure $ case outcome of
+      Done value next -> Done (Right value) (returned next)
+      Unwound transfer next -> Done (Left transfer) (returned next)
+      Aborted stop -> Aborted stop
+
 {-| Remove the lexical frame a `withFrame` introduced while retaining every
     other part of the nested evaluator's state. Nested frame combinators clean
     their own frames before returning, including during an unwind, so this is
@@ -1077,10 +1224,17 @@ popFrame =
 
 descend :: Maybe Span -> Evaluator Int
 descend callSpan = do
+  admitCall callSpan
   depth <- currentDepth
-  if depth > callLimit
-    then abortAt callSpan callDepthCode callDepthMessage (Just callDepthHelp) >> pure depth
-    else setDepth (depth + 1) >> pure depth
+  setDepth (depth + 1)
+  pure depth
+
+{-| Refuse a call past the depth every way of running a program allows. -}
+admitCall :: Maybe Span -> Evaluator ()
+admitCall callSpan = Evaluator $ \env ->
+  if envDepth env > callLimit
+    then let Evaluator refuse = abortAt callSpan callDepthCode callDepthMessage (Just callDepthHelp) in refuse env
+    else pure (Done () env)
 
 ascend :: Int -> Evaluator ()
 ascend = setDepth

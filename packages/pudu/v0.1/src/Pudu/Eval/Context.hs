@@ -14,7 +14,7 @@ import Pudu.Diagnostic (Diagnostic)
 import Pudu.Eval (EvalOutcome, evaluateBlockInFrame, outcomeOf)
 import Pudu.Frontend.Syntax.Located (Located)
 import Pudu.Frontend.Syntax.Tree (Block)
-import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..))
+import Pudu.Eval.Env (Env, Shared (..), withShared, Eval (..), Evaluator (..))
 import Pudu.Eval.Runtime (withRuntimeEnv)
 import Pudu.Eval.Value (Value)
 
@@ -28,7 +28,7 @@ data ContextError = ContextClosed
     work using the context before returning; the state lock serializes actions. -}
 withEvaluationContext :: (EvaluationContext -> IO a) -> IO (a, [Diagnostic])
 withEvaluationContext action = withRuntimeEnv $ \initial -> do
-  state <- newMVar (Just initial{envEffects = True})
+  state <- newMVar (Just (withShared (\shared -> shared{sharedEffects = True}) initial))
   action (EvaluationContext state) `finally` modifyMVar_ state (const (pure Nothing))
 
 {-| Commit binding state after a completed action, never by replaying it.

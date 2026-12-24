@@ -54,6 +54,8 @@ evaluation snapshots mutable registers before side-effecting sub-expressions
 and checks `envDepth < callLimit` before inlining calls. Exactly one
 `IntValue PlatformSigned` is boxed per written outer binding on clean exit.
 
+The recursive plan is tried only for a closure that calls itself (`closureCallsItself`). A plan that agrees with the evaluator whenever it answers can be skipped without changing a result, so a closure that calls nothing it is defined by never pays for planning.
+
 ## Failures and negative logic
 
 Shift operators (`<<`, `>>`) are not lowered into this VM; a region that contains one falls back, because the
@@ -95,6 +97,7 @@ boundary, and `cbits/pudu_vm.c`. Consumed only by [[Eval Loop Kernel]].
   the boxed path computes the exact Integer quotient and refuses E7005
   ("divide"). The explicit pin reproduces the refusal and never executes the
   trap.
+- **Q:** Why try the recursive plan only for a self-calling closure? **A:** A plan that agrees with the evaluator whenever it answers can be skipped without changing a result. _Rationale:_ the recursive plan answers only for a closure that calls itself, so the check leaves every other closure on the evaluator path without changing a result. _Rejected:_ planning each closure a loop calls.
 - **Q:** Does the step limit still apply? **A:** Yes; checked at the loop top
   with the same threshold and span, unconditionally when effects are not
   admitted, so constant evaluation refuses exactly as before.

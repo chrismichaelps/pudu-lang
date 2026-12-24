@@ -28,6 +28,8 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Eval.Env
   ( Env (..)
+  , Shared (..)
+  , withShared
   , withIntegerKinds
   , captureEnvironment
   , currentFrame
@@ -193,7 +195,7 @@ programEntry folded integerKinds dependencies entryName moduleValue = do
   installed <- currentMethods
   when (implementsDropAnywhere installed) $ do
     installDrops (dropValue callNeeds)
-    Evaluator (\env -> pure (Done () env{envCompiledBodies = Nothing}))
+    Evaluator (\env -> pure (Done () (withShared (\shared -> shared{sharedCompiledBodies = Nothing}) env)))
   found <- lookupName entryName
   case found of
     Just (FunctionValue closure) -> do
@@ -210,13 +212,13 @@ programEntry folded integerKinds dependencies entryName moduleValue = do
 evaluateInteractiveBlock
   :: Bool -> Map.Map Span Text -> [(Text, Module)] -> Module -> Located Block -> Evaluator Value
 evaluateInteractiveBlock reuseDeclarations integerKinds dependencies moduleValue block = do
-  Evaluator $ \env -> pure (Done () env
-    { envIntegerKinds = Map.union integerKinds (envIntegerKinds env) })
+  Evaluator $ \env -> pure (Done () (withShared (\shared -> shared
+    { sharedIntegerKinds = Map.union integerKinds (sharedIntegerKinds shared) }) env))
   unless reuseDeclarations $ do
     locals <- currentFrame
-    Evaluator $ \env -> pure (Done () env
-      { envFrames = [MapFrame Map.empty], envFrameCount = 1, envMethods = Map.empty, envVariantOwners = Map.empty
-      , envRecordFields = Map.empty })
+    Evaluator $ \env -> pure (Done () (withShared (\shared -> shared
+      { sharedMethods = Map.empty, sharedVariantOwners = Map.empty, sharedRecordFields = Map.empty })
+      env{envFrames = [MapFrame Map.empty], envFrameCount = 1}))
     builtins <- linkDependencies dependencies
     pushFrame builtins
     pushFrame Map.empty
