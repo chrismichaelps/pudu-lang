@@ -134,7 +134,7 @@ export fn main() -> Int {
 
   // Settings: every wrong one at once, through the renderer's own startup.
   let compiler = Env.variableOr("PUDU", "pudu")
-  let rendered = Process.run("env", &["PUDU_SITE_PORT=nope", "PUDU_SITE_LOG_LEVEL=loud", "PUDU_PLAYGROUND_RUNNER=sometimes", compiler, "run", "website/src/Render.pudu", "/"])
+  let rendered = Process.run("env", &["PUDU_SITE_PORT=nope", "PUDU_SITE_LOG_LEVEL=loud", "PUDU_PLAYGROUND_RUNNER=sometimes", "PUDU_PLAYGROUND_NATIVE=loud", compiler, "run", "website/src/Render.pudu", "/"])
   let refusedSettings = match rendered {
     case Ok(finished) => finished.output
     case Err(problem) => problem
@@ -170,7 +170,7 @@ export fn main() -> Int {
       Test.that("only faults are faults", Pipeline.isFault(&crashed) && Pipeline.isFault(&unhandled) && !Pipeline.isFault(&notFound) && !Pipeline.isFault(&Messaging.Aggregate([notFound, unavailable])) && Pipeline.isFault(&Messaging.Aggregate([notFound, crashed]))),
       Test.equals("access events are graded by status", &levels(&graded, Access.ANSWERED), &[Log.Information, Log.Information, Log.Warning, Log.Error]),
       Test.that("an access event never writes the query string", !wrote(&graded, Access.ANSWERED, "secret")),
-      Test.that("every wrong setting is reported at once", refusedSettings.contains("PUDU_SITE_PORT") && refusedSettings.contains("PUDU_PLAYGROUND_RUNNER")),
+      Test.that("every wrong setting is reported at once", refusedSettings.contains("PUDU_SITE_PORT") && refusedSettings.contains("PUDU_PLAYGROUND_RUNNER") && refusedSettings.contains("PUDU_PLAYGROUND_NATIVE")),
       Test.that("a playground setting is reported with the site's", refusedSettings.contains("invalid website settings"))
     ])
   let ran2 = Test.run(&checks)
