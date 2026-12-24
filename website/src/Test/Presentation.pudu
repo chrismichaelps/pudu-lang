@@ -39,7 +39,7 @@ fn main() -> Int {
   let suggested = Html.render(&Suggest.matches(&search, "sort"))
   let unmatched = Html.render(&Suggest.matches(&search, "<b>zzz"))
   let masthead = Html.render(&H.div().holding([Masthead.masthead("/docs/errors")]).html())
-  let field = Motif.svg(&Motif.motifOf(Motif.Field))
+  let field = Motif.svg(&Motif.motifOf(Motif.Field), Motif.Moving)
   let suite = Test.suite("presentation", &[
       Test.that("every icon is drawn and hidden from assistive technology", List.all(&ICONS, |kind: Icon.IconKind| Icon.icon(kind).contains("aria-hidden=\"true\"") && Icon.icon(kind).contains(" d=\"M"))),
       Test.that("every drawing has a name and a ground", List.all(&Motif.KINDS, |kind: Motif.MotifKind| !Motif.motifOf(kind).name.isEmpty() && !Motif.motifOf(kind).rows.isEmpty())),

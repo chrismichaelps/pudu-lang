@@ -31,7 +31,8 @@ multiplatform page, `blog.css` (`posts`, `blog`), and `community.css` (`communit
 
 `posts.css` holds the post card and its cover, and it is joined into the home and blog sheets. A cover is the post's words over a
 category's pattern: `.cover-news`, `.cover-releases`, `.cover-multiplatform` and `.cover-ecosystem` each name the motif file of that
-category (`art/news.svg` and so on, written by [[website Art Motif]]), and darken the start of the ground under the words.
+category (`art/news.svg` and so on, written by [[website Art Motif]]), and darken the start of the ground under the words. A post's opening swaps its cover for the category's moving drawing (`art/*-moving.svg`),
+so the header moves like the home page's opening, while the cards keep the still cover.
 
 `blog.css` lays out the blog's opening, its sticky category tabs, the leading post, the follow block, and a post page: the reading
 column of `--measure` beside a 240px contents column, which folds above the body below 960px. `community.css` lays out the community

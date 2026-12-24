@@ -5,7 +5,7 @@
 
 .across-hero {
   padding: 64px 0;
-  background: linear-gradient(rgba(0, 0, 0, .1), rgba(0, 0, 0, .35)), var(--stage) url("art/field.svg") no-repeat right top / cover;
+  background: linear-gradient(rgba(0, 0, 0, .1), rgba(0, 0, 0, .35)), var(--stage) url("art/field-moving.svg") no-repeat right top / cover;
   text-align: center;
 }
 

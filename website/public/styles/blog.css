@@ -1,5 +1,5 @@
 .blog-hero {
-  background: linear-gradient(90deg, #000 30%, rgba(0, 0, 0, .1) 75%), var(--stage) url("art/field.svg") no-repeat right 30% / 62% auto;
+  background: linear-gradient(90deg, #000 30%, rgba(0, 0, 0, .1) 75%), var(--stage) url("art/field-moving.svg") no-repeat right 30% / 62% auto;
 }
 .blog-hero .page-width {
   padding-top: 56px;
@@ -125,6 +125,19 @@
 }
 .blog-follow a:hover {
   text-decoration: underline;
+}
+/* Behind a post's opening its cover moves. */
+.post-hero.cover-news {
+  background-image: linear-gradient(75deg, #0b0d18 12%, rgba(11, 13, 24, 0) 62%), url("art/news-moving.svg");
+}
+.post-hero.cover-releases {
+  background-image: linear-gradient(75deg, #0e0b1a 12%, rgba(14, 11, 26, 0) 62%), url("art/releases-moving.svg");
+}
+.post-hero.cover-multiplatform {
+  background-image: linear-gradient(75deg, #081117 12%, rgba(8, 17, 23, 0) 62%), url("art/multiplatform-moving.svg");
+}
+.post-hero.cover-ecosystem {
+  background-image: linear-gradient(75deg, #08110f 12%, rgba(8, 17, 15, 0) 62%), url("art/ecosystem-moving.svg");
 }
 .post-hero .page-width {
   padding-top: 48px;

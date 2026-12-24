@@ -60,8 +60,11 @@ const MEDIA_TYPES: Map[Str, Str] = mapOf([
     ("txt", "text/plain; charset=utf-8")
   ])
 
+/// Where the drawings made by the site are served from.
+const ART: Str = "art/"
+
 /// The drawing laid behind the panel about PUDA.
-const BEAMS: Str = "art/puda.svg"
+const BEAMS: Str = ART + "puda.svg"
 
 /// Every sheet, held ready.
 const SHEETS: Map[SheetKind, Sheet] = mapOf([
@@ -95,7 +98,7 @@ export fn versioned(markup: Str, version: Str) -> Str { markup.replace(PENDING, 
 /// An asset by its name below the version, or nothing when there is none.
 export fn read(name: Str) -> Option[Asset] {
   if !isName(name) { return None }
-  if name.startsWith("art/") { return drawing(name) }
+  if name.startsWith(ART) { return drawing(name) }
   if let Some(layers) = layersOf(name) { return styles(&layers) }
   if BUILT.contains(name) { return file(PROGRAMS + "/" + name) }
   if FIXED.contains(name) { return None }
@@ -110,7 +113,7 @@ export fn root(name: Str) -> Option[Asset] { if ROOT.contains(name) { file(PUBLI
 
 /// The names of every asset that belongs to a version, in a fixed order.
 export fn names() -> Result[Array[Str], Fs.FsError] {
-  var found = SHEET_KINDS.map(sheetName).concat(Motif.KINDS.map(|kind: Motif.MotifKind| "art/" + Motif.motifOf(kind).name + ".svg")).push(BEAMS)
+  var found = SHEET_KINDS.map(sheetName).concat(Motif.files().map(|drawn: (Str, Motif.MotifKind, Motif.MotionKind)| ART + drawn[0])).push(BEAMS)
   for name in BUILT.toArray() { found = found.push(name) }
   for entry in Fs.walkDir(SCRIPTS_AND_IMAGES, -1)? {
     let name = entry.path.drop(SCRIPTS_AND_IMAGES.length() + 1)
@@ -152,9 +155,8 @@ fn mediaTypeOf(name: Str) -> Option[Str] { MEDIA_TYPES.get(Path.extensionOf(name
 
 fn drawing(name: Str) -> Option[Asset] {
   if name == BEAMS { return Some(textAsset(name, Puda.beams())) }
-  for kind in Motif.KINDS {
-    let motif = Motif.motifOf(kind)
-    if name == "art/" + motif.name + ".svg" { return Some(textAsset(name, Motif.svg(&motif))) }
+  for (drawn, kind, motion) in Motif.files() {
+    if name == ART + drawn { return Some(textAsset(name, Motif.svg(&Motif.motifOf(kind), motion))) }
   }
   None
 }

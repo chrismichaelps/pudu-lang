@@ -1,6 +1,6 @@
 .opening {
   padding-bottom: var(--space-section);
-  background: var(--stage) url("art/field.svg") no-repeat right top / auto 700px;
+  background: var(--stage) url("art/field-moving.svg") no-repeat right top / auto 700px;
 }
 .home h2,
 .opening h2 {
@@ -113,7 +113,7 @@
 @media (max-width: 900px) {
   /* The words stand on the pattern here, so the ground darkens under them. */
   .opening {
-    background-image: linear-gradient(90deg, rgba(0, 0, 0, .8), rgba(0, 0, 0, .3)), url("art/field.svg");
+    background-image: linear-gradient(90deg, rgba(0, 0, 0, .8), rgba(0, 0, 0, .3)), url("art/field-moving.svg");
     background-position: 0 0, right top;
     background-size: auto, auto 420px;
   }

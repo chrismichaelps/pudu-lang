@@ -31,6 +31,7 @@ tags: [changelog]
 - The community page at `/community` is a view of cards and bands rather than a document ([[website View Community]]).
 - The PUDA panel introduces the machine learning library on the home and community pages. Its banner is drawn as a small SVG of cells ([[website View Puda]], [[website Art Puda]]).
 - Sections are spaced by one token, `--space-section`: 64px, and 44px on a phone ([[website public styles]]).
+- Post headers move like the home page's opening: a post's cover is its category's moving drawing, while the category cards stay still ([[website Art Motif]], [[website public styles]]).
 
 ## Unreleased — Std reading and regex diagnostics (#1279)
 

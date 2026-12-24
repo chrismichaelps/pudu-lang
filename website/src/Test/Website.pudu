@@ -13,6 +13,7 @@ import App.Static as StaticApp
 import Art.Motif as Motif
 import Domain.Entry as Domain
 import Domain.Playground as Play
+import Domain.Post as Posts
 import Edge as Edge
 import Function as Function
 import Seo as Seo
@@ -283,7 +284,7 @@ export fn main() -> Int {
   let health = Web.render(&app, "/health")
   let donation = Web.render(&app, "/donate")
   let multiplatform = Web.render(&app, "/multiplatform")
-  let waved = Motif.svg(&Motif.motifOf(Motif.Field))
+  let waved = Motif.svg(&Motif.motifOf(Motif.Field), Motif.Moving)
   let about = Web.render(&app, "/about")
   let overloads = Web.render(&app, "/docs/Std.Bits/fn/width")
   let prose = Web.render(&app, "/docs/Std.List/fn/any")
@@ -534,7 +535,7 @@ export fn main() -> Int {
       Test.that("home offers a program to run in place", home.body.contains("data-run=\"/api/playground/run\"") && home.body.contains("id=\"try-source\"")),
       Test.that("home ends with the way to start", home.body.split("<section class=\"home-section start\">").length() == 2 && home.body.split("<section class=\"home-section start\">")[1].contains("Get started")),
       Test.that("home paints the program it opens with, and leaves packages to their own pages", home.body.contains("<span class=\"tok-keyword\">fn</span>") && !home.body.contains("/@alice/json-kit")),
-      Test.that("every pattern behind a dark opening is served as a picture", Motif.KINDS.map(|kind: Motif.MotifKind| Web.render(&app, "/assets/local/art/" + Motif.motifOf(kind).name + ".svg").status.code) == Motif.KINDS.map(|_kind: Motif.MotifKind| 200) && Web.render(&app, "/assets/local/art/puda.svg").status.code == 200),
+      Test.that("every pattern behind a dark opening is served as a picture", List.all(&Motif.files(), |drawn: (Str, Motif.MotifKind, Motif.MotionKind)| Web.render(&app, "/assets/local/art/" + drawn[0]).status.code == 200) && Web.render(&app, "/assets/local/art/puda.svg").status.code == 200),
       Test.that("every section is named in the masthead, and the one being read is marked", community.body.contains("<a class=\"nav-entry\" href=\"/community\" aria-current=\"page\"><span>Community</span>") && home.body.contains("<a class=\"nav-entry\" href=\"/modules\"><span>API</span>") && !home.body.contains("aria-current=\"page\"")),
       Test.that("a page of a group opens with the group's bar, and marks itself in it", community.body.contains("class=\"section-bar\"") && about.body.contains("<a href=\"/about\" aria-current=\"page\">Overview</a>") && !home.body.contains("class=\"section-bar\"")),
       Test.that("the masthead links the packages", home.body.contains("href=\"/packages\"><span>Packages")),
@@ -558,6 +559,7 @@ export fn main() -> Int {
       Test.that("the multiplatform page opens with its own bar, set on its ground", multiplatform.body.contains("class=\"section-bar section-bar-stage on-dark\"") && multiplatform.body.contains("href=\"/multiplatform\" aria-current=\"page\"")),
       Test.that("the multiplatform page is in the sitemap", sitemap.body.contains(origin + "/multiplatform")),
       Test.that("the footer links the project's account on X", home.body.contains("href=\"https://x.com/pudulanguage\"")),
+      Test.that("every category's cover rests on a card and moves behind a post", List.all(&Posts.CATEGORIES, |kind: Posts.CategoryKind| Sheets.served("blog.css").contains("art/" + Posts.describe(kind).slug + "-moving.svg") && Sheets.served("art/" + Posts.describe(kind).slug + ".svg").contains("<path") && !Sheets.served("art/" + Posts.describe(kind).slug + ".svg").contains("@keyframes") && Sheets.served("art/" + Posts.describe(kind).slug + "-moving.svg").contains("@keyframes"))),
       Test.that("a wave crosses the home page's pattern and holds still when asked", waved.contains("@keyframes") && waved.contains("prefers-reduced-motion")),
       Test.that("search and missing pages share the banner", search.body.contains(PLAIN) && missing.body.contains(PLAIN)),
       Test.that("the 404 banner explains the missing route", missing.status.code == 404 && missing.body.contains("That page is not here.")),

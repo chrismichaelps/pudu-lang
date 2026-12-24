@@ -6,16 +6,20 @@ import Std.Show {Show}
 
 /// The patterns laid behind a dark ground: `Field` fills the home page's
 /// opening, `Panel` the end of a narrower one, and the rest are the covers of
-/// the blog's categories. A wave of light crosses `Field`; the others are still.
+/// the blog's categories.
 export type MotifKind = Field | Panel | News | Releases | Multiplatform | Ecosystem derives Show, Ord
+
+/// How a pattern is drawn: at rest, or with a wave of light crossing it.
+export type MotionKind = Still | Moving derives Show, Ord
 
 /// The colours a pattern is drawn in.
 type PaletteKind = Blue | Violet | Teal | Green derives Show, Ord
 
 /// A pattern: its file's name, its colours, and its rows of tiles. A tile is a shape and a
-/// shade, and `--` leaves its place empty. `moves` says whether the wave
-/// crosses it.
-export type Motif = { name: Str, palette: PaletteKind, rows: Array[Str], moves: Bool }
+/// shade, and `--` leaves its place empty. `motions` lists the ways it is
+/// drawn, each with a file of its own: a category's cover is still on a card
+/// and moves behind a post's opening.
+export type Motif = { name: Str, palette: PaletteKind, rows: Array[Str], motions: Array[MotionKind] }
 
 /// Every pattern, in the order their files are written.
 export const KINDS: Array[MotifKind] = [Field, Panel, News, Releases, Multiplatform, Ecosystem]
@@ -43,6 +47,9 @@ const SHADES: Map[PaletteKind, Array[(Str, Str)]] = mapOf([
     (Green, [("#0d1a18", "#08110f"), ("#123a30", "#0c2620"), ("#1c6147", "#134432"), ("#3e9e4a", "#2d7d3a"), ("#5bc266", "#45a852"), ("#dcf98c", "#b9e35e")])
   ])
 
+/// What a file's name adds for the way its pattern is drawn.
+const SUFFIXES: Map[MotionKind, Str] = mapOf([(Still, ""), (Moving, "-moving")])
+
 /// How long the wave takes to come round, in milliseconds, and how long after
 /// one diagonal of tiles it reaches the next.
 const WAVE_MILLIS: Int = 9000
@@ -59,47 +66,60 @@ const MOTIFS: Map[MotifKind, Motif] = mapOf([
           "-- -- s0 b0 a1 s2 c2 a3 s3",
           "-- -- d0 s1 s1 h2 a3 s3 c4",
           "-- -- -- d1 a2 s2 s3 b4 a5"
-        ], moves: true }),
+        ], motions: [Moving] }),
     (Panel, Motif{name: "panel", palette: Blue, rows: [
           "-- a0 s1 b1 a2 s2",
           "a0 s1 c1 a2 s3 h3",
           "d0 a1 s2 s3 c3 a4"
-        ], moves: false }),
+        ], motions: [Still] }),
     (News, Motif{name: "news", palette: Blue, rows: [
           "s0 s0 a1 s1 b2 a3 h4",
           "s0 a1 s1 c2 a3 s3 b4",
           "s0 d1 s2 a2 s3 c4 a5",
           "s0 s0 d1 s2 h3 a4 s4"
-        ], moves: false }),
+        ], motions: [Still, Moving] }),
     (Releases, Motif{name: "releases", palette: Violet, rows: [
           "s0 s0 s1 a2 s2 h3 a4",
           "s0 s0 a1 s2 b3 a4 s4",
           "s0 a1 s1 h2 s3 s4 b5",
           "s0 d1 c2 a2 s3 d4 c4"
-        ], moves: false }),
+        ], motions: [Still, Moving] }),
     (Multiplatform, Motif{name: "multiplatform", palette: Teal, rows: [
           "s0 s0 h1 a1 b2 a3 b3",
           "s0 s0 a1 s2 c2 d3 c4",
           "s0 h1 d1 c2 a3 b4 a5",
           "s0 s0 s1 h2 d3 c3 s4"
-        ], moves: false }),
+        ], motions: [Still, Moving] }),
     (Ecosystem, Motif{name: "ecosystem", palette: Green, rows: [
           "s0 s0 a1 b1 h2 a3 s3",
           "s0 a1 s1 s2 a3 s3 b4",
           "s0 d1 c1 a2 s3 h4 a5",
           "s0 s0 h1 s2 d3 s4 c4"
-        ], moves: false })
+        ], motions: [Still, Moving] })
   ])
 
 export fn motifOf(kind: MotifKind) -> Motif {
   match MOTIFS.get(kind) {
     case Some(found) => found
-    case None => Motif{name: "", palette: Blue, rows: [], moves: false}
+    case None => Motif{name: "", palette: Blue, rows: [], motions: []}
   }
 }
 
+/// The files the patterns are served as: a name, the pattern, and its motion.
+export fn files() -> Array[(Str, MotifKind, MotionKind)] {
+  var drawn = []
+  for kind in KINDS {
+    for motion in motifOf(kind).motions { drawn = drawn.push((fileOf(kind, motion), kind, motion)) }
+  }
+  drawn
+}
+
+/// The name of a pattern's file.
+fn fileOf(kind: MotifKind, motion: MotionKind) -> Str { motifOf(kind).name + Map.getOr(&SUFFIXES, motion, "") + ".svg" }
+
 /// A pattern as an SVG file.
-export fn svg(motif: &Motif) -> Str {
+export fn svg(motif: &Motif, motion: MotionKind) -> Str {
+  let moves = motion == Moving
   let palette = Map.getOr(&SHADES, motif.palette, [])
   var shades = ""
   for at in 0..palette.length() {
@@ -110,9 +130,9 @@ export fn svg(motif: &Motif) -> Str {
   for row in 0..motif.rows.length() {
     let codes = motif.rows[row].split(" ")
     columns = codes.length()
-    for column in 0..columns { tiles = tiles + tile(codes[column], column, row, motif.moves) }
+    for column in 0..columns { tiles = tiles + tile(codes[column], column, row, moves) }
   }
-  "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " + show(columns * SIDE) + " " + show(motif.rows.length() * SIDE) + "\"><defs>" + shades + "</defs>" + (if motif.moves { WAVE } else { "" }) + tiles + "</svg>"
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " + show(columns * SIDE) + " " + show(motif.rows.length() * SIDE) + "\"><defs>" + shades + "</defs>" + (if moves { WAVE } else { "" }) + tiles + "</svg>"
 }
 
 /// One tile in its place. A tile further along the wave starts further back in

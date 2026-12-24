@@ -27,7 +27,8 @@ The page families are `Common`, `Home`, `Packages`, `Playground`, `Download`, `M
 before the runnable examples. `Blog` joins `posts` and `blog`. `Community` joins `community` and `puda`.
 
 The drawing behind the PUDA panel, `art/puda.svg`, is written by [[website Art Puda]] and served as a file with the
-motif patterns. The six motif patterns, `Field`, `Panel`, and the four blog covers, are written by [[website Art Motif]].
+motif patterns. The six motif patterns, `Field`, `Panel`, and the four blog covers, are written by [[website Art Motif]]. Each drawing is served under
+its own file name from `files()`, with a moving drawing ending in `-moving.svg`, so a post's opening can take the moving cover of its category.
 
 The link preview image, `pudu-lang-social.png` in `public/assets`, is served as a fixed asset with the icons. It is
 1200 by 630 pixels, the size a large-card preview asks for. It carries the home page's tile pattern on the dark
