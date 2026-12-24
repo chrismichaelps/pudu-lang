@@ -28,6 +28,10 @@ operation.
 
 `BytesStridedOf` calls `pudu_bytes_strided` from the `bytes_strided` part.
 
+## Shared count release
+
+Release calls `pudu_unshare` on the box count rather than decrementing it directly ([[Native Share Counts]]).
+
 ## Referenced by
 
 [[Native Aggregate Emission]] · [[Backend Frame Values]] · [[src/Pudu/Backend/_MOC]]

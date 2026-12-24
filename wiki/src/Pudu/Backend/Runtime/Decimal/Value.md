@@ -34,6 +34,10 @@ Decimal carrier as C11 runtime parts, one per function.
   `Pudu.DecimalLiteral`: 45,000 random operations of every kind, all seven
   modes on ties, under Clang with ASan/UBSan and GCC 15.
 
+## Shared count changes
+
+Retain calls `pudu_share` on the value count. Release calls `pudu_unshare` and frees only when that reports the last holder ([[Native Share Counts]]).
+
 ## Referenced by
 
 [[Native Decimal]] · [[src/Pudu/Backend/_MOC]]
