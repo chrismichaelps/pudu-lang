@@ -19,7 +19,7 @@ A failed choice returns to the latest package that took part in the conflict. Pa
 
 A locked release is asked for first through `registryLocked`. The full release list is requested only when the locked one does not fit. When the locked release does not fit and the list cannot be read, the failure carries both reasons.
 
-A release younger than the minimum release age is chosen only for the project's own requirement. A dependency's requirement never admits one, exact or not, and the message names the exact install that would.
+A release younger than the minimum release age is chosen only when the lock holds it or the project's own requirement names it exactly. A dependency's requirement never admits one, exact or not, and the message names the exact install that would.
 
 Releases of packages known to be needed are requested side by side, and the answer does not depend on arrival order.
 
