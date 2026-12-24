@@ -10,6 +10,18 @@ tags: [changelog]
 - `Std.Http.Safe` searches a header name or value for carriage return, line feed and the zero character in one step, through `HEADER_BREAKS`, and refuses each the same way as before. See [[Std Http Safe]].
 - `Std.Http.Message` holds a token to one text of its characters, `TOKEN_CHARACTERS`, so `isToken` is one span test. Header names and request methods accept and refuse the same characters as before. See [[Std Http Message]].
 - The `UsesGuard` fixture gains header cases for breaks at each position, allowed spaces and multi-byte characters, empty names and values, token characters, and refused separators. See [[Uses Guard]]. refs #1287
+## Unreleased — Route tree dispatch (#1285)
+
+- Routes are arranged once as a tree keyed by the pieces of their patterns. `Route.dispatching` returns the handler that answers from it, `handlerOf` in the server uses it, and `Route.dispatch` answers one request through the same tree. A request reads only the pieces of its own path; the order routes are written still decides which one answers, and a path found only under another method is a wrong method. See [[Std Http Server Route]] and [[Std Http Server]]. refs #1285
+## Unreleased — Release 0.1.5 (#1250)
+
+- The compiler and the test package are 0.1.5.
+- `packages/pudu/v0.1/release-notes/0.1.5.md` records the release.
+- The download page offers the 0.1.5 pre-release archives and checksums, and the site was built with 0.1.5 and its musl runtime pack and deployed to https://www.pudu-lang.org.
+- The README, the website version copy and the API catalogue name 0.1.5.
+- The release branch carries main's 0.1.4 release edits, native playground runs (#1129) and package catalogue dependencies (#1131) back into dev's history.
+- The website library page gains a Native systems section for the layered systems modules (Std.Os, Std.C, Std.Posix and the platform families beneath them), so every library module has a section.
+- The website suite expects the larger List module: its List-module search checks now expect 107 `Std.List` declarations.
 
 ## Unreleased — Documentation examples rewritten
 
@@ -337,6 +349,8 @@ tags: [changelog]
 - `PUDU_PLAYGROUND_NATIVE` (`on`/`off`, default `off`) decides whether the site offers the native control; wrong values fail startup beside the other wrong settings. [[website Config]] · [[website View Playground]]
 - `deploy/playground-runner.Dockerfile` carries a C compiler so the bubblewrap runner can honour the mode. website playground suite
 - Merged as #1130 and deployed to production on 2026-12-05; the deployment's function is `confined` and leaves `PUDU_PLAYGROUND_NATIVE` off, so the live site carries the code without offering the control. Playground Native Runs
+- `deploy/playground-runner.Dockerfile` carries a C compiler so the bubblewrap runner can honour the mode. [[website playground suite]]
+- Merged as #1130 and deployed to production on 2026-12-05; the deployment's function is `confined` and leaves `PUDU_PLAYGROUND_NATIVE` off, so the live site carries the code without offering the control. [[Playground Native Runs]]
 
 ## 2026-12-05 — Package catalogues install their dependencies
 
