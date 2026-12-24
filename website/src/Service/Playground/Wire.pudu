@@ -8,8 +8,9 @@ import Domain.Playground as Play
 ///
 /// One format for three readers: the website asking a runner, the runner
 /// answering it, and the page's script asking the website. A request is
-/// `{"source": "...", "action": "run"}`, where `action` is `run` or `format`
-/// and is `run` when left out. An answer always carries `outcome`, one of
+/// `{"source": "...", "action": "run"}`, where `action` is `run`, `format`,
+/// or `native` and is `run` when left out. An answer always carries
+/// `outcome`, one of
 /// `finished`, `timedOut`, `formatted`, `refused`, or `unavailable`; the first
 /// two carry the run's `status`, `output`, `errors`, `millis`, and
 /// `truncated`, `formatted` carries the formatted `source`, and the last two
