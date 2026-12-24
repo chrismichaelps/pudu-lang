@@ -19,7 +19,8 @@
 #     and an environment holding only what is set below;
 #   * grow without bound: the runtime's heap is capped with GHCRTS, a built
 #     program's address space, CPU time, file size, open files, and processes
-#     with ulimit, and the private directories by their size;
+#     with ulimit, and each directory held in memory by its size. The C
+#     compiler a native run starts is bounded by time and file size alone;
 #   * outlive the runner's decision to stop it: this script `exec`s, so the
 #     runner's signal reaches bubblewrap itself, and `--die-with-parent` takes
 #     everything inside down with it.

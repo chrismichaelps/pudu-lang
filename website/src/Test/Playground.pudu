@@ -429,7 +429,7 @@ export fn main() -> Int {
       Test.that("a native run without namespaces is refused, not run", isRefused(&refusedNative) && nativeRefusal.contains("bubblewrap")),
       Test.that("a runner that offers no native runs refuses one", refusalOf(&nativeOffHere) == Sandbox.NATIVE_OFF_REASON),
       Test.that("a playground that offers no native runs refuses one", refusalOf(&nativeOffService) == Sandbox.NATIVE_OFF_REASON),
-      Test.that("a playground that offers native runs passes one on", !isRefused(&nativeOnService)),
+      Test.that("a playground that offers native runs passes one on", Play.succeeded(&nativeOnService)),
       Test.that("the API formats a program when asked", apiFormat.status.code == 200 && apiFormat.body.contains("\"outcome\"")),
       Test.that("an editor's question is answered", asked.status.code == 200 && asked.body.contains("hover in Main")),
       Test.that("a question the playground does not pass on is refused", askedUnknown.status.code == 422 && askedUnknown.body.contains("signatureHelp")),
