@@ -21,6 +21,7 @@ testDataEvaluation = do
   bitSetInvariants <- runEntry "test-fixtures/stdlib/UsesBitSet.pudu"
   buffers <- runEntry "test-fixtures/stdlib/UsesBuffer.pudu"
   mobileViews <- runEntry "test-fixtures/stdlib/UsesMobileView.pudu"
+  mobileNative <- runEntry "test-fixtures/stdlib/UsesMobileNativeFull.pudu"
   mobileNavigation <- runEntry "test-fixtures/stdlib/UsesMobileNavigation.pudu"
   mobileRefresh <- runEntry "test-fixtures/stdlib/UsesMobileRefresh.pudu"
   mobileMemo <- runEntry "test-fixtures/stdlib/UsesMobileMemo.pudu"
@@ -205,6 +206,8 @@ testDataEvaluation = do
         (buffers === Just "27")
     , counterexample "the native view stream builds, changes and reads events"
         (mobileViews === Just "30")
+    , counterexample "every native mobile request and event keeps its words, refusals included"
+        (mobileNative === Just "101")
     {-| Pushes, pops, sheets and their user reports: a pop the program applies
         must not resend the navigation, and one it refuses must. -}
     , counterexample "the native navigation stream pushes, pops and dismisses without echo"

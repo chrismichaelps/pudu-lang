@@ -34,6 +34,7 @@ Compiler, evaluator, and harness test modules.
 - [[Desktop Webview Gate]]
 - [[Diagnostic Code Gate]]
 - [[Doc Site Parity Script]]
+- [[Mobile Handlers Gate]]
 - [[Docs Examples Script]]
 - [[Test Fetch Server]]
 - [[Foreign Third Party Script]]

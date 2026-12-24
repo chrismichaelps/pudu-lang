@@ -24,7 +24,7 @@ import java.io.OutputStream;
  *  cellular generation, system UI root/nav colors, splash overlay, Apple Auth
  *  fallback, and MediaStore gallery saves. */
 final class PuduExtended {
-  static final int APP_INFO_EVENT = 81, SCREENSHOT = 82, CELLULAR_EVENT = 83,
+  static final int APP_INFO_EVENT = 81, CELLULAR_EVENT = 83,
       APPLE_AUTH_EVENT = 84, SAVED_TO_LIBRARY = 85;
 
   private static View splashOverlay;
@@ -52,11 +52,12 @@ final class PuduExtended {
     PuduBridge.event(APP_INFO_EVENT, tag, pkg + "\t" + ver + "\t" + build + "\t" + name, 0, null);
   }
 
-  /** SCREEN_CAPTURE: bit 0 FLAG_SECURE, bit 1 observe screenshots. */
+  /** SCREEN_CAPTURE: bit 0 hides the window from capture, bit 1 observes screenshots. */
   static void screenCapture(int flags) {
     Window window = PuduBridge.activity.getWindow();
     if ((flags & 1) != 0) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
     else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    PuduCapture.observe((flags & 2) != 0);
   }
 
   /** CELLULAR: queries radio generation and carrier\tiso. */

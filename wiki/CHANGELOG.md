@@ -5,6 +5,15 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Mobile requests that cannot be served say so (#1301)
+
+- A mobile request the host cannot serve reports `View.Unavailable(reported, code, text)` (event kind 111) instead of going unanswered. `Std.Mobile.Unavailable` decodes it into a `Refusal` whose reason is `Unsupported`, `NotAllowed` or `Declined`. See [[Std Mobile Unavailable]] and [[PuduRefusal]].
+- Geofence regions move to the Android receiver `PuduFence`. See [[PuduFence]] and [[Std Mobile Geofence]].
+- Background jobs move to the Android job service `PuduJob`. See [[PuduJob]] and [[Std Mobile BackgroundTask]].
+- Screenshot observation moves to `PuduCapture` and answers `Unsupported` before API level 34. See [[PuduCapture]] and [[Std Mobile ScreenCapture]].
+- Events that arrive while no activity exists are kept by `PuduLater` and sent when the program starts. See [[PuduLater]].
+- The three purchase requests answer `Unsupported` on Android, which links no store. See [[PuduCommerce]] and [[Std Mobile Purchases]].
+- The `test/mobile-handlers.mjs` gate checks that each mobile request has a handler on each host. See [[Mobile Handlers Gate]].
 ## Unreleased — Std reading and regex diagnostics (#1279)
 
 - `Std.Time.fromRfc3339` accepts a fraction of a second and an offset, applies the offset and drops digits past the millisecond. Text with a space before or after the timestamp is refused, where it was accepted before; one space may stand in place of the `T`; `-00:00` reads as offset zero; `:60` seconds is accepted as the instant that follows the minute. `toRfc3339` still writes whole seconds, and the new `toRfc3339Millis` always writes three digits. See [[Std Time]] and [[Std Time Format]].

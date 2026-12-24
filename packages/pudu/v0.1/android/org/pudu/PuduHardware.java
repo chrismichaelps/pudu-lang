@@ -11,6 +11,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
+import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.nfc.NdefMessage;
@@ -28,10 +29,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Camera torch, dynamic app shortcuts, live speech-to-text, geofence hooks,
+/** Camera torch, dynamic app shortcuts, live speech-to-text,
  *  BLE peripheral scanner, and NFC NDEF reader. */
 final class PuduHardware {
-  static final int QUICK_ACTION = 93, SPEECH_RESULT = 94, GEOFENCE_EVENT = 95,
+  static final int QUICK_ACTION = 93, SPEECH_RESULT = 94,
       BLE_DEVICE = 96, NFC_READ = 97;
 
   private static SpeechRecognizer stt;
@@ -42,15 +43,18 @@ final class PuduHardware {
   static void torch(boolean on, int levelPermille) {
     try {
       CameraManager cm = (CameraManager) PuduBridge.activity.getSystemService(Context.CAMERA_SERVICE);
-      if (cm == null) return;
-      for (String id : cm.getCameraIdList()) {
+      String[] cameras = cm == null ? new String[0] : cm.getCameraIdList();
+      for (String id : cameras) {
         Boolean hasFlash = cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
         if (Boolean.TRUE.equals(hasFlash)) {
           cm.setTorchMode(id, on && levelPermille > 0);
           return;
         }
       }
-    } catch (Throwable ignored) {}
+      if (on) PuduRefusal.send(PuduRefusal.TORCH, 0, "", PuduRefusal.UNSUPPORTED);
+    } catch (CameraAccessException busy) {
+      if (on) PuduRefusal.send(PuduRefusal.TORCH, 0, "", PuduRefusal.DECLINED);
+    }
   }
 
   static void quickActions(String payload) {
@@ -113,16 +117,16 @@ final class PuduHardware {
     stt.startListening(intent);
   }
 
-  static void geofence(int latMicro, int lonMicro, int radiusMeters, int flags, String regionId) {
-    /* Circular proximity monitoring hook; coordinates stored in microdegrees. */
-  }
-
   static void bleScan(boolean active, String serviceUuid) {
     try {
       BluetoothManager bm = (BluetoothManager) PuduBridge.activity.getSystemService(Context.BLUETOOTH_SERVICE);
       BluetoothAdapter adapter = bm != null ? bm.getAdapter() : null;
       BluetoothLeScanner scanner = adapter != null ? adapter.getBluetoothLeScanner() : null;
-      if (scanner == null) return;
+      if (scanner == null) {
+        if (active) PuduRefusal.send(PuduRefusal.BLUETOOTH, 0, serviceUuid,
+            adapter == null ? PuduRefusal.UNSUPPORTED : PuduRefusal.DECLINED);
+        return;
+      }
       if (bleCallback != null) {
         scanner.stopScan(bleCallback);
         bleCallback = null;
@@ -135,12 +139,23 @@ final class PuduHardware {
               ? result.getScanRecord().getDeviceName() : "";
           PuduBridge.event(BLE_DEVICE, 0, addr + "\t" + name, result.getRssi(), null);
         }
+        @Override public void onScanFailed(int code) {
+          if (code == SCAN_FAILED_ALREADY_STARTED) return;
+          PuduRefusal.send(PuduRefusal.BLUETOOTH, 0, serviceUuid,
+              code == SCAN_FAILED_FEATURE_UNSUPPORTED ? PuduRefusal.UNSUPPORTED : PuduRefusal.DECLINED);
+        }
       };
       List<ScanFilter> filters = (serviceUuid != null && !serviceUuid.isEmpty())
           ? Collections.singletonList(new ScanFilter.Builder().setServiceUuid(ParcelUuid.fromString(serviceUuid)).build())
           : Collections.emptyList();
       scanner.startScan(filters, new ScanSettings.Builder().build(), bleCallback);
-    } catch (SecurityException | IllegalArgumentException ignored) {}
+    } catch (SecurityException refused) {
+      bleCallback = null;
+      if (active) PuduRefusal.send(PuduRefusal.BLUETOOTH, 0, serviceUuid, PuduRefusal.NOT_ALLOWED);
+    } catch (IllegalArgumentException refused) {
+      bleCallback = null;
+      if (active) PuduRefusal.send(PuduRefusal.BLUETOOTH, 0, serviceUuid, PuduRefusal.DECLINED);
+    }
   }
 
   static void nfcScan(int tag, String prompt) {

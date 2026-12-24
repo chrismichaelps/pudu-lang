@@ -313,6 +313,7 @@ STARTTLS use [[Std Tls]]. [[Std Compress Gzip]] delegates to [[Eval Compress]] a
 - [[Std Mobile Essentials]] — typed helpers for sandboxed dirs, locale, custom fonts, fast prefs, keyboard input modes, and accessibility announcements/queries (#1065).
 - [[Std Mobile Input]] — typed keyboard, return key, capitalization, masking, correction and length limit for text controls (#1108).
 - [[Std Mobile Text]] — label text flow: line limit, ellipsis, line-breaking strictness and break opportunities as one TEXT_FLOW (#1193).
+- [[Std Mobile Unavailable]] — refused mobile requests decoded from the unavailable event, with the reason and the request names (#1301).
 - [[Std Mobile Permission]] — closed permission kinds and states, and the request commits for them (#976).
 
 ## Typed Web Styling & Client Scripting (#1075)

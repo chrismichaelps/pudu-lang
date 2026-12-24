@@ -19,8 +19,8 @@ be held or faded out, an Apple sign-in fallback, and saving images or videos to 
 Notable entry points:
 
 - `appInfo(tag)` reports the bundle identifier, version, build number and name, separated by tabs.
-- `screenCapture(flags)` sets bit 0 to apply the secure-window flag and bit 1 to observe
-  screenshots.
+- `screenCapture(flags)` sets bit 0 to apply the secure-window flag. Bit 1, screenshot observation,
+  is served by [[PuduCapture]] (#1301).
 - `systemUi(rootBgRgba, navBarRgba, barStyle)` sets the root window background and the navigation
   bar color.
 - `splashHide(hide, fadeMs)` holds the splash overlay or dismisses it with a fade.

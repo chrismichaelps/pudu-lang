@@ -458,6 +458,11 @@ tags: [moc, module]
 - [[pudu-ios-compose]] — iOS system sheets, with the StoreKit, EventKit and MessageUI handlers (#994).
 - [[PuduCompose]] — Android system sheets: share, calendar insert, mailto and smsto intents (#994).
 - [[PuduFiles]] — read-only provider sharing cache files with other applications (#994).
+- [[PuduCapture]] — Android screenshot observation through the screen capture callback, unsupported before API level 34 (#1301).
+- [[PuduFence]] — Android geofence receiver for circular regions, watched through the proximity alert service (#1301).
+- [[PuduJob]] — Android periodic background job service, scheduled by id (#1301).
+- [[PuduLater]] — Android events kept while no activity exists, sent when the program starts (#1301).
+- [[PuduRefusal]] — Android sender of the unavailable event with its reason codes and request names (#1301).
 - [[Uses Mobile Compose]] — stdlib fixture for the system sheet requests and COMPLETED answers (#994).
 - [[Outbox Example]] — share, review prompt, calendar, mail and message sheets on the simulator and device (#994).
 - Pudu Backend Toolchain Assets — application asset listing, refused names and links, staging (#973).

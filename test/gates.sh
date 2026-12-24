@@ -118,6 +118,8 @@ run 'pudu installs and publishes packages through git and a stand-in GitHub' \
   bash -c 'python3 test/package-registry.py --pudu "$PUDU"'
 run 'pudu install adds, moves, restores, and removes packages as a terminal uses it' \
   bash -c 'python3 test/package-install.py --pudu "$PUDU"'
+run 'both mobile hosts serve or refuse every request' \
+  node test/mobile-handlers.mjs
 run 'a generated project works outside the repository' \
   bash -c 'node test/scaffold.mjs "$PUDU"'
 run 'every build answers one machine-readable JSON document' \

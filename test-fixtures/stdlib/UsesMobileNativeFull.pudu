@@ -50,6 +50,7 @@ import Std.Mobile.Style as Style
 import Std.Mobile.SystemUi as SystemUi
 import Std.Mobile.Theme as Theme
 import Std.Mobile.Torch as Torch
+import Std.Mobile.Unavailable as Unavailable
 import Std.Mobile.Updates as Updates
 import Std.Mobile.VideoThumbnail as VideoThumbnail
 import Std.Mobile.View as View
@@ -573,6 +574,27 @@ export fn main() -> Int {
   if wordAt(&cv, 0) == 1u32 && wordAt(&cv, 4) == 7u32 && wordAt(&cv, 8) == 25u32 { passed = passed + 1 }
   if wordAt(&cm, 0) == 210u32 && wordAt(&cm, 4) == 7u32 && wordAt(&cp, 0) == 210u32 { passed = passed + 1 }
 
-  // Expected: 98 checks
+  // 33. Requests a host cannot serve (111)
+  match Events.eventWithWords((111u64 << 32) | 37u64, "purchases\tpro_monthly", 1u32, []) {
+    case View.Unavailable(t, code, text) => {
+      match Unavailable.refusalOf(t, code, text) {
+        case Some(Unavailable.Refusal{reported, request: Unavailable.Purchases, subject, reason: Unavailable.Unsupported}) => {
+          if reported == 37u32 && subject == "pro_monthly" { passed = passed + 1 }
+        }
+        case _ => {}
+      }
+    }
+    case _ => {}
+  }
+  match Unavailable.refusalOf(0u32, 2u32, "geofence\thq") {
+    case Some(Unavailable.Refusal{request: Unavailable.Geofence, reason: Unavailable.NotAllowed}) => passed = passed + 1
+    case _ => {}
+  }
+  match (Unavailable.refusalOf(0u32, 9u32, "geofence\thq"), Unavailable.refusalOf(0u32, 1u32, "teleport")) {
+    case (None, None) => passed = passed + 1
+    case _ => {}
+  }
+
+  // Expected: 101 checks
   passed
 }
