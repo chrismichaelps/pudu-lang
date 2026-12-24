@@ -299,7 +299,7 @@ testProtocolEvaluation = do
         up and says so rather than running. -}
     , counterexample
         "patterns compile, match, capture, replace, and finish in linear time"
-        (regexEngine === Just "36")
+        (regexEngine === Just "37")
     {-| What can be checked from inside one process: that the platform can hear
         a request to stop, and that a program nobody has asked to stop says so.
         Whether an actual signal reaches a running program is checked by
@@ -498,7 +498,7 @@ testProtocolEvaluation = do
         wrongly. -}
     , counterexample
         "a request reaches the route written for its method, and no other"
-        (routeAll === Just "36")
+        (routeAll === Just "53")
     {-| Every export of the cursor module, each read checked for the value and
         for the cursor that follows it. A reader answering the right number
         without moving on would pass a check that looked only at the value,

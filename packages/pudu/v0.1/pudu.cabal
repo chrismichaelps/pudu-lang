@@ -1,6 +1,6 @@
 cabal-version:      3.12
 name:               pudu
-version:            0.1.4
+version:            0.1.5
 synopsis:           Pudu language compiler and tools
 description:        A statically typed native systems language compiler with explicit safety and performance semantics.
 category:           Language
@@ -216,6 +216,7 @@ library
     Pudu.Package.Version
     Pudu.Cli.Terminate
     Pudu.Cli.Doctor
+    Pudu.Cli.Judge
     Pudu.Cli.Lint
     Pudu.Cli.Options
     Pudu.Cli.Replace
@@ -435,6 +436,7 @@ library
     Pudu.Compiler.Manifest
     Pudu.Compiler.Program
     Pudu.Compiler.Product
+    Pudu.Compiler.Verdict
     Pudu.Core
     Pudu.Core.Bytes
     Pudu.Core.Closure

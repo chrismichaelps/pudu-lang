@@ -102,6 +102,8 @@ import qualified Pudu.Diagnostic.Native as Native
 import Pudu.Frontend.Syntax (Module, moduleSpan)
 import Pudu.Cli.Options (OptionForm (..), readOptions)
 import Pudu.Cli.Replace (replaceFile)
+import Pudu.Cli.Judge (judgeFiles)
+import Pudu.Compiler.Verdict (Verdicts, openVerdicts, recordClean)
 import Pudu.Compiler.Program
   ( ProgramResult (..)
   , compileProgram
@@ -733,7 +735,8 @@ checkPaths style paths
       hPutStrLn stderr "pudu check: no files given"
       exitFailure
   | otherwise = do
-      results <- mapM (checkOne style) paths
+      verdicts <- openVerdicts
+      results <- judgeFiles verdicts checkPurpose paths (checkOne style verdicts) reportChecked
       if or results then exitFailure else exitSuccess
 
 {-| Print the implementations the file's derive requests generate, or its
@@ -748,14 +751,27 @@ expandProgram style path = do
       exitFailure
     else expansionText program >>= TextIO.putStr
 
-checkOne :: RenderStyle -> FilePath -> IO Bool
-checkOne style path = do
+{-| What one file's check printed and whether it failed. -}
+data Checked = Checked !Text.Text !Bool
+
+checkOne :: RenderStyle -> Verdicts -> FilePath -> IO Checked
+checkOne style verdicts path = do
   program <- compileReusing path
+  recordClean verdicts checkPurpose path program
   let diagnostics = programDiagnostics program
-  unless (null diagnostics) $
-    TextIO.putStrLn (renderProgramDiagnostics style program diagnostics)
-  TextIO.putStrLn (Text.pack path <> ": " <> renderSummary diagnostics)
-  pure (hasErrors diagnostics)
+      shown = if null diagnostics then "" else renderProgramDiagnostics style program diagnostics <> "\n"
+  pure (Checked (shown <> summaryLine path (renderSummary diagnostics)) (hasErrors diagnostics))
+
+reportChecked :: FilePath -> Maybe Checked -> IO Bool
+reportChecked path checked = case checked of
+  Nothing -> False <$ TextIO.putStr (summaryLine path (renderSummary []))
+  Just (Checked shown failed) -> failed <$ TextIO.putStr shown
+
+summaryLine :: FilePath -> Text.Text -> Text.Text
+summaryLine path summary = Text.pack path <> ": " <> summary <> "\n"
+
+checkPurpose :: Text.Text
+checkPurpose = "check"
 
 {-| Compile a program and run its entry point.
 

@@ -483,3 +483,10 @@ line is validated when it is written, so the error appears then and not when it 
 `pudu fmt` reports a file that cannot be read or decoded, still formats the other files, and exits
 with status 1; that file is left as it was. It replaces a file by renaming a finished copy into place
 ([[Cli Replace]]). Cited as #1259.
+
+## Clean verdicts (#1258)
+
+Resolved Grill Log: `check` asks for a verdict before compiling and prints the same line for a file
+that was clean before, so an unchanged file is answered without parsing or checking it. _Rationale:_
+the answer is the one the last clean run recorded, and a changed input is a miss. _Rejected:_ a
+separate flag to enable replay. See [[Compiler Verdict]]. Files without a verdict are compiled concurrently through [[Cli Judge]], and their results appear in the order of the files.

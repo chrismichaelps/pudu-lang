@@ -73,3 +73,11 @@ The options are read through [[Cli Options]], so `-/-name` switches a long optio
 ## Referenced by
 
 [[Pudu CLI]] · [[Pudu Lint]] · [[Pudu CLI Lint Spec]] · [[Repository Gates]] · [[Cli Options]] · [[Cli Replace]]
+
+## Clean verdicts (#1258)
+
+Resolved Grill Log: lint asks for a verdict before compiling a file and records one when a file has
+no finding, issue or compiler error; the allowed codes given on the command line are part of the
+purpose, so a changed code set is a miss. _Rationale:_ a file linted clean under one code set says
+nothing about another. _Rejected:_ recording verdicts for files with findings, which would replay
+rendered output. See [[Compiler Verdict]]. Files without a verdict are compiled concurrently through [[Cli Judge]], and their results appear in the order of the files.

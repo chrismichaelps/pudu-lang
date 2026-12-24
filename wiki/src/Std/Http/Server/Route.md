@@ -15,13 +15,22 @@ The routed request, the handler and middleware shapes, route constructors for ea
 built from a list of them with a fallback, direct dispatch, and access to a captured parameter, a
 query parameter, a header, and the body — as text through `body` and as exact bytes through
 `bodyBytes`. `formOf` reads a multipart form from those bytes, so a binary file part is not lost to a
-text conversion.
+text conversion. `dispatching(target: &Router) -> Handler` arranges the routes once and returns the
+handler that answers from that arrangement; `dispatch` answers one request through the same
+arrangement.
 ## Governance and algorithm
 Routing needs no connection, so everything here is a value in and a value out and a program checks
 its routes by calling them. Routes are tried in the order they are written, first match wins, and a
 path that exists for another method is answered as a wrong method rather than as a missing path —
 to a client those are different things. A trailing separator names the same place. The query is read
 once and the path the router matches against has it removed, so no handler parses a target again.
+
+The routes are arranged as a tree keyed by the pieces of their patterns. A branch holds the literal
+pieces that may follow it, the branch after a `:name`, the routes that end there, and the routes whose
+`*rest` begins there. A request reads only the pieces of its own path. The walk keeps every branch the
+path can be in, so a literal piece and a capture at the same place are both followed. Among the routes
+found, the one written first with the request's method answers; a path found only under another method
+is a wrong method.
 ## Grill Log
 - **Q:** Let the most specific pattern win? **A:** No. _Rationale:_ source order is visible on the
   page and needs no comparison between patterns. _Rejected:_ scoring specificity.
@@ -31,5 +40,9 @@ once and the path the router matches against has it removed, so no handler parse
   name, `Ana Paz`, and had to decode it themselves, without reading `+` as a space (#422). The
   capture reads through `Url.decodeSegment`. A `*rest` capture stays as written, so an escaped
   slash cannot become a `..` the router never matched.
+- **Q:** Does a literal piece now win over a `:name` written earlier? **A:** No. _Rationale:_ the order
+  written still decides; the tree only finds which routes match.
+- **Q:** Why keep `dispatch`? **A:** A program checks its routes by calling it once. A server uses
+  `dispatching` so the tree is built once.
 ## Referenced by
 [[src/Std/_MOC]] · [[Std Http Server]] · [[Std Http Server Reply]] · [[Std Http]]
