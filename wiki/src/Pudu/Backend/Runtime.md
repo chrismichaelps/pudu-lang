@@ -392,3 +392,7 @@ pick up the generated allocator change.
 Resolved Grill Log: generated entries can use proven fixed frame storage.
 Short decimal text and coalesced views keep their existing byte and
 ownership contracts. The runtime revision advances with the emission.
+
+## Runtime revision 27
+
+`runtimeRevision` is 27. The revision rises whenever emitted runtime text changes, so cached objects built from an earlier revision are rebuilt. Revision 26 is taken by the thread-gate change developed alongside this one, so the two never share a number.
