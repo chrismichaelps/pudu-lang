@@ -1,0 +1,152 @@
+module View.Multiplatform
+
+import Std.Html.Build as H
+import Std.Html as Html
+import Art.Device as Device
+import Art.Icon as Icon
+import Service.Assets as Assets
+import View.Layout as Layout
+import View.Syntax as Syntax
+
+const MOBILE_PATH: Str = "/docs/mobile"
+const PLUGINS_PATH: Str = "/docs/native-plugins"
+
+/// How much of an application is shared, and where to read about it.
+type Share = { scene: Device.SceneKind, label: Str, title: Str, says: Str, path: Str, action: Str }
+
+const SHARES: Array[Share] = [
+  Share{scene: Device.Whole, label: "Logic and interface", title: "One application, written once", says: "Describe the screen in Pudu, and each platform draws it with its own views. State, updates, and layout live in one place, and only what changed is sent to the screen.", path: MOBILE_PATH, action: "Build a mobile application"},
+  Share{scene: Device.Pieces, label: "Logic, with native pieces", title: "Bring the parts a platform does best", says: "Keep one application, and add a platform kit, a sensor, or a custom view as a plugin. The rest of the program calls it through a typed module.", path: PLUGINS_PATH, action: "Write a native plugin"},
+  Share{scene: Device.Logic, label: "Logic only", title: "Share the rules, keep each interface", says: "Put models, validation, and data formats in a library with its own tests. Servers, tools, and applications depend on it, and each keeps the interface it has.", path: "/docs/dependencies", action: "Create a shared library"}
+]
+
+/// Somewhere a program runs: its icon, its name, and what Pudu does there.
+type Target = { icon: Icon.IconKind, label: Str, says: Str }
+
+const TARGETS: Array[Target] = [
+  Target{icon: Icon.Handset, label: "Android", says: "The application compiles to a native library and drives Android's own views. One command builds a signed package and starts it on a device or an emulator."},
+  Target{icon: Icon.Phone, label: "iOS", says: "The application compiles to a native library and drives the system's own views. One command builds it and opens it in the simulator."},
+  Target{icon: Icon.Browser, label: "Web", says: "Pages are ordinary values rendered on a server, and code for the browser compiles to WebAssembly. This site is a Pudu program, and so is its search."},
+  Target{icon: Icon.Laptop, label: "Desktop", says: "Command-line tools and programs with an interface run on macOS, Linux, and Windows, and ship as one native executable."},
+  Target{icon: Icon.Server, label: "Server", says: "HTTP servers, databases, and background workers come with the standard library, and most of a service is tested without opening a socket."}
+]
+
+/// A whole mobile program: its state, its screen, and what a tap does.
+const PROGRAM: Str = "module Counter\n\nimport Std.Mobile.Host as Host\nimport Std.Mobile.View as View\n\nconst ADD_ONE: UInt32 = 1u32\n\nfn view(count: Int) -> View.View \{\n  View.Column([\n      View.Label(\"Count: \{count\}\"),\n      View.Button(\"Add one\", ADD_ONE)\n    ])\n\}\n\nfn main() -> Int \{\n  var count = 0\n  let (first, built) = View.mount(&view(count))\n  var mounted = first\n  Host.apply(built)\n  while true \{\n    match Host.wait() \{\n      case View.Tapped(tag) if tag == ADD_ONE => \{ count = count + 1 \}\n      case View.Stopped => \{ return 0 \}\n      case _ => \{\}\n    \}\n    let (next, changes) = View.update(&mounted, &view(count))\n    Host.apply(changes)\n    mounted = next\n  \}\n  0\n\}\n"
+
+const COMMANDS: Str = "pudu init --mobile my-app\ncd my-app\n\npudu test\npudu ios run\npudu android run\n"
+
+/// Questions worth settling first, and their answers.
+const QUESTIONS: Array[(Str, Str)] = [
+  ("Does the interface run in an embedded browser?", "No. The application is compiled to native code, and it creates and updates the platform's own views. There is no browser and no script bridge between them."),
+  ("Is it ready for production?", "Servers and command-line programs are the most settled part. The mobile modules are still marked unstable: a project turns them on in its pudu.toml, and their names may change between releases."),
+  ("What do I need installed?", "The Pudu compiler for everything, and each platform's own developer tools for the platforms you build for. The commands pudu ios doctor and pudu android doctor say what is missing."),
+  ("Can I use a platform's own libraries?", "Yes. A plugin is a package that holds the native source for each platform behind a typed module. The build compiles it, links it, and adds the permissions it declares."),
+  ("Do I have to share everything?", "No. Begin with a library both sides already need, such as the rules an order must meet, and share more when it helps."),
+  ("How do I test shared code?", "With pudu test, on your own machine. An update takes the state and a message and returns the next state, so it needs no device.")
+]
+
+/// Pudu across platforms: what can be shared, where it runs, a whole program,
+/// and the commands that start one.
+export fn page(siteUrl: Str) -> Html.Html {
+  let shown = Layout.listed("Pudu across platforms", "Share logic, or a whole application, between iOS, Android, the web, desktops, and servers, with one language and one compiler.", "/multiplatform")
+  Layout.page(siteUrl, &Layout.Page {
+      ..shown,
+      sheets: [Assets.Multiplatform],
+      banner: H.div().class("across on-dark").holding([hero(), sharing(), running(), program(), tools(), questions(), closing()])
+    })
+}
+
+fn hero() -> H.Node {
+  H.header().class("across-hero").holding([
+      H.div().class("page-width").holding([
+          H.h1().says("Pudu across platforms"),
+          H.p().class("across-lead").says("Share your logic, or the whole application. Keep each platform's own feel."),
+          H.ul().class("across-platforms").holding(TARGETS.map(|target: Target| H.li().holding([H.nothing().raw(Icon.icon(target.icon)), H.span().says(target.label)]))),
+          H.p().class("section-actions").holding([H.a().class("button button-light button-large").href(MOBILE_PATH).says("Get started")])
+        ])
+    ])
+}
+
+fn sharing() -> H.Node {
+  H.section().class("across-section page-width").id("share").holding([
+      H.h2().says("Choose what to share"),
+      choice("across-share", "How much to share", SHARES.map(|share: Share| H.span().says(share.label)), SHARES.map(|share: Share| H.div().class("across-share").holding([
+              H.nothing().raw(Device.scene(share.scene)),
+              H.div().holding([
+                  H.h3().says(share.title),
+                  H.p().says(share.says),
+                  H.p().class("section-actions").holding([H.a().class("button button-light").href(share.path).says(share.action)])
+                ])
+            ])))
+    ])
+}
+
+fn running() -> H.Node {
+  H.section().class("across-section page-width").id("run").holding([
+      H.h2().says("Choose where to run"),
+      choice("across-run", "Where to run", TARGETS.map(|target: Target| H.span().holding([H.nothing().raw(Icon.icon(target.icon)), H.span().says(target.label)])), TARGETS.map(|target: Target| H.p().says(target.says)))
+    ])
+}
+
+/// A row of choices over the one panel that is chosen. The choices are radio
+/// buttons, so the arrow keys move between them and the page needs no script.
+fn choice(name: Str, title: Str, labels: Array[H.Node], panels: Array[H.Node]) -> H.Node {
+  var options: Array[H.Node] = []
+  for label in labels {
+    let button = H.input().kind("radio").name(name)
+    options = options.push(H.labelFor().holding([if options.isEmpty() { button.flag("checked") } else { button }, label]))
+  }
+  H.div().class("choice " + name + "-choice").holding([
+      H.div().class("choice-options").role("radiogroup").label(title).holding(options),
+      H.div().class("choice-panels").holding(panels)
+    ])
+}
+
+fn program() -> H.Node {
+  H.section().class("across-section page-width").id("code").holding([
+      heading(Icon.Code, "A whole application on one page", "This program keeps a number, shows it with a button, and changes it on a tap. The same file runs on both phones."),
+      H.div().class("across-program").holding([
+          window("Counter.pudu", Syntax.pudu(PROGRAM)),
+          H.div().class("across-phone").at("role", "img").label("The program on a phone: a label that says Count: 3 over a button that says Add one").holding([
+              H.span().class("across-phone-label").says("Count: 3"),
+              H.span().class("across-phone-button").says("Add one")
+            ])
+        ])
+    ])
+}
+
+fn tools() -> H.Node {
+  H.section().class("across-section page-width").id("tools").holding([
+      heading(Icon.Run, "One command for every platform", "The compiler scaffolds the project, runs its tests, builds each application, and starts it on a simulator or a device."),
+      window("Terminal", Syntax.shell(COMMANDS))
+    ])
+}
+
+fn heading(kind: Icon.IconKind, title: Str, says: Str) -> H.Node {
+  H.div().class("across-heading").holding([H.nothing().raw(Icon.icon(kind)), H.h2().says(title), H.p().says(says)])
+}
+
+fn window(title: Str, code: Array[H.Node]) -> H.Node {
+  H.div().class("across-window").holding([H.p().says(title), H.pre().at("tabindex", "0").holding([H.code().holding(code)])])
+}
+
+fn questions() -> H.Node {
+  H.section().class("across-section page-width across-questions").id("questions").holding([
+      H.h2().says("Questions"),
+      H.div().holding(QUESTIONS.map(|asked: (Str, Str)| H.tag("details").holding([H.tag("summary").says(asked[0]), H.p().says(asked[1])])))
+    ])
+}
+
+fn closing() -> H.Node {
+  H.section().class("page-width").holding([
+      H.div().class("panel tiled").holding([
+          H.h2().says("Start with one screen"),
+          H.p().says("The mobile guide goes from an empty folder to an application running on both phones."),
+          H.p().class("section-actions").holding([
+              H.a().class("button button-light button-large").href(MOBILE_PATH).says("Read the mobile guide"),
+              H.a().class("button button-large").href("/download").says("Download Pudu")
+            ])
+        ])
+    ])
+}

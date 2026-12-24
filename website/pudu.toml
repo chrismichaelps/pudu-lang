@@ -8,6 +8,7 @@ language = ">=0.1.5 <0.2.0"
 source = "src"
 
 [dependencies]
+"@chrismichaelps/pudu-lang-docgen" = { git = "https://github.com/chrismichaelps/pudu-lang-docgen.git", rev = "1fa14533b9d32ee13aa14642d9b6439e032f2ec6" }
 "@chrismichaelps/pudu-lang-mediator" = "^0.1.0"
 "@chrismichaelps/pudu-lang-log" = "^0.1.0"
 "@chrismichaelps/pudu-lang-validator" = "^0.1.1"
