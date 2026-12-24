@@ -1,0 +1,50 @@
+.puda {
+  padding: 40px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #07142f 34%, rgba(7, 20, 47, 0) 78%), #07142f url("art/puda.svg") no-repeat right center / auto 100%;
+}
+.puda-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+.puda-mark {
+  width: 34px;
+  height: 36px;
+}
+.puda-kind {
+  margin-left: -4px;
+  color: var(--muted);
+  font-weight: 300;
+}
+.puda h2 {
+  max-width: 13em;
+  margin: 32px 0 0;
+  font-size: clamp(1.875rem, 4vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -.02em;
+}
+.puda-lead {
+  max-width: 25em;
+  margin: 14px 0 0;
+  font-size: 1.25rem;
+  line-height: 1.5;
+}
+.puda .button-large:not(.button-light) {
+  background: #07142f;
+}
+@media (max-width: 760px) {
+  .puda {
+    padding: 28px 20px;
+    background: linear-gradient(#07142f 45%, rgba(7, 20, 47, .55)), #07142f url("art/puda.svg") no-repeat right bottom / auto 60%;
+  }
+  .puda h2 {
+    margin-top: 22px;
+  }
+  .puda-lead {
+    font-size: 1.0625rem;
+  }
+}

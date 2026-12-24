@@ -6,7 +6,6 @@ import Std.Json as Json
 import Std.Option as Option
 import Std.Url as Url
 import Domain.Entry as Domain
-import Seo as Seo
 import Service.PackageSearch as PackageSearch
 import Service.Packages as Packages
 import View.Packages.Frame as Frame
@@ -67,7 +66,7 @@ fn libraryEntry(hit: &PackageSearch.LibraryHit) -> Json.Json {
       ("kind", text(hit.entry.kind)),
       ("mark", text(Frame.kindMark(hit.entry.kind))),
       ("signature", text(hit.entry.signature)),
-      ("href", text(Seo.symbolPath(&hit.entry)))
+      ("href", text(Domain.path(&hit.entry)))
     ])
 }
 

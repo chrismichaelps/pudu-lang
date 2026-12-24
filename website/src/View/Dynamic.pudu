@@ -3,62 +3,74 @@ module View.Dynamic
 import Std.Html.Build as H
 import Std.Html as Html
 import Domain.Entry as Domain
-import Seo as Seo
 import Service.Search as Search
+import View.Banner as Banner
+import View.Finder as Finder
 import View.Layout as Layout
 import View.MarkdownInline as Inline
-import View.Pudu as Pudu
 
 /// Ranked search results shared by local and serverless routes.
 export fn results(siteUrl: Str, search: &Search.Index, query: Str) -> Html.Html {
-  let hits = Search.ranked(search, query, 200)
-  var rows: Array[H.Node] = []
-  for hit in hits { rows = rows.push(resultRow(&hit)) }
-  let heading = if query.trim().isEmpty() { "Search Pudu" } else { "Results for “" + query + "”" }
-  let body = H.div().holding([
-      Layout.banner("page-banner", "API search", heading, show(hits.length()) + " matching declarations", [Layout.searchForm(query, "banner-search")]),
-      H.p().class("query-help").says("Use module:Std.List, kind:fn, or is:exact. Put a Pudu type after ::."),
-      H.ul().class("results").holding(rows)
-    ]).html()
-  Layout.page(siteUrl, heading, "Search results from the Pudu public API catalogue.", "/search", false, None, body)
+  let hits = Search.ranked(search, query, SHOWN)
+  let asked = !query.trim().isEmpty()
+  let heading = if asked { "Results for “" + query + "”" } else { "Search Pudu" }
+  let lead = if asked { counted(hits.length()) } else { "Find a declaration by its name, or by the types it takes and gives back." }
+  let listed = if hits.isEmpty() { H.section().class("results-start").holding([
+        H.h2().says(if asked { "Nothing matches that yet" } else { "Try one of these" }),
+        Finder.suggestions()
+      ]) } else { H.ul().class("results").holding(hits.map(|hit: Domain.Hit| resultRow(&hit))) }
+  let shown = Layout.unlisted(heading, "Search results from the Pudu public API catalogue.", "/search")
+  Layout.page(siteUrl, &Layout.Page {
+      ..shown,
+      banner: Banner.banner(Banner.Plain, "API search", heading, lead, [
+          Finder.form(query),
+          H.p().class("query-help").holding([H.span().says("Narrow it with "), H.code().says("module:Std.List"), H.span().says(", "), H.code().says("kind:fn"), H.span().says(", or "), H.code().says("is:exact"), H.span().says(".")])
+        ]),
+      content: listed
+    })
+}
+
+/// The most declarations one page of results lists.
+const SHOWN: Int = 200
+
+fn counted(found: Int) -> Str {
+  if found == 1 { return "1 matching declaration" }
+  if found == SHOWN { "The closest " + show(SHOWN) + " declarations" } else { show(found) + " matching declarations" }
 }
 
 /// The page answering a request whose input was refused: what was wrong, and
 /// nothing the reader sent echoed back beyond the names of its fields.
 export fn invalid(siteUrl: Str, path: Str, problems: &Array[Str]) -> Html.Html {
-  Layout.page(siteUrl, "Bad request", "The request could not be answered as sent.", path, false, None, H.article().class("doc").holding([
-        Pudu.around(Pudu.SHY, true, Layout.banner("page-banner", "400", "That request could not be answered.", "Something in it was longer than this site reads.", [])),
-        H.ul().holding(problems.map(|problem: Str| H.li().says(problem))),
-        H.p().holding([H.a().href("/").says("Return to search")])
-      ]).html())
+  let shown = Layout.unlisted("Bad request", "The request could not be answered as sent.", path)
+  Layout.page(siteUrl, &Layout.Page {
+      ..shown,
+      banner: Banner.banner(Banner.Plain, "400", "That request could not be answered.", "Something in it was longer than this site reads.", [wayBack()]),
+      content: H.ul().class("doc").holding(problems.map(|problem: Str| H.li().says(problem)))
+    })
 }
 
 /// A page saying the site failed, naming nothing of how.
 export fn failed(siteUrl: Str, path: Str) -> Html.Html {
-  Layout.page(siteUrl, "Something went wrong", "The site could not answer this request.", path, false, None, H.article().class("doc").holding([
-        Pudu.around(Pudu.SHY, true, Layout.banner("page-banner", "500", "Something went wrong.", "The site could not answer this request. Try again in a moment.", [])),
-        H.p().holding([H.a().href("/").says("Return to search")])
-      ]).html())
+  let shown = Layout.unlisted("Something went wrong", "The site could not answer this request.", path)
+  Layout.page(siteUrl, &Layout.Page{..shown, banner: Banner.banner(Banner.Plain, "500", "Something went wrong.", "The site could not answer this request. Try again in a moment.", [wayBack()])})
 }
 
 /// The shared dynamic fallback page.
 export fn missing(siteUrl: Str, path: Str) -> Html.Html {
-  Layout.page(siteUrl, "Not found", "The requested Pudu page does not exist.", path, false, None, H.article().class("doc").holding([
-        Pudu.around(Pudu.SHY, true, Layout.banner("page-banner", "404", "That page is not here.", "No page matches " + path + ".", [])),
-        H.p().holding([H.a().href("/").says("Return to search")])
-      ]).html())
+  let shown = Layout.unlisted("Not found", "The requested Pudu page does not exist.", path)
+  Layout.page(siteUrl, &Layout.Page{..shown, banner: Banner.banner(Banner.Plain, "404", "That page is not here.", "No page matches " + path + ". Check the address, or search for what you need.", [wayBack()])})
+}
+
+fn wayBack() -> H.Node {
+  H.p().class("hero-actions").holding([H.a().class("button button-primary").href("/").says("Go home"), H.a().class("button").href("/search").says("Search the API")])
 }
 
 fn resultRow(hit: &Domain.Hit) -> H.Node {
   let entry = hit.entry
   H.li().class("result").holding([
-      H.a().class("result-name").href(symbolPath(&entry)).says(Domain.qualifiedName(&entry)),
+      H.a().class("result-name").href(Domain.path(&entry)).says(Domain.qualifiedName(&entry)),
       H.code().class("signature").says(entry.signature),
       H.p().class("summary").holding(Inline.render(Domain.summary(&entry))),
       H.div().class("meta").says(entry.kind + " · " + entry.moduleName)
     ])
-}
-
-fn symbolPath(entry: &Domain.Entry) -> Str {
-  Seo.symbolPath(entry)
 }
