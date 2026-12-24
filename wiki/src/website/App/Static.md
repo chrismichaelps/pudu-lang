@@ -9,7 +9,7 @@ aliases: [website App Static]
 
 The complete site's application: [[website Site]], the mediator built over it once, its kinds, and its
 logger. `assemble` registers [[website App Pipeline]], [[website App Playground]], and one handler per
-page kind, each calling the same service and view the router used to call directly; a build problem is
+page kind, each calling the same service and view; a build problem is
 answered as `ApplicationInvalid` and stops startup. [[website Main]], [[website Platform Render]],
 [[website Prerender]], and the suites serve this value through [[website Web Routes]].
 

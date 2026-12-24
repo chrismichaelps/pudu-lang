@@ -9,34 +9,36 @@ import Domain.Playground as Play
 /// One format for three readers: the website asking a runner, the runner
 /// answering it, and the page's script asking the website. A request is
 /// `{"source": "...", "action": "run"}`, where `action` is `run`, `format`,
-/// or `native` and is `run` when left out. An answer always carries
+/// or `native` and is `run` when left out, and `arguments` may hold a line of
+/// program arguments. An answer always carries
 /// `outcome`, one of
 /// `finished`, `timedOut`, `formatted`, `refused`, or `unavailable`; the first
 /// two carry the run's `status`, `output`, `errors`, `millis`, and
 /// `truncated`, `formatted` carries the formatted `source`, and the last two
 /// carry a `reason`.
 
+/// What a request asks: a program, what to do with it, and the line of
+/// arguments it is run with.
+export type Asked = { source: Str, action: Play.Action, arguments: Str }
+
 /// The body that asks for something to be done with a program.
-export fn request(source: Str, action: &Play.Action) -> Str {
-  Json.encode(&Json.object(&[("source", Json.Text(source)), ("action", Json.Text(Play.actionName(action)))]))
+export fn request(asked: &Asked) -> Str {
+  Json.encode(&Json.object(&[("source", Json.Text(asked.source)), ("action", Json.Text(Play.actionName(&asked.action))), ("arguments", Json.Text(asked.arguments))]))
 }
 
 /// The program a request body carries and what to do with it, when the body
 /// is a request. An action that is not one the playground knows is not one.
-export fn requestOf(body: Str) -> Option[(Str, Play.Action)] {
+export fn requestOf(body: Str) -> Option[Asked] {
   let document = match Json.decode(body) {
     case Ok(value) => value
     case Err(_) => { return None }
   }
   let source = text(&document, "source")?
-  match Json.field(&document, "action") {
-    case None => Some((source, Play.Run))
-    case Some(named) => {
-      let name = Json.asText(&named)?
-      let action = Play.actionFrom(name)?
-      Some((source, action))
-    }
+  let action = match Json.field(&document, "action") {
+    case None => Play.Run
+    case Some(named) => Play.actionFrom(Json.asText(&named)?)?
   }
+  Some(Asked{source: source, action: action, arguments: Option.unwrapOr(text(&document, "arguments"), "")})
 }
 
 /// The body that asks the language server a question about a program.

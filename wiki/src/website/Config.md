@@ -13,6 +13,22 @@ errors.
 
 Resolved Grill Log: malformed values fail startup rather than silently disabling a bound.
 
+## Playground settings
+
+`loadPlayground` reads the runner, token, sandbox script, compiler, library, workspace, isolation
+(`bwrap`, `confined`, or `none`), native offer, memory, source, run, and output limits, the rate limits,
+tracked clients, cache entries, concurrency, and the runner's listen address. `RUNNER_OFF` (`off`) is the
+default runner; `RUNNER_LOCAL` (`local`) runs programs in the site's own process. A runner that is an
+address must have `PUDU_PLAYGROUND_TOKEN` set.
+
+`loadServing` is the variant the serverless function uses. A playground that cannot be configured is
+switched off with `switchedOff` and its reason returned beside the settings, so search still serves.
+`switchedOff` is also the default playground: runner off, `bwrap` isolation, examples read from
+`PUDU_PLAYGROUND_EXAMPLES`.
+
+Each whole-number setting is listed once with its default and bounds, in `SITE_NUMBERS` and
+`PLAYGROUND_NUMBERS`, and one rule is built from each row.
+
 ## Every wrong setting at once
 
 Settings are read as written and checked by `pudu-lang-validator` rules — whole numbers within their

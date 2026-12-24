@@ -5,6 +5,21 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Website redesign
+
+- The home page banner holds the name, a short lead, the release, and one action, on the `Field` pattern: a grid of blue tiles that a diagonal wave crosses every nine seconds. [[website Art Motif]] computes the tiles at compile time and writes them as `art/field.svg` and `art/panel.svg`. The wave is an animation declared only for readers without a reduced-motion preference, so those readers see the still pattern.
+- Animated tile pattern: dark containers (the banner and the tiled panels) share the one `art/panel.svg` ground, with a gradient that keeps their text legible. [[website Art Mark]] holds the logo's outlines and [[website Art Icon]] seventeen line icons.
+- Multiplatform page at `/multiplatform` ([[website View Multiplatform]]): a choice of how much to share and a choice of where to run, each a group of radio buttons with no script; a sample program with its phone drawing ([[website Art Device]]); a terminal window of the commands; and questions in disclosure elements.
+- Playground layout ([[website View Playground]]): a toolbar over the editor and output panes, with a program arguments field of up to 1000 characters. The arguments travel with the request, into the share link, and into the sandbox, where they follow `--` for `run`.
+- Assets are versioned by content: [[website Service Assets]] joins and compacts the layered stylesheets, [[website Web Assets]] serves every asset from one route with plain-name checks, and [[website AssetBuild]] writes the versioned asset folder. Every asset address is immutable and cached for a year.
+- The search dialog ([[website View Finder]], [[website View Suggest]], [[website public finder]]) runs [[website Browser]] in the browser, compiled natively to C11 and then to WebAssembly over [[website browser runtime]] and [[website browser build]].
+- The compact search index is one line per entry with tab-parted fields, headed `PUDU-SEARCH-2` ([[website Service Catalog]]).
+- New shared frame and page parts: [[website View Banner]], [[website View Masthead]], and [[website View Footer]]. The home page carries the runnable examples of [[website View Home Try]].
+- The masthead and footer show the logo in its own colours. The footer holds the project channels, including a link to X ([[website View Channels]]), one row of links, and the licence.
+- The search box hangs under the masthead ([[website View Finder]]). Type is Inter with JetBrains Mono for code, both under the Open Font License, self-hosted and preloaded ([[website public fonts]]).
+- The API reference has a library bar (name, version, search), and a tighter tree: its open branch shows the section's modules and the module's declarations, with a letter mark for each kind ([[website View LibraryNav]], [[website Domain Declaration]]). It keeps tabs for each kind of declaration, bordered rows with painted signatures, and links to the source at the documented version.
+- Static pages, the dynamic function, and the in-browser program share one ranking and one view ([[architecture/WEBSITE]]).
+
 ## Unreleased — Std reading and regex diagnostics (#1279)
 
 - `Std.Time.fromRfc3339` accepts a fraction of a second and an offset, applies the offset and drops digits past the millisecond. Text with a space before or after the timestamp is refused, where it was accepted before; one space may stand in place of the `T`; `-00:00` reads as offset zero; `:60` seconds is accepted as the instant that follows the minute. `toRfc3339` still writes whole seconds, and the new `toRfc3339Millis` always writes three digits. See [[Std Time]] and [[Std Time Format]].

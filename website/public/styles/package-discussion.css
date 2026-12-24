@@ -1,0 +1,223 @@
+.package-discussions {
+  max-width: 920px;
+}
+
+.discussion-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.discussion-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  padding: 14px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.discussion-row-main {
+  min-width: 0;
+}
+
+.discussion-title {
+  color: var(--ink);
+  font-size: 1.02rem;
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.discussion-byline {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: .87rem;
+}
+
+.discussion-comments {
+  color: var(--faint);
+  font-size: .86rem;
+  white-space: nowrap;
+}
+
+.discussion-state {
+  --dot: var(--faint);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: .84rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.discussion-state:before {
+  content: "";
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.discussion-state-open {
+  --dot: var(--good);
+}
+
+.discussion-state-merged {
+  --dot: #8250df;
+}
+
+.discussion-state-closed {
+  --dot: var(--faint);
+}
+
+.discussion-state-draft {
+  --dot: transparent;
+}
+
+.discussion-state-draft:before {
+  border: 1.5px dashed var(--faint);
+}
+
+.discussion-row .discussion-state {
+  margin-top: 6px;
+  font-size: 0;
+}
+
+.discussion-row .discussion-state:before {
+  width: 11px;
+  height: 11px;
+}
+
+.discussion-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.discussion-labels li {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: .76rem;
+  font-weight: 600;
+}
+
+.discussion-github-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 7px 14px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.discussion-history {
+  margin: 22px 0;
+  color: var(--muted);
+}
+
+.discussion-detail .discussion-history {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.discussion-back {
+  margin: 0 0 16px;
+}
+
+.discussion-back a {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.discussion-detail-head {
+  margin: 0 0 20px;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.discussion-detail-head h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  line-height: 1.25;
+}
+
+.discussion-number {
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.discussion-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 10px 0 0;
+}
+
+.discussion-status-line .discussion-state {
+  padding: 3px 10px 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.discussion-post {
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.discussion-post-head {
+  margin: 0;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.discussion-post-head strong {
+  color: var(--ink);
+}
+
+.discussion-post .discussion-body {
+  max-width: none;
+  min-height: 0;
+  padding: 18px 22px;
+}
+
+.discussion-post .discussion-body > :first-child {
+  margin-top: 0;
+}
+
+.discussion-post .discussion-body > :last-child {
+  margin-bottom: 0;
+}
+
+.discussion-row:hover {
+  background: var(--paper);
+}
+
+.discussion-title:hover {
+  color: var(--accent-text);
+}
+
+.discussion-github-action:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}

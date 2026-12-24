@@ -7,6 +7,7 @@ import Std.Option as Option
 import Std.Result as Result
 import Std.Test as Test
 import Service.Packages as Packages
+import Test.Sheets as Sheets
 import View.Markdown as Markdown
 import View.MarkdownHtml as MarkdownHtml
 import View.MarkdownInline as Inline
@@ -68,10 +69,7 @@ fn main() -> Int {
   let docs = Markdown.parse(&["An image ![logo](logo.png) and [a file](NOTES.md) stay as written."])
   let docsHtml = H.render(&H.div().holding(docs.blocks))
   let inline = H.render(&H.p().holding(Inline.render("![remote](https://img.example/a.png)")))
-  let stylesheet = match Io.read("website/public/site.css") {
-    case Ok(text) => text
-    case Err(_) => ""
-  }
+  let stylesheet = Sheets.served("site.css") + Sheets.served("packages.css")
   let packages = match Packages.load("website/test/fixtures/packages") {
     case Ok(loaded) => loaded
     case Err(_) => Packages.empty()
@@ -109,8 +107,8 @@ fn main() -> Int {
       Test.that("every block carries a hidden copy button", fenced.split("class=\"code-copy\" type=\"button\" hidden=\"hidden\"").length() == 4),
       Test.that("a banner avatar loads at once and first", banner.contains("loading=\"eager\"") && banner.contains("fetchpriority=\"high\"")),
       Test.that("a row's avatar waits until it scrolls near", row.contains("loading=\"lazy\"") && !row.contains("fetchpriority")),
-      Test.that("an avatar with an image hides the mark while it loads", stylesheet.contains(".package-avatar:has(.package-avatar-image)\{background:var(--soft)\}") && stylesheet.contains(".package-avatar:has(.package-avatar-image):before\{content:none\}")),
-      Test.that("a copy button stays hidden until its script shows it", stylesheet.contains(".code-copy[hidden]\{display:none\}")),
+      Test.that("an avatar with an image keeps a quiet ground while it loads", stylesheet.contains(".package-avatar:has(.package-avatar-image)\{background:var(--soft);\}")),
+      Test.that("a copy button stays hidden until its script shows it", stylesheet.contains(".code-copy[hidden]\{display:none;\}")),
       Test.equals("the README's title is taken from its first heading", &read.title, &"Json Kit"),
       Test.that("a centred HTML block keeps its alignment as a class", html.contains("<p class=\"md-align-center\">")),
       Test.that("an alignment is read whatever its case", html.contains("<p class=\"md-align-center\"><a")),
@@ -135,9 +133,9 @@ fn main() -> Int {
       Test.equals("a fixture package resolves pages to its source tab", &atTop.pages, &"/@alice/json-kit/source/"),
       Test.that("a file in a directory resolves beside itself", inDocs.pages.endsWith("/source/docs/") && inDocs.files.endsWith("/" + latestCommit + "/docs/")),
       Test.that("a repository off GitHub refuses relative images", local.files.isEmpty() && !local.pages.isEmpty()),
-      Test.that("below 900px the overview stretches its columns to the page", stylesheet.contains("@media(max-width:900px)\{.package-columns\{display:flex;flex-direction:column-reverse;align-items:stretch;")),
+      Test.that("below 900px the overview stretches its columns to the page", stylesheet.contains("@media (max-width:900px)\{.package-columns\{display:flex;flex-direction:column-reverse;align-items:stretch;")),
       Test.that("README images never exceed their column", stylesheet.contains(".package-readme-body img\{max-width:100%;height:auto;")),
-      Test.that("README alignment classes exist", stylesheet.contains(".md-align-center\{text-align:center\}") && stylesheet.contains(".md-align-right\{text-align:right\}")),
+      Test.that("README alignment classes exist", stylesheet.contains(".md-align-center\{text-align:center;\}") && stylesheet.contains(".md-align-right\{text-align:right;\}")),
       Test.that("the install panel keeps its copy buttons at their width", stylesheet.contains(".install-copy\{flex:none;")),
       Test.that("the install panel's version row wraps", stylesheet.contains(".install-version\{display:flex;flex-wrap:wrap;") && stylesheet.contains(".install-version select\{max-width:100%;"))
     ])

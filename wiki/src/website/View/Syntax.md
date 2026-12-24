@@ -26,7 +26,7 @@ command (a line's first word, or the first after `|`, `||`, `&&`, `;`, or `(`) a
 Every run becomes a text node or a `span` holding one, through `Std.Html.Build`, so nothing a block
 says can become markup.
 
-See [[website View Markdown]] · [[website stylesheet]].
+See [[website View Markdown]] · [[website public styles]].
 
 ## Grill Log
 
@@ -38,7 +38,7 @@ See [[website View Markdown]] · [[website stylesheet]].
   `website/scripts/syntax-parity.test.mjs` checks the playground's, so a change to either fails
   until the fixture is updated deliberately.
 - **Q:** Why not reuse [[website View Packages Highlight]]? **A:** It colours package source with
-  its own palette and fewer kinds; the documentation promises the playground's look.
+  its own colours and fewer kinds; the documentation promises the playground's look.
 
 ## Referenced by
 

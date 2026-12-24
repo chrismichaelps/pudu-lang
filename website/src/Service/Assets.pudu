@@ -1,0 +1,189 @@
+module Service.Assets
+
+import Std.Char as Chars
+import Std.Fs as Fs
+import Std.Io as Io
+import Std.Option as Option
+import Std.Order {Ord}
+import Std.Path as Path
+import Std.Result as Result
+import Std.Show {Show}
+import Art.Motif as Motif
+
+/// One file a page fetches, as it is served: comments and indentation are gone
+/// from a stylesheet, and comments from a script.
+export type Asset = { mediaType: Str, content: Bytes }
+
+/// A stylesheet: one that every page loads, and one for each family of pages
+/// with rules nothing else needs.
+export type SheetKind = Common | Home | Packages | Playground | Download | Multiplatform derives Show, Ord
+
+/// A sheet's served name, and the layers it is joined from in order.
+type Sheet = { name: Str, layers: Array[Str] }
+
+/// The version a site serves while it runs from its sources. Its files are
+/// checked again on every load.
+export const LOCAL_VERSION: Str = "local"
+
+/// What a page writes where the version belongs. The version is known only
+/// where a response leaves the site, so no view names one.
+const PENDING: Str = "/assets/@version/"
+
+const PUBLIC: Str = "website/public"
+const SCRIPTS_AND_IMAGES: Str = "website/public/assets"
+const STYLES: Str = "website/public/styles"
+/// Where `website/browser/build.sh` leaves the search program and its catalogue.
+const PROGRAMS: Str = "website/browser/.build"
+
+/// Files at an address other sites and saved links know. They keep that
+/// address in every version.
+const FIXED: Set[Str] = setOf(["pudu-lang-icon-48.png", "pudu-lang-icon-96.png", "pudu-lang-icon-192.png", "pudu-lang-icon-512.png", "apple-touch-icon.png", "pudu-lang-social.png"])
+
+/// Files served from the root of the site.
+const ROOT: Set[Str] = setOf(["favicon.ico", "site.webmanifest"])
+
+/// The files `website/browser/build.sh` makes.
+const BUILT: Set[Str] = setOf(["search.wasm", "search-index.txt"])
+
+/// The media type of every kind of file the site serves, by extension.
+const MEDIA_TYPES: Map[Str, Str] = mapOf([
+    ("css", "text/css; charset=utf-8"),
+    ("js", "text/javascript; charset=utf-8"),
+    ("svg", "image/svg+xml"),
+    ("png", "image/png"),
+    ("webp", "image/webp"),
+    ("woff2", "font/woff2"),
+    ("ico", "image/x-icon"),
+    ("webmanifest", "application/manifest+json"),
+    ("wasm", "application/wasm"),
+    ("txt", "text/plain; charset=utf-8")
+  ])
+
+/// Every sheet, held ready.
+const SHEETS: Map[SheetKind, Sheet] = mapOf([
+    (Common, Sheet{name: "site.css", layers: ["tokens", "base", "controls", "frame", "banner", "finder", "code", "document", "docs", "reference", "library"]}),
+    (Home, Sheet{name: "home.css", layers: ["home", "try"]}),
+    (Packages, Sheet{name: "packages.css", layers: ["package-search", "package-list", "package-project", "package-source", "package-tabs", "package-suggest", "package-discussion"]}),
+    (Playground, Sheet{name: "playground.css", layers: ["workspace", "playground", "editor"]}),
+    (Download, Sheet{name: "download.css", layers: ["download"]}),
+    (Multiplatform, Sheet{name: "multiplatform.css", layers: ["multiplatform"]})
+  ])
+
+/// Every sheet, in the order their files are written.
+const SHEET_KINDS: Array[SheetKind] = [Common, Home, Packages, Playground, Download, Multiplatform]
+
+/// The address of an asset as a view writes it.
+export fn path(name: Str) -> Str { PENDING + name }
+
+/// The address of a stylesheet as a view writes it.
+export fn sheetPath(kind: SheetKind) -> Str {
+  match SHEETS.get(kind) {
+    case Some(sheet) => path(sheet.name)
+    case None => ""
+  }
+}
+
+/// Markup with every pending address given its version.
+export fn versioned(markup: Str, version: Str) -> Str { markup.replace(PENDING, "/assets/" + version + "/") }
+
+/// An asset by its name below the version, or nothing when there is none.
+export fn read(name: Str) -> Option[Asset] {
+  if !isName(name) { return None }
+  if name.startsWith("art/") { return drawing(name) }
+  if let Some(layers) = layersOf(name) { return styles(&layers) }
+  if BUILT.contains(name) { return file(PROGRAMS + "/" + name) }
+  if FIXED.contains(name) { return None }
+  file(SCRIPTS_AND_IMAGES + "/" + name)
+}
+
+/// A file with an address of its own outside every version.
+export fn fixed(name: Str) -> Option[Asset] { if FIXED.contains(name) { file(SCRIPTS_AND_IMAGES + "/" + name) } else { None } }
+
+/// A file served from the root of the site.
+export fn root(name: Str) -> Option[Asset] { if ROOT.contains(name) { file(PUBLIC + "/" + name) } else { None } }
+
+/// The names of every asset that belongs to a version, in a fixed order.
+export fn names() -> Result[Array[Str], Fs.FsError] {
+  var found = SHEET_KINDS.map(sheetName).concat(Motif.KINDS.map(|kind: Motif.MotifKind| "art/" + Motif.motifOf(kind).name + ".svg"))
+  for name in BUILT.toArray() { found = found.push(name) }
+  for entry in Fs.walkDir(SCRIPTS_AND_IMAGES, -1)? {
+    let name = entry.path.drop(SCRIPTS_AND_IMAGES.length() + 1)
+    if !entry.isDirectory && isName(name) && !FIXED.contains(name) { found = found.push(name) }
+  }
+  Ok(found)
+}
+
+/// The names of the files with a fixed address: below `assets`, then at the root.
+export fn fixedNames() -> (Array[Str], Array[Str]) { (FIXED.toArray(), ROOT.toArray()) }
+
+fn sheetName(kind: SheetKind) -> Str {
+  match SHEETS.get(kind) {
+    case Some(sheet) => sheet.name
+    case None => ""
+  }
+}
+
+fn layersOf(name: Str) -> Option[Array[Str]] {
+  for kind in SHEET_KINDS {
+    if let Some(sheet) = SHEETS.get(kind) { if sheet.name == name { return Some(sheet.layers) } }
+  }
+  None
+}
+
+/// Whether a name stays inside the assets: every segment is written with
+/// letters, digits, dashes, underscores, and dots, and none starts with a dot.
+fn isName(name: Str) -> Bool {
+  for segment in name.split("/") {
+    if segment.isEmpty() || segment.startsWith(".") { return false }
+    for character in segment.chars() {
+      if !(Chars.isAlphanumeric(character) || character == '-' || character == '_' || character == '.') { return false }
+    }
+  }
+  true
+}
+
+fn mediaTypeOf(name: Str) -> Option[Str] { MEDIA_TYPES.get(Path.extensionOf(name)?) }
+
+fn drawing(name: Str) -> Option[Asset] {
+  for kind in Motif.KINDS {
+    let motif = Motif.motifOf(kind)
+    if name == "art/" + motif.name + ".svg" { return Some(textAsset(name, Motif.svg(&motif))) }
+  }
+  None
+}
+
+fn file(source: Str) -> Option[Asset] {
+  let mediaType = mediaTypeOf(source)?
+  if source.endsWith(".js") { return Some(textAsset(source, scriptOf(&Result.ok(Io.read(source))?))) }
+  Some(Asset{mediaType: mediaType, content: Result.ok(Io.readAllBytes(source))?})
+}
+
+fn textAsset(name: Str, content: Str) -> Asset {
+  Asset{mediaType: Option.unwrapOr(mediaTypeOf(name), ""), content: content.toBytes()}
+}
+
+/// The layers of a sheet joined into one, or nothing when one is missing.
+fn styles(layers: &Array[Str]) -> Option[Asset] {
+  var joined = ""
+  for layer in layers { joined = joined + compacted(&Result.ok(Io.read(STYLES + "/" + layer + ".css"))?) }
+  Some(textAsset("site.css", joined))
+}
+
+/// A stylesheet without its comments, indentation, and line breaks. A comment
+/// has its lines to itself, and a value never holds two spaces.
+fn compacted(source: &Str) -> Str {
+  var kept: Array[Str] = []
+  var commented = false
+  for written in source.split("\n") {
+    let line = written.trim()
+    if line.startsWith("/*") { commented = true }
+    if !commented && !line.isEmpty() {
+      kept = kept.push(line.replace(": ", ":").replace(", ", ",").replace(" \{", "\{") + (if line.endsWith(",") || line.endsWith("\{") || line.endsWith("\}") || line.endsWith(";") { "" } else { " " }))
+    }
+    if line.endsWith("*/") { commented = false }
+  }
+  kept.join("")
+}
+
+/// A script without the lines that are only a comment.
+fn scriptOf(source: &Str) -> Str { source.split("\n").filter(|line: Str| !line.trim().isEmpty() && !line.trim().startsWith("//")).join("\n") }

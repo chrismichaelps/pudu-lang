@@ -5,16 +5,22 @@ tags: [website, source, moc]
 ---
 # Website source
 
-[[website Main]] · [[website Function]] · [[website Site]] · [[website Edge]] · [[website Prerender]] · [[website Platform Render]] · [[website Web Routes]] · [[website Web Dynamic]] · [[website Web PackagePages]] · [[website Web LiveReload]] · [[website Web Access]] · [[website Web Answers]] ·
+[[website Main]] · [[website Function]] · [[website Site]] · [[website Edge]] · [[website Prerender]] · [[website Platform Render]] · [[website Web Routes]] · [[website Web Dynamic]] · [[website Web PackagePages]] · [[website Web LiveReload]] · [[website Web Assets]] · [[website Web Access]] · [[website Web Answers]] ·
 [[website App Static]] · [[website App Dynamic]] · [[website App Messages]] · [[website App Rules]] · [[website App Pipeline]] · [[website App Playground]] · [[website App Logging]] ·
-[[website View Layout]] · [[website View Home]] · [[website View Dynamic]] · [[website View Documentation]] · [[website View Document]] · [[website View About]] · [[website View Donation]] ·
-[[website View Docs]] · [[website View Download]] · [[website View Releases]] · [[website View Markdown]] · [[website View MarkdownInline]] · [[website View MarkdownHtml]] · [[website View Syntax]] · [[website View Pudu]] ·
+[[website View Layout]] · [[website View Masthead]] · [[website View SectionBar]] · [[website View Channels]] · [[website View Footer]] · [[website View Banner]] · [[website View Finder]] · [[website View Suggest]] · [[website View Home]] · [[website View Home Try]] · [[website View Dynamic]] · [[website View Documentation]] · [[website View Document]] · [[website View About]] · [[website View Donation]] · [[website View Multiplatform]] ·
+[[website View Docs]] · [[website View Download]] · [[website View Releases]] · [[website View Markdown]] · [[website View MarkdownInline]] · [[website View MarkdownHtml]] · [[website View Syntax]] ·
 [[website View Packages Catalog]] · [[website View Packages Frame]] · [[website View Packages Project]] · [[website View Packages Source]] · [[website View Packages Reference]] · [[website View Packages Discussion]] · [[website View Packages State]] · [[website View Packages Highlight]] · [[website View Packages Suggest]] ·
-[[website Service Catalog]] · [[website Service Search]] · [[website Service Docs]] · [[website Domain Entry]] · [[website Domain Search]] · [[website Domain Library]] · [[website Domain Declarations]] ·
+[[website Service Catalog]] · [[website Service Assets]] · [[website Service Search]] · [[website Service Docs]] · [[website Domain Entry]] · [[website Domain Search]] · [[website Domain Library]] · [[website Domain Declarations]] ·
 [[website Service Packages]] · [[website Service PackageSearch]] · [[website Service LivePackages]] · [[website Service LiveSource]] · [[website Service LiveIndex]] · [[website Service LiveRelease]] · [[website Service LiveJson]] · [[website Service LiveDiscussions]] · [[website Service LiveFiles]] ·
 [[website Search Index]] · [[website Seo]] · [[website Config]] · [[website Constants]] · [[website Error]]
 
-Visual system: [[website stylesheet]]. Content: [[website documentation pages]]. Download controls: [[Download platform script]]. Mascot: [[Pudu mascot script]]. Package controls: [[Package install controls]] · [[Package list pagination]] · [[Package live search]] · [[Package featured hydration]] · [[Package source navigation]] · [[Package avatar fallback]] · [[Package file icons]].
+Art layer: [[website Art Mark]] · [[website Art Motif]] · [[website Art Icon]] · [[website Art Device]].
+
+Additional source: [[website Domain Declaration]] · [[website Domain Article]] · [[website Domain ProjectTab]] · [[website Service Articles]] · [[website View LibraryNav]] · [[website View Tone]] · [[website test Presentation]] · [[website test Sheets]].
+
+Build and browser: [[website AssetBuild]] · [[website Browser]] · [[website browser runtime]] · [[website browser build]].
+
+Visual system: [[website public styles]]. Content: [[website documentation pages]]. Download controls: [[Download platform script]]. Fonts: [[website public fonts]]. Search dialog: [[website public finder]]. Home script: [[website public home]]. Package controls: [[Package install controls]] · [[Package list pagination]] · [[Package live search]] · [[Package featured hydration]] · [[Package source navigation]] · [[Package avatar fallback]] · [[Package file icons]].
 
 Live package source selection and public declaration search: [[website Service LiveFiles]] · [[website Service LivePackages]] · [[website Service PackageSearch]].
 
@@ -146,32 +152,12 @@ All modules follow [[architecture/WEBSITE]].
 - [[Playground Text Scan]]
 - [[Playground Syntax Colouring]]
 
-### website/public/assets/pudu/art
+### website/public/assets/search and public modules
 
-- [[Pudu Drawing]]
-
-### website/public/assets/pudu/config
-
-- [[Pudu Mascot Constants]]
-
-### website/public/assets/pudu/modes
-
-- [[Pudu Ask Mode]]
-- [[Pudu Blinking]]
-- [[Pudu Fawn Mode]]
-- [[Pudu Roam Mode]]
-- [[Pudu Shy Mode]]
-
-### website/public/assets/pudu/motion
-
-- [[Pudu Moves]]
-- [[Pudu Timing]]
-
-### website/public/assets/pudu/stage
-
-- [[Pudu Herd]]
-- [[Pudu Place]]
-- [[Pudu Visibility]]
+- [[website public finder]]
+- [[website public fonts]]
+- [[website public assets docs tree]]
+- [[website public home]]
 
 ### website/scripts
 

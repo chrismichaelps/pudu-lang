@@ -1,0 +1,131 @@
+@font-face {
+  font-family: Inter;
+  src: url("fonts/Inter.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/JetBrainsMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+/* A face every machine has, stretched to Inter's measure, so nothing moves when Inter arrives. */
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial"), local("ArialMT"), local("Helvetica"), local("Roboto");
+  size-adjust: 107.12%;
+  ascent-override: 90.44%;
+  descent-override: 22.52%;
+  line-gap-override: 0%;
+}
+:root {
+  color-scheme: light;
+  --page: #fff;
+  --surface: #fff;
+  --paper: #f7f7f8;
+  --soft: #f1f1f3;
+  --code: #f4f4f4;
+  --ink: #19191c;
+  --muted: #5e5e60;
+  --faint: #6e6e71;
+  --line: #dcdcde;
+  --line-strong: #b9b9bd;
+  --accent: #4059dd;
+  --accent-hover: #3048c4;
+  --accent-text: #3a52d4;
+  --accent-soft: #e8ecfd;
+  --focus-ring: rgba(64, 89, 221, .28);
+  --good: #1a7443;
+  --bad: #b3261e;
+  --bad-soft: #fdeeed;
+  --warn: #855600;
+  --warn-soft: #fdf5e2;
+  --tone-0: #3a52d4;
+  --tone-0-soft: #e8ecfd;
+  --tone-1: #8a5000;
+  --tone-1-soft: #fbf0dc;
+  --tone-2: #b02a4c;
+  --tone-2-soft: #fbe9ee;
+  --tone-3: #1a7443;
+  --tone-3-soft: #e3f4ea;
+  --tok-keyword: #1f3fc4;
+  --tok-literal: #8a5000;
+  --tok-string: #1a7443;
+  --tok-escape: #0b6b78;
+  --tok-comment: #6e6e72;
+  --tok-type: #7a2fb0;
+  --tok-constant: #9a2352;
+  --tok-function: #0f5c8f;
+  --tok-operator: #55555a;
+  --stage: #000;
+  --bar: #27282c;
+  --lift: 0 12px 32px rgba(0, 0, 0, .18);
+  --sans: Inter, "Inter Fallback", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --max: 1200px;
+  --gutter: 32px;
+  --round: 8px;
+}
+/* The same names on a dark ground, for whatever is set inside one. */
+.on-dark {
+  color-scheme: dark;
+  --page: #19191c;
+  --surface: #27282c;
+  --paper: #212226;
+  --soft: #303136;
+  --code: #1e1f23;
+  --ink: #fff;
+  --muted: #b4b4b8;
+  --faint: #929298;
+  --line: #3a3b40;
+  --line-strong: #5a5b61;
+  --accent-text: #9db1ff;
+  --accent-soft: #262f5c;
+  --focus-ring: rgba(157, 177, 255, .4);
+  --good: #7fd6a2;
+  --bad: #ff9c94;
+  --bad-soft: #3d2222;
+  --warn: #f0c36a;
+  --warn-soft: #362d1b;
+  --tone-0: #9db1ff;
+  --tone-0-soft: #262f5c;
+  --tone-1: #f0c36a;
+  --tone-1-soft: #3b301a;
+  --tone-2: #ff9db6;
+  --tone-2-soft: #46232f;
+  --tone-3: #7fd6a2;
+  --tone-3-soft: #1d3a2a;
+  --tok-keyword: #93a9ff;
+  --tok-literal: #f0b775;
+  --tok-string: #8fd3a5;
+  --tok-escape: #7fd0dc;
+  --tok-comment: #8d8d94;
+  --tok-type: #d1a6f5;
+  --tok-constant: #f59ab8;
+  --tok-function: #86c5f0;
+  --tok-operator: #b4b4b8;
+  color: var(--ink);
+}
+@media (max-width: 760px) {
+  :root {
+    --gutter: 18px;
+  }
+}
+/* The colours a note, or a kind of declaration, is marked with. */
+.tone-blue {
+  --tone: var(--tone-0);
+  --tone-soft: var(--tone-0-soft);
+}
+.tone-orange {
+  --tone: var(--tone-1);
+  --tone-soft: var(--tone-1-soft);
+}
+.tone-red {
+  --tone: var(--tone-2);
+  --tone-soft: var(--tone-2-soft);
+}
+.tone-green {
+  --tone: var(--tone-3);
+  --tone-soft: var(--tone-3-soft);
+}

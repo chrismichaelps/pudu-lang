@@ -19,7 +19,9 @@ import View.Document as Document
 import View.Documentation as Documentation
 import View.Donation as Donation
 import View.Download as Download
+import View.Dynamic as DynamicView
 import View.Home as Home
+import View.Multiplatform as Multiplatform
 import View.Packages.Catalog as PackageCatalog
 import View.Packages.Suggest as PackageSuggest
 import View.Releases as ReleasesView
@@ -58,20 +60,21 @@ fn pages(kinds: &Messages.Kinds, site: &Site.Site) -> Array[Registration.Registr
   [
     Registration.handler(&kinds.screen, fn(screen: Messages.Screen, _context: Context.Context) -> Messaging.Outcome[Html.Html, Messages.Problem] {
         Ok(match screen {
-            case Messages.Home => Home.home(siteUrl, &held.catalog, &held.release, &held.packages)
+            case Messages.Home => Home.home(siteUrl, &held.catalog, &held.release, &held.playground.examples)
             case Messages.Modules => Documentation.modules(siteUrl, &held.catalog)
             case Messages.DocsIndex => DocsView.index(siteUrl, &held.docs, held.catalog.languageVersion)
             case Messages.Download => Download.page(siteUrl, &held.release)
             case Messages.Releases => ReleasesView.page(siteUrl, &held.release)
+            case Messages.Multiplatform => Multiplatform.page(siteUrl)
             case Messages.About => About.page(siteUrl)
             case Messages.Donate => Donation.page(siteUrl)
           })
       }),
-    Registration.handler(&kinds.search, |asked: Messages.SearchQuery, _context: Context.Context| Ok(Home.results(siteUrl, &held.search, asked.query))),
+    Registration.handler(&kinds.search, |asked: Messages.SearchQuery, _context: Context.Context| Ok(DynamicView.results(siteUrl, &held.search, asked.query))),
     Registration.handler(&kinds.reference, |asked: Messages.ModuleQuery, _context: Context.Context| found(Documentation.modulePage(siteUrl, &held.catalog, asked.name))),
     Registration.handler(&kinds.symbol, fn(asked: Messages.SymbolQuery, _context: Context.Context) -> Messaging.Outcome[Html.Html, Messages.Problem] {
         let entries = Catalog.findAll(&held.catalog, asked.moduleName, asked.kind, asked.name)
-        if entries.length() == 0 { Messaging.raise(Messages.NotFound) } else { Ok(Documentation.symbols(siteUrl, &entries)) }
+        if entries.length() == 0 { Messaging.raise(Messages.NotFound) } else { Ok(Documentation.symbols(siteUrl, &held.catalog, &entries)) }
       }),
     Registration.handler(&kinds.doc, |asked: Messages.SlugQuery, _context: Context.Context| found(DocsView.page(siteUrl, &held.docs, asked.slug, held.catalog.languageVersion))),
     Registration.handler(&kinds.document, |asked: Messages.SlugQuery, _context: Context.Context| found(Document.page(siteUrl, &held.documents, asked.slug))),

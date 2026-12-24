@@ -23,6 +23,7 @@ import PuduLangLog.Logger as Logger
 import PuduLangLog.Sinks.Memory as Memory
 import PuduLangMediator.Mediator as Mediator
 import PuduLangMediator as Messaging
+import Service.Assets as Assets
 import Service.LivePackages as LivePackages
 import Service.Packages as Packages
 import Service.Playground as Playground
@@ -96,11 +97,12 @@ export fn main() -> Int {
   let accessCount = Memory.withTemplate(&requests, Access.ANSWERED).length()
 
   // The playground's commands audit every run without the reader's address.
-  let ran = Mediator.send(&app.mediator, &app.kinds.run, Messages.RunProgram{source: "module Main", action: Play.Run, reader: "203.0.113.9"})
+  let ran = Mediator.send(&app.mediator, &app.kinds.run, Messages.RunProgram{source: "module Main", action: Play.Run, arguments: "", reader: "203.0.113.9"})
   let audited = wrote(&requests, PlaygroundApp.RAN, "unavailable") && !wrote(&requests, PlaygroundApp.RAN, "203.0.113.9")
 
   // The function's application over the same packages.
   let edge = Edge.Edge {
+    assetVersion: Assets.LOCAL_VERSION,
     siteUrl: site.siteUrl,
     catalog: site.catalog,
     search: site.search,

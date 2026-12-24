@@ -3,6 +3,7 @@ module View.Releases
 import Std.Html.Build as H
 import Std.Html as Html
 import Service.Releases as Releases
+import View.Banner as Banner
 import View.Layout as Layout
 import View.Markdown as Markdown
 
@@ -10,7 +11,6 @@ import View.Markdown as Markdown
 export fn page(siteUrl: Str, release: &Releases.Release) -> Html.Html {
   let read = Markdown.parse(&release.notes)
   let opening = [
-    Layout.banner("page-banner", "Releases", "Release notes", "What each release of Pudu changed. The notes here are the ones the release itself was published with.", []),
     H.div().class("release-header").holding([
         H.h2().class("release-version").says("Pudu " + release.version),
         H.p().class("release-meta").holding(meta(release)),
@@ -21,15 +21,12 @@ export fn page(siteUrl: Str, release: &Releases.Release) -> Html.Html {
       ])
   ]
   let article = H.article().class("doc releases").holding(opening.concat(read.blocks).concat([older(release)]))
-  Layout.page(
-    siteUrl,
-    "Pudu release notes",
-    "What each release of Pudu changed, and what is still missing, from the notes each release was published with.",
-    "/releases",
-    true,
-    None,
-    article.html()
-  )
+  let shown = Layout.listed("Pudu release notes", "What each release of Pudu changed, and what is still missing, from the notes each release was published with.", "/releases")
+  Layout.page(siteUrl, &Layout.Page {
+      ..shown,
+      banner: Banner.banner(Banner.Plain, "", "Release notes", "What each release of Pudu changed. The notes here are the ones the release itself was published with.", []),
+      content: article
+    })
 }
 
 fn meta(release: &Releases.Release) -> Array[H.Node] {

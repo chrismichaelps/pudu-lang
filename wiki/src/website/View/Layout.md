@@ -2,44 +2,56 @@
 type: module
 path: "@root/website/src/View/Layout.pudu"
 fidelity: Active
-tags: [website, view, html]
+tags: [website, view, html, layout]
 aliases: [website View Layout]
 ---
 # Website View Layout
 
-Builds the shared typed-HTML document shell, masthead, search form, navigation, metadata, and footer.
-The document advertises the Pudu "P" mark as its icon at sizes search engines accept: `/favicon.ico`
-(16, 32, and 48 pixels) and PNGs of 48, 96, and 192 pixels, every one a multiple of 48 as Google's
-search results require. It also links a 180-pixel touch icon on white, the web manifest
-`/site.webmanifest` (192 and 512 pixels), and a `theme-color`. Navigation exposes the
-documentation, API, about page, and donation page; the repository remains in the footer without an icon in the
-header. Mobile pages use a native disclosure immediately followed by the same navigation links, while
-desktop pages show the direct link row. The footer names the copyright holder on every page. Static style
-references carry a revision so browser and CDN caches change with this visual system.
-Revision `63` carries the viewport-bounded package topics list; revision `62` introduced the banner-headed, ink-on-soft-blue system: typographic page headers, the package ledger, the
-package search box and its suggestions, two-tone owner marks, native discussions, and data states.
-Every page with a header opens with `banner`, including package search results, owner profiles, and
-project pages. `banner` owns the
-label, one page title, lead, and optional actions or metadata; `page-banner` uses its reading-page
-variant while home and catalogue use the full height.
+Builds the shared document shell: the head, the metadata, the masthead, the section bar, the page's
+banner and content, and the footer. Every page is one `Page` record. Its `title`, `description`, `path`,
+`indexable` flag and structured data go to the head; its `sheets`, `scripts`, `banner`, `frame` and
+`content` go to the body.
 
-Documentation pages and API symbols share the `/docs/` prefix, so the current-page mark is decided by
-depth: `/docs`, `/guide`, and a path one segment below `/docs/` are the documentation; three segments
-below it are a symbol and mark the API link.
+`FrameKind` is closed with two members. `Column` centres the content. `Reference` runs the content from
+the window's edge, with room for the library tree beside it. The class of each frame comes from a const map.
 
-- **Q:** Link the packages from the masthead? **A:** Always, as Packages. _Rationale:_ `/packages` always answers, with an empty state before any package is published.
-- **Q:** Maintain separate heading markup on each public page? **A:** No; share the banner component with a compact variant. _Rationale:_ one title hierarchy and visual language carry through public reading pages.
+`page` builds a document: the skip link, the masthead, the main element holding the section bar, the
+banner, the framed content, then the footer. `workspace` builds a tool page with the masthead and no
+footer. Both load the finder dialog and its script.
 
-Resolved Grill Log: use supplied logos and a white reading surface; keep all request text escaped;
-keep external destinations visible, fixed, and outside request-controlled data.
-Keep one search form in the page body, preserve logical keyboard order, announce the current page, and
-use native disclosure semantics so the mobile menu works without client JavaScript.
+The head links the favicon sizes, the manifest, the theme colour, the common stylesheet and the page's
+own sheets. It preloads the two self-hosted fonts, Inter and JetBrains Mono. Scripts are module scripts,
+loaded in the order the page names them.
+
+## Interface
+
+| Item | Kind | Purpose |
+| --- | --- | --- |
+| `FrameKind` | closed kind | `Column` or `Reference` |
+| `Page` | record | the head and body of one page |
+| `listed` | function | a page search engines may list, with nothing on it |
+| `unlisted` | function | a page search engines are asked to skip |
+| `page` | function | a document with masthead and footer |
+| `workspace` | function | a tool page with masthead only |
+
+## Invariants
+
+- The main element has the id `content`, which the skip link targets.
+- The fonts preloaded are the ones the stylesheet names; no other face is preloaded.
+- The finder script loads on every page, before the page's own scripts.
+- The section bar comes before the banner, so a group's pages sit above the opening.
 
 ## Grill Log
 
-- **Q:** Why are icon sizes multiples of 48 pixels? **A:** Search engine results require them, so the favicon and PNG icons use those sizes.
-- **Q:** How do browsers pick up a new stylesheet after a change? **A:** Static style references carry a revision that changes with the visual system.
+- **Q:** Carry a dark surface to the end of the page? **A:** No. The dark ground belongs to the banner
+  only; the body after it is light. _Rationale:_ a dark band that ran through every section split the
+  page in two. _Rejected:_ a `Stage` frame kind.
+- **Q:** Preload the fonts from each page? **A:** Yes, both faces. _Rationale:_ text is the first thing a
+  reader needs, and the fonts are self-hosted, so the preload stays on the site's own origin.
+
+Resolved Grill Log: one shell builds every page; a frame sets the content's width, and the banner alone
+carries the dark ground.
 
 ## Referenced by
 
-[[website Site]]
+[[website View Masthead]] · [[website View SectionBar]] · [[website View Footer]] · [[website View Banner]] · [[website View Finder]] · [[website Service Assets]] · [[website View Home]] · [[website View Documentation]] · [[website Seo]] · [[src/website/_MOC|Website source]]

@@ -7,41 +7,64 @@ aliases: [Vercel output builder]
 ---
 # Vercel Output Builder
 
-Produces a Build Output API v3 directory (`.vercel/output`) from the public catalogue, an optional package snapshot, a Pudu Lambda
-function, static CSS, Nunito fonts, logos, and canonical HTML pages rendered directly by Pudu. The
-function contains the Lambda-targeted musl runtime and its loader; no JavaScript adapter is included.
-The matching musl `libffi`, `zlib`, `ncursesw`, and `gmp` libraries are copied beside the
-function and named directly by its ELF dependencies.
-The build asks Pudu to derive a compact search index from `website/data/api.json` and packages that
-index for the function. The complete JSON catalogue remains the source for static generation and is
-not parsed during a serverless cold start. The prerender is given `PUDU_DOCS_PATH` beside
-`PUDU_CATALOG_PATH`, both absolute, so the Markdown documentation pages are found wherever the script
-is run from and become static pages; the function never reads them.
-Unless `PUDU_PACKAGES_FROM_GITHUB=0`, the builder snapshots the packages GitHub lists (with `GITHUB_TOKEN` for its rate limit), prerenders their pages, serves `/assets/download/` and `/assets/pudu/` revalidated like the other script folders, copies avatars into static output (served with a one-day cache and a week of stale revalidation, since each build rewrites them), and sends only `packages.json` to the function for package search and suggestions; `/packages/search` and `/packages/suggest` route to the function before the static filesystem. A failed snapshot fails the build. Nested project, source, ticket, and contribution paths rewrite to their static files.
-Numbered package, handle, ticket, and contribution list paths also rewrite to prerendered files.
+Produces a Build Output API v3 directory at `website/.vercel/output`. It requires `PUDU_SITE_URL`, the canonical
+HTTPS origin, and refuses to run without it. It installs the locked website dependencies with
+`pudu install --locked`, so nothing newer than the lock is taken.
 
-Resolved Grill Log: dynamic search reaches the same Pudu ranking and result view as local requests
-and tests through a bounded dynamic router, while canonical pages resolve directly from Vercel's static edge output. The builder refuses
-to package a function unless both the Lambda runtime and its matching musl loader are present.
-It also refuses any missing shared dependency named by the runtime package contract.
-The emitted function uses Vercel's current custom-runtime target, `provided.al2023`.
+The build runs in this order:
+
+1. Checks `PUDU_PLAYGROUND_RUNNER`. It must be `off`, `local`, or an `https://` runner address; the default is
+   `local`. The value is written into the function configuration. The runner's secret is not: it is the project
+   environment variable `PUDU_PLAYGROUND_TOKEN`, read by the function at run time.
+2. Checks the musl Lambda runtime and loader, and the musl `libffi`, `zlib`, `ncursesw`, and `gmp` libraries
+   beside them. A missing file stops the build with the script that builds it named.
+3. Clears the output and creates `dynamic.func` with its data, examples, and static folders.
+4. Unless `PUDU_PACKAGES_FROM_GITHUB=0`, runs `website/scripts/generate-packages.mjs`. When it writes
+   `packages.json`, the function receives that file, the snapshot's `files`, `docs`, and `discussions` folders,
+   and the avatars are copied to `static/packages/avatars`.
+5. Copies the musl loader and libraries into the function.
+6. Builds the search dialog's program with `website/browser/build.sh`, then runs `website/src/AssetBuild.pudu`
+   over the static folder. Its last output line is the asset version, and the script stops when that folder is
+   not written.
+7. Copies `website/browser/.build/search-index.txt` into the function as `website/data/search-index.pudu-data`,
+   and the playground examples into `website/playground/examples`.
+8. Builds `website/src/Function.pudu` into `bootstrap` with `--runtime` set to the musl runtime.
+9. When the runner is `local`, also copies the runtime as `pudu`, the library `packages/pudu/v0.1/lib`, and
+   `website/playground/sandbox.sh` into the function.
+10. Runs `website/src/Prerender.pudu` over the output directory. It sets the site URL, asset version, catalogue,
+   packages path, docs path, releases, documents, release notes, examples, runner, `PUDU_PLAYGROUND_ISOLATION=confined`,
+   and a token (`PUDU_PLAYGROUND_TOKEN`, defaulting to `prerender`). The prerender writes the pages and the routing.
+11. Writes `.vc-config.json` into the function: runtime `provided.al2023`, handler `bootstrap`, architecture
+   `x86_64`, a 60 second maximum duration, and the environment for the site URL, asset version, runner, packages,
+   JSON logs, confined isolation, compiler, library, sandbox, and `/tmp` as the workspace.
+
+The function receives the pages' search and suggestion data and the package snapshot; the static pages come from
+the prerender. Nothing is written as JavaScript: the function is the Pudu program compiled for the musl runtime.
+The compiler attaching the program and the runtime must come from the same checkout.
+
+Resolved Grill Log: the runtime is musl-linked so it starts on the platform's Lambda image beside its loader.
+A JavaScript adapter was rejected because it kept a second, untested copy of the ranking and the page.
 The function is named `dynamic.func`, avoiding the root-path shadowing caused by `index.func`.
-Its function configuration carries the build's validated canonical `PUDU_SITE_URL`, so dynamic
-no-index pages and social metadata never fall back to a local-development origin.
 
 ## Routing comes from the prerender (#357)
 
-The script no longer writes `config.json`. It passes the Build Output directory to
-[[website Prerender]], which writes the pages and the routing through [[Std Site]]: the same
-redirect, asset cache policies, function routes, and page rewrites as the table this script used to
-print, derived from the rendered files rather than listed.
+The script does not write the routing file. It passes the Build Output directory to
+[[website Prerender]], which writes the pages and the routing through [[Std Site]]: the redirect, asset
+cache policies, function routes, and page rewrites are derived from the rendered files.
 
 ## Package detail in the function (#367)
 
-The function bundle carries the snapshot's `files/`, `docs/`, and `discussions/` beside
-`packages.json`, because the function now answers every package page.
+The function bundle carries the snapshot's `files/`, `docs/`, and `discussions/` beside `packages.json`,
+because the function answers every package page.
 
 Resolved Grill Log: avatars stay static files; everything a package page reads travels with the function.
+
+## Assets and the browser program
+
+The script runs [[website AssetBuild]] after the browser program is built, so the versioned asset folder holds
+the stylesheets, the scenes, the public scripts, and the digest-named search module from
+[[website browser build]]. The asset folder is served by the function route of [[website Web Assets]] and by
+the CDN; each address is immutable.
 
 ## Grill Log
 

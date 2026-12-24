@@ -3,55 +3,75 @@ module View.Layout
 import Std.Html.Build as H
 import Std.Html as Html
 import Std.Json as Json
-import Std.Option as Option
+import Std.Order {Ord}
+import Std.Show {Show}
 import Constants as Constants
 import Seo as Seo
+import Service.Assets as Assets
+import View.Finder as Finder
+import View.Footer as Footer
+import View.Masthead as Masthead
+import View.SectionBar as SectionBar
 
-export fn page(
-  siteUrl: Str,
+/// How a page's content is set: `Column` centres it, `Reference` runs it from
+/// the window's edge, with room for a list of pages beside it.
+export type FrameKind = Column | Reference derives Show, Ord
+
+const FRAMES: Map[FrameKind, Str] = mapOf([(Column, "shell"), (Reference, "shell shell-reference")])
+
+/// One page of the site: what its head says about it, the stylesheet and
+/// scripts it needs beyond the ones every page has, and what it shows.
+export type Page = {
   title: Str,
   description: Str,
   path: Str,
   indexable: Bool,
   structured: Option[Json.Json],
-  content: Html.Html
-) -> Html.Html {
-  document(siteUrl, title, description, path, indexable, structured, "", [
-      H.a().class("skip").href("#content").says("Skip to content"),
-      masthead(path),
-      H.main().id("content").class("shell").holds(content),
-      H.nothing().raw(FOOTER_MARKUP)
+  sheets: Array[Assets.SheetKind],
+  /// Names of script modules below the assets, in the order they run.
+  scripts: Array[Str],
+  /// What opens the page across its whole width, above the column of content.
+  banner: H.Node,
+  frame: FrameKind,
+  content: H.Node
+}
+
+/// The faces every page draws text and code in, asked for with the page rather
+/// than once the stylesheet names them.
+const PRELOADED_FONTS: Array[Str] = ["fonts/Inter.woff2", "fonts/JetBrainsMono-Regular.woff2"]
+
+const FINDER_SCRIPT: Str = "finder/main.js"
+
+/// A page search engines may list, with nothing on it yet.
+export fn listed(title: Str, description: Str, path: Str) -> Page {
+  Page{title: title, description: description, path: path, indexable: true, structured: None, sheets: [], scripts: [], banner: H.nothing(), frame: Column, content: H.nothing()}
+}
+
+/// A page about one reader's request, which search engines are asked to skip.
+export fn unlisted(title: Str, description: Str, path: Str) -> Page { Page{..listed(title, description, path), indexable: false} }
+
+/// A document: the masthead, the bar of the pages it belongs with, the banner, the content, and the footer.
+export fn page(siteUrl: Str, shown: &Page) -> Html.Html {
+  document(siteUrl, shown, "", [
+      H.main().id("content").holding([SectionBar.bar(shown.path), shown.banner, H.div().class(shellClass(shown.frame)).holding([shown.content])]),
+      Footer.footer()
     ])
+}
+
+fn shellClass(frame: FrameKind) -> Str {
+  match FRAMES.get(frame) {
+    case Some(found) => found
+    case None => ""
+  }
 }
 
 /// A page that is a tool rather than a document: the masthead, then the tool
 /// filling the rest of the window, with no footer beneath it to scroll to.
-export fn workspace(
-  siteUrl: Str,
-  title: Str,
-  description: Str,
-  path: Str,
-  indexable: Bool,
-  structured: Option[Json.Json],
-  content: Html.Html
-) -> Html.Html {
-  document(siteUrl, title, description, path, indexable, structured, "workspace-page", [
-      H.a().class("skip").href("#content").says("Skip to content"),
-      masthead(path),
-      H.main().id("content").class("workspace-shell").holds(content)
-    ])
+export fn workspace(siteUrl: Str, shown: &Page) -> Html.Html {
+  document(siteUrl, shown, "workspace-page on-dark", [H.main().id("content").class("workspace-shell").holding([shown.content])])
 }
 
-fn document(
-  siteUrl: Str,
-  title: Str,
-  description: Str,
-  path: Str,
-  indexable: Bool,
-  structured: Option[Json.Json],
-  bodyClass: Str,
-  parts: Array[H.Node]
-) -> Html.Html {
+fn document(siteUrl: Str, shown: &Page, bodyClass: Str, parts: Array[H.Node]) -> Html.Html {
   let body = if bodyClass.isEmpty() { H.body() } else { H.body().class(bodyClass) }
   H.html().lang("en").holding([
       H.head().holding([
@@ -63,197 +83,18 @@ fn document(
           H.link().rel("icon").at("type", "image/png").at("sizes", "192x192").href(Constants.ICON_192_PATH),
           H.link().rel("apple-touch-icon").at("sizes", "180x180").href(Constants.TOUCH_ICON_PATH),
           H.link().rel("manifest").href(Constants.MANIFEST_PATH),
-          H.meta().name("theme-color").at("content", Constants.THEME_COLOR),
-          H.link().rel("stylesheet").href("/assets/site.css?v=65")
-        ].concat(fontPreloads()).concat(Seo.head(siteUrl, title, description, path, indexable, structured))),
-      body.holding(parts)
+          H.meta().name("theme-color").at("content", Constants.THEME_COLOR)
+        ].concat(stylesheets(&shown.sheets)).concat(fontPreloads()).concat(Seo.head(siteUrl, shown.title, shown.description, shown.path, shown.indexable, shown.structured))),
+      body.holding([H.a().class("skip").href("#content").says("Skip to content"), Masthead.masthead(shown.path)].concat(parts).concat([Finder.dialog()]).concat(scripts(&[FINDER_SCRIPT].concat(shown.scripts))))
     ]).html()
 }
 
-/// A preload for each face the page's text is set in. The stylesheet names the
-/// fonts only once it is parsed; asked for here, they arrive with it, and the
-/// fallback's matched metrics cover whatever is left of the wait.
+fn stylesheets(kinds: &Array[Assets.SheetKind]) -> Array[H.Node] {
+  [Assets.Common].concat(*kinds).map(|kind: Assets.SheetKind| H.link().rel("stylesheet").href(Assets.sheetPath(kind)))
+}
+
 fn fontPreloads() -> Array[H.Node] {
-  var links: Array[H.Node] = []
-  for font in Constants.PRELOADED_FONTS {
-    links = links.push(H.link().rel("preload").href(font).at("as", "font").at("type", "font/woff2").at("crossorigin", "anonymous"))
-  }
-  links
+  PRELOADED_FONTS.map(|font: Str| H.link().rel("preload").href(Assets.path(font)).at("as", "font").at("type", "font/woff2").at("crossorigin", "anonymous"))
 }
 
-/// One search form, identified by the class that says which one it is.
-///
-/// The home and results pages carry two of these: a small one in the masthead
-/// and a large one in the page. That is the design — the stylesheet gives
-/// `home-search` its own width and height — but both were identified as `q`, and
-/// an identifier occurs once in a document or it identifies nothing. A label
-/// points at the first element carrying the identifier it names, so on those two
-/// pages the second form's label named the first form's input: a reader using it
-/// to reach the field was put in the other one.
-///
-/// The field is still named `q`, because that is the query the server reads.
-/// What is made distinct is what identifies the element on the page, which the
-/// class already distinguishes.
-export fn searchForm(query: Str, extraClass: Str) -> H.Node {
-  let field = "q-" + extraClass
-  H.form().class("search " + extraClass).action("/search").method("get").holding([
-      H.labelFor().at("for", field).class("skip").says("Search Pudu APIs"),
-      H.input().id(field).name("q").kind("search").value(query)
-        .placeholder("Search names or types, such as Array[T] -> T").required(),
-      H.button().submit().says("Search")
-    ])
-}
-
-/// The banner that opens a page: a label, the page's one `h1`, a lead, and
-/// whatever the page places under it (a search form, actions, facts).
-/// `variant` is added to `hero-banner`: empty for the full banner, or
-/// `page-banner` for the shorter one reference pages open with.
-export fn banner(variant: Str, label: Str, title: Str, lead: Str, extra: Array[H.Node]) -> H.Node {
-  let classes = if variant.isEmpty() { "hero-banner" } else { "hero-banner " + variant }
-  H.header().class(classes).holding([
-      H.span().class("hero-banner-label").says(label),
-      H.h1().says(title),
-      if lead.isEmpty() { H.nothing() } else { H.p().says(lead) }
-    ].concat(extra))
-}
-
-/// The masthead differs between pages only in which section is current, so
-/// each of its forms is rendered once, while the site is compiled.
-fn masthead(path: Str) -> H.Node { H.nothing().raw(MASTHEADS[section(path)]) }
-
-/// The masthead for each section, indexed as `section` answers: none, then
-/// each link of the navigation in order.
-const MASTHEADS: Array[Str] = mastheads()
-
-fn mastheads() -> Array[Str] {
-  var forms: Array[Str] = []
-  var current = 0
-  while current <= 7 {
-    forms = forms.push(Html.render(&mastheadFor(current).html()))
-    current = current + 1
-  }
-  forms
-}
-
-fn mastheadFor(current: Int) -> H.Node {
-  H.header().class("masthead").holding([
-      H.div().class("masthead-inner").holding([
-          H.a().class("brand").href("/").holding([
-              H.img().src(Constants.LOGO_PATH).alt("Pudu programming language").at("width", "168").at("height", "56")
-            ]),
-          navigation(current, "top-nav desktop-nav"),
-          H.tag("details").class("mobile-nav").holding([
-              H.tag("summary").class("menu-toggle").at("aria-label", "Navigation menu").holding([
-                  H.span().class("menu-icon").at("aria-hidden", "true").says("☰"),
-                  H.span().class("skip").says("Menu")
-                ]),
-              navigation(current, "top-nav mobile-nav-links")
-            ])
-        ])
-    ])
-}
-
-/// Which navigation link a path belongs under, counted from 1, or 0 for none.
-fn section(path: Str) -> Int {
-  if isDocumentation(path) { return 1 }
-  if isSymbol(path) { return 2 }
-  if let Some(found) = SECTION_PATHS.get(path) { return found }
-  for entry in SECTION_PREFIXES { if path.startsWith(entry[0]) { return entry[1] } }
-  0
-}
-
-/// The paths that are a section's own page.
-const SECTION_PATHS: Map[Str, Int] = mapOf([("/modules", 2), ("/playground", 3), ("/packages", 4), ("/download", 5), ("/about", 6), ("/donate", 7)])
-
-/// The prefixes whose pages sit under a section.
-const SECTION_PREFIXES: Array[(Str, Int)] = [("/module/", 2), ("/playground/", 3), ("/packages/", 4), ("/@", 4)]
-
-fn navigation(current: Int, classes: Str) -> H.Node {
-  H.nav().class(classes).label("Main navigation").holding([
-      navigationLink("/docs", "Docs", current == 1),
-      navigationLink("/modules", "API", current == 2),
-      navigationLink("/playground", "Playground", current == 3),
-      navigationLink("/packages", "Packages", current == 4),
-      navigationLink("/download", "Download", current == 5),
-      navigationLink("/about", "About", current == 6),
-      navigationLink("/donate", "Donate", current == 7)
-    ])
-}
-
-/// Whether a path is the documentation: its index, or one page beneath it.
-///
-/// Documentation pages and API symbols share the `/docs/` prefix, and are told
-/// apart by depth — a page is one segment below it, a symbol three.
-fn isDocumentation(path: Str) -> Bool {
-  path == "/docs" || path == "/guide" || (path.startsWith("/docs/") && path.split("/").length() == 3)
-}
-
-fn isSymbol(path: Str) -> Bool { path.startsWith("/docs/") && path.split("/").length() > 3 }
-
-fn navigationLink(target: Str, label: Str, current: Bool) -> H.Node {
-  let linked = H.a().href(target).says(label)
-  if current { linked.at("aria-current", "page") } else { linked }
-}
-
-/// The footer is the same on every page, so it is rendered once, while the
-/// site is compiled, and each page carries the finished markup.
-const FOOTER_MARKUP: Str = Html.render(&footer().html())
-
-fn footer() -> H.Node {
-  H.footer().class("footer").holding([
-      H.div().class("footer-inner").holding([
-          H.div().class("footer-brand-column").holding([
-              H.span().class("footer-brand").holding([
-                  H.img().src(Constants.MARK_PATH).alt("").at("width", "34").at("height", "33"),
-                  H.span().says("Pudu")
-                ]),
-              H.p().class("footer-blurb").says("A statically typed language where a signature says what a function takes, what it gives back, and whether it changes what it was given.")
-            ]),
-          footerColumn("Learn", &[
-              ("/docs", "Documentation"),
-              ("/docs/introduction", "Getting started"),
-              ("/modules", "Standard library"),
-              ("/playground", "Playground"),
-              ("/search", "Search the API")
-            ]),
-          footerColumn("Get Pudu", &[
-              ("/download", "Download"),
-              ("/releases", "Release notes")
-            ]),
-          footerColumn("Project", &[
-              ("/about", "About"),
-              ("/contributing", "Contributing"),
-              ("/conduct", "Code of Conduct"),
-              ("/security", "Security")
-            ]),
-          footerColumn("Community", &[
-              ("/community", "Get involved"),
-              ("https://github.com/chrismichaelps/pudu-lang/issues", "Issues"),
-              ("https://github.com/chrismichaelps/pudu-lang/discussions", "Discussions"),
-              ("/donate", "Donate")
-            ])
-        ]),
-      H.div().class("footer-base").holding([
-          H.small().says(Constants.COPYRIGHT),
-          H.span().class("footer-base-links").holding([
-              H.a().href("/privacy").says("Privacy"),
-              H.a().href("/brand").says("Brand"),
-              H.a().href(Constants.LICENSE_URL).at("rel", "external noopener noreferrer").says("License"),
-              H.a().href(Constants.REPOSITORY_URL).at("rel", "external noopener noreferrer").says("GitHub"),
-              H.a().href("/donate").says("Donate")
-            ])
-        ])
-    ])
-}
-
-/// One column of the footer: a heading and the pages under it.
-fn footerColumn(title: Str, links: &Array[(Str, Str)]) -> H.Node {
-  var items: Array[H.Node] = []
-  for link in links {
-    items = items.push(H.li().holding([H.a().href(link[0]).says(link[1])]))
-  }
-  H.div().class("footer-column").holding([
-      H.h2().class("footer-heading").says(title),
-      H.ul().holding(items)
-    ])
-}
+fn scripts(names: &Array[Str]) -> Array[H.Node] { names.map(|name: Str| H.script().kind("module").src(Assets.path(name))) }

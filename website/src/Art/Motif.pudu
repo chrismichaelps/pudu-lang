@@ -1,0 +1,100 @@
+module Art.Motif
+
+import Std.Order {Ord}
+import Std.Show {Show}
+
+/// The patterns laid behind a dark opening: `Field` fills the home page's, and
+/// `Panel` the end of a narrower one. A wave of light crosses `Field`; `Panel`
+/// is still.
+export type MotifKind = Field | Panel derives Show, Ord
+
+/// A pattern: its file's name, and its rows of tiles. A tile is a shape and a
+/// shade, and `--` leaves its place empty. `moves` says whether the wave
+/// crosses it.
+export type Motif = { name: Str, rows: Array[Str], moves: Bool }
+
+/// Every pattern, in the order their files are written.
+export const KINDS: Array[MotifKind] = [Field, Panel]
+
+/// The side of a tile.
+const SIDE: Int = 100
+
+/// The shapes the logo's mark is cut from: a square, a square with one end
+/// rounded, and the four quarters of a disc.
+const SHAPES: Map[Str, Str] = mapOf([
+    ("s", "M0 0H100V100H0Z"),
+    ("h", "M0 0H50A50 50 0 0 1 50 100H0Z"),
+    ("a", "M0 100A100 100 0 0 1 100 0V100Z"),
+    ("b", "M0 0A100 100 0 0 1 100 100H0Z"),
+    ("c", "M100 0A100 100 0 0 1 0 100V0Z"),
+    ("d", "M0 0H100V100A100 100 0 0 1 0 0Z")
+  ])
+
+/// The shades, darkest first: where each begins and what it turns into.
+const SHADES: Array[(Str, Str)] = [
+  ("#101322", "#0b0d18"),
+  ("#161d49", "#0f1430"),
+  ("#22319a", "#18236c"),
+  ("#3a55e0", "#2a3fc0"),
+  ("#6d88fb", "#4f6df0"),
+  ("#c3d8fb", "#93b4f7")
+]
+
+/// How long the wave takes to come round, in milliseconds, and how long after
+/// one diagonal of tiles it reaches the next.
+const WAVE_MILLIS: Int = 9000
+const STEP_MILLIS: Int = 600
+
+/// The wave: each tile dims and shrinks a little as it passes. It is still for
+/// a reader who asks for less motion.
+const WAVE: Str = "<style>@media(prefers-reduced-motion:no-preference)\{path\{animation:w " + show(WAVE_MILLIS) + "ms ease-in-out infinite;transform-box:fill-box;transform-origin:center\}\}@keyframes w\{50%\{opacity:.45;transform:scale(.93)\}\}</style>"
+
+const MOTIFS: Map[MotifKind, Motif] = mapOf([
+    (Field, Motif{name: "field", rows: [
+          "-- -- -- a0 s0 s1 b1 a2 s2",
+          "-- -- a0 s0 c1 a1 s2 s2 h3",
+          "-- -- s0 b0 a1 s2 c2 a3 s3",
+          "-- -- d0 s1 s1 h2 a3 s3 c4",
+          "-- -- -- d1 a2 s2 s3 b4 a5"
+        ], moves: true }),
+    (Panel, Motif{name: "panel", rows: [
+          "-- a0 s1 b1 a2 s2",
+          "a0 s1 c1 a2 s3 h3",
+          "d0 a1 s2 s3 c3 a4"
+        ], moves: false })
+  ])
+
+export fn motifOf(kind: MotifKind) -> Motif {
+  match MOTIFS.get(kind) {
+    case Some(found) => found
+    case None => Motif{name: "", rows: [], moves: false}
+  }
+}
+
+/// A pattern as an SVG file.
+export fn svg(motif: &Motif) -> Str {
+  var shades = ""
+  for at in 0..SHADES.length() {
+    shades = shades + "<linearGradient id=\"s" + show(at) + "\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop stop-color=\"" + SHADES[at][0] + "\"/><stop offset=\"1\" stop-color=\"" + SHADES[at][1] + "\"/></linearGradient>"
+  }
+  var tiles = ""
+  var columns = 0
+  for row in 0..motif.rows.length() {
+    let codes = motif.rows[row].split(" ")
+    columns = codes.length()
+    for column in 0..columns { tiles = tiles + tile(codes[column], column, row, motif.moves) }
+  }
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " + show(columns * SIDE) + " " + show(motif.rows.length() * SIDE) + "\"><defs>" + shades + "</defs>" + (if motif.moves { WAVE } else { "" }) + tiles + "</svg>"
+}
+
+/// One tile in its place. A tile further along the wave starts further back in
+/// it, so every tile is already moving when the drawing opens.
+fn tile(code: Str, column: Int, row: Int, moves: Bool) -> Str {
+  match SHAPES.get(code.take(1)) {
+    case Some(outline) => {
+      let delay = if moves { " style=\"animation-delay:-" + show(WAVE_MILLIS - (column + row) * STEP_MILLIS) + "ms\"" } else { "" }
+      "<g transform=\"translate(" + show(column * SIDE) + " " + show(row * SIDE) + ")\"><path d=\"" + outline + "\" fill=\"url(#s" + code.drop(1) + ")\"" + delay + "/></g>"
+    }
+    case None => ""
+  }
+}

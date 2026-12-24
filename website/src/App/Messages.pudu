@@ -23,7 +23,7 @@ export type Shown = { page: Html.Html, freshness: Freshness }
 export type Suggested = { body: Json.Json, freshness: Freshness }
 
 /// A page with nothing for the reader to fill in.
-export type Screen = Home | Modules | DocsIndex | Download | Releases | About | Donate
+export type Screen = Home | Modules | DocsIndex | Download | Releases | Multiplatform | About | Donate
 
 /// A search of the public declarations.
 export type SearchQuery = { query: Str }
@@ -46,8 +46,8 @@ export type PackageQuery = { query: Str, filter: Str, page: Int }
 /// The suggestion box's question.
 export type SuggestQuery = { query: Str, filter: Str }
 
-/// A program a reader asked to run or format.
-export type RunProgram = { source: Str, action: Play.Action, reader: Str }
+/// A program a reader asked to run or format, and the arguments to run it with.
+export type RunProgram = { source: Str, action: Play.Action, arguments: Str, reader: Str }
 
 /// What a run answered, and how long the reader must wait before another.
 export type Ran = { outcome: Play.Outcome, wait: Int }

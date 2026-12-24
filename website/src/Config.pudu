@@ -20,6 +20,9 @@ export type Config = {
   documentsPath: Str,
   releaseNotesPath: Str,
   siteUrl: Str,
+  /// The version every asset address names, or `local` for a site served from
+  /// its sources.
+  assetVersion: Str,
   log: Logging,
   playground: Playground
 }
@@ -174,6 +177,7 @@ fn loadWith(playground: &Playground) -> Result[Config, SiteError.SiteError] {
       documentsPath: Env.variableOr("PUDU_DOCUMENTS_PATH", "."),
       releaseNotesPath: Env.variableOr("PUDU_RELEASE_NOTES_PATH", "packages/pudu/v0.1/release-notes"),
       siteUrl: baseUrl(textOf(&written, "PUDU_SITE_URL")),
+      assetVersion: Env.variableOr("PUDU_ASSET_VERSION", "local"),
       log: Logging {
         level: textOf(&written, "PUDU_SITE_LOG_LEVEL").trim().toLower(),
         format: textOf(&written, "PUDU_SITE_LOG_FORMAT").trim().toLower(),

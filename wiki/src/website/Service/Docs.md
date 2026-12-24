@@ -7,16 +7,21 @@ aliases: [website Service Docs]
 ---
 # Website Service Docs
 
-Loads the language documentation: every `.md` file in one directory, in the order their names give,
-as `Page { slug, file, title, lines }` values; `file` is the name the page was read from, which the
-view turns into the page's source link. A file is named `NN-slug.md`; the number orders the pages
-and is left out of the address, so a page can move without its address changing. The title is the
-first `# ` heading. `find` answers the page at an address and `neighbours` the pages before and
-after it.
+Loads the language documentation. `read` lists every `.md` file in one directory, sorts the names,
+and returns one `Articles.Source { address, file, text }` per file: `address` is `docs/` plus the
+name without its extension or leading number, `file` is the repository path `website/docs/<name>`
+that the page's source link uses, and `text` is the file as written. A file is named `NN-slug.md`;
+the number orders the chapters and is left out of the address, so a chapter can move without its
+address changing.
 
-The service knows files and text, not HTML: turning a page's lines into markup belongs to
-[[website View Markdown]]. Pages are loaded once, before any request, beside the API catalogue; an
-unreadable directory or an empty one is `DocsUnreadable` and stops the site from starting.
+`among` keeps the published articles whose address starts with `docs/` as a `Docs` value. `find`
+answers the chapter at a slug, and `neighbours` answers the chapters before and after an address
+as a pair of options, for reading the documentation in order.
+
+The service knows files and text, not HTML: turning a chapter's text into markup belongs to
+[[website View Markdown]]. Chapters are read once, before any request, beside the API catalogue; an
+unreadable directory, an empty one, or a chapter that cannot be read returns `DocsUnreadable`, which
+stops the site from starting.
 
 Resolved Grill Log: a table of contents file was rejected in favour of the ordering number, because
 two files that must agree drift and a page added without its table entry would be invisible.

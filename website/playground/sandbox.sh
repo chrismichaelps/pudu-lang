@@ -3,12 +3,12 @@
 #
 #   sandbox.sh --workdir DIR --program REL --compiler PUDU --library LIB \
 #              --isolation bwrap|confined|none --memory-mb N --cpu-seconds N \
-#              [--action run|fmt|lsp] --
+#              [--action run|fmt|lsp] -- [ARGUMENT...]
 #
-# `run` compiles and runs the program, `fmt` writes it formatted to standard
-# output, and `lsp` starts the language server with the program beside it, for
-# the runner to ask one question of. All three read what a reader wrote, so all
-# three are isolated alike.
+# `run` compiles and runs the program with the arguments after `--`, `fmt`
+# writes it formatted to standard output, and `lsp` starts the language server
+# with the program beside it, for the runner to ask one question of. All three
+# read what a reader wrote, so all three are isolated alike.
 #
 # The playground runner calls this for every program and never runs one
 # directly. It owns everything a program must not be able to do:
@@ -72,7 +72,7 @@ done
 [[ "$memory_mb" =~ ^[1-9][0-9]*$ ]] || refuse "the memory bound is not a positive number"
 [[ "$cpu_seconds" =~ ^[1-9][0-9]*$ ]] || refuse "the CPU bound is not a positive number"
 case "$action" in
-  run) command_line=(run --confined "$program") ;;
+  run) command_line=(run --confined "$program" "$@") ;;
   fmt) command_line=(fmt --stdout "$program") ;;
   lsp) command_line=(lsp) ;;
   run-native) command_line=(run-native) ;;
@@ -140,8 +140,9 @@ case "$isolation" in
         /bin/sh -eu -c '
           command -v cc >/dev/null 2>&1 || { echo "sandbox: this runner carries no C compiler, so it cannot build a native program" >&2; exit 1; }
           "$1" build --native -o pudu-native-run "$2" || exit $?
-          exec ./pudu-native-run
-        ' sh "$compiler" "$program"
+          shift 2
+          exec ./pudu-native-run "$@"
+        ' sh "$compiler" "$program" "$@"
     fi
     exec bwrap \
       --unshare-all \

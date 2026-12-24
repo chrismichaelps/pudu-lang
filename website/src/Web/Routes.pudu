@@ -1,17 +1,15 @@
 module Web.Routes
 
-import Std.Char as Chars
 import Std.Html as Html
 import Std.Http as Http
 import Std.Http.Server.Reply as Reply
 import Std.Http.Server.Route as Route
-import Std.Io as Io
 import Std.Json as Json
 import Std.Option as Option
 import Std.Text as Text
 import App.Messages as Messages
 import App.Static as StaticApp
-import Constants as Constants
+import Domain.ProjectTab as ProjectTab
 import PuduLangMediator.Mediator as Mediator
 import PuduLangMediator as Messaging
 import Seo as Seo
@@ -22,14 +20,15 @@ import View.Packages.Catalog as PackageCatalog
 import View.Packages.Suggest as PackageSuggest
 import Web.Access as Access
 import Web.Answers as Answers
+import Web.Assets as WebAssets
 import Web.PackagePages as PackagePages
 import Web.Playground as PlaygroundWeb
 
 /// Every route of the complete site.
 ///
 /// Every page is a message sent to the application's mediator, so validation,
-/// logging, and failure handling apply to each the same way; assets are read
-/// here. The playground's routes are its own module's, served here with the
+/// logging, and failure handling apply to each the same way; assets are
+/// `Web.Assets`. The playground's routes are its own module's, served here with the
 /// peer of each connection as the reader: this router is reached directly or
 /// through a proxy this program cannot vouch for, so no forwarded address is
 /// believed.
@@ -97,6 +96,7 @@ export fn routes(app: &StaticApp.App) -> Route.Router {
           Route.get("/community", fn(asked: Route.Request) -> Http.Response { published(&held, "community", asked.path) }),
           Route.get("/privacy", fn(asked: Route.Request) -> Http.Response { published(&held, "privacy", asked.path) }),
           Route.get("/brand", fn(asked: Route.Request) -> Http.Response { published(&held, "brand", asked.path) }),
+          Route.get("/multiplatform", fn(asked: Route.Request) -> Http.Response { screen(&held, Messages.Multiplatform, asked.path) }),
           Route.get("/about", fn(asked: Route.Request) -> Http.Response { screen(&held, Messages.About, asked.path) }),
           Route.get("/donate", fn(asked: Route.Request) -> Http.Response { screen(&held, Messages.Donate, asked.path) }),
           Route.get("/health", fn(_request: Route.Request) -> Http.Response { noIndex(Reply.text(200, "ok")) }),
@@ -105,79 +105,8 @@ export fn routes(app: &StaticApp.App) -> Route.Router {
             }),
           Route.get("/sitemap.xml", fn(_request: Route.Request) -> Http.Response {
               cached(Reply.text(200, Seo.sitemap(siteUrl, &held.site.catalog, &held.site.docs, &held.site.playground.examples, &packages)), "application/xml; charset=utf-8")
-            }),
-          Route.get("/assets/site.css", fn(_request: Route.Request) -> Http.Response {
-              asset(Constants.STYLESHEET_PATH, "text/css; charset=utf-8")
-            }),
-          Route.get("/assets/playground/*module", fn(asked: Route.Request) -> Http.Response {
-              scriptModule(Constants.PLAYGROUND_SCRIPTS_DIRECTORY, Option.unwrapOr(Route.param(&asked, "module"), ""))
-            }),
-          Route.get("/assets/docs/*module", fn(asked: Route.Request) -> Http.Response {
-              scriptModule(Constants.DOCS_SCRIPTS_DIRECTORY, Option.unwrapOr(Route.param(&asked, "module"), ""))
-            }),
-          Route.get("/assets/download/*module", fn(asked: Route.Request) -> Http.Response {
-              scriptModule(Constants.DOWNLOAD_SCRIPTS_DIRECTORY, Option.unwrapOr(Route.param(&asked, "module"), ""))
-            }),
-          Route.get("/assets/pudu/*module", fn(asked: Route.Request) -> Http.Response {
-              scriptModule(Constants.PUDU_SCRIPTS_DIRECTORY, Option.unwrapOr(Route.param(&asked, "module"), ""))
-            }),
-          Route.get("/assets/packages/files/:icon", fn(asked: Route.Request) -> Http.Response {
-              let icon = Option.unwrapOr(Route.param(&asked, "icon"), "")
-              if !["pudu.png", "markdown.svg", "toml.svg", "json.svg", "yaml.svg", "js.svg", "css.svg", "html.svg", "text.svg"].contains(icon) { return Reply.text(404, "asset not found") }
-              binary("website/public/assets/packages/files/" + icon, if icon.endsWith(".png") { "image/png" } else { "image/svg+xml" })
-            }),
-          Route.get("/assets/packages/*module", fn(asked: Route.Request) -> Http.Response {
-              scriptModule(Constants.PACKAGES_SCRIPTS_DIRECTORY, Option.unwrapOr(Route.param(&asked, "module"), ""))
-            }),
-          Route.get("/assets/pudu-lang-full-logo.png", fn(_request: Route.Request) -> Http.Response {
-              binary("website/public/assets/pudu-lang-full-logo.png", "image/png")
-            }),
-          Route.get("/assets/pudu-lang-short.png", fn(_request: Route.Request) -> Http.Response {
-              binary("website/public/assets/pudu-lang-short.png", "image/png")
-            }),
-          Route.get("/assets/pudu-lang-logo.webp", fn(_request: Route.Request) -> Http.Response {
-              binary("website/public/assets/pudu-lang-logo.webp", "image/webp")
-            }),
-          Route.get("/assets/pudu-lang-mark.webp", fn(_request: Route.Request) -> Http.Response {
-              binary("website/public/assets/pudu-lang-mark.webp", "image/webp")
-            }),
-          Route.get("/favicon.ico", fn(_request: Route.Request) -> Http.Response {
-              binary("website/public/favicon.ico", "image/x-icon")
-            }),
-          Route.get("/site.webmanifest", fn(_request: Route.Request) -> Http.Response {
-              asset("website/public/site.webmanifest", "application/manifest+json")
-            }),
-          Route.get("/assets/pudu-lang-icon-48.png", fn(_request: Route.Request) -> Http.Response {
-              binary("website/public/assets/pudu-lang-icon-48.png", "image/png")
-            }),
-          Route.get("/assets/pudu-lang-icon-96.png", fn(_request: Route.Request) -> Http.Response {
-              binary("website/public/assets/pudu-lang-icon-96.png", "image/png")
-            }),
-          Route.get("/assets/pudu-lang-icon-192.png", fn(_request: Route.Request) -> Http.Response {
-              binary("website/public/assets/pudu-lang-icon-192.png", "image/png")
-            }),
-          Route.get("/assets/pudu-lang-icon-512.png", fn(_request: Route.Request) -> Http.Response {
-              binary("website/public/assets/pudu-lang-icon-512.png", "image/png")
-            }),
-          Route.get("/assets/apple-touch-icon.png", fn(_request: Route.Request) -> Http.Response {
-              binary("website/public/assets/apple-touch-icon.png", "image/png")
-            }),
-          Route.get("/assets/pudu-lang-social.png", fn(_request: Route.Request) -> Http.Response {
-              binary("website/public/assets/pudu-lang-social.png", "image/png")
-            }),
-          Route.get("/fonts/Nunito-Book.woff2", fn(_request: Route.Request) -> Http.Response {
-              binary("website/public/fonts/Nunito-Book.woff2", "font/woff2")
-            }),
-          Route.get("/fonts/Nunito-Bold.woff2", fn(_request: Route.Request) -> Http.Response {
-              binary("website/public/fonts/Nunito-Bold.woff2", "font/woff2")
-            }),
-          Route.get("/fonts/Nunito-BookItalic.woff2", fn(_request: Route.Request) -> Http.Response {
-              binary("website/public/fonts/Nunito-BookItalic.woff2", "font/woff2")
-            }),
-          Route.get("/fonts/Nunito-BoldItalic.woff2", fn(_request: Route.Request) -> Http.Response {
-              binary("website/public/fonts/Nunito-BoldItalic.woff2", "font/woff2")
             })
-        ].concat(PackagePages.routes(&PackagePages.Pages{siteUrl: siteUrl, packages: packages, detail: fn(project: Packages.Project, _tab: Str, _file: Str) -> Packages.Project { project }, missing: fn(path: Str) -> Http.Response { missing(siteUrl, path) }})))), fn(asked: Route.Request) -> Http.Response {
+        ].concat(WebAssets.routes()).concat(PackagePages.routes(&PackagePages.Pages{siteUrl: siteUrl, packages: packages, detail: fn(project: Packages.Project, _tab: ProjectTab.TabKind, _file: Str) -> Packages.Project { project }, missing: fn(path: Str) -> Http.Response { missing(siteUrl, path) }})))), fn(asked: Route.Request) -> Http.Response {
       missing(siteUrl, asked.path)
     })
 }
@@ -248,53 +177,7 @@ export fn render(app: &StaticApp.App, target: Str) -> Http.Response {
 /// The site's answer to any request, with its access event written.
 export fn answer(app: &StaticApp.App, request: Route.Request) -> Http.Response {
   let router = routes(app)
-  Access.around(&app.logs.requests, request, fn(passed: Route.Request) -> Http.Response { Route.dispatch(&router, passed) })
-}
-
-fn binary(path: Str, mediaType: Str) -> Http.Response {
-  match Io.readAllBytes(path) {
-    case Ok(bytes) => cached(Reply.bytes(200, mediaType, &bytes), mediaType)
-    case Err(_) => Reply.text(404, "asset not found")
-  }
-}
-
-/// One of the script modules in `directory`, by its path below it.
-///
-/// Only lower-case names of letters and dashes, in folders named the same way
-/// and ending in `.js`, are served: nothing else in the folder and nothing
-/// outside it. The modules import one another by relative address, which
-/// carries no version, so each is checked again on every load rather than kept
-/// for an hour, and a deployment that changes one is seen at once.
-fn scriptModule(directory: Str, path: Str) -> Http.Response {
-  if !isModulePath(path) { return Reply.text(404, "asset not found") }
-  match Io.read(directory + "/" + path) {
-    case Ok(content) => {
-      Http.Response {
-        ..Reply.text(200, content),
-        headers: [("content-type", "text/javascript; charset=utf-8"), ("cache-control", "no-cache")]
-      }
-    }
-    case Err(_) => Reply.text(404, "asset not found")
-  }
-}
-
-/// Whether a path names a script module the way the folder names them.
-export fn isModulePath(path: Str) -> Bool {
-  if !path.endsWith(".js") { return false }
-  for segment in path.take(path.length() - ".js".length()).split("/") {
-    if segment.isEmpty() { return false }
-    for character in segment.chars() {
-      if !(Chars.isLower(character) || character == '-') { return false }
-    }
-  }
-  true
-}
-
-fn asset(path: Str, mediaType: Str) -> Http.Response {
-  match Io.read(path) {
-    case Ok(content) => cached(Reply.text(200, content), mediaType)
-    case Err(_) => Reply.text(404, "asset not found")
-  }
+  WebAssets.versioned(Access.around(&app.logs.requests, request, fn(passed: Route.Request) -> Http.Response { Route.dispatch(&router, passed) }), app.site.assetVersion)
 }
 
 fn cached(response: Http.Response, mediaType: Str) -> Http.Response {

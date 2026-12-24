@@ -3,47 +3,36 @@ module View.Download
 import Std.Html.Build as H
 import Std.Html as Html
 import Constants as Constants
+import Service.Assets as Assets
 import Service.Releases as Releases
+import View.Banner as Banner
 import View.Layout as Layout
 import View.Markdown as Markdown
 
-/// The script that puts the reader's platform first and turns the install
-/// steps into tabs, and the version it is addressed with.
-const SCRIPT_PATH: Str = "/assets/download/main.js?v=1"
-
-/// The script that reveals each code block's copy button.
-const COPY_SCRIPT_PATH: Str = "/assets/docs/copy.js?v=2"
+/// What the page's scripts do: reveal each code block's copy button, put the
+/// reader's platform first, and turn the install steps into tabs.
+const SCRIPTS: Array[Str] = ["docs/copy.js", "download/main.js"]
 
 export fn page(siteUrl: Str, release: &Releases.Release) -> Html.Html {
-  Layout.page(
-    siteUrl,
-    "Download Pudu " + release.version,
-    "Download Pudu " + release.version + " for macOS, Linux, and Windows. Each archive carries the compiler and the standard library beside it.",
-    "/download",
-    true,
-    None,
-    H.article().class("download").holding([
-        hero(release),
-        install(release),
-        checksums(release),
-        more(release),
-        H.script().kind("module").src(COPY_SCRIPT_PATH),
-        H.script().kind("module").src(SCRIPT_PATH)
-      ]).html()
-  )
+  let shown = Layout.listed("Download Pudu " + release.version, "Download Pudu " + release.version + " for macOS, Linux, and Windows. Each archive carries the compiler and the standard library beside it.", "/download")
+  Layout.page(siteUrl, &Layout.Page {
+      ..shown,
+      sheets: [Assets.Download],
+      scripts: SCRIPTS,
+      banner: opening(release),
+      content: H.article().class("download").holding([install(release), checksums(release), more(release)])
+    })
 }
 
 /// The banner: which release this is, and a download button per archive.
-fn hero(release: &Releases.Release) -> H.Node {
-  let pill = H.a().class("hero-banner-release").href(release.url).at("rel", "external noopener noreferrer").holding([
+fn opening(release: &Releases.Release) -> H.Node {
+  let named = H.a().class("release-link").href(release.url).at("rel", "external noopener noreferrer").holding([
       H.span().class("release-pill").says(if release.prerelease { "Pre-release" } else { "Latest" }),
       H.span().says("Pudu " + release.version + " · " + release.published)
     ])
   let caution = if release.prerelease { " The language and its standard library may still change." } else { "" }
-  H.section().class("hero-banner download-hero").holding([
-      pill,
-      H.h1().says("Download Pudu"),
-      H.p().says("One archive holds the compiler and its standard library. Unpack it anywhere; removing the directory removes Pudu." + caution),
+  Banner.banner(Banner.Stage, "", "Download Pudu", "One archive holds the compiler and its standard library. Unpack it anywhere; removing the directory removes Pudu." + caution, [
+      named,
       H.div().class("download-buttons").holding(buttons(&release.downloads))
     ])
 }
@@ -52,7 +41,7 @@ fn buttons(downloads: &Array[Releases.Download]) -> Array[H.Node] {
   var built: Array[H.Node] = []
   var first = true
   for download in downloads {
-    let tone = if first { "button button-light download-button" } else { "button button-ghost download-button" }
+    let tone = if first { "button button-primary download-button" } else { "button download-button" }
     built = built.push(H.a().class(tone).href(download.url).at("data-platform", download.target).holding([
           H.span().class("download-button-name").says("Download for " + download.os),
           H.span().class("download-button-meta").says(download.arch + " · " + download.size)

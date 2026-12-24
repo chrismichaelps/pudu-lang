@@ -13,7 +13,8 @@ module name is refused; a pasted suggestion within the hard limit is answered an
 refused; a message sent straight to the mediator is refused the same way. Pages keep their answers:
 home, a missing page, an unknown package filter, page zero, and the listing's own first address.
 Every request writes one access event naming method, path, and status, graded information, warning,
-or error, never with its query string; a playground run is audited without the reader's address. The
+or error, never with its query string; a playground run is audited without the reader's address. A run
+message carries its arguments line, empty here. The suite holds 31 assertions. The
 function's application refuses oversized search, serves a listing page not yet published with the
 short missing-package cache, and answers six kinds where the site answers eleven. Failure translation
 covers missing, unavailable, invalid, and faults, and `isFault` tells faults from answers. Finally it

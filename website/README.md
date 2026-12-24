@@ -61,7 +61,10 @@ node website/scripts/generate-releases.mjs
 (cd website && pudu install --locked)
 pudu check $(find website/src -name '*.pudu')
 pudu fmt --check website/src website/playground/examples
-pudu test website/src/Test/Website.pudu website/src/Test/Application.pudu website/src/Test/Playground.pudu
+pudu test website/src/Test/Application.pudu website/src/Test/Declarations.pudu website/src/Test/LivePackages.pudu \
+  website/src/Test/LivePages.pudu website/src/Test/Markdown.pudu website/src/Test/PackageSearch.pudu \
+  website/src/Test/Playground.pudu website/src/Test/Presentation.pudu \
+  website/src/Test/Website.pudu
 ```
 
 `generate-catalog.sh` reads the standard library in batches of 40 sources by default; set

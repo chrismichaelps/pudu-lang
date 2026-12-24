@@ -41,7 +41,7 @@ Resolved Grill Log: `Std.Site` patterns are a path with at most a trailing `*`, 
 pages cannot be routed generically without also sending their source and docs tabs, which need the
 full snapshot the function does not carry; they remain static until the next build.
 
-## Package pages answered by the function (#367, step 1)
+## Package pages answered by the function
 
 `/@*` is sent to the function with the listing, and `answeredLive` removes `/@…`, `/packages`, and
 `/packages/page/…` from the written pages; the sitemap still lists them. `Std.Site` already accepts
@@ -52,6 +52,15 @@ would be a stale copy no route sends a reader to, so none is written.
 
 Renders through [[website App Static]], assembled once with the batch loggers of
 [[website App Logging]]: warnings and worse unless `PUDU_SITE_LOG_LEVEL` is set.
+
+## Static pages ahead of time
+
+The pages, the routing table, the asset folder, and the search program are all produced before deployment.
+The prerender writes the crawlable pages, then [[website AssetBuild]] writes the versioned asset folder,
+so the function never renders a page that the static output already holds. The function answers search and
+suggestions with the same ranking that the browser program runs over the same compact index
+([[website Browser]]). Static pages, the function, and the in-browser program therefore share one ranking
+and one view.
 
 ## Grill Log
 

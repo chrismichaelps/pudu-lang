@@ -2,36 +2,56 @@
 type: module
 path: "@root/website/src/View/Home.pudu"
 fidelity: Active
-tags: [website, view, search]
+tags: [website, view, home]
 aliases: [website View Home]
 ---
-
 # Website View Home
 
-Renders the home page and the ranked result list. The page opens with the shared `hero-banner`
-(the component the package catalogue opens with), with a roaming pudu behind its top edge
-([[website View Pudu]]): the release pill, one sentence on what Pudu is,
-Start learning and Download actions, the API search box, and concrete example queries. Below it, the
-type-shape example sits beside its explanation and the module panel follows on its own row. When the
-package snapshot holds projects, the most-starred projects from `Packages.featured` appear as cards
-(name, description, latest release, stars) with links to the catalogue and the Dependencies chapter;
-with none, the section is absent. Short
-code-first sections then explain the first program, typed failure and references, and the library.
+Renders the home page. It is built on the listed page frame of [[website View Layout]] and has two parts.
 
-Each card carries `data-package="@owner/repo"` and separate latest/star spans so
-[[Package featured hydration]] can refresh counts from the live `GET /packages/suggest` answers
-without a redeploy. The static snapshot stays the first paint and the SEO baseline; hydration only
-replaces text and never structure. Failure or no script leaves the snapshot values.
+The dark opening is the page banner, a `div` of class `opening on-dark`. It holds four parts in order:
 
-Resolved Grill Log: keep the result density close to a reference index while preserving touch targets.
-The result page delegates to the bounded dynamic view so static, local, test, and Lambda paths render
-one implementation.
+- **Hero.** The name `Pudu`, the lead "Typed. Checked. Clear.", the latest release with a link to the release
+  notes, and one action, Get started, which goes to the start path of [[website View Masthead]].
+- **Program.** The runnable panel of [[website View Home Try]]: tabs, the program, Open in Playground and Run.
+- **Standard library.** A `panel tiled on-dark` stating the module count from the catalogue, with links to the
+  API map and the standard library overview.
+- **What is new.** The latest release card, followed by three guide cards: mobile applications, native
+  plugins and types from types.
+
+The light part is the page content, a `div` of class `home`, with five sections in order: what you can build,
+a `panel panel-tall tiled on-dark` download panel for the release, the community panel with the logo mark from
+[[website Art Mark]], support as a `panel tiled on-dark`, and a closing start action.
+
+Dark containers share the `panel tiled` classes from the common sheet, so they carry one ground. Packages
+have their own pages, and the home page shows none. The home page loads one script, `home/try.js`, which runs
+the program panel in place.
+
+## Interface
+
+| Item | Kind | Purpose |
+| --- | --- | --- |
+| `home` | function | the home page from the site URL, catalogue, release and examples |
+
+## Invariants
+
+- The hero holds one action; the other links sit in the panels below it.
+- The module count shown is the catalogue's count, not a value written in the view.
+- The page holds no package list, no signature section and no section on where programs run.
+- Each dark container is a `tiled` panel, so the containers share one ground.
 
 ## Grill Log
 
-- **Q:** What does the home page show when the package snapshot is empty? **A:** The featured packages section is absent.
-- **Q:** Does live hydration change the page structure? **A:** No; hydration replaces only text, and failure or a missing script leaves the snapshot values.
+- **Q:** Show a list of options in the hero? **A:** No. _Rationale:_ one action keeps the first screen a
+  single decision; the other routes sit in the panels. _Rejected:_ a list of links in the hero.
+- **Q:** Show packages on the home page? **A:** No. _Rationale:_ packages have their own pages, so the home
+  page names the library and stops there. _Rejected:_ a featured-packages section.
+- **Q:** Keep the section on where programs run? **A:** No. _Rationale:_ the platform choices have their own
+  page, which the Solutions menu links. _Rejected:_ a second platform section on the home page.
+
+Resolved Grill Log: the dark opening holds the hero, the program, the library and the news; the light part
+holds what the language builds, the download, the community, support and the start action.
 
 ## Referenced by
 
-[[website Site]]
+[[website View Layout]] · [[website View Banner]] · [[website View Home Try]] · [[website Art Motif]] · [[website Art Mark]] · [[website View Multiplatform]] · [[website Web Routes]] · [[src/website/_MOC|Website source]]

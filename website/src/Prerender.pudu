@@ -11,6 +11,7 @@ import Config as Config
 import Error as SiteError
 import Seo as Seo
 import Site as Site
+import Web.Assets as WebAssets
 import Web.Routes as Web
 
 /// Every page the site has, written to disk.
@@ -67,7 +68,6 @@ fn main() -> Int {
   // The routes a request takes before a page is looked for. Everything else
   // — the pages, the directories they live in, and the function that answers
   // what no page does — is derived by the build from what it wrote.
-  let revalidated = "public, max-age=0, must-revalidate"
   let layout = Build.Options {
     output: into,
     publicDirectory: "",
@@ -76,11 +76,8 @@ fn main() -> Int {
     fallback: Some("dynamic"),
     routes: [
       Build.Redirect{pattern: "/guide", location: "/docs", permanent: true},
-      Build.Header{pattern: "/assets/playground/*", name: "cache-control", value: revalidated},
-      Build.Header{pattern: "/assets/docs/*", name: "cache-control", value: revalidated},
-      Build.Header{pattern: "/assets/download/*", name: "cache-control", value: revalidated},
-      Build.Header{pattern: "/assets/pudu/*", name: "cache-control", value: revalidated},
-      Build.Header{pattern: "/packages/avatars/*", name: "cache-control", value: "public, max-age=86400, stale-while-revalidate=604800"},
+      Build.Header{pattern: "/assets/" + settings.assetVersion + "/*", name: "cache-control", value: WebAssets.FOREVER},
+      Build.Header{pattern: "/packages/avatars/*", name: "cache-control", value: WebAssets.DAILY},
       Build.ToFunction{pattern: "/playground", methods: ["POST"]},
       Build.ToFunction{pattern: "/api/playground/run", methods: []},
       Build.ToFunction{pattern: "/api/playground/assist", methods: []},

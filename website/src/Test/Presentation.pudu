@@ -1,0 +1,70 @@
+module Test.Presentation
+
+import Std.Html.Build as H
+import Std.Html as Html
+import Std.Io as Io
+import Std.List as List
+import Std.Option as Option
+import Std.Test as Test
+import Art.Icon as Icon
+import Art.Motif as Motif
+import Domain.Declaration as Declaration
+import Domain.Entry as Domain
+import Domain.Library as Library
+import Domain.ProjectTab as ProjectTab
+import Service.Assets as Assets
+import Service.Search as Search
+import View.Masthead as Masthead
+import View.Suggest as Suggest
+
+/// The assets `website/browser/build.sh` makes, which a checkout does not hold.
+const MADE: Set[Str] = setOf(["search.wasm", "search-index.txt"])
+
+const ICONS: Array[Icon.IconKind] = [Icon.Search, Icon.Menu, Icon.Repository, Icon.Discussion, Icon.Issue]
+
+fn entry(moduleName: Str, name: Str, signature: Str) -> Domain.Entry {
+  Domain.Entry{moduleName: moduleName, kind: "fn", name: name, signature: signature, documentation: ["What " + name + " does."], since: "", stability: ""}
+}
+
+fn sectionId(moduleName: Str) -> Str {
+  match Library.sectionOf(moduleName) {
+    case Some(section) => section.id
+    case None => ""
+  }
+}
+
+fn main() -> Int {
+  let search = Search.index(&[entry("Std.List", "sortBy", "&Array[T] -> Array[T]"), entry("Std.List", "sort", "&Array[T] -> Array[T]"), entry("Std.Map", "keys", "&Map[K, V] -> Array[K]")])
+  let hits = Search.ranked(&search, "sort", 10)
+  let suggested = Html.render(&Suggest.matches(&search, "sort"))
+  let unmatched = Html.render(&Suggest.matches(&search, "<b>zzz"))
+  let masthead = Html.render(&H.div().holding([Masthead.masthead("/docs/errors")]).html())
+  let field = Motif.svg(&Motif.motifOf(Motif.Field))
+  let suite = Test.suite("presentation", &[
+      Test.that("every icon is drawn and hidden from assistive technology", List.all(&ICONS, |kind: Icon.IconKind| Icon.icon(kind).contains("aria-hidden=\"true\"") && Icon.icon(kind).contains(" d=\"M"))),
+      Test.that("every drawing has a name and a ground", List.all(&Motif.KINDS, |kind: Motif.MotifKind| !Motif.motifOf(kind).name.isEmpty() && !Motif.motifOf(kind).rows.isEmpty())),
+      Test.that("a drawing places only the tiles its rows name", field.split("<g transform=").length() == Motif.motifOf(Motif.Field).rows.join(" ").split(" ").filter(|code: Str| code != "--").length() + 1),
+      Test.that("a declaration is written as its source opens it", Declaration.written(&entry("Std.List", "sort", "&Array[T] -> Array[T]")) == "fn sort: &Array[T] -> Array[T]" && Declaration.written(&Domain.Entry{..entry("Std.Json", "Decode", "derive Decode for T: Record"), kind: "derive"}) == "derive Decode for T: Record" && Declaration.written(&Domain.Entry{..entry("Std.Json", "Json", ""), kind: "type"}) == "type Json"),
+      Test.that("a trait's method is filed with the functions", match Declaration.formOf(&Domain.Entry{..entry("Std.Show", "show", "&Int -> Str"), kind: "fn (Int)"}) {
+          case Some(form) => form.id == "functions"
+          case None => false
+        }),
+      Test.that("a module belongs to its own section or its family's", sectionId("Std.Map") == "collections" && sectionId("Std.Http.Server.Route") == "web"),
+      Test.that("a module outside the library has no section", sectionId("Elsewhere").isEmpty()),
+      Test.that("every project tab is found by its kind", List.all(&ProjectTab.TABS, |tab: ProjectTab.Tab| ProjectTab.tabOf(tab.kind).label == tab.label)),
+      Test.that("every discussion listing is found by its kind", List.all(&ProjectTab.TALKS, |talk: ProjectTab.Talk| ProjectTab.talkOf(talk.kind).item == talk.item)),
+      Test.that("an exact name ranks before a longer one, and other names are left out", hits.map(|hit: Domain.Hit| hit.entry.name) == ["sort", "sortBy"]),
+      Test.that("suggestions are options that lead to their declarations", suggested.contains("role=\"option\"") && suggested.contains("href=\"/docs/Std.List/fn/sort\"")),
+      Test.that("a query with no match is shown back as text", unmatched.contains("&lt;b&gt;zzz") && !unmatched.contains("<b>")),
+      Test.that("the masthead marks one section in each of its two lists", masthead.split("aria-current=\"page\"").length() == 3 && masthead.contains("href=\"" + Masthead.START_PATH + "\"")),
+      Test.that("a release's version takes the place of the pending one", Assets.versioned(Assets.path("site.css"), "abc") == "/assets/abc/site.css"),
+      Test.that("a stylesheet is served whole and packed", Option.isSome(&Assets.read("site.css")) && Option.isNone(&Assets.read("styles/base.css"))),
+      Test.that("every asset listed is one that can be read", match Assets.names() {
+          case Ok(names) => names.length() > 0 && List.all(&names, |name: Str| MADE.contains(name) || Option.isSome(&Assets.read(name)))
+          case Err(_) => false
+        })
+    ])
+  let report = Test.run(&suite)
+  for failure in report.failures { let _shown = Io.writeErrorLine(failure) }
+  Test.report(&report)
+}

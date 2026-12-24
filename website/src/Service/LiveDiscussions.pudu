@@ -1,6 +1,7 @@
 module Service.LiveDiscussions
 
 import Std.Json as Json
+import Domain.ProjectTab as ProjectTab
 import Service.LiveJson as J
 import Service.LiveSource as Source
 import Service.Packages as Packages
@@ -23,27 +24,26 @@ export fn pathOf(repository: Str) -> Str {
 }
 
 /// A tab's conversations as GitHub has them now, most recently updated first:
-/// `tickets` are issues that are not pull requests, `contributions` are pull
-/// requests. `None` when GitHub cannot answer, so the caller keeps what the
+/// GitHub's issue listing holds pull requests too, and those are left to their
+/// own tab. `None` when GitHub cannot answer, so the caller keeps what the
 /// snapshot holds rather than showing an empty tab.
-export fn read(source: &Source.Source, repository: Str, kind: Str) -> Option[Array[Packages.Discussion]] {
+export fn read(source: &Source.Source, repository: Str, kind: ProjectTab.TalkKind) -> Option[Array[Packages.Discussion]] {
   let path = pathOf(repository)
   if path.isEmpty() { return None }
-  let endpoint = if kind == "tickets" { "issues" } else { "pulls" }
-  let address = API + path + "/" + endpoint + "?state=all&sort=updated&direction=desc&per_page=" + show(LIMIT)
+  let talk = ProjectTab.talkOf(kind)
+  let address = API + path + "/" + talk.listing + "?state=all&sort=updated&direction=desc&per_page=" + show(LIMIT)
   let listed = J.decoded(Source.text(source, address, &Source.conversation()))?
-  let webPath = if kind == "tickets" { "issues" } else { "pull" }
   var found: Array[Packages.Discussion] = []
   for item in J.items(&listed) {
-    if kind == "tickets" && !J.at(&item, &["pull_request", "url"]).isEmpty() { continue }
+    if kind == ProjectTab.Issues && !J.at(&item, &["pull_request", "url"]).isEmpty() { continue }
     let number = J.whole(&item, "number")
     if number <= 0 { continue }
-    found = found.push(discussion(&item, number, GITHUB + path + "/" + webPath + "/" + show(number), kind))
+    found = found.push(discussion(&item, number, GITHUB + path + "/" + talk.item + "/" + show(number), kind))
   }
   Some(found)
 }
 
-fn discussion(item: &Json.Json, number: Int, url: Str, kind: Str) -> Packages.Discussion {
+fn discussion(item: &Json.Json, number: Int, url: Str, kind: ProjectTab.TalkKind) -> Packages.Discussion {
   var labels: Array[Str] = []
   for label in J.list(item, "labels") {
     if labels.length() < LABELS { labels = labels.push(J.text(&label, "name")) }
@@ -60,7 +60,7 @@ fn discussion(item: &Json.Json, number: Int, url: Str, kind: Str) -> Packages.Di
     comments: J.whole(item, "comments"),
     labels: labels,
     url: url,
-    draft: kind == "contributions" && J.flag(item, "draft")
+    draft: kind == ProjectTab.Pulls && J.flag(item, "draft")
   }
 }
 

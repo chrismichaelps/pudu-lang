@@ -7,9 +7,10 @@ aliases: [website App Messages]
 ---
 # Website App Messages
 
-The site's use cases as typed `pudu-lang-mediator` kinds: a fixed page (`Screen`), declaration
-search, a module page, a symbol family, a documentation page, a published document, the package
-listing, package search, package suggestions, a playground run, and a playground question. Every
+The site's use cases as typed `pudu-lang-mediator` kinds: a fixed page (`Screen`, which includes
+the `Multiplatform` page), declaration search, a module page, a symbol family, a documentation page,
+a published document, the package listing, package search, package suggestions, a playground run,
+and a playground question. A run carries the program's `arguments` line with its source and action. Every
 kind fails with `Problem`: `NotFound`, `NotYetListed` (a package page that may exist in a minute),
 or `Unavailable`. `kinds()` makes each kind once; [[website App Static]] and [[website App Dynamic]]
 register their own handlers for the same kinds.

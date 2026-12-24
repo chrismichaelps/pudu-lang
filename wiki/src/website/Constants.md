@@ -8,7 +8,8 @@ aliases: [website Constants]
 # Website Constants
 
 Owns stable names, author identity, copyright and external destinations (including
-`DOCS_SOURCE_URL`, where a documentation page's Markdown is read on GitHub), asset paths, catalogue defaults, and the responsive white visual system. The
+`DOCS_SOURCE_URL`, where a documentation page's Markdown is read on GitHub, and `SOCIAL_URL`, the project's
+X account, which the footer and the community cards link), asset paths, catalogue defaults, and the responsive white visual system. The
 interactive accent is derived from the blue upper bowl of the supplied Pudu `P`; a darker member
 of the same blue family provides accessible text and button contrast.
 It also names the package install-control script directory used by the local router.

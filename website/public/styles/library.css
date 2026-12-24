@@ -1,0 +1,208 @@
+/* The bar over the reference, under the masthead. */
+.library-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  padding: 0 var(--gutter);
+  background: var(--page);
+}
+.library-bar-title {
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.library-bar-version {
+  color: var(--muted);
+}
+.library-bar-search {
+  display: flex;
+  align-items: center;
+  width: 260px;
+  min-height: 40px;
+  margin-left: auto;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round);
+  color: var(--muted);
+  text-decoration: none;
+}
+.library-bar-search:hover {
+  border-color: #fff;
+  color: #fff;
+}
+.tree li {
+  position: relative;
+}
+.tree li a {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.tree .tree-section a {
+  padding-left: calc(var(--gutter) + 14px);
+}
+.tree .tree-module a {
+  padding-left: calc(var(--gutter) + 28px);
+}
+.tree .tree-child a {
+  padding-left: calc(var(--gutter) + 42px);
+}
+.tree .tree-leaf a {
+  padding-left: calc(var(--gutter) + 64px);
+}
+/* A branch's arrow points at what it holds: right when closed, down when open. */
+.tree-branch::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  left: var(--gutter);
+  border-block: 4px solid transparent;
+  border-left: 6px solid var(--muted);
+  pointer-events: none;
+}
+.tree-module::before {
+  left: calc(var(--gutter) + 14px);
+}
+.tree-child::before {
+  left: calc(var(--gutter) + 28px);
+}
+.tree-open::before {
+  transform: rotate(90deg);
+}
+.tree-branch:has(> a[aria-current])::before {
+  border-left-color: #fff;
+}
+/* The letter in a disc that says what a declaration is. */
+.kind-mark {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--tone-0-soft);
+  color: var(--tone-0);
+  font: 11px/1 var(--mono);
+}
+.kind-fn {
+  background: var(--tone-2-soft);
+  color: var(--tone-2);
+}
+.kind-trait,
+.kind-derive {
+  background: var(--tone-3-soft);
+  color: var(--tone-3);
+}
+.kind-const,
+.kind-foreign {
+  background: var(--tone-1-soft);
+  color: var(--tone-1);
+}
+.tree-leaf .kind-mark {
+  position: absolute;
+  z-index: 1;
+  top: 5px;
+  left: calc(var(--gutter) + 40px);
+}
+.section-tabs {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  background: var(--page);
+}
+.section-tabs a {
+  flex: 0 0 auto;
+  padding: 14px 20px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.section-tabs a:hover {
+  background: var(--paper);
+}
+.section-tabs a[aria-current] {
+  box-shadow: inset 0 -4px var(--accent);
+}
+.section-tabs a:focus-visible {
+  outline-offset: -3px;
+}
+.section-count {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: .8125rem;
+}
+.api-group h2 {
+  margin: 40px 0 16px;
+  font-size: 1.5rem;
+  scroll-margin-top: 76px;
+}
+.api-rows {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  list-style: none;
+}
+.api-row {
+  display: grid;
+  grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
+  gap: 20px;
+  padding: 20px;
+}
+.api-row + .api-row {
+  border-top: 1px solid var(--line);
+}
+.api-name {
+  justify-self: start;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.api-name:hover {
+  color: var(--accent-text);
+}
+.doc .signature {
+  display: block;
+  margin: 0;
+  padding: 14px 18px;
+  border-radius: 4px;
+  background: var(--code);
+  font-size: .9375rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.signature .tok-operator {
+  white-space: nowrap;
+}
+.api-row .summary {
+  margin: 12px 0 0;
+  color: var(--ink);
+}
+.declaration-code {
+  position: relative;
+}
+.declaration-code .signature {
+  padding-right: 92px;
+}
+.declaration-code a {
+  position: absolute;
+  right: 18px;
+  bottom: 14px;
+  color: var(--ink);
+  font: .9375rem/1.6 var(--mono);
+}
+@media (max-width: 760px) {
+  .library-bar-search {
+    width: auto;
+  }
+  .library-bar-title {
+    font-size: .9375rem;
+  }
+  .api-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 16px;
+  }
+}

@@ -66,6 +66,9 @@ latest/star spans, and the home page includes the hydration script.
 Renders through quiet [[website App Static]] and [[website App Dynamic]] applications, one per site
 variant, so every page passes the mediator's layers as it does in production.
 
+The multiplatform page is checked for its share and run sections, its own section bar, and its
+presence in the sitemap. The suite holds 221 assertions.
+
 ## Grill Log
 
 - **Q:** How many documentation pages are required? **A:** All 29 pages, in order, with the derives page seventeenth.

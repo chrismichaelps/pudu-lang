@@ -16,6 +16,8 @@ site as "Pudu" and with its logo rather than its domain.
 The about page carries `AboutPage` data for Pudu and its author; the author's profile identities
 are the same fixed destinations shown to readers.
 
+The standing paths include `/multiplatform`, the page describing Pudu across platforms, so it is listed in the sitemap and prerendered with the other fixed pages.
+
 Search pages are `noindex,follow`; canonical content pages are `index,follow`. The sitemap contains
 only unique canonical home, documentation index and page, about, donation, module-index, module, and
 symbol-family URLs. `paths` takes the loaded [[website Service Docs]] beside the catalogue, so the
