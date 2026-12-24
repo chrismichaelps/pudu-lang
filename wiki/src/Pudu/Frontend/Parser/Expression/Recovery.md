@@ -36,7 +36,7 @@ skipToLineBoundary        :: Parser ()
 invalidAtCurrent          :: Parser (Located Expression)
 isRecoveryBoundary        :: TokenKind -> Bool
 unaryOperators            :: [SymbolKind]
-prefixPairs               :: [SymbolKind]
+prefixPairs               :: [(SymbolKind, SymbolKind)]
 continuesAcrossLineBreak  :: TokenKind -> Bool
 isPrefixCapableBinary     :: TokenKind -> Bool
 mergedOrLeft              :: Span -> Span -> Span

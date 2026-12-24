@@ -39,8 +39,8 @@ data BraceStyle = Record | Selection | Block
 attachedBrace :: BraceStyle -> Bool
 paddedBrace   :: BraceStyle -> Bool
 
-classify       :: [Piece] -> [Shape]
-prefixKinds    :: [Piece] -> [Maybe Bool] -> [Bool]
+classify       :: Maybe TokenKind -> [Piece] -> [Shape]
+prefixKinds    :: Maybe TokenKind -> [Piece] -> [Maybe Bool] -> [Bool]
 braceKinds     :: [Piece] -> [BraceStyle]
 lambdaBars     :: [Piece] -> [Maybe Bool]
 unaryOperators :: [SymbolKind]
@@ -49,8 +49,15 @@ closers        :: [SymbolKind]
 isSymbol       :: TokenKind -> SymbolKind -> Bool
 render         :: Piece -> Text
 wantsSpace     :: Shape -> Shape -> Piece -> Piece -> Bool
-spaced         :: [Piece] -> Text
+spaced         :: Maybe TokenKind -> [Piece] -> Text
 ```
+
+The `Maybe TokenKind` argument of `spaced`, `classify` and `prefixKinds` is the token that ends the
+code above the line, or `Nothing` at the top of the file. It is the only context a line's opening
+operator is judged by.
+
+`referencePairs` names the two symbols `&-` and `&*`. They are the only operators that keep a space
+when an operand precedes them.
 
 ## Governance
 
@@ -80,7 +87,7 @@ spaced         :: [Piece] -> Text
   list, `mut`, or a field name means attribute; a loop keyword means label, which keeps block
   spacing.
 
-- `&-` and `&*` attach to what follows when no operand precedes them, so `&-x` and `&*x` are written tight. Between two operands they are the wrapping operators and keep their spaces.
+- `&-` and `&*` attach to what follows when no operand precedes them, so `&-x` and `&*x` are written tight. When an operand ends the code above the line, a line opening with `&-` or `&*` keeps its space (`&- 1`): it continues that operand as a wrapping operator. A line opening with `-`, `&` or `*` starts a statement instead.
 
 - **Two adjacencies tokens alone cannot decide:**
   1. Record construction (`User{id: 1}`, tight) vs block (`if ready { 1 }`, padded) vs import selection list (`import Std.Num {Add}`, detached, unpadded).

@@ -18,6 +18,7 @@ module Pudu.Format.Spacing
   , spaced
   ) where
 
+import Control.Applicative ((<|>))
 import Data.Char (isUpper)
 import qualified Data.IntSet as IntSet
 import Data.List (zipWith5)
@@ -38,9 +39,10 @@ data Piece
 {-| Join a line's pieces with the spacing the style calls for.
 
     Each brace is classified once, before any spacing is decided, so a closing
-    brace is always spaced like the brace it closes. -}
-spaced :: [Piece] -> Text
-spaced pieces = case zip pieces (classify pieces) of
+    brace is always spaced like the brace it closes. The token that ends the
+    code above decides an operator the line opens with. -}
+spaced :: Maybe TokenKind -> [Piece] -> Text
+spaced above pieces = case zip pieces (classify above pieces) of
   [] -> Text.empty
   first : rest -> go (render (fst first)) first rest
  where
@@ -89,9 +91,9 @@ paddedBrace :: BraceStyle -> Bool
 paddedBrace style = style == Block
 
 {-| Classify every piece on a line. -}
-classify :: [Piece] -> [Shape]
-classify pieces =
-  zipWith5 Shape (braceKinds pieces) (prefixKinds pieces bars) (map (== Just False) bars) questions colons
+classify :: Maybe TokenKind -> [Piece] -> [Shape]
+classify above pieces =
+  zipWith5 Shape (braceKinds pieces) (prefixKinds above pieces bars) (map (== Just False) bars) questions colons
  where
   bars = lambdaBars pieces
   (questions, colons) = ternaryMarks pieces
@@ -139,9 +141,13 @@ ternaryMarks pieces =
     precedes them tells the two apart: an operator follows an operand, and a
     prefix follows anything else. `a - b` subtracts and `(-b)` negates, `a * b`
     multiplies and `*handle` reads through a borrow. A prefix binds to its
-    operand and takes no space after it. -}
-prefixKinds :: [Piece] -> [Maybe Bool] -> [Bool]
-prefixKinds pieces bars = go Nothing (zip pieces bars)
+    operand and takes no space after it.
+
+    A line that opens with `&-` or `&*` continues an operand on the line above,
+    where one that opens with `-`, `&` or `*` starts a statement, so only the
+    first two ask what came before the line. -}
+prefixKinds :: Maybe TokenKind -> [Piece] -> [Maybe Bool] -> [Bool]
+prefixKinds above pieces bars = go Nothing (zip pieces bars)
  where
   go _ [] = []
   go previous ((piece, bar) : rest) = case piece of
@@ -153,7 +159,9 @@ prefixKinds pieces bars = go Nothing (zip pieces bars)
                 parameter, exactly as a prefix operator attaches to its
                 operand. -}
             Symbol SymPipe -> bar == Just True
-            Symbol symbol | symbol `elem` unaryOperators -> not (endsOperand previous)
+            Symbol symbol
+              | symbol `elem` referencePairs -> not (endsOperand (previous <|> above))
+              | symbol `elem` unaryOperators -> not (endsOperand previous)
             _ -> False
        in isPrefix : go (Just kind) rest
 
@@ -189,9 +197,11 @@ endsOperand previous = case previous of
     is what `lambdaBars` does. -}
 unaryOperators :: [SymbolKind]
 unaryOperators =
-  [ SymBang, SymMinus, SymAmpersand, SymTilde, SymStar, SymRangeExclusive
-  , SymWrapSubtract, SymWrapMultiply
-  ]
+  [SymBang, SymMinus, SymAmpersand, SymTilde, SymStar, SymRangeExclusive]
+
+{-| A reference to a prefixed operand, spelled like a wrapping operator. -}
+referencePairs :: [SymbolKind]
+referencePairs = [SymWrapSubtract, SymWrapMultiply]
 
 {-| Which bars belong to a function literal's parameter list, and which end of
     one each is.
