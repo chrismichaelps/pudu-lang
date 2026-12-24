@@ -7,47 +7,43 @@ aliases: [website View Docs]
 ---
 # Website View Docs
 
-Renders the documentation. `index` lists every page as a card with its summary; `page` renders one
-page in a three-column layout: the list of pages, the article, and the page's own contents.
+Renders the documentation. `index` lists every chapter as cards, under the group that opens with it. `page` renders one chapter
+in the reference frame of [[website View Layout]]: a page list beside the article and an "On this page" contents column beside that.
 
-- **Sidebar.** A plain navigation list beside the article on a wide screen. Below 760 pixels it is
-  hidden and the article opens with a `<details>` disclosure, closed by default, holding the same
-  links, so the page being read comes first on a phone rather than below a ten-item list. No script
-  is involved. The page being read carries `aria-current="page"` in both.
-- **Article.** A link back to the documentation, the title, a metadata list — author, the language
-  version the catalogue was generated from, and a link to the page's Markdown on GitHub — the blocks
-  [[website View Markdown]] produced, and links to the previous and next pages. The index carries the
-  author and version, numbers its chapters, and says that every example runs as written. The index
-  and each chapter open with the shared page banner; chapter source metadata sits within it, while
-  the chapter summary remains once in the source Markdown below.
-- **Code.** Every page loads `/assets/docs/copy.js`, which reveals each code block's copy button
-  and copies the block's text, saying "Copied" for a moment. Where the asynchronous clipboard is
-  missing or refused, it selects the text in a hidden field and copies it the older way, and asks the
-  reader to select the text only when both fail.
-- **Contents.** The page's second- and third-level headings as links to their anchors, hidden below
-  1100px. `/assets/docs/contents.js` marks the section being read with `aria-current="location"`:
-  the last heading above a reading line 96px below the top of the window, or the last section once
-  the page cannot scroll further. Heading positions are measured when the page's size changes — a
-  `ResizeObserver` on the document — and a scroll compares its offset with them once per frame, so
-  scrolling reads nothing from the layout. The mark changes colour and border only, which repaint
-  without reflow. Without the script the contents are plain links.
+- **Page list.** The chapters in their groups, with the current chapter marked `aria-current="page"`. On a narrow screen the list is
+  a closed disclosure at the top of the article, summarised as "All documentation pages", so the article comes first.
+- **Article.** A breadcrumb back to `/docs`, the title, and a metadata list: author, the release the documentation describes, and on
+  a chapter the link that edits its Markdown on GitHub. The body is the blocks [[website View Markdown]] produced, followed by previous
+  and next links.
+- **Contents.** The chapter's sections as links to their anchors, from [[website View Contents]]. From 1000px wide the list stands
+  beside the article. On anything narrower it appears above the article, folded in a `details` element.
+- **Scripts.** Each chapter loads `docs/tree.js`, `docs/contents.js` and `docs/copy.js`. Without them the page is complete and readable.
 
-`/docs` is the index and `/docs/:page` a page; `/guide`, the address the earlier hand-written guide
-used, renders the index with `/docs` as its canonical address. Page addresses are one segment below
-`/docs/`, while API symbols are three, so the two never share a route. The layout was modelled on
-established language documentation sites — a page list, a readable article width, and on-page
-contents — without copying their wording.
+The index says that every example is a complete program that runs as written. A chapter's description is its summary, or its title
+when the summary is empty.
 
-Resolved Grill Log: rendering a page's contents in the article itself was rejected on wide screens,
-where a separate column lets a reader jump without scrolling back to the top. One `<details>` that
-starts open was replaced by two elements because an open disclosure cannot start closed on one screen
-width and open on another without a script, and a closed one hides its list on every width.
+## Interface
+
+| Item | Purpose |
+| --- | --- |
+| `INDEX_PATH` | the address of the documentation front page, `/docs` |
+| `index` | the front page, listing every chapter by group |
+| `page` | one chapter by slug, or nothing when no chapter has that address |
+
+## Invariants
+
+- Page addresses are one segment below `/docs/`, while API symbols are three, so the two never share a route.
+- Group titles open at the chapter named in the group table; a chapter absent from the table opens no group.
+- The contents list holds only headings of level two and three.
 
 ## Grill Log
 
-- **Q:** Does the sidebar need a script on narrow screens? **A:** No; below 760 pixels it becomes a closed disclosure holding the same links, so the page being read comes first.
-- **Q:** Does the copy button need the asynchronous clipboard? **A:** No; where it is missing or refused the view falls back to selecting hidden text and copying it the older way.
+- **Q:** Does the page list need a script on narrow screens? **A:** No. A closed disclosure holds the same links, so the chapter being read comes first. _Rejected:_ a script-driven drawer.
+- **Q:** Show the contents above the article on narrow screens? **A:** Yes, folded. _Rationale:_ with no room beside the article, the list must still be reachable without script, and a closed disclosure keeps the chapter's text first. _Rejected:_ hiding the contents on narrow screens, which loses the section links.
+- **Q:** Put the contents inside the article? **A:** No. _Rationale:_ a separate column lets a reader jump without scrolling back to the top of the page. _Rejected:_ contents at the head of the article.
+
+Resolved Grill Log: chapters render in a reference frame with the list on the left and the contents on the right; the list folds on narrow screens without a script.
 
 ## Referenced by
 
-[[website Site]]
+[[website Site]] · [[website View Layout]] · [[website View Documentation]] · [[website Service Docs]] · [[website View Contents]]

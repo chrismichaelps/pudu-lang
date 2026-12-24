@@ -1,0 +1,75 @@
+module AssetBuild
+
+import Std.Env as Env
+import Std.Hex as Hex
+import Std.Io as Io
+import Std.Option as Option
+import Std.Path as Path
+import Service.Assets as Assets
+
+/// How many characters of the digest name a version.
+const VERSION_LENGTH: Int = 12
+
+/// Writes every asset of the site below a directory, and says on standard
+/// output which version they are.
+///
+/// The version is a digest of every name and every byte, so it moves when any
+/// file does and stays when none has. All files share it, which keeps the
+/// relative imports between scripts working.
+fn main() -> Int {
+  let into = Option.unwrapOr(Env.at(0), "")
+  if into.isEmpty() { return refused("usage: asset-build <static directory>") }
+  let names = match Assets.names() {
+    case Ok(found) => found
+    case Err(_) => { return refused("asset-build: website/public/assets could not be read; run from the repository root") }
+  }
+  var held: Array[(Str, Assets.Asset)] = []
+  var digests = ""
+  for name in names {
+    match Assets.read(name) {
+      case Some(asset) => {
+        digests = digests + name + " " + Hex.encode(&sha256Of(asset.content).toArray()) + "\n"
+        held = held.push((name, asset))
+      }
+      case None => { return refused("asset-build: " + name + " is missing") }
+    }
+  }
+  let version = Hex.encode(&sha256Of(digests.toBytes()).toArray()).take(VERSION_LENGTH)
+  for entry in held {
+    if !written(into + "/assets/" + version + "/" + entry[0], &entry[1]) { return refused("asset-build: could not write " + entry[0]) }
+  }
+  let kept = Assets.fixedNames()
+  if !copied(kept[0], Assets.fixed, into + "/assets/") || !copied(kept[1], Assets.root, into + "/") {
+    return refused("asset-build: a file with a fixed address could not be written")
+  }
+  let _said = Io.writeLine(version)
+  0
+}
+
+/// Each named file read and written below `directory`.
+fn copied(names: Array[Str], source: fn(Str) -> Option[Assets.Asset], directory: Str) -> Bool {
+  for name in names {
+    match source(name) {
+      case Some(asset) => { if !written(directory + name, &asset) { return false } }
+      case None => { return false }
+    }
+  }
+  true
+}
+
+fn written(target: Str, asset: &Assets.Asset) -> Bool {
+  match Io.makeDirectory(Path.directoryOf(target)) {
+    case Ok(_) => {
+      match Io.writeAllBytes(target, &asset.content) {
+        case Ok(_) => true
+        case Err(_) => false
+      }
+    }
+    case Err(_) => false
+  }
+}
+
+fn refused(reason: Str) -> Int {
+  let _said = Io.writeErrorLine(reason)
+  1
+}

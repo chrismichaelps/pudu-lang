@@ -3,15 +3,18 @@ module View.Donation
 import Std.Html.Build as H
 import Std.Html as Html
 import Constants as Constants
+import View.Banner as Banner
 import View.Layout as Layout
-import View.Pudu as Pudu
 
 export fn page(siteUrl: Str) -> Html.Html {
-  Layout.page(siteUrl, "Support Pudu", "Support the Pudu programming language and its documentation.", "/donate", true, None, H.article().class("doc support").holding([
-        Pudu.asking(".support-link", Layout.banner("page-banner", "Support", "Support Pudu", "Pudu and its documentation take focused design, writing, and testing. If this work helps you, you can support its continued development.", [])),
-        H.p().says("Donations are optional. The language, guide, and API search remain available to every reader."),
-        H.p().holding([
-            H.a().class("support-link").href(Constants.DONATION_URL).at("rel", "external noopener noreferrer").says("Donate with PayPal")
-          ])
-      ]).html())
+  let shown = Layout.listed("Support Pudu", "Support the Pudu programming language and its documentation.", "/donate")
+  Layout.page(siteUrl, &Layout.Page {
+      ..shown,
+      banner: Banner.banner(Banner.Stage, "", "Support Pudu", "Pudu and its documentation take focused design, writing, and testing. If this work helps you, you can support its continued development.", [
+          H.p().class("hero-actions").holding([
+              H.a().class("button button-primary support-link").href(Constants.DONATION_URL).at("rel", "external noopener noreferrer").says("Donate with PayPal")
+            ])
+        ]),
+      content: H.article().class("doc support").holding([H.p().says("Donations are optional. The language, guide, and API search remain available to every reader.")])
+    })
 }

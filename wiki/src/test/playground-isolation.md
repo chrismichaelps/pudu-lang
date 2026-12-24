@@ -21,6 +21,8 @@ Each case writes one program into a temporary work directory, runs it, and reads
 | A program writes only into memory | Writes one file beside the source, into the read-only source copy, and into the read-only system | The write beside the source succeeds (`work written`). The source copy and the system both refuse (`source refused`, `library refused`). Afterwards the work directory holds only the source. |
 | A program that grows without bound is stopped | Pushes one element at a time onto one array, up to 200 million times | The exit status is neither 0 nor 125, the program never prints `grew to`, and standard error has no compiler error. |
 
+The first case also checks that a program receives a reader's words unchanged, including a word that looks like a runtime option: the word `-M1g` is passed on and printed as given.
+
 The script prints one `ok` or `FAIL` line for each check. It exits with a failure status naming the number of failed checks, and otherwise prints that all checks passed.
 
 ## Invariants

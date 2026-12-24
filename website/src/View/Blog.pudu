@@ -1,0 +1,129 @@
+module View.Blog
+
+import Std.Html.Build as H
+import Std.Html as Html
+import Std.Option as Option
+import Art.Icon as Icon
+import Constants as Constants
+import Domain.Article as Articles
+import Domain.Post as Posts
+import Seo as Seo
+import Service.Assets as Assets
+import Service.Blog as Blog
+import Service.Feed as Feed
+import View.Contents as Contents
+import View.Layout as Layout
+import View.Posts as PostsView
+
+/// What a post's scripts do: mark, in its contents, the section being read,
+/// and reveal each code block's copy button.
+const SCRIPTS: Array[Str] = ["docs/contents.js", "docs/copy.js"]
+
+/// How many posts are offered at the end of one.
+const NEXT_SHOWN: Int = 3
+
+/// The posts of the category `slug` names, or every post when it is empty.
+/// There is no page for a category the blog does not have.
+export fn index(siteUrl: Str, blog: &Blog.Blog, slug: Str) -> Option[Html.Html] {
+  if slug.isEmpty() { return Some(listing(siteUrl, blog, None)) }
+  let kind = Posts.categoryOf(slug)?
+  Some(listing(siteUrl, blog, Some(kind)))
+}
+
+fn listing(siteUrl: Str, blog: &Blog.Blog, category: Option[Posts.CategoryKind]) -> Html.Html {
+  let (title, lead, path) = match category {
+    case Some(kind) => (Posts.describe(kind).label, Posts.describe(kind).says, Posts.categoryPath(kind))
+    case None => (Constants.BLOG_NAME, Constants.BLOG_DESCRIPTION, Posts.PATH)
+  }
+  let named = if Option.isSome(&category) { title + " · " + Constants.BLOG_NAME } else { title }
+  let posts = Blog.filed(blog, category)
+  let shown = Layout.listed(named, lead, path)
+  Layout.page(siteUrl, &Layout.Page {
+      ..shown,
+      sheets: [Assets.Blog],
+      banner: H.div().class("blog").holding([opening(title, lead), tabs(category), H.div().class("page-width blog-list").holding(shelves(&posts))])
+    })
+}
+
+/// The newest post across the page, then the rest as cards, closed by where to
+/// follow the blog.
+fn shelves(posts: &Array[Posts.Post]) -> Array[H.Node] {
+  if posts.isEmpty() { return [H.p().says("Nothing has been published here yet.")] }
+  [
+    PostsView.leading(&posts[0]),
+    H.div().class("post-grid").holding(PostsView.cards(&posts.slice(1, posts.length())).push(follow()))
+  ]
+}
+
+fn opening(title: Str, lead: Str) -> H.Node {
+  H.header().class("blog-hero on-dark").holding([
+      H.div().class("page-width").holding([H.h1().says(title), H.p().class("blog-lead").says(lead)])
+    ])
+}
+
+/// The blog's categories, with the one being read marked.
+fn tabs(current: Option[Posts.CategoryKind]) -> H.Node {
+  let every = tab(Posts.PATH, "All", Option.isNone(&current))
+  H.nav().class("blog-tabs").label("Blog categories").holding([
+      H.div().class("page-width").holding([every].concat(Posts.CATEGORIES.map(|kind: Posts.CategoryKind| tab(Posts.categoryPath(kind), Posts.describe(kind).label, current == Some(kind)))))
+    ])
+}
+
+fn tab(path: Str, label: Str, here: Bool) -> H.Node {
+  let link = H.a().href(path).says(label)
+  if here { link.at("aria-current", "page") } else { link }
+}
+
+fn follow() -> H.Node {
+  H.aside().class("blog-follow").holding([
+      H.h2().says("Never miss a post"),
+      H.p().says("Follow Pudu on X, or add the feed to the reader you already use."),
+      H.p().class("blog-follow-links").holding([
+          H.a().href(Constants.SOCIAL_URL).at("rel", "external noopener noreferrer").holding([H.nothing().raw(Icon.icon(Icon.Social)), H.span().says("Follow on X")]),
+          H.a().href(Feed.PATH).holding([H.nothing().raw(Icon.icon(Icon.Feed)), H.span().says("RSS feed")])
+        ])
+    ])
+}
+
+/// One post, or nothing when there is none at that address.
+export fn page(siteUrl: Str, blog: &Blog.Blog, slug: Str) -> Option[Html.Html] {
+  let post = Blog.find(blog, slug)?
+  let shown = Layout.listed(post.article.title, post.article.summary, Posts.path(&post))
+  Some(Layout.page(siteUrl, &Layout.Page {
+        ..shown,
+        structured: Some(Seo.postSchema(siteUrl, &post)),
+        sheets: [Assets.Blog],
+        scripts: SCRIPTS,
+        banner: H.div().class("blog").holding([heading(&post), tabs(Some(post.category)), reading(&post.article), next(&Blog.after(blog, &post, NEXT_SHOWN))])
+      }))
+}
+
+fn heading(post: &Posts.Post) -> H.Node {
+  H.header().class("post-hero on-dark " + PostsView.coverClass(post)).holding([
+      H.div().class("page-width").holding([
+          H.a().class("post-chip").href(Posts.categoryPath(post.category)).says(Posts.describe(post.category).label),
+          H.h1().says(post.article.title),
+          PostsView.dated(post)
+        ])
+    ])
+}
+
+fn reading(article: &Articles.Article) -> H.Node {
+  H.div().class("page-width post-layout").holding([
+      H.article().class("doc post-body").holding([
+          Contents.folded(&article.sections),
+          H.nothing().raw(article.body),
+          H.p().class("document-source").holding([
+              H.a().href(Constants.REPOSITORY_SOURCE_URL + article.file).at("rel", "external noopener noreferrer").says("Edit this post on GitHub")
+            ])
+        ]),
+      Contents.beside(&article.sections)
+    ])
+}
+
+fn next(posts: &Array[Posts.Post]) -> H.Node {
+  if posts.isEmpty() { return H.nothing() }
+  H.section().class("post-next").holding([
+      H.div().class("page-width").holding([H.h2().says("Read next"), H.div().class("post-grid").holding(PostsView.cards(posts))])
+    ])
+}

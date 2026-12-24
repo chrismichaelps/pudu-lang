@@ -5,6 +5,8 @@ import Std.Html as Html
 import Std.Option as Option
 import Std.Url as Url
 import Domain.Entry as Domain
+import Domain.ProjectTab as ProjectTab
+import Service.Assets as Assets
 import Service.Catalog as Catalog
 import Service.LiveFiles as LiveFiles
 import Service.Packages as Packages
@@ -82,7 +84,7 @@ fn entriesUnder(files: &Array[Str], directory: Str) -> (Array[Str], Array[Str]) 
 
 fn fileIcon(path: Str) -> H.Node {
   let icon = Option.unwrapOr(ICONS.get(extensionOf(path)), "text.svg")
-  H.img().class("code-file-icon").src("/assets/packages/files/" + icon).alt("").at("width", "20").at("height", "20").at("loading", "lazy")
+  H.img().class("code-file-icon").src(Assets.path("packages/files/" + icon)).alt("").at("width", "20").at("height", "20").at("loading", "lazy")
 }
 
 fn tree(project: &Packages.Project, directory: Str, selected: Str) -> H.Node {
@@ -117,7 +119,7 @@ fn sidebar(project: &Packages.Project, selected: Str) -> H.Node {
 }
 
 fn crumbs(project: &Packages.Project, path: Str) -> H.Node {
-  var parts: Array[H.Node] = [H.a().href(Frame.tabPath(project, "source")).says(project.name)]
+  var parts: Array[H.Node] = [H.a().href(Frame.tabPath(project, ProjectTab.Source)).says(project.name)]
   let segments = path.split("/")
   var index = 0
   for segment in segments {
@@ -154,7 +156,7 @@ fn outline(project: &Packages.Project, moduleName: Str) -> H.Node {
       H.p().class("package-label").says("Declarations"),
       H.p().class("code-outline-module").holding([H.code().says(moduleName)]),
       H.ul().holding(entries.map(|entry: Domain.Entry| H.li().holding([
-              H.a().href(Frame.tabPath(project, "docs") + "#" + Reference.anchorOf(moduleName, entry.kind, entry.name)).holding([
+              H.a().href(Frame.tabPath(project, ProjectTab.Docs) + "#" + Reference.anchorOf(moduleName, entry.kind, entry.name)).holding([
                   H.span().class("code-outline-kind").says(entry.kind),
                   H.span().says(entry.name)
                 ])
@@ -206,13 +208,13 @@ export fn page(siteUrl: Str, packages: &Packages.Packages, project: &Packages.Pr
   let chosen = if file.isEmpty() { defaultFile(project) } else { file }
   let version = Option.unwrapOr(project.latest, "")
   if chosen.isEmpty() {
-    return Some(Frame.page(siteUrl, packages, project, "source", project.name + " source", "The source of " + project.name + ".", [
+    return Some(Frame.page(siteUrl, packages, project, ProjectTab.Source, project.name + " source", "The source of " + project.name + ".", [
           H.section().class("package-body").holding([H.p().says("No release has been published yet, so there is no source to show.")])
         ]))
   }
   let shown = card(packages, project, chosen)?
-  let canonical = if file.isEmpty() { Frame.tabPath(project, "source") } else { Frame.sourcePath(project, chosen) }
-  Some(Frame.pageAt(siteUrl, packages, project, "source", canonical, chosen + " · " + project.name, "The source of " + chosen + " in " + project.name + " " + version + ".", [
+  let canonical = if file.isEmpty() { Frame.tabPath(project, ProjectTab.Source) } else { Frame.sourcePath(project, chosen) }
+  Some(Frame.pageAt(siteUrl, packages, project, ProjectTab.Source, canonical, chosen + " · " + project.name, "The source of " + chosen + " in " + project.name + " " + version + ".", [
         H.div().class("code-view").holding([
             sidebar(project, chosen),
             H.section().class("code-main").at("data-code-main", "").at("aria-live", "polite").holding([
@@ -225,5 +227,5 @@ export fn page(siteUrl: Str, packages: &Packages.Packages, project: &Packages.Pr
 
 /// Every address the source tab answers for a project.
 export fn paths(project: &Packages.Project) -> Array[Str] {
-  [Frame.tabPath(project, "source")].concat(project.files.map(|file: Str| Frame.sourcePath(project, file)))
+  [Frame.tabPath(project, ProjectTab.Source)].concat(project.files.map(|file: Str| Frame.sourcePath(project, file)))
 }

@@ -1,0 +1,27 @@
+module View.Contents
+
+import Std.Html.Build as H
+import Domain.Article as Articles
+
+/// The deepest heading the contents name.
+const CONTENTS_DEPTH: Int = 3
+const CONTENTS_TITLE: Str = "On this page"
+
+/// The page's sections beside it. They work as plain links; the script marks
+/// the one being read.
+export fn beside(headings: &Array[Articles.Section]) -> H.Node {
+  H.aside().class("docs-toc").label(CONTENTS_TITLE).holding([
+      H.p().class("docs-toc-title").says(CONTENTS_TITLE),
+      H.ul().holding(sectionLinks(headings))
+    ])
+}
+
+/// The same sections above the page, folded, on a screen with no room beside it.
+export fn folded(headings: &Array[Articles.Section]) -> H.Node {
+  if headings.isEmpty() { return H.nothing() }
+  H.details().class("docs-toc-fold").holding([H.summary().says(CONTENTS_TITLE), H.ul().holding(sectionLinks(headings))])
+}
+
+fn sectionLinks(headings: &Array[Articles.Section]) -> Array[H.Node] {
+  headings.filter(|heading: Articles.Section| heading.level <= CONTENTS_DEPTH).map(|heading: Articles.Section| H.li().class("toc-level-" + show(heading.level)).holding([H.a().href("#" + heading.id).says(heading.title)]))
+}

@@ -24,7 +24,7 @@ WALL_SECONDS = 180
 ANSWERS = """module Main
 
 fn main() -> Int {
-  print("answered")
+  print("answered {arguments().join("+")}")
   0
 }
 """
@@ -72,14 +72,14 @@ def expect(name, held, detail):
         print(detail)
 
 
-def run(pudu, source):
-    """Runs `source` natively; answers the result and the names left on the host."""
+def run(pudu, source, *words):
+    """Runs `source` natively with `words`; answers the result and the names left on the host."""
     with tempfile.TemporaryDirectory() as work:
         (pathlib.Path(work) / "Main.pudu").write_text(source)
         finished = subprocess.run(
             [str(SANDBOX), "--workdir", work, "--program", "Main.pudu", "--compiler", pudu,
              "--library", str(LIBRARY), "--isolation", "bwrap", "--memory-mb", str(MEMORY_MB),
-             "--cpu-seconds", str(CPU_SECONDS), "--action", "run-native", "--"],
+             "--cpu-seconds", str(CPU_SECONDS), "--action", "run-native", "--", *words],
             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=WALL_SECONDS)
         return finished, sorted(os.listdir(work))
 
@@ -89,9 +89,10 @@ def main():
     parser.add_argument("--pudu", required=True)
     pudu = os.path.abspath(parser.parse_args().pudu)
 
-    answered, left = run(pudu, ANSWERS)
+    answered, left = run(pudu, ANSWERS, "-M1g", "two words")
     shown = f"exit {answered.returncode}\n{answered.stdout}\n{answered.stderr}"
-    expect("a native program builds and answers", answered.returncode == 0 and "answered" in answered.stdout, shown)
+    expect("a native program is given the reader's words as they are",
+           answered.returncode == 0 and "answered -M1g+two words" in answered.stdout, shown)
     expect("a build leaves nothing beside the source", left == ["Main.pudu"], str(left))
 
     wrote, left = run(pudu, WRITES)
