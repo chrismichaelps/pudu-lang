@@ -31,6 +31,18 @@ fn answered(router: &Route.Router, request: Route.Request) -> Str {
   Route.dispatch(router, request).body
 }
 
+/// The status and body of one request, asked both of `dispatch` and of the
+/// handler `dispatching` made, or nothing when the two differ.
+fn agreed(router: &Route.Router, serving: Route.Handler, method: Http.Method, target: Str) -> Str {
+  let once = Route.dispatch(router, asking(method, target, [], ""))
+  let kept = serving(asking(method, target, [], ""))
+  if once.status.code == kept.status.code && once.body == kept.body {
+    show(kept.status.code) + " " + kept.body
+  } else {
+    ""
+  }
+}
+
 /// Every export of `Std.Http.Server.Route`, checked by dispatching a request.
 ///
 /// A route is checked through the router rather than by reading its fields, so
@@ -151,6 +163,52 @@ export fn main() -> Int {
     && answered(&byName, asking(Http.Get, "/files/..%2Fetc", [], "")) == "|..%2Fetc" {
     held = held + 1
   }
+
+  // The route written first answers, whichever of a literal and a capture it is.
+  let literalFirst = Route.routing(&[Route.get("/u/me", saying("me")), Route.get("/u/:name", saying("any"))])
+  let captureFirst = Route.routing(&[Route.get("/u/:name", saying("any")), Route.get("/u/me", saying("me"))])
+  if answered(&literalFirst, asking(Http.Get, "/u/me", [], "")) == "me" { held = held + 1 }
+  if answered(&captureFirst, asking(Http.Get, "/u/me", [], "")) == "any" { held = held + 1 }
+
+  // A path leads on through a literal and a capture at once, so the branch
+  // that reaches a route is found even when the other one ends.
+  let crossing = Route.routing(
+      &[
+      Route.get("/a/b/c", saying("abc")),
+      Route.get("/a/:x/d", saying("axd")),
+      Route.post("/a/b", saying("posted")),
+      Route.get("/a/:name", echoed),
+      Route.get("/files/*rest", echoed),
+      Route.get("/files/:name/raw", saying("raw")),
+      Route.get("/", saying("root"))
+    ]
+  )
+  let serving = Route.dispatching(&crossing)
+  let cases = [
+    ("/a/b/c", "200 abc"),
+    ("/a/b/d", "200 axd"),
+    ("/a/b", "200 b|"),
+    ("/a//b/", "200 b|"),
+    ("/a", "404 no route for /a"),
+    ("/a/b/e", "404 no route for /a/b/e"),
+    ("/files", "200 |"),
+    ("/files/x/raw", "200 |x/raw"),
+    ("/files/x//y/", "200 |x/y"),
+    ("/", "200 root"),
+    ("", "200 root")
+  ]
+  for (target, wanted) in cases {
+    if agreed(&crossing, serving, Http.Get, target) == wanted { held = held + 1 }
+  }
+
+  // A wrong method is said only when no route holds the path under this one.
+  if agreed(&crossing, serving, Http.Post, "/a/b") == "200 posted" { held = held + 1 }
+  if agreed(&crossing, serving, Http.Delete, "/a/b").startsWith("405") { held = held + 1 }
+  if agreed(&crossing, serving, Http.Delete, "/none").startsWith("404") { held = held + 1 }
+
+  // A router with nothing in it still answers.
+  let nothing = Route.router()
+  if agreed(&nothing, Route.dispatching(&nothing), Http.Get, "/") == "404 no route for /" { held = held + 1 }
 
   held
 }
