@@ -249,7 +249,8 @@ runCommand = do
     (command : asked : _)
       | asked `elem` helpOptions, Just help <- commandHelp (Text.pack command) -> TextIO.putStrLn help
     [path] | takeExtension path == ".pudu" -> openInRepl style path
-    ("repl" : rest) -> startRepl style (listToPath rest)
+    ["repl"] -> startRepl style Nothing
+    ("repl" : path : _) -> openInRepl style path
     ("check" : paths) -> takesPaths "check" paths (checkPaths style)
     ("doctor" : rest) -> runDoctor rest
     ["expand", path] -> takesPaths "expand" [path] (mapM_ (expandProgram style))
@@ -721,11 +722,6 @@ packagePath live file chosen = case chosen of
   Just path -> pure path
   Nothing -> if live then liveApplicationPath file else pure file
 
-listToPath :: [String] -> Maybe FilePath
-listToPath values = case values of
-  path : _ -> Just path
-  [] -> Nothing
-
 runLint :: RenderStyle -> [String] -> IO ()
 runLint style arguments = do
   result <- lintCommand style arguments
@@ -734,7 +730,7 @@ runLint style arguments = do
     (TextIO.hPutStr stderr (lintCommandStderr result))
   if lintCommandSuccess result then exitSuccess else exitFailure
 
-{-| A file named alone opens in the session. One that is not there is refused,
+{-| A file named alone, or after `repl`, opens in the session. One that is not there is refused,
     so a mistyped name fails instead of opening an empty session. -}
 openInRepl :: RenderStyle -> FilePath -> IO ()
 openInRepl style path = do
