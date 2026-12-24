@@ -615,7 +615,7 @@ export fn main() -> Int {
       Test.that("donation page renders", donation.status.code == 200),
       Test.that("donation uses the requested PayPal destination", donation.body.contains("https://paypal.me/chrismperezsantiago")),
       Test.that("about page renders", about.status.code == 200),
-      Test.that("about page explains Haskell's role", about.body.contains("The first Pudu compiler is written in Haskell")),
+      Test.that("about page says where the language stands", about.body.contains("Where Pudu stands")),
       Test.that("about page identifies the author", about.body.contains("Chris M. Pérez Santiago")),
       Test.that("about page links the author's profiles", about.body.contains("linkedin.com/in/chrisperezsantiago") && about.body.contains("github.com/chrismichaelps")),
       Test.that("about page carries structured data", about.body.contains("AboutPage")),

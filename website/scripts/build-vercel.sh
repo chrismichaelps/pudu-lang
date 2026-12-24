@@ -44,17 +44,10 @@ esac
 runner_json="${playground_runner//\\/\\\\}"
 runner_json="${runner_json//\"/\\\"}"
 
-# The dynamic half of the site is Pudu, not JavaScript.
-#
-# It was JavaScript for one reason: a runtime linked against a current glibc
-# cannot start on the Lambda a Vercel function runs on, so the only language that
-# could answer a request there was the platform's own. That meant a second copy
-# of the ranking and of the page — a copy with no test against the Pudu one, so
-# the two could disagree and the deployed one was the untested one.
-#
-# A runtime linked against musl starts there when its matching loader is carried
-# beside it, so the function is the site itself: `website/src/Function.pudu`
-# serving `Web.Dynamic`, rendering the shared search and missing views.
+# The function is the site itself: `website/src/Function.pudu` serving
+# `Web.Dynamic`, with the same ranking and pages as the static half. Its runtime
+# is linked against musl and carried with the matching loader beside it, so it
+# starts whatever C library the platform has.
 if [[ ! -f "$musl_runtime" ]]; then
   echo "no Lambda musl runtime at $musl_runtime" >&2
   echo "  build one with scripts/build-musl-runtime.sh, or set PUDU_LAMBDA_RUNTIME" >&2
