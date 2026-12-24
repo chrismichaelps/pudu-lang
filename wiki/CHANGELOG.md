@@ -5,6 +5,9 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Commands answer `--help` (#1275)
+
+- `pudu <command> --help` and `-h` print that command's help on standard output with status 0. The help screen and each command's help are read from one table, [[CLI Usage]], so they cannot disagree. Arguments that no command takes name the nearest command, or list the forms of a known command, instead of printing the whole help screen. A `.pudu` file named alone opens the prompt only when it exists; otherwise the command prints "pudu: cannot find <file>" and exits with status 1. A known command given no argument prints its help on standard error with status 1. See [[Pudu CLI]].
 ## Unreleased — Website redesign
 
 - The home page banner holds the name, a short lead, the release, and one action, on the `Field` pattern: a grid of blue tiles that a diagonal wave crosses every nine seconds. [[website Art Motif]] computes the tiles at compile time and writes them as `art/field.svg` and `art/panel.svg`. The wave is an animation declared only for readers without a reduced-motion preference, so those readers see the still pattern.
