@@ -186,7 +186,7 @@ testRecentByProject = do
       settled = map releaseVersion (releasesIn [("1.0.0", [])])
       held = [("@a/kit", [("1.0.0", []), ("2.0.0", [])]), ("@a/user", [("1.0.0", [("@a/kit", "=2.0.0")])])]
       registry = noRegistry{registryReleases = \package -> pure (Right (map recently (maybe [] releasesIn (lookup (renderPackageId package) held))))}
-  byPackage <- forM [["@a/kit", "@a/user"], ["@a/user", "@a/kit"]] $ \order -> solve registry fresh (rootWants [(name, "*") | name <- order])
+  byPackage <- forM [["@a/user"], ["@a/kit", "@a/user"], ["@a/user", "@a/kit"]] $ \order -> solve registry fresh (rootWants [(name, "*") | name <- order])
   byProject <- solve registry fresh (rootWants [("@a/kit", "=2.0.0"), ("@a/user", "*")])
   pure $ conjoin
     [ conjoin [counterexample (show refused) (leftWith "@a/kit@2.0.0" refused) | refused <- byPackage]

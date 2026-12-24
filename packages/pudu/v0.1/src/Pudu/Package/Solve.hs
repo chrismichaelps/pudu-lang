@@ -8,7 +8,8 @@
     choice fails, the next one changed is the latest that took part in the
     failure, so packages unrelated to a conflict add nothing to its cost. A
     yanked release is chosen only when the lock already holds it; a recent
-    release only when the lock holds it or a requirement names it exactly.
+    release only when the lock holds it or the project's own requirement names it
+    exactly.
 
     What a registry holds is asked through `Registry`, so the solver neither
     knows nor cares whether the answer came over the network or from the
@@ -192,7 +193,7 @@ solve registry preference roots = do
         listed <- await askReleases package
         case listed of
           Left problem ->
-            pure (Left (exhausted package (choiceInvolves choice) (maybe (Failure problem Set.empty) (alsoFailed problem) earlier)))
+            pure (Left (exhausted package (choiceInvolves choice) (maybe (Failure problem Set.empty) (alsoFailed package problem) earlier)))
           Right releases -> do
             let locked = lockedVersion package
                 isLocked r = Just (renderVersion (releaseVersion r)) == locked
@@ -234,7 +235,8 @@ solve registry preference roots = do
   -- failures, or asked for the package, took part in this one.
   exhausted package involved failure =
     failure{failureInvolves = Set.delete package (Set.union involved (failureInvolves failure))}
-  alsoFailed problem failure = failure{failureText = failureText failure <> "\n  " <> problem}
+  alsoFailed package problem failure =
+    failure{failureText = failureText failure <> "\n  " <> renderPackageId package <> ": " <> problem}
   fixedFirst queue = let (fixed, open) = partition isFixed queue in fixed <> open
   isFixed (_, _, want) = case want of
     WantFixed{} -> True
@@ -268,9 +270,9 @@ tooRecent package held = case held of
   [] -> ""
   _ ->
     "\n  " <> Text.intercalate ", " (map (renderVersion . releaseVersion) held)
-      <> " was published within the minimum release age; install one by its exact version, such as "
+      <> " was published within the minimum release age; `pudu install "
       <> renderPackageId package <> "@" <> renderVersion (releaseVersion (last held))
-      <> ", or lower min-release-age under [install] in pudu.toml"
+      <> "` accepts it for this project, or lower min-release-age under [install] in pudu.toml"
 
 unusableText :: PackageId -> [ReleaseInfo] -> Text
 unusableText package unusable =

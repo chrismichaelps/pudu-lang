@@ -53,6 +53,7 @@ import System.Environment (getEnvironment, lookupEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((<.>), (</>))
 import System.IO (IOMode (ReadWriteMode), withFile)
+import System.IO.Unsafe (unsafePerformIO)
 import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
 
 data GitCheckout = GitCheckout
@@ -61,19 +62,25 @@ data GitCheckout = GitCheckout
   }
   deriving stock (Eq, Show)
 
-{-| Per-install git state: the offline flag, the progress sink, one lock per
-    repository URL, the URLs already fetched, and the tags each remote listed. -}
+{-| One lock per repository lock file held by this process. A process may open
+    a file for writing only once at a time, so its threads take turns here
+    before they wait for other processes. -}
+repositoryTurns :: MVar (Map.Map FilePath (MVar ()))
+repositoryTurns = unsafePerformIO (newMVar Map.empty)
+{-# NOINLINE repositoryTurns #-}
+
+{-| Per-install git state: the offline flag, the progress sink, the URLs
+    already fetched, and the tags each remote listed. -}
 data GitSession = GitSession
   { sessionOffline :: !Bool
   , sessionProgress :: !Progress
-  , sessionLocks :: !(MVar (Map.Map Text (MVar ())))
   , sessionFetched :: !(IORef (Set.Set Text))
   , sessionTags :: !(IORef (Map.Map Text (Set.Set Text)))
   }
 
 newGitSession :: Bool -> Progress -> IO GitSession
 newGitSession offline progress =
-  GitSession offline progress <$> newMVar Map.empty <*> newIORef Set.empty <*> newIORef Map.empty
+  GitSession offline progress <$> newIORef Set.empty <*> newIORef Map.empty
 
 {-| `$PUDU_HOME`, or `~/.pudu`: where downloads are kept for every project. -}
 cacheRoot :: IO FilePath
@@ -121,7 +128,7 @@ checkoutGit session url revision = do
   ready <- cachedCheckout session url revision
   case ready of
     Just checkout -> pure (Right checkout)
-    Nothing -> withRepository session url $ \place -> do
+    Nothing -> withRepository url $ \place -> do
       -- Another process may have written it while this one waited.
       written <- if isCommit revision then doesDirectoryExist (treeOf place revision) else pure False
       if written then pure (Right (GitCheckout revision (treeOf place revision))) else obtain place
@@ -251,7 +258,7 @@ refreshRepository session place url = do
     Otherwise the remote is asked for its tags once per session, and the
     repository is fetched only when one of them is new or has moved. -}
 bareRepository :: GitSession -> Text -> IO (Either Text (FilePath, Maybe (Set.Set Text)))
-bareRepository session url = withRepository session url $ \place -> do
+bareRepository session url = withRepository url $ \place -> do
   let bare = placeBare place
   present <- doesDirectoryExist bare
   listed <- Map.lookup url <$> readIORef (sessionTags session)
@@ -319,17 +326,17 @@ firstLine text = case filter (not . Text.null) (map Text.strip (Text.lines text)
   [] -> "git failed"
 
 {-| Run an action holding one repository, against the other threads of this
-    install and the other processes sharing the cache. -}
-withRepository :: GitSession -> Text -> (Place -> IO a) -> IO a
-withRepository session url action = do
-  lock <- modifyMVar (sessionLocks session) $ \locks -> case Map.lookup url locks of
-    Just existing -> pure (locks, existing)
-    Nothing -> do
-      fresh <- newMVar ()
-      pure (Map.insert url fresh locks, fresh)
+    process and the other processes sharing the cache. -}
+withRepository :: Text -> (Place -> IO a) -> IO a
+withRepository url action = do
   place <- placeOf url
   cache <- cacheRoot
-  withMVar lock $ \() -> do
+  turn <- modifyMVar repositoryTurns $ \turns -> case Map.lookup (placeLock place) turns of
+    Just existing -> pure (turns, existing)
+    Nothing -> do
+      fresh <- newMVar ()
+      pure (Map.insert (placeLock place) fresh turns, fresh)
+  withMVar turn $ \() -> do
     createDirectoryIfMissing True (cache </> "git")
     withFile (placeLock place) ReadWriteMode $ \handle -> do
       hLock handle ExclusiveLock
