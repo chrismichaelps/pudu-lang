@@ -18,7 +18,8 @@ The dark opening is the page banner, a `div` of class `opening on-dark`. It hold
   API map and the standard library overview.
 - **What is new.** The latest release card, followed by three guide cards: mobile applications, native
   plugins and types from types. The pudu of [[website Art Pudu]] stands over the last of these cards, at its
-  top edge, so the figure looks over the stories below it.
+  top edge, so the figure looks over the stories below it. Its motion is styled by the `pudu` layer of the Home
+  sheet ([[website public styles]]).
 
 The light part is the page content, a `div` of class `home`, with five sections in order: what you can build,
 a `panel panel-tall tiled on-dark` download panel for the release, the community panel with the logo mark from

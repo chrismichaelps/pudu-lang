@@ -22,7 +22,7 @@ tags: [changelog]
 - Shared page and text widths: the page width (`--max`) and the one prose measure (`--measure`) are set once in the tokens, so documents, docs and release notes share a measure. Documents and release notes open with the same Stage banner ([[website View Document]], [[website View Releases]], [[website public styles]]).
 - The playground's runtime takes no option from a program's arguments: `--RTS` precedes the first argument in the sandbox, so a reader's words cannot raise the memory bound or name a file to write ([[website playground sandbox]], [[website test Playground]]).
 
-- The pudu, an inline drawing that holds the edge of the last story in the news section ([[website Art Pudu]]). Its parts move on one 11-second clock in [[website public styles]]; readers who ask for less motion see it still.
+- The pudu, an inline drawing that holds the edge of the last story in the news section ([[website Art Pudu]]). Its parts move on one nine-second clock in the `pudu` layer of [[website public styles]]: it pops up, looks each way, waves, hops, and drops out of sight; readers who ask for less motion see it standing and waving.
 - The documentation has an "On this page" contents list beside each chapter from 1000px wide, and folds it above the chapter on a narrower screen ([[website View Docs]]).
 - The download page has three numbered steps per system, each with its own shell: `shasum` on macOS, `sha256sum` on Linux, PowerShell on Windows, with cards for what to do next and a panel to the playground ([[website View Download]]).
 - The link preview image is 1200 by 630 pixels, with the home page's tile pattern, the P mark, the name and the tagline, so a shared link keeps the home page's ground ([[website Service Assets]]).

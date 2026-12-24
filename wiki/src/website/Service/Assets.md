@@ -34,7 +34,8 @@ the old bytes.
 | `token` | const | the text a view writes where the version belongs |
 
 The page families are `Common`, `Home`, `Packages`, `Playground`, `Download`, and `Multiplatform`. The
-`Multiplatform` sheet is the layer `multiplatform` (`multiplatform.css`) for the `/multiplatform` page.
+`Multiplatform` sheet is the layer `multiplatform` (`multiplatform.css`) for the `/multiplatform` page. The `Home` sheet joins the layers `home`, `pudu` and `try`, in that order, so the
+news-section pudu styles follow the home layer and precede the runnable examples.
 
 The link preview image, `pudu-lang-social.png` in `public/assets`, is served as a fixed asset with the icons. It is
 1200 by 630 pixels, the size a large-card preview asks for. It carries the home page's tile pattern on the dark

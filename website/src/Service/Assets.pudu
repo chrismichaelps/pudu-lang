@@ -62,7 +62,7 @@ const MEDIA_TYPES: Map[Str, Str] = mapOf([
 /// Every sheet, held ready.
 const SHEETS: Map[SheetKind, Sheet] = mapOf([
     (Common, Sheet{name: "site.css", layers: ["tokens", "base", "controls", "frame", "banner", "finder", "code", "document", "docs", "reference", "library"]}),
-    (Home, Sheet{name: "home.css", layers: ["home", "try"]}),
+    (Home, Sheet{name: "home.css", layers: ["home", "pudu", "try"]}),
     (Packages, Sheet{name: "packages.css", layers: ["package-search", "package-list", "package-project", "package-source", "package-tabs", "package-suggest", "package-discussion"]}),
     (Playground, Sheet{name: "playground.css", layers: ["workspace", "playground", "editor"]}),
     (Download, Sheet{name: "download.css", layers: ["download"]}),

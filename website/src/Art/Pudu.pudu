@@ -1,22 +1,27 @@
 module Art.Pudu
 
-/// The pudu that looks over an edge. The edge lies at 150 in a drawing 200
-/// wide: the body is cut there, and the hooves hold on in front of it.
-const BODY: Str = "<path d=\"M72 96C70 122 60 138 54 176H146C140 138 130 122 128 96Z\" fill=\"#3a55e0\"/><path d=\"M86 112C84 132 80 146 80 176H120C120 146 116 132 114 112Z\" fill=\"#93b4f7\"/>"
+/// The pudu that looks over an edge, drawn 280 wide with the edge at its foot.
+/// Each moving part is a group of its own, named for the stylesheet that moves
+/// it, and holds the parts that hang from it.
+const NECK: Str = "<path d=\"M112 112C112 146 104 160 96 210H140V112Z\" fill=\"#5873f2\"/><path d=\"M168 112C168 146 176 160 184 210H140V112Z\" fill=\"#435cdc\"/><path d=\"M124 128C122 158 120 172 120 210H160C160 172 158 158 156 128Z\" fill=\"#b9dcfd\"/>"
 
-/// The foreleg it waves, drawn raised from the shoulder.
-const FORELEG: Str = "<g class=\"pudu-wave\"><path d=\"M132 158L164 104\" stroke=\"#3a55e0\" stroke-width=\"18\" stroke-linecap=\"round\"/><path d=\"M158 97L166 83L181 92L173 106Z\" fill=\"#c3d8fb\" stroke=\"#c3d8fb\" stroke-width=\"6\" stroke-linejoin=\"round\"/></g>"
+/// The foreleg that waves: an upper part from the shoulder, a lower one from the knee, and the hoof at its end.
+const ARM: Str = "<g class=\"pudu-arm\"><path d=\"M170 176L202 158\" stroke=\"#435cdc\" stroke-width=\"19\"/><g class=\"pudu-forearm\"><path d=\"M202 158L212 116\" stroke=\"#435cdc\" stroke-width=\"18\"/><g class=\"pudu-hoof\"><path d=\"M202 116C200 100 206 90 211 89L214 98L219 90C225 93 226 104 222 119Z\" fill=\"#fce58c\" stroke=\"#fce58c\" stroke-width=\"3\"/></g></g></g>"
 
-const ANTLERS: Str = "<path d=\"M86 32L80 9M114 32L120 9\" stroke=\"#f3dcae\" stroke-width=\"8\" stroke-linecap=\"round\"/>"
+/// An ear on each side, joined where it meets the head.
+const EARS: Str = "<g class=\"pudu-ear is-left\"><path d=\"M108 70C94 44 66 34 46 40C46 66 68 90 104 90Z\" fill=\"#5873f2\"/><path d=\"M100 72C88 56 72 49 59 50C63 66 78 79 98 81Z\" fill=\"#b9dcfd\"/></g><g class=\"pudu-ear is-right\"><path d=\"M172 70C186 44 214 34 234 40C234 66 212 90 176 90Z\" fill=\"#435cdc\"/><path d=\"M180 72C192 56 208 49 221 50C217 66 202 79 182 81Z\" fill=\"#93b9f7\"/></g>"
 
-const EARS: Str = "<g class=\"pudu-ear\"><path d=\"M74 42C58 16 32 12 17 20C20 46 42 66 68 64Z\" fill=\"#3a55e0\"/><path d=\"M66 46C54 30 40 26 29 28C34 44 48 54 64 56Z\" fill=\"#f2a7b8\"/></g><path d=\"M126 42C142 16 168 12 183 20C180 46 158 66 132 64Z\" fill=\"#3a55e0\"/><path d=\"M134 46C146 30 160 26 171 28C166 44 152 54 136 56Z\" fill=\"#f2a7b8\"/>"
+/// The two short antlers.
+const ANTLERS: Str = "<path d=\"M126 52L121 28M154 52L159 28\" stroke=\"#fcb13c\" stroke-width=\"9\"/>"
 
-const FACE: Str = "<path d=\"M60 62C60 36 78 24 100 24S140 36 140 62C140 88 126 116 100 116S60 88 60 62Z\" fill=\"#4f6df0\"/><path d=\"M78 96C78 82 88 76 100 76S122 82 122 96S112 116 100 116S78 110 78 96Z\" fill=\"#c3d8fb\"/><path d=\"M89 82C89 77 111 77 111 82C111 88 105 92 100 92S89 88 89 82Z\" fill=\"#101322\"/><path d=\"M100 92V98M92 100C95 104 105 104 108 100\" stroke=\"#101322\" stroke-width=\"2.5\" stroke-linecap=\"round\" fill=\"none\"/>"
+/// The head, split down the middle as the logo's letters are.
+const SKULL: Str = "<path d=\"M140 44C112 44 94 60 94 86C94 114 112 142 140 142Z\" fill=\"#6788ff\"/><path d=\"M140 44C168 44 186 60 186 86C186 114 168 142 140 142Z\" fill=\"#5873f2\"/>"
 
-const EYES: Str = "<g class=\"pudu-eyes\"><ellipse cx=\"80\" cy=\"62\" rx=\"8\" ry=\"9.5\" fill=\"#101322\"/><ellipse cx=\"120\" cy=\"62\" rx=\"8\" ry=\"9.5\" fill=\"#101322\"/><circle cx=\"83\" cy=\"58\" r=\"3\" fill=\"#fff\"/><circle cx=\"123\" cy=\"58\" r=\"3\" fill=\"#fff\"/></g>"
+/// What is on the head. It slides a little the way the pudu looks.
+const FACE: Str = "<g class=\"pudu-face\"><path d=\"M112 118C112 102 124 95 140 95S168 102 168 118S156 142 140 142S112 134 112 118Z\" fill=\"#dcecfe\"/><g class=\"pudu-mouth\"><path d=\"M127 121H153C153 132 147 138 140 138S127 132 127 121Z\" fill=\"#101322\"/><path d=\"M132 133C134 129 146 129 148 133C146 137 143 138 140 138S134 137 132 133Z\" fill=\"#ff553d\"/></g><path d=\"M127 104C127 98 153 98 153 104C153 112 146 117 140 117S127 112 127 104Z\" fill=\"#101322\"/><path d=\"M133 103H141\" stroke=\"#fff\" stroke-width=\"3\" opacity=\".55\"/><g class=\"pudu-eyes\"><ellipse cx=\"115\" cy=\"84\" rx=\"9.5\" ry=\"12\" fill=\"#101322\"/><ellipse cx=\"165\" cy=\"84\" rx=\"9.5\" ry=\"12\" fill=\"#101322\"/><circle cx=\"119\" cy=\"79\" r=\"3.8\" fill=\"#fff\"/><circle cx=\"169\" cy=\"79\" r=\"3.8\" fill=\"#fff\"/><circle cx=\"112\" cy=\"90\" r=\"1.8\" fill=\"#fff\"/><circle cx=\"162\" cy=\"90\" r=\"1.8\" fill=\"#fff\"/></g></g>"
 
-/// The hooves on the edge. The second leaves it while the foreleg waves.
-const HOOVES: Str = "<path d=\"M46 138H66V152A10 8 0 0 1 46 152Z\" fill=\"#c3d8fb\"/><path class=\"pudu-hoof\" d=\"M134 138H154V152A10 8 0 0 1 134 152Z\" fill=\"#c3d8fb\"/>"
+/// The hooves that hold the edge.
+const PAWS: Str = "<path class=\"pudu-paw is-left\" d=\"M70 176V164C70 156 74 153 79 153L81 158L84 153C90 153 93 157 93 164V176Z\" fill=\"#fce58c\"/><path class=\"pudu-paw is-right\" d=\"M187 176V164C187 156 191 153 196 153L198 158L201 153C207 153 210 157 210 164V176Z\" fill=\"#fce58c\"/>"
 
-/// The whole drawing, for the page's own styles to move.
-export const MARKUP: Str = "<svg class=\"pudu\" viewBox=\"0 0 200 162\" fill=\"none\" aria-hidden=\"true\"><clipPath id=\"pudu-edge\"><path d=\"M0 0H200V150H0Z\"/></clipPath><g clip-path=\"url(#pudu-edge)\"><g class=\"pudu-body\">" + BODY + FORELEG + "<g class=\"pudu-head\">" + ANTLERS + EARS + FACE + EYES + "</g></g></g>" + HOOVES + "</svg>"
+/// The whole drawing. At rest it is waving, for a reader who asks for no motion.
+export const MARKUP: Str = "<svg class=\"pudu\" viewBox=\"0 0 280 168\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><g class=\"pudu-body\"><g class=\"pudu-lean\">" + ARM + NECK + "<g class=\"pudu-head\">" + EARS + ANTLERS + SKULL + FACE + "</g></g></g>" + PAWS + "</svg>"

@@ -108,78 +108,6 @@
   color: var(--muted);
   font-size: .8125rem;
 }
-/* The pudu holds the edge of the last story: it looks over, blinks, rises,
-   waves, and ducks again. Every part keeps the one clock. */
-.news {
-  position: relative;
-}
-.pudu {
-  position: absolute;
-  z-index: 1;
-  right: 52px;
-  width: 168px;
-  height: 136px;
-  margin-top: -102px;
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .pudu-body,
-  .pudu-head,
-  .pudu-wave,
-  .pudu-hoof,
-  .pudu-eyes,
-  .pudu-ear {
-    animation: 11s ease-in-out infinite;
-  }
-  .pudu-body {
-    animation-name: pudu-rise;
-  }
-  .pudu-head {
-    transform-origin: 100px 116px;
-    animation-name: pudu-tilt;
-  }
-  .pudu-wave {
-    transform-origin: 132px 158px;
-    animation-name: pudu-wave;
-  }
-  .pudu-hoof {
-    animation-name: pudu-hoof;
-  }
-  .pudu-eyes {
-    transform-origin: 100px 62px;
-    animation-name: pudu-blink;
-  }
-  .pudu-ear {
-    transform-origin: 70px 54px;
-    animation-name: pudu-ear;
-  }
-}
-@keyframes pudu-rise {
-  0%, 6%, 94%, 100% { transform: translateY(150px); }
-  12%, 32% { transform: translateY(72px); }
-  40%, 86% { transform: none; }
-}
-@keyframes pudu-tilt {
-  0%, 42%, 78%, 100% { transform: none; }
-  48%, 72% { transform: rotate(-9deg); }
-}
-@keyframes pudu-wave {
-  0%, 44%, 76%, 100% { transform: translateY(100px); }
-  50%, 58%, 66% { transform: rotate(-10deg); }
-  54%, 62%, 70% { transform: rotate(14deg); }
-}
-@keyframes pudu-hoof {
-  0%, 44%, 78%, 100% { transform: none; opacity: 1; }
-  47%, 75% { transform: translateY(-14px); opacity: 0; }
-}
-@keyframes pudu-blink {
-  0%, 17%, 20%, 27%, 30%, 57%, 60%, 82%, 85%, 100% { transform: none; }
-  18.5%, 28.5%, 58.5%, 83.5% { transform: scaleY(.1); }
-}
-@keyframes pudu-ear {
-  0%, 21%, 25%, 80%, 84%, 100% { transform: none; }
-  23%, 82% { transform: rotate(-14deg); }
-}
 .home {
   max-width: var(--max);
   margin: 0 auto;
@@ -256,12 +184,6 @@
   .opening .panel,
   .news {
     margin-top: 64px;
-  }
-  .pudu {
-    right: 36px;
-    width: 116px;
-    height: 94px;
-    margin-top: -63px;
   }
 }
 @media (max-width: 520px) {

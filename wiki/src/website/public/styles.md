@@ -30,10 +30,21 @@ The other sheets are one per page family: `home.css` (`home`, `try`), `packages.
 sheet of one layer for the multiplatform page. The finder layer is in the common sheet, so the dialog is styled on
 every page.
 
-`home.css` also holds the pudu of the news section: `.pudu` places the drawing over the last story, and one
-keyframe rule per moving part (`pudu-rise`, `pudu-tilt`, `pudu-wave`, `pudu-hoof`, `pudu-blink`, `pudu-ear`) runs
-on one 11-second clock. Those rules sit inside a `prefers-reduced-motion: no-preference` block. [[website Art Pudu]]
+The Home sheet joins `home`, `pudu` and `try`, in that order. `pudu.css` is a layer of the Home sheet after `home`,
+and it holds the pudu of the news section. `.pudu` places the drawing over the last story, and the keyframe rules
+(`pudu-body`, `pudu-lean`, `pudu-head`, `pudu-ear`, `pudu-face`, `pudu-eyes`, `pudu-mouth`, `pudu-arm`,
+`pudu-forearm`, `pudu-hoof`, `pudu-left`, `pudu-right`) run on one nine-second clock. Each part has its own
+keyframes, written out as explicit percentage stops, and each part is assigned its rule by class. [[website Art Pudu]]
 draws the parts.
+
+The clock is one cycle of nine seconds. The figure pops up until its eyes show, looks to each side with a blink and
+an ear twitch, dips, springs up, leans and waves, hops, and drops out of sight at about five seconds. It stays out of
+sight for the rest of the cycle. Each move runs for 100 to 200 milliseconds, with an overshoot and a settle back to
+rest. A child part follows its parent by tens of milliseconds, and only transforms are animated, so the browser
+does not lay the page out again. The `--side` property is set to -1 on the left ear and 1 on the right, so one
+keyframe rule turns each ear the other way. Without motion the figure stands still, waving.
+
+The rules sit inside a `prefers-reduced-motion: no-preference` block.
 
 `docs.css` lays out the documentation's contents column beside the article from 1000px wide. Below 1000px the
 column is hidden, and the same sections appear in a folded `docs-toc-fold` disclosure above the article. The page
@@ -61,6 +72,10 @@ step beside its text (`download-commands`), and lays the archive table out as ca
   second one. _Rejected:_ `@import` chains.
 - **Q:** Give the multiplatform page its own sheet? **A:** Yes. _Rationale:_ its hero, choices and program blocks
   are used nowhere else, so they load only where they are shown. _Rejected:_ adding them to the common sheet.
+- **Q:** Why explicit keyframes for each part rather than one eased loop? **A:** Overlap and overshoot are what make
+  the parts read as joined. _Rationale:_ a child part that starts tens of milliseconds after its parent, and passes
+  its mark before it settles, reads as one body; a single eased loop moves every part together and reads as
+  separate shapes sliding. _Rejected:_ one eased loop applied to the whole figure.
 
 Resolved Grill Log: the stylesheet is a fixed ordered set of layers joined once per sheet and addressed by content.
 
