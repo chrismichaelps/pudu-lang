@@ -56,7 +56,7 @@ export const ASSIST = Object.freeze({
   signatureHelp: "signatureHelp",
 });
 
-export const ACTION = Object.freeze({ run: "run", format: "format" });
+export const ACTION = Object.freeze({ run: "run", format: "format", native: "native" });
 
 export const OUTCOME = Object.freeze({
   finished: "finished",

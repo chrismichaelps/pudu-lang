@@ -189,26 +189,41 @@ fn notice(playground: &Playground.Playground) -> H.Node {
 
 /// The row of controls above the editor.
 ///
-/// Run and Format submit the form with the action they name. Share asks for the
-/// shared page with the program in its address. The example picker belongs to
-/// a form of its own outside this one — a form cannot hold another — and names
-/// it; without a script its Open button sends it, and with one, choosing an
+/// Run, Format, and — where the runner compiles to machine code — Run natively
+/// submit the form with the action they name. Share asks for the shared page
+/// with the program in its address. The example picker belongs to a form of
+/// its own outside this one — a form cannot hold another — and names it;
+/// without a script its Open button sends it, and with one, choosing an
 /// example is enough.
 fn toolbar(playground: &Playground.Playground, screen: &Screen) -> H.Node {
-  H.div().class("playground-toolbar").role("toolbar").label("Playground").holding([
-      H.button().submit().class("tool tool-primary").id("playground-run").name("action").value("run")
-        .title("Run the program (Ctrl + Enter)").holding([
-          H.span().says("Run"),
-          // The shortcut is drawn with the page, so the button is already its
-          // final width when the script arrives and only corrects the keys.
-          H.span().class("tool-key").at("aria-hidden", "true").says("Ctrl ↵")
-        ]),
-      H.button().submit().class("tool").id("playground-format").name("action").value("format")
-        .title("Format the program (Shift + Alt + F)").says("Format"),
-      H.a().class("tool").id("playground-reset").href(resetPath(screen))
-        .title("Put back the program this page opened with").says("Reset"),
-      H.button().submit().class("tool").id("playground-share").at("formaction", SHARED_PATH).at("formmethod", "get")
-        .title("Get a link to this program").says("Share"),
+  var controls = [
+    H.button().submit().class("tool tool-primary").id("playground-run").name("action").value("run")
+      .title("Run the program (Ctrl + Enter)").holding([
+        H.span().says("Run"),
+        // The shortcut is drawn with the page, so the button is already its
+        // final width when the script arrives and only corrects the keys.
+        H.span().class("tool-key").at("aria-hidden", "true").says("Ctrl ↵")
+      ]),
+    H.button().submit().class("tool").id("playground-format").name("action").value("format")
+      .title("Format the program (Shift + Alt + F)").says("Format")
+  ]
+  // Run natively is offered only where configuration says the runner compiles
+  // to machine code; everywhere else the toolbar is exactly as it was.
+  if playground.nativeOffered {
+    controls = controls.push(
+      H.button().submit().class("tool").id("playground-native").name("action").value("native")
+        .title("Compile the program to machine code and run it").says("Run natively")
+    )
+  }
+  controls = controls.push(
+    H.a().class("tool").id("playground-reset").href(resetPath(screen))
+      .title("Put back the program this page opened with").says("Reset")
+  )
+  controls = controls.push(
+    H.button().submit().class("tool").id("playground-share").at("formaction", SHARED_PATH).at("formmethod", "get")
+      .title("Get a link to this program").says("Share")
+  )
+  controls = controls.concat([
       H.labelFor().at("for", "playground-example").class("skip").says("Example"),
       H.select().id("playground-example").class("tool-select").name("example").at("form", "playground-open")
         .holding(exampleOptions(&playground.examples, screen)),
@@ -218,6 +233,7 @@ fn toolbar(playground: &Playground.Playground, screen: &Screen) -> H.Node {
       help(playground),
       H.a().class("tool tool-link").href("/docs").says("Docs")
     ])
+  H.div().class("playground-toolbar").role("toolbar").label("Playground").holding(controls)
 }
 
 /// Where Reset goes without a script: the example the program came from, or
@@ -248,24 +264,32 @@ fn exampleOptions(examples: &Examples.Examples, screen: &Screen) -> Array[H.Node
 /// What the controls do and what the playground allows, one click away.
 fn help(playground: &Playground.Playground) -> H.Node {
   let limits = playground.limits
+  var entries = [
+    H.dt().says("Run"),
+    H.dd().says("Compile the program and run its main function. Ctrl + Enter, or ⌘ + Enter."),
+    H.dt().says("Format"),
+    H.dd().says("Rewrite the program in the standard layout. Shift + Alt + F.")
+  ]
+  if playground.nativeOffered {
+    entries = entries.push(H.dt().says("Run natively")).push(
+      H.dd().says("Compile the program to machine code and run it, where this playground can isolate a native program.")
+    )
+  }
+  entries = entries.concat([
+      H.dt().says("Share"),
+      H.dd().says("A link that opens this program for anyone."),
+      H.dt().says("Completion"),
+      H.dd().says("Suggestions appear after a dot, or on Ctrl + Space. The arrows choose, Enter or Tab accepts, Esc closes."),
+      H.dt().says("Explanations"),
+      H.dd().says("Rest the pointer on a name to see its type and documentation. Problems are underlined as you type."),
+      H.dt().says("The editor"),
+      H.dd().says("Tab indents. Press Esc, then Tab, to move on from the editor.")
+    ])
   H.tag("details").class("tool-help").holding([
       H.tag("summary").class("tool").says("Help"),
       H.div().class("tool-help-panel").holding([
           H.h2().says("Using the playground"),
-          H.dl().holding([
-              H.dt().says("Run"),
-              H.dd().says("Compile the program and run its main function. Ctrl + Enter, or ⌘ + Enter."),
-              H.dt().says("Format"),
-              H.dd().says("Rewrite the program in the standard layout. Shift + Alt + F."),
-              H.dt().says("Share"),
-              H.dd().says("A link that opens this program for anyone."),
-              H.dt().says("Completion"),
-              H.dd().says("Suggestions appear after a dot, or on Ctrl + Space. The arrows choose, Enter or Tab accepts, Esc closes."),
-              H.dt().says("Explanations"),
-              H.dd().says("Rest the pointer on a name to see its type and documentation. Problems are underlined as you type."),
-              H.dt().says("The editor"),
-              H.dd().says("Tab indents. Press Esc, then Tab, to move on from the editor.")
-            ]),
+          H.dl().holding(entries),
           H.p().class("tool-help-limits").says(
             "A program runs for up to " + show(limits.runMillis / 1000) + " seconds with no network, may be "
               + show(limits.sourceBytes / 1024) + " KB long, and its output is kept up to "

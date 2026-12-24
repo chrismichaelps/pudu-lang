@@ -43,11 +43,17 @@ export fn execute(runner: &Runner, submission: Play.Submission, client: Str) -> 
 }
 
 /// The playground as the site serves it.
+///
+/// `nativeOffered` is configuration's word that this playground's runner
+/// compiles programs to machine code: it offers the native control in the
+/// view. It never makes a native run happen where the sandbox cannot isolate
+/// one — the sandbox refuses those regardless.
 export type Playground = {
   runner: Runner,
   examples: Examples.Examples,
   limits: Play.Limits,
-  enabled: Bool
+  enabled: Bool,
+  nativeOffered: Bool
 }
 
 /// The reason a playground with no runner gives.
@@ -155,14 +161,15 @@ export fn configured(settings: &Config.Playground, examples: &Examples.Examples)
     runner: remembering(&chosen[0], settings.cacheEntries),
     examples: *examples,
     limits: limits,
-    enabled: chosen[1]
+    enabled: chosen[1],
+    nativeOffered: settings.nativeOffered
   }
 }
 
 /// A playground that runs programs with the runner given, for a test or for a
 /// program that chose its runner itself.
 export fn using(runner: &Runner, examples: &Examples.Examples, limits: &Play.Limits) -> Playground {
-  Playground{runner: *runner, examples: *examples, limits: Play.sane(limits), enabled: true}
+  Playground{runner: *runner, examples: *examples, limits: Play.sane(limits), enabled: true, nativeOffered: false}
 }
 
 fn runnerFor(settings: &Config.Playground, limits: &Play.Limits) -> (Runner, Bool) {
