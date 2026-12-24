@@ -162,18 +162,28 @@ step('packages are accepted by their own tools', () => {
   }
 });
 
+// The interpreter and a native executable answer the same programs.
+const natively = (name) => {
+  const program = join(mkdtempSync(join(tmpdir(), 'pudu-native-window-')), name);
+  const built = run(pudu, ['build', '--native', `test-fixtures/desktop/${name}.pudu`, '-o', program]);
+  assert.equal(built.status, 0, built.output);
+  return run(program, []);
+};
+const engines = [
+  ['interpreted', (name) => run(pudu, ['run', `test-fixtures/desktop/${name}.pudu`])],
+  ['native', natively],
+];
+if (process.platform === 'darwin') {
+  for (const [engine, start] of engines) {
+    step(`events asked for away from the main thread are refused (${engine})`, () => {
+      const result = start('EventsOffMain');
+      assert.equal(result.status, 0, result.output);
+      assert.match(result.output, /events refused: /);
+    });
+  }
+}
+
 if (process.platform === 'darwin' && process.env.PUDU_DESKTOP_DRIVE === '1') {
-  // The interpreter and a native executable drive the same windows.
-  const natively = (name) => {
-    const program = join(mkdtempSync(join(tmpdir(), 'pudu-native-window-')), name);
-    const built = run(pudu, ['build', '--native', `test-fixtures/desktop/${name}.pudu`, '-o', program]);
-    assert.equal(built.status, 0, built.output);
-    return run(program, []);
-  };
-  const engines = [
-    ['interpreted', (name) => run(pudu, ['run', `test-fixtures/desktop/${name}.pudu`])],
-    ['native', natively],
-  ];
   for (const [engine, start] of engines) {
     step(`logical applications keep website storage isolated (${engine})`, () => {
       const result = start('ApplicationIsolation');

@@ -21,6 +21,8 @@ nothing to tear down in this module. A platform without a staged adapter
 answers `unsupported: no WebView adapter is built for this platform`, as the
 interpreter does there.
 
+The events call is measured first with no buffer. A negative answer is refused with its status tag and `events could not be read`, so a call made away from the main thread fails with `thread: ` rather than returning an empty list. The interpreter refuses in the same way.
+
 A pump gives up the run gate while the platform loop waits. The wait runs in
 slices of 100 ms, between which the pump looks for a stop request. An event
 ends the wait at once, so the slice bounds only how late a stop is noticed.
@@ -29,6 +31,7 @@ ends the wait at once, so the slice bounds only how late a stop is noticed.
 
 - **Q:** Why is the slice 100 ms and not 16 ms? **A:** An idle program woke about sixty times a second. Events end the wait themselves, so only a stop request waits for the slice, and a longer slice costs nothing a user can see.
 - **Q:** Are durations and statuses refused before the platform is consulted? **A:** Yes, with the interpreter's words. Only valid arguments reach the platform.
+- **Q:** Why measure once and refuse on a negative answer instead of treating it as empty? **A:** Resolved 2026-12-24. A negative status is a refusal, such as `thread: ` away from the main thread, and not an empty queue. Treating it as empty would report that no events arrived when none could be read, so a program would act as if nothing had happened.
 - **Q:** Why are events measured and then copied at most twice? **A:** Bytes queued between the two calls make the copy refuse. The second attempt measures again, so a queue that grows between the calls is answered by its new size.
 
 ## Referenced by

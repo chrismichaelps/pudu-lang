@@ -72,7 +72,11 @@ pumpWebview milliseconds
         | otherwise -> slices deadline
       _ -> pure (IoFailed (statusTag status <> "the platform loop could not run"))
 
-drainWebviewEvents = guarded (IoDone <$> measuredCopy cEvents)
+drainWebviewEvents = guarded $ do
+  held <- cEvents nullPtr 0
+  if held < 0
+    then pure (IoFailed (statusTag (fromIntegral held) <> "events could not be read"))
+    else IoDone <$> measuredCopy cEvents
 
 webviewRequestBody request = guarded $ do
   held <- cBody (fromIntegral request) nullPtr 0

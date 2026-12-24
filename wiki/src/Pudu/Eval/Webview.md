@@ -23,6 +23,7 @@ unsupported message.
 - A pump is cut into slices of 100 milliseconds, between which the thread is back in the
   runtime: an interrupt is answered within a slice, and a watched stop request ends the pump early.
   An event ends the wait at once, so the slice bounds only how late a stop is noticed.
+- An events drain first asks for the size with no buffer; a negative answer is refused as `thread:` (or the tag its status carries) followed by `events could not be read`, and is never read as an empty queue.
 - Byte drains measure first and copy second; a queue that grows between the two only lengthens the
   next drain, and the copy is retried once with the new size.
 

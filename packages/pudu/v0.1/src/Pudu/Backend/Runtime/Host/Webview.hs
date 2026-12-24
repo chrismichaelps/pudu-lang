@@ -105,6 +105,8 @@ hostWebviewParts =
   , ("host_webview_events", ["host_webview", "bytes_wrap", "text_copy"],
       [ "static pudu_box *pudu_host_webview_events(void) {"
       , "#if defined(__APPLE__)"
+      , "  int64_t held = pudu_webview_events(NULL, 0);"
+      , "  if (held < 0) { (void)pudu_webview_refuse(held, \"events could not be read\"); return NULL; }"
       , "  size_t length;"
       , "  unsigned char *bytes = pudu_webview_measured(pudu_webview_events, &length);"
       , "  pudu_text answer = pudu_text_copy((const char *)bytes, length);"
