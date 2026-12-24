@@ -337,6 +337,7 @@ library
     Pudu.Backend.Runtime.Integer.Convert
     Pudu.Backend.Runtime.Integer.Arithmetic
     Pudu.Backend.Runtime.Integer.Bits
+    Pudu.Backend.Runtime.Share
     Pudu.Backend.Runtime.Text
     Pudu.Backend.Runtime.Text.Case
     Pudu.Backend.Runtime.Text.Number

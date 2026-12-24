@@ -5,6 +5,9 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Threads of a native program run at the same time (#1292)
+
+- A native executable that starts threads and uses no foreign block, callback, window or audio device runs its threads at the same time. Reference counts become atomic in that program only, and the run gate becomes a lock held only during host calls that share state. Every other program is emitted as before. See [[Native Share Counts]] and [[Native Host State]].
 ## Unreleased — Std reading and regex diagnostics (#1279)
 
 - `Std.Time.fromRfc3339` accepts a fraction of a second and an offset, applies the offset and drops digits past the millisecond. Text with a space before or after the timestamp is refused, where it was accepted before; one space may stand in place of the `T`; `-00:00` reads as offset zero; `:60` seconds is accepted as the instant that follows the minute. `toRfc3339` still writes whole seconds, and the new `toRfc3339Millis` always writes three digits. See [[Std Time]] and [[Std Time Format]].

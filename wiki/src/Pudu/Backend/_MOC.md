@@ -84,6 +84,7 @@ aliases: [Backend Module Map]
 - [[Backend Runtime Integer]] · [[Backend Integer Programs]] — defined C11 bit patterns, wrapping, saturation and checked shifts.
 - [[Backend Float Programs]] — native Float32/Float64 source conformance.
 - [[Native Text Runtime]] · [[Backend Text Programs]] · [[Backend Text Leak Tests]] — owned native text.
+- [[Native Share Counts]] — reference counts, atomic only in threaded executables (#1292).
 - [[Native Text Methods]] · [[Backend Text Method Programs]] — native Str methods.
 - [[Native Text Case]] · [[Backend Text Case Tests]] — native trim and case mapping.
 - [[Native Text Pieces]] · [[Native Text Number]] · [[Backend Text Collection Programs]] — Str methods answering arrays and options (#559).
