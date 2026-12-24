@@ -3,6 +3,7 @@ module View.Home
 import Std.Html.Build as H
 import Std.Html as Html
 import Art.Mark as Mark
+import Art.Pudu as Pudu
 import Seo as Seo
 import Service.Assets as Assets
 import Service.Catalog as Catalog
@@ -77,6 +78,7 @@ fn news(release: &Releases.Release) -> H.Node {
   let released = Story{sort: release.published, title: "Pudu " + release.version + " is out", says: "What changed in the language, the standard library, and the tools, in the notes the release was published with.", path: "/releases"}
   H.section().class("news page-width").holding([
       H.h2().says("What is new"),
+      H.nothing().raw(Pudu.MARKUP),
       H.div().class("stories").holding([released].concat(CHAPTERS).map(|story: Story| card(&story))),
       H.p().class("section-actions").holding([H.a().class("button button-large").href("/releases").says("Release notes")])
     ])

@@ -17,7 +17,8 @@ The dark opening is the page banner, a `div` of class `opening on-dark`. It hold
 - **Standard library.** A `panel tiled on-dark` stating the module count from the catalogue, with links to the
   API map and the standard library overview.
 - **What is new.** The latest release card, followed by three guide cards: mobile applications, native
-  plugins and types from types.
+  plugins and types from types. The pudu of [[website Art Pudu]] stands over the last of these cards, at its
+  top edge, so the figure looks over the stories below it.
 
 The light part is the page content, a `div` of class `home`, with five sections in order: what you can build,
 a `panel panel-tall tiled on-dark` download panel for the release, the community panel with the logo mark from
@@ -46,6 +47,9 @@ the program panel in place.
   single decision; the other routes sit in the panels. _Rejected:_ a list of links in the hero.
 - **Q:** Show packages on the home page? **A:** No. _Rationale:_ packages have their own pages, so the home
   page names the library and stops there. _Rejected:_ a featured-packages section.
+- **Q:** Draw a figure over the news stories? **A:** Yes. _Rationale:_ a single figure at the edge of the
+  stories gives the section one point of attention, and its motion stops for readers who ask for less.
+  _Rejected:_ a figure in the hero, which would add a second action-like element to the first screen.
 - **Q:** Keep the section on where programs run? **A:** No. _Rationale:_ the platform choices have their own
   page, which the Solutions menu links. _Rejected:_ a second platform section on the home page.
 
@@ -54,4 +58,4 @@ holds what the language builds, the download, the community, support and the sta
 
 ## Referenced by
 
-[[website View Layout]] · [[website View Banner]] · [[website View Home Try]] · [[website Art Motif]] · [[website Art Mark]] · [[website View Multiplatform]] · [[website Web Routes]] · [[src/website/_MOC|Website source]]
+[[website View Layout]] · [[website View Banner]] · [[website View Home Try]] · [[website Art Motif]] · [[website Art Mark]] · [[website Art Pudu]] · [[website View Multiplatform]] · [[website Web Routes]] · [[src/website/_MOC|Website source]]

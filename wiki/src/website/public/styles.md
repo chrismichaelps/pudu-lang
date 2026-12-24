@@ -30,6 +30,18 @@ The other sheets are one per page family: `home.css` (`home`, `try`), `packages.
 sheet of one layer for the multiplatform page. The finder layer is in the common sheet, so the dialog is styled on
 every page.
 
+`home.css` also holds the pudu of the news section: `.pudu` places the drawing over the last story, and one
+keyframe rule per moving part (`pudu-rise`, `pudu-tilt`, `pudu-wave`, `pudu-hoof`, `pudu-blink`, `pudu-ear`) runs
+on one 11-second clock. Those rules sit inside a `prefers-reduced-motion: no-preference` block. [[website Art Pudu]]
+draws the parts.
+
+`docs.css` lays out the documentation's contents column beside the article from 1000px wide. Below 1000px the
+column is hidden, and the same sections appear in a folded `docs-toc-fold` disclosure above the article. The page
+list folds in the same way at the narrow width (`docs-nav-mobile`).
+
+`download.css` numbers each install step with a counter (`download-steps`, `download-step`), sets the commands of a
+step beside its text (`download-commands`), and lays the archive table out as cards on a narrow screen.
+
 ## Invariants
 
 - Every colour is a custom property defined in `tokens.css`.

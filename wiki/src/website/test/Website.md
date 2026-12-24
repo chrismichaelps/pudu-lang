@@ -67,7 +67,12 @@ Renders through quiet [[website App Static]] and [[website App Dynamic]] applica
 variant, so every page passes the mediator's layers as it does in production.
 
 The multiplatform page is checked for its share and run sections, its own section bar, and its
-presence in the sitemap. The suite holds 221 assertions.
+presence in the sitemap.
+
+The download page checks that each system's install steps use its own shell: the macOS and Linux steps
+name `shasum` and `sha256sum`, and the Windows steps name `Get-FileHash`. The docs checks require the
+folded contents on a narrow screen and the "On this page" list beside the article. The home page checks
+that the pudu's drawing is present in the news section. The suite holds 224 assertions.
 
 ## Grill Log
 

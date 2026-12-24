@@ -8,8 +8,8 @@ aliases: [website View Syntax]
 # Website View Syntax
 
 Paints a fenced code block on the server, so a prerendered page is coloured before any script runs.
-`painted(language, text)` answers the nodes for `pudu`, and for `sh`, `shell`, `bash`, and
-`console`. Any other language answers `None`, and the block stays plain text.
+`painted(language, text)` answers the nodes for `pudu`, and for `sh`, `shell`, `bash`, `console`, and
+`powershell`. Any other language answers `None`, and the block stays plain text.
 
 **Pudu** is painted exactly as the playground's `text/syntax.js` paints it, with the same `tok-<kind>`
 classes and so the same colours: `keyword`, `literal` (`true`, `false`, `null`), `number` (with base
@@ -37,6 +37,9 @@ See [[website View Markdown]] · [[website public styles]].
   with the HTML `syntax.js` produces; [[website Markdown suite]] checks this painter against it and
   `website/scripts/syntax-parity.test.mjs` checks the playground's, so a change to either fails
   until the fixture is updated deliberately.
+- **Q:** Paint PowerShell with the shell painter? **A:** Yes. _Rationale:_ the Windows install steps use the
+  same command, option, and quoted forms as the POSIX ones, so one painter colours every install block; a
+  plain block would leave the Windows steps uncoloured beside the others. _Rejected:_ a separate painter.
 - **Q:** Why not reuse [[website View Packages Highlight]]? **A:** It colours package source with
   its own colours and fewer kinds; the documentation promises the playground's look.
 

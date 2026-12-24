@@ -36,6 +36,11 @@ the old bytes.
 The page families are `Common`, `Home`, `Packages`, `Playground`, `Download`, and `Multiplatform`. The
 `Multiplatform` sheet is the layer `multiplatform` (`multiplatform.css`) for the `/multiplatform` page.
 
+The link preview image, `pudu-lang-social.png` in `public/assets`, is served as a fixed asset with the icons. It is
+1200 by 630 pixels, the size a large-card preview asks for. It carries the home page's tile pattern on the dark
+ground, the P mark, the name `Pudu` and the tagline "Typed. Checked. Clear." The home page names it in its Open
+Graph and Twitter metadata with the `summary_large_image` card, so a shared link shows the same ground as the home page.
+
 ## Invariants
 
 - Source order is fixed by the table; no caller reorders the layers.

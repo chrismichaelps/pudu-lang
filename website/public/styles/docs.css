@@ -348,13 +348,61 @@
   opacity: 1;
 }
 
-@media (max-width: 1200px) {
+/* The contents fold above the page where there is no room beside it. */
+.docs-toc-fold {
+  display: none;
+  margin: 24px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+}
+
+.docs-toc-fold > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.docs-toc-fold ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.docs-toc-fold a {
+  display: block;
+  padding: 6px 0;
+}
+
+.docs-toc-fold .toc-level-3 {
+  padding-left: 16px;
+}
+
+@media (max-width: 1240px) {
   .docs-layout {
-    grid-template-columns: 260px minmax(0, 1fr);
+    grid-template-columns: 240px minmax(0, 1fr) 208px;
+  }
+
+  .docs-layout-index {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+
+  .docs-layout > .doc,
+  .docs-layout > .docs-article {
+    padding-inline: 32px;
+  }
+}
+
+@media (max-width: 1000px) {
+  .docs-layout {
+    grid-template-columns: 240px minmax(0, 1fr);
   }
 
   .docs-toc {
     display: none;
+  }
+
+  .docs-toc-fold {
+    display: block;
   }
 }
 
