@@ -19,19 +19,19 @@ This repository holds the compiler, the standard library, and the tooling: one `
 that checks, runs, tests, formats, lints, documents, and bundles programs, and serves editors over
 the Language Server Protocol.
 
-> **Pudu is pre-release (0.1.4).** Programs are interpreted, dependencies are GitHub packages or
+> **Pudu is pre-release (0.1.5).** Programs can be interpreted or built natively, dependencies are GitHub packages or
 > local directories, and the language may change before 1.0. Open work is tracked in
 > [RELEASE-READINESS.md](wiki/architecture/RELEASE-READINESS.md).
 
 ## Installing a pre-release
 
-Pre-release archives for Linux x86-64 and macOS on Apple silicon are attached to each
-[release](https://github.com/chrismichaelps/pudu-lang/releases). Each archive holds `bin/pudu` and
-the standard library beside it:
+Pre-release archives for Linux x86-64, macOS on Apple silicon, and Windows x86-64 are attached to
+each [release](https://github.com/chrismichaelps/pudu-lang/releases). Each archive holds `bin/pudu`
+and the standard library beside it:
 
 ```bash
-tar -xzf pudu-0.1.4-darwin-arm64.tar.gz
-export PATH="$PWD/pudu-0.1.4-darwin-arm64/bin:$PATH"
+tar -xzf pudu-0.1.5-darwin-arm64.tar.gz
+export PATH="$PWD/pudu-0.1.5-darwin-arm64/bin:$PATH"
 pudu version
 ```
 
@@ -55,7 +55,7 @@ pudu test
 ```
 
 The installed executable carries its standard library. Editor support is `pudu lsp`, with a VS Code
-extension in [`editors/vscode`](editors/vscode). macOS and Linux x86-64 are tested; Windows is not.
+extension in [`editors/vscode`](editors/vscode). macOS, Linux x86-64, and Windows x86-64 are tested.
 
 ## Contributing
 

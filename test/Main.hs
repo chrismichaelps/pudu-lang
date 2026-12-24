@@ -33,6 +33,7 @@ import Pudu.Lsp.ImplMembersSpec (implMemberProperties)
 import Pudu.Lsp.MethodDefinitionSpec (methodDefinitionProperties)
 import Pudu.Diagnostic.RenderSpec (renderProperties)
 import Pudu.Cache.PersistSpec (persistProperties)
+import Pudu.Compiler.VerdictSpec (verdictProperties)
 import Pudu.Diagnostic.NativeSpec (nativeDiagnosticProperties)
 import Pudu.CoreSpec (coreProperties)
 import Pudu.Backend.LowerTypesSpec (lowerTypesProperties)
@@ -73,6 +74,7 @@ import Pudu.Compiler.ProgramSpec (programProperties)
 import Pudu.Compiler.Program.AuthenticationSpec (authenticationProperties)
 import Pudu.Cli.InitSpec (initProperties)
 import Pudu.PackageSpec (packageProperties)
+import Pudu.Cli.JudgeSpec (judgeProperties)
 import Pudu.Cli.LintSpec (lintCommandProperties)
 import Pudu.LintSpec (lintProperties)
 import Pudu.Foreign.SlotSpec (slotProperties)
@@ -175,13 +177,13 @@ runTests = do
   schedulerOutcomes <- traverse (uncurry check) schedulerProperties
   renderOutcomes <- traverse (uncurry check) renderProperties
   programOutcomes <- traverse (uncurry check) (programProperties <> authenticationProperties)
-  persistOutcomes <- traverse (uncurry check) persistProperties
+  persistOutcomes <- traverse (uncurry check) (persistProperties <> verdictProperties)
   backendOutcomes <- traverse (uncurry check) (outputProperties <> memoryProperties <> floatRuntimeProperties <> floatValueProperties <> floatFormatProperties <> floatNaturalProperties <> wideFrameProperties <> textLeakProperties <> moveProperties <> textCaseProperties <> brokenPipeProperties <> wideRuntimeProperties <> wideOperationProperties <> wideValueProperties <> word128Properties <> frameRuntimeProperties <> threadedArrayProperties <> frameEmitProperties <> frameProperties <> lowerTypesProperties <> backendEmitProperties <> backendNativeProperties <> backendToolchainProperties <> desktopTargetProperties <> backendTargetProperties <> ledgerProperties <> assetProperties <> permissionProperties <> identityProperties <> exportProperties <> directCallProperties <> appProperties)
   literalsOutcomes <- traverse (uncurry check) literalsProperties
   entryOutcomes <- traverse (uncurry check) entryProperties
   initOutcomes <- traverse (uncurry check) initProperties
   packageOutcomes <- traverse (uncurry check) packageProperties
-  lintCommandOutcomes <- traverse (uncurry check) lintCommandProperties
+  lintCommandOutcomes <- traverse (uncurry check) (judgeProperties <> lintCommandProperties)
   lintOutcomes <- traverse (uncurry check) lintProperties
   tokenOutcomes <- traverse (uncurry check) tokenProperties
   cursorOutcomes <- traverse (uncurry check) cursorProperties

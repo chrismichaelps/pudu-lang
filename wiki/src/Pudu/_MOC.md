@@ -74,6 +74,7 @@ tags: [moc, module]
 ### Pudu/Cli
 
 - [[Cli Terminate]]
+- [[Cli Judge]] — per-file judging for `check` and `lint`: verdict lookup, bounded concurrent work, output in file order.
 
 
 ## Numeric method modules (#1218)
