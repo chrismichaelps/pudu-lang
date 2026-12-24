@@ -63,7 +63,8 @@
   --lift: 0 12px 32px rgba(0, 0, 0, .18);
   --sans: Inter, "Inter Fallback", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
-  --max: 1200px;
+  --max: 1144px;
+  --measure: 736px;
   --gutter: 32px;
   --round: 8px;
 }

@@ -46,8 +46,13 @@
 .docs-layout > .doc,
 .docs-layout > .docs-article {
   width: 100%;
-  max-width: 912px;
+  max-width: calc(var(--measure) + 96px);
   padding: 36px 48px 96px;
+}
+/* An index has no contents beside it, so its cards and tables take the room. */
+.docs-layout-index > .doc,
+.docs-layout-index > .docs-article {
+  max-width: 1128px;
 }
 
 .docs-article {
@@ -93,7 +98,7 @@
 
 .docs-article p,
 .docs-article li {
-  max-width: 72ch;
+  max-width: var(--measure);
 }
 
 .docs-article li {

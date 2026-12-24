@@ -180,6 +180,9 @@
   margin: 12px 0 0;
   color: var(--ink);
 }
+.api-row .meta {
+  margin: 8px 0 0;
+}
 .declaration-code {
   position: relative;
 }

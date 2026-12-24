@@ -17,7 +17,8 @@ The build runs in this order:
    `local`. The value is written into the function configuration. The runner's secret is not: it is the project
    environment variable `PUDU_PLAYGROUND_TOKEN`, read by the function at run time.
 2. Checks the musl Lambda runtime and loader, and the musl `libffi`, `zlib`, `ncursesw`, and `gmp` libraries
-   beside them. A missing file stops the build with the script that builds it named.
+   beside them. The paths default to `dist/` and can be set with `PUDU_LAMBDA_RUNTIME`, `PUDU_MUSL_LOADER`, and
+   `PUDU_MUSL_LIBRARY_DIR`. A missing file stops the build with the script that builds it named.
 3. Clears the output and creates `dynamic.func` with its data, examples, and static folders.
 4. Unless `PUDU_PACKAGES_FROM_GITHUB=0`, runs `website/scripts/generate-packages.mjs`. When it writes
    `packages.json`, the function receives that file, the snapshot's `files`, `docs`, and `discussions` folders,

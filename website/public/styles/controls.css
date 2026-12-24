@@ -159,6 +159,11 @@
 }
 .channels h2 {
   margin: 0;
+  font-size: 2.1875rem;
+}
+.channels .icon {
+  width: 32px;
+  height: 32px;
 }
 .channels .cards {
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -176,7 +181,8 @@
   .panel {
     padding: 24px 18px;
   }
-  .panel h2 {
+  .panel h2,
+  .channels h2 {
     font-size: 1.75rem;
   }
   .panel p {

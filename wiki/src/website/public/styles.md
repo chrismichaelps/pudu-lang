@@ -19,6 +19,12 @@ dark container stands on, with the panel artwork at its end, and `.panel` is the
 heading and actions. `library.css` draws the reference tree, whose rows are indented by 14 and 28 pixels from the
 gutter.
 
+Two widths are set in `tokens.css`. `--max` (1144px) is the page width: banners, frames and the package list fill
+it. `--measure` (736px) is the one width of prose, lists, code and callouts on every document and docs page. An
+index beside a list of pages may be 1128px wide, because no contents column sits beside it and its cards and
+tables need the room. On screens up to 900px the home words stand on the darkened pattern, so the ground darkens
+under them rather than the words moving onto a plain field.
+
 The other sheets are one per page family: `home.css` (`home`, `try`), `packages.css` (the package layers),
 `playground.css` (`workspace`, `playground`, `editor`), `download.css`, and `multiplatform.css`, which is a new
 sheet of one layer for the multiplatform page. The finder layer is in the common sheet, so the dialog is styled on
@@ -30,9 +36,13 @@ every page.
 - Motion rules respect `prefers-reduced-motion`, and the reduced rule set stops every animation.
 - No file names a page address; selectors address structure and classes.
 - The dark containers of every page use the `tiled` class, so one rule sets their ground.
+- Prose, lists, code and callouts on document pages share the `--measure` width; no page sets its own text width.
 
 ## Grill Log
 
+- **Q:** Should each document page set its own text width? **A:** No; one `--measure` width for prose, lists,
+  code and callouts, with the index exception at 1128px. _Rationale:_ documents and docs pages read the same
+  at every address, and a single token keeps the measure in one place. _Rejected:_ a width per page family.
 - **Q:** One stylesheet by hand? **A:** No. _Rationale:_ layers let a page family change without reading the
   whole sheet, and the join keeps one request per sheet. _Rejected:_ a single file of several thousand lines.
 - **Q:** Import between layers? **A:** No. _Rationale:_ the join is the only ordering rule; an import would add a

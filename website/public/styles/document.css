@@ -16,7 +16,7 @@
 }
 
 .doc {
-  max-width: 850px;
+  max-width: var(--measure);
   overflow-wrap: break-word;
 }
 
@@ -26,8 +26,10 @@
   font-weight: 550;
 }
 
-.doc p {
-  max-width: 72ch;
+.doc p,
+.doc > ul,
+.doc > ol {
+  max-width: var(--measure);
 }
 
 .release-header {

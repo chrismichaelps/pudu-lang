@@ -24,7 +24,7 @@ export fn page(siteUrl: Str, release: &Releases.Release) -> Html.Html {
   let shown = Layout.listed("Pudu release notes", "What each release of Pudu changed, and what is still missing, from the notes each release was published with.", "/releases")
   Layout.page(siteUrl, &Layout.Page {
       ..shown,
-      banner: Banner.banner(Banner.Plain, "", "Release notes", "What each release of Pudu changed. The notes here are the ones the release itself was published with.", []),
+      banner: Banner.banner(Banner.Stage, "", "Release notes", "What each release of Pudu changed. The notes here are the ones the release itself was published with.", []),
       content: article
     })
 }

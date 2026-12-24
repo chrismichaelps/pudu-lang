@@ -7,7 +7,7 @@ aliases: [website View Releases]
 ---
 # Website Releases View
 
-Renders the current release's notes below the plain banner "Release notes". The page opens with a header
+Renders the current release's notes below the Stage banner "Release notes". The page opens with a header
 holding the version, the publication date, a pre-release tag when the release is one, a download button and
 the GitHub link. The published notes follow as blocks rendered by [[website View Markdown]]. The page ends with
 a line linking to the full releases list.

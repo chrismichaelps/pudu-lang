@@ -535,7 +535,7 @@ export fn main() -> Int {
       Test.that("a declaration's page marks its own row under its module", symbol.body.contains("href=\"/docs/Std.Adler32/fn/checksum\" aria-current=\"page\"") && !symbol.body.contains("href=\"/module/Std.Adler32\" aria-current")),
       Test.that("a module groups its declarations by kind under tabs", modulePage.body.contains("class=\"section-tabs\"") && modulePage.body.contains("href=\"#functions\"") && modulePage.body.contains("<h2 id=\"functions\">Functions</h2>")),
       Test.that("a reference page leads to its source in the version it documents", symbol.body.contains("/packages/pudu/v0.1/lib/Std/Adler32.pudu\"") && symbol.body.contains("blob/v")),
-      Test.that("public pages share the page banner", List.all(&[releases, conduct, brand], |page: Http.Response| page.body.contains(PLAIN)) && List.all(&[about, donation], |page: Http.Response| page.body.contains("class=\"banner banner-stage on-dark\""))),
+      Test.that("public pages open with the same banner", List.all(&[releases, conduct, brand, about, donation], |page: Http.Response| page.body.contains(STAGE))),
       Test.that("the multiplatform page offers what to share and where to run", multiplatform.status.code == 200 && multiplatform.body.split("name=\"across-share\"").length() == 4 && multiplatform.body.split("name=\"across-run\"").length() == 6),
       Test.that("the multiplatform page opens with its own bar, set on its ground", multiplatform.body.contains("class=\"section-bar section-bar-stage on-dark\"") && multiplatform.body.contains("href=\"/multiplatform\" aria-current=\"page\"")),
       Test.that("the multiplatform page is in the sitemap", sitemap.body.contains(origin + "/multiplatform")),

@@ -35,7 +35,10 @@ export fn page(siteUrl: Str, documents: &Array[Articles.Article], slug: Str) -> 
   Some(Layout.page(siteUrl, &Layout.Page {
         ..shown,
         scripts: ["docs/copy.js"],
-        banner: Banner.banner(Banner.Plain, "", described.title, described.lead, []),
-        content: H.article().class("doc document").holding([if described.channels { Channels.cards() } else { H.nothing() }, source, H.nothing().raw(found.body)])
+        banner: Banner.banner(Banner.Stage, "", described.title, described.lead, []),
+        content: H.div().holding([
+            if described.channels { Channels.cards() } else { H.nothing() },
+            H.article().class("doc document").holding([source, H.nothing().raw(found.body)])
+          ])
       }))
 }

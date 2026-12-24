@@ -163,15 +163,16 @@
   }
 }
 @media (max-width: 900px) {
+  /* The words stand on the pattern here, so the ground darkens under them. */
   .opening {
-    background-position: left -190px top;
-    background-size: auto 380px;
+    background-image: linear-gradient(90deg, rgba(0, 0, 0, .8), rgba(0, 0, 0, .3)), url("art/field.svg");
+    background-position: 0 0, right top;
+    background-size: auto, auto 420px;
   }
   .hero {
-    align-content: end;
     min-height: 0;
-    padding-top: 310px;
-    padding-bottom: 64px;
+    padding-top: 88px;
+    padding-bottom: 88px;
   }
 }
 @media (max-width: 760px) {
