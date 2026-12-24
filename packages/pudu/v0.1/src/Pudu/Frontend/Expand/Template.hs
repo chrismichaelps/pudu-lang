@@ -1109,8 +1109,8 @@ mapOneField
   -> Located FieldDeclaration
   -> Eval (Located FieldDeclaration)
 mapOneField env (Located _ keyVar) target valueTy (Located fsp fd) = do
-  let substituted = substituteFieldLookup keyVar (fieldType fd) target valueTy
-  newTy <- evalToSyntax env{envDepth = envDepth env + 1} substituted
+  held <- withFieldType env (fieldType fd)
+  newTy <- evalToSyntax held{envDepth = envDepth env + 1} (substituteFieldLookup keyVar target valueTy)
   pure (Located fsp fd{fieldType = newTy})
 
 {-| Evaluate a `when` filter clause on one field of a record comprehension. -}
@@ -1124,32 +1124,45 @@ fieldMatchesFilter
 fieldMatchesFilter env (Located _ keyVar) target flt (Located _ fd) = case flt of
   FilterMutable wantMut _ -> pure (fieldMutable fd == wantMut)
   FilterExtends wantPos subjTy patTy -> do
-    let subjSub = substituteFieldLookup keyVar (fieldType fd) target subjTy
-    subjExp <- evalType env{envDepth = envDepth env + 1} subjSub
+    held <- withFieldType env (fieldType fd)
+    subjExp <- evalOpened held{envDepth = envDepth env + 1} (substituteFieldLookup keyVar target subjTy)
     answer <- answerPattern env (locatedSpan patTy) (\e -> matchTypePat e patTy subjExp Map.empty)
     pure $ case answer of
       Matched _ -> wantPos
       Refused -> not wantPos
       Undecided -> False
 
-{-| Replace `T[K]` (parsed as `NamedType T [NamedType K []]`) with the current
-    field's type inside `{ for K in keyof T => K: Option[T[K]] }`. -}
-substituteFieldLookup :: Text -> Located TypeSyntax -> Located TypeSyntax -> Located TypeSyntax -> Located TypeSyntax
-substituteFieldLookup keyVar fieldTy target (Located sp syn) = case syn of
+{-| Hold the current field's type for the clauses of a comprehension. The type
+    was written where the record was, so it is read without the template's own
+    names: a field typed by a caller's `T` is not the template's `T`. -}
+withFieldType :: EvalEnv -> Located TypeSyntax -> Eval EvalEnv
+withFieldType env fieldSyntax = do
+  settled <- evalToSyntax env{envBindings = Map.empty, envArgSyntax = Map.empty} fieldSyntax
+  pure env{envBindings = Map.insert fieldTypeName (ExpSyntax settled) (envBindings env)}
+
+{-| The name `T[K]` is held under, which no source can write. -}
+fieldTypeName :: Text
+fieldTypeName = "T[K]"
+
+{-| Replace `T[K]` (parsed as `NamedType T [NamedType K []]`) with the name of
+    the current field's type inside `{ for K in keyof T => K: Option[T[K]] }`. -}
+substituteFieldLookup :: Text -> Located TypeSyntax -> Located TypeSyntax -> Located TypeSyntax
+substituteFieldLookup keyVar target (Located sp syn) = case syn of
   NamedType path [Located _ (NamedType argPath [])]
-    | moduleNameText argPath == keyVar, matchesTarget path target -> fieldTy
+    | moduleNameText argPath == keyVar, matchesTarget path target ->
+        Located sp (NamedType (ModuleName (fieldTypeName :| [])) [])
   NamedType path args ->
-    Located sp (NamedType path (map (substituteFieldLookup keyVar fieldTy target) args))
+    Located sp (NamedType path (map (substituteFieldLookup keyVar target) args))
   ReferenceType m inner ->
-    Located sp (ReferenceType m (substituteFieldLookup keyVar fieldTy target inner))
+    Located sp (ReferenceType m (substituteFieldLookup keyVar target inner))
   TupleType ts ->
-    Located sp (TupleType (map (substituteFieldLookup keyVar fieldTy target) ts))
+    Located sp (TupleType (map (substituteFieldLookup keyVar target) ts))
   FunctionType a ps r ->
     Located sp (FunctionType a (map go ps) (go r))
   TemplateType expr -> Located sp (TemplateType (inTemplate expr))
   _ -> Located sp syn
  where
-  go = substituteFieldLookup keyVar fieldTy target
+  go = substituteFieldLookup keyVar target
   goField (Located fsp fd) = Located fsp fd{fieldType = go (fieldType fd)}
   inTemplate expr = case expr of
     ConditionalTypeExpr subj pat thenTy elseTy -> ConditionalTypeExpr (go subj) (go pat) (go thenTy) (go elseTy)

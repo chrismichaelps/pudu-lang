@@ -19,6 +19,8 @@ Evaluate compile-time `template` declarations (with optional default parameters)
 
 In a field comprehension, `T[K]` in the value is replaced everywhere a type can appear, including inside template expressions such as conditionals, merges, `only`/`without`, record shapes, `infer` bounds and spreads.
 
+The current field's type is held under its own name (`T[K]`) in a scope of its own, and that scope is read without the template's bindings. A field typed by a caller's `T` is therefore not confused with the template's `T`, and the replacement is a name lookup rather than a copy of the field's type text.
+
 ## Interface
 
 ```haskell
@@ -98,6 +100,7 @@ A template condition (`T extends P ? A : B`), a comprehension filter (`when T[K]
 Grill Log, #1269:
 
 - **Q:** Why not answer no when the parameter's name differs from the pattern? **A:** The caller may pass exactly the type the pattern names, and the signature would then say the other branch. _Rejected:_ carrying the condition into the checker, which would make every type comparison depend on template expansion.
+- **Q:** May the field's type be substituted into the comprehension value as text? **A:** No, because the field's type was written in another scope, the record where it is declared, so its names would resolve against the template's bindings and a caller's `T` would be read as the template's `T`. The type is held under its own name and read without the template's bindings. Refs #1269.
 
 ## Referenced by
 
