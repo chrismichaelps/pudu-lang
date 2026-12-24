@@ -2,11 +2,13 @@ module UsesGuard
 
 import Std.App.Trace as Trace
 import Std.Http as Http
+import Std.Http.Message as Message
 import Std.Http.Safe {Escapes, FramedTwice, FromAnotherSite, LengthDisagrees, Reserved, SameOrigin, UnsupportedEncoding, Unstated}
 import Std.Http.Safe as Safe
 import Std.Http.Server.Guard as Guard
 import Std.Http.Server.Reply as Reply
 import Std.Http.Server.Route as Route
+import Std.List as List
 import Std.Result as Result
 
 /// What the web layer refuses.
@@ -77,6 +79,28 @@ export fn main() -> Int {
   if let Ok(_) = Safe.headerWritable("X-Note", "an ordinary value") { held = held + 1 }
   if let Err(_) = Safe.headersWritable(&[("A", "ok"), ("B", "bad\r\n")]) { held = held + 1 }
   if let Ok(_) = Safe.headersWritable(&[("A", "ok"), ("B", "also ok")]) { held = held + 1 }
+
+  // Each character that ends a header is found wherever it stands, in a name
+  // and in a value; anything else is written as it is, nothing included.
+  for ending in ["\r", "\n", "\0"] {
+    let placed = [ending + "ab", "a" + ending + "b", "ab" + ending, ending]
+    if List.all(&placed, fn(text: Str) -> Bool => refusesHeader("X-Note", text) && refusesHeader(text, "fine")) {
+      held = held + 1
+    }
+  }
+  if !refusesHeader("X-Note", "caf\u{E9} \u{1F600}, and more") && !refusesHeader("", "") { held = held + 1 }
+
+  // A method and a header name are tokens: every character one may hold is
+  // read, and every separator is refused.
+  let marks = "!#$%&'*+-.^_`|~"
+  if readsHead("AZaz09" + marks, "X-" + marks) { held = held + 1 }
+  if List.all(&"(),/;<=>?@[\\]\{\}\"\t\u{E9}".chars(), fn(mark: Char) -> Bool {
+      !readsHead("GE" + mark.toText(), "X-Note") && !readsHead("GET", "X" + mark.toText())
+    })
+  {
+    held = held + 1
+  }
+  if !readsHead("", "X-Note") && !readsHead("GET", "") { held = held + 1 }
 
   // Where a request came from is read from what the browser stated and a page
   // cannot forge.
@@ -308,6 +332,13 @@ export fn main() -> Int {
 }
 
 fn plain(_request: Route.Request) -> Http.Response { Reply.text(200, "ok") }
+
+fn refusesHeader(name: Str, value: Str) -> Bool { Result.isErr(&Safe.headerWritable(name, value)) }
+
+/// Whether a request naming this method and one header is read.
+fn readsHead(method: Str, name: Str) -> Bool {
+  Result.isOk(&Message.parseHead(method + " / HTTP/1.1\r\n" + name + ": 1"))
+}
 
 /// A handler that says too much, which is what the quiet step exists for.
 fn leaks(_request: Route.Request) -> Http.Response {
