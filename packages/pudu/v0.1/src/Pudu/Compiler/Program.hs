@@ -403,7 +403,9 @@ finish rebinds kept products cache settings rootName Discovery{discoveredFronten
   let graph = graphFingerprint keys
       compileOne compiled (name, frontend) = do
         let (folded, kinds, modules) = foldingInputs validModules order name compiled
-            compile = compileFrontendWithDependencies folded kinds modules context frontend
+            {-| Only the entry module may bind a name again; what it imports is a file. -}
+            own = if name == rootName then context else context{contextRebinds = Nothing}
+            compile = compileFrontendWithDependencies folded kinds modules own frontend
         result <- case Map.lookup name discoveredSources of
           Nothing -> publishProduct products <$> compile
           Just source -> checkedFor products cache graph source frontend compile

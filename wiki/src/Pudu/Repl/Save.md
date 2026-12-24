@@ -21,17 +21,28 @@ as a file and compiled again.
 ### Signatures
 
 ```haskell
-renderSavedModule :: FilePath -> Session -> IO Text
+savedModuleName :: FilePath -> Either Text Text
+renderSavedModule :: Text -> Session -> IO Text
 ```
 
 ### Governance
 
 - The saved module holds the session's imports and declarations at the top level, and its statements
-  inside an exported `main` that returns `0`.
+  inside an exported `main` that returns `0`. Expressions entered at the prompt are not kept by the
+  session, so they are not in the saved module.
 - A statement that binds a name already bound by an earlier statement opens a nested block, and the
   statements that follow it are written inside that block.
-- The module title is taken from the file's base name, with its non-alphanumeric characters removed and
-  its first letter capitalised. A name with no such characters is titled `Session`.
+- The module name is the file's own name. `savedModuleName` answers the name a file holds: the base name
+  when it can name a module, and `Left` with the nearest usable name otherwise. A name can name a module
+  when it starts with an upper-case ASCII letter and holds only ASCII letters, digits and `_`. A file
+  whose name cannot name a module is refused, and the nearest usable name is suggested to the reader, because
+  a module compiled from a file must carry the file's name.
+- The nearest usable name drops every character before the first letter, drops the characters that cannot
+  name a module, and capitalises the first letter that remains. `my-session` answers `Mysession`, and
+  `2026day` answers `Day`. A base name with no letter answers `Session`.
+- `renderSavedModule` takes the module name as text and writes it as the module header; it does not derive
+  the name from a path.
+- `:save` replaces an existing file at the path it is given. The file is written in full, with no merge.
 
 ### Linkage
 
@@ -63,6 +74,22 @@ is written inside a new block, and the rest of the statements are written inside
   and the saved text stays the text the reader typed.
   _Rejected:_ renaming the later binding, which changes what the reader wrote and what later statements
   refer to.
+- **Q:** Why does the module name come from the file's name, and why is a file refused rather than renamed
+  when its name cannot name a module? **A:** A module compiled from a file must carry the file's name, so
+  the saved text compiles as the file it was written to. A name the compiler cannot read as a module name
+  is refused, and the reader is given the nearest usable name to save under. _Rationale:_ the name in the
+  header and the name on disk stay the same, with no silent rewrite of the file's name.
+  _Rejected:_ titling every saved module `Session` or deriving a name the reader did not choose.
+  (refs #1296)
+- **Q:** Why are expressions left out of a saved module? **A:** The session does not keep them: an
+  expression is evaluated and never remembered, so there is nothing in the session to write. _Rationale:_
+  a saved module holds only what the session holds, and it compiles to the same meaning. _Rejected:_
+  writing each expression as a statement, which would re-run work the reader did not ask to save.
+  (refs #1296)
+- **Q:** Should `:save` refuse an existing file? **A:** No; it replaces the file. _Rationale:_ saving is
+  how the reader writes a session out again after more entries, and a refusal would force a new name for
+  every save. _Rejected:_ refusing an existing path or merging into it.
+  (refs #1296)
 
 ## Referenced by
 

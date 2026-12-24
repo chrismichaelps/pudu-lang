@@ -47,6 +47,11 @@ The module answers which startup files apply to a session. Its environment varia
 - A working-directory file is not run until its directory is allowed. Opening a session in a downloaded folder must not run that folder's code.
 - `:trust` records the working directory in `~/.puduci_trust`; `:untrust` removes it.
 - A file in a directory that is not allowed is named in a message and is not run.
+- The home directory's own file is read when the session starts there, with no `:trust`. Its directory is
+  the home directory, so there is no separate permission to grant.
+- A directory whose name holds a line break cannot be allowed. `~/.puduci_trust` holds one directory per
+  line, so a name with a line break would split into two entries; `:trust` refuses it with that reason and
+  leaves the list as it was.
 
 ### Linkage
 
@@ -74,6 +79,11 @@ DEPTH 0.3 (SHALLOW by intent). Path selection and a trust list; execution is the
 ## Grill Log
 
 - **Q:** Why is a project's file not run at once? **A:** Opening a session in a downloaded folder must not run its code. _Rationale:_ a folder the reader has not chosen to trust can contain any file under the name `.puducirc`, and running it on open would execute code the reader never approved. _Rejected:_ running the working-directory file whenever it exists.
+
+Resolved Grill Log (#1296): a directory whose name holds a line break is refused by `:trust`. _Rationale:_ the
+trust list is one directory per line, and a name that splits across lines would allow a different directory
+from the one the reader named. _Rejected:_ quoting or escaping the name in the list, which would change the
+file format every reader of the list depends on.
 
 ## Referenced by
 

@@ -1,9 +1,10 @@
 {-| @Repl.Save.Module — writes a session as a module -}
 module Pudu.Repl.Save
   ( renderSavedModule
+  , savedModuleName
   ) where
 
-import Data.Char (isAlphaNum, toUpper)
+import Data.Char (isAlphaNum, isAscii, isAsciiUpper, toUpper)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -21,11 +22,11 @@ import System.FilePath (takeBaseName)
 {-| A session as a module that runs: its declarations, and a `main` holding its
     statements. A name bound again opens a block, because a file declares a name
     once in a block. -}
-renderSavedModule :: FilePath -> Session -> IO Text
-renderSavedModule path session = do
+renderSavedModule :: Text -> Session -> IO Text
+renderSavedModule name session = do
   statements <- mapM (\text -> (,) text <$> boundNames text) (sessionStatements session)
   pure . Text.unlines $
-    ["module " <> moduleTitle path]
+    ["module " <> name]
       <> sessionImports session
       <> sessionDeclarations session
       <> ["export fn main() -> Int {"]
@@ -45,10 +46,19 @@ nested depth bound statements = case statements of
 indented :: Int -> Text -> Text
 indented depth line = Text.replicate depth "  " <> line
 
-moduleTitle :: FilePath -> Text
-moduleTitle path = case filter isAlphaNum (takeBaseName path) of
-  [] -> "Session"
-  first : rest -> Text.pack (toUpper first : rest)
+{-| The module a file holds, which is the file's own name. A file whose name
+    cannot name a module answers the nearest one that can. -}
+savedModuleName :: FilePath -> Either Text Text
+savedModuleName path
+  | base == Text.unpack nearest = Right nearest
+  | otherwise = Left nearest
+ where
+  base = takeBaseName path
+  nearest = Text.pack $ case dropWhile (not . startsName) (filter inName base) of
+    [] -> "Session"
+    first : rest -> toUpper first : rest
+  startsName character = isAsciiUpper (toUpper character)
+  inName character = isAscii character && (isAlphaNum character || character == '_')
 
 {-| The names a statement leaves bound in its block. -}
 boundNames :: Text -> IO (Set Text)

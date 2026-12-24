@@ -46,6 +46,8 @@ The module answers the forms of `:list`. It has no exported data of its own beyo
 
 Take the compiled text held by the session. For a line number, print the window around it with numbers. For a name, find its declaration in the compiled text and print that declaration. For a qualified name, read the imported module's compiled text and find the declaration there.
 
+A declaration made at the prompt has no module line. Its text is read below a one-line header (`module Entry`), and that header is not counted: the first line of the entry is line 1. Module files are read as they are. The stored entry itself does not change.
+
 ## Negative Logic (Prohibited Paths)
 
 - No read from the disk for a loaded file; the compiled text is the only source.
@@ -63,6 +65,10 @@ DEPTH 0.3 (SHALLOW by intent). Lookup and printing over text the session already
 ## Grill Log
 
 - **Q:** Why read the compiled text rather than the file? **A:** The reader asks what is running. _Rationale:_ a file edited after loading differs from the code the session compiled, and listing the file would show code that does not run. _Rejected:_ reading the file from disk at each `:list`.
+
+Resolved 2026-12-24, refs #1296.
+
+- **Q:** Why add a header to a prompt entry for reading instead of storing the entry with one? **A:** The stored entry is what `:save` writes and what the reader typed. _Rationale:_ a header in the stored text would appear in saved files and in the reader's own input, so the header is added only to the text that is read, and the line numbers skip it. _Rejected:_ storing each prompt entry with a module line, which changes the saved file.
 
 ## Referenced by
 

@@ -68,6 +68,15 @@ compileProgramSourceKeeping :: Maybe Text -> Maybe KeptProgram -> Map FilePath T
 - A missing `Std` module is reported with help that points at the library, because it is almost
   always a misspelling of a module that exists rather than a file the author forgot to write.
 
+- Only the entry module receives the name of the function whose statements may bind a name again. The
+  entry is the root that `finish` compiles with `rootName`; the context it receives keeps its rebind
+  setting. Every imported module receives the same context with the rebind setting cleared, so a name
+  bound twice in an imported module is refused by the file rule (E2001). The prompt's synthetic function
+  is the case that the setting admits.
+  Resolved Grill Log (#1296): the rebinding rule is granted to the entry module only. _Rationale:_ an
+  imported module is a file, and a file declares a name once in a block; loosening the rule for imports
+  would let a shadowed name in a dependency compile where the same text in its own file is refused.
+  _Rejected:_ granting the rule to every module of the graph.
 - The root source is parsed first. Its declared module name and file suffix determine the source root; `A.B` maps to `A/B.pudu` below that root.
 - Imported module names are absolute. Each name maps to one canonical path and each canonical path is read at most once.
 - Missing/unreadable imports become `E2014` at the importing path. An unreadable root also becomes `E2014`, against a retained empty source snapshot carrying the requested path. Host `IOException` values never escape the boundary.

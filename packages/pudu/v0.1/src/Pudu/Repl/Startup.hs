@@ -58,7 +58,9 @@ directoryScript = do
 
 trustDirectory :: IO Text
 trustDirectory = changeTrust $ \here allowed ->
-  (if here `elem` allowed then allowed else allowed <> [here], "allowed " <> Text.pack here)
+  if any (`elem` ['\n', '\r']) here
+    then (allowed, "a directory whose name holds a line break cannot be allowed")
+    else (if here `elem` allowed then allowed else allowed <> [here], "allowed " <> Text.pack here)
 
 untrustDirectory :: IO Text
 untrustDirectory = changeTrust $ \here allowed ->

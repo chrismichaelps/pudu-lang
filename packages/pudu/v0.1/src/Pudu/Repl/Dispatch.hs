@@ -34,14 +34,14 @@ import Pudu.Repl.Answer
   , showTokens
   , showType
   )
-import Pudu.Repl.Command (Command (..), commandNames)
+import Pudu.Repl.Command (Command (..), commandNamed)
 import Pudu.Repl.Context (ReplContext (..), say)
 import Pudu.Repl.Describe (describeInstances, describeKindLines, describeName)
 import Pudu.Repl.Held (heldFrom, heldName, heldSession, mentionsHeld, nameHeld)
 import Pudu.Repl.Input (isTriviaOnly)
 import Pudu.Repl.Listing (listSource)
 import Pudu.Repl.Options (ReplOptions, ReplSettings (..))
-import Pudu.Repl.Save (renderSavedModule)
+import Pudu.Repl.Save (renderSavedModule, savedModuleName)
 import Pudu.Repl.Script (deepestScript, enqueue, nextContinuation)
 import Pudu.Repl.Session
   ( EntryResult (..)
@@ -91,11 +91,15 @@ runCommand context session command = case command of
         pure (Just session)
     | otherwise -> do
         let target = Text.unpack (Text.strip path)
-        rendered <- liftIO (renderSavedModule target session)
-        written <- liftIO (try (TextIO.writeFile target rendered) :: IO (Either IOException ()))
-        case written of
-          Left err -> say ("could not save '" <> Text.strip path <> "': " <> Text.pack (show err))
-          Right () -> say ("saved session to " <> Text.strip path)
+        case savedModuleName target of
+          Left nearest -> say ("a module's file carries its name, so '" <> Text.strip path
+            <> "' cannot hold one; try " <> nearest <> ".pudu")
+          Right name -> do
+            rendered <- liftIO (renderSavedModule name session)
+            written <- liftIO (try (TextIO.writeFile target rendered) :: IO (Either IOException ()))
+            say $ case written of
+              Left err -> "could not save '" <> Text.strip path <> "': " <> Text.pack (show err)
+              Right () -> "saved session to " <> Text.strip path
         pure (Just session)
   TimeExpr expr
     | Text.null (Text.strip expr) -> do
@@ -302,7 +306,8 @@ whenSessionChanged context previous next
   | otherwise = pure ()
 
 {-| The session an entry is submitted to: with the last result named when the
-    entry reads it. Nothing when it can no longer be named, which is reported. -}
+    entry reads it. When it can no longer be named, an entry that means something
+    without it goes on, and any other is refused with the reason. -}
 withLastResult :: ReplContext -> Session -> Text -> InputT IO (Maybe Session)
 withLastResult context session entry = do
   held <- liftIO (readIORef (contextHeld context))
@@ -315,8 +320,12 @@ withLastResult context session entry = do
           liftIO (writeIORef (contextHeld context) Nothing)
           pure (Just (resultSession named))
         else do
-          say ("the last result cannot be named '" <> heldName <> "': its expression no longer means what it did")
-          pure Nothing
+          alone <- liftIO (typeOfEntry session entry)
+          case alone of
+            Just _ -> pure (Just session)
+            Nothing -> do
+              say ("the last result cannot be named '" <> heldName <> "': its expression no longer means what it did")
+              pure Nothing
     _ -> pure (Just session)
 
 {-| The session a question about an expression is asked in. Asking changes
@@ -363,7 +372,7 @@ runMacro :: ReplContext -> Session -> Text -> Text -> InputT IO Session
 runMacro context session function argument =
   runProduced context session ("(" <> function <> ")(" <> quotedText argument <> ")")
 
-{-| Keep a command under a name no command has, once its function is known to
+{-| Keep a command under a name that runs no command, whole or abbreviated, once its function is known to
     take a text and answer one. -}
 defineMacro :: ReplContext -> Session -> Text -> IO [Text]
 defineMacro context session argument
@@ -371,7 +380,7 @@ defineMacro context session argument
       known <- readIORef (contextMacros context)
       pure (emptyAs "usage: :def <name> <function from Str to Str>"
         [":" <> defined <> "  " <> body | (defined, body) <- Map.toAscList known])
-  | name `elem` commandNames = pure ["':" <> name <> "' is a command already"]
+  | Just taken <- commandNamed name = pure ["':" <> name <> "' already runs ':" <> taken <> "'"]
   | otherwise = do
       answered <- typeOfEntry session ("(" <> function <> ")(\"\")")
       case renderType <$> answered of

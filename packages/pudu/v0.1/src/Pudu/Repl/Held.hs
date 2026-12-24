@@ -13,7 +13,7 @@ import qualified Data.Text as Text
 import Pudu.Eval.Context (EvaluationContext)
 import Pudu.Eval.Value (Value (UnitValue))
 import Pudu.Frontend.Lexer (LexResult (..), lexSource)
-import Pudu.Frontend.Token (TemplatePart (..), Token (..), TokenKind (..), symbolText)
+import Pudu.Frontend.Token (Keyword (..), TemplatePart (..), Token (..), TokenKind (..), symbolText)
 import Pudu.Repl.Session
   ( EntryResult (..)
   , Produced (..)
@@ -45,7 +45,8 @@ heldFrom entry result = case (resultValue result, resultType result) of
   _ -> Nothing
 
 {-| Whether an entry reads the last result: the name as a word of its own, not
-    the member of something and not inside a string. -}
+    the member of something, not inside a string, and not where a name is
+    declared: after `let` or `var`, or before a `:`. -}
 mentionsHeld :: Text -> IO Bool
 mentionsHeld entry
   | not (heldName `Text.isInfixOf` entry) = pure False
@@ -53,13 +54,16 @@ mentionsHeld entry
       source <- newSource (SourceName "<interactive>") entry
       pure (readsHeld (lexTokens (lexSource source)))
  where
-  readsHeld tokens = let kinds = map tokenKind tokens in any isRead (zip (EndOfFile : kinds) kinds)
-  isRead (before, kind) = case kind of
-    Identifier name -> name == heldName && not (isDot before)
+  readsHeld tokens =
+    let kinds = map tokenKind tokens
+     in any isRead (zip3 (EndOfFile : kinds) kinds (drop 1 kinds <> [EndOfFile]))
+  isRead (before, kind, after) = case kind of
+    Identifier name -> name == heldName && not (isSymbol "." before || isBinder before || isSymbol ":" after)
     TemplateLiteral parts -> or [readsHeld held | TemplateHole _ held <- parts]
     _ -> False
-  isDot kind = case kind of
-    Symbol symbol -> symbolText symbol == "."
+  isBinder kind = kind `elem` [Keyword KwLet, Keyword KwVar]
+  isSymbol text kind = case kind of
+    Symbol symbol -> symbolText symbol == text
     _ -> False
 
 heldStatement :: Held -> Text

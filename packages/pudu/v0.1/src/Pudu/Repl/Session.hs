@@ -34,11 +34,12 @@ import Pudu.Compiler.Program
   ( ProgramResult (..)
   , compileProgram
   , compileProgramSourceKeeping
+  , sourceRootFor
   , programDependencies
   , rootCompileResult
   )
 import Pudu.Compiler.Program.Kept (KeptProgram)
-import System.Directory (getCurrentDirectory)
+import System.Directory (getCurrentDirectory, makeAbsolute)
 import Pudu.Diagnostic
   ( Diagnostic
   , Severity (Error)
@@ -73,7 +74,12 @@ import Pudu.Source (Source, SourceName (SourceName), newSource, sourceText, span
 
 {-| @Repl.Session.Loaded — a file compiled as the session context -}
 data LoadedModule = LoadedModule
-  { loadedPath :: !FilePath, loadedText :: !Text, loadedPrefix :: !Text, loadedRest :: !Text
+  { loadedPath :: !FilePath
+  {-| Where the file's imports are found, whatever the working directory is. -}
+  , loadedRoot :: !FilePath
+  , loadedText :: !Text
+  , loadedPrefix :: !Text
+  , loadedRest :: !Text
   } deriving stock (Eq, Show)
 
 {-| @Repl.Session.State — everything the session remembers between entries.
@@ -424,7 +430,7 @@ compileBuffer :: Session -> Session -> Source -> IO CompiledBuffer
 compileBuffer session candidate source
   | null (sessionImports candidate) = alone
   | otherwise = do
-      root <- getCurrentDirectory
+      root <- maybe getCurrentDirectory (pure . loadedRoot) (sessionLoaded candidate)
       (program, kept) <- compileProgramSourceKeeping (Just sessionFunction) (sessionKept session) Map.empty root source
       case rootCompileResult program of
         Nothing -> alone
@@ -599,8 +605,9 @@ loadModule path text = do
   case result >>= compileModule of
     Nothing -> pure (id, diagnostics, resolution)
     Just parsed -> do
+      root <- makeAbsolute (fst (sourceRootFor path (locatedValue (moduleName parsed))))
       let cut = importCut parsed
-          loaded = LoadedModule path text (Text.take cut text) (Text.drop cut text)
+          loaded = LoadedModule path root text (Text.take cut text) (Text.drop cut text)
       pure
         ( \session ->
             session

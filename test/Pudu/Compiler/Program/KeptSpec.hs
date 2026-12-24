@@ -35,6 +35,7 @@ keptProperties =
   , ("an implementation is judged against kept derived ones", testDerivedConflict)
   , ("an implementation the root derives leaves with it", testDerivedByRoot)
   , ("a program with an error in an imported module is not kept", testNotKept)
+  , ("only the entry module may bind a name again", testRebindingStaysInRoot)
   ]
 
 {-| Compile a root in a directory, answering its codes, what `main` gives, and
@@ -65,6 +66,17 @@ shapes =
   , "export template Pair[T] { { left: T, right: T } }"
   , "export fn area(side: Side) -> Int { side.long * side.long }"
   ]
+
+testRebindingStaysInRoot :: IO Property
+testRebindingStaysInRoot = withModules [("Twice.pudu", body "module Twice")] $ \root -> do
+  source <- newSource (SourceName "<root>") (Text.unlines (body "module Root"))
+  (alone, _) <- compileProgramSourceKeeping (Just "again") Nothing Map.empty root source
+  importing <- newSource (SourceName "<root>") "module Root\nimport Twice\nfn main() -> Int { Twice.again() }\n"
+  (imported, _) <- compileProgramSourceKeeping (Just "again") Nothing Map.empty root importing
+  pure ((codes alone, codes imported) === ([], ["E2001"]))
+ where
+  codes = filter (Text.isPrefixOf "E") . map (diagnosticCodeText . diagnosticCode) . programDiagnostics
+  body title = [title, "export fn again() -> Int {", "  let n = 1", "  let n = n + 1", "  n", "}"]
 
 testSameAnswers :: IO Property
 testSameAnswers = withModules [("Shapes.pudu", shapes)] $ \root -> do

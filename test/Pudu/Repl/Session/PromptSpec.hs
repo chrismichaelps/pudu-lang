@@ -5,20 +5,23 @@ module Pudu.Repl.Session.PromptSpec (promptProperties) where
 import Data.IORef (newIORef, readIORef)
 import Data.Text (Text)
 import qualified Data.Text as Text
+import qualified Data.Text.IO as TextIO
 import Pudu.Compiler (CompileResult (..), runCompile)
 import Pudu.Eval.Context (EvaluationContext, withEvaluationContext)
 import Pudu.Repl.Command (Command (..), Entry (..), parseEntry)
 import Pudu.Repl.Held (heldFrom, mentionsHeld, nameHeld)
 import Pudu.Repl.Listing (listSource)
 import Pudu.Repl.Options (ReplSettings (..), defaultReplSettings)
-import Pudu.Repl.Save (renderSavedModule)
+import Pudu.Repl.Save (renderSavedModule, savedModuleName)
 import Pudu.Repl.Script (deepestScript, enqueue, nextContinuation, nextLine)
-import Pudu.Repl.Session (EntryResult (..), Session (..), emptySession, submitEntryInContext)
+import Pudu.Repl.Session (EntryResult (..), Session (..), emptySession, loadModule, submitEntryInContext)
 import Pudu.Repl.Session.Common (codeOf, codesOf, feed, loadFixture, submit, valueOf)
 import Pudu.Repl.Setting (changeSetting)
 import Pudu.Repl.Shell (argumentWords, quotedText)
 import Pudu.Source (SourceName (SourceName), newSource)
 import System.Console.Haskeline (defaultSettings, runInputT)
+import System.FilePath ((</>))
+import System.IO.Temp (withSystemTempDirectory)
 import Test.QuickCheck (Property, conjoin, counterexample, property, (===))
 
 promptProperties :: [(String, IO Property)]
@@ -29,6 +32,7 @@ promptProperties =
   , ("the last result keeps its place and is refused when its type changed", testHeldPlace)
   , ("a word of its own reads the last result", testMentions)
   , ("a saved session that binds a name again compiles", testSaved)
+  , ("a loaded file's imports are found from any directory", testLoadedRoot)
   , ("prompt commands parse beside the ones before them", testCommands)
   , ("argument words keep quoted spaces and refuse an open quote", testWords)
   , ("settings with a value are set and restored", testSettings)
@@ -112,17 +116,33 @@ testHeldPlace = do
 
 testMentions :: IO Property
 testMentions = do
-  found <- mapM mentionsHeld ["it + 1", "f(it)", "\"{it}\"", "\"it\"", "item", "p.it", "1 // it"]
-  pure (found === [True, True, True, False, False, False, False])
+  found <- mapM mentionsHeld ["it + 1", "f(it)", "\"{it}\"", "\"it\"", "item", "p.it", "1 // it"
+    , "let it = 3", "fn f(it: Int) -> Int { 1 }", "P{it: 1}", "let it = it * 2"]
+  pure (found === [True, True, True, False, False, False, False, False, False, False, True])
 
 testSaved :: IO Property
 testSaved = do
   session <- feed emptySession ["let n = 1", "let n = n + 1", "let m = n", "let n = \"text\""]
-  text <- renderSavedModule "notes.pudu" session
+  text <- renderSavedModule "Notes" session
   source <- newSource (SourceName "Notes.pudu") text
   result <- runCompile source
-  pure $ counterexample (Text.unpack text) $
-    filter (Text.isPrefixOf "E") (map codeOf (compileDiagnostics result)) === []
+  pure $ conjoin
+    [ counterexample (Text.unpack text) $
+        filter (Text.isPrefixOf "E") (map codeOf (compileDiagnostics result)) === []
+    , map savedModuleName ["work/Notes.pudu", "notes.pudu", "my-session.pudu", "2026.pudu", "2026day.pudu"]
+        === [Right "Notes", Left "Notes", Left "Mysession", Left "Session", Left "Day"]
+    ]
+
+testLoadedRoot :: IO Property
+testLoadedRoot = withSystemTempDirectory "pudu-loaded" $ \root -> do
+  let path = root </> "App.pudu"
+      text = "module App\nimport Side\nexport fn three() -> Int { Side.two() + 1 }\n"
+  TextIO.writeFile (root </> "Side.pudu") "module Side\nexport fn two() -> Int { 2 }\n"
+  TextIO.writeFile path text
+  (apply, _, _) <- loadModule path text
+  session <- feed (apply emptySession) ["import Side"]
+  answer <- submit session "Side.two() + three()"
+  pure (valueOf answer === "5")
 
 testCommands :: IO Property
 testCommands = pure $ conjoin

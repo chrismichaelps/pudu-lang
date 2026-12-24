@@ -24,7 +24,7 @@ Hold what an interactive session remembers, place each submission where the gram
 ### Signatures
 
 ```haskell
-data LoadedModule = LoadedModule { loadedPath :: !FilePath, loadedText :: !Text, loadedPrefix :: !Text, loadedRest :: !Text }
+data LoadedModule = LoadedModule { loadedPath :: !FilePath, loadedRoot :: !FilePath, loadedText :: !Text, loadedPrefix :: !Text, loadedRest :: !Text }
 data Session = Session
   { sessionImports :: ![Text]
   , sessionDeclarations :: ![Text]
@@ -90,6 +90,7 @@ sessionFunction :: Text
 - An expression is compiled and evaluated but never remembered: it produces no binding, and replaying it would repeat work without adding context.
 - Only an expression yields a value to show. A declaration or binding is still evaluated as part of the buffer so its runtime failure surfaces, but it prints nothing when it succeeds.
 - Loading delegates dependency discovery and checking to [[Compiler Program]], retains its pure `CompileContext`, then splits the admitted root text after its last import so session entries remain grammatically placed. Every later submission and inspection uses that context. Loading replaces the prior session entirely: nothing typed against the previous context survives a load it cannot explain.
+- `LoadedModule` holds `loadedRoot`, the directory the loaded file's imports are found from. It is the file's source root as [[Compiler Program]] derives it (`sourceRootFor`) from the file's path and declared module name, made absolute when the file is loaded. A session with a loaded file compiles its imports from `loadedRoot`, so `:cd` and loading a file from another directory keep its imports resolvable. With no loaded file the root is the working directory at the time of the submission.
 - An expression entry also reports its static type, taken as the widest expression the checker typed inside the entry's own region of the buffer.
 - `inspectEntryType` assembles and compiles the same buffer as a submission but
   stops before evaluation. It returns the real assembled source, the entry's
@@ -236,3 +237,9 @@ Resolved Grill Log: update the kept program only on acceptance. _Rationale:_ the
 A prompt binding may be declared again. Each statement entered at the prompt is a separate statement in the synthetic function, so a later `let` of a name an earlier statement bound shadows it, and the later binding reads the earlier one in its initializer. Inside one statement a repeated name is still E2001.
 
 Resolved Grill Log: the rebinding rule applies to the prompt's synthetic function only. _Rationale:_ the reader rebinds a name to refine a value, and the earlier binding must stay readable where the new one is built. _Rejected:_ allowing repeated names in every function and block, which would weaken the diagnostic for ordinary programs.
+
+## Loaded file root (#1296)
+
+Entries resolve a loaded file's imports from `loadedRoot`, the file's own source root, instead of the working directory. A session that loads a file from another directory, or changes directory with `:cd`, keeps resolving that file's imports from where the file is.
+
+Resolved Grill Log: the root is recorded when the file is loaded. _Rationale:_ the imports a file names are found from its own location, which does not change when the reader moves about. _Rejected:_ reading the working directory at each submission, which resolves the same import to different files after a `:cd`.

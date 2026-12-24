@@ -39,7 +39,13 @@ The module is called by [[Pudu REPL]] for each colon entry.
 - `readNext` reports `stopped: more than 64 scripts were reading one another` when [[Repl Script]] refuses the lines, and the waiting lines are dropped.
 - An entry that ends the process ends only itself: the status it ended with is reported and the session continues.
 - `:main` runs the program's `main` with the arguments given, or with the `args` setting when none are given. It awaits `main` when it answers a task.
-- `:def` keeps a function from `Str` to `Str` under a name no command has. Its function is checked to take a `Str` and answer a `Str` before it is kept.
+- `:def` keeps a function from `Str` to `Str` under a name that runs no command, whole or abbreviated. A name
+  that is a whole command or an abbreviation of one (`:def l ...` where `:l` runs `:load`) is refused with the
+  command it runs, so the defined name cannot shadow a command the reader types. Its function is checked to
+  take a `Str` and answer a `Str` before it is kept.
+- An entry that reads the last result (`it`) is checked against the session before it is submitted. When the
+  result can no longer be named, an entry that means something without it goes on; any other is refused with
+  the reason, and the session is unchanged.
 - Moved out of [[Pudu REPL]], which keeps the loop. The loop reads a line, continues it while it is open, and hands colon entries here.
 
 ### Linkage

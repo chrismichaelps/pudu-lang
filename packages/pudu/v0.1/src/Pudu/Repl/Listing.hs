@@ -37,14 +37,15 @@ listSource session wanted = case (sessionLoaded session, TextRead.decimal wanted
   (qualifier, member) = Text.breakOnEnd "." wanted
   places
     | Text.null qualifier =
-        map ((,) wanted) (reverse (sessionDeclarations session) <> foldMap (pure . loadedText) (sessionLoaded session))
+        [(Entered, wanted, text) | text <- reverse (sessionDeclarations session)]
+          <> [(Written, wanted, loadedText loaded) | loaded <- foldMap pure (sessionLoaded session)]
     | otherwise =
-        [ (member, text)
+        [ (Written, member, text)
         | (name, text) <- sessionDependencyTexts session
         , let named = Text.dropEnd 1 qualifier
         , name == named || Text.takeWhileEnd (/= '.') name == named
         ]
-  declaredIn (name, text) = declarationLines name text
+  declaredIn (origin, name, text) = declarationLines origin name text
 
 firstFound :: [IO (Maybe a)] -> IO (Maybe a)
 firstFound attempts = case attempts of
@@ -68,9 +69,18 @@ numbered first texts = zipWith shown [first ..] texts
   width = length (show (first + length texts - 1))
   shown number text = Text.justifyRight width ' ' (Text.pack (show number)) <> "  " <> text
 
-{-| The lines of a declaration, with the documentation and attributes above it. -}
-declarationLines :: Text -> Text -> IO (Maybe [Text])
-declarationLines name text = do
+{-| Where a listed text comes from: a prompt entry, which has no module line,
+    or a module's own file. -}
+data Origin = Entered | Written
+
+{-| The line that makes a prompt entry readable as a module. -}
+entryHeader :: Text
+entryHeader = "module Entry\n"
+
+{-| The lines of a declaration, with the documentation and attributes above it.
+    Lines are numbered as the reader wrote them. -}
+declarationLines :: Origin -> Text -> Text -> IO (Maybe [Text])
+declarationLines origin name written = do
   source <- newSource (SourceName "<listing>") text
   let declared = maybe [] moduleDeclarations (snd (recoveredSyntax source))
       matching = find ((== Just name) . nameOf . locatedValue) declared
@@ -81,9 +91,12 @@ declarationLines name text = do
             final = lineAt (max 0 (unOffset (spanEnd at) - 1))
             above = length (takeWhile introduces (reverse (take (start - 1) texts)))
             first = start - above
-         in numbered first (take (final - first + 1) (drop (first - 1) texts))
+         in numbered (first - added) (take (final - first + 1) (drop (first - 1) texts))
   pure (region <$> matching)
  where
+  (added, text) = case origin of
+    Entered -> (1, entryHeader <> written)
+    Written -> (0, written)
   introduces line = any (`Text.isPrefixOf` Text.stripStart line) ["///", "@"]
 
 nameOf :: Declaration -> Maybe Text

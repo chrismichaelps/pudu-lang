@@ -12,7 +12,14 @@ aliases: [Variant Namespace Properties]
 
 variantNamespaceProperties :: [(String, IO Property)] proves local variant
 namespace admission and diagnostic provenance through runCompile. Registered in
-[[Name Resolution Spec]] and [[Pudu Test Cabal Manifest]].
+[[Name Resolution Spec]] and [[Pudu Test Cabal Manifest]]. The test tree
+mirror of these checks is `test/Pudu/Semantic/VariantNamespaceSpec.hs`.
+
+The three named properties are:
+
+- variant namespaces admit qualified owners and lexical shadows
+- variant namespaces retain ambiguity and duplicate provenance
+- imported variant ambiguity retains every declaration and lexical shadow
 
 ## Algorithm and invariants
 
