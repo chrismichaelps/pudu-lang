@@ -8,6 +8,7 @@ tags: [changelog]
 ## Unreleased — Open parameters in template conditions (#1269)
 
 - A template condition, comprehension filter or `match` arm that compares a type holding an open type parameter is answered only when every type the parameter can stand for gives the same answer. Otherwise it reports `E1078`. A program that relied on such a condition being answered for one arbitrary type is now refused. See [[Expand Template]] and [[Template Pattern Spec]].
+- A comprehension's field type is held under a name carrying its key, so a comprehension nested inside another over a different key keeps both field types. A diagnostic at one place is reported once. See [[Expand Template]].
 
 ## Unreleased — Template match arms name the type they match (#1290)
 

@@ -21,6 +21,7 @@ templatePatternProperties =
   , ("a match arm names what it matched", computes arms)
   , ("a match no arm takes is reported, and an arm's name is a type's", testArms)
   , ("a condition on an open parameter is answered only when every type agrees", testOpenParameters)
+  , ("a comprehension inside another keeps both field types", testNestedFields)
   ]
 
 {-| Templates, then each application with the type it must be. -}
@@ -177,6 +178,16 @@ testTwoRests = do
   unnamed <- codesOf ["template Middle[T] { T extends (.._, infer X, .._) ? X : Bool }"]
   pure (conjoin [named === ["E1077"], unnamed === ["E1077"]])
 
+testNestedFields :: IO Property
+testNestedFields = do
+  codes <- codesOf
+    [ "template Cross[T, U] { { for K in keyof T => K: { for J in keyof U => J: (T[K], U[J]) } } }"
+    , "type Left = { a: Int }"
+    , "type Right = { b: Str }"
+    , "fn read(x: Cross[Left, Right]) -> (Int, Str) { x.a.b }"
+    ]
+  pure (codes === [])
+
 testOpenParameters :: IO Property
 testOpenParameters = conjoin <$> mapM verdict
   [ ("a match that names the parameter", [], ["fn f[T](x: Inner[Option[T]]) -> T { x }"])
@@ -188,7 +199,7 @@ testOpenParameters = conjoin <$> mapM verdict
   , ("two parameters", undecided, ["fn f[A, B](x: Same[(A, B)]) -> Int { 1 }"])
   , ("a type declaration", undecided, ["type Held[T] = { value: Whole[T] }"])
   , ("Self in a trait", undecided, ["trait Put { fn put(self: &Self, x: Whole[Self]) -> Int }"])
-  , ("a filter", undecided, ["type Row[T] = { a: T, b: Int }", "fn f[T](x: Numbers[Row[T]]) -> Int { 1 }"])
+  , ("a filter", undecided, ["type Row[T] = { a: T, b: T, c: Int }", "fn f[T](x: Numbers[Row[T]]) -> Int { 1 }"])
   , ("a match arm", undecided, ["fn f[T](x: Opened[T]) -> Int { 1 }"])
   ]
  where

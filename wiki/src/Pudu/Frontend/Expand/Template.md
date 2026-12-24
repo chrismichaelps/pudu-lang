@@ -19,7 +19,7 @@ Evaluate compile-time `template` declarations (with optional default parameters)
 
 In a field comprehension, `T[K]` in the value is replaced everywhere a type can appear, including inside template expressions such as conditionals, merges, `only`/`without`, record shapes, `infer` bounds and spreads.
 
-The current field's type is held under its own name (`T[K]`) in a scope of its own, and that scope is read without the template's bindings. A field typed by a caller's `T` is therefore not confused with the template's `T`, and the replacement is a name lookup rather than a copy of the field's type text.
+The current field's type is held under a name that carries the comprehension's key (`[K]` for `T[K]`) in a scope of its own, and that scope is read without the template's bindings. A comprehension nested inside another, over a different key `J`, holds its field type as `[J]`, so both field types stay in scope in the inner value. A field typed by a caller's `T` is therefore not confused with the template's `T`, and the replacement is a name lookup rather than a copy of the field's type text.
 
 ## Interface
 
@@ -41,6 +41,7 @@ collectRefinements :: Module -> Set Text
 - **Clean stripping:** After expansion, `TemplateDeclaration` nodes are removed from `moduleDeclarations` so every downstream phase sees only standard Pudu declarations.
 - **Plain nominal aliases stay aliases:** An `AliasDefinition` whose target is a `NamedType` not in `envTemplates`, `envExtTypes`, or built-in templates stays an alias (expanding only its type arguments) rather than unfolding into a new nominal `RecordDefinition`, while template algebra (`only`/`without`/`Partial`/etc.) instantiates generic record declarations (`Box[Int]`) on demand.
 - **Telescopic template defaults:** Template default arguments (`template Pair[A, B = A]`) are evaluated left-to-right with earlier parameters already bound in scope.
+- **One report per place:** A diagnostic at one place is reported once, even when a condition there is answered for every field of a record. A diagnostic identical to one already reported is dropped.
 - **Exported template privacy:** An `export template` that references a private local `type` declaration reports `E1071` at the declaration with help suggesting `export`, rather than failing inside every importer.
 
 ## Import-layer deferral

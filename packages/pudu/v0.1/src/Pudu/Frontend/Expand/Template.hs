@@ -207,13 +207,18 @@ hoistRecord rSp fs = Eval $ \s ->
                   }
            in (Located rSp (NamedType (ModuleName (freshName :| [])) []), s')
 
+{-| Report an error once for a place, though a condition there is answered for
+    every field of a record. -}
 reportErr :: Text -> Span -> Text -> Maybe Text -> Eval ()
 reportErr code spanVal msg help =
   case mkDiagnosticCode code >>= \c -> diagnostic c Error spanVal msg of
     Nothing -> pure ()
     Just d ->
       let full = maybe d (`withHelp` d) help
-       in Eval $ \s -> ((), s{stDiagnosticsRev = full : stDiagnosticsRev s})
+          report s
+            | full `elem` stDiagnosticsRev s = s
+            | otherwise = s{stDiagnosticsRev = full : stDiagnosticsRev s}
+       in Eval $ \s -> ((), report s)
 
 maxTemplateDepth :: Int
 maxTemplateDepth = 64
@@ -1109,7 +1114,7 @@ mapOneField
   -> Located FieldDeclaration
   -> Eval (Located FieldDeclaration)
 mapOneField env (Located _ keyVar) target valueTy (Located fsp fd) = do
-  held <- withFieldType env (fieldType fd)
+  held <- withFieldType env keyVar (fieldType fd)
   newTy <- evalToSyntax held{envDepth = envDepth env + 1} (substituteFieldLookup keyVar target valueTy)
   pure (Located fsp fd{fieldType = newTy})
 
@@ -1124,7 +1129,7 @@ fieldMatchesFilter
 fieldMatchesFilter env (Located _ keyVar) target flt (Located _ fd) = case flt of
   FilterMutable wantMut _ -> pure (fieldMutable fd == wantMut)
   FilterExtends wantPos subjTy patTy -> do
-    held <- withFieldType env (fieldType fd)
+    held <- withFieldType env keyVar (fieldType fd)
     subjExp <- evalOpened held{envDepth = envDepth env + 1} (substituteFieldLookup keyVar target subjTy)
     answer <- answerPattern env (locatedSpan patTy) (\e -> matchTypePat e patTy subjExp Map.empty)
     pure $ case answer of
@@ -1135,14 +1140,15 @@ fieldMatchesFilter env (Located _ keyVar) target flt (Located _ fd) = case flt o
 {-| Hold the current field's type for the clauses of a comprehension. The type
     was written where the record was, so it is read without the template's own
     names: a field typed by a caller's `T` is not the template's `T`. -}
-withFieldType :: EvalEnv -> Located TypeSyntax -> Eval EvalEnv
-withFieldType env fieldSyntax = do
+withFieldType :: EvalEnv -> Text -> Located TypeSyntax -> Eval EvalEnv
+withFieldType env keyVar fieldSyntax = do
   settled <- evalToSyntax env{envBindings = Map.empty, envArgSyntax = Map.empty} fieldSyntax
-  pure env{envBindings = Map.insert fieldTypeName (ExpSyntax settled) (envBindings env)}
+  pure env{envBindings = Map.insert (fieldTypeName keyVar) (ExpSyntax settled) (envBindings env)}
 
-{-| The name `T[K]` is held under, which no source can write. -}
-fieldTypeName :: Text
-fieldTypeName = "T[K]"
+{-| The name `T[K]` is held under, which no source can write. It carries the
+    key, so a comprehension inside another keeps both field types. -}
+fieldTypeName :: Text -> Text
+fieldTypeName keyVar = "[" <> keyVar <> "]"
 
 {-| Replace `T[K]` (parsed as `NamedType T [NamedType K []]`) with the name of
     the current field's type inside `{ for K in keyof T => K: Option[T[K]] }`. -}
@@ -1150,7 +1156,7 @@ substituteFieldLookup :: Text -> Located TypeSyntax -> Located TypeSyntax -> Loc
 substituteFieldLookup keyVar target (Located sp syn) = case syn of
   NamedType path [Located _ (NamedType argPath [])]
     | moduleNameText argPath == keyVar, matchesTarget path target ->
-        Located sp (NamedType (ModuleName (fieldTypeName :| [])) [])
+        Located sp (NamedType (ModuleName (fieldTypeName keyVar :| [])) [])
   NamedType path args ->
     Located sp (NamedType path (map (substituteFieldLookup keyVar target) args))
   ReferenceType m inner ->
