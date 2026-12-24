@@ -23,6 +23,10 @@
 #     runner's signal reaches bubblewrap itself, and `--die-with-parent` takes
 #     everything inside down with it.
 #
+# A reader's arguments are only ever the program's: `--RTS` before the first of
+# them ends the runtime's own options, so none can raise the heap bound or name
+# a file for the runtime to write.
+#
 # Every program is run with `pudu run --confined`, whatever the isolation: the
 # runtime itself refuses files, programs, connections, and foreign calls, and
 # keeps printing, the clock, and threads.
@@ -139,7 +143,7 @@ case "$isolation" in
         --setenv GHCRTS "$heap" \
         /bin/sh -eu -c '
           command -v cc >/dev/null 2>&1 || { echo "sandbox: this runner carries no C compiler, so it cannot build a native program" >&2; exit 1; }
-          "$1" build --native -o pudu-native-run "$2" || exit $?
+          "$1" --RTS build --native -o pudu-native-run "$2" || exit $?
           shift 2
           exec ./pudu-native-run "$@"
         ' sh "$compiler" "$program" "$@"
@@ -162,7 +166,7 @@ case "$isolation" in
       --setenv LANG C.UTF-8 \
       --setenv PUDU_LIB "$library" \
       --setenv GHCRTS "$heap" \
-      "$compiler" "${command_line[@]}"
+      "$compiler" --RTS "${command_line[@]}"
     ;;
   confined|none)
     # Defense in depth beside the runner's own gate: without namespaces there
@@ -178,7 +182,7 @@ case "$isolation" in
       LANG=C.UTF-8 \
       PUDU_LIB="$library" \
       GHCRTS="$heap" \
-      "$compiler" "${command_line[@]}"
+      "$compiler" --RTS "${command_line[@]}"
     ;;
   *)
     refuse "isolation must be bwrap, confined, or none, not '$isolation'"

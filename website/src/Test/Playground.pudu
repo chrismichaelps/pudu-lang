@@ -341,6 +341,7 @@ export fn main() -> Int {
   }
   let hello = Sandbox.run(&sandbox, &Result.unwrapOr(Play.accept(HELLO, Play.Run, &limits), submission), &limits)
   let echoed = Sandbox.run(&sandbox, &Result.unwrapOr(Play.acceptWith("module Main\n\nfn main() -> Int \{\n  for word in arguments() \{ print(\"[\" + word + \"]\") \}\n  0\n\}\n", Play.Run, "one \"two three\" --help", &limits), submission), &limits)
+  let optioned = Sandbox.run(&sandbox, &Result.unwrapOr(Play.acceptWith("module Main\n\nfn main() -> Int \{\n  for word in arguments() \{ print(\"[\" + word + \"]\") \}\n  0\n\}\n", Play.Run, "+RTS -M64g -RTS --RTS", &limits), submission), &limits)
   let flood = Sandbox.run(
       &sandbox,
       &Result.unwrapOr(Play.accept("module Main\n\nimport Std.Io as Io\n\nfn main() -> Int \{\n  while true \{\n    let _said = Io.writeLine(\"é é é é\")\n  \}\n  0\n\}\n", Play.Run, &limits), submission),
@@ -380,6 +381,7 @@ export fn main() -> Int {
           case Some(found) => found.arguments == "one two"
           case None => false
         }),
+      Test.that("the runtime takes no option from a program's arguments", outputOf(&optioned) == "[+RTS]\n[-M64g]\n[-RTS]\n[--RTS]\n"),
       Test.that("a program run in the sandbox reads its arguments", outputOf(&echoed) == "[one]\n[two three]\n[--help]\n"),
       Test.that("a cut inside a character moves back to its start", cut[0] == "a" && cut[1]),
       Test.that("output within the bound is kept whole", whole[0] == "aé" && !whole[1]),
