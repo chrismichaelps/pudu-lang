@@ -1,0 +1,230 @@
+.download-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 28px 0 0;
+}
+
+.download-button-name {
+  font-weight: 600;
+}
+
+.download-button-meta {
+  font-size: .8rem;
+  font-weight: 600;
+  opacity: .8;
+}
+
+.download-section {
+  margin: 0 0 56px;
+}
+
+.download-section > h2 {
+  margin: 0;
+  font-size: 2.1875rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.download-lead {
+  max-width: var(--measure);
+  margin: 12px 0 0;
+  font-size: 1.25rem;
+  line-height: 1.5;
+}
+
+.download-platforms {
+  display: grid;
+  gap: 48px;
+  margin: 28px 0 0;
+}
+
+.download-platform {
+  min-width: 0;
+}
+
+.download-platform h3 {
+  margin: 0 0 16px;
+  font-size: 1.25rem;
+}
+
+.download-platforms.is-tabbed {
+  gap: 0;
+}
+
+.download-platforms.is-tabbed .download-platform h3 {
+  display: none;
+}
+
+.download-tabs {
+  display: flex;
+  gap: 24px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+}
+
+.download-tab {
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.download-tab:hover {
+  color: var(--ink);
+}
+
+.download-tab[aria-selected=true] {
+  border-bottom-color: var(--accent);
+  color: var(--ink);
+}
+
+.download-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.download-step {
+  display: grid;
+  grid-template-columns: 296px minmax(0, 1fr);
+  gap: 12px 48px;
+  padding: 28px 0;
+  border-bottom: 1px solid var(--line);
+  counter-increment: step;
+}
+
+.download-step h4 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.download-step h4::before {
+  content: counter(step) ". ";
+}
+
+.download-step p {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
+.download-commands .code-figure {
+  margin: 0;
+}
+
+.download-table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+}
+
+.download-table th {
+  padding: 12px 16px;
+  background: var(--code);
+  text-align: left;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.download-table td {
+  padding: 16px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.download-table td:nth-child(3) {
+  white-space: nowrap;
+}
+
+.download-table strong {
+  display: block;
+  font-weight: 600;
+}
+
+.download-note {
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.download-checksum {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: .8125rem;
+  overflow-wrap: anywhere;
+}
+
+.download-try {
+  margin-top: 48px;
+}
+
+.download-button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 200px;
+  min-height: 60px;
+}
+
+.release-link span:last-child {
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+
+.release-link {
+  text-decoration: none;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 0;
+  font-weight: 600;
+}
+
+@media (max-width: 860px) {
+  .download-step {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .download-section {
+    margin-bottom: 44px;
+  }
+
+  .download-section > h2 {
+    font-size: 1.75rem;
+  }
+
+  .download-lead {
+    font-size: 1.0625rem;
+  }
+
+  .download-table,
+  .download-table tbody,
+  .download-table tr,
+  .download-table td {
+    display: block;
+  }
+
+  .download-table thead {
+    display: none;
+  }
+
+  .download-table tr {
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .download-table td {
+    padding: 2px 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+}

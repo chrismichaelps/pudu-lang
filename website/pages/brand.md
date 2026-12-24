@@ -40,8 +40,9 @@ unsure, ask at <chrisperezsantiago1@gmail.com>.
 
 The logo is in the repository under
 [`website/public/assets`](https://github.com/chrismichaelps/pudu-lang/tree/dev/website/public/assets):
-the full logo with the wordmark, and the short mark on its own. Use the full logo where there is room
-and the short mark where there is not.
+the full logo with the wordmark (`pudu-lang-logo.webp`), and the short mark at each icon size
+(`pudu-lang-icon-48.png`, `pudu-lang-icon-96.png`, `pudu-lang-icon-192.png`, `pudu-lang-icon-512.png`).
+Use the full logo where there is room and the icon where there is not.
 
 ## Licence
 

@@ -1,0 +1,10 @@
+module Art.Mark
+
+/// The logo's short mark, a P in two pieces: the bowl across its top, and the
+/// stem under it. Both are outlines on one ground, 392 wide and 414 high.
+const BOWL: Str = "M0 186V103A103 103 0 0 1 103 0H299A93 93 0 0 1 299 186Z"
+const STEM: Str = "M0 186H153V342A72 72 0 0 1 81 414H0Z"
+
+/// The mark in the colour of the text around it, with a line of the ground
+/// left between its two pieces.
+export const MARKUP: Str = "<svg class=\"mark\" viewBox=\"0 0 392 414\" aria-hidden=\"true\"><path d=\"" + BOWL + "\" fill=\"currentColor\"/><path d=\"" + STEM + "\" fill=\"currentColor\" opacity=\".72\"/></svg>"

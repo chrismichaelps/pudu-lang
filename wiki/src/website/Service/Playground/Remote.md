@@ -7,7 +7,7 @@ aliases: [website Service Playground Remote]
 ---
 # Website Playground Remote
 
-Sends runs and questions to a runner service with the shared bearer token and the reader's name, and maps its statuses to outcomes.
+Sends runs and questions to a runner service with the shared bearer token and the reader's name, and maps its statuses to outcomes. A run body carries the submission's arguments line beside the source and action ([[website Service Playground Wire]]).
 
 Resolved Grill Log: a runner answer that is not an outcome is `Unavailable`, never shown raw.
 

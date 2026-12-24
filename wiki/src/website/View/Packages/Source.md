@@ -7,24 +7,33 @@ aliases: [website View Packages Source]
 ---
 # Website Package Source
 
-The code view of a release. A light "Files" column (paper background, hairline edge) holds the
-release in monospace, a file filter (enhanced by
-`assets/packages/source/filter.js`), and the file tree with local per-type icons mapped by extension,
-the current file marked by a blue left edge; folders open and close with a small rotating caret. Pudu files reuse the VS Code extension's logo, Markdown and common
-configuration/source files have distinct icons, and unknown types use a generic document.
-The default file choice is shared with [[website Service LiveFiles]]: README, manifest, then the
-first sorted file, so a live Source route fetches the body the view opens.
-Beside it: a breadcrumb from the package through the file's
-directories, then a file card whose header names the file, its language (`LANGUAGES`), line count, and
-size, with Copy path and GitHub actions; its body is the numbered, linkable listing (`#L12`),
-highlighted by [[website View Packages Highlight]] for `.pudu`, or the rendered document for `.md`, or a
-note for a binary file. A `.pudu` module under `src/` is paired with a Declarations outline from the
-release's catalogue, each linking to its anchor on the Docs tab. Every file route derives from the
-checked snapshot list; an unknown file has no page. GitHub links use the release's immutable commit.
-The file pane carries `data-code-main`, so [[Package source navigation]] replaces only that pane when
-a file is chosen; every file still has its own server-rendered page.
-Encoded path segments are decoded before lookup; each file page names its own canonical URL. At
-narrow widths the sidebar stacks above the file and the listing scrolls inside its card.
+The code view of a release. A two-column layout: a sidebar of 260 pixels on the left and the file on the
+right, inside one bordered surface. The sidebar sits on the paper tone and holds a "Files" heading with the
+release's version (or "unreleased"), a monospace filter field, the file tree, and a file count at its foot.
+
+The file tree lists folders before files at each level. Folders open with a small triangle that turns when the
+folder is open; a folder on the path to the chosen file starts open. Each file has an icon chosen by its
+extension from a local set, with a generic document for unknown types. The chosen file is shown with a
+surface background, bold text, and an accent edge on its left.
+
+The file pane has a breadcrumb from the project through each directory to the file, the last segment in bold. Its
+card has a header with the file's icon and name, the language (`LANGUAGES`), the line count for text, the size,
+and two actions: Copy path, and GitHub, which links to the file at the release's immutable commit.
+
+The card body is the numbered listing. Each line has a linkable number (`#L12`) and is highlighted on the
+server by [[website View Packages Highlight]] for `.pudu` files. A `.md` file is shown as its rendered document,
+with an H1 title when it has one. A binary file shows a note that there is no text preview. For a `.pudu` module
+under `src/`, a Declarations outline beside the card lists the module's declarations from the release's
+catalogue, each linking to its anchor on the Docs tab.
+
+The default file is shared with [[website Service LiveFiles]]: README, manifest, then the first sorted file.
+Every file route derives from the checked snapshot list, and an unknown file has no page. Encoded path
+segments are decoded before lookup, and each file page names its own canonical URL. The file pane carries
+`data-code-main`, so [[Package source navigation]] replaces only that pane when a file is chosen; every
+file still has its own server-rendered page.
+
+At widths up to 1060 pixels the outline moves below the listing. At widths up to 760 pixels the sidebar
+stacks above the file with its own scroll area, and the listing scrolls inside its card.
 
 See [[architecture/PACKAGES]] · [[website Service Packages]].
 

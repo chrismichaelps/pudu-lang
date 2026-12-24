@@ -20,8 +20,9 @@ Dependencies point downward, one layer to the next:
 | Entry points | `Main`, `Render`, `Prerender`, `Function` | the routers, the application, `Config`, `Site`, `Edge` |
 | Routers | [[website Web Routes]], [[website Web Dynamic]], [[website Web Playground]], [[website Web PackagePages]] | the application, [[website Web Answers]], [[website Web Access]], views |
 | Application | [[website App Static]], [[website App Dynamic]], [[website App Messages]], [[website App Rules]], [[website App Pipeline]], [[website App Playground]], [[website App Logging]] | services, views, `pudu-lang-mediator`, `pudu-lang-log`, `pudu-lang-validator` |
-| Views | `View.*` | domain values, `Seo`, `Constants` |
-| Services | `Service.*` | domain values, generated data |
+| Views | `View.*` | domain values, `Art.*`, `Seo`, `Constants` |
+| Services | `Service.*` | domain values, generated data, `Assets` |
+| Art | `Art.*` | `Art.Mark` and `Art.Icon` only, plus `Art.Motif` over `Art.Mark`; nothing of the site |
 | Domain | `Domain.*` | nothing of the site |
 
 `SearchIndex` reads [[website Service Catalog]] to write the generated compact search database.
@@ -40,7 +41,7 @@ Each message passes the same layers, outermost first: an alarm that writes an er
 (a crash, a missing or mismatched route), the `pudu-lang-mediator` logging recorder, the
 `pudu-lang-validator` rules of [[website App Rules]], the playground's admission behaviors and run
 audit ([[website App Playground]]), then the handler, which calls the same service and view the router
-used to call. Validation bounds what a reader can send — 512 characters of search, 256 of a filter or a
+calls. Validation bounds what a reader can send — 512 characters of search, 256 of a filter or a
 name — and answers a no-index `400` that names the field without echoing the value; every value the
 site answered before still answers the same way.
 
@@ -98,7 +99,8 @@ that carries no archive stops the site from starting rather than serving a page 
 
 ## Search contract
 
-Search data is generated from the validated `pudu doc --json` catalogue before deployment. The
+Search data is generated from the validated `pudu doc --json` catalogue before deployment, as the
+`PUDU-SEARCH-2` compact index described in [[website Service Catalog]]. The
 dynamic function receives only fields required by query matching and result rendering. It never
 reparses source files and never owns a second documentation truth.
 
@@ -115,13 +117,97 @@ contain `list`; the result bound is large enough to keep the complete current mo
 
 Pudu type matching preserves concrete constructors, references, mutability, result channels,
 constraints, and argument order. It normalizes insignificant whitespace, case for search, and
-single-letter generic placeholder names. It does not apply Haskell-specific alias, type-class, or
-argument-reordering rules. Ranking fixtures assert top-hit and top-N positions, not only presence.
+single-letter generic placeholder names. It applies no alias, trait-lookup, or argument-reordering
+rules beyond those. Ranking fixtures assert top-hit and top-N positions, not only presence.
 
 Every public standard-library declaration must carry a non-empty source-owned summary. Richer
 comments may add usage, parameter, return, failure, and example sections. Symbol pages render that
 material and related declarations without inventing semantics in the view layer. Documentation
 examples join the executable example gate before publication.
+
+## Art layer
+
+Drawings and icons are built from constants and need nothing of the site. [[website Art Mark]] holds the
+two outlines of the logo's short P. [[website Art Motif]] draws each `MotifKind` as a grid of tiles: a
+square, a square with one end rounded, or a quarter of a disc, each in one of six blues. `Field`
+is the home banner's pattern and the only one whose tiles move; `Panel` is the still pattern of the dark
+containers. Both SVGs are written at compile time as `art/field.svg` and `art/panel.svg`.
+
+The wave is a CSS animation of 9000 ms per cycle. Each tile starts with a negative delay set by its
+diagonal position, so the wave reaches the next diagonal every 600 ms and every tile is already moving when
+the drawing opens. The animation is declared only under `prefers-reduced-motion: no-preference`, so a reader
+who asks for less motion sees the still pattern.
+
+Dark containers (the banner and the tiled panels) take the same `art/panel.svg` as their
+ground, with a gradient that keeps the text legible. They share one tiled ground rather than each drawing
+its own.
+
+[[website Art Icon]] holds the seventeen line icons in `currentColor`. [[website Art Device]] draws the phone
+scenes of the multiplatform page. The masthead and the footer show the logo in its own colours. Colour is
+written in the stylesheet, and fonts are Inter and JetBrains Mono, both self-hosted under the Open Font License.
+
+## Multiplatform page
+
+`/multiplatform` ([[website View Multiplatform]]) has a hero with the five targets (Android, iOS, Web, Desktop,
+Server), a choice of how much to share, a choice of where to run, a sample program with its phone drawing, a
+terminal window of commands, questions in disclosure elements, and a closing panel.
+
+Both choices are groups of radio buttons. Each option's panel is shown by CSS when its radio is checked, and
+the arrow keys move between options. The page carries no script: the section bar's links go to the fragments
+of the sections.
+
+## Playground layout and program arguments
+
+[[website View Playground]] lays the page as a toolbar over two panes, the editor and the output, separated by
+a splitter. The toolbar holds the program arguments field, `playground-arguments`, of at most 1000 characters.
+The share panel carries the arguments in the share link, and the page reads them back from the `arguments`
+query parameter.
+
+The arguments travel as one line through four layers:
+
+| Layer | Rule |
+| --- | --- |
+| view | the field and the `arguments` query parameter, bounded to 1000 characters |
+| wire | the request JSON carries `arguments` beside `source` and `action` |
+| service | refused over 1000 characters or with a null character; split at spaces, with double quotes keeping spaces together; the cache key includes the arguments |
+| sandbox | the words follow `--` in the `run` invocation of `website/playground/sandbox.sh`, where the program reads them with `arguments()` |
+
+## Patterns
+
+| Pattern | Where |
+| --- | --- |
+| Facade / Adapter | [[website Service Articles]] over the documentation package |
+| Chain of Responsibility / Decorator | the middleware of [[website App Pipeline]] |
+| Strategy / Template | [[website View Layout]] `page` with `FrameKind` |
+| Strategy | fillers of [[website Service LivePackages]] |
+| Factory tables keyed by an enum | [[website Art Motif]], [[website Art Icon]], the forms of [[website Domain Declaration]], `SheetKind`, [[website View Tone]] `ToneKind`, `SectionKind`, [[website View Banner]] `BannerKind`, `FrameKind`, [[website Domain ProjectTab]] `TabKind`, `TalkKind` |
+| Flyweight | markup rendered once at compile time |
+| Mediator | the App handlers of [[website App Messages]] |
+| State | `home/try.js` |
+| Observer | browser events |
+
+## Assets
+
+[[website Service Assets]] joins the layered stylesheet sources into one sheet per `SheetKind`, compacts
+them, and derives one version from the content of every asset. Views write a version token; the router
+replaces it, so each asset address is immutable and cached for a year. [[website Web Assets]] serves every
+asset from one route, admitting only plain lower-case path segments and answering each media type from a
+const table. [[website AssetBuild]] writes the versioned asset folder of a deployment and prints its version.
+
+## Browser entry point
+
+The search dialog runs [[website Browser]] in the browser. The program is written in Pudu, compiled natively
+to C11, then compiled to WebAssembly with [[website browser runtime]] and built by [[website browser build]].
+It reads one query line and the compact index, and writes the markup of [[website View Suggest]]. It runs
+one instance per query and holds no state between queries.
+
+## Shared ranking and view
+
+Static pages published ahead of time, the dynamic function, and the in-browser program share one ranking
+and one view. The compact index is the common data: the prerender and the function read the same
+`PUDU-SEARCH-2` file, the browser program runs the same ranking over it, and every answer is rendered by
+[[website View Suggest]] or [[website View Dynamic]]. A fixture asserts that the browser program and the
+server agree on the top hit for a set of queries.
 
 ## Rendering and deployment
 
@@ -146,8 +232,8 @@ unwraps that one transport envelope, then applies the same path and query rules 
 Function metadata supplies the canonical production origin so dynamic pages agree with static SEO
 metadata after promotion.
 
-Static HTML, CSS, fonts, and the two supplied logos are served from Vercel's CDN and from Pudu
-routes locally. The generated API catalogue comes from `pudu doc --json`, so public documentation
+Static HTML, the versioned stylesheets, scenes, scripts, fonts, and the two supplied logos are served
+from Vercel's CDN and from Pudu routes locally, through [[website Web Assets]]. The generated API catalogue comes from `pudu doc --json`, so public documentation
 cannot drift silently from the compiler's current declarations. Canonical documentation remains
 server-rendered HTML even when build-time capture makes delivery static.
 
@@ -165,9 +251,6 @@ XML sitemap covers the current catalogue while it remains below the protocol's 5
 - **Q:** Treat search as one case-insensitive substring? **A:** No. _Rationale:_ names, module scope,
   declaration kind, prose, and Pudu type structure carry different intent and need separate parsing,
   prefilters, and ranking evidence. _Rejected:_ one score chosen by the first matching field.
-- **Q:** Copy Hoogle's rewrite system? **A:** No. _Rationale:_ its build-time index, separated query
-  parts, cheap candidate filters, and ranking fixtures are useful evidence, but Pudu has different
-  ownership and failure types. _Rejected:_ importing Haskell aliases, contexts, or argument reorder.
 - **Q:** Hand-maintain thousands of API records? **A:** No. _Rationale:_ the compiler already owns
   names, kinds, signatures, and documentation. _Rejected:_ a second catalogue source.
 - **Q:** Build a native artifact on macOS and deploy it to Linux? **A:** No. _Rationale:_ CI builds
