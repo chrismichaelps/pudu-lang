@@ -54,6 +54,7 @@ Compiler, evaluator, and harness test modules.
 - [[Package Binary Tests]]
 - [[Package install suite]]
 - [[Package end-to-end suite]]
+- [[Playground Isolation Gate]]
 - [[Test Parallel Runner]]
 - [[Qualified Variant Gate]]
 - [[Refresh Installation Test]]

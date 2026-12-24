@@ -286,6 +286,13 @@ jobs:
           else
             test "$status" -eq 125
           fi
+      # The refusal above needs a host without bubblewrap, so it is installed
+      # only now. The runner's image forbids unprivileged namespaces by default.
+      - name: Verify the playground bounds a native program
+        run: |
+          sudo apt-get install -y bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          python3 test/playground-isolation.py --pudu "$PUDU"
 
   runtime:
     name: runtime and tooling gates
