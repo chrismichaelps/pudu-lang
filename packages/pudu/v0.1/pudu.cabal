@@ -615,6 +615,7 @@ library
     Pudu.Lsp.ImportCompletion
     Pudu.Lsp.ModuleCatalog
     Pudu.Lsp.Shapes
+    Pudu.Lsp.Quotation
     Pudu.Lsp.Receiver
     Pudu.Lsp.Analysis
     Pudu.Lsp.RepairCache
@@ -638,6 +639,7 @@ library
     Pudu.Repl.Complete
     Pudu.Repl.Outline
     Pudu.Repl.Session
+    Pudu.Repl.Suggest
     Pudu.Repl.Evaluation
     Pudu.Semantic
     Pudu.Semantic.Interface

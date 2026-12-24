@@ -8,6 +8,13 @@ tags: [changelog]
 ## Unreleased — Prompt entries reuse unchanged imported modules (#1273)
 
 - A prompt submission in a session with imports reuses the imported modules its last compile kept when their names and texts are unchanged. The root is checked again; a root that declares an `impl` or uses derive is elaborated with the whole graph, so a generated implementation that conflicts with one still fails. See [[Compiler Program]], [[Compiler Program Kept]] and [[Repl Session]]. Edits, additions and removals of imported files are still seen on every submission.
+
+## Unreleased — Prompt completion of program text uses the language server (#1253)
+
+- Tab after a program entry at `puduci` is answered by the language server's completion engine, over the session's assembled buffer with the unfinished entry placed where the grammar would put it. After a dot only the part after the last dot is replaced, and only members are offered; a receiver of unknown type offers nothing. The argument of `:type` and `:time` completes as an expression, and the name after `import` and `:browse` completes from the full module catalog. See [[Repl Suggest]] and [[Repl Complete]].
+- [[Repl Complete]] keeps only what the text alone decides: colon commands, `:show` topics, `:set` flags, filenames and the name pool. The hand-written module list is removed, since it named 40 of several hundred modules.
+- [[Repl Session]] exports `entryBuffer`, which returns the assembled buffer for an unfinished entry and the offset where it starts. Completion compiles that buffer and evaluates nothing. refs #1253
+- Quoted text and comments offer nothing in the editor or at the prompt. An interpolation's hole completes as the expression in it, found by [[Lsp Quotation]], and a receiver in an unfinished `if`, `match`, `for` or parenthesis is typed from a text with that expression alone on its line ([[Lsp Repair]], `aloneOnLine`). [[Repl Suggest]] offers nothing inside quoted text, and a word that matches nothing yields an empty list with the typed word as the replaced word. refs #1253
 ## Unreleased — Std reading and regex diagnostics (#1279)
 
 - `Std.Time.fromRfc3339` accepts a fraction of a second and an offset, applies the offset and drops digits past the millisecond. Text with a space before or after the timestamp is refused, where it was accepted before; one space may stand in place of the `T`; `-00:00` reads as offset zero; `:60` seconds is accepted as the instant that follows the minute. `toRfc3339` still writes whole seconds, and the new `toRfc3339Millis` always writes three digits. See [[Std Time]] and [[Std Time Format]].

@@ -14,6 +14,7 @@
     describe the text as written. -}
 module Pudu.Lsp.Repair
   ( Repair (..)
+  , aloneOnLine
   , closedPrefix
   , closedPrefixWith
   , elsewhereBlanked
@@ -79,6 +80,23 @@ closedPrefixWith filler tokens content offset =
     SymRightParen -> "\n)"
     SymRightBracket -> "\n]"
     _ -> "\n}"
+
+{-| The written text with one expression alone on its line, at the offsets
+    `(start, end)` it has. The rest of the line is what stops the text parsing:
+    `if xs` and `match xs` want a block that is not there. The second candidate
+    ends the text at the expression and closes what is open before its line. -}
+aloneOnLine :: [Token] -> Text -> (Int, Int) -> [Repair]
+aloneOnLine tokens content (start, end) =
+  [ Repair (alone <> Text.drop lineEnd content) end
+  , closedPrefix [token | token <- tokens, unOffset (spanStart (tokenSpan token)) < lineStart] alone end
+  ]
+ where
+  (lineStart, _) = lineBounds content start
+  (_, lineEnd) = lineBounds content end
+  alone =
+    Text.take lineStart content
+      <> Text.replicate (start - lineStart) " "
+      <> Text.take (end - start) (Text.drop start content)
 
 {-| The written text with every top-level declaration that holds an error —
     other than the one holding `offset` — replaced by spaces, line breaks kept.
