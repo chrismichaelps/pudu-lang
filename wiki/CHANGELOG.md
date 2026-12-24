@@ -12,6 +12,14 @@ tags: [changelog]
 - `PUDU_CACHE=off` disables the verdicts, and another compiler build reads none of them. See [[Compiler Verdict]].
 - Files without a clean verdict are compiled concurrently through [[Cli Judge]], with a bounded number at once. Each file's result prints as soon as it and every file before it are settled, so a long check shows progress and a failure on one file does not discard the output of the files before it. Output keeps the order the files were given.
 - A verdict is not used while the project has a diagnostic, and none is recorded when a project file changes during the work or when the file's path does not end in its module's name.
+## Unreleased — Header breaks and token characters checked in one step (#1287)
+
+- `Std.Http.Safe` searches a header name or value for carriage return, line feed and the zero character in one step, through `HEADER_BREAKS`, and refuses each the same way as before. See [[Std Http Safe]].
+- `Std.Http.Message` holds a token to one text of its characters, `TOKEN_CHARACTERS`, so `isToken` is one span test. Header names and request methods accept and refuse the same characters as before. See [[Std Http Message]].
+- The `UsesGuard` fixture gains header cases for breaks at each position, allowed spaces and multi-byte characters, empty names and values, token characters, and refused separators. See [[Uses Guard]]. refs #1287
+## Unreleased — Route tree dispatch (#1285)
+
+- Routes are arranged once as a tree keyed by the pieces of their patterns. `Route.dispatching` returns the handler that answers from it, `handlerOf` in the server uses it, and `Route.dispatch` answers one request through the same tree. A request reads only the pieces of its own path; the order routes are written still decides which one answers, and a path found only under another method is a wrong method. See [[Std Http Server Route]] and [[Std Http Server]]. refs #1285
 ## Unreleased — Release 0.1.5 (#1250)
 
 - The compiler and the test package are 0.1.5.
