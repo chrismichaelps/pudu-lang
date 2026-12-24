@@ -76,6 +76,7 @@ tags: [moc, module]
 - [[Cli Terminate]]
 - [[CLI Usage]] — the one table of commands and forms behind the help screen and per-command help (#1275).
 - [[Pudu CLI Banner]] — the help screen header and the command sections read from [[CLI Usage]].
+- [[Cli Judge]] — per-file judging for `check` and `lint`: verdict lookup, bounded concurrent work, output in file order.
 
 
 ## Numeric method modules (#1218)

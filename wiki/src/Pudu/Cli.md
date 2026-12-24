@@ -483,3 +483,10 @@ mobile names keep building libraries and applications ([[Native Mobile Targets]]
   The suffix is a platform record field, so no name is compared.
 - **Q:** Why no `--cc` flag? **A:** A compiler choice would become part of the build contract.
   `PUDU_CC` already exists as the documented input, and the guard makes a wrong choice fail.
+
+## Clean verdicts (#1258)
+
+Resolved Grill Log: `check` asks for a verdict before compiling and prints the same line for a file
+that was clean before, so an unchanged file is answered without parsing or checking it. _Rationale:_
+the answer is the one the last clean run recorded, and a changed input is a miss. _Rejected:_ a
+separate flag to enable replay. See [[Compiler Verdict]]. Files without a verdict are compiled concurrently through [[Cli Judge]], and their results appear in the order of the files.
