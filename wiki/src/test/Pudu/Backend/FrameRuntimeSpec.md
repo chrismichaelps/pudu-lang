@@ -23,6 +23,10 @@ change. Missing cc is visibly reported. Expected memory text/status is literal.
 - **Q:** Rely on OS cleanup after exit? **A:** No; an atexit counter fails with status 97 on any live allocation.
 - **Q:** Suppress generated warnings? **A:** No; require strict C11 warnings as errors.
 
+Resolved 2026-12-24, refs #1292.
+
+- **Q:** Why does the JSON cleanup program include the `share` runtime part? **A:** Releasing text and boxes uses the share count macros, so the program needs that part for those releases.
+
 ## Dependencies and consumers
 
 [[Backend Frame Program]] · [[Backend Frame Runtime]] · [[Host Failure Vocabulary]] · [[Repository Test Runner]]
@@ -53,7 +57,8 @@ construction and cleanup of small arrays to one allocation per array.
 The index probe caps receiver retains across repeated literal and local
 integer positions while checking the resulting sum.
 The JSON probe releases an initialized partial tree on malformed input
-and at each injected allocation failure, including buffer growth.
+and at each injected allocation failure, including buffer growth. Its runtime
+parts include `share`, because releasing text and boxes uses its count macros.
 The floating call probe checks typed entry selection, Float32 intermediate
 rounding, Float64 results and signed zero through a typed call chain.
 Constructed scalar variants must match with zero heap boxes while a
