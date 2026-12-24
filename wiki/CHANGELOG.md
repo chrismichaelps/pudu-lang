@@ -26,6 +26,7 @@ tags: [changelog]
 - The documentation has an "On this page" contents list beside each chapter from 1000px wide, and folds it above the chapter on a narrower screen ([[website View Docs]]).
 - The download page has three numbered steps per system, each with its own shell: `shasum` on macOS, `sha256sum` on Linux, PowerShell on Windows, with cards for what to do next and a panel to the playground ([[website View Download]]).
 - The link preview image is 1200 by 630 pixels, with the home page's tile pattern, the P mark, the name and the tagline, so a shared link keeps the home page's ground ([[website Service Assets]]).
+- Word-to-value lookups are const maps that name each word once: talk kinds and their `mixed` and `drafts` flags ([[website Domain ProjectTab]]), owner types ([[website Service LiveIndex]]), declaration openers ([[website Domain Declarations]]), playground outcome and answer words ([[website Service Playground Wire]]), and the listing a project holds per talk kind ([[website View Packages Discussion]]).
 
 ## Unreleased — Std reading and regex diagnostics (#1279)
 

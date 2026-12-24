@@ -34,12 +34,13 @@ export type TalkKind = Issues | Pulls derives Show, Ord
 
 /// What one kind of conversation is on each side: the tab that lists it here,
 /// and on GitHub the listing's segment, one conversation's segment, and the
-/// words that invite a reader to start one.
-export type Talk = { kind: TalkKind, tab: TabKind, listing: Str, item: Str, invitation: Str }
+/// words that invite a reader to start one. A `mixed` listing also holds the
+/// other kind, and a kind with `drafts` can be opened before it is ready.
+export type Talk = { kind: TalkKind, tab: TabKind, listing: Str, item: Str, invitation: Str, mixed: Bool, drafts: Bool }
 
 export const TALKS: Array[Talk] = [
-  Talk{kind: Issues, tab: Tickets, listing: "issues", item: "issues", invitation: "Open an issue on GitHub ↗"},
-  Talk{kind: Pulls, tab: Contributions, listing: "pulls", item: "pull", invitation: "Contribute on GitHub ↗"}
+  Talk{kind: Issues, tab: Tickets, listing: "issues", item: "issues", invitation: "Open an issue on GitHub ↗", mixed: true, drafts: false},
+  Talk{kind: Pulls, tab: Contributions, listing: "pulls", item: "pull", invitation: "Contribute on GitHub ↗", mixed: false, drafts: true}
 ]
 
 const TALK_BY_KIND: Map[TalkKind, Talk] = mapOf(TALKS.map(|talk: Talk| (talk.kind, talk)))

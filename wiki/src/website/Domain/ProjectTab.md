@@ -14,8 +14,10 @@ The tabs of a package's page and the conversations a repository holds.
 overview) and the word on its link. `tabOf` returns the tab of a kind.
 
 `TalkKind` is `Issues` or `Pulls`. `TALKS` says which tab lists each kind, the GitHub listing and item
-segments, and the words that invite a reader to start one. Issues appear under Tickets, pull requests
-under Contributions. `talkOf` returns a talk record.
+segments, the words that invite a reader to start one, whether the listing is `mixed`, and whether the
+kind has `drafts`. A `mixed` listing also holds the other kind: GitHub's issues listing returns pull
+requests too, and those are left out. Only the Pulls kind has `drafts`, so its draft state is read.
+Issues appear under Tickets, pull requests under Contributions. `talkOf` returns a talk record.
 
 ## Interface
 
@@ -25,7 +27,7 @@ under Contributions. `talkOf` returns a talk record.
 | `Tab` | record | segment and label of a tab |
 | `TABS` | const | the tabs in page order |
 | `TalkKind` | closed kind | `Issues` or `Pulls` |
-| `Talk` | record | the tab, segments, and invitation of a conversation kind |
+| `Talk` | record | the tab, segments, invitation, `mixed` and `drafts` flags of a conversation kind |
 | `TALKS` | const | one talk record per kind |
 
 ## Invariants

@@ -35,15 +35,15 @@ export fn read(source: &Source.Source, repository: Str, kind: ProjectTab.TalkKin
   let listed = J.decoded(Source.text(source, address, &Source.conversation()))?
   var found: Array[Packages.Discussion] = []
   for item in J.items(&listed) {
-    if kind == ProjectTab.Issues && !J.at(&item, &["pull_request", "url"]).isEmpty() { continue }
+    if talk.mixed && !J.at(&item, &["pull_request", "url"]).isEmpty() { continue }
     let number = J.whole(&item, "number")
     if number <= 0 { continue }
-    found = found.push(discussion(&item, number, GITHUB + path + "/" + talk.item + "/" + show(number), kind))
+    found = found.push(discussion(&item, number, GITHUB + path + "/" + talk.item + "/" + show(number), &talk))
   }
   Some(found)
 }
 
-fn discussion(item: &Json.Json, number: Int, url: Str, kind: ProjectTab.TalkKind) -> Packages.Discussion {
+fn discussion(item: &Json.Json, number: Int, url: Str, talk: &ProjectTab.Talk) -> Packages.Discussion {
   var labels: Array[Str] = []
   for label in J.list(item, "labels") {
     if labels.length() < LABELS { labels = labels.push(J.text(&label, "name")) }
@@ -60,7 +60,7 @@ fn discussion(item: &Json.Json, number: Int, url: Str, kind: ProjectTab.TalkKind
     comments: J.whole(item, "comments"),
     labels: labels,
     url: url,
-    draft: kind == ProjectTab.Pulls && J.flag(item, "draft")
+    draft: talk.drafts && J.flag(item, "draft")
   }
 }
 

@@ -11,11 +11,17 @@ import View.Packages.State as State
 /// The pages a listing is split into.
 export fn pages(project: &Packages.Project, kind: ProjectTab.TalkKind) -> Int { Packages.listPages(records(project, kind).length()) }
 
+/// Where a project holds each kind of conversation.
+const RECORDS: Map[ProjectTab.TalkKind, fn(&Packages.Project) -> Array[Packages.Discussion]] = mapOf([
+    (ProjectTab.Issues, |project: &Packages.Project| project.tickets),
+    (ProjectTab.Pulls, |project: &Packages.Project| project.contributions)
+  ])
+
 /// A project's conversations of one kind.
 export fn records(project: &Packages.Project, kind: ProjectTab.TalkKind) -> Array[Packages.Discussion] {
-  match kind {
-    case ProjectTab.Issues => project.tickets
-    case ProjectTab.Pulls => project.contributions
+  match RECORDS.get(kind) {
+    case Some(held) => held(project)
+    case None => []
   }
 }
 
