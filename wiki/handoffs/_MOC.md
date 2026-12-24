@@ -461,3 +461,4 @@ tags: [moc, handoff]
 - [[Native iOS Warnings]] — iOS host compiles without warnings at iOS 15.0, gated by a -Werror compile (#1099).
 - [[1096-modal-styles]] — modal presentation styles for mobile sheets: full screen, form sheet and half sheet (#1096).
 - [[2026-12-14-vm-coverage]] — tagged VM coverage (#1212); next action is the C opcode handlers in pudu_vm_core.c.
+- [[2026-12-24-website-redesign]] — website redesign: Art layer, versioned assets, in-browser search program; next action is to verify the redesigned pages and deploy.

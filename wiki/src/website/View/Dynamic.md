@@ -7,12 +7,13 @@ aliases: [website View Dynamic]
 ---
 # Website Dynamic View
 
-Renders ranked search results and the no-index missing page. Both open with the shared page banner;
-the missing banner describes any unmatched route as a missing page, and a shy pudu hides behind it
-([[website View Pudu]]).
-the search form sits inside its banner and the filter help follows it. Static routes delegate these two views
-here, allowing the serverless graph to import no guide, module-index, donation, about, sitemap, or
-binary-asset rendering code.
+Renders ranked search results and the no-index missing page. Both open with the shared page banner
+([[website View Banner]]); the missing page's banner describes any unmatched route as a missing page.
+
+The search form sits inside its banner and the filter help follows it. Results and suggestions come from
+the same ranking and the same markup as [[website View Suggest]], so the page and the dialog agree on
+every query. Static routes delegate these two views here, allowing the serverless graph to import no guide,
+module-index, donation, about, sitemap, or binary-asset rendering code.
 
 Resolved Grill Log: moving shared views narrows dependencies without creating alternate HTML. Search
 rows retain canonical symbol links and hostile query text remains escaped by the HTML builder.
@@ -34,4 +35,4 @@ code span in a doc comment reads as code in search results too.
 
 ## Referenced by
 
-[[website Site]]
+[[website Site]] · [[website View Suggest]] · [[website View Banner]]

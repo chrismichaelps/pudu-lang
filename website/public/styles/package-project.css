@@ -1,0 +1,417 @@
+.package-page {
+  min-width: 0;
+}
+
+.package-bar {
+  margin: 0 0 32px;
+}
+
+.package-heading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.package-trail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 32px;
+  color: var(--muted);
+}
+
+.package-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -.015em;
+  overflow-wrap: anywhere;
+}
+
+.package-about {
+  margin: 24px 0 0;
+  padding: 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--tint) 14%, transparent), transparent 45%) var(--soft);
+}
+
+.package-fact-version {
+  font-family: var(--mono);
+}
+
+.package-github-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.package-github-link:hover {
+  color: var(--ink);
+}
+
+.package-count-badge {
+  font-variant-numeric: tabular-nums;
+}
+
+.package-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.package-tab-links {
+  display: flex;
+  gap: 24px;
+  overflow-x: auto;
+}
+
+.package-tab-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.package-tab-links a:hover {
+  color: var(--ink);
+}
+
+.package-tab-links a[aria-current=page] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.install {
+  position: relative;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.install-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 8px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: #19191c;
+  color: #fff;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.install-open::-webkit-details-marker {
+  display: none;
+}
+
+.install-close-label {
+  display: none;
+}
+
+.install-open:hover,
+.install[open] .install-open {
+  background: #3a3b40;
+}
+
+.install-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 12;
+  width: min(440px, calc(100vw - 48px));
+  max-height: 80vh;
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, .22);
+}
+
+.install-panel h2 {
+  margin: 0 0 12px;
+}
+
+.install-panel h3 {
+  margin: 22px 0 6px;
+  font-size: 1rem;
+}
+
+.install-panel p {
+  margin: 5px 0 12px;
+}
+
+.install-command {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--code);
+  overflow: hidden;
+}
+
+.install-text {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  padding: 11px;
+  overflow-x: auto;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: .85rem;
+}
+
+.install-copy {
+  flex: none;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.install-version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.install-version select {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.install-note,
+.package-muted {
+  color: var(--muted);
+}
+
+.package-page-more {
+  margin: 18px 0 30px;
+  text-align: center;
+}
+
+.package-page-more a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 9px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: var(--surface);
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.package-page-more a:hover {
+  background: var(--soft);
+}
+
+.package-page-more a[aria-busy=true] {
+  opacity: .65;
+}
+
+.package-page-more[hidden] {
+  display: none;
+}
+
+.package-tab-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0 0 22px;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.package-tab-head h1,
+.doc .package-tab-head h1 {
+  margin: 0;
+  font-size: 1.55rem;
+  line-height: 1.2;
+  letter-spacing: -.015em;
+}
+
+.package-tab-head p {
+  max-width: 64ch;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: .95rem;
+}
+
+.package-side .install-command {
+  font-size: .82rem;
+}
+
+.package-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+  font-size: .92rem;
+  overflow-wrap: anywhere;
+}
+
+.package-facts dt {
+  color: var(--muted);
+}
+
+.package-facts dd {
+  margin: 0;
+  text-align: right;
+}
+
+.package-facts a {
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.package-project-hero {
+  position: relative;
+  z-index: 5;
+  overflow: visible;
+}
+
+.package-project-hero .banner-inner {
+  display: block;
+  padding-top: 32px;
+}
+
+.package-hero-description {
+  max-width: 78ch;
+  margin: 0;
+}
+
+.package-hero-release {
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 16px 0 0;
+  font-size: .95rem;
+}
+
+@media (max-width: 760px) {
+  .package-tabs {
+    flex-direction: column;
+    align-items: stretch;
+    padding-bottom: 10px;
+  }
+
+  .package-heading {
+    flex-wrap: wrap;
+  }
+
+  .install {
+    margin-left: 0;
+  }
+
+  .install-panel {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    top: 180px;
+    width: auto;
+    max-height: calc(100dvh - 196px);
+  }
+
+  .package-tabs {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 6px;
+    border-bottom: 0;
+  }
+
+  .package-tab-links {
+    flex-wrap: wrap;
+    gap: 0 18px;
+    overflow: visible;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .package-tab-links a {
+    min-height: 40px;
+  }
+}
+
+@media (max-height: 480px) {
+  .install[open] .install-open {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 14;
+  }
+
+  .install[open] .install-open-label {
+    display: none;
+  }
+
+  .install[open] .install-close-label {
+    display: inline;
+  }
+
+  .install-panel {
+    position: fixed;
+    inset: 8px;
+    width: auto;
+    max-height: none;
+    padding-top: 64px;
+  }
+}
+
+@media (max-width: 1000px) {
+  .package-tabs {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+    border-bottom: 0;
+  }
+
+  .package-tab-links {
+    border-bottom: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 600px) {
+  .package-heading {
+    flex-wrap: wrap;
+  }
+  .package-heading .install {
+    margin-left: 0;
+  }
+  .package-tab-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+}
