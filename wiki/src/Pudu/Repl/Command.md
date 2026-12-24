@@ -46,6 +46,17 @@ data Command
   | Search !Text
   | BeginBlock
   | EndBlock
+  | Shell !Text
+  | ChangeDirectory !Text
+  | Script !Text
+  | Define !Text
+  | Undefine !Text
+  | Cmd !Text
+  | Main !Text
+  | List !Text
+  | Trust
+  | Untrust
+  | Repeat
   | Unknown !Text
 data Entry = CommandEntry !Command | SourceEntry !Text | BlankEntry
 parseEntry :: Text -> Entry
@@ -67,6 +78,7 @@ commandHelp :: [(Text, Text)]
 - A leading `:` introduces a command; everything else is program text, and a blank line or standalone comment (`//`, `/* ... */`) is neither, parsing as `BlankEntry`. Documentation comments (`///`) remain `SourceEntry` so multiline declaration blocks can bind them.
 - The vocabulary is closed and its order is priority: an abbreviation resolves to the first command it prefixes, and an exact spelling always wins over a prefix.
 - An unrecognized command keeps the name that was typed so the session can report it back accurately.
+- `:` alone is `Repeat`, which runs the last command again. `:!` runs a host command, `:cd` changes the working directory, `:script` and `:cmd` read lines from a file or a text, `:def` and `:undef` manage macros, `:main` runs the program's entry point with the given arguments, `:list` shows source, and `:trust` and `:untrust` manage the working directories allowed to run startup files.
 - Parsing is pure and total: it never fails, never performs IO, and never interprets the command's argument.
 - `commandHelp` is the single source of the help text, so a command cannot exist without being documented.
 - The inspection commands (`:info`, `:kind`, `:instances`) and the state commands (`:set`, `:unset`, `:show`) carry their argument as untrimmed text: the parser does not know which settings or topics exist, and inventing that knowledge here would put the vocabulary in two places.
@@ -98,9 +110,11 @@ DEPTH 0.35 (SHALLOW by intent). It is a vocabulary and a parser for it; deepenin
 - **Q:** Why add `:edit` and optional module browsing to `:browse`? **A:** Interactive exploration requires browsing standard library modules (`:browse Std.Math`) directly from the prompt, and complex multi-function editing requires round-tripping through `$EDITOR` (`:edit`) with automatic session reload. _Rationale:_ command-level discovery and editor handoff transform the REPL into a productive environment. _Rejected:_ requiring manual file creation and separate `:load` for external edits.
 - **Q:** Why parse standalone comments as `BlankEntry`? **A:** Typing a line comment (`// note`) at the interactive prompt should simply return to the prompt without triggering evaluation errors or continuation lockups. _Rationale:_ interactive commentary is expected in tutorial and scratchpad workflows; non-doc comments carry no semantic value alone. _Rejected:_ treating comments as expressions that fail to parse; allowing non-doc comments to enter continuation mode.
 
+- **Q:** Why are the new commands added after the existing ones? **A:** Priority is the order in the vocabulary, so an established abbreviation keeps the command it resolved to before. _Rationale:_ a new command placed first would take over every prefix it shares with an old one, and a script that typed the old abbreviation would run something else. _Rejected:_ reordering the vocabulary by frequency; rejecting ambiguous abbreviations.
+
 ## Referenced by
 
-[[src/Pudu/Repl/_MOC]] · [[Pudu REPL]]
+[[src/Pudu/Repl/_MOC]] · [[Pudu REPL]] · [[Repl Dispatch]]
 
 
 ## Interactive boundary completion

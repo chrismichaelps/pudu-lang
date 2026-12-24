@@ -7,7 +7,6 @@ module Pudu.Repl.Answer
   ( browseModule
   , emptyAs
   , performLoad
-  , prompt
   , renderReplValue
   , reportEntry
   , showAst
@@ -15,6 +14,7 @@ module Pudu.Repl.Answer
   , showState
   , showTokens
   , showType
+  , readSourceFile
   ) where
 
 import Control.Monad (unless)
@@ -97,6 +97,10 @@ showState settingsRef session topic = case topic of
       [ "+t (show types)     " <> onOff (settingShowTypes settings)
       , "+s (show timing)    " <> onOff (settingShowTiming settings)
       , "+trunc (truncate)   " <> onOff (settingTruncate settings)
+      , "prompt              " <> quoted (settingPrompt settings)
+      , "continuation        " <> quoted (settingContinuation settings)
+      , "editor              " <> maybe "from the environment" quoted (settingEditor settings)
+      , "args                " <> Text.unwords (map quoted (settingArguments settings))
       ]
   "bindings" ->
     pure (emptyAs "no bindings" (map (("bind    " <>) . summarizeLine) (sessionStatements session)))
@@ -108,6 +112,7 @@ showState settingsRef session topic = case topic of
     pure (emptyAs "no imports" (foldMap importSummary parsed))
   _ -> pure ["usage: :show bindings|declarations|imports|settings"]
  where
+  quoted value = "\"" <> value <> "\""
   onOff wanted = if wanted then "on" else "off"
   summarizeLine value = case Text.lines value of
     [single] -> single
@@ -316,12 +321,3 @@ readSourceFile :: FilePath -> IO (Maybe Text)
 readSourceFile path = do
   present <- doesFileExist path
   if present then Just <$> TextIO.readFile path else pure Nothing
-
-prompt :: Text
-prompt = "puduci> "
-
-{-| Run the session until the reader quits or input ends.
-
-    The session value itself stays pure and is threaded through the loop. A
-    reference to it is kept only so completion can see what the session has
-    declared; completion never writes to it. -}

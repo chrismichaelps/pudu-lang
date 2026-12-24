@@ -31,6 +31,8 @@ showTokens :: Text -> IO ()
 showAst    :: ReplOptions -> Text -> IO ()
 performLoad :: ReplOptions -> Session -> FilePath -> IO Session
 reportEntry :: ReplOptions -> ReplSettings -> EntryResult -> IO ()
+emptyAs :: Text -> [Text] -> [Text]
+readSourceFile :: FilePath -> IO (Maybe Text)
 ```
 
 ### Governance

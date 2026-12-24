@@ -24,6 +24,7 @@ Hold what an interactive session remembers, place each submission where the gram
 ### Signatures
 
 ```haskell
+data LoadedModule = LoadedModule { loadedPath :: !FilePath, loadedText :: !Text, loadedPrefix :: !Text, loadedRest :: !Text }
 data Session = Session
   { sessionImports :: ![Text]
   , sessionDeclarations :: ![Text]
@@ -36,19 +37,39 @@ data Session = Session
   , sessionRetainedTypes :: !(Maybe TypeInfo)
   }
 data EntryKind = ImportEntry | DeclarationEntry | StatementEntry | ExpressionEntry
-data EntryResult
+data EntryResult = EntryResult
+  { resultSession :: !Session
+  , resultKind :: !EntryKind
+  , resultSource :: !Source
+  , resultFirstLine :: !Int
+  , resultDiagnostics :: ![Diagnostic]
+  , resultResolution :: !(Maybe Resolution)
+  , resultValue :: !(Maybe Value)
+  , resultType :: !(Maybe Type)
+  , resultAccepted :: !Bool
+  }
+data Produced = Produced { producedType :: !Type, producedValue :: !Value, producedAfter :: !Int }
 emptySession :: Session
 classifyEntry :: [Token] -> EntryKind
 invalidEntryStart :: [Token] -> Maybe Diagnostic
 submitEntry :: Session -> Text -> IO EntryResult
 submitEntryInContext :: EvaluationContext -> (Session -> IO ()) -> Session -> Text -> IO EntryResult
+submitProduced :: EvaluationContext -> (Session -> IO ()) -> Session -> Text -> Type -> Value -> Text -> IO EntryResult
+insertStatement :: Int -> Text -> Session -> (Session, Session)
+submitEntryInContext :: EvaluationContext -> (Session -> IO ()) -> Session -> Text -> IO EntryResult
+submitProduced :: EvaluationContext -> (Session -> IO ()) -> Session -> Text -> Type -> Value -> Text -> IO EntryResult
 inspectEntryType :: Session -> Text -> IO (Source, Int, [Diagnostic], Maybe Type)
 typeOfEntry :: Session -> Text -> IO (Maybe Type)
 entryBuffer :: Session -> Text -> IO (Maybe (Text, Int))
 inspectSession :: Session -> IO (Maybe Resolution, [Diagnostic])
+inspectContext :: Session -> IO (Maybe Resolution, Maybe Module, [Diagnostic])
+inspectDocs :: Session -> IO (Maybe DocIndex)
 loadModule :: FilePath -> Text -> IO (Session -> Session, [Diagnostic], Maybe Resolution)
 contextSummary :: Session -> [Text]
 sessionExports :: Resolution -> [Text]
+sessionDeclaredNames :: Resolution -> [Text]
+sessionVisibleNames :: Resolution -> [Text]
+sessionFunction :: Text
 ```
 
 ### Governance
@@ -209,3 +230,9 @@ The session holds `sessionKept`, the imported modules of its last compile, as a 
 
 Resolved Grill Log: compare dependencies by name and text. _Rationale:_ the text is the exact input to compilation, and no tree needs to be rendered to decide that nothing changed. _Rejected:_ pretty-printing dependency trees to compare them.
 Resolved Grill Log: update the kept program only on acceptance. _Rationale:_ the kept program is the state of the last accepted compile, so a rejected entry cannot leave imports that the session does not hold. _Rejected:_ updating it on every submission.
+
+## Prompt rebinding (#1260)
+
+A prompt binding may be declared again. Each statement entered at the prompt is a separate statement in the synthetic function, so a later `let` of a name an earlier statement bound shadows it, and the later binding reads the earlier one in its initializer. Inside one statement a repeated name is still E2001.
+
+Resolved Grill Log: the rebinding rule applies to the prompt's synthetic function only. _Rationale:_ the reader rebinds a name to refine a value, and the earlier binding must stay readable where the new one is built. _Rejected:_ allowing repeated names in every function and block, which would weaken the diagnostic for ordinary programs.

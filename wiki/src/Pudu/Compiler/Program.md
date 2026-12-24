@@ -45,7 +45,8 @@ compileProgram :: FilePath -> IO ProgramResult
 rootCompileResult :: ProgramResult -> Maybe CompileResult
 sourceRootFor :: FilePath -> ModuleName -> (FilePath, Bool)
 compileProgramSourceOver :: Map FilePath Text -> FilePath -> Source -> IO ProgramResult
-compileProgramSourceKeeping :: Maybe KeptProgram -> Map FilePath Text -> FilePath -> Source -> IO (ProgramResult, Maybe KeptProgram)
+modulePath :: FilePath -> ModuleName -> FilePath
+compileProgramSourceKeeping :: Maybe Text -> Maybe KeptProgram -> Map FilePath Text -> FilePath -> Source -> IO (ProgramResult, Maybe KeptProgram)
 ```
 
 ### Governance

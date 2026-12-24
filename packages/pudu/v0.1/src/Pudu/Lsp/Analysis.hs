@@ -2,6 +2,7 @@
 module Pudu.Lsp.Analysis
   ( analyse
   , analyseIn
+  , analyseEntries
   , analyseOver
   , documentSourceRoot
   , fileUriPath
@@ -39,6 +40,7 @@ import Pudu.Type (TypeInfo, deriveDefinitionTypes, overlayTypes)
 import Pudu.Type.Interface.Graph (importsFor)
 import Pudu.Compiler.Program
   ( ProgramResult (..)
+  , compileProgramSourceKeeping
   , compileProgramSourceOver
   , programDocs
   , rootCompileResult
@@ -72,9 +74,18 @@ analyseIn = analyseOver Map.empty
 {-| `analyseIn` with the text of other open documents, by normalised path,
     read in place of the disk for any module the program imports. -}
 analyseOver :: Map FilePath Text -> FilePath -> Text -> Text -> IO Analysis
-analyseOver overlay root uri content = do
+analyseOver overlay root = analyseCompiled (compileProgramSourceOver overlay root)
+
+{-| `analyseIn` for a prompt's buffer, whose entries are the statements of the
+    named function and may each bind a name an earlier one bound. -}
+analyseEntries :: Text -> FilePath -> Text -> Text -> IO Analysis
+analyseEntries entries root =
+  analyseCompiled (fmap fst . compileProgramSourceKeeping (Just entries) Nothing Map.empty root)
+
+analyseCompiled :: (Source -> IO ProgramResult) -> Text -> Text -> IO Analysis
+analyseCompiled compile uri content = do
   source <- newSource (SourceName (pathOf uri)) content
-  program <- compileProgramSourceOver overlay root source
+  program <- compile source
   -- Only a document whose root did not parse needs the recovered tree, and
   -- only then is it built.
   let recovered = recoveredSyntax source

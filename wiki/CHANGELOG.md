@@ -5,6 +5,16 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Prompt: last result, scripts, macros, shell and source commands (#1296, #1260)
+
+- Texts that read one another stop at 64 deep: the next one is not read, the lines waiting are dropped, and the prompt reports the stop. See [[Repl Script]].
+- The prompt names its last result `it`. An expression's value is kept beside the session and bound to `it` when a later entry uses it, without running the expression again; the kept value is refused when its type no longer matches in the present session. See [[Repl Held]].
+- New colon commands: `:!` runs a host command, `:cd` changes the working directory, `:script` and `:cmd` read lines from a file or text, `:def` and `:undef` manage macros, `:main` runs the entry point, `:list` shows the loaded source, `:trust` and `:untrust` manage the directories allowed to run startup files, and `:` alone repeats the last command. See [[Repl Command]], [[Repl Dispatch]], [[Repl Script]], [[Repl Shell]], [[Repl Listing]] and [[Repl Startup]].
+- Startup files are read from the home directory and from an allowed working directory, only at a terminal; `PUDUCI_STARTUP` skips them or names another file. See [[Repl Startup]].
+- The prompt settings `prompt`, `continuation`, `editor` and `args` are added. See [[Repl Options]].
+- A prompt binding may be declared again (#1260). Inside one statement a repeated name is still E2001; a `:save`d module opens a nested block where a name is bound again so the file compiles. See [[Repl Session]] and [[Resolve State]].
+- [[Repl Context]] holds the queue of lines waiting to be read, so that loading a file does not drop the rest of a script.
+
 ## Unreleased — Prompt entries reuse unchanged imported modules (#1273)
 
 - A prompt submission in a session with imports reuses the imported modules its last compile kept when their names and texts are unchanged. The root is checked again; a root that declares an `impl` or uses derive is elaborated with the whole graph, so a generated implementation that conflicts with one still fails. See [[Compiler Program]], [[Compiler Program Kept]] and [[Repl Session]]. Edits, additions and removals of imported files are still seen on every submission.

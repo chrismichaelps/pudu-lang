@@ -20,6 +20,8 @@ module name give it — and gather everything the editor features read from that
 
 Each analysis also gathers `programTraits`.
 
+`analyseEntries` analyses a prompt's buffer, whose named function's statements may bind a name again.
+
 ## Interface
 
 ```haskell

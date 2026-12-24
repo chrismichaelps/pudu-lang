@@ -30,10 +30,12 @@ data ResolverProducts = ResolverProducts
   , producedDiagnostics :: ![Diagnostic]
   }
 newtype Resolver a
-runResolver     :: Resolver a -> ResolverProducts
+runResolver     :: Maybe Text -> Resolver a -> ResolverProducts
 inScope         :: Resolver a -> Resolver ()
 inScopeOver     :: Maybe (Int, Int) -> Resolver a -> Resolver ()
 visibleAfter    :: Int -> Resolver a -> Resolver a
+bindsAgain      :: Text -> Resolver Bool
+replacingFrom   :: Int -> Resolver a -> Resolver a
 insideLoop      :: Maybe (Located Text) -> Resolver a -> Resolver a
 outsideLoops    :: Resolver a -> Resolver a
 resolveLoopTarget :: Text -> Span -> Maybe (Located Text) -> Resolver ()
@@ -71,6 +73,7 @@ resolveTypeName  :: Span -> Text -> Resolver ()
 - `resolveTypeName` looks in the type namespace only; an unresolved type name reports `E2011`. There is no value-to-type fallthrough, because a type position never names a value.
 - `freshId` is the sole source of `SymbolId` values, so every symbol has a unique identity and every reference points at exactly one symbol.
 - A recovered `InvalidDeclaration`, `InvalidExpression`, or `InvalidPattern` never reaches these primitives, so a parse error cannot produce a second resolution diagnostic for the same defect.
+- `replacingFrom offset` marks one statement whose binding may replace an earlier binding of the same name. `introduceSymbol` skips the duplicate-declaration diagnostic for an earlier symbol that starts before that offset. `bindsAgain` admits this only in the function named by `runResolver`'s first argument, which is the prompt's session function; an ordinary program keeps the diagnostic.
 
 ### Linkage
 

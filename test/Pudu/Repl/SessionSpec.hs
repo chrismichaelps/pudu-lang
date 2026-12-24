@@ -41,15 +41,16 @@ import Pudu.Repl.Session.EvaluationSpec
   , testTraits
   )
 
+import Pudu.Repl.Session.PromptSpec (promptProperties)
 import Pudu.Repl.Session.SuggestSpec (suggestProperties)
 
 replProperties :: [(String, IO Property)]
-replProperties = suggestProperties <>
+replProperties = suggestProperties <> promptProperties <>
   [ ("commands parse with unambiguous abbreviations", testCommandParsing)
   , ("submissions are classified by their leading token", testClassification)
   , ("bindings and declarations persist across entries", testPersistence)
   , ("a rejected entry leaves the session unchanged", testRejection)
-  , ("redefined bindings and declarations replace in place without collision", testHotRedefinition)
+  , ("redefined bindings and declarations made again answer the later one", testHotRedefinition)
   , ("diagnostics are reported against the typed line", testInteractiveLocation)
   , ("inspection reports the session context without changing it", testInspection)
   , ("describing a name reports how the session declared it", testDescribe)

@@ -9,6 +9,7 @@ module Pudu.Semantic
   , boundSymbolNames
   , moduleSymbolNames
   , resolveModule
+  , resolveModuleRebinding
   , resolveModuleWith
   , writableReferences
   , ExportIndex
@@ -21,7 +22,7 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import Pudu.Source (Span)
 import Pudu.Semantic.Interface (ExportIndex, emptyExportIndex, exportIndex)
-import Pudu.Semantic.Resolve (Resolution (..), resolveModule, resolveModuleWith)
+import Pudu.Semantic.Resolve (Resolution (..), resolveModule, resolveModuleRebinding, resolveModuleWith)
 import Pudu.Semantic.Symbol
   ( Namespace (..)
   , Reference (..)

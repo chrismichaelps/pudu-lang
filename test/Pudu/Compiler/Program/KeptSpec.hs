@@ -42,7 +42,7 @@ keptProperties =
 compiled :: FilePath -> Maybe KeptProgram -> [Text] -> IO (([Text], Maybe Text), Maybe KeptProgram)
 compiled root kept body = do
   source <- newSource (SourceName "<root>") (Text.unlines body)
-  (program, next) <- compileProgramSourceKeeping kept Map.empty root source
+  (program, next) <- compileProgramSourceKeeping Nothing kept Map.empty root source
   ran <- case rootCompileResult program >>= compileModule of
     Nothing -> pure Nothing
     Just parsed -> do

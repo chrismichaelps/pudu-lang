@@ -164,6 +164,10 @@ programFolded result =
     | (name, compiled) <- Map.toList (programModules result)
     ]
 
+{-| The context of a program none of whose modules could be linked. -}
+unlinkedContext :: CompileContext
+unlinkedContext = CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings Nothing
+
 rootCompileResult :: ProgramResult -> Maybe CompileResult
 rootCompileResult result = programRoot result >>= (`Map.lookup` programModules result)
 compileProgram :: FilePath -> IO ProgramResult
@@ -189,20 +193,20 @@ compileProgramWith products cache resolve rootPath = do
     Left _ -> do
       source <- newSource (SourceName (Text.pack rootPath)) Text.empty
       pure (ProgramResult Nothing Map.empty [source] Map.empty [] (rootReadFailure rootPath source)
-        (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings))
+        unlinkedContext)
     Right rootSource -> do
       rootFrontend <- frontendFor products cache rootSource
       case frontendModule rootFrontend of
         Nothing ->
           pure
-            (ProgramResult Nothing Map.empty [rootSource] Map.empty [] (frontendDiagnostics rootFrontend) (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings))
+            (ProgramResult Nothing Map.empty [rootSource] Map.empty [] (frontendDiagnostics rootFrontend) unlinkedContext)
         Just rootModule -> do
           let rootName = locatedValue (moduleName rootModule)
               (sourceRoot, rootMismatch) = deriveSourceRoot rootPath rootModule
           if rootMismatch
             then do
               let mismatch = rootPathMismatch rootPath (moduleName rootModule)
-                  emptyContext = CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings
+                  emptyContext = unlinkedContext
               compiled <- compileFrontendWith emptyContext rootFrontend
               pure
                 (ProgramResult (Just rootName) (Map.singleton rootName (publishProduct products compiled))
@@ -210,7 +214,7 @@ compileProgramWith products cache resolve rootPath = do
                   (sortDiagnostics (frontendDiagnostics rootFrontend <> mismatch)) emptyContext)
             else do
               resolution <- resolve sourceRoot
-              fst <$> discoverFrom Nothing products cache Map.empty resolution rootSource rootFrontend rootModule
+              fst <$> discoverFrom Nothing Nothing products cache Map.empty resolution rootSource rootFrontend rootModule
 
 {-| Compile a program whose root is already in memory.
 
@@ -235,33 +239,34 @@ compileProgramSource = compileProgramSourceOver Map.empty
     compared after `normalise`, the form module paths are built in. -}
 compileProgramSourceOver :: Map FilePath Text.Text -> FilePath -> Source -> IO ProgramResult
 compileProgramSourceOver overlay sourceRoot rootSource =
-  fst <$> compileProgramSourceKeeping Nothing overlay sourceRoot rootSource
+  fst <$> compileProgramSourceKeeping Nothing Nothing overlay sourceRoot rootSource
 
 {-| `compileProgramSourceOver` for a root compiled again and again, such as a
     prompt's buffer: modules kept from the last compile are used as they are
     while their text is what it was, and the answer carries what to keep for
-    the next one. -}
+    the next one. `rebinds` names the function whose statements may bind a name
+    again. -}
 compileProgramSourceKeeping
-  :: Maybe KeptProgram -> Map FilePath Text.Text -> FilePath -> Source -> IO (ProgramResult, Maybe KeptProgram)
-compileProgramSourceKeeping kept overlay sourceRoot rootSource = do
+  :: Maybe Text.Text -> Maybe KeptProgram -> Map FilePath Text.Text -> FilePath -> Source -> IO (ProgramResult, Maybe KeptProgram)
+compileProgramSourceKeeping rebinds kept overlay sourceRoot rootSource = do
   let rootFrontend = runFrontend rootSource
   case frontendModule rootFrontend of
     Nothing ->
       pure
         ( ProgramResult Nothing Map.empty [rootSource] Map.empty []
             (frontendDiagnostics rootFrontend)
-            (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings)
+            unlinkedContext
         , kept
         )
     Just rootModule -> do
       resolution <- newResolutionContext sourceRoot
-      discoverFrom kept AnalysisProducts disabledCache overlay resolution rootSource rootFrontend rootModule
+      discoverFrom rebinds kept AnalysisProducts disabledCache overlay resolution rootSource rootFrontend rootModule
 
 {-| Walk a root module's imports and compile everything the walk reaches. -}
 discoverFrom
-  :: Maybe KeptProgram -> ProductUse -> ProductCache -> Map FilePath Text.Text -> ResolutionContext
+  :: Maybe Text.Text -> Maybe KeptProgram -> ProductUse -> ProductCache -> Map FilePath Text.Text -> ResolutionContext
   -> Source -> FrontendResult -> Module -> IO (ProgramResult, Maybe KeptProgram)
-discoverFrom kept products cache overlay resolution rootSource rootSourceFrontend rootModule = do
+discoverFrom rebinds kept products cache overlay resolution rootSource rootSourceFrontend rootModule = do
   let rootName = locatedValue (moduleName rootModule)
   discovered <- discover kept products cache overlay resolution
     (Map.singleton rootName rootSourceFrontend)
@@ -270,7 +275,7 @@ discoverFrom kept products cache overlay resolution rootSource rootSourceFronten
     (resolutionDiagnostics resolution)
     (importsOf rootModule)
   settings <- lifecycleSettingsFor (Text.unpack (unSourceName (sourceName rootSource)))
-  finish kept products cache settings rootName discovered
+  finish rebinds kept products cache settings rootName discovered
 
 data Discovery = Discovery
   { discoveredFrontends :: !(Map ModuleName FrontendResult)
@@ -337,9 +342,9 @@ discover kept products cache overlay resolution frontends sources failed diagnos
 {-| Expand, elaborate, and compile what discovery found. When the imported
     modules are the kept ones, only the root goes through each phase. -}
 finish
-  :: Maybe KeptProgram -> ProductUse -> ProductCache -> LifecycleSettings -> ModuleName -> Discovery
+  :: Maybe Text.Text -> Maybe KeptProgram -> ProductUse -> ProductCache -> LifecycleSettings -> ModuleName -> Discovery
   -> IO (ProgramResult, Maybe KeptProgram)
-finish kept products cache settings rootName Discovery{discoveredFrontends, discoveredSources, discoveredDiagnostics} = do
+finish rebinds kept products cache settings rootName Discovery{discoveredFrontends, discoveredSources, discoveredDiagnostics} = do
   let reused = kept >>= keptGraph rootName settings discoveredSources
       declared = Map.mapMaybe frontendModule discoveredFrontends
       ownTypes = Map.map collectExportedTypes declared
@@ -374,7 +379,7 @@ finish kept products cache settings rootName Discovery{discoveredFrontends, disc
       elaboratedRoot = Map.lookup rootName validModules
       standing = fromMaybe Map.empty (keptResult <$> elaboratedRoot <*> pure validModules <*> reused)
       interfaces = prepareInterfaces (Map.map interfaceSkeleton validModules)
-      context = CompileContext (exportIndex validModules) interfaces True settings
+      context = CompileContext (exportIndex validModules) interfaces True settings rebinds
       order = dependencyOrder validModules
       pending =
         [ (name, frontend{frontendModule = Map.lookup name validModules})
