@@ -27,6 +27,7 @@ It also checks layout rules with exact expected output:
   statement stays where it is
 - a list written one item to a line keeps its items level
 - a line opening with a prefix operator starts its own statement
+- a wrapping operator that opens a line stays spaced: after an operand, `&- 1` keeps its space
 - spacing inside a line, set and macro literals, if-let chains, record and body braces, labels,
   update records, function-literal bars, ranges and patterns, and template bounds
 - imports sort with standard-library imports first
