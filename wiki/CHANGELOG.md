@@ -5,7 +5,6 @@ tags: [changelog]
 
 # Changelog
 
-<<<<<<< HEAD
 ## Unreleased — Unchanged files keep their clean verdict (#1258)
 
 - A file that was clean before is answered from its stored verdict while nothing it was judged from has changed. The verdict covers the text of the file named on the command line whatever its extension, every other module reached, the search roots, and `pudu.toml` and `pudu.lock` in every directory above the file. Replay resolves every module name through the present search roots, so a new shadowing file is noticed.
@@ -13,7 +12,6 @@ tags: [changelog]
 - `PUDU_CACHE=off` disables the verdicts, and another compiler build reads none of them. See [[Compiler Verdict]].
 - Files without a clean verdict are compiled concurrently through [[Cli Judge]], with a bounded number at once. Each file's result prints as soon as it and every file before it are settled, so a long check shows progress and a failure on one file does not discard the output of the files before it. Output keeps the order the files were given.
 - A verdict is not used while the project has a diagnostic, and none is recorded when a project file changes during the work or when the file's path does not end in its module's name.
-=======
 ## Unreleased — Release 0.1.5 (#1250)
 
 - The compiler and the test package are 0.1.5.
@@ -23,7 +21,6 @@ tags: [changelog]
 - The release branch carries main's 0.1.4 release edits, native playground runs (#1129) and package catalogue dependencies (#1131) back into dev's history.
 - The website library page gains a Native systems section for the layered systems modules (Std.Os, Std.C, Std.Posix and the platform families beneath them), so every library module has a section.
 - The website suite expects the larger List module: its List-module search checks now expect 107 `Std.List` declarations.
->>>>>>> origin/dev
 
 ## Unreleased — Documentation examples rewritten
 
