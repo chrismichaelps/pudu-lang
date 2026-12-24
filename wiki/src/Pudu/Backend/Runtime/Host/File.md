@@ -11,6 +11,8 @@ Export the family's runtime parts and their prerequisites.
 
 Files, directories and links, each refusal worded as the interpreter's runtime words it.
 
+`modifiedTime` (`host_modified_time`) answers the modification time in milliseconds since the epoch. The part of a millisecond below one millisecond is dropped.
+
 ## Grill Log
 
 - **Q:** What does a failed file operation report? **A:** The host's message for the failure, never a partial result.

@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Native web view host (#1306)
+- A native program emits the web view host calls (send, pump, events, body, respond) and links the macOS web view adapter, so `pudu build --native` builds a web view program on macOS. The interpreter and the native program share one adapter. A pump waits in slices of 100 milliseconds and ends the wait at once on an event; other platforms answer `unsupported:`. See [[Native Host Webview]] and [[Pudu Webview macOS Native]]. refs #1306
+- Native programs also call `modifiedTime` (file modification time in milliseconds since the epoch) and `executablePath` (the file the process was started from, links followed). Measured on the same window program: 26 MB of memory as a native executable of 0.6 MB, against 192 MB under the interpreter.
+
 ## Unreleased — Std reading and regex diagnostics (#1279)
 
 - `Std.Time.fromRfc3339` accepts a fraction of a second and an offset, applies the offset and drops digits past the millisecond. Text with a space before or after the timestamp is refused, where it was accepted before; one space may stand in place of the `T`; `-00:00` reads as offset zero; `:60` seconds is accepted as the instant that follows the minute. `toRfc3339` still writes whole seconds, and the new `toRfc3339Millis` always writes three digits. See [[Std Time]] and [[Std Time Format]].

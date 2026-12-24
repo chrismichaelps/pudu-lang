@@ -20,8 +20,9 @@ unsupported message.
 - Failures are messages with a stable leading tag the Pudu side classifies: `unsupported:`,
   `thread:`, `malformed:`, `unknown:`, `gone:`, `platform:`, `invalid:`. A refused `send` appends the
   adapter's own reason.
-- A pump is cut into slices of at most 16 milliseconds, between which the thread is back in the
+- A pump is cut into slices of 100 milliseconds, between which the thread is back in the
   runtime: an interrupt is answered within a slice, and a watched stop request ends the pump early.
+  An event ends the wait at once, so the slice bounds only how late a stop is noticed.
 - Byte drains measure first and copy second; a queue that grows between the two only lengthens the
   next drain, and the copy is retried once with the new size.
 

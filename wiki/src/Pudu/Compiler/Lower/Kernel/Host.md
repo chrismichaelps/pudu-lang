@@ -15,9 +15,9 @@ parameter, each described by its operands, guards and answer as
 | --- | --- |
 | Math | the binary64 kernels, from the one list [[Native Host Math]] emits |
 | Standard input | `readLine`, as `Result[Option[Str], Str]` |
-| Process | `clock`, `clockNanos`, `now`, `zoneOffset`, `sleepMillis`, `arguments`, `environment`, `temporaryPath`, `userHome`, `pathSeparators`, `searchSeparator`, `exit`, `secureRandomBytes`, `formatTime`, `parseTime`, `signalWatchStop`, `signalStopRequested` |
+| Process | `clock`, `clockNanos`, `now`, `zoneOffset`, `sleepMillis`, `arguments`, `environment`, `temporaryPath`, `userHome`, `executablePath`, `pathSeparators`, `searchSeparator`, `exit`, `secureRandomBytes`, `formatTime`, `parseTime`, `signalWatchStop`, `signalStopRequested` |
 | Concurrency | `cellDispose`, the mutex builtins including `mutexClose`, `channelOpen`, `channelWaiting`, `channelFinish`, `joinThread`, `forgetThread` |
-| Files | reading, writing and appending files, existence, removal, directories, renaming, sizes, permissions, symbolic links, canonical paths, listings, temporary files, atomic writes, and the open-handle builtins |
+| Files | reading, writing and appending files, existence, removal, directories, renaming, sizes, modification times, permissions, symbolic links, canonical paths, listings, temporary files, atomic writes, and the open-handle builtins |
 | Sockets | `tcpListen`, `tcpAccept`, `tcpConnect`, `tcpConnectWithin`, `socketSend`, `socketSendWithin`, `socketReceive`, `socketReceiveWithin`, `socketClose`, `socketFinish`, `socketPeer`, `socketPort` |
 | TLS | `tlsConnect`, `tlsConnectWithin`, `tlsUpgradeWithin`, `tlsSend`, `tlsSendWithin`, `tlsReceive`, `tlsReceiveWithin`, `tlsClose`, `tlsCloseWithin`, `tlsPeer` |
 | Compression | `gzipCompress`, `gzipDecompress`, `deflateRaw`, `inflateRaw` |
@@ -48,6 +48,10 @@ Resolved Grill Log: Lower the monomorphic desktop builtins through the host outc
 ## Native audio (#857)
 
 Resolved Grill Log: Lower monomorphic audio builtins through the host outcome carrier.
+
+## Web view builtins (#1306)
+
+The web view group of host calls (send, pump, events, body, respond) lowers through the host outcome carrier to [[Native Host Webview]], as the desktop group does for [[Native Host Desktop]].
 
 ## Numeric method primitives (#1218)
 

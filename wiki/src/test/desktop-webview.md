@@ -17,7 +17,7 @@ and events, and type-check it with `tsc --strict` where installed; compile and r
 require every update outcome line; run [[Desktop Packages Fixture]] and validate its `.deb` with
 `dpkg-deb`, its `.rpm` with `rpm -K` and `rpm -qlp`, its NSIS installer when `makensis` can compile
 a probe script, and its MSI when `wix` exists. On macOS with `PUDU_DESKTOP_DRIVE=1`, run the Notes
-example's self-test in a live WebView.
+example's self-test in a live WebView, and build the window fixtures natively as well, requiring the same checkpoints from the native programs as from the interpreter.
 
 ## Grill Log
 
