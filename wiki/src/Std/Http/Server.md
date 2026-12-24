@@ -108,6 +108,11 @@ handler into the internal request-serving function. Public serveConnection still
 handler for standalone use. Middleware invocation order and request-local results are unchanged.
 Resolved Grill Log: reuse the immutable handler closure, never a response or request value.
 
+## Route arrangement
+
+`handlerOf` arranges the routes once through `dispatching` from [[Std Http Server Route]], so each
+request is answered from the prepared tree rather than by trying every route in turn.
+
 ## Graceful draining deadline
 
 `Server.drainMillis` defaults to 10000ms and is configured via `withDrainDeadline(base: &Server, millis: Int) -> Server`.

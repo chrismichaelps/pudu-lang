@@ -1,6 +1,9 @@
 @since("0.1.0")
 module Std.Time
 
+import Std.Text as Text
+import Std.Time.Format as Format
+
 /// A point on the system clock, as milliseconds since the start of 1970.
 ///
 /// A distinct type from a plain number so a duration and an instant cannot be
@@ -378,7 +381,8 @@ export fn formatLocal(value: &Instant, pattern: Str) -> Result[Str, Str] {
 ///
 /// The form to write when a machine will read it back, because it sorts as text in
 /// the same order it sorts as time. That property is what lets timestamps be
-/// compared, indexed, or ordered without parsing them first.
+/// compared, indexed, or ordered without parsing them first. Milliseconds are not
+/// written; `toRfc3339Millis` writes them.
 ///
 /// ## Examples
 ///
@@ -389,18 +393,40 @@ export fn toRfc3339(value: &Instant) -> Result[Str, Str] {
   formatTime("%Y-%m-%dT%H:%M:%SZ", value.millis, "utc")
 }
 
+/// An instant rendered as RFC 3339, in UTC, with three digits of milliseconds.
+///
+/// Always three digits, so these texts also sort in the same order as time.
+///
+/// ## Examples
+///
+/// ```
+/// Time.toRfc3339Millis(&Time.instantOf(1500))  // "1970-01-01T00:00:01.500Z"
+/// ```
+@since("0.1.5")
+export fn toRfc3339Millis(value: &Instant) -> Str {
+  let milli = Format.partsOf(value.millis).milli
+  let whole = Format.toRfc3339(value.millis - milli).take(19)
+  "{whole}.{Text.padLeft(show(milli), 3, "0")}Z"
+}
+
 /// An instant read from RFC 3339.
 ///
-/// The inverse of `toRfc3339`. Text that is not a valid timestamp is reported
+/// Reads what `toRfc3339` and `toRfc3339Millis` write, and any other offset or
+/// fraction the form allows: the offset is applied, and digits past the
+/// millisecond are dropped. Text that is not a valid timestamp is reported
 /// rather than guessed at, since a guessed date is worse than a refused one.
 ///
 /// ## Examples
 ///
 /// ```
-/// Time.fromRfc3339("1970-01-01T00:00:00Z")  // Ok(instant at 0)
+/// Time.fromRfc3339("1970-01-01T00:00:00Z")       // Ok(instant at 0)
+/// Time.fromRfc3339("1970-01-01T01:00:00+01:00")  // Ok(instant at 0)
 /// ```
 export fn fromRfc3339(text: Str) -> Result[Instant, Str] {
-  Ok(Instant{millis: parseTime("%Y-%m-%dT%H:%M:%SZ", text)?})
+  match Format.fromRfc3339(text) {
+    case Ok(found) => Ok(Instant{millis: found})
+    case Err(_) => Err("the text is not an RFC 3339 timestamp: " + text)
+  }
 }
 
 /// An instant read with a pattern.

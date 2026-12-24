@@ -40,6 +40,7 @@ aliases: [Program Compiler Module Map]
 - [[Compiler Entry]] — the program entry rules (E2020, E2021) shared by every executing command (#1247).
 - [[Compiler Entry Spec]] — entry refusals, library acceptance and the exact E2020 text.
 - [[Compiler Cache]] — compiled products kept across runs under content and interface keys.
+- [[Compiler Verdict]] — clean verdicts replayed under the same inputs, answering a file without checking it (#1258).
 - [[Cache Location]] — cache root, compiler identity and hex digests shared by the product and native caches.
 - [[Compiler Manifest]] — one-read project snapshots, ordered dependency roots, version diagnostics,
   and setup-operation evidence.
@@ -97,6 +98,7 @@ Dependency direction: Library → Program. Only [[Compiler Program]] reads files
 - [[Program View Spec]] — public view compatibility and boundary evidence.
 
 - [[Program Attribute Spec]] — declared attribute uses and their refusals, one exact-code property (#965).
+- [[Compiler Verdict Spec]] — clean verdict replay, misses and the disabled cache (#1258).
 
 - [[Compiler Lower Markup]] — kept closed `Std.Html` calls, built once per run.
 

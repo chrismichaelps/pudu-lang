@@ -277,6 +277,11 @@ export fn main() -> Int {
   let offPage = answer(&off, request(Http.Get, "/playground", &[], ""))
   let offRun = answer(&off, apiPost(runRequest("module Main")))
 
+  // The native control, where configuration offers it.
+  let nativePlayground = Playground.Playground{..playground, nativeOffered: true}
+  let nativeOpen = serving(&nativePlayground, &Admission.open())
+  let nativeOpening = answer(&nativeOpen, request(Http.Get, "/playground", &[], ""))
+
   // Formatting and questions through the API.
   let apiFormat = answer(&open, apiPost(Wire.request("module Main", &Play.Format)))
   let asked = answer(&open, assistPost(questionAbout("hover", 0)))
@@ -338,6 +343,16 @@ export fn main() -> Int {
       &Play.Limits{sourceBytes: 65536, runMillis: 1500, outputBytes: 1000}
   )
   let refusing = Sandbox.run(&Sandbox.Settings{..sandbox, isolation: "bwrap-missing"}, &submission, &limits)
+  let native = Result.unwrapOr(Play.accept(HELLO, Play.Native, &limits), submission)
+  let refusedNative = Sandbox.run(&sandbox, &native, &limits)
+  let nativeSpelling = match Play.actionFrom("native") {
+    case Some(action) => Play.actionName(&action)
+    case None => ""
+  }
+  let nativeRefusal = match refusedNative {
+    case Play.Refused(reason) => reason
+    case _other => ""
+  }
 
   let suite = Test.suite("playground", &[
       Test.that("a program is accepted after its comments", Result.isOk(&accepted) && submission.moduleName == "Demo.Shapes"),
@@ -366,6 +381,8 @@ export fn main() -> Int {
       Test.that("the playground opens with the first example", opening.status.code == 200 && opening.body.contains("Hello, Pudu")),
       Test.that("the page preloads every module the script imports", List.sortBy(&PlaygroundView.SCRIPT_MODULES, |left: Str, right: Str| left < right) == scriptModulesOnDisk("website/public/assets/playground") && opening.body.contains("<link rel=\"modulepreload\" href=\"/assets/playground/lsp/assist.js\" />")),
       Test.that("the page lays out the splitter and the shortcut before the script arrives", opening.body.contains("<div class=\"playground-splitter\"></div>") && opening.body.contains("<span class=\"tool-key\" aria-hidden=\"true\">Ctrl ↵</span>")),
+      Test.that("the native control is offered only when the playground offers it", !playground.nativeOffered && !opening.body.contains("id=\"playground-native\"") && nativeOpening.body.contains("id=\"playground-native\"") && nativeOpening.body.contains("value=\"native\"")),
+      Test.that("the native control is explained where it is offered", nativeOpening.body.contains("Compile the program to machine code and run it") && !opening.body.contains("Run natively")),
       Test.that("the opening example is canonical at the playground", opening.body.contains("rel=\"canonical\" href=\"https://pudu.example/playground\"")),
       Test.that("an example has its own indexed page", shapes.status.code == 200 && shapes.body.contains("href=\"https://pudu.example/playground/shapes\"") && shapes.body.contains("index,follow")),
       Test.that("the menu marks the example shown", shapes.body.contains("<option value=\"shapes\"") && shapes.body.contains("selected=\"selected\">Shapes</option>")),
@@ -400,6 +417,8 @@ export fn main() -> Int {
       Test.that("a program that writes without end is stopped at the bound", Play.headline(&flood, &limits).contains("output passed") && outputOf(&flood).toBytes().length() <= 1000),
       Test.that("a program that never ends is stopped at its deadline", Play.headline(&endless, &limits).startsWith("Stopped after")),
       Test.that("a sandbox that cannot isolate runs nothing", isUnavailable(&refusing)),
+      Test.that("the native action is spelled native in a form and on the wire", nativeSpelling == "native" && Play.actionName(&Play.Native) == "native"),
+      Test.that("a native run without namespaces is refused, not run", isRefused(&refusedNative) && nativeRefusal.contains("bubblewrap")),
       Test.that("the API formats a program when asked", apiFormat.status.code == 200 && apiFormat.body.contains("\"outcome\"")),
       Test.that("an editor's question is answered", asked.status.code == 200 && asked.body.contains("hover in Main")),
       Test.that("a question the playground does not pass on is refused", askedUnknown.status.code == 422 && askedUnknown.body.contains("signatureHelp")),

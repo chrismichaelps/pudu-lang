@@ -16,6 +16,8 @@ A moment with a known place in the calendar: the first second of 2021, in millis
 
 Stated rather than read from the clock, so every answer below is a fixed one. Two of the exports do read the clock, and they are asked only for what is true of any reading.
 
+The interchange text covers an offset and a fraction of a second, refused forms, and the round trip of `toRfc3339Millis`. `main` answers 46.
+
 Imports:
 
 - `import Std.Result as Result`
