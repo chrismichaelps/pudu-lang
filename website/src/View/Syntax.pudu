@@ -26,7 +26,7 @@ const NUMBER_SUFFIXES: Array[Str] = ["i128", "u128", "i16", "i32", "i64", "u16",
 const SHELL_OPERATORS: Array[Str] = ["&&", "||", ">>", "|", ";", ">", "<", "&"]
 
 /// The languages painted as a shell.
-const SHELLS: Set[Str] = setOf(["sh", "shell", "bash", "console"])
+const SHELLS: Set[Str] = setOf(["sh", "shell", "bash", "console", "powershell"])
 
 /// A painted block's nodes for a language it paints, or `None` to leave it plain.
 export fn painted(language: Str, text: Str) -> Option[Array[H.Node]] {

@@ -1,0 +1,91 @@
+module View.LibraryNav
+
+import Std.Html.Build as H
+import Std.Url as Url
+import Domain.Declaration as Declaration
+import Domain.Entry as Domain
+import Domain.Library as Library
+import Service.Catalog as Catalog
+
+/// What the reader has open: a module, and a declaration in it. Either is
+/// empty when the page is above it.
+export type Place = { moduleName: Str, declaration: Str }
+
+/// The library's own page, above every module.
+export const TOP: Place = Place{moduleName: "", declaration: ""}
+
+/// The bar over every reference page: which library this is, which version of
+/// it, and the search.
+export fn bar(catalog: &Catalog.Catalog) -> H.Node {
+  H.div().class("library-bar on-dark").holding([
+      H.a().class("library-bar-title").href("/modules").says("Pudu standard library"),
+      H.span().class("library-bar-version").says(catalog.languageVersion),
+      H.a().class("library-bar-search").href("/search").at("data-finder-open", "").label("Search declarations").says("Search")
+    ])
+}
+
+/// The tree beside every reference page. The branch being read is open: its
+/// section's modules, and its module's declarations.
+export fn sidebar(catalog: &Catalog.Catalog, place: &Place) -> H.Node {
+  let reading = match Library.sectionOf(place.moduleName) {
+    case Some(section) => section.id
+    case None => ""
+  }
+  var rows: Array[H.Node] = [H.li().holding([marked(H.a().href("/modules").says("Standard library"), place.moduleName.isEmpty())])]
+  for section in Library.SECTIONS {
+    let opened = section.id == reading
+    rows = rows.push(H.li().class(branch("tree-section", opened)).holding([H.a().href("/modules#" + section.id).says(section.title)]))
+    if opened { rows = rows.concat(modulesOf(catalog, &section, place)) }
+  }
+  H.nav().class("docs-sidebar tree").label("Standard library").holding([H.ol().holding(rows)])
+}
+
+/// A section's modules, and beneath the family being read, its own.
+fn modulesOf(catalog: &Catalog.Catalog, section: &Library.Section, place: &Place) -> Array[H.Node] {
+  var rows: Array[H.Node] = []
+  for name in section.modules {
+    if catalog.modules.contains(name) { rows = rows.concat(moduleRows(catalog, name, name, place, "tree-module")) }
+    if place.moduleName == name || place.moduleName.startsWith(name + ".") {
+      for child in Library.childrenOf(name, &catalog.modules) {
+        rows = rows.concat(moduleRows(catalog, child, child.drop(name.length() + 1), place, "tree-module tree-child"))
+      }
+    }
+  }
+  rows
+}
+
+/// A module's row, and when it is the one being read, a row for each of its
+/// declarations.
+fn moduleRows(catalog: &Catalog.Catalog, name: Str, label: Str, place: &Place, classes: Str) -> Array[H.Node] {
+  let opened = name == place.moduleName
+  let row = H.li().class(branch(classes, opened)).holding([marked(H.a().href("/module/" + Url.encodeComponent(name)).says(label), opened && place.declaration.isEmpty())])
+  if !opened { return [row] }
+  [row].concat(leaves(&Catalog.moduleEntries(catalog, name), place))
+}
+
+/// One row for each address: declarations that share a name and a kind share
+/// a page.
+fn leaves(entries: &Array[Domain.Entry], place: &Place) -> Array[H.Node] {
+  var rows: Array[H.Node] = []
+  var listed: Set[Str] = setOf([])
+  for entry in entries {
+    let target = Domain.path(&entry)
+    if !listed.contains(target) {
+      listed = listed.insert(target)
+      rows = rows.push(H.li().class("tree-leaf").holding([kindMark(&entry), marked(H.a().href(target).says(entry.name), target == place.declaration)]))
+    }
+  }
+  rows
+}
+
+/// The letter that says what a declaration is, for the eye alone.
+export fn kindMark(entry: &Domain.Entry) -> H.Node {
+  match Declaration.formOf(entry) {
+    case Some(form) => H.span().class("kind-mark kind-" + form.word).at("aria-hidden", "true").says(form.mark)
+    case None => H.nothing()
+  }
+}
+
+fn branch(classes: Str, opened: Bool) -> Str { classes + (if opened { " tree-branch tree-open" } else { " tree-branch" }) }
+
+fn marked(link: H.Node, current: Bool) -> H.Node { if current { link.at("aria-current", "page") } else { link } }

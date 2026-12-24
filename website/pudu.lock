@@ -2,6 +2,14 @@
 version = 1
 
 [[package]]
+name = "@chrismichaelps/pudu-lang-docgen"
+version = "0.1.1"
+source = "git+https://github.com/chrismichaelps/pudu-lang-docgen.git?rev=1fa14533b9d32ee13aa14642d9b6439e032f2ec6#1fa14533b9d32ee13aa14642d9b6439e032f2ec6"
+checksum = "sha256:b7502b6c3387d6eb1aa1338c2c76e68d181cebdea5d108614ab7f0aefad2fc23"
+root = "PuduLangDocgen"
+dependencies = ["@chrismichaelps/pudu-lang-log", "@chrismichaelps/pudu-lang-validator"]
+
+[[package]]
 name = "@chrismichaelps/pudu-lang-log"
 version = "0.1.0"
 source = "github+https://github.com/chrismichaelps/pudu-lang-log#70fa2201b7e891755ff5ea3c35632219fdebd430"

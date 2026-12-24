@@ -76,7 +76,7 @@ export fn run(settings: &Settings, submission: &Play.Submission, limits: &Play.L
     case Ok(found) => found
     case Err(reason) => { return Play.Unavailable(reason) }
   }
-  let done = execute(settings, &placed, action, "", limits.runMillis, limits.outputBytes)
+  let done = execute(settings, &placed, action, Play.argumentsOf(submission.arguments), "", limits.runMillis, limits.outputBytes)
   let _removed = Fs.removeTree(placed.directory)
   outcomeOf(&withoutLibraryPrefix(settings, &done), &submission.action)
 }
@@ -101,7 +101,7 @@ export fn ask(settings: &Settings, submission: &Play.Submission, question: &Play
   let root = if settings.isolation == "none" { placed.directory } else { ISOLATED_ROOT }
   let uri = "file://" + root + "/" + placed.relative
   let said = Language.conversation("file://" + root, uri, submission.source, question)
-  let done = execute(settings, &placed, "lsp", said, QUESTION_MILLIS, TRANSCRIPT_BYTES)
+  let done = execute(settings, &placed, "lsp", [], said, QUESTION_MILLIS, TRANSCRIPT_BYTES)
   let _removed = Fs.removeTree(placed.directory)
   match done.ending {
     case Exited(status) => {
@@ -153,9 +153,9 @@ type Ending
 ///
 /// The readers start before the input is written, so a process that answers
 /// while it is still being told things never blocks on a pipe nobody reads.
-fn execute(settings: &Settings, placed: &Placed, action: Str, input: Str, millis: Int, outputBytes: Int) -> Execution {
+fn execute(settings: &Settings, placed: &Placed, action: Str, given: Array[Str], input: Str, millis: Int, outputBytes: Int) -> Execution {
   let started = Env.elapsedMilliseconds()
-  let running = match Process.start(settings.script, &arguments(settings, placed, action, millis)) {
+  let running = match Process.start(settings.script, &arguments(settings, placed, action, millis).concat(given)) {
     case Ok(value) => value
     case Err(problem) => {
       return Execution{ending: Lost("the sandbox could not be started: " + problem), output: "", errors: "", millis: 0, truncated: false}

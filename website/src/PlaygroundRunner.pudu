@@ -103,7 +103,7 @@ export fn run(service: &Service, asked: &Route.Request) -> Http.Response {
   if wait > 0 {
     return tooMany(wait, Wire.encode(&Play.Refused("Too many runs.")))
   }
-  let outcome = match Play.accept(requested[0], requested[1], &service.limits) {
+  let outcome = match Play.acceptWith(requested.source, requested.action, requested.arguments, &service.limits) {
     case Err(reason) => Play.Refused(reason)
     case Ok(submission) => Playground.execute(&service.runner, submission, reader)
   }
