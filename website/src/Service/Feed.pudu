@@ -1,0 +1,32 @@
+module Service.Feed
+
+import Std.Xml as Xml
+import Constants as Constants
+import Domain.Post as Posts
+import Service.Blog as Blog
+
+/// Where the feed is served, and what it is served as.
+export const PATH: Str = Posts.PATH + "/feed.xml"
+export const MEDIA_TYPE: Str = "application/rss+xml; charset=utf-8"
+
+/// The blog as an RSS 2.0 document, newest post first.
+export fn document(siteUrl: Str, blog: &Blog.Blog) -> Str {
+  var channel = Xml.element("channel")
+  for (name, value) in [("title", Constants.BLOG_NAME), ("link", siteUrl + Posts.PATH), ("description", Constants.BLOG_DESCRIPTION), ("language", "en")] {
+    channel = Xml.withChild(&channel, &told(name, value))
+  }
+  for post in blog.posts { channel = Xml.withChild(&channel, &item(siteUrl, &post)) }
+  let rss = Xml.withAttribute(&Xml.element("rss"), "version", "2.0")
+  Xml.encode(&Xml.withChild(&rss, &channel))
+}
+
+fn item(siteUrl: Str, post: &Posts.Post) -> Xml.Tag {
+  let address = siteUrl + Posts.path(post)
+  var built = Xml.element("item")
+  for (name, value) in [("title", post.article.title), ("link", address), ("guid", address), ("pubDate", Posts.stamped(post.date)), ("category", Posts.describe(post.category).label), ("description", post.article.summary)] {
+    built = Xml.withChild(&built, &told(name, value))
+  }
+  built
+}
+
+fn told(name: Str, value: Str) -> Xml.Tag { Xml.withText(&Xml.element(name), value) }

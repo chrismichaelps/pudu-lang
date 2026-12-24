@@ -14,6 +14,8 @@ interactive accent is derived from the blue upper bowl of the supplied Pudu `P`;
 of the same blue family provides accessible text and button contrast.
 It also names the package install-control script directory used by the local router.
 
+The blog's name and description, `BLOG_NAME` and `BLOG_DESCRIPTION`, title the blog and its feed. PUDA's library address, `PUDA_LIBRARY_URL`, names the project in the PUDA panel; the panel links the library.
+
 Resolved Grill Log: no user input becomes CSS or a path; constants remain leaf data.
 
 ## Grill Log

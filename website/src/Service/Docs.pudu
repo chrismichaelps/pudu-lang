@@ -1,10 +1,9 @@
 module Service.Docs
 
-import Std.Io as Io
 import Std.List as List
-import Std.Text as Text
 import Domain.Article as Articles
 import Error as SiteError
+import Service.Folder as Folder
 
 /// The chapters of the language documentation, in reading order.
 export type Docs = { pages: Array[Articles.Article] }
@@ -17,26 +16,13 @@ const DIRECTORY: Str = "website/docs/"
 
 /// The chapters a directory holds, as they are written, in reading order.
 ///
-/// Each file is named for its place and its address, `02-basics.md`: the number
-/// orders the chapters and is left out of the address, so a chapter can move
-/// without its address changing. Chapters are read once, before any request, so
-/// one that cannot be read stops the site from starting rather than answering a
-/// reader with nothing.
+/// Chapters are read once, before any request, so one that cannot be read stops
+/// the site from starting rather than answering a reader with nothing.
 export fn read(directory: Str) -> Result[Array[Articles.Source], SiteError.SiteError] {
-  let names = match Io.list(directory) {
-    case Ok(found) => List.sorted(&found.filter(|name: Str| name.endsWith(".md")))
-    case Err(_) => { return Err(SiteError.DocsUnreadable(directory)) }
+  match Folder.read(directory, FOLDER, DIRECTORY) {
+    case Ok(sources) => Ok(sources)
+    case Err(path) => Err(SiteError.DocsUnreadable(path))
   }
-  if names.isEmpty() { return Err(SiteError.DocsUnreadable(directory)) }
-  var sources: Array[Articles.Source] = []
-  for name in names {
-    let path = directory + "/" + name
-    match Io.read(path) {
-      case Ok(text) => { sources = sources.push(Articles.Source{address: FOLDER + slugOf(name), file: DIRECTORY + name, text: text}) }
-      case Err(_) => { return Err(SiteError.DocsUnreadable(path)) }
-    }
-  }
-  Ok(sources)
 }
 
 /// The documentation among the published articles.
@@ -52,14 +38,4 @@ export fn neighbours(docs: &Docs, address: Str) -> (Option[Articles.Article], Op
     case Some(index) => (if index > 0 { Some(docs.pages[index - 1]) } else { None }, if index + 1 < count { Some(docs.pages[index + 1]) } else { None })
     case None => (None, None)
   }
-}
-
-/// A file's address: its name without the extension or the ordering number.
-fn slugOf(name: Str) -> Str {
-  let base = name.take(name.length() - 3)
-  let dash = base.indexOf("-")
-  if dash > 0 {
-    if let Some(_) = Text.wholeOf(base.take(dash)) { return base.drop(dash + 1) }
-  }
-  base
 }

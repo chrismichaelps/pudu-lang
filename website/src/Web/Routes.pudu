@@ -9,10 +9,12 @@ import Std.Option as Option
 import Std.Text as Text
 import App.Messages as Messages
 import App.Static as StaticApp
+import Domain.Post as Posts
 import Domain.ProjectTab as ProjectTab
 import PuduLangMediator.Mediator as Mediator
 import PuduLangMediator as Messaging
 import Seo as Seo
+import Service.Feed as Feed
 import Service.Packages as Packages
 import Service.Playground.Admission as Admission
 import View.Documentation as Documentation
@@ -93,9 +95,20 @@ export fn routes(app: &StaticApp.App) -> Route.Router {
           Route.get("/conduct", fn(asked: Route.Request) -> Http.Response { published(&held, "conduct", asked.path) }),
           Route.get("/contributing", fn(asked: Route.Request) -> Http.Response { published(&held, "contributing", asked.path) }),
           Route.get("/security", fn(asked: Route.Request) -> Http.Response { published(&held, "security", asked.path) }),
-          Route.get("/community", fn(asked: Route.Request) -> Http.Response { published(&held, "community", asked.path) }),
+          Route.get("/community", fn(asked: Route.Request) -> Http.Response { screen(&held, Messages.Community, asked.path) }),
           Route.get("/privacy", fn(asked: Route.Request) -> Http.Response { published(&held, "privacy", asked.path) }),
           Route.get("/brand", fn(asked: Route.Request) -> Http.Response { published(&held, "brand", asked.path) }),
+          Route.get(Posts.PATH, fn(asked: Route.Request) -> Http.Response { filed(&held, "", asked.path) }),
+          Route.get(Posts.PATH + "/category/:category", fn(asked: Route.Request) -> Http.Response {
+              let slug = paramOf(&asked, "category")
+              if slug.isEmpty() { missing(siteUrl, asked.path) } else { filed(&held, slug, asked.path) }
+            }),
+          Route.get(Feed.PATH, fn(_request: Route.Request) -> Http.Response {
+              cached(Reply.text(200, Feed.document(siteUrl, &held.site.blog)), Feed.MEDIA_TYPE)
+            }),
+          Route.get(Posts.PATH + "/:post", fn(asked: Route.Request) -> Http.Response {
+              page(&held, asked.path, &Mediator.send(&held.mediator, &held.kinds.post, Messages.SlugQuery{slug: paramOf(&asked, "post")}))
+            }),
           Route.get("/multiplatform", fn(asked: Route.Request) -> Http.Response { screen(&held, Messages.Multiplatform, asked.path) }),
           Route.get("/about", fn(asked: Route.Request) -> Http.Response { screen(&held, Messages.About, asked.path) }),
           Route.get("/donate", fn(asked: Route.Request) -> Http.Response { screen(&held, Messages.Donate, asked.path) }),
@@ -104,7 +117,7 @@ export fn routes(app: &StaticApp.App) -> Route.Router {
               cached(Reply.text(200, Seo.robots(siteUrl)), "text/plain; charset=utf-8")
             }),
           Route.get("/sitemap.xml", fn(_request: Route.Request) -> Http.Response {
-              cached(Reply.text(200, Seo.sitemap(siteUrl, &held.site.catalog, &held.site.docs, &held.site.playground.examples, &packages)), "application/xml; charset=utf-8")
+              cached(Reply.text(200, Seo.sitemap(siteUrl, &held.site.catalog, &held.site.docs, &held.site.blog, &held.site.playground.examples, &packages)), "application/xml; charset=utf-8")
             })
         ].concat(WebAssets.routes()).concat(PackagePages.routes(&PackagePages.Pages{siteUrl: siteUrl, packages: packages, detail: fn(project: Packages.Project, _tab: ProjectTab.TabKind, _file: Str) -> Packages.Project { project }, missing: fn(path: Str) -> Http.Response { missing(siteUrl, path) }})))), fn(asked: Route.Request) -> Http.Response {
       missing(siteUrl, asked.path)
@@ -129,6 +142,11 @@ fn listing(app: &StaticApp.App, path: Str, number: Int) -> Http.Response {
 /// A document the repository keeps, or the missing page when there is none.
 fn published(app: &StaticApp.App, slug: Str, path: Str) -> Http.Response {
   page(app, path, &Mediator.send(&app.mediator, &app.kinds.document, Messages.SlugQuery{slug: slug}))
+}
+
+/// The posts filed under a category, or every post when `slug` is empty.
+fn filed(app: &StaticApp.App, slug: Str, path: Str) -> Http.Response {
+  page(app, path, &Mediator.send(&app.mediator, &app.kinds.category, Messages.CategoryQuery{slug: slug}))
 }
 
 /// The page a shown outcome holds; this router serves every page as fixed.

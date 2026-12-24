@@ -8,6 +8,7 @@ import Std.Show {Show}
 import Constants as Constants
 import Seo as Seo
 import Service.Assets as Assets
+import Service.Feed as Feed
 import View.Finder as Finder
 import View.Footer as Footer
 import View.Masthead as Masthead
@@ -83,6 +84,7 @@ fn document(siteUrl: Str, shown: &Page, bodyClass: Str, parts: Array[H.Node]) ->
           H.link().rel("icon").at("type", "image/png").at("sizes", "192x192").href(Constants.ICON_192_PATH),
           H.link().rel("apple-touch-icon").at("sizes", "180x180").href(Constants.TOUCH_ICON_PATH),
           H.link().rel("manifest").href(Constants.MANIFEST_PATH),
+          H.link().rel("alternate").at("type", "application/rss+xml").title(Constants.BLOG_NAME).href(Feed.PATH),
           H.meta().name("theme-color").at("content", Constants.THEME_COLOR)
         ].concat(stylesheets(&shown.sheets)).concat(fontPreloads()).concat(Seo.head(siteUrl, shown.title, shown.description, shown.path, shown.indexable, shown.structured))),
       body.holding([H.a().class("skip").href("#content").says("Skip to content"), Masthead.masthead(shown.path)].concat(parts).concat([Finder.dialog()]).concat(scripts(&[FINDER_SCRIPT].concat(shown.scripts))))

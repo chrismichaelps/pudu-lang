@@ -47,7 +47,7 @@
 .docs-layout > .docs-article {
   width: 100%;
   max-width: calc(var(--measure) + 96px);
-  padding: 36px 48px 96px;
+  padding: 36px 48px var(--space-section);
 }
 /* An index has no contents beside it, so its cards and tables take the room. */
 .docs-layout-index > .doc,
@@ -107,6 +107,7 @@
 
 .docs-article :not(pre) > code,
 .doc p > code,
+.post-body li code,
 .summary code,
 .library-table span > code {
   font-family: var(--mono);

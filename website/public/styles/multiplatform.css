@@ -1,14 +1,10 @@
-.shell:empty {
-  display: none;
-}
-
 .across {
-  padding-bottom: 96px;
+  padding-bottom: var(--space-section);
   background: var(--page);
 }
 
 .across-hero {
-  padding: 96px 0 104px;
+  padding: 64px 0;
   background: linear-gradient(rgba(0, 0, 0, .1), rgba(0, 0, 0, .35)), var(--stage) url("art/field.svg") no-repeat right top / cover;
   text-align: center;
 }
@@ -52,11 +48,11 @@
 
 .across-hero .section-actions {
   justify-content: center;
-  margin-top: 48px;
+  margin-top: 36px;
 }
 
 .across-section {
-  padding-top: 96px;
+  padding-top: var(--space-section);
 }
 
 .across h2 {
@@ -272,7 +268,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: 32px;
-  padding-bottom: 96px;
+  padding-bottom: var(--space-section);
 }
 
 .across-questions > h2 {
@@ -342,7 +338,7 @@
 
 @media (max-width: 760px) {
   .across-hero {
-    padding: 64px 0;
+    padding: 44px 0;
   }
 
   .across-platforms {
@@ -350,7 +346,6 @@
   }
 
   .across-section {
-    padding-top: 64px;
     scroll-margin-top: 44px;
   }
 

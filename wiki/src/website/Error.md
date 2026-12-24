@@ -16,6 +16,7 @@ The cases cover:
 | API catalogue | `CatalogueUnreadable`, `CatalogueInvalid`, `CatalogueEmpty` |
 | Packages | `PackagesInvalid` |
 | Documentation and documents | `DocsUnreadable`, `DocumentUnreadable`, `ArticlesInvalid` (lists the findings) |
+| Blog | `PostsUnreadable` (the directory or a file), `PostInvalid` (names the file and the entry) |
 | Releases | `ReleasesUnreadable`, `ReleaseNotesUnreadable`, `ReleasesInvalid`, `ReleasesEmpty` |
 | Playground | `ExamplesUnreadable`, `PlaygroundMisconfigured` |
 | Startup | `ListenFailed`, `ApplicationInvalid` |

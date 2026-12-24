@@ -20,20 +20,20 @@ export const START_PATH: Str = "/docs/introduction"
 
 /// The entries of the navigation, in order.
 const ENTRIES: Array[Entry] = [
-  Entry{section: Solutions, path: "/docs/http", label: "Solutions", menu: [("/multiplatform", "Multiplatform"), ("/docs/http", "Web services"), ("/docs/mobile", "Mobile applications"), ("/docs/data-formats", "Data formats"), ("/docs/files", "Files and processes"), ("/docs/foreign-code", "Native code")]},
+  Entry{section: Solutions, path: "/docs/http", label: "Solutions", menu: [("/multiplatform", "Multiplatform"), ("/docs/http", "Web services"), ("/docs/mobile", "Mobile applications"), ("/docs/data-formats", "Data formats"), ("/docs/files", "Files and processes"), ("/docs/foreign-code", "Native code"), ("/blog/meet-puda", "Machine learning")]},
   Entry{section: Docs, path: "/docs", label: "Docs", menu: [("/docs", "Documentation"), (START_PATH, "Introduction"), ("/docs/getting-started", "Getting started"), ("/docs/tooling", "Tooling"), ("/docs/deploying", "Deploying")]},
   Entry{section: Api, path: "/modules", label: "API", menu: [("/modules", "Standard library"), ("/module/Std.List", "Lists"), ("/module/Std.Text", "Text"), ("/module/Std.Json", "JSON"), ("/module/Std.Http.Server", "HTTP server"), ("/module/Std.Concurrent", "Concurrency"), ("/module/Std.Test", "Testing"), ("/search", "Search by name or type")]},
   Entry{section: Packages, path: "/packages", label: "Packages", menu: []},
-  Entry{section: Community, path: "/community", label: "Community", menu: [("/community", "Get involved"), ("/contributing", "Contributing"), ("/about", "About Pudu"), ("/donate", "Support Pudu")]},
+  Entry{section: Community, path: "/community", label: "Community", menu: [("/community", "Get involved"), ("/blog", "Blog"), ("/contributing", "Contributing"), ("/about", "About Pudu"), ("/donate", "Support Pudu")]},
   Entry{section: Download, path: "/download", label: "Download", menu: []},
   Entry{section: Play, path: "/playground", label: "Play", menu: [("/playground", "Playground"), ("/playground/shapes", "Shapes example"), ("/playground/errors", "Errors example"), ("/playground/concurrency", "Concurrency example")]}
 ]
 
 /// The pages that belong to a section by their own path.
-const PATHS: Map[Str, SectionKind] = mapOf(ENTRIES.map(|entry: Entry| (entry.path, entry.section)).concat([("/multiplatform", Solutions), ("/guide", Docs), ("/search", Api), ("/releases", Download), ("/contributing", Community), ("/conduct", Community), ("/security", Community), ("/about", Community), ("/donate", Community)]))
+const PATHS: Map[Str, SectionKind] = mapOf(ENTRIES.map(|entry: Entry| (entry.path, entry.section)).concat([("/multiplatform", Solutions), ("/guide", Docs), ("/search", Api), ("/releases", Download), ("/contributing", Community), ("/conduct", Community), ("/security", Community), ("/about", Community), ("/donate", Community), ("/blog", Community)]))
 
 /// The prefixes whose pages sit under a section.
-const PREFIXES: Array[(Str, SectionKind)] = [("/module/", Api), ("/playground/", Play), ("/packages/", Packages), ("/@", Packages)]
+const PREFIXES: Array[(Str, SectionKind)] = [("/module/", Api), ("/playground/", Play), ("/packages/", Packages), ("/blog/", Community), ("/@", Packages)]
 
 /// What a chapter and a declaration both begin with. They are told apart by
 /// depth: a chapter is one segment below it, a declaration three.

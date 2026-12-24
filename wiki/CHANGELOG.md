@@ -27,6 +27,10 @@ tags: [changelog]
 - The download page has three numbered steps per system, each with its own shell: `shasum` on macOS, `sha256sum` on Linux, PowerShell on Windows, with cards for what to do next and a panel to the playground ([[website View Download]]).
 - The link preview image is 1200 by 630 pixels, with the home page's tile pattern, the P mark, the name and the tagline, so a shared link keeps the home page's ground ([[website Service Assets]]).
 - Word-to-value lookups are const maps that name each word once: talk kinds and their `mixed` and `drafts` flags ([[website Domain ProjectTab]]), owner types ([[website Service LiveIndex]]), declaration openers ([[website Domain Declarations]]), playground outcome and answer words ([[website Service Playground Wire]]), and the listing a project holds per talk kind ([[website View Packages Discussion]]).
+- The blog at `/blog`: posts are Markdown files in `website/blog/`, each with a header for its date, category and cover. There is a page for each of the four categories, a page for each post with a "Read next" block, and an RSS feed at `/blog/feed.xml` ([[website View Blog]], [[website Service Blog]], [[website Service Feed]]).
+- The community page at `/community` is a view of cards and bands rather than a document ([[website View Community]]).
+- The PUDA panel introduces the machine learning library on the home and community pages. Its banner is drawn as a small SVG of cells ([[website View Puda]], [[website Art Puda]]).
+- Sections are spaced by one token, `--space-section`: 64px, and 44px on a phone ([[website public styles]]).
 
 ## Unreleased — Std reading and regex diagnostics (#1279)
 

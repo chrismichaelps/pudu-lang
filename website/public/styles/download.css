@@ -16,7 +16,7 @@
 }
 
 .download-section {
-  margin: 0 0 80px;
+  margin: 0 0 56px;
 }
 
 .download-section > h2 {
@@ -195,7 +195,7 @@
 
 @media (max-width: 760px) {
   .download-section {
-    margin-bottom: 56px;
+    margin-bottom: 44px;
   }
 
   .download-section > h2 {

@@ -5,21 +5,18 @@ import Std.Html as Html
 import Constants as Constants
 import Domain.Article as Articles
 import View.Banner as Banner
-import View.Channels as Channels
 import View.Layout as Layout
 
-/// What a document is called in its own heading, the sentence under it, and
-/// whether the project's channels open it.
-type Described = { title: Str, lead: Str, channels: Bool }
+/// What a document is called in its own heading, and the sentence under it.
+type Described = { title: Str, lead: Str }
 
 /// Every published document, by its address.
 const DESCRIBED: Map[Str, Described] = mapOf([
-    ("conduct", Described{title: "Code of Conduct", lead: "The standards everyone taking part in Pudu is held to, and how to report behaviour that breaks them.", channels: false}),
-    ("contributing", Described{title: "Contributing", lead: "How to build Pudu, what a change has to pass before it lands, and how to send one.", channels: false}),
-    ("security", Described{title: "Security", lead: "How to report a vulnerability in Pudu privately, what is in scope, and what to expect after reporting.", channels: false}),
-    ("community", Described{title: "Community", lead: "Where to ask a question about Pudu, report what went wrong, and say what got in the way.", channels: true}),
-    ("privacy", Described{title: "Privacy", lead: "What this site collects, which is nothing, and what reaching a server makes unavoidable.", channels: false}),
-    ("brand", Described{title: "Brand and logo", lead: "How to write the Pudu name and use its logo, and what needs asking first.", channels: false})
+    ("conduct", Described{title: "Code of Conduct", lead: "The standards everyone taking part in Pudu is held to, and how to report behaviour that breaks them."}),
+    ("contributing", Described{title: "Contributing", lead: "How to build Pudu, what a change has to pass before it lands, and how to send one."}),
+    ("security", Described{title: "Security", lead: "How to report a vulnerability in Pudu privately, what is in scope, and what to expect after reporting."}),
+    ("privacy", Described{title: "Privacy", lead: "What this site collects, which is nothing, and what reaching a server makes unavoidable."}),
+    ("brand", Described{title: "Brand and logo", lead: "How to write the Pudu name and use its logo, and what needs asking first."})
   ])
 
 /// One published document, rendered from the file the repository keeps.
@@ -36,9 +33,6 @@ export fn page(siteUrl: Str, documents: &Array[Articles.Article], slug: Str) -> 
         ..shown,
         scripts: ["docs/copy.js"],
         banner: Banner.banner(Banner.Stage, "", described.title, described.lead, []),
-        content: H.div().holding([
-            if described.channels { Channels.cards() } else { H.nothing() },
-            H.article().class("doc document").holding([source, H.nothing().raw(found.body)])
-          ])
+        content: H.article().class("doc document").holding([source, H.nothing().raw(found.body)])
       }))
 }

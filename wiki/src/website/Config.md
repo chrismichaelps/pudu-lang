@@ -8,7 +8,7 @@ aliases: [website Config]
 # Website Config
 
 Reads host, port, connection limit, catalogue path, package snapshot path (`PUDU_PACKAGES_PATH`), and documentation directory
-(`PUDU_DOCS_PATH`, default `website/docs`) from environment variables with checked defaults and typed
+(`PUDU_DOCS_PATH`, default `website/docs`), and blog directory (`PUDU_BLOG_PATH`, default `website/blog`) from environment variables with checked defaults and typed
 errors.
 
 Resolved Grill Log: malformed values fail startup rather than silently disabling a bound.

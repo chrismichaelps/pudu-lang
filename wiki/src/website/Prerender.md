@@ -8,8 +8,8 @@ aliases: [website Prerender]
 # Website Prerender
 
 Loads the catalogue, documentation pages, and public package snapshot; calls `Web.render` for every canonical path returned
-by `Seo.paths` — documentation pages included — then writes each successful response into the Vercel
-static output tree. A documentation directory that cannot be read fails the build. It also writes `robots.txt` and `sitemap.xml` without
+by `Seo.paths` — documentation pages and blog posts included — then writes each successful response into the Vercel
+static output tree. A documentation directory that cannot be read fails the build. It also writes `robots.txt`, `sitemap.xml` and the blog's `feed.xml` without
 starting a server or making loopback requests.
 
 Resolved Grill Log: the sitemap path source and prerender path source are identical, and any route
@@ -61,6 +61,10 @@ so the function never renders a page that the static output already holds. The f
 suggestions with the same ranking that the browser program runs over the same compact index
 ([[website Browser]]). Static pages, the function, and the in-browser program therefore share one ranking
 and one view.
+
+## Blog posts and the feed
+
+The paths of every post come from `Seo.paths`, so the prerender renders each post, each blog category, and the blog front. The feed, `/blog/feed.xml`, is added to the fixed files after the sitemap, which leaves it out, so the static output holds the feed beside the sitemap.
 
 ## Grill Log
 

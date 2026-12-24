@@ -66,6 +66,8 @@
   --max: 1144px;
   --measure: 736px;
   --gutter: 32px;
+  /* The room between one section of a page and the next, and below the last. */
+  --space-section: 64px;
   --round: 8px;
 }
 /* The same names on a dark ground, for whatever is set inside one. */
@@ -111,6 +113,7 @@
 @media (max-width: 760px) {
   :root {
     --gutter: 18px;
+    --space-section: 44px;
   }
 }
 /* The colours a note, or a kind of declaration, is marked with. */

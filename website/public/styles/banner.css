@@ -1,14 +1,14 @@
 .banner-inner {
   max-width: calc(var(--max) + 2 * var(--gutter));
   margin: 0 auto;
-  padding: 64px var(--gutter) 0;
+  padding: 52px var(--gutter) 0;
 }
 .banner-stage {
   background: var(--stage) url("art/panel.svg") no-repeat right center / auto 100%;
 }
 .banner-stage .banner-inner {
-  padding-top: 64px;
-  padding-bottom: 64px;
+  padding-top: 52px;
+  padding-bottom: 52px;
 }
 /* The words keep a dark ground of their own where the pattern reaches them. */
 .banner-stage .banner-inner > :not(.package-heading) {

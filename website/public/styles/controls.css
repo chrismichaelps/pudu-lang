@@ -152,27 +152,12 @@
   line-height: 1.5;
 }
 .panel .section-actions {
-  margin-top: 48px;
-}
-.channels {
-  margin: 0 0 56px;
-}
-.channels h2 {
-  margin: 0;
-  font-size: 2.1875rem;
-}
-.channels .icon {
-  width: 32px;
-  height: 32px;
-}
-.channels .cards {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 28px;
 }
 @media (max-width: 960px) {
   .tiled {
     background-image: linear-gradient(90deg, #0b0d18, rgba(11, 13, 24, .6)), url("art/panel.svg");
   }
-  .channels .cards,
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -181,8 +166,7 @@
   .panel {
     padding: 24px 18px;
   }
-  .panel h2,
-  .channels h2 {
+  .panel h2 {
     font-size: 1.75rem;
   }
   .panel p {
@@ -190,7 +174,6 @@
   }
 }
 @media (max-width: 600px) {
-  .channels .cards,
   .cards {
     grid-template-columns: minmax(0, 1fr);
   }

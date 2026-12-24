@@ -15,7 +15,6 @@ export const PUBLISHED: Array[(Str, Str)] = [
   ("conduct", "CODE_OF_CONDUCT.md"),
   ("contributing", "CONTRIBUTING.md"),
   ("security", "SECURITY.md"),
-  ("community", "website/pages/community.md"),
   ("privacy", "website/pages/privacy.md"),
   ("brand", "website/pages/brand.md")
 ]

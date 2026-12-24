@@ -4,7 +4,7 @@ import Std.Order {Ord}
 import Std.Show {Show}
 
 /// The site's line icons.
-export type IconKind = Search | Menu | Expand | Close | Code | Link | Settings | Run | Phone | Handset | Browser | Laptop | Server | Social | Repository | Discussion | Issue derives Show, Ord
+export type IconKind = Search | Menu | Expand | Close | Code | Link | Settings | Run | Phone | Handset | Browser | Laptop | Server | Social | Repository | Discussion | Issue | Post | Feed derives Show, Ord
 
 /// Every icon as strokes on a grid of 24, drawn in the colour of the text
 /// around it.
@@ -25,7 +25,9 @@ const STROKES: Map[IconKind, Str] = mapOf([
     (Run, "M7.5 5v14L19 12z"),
     (Repository, "M6.5 3.5a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 0 0 0-4.6zM6.5 15.9a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 0 0 0-4.6zM17.5 5.5a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 0 0 0-4.6zM6.5 8.1v7.8M17.5 10.1c0 4-6 3-10 6.2"),
     (Discussion, "M4 4.5h16v11.5h-9.5L6 20v-4H4z"),
-    (Issue, "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.8v5M12 16.2h.01")
+    (Issue, "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.8v5M12 16.2h.01"),
+    (Post, "M5 3.5h9.5L19 8v12.5H5zM14 3.8V8.5h4.7M8.5 12.5h7M8.5 16h7"),
+    (Feed, "M5 5a14 14 0 0 1 14 14M5 11a8 8 0 0 1 8 8M6 18h.01")
   ])
 
 /// The icon of a kind, ready to place in a page. It says nothing a reader

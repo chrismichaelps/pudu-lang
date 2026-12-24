@@ -25,9 +25,24 @@ index beside a list of pages may be 1128px wide, because no contents column sits
 tables need the room. On screens up to 900px the home words stand on the darkened pattern, so the ground darkens
 under them rather than the words moving onto a plain field.
 
-The other sheets are one per page family: `home.css` (`home`, `try`), `packages.css` (the package layers),
-`playground.css` (`workspace`, `playground`, `editor`), `download.css`, and `multiplatform.css`, which is a new
-sheet of one layer for the multiplatform page. The finder layer is in the common sheet, so the dialog is styled on
+The other sheets are one per page family: `home.css` (`home`, `pudu`, `try`, `posts`, `puda`), `packages.css` (the package layers),
+`playground.css` (`workspace`, `playground`, `editor`), `download.css`, `multiplatform.css`, which is a sheet of one layer for the
+multiplatform page, `blog.css` (`posts`, `blog`), and `community.css` (`community`, `puda`).
+
+`posts.css` holds the post card and its cover, and it is joined into the home and blog sheets. A cover is the post's words over a
+category's pattern: `.cover-news`, `.cover-releases`, `.cover-multiplatform` and `.cover-ecosystem` each name the motif file of that
+category (`art/news.svg` and so on, written by [[website Art Motif]]), and darken the start of the ground under the words.
+
+`blog.css` lays out the blog's opening, its sticky category tabs, the leading post, the follow block, and a post page: the reading
+column of `--measure` beside a 240px contents column, which folds above the body below 960px. `community.css` lays out the community
+page's hero with the logo mark, its channel cards in three columns, the three ways to take part, the requests list, and the closing band.
+
+`puda.css` lays out the PUDA panel on the dark ground, with `art/puda.svg` at the right edge. Its drawing is the one written by
+[[website Art Puda]].
+
+Spacing between sections is one token, `--space-section`, set in `tokens.css` to 64px and to 44px at 760px and below. Each section
+of a page takes it as its top or bottom distance, and the last section of a page ends with it too, so the distance is one value
+in one place. The finder layer is in the common sheet, so the dialog is styled on
 every page.
 
 The Home sheet joins `home`, `pudu` and `try`, in that order. `pudu.css` is a layer of the Home sheet after `home`,
@@ -81,4 +96,4 @@ Resolved Grill Log: the stylesheet is a fixed ordered set of layers joined once 
 
 ## Referenced by
 
-[[website Service Assets]] · [[website public fonts]] · [[website View Layout]] · [[website View Multiplatform]] · [[website Art Motif]] · [[src/website/_MOC|Website source]]
+[[website Service Assets]] · [[website public fonts]] · [[website View Layout]] · [[website View Multiplatform]] · [[website Art Motif]] · [[website Art Puda]] · [[website View Blog]] · [[website View Community]] · [[website View Puda]] · [[src/website/_MOC|Website source]]

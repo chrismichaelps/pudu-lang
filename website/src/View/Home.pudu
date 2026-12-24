@@ -4,27 +4,21 @@ import Std.Html.Build as H
 import Std.Html as Html
 import Art.Mark as Mark
 import Art.Pudu as Pudu
+import Domain.Post as Posts
 import Seo as Seo
 import Service.Assets as Assets
+import Service.Blog as Blog
 import Service.Catalog as Catalog
 import Service.Playground.Examples as Examples
 import Service.Releases as Releases
 import View.Home.Try as Try
 import View.Layout as Layout
 import View.Masthead as Masthead
+import View.Posts as PostsView
+import View.Puda as Puda
 
 /// What the home page's script does: run the program in place.
 const SCRIPTS: Array[Str] = ["home/try.js"]
-
-/// Something new to read: what sort of thing it is, and its address.
-type Story = { sort: Str, title: Str, says: Str, path: Str }
-
-/// The chapters shown beside the latest release.
-const CHAPTERS: Array[Story] = [
-  Story{sort: "Guide", title: "Mobile applications from one codebase", says: "Build native iOS and Android applications that drive the platform's own views, with no embedded browser.", path: "/docs/mobile"},
-  Story{sort: "Guide", title: "Native plugins", says: "Package a platform SDK, a hardware peripheral, or a custom native view so any application can use it.", path: "/docs/native-plugins"},
-  Story{sort: "Guide", title: "Types from types", says: "Compute new records and sums from the ones you have while the program compiles, at no cost when it runs.", path: "/docs/type-templates"}
-]
 
 /// A kind of program, and the module it starts from.
 type Use = { title: Str, says: Str, starts: Str, path: Str }
@@ -40,15 +34,15 @@ const USES: Array[Use] = [
 
 /// The home page: what Pudu is, a program to run, what is new, what it is used
 /// for, and who is around it.
-export fn home(siteUrl: Str, catalog: &Catalog.Catalog, release: &Releases.Release, examples: &Examples.Examples) -> Html.Html {
+export fn home(siteUrl: Str, catalog: &Catalog.Catalog, release: &Releases.Release, examples: &Examples.Examples, blog: &Blog.Blog) -> Html.Html {
   let shown = Layout.listed("Pudu: a statically typed programming language", "Pudu is a statically typed programming language where a signature tells you what a function takes, gives back, can fail with, and changes. Learn it, download it, and search its standard library.", "/")
   Layout.page(siteUrl, &Layout.Page {
       ..shown,
       structured: Some(Seo.websiteSchema(siteUrl)),
       sheets: [Assets.Home],
       scripts: SCRIPTS,
-      banner: H.div().class("opening on-dark").holding([hero(release), Try.section(examples), library(catalog.modules.length()), news(release)]),
-      content: H.div().class("home").holding([uses(), download(release), community(), support(), start()])
+      banner: H.div().class("opening on-dark").holding([hero(release), Try.section(examples), library(catalog.modules.length()), news(blog)]),
+      content: H.div().class("home").holding([uses(), projects(), download(release), community(), support(), start()])
     })
 }
 
@@ -74,22 +68,13 @@ fn library(modules: Int) -> H.Node {
     ])
 }
 
-fn news(release: &Releases.Release) -> H.Node {
-  let released = Story{sort: release.published, title: "Pudu " + release.version + " is out", says: "What changed in the language, the standard library, and the tools, in the notes the release was published with.", path: "/releases"}
+/// The newest post of each of the blog's categories.
+fn news(blog: &Blog.Blog) -> H.Node {
   H.section().class("news page-width").holding([
       H.h2().says("What is new"),
       H.nothing().raw(Pudu.MARKUP),
-      H.div().class("stories").holding([released].concat(CHAPTERS).map(|story: Story| card(&story))),
-      H.p().class("section-actions").holding([H.a().class("button button-large").href("/releases").says("Release notes")])
-    ])
-}
-
-fn card(story: &Story) -> H.Node {
-  H.a().class("story").href(story.path).holding([
-      H.span().class("story-cover").at("aria-hidden", "true").says(story.title),
-      H.span().class("story-sort").says(story.sort),
-      H.h3().says(story.title),
-      H.p().says(story.says)
+      H.div().class("stories").holding(PostsView.cards(&Blog.newest(blog))),
+      H.p().class("section-actions").holding([H.a().class("button button-large").href(Posts.PATH).says("Read the blog")])
     ])
 }
 
@@ -100,6 +85,9 @@ fn uses() -> H.Node {
       H.p().class("section-actions").holding([H.a().class("button button-dark button-large").href("/docs").says("Read the documentation")])
     ])
 }
+
+/// The largest project built on the language.
+fn projects() -> H.Node { H.section().class("home-section").holding([Puda.panel()]) }
 
 fn download(release: &Releases.Release) -> H.Node {
   H.section().class("home-section").holding([
@@ -123,7 +111,7 @@ fn community() -> H.Node {
 }
 
 fn support() -> H.Node {
-  H.section().class("home-section ruled").holding([
+  H.section().class("home-section").holding([
       H.div().class("panel tiled on-dark").holding([
           H.h2().says("Support Pudu"),
           H.p().says("The language, its documentation, and this site are free to use. Donations pay for the time to keep them growing."),

@@ -161,7 +161,7 @@
 .footer-inner {
   max-width: calc(var(--max) + 2 * var(--gutter));
   margin: 0 auto;
-  padding: 80px var(--gutter);
+  padding: 48px var(--gutter);
 }
 .footer a {
   color: var(--ink);
@@ -205,7 +205,7 @@
   text-decoration: none;
 }
 .footer-base {
-  margin-top: 72px;
+  margin-top: 40px;
   font-size: .8125rem;
 }
 .footer-base img {
@@ -271,11 +271,8 @@
     padding: 10px 0 14px;
   }
   .footer-inner {
-    padding-top: 48px;
-    padding-bottom: 48px;
-  }
-  .footer-base {
-    margin-top: 48px;
+    padding-top: 36px;
+    padding-bottom: 36px;
   }
 }
 @media (forced-colors: active) {

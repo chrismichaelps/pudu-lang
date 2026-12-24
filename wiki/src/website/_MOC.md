@@ -29,6 +29,8 @@ Delivery surfaces: [[Vercel output builder]] · [[Linux Pudu renderer builder]] 
 [[Website Operations]] · [[Package snapshot generator]] · [[Package snapshot GitHub client]] ·
 [[Package topic discovery]] · [[Package snapshot cache]] · [[website playground suite]].
 
+Blog, community and PUDA: [[website Domain Post]] · [[website Service Blog]] · [[website Service Feed]] · [[website Service Folder]] · [[website View Blog]] · [[website View Posts]] · [[website View Community]] · [[website View Contents]] · [[website View Puda]] · [[website Art Puda]] · [[website blog suite]].
+
 All modules follow [[architecture/WEBSITE]].
 
 ## Mirrored source pages

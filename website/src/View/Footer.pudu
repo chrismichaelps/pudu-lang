@@ -11,6 +11,7 @@ const LINKS: Array[(Str, Str)] = [
   ("/releases", "Releases"),
   ("/download", "Download"),
   ("/community", "Community"),
+  ("/blog", "Blog"),
   ("/security", "Security"),
   ("/conduct", "Code of Conduct"),
   ("/brand", "Brand assets"),

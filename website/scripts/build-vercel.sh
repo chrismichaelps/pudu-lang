@@ -140,6 +140,7 @@ PUDU_SITE_URL="$PUDU_SITE_URL" PUDU_ASSET_VERSION="$asset_version" \
   PUDU_CATALOG_PATH="$root/website/data/api.json" \
   PUDU_PACKAGES_PATH="$packages_path" \
   PUDU_DOCS_PATH="$root/website/docs" \
+  PUDU_BLOG_PATH="$root/website/blog" \
   PUDU_RELEASES_PATH="$root/website/data/releases.json" \
   PUDU_DOCUMENTS_PATH="$root" \
   PUDU_RELEASE_NOTES_PATH="$root/packages/pudu/v0.1/release-notes" \

@@ -33,7 +33,7 @@ The build runs in this order:
 9. When the runner is `local`, also copies the runtime as `pudu`, the library `packages/pudu/v0.1/lib`, and
    `website/playground/sandbox.sh` into the function.
 10. Runs `website/src/Prerender.pudu` over the output directory. It sets the site URL, asset version, catalogue,
-   packages path, docs path, releases, documents, release notes, examples, runner, `PUDU_PLAYGROUND_ISOLATION=confined`,
+   packages path, docs path, blog path, releases, documents, release notes, examples, runner, `PUDU_PLAYGROUND_ISOLATION=confined`,
    and a token (`PUDU_PLAYGROUND_TOKEN`, defaulting to `prerender`). The prerender writes the pages and the routing.
 11. Writes `.vc-config.json` into the function: runtime `provided.al2023`, handler `bootstrap`, architecture
    `x86_64`, a 60 second maximum duration, and the environment for the site URL, asset version, runner, packages,

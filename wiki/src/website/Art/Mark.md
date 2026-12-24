@@ -14,7 +14,7 @@ The bowl is drawn in the current text colour. The stem is drawn in the same colo
 a line of ground shows between the two pieces. The SVG is hidden from assistive technology, since the text
 beside it names the site.
 
-The community panel of [[website View Home]] places `MARKUP` in its panel. No other page draws the mark.
+The community panel of [[website View Home]] and the hero of [[website View Community]] place `MARKUP`. No other page draws the mark.
 
 ## Interface
 

@@ -20,6 +20,15 @@
   overflow-wrap: break-word;
 }
 
+/* The page gives the room around a document, so its ends add none. */
+.doc > :first-child {
+  margin-top: 0;
+}
+
+.doc > :last-child {
+  margin-bottom: 0;
+}
+
 .doc h2 {
   margin-top: 40px;
   font-size: 1.75rem;

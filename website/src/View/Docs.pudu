@@ -6,6 +6,7 @@ import Constants as Constants
 import Domain.Article as Articles
 import Service.Docs as Docs
 import View.Banner as Banner
+import View.Contents as Contents
 import View.Layout as Layout
 
 /// Where the documentation begins.
@@ -57,10 +58,10 @@ export fn page(siteUrl: Str, docs: &Docs.Docs, slug: Str, version: Str) -> Optio
   let opening = [
     mobileNavigation(docs, found.address),
     H.p().class("docs-crumb").holding([H.a().href(INDEX_PATH).says("Documentation"), H.span().at("aria-hidden", "true").says(" / "), H.span().says(found.title)]),
-    Banner.heading("", found.title, [metadata(version, Some(found.file)), foldedContents(&found.sections)])
+    Banner.heading("", found.title, [metadata(version, Some(found.file)), Contents.folded(&found.sections)])
   ]
   let article = H.article().class("docs-article").holding(opening.concat([H.nothing().raw(found.body), pager(Docs.neighbours(docs, found.address))]))
-  let layout = H.div().class("docs-layout").holding([sidebar(docs, found.address), article, contents(&found.sections)])
+  let layout = H.div().class("docs-layout").holding([sidebar(docs, found.address), article, Contents.beside(&found.sections)])
   let shown = Layout.listed(found.title + " · Pudu documentation", description, "/" + found.address)
   Some(Layout.page(siteUrl, &Layout.Page{..shown, scripts: SCRIPTS, frame: Layout.Reference, content: layout}))
 }
@@ -119,29 +120,6 @@ fn pageLink(address: Str, title: Str, current: Str) -> H.Node {
 /// What a page's scripts do: mark, in its contents, the section being read,
 /// and reveal each code block's copy button.
 const SCRIPTS: Array[Str] = ["docs/tree.js", "docs/contents.js", "docs/copy.js"]
-
-/// The deepest heading the contents name.
-const CONTENTS_DEPTH: Int = 3
-const CONTENTS_TITLE: Str = "On this page"
-
-/// The page's sections beside it. They work as plain links; the script marks
-/// the one being read.
-fn contents(headings: &Array[Articles.Section]) -> H.Node {
-  H.aside().class("docs-toc").label(CONTENTS_TITLE).holding([
-      H.p().class("docs-toc-title").says(CONTENTS_TITLE),
-      H.ul().holding(sectionLinks(headings))
-    ])
-}
-
-/// The same sections above the page, folded, on a screen with no room beside it.
-fn foldedContents(headings: &Array[Articles.Section]) -> H.Node {
-  if headings.isEmpty() { return H.nothing() }
-  H.details().class("docs-toc-fold").holding([H.summary().says(CONTENTS_TITLE), H.ul().holding(sectionLinks(headings))])
-}
-
-fn sectionLinks(headings: &Array[Articles.Section]) -> Array[H.Node] {
-  headings.filter(|heading: Articles.Section| heading.level <= CONTENTS_DEPTH).map(|heading: Articles.Section| H.li().class("toc-level-" + show(heading.level)).holding([H.a().href("#" + heading.id).says(heading.title)]))
-}
 
 /// Links to the pages before and after this one.
 fn pager(around: (Option[Articles.Article], Option[Articles.Article])) -> H.Node {

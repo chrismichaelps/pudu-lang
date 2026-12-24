@@ -91,7 +91,11 @@ a.skip:focus {
 .shell {
   max-width: calc(var(--max) + 2 * var(--gutter));
   margin: 0 auto;
-  padding: 48px var(--gutter) 96px;
+  padding: 40px var(--gutter) var(--space-section);
+}
+/* A page whose opening holds everything it shows has nothing to set here. */
+.shell:empty {
+  display: none;
 }
 /* A page with a list beside it starts at the window’s edge. */
 .shell-reference {
@@ -111,7 +115,6 @@ a.skip:focus {
 }
 @media (max-width: 760px) {
   .shell {
-    padding-top: 30px;
-    padding-bottom: 64px;
+    padding-top: 28px;
   }
 }

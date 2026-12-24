@@ -2,6 +2,8 @@ module Constants
 
 export const SITE_NAME: Str = "Pudu"
 export const SITE_DESCRIPTION: Str = "Pudu is a statically typed programming language where a signature tells you what a function takes, what it gives back, whether it can fail, and whether it changes what it was given."
+export const BLOG_NAME: Str = "Pudu Blog"
+export const BLOG_DESCRIPTION: Str = "Releases, guides, and stories from the people who make Pudu and the ones who build with it."
 export const FAVICON_PATH: Str = "/favicon.ico"
 export const ICON_48_PATH: Str = "/assets/pudu-lang-icon-48.png"
 export const ICON_96_PATH: Str = "/assets/pudu-lang-icon-96.png"
@@ -14,6 +16,8 @@ export const TOUCH_ICON_PATH: Str = "/assets/apple-touch-icon.png"
 export const SOCIAL_IMAGE_PATH: Str = "/assets/pudu-lang-social.png"
 export const REPOSITORY_URL: Str = "https://github.com/chrismichaelps/pudu-lang/"
 export const SOCIAL_URL: Str = "https://x.com/pudulanguage"
+/// The library for machine learning in Pudu.
+export const PUDA_LIBRARY_URL: Str = "https://github.com/pudu-lang-puda/core"
 export const DONATION_URL: Str = "https://paypal.me/chrismperezsantiago"
 export const AUTHOR_NAME: Str = "Chris M. Pérez Santiago"
 export const AUTHOR_GITHUB_URL: Str = "https://github.com/chrismichaelps"

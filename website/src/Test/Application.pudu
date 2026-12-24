@@ -163,7 +163,7 @@ export fn main() -> Int {
       Test.that("a run is audited without the reader's address", audited),
       Test.that("the function refuses an oversized search too", dynamicTooLong.status.code == 400 && hasHeader(&dynamicTooLong, "X-Robots-Tag", "noindex")),
       Test.that("a listing page not yet published is the short-lived missing page", dynamicListingBeyond.status.code == 404 && hasHeader(&dynamicListingBeyond, "cache-control", DynamicWeb.MISSING_CACHE)),
-      Test.equals("the site answers every kind", &staticKinds, &11),
+      Test.equals("the site answers every kind", &staticKinds, &13),
       Test.equals("the function answers search, packages, and the playground", &dynamicKinds, &6),
       Test.equals("freshness follows whether GitHub contributed", &(DynamicApp.freshnessOf(&LivePackages.View{packages: Packages.empty(), live: true}), DynamicApp.freshnessOf(&LivePackages.View{packages: Packages.empty(), live: false})), &(Messages.Live, Messages.Snapshot)),
       Test.that("a missing page is the router's own", Answers.failed(&asked, &notFound).body == "missing /x" && Answers.failed(&asked, &notListed).status.code == 404),

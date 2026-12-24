@@ -18,6 +18,7 @@ import Function as Function
 import Seo as Seo
 import Service.Articles as Articles
 import Service.Assets as Assets
+import Service.Blog as Blog
 import Service.Catalog as Catalog
 import Service.Docs as Docs
 import Service.Documents as Documents
@@ -213,7 +214,8 @@ export fn main() -> Int {
   let origin = "https://pudu.example"
   let documentation = Result.unwrapOr(Docs.read("website/docs"), [])
   let published = Result.unwrapOr(Documents.read("."), [])
-  let articles = match Articles.publish(&documentation.concat(published), &Seo.linkable(&catalog, &examples)) {
+  let posts = Result.unwrapOr(Blog.read("website/blog"), [])
+  let articles = match Articles.publish(&documentation.concat(published).concat(posts), &Seo.linkable(&catalog, &examples)) {
     case Ok(value) => value
     case Err(findings) => {
       let _shown = Io.writeErrorLine(findings)
@@ -221,6 +223,10 @@ export fn main() -> Int {
     }
   }
   let docs = Docs.among(&articles)
+  let blog = match Blog.among(&posts, &articles) {
+    case Ok(value) => value
+    case Err(_) => { return 1 }
+  }
   let packages = match Packages.load("website/test/fixtures/packages") {
     case Ok(value) => value
     case Err(_) => { return 1 }
@@ -235,6 +241,7 @@ export fn main() -> Int {
     packages: packages,
     search: Search.index(&catalog.entries),
     docs: docs,
+    blog: blog,
     release: release,
     documents: articles,
     playground: Playground.using(&runsNothing, &examples, &Play.defaultLimits()),
@@ -287,6 +294,10 @@ export fn main() -> Int {
   let contributing = Web.render(&app, "/contributing")
   let security = Web.render(&app, "/security")
   let community = Web.render(&app, "/community")
+  let blogIndex = Web.render(&app, "/blog")
+  let blogCategory = Web.render(&app, "/blog/category/releases")
+  let blogPost = Web.render(&app, "/blog/meet-puda")
+  let blogFeed = Web.render(&app, "/blog/feed.xml")
   let privacy = Web.render(&app, "/privacy")
   let brand = Web.render(&app, "/brand")
   let packageCatalog = Web.render(&app, "/packages")
@@ -472,6 +483,12 @@ export fn main() -> Int {
       Test.that("security policy answers", security.status.code == 200),
       Test.that("security policy names what is in scope", security.body.contains("in scope")),
       Test.that("community page answers", community.status.code == 200),
+      Test.that("the community page leads to X, the blog, and PUDA", community.body.contains("href=\"/blog\"") && community.body.contains("href=\"https://x.com/pudulanguage\"") && community.body.contains("class=\"puda on-dark\"")),
+      Test.that("the blog answers with its front, a category, a post, and its feed", List.all(&[blogIndex, blogCategory, blogPost, blogFeed], |page: Http.Response| page.status.code == 200) && hasHeader(&blogFeed, "content-type", "application/rss+xml; charset=utf-8")),
+      Test.that("a category and a post that do not exist are 404", Web.render(&app, "/blog/category/gossip").status.code == 404 && Web.render(&app, "/blog/not-a-post").status.code == 404),
+      Test.that("the blog's pages are in the sitemap", sitemapHasAll(&sitemap, origin, &["/blog", "/blog/category/releases", "/blog/meet-puda"])),
+      Test.that("home shows the newest posts and PUDA", home.body.contains("href=\"/blog/pudu-0-1-5\"") && home.body.contains("class=\"puda on-dark\"")),
+      Test.that("every page names the blog's feed", about.body.contains("type=\"application/rss+xml\"")),
       Test.that("privacy page answers", privacy.status.code == 200),
       Test.that("brand page answers", brand.status.code == 200),
       Test.that("every published document is in the sitemap", sitemapHasAll(&sitemap, origin, &["/download", "/releases", "/conduct", "/contributing", "/security", "/community", "/privacy", "/brand"])),
@@ -517,7 +534,7 @@ export fn main() -> Int {
       Test.that("home offers a program to run in place", home.body.contains("data-run=\"/api/playground/run\"") && home.body.contains("id=\"try-source\"")),
       Test.that("home ends with the way to start", home.body.split("<section class=\"home-section start\">").length() == 2 && home.body.split("<section class=\"home-section start\">")[1].contains("Get started")),
       Test.that("home paints the program it opens with, and leaves packages to their own pages", home.body.contains("<span class=\"tok-keyword\">fn</span>") && !home.body.contains("/@alice/json-kit")),
-      Test.that("every pattern behind a dark opening is served as a picture", Motif.KINDS.map(|kind: Motif.MotifKind| Web.render(&app, "/assets/local/art/" + Motif.motifOf(kind).name + ".svg").status.code) == [200, 200]),
+      Test.that("every pattern behind a dark opening is served as a picture", Motif.KINDS.map(|kind: Motif.MotifKind| Web.render(&app, "/assets/local/art/" + Motif.motifOf(kind).name + ".svg").status.code) == Motif.KINDS.map(|_kind: Motif.MotifKind| 200) && Web.render(&app, "/assets/local/art/puda.svg").status.code == 200),
       Test.that("every section is named in the masthead, and the one being read is marked", community.body.contains("<a class=\"nav-entry\" href=\"/community\" aria-current=\"page\"><span>Community</span>") && home.body.contains("<a class=\"nav-entry\" href=\"/modules\"><span>API</span>") && !home.body.contains("aria-current=\"page\"")),
       Test.that("a page of a group opens with the group's bar, and marks itself in it", community.body.contains("class=\"section-bar\"") && about.body.contains("<a href=\"/about\" aria-current=\"page\">Overview</a>") && !home.body.contains("class=\"section-bar\"")),
       Test.that("the masthead links the packages", home.body.contains("href=\"/packages\"><span>Packages")),
