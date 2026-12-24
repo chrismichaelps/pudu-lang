@@ -22,4 +22,4 @@ build or desktop automation is required. Include PRs and pushes to dev/feature b
 
 ## Run concurrency (#1321)
 
-The workflow holds one concurrency group per pull request, so a new push cancels the run of the commit it replaces. Runs for `dev` and `main` keep their own group and are not cancelled.
+A newer push to a pull request replaces that pull request's run. Push runs are not cancelled.

@@ -7,7 +7,7 @@ tags: [changelog]
 
 ## Unreleased — A new push stops the runs it replaces (#1321)
 
-- The CI, desktop-webview and desktop-presentation workflows cancel the run of the commit a new push replaces, per pull request, and musl-runtime and website-linux per branch; `dev` and `main` runs keep their own group and are never cancelled by other branches.
+- For `ci`, `desktop-webview` and `desktop-presentation`, a newer push to a pull request replaces only that pull request's run; push runs are never cancelled. `musl-runtime` and `website-linux` replace the run of the same branch.
 
 ## Unreleased — Std reading and regex diagnostics (#1279)
 
