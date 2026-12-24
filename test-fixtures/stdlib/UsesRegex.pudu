@@ -2,7 +2,7 @@ module UsesRegex
 
 import Std.Option as Option
 import Std.Regex as Regex
-import Std.Regex {TooDeep, UnbalancedParen}
+import Std.Regex {TooDeep, UnbalancedParen, UnknownEscape}
 
 fn compiled(pattern: Str) -> Regex.Regex {
   match Regex.compile(pattern) {
@@ -314,6 +314,11 @@ fn main() -> Int {
   let numbers = Regex.findAll(&numRe, rows)
   if numbers.length() == 4000 && Regex.count(&numRe, rows) == 4000 && numbers[3998].text == "1999" && numbers[3999].text == "42" {
     held = held + 1
+  }
+
+  // An escape with no meaning is reported where its backslash is.
+  if let Err(UnknownEscape(3)) = Regex.compile("(a)\\1") {
+    if let Err(UnknownEscape(3)) = Regex.compile("a[b\\q]") { held = held + 1 }
   }
 
   held

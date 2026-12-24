@@ -9,6 +9,34 @@ tags: [changelog]
 
 - Std.Math answers every result that fits its type. No step on the way leaves the type: `pow`, `choose`, `powMod`, `isqrt`, `gcd`, `binaryGcd`, `digitCount` and the branchless functions each avoid an intermediate overflow. A result that does not fit still stops with E7005, except `branchlessAbs`, which wraps for the most negative value as documented. See [[Std Math]].
 - `isPrime` now asks for `Integer`. Below 3317044064679887385961981 it answers exactly with a strong probable prime test over the first thirteen primes, which covers every fixed-width integer up to 64 bits. Above the bound a strong Lucas test is also required, and the answer is not a proof. Trial division is no longer used. See [[Std Math]].
+## Unreleased — Std reading and regex diagnostics (#1279)
+
+- `Std.Time.fromRfc3339` accepts a fraction of a second and an offset, applies the offset and drops digits past the millisecond. Text with a space before or after the timestamp is refused, where it was accepted before; one space may stand in place of the `T`; `-00:00` reads as offset zero; `:60` seconds is accepted as the instant that follows the minute. `toRfc3339` still writes whole seconds, and the new `toRfc3339Millis` always writes three digits. See [[Std Time]] and [[Std Time Format]].
+- `Std.Regex` `UnknownEscape` carries the position of the backslash in the pattern. See [[Std Regex]].
+## Unreleased — Unchanged files keep their clean verdict (#1258)
+
+- A file that was clean before is answered from its stored verdict while nothing it was judged from has changed. The verdict covers the text of the file named on the command line whatever its extension, every other module reached, the search roots, and `pudu.toml` and `pudu.lock` in every directory above the file. Replay resolves every module name through the present search roots, so a new shadowing file is noticed.
+- `pudu check` and `pudu lint` use the verdict; a program with any diagnostic or finding, warnings included, is never recorded and is always produced fresh.
+- `PUDU_CACHE=off` disables the verdicts, and another compiler build reads none of them. See [[Compiler Verdict]].
+- Files without a clean verdict are compiled concurrently through [[Cli Judge]], with a bounded number at once. Each file's result prints as soon as it and every file before it are settled, so a long check shows progress and a failure on one file does not discard the output of the files before it. Output keeps the order the files were given.
+- A verdict is not used while the project has a diagnostic, and none is recorded when a project file changes during the work or when the file's path does not end in its module's name.
+## Unreleased — Header breaks and token characters checked in one step (#1287)
+
+- `Std.Http.Safe` searches a header name or value for carriage return, line feed and the zero character in one step, through `HEADER_BREAKS`, and refuses each the same way as before. See [[Std Http Safe]].
+- `Std.Http.Message` holds a token to one text of its characters, `TOKEN_CHARACTERS`, so `isToken` is one span test. Header names and request methods accept and refuse the same characters as before. See [[Std Http Message]].
+- The `UsesGuard` fixture gains header cases for breaks at each position, allowed spaces and multi-byte characters, empty names and values, token characters, and refused separators. See [[Uses Guard]]. refs #1287
+## Unreleased — Route tree dispatch (#1285)
+
+- Routes are arranged once as a tree keyed by the pieces of their patterns. `Route.dispatching` returns the handler that answers from it, `handlerOf` in the server uses it, and `Route.dispatch` answers one request through the same tree. A request reads only the pieces of its own path; the order routes are written still decides which one answers, and a path found only under another method is a wrong method. See [[Std Http Server Route]] and [[Std Http Server]]. refs #1285
+## Unreleased — Release 0.1.5 (#1250)
+
+- The compiler and the test package are 0.1.5.
+- `packages/pudu/v0.1/release-notes/0.1.5.md` records the release.
+- The download page offers the 0.1.5 pre-release archives and checksums, and the site was built with 0.1.5 and its musl runtime pack and deployed to https://www.pudu-lang.org.
+- The README, the website version copy and the API catalogue name 0.1.5.
+- The release branch carries main's 0.1.4 release edits, native playground runs (#1129) and package catalogue dependencies (#1131) back into dev's history.
+- The website library page gains a Native systems section for the layered systems modules (Std.Os, Std.C, Std.Posix and the platform families beneath them), so every library module has a section.
+- The website suite expects the larger List module: its List-module search checks now expect 107 `Std.List` declarations.
 
 ## Unreleased — Documentation examples rewritten
 
@@ -336,6 +364,8 @@ tags: [changelog]
 - `PUDU_PLAYGROUND_NATIVE` (`on`/`off`, default `off`) decides whether the site offers the native control; wrong values fail startup beside the other wrong settings. [[website Config]] · [[website View Playground]]
 - `deploy/playground-runner.Dockerfile` carries a C compiler so the bubblewrap runner can honour the mode. website playground suite
 - Merged as #1130 and deployed to production on 2026-12-05; the deployment's function is `confined` and leaves `PUDU_PLAYGROUND_NATIVE` off, so the live site carries the code without offering the control. Playground Native Runs
+- `deploy/playground-runner.Dockerfile` carries a C compiler so the bubblewrap runner can honour the mode. [[website playground suite]]
+- Merged as #1130 and deployed to production on 2026-12-05; the deployment's function is `confined` and leaves `PUDU_PLAYGROUND_NATIVE` off, so the live site carries the code without offering the control. [[Playground Native Runs]]
 
 ## 2026-12-05 — Package catalogues install their dependencies
 
