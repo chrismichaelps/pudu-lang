@@ -10,9 +10,9 @@ tags: [changelog]
 - An option is disabled by a `/` after its first dash: `-/-out x`, `-/-out=x`, `-/o x`, `-/ox`, `-/abc`. The slash applies to every flag in a cluster. A disabled option is read and checked as if enabled, consumes the same arguments, and records nothing. A disabled required option is still missing, and a disabled repetition leaves the other occurrences. After `--`, and as an option's value, `-/x` is ordinary text. See [[Std Args]].
 - `--name=value` on an option that takes no value is refused with the new `ArgsError` variant `UnwantedValue(Str)`. Before, the value was discarded and the option was set. refs #1254
 - `pudu check`, `pudu lint` and `pudu fmt` read their options through [[Cli Options]]; `-/-name` switches a long option off and still checks its name and value. `pudu fmt` accepts `--check` and `--stdout` after a path and refuses both together. refs #1254
-- `pudu fmt` exits with a failure when a file could not be read as Pudu and leaves that file as it was; it replaces a file by renaming a finished copy into place ([[Cli Replace]]). refs #1259
+- `pudu fmt` reports a file that cannot be read or decoded, still formats the other files, exits with status 1, and leaves that file as it was; it replaces a file by renaming a finished copy into place ([[Cli Replace]]). refs #1259
 - File replacement keeps the file's whole permission set, and a symbolic link stays a link while the file it names is replaced. A file that may not be written is refused before a copy is made, and other hard links keep the old text. [[Cli Replace]]
-- `pudu fmt` reports a file that cannot be read or decoded, still formats the other files, and exits with status 1.
+- The [[Format Command Gate]] runs in CI and checks that `pudu fmt` refuses a file it cannot read without changing it, formats the other files, and holds a switched-off option to its name.
 
 ## Unreleased — Std reading and regex diagnostics (#1279)
 

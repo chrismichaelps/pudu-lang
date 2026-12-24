@@ -361,6 +361,8 @@ jobs:
       # Everything a new project's own README tells somebody to run, run in a
       # project made outside this checkout — where the standard library is not
       # sitting beside the compiler's sources.
+      - name: Verify pudu fmt keeps the files it cannot read
+        run: node test/format-command.mjs "$PUDU"
       - name: Verify a new project works from the moment it is made
         run: node test/scaffold.mjs "$PUDU"
       # A module gaining an export gains no test with it, so the untested part

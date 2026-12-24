@@ -75,7 +75,7 @@ remain enforced after integration; preserve every existing workflow step. See [[
 One `build` job restores the cabal store (keyed by the cabal files) and the
 build tree (keyed by commit, restored from the branch's or dev's latest),
 compiles once with `-Werror` (the flag changes no generated code, so those are the binaries every job runs), and uploads the compiler and the test binary as one
-archive so their execute bits survive. Every other job downloads it. The build job's `Verify canonical owners and method providers` step includes `test/qualified-variants.mjs`, and its `Verify the compiler ships only the Std namespace` step runs `node test/shipped-namespaces.mjs "$PUDU"`.
+archive so their execute bits survive. Every other job downloads it. The build job's `Verify canonical owners and method providers` step includes `test/qualified-variants.mjs`, and its `Verify the compiler ships only the Std namespace` step runs `node test/shipped-namespaces.mjs "$PUDU"`. The `runtime` job's `Verify pudu fmt keeps the files it cannot read` step runs [[Format Command Gate]].
 
 Resolved Grill Log: every step that ran before runs once, unchanged except
 that `cabal run pudu` is the built compiler; a run takes as long as its
