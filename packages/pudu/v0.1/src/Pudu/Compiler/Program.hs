@@ -13,6 +13,7 @@ module Pudu.Compiler.Program
   , programDocs
   , rootCompileResult
   , sourceRootFor
+  , modulePath
   ) where
 
 import Control.Monad (foldM)

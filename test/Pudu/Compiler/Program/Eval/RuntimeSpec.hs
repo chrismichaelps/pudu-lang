@@ -343,7 +343,7 @@ testRuntimeEvaluation = do
         the clock are asked only what holds of any reading. -}
     , counterexample
         "every time operation answers for a stated moment"
-        (moments === Just "41")
+        (moments === Just "46")
     {-| Every export of the parser module, on text it accepts and text it
         refuses. A parser is only worth its name if it also refuses, and
         `run` insists the whole text is consumed, so one that stopped early is

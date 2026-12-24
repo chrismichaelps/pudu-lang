@@ -20,7 +20,7 @@ Imports:
 - `import Std.Regex as Regex`
 - `import Std.Regex {TooDeep, UnbalancedParen}`
 
-Cases 34 to 36 cover `Regex.findAll` and `Regex.count`: empty matches advance one character, captures and offsets are reported per match on a non-ASCII subject, and 4,000 matches agree between `findAll` and `count`. The fixture totals 36 cases.
+Cases 34 to 36 cover `Regex.findAll` and `Regex.count`: empty matches advance one character, captures and offsets are reported per match on a non-ASCII subject, and 4,000 matches agree between `findAll` and `count`. Case 37 checks that an escape with no meaning reports the position of its backslash, outside and inside a class. The fixture totals 37 cases.
 
 ## Grill Log
 
