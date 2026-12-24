@@ -17,8 +17,9 @@
 #     files: under `bwrap` the program gets fresh user, network, process, IPC,
 #     and host-name namespaces, a read-only view of the system, a private /tmp,
 #     and an environment holding only what is set below;
-#   * grow without bound: the runtime's heap is capped with GHCRTS, and CPU
-#     time, file size, open files, and processes are capped with ulimit;
+#   * grow without bound: the runtime's heap is capped with GHCRTS, a built
+#     program's address space, CPU time, file size, open files, and processes
+#     with ulimit, and the private directories by their size;
 #   * outlive the runner's decision to stop it: this script `exec`s, so the
 #     runner's signal reaches bubblewrap itself, and `--die-with-parent` takes
 #     everything inside down with it.
@@ -44,6 +45,9 @@
 set -euo pipefail
 
 readonly REFUSED=125
+
+# How much each private directory inside the namespaces may hold.
+readonly SCRATCH_BYTES=67108864
 
 refuse() {
   echo "sandbox: $*" >&2
@@ -117,7 +121,10 @@ case "$isolation" in
       # The build and the run share one namespace: the binary the compiler
       # writes is executed here, still without network, users, or anything the
       # binds do not show it. The exec keeps the runner's signal reaching the
-      # program through bubblewrap. A missing C compiler is a host gap, not
+      # program through bubblewrap. Both work on a copy of the source in memory,
+      # so nothing they write reaches the host. GHCRTS bounds only the
+      # compiler's heap, so the built program runs under an address-space
+      # bound, which each process it starts has for itself. A missing C compiler is a host gap, not
       # isolation failing, so it answers as its own message rather than 125.
       exec bwrap \
         --unshare-all \
@@ -125,8 +132,9 @@ case "$isolation" in
         --new-session \
         --clearenv \
         "${binds[@]}" \
-        --bind "$workdir" /work \
-        --tmpfs /tmp \
+        --ro-bind "$workdir" /source \
+        --size "$SCRATCH_BYTES" --tmpfs /work \
+        --size "$SCRATCH_BYTES" --tmpfs /tmp \
         --proc /proc \
         --dev /dev \
         --chdir /work \
@@ -139,9 +147,11 @@ case "$isolation" in
         --setenv GHCRTS "$heap" \
         /bin/sh -eu -c '
           command -v cc >/dev/null 2>&1 || { echo "sandbox: this runner carries no C compiler, so it cannot build a native program" >&2; exit 1; }
+          cp -R /source/. /work
           "$1" build --native -o pudu-native-run "$2" || exit $?
+          ulimit -v "$3"
           exec ./pudu-native-run
-        ' sh "$compiler" "$program"
+        ' sh "$compiler" "$program" "$((memory_mb * 1024))"
     fi
     exec bwrap \
       --unshare-all \
@@ -150,7 +160,7 @@ case "$isolation" in
       --clearenv \
       "${binds[@]}" \
       --bind "$workdir" /work \
-      --tmpfs /tmp \
+      --size "$SCRATCH_BYTES" --tmpfs /tmp \
       --proc /proc \
       --dev /dev \
       --chdir /work \

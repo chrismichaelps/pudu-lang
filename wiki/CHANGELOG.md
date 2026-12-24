@@ -5,6 +5,13 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Native playground runs are refused when off and bounded when on (#1294)
+
+- A native run is refused when the playground does not offer native runs (`PUDU_PLAYGROUND_NATIVE` off): the service refuses it before the runner, and the runner refuses it again with `Sandbox.NATIVE_OFF_REASON`. See [[website Service Playground]] and [[website Service Playground Sandbox]].
+- A native run copies the read-only source into an in-memory work directory of 64 MiB, and `/tmp` has the same bound, so nothing it writes reaches the host. See [[website playground sandbox]].
+- The built program runs under an address-space bound equal to the memory setting, because the interpreter's heap option does not apply to it. The bound is per process; a total needs the container's own memory limit. See [[website playground sandbox]].
+- [[Playground Test]] gains assertions for the native refusals at the service and the sandbox.
+
 ## Unreleased — Std reading and regex diagnostics (#1279)
 
 - `Std.Time.fromRfc3339` accepts a fraction of a second and an offset, applies the offset and drops digits past the millisecond. Text with a space before or after the timestamp is refused, where it was accepted before; one space may stand in place of the `T`; `-00:00` reads as offset zero; `:60` seconds is accepted as the instant that follows the minute. `toRfc3339` still writes whole seconds, and the new `toRfc3339Millis` always writes three digits. See [[Std Time]] and [[Std Time Format]].

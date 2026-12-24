@@ -46,8 +46,9 @@ export fn execute(runner: &Runner, submission: Play.Submission, client: Str) -> 
 ///
 /// `nativeOffered` is configuration's word that this playground's runner
 /// compiles programs to machine code: it offers the native control in the
-/// view. It never makes a native run happen where the sandbox cannot isolate
-/// one — the sandbox refuses those regardless.
+/// view, and without it a native run is refused before it reaches the runner.
+/// It never makes a native run happen where the sandbox cannot isolate one —
+/// the sandbox refuses those regardless.
 export type Playground = {
   runner: Runner,
   examples: Examples.Examples,
@@ -186,13 +187,19 @@ export fn sandboxOf(settings: &Config.Playground) -> Sandbox.Settings {
     library: settings.library,
     workspace: settings.workspace,
     isolation: settings.isolation,
-    memoryMegabytes: settings.memoryMegabytes
+    memoryMegabytes: settings.memoryMegabytes,
+    nativeOffered: settings.nativeOffered
   }
 }
 
 /// Run or format what a reader submitted, or say why it was not.
 export fn run(playground: &Playground, source: Str, action: Play.Action, client: Str) -> Play.Outcome {
   if !playground.enabled { return execute(&playground.runner, Play.Submission{source: "", moduleName: "", action: action}, client) }
+  let refused = match action {
+    case Play.Native => !playground.nativeOffered
+    case _ => false
+  }
+  if refused { return Play.Refused(Sandbox.NATIVE_OFF_REASON) }
   match Play.accept(source, action, &playground.limits) {
     case Err(reason) => Play.Refused(reason)
     case Ok(submission) => execute(&playground.runner, submission, client)

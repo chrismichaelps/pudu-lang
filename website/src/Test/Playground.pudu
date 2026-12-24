@@ -175,6 +175,13 @@ fn sameOutcome(left: &Play.Outcome, right: &Option[Play.Outcome]) -> Bool {
   }
 }
 
+fn refusalOf(outcome: &Play.Outcome) -> Str {
+  match outcome {
+    case Play.Refused(reason) => reason
+    case _other => ""
+  }
+}
+
 fn isRefused(outcome: &Play.Outcome) -> Bool {
   match outcome {
     case Play.Refused(_) => true
@@ -329,7 +336,8 @@ export fn main() -> Int {
     library: "packages/pudu/v0.1/lib",
     workspace: "",
     isolation: "none",
-    memoryMegabytes: 256
+    memoryMegabytes: 256,
+    nativeOffered: true
   }
   let hello = Sandbox.run(&sandbox, &Result.unwrapOr(Play.accept(HELLO, Play.Run, &limits), submission), &limits)
   let flood = Sandbox.run(
@@ -345,14 +353,14 @@ export fn main() -> Int {
   let refusing = Sandbox.run(&Sandbox.Settings{..sandbox, isolation: "bwrap-missing"}, &submission, &limits)
   let native = Result.unwrapOr(Play.accept(HELLO, Play.Native, &limits), submission)
   let refusedNative = Sandbox.run(&sandbox, &native, &limits)
+  let nativeOffHere = Sandbox.run(&Sandbox.Settings{..sandbox, isolation: "bwrap", nativeOffered: false}, &native, &limits)
+  let nativeOffService = Playground.run(&playground, HELLO, Play.Native, "")
+  let nativeOnService = Playground.run(&nativePlayground, HELLO, Play.Native, "")
   let nativeSpelling = match Play.actionFrom("native") {
     case Some(action) => Play.actionName(&action)
     case None => ""
   }
-  let nativeRefusal = match refusedNative {
-    case Play.Refused(reason) => reason
-    case _other => ""
-  }
+  let nativeRefusal = refusalOf(&refusedNative)
 
   let suite = Test.suite("playground", &[
       Test.that("a program is accepted after its comments", Result.isOk(&accepted) && submission.moduleName == "Demo.Shapes"),
@@ -419,6 +427,9 @@ export fn main() -> Int {
       Test.that("a sandbox that cannot isolate runs nothing", isUnavailable(&refusing)),
       Test.that("the native action is spelled native in a form and on the wire", nativeSpelling == "native" && Play.actionName(&Play.Native) == "native"),
       Test.that("a native run without namespaces is refused, not run", isRefused(&refusedNative) && nativeRefusal.contains("bubblewrap")),
+      Test.that("a runner that offers no native runs refuses one", refusalOf(&nativeOffHere) == Sandbox.NATIVE_OFF_REASON),
+      Test.that("a playground that offers no native runs refuses one", refusalOf(&nativeOffService) == Sandbox.NATIVE_OFF_REASON),
+      Test.that("a playground that offers native runs passes one on", !isRefused(&nativeOnService)),
       Test.that("the API formats a program when asked", apiFormat.status.code == 200 && apiFormat.body.contains("\"outcome\"")),
       Test.that("an editor's question is answered", asked.status.code == 200 && asked.body.contains("hover in Main")),
       Test.that("a question the playground does not pass on is refused", askedUnknown.status.code == 422 && askedUnknown.body.contains("signatureHelp")),
