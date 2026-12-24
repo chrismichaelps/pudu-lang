@@ -5,6 +5,9 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Route tree dispatch (#1285)
+
+- Routes are arranged once as a tree keyed by the pieces of their patterns. `Route.dispatching` returns the handler that answers from it, `handlerOf` in the server uses it, and `Route.dispatch` answers one request through the same tree. A request reads only the pieces of its own path; the order routes are written still decides which one answers, and a path found only under another method is a wrong method. See [[Std Http Server Route]] and [[Std Http Server]]. refs #1285
 ## Unreleased — Release 0.1.5 (#1250)
 
 - The compiler and the test package are 0.1.5.
