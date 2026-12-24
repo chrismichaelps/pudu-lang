@@ -9,12 +9,15 @@ aliases: [website Service Playground Sandbox]
 
 Places each program in its own directory, runs `sandbox.sh` with arguments only, reads both streams with an output bound, stops on overflow or deadline, and removes the directory. The library's resolved directory is removed from every place a diagnostic names.
 
+A `Native` submission is refused here before the sandbox starts unless the settings isolate with bubblewrap: a native binary performs real system calls, and only bubblewrap's namespaces confine machine code — the interpreter runtime's refusals do not travel with it. Under bwrap the sandbox asks for the action `run-native`, which builds and runs the binary inside one namespace.
+
 Resolved Grill Log: the sandbox exit status 125 means isolation was impossible and is reported as unavailable, never as the reader's failure.
 
 ## Grill Log
 
 - **Q:** How is exit status 125 reported? **A:** As unavailable, because it means isolation was impossible, never as the reader's failure.
 - **Q:** Does a run keep its files after it finishes? **A:** No; the program's directory is removed, and the library's resolved directory is removed from every diagnostic.
+- **Q/A (#1129):** the native guard lives in the sandbox rather than the shell script because the runner owes the reader a sentence about what was refused and why; the script repeats it as defense in depth for callers that bypass this module.
 
 ## Referenced by
 

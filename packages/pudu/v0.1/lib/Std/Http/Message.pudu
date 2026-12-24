@@ -385,20 +385,13 @@ fn parseHeaders(lines: &Array[Str]) -> Result[Array[(Str, Str)], MessageError] {
   Ok(out)
 }
 
-/// The punctuation a header name may hold beside letters and digits.
-const TOKEN_PUNCTUATION: Set[Char] = setOf(['!', '#', '$', '%', '&', '\'', '*', '+', '-', '.', '^', '_', '`', '|', '~'])
+/// The characters a token may hold: letters, digits, and the punctuation the
+/// protocol leaves to names.
+const TOKEN_CHARACTERS: Str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$%&'*+-.^_`|~"
 
-/// Whether a name is a token: at least one character, each a letter, a digit,
-/// or one of the punctuation marks a name may hold.
-fn isToken(name: Str) -> Bool {
-  if name.isEmpty() { return false }
-  for character in name.chars() {
-    let alphanumeric = (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z')
-      || (character >= '0' && character <= '9')
-    if !alphanumeric && !TOKEN_PUNCTUATION.contains(character) { return false }
-  }
-  true
-}
+/// Whether a name is a token: at least one character, and each one a token may
+/// hold.
+fn isToken(name: Str) -> Bool { !name.isEmpty() && name.spanOf(TOKEN_CHARACTERS) == name.length() }
 
 fn min(left: Int, right: Int) -> Int { if left < right { left } else { right } }
 

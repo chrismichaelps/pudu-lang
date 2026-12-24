@@ -10,7 +10,6 @@ import Std.Http.Safe as Safe
 import Std.Http.Server.Reply as Reply
 import Std.Http.Server.Reply {text}
 import Std.Http.Server.Route as Route
-import Std.Http.Server.Route {dispatch}
 import Std.Io as Io
 import Std.Net as Net
 import Std.Net.Read as Read
@@ -67,10 +66,8 @@ export fn server(base: &Route.Router) -> Server {
 /// request, and rebuilding it on each one would put the whole of the server's
 /// configuration inside its hot path.
 export fn handlerOf(target: &Server) -> Route.Handler {
-  let routed = target.router
-  var next: Route.Handler = fn(request: Route.Request) -> Http.Response {
-    contained(fn(asked: Route.Request) -> Http.Response { dispatch(&routed, asked) }, request)
-  }
+  let routed = Route.dispatching(&target.router)
+  var next: Route.Handler = fn(request: Route.Request) -> Http.Response { contained(routed, request) }
   var index = target.middleware.length() - 1
   while index >= 0 {
     let outer = target.middleware[index]
