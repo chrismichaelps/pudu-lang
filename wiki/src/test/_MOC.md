@@ -230,6 +230,7 @@ Compiler, evaluator, and harness test modules.
 - [[Lsp Scheduler Spec]]
 - [[Lsp Server Spec]]
 - [[Package Spec]]
+- [[Package Scale Spec]]
 - [[Repl Answer Spec]]
 - [[Repl Session Command Spec]]
 - [[Repl Session Common]]

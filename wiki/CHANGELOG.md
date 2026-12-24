@@ -5,6 +5,21 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Package installs that scale and hold the lock (#1307)
+
+- A lock that satisfies the manifest installs the locked commits directly: a cached commit starts no git process, and an uncached one is fetched as a single commit without history. See [[architecture/PACKAGES]].
+- Releases are listed only when the lock does not decide the version.
+- `git ls-remote` runs before a fetch, and a repository whose tags are unchanged is not fetched.
+- A deleted tag still installs from a lock while the locked commit exists.
+- Processes sharing the cache take turns per repository.
+- Checkouts under `cache/trees/` hold the commit's exact bytes.
+- A lock checksum that no longer matches stops the install, with or without `--locked`; an update records it anew.
+- `pudu release` refuses dependencies named by repository or path, naming each one.
+- A failed choice returns to the latest package that took part in the conflict.
+- Path dependencies that share a third dependency are one package, and a cycle of path dependencies is reported with its members.
+- A requirement that a locked release does not meet makes the install look for newer releases.
+- Measured against local repositories: 100 packages install into an empty cache in 5.0 s (12.6 s before), an unchanged project in 0.08 s (2.7 s before), and a conflict beside five unrelated packages of twenty releases is reported in 0.4 s (45 s before).
+
 ## Unreleased — Std reading and regex diagnostics (#1279)
 
 - `Std.Time.fromRfc3339` accepts a fraction of a second and an offset, applies the offset and drops digits past the millisecond. Text with a space before or after the timestamp is refused, where it was accepted before; one space may stand in place of the `T`; `-00:00` reads as offset zero; `:60` seconds is accepted as the instant that follows the minute. `toRfc3339` still writes whole seconds, and the new `toRfc3339Millis` always writes three digits. See [[Std Time]] and [[Std Time Format]].

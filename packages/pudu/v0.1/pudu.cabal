@@ -204,6 +204,7 @@ library
     Pudu.Package.Concurrent
     Pudu.Package.Credentials
     Pudu.Package.Digest
+    Pudu.Package.Expand
     Pudu.Package.Git
     Pudu.Package.GitHubIndex
     Pudu.Package.Http
