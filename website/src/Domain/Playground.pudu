@@ -5,12 +5,19 @@ import Std.Char as Chars
 import Std.Option as Option
 
 /// What a reader asked the playground to do with a program.
+///
+/// `Native` asks for the program compiled to machine code. It is offered only
+/// where the playground isolates programs with bubblewrap, because a native
+/// binary performs real system calls and the interpreter runtime's refusals do
+/// not travel with it; a host that cannot honour it refuses in place of
+/// running one unisolated.
 export type Action
   = Run
   | Format
+  | Native
 
 /// The spelling of each action in a form and on the wire.
-const ACTIONS: Map[Str, Action] = mapOf([("run", Run), ("format", Format)])
+const ACTIONS: Map[Str, Action] = mapOf([("run", Run), ("format", Format), ("native", Native)])
 
 /// A program a reader asked to run or format, and the module it declares.
 ///
@@ -91,6 +98,7 @@ export fn actionName(action: &Action) -> Str {
   match action {
     case Run => "run"
     case Format => "format"
+    case Native => "native"
   }
 }
 
