@@ -5,6 +5,10 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Std reading and regex diagnostics (#1279)
+
+- `Std.Time.fromRfc3339` accepts a fraction of a second and an offset, applies the offset and drops digits past the millisecond. Text with a space before or after the timestamp is refused, where it was accepted before; one space may stand in place of the `T`; `-00:00` reads as offset zero; `:60` seconds is accepted as the instant that follows the minute. `toRfc3339` still writes whole seconds, and the new `toRfc3339Millis` always writes three digits. See [[Std Time]] and [[Std Time Format]].
+- `Std.Regex` `UnknownEscape` carries the position of the backslash in the pattern. See [[Std Regex]].
 ## Unreleased — Unchanged files keep their clean verdict (#1258)
 
 - A file that was clean before is answered from its stored verdict while nothing it was judged from has changed. The verdict covers the text of the file named on the command line whatever its extension, every other module reached, the search roots, and `pudu.toml` and `pudu.lock` in every directory above the file. Replay resolves every module name through the present search roots, so a new shadowing file is noticed.
