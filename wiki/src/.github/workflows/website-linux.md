@@ -18,3 +18,7 @@ authenticated preview deployment.
 Resolved Grill Log: remote Linux construction replaces an unavailable local build host; the
 artifact is architecture-specific, expires after one day, and cannot bypass local route/browser
 validation or the Vercel preview gate.
+
+## Run concurrency (#1321)
+
+The workflow holds one concurrency group per branch, so a new push to a branch cancels the run of the commit it replaces. Runs on `dev` and `main` keep their own group per branch and are not cancelled by other branches.

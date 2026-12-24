@@ -21,3 +21,7 @@ because artifact extraction preserves bytes but not executable mode bits.
 Resolved Grill Log: the artifact is accepted only after its actual loader dependencies, packaged
 Lambda path, direct packaged-library selection, and behavior are checked on both the build libc and
 the Lambda-compatible host with a Vercel-like host library search path.
+
+## Run concurrency (#1321)
+
+The workflow holds one concurrency group per branch, so a new push to a branch cancels the run of the commit it replaces. Runs on `dev` and `main` keep their own group per branch and are not cancelled by other branches.

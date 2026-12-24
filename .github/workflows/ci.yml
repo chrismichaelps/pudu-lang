@@ -13,6 +13,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request replaces the run of the commit before it; any
+# other run keeps its own group and is not stopped.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 # The compiler is built once, with a cache of the dependency store and of the
 # build tree, and every other job runs the binaries that build produced. The
 # suite runs as parallel shards of one test binary, and the gates as parallel
