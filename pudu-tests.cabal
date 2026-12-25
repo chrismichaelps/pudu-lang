@@ -49,6 +49,8 @@ test-suite pudu-test
     Pudu.PackageSpec
     Pudu.Cli.JudgeSpec
     Pudu.Cli.LintSpec
+    Pudu.Cli.OptionsSpec
+    Pudu.Cli.ReplaceSpec
     Pudu.LintSpec
     Pudu.DecimalLiteralSpec
     Pudu.VersionSpec
@@ -235,6 +237,7 @@ test-suite pudu-test
     Pudu.Eval.MutexSpec
     Pudu.Eval.TextViewSpec
     Pudu.Eval.EnginePauseSpec
+    Pudu.Eval.BodyScopeSpec
     Pudu.Eval.VmCoverageSpec
     Pudu.Eval.VmResidencySpec
     Pudu.Eval.VmDifferentialSpec

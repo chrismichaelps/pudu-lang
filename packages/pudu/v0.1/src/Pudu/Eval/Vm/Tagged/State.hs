@@ -7,6 +7,8 @@ module Pudu.Eval.Vm.Tagged.State
   , Emitted
   , Emitter (..)
   , Layout
+  , Inlined (..)
+  , Reached (..)
   , SelfCall (..)
   , TState (..)
   , TaggedConst (..)
@@ -94,16 +96,24 @@ data TState = TState
   , tBorrowed :: !(Set Word16)
   , tPinned :: !(Set Word16)
   , tChecks :: !(Map Int (IntegerKind, CheckedOperation))
-  , tInlined :: ![(Text, Maybe Span)]
+  , tInlined :: ![Inlined]
   , tSelf :: !(Maybe SelfCall)
   , tCallSites :: ![CallSite]
   }
+
+{-| A called name a plan lowered in place: the span of the body it found, and
+    the names that body was found to call, read where the body was declared. -}
+data Inlined = Inlined !Reached !(Maybe Span) ![Inlined]
+
+-- | How a called body was reached: by a name in scope, or by a method's key.
+data Reached = ByName !Text | ByMethod !Text
 
 {-| The function a region is the body of: calls to its name run the region
     again in a new frame. `selfShared` are the registers every frame holds
     the same constant in; a call copies them into the new frame. -}
 data SelfCall = SelfCall
   { selfName :: !Text
+  , selfBody :: !Span
   , selfParams :: ![TaggedKind]
   , selfResult :: !TaggedKind
   , selfShared :: ![Word16]
@@ -133,7 +143,7 @@ data TaggedRegion = TaggedRegion
   , trNeedsArena :: !Bool
   , trChecks :: !(Map Int (IntegerKind, CheckedOperation))
     -- | Each called name the plan inlined, with the body it found there.
-  , trInlined :: ![(Text, Maybe Span)]
+  , trInlined :: ![Inlined]
     -- | A function body's answer kind, read from register 0; a loop has none.
   , trResult :: !(Maybe TaggedKind)
   }

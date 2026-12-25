@@ -65,9 +65,14 @@ Compiler warnings are named by `compilerRules`, a const table from warning code 
 
 - **Q:** Name `W3004` for lint output? **A:** `discarded-value`. _Rationale:_ it states the finding
   without implying the value was a collection, which `W3002` already names.
+
+## Options switched off (#1254)
+
+The options are read through [[Cli Options]], so `-/-name` switches a long option off and still checks its name and value. `--fix` persists through [[Cli Replace]]. Resolved Grill Log: an option kept for later is validated when it is written, so an error cannot wait until it is switched on.
+
 ## Referenced by
 
-[[Pudu CLI]] · [[Pudu Lint]] · [[Pudu CLI Lint Spec]] · [[Repository Gates]]
+[[Pudu CLI]] · [[Pudu Lint]] · [[Pudu CLI Lint Spec]] · [[Repository Gates]] · [[Cli Options]] · [[Cli Replace]]
 
 ## Clean verdicts (#1258)
 

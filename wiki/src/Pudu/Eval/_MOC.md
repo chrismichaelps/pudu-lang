@@ -95,6 +95,7 @@ Dependency direction: Builtin Definition → Value → Env → Operator/Match/Ar
 - [[Eval Loop Step]] · [[Eval Loop Step Tests]] — strict unboxed region outcomes, structured refusal/transfer and scratch cleanup.
 - [[Eval Vm Coverage Tests]] — each program run with the register VMs on and with `PUDU_VM=off`, values and diagnostics compared.
 - [[Test Eval Engine Pause]] — counted and patient runs agree, and a timeout or stop word ends endless runs without pausing other threads (#1325).
+- [[Test Eval Body Scope]] — a called body reads its names in the scope that declares it, with the VM on and off (#1353).
 - [[Eval Vm Residency Tests]] — every corpus loop runs inside a register VM; shapes that do not are listed in `knownGaps` (#1212).
 - [[Eval Loop Unboxed]] — machine-word integer fast path for proven kernel regions, exact refusal parity with the boxed kernel.
 

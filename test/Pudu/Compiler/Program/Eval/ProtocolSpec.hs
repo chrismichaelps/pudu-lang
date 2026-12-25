@@ -405,7 +405,7 @@ testProtocolEvaluation = do
         reading it as an option takes that away. -}
     , counterexample
         "a command line's long, short, joined, clustered, and ended forms all read"
-        (commandLines === Just "20")
+        (commandLines === Just "26")
     {-| A configuration file, in the shapes the format actually holds: every
         base a whole number is written in, a fractional one kept as its text
         rather than rounded into a binary float, sections and repeated
