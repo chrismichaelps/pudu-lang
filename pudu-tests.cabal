@@ -264,6 +264,7 @@ test-suite pudu-test
     Pudu.Type.Check.FunctionGenericSpec
     Pudu.Type.Check.TraitSpec
     Pudu.Type.Check.BitwiseSpec
+    Pudu.Type.Check.MemberSpec
     Pudu.Type.Check.SystemSpec
     Pudu.Type.Check.OwnershipSpec
     Pudu.Type.Check.ImportSpec

@@ -51,6 +51,7 @@ import Pudu.Type.Check.PrimitiveSpec
   , testTextMethods
   )
 import Pudu.Type.Check.BitwiseSpec (bitwiseProperties)
+import Pudu.Type.Check.MemberSpec (memberProperties)
 import Pudu.Type.Check.SystemSpec
   ( testAsync
   , testComptime
@@ -153,3 +154,4 @@ typeProperties =
   ]
     <> neverProperties
     <> bitwiseProperties
+    <> memberProperties
