@@ -24,6 +24,9 @@ data CoreKernelName
   | KernelBufferPairFits
   | KernelBufferCompare
   | KernelBufferCopy
+  {-| Each byte combined with the key's byte at the same place, the key repeating. -}
+  | KernelBytesXor
+  | KernelBytesJoin
   {-| The word index of the needle, or -1. -}
   | KernelBufferScan
   | KernelColumnSumU64

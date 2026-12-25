@@ -93,6 +93,8 @@ kernelEntry name = case name of
   KernelBufferPairFits -> plain "pudu_buffer_pair_fits"
   KernelBufferCompare -> plain "pudu_buffer_compare"
   KernelBufferCopy -> plain "pudu_buffer_copy"
+  KernelBytesXor -> plain "pudu_bytes_xor"
+  KernelBytesJoin -> plain "pudu_bytes_join"
   KernelBufferScan -> plain "pudu_buffer_scan"
   KernelColumnSumU64 -> plain "pudu_column_sum_u64"
   KernelColumnAny -> plain "pudu_column_any"

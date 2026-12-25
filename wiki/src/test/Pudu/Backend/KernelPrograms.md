@@ -39,6 +39,7 @@ writer fields through a first-class builtin, including caller blame.
 
 - **Q:** Why are the kernel outputs handwritten? **A:** The buffer, column and kernel results are computed by hand, so a shared mistake in the kernel cannot pass the check.
 - **Q:** Why are library programs kept separate from success programs? **A:** Library calls depend on the linked code, so their failures are reported apart from the kernel's own results.
+- **Q:** What does the new join and xor program cover? **A:** A key shorter than the input, an input longer than the key, an empty key, an empty input, and joining empty parts. The output is checked against the interpreter. (2026-12-25, refs #1365).
 
 ## Referenced by
 

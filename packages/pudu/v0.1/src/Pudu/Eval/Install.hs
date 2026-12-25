@@ -214,6 +214,8 @@ installBuiltinConstructors = do
   bind "bufferWriteU64" (BuiltinValue BufferWriteU64Builtin)
   bind "bufferScanU64" (BuiltinValue BufferScanU64Builtin)
   bind "bufferCopy" (BuiltinValue BufferCopyBuiltin)
+  bind "bytesXor" (BuiltinValue BytesXorBuiltin)
+  bind "bytesJoin" (BuiltinValue BytesJoinBuiltin)
   bind "bufferSize" (BuiltinValue BufferSizeBuiltin)
   bind "textByteAt" (BuiltinValue TextByteAtBuiltin)
   bind "textByteSize" (BuiltinValue TextByteSizeBuiltin)

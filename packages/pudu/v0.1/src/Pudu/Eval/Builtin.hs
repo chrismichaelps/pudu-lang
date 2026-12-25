@@ -253,6 +253,8 @@ callHashing spanValue builtin arguments = case (builtin, arguments) of
   (BufferCompareBuiltin, values) -> Buffer.callBufferCompare spanValue values
   (BufferScanU64Builtin, values) -> Buffer.callBufferScanU64 spanValue values
   (BufferCopyBuiltin, values) -> Buffer.callBufferCopy spanValue values
+  (BytesXorBuiltin, values) -> Buffer.callBytesXor spanValue values
+  (BytesJoinBuiltin, values) -> Buffer.callBytesJoin spanValue values
   (BufferSizeBuiltin, values) -> Buffer.callBufferSize spanValue values
   (TextByteAtBuiltin, values) -> TextView.callTextByteAt spanValue values
   (TextByteSizeBuiltin, values) -> TextView.callTextByteSize spanValue values
@@ -351,6 +353,8 @@ isHashingBuiltin builtin = case builtin of
   BufferWriteU64Builtin -> True
   BufferScanU64Builtin -> True
   BufferCopyBuiltin -> True
+  BytesXorBuiltin -> True
+  BytesJoinBuiltin -> True
   BufferSizeBuiltin -> True
   TextByteAtBuiltin -> True
   TextByteSizeBuiltin -> True

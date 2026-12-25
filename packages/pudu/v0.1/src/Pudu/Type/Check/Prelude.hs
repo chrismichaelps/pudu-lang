@@ -236,6 +236,10 @@ declareBuiltinConstructors = do
     (monotype (FunctionTypeValue False [bytesType, integerType, integerType, NominalType "UInt64" []] (NominalType "Option" [integerType])))
   bindName "bufferCopy"
     (monotype (FunctionTypeValue False [bytesType, integerType, bytesType, integerType, integerType] (NominalType "Option" [bytesType])))
+  bindName "bytesJoin"
+    (monotype (FunctionTypeValue False [NominalType "Array" [bytesType]] bytesType))
+  bindName "bytesXor"
+    (monotype (FunctionTypeValue False [bytesType, bytesType] bytesType))
   bindName "bufferSize"
     (monotype (FunctionTypeValue False [bytesType] integerType))
   bindName "textByteAt"

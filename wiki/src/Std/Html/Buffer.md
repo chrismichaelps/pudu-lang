@@ -27,7 +27,7 @@ Provides byte assembly and output batching primitives:
   their retained byte counts.
 - `compileCompact(chunks: &Array[RawChunk]) -> CompactBytePlan`: Joins only adjacent static chunks,
   flushing before every dynamic slot.
-- `renderToBytes(plan: &BytePlan, values: &Map[Str, Bytes]) -> Bytes`: Assembles template into contiguous `Bytes` using exact capacity allocation and memory block copying.
+- `renderToBytes(plan: &BytePlan, values: &Map[Str, Bytes]) -> Bytes`: Gathers the present parts and joins them once into contiguous `Bytes`.
 - `renderCompactToBytes(plan: &CompactBytePlan, values: &Map[Str, Bytes]) -> Bytes`: Uses cached
   static block lengths while preserving the same missing-dynamic-as-empty behavior.
 - `AssembleError = MissingSlot(Str) | InvalidStaticSize(Int, Int) | SizeOverflow(Int, Int) |
@@ -114,6 +114,7 @@ delivery.
   never exposes its partial destination.
 - **Q:** Recompute length when a caller wants segmented output? **A:** No; resolution returns the
   validated parts and exact length together, and contiguous completion consumes that same shape.
+- **Q:** Copy the parts into one preallocated buffer, or join them once? **A:** The parts are gathered and joined once. The earlier form copied the whole page once per part. Checked assembly keeps `CopyFailed` when a part passes the planned length and `LengthMismatch` when the parts fall short. (2026-12-25, refs #1365).
 
 ## Dependencies and consumers
 
