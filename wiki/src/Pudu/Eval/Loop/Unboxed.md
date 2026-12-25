@@ -99,9 +99,22 @@ boundary, and `cbits/pudu_vm.c`. Consumed only by [[Eval Loop Kernel]].
   with the same threshold and span, unconditionally when effects are not
   admitted, so constant evaluation refuses exactly as before.
 
+## Engine allowance (#1325)
+
+Loops and self-calling functions run through [[Eval Vm Engine]]. A run starts with an allowance (`Steps` of
+`firstSteps`, or `UntilStopped` for a large input; see that page). A run that exhausts a `Steps` allowance runs
+again with `UntilStopped`. Only a folding run keeps its constant step limit. While a run is `UntilStopped`, the
+asking thread can be interrupted, and the run stops at its next back edge or call.
+
+Resolved 2026-12-24, refs #1325.
+
+- **Q:** Why start with a counted allowance instead of the patient call? **A:** A counted run is cheap to enter,
+  and most loops end inside the first allowance. The patient call is taken only by a run that needs it. See
+  [[Eval Vm Engine]].
+
 ## Referenced by
 
-[[src/Pudu/Eval/_MOC]] · [[src/_MOC]] · [[Eval Loop Kernel]] · [[Eval Loop Step]] ·
+[[src/Pudu/Eval/_MOC]] · [[src/_MOC]] · [[Eval Loop Kernel]] · [[Eval Loop Step]] · [[Eval Vm Engine]] ·
 [[Performance Constitution]] · [[Backend Performance Delivery]]
 
 ## Lowered call trace (#1336)

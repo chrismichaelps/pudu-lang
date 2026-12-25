@@ -11,6 +11,9 @@ tags: [changelog]
 - `pudu run`, `pudu test` and `pudu explain` print the trace on standard error after the diagnostic. Argument values are never printed. Native programs do not print the trace yet. See [[Pudu CLI]].
 - The trace is part of the diagnostic model, see [[Diagnostic Model]]. Its record and accessors are read-only, and [[Eval Call]] wraps every closure call.
 - `Std.Concurrent.attemptTraced` and its `Failure` record (`reason`, `place`) answer where a contained failure happened, since 0.1.6; `attempt` is unchanged. A failed `Std.Http.Server` handler writes that place after its log line. See [[Std Concurrent]], [[Std Http Server]] and [[Eval Call]].
+## Unreleased — Long engine runs stop on request (#1325)
+
+- A loop of arithmetic no longer stops other threads while it runs. Ctrl-C, timeouts and cancelled scopes stop it, and the asking thread waits until the engine has stopped. See [[Eval Vm Engine]]. refs #1325
 ## Unreleased — Members are checked once their receiver's type is known (#1255, #1256)
 
 - A member, index, iteration or join read on a value whose type is still open waits for that type and is then checked as an immediate lookup would check it. A member whose type never settles is the warning `W3008` at the end of the module; it is not reported when the module already has an error. Reading a receiver-changing method without calling it, on a receiver whose type settles late, is `E3122`.

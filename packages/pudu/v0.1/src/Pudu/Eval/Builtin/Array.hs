@@ -46,6 +46,13 @@ import Pudu.Source (Span)
 foreign import ccall unsafe "pudu_vm_sort_i64"
   c_pudu_vm_sort_i64 :: Ptr Int64 -> Int64 -> Int32 -> IO ()
 
+foreign import ccall safe "pudu_vm_sort_i64"
+  c_pudu_vm_sort_i64_patient :: Ptr Int64 -> Int64 -> Int32 -> IO ()
+
+-- | Elements past which a sort runs in a call other threads do not wait for.
+longSort :: Int
+longSort = 65536
+
 type Apply = Span -> Value -> [Value] -> Evaluator Value
 
 acceptByFunction :: Apply -> Span -> Value -> Value -> Evaluator Bool
@@ -155,7 +162,7 @@ callArrayMethod apply spanValue method receiver arguments = case method of
           if not ok
             then pure Nothing
             else do
-              c_pudu_vm_sort_i64 ptr (fromIntegral n) (if desc then 1 else 0)
+              (if n > longSort then c_pudu_vm_sort_i64_patient else c_pudu_vm_sort_i64) ptr (fromIntegral n) (if desc then 1 else 0)
               vals <- peekArray n ptr
               pure (Just (Seq.fromList (map (IntValue PlatformSigned . toInteger) vals)))
   fastSortPlatformInts _ _ = Nothing
