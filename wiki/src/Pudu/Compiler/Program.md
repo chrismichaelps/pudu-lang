@@ -45,6 +45,7 @@ compileProgram :: FilePath -> IO ProgramResult
 rootCompileResult :: ProgramResult -> Maybe CompileResult
 sourceRootFor :: FilePath -> ModuleName -> (FilePath, Bool)
 compileProgramSourceOver :: Map FilePath Text -> FilePath -> Source -> IO ProgramResult
+compileProgramSourceKeeping :: Maybe KeptProgram -> Map FilePath Text -> FilePath -> Source -> IO (ProgramResult, Maybe KeptProgram)
 ```
 
 ### Governance
@@ -73,8 +74,7 @@ compileProgramSourceOver :: Map FilePath Text -> FilePath -> Source -> IO Progra
 - Dependency order is deterministic and published as `programOrder` for tooling/test evidence. `Data.Graph.stronglyConnComp` classifies cycles and orders SCCs; modules inside an SCC are ordered by canonical module name.
 - Cycles are allowed for declaration signatures. Interface skeletons for an SCC are available before bodies in that SCC are checked; no module-scope runtime initialization is introduced.
 - The graph compiles through [[Semantic Interface]] and [[Type Interface]]. It never concatenates ASTs or pretends dependency declarations belong to the root module.
-- `expandImportedTemplates` runs the import pass over each module that imports templates or types, and also over any module whose `hasPendingTemplateWork` reports deferred template work, so a declaration deferred by [[Expand Template]] is resolved even when its module imports no templates itself.
-- `expandImportedTemplates` maps each import to the refinement type names it brings into scope (selective items, or `Qualifier.Name` for whole-module imports) and runs the import pass when that set is non-empty, so direct construction of an imported refinement type is rejected with `E1075`.
+- Imported templates, types and refinements are expanded by [[Compiler Program Templates]].
 - Diagnostics retain their original source identities and are stable-sorted once across the program.
 - `compileProgramCached` reuses stored products from the [[Compiler Cache]]: a module whose text
   was parsed before is not lexed or parsed, and one checked before in a program whose observed modules present the
@@ -206,15 +206,19 @@ The lifecycle settings are read once per program by `lifecycleSettingsFor` from 
 ## Template hygiene wiring (#1153)
 
 - `finish` makes each exported template and type hygienic for its declaring module before any importer receives it, using [[Template Hygiene]].
-- `expandImportedTemplates` follows the dependency closure of what an importer receives. It adds the dependencies' exported templates and types under their qualifiers and appends the hidden dependency imports for them. The importer itself is never added.
-- Hidden dependency imports never name the importer, so an importer's own aliases cannot change what an exported declaration resolves to.
-- Importers receive only the exported refinements: `frontendRefinements` is filtered by the module's exported types. The import pass also receives the module's own `frontendRefinements` so shape naming never lets a refinement own a generated shape ([[Expand Template]]).
+- Import-time expansion of exported templates, types and refinements, including the hidden dependency imports that keep an importer's aliases from changing what an export resolves to, is described in [[Compiler Program Templates]].
 
 Resolved Grill Log: rewrite at export rather than resolving template bodies in the declaring module's scope at expansion time. A rewritten name carries its meaning with it, and the import pass only adds the hidden imports. _Rejected:_ requiring every Std.Types caller to import std modules under fixed aliases.
 
+## Kept prompt program (#1273)
+
+`compileProgramSourceKeeping` compiles a root held in memory, given the [[Compiler Program Kept]] of an earlier compile, and returns the result together with the kept program for the next one. Kept modules are reused when [[Compiler Program Kept]] confirms them unchanged. Only the root is expanded, checked and folded when the imported modules are unchanged. A root that declares an `impl` or uses derive is elaborated together with the whole graph, because a generated implementation can conflict with one the root writes; the compile results of the other modules are still reused. `compileProgramSourceOver` is the same with nothing kept.
+
+Resolved Grill Log: elaborate a root that generates code with the whole graph, and reuse the other modules' compile results. _Rationale:_ only whole-graph elaboration sees a generated implementation that conflicts with an `impl` an imported module or the root writes. _Rejected:_ reusing an elaboration computed without the root's generated code, and skipping the conflict check for kept roots.
+
 ## Referenced by
 
-[[src/Pudu/Compiler/_MOC]] · [[Compiler Pipeline]] · [[Template Hygiene]] · [[Pudu CLI]] · [[Repl Session]] · [[Type Interface]] · [[Semantic Interface]] · [[Type Interface Graph]] · [[Compiler Cache]] · [[Lifecycle Settings]]
+[[src/Pudu/Compiler/_MOC]] · [[Compiler Pipeline]] · [[Template Hygiene]] · [[Pudu CLI]] · [[Repl Session]] · [[Type Interface]] · [[Semantic Interface]] · [[Type Interface Graph]] · [[Compiler Cache]] · [[Lifecycle Settings]] · [[Compiler Program Kept]] · [[Compiler Program Templates]] · [[Compiler Program Kept Spec]]
 
 ## Dependency-aware folding (#373)
 

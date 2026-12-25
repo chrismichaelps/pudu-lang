@@ -35,3 +35,7 @@ exercises the actual workflow configuration command without a network fetch.
 ## Referenced by
 
 [[src/_MOC]] · [[Hackage Transport Delivery]] · [[Hackage Transport Test]]
+
+## Run concurrency (#1321)
+
+The workflow holds one concurrency group per branch, so a new push to a branch cancels the run of the commit it replaces. Runs on `dev` and `main` keep their own group per branch and are not cancelled by other branches.

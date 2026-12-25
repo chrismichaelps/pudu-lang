@@ -28,6 +28,9 @@ aliases: [Program Compiler Module Map]
 
 - [[Compiler Program]] — dependency discovery, module graph ordering, and cross-module interface
   orchestration.
+- [[Compiler Program Kept]] — modules kept from one compile, reused by the next when their names, texts and settings are unchanged (#1273).
+- [[Compiler Program Kept Spec]] — recompile equivalence and the changes a recompile must notice (#1273).
+- [[Compiler Program Templates]] — template, type and refinement expansion from imports (#1273).
 - [[Compiler Lower]] — checked tree to [[Core IR]], with typed `E6001` refusals for everything the
   native subset does not carry.
 - [[Compiler Lower Drop]] — owned locals, scope-end drops and one glue per needs-drop type (#1028).

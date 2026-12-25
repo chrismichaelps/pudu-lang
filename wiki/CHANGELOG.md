@@ -13,6 +13,16 @@ tags: [changelog]
 - `pudu prepare [<program>...]` compiles every module of the library and the named programs, and keeps their products in the library's `.products` file, which [[Compiler Cache]] reads before the user's cache directory. See [[Pudu CLI Prepare]] and [[Cache Pack]].
 - The site deployment runs `pudu prepare` over the library and the playground examples when the playground runner is local, so a reader's run checks only the reader's program. See [[Vercel output builder]].
 
+## Unreleased — Prompt entries reuse unchanged imported modules (#1273)
+
+- A prompt submission in a session with imports reuses the imported modules its last compile kept when their names and texts are unchanged. The root is checked again; a root that declares an `impl` or uses derive is elaborated with the whole graph, so a generated implementation that conflicts with one still fails. See [[Compiler Program]], [[Compiler Program Kept]] and [[Repl Session]]. Edits, additions and removals of imported files are still seen on every submission.
+## Unreleased — Std.Math answers every result that fits (#1274, 2026-12-22)
+
+- Std.Math answers every result that fits its type. No step on the way leaves the type: `pow`, `choose`, `powMod`, `isqrt`, `gcd`, `binaryGcd`, `digitCount` and the branchless functions each avoid an intermediate overflow. A result that does not fit still stops with E7005, except `branchlessAbs`, which wraps for the most negative value as documented. See [[Std Math]].
+- `isPrime` now asks for `Integer`. Below 3317044064679887385961981 it answers exactly with a strong probable prime test over the first thirteen primes, which covers every fixed-width integer up to 64 bits. Above the bound a strong Lucas test is also required, and the answer is not a proof. Trial division is no longer used. See [[Std Math]].
+## Unreleased — A new push stops the runs it replaces (#1321)
+
+- For `ci`, `desktop-webview` and `desktop-presentation`, a newer push to a pull request replaces only that pull request's run; push runs are never cancelled. `musl-runtime` and `website-linux` replace the run of the same branch.
 ## Unreleased — Reference to a prefixed operand (#1280)
 
 - `&-x` is a reference to `-x` and `&*x` a reference to `*x` where an expression starts. Between two operands `&-` and `&*` remain the wrapping operators. The parser reads the pair, see [[Parser Expression]] and [[Parser Expression Recovery]]. The formatter attaches them to what follows when no operand precedes them, and keeps the space of a line opening with `&-` or `&*` that continues an operand above it, see [[Format Spacing]] and [[Format]]. The language rules are in [[grammar/pudu]].

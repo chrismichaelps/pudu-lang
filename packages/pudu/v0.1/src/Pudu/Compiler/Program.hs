@@ -6,6 +6,7 @@ module Pudu.Compiler.Program
   , compileBundledProgram
   , compileProgramSource
   , compileProgramSourceOver
+  , compileProgramSourceKeeping
   , programDependencies
   , programFolded
   , programIntegerKinds
@@ -45,6 +46,14 @@ import Pudu.Compiler.Cache
   , sourceFingerprint
   )
 import Pudu.Compiler.Product (ProductUse (..), checkedFor, frontendFor, publishProduct)
+import Pudu.Compiler.Program.Kept
+  ( KeptProgram (..)
+  , keepProgram
+  , keptFrontend
+  , keptGraph
+  , keptResult
+  )
+import Pudu.Compiler.Program.Templates (expandImportedTemplates)
 import Pudu.Compiler.Constants (foldingInputs)
 import Pudu.Compiler.Reach (Unit (..), observedKeys)
 import Pudu.Compiler.Library
@@ -60,18 +69,10 @@ import Pudu.Doc (DocIndex, buildIndexFrom)
 import Pudu.Frontend.Expand (expandModule)
 import Pudu.Frontend.Expand.Hygiene
   ( declarationScope
-  , dependencyImport
-  , dependencyQualifier
   , hygienicTemplate
   , hygienicTypeDecl
-  , templateDependencies
-  , typeDeclDependencies
   )
-import Pudu.Frontend.Expand.Template
-  ( collectExportedTypes
-  , expandTemplatesWithImports
-  , hasPendingTemplateWork
-  )
+import Pudu.Frontend.Expand.Template (collectExportedTypes)
 import Pudu.Lifecycle.Ledger (explainRemoved)
 import Pudu.Lifecycle.Settings (LifecycleSettings, lifecycleSettingsFor, noSettings)
 import Pudu.Derive.Graph (elaborateGraph)
@@ -86,8 +87,8 @@ import Pudu.Diagnostic
   , withHelp
   )
 import Pudu.Frontend.Syntax.Located (Located (..))
-import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText, moduleQualifier)
-import Pudu.Frontend.Syntax.Tree (Import (..), Module (..), Template, TypeDeclarationValue)
+import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText)
+import Pudu.Frontend.Syntax.Tree (Declaration (..), Import (..), Module (..), TypeDeclarationValue (..))
 import Pudu.Semantic.Interface (exportIndex)
 import Pudu.Source (Source, SourceName (..), Span, emptySpan, newSource, sourceName)
 import Pudu.Type.Interface (interfaceSkeleton)
@@ -210,7 +211,7 @@ compileProgramWith products cache resolve rootPath = do
                   (sortDiagnostics (frontendDiagnostics rootFrontend <> mismatch)) emptyContext)
             else do
               resolution <- resolve sourceRoot
-              discoverFrom products cache Map.empty resolution rootSource rootFrontend rootModule
+              fst <$> discoverFrom Nothing products cache Map.empty resolution rootSource rootFrontend rootModule
 
 {-| Compile a program whose root is already in memory.
 
@@ -234,7 +235,16 @@ compileProgramSource = compileProgramSourceOver Map.empty
     would answer with declarations the reader has already changed. Paths are
     compared after `normalise`, the form module paths are built in. -}
 compileProgramSourceOver :: Map FilePath Text.Text -> FilePath -> Source -> IO ProgramResult
-compileProgramSourceOver overlay sourceRoot rootSource = do
+compileProgramSourceOver overlay sourceRoot rootSource =
+  fst <$> compileProgramSourceKeeping Nothing overlay sourceRoot rootSource
+
+{-| `compileProgramSourceOver` for a root compiled again and again, such as a
+    prompt's buffer: modules kept from the last compile are used as they are
+    while their text is what it was, and the answer carries what to keep for
+    the next one. -}
+compileProgramSourceKeeping
+  :: Maybe KeptProgram -> Map FilePath Text.Text -> FilePath -> Source -> IO (ProgramResult, Maybe KeptProgram)
+compileProgramSourceKeeping kept overlay sourceRoot rootSource = do
   let rootFrontend = runFrontend rootSource
   case frontendModule rootFrontend of
     Nothing ->
@@ -242,23 +252,26 @@ compileProgramSourceOver overlay sourceRoot rootSource = do
         ( ProgramResult Nothing Map.empty [rootSource] Map.empty []
             (frontendDiagnostics rootFrontend)
             (CompileContext (exportIndex Map.empty) emptyInterfaceGraph True noSettings)
+        , kept
         )
     Just rootModule -> do
       resolution <- newResolutionContext sourceRoot
-      discoverFrom AnalysisProducts disabledCache overlay resolution rootSource rootFrontend rootModule
+      discoverFrom kept AnalysisProducts disabledCache overlay resolution rootSource rootFrontend rootModule
 
 {-| Walk a root module's imports and compile everything the walk reaches. -}
-discoverFrom :: ProductUse -> ProductCache -> Map FilePath Text.Text -> ResolutionContext -> Source -> FrontendResult -> Module -> IO ProgramResult
-discoverFrom products cache overlay resolution rootSource rootSourceFrontend rootModule = do
+discoverFrom
+  :: Maybe KeptProgram -> ProductUse -> ProductCache -> Map FilePath Text.Text -> ResolutionContext
+  -> Source -> FrontendResult -> Module -> IO (ProgramResult, Maybe KeptProgram)
+discoverFrom kept products cache overlay resolution rootSource rootSourceFrontend rootModule = do
   let rootName = locatedValue (moduleName rootModule)
-  discovered <- discover products cache overlay resolution
+  discovered <- discover kept products cache overlay resolution
     (Map.singleton rootName rootSourceFrontend)
     (Map.singleton rootName rootSource)
     Set.empty
     (resolutionDiagnostics resolution)
     (importsOf rootModule)
   settings <- lifecycleSettingsFor (Text.unpack (unSourceName (sourceName rootSource)))
-  finish products cache settings rootName discovered
+  finish kept products cache settings rootName discovered
 
 data Discovery = Discovery
   { discoveredFrontends :: !(Map ModuleName FrontendResult)
@@ -267,7 +280,8 @@ data Discovery = Discovery
   }
 
 discover
-  :: ProductUse
+  :: Maybe KeptProgram
+  -> ProductUse
   -> ProductCache
   -> Map FilePath Text.Text
   -> ResolutionContext
@@ -277,13 +291,13 @@ discover
   -> [Diagnostic]
   -> [(Located Import, ModuleName)]
   -> IO Discovery
-discover products cache overlay resolution frontends sources failed diagnostics pending = case pending of
+discover kept products cache overlay resolution frontends sources failed diagnostics pending = case pending of
   [] -> pure (Discovery frontends sources diagnostics)
   (locatedImport, requested) : rest
     | Map.member requested frontends ->
-        discover products cache overlay resolution frontends sources failed diagnostics rest
+        discover kept products cache overlay resolution frontends sources failed diagnostics rest
     | Set.member requested failed ->
-        discover products cache overlay resolution frontends sources failed
+        discover kept products cache overlay resolution frontends sources failed
           (diagnostics <> missingModule requested (resolutionTriedRoots resolution requested) locatedImport)
           rest
     | otherwise -> do
@@ -291,16 +305,18 @@ discover products cache overlay resolution frontends sources failed diagnostics 
         loaded <- readFirstFrom overlay [modulePath root requested | root <- roots]
         case loaded of
           Left _ ->
-            discover products cache overlay resolution frontends sources (Set.insert requested failed)
+            discover kept products cache overlay resolution frontends sources (Set.insert requested failed)
               ( diagnostics
                   <> missingModule requested (resolutionTriedRoots resolution requested) locatedImport
               )
               rest
-          Right source -> do
-            frontend <- frontendFor products cache source
+          Right found -> do
+            (source, frontend) <- case kept >>= keptFrontend requested found of
+              Just unchanged -> pure unchanged
+              Nothing -> (,) found <$> frontendFor products cache found
             case frontendModule frontend of
               Nothing ->
-                discover products cache overlay resolution
+                discover kept products cache overlay resolution
                   (Map.insert requested frontend frontends)
                   (Map.insert requested source sources)
                   failed
@@ -308,20 +324,25 @@ discover products cache overlay resolution frontends sources failed diagnostics 
               Just parsed ->
                 let actual = locatedValue (moduleName parsed)
                  in if actual /= requested
-                      then discover products cache overlay resolution
+                      then discover kept products cache overlay resolution
                         (Map.insert requested frontend{frontendModule = Nothing} frontends)
                         (Map.insert requested source sources)
                         failed
                         (diagnostics <> pathMismatch requested (moduleName parsed)) rest
-                      else discover products cache overlay resolution
+                      else discover kept products cache overlay resolution
                         (Map.insert requested frontend frontends)
                         (Map.insert requested source sources)
                         failed
                         diagnostics (importsOf parsed <> rest)
 
-finish :: ProductUse -> ProductCache -> LifecycleSettings -> ModuleName -> Discovery -> IO ProgramResult
-finish products cache settings rootName Discovery{discoveredFrontends, discoveredSources, discoveredDiagnostics} = do
-  let declared = Map.mapMaybe frontendModule discoveredFrontends
+{-| Expand, elaborate, and compile what discovery found. When the imported
+    modules are the kept ones, only the root goes through each phase. -}
+finish
+  :: Maybe KeptProgram -> ProductUse -> ProductCache -> LifecycleSettings -> ModuleName -> Discovery
+  -> IO (ProgramResult, Maybe KeptProgram)
+finish kept products cache settings rootName Discovery{discoveredFrontends, discoveredSources, discoveredDiagnostics} = do
+  let reused = kept >>= keptGraph rootName settings discoveredSources
+      declared = Map.mapMaybe frontendModule discoveredFrontends
       ownTypes = Map.map collectExportedTypes declared
       scopes =
         Map.mapWithKey
@@ -342,9 +363,17 @@ finish products cache settings rootName Discovery{discoveredFrontends, discovere
         Map.mapWithKey
           (\name frontend -> Set.filter (`Map.member` Map.findWithDefault Map.empty name ownTypes) (frontendRefinements frontend))
           discoveredFrontends
-      expandedFrontends = expandImportedTemplates exportedTemplates exportedTypes exportedRefinements discoveredFrontends
+      expandImported = expandImportedTemplates exportedTemplates exportedTypes exportedRefinements
+      expandedFrontends = case reused of
+        Just whole -> Map.union (keptExpanded whole)
+          (expandImported (Map.restrictKeys discoveredFrontends (Set.singleton rootName)))
+        Nothing -> expandImported discoveredFrontends
       originalModules = Map.mapMaybe frontendModule expandedFrontends
-      (validModules, deriveErrors) = elaborateGraph originalModules
+      (validModules, deriveErrors) = case (reused, Map.lookup rootName originalModules) of
+        (Just whole, Just root) | not (implements root) -> (Map.insert rootName root (keptModules whole), Map.empty)
+        _ -> elaborateGraph originalModules
+      elaboratedRoot = Map.lookup rootName validModules
+      standing = fromMaybe Map.empty (keptResult <$> elaboratedRoot <*> pure validModules <*> reused)
       interfaces = prepareInterfaces (Map.map interfaceSkeleton validModules)
       context = CompileContext (exportIndex validModules) interfaces True settings
       order = dependencyOrder validModules
@@ -384,125 +413,38 @@ finish products cache settings rootName Discovery{discoveredFrontends, discovere
   compiled <- if any hasErrors (Map.elems deriveErrors)
     then pure (Map.mapWithKey (\name frontend -> publishProduct products
       (rejectFrontend frontend (Map.findWithDefault [] name deriveErrors))) discoveredFrontends)
-    else foldM compileOne Map.empty pending
+    else foldM compileOne standing [unit | unit@(name, _) <- pending, Map.notMember name standing]
   pruneProducts cache
   diagnostics <- sortDiagnostics <$> explainRemoved (Map.lookup rootName discoveredSources) originalModules discoveredSources
     (preliminary <> concatMap compileDiagnostics (Map.elems compiled))
+  let next = if any hasErrors (Map.elems deriveErrors) then reused else
+        elaboratedRoot >>= \root -> keepProgram root KeptProgram
+          { keptRoot = rootName
+          , keptSettings = settings
+          , keptDiscovered = Map.delete rootName (Map.intersectionWith (,) discoveredSources discoveredFrontends)
+          , keptExpanded = Map.delete rootName expandedFrontends
+          , keptModules = Map.delete rootName validModules
+          , keptCompiled = Map.delete rootName compiled
+          }
   pure
     ( ProgramResult (Just rootName) compiled
         (Map.elems discoveredSources)
         discoveredSources
         order diagnostics context
+    , next
     )
 
-expandImportedTemplates
-  :: Map ModuleName (Map Text.Text Template)
-  -> Map ModuleName (Map Text.Text TypeDeclarationValue)
-  -> Map ModuleName (Set.Set Text.Text)
-  -> Map ModuleName FrontendResult
-  -> Map ModuleName FrontendResult
-expandImportedTemplates exportedByMod exportedTypesByMod refinementsByMod = Map.map expandOne
+{-| Whether a module writes or asks for an implementation. Elaboration judges
+    those against every implementation derived in the program. -}
+implements :: Module -> Bool
+implements value = any writes (moduleDeclarations value)
  where
-  expandOne frontend = case frontendModule frontend of
-    Nothing -> frontend
-    Just modVal ->
-      let (importedMap, importedTypes, cleanedImports) = collectAndFilterImports (moduleImports modVal)
-          importedRefined = Set.unions (map refinementsOf (moduleImports modVal))
-       in if Map.null importedMap && Set.null importedRefined && not (hasPendingTemplateWork modVal)
-            then frontend
-            else
-              let self = locatedValue (moduleName modVal)
-                  deps = Set.delete self (dependencyClosure (foldMap (templateDependencies owners) importedMap <> foldMap (typeDeclDependencies owners) importedTypes))
-                  hidden = map (dependencyImport (locatedSpan (moduleName modVal))) (Set.toList deps)
-                  cleanedMod = modVal{moduleImports = cleanedImports <> hidden}
-                  (expanded, diags) =
-                    expandTemplatesWithImports
-                      (Map.union importedMap (dependencyEntries exportedByMod deps))
-                      (Map.union importedTypes (dependencyEntries exportedTypesByMod deps))
-                      importedRefined
-                      (frontendRefinements frontend)
-                      cleanedMod
-                  allDiags = sortDiagnostics (frontendDiagnostics frontend <> diags)
-               in frontend
-                    { frontendModule = if hasErrors allDiags then Nothing else Just expanded
-                    , frontendDiagnostics = allDiags
-                    }
-
-  owners = Map.fromList [(dependencyQualifier name, name) | name <- Map.keys exportedByMod]
-
-  -- Every module whose names a received template or type reaches, following
-  -- the templates and types those modules export in turn.
-  dependencyClosure = go Set.empty . Set.toList
-   where
-    go seen [] = seen
-    go seen (name : rest)
-      | Set.member name seen = go seen rest
-      | otherwise =
-          let reached =
-                foldMap (templateDependencies owners) (Map.findWithDefault Map.empty name exportedByMod)
-                  <> foldMap (typeDeclDependencies owners) (Map.findWithDefault Map.empty name exportedTypesByMod)
-           in go (Set.insert name seen) (Set.toList reached <> rest)
-
-  -- Refinement types an import brings into scope, under the names the
-  -- importing module writes them with.
-  refinementsOf (Located _ imp) =
-    let targetMod = locatedValue (importModule imp)
-        exported = Map.findWithDefault Set.empty targetMod refinementsByMod
-     in case importItems imp of
-          [] ->
-            let qual = maybe (moduleQualifier targetMod) locatedValue (importAlias imp)
-             in Set.map (\k -> qual <> "." <> k) exported
-          items -> Set.intersection exported (Set.fromList (map locatedValue items))
-
-  collectAndFilterImports [] = (Map.empty, Map.empty, [])
-  collectAndFilterImports (loc@(Located isp imp) : rest) =
-    let (restMap, restTypes, restImps) = collectAndFilterImports rest
-        targetMod = locatedValue (importModule imp)
-        avail = Map.findWithDefault Map.empty targetMod exportedByMod
-        availTypes = Map.findWithDefault Map.empty targetMod exportedTypesByMod
-        importedTys = case importItems imp of
-          [] ->
-            let qual = maybe (moduleQualifier targetMod) locatedValue (importAlias imp)
-             in Map.fromList
-                  [ (qual <> "." <> k, td)
-                  | (k, td) <- Map.toList availTypes
-                  ]
-          items ->
-            Map.fromList
-              [ (nm, td)
-              | Located _ nm <- items
-              , Just td <- [Map.lookup nm availTypes]
-              ]
-        mergedTypes = Map.union importedTys restTypes
-     in if Map.null avail
-          then (restMap, mergedTypes, loc : restImps)
-          else case importItems imp of
-            [] ->
-              let qual = maybe (moduleQualifier targetMod) locatedValue (importAlias imp)
-                  qualified = Map.mapKeys (\k -> qual <> "." <> k) avail
-               in (Map.union qualified restMap, mergedTypes, loc : restImps)
-            items ->
-              let picked =
-                    Map.fromList
-                      [ (nm, tmpl)
-                      | Located _ nm <- items
-                      , Just tmpl <- [Map.lookup nm avail]
-                      ]
-                  remainingItems = [it | it@(Located _ nm) <- items, not (Map.member nm avail)]
-                  updatedImps =
-                    if null remainingItems
-                      then restImps
-                      else Located isp imp{importItems = remainingItems} : restImps
-               in (Map.union picked restMap, mergedTypes, updatedImps)
-
--- A dependency's exported entries under its dependency qualifier.
-dependencyEntries :: Map ModuleName (Map Text.Text a) -> Set.Set ModuleName -> Map Text.Text a
-dependencyEntries byModule deps =
-  Map.fromList
-    [ (dependencyQualifier name <> "." <> key, entry)
-    | name <- Set.toList deps
-    , (key, entry) <- Map.toList (Map.findWithDefault Map.empty name byModule)
-    ]
+  writes (Located _ declaration) = case declaration of
+    FunctionDeclaration _ -> False
+    BindingDeclaration {} -> False
+    TemplateDeclaration _ -> False
+    TypeDeclaration declared -> not (null (typeDerives declared))
+    _ -> True
 
 dependencyOrder :: Map ModuleName Module -> [ModuleName]
 dependencyOrder modules =

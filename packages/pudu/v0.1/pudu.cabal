@@ -438,6 +438,8 @@ library
     Pudu.Compiler.Lower.Types
     Pudu.Compiler.Manifest
     Pudu.Compiler.Program
+    Pudu.Compiler.Program.Kept
+    Pudu.Compiler.Program.Templates
     Pudu.Compiler.Product
     Pudu.Compiler.Verdict
     Pudu.Core
