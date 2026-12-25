@@ -3,6 +3,7 @@ module View.Packages.Reference
 import Std.Html.Build as H
 import Std.Html as Html
 import Std.Option as Option
+import Domain.ProjectTab as ProjectTab
 import Service.Catalog as Catalog
 import Service.Packages as Packages
 import View.MarkdownInline as Inline
@@ -56,5 +57,5 @@ export fn page(siteUrl: Str, packages: &Packages.Packages, project: &Packages.Pr
       [H.div().class("package-docs").holding([index, H.section().class("package-docs-main doc").holding(modules)])]
     }
   }
-  Frame.page(siteUrl, packages, project, "docs", project.name + " API", "The public declarations of " + project.name + " " + version + ".", content)
+  Frame.page(siteUrl, packages, project, ProjectTab.Docs, project.name + " API", "The public declarations of " + project.name + " " + version + ".", content)
 }

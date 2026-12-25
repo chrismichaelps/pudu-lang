@@ -20,6 +20,7 @@ import Pudu.Cli.Init (createProjectWith, renderInitError)
 import Pudu.Cli.Package (packageCommands, runPackageCommand)
 import Pudu.Cli.Publish (publishCommands, runPublishCommand)
 import Pudu.Cli.Live (followLive, liveAndroidCommands, liveApplicationPath, liveSimulatorBinding, openLiveAddress)
+import Pudu.Cli.Usage (commandHelp, refusedCommand, unknownOption)
 import Pudu.Cli.Watch (ordinaryWatch, watchOptions, watchProgram)
 import Pudu.Cli.Lint (LintCommandResult (..), lintCommand)
 import Data.Text (Text)
@@ -248,10 +249,14 @@ runCommand = do
   style <- detectStyle
   case arguments of
     [] -> startRepl style Nothing
-    ("repl" : rest) -> startRepl style (listToPath rest)
-    ("check" : rest) -> withOptions (readOptions "pudu check" noOptions rest) (checkPaths style . snd)
+    (command : asked : _)
+      | asked `elem` helpOptions, Just help <- commandHelp (Text.pack command) -> TextIO.putStrLn help
+    [path] | takeExtension path == ".pudu" -> openInRepl style path
+    ["repl"] -> startRepl style Nothing
+    ("repl" : path : _) -> openInRepl style path
+    ("check" : rest) -> withOptions (readOptions "pudu check" noOptions rest) (needsPaths "check" (checkPaths style) . snd)
     ("doctor" : rest) -> runDoctor rest
-    ["expand", path] -> expandProgram style path
+    ["expand", path] -> takesPaths "expand" [path] (mapM_ (expandProgram style))
     ("lint" : rest) -> runLint style rest
     ("run" : "--watch" : rest) -> case watchOptions [] rest of
       Right (also, path, carried) -> watchProgram (ordinaryWatch also path carried)
@@ -270,9 +275,7 @@ runCommand = do
       runProgramNative style path carried
     ("run" : path : carried) -> withArgs carried (runProgram style path)
     ("explain" : path : carried) -> withArgs carried (explainProgram style path)
-    ("run" : []) -> do
-      hPutStrLn stderr "pudu run: no file given"
-      exitFailure
+    [command] | command `elem` ["run", "explain", "expand", "api"] -> missingArgument command
     ("build" : asked) -> case buildArguments asked of
       Left problem -> do
         hPutStrLn stderr ("pudu build: " <> problem)
@@ -281,7 +284,7 @@ runCommand = do
     ("ios" : rest) -> runIosCommand style rest
     ("android" : rest) -> runAndroidCommand style rest
     ("plugin" : rest) -> runPluginCommand rest
-    ("test" : paths) -> testPaths style paths
+    ("test" : paths) -> refuseOptions "test" paths >> testPaths style paths
     ("desktop" : rest) -> runDesktop style rest
     {-| `search` names two commands. Source paths after the query select the
         declaration search; words alone search published packages. The empty
@@ -309,20 +312,44 @@ runCommand = do
           Just name -> runPluginCommand ["init", name]
           Nothing -> hPutStrLn stderr "pudu init --plugin: provide a plugin name (e.g. pudu init --plugin my-plugin)" >> exitFailure
     ("lsp" : _) -> runServer
-    ("fmt" : rest) -> withOptions (formatOptions rest) (uncurry formatPaths)
+    ("fmt" : rest) -> withOptions (formatOptions rest) (\(mode, paths) -> needsPaths "fmt" (formatPaths mode) paths)
     ("api" : "--json" : paths) -> apiPaths paths
     ("api" : "check" : "--baseline" : baseline : paths) -> apiCheckPaths baseline paths
-    ("doc" : "--json" : paths) -> documentPaths JsonOutput paths
-    ("doc" : "--html" : paths) -> documentPaths HtmlOutput paths
-    ("doc" : paths) -> documentPaths TextOutput paths
+    ("doc" : "--json" : paths) -> takesPaths "doc" paths (documentPaths JsonOutput)
+    ("doc" : "--html" : paths) -> takesPaths "doc" paths (documentPaths HtmlOutput)
+    ("doc" : paths) -> takesPaths "doc" paths (documentPaths TextOutput)
     (flag : _) | flag `elem` ["-v", "-V", "-version", "--version", "version"] ->
       TextIO.putStrLn versionLine
-    (flag : _) | flag `elem` ["-h", "-help", "--help", "help"] ->
+    (flag : _) | flag `elem` ("help" : "-help" : helpOptions) ->
       usage
-    (unknown : _) -> do
-      hPutStrLn stderr ("pudu: unknown command '" <> unknown <> "'")
-      usage
-      exitFailure
+    (unknown : _) -> TextIO.hPutStrLn stderr (refusedCommand (Text.pack unknown)) >> exitFailure
+
+helpOptions :: [String]
+helpOptions = ["-h", "--help"]
+
+{-| Run a command that takes one path or more and no further options. -}
+takesPaths :: String -> [FilePath] -> ([FilePath] -> IO ()) -> IO ()
+takesPaths command paths act
+  | null paths = missingArgument command
+  | otherwise = refuseOptions command paths >> act paths
+
+{-| Run a command whose options have been read on the paths left over. -}
+needsPaths :: String -> ([FilePath] -> IO ()) -> [FilePath] -> IO ()
+needsPaths command act paths
+  | null paths = missingArgument command
+  | otherwise = act paths
+
+refuseOptions :: String -> [FilePath] -> IO ()
+refuseOptions command paths =
+  forM_ (unknownOption (Text.pack command) (map Text.pack paths)) $ \report ->
+    TextIO.hPutStrLn stderr report >> exitFailure
+
+{-| Say that a command was given nothing to work on, and show its forms. -}
+missingArgument :: String -> IO ()
+missingArgument command = do
+  hPutStrLn stderr ("pudu " <> command <> ": no file given")
+  forM_ (commandHelp (Text.pack command)) (TextIO.hPutStrLn stderr)
+  exitFailure
 
 {-| Streamlined iOS developer workflow:
       pudu ios build [entry.pudu] [-o Out.app] [--release] [--emit-c out.c]
@@ -702,11 +729,6 @@ packagePath live file chosen = case chosen of
   Just path -> pure path
   Nothing -> if live then liveApplicationPath file else pure file
 
-listToPath :: [String] -> Maybe FilePath
-listToPath values = case values of
-  path : _ -> Just path
-  [] -> Nothing
-
 runLint :: RenderStyle -> [String] -> IO ()
 runLint style arguments = do
   result <- lintCommand style arguments
@@ -714,6 +736,15 @@ runLint style arguments = do
   unless (Text.null (lintCommandStderr result))
     (TextIO.hPutStr stderr (lintCommandStderr result))
   if lintCommandSuccess result then exitSuccess else exitFailure
+
+{-| A file named alone, or after `repl`, opens in the session. One that is not there is refused,
+    so a mistyped name fails instead of opening an empty session. -}
+openInRepl :: RenderStyle -> FilePath -> IO ()
+openInRepl style path = do
+  exists <- doesFileExist path
+  if exists
+    then startRepl style (Just path)
+    else hPutStrLn stderr ("pudu: cannot find " <> path) >> exitFailure
 
 startRepl :: RenderStyle -> Maybe FilePath -> IO ()
 startRepl style initial =
@@ -730,14 +761,10 @@ compileReusing path = do
   compileProgramCached cache path
 
 checkPaths :: RenderStyle -> [FilePath] -> IO ()
-checkPaths style paths
-  | null paths = do
-      hPutStrLn stderr "pudu check: no files given"
-      exitFailure
-  | otherwise = do
-      verdicts <- openVerdicts
-      results <- judgeFiles verdicts checkPurpose paths (checkOne style verdicts) reportChecked
-      if or results then exitFailure else exitSuccess
+checkPaths style paths = do
+  verdicts <- openVerdicts
+  results <- judgeFiles verdicts checkPurpose paths (checkOne style verdicts) reportChecked
+  if or results then exitFailure else exitSuccess
 
 {-| Print the implementations the file's derive requests generate, or its
     diagnostics when it does not compile. -}
@@ -1537,23 +1564,19 @@ withOptions parsed run = case parsed of
     work. `--check` changes nothing and exits non-zero when any file would
     change, which is the shape a continuous-integration step needs. -}
 formatPaths :: FormatMode -> [FilePath] -> IO ()
-formatPaths mode paths
-  | null paths = do
-      hPutStrLn stderr "pudu fmt: no files given"
-      exitFailure
-  | otherwise = do
-      expanded <- mapM expand paths
-      let files = concat [names | Right names <- expanded]
-          missing = [path | Left path <- expanded]
-      mapM_ (\path -> hPutStrLn stderr ("pudu fmt: " <> path <> ": no such file or directory")) missing
-      when (null files && null missing) $
-        hPutStrLn stderr "pudu fmt: no Pudu files under the given directories"
-      outcomes <- mapM formatOne (sort files)
-      case mode of
-        _ | not (null missing) -> exitFailure
-        _ | Unreadable `elem` outcomes -> exitFailure
-        CheckOnly | Changed `elem` outcomes -> exitFailure
-        _ -> pure ()
+formatPaths mode paths = do
+  expanded <- mapM expand paths
+  let files = concat [names | Right names <- expanded]
+      missing = [path | Left path <- expanded]
+  mapM_ (\path -> hPutStrLn stderr ("pudu fmt: " <> path <> ": no such file or directory")) missing
+  when (null files && null missing) $
+    hPutStrLn stderr "pudu fmt: no Pudu files under the given directories"
+  outcomes <- mapM formatOne (sort files)
+  case mode of
+    _ | not (null missing) -> exitFailure
+    _ | Unreadable `elem` outcomes -> exitFailure
+    CheckOnly | Changed `elem` outcomes -> exitFailure
+    _ -> pure ()
  where
   expand path = do
     isDirectory <- doesDirectoryExist path
@@ -1601,17 +1624,13 @@ data DocOutput = TextOutput | JsonOutput | HtmlOutput
     and the entries that did check are still true. Errors are reported to
     stderr so the index on stdout stays machine-readable. -}
 documentPaths :: DocOutput -> [FilePath] -> IO ()
-documentPaths output paths
-  | null paths = do
-      hPutStrLn stderr "pudu doc: no files given"
-      exitFailure
-  | otherwise = do
-      (index, failed) <- indexPaths paths
-      case output of
-        JsonOutput -> TextIO.putStrLn (encodeIndex index)
-        HtmlOutput -> TextIO.putStr (renderSite index)
-        TextOutput -> mapM_ describe (indexEntries index)
-      if failed then exitFailure else exitSuccess
+documentPaths output paths = do
+  (index, failed) <- indexPaths paths
+  case output of
+    JsonOutput -> TextIO.putStrLn (encodeIndex index)
+    HtmlOutput -> TextIO.putStr (renderSite index)
+    TextOutput -> mapM_ describe (indexEntries index)
+  if failed then exitFailure else exitSuccess
  where
   describe entry = do
     mapM_ TextIO.putStrLn (renderEntryLines entry)

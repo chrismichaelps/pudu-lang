@@ -44,5 +44,7 @@ editors/vscode/*.vsix
 
 # Packages the website installs from pudu.lock; fetched with `pudu install --locked`, never committed.
 website/deps/
+# What website/browser/build.sh makes.
+website/browser/.build/
 dist-opt/
 dist-fast/

@@ -5,12 +5,35 @@ import Std.Option as Option
 import Domain.Entry as Domain
 import Domain.Search as Query
 
+/// What a match is worth. The gaps between the first group are wider than any
+/// sum of the second, so where a term was found only orders entries that
+/// matched the query equally well.
+const WHOLE_MODULE: Int = 1400
+const QUALIFIED_NAME: Int = 1320
+const EXACT_NAME: Int = 1280
+const NAME_PREFIX: Int = 1100
+const EVERY_TERM: Int = 700
+const FILTER_ALONE: Int = 200
+
+/// Where one term was found, best first.
+const TERM_IS_NAME: Int = 180
+const TERM_IS_QUALIFIED: Int = 175
+const TERM_STARTS_NAME: Int = 150
+const TERM_IN_NAME: Int = 120
+const TERM_IS_LEAF: Int = 110
+const TERM_IN_MODULE: Int = 90
+const TERM_IN_SIGNATURE: Int = 60
+const TERM_IN_SUMMARY: Int = 30
+
+/// How a type written in the query fits a declaration's.
+const TYPE_IS_WHOLE: Int = 1000
+const TYPE_IS_PART: Int = 850
+
 /// An entry with every text a query is compared against, written the way the
 /// comparison reads it: lowered, and the signature normalised as a type.
 ///
-/// A query compares each of these against every entry, so preparing them per
-/// query lowered three thousand names, signatures, and documentation blocks
-/// for every search, and that was nearly all a search cost.
+/// A query compares each of these against every entry, so they are prepared
+/// once for all queries.
 export type Indexed = {
   entry: Domain.Entry,
   qualifiedName: Str,
@@ -18,6 +41,8 @@ export type Indexed = {
   moduleName: Str,
   leaf: Str,
   qualified: Str,
+  /// The name after the last part of its module, as code that imports it reads.
+  short: Str,
   signature: Str,
   typeShape: Str,
   prose: Str
@@ -38,6 +63,7 @@ export fn index(entries: &Array[Domain.Entry]) -> Index {
         moduleName: entry.moduleName.toLower(),
         leaf: Query.moduleLeaf(entry.moduleName),
         qualified: qualifiedName.toLower(),
+        short: Query.moduleLeaf(entry.moduleName) + "." + entry.name.toLower(),
         signature: entry.signature.toLower(),
         typeShape: Query.normalizeType(entry.signature),
         // Documentation is matched on its summary line alone. A declaration's
@@ -95,18 +121,18 @@ fn scoreOf(entry: &Indexed, query: &Query.Query) -> Int {
   if query.typeShape != None && typeScore == 0 { return 0 }
 
   let written = query.terms.join(" ")
-  if query.exact && query.terms.length() > 0 && entry.name != written && entry.qualified != written {
+  if query.exact && query.terms.length() > 0 && entry.name != written && entry.qualified != written && entry.short != written {
     return 0
   }
   if query.typeShape == None && query.terms.length() == 1 && entry.leaf == query.terms[0] {
-    return 1400 + termPoints
+    return WHOLE_MODULE + termPoints
   }
-  if entry.qualified == written { return 1320 + typeScore }
-  if entry.name == written { return 1280 + typeScore }
-  if query.terms.length() == 1 && entry.name.startsWith(written) { return 1100 + typeScore }
-  if termPoints > 0 { return 700 + termPoints + typeScore }
+  if entry.qualified == written || entry.short == written { return QUALIFIED_NAME + typeScore }
+  if entry.name == written { return EXACT_NAME + typeScore }
+  if query.terms.length() == 1 && entry.name.startsWith(written) { return NAME_PREFIX + typeScore }
+  if termPoints > 0 { return EVERY_TERM + termPoints + typeScore }
   if typeScore > 0 { return typeScore }
-  if query.moduleFilter != None || query.kindFilter != None { return 200 }
+  if query.moduleFilter != None || query.kindFilter != None { return FILTER_ALONE }
   0
 }
 
@@ -135,14 +161,14 @@ fn termsScore(entry: &Indexed, terms: &Array[Str]) -> Int {
 }
 
 fn termScore(entry: &Indexed, term: Str) -> Int {
-  if entry.name == term { return 180 }
-  if entry.qualified == term { return 175 }
-  if entry.name.startsWith(term) { return 150 }
-  if entry.name.contains(term) { return 120 }
-  if entry.leaf == term { return 110 }
-  if entry.moduleName.contains(term) { return 90 }
-  if entry.signature.contains(term) { return 60 }
-  if entry.prose.contains(term) { return 30 }
+  if entry.name == term { return TERM_IS_NAME }
+  if entry.qualified == term || entry.short == term { return TERM_IS_QUALIFIED }
+  if entry.name.startsWith(term) { return TERM_STARTS_NAME }
+  if entry.name.contains(term) { return TERM_IN_NAME }
+  if entry.leaf == term { return TERM_IS_LEAF }
+  if entry.moduleName.contains(term) { return TERM_IN_MODULE }
+  if entry.signature.contains(term) { return TERM_IN_SIGNATURE }
+  if entry.prose.contains(term) { return TERM_IN_SUMMARY }
   0
 }
 
@@ -150,8 +176,8 @@ fn typeScoreOf(available: Str, query: Option[Str]) -> Int {
   match query {
     case None => 0
     case Some(wanted) => {
-      if available == wanted { 1000 }
-      else if available.contains(wanted) { 850 }
+      if available == wanted { TYPE_IS_WHOLE }
+      else if available.contains(wanted) { TYPE_IS_PART }
       else { 0 }
     }
   }

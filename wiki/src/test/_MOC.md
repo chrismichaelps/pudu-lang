@@ -160,6 +160,7 @@ Compiler, evaluator, and harness test modules.
 - [[CLI Memory Tests]]
 - [[Cli Options Spec]]
 - [[Cli Replace Spec]]
+- [[CLI Usage Tests]]
 - [[Cli Judge Spec]] — per-file answers keep file order, standing verdicts skip work, failures reach the caller.
 - [[Program Attribute Spec]]
 - [[Compiled Spec]]

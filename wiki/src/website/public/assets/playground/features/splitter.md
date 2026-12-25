@@ -12,17 +12,19 @@ aliases: [Playground Splitter]
 
 ## Purpose and interface
 
-- `bindSplitter({ panes, before, onResize })`: makes the handle between the editor and the output a separator. It is dragged
-  with the pointer or moved with the left and right arrow keys. The split is remembered in the browser.
+- `bindSplitter({ panes, onResize })`: makes the handle in the `.playground-panes` container a separator with role
+  `separator`, a horizontal orientation, a label, and value bounds. It is dragged with the pointer or moved with the up and
+  down arrow keys. The output's height is remembered in the browser.
 
-The split is a percentage held in the pane container's custom property. It is kept between the minimum and maximum of the
-split limits; the fallback is used when nothing is stored. Each change calls `onResize`.
+The output's height is a percentage held in the panes' `--output` custom property. It is clamped to `SPLIT.min` through
+`SPLIT.max`; `SPLIT.fallback` is used when nothing valid is stored. Each change calls `onResize`.
 
 ## Algorithm
 
-Dragging captures the pointer and sets the split from the pointer's position in the panes. The value is written to storage
-only when the drag ends or a key moves it, so a drag writes once rather than on every movement. The stored value is read at
-bind time.
+Pointer-down captures the pointer and adds the `is-resizing` class to the document element. Pointer-move sets the height from
+the pointer's position within the panes, without writing storage. Pointer-up or cancel releases the capture, removes the class,
+and writes the current value to `SPLIT.storageKey`. An arrow key moves the value by `SPLIT.step` and writes storage at once.
+The stored value is read when the splitter is bound.
 
 ## Negative Logic (Prohibited Paths)
 
@@ -33,8 +35,8 @@ bind time.
 
 - **Q:** Why write storage only at the end of a drag? **A:** A drag produces many pointer movements; writing each one would
   do work that the final value replaces.
-- **Q:** Why are the bounds 25 and 80 percent? **A:** They keep both the editor and the output visible at all times; see the
-  split constants.
+- **Q:** Why are the bounds 15 and 80 percent? **A:** They keep the output usable at its smallest and leave the editor the
+  rest; see the split constants.
 
 ## Referenced by
 

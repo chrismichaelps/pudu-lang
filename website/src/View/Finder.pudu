@@ -1,0 +1,53 @@
+module View.Finder
+
+import Std.Html.Build as H
+import Std.Html as Html
+import Std.Url as Url
+import Art.Icon as Icon
+
+const PLACEHOLDER: Str = "A name, or a shape like Array[T] -> Int"
+
+/// Queries worth trying, and what each one finds.
+const SUGGESTIONS: Array[(Str, Str)] = [
+  ("Json.decode", "a function by its name"),
+  ("Str -> Int", "anything that takes text and gives a number"),
+  ("Result", "a type"),
+  ("kind:trait", "every trait")
+]
+
+/// The dialog is the same on every page, so it is rendered once, while the
+/// site is compiled.
+const MARKUP: Str = Html.render(&built().html())
+
+/// The search dialog, closed. Its script opens it over any page and lists
+/// matches as the reader types; the form it wraps works without it.
+export fn dialog() -> H.Node { H.nothing().raw(MARKUP) }
+
+/// The search form a results page carries.
+export fn form(query: Str) -> H.Node {
+  H.form().class("search").action("/search").method("get").at("role", "search").holding([
+      H.labelFor().at("for", "search-q").class("skip").says("Search Pudu APIs"),
+      H.input().id("search-q").name("q").kind("search").value(query).placeholder(PLACEHOLDER).at("autocomplete", "off").at("spellcheck", "false").required(),
+      H.button().submit().class("button").says("Search")
+    ])
+}
+
+/// Links to queries worth trying.
+export fn suggestions() -> H.Node {
+  H.ul().class("finder-suggestions").holding(SUGGESTIONS.map(|suggested: (Str, Str)| H.li().holding([
+          H.a().href("/search?q=" + Url.encodeComponent(suggested[0])).at("data-query", suggested[0]).holding([H.code().says(suggested[0]), H.span().says(suggested[1])])
+        ])))
+}
+
+fn built() -> H.Node {
+  H.tag("dialog").class("finder on-dark").id("finder").label("Search the API").holding([
+      H.form().class("finder-form").action("/search").method("get").at("role", "search").holding([
+          H.labelFor().at("for", "finder-q").class("skip").says("Search the API"),
+          H.input().id("finder-q").name("q").kind("search").placeholder(PLACEHOLDER).at("autocomplete", "off").at("autocapitalize", "off").at("spellcheck", "false")
+            .at("role", "combobox").at("aria-expanded", "false").at("aria-controls", "finder-list").at("aria-autocomplete", "list"),
+          H.button().class("finder-close").kind("button").label("Close").holding([H.nothing().raw(Icon.icon(Icon.Close))])
+        ]),
+      H.div().class("finder-start").holding([H.p().says("Try one of these"), suggestions()]),
+      H.div().class("finder-answer").at("aria-live", "polite").flag("hidden")
+    ])
+}

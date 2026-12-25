@@ -6,7 +6,10 @@ import Std.Map as Map
 import Std.Option as Option
 import Std.Url as Url
 import Constants as Constants
+import Domain.Article as Articles
 import Domain.Entry as Domain
+import Domain.Post as Posts
+import Service.Blog as Blog
 import Service.Catalog as Catalog
 import Service.Docs as Docs
 import Service.Packages as Packages
@@ -79,7 +82,7 @@ export fn symbolSchema(siteUrl: Str, entry: &Domain.Entry) -> Json.Json {
       ("@type", Json.Text("TechArticle")),
       ("headline", Json.Text(Domain.qualifiedName(entry))),
       ("description", Json.Text(Domain.summary(entry))),
-      ("url", Json.Text(siteUrl + symbolPath(entry))),
+      ("url", Json.Text(siteUrl + Domain.path(entry))),
       ("isPartOf", Json.object(&[
             ("@type", Json.Text("WebSite")),
             ("name", Json.Text(Constants.SITE_NAME)),
@@ -111,6 +114,22 @@ export fn aboutSchema(siteUrl: Str) -> Json.Json {
     ])
 }
 
+/// What a search engine is told about one post.
+export fn postSchema(siteUrl: Str, post: &Posts.Post) -> Json.Json {
+  let publisher = Json.object(&[("@type", Json.Text("Organization")), ("name", Json.Text(Constants.SITE_NAME)), ("url", Json.Text(siteUrl))])
+  Json.object(&[
+      ("@context", Json.Text("https://schema.org")),
+      ("@type", Json.Text("BlogPosting")),
+      ("headline", Json.Text(post.article.title)),
+      ("description", Json.Text(post.article.summary)),
+      ("url", Json.Text(siteUrl + Posts.path(post))),
+      ("datePublished", Json.Text(post.date)),
+      ("articleSection", Json.Text(Posts.describe(post.category).label)),
+      ("author", publisher),
+      ("publisher", publisher)
+    ])
+}
+
 export fn robots(siteUrl: Str) -> Str {
   "User-agent: *\nAllow: /\nSitemap: " + siteUrl + "/sitemap.xml\n"
 }
@@ -125,11 +144,23 @@ export fn robots(siteUrl: Str) -> Str {
 /// A symbol can be reached by more than one declaration sharing a name, so the
 /// paths are deduplicated here: rendering one twice is work done twice, and
 /// listing it twice is a sitemap a crawler reports as containing duplicates.
-export fn paths(catalog: &Catalog.Catalog, docs: &Docs.Docs, examples: &Examples.Examples, packages: &Packages.Packages) -> Array[Str] {
-  var found = ["/", "/docs", "/playground", "/download", "/releases", "/about", "/conduct", "/contributing", "/security", "/community", "/privacy", "/brand", "/donate", "/modules"]
-  for page in docs.pages {
-    found = found.push("/docs/" + Url.encodeComponent(page.slug))
-  }
+export fn paths(catalog: &Catalog.Catalog, docs: &Docs.Docs, blog: &Blog.Blog, examples: &Examples.Examples, packages: &Packages.Packages) -> Array[Str] {
+  STANDING.concat(docs.pages.map(|page: Articles.Article| "/" + page.address)).concat(Blog.paths(blog)).concat(reference(catalog, examples)).concat(packagePaths(packages))
+}
+
+/// The pages that are always there.
+const STANDING: Array[Str] = [
+  "/", "/docs", "/playground", "/download", "/releases", "/multiplatform", "/about", "/conduct", "/contributing", "/security",
+  "/community", "/privacy", "/brand", "/donate", "/modules", "/packages", Posts.PATH
+].concat(Posts.CATEGORIES.map(Posts.categoryPath))
+
+/// The pages an article may link to that are not articles: the standing pages,
+/// the playground's examples, and the API reference.
+export fn linkable(catalog: &Catalog.Catalog, examples: &Examples.Examples) -> Array[Str] { STANDING.concat(reference(catalog, examples)) }
+
+/// The playground's examples and the API reference, each address once.
+fn reference(catalog: &Catalog.Catalog, examples: &Examples.Examples) -> Array[Str] {
+  var found: Array[Str] = []
   // The first example is what `/playground` itself shows, so it is listed
   // once, under that address.
   var first = true
@@ -142,13 +173,18 @@ export fn paths(catalog: &Catalog.Catalog, docs: &Docs.Docs, examples: &Examples
   }
   var seen: Map[Str, Bool] = mapOf([])
   for entry in catalog.entries {
-    let path = symbolPath(&entry)
+    let path = Domain.path(&entry)
     if !Map.containsKey(&seen, path) {
       seen = seen.insert(path, true)
       found = found.push(path)
     }
   }
-  found = found.push("/packages")
+  found
+}
+
+/// The pages of every package and of whoever publishes it.
+fn packagePaths(packages: &Packages.Packages) -> Array[Str] {
+  var found: Array[Str] = []
   if Packages.present(packages) {
     var cataloguePage = 2
     while cataloguePage <= Packages.listPages(packages.projects.length()) {
@@ -191,14 +227,10 @@ export fn paths(catalog: &Catalog.Catalog, docs: &Docs.Docs, examples: &Examples
   found
 }
 
-export fn sitemap(siteUrl: Str, catalog: &Catalog.Catalog, docs: &Docs.Docs, examples: &Examples.Examples, packages: &Packages.Packages) -> Str {
+export fn sitemap(siteUrl: Str, catalog: &Catalog.Catalog, docs: &Docs.Docs, blog: &Blog.Blog, examples: &Examples.Examples, packages: &Packages.Packages) -> Str {
   var body = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
-  for path in paths(catalog, docs, examples, packages) { body = body + "  <url><loc>" + siteUrl + path + "</loc></url>\n" }
+  for path in paths(catalog, docs, blog, examples, packages) { body = body + "  <url><loc>" + siteUrl + path + "</loc></url>\n" }
   body + "</urlset>\n"
-}
-
-export fn symbolPath(entry: &Domain.Entry) -> Str {
-  "/docs/" + Url.encodeComponent(entry.moduleName) + "/" + Url.encodeComponent(Domain.category(entry)) + "/" + Url.encodeComponent(entry.name)
 }
 
 fn property(name: Str, content: Str) -> H.Node {
