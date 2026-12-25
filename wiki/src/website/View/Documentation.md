@@ -7,41 +7,55 @@ aliases: [website View Documentation]
 ---
 # Website View Documentation
 
-Renders the standard library index, module pages, symbol-family detail pages, and not-found
-responses. `/modules` is a map of the library rather than a flat list: author, version, and counts
-in a shared page banner, links to each section, then one table per [[website Domain Library]] section whose rows give a
-module, its declaration count, the sentence saying what it is for, and the modules beneath it. A
-catalogue module no section reaches is listed under Other, so nothing disappears. The language
-documentation that replaced the hand-written guide is [[website View Docs]]. A symbol page lists every same-kind, same-name declaration and signature so
-trait methods, implementations, and overloads remain visible at one stable canonical path. Kind is
-part of the path so `stage` the function and `Stage` the type cannot collide on a case-insensitive
-filesystem. Module and symbol pages also open with the shared page banner.
+Renders the standard library: the library map at `/modules`, one page per module, and one page per symbol.
+Each page is in the reference frame of [[website View Layout]], with the library list of [[website View LibraryNav]]
+beside the article and the banner bar above it.
 
-Each declaration starts with its source-derived signature, shown as `name: signature` when one exists. `lifecycleNote` adds the `since` version and stability as a metadata line, and `providerNote` adds a sentence only for trait-method kinds, chosen by prefix test on the kind: a trait's required method, or one implementation of a trait method for a type. Every other kind is written in full beside the signature and earns no sentence.
+- **Map.** `modules` writes one table per section of [[website Domain Library]], with a jump link for each. A
+  row gives the module, its declaration count or child count, the sentence saying what it is for, and the
+  modules beneath it. A catalogue module no section reaches is listed under Other.
+- **Module.** `modulePage` opens with the module's summary, a count of its declarations, and a link to its
+  source at the release's tag. Declarations are grouped by kind, with a tab for each kind.
+- **Symbol.** `symbols` lists every declaration of one name, each with its signature, source link, lifecycle
+  line and documentation. The symbol path includes the kind, so a function and a type of one name do not collide.
+- **Missing.** `missing` delegates to [[website View Dynamic]].
 
-Documentation prose is rendered by the shared Markdown pipeline (`View.Markdown`), which turns the
-exporter's untouched lines into paragraphs, examples, section headings, and cross-reference lists. The view adds no
-notation guide of its own: a sentence repeated on every declaration is page furniture, not
-documentation. The only sentence it still supplies names where a trait method comes from, which the
-kind alone does not say.
+Each declaration row shows the source-derived signature. A lifecycle line gives the `since` version and the
+stability. A provider sentence is added only for trait methods, from the kind prefix: a trait's required
+method, or one implementation of a trait method for a type.
 
-The index shows a listed name when the catalogue has the module or the module has children. A family without a module of its own renders its name as plain text with a child count rather than a link, since `/module/<family>` has no page to open.
+Documentation prose is rendered by [[website View Markdown]]. Summaries and single lines go through
+[[website View MarkdownInline]], so a code span in a doc comment reads as code. A bare fence in a doc comment
+is painted as Pudu.
 
-Resolved Grill Log: signatures are prominent, prose stays readable, and source-derived facts are not
-rewritten in the view layer. Missing-page HTML delegates to the bounded dynamic view so edge fallback
-and local routing use one no-index response.
-Derived signature help is limited to stable language notation; parameter-specific prose remains
-source-owned documentation and is not guessed by the view.
-Summaries and documentation lines are the source's Markdown and render through
-[[website View MarkdownInline]], so a code span written in a doc comment reads as code rather than as
-backticks; every piece is still a text node. A symbol page's description, which a search engine
-shows as text, takes the summary with its markup removed.
+## Interface
+
+| Item | Purpose |
+| --- | --- |
+| `modules` | the library map |
+| `modulePage` | one module's page, or nothing when the module has no declarations |
+| `symbols` | the page of one symbol, listing every declaration of that name |
+| `missing` | the not-found response |
+
+## Invariants
+
+- A catalogue module that no section names is still listed, under Other.
+- A family with no module of its own shows its name as text, not as a link.
+- Every page loads the tree, contents and copy scripts; the library is readable without them.
+- Symbol descriptions for search engines are the summary with its markup removed.
 
 ## Grill Log
 
-- **Q:** Can a module disappear from the library map? **A:** No; a catalogue module no section reaches is listed under Other.
-- **Q:** Why is the kind part of the symbol path? **A:** So a function and a type with the same name cannot collide on a case-insensitive filesystem.
+- **Q:** Can a module disappear from the library map? **A:** No; a catalogue module no section reaches is
+  listed under Other.
+- **Q:** Why is the kind part of the symbol path? **A:** So a function and a type with the same name cannot
+  collide on a case-insensitive filesystem.
+- **Q:** Add a notation guide to each declaration? **A:** No. _Rationale:_ a sentence repeated on every
+  declaration is page furniture; only the trait-method sentence says something the kind does not.
+
+Resolved Grill Log: signatures are prominent, prose is rendered from the source, and the view adds no facts
+the source does not state.
 
 ## Referenced by
 
-[[website Site]]
+[[website Site]] · [[website View Docs]] · [[website View LibraryNav]] · [[website View Dynamic]]

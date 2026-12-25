@@ -19,3 +19,7 @@ build or desktop automation is required. Include PRs and pushes to dev/feature b
 ## Referenced by
 
 [[Desktop Presentation Gate]] · [[Desktop Presentation Delivery]]
+
+## Run concurrency (#1321)
+
+A newer push to a pull request replaces that pull request's run. Push runs are not cancelled.

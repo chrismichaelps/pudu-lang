@@ -7,7 +7,6 @@ import Std.Http.Server.Route as Route
 import Std.Io as Io
 import Std.Json as Json
 import Std.List as List
-import Web.Routes as Routes
 
 /// A page that shows the site as it is on disk, for as long as someone is
 /// editing it.
@@ -28,6 +27,7 @@ const STATE_PATH: Str = "/__pudu/reload"
 const SCRIPT_PREFIX: Str = "/__pudu/live/"
 const SCRIPT_DIRECTORY: Str = "website/dev/live-reload"
 const SCRIPT_ENTRY: Str = "main.js"
+const SCRIPTS: Set[Str] = setOf([SCRIPT_ENTRY, "constants.js"])
 
 /// Which start of the watched site this is, and the files that changed before it.
 export type Watch = { start: Str, changed: Array[Str] }
@@ -92,7 +92,7 @@ fn fresh(answered: &Http.Response) -> Http.Response {
 }
 
 fn script(name: Str) -> Http.Response {
-  if !Routes.isModulePath(name) { return Reply.text(404, "asset not found") }
+  if !SCRIPTS.contains(name) { return Reply.text(404, "asset not found") }
   match Io.read(SCRIPT_DIRECTORY + "/" + name) {
     case Ok(content) => Http.Response{..Reply.text(200, content), headers: [("content-type", "text/javascript; charset=utf-8")]}
     case Err(_) => Reply.text(404, "asset not found")
