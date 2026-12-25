@@ -28,8 +28,16 @@ export type ViewPlan = {
   allowNavigation: Array[Str]
 }
 
-/// One window and the views it holds.
-export type WindowPlan = { label: Str, title: Str, width: Int, height: Int, resizable: Bool, views: Array[ViewPlan] }
+/// One window and the views it holds. Its pages idle while nobody can see it, unless `keepActive` is set.
+export type WindowPlan = {
+  label: Str,
+  title: Str,
+  width: Int,
+  height: Int,
+  resizable: Bool,
+  keepActive: Bool,
+  views: Array[ViewPlan]
+}
 
 /// Code that runs when the frontend emits an event.
 export type Listener = { event: Str, handle: fn(&Ipc.Call, &Json.Json) -> () }
@@ -127,7 +135,7 @@ export fn viewPlan(label: Str, page: Str) -> ViewPlan {
 
 /// A resizable window holding one view of the same label showing `index.html`.
 export fn windowPlan(label: Str, title: Str, width: Int, height: Int) -> WindowPlan {
-  WindowPlan{label: label, title: title, width: width, height: height, resizable: true, views: [viewPlan(label, "index.html")]}
+  WindowPlan{label: label, title: title, width: width, height: height, resizable: true, keepActive: false, views: [viewPlan(label, "index.html")]}
 }
 
 /// An application with one window, assets from `locateAssets("frontend")`, and the default policy.
@@ -244,6 +252,7 @@ fn opened(app: &App, dev: Bool) -> Result[Loop, AppError] {
   var views: Map[Int, Live] = mapOf([])
   var open: Set[Int] = setOf([])
   var labels: Array[(Int, Str)] = []
+  var active: Array[Int] = []
   var next = 1
   var windowId = 1
   for plan in app.windows {
@@ -268,6 +277,7 @@ fn opened(app: &App, dev: Bool) -> Result[Loop, AppError] {
       views = views.insert(next, Live{window: windowId, label: held.label, key: key})
       next = next + 1
     }
+    if plan.keepActive { active = active.push(windowId) }
     commands = commands.push(Webview.showWindow(windowId))
     open = open.insert(windowId)
     labels = labels.push((windowId, plan.label))
@@ -282,6 +292,7 @@ fn opened(app: &App, dev: Bool) -> Result[Loop, AppError] {
     } else { batch = batch.push(command) }
   }
   send(&batch)?
+  for window in active { optional(Window.setKeepActive(window, true))? }
   for (window, _) in labels { optional(Window.queryState(window))? }
   if dev && app.openDevtools {
     for (view, _) in views { optional(Webview.openDevtools(view))? }

@@ -17,6 +17,8 @@
 @interface PuduWebWindow : NSObject <NSWindowDelegate>
 @property(nonatomic) int64_t identifier;
 @property(nonatomic, strong) NSWindow *window;
+/* Its views run while it is hidden or minimised. */
+@property(nonatomic) BOOL keepsActive;
 @end
 
 /* One request WebKit is waiting on. */
@@ -86,6 +88,8 @@ void pudu_report_window_scale(PuduWebWindow *owner);
 NSString *pudu_theme_name(NSAppearance *appearance);
 /* Window verbs beyond opening, sizing and closing; answers -3 for a verb it does not know. */
 int32_t pudu_webview_window_extra(PuduWebHost *host, PuduWebWindow *owner, NSString *verb, pudu_field *fields, int count);
+/* Sets whether a WebView keeps running while its window is hidden; NO when this system cannot. */
+BOOL pudu_webview_keep_active(WKPreferences *preferences, BOOL active);
 /* View verbs for the inspector, printing and stored data. */
 int32_t pudu_webview_view_extra(PuduWebHost *host, PuduWebView *view, NSString *verb, pudu_field *fields, int count);
 

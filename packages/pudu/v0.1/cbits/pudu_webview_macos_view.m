@@ -301,6 +301,9 @@ static int32_t pudu_realize(PuduWebHost *host, PuduWebView *view) {
       (void)exception;
     }
   }
+  if (owner.keepsActive) {
+    pudu_webview_keep_active(configuration.preferences, YES);
+  }
   PuduWebKitView *webView = pudu_webview_interactive_view(view, configuration);
   if (webView == nil) {
     return pudu_view_refuse(host, PUDU_WEBVIEW_PLATFORM, @"the WebView could not be created");

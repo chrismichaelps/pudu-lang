@@ -130,7 +130,8 @@ static HRESULT pudu_on_controller(PuduView *view, ICoreWebView2Controller *contr
     pudu_event({"rules", pudu_label(view), "ready", "enforced by the request filter"});
   }
   pudu_fit_views(view->window);
-  controller->put_IsVisible(TRUE);
+  auto holder = pudu_host().windows.find(view->window);
+  if (holder != pudu_host().windows.end()) pudu_rest_views(holder->second.get());
   /* Registration completes asynchronously; the first page waits for every script so none misses it. */
   auto outstanding = std::make_shared<size_t>(sources.size());
   if (sources.empty()) {
@@ -314,7 +315,9 @@ static int32_t pudu_operate(PuduView *view, const std::vector<std::string> &fiel
   } else if (verb == "devtools-close") {
     return pudu_refuse(PUDU_WEBVIEW_UNSUPPORTED, "the inspector window is closed by the person on this platform");
   } else if (verb == "show" || verb == "hide") {
-    view->controller->put_IsVisible(verb == "show");
+    view->shown = verb == "show";
+    auto holder = pudu_host().windows.find(view->window);
+    if (holder != pudu_host().windows.end()) pudu_rest_views(holder->second.get());
   } else if (verb == "focus") {
     view->controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
   } else if (verb == "print" && count == 3) {

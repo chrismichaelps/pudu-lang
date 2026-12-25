@@ -81,6 +81,8 @@ struct PuduWindow {
   bool constraining = false;
   /* The chrome the program asked for; the native style is derived from it. */
   bool decorated = true, captioned = true, resizable = true, minimizable = true, maximizable = true;
+  /* Its views run while it is hidden or minimised. */
+  bool keepsActive = false;
   /* Fullscreen covers the monitor and remembers where the window was. */
   bool fullscreen = false;
   WINDOWPLACEMENT placement = {};
@@ -134,6 +136,8 @@ struct PuduView {
   bool devtools = false;
   bool ephemeral = false;
   bool transparent = false;
+  /* What the program asked of the view itself, apart from its window. */
+  bool shown = true;
   double zoom = 0;
   std::string url;
   std::string html;
@@ -165,6 +169,8 @@ struct PuduHost {
 };
 
 PuduHost &pudu_host();
+/* Lets the views of a window nobody can see idle, and wakes the others. */
+void pudu_rest_views(const PuduWindow *owner);
 inline constexpr const wchar_t *PUDU_INLINE = L"pudu://app/.pudu/inline/";
 PuduView *pudu_view_named(int64_t id);
 PuduViewRef pudu_view_reference(PuduView *view);

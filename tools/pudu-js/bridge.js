@@ -213,6 +213,7 @@
     setMinimizable: (wanted) => control('minimizable', wanted),
     setMaximizable: (wanted) => control('maximizable', wanted),
     setContentProtected: (wanted) => control('content-protected', wanted),
+    setKeepActive: (wanted) => control('keep-active', wanted),
     setTitleBar: (style) => control('titlebar', style),
     requestAttention: (critical) => control('attention', Boolean(critical)),
     setBadge: (label) => control('badge', label == null ? '' : label),

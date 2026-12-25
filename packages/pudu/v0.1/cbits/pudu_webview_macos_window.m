@@ -133,10 +133,21 @@ static void pudu_set_style(NSWindow *window, NSWindowStyleMask mask, BOOL on) {
   window.styleMask = on ? (window.styleMask | mask) : (window.styleMask & ~mask);
 }
 
+BOOL pudu_webview_keep_active(WKPreferences *preferences, BOOL active) {
+  @try {
+    [preferences setValue:@(!active) forKey:@"hiddenPageDOMTimerThrottlingEnabled"];
+    [preferences setValue:@(!active) forKey:@"pageVisibilityBasedProcessSuppressionEnabled"];
+    return YES;
+  } @catch (NSException *exception) {
+    (void)exception;
+    return NO;
+  }
+}
+
 int32_t pudu_webview_window_extra(PuduWebHost *host, PuduWebWindow *owner, NSString *verb, pudu_field *fields, int count) {
   NSWindow *window = owner.window;
   NSSet *bare = [NSSet setWithArray:@[@"minimize", @"unminimize", @"maximize", @"unmaximize", @"toggle-maximize", @"state"]];
-  NSSet *flags = [NSSet setWithArray:@[@"always-on-top", @"decorations", @"closable", @"minimizable", @"maximizable", @"resizable", @"content-protected"]];
+  NSSet *flags = [NSSet setWithArray:@[@"always-on-top", @"decorations", @"closable", @"minimizable", @"maximizable", @"resizable", @"content-protected", @"keep-active"]];
   if (([bare containsObject:verb] && count != 3) ||
       ([flags containsObject:verb] && (count != 4 || !(pudu_field_is(fields[3], "0") || pudu_field_is(fields[3], "1"))))) {
     return PUDU_WEBVIEW_MALFORMED;
@@ -195,6 +206,15 @@ int32_t pudu_webview_window_extra(PuduWebHost *host, PuduWebWindow *owner, NSStr
     NSApp.dockTile.badgeLabel = label.length == 0 ? nil : label;
   } else if ([verb isEqualToString:@"content-protected"] && count == 4) {
     window.sharingType = value ? NSWindowSharingNone : NSWindowSharingReadOnly;
+  } else if ([verb isEqualToString:@"keep-active"] && count == 4) {
+    owner.keepsActive = value;
+    for (PuduWebView *view in host.views.allValues) {
+      if (view.windowIdentifier == owner.identifier && view.webView != nil &&
+          !pudu_webview_keep_active(view.webView.configuration.preferences, value)) {
+        host.failure = @"this system does not let a hidden page keep running";
+        return PUDU_WEBVIEW_UNSUPPORTED;
+      }
+    }
   } else if ([verb isEqualToString:@"vibrancy"] && count == 4) {
     return pudu_webview_window_vibrancy(host, owner, pudu_field_string(fields[3]));
   } else if ([verb isEqualToString:@"state"]) {
