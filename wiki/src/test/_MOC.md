@@ -245,6 +245,7 @@ Compiler, evaluator, and harness test modules.
 - [[Type Check Discard Spec]]
 - [[Type Check Function Generic Spec]]
 - [[Type Check Import Spec]]
+- [[Type Check Member Spec]]
 - [[Type Check Never Spec]]
 - [[Type Check Ownership Spec]]
 - [[Type Check Place Spec]]
