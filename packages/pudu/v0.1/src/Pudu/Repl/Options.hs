@@ -10,6 +10,7 @@ module Pudu.Repl.Options
   , defaultReplSettings
   ) where
 
+import Data.Text (Text)
 import Pudu.Diagnostic.Render (RenderStyle (PlainStyle))
 
 {-| @Repl.Options.Options — everything the caller decides before the loop starts -}
@@ -30,6 +31,12 @@ data ReplSettings = ReplSettings
   { settingShowTypes :: !Bool
   , settingShowTiming :: !Bool
   , settingTruncate :: !Bool
+  , settingPrompt :: !Text
+  , settingContinuation :: !Text
+  {-| The editor `:edit` opens before it asks the environment. -}
+  , settingEditor :: !(Maybe Text)
+  {-| What `:main` passes when it is given nothing. -}
+  , settingArguments :: ![Text]
   }
   deriving stock (Eq, Show)
 
@@ -39,4 +46,8 @@ defaultReplSettings =
     { settingShowTypes = False
     , settingShowTiming = False
     , settingTruncate = True
+    , settingPrompt = "puduci> "
+    , settingContinuation = "puduci| "
+    , settingEditor = Nothing
+    , settingArguments = []
     }

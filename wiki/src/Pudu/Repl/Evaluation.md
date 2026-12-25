@@ -38,6 +38,8 @@ evaluateEntry
   -> (EvalOutcome -> IO ())
   -> IO (Maybe EvalOutcome)
 
+bindEntry :: EvaluationContext -> CompileResult -> Text -> Value -> (EvalOutcome -> IO ()) -> IO (Maybe EvalOutcome)
+
 retainedTypes :: CompileResult -> Maybe TypeInfo
 
 declarationUpdateAllowed :: Int -> Int -> CompileResult -> Bool
@@ -49,6 +51,8 @@ dependency syntax, the `CompileResult`, and an outcome publication callback.
 individual local AST statements, excluding the synthetic enclosing `__session` function.
 `declarationUpdateAllowed` ensures that only allowed top-level declarations (function
 or binding declarations) within the specified region can be updated dynamically.
+
+`bindEntry` binds a name to a value already produced, as a statement that produced it would have. Nothing is evaluated; the outcome is published through the callback.
 
 ### Governance
 

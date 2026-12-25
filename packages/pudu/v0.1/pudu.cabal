@@ -647,6 +647,16 @@ library
     Pudu.Repl.Answer
     Pudu.Repl.Options
     Pudu.Repl.Command
+    Pudu.Repl.Context
+    Pudu.Repl.Dispatch
+    Pudu.Repl.Held
+    Pudu.Repl.Listing
+    Pudu.Repl.Lookup
+    Pudu.Repl.Save
+    Pudu.Repl.Script
+    Pudu.Repl.Setting
+    Pudu.Repl.Shell
+    Pudu.Repl.Startup
     Pudu.Repl.Input
     Pudu.Repl.Describe
     Pudu.Repl.Complete

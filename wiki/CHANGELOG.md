@@ -112,6 +112,22 @@ tags: [changelog]
 - `--` ends the options of `pudu check`, `pudu lint` and `pudu fmt`, and the paths after it are read as written. An unknown option is reported without quotes, as `pudu check: unknown option -x`. refs #1254
 - File replacement keeps the file's whole permission set, and a symbolic link stays a link while the file it names is replaced. A file that may not be written is refused before a copy is made, and other hard links keep the old text. [[Cli Replace]]
 - The [[Format Command Gate]] runs in CI and checks that `pudu fmt` refuses a file it cannot read without changing it, formats the other files, and holds a switched-off option to its name.
+
+## Unreleased — Prompt describes imported and built-in names (#1297, #1333)
+
+- `:doc`, `:info` and `:instances` answer from everything the session has loaded: its own module, the modules it imports, and the names the compiler provides. A qualified name is looked up in the module its alias or path names, a full module path not yet imported is compiled for the answer without joining the session, and a provided name such as `print` or a provided type such as `Option` shows its checker type, cases and built-in methods. See [[Repl Lookup]], [[Repl Describe]] and [[Repl Session]].
+- `:instances` lists the implementations of every loaded module with the module each comes from, and marks a provided type with no parameters as Copy, Send or Sync when the compiler grants it. See [[Repl Lookup]] and [[Repl Dispatch]].
+
+## Unreleased — Prompt: last result, scripts, macros, shell and source commands (#1296, #1260)
+
+- Texts that read one another stop at 64 deep: the next one is not read, the lines waiting are dropped, and the prompt reports the stop. See [[Repl Script]].
+- The prompt names its last result `it`. An expression's value is kept beside the session and bound to `it` when a later entry uses it, without running the expression again; the kept value is refused when its type no longer matches in the present session. See [[Repl Held]].
+- New colon commands: `:!` runs a host command, `:cd` changes the working directory, `:script` and `:cmd` read lines from a file or text, `:def` and `:undef` manage macros, `:main` runs the entry point, `:list` shows the loaded source, `:trust` and `:untrust` manage the directories allowed to run startup files, and `:` alone repeats the last command. See [[Repl Command]], [[Repl Dispatch]], [[Repl Script]], [[Repl Shell]], [[Repl Listing]] and [[Repl Startup]].
+- Startup files are read from the home directory and from an allowed working directory, only at a terminal; `PUDUCI_STARTUP` skips them or names another file. See [[Repl Startup]].
+- The prompt settings `prompt`, `continuation`, `editor` and `args` are added. See [[Repl Options]].
+- A prompt binding may be declared again (#1260). Inside one statement a repeated name is still E2001; a `:save`d module opens a nested block where a name is bound again so the file compiles. See [[Repl Session]] and [[Resolve State]]. A `:save`d session that declares its own `main` keeps that `main`, its statements are left out and counted, and `:save` reports the count. See [[Repl Save]].
+- [[Repl Context]] holds the queue of lines waiting to be read, so that loading a file does not drop the rest of a script.
+
 ## Unreleased — Template match arms name the type they match (#1290)
 
 - An arm of a template's `match` names what it matched with an uppercase type name, as `infer` does: `case Option(U) => U`. `Record(R)` and `Sum(S)` name the declared type itself, `Option(U)` and `Array(U)` name the element, `Fn(P, R)` and `AsyncFn(P, R)` name the parameters as a tuple and the result, and a plain name takes any type. `case _` takes any type and names nothing. A name an arm binds hides a template parameter of the same name in that arm.
@@ -131,6 +147,8 @@ tags: [changelog]
 - [[Repl Complete]] keeps only what the text alone decides: colon commands, `:show` topics, `:set` flags, filenames and the name pool. The hand-written module list is removed, since it named 40 of several hundred modules.
 - [[Repl Session]] exports `entryBuffer`, which returns the assembled buffer for an unfinished entry and the offset where it starts. Completion compiles that buffer and evaluates nothing. refs #1253
 - Quoted text and comments offer nothing in the editor or at the prompt. An interpolation's hole completes as the expression in it, found by [[Lsp Quotation]], and a receiver in an unfinished `if`, `match`, `for` or parenthesis is typed from a text with that expression alone on its line ([[Lsp Repair]], `aloneOnLine`). [[Repl Suggest]] offers nothing inside quoted text, and a word that matches nothing yields an empty list with the typed word as the replaced word. refs #1253
+
+
 ## Unreleased — Long engine runs stop on request (#1325)
 
 - A loop of arithmetic no longer stops other threads while it runs. Ctrl-C, timeouts and cancelled scopes stop it, and the asking thread waits until the engine has stopped. See [[Eval Vm Engine]]. refs #1325

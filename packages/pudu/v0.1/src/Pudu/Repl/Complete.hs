@@ -12,7 +12,7 @@ import Data.List (nub, sort)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Pudu.Frontend.Token (Keyword, keywordText)
-import Pudu.Repl.Command (commandNames)
+import Pudu.Repl.Command (commandNamed, commandNames)
 import Pudu.Semantic.Prelude (preludeTypeNames, preludeValueNames, wiredInTypeNames)
 
 {-| @Repl.Complete.Source — what a session can offer as completions.
@@ -32,6 +32,7 @@ data CompletionSource = CompletionSource
 completionsFor :: CompletionSource -> Text -> Text -> [Text]
 completionsFor source before word
   | isCommandPosition before word = map (":" <>) (matching (Text.drop 1 word) commandNames)
+  | wantsDeclaration before = matching word (sourceSessionNames source)
   | wantsShowTopic before = matching word showTopics
   | wantsSettingFlag before = matching word settingFlags
   | otherwise = matching word (namePool source)
@@ -39,6 +40,13 @@ completionsFor source before word
 isCommandPosition :: Text -> Text -> Bool
 isCommandPosition before word =
   Text.null (Text.strip before) && Text.isPrefixOf ":" word
+
+{-| `:list` shows a declaration of the session, so a keyword is no answer. -}
+wantsDeclaration :: Text -> Bool
+wantsDeclaration before = case Text.words (Text.strip before) of
+  [command] | Just typed <- Text.stripPrefix ":" command ->
+    commandNamed typed == Just "list" && Text.isSuffixOf " " before
+  _ -> False
 
 wantsShowTopic :: Text -> Bool
 wantsShowTopic before = case Text.words (Text.strip before) of
@@ -54,7 +62,11 @@ wantsSettingFlag before = case Text.words (Text.strip before) of
   _ -> False
 
 settingFlags :: [Text]
-settingFlags = ["+t", "+s", "+trunc"]
+settingFlags = ["+t", "+s", "+trunc", "prompt", "continuation", "editor", "args"]
+
+{-| The commands whose argument is a path. -}
+pathCommands :: [Text]
+pathCommands = ["load", "edit", "save", "script", "cd"]
 
 {-| A filename is wanted after a command that takes one, once its name is
     complete and a space has been typed. -}
@@ -64,8 +76,7 @@ wantsFilename before = case Text.words (Text.strip before) of
   [] -> False
  where
   isFileCommand typed =
-    not (Text.null typed)
-      && (Text.isPrefixOf typed "load" || Text.isPrefixOf typed "edit")
+    maybe False (`elem` pathCommands) (commandNamed typed)
       && Text.isSuffixOf " " before
 
 matching :: Text -> [Text] -> [Text]

@@ -22,9 +22,16 @@ on once it has.
 
 ## Interface
 
+### Signatures
+
 ```haskell
-data ReplOptions = ReplOptions { replStyle :: RenderStyle, replInitialLoad :: Maybe FilePath }
-data ReplSettings = ReplSettings { settingShowTypes :: Bool, settingShowTiming :: Bool, settingTruncate :: Bool }
+data ReplOptions = ReplOptions { replStyle :: !RenderStyle, replInitialLoad :: !(Maybe FilePath) }
+data ReplSettings = ReplSettings
+  { settingShowTypes :: !Bool, settingShowTiming :: !Bool, settingTruncate :: !Bool
+  , settingPrompt :: !Text, settingContinuation :: !Text, settingEditor :: !(Maybe Text)
+  , settingArguments :: ![Text] }
+defaultReplOptions :: ReplOptions
+defaultReplSettings :: ReplSettings
 ```
 
 ### Governance
@@ -34,12 +41,13 @@ data ReplSettings = ReplSettings { settingShowTypes :: Bool, settingShowTiming :
   and `--plain` is something the caller decided before there was a session.
 - `settingTruncate` bounds the interactive rendering of large collections and strings to prevent
   terminal buffer overflow and lockups, defaulting to active (`True`) and toggleable via `:set +trunc` / `:unset +trunc`.
+- Four further settings are changed by the reader and held in the same place: `prompt <text>` sets the primary prompt, `continuation <text>` the prompt for an open entry, `editor <command>` the command `:edit` runs, and `args <words>` the arguments `:main` passes when it is given none. `args` is split into words by [[Repl Shell]]; the others take their text as written.
 - Both are shared by the loop and by the commands that answer on screen, so they
   live apart from both rather than one importing the other.
 
 ### Linkage
 
-- **Consumed by:** [[Pudu REPL]].
+- **Consumed by:** [[Pudu REPL]], [[Repl Dispatch]].
 
 ## Grill Log
 
