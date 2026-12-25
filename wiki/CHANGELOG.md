@@ -11,6 +11,10 @@ tags: [changelog]
 - `devtools-open`, `devtools-close`, `devtools-toggle` and `devtools-state` are answered on macOS by [[Pudu Webview macOS Inspector]] and on Windows by [[Pudu Webview Windows Inspector]]. On Windows, close now works: the inspector is a window of the browser process, found by its title, matched to the view that asked, then to the page it names, then to the only candidate, and closed with its close message. Before, close answered unsupported.
 - Neither platform reports a person opening or closing an inspector, so both look at open inspectors twice a second, and only while a view allows developer tools. A change is recorded as `devtools <view> open|closed` within about half a second. The look stops when no view allows developer tools.
 - [[Webview Drive Harness]] toggles a view's inspector and requires the reports and the state to agree, open and then closed. [[Desktop Webview CI]] links the inspector units into the macOS drive, idle and network harnesses and into every Windows adapter harness. See [[architecture/DESKTOP-WEBVIEW]].
+- With developer tools on, an answer to a bridge call carries `Server-Timing: pudu;dur=<milliseconds>`, the time the program took from the request to the answer, which the inspector's network panel shows. See [[Std Desktop App]].
+- The bridge records each IPC call's `programMs` from that header, or `null` when the answer does not carry it, beside the whole-call `durationMs`. See [[Std Desktop Bridge]] and [[Pudu JS Bridge]].
+- `ipcCommand` reads the command name directly from a URL spelled as the bridge spells it, `pudu://app/.pudu/ipc/<name>`, when the name holds no query, fragment or further path, and parses any other URL as before. Measured on macOS, one call went from 0.25 ms to 0.17 ms inside the program. See [[Std Desktop Protocol]] and [[Desktop Modules Fixture]].
+- [[Webview Drive Harness]] runs the inspector check on Windows as well, and `inspector_settles` waits up to three seconds for the last report and the reported state to agree, so a report that arrives late no longer fails the check.
 
 ## Unreleased — A window nobody can see idles (#1304)
 

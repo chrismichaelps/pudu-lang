@@ -41,6 +41,12 @@ pending request with the asset, its media type and the policy's headers; `walk`,
 - **Q:** Why `Cache-Control: no-cache`? **A:** The origin is local and the program is the server;
   a cached asset that outlives an update is a correctness bug, and revalidation costs nothing here.
 
+- **Q:** Why read the command name directly from a bridge URL? **A:** Every call the bridge makes is spelled
+  `pudu://app/.pudu/ipc/<name>`, and a name with no query, fragment or further path is the whole
+  command. Parsing the URL for that case is most of the cost of recognizing a call. On macOS one call
+  went from 0.25 ms to 0.17 ms inside the program. Any other URL still goes through `Url.parse`, so a
+  query, a fragment, another host or a deeper path behaves as before.
+
 ## Dependencies and consumers
 
 Uses [[Std Desktop Webview]], [[Std Archive Tar]], [[Std Compress Gzip]], [[Std Mime]], [[Std Url]] and

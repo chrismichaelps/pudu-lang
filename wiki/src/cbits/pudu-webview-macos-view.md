@@ -53,7 +53,7 @@ results.
   **A:** Opening the inspector programmatically uses an interface the system does not promise; the
   inspector itself stays reachable from the context menu, and a silent success would hide the
   difference. See [[Pudu Webview macOS Inspector]].
-- **Q:** Why put each WebView in its own frame? **A:** The inspector docks at the top of the view that
+- **Q:** Why put each WebView in its own frame? **A:** The inspector docks at the bottom of the view that
   holds the page, and that view must be the frame it docks in. In a shared window the inspector docked
   at the window's top and the view's area stayed blank.
 - **Q:** Why set it before the view is created? **A:** The configuration is read when the view is made,

@@ -63,6 +63,11 @@ answers every request, and returns when the last window closes.
   through the `DEVTOOLS_ACTIONS` `Map[Str, DevtoolsFactory]` table and succeed whenever `isDev()`
   or `app.devtools` is enabled. `rememberWindows` persists known placements. `ViewPlan.fileDrop`
   intercepts file drops.
+- An answer to a bridge call carries `Server-Timing: pudu;dur=<milliseconds>` when developer tools are
+  on (`app.devtools`, or a development build). `timed` measures from the start of the request to the
+  moment the answer is built and rounds to the microsecond. The header is set on the answer before it
+  is sent, so the inspector's network panel shows the program's share of the call. Release builds
+  without developer tools send no timing header.
 - `Chrome.observe` updates state and emits per-window notifications before handling each event.
   Both platform close requests and frontend close actions use the same persistence and teardown.
 
@@ -81,6 +86,13 @@ answers every request, and returns when the last window closes.
   it belongs to, so an application that needs it cannot forget it when it opens the window.
 - **Q:** Why is a refusal ignored at open? **A:** An application that asks for a page to keep running
   on a desktop that cannot do it should still open and run, as the idle page does.
+- **Q:** Why put the timing in a header rather than in the body or a separate record? **A:** The
+  inspector already lists every response with its headers, so the figure appears beside the request
+  it describes without a second channel. The body stays the command's declared type, and the header
+  is only added when developer tools are on, so release answers keep their bytes.
+- **Q:** Why time the answer on the program side instead of only in the page? **A:** The page measures
+  the whole trip, including the window adapter and the network stack. The program's share is the part
+  a developer can change, so it is measured where the work happens and reported with the trip.
 
 ## Dependencies and consumers
 

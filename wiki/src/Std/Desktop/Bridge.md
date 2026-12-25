@@ -46,6 +46,17 @@ Uses [[Std Json]]. Consumed by [[Std Desktop Ipc]] and [[Std Desktop App]].
   under `tools/pudu-js` (`bridge.js` and `bridge.d.ts`), and the bridge generator check compares the
   two.
 
+## Program time (#1342)
+
+- Each IPC record carries `programMs`: the milliseconds the program reported in the `Server-Timing`
+  header of the answer, or `null` when the answer does not carry the header (developer tools off,
+  or an error answered before the program ran). The value is read by `programTime` in the generated
+  source, and the record's `durationMs` still measures the whole call. The field is declared in the
+  generated declaration file as `PuduIpcRecord.programMs: number | null`.
+- Grill Log: **Q:** Why `null` rather than `0` when the answer does not say? **A:** Zero reads as a
+  program that took no time. An absent figure means the program was not asked to report, which is a
+  different fact a developer needs to see.
+
 ## Referenced by
 
 [[src/Std/_MOC]]

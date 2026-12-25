@@ -17,6 +17,7 @@ its message type. The file also declares `PuduIpcRecord`, `PuduNetworkRecord`, `
 
 - **Q:** Must a channel argument carry the full typed channel? **A:** No; a call's channel option asks only for the channel's id, so a Channel of number is accepted although Channel is invariant in its message type.
 - **Q:** Does state() return a live view? **A:** No; it documents last-observed snapshot semantics and requests a native refresh.
+- **Q:** Is `programMs` a number or optional? **A:** It is `number | null`, present on every record and null when the answer did not report the program's time, so a reader never has to test for a missing key.
 
 ## Referenced by
 
