@@ -10,7 +10,7 @@ import Control.Exception (bracket)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import System.Environment (lookupEnv, setEnv, unsetEnv)
-import Test.QuickCheck (Property, conjoin, counterexample, (===))
+import Test.QuickCheck (Property, conjoin, counterexample, (.&&.), (===))
 
 import Pudu.Diagnostic (diagnosticCode, diagnosticCodeText, diagnosticMessage)
 import Pudu.Eval (EvalOutcome (..))
@@ -55,11 +55,15 @@ withVm mode action = bracket (lookupEnv "PUDU_VM") restore $ \_ -> setEnv "PUDU_
  where
   restore = maybe (unsetEnv "PUDU_VM") (setEnv "PUDU_VM")
 
+-- | A program runs, and answers or faults with the VM as it does without it.
 agrees :: Program -> IO Property
 agrees program = do
   reference <- withVm "off" (observe program)
   checked <- withVm "on" (observe program)
-  pure (counterexample (show reference) (checked === reference))
+  pure (counterexample (show program) (counterexample (show reference) (not (any refused reference)) .&&. (checked === reference)))
+ where
+  -- A program the checker turns away runs on neither side, which would agree.
+  refused line = any (`Text.isPrefixOf` line) ["E1", "E2", "E3", "E4"]
 
 {-| Reads run past both ends: an index below zero and one at the length are
     None, and so is every index of an empty buffer. -}
@@ -126,7 +130,7 @@ texts =
   , ([], start <> ["let base = \"" <> long <> "\"", "var ends = base + \"{t}\""] <> over "let e = ends + (if i % 2 == 0 { \"ab\" } else { \"\\u{e9}\" })\n t = t * 5 + e.length() - ends.length()", "t")
   , ([], start <> ["let whole = \"" <> long <> "\"", "var i = 0", "while i < whole.length() { t = t + \"{i}\".length()\n i = i + 1 }"], "t")
   , ([], ["var rows: Array[Str] = []"] <> over "rows = rows.push(\"r{i}\")", "rows")
-  , ([], ["let held = [[\"\"], [\"\"]]", "var out = held"] <> over "out = out.set(i % 2, [\"n{i}\"])", "out")
+  , ([], ["let held = [[\"\"], [\"\"]]", "var out = held"] <> over "out[i % 2] = [\"n{i}\"]", "out")
   , ([], ["var last = (0, \"\")"] <> over "last = (i, \"at{i}\")", "last")
   , ([], ["var last = \"none\""] <> over "let now = \"n{i}\"\n if i == 3 { last = now }", "last")
   , ([], start <> over "if i % 3 == 0 { continue }\n if i == 8 { break }\n t = t + \"{i * 1000}\".length()", "t")
@@ -144,7 +148,7 @@ texts =
 entries :: [Program]
 entries =
   [ ([scan], held <> again "t = t * 31 % 1000003 + scan(&xs, k)", "t")
-  , ([scan], held <> again "xs = xs.set(k * 9, k)\n t = t * 31 % 1000003 + scan(&xs, 0)", "(t, xs)")
+  , ([scan], held <> again "xs[k * 9] = k\n t = t * 31 % 1000003 + scan(&xs, 0)", "(t, xs)")
   , ([], held <> ["let whole = xs"] <> again "for i in 0..40 { xs[i] = xs[i] + k }\n for i in 0..40 { t = t + xs[i] + whole[i] }", "(t, xs, whole)")
   , ([], held <> ["var ys = xs"] <> again "for i in 0..40 { ys[i] = xs[39 - i] }\n for i in 0..40 { t = t * 7 % 1000003 + xs[i] - ys[i] }", "(t, xs, ys)")
   , ([], held <> again "var zs = xs\n for i in 0..40 { zs[i] = 0 - zs[i] }\n for z in zs { t = t + z * k }", "(t, xs)")
@@ -203,7 +207,8 @@ shapes =
   , "fn weight(light: Light, depth: Int) -> Light {"
   , "  if depth <= 0 { light } else { weight(next(light), depth - 1) }"
   , "}"
-  , "impl Shape {"
+  , "trait Known { fn known(self: &Self) -> Bool }"
+  , "impl Known for Shape {"
   , "  fn known(self: &Self) -> Bool {"
   , "    match self {"
   , "      case Shape.Empty => false"
@@ -325,7 +330,7 @@ maps =
 records :: Program
 records =
   ( [ "type Point = { x: Int, y: Int }"
-    , "type Body = { pos: Float64, vel: Float64, alive: Bool }"
+    , "type Body = { mut pos: Float64, mut vel: Float64, mut alive: Bool }"
     , "fn step(p: Point, k: Int) -> Point { Point{x: p.x + k, y: p.y - k} }"
     ]
   , [ "var p = Point{x: 0, y: 0}"
@@ -467,7 +472,7 @@ strings =
     , "  shared = shared + \"c\""
     , "  other = other + \"d\""
     , "  if other == shared { i = i + 1000000 }"
-    , "  s += \"\""
+    , "  s = s + \"\""
     , "  i = i + 1"
     , "}"
     ]
@@ -488,7 +493,7 @@ recursions =
       [ "fn loops(n: Int) -> Int {"
       , "  if n <= 0 { return 0 }"
       , "  var t = 0"
-      , "  for k in 0..n { if k % 3 == 0 { continue } t = t + k }"
+      , "  for k in 0..n { if k % 3 == 0 { continue }", "    t = t + k }"
       , "  t + loops(n - 2)"
       , "}"
       ]

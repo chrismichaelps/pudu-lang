@@ -19,6 +19,7 @@ module Pudu.Eval.Vm.Tagged.State
   , initTState
   , isOwned
   , isPinned
+  , heldTwice
   , kindOf
   , lend
   , markWrite
@@ -54,7 +55,7 @@ import Pudu.Diagnostic.Arithmetic (CheckedOperation)
 import Pudu.Eval.Env (Evaluator)
 import Pudu.Eval.Value (Value)
 import Pudu.Eval.Vm.Tagged.Isa (allocatingOps, encodeInsn, opJmp, opMov)
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind, sharesStorage)
 import Pudu.Eval.Vm.Tagged.Reason (expressionAssigns)
 import Pudu.Frontend.Syntax.Located (Located)
 import Pudu.Frontend.Syntax.Tree (Block, Expression)
@@ -280,6 +281,10 @@ markWrite reg st
 borrow :: [Word16] -> TState -> TState
 borrow regs st = lend regs st{tShared = foldr Set.insert (tShared st) regs}
 
+-- | An emitted value that something else holds too, from here on.
+heldTwice :: Emitted -> Emitted
+heldTwice (reg, kind, st) = (reg, kind, if sharesStorage kind then borrow [reg] st else st)
+
 -- | Registers shared only while a called body is lowered.
 lend :: [Word16] -> TState -> TState
 lend regs st = st{tBorrowed = foldr Set.insert (tBorrowed st) regs}
@@ -347,6 +352,6 @@ holdAcross :: [Located Expression] -> Emitted -> Maybe Emitted
 holdAcross later emitted@(r, kind, st)
   | all (Set.null . expressionAssigns) later = Just emitted
   | otherwise = do
-      (held, st1) <- tAlloc st
-      let st2 = tEmit Nothing opMov held r 0 st1
-      pure (held, kind, if isCopiedKind kind then st2 else borrow [r, held] st2)
+      (kept, st1) <- tAlloc st
+      let st2 = tEmit Nothing opMov kept r 0 st1
+      pure (kept, kind, if isCopiedKind kind then st2 else borrow [r, kept] st2)

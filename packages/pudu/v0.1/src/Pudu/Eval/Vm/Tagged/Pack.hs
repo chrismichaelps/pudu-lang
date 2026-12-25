@@ -4,31 +4,40 @@
     and back. A slot is a 4-byte kind, a 4-byte length or tag, and an 8-byte
     payload; aggregates point at storage that lives for the region's run. -}
 module Pudu.Eval.Vm.Tagged.Pack
-  ( constToValue
+  ( Known
+  , Packing (..)
+  , constToValue
   , packItems
-  , packsWhole
   , peekSlot
-  , pointTo
   , pokeConst
+  , storageOf
+  , withKept
   , withPacked
   ) where
 
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Unsafe as ByteString
+import Control.Monad (when)
 import Control.Monad.ST (stToIO)
+import Data.Bits ((.&.))
 import Data.Foldable (foldlM, toList)
 import Data.Int (Int64)
+import Data.IORef (IORef, modifyIORef')
+import Data.IntMap.Strict (IntMap)
+import qualified Data.IntMap.Strict as IntMap
 import Data.List (sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Sequence (Seq)
 import qualified Data.Sequence as Seq
 import qualified Data.Text.Array as Array
+import qualified Data.Text.Foreign as Foreign
 import qualified Data.Text.Encoding as Encoding
 import Data.Text.Internal (Text (..))
 import Data.Word (Word32, Word64, Word8)
 import Foreign.ForeignPtr (ForeignPtr, mallocForeignPtrBytes, withForeignPtr)
 import Foreign.Marshal.Alloc (allocaBytes)
-import Foreign.Ptr (castPtr, nullPtr, plusPtr)
+import Foreign.Marshal.Utils (copyBytes)
+import Foreign.Ptr (castPtr, minusPtr, nullPtr, plusPtr)
 import Foreign.Storable (peek, poke)
 import GHC.Exts (Ptr (Ptr), byteArrayContents#, isByteArrayPinned#, isTrue#, keepAlive#)
 import GHC.IO (IO (IO))
@@ -38,7 +47,7 @@ import Pudu.Eval.Vm.Tagged.Isa
   ( mapHeaderBytes, mapSlotBytes, slotBytes
   , valueArray, valueBool, valueBytes, valueFloat, valueInt, valueMap, valueRecord, valueStr, valueVariant )
 import Pudu.Eval.Vm.Tagged.Kind
-  (CarriedSums, IntSpec (..), TaggedKind (..), intSpec, isCopiedKind, variantNumbered, variantTagged)
+  (CarriedSums, IntSpec (..), TaggedKind (..), intSpec, variantNumbered, variantTagged)
 import Pudu.Eval.Vm.Tagged.State (TaggedConst (..))
 import Pudu.FloatLiteral (FloatWidth (..))
 import Pudu.IntegerLiteral (IntegerKind (..))
@@ -104,46 +113,98 @@ withTextBytes text@(Text array@(Array.ByteArray raw) offset len) action
       let IO run = action (Ptr (byteArrayContents# raw) `plusPtr` offset) len in keepAlive# array world run
   | otherwise = ByteString.unsafeUseAsCStringLen (Encoding.encodeUtf8 text) $ \(cptr, size) -> action (castPtr cptr) size
 
--- | Whether an array of items of this kind packs into one buffer.
-packsWhole :: TaggedKind -> Bool
-packsWhole kind = isCopiedKind kind || kind == KindStr
+-- | The bytes a value takes behind its slot when everything in it is copied.
+storageOf :: Value -> Int
+storageOf value = case value of
+  StrValue (Text _ _ len) -> aligned len
+  BytesValue bytes -> aligned (BS.length bytes)
+  ArrayValue items -> foldl' (\total item -> total + slotBytes + storageOf item) 0 items
+  TupleValue items -> foldl' (\total item -> total + slotBytes + storageOf item) 0 items
+  RecordValue _ fields -> foldl' (\total (_, field) -> total + slotBytes + storageOf field) 0 fields
+  _ -> 0
 
-{-| An array's items as slots in one buffer of their own, the bytes of texts
-    after them. The items are of one kind for which `packsWhole` holds. -}
+-- | A size rounded up so that the slots after it stay aligned.
+aligned :: Int -> Int
+aligned size = (size + slotBytes - 1) .&. negate slotBytes
+
+{-| Writes a value into its slot and everything behind it from `free` on,
+    answering where the next storage may go. -}
+place :: CarriedSums -> Ptr Word8 -> Ptr Word8 -> Value -> IO (Ptr Word8)
+place sums slot free value = case value of
+  StrValue (Text array offset len) -> do
+    stToIO (Array.copyToPointer array offset free len)
+    pointTo slot valueStr (fromIntegral len) (if len == 0 then nullPtr else free)
+    pure (free `plusPtr` aligned len)
+  BytesValue bytes -> ByteString.unsafeUseAsCStringLen bytes $ \(source, len) -> do
+    copyBytes free (castPtr source) len
+    pointTo slot valueBytes (fromIntegral len) (if len == 0 then nullPtr else free)
+    pure (free `plusPtr` aligned len)
+  ArrayValue items -> block valueArray (Seq.length items) items
+  TupleValue items -> block valueRecord (length items) items
+  RecordValue _ fields -> block valueRecord (length fields) (map snd fields)
+  _ -> free <$ pokeCopied sums slot value
+ where
+  block :: Foldable t => Word32 -> Int -> t Value -> IO (Ptr Word8)
+  block kind count items = do
+    pointTo slot kind (fromIntegral count) free
+    placeAll sums free (free `plusPtr` (count * slotBytes)) items
+
+placeAll :: Foldable t => CarriedSums -> Ptr Word8 -> Ptr Word8 -> t Value -> IO (Ptr Word8)
+placeAll sums first free items = snd <$> foldlM step (first, free) items
+ where
+  step (slot, next) item = (slot `plusPtr` slotBytes,) <$> place sums slot next item
+
+-- | An array's items as slots in one buffer of their own, all behind them after them.
 packItems :: CarriedSums -> Seq Value -> IO (ForeignPtr Word8)
 packItems sums items = do
-  buffer <- mallocForeignPtrBytes (slotsEnd + sum [len | StrValue (Text _ _ len) <- toList items])
-  withForeignPtr buffer $ \base -> do
-    _ <- foldlM (place base) (0, slotsEnd) items
-    pure buffer
- where
-  slotsEnd = Seq.length items * slotBytes
-  place base (at, free) item = case item of
-    StrValue (Text array offset len) -> do
-      let target = base `plusPtr` free
-      stToIO (Array.copyToPointer array offset target len)
-      pointTo (base `plusPtr` at) valueStr (fromIntegral len) (if len == 0 then nullPtr else target)
-      pure (at + slotBytes, free + len)
-    _ -> pokeCopied sums (base `plusPtr` at) item >> pure (at + slotBytes, free)
+  buffer <- mallocForeignPtrBytes (max 1 (storageOf (ArrayValue items)))
+  withForeignPtr buffer $ \base -> buffer <$ placeAll sums base (base `plusPtr` (Seq.length items * slotBytes)) items
+
+{-| The values a run was given whose storage nothing in it writes, by where
+    that storage is, each with its length. Reading one back answers the value
+    itself, so a run that only carries a long value does not rebuild it. -}
+type Known = IntMap (Int, Value)
+
+-- | What packing one entry needs besides the values.
+data Packing = Packing
+  { packSums :: !CarriedSums
+  , packKept :: !(Seq Value -> IO (Maybe (ForeignPtr Word8)))
+  -- ^ The kept items of a long array, when the run keeps that array.
+  , packKnown :: !(IORef Known)
+  }
+
+-- | Shorter texts and arrays are read back as fast as they are looked up.
+knownText, knownItems :: Int
+knownText = 256
+knownItems = 32
+
+-- | Remembers that the storage at `target` is `value`'s.
+remember :: Packing -> Ptr Word8 -> Int -> Value -> IO ()
+remember packing target count value = modifyIORef' (packKnown packing) (IntMap.insert (addressOf target) (count, value))
+
+addressOf :: Ptr a -> Int
+addressOf target = target `minusPtr` nullPtr
 
 {-| Packs each value into its slot, keeping the storage behind aggregates
-    alive until `action` finishes. -}
-withPacked :: CarriedSums -> Ptr Word8 -> [(Int, Value)] -> IO a -> IO a
-withPacked _ _ [] action = action
-withPacked sums base ((idx, value) : rest) action = case value of
+    alive until `action` finishes. An array here may be written in place, so
+    it is always copied; one inside another value never is. -}
+withPacked :: Packing -> Ptr Word8 -> [(Int, Value)] -> IO a -> IO a
+withPacked = withPackedAt False
+
+withPackedAt :: Bool -> Packing -> Ptr Word8 -> [(Int, Value)] -> IO a -> IO a
+withPackedAt _ _ _ [] action = action
+withPackedAt inside packing base ((idx, value) : rest) action = case value of
   StrValue txt -> withTextBytes txt $ \cptr len -> do
     pointTo slot valueStr (fromIntegral len) (if len == 0 then nullPtr else cptr)
+    when (len >= knownText) (remember packing cptr len value)
     continue
   BytesValue bs -> bytes valueBytes bs
-  ArrayValue items ->
-    let elems = toList items
-        n = length elems
-     in allocaBytes (max 1 n * slotBytes) $ \buf ->
-          withPacked sums buf (zip [0 ..] elems) $ do
-            pointTo slot valueArray (fromIntegral n) buf
-            continue
-  TupleValue elems -> fields (zip [0 ..] elems)
-  RecordValue _ named -> fields (zip [0 ..] (map snd named))
+  ArrayValue items
+    | Seq.length items < knownItems -> fields valueArray (toList items)
+    | inside -> packKept packing items >>= maybe (copied items) (shared items)
+    | otherwise -> copied items
+  TupleValue elems -> fields valueRecord elems
+  RecordValue _ named -> fields valueRecord (map snd named)
   OrderedMapValue entries ->
     let n = Map.size entries
      in allocaBytes mapHeaderBytes $ \header ->
@@ -157,20 +218,37 @@ withPacked sums base ((idx, value) : rest) action = case value of
             continue
   _ -> pokeCopied sums slot value >> continue
  where
+  sums = packSums packing
   slot = base `plusPtr` (idx * slotBytes)
-  continue = withPacked sums base rest action
+  continue = withPackedAt inside packing base rest action
   bytes kind bs = ByteString.unsafeUseAsCStringLen bs $ \(cptr, len) -> do
     pointTo slot kind (fromIntegral len) (if len == 0 then nullPtr else castPtr cptr)
+    when (len >= knownText) (remember packing (castPtr cptr) len value)
     continue
-  fields indexed = allocaBytes (max 1 (length indexed) * slotBytes) $ \buf -> do
-    mapM_ (\(i, v) -> pokeCopied sums (buf `plusPtr` (i * slotBytes)) v) indexed
-    pointTo slot valueRecord (fromIntegral (length indexed)) buf
-    continue
+  fields kind items =
+    let count = length items
+     in allocaBytes (max 1 count * slotBytes) $ \buf ->
+          withPackedAt True packing buf (zip [0 ..] items) $ do
+            pointTo slot kind (fromIntegral count) buf
+            continue
+  copied items = do
+    buffer <- packItems sums items
+    withForeignPtr buffer $ \target -> do
+      pointTo slot valueArray (fromIntegral (Seq.length items)) target
+      continue
+  shared items buffer = withKept packing slot items buffer continue
   pokeEntry slots (i, (OrdValue key, v)) = do
     let entry = slots `plusPtr` (i * mapSlotBytes)
     poke (castPtr entry :: Ptr Int64) (payloadBits key)
     poke (castPtr (entry `plusPtr` 8) :: Ptr Int64) 0
     pokeCopied sums (entry `plusPtr` 16) v
+
+{-| Points a slot at the kept items of an array nothing in the run writes. -}
+withKept :: Packing -> Ptr Word8 -> Seq Value -> ForeignPtr Word8 -> IO a -> IO a
+withKept packing slot items buffer action = withForeignPtr buffer $ \target -> do
+  remember packing target (Seq.length items) (ArrayValue items)
+  pointTo slot valueArray (fromIntegral (Seq.length items)) target
+  action
 
 -- | Reads a payload word as a value of a scalar kind.
 fromBits :: TaggedKind -> Int64 -> Value
@@ -182,37 +260,57 @@ fromBits kind bits = case kind of
     _ -> IntValue k (toInteger bits)
   _ -> UnitValue
 
-peekSlot :: Ptr Word8 -> Int -> TaggedKind -> IO Value
-peekSlot base idx kind = do
-  len <- peek (castPtr (slot `plusPtr` 4) :: Ptr Word32)
-  bits <- peek (castPtr payload :: Ptr Int64)
-  ptr <- peek (castPtr payload :: Ptr (Ptr Word8))
-  case kind of
-    KindStr -> StrValue . Encoding.decodeUtf8 <$> bytesAt ptr len
-    KindBytes -> BytesValue <$> bytesAt ptr len
-    KindOption inner
-      | len == 0 -> pure (SumValue "Option" "None" [])
-      | otherwise -> pure (SumValue "Option" "Some" [fromBits inner bits])
-    KindSum owner shape -> pure $ case variantNumbered shape (fromIntegral len) of
+-- | Reads a slot back as a value of its kind; storage in `known` answers the value it is of.
+peekSlot :: Known -> Ptr Word8 -> Int -> TaggedKind -> IO Value
+peekSlot known base idx kind = readerOf known kind (base `plusPtr` (idx * slotBytes))
+
+{-| How a slot of this kind is read, worked out once for every slot of the
+    kind an array holds. -}
+readerOf :: Known -> TaggedKind -> Ptr Word8 -> IO Value
+readerOf known kind = case kind of
+  KindStr -> \slot -> do
+    (len, target) <- behind slot
+    recalled target len knownText (StrValue <$> Foreign.fromPtr target (fromIntegral len))
+  KindBytes -> \slot -> do
+    (len, target) <- behind slot
+    recalled target len knownText (BytesValue <$> BS.packCStringLen (castPtr target, len))
+  KindOption inner -> \slot -> do
+    (tag, bits) <- scalar slot
+    pure (if tag == 0 then SumValue "Option" "None" [] else SumValue "Option" "Some" [fromBits inner bits])
+  KindSum owner shape -> \slot -> do
+    (tag, bits) <- scalar slot
+    pure $ case variantNumbered shape tag of
       Just (name, held) -> SumValue owner name [fromBits inner bits | Just inner <- [held]]
       Nothing -> UnitValue
-    KindArray inner -> ArrayValue . Seq.fromList <$> items ptr len inner
-    KindTuple kinds -> TupleValue <$> traverse (\(i, k) -> peekSlot ptr i k) (zip [0 ..] kinds)
-    KindRecord owner fields -> do
-      let ordered = sortOn (fst . snd) (Map.toList fields)
-      values <- traverse (\(name, (i, k)) -> (name,) <$> peekSlot ptr i k) ordered
-      pure (RecordValue owner values)
-    KindMap keyKind valueKind -> OrderedMapValue . Map.fromList <$> mapEntries ptr keyKind valueKind
-    _ -> pure (fromBits kind bits)
+  KindArray inner ->
+    let item = readerOf known inner
+     in \slot -> do
+          (len, target) <- behind slot
+          recalled target len knownItems (ArrayValue . Seq.fromList <$> traverse (\at -> item (target `plusPtr` (at * slotBytes))) [0 .. len - 1])
+  KindTuple kinds ->
+    let items = zip [0 ..] (map (readerOf known) kinds)
+     in \slot -> do
+          (_, target) <- behind slot
+          TupleValue <$> traverse (\(at, item) -> item (target `plusPtr` (at * slotBytes))) items
+  KindRecord owner fields ->
+    let ordered = [(name, at * slotBytes, readerOf known held) | (name, (at, held)) <- sortOn (fst . snd) (Map.toList fields)]
+     in \slot -> do
+          (_, target) <- behind slot
+          RecordValue owner <$> traverse (\(name, at, field) -> (name,) <$> field (target `plusPtr` at)) ordered
+  KindMap keyKind valueKind -> \slot -> do
+    (_, target) <- behind slot
+    OrderedMapValue . Map.fromList <$> mapEntries target keyKind valueKind
+  _ -> fmap (fromBits kind . snd) . scalar
  where
-  slot = base `plusPtr` (idx * slotBytes)
-  payload = slot `plusPtr` 8
-  bytesAt ptr len
-    | len == 0 || ptr == nullPtr = pure BS.empty
-    | otherwise = BS.packCStringLen (castPtr ptr, fromIntegral len)
-  items ptr len inner
-    | len == 0 || ptr == nullPtr = pure []
-    | otherwise = traverse (\i -> peekSlot ptr i inner) [0 .. fromIntegral len - 1]
+  behind :: Ptr Word8 -> IO (Int, Ptr Word8)
+  behind slot = (,) <$> lengthAt slot <*> peek (castPtr (slot `plusPtr` 8))
+  scalar :: Ptr Word8 -> IO (Int, Int64)
+  scalar slot = (,) <$> lengthAt slot <*> peek (castPtr (slot `plusPtr` 8))
+  lengthAt :: Ptr Word8 -> IO Int
+  lengthAt slot = fromIntegral <$> peek (castPtr (slot `plusPtr` 4) :: Ptr Word32)
+  recalled target len least rebuilt
+    | len >= least, Just (count, value) <- IntMap.lookup (addressOf target) known, count == len = pure value
+    | otherwise = rebuilt
 
 {-| The entries of a map slot's table: in key order when unindexed, otherwise
     every used slot of the open-addressed table. -}
@@ -233,5 +331,5 @@ mapEntries header keyKind valueKind = do
   entryAt slots i = do
     let entry = slots `plusPtr` (i * mapSlotBytes)
     key <- peek (castPtr entry :: Ptr Int64)
-    value <- peekSlot (entry `plusPtr` 16) 0 valueKind
+    value <- peekSlot IntMap.empty (entry `plusPtr` 16) 0 valueKind
     pure (OrdValue (fromBits keyKind key), value)

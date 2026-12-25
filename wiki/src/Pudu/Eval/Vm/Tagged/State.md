@@ -37,10 +37,17 @@ is never fixed keeps its pending kind and is written back only if it holds no el
 
 `holdAcross` is the entry point for an operand that must survive the evaluation of a later operand. An
 operand already evaluated is moved to a fresh register when an operand evaluated after it assigns a name,
-so the rebinding does not reach the value as read. For an aggregate, both registers are borrowed, since
+so the rebinding does not reach the value as read. For a kind that is not copied, both registers are borrowed, since
 they share storage. Callers in [[Eval Vm Tagged Emit]], [[Eval Vm Tagged Aggregate]], and
 [[Eval Vm Tagged Call]] use it for binary operands, index receivers, method receivers, and inlined call
 arguments. The later-operand check is done by `expressionAssigns` in [[Eval Vm Tagged Reason]].
+
+## Holding twice
+
+`heldTwice` marks an emitted value that something else now holds too. It borrows the register when the kind is one
+`sharesStorage` names, and leaves any other kind alone. A read of an aggregate out of another, a store of one into an
+array, a tuple or a record, and an answer from a branch, a call or a `return` each pass their result through it. Only a
+top-level value held by one name is therefore written in place.
 
 ## Emitter record
 
@@ -69,6 +76,10 @@ Resolved 2026-12-14, refs #1212.
 - **Q:** Why track refinement in state rather than re-reading kinds from the program? **A:** The writeback
   must use the kind the region actually produced, which is known only after the body has been planned.
 - **Q:** Why does `holdAcross` copy an earlier operand to a fresh register when a later operand assigns a name, instead of re-reading the name? **A:** Evaluation is left to right, and a name expression returns its binding's register, not a copy. A later assignment would rewrite that register, so the value already read would change. The fresh register keeps the value as it was read.
+
+Resolved 2026-12-25.
+
+- **Q:** Why mark the register a read lands in, and not only the source? **A:** The read register and the source name the same storage, so a write through either name would show in both. Marking the read register as held twice makes a later write copy first, whichever name the write uses.
 
 ## Referenced by
 

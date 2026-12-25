@@ -42,6 +42,10 @@ Requires [[Eval Vm Tagged State]], [[Eval Vm Tagged Arith]], and [[Eval Vm Tagge
 Resolved 2026-12-14, refs #1212. No design Grill Log entry is specific to this module; the result-kind
 rule follows from the record-result rule in [[Eval Vm Tagged Aggregate]].
 
+Resolved 2026-12-25.
+
+- **Q:** Why are the arguments of a self call borrowed after it when the call answers one of them? **A:** The answer may be the argument's own storage. The caller then holds it twice, so an argument the answer may share stays borrowed after the call and a later write copies first.
+
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[src/Pudu/Eval/_MOC]]
@@ -112,6 +116,8 @@ Resolved 2026-12-25, refs #1356.
 - The aggregate arguments of the call are lent with `lend` on entry, so they are shared only while the body is lowered.
 - Leaving the call gives back the lent registers that were not shared since. An argument that the answer now shares
   therefore stays borrowed after the call. [[Eval Vm Tagged State]] describes both sets.
+- A self call answers its result held twice. Unless the answer is a copied kind, each argument of a kind that shares
+  storage is borrowed after the call, because the answer may be one of them.
 
 Resolved 2026-12-25.
 

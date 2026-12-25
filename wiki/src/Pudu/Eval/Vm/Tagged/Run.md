@@ -85,6 +85,13 @@ Resolved 2026-12-15, refs #1212.
   limit must report the depth the way every call does. The evaluator owns that diagnostic, so the runner only
   declines.
 
+## Storage the run keeps
+
+Each attempt at a region makes one `Known` map and a `Packing` that holds the value packer, the function that gives the kept
+items of a long inner array, and that map. The kept arrays given to the run are pointed at without a copy, and each is
+recorded in the map, so a read of it answers the value. The answer is read after the attempt finishes, using the map as it
+stands then.
+
 ## Invariants
 
 - A region commits nothing until it halts. A re-run therefore starts from the same inputs.
@@ -113,6 +120,10 @@ Resolved 2026-12-14, refs #1212.
   commits nothing until it halts.
 - **Q:** Why a cap at 1 GiB? **A:** Past the cap the ordinary loop is the correct result, not an error.
   The region then reports that it could not run, and the loop is evaluated normally.
+
+Resolved 2026-12-25.
+
+- **Q:** Why is the map of remembered storage made once per attempt rather than once per run? **A:** An attempt that runs short is run again over a larger arena. An address remembered in an earlier attempt would point at storage the next attempt does not hold.
 
 ## Referenced by
 

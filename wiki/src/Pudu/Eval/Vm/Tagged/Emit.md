@@ -50,8 +50,10 @@ of the region, not a copy of the body inlined into it.
 An assignment to a record-kinded name joins the assigned kind with the name's kind. Record assignment is
 accepted when the joined kind is a record.
 
-`isFresh` marks a record literal and a tuple literal as fresh aggregates. A `let` or an assignment of a fresh
-aggregate takes its register without a borrow mark, because the value is built anew on every run.
+`isFresh` marks a record literal, a tuple literal, and an array that is `[]` or has a computed item as fresh aggregates.
+A `let` or an assignment of a fresh aggregate takes its register without a borrow mark, because the value is built anew
+on every run. An array literal whose items are all constants lowers as a constant. Any other array literal lowers through
+`emitArray` in [[Eval Vm Tagged Aggregate]]. A `return` of a nested kind is held twice before it moves into the result register.
 
 ## Invariants
 
@@ -75,6 +77,10 @@ it enforces is recorded in [[Eval Vm Tagged Aggregate]].
   a `let` shared writes. The copy gives each name a register, and both are borrowed so neither writes in place.
   Loop bodies borrow the same pairs for the whole body (see [[Eval Vm Tagged Loops]]).
   **Status:** resolved, refs #1216.
+
+Resolved 2026-12-25.
+
+- **Q:** Why does an array literal with a computed item get its own register rather than the constant path? **A:** A constant array is loaded as one value. An array built from computed items is built anew on every run, so the planner may change its storage in place without touching any other holder.
 
 ## Referenced by
 

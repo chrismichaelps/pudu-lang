@@ -21,7 +21,7 @@ import Pudu.Eval.Env (Env (..), Eval (..), Evaluator (..), callLimit, lookupMeth
 import Pudu.Eval.Place (exclusiveParameters)
 import Pudu.Eval.Value (Closure (..), Value (..))
 import Pudu.Eval.Vm.Tagged.Isa (opCall, opMov)
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind, sameScalar)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind, sameScalar, sharesStorage)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Eval.Vm.Tagged.Variant (emitVariant)
 import Pudu.Frontend.Syntax.Located (Located (..))
@@ -62,7 +62,9 @@ emitSelfCall em layout sp self args st = do
         st3 = iterate (tEmit Nothing opMov 0 0 0) st2 !! moves
         site = CallSite (tPc st3) rDst (map fst pairs)
         st4 = tEmit (Just sp) opCall rDst 0 0 st3
-    pure (rDst, selfResult self, st4{tCallSites = site : tCallSites st4})
+        -- What the call was given may be part of what it answers.
+        given = if isCopiedKind (selfResult self) then [] else [r | (r, kind) <- pairs, sharesStorage kind]
+    pure (heldTwice (rDst, selfResult self, borrow given st4{tCallSites = site : tCallSites st4}))
 
 -- | The span of the body a closure runs, which names the function it is.
 bodySpan :: Closure -> Maybe Span

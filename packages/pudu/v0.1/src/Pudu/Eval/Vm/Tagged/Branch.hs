@@ -26,7 +26,7 @@ import Pudu.Eval.Vm.Tagged.Arith (emitIntConst)
 import Pudu.Eval.Vm.Tagged.Isa (opCmpEq, opGetPayload, opGetTag, opJmp, opJnz, opJz, opMov)
 import Pudu.Eval.Vm.Tagged.Reason (patternBinders)
 import Pudu.Eval.Vm.Tagged.Variant (tagCount, tagTest, variantIn)
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind, joinKind)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind, isNested, joinKind, sharesStorage)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..))
@@ -44,10 +44,6 @@ type Exit = (Int, Word8, Word16)
 -- | Lowers an arm's body in the arm's layout; a value arm answers its register and kind.
 type Body = Layout -> TState -> Evaluator (Maybe (Maybe (Word16, TaggedKind), TState))
 
--- | The kinds a value-producing branch may answer: one slot, copied whole.
-answerable :: TaggedKind -> Bool
-answerable kind = isCopiedKind kind || kind == KindStr
-
 emitIfValue :: Emitter -> Layout -> Located Expression -> Located Block -> Located Expression -> TState -> Evaluator (Maybe Emitted)
 emitIfValue em layout cond thenBlk elseExpr st = do
   test <- emExpr em layout cond st
@@ -59,8 +55,8 @@ emitIfValue em layout cond thenBlk elseExpr st = do
         let jzPc = tPc st2
         taken <- emBlockVal em layout thenBlk (tEmit Nothing opJz 0 rCond 0 st2)
         case taken of
-          Just (rThen, kThen, st3) | answerable kThen -> do
-            let st4 = tEmit Nothing opMov rDst rThen 0 st3
+          Just (rThen, kThen, st3) | isNested kThen -> do
+            let st4 = answers kThen rThen rDst st3
                 jmpPc = tPc st4
                 st5 = tEmit Nothing opJmp 0 0 0 st4
                 st6 = tPatchJump jzPc opJz rCond (tPc st5) st5
@@ -70,9 +66,16 @@ emitIfValue em layout cond thenBlk elseExpr st = do
             pure $ do
               (rElse, kElse, st7) <- other
               kind <- joinKind kThen kElse
-              let st8 = tEmit Nothing opMov rDst rElse 0 st7
+              if isNested kElse then Just () else Nothing
+              let st8 = answers kElse rElse rDst st7
               pure (rDst, kind, tPatchJump jmpPc opJmp 0 (tPc st8) st8)
           _ -> pure Nothing
+
+-- | A branch's value put where the whole expression's is read; an aggregate is then held twice.
+answers :: TaggedKind -> Word16 -> Word16 -> TState -> TState
+answers kind from to st = if sharesStorage kind then borrow [from, to] moved else moved
+ where
+  moved = tEmit Nothing opMov to from 0 st
 
 emitIfStmt :: Emitter -> Layout -> Located Expression -> Located Block -> Maybe (Located Expression) -> TState -> Evaluator (Maybe TState)
 emitIfStmt em layout cond thenBlk mElse st = do
@@ -151,7 +154,7 @@ emitMatchValue' em layout sp scrutinee arms st = do
     emitted <- emExpr em lay expr cur
     pure $ do
       (r, k, cur1) <- emitted
-      if answerable k then Just (Just (r, k), cur1) else Nothing
+      if isNested k then Just (Just (r, k), cur1) else Nothing
 
 statementBody :: Emitter -> Located Expression -> Body
 statementBody em expr lay cur = fmap (Nothing,) <$> emStmt em lay expr cur
@@ -209,7 +212,7 @@ emitArms em layout sp (rS, kS) exhaustive rDst arms st0 = case tagged of
     (Nothing, _) -> Just (kind, st)
     (Just dst, Just (r, k)) -> do
       joined <- maybe (Just k) (joinKind k) kind
-      pure (Just joined, tEmit Nothing opMov dst r 0 st)
+      pure (Just joined, answers k r dst st)
     (Just _, Nothing) -> Nothing
 
 covered :: TaggedKind -> Set Cover -> Bool

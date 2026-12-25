@@ -5,6 +5,25 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — Loops run over nested values on the register engine (#1379)
+
+- Arrays, records, tuples, text and bytes may hold one another in a loop on the register engine. A map may not, because a lookup may index it in place. An aggregate read out of another now shares its storage with that other, so a write copies before it changes storage another name holds. See [[Eval Vm Tagged Kind]] and [[Eval Vm Tagged State]]. refs #1379
+- An array literal of computed items, and `[]`, is built by pushing each item into an array of its own. See [[Eval Vm Tagged Aggregate]]. refs #1379
+- Branches, calls and returns may answer an array, a record or a tuple. An element that a `for` loop reads out of an array is held twice, so a write to the loop name copies first. See [[Eval Vm Tagged Branch]], [[Eval Vm Tagged Call]] and [[Eval Vm Tagged Loops]]. refs #1379
+- A value is packed with everything behind it. A long text is read where it lies, and a long value that a loop only carries is answered as itself rather than rebuilt. A long array inside a record or tuple is packed once per run, and up to 32 arrays are kept per run, where 8 were kept before. See [[Eval Vm Tagged Pack]], [[Eval Vm Tagged Inputs]] and [[Eval Vm Tagged Run]]. refs #1379
+- The coverage spec's `agrees` fails for a program the checker rejects, and older test programs that never compiled were repaired. A new spec covers nested values. See [[Eval Vm Coverage Tests]] and [[Test Eval Nested Values]]. refs #1379
+
+Measured per item on the register engine, in nanoseconds, before and after:
+
+| Workload | Before | After |
+|---|---|---|
+| Summing a record field | 257 | 3 |
+| Matrix product, inner step | 520 | 4 |
+| Collecting names | 404 | 60 |
+| Rebuilding records | 1101 | 130 |
+
+Each row is one item of its workload. refs #1379
+
 ## Unreleased — A loop reads each dynamic element as its own type (#1393)
 
 - An array of a `dynamic` type is read item by item, so each element keeps its own kind and a loop over it no longer gives every element the kind of the first. An array whose items do not join stays on the evaluator. See [[Eval Vm Tagged Kind]] and [[Test Eval Whole Slot]]. refs #1393

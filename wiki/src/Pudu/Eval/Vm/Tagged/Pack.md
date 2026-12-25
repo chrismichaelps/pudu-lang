@@ -21,9 +21,9 @@ executes. Reading back runs after it halts, for the writeback. It imports [[Eval
 |---|---|
 | integer of a classified kind | kind word from the spec, 64-bit payload |
 | `Float64`, `Bool` | kind word, payload |
-| `Str`, `Bytes` | zero-copy UTF-8 slice |
-| array | element kind word, `len`, pointer to packed elements |
-| record | owner, declared field order, scalar fields |
+| `Str`, `Bytes` | pointer to the UTF-8 bytes, which lie behind the slot in a packed item buffer |
+| array | element kind word, `len`, pointer to packed elements; a long array inside another value points at its kept items |
+| record | owner, declared field order, each field packed in order behind the slot, so a field may be text, an array or another record |
 | `Option` | `VARIANT` value, tag 0 for `None`, tag 1 for `Some`, payload the 64-bit bits of a scalar |
 | map | kind 10 (MAP), `len` the entry count, pointer to `pudu_map_t` |
 
@@ -59,6 +59,10 @@ Resolved 2026-12-14, refs #1212.
   order is correct and cheap. The index is built only when a region actually uses the map, so a loop that
   only reads its length pays nothing extra.
 
+Resolved 2026-12-25.
+
+- **Q:** Why remember the value behind a long text or a kept array rather than rebuild it on each read? **A:** A loop that carries a long value without changing it reads that value on every turn. Rebuilding it costs more than the turn itself, while the remembered address answers the same value in one lookup.
+
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Run]] · [[src/Pudu/Eval/_MOC]] · [[pudu-vm-map]]
@@ -76,3 +80,16 @@ Resolved 2026-12-25, refs #1363.
 
 - **Q:** Why one buffer for a whole array and not a slot per item? **A:** A region reads the items in order, so one contiguous buffer is what the engine walks. A buffer also has one owner, which lets the kept copy be reused as a whole.
 - **Q:** Why read a long text in place? **A:** Its bytes are the largest part of the packing. A copy of them would cost more than the entry it serves, and a text whose bytes the collector does not move can be read where it is.
+
+## Storage behind a slot
+
+`storageOf` gives the bytes a value takes behind its slot when everything in it is copied: text and bytes at their length,
+and an aggregate at its items, each rounded to the slot size. `place` writes a value into its slot and the storage behind
+it, and answers where the next storage may go. `packItems` sizes one buffer with `storageOf` and places every item in it.
+
+`Known` maps the address of storage a run reads to the value it was packed from and to its length. Texts and bytes of at
+least 256 bytes are remembered when they are packed, and every kept array is remembered when it is given to the run, so a
+read of that storage answers the value rather than rebuilding it.
+
+`readerOf` works out how a kind is read once, and the reader is then used for every slot of that kind. Reads of an array of
+records therefore do not match the kind again for each item.

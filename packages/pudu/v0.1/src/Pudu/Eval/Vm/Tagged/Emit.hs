@@ -1,8 +1,8 @@
 {-| @Eval.Vm.Tagged.Emit — Layer 4: the dispatch from expressions, statements
     and blocks to the lowering modules, tied together as the one `Emitter`
     they all receive. A `let` of an aggregate shares the value's register; it
-    borrows that register unless the value is a record literal, which is
-    built fresh on every run. -}
+    borrows that register unless the value is a literal built fresh on every
+    run. -}
 module Pudu.Eval.Vm.Tagged.Emit (emitter) where
 
 import Data.List.NonEmpty (NonEmpty (..))
@@ -18,7 +18,7 @@ import Pudu.Eval.Vm.Tagged.Arith (emitBinOp, emitShift, emitUnary)
 import Pudu.Eval.Vm.Tagged.Branch
 import Pudu.Eval.Vm.Tagged.Call (emitInlinedCall, emitSelfCall)
 import Pudu.Eval.Vm.Tagged.Isa (opJmp, opJnz, opJz, opMov)
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), comparesByBits, intSpec, isCopiedKind, joinKind)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), comparesByBits, intSpec, isCopiedKind, isNested, joinKind)
 import Pudu.Eval.Vm.Tagged.Loops (emitForArray, emitForRange, emitLoop, emitWhile, whileLetBody)
 import Pudu.Eval.Vm.Tagged.Qualified (namesOwner, qualifiedName)
 import Pudu.Eval.Vm.Tagged.State
@@ -65,7 +65,8 @@ emitExpr layout located@(Located sp expr) st = case expr of
   LiteralExpression _ -> do
     lit <- literalConst located
     pure (lit >>= \(c, kind) -> constant c kind st)
-  ArrayExpression elems@(_ : _) -> do
+  ArrayExpression elems | not (all isLiteral elems) || null elems -> emitArray emitter layout sp elems st
+  ArrayExpression elems -> do
     lits <- traverse literalConst elems
     pure $ case sequence lits of
       Just ((c0, k0) : rest) | all ((== k0) . snd) rest -> constant (CArray (c0 : map fst rest)) (KindArray k0) st
@@ -184,9 +185,10 @@ emitBlock layout (Located _ (Block stmts mRes)) st = do
           res <- emitExpr lay retExpr cur
           case res of
             Just (rVal, kVal, st1)
-              | isCopiedKind kVal || kVal == KindStr
+              | isNested kVal
               , Just joined <- maybe (Just kVal) (joinKind kVal) mPrevKind ->
-                  let st2 = tEmit Nothing opMov rRet rVal 0 st1
+                  let (_, _, shared) = heldTwice (rVal, kVal, st1)
+                      st2 = tEmit Nothing opMov rRet rVal 0 shared
                       st3 = jumpOut (\s pc -> s{tReturnJumps = pc : tReturnJumps s}) st2
                    in go lay st3{tReturnDst = Just (rRet, Just joined)} rest
             _ -> pure Nothing
@@ -212,6 +214,12 @@ isFresh :: Located Expression -> Bool
 isFresh (Located _ expr) = case expr of
   RecordExpression _ _ -> True
   TupleExpression _ -> True
+  ArrayExpression elems -> null elems || not (all isLiteral elems)
+  _ -> False
+
+isLiteral :: Located Expression -> Bool
+isLiteral (Located _ expr) = case expr of
+  LiteralExpression _ -> True
   _ -> False
 
 assignmentOps :: [Text]

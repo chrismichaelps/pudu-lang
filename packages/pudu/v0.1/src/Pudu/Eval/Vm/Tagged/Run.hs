@@ -4,14 +4,17 @@
 module Pudu.Eval.Vm.Tagged.Run (executeTaggedFunction, executeTaggedRegion) where
 
 import Data.Int (Int32)
+import Data.IORef (newIORef, readIORef)
+import qualified Data.IntMap.Strict as IntMap
 import qualified Data.ByteString.Unsafe as ByteString
 import qualified Data.Map.Strict as Map
+import Data.Sequence (Seq)
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import Data.Text (Text)
 import Data.Word (Word8)
 import Foreign.Marshal.Alloc (alloca, allocaBytes)
-import Foreign.ForeignPtr (ForeignPtr, withForeignPtr)
+import Foreign.ForeignPtr (ForeignPtr)
 import Foreign.Ptr (Ptr, castPtr, plusPtr)
 import Foreign.Storable (peek)
 import Pudu.Diagnostic.Arithmetic
@@ -23,10 +26,10 @@ import Pudu.Eval.Vm.Engine (Allowance (..), runTagged, startingAllowance, stepLi
 import Pudu.Eval.Vm.Tagged.Isa
   ( faultDivideByZero, faultIndex, faultOutOfMemory, faultOverflowAdd, faultOverflowDivide, faultOverflowMultiply
   , faultOverflowNegate, faultOverflowSubtract, faultRange, faultShiftNegative, faultShiftWide, faultStackOverflow
-  , slotBytes, valueArray )
-import Pudu.Eval.Vm.Tagged.Inputs (heldInputs)
-import Pudu.Eval.Vm.Tagged.Pack (constToValue, peekSlot, pointTo, pokeConst, withPacked)
-import Pudu.Eval.Vm.Tagged.Kind (CarriedSums, TaggedKind)
+  , slotBytes )
+import Pudu.Eval.Vm.Tagged.Inputs (heldInputs, keptItems)
+import Pudu.Eval.Vm.Tagged.Pack (Known, Packing (..), constToValue, peekSlot, pokeConst, withKept, withPacked)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind)
 import Pudu.Eval.Vm.Tagged.State (TaggedConst (..), TaggedRegion (..))
 import Pudu.IntegerLiteral (IntegerKind (..))
 import Pudu.Source (Span)
@@ -54,10 +57,9 @@ executeTaggedRegion region env initial limited = do
   given <- givenTo region env initial
   attempt given (startingAllowance limited (map snd (givenPacked given))) (firstArena region initial)
  where
-  sums = envCarriedSums env
   regCount = max 1 (max (length initial) (trRegCount region))
   attempt given allowance arenaSize = do
-    outcome <- runCode sums region regCount arenaSize given allowance (\valPtr -> mapM (\(pos, nm, k) -> (nm,) <$> peekSlot valPtr pos k) (trWritten region))
+    outcome <- runCode env region regCount arenaSize given allowance (\known valPtr -> mapM (\(pos, nm, k) -> (nm,) <$> peekSlot known valPtr pos k) (trWritten region))
     case outcome of
       Finished finals -> pure (Just (Right finals))
       Faulted pc fault -> Just . Left <$> faultToEval env region pc fault
@@ -80,10 +82,9 @@ executeTaggedFunction region kind maxFrames env args limited = do
   given <- givenTo region env args
   attempt given (startingAllowance limited (map snd (givenPacked given))) (firstArena region args) (min firstFrames maxFrames)
  where
-  sums = envCarriedSums env
   stride = max 1 (trRegCount region)
   attempt given allowance arenaSize frames = do
-    outcome <- runCode sums region (stride * (frames + 1)) arenaSize given allowance (\valPtr -> peekSlot valPtr 0 kind)
+    outcome <- runCode env region (stride * (frames + 1)) arenaSize given allowance (\known valPtr -> peekSlot known valPtr 0 kind)
     case outcome of
       Finished answer -> pure (Just (Right answer))
       Faulted pc fault -> Just . Left <$> faultToEval env region pc fault
@@ -96,9 +97,9 @@ executeTaggedFunction region kind maxFrames env args limited = do
         | otherwise -> attempt given UntilStopped arenaSize frames
 
 {-| What a region is entered with, by register: arrays whose packed items the
-    run keeps, with their lengths, and values packed for this entry. -}
+    run keeps, with the arrays, and values packed for this entry. -}
 data Given = Given
-  { givenHeld :: ![(Int, Int, ForeignPtr Word8)]
+  { givenHeld :: ![(Int, Seq Value, ForeignPtr Word8)]
   , givenPacked :: ![(Int, Value)]
   }
 
@@ -126,25 +127,26 @@ data Outcome a = Finished a | Faulted Int Int32 | NeedsArena | NeedsFrames | Nee
 {-| One run over `regCount` registers and `arenaSize` bytes of arena, with
     `given` in its first registers. Nothing it did is visible until `answer`
     reads it, so a run short of room can simply run again with more. -}
-runCode :: CarriedSums -> TaggedRegion -> Int -> Int -> Given -> Allowance -> (Ptr Word8 -> IO a) -> IO (Outcome a)
-runCode sums region regCount arenaSize given allowance answer =
+runCode :: Env -> TaggedRegion -> Int -> Int -> Given -> Allowance -> (Known -> Ptr Word8 -> IO a) -> IO (Outcome a)
+runCode env region regCount arenaSize given allowance answer = do
+  known <- newIORef IntMap.empty
+  let packing = Packing (envCarriedSums env) (keptItems env) known
   ByteString.unsafeUseAsCString (trProgram region) $ \code ->
     allocaBytes (regCount * slotBytes) $ \valPtr ->
       allocaBytes arenaSize $ \arenaPtr ->
         alloca $ \faultPcPtr ->
-          withHeld valPtr (givenHeld given) $ withPacked sums valPtr (givenPacked given ++ packedConsts) $ do
+          withHeld packing valPtr (givenHeld given) $ withPacked packing valPtr (givenPacked given ++ packedConsts) $ do
             mapM_ (\(i, c) -> pokeConst valPtr i c) (trConsts region)
             fault <- runTagged allowance (castPtr code) valPtr (fromIntegral regCount) arenaPtr (fromIntegral arenaSize) faultPcPtr
             case Map.lookup fault roomFaults of
-              _ | fault == 0 -> Finished <$> answer valPtr
+              _ | fault == 0 -> Finished <$> (readIORef known >>= \seen -> answer seen valPtr)
               Just short -> pure short
               _ | fault == stepLimitFault -> NeedsTime . fromIntegral <$> peek faultPcPtr
               Nothing -> (\pc -> Faulted (fromIntegral pc) fault) <$> peek faultPcPtr
  where
-  withHeld _ [] action = action
-  withHeld base ((position, count, items) : rest) action = withForeignPtr items $ \target -> do
-    pointTo (base `plusPtr` (position * slotBytes)) valueArray (fromIntegral count) target
-    withHeld base rest action
+  withHeld _ _ [] action = action
+  withHeld packing base ((position, items, buffer) : rest) action =
+    withKept packing (base `plusPtr` (position * slotBytes)) items buffer (withHeld packing base rest action)
   packedConsts =
     [ (i, constToValue c)
     | (i, c) <- trConsts region

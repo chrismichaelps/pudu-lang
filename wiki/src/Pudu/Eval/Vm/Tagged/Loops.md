@@ -89,9 +89,19 @@ Requires [[Eval Vm Tagged Isa]] for opcodes, [[Eval Vm Tagged Kind]] for `intSpe
   for the whole body keeps every write on a copy, so the VM and the evaluator agree across turns.
   **Status:** resolved, refs #1216.
 
+Resolved 2026-12-25.
+
+- **Q:** Why is an element read out of an array marked as held twice? **A:** The element's storage is the array's own. Without the mark, a write to the loop name would change the element inside the array it came from, and the next turn would read that change.
+
 ## Referenced by
 
 [[Eval Vm Tagged]] · [[Eval Vm Tagged Emit]] · [[VM-COVERAGE]] · [[src/Pudu/Eval/_MOC]]
+
+## Elements read from an array
+
+An element that `for` reads out of an array is held twice: its register and the array's slot share storage. Only an
+element whose kind shares storage is marked, and the mark makes a write to the loop name copy first, so the array the
+element came from keeps its value.
 
 ## Turns and reclaim (#1360)
 

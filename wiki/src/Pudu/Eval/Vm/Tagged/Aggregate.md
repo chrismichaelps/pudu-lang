@@ -21,13 +21,13 @@ and [[Eval Vm Tagged Pack]].
 `Name{field: e, ...}` emits each field into consecutive registers in declaration order, taken from the
 program's declared record fields, then emits MAKE_RECORD. Member reads address those registers directly.
 
-Records are never mutated in place. A record-kinded name may be assigned a record of the joined kind. Since
-no record is changed after construction, two names may share one register safely.
+A field assignment changes a record in place, and the record is then tracked as an array is: two names that share it
+are planned against that sharing. A record-kinded name may be assigned a record of the joined kind.
 
 ## Tuples
 
 `emitTuple` lowers a non-empty tuple literal. Its items are evaluated left to right, and each item's register
-is held across the items after it, as call arguments are. Every item must be a copied kind. The items are then
+is held across the items after it, as call arguments are. Every item must be a nested kind, so a map item is refused. The items are then
 copied into consecutive registers and built with MAKE_RECORD into a `KindTuple` of their kinds. Member reads
 `t.0` and index reads `t[0]` address those registers directly; the index must be a literal.
 
@@ -39,9 +39,15 @@ array.
 `a = a.push(e)` and `a = a.set(...)` mutate the array in place. An array can start empty: its element
 kind is `KindPending` until the first push fixes it. Element kinds are any classified kind.
 
-The element of a push or set must pass `storedAs`. A copied kind is stored by value, a string is stored as
-its register, and a tuple is stored as its shared register. A record is not storable, because a field
-assignment changes a record in place and an array holding it would see the change. See the Grill Log.
+The element of a push or set must pass `storedAs`, which admits any nested kind and borrows the register it stores.
+A copied kind is stored by value. Text, bytes, tuples, records and arrays are stored as their shared register.
+A map is not storable, because a lookup may index it in place.
+
+## Array literals
+
+`emitArray` lowers `[]` and an array literal with at least one computed item. It starts from an empty array of its own
+and pushes each item in order, so the array holds storage that nothing else shares and may be changed in place later.
+A literal whose items are all constants keeps the constant path.
 
 ## Maps
 
@@ -67,7 +73,7 @@ Index receivers and method receivers go through `holdAcross` ([[Eval Vm Tagged S
 ## Aliasing
 
 A `let` of an aggregate copies it into a register of its own and marks both names borrowed, unless the value is
-a freshly built record or tuple, which keeps its register. Without a copy, the VM's push, set, and insert would write
+a freshly built record, tuple or array, which keeps its register. An array is fresh when it is `[]` or a literal with a computed item. Without a copy, the VM's push, set, and insert would write
 through to every register that shares the storage. The declaration case of [[Eval Vm Tagged Emit]] enforces the rule.
 
 A write to a borrowed but unpinned array (element set, compound element assignment, push, pop, or the set helper)
@@ -79,8 +85,8 @@ declines; see [[Eval Vm Tagged State]].
 
 - An aggregate is mutated only through `a = a.op(...)` or `m = m.op(...)` on the same name.
 - No two names share an array or map register that is written. A borrowed array is copied before its first write.
-- Records are immutable once built.
-- Tuples are immutable once built, and an array stores a tuple only by sharing its register.
+- A record is changed only by a field assignment on its own name.
+- Tuples are immutable once built. An array stores a nested value only by sharing its register.
 
 ## Dependencies and consumers
 
@@ -111,6 +117,10 @@ Resolved 2026-12-15, refs #1216.
   other register. The register stays borrowed, because a branch not taken leaves it shared.
 - **Q:** Why does a pinned register still decline? **A:** Another name or a constant reads a pinned register
   directly, so its storage cannot be replaced by a copy. See [[Eval Vm Tagged State]].
+
+Resolved 2026-12-25.
+
+- **Q:** Why may an array now hold a record and a tuple, when it was refused a record before? **A:** A stored value is marked as held twice at the store, so a field write through its own name is planned against that sharing and does not reach the array unseen. A map stays out, because a lookup may index it in place.
 
 ## Referenced by
 

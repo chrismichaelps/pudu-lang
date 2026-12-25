@@ -1,11 +1,14 @@
 {-| @Eval.Vm.Tagged.Aggregate — Layer 3: arrays, records, tuples, Options and
     integer-keyed maps. Reads lower to field, element and table lookups.
-    Writes change a register's storage in place, so they lower only on a
-    register the region owns, never on one that is borrowed. A write that fills
+    An aggregate inside another is shared: reading one borrows the register it
+    is read into, and storing one borrows the register it came from. Writes
+    change a register's storage in place, so they lower only on a register the
+    region owns, never on one that is borrowed. A write that fills
     a pending part of a kind (the element of an empty array, the value of an
     empty map, the payload of `None`) refines the register's kind. -}
 module Pudu.Eval.Vm.Tagged.Aggregate
-  ( emitArrayAssign
+  ( emitArray
+  , emitArrayAssign
   , emitFieldAssign
   , emitIndex
   , emitIndexAssign
@@ -29,7 +32,7 @@ import Pudu.Eval.Value (Closure (..), Value (..))
 import Pudu.Eval.Vm.Tagged.Arith (emitBinOp)
 import Pudu.Eval.Vm.Tagged.Call (emitInlinedMethod)
 import Pudu.Eval.Vm.Tagged.Isa
-import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isCopiedKind, isFlatKind, joinKind, platformInt)
+import Pudu.Eval.Vm.Tagged.Kind (TaggedKind (..), isFlatKind, isNested, joinKind, platformInt)
 import Pudu.Eval.Vm.Tagged.State
 import Pudu.Frontend.Syntax.Located (Located (..))
 import Pudu.Frontend.Syntax.Name (ModuleName (..), moduleNameText)
@@ -51,7 +54,7 @@ emitMember em layout sp target field st = do
   pure $ case base of
     Just (rRec, KindRecord _ fields, st1) -> do
       (idx, kind) <- Map.lookup field fields
-      alloc1 kind (\d -> tEmit (Just sp) opGetField d rRec (fromIntegral idx)) st1
+      heldTwice <$> alloc1 kind (\d -> tEmit (Just sp) opGetField d rRec (fromIntegral idx)) st1
     Just (rTup, KindTuple kinds, st1) -> do
       idx <- readMaybe (Text.unpack field)
       tupleAt sp rTup kinds idx st1
@@ -60,7 +63,7 @@ emitMember em layout sp target field st = do
 tupleAt :: Span -> Word16 -> [TaggedKind] -> Int -> TState -> Maybe Emitted
 tupleAt sp rTup kinds idx st
   | idx >= 0 && idx < length kinds =
-      alloc1 (kinds !! idx) (\d -> tEmit (Just sp) opGetField d rTup (fromIntegral idx)) st
+      heldTwice <$> alloc1 (kinds !! idx) (\d -> tEmit (Just sp) opGetField d rTup (fromIntegral idx)) st
   | otherwise = Nothing
 
 emitIndex :: Emitter -> Layout -> Span -> Located Expression -> Located Expression -> TState -> Evaluator (Maybe Emitted)
@@ -70,7 +73,7 @@ emitIndex em layout sp target index st = do
     Just (rArr, KindArray element, st1) | element /= KindPending -> do
       ix <- emExpr em layout index st1
       pure $ case ix of
-        Just (rIdx, KindInt _, st2) -> alloc1 element (\d -> tEmit (Just (locatedSpan index)) opArrayGet d rArr rIdx) st2
+        Just (rIdx, KindInt _, st2) -> heldTwice <$> alloc1 element (\d -> tEmit (Just (locatedSpan index)) opArrayGet d rArr rIdx) st2
         _ -> Nothing
     Just (rTup, KindTuple kinds, st1) -> case locatedValue index of
       LiteralExpression (Tree.ResolvedInteger _ n) -> pure (tupleAt sp rTup kinds (fromInteger n) st1)
@@ -121,7 +124,7 @@ emitMethodCall em layout sp target method args st = do
       _ <- joinKind keyKind kKey
       alloc1 answer (\d -> tEmit (Just sp) opc d r rKey) cur1
 
-{-| A tuple literal of copied items, evaluated left to right; each item is
+{-| A tuple literal, evaluated left to right; each item is
     held across the ones after it, as a call's arguments are. -}
 emitTuple :: Emitter -> Layout -> Span -> [Located Expression] -> TState -> Evaluator (Maybe Emitted)
 emitTuple em layout sp items st = build <$> emitItems items st
@@ -129,8 +132,8 @@ emitTuple em layout sp items st = build <$> emitItems items st
   emitItems [] cur = pure (Just ([], cur))
   emitItems (e : es) cur = do
     emitted <- (>>= holdAcross es) <$> emExpr em layout e cur
-    case emitted of
-      Just (r, kind, cur1) | isCopiedKind kind -> fmap (\(vs, cur2) -> ((r, kind) : vs, cur2)) <$> emitItems es cur1
+    case heldTwice <$> emitted of
+      Just (r, kind, cur1) | isNested kind -> fmap (\(vs, cur2) -> ((r, kind) : vs, cur2)) <$> emitItems es cur1
       _ -> pure Nothing
   build emitted = do
     (values, st1) <- emitted
@@ -138,6 +141,21 @@ emitTuple em layout sp items st = build <$> emitItems items st
     (base, st2) <- tAllocRun count st1
     let st3 = foldl (\cur (i, (r, _)) -> tEmit Nothing opMov (base + i) r 0 cur) st2 (zip [0 ..] values)
     alloc1 (KindTuple (map snd values)) (\d -> tEmit (Just sp) opMakeRecord d base (fromIntegral count)) st3
+
+{-| An array literal of evaluated items: an empty array of its own that each
+    item is added to, so what it holds may later be changed in place. -}
+emitArray :: Emitter -> Layout -> Span -> [Located Expression] -> TState -> Evaluator (Maybe Emitted)
+emitArray em layout sp items st = (>>= build) <$> emitItems KindPending items st
+ where
+  emitItems kind [] cur = pure (Just ([], kind, cur))
+  emitItems kind (e : es) cur = do
+    emitted <- (>>= holdAcross es) <$> emExpr em layout e cur
+    case emitted >>= storedAs kind of
+      Just (r, joined, cur1) -> fmap (\(rs, final, cur2) -> (r : rs, final, cur2)) <$> emitItems joined es cur1
+      Nothing -> pure Nothing
+  build (values, kind, st1) = do
+    (rEmpty, st2) <- tConst (CArray []) st1
+    alloc1 (KindArray kind) (\d cur -> foldl (\acc r -> tEmit (Just sp) opArrayPush d r 0 acc) (tEmit Nothing opMov d rEmpty 0 cur) values) st2
 
 {-| A record literal of a declared record, its fields evaluated in the order
     written and laid out in declaration order, as the evaluator stores them. -}
@@ -167,8 +185,8 @@ emitRecord em layout sp path fields st
   emitFields (Located fieldSpan field : rest) cur = do
     let value = maybe (Located fieldSpan (NameExpression (locatedValue (fieldInitName field) :| []))) id (fieldInitValue field)
     emitted <- emExpr em layout value cur
-    case emitted of
-      Just (r, kind, cur1) | isCopiedKind kind -> fmap (\(vs, cur2) -> ((r, kind) : vs, cur2)) <$> emitFields rest cur1
+    case heldTwice <$> emitted of
+      Just (r, kind, cur1) | isNested kind -> fmap (\(vs, cur2) -> ((r, kind) : vs, cur2)) <$> emitFields rest cur1
       _ -> pure Nothing
 
 -- | Whether `rhs` is a call of `method` on the name `nm` itself.
@@ -197,15 +215,10 @@ isSetHelperBody pArr pIdx pVal body = case body of
 
 -- | The value's register and the kind the slot holds once it is stored.
 storedAs :: TaggedKind -> Emitted -> Maybe (Word16, TaggedKind, TState)
-storedAs slotKind (r, kind, st) = do
+storedAs slotKind emitted = do
+  let (r, kind, st) = heldTwice emitted
   joined <- joinKind slotKind kind
-  if storable joined then Just (r, joined, st) else Nothing
- where
-  -- A tuple is never changed in place, so an array may share its items.
-  storable held = case held of
-    KindStr -> True
-    KindTuple _ -> True
-    _ -> isCopiedKind kind
+  if isNested joined then Just (r, joined, st) else Nothing
 
 emitArrayAssign :: Emitter -> Layout -> Span -> Text -> Word16 -> TaggedKind -> Located Expression -> TState -> Evaluator (Maybe TState)
 emitArrayAssign em layout sp nm pos element rhs st0
@@ -284,7 +297,7 @@ emitFieldAssign em layout sp pos recordKind field op rhs st = case recordKind of
         emitted <- emExpr em layout rhs st
         pure $ do
           (rVal, kind, st1) <- emitted >>= combined idx fieldKind
-          if isCopiedKind kind
+          if isNested kind
             then do
               let refined = KindRecord owner (Map.insert field (idx, kind) fields)
               pure (markWrite pos (refine pos refined (tEmit (Just sp) opSetField pos (fromIntegral idx) rVal st1)))

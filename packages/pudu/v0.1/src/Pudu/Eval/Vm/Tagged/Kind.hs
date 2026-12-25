@@ -11,9 +11,12 @@ module Pudu.Eval.Vm.Tagged.Kind
   , intSpec
   , isCopiedKind
   , isFlatKind
+  , isNested
   , joinKind
   , platformInt
+  , recordKind
   , scalarKindNamed
+  , sharesStorage
   , sumShape
   , variantNumbered
   , variantTags
@@ -135,6 +138,24 @@ isFlatKind kind = case kind of
   KindFloat -> True
   _ -> False
 
+{-| Kinds that may stand inside a record, a tuple or an array. A map may not:
+    a lookup may index it in place, which a second holder would see. -}
+isNested :: TaggedKind -> Bool
+isNested kind = case kind of
+  KindMap _ _ -> False
+  KindPending -> False
+  _ -> True
+
+{-| Kinds whose storage is written in place, so that a second holder of it has
+    to be known. Text and bytes never are. -}
+sharesStorage :: TaggedKind -> Bool
+sharesStorage kind = case kind of
+  KindArray _ -> True
+  KindRecord _ _ -> True
+  KindTuple _ -> True
+  KindMap _ _ -> True
+  _ -> False
+
 -- | Kinds a register copy duplicates entirely, so two names never share storage.
 isCopiedKind :: TaggedKind -> Bool
 isCopiedKind kind = case kind of
@@ -183,12 +204,6 @@ holdsVariant owner shape value = case value of
     _ -> False
   _ -> False
 
-elementKindOf :: CarriedSums -> Value -> Maybe TaggedKind
-elementKindOf sums value = case value of
-  StrValue _ -> Just KindStr
-  TupleValue items | not (null items) -> KindTuple <$> traverse (copiedKindOf sums) items
-  _ -> copiedKindOf sums value
-
 {-| Whether a value is one `kind` describes, a pending part describing nothing.
     `Option`, arrays and maps that are empty are of every kind of theirs. -}
 holdsKind :: TaggedKind -> Value -> Bool
@@ -200,29 +215,45 @@ holdsKind kind value = case (kind, value) of
   (KindOption _, SumValue "Option" "None" []) -> True
   (KindOption held, SumValue "Option" "Some" [payload]) -> flatKindOf payload == Just held
   (KindSum owner shape, _) -> holdsVariant owner shape value
+  (KindBytes, BytesValue _) -> True
+  (KindArray element, ArrayValue items) -> all (holdsKind element) items
   (KindTuple kinds, TupleValue items) -> length kinds == length items && and (zipWith holdsKind kinds items)
+  (KindRecord owner kinds, RecordValue held fields) ->
+    owner == held && Map.size kinds == length fields && and (zipWith (holdsField kinds) [0 ..] fields)
   _ -> False
+ where
+  holdsField kinds index (name, field) = case Map.lookup name kinds of
+    Just (place, held) -> place == (index :: Int) && holdsKind held field
+    Nothing -> False
 
+-- | The kind a value is carried as at the top of a region, a map included.
 classifyValue :: CarriedSums -> Value -> Maybe TaggedKind
-classifyValue sums value = case copiedKindOf sums value of
-  Just kind -> Just kind
-  Nothing -> case value of
-    StrValue _ -> Just KindStr
-    BytesValue _ -> Just KindBytes
-    ArrayValue items -> KindArray <$> uniform (elementKindOf sums) (toList items)
-    RecordValue owner fields | not (null fields) -> do
-      kinds <- traverse (\(name, field) -> (name,) <$> copiedKindOf sums field) fields
-      Just (KindRecord owner (Map.fromList [(name, (index, kind)) | (index, (name, kind)) <- zip [0 ..] kinds]))
-    TupleValue items | not (null items) -> KindTuple <$> traverse (copiedKindOf sums) items
-    OrderedMapValue entries -> do
-      keyKind <- uniform keyKindOf (map unOrdValue (Map.keys entries))
-      valueKind <- uniform flatKindOf (Map.elems entries)
-      Just (KindMap keyKind valueKind)
-    _ -> Nothing
+classifyValue sums value = case value of
+  OrderedMapValue entries -> do
+    keyKind <- uniform keyKindOf (map unOrdValue (Map.keys entries))
+    valueKind <- uniform flatKindOf (Map.elems entries)
+    Just (KindMap keyKind valueKind)
+  _ -> nestedKindOf sums value
  where
   keyKindOf key = case flatKindOf key of
     Just kind@(KindInt _) -> Just kind
     _ -> Nothing
+
+-- | The kind of a value that may stand inside another; a map may not.
+nestedKindOf :: CarriedSums -> Value -> Maybe TaggedKind
+nestedKindOf sums value = case value of
+  StrValue _ -> Just KindStr
+  BytesValue _ -> Just KindBytes
+  ArrayValue items -> KindArray <$> uniform (nestedKindOf sums) (toList items)
+  RecordValue owner fields -> traverse (\(name, field) -> (name,) <$> nestedKindOf sums field) fields >>= recordKind owner
+  TupleValue items | not (null items) -> KindTuple <$> traverse (nestedKindOf sums) items
+  _ -> copiedKindOf sums value
+
+-- | The kind of a record from its fields' kinds, in the order it holds them.
+recordKind :: Text -> [(Text, TaggedKind)] -> Maybe TaggedKind
+recordKind owner fields
+  | null fields = Nothing
+  | otherwise = Just (KindRecord owner (Map.fromList [(name, (index, kind)) | (index, (name, kind)) <- zip [0 ..] fields]))
 
 {-| The one kind every item has, `KindPending` for none, `Nothing` when they
     differ. Every item is read: the items of one collection share a declared
