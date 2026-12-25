@@ -30,6 +30,13 @@ Repeating 100000 requests reached 138149888 bytes; the repository probe with exa
 assertions reached 138264576. These are local retention measurements, without
 transport or concurrent production traffic; they establish neither capacity nor a global memory bound.
 
+## Failed handler log line (#1336)
+
+A handler that fails is still answered 500. The line written to the error stream beside its request
+starts with the failure's message. When the run knows where the failure happened, the next lines carry
+that position and the calls it passed through. The containment reads [[Std Concurrent]] `attemptTraced`
+for this, so a native build writes the message alone.
+
 ## Purpose
 Read requests off connections, answer them, and stop when asked.
 ## Interface

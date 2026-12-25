@@ -39,6 +39,22 @@ export fn attempt(action: fn() -> ()) -> Result[(), ConcurrentError] {
   Result.mapErr(attemptAction(action), causeOf)
 }
 
+/// A failure an attempt contained: what it said, and where it happened.
+///
+/// `place` holds the position and the calls the failure passed through, as
+/// lines for a log. It is empty when the run does not know them, as in a
+/// native program.
+@since("0.1.6")
+export type Failure = { reason: ConcurrentError, place: Str }
+
+/// Run an action as `attempt` does, and report where it failed as well.
+@since("0.1.6")
+export fn attemptTraced(action: fn() -> ()) -> Result[(), Failure] {
+  Result.mapErr(attemptTracedAction(action), fn(said: (Str, Str)) -> Failure {
+      Failure{reason: causeOf(said[0]), place: said[1]}
+    })
+}
+
 /// Wait for a thread to finish, and report what it said if it failed.
 /// Joining twice answers the same way both times, so a scope joining its
 /// children and a caller that already joined one do not race.

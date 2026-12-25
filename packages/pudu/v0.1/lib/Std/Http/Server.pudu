@@ -93,8 +93,10 @@ fn contained(handle: Route.Handler, request: Route.Request) -> Http.Response {
   let held: Sync.Cell[Option[Http.Response]] = Sync.cell(None)
   let asked = request
   let outcome = Result.mapErr(
-    Concurrent.attempt(fn() -> () { let _kept = Sync.set(&held, Some(handle(asked))) }),
-    fn(problem: Concurrent.ConcurrentError) -> Str { show(problem) }
+    Concurrent.attemptTraced(fn() -> () { let _kept = Sync.set(&held, Some(handle(asked))) }),
+    fn(problem: Concurrent.Failure) -> Str {
+      show(problem.reason) + (if problem.place.isEmpty() { "" } else { "\n" + problem.place })
+    }
   )
   let answer = Result.unwrapOr(Sync.get(&held), None)
   let _disposed = Sync.disposeCell(&held)
@@ -109,8 +111,8 @@ fn contained(handle: Route.Handler, request: Route.Request) -> Http.Response {
   }
 }
 
-/// The answer to a request whose handler failed, with the failure written to
-/// the error stream beside the request it belonged to.
+/// The answer to a request whose handler failed, with the failure and where it
+/// happened written to the error stream beside the request it belonged to.
 fn failedRequest(request: &Route.Request, reason: Str) -> Http.Response {
   let _said = Io.writeErrorLine(
     "http: " + Http.methodName(&request.message.method) + " " + request.message.target

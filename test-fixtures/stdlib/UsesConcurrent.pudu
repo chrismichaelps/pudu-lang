@@ -159,6 +159,14 @@ export fn main() -> Int {
     held = held + 1
   }
 
+  // A traced attempt reports the failure as an attempt does, and carries on.
+  let zero = 0
+  let traced = Concurrent.attemptTraced(fn() -> () { let _never = display(1 / zero) })
+  let reason = Result.mapErr(traced, fn(failure: Concurrent.Failure) -> Concurrent.ConcurrentError { failure.reason })
+  if reason == Err(Concurrent.Failed("division by zero")) && Result.isOk(&Concurrent.attemptTraced(fn() -> () {})) {
+    held = held + 1
+  }
+
   held
 }
 

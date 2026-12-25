@@ -89,7 +89,7 @@ import Pudu.Eval.Env
   , releaseChild
   , transferTemporaryDrops
   , withTemporaryDrops
-  , Env (envCallbackAncestry)
+  , Env (envCallbackAncestry, envPlace)
   , Eval (..)
   , Evaluator (..)
   , abortAt
@@ -122,6 +122,7 @@ import Pudu.Eval.Render (valueKind)
 import Pudu.Eval.TypeWitness (selectImplementation)
 import Pudu.Eval.Value
   ( Builtin (..)
+  , builtinName
   , Closure (..)
   , intOf
   , Value (..)
@@ -280,7 +281,11 @@ dispatchCall needs spanValue lent target values =
     BuiltinValue BytesOfBuiltin -> callBytesOf spanValue values
     BuiltinValue BucketsOfBuiltin -> callBucketsOf spanValue values
     BuiltinValue SpawnThreadBuiltin -> callSpawnThread (applyFunction needs) spanValue values
-    BuiltinValue AttemptActionBuiltin -> callAttemptAction (applyFunction needs) spanValue values
+    BuiltinValue AttemptActionBuiltin ->
+      callAttempt AttemptActionBuiltin (\message _ -> StrValue message) (applyFunction needs) spanValue values
+    BuiltinValue AttemptTracedBuiltin ->
+      callAttempt AttemptTracedBuiltin (\message place -> TupleValue [StrValue message, StrValue place])
+        (applyFunction needs) spanValue values
     BuiltinValue hashing
       | isHashingBuiltin hashing -> callHashing spanValue hashing values
     BuiltinValue ShowBuiltin -> callShow spanValue values
@@ -612,19 +617,24 @@ threadReport outcome = case outcome of
 {-| `attemptAction` runs an action on the calling thread and answers what
     starting it on a thread of its own and joining that thread would: Ok when
     it finished, the message when it failed. The action sees the state a
-    started thread would, so nothing it binds reaches the caller. -}
-callAttemptAction :: Apply -> Span -> [Value] -> Evaluator Value
-callAttemptAction apply spanValue arguments = case arguments of
+    started thread would, so nothing it binds reaches the caller.
+    `attemptTracedAction` answers beside the message where the failure happened and
+    the calls it passed through. -}
+callAttempt :: Builtin -> (Text -> Text -> Value) -> Apply -> Span -> [Value] -> Evaluator Value
+callAttempt builtin failed apply spanValue arguments = case arguments of
   [action] -> do
     admitted <- effectsAdmitted
     if not admitted
       then
-        abortAt (Just spanValue) "E7009" "attemptAction reaches outside the program"
+        abortAt (Just spanValue) "E7009" (builtinName builtin <> " reaches outside the program")
           (Just "a compile-time constant is folded while the compiler runs, so it cannot run an action apart")
       else Evaluator $ \env -> do
         let Evaluator body = apply spanValue action []
         outcome <- try (body env{envCallbackAncestry = Set.empty}) :: IO (Either SomeException (Eval Value))
+        let place = case outcome of
+              Right (Aborted stop) -> envPlace env stop
+              _ -> ""
         pure $ Done (case threadReport outcome of
-          Just message -> VariantValue "Err" [StrValue message]
+          Just message -> VariantValue "Err" [failed message place]
           Nothing -> VariantValue "Ok" [UnitValue]) env
-  _ -> abortAt (Just spanValue) "E7012" "attemptAction expects one function" Nothing
+  _ -> abortAt (Just spanValue) "E7012" (builtinName builtin <> " expects one function") Nothing

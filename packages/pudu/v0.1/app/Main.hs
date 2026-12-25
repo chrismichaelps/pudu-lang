@@ -114,7 +114,7 @@ import Pudu.Compiler.Program
   , rootCompileResult
   )
 import Pudu.Eval (EvalOutcome (..))
-import Pudu.Eval.Program (evaluateProgramEntryFolded, evaluateProgramTalliedFolded)
+import Pudu.Eval.Program (evaluateProgramEntryPlaced, evaluateProgramTalliedFolded)
 import Pudu.Eval.Render (renderValue)
 import Pudu.Eval.Value (Value (..))
 import Pudu.Doc (DocIndex, indexEntries, renderEntryLines)
@@ -125,7 +125,7 @@ import Pudu.Doc.Json (encodeIndex)
 import Pudu.Doc.Search (Match (..), searchText)
 import Pudu.Doc.Site (renderSite)
 import Pudu.Diagnostic (Diagnostic, diagnosticCode, diagnosticCodeText, diagnosticMessage, diagnosticSpan, hasErrors)
-import Pudu.Diagnostic.Calls (renderCalls)
+import Pudu.Diagnostic.Calls (renderCalls, renderPlace)
 import Pudu.Diagnostic.Render
   ( RenderStyle (..)
   , defaultRenderConfig
@@ -883,7 +883,8 @@ runCompiledProgram style program = do
       Just parsed -> do
         requireEntry style program parsed
         outcome <-
-          evaluateProgramEntryFolded
+          evaluateProgramEntryPlaced
+            (renderPlace (sourcesByName program))
             (programFolded program)
             (programIntegerKinds program)
             (programDependencies program)
@@ -1729,7 +1730,8 @@ runTestFile style path named = do
               pure Nothing
         [] -> Just <$> do
           outcome <-
-            evaluateProgramEntryFolded
+            evaluateProgramEntryPlaced
+              (renderPlace (sourcesByName program))
               (programFolded program)
               (programIntegerKinds program)
               (programDependencies program)

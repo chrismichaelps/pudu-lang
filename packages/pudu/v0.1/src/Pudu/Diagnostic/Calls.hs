@@ -1,5 +1,5 @@
 {-| @Diagnostic.Calls.Module — how a run reached the failure a diagnostic reports -}
-module Pudu.Diagnostic.Calls (renderCalls) where
+module Pudu.Diagnostic.Calls (renderCalls, renderPlace) where
 
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
@@ -41,6 +41,12 @@ renderCalls sources value = case diagnosticCalls value of
     width = maximum (map (Text.length . fst) (innermost <> rest))
     line (name, at) = Text.stripEnd
       ("       " <> Text.justifyLeft width ' ' name <> "  " <> maybe "" (locationOf sources) at)
+
+{-| Where a failure happened and the calls it passed through, for a program
+    that reports its own failures. -}
+renderPlace :: Map SourceName Source -> Diagnostic -> Text
+renderPlace sources value =
+  "  --> " <> locationOf sources (diagnosticSpan value) <> maybe "" ("\n" <>) (renderCalls sources value)
 
 locationOf :: Map SourceName Source -> Span -> Text
 locationOf sources at = unSourceName (spanSource at) <> case Map.lookup (spanSource at) sources >>= (`offsetPosition` spanStart at) of

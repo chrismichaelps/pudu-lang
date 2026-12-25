@@ -168,6 +168,9 @@ data Env = Env
   {-| The slots of the compiled body now running, which its code reads and
       writes by position. Each call sets its own and restores its caller's. -}
   , envSlots :: !(Maybe (IOArray Int Value))
+  {-| Where a failure happened, as text for the program to report. Empty in a
+      run that was given no sources to resolve positions with. -}
+  , envPlace :: !(Diagnostic -> Text)
   , envHandleStore :: !HandleStore
   , envChildStore :: !ChildStore
   , envSocketStore :: !SocketStore
@@ -405,6 +408,7 @@ emptyEnv handles children sockets secured concurrent desktop audioStreams foreig
     , envVmRun = Nothing
     , envCompiledBodies = Nothing
     , envSlots = Nothing
+    , envPlace = const ""
     , envHandleStore = handles
     , envChildStore = children
     , envSocketStore = sockets

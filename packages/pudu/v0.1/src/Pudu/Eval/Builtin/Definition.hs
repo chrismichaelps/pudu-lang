@@ -100,6 +100,7 @@ data Builtin
   | TlsPeerBuiltin
   | SpawnThreadBuiltin
   | AttemptActionBuiltin
+  | AttemptTracedBuiltin
   | JoinThreadBuiltin
   | SleepBuiltin
   | ChannelOpenBuiltin
@@ -378,6 +379,7 @@ builtinName value = case value of
   TlsPeerBuiltin -> "tlsPeer"
   SpawnThreadBuiltin -> "spawnThread"
   AttemptActionBuiltin -> "attemptAction"
+  AttemptTracedBuiltin -> "attemptTracedAction"
   JoinThreadBuiltin -> "joinThread"
   SleepBuiltin -> "sleepMillis"
   ChannelOpenBuiltin -> "channelOpen"

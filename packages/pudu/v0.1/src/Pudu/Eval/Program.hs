@@ -14,6 +14,7 @@ module Pudu.Eval.Program
   , evaluateInteractiveBlock
   , evaluateProgramEntry
   , evaluateProgramEntryFolded
+  , evaluateProgramEntryPlaced
   , evaluateProgramTallied
   , evaluateProgramTalliedFolded
   , foldModule
@@ -26,6 +27,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
+import Pudu.Diagnostic (Diagnostic)
 import Pudu.Eval.Env
   ( Env (..)
   , withIntegerKinds
@@ -116,8 +118,22 @@ evaluateProgramEntryFolded
   -> Text
   -> Module
   -> IO EvalOutcome
-evaluateProgramEntryFolded folded integerKinds dependencies entryName moduleValue =
-  runCounted Nothing (programEntry folded integerKinds dependencies entryName moduleValue)
+evaluateProgramEntryFolded = evaluateProgramEntryPlaced (const "")
+
+{-| The same, given how to say where a failure happened, which a program that
+    contains a failure can then report. -}
+evaluateProgramEntryPlaced
+  :: (Diagnostic -> Text)
+  -> Map.Map Text (Map.Map Text Frozen)
+  -> Map.Map Span Text
+  -> [(Text, Module)]
+  -> Text
+  -> Module
+  -> IO EvalOutcome
+evaluateProgramEntryPlaced place folded integerKinds dependencies entryName moduleValue =
+  runCounted Nothing $ do
+    Evaluator (\env -> pure (Done () env{envPlace = place}))
+    programEntry folded integerKinds dependencies entryName moduleValue
 
 {-| The same, and what running it cost.
 

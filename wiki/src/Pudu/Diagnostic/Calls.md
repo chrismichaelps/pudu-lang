@@ -24,10 +24,16 @@ innermost first, ending with the program's entry.
 
 ```haskell
 renderCalls :: Map SourceName Source -> Diagnostic -> Maybe Text
+renderPlace :: Map SourceName Source -> Diagnostic -> Text
 ```
 
 The trace itself is recorded by [[Diagnostic Model]] (`Call`, `withCall`, `diagnosticCalls`) and filled
 by [[Eval Env]] (`passing`, `within`) and by the loop and register machine pages that lower a body into its caller.
+
+`renderPlace` gives the place a contained failure reports: an indented line naming where the failure
+happened, followed by the lines of `renderCalls` when there are any. A location outside the supplied
+sources is named by its file alone, without a position. [[Eval Env]] holds the function as `envPlace`,
+and the runner supplies it, so the evaluator never imports this module.
 
 ### Governance
 

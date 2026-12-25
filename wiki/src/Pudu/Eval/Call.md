@@ -332,6 +332,8 @@ A call on a numeric method value goes to `callNumericMethod` in [[Eval Builtin N
 
 Resolved 2026-12-24, refs #1336: argument values are never recorded, so a trace cannot carry a secret into logs.
 
+`callAttempt` serves the two builtins that run an action on the calling thread: `attemptAction` and `attemptTracedAction`. Both share one body, so they cannot disagree about whether the action failed. `attemptAction` answers the message of a failure, as before. `attemptTracedAction` answers the pair of that message and the place from [[Eval Env]], which is empty when the run was given no sources. A run that finishes the action answers `Ok` in both.
+
 ## Function tiers (#1212)
 
 `runClosure` tries three engines in order. First `tryEvalPureIntFn`, the machine-word call engine for a pure self-recursive platform-Int function. Then `tryTaggedFunction` in [[Eval Loop Tier]], which runs a closed module function that calls itself whole on the tagged VM, planned by [[Eval Vm Tagged Function]]. A call neither takes goes to the evaluator as before, through the depth check and the body's own evaluation.

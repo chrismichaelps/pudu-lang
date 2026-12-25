@@ -25,6 +25,11 @@ Each property compiles a small program with an entry `main`, runs it, and reads 
 - **A failure in the entry lists no calls:** a division by zero written directly in `main` makes
   [[Diagnostic Calls]] answer nothing.
 
+- **A contained failure answers its place:** an action run by `attemptTracedAction` that divides by zero
+  inside a function answers its message with the place. The place names the location of the division
+  and then the calls, innermost first, ending at the entry `main`, as [[Diagnostic Calls]] `renderPlace`
+  writes them. The property compares the lines the program prints.
+
 ## Referenced by
 
 [[src/test/_MOC]] · [[Eval Env]] · [[Eval Call]] · [[Diagnostic Calls]]

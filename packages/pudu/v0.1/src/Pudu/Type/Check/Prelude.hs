@@ -518,6 +518,7 @@ effectSignatures =
   , ("tlsPeer", monotype (FunctionTypeValue False [integerType] (resultOf stringType)))
   , ("spawnThread", monotype (FunctionTypeValue False [FunctionTypeValue False [] unitTypeValue] (resultOf integerType)))
   , ("attemptAction", monotype (FunctionTypeValue False [FunctionTypeValue False [] unitTypeValue] (resultOf unitTypeValue)))
+  , ("attemptTracedAction", monotype (FunctionTypeValue False [FunctionTypeValue False [] unitTypeValue] (NominalType "Result" [unitTypeValue, TupleTypeValue [stringType, stringType]])))
   , ("joinThread", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("sleepMillis", monotype (FunctionTypeValue False [integerType] (resultOf unitTypeValue)))
   , ("channelOpen", monotype (FunctionTypeValue False [integerType] integerType))

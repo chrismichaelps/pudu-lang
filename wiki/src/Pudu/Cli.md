@@ -256,7 +256,7 @@ packaging logic of its own: the tool is a Pudu program using the standard librar
   **A:** Search standard directory paths `test/`, `tests/`, and `test-fixtures/` for `.pudu` files, or allow specific test file targets.
   _Rationale:_ Standardizes project discovery without requiring rigid test manifests.
 - **Q:** How are assertion counts and outcomes communicated by `pudu test`?
-  **A:** Each test file is evaluated via `evaluateProgramEntry`. An integer exit code represents the count of assertions held. A panic, exception, or runtime error is treated as a test failure. The CLI prints individual test progress, passed assertion counts, total elapsed count, and exits with 0 on all tests passing, or non-zero if any test failed.
+  **A:** Each test file is evaluated via `evaluateProgramEntryPlaced`, which is `evaluateProgramEntry` with the place text of [[Diagnostic Calls]] added. An integer exit code represents the count of assertions held. A panic, exception, or runtime error is treated as a test failure. The CLI prints individual test progress, passed assertion counts, total elapsed count, and exits with 0 on all tests passing, or non-zero if any test failed.
 - **Q:** What does `pudu init` generate?
   **A:** It creates a canonical `pudu.toml` with identity, version, language, source, and package
   metadata; a runnable application or a root-owned library with `--lib`; a test, README, and
@@ -493,6 +493,6 @@ separate flag to enable replay. See [[Compiler Verdict]]. Files without a verdic
 
 ## Failure call trace (#1336)
 
-`pudu run`, `pudu test` and `pudu explain` print the calls a run-time failure passed through on standard error, after the diagnostic. The text comes from [[Diagnostic Calls]]; a failure with fewer than two calls prints nothing extra. Argument values are not printed. Native programs do not print the trace yet.
+`pudu run`, `pudu test` and `pudu explain` print the calls a run-time failure passed through on standard error, after the diagnostic. The text comes from [[Diagnostic Calls]]; a failure with fewer than two calls prints nothing extra. Argument values are not printed. Native programs do not print the trace yet. The run and the test runner also pass the program the place text through `evaluateProgramEntryPlaced`, so a contained failure reports where it happened.
 
 Resolved 2026-12-24, refs #1336: the trace is printed by the command line rather than by the renderer, so the diagnostic text itself is unchanged for every other caller.

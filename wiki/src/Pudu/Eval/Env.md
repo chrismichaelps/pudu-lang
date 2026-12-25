@@ -171,6 +171,10 @@ belongs to the same lifetime as the logical callback store.
 
 Resolved 2026-12-24, refs #1336: the trace is built while unwinding because the success path must stay unchanged. See [[Diagnostic Calls]] for the bounds and the reasons values are left out.
 
+## Place of a failure (#1336)
+
+`envPlace :: !(Diagnostic -> Text)` says where a failure happened, as text a program can report. A run starts with a function that answers the empty text, so a run given no sources says nothing about its position. [[Eval Program]] installs the real function through `evaluateProgramEntryPlaced`, built from [[Diagnostic Calls]] `renderPlace` over the program's sources. [[Eval Call]] reads it when a contained action aborts, so the position travels with the message. The runner produces the text rather than the evaluator because positions need the sources, and only the runner holds them.
+
 ## Register VM flag
 
 `envVm` is set by `runCounted` in [[Evaluator]] from the `PUDU_VM` variable. Setting `PUDU_VM=off` makes it
