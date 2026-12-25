@@ -49,7 +49,7 @@ pending request with the asset, its media type and the policy's headers; `walk`,
 
 ## Dependencies and consumers
 
-Uses [[Std Desktop Webview]], [[Std Archive Tar]], [[Std Compress Gzip]], [[Std Mime]], [[Std Url]] and
+Uses [[Std Desktop Webview]], [[Std Archive Tar]], [[Std Compress Codec]], [[Std Mime]], [[Std Url]] and
 [[Std Io]]. Consumed by [[Std Desktop App]], [[Std Desktop Ipc]] and [[Std Desktop Bundle]].
 
 ## Referenced by

@@ -1,0 +1,36 @@
+@since("0.1.6")
+/// Compression and its checksum over plain bytes, below every protocol that carries them.
+module Std.Compress.Codec
+
+import Std.Checksum as Checksum
+import Std.Option as Option
+
+/// The level that trades size for time evenly.
+export const BALANCED: Int = 6
+
+/// The largest compressed block, in bytes.
+export const LARGEST_BLOCK: Int = 65535
+
+/// The most output `decompress` admits: 64 MiB.
+export const OUTPUT_LIMIT: Int = 67108864
+
+/// Compress into one gzip member at a level from 0 to 9, in blocks of at most `block` bytes.
+export fn compressAt(data: &Bytes, level: Int, block: Int) -> Result[Bytes, Str] { gzipCompress(*data, level, block) }
+
+/// Compress into one gzip member at the balanced level.
+///
+/// ## Examples
+///
+/// ```
+/// Codec.compress(&"hello".toBytes())
+/// ```
+export fn compress(data: &Bytes) -> Result[Bytes, Str] { compressAt(data, BALANCED, LARGEST_BLOCK) }
+
+/// Decode one gzip member, refusing to produce more than `limit` bytes.
+export fn decompressWithin(stream: &Bytes, limit: Int) -> Result[Bytes, Str] { gzipDecompress(*stream, limit) }
+
+/// Decode one gzip member of at most `OUTPUT_LIMIT` bytes of output.
+export fn decompress(stream: &Bytes) -> Result[Bytes, Str] { decompressWithin(stream, OUTPUT_LIMIT) }
+
+/// The CRC-32 archives and gzip members store, as an `Int`.
+export fn crc32(data: &Bytes) -> Int { Option.unwrapOr(convertInteger[Int](Checksum.crc32(data)), 0) }

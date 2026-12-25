@@ -25,6 +25,9 @@ Compress bytes with zlib DEFLATE, decode bounded gzip payloads, and negotiate HT
 
 ## Algorithm and boundaries
 
+Byte compression, decompression and the checksum are answered by [[Std Compress Codec]], which
+this module calls under the same public names. The HTTP negotiation below is the only part that
+needs [[Std Http]], so a program that imports the codec alone loads no server.
 [[Eval Compress]] owns zlib integration. Stored, fixed and dynamic Huffman blocks are decoded by zlib,
 including gzip header and trailer integrity checks. Trailing data, including additional members,
 is refused. The output limit is checked as chunks emerge, before appending them to retained output.
@@ -65,6 +68,6 @@ No builds, tests, reviews or measurements ran for this implementation; readiness
 
 ## Referenced by
 
-[[src/Std/_MOC]] · [[Eval Compress]] · [[Std Http]] · [[Std Http Server]]
+[[src/Std/_MOC]] · [[Eval Compress]] · [[Std Compress Codec]] · [[Std Http]] · [[Std Http Server]]
 
 Existing fixture migration: [[src/test-fixtures/stdlib/UsesGzip]]. No execution evidence is claimed.

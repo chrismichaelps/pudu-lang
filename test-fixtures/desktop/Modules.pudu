@@ -162,6 +162,7 @@ fn protocol(tally: Tally) -> Tally {
   t = check(t, "ipc path", Protocol.ipcCommand("pudu://app/.pudu/ipc/pudu%3Aemit") == Some("pudu:emit"))
   t = check(t, "ipc path without its query", Protocol.ipcCommand("pudu://app/.pudu/ipc/save?draft=1#top") == Some("save"))
   t = check(t, "ipc path on another host", Protocol.ipcCommand("https://example.test/.pudu/ipc/save") == Some("save"))
+  t = check(t, "a damaged archive is refused", match Protocol.unpack(&"not an archive".toBytes()) { case Err(Protocol.NotArchive(_)) => true case _ => false })
   t = check(t, "an asset is no command", Protocol.ipcCommand("pudu://app/index.html") == None)
   let assets = Protocol.Packed(mapOf([("index.html", "<p>hi</p>".toBytes()), ("app.js", "1".toBytes())]))
   let page = Protocol.serve(&assets, &Webview.Pending{..pending("", "", "", "GET"), url: "pudu://app/"}, &Protocol.policy())

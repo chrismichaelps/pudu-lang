@@ -56,7 +56,7 @@ worker; `manifest` writes a manifest entry for the release tooling.
 ## Dependencies and consumers
 
 Uses [[Std Crypto Sign]], [[Std Desktop Delta]], [[Std Http Client]], [[Std Json]], [[Std Semver]],
-[[Std Archive Tar]], [[Std Compress Gzip]], [[Std Fs]], [[Std Io]], [[Std Concurrent]] and
+[[Std Archive Tar]], [[Std Compress Codec]], [[Std Fs]], [[Std Io]], [[Std Concurrent]] and
 [[Std Channel]]. Consumed by applications and [[Std Desktop Cli]].
 
 ## Referenced by

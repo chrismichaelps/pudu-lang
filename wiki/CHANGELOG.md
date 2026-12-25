@@ -5,6 +5,11 @@ tags: [changelog]
 
 # Changelog
 
+## Unreleased — The desktop application loads fewer modules (#1345)
+
+- Compression moved below the protocols into [[Std Compress Codec]], which holds gzip members and the CRC-32 and imports no HTTP or routing module. [[Std Archive Zip]], [[Std Desktop Protocol]] and [[Std Desktop Update]] import it, so they no longer load the HTTP server. [[Std Compress Gzip]] keeps its public names and delegates to the codec.
+- `Std.Desktop.App` reaches 45 modules rather than 56. A program importing `Std.Desktop.Protocol` reaches its first line in 62 ms rather than 113.
+
 ## Unreleased — Desktop developer tools open in place and report their state (#1342)
 
 - On macOS each view has its own frame holding its page and the inspector docked beneath it, with the origin at the bottom, so the inspector docks inside its view. Before, the inspector docked at the top of the window and the view's own area stayed blank. See [[Pudu Webview macOS View]] and [[Pudu Webview macOS Host]].
