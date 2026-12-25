@@ -67,6 +67,8 @@ parseScrutinee :: BlockParser -> Parser (Located Expression)
   dereference of a product rather than a product of two dereferences. The threshold is named rather
   than written as a number, so a new operator cannot leave the prefix rule behind.
 
+- `&-` and `&*` open an expression as a reference to a prefixed operand: `&-x` is a reference to `-x`, and `&*x` a reference to `*x`. The parser builds the inner prefix expression and then the reference. Between two operands the same spellings are the wrapping operators.
+
 - An interpolated string is **sugar for concatenation**: `"a{x}b"` is `"a" + display(x) + "b"`.
   There is nothing a template means that concatenation does not, and a node of its own would make
   resolution, typing, and evaluation each carry a case for a construct with no new meaning.
@@ -139,6 +141,8 @@ DEPTH 0.82 (DEEP). It hides precedence, postfix chaining, recursion safety, span
 - **Q:** How is `Name {` told apart from a block? **A:** By position: a record construction is not admitted where a block may follow, and parentheses reinstate it. _Rationale:_ `if READY { ... }` is genuinely ambiguous, and a lookahead cannot resolve it because `{ value }` is both a plausible block and a plausible record shorthand. _Rejected:_ lookahead heuristics; requiring a keyword before every record; dropping the shorthand.
 
 - **Q:** Should `a < b < c` chain, or be read left to right without comment? **A:** Refuse it. _Rationale:_ a chain would define a range check the language does not have, and a silent left-to-right reading would compare a `Bool` with an integer, which fails far from the spelling that caused it. The refusal is parse-time, `E1076`, and its help names the `&&` join and the parenthesized form. Bitwise operators move above the comparisons for the same reason a bit test reads as an operand: `1 | 2 == 3` is `(1 | 2) == 3`. _Rejected:_ chained comparison semantics; silent left association; keeping `|` below equality, which forced a parenthesis around every bit test.
+
+- **Q:** Split the `&-` and `&*` token in the lexer or read it in the parser? **A:** In the parser; only it knows whether an operand came before. _Rejected:_ a lexer rule on surrounding spaces, which would make `a &-b` and `a &- b` differ.
 
 ## Variants
 
